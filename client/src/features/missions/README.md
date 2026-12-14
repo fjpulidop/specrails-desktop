@@ -548,11 +548,15 @@ replaces the old context ring: Specrails works through sub-agents, so the main
 agent's window alone said little about what a mission spent. The pill shows the
 tokens the agents processed (fresh input + cache writes + output), or the cost
 when a provider bills per token, with a bar of who processed them; it turns
-amber / red when the main agent's memory passes 75% / 90%. Its panel lists the
+amber / red when the conversation of the agent at work passes 75% / 90% of its window. Its panel lists the
 main agent, each Intent's agent, every running sub-agent with its own memory
 bar, the top others ("Show all" reads every one), what the provider never
 itemized (Claude does not report each sub-agent's output) and what the view
-could not cover. Data: the server's `missionUsage`
+could not cover. Two lines say what each figure measures, because they are
+different things: the list is new work over the whole mission (cache re-reads
+not counted), the foot is the size of the conversation now. That size belongs
+to the agent at work (an Intent's while one runs, `mainContextAgent`), so the
+foot names it and every other agent keeps its own in its row. Data: the server's `missionUsage`
 ([`lib/mission-usage.ts`](lib/mission-usage.ts)), pushed as `agent_usage` and
 read once when a mission opens before any push. The Intent strip's cost
 details show the same list ([`AgentUsageList`](components/AgentUsagePill.tsx)).

@@ -76,7 +76,7 @@ describe('AgentUsagePill', () => {
   it('warns from the main agent\'s memory, like the ring did (75% amber, 90% red)', () => {
     const { rerender } = render(<AgentUsagePill conversationId="c1" usage={usage({ mainContext: { usedTokens: 160_000, windowTokens: 200_000, percent: 80, level: 'warning', model: null } })} />)
     expect(screen.getByTestId('agent-usage')).toHaveAttribute('data-level', 'warning')
-    expect(screen.getByTestId('agent-usage')).toHaveAccessibleName("Usage: 36.1k. The main agent's memory is 80% full")
+    expect(screen.getByTestId('agent-usage')).toHaveAccessibleName("Usage: 36.1k. The conversation of the agent at work fills 80% of its window")
     rerender(<AgentUsagePill conversationId="c1" usage={usage({ mainContext: { usedTokens: 184_000, windowTokens: 200_000, percent: 92, level: 'danger', model: null } })} />)
     expect(screen.getByTestId('agent-usage')).toHaveAttribute('data-level', 'danger')
     open()
@@ -100,6 +100,34 @@ describe('AgentUsagePill', () => {
     expect(screen.getByTestId('agent-usage-prompt-only')).toHaveTextContent('does not itemize each sub-agent\'s output')
     // The main agent's memory is the section below, never a row bar.
     expect(within(rows[0]!).queryByTestId('agent-usage-row-memory')).toBeNull()
+  })
+
+  it('says what each figure measures: new work by agent above, the size of the conversation below', () => {
+    render(<AgentUsagePill conversationId="c1" usage={usage()} />)
+    open()
+    expect(screen.getByTestId('agent-usage-agents-hint')).toHaveTextContent('New work by each agent over the whole mission')
+    expect(screen.getByTestId('agent-usage-memory-hint')).toHaveTextContent('not added to the totals above')
+    // A server that does not say whose window it is: the plain title.
+    expect(screen.getByTestId('agent-usage-memory-title')).toHaveTextContent('Conversation size now')
+  })
+
+  it('names the agent the conversation size belongs to, and shows the other agents\' own in their rows (an Intent at work)', () => {
+    const intentWindow = { usedTokens: 166_484, windowTokens: 1_000_000, percent: 17, level: 'normal' as const, model: 'claude-opus-5-5' }
+    const mainWindow = { usedTokens: 61_519, windowTokens: 1_000_000, percent: 6, level: 'normal' as const, model: 'claude-opus-5-5' }
+    render(<AgentUsagePill conversationId="c1" usage={usage({
+      mainContext: intentWindow, mainContextAgent: 'intent:f1',
+      agents: [
+        agent({ id: 'main', role: 'main', agentType: null, processedTokens: 67_100, context: mainWindow }),
+        agent({ id: 'intent:f1', role: 'intent', agentType: null, flowId: 'f1', processedTokens: 216_400, context: intentWindow }),
+      ],
+    })} />)
+    open()
+    expect(screen.getByTestId('agent-usage-memory-title')).toHaveTextContent('Intent agent: conversation size now')
+    expect(screen.getByTestId('agent-usage-memory-tokens')).toHaveTextContent('166.5k')
+    const rows = screen.getAllByTestId('agent-usage-row')
+    // The mission's own agent keeps its smaller conversation in its row; the Intent's is the section below, not repeated.
+    expect(within(rows[0]!).getByTestId('agent-usage-row-memory')).toHaveTextContent('6%')
+    expect(within(rows[1]!).queryByTestId('agent-usage-row-memory')).toBeNull()
   })
 
   it('says the plan covers the cost, and how the tokens split by kind', () => {

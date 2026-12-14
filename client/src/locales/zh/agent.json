@@ -1775,7 +1775,7 @@
     "title": "用量",
     "description": "按代理显示此任务的 token 与成本:主代理、其子代理及其 Intent。",
     "open": "用量:{{value}}",
-    "openWarning": "用量:{{value}}。主代理的内存已用 {{percent}}%",
+    "openWarning": "用量:{{value}}。当前工作代理的对话已占其窗口的 {{percent}}%",
     "processed": "已处理 {{tokens}} 个 token",
     "cached": "+{{tokens}} 从缓存读取",
     "cost": "成本 {{usd}}",
@@ -1784,6 +1784,7 @@
     "planValueNamed": "按标价计 {{usd}},已包含在你的 {{plan}} 套餐中",
     "kinds": "输入 {{input}} · 缓存写入 {{cacheWrite}} · 输出 {{output}} · 缓存读取 {{cacheRead}}",
     "agentsTitle": "按代理",
+    "agentsHint": "每个代理在整个任务中的新增工作量。从缓存重新读取的部分不计入。",
     "agent": {
       "main": "主代理",
       "intent": "Intent 代理",
@@ -1803,7 +1804,9 @@
       "unreported-subagents": "部分子代理未报告用量。",
       "ledger-only": "主代理的 token 来自提供方的账本。"
     },
-    "memoryTitle": "主代理内存",
+    "memoryTitle": "当前对话大小",
+    "memoryTitleOf": "{{agent}}:当前对话大小",
+    "memoryHint": "对话此刻占其窗口的比例。每次回复都会重新读取它,几乎全部来自缓存,因此不计入上方的合计。",
     "agentMemory": "内存已用 {{percent}}%",
     "empty": "暂无用量。"
   },

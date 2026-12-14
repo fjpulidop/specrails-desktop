@@ -1775,7 +1775,7 @@
     "title": "使用量",
     "description": "このミッションのトークンとコストをエージェント別に表示します:メインエージェント、そのサブエージェント、Intent。",
     "open": "使用量: {{value}}",
-    "openWarning": "使用量: {{value}}。メインエージェントのメモリは {{percent}}% 使用中です",
+    "openWarning": "使用量:{{value}}。作業中のエージェントの会話がウィンドウの {{percent}}% を占めています",
     "processed": "{{tokens}} トークン処理",
     "cached": "+キャッシュ読み取り {{tokens}}",
     "cost": "コスト {{usd}}",
@@ -1784,6 +1784,7 @@
     "planValueNamed": "定価換算 {{usd}}({{plan}} プランに含まれます)",
     "kinds": "入力 {{input}} · キャッシュ書き込み {{cacheWrite}} · 出力 {{output}} · キャッシュ読み取り {{cacheRead}}",
     "agentsTitle": "エージェント別",
+    "agentsHint": "ミッション全体で各エージェントが新たに処理した量です。キャッシュから読み直した分は含みません。",
     "agent": {
       "main": "メインエージェント",
       "intent": "Intent のエージェント",
@@ -1803,7 +1804,9 @@
       "unreported-subagents": "使用量を報告していないサブエージェントがあります。",
       "ledger-only": "メインエージェントのトークンはプロバイダーの台帳から取得しています。"
     },
-    "memoryTitle": "メインエージェントのメモリ",
+    "memoryTitle": "現在の会話サイズ",
+    "memoryTitleOf": "{{agent}}:現在の会話サイズ",
+    "memoryHint": "会話が現在ウィンドウのどれだけを占めているかを示します。応答のたびにほぼすべてキャッシュから読み直されるため、上の合計には加算されません。",
     "agentMemory": "メモリ {{percent}}% 使用中",
     "empty": "まだ使用量はありません。"
   },

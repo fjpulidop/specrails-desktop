@@ -111,6 +111,8 @@ export interface MissionUsage {
   }
   /** The window of the agent working most recently (an Intent's while it runs, else the mission's own): the warning colour and "Start fresh". */
   mainContext: AgentContextView | null
+  /** The id of the agent `mainContext` belongs to (in `agents`); null when no window was measured. */
+  mainContextAgent: string | null
   agents: AgentUsageEntry[]
   counts: { subagents: number; running: number; listed: number }
   coverage: { tokens: 'complete' | 'partial'; notes: UsageCoverageNote[] }
@@ -462,6 +464,7 @@ export function missionUsage(db: DbInstance, scope: CostScope, options: MissionU
     measuredAt: (options.now ?? (() => new Date().toISOString()))(),
     totals: { tokens: totalTokens, processedTokens: processedTokens(totalTokens), allTokens: allTokens(totalTokens), ...cost },
     mainContext: main?.context ?? null,
+    mainContextAgent: main?.context ? main.id : null,
     agents: listed,
     counts: { subagents: subagents.length, running: live.length, listed: live.length + shown.length },
     coverage: { tokens: notes.size === 0 ? 'complete' : 'partial', notes: [...notes].sort() },

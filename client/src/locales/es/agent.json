@@ -1775,7 +1775,7 @@
     "title": "Consumo",
     "description": "Tokens y coste de esta misión, por agente: el agente principal, sus subagentes y sus Intents.",
     "open": "Consumo: {{value}}",
-    "openWarning": "Consumo: {{value}}. La memoria del agente principal está al {{percent}} %",
+    "openWarning": "Consumo: {{value}}. La conversación del agente en curso ocupa el {{percent}} % de su ventana",
     "processed": "{{tokens}} tokens procesados",
     "cached": "+{{tokens}} leídos de caché",
     "cost": "Coste {{usd}}",
@@ -1784,6 +1784,7 @@
     "planValueNamed": "Valor a precio de lista {{usd}}, incluido en tu plan {{plan}}",
     "kinds": "Entrada {{input}} · caché escrita {{cacheWrite}} · salida {{output}} · caché leída {{cacheRead}}",
     "agentsTitle": "Por agente",
+    "agentsHint": "Trabajo nuevo de cada agente en toda la misión. Lo que relee de la caché no cuenta.",
     "agent": {
       "main": "Agente principal",
       "intent": "Agente del Intent",
@@ -1803,7 +1804,9 @@
       "unreported-subagents": "Algunos subagentes no informaron de su consumo.",
       "ledger-only": "Los tokens del agente principal salen del registro del proveedor."
     },
-    "memoryTitle": "Memoria del agente principal",
+    "memoryTitle": "Tamaño de la conversación ahora",
+    "memoryTitleOf": "{{agent}}: tamaño de la conversación ahora",
+    "memoryHint": "Cuánto ocupa la conversación en su ventana ahora mismo. Se relee en cada respuesta, casi toda de la caché, así que no se suma a los totales de arriba.",
     "agentMemory": "Memoria al {{percent}} %",
     "empty": "Todavía no hay consumo."
   },

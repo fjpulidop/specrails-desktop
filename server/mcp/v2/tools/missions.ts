@@ -2313,6 +2313,7 @@ function usageView(usage: Row): Row {
       costUsd: usd4(totals.costUsd), ...(totals.costEstimated ? { costEstimated: true } : {}), ...(Number(totals.unpricedTurns) > 0 ? { unpricedTurns: totals.unpricedTurns } : {}),
     },
     mainContext: contextView(usage.mainContext),
+    ...(typeof usage.mainContextAgent === 'string' ? { mainContextAgent: usage.mainContextAgent } : {}),
     billing: rows(usage.billing).map((entry) => ({ provider: entry.provider, billing: entry.billing, ...(entry.plan ? { plan: entry.plan } : {}) })),
     agents: rows(usage.agents).map((entry) => {
       const context = contextView(entry.context)

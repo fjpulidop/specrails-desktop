@@ -1775,7 +1775,7 @@
     "title": "Usage",
     "description": "Tokens and cost of this mission, by agent: the main agent, its sub-agents and its Intents.",
     "open": "Usage: {{value}}",
-    "openWarning": "Usage: {{value}}. The main agent's memory is {{percent}}% full",
+    "openWarning": "Usage: {{value}}. The conversation of the agent at work fills {{percent}}% of its window",
     "processed": "{{tokens}} tokens processed",
     "cached": "+{{tokens}} read from cache",
     "cost": "Cost {{usd}}",
@@ -1784,6 +1784,7 @@
     "planValueNamed": "List-price value {{usd}}, included in your {{plan}} plan",
     "kinds": "Input {{input}} · cache written {{cacheWrite}} · output {{output}} · cache read {{cacheRead}}",
     "agentsTitle": "By agent",
+    "agentsHint": "New work by each agent over the whole mission. What it re-reads from cache is not counted.",
     "agent": {
       "main": "Main agent",
       "intent": "Intent agent",
@@ -1803,7 +1804,9 @@
       "unreported-subagents": "Some sub-agents reported no usage.",
       "ledger-only": "The main agent's tokens come from the provider's ledger."
     },
-    "memoryTitle": "Main agent's memory",
+    "memoryTitle": "Conversation size now",
+    "memoryTitleOf": "{{agent}}: conversation size now",
+    "memoryHint": "How much of its window the conversation fills right now. Every reply re-reads it, nearly all from cache, so it is not added to the totals above.",
     "agentMemory": "Memory {{percent}}% full",
     "empty": "No usage yet."
   },
