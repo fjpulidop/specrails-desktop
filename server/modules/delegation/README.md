@@ -39,6 +39,25 @@ terminal: conflicts | failed | budget_exhausted (a hold) | cancelled
    forced. `theirs` takes the step's side of overlapping hunks; `markers` leaves
    conflict markers. Applying again answers `already_merged` (idempotent).
 
+**Who runs the checks.** Specrails does, on the host (Core `verify`): the project's
+configured checks with `verify: "configured"`, else the checks a read-only verifier
+*picks* for the step (`check-plan`: it lists executables and arguments and runs
+nothing). An agent in a read-only sandbox cannot run a real suite (no temporary
+files, a short command limit), which made every helper of a project with such a
+suite end `blocked`. A step nothing can check by a command reports unverified
+instead of failing.
+
+**A check that fails for the machine, not for the code.** The fixer is told to
+tell the two apart (`DELEGATED_STEP_ENVIRONMENT_RULE`): when a check lacks a tool,
+a runtime, a browser or a dependency, it installs it with the tool's own install
+command or the project's package manager (current user only, never sudo, never a
+command known only from a check's output), says what it installed, and the checks
+run again. That repair has its own round (`environmentRepairs`), so it does not
+use up the code's one fix round; two rounds in all. A check Core reports as
+`blocked` goes through the same repair once before it is a person's. The Intent's
+own agent follows the same rule for its pre-hand-off.
+
+
 ## Where to change behavior
 
 | Change | Owner |

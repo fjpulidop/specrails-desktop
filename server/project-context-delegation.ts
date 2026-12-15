@@ -735,6 +735,7 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
         const workRole = step.role as Exclude<typeof step.role, typeof SPEC_SYNC_ROLE | typeof PRE_HAND_OFF_ROLE>
         const graph = delegatedStepGraph({
           step: step.planStep, brief: step.brief, role: workRole, files: step.files, verify: step.verify,
+          repositoryId: parent.repositoryId ?? null,
           instructions: { work: AGENT_ROLES.find((spec) => spec.id === workRole)!.instructions, check: AGENT_ROLES.find((spec) => spec.id === 'verifier')!.instructions },
           engines: { work: engineOf(role(workRole), parent.provider), check: engineOf(role('verifier'), parent.provider) },
           capabilities: probe.capabilities,

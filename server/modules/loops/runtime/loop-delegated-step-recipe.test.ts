@@ -6,7 +6,7 @@ import { compileLoopToDefinition } from './loop-definition'
 import { factoryLoopsForCapabilities, getFactoryLoop } from './loop-factory'
 import { effectivePieceOutcomes, validateLoopGraph, type LoopGraph } from './loop-graph'
 import {
-  DELEGATED_STEP_ENDS, DELEGATED_STEP_LOOP_ID, DELEGATED_STEP_ROLES, delegatedStepGraph, delegatedStepVerification, inertTemplateText, supportsDelegatedSteps,
+  DELEGATED_STEP_ENDS, DELEGATED_STEP_ENVIRONMENT_RULE, DELEGATED_STEP_LOOP_ID, DELEGATED_STEP_ROLES, delegatedStepGraph, delegatedStepVerification, inertTemplateText, supportsDelegatedSteps,
   type DelegatedStepRecipeInput,
 } from './loop-delegated-step-recipe'
 
@@ -28,6 +28,8 @@ const OUTCOMES: Record<string, readonly string[]> = {
   'role-turn': ['next', 'invalid', 'failed'],
   verify: ['pass', 'fail', 'failed'],
 }
+
+const route = (graph: LoopGraph, source: string, label: string) => graph.edges.find((edge) => edge.source === source && edge.label === label)?.target
 
 function assertWired(graph: LoopGraph) {
   expect(validateLoopGraph(graph)).toMatchObject({ valid: true })
@@ -59,7 +61,7 @@ describe('factory:delegated-step', () => {
     expect(graph.config.agents?.roles?.[DELEGATED_STEP_ROLES.work]).toMatchObject({ provider: 'inherit', access: 'write', artifacts: 'none' })
     expect(graph.config.agents?.roles?.[DELEGATED_STEP_ROLES.check]).toMatchObject({ provider: 'codex', model: 'small', effort: 'low', access: 'read' })
     const fixBudget = graph.nodes.find((node) => node.id === 'init')!.data!.params as { set: Record<string, unknown> }
-    expect(fixBudget.set.fixLimit).toBe(1)
+    expect(fixBudget.set).toMatchObject({ fixLimit: 1, environmentLimit: 1, roundLimit: 2, rounds: 0 })
     for (const end of [DELEGATED_STEP_ENDS.done, DELEGATED_STEP_ENDS.doneAfterFix, DELEGATED_STEP_ENDS.verificationFailed, DELEGATED_STEP_ENDS.workBlocked]) {
       expect(graph.nodes.some((node) => node.id === end && node.type === 'end'), end).toBe(true)
     }
@@ -71,7 +73,52 @@ describe('factory:delegated-step', () => {
     assertWired(graph)
     const check = graph.nodes.find((node) => node.id === 'check')!
     expect(check.data).toMatchObject({ kind: 'verify', params: { commands: 'configured', hostBlockers: true } })
-    expect(graph.edges.some((edge) => edge.source === 'check' && edge.label === 'blocked' && edge.target === DELEGATED_STEP_ENDS.verificationBlocked)).toBe(true)
+    // A check that could not run is first the step's to repair, once; only then a person's.
+    expect(route(graph, 'check', 'blocked')).toBe('blocked-findings')
+    expect(route(graph, 'blocked-findings', 'next')).toBe('blocked-budget')
+    expect(route(graph, 'blocked-budget', 'true')).toBe('fix')
+    expect(route(graph, 'blocked-budget', 'false')).toBe(DELEGATED_STEP_ENDS.verificationBlocked)
+  })
+
+  it('has Specrails run the checks a verifier picks when it knows the step\'s repository: no agent runs a suite in a read-only sandbox', () => {
+    const graph = delegatedStepGraph({ ...base, repositoryId: 'repo-1', capabilities: { ...CAPS, hostBlockers: 1 } })
+    assertWired(graph)
+    const kinds = graph.nodes.filter((node) => node.type === 'core').map((node) => `${node.id}:${node.data?.kind}`)
+    expect(kinds).toEqual(expect.arrayContaining(['check-plan:role-turn', 'plan-empty:condition', 'check:verify', 'fix:role-turn']))
+    const plan = graph.nodes.find((node) => node.id === 'check-plan')!.data!.params as { prompt: string; roleId: string; structuredOutput: { properties: Record<string, unknown> } }
+    expect(plan.roleId).toBe(DELEGATED_STEP_ROLES.check)
+    expect(plan.prompt).toContain('you run nothing and edit nothing, Specrails runs the checks you list')
+    expect(plan.prompt).toContain('repositoryId `repo-1`')
+    expect(plan.prompt).toContain('Prefer a narrow run')
+    expect(Object.keys(plan.structuredOutput.properties)).toEqual(['summary', 'verification'])
+    // Only the step's own checks: never the whole configured suite, never a repository's standard check on top.
+    expect(graph.nodes.find((node) => node.id === 'check')!.data!.params).toEqual({ commands: [], additionalCommandsFrom: 'check-plan', unverified: true, setup: 'configured', hostBlockers: true })
+    // Nothing a command can check (a note, a picture): the step reports, unverified, instead of failing.
+    expect(route(graph, 'plan-empty', 'false')).toBe(DELEGATED_STEP_ENDS.reported)
+    expect(route(graph, 'plan-empty', 'true')).toBe('check')
+    // The brief's own commands are listed for Specrails to run, inert to Core templates.
+    const named = delegatedStepGraph({ ...base, repositoryId: 'repo-1', verify: { kind: 'commands', commands: ['npm test -- report', 'echo {{x}}'] } })
+    const namedPrompt = String((named.nodes.find((node) => node.id === 'check-plan')!.data!.params as { prompt: string }).prompt)
+    expect(namedPrompt).toContain('list exactly these, in order: `npm test -- report`; `echo { {x} }`')
+  })
+
+  it('lets a step repair its machine without spending its code fix: two rounds in all, each counted for what it went to', () => {
+    const graph = delegatedStepGraph({ ...base, repositoryId: 'repo-1', capabilities: { ...CAPS, hostBlockers: 1 } })
+    const fix = graph.nodes.find((node) => node.id === 'fix')!.data!.params as { prompt: string; structuredOutput: { properties: Record<string, unknown> } }
+    expect(fix.prompt).toContain(DELEGATED_STEP_ENVIRONMENT_RULE)
+    expect(DELEGATED_STEP_ENVIRONMENT_RULE).toContain('install it yourself')
+    expect(DELEGATED_STEP_ENVIRONMENT_RULE).toContain('Never sudo')
+    expect(fix.structuredOutput.properties).toHaveProperty('environment')
+    expect(route(graph, 'fix', 'next')).toBe('fix-kind')
+    expect(route(graph, 'fix-kind', 'true')).toBe('count-environment')
+    expect(route(graph, 'fix-kind', 'false')).toBe('fix-spent')
+    expect((graph.nodes.find((node) => node.id === 'count-environment')!.data!.params as { increment: unknown }).increment).toEqual({ environmentRepairs: 1, rounds: 1 })
+    expect((graph.nodes.find((node) => node.id === 'fix-spent')!.data!.params as { increment: unknown }).increment).toEqual({ fixRounds: 1, rounds: 1 })
+    // Either way the checks run again, and the sum of rounds bounds the step.
+    expect(route(graph, 'count-environment', 'next')).toBe('check')
+    expect(route(graph, 'fix-spent', 'next')).toBe('check')
+    expect((graph.nodes.find((node) => node.id === 'fix-budget')!.data!.params as { expr: string }).expr).toBe('$vars.rounds < $vars.roundLimit')
+    expect(route(graph, 'fix-budget', 'false')).toBe(DELEGATED_STEP_ENDS.verificationFailed)
   })
 
   it('names the brief\'s own commands to the verifier, inert to Core templates', () => {
@@ -114,8 +161,8 @@ const coreCli = coreRoot ? path.join(coreRoot, 'dist/agent-runtime/cli.js') : ''
 
 describe.skipIf(!coreRoot || !existsSync(coreCli))('factory:delegated-step against the real Core catalog', () => {
   it('validates structurally in Core', () => {
-    for (const verify of [{ kind: 'verifier' }, { kind: 'configured' }] as const) {
-      const definition = compileLoopToDefinition(delegatedStepGraph({ ...base, verify }), { id: DELEGATED_STEP_LOOP_ID, title: 'Delegated step', constants: {}, provider: 'claude', roles: {} })
+    for (const [verify, repositoryId] of [[{ kind: 'verifier' }, null], [{ kind: 'configured' }, null], [{ kind: 'verifier' }, 'repo-1'], [{ kind: 'commands', commands: ['npm test'] }, 'repo-1']] as const) {
+      const definition = compileLoopToDefinition(delegatedStepGraph({ ...base, verify: verify as DelegatedStepRecipeInput['verify'], repositoryId, capabilities: { ...CAPS, hostBlockers: 1 } }), { id: DELEGATED_STEP_LOOP_ID, title: 'Delegated step', constants: {}, provider: 'claude', roles: {} })
       const validated = spawnSync(process.execPath, [coreCli, 'workflows', 'validate', '--stdin', '--structural'], { input: JSON.stringify(definition), encoding: 'utf8' })
       expect(validated.status, validated.stdout + validated.stderr).toBe(0)
     }
