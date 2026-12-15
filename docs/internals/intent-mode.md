@@ -1008,6 +1008,15 @@ opens: `active` Flows become `paused` (sessions never survive a restart);
 `handoff:*` complete as `paused`; a missing worktree becomes `needs-review`
 (nothing is deleted). Handed-off and terminal Flows are untouched.
 
+**On the phone.** The Companion shows the same pill above its message box. The
+mission's own read (`specrails_missions(get)`, `options.view: "mobile"`) carries it
+as `intent.spec` (`phoneSpec`, `server/mcp/v2/tools/mission-phone-spec.ts`): the
+last pre-hand-off's verdict and commands, what the spec still misses, how many
+things are open, and `held` (a pre-hand-off the agent asked for is running). While
+`held` is true the phone shows "Checking before the hand-off…" next to "Hand off
+anyway", as Desktop holds its own button. A `flow.spec` change reaches the phone as
+a `mission.updated` hint, so the pill follows without polling.
+
 ## Intent → Spec loop
 
 `factory:flow-spec` ([recipe](../../server/modules/loops/runtime/loop-flow-spec-recipe.ts))

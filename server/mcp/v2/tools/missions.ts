@@ -1,5 +1,6 @@
 import fs from 'fs'
 import { specIntentOf } from '../../../modules/specs/domain/intent'
+import { phoneSpec } from './mission-phone-spec'
 import { asRecord, clip } from '../core/text'
 import { launchForecast, scaledCost, turnCostFromLedger } from '../core/forecast'
 import path from 'path'
@@ -1117,7 +1118,12 @@ async function mobileMission(ctx: V2CallContext, args: Row): Promise<unknown> {
     // The header's usage pill: the figure, who did the work and the main agent's memory (the sheet reads `usage`).
     let usage: Row | null = null
     try { usage = phoneUsage(usageView(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}/usage?limit=0`)))) } catch { usage = null }
-    view = { ...view, cards: mobileCards(cards), intent: flow && flowRef ? { ref: flowRef, state: flow.state } : null, limitContinueAt: read.limitContinueAt, ...(usage ? { usage } : {}) }
+    // The Scribe pill: where the Intent's living spec stands, while the Intent is open (what the server already holds: no fresh check).
+    let spec: Row | null = null
+    if (flow && row && (flow.state === 'active' || flow.state === 'paused')) {
+      try { spec = phoneSpec(record(await apiCall(ctx, 'GET', `${flowBase(row)}/${enc(flow.id)}/spec`)).spec) } catch { spec = null }
+    }
+    view = { ...view, cards: mobileCards(cards), intent: flow && flowRef ? { ref: flowRef, state: flow.state, ...(spec ? { spec } : {}) } : null, limitContinueAt: read.limitContinueAt, ...(usage ? { usage } : {}) }
     const session = ctx.sessionState as object
     const sent = sentSnapshots.get(session) ?? new Map<string, SentSnapshot>()
     sentSnapshots.set(session, sent)
@@ -2357,6 +2363,7 @@ function phoneUsage(usage: Row): Row {
   }
   const billing = rows(usage.billing)
   const onPlan = billing.length > 0 && billing.every((entry) => entry.billing === 'plan')
+  const contextRole = typeof usage.mainContextAgent === 'string' ? rows(usage.agents).find((agent) => agent.id === usage.mainContextAgent)?.role : null
   return {
     headline: usage.headline ?? 'tokens',
     processedTokens: totals.processedTokens ?? null,
@@ -2366,6 +2373,8 @@ function phoneUsage(usage: Row): Row {
     ...(onPlan ? { plan: planDisplay(billing.map((entry) => entry.plan).find((plan) => typeof plan === 'string')) } : {}),
     shares,
     context: usage.mainContext ?? null,
+    // Whose conversation that is (`main`, `intent`): the phone names it over the figure.
+    ...(contextRole ? { contextRole } : {}),
     counts: usage.counts,
   }
 }
