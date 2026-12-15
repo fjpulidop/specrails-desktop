@@ -158,6 +158,8 @@ export interface IntentPreHandOffChecks {
   commands: Array<{ command: string; ok: boolean; seconds: number | null; failures: string[]; repositoryId?: string | null }>
   /** Repositories no check covers (ids). */
   uncovered?: string[]
+  /** What the pre-hand-off installed on this machine to let a check run. */
+  installed?: string[]
   step: string
   at: string | null
   current: boolean | null

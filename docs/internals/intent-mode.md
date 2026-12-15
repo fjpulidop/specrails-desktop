@@ -1008,6 +1008,17 @@ opens: `active` Flows become `paused` (sessions never survive a restart);
 `handoff:*` complete as `paused`; a missing worktree becomes `needs-review`
 (nothing is deleted). Handed-off and terminal Flows are untouched.
 
+**When the machine lacks something.** A check that fails because this machine
+lacks a tool, a runtime, a browser or a dependency (Core marks it:
+`environmentFailure`), or that could not run at all, is repaired by the
+pre-hand-off itself, once (`environment-repair`, role `machine-repair`), and run
+again. Nobody has to be watching: one the person starts from the pill, or a
+checkpoint, mends the machine like one the agent runs. The role installs with the
+tool's own install command or the project's package manager, for the current
+user (never sudo, never a command known only from a check's output), changes no
+file of the worktree, and what it installed is said in the pill and in the note
+to the agent (`checks.installed`). A failure of the code asks for no repair.
+
 **On the phone.** The Companion shows the same pill above its message box. The
 mission's own read (`specrails_missions(get)`, `options.view: "mobile"`) carries it
 as `intent.spec` (`phoneSpec`, `server/mcp/v2/tools/mission-phone-spec.ts`): the

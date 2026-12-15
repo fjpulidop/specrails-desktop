@@ -1427,6 +1427,7 @@
       "pillDescription": "Specrails 在 hand-off 之前对此 Intent 的记录。代理在运行自己的 pre-hand-off 时，或在你转交时才会读到。",
       "pillOpen": "打开书记的记录",
       "sectionChecks": "hand-off 检查",
+      "installed": "为运行检查已在本机安装:",
       "sectionSpec": "Spec",
       "sectionHistory": "历史",
       "checksNever": "尚未在此工作上运行。",

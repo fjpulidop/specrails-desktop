@@ -1427,6 +1427,7 @@
       "pillDescription": "Lo que Specrails anota sobre este Intent antes del hand-off. El agente lo lee cuando ejecuta su propio pre-hand-off, o cuando tú se lo pasas.",
       "pillOpen": "Abrir las notas del Escriba",
       "sectionChecks": "Verificaciones del hand-off",
+      "installed": "Instalado en esta máquina para poder ejecutar las verificaciones:",
       "sectionSpec": "Spec",
       "sectionHistory": "Historial",
       "checksNever": "Aún no se han ejecutado sobre este trabajo.",

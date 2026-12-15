@@ -80,6 +80,13 @@ export function IntentSpecPillView({ live, active }: { live: ReturnType<typeof u
           <p className={status.checks?.verdict === 'failed' && !status.checking ? 'text-accent-warning' : 'text-muted-foreground'}>
             {checks ? t(`flow.spec.${checks.key}`, checks.values ?? {}) : t('flow.spec.checksNever')}
           </p>
+          {/* The person's machine changed: said in plain sight, with the command used. */}
+          {status.checks?.installed && status.checks.installed.length > 0 && (
+            <div data-testid="flow-spec-installed">
+              <p className="text-foreground">{t('flow.spec.installed')}</p>
+              <ul className="pl-4">{status.checks.installed.map((item) => <li key={item} className="break-words font-mono text-muted-foreground">{item}</li>)}</ul>
+            </div>
+          )}
           {status.checks && !status.checking && byRepository && (
             <div className="space-y-1.5">
               {byRepository.map((group) => (

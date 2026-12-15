@@ -590,7 +590,7 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
     const owner = store.findByRun(runId)
     const mounts = owner ? [{ repositoryId: owner.parent.kind === 'intent' ? repositoriesOfIntent(owner.parent.flowId)[0]?.id ?? null : null, worktreePath: owner.worktreePath }, ...(companionsOf.read(owner.id) ?? [])] : []
     const repositoryOf = (cwd: string): string | null => mounts.find((mount) => mount.worktreePath && (canonical(cwd) === canonical(mount.worktreePath) || isInside(cwd, mount.worktreePath)))?.repositoryId ?? null
-    const checks = check.output === undefined ? null : preHandOffChecksOf(check.outcome ?? (valid === true ? 'pass' : 'fail'), check.output, repositoryOf)
+    const checks = check.output === undefined ? null : preHandOffChecksOf(check.outcome ?? (valid === true ? 'pass' : 'fail'), check.output, repositoryOf, output('environment-repair').output)
     if (health) keptHealth.write(runId, health)
     if (checks) keptChecks.write(runId, checks)
     const review = preHandOffReviewOf(output('review').output)

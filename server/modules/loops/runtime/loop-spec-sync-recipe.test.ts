@@ -4,6 +4,7 @@ import { compileLoopToDefinition } from './loop-definition'
 import { factoryLoopsForCapabilities, getFactoryLoop } from './loop-factory'
 import { CORE_NODE_KINDS, validateLoopGraph, type LoopGraph } from './loop-graph'
 import {
+  PRE_HAND_OFF_ENVIRONMENT_EXPR, PRE_HAND_OFF_REPAIR_LEFT_EXPR,
   PRE_HAND_OFF_ENDS, PRE_HAND_OFF_LOOP_ID, PRE_REVIEW_GATE_EXPR, PRE_REVIEW_LIMIT, PRE_REVIEW_SCHEMA, SPEC_SYNC_ENDS, SPEC_SYNC_LOOP_ID, preHandOffChecksOf, preHandOffGraph, preHandOffNote, preHandOffReviewNote, preHandOffReviewOf, specHealthNote, specHealthOf, specSyncGraph,
   supportsPreHandOff, supportsSpecSync,
 } from './loop-spec-sync-recipe'
@@ -218,6 +219,35 @@ describe('factory:pre-hand-off', () => {
     expect(preHandOffNote(multi)).toBe('The hand-off checks fail: `npm test` (repository r-web) fails: 1 failed.')
     expect(preHandOffChecksOf('blocked', { summary: 'No check covers docs.', uncoveredRepositories: ['r-docs', 7], blocker: { reason: 'docs has no check' } })).toMatchObject({ verdict: 'blocked', uncovered: ['r-docs'] })
     expect(preHandOffChecksOf('pass', null)).toBeNull()
+  })
+
+  it('repairs the machine itself when Core says a check failed for it, once, and says what it installed', () => {
+    const graph = preHandOffGraph({ engine: { provider: 'inherit' }, derive: false, capabilities: { engineV2: 1, workflowDefinitions: 1, hostBlockers: 1, environmentRepairSignal: 1 } })
+    const route = (source: string, label: string) => graph.edges.find((edge) => edge.source === source && edge.label === label)?.target
+    // A failed or blocked check goes through the repair before its verdict stands; nobody has to be watching.
+    expect(route('check', 'fail')).toBe('environment-gate')
+    expect(route('check', 'blocked')).toBe('blocked-gate')
+    expect((graph.nodes.find((node) => node.id === 'environment-gate')!.data!.params as { expr: string }).expr).toBe(`${PRE_HAND_OFF_ENVIRONMENT_EXPR} && ${PRE_HAND_OFF_REPAIR_LEFT_EXPR}`)
+    expect(route('environment-gate', 'true')).toBe('environment-repair')
+    expect(route('environment-gate', 'false')).toBe(PRE_HAND_OFF_ENDS.failed)
+    expect(route('blocked-gate', 'false')).toBe(PRE_HAND_OFF_ENDS.blocked)
+    const repair = graph.nodes.find((node) => node.id === 'environment-repair')!.data!.params as { prompt: string; roleId: string }
+    // Its own role: it writes to the machine and never needs an OpenSpec change to exist.
+    expect(graph.config.agents?.roles?.[repair.roleId]).toMatchObject({ access: 'write', artifacts: 'none', provider: 'inherit' })
+    expect(repair.prompt).toContain('Never sudo')
+    expect(repair.prompt).toContain('change no file of this worktree')
+    // Whatever the turn did, the checks run again, once: the count bounds it.
+    for (const outcome of ['next', 'invalid', 'failed']) expect(route('environment-repair', outcome)).toBe('environment-count')
+    expect(route('environment-count', 'next')).toBe('check')
+    // A Core that does not mark the machine's failures: as before, the verdict stands at once.
+    const old = preHandOffGraph({ engine: { provider: 'inherit' }, derive: false, capabilities: { engineV2: 1, workflowDefinitions: 1, hostBlockers: 1 } })
+    expect(old.edges.find((edge) => edge.source === 'check' && edge.label === 'fail')?.target).toBe(PRE_HAND_OFF_ENDS.failed)
+    expect(old.nodes.some((node) => node.id === 'environment-repair')).toBe(false)
+    // What it installed reaches the person and the agent, whatever the verdict.
+    const passed = preHandOffChecksOf('pass', { commands: [{ command: 'x', exitCode: 0 }] }, undefined, { structured: { installed: ['Chromium for Playwright (playwright install chromium)', '', 7], summary: 's' } })!
+    expect(passed.installed).toEqual(['Chromium for Playwright (playwright install chromium)'])
+    expect(preHandOffNote(passed)).toBe('The hand-off checks pass (1 command). Specrails installed on this machine to run them: Chromium for Playwright (playwright install chromium).')
+    expect(preHandOffChecksOf('pass', { commands: [] }, undefined, { structured: { installed: [] } })).not.toHaveProperty('installed')
   })
 
   it('shows the end of what a command printed when it failed and no failure could be named', () => {

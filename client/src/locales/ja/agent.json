@@ -1427,6 +1427,7 @@
       "pillDescription": "hand-off の前に Specrails がこの Intent について記録した内容です。エージェントは自身の pre-hand-off を実行したとき、またはあなたが渡したときに読みます。",
       "pillOpen": "書記のメモを開く",
       "sectionChecks": "hand-off のチェック",
+      "installed": "チェックを実行するためにこのマシンにインストールしたもの:",
       "sectionSpec": "Spec",
       "sectionHistory": "履歴",
       "checksNever": "この作業ではまだ実行されていません。",
