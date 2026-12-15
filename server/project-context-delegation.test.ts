@@ -9,7 +9,7 @@ vi.mock('./modules/missions/runtime/mission-plan', async (load) => ({
   delegatedStepChanged: (conversationId: string, step: unknown) => { planCalls.push({ conversationId, step }); if (conversationId === 'boom') throw new Error('plan') },
 }))
 
-import { CHECKPOINT_MIN_FILES, CHECKPOINT_MIN_INTERVAL_MS, CHECKPOINT_MIN_LINES, CHECKPOINT_STEP, carryDerivationRecords, createSpecSync, integrateAcrossRepositories, stepExecutionManifest, type StepCompanion, notifyPlanOfStep, orchestratorSafePoint, openDelegatedSteps, recheckRenewalOnSettled, type OrchestratorActivity, type SpecSyncDeps, type SpecSyncStatus } from './project-context-delegation'
+import { RUN_TITLE_MAX, delegatedStepRunName, CHECKPOINT_MIN_FILES, CHECKPOINT_MIN_INTERVAL_MS, CHECKPOINT_MIN_LINES, CHECKPOINT_STEP, carryDerivationRecords, createSpecSync, integrateAcrossRepositories, stepExecutionManifest, type StepCompanion, notifyPlanOfStep, orchestratorSafePoint, openDelegatedSteps, recheckRenewalOnSettled, type OrchestratorActivity, type SpecSyncDeps, type SpecSyncStatus } from './project-context-delegation'
 import type { DelegatedStep } from './modules/delegation'
 import { preHandOffChecksOf, specHealthOf } from './modules/loops/runtime/loop-spec-sync-recipe'
 
@@ -354,5 +354,21 @@ describe('a host-run step of a multi-repository Intent', () => {
     const other = vi.fn().mockResolvedValueOnce({ outcome: 'clean', files: ['a.md'] }).mockResolvedValueOnce({ outcome: 'conflicts', files: [], conflicts: ['openspec/changes/x/design.md'] })
     expect(await integrateAcrossRepositories({ integrate: other as never }, [companion('r-web', { resultSha: 'r' })], { parentWorktree: '/intent/api', provider: 'claude', baseSha: 'b', resultSha: 'r', strategy: 'auto' }))
       .toMatchObject({ outcome: 'conflicts', conflicts: ['r-web:openspec/changes/x/design.md'] })
+  })
+})
+
+describe('the name of a delegated step\'s run', () => {
+  it('fits what a run\'s title may hold, however long the agent named its plan step', () => {
+    expect(delegatedStepRunName('[step 2] Postures')).toBe('Delegated step · [step 2] Postures')
+    // Seen: a step named with a whole sentence made the engine refuse the definition, and the helper never started.
+    const long = '[step 4] Generador tools/level_gen.py, pruebas golden y bot headless tools/test_level_gen.py y fixtures necesarios, sin modificar mundos originales'
+    const name = delegatedStepRunName(long)
+    expect(name.length).toBeLessThanOrEqual(RUN_TITLE_MAX)
+    expect(name.startsWith('Delegated step · [step 4] Generador tools/level_gen.py')).toBe(true)
+    expect(name.endsWith('…')).toBe(true)
+    // Exactly at the limit: kept whole. Line breaks never reach a title.
+    const exact = 'x'.repeat(RUN_TITLE_MAX - 'Delegated step · '.length)
+    expect(delegatedStepRunName(exact)).toBe(`Delegated step · ${exact}`)
+    expect(delegatedStepRunName('one\n  two')).toBe('Delegated step · one two')
   })
 })

@@ -235,6 +235,11 @@ describe('factory:pre-hand-off', () => {
       ['1 failed'], [], [],
     ])
     expect(preHandOffNote(checks)).toContain('`tools/test.sh` fails: loading | ERROR: Identifier "Hud" not declared | at: suite:6660 | ERROR: Identifier "Pad" not declared | at: suite:6662')
+    // A message a tool draws inside a frame keeps its words and loses the frame; lines of rules alone are dropped.
+    const framed = ['Error: Executable doesn\'t exist at /cache/chromium', '╔══════════════╗', '║ Looks like the tool was just installed. ║', '║                ║', '║     tool install     ║', '╚══════════════╝', '', '----------------------------------------', 'Ran 4 tests in 0.922s', '', 'FAILED (errors=4)'].join('\n')
+    expect(preHandOffChecksOf('fail', { commands: [{ command: 'x', exitCode: 1, output: framed }] })!.commands[0]!.failures).toEqual([
+      'Error: Executable doesn\'t exist at /cache/chromium', 'Looks like the tool was just installed.', 'tool install', 'Ran 4 tests in 0.922s', 'FAILED (errors=4)',
+    ])
     // Only the last lines of a long output, each cut to a readable length.
     const long = preHandOffChecksOf('fail', { commands: [{ command: 'x', exitCode: 1, output: [...Array.from({ length: 40 }, (_, index) => `line ${index}`), 'y'.repeat(500)].join('\n') }] })!
     expect(long.commands[0]!.failures).toHaveLength(6)

@@ -91,6 +91,17 @@ export function recheckRenewalOnSettled(step: Pick<DelegatedStep, 'conversationI
  * names (Specrails overlay: running → in progress, integrated → review,
  * conflicts / failed / spend limit → blocked). Best effort, never throws.
  */
+/** A run's title may hold this many characters (the engine refuses a definition with a longer one). */
+export const RUN_TITLE_MAX = 120
+/**
+ * The name of the run of a delegated step, within what a run's title may hold. An agent may name its
+ * plan step with a whole sentence; the run that carries it out must still start.
+ */
+export function delegatedStepRunName(planStep: string): string {
+  const name = `Delegated step · ${planStep.replace(/\s+/g, ' ').trim()}`
+  return name.length <= RUN_TITLE_MAX ? name : `${name.slice(0, RUN_TITLE_MAX - 1).trimEnd()}…`
+}
+
 export function notifyPlanOfStep(step: Pick<DelegatedStep, 'id' | 'conversationId' | 'planStep' | 'state'>, projectSlug: string, at: string = new Date().toISOString()): void {
   if (!step.conversationId) return
   try { delegatedStepChanged(step.conversationId, { id: step.id, step: step.planStep, state: step.state, at, ref: `step:${projectSlug}/${step.id}` }) } catch { /* the plan is advisory */ }
@@ -729,7 +740,7 @@ export function createProjectDelegation(deps: { ctx: ProjectContext; db: DbInsta
           capabilities: probe.capabilities,
         })
         const request = {
-          runId, loopId: DELEGATED_STEP_LOOP_ID, loopName: `Delegated step · ${step.planStep.slice(0, 120)}`, graph, projectId: project.id,
+          runId, loopId: DELEGATED_STEP_LOOP_ID, loopName: delegatedStepRunName(step.planStep), graph, projectId: project.id,
           ...(parent.repositoryId ? { repositoryId: parent.repositoryId } : {}),
           cwd: worktreePath, repoDir: worktreePath, railIndex: null, ticketId: null, spec: undefined,
           constants: loadConstantMap(desktopDb), provider: parent.provider, model, ...(effort ? { effort } : {}),

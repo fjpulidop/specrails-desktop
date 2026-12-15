@@ -292,6 +292,8 @@ export function preHandOffChecksOf(outcome: string | null | undefined, output: u
 }
 
 const OUTPUT_TAIL_LINES = 6
+/** Box-drawing and block characters, and a run of three or more of one rule character. */
+const FRAME = /[\u2500-\u259F]+|([-=_*~#])\1{2,}/g
 // eslint-disable-next-line no-control-regex
 const ANSI = /\u001b\[[0-9;]*[A-Za-z]/g
 /** The last distinct lines a command printed, oldest first: what stands in for failures nobody could name. */
@@ -301,8 +303,9 @@ function outputTail(output: unknown): string[] {
   const tail: string[] = []
   const lines = output.replace(ANSI, '').split(/\r?\n/)
   for (let index = lines.length - 1; index >= 0 && tail.length < OUTPUT_TAIL_LINES; index -= 1) {
-    const line = lines[index]!.trim()
-    if (!line || seen.has(line)) continue
+    // A frame drawn around a message (box characters, rules of dashes) says nothing: its text is kept, the frame is not.
+    const line = lines[index]!.replace(FRAME, ' ').replace(/\s+/g, ' ').trim()
+    if (!/[\p{L}\p{N}]/u.test(line) || seen.has(line)) continue
     seen.add(line)
     tail.unshift(line.slice(0, 300))
   }
