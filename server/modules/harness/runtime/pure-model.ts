@@ -145,7 +145,8 @@ export const runPureModel: PureModelRunner = (request) => {
     child.on('error', (err) => fail(err.message))
     child.on('close', (code) => {
       if (settled) return
-      if (code !== 0) { fail(`${adapter.binary} exit code=${code}${stderr ? `; stderr=${stderr.slice(-300)}` : ''}`); return }
+      // A provider that ends badly usually said why in its own result (an expired login, a refused request): that is what gets reported.
+      if (code !== 0) { fail(providerError ? providerError.slice(0, 500) : `${adapter.binary} exit code=${code}${stderr ? `; stderr=${stderr.slice(-300)}` : ''}`); return }
       if (providerError) { fail(providerError.slice(0, 500)); return }
       if (!text.trim()) { fail(`${request.label}: the provider returned no text`); return }
       settled = true
