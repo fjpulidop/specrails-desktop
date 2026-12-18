@@ -17,6 +17,14 @@ and not the agent's, and the tools the agent calls to reach them.
   existed and were touched, the verification) and how its answer is read. One full
   review, then rounds that only check: a new finding then counts only when it names
   a file that changed since. An amendment never blocks.
+- [runtime/agent-run.ts](runtime/agent-run.ts): one agent, one task, one answer. A Core
+  session of its own, opened, given a single prompt, awaited and closed. Read-only
+  the way each driver allows: only the reading tools where tools can be filtered, a
+  read-only sandbox otherwise; never sub-agents or connectors.
+- [runtime/review-service.ts](runtime/review-service.ts): runs the review that comes
+  next and writes its findings into the Spec. The diff is handed over as a file in
+  the Spec's folder, so the reviewer needs no shell. An answer that is not the JSON
+  asked for is asked for once more, and then it is Specrails that failed.
 - [runtime/change-measure.ts](runtime/change-measure.ts): what the work changed,
   measured from git and never taken from what the agent says. A snapshot is a tree
   built through a temporary index: the working tree and its index are not touched.

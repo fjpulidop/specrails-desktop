@@ -3066,6 +3066,11 @@
         "./verification"
       ],
       "domain/verification.ts": [],
+      "runtime/agent-run.ts": [
+        "../../agent-sessions",
+        "./harness-failure",
+        "crypto"
+      ],
       "runtime/build-service.ts": [
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
@@ -3110,6 +3115,21 @@
         "../../accounting/runtime/result-event",
         "readline",
         "tree-kill"
+      ],
+      "runtime/review-service.ts": [
+        "../../agent-sessions",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-record-store",
+        "../../specs/runtime/spec-records",
+        "../domain/reviewer",
+        "./agent-run",
+        "./build-service",
+        "./change-measure",
+        "./harness-failure",
+        "./spec-workspace",
+        "child_process",
+        "fs",
+        "path"
       ],
       "runtime/running-jobs.ts": [],
       "runtime/spec-workspace.ts": [

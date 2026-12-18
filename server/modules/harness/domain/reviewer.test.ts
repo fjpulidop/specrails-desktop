@@ -27,6 +27,7 @@ describe('the reviewer', () => {
     expect(text).toContain('A1 by the agent: changed C2 from "It exports 10,000 customers in under 5 seconds." to "It exports 10,000 customers in under 10 seconds.". Reason: The query cannot go faster')
     expect(text).toContain('D1: Comma as separator. Reason: It is the standard.')
     expect(text).toContain('Run `git diff ' + 'a'.repeat(40) + '` there to see it.')
+    expect(reviewUserPrompt(material({ repositories: [{ id: 'app', name: 'App', path: '/work/app', baseSha: 'a'.repeat(40), changedFiles: ['src/export.ts'], diffFile: '/home/specs/7/reviews/1/app.diff' }] }))).toContain('The whole diff is in the file /home/specs/7/reviews/1/app.diff: read it.')
     expect(text).toContain('Tests that existed before and were modified or removed:\n- src/list.test.ts')
     expect(text).toContain('nothing passes by deleting or disabling a test')
     expect(text).toContain('- npm test: preexisting (Fails in exactly the same tests on the unchanged code.)')

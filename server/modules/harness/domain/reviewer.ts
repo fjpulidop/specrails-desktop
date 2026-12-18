@@ -18,7 +18,7 @@ export interface ReviewMaterial {
   rules: SpecRules
   kind: 'full' | 'check'
   /** One entry per repository: where it is, the commit the work started from and what changed since. */
-  repositories: Array<{ id: string; name: string; path: string; baseSha: string; changedFiles: string[]; truncated?: boolean }>
+  repositories: Array<{ id: string; name: string; path: string; baseSha: string; changedFiles: string[]; truncated?: boolean; /** The whole diff, in a file the reviewer can read whatever tools it has. */ diffFile?: string }>
   /** Tests that existed before the work and that it modified or removed. */
   touchedTests: string[]
   verification?: Pick<VerificationResult, 'status' | 'checks' | 'counts'>
@@ -28,7 +28,7 @@ export interface ReviewMaterial {
 }
 
 export function reviewSystemPrompt(kind: 'full' | 'check'): string {
-  const common = `You review work that someone else built against a specification you are given. You did not take part in it. You can read the files and run read-only commands (git diff, git log, reading tests); you change nothing.
+  const common = `You review work that someone else built against a specification you are given. You did not take part in it. You can read the files of the work and the diff you are pointed to; you change nothing.
 
 What you judge:
 - Each criterion: is it met, and does its proof really show it? A proof that passes but checks something else is a finding about the proof.
@@ -66,7 +66,7 @@ export function reviewUserPrompt(material: ReviewMaterial): string {
     list('Constraints', record.constraints), list('Out of scope', record.outOfScope),
     list('Amendments made while building', amendments),
     list('Decisions taken while building', record.decisions.map(item => `${item.id}${item.outsideSpec ? ' (a repair outside the Spec)' : ''}: ${item.text} Reason: ${item.reason}`)),
-    `# The work\n\n` + material.repositories.map(repository => `${repository.name} (${repository.id}) in ${repository.path}, started from ${repository.baseSha}. Run \`git diff ${repository.baseSha}\` there to see it.\n` + list('Changed files', repository.changedFiles) + (repository.truncated ? '\n(The list is longer than shown.)' : '')).join('\n\n'),
+    `# The work\n\n` + material.repositories.map(repository => `${repository.name} (${repository.id}) in ${repository.path}, started from ${repository.baseSha}. ${repository.diffFile ? `The whole diff is in the file ${repository.diffFile}: read it. The checkout is there for whatever else you need to look at.` : `Run \`git diff ${repository.baseSha}\` there to see it.`}\n` + list('Changed files', repository.changedFiles) + (repository.truncated ? '\n(The list is longer than shown.)' : '')).join('\n\n'),
     list('Tests that existed before and were modified or removed', material.touchedTests) + (material.rules.keepTheBar ? '\nThe rule in force is that nothing passes by deleting or disabling a test or lowering a threshold: judge each of these.' : '\nThe person allowed changing or removing tests for this Spec.'),
     verification,
   ]
