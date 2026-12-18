@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2227 source/build files. Nearby tests are linked where names
+Includes 2233 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1740,6 +1740,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [project-router-tickets-bulk.ts](../../server/project-router-tickets-bulk.ts) · [test](../../server/project-router-tickets-bulk.test.ts)
 - [project-router-tickets-crud.ts](../../server/project-router-tickets-crud.ts)
 - [project-router-tickets-drafts.ts](../../server/project-router-tickets-drafts.ts)
+- [project-router-tickets-record.ts](../../server/project-router-tickets-record.ts) · [test](../../server/project-router-tickets-record.test.ts)
 - [project-router-tickets-shared.ts](../../server/project-router-tickets-shared.ts)
 - [project-router-tickets-trash.ts](../../server/project-router-tickets-trash.ts)
 - [project-router-tickets.ts](../../server/project-router-tickets.ts)
@@ -1907,6 +1908,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [rails.ts](../../server/mcp/v2/tools/rails.ts) · [test](../../server/mcp/v2/tools/rails.test.ts)
 - [runs.ts](../../server/mcp/v2/tools/runs.ts) · [test](../../server/mcp/v2/tools/runs.test.ts)
 - [settings.ts](../../server/mcp/v2/tools/settings.ts) · [test](../../server/mcp/v2/tools/settings.test.ts)
+- [spec-records.ts](../../server/mcp/v2/tools/spec-records.ts) · [test](../../server/mcp/v2/tools/spec-records.test.ts)
 - [specs.ts](../../server/mcp/v2/tools/specs.ts) · [test](../../server/mcp/v2/tools/specs.test.ts)
 - [system.ts](../../server/mcp/v2/tools/system.ts) · [test](../../server/mcp/v2/tools/system.test.ts)
 - [wait.ts](../../server/mcp/v2/tools/wait.ts) · [test](../../server/mcp/v2/tools/wait.test.ts)
@@ -2768,6 +2770,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [handoff.ts](../../server/modules/specs/domain/handoff.ts)
 - [intent.ts](../../server/modules/specs/domain/intent.ts) · [test](../../server/modules/specs/domain/intent.test.ts)
 - [non-goals.ts](../../server/modules/specs/domain/non-goals.ts) · [test](../../server/modules/specs/domain/non-goals.test.ts)
+- [spec-markdown.ts](../../server/modules/specs/domain/spec-markdown.ts)
+- [spec-record.ts](../../server/modules/specs/domain/spec-record.ts) · [test](../../server/modules/specs/domain/spec-record.test.ts)
 - [timeline.ts](../../server/modules/specs/domain/timeline.ts)
 - [triage.ts](../../server/modules/specs/domain/triage.ts) · [test](../../server/modules/specs/domain/triage.test.ts)
 
@@ -2786,6 +2790,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [spec-history.ts](../../server/modules/specs/runtime/spec-history.ts)
 - [spec-launcher-manager.ts](../../server/modules/specs/runtime/spec-launcher-manager.ts) · [test](../../server/modules/specs/runtime/spec-launcher-manager.test.ts)
 - [spec-models.ts](../../server/modules/specs/runtime/spec-models.ts) · [test](../../server/modules/specs/runtime/spec-models.test.ts)
+- [spec-record-store.ts](../../server/modules/specs/runtime/spec-record-store.ts) · [test](../../server/modules/specs/runtime/spec-record-store.test.ts)
+- [spec-records.ts](../../server/modules/specs/runtime/spec-records.ts)
 - [spec-search.ts](../../server/modules/specs/runtime/spec-search.ts) · [test](../../server/modules/specs/runtime/spec-search.test.ts)
 - [spec-title.ts](../../server/modules/specs/runtime/spec-title.ts) · [test](../../server/modules/specs/runtime/spec-title.test.ts)
 - [ticket-store.ts](../../server/modules/specs/runtime/ticket-store.ts) · [test](../../server/modules/specs/runtime/ticket-store.test.ts)

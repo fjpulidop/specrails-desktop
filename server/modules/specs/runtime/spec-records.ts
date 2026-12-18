@@ -1,0 +1,111 @@
+/**
+ * The Spec of a board card: reading it, changing it, and keeping the card in step.
+ *
+ * A card that has no record yet is a spec from before criteria existed. It is read
+ * as an Intent to complete (or as closed or discarded when the card already is), and
+ * nothing is written until somebody changes it: reading never moves a card.
+ */
+import fs from 'fs'
+import path from 'path'
+import { mutateStore, readStore, type Ticket } from './ticket-store'
+import { activeCriteria, boardStatus, effectiveRules, intentFromLegacy, mechanicalProblems, openFindings, openMarks, pendingAmendments, type SpecRecord, type SpecRules } from '../domain/spec-record'
+import { readProjectSpecRules, readSpecRecord, specRecordDir, writeSpecRecord } from './spec-record-store'
+
+export interface SpecRecordsEnv { projectHome: string; ticketStorePath: string; now?: () => string }
+export class SpecNotFoundError extends Error { constructor(id: number) { super(`Spec ${id} not found`); this.name = 'SpecNotFoundError' } }
+
+const LEGACY_FILE = 'legacy-description.md'
+const now = (env: SpecRecordsEnv): string => env.now?.() ?? new Date().toISOString()
+
+function ticketOf(env: SpecRecordsEnv, id: number): Ticket {
+  const ticket = readStore(env.ticketStorePath).tickets[String(id)]
+  if (!ticket) throw new SpecNotFoundError(id)
+  return ticket
+}
+function legacyRecord(ticket: Ticket, at: string): SpecRecord {
+  const record = intentFromLegacy(ticket.id, at, { title: ticket.title, description: ticket.description, ...(ticket.intent ? { intent: ticket.intent } : {}), ...(ticket.nonGoals ? { nonGoals: ticket.nonGoals } : {}), ...(ticket.repositoryIds ? { repositoryIds: ticket.repositoryIds } : {}) })
+  return ticket.status === 'done' ? { ...record, state: 'closed' } : ticket.status === 'cancelled' ? { ...record, state: 'discarded' } : record
+}
+
+/** The Spec of a card. `persisted: false` means it is still only the card, read as an Intent. */
+export function loadSpec(env: SpecRecordsEnv, id: number): { record: SpecRecord; persisted: boolean } {
+  const stored = readSpecRecord(env.projectHome, id)
+  if (stored) return { record: stored, persisted: true }
+  return { record: legacyRecord(ticketOf(env, id), now(env)), persisted: false }
+}
+
+/** What the card shows of its Spec: the problem, the outcome and the criteria. */
+export function specCardBody(record: SpecRecord): string {
+  const criteria = activeCriteria(record)
+  return [record.problem ? `**Problem.** ${record.problem}` : '', record.outcome ? `**Outcome.** ${record.outcome}` : '',
+    criteria.length ? '**Criteria**\n' + criteria.map(criterion => `- ${criterion.id}: ${criterion.text}${criterion.kind === 'judgement' ? ' _(for the person to judge)_' : ''}`).join('\n') : '',
+    record.constraints.length ? '**Constraints**\n' + record.constraints.map(item => `- ${item}`).join('\n') : '', record.outOfScope.length ? '**Out of scope**\n' + record.outOfScope.map(item => `- ${item}`).join('\n') : ''].filter(Boolean).join('\n\n')
+}
+
+export interface SpecChange { record: SpecRecord; ticket: Ticket; revision: number; cardChanged: boolean }
+/**
+ * Applies `change` to a card's Spec and writes it. The first change of a card from
+ * before criteria keeps its original text beside the record. The card follows: its
+ * title, its status when the Spec's state moved, and its text.
+ */
+export function changeSpec<T>(env: SpecRecordsEnv, id: number, change: (record: SpecRecord, at: string) => SpecRecord | { record: SpecRecord; value: T }): SpecChange & { value?: T } {
+  const at = now(env)
+  const { record: before, persisted } = loadSpec(env, id)
+  const outcome = change(before, at)
+  const after = 'record' in outcome && 'value' in outcome ? outcome.record : outcome as SpecRecord
+  const value = 'record' in outcome && 'value' in outcome ? outcome.value : undefined
+  if (!persisted) {
+    const original = ticketOf(env, id).description
+    if (original?.trim()) {
+      fs.mkdirSync(specRecordDir(env.projectHome, id), { recursive: true, mode: 0o700 })
+      const file = path.join(specRecordDir(env.projectHome, id), LEGACY_FILE)
+      if (!fs.existsSync(file)) fs.writeFileSync(file, original, { mode: 0o600 })
+    }
+  }
+  writeSpecRecord(env.projectHome, after)
+  let cardChanged = false
+  const store = mutateStore(env.ticketStorePath, current => {
+    const ticket = current.tickets[String(id)]
+    if (!ticket) return
+    const title = after.title || ticket.title, body = specCardBody(after), status = boardStatus(after.state)
+    const statusMoved = !persisted || before.state !== after.state
+    if (ticket.title !== title) { ticket.title = title; cardChanged = true }
+    if (body && ticket.description !== body) { ticket.description = body; cardChanged = true }
+    if (statusMoved && ticket.status !== status) { ticket.status = status; cardChanged = true }
+    if (after.repositoryIds?.length && JSON.stringify(ticket.repositoryIds ?? []) !== JSON.stringify(after.repositoryIds)) { ticket.repositoryIds = [...after.repositoryIds]; cardChanged = true }
+    if (cardChanged) ticket.updated_at = at
+  })
+  const ticket = store.tickets[String(id)]
+  if (!ticket) throw new SpecNotFoundError(id)
+  return { record: after, ticket, revision: store.revision, cardChanged, ...(value !== undefined ? { value } : {}) }
+}
+
+export interface SpecSummary {
+  id: number
+  state: SpecRecord['state']
+  mode?: SpecRecord['mode']
+  criteria: { total: number; accepted: number; proven: number; judgement: number }
+  decisions: number
+  amendments: { applied: number; pending: number }
+  marks: number
+  findings: { open: number; blocking: number }
+  stop?: SpecRecord['stop']
+  delivery?: { prUrl?: string; withOpenFindings?: boolean }
+  /** What code alone says is missing before an Intent can be saved. */
+  missing?: string[]
+}
+export function summarizeSpec(record: SpecRecord): SpecSummary {
+  const criteria = activeCriteria(record)
+  return { id: record.id, state: record.state, ...(record.mode ? { mode: record.mode } : {}),
+    criteria: { total: criteria.length, accepted: criteria.filter(criterion => criterion.accepted).length, proven: criteria.filter(criterion => record.proofs.some(proof => proof.criterionId === criterion.id)).length, judgement: criteria.filter(criterion => criterion.kind === 'judgement').length },
+    decisions: record.decisions.length, amendments: { applied: record.amendments.filter(item => item.state === 'applied').length, pending: pendingAmendments(record).length },
+    marks: openMarks(record).length, findings: { open: openFindings(record).length, blocking: openFindings(record, true).length },
+    ...(record.stop ? { stop: record.stop } : {}), ...(record.delivery ? { delivery: { ...(record.delivery.prUrl ? { prUrl: record.delivery.prUrl } : {}), ...(record.delivery.withOpenFindings ? { withOpenFindings: true } : {}) } } : {}),
+    ...(record.state === 'intent' ? { missing: mechanicalProblems(record) } : {}) }
+}
+
+/** The rules in force for a Spec, and which of them the person changed for it. */
+export function specRules(env: SpecRecordsEnv, record: SpecRecord): { rules: SpecRules; project: SpecRules; changed: string[] } {
+  const project = readProjectSpecRules(env.projectHome)
+  return { rules: effectiveRules(project, record.rules), project, changed: Object.keys(record.rules) }
+}

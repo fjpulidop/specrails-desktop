@@ -18,6 +18,7 @@ import { loadOrGenerateToken } from '../../../auth'
 import { readSpecAddenda, type SpecAddendum } from '../../../modules/specs/runtime/spec-addenda-core'
 import { answeredSpecIntent, checkSpecFraming, recordSpecCommitted } from '../../../modules/missions/runtime/agent-spec-framing'
 import type { ProjectRow } from '../../../desktop-db'
+import { specRecordActions } from './spec-records'
 import type { WsMessage } from '../../../types'
 
 /**
@@ -1021,7 +1022,7 @@ const writeSummary = (ctx: V2CallContext, key: string, params: Record<string, st
 export const specsTool = defineTool({
   name: 'specrails_specs',
   title: 'Specs',
-  description: 'Specs: list, get views, search, create (request=AI, draft, verbatim, idea), edit, bulk edit, AI refine, trash, addenda, attachments.',
+  description: 'Specs: list, get, search, create (request=AI, draft, verbatim, idea), edit, bulk edit, trash, addenda, attachments, record.',
   owner: 'WP5',
   alwaysLoad: true,
   fields: {
@@ -1036,6 +1037,7 @@ export const specsTool = defineTool({
     filter: F.filter.describe('list: status[], label, priority, milestone, rail, since'),
   },
   actions: {
+    ...specRecordActions(specTarget),
     list: {
       tier: 'read', handler: listSpecs,
       doc: 'Paged backlog (default 25, max 100). filter: status (draft|todo|in_progress|on_review|done|cancelled|active|all; array or CSV), label (any of), priority, milestone (2 or M2), rail (index or name), since (ISO), epic (ref); query = text; options.sort updated|priority|id|created. view detail adds summary, triage, jira, order.',

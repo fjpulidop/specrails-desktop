@@ -85,5 +85,9 @@
   "choice.iterate": "记录下次运行必须做的修改。",
   "choice.reopen": "把 spec 放回看板。",
   "choice.smash": "由代理拆成更小的 spec（AI 工作）。",
-  "choice.launch_parallel": "每个 spec 并行启动一个运行（AI 工作）。"
+  "choice.launch_parallel": "每个 spec 并行启动一个运行（AI 工作）。",
+  "summary.record": "{{ref}} 有 {{criteria}} 条标准。",
+  "summary.record_changed": "{{ref}} 已更新。",
+  "summary.rules": "{{project}} 的规则。",
+  "error.person_only": "只有本人可以更改此项。"
 }

@@ -85,5 +85,9 @@
   "choice.iterate": "Notiert eine Änderung für den nächsten Lauf.",
   "choice.reopen": "Legt die Spec zurück aufs Board.",
   "choice.smash": "Ein Agent teilt sie in kleinere Specs (KI).",
-  "choice.launch_parallel": "Startet je Spec einen Lauf parallel (KI)."
+  "choice.launch_parallel": "Startet je Spec einen Lauf parallel (KI).",
+  "summary.record": "{{ref}} hat {{criteria}} Kriterien.",
+  "summary.record_changed": "{{ref}} wurde aktualisiert.",
+  "summary.rules": "Die Regeln von {{project}}.",
+  "error.person_only": "Das kann nur die Person ändern."
 }

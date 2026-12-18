@@ -20,6 +20,7 @@ import { registerTicketAddendaRoutes } from './project-router-tickets-addenda'
 import { registerTicketAiEditRoutes } from './project-router-tickets-ai-edit'
 import { registerTicketAttachmentRoutes } from './project-router-tickets-attachments'
 import { registerTicketBulkRoutes } from './project-router-tickets-bulk'
+import { registerTicketRecordRoutes } from './project-router-tickets-record'
 
 export function registerTicketsRoutes(deps: ProjectRoutesDeps): void {
   registerRepositoryScopeValidation(deps)
@@ -32,4 +33,5 @@ export function registerTicketsRoutes(deps: ProjectRoutesDeps): void {
   registerTicketAiEditRoutes(deps)
   registerTicketAttachmentRoutes(deps)
   registerTicketBulkRoutes(deps)
+  registerTicketRecordRoutes(deps)
 }

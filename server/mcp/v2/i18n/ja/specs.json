@@ -85,5 +85,9 @@
   "choice.iterate": "次の実行で行う変更を記録します。",
   "choice.reopen": "spec をボードに戻します。",
   "choice.smash": "エージェントが小さな spec に分けます（AI）。",
-  "choice.launch_parallel": "spec ごとに並行して実行します（AI）。"
+  "choice.launch_parallel": "spec ごとに並行して実行します（AI）。",
+  "summary.record": "{{ref}} の基準は {{criteria}} 件です。",
+  "summary.record_changed": "{{ref}} を更新しました。",
+  "summary.rules": "{{project}} のルール。",
+  "error.person_only": "これを変更できるのは本人だけです。"
 }

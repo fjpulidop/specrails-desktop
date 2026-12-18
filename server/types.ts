@@ -655,6 +655,15 @@ export interface TicketUpdatedMessage {
   timestamp: string
 }
 
+/** A Spec's record changed: its criteria, decisions, amendments, proofs, findings, rules or state. */
+export interface SpecRecordUpdatedMessage {
+  type: 'spec_record_updated'
+  projectId: string
+  ticketId: number
+  summary: import('./modules/specs/runtime/spec-records').SpecSummary
+  timestamp: string
+}
+
 export interface TicketDeletedMessage {
   type: 'ticket_deleted'
   projectId: string
@@ -1443,7 +1452,7 @@ export type WsMessage =
   | SpecLauncherStreamMessage | SpecLauncherDoneMessage | SpecLauncherErrorMessage
   | CostAlertMessage | DailyBudgetExceededMessage | DesktopDailyBudgetExceededMessage
   | PipelineStatusMessage
-  | TicketCreatedMessage | TicketUpdatedMessage | TicketDeletedMessage
+  | TicketCreatedMessage | TicketUpdatedMessage | TicketDeletedMessage | SpecRecordUpdatedMessage
   | TicketAiEditStreamMessage | TicketAiEditDoneMessage | TicketAiEditErrorMessage
   | SpecGenStreamMessage | SpecGenDoneMessage | SpecGenErrorMessage
   | RailJobStartedMessage | RailJobStoppedMessage | RailJobCompletedMessage | RailUpdatedMessage | RailRemovedMessage | RailWorktreeProgressMessage | RailOverlayDegradedMessage | RailFetchDegradedMessage | RailMergePreviewMessage | RailPrStateMessage | DeliveryBaseRefreshMessage

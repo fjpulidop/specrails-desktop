@@ -1,0 +1,564 @@
+/**
+ * The Spec: what a conversation defines (while it is still an Intent), what an
+ * agent then builds, and everything that is added to it on the way to a delivery.
+ *
+ * Pure domain. Every function returns a new record or throws a `SpecRecordError`
+ * whose `code` a tool can hand back to an agent as the reason of a refusal.
+ *
+ * What never changes once a Spec is saved: its criteria, except through an
+ * amendment that says who changed what and why. Identifiers (`C1`, `D1`, `A1`,
+ * `R1`, `M1`) are never reused, even after a criterion is retired.
+ */
+
+export const SPEC_RECORD_SCHEMA_VERSION = 1
+
+export const SPEC_LIMITS = { title: 200, text: 4000, criterion: 600, line: 600, reason: 1000, criteria: 40, list: 30, questions: 20, findings: 200, decisions: 500 } as const
+
+export type SpecState = 'intent' | 'saved' | 'building' | 'stopped' | 'delivered' | 'closed' | 'discarded'
+export type SpecMode = 'live' | 'alone'
+export type SpecActor = 'agent' | 'person'
+
+/** `checkable`: a test or an evidence can show it. `judgement`: only the person can say whether it is met. */
+export type CriterionKind = 'checkable' | 'judgement'
+export interface SpecCriterion {
+  id: string
+  text: string
+  kind: CriterionKind
+  /** While the Spec is an Intent: the person has accepted this wording. Always true once saved. */
+  accepted: boolean
+  proposedBy: SpecActor
+  /** Set by the amendment that retired it. A retired criterion keeps its id. */
+  retiredBy?: string
+}
+export interface SpecQuestion { question: string; answer?: string; /** "You decide": the agent will settle it and record the decision. */ delegated?: boolean }
+
+/** What a fresh reader found insufficient in an Intent before it is saved. */
+export interface ReaderMark {
+  id: string
+  about: 'criterion' | 'coverage' | 'question'
+  criterionId?: string
+  text: string
+  suggestion?: string
+  state: 'open' | 'dismissed' | 'resolved'
+  at: string
+  dismissedAt?: string
+}
+
+export interface SpecDecision { id: string; text: string; reason: string; at: string; by: SpecActor; criteria?: string[]; /** A repair outside what the Spec asked for, done because it stood in the way of the delivery. */ outsideSpec?: boolean }
+
+export type AmendmentChange = 'added' | 'changed' | 'retired'
+export interface SpecAmendment {
+  id: string
+  change: AmendmentChange
+  criterionId: string
+  before?: string
+  after?: string
+  kind?: CriterionKind
+  reason: string
+  at: string
+  by: SpecActor
+  /** `pending`: an agent asked for it with the person present, and the person has not answered. */
+  state: 'pending' | 'applied' | 'rejected'
+  decidedAt?: string
+}
+
+export interface ProofCommand { repositoryId: string; command: string; args: string[]; cwd?: string }
+/** `test`: a command that must pass. `evidence`: a command whose output shows it, or a captured file. `note`: where the person should look. */
+export type ProofKind = 'test' | 'evidence' | 'note'
+export interface SpecProof {
+  criterionId: string
+  kind: ProofKind
+  command?: ProofCommand
+  /** A file kept in the Spec's own folder, never in the repository. */
+  artifact?: string
+  note?: string
+  registeredAt: string
+  /** The content it last passed on. */
+  passedOn?: string
+  passedAt?: string
+}
+
+export type FindingAbout = 'criterion' | 'constraint' | 'out-of-scope' | 'proof' | 'amendment' | 'defect'
+export interface ReviewFinding {
+  id: string
+  blocking: boolean
+  about: FindingAbout
+  /** The criterion, amendment or constraint it is tied to. */
+  ref?: string
+  text: string
+  file?: string
+  line?: number
+  state: 'open' | 'closed'
+  openedIn: number
+  closedIn?: number
+}
+export interface ReviewRound { round: number; kind: 'full' | 'check'; at: string; candidateHash: string; approved: boolean; summary: string; reviewer?: string }
+
+/** The rules of a rail. Every Spec starts with the project's; the person can change any of them for one Spec. */
+export interface SpecRules {
+  /** The machine: no sudo, no system configuration, no credentials. `allow` lists what the person permits for this Spec. */
+  machine: { strict: boolean; allow: string[] }
+  /** Never pass by deleting or disabling tests or lowering a threshold. */
+  keepTheBar: boolean
+  /** Working time and spend for the Spec; null is no limit. */
+  budget: { minutes: number | null; spendUsd: number | null }
+  /** What only a person has. `provided` says what was handed over in advance. */
+  personOnly: { provided: string[] }
+  /** The same failure again and again: a warning, then a stop. Null switches the rule off. */
+  noProgress: { warnAt: number; stopAt: number } | null
+  /** A failure of Specrails itself: how many retries before stopping. */
+  specrailsFailure: { retries: number }
+}
+export type SpecRuleName = keyof SpecRules
+export type SpecRuleOverrides = { [K in SpecRuleName]?: SpecRules[K] }
+export const DEFAULT_SPEC_RULES: SpecRules = {
+  machine: { strict: true, allow: [] },
+  keepTheBar: true,
+  budget: { minutes: 240, spendUsd: null },
+  personOnly: { provided: [] },
+  noProgress: { warnAt: 3, stopAt: 6 },
+  specrailsFailure: { retries: 1 },
+}
+export const SPEC_RULE_NAMES: readonly SpecRuleName[] = ['machine', 'keepTheBar', 'budget', 'personOnly', 'noProgress', 'specrailsFailure']
+
+export interface SpecDelivery { branch?: string; prUrl?: string; prNumber?: number; deliveredAt: string; commits: string[]; candidateHash?: string; /** Delivered with review findings that still block: the reviews ran out. */ withOpenFindings?: boolean }
+export interface SpecStop { rule: SpecRuleName | 'person'; reason: string; at: string }
+
+export interface SpecRecord {
+  schemaVersion: typeof SPEC_RECORD_SCHEMA_VERSION
+  /** The id of its card on the board. */
+  id: number
+  state: SpecState
+  title: string
+  problem: string
+  outcome: string
+  criteria: SpecCriterion[]
+  constraints: string[]
+  outOfScope: string[]
+  repositoryIds?: string[]
+  /** Only while it is an Intent. Saving needs every one answered or delegated. */
+  openQuestions: SpecQuestion[]
+  marks: ReaderMark[]
+  /** What the reader has already looked at: the body and each criterion, by content. */
+  readerSeen?: { body: string; criteria: Record<string, string>; fullAt: string }
+  decisions: SpecDecision[]
+  amendments: SpecAmendment[]
+  proofs: SpecProof[]
+  findings: ReviewFinding[]
+  reviews: ReviewRound[]
+  rules: SpecRuleOverrides
+  ruleChanges: Array<{ at: string; rule: SpecRuleName; value: unknown }>
+  mode?: SpecMode
+  conversationId?: string
+  delivery?: SpecDelivery
+  stop?: SpecStop
+  counters: { C: number; D: number; A: number; R: number; M: number }
+  createdAt: string
+  updatedAt: string
+  savedAt?: string
+}
+
+export type SpecRecordErrorCode =
+  | 'not-an-intent' | 'not-saved' | 'not-building' | 'invalid-state'
+  | 'missing-field' | 'too-long' | 'too-many' | 'unknown-criterion' | 'unknown-amendment' | 'unknown-mark' | 'unknown-finding' | 'unknown-rule'
+  | 'reason-required' | 'last-criterion' | 'proof-mismatch' | 'not-sufficient' | 'invalid-rule'
+export class SpecRecordError extends Error {
+  constructor(readonly code: SpecRecordErrorCode, message: string, readonly details?: string[]) { super(message); this.name = 'SpecRecordError' }
+}
+function refuse(code: SpecRecordErrorCode, message: string, details?: string[]): never { throw new SpecRecordError(code, message, details) }
+
+function clean(value: unknown, limit: number, what: string): string {
+  if (typeof value !== 'string') refuse('missing-field', `${what} must be text`)
+  // eslint-disable-next-line no-control-regex
+  const text = value.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '').trim()
+  if (text.length > limit) refuse('too-long', `${what} is longer than ${limit} characters`)
+  return text
+}
+function cleanList(value: unknown, what: string, limit: number = SPEC_LIMITS.list): string[] {
+  if (value === undefined) return []
+  if (!Array.isArray(value)) refuse('missing-field', `${what} must be a list`)
+  const items = value.map(item => clean(item, SPEC_LIMITS.line, what)).filter(Boolean)
+  if (items.length > limit) refuse('too-many', `${what} has more than ${limit} entries`)
+  return [...new Set(items)]
+}
+function touch(record: SpecRecord, now: string, patch: Partial<SpecRecord>): SpecRecord { return { ...record, ...patch, updatedAt: now } }
+function nextId(record: SpecRecord, letter: keyof SpecRecord['counters']): { id: string; counters: SpecRecord['counters'] } {
+  const value = record.counters[letter] + 1
+  return { id: letter + value, counters: { ...record.counters, [letter]: value } }
+}
+
+/** A new Intent: nothing is defined yet. */
+export function newIntent(id: number, now: string, seed: { title?: string; conversationId?: string } = {}): SpecRecord {
+  return { schemaVersion: SPEC_RECORD_SCHEMA_VERSION, id, state: 'intent', title: seed.title ? clean(seed.title, SPEC_LIMITS.title, 'The title') : '', problem: '', outcome: '', criteria: [], constraints: [], outOfScope: [],
+    openQuestions: [], marks: [], decisions: [], amendments: [], proofs: [], findings: [], reviews: [], rules: {}, ruleChanges: [],
+    ...(seed.conversationId ? { conversationId: seed.conversationId } : {}), counters: { C: 0, D: 0, A: 0, R: 0, M: 0 }, createdAt: now, updatedAt: now }
+}
+
+export function activeCriteria(record: Pick<SpecRecord, 'criteria'>): SpecCriterion[] { return record.criteria.filter(criterion => !criterion.retiredBy) }
+export function criterionOf(record: Pick<SpecRecord, 'criteria'>, id: string): SpecCriterion | undefined { return record.criteria.find(criterion => criterion.id === id) }
+
+export interface IntentInput {
+  title?: string
+  problem?: string
+  outcome?: string
+  /** The whole list as it should stand. An entry with an `id` keeps that criterion; one without is new. */
+  criteria?: Array<{ id?: string; text: string; kind?: CriterionKind }>
+  constraints?: string[]
+  outOfScope?: string[]
+  repositoryIds?: string[]
+  openQuestions?: SpecQuestion[]
+}
+
+/**
+ * Presents or corrects an Intent. Only what `input` names changes. A criterion the
+ * agent words is not accepted until the person accepts it; one whose text changes
+ * loses its acceptance (unless the person wrote the change) and the reader's marks on it.
+ */
+export function proposeIntent(record: SpecRecord, input: IntentInput, by: SpecActor, now: string): SpecRecord {
+  if (record.state !== 'intent') refuse('not-an-intent', 'This Spec is already saved: its criteria change only through an amendment.')
+  let next: SpecRecord = { ...record }
+  if (input.title !== undefined) next.title = clean(input.title, SPEC_LIMITS.title, 'The title')
+  if (input.problem !== undefined) next.problem = clean(input.problem, SPEC_LIMITS.text, 'The problem')
+  if (input.outcome !== undefined) next.outcome = clean(input.outcome, SPEC_LIMITS.text, 'The outcome')
+  if (input.constraints !== undefined) next.constraints = cleanList(input.constraints, 'The constraints')
+  if (input.outOfScope !== undefined) next.outOfScope = cleanList(input.outOfScope, 'What is out of scope')
+  if (input.repositoryIds !== undefined) next.repositoryIds = cleanList(input.repositoryIds, 'The repositories')
+  if (input.openQuestions !== undefined) {
+    if (!Array.isArray(input.openQuestions) || input.openQuestions.length > SPEC_LIMITS.questions) refuse('too-many', `There can be at most ${SPEC_LIMITS.questions} open questions`)
+    next.openQuestions = input.openQuestions.map(item => {
+      const question = clean(item.question, SPEC_LIMITS.line, 'An open question')
+      const answer = item.answer === undefined ? '' : clean(item.answer, SPEC_LIMITS.text, 'An answer')
+      return { question, ...(answer ? { answer } : {}), ...(item.delegated === true && !answer ? { delegated: true } : {}) }
+    }).filter(item => item.question)
+  }
+  if (input.criteria !== undefined) {
+    if (!Array.isArray(input.criteria) || input.criteria.length > SPEC_LIMITS.criteria) refuse('too-many', `A Spec can have at most ${SPEC_LIMITS.criteria} criteria`)
+    const criteria: SpecCriterion[] = []
+    let marks = next.marks
+    for (const entry of input.criteria) {
+      const text = clean(entry.text, SPEC_LIMITS.criterion, 'A criterion')
+      if (!text) continue
+      const kind: CriterionKind = entry.kind === 'judgement' ? 'judgement' : 'checkable'
+      const existing = entry.id ? next.criteria.find(criterion => criterion.id === entry.id) : undefined
+      if (entry.id && !existing) refuse('unknown-criterion', `There is no criterion ${entry.id}`)
+      if (existing) {
+        const changed = existing.text !== text || (entry.kind !== undefined && existing.kind !== kind)
+        criteria.push(changed ? { ...existing, text, kind: entry.kind === undefined ? existing.kind : kind, accepted: by === 'person', proposedBy: by } : existing)
+        if (existing.text !== text) marks = marks.map(mark => mark.criterionId === existing.id && mark.state === 'open' ? { ...mark, state: 'resolved' as const } : mark)
+        continue
+      }
+      const issued = nextId(next, 'C')
+      next = { ...next, counters: issued.counters }
+      criteria.push({ id: issued.id, text, kind, accepted: by === 'person', proposedBy: by })
+    }
+    // A criterion left out of the list is dropped while this is still an Intent; its id is not reused.
+    const kept = new Set(criteria.map(criterion => criterion.id))
+    next.criteria = criteria
+    next.marks = marks.map(mark => mark.criterionId && !kept.has(mark.criterionId) && mark.state === 'open' ? { ...mark, state: 'resolved' as const } : mark)
+  }
+  return touch(next, now, {})
+}
+
+/** The person accepts the wording of some criteria (all of them when `ids` is omitted). */
+export function acceptCriteria(record: SpecRecord, ids: readonly string[] | undefined, now: string): SpecRecord {
+  if (record.state !== 'intent') refuse('not-an-intent', 'Criteria are accepted while the Spec is still an Intent.')
+  for (const id of ids ?? []) if (!criterionOf(record, id)) refuse('unknown-criterion', `There is no criterion ${id}`)
+  return touch(record, now, { criteria: record.criteria.map(criterion => ids === undefined || ids.includes(criterion.id) ? { ...criterion, accepted: true } : criterion) })
+}
+
+/** What code alone can tell is missing before an Intent can be saved. Empty: nothing. */
+export function mechanicalProblems(record: SpecRecord): string[] {
+  const problems: string[] = []
+  if (!record.title) problems.push('It has no title.')
+  if (!record.problem) problems.push('It does not say what problem it solves.')
+  if (!record.outcome) problems.push('It does not say what will be true when it is done.')
+  const criteria = activeCriteria(record)
+  if (!criteria.length) problems.push('It has no acceptance criterion: at least one is needed.')
+  const pending = criteria.filter(criterion => !criterion.accepted).map(criterion => criterion.id)
+  if (pending.length) problems.push(`The person has not accepted ${pending.join(', ')}.`)
+  const unanswered = record.openQuestions.filter(item => !item.answer && !item.delegated)
+  if (unanswered.length) problems.push(`${unanswered.length} open question${unanswered.length === 1 ? ' is' : 's are'} neither answered nor delegated.`)
+  return problems
+}
+
+export interface ReaderFinding { about: ReaderMark['about']; criterionId?: string; text: string; suggestion?: string }
+/**
+ * What the reader has to look at now. The first pass is complete; afterwards only
+ * the criteria whose wording changed, and the body when it changed: what was already
+ * fine stays fine.
+ */
+export function readerScope(record: SpecRecord, hash: (text: string) => string): { full: boolean; body: boolean; criteria: string[] } {
+  const body = bodyText(record), seen = record.readerSeen
+  if (!seen) return { full: true, body: true, criteria: activeCriteria(record).map(criterion => criterion.id) }
+  return { full: false, body: seen.body !== hash(body), criteria: activeCriteria(record).filter(criterion => seen.criteria[criterion.id] !== hash(criterion.kind + '\n' + criterion.text)).map(criterion => criterion.id) }
+}
+function bodyText(record: SpecRecord): string {
+  return [record.title, record.problem, record.outcome, ...record.constraints, '--', ...record.outOfScope, '--', ...record.openQuestions.map(item => item.question + '=' + (item.answer ?? (item.delegated ? 'delegated' : '')))].join('\n')
+}
+/** Records what the reader said about the scope it was given, and that it has now seen it. */
+export function applyReaderPass(record: SpecRecord, findings: readonly ReaderFinding[], hash: (text: string) => string, now: string): SpecRecord {
+  if (record.state !== 'intent') refuse('not-an-intent', 'Only an Intent is read before it is saved.')
+  let next = record
+  const marks = [...record.marks]
+  for (const finding of findings.slice(0, 40)) {
+    if (finding.criterionId && !criterionOf(record, finding.criterionId)) continue
+    const text = clean(finding.text, SPEC_LIMITS.line, 'A mark')
+    if (!text) continue
+    const issued = nextId(next, 'M')
+    next = { ...next, counters: issued.counters }
+    const suggestion = finding.suggestion ? clean(finding.suggestion, SPEC_LIMITS.criterion, 'A suggestion') : ''
+    marks.push({ id: issued.id, about: finding.about, ...(finding.criterionId ? { criterionId: finding.criterionId } : {}), text, ...(suggestion ? { suggestion } : {}), state: 'open', at: now })
+  }
+  return touch(next, now, { marks, readerSeen: { body: hash(bodyText(record)), criteria: Object.fromEntries(activeCriteria(record).map(criterion => [criterion.id, hash(criterion.kind + '\n' + criterion.text)])), fullAt: record.readerSeen?.fullAt ?? now } })
+}
+/** "It is fine as it is": the person dismisses a mark. It stays written in the Spec. */
+export function dismissMark(record: SpecRecord, markId: string, now: string): SpecRecord {
+  if (!record.marks.some(mark => mark.id === markId)) refuse('unknown-mark', `There is no mark ${markId}`)
+  return touch(record, now, { marks: record.marks.map(mark => mark.id === markId && mark.state === 'open' ? { ...mark, state: 'dismissed' as const, dismissedAt: now } : mark) })
+}
+export function openMarks(record: Pick<SpecRecord, 'marks'>): ReaderMark[] { return record.marks.filter(mark => mark.state === 'open') }
+
+/** The person saves the Intent: from here on it is a Spec. */
+export function saveSpec(record: SpecRecord, now: string): SpecRecord {
+  if (record.state !== 'intent') refuse('not-an-intent', 'This Spec is already saved.')
+  const problems = mechanicalProblems(record)
+  if (problems.length) refuse('not-sufficient', 'The Intent cannot be saved yet.', problems)
+  const marks = openMarks(record)
+  if (marks.length) refuse('not-sufficient', 'The reader left marks that are neither resolved nor dismissed.', marks.map(mark => `${mark.id}: ${mark.text}`))
+  if (!record.readerSeen) refuse('not-sufficient', 'The Intent has not been read by a fresh reader yet.')
+  return touch(record, now, { state: 'saved', savedAt: now })
+}
+
+function requireSaved(record: SpecRecord): void {
+  if (record.state === 'intent') refuse('not-saved', 'This is still an Intent: it has to be saved as a Spec first.')
+  if (record.state === 'closed' || record.state === 'discarded') refuse('invalid-state', `The Spec is ${record.state}.`)
+}
+
+export function recordDecision(record: SpecRecord, input: { text: string; reason: string; by: SpecActor; criteria?: string[]; outsideSpec?: boolean }, now: string): { record: SpecRecord; decision: SpecDecision } {
+  requireSaved(record)
+  const text = clean(input.text, SPEC_LIMITS.text, 'The decision'), reason = clean(input.reason, SPEC_LIMITS.reason, 'The reason')
+  if (!text) refuse('missing-field', 'A decision needs to say what was decided.')
+  if (!reason) refuse('reason-required', 'A decision needs its reason.')
+  if (record.decisions.length >= SPEC_LIMITS.decisions) refuse('too-many', 'This Spec has too many decisions.')
+  for (const id of input.criteria ?? []) if (!criterionOf(record, id)) refuse('unknown-criterion', `There is no criterion ${id}`)
+  const issued = nextId(record, 'D')
+  const decision: SpecDecision = { id: issued.id, text, reason, at: now, by: input.by, ...(input.criteria?.length ? { criteria: [...new Set(input.criteria)] } : {}), ...(input.outsideSpec ? { outsideSpec: true } : {}) }
+  return { decision, record: touch(record, now, { counters: issued.counters, decisions: [...record.decisions, decision] }) }
+}
+
+function applyAmendment(record: SpecRecord, amendment: SpecAmendment): SpecRecord {
+  if (amendment.change === 'added') return { ...record, criteria: [...record.criteria, { id: amendment.criterionId, text: amendment.after!, kind: amendment.kind ?? 'checkable', accepted: true, proposedBy: amendment.by }] }
+  if (amendment.change === 'changed') return { ...record, criteria: record.criteria.map(criterion => criterion.id === amendment.criterionId ? { ...criterion, text: amendment.after!, ...(amendment.kind ? { kind: amendment.kind } : {}) } : criterion),
+    // A proof showed the old wording: it has to be shown again.
+    proofs: record.proofs.map(proof => proof.criterionId === amendment.criterionId ? { ...proof, passedOn: undefined, passedAt: undefined } : proof) }
+  return { ...record, criteria: record.criteria.map(criterion => criterion.id === amendment.criterionId ? { ...criterion, retiredBy: amendment.id } : criterion), proofs: record.proofs.filter(proof => proof.criterionId !== amendment.criterionId) }
+}
+
+/**
+ * Adds, changes or retires a criterion of a saved Spec. An agent working with the
+ * person present only asks (`pending`); alone, or when the person does it, it applies at once.
+ */
+export function amend(record: SpecRecord, input: { change: AmendmentChange; criterionId?: string; text?: string; kind?: CriterionKind; reason: string; by: SpecActor }, mode: SpecMode, now: string): { record: SpecRecord; amendment: SpecAmendment } {
+  requireSaved(record)
+  const reason = clean(input.reason, SPEC_LIMITS.reason, 'The reason')
+  if (!reason) refuse('reason-required', 'An amendment needs its reason.')
+  let next = record
+  let criterionId = input.criterionId ?? ''
+  const current = criterionId ? criterionOf(record, criterionId) : undefined
+  const text = input.text === undefined ? '' : clean(input.text, SPEC_LIMITS.criterion, 'The criterion')
+  if (input.change === 'added') {
+    if (!text) refuse('missing-field', 'A new criterion needs its text.')
+    if (activeCriteria(record).length >= SPEC_LIMITS.criteria) refuse('too-many', `A Spec can have at most ${SPEC_LIMITS.criteria} criteria`)
+    const issued = nextId(next, 'C')
+    next = { ...next, counters: issued.counters }
+    criterionId = issued.id
+  } else {
+    if (!current || current.retiredBy) refuse('unknown-criterion', `There is no criterion ${criterionId || '(none named)'} to ${input.change === 'changed' ? 'change' : 'retire'}.`)
+    if (input.change === 'changed' && !text) refuse('missing-field', 'A changed criterion needs its new text.')
+    const pendingRetirements = record.amendments.filter(item => item.state === 'pending' && item.change === 'retired').length
+    if (input.change === 'retired' && activeCriteria(record).length - pendingRetirements <= 1) refuse('last-criterion', 'A Spec keeps at least one criterion: this is the last one.')
+  }
+  const issued = nextId(next, 'A')
+  const applies = input.by === 'person' || mode === 'alone'
+  const amendment: SpecAmendment = { id: issued.id, change: input.change, criterionId, ...(current ? { before: current.text } : {}), ...(input.change !== 'retired' ? { after: text } : {}),
+    ...(input.kind ? { kind: input.kind } : {}), reason, at: now, by: input.by, state: applies ? 'applied' : 'pending', ...(applies ? { decidedAt: now } : {}) }
+  next = { ...next, counters: issued.counters, amendments: [...next.amendments, amendment] }
+  return { amendment, record: touch(applies ? applyAmendment(next, amendment) : next, now, {}) }
+}
+
+/** The person answers an amendment an agent asked for. */
+export function decideAmendment(record: SpecRecord, amendmentId: string, accept: boolean, now: string): SpecRecord {
+  const amendment = record.amendments.find(item => item.id === amendmentId)
+  if (!amendment) refuse('unknown-amendment', `There is no amendment ${amendmentId}`)
+  if (amendment.state !== 'pending') return record
+  const decided: SpecAmendment = { ...amendment, state: accept ? 'applied' : 'rejected', decidedAt: now }
+  const next = { ...record, amendments: record.amendments.map(item => item.id === amendmentId ? decided : item) }
+  return touch(accept ? applyAmendment(next, decided) : next, now, {})
+}
+export function pendingAmendments(record: Pick<SpecRecord, 'amendments'>): SpecAmendment[] { return record.amendments.filter(item => item.state === 'pending') }
+
+/** Says how a criterion is shown to be met. Replaces an earlier proof of the same criterion. */
+export function registerProof(record: SpecRecord, input: { criterionId: string; kind: ProofKind; command?: ProofCommand; artifact?: string; note?: string }, now: string): SpecRecord {
+  requireSaved(record)
+  const criterion = criterionOf(record, input.criterionId)
+  if (!criterion || criterion.retiredBy) refuse('unknown-criterion', `There is no criterion ${input.criterionId}`)
+  const note = input.note === undefined ? '' : clean(input.note, SPEC_LIMITS.text, 'The note')
+  if (input.kind === 'note') {
+    if (criterion.kind !== 'judgement') refuse('proof-mismatch', `${criterion.id} can be checked: it needs a test or an evidence, not a note for the person.`)
+    if (!note) refuse('missing-field', 'A note says where to look and what should be seen.')
+  } else {
+    if (criterion.kind === 'judgement' && input.kind === 'test') refuse('proof-mismatch', `${criterion.id} is for the person to judge: give a note (and an evidence if it helps), not a test.`)
+    if (input.kind === 'test' && !input.command) refuse('missing-field', 'A test proof needs the command that runs it.')
+    if (input.kind === 'evidence' && !input.command && !input.artifact) refuse('missing-field', 'An evidence needs the command whose output shows it, or a captured file.')
+  }
+  const command = input.command ? { repositoryId: clean(input.command.repositoryId, 128, 'The repository'), command: clean(input.command.command, 4096, 'The command'), args: (input.command.args ?? []).map(arg => String(arg)), ...(input.command.cwd ? { cwd: clean(input.command.cwd, 4096, 'The directory') } : {}) } : undefined
+  if (command && (!command.repositoryId || !command.command)) refuse('missing-field', 'A proof command needs its repository and its executable.')
+  const proof: SpecProof = { criterionId: criterion.id, kind: input.kind, ...(command ? { command } : {}), ...(input.artifact ? { artifact: clean(input.artifact, 1024, 'The file') } : {}), ...(note ? { note } : {}), registeredAt: now }
+  return touch(record, now, { proofs: [...record.proofs.filter(item => item.criterionId !== criterion.id), proof] })
+}
+/** Records the content on which the proofs of these criteria passed. */
+export function markProofsPassed(record: SpecRecord, criterionIds: readonly string[], candidateHash: string, now: string): SpecRecord {
+  return touch(record, now, { proofs: record.proofs.map(proof => criterionIds.includes(proof.criterionId) ? { ...proof, passedOn: candidateHash, passedAt: now } : proof) })
+}
+
+export const REVIEW_CHECK_ROUNDS = 2
+/** What review comes next: one full review, then at most two that only check. */
+export function nextReview(record: Pick<SpecRecord, 'reviews'>): 'full' | 'check' | 'exhausted' {
+  const lastFull = record.reviews.map(round => round.kind).lastIndexOf('full')
+  if (lastFull === -1) return 'full'
+  return record.reviews.length - 1 - lastFull < REVIEW_CHECK_ROUNDS ? 'check' : 'exhausted'
+}
+export function openFindings(record: Pick<SpecRecord, 'findings'>, blockingOnly = false): ReviewFinding[] { return record.findings.filter(finding => finding.state === 'open' && (!blockingOnly || finding.blocking)) }
+
+export interface ReviewInput {
+  kind: 'full' | 'check'
+  candidateHash: string
+  summary: string
+  reviewer?: string
+  findings: Array<{ blocking: boolean; about: FindingAbout; ref?: string; text: string; file?: string; line?: number }>
+  /** Earlier findings this round found resolved. */
+  closed?: string[]
+}
+/** Stores a review round. Findings stay in the Spec, so a later session takes them up instead of starting again. */
+export function applyReview(record: SpecRecord, input: ReviewInput, now: string): { record: SpecRecord; round: ReviewRound } {
+  requireSaved(record)
+  const number = record.reviews.length + 1
+  let next = record
+  for (const id of input.closed ?? []) if (!record.findings.some(finding => finding.id === id)) refuse('unknown-finding', `There is no finding ${id}`)
+  let findings = record.findings.map(finding => input.closed?.includes(finding.id) && finding.state === 'open' ? { ...finding, state: 'closed' as const, closedIn: number } : finding)
+  for (const entry of input.findings) {
+    if (findings.length >= SPEC_LIMITS.findings) break
+    const text = clean(entry.text, SPEC_LIMITS.text, 'A finding')
+    if (!text) continue
+    const issued = nextId(next, 'R')
+    next = { ...next, counters: issued.counters }
+    findings = [...findings, { id: issued.id, blocking: entry.blocking === true, about: entry.about, ...(entry.ref ? { ref: clean(entry.ref, 64, 'The reference') } : {}), text,
+      ...(entry.file ? { file: clean(entry.file, 1024, 'The file') } : {}), ...(Number.isInteger(entry.line) && entry.line! > 0 ? { line: entry.line } : {}), state: 'open', openedIn: number }]
+  }
+  const round: ReviewRound = { round: number, kind: input.kind, at: now, candidateHash: input.candidateHash, approved: !findings.some(finding => finding.state === 'open' && finding.blocking),
+    summary: clean(input.summary, SPEC_LIMITS.text, 'The summary'), ...(input.reviewer ? { reviewer: clean(input.reviewer, 200, 'The reviewer') } : {}) }
+  return { round, record: touch(next, now, { findings, reviews: [...record.reviews, round] }) }
+}
+
+/** The rules in force for this Spec: the project's, with what the person changed for it. */
+export function effectiveRules(defaults: SpecRules, overrides: SpecRuleOverrides): SpecRules {
+  return { ...defaults, ...Object.fromEntries(SPEC_RULE_NAMES.filter(name => overrides[name] !== undefined).map(name => [name, overrides[name]])) } as SpecRules
+}
+function validRule(rule: SpecRuleName, value: unknown): boolean {
+  const object = (candidate: unknown): candidate is Record<string, unknown> => !!candidate && typeof candidate === 'object' && !Array.isArray(candidate)
+  const texts = (candidate: unknown): boolean => Array.isArray(candidate) && candidate.length <= SPEC_LIMITS.list && candidate.every(item => typeof item === 'string' && item.length <= SPEC_LIMITS.line)
+  const limit = (candidate: unknown): boolean => candidate === null || (typeof candidate === 'number' && Number.isFinite(candidate) && candidate > 0)
+  if (rule === 'keepTheBar') return typeof value === 'boolean'
+  if (rule === 'machine') return object(value) && typeof value.strict === 'boolean' && texts(value.allow)
+  if (rule === 'budget') return object(value) && limit(value.minutes) && limit(value.spendUsd)
+  if (rule === 'personOnly') return object(value) && texts(value.provided)
+  if (rule === 'noProgress') return value === null || (object(value) && Number.isInteger(value.warnAt) && Number.isInteger(value.stopAt) && (value.warnAt as number) >= 1 && (value.stopAt as number) > (value.warnAt as number))
+  return object(value) && Number.isInteger(value.retries) && (value.retries as number) >= 0 && (value.retries as number) <= 10
+}
+/** A rule value as the person wrote it, or a refusal. */
+export function validateRule(rule: string, value: unknown): asserts rule is SpecRuleName {
+  if (!SPEC_RULE_NAMES.includes(rule as SpecRuleName)) refuse('unknown-rule', `There is no rule "${rule}"`)
+  if (!validRule(rule as SpecRuleName, value)) refuse('invalid-rule', `That is not a valid value for the rule "${rule}"`)
+}
+/**
+ * The person changes a rule for this Spec (`undefined` goes back to the project's).
+ * There is deliberately no way for an agent to reach this: callers expose it to the person only.
+ */
+export function setRule(record: SpecRecord, rule: string, value: unknown, now: string): SpecRecord {
+  if (value !== undefined) validateRule(rule, value)
+  else if (!SPEC_RULE_NAMES.includes(rule as SpecRuleName)) refuse('unknown-rule', `There is no rule "${rule}"`)
+  const name = rule as SpecRuleName
+  const rules: SpecRuleOverrides = { ...record.rules }
+  if (value === undefined) delete rules[name]
+  else (rules as Record<string, unknown>)[name] = value
+  return touch(record, now, { rules, ruleChanges: [...record.ruleChanges, { at: now, rule: name, value: value === undefined ? 'project default' : value }].slice(-100) })
+}
+
+/** Building starts, or goes on, with the person present (`live`) or without (`alone`). */
+export function startBuilding(record: SpecRecord, mode: SpecMode, now: string, conversationId?: string): SpecRecord {
+  if (record.state === 'intent') refuse('not-saved', 'An Intent has to be saved as a Spec before it is built.')
+  if (record.state === 'closed' || record.state === 'discarded') refuse('invalid-state', `The Spec is ${record.state}.`)
+  const { stop: _stop, ...rest } = record
+  return touch(rest, now, { state: record.state === 'delivered' ? 'delivered' : 'building', mode, ...(conversationId ? { conversationId } : {}) })
+}
+/** A rail ends without a delivery: which rule stopped it, and why. The work stays where it is. */
+export function stopBuilding(record: SpecRecord, stop: { rule: SpecStop['rule']; reason: string }, now: string): SpecRecord {
+  if (record.state !== 'building' && record.state !== 'delivered') refuse('not-building', 'Nothing is being built for this Spec.')
+  const reason = clean(stop.reason, SPEC_LIMITS.reason, 'The reason')
+  if (!reason) refuse('reason-required', 'A stop needs its reason.')
+  return touch(record, now, { state: record.state === 'delivered' ? 'delivered' : 'stopped', stop: { rule: stop.rule, reason, at: now } })
+}
+export function markDelivered(record: SpecRecord, delivery: Omit<SpecDelivery, 'deliveredAt' | 'commits'> & { commit?: string }, now: string): SpecRecord {
+  requireSaved(record)
+  const { commit, ...rest } = delivery
+  const commits = [...(record.delivery?.commits ?? []), ...(commit ? [commit] : [])].slice(-200)
+  const { stop: _stop, ...base } = record
+  return touch(base, now, { state: 'delivered', delivery: { ...record.delivery, ...rest, deliveredAt: now, commits } })
+}
+export function closeSpec(record: SpecRecord, now: string): SpecRecord {
+  if (record.state !== 'delivered') refuse('invalid-state', 'Only a delivered Spec can be closed.')
+  return touch(record, now, { state: 'closed' })
+}
+export function discardSpec(record: SpecRecord, now: string): SpecRecord {
+  if (record.state === 'closed') refuse('invalid-state', 'A closed Spec cannot be discarded.')
+  return touch(record, now, { state: 'discarded' })
+}
+
+export interface VerificationStanding { candidateHash: string; deliverable: boolean; status: string }
+export interface DeliveryGap { kind: 'proof' | 'amendment' | 'verification' | 'review' | 'findings'; text: string; refs?: string[] }
+/**
+ * What stands between this Spec and a delivery, in the order the gate checks it.
+ * `candidateHash` is the content as it is now; `verification` the last result known.
+ */
+export function deliveryGaps(record: SpecRecord, candidateHash: string | undefined, verification: VerificationStanding | undefined): DeliveryGap[] {
+  const gaps: DeliveryGap[] = []
+  const unproven = activeCriteria(record).filter(criterion => !record.proofs.some(proof => proof.criterionId === criterion.id)).map(criterion => criterion.id)
+  if (unproven.length) gaps.push({ kind: 'proof', refs: unproven, text: `${unproven.join(', ')} ${unproven.length === 1 ? 'has' : 'have'} no proof yet.` })
+  const pending = pendingAmendments(record).map(item => item.id)
+  if (pending.length) gaps.push({ kind: 'amendment', refs: pending, text: `${pending.join(', ')} ${pending.length === 1 ? 'is' : 'are'} waiting for the person's answer.` })
+  if (!verification || !candidateHash || verification.candidateHash !== candidateHash) gaps.push({ kind: 'verification', text: 'The current content has not been verified.' })
+  else if (!verification.deliverable) gaps.push({ kind: 'verification', text: `The last verification of this content did not pass (${verification.status}).` })
+  const blocking = openFindings(record, true).map(finding => finding.id)
+  const last = record.reviews[record.reviews.length - 1]
+  if (blocking.length) gaps.push({ kind: 'findings', refs: blocking, text: `${blocking.join(', ')} ${blocking.length === 1 ? 'is a review finding that blocks' : 'are review findings that block'}.` })
+  else if (!last || !candidateHash || last.candidateHash !== candidateHash) gaps.push({ kind: 'review', text: last ? 'The content changed since the last review.' : 'It has not been reviewed yet.' })
+  return gaps
+}
+
+/** The board status that shows a Spec's state. */
+export function boardStatus(state: SpecState): 'draft' | 'todo' | 'in_progress' | 'on_review' | 'done' | 'cancelled' {
+  return state === 'intent' ? 'draft' : state === 'saved' ? 'todo' : state === 'building' || state === 'stopped' ? 'in_progress' : state === 'delivered' ? 'on_review' : state === 'closed' ? 'done' : 'cancelled'
+}
+
+/** An Intent out of a card that existed before Specs had criteria: its success signals become wording for the person to accept. */
+export function intentFromLegacy(id: number, now: string, legacy: { title: string; description?: string; intent?: { problem?: string; outcome?: string; successSignals?: string[]; constraints?: string[]; openQuestions?: SpecQuestion[] }; nonGoals?: string[]; repositoryIds?: string[] }): SpecRecord {
+  const short = (value: string | undefined, limit: number): string => (value ?? '').trim().slice(0, limit)
+  const list = (value: readonly string[] | undefined, limit: number): string[] => (value ?? []).map(item => short(item, limit)).filter(Boolean).slice(0, SPEC_LIMITS.list)
+  const base = newIntent(id, now, { title: short(legacy.title, SPEC_LIMITS.title) })
+  return proposeIntent(base, {
+    problem: short(legacy.intent?.problem ?? legacy.description, SPEC_LIMITS.text), outcome: short(legacy.intent?.outcome, SPEC_LIMITS.text),
+    criteria: list(legacy.intent?.successSignals, SPEC_LIMITS.criterion).map(text => ({ text })), constraints: list(legacy.intent?.constraints, SPEC_LIMITS.line), outOfScope: list(legacy.nonGoals, SPEC_LIMITS.line),
+    ...(legacy.repositoryIds?.length ? { repositoryIds: legacy.repositoryIds } : {}),
+    openQuestions: (legacy.intent?.openQuestions ?? []).slice(0, SPEC_LIMITS.questions).map(item => ({ question: short(item.question, SPEC_LIMITS.line), ...(item.answer ? { answer: short(item.answer, SPEC_LIMITS.text) } : {}) })),
+  }, 'agent', now)
+}

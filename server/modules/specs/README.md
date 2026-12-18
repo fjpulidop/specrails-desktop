@@ -26,6 +26,28 @@ subdirectories, where present, enforce inward dependency rules.
 - [runtime/ticket-watcher.ts](runtime/ticket-watcher.ts)
 - [runtime/triage.ts](runtime/triage.ts)
 
+## The Spec of a card
+
+A card on the board is a ticket (`runtime/ticket-store.ts`). Its **Spec** is a
+record kept beside it, outside the repository, in the project's own home:
+`~/.specrails/projects/<slug>/specs/<id>/spec.json`, with the same Spec as a
+readable `spec.md` written on every change.
+
+- [`domain/spec-record.ts`](domain/spec-record.ts) is the contract, pure: an Intent
+  becomes a Spec when the person saves it; from then on its criteria (`C1`…) change
+  only through amendments (`A1`…). Decisions (`D1`…), proofs, review findings (`R1`…)
+  and the rules of a rail are added to it. Identifiers are never reused. A refused
+  change throws a `SpecRecordError` whose code a tool hands back as the reason.
+- [`runtime/spec-record-store.ts`](runtime/spec-record-store.ts) reads and writes
+  records and the project's default rules (`spec-rules.json`).
+- [`runtime/spec-records.ts`](runtime/spec-records.ts) reads and changes the Spec of
+  a card and keeps the card in step (title, text, board status). A card with no
+  record is a spec from before criteria: it is read as an Intent to complete, and
+  nothing is written until somebody changes it.
+- Routes: [`project-router-tickets-record.ts`](../../project-router-tickets-record.ts).
+  They are the person's. MCP: `specrails_specs(record)`, which the agent of a
+  mission can read and never change; the rules above all.
+
 ## Ticket HTTP routes
 
 Ticket routes are registered on the project router by

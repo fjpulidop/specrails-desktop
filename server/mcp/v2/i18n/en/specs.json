@@ -85,5 +85,9 @@
   "choice.iterate": "Records a change the next run must make.",
   "choice.reopen": "Puts the spec back on the board.",
   "choice.smash": "An agent splits it into smaller specs (AI work).",
-  "choice.launch_parallel": "Starts one run per spec in parallel (AI work)."
+  "choice.launch_parallel": "Starts one run per spec in parallel (AI work).",
+  "summary.record": "{{ref}} has {{criteria}} criteria.",
+  "summary.record_changed": "{{ref}} was updated.",
+  "summary.rules": "The rules of {{project}}.",
+  "error.person_only": "Only the person can change this."
 }

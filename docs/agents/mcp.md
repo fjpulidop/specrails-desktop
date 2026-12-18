@@ -103,7 +103,7 @@ Generated from the catalog. Actions marked *not available yet* answer `not_imple
 | `specrails_inbox` | yes | 8 |
 | `specrails_wait` | yes | 2 |
 | `specrails_projects` |  | 20 |
-| `specrails_specs` | yes | 22 |
+| `specrails_specs` | yes | 23 |
 | `specrails_blueprint` |  | 17 |
 | `specrails_rails` |  | 10 |
 | `specrails_runs` | yes | 27 |
@@ -179,10 +179,11 @@ Projects and setup: list, select the session default, add or clone, provision, r
 
 ### `specrails_specs`
 
-Specs: list, get views, search, create (request=AI, draft, verbatim, idea), edit, bulk edit, AI refine, trash, addenda, attachments.
+Specs: list, get, search, create (request=AI, draft, verbatim, idea), edit, bulk edit, trash, addenda, attachments, record.
 
 | Action | Tier | Confirmation | Notes |
 |---|---|---|---|
+| `record` | per call | — | The Spec of a card (ref): state (intent\|saved\|building\|stopped\|delivered\|closed\|discarded), criteria (C1…, checkable or for the person to judge), open questions, reader marks (M1…), decisions (D1…), amendments (A1…), proofs, review findings (R1…), the rules in force, and summary.missing (what an Intent lacks before it can be saved). persisted false: a card from before criteria, read as an Intent. Without ref: the rules every Spec of the project starts with. To change it pass options.op; changes are the person's, and the agent of a mission cannot make them. edit (an Intent before it is saved; patch: title, problem, outcome, criteria [{id?, text, kind: checkable\|judgement}] as the whole list, constraints, outOfScope, repositoryIds, openQuestions [{question, answer?, delegated?}]); accept (options.criteria [C1…], or all); dismiss (options.mark M1: "it is fine as it is"); decide (options.text, options.reason, options.criteria); amend a saved Spec (options.change added\|changed\|retired, options.criterion, options.text, options.kind, options.reason); answer an amendment an agent asked for (options.amendment A1, options.accept); rule (options.rule machine\|keepTheBar\|budget\|personOnly\|noProgress\|specrailsFailure, options.value, omit it for the default; without ref it changes the project's rule). Values: budget {minutes, spendUsd} with null for no limit; noProgress {warnAt, stopAt} or null; machine {strict, allow[]}; personOnly {provided[]}; specrailsFailure {retries}; keepTheBar boolean. |
 | `list` | read | — | Paged backlog (default 25, max 100). filter: status (draft\|todo\|in_progress\|on_review\|done\|cancelled\|active\|all; array or CSV), label (any of), priority, milestone (2 or M2), rail (index or name), since (ISO), epic (ref); query = text; options.sort updated\|priority\|id\|created. view detail adds summary, triage, jira, order. |
 | `get` | read | — | One spec with its decision state. view detail (or fields) adds body and sections: criteria, addenda, timeline (runs, deliveries, edits; cursor/limit page it, options.kinds), handoff (options.format pr\|md\|html), attachments, files (options.repository), spend. options.request reads an async AI result (create request, ai_edit, smash). |
 | `search` | read | — | Requires `query`. Ranked text search over title, summary, body, labels, addenda, comments (≤ 30). With filter it narrows list instead. |

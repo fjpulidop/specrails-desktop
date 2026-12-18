@@ -85,5 +85,9 @@
   "choice.iterate": "Anota un cambio que hará la próxima ejecución.",
   "choice.reopen": "Devuelve la spec al tablero.",
   "choice.smash": "Un agente la parte en specs más pequeñas (IA).",
-  "choice.launch_parallel": "Arranca una ejecución por spec en paralelo (IA)."
+  "choice.launch_parallel": "Arranca una ejecución por spec en paralelo (IA).",
+  "summary.record": "{{ref}} tiene {{criteria}} criterios.",
+  "summary.record_changed": "{{ref}} se ha actualizado.",
+  "summary.rules": "Las reglas de {{project}}.",
+  "error.person_only": "Esto solo puede cambiarlo la persona."
 }

@@ -4581,6 +4581,7 @@
       "adapters/timeline-http.ts",
       "domain/intent.ts",
       "domain/non-goals.ts",
+      "domain/spec-record.ts",
       "domain/triage.ts",
       "runtime/contract-refine-runner.ts",
       "runtime/generated-spec-parser.ts",
@@ -4593,6 +4594,8 @@
       "runtime/spec-generation.ts",
       "runtime/spec-launcher-manager.ts",
       "runtime/spec-models.ts",
+      "runtime/spec-record-store.ts",
+      "runtime/spec-records.ts",
       "runtime/spec-search.ts",
       "runtime/spec-title.ts",
       "runtime/ticket-store.ts",
@@ -4619,6 +4622,10 @@
       ],
       "domain/intent.ts": [],
       "domain/non-goals.ts": [],
+      "domain/spec-markdown.ts": [
+        "./spec-record"
+      ],
+      "domain/spec-record.ts": [],
       "domain/timeline.ts": [],
       "domain/triage.ts": [],
       "runtime/contract-refine-runner.ts": [
@@ -4756,6 +4763,20 @@
       "runtime/spec-models.ts": [
         "../../../providers",
         "../../../providers/types"
+      ],
+      "runtime/spec-record-store.ts": [
+        "../domain/spec-markdown",
+        "../domain/spec-record",
+        "crypto",
+        "fs",
+        "path"
+      ],
+      "runtime/spec-records.ts": [
+        "../domain/spec-record",
+        "./spec-record-store",
+        "./ticket-store",
+        "fs",
+        "path"
       ],
       "runtime/spec-search.ts": [
         "../../../util/search-snippet",
