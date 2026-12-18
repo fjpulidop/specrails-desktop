@@ -38,8 +38,9 @@ export const KNOWN_EVENT_TYPES = Object.freeze([
  * requiring them: Cores released before they existed stay compatible.
  * `turn.image` — an image the provider generated (Codex `imageGeneration`).
  * `provider.rate-limit` — the provider account's usage-limit state (contract 5.14).
+ * `notice.seed` — a fresh provider session's `freshSeed` was prefixed to this input (contract 5.24).
  */
-export const OPTIONAL_EVENT_TYPES = Object.freeze(['turn.image', 'provider.rate-limit'] as const)
+export const OPTIONAL_EVENT_TYPES = Object.freeze(['turn.image', 'provider.rate-limit', 'notice.seed'] as const)
 
 export type SessionPhase = 'idle' | 'turn' | 'background'
 /**
@@ -61,6 +62,23 @@ export interface Usage {
   costUsd: number | null
   costEstimated: boolean
   model: string | null
+  /**
+   * Every request of the provider process in the turn — main agent, native
+   * sub-agents, auxiliary calls (Core 5.26; Claude only). Absent when not reported.
+   */
+  allAgents?: TokenCounts
+}
+
+/**
+ * Tokens by kind in one meaning for every provider (Core 5.26): `inputTokens`
+ * is fresh input only (never cache reads or writes); output includes
+ * reasoning. `null` = not reported, never zero.
+ */
+export interface TokenCounts {
+  inputTokens: number | null
+  cacheReadTokens: number | null
+  cacheWriteTokens: number | null
+  outputTokens: number | null
 }
 
 /**
@@ -87,9 +105,9 @@ export interface ToolActivity {
 export type SessionEvent = { at: string } & (
   | { type: 'session.opened'; driver: string; model: string; effort?: string; resumed: boolean; providerSessionRef: string | null }
   | { type: 'session.phase'; phase: SessionPhase }
-  | { type: 'session.process'; state: 'started' | 'retired' | 'exited'; generation: number; reason?: string; exitCode?: number | null }
+  | { type: 'session.process'; state: 'started' | 'retired' | 'exited'; generation: number; reason?: string; exitCode?: number | null; limit?: LimitRetirement }
   | { type: 'session.provider-ref'; providerSessionRef: string }
-  | { type: 'session.updated'; changes: Record<string, unknown>; outcome: 'applied' | 'deferred' }
+  | { type: 'session.updated'; changes: Record<string, unknown>; outcome: SessionUpdateOutcome; reason?: string }
   | { type: 'session.closed'; reason: string }
   | { type: 'input.accepted'; inputId: string; delivery: InputDelivery; text: string }
   | { type: 'input.state'; inputId: string; state: 'queued' | 'started' | 'completed' | 'rejected' | 'interrupted'; turnId?: string; reason?: string }
@@ -97,19 +115,47 @@ export type SessionEvent = { at: string } & (
   | { type: 'turn.output'; turnId: string; channel: 'text' | 'thinking'; delta: string }
   | ({ type: 'turn.tool'; turnId: string } & ToolActivity)
   | { type: 'turn.image'; turnId: string; imageId: string; path: string; mimeType: string; prompt?: string }
-  | { type: 'turn.completed'; turnId: string; status: TurnStatus; text: string; error?: string; usage: Usage; context?: ContextUsage }
+  /** `failure` (contract 5.25; absent on older Cores): the provider CLI's own failure sentence named an outage of its service or of the network to it. */
+  | { type: 'turn.completed'; turnId: string; status: TurnStatus; text: string; error?: string; failure?: { kind: 'provider_unavailable'; network: boolean }; usage: Usage; context?: ContextUsage }
   | { type: 'subagent.started'; subagentId: string; parentId: string | null; kind: 'foreground' | 'background'; agentType?: string; description: string; prompt?: string; delegated?: { driver: string; model: string } }
   | { type: 'subagent.phase'; subagentId: string; phase: SubagentPhase; reason?: string }
   | { type: 'subagent.output'; subagentId: string; channel: 'text' | 'tool'; delta?: string; tool?: ToolActivity }
-  | { type: 'subagent.usage'; subagentId: string; usage: Usage; toolUses?: number; durationMs?: number; billing?: 'included' | 'separate' }
+  /** `consumed` / `context` (Core 5.26): the sub-agent's own cumulative tokens by kind, and its own context window. */
+  | { type: 'subagent.usage'; subagentId: string; usage: Usage; toolUses?: number; durationMs?: number; billing?: 'included' | 'separate'; consumed?: TokenCounts; context?: ContextUsage }
   | { type: 'subagent.result'; subagentId: string; summary: string }
   | { type: 'subagents.settled'; settled: boolean; live: number }
   | { type: 'output.truncated'; scope: { turnId: string } | { subagentId: string }; droppedEvents: number; droppedBytes: number }
   | { type: 'notice.interruption'; subagentIds: string[]; inputIds: string[] }
+  | { type: 'notice.seed'; inputId: string; chars: number }
   | { type: 'provider.diagnostic'; level: 'info' | 'warning'; code: string; message: string }
   /** Core `RateLimitInfo`; validated by the provider-quota module, opaque here. */
   | { type: 'provider.rate-limit'; rateLimit: Record<string, unknown> }
 )
+
+/**
+ * `deferred` waits for the session to be free; every deferral is followed by one
+ * terminal outcome for the pending change (Core contract 5.23): `applied`,
+ * `superseded` (`reverted` / `unchanged`: nothing left to apply) or `dropped`
+ * (`session_closed`). Older Cores only send `applied`.
+ */
+export type SessionUpdateOutcome = 'applied' | 'deferred' | 'superseded' | 'dropped'
+
+/**
+ * Why Core retired a session for a background cap (`session.process` reason
+ * `limit`, Core contract 5.23; absent on older Cores). `backgroundMaxMs` counts
+ * from the end of the last user turn and a user input resets the caps.
+ */
+export interface LimitRetirement {
+  kind: 'time' | 'budget'
+  sinceLastUserTurnMs: number | null
+  spentUsd: number | null
+  limitMs?: number
+  budgetUsd?: number
+  /** A running turn was ended (the grace ran out). */
+  turnCut: boolean
+  /** A tool call was cut. */
+  toolCut: boolean
+}
 
 export interface SessionEventEnvelope {
   sessionId: string
@@ -162,7 +208,8 @@ export interface SessionPolicyInput {
   tools?: { mode: 'default' | 'read-only' | 'none'; allow?: string[]; deny?: string[] }
   permissions?: 'bypass' | 'workspace-write' | 'read-only'
   mcp?: { servers?: McpServerSpec[]; inheritUserScope?: boolean }
-  limits?: Partial<Record<'idleMs' | 'stallMs' | 'backgroundMaxMs' | 'turnInactivityMs' | 'toolInactivityMs' | 'maxSettleHandoffs' | 'settleDebounceMs', number>>
+  /** `limitGraceMs` and `backgroundBudgetUsd` only when the host advertises `sessionBackgroundLimits` (an older Core rejects them). */
+  limits?: Partial<Record<'idleMs' | 'stallMs' | 'backgroundMaxMs' | 'limitGraceMs' | 'backgroundBudgetUsd' | 'turnInactivityMs' | 'toolInactivityMs' | 'maxSettleHandoffs' | 'settleDebounceMs', number>>
   /** Who launches sub-agents: the provider (native) or Core (delegated child sessions). */
   subagentRuntime?: SubagentRuntimeInput
 }
@@ -176,7 +223,7 @@ export interface InitializeResult {
   scope: string
   runtime: Record<string, unknown>
   /** `delegation`: Core can launch sub-agents itself (session.delegate / waitSubagents). */
-  capabilities: { sessions?: number; delegation?: number; flowSessions?: number }
+  capabilities: { sessions?: number; delegation?: number; flowSessions?: number; sessionBackgroundLimits?: number; sessionFreshProvider?: number }
   drivers: DriverDescriptor[]
 }
 
@@ -209,12 +256,14 @@ export interface SessionContractCheck {
   missingEventTypes: string[]
   /** Core declares the `interrupt` delivery and the `flowSessions` capability (Intent mode). Never part of `compatible`. */
   flowSessions: boolean
+  /** Core declares `sessionFreshProvider` (contract 5.24: `session.update { providerSession: 'fresh' }`). Never part of `compatible`. */
+  freshProvider: boolean
   reasons: string[]
 }
 
 /** Compare a Core contract block with what this Desktop speaks. Pure. */
 export function checkSessionContract(block: SessionContractBlock | undefined | null): SessionContractCheck {
-  if (!block) return { compatible: false, protocolVersion: null, unknownEventTypes: [], missingEventTypes: [], flowSessions: false, reasons: ['Core does not declare agentRuntime.sessions'] }
+  if (!block) return { compatible: false, protocolVersion: null, unknownEventTypes: [], missingEventTypes: [], flowSessions: false, freshProvider: false, reasons: ['Core does not declare agentRuntime.sessions'] }
   const common = block.protocolVersions.filter((version) => SUPPORTED_PROTOCOL_VERSIONS.includes(version))
   const declared = new Set(block.eventTypes)
   const known = new Set<string>([...KNOWN_EVENT_TYPES, ...OPTIONAL_EVENT_TYPES])
@@ -230,9 +279,31 @@ export function checkSessionContract(block: SessionContractBlock | undefined | n
     missingEventTypes,
     // Additive and tolerant: older contracts omit both fields and stay compatible.
     flowSessions: (block.capabilities ?? []).includes('flowSessions') && (block.deliveries ?? []).includes('interrupt'),
+    freshProvider: (block.capabilities ?? []).includes('sessionFreshProvider'),
     reasons,
   }
 }
+
+/** True when this session host accepts the `limitGraceMs` / `backgroundBudgetUsd` policy limits (initialize `sessionBackgroundLimits: 1`, Core contract 5.23). */
+export function hostSupportsBackgroundLimits(initialize: Pick<InitializeResult, 'capabilities'> | null | undefined): boolean {
+  return (initialize?.capabilities?.sessionBackgroundLimits ?? 0) >= 1
+}
+
+/**
+ * True when this session host accepts `session.update { providerSession: 'fresh',
+ * freshSeed? }` (initialize `sessionFreshProvider: 1`, Core contract 5.24): Core
+ * retires the provider process at the first point where nothing would be cut and
+ * the next turn starts a fresh provider session in the SAME Core session
+ * (`session.updated` applied, or deferred then one terminal outcome; the process
+ * retires with `fresh_session`; a new `session.provider-ref`). `freshSeed` is
+ * prefixed to the first input of the fresh session whatever starts it (`notice.seed`)
+ * and survives a host restart; sends wait for the fresh session while it is
+ * pending. An older Core rejects both fields: never send them there.
+ */
+export function hostSupportsFreshProvider(initialize: Pick<InitializeResult, 'capabilities'> | null | undefined): boolean {
+  return (initialize?.capabilities?.sessionFreshProvider ?? 0) >= 1
+}
+
 
 /** True when this session host accepts `delivery: 'interrupt'` (initialize `flowSessions: 1`). */
 export function hostSupportsFlowSessions(initialize: Pick<InitializeResult, 'capabilities'> | null | undefined): boolean {

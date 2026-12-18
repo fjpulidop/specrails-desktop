@@ -112,10 +112,41 @@ export interface StallRecord {
   /** Epoch ms when the stall was observed (its end). */
   atMs: number
   durationMs: number
-  /** The request whose synchronous work blocked the loop, when one did. */
+  /**
+   * The synchronous work (a request, or a measured server task) that blocked
+   * the loop, when one long enough to explain at least half of the stall ran
+   * in its window; null when nothing measured does.
+   */
   operation: string | null
+  /** How many ms of the stall `operation` accounts for (absent when null). */
+  attributedMs?: number
   /** Event-loop utilization of the window that contained the stall (0..1). */
   utilization: number | null
+}
+
+/** Synchronous work of one kind over a window (each run of at least 50 ms). */
+export interface OperationStat {
+  label: string
+  count: number
+  totalMs: number
+  maxMs: number
+}
+
+/** The event loop over a recent window (the last hour). */
+export interface EventLoopWindow {
+  windowMs: number
+  /** One-second measurements in the window (fewer when the server is younger). */
+  samples: number
+  /** Lag of a typical second, of the worst 1 % and of the worst one (ms). */
+  lagP50Ms: number
+  lagP99Ms: number
+  lagMaxMs: number
+  stalls: number
+  stalledMs: number
+  /** Stall time no measured operation explains. */
+  unattributedMs: number
+  /** Synchronous work that held the loop longest in the window, most total time first. */
+  topOperations: OperationStat[]
 }
 
 export interface StallSnapshot {
@@ -127,6 +158,31 @@ export interface StallSnapshot {
   longestMs: number
   /** Newest first, bounded. */
   recent: StallRecord[]
+  /** The last hour: lag percentiles, stalled time and top offenders (absent from older servers). */
+  lastHour?: EventLoopWindow
+}
+
+/** Nearest-rank percentile of already sorted values (0 when there are none). */
+export function percentile(sorted: ArrayLike<number>, p: number): number {
+  if (sorted.length === 0) return 0
+  const rank = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1))
+  return sorted[rank] ?? 0
+}
+
+/** Merge per-label stats (minute buckets) and keep the `limit` with most total time. */
+export function topOperations(buckets: Iterable<ReadonlyMap<string, OperationStat>>, limit = 5): OperationStat[] {
+  const merged = new Map<string, OperationStat>()
+  for (const bucket of buckets) {
+    for (const stat of bucket.values()) {
+      const into = merged.get(stat.label)
+      if (!into) merged.set(stat.label, { ...stat })
+      else { into.count += stat.count; into.totalMs += stat.totalMs; into.maxMs = Math.max(into.maxMs, stat.maxMs) }
+    }
+  }
+  return [...merged.values()]
+    .sort((a, b) => b.totalMs - a.totalMs || b.maxMs - a.maxMs)
+    .slice(0, limit)
+    .map(stat => ({ ...stat, totalMs: Math.round(stat.totalMs), maxMs: Math.round(stat.maxMs) }))
 }
 
 export const DEFAULT_STALL_THRESHOLD_MS = 200

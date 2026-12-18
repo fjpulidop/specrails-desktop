@@ -18,6 +18,10 @@ import { RunStateDot } from '../../../components/ui/run-state/run-state-dot'
 import { RunStateGlyph } from '../../../components/ui/run-state/run-state-glyph'
 import { subagentRunState } from '../lib/mission-run-state'
 import { useNow } from '../../../hooks/useNow'
+import { useMissionCost } from '../lib/mission-cost'
+import { pairSubagentToolEvents } from '../lib/tool-activity'
+import { AgentToolCallRow } from './AgentToolCalls'
+import { subagentWorkTokens } from '../lib/mission-usage'
 
 /** Live elapsed time while running; the final duration once it ended. */
 export function useElapsed(node: AgentSubagent): string {
@@ -68,23 +72,27 @@ export function SubagentActivity({ conversationId, node, liveEvents }: { convers
     return [...(history ?? []), ...liveEvents.filter((event) => !seen.has(event.seq) && (hasMore ? false : event.seq > lastSeq))]
   }, [history, liveEvents, hasMore])
 
+  // Tool events pair into one row per call (started + completed), shown where the call started.
+  const calls = useMemo(() => new Map(pairSubagentToolEvents(events).map((call) => [call.id, call])), [events])
+  const started = useMemo(() => new Set(events.flatMap((event) => event.tool?.phase === 'started' ? [event.tool.toolUseId || `seq-${event.seq}`] : [])), [events])
+  const live = isLiveSubagent(node)
+
   if (failed) return <p className="px-3 py-2 text-xs text-destructive">{t('subagents.activityFailed')}</p>
   if (!history) return <p className="flex items-center gap-1.5 px-3 py-2 text-xs text-muted-foreground"><span aria-hidden className="w-16 shrink-0"><RailTrack running /></span>{t('subagents.loadingActivity')}</p>
   if (events.length === 0) return <p className="px-3 py-2 text-xs text-muted-foreground">{t('subagents.noActivity')}</p>
 
   return (
-    <div className="max-h-72 space-y-1 overflow-y-auto px-3 py-2 font-mono text-xs leading-relaxed" data-testid="agent-subagent-activity">
-      {events.map((event) => event.channel === 'tool' && event.tool ? (
-        <div key={event.seq} className={cn('flex items-start gap-1.5 text-muted-foreground', event.tool.isError && 'text-destructive')}>
-          <Terminal className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
-          <span className="min-w-0 break-words">
-            <span className="font-semibold">{event.tool.name}</span>
-            {event.tool.phase === 'completed' && event.tool.output ? <span className="text-muted-foreground"> → {event.tool.output.slice(0, 300)}</span> : null}
-          </span>
-        </div>
-      ) : (
-        <p key={event.seq} className="whitespace-pre-wrap break-words font-sans text-muted-foreground">{event.delta}</p>
-      ))}
+    <div className="max-h-72 space-y-1 overflow-y-auto px-3 py-2 text-xs leading-relaxed" data-testid="agent-subagent-activity">
+      {events.map((event) => {
+        if (event.channel === 'tool' && event.tool) {
+          const key = event.tool.toolUseId || `seq-${event.seq}`
+          // A completion renders with its start; alone (an older page cut the start off) it renders itself.
+          if (event.tool.phase === 'completed' && started.has(key)) return null
+          const call = calls.get(key)
+          return call ? <AgentToolCallRow key={event.seq} call={call} live={live} /> : null
+        }
+        return <p key={event.seq} className="whitespace-pre-wrap break-words text-muted-foreground">{event.delta}</p>
+      })}
       {hasMore && (
         <button type="button" onClick={loadMore} className="text-xs font-sans text-accent-primary hover:underline">{t('subagents.moreActivity')}</button>
       )}
@@ -108,7 +116,11 @@ function SubagentRow({ conversationId, node, liveEvents, depth, onStop, onRelaun
   const shell = node.agentType === 'shell'
   const phaseLabel = t(`subagents.phase.${node.phase}`)
   const reason = node.reason ? t(`subagents.reason.${node.reason}`, { defaultValue: node.reason }) : null
-  const tokens = node.usage?.totalTokens ?? ((node.usage?.inputTokens ?? 0) + (node.usage?.outputTokens ?? 0) || null)
+  const tokens = subagentWorkTokens(node)
+  // Its share of the mission's cost (the provider bills it inside the agent's turns): read only once opened.
+  const reportedCost = node.usage?.costUsd ?? null
+  const missionCost = useMissionCost(conversationId, open && !live && !shell && reportedCost === null)
+  const share = missionCost?.breakdown?.subagents?.find((entry) => entry.subagentId === node.subagentId && entry.costUsd !== null) ?? null
 
   return (
     <li className={cn('border-t border-border/20 first:border-t-0', depth > 0 && 'bg-background/30')} data-testid="agent-subagent-row" data-phase={node.phase}>
@@ -156,7 +168,7 @@ function SubagentRow({ conversationId, node, liveEvents, depth, onStop, onRelaun
             transition={{ duration: 0.18, ease: 'easeOut' }}
             className="overflow-hidden border-t border-border/20 bg-background/40"
           >
-            {(reason || tokens !== null) && (
+            {(reason || tokens !== null || share) && (
               <p className="border-b border-border/20 px-3 py-1.5 font-mono text-xs text-muted-foreground" data-testid="agent-subagent-meta">
                 {[
                   reason && `${phaseLabel} · ${reason}`,
@@ -164,6 +176,7 @@ function SubagentRow({ conversationId, node, liveEvents, depth, onStop, onRelaun
                   !live && tokens !== null && t('subagents.tokens', { tokens: formatTokens(tokens) }),
                   !live && node.toolUses ? t('subagents.toolUses', { count: node.toolUses }) : null,
                   !live && node.usage?.costUsd != null ? `${node.usage.costEstimated ? '≈ ' : ''}${formatUsd(node.usage.costUsd)}` : null,
+                  !live && reportedCost === null && share ? t('costDetails.subagentShare', { usd: `${share.estimated ? '≈ ' : ''}${formatUsd(share.costUsd!)}` }) : null,
                 ].filter(Boolean).join(' · ')}
               </p>
             )}
@@ -233,15 +246,39 @@ function groupElapsed(nodes: AgentSubagent[], now: number): number {
 }
 
 function nodeTokens(node: AgentSubagent): number | null {
-  return node.usage?.totalTokens ?? ((node.usage?.inputTokens ?? 0) + (node.usage?.outputTokens ?? 0) || null)
+  return subagentWorkTokens(node)
 }
 
 /**
  * The agents a turn launched, as one compact line under the reply: expanded
- * while they work, folded to a summary once they all finished (unless the
- * user chose otherwise). Each row expands to its result and activity. Status
- * comes from Core, never from the agent's prose.
+ * while a small launch works (at most SUBAGENTS_AUTO_OPEN_MAX agents), folded
+ * to a summary otherwise and once they all finished. The person's own choice
+ * wins and is remembered per launch, also when the card moves between the
+ * history and the live area. Each row expands to its result and activity.
+ * Status comes from Core, never from the agent's prose.
  */
+/** A group this large opens only when the person opens it: unfolded by itself it buries the conversation. */
+export const SUBAGENTS_AUTO_OPEN_MAX = 5
+
+/**
+ * The person's open/closed choice per launch, for the app's lifetime. The card
+ * moves between the history and the live area as the mission streams (sending a
+ * message brings an Intent's long turn back to the live area), which mounts it
+ * anew: the choice must not be lost with the component.
+ */
+const chosenByGroup = new Map<string, boolean>()
+
+/** One launch's identity: the turn that launched it, else its first agent. */
+function groupKey(conversationId: string, subagents: readonly AgentSubagent[]): string {
+  const first = subagents[0]
+  return `${conversationId}\u0000${first?.launchedInTurnId ?? first?.subagentId ?? ''}`
+}
+
+/** Test seam: forget every remembered choice. */
+export function _resetSubagentChoicesForTest(): void {
+  chosenByGroup.clear()
+}
+
 export function AgentSubagentsCard({ conversationId, subagents, liveEvents, onStop, onRelaunch }: {
   conversationId: string
   subagents: AgentSubagent[]
@@ -252,13 +289,20 @@ export function AgentSubagentsCard({ conversationId, subagents, liveEvents, onSt
   const { t } = useTranslation('agent')
   const reduced = useReducedMotion()
   const [stopError, setStopError] = useState(false)
-  const [chosen, setChosen] = useState<boolean | null>(null)
+  const key = groupKey(conversationId, subagents)
+  const [chosenState, setChosenState] = useState<{ key: string; open: boolean } | null>(null)
+  const chosen = chosenState?.key === key ? chosenState.open : chosenByGroup.get(key) ?? null
+  const setChosen = (value: boolean) => {
+    chosenByGroup.set(key, value)
+    setChosenState({ key, open: value })
+  }
   const working = subagents.filter(isLiveSubagent).length
   const now = useNow(1000, working > 0)
   if (subagents.length === 0) return null
   const done = subagents.filter((node) => node.phase === 'idle').length
   const ended = subagents.length - working - done
-  const open = chosen ?? working > 0
+  // Open by itself while a small launch works; a large one stays a summary line until opened.
+  const open = chosen ?? (working > 0 && subagents.length <= SUBAGENTS_AUTO_OPEN_MAX)
   const elapsed = formatElapsed(groupElapsed(subagents, now))
   const tokens = working === 0 ? subagents.reduce((sum, node) => sum + (nodeTokens(node) ?? 0), 0) : 0
   const status = working > 0

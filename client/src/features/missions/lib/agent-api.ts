@@ -1,3 +1,4 @@
+import type { MissionUsage } from './mission-usage'
 import type { SpecDraft } from '../../specs/lib/spec-draft'
 import { getApiBase } from '../../../lib/api'
 import { API_ORIGIN } from '../../../lib/origin'
@@ -35,6 +36,8 @@ export interface AgentConversation {
   favorite?: boolean
   /** How full the mission's provider session context is (absent/null = not measured). */
   contextUsage?: AgentContextUsage | null
+  /** Consumption by agent, as last pushed (`agent_usage`); absent until a push or a read. */
+  usage?: MissionUsage | null
   /** Reasoning effort for spawns; null = no provider-specific override. */
   reasoning_effort: string | null
   /** `mcp`: created by an external MCP client (or its session log); absent = made in the app. */
@@ -113,6 +116,8 @@ export interface AgentPendingMessage {
   contextRefs?: AgentContextReference[]
   attachmentIds?: string[]
   deliveryMode?: 'queue' | 'steer'
+  /** A steer the person sent with Interrupt (Intent): it cuts the running turn. */
+  interrupt?: boolean
   deliveryReceipt?: AgentDeliveryReceipt
   timestamp?: string
 }
@@ -129,7 +134,30 @@ export interface AgentSendResponse {
   deliveryMode?: 'queue' | 'steer' | 'interrupt'
   message?: AgentMessage
   duplicate?: boolean
+  /** The same text was sent moments ago: this is that message's queueId (nothing new was admitted). */
+  duplicateOf?: string
   removed?: boolean
+}
+
+/** Autonomy that survives limits (server mission-autonomy.ts): on by default for autonomous missions. */
+export interface MissionAutonomySettings {
+  autoContinue: boolean
+  maxAutoContinuesPerDay: number
+  backgroundMaxHours: number
+  /** Remind the agent when its plan drifts from the work in progress (every mission; on by default). Absent on an older server. */
+  planNudge?: boolean
+  /** Minutes without a plan change, while work goes on, before the plan counts as stale (default 10). */
+  planStaleMinutes?: number
+}
+
+export interface MissionAutonomyView {
+  settings: MissionAutonomySettings
+  overrides: Partial<MissionAutonomySettings>
+  defaults: MissionAutonomySettings
+  /** Automatic continuations in the last 24 h (ISO). */
+  continues: string[]
+  /** The mission is autonomous (permission level 3): only then does it continue on its own. */
+  applies: boolean
 }
 
 export interface AgentAttachment {
@@ -253,6 +281,10 @@ export interface AgentSubagent {
   startedAt: string
   endedAt: string | null
   usage: AgentUsage | null
+  /** Its own tokens by kind (Core 5.26; fresh input only): what the usage panel counts. */
+  consumed?: { inputTokens: number | null; cacheReadTokens: number | null; cacheWriteTokens: number | null; outputTokens: number | null }
+  /** Its own context window (Core 5.26). */
+  context?: { usedTokens: number | null; windowTokens: number | null; model: string | null; compacted?: boolean }
   toolUses: number | null
   durationMs: number | null
   resultSummary: string | null
@@ -292,6 +324,24 @@ export async function getMissionSubagents(conversationId: string): Promise<{ sub
 
 export async function getMissionSubagentEvents(conversationId: string, subagentId: string, after = 0, limit = 500): Promise<{ events: AgentSubagentEvent[]; hasMore: boolean }> {
   return requestJson(`${base}/conversations/${encodeURIComponent(conversationId)}/subagents/${encodeURIComponent(subagentId)}/events?after=${after}&limit=${limit}`)
+}
+
+export interface MissionFileMatch {
+  repositoryId: string
+  repositoryName: string
+  path: string
+  /** Found in the mission's Intent worktree (not in the main checkout). */
+  worktree: boolean
+}
+
+/**
+ * `@file`: fuzzy file names in the mission's working copy (its Intent
+ * worktrees while one is active, else the pinned project's repositories).
+ * `scope` says which; `unavailable` / `none` mean there is nothing to search.
+ */
+export async function findMissionFiles(conversationId: string, q: string, limit = 20, signal?: AbortSignal): Promise<{ scope: 'worktree' | 'project' | 'none' | 'unavailable'; matches: MissionFileMatch[]; truncated: boolean }> {
+  const params = new URLSearchParams({ q, limit: String(limit) })
+  return requestJson(`${base}/conversations/${encodeURIComponent(conversationId)}/files?${params.toString()}`, { signal })
 }
 
 export async function stopMissionSubagents(conversationId: string, subagentIds?: string[]): Promise<{ stopped: string[] }> {
@@ -408,7 +458,8 @@ export async function branchAgentConversation(sourceId: string, throughMessageId
 export async function getAgentConversation(
   id: string,
 ): Promise<AgentConversationSnapshot> {
-  return requestJson(`${base}/conversations/${encodeURIComponent(id)}`)
+  // Sub-agents load through GET …/subagents; the snapshot's own list stays short.
+  return requestJson(`${base}/conversations/${encodeURIComponent(id)}?subagents=recent`)
 }
 
 export async function patchAgentConversation(
@@ -478,8 +529,9 @@ export async function sendAgentMessage(
     attachments?: { ids: string[] }
     queueId?: string
     contextRefs?: AgentContextReference[]
-    /** Intent mode: a busy send cuts the running Intent turn. */
-    deliveryMode?: 'interrupt'
+    /** A busy send: `steer` reaches the running turn at its next tool boundary;
+     *  `interrupt` (Intent only, the person's explicit choice) cuts it. */
+    deliveryMode?: 'steer' | 'interrupt'
   } = {},
 ): Promise<AgentSendResponse> {
   let body: (Partial<AgentSendResponse> & { accepted: boolean }) | null
@@ -514,7 +566,21 @@ export async function sendAgentMessage(
     }
     throw error
   }
-  return { queued: body?.queued === true, ...(body?.deliveryMode ? { deliveryMode: body.deliveryMode } : {}), ...(body?.message ? { message: body.message } : {}), ...(body?.duplicate !== undefined ? { duplicate: body.duplicate } : {}), ...(body?.removed !== undefined ? { removed: body.removed } : {}) }
+  return { queued: body?.queued === true, ...(body?.deliveryMode ? { deliveryMode: body.deliveryMode } : {}), ...(body?.message ? { message: body.message } : {}), ...(body?.duplicate !== undefined ? { duplicate: body.duplicate } : {}), ...(typeof body?.duplicateOf === 'string' && body.duplicateOf ? { duplicateOf: body.duplicateOf } : {}), ...(body?.removed !== undefined ? { removed: body.removed } : {}) }
+}
+
+/** The mission's autonomy settings (defaults unless changed). */
+export async function getMissionAutonomy(conversationId: string): Promise<MissionAutonomyView> {
+  return (await requestJson<{ autonomy: MissionAutonomyView }>(`${base}/conversations/${encodeURIComponent(conversationId)}/autonomy`)).autonomy
+}
+
+/** Change the mission's autonomy settings; `null` resets them to the defaults. */
+export async function patchMissionAutonomy(conversationId: string, patch: Partial<MissionAutonomySettings> | null): Promise<MissionAutonomyView> {
+  return (await requestJson<{ autonomy: MissionAutonomyView }>(`${base}/conversations/${encodeURIComponent(conversationId)}/autonomy`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(patch === null ? { reset: true } : patch),
+  })).autonomy
 }
 
 export async function uploadAgentAttachment(conversationId: string, file: File): Promise<AgentAttachment> {

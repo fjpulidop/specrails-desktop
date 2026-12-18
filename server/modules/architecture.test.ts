@@ -8,6 +8,10 @@ import manifest from './boundaries.json'
 // These core contracts are deliberately independent of the generated inventory:
 // regenerating runtime dependencies cannot authorize infrastructure in a core.
 const coreDependencies: Record<string, string[]> = {
+  // Cost attribution of Core turns: pure split rules on the shared integer allocation.
+  'accounting/domain/cost-attribution.ts': ['../../../util/distribute-int'],
+  // Consumption by agent: tokens by kind in one meaning for every provider (pure).
+  'accounting/domain/agent-usage.ts': [],
   'subscription-usage/domain.ts': [],
   'subscription-usage/ports.ts': ['./domain'],
   'subscription-usage/application.ts': ['./domain'],
@@ -31,7 +35,7 @@ const coreDependencies: Record<string, string[]> = {
   // Per-project agent instructions: pure resolution; the file store and HTTP are adapters.
   'agent-instructions/domain.ts': [],
   'agent-instructions/index.ts': ['./domain'],
-  'project-settings/domain.ts': ['../../shared/git-branch-name'],
+  'project-settings/domain.ts': ['../../shared/git-branch-name', '../../shared/agent-role-settings', '../../shared/session-renewal-settings', '../../shared/execution-slots'],
   'project-settings/ports.ts': ['./domain'],
   'project-settings/application.ts': ['./domain', './ports'],
   'project-settings/index.ts': ['./domain', './ports', './application'],
@@ -60,9 +64,17 @@ const coreDependencies: Record<string, string[]> = {
   'agent-sessions/domain/host-state.ts': [],
   'agent-sessions/domain/availability.ts': [],
   'agent-sessions/domain/subagent-policy.ts': ['./protocol'],
+  'agent-sessions/domain/turn-telemetry.ts': [],
+  // Automatic session renewal: the pure decision over the shared settings shape.
+  'agent-sessions/domain/renewal-policy.ts': ['../../../shared/session-renewal-settings'],
+  'agent-roles/domain.ts': ['../../shared/agent-role-settings'],
+  'agent-roles/index.ts': ['./domain', './adapters/materialize', './adapters/http', './adapters/runtime'],
+  // The person's own provider setup: pure parsing, inventory and carried-settings rules.
+  'user-environment/domain.ts': [],
+  'user-environment/index.ts': ['./domain', './adapters/detect', './adapters/carry', './adapters/settings', './adapters/http'],
   'agent-sessions/ports.ts': ['./domain/projection', './domain/protocol'],
   'agent-sessions/application/session-event-pump.ts': ['../domain/projection', '../domain/protocol', '../ports'],
-  'agent-sessions/index.ts': ['./domain/protocol', './domain/errors', './domain/subagent-policy', './domain/projection', './domain/host-state', './application/session-event-pump', './ports', './domain/availability'],
+  'agent-sessions/index.ts': ['./domain/protocol', './domain/errors', './domain/subagent-policy', './domain/projection', './domain/host-state', './application/session-event-pump', './ports', './domain/availability', './domain/turn-telemetry', './domain/renewal-policy'],
   'conversations/domain/recovery-context.ts': [],
   'conversations/domain/draft-stream.ts': [],
   'conversations/index.ts': ['./domain/recovery-context', './domain/draft-stream'],
@@ -71,8 +83,8 @@ const coreDependencies: Record<string, string[]> = {
   'terminals/domain/mission-resources.ts': [],
   'terminals/domain/run-ports.ts': ['./mission-resources'],
   'terminals/domain/worktree-leftovers.ts': ['./mission-resources'],
-  // Failure recovery: pure diagnosis vocabulary and rules (the provider-limit classifier is itself pure).
-  'recovery/domain.ts': ['../../provider-limit', './continuation'],
+  // Failure recovery: pure diagnosis vocabulary and rules (the provider-limit and provider-outage classifiers are themselves pure).
+  'recovery/domain.ts': ['../../provider-limit', '../../provider-outage', './continuation'],
   'recovery/index.ts': ['./domain', './continuation', './analysis', './verification-tests'],
   // Loop scorecard: metric rules stay pure; SQLite and HTTP are adapters.
   'scorecard/domain.ts': [],
@@ -84,17 +96,30 @@ const coreDependencies: Record<string, string[]> = {
   'audit/index.ts': ['./application', './domain', './ports'],
   // Agent policy: pure rules (git rules shared with the app's push path), shell reader, denial marker, settings merge.
   'agent-policy/domain/shell.ts': [],
-  'agent-policy/domain/rules.ts': ['../../../git-guardrails', './shell'],
+  'agent-policy/domain/rules.ts': ['../../../git-guardrails', './shell', './busy-wait', './slots'],
+  // Execution-slot steering reads the host's ledger with the shared (pure) setting rules.
+  'agent-policy/domain/slots.ts': ['./shell', '../../../shared/execution-slots'],
+  'agent-policy/domain/busy-wait.ts': ['./shell'],
   'agent-policy/domain/denial.ts': ['./rules'],
   'agent-policy/domain/settings.ts': [],
   'agent-policy/domain/run-dirs.ts': [],
   'agent-policy/domain/report.ts': ['./rules'],
-  'agent-policy/index.ts': ['./domain/rules', './domain/denial', './domain/settings', './adapters/install', './adapters/spool', './adapters/ingest', './domain/report'],
+  'agent-policy/index.ts': ['./domain/rules', './domain/denial', './domain/settings', './adapters/install', './adapters/spool', './adapters/ingest', './domain/report', './domain/busy-wait'],
+  // Execution slots: pure declarations, environment and state rules on the shared setting; the store and Core are ports.
+  'execution-slots/domain.ts': ['../../shared/execution-slots'],
+  'execution-slots/ports.ts': ['./domain'],
+  'execution-slots/application.ts': ['./domain', './ports'],
+  'execution-slots/index.ts': ['./domain', './application', './ports'],
   // Restart continuity: pure marker/offer rules; use cases depend only on their own port.
   'continuity/domain.ts': [],
   'continuity/ports.ts': ['./domain'],
   'continuity/application.ts': ['./domain', './ports'],
   'continuity/index.ts': ['./application', './domain', './ports'],
+  // Delegated plan steps: pure state machine and scheduling; use cases depend only on their own ports.
+  'delegation/domain.ts': [],
+  'delegation/ports.ts': ['./domain'],
+  'delegation/application.ts': ['./domain', './ports'],
+  'delegation/index.ts': ['./domain', './application', './ports', './adapters/sqlite', './adapters/git', './adapters/run-status', './adapters/settings', './adapters/orchestrator-waits', './adapters/http'],
   // Intent: pure state machine; use cases depend only on their own ports.
   'intent/domain.ts': [],
   'intent/ports.ts': ['./domain'],
@@ -132,6 +157,11 @@ const coreDependencies: Record<string, string[]> = {
   'onboarding/domain.ts': [],
   'onboarding/ports.ts': ['./domain'],
   'onboarding/application.ts': ['./domain', './ports'],
+  // Progressive disclosure (interface level): pure visibility rules; the use cases depend only on their own ports.
+  'disclosure/domain.ts': [],
+  'disclosure/ports.ts': ['./domain'],
+  'disclosure/application.ts': ['./domain', './ports'],
+  'disclosure/index.ts': ['./domain', './application', './ports'],
   // Diagnostics: crash-marker, stall and problem-report rules; use cases depend only on their own ports.
   'diagnostics/domain.ts': [],
   'diagnostics/ports.ts': ['./domain'],

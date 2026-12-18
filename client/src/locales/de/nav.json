@@ -64,7 +64,11 @@
       "tooltip": "Nur aktive Missionen anzeigen",
       "empty": "Keine aktiven Missionen"
     },
-    "liveBoard": "Live-Board"
+    "liveBoard": "Live-Board",
+    "showEverything": "Alles anzeigen",
+    "showEverythingHint": "Board, Loops, Specs und Jobs jetzt anzeigen, auch bevor du sie nutzt",
+    "showEverythingDone": "Alles wird angezeigt. Einstellungen ▸ Darstellung ▸ Oberfläche stellt die angepasste Ansicht wieder her.",
+    "showEverythingFailed": "Konnte nicht alles anzeigen. Versuche es erneut."
   },
   "globalSurfaceModal": {
     "loopsDescription": "Loops ist im Mission-Fenster geöffnet.",

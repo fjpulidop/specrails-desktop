@@ -1,8 +1,11 @@
 import type { AgentConversation, AgentTierLevel } from './agent-api'
 import type { DesktopProject } from '../../../hooks/useDesktop'
 import type { JobSummary, LocalTicket } from '../../../types'
+import type { SlashCommandId } from './slash-commands'
+import { bestFuzzyScore } from './fuzzy-match'
 
-export type AgentPaletteMode = 'reference' | 'trace' | 'action'
+/** `command`: the argument of a slash command (`/model op…`), offered by the composer. */
+export type AgentPaletteMode = 'reference' | 'trace' | 'action' | 'command'
 
 export type AgentContextKind =
   | 'project'
@@ -66,6 +69,33 @@ export interface AgentPaletteItem {
   tierLevel?: AgentTierLevel
   risk?: 'cost' | 'destructive'
   keywords?: string[]
+  /** A composer slash command (`/model`, `/compact` …): selecting it runs or completes it. */
+  command?: SlashCommandId
+  /** A slash command's argument (a model, an effort level): selecting it runs the command. */
+  commandArg?: { command: SlashCommandId; value: string }
+}
+
+/** `@spec:` / `@run:` / `@file:` narrow the `@` palette to one kind. */
+export type MentionScope = 'spec' | 'run' | 'file'
+const MENTION_SCOPES: Record<string, MentionScope> = {
+  spec: 'spec', specs: 'spec', run: 'run', runs: 'run', job: 'run', jobs: 'run', file: 'file', files: 'file',
+  // The Spanish glossary names a run "ejecución" and a file "archivo".
+  ejecucion: 'run', 'ejecución': 'run', ejecuciones: 'run', archivo: 'file', archivos: 'file',
+}
+
+/** Split a leading `spec:` / `run:` / `file:` off an `@` query. */
+export function parseMentionScope(query: string): { scope: MentionScope | null; query: string } {
+  const match = /^(\p{L}+):(.*)$/u.exec(query)
+  const scope = match ? MENTION_SCOPES[match[1].toLowerCase()] : undefined
+  return scope ? { scope, query: match![2] } : { scope: null, query }
+}
+
+/** Keep the `@` items of one scope (runs are jobs and traces; files come from the file search). */
+export function scopeReferenceItems(items: AgentPaletteItem[], scope: MentionScope | null): AgentPaletteItem[] {
+  if (!scope) return items
+  if (scope === 'spec') return items.filter((item) => item.icon === 'spec')
+  if (scope === 'run') return items.filter((item) => item.icon === 'job' || item.icon === 'trace')
+  return items.filter((item) => item.icon === 'file')
 }
 
 export function discoveredFileItems(project: Pick<DesktopProject, 'id' | 'name'>, matches: Array<{ path: string; repositoryId: string; repositoryName: string }>): AgentPaletteItem[] {
@@ -335,14 +365,29 @@ function stableDedupe(items: AgentPaletteItem[]): AgentPaletteItem[] {
 }
 
 export function filterPaletteItems(items: AgentPaletteItem[], query: string): AgentPaletteItem[] {
-  const matches = stableDedupe(items).filter((item) => itemMatches(item, query))
+  const unique = stableDedupe(items)
+  const matches = unique.filter((item) => itemMatches(item, query))
   const exactSpec = `#${query.trim()}`
   // An exact spec ID wins over partial matches (#1 before #10/#21), even
   // when a large backlog would otherwise push it beyond the visible limit.
   const isExactSpec = (item: AgentPaletteItem): boolean => (
     item.mode === 'trace' && item.icon === 'spec' && item.title === exactSpec
   )
-  return matches.sort((a, b) => Number(isExactSpec(b)) - Number(isExactSpec(a))).slice(0, 12)
+  const direct = matches.sort((a, b) => Number(isExactSpec(b)) - Number(isExactSpec(a)))
+  // Then fuzzy matches (the letters in order: `agcomp` → AgentComposer), best first.
+  // Not for `#` traces or numbers: an ID is exact or it is not that ID.
+  const q = query.trim()
+  if (q.length >= 2 && direct.length < 12 && !/^#?\d+$/.test(q)) {
+    const taken = new Set(direct)
+    const fuzzy = unique
+      .filter((item) => !taken.has(item) && item.mode !== 'trace')
+      .map((item) => ({ item, score: bestFuzzyScore(q, [item.title, ...(item.keywords ?? []), item.subtitle]) }))
+      .filter((entry): entry is { item: AgentPaletteItem; score: number } => entry.score !== null)
+      .sort((a, b) => b.score - a.score)
+      .map((entry) => entry.item)
+    return [...direct, ...fuzzy].slice(0, 12)
+  }
+  return direct.slice(0, 12)
 }
 
 export function buildReferenceItems(state: PaletteSourceState): AgentPaletteItem[] {
@@ -572,12 +617,14 @@ export function buildActionItems(state: PaletteSourceState): AgentPaletteItem[] 
 export function buildPaletteItems(mode: AgentPaletteMode, state: PaletteSourceState): AgentPaletteItem[] {
   if (mode === 'reference') return buildReferenceItems(state)
   if (mode === 'trace') return buildTraceItems(state)
+  // A command's arguments come from the composer (its models and effort levels).
+  if (mode === 'command') return []
   return buildActionItems(state)
 }
 
 export function buildNoResultPaletteItems(mode: AgentPaletteMode, query: string): AgentPaletteItem[] {
   const q = query.trim()
-  if (!q) return []
+  if (!q || mode === 'command') return []
   const safe = q.slice(0, 80)
   const items: AgentPaletteItem[] = [
     {

@@ -32,6 +32,7 @@ import { defaultMachineProvider } from './provider-selection'
 import { getProviderDefault, isValidModelForProvider, type SpecProvider } from './modules/specs/runtime/spec-models'
 import { hasAdapter } from './providers'
 import { defaultGitRunner, type GitRunner } from './worktree-manager'
+import { matchesOverlayCleanupEvidence, type OverlayCleanupEvidence } from './worktree-overlay'
 import type { ProjectContext } from './project-registry'
 import type { DeliveryBaseRefreshMessage } from './types'
 
@@ -104,6 +105,17 @@ export async function refreshDeliveryOnBase(c: ProjectContext, deliveryId: strin
 
 interface RefreshMember { row: RailPrDeliveryRow; path: string; baseBranch: string }
 
+/**
+ * What the app itself placed in the delivery worktree and never commits (the person's skills and
+ * commands, helper agents, the Intent hand-off note): untracked there by design, so they are not
+ * "uncommitted changes" of the delivery. Only an entry that still is exactly what the settlement
+ * recorded is left out of the clean check; one that changed since counts like any other file.
+ */
+function overlayExclusions(worktreePath: string, evidence: readonly OverlayCleanupEvidence[]): string[] {
+  const unchanged = evidence.filter((entry) => matchesOverlayCleanupEvidence(worktreePath, entry))
+  return unchanged.length ? ['--', '.', ...unchanged.map((entry) => `:(top,exclude,literal)${entry.path}`)] : []
+}
+
 /** The repositories a refresh updates: the delivery's own, or every repository of a group that is still on review. */
 function refreshMembers(c: ProjectContext, root: RailPrDeliveryRow): RefreshMember[] | string {
   const manifest = readExecutionManifest(root.execution_manifest)
@@ -126,7 +138,7 @@ async function refreshDeliveryOnBaseSteps(c: ProjectContext, deliveryId: string,
   if (baseRefreshCount(c, snap.runIds) >= BASE_REFRESH_LIMIT) return refused(409, 'refresh_limit_reached', `this delivery was already updated on its base ${BASE_REFRESH_LIMIT} times`)
   const members = refreshMembers(c, row)
   if (typeof members === 'string') return refused(409, 'refresh_not_applicable', members)
-  const targets: Array<RefreshMember & { worktreePath: string; branch: string; deliverySha: string; baseSha: string }> = []
+  const targets: Array<RefreshMember & { worktreePath: string; branch: string; deliverySha: string; baseSha: string; overlay: readonly OverlayCleanupEvidence[] }> = []
   let runId: string | null = null
   for (const member of members) {
     const records = readIsolatedSettlementRecords(c.db, c.project.id, member.row.id)
@@ -143,7 +155,7 @@ async function refreshDeliveryOnBaseSteps(c: ProjectContext, deliveryId: string,
     if (!baseSha) return refused(409, 'refresh_not_applicable', `the integration branch \`${member.baseBranch}\` cannot be resolved`)
     // A group updates only the repositories whose base moved; a delivery of one says it is up to date.
     if (members.length > 1 && (await git.run(['merge-base', '--is-ancestor', baseSha, deliverySha], member.path)).code === 0) continue
-    targets.push({ ...member, worktreePath: run.handle.worktreePath, branch: run.handle.branch, deliverySha, baseSha })
+    targets.push({ ...member, worktreePath: run.handle.worktreePath, branch: run.handle.branch, deliverySha, baseSha, overlay: unit?.overlayCleanupEvidence ?? [] })
   }
   if (!runId) return refused(409, 'refresh_not_applicable', 'the delivery has no single settled run to refresh')
   if (!targets.length) return refused(409, 'refresh_up_to_date', 'every repository of this delivery already contains its base')
@@ -189,10 +201,14 @@ async function refreshDeliveryOnBaseSteps(c: ProjectContext, deliveryId: string,
   let failure: DeliveryBaseRefreshOutcome | null = null
   try {
     for (const target of targets) {
+      const preserved = overlayExclusions(target.worktreePath, target.overlay)
       const merged = await mergeBaseIntoDelivery({ git, resolve }, {
         worktreePath: target.worktreePath, branch: target.branch, deliverySha: target.deliverySha, baseBranch: target.baseBranch, baseSha: target.baseSha,
         protectedBranches: [...new Set([target.baseBranch, target.row.base_branch, 'main', 'master'])], specs,
         ticketRef: snap.ticketIds.length ? `${snap.ticketIds[0]}${snap.ticketIds.length > 1 ? ` +${snap.ticketIds.length - 1}` : ''}` : '',
+        // As in the conflict recovery: the overlay the settlement recorded is not the delivery's work.
+        worktreePathspec: preserved,
+        revalidateWorktree: () => overlayExclusions(target.worktreePath, target.overlay).length === preserved.length,
       })
       if (!merged.ok) {
         const restored = await restore()

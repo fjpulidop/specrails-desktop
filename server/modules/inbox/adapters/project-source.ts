@@ -24,6 +24,11 @@ export interface InboxProjectHandle {
   caps?: () => CapStatus[]
   /** The app database (missions live above projects): only this project's mission cards are read from it. */
   desktopDb?: DbInstance
+  /**
+   * This project's mission cards from a read shared by every project of the
+   * request (`createInboxSources`); used instead of reading `desktopDb` alone.
+   */
+  missionCards?: (nowMs: number) => InboxItem[]
 }
 
 interface RunRow {
@@ -155,7 +160,7 @@ function deliveryItems(handle: InboxProjectHandle, rows: RailPrDeliveryRow[], no
  * superseded by a later run of the same loop on the same rail). Runs a
  * delivery already represents are left to the delivery.
  */
-function runItems(handle: InboxProjectHandle, representedRunIds: ReadonlySet<string>, nowIso: string, nowMs: number): InboxItem[] {
+function runItems(handle: InboxProjectHandle, representedRunIds: () => ReadonlySet<string>, nowIso: string, nowMs: number): InboxItem[] {
   const since = new Date(nowMs - FAILED_RUN_WINDOW_MS).toISOString()
   const rows = handle.db.prepare(`
     SELECT r.id, r.loop_name, r.status, r.final_outcome, r.restart_reason, r.started_at, r.finished_at, r.ticket_ids_json, r.rail_index, r.failure_diagnosis, r.runtime_status_json
@@ -181,7 +186,7 @@ function runItems(handle: InboxProjectHandle, representedRunIds: ReadonlySet<str
   for (const run of rows) {
     // A paused run waits on the person (a question, a usage limit, a budget, a restart) while its
     // delivery is still building, and the inbox lists no building delivery: never hide it behind one.
-    if (run.status !== 'paused' && representedRunIds.has(run.id)) continue
+    if (run.status !== 'paused' && representedRunIds().has(run.id)) continue
     // What the person asked for (the spec's title, as a delivery item reads), not the loop that ran it;
     // the spec ids stay in `ticketIds`. Without a known spec title: the loop's name and the ids.
     const ticketIds = ticketIdsOf(run.ticket_ids_json)
@@ -380,15 +385,23 @@ export function createProjectInboxSource(handle: InboxProjectHandle, now: () => 
       const guard = (label: string, fn: () => InboxItem[]): void => {
         try { items.push(...fn()) } catch (err) { console.warn(`[inbox] ${handle.project.id} ${label} unavailable:`, err instanceof Error ? err.message : err) }
       }
-      let represented = new Set<string>()
+      // Read only when a finished run needs it (most projects have none to list).
+      let represented: Set<string> | null = null
+      const representedRunIds = (): ReadonlySet<string> => {
+        if (represented) return represented
+        try { represented = representedRuns(handle.db) } catch { represented = new Set() /* runs then show without a delivery link */ }
+        return represented
+      }
       guard('deliveries', () => deliveryItems(handle, listActivePrDeliveries(handle.db), nowIso))
-      try { represented = representedRuns(handle.db) } catch { /* runs then show without a delivery link */ }
-      guard('runs', () => runItems(handle, represented, nowIso, nowMs))
+      guard('runs', () => runItems(handle, representedRunIds, nowIso, nowMs))
       guard('jira', () => jiraItems(handle, nowIso))
       guard('caps', () => capItems(handle, nowIso))
       // Last among the project's own reads: a rail-caused pause folds its rail's item into the chain's.
       guard('chains', () => chainItems(handle, items, nowIso))
-      if (handle.desktopDb) {
+      if (handle.missionCards) {
+        const missionCards = handle.missionCards
+        guard('missions', () => missionCards(nowMs))
+      } else if (handle.desktopDb) {
         const desktopDb = handle.desktopDb
         guard('missions', () => missionCardItems({ project: handle.project, db: desktopDb }, nowMs))
       }

@@ -17,12 +17,19 @@
 // the strip has focus, P pauses or resumes and H hands off (the strip's
 // `data-strip-key`): never a global shortcut.
 
+import { IntentSpecPillView } from './IntentSpecPill'
+import { useIntentSpec } from '../lib/use-intent-spec'
+import { requestedCheckRunning } from '../lib/intent-api'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Check, Copy, FileDiff, GitBranch, Loader2, LogOut, Pause, Play, Trash2, type LucideIcon } from 'lucide-react'
+import { Check, ChevronRight, Copy, FileDiff, GitBranch, Loader2, LogOut, Pause, Play, Trash2, type LucideIcon } from 'lucide-react'
 import { cn } from '../../../lib/utils'
 import { RUN_STRIP_PRIMARY } from '../../missions/components/AgentRunStrip'
+import { CostBreakdownDetails } from '../../missions/components/CostBreakdownDetails'
+import { hasCostDetails } from '../../missions/lib/mission-cost'
+import { AgentUsageList } from '../../missions/components/AgentUsagePill'
+import { hasUsage } from '../../missions/lib/mission-usage'
 import { useFlowContext } from '../context/IntentContext'
 import { useRegisterPaletteSurface, type PaletteFlowControl } from '../../../lib/palette-bridge'
 import { flowApi, type IntentSession, type IntentCost, type IntentDiff, type IntentRepositoryOption } from '../lib/intent-api'
@@ -192,18 +199,27 @@ export function IntentStripControls({ projectId, flow, inline }: { projectId: st
   // (`flow_nothing_to_hand_off`: Intent → Spec derives the spec from the built
   // diff, so a spec agreed only in chat is not enough).
   const waitReason = settling ? t('flow.bar.disabled.settling') : busy ? t('flow.bar.disabled.busy') : null
-  const handOffReason = waitReason ?? (flow.ticketId === null ? t('flow.bar.disabled.noSpec') : null)
+  // While the agent (or the person) is running a pre-hand-off, handing off would cancel it and deliver work
+  // its author is still checking: the control waits, says why, and offers the way through. A checkpoint
+  // Specrails started by itself never holds the hand-off.
+  const spec = useIntentSpec(projectId, flow.id, 'strip')
+  const checking = requestedCheckRunning(spec.status)
+  const handOffReason = waitReason ?? (flow.ticketId === null ? t('flow.bar.disabled.noSpec') : null) ?? (checking ? t('flow.bar.disabled.checking') : null)
   const controls: IntentBarControl[] = [
     paused
       ? { id: 'resume', label: t('flow.bar.resume'), shortLabel: t('backgroundProcess.resume'), icon: Play, onSelect: () => void run('resume'), busy: busy === 'resume', disabled: settling, disabledReason: waitReason, tone: 'primary', shortcut: 'p' }
       : { id: 'pause', label: t('flow.bar.pause'), shortLabel: t('backgroundProcess.pause'), icon: Pause, onSelect: () => void run('pause'), busy: busy === 'pause', disabled: settling, disabledReason: waitReason, shortcut: 'p' },
     // The primary only once there is something to hand off; secondary (and disabled) before.
     { id: 'hand-off', label: t('flow.bar.handOff'), icon: Check, onSelect: () => ctx?.setWrappingUp(flow.id, true), tone: paused || !totals || totals.files === 0 ? 'default' : 'primary', disabled: !!handOffReason, disabledReason: handOffReason, shortcut: 'h' },
+    // The way through while that check runs: the hand-off gives it up and finds what fails by itself.
+    ...(checking && !waitReason && flow.ticketId !== null
+      ? [{ id: 'hand-off-anyway', label: t('flow.bar.handOffAnyway'), icon: Check, onSelect: () => ctx?.setWrappingUp(flow.id, true) } satisfies IntentBarControl]
+      : []),
   ]
   // ⌘K "Pause / Resume / Hand off": the very controls below, one source of truth
   // (a disabled or busy control is not offered).
   useRegisterPaletteSurface('flow', needsReview ? null : {
-    controls: () => controls.map((c) => ({
+    controls: () => controls.filter((c) => c.id !== 'hand-off-anyway').map((c) => ({
       id: c.id as PaletteFlowControl['id'],
       label: c.label,
       disabled: !!c.disabled || !!c.busy,
@@ -213,6 +229,7 @@ export function IntentStripControls({ projectId, flow, inline }: { projectId: st
   if (needsReview) return null
   return (
     <div className="flex items-center gap-0.5" role="toolbar" aria-label={t('flow.bar.controls')}>
+      <IntentSpecPillView live={spec} active={flow.state === 'active' && !settling} />
       {controls.map((control) => <ControlButton key={control.id} control={control} compact={!inline} flowId={flow.id} />)}
     </div>
   )
@@ -249,6 +266,7 @@ export function IntentPanel({ projectId, flow, stats }: { projectId: string; flo
   const [changesOpen, setChangesOpen] = useState(false)
   const [discardOpen, setDiscardOpen] = useState(false)
   const [closeOpen, setCloseOpen] = useState(false)
+  const [costOpen, setCostOpen] = useState(false)
   const settling = flow.step !== null
   const paused = flow.state === 'paused'
   const needsReview = flow.state === 'needs-review'
@@ -343,7 +361,28 @@ export function IntentPanel({ projectId, flow, stats }: { projectId: string; flo
             * {t('flow.bar.costPartial', { count: cost?.unpricedTurns ?? 0 })}
           </span>
         )}
+        {/* Who spent it and how efficiently: only when asked for (zero clutter). */}
+        {(hasCostDetails(cost?.breakdown, cost?.metrics) || hasUsage(cost?.usage)) && (
+          <button
+            type="button"
+            data-agent-interactive
+            data-testid="flow-bar-cost-details"
+            aria-expanded={costOpen}
+            aria-controls={`flow-bar-${flow.id}-cost-details`}
+            onClick={() => setCostOpen((open) => !open)}
+            className="ml-auto inline-flex items-center gap-0.5 rounded-md px-1 py-0.5 text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/50"
+          >
+            <ChevronRight className={cn('h-3 w-3 transition-transform', costOpen && 'rotate-90')} aria-hidden />
+            {costOpen ? t('costDetails.hide') : t('costDetails.show')}
+          </button>
+        )}
       </div>
+      {costOpen && (hasCostDetails(cost?.breakdown, cost?.metrics) || hasUsage(cost?.usage)) && (
+        <div id={`flow-bar-${flow.id}-cost-details`} className="space-y-3 pl-[5.5rem]">
+          {hasUsage(cost?.usage) && <div data-testid="flow-bar-usage"><AgentUsageList usage={cost!.usage!} /></div>}
+          {hasCostDetails(cost?.breakdown, cost?.metrics) && <CostBreakdownDetails costUsd={cost?.costUsd ?? null} breakdown={cost?.breakdown} metrics={cost?.metrics} />}
+        </div>
+      )}
       {(paused || needsReview) && (
         <p className="text-label leading-4 text-muted-foreground" data-testid="flow-bar-note">
           {needsReview ? t('flow.bar.needsReview') : t('flow.bar.pausedNote')}

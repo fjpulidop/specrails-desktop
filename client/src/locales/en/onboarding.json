@@ -148,6 +148,28 @@
         "title": "Welcome to Specrails",
         "body": "Tell an agent what you want to build, agree on it, and review the result before anything is merged. This short tour shows you where everything is."
       },
+      "beyond": {
+        "title": "What Specrails adds to your CLI",
+        "body": "The chat works like Claude Code or Codex. Around it, Specrails adds:",
+        "items": {
+          "parallel": {
+            "title": "Isolated, parallel work",
+            "body": "Each change runs in its own worktree, so several can go at once and your branch stays clean."
+          },
+          "overnight": {
+            "title": "Overnight autonomy",
+            "body": "Rails keep building and checking while you sleep, within the limits you set."
+          },
+          "phone": {
+            "title": "On your phone",
+            "body": "Follow the work and answer questions from Companion."
+          },
+          "delivery": {
+            "title": "Delivered as a PR",
+            "body": "Work ends in a reviewed pull request or a local merge, never a surprise push."
+          }
+        }
+      },
       "composer": {
         "title": "Start by asking",
         "body": "This is Mission, where you work by talking. Write what you want in your own words: the agent reads your project and does the work in this conversation."
@@ -170,7 +192,8 @@
       },
       "panel": {
         "title": "The work, up close",
-        "body": "This side panel shows the project's jobs, specs, costs, browser, terminal and files without leaving the mission."
+        "body": "This side panel shows the project's jobs, specs, costs, browser, terminal and files without leaving the mission.",
+        "bodyGuided": "This side panel shows the project's costs, browser, terminal and files without leaving the mission. Specs and jobs join it once you have them."
       },
       "loops": {
         "title": "Loops and plugins",
@@ -218,6 +241,19 @@
         "title": "The agent is here too",
         "body": "Ask it anything without leaving the Board. That is all!"
       }
+    }
+  },
+  "concepts": {
+    "label": "Coming from Claude Code or Codex",
+    "from": "Coming from Claude Code or Codex?",
+    "glossary": "Glossary",
+    "dismiss": "Hide this tip",
+    "hint": {
+      "mission": "A mission is your chat: the same conversation as in your CLI, with your repository and its whole history.",
+      "intent": "An Intent is a Claude Code or Codex session in its own worktree that Specrails can verify and deliver.",
+      "spec": "A spec is the prompt you would paste, written down with acceptance criteria that a rail builds and checks.",
+      "rail": "A rail is a reusable pipeline that builds and delivers a spec, in its own worktree, in parallel with others.",
+      "loop": "A loop is the recipe a rail runs, step by step: plan, build, check, review. Like a scripted session you reuse."
     }
   }
 }

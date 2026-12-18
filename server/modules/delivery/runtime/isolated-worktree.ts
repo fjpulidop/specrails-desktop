@@ -31,8 +31,9 @@ import {
   type ClaimPreparedCheckout, type GitRunner, type WorktreeHandle,
 } from '../../../worktree-manager'
 import { ensurePreparedCheckout, preparedCheckoutClaimer } from './worktree-preparation-pool'
-import { applyWorktreeOverlay, type OverlayCleanupEvidence } from '../../../worktree-overlay'
+import { applyWorktreeOverlay, type OverlayCleanupEvidence, type OverlayUserScope } from '../../../worktree-overlay'
 import { currentPolicyHookCommand } from '../../agent-policy'
+import { overlayUserScope } from '../../user-environment'
 import { linkNodeModulesIntoWorktree } from '../../../worktree-node-modules'
 import { syncWorktreeEnvFiles } from '../../../worktree-env-files'
 import { snapshotWorkingTree, type WorkingTreeSnapshot } from '../../code/runtime/file-provenance'
@@ -122,6 +123,9 @@ export interface OverlaySources {
   /** Claude worktrees: the agent policy hook command the overlay merges into
    *  the managed `.claude/settings.local.json` (null: policy off). */
   policyHookCommand?: string | null
+  /** Providers whose sessions carry the person's user scope: where it lives, so
+   *  every full pass recognises and removes what an Intent session carried. */
+  userScope?: OverlayUserScope
 }
 
 /**
@@ -194,15 +198,17 @@ export function resolveOverlaySources(
   } catch { /* legacy fallback */ }
   let providerDir = '.claude'
   let instructionsFilename = 'CLAUDE.md'
+  let userScope: OverlayUserScope | undefined
   try {
     const adapter = getAdapter(input.provider)
     providerDir = adapter.projectDirName
     instructionsFilename = adapter.instructionsFilename
+    userScope = overlayUserScope(adapter.userEnvironment)
   } catch { /* unknown provider — claude-shaped defaults */ }
   // The in-turn policy hook rides in the worktree's managed local settings
   // (Claude reads them through `--setting-sources project,local`).
   const policyHookCommand = providerDir === '.claude' ? currentPolicyHookCommand() : undefined
-  return { sourceRoot, fallbackSourceRoots, providerDir, instructionsFilename, ...(policyHookCommand !== undefined ? { policyHookCommand } : {}) }
+  return { sourceRoot, fallbackSourceRoots, providerDir, instructionsFilename, ...(policyHookCommand !== undefined ? { policyHookCommand } : {}), ...(userScope ? { userScope } : {}) }
 }
 
 export interface MaterializeIsolatedWorktreeInput {
@@ -408,6 +414,10 @@ export interface PrepareIsolatedWorktreeInput {
   /** Explicit base branch/ref. Omitted → the project's integration branch,
    *  preferring the freshly fetched `origin/<branch>`. */
   baseRef?: string | null
+  /** Exact commit to cut the branch from (a delegated step's parent snapshot).
+   *  Wins over `baseRef`: no fetch and no prepared checkout (the commit is
+   *  local and exact); a value that is not a commit fails before anything exists. */
+  baseCommit?: string | null
   /** Explicit new branch name. Omitted → conventional ticket branch name with
    *  collision suffixes. An existing branch is never reused (fails closed). */
   branch?: string | null
@@ -453,6 +463,8 @@ export async function prepareIsolatedWorktree(
   // workspace when relocated), exactly like a multi-repository rail child.
   const resolveExecution = io.resolveExecution ?? (target.primary ? undefined : () => resolveProjectExecution(ctx.project))
   const overlaySources = resolveOverlaySources({ slug, baseRepo, provider: input.provider }, resolveExecution)
+  const baseCommit = input.baseCommit?.trim() || null
+  if (baseCommit) return withRepoLock(baseRepo, () => prepareAtCommit({ ...input, baseCommit, git, baseRepo, slug, runId, target, overlaySources, onDegraded }, io))
   return withRepoLock(baseRepo, async () => {
     const fetching = fetchOrigin(git, baseRepo)
     // Populate a checkout from the pre-fetch base while the fetch is on the
@@ -497,6 +509,57 @@ export async function prepareIsolatedWorktree(
     }, io)
     return { ...prepared, runId, baseRef: worktreeBaseRef.baseRef, baseSha, integrationBranch: integration.branch }
   })
+}
+
+/**
+ * `prepareIsolatedWorktree` with an exact base commit (the caller holds the
+ * repository lock): the commit must exist locally; nothing is fetched and no
+ * prepared checkout is adopted. The branch is explicit or the conventional
+ * ticket name, never an existing branch (fresh).
+ */
+async function prepareAtCommit(
+  input: PrepareIsolatedWorktreeInput & {
+    baseCommit: string
+    git: GitRunner
+    baseRepo: string
+    slug: string
+    runId: string
+    target: ReturnType<typeof isolatedRepositoryTarget>
+    overlaySources: OverlaySources
+    onDegraded: (warnings: string[]) => void
+  },
+  io: IsolatedWorktreeIO,
+): Promise<PreparedIsolatedWorktree> {
+  const { git, baseRepo, ctx, ticketId, target } = input
+  const resolved = await git.run(['rev-parse', '--verify', '--quiet', `${input.baseCommit}^{commit}`], baseRepo)
+  const baseSha = resolved.code === 0 ? resolved.stdout.trim() : ''
+  if (!COMMIT_SHA_RE.test(baseSha)) throw new Error(`Base commit ${input.baseCommit} does not exist in ${baseRepo}`)
+  const integration = await resolveIntegrationBranch(git, {
+    repoDir: baseRepo,
+    projectSetting: target.primary ? target.integrationBranch ?? getProjectSettings(ctx.db).integrationBranch : target.integrationBranch ?? undefined,
+  })
+  let branch = input.branch?.trim() || null
+  if (!branch) {
+    const taken = await listLocalBranches(git, baseRepo)
+    branch = resolveCollisionFreeName(ticketBranchName(ticketNamingInput(ctx, ticketId)), {
+      taken: (name) => taken.has(name),
+      reserved: [integration.branch],
+    }) ?? worktreeBranch(input.slug, ticketId)
+  }
+  const prepared = await materializeIsolatedWorktree({
+    repoDir: baseRepo,
+    worktreesRoot: path.join(target.worktreesRoot, input.runId),
+    slug: input.slug,
+    ticketId,
+    baseRef: baseSha,
+    branch,
+    branchOwnership: 'created',
+    fresh: true,
+    overlay: input.overlaySources,
+    copyEnvFiles: getProjectSettings(ctx.db).worktreeEnvFiles,
+    onDegraded: input.onDegraded,
+  }, { ...io, preparation: false })
+  return { ...prepared, runId: input.runId, baseRef: baseSha, baseSha, integrationBranch: integration.branch }
 }
 
 /**

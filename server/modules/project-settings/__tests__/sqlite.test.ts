@@ -157,3 +157,49 @@ describe('mobileGradleProperties persistence', () => {
     }
   })
 })
+
+describe('session helper roles and MCP servers persistence (agent intelligence)', () => {
+  it('agentRoles: no row by default, stores per-role choices, clears with null, rejects bad shapes', () => {
+    const { db, service } = setup()
+    expect(service.getSettings().agentRoles).toBeNull()
+    const saved = service.updateSettings({ agentRoles: { verifier: { model: 'balanced', effort: 'medium' }, runner: { enabled: false } } } as never)
+    expect(saved.agentRoles).toEqual({ verifier: { model: 'balanced', effort: 'medium' }, runner: { enabled: false } })
+    expect(service.getSettings().agentRoles).toEqual(saved.agentRoles)
+    service.updateSettings({ agentRoles: null } as never)
+    expect(db.prepare("SELECT 1 FROM queue_state WHERE key = 'config.agent_roles'").get()).toBeUndefined()
+    for (const bad of [{ reviewer: {} }, { builder: { provider: 'codex' } }, { builder: { model: 'x y' } }, 'tiered', []]) {
+      expect(() => service.updateSettings({ agentRoles: bad } as never)).toThrow(/agentRoles/)
+    }
+    // An unreadable stored value reads as "the app decides".
+    db.prepare("INSERT INTO queue_state (key, value) VALUES ('config.agent_roles', '{\"nope\":1}')").run()
+    expect(service.getSettings().agentRoles).toBeNull()
+  })
+
+  it('agentMcpServers: the app list by default (no row), an explicit allow-list otherwise', () => {
+    const { db, service } = setup()
+    expect(service.getSettings().agentMcpServers).toEqual({ mode: 'app' })
+    expect(service.updateSettings({ agentMcpServers: { mode: 'only', names: [' web-tools ', 'db', 'db'] } } as never).agentMcpServers).toEqual({ mode: 'only', names: ['db', 'web-tools'] })
+    expect(service.updateSettings({ agentMcpServers: { mode: 'only', names: [] } } as never).agentMcpServers).toEqual({ mode: 'only', names: [] })
+    service.updateSettings({ agentMcpServers: { mode: 'app' } } as never)
+    expect(db.prepare("SELECT 1 FROM queue_state WHERE key = 'config.agent_mcp_servers'").get()).toBeUndefined()
+    for (const bad of [{ mode: 'only' }, { mode: 'only', names: [''] }, { mode: 'all' }, 'only', []]) {
+      expect(() => service.updateSettings({ agentMcpServers: bad } as never)).toThrow(/agentMcpServers/)
+    }
+  })
+})
+
+describe('session renewal override persistence (automatic session renewal)', () => {
+  it('no row by default, stores only what it changes, clears with null, rejects bad shapes', () => {
+    const { db, service } = setup()
+    expect(service.getSettings().sessionRenewal).toBeNull()
+    expect(service.updateSettings({ sessionRenewal: { atTokens: 300_000 } } as never).sessionRenewal).toEqual({ atTokens: 300_000 })
+    expect(service.updateSettings({ sessionRenewal: { mode: 'off' } } as never).sessionRenewal).toEqual({ mode: 'off' })
+    service.updateSettings({ sessionRenewal: null } as never)
+    expect(db.prepare("SELECT 1 FROM queue_state WHERE key = 'config.session_renewal'").get()).toBeUndefined()
+    for (const bad of [{ mode: 'always' }, { atPercent: 99 }, { other: 1 }, 'off']) {
+      expect(() => service.updateSettings({ sessionRenewal: bad } as never)).toThrow(/sessionRenewal/)
+    }
+    db.prepare("INSERT INTO queue_state (key, value) VALUES ('config.session_renewal', '{\"atPercent\":2}')").run()
+    expect(service.getSettings().sessionRenewal).toBeNull()
+  })
+})

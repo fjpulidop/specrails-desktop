@@ -12,7 +12,7 @@
  */
 
 /** Entity kinds a row may name. Matches the MCP ref kinds of the same name. */
-export const JOURNAL_REF_KINDS = ['run', 'delivery', 'chain', 'intent', 'spec', 'mission', 'project', 'blueprint', 'milestone', 'clone'] as const
+export const JOURNAL_REF_KINDS = ['run', 'delivery', 'chain', 'intent', 'spec', 'mission', 'project', 'blueprint', 'milestone', 'clone', 'step'] as const
 export type JournalRefKind = (typeof JOURNAL_REF_KINDS)[number]
 
 /** Why the person is the next actor. Null on a row = nobody needs to act. */
@@ -358,6 +358,24 @@ function classify(type: string, msg: Record<string, unknown>, base: Base): Journ
         title: clip(flow?.branch, 120),
       })]
     }
+    case 'delegation.step': {
+      // A delegated plan step: settles once integrated (or when nothing more happens without the orchestrator).
+      const step = obj(msg.step)
+      const id = str(msg.stepId) ?? str(step?.id)
+      const state = str(step?.state)
+      if (!id || !state) return []
+      const attention = str(step?.attention)
+      const error = obj(step?.error)
+      const integration = obj(step?.integration)
+      return [draft(base, {
+        refKind: 'step', refId: id, kind: 'step.state', status: state,
+        hold: integration?.outcome === 'deferred' ? 'safe_point' : null,
+        attention: attention === 'review' || attention === 'failed' || attention === 'budget' ? attention : null,
+        settled: step?.settled === true,
+        title: clip(step?.step, 120),
+        detail: clip(error?.message ?? (Array.isArray(integration?.conflicts) && integration!.conflicts.length ? `conflicts: ${(integration!.conflicts as unknown[]).slice(0, 5).join(', ')}` : null)),
+      })]
+    }
     case 'ticket_created':
     case 'ticket_updated': {
       const ticket = obj(msg.ticket)
@@ -461,6 +479,15 @@ function classify(type: string, msg: Record<string, unknown>, base: Base): Journ
     case 'agent_error': {
       const id = str(msg.conversationId)
       return id ? [draft({ ...base, projectId: null }, { refKind: 'mission', refId: id, kind: 'mission.turn', status: 'failed', settled: true, attention: 'failed', detail: clip(msg.error) })] : []
+    }
+    case 'agent_network_wait': {
+      // A mission waiting for its provider's network: it continues by itself, or (manual, paused) the person decides.
+      const id = str(msg.conversationId)
+      const wait = msg.wait && typeof msg.wait === 'object' ? msg.wait as Record<string, unknown> : null
+      if (!id) return []
+      if (!wait) return [draft({ ...base, projectId: null }, { refKind: 'mission', refId: id, kind: 'mission.turn', status: 'idle', settled: true })]
+      const asksPerson = wait.mode === 'manual' || wait.paused === true
+      return [draft({ ...base, projectId: null }, { refKind: 'mission', refId: id, kind: 'mission.turn', status: asksPerson ? 'paused' : 'waiting', hold: 'network', attention: asksPerson ? 'blocked' : null, settled: true, detail: clip(str(wait.reason)) })]
     }
     case 'agent_limit_continue': {
       const id = str(msg.conversationId)

@@ -3,7 +3,10 @@
   "summary.health_issues": "Specrails {{version}} : {{count}} points requièrent votre attention : {{issues}}.",
   "issue.crashes": "{{count}} redémarrages inexpliqués du serveur",
   "issue.stalls": "{{count}} blocages de la boucle d'événements (le plus long {{ms}} ms)",
+  "issue.event_loop": "le serveur n'a pas répondu pendant {{seconds}} s au cours de la dernière heure (latence p99 de {{p99}} ms)",
   "issue.core_update": "Core {{version}} est disponible",
+  "issue.core_needs_desktop": "Core {{version}} nécessite un Specrails Desktop plus récent",
+  "issue.core_auto_failed": "La mise à jour automatique de Core a échoué : {{error}}",
   "issue.desktop_update": "Desktop {{version}} est disponible",
   "issue.resume_offers": "{{count}} tours interrompus à reprendre",
   "issue.interrupted_runs": "{{count}} exécutions mises en pause par le redémarrage",
@@ -72,5 +75,13 @@
   "summary.browser_navigate": "Session de navigateur {{id}} sur {{url}}.",
   "issue.session_hosts": "Hôte de sessions d'agent arrêté : {{scopes}}",
   "summary.session_host_retry": "Hôte de sessions {{scope}} : {{status}}.",
-  "summary.session_hosts": "{{count}} hôte(s) de sessions d'agent, {{down}} arrêté(s)."
+  "summary.session_hosts": "{{count}} hôte(s) de sessions d'agent, {{down}} arrêté(s).",
+  "confirm.slots_release_force": "Libère le créneau {{slot}} de {{class}}, tenu par le pid {{pid}} ({{label}}) ; sa commande continue sans le créneau.",
+  "confirm.slots_release_stale": "Supprime {{count}} détenteur(s) et attente(s) de créneaux dont le processus a disparu.",
+  "summary.slots": "{{count}} classe(s) de créneaux d'exécution : {{held}} tenus, {{waiting}} en attente.",
+  "summary.slots_unavailable": "Les créneaux d'exécution sont désactivés : le Core installé ne les prend pas en charge.",
+  "summary.slots_release_force": "Créneau {{slot}} de {{class}} libéré.",
+  "summary.slots_release_stale": "{{count}} entrées de créneaux obsolètes supprimées.",
+  "summary.environment_provider": "{{provider}} : {{servers}} serveur(s) MCP, {{skills}} compétence(s), {{hooks}} hook(s) ({{sessions}}).",
+  "summary.environment_none": "Aucune configuration Claude Code ou Codex sur cette machine."
 }

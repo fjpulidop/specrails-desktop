@@ -8,7 +8,8 @@
  */
 import type { DbInstance } from './db'
 import type { InternalApi } from './internal-api'
-import { createFlowService, type IntentService } from './modules/intent'
+import { createFlowService, type IntentService, type IntentSession } from './modules/intent'
+import { HOST_STEP_ROLES } from './modules/delegation'
 import { createFlowHandOffAuthority, createFlowPorts, flowAcceptedScope, flowConversationSummary, systemClock } from './modules/intent/adapters/bindings'
 import { createSqliteFlowEffectsStore, createSqliteFlowRepository } from './modules/intent/adapters/sqlite'
 import { flowAvailability } from './modules/agent-sessions/runtime/core-sessions-availability'
@@ -47,24 +48,35 @@ export function createProjectIntent(deps: {
         if (unresolved.length) console.warn(`[flow] ${unresolved.length} background process(es) of Intent ${flowId} did not confirm exit`)
       },
     },
+    // Steps the Intent delegated stop with it; a hand-off waits for them (read at call time: wired after Intent).
+    delegatedSteps: {
+      async stop({ flowId }) { await ctx.delegation?.stopForParent({ kind: 'intent', flowId }) },
+      open: ({ flowId }) => ctx.delegation?.hasOpenSteps({ kind: 'intent', flowId }) ?? false,
+      async stopSpecSync({ flowId }) { await ctx.delegation?.stopForParent({ kind: 'intent', flowId }, (step) => HOST_STEP_ROLES.has(step.role)) },
+    },
   })
   // Order: the service is visible on the context (and to the broadcast tap)
   // before the hand-off authority is created, as in the original wiring.
   const flow = createFlowService(flowPorts)
   ctx.flow = flow
   deps.taps.flowService = flow
-  const flowHandOff = createFlowHandOffAuthority(flowRepository, systemClock, (session) => flowPorts.notifier.changed(session),
-    // Intent -> Spec: the bounded conversation summary Core's derive-change reads,
-    // and the accepted scope (the person's requests and decisions) every step receives.
-    (session) => {
-      const ticket = session.ticketId !== null ? readFlowTicket(session.ticketId) : undefined
-      const intent = normalizeSpecIntent(ticket?.intent)
-      const window = { conversationId: session.conversationId, from: session.createdAt, to: null }
-      return {
-        summary: flowConversationSummary(deps.desktopDb, { ...window, idea: ticket?.description ?? null, intent: renderIntentForAgents(intent) }),
-        acceptedScope: flowAcceptedScope(deps.desktopDb, { ...window, constraints: intent?.constraints ?? [] }),
-      }
-    },
+  // Intent -> Spec: the bounded conversation summary Core's derive-change reads,
+  // and the accepted scope (the person's requests and decisions) every step receives.
+  // A spec sync during the session reads the same two.
+  const derivationInput = (session: IntentSession) => {
+    const ticket = session.ticketId !== null ? readFlowTicket(session.ticketId) : undefined
+    const intent = normalizeSpecIntent(ticket?.intent)
+    // The turn in flight, if any: what the agent wrote in it is not stored yet (it is when the turn ends).
+    let live: string | null = null
+    try { live = getAgentChatManager()?.conversationLive(session.conversationId).streamingText ?? null } catch { live = null }
+    const window = { conversationId: session.conversationId, from: session.createdAt, to: null, live }
+    return {
+      summary: flowConversationSummary(deps.desktopDb, { ...window, idea: ticket?.description ?? null, intent: renderIntentForAgents(intent) }),
+      acceptedScope: flowAcceptedScope(deps.desktopDb, { ...window, constraints: intent?.constraints ?? [] }),
+    }
+  }
+  ctx.flowDerivationInput = derivationInput
+  const flowHandOff = createFlowHandOffAuthority(flowRepository, systemClock, (session) => flowPorts.notifier.changed(session), derivationInput,
     // A multi-repository Intent's group names its own repository by id, even the primary.
     () => flow.primaryRepositoryId())
   ctx.flowHandOff = flowHandOff

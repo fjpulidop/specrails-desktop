@@ -4,7 +4,7 @@ Specrails has two modes for the same project. Mission, where you start, is a con
 
 ## Mission or Board
 
-Switch with **Mission** and **Board** at the top of the left sidebar. Nothing is lost: a spec created in a mission is on the Board, and a run started on the Board is in the mission's side panel.
+Switch with **Mission** and **Board** at the top of the left sidebar. Nothing is lost: a spec created in a mission is on the Board, and a run started on the Board is in the mission's side panel. On a new install the switch appears with your first spec or rail; see [what appears when](9-glossary.md#interface-level).
 
 | | Mission | Board |
 | --- | --- | --- |

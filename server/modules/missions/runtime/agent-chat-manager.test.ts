@@ -66,6 +66,7 @@ import {
   addAgentMessage,
   listAgentMessages,
   setMissionDefaultTierLevel,
+  setAgentConversationContextUsage,
 } from '../../agents/runtime/agent-store'
 import type { DbInstance } from '../../../db'
 import type { WsMessage } from '../../../types'
@@ -119,6 +120,29 @@ function broadcastsOfType(broadcast: ReturnType<typeof vi.fn<(msg: WsMessage) =>
     .map((args) => args[0] as unknown as Record<string, unknown>)
     .filter((m) => m.type === type)
 }
+
+describe('AgentChatManager context snapshot on an in-place renewal', () => {
+  it('clears the conversation\'s snapshot when the mission\'s own session renews in place, never for an Intent\'s', () => {
+    const db = initDesktopDb(':memory:')
+    const broadcast = vi.fn<(msg: WsMessage) => void>()
+    const mgr = new AgentChatManager(broadcast, db, 4200)
+    let observer: { onFreshProvider?: (conversationId: string, coreSessionId: string, outcome: 'applied' | 'superseded' | 'dropped') => void } = {}
+    mgr.setCoreSessions({ setObserver: (o: typeof observer) => { observer = o } } as any)
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'opus' })
+    const snapshot = { provider: 'claude', model: 'claude-opus-5-5', usedTokens: 800_000, windowTokens: 1_000_000, percent: 80, source: 'response' as const, measuredAt: '2026-12-13T10:00:00.000Z' }
+    const stored = () => getAgentConversation(db, conversation.id)?.contextUsage ?? null
+
+    setAgentConversationContextUsage(db, conversation.id, snapshot)
+    observer.onFreshProvider?.(conversation.id, 'flow:f1:g2', 'applied')
+    expect(stored()).toMatchObject({ usedTokens: 800_000 })
+    observer.onFreshProvider?.(conversation.id, conversation.id, 'superseded')
+    expect(stored()).toMatchObject({ usedTokens: 800_000 })
+    observer.onFreshProvider?.(conversation.id, conversation.id, 'applied')
+    expect(stored()).toBeNull()
+    expect(broadcast).toHaveBeenCalledWith(expect.objectContaining({ type: 'agent_context_usage', conversationId: conversation.id, contextUsage: null }))
+    mgr.dispose?.()
+  })
+})
 
 describe('AgentChatManager cost accounting (HIGH-3)', () => {
   let db: DbInstance
@@ -751,6 +775,8 @@ describe('AgentChatManager AI title', () => {
     // Two billable rows: the main turn + the title spawn (LOW-1 accounting parity).
     await waitFor(() => rows().length === 2)
     expect(rows()).toHaveLength(2)
+    // The title call is billed under its own surface: not a turn awaiting cost attribution.
+    expect(rows().map((row) => (row as { surface: string }).surface).sort()).toEqual(['agent-chat', 'mission-title'])
     // The AI title reached the client over the same agent_title event.
     expect(broadcastsOfType(broadcast, 'agent_title').some((m) => m.title === 'Connect Four Mini-Game')).toBe(true)
   })

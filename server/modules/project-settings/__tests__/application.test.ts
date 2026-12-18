@@ -11,6 +11,9 @@ const initial: ProjectSettings = {
   jiraPostClarifications: false,
   baselineOnTouch: false,
   worktreeEnvFiles: false,
+  agentRoles: null,
+  agentMcpServers: { mode: 'app' },
+  sessionRenewal: null,
 }
 function setup() {
   const repository: ProjectSettingsRepository = {

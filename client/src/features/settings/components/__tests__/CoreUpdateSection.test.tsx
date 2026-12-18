@@ -170,4 +170,46 @@ describe('CoreUpdateSection', () => {
     act(() => wsHandler?.({ type: 'core_update.progress', phase: 'error', message: 'boom' }))
     await waitFor(() => expect(toastError).toHaveBeenCalled())
   })
+  const AUTO = (over: Record<string, unknown> = {}) => ({ enabled: true, active: true, inactiveReason: null, waitingForIdle: false, lastError: null, ...over })
+
+  it('turns automatic Core updates off and back on through the app settings', async () => {
+    routeFetch({
+      '/core-update/status': { ok: true, body: STATUS({ autoUpdate: AUTO() }) },
+      '/api/settings': { ok: true, body: { ok: true } },
+    })
+    render(<CoreUpdateSection />)
+    const toggle = await screen.findByRole('switch', { name: 'Update Core automatically' })
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByText(/Installs the newest Core this Desktop supports/)).toBeTruthy()
+    fireEvent.click(toggle)
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Automatic Core updates are off'))
+    const put = (global.fetch as ReturnType<typeof vi.fn>).mock.calls.find(([url, init]) => String(url).includes('/api/settings') && (init as RequestInit | undefined)?.method === 'PUT')
+    expect(JSON.parse(String((put?.[1] as RequestInit).body))).toEqual({ coreAutoUpdate: false })
+  })
+
+  it('reverts the switch and reports when the setting cannot be saved', async () => {
+    routeFetch({
+      '/core-update/status': { ok: true, body: STATUS({ autoUpdate: AUTO() }) },
+      '/api/settings': { ok: false, status: 500, body: {} },
+    })
+    render(<CoreUpdateSection />)
+    const toggle = await screen.findByRole('switch', { name: 'Update Core automatically' })
+    fireEvent.click(toggle)
+    await waitFor(() => expect(toastError).toHaveBeenCalled())
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'))
+  })
+
+  it('says when an update waits for a quiet moment and when a newer Core needs a newer Desktop', async () => {
+    routeFetch({ '/core-update/status': { ok: true, body: STATUS({ latestVersion: '6.7.0', updateAvailable: true, needsNewerDesktop: '6.9.0', autoUpdate: AUTO({ waitingForIdle: true }) }) } })
+    render(<CoreUpdateSection />)
+    expect(await screen.findByText('Core 6.7.0 installs when nothing is running.')).toBeTruthy()
+    expect(screen.getByText('Core 6.9.0 needs a newer Specrails Desktop. Update Desktop to get it.')).toBeTruthy()
+  })
+
+  it('explains that a developer Core turns automatic updates off and shows no switch', async () => {
+    routeFetch({ '/core-update/status': { ok: true, body: STATUS({ autoUpdate: AUTO({ active: false, inactiveReason: 'developer-core' }) }) } })
+    render(<CoreUpdateSection />)
+    expect(await screen.findByText(/Automatic updates are off while Desktop runs a developer Core/)).toBeTruthy()
+    expect(screen.queryByRole('switch')).toBeNull()
+  })
 })

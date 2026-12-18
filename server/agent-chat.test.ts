@@ -939,6 +939,30 @@ describe('AgentChatManager', () => {
     expect(users.map((m) => m.surface ?? null)).toEqual(['mcp', null])
   })
 
+  it('lists the pinned project\'s execution slot classes in one line and says once how to use them, and only then', async () => {
+    const calls: Array<{ prompt: string; systemPrompt?: string }> = []
+    vi.mocked(runAiCliInvocation).mockImplementation(async (hooks) => {
+      calls.push({ prompt: hooks.buildOpts.prompt, systemPrompt: hooks.buildOpts.systemPrompt })
+      return { code: 0, timedOut: false, spawnFailed: false, events: [], lastResultEvent: null, sessionId: null, stderrTail: '', child: null } as InvocationResult
+    })
+    let declared = true
+    const asked: Array<string | null> = []
+    manager.setSlotTurnContext((projectId) => {
+      asked.push(projectId)
+      return declared ? { note: 'Slots: heavy=any heavy command', persona: 'Execution slots: use sr-slot for classes the note lists.' } : null
+    })
+    const c = createAgentConversation(db, { provider: 'claude' })
+    await manager.sendMessage(c.id, 'build it')
+    declared = false
+    await manager.sendMessage(c.id, 'and again')
+    expect(asked).toEqual([null, null])
+    expect(calls[0]!.prompt).toContain(' | Slots: heavy=any heavy command')
+    expect(calls[0]!.systemPrompt).toContain('Execution slots: use sr-slot for classes the note lists.')
+    expect(calls[1]!.prompt).not.toContain('Slots:')
+    expect(calls[1]!.systemPrompt).not.toContain('Execution slots')
+    manager.setSlotTurnContext(null)
+  })
+
   it('tells the agent the app language: the one sent, else the app setting, else nothing', async () => {
     const prompts: string[] = []
     vi.mocked(runAiCliInvocation).mockImplementation(async (hooks) => {
@@ -951,7 +975,7 @@ describe('AgentChatManager', () => {
     setDesktopSetting(db, 'ui_language', 'fr')
     await manager.sendMessage(c.id, 'from the setting')
     await manager.sendMessage(c.id, 'unsupported', { language: 'xx' })
-    expect(prompts[0]).toContain('App language: Spanish (es)')
+    expect(prompts[0]).toContain("App language: Spanish (es); reply in the language of the person's message (this one only when unclear)")
     expect(prompts[1]).not.toContain('App language')
     expect(prompts[2]).toContain('App language: French (fr)')
     expect(prompts[3]).toContain('App language: French (fr)')

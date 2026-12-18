@@ -3,7 +3,10 @@
   "summary.health_issues": "Specrails {{version}}: {{count}} itens requerem atenção: {{issues}}.",
   "issue.crashes": "{{count}} reinícios do servidor sem explicação",
   "issue.stalls": "{{count}} bloqueios do event loop (o mais longo, {{ms}} ms)",
+  "issue.event_loop": "o servidor não respondeu durante {{seconds}} s na última hora (latência p99 de {{p99}} ms)",
   "issue.core_update": "Core {{version}} está disponível",
+  "issue.core_needs_desktop": "Core {{version}} precisa de um Specrails Desktop mais recente",
+  "issue.core_auto_failed": "A atualização automática do Core falhou: {{error}}",
   "issue.desktop_update": "Desktop {{version}} está disponível",
   "issue.resume_offers": "{{count}} turnos interrompidos para retomar",
   "issue.interrupted_runs": "{{count}} execuções em pausa devido ao reinício",
@@ -72,5 +75,13 @@
   "summary.browser_navigate": "Sessão do navegador {{id}} em {{url}}.",
   "issue.session_hosts": "Host de sessões do agente em baixo: {{scopes}}",
   "summary.session_host_retry": "Host de sessões {{scope}}: {{status}}.",
-  "summary.session_hosts": "{{count}} host(s) de sessões do agente, {{down}} em baixo."
+  "summary.session_hosts": "{{count}} host(s) de sessões do agente, {{down}} em baixo.",
+  "confirm.slots_release_force": "Liberta o slot {{slot}} de {{class}}, ocupado pelo pid {{pid}} ({{label}}); o seu comando continua sem o slot.",
+  "confirm.slots_release_stale": "Remove {{count}} ocupante(s) e espera(s) de slots cujo processo já não existe.",
+  "summary.slots": "{{count}} classe(s) de slots de execução: {{held}} ocupados, {{waiting}} em espera.",
+  "summary.slots_unavailable": "Os slots de execução estão desativados: o Core instalado não os suporta.",
+  "summary.slots_release_force": "Slot {{slot}} de {{class}} libertado.",
+  "summary.slots_release_stale": "{{count}} entradas de slots obsoletas removidas.",
+  "summary.environment_provider": "{{provider}}: {{servers}} servidor(es) MCP, {{skills}} skill(s), {{hooks}} hook(s) ({{sessions}}).",
+  "summary.environment_none": "Nenhuma configuração do Claude Code ou do Codex nesta máquina."
 }

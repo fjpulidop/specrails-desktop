@@ -86,10 +86,14 @@ export interface InboxChain {
   retryChunk: number | null
 }
 
-export const INBOX_CARD_KINDS = ['rail-launch', 'flow-offer', 'pr-ci-offer'] as const
+export const INBOX_CARD_KINDS = ['rail-launch', 'flow-offer', 'pr-ci-offer', 'network-wait'] as const
 export type InboxCardKind = (typeof INBOX_CARD_KINDS)[number]
 
-/** A mission card that waits for the person (`open-mission`): a launch proposal, an Intent offer or a CI-fix offer. */
+/**
+ * A mission card that waits for the person (`open-mission`): a launch proposal, an Intent offer, a CI-fix
+ * offer, or a mission whose provider could not be reached and that stopped waiting for the network
+ * (`network-wait`: the window ran out or its one retry was spent; mission-network-wait.ts).
+ */
 export interface InboxMissionCard {
   /** `<messageId>:<kind>:<index>`, the id `specrails_missions(card_decide)` takes. */
   id: string
@@ -99,6 +103,8 @@ export interface InboxMissionCard {
   /** pr-ci-offer: the PR whose CI failed. */
   prNumber?: number
   prDeliveryId?: string
+  /** network-wait: the provider that could not be reached. */
+  provider?: string
 }
 
 /** A spend cap that is reached right now (CD5). */

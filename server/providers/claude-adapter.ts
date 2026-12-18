@@ -26,6 +26,9 @@ const CLAUDE_MODELS = [
   { value: 'haiku', label: 'Claude Haiku 5.5', small: true as const },
 ] as const
 
+/** Relative strength of the catalog's families (helpers are never routed up). */
+const CLAUDE_MODEL_RANK: Record<string, number> = { haiku: 1, sonnet: 2, opus: 3 }
+
 /** Mirror of ChatManager.normalizeClaudeCodeModel — pinned model strings the
  *  CLI accepts collapse to the short alias. */
 function normaliseModel(model: string | null | undefined): string {
@@ -544,6 +547,7 @@ export const claudeAdapter = {
   // Auth (API key, OAuth token, gateway), config dir and CLI knobs. Bedrock /
   // Vertex credentials (AWS_*, GOOGLE_*) go through the project's passthrough.
   envAllowlist: ['ANTHROPIC_*', 'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_*', 'DISABLE_AUTOUPDATER'],
+  apiOrigin: (env: Readonly<Record<string, string | undefined>>) => env.ANTHROPIC_BASE_URL?.trim() || 'https://api.anthropic.com',
   minCliVersion: null,
   projectDirName: '.claude',
   instructionsFilename: 'CLAUDE.md',
@@ -584,6 +588,19 @@ export const claudeAdapter = {
   projectMcpPath: (root: string) => path.join(root, '.mcp.json'),
   customRolePath: (root: string, roleId: string) =>
     path.join(root, '.claude', 'agents', `${roleId}.md`),
+  // Session helper agents: `.claude/agents/<name>.md` (frontmatter `model`,
+  // `effort`, `disallowedTools`; verified on Claude Code 2.1.337).
+  sessionRoles: {
+    dir: '.claude/agents',
+    format: 'claude-agent-md',
+    tiers: { balanced: { model: 'sonnet', effort: 'medium' }, fast: { model: 'haiku' } },
+    modelRank: (model) => CLAUDE_MODEL_RANK[normaliseModel(model ?? 'sonnet')] ?? null,
+  },
+  // Sessions run with `--setting-sources project,local` (Core's argv), so the
+  // person's user scope is carried into the session directory (verified on
+  // Claude Code 2.1.337: local-settings hooks and `enabledPlugins`, linked
+  // `.claude/{skills,agents,commands}` entries and `.claude/rules/*.md` load).
+  userEnvironment: { format: 'claude-code', homeEnv: 'CLAUDE_CONFIG_DIR', homeDir: '.claude', sessions: 'carried' },
   baselineAgents: () => ['sr-architect', 'sr-developer', 'sr-reviewer'],
   detectInstalled: detectClaudeInstalled,
 } satisfies ProviderAdapter

@@ -46,6 +46,8 @@ const flow = (over: Partial<IntentSession> = {}): IntentSession => ({
 const ws = { registerHandler: () => {}, unregisterHandler: () => {}, connectionStatus: 'connected' as const }
 type Call = { url: string; method: string; body: Record<string, unknown> | null }
 let calls: Call[]
+/** What the Intent's pre-hand-off status endpoint answers (null: nothing ran). */
+let specAnswer: Record<string, unknown> | null = null
 
 function respond(status: number, body: unknown): Response {
   return { ok: status < 400, status, json: async () => body, clone() { return this } } as unknown as Response
@@ -56,11 +58,13 @@ beforeEach(() => {
   chat.conversation = { ...chat.conversation, provider: 'codex', model: 'gpt-6.1-sol', reasoning_effort: 'medium' }
   resetLocalIntents()
   calls = []
+  specAnswer = null
   vi.mocked(fetch).mockImplementation(async (input, init) => {
     const url = String(input)
     const method = init?.method ?? 'GET'
     const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : null
     calls.push({ url, method, body })
+    if (url.includes('/flow/f1/spec')) return respond(200, { spec: specAnswer })
     if (url.endsWith('/flow/availability')) return respond(200, { available: true, reason: 'ok', missing: [] })
     if (url.includes('/flow/by-conversation/')) return respond(200, { flow: flow() })
     if (url.endsWith('/flow/f1/hand-off')) return respond(202, { flow: flow({ state: 'handed_off', railIndex: 1, deliveryId: 'd1' }), loopRunIds: ['run-9'], deliveryId: 'd1' })
@@ -83,6 +87,38 @@ async function openHandOff() {
   fireEvent.click(await screen.findByTestId('flow-bar-hand-off'))
   return screen.findByTestId('flow-hand-off-card')
 }
+
+describe('Hand off while a pre-hand-off runs', () => {
+  const running = (automatic: boolean) => ({
+    enabled: true, state: 'syncing', step: { ref: 'step:p/s1', state: 'running', at: '2026-12-14T14:11:02.000Z' }, syncedAt: null, health: null, checking: true, checks: null, review: null, repositories: [],
+    history: [{ ref: 'step:p/s1', kind: 'pre-hand-off', state: 'running', at: '2026-12-14T14:11:02.000Z', seconds: null, costUsd: null, checks: null, automatic }],
+  })
+
+  it('waits while the agent is checking the work, says why, and offers the way through', async () => {
+    specAnswer = running(false)
+    render(<Providers><AgentRunStrip conversationId="c1" projectId="p1" inline /></Providers>)
+    const handOff = await screen.findByTestId('flow-bar-hand-off')
+    // The strip disables its controls with aria-disabled (they stay focusable, with the reason attached).
+    await waitFor(() => expect(handOff).toHaveAttribute('aria-disabled', 'true'))
+    fireEvent.click(handOff)
+    expect(screen.queryByTestId('flow-hand-off-card')).toBeNull()
+    expect(screen.getByTestId('flow-bar-hand-off-reason')).toHaveTextContent('The agent is checking the work before the hand-off')
+    // Never trapped: the hand-off gives the check up.
+    fireEvent.click(screen.getByTestId('flow-bar-hand-off-anyway'))
+    expect(await screen.findByTestId('flow-hand-off-card')).toBeInTheDocument()
+  })
+
+  it('a checkpoint Specrails started by itself never holds it', async () => {
+    specAnswer = running(true)
+    render(<Providers><AgentRunStrip conversationId="c1" projectId="p1" inline /></Providers>)
+    const handOff = await screen.findByTestId('flow-bar-hand-off')
+    await waitFor(() => expect(calls.some((call) => call.url.includes('/flow/f1/spec'))).toBe(true))
+    expect(handOff).not.toHaveAttribute('aria-disabled', 'true')
+    expect(screen.queryByTestId('flow-bar-hand-off-anyway')).toBeNull()
+    fireEvent.click(handOff)
+    expect(await screen.findByTestId('flow-hand-off-card')).toBeInTheDocument()
+  })
+})
 
 describe('Intent → Spec hand-off engine default', () => {
   it('preselects the Codex conversation\'s engine and launches with its aiEngine/model/effort', async () => {

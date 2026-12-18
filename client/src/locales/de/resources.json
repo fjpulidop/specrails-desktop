@@ -46,6 +46,22 @@
       "none": "Nicht aus einem Lauf-Worktree gestartet"
     }
   },
+  "slots": {
+    "title": "Ausführungsslots",
+    "held": "{{held}}/{{capacity}} belegt",
+    "waiting": "{{count}} wartend",
+    "machine": "Rechner",
+    "undeclared": "nicht deklariert",
+    "pending": "wird belegt",
+    "stale": "Prozess beendet",
+    "release": "Freigeben",
+    "releaseConfirm": "Slot {{slot}} von {{name}} freigeben? Sein Befehl läuft weiter und der Nächste in der Warteschlange startet.",
+    "releaseYes": "Freigeben",
+    "releaseNo": "Behalten",
+    "releaseFailed": "Slot konnte nicht freigegeben werden",
+    "cleanUp": "Aufräumen",
+    "cleanUpHint": "Entfernen, was beendete Prozesse hinterlassen haben"
+  },
   "retained": {
     "title": "Auf der Festplatte behaltene Run-Worktrees",
     "description": "Specrails behält den Worktree eines Runs, wenn sein Entfernen etwas verlieren könnte oder das Entfernen fehlschlug. Wenn du ihn hier entfernst, bleibt sein Branch erhalten, sofern du nichts anderes wählst.",

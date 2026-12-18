@@ -456,6 +456,49 @@ describe('pause, resume and discard', () => {
   })
 })
 
+describe('delegated steps of an Intent', () => {
+  it('a hand-off gives up a spec sync still running before it looks for open steps: only work of the orchestrator holds it', async () => {
+    let syncOpen = true
+    const order: string[] = []
+    const delegatedSteps = {
+      stop: vi.fn(async (_input: { flowId: string }) => {}),
+      stopSpecSync: vi.fn(async (_input: { flowId: string }) => { order.push('stop-sync'); syncOpen = false }),
+      open: vi.fn((_input: { flowId: string }) => { order.push('open'); return syncOpen }),
+    }
+    const { service, rails } = setup({ delegatedSteps })
+    await service.startFlow(startInput)
+    await expect(service.handOffFlow({ flowId: 'flow-1', railIndex: 0 })).resolves.toMatchObject({ flow: { state: 'handed_off' } })
+    expect(delegatedSteps.stopSpecSync).toHaveBeenCalledWith({ flowId: 'flow-1' })
+    expect(order).toEqual(['stop-sync', 'open'])
+    expect(rails.launch).toHaveBeenCalled()
+  })
+
+  it('a spec sync that cannot be stopped never fails the hand-off by itself', async () => {
+    const delegatedSteps = { stop: vi.fn(async () => {}), stopSpecSync: vi.fn(async () => { throw new Error('store busy') }), open: vi.fn(() => false) }
+    const { service } = setup({ delegatedSteps })
+    await service.startFlow(startInput)
+    await expect(service.handOffFlow({ flowId: 'flow-1', railIndex: 0 })).resolves.toMatchObject({ flow: { state: 'handed_off' } })
+  })
+
+  it('pause and discard stop them (best effort); a hand-off waits while any is open', async () => {
+    const delegatedSteps = { stop: vi.fn(async (_input: { flowId: string }) => {}), open: vi.fn((_input: { flowId: string }) => true) }
+    const { service, worktrees, rails } = setup({ delegatedSteps })
+    await service.startFlow(startInput)
+    await expect(service.handOffFlow({ flowId: 'flow-1', railIndex: 0 })).rejects.toMatchObject({ code: 'flow_steps_running' })
+    expect(worktrees.freeze).not.toHaveBeenCalled()
+    expect(rails.launch).not.toHaveBeenCalled()
+    delegatedSteps.stop.mockRejectedValueOnce(new Error('step store busy'))
+    await expect(service.pauseFlow('flow-1')).resolves.toMatchObject({ state: 'paused' })
+    expect(delegatedSteps.stop).toHaveBeenCalledWith({ flowId: 'flow-1' })
+    await service.discardFlow('flow-1')
+    expect(delegatedSteps.stop).toHaveBeenCalledTimes(2)
+    // No open step: the hand-off goes ahead.
+    const next = setup({ delegatedSteps: { stop: vi.fn(async () => {}), open: vi.fn(() => false) } })
+    await next.service.startFlow(startInput)
+    await expect(next.service.handOffFlow({ flowId: 'flow-1', railIndex: 0 })).resolves.toMatchObject({ flow: { state: 'handed_off' } })
+  })
+})
+
 describe('handOffFlow', () => {
   it('closes the session, freezes HEAD and lets the rail adopt the worktree', async () => {
     const { service, agent, worktrees, rails, notifier } = setup()
@@ -562,6 +605,17 @@ describe('reconcile', () => {
 })
 
 describe('read models', () => {
+  it('adds the cost breakdown when the usage port offers it, and never fails the billed cost on it', async () => {
+    const ctx = setup()
+    const flow = await ctx.service.startFlow(startInput)
+    const details = vi.fn(() => ({ breakdown: { attributed: { subagentsUsd: 0.8 } }, metrics: { apiCalls: 3 } }))
+    Object.assign(ctx.usage, { details })
+    expect(ctx.service.costSoFar(flow.id)).toMatchObject({ costUsd: 1.25, breakdown: { attributed: { subagentsUsd: 0.8 } }, metrics: { apiCalls: 3 } })
+    expect(details).toHaveBeenCalledWith({ conversationId: 'conv-1', flowId: flow.id, from: flow.createdAt, to: null, billedUsd: 1.25 })
+    details.mockImplementation(() => { throw new Error('locked') })
+    expect(ctx.service.costSoFar(flow.id)).toEqual({ flowId: flow.id, costUsd: 1.25, turns: 3, unpricedTurns: 1, tokensIn: 100, tokensOut: 50 })
+  })
+
   it('exposes the conversation Intent, the diff and the real cost window', async () => {
     const ctx = setup()
     expect(ctx.service.getByConversation('conv-1')).toBeNull()
@@ -1189,6 +1243,39 @@ describe('Intent mode boundaries (history lines)', () => {
     expect(conversation.postBoundary).toHaveBeenLastCalledWith(expect.objectContaining({ event: 'resumed', reason: 'resumed' }))
     await ctx.service.resumeFlow(flow.id)
     expect(conversation.postBoundary).toHaveBeenCalledTimes(3)
+  })
+
+  it('a pause posts the handoff its next session starts from (after the session closed, inside the Intent\'s serialization); a resume asks for one before opening the new session', async () => {
+    const order: string[] = []
+    const conversation = {
+      ...conversationPort(),
+      postBoundary: vi.fn((input: { event: string }) => { order.push(`boundary:${input.event}`) }),
+      postResumeHandoff: vi.fn(async (input: { when: string }) => { order.push(`handoff:${input.when}`) }),
+    }
+    const ctx = setup({ conversation })
+    ctx.agent.close.mockImplementation(async () => { order.push('close') })
+    ctx.agent.open.mockImplementation(async (input: { flowId: string; renew?: boolean }) => { order.push('open'); return { coreSessionId: input.renew ? `flow:${input.flowId}:r1` : `flow:${input.flowId}` } })
+    const flow = await ctx.service.startFlow(startInput)
+    order.length = 0
+    await ctx.service.pauseFlow(flow.id)
+    expect(conversation.postResumeHandoff).toHaveBeenLastCalledWith({ conversationId: 'conv-1', flowId: flow.id, coreSessionId: 'flow:flow-1', when: 'pause' })
+    expect(order).toEqual(['close', 'boundary:paused', 'handoff:pause'])
+    // An idempotent repeat posts nothing.
+    await ctx.service.pauseFlow(flow.id)
+    expect(conversation.postResumeHandoff).toHaveBeenCalledTimes(1)
+    order.length = 0
+    const resumed = await ctx.service.resumeFlow(flow.id)
+    // Same Intent, worktree and branch; a new session that starts from the handoff.
+    expect(resumed).toMatchObject({ id: flow.id, worktreePath: flow.worktreePath, branch: flow.branch, coreSessionId: 'flow:flow-1:r1' })
+    expect(conversation.postResumeHandoff).toHaveBeenLastCalledWith({ conversationId: 'conv-1', flowId: flow.id, coreSessionId: null, when: 'resume' })
+    expect(order).toEqual(['handoff:resume', 'open', 'boundary:resumed'])
+
+    // A failing port never fails the pause or the resume (the session then re-reads the history).
+    const failing = setup({ conversation: { ...conversationPort(), postResumeHandoff: vi.fn(async () => { throw new Error('git gone') }) } })
+    const other = await failing.service.startFlow(startInput)
+    await expect(failing.service.pauseFlow(other.id)).resolves.toMatchObject({ state: 'paused' })
+    await expect(failing.service.resumeFlow(other.id)).resolves.toMatchObject({ state: 'active' })
+    expect(failing.warn).toHaveBeenCalledWith(expect.stringContaining('handoff not posted'))
   })
 
   it('a failed start or hand-off posts no boundary, and a throwing port never fails the transition', async () => {

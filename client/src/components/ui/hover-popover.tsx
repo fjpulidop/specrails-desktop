@@ -8,7 +8,7 @@ import { cn } from '../../lib/utils'
  * the panel, closes shortly after leaving, and opens upward from the trigger.
  * A click also opens it so touch and keyboard users reach the content.
  */
-export function HoverPopover({ trigger, label, description, children, className, testId, onOpenChange, width = 360 }: {
+export function HoverPopover({ trigger, label, description, children, className, testId, onOpenChange, width = 360, fill = false }: {
   /** The trigger element; it receives the hover/focus handlers. */
   trigger: ReactNode
   /** Accessible name of the panel. */
@@ -19,6 +19,8 @@ export function HoverPopover({ trigger, label, description, children, className,
   testId?: string
   onOpenChange?: (open: boolean) => void
   width?: number
+  /** The content lays out its own scrolling regions inside the height the panel has (a list above a list); otherwise the whole content scrolls as one. */
+  fill?: boolean
 }) {
   const panelId = useId()
   const [open, setOpen] = useState(false)
@@ -86,14 +88,16 @@ export function HoverPopover({ trigger, label, description, children, className,
     </Slot>
     {/* Keep the panel beside its trigger in DOM order so Tab can enter and leave naturally. */}
     {open && <div ref={panel$} id={panelId} popover={supportsPopover ? "manual" : undefined} role="dialog" aria-labelledby={`${panelId}-title`} aria-describedby={`${panelId}-description`} data-hover-popover data-testid={testId}
-        className={cn('font-sans fixed z-50 max-h-[calc(100dvh-48px)] rounded-xl border border-border bg-card p-3 shadow-xl outline-none', className)}
-        style={{ ...position, top: "auto", right: "auto", margin: 0, width: `min(${width}px, calc(100vw - 24px))` }}
+        className={cn('font-sans fixed z-50 flex flex-col rounded-xl border border-border bg-card p-3 shadow-xl outline-none', className)}
+        // The panel opens upwards from its trigger: it may be as tall as the room above it and no taller, so
+        // its top edge never leaves the window (a long plan used to run off the top of the screen).
+        style={{ ...position, top: "auto", right: "auto", margin: 0, width: `min(${width}px, calc(100vw - 24px))`, maxHeight: `max(160px, calc(100dvh - ${position.bottom}px - 12px))` }}
         onKeyDown={event => { if (event.key === 'Tab') event.stopPropagation() }}
         onPointerEnter={cancelClose} onPointerLeave={scheduleClose}
         onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null) && event.relatedTarget !== trigger$.current) scheduleClose() }}>
         <div id={`${panelId}-title`} className="sr-only">{label}</div>
         <div id={`${panelId}-description`} className="sr-only">{description ?? label}</div>
-        <div className="max-h-[calc(100dvh-72px)] overflow-y-auto">{children}</div>
+        <div className={cn('min-h-0 flex-1', fill ? 'flex flex-col overflow-hidden' : 'overflow-y-auto')} data-hover-popover-body>{children}</div>
       </div>}
   </>
 }

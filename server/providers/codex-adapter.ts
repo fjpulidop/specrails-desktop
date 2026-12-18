@@ -53,7 +53,7 @@ const CODEX_MODELS = [
   // `codexModelMinCliVersion` exposes it for hints and tests.
   { value: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', default: true as const },
   { value: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', minCliVersion: '0.159.0' },
-  { value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra' },
+  { value: 'gpt-6.3-astra', label: 'GPT-6.3 Astra' },
   { value: 'gpt-6-sol', label: 'GPT-6 Sol' },
   { value: 'gpt-6-luna', label: 'GPT-6 Luna', small: true as const },
   { value: 'gpt-5.6-sol', label: 'GPT-5.6 Sol' },
@@ -61,6 +61,7 @@ const CODEX_MODELS = [
   { value: 'gpt-5.6-luna', label: 'GPT-5.6 Luna', small: true as const },
   { value: 'gpt-6.1-sol', label: 'GPT-6.1 Sol' },
   { value: 'gpt-6-astra', label: 'GPT-6 Astra' },
+  { value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra' },
 ] as const
 
 // Model-specific CLI capabilities (models/list, reviewed 2026-09-05).
@@ -71,6 +72,7 @@ const CODEX_MODEL_EFFORTS: Record<string, readonly ReasoningEffort[]> = {
   'gpt-6.2-sol': [...BASE_EFFORTS, 'max', 'ultra'],
   'gpt-6.1-sol': [...BASE_EFFORTS, 'max', 'ultra'],
   'gpt-6.1-terra': BASE_EFFORTS,
+  'gpt-6.3-astra': [...BASE_EFFORTS, 'max', 'ultra'],
   'gpt-6.2-astra': [...BASE_EFFORTS, 'max', 'ultra'],
   'gpt-6-astra': [...BASE_EFFORTS, 'max', 'ultra'],
   'gpt-6-sol': BASE_EFFORTS,
@@ -386,6 +388,8 @@ export const codexAdapter = {
   binary: 'codex',
   // Config/auth home and API-key auth.
   envAllowlist: ['CODEX_*', 'OPENAI_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_ORG_ID', 'OPENAI_ORGANIZATION', 'OPENAI_PROJECT'],
+  // A ChatGPT sign-in talks to chatgpt.com; an API key to the OpenAI API.
+  apiOrigin: (env: Readonly<Record<string, string | undefined>>) => env.OPENAI_BASE_URL?.trim() || (env.OPENAI_API_KEY ? 'https://api.openai.com' : 'https://chatgpt.com'),
   minCliVersion: CODEX_MIN_VERSION,
   projectDirName: '.codex',
   instructionsFilename: 'AGENTS.md',
@@ -436,6 +440,22 @@ export const codexAdapter = {
         ],
   customRolePath: (root: string, roleId: string) =>
     path.join(root, '.codex', 'skills', 'rails', roleId, 'SKILL.md'),
+  // Session helper agents: standalone `.codex/agents/<name>.toml` files
+  // (`name`, `description`, `developer_instructions`; optional `model`,
+  // `model_reasoning_effort`), the custom agents Codex's multi-agent tool
+  // spawns by role (role-file loader present in codex-cli 0.171.0).
+  sessionRoles: {
+    dir: '.codex/agents',
+    format: 'codex-agent-toml',
+    tiers: { balanced: { model: null, effort: 'medium' }, fast: { model: 'gpt-6-luna', effort: 'low' } },
+    modelRank: (model) => {
+      const entry = (CODEX_MODELS as readonly { value: string; small?: boolean }[]).find((candidate) => candidate.value === (model ?? 'gpt-6.2-sol'))
+      return entry ? (entry.small ? 1 : 2) : null
+    },
+  },
+  // Every spawn keeps the person's own CODEX_HOME: config.toml, AGENTS.md,
+  // skills, prompts, plugins and trusted hooks load natively.
+  userEnvironment: { format: 'codex', homeEnv: 'CODEX_HOME', homeDir: '.codex', sessions: 'native' },
   baselineAgents: () => ['sr-architect', 'sr-developer', 'sr-reviewer'],
   detectInstalled: detectCodexInstalled,
 } satisfies ProviderAdapter

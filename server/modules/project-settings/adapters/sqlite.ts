@@ -1,6 +1,7 @@
 import type { DbInstance } from '../../../db/types'
-import { DEFAULT_AGENT_AUDIT_RETENTION_DAYS, DEFAULT_MOBILE_GRADLE_PROPERTIES, parseMobileGradlePropertiesSetting, type MobileGradlePropertiesSetting, DEFAULT_FREESTYLE_PRE_PROMPT, normalizeWorktreeEnvPassthrough, parseAgentAuditRetentionDays, parseReviewWipLimit, parseSubagentRuntimeSetting, type ProjectSettings, type SubagentRuntimeSetting } from '../domain'
+import { DEFAULT_AGENT_MCP_SERVERS, parseAgentMcpServersSetting, parseProjectAgentRoles, parseProjectSessionRenewal, type SessionRenewalOverride, type AgentMcpServersSetting, type AgentRolesSetting, DEFAULT_AGENT_AUDIT_RETENTION_DAYS, DEFAULT_MOBILE_GRADLE_PROPERTIES, parseMobileGradlePropertiesSetting, type MobileGradlePropertiesSetting, DEFAULT_FREESTYLE_PRE_PROMPT, normalizeWorktreeEnvPassthrough, parseAgentAuditRetentionDays, parseReviewWipLimit, parseSubagentRuntimeSetting, type ProjectSettings, type SubagentRuntimeSetting } from '../domain'
 import type { ProjectSettingsRepository } from '../ports'
+import { readExecutionSlotsSetting } from '../../../shared/execution-slots'
 
 function parseWorktreeEnvPassthrough(raw: string | undefined): string[] {
   if (!raw) return []
@@ -27,6 +28,23 @@ function readSubagentRuntime(raw: string | undefined): SubagentRuntimeSetting | 
   try { return parseSubagentRuntimeSetting(JSON.parse(raw)) } catch { return null }
 }
 
+/** A stored value that no longer parses reads as the default (the app decides). */
+function readAgentRoles(raw: string | undefined): AgentRolesSetting | null {
+  if (!raw) return null
+  try { return parseProjectAgentRoles(JSON.parse(raw)) } catch { return null }
+}
+
+/** A stored override that no longer parses reads as "the app decides". */
+function readSessionRenewal(raw: string | undefined): SessionRenewalOverride | null {
+  if (!raw) return null
+  try { return parseProjectSessionRenewal(JSON.parse(raw)) } catch { return null }
+}
+
+function readAgentMcpServers(raw: string | undefined): AgentMcpServersSetting {
+  if (!raw) return DEFAULT_AGENT_MCP_SERVERS
+  try { return parseAgentMcpServersSetting(JSON.parse(raw)) } catch { return DEFAULT_AGENT_MCP_SERVERS }
+}
+
 /** A stored limit that no longer parses reads as "no limit" (fail-open). */
 function readReviewWipLimit(raw: string | undefined): number | null {
   if (!raw) return null
@@ -46,7 +64,9 @@ export function getProjectSettings(db: DbInstance): ProjectSettings {
       'config.agent_env_mode',
       'config.agent_audit_retention_days',
       'config.jira_post_clarifications', 'config.baseline_on_touch',
-      'config.worktree_env_files', 'config.mobile_gradle_properties'
+      'config.worktree_env_files', 'config.mobile_gradle_properties',
+      'config.agent_roles', 'config.agent_mcp_servers', 'config.session_renewal',
+      'config.execution_slots'
     )
   `).all() as Array<{ key: string; value: string }>
   const settings = new Map(rows.map(row => [row.key, row]))
@@ -76,6 +96,11 @@ export function getProjectSettings(db: DbInstance): ProjectSettings {
     jiraPostClarifications: settings.get('config.jira_post_clarifications')?.value === 'true',
     baselineOnTouch: settings.get('config.baseline_on_touch')?.value === 'true',
     worktreeEnvFiles: settings.get('config.worktree_env_files')?.value === 'true',
+    agentRoles: readAgentRoles(settings.get('config.agent_roles')?.value),
+    agentMcpServers: readAgentMcpServers(settings.get('config.agent_mcp_servers')?.value),
+    sessionRenewal: readSessionRenewal(settings.get('config.session_renewal')?.value),
+    // A stored list that no longer parses reads as "no classes" (never blocks work).
+    executionSlots: readExecutionSlotsSetting(settings.get('config.execution_slots')?.value),
   }
 }
 
@@ -141,6 +166,24 @@ export function updateProjectSettings(db: DbInstance, patch: Partial<ProjectSett
   if (patch.mobileGradleProperties !== undefined) {
     if (patch.mobileGradleProperties.mode === 'auto') db.prepare(`DELETE FROM queue_state WHERE key = 'config.mobile_gradle_properties'`).run()
     else db.prepare(`INSERT OR REPLACE INTO queue_state (key, value) VALUES ('config.mobile_gradle_properties', ?)`).run(JSON.stringify(patch.mobileGradleProperties))
+  }
+  // Both default to "the app decides": no row.
+  if (patch.agentRoles !== undefined) {
+    if (patch.agentRoles === null) db.prepare(`DELETE FROM queue_state WHERE key = 'config.agent_roles'`).run()
+    else db.prepare(`INSERT OR REPLACE INTO queue_state (key, value) VALUES ('config.agent_roles', ?)`).run(JSON.stringify(patch.agentRoles))
+  }
+  if (patch.sessionRenewal !== undefined) {
+    if (patch.sessionRenewal === null) db.prepare(`DELETE FROM queue_state WHERE key = 'config.session_renewal'`).run()
+    else db.prepare(`INSERT OR REPLACE INTO queue_state (key, value) VALUES ('config.session_renewal', ?)`).run(JSON.stringify(patch.sessionRenewal))
+  }
+  if (patch.agentMcpServers !== undefined) {
+    if (patch.agentMcpServers.mode === 'app') db.prepare(`DELETE FROM queue_state WHERE key = 'config.agent_mcp_servers'`).run()
+    else db.prepare(`INSERT OR REPLACE INTO queue_state (key, value) VALUES ('config.agent_mcp_servers', ?)`).run(JSON.stringify(patch.agentMcpServers))
+  }
+  // Off (no classes) has no row.
+  if (patch.executionSlots !== undefined) {
+    if (!patch.executionSlots.length) db.prepare(`DELETE FROM queue_state WHERE key = 'config.execution_slots'`).run()
+    else db.prepare(`INSERT OR REPLACE INTO queue_state (key, value) VALUES ('config.execution_slots', ?)`).run(JSON.stringify(patch.executionSlots))
   }
   if (patch.subagentRuntime !== undefined) {
     if (patch.subagentRuntime === null) db.prepare(`DELETE FROM queue_state WHERE key = 'config.subagent_runtime'`).run()

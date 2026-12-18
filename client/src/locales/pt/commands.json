@@ -330,6 +330,10 @@
           "label": "Ambiente do agente",
           "keywords": "ambiente do agente, modo env, variáveis, segredos, isolado"
         },
+        "executionSlots": {
+          "label": "Slots de execução",
+          "keywords": "slots de execução, pesado, builds, testes, fila, vez, sr-slot, capacidade"
+        },
         "gradleProperties": {
           "label": "Propriedades Gradle (teste móvel)",
           "keywords": "gradle, propriedades, android, flavor, teste móvel, tapflow, build"
@@ -374,6 +378,10 @@
           "label": "Reduzir movimento",
           "keywords": "reduzir movimento, animação, acessibilidade, vestibular, calma, transições, motion"
         },
+        "interfaceLevel": {
+          "label": "Interface",
+          "keywords": "interface, mostrar tudo, simples, principiante, progressivo, conceitos, dicas, Claude Code, Codex, glossário"
+        },
         "retainedWorktrees": {
           "label": "Worktrees de execuções no disco",
           "keywords": "armazenamento, disco, worktrees, limpar, limpeza, espaço, retidos, branches, remover"
@@ -401,6 +409,22 @@
         "envFiles": {
           "label": "Ficheiros de ambiente nas execuções",
           "keywords": "ficheiros env, .env, dotenv, APP_KEY, segredos, ambiente, worktree"
+        },
+        "agentHelpers": {
+          "label": "Ajudantes e servidores MCP (projeto)",
+          "keywords": "ajudantes, papéis, construtor, verificador, executor, modelos, níveis, mcp, servidores, conectores, avançado, projeto"
+        },
+        "helperRouting": {
+          "label": "Modelos dos ajudantes das missões",
+          "keywords": "ajudantes, papéis, modelos, níveis, mais barato, subagentes, avançado"
+        },
+        "sessionRenewal": {
+          "label": "Novas sessões nos passos do plano",
+          "keywords": "sessão, renovar, nova, contexto, passagem, tokens, intent, avançado, pausa, retomar"
+        },
+        "projectSessionRenewal": {
+          "label": "Novas sessões nos passos do plano (projeto)",
+          "keywords": "sessão, renovar, nova, contexto, passagem, tokens, intent, avançado, projeto, pausa, retomar"
         }
       }
     },
@@ -482,7 +506,13 @@
       "splitFocusPane": "Ir para o painel de missão seguinte / anterior",
       "splitMaximize": "Maximizar ou restaurar o painel de missão ativo",
       "splitEqualize": "Igualar os painéis de missão",
-      "splitClose": "Fechar o painel de missão ativo"
+      "splitClose": "Fechar o painel de missão ativo",
+      "composerSend": "Editor da missão: enviar, mesmo com um menu aberto",
+      "composerInterrupt": "Editor da missão: interromper o turno em andamento (Desfazer por um instante; Esc de novo para já)",
+      "composerEditQueued": "Editor da missão: editar a última mensagem na fila (cursor no início)",
+      "composerFocus": "Ir para o editor da missão (de novo: paleta de comandos)",
+      "composerCommands": "Editor da missão: comandos (/model, /effort, /plan, /compact, /cost, /help…)",
+      "composerMentions": "Editor da missão: mencionar um arquivo, spec ou execução (@spec: @run: @file: restringem)"
     },
     "searchLabel": "Pesquisar atalhos e guias",
     "searchPlaceholder": "Pesquisar atalhos e guias…",

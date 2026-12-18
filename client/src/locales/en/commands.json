@@ -330,6 +330,10 @@
           "label": "Agent environment",
           "keywords": "agent environment, env mode, variables, secrets, isolated"
         },
+        "executionSlots": {
+          "label": "Work slots",
+          "keywords": "work slots, heavy, builds, tests, queue, take turns, sr-slot, capacity"
+        },
         "gradleProperties": {
           "label": "Gradle properties (mobile test)",
           "keywords": "gradle, properties, android, flavor, mobile test, tapflow, build, findProperty"
@@ -374,6 +378,10 @@
           "label": "Reduce motion",
           "keywords": "reduce motion, animation, accessibility, vestibular, calm, transitions"
         },
+        "interfaceLevel": {
+          "label": "Interface",
+          "keywords": "interface, show everything, simple, beginner, progressive, concepts, tips, hints, Claude Code, Codex, glossary"
+        },
         "retainedWorktrees": {
           "label": "Run worktrees kept on disk",
           "keywords": "storage, disk, worktrees, cleanup, clean up, space, retained, branches, remove"
@@ -401,6 +409,22 @@
         "envFiles": {
           "label": "Environment files in runs",
           "keywords": "env files, .env, dotenv, APP_KEY, secrets, environment, worktree"
+        },
+        "agentHelpers": {
+          "label": "Helpers and MCP servers (project)",
+          "keywords": "helpers, roles, builder, verifier, runner, models, tiers, mcp, servers, connectors, advanced, project"
+        },
+        "helperRouting": {
+          "label": "Mission helper models",
+          "keywords": "helpers, roles, models, tiers, cheaper, routing, sub-agents, advanced"
+        },
+        "sessionRenewal": {
+          "label": "Fresh sessions at plan steps",
+          "keywords": "session, renewal, fresh, context, handoff, tokens, intent, advanced, pause, resume"
+        },
+        "projectSessionRenewal": {
+          "label": "Fresh sessions at plan steps (project)",
+          "keywords": "session, renewal, fresh, context, handoff, tokens, intent, advanced, project, pause, resume"
         }
       }
     },
@@ -482,7 +506,13 @@
       "splitFocusPane": "Focus the next / previous mission pane",
       "splitMaximize": "Maximize or restore the focused mission pane",
       "splitEqualize": "Equalize mission panes",
-      "splitClose": "Close the focused mission pane"
+      "splitClose": "Close the focused mission pane",
+      "composerSend": "Mission composer: send, even with a menu open",
+      "composerInterrupt": "Mission composer: interrupt the running turn (Undo for a moment; Esc again stops it at once)",
+      "composerEditQueued": "Mission composer: edit the last queued message (caret at the start)",
+      "composerFocus": "Focus the mission composer (press again for the command palette)",
+      "composerCommands": "Mission composer: commands (/model, /effort, /plan, /compact, /cost, /help…)",
+      "composerMentions": "Mission composer: mention a file, spec or run (@spec: @run: @file: narrow it)"
     },
     "searchLabel": "Search shortcuts and guides",
     "searchPlaceholder": "Search shortcuts and guides…",

@@ -157,6 +157,8 @@ export type IntentEffect =
   /** Stop the background processes (dev servers) the Intent started in its
    * worktree: the worktree is about to be paused, frozen, handed off or removed. */
   | { kind: 'stopProcesses' }
+  /** Stop the steps the Intent delegated (server/modules/delegation): its worktree is about to be paused or removed. */
+  | { kind: 'stopDelegatedSteps' }
   | { kind: 'closeAgentSession'; coreSessionId: string }
   /** Remove a worktree Intent created. A null path means the reservation may have
    * happened without being recorded; the adapter derives the Intent-owned path. */
@@ -348,7 +350,7 @@ export function transition(session: IntentSession | null, command: IntentCommand
     case 'pause': {
       if (session.state === 'paused' && session.step === null) return { session, effects: [] }
       if (session.state !== 'active' || session.step !== null) illegal(session, command)
-      const effects: IntentEffect[] = [{ kind: 'stopProcesses' }]
+      const effects: IntentEffect[] = [{ kind: 'stopProcesses' }, { kind: 'stopDelegatedSteps' }]
       if (session.coreSessionId) effects.push({ kind: 'closeAgentSession', coreSessionId: session.coreSessionId })
       if (session.ticketId !== null) effects.push({ kind: 'setTicketFlowState', ticketId: session.ticketId, state: 'paused' })
       return { session: next(session, { state: 'paused', coreSessionId: null }, now), effects }
@@ -365,7 +367,7 @@ export function transition(session: IntentSession | null, command: IntentCommand
       if (session.state === 'discarded') return { session, effects: [] }
       // The rail owns the worktree after a hand-off: discarding the delivery is the rail's decision.
       if (!isOpenFlow(session) || session.step !== null) illegal(session, command)
-      const effects: IntentEffect[] = [{ kind: 'stopProcesses' }]
+      const effects: IntentEffect[] = [{ kind: 'stopProcesses' }, { kind: 'stopDelegatedSteps' }]
       if (session.coreSessionId) effects.push({ kind: 'closeAgentSession', coreSessionId: session.coreSessionId })
       if (session.ticketId !== null) {
         effects.push(...companionReleases(session), { kind: 'releaseWorktree', ticketId: session.ticketId, worktreePath: session.worktreePath, branch: session.branch })
@@ -763,6 +765,9 @@ export interface IntentDecision {
   at: string | null
 }
 
+/** The id of the decision at a place in the session (0-based): `D-001`, … It names that decision in every summary and for the scribe. */
+export function decisionId(index: number): string { return `D-${String(index + 1).padStart(3, '0')}` }
+
 /** "Decision:" lines the Intent persona records (deduplicated, in order), with their time. */
 export function flowDecisions(messages: readonly IntentTranscriptMessage[]): IntentDecision[] {
   const seen = new Set<string>()
@@ -972,7 +977,9 @@ export function buildFlowSummary(input: { idea: string | null; messages: readonl
   // outcome. It is never trimmed away; the transcript gives way first.
   const intent = input.intent?.trim() ? clip(input.intent, SUMMARY_INTENT_CAP) : null
   let turns = conversationTurns(input.messages)
-  let decisions = flowDecisions(input.messages)
+  // Each decision keeps the number of its place in the session (D-001, …) in every summary, also once the
+  // oldest ones are dropped to fit: Core checks them by that id, and an id must always name the same decision.
+  let decisions = flowDecisions(input.messages).map((decision, index) => ({ ...decision, id: decisionId(index) }))
   const indent = (text: string) => text.replace(/\n/g, '\n   ')
   const stamp = (at: string | null) => { const time = provenanceTime(at); return time ? `[${time}] ` : '' }
   const render = (): string => [
@@ -992,7 +999,7 @@ export function buildFlowSummary(input: { idea: string | null; messages: readonl
     '',
     '## Decisions',
     '',
-    ...(decisions.length ? decisions.map((decision) => `- ${stamp(decision.at)}${decision.text}`) : ['(none recorded)']),
+    ...(decisions.length ? decisions.map((decision) => `- ${decision.id} ${stamp(decision.at)}${decision.text}`) : ['(none recorded)']),
     '',
   ].join('\n')
   let text = render()

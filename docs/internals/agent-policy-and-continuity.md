@@ -57,6 +57,19 @@ parentheses, follows `cd`/`pushd`, strips wrappers (`sudo`, `env`, `command`,
 an agent determined to evade it (writing a script then running it, an
 interpreter one-liner) is out of scope.
 
+## Execution-slot steering
+
+Not a deny-list rule: agent-facing guidance on the same channel as busy-wait
+steering (no `systemMessage`, no marker, no audit entry), evaluated after the
+deny list. When the agent's environment names a project scope
+(`SPECRAILS_SLOT_SCOPE`, set only while the selected Core advertises execution
+slots) and the host's ledger for it
+(`<home>/.specrails/bin/projects/<slug>/.slot-classes.json`) declares classes, a
+Bash call that runs a class's command or a command line its globs cover outside
+`sr-slot` is turned back with the wrapped form, `sr-slot run <class> -- <command>`.
+Codex has no hook; it gets the same PATH shims and turn note. See
+[execution slots](../../server/modules/execution-slots/README.md).
+
 ## Failure policy (fail open, except the deny list)
 
 `hook/policy-hook.ts` documents it; tests cover each case.

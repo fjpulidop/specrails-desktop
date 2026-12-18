@@ -162,6 +162,19 @@ export interface IntentProcesses {
   stop(input: { flowId: string; conversationId: string }): Promise<void>
 }
 
+/** The steps an Intent delegated (server/modules/delegation), seen from the Intent. */
+export interface IntentDelegatedSteps {
+  /** Stop every open step of this Intent (best effort). */
+  stop(input: { flowId: string }): Promise<void>
+  /** Steps still open (queued, running, verifying, ready, integrating, on a budget hold). */
+  open(input: { flowId: string }): boolean
+  /**
+   * Stop the Intent's open spec syncs (best effort). The hand-off derives the change itself, reading only
+   * what moved since the last sync that finished, so one still running is given up, never waited for.
+   */
+  stopSpecSync?(input: { flowId: string }): Promise<void>
+}
+
 export interface IntentLaunchOptions {
   loopId?: string
   aiEngine?: string
@@ -234,7 +247,16 @@ export interface IntentProviderCost {
   plan: string | null
 }
 
-/** Real (provider-reported) usage of an Intent session's turns. Never estimates. */
+/** The accounting's cost breakdown and metrics of an Intent (shapes owned by accounting). */
+export interface IntentCostDetails {
+  breakdown: Record<string, unknown>
+  metrics: Record<string, unknown>
+  /** Consumption by agent of the Intent (accounting `MissionUsage`); absent when it could not be read. */
+  usage?: Record<string, unknown>
+}
+
+/** Real (provider-reported) usage of an Intent session's turns. Never estimates
+ *  (the optional `details` split says which of its parts are estimates). */
 export interface IntentUsage {
   costSoFar(input: { conversationId: string; from: string; to: string | null }): {
     costUsd: number
@@ -247,6 +269,12 @@ export interface IntentUsage {
      * here — `billing()` resolves it. */
     providers?: IntentProviderCost[]
   }
+  /**
+   * Who spent the Intent's cost (own turns vs sub-agents, by sub-agent and by
+   * plan step, estimated shares flagged) and its efficiency metrics. Absent ⇒
+   * the cost carries no breakdown. `billedUsd` is `costSoFar`'s total.
+   */
+  details?(input: { conversationId: string; flowId: string; from: string; to: string | null; billedUsd: number }): IntentCostDetails | null
   /** How a provider's turns are paid on this machine (may wait briefly for a
    * first subscription read). Absent ⇒ unknown. Never rejects. */
   billing?(provider: string): Promise<{ billing: IntentProviderBilling; plan: string | null }>
@@ -326,6 +354,16 @@ export interface IntentConversation {
    * left it (handed off to a rail, discarded). The client marks the agent
    * turns in between as Intent turns. Never throws; absent ⇒ no boundary lines. */
   postBoundary?(input: IntentBoundary): void
+  /**
+   * The handoff the Intent's next session starts from (setting `resumeWith:
+   * handoff`, the default): built without an AI call from the plan, the files
+   * changed, the agent's handoff note, the open questions and the last exchange.
+   * `pause`: the Intent paused (its session `coreSessionId` closed); `resume`: it
+   * resumes and no current handoff exists (after a restart, Back to Intent).
+   * Best effort, never throws; nothing posted ⇒ the resumed session re-reads the
+   * conversation history. Absent ⇒ always the history.
+   */
+  postResumeHandoff?(input: { conversationId: string; flowId: string; coreSessionId: string | null; when: 'pause' | 'resume' }): Promise<void>
 }
 
 export interface IntentBoundary {
@@ -350,6 +388,8 @@ export interface IntentPorts {
   worktrees: WorktreeReservation
   agent: IntentAgentSession
   processes: IntentProcesses
+  /** Absent ⇒ no delegated steps in this composition. */
+  delegatedSteps?: IntentDelegatedSteps
   rails: IntentRailLauncher
   effects: IntentEffectsStore
   publication: IntentPublication

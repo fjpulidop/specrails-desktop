@@ -46,6 +46,22 @@
       "none": "并非从运行 worktree 启动"
     }
   },
+  "slots": {
+    "title": "执行槽位",
+    "held": "{{held}}/{{capacity}} 占用",
+    "waiting": "{{count}} 个等待",
+    "machine": "全机",
+    "undeclared": "未声明",
+    "pending": "正在占用",
+    "stale": "进程已结束",
+    "release": "释放",
+    "releaseConfirm": "释放 {{name}} 的槽位 {{slot}}?其命令会继续运行,队列中的下一个开始。",
+    "releaseYes": "释放",
+    "releaseNo": "保留",
+    "releaseFailed": "无法释放槽位",
+    "cleanUp": "清理",
+    "cleanUpHint": "移除已结束进程留下的内容"
+  },
   "retained": {
     "title": "磁盘上保留的运行工作树",
     "description": "当删除可能丢失内容或删除失败时，Specrails 会保留运行的工作树。在这里移除时会保留其分支，除非你另行选择。",

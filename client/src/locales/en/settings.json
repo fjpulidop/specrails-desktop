@@ -223,6 +223,26 @@
     "codeCopied": "Code copied",
     "cancel": "Cancel"
   },
+  "pairCode": {
+    "description": "Open Companion on your phone, choose “Pair with a code” and type this code.",
+    "typeIt": "Type this code in Companion",
+    "codeLabel": "Pairing code: {{code}}",
+    "expiresIn": "Valid for {{time}}",
+    "connecting": "Your phone is connecting…",
+    "confirmTitle": "“{{device}}” wants to pair",
+    "confirmCheck": "Check that your phone shows this number:",
+    "checkLabel": "Check number: {{check}}",
+    "confirmWarning": "Pair only if it is your phone and the number is the same.",
+    "approve": "Pair",
+    "decline": "Decline",
+    "denied": "Pairing declined. Nothing was paired.",
+    "expired": "The code expired. Get a new one to pair.",
+    "failed": "The phone could not connect. Get a new code and try again.",
+    "newCode": "New code",
+    "startFailed": "Could not start pairing: {{error}}",
+    "useQr": "Pair with a QR code instead",
+    "useCode": "Pair with a code instead"
+  },
   "coreUpdate": {
     "heading": "Specrails Core",
     "installed": "Installed:",
@@ -251,7 +271,16 @@
     "stableFallback": "specrails-core has no stable release yet, so Core follows Latest for now.",
     "updateFailed": "Core update failed",
     "checkFailed": "Update check failed",
-    "loadError": "Could not refresh Core status."
+    "loadError": "Could not refresh Core status.",
+    "autoLabel": "Update Core automatically",
+    "autoOnHint": "Installs the newest Core this Desktop supports when nothing is running.",
+    "autoOffHint": "Core stays on its version until you update it here.",
+    "autoWaiting": "Core {{version}} installs when nothing is running.",
+    "autoDeveloperCore": "Automatic updates are off while Desktop runs a developer Core.",
+    "needsNewerDesktop": "Core {{version}} needs a newer Specrails Desktop. Update Desktop to get it.",
+    "autoOn": "Core updates automatically",
+    "autoOff": "Automatic Core updates are off",
+    "autoSaveFailed": "Could not save the Core update setting"
   },
   "updateChannel": {
     "heading": "Update channel",
@@ -695,6 +724,30 @@
     "disabled": "Runs no longer get this project's .env files",
     "saveFailed": "Could not save the environment files setting"
   },
+  "executionSlots": {
+    "title": "Work slots",
+    "description": "Heavy work (builds, full test suites, emulators) takes turns on this machine instead of starting all at once. Off until you add a class.",
+    "unavailable": "The installed Core does not support work slots yet. Classes you save here apply once it does.",
+    "usage": "Agents start each command of a class through sr-slot, which waits while every slot of the class is held and shows its place in line.",
+    "empty": "No classes: every command starts at once, as before.",
+    "name": "Name",
+    "capacity": "Slots",
+    "maxWait": "Longest wait (s)",
+    "maxWaitNone": "No limit",
+    "machine": "Shared by every project on this machine",
+    "commands": "Commands",
+    "commandsHint": "Executable names separated by commas. Agents, rails and loops of this project run each through its slot automatically.",
+    "match": "Command lines",
+    "matchHint": "One pattern per line; * matches any text. An agent that runs a matching line without sr-slot is asked to wrap it.",
+    "remove": "Remove {{name}}",
+    "addPreset": "Add the heavy preset",
+    "presetHint": "One machine-wide slot for heavy work",
+    "addClass": "Add a class",
+    "save": "Save",
+    "saved": "Work slots saved",
+    "saveFailed": "Could not save the work slots",
+    "invalid": "Check each class: a name of lowercase letters, digits and -, 1 to 16 slots, and a whole number of seconds or nothing for the wait."
+  },
   "missionAgent": {
     "title": "Mission agent",
     "description": "How the mission agent works for you: your own instructions, which GitHub repositories it may use and where it clones them.",
@@ -763,6 +816,145 @@
       "descriptionGlobal": "Its instructions are deleted and the agent goes back to the global ones in this project.",
       "descriptionNone": "Its instructions are deleted. With no global instructions, the agent uses only its built-in behaviour.",
       "confirm": "Delete and use global"
+    }
+  },
+  "agentHelpers": {
+    "title": "Helpers and MCP servers (advanced)",
+    "description": "Optional. Which models the helpers a mission delegates to use, and which of your MCP servers this project's missions load. By default helpers run on the mission's own model and every enabled connector loads.",
+    "rolesLabel": "Helpers",
+    "rolesHint": "The mission's model picker still governs the main agent. These choices apply to this project's missions; a mission's own setting wins.",
+    "role": {
+      "builder": "Builder",
+      "verifier": "Verifier",
+      "runner": "Runner",
+      "scribe": "Scribe"
+    },
+    "hint": {
+      "scribe": "On by default. In the pre-hand-off of an Intent, Specrails also writes its OpenSpec change, runs the checks that change proposes and says what it still misses, so the hand-off adopts it instead of deriving it from the whole diff. Costs one derivation per pre-hand-off; turn it off to run the configured checks only."
+    },
+    "enabled": "{{role}} on",
+    "modelLabel": "{{role}} model",
+    "effortLabel": "{{role}} effort",
+    "model": {
+      "default": "Default (app)",
+      "inherit": "Same as the mission",
+      "balanced": "Cheaper tier",
+      "fast": "Fastest tier"
+    },
+    "effort": {
+      "default": "Default effort",
+      "inherit": "Same as the mission"
+    },
+    "mcpLabel": "MCP servers in missions",
+    "mcpHint": "Load only the servers this project needs. Specrails' own tools always load.",
+    "mcpMode": {
+      "app": "Use the app's connector list",
+      "only": "Only the servers I pick"
+    },
+    "mcpNone": "No user-level MCP servers or connectors were found.",
+    "saveFailed": "Could not save the helper settings",
+    "routingTitle": "Mission helpers",
+    "routingLabel": "Helper models",
+    "routingHint": "Helpers are the agents a mission delegates to. The main agent always uses the model you pick in the mission.",
+    "routing": {
+      "inherit": "Same as the mission (default)",
+      "tiered": "Cheaper tiers of the same provider"
+    },
+    "preReviewLabel": "Review before the hand-off",
+    "preReviewHint": "Off by default. When an Intent's agent runs its pre-hand-off, a reviewer also reads the code and its tests and tells it what the hand-off's review would reject. Makes the tests better; costs one or two extra reviews per hand-off and does not always spare a correction round."
+  },
+  "sessionRenewal": {
+    "title": "Fresh sessions at plan steps",
+    "label": "Continue Intent work in a fresh session",
+    "hint": "Long Intent sessions re-read their whole context on every request. At the next plan step past either threshold, the agent writes a handoff and continues in a fresh session in the same branch. On by default; plain missions are not affected.",
+    "projectHint": "Optional. Overrides the app setting for this project's Intent sessions.",
+    "modeLabel": "When to continue in a fresh session",
+    "mode": {
+      "inherit": "Same as the app",
+      "stepBoundary": "At a plan step, past a threshold",
+      "off": "Never"
+    },
+    "atPercent": "Context used",
+    "atTokens": "or context size",
+    "thousandTokens": "thousand tokens",
+    "tokensHint": "Whichever comes first. A large context window costs more per request, so the size limit applies even when the share is low.",
+    "saveFailed": "Could not save the fresh-session setting",
+    "resumeLabel": "When a paused Intent resumes",
+    "resumeWith": {
+      "inherit": "Same as the app",
+      "handoff": "Start from the handoff saved at pause",
+      "history": "Re-read the conversation"
+    },
+    "resumeHint": "The handoff holds the plan, the files changed, the agent’s notes, open questions and the last exchange. It is built without an AI call and is much smaller than the conversation; without a written note the conversation is re-read."
+  },
+  "interfaceLevel": {
+    "title": "Interface",
+    "description": "A new install starts as a chat, as in Claude Code or Codex. The Board, specs, rails, Intent and loops appear when they become useful, and never hide once you use them.",
+    "auto": "Adapt to what I use",
+    "autoHint": "Concepts appear when they are useful",
+    "full": "Show everything",
+    "fullHint": "Every surface from the start",
+    "existing": "This install was already in use, so it keeps the full interface.",
+    "tipsTitle": "Tips for people coming from Claude Code or Codex",
+    "resetHints": "Show the tips again",
+    "resetHintsDone": "The tips will show again the next time you meet each concept.",
+    "failed": "Could not save the interface setting.",
+    "loadFailed": "Could not read the interface setting."
+  },
+  "userEnvironment": {
+    "line": "Using {{parts}}",
+    "provider": "your {{provider}} setup: {{items}}",
+    "notCarried": "your {{provider}} setup is not carried",
+    "details": "Details",
+    "hide": "Hide details",
+    "more": "+{{count}} more",
+    "project": "This project's own: {{items}}",
+    "conflictsTitle": "Specrails sets on purpose",
+    "carryLabel": "Carry my Claude Code setup into Specrails sessions",
+    "carryHint": "Missions and Intent sessions get your hooks (beside Specrails' safety hook), plugins, skills, sub-agents, commands and CLAUDE.md. Rails and loops keep Specrails' own setup.",
+    "saveFailed": "Could not save the setting",
+    "count": {
+      "mcpServers_one": "{{count}} MCP server",
+      "mcpServers_other": "{{count}} MCP servers",
+      "skills_one": "{{count}} skill",
+      "skills_other": "{{count}} skills",
+      "commands_one": "{{count}} command",
+      "commands_other": "{{count}} commands",
+      "agents_one": "{{count}} sub-agent",
+      "agents_other": "{{count}} sub-agents",
+      "plugins_one": "{{count}} plugin",
+      "plugins_other": "{{count}} plugins",
+      "hooks_one": "{{count}} hook",
+      "hooks_other": "{{count}} hooks"
+    },
+    "kinds": {
+      "instructions": "Instructions",
+      "mcpServers": "MCP servers",
+      "skills": "Skills",
+      "commands": "Commands",
+      "agents": "Sub-agents",
+      "plugins": "Plugins",
+      "hooks": "Hooks"
+    },
+    "sessions": {
+      "carried": "Carried into missions and Intent sessions.",
+      "native": "Read natively by every Specrails session.",
+      "off": "Not carried: turned off."
+    },
+    "conflict": {
+      "model": "Model {{yours}}: sessions use the model picked in Specrails.",
+      "effort": "Effort {{yours}}: sessions use the effort picked in Specrails.",
+      "permission_mode": "Permission mode {{yours}}: Specrails sets its own per surface (read-only missions, full access inside Intent and run worktrees, its safety hook on top).",
+      "permission_rules": "{{yours}} permission rules are not carried: an ask would stall an unattended session.",
+      "output_style": "Output style {{yours}}: sessions use Specrails' own system prompt.",
+      "approval_policy": "Approval policy {{yours}}: sessions run with never; Specrails' own gates decide.",
+      "sandbox_mode": "Sandbox {{yours}}: Specrails picks the sandbox per surface.",
+      "env_not_carried": "{{yours}} settings env variables are not copied into session folders (their values may be secrets).",
+      "hooks_disabled": "Your settings turn every hook off, so none is carried.",
+      "specrails_mcp_duplicate": "{{yours}} is Specrails' own MCP server: sessions use their own.",
+      "mcp_off_in_specrails": "Off in Specrails (Connectors or this project's servers): {{yours}}.",
+      "local_mcp_not_loaded": "Servers added to this project only (claude mcp add) are not loaded: {{yours}}.",
+      "carry_off": "Carrying your setup is turned off."
     }
   }
 }

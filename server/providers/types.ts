@@ -247,6 +247,47 @@ export interface ProviderCapabilities {
   userMcp?: boolean
 }
 
+/** A cheaper tier of a provider's catalog: `model` null = the mission's own model (only the effort is lowered). */
+export interface ProviderRoleTier {
+  model: string | null
+  effort?: ReasoningEffort
+}
+
+/** See `ProviderAdapter.sessionRoles`. */
+export interface ProviderSessionRoles {
+  /** Directory, relative to the session cwd, the provider reads agent definitions from. */
+  readonly dir: string
+  /** Definition format (rendered by the agent-roles module). */
+  readonly format: 'claude-agent-md' | 'codex-agent-toml'
+  /** Cheaper tiers of this provider; a missing tier keeps the mission model. */
+  readonly tiers: { readonly balanced?: ProviderRoleTier; readonly fast?: ProviderRoleTier }
+  /**
+   * Rank of a model of this provider (higher = stronger), so a helper is never
+   * routed UP from the mission's model. Null = unknown (the helper then keeps
+   * the mission model: nothing changes silently).
+   */
+  modelRank(model: string | null): number | null
+}
+
+/** See `ProviderAdapter.userEnvironment`. */
+export interface ProviderUserEnvironment {
+  /** Layout of the person's own configuration, read by `server/modules/user-environment`. */
+  readonly format: 'claude-code' | 'codex'
+  /** Environment variable that relocates the provider's config home (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`). */
+  readonly homeEnv: string
+  /** Config home under the person's home directory when `homeEnv` is unset (`.claude`, `.codex`). */
+  readonly homeDir: string
+  /**
+   * How Specrails agent sessions get the person's user scope. `native`: the
+   * CLI reads it itself (Codex runs on the person's own CODEX_HOME). `carried`:
+   * sessions start with the user scope off (Claude `--setting-sources
+   * project,local`, an argv Core owns), so Desktop carries it into the session
+   * directory: hooks and enabled plugins in the local settings beside the policy
+   * hook, skills, commands and sub-agents as links, the instructions as a rule.
+   */
+  readonly sessions: 'native' | 'carried'
+}
+
 export interface ProviderAdapter {
   readonly id: ProviderId
   readonly displayName: string
@@ -292,6 +333,15 @@ export interface ProviderAdapter {
   readonly envAllowlist?: readonly string[]
 
   /**
+   * The origin of the API the provider CLI talks to (`https://api.anthropic.com`),
+   * honoring the base-URL variable the CLI itself reads. A mission whose turn lost
+   * the network probes it (DNS and a TCP connect, nothing sent) to know when the
+   * provider is reachable again. Omitted or null: Desktop cannot tell and retries
+   * on a timer instead.
+   */
+  apiOrigin?(env: Readonly<Record<string, string | undefined>>): string | null
+
+  /**
    * Translate a Core workflow invocation into provider-native syntax/prompt.
    * `cwd` is the provider artifact root; adapters that materialize a headless
    * skill locally (Kimi) require it and fail closed when it is absent.
@@ -306,6 +356,23 @@ export interface ProviderAdapter {
 
   /** Canonical materialized path for a project custom role definition. */
   customRolePath?(root: string, roleId: string): string
+
+  /**
+   * Session helper roles (`server/modules/agent-roles`): where and how this
+   * provider loads Desktop-owned helper agents (`custom-sr-builder`, …) from a
+   * session's working directory, and which cheaper tiers of its OWN catalog a
+   * helper may use. Absent = the provider has no project-scoped helper agents;
+   * its sessions use a general sub-agent with the same brief.
+   */
+  readonly sessionRoles?: ProviderSessionRoles
+
+  /**
+   * The person's own configuration for this CLI (instructions, settings, MCP
+   * servers, skills, commands, sub-agents, plugins, hooks): where it lives and
+   * how Specrails sessions honour it (`server/modules/user-environment`).
+   * Absent = Specrails neither reports nor carries it.
+   */
+  readonly userEnvironment?: ProviderUserEnvironment
 
   // Stream parsing — uniform event shape across providers. Returns null only
   // for empty input lines; unknown JSON event types resolve to { kind: 'other' }.

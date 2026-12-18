@@ -31,6 +31,8 @@ export interface BaseJobSpawnEnvInput {
   desktopPort: number
   profileName: string | null
   profileSnapshotPath: string | null
+  /** Holder label of an execution slot this job takes (its command); optional. */
+  slotLabel?: string | null
 }
 
 export function buildBaseJobSpawnEnv(input: BaseJobSpawnEnvInput): BaseJobSpawnEnv {
@@ -47,7 +49,7 @@ export function buildBaseJobSpawnEnv(input: BaseJobSpawnEnvInput): BaseJobSpawnE
   // so internal SPECRAILS_* control-plane values always win.
   let environmentNotice: string | null = null
   if (db) {
-    spawnEnv = resolveProjectAgentEnv(db, { providerAllowlist: providerEnvAllowlist(adapter) })
+    spawnEnv = resolveProjectAgentEnv(db, { providerAllowlist: providerEnvAllowlist(adapter), slotLabel: input.slotLabel ?? null })
     // One value-free line naming unresolved configured names (written to the
     // job log once the readers exist). The run proceeds without them.
     environmentNotice = worktreeEnvPassthroughWarning(db, spawnEnv)

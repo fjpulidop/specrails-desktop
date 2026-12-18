@@ -6,6 +6,8 @@ import type { PanelVisibility } from '../../context/TerminalsContext'
 import { providerLabel, type ProviderId } from '../../../providers/lib/provider-capabilities'
 
 interface TerminalTopBarProps {
+  /** The project this panel's terminals belong to (the one in front). */
+  projectName?: string
   visibility: PanelVisibility
   canCreate: boolean
   hasActive: boolean
@@ -34,7 +36,7 @@ export function TerminalTopBar({
   visibility, canCreate, hasActive, provider = 'claude', providers,
   onCreate, onOpenCli, onOpenBrowser, onPasteScript, pasteScriptDisabled,
   onConfigureBrowser, onConfigureScript,
-  onKillActive, onToggleMaximize, onCollapse,
+  onKillActive, onToggleMaximize, onCollapse, projectName,
 }: TerminalTopBarProps) {
   const { t } = useTranslation('terminal')
   const multiProvider = !!providers && providers.length > 1
@@ -52,8 +54,16 @@ export function TerminalTopBar({
         'text-caption text-muted-foreground select-none',
       )}
     >
-      <div className="flex items-center gap-2 pl-1">
+      <div className="flex min-w-0 items-center gap-2 pl-1">
         <span className="font-medium text-foreground">{t('topBar.title')}</span>
+        {/* One terminal panel serves the window; it belongs to the project in front. Named, because with two
+            missions side by side nothing else says whose shell this is. */}
+        {projectName && (
+          <span className="flex min-w-0 items-center gap-2 text-muted-foreground" data-testid="terminal-project-name" title={projectName}>
+            <span aria-hidden>·</span>
+            <span className="truncate">{projectName}</span>
+          </span>
+        )}
       </div>
       <div className="flex items-center gap-0.5">
         <ActionButton

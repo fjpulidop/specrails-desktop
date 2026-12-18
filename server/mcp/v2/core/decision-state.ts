@@ -16,7 +16,8 @@ import { appState, type AppRunState, type CanonicalStatus } from './status-map'
  */
 
 /** Why an entity waits. Run kinds come from loop-run-hold.ts; `chain` carries the chain's pause reason in `code`. */
-export type HoldKind = RunHoldKind | 'chain' | 'pr_decision' | 'budget' | 'quota' | 'capacity'
+/** `network`: a mission waits for its provider's network (mission-network-wait.ts). */
+export type HoldKind = RunHoldKind | 'chain' | 'pr_decision' | 'budget' | 'quota' | 'capacity' | 'network'
 
 /** How a confirmable action is classified (§6 of the design). Null: no confirmation. */
 /**

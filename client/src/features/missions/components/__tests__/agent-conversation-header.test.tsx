@@ -45,6 +45,16 @@ vi.mock('../../../../hooks/useDesktop', () => ({
   useDesktop: () => ({ projects: [{ id: 'p1', slug: 'outrun', name: 'outrun', path: '/Users/javi/repos/outrun' }] }),
 }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+vi.mock('../../../../hooks/useSharedWebSocket', () => ({
+  useSharedWebSocket: () => ({ registerHandler: () => {}, unregisterHandler: () => {}, connectionStatus: 'connected' }),
+}))
+vi.mock('../../lib/agent-api', async (orig) => ({
+  ...(await orig<typeof import('../../lib/agent-api')>()),
+  getMissionAutonomy: vi.fn(async () => ({
+    settings: { autoContinue: true, maxAutoContinuesPerDay: 6, backgroundMaxHours: 8 },
+    overrides: {}, defaults: { autoContinue: true, maxAutoContinuesPerDay: 6, backgroundMaxHours: 8 }, continues: [], applies: true,
+  })),
+}))
 
 import { AgentConversationHeader, formatMissionTranscript, safeTranscriptFilename } from '../AgentConversationHeader'
 import { toast } from 'sonner'
@@ -169,6 +179,17 @@ describe('AgentConversationHeader', () => {
     expect(screen.getByTestId('agent-conv-copy-id')).toBeInTheDocument()
     expect(screen.getByTestId('agent-conv-copy-project')).toBeInTheDocument()
     expect(screen.getByTestId('agent-conv-copy-path')).toBeInTheDocument()
+  })
+
+  it('Advanced… opens the mission\'s autonomy settings in place; closing the menu returns to it', async () => {
+    render(<AgentConversationHeader />)
+    fireEvent.click(screen.getByTestId('agent-conv-menu-trigger'))
+    fireEvent.click(screen.getByTestId('agent-conv-advanced'))
+    expect(await screen.findByTestId('mission-autonomy-panel')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('mission-autonomy-auto-continue')).toBeChecked())
+    expect(screen.queryByTestId('agent-conv-rename')).toBeNull()
+    fireEvent.click(screen.getByText('Advanced'))
+    expect(screen.getByTestId('agent-conv-rename')).toBeInTheDocument()
   })
 
   it('Rename → inline input → Enter commits via renameConversation', async () => {

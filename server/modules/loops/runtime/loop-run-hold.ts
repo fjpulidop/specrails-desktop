@@ -184,6 +184,20 @@ export function runPauseControl(c: { loopRunManager?: { userPauseControl?(id: st
 interface HoldRow { id: string; status: string; restart_reason: string | null; runtime_status_json: string | null; last_event_at: string | null }
 
 /**
+ * The hold facts of `count` runs. The last event time is one seek of
+ * `idx_events_job_timestamp (job_id, timestamp)` (project migration 109),
+ * whatever the number of events a run wrote.
+ */
+export function runHoldsSql(count: number): string {
+  return `
+      SELECT r.id, r.status, r.restart_reason, r.runtime_status_json,
+             (SELECT MAX(e.timestamp) FROM events e WHERE e.job_id = r.id) AS last_event_at
+        FROM loop_runs r
+       WHERE r.id IN (${Array.from({ length: count }, () => '?').join(',')}) AND r.status IN ('running', 'paused')
+    `
+}
+
+/**
  * Holds of the given jobs that the job row says are running. Jobs without a
  * loop run, and loop runs that genuinely work, are absent from the map.
  */
@@ -192,12 +206,7 @@ export function readRunHolds(db: DbInstance, jobIds: readonly string[], sources:
   const ids = [...new Set(jobIds)]
   for (let offset = 0; offset < ids.length; offset += 200) {
     const chunk = ids.slice(offset, offset + 200)
-    const rows = db.prepare(`
-      SELECT r.id, r.status, r.restart_reason, r.runtime_status_json,
-             (SELECT MAX(e.timestamp) FROM events e WHERE e.job_id = r.id) AS last_event_at
-        FROM loop_runs r
-       WHERE r.id IN (${chunk.map(() => '?').join(',')}) AND r.status IN ('running', 'paused')
-    `).all(...chunk) as HoldRow[]
+    const rows = db.prepare(runHoldsSql(chunk.length)).all(...chunk) as HoldRow[]
     for (const row of rows) {
       let checkpoint: Record<string, unknown> | null = null
       try { const parsed: unknown = row.runtime_status_json ? JSON.parse(row.runtime_status_json) : null; checkpoint = record(parsed) ? parsed : null } catch { checkpoint = null }

@@ -1,0 +1,149 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`specrails_system(environment) > lists each provider's setup with what sessions honour (snapshot), names untrusted 1`] = `
+{
+  "carry": true,
+  "items": [
+    {
+      "conflicts": [
+        {
+          "code": "model",
+          "yours": "opus",
+        },
+      ],
+      "defaults": {
+        "model": "opus",
+      },
+      "detected": true,
+      "displayName": "Claude Code",
+      "format": "claude-code",
+      "home": "~/.claude",
+      "project": null,
+      "provider": "claude",
+      "sessions": "carried",
+      "user": {
+        "agents": {
+          "count": 1,
+          "names": [
+            "reviewer",
+          ],
+        },
+        "commands": {
+          "count": 0,
+          "names": [],
+        },
+        "hooks": {
+          "count": 2,
+          "events": [
+            "PreToolUse",
+            "Stop",
+          ],
+        },
+        "instructions": true,
+        "mcpServers": {
+          "count": 2,
+          "names": [
+            "docs",
+            "tracker",
+          ],
+        },
+        "plugins": {
+          "count": 1,
+          "names": [
+            "helper@market",
+          ],
+        },
+        "skills": {
+          "count": 1,
+          "names": [
+            "alpha",
+          ],
+        },
+      },
+    },
+    {
+      "conflicts": [],
+      "defaults": {},
+      "detected": true,
+      "displayName": "Codex CLI",
+      "format": "codex",
+      "home": "~/.codex",
+      "project": null,
+      "provider": "codex",
+      "sessions": "native",
+      "user": {
+        "agents": {
+          "count": 0,
+          "names": [],
+        },
+        "commands": {
+          "count": 0,
+          "names": [],
+        },
+        "hooks": {
+          "count": 1,
+          "events": [
+            "SessionStart",
+          ],
+        },
+        "instructions": true,
+        "mcpServers": {
+          "count": 1,
+          "names": [
+            "search",
+          ],
+        },
+        "plugins": {
+          "count": 0,
+          "names": [],
+        },
+        "skills": {
+          "count": 2,
+          "names": [
+            "one",
+            "two",
+          ],
+        },
+      },
+    },
+    {
+      "conflicts": [],
+      "defaults": {},
+      "detected": false,
+      "displayName": "Other",
+      "format": "codex",
+      "home": "~/.other",
+      "project": null,
+      "provider": "other",
+      "sessions": "native",
+      "user": {
+        "agents": {
+          "count": 0,
+          "names": [],
+        },
+        "commands": {
+          "count": 0,
+          "names": [],
+        },
+        "hooks": {
+          "count": 0,
+          "events": [],
+        },
+        "instructions": true,
+        "mcpServers": {
+          "count": 0,
+          "names": [],
+        },
+        "plugins": {
+          "count": 0,
+          "names": [],
+        },
+        "skills": {
+          "count": 0,
+          "names": [],
+        },
+      },
+    },
+  ],
+}
+`;

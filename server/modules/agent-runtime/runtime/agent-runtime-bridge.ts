@@ -11,7 +11,7 @@ import { dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:p
 import { createInterface } from 'node:readline'
 import { findCoreAgentRuntimeCli, loadCoreAgentRuntime, validateRequestedRoleEfforts } from './agent-runtime-loader'
 import { retainAgentRuntime, prepareRetainedAgentRuntime, resolveRetainedAgentRuntime } from './agent-runtime-package'
-import { loadLoopRuntimeConfig, type LoopRuntimeSettings, loadRuntimeConfigFile, loadRuntimeRoleOverrides, effectiveRuntimeRolePrompts, mergeProjectRolePrompts, describeRoleDefinitions, formatRoleDefinitionFacts, type RoleDefinitionFacts, resolveInheritedRolePrompts, stripDesktopConnectionFields, coreConnectionFieldGates, coreSupportsSetupCommands, applyEffortModeGate } from './agent-runtime-settings'
+import { ROLE_PROMPT_MAX_CHARS, loadLoopRuntimeConfig, type LoopRuntimeSettings, loadRuntimeConfigFile, loadRuntimeRoleOverrides, effectiveRuntimeRolePrompts, mergeProjectRolePrompts, describeRoleDefinitions, formatRoleDefinitionFacts, type RoleDefinitionFacts, resolveInheritedRolePrompts, stripDesktopConnectionFields, coreConnectionFieldGates, coreSupportsSetupCommands, applyEffortModeGate } from './agent-runtime-settings'
 import { resolveCoreNodeRuntime } from '../../../core-node-runtime'
 import { coreChildSpawnOptions, trackCoreChild } from '../../../util/core-child-process'
 import { treeKillSafe, windowsSpawnEnv } from '../../../util/win-spawn'
@@ -154,7 +154,7 @@ export interface AgentRuntimeInvocationOptions {
   providerOverride?: { provider: string; model?: string; effort?: string }
   /** Project settings Core reads from its config (feedback-2026-10 phase 3),
    *  forwarded only when the active Core announces the matching capability. */
-  projectRuntime?: { baselineOnTouch?: boolean }
+  projectRuntime?: { baselineOnTouch?: boolean; slotNote?: string | null }
   change?: string
   resume?: boolean
   approve?: string[]
@@ -285,6 +285,25 @@ export function applyPhase3RuntimeSwitches(config: RuntimeConfig, capabilities: 
   }
 }
 
+/**
+ * A host fact every role of a new run reads (the project's execution slots):
+ * appended to each role definition the run carries, never past the definition
+ * limit. Absent roles keep Core's own default untouched. Resumes use the frozen config.
+ */
+export function appendRoleContextNote(config: RuntimeConfig, note: string | null | undefined): boolean {
+  if (!note) return false
+  let added = false
+  const append = (text: string): string => {
+    const joined = `${text.trimEnd()}\n\n${note}`
+    if (joined.length > ROLE_PROMPT_MAX_CHARS) return text
+    added = true
+    return joined
+  }
+  for (const [role, text] of Object.entries(config.rolePrompts ?? {})) if (typeof text === 'string' && text.trim()) config.rolePrompts![role] = append(text)
+  for (const descriptor of Object.values(config.roles ?? {})) if (descriptor && typeof descriptor.prompt === 'string' && descriptor.prompt.trim()) descriptor.prompt = append(descriptor.prompt)
+  return added
+}
+
 /** Run-log line while the first launch on a new Core build prepares its retained package. */
 export const CORE_PREPARING_LINE = '[runtime] Preparing the updated Core runtime (first run on this Core build; this takes a few seconds)…'
 
@@ -392,6 +411,8 @@ export async function runAgentRuntimeInvocation(options: AgentRuntimeInvocationO
     const roleDefinitions = runRoleDefinitionFacts(config, draft, { defaults: builtinRolePrompts, overrides: globalRoleOverrides, loop: Boolean(options.loopConfig), projectAdditions: projectRoles?.additions, workflowRoles: Object.entries(workflowOrigins).filter(([, origin]) => origin === 'inherited-reviewer-engine').map(([role]) => role) })
     // Roles bound after the first pass (workflow role selections) go through the same gate.
     gateEffortMode()
+    // Execution slots the project declares: one line in every role's context (after the definition facts above).
+    if (appendRoleContextNote(config, options.projectRuntime?.slotNote)) { try { options.onLine?.('[runtime] Execution slots: the roles run the project\'s slot classes through sr-slot\n') } catch { /* Advisory log observer. */ } }
     if (runtime.validateRuntimeConfigAsync) await runtime.validateRuntimeConfigAsync(JSON.parse(JSON.stringify(config)))
     else runtime.validateRuntimeConfig(JSON.parse(JSON.stringify(config)))
     validateRequestedRoleEfforts(runtime, config)

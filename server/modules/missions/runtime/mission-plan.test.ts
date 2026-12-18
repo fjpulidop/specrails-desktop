@@ -6,12 +6,21 @@ const rows = vi.hoisted(() => new Map<string, { conversationId: string; row: Rec
 vi.mock('./agent-chat-registry', () => ({
   getAgentChatManager: () => ({
     upsertSystemRow: (conversationId: string, row: Record<string, unknown>, key: string) => { rows.set(key, { conversationId, row }); return key },
+    // The latest row of a mission (a restart resumes an unfinished plan from it).
+    latestPlanRow: (conversationId: string) => {
+      const found = [...rows.entries()].filter(([, entry]) => entry.conversationId === conversationId).at(-1)
+      return found ? parseMissionPlanRow({ ...found[1].row, dedupeKey: found[0] }) : null
+    },
   }),
 }))
 
-import { currentMissionPlan, isTodoTool, latestMissionPlan, missionPlanNote, normalizePlan, planFromTodoCall, planFromTodoWrite, publishMissionPlan } from './mission-plan'
+import {
+  currentMissionPlan, delegatedStepChanged, flushPlanOverlay, forgetMissionPlan, isTodoTool, latestMissionPlan, missionPlanFacts, missionPlanNote, missionPlanView, normalizePlan,
+  notePlanActivity, onStepCompleted, openPlanConversationIds, parseMissionPlanRow, planFromTodoCall, planFromTodoWrite, publishMissionPlan, subagentChanged, type PlanStepCompleted,
+} from './mission-plan'
 
-beforeEach(() => { rows.clear() })
+beforeEach(() => { rows.clear(); forgetMissionPlan() })
+const rowOf = (conversationId: string) => [...rows.values()].filter((entry) => entry.conversationId === conversationId).at(-1)!.row as { steps: Array<Record<string, unknown>>; source: string; v: number }
 
 describe('mission plan', () => {
   it('normalizes loose steps: text fields, status spellings, empty steps dropped, long text clipped', () => {
@@ -35,12 +44,12 @@ describe('mission plan', () => {
 
   it('[spec:mission-plan/progress] updates the same work in place and opens a new row for new work or after it was finished', () => {
     const step = (content: string, status: 'pending' | 'in_progress' | 'completed') => ({ content, status })
-    publishMissionPlan('c1', { title: 'Login', steps: [step('Form', 'in_progress'), step('Tests', 'pending')] }, 'specrails')
-    publishMissionPlan('c1', { title: null, steps: [step('Form', 'completed'), step('Tests', 'in_progress')] }, 'specrails')
+    publishMissionPlan('c1', { title: 'Login', steps: [step('Form', 'in_progress'), step('Tests', 'pending')] }, 'agent')
+    publishMissionPlan('c1', { title: null, steps: [step('Form', 'completed'), step('Tests', 'in_progress')] }, 'agent')
     expect(rows.size).toBe(1)
     const [first] = [...rows.values()]
-    expect(first!.row).toMatchObject({ kind: 'mission-plan', title: 'Login', source: 'specrails', steps: [step('Form', 'completed'), step('Tests', 'in_progress')] })
-    publishMissionPlan('c1', { title: null, steps: [step('Form', 'completed'), step('Tests', 'completed')] }, 'specrails')
+    expect(first!.row).toMatchObject({ kind: 'mission-plan', v: 2, title: 'Login', source: 'agent', steps: [{ id: 's1', ...step('Form', 'completed') }, { id: 's2', ...step('Tests', 'in_progress') }] })
+    publishMissionPlan('c1', { title: null, steps: [step('Form', 'completed'), step('Tests', 'completed')] }, 'agent')
     expect(rows.size).toBe(1)
     // Finished: the next plan is a new row (the history keeps the old one).
     publishMissionPlan('c1', { title: 'Dark mode', steps: [step('Theme', 'pending')] }, 'todo-tool')
@@ -58,7 +67,11 @@ describe('mission plan', () => {
     addAgentMessage(db, { conversationId: conversation.id, role: 'system', content: JSON.stringify({ kind: 'mission-plan', title: 'Old', steps: [{ content: 'A', status: 'completed' }], source: 'specrails', at: '1' }) })
     addAgentMessage(db, { conversationId: conversation.id, role: 'system', content: JSON.stringify({ kind: 'other' }) })
     addAgentMessage(db, { conversationId: conversation.id, role: 'system', content: JSON.stringify({ kind: 'mission-plan', title: null, steps: [{ content: 'B', status: 'in_progress' }], source: 'todo-tool', at: '2' }) })
-    expect(latestMissionPlan(db, conversation.id)).toEqual({ kind: 'mission-plan', title: null, steps: [{ content: 'B', status: 'in_progress' }], source: 'todo-tool', at: '2' })
+    expect(latestMissionPlan(db, conversation.id)).toEqual({ kind: 'mission-plan', title: null, steps: [{ id: 's1', content: 'B', status: 'in_progress' }], source: 'todo-tool', at: '2' })
+    // A first-format row from the plan action (`specrails` then) reads as the agent's; a v2 overlay row keeps `specrails`.
+    expect(parseMissionPlanRow(JSON.stringify({ kind: 'mission-plan', title: null, steps: [{ content: 'C', status: 'done' }], source: 'specrails', at: '3' }))!.source).toBe('agent')
+    expect(parseMissionPlanRow({ kind: 'mission-plan', v: 2, title: null, steps: [{ id: 'x', content: 'C', status: 'review', agentStatus: 'in_progress', helpers: [{ kind: 'subagent', id: 'a1', label: 'poses', state: 'done', at: '4' }, { kind: 'bogus' }] }], source: 'specrails', at: '3', agentAt: '1' }))
+      .toEqual({ kind: 'mission-plan', title: null, steps: [{ id: 'x', content: 'C', status: 'review', agentStatus: 'in_progress', helpers: [{ kind: 'subagent', id: 'a1', label: 'poses', state: 'done', at: '4' }] }], source: 'specrails', at: '3', agentAt: '1' })
   })
 
   it('reads Codex update_plan as a whole-list todo tool', () => {
@@ -95,8 +108,146 @@ describe('mission plan', () => {
     expect(missionPlanNote('note-1')).toBe('')
     publishMissionPlan('note-1', { title: null, steps: [step('Form', 'completed'), step('Tests', 'in_progress'), step('Docs', 'pending')] }, 'todo-tool')
     expect(currentMissionPlan('note-1')?.steps).toHaveLength(3)
-    expect(missionPlanNote('note-1')).toContain('[x] Form\n[>] Tests\n[ ] Docs')
+    expect(missionPlanNote('note-1')).toContain('1. [x] Form\n2. [>] Tests\n3. [ ] Docs')
     publishMissionPlan('note-1', { title: null, steps: [step('Form', 'completed'), step('Tests', 'completed'), step('Docs', 'completed')] }, 'todo-tool')
     expect(missionPlanNote('note-1')).toBe('')
+  })
+
+  it('a step moving to completed is a step boundary: listeners hear each one once, after the row is saved', () => {
+    const heard: PlanStepCompleted[] = []
+    const stop = onStepCompleted((event) => { heard.push(event); expect(rows.size).toBeGreaterThan(0) })
+    const step = (content: string, status: 'pending' | 'in_progress' | 'completed') => ({ content, status })
+    try {
+      publishMissionPlan('boundary', { title: 'Board', steps: [step('Schema', 'in_progress'), step('API', 'pending')] }, 'agent')
+      expect(heard).toEqual([])
+      publishMissionPlan('boundary', { title: null, steps: [step('Schema', 'completed'), step('API', 'in_progress')] }, 'todo-tool')
+      expect(heard.map((event) => [event.conversationId, event.step])).toEqual([['boundary', 'Schema']])
+      expect(heard[0]!.plan.steps[1]).toMatchObject(step('API', 'in_progress'))
+      // The same state again is not a new boundary; a throwing listener never breaks the plan.
+      const broken = onStepCompleted(() => { throw new Error('listener') })
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      expect(publishMissionPlan('boundary', { title: null, steps: [step('Schema', 'completed'), step('API', 'in_progress')] }, 'todo-tool')).toBe(true)
+      expect(heard).toHaveLength(1)
+      expect(publishMissionPlan('boundary', { title: null, steps: [step('Schema', 'completed'), step('API', 'completed')] }, 'todo-tool')).toBe(true)
+      expect(heard.map((event) => event.step)).toEqual(['Schema', 'API'])
+      broken()
+    } finally {
+      stop()
+    }
+  })
+})
+
+describe('mission plan v2: parallel steps, stable ids and the Specrails overlay', () => {
+  const step = (content: string, status: 'pending' | 'in_progress' | 'completed' | 'blocked', id?: string) => ({ ...(id ? { id } : {}), content, status })
+  const statuses = (conversationId: string) => rowOf(conversationId).steps.map((item) => `${item.id}:${item.status}${item.agentStatus ? `(${String(item.agentStatus)})` : ''}`)
+
+  it('every source normalizes to the same v2 row: TodoWrite, update_plan, the task list and the plan action (ids, blocked, several in progress)', () => {
+    publishMissionPlan('src-1', planFromTodoWrite({ todos: [{ content: 'Track', status: 'in_progress' }, { content: 'Poses', status: 'in_progress' }] })!, 'todo-tool')
+    publishMissionPlan('src-2', planFromTodoWrite({ plan: [{ step: 'Track', status: 'in_progress' }, { step: 'Poses', status: 'pending' }] })!, 'todo-tool')
+    planFromTodoCall('src-3', { phase: 'started', name: 'TaskCreate', toolUseId: 'a', input: { subject: 'Track' } })
+    publishMissionPlan('src-3', planFromTodoCall('src-3', { phase: 'started', name: 'TaskCreate', toolUseId: 'b', input: { subject: 'Poses' } })!, 'todo-tool')
+    publishMissionPlan('src-4', normalizePlan({ steps: [{ id: 'track', content: 'Track', status: 'in_progress' }, { content: 'Poses', status: 'blocked' }] })!, 'agent')
+    expect(statuses('src-1')).toEqual(['s1:in_progress', 's2:in_progress'])
+    expect(statuses('src-2')).toEqual(['s1:in_progress', 's2:pending'])
+    expect(statuses('src-3')).toEqual(['s1:pending', 's2:pending'])
+    expect(statuses('src-4')).toEqual(['track:in_progress', 's1:blocked'])
+    expect(rowOf('src-1')).toMatchObject({ v: 2, source: 'todo-tool' })
+    expect(rowOf('src-4')).toMatchObject({ v: 2, source: 'agent' })
+  })
+
+  it('a reworded step keeps its id and its row; the turn note follows', () => {
+    publishMissionPlan('reword', { title: 'Cart', steps: [step('Build the minecart track', 'in_progress'), step('Add the character postures', 'pending')] }, 'todo-tool')
+    publishMissionPlan('reword', { title: null, steps: [step('Write the intro', 'pending'), step('Build the minecart track with curves', 'completed'), step('Add character postures', 'in_progress')] }, 'todo-tool')
+    expect(rows.size).toBe(1)
+    expect(statuses('reword')).toEqual(['s3:pending', 's1:completed', 's2:in_progress'])
+    expect(missionPlanNote('reword')).toContain('1. [ ] Write the intro\n2. [x] Build the minecart track with curves\n3. [>] Add character postures')
+  })
+
+  it('links sub-agents by their marker (any language), else to the single step in progress, and publishes the overlay as source specrails', () => {
+    vi.useFakeTimers()
+    try {
+      publishMissionPlan('ovl', { title: 'Cart', steps: [step('Minecart', 'in_progress'), step('Postures', 'pending'), step('Sounds', 'pending')] }, 'todo-tool')
+      // Fallback: exactly one step in progress at launch.
+      expect(subagentChanged('ovl', { id: 'a1', description: 'Explore the track code', phase: 'running', startedAt: '2026-12-12T10:00:00Z' })).toEqual({ title: 'Cart', step: 'Minecart' })
+      expect(subagentChanged('ovl', { id: 'a2', description: '[paso 2] Construye las posturas', phase: 'running', startedAt: '2026-12-12T10:00:01Z' })).toEqual({ title: 'Cart', step: 'Postures' })
+      expect(subagentChanged('ovl', { id: 'a3', description: '[Étape 3] sons', phase: 'running', startedAt: '2026-12-12T10:00:02Z' })).toEqual({ title: 'Cart', step: 'Sounds' })
+      // Nothing written yet: overlay changes are debounced together.
+      expect(rowOf('ovl').source).toBe('todo-tool')
+      vi.advanceTimersByTime(1_300)
+      expect(rowOf('ovl').source).toBe('specrails')
+      expect(statuses('ovl')).toEqual(['s1:in_progress', 's2:in_progress(pending)', 's3:in_progress(pending)'])
+      expect(rowOf('ovl').steps[1]!.helpers).toEqual([{ kind: 'subagent', id: 'a2', label: 'Construye las posturas', state: 'running' }])
+      // The helpers of step 2 finish: review until the agent verifies it; the agent's completed wins.
+      subagentChanged('ovl', { id: 'a2', description: '[paso 2] Construye las posturas', phase: 'idle', endedAt: '2026-12-12T10:05:00Z' })
+      flushPlanOverlay('ovl')
+      expect(statuses('ovl')[1]).toBe('s2:review(pending)')
+      publishMissionPlan('ovl', { title: null, steps: [step('Minecart', 'in_progress'), step('Postures', 'completed'), step('Sounds', 'pending')] }, 'todo-tool')
+      expect(statuses('ovl')).toEqual(['s1:in_progress', 's2:completed', 's3:in_progress(pending)'])
+      expect(rowOf('ovl').source).toBe('todo-tool')
+      // Nothing changed: no write.
+      expect(flushPlanOverlay('ovl')).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('leaves a helper unlinked when several steps are in progress and it names none', () => {
+    publishMissionPlan('two', { title: null, steps: [step('A', 'in_progress'), step('B', 'in_progress')] }, 'agent')
+    expect(subagentChanged('two', { id: 'x', description: 'Look around', phase: 'running' })).toBeNull()
+    expect(flushPlanOverlay('two')).toBe(false)
+    expect(statuses('two')).toEqual(['s1:in_progress', 's2:in_progress'])
+  })
+
+  it('follows delegated steps: running → in progress, integrated → review, conflicts → blocked, linked by their step text, number or marker', () => {
+    publishMissionPlan('dlg', { title: null, steps: [step('Minecart', 'pending'), step('Postures', 'pending'), step('Sounds', 'pending')] }, 'agent')
+    delegatedStepChanged('dlg', { id: 'd1', step: 'Postures', state: 'running', ref: 'step:app/d1' })
+    delegatedStepChanged('dlg', { id: 'd2', step: '3', state: 'preparing' })
+    flushPlanOverlay('dlg')
+    expect(statuses('dlg')).toEqual(['s1:pending', 's2:in_progress(pending)', 's3:in_progress(pending)'])
+    expect(rowOf('dlg').steps[1]!.helpers).toEqual([{ kind: 'step', id: 'd1', label: 'Postures', state: 'running', ref: 'step:app/d1' }])
+    delegatedStepChanged('dlg', { id: 'd1', step: 'Postures', state: 'integrated', at: '2026-12-12T10:10:00Z' })
+    delegatedStepChanged('dlg', { id: 'd2', step: '3', state: 'conflicts', at: '2026-12-12T10:11:00Z' })
+    flushPlanOverlay('dlg')
+    expect(statuses('dlg')).toEqual(['s1:pending', 's2:review(pending)', 's3:blocked(pending)'])
+    expect(missionPlanNote('dlg')).toContain('3. [!] Sounds · delegated step stuck')
+    // A retry runs again: in progress.
+    delegatedStepChanged('dlg', { id: 'd2', step: '3', state: 'running' })
+    flushPlanOverlay('dlg')
+    expect(statuses('dlg')[2]).toBe('s3:in_progress(pending)')
+  })
+
+  it('a delegated step seen before the plan links once the plan names it', () => {
+    delegatedStepChanged('late', { id: 'd9', step: '[step 2] Postures', state: 'running' })
+    publishMissionPlan('late', { title: null, steps: [step('Minecart', 'in_progress'), step('Postures', 'pending')] }, 'agent')
+    expect(statuses('late')).toEqual(['s1:in_progress', 's2:in_progress(pending)'])
+  })
+
+  it('resumes an unfinished plan after a restart: same row, same ids, helpers that died are no longer running', () => {
+    publishMissionPlan('restart', { title: 'Cart', steps: [step('Minecart', 'in_progress'), step('Postures', 'pending')] }, 'agent')
+    subagentChanged('restart', { id: 'a1', description: '[step 2] poses', phase: 'running' })
+    flushPlanOverlay('restart')
+    const key = [...rows.keys()][0]
+    forgetMissionPlan() // a restart forgets the in-memory state
+    expect(currentMissionPlan('restart')?.steps.map((item) => `${item.id}:${item.status}`)).toEqual(['s1:in_progress', 's2:review'])
+    publishMissionPlan('restart', { title: null, steps: [step('Minecart work', 'in_progress'), step('Postures', 'in_progress')] }, 'agent')
+    expect([...rows.keys()]).toEqual([key])
+    expect(statuses('restart')).toEqual(['s1:in_progress', 's2:review(in_progress)'])
+  })
+
+  it('counts the agent\'s activity since its last plan change and exposes the live facts and view', () => {
+    publishMissionPlan('facts', { title: null, steps: [step('A', 'in_progress'), step('B', 'pending')] }, 'agent')
+    notePlanActivity('facts'); notePlanActivity('facts')
+    notePlanActivity('no-plan')
+    subagentChanged('facts', { id: 'h', description: '[step 2] b', phase: 'running', startedAt: '2026-12-12T10:00:00Z' })
+    const facts = missionPlanFacts('facts')!
+    expect(facts.toolCalls).toBe(2)
+    expect(facts.steps[1]).toMatchObject({ id: 's2', position: 2, status: 'in_progress', agentStatus: 'pending', live: 1, liveSince: Date.parse('2026-12-12T10:00:00Z'), doneAt: null })
+    expect(openPlanConversationIds()).toContain('facts')
+    expect(missionPlanFacts('no-plan')).toBeNull()
+    const db = initDesktopDb(':memory:')
+    expect(missionPlanView(db, 'facts')).toMatchObject({ done: 0, total: 2, source: 'agent', steps: [{ id: 's1', status: 'in_progress' }, { id: 's2', status: 'in_progress', agentStatus: 'pending' }] })
+    publishMissionPlan('facts', { title: null, steps: [step('A', 'completed'), step('B', 'completed')] }, 'agent')
+    expect(missionPlanFacts('facts')).toBeNull()
+    expect(openPlanConversationIds()).not.toContain('facts')
   })
 })

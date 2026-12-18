@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   appendStall,
+  percentile,
+  topOperations,
   buildReportFiles,
   isSecretKey,
   nextAcknowledgement,
@@ -126,5 +128,19 @@ describe('report files', () => {
 
   it('names the archive after its creation time', () => {
     expect(reportFileName(sources.createdAtMs)).toBe('specrails-report-20261118-093005.zip')
+  })
+})
+
+describe('event-loop window helpers', () => {
+  it('takes nearest-rank percentiles of sorted values', () => {
+    const values = Array.from({ length: 100 }, (_, i) => i + 1)
+    expect(percentile(values, 50)).toBe(50)
+    expect(percentile(values, 99)).toBe(99)
+    expect(percentile([], 99)).toBe(0)
+  })
+
+  it('merges per-minute operation totals and keeps those that held the loop longest', () => {
+    const minute = (entries: Array<[string, number, number, number]>) => new Map(entries.map(([label, count, totalMs, maxMs]) => [label, { label, count, totalMs, maxMs }]))
+    expect(topOperations([minute([['a', 1, 100, 100], ['b', 2, 300, 200]]), minute([['a', 3, 250.4, 120]])], 1)).toEqual([{ label: 'a', count: 4, totalMs: 350, maxMs: 120 }])
   })
 })

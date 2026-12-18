@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -7,7 +7,7 @@ import { createJob, initDb, type DbInstance } from '../../../db'
 import type { ProjectContext } from '../../../project-registry'
 import type { AgentMessage } from '../../agents/runtime/agent-store'
 import { resolveTicketStoragePath } from '../../specs/runtime/ticket-store'
-import { buildAgentHistoryBlock, buildAgentProjectContextBlock, buildResolvedAgentContextBlock, type AgentContextReference, type AgentContextRegistry } from './agent-context-resolver'
+import { PROJECT_SNAPSHOT_MAX_REPEATS, PROJECT_SNAPSHOT_UNCHANGED, buildAgentHistoryBlock, buildAgentProjectContextBlock, buildResolvedAgentContextBlock, projectSnapshotForTurn, rememberProjectSnapshot, type AgentContextReference, type AgentContextRegistry, type ProjectSnapshotMemory } from './agent-context-resolver'
 
 describe('agent project context isolation', () => {
   let home: string
@@ -127,6 +127,24 @@ describe('agent project context isolation', () => {
     expect(block.length).toBeLessThan(6700)
   })
 
+  it('[prompt caching] gives the same bytes for the same project state: no clock, counts in key order', () => {
+    const file = resolveTicketStoragePath(projects[0].path)
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    const ticket = (id: number, status: string) => ({ id, title: `Spec ${id}`, description: '', status, priority: 'medium', created_at: '2026-01-01', updated_at: '2026-01-01' })
+    fs.writeFileSync(file, JSON.stringify({ schema_version: '1.1', revision: 0, next_id: 4, tickets: { '1': ticket(1, 'todo'), '2': ticket(2, 'done'), '3': ticket(3, 'in_progress') } }))
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(Date.parse('2026-12-12T09:00:00.000Z'))
+      const first = buildAgentProjectContextBlock({ desktopDb, registry, fallbackProjectId: 'a' })
+      vi.setSystemTime(Date.parse('2026-12-12T11:47:13.000Z'))
+      expect(buildAgentProjectContextBlock({ desktopDb, registry, fallbackProjectId: 'a' })).toBe(first)
+      expect(first).not.toContain('2026-12-12')
+      expect(first).toContain('spec.counts: {"done":1,"in_progress":1,"todo":1}')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('lists the persisted Home catalog even when a project context is unavailable', () => {
     const block = buildAgentProjectContextBlock({ desktopDb, registry: { ...registry, getContext: () => undefined, listContexts: () => [] } })
     expect(block).toContain('registered.projects.total: 2')
@@ -154,5 +172,40 @@ describe('agent fresh-session history', () => {
     expect(block).toContain('earlier content may be omitted')
     expect(block.length).toBeLessThan(18000)
     expect(buildAgentHistoryBlock([])).toBe('')
+  })
+})
+
+describe('projectSnapshotForTurn (prompt caching)', () => {
+  const snapshot = '## Current Specrails project snapshot\n\nproject.id: a'
+  const held: ProjectSnapshotMemory = { session: 'conv', snapshot, usedTokens: 40_000, repeats: 0 }
+  const resumed = { session: 'conv', fresh: false, context: { usedTokens: 52_000 } }
+
+  it('points back to a snapshot the same session holds, unchanged, with a context that only grew', () => {
+    expect(projectSnapshotForTurn(snapshot, held, resumed)).toEqual({ text: PROJECT_SNAPSHOT_UNCHANGED, unchanged: true })
+    // A session's first measured turn: nothing was measured when it got the snapshot.
+    expect(projectSnapshotForTurn(snapshot, { ...held, usedTokens: null }, resumed).unchanged).toBe(true)
+    expect(PROJECT_SNAPSHOT_UNCHANGED).toContain('specrails_overview(context)')
+  })
+
+  it('sends it whole whenever the session may not hold it', () => {
+    const full = (previous: ProjectSnapshotMemory | null, turn: Parameters<typeof projectSnapshotForTurn>[2], text = snapshot) => expect(projectSnapshotForTurn(text, previous, turn)).toEqual({ text, unchanged: false })
+    full(null, resumed)
+    full(held, { ...resumed, fresh: true })
+    full(held, { ...resumed, session: null })
+    full(held, { ...resumed, session: 'conv:g1' })
+    full(held, resumed, `${snapshot}\nspec.counts: {"todo":1}`)
+    // Unmeasured, compacted, or smaller than before (renewed in place, compacted by an earlier turn).
+    full(held, { ...resumed, context: null })
+    full(held, { ...resumed, context: { usedTokens: null } })
+    full(held, { ...resumed, context: { usedTokens: 90_000, compacted: true } })
+    full(held, { ...resumed, context: { usedTokens: 12_000 } })
+    full({ ...held, repeats: PROJECT_SNAPSHOT_MAX_REPEATS }, resumed)
+  })
+
+  it('remembers what the session holds after a settled turn', () => {
+    expect(rememberProjectSnapshot(null, { session: 'conv', snapshot, unchanged: false, usedTokens: 40_000 })).toEqual(held)
+    expect(rememberProjectSnapshot(held, { session: 'conv', snapshot, unchanged: true, usedTokens: 52_000 })).toEqual({ ...held, usedTokens: 52_000, repeats: 1 })
+    expect(rememberProjectSnapshot({ ...held, repeats: 3 }, { session: 'conv', snapshot, unchanged: false, usedTokens: 60_000 })).toEqual({ ...held, usedTokens: 60_000, repeats: 0 })
+    expect(rememberProjectSnapshot(held, { session: null, snapshot, unchanged: false, usedTokens: null })).toBeNull()
   })
 })

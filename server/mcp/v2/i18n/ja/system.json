@@ -3,7 +3,10 @@
   "summary.health_issues": "Specrails {{version}}: 対応が必要なものが {{count}} 件あります: {{issues}}。",
   "issue.crashes": "原因不明のサーバー再起動 {{count}} 回",
   "issue.stalls": "イベントループの停滞 {{count}} 回（最長 {{ms}} ms）",
+  "issue.event_loop": "直近1時間でサーバーが {{seconds}} 秒応答しませんでした（p99 遅延 {{p99}} ms）",
   "issue.core_update": "Core {{version}} が利用可能",
+  "issue.core_needs_desktop": "Core {{version}} には新しい Specrails Desktop が必要です",
+  "issue.core_auto_failed": "Core の自動更新に失敗しました: {{error}}",
   "issue.desktop_update": "Desktop {{version}} が利用可能",
   "issue.resume_offers": "再開できる中断されたターン {{count}} 件",
   "issue.interrupted_runs": "再起動で一時停止した実行 {{count}} 件",
@@ -72,5 +75,13 @@
   "summary.browser_navigate": "ブラウザセッション {{id}}: {{url}}。",
   "issue.session_hosts": "エージェントのセッションホストが停止中: {{scopes}}",
   "summary.session_host_retry": "セッションホスト {{scope}}: {{status}}。",
-  "summary.session_hosts": "エージェントのセッションホスト {{count}} 件、停止 {{down}} 件。"
+  "summary.session_hosts": "エージェントのセッションホスト {{count}} 件、停止 {{down}} 件。",
+  "confirm.slots_release_force": "{{class}} のスロット {{slot}}(pid {{pid}}、{{label}})を解放します。そのコマンドはスロットなしで実行を続けます。",
+  "confirm.slots_release_stale": "プロセスが終了したスロットの保持者と待機者 {{count}} 件を削除します。",
+  "summary.slots": "実行スロットのクラス {{count}} 件:使用中 {{held}}、待機中 {{waiting}}。",
+  "summary.slots_unavailable": "実行スロットはオフです:インストールされた Core が対応していません。",
+  "summary.slots_release_force": "{{class}} のスロット {{slot}} を解放しました。",
+  "summary.slots_release_stale": "古いスロットのエントリ {{count}} 件を削除しました。",
+  "summary.environment_provider": "{{provider}}:MCP サーバー {{servers}} 件、スキル {{skills}} 件、フック {{hooks}} 件({{sessions}})。",
+  "summary.environment_none": "このマシンに Claude Code と Codex の設定は見つかりません。"
 }

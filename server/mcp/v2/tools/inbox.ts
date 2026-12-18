@@ -179,6 +179,11 @@ function missionProjection(item: InboxItem, missionRef: Ref): Projected {
     recommended = 'launch'
   } else if (card.kind === 'flow-offer') {
     offers.push(decide('intent', 'missions.offer.flow_intent', 'intent'), decide('implement', 'missions.offer.flow_implement', 'implement'), decide('dismiss', 'missions.offer.dismiss_card', 'dismiss'))
+  } else if (card.kind === 'network-wait') {
+    // The provider could not be reached and the mission stopped waiting: continue now, wait again, or stop waiting.
+    const wait = (op: string, labelKey: string): OfferDraft => ({ id: `network.${op}`, labelKey, call: { tool: MISSIONS, args: { action: 'network_wait', ref: missionRef, options: { op } } } })
+    offers.push(wait('resume', 'missions.offer.network_resume'), wait('wait', 'missions.offer.network_wait'), wait('cancel', 'missions.offer.network_cancel'))
+    recommended = 'network.resume'
   } else {
     offers.push(decide('ci', 'missions.offer.ci_start', 'start'), decide('dismiss', 'missions.offer.ci_not_now', 'dismiss'))
   }

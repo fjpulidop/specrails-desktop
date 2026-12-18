@@ -10,10 +10,12 @@ import { FEATURE_AGENT_CHAT } from '../../../../lib/feature-flags'
 import { notifyError } from '../../../../lib/notify-error'
 import { EMPTY_LIVE } from '../../lib/live-store'
 import { coercePrDecisionEnvelope, type AgentConversation, type AgentContextUsage, type AgentMessage, type AgentPrDecisionEnvelope } from '../../lib/agent-api'
+import { isMissionUsage, type MissionUsage } from '../../lib/mission-usage'
 import { upsertPrDecisionMessage } from '../../lib/agent-chat-pr-envelopes'
 import { latestReceipt, mergeTranscriptRows, patchCachedTitle, withIntents } from '../../lib/agent-chat-transcript'
 import { describeAgentError, describeAgentErrorToast, nextQueueSeq, nextToolSeq, type WsAgentMsg } from '../../lib/agent-chat-ws'
 import { emitMobileFlowsChanged } from '../../lib/mobile-flows-api'
+import { emitDelegatedStepChanged, type DelegatedStepView } from '../../lib/delegated-steps-api'
 import { emitAppLogsEvent } from '../../lib/mobile-app-logs'
 import { emitLiveReload, type LiveReloadDevice } from '../../lib/mobile-live-reload'
 import { railStateDiffersFromCard } from '../usePrCardResync'
@@ -56,6 +58,13 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
       if (msg.type === 'mobile_flows.changed') {
         const flows = raw as { projectId?: unknown; conversationId?: unknown }
         if (typeof flows.projectId === 'string') emitMobileFlowsChanged({ projectId: flows.projectId, ...(typeof flows.conversationId === 'string' ? { conversationId: flows.conversationId } : {}) })
+        return
+      }
+      if (msg.type === 'delegation.step') {
+        const changed = raw as { projectId?: unknown; conversationId?: unknown; step?: DelegatedStepView }
+        if (typeof changed.projectId === 'string' && typeof changed.conversationId === 'string' && changed.step) {
+          emitDelegatedStepChanged({ projectId: changed.projectId, conversationId: changed.conversationId, step: changed.step })
+        }
         return
       }
       if (msg.type === 'mobile_reload.changed') {
@@ -104,6 +113,16 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
         setActive((a) => (a && a.id === msg.conversationId ? { ...a, contextUsage } : a))
         const cached = conversationCacheRef.current.get(msg.conversationId)
         if (cached) conversationCacheRef.current.set(msg.conversationId, { ...cached, conversation: { ...cached.conversation, contextUsage } })
+        return
+      }
+      // Consumption by agent (coalesced by the server, at most one a second per mission).
+      if (msg.type === 'agent_usage' && msg.conversationId) {
+        const raw = (msg as { usage?: unknown }).usage
+        const usage: MissionUsage | null = isMissionUsage(raw) ? raw : null
+        setConversations((cs) => cs.map((c) => (c.id === msg.conversationId ? { ...c, usage } : c)))
+        setActive((a) => (a && a.id === msg.conversationId ? { ...a, usage } : a))
+        const cached = conversationCacheRef.current.get(msg.conversationId)
+        if (cached) conversationCacheRef.current.set(msg.conversationId, { ...cached, conversation: { ...cached.conversation, usage } })
         return
       }
       // The phone follows a mission's turns by this; here the turn's own events already tell.
@@ -175,6 +194,7 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
               id: `t${nextToolSeq()}`,
               tool: msg.tool ?? 'tool',
               ...(msg.input ? { input: msg.input } : {}),
+              ...(msg.detail ? { detail: msg.detail, ...(msg.detailTruncated ? { detailTruncated: true } : {}) } : {}),
               ...(msg.toolId ? { toolId: msg.toolId } : {}),
               ...(msg.timestamp ? { at: msg.timestamp } : {}),
             },
@@ -196,6 +216,7 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
             ...tools[idx],
             output: msg.output ?? '',
             ...(msg.isError ? { isError: true } : {}),
+            ...(msg.timestamp ? { doneAt: msg.timestamp } : {}),
           }
           return { ...p, liveTools: tools }
         })
@@ -208,6 +229,8 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
         localTurnStartedAtRef.current.delete(convId)
         markUnread(convId)
         const full = msg.fullText ?? ''
+        // The turn's tool calls stay above the reply they led to (this session).
+        if (msg.messageId) liveStore.anchorTools(msg.messageId, liveStore.get(convId)?.liveTools ?? [])
         if (msg.messageId && (full || msg.attachmentIds?.length)) {
           // `coreTurnId` anchors the sub-agents this turn launched under this reply.
           appendTranscript([{ id: msg.messageId, conversation_id: convId, role: 'assistant', content: full, created_at: msg.timestamp ?? new Date().toISOString(),
@@ -278,7 +301,11 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
         inputMessageIdsRef.current.set(`${convId}:q:${msg.queueId}`, msg.messageId)
         const receipt = latestReceipt(msg.delivery_receipt ?? msg.deliveryReceipt, inputReceiptsRef.current.get(`${convId}:q:${msg.queueId}`))
         const rows: AgentMessage[] = []
-        if (msg.assistantSegment) rows.push({ ...msg.assistantSegment, conversation_id: convId, role: 'assistant' })
+        if (msg.assistantSegment) {
+          rows.push({ ...msg.assistantSegment, conversation_id: convId, role: 'assistant' })
+          // The calls so far led to the persisted segment; later ones stay live.
+          liveStore.anchorTools(msg.assistantSegment.id, liveStore.get(convId)?.liveTools ?? [])
+        }
         rows.push(withReceipt({ id: msg.messageId, conversation_id: convId, role: 'user', content: msg.text ?? '', context_refs: msg.contextRefs ?? [], attachment_ids: msg.attachmentIds ?? [], delivery_status: msg.deliveryStatus ?? 'delivered', ...(receipt ? { delivery_receipt: receipt } : {}), created_at: msg.timestamp ?? new Date().toISOString() }))
         appendTranscript(rows)
         // Settling input delivery (including an unconfirmed native write) does
@@ -341,7 +368,8 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
         // A session renewal marker is the person's own action — never an unread mark either,
         // nor a plan step moving (the Plan pill shows it; it is not a message to read).
         const rowKind = (msg as { kind?: unknown }).kind
-        if (rowKind !== 'pr-ci-offer' && rowKind !== 'session-summary' && rowKind !== 'mission-plan') markUnread(convId)
+        // Delivery heals and automatic continuations are quiet bookkeeping lines, never an unread mark.
+        if (rowKind !== 'pr-ci-offer' && rowKind !== 'session-summary' && rowKind !== 'session-handoff' && rowKind !== 'mission-plan' && rowKind !== 'mission-healed' && rowKind !== 'mission-auto-continue') markUnread(convId)
         if (isActive) {
           const { type: _t, conversationId: _c, messageId, timestamp, ...row } = msg as unknown as { type: string; conversationId: string; messageId: string; timestamp: string } & Record<string, unknown>
           if (typeof messageId === 'string') {

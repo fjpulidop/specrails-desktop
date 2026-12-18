@@ -285,4 +285,10 @@ describe('sample project and prerequisites', () => {
     expect(envelope.summary).toBe('Missing required tools: Git.')
     expect(envelope.data.items[0]).toEqual({ key: 'node', kind: 'tool', label: 'Node.js', required: true, installed: true, version: '22.1.0', minVersion: '20.19.0' })
   })
+
+  it('prerequisites recheck probes again instead of reading the last check', async () => {
+    desktop.on('GET', /^\/setup-prerequisites/, { ok: true, platform: 'darwin', prerequisites: [], missingRequired: [] })
+    await projects({ action: 'prerequisites', options: { recheck: true } })
+    expect(desktop.calls.filter((c) => c.path.startsWith('/setup-prerequisites')).map((c) => c.path)).toEqual(['/setup-prerequisites?refresh=1'])
+  })
 })

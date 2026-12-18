@@ -64,6 +64,7 @@
     "host-blocked-preflight": "変更の前にブロック",
     "trace": "要件をテストに対応付け",
     "trace-gate": "タグ付けの前に要件をテストに対応付け",
+    "check-unchanged": "このコードでチェックがすでに通ったか確認",
     "trace-gaps": "テストのない要件がないか確認",
     "trace-budget": "トレースによる差し戻しの残り回数を確認",
     "begin-trace-repair": "不足しているテストを開発者に差し戻し",

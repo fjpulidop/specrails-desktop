@@ -1,4 +1,6 @@
 import { parseSubagentRuntimeSetting, type SubagentRuntimeSetting } from './modules/project-settings'
+import { DEFAULT_ROLE_ROUTING, readRoleRouting, type RoleRouting } from './shared/agent-role-settings'
+import { readSessionRenewalSetting, type SessionRenewalOverride } from './shared/session-renewal-settings'
 import fs from 'fs'
 import path from 'path'
 import os from 'os'
@@ -911,6 +913,144 @@ function applyDesktopMigrations(db: DbInstance): void {
       const columns = (db.prepare('PRAGMA table_info(agent_conversations)').all() as { name: string }[]).map(column => column.name)
       if (!columns.includes('favorited_at')) db.exec('ALTER TABLE agent_conversations ADD COLUMN favorited_at TEXT')
     },
+    // 47: cost attribution of Core session turns (server/modules/accounting/domain/cost-attribution.ts).
+    // A provider-native sub-agent's spend is folded into whichever parent turn settles next, so
+    // `agent_invocations` (the provider-reported ledger, unchanged) cannot say what a turn or a helper
+    // cost. `agent_turn_costs` keeps each Core turn's reported cost and its split (own share +
+    // estimated sub-agent shares, integer micro-dollars that sum exactly to the reported figure);
+    // `agent_subagent_costs` the shares per sub-agent (carved estimates, or a delegated sub-agent's
+    // own billed usage). Sub-agents meter their usage reports (`metered_*`) until a priced turn
+    // settles them (`settled_*`), and record the plan step in progress when they were launched.
+    // Rebuildable from the Core journal like the rest of the projection. Column-guarded.
+    () => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS agent_turn_costs (
+          conversation_id     TEXT NOT NULL REFERENCES agent_conversations(id) ON DELETE CASCADE,
+          core_session_id     TEXT NOT NULL,
+          turn_id             TEXT NOT NULL,
+          seq                 INTEGER NOT NULL,
+          origin              TEXT NOT NULL,
+          status              TEXT NOT NULL,
+          outcome             TEXT NOT NULL,
+          provider            TEXT,
+          model               TEXT,
+          started_at          TEXT NOT NULL,
+          completed_at        TEXT NOT NULL,
+          reported_micros     INTEGER,
+          cost_estimated      INTEGER NOT NULL DEFAULT 0,
+          own_micros          INTEGER,
+          subagent_micros     INTEGER NOT NULL DEFAULT 0,
+          own_ceiling_micros  INTEGER,
+          tokens_in           INTEGER,
+          tokens_out          INTEGER,
+          tokens_cache_read   INTEGER,
+          tokens_cache_create INTEGER,
+          api_calls           INTEGER,
+          context_tokens      INTEGER,
+          context_window      INTEGER,
+          compacted           INTEGER,
+          invocation_id       TEXT,
+          PRIMARY KEY (conversation_id, core_session_id, turn_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_agent_turn_costs_completed ON agent_turn_costs(conversation_id, completed_at);
+        CREATE TABLE IF NOT EXISTS agent_subagent_costs (
+          conversation_id TEXT NOT NULL REFERENCES agent_conversations(id) ON DELETE CASCADE,
+          core_session_id TEXT NOT NULL,
+          subagent_id     TEXT NOT NULL,
+          source          TEXT NOT NULL,
+          micros          INTEGER,
+          estimated       INTEGER NOT NULL,
+          tokens          INTEGER,
+          calls           INTEGER,
+          provider        TEXT,
+          model           TEXT,
+          at              TEXT NOT NULL,
+          PRIMARY KEY (conversation_id, core_session_id, subagent_id, source)
+        );
+      `)
+      const columns = (db.prepare('PRAGMA table_info(agent_subagents)').all() as { name: string }[]).map((c) => c.name)
+      const add = (name: string, type: string) => { if (!columns.includes(name)) db.exec(`ALTER TABLE agent_subagents ADD COLUMN ${name} ${type}`) }
+      add('metered_tokens', 'INTEGER NOT NULL DEFAULT 0')
+      add('metered_calls', 'INTEGER NOT NULL DEFAULT 0')
+      add('settled_tokens', 'INTEGER NOT NULL DEFAULT 0')
+      add('settled_calls', 'INTEGER NOT NULL DEFAULT 0')
+      add('meter_seq', 'INTEGER')
+      add('plan_title', 'TEXT')
+      add('plan_step', 'TEXT')
+    },
+    // 48: a mission's own helper-role override (server/modules/agent-roles): "use the mission
+    // model for everything" and per-role choices, as JSON. NULL = no override.
+    () => {
+      const columns = (db.prepare('PRAGMA table_info(agent_conversations)').all() as { name: string }[]).map(column => column.name)
+      if (!columns.includes('role_routing')) db.exec('ALTER TABLE agent_conversations ADD COLUMN role_routing TEXT')
+    },
+    // 49: projection snapshots of Core agent sessions (server/modules/agent-sessions,
+    // MissionSessionProjector): the projected state at a committed sequence, so a host
+    // (re)start replays only the journal after it. A rebuildable cache: a missing or
+    // unusable row only costs the full replay. Table-guarded for migration replay fixtures.
+    () => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS agent_session_snapshots (
+          conversation_id TEXT NOT NULL REFERENCES agent_conversations(id) ON DELETE CASCADE,
+          core_session_id TEXT NOT NULL,
+          version INTEGER NOT NULL,
+          last_seq INTEGER NOT NULL,
+          state_json TEXT NOT NULL,
+          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          PRIMARY KEY (conversation_id, core_session_id)
+        );
+      `)
+    },
+    // 50: how full each Core session's context was after its last turn (automatic session
+    // renewal, server/modules/missions/runtime/session-renewal.ts), per (conversation, Core
+    // session): an Intent session's value is its own and survives the next generation. JSON
+    // `ContextUsageSnapshot`; NULL = not measured. Rebuilt with the projection. Column-guarded.
+    () => {
+      const columns = (db.prepare('PRAGMA table_info(agent_session_cursors)').all() as { name: string }[]).map(column => column.name)
+      if (!columns.includes('context_json')) db.exec('ALTER TABLE agent_session_cursors ADD COLUMN context_json TEXT')
+    },
+    // 51: the cost attribution rebuild from the Core journals (server/modules/accounting/runtime/cost-backfill.ts).
+    // `agent_cost_backfill` is its progress marker, one row per checked Core session: `done` (every turn closed up to
+    // `checked_seq` has its attribution; later turns are attributed live), `no-journal`, or `failed` (retried at the next
+    // start). `agent_turn_cost_rebuilds` flags the turns whose attribution was rebuilt after the fact (their request
+    // counts are estimates); written with the turn's row, so an interrupted rebuild is recognised. Table-guarded.
+    () => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS agent_cost_backfill (
+          conversation_id TEXT NOT NULL REFERENCES agent_conversations(id) ON DELETE CASCADE,
+          core_session_id TEXT NOT NULL,
+          state           TEXT NOT NULL CHECK (state IN ('done', 'no-journal', 'failed')),
+          checked_seq     INTEGER NOT NULL DEFAULT 0,
+          rebuilt_turns   INTEGER NOT NULL DEFAULT 0,
+          error           TEXT,
+          updated_at      TEXT NOT NULL,
+          PRIMARY KEY (conversation_id, core_session_id)
+        );
+        CREATE TABLE IF NOT EXISTS agent_turn_cost_rebuilds (
+          conversation_id TEXT NOT NULL REFERENCES agent_conversations(id) ON DELETE CASCADE,
+          core_session_id TEXT NOT NULL,
+          turn_id         TEXT NOT NULL,
+          rebuilt_at      TEXT NOT NULL,
+          PRIMARY KEY (conversation_id, core_session_id, turn_id)
+        );
+      `)
+    },
+    // 52: consumption by agent (Core contract 5.26; server/modules/accounting/runtime/mission-usage.ts).
+    // `agent_turn_costs.all_tokens_*`: every request of the provider process in the turn (main agent,
+    // native sub-agents, auxiliary calls), when the provider reports it — Claude only; NULL = not
+    // reported. `agent_subagents.consumed_json` / `context_json`: a sub-agent's own cumulative tokens by
+    // kind and its own context window (Core `TokenCounts` / `ContextUsage`), NULL until reported. Rebuilt
+    // with the projection and the cost rebuild like the rest. Column-guarded.
+    () => {
+      const turnColumns = (db.prepare('PRAGMA table_info(agent_turn_costs)').all() as { name: string }[]).map(column => column.name)
+      for (const name of ['all_tokens_in', 'all_tokens_out', 'all_tokens_cache_read', 'all_tokens_cache_create']) {
+        if (!turnColumns.includes(name)) db.exec(`ALTER TABLE agent_turn_costs ADD COLUMN ${name} INTEGER`)
+      }
+      const subagentColumns = (db.prepare('PRAGMA table_info(agent_subagents)').all() as { name: string }[]).map(column => column.name)
+      for (const name of ['consumed_json', 'context_json']) {
+        if (!subagentColumns.includes(name)) db.exec(`ALTER TABLE agent_subagents ADD COLUMN ${name} TEXT`)
+      }
+    },
   ]
 
   // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the
@@ -1205,6 +1345,38 @@ export function setGlobalSubagentRuntime(db: DbInstance, value: SubagentRuntimeS
   else setDesktopSetting(db, GLOBAL_SUBAGENT_RUNTIME_KEY, JSON.stringify(value))
 }
 
+/**
+ * App-wide helper-role routing (server/modules/agent-roles): `inherit` (default, today's
+ * behaviour: every helper runs on the mission's model) or `tiered` (cheaper tiers of the
+ * mission's own provider for the verifier and the runner).
+ */
+export const AGENT_ROLE_ROUTING_KEY = 'agent_role_routing'
+
+export function getRoleRouting(db: DbInstance): RoleRouting {
+  return readRoleRouting(getDesktopSetting(db, AGENT_ROLE_ROUTING_KEY))
+}
+
+export function setRoleRouting(db: DbInstance, value: RoleRouting): void {
+  if (value === DEFAULT_ROLE_ROUTING) db.prepare('DELETE FROM desktop_settings WHERE key = ?').run(AGENT_ROLE_ROUTING_KEY)
+  else setDesktopSetting(db, AGENT_ROLE_ROUTING_KEY, value)
+}
+
+/**
+ * App-wide automatic session renewal (server/modules/agent-sessions/domain/renewal-policy.ts):
+ * only what the person changed over the defaults (Intent: renew at a plan-step boundary past
+ * 60% of the window or 200k tokens). No row = the defaults. A project can override it.
+ */
+export const SESSION_RENEWAL_KEY = 'session_renewal'
+
+export function getSessionRenewal(db: DbInstance): SessionRenewalOverride | null {
+  return readSessionRenewalSetting(getDesktopSetting(db, SESSION_RENEWAL_KEY))
+}
+
+export function setSessionRenewal(db: DbInstance, value: SessionRenewalOverride | null): void {
+  if (!value || Object.keys(value).length === 0) db.prepare('DELETE FROM desktop_settings WHERE key = ?').run(SESSION_RENEWAL_KEY)
+  else setDesktopSetting(db, SESSION_RENEWAL_KEY, JSON.stringify(value))
+}
+
 /** App-global release channel for Desktop and Core updates (default `latest`). */
 export const UPDATE_CHANNEL_KEY = 'update_channel'
 
@@ -1215,6 +1387,17 @@ export function getUpdateChannel(db: DbInstance): UpdateChannel {
 export function setUpdateChannel(db: DbInstance, channel: UpdateChannel): void {
   if (!isUpdateChannel(channel)) throw new Error('updateChannel must be "latest" or "stable"')
   setDesktopSetting(db, UPDATE_CHANNEL_KEY, channel)
+}
+
+/** Keep Core on the newest compatible version automatically (default on). */
+export const CORE_AUTO_UPDATE_KEY = 'core_auto_update'
+
+export function getCoreAutoUpdate(db: DbInstance): boolean {
+  return getDesktopSetting(db, CORE_AUTO_UPDATE_KEY) !== 'false'
+}
+
+export function setCoreAutoUpdate(db: DbInstance, enabled: boolean): void {
+  setDesktopSetting(db, CORE_AUTO_UPDATE_KEY, enabled ? 'true' : 'false')
 }
 
 export function getDesktopSetting(db: DbInstance, key: string): string | undefined {
@@ -1247,8 +1430,10 @@ export function clearProjectSetupSession(db: DbInstance, projectId: string): voi
 export type AgentInvocationStatus = 'success' | 'failed' | 'aborted'
 /** `agent-chat` = a mission turn; `flow` = an Intent session turn (its own Core session in the Intent worktree);
  *  `side-question` = an "Ask about this" side question about a mission selection (counted under Missions);
- *  `session-summary` = the summary written when a mission starts a fresh provider session (counted under Missions). */
-export type AgentInvocationSurface = 'agent-chat' | 'flow' | 'side-question' | 'session-summary'
+ *  `session-summary` = the summary written when a mission starts a fresh provider session (counted under Missions);
+ *  `mission-title` = the short AI call that names a new mission (counted under Missions; not a turn, so cost
+ *  attribution and per-turn forecasts leave it out). Older ledgers recorded it as `agent-chat`. */
+export type AgentInvocationSurface = 'agent-chat' | 'flow' | 'side-question' | 'session-summary' | 'mission-title'
 
 /** One agent-chat turn's billable accounting. App-global — `project_id` is the
  *  pinned project id when the turn ran project-scoped, else NULL (Home). Cost is

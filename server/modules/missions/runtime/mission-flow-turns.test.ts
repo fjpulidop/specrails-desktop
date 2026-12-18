@@ -26,7 +26,7 @@ vi.mock('../../../attachment-manager', () => ({
 }))
 
 import { spawn as mockSpawn } from 'child_process'
-import { addProject, initDesktopDb, setMissionAgentInstructions, sumFlowInvocations } from '../../../desktop-db'
+import { addProject, initDesktopDb, recordAgentInvocation, setDesktopSetting, setMissionAgentInstructions, sumFlowInvocations } from '../../../desktop-db'
 import type { DbInstance } from '../../../db'
 import '../../../providers'
 import { getAdapter } from '../../../providers/registry'
@@ -36,8 +36,12 @@ import { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-r
 import { addAgentMessage, createAgentConversation, findAgentSystemMessages, getAgentConversation, updateAgentConversation } from '../../agents/runtime/agent-store'
 import { AgentChatManager } from './agent-chat-manager'
 import { FLOW_SUBAGENTS_ADDENDUM, FLOW_SYSTEM_PROMPT } from './agent-flow-prompt'
-import { listSessionCursors, listSubagents } from './agent-session-store'
-import { FLOW_SESSION_BOUNDARY, type IntentTurn } from './flow-turn-context'
+import { ensureSessionCursor, getSessionContextUsage, listSessionCursors, listSubagents, setSessionContextUsage } from './agent-session-store'
+import { setAgentChatManager } from './agent-chat-registry'
+import { publishMissionPlan } from './mission-plan'
+import { SessionRenewalCoordinator } from './session-renewal'
+import { SESSION_RENEWAL_DEFAULTS } from '../../../shared/session-renewal-settings'
+import { FLOW_SESSION_BOUNDARY, INTENT_PLAN_REMINDER, type IntentTurn } from './flow-turn-context'
 import { MissionCoreSessions } from './mission-core-sessions'
 
 const usage = { inputTokens: 100, outputTokens: 10, cacheReadTokens: null, cacheWriteTokens: null, totalTokens: null, costUsd: 0.02, costEstimated: false, model: 'haiku' }
@@ -56,6 +60,10 @@ class FakeCoreHost implements SessionHostClient {
   turn = 0
   /** Hold the first turn open so mid-turn input can be tested. */
   holdTurn = false
+  /** What `session.snapshot` reports (the renewal's last check before closing). */
+  snapshotPhase: string | null = null
+  /** Core's context measurement on each completed user turn (null: none). */
+  turnContext: { usedTokens: number | null; windowTokens: number | null; model: string | null } | null = null
   private events = new Set<(envelope: SessionEventEnvelope) => void>()
 
   async request<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
@@ -76,6 +84,8 @@ class FakeCoreHost implements SessionHostClient {
         this.journals.set(sessionId, [])
         this.configs.set(sessionId, params)
         return { sessionId, snapshot: { lastSeq: 0 } } as T
+      case 'session.snapshot':
+        return (this.snapshotPhase ? { status: 'open', phase: this.snapshotPhase } : {}) as T
       case 'session.list':
         return { sessions: [...this.configs].filter(([id]) => !this.closed.has(id)).map(([id, config]) => ({ sessionId: id, metadata: config.metadata })) } as T
       case 'session.update':
@@ -101,7 +111,7 @@ class FakeCoreHost implements SessionHostClient {
             { type: 'input.state', inputId: input.inputId, state: 'started' },
             { type: 'turn.started', turnId, origin: 'user', inputIds: [input.inputId] },
             { type: 'turn.output', turnId, channel: 'text', delta: 'partial' },
-            ...(this.holdTurn ? [] : [{ type: 'turn.completed', turnId, status: 'completed', text: 'partial', usage } as Body]),
+            ...(this.holdTurn ? [] : [{ type: 'turn.completed', turnId, status: 'completed', text: 'partial', usage, ...(this.turnContext ? { context: this.turnContext } : {}) } as Body]),
           ]))
         }
         return { inputId: input.inputId, state: 'accepted' } as T
@@ -194,6 +204,23 @@ describe('Intent turns in missions', () => {
   const flowTurn = (): IntentTurn => ({ flowId: 'f1', cwd: '/wt/f1/ticket-7', branch: 'feat/7-idea', coreSessionId: 'flow:f1', systemPrompt: FLOW_SYSTEM_PROMPT, policy: FLOW_SESSION_BOUNDARY })
   const opens = () => host.requests.filter((request) => request.method === 'session.open' && !request.params.resume)
 
+  it('every visible message follows the app language: the line rides both surfaces (mission turn and Intent turn) and both personas', async () => {
+    setDesktopSetting(db, 'ui_language', 'es')
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    await manager.sendMessage(conversation.id, 'hola')
+    await waitFor(() => doneCount() === 1)
+    const sent = () => host.requests.filter((request) => request.method === 'session.send').map((request) => String((request.params.input as { text: string }).text))
+    // Mission surface: the turn note and the operator core.
+    expect(sent()[0]).toContain(" | App language: Spanish (es); reply in the language of the person's message (this one only when unclear)")
+    expect(String(opens()[0]!.params.systemPrompt)).toContain("- All you write: the user's language;")
+    // Intent surface: the turn note and the persona.
+    flow = flowTurn()
+    await manager.sendMessage(conversation.id, 'construye el tablero')
+    await waitFor(() => doneCount() === 2)
+    expect(sent().at(-1)).toContain(" | App language: Spanish (es); reply in the language of the person's message (this one only when unclear)")
+    expect(String(opens().at(-1)!.params.systemPrompt)).toContain("Narrate briefly in the person's language (every visible message, short progress notes too)")
+  })
+
   it('a null port leaves the mission turn exactly as before (own session, read-only boundary, agent-chat surface)', async () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
     await manager.sendMessage(conversation.id, 'hello')
@@ -223,16 +250,16 @@ describe('Intent turns in missions', () => {
     const prompt = String(open.systemPrompt)
     const conflictRule = "- When two instructions you were given contradict each other (the repository's files, the person's instructions below, or each other), never pick one yourself: name both, quoting where each comes from, and ask which to follow with an `options` block before the work that depends on it."
     expect(prompt).toContain(conflictRule)
-    // The persona after its hand-off rule was aligned with the refusal of an empty diff (it used to call a
-    // hand-off with no file changed valid), with the single accepted conflict rule removed.
-    const historicalPersona = prompt.replace(`${conflictRule}\n`, '')
-    expect(createHash('sha256').update(historicalPersona).digest('hex')).toBe('775980984feb96c41ba092aadcf481b75b515484abf8315110c8c9969ae72446')
+    // The lean-orchestration persona (agent-intelligence, the delegated-steps line, parallel plan steps and the App-language rule), byte-pinned: a change to it is deliberate.
+    expect(createHash('sha256').update(prompt).digest('hex')).toBe('d808666943ae96cd2f4092ab6ca9a08ecfb8fb4aea8bcfce23197101586cb75b')
     expect(open.providerSessionRef).toBeUndefined()
     expect(String(open.systemPrompt)).not.toContain('Sub-agents in Intent')
     const firstPrompt = String((host.requests.find((request) => request.method === 'session.send')!.params.input as { text: string }).text)
     expect(firstPrompt).toContain('Intent: worktree="/wt/f1/ticket-7" branch=feat/7-idea')
-    // [spec:mission-plan/sources] every Intent turn reminds the agent to keep its plan.
-    expect(firstPrompt).toContain('| Plan: if this turn\'s work has more than one step, show your plan before the first change')
+    // [spec:mission-plan/sources] every Intent turn reminds the agent to keep its plan (intentTurnNote).
+    expect(firstPrompt).toContain(`| ${INTENT_PLAN_REMINDER}`)
+    // The fixed pin sentence is for mission turns only; an Intent works in its worktree.
+    expect(firstPrompt).not.toContain('changing the execution target requires changing the conversation pin')
     expect(firstPrompt).toContain('earlier mission question')
     // Intent usage has its own surface; the mission's provider session is untouched.
     expect(db.prepare('SELECT surface, total_cost_usd FROM agent_invocations WHERE conversation_id = ?').all(conversation.id)).toEqual([{ surface: 'flow', total_cost_usd: 0.02 }])
@@ -353,14 +380,32 @@ describe('Intent turns in missions', () => {
     expect(open).toMatchObject({ driver: provider, cwd: '/wt/f1/ticket-7', policy: { permissions: 'bypass', tools: { mode: 'default' } } })
   })
 
-  it('mid-turn input in Intent interrupts the running turn (no session.interrupt first)', async () => {
+  it('mid-turn input in Intent reaches the running turn at its next tool boundary: nothing is cut', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    flow = flowTurn()
+    host.holdTurn = true
+    void manager.sendMessage(conversation.id, 'start building')
+    await waitFor(() => broadcasts.some((message) => message.type === 'agent_stream'))
+    await manager.sendMessage(conversation.id, 'also use blue', { deliveryMode: 'steer' })
+    await waitFor(() => host.requests.some((request) => request.method === 'session.send' && (request.params.input as { delivery: string }).delivery === 'steer'))
+    expect(host.requests.find((request) => (request.params.input as { delivery?: string } | undefined)?.delivery === 'steer')?.params).toMatchObject({ sessionId: 'flow:f1', input: { text: expect.stringContaining('also use blue') } })
+    expect(host.requests.some((request) => request.method === 'session.interrupt' || (request.params.input as { delivery?: string } | undefined)?.delivery === 'interrupt')).toBe(false)
+    expect(doneCount()).toBe(0)
+    host.emit('flow:f1', [{ type: 'turn.completed', turnId: `t${host.turn}`, status: 'completed', text: 'partial and blue', usage }])
+    await waitFor(() => doneCount() === 1)
+    // The text before the steer was checkpointed ahead of the person's message; the reply continues after it.
+    expect(broadcasts.find((message) => message.type === 'agent_steered')).toMatchObject({ deliveryStatus: 'delivered', deliveryReceipt: 'received', assistantSegment: { content: 'partial' } })
+    expect(broadcasts.find((message) => message.type === 'agent_done')).toMatchObject({ fullText: 'and blue' })
+  })
+
+  it('mid-turn input in Intent interrupts the running turn only when the person chose Interrupt (no session.interrupt first)', async () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
     flow = flowTurn()
     host.holdTurn = true
     void manager.sendMessage(conversation.id, 'start building')
     await waitFor(() => host.requests.some((request) => request.method === 'session.send'))
     await waitFor(() => broadcasts.some((message) => message.type === 'agent_stream'))
-    await manager.sendMessage(conversation.id, 'actually use blue', { deliveryMode: 'steer' })
+    await manager.sendMessage(conversation.id, 'actually use blue', { deliveryMode: 'steer', interrupt: true })
     await waitFor(() => doneCount() === 1)
     const interrupt = host.requests.find((request) => request.method === 'session.send' && (request.params.input as { delivery: string }).delivery === 'interrupt')
     expect(interrupt?.params).toMatchObject({ sessionId: 'flow:f1', input: { delivery: 'interrupt', text: expect.stringContaining('actually use blue') } })
@@ -540,6 +585,134 @@ describe('Intent turns in missions', () => {
       await manager.sendMessage(conversation.id, 'continue')
       await waitFor(() => broadcasts.some((message) => message.type === 'agent_error'))
       expect(host.requests.filter((request) => request.method === 'session.open' && request.params.sessionId === 'flow:f1').length + host.requests.filter((request) => request.method === 'session.open' && (request.params.resume as { sessionId?: string } | undefined)?.sessionId === 'flow:f1').length).toBeLessThanOrEqual(2)
+    })
+  })
+
+  describe('turn telemetry and the project\'s MCP servers reach Intent turns', () => {
+    it('the per-project MCP server choice shapes the Intent session and the telemetry line rides its user turn', async () => {
+      addProject(db, { id: 'p1', slug: 'shop', name: 'Shop', path: '/repos/shop' })
+      const connectors = vi.fn(async () => ({ inheritUserScope: false, servers: [{ name: 'db-tools' }], denied: ['web-search'] }))
+      const registry = new SessionHostRegistry({ launcher: { launch: async () => host }, clock: { now: () => Date.now(), after: (ms, callback) => { const timer = setTimeout(callback, ms); return { cancel: () => clearTimeout(timer) } } } })
+      manager.setCoreSessions(new MissionCoreSessions({
+        db, registry, port: 4200, broadcast: (message) => broadcasts.push(message), adapterFor: getAdapter,
+        availability: async () => ({ enabled: true, flag: 'auto', reason: 'test' }), projectKey: () => null, revokeCapability: revokeAgentCapability,
+        subagentPolicy: () => 'disabled', connectors,
+      }))
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku', pinnedProjectId: 'p1' })
+      recordAgentInvocation(db, { id: 'earlier', conversation_id: conversation.id, provider: 'claude', status: 'success', started_at: '2026-12-12T09:00:00.000Z', total_cost_usd: 41.2 })
+      // The Intent session's own context (its cursor), not the mission's.
+      ensureSessionCursor(db, conversation.id, 'flow:f1', 'global')
+      setSessionContextUsage(db, conversation.id, 'flow:f1', { provider: 'claude', model: 'haiku', usedTokens: 126_000, windowTokens: 200_000, percent: 63, source: 'response', measuredAt: '2026-12-12T09:59:00.000Z' })
+      flow = flowTurn()
+      await manager.sendMessage(conversation.id, 'build the board')
+      await waitFor(() => doneCount() === 1)
+      expect(connectors).toHaveBeenCalledWith('claude', expect.objectContaining({ projectId: 'p1' }))
+      const open = opens()[0]!.params
+      expect(open.policy).toMatchObject({ mcp: { inheritUserScope: false, servers: expect.arrayContaining([expect.objectContaining({ name: 'db-tools' })]) } })
+      const text = String((host.requests.find((request) => request.method === 'session.send')!.params.input as { text: string }).text)
+      // Rounded, and last before the person's message: the header keeps the same bytes every turn (prompt caching).
+      expect(text).toContain('\n\nTelemetry: mission $41 | context 60% of 200k over half: delegate\n\nbuild the board')
+      expect(text).toContain(`| ${INTENT_PLAN_REMINDER}`)
+      expect(text.slice(0, text.indexOf(']\n\n'))).not.toContain('Telemetry')
+      expect(text).not.toContain('changing the execution target requires changing the conversation pin')
+      // A plain mission turn of the same project carries no telemetry; the pin rule is the operator core's (its system prompt), never repeated per turn.
+      flow = null
+      await manager.sendMessage(conversation.id, 'and now?')
+      await waitFor(() => doneCount() === 2)
+      const mission = String((host.requests.filter((request) => request.method === 'session.send').at(-1)!.params.input as { text: string }).text)
+      expect(mission).not.toContain('Telemetry:')
+      expect(mission).not.toContain('changing the execution target requires changing the conversation pin')
+      expect(String(opens().at(-1)!.params.systemPrompt)).toContain('cannot change a mission pin')
+      expect(connectors).toHaveBeenLastCalledWith('claude', expect.objectContaining({ projectId: 'p1' }))
+    })
+  })
+
+  describe('automatic session renewal at a plan-step boundary', () => {
+    afterEach(() => setAgentChatManager(null))
+
+    it('records the Intent session\'s context, waits for the live turn, then continues in a new session of the SAME worktree seeded with the handoff only', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+      addAgentMessage(db, { conversationId: conversation.id, role: 'user', content: 'EARLIER-MISSION-TALK' })
+      flow = flowTurn()
+      const renewSession = vi.fn(async (_conversationId: string, flowId: string) => {
+        flow = { ...flow!, flowId, coreSessionId: `flow:${flowId}:g1` }
+        return flow
+      })
+      const handoff = vi.fn(async () => ({
+        note: '# Intent handoff\n## Decisions\n- HANDOFF-DECISION: SQLite\n## Open questions\n- page size?\n',
+        branch: 'feat/7-idea', baseSha: 'abc1234def', files: [{ path: 'src/board.ts', status: 'modified', additions: 12, deletions: 1 }], totals: { files: 1, additions: 12, deletions: 1 },
+      }))
+      manager.setFlowTurnContext({ forConversation: () => flow, renewSession, handoff })
+      setAgentChatManager(manager)
+      manager.setSessionRenewal(new SessionRenewalCoordinator({ db, host: manager, settings: () => ({ ...SESSION_RENEWAL_DEFAULTS }), handoff: (id, flowId) => handoff(id, flowId), broadcast: (message) => broadcasts.push(message) }))
+
+      // 1. Measure: the Intent user turn records its own session's context (75%), never the mission's.
+      host.turnContext = { usedTokens: 150_000, windowTokens: 200_000, model: 'haiku' }
+      await manager.sendMessage(conversation.id, 'EARLY-TURN build the schema')
+      await waitFor(() => doneCount() === 1)
+      expect(getSessionContextUsage(db, conversation.id, 'flow:f1')).toMatchObject({ usedTokens: 150_000, percent: 75 })
+      expect(getAgentConversation(db, conversation.id)?.contextUsage ?? null).toBeNull()
+
+      // 2. Boundary inside a live turn: pending, and it waits for that turn.
+      host.holdTurn = true
+      void manager.sendMessage(conversation.id, 'now the API')
+      await waitFor(() => host.requests.filter((request) => request.method === 'session.send').length === 2)
+      await waitFor(() => manager.isBusy(conversation.id))
+      expect(publishMissionPlan(conversation.id, { title: 'Board', steps: [{ content: 'Schema', status: 'completed' }, { content: 'API', status: 'in_progress' }] }, 'agent')).toBe(true)
+      const renewal = manager.sessionRenewal()!
+      expect(renewal.state(conversation.id)).toMatchObject({ surface: 'intent', coreSessionId: 'flow:f1', generation: 1, pending: { reason: 'threshold', waitsOn: ['turn'] }, context: { percent: 75 } })
+      expect(renewal.pendingNote(conversation.id)).toContain('.specrails/intent-handoff.md')
+      expect(renewSession).not.toHaveBeenCalled()
+
+      // 3. The turn settles: renew at the safe point, then the automatic turn continues in the new session.
+      host.holdTurn = false
+      host.turnContext = null
+      host.emit('flow:f1', [{ type: 'turn.completed', turnId: `t${host.turn}`, status: 'completed', text: 'API started', usage }])
+      await waitFor(() => host.requests.some((request) => request.method === 'session.send' && request.params.sessionId === 'flow:f1:g1'))
+      await waitFor(() => doneCount() === 3)
+      expect(renewSession).toHaveBeenCalledTimes(1)
+      expect(flow).toMatchObject({ flowId: 'f1', cwd: '/wt/f1/ticket-7', branch: 'feat/7-idea', coreSessionId: 'flow:f1:g1' })
+      expect(host.requests.find((request) => request.method === 'session.close')?.params).toMatchObject({ sessionId: 'flow:f1' })
+      expect(opens().find((request) => request.params.sessionId === 'flow:f1:g1')!.params).toMatchObject({ cwd: '/wt/f1/ticket-7', metadata: { flowId: 'f1' } })
+      const rows = findAgentSystemMessages(db, conversation.id, (content) => content.includes('"kind":"session-handoff"'))
+      expect(rows).toHaveLength(1)
+      const row = JSON.parse(rows[0]!.content) as Record<string, unknown>
+      expect(row).toMatchObject({ kind: 'session-handoff', source: 'note', surface: 'intent', reason: 'step-boundary', fromSession: 'flow:f1', contextPercent: 75, dedupeKey: 'session-handoff:flow:f1' })
+      expect(String(row.handoff)).toContain('## Next step\nAPI')
+      expect(String(row.handoff)).toContain('M src/board.ts (+12 -1)')
+      const seeded = String((host.requests.filter((request) => request.method === 'session.send' && request.params.sessionId === 'flow:f1:g1')[0]!.params.input as { text: string }).text)
+      expect(seeded).toContain('Handoff from the previous session')
+      expect(seeded).toContain('HANDOFF-DECISION: SQLite')
+      expect(seeded).toContain('continue with the next step: "API"')
+      // The handoff only: nothing from before it.
+      expect(seeded).not.toContain('EARLIER-MISSION-TALK')
+      expect(seeded).not.toContain('EARLY-TURN')
+      expect(broadcasts.filter((message) => message.type === 'agent_session_renewal').map((message) => message.phase)).toEqual(['pending', 'renewing', 'renewed'])
+      expect(renewal.state(conversation.id)).toMatchObject({ coreSessionId: 'flow:f1:g1', generation: 2, pending: null })
+
+      // Idempotent: the same boundary again in the fresh session (unmeasured) asks for nothing.
+      publishMissionPlan(conversation.id, { title: 'Board', steps: [{ content: 'Schema', status: 'completed' }, { content: 'API', status: 'completed' }] }, 'agent')
+      await new Promise((resolve) => setImmediate(resolve))
+      expect(renewSession).toHaveBeenCalledTimes(1)
+    })
+
+    it('race: Core still busy right before the close refuses the renewal (SESSION_LIVE) and changes nothing', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+      flow = flowTurn()
+      const renewSession = vi.fn(async () => flow)
+      manager.setFlowTurnContext({ forConversation: () => flow, renewSession })
+      await manager.sendMessage(conversation.id, 'first')
+      await waitFor(() => doneCount() === 1)
+      host.snapshotPhase = 'background'
+      await expect(manager.renewSessionWithSummary(conversation.id, {
+        target: 'intent', reason: 'forced',
+        seed: async () => ({ kind: 'session-handoff', handoff: 'h', source: 'note', surface: 'intent', reason: 'forced', fromSession: 'flow:f1', toSession: null, contextPercent: null }),
+      })).rejects.toMatchObject({ code: 'SESSION_LIVE' })
+      expect(renewSession).not.toHaveBeenCalled()
+      expect(findAgentSystemMessages(db, conversation.id, (content) => content.includes('session-handoff'))).toHaveLength(0)
+      expect(manager.isBusy(conversation.id)).toBe(false)
+      // A mission target is refused while in Intent (the Intent owns its session).
+      await expect(manager.renewSessionWithSummary(conversation.id, { target: 'mission', reason: 'forced', seed: async () => ({ kind: 'session-summary', summary: 's', provider: 'claude', model: 'haiku', includedMessages: 1, totalMessages: 1 }) })).rejects.toMatchObject({ code: 'MISSION_IN_INTENT' })
     })
   })
 

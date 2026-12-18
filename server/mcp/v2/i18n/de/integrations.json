@@ -73,6 +73,7 @@
   "confirm.mobile_revoke": "Widerruft das gekoppelte Gerät {{device}}; es muss sich erneut koppeln.",
   "confirm.webhooks_url": "Sendet die Ereignisse der App ab jetzt an {{url}}.",
   "confirm.mobile_rotate": "Erneuert das Zertifikat des Gateways und widerruft alle {{devices}} gekoppelten Geräte; jedes muss neu gekoppelt werden.",
+  "confirm.mobile_pair_approve": "Koppelt das Telefon „{{device}}“: Es erhält die Missionen und Entscheidungen dieses Desktops. Nur wenn sein Bildschirm die Prüfzahl {{check}} zeigt.",
   "summary.mobile_test_started": "Wird gebaut und im {{platforms}}-Simulator installiert; auf den Run warten.",
   "summary.mobile_options": "Mobiltest: Checkout baut {{platforms}}; {{devices}} Tapflow-Gerät(e) verfügbar.",
   "summary.mobile_status": "Mobiltest {{state}}: {{detail}}",

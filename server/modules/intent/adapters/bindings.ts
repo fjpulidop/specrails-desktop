@@ -11,13 +11,15 @@ import { normalizeSpecIntent, renderIntentForAgents } from '../../specs/domain/i
 import type { ProjectContext } from '../../../project-registry'
 import { internalApiError, type InternalApi } from '../../../internal-api'
 import { getAutoContinueRuns, sumFlowInvocations } from '../../../desktop-db'
+import { costBreakdown } from '../../accounting/runtime/mission-cost'
+import { missionUsage } from '../../accounting/runtime/mission-usage'
 import { continuationHold } from '../../loops/runtime/continuation-intents'
 import { withRepoLock } from '../../../repo-lock'
 import {
   PR_NEVER_STAGE_PATHSPEC_ROOTS, commitWorktreeAndVerify, defaultGitRunner, listWorktrees, removeWorktree, worktreePath as ticketWorktreePath,
   type GitRunner,
 } from '../../../worktree-manager'
-import { OVERLAY_MANIFEST, applyWorktreeOverlay } from '../../../worktree-overlay'
+import { GENERATED_HANDOFF_PATH, OVERLAY_MANIFEST, applyWorktreeOverlay } from '../../../worktree-overlay'
 import { linkNodeModulesIntoWorktree } from '../../../worktree-node-modules'
 import { reapWorktreeLeftovers } from '../../terminals/runtime/worktree-process-reaper'
 import type { WsMessage } from '../../../types'
@@ -41,7 +43,7 @@ import { RepositoryHasNoCommitsError, isolatedRepositoryTarget, prepareIsolatedW
 import { IntentHandOffNotReadyError, type IntentHandOffAuthority } from '../../delivery/runtime/flow-worktree-handoff'
 import { getRail } from '../../delivery/runtime/rails-store'
 import { buildFlowSystemPrompt } from '../../missions/runtime/agent-flow-prompt'
-import { shareRunDirectories } from '../../agent-policy'
+import { markInteractiveRunDirectory, shareRunDirectories } from '../../agent-policy'
 import { FAILURE_BRIEFING_REF_KIND } from '../../missions/runtime/agent-failure-briefing'
 import { FLOW_SESSION_BOUNDARY, type IntentTurn, type IntentTurnContext } from '../../missions/runtime/flow-turn-context'
 import { isFlowHeldTicket, mutateStore, readStore, type Ticket, type TicketStatus } from '../../specs/runtime/ticket-store'
@@ -53,7 +55,7 @@ import {
   FLOW_SPEC_LOOP_ID, describeLaunchOrder, launchDependencies, IntentConflictError, IntentLaunchRejectedError, IntentUnavailableError, IntentValidationError, buildAcceptedScope, buildFlowSummary, buildOriginalSpecComment, currentDerivedChange, firstErrorLine, isOpenSpecChangeId, flowCoreSessionId, inFlowWindow, nextFlowCoreSessionId, FLOW_UNEXPLAINED_FILES_CAP, transition,
   type DerivedChangeText, type IntentRunFailure, type IntentSession, type IntentSpecSnapshot, type IntentTranscriptMessage,
 } from '../domain'
-import type { Clock, IntentDiffFile, IntentLaunchOptions, IntentEffectsStore, IntentPorts, IntentProcesses, IntentProviderBilling, IntentProviderCost, IntentPublication, IntentRepository, IntentSpecBlocker, IntentTickets, WorktreeReservation } from '../ports'
+import type { Clock, IntentDelegatedSteps, IntentDiffFile, IntentLaunchOptions, IntentEffectsStore, IntentPorts, IntentProcesses, IntentProviderBilling, IntentProviderCost, IntentPublication, IntentRepository, IntentSpecBlocker, IntentTickets, WorktreeReservation } from '../ports'
 import type { IntentService } from '../application'
 import { clipOnLineBoundary } from '../../../util/diff-prompt-budget'
 
@@ -70,6 +72,8 @@ export interface IntentAgentHost {
   getSystemRow?(conversationId: string, dedupeKey: string): Record<string, unknown> | null
   /** Start ONE automatic, app-authored turn keyed by `turnKey` (durable dedup). Never throws. */
   startAutomaticTurn?(conversationId: string, text: string, opts: { turnKey: string; label: string }): Promise<'started' | 'skipped'>
+  /** Post the handoff a paused Intent's next session starts from (session renewal). Never throws. */
+  postResumeHandoff?(conversationId: string, input: { flowId: string; coreSessionId: string | null; when: 'pause' | 'resume' }): Promise<unknown>
 }
 
 /** The automatic turn after Back to Intent (the briefing itself rides the Intent turn). */
@@ -478,6 +482,8 @@ export function createFlowWorktrees(
           const head = await git.run(['rev-parse', '--abbrev-ref', 'HEAD'], target)
           branch = head.code === 0 && head.stdout.trim() !== 'HEAD' ? head.stdout.trim() : null
         }
+        // The interactive run mark (agent policy) goes with the worktree.
+        markInteractiveRunDirectory(target, false)
         if (mounted) {
           await reapWorktreeLeftovers({ worktreePaths: [target], reason: 'intent-worktree-removed' })
           await removeWorktree(git, { repoDir: repo, worktreePath: target, branch: branch ?? '', deleteBranch: Boolean(branch), force: true })
@@ -519,6 +525,8 @@ export function createFlowWorktrees(
         if (!commit.clean) {
           throw new IntentConflictError('flow_freeze_failed', `The Intent worktree could not be committed: ${commit.error ?? commit.dirty.slice(0, 5).join(', ')}`, input.flowId)
         }
+        // Links to places outside the checkout (the person's own agents and skills, linked in) were left out: said in the log, never a reason to stop.
+        if (commit.skippedLinks?.length) console.warn(`[intent] hand-off of ${input.flowId}: ${commit.skippedLinks.length} link(s) to outside the checkout left out of the commit (${commit.skippedLinks.slice(0, 5).join(', ')})`)
         const headSha = await readHeadSha(git, input.worktreePath)
         if (!headSha) throw new IntentConflictError('flow_freeze_failed', 'The Intent worktree HEAD could not be verified', input.flowId)
         return adoptedChange ? { headSha, adoptedChange } : { headSha }
@@ -612,6 +620,7 @@ export interface IntentBindingDeps {
   /** Stops the Intent's background processes (bound to the process registry at
    * composition). Absent ⇒ the Intent never started any. */
   processes?: IntentProcesses
+  delegatedSteps?: IntentDelegatedSteps
   clock?: Clock
   git?: GitRunner
   /** How a provider's turns are paid on this machine (subscription plan vs
@@ -841,8 +850,12 @@ export function createFlowPorts(deps: IntentBindingDeps): IntentPorts {
           kind: 'flow-boundary', flowId, event, reason, branch, at,
         }, `flow-boundary:${flowId}:${event}:${reason}:${at}`)
       },
+      async postResumeHandoff({ conversationId, flowId, coreSessionId, when }) {
+        await deps.agentHost()?.postResumeHandoff?.(conversationId, { flowId, coreSessionId, when })
+      },
     },
     processes: deps.processes ?? { stop: async () => {} },
+    ...(deps.delegatedSteps ? { delegatedSteps: deps.delegatedSteps } : {}),
     effects: deps.effects,
     publication: createFlowPublication(ctx, { git: deps.git }),
     usage: {
@@ -850,6 +863,13 @@ export function createFlowPorts(deps: IntentBindingDeps): IntentPorts {
         const { byProvider, ...totals } = sumFlowInvocations(ctx.desktopDb, input)
         const providers: IntentProviderCost[] = byProvider.map((entry) => ({ ...entry, billing: 'unknown', plan: null }))
         return { ...totals, providers }
+      },
+      details: (input) => {
+        const scope = { conversationId: input.conversationId, flowId: input.flowId, from: input.from, to: input.to }
+        const { breakdown, metrics } = costBreakdown(ctx.desktopDb, scope, input.billedUsd)
+        let usage: Record<string, unknown> | undefined
+        try { usage = missionUsage(ctx.desktopDb, scope, { billedUsd: input.billedUsd, limit: 20 }) as unknown as Record<string, unknown> } catch { usage = undefined }
+        return { breakdown: breakdown as unknown as Record<string, unknown>, metrics: metrics as unknown as Record<string, unknown>, ...(usage ? { usage } : {}) }
       },
       async billing(provider) {
         try { return (await deps.providerBilling?.(provider)) ?? { billing: 'unknown', plan: null } } catch { return { billing: 'unknown', plan: null } }
@@ -973,10 +993,28 @@ function toFlowTurn(session: IntentSession | null, service?: Partial<Pick<Intent
  */
 export function createFlowTurnContext(deps: {
   conversationProject: (conversationId: string) => string | null
-  flowServiceFor: (projectId: string) => Pick<IntentService, 'getByConversation'> & Partial<Pick<IntentService, 'briefingDelivered' | 'renewSession' | 'worktreesOf'>> | null
+  flowServiceFor: (projectId: string) => Pick<IntentService, 'getByConversation'> & Partial<Pick<IntentService, 'briefingDelivered' | 'renewSession' | 'worktreesOf' | 'diffSummary'>> | null
   /** Core capability gate (flowSessions + deriveChange); absent ⇒ never offerable. */
   availability?: () => Promise<{ available: boolean }>
+  /**
+   * Prepare the Intent's directories right before its turn: the session helper
+   * agents, the handoff note and the interactive run mark (composition: agent
+   * roles + agent policy). Best effort; never blocks the turn.
+   */
+  prepareTurn?: (input: { conversationId: string; projectId: string; turn: IntentTurn }) => void
+  /** The Intent's open delegated steps (composition: the project's delegation use cases); a handoff names them. */
+  delegatedSteps?: (projectId: string, flowId: string) => Array<{ ref: string; step: string; state: string }>
+  /** The Intent spec's unanswered open questions (composition: `intentOpenQuestions`); a handoff lists them. */
+  openQuestions?: (projectId: string, flowId: string) => string[]
 }): IntentTurnContext {
+  const prepared = (conversationId: string, projectId: string, turn: IntentTurn | null): IntentTurn | null => {
+    if (turn && deps.prepareTurn) {
+      try { deps.prepareTurn({ conversationId, projectId, turn }) } catch (error) {
+        console.warn(`[flow] could not prepare the Intent turn of ${conversationId}: ${(error as Error).message}`)
+      }
+    }
+    return turn
+  }
   return {
     async offerable(conversationId) {
       const projectId = deps.conversationProject(conversationId)
@@ -991,19 +1029,66 @@ export function createFlowTurnContext(deps: {
       const projectId = deps.conversationProject(conversationId)
       if (!projectId) return null
       const service = deps.flowServiceFor(projectId)
-      return toFlowTurn(service?.getByConversation(conversationId) ?? null, service)
+      return prepared(conversationId, projectId, toFlowTurn(service?.getByConversation(conversationId) ?? null, service))
     },
     async renewSession(conversationId, flowId) {
       const projectId = deps.conversationProject(conversationId)
       const service = projectId ? deps.flowServiceFor(projectId) : null
       if (!service?.renewSession) return null
-      return toFlowTurn(await service.renewSession(flowId), service)
+      return prepared(conversationId, projectId!, toFlowTurn(await service.renewSession(flowId), service))
     },
     async briefingDelivered(conversationId, flowId) {
       const projectId = deps.conversationProject(conversationId)
       if (!projectId) return
       await deps.flowServiceFor(projectId)?.briefingDelivered?.(flowId)
     },
+    // Session renewal at a step boundary: the agent's handoff note and what the Intent changed (every repository).
+    async handoff(conversationId, flowId) {
+      const projectId = deps.conversationProject(conversationId)
+      const service = projectId ? deps.flowServiceFor(projectId) : null
+      const session = service?.getByConversation(conversationId) ?? null
+      if (!service || !session || session.id !== flowId || !session.worktreePath) return null
+      let note: string | null = null
+      try {
+        const file = path.join(session.worktreePath, GENERATED_HANDOFF_PATH)
+        const stat = fs.statSync(file)
+        if (stat.isFile() && stat.size <= HANDOFF_NOTE_MAX_BYTES) note = fs.readFileSync(file, 'utf8')
+      } catch { /* no note yet */ }
+      const diff = service.diffSummary ? await service.diffSummary(flowId).catch(() => null) : null
+      let delegatedSteps: Array<{ ref: string; step: string; state: string }> = []
+      try { delegatedSteps = deps.delegatedSteps?.(projectId!, flowId) ?? [] } catch { delegatedSteps = [] }
+      let openQuestions: string[] = []
+      try { openQuestions = deps.openQuestions?.(projectId!, flowId) ?? [] } catch { openQuestions = [] }
+      return {
+        note,
+        branch: diff?.branch ?? session.branch ?? null,
+        baseSha: diff?.baseSha ?? session.baseSha ?? null,
+        files: (diff?.files ?? []).map((file) => ({ path: file.path, status: file.status, additions: file.additions, deletions: file.deletions })),
+        totals: diff?.totals ?? { files: 0, additions: 0, deletions: 0 },
+        ...(delegatedSteps.length ? { delegatedSteps } : {}),
+        ...(openQuestions.length ? { openQuestions } : {}),
+      }
+    },
+  }
+}
+
+/** A handoff note larger than this is not read (the agent keeps it short). */
+const HANDOFF_NOTE_MAX_BYTES = 256 * 1024
+
+/**
+ * The open questions of an Intent's spec nobody answered yet (its intent
+ * artifact), for a session handoff. Empty when the Intent, its spec or its
+ * intent is unknown. Never throws.
+ */
+export function intentOpenQuestions(ctx: Pick<ProjectContext, 'project'> & { flow?: Pick<IntentService, 'getFlow'> | null } | null | undefined, flowId: string): string[] {
+  try {
+    const ticketId = ctx?.flow?.getFlow(flowId).ticketId ?? null
+    if (!ctx || ticketId === null) return []
+    const ticket = readStore(ticketStorePathForProject(ctx.project)).tickets[String(ticketId)]
+    const intent = normalizeSpecIntent(ticket?.intent)
+    return intent ? intent.openQuestions.filter((item) => !item.answer).map((item) => item.question).filter((question) => question.trim()) : []
+  } catch {
+    return []
   }
 }
 
@@ -1021,8 +1106,14 @@ const TEXT_CAP = 64 * 1024
  * agent reply and the recorded decisions. Message times (SQLite) and Intent times
  * (ISO) are compared as instants, never as strings.
  */
-function flowTranscript(desktopDb: ProjectContext['desktopDb'], input: { conversationId: string; from: string; to: string | null }): IntentTranscriptMessage[] {
-  return listAgentMessages(desktopDb, input.conversationId)
+/**
+ * `live`: what the agent has written so far in a turn that is still running. A reply is stored only
+ * when its turn ends, so a reader that runs INSIDE the turn (the pre-hand-off the agent itself starts)
+ * would otherwise miss the decisions the agent just stated; the hand-off, after the turn, then counted
+ * more decisions than the spec recorded and derived it again.
+ */
+function flowTranscript(desktopDb: ProjectContext['desktopDb'], input: { conversationId: string; from: string; to: string | null; live?: string | null }): IntentTranscriptMessage[] {
+  const stored: IntentTranscriptMessage[] = listAgentMessages(desktopDb, input.conversationId)
     .filter((message) => inFlowWindow(message.created_at, input.from, input.to))
     .map((message) => ({
       role: message.role,
@@ -1030,9 +1121,11 @@ function flowTranscript(desktopDb: ProjectContext['desktopDb'], input: { convers
       at: message.created_at,
       ...(message.context_refs.some((ref) => ref.kind === FAILURE_BRIEFING_REF_KIND) ? { automated: true } : {}),
     }))
+  const live = input.live?.trim()
+  return live ? [...stored, { role: 'assistant', content: live, at: new Date().toISOString() }] : stored
 }
 
-export function flowConversationSummary(desktopDb: ProjectContext['desktopDb'], input: { conversationId: string; idea: string | null; from: string; to: string | null; intent?: string | null }): string {
+export function flowConversationSummary(desktopDb: ProjectContext['desktopDb'], input: { conversationId: string; idea: string | null; from: string; to: string | null; intent?: string | null; live?: string | null }): string {
   return buildFlowSummary({ idea: input.idea, messages: flowTranscript(desktopDb, input), intent: input.intent ?? null })
 }
 
@@ -1041,7 +1134,7 @@ export function flowConversationSummary(desktopDb: ProjectContext['desktopDb'], 
  * constraints and what the person asked for and decided in the Intent
  * conversation, with provenance ('' when nothing was recorded).
  */
-export function flowAcceptedScope(desktopDb: ProjectContext['desktopDb'], input: { conversationId: string; from: string; to: string | null; constraints?: readonly string[] }): string {
+export function flowAcceptedScope(desktopDb: ProjectContext['desktopDb'], input: { conversationId: string; from: string; to: string | null; constraints?: readonly string[]; live?: string | null }): string {
   return buildAcceptedScope({ constraints: input.constraints ?? [], messages: flowTranscript(desktopDb, input) })
 }
 

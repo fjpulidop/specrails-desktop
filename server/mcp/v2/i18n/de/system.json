@@ -3,7 +3,10 @@
   "summary.health_issues": "Specrails {{version}}: {{count}} Dinge erfordern Aufmerksamkeit: {{issues}}.",
   "issue.crashes": "{{count}} unerklärte Server-Neustarts",
   "issue.stalls": "{{count}} Event-Loop-Hänger (längster {{ms}} ms)",
+  "issue.event_loop": "der Server reagierte in der letzten Stunde {{seconds}} s lang nicht (p99-Latenz {{p99}} ms)",
   "issue.core_update": "Core {{version}} ist verfügbar",
+  "issue.core_needs_desktop": "Core {{version}} benötigt ein neueres Specrails Desktop",
+  "issue.core_auto_failed": "Automatisches Core-Update fehlgeschlagen: {{error}}",
   "issue.desktop_update": "Desktop {{version}} ist verfügbar",
   "issue.resume_offers": "{{count}} unterbrochene Turns zum Fortsetzen",
   "issue.interrupted_runs": "{{count}} durch den Neustart pausierte Läufe",
@@ -72,5 +75,13 @@
   "summary.browser_navigate": "Browser-Sitzung {{id}} auf {{url}}.",
   "issue.session_hosts": "Agenten-Sitzungshost ausgefallen: {{scopes}}",
   "summary.session_host_retry": "Sitzungshost {{scope}}: {{status}}.",
-  "summary.session_hosts": "{{count}} Agenten-Sitzungshost(s), {{down}} ausgefallen."
+  "summary.session_hosts": "{{count}} Agenten-Sitzungshost(s), {{down}} ausgefallen.",
+  "confirm.slots_release_force": "Gibt Slot {{slot}} von {{class}} frei, gehalten von PID {{pid}} ({{label}}); sein Befehl läuft ohne den Slot weiter.",
+  "confirm.slots_release_stale": "Entfernt {{count}} Slot-Inhaber und Wartende, deren Prozess nicht mehr existiert.",
+  "summary.slots": "{{count}} Ausführungsslot-Klasse(n): {{held}} belegt, {{waiting}} wartend.",
+  "summary.slots_unavailable": "Ausführungsslots sind aus: der installierte Core unterstützt sie nicht.",
+  "summary.slots_release_force": "Slot {{slot}} von {{class}} freigegeben.",
+  "summary.slots_release_stale": "{{count}} veraltete Slot-Einträge entfernt.",
+  "summary.environment_provider": "{{provider}}: {{servers}} MCP-Server, {{skills}} Skill(s), {{hooks}} Hook(s) ({{sessions}}).",
+  "summary.environment_none": "Keine Claude-Code- oder Codex-Konfiguration auf diesem Rechner."
 }

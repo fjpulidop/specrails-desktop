@@ -17,7 +17,7 @@ if (args[0] === 'login' && args[1] === 'status') { console.log('Logged in using 
 // switched to Codex with an effort fails "effort … is not confirmed for codex-cli" (seen live in S4).
 if (args[0] === 'debug' && args[1] === 'models') {
   const levels = ['low', 'medium', 'high', 'xhigh', 'max', 'ultra']
-  const slugs = ['gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6.2-astra', 'gpt-6-sol', 'gpt-6-luna', 'gpt-6.1-sol', 'gpt-6-astra', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna']
+  const slugs = ['gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6.3-astra', 'gpt-6-sol', 'gpt-6-luna', 'gpt-6.1-sol', 'gpt-6-astra', 'gpt-6.2-astra', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna']
   console.log(JSON.stringify({ models: slugs.map(slug => ({ slug, supported_reasoning_levels: levels.map(effort => ({ effort })) })) }))
   process.exit(0)
 }

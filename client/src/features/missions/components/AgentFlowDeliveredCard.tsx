@@ -171,7 +171,7 @@ export interface CostView {
 
 /**
  * What the card says the Intent cost. Turns paid by a subscription plan
- * (Claude Pro/Max, ChatGPT Plus/Pro) cost nothing per turn: they never enter
+ * (Claude Pro/Max/Ultra, ChatGPT Plus/Pro) cost nothing per turn: they never enter
  * the amount, and their API-price equivalent is shown apart — approximate when
  * part of it is our estimate. Older rows (no split) keep the billed sum.
  */

@@ -36,7 +36,9 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/AgentRailLaunchCard.tsx](components/AgentRailLaunchCard.tsx)
 - [components/AgentRunStrip.tsx](components/AgentRunStrip.tsx)
 - [components/AgentToolbarSelector.tsx](components/AgentToolbarSelector.tsx)
+- [components/AgentUsagePill.tsx](components/AgentUsagePill.tsx)
 - [components/AgentWorkspaceSidebar.tsx](components/AgentWorkspaceSidebar.tsx)
+- [components/CostBreakdownDetails.tsx](components/CostBreakdownDetails.tsx)
 - [components/MissionConversationMenu.tsx](components/MissionConversationMenu.tsx)
 - [components/MissionModeBadge.tsx](components/MissionModeBadge.tsx)
 - [components/MissionOpenRequests.tsx](components/MissionOpenRequests.tsx)
@@ -64,8 +66,10 @@ load every UI component. Changes to this surface require updating the boundary m
 - [lib/agent-api.ts](lib/agent-api.ts)
 - [lib/agent-refs.ts](lib/agent-refs.ts)
 - [lib/device-windows.ts](lib/device-windows.ts)
+- [lib/mission-cost.ts](lib/mission-cost.ts)
 - [lib/mission-run-state.ts](lib/mission-run-state.ts)
 - [lib/mission-search.ts](lib/mission-search.ts)
+- [lib/mission-usage.ts](lib/mission-usage.ts)
 - [lib/mission-windows.ts](lib/mission-windows.ts)
 - [lib/mobile-signing.ts](lib/mobile-signing.ts)
 - [lib/workspace-mission.ts](lib/workspace-mission.ts)
@@ -189,8 +193,18 @@ arrives, the view offers a "New messages" pill that returns to the bottom; a
 mission that opened at the bottom keeps landing there through late layout.
 
 The composer editor has a stable accessible name (`composer.ariaLabel`; the
-placeholder is visual only and follows the state: no provider › interrupt ›
-queue › extension mode › reply in a mission › new-mission invitation). The
+placeholder is visual only and follows the state: no provider › steer ›
+queue › extension mode › reply in a mission › new-mission invitation). A turn
+the agent runs on its own (MissionSessions `backgroundTurn`) makes the composer
+busy like a Desktop turn (queue placeholder, Stop). In Intent a busy send steers
+into the running turn (it reads it at its next step, nothing is cut); the small
+Zap button beside Send is the explicit, secondary Interrupt. A pick of the same
+option twice within 10 s is one answer, and a send the server reports as a
+repeat (`duplicateOf`) leaves no second bubble or chip. Delivery heals and
+automatic continuations (`mission-healed`, `mission-auto-continue` rows) render
+as one quiet expandable line ([`AgentMissionHealthLine`](components/AgentMissionHealthLine.tsx))
+and never mark the mission unread; the per-mission autonomy settings live in the
+header ⋮ menu ▸ Advanced ([`MissionAutonomyPanel`](components/MissionAutonomyPanel.tsx)). The
 `@ # /` palette is the editor's listbox (`aria-controls`,
 `aria-activedescendant`) and, like the `+` menu, flips below its anchor when
 there is less than 240px above it (`useComposerPopoverPlacement`). The `+` menu
@@ -202,6 +216,13 @@ second ⇧⇥ while it is pending skips back to Observe. Alt+1…9 picks the new
 message's suggested reply while the box is empty. On-accent glyphs use
 `text-background` (`text-destructive-foreground` on Stop) so they read in every
 theme.
+
+An Intent session renewed at a plan-step boundary leaves a `session-handoff`
+row: one quiet "Continued in a fresh session" line
+([`AgentSessionHandoffLine`](components/AgentSessionHandoffLine.tsx)) that
+expands to the handoff the new session started from, never an unread mark.
+A paused Intent's handoff (reason `pause` / `resume`, setting `resumeWith`)
+reads "Handoff saved for when the Intent resumes" instead.
 
 ## Live turn state and rendering performance
 
@@ -265,10 +286,24 @@ A streamed token must never re-render anything but the text it extends. The rule
   scroll offset); a revalidation keeps the optimistic `local-u-` / `err-` rows the
   server has not echoed (`retainOptimisticRows`) and drops them once the persisted copy
   arrives. `lib/auth.ts` read-sharing is invalidated on every WS event.
+- **Very long missions are virtualised.** Past `VIRTUALIZE_AFTER_ROWS` (250) rows the
+  settled transcript renders through
+  [`MissionVirtualTranscript`](components/MissionVirtualTranscript.tsx)
+  (`@tanstack/react-virtual`): only rows near the viewport mount, each is measured as it
+  mounts (cards, markdown, images), a row growing above the viewport keeps the reading
+  position, and the list stays pinned to the bottom while the person is there. The same
+  `renderRow` draws both lists; silent bookkeeping rows take no slot. Once a mission
+  crosses the line it stays virtualised for that view (no windowing/backfill there), and
+  the log gets `aria-live="off"` (rows mounting on scroll are not news; the polite status
+  still says the turn boundaries). Shorter missions keep the windowed first paint and
+  `content-visibility`. Limits: the browser's find-in-page and a text selection only see
+  mounted rows; a card focus that targets an unmounted row does nothing.
+  Measured with the synthetic 5 000-row fixture
+  ([`transcript-virtualization.perf.test.tsx`](components/__tests__/transcript-virtualization.perf.test.tsx)):
+  12 rows mounted instead of 5 000, 6 markdown parses on open instead of 2 500, settled in
+  ~1.5–2.6 s instead of ~42 s, longest main-thread block ~0.4–0.7 s instead of ~34 s.
 - **Not adopted, on measurement:** a Web Worker for markdown (parse is ~20 % of a
-  streaming frame after chunking; AST transfer would cost more than it saves) and list
-  virtualisation of the transcript (rows are heterogeneous cards with sub-agent
-  anchors; windowing + `content-visibility` covers the open cost) and keeping the
+  streaming frame after chunking; AST transfer would cost more than it saves) and keeping the
   mission surface mounted behind `<Activity>` while the Board shows (measured slower on
   both switches: the hidden tree still renders). Revisit if a profile shows parse or
   layout dominating again.
@@ -437,19 +472,109 @@ disabled fieldsets. Inherited proposals and deliveries never join the new
 mission's active run strip, and inherited option shortcuts cannot send replies.
 Uploaded files and text drafts from the original composer are never adopted.
 
+## Tool activity in the transcript
+
+The turn in flight shows its tool calls as compact rows above the streamed text
+([`AgentToolCalls`](components/AgentToolCalls.tsx), model in
+[`lib/tool-activity.ts`](lib/tool-activity.ts)): status (the run-state glyph with its
+name), the tool's name (`MCP` tag for MCP tools), its short arguments (the file, the
+command, the pattern, `action ref`), and the duration (live while it runs, from the
+`agent_tool_result` timestamp once done). A finished call shows its result's first line
+(`⎿ …`), like a terminal. The row toggles the whole input (pretty JSON) and output. File
+edits (Edit, MultiEdit, Write, `apply_patch`, Codex file changes) show an inline unified
+diff with word marks inside rewritten lines, folded past `DIFF_COLLAPSED_LINES` (12)
+lines; the whole input comes from `agent_tool.detail` (the server's bounded, parseable
+JSON; the preview alone is cut at 200–1000 characters). Past `LIVE_VISIBLE_CALLS` (8)
+calls the older ones fold into "N earlier tool calls". The activity chip and the run log
+modal are unchanged.
+
+When the turn settles (`agent_done`), its calls are anchored to the reply in the live
+store (`anchorTools`, at most `MAX_SETTLED_TURNS` replies) and the reply shows one quiet
+line above it ("Used 7 tools · edited 2 files +12 −3 · 34s") that opens the rows. A
+steered segment keeps the calls that led to it. Anchors are this session's: a reloaded
+mission shows its replies without them (tool calls are not persisted per message).
+Sub-agent activity renders its tool events through the same rows (started and completed
+events paired by tool-use id).
+
+## Keyboard, slash commands and mentions
+
+The composer answers like a terminal agent's prompt; the chords live in
+[`lib/composer-keys.ts`](lib/composer-keys.ts) and the cheatsheet lists them
+(Missions):
+
+- **Enter** sends, **⇧↵** adds a line, **⌘↵ / Ctrl+Enter** sends even with a menu open.
+- **Esc** interrupts the running turn with a short Undo toast (`INTERRUPT_GRACE_MS`,
+  1.5 s); a second Esc stops it at once. The stop is the Stop button's (`abort`) of the
+  mission Esc was pressed in. Esc first closes the palette, the queue edit or a command
+  panel.
+- **↑** with the caret at the start edits the last queued message (unchanged).
+- **⌘K / Ctrl+K** anywhere in the focused Mission-mode pane focuses its composer
+  (`focusShortcut`, the inline dock only); pressed in the composer, a dialog, a terminal or
+  a code editor it keeps its meaning, so ⌘K twice opens the command palette.
+
+Slash commands ([`lib/slash-commands.ts`](lib/slash-commands.ts)) run an existing
+capability instead of becoming a message; each has an MCP v2 twin. Typing `/` at the
+start of the draft lists them first in the `/` palette (name prefix, then contains);
+`/model ` and `/effort ` complete the mission's models and levels in the palette.
+
+| Command | Does | MCP v2 |
+| --- | --- | --- |
+| `/model [name]` | switches the model (no name: opens the runtime picker) | `specrails_missions(update, model)` |
+| `/effort [level]` | sets the effort (no level: opens the picker) | `specrails_missions(update, effort)` |
+| `/plan` | opens the Plan pill (else "no plan yet") | `specrails_missions(get, fields:["plan"])` |
+| `/compact`, `/fresh` | "Start fresh with a summary" (`POST …/session/renew`) | `specrails_missions(renew)` |
+| `/interrupt [message]` | stops the turn now; with a message: Intent interrupt delivery, else stop then send | `specrails_missions(abort)` / `send deliveryMode:"interrupt"` |
+| `/steer message`, `/queue message` | the delivery of a busy send | `specrails_missions(send, deliveryMode)` |
+| `/cost` | prints the cost panel above the composer | `specrails_missions(cost)` |
+| `/help` | prints commands, keys and mention syntax | `specrails_system(help)` |
+
+`/help` and `/cost` print into [`ComposerCommandPanel`](components/ComposerCommandPanel.tsx)
+(never a message, Esc or × closes it). Anything else starting with `/` (a provider's own
+command, the `/` actions' text, a path) is sent exactly as typed, and so is a known name
+with an argument it does not take (`/plan now`).
+
+`@` mentions keep inserting the existing `contextRefs` chips. `@spec:`, `@run:` (jobs and
+traces) and `@file:` narrow the palette to one kind (Spanish also reads `@ejecución:` and
+`@archivo:`, the words its glossary uses); local items match letters in order
+after the direct matches ([`lib/fuzzy-match.ts`](lib/fuzzy-match.ts); IDs and `#` traces
+stay exact). `@file` asks the mission's own search (`GET /api/agent/conversations/:id/files`,
+fuzzy, the Intent worktrees while one is active, else the project's repositories) and
+falls back to the code explorer's project discovery for a new mission or an older server.
+
+## Usage by agent
+
+The composer's usage pill ([`AgentUsagePill`](components/AgentUsagePill.tsx))
+replaces the old context ring: Specrails works through sub-agents, so the main
+agent's window alone said little about what a mission spent. The pill shows the
+tokens the agents processed (fresh input + cache writes + output), or the cost
+when a provider bills per token, with a bar of who processed them; it turns
+amber / red when the conversation of the agent at work passes 75% / 90% of its window. Its panel lists the
+main agent, each Intent's agent, every running sub-agent with its own memory
+bar, the top others ("Show all" reads every one), what the provider never
+itemized (Claude does not report each sub-agent's output) and what the view
+could not cover. Two lines say what each figure measures, because they are
+different things: the list is new work over the whole mission (cache re-reads
+not counted), the foot is the size of the conversation now. That size belongs
+to the agent at work (an Intent's while one runs, `mainContextAgent`), so the
+foot names it and every other agent keeps its own in its row. Data: the server's `missionUsage`
+([`lib/mission-usage.ts`](lib/mission-usage.ts)), pushed as `agent_usage` and
+read once when a mission opens before any push. The Intent strip's cost
+details show the same list ([`AgentUsageList`](components/AgentUsagePill.tsx)).
+
 ## Start fresh with a summary
 
-The composer's context ring ([`AgentContextUsageRing`](components/AgentContextUsageRing.tsx))
-offers **Start fresh with a summary** in its popover once a snapshot exists,
-as the primary button from 75%. A snapshot without a reported window (or right
-after a compaction) shows a neutral, empty ring whose popover says what is
-unknown and still offers the action. It asks for confirmation inline, shows a running
-state, explains known refusals (`MISSION_BUSY`, `MISSION_IN_INTENT`, …) in the
-person's language and shows provider errors as sent, with Try again. It is
-disabled while a turn runs and while an extension mode (Intent) owns the session.
-The ring holds that state, so closing the popover mid-renewal keeps it. The
-server's `session-summary` row arrives as `agent_system_row` (never an unread
-mark) and renders as [`AgentSessionSummaryCard`](components/AgentSessionSummaryCard.tsx):
-a collapsed "Session renewed · summary" event line that expands to the summary
-the new session knows. The cleared snapshot hides the ring until the new
+The usage pill offers **Start fresh with a summary**
+([`AgentSessionRenewAction`](components/AgentSessionRenewAction.tsx)) at the
+foot of its panel, under the main agent's memory, as the primary button from
+75%. A snapshot without a reported window (or right after a compaction) says
+what is unknown and still offers the action. It asks for confirmation inline,
+shows a running state, explains known refusals (`MISSION_BUSY`,
+`MISSION_IN_INTENT`, …) in the person's language and shows provider errors as
+sent, with Try again. It is disabled while a turn runs and while an extension
+mode (Intent) owns the session. The pill holds that state, so closing the
+popover mid-renewal keeps it. The server's `session-summary` row arrives as
+`agent_system_row` (never an unread mark) and renders as
+[`AgentSessionSummaryCard`](components/AgentSessionSummaryCard.tsx): a
+collapsed "Session renewed · summary" event line that expands to the summary
+the new session knows. The main agent's memory reads unknown until the new
 session reports its context.

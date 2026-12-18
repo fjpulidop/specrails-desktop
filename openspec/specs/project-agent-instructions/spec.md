@@ -66,7 +66,7 @@ The system SHALL expose `GET` and `PUT /:projectId/agent-instructions`, returnin
 - **THEN** the response is 500 `agent_instructions_write_failed` and no event is broadcast
 
 ### Requirement: Mission turns apply the instructions
-The system SHALL apply the effective instructions on every mission turn, reading them per turn so a set, edit or clear applies on the next turn of an existing mission without a restart, for Claude and for Codex, Gemini and Kimi (including resident Core sessions, whose system prompt is updated in place). The turn MUST NOT be submitted until Core reports that the requested prompt was applied. They MUST NOT relax the core rules (permission ladder, confirmations, spec gate).
+The system SHALL apply the effective instructions on every mission turn, reading them per turn so a set, edit or clear applies on the next turn of an existing mission without a restart, for Claude and for Codex, Gemini and Kimi (including resident Core sessions, whose system prompt is updated in place). When Core defers the prompt update (a turn or sub-agents are running), the turn waits a short grace (2.5 s) for it to settle and is then submitted anyway; Core applies the prompt at its next idle point. User input MUST NOT be held behind a deferred update. They MUST NOT relax the core rules (permission ladder, confirmations, spec gate).
 
 #### Scenario: Edit between turns
 - **WHEN** instructions change between two turns of a mission
@@ -78,7 +78,11 @@ The system SHALL apply the effective instructions on every mission turn, reading
 
 #### Scenario: Clear while another update is pending
 - **WHEN** a clear is requested while an earlier prompt update is still deferred and the snapshot already shows the same prompt text
-- **THEN** the runner waits for Core to apply a prompt equal to the requested one before sending the turn, and an unrelated applied update does not release the wait
+- **THEN** within the grace the runner waits for Core to apply a prompt equal to the requested one (or to report the pending change `superseded` or `dropped`), an unrelated applied update does not release the wait, and after the grace the turn is sent anyway
+
+#### Scenario: Prompt deferred while sub-agents run
+- **WHEN** Core defers the update and never applies it before the grace ends
+- **THEN** the turn is sent with a logged warning and its receipt moves to received once Core journals the input
 
 #### Scenario: Stop while waiting
 - **WHEN** the person stops the turn while it waits for the prompt update

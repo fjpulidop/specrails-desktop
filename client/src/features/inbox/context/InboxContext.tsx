@@ -26,7 +26,7 @@ import { createDockBadge, type DockBadge } from '../../../lib/attention/dock-bad
 
 import { notifyError } from '../../../lib/notify-error'
 /** WS events that can change what needs the person; any of them nudges a refetch. */
-const NUDGE_TYPES = new Set(['rail.pr_state', 'rail.job_completed', 'rail.job_stopped', 'job.stuck', 'jira.outbox_changed'])
+const NUDGE_TYPES = new Set(['rail.pr_state', 'rail.job_completed', 'rail.job_stopped', 'job.stuck', 'jira.outbox_changed', 'agent_network_wait'])
 const NUDGE_DEBOUNCE_MS = 400
 const POLL_MS = 60_000
 

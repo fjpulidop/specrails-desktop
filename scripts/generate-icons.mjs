@@ -19,7 +19,7 @@
  *   src-tauri/icons/icon.ico    (Windows)
  *   src-tauri/icons/icon.png    (Linux)
  *   src-tauri/icons/dev/*       (development build, from icon-dev.svg: the
- *                                same icon with an amber DEV band, used by
+ *                                same icon with a red STAGING band, used by
  *                                `npm run dev:desktop`)
  */
 

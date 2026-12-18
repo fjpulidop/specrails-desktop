@@ -31,6 +31,7 @@ import { isOpenFlow, type IntentSession } from '../lib/intent-api'
 import { FLOW_OFFER_MODES, parseFlowOffer, type IntentMode } from '../lib/intent-offer'
 import { IntentEntryCard, focusFlowBarWhenShown } from './IntentEntryCard'
 import { announceFlow } from './IntentDock'
+import { useInterfaceLevel } from '../../../context/InterfaceLevelContext'
 
 export function IntentOfferCard({ payload, index, messageId, conversationId, projectId, intents, isStreaming, onSend }: MissionFenceCardProps) {
   const { t } = useTranslation('agent')
@@ -51,6 +52,10 @@ export function IntentOfferCard({ payload, index, messageId, conversationId, pro
     returnFocus.current = false
     exploreButton.current?.focus({ preventScroll: true })
   }, [view])
+  // The agent offered an Intent: from now on it is part of this person's interface.
+  const { reveal } = useInterfaceLevel()
+  const offered = !!offer
+  useEffect(() => { if (offered) reveal('intent') }, [offered, reveal])
 
   if (!offer) return null
   const decided = messageId ? intentFor(local, messageId, intents, index, 'flow-offer') : null

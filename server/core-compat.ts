@@ -10,8 +10,28 @@ import { binaryOnPathAsync, runProbeCommand, WHICH_TIMEOUT_MS } from './binary-p
 // Windows has no `which`; probe PATH via `where` instead.
 const WHICH_CMD = process.platform === 'win32' ? 'where' : 'which'
 
-/** Paired development target; older supported contracts (5.1) remain compatible. */
-export const EXPECTED_CORE_CONTRACT_SCHEMA_VERSION = '5.22'
+/**
+ * Paired development target; older supported contracts (5.1) remain compatible.
+ * 5.23 (additive): `session.updated` terminal outcomes `superseded` / `dropped`,
+ * the `sessionBackgroundLimits` capability (`limitGraceMs`, `backgroundBudgetUsd`)
+ * and the `limit` object on `limit` retirements. A 5.22 Core keeps working.
+ * 5.24 (additive): the `sessionFreshProvider` capability
+ * (`session.update { providerSession: 'fresh' }`, used by session renewal only
+ * when the host advertises it). A 5.23 Core keeps working: renewal then closes
+ * the session and opens a new one, as before.
+ * 5.25 (additive): `turn.completed.failure` ({kind: 'provider_unavailable',
+ * network}) and an unreachable provider API classified provider_unavailable. A
+ * 5.24 Core keeps working: Desktop reads the CLI's words with the same rule
+ * (server/provider-outage.ts).
+ * 5.26 (additive): consumption by agent — `turn.completed.usage.allAgents`
+ * (every request of the provider process in the turn) and
+ * `subagent.usage.consumed` / `.context` (a sub-agent's own tokens by kind and
+ * its context window), in one token meaning for every provider. A 5.25 Core
+ * keeps working: the usage panel then shows what the older events carry (main
+ * turns, a Codex sub-agent's thread totals, delegated billing) and no
+ * not-itemized remainder.
+ */
+export const EXPECTED_CORE_CONTRACT_SCHEMA_VERSION = '5.26'
 
 // These must mirror KNOWN_VERBS in cli/specrails-desktop.ts
 const DESKTOP_KNOWN_COMMANDS = new Set([

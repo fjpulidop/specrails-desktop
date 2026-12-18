@@ -11,7 +11,9 @@ export interface PhaseDefinition {
 
 import type { ProjectRow } from './desktop-db'
 import type { AttentionPrefs } from './modules/inbox/attention-prefs'
+import type { DisclosureBroadcast } from './modules/disclosure'
 import type { RunQuestion } from './shared/run-question'
+import type { MissionUsage } from './modules/accounting/runtime/mission-usage'
 export type { ProjectRow }
 
 // ─── ProposalRow re-export ────────────────────────────────────────────────────
@@ -1431,6 +1433,8 @@ export type WsMessage =
   | ChatCommandProposalMessage | ChatTitleUpdateMessage
   | SpecDraftUpdateMessage
   | DesktopProjectsMessage | DesktopProjectAddedMessage | DesktopProjectRemovedMessage | DesktopProjectRecoveredMessage | DesktopAttentionPrefsMessage
+  /** The interface level or its first-use flags changed (Settings, MCP, a first use); every window re-reads it. */
+  | DisclosureBroadcast
   | SetupLogMessage | SetupCheckpointMessage | SetupChatMessage
   | SetupInstallDoneMessage | SetupCompleteMessage | SetupErrorMessage
   | SetupTurnDoneMessage
@@ -1462,11 +1466,12 @@ export type WsMessage =
   | FileSummaryUpdatedMessage | FileSummaryFailedMessage | FileSummarySkippedMessage
   | FileStoryUpdatedMessage
   | MobilePairRequestedMessage | MobileDevicePairedMessage
-  | MobileDeviceRevokedMessage | MobileDeviceUpdatedMessage | MobileGatewayStateMessage
+  | MobileDeviceRevokedMessage | MobileDeviceUpdatedMessage | MobileGatewayStateMessage | MobilePairCodeMessage
   | JiraSyncedMessage | JiraSyncErrorMessage | JiraAuthExpiredMessage
   | JiraOutboxChangedMessage | JiraDegradedMessage
   | AgentStreamMessage | AgentPartialMessage | AgentDoneMessage | AgentErrorMessage | AgentToolMessage | AgentToolResultMessage
-  | AgentTitleMessage | AgentFavoriteMessage | AgentLiveMessage | AgentMessageUpdatedMessage | AgentContextUsageMessage | AgentLimitContinueMessage
+  | AgentSessionRenewalMessage
+  | AgentTitleMessage | AgentFavoriteMessage | AgentLiveMessage | AgentMessageUpdatedMessage | AgentContextUsageMessage | AgentUsageMessage | AgentLimitContinueMessage | AgentNetworkWaitMessage | AgentAutonomyMessage
   | { type: 'agent_conversation_created'; conversationId: string; openOnArrival?: boolean; timestamp: string }
   | AgentQueuedMessage | AgentDequeuedMessage | AgentQueueClearedMessage | AgentSteeredMessage | AgentInputReceiptMessage
   | AgentQueueEditedMessage | AgentQueueRemovedMessage
@@ -1670,6 +1675,72 @@ export interface AgentLimitContinueMessage {
   timestamp: string
 }
 
+/**
+ * A mission waits for its provider's network, or stopped waiting (`wait` null):
+ * mission-network-wait.ts. `wait` is the same view as the mission route's
+ * `supervisor.networkWait`.
+ */
+export interface AgentNetworkWaitMessage {
+  type: 'agent_network_wait'
+  conversationId: string
+  /** The project the mission is pinned to (the inbox lists its wait when it needs the person). */
+  projectId: string | null
+  wait: {
+    key: string
+    since: string
+    deadline: string
+    provider: string
+    reason: string
+    mode: 'auto' | 'retry_once' | 'manual'
+    paused: boolean
+    nextProbeAt: string | null
+    probes: number
+    resumes: number
+    queued: number
+  } | null
+  timestamp: string
+}
+
+/** A mission's autonomy settings changed (mission-autonomy.ts): `autonomy` is the new view. */
+export interface AgentAutonomyMessage {
+  type: 'agent_autonomy'
+  conversationId: string
+  autonomy: {
+    settings: { autoContinue: boolean; maxAutoContinuesPerDay: number; backgroundMaxHours: number }
+    overrides: Record<string, unknown>
+    defaults: { autoContinue: boolean; maxAutoContinuesPerDay: number; backgroundMaxHours: number }
+    continues: string[]
+    applies: boolean
+  }
+  timestamp: string
+}
+
+/**
+ * Automatic session renewal (server/modules/missions/runtime/session-renewal.ts): a renewal of
+ * the conversation's agent session was requested and waits on live work (`pending`, with
+ * `waitsOn`), dropped (`cancelled`), started (`renewing`), done (`renewed`: `fromSession` →
+ * `toSession`, the `session-handoff` row is `messageId`) or failed (`failed`, with `code`).
+ */
+export interface AgentSessionRenewalMessage {
+  type: 'agent_session_renewal'
+  conversationId: string
+  phase: 'pending' | 'cancelled' | 'renewing' | 'renewed' | 'failed'
+  surface?: 'intent' | 'mission'
+  coreSessionId: string
+  generation?: number
+  contextPercent?: number | null
+  reason?: string
+  waitsOn?: Array<'turn' | 'background-turn' | 'queued-input' | 'sub-agents'>
+  since?: string
+  fromSession?: string | null
+  toSession?: string | null
+  messageId?: string
+  source?: 'note' | 'summary'
+  code?: string
+  why?: string
+  timestamp: string
+}
+
 /** The mission's provider-session context snapshot changed (null = unknown / fresh session).
  *  Shape: `ContextUsageSnapshot` in server/modules/missions/runtime/mission-context-usage.ts. */
 export interface AgentContextUsageMessage {
@@ -1685,6 +1756,18 @@ export interface AgentContextUsageMessage {
     measuredAt: string
     compacted?: boolean
   } | null
+  timestamp: string
+}
+
+/**
+ * A mission's consumption by agent changed (`missionUsage` summary: totals, the
+ * main agent's window, the running sub-agents and the top others). At most one
+ * per mission per second.
+ */
+export interface AgentUsageMessage {
+  type: 'agent_usage'
+  conversationId: string
+  usage: MissionUsage
   timestamp: string
 }
 
@@ -1722,6 +1805,12 @@ export interface AgentToolMessage {
   tool: string
   /** Bounded JSON preview of the tool input (adapter `inputPreview`). */
   input?: string
+  /** The whole input as JSON (≤ 48 000 chars, long strings clipped so it stays
+   *  parseable) when it is longer than `input`: the transcript's expanded tool
+   *  row and file-edit diff. Absent from older servers and for small inputs. */
+  detail?: string
+  /** `detail` had long string fields clipped. */
+  detailTruncated?: boolean
   /** Provider tool-call id — correlates a later agent_tool_result. */
   toolId?: string
   timestamp: string
@@ -2211,6 +2300,13 @@ export interface MobileGatewayStateMessage {
   type: 'mobile.gateway_state'
   running: boolean
   port: number
+  timestamp: string
+}
+
+/** The pairing by code moved on (Settings ▸ Mobile shows the code, then who asks to pair). */
+export interface MobilePairCodeMessage {
+  type: 'mobile.pair_code'
+  state: import('./mobile/mobile-pair-code').PairCodeState
   timestamp: string
 }
 

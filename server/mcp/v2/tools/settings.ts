@@ -9,10 +9,14 @@ import { shortHash } from '../core/canonical'
 import { CONFIRM_ABOVE_USD_KEY, CONFIRM_IN_CLIENT_KEY, readConfirmInClient, readConfirmThreshold } from '../core/confirm'
 import { CHOICES_IN_CLIENT_KEY, readChoicesInClient } from '../core/choices'
 import { MCP_V2_KEY, isMcpV2Enabled } from '../flag'
+import { CONCEPT_HINTS, DISCLOSURE_CONCEPTS } from '../../../modules/disclosure'
 import { ATTENTION_CATEGORIES, defaultAttentionPrefs } from '../../../modules/inbox/attention-prefs'
 import { TERMINAL_DEFAULTS, TERMINAL_SETTINGS_KEYS } from '../../../modules/terminals/runtime/terminal-settings'
 import { defaultBootScope } from '../../../modules/conversations/runtime/context-scope'
 import { AGENT_INSTRUCTIONS_MAX, AgentInstructionsValidationError, normalizeAgentInstructions } from '../../../modules/agent-instructions'
+import { SESSION_RENEWAL_DEFAULTS, parseSessionRenewalSetting, resolveSessionRenewal } from '../../../shared/session-renewal-settings'
+import { HEAVY_SLOT_PRESET, parseExecutionSlotsSetting } from '../../../modules/execution-slots'
+import { delegationSettingsSources, readDelegationSettings, writeDelegationSettings } from '../../../modules/delegation'
 import type { ConfirmClass } from '../core/decision-state'
 import { V2ToolError, relay, result } from '../core/envelope'
 import { formatRef } from '../core/refs'
@@ -20,8 +24,8 @@ import { defineTool, type PreviewInput, type V2CallContext } from '../core/regis
 import { untrusted } from '../core/untrusted'
 import { F, optionsOf } from '../core/views'
 
-export const APP_SECTIONS = ['app', 'appearance', 'language', 'notifications', 'code', 'terminal', 'mobile', 'webhooks', 'external_mcp', 'mcp', 'connectors', 'role_prompts', 'agent_defaults', 'machine_installs'] as const
-export const PROJECT_SECTIONS = ['general', 'runtime', 'subagents', 'branch', 'env', 'budget', 'telemetry', 'rules', 'retention', 'guardrails', 'loop_roles', 'verification', 'environment_plan', 'composer', 'agent_instructions', 'agent_models'] as const
+export const APP_SECTIONS = ['app', 'appearance', 'interface', 'language', 'notifications', 'code', 'terminal', 'mobile', 'webhooks', 'external_mcp', 'mcp', 'connectors', 'role_prompts', 'agent_defaults', 'machine_installs', 'delegation', 'user_environment'] as const
+export const PROJECT_SECTIONS = ['general', 'runtime', 'subagents', 'branch', 'env', 'budget', 'telemetry', 'rules', 'retention', 'guardrails', 'loop_roles', 'verification', 'environment_plan', 'composer', 'agent_instructions', 'agent_models', 'agent_roles', 'agent_mcp', 'sessions', 'slots'] as const
 type SectionId = (typeof APP_SECTIONS)[number] | (typeof PROJECT_SECTIONS)[number]
 
 /**
@@ -97,6 +101,14 @@ const oneOf = (...allowed: string[]): Check => (v) => typeof v === 'string' && a
 const text = (max: number): Check => (v) => typeof v === 'string' && v.length <= max ? v : fail(`text up to ${max} characters`)
 const obj: Check = (v) => v && typeof v === 'object' && !Array.isArray(v) ? v : fail('an object')
 const objOrNull: Check = (v) => v === null ? null : obj(v)
+/** Automatic session renewal: the shared strict rules (null clears the override). */
+const renewalSetting: Check = (v) => {
+  try { return parseSessionRenewalSetting(v) } catch (error) { return fail(error instanceof Error ? error.message.replace(/^sessionRenewal\s*/, '') : 'mode, atPercent, atTokens, resumeWith') }
+}
+const parseRenewal = (value: unknown) => { try { return parseSessionRenewalSetting(value ?? null) } catch { return null } }
+const withoutSource = ({ source: _source, ...settings }: ReturnType<typeof resolveSessionRenewal>) => settings
+/** A list drawn from a fixed vocabulary (duplicates allowed, order free). */
+const listOf = (allowed: readonly string[]): Check => (v) => Array.isArray(v) && v.every((item) => typeof item === 'string' && allowed.includes(item)) ? v : fail(`a list of: ${allowed.join(', ')}`)
 const names: Check = (v) => Array.isArray(v) && v.every((n) => typeof n === 'string') ? v : fail('a list of variable names')
 /** "Ask before spending": the GUI's range (PATCH /mcp-admin/preferences rounds to cents). */
 const confirmUsd: Check = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1000 ? v : fail('a USD amount from 0 to 1000')
@@ -104,6 +116,11 @@ const boolsOf = (allowed: readonly string[]): Check => (v) => {
   const value = obj(v) as Values
   const bad = Object.keys(value).filter((key) => !allowed.includes(key) || typeof value[key] !== 'boolean')
   return bad.length ? fail(`an object of true/false for ${allowed.join(', ')}`) : value
+}
+
+/** Execution slot classes: the settings route's own rules, checked here first so a bad list never reports success. */
+const slotClasses: Check = (v) => {
+  try { return parseExecutionSlotsSetting(v) } catch (error) { return fail(`a list of slot classes [{name, capacity 1-16, scope project|machine, commands?, match?, maxWaitSec?}] (${(error as Error).message})`) }
 }
 
 const rec = (v: unknown): Values => v && typeof v === 'object' && !Array.isArray(v) ? v as Values : {}
@@ -123,6 +140,7 @@ const PROJECT_DEFAULTS: Values = {
   pipelineTelemetryEnabled: true, orchestratorModel: 'sonnet', prePrompt: '', freestylePrePrompt: '', integrationBranch: '', worktreeEnvPassthrough: [],
   allowSubagents: true, subagentRuntime: null, reviewerFamilySuggestionDismissed: false, reviewWipLimit: null, agentEnvMode: 'inherit',
   agentAuditRetentionDays: 30, jiraPostClarifications: false, baselineOnTouch: false, worktreeEnvFiles: false,
+  agentRoles: null, agentMcpServers: { mode: 'app' }, sessionRenewal: null, executionSlots: [],
 }
 
 function projectSettingsSection(keys: Record<string, Check>, extra: Partial<SectionDef> & { info?: (io: IO, settings: Values) => Promise<Values> } = {}): SectionDef {
@@ -355,14 +373,14 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
   },
   app: {
     scope: 'app',
-    keys: { autoContinueRuns: bool, resumeOnDailyReset: bool, keepAwake: oneOf('runs', 'always', 'off'), resumeRunsAfterRestart: bool, allowSubagents: bool, subagentRuntime: objOrNull, updateChannel: oneOf('latest', 'stable'), mobileFlowsOutsideIntent: bool, missionAgentInstructions: text(8000), agentPublicGithubRepos: bool, agentCloneRoot: text(1024) },
+    keys: { autoContinueRuns: bool, resumeOnDailyReset: bool, keepAwake: oneOf('runs', 'always', 'off'), resumeRunsAfterRestart: bool, allowSubagents: bool, subagentRuntime: objOrNull, updateChannel: oneOf('latest', 'stable'), coreAutoUpdate: bool, mobileFlowsOutsideIntent: bool, missionAgentInstructions: text(8000), agentPublicGithubRepos: bool, agentCloneRoot: text(1024) },
     async read({ ctx }) {
       const [settings, capacity, power] = await Promise.all([get(ctx, '/settings'), get(ctx, '/capacity').catch(() => ({ enabled: false }) as Values), get(ctx, '/power').catch(() => null)])
-      const values = pick(settings, ['autoContinueRuns', 'resumeOnDailyReset', 'keepAwake', 'resumeRunsAfterRestart', 'allowSubagents', 'subagentRuntime', 'updateChannel', 'mobileFlowsOutsideIntent', 'missionAgentInstructions', 'agentPublicGithubRepos', 'agentCloneRoot'])
+      const values = pick(settings, ['autoContinueRuns', 'resumeOnDailyReset', 'keepAwake', 'resumeRunsAfterRestart', 'allowSubagents', 'subagentRuntime', 'updateChannel', 'coreAutoUpdate', 'mobileFlowsOutsideIntent', 'missionAgentInstructions', 'agentPublicGithubRepos', 'agentCloneRoot'])
       const fromEnv = ENV_LIMIT_KEYS.filter((key) => process.env[key] !== undefined && process.env[key] !== '')
       return {
         values,
-        source: bySame(values, { autoContinueRuns: true, resumeOnDailyReset: true, keepAwake: 'runs', resumeRunsAfterRestart: true, allowSubagents: true, subagentRuntime: null, updateChannel: 'latest', mobileFlowsOutsideIntent: false, missionAgentInstructions: '', agentPublicGithubRepos: false, agentCloneRoot: settings.agentCloneRootDefault ?? null }, 'app'),
+        source: bySame(values, { autoContinueRuns: true, resumeOnDailyReset: true, keepAwake: 'runs', resumeRunsAfterRestart: true, allowSubagents: true, subagentRuntime: null, updateChannel: 'latest', coreAutoUpdate: true, mobileFlowsOutsideIntent: false, missionAgentInstructions: '', agentPublicGithubRepos: false, agentCloneRoot: settings.agentCloneRootDefault ?? null }, 'app'),
         info: {
           version: settings.version ?? null,
           port: settings.runningPort ?? settings.port ?? null,
@@ -390,6 +408,26 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
       return { values: { theme }, source: { theme: theme === 'system' ? 'default' : 'app' } }
     },
     async write({ ctx }, values) { await send(ctx, 'PATCH', '/theme', values) },
+  },
+  /**
+   * Progressive disclosure (Settings ▸ Appearance ▸ Interface): `level` auto (concepts appear
+   * with use) or full (everything); `revealed` the first-use flags; `hintsSeen` the
+   * "coming from Claude Code / Codex" hints already shown ([] shows them again).
+   * `info` says what the person sees now and why. UI only: never confirmed.
+   */
+  interface: {
+    scope: 'app',
+    keys: { level: oneOf('auto', 'full'), revealed: listOf(DISCLOSURE_CONCEPTS), hintsSeen: listOf(CONCEPT_HINTS) },
+    async read({ ctx }) {
+      const body = await get(ctx, '/interface?usage=1')
+      const values = { level: body.level ?? 'auto', revealed: Array.isArray(body.revealed) ? body.revealed : [], hintsSeen: Array.isArray(body.hintsSeen) ? body.hintsSeen : [] }
+      return {
+        values,
+        source: { level: body.levelSource === 'app' ? 'app' : 'default', revealed: values.revealed.length ? 'app' : 'default', hintsSeen: values.hintsSeen.length ? 'app' : 'default' },
+        info: { effective: body.effective ?? null, baseline: body.baseline ?? null, concepts: body.concepts ?? null, reasons: body.reasons ?? null, usage: body.usage ?? null },
+      }
+    },
+    async write({ ctx }, values) { await send(ctx, 'PATCH', '/interface', values) },
   },
   language: {
     scope: 'app',
@@ -561,6 +599,108 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
     risks: (v) => [...(v.worktreeEnvFiles === true ? ['env_files_on'] : []), ...(v.agentEnvMode === 'inherit' ? ['env_inherit'] : [])],
   },
   telemetry: projectSettingsSection({ pipelineTelemetryEnabled: bool, agentAuditRetentionDays: intIn(1, 3650) }),
+  // Delegated plan steps (server/modules/delegation), app-wide and zero-config: how many steps of one
+  // parent run at once (the machine and project limits still apply), the budget of a step that names
+  // none (null = the project's run cap), whether a ready step integrates by itself at a safe point, and
+  // whether an Intent session runs the hand-off checks before it calls its work ready (the pre-hand-off).
+  delegation: {
+    scope: 'app',
+    keys: { maxConcurrentSteps: intIn(1, 8), defaultBudgetUsd: (v) => v === null || (typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= 1000) ? v : fail('a USD amount above 0 and at most 1000, or null'), autoIntegrate: bool, preHandOffCheck: bool },
+    caps: ['defaultBudgetUsd'],
+    async read({ ctx }) {
+      return { values: { ...readDelegationSettings(ctx.desktopDb) }, source: delegationSettingsSources(ctx.desktopDb) }
+    },
+    async write({ ctx }, values) {
+      writeDelegationSettings(ctx.desktopDb, values)
+    },
+  },
+  // The person's own Claude Code / Codex setup in Specrails sessions (server/modules/user-environment),
+  // zero-config: carry (default true) brings their hooks (beside the policy hook), enabled plugins,
+  // skills, sub-agents, commands and CLAUDE.md into Claude sessions, which start with the user scope
+  // off; Codex reads its own config natively. The inventory is specrails_system(action: "environment").
+  user_environment: {
+    scope: 'app',
+    keys: { carry: bool },
+    async read({ ctx }) {
+      const body = await get(ctx, '/user-environment')
+      const carry = body.carry !== false
+      const providers = Array.isArray(body.providers) ? body.providers as Values[] : []
+      return { values: { carry }, source: { carry: carry ? 'default' : 'app' }, info: { sessions: Object.fromEntries(providers.map((provider) => [String(provider.provider), provider.sessions ?? null])) } }
+    },
+    async write({ ctx }, values) { await send(ctx, 'PATCH', '/user-environment', values) },
+  },
+  // Session helper roles (advanced). App scope: the routing every mission starts from
+  // (`inherit` = helpers run on the mission's own model, the default; `tiered` = cheaper tiers
+  // of the mission's own provider for the verifier and the runner). Project scope: per-role
+  // choices ({ builder|verifier|runner|scribe: { enabled, model: inherit|balanced|fast|<model id>, effort } };
+  // the scribe is on by default: the pre-hand-off of an Intent also writes its OpenSpec change; `enabled: false` turns it off,
+  // and `scribe.review: true` ends that pre-hand-off with a review of the code and its tests, off by default).
+  // A mission's own override (specrails_missions update options.roles) wins over both.
+  agent_roles: {
+    scope: 'either',
+    keys: async (io): Promise<Record<string, Check>> => io.base ? { agentRoles: objOrNull } : { roleRouting: oneOf('inherit', 'tiered') },
+    async read(io): Promise<SectionRead> {
+      const app = await get(io.ctx, '/settings')
+      const roleRouting = app.roleRouting === 'tiered' ? 'tiered' : 'inherit'
+      if (!io.base) return { values: { roleRouting }, source: { roleRouting: roleRouting === 'inherit' ? 'default' : 'app' } satisfies Record<string, Source> }
+      const settings = await get(io.ctx, `${io.base}/settings`)
+      const agentRoles = settings.agentRoles && typeof settings.agentRoles === 'object' ? settings.agentRoles : null
+      return { values: { agentRoles }, source: { agentRoles: agentRoles ? 'project' : 'default' }, info: { roleRouting, roles: ['builder', 'verifier', 'runner', 'scribe'] } }
+    },
+    async write(io, values) {
+      if (io.base) await send(io.ctx, 'PATCH', `${io.base}/settings`, { agentRoles: values.agentRoles })
+      else await send(io.ctx, 'PUT', '/settings', { roleRouting: values.roleRouting })
+    },
+  },
+  // Automatic session renewal (advanced, zero-config). An Intent session past its context
+  // threshold (atPercent of the window OR atTokens) continues in a fresh session at the next
+  // plan-step boundary, from a handoff, in the same worktree; plain missions stay off.
+  // `resumeWith`: a paused Intent's next session starts from the handoff posted at pause
+  // (`handoff`, default) or re-reads the conversation (`history`).
+  // App scope: { sessionRenewal: { mode: off|step-boundary, atPercent, atTokens, resumeWith } } (only
+  // the keys changed; null = defaults). Project scope: the same shape over the app value (null = the app's).
+  sessions: {
+    scope: 'either',
+    keys: { sessionRenewal: renewalSetting },
+    async read(io): Promise<SectionRead> {
+      const app = await get(io.ctx, '/settings')
+      const appValue = parseRenewal(app.sessionRenewal)
+      if (!io.base) {
+        const effective = resolveSessionRenewal({ surface: 'intent', app: appValue })
+        return { values: { sessionRenewal: appValue }, source: { sessionRenewal: appValue ? 'app' : 'default' } satisfies Record<string, Source>, info: { effective: withoutSource(effective), defaults: SESSION_RENEWAL_DEFAULTS, missions: 'off' } }
+      }
+      const settings = await get(io.ctx, `${io.base}/settings`)
+      const projectValue = parseRenewal(settings.sessionRenewal)
+      const effective = resolveSessionRenewal({ surface: 'intent', app: appValue, project: projectValue })
+      return { values: { sessionRenewal: projectValue }, source: { sessionRenewal: projectValue ? 'project' : appValue ? 'app' : 'default' }, info: { effective: withoutSource(effective), app: appValue, defaults: SESSION_RENEWAL_DEFAULTS, missions: 'off' } }
+    },
+    async write(io, values) {
+      if (io.base) await send(io.ctx, 'PATCH', `${io.base}/settings`, { sessionRenewal: values.sessionRenewal })
+      else await send(io.ctx, 'PUT', '/settings', { sessionRenewal: values.sessionRenewal })
+    },
+  },
+  // Which of the person's own user-level MCP servers and connectors this project's missions
+  // and Intent sessions load: { mode: 'app' } (default: the app's Connectors in missions list)
+  // or { mode: 'only', names: [...] } (an empty list loads none). Specrails' own server stays.
+  agent_mcp: projectSettingsSection({ agentMcpServers: obj }, {
+    info: async (io) => {
+      const inventory = await get(io.ctx, '/mission-connectors').catch(() => ({}) as Values)
+      const available: Record<string, string[]> = {}
+      for (const provider of Array.isArray(inventory.providers) ? inventory.providers as Values[] : []) {
+        const names = (Array.isArray(provider.connectors) ? provider.connectors as Values[] : []).filter((row) => row.lock !== 'specrails-duplicate').map((row) => String(row.name))
+        if (names.length) available[String(provider.provider)] = names.slice(0, 50)
+      }
+      return { available }
+    },
+  }),
+  // Execution slots (advanced; [] = off): classes of heavy work that take turns machine-wide.
+  // Applied only while the active Core advertises slots (`info.available`); live state: specrails_system(slots).
+  slots: projectSettingsSection({ executionSlots: slotClasses }, {
+    info: async (io) => {
+      const status = await get(io.ctx, `/execution-slots?projectId=${encodeURIComponent(io.project?.id ?? '')}`).catch(() => ({}) as Values)
+      return { available: status.available === true, presets: { heavy: HEAVY_SLOT_PRESET } }
+    },
+  }),
   budget: {
     scope: 'either',
     keys: async (io): Promise<Record<string, Check>> => io.base

@@ -16,7 +16,7 @@ L'appairage se fait avec deux QR codes, sans rien taper :
 2. Dans l'app sur votre téléphone, choisissez **Connecter à Desktop** et scannez-le. Le téléphone affiche alors son propre QR code.
 3. Sur Desktop, appuyez sur **Scanner le code du téléphone** et présentez le téléphone à la caméra de votre ordinateur. Desktop affiche **✓ Appairé**.
 
-Si la caméra du téléphone ne fonctionne pas, appuyez sur **Copier le code** sur Desktop, faites parvenir le code à votre téléphone et collez-le sous **Saisir le code manuellement**. Sous Windows, autorisez Specrails sur les réseaux privés si le pare-feu le demande.
+Si une caméra ne fonctionne pas, appairez avec un code. Sur Desktop, choisissez **Appairer avec un code** : un code de 8 caractères apparaît, valable trois minutes et une seule fois. Sur le téléphone, choisissez **Associer avec un code** et saisissez-le. Les deux écrans affichent alors le même nombre à 4 chiffres : vérifiez qu'ils correspondent et appuyez sur **Appairer** sur Desktop. Si le nombre affiché sur Desktop n'est pas celui de votre téléphone, appuyez sur **Refuser**. Sous Windows, autorisez Specrails sur les réseaux privés si le pare-feu le demande.
 
 Vous pouvez appairer un même téléphone avec plusieurs Desktop, par exemple le Mac du bureau et celui de la maison. Dans l'app, **Paramètres ▸ Desktops appairés** les liste, et le titre de l'accueil passe de l'un à l'autre.
 

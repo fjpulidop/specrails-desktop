@@ -32,6 +32,9 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Density | Appearance ▸ Density | — | GUI-only: kept in the window's own storage (`localStorage`), which the server cannot reach |
 | Reduce motion | Appearance ▸ Motion | — | GUI-only: window storage |
 | Replay the platform tour | Appearance ▸ Onboarding | — | GUI-only: an in-window walkthrough, not a setting |
+| Interface (adapt to what I use / show everything) | Appearance ▸ Interface; sidebar *Show everything* | `settings(set, interface, {level})` (`auto` \| `full`; `info`: effective level, baseline, concepts, reasons, usage) | **added** |
+| First-use flags (Board, Loops… opened once) | set by opening a surface | `settings(set, interface, {revealed})` (usage still reveals) | **added** |
+| "Coming from Claude Code / Codex" hints already shown | Appearance ▸ Interface ▸ Show the tips again; a hint's × | `settings(set, interface, {hintsSeen})` (`[]` shows them again) | **added** |
 | Agent thinking halo | Effects | — | GUI-only: window storage |
 | Editor to open files in | Code ▸ Editor | — | GUI-only: window storage |
 | Summary language | Code ▸ Code Explorer | `settings(set, code, {language})` | rw |
@@ -46,6 +49,10 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Auto-continue runs | Specrails Agents ▸ Auto-continue | `settings(set, app, {autoContinueRuns})` | rw |
 | Remembered machine installs (revoke) | Specrails Agents ▸ Machine installs | `settings(set, machine_installs, {revoke})` (also `system(machine_installs)`) | rw |
 | Mission connectors (per provider, per connector) | Specrails Agents ▸ Mission connectors | `settings(set, connectors, {provider, name, enabled})` | rw, **source** added (`<provider>/<name>`: `app` when turned off), **policy** added: turning one back on is risky |
+| Mission helper models (`inherit` / `tiered`) | Advanced ▸ Mission helpers | `settings(set, agent_roles, {roleRouting})` (no project) | rw |
+| Fresh sessions at plan steps (automatic session renewal: mode, share, size; how a paused Intent resumes: `resumeWith: handoff\|history`) | Advanced ▸ Fresh sessions at plan steps | `settings(set, sessions, {sessionRenewal})` (no project; `null` = defaults); `get` adds `effective` | rw |
+| Delegated steps (steps per Intent at once, default step budget, automatic integration, the pre-hand-off an Intent's agent runs before it calls its work ready) | — (zero-config, no window) | `settings(set, delegation, {maxConcurrentSteps, defaultBudgetUsd, autoIntegrate, preHandOffCheck})` (a higher default budget confirms like a cap) | rw, **source** per key |
+| Your own Claude Code / Codex setup in Specrails sessions (carry on/off) and its inventory | Project settings ▸ Agent instructions, Welcome (one summary line, read-only) | `settings(set, user_environment, {carry})`; inventory `system(environment)` (`project` adds that project's own scope) | rw, **source** (`app` when turned off) |
 | Subscription usage | Subscription usage | `insights(quota)` | read only (nothing to change) |
 | MCP server on/off | MCP | — | GUI-only: it is the server the client talks through (off cuts the session; on cannot be asked of a server that is off) |
 | MCP tiers: write, ai-spawn, destructive | MCP ▸ Permissions | `settings(set, mcp, {write, aiSpawn, destructive})` (on: risky, in-client dialog only; reachable while a tier is off) | rw |
@@ -59,7 +66,7 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Mobile companion on/off | Mobile | `settings(set, mobile, {enabled})` → `integrations(mobile, op enable/disable)` (enable: risky) | rw |
 | Revoke a paired device | Mobile | `settings(set, mobile, {revokeDevice})` → `integrations(mobile, op revoke)` (irreversible) | rw |
 | Rotate the gateway certificate | Mobile | `settings(set, mobile, {rotateCert: true})` → `integrations(mobile, op rotate)` (irreversible: every device pairs again) | **added** |
-| Pair the web companion | Mobile ▸ Pair | — | GUI-only: pairing scans a QR code between the two devices |
+| Pair the web companion | Mobile ▸ Pair | `specrails_integrations(mobile)` `options.op: pair`, `pair_approve`, `pair_cancel` | By a short code. The QR pairing stays GUI-only: it scans a QR code between the two devices |
 | Remove a registered project | Projects | `projects(unregister)` | action |
 | Retained worktrees, safety archives | Storage | `system(worktrees)` | action |
 | Daily budget (shown here) | Advanced ▸ Budget alerts | `settings(set, budget, {dailyBudgetUsd})` | rw |
@@ -69,6 +76,7 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Per-run cost alert (app) | Advanced ▸ Budget alerts | `settings(set, budget, {costAlertThresholdUsd})` | rw |
 | Webhooks (add, edit, enable, delete, test) | Webhooks | `settings(set, webhooks, …)` → `integrations(webhooks)` (URL: external; delete: irreversible) | rw |
 | Update channel | Updates | `settings(set, app, {updateChannel})` | rw |
+| Update Core automatically | Updates ▸ Specrails Core | `settings(set, app, {coreAutoUpdate})`; state in `system(updates).core.auto` | rw |
 | App / Core update | Updates | `system(updates)` (apply: irreversible) | action |
 | Report a problem | About | `system(report)` | action |
 | Settings window size and position | the window | — | GUI-only: window geometry in window storage |
@@ -89,10 +97,14 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Triage engine (and the verifier and decider loop roles) | Agent runtime ▸ Triage engine | `settings(set, loop_roles, {roles})` (route `validateLoopRoleEngines`) | rw, **source** added (`project` / `default` = inherit) |
 | Allow sub-agents (project) | Sub-agents | `settings(set, subagents, {allowSubagents})` (on: risky) | rw, **source** fixed: the default is on (it read as `project` when unset) |
 | Run sub-agents with (project) | Sub-agents | `settings(set, subagents, {subagentRuntime})` | rw |
+| Helpers (builder, verifier, runner: on, model tier or id, effort; scribe: on, off with `{scribe: {enabled: false}}`; its review before the hand-off with `{scribe: {review: true}}`) | Sub-agents ▸ Helpers and MCP servers | `settings(set, agent_roles, project, {agentRoles})`; a mission's own: `missions(update, options.roles)`, effective in `missions(get)` `helpers` | rw |
+| MCP servers in missions (app list / only these) | Sub-agents ▸ Helpers and MCP servers | `settings(set, agent_mcp, {agentMcpServers})`; `get` lists the detected names | rw |
+| Fresh sessions at plan steps (project override, `resumeWith` included) | Sub-agents ▸ Fresh sessions at plan steps | `settings(set, sessions, project, {sessionRenewal})` (`null` = the app's); `get` adds `effective` | rw |
 | Integration branch | Branch | `settings(set, branch, {integrationBranch})`; `get` adds the resolved branch | rw |
 | Env passthrough names | Environment | `settings(set, env, {worktreeEnvPassthrough | addNames | addScanned})`, `settings(env_scan / env_status)` | rw |
 | Copy env files into worktrees | Environment | `settings(set, env, {worktreeEnvFiles})` (on: risky) | rw |
 | Agent environment (inherit / minimal) | Environment | `settings(set, env, {agentEnvMode})` (inherit: risky) | rw |
+| Work slots (execution slot classes; `heavy` preset) | Environment ▸ Work slots | `settings(set, slots, {executionSlots})`; `get` adds `available` (the Core supports slots) and `presets.heavy`; live holders and release: `system(slots)` | rw |
 | Project caps (daily, weekly, monthly, run) | Budget (read-only there) / Analytics ▸ Budget | `settings(set, budget, project, {…})` (raise above the threshold or removal: costly) | rw |
 | Per-run cost alert (project) | Budget | `settings(set, budget, project, {jobCostThresholdUsd})` | rw |
 | Review WIP limit | Budget ▸ Review limit | `settings(set, budget, project, {reviewWipLimit})` | rw |

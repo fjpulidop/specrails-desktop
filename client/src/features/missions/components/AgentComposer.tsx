@@ -1,5 +1,5 @@
 import { SPEC_DRAG_TYPE, readSpecDrag, insertDroppedSpec } from '../lib/agent-spec-drag'
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { SendHorizontal, History, Square, X, Check, Pencil, ListTree, Activity, Zap, Paperclip } from 'lucide-react'
@@ -12,7 +12,23 @@ import { useDesktop } from '../../../hooks/useDesktop'
 import { blockMissionTransfer } from '../lib/mission-view-state'
 import { useMissionWindows } from '../context/MissionWindowsContext'
 import { API_ORIGIN } from '../../../lib/origin'
-import { uploadAgentAttachment, deleteAgentAttachment, type AgentAttachment } from '../lib/agent-api'
+import { uploadAgentAttachment, deleteAgentAttachment, findMissionFiles, renewAgentSessionWithSummary, SessionRenewError, type AgentAttachment } from '../lib/agent-api'
+import { ApiResponseError } from '../../../lib/api-response'
+import {
+  SLASH_COMMANDS,
+  isMessageCommand,
+  matchSlashCommands,
+  parseSlashCommand,
+  resolveEffortArg,
+  resolveModelArg,
+  slashArgumentContext,
+  slashInsertText,
+  type ParsedSlashCommand,
+  type SlashCommandId,
+} from '../lib/slash-commands'
+import { INTERRUPT_GRACE_MS, isFocusComposerChord, isSendChord, keepsOwnCommandK } from '../lib/composer-keys'
+import { ComposerCommandPanel, type ComposerPanelView } from './ComposerCommandPanel'
+import { PRIMARY_PANE, useMissionPaneId, useMissionSplitViews } from '../context/MissionSplitViewsContext'
 import {
   recoverComposerDraft,
   composerSubmissionIds,
@@ -40,6 +56,8 @@ import {
   detectAgentPaletteTrigger,
   filterPaletteItems,
   insertPaletteSelection,
+  parseMentionScope,
+  scopeReferenceItems,
   toContextReference,
   railsFromResponse,
   type PaletteRail,
@@ -53,11 +71,13 @@ import { AgentTierChip } from './AgentTierChip'
 import { MissionModeBadge } from './MissionModeBadge'
 import { AgentThinkingHalo } from './AgentThinkingHalo'
 import { AgentRuntimeSelector } from './AgentRuntimeSelector'
-import { AgentContextUsageRing } from './AgentContextUsageRing'
+import { AgentHelpersChip } from './AgentHelpersChip'
+import { AgentUsagePill } from './AgentUsagePill'
 import { LiveDot } from '../../../components/ui/live-dot'
 import { useAgentProviderCatalog } from './useAgentProviderCatalog'
 import { AgentGitBar } from './AgentGitBar'
 import { useMissionConversationMode } from '../context/MissionExtensionsContext'
+import { useMissionSession } from '../context/MissionSessionsContext'
 import { AgentContextPalette, AgentPlusMenu } from './AgentContextPalette'
 import { AgentComposerEditor, type AgentComposerEditorHandle, type AgentInlineReference } from './AgentComposerEditor'
 import { BackgroundProcessChip, isBackgroundProcessFinished, type BackgroundProcessAccent } from '../../background/components/BackgroundProcessChip'
@@ -106,6 +126,8 @@ export { __clearComposerDrafts } from '../lib/agent-composer-drafts'
 // render, so a fresh [] per render would churn every memo and effect that
 // depends on the reference list or the attachment list.
 const EMPTY_REFERENCES: AgentInlineReference[] = []
+/** Renewal refusals the app explains in the person's language (same set as the context ring's). */
+const RENEW_REFUSALS = new Set(['MISSION_BUSY', 'MISSION_IN_INTENT', 'MISSION_ARCHIVED', 'NOTHING_TO_SUMMARIZE', 'RENEWAL_CANCELLED', 'SHUTTING_DOWN'])
 const EMPTY_ATTACHMENTS: AgentAttachment[] = []
 
 /**
@@ -120,6 +142,7 @@ export function AgentComposer({
   hideProjectSelector = false,
   showModeBadge = true,
   queueEditRequest,
+  focusShortcut = false,
 }: {
   autoFocus?: boolean
   /** Kanban floating panel: its window header carries the project selector
@@ -131,6 +154,8 @@ export function AgentComposer({
    *  composer and the floating panel (no header) keep the badge. */
   showModeBadge?: boolean
   queueEditRequest?: { conversationId: string; queueId: string; revision: number }
+  /** The Mission-mode dock: ⌘K (Ctrl+K) from elsewhere in its pane focuses this editor. */
+  focusShortcut?: boolean
 }) {
   const { t } = useTranslation('agent')
   const {
@@ -243,30 +268,109 @@ export function AgentComposer({
   // EMPTY compose screen) — never the app's active project.
   const gitProjectId = active ? active.pinned_project_id : draftPinnedProjectId
   const pinnedProjectId = gitProjectId
-  // Extension mode (IntentSession): a busy send interrupts the running turn and the git
-  // strip shows the worktree branch.
+  // Extension mode (IntentSession): a busy send reaches the running turn at its next tool
+  // boundary (steer, nothing is cut); Interrupt stays available as a secondary action. The
+  // git strip shows the worktree branch.
   const conversationMode = useMissionConversationMode(active?.id ?? null, active?.pinned_project_id ?? null)
-  const interrupting = isStreaming && !!conversationMode?.interruptWhileBusy
+  // A turn the agent runs on its own (after a sub-agent finished): the mission is working too.
+  const agentSession = useMissionSession(active?.id ?? null)
+  const agentTurn = !isStreaming && !!agentSession?.backgroundTurn
+  const busy = isStreaming || agentTurn
+  const steering = busy && !!conversationMode?.interruptWhileBusy
   const composerMode = conversationMode?.composer ?? null
 
-  const fileQuery = paletteTrigger?.mode === 'reference' ? paletteTrigger.query.trim() : ''
-  const fileQueryKey = `${pinnedProjectId ?? ''}:${fileQuery}`
+  // A single provider-tagged request owns models, effort tiers and image
+  // capability. Tagging prevents one render of stale options after a switch.
+  const providerCatalog = useAgentProviderCatalog(provider)
+  const {
+    models,
+    efforts: providerEfforts,
+    supportsImageInput: supportsImage,
+    customModelAliases,
+  } = providerCatalog
+  const configuredModel = active ? active.model : draftModel
+  const effectiveModel =
+    configuredModel ?? models.find((entry) => entry.default)?.value ?? models[0]?.value ?? ''
+  const modelEfforts = reasoningEffortsForProvider(provider, effectiveModel)
+  // The server catalog remains authoritative; the client model gate narrows it
+  // immediately on model switches without another request.
+  const efforts = providerEfforts.filter((level) =>
+    (modelEfforts as readonly string[]).includes(level),
+  )
+  const configuredEffort = active ? active.reasoning_effort : draftEffort
+  // No stored effort ⇒ show the provider default the SERVER already applies at
+  // spawn (defaultReasoningEffortForModel: medium → high → first) instead of an
+  // empty selector — display-only, the send path is unchanged.
+  const effort =
+    configuredEffort && efforts.includes(configuredEffort)
+      ? configuredEffort
+      : defaultReasoningEffortForProvider(provider, effectiveModel) ?? ''
+
+  // ── Slash commands in the `/` palette ───────────────────────────────────────
+  const commandPaletteItem = (command: (typeof SLASH_COMMANDS)[number]): AgentPaletteItem => ({
+    id: `command:${command.id}`,
+    mode: 'action',
+    title: `/${command.names[0]}`,
+    subtitle: t(`slash.${command.id}.description`),
+    detail: [...command.names.slice(1).map((name) => `/${name}`), command.arg ? t(`slash.arg.${command.arg}`) : ''].filter(Boolean).join(' · ') || undefined,
+    group: t('slash.group'),
+    icon: 'action',
+    insertText: slashInsertText(command),
+    command: command.id,
+    keywords: [...command.names],
+  })
+  // The argument palette of `/model …` and `/effort …`: this mission's models and levels.
+  const commandArgKey = `${provider}:${models.map((entry) => entry.value).join(',')}:${efforts.join(',')}:${effectiveModel}:${effort}:${paletteTrigger?.mode === 'command' ? input.slice(0, paletteTrigger.start) : ''}`
+  const argCommand = paletteTrigger?.mode === 'command' ? slashArgumentContext(input, paletteTrigger.end)?.command.id ?? null : null
+  const commandArgItems: AgentPaletteItem[] = argCommand === 'model'
+    ? models.map((entry) => ({
+      id: `arg:model:${entry.value}`, mode: 'command' as const, title: entry.label,
+      subtitle: entry.value !== entry.label ? entry.value : undefined,
+      detail: entry.value === effectiveModel ? t('slash.current') : undefined,
+      group: t('slash.model.group'), icon: 'action' as const, insertText: entry.value,
+      commandArg: { command: 'model' as const, value: entry.value }, keywords: [entry.value],
+    }))
+    : argCommand === 'effort'
+      ? efforts.map((level) => ({
+        id: `arg:effort:${level}`, mode: 'command' as const, title: t(`effort.${level}`, { defaultValue: level }), subtitle: level,
+        detail: level === effort ? t('slash.current') : undefined,
+        group: t('slash.effort.group'), icon: 'action' as const, insertText: level,
+        commandArg: { command: 'effort' as const, value: level }, keywords: [level],
+      }))
+      : []
+
+  // `@spec:` / `@run:` / `@file:` narrow the `@` palette to one kind.
+  const mention = paletteTrigger?.mode === 'reference' ? parseMentionScope(paletteTrigger.query) : null
+  const fileQuery = mention && (mention.scope === null || mention.scope === 'file') ? mention.query.trim() : ''
+  const fileQueryMin = mention?.scope === 'file' ? 1 : 2
+  const fileQueryKey = `${active?.id ?? ''}:${pinnedProjectId ?? ''}:${fileQuery}`
   const [fileResults, setFileResults] = useState<{ key: string; items: AgentPaletteItem[] }>({ key: '', items: [] })
   useEffect(() => {
     const project = projects.find((item) => item.id === pinnedProjectId)
-    if (!project || fileQuery.length < 2) return
+    if (!project || fileQuery.length < fileQueryMin) return
     const request = new AbortController()
-    const timer = setTimeout(() => {
+    const done = (matches: Array<{ path: string; repositoryId: string; repositoryName: string }>) => {
+      if (!request.signal.aborted) setFileResults({ key: fileQueryKey, items: discoveredFileItems(project, matches) })
+    }
+    // The project's repositories through the code explorer (a new mission, or a server without the mission search).
+    const discover = () => {
       const params = new URLSearchParams({ kind: 'find', q: fileQuery, limit: '20' })
       void fetch(`${API_ORIGIN}/api/projects/${encodeURIComponent(project.id)}/code/discover?${params}`, { signal: request.signal })
         .then(async (response) => {
           if (!response.ok) return
           const data = await response.json() as { matches?: Array<{ path: string; repositoryId: string; repositoryName: string }> }
-          if (!request.signal.aborted) setFileResults({ key: fileQueryKey, items: discoveredFileItems(project, data.matches ?? []) })
+          done(data.matches ?? [])
         }).catch(() => { /* Local palette entries remain available. */ })
-    }, 180)
+    }
+    const timer = setTimeout(() => {
+      // A mission searches its own working copy, fuzzily: its Intent worktrees while one is active.
+      if (!active?.id) { discover(); return }
+      void findMissionFiles(active.id, fileQuery, 20, request.signal)
+        .then((found) => done(found.matches))
+        .catch((error: unknown) => { if (error instanceof ApiResponseError && error.status === 404) discover() })
+    }, 140)
     return () => { clearTimeout(timer); request.abort() }
-  }, [pinnedProjectId, projects, fileQuery, fileQueryKey])
+  }, [active?.id, pinnedProjectId, projects, fileQuery, fileQueryMin, fileQueryKey])
 
   const paletteSource = useMemo(() => ({
     projects,
@@ -279,18 +383,29 @@ export function AgentComposer({
     rails: scopedRails,
     chips: contextChips,
   }), [projects, conversations, active, pinnedProjectId, activeProjectId, scopedTickets, scopedJobs, scopedRails, contextChips])
-  const paletteItems = useMemo(
-    () => (paletteTrigger ? [...buildPaletteItems(paletteTrigger.mode, paletteSource), ...(paletteTrigger.mode === 'reference' && fileQuery.length >= 2 && fileResults.key === fileQueryKey ? fileResults.items : [])] : []),
-    [paletteTrigger, paletteSource, fileResults, fileQueryKey, fileQuery],
-  )
+  // A `/` at the very start of the draft offers the slash commands first.
+  const commandTrigger = paletteTrigger?.mode === 'action' && input.slice(0, paletteTrigger.start).trim() === ''
+  const paletteItems = useMemo(() => {
+    if (!paletteTrigger) return []
+    if (paletteTrigger.mode === 'command') return commandArgItems
+    const base = buildPaletteItems(paletteTrigger.mode, paletteSource)
+    if (paletteTrigger.mode === 'reference') {
+      const files = fileQuery.length >= fileQueryMin && fileResults.key === fileQueryKey ? fileResults.items : []
+      return scopeReferenceItems([...base, ...files], mention?.scope ?? null)
+    }
+    if (commandTrigger) return [...matchSlashCommands(paletteTrigger.query).map(commandPaletteItem), ...base]
+    return base
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- commandArgItems/commandPaletteItem follow models, efforts and language
+  }, [paletteTrigger, paletteSource, fileResults, fileQueryKey, fileQuery, fileQueryMin, mention?.scope, commandTrigger, commandArgKey])
+  const paletteQuery = mention ? mention.query : paletteTrigger?.query ?? ''
   const visiblePaletteItems = useMemo(
     () => {
       if (!paletteTrigger) return []
-      const filtered = filterPaletteItems(paletteItems, paletteTrigger.query)
+      const filtered = filterPaletteItems(paletteItems, paletteQuery)
       if (filtered.length > 0) return filtered
-      return buildNoResultPaletteItems(paletteTrigger.mode, paletteTrigger.query)
+      return buildNoResultPaletteItems(paletteTrigger.mode, paletteQuery)
     },
-    [paletteItems, paletteTrigger],
+    [paletteItems, paletteTrigger, paletteQuery],
   )
   const paletteOpen = paletteTrigger !== null && !inQueueEdit
   const hasDraft = input.trim().length > 0 || contextChips.length > 0
@@ -300,6 +415,31 @@ export function AgentComposer({
   // Nobody has written here yet: the composer reads as the new-mission one (project selector, no run pills).
   const unstarted = isUnstartedMission(active, messages.length, isStreaming)
   useEffect(() => { setSelectedProcess(null); setProcessHistoryScope(null) }, [activeId, backgroundProjectId])
+  // The output of `/help` or `/cost`, above the composer (never a message).
+  const [commandPanel, setCommandPanel] = useState<ComposerPanelView | null>(null)
+  useEffect(() => { setCommandPanel(null) }, [activeId])
+  const rootRef = useRef<HTMLDivElement | null>(null)
+  // ⌘K (Ctrl+K) from anywhere in the focused pane focuses this editor; pressed in
+  // the composer itself (or in a dialog, terminal or code editor) it keeps its
+  // own meaning, so ⌘K twice still opens the command palette.
+  const paneId = useMissionPaneId()
+  const split = useMissionSplitViews()
+  const ownsFocusChord = focusShortcut && (paneId === null || paneId === (split.focusedId ?? PRIMARY_PANE))
+  useEffect(() => {
+    if (!ownsFocusChord || blocked) return
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.defaultPrevented || !isFocusComposerChord(event) || keepsOwnCommandK(event.target)) return
+      const root = rootRef.current
+      // A pane hidden behind a maximized one, or a stacked tab, is inert.
+      if (!root || root.closest('[inert], [hidden]')) return
+      if (document.activeElement && root.contains(document.activeElement)) return
+      event.preventDefault()
+      event.stopPropagation()
+      editorRef.current?.focus()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [ownsFocusChord, blocked])
   // The composer survives conversation switches (no key/remount): pending chips
   // are keyed to the conversation they were uploaded to (foreign ids silently
   // no-op server-side) and a stale histIndex could index past the new history.
@@ -370,32 +510,6 @@ export function AgentComposer({
     if (captured.length) setAttachmentDraft(draftKey, (prev) => [...prev, ...captured])
   }, [pendingCaptures, consumePendingCaptures, draftKey])
 
-  // A single provider-tagged request owns models, effort tiers and image
-  // capability. Tagging prevents one render of stale options after a switch.
-  const providerCatalog = useAgentProviderCatalog(provider)
-  const {
-    models,
-    efforts: providerEfforts,
-    supportsImageInput: supportsImage,
-    customModelAliases,
-  } = providerCatalog
-  const configuredModel = active ? active.model : draftModel
-  const effectiveModel =
-    configuredModel ?? models.find((entry) => entry.default)?.value ?? models[0]?.value ?? ''
-  const modelEfforts = reasoningEffortsForProvider(provider, effectiveModel)
-  // The server catalog remains authoritative; the client model gate narrows it
-  // immediately on model switches without another request.
-  const efforts = providerEfforts.filter((level) =>
-    (modelEfforts as readonly string[]).includes(level),
-  )
-  const configuredEffort = active ? active.reasoning_effort : draftEffort
-  // No stored effort ⇒ show the provider default the SERVER already applies at
-  // spawn (defaultReasoningEffortForModel: medium → high → first) instead of an
-  // empty selector — display-only, the send path is unchanged.
-  const effort =
-    configuredEffort && efforts.includes(configuredEffort)
-      ? configuredEffort
-      : defaultReasoningEffortForProvider(provider, effectiveModel) ?? ''
 
   /** The migration itself notifies both keys, so every mounted composer follows. */
   const adoptNewMissionDrafts = (conversationId: string): void => {
@@ -446,6 +560,13 @@ export function AgentComposer({
       setPaletteTrigger(null)
       return
     }
+    // `/model …` / `/effort …`: the palette offers the command's choices.
+    const argument = slashArgumentContext(text, caret)
+    if (argument) {
+      setPaletteTrigger({ mode: 'command', trigger: '/', query: argument.query, start: argument.start, end: argument.end })
+      setPlusOpen(false)
+      return
+    }
     const trigger = detectAgentPaletteTrigger(text, caret)
     setPaletteTrigger(trigger)
     if (trigger) setPlusOpen(false)
@@ -476,6 +597,27 @@ export function AgentComposer({
     // Palette buttons can own focus when invoked with assistive technology or
     // the + menu. Restore the editable surface before its undoable insertion.
     editorRef.current?.focus()
+    if (item.commandArg) {
+      const command = SLASH_COMMANDS.find((entry) => entry.id === item.commandArg!.command)!
+      void runSlashCommand({ command, name: command.names[0], args: item.commandArg.value })
+      return
+    }
+    if (item.command) {
+      const command = SLASH_COMMANDS.find((entry) => entry.id === item.command)!
+      const rest = input.slice(paletteTrigger?.end ?? input.length).trimStart()
+      // A choice or a message follows: complete the name and wait for it.
+      if (command.arg === 'model' || command.arg === 'effort' || command.argRequired) {
+        const head = slashInsertText(command)
+        setInput(`${head}${rest}`)
+        setHistIndex(null)
+        setPlusOpen(false)
+        setPaletteTrigger(command.arg === 'message' ? null : { mode: 'command', trigger: '/', query: '', start: head.length, end: head.length })
+        focusEditorAt(head.length)
+        return
+      }
+      void runSlashCommand({ command, name: command.names[0], args: '' })
+      return
+    }
     const next = insertPaletteSelection(input, paletteTrigger, item)
     const start = paletteTrigger?.start ?? input.length
     const end = paletteTrigger?.end ?? start
@@ -555,12 +697,132 @@ export function AgentComposer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editingQueueId, queuedMessages, inQueueEdit])
 
-  const submit = async () => {
+  // ── Interrupt (Esc, /interrupt) ─────────────────────────────────────────────
+  // Esc asks to interrupt: the turn stops after a short grace with an Undo toast
+  // (a stray Esc costs nothing), or at once on a second Esc. The abort is the
+  // one of the mission Esc was pressed in, even if the person switches away.
+  const pendingInterrupt = useRef<{ timer: ReturnType<typeof setTimeout>; toastId: string | number; commit: () => void } | null>(null)
+  const cancelInterrupt = useCallback((): void => {
+    const pending = pendingInterrupt.current
+    if (!pending) return
+    clearTimeout(pending.timer)
+    toast.dismiss(pending.toastId)
+    pendingInterrupt.current = null
+  }, [])
+  const requestInterrupt = (): void => {
+    if (pendingInterrupt.current) { pendingInterrupt.current.commit(); return }
+    const stop = abort
+    const commit = (): void => {
+      const pending = pendingInterrupt.current
+      if (!pending) return
+      clearTimeout(pending.timer)
+      toast.dismiss(pending.toastId)
+      pendingInterrupt.current = null
+      void stop()
+    }
+    const toastId = toast(t('keys.interrupting'), {
+      description: t('keys.interruptingHint'),
+      duration: INTERRUPT_GRACE_MS,
+      action: { label: t('undo:action'), onClick: cancelInterrupt },
+    })
+    pendingInterrupt.current = { timer: setTimeout(commit, INTERRUPT_GRACE_MS), toastId, commit }
+  }
+
+  // ── Slash commands ──────────────────────────────────────────────────────────
+  const clearCommandDraft = (): void => {
+    writeComposerDraft(draftKey, '', [])
+    setPaletteTrigger(null)
+    setHistIndex(null)
+    setPlusOpen(false)
+  }
+  /** Runs a command that does not send a message. False: refused, the draft stays. */
+  const runSlashCommand = async (slash: ParsedSlashCommand): Promise<boolean> => {
+    const id: SlashCommandId = slash.command.id
+    if (id === 'model') {
+      if (!slash.args) {
+        clearCommandDraft()
+        rootRef.current?.querySelector<HTMLButtonElement>('[data-testid="agent-runtime-selector"]')?.click()
+        return true
+      }
+      const model = resolveModelArg(slash.args, models)
+      if (!model) { notifyError(t('slash.model.unknown', { model: slash.args })); return false }
+      clearCommandDraft()
+      try {
+        await setModel(model.value)
+        toast.success(t('slash.model.done', { model: model.label }))
+      } catch { notifyError(t('errors.modelSwitchFailed')) }
+      return true
+    }
+    if (id === 'effort') {
+      if (efforts.length === 0) { notifyError(t('slash.effort.unsupported')); return false }
+      if (!slash.args) {
+        clearCommandDraft()
+        rootRef.current?.querySelector<HTMLButtonElement>('[data-testid="agent-runtime-selector"]')?.click()
+        return true
+      }
+      const level = resolveEffortArg(slash.args, efforts)
+      if (!level) { notifyError(t('slash.effort.unknown', { effort: slash.args, levels: efforts.join(', ') })); return false }
+      clearCommandDraft()
+      try {
+        await setEffort(level)
+        toast.success(t('slash.effort.done', { effort: t(`effort.${level}`, { defaultValue: level }) }))
+      } catch { notifyError(t('errors.effortSwitchFailed')) }
+      return true
+    }
+    if (id === 'help') { clearCommandDraft(); setCommandPanel({ kind: 'help' }); return true }
+    if (!active) { notifyError(t('slash.needsMission')); return false }
+    if (id === 'cost') { clearCommandDraft(); setCommandPanel({ kind: 'cost', conversationId: active.id }); return true }
+    if (id === 'plan') {
+      clearCommandDraft()
+      // The plan's own view: the composer's Plan pill (hover, focus or click opens its steps).
+      const pill = rootRef.current?.querySelector<HTMLElement>('[data-testid="agent-composer-plan"]')
+      if (pill) { pill.focus(); pill.click() } else toast.info(t('slash.plan.none'))
+      return true
+    }
+    if (id === 'interrupt') {
+      clearCommandDraft()
+      if (!busy) { toast.info(t('slash.interrupt.idle')); return true }
+      cancelInterrupt()
+      await abort()
+      return true
+    }
+    if (id === 'compact') {
+      if (busy) { notifyError(t('sessionRenew.errors.MISSION_BUSY')); return false }
+      clearCommandDraft()
+      const toastId = toast.loading(t('slash.compact.running'))
+      try {
+        await renewAgentSessionWithSummary(active.id)
+        toast.success(t('slash.compact.done'), { id: toastId })
+      } catch (error) {
+        toast.dismiss(toastId)
+        const code = error instanceof SessionRenewError ? error.code : null
+        notifyError(t('slash.compact.failed'), {
+          detail: code && RENEW_REFUSALS.has(code) ? t(`sessionRenew.errors.${code}`) : error instanceof Error && error.message ? error.message : undefined,
+        })
+      }
+      return true
+    }
+    return false
+  }
+
+  const submit = async (mode?: 'interrupt') => {
     // Text is required (server contract: 400 on empty text) — an attachment-only
     // submit must NOT clear the chips into a silently-dropped turn.
     // A send during an upload would drop the pending attachment on the floor.
     if (blocked || uploading || !hasDraft || submittingRef.current) return
-    const textForTurn = input.trim() || contextChips.map((chip) => chip.token).join(' ')
+    // A known slash command runs here; anything else starting with `/` is sent as typed.
+    const slash = parseSlashCommand(input)
+    if (slash && !isMessageCommand(slash)) { await runSlashCommand(slash); return }
+    if (slash?.command.id === 'interrupt' && busy && !steering) {
+      // Outside Intent an interrupt is a stop; the message then opens the next turn.
+      cancelInterrupt()
+      await abort()
+    }
+    const textForTurn = (slash ? slash.args : input.trim()) || contextChips.map((chip) => chip.token).join(' ')
+    // `/steer` and `/queue` pick the delivery of a busy send; `/interrupt` cuts an Intent turn.
+    const deliveryMode: 'steer' | 'interrupt' | undefined = slash
+      ? (slash.command.id === 'steer' && busy ? 'steer' : slash.command.id === 'interrupt' && busy && steering ? 'interrupt' : undefined)
+      : steering ? (mode === 'interrupt' ? 'interrupt' : 'steer') : undefined
     const opts = {
       ...(attached.length ? { attachmentIds: attached.map((a) => a.id) } : {}),
       ...(contextChips.length ? { contextRefs: contextChips.map(toContextReference) } : {}),
@@ -588,7 +850,12 @@ export function AgentComposer({
     submittingRef.current = true
     setSubmitting(true)
     try {
-      const result = await send(textForTurn, { ...opts, queueId: requestIdentity.queueId, ...(interrupting ? { deliveryMode: 'interrupt' as const } : {}) })
+      const result = await send(textForTurn, {
+        ...opts,
+        queueId: requestIdentity.queueId,
+        ...(deliveryMode ? { deliveryMode } : {}),
+        ...(agentTurn ? { agentBusy: true } : {}),
+      })
       // A materialized mission owns the draft from here on: rejection restores
       // into the conversation the turn actually reached, not the sentinel slot.
       const targetKey = result.conversationId ?? draftKey
@@ -619,6 +886,13 @@ export function AgentComposer({
   }
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.nativeEvent.isComposing) return
+    // ⌘↵ / Ctrl+Enter sends what is typed, even with a menu open (Enter would pick from it).
+    if (isSendChord(e.nativeEvent)) {
+      e.preventDefault()
+      if (inQueueEdit) void saveQueueEdit()
+      else void submit()
+      return
+    }
     // Shift+Tab in the message editor cycles the autonomy tier, as it does
     // everywhere else in a mission (and in the floating panel, where it used to
     // reach the panel's own handler while Mission mode moved focus instead). The
@@ -646,8 +920,14 @@ export function AgentComposer({
         return
       }
       if (e.key === 'Enter' || e.key === 'Tab') {
-        e.preventDefault()
         const item = visiblePaletteItems[activePaletteIndex] ?? visiblePaletteItems[0]
+        // No choice matches a command's argument: Enter runs the command as typed (and says why it cannot).
+        if (!item && paletteTrigger.mode === 'command' && e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault()
+          void submit()
+          return
+        }
+        e.preventDefault()
         if (item) selectPaletteItem(item)
         return
       }
@@ -661,13 +941,26 @@ export function AgentComposer({
       e.preventDefault()
       // In queue-edit mode Enter SAVES the slot in place — it never sends.
       if (inQueueEdit) void saveQueueEdit()
-      else submit()
+      else void submit()
       return
     }
     if (e.key === 'Escape' && inQueueEdit) {
       e.preventDefault()
       e.stopPropagation() // don't let the panel treat it as a close
       exitQueueEdit('restore')
+      return
+    }
+    if (e.key === 'Escape' && commandPanel) {
+      e.preventDefault()
+      e.stopPropagation()
+      setCommandPanel(null)
+      return
+    }
+    // Esc interrupts the running turn (Undo for a moment; Esc again stops it at once).
+    if (e.key === 'Escape' && busy && !blocked && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey) {
+      e.preventDefault()
+      e.stopPropagation()
+      requestInterrupt()
       return
     }
     // Arrow semantics: while ≥1 queued message exists the arrows drive the
@@ -733,7 +1026,8 @@ export function AgentComposer({
   if (active?.archivedAt) return <p role="status" className="px-4 py-3 text-sm text-muted-foreground">{t('archive.readOnly')}</p>
 
   return (
-    <div className="@container shrink-0">
+    <div ref={rootRef} className="@container shrink-0">
+      {commandPanel && <ComposerCommandPanel view={commandPanel} onClose={() => { setCommandPanel(null); editorRef.current?.focus() }} />}
       {inQueueEdit && editingItem && (
         <div
           data-testid="queue-edit-chip"
@@ -912,8 +1206,8 @@ export function AgentComposer({
               // The block names its real cause: no provider, or another window owns the draft.
               providersReady === false ? t('noProvider.placeholder')
                 : blocked ? t('composer.blockedByWindow')
-                : interrupting ? t('interrupt.placeholder')
-                  : isStreaming ? t('queue.placeholder')
+                : steering ? t('steerSend.placeholder')
+                  : busy ? t('queue.placeholder')
                     : composerMode?.placeholder
                       // A mission in progress asks for a reply; only the EMPTY
                       // compose screen invites a new mission.
@@ -925,6 +1219,10 @@ export function AgentComposer({
             }`}
           />
         </div>
+        {/* One row, two groups. The chips on the left name themselves only when the composer is wide enough
+            for every name AND the usage, the model and the send controls on the right (`@min-[1120px]`); a
+            narrower composer (a split pane, a small window) keeps their icons and counts. One breakpoint for
+            all of them: at 640px the names alone took the row and pushed the send button out of the box. */}
         <div className="flex w-full items-center gap-1" data-testid="agent-composer-controls">
         {!inQueueEdit && <AgentPlusMenu
           open={plusOpen}
@@ -948,7 +1246,7 @@ export function AgentComposer({
         />}
           <AgentTierChip compact level={active?.tier_level ?? draftTierLevel} onCycle={cycleTier} />
           {composerMode && (unstarted || showModeBadge) && <MissionModeBadge badge={composerMode.badge} variant="composer" testId="agent-composer-mode-chip" />}
-          {activeId && !unstarted && <MissionPlanPill messages={messages} />}
+          {activeId && !unstarted && <MissionPlanPill messages={messages} projectId={backgroundProjectId} conversationId={activeId} />}
           {activeId && !unstarted && backgroundProjectId && <MissionFlowsPill projectId={backgroundProjectId} conversationId={activeId} workingCopy={conversationMode?.attributes?.['data-flow'] ?? ''} />}
           {activeId && !unstarted && backgroundProjectId && (
             <HoverPopover
@@ -963,7 +1261,7 @@ export function AgentComposer({
                   className="relative inline-flex h-8 min-w-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-1.5 text-sm text-muted-foreground hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
                 >
                   <ListTree className="h-4 w-4 shrink-0" aria-hidden />
-                  <span className="hidden @min-[640px]:inline">{t('backgroundProcess.history.button')}</span>
+                  <span className="hidden @min-[1120px]:inline">{t('backgroundProcess.history.button')}</span>
                   {backgroundProcesses.length > 0 && (
                     <span aria-hidden className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-info/15 px-1 text-caption font-medium tabular-nums text-accent-info">
                       {backgroundProcesses.length}
@@ -992,7 +1290,7 @@ export function AgentComposer({
                   className="relative inline-flex h-8 min-w-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-1.5 text-sm text-muted-foreground hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
                 >
                   <Activity className="h-4 w-4 shrink-0" aria-hidden />
-                  <span className="hidden @min-[640px]:inline">{t('missionResources.button')}</span>
+                  <span className="hidden @min-[1120px]:inline">{t('missionResources.button')}</span>
                 </button>
               }
             >
@@ -1009,7 +1307,8 @@ export function AgentComposer({
         )}
 
           <div className="ml-auto flex min-w-0 max-w-[60%] items-center gap-1">
-            {active && <AgentContextUsageRing usage={active.contextUsage} conversationId={active.id} busy={isStreaming} modeBlocked={!!conversationMode} />}
+            {active && <AgentUsagePill conversationId={active.id} usage={active.usage} contextUsage={active.contextUsage} busy={isStreaming} modeBlocked={!!conversationMode} />}
+            {active && <AgentHelpersChip conversationId={active.id} provider={provider} model={effectiveModel} effort={effort} />}
             <AgentRuntimeSelector provider={provider} providers={selectableProviders.map(value => ({ value, label: providerOptionLabel(value) }))}
               models={models} model={effectiveModel} efforts={efforts} effort={effort}
               defaultEffort={defaultReasoningEffortForProvider(provider, effectiveModel) ?? ''}
@@ -1018,7 +1317,7 @@ export function AgentComposer({
               onModel={value => { void setModel(value).catch(() => notifyError(t('errors.modelSwitchFailed'))) }}
               onEffort={value => { void setEffort(value).catch(() => notifyError(t('errors.effortSwitchFailed'))) }} />
         {/* Stop remains separate from Send/Save so typing never hides it. */}
-        {isStreaming && (
+        {busy && (
           <button type="button" onClick={() => void abort()} aria-label={t('stop')} title={t('stop')}
             className="inline-flex h-8 w-8 items-center justify-center shrink-0 rounded-full bg-destructive p-1.5 text-destructive-foreground transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50 focus-visible:ring-offset-1 focus-visible:ring-offset-card">
             <Square className="h-4 w-4" fill="currentColor" />
@@ -1035,22 +1334,37 @@ export function AgentComposer({
           >
             <Check className="h-4 w-4" />
           </button>
-        ) : interrupting ? (
+        ) : steering ? (
+          <>
+            {/* Secondary: cut the running step now (the person's explicit choice). */}
+            <button
+              type="button"
+              onClick={() => void submit('interrupt')}
+              disabled={blocked || !hasDraft || submitting}
+              aria-label={t('interrupt.send')}
+              title={t('interrupt.sendHint')}
+              data-testid="agent-composer-interrupt"
+              className="inline-flex h-7 w-7 items-center justify-center shrink-0 rounded-full border border-border/60 p-1 text-muted-foreground transition-colors hover:border-accent-highlight/60 hover:text-accent-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-highlight/50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Zap className="h-3.5 w-3.5" />
+            </button>
+            {/* Primary: the message reaches the running turn at its next step; nothing is cut. */}
+            <button
+              type="button"
+              onClick={() => void submit()}
+              disabled={blocked || !hasDraft || submitting}
+              aria-label={t('steerSend.send')}
+              title={t('steerSend.sendHint')}
+              data-testid="agent-composer-steer"
+              className="relative inline-flex h-8 w-8 items-center justify-center shrink-0 rounded-full bg-accent-primary p-1.5 text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <SendHorizontal className="h-4 w-4" />
+            </button>
+          </>
+        ) : busy ? (
           <button
             type="button"
-            onClick={submit}
-            disabled={blocked || !hasDraft || submitting}
-            aria-label={t('interrupt.send')}
-            title={t('interrupt.sendHint')}
-            data-testid="agent-composer-interrupt"
-            className="relative inline-flex h-8 w-8 items-center justify-center shrink-0 rounded-full bg-accent-highlight p-1.5 text-background transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <Zap className="h-4 w-4" />
-          </button>
-        ) : isStreaming ? (
-          <button
-            type="button"
-            onClick={submit}
+            onClick={() => void submit()}
             disabled={blocked || !hasDraft || submitting}
             aria-label={t('queue.send')}
             title={t('queue.sendHint')}
@@ -1061,7 +1375,7 @@ export function AgentComposer({
         ) : (
           <button
             type="button"
-            onClick={submit}
+            onClick={() => void submit()}
             disabled={blocked || !hasDraft || submitting}
             aria-label={t('send')}
             title={t('sendHint')}

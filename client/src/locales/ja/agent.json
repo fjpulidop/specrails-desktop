@@ -181,7 +181,7 @@
     "mode": {
       "reference": {
         "title": "参照",
-        "hint": "@ プロジェクト、仕様、ミッション"
+        "hint": "@ ファイル、spec、実行 · @spec: @run: @file: で絞り込み"
       },
       "trace": {
         "title": "トレース",
@@ -190,6 +190,10 @@
       "action": {
         "title": "アクション",
         "hint": "/ このコンテキストのコマンド"
+      },
+      "command": {
+        "title": "コマンド",
+        "hint": "コマンドの値を選ぶ"
       }
     },
     "plus": {
@@ -1074,7 +1078,8 @@
     "count_one": "エージェント {{count}} 件",
     "count_other": "エージェント {{count}} 件",
     "finishedIn": "{{elapsed}} で完了",
-    "delegatedHint": "Specrails が {{provider}}（{{model}}）で起動しました。コストは別に集計されます。"
+    "delegatedHint": "Specrails が {{provider}}（{{model}}）で起動しました。コストは別に集計されます。",
+    "answeringYou": "あなたのメッセージに回答中"
   },
   "sessionNotice": {
     "host_degraded": "繰り返しの失敗により、このプロジェクトでは Core セッションを利用できません。このターンは従来の方式で実行されました（バックグラウンドのサブエージェントなし）。原因を解消したら再試行してください。",
@@ -1093,7 +1098,7 @@
   "cardPending": "カードを準備しています…",
   "interrupt": {
     "placeholder": "入力して割り込み — エージェントはすぐに方向を変えます",
-    "send": "割り込んで送信",
+    "send": "今すぐ割り込む",
     "sendHint": "現在のステップを止めて、すぐにメッセージをエージェントに渡します"
   },
   "flow": {
@@ -1235,12 +1240,14 @@
         "settling": "Intent が状態の保存を終えるまでお待ちください",
         "busy": "実行中の操作が終わるまでお待ちください",
         "noSpec": "Intent の spec はまだ準備できていません",
-        "noChanges": "まだ引き渡すものがありません: 変更されたファイルはありません"
+        "noChanges": "まだ引き渡すものがありません: 変更されたファイルはありません",
+        "checking": "エージェントが hand-off 前に作業を確認しています。完了をお待ちください"
       },
       "viewChangesStats": "変更を表示 · {{files}}、+{{additions}} −{{deletions}}",
       "handOff": "引き渡す",
       "close": "この Intent を閉じる",
-      "closed": "Intent を閉じました。ブランチは残っています。"
+      "closed": "Intent を閉じました。ブランチは残っています。",
+      "handOffAnyway": "それでも hand-off する"
     },
     "preview": {
       "open": "プレビュー",
@@ -1396,6 +1403,68 @@
       },
       "openMission": "Intent のミッションを開く",
       "started": "スペック #{{id}} を {{branch}} で探索中"
+    },
+    "spec": {
+      "syncing": "Spec：最新化しています…",
+      "never": "Spec：まだ同期されていません",
+      "failed": "Spec：最後の同期が完了しなかったため、hand-off が導出します",
+      "currentUnknown": "Spec：同期済み",
+      "currentRequirements_one": "Spec：同期済み、要件 {{count}} 件",
+      "currentRequirements_other": "Spec：同期済み、要件 {{count}} 件",
+      "currentTested_one": "Spec：同期済み、要件 {{count}} 件中 {{tagged}} 件にタグ付きテストあり",
+      "currentTested_other": "Spec：同期済み、要件 {{count}} 件中 {{tagged}} 件にタグ付きテストあり",
+      "misses": "不足：",
+      "missUntested_one": "テストのない要件 {{count}} 件",
+      "missUntested_other": "テストのない要件 {{count}} 件",
+      "missTags_one": "この変更が触れたファイル内で、存在しない要件を指すテストタグ {{count}} 件(この変更より前のものの可能性あり)",
+      "missTags_other": "この変更が触れたファイル内で、存在しない要件を指すテストタグ {{count}} 件(この変更より前のものの可能性あり)",
+      "missDecisions_one": "記録されていない決定 {{count}} 件",
+      "missDecisions_other": "記録されていない決定 {{count}} 件",
+      "missFiles_one": "説明のない変更ファイル {{count}} 件",
+      "missFiles_other": "説明のない変更ファイル {{count}} 件",
+      "pill": "書記",
+      "pillTitle": "書記",
+      "pillDescription": "hand-off の前に Specrails がこの Intent について記録した内容です。エージェントは自身の pre-hand-off を実行したとき、またはあなたが渡したときに読みます。",
+      "pillOpen": "書記のメモを開く",
+      "sectionChecks": "hand-off のチェック",
+      "installed": "チェックを実行するためにこのマシンにインストールしたもの:",
+      "sectionSpec": "Spec",
+      "sectionHistory": "履歴",
+      "checksNever": "この作業ではまだ実行されていません。",
+      "checksRunning": "チェック: 現在の作業に対して実行中…",
+      "checksBlocked": "チェック: ここでは実行できませんでした",
+      "checksFailed_one": "チェック: {{total}} 件中 {{count}} 件のコマンドが失敗",
+      "checksFailed_other": "チェック: {{total}} 件中 {{count}} 件のコマンドが失敗",
+      "checksPassed_one": "チェック: {{count}} 件のコマンドが成功",
+      "checksPassed_other": "チェック: {{count}} 件のコマンドが成功",
+      "checksPassedStale_one": "チェック: {{count}} 件成功、その後ファイルが変更されました",
+      "checksPassedStale_other": "チェック: {{count}} 件成功、その後ファイルが変更されました",
+      "checkNow": "pre-hand-off を実行",
+      "checkRunning": "実行中…",
+      "tellAgent": "メモをエージェントに渡す",
+      "toldAgent": "エージェントに送信しました",
+      "nothingToTell": "渡す内容はありません",
+      "historyCheck": "Pre-hand-off",
+      "historySync": "Spec 同期",
+      "historyState": "{{state}}",
+      "historySeconds_one": "{{count}} 秒",
+      "historySeconds_other": "{{count}} 秒",
+      "verdict": {
+        "passed": "成功",
+        "failed": "失敗",
+        "blocked": "実行不可"
+      },
+      "repoNoChecks": "このリポジトリにはチェックが設定されていません",
+      "repoNotRun": "ここでは何も実行されませんでした",
+      "repoOther": "その他",
+      "historyCheckpoint": "チェックポイント",
+      "checksNotRun": "チェック: この作業ではまだ実行されていません。hand-off は失敗を自分で見つけますが、修正ラウンドを 1 回ずつ要します。",
+      "sectionReview": "hand-off 前のレビュー",
+      "reviewIssues_one": "レビュー: hand-off のレビューが却下する点が {{count}} 件",
+      "reviewIssues_other": "レビュー: hand-off のレビューが却下する点が {{count}} 件",
+      "reviewClean": "レビュー: 修正点なし",
+      "reviewJudged_one": "要件 {{count}} 件を判定、うち {{weak}} 件はテストが実証していません",
+      "reviewJudged_other": "要件 {{count}} 件を 1 件ずつ判定、うち {{weak}} 件はテストが実証していません"
     }
   },
   "flowReturn": {
@@ -1408,6 +1477,7 @@
     "next": "Intent エージェントがこれから着手します。いつでも指示や停止ができます。",
     "automaticTurn": "自動ターン · Intent に戻る",
     "openingTurn": "自動ターン · Intent に入りました",
+    "networkTurn": "自動ターン · 切断後に再開",
     "titleFailure": "引き渡しが停止した理由"
   },
   "turnErrors": {
@@ -1692,20 +1762,54 @@
     "cpuShareHint": "Mac 全体に対する割合（{{cores}} コア）：100 % はすべてのコアが使用中です。"
   },
   "contextUsage": {
-    "open": "使用中のコンテキスト: {{percent}}%",
-    "title": "コンテキスト",
-    "description": "このミッションのプロバイダーセッションのコンテキストの使用量(プロバイダーの報告値)。",
     "tokens": "{{used}} / {{window}}",
-    "percent": "{{percent}}%",
     "model": "モデル",
     "sourceResponse": "最後の応答から計測",
     "sourceSessionFile": "{{provider}} セッションから読み取り",
     "compacted": "前回のターン中にプロバイダーがコンテキストを圧縮しました。",
     "highNote": "コンテキストがいっぱいになると、プロバイダーが自動的に圧縮します。要約を添えて新しいセッションを始めるのも効果的です。",
-    "openUnknown": "コンテキスト：ウィンドウの使用率は不明",
     "tokensUsedOnly": "{{used}} トークン使用",
     "windowUnknown": "プロバイダーがコンテキストウィンドウを報告していないため、使用率は不明です。",
     "usageUnknown": "プロバイダーが圧縮した直後のため、コンテキストの使用量は不明です。"
+  },
+  "usage": {
+    "title": "使用量",
+    "description": "このミッションのトークンとコストをエージェント別に表示します:メインエージェント、そのサブエージェント、Intent。",
+    "open": "使用量: {{value}}",
+    "openWarning": "使用量:{{value}}。作業中のエージェントの会話がウィンドウの {{percent}}% を占めています",
+    "processed": "{{tokens}} トークン処理",
+    "cached": "+キャッシュ読み取り {{tokens}}",
+    "cost": "コスト {{usd}}",
+    "costEstimated": "コスト ≈ {{usd}}(一部は料金表からの推定)",
+    "planValue": "定価換算 {{usd}}(プランに含まれます)",
+    "planValueNamed": "定価換算 {{usd}}({{plan}} プランに含まれます)",
+    "kinds": "入力 {{input}} · キャッシュ書き込み {{cacheWrite}} · 出力 {{output}} · キャッシュ読み取り {{cacheRead}}",
+    "agentsTitle": "エージェント別",
+    "agentsHint": "ミッション全体で各エージェントが新たに処理した量です。キャッシュから読み直した分は含みません。",
+    "agent": {
+      "main": "メインエージェント",
+      "intent": "Intent のエージェント",
+      "subagent": "サブエージェント",
+      "others_one": "ほか {{count}} 件のサブエージェント",
+      "others_other": "ほか {{count}} 件のサブエージェント",
+      "unitemized": "内訳なし"
+    },
+    "unitemizedHint": "プロバイダーが全エージェント分をまとめて報告したもので、どのエージェントかは不明です:サブエージェントの出力、ストリームされなかった応答、補助的な呼び出し(タイトル、要約)。",
+    "running": "実行中",
+    "delegatedTo": "{{provider}} 上",
+    "showAll": "{{count}} 件のサブエージェントをすべて表示",
+    "showFewer": "表示を減らす",
+    "promptOnly": "Claude はサブエージェントごとの出力を報告しないため、「内訳なし」に含まれます。",
+    "coverage": {
+      "legacy-turns": "この表示より前のターンにはエージェント別の合計がありません。",
+      "unreported-subagents": "使用量を報告していないサブエージェントがあります。",
+      "ledger-only": "メインエージェントのトークンはプロバイダーの台帳から取得しています。"
+    },
+    "memoryTitle": "現在の会話サイズ",
+    "memoryTitleOf": "{{agent}}:現在の会話サイズ",
+    "memoryHint": "会話が現在ウィンドウのどれだけを占めているかを示します。応答のたびにほぼすべてキャッシュから読み直されるため、上の合計には加算されません。",
+    "agentMemory": "メモリ {{percent}}% 使用中",
+    "empty": "まだ使用量はありません。"
   },
   "sessionRenew": {
     "action": "要約して新しく始める",
@@ -1825,7 +1929,47 @@
     "status": {
       "pending": "未着手",
       "in_progress": "進行中",
+      "review": "確認待ち",
+      "blocked": "ブロック中",
       "completed": "完了"
+    },
+    "delegated": {
+      "label": "委任",
+      "other": "その他の委任ステップ",
+      "files_one": "{{count}} ファイル",
+      "files_other": "{{count}} ファイル",
+      "state": {
+        "queued": "待機中",
+        "preparing": "準備中",
+        "running": "実行中",
+        "verifying": "検証中",
+        "ready": "統合待ち",
+        "integrating": "統合中",
+        "integrated": "統合済み",
+        "conflicts": "競合",
+        "failed": "失敗",
+        "budget_exhausted": "予算上限",
+        "cancelled": "停止"
+      }
+    },
+    "stepNote": {
+      "review": "ヘルパーが完了しました。次にエージェントが確認します。",
+      "blocked": "ブロック中: エージェントの対応が必要です。"
+    },
+    "reviewCount_one": "確認待ち {{count}} ステップ",
+    "reviewCount_other": "確認待ち {{count}} ステップ",
+    "blockedCount_one": "ブロック中 {{count}}",
+    "blockedCount_other": "ブロック中 {{count}}",
+    "helper": {
+      "unnamed": "ヘルパー",
+      "more": "+{{count}}",
+      "state": {
+        "running": "作業中",
+        "done": "完了",
+        "failed": "失敗",
+        "blocked": "停滞",
+        "cancelled": "停止"
+      }
     }
   },
   "missionFlows": {
@@ -2200,5 +2344,244 @@
   "newSinceAway": {
     "short": "新着",
     "label": "離れていた間の新着"
+  },
+  "costDetails": {
+    "show": "詳細",
+    "hide": "詳細を隠す",
+    "own": "エージェント自身のターン",
+    "subagents": "サブエージェント",
+    "estimatedHint": "≈ 推定配分：プロバイダーはエージェントとサブエージェントをまとめて課金します。各サブエージェントの分は使用したトークンから推定しています。合計は課金額と一致します。",
+    "notSplit": "未配分（以前のターン）",
+    "estimating": "配分を推定中…",
+    "partial": "一部のみ配分：以前のターンの一部には配分できるセッション履歴がありません。",
+    "bySubagent": "サブエージェント別",
+    "byPlanStep": "計画ステップ別（そのステップで起動したサブエージェント）",
+    "noStep": "計画ステップなし",
+    "more_one": "ほか {{count}} 件",
+    "more_other": "ほか {{count}} 件",
+    "fewer": "表示を減らす",
+    "metrics": "効率",
+    "avgContext": "リクエストあたりのコンテキスト",
+    "tokens": "{{tokens}} トークン",
+    "compactions": "圧縮",
+    "compactionsDetected": "{{count}}（検出）",
+    "perStep": "完了ステップあたりのコスト",
+    "perStepValue_one": "{{usd}} · {{count}} ステップ",
+    "perStepValue_other": "{{usd}} · {{count}} ステップ",
+    "replyTime": "返信までの時間",
+    "replyTimeValue": "中央値 {{median}} · p90 {{p90}}",
+    "subagentShare": "エージェントのコストのうち {{usd}}"
+  },
+  "helpers": {
+    "chip": "ヘルパー",
+    "open": "ヘルパーのモデルを表示",
+    "title": "ヘルパー",
+    "description": "このミッションが委任するエージェントです。選んだモデルとは別のモデルで動くものがあります。",
+    "role": {
+      "builder": "ビルダー",
+      "verifier": "検証役",
+      "runner": "実行役",
+      "scribe": "書記役"
+    },
+    "sameAsMission": "ミッションと同じ",
+    "defaultModel": "既定のモデル",
+    "useMissionModel": "すべてにミッションのモデルを使う",
+    "saveFailed": "ヘルパーを変更できませんでした"
+  },
+  "steerSend": {
+    "placeholder": "エージェントの作業に追加 — 次のステップで読みます",
+    "send": "送信",
+    "sendHint": "エージェントは作業を止めずに、次のステップであなたのメッセージを読みます"
+  },
+  "missionHealth": {
+    "healed": {
+      "released-input": "メッセージを届けました",
+      "settled-turn": "ミッションの停滞を解消しました",
+      "released-stranded": "止まっていたメッセージを解放しました",
+      "delivered-queue": "待機中のメッセージを届けました"
+    },
+    "healedWhy": {
+      "released-input": "エージェントがバックグラウンド作業中でメッセージをまだ受け取っていなかったため、Specrails が送信しました。",
+      "settled-turn": "エージェントはすでに終了していましたが、ミッションは作業中のままでした。",
+      "released-stranded": "エージェントのセッションがメッセージを開始せずに保持していました。必要ならもう一度送信してください。",
+      "delivered-queue": "何も実行されていないのにメッセージが待機していたため、Specrails が届けました。"
+    },
+    "continued": "自動で続行しました（本日 {{max}} 回中 {{attempt}} 回目）",
+    "continuedPlain": "自動で続行しました",
+    "capped": "一時停止：本日の自動続行が {{max}} 回に達しました",
+    "cappedWhy": "メッセージを送ると続行します。1 日の上限はミッションのメニュー ▸ 詳細設定で変更できます。",
+    "reason": {
+      "limit": "セッションがバックグラウンドの時間上限に達したため、止まったところから未完了のプランを再開しました。",
+      "stalled": "セッションの進行が止まったため、止まったところから未完了のプランを再開しました。"
+    },
+    "show": "理由を表示",
+    "hide": "隠す",
+    "network": {
+      "resumed": "接続が戻り続行しました",
+      "resumedByPerson": "接続が切れた後に続行しました",
+      "expired": "{{minutes}} 分後にネットワークの待機をやめました",
+      "cancelled": "ネットワークの待機をやめました",
+      "stopped": "ネットワーク待機中に停止しました",
+      "why": {
+        "resumed": "プロバイダーに再び接続できたため、ミッションは接続が切れた所から、完了済みの作業を先に確認して続行しました。待機中に送られたメッセージはその後に続きました。",
+        "expired": "待機中ずっとプロバイダーに接続できませんでした。ネットワークが戻ったらカードから再試行してください。",
+        "cancelled": "待機は取り消され、保留中のメッセージは送信されました。"
+      }
+    }
+  },
+  "networkWait": {
+    "title": "{{provider}} との接続が切れました",
+    "lostAt": "{{time}} に {{provider}} との接続が切れました",
+    "body": {
+      "auto": "ネットワークが戻るとミッションは自動で続行します。次の確認: {{time}}。",
+      "retryOnce": "ネットワークが戻ると一度だけ再試行します。次の確認: {{time}}。",
+      "paused": "待機は一時停止中です。再試行するか再び待つまで何も続行しません。",
+      "manual": "待機は終了しました。ネットワークが戻ったら再試行してください。"
+    },
+    "held_one": "続行まで {{count}} 件のメッセージを保留中",
+    "held_other": "続行まで {{count}} 件のメッセージを保留中",
+    "resume": "今すぐ再試行",
+    "pause": "一時停止",
+    "waitAgain": "もう一度待つ",
+    "cancel": "待機をやめる",
+    "failed": "待機を変更できませんでした"
+  },
+  "autonomy": {
+    "menu": "詳細設定…",
+    "title": "詳細設定",
+    "autoContinue": "上限後も作業を続ける",
+    "autoContinueHint": "プランのステップが残ったままセッションが上限に達したとき、ミッションは自動で続行します。",
+    "onlyAutonomous": "ミッションが「自律」権限レベルで動作しているときに適用されます。",
+    "perDay": "1 日あたりの自動続行回数",
+    "hours": "バックグラウンドの時間",
+    "used_one": "過去 24 時間で {{max}} 回中 {{count}} 回使用",
+    "used_other": "過去 24 時間で {{max}} 回中 {{count}} 回使用",
+    "planNudge": "プランを最新に保つ",
+    "planNudgeHint": "プランが進行中の作業と合わなくなると、Specrails が次のステップでエージェントに知らせます。すべてのミッションに適用されます。",
+    "planStaleMinutes": "プランが古いとみなすまで（分）",
+    "reset": "デフォルトに戻す",
+    "loadFailed": "ミッションの設定を読み込めませんでした",
+    "saveFailed": "ミッションの設定を保存できませんでした"
+  },
+  "sessionHandoff": {
+    "marker": "新しいセッションで続行しました",
+    "show": "引き継ぎを表示",
+    "hide": "引き継ぎを隠す",
+    "why": "エージェントのコンテキストが大きくなったため、計画ステップでこの引き継ぎから続行しました。",
+    "whyPercent": "エージェントのコンテキストが {{percent}}% に達したため、計画ステップでこの引き継ぎから続行しました。",
+    "resumeMarker": "Intent 再開用の引き継ぎを保存しました",
+    "resumeWhy": "Intent は一時停止しました。次のセッションは会話を読み直す代わりに、この引き継ぎから始まります。"
+  },
+  "toolRow": {
+    "status": {
+      "running": "実行中",
+      "done": "完了",
+      "failed": "失敗",
+      "noResult": "結果の報告なし"
+    },
+    "mcp": "MCP",
+    "input": "入力",
+    "output": "出力",
+    "error": "エラー",
+    "noOutput": "出力なし",
+    "waitingOutput": "結果を待っています…",
+    "noOutputReported": "このプロバイダーは呼び出しの結果を報告しませんでした。",
+    "inputClipped": "長い値はここでは短縮表示です。エージェントには全体が渡っています。",
+    "earlier_one": "それ以前のツール呼び出し {{count}} 件",
+    "earlier_other": "それ以前のツール呼び出し {{count}} 件",
+    "summary": {
+      "tools_one": "ツールを {{count}} 回使用",
+      "tools_other": "ツールを {{count}} 回使用",
+      "files_one": "{{count}} ファイルを編集",
+      "files_other": "{{count}} ファイルを編集",
+      "failed_one": "{{count}} 件失敗",
+      "failed_other": "{{count}} 件失敗"
+    },
+    "diff": {
+      "label": "{{path}} の変更",
+      "newContent": "新しい内容",
+      "deleted": "削除",
+      "added": "追加:",
+      "removed": "削除:",
+      "showMore_one": "あと {{count}} 行を表示",
+      "showMore_other": "あと {{count}} 行を表示",
+      "showLess": "折りたたむ",
+      "partial": "変更の一部です(長い値は短縮されています)。"
+    }
+  },
+  "slash": {
+    "group": "コマンド",
+    "current": "現在",
+    "close": "閉じる",
+    "panelHint": "Esc で閉じる",
+    "needsMission": "まずメッセージを送ってください。このコマンドは開始済みのミッションで使えます。",
+    "arg": {
+      "model": "<モデル>",
+      "effort": "<レベル>",
+      "message": "<メッセージ>"
+    },
+    "model": {
+      "description": "ミッションのモデルを切り替える(名前なし: 選択メニューを開く)",
+      "group": "モデル",
+      "unknown": "このプロバイダーに「{{model}}」というモデルはありません。",
+      "done": "モデル: {{model}}"
+    },
+    "effort": {
+      "description": "エージェントの思考量を設定する(レベルなし: 選択メニューを開く)",
+      "group": "推論量",
+      "unknown": "「{{effort}}」はここで使えるレベルではありません。レベル: {{levels}}。",
+      "done": "推論量: {{effort}}",
+      "unsupported": "このモデルには推論量のレベルがありません。"
+    },
+    "plan": {
+      "description": "ミッションの計画を表示",
+      "none": "このミッションにはまだ計画がありません。"
+    },
+    "compact": {
+      "description": "このセッションの要約から新しいセッションを始める",
+      "running": "新しいセッション用の要約を書いています…",
+      "done": "新しいセッションの準備ができました。次のメッセージで始まります。",
+      "failed": "新しいセッションを始められませんでした"
+    },
+    "interrupt": {
+      "description": "実行中のターンを止める(メッセージ付き: 中断してそれを伝える)",
+      "idle": "実行中のものはありません。"
+    },
+    "steer": {
+      "description": "実行中のターンに今すぐ伝える(次のステップで読まれます)"
+    },
+    "queue": {
+      "description": "実行中のターンが終わったら送る"
+    },
+    "cost": {
+      "description": "このミッションのコストと、その内訳",
+      "title": "ミッションのコスト",
+      "loading": "コストを読み込んでいます…",
+      "turns_one": "課金されたターン {{count}} 件",
+      "turns_other": "課金されたターン {{count}} 件",
+      "unpriced_one": "{{count}} 件のターンはまだ料金が報告されていません。",
+      "unpriced_other": "{{count}} 件のターンはまだ料金が報告されていません。"
+    },
+    "help": {
+      "description": "コマンド、ショートカット、メンション",
+      "title": "入力欄のヘルプ",
+      "commands": "コマンド",
+      "keys": "キー",
+      "mentions": "メンション",
+      "mentionsBody": "@ でファイル、spec、実行、プロジェクトを指定(@spec:、@run:、@file: で絞り込み。文字が順に並んでいれば一致します。例: @agcomp)。# で ID から spec や実行を指定。",
+      "passthrough": "/ で始まるその他のテキストは、入力どおりエージェントに送られます。"
+    }
+  },
+  "keys": {
+    "send": "送信",
+    "sendChord": "メニューが開いていても送信",
+    "newLine": "改行",
+    "interrupt": "実行中のターンを中断(少しの間は取り消し可能。もう一度 Esc で即時)",
+    "editQueued": "最後にキューに入れたメッセージを編集(なければ以前のメッセージ)",
+    "focusComposer": "入力欄へ移動(もう一度: コマンドパレット)",
+    "cycleTier": "自律レベルを切り替える",
+    "pickReply": "提案された返信を選ぶ",
+    "interrupting": "ターンを中断しています…",
+    "interruptingHint": "もう一度 Esc ですぐに止めます。"
   }
 }

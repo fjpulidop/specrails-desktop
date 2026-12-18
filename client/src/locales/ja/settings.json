@@ -223,6 +223,26 @@
     "codeCopied": "コードをコピーしました",
     "cancel": "キャンセル"
   },
+  "pairCode": {
+    "description": "スマートフォンで Companion を開き、「コードでペアリング」を選んで、このコードを入力してください。",
+    "typeIt": "このコードを Companion に入力してください",
+    "codeLabel": "ペアリングコード：{{code}}",
+    "expiresIn": "有効時間：{{time}}",
+    "connecting": "スマートフォンが接続しています…",
+    "confirmTitle": "「{{device}}」がペアリングを求めています",
+    "confirmCheck": "スマートフォンにこの数字が表示されていることを確認してください：",
+    "checkLabel": "確認番号：{{check}}",
+    "confirmWarning": "自分のスマートフォンで、数字が同じ場合だけペアリングしてください。",
+    "approve": "ペアリング",
+    "decline": "拒否",
+    "denied": "ペアリングを拒否しました。何もペアリングされていません。",
+    "expired": "コードの有効期限が切れました。新しいコードを取得してください。",
+    "failed": "スマートフォンが接続できませんでした。新しいコードでもう一度お試しください。",
+    "newCode": "新しいコード",
+    "startFailed": "ペアリングを開始できませんでした：{{error}}",
+    "useQr": "QR コードでペアリングする",
+    "useCode": "コードでペアリングする"
+  },
   "coreUpdate": {
     "heading": "Specrails Core",
     "installed": "インストール済み:",
@@ -251,7 +271,16 @@
     "stableFallback": "specrails-core にはまだ安定版がないため、Core は当面最新に従います。",
     "updateFailed": "Core の更新に失敗しました",
     "checkFailed": "アップデートの確認に失敗しました",
-    "loadError": "Core の状態を更新できませんでした。"
+    "loadError": "Core の状態を更新できませんでした。",
+    "autoLabel": "Core を自動更新",
+    "autoOnHint": "何も実行していないときに、この Desktop が対応する最新の Core をインストールします。",
+    "autoOffHint": "ここで更新するまで Core は現在のバージョンのままです。",
+    "autoWaiting": "Core {{version}} は何も実行していないときにインストールされます。",
+    "autoDeveloperCore": "Desktop が開発用の Core を使っている間、自動更新はオフです。",
+    "needsNewerDesktop": "Core {{version}} には新しい Specrails Desktop が必要です。入手するには Desktop を更新してください。",
+    "autoOn": "Core は自動で更新されます",
+    "autoOff": "Core の自動更新はオフです",
+    "autoSaveFailed": "Core の更新設定を保存できませんでした"
   },
   "updateChannel": {
     "heading": "アップデートチャネル",
@@ -695,6 +724,30 @@
     "disabled": "実行にこのプロジェクトの .env ファイルは渡されなくなりました",
     "saveFailed": "環境ファイルの設定を保存できませんでした"
   },
+  "executionSlots": {
+    "title": "実行スロット",
+    "description": "重い処理(ビルド、テスト全体、エミュレーター)を一斉に始めず、このマシンで順番に実行します。クラスを追加するまではオフです。",
+    "unavailable": "インストールされた Core はまだ実行スロットに対応していません。ここで保存したクラスは対応後に適用されます。",
+    "usage": "エージェントはクラスの各コマンドを sr-slot 経由で開始します。クラスのスロットがすべて使用中の間は待機し、列の順番を表示します。",
+    "empty": "クラスなし:これまでどおり、すべてのコマンドがすぐに始まります。",
+    "name": "名前",
+    "capacity": "スロット数",
+    "maxWait": "最大待機時間(秒)",
+    "maxWaitNone": "制限なし",
+    "machine": "このマシンのすべてのプロジェクトで共有",
+    "commands": "コマンド",
+    "commandsHint": "実行ファイル名をカンマ区切りで指定します。このプロジェクトのエージェント、レール、ループは自動的にそれぞれのスロットで実行します。",
+    "match": "コマンドライン",
+    "matchHint": "1 行に 1 つのパターン。* は任意のテキストに一致します。一致する行を sr-slot なしで実行したエージェントには、ラップするよう求めます。",
+    "remove": "{{name}} を削除",
+    "addPreset": "heavy プリセットを追加",
+    "presetHint": "重い処理のためのマシン全体で 1 つのスロット",
+    "addClass": "クラスを追加",
+    "save": "保存",
+    "saved": "実行スロットを保存しました",
+    "saveFailed": "実行スロットを保存できませんでした",
+    "invalid": "各クラスを確認してください:名前は小文字・数字・-、スロット数は 1〜16、待機時間は整数の秒数または空欄です。"
+  },
   "missionAgent": {
     "title": "ミッションエージェント",
     "description": "ミッションエージェントの動作: あなた自身の指示、使用できる GitHub リポジトリ、クローン先。",
@@ -763,6 +816,145 @@
       "descriptionGlobal": "指示は削除され、このプロジェクトではエージェントがグローバルの指示に戻ります。",
       "descriptionNone": "指示は削除されます。グローバルの指示がないため、エージェントは基本の動作だけを使います。",
       "confirm": "削除してグローバルを使う"
+    }
+  },
+  "agentHelpers": {
+    "title": "ヘルパーと MCP サーバー（詳細）",
+    "description": "任意。ミッションが委任するヘルパーが使うモデルと、このプロジェクトのミッションが読み込む MCP サーバーを選びます。既定ではヘルパーはミッションのモデルを使い、有効なコネクタはすべて読み込まれます。",
+    "rolesLabel": "ヘルパー",
+    "rolesHint": "メインのエージェントは引き続きミッションのモデル選択に従います。ここでの選択はこのプロジェクトのミッションに適用され、ミッション個別の設定が優先されます。",
+    "role": {
+      "builder": "ビルダー",
+      "verifier": "検証役",
+      "runner": "実行役",
+      "scribe": "書記役"
+    },
+    "hint": {
+      "scribe": "既定でオン。Intent の pre-hand-off で、Specrails はその OpenSpec 変更も書き、変更が提案するチェックを実行し、不足を示します。hand-off は差分全体から導出し直さずにそれを採用します。pre-hand-off ごとに導出 1 回分のコストがかかります。設定済みのチェックだけを実行するにはオフにします。"
+    },
+    "enabled": "{{role}} を有効化",
+    "modelLabel": "{{role}} のモデル",
+    "effortLabel": "{{role}} の推論レベル",
+    "model": {
+      "default": "既定（アプリ）",
+      "inherit": "ミッションと同じ",
+      "balanced": "安価なティア",
+      "fast": "最速のティア"
+    },
+    "effort": {
+      "default": "既定の推論レベル",
+      "inherit": "ミッションと同じ"
+    },
+    "mcpLabel": "ミッションの MCP サーバー",
+    "mcpHint": "このプロジェクトに必要なサーバーだけを読み込みます。Specrails 自身のツールは常に読み込まれます。",
+    "mcpMode": {
+      "app": "アプリのコネクタ一覧を使う",
+      "only": "選んだサーバーのみ"
+    },
+    "mcpNone": "ユーザーレベルの MCP サーバーやコネクタは見つかりませんでした。",
+    "saveFailed": "ヘルパー設定を保存できませんでした",
+    "routingTitle": "ミッションのヘルパー",
+    "routingLabel": "ヘルパーのモデル",
+    "routingHint": "ヘルパーはミッションが委任するエージェントです。メインのエージェントは常にミッションで選んだモデルを使います。",
+    "routing": {
+      "inherit": "ミッションと同じ（既定）",
+      "tiered": "同じプロバイダーの安価なティア"
+    },
+    "preReviewLabel": "hand-off 前のレビュー",
+    "preReviewHint": "既定ではオフ。Intent のエージェントが pre-hand-off を実行すると、レビュアーがコードとテストも読み、hand-off のレビューが却下する点を伝えます。テストは良くなりますが、hand-off ごとにレビューが 1〜2 回増え、修正ラウンドを必ず省けるわけではありません。"
+  },
+  "sessionRenewal": {
+    "title": "計画ステップで新しいセッション",
+    "label": "Intent の作業を新しいセッションで続ける",
+    "hint": "長い Intent セッションは毎回のリクエストでコンテキスト全体を読み直します。いずれかのしきい値を超えた次の計画ステップで、エージェントは引き継ぎを書き、同じブランチの新しいセッションで続行します。既定でオン。通常のミッションは変わりません。",
+    "projectHint": "任意。このプロジェクトの Intent セッションについてアプリの設定を上書きします。",
+    "modeLabel": "新しいセッションで続けるタイミング",
+    "mode": {
+      "inherit": "アプリと同じ",
+      "stepBoundary": "しきい値を超えた計画ステップで",
+      "off": "しない"
+    },
+    "atPercent": "使用中のコンテキスト",
+    "atTokens": "またはコンテキストのサイズ",
+    "thousandTokens": "千トークン",
+    "tokensHint": "先に達した方。コンテキストウィンドウが大きいほどリクエストごとのコストが上がるため、割合が低くてもサイズの上限が適用されます。",
+    "saveFailed": "新しいセッションの設定を保存できませんでした",
+    "resumeLabel": "一時停止した Intent を再開するとき",
+    "resumeWith": {
+      "inherit": "アプリと同じ",
+      "handoff": "一時停止時に保存した引き継ぎから始める",
+      "history": "会話を読み直す"
+    },
+    "resumeHint": "引き継ぎには計画、変更されたファイル、エージェントのメモ、未解決の質問、最後のやり取りが含まれます。AI を呼び出さずに作成され、会話よりずっと小さくなります。メモが書かれていない場合は会話を読み直します。"
+  },
+  "interfaceLevel": {
+    "title": "インターフェース",
+    "description": "新しいインストールは、Claude Code や Codex と同じくチャットから始まります。ボード、スペック、レール、Intent、ループは役に立つときに表示され、一度使えば隠れません。",
+    "auto": "使い方に合わせる",
+    "autoHint": "概念は役に立つときに表示されます",
+    "full": "すべて表示",
+    "fullHint": "最初からすべての領域を表示",
+    "existing": "このインストールはすでに使われていたため、完全なインターフェースのままです。",
+    "tipsTitle": "Claude Code や Codex から来た方へのヒント",
+    "resetHints": "ヒントをもう一度表示",
+    "resetHintsDone": "次にそれぞれの概念に出会ったとき、ヒントがもう一度表示されます。",
+    "failed": "インターフェースの設定を保存できませんでした。",
+    "loadFailed": "インターフェースの設定を読み込めませんでした。"
+  },
+  "userEnvironment": {
+    "line": "使用中:{{parts}}",
+    "provider": "あなたの {{provider}} の設定:{{items}}",
+    "notCarried": "あなたの {{provider}} の設定は引き継がれません",
+    "details": "詳細",
+    "hide": "詳細を隠す",
+    "more": "ほか {{count}} 件",
+    "project": "このプロジェクト独自:{{items}}",
+    "conflictsTitle": "Specrails が意図的に設定するもの",
+    "carryLabel": "Claude Code の設定を Specrails のセッションに引き継ぐ",
+    "carryHint": "ミッションと Intent セッションには、あなたのフック(Specrails の安全フックと並行)、プラグイン、スキル、サブエージェント、コマンド、CLAUDE.md が引き継がれます。レールとループは Specrails 独自の設定のままです。",
+    "saveFailed": "設定を保存できませんでした",
+    "count": {
+      "mcpServers_one": "MCP サーバー {{count}} 件",
+      "mcpServers_other": "MCP サーバー {{count}} 件",
+      "skills_one": "スキル {{count}} 件",
+      "skills_other": "スキル {{count}} 件",
+      "commands_one": "コマンド {{count}} 件",
+      "commands_other": "コマンド {{count}} 件",
+      "agents_one": "サブエージェント {{count}} 件",
+      "agents_other": "サブエージェント {{count}} 件",
+      "plugins_one": "プラグイン {{count}} 件",
+      "plugins_other": "プラグイン {{count}} 件",
+      "hooks_one": "フック {{count}} 件",
+      "hooks_other": "フック {{count}} 件"
+    },
+    "kinds": {
+      "instructions": "指示",
+      "mcpServers": "MCP サーバー",
+      "skills": "スキル",
+      "commands": "コマンド",
+      "agents": "サブエージェント",
+      "plugins": "プラグイン",
+      "hooks": "フック"
+    },
+    "sessions": {
+      "carried": "ミッションと Intent セッションに引き継がれます。",
+      "native": "すべての Specrails セッションがそのまま読み込みます。",
+      "off": "引き継がれません:オフです。"
+    },
+    "conflict": {
+      "model": "モデル {{yours}}:セッションは Specrails で選んだモデルを使います。",
+      "effort": "推論の強さ {{yours}}:セッションは Specrails で選んだ強さを使います。",
+      "permission_mode": "権限モード {{yours}}:Specrails が場面ごとに独自に設定します(ミッションは読み取り専用、Intent と実行のワークツリー内はフルアクセス、その上に安全フック)。",
+      "permission_rules": "権限ルール {{yours}} 件は引き継がれません:確認が入ると無人のセッションが止まるためです。",
+      "output_style": "出力スタイル {{yours}}:セッションは Specrails 独自のシステムプロンプトを使います。",
+      "approval_policy": "承認ポリシー {{yours}}:セッションは never で動き、Specrails のチェックが判断します。",
+      "sandbox_mode": "サンドボックス {{yours}}:Specrails が場面ごとに選びます。",
+      "env_not_carried": "設定の env 変数 {{yours}} 件はセッションのフォルダーにコピーされません(値が秘密情報の場合があるため)。",
+      "hooks_disabled": "設定ですべてのフックがオフのため、引き継がれるフックはありません。",
+      "specrails_mcp_duplicate": "{{yours}} は Specrails 自身の MCP サーバーです:セッションは独自のものを使います。",
+      "mcp_off_in_specrails": "Specrails でオフ(コネクタまたはこのプロジェクトのサーバー):{{yours}}。",
+      "local_mcp_not_loaded": "このプロジェクトだけに追加したサーバー(claude mcp add)は読み込まれません:{{yours}}。",
+      "carry_off": "設定の引き継ぎはオフです。"
     }
   }
 }

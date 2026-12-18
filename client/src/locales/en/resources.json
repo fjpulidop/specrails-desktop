@@ -46,6 +46,22 @@
       "none": "Not started from a run worktree"
     }
   },
+  "slots": {
+    "title": "Work slots",
+    "held": "{{held}}/{{capacity}} held",
+    "waiting": "{{count}} waiting",
+    "machine": "machine",
+    "undeclared": "not declared",
+    "pending": "being taken",
+    "stale": "process gone",
+    "release": "Release",
+    "releaseConfirm": "Free slot {{slot}} of {{name}}? Its command keeps running and the next in line starts.",
+    "releaseYes": "Free it",
+    "releaseNo": "Keep",
+    "releaseFailed": "Could not release the slot",
+    "cleanUp": "Clean up",
+    "cleanUpHint": "Remove what finished processes left behind"
+  },
   "retained": {
     "title": "Run worktrees kept on disk",
     "description": "Specrails keeps a run's worktree when removing it might lose something, or when a removal failed. Removing one here keeps its branch unless you choose otherwise.",

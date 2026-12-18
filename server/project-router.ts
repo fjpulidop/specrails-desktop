@@ -1,4 +1,5 @@
 import { Router, Request, Response, NextFunction } from 'express'
+import { registerSpecSyncHttp } from './project-spec-sync-http'
 import fs from 'node:fs'
 import { getProjectRepositories, resolveProjectRepository, validateTicketRepositoryIds, RepositoryValidationError } from './project-repositories'
 import { repositorySummaryRoot } from './modules/code/runtime/file-summary-manager'
@@ -9,6 +10,7 @@ import { createHooksRouter } from './hooks'
 import { createRailsRouter } from './modules/delivery/runtime/rails-router'
 import { appDebugService, appLogsService, deviceControlsService, liveReloadService, mobileFlows, mobileOfferEnv, mobileTests, registerMobileTestRoutes } from './modules/tapflow'
 import { registerIntentHttp } from './modules/intent/adapters/http'
+import { registerDelegationHttp } from './modules/delegation'
 import { createProfilesRouter } from './modules/agents/runtime/profiles-router'
 import { createPluginsRouter } from './plugins-router'
 import { createCodeExplorerRouter, filterCodeExplorerActivityPaths } from './modules/code/runtime/code-explorer-router'
@@ -136,6 +138,10 @@ export function createProjectRouter(registry: ProjectRegistry): Router {
 
   // Intent mode routes (/:projectId/flow...), thin adapter over the Intent use cases.
   registerIntentHttp(router, (req) => ctx(req).flow)
+  // Delegated plan steps (/:projectId/delegated-steps...): the plan card and the step actions.
+  registerDelegationHttp(router, (req) => ctx(req).delegation)
+  // The living spec of an Intent: where it stands, and a sync on request.
+  registerSpecSyncHttp(router, (req) => ctx(req).specSync)
 
   // Mount rails router under each project
   const railsRouter = createRailsRouter()

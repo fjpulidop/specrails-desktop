@@ -28,11 +28,13 @@ import { useFlowContext, type IntentHandOffDraft, type IntentHandOffReceipt } fr
 import { IntentApiError, type IntentSession } from '../lib/intent-api'
 import { flowErrorMessage } from '../lib/intent-failure'
 import { FLOW_SPEC_LOOP_ID } from '../lib/intent-offer'
+import { ConceptHint } from '../../../components/ConceptHint'
 import { flowHandOffEngine } from '../lib/intent-engine'
 import { useProviderDetection } from '../../providers/hooks/useProviderDetection'
 import { providerLabel } from '../../providers/lib/provider-capabilities'
 import { flowCostDisplay } from '../lib/intent-offer'
 import { useFlowLiveStats } from './IntentStripControls'
+import { IntentSpecLine } from './IntentSpecLine'
 
 /** The message whose flow-offer decision started this Intent (null if none). */
 export function findFlowAnchor(
@@ -114,6 +116,7 @@ export function IntentHandOffCard({ projectId, conversationId, flow, receipt }: 
           {costWords}
           {partialWords && <span className="sr-only"> ({partialWords})</span>}
         </p>
+        <IntentSpecLine projectId={projectId} flowId={flow.id} />
         <label data-testid="flow-hand-off-verify-in-ci" className="flex items-start gap-2 text-label leading-4 text-muted-foreground">
           <input type="checkbox" className="mt-0.5 h-3.5 w-3.5 shrink-0" checked={verifyInCi} onChange={(event) => setVerifyInCi(event.target.checked)} />
           <span>
@@ -167,6 +170,8 @@ export function IntentHandOffCard({ projectId, conversationId, flow, receipt }: 
 
   return (
     <div data-testid="flow-hand-off-card">
+      {/* Often the first rail a person meets: its CLI equivalence, once. */}
+      <ConceptHint id="rail" className="mb-2" />
       <AgentRailLaunchCard
         key={cardKey}
         proposal={proposal}

@@ -50,6 +50,7 @@
   "hold.pr_decision": "The delivery waits for your decision.",
   "hold.quota": "Waiting for provider quota.",
   "hold.capacity": "Waiting for free capacity on this machine.",
+  "hold.network": "Waiting for the provider's network.",
   "hold.chain": "The milestone chain is paused.",
   "hold.chain.chunk_failed": "The milestone chain paused because a spec failed; it never retries on its own.",
   "hold.chain.user_paused": "You paused the milestone chain.",

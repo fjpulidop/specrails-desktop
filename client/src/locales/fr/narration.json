@@ -64,6 +64,7 @@
     "host-blocked-preflight": "Bloqué avant tout changement",
     "trace": "Relier les exigences à leurs tests",
     "trace-gate": "Relier les exigences aux tests avant l'étiquetage",
+    "check-unchanged": "Vérifier si les contrôles ont déjà réussi sur ce même code",
     "trace-gaps": "Vérifier s'il reste des exigences sans test",
     "trace-budget": "Vérifier les renvois de traçabilité restants",
     "begin-trace-repair": "Renvoyer les tests manquants au développeur",

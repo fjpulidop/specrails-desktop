@@ -46,6 +46,22 @@
       "none": "実行 worktree から起動されていません"
     }
   },
+  "slots": {
+    "title": "実行スロット",
+    "held": "{{held}}/{{capacity}} 使用中",
+    "waiting": "{{count}} 待機中",
+    "machine": "マシン",
+    "undeclared": "未宣言",
+    "pending": "取得中",
+    "stale": "プロセス終了済み",
+    "release": "解放",
+    "releaseConfirm": "{{name}} のスロット {{slot}} を解放しますか?そのコマンドは実行を続け、列の次が開始します。",
+    "releaseYes": "解放する",
+    "releaseNo": "そのまま",
+    "releaseFailed": "スロットを解放できませんでした",
+    "cleanUp": "片付ける",
+    "cleanUpHint": "終了したプロセスが残したものを削除します"
+  },
   "retained": {
     "title": "ディスクに残っている実行用ワークツリー",
     "description": "削除すると何かを失う可能性がある場合や削除に失敗した場合、Specrails は実行のワークツリーを残します。ここで削除してもブランチは残ります（別の指定をしない限り）。",

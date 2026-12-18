@@ -330,6 +330,10 @@
           "label": "代理环境",
           "keywords": "代理环境, env 模式, 变量, 密钥, 隔离"
         },
+        "executionSlots": {
+          "label": "执行槽位",
+          "keywords": "执行槽位, 重任务, 构建, 测试, 队列, 轮流, sr-slot, 容量"
+        },
         "gradleProperties": {
           "label": "Gradle 属性（移动测试）",
           "keywords": "gradle, 属性, android, flavor, 移动测试, tapflow, 构建"
@@ -374,6 +378,10 @@
           "label": "减少动态效果",
           "keywords": "减少动态效果, 动画, 无障碍, 前庭, 平静, 过渡, motion"
         },
+        "interfaceLevel": {
+          "label": "界面",
+          "keywords": "界面, 显示全部, 简单, 新手, 渐进, 概念, 提示, Claude Code, Codex, 术语表"
+        },
         "retainedWorktrees": {
           "label": "磁盘上保留的运行工作树",
           "keywords": "存储, 磁盘, 工作树, worktree, 清理, 空间, 分支, 移除"
@@ -401,6 +409,22 @@
         "envFiles": {
           "label": "运行中的环境文件",
           "keywords": "env 文件, .env, dotenv, APP_KEY, 密钥, 环境, 工作树"
+        },
+        "agentHelpers": {
+          "label": "助手与 MCP 服务器（项目）",
+          "keywords": "助手, 角色, 构建者, 验证者, 执行者, 模型, 档位, mcp, 服务器, 连接器, 高级, 项目"
+        },
+        "helperRouting": {
+          "label": "任务助手的模型",
+          "keywords": "助手, 角色, 模型, 档位, 更便宜, 子代理, 高级"
+        },
+        "sessionRenewal": {
+          "label": "在计划步骤时开启新会话",
+          "keywords": "会话, 更新, 新, 上下文, 交接, token, intent, 高级, 暂停, 恢复"
+        },
+        "projectSessionRenewal": {
+          "label": "在计划步骤时开启新会话（项目）",
+          "keywords": "会话, 更新, 新, 上下文, 交接, token, intent, 高级, 项目, 暂停, 恢复"
         }
       }
     },
@@ -482,7 +506,13 @@
       "splitFocusPane": "切换到下一个 / 上一个任务窗格",
       "splitMaximize": "最大化或恢复当前任务窗格",
       "splitEqualize": "平分任务窗格",
-      "splitClose": "关闭当前任务窗格"
+      "splitClose": "关闭当前任务窗格",
+      "composerSend": "任务输入框:发送(即使菜单已打开)",
+      "composerInterrupt": "任务输入框:中断正在运行的回合(短时间内可撤销;再按 Esc 立即停止)",
+      "composerEditQueued": "任务输入框:编辑最后一条排队消息(光标在开头时)",
+      "composerFocus": "聚焦任务输入框(再按:命令面板)",
+      "composerCommands": "任务输入框:命令(/model、/effort、/plan、/compact、/cost、/help…)",
+      "composerMentions": "任务输入框:提及文件、spec 或运行(@spec: @run: @file: 缩小范围)"
     },
     "searchLabel": "搜索快捷键和指南",
     "searchPlaceholder": "搜索快捷键和指南…",

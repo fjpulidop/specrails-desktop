@@ -30,6 +30,12 @@ Unter **Umgebung ▸ Umgebungsdateien in Läufen** kopiert **.env-Dateien dieses
 
 Eine Änderung gilt für Agenten, die danach gestartet werden. Funktioniert ein Tool im Modus Minimal nicht mehr, füge den Namen seiner Variablen hinzu.
 
+## Schwere Arbeit abwechselnd laufen lassen {#work-slots}
+
+Wenn mehrere Agenten gleichzeitig bauen oder komplette Testsuiten starten, wird der Rechner für alle langsam. **Umgebung ▸ Ausführungsslots** lässt diese Arbeit abwechselnd laufen. Aus, bis du eine Klasse hinzufügst; **Voreinstellung heavy hinzufügen** fügt einen Slot hinzu, den alle Projekte auf diesem Rechner teilen.
+
+Nenne für jede Klasse die **Befehle**, die sie immer belegen (nach Name der ausführbaren Datei), und bei Bedarf **Befehlszeilen** (`*` steht für beliebigen Text). Agenten, Rails und Loops des Projekts starten sie dann mit `sr-slot run <Klasse> -- <Befehl>`: es wartet, solange alle Slots belegt sind, und zeigt seinen Platz in der Warteschlange. Das Feld **App-Ressourcen** zeigt, wer welchen Slot hält und wer wartet, und kann einen festhängenden Slot freigeben. Dafür braucht es einen Core, der Slots unterstützt; bis dahin ändert sich nichts.
+
 ## Gradle-Properties für Android
 
 Testest du eine Android-App auf einem Gerät, gibt **Umgebung ▸ Gradle-Properties für Test in Mobile Device** eine Properties-Datei an den Build weiter:

@@ -13,11 +13,13 @@ framework is rejected rather than silently replacing an update.
 
 ## Persistence and publication
 
-The release bundle pins Core 6.14.0 in `desktop-release.yml` and
+The release bundle pins Core 6.15.0 in `desktop-release.yml` and
 `scripts/assemble-bundled-core.lock.json`. Core 6 is the Desktop-only engine: it
 publishes integration contract 5.22 (no standalone `update`) and ships only the
 implement and retry workflows (Batch was folded into implement; Desktop no
-longer requires `batch-implement` but stays compatible with Cores that still ship it). Move every pin together with `node scripts/bump-bundled-core.mjs <version>`: it updates the
+longer requires `batch-implement` but stays compatible with Cores that still ship it). Move every pin together with `node scripts/bump-bundled-core.mjs <version>` (the
+`core-bundle-follow` workflow opens that pull request on its own, see
+[Automatic updates](#automatic-updates)): it updates the
 lock's specrails-core entry, `CORE_BUNDLE_VERSION`, the paired Core commit of CI and the MCP evaluation (the `v<version>` tag)
 and this page, and refuses a version whose dependencies changed (regenerate the lock
 deliberately then). Release Core first, then bump Desktop before its release PR, and check
@@ -30,8 +32,8 @@ dependency leaks into its tarball (today `@langchain/langgraph-sdk` ships
 module still loads while every staged path stays inside the MSI budget
 (`MAX_STAGED_RELATIVE_PATH`, 120 characters).
 
-The paired CI checkout uses the immutable Core 6.14.0 release commit
-`04ff1a4bfffe3892cabb3339d2ef1086b39dd53a`. Bundle smoke checks use Node 22.22.3,
+The paired CI checkout uses the immutable Core 6.15.0 release commit
+`f37af753933435f314661615c3c62810e0413a29`. Bundle smoke checks use Node 22.22.3,
 matching Core's minimum supported Node version and the Desktop release runtime.
 
 Desktop updates retain the complete npm installation, including dependencies,
@@ -65,6 +67,53 @@ provider installation configuration and MCP configuration are preserved. A
 workspace's version marker and any runtime helper declared by the selected Core
 contract are verified before that workspace is considered refreshed.
 
+## Automatic updates
+
+The installed app keeps Core on the newest published version it can run, so a Core
+release reaches users without a Desktop release. `CoreUpdateManager` chooses it from
+npm's install metadata (`fetchCompatibleRelease`: one request, nothing downloaded):
+
+- the channel's dist-tag is the cap (`latest`, or `stable` with its fallback);
+- below it, the newest release version (no prerelease) of a supported major that is
+  not deprecated on npm;
+- whose `engines["specrails-desktop-level"]` (">=N") is at most this Desktop's
+  `DESKTOP_LEVEL` (`server/core-package.ts`). A Core without the key fits every
+  Desktop; a value in another form fits none.
+
+The newest version under the cap that needs a newer Desktop is reported as
+`needsNewerDesktop` (Settings and `system(updates)` say so). When that Desktop
+updates, its higher level admits that Core, and the first check after startup
+installs it. Whatever the request, `update()` refuses to activate a downloaded
+package whose level this Desktop does not meet.
+
+**Raising the level.** `DESKTOP_LEVEL` is a whole number, not the Desktop version, so a
+Core can require a Desktop that is not released yet. Raise it when Desktop gains
+something a later Core may rely on and an older Desktop lacks; the Core that relies
+on it declares the new level (Core's `docs/release-policy.md`, "Desktop level").
+A version with a bad defect is withdrawn with `npm deprecate`: Desktop never
+installs a deprecated version on its own.
+
+**When it runs.** `registerCoreUpdateRoutes` starts the automatic pass only in a
+packaged app (a bundled Core is present) and never when `SPECRAILS_CORE_BIN` or
+`SPECRAILS_CORE_RUNTIME_PATH` points Desktop at a developer's Core; status reports
+`autoUpdate.inactiveReason` (`not-packaged`, `developer-core`). The first pass runs a
+minute after startup and always asks the registry, then every six hours. An update
+found while anything runs (mission turns, sub-agents, rail jobs, loop runs: the same
+check as the update restart) waits, looking again every five minutes, and installs
+at the first quiet moment through the normal update path (materialize, publish,
+refresh every project). Failures leave the installed Core in place and show in
+`autoUpdate.lastError`. The setting `coreAutoUpdate` (default on; Settings ▸ Updates
+▸ Specrails Core, or `settings(set, app, {coreAutoUpdate})`) turns it off; the manual
+check and update stay available either way. `SPECRAILS_CORE_REGISTRY` points the
+check and the install at an npm mirror.
+
+**The installer's Core.** The bundled Core is what a first run and an offline machine
+use. It still moves only through the reviewed lock: `.github/workflows/core-bundle-follow.yml`
+runs daily, chooses the same newest compatible Core (`scripts/resolve-compatible-core.mjs`
+reads the level and majors from `server/core-package.ts`), and when it is newer
+than the lock opens a pull request to `staging` with `scripts/bump-bundled-core.mjs`.
+A release never resolves Core on the fly, so a tag rebuild bundles the same Core.
+
 ## Partial refresh and recovery
 
 The global `core/update-status.json` stores a pending version before publication.
@@ -81,7 +130,8 @@ retained package and works offline. Successful completion is emitted only after
 all workspace refreshes and the final recovery-state write succeed.
 
 Core 6 registry updates and same-version runtime repairs are offered using the
-same supported-major policy as runtime selection.
+same supported-major policy as runtime selection, plus the Desktop level (see
+[Automatic updates](#automatic-updates)).
 
 ## Role definitions follow the engine
 
@@ -122,3 +172,13 @@ they request installation repair and never invoke a removed enrichment command.
 Tests use temporary installations and fake CLI processes, including a fresh Node
 process that resolves an updated package and materializes another provider
 offline. No global CLI or user project is updated by these tests.
+
+## Capability-gated features
+
+Desktop gates each Core feature on the selected runtime's `runtime api`
+capabilities, so an older Core keeps working unchanged. Execution slots (Core
+contract 5.23, `slots: 1`) are one: without the capability Desktop writes no
+`class.json`, no `sr-slot` wrapper or shims, injects no slot environment and
+shows nothing ([execution slots](../../server/modules/execution-slots/README.md)).
+The `sr-slot` wrapper names the selected Core's CLI and Node by absolute path
+and is rewritten at startup, so a Core update takes effect on the next start.

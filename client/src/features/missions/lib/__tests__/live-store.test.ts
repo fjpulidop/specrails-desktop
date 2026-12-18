@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createLiveStore, EMPTY_LIVE, type LiveStore } from '../live-store'
+import { createLiveStore, EMPTY_LIVE, MAX_SETTLED_TURNS, type LiveStore } from '../live-store'
 
 describe('live store', () => {
   let store: LiveStore
@@ -75,5 +75,25 @@ describe('live store', () => {
     store.dispose()
     vi.advanceTimersByTime(2000)
     expect(store.snapshot().get('a')?.streamingText).toBe('1')
+  })
+
+  it('anchors a settled turn\'s tool calls to its reply, once, bounded', () => {
+    const listener = vi.fn()
+    store.subscribeSettled(listener)
+    const tools = [{ id: 't1', tool: 'Read' }, { id: 't2', tool: 'Edit' }]
+    store.anchorTools('m-segment', tools.slice(0, 1))
+    // The final reply gets only the calls not already shown with the steered segment.
+    store.anchorTools('m-final', tools)
+    expect(store.settledTools('m-segment')?.map((tool) => tool.id)).toEqual(['t1'])
+    expect(store.settledTools('m-final')?.map((tool) => tool.id)).toEqual(['t2'])
+    expect(store.isToolAnchored('t1')).toBe(true)
+    expect(store.settledRevision()).toBe(2)
+    expect(listener).toHaveBeenCalledTimes(2)
+    store.anchorTools('m-final', tools)
+    expect(listener).toHaveBeenCalledTimes(2)
+    for (let i = 0; i < MAX_SETTLED_TURNS + 5; i++) store.anchorTools(`m${i}`, [{ id: `x${i}`, tool: 'Bash' }])
+    expect(store.settledTools('m-segment')).toBeUndefined()
+    expect(store.isToolAnchored('t1')).toBe(false)
+    expect(store.settledTools(`m${MAX_SETTLED_TURNS + 4}`)).toHaveLength(1)
   })
 })

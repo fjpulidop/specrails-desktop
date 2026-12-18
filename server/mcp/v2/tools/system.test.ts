@@ -127,6 +127,38 @@ describe('health', () => {
     expect(envelope.summary).toContain('stalls could not be read')
     expect(envelope.data.next.map((n: any) => n.args.action)).toEqual(['crashes', 'continuity', 'updates'])
   })
+
+  const lastHour = (over: Record<string, unknown> = {}) => ({
+    windowMs: 3_600_000, samples: 3_600, lagP50Ms: 2, lagP99Ms: 40, lagMaxMs: 900, stalls: 3, stalledMs: 1_500, unattributedMs: 0,
+    topOperations: [{ label: 'agent session replay', count: 2, totalMs: 1_200, maxMs: 700 }, { label: 'GET /api/x', count: 1, totalMs: 300, maxMs: 300 }], ...over,
+  })
+
+  it('shows the last hour of the event loop, and an old stall alone does not flag the server', async () => {
+    healthyRoutes()
+    route('GET /api/diagnostics/stalls', { body: { thresholdMs: 200, sampling: false, sinceMs: 1, total: 9, longestMs: 4_000, recent: [], lastHour: lastHour() } })
+    const { envelope } = await sys({ action: 'health' })
+    expect(envelope.data.healthy).toBe(true)
+    expect(envelope.data.eventLoop).toMatchObject({ lagP50Ms: 2, lagP99Ms: 40, stalledMs: 1_500, topOperations: [{ label: 'agent session replay' }, { label: 'GET /api/x' }] })
+  })
+
+  it('flags an hour the server spent unresponsive and points at the stalls', async () => {
+    healthyRoutes()
+    route('GET /api/diagnostics/stalls', { body: { thresholdMs: 200, sampling: true, sinceMs: 1, total: 40, longestMs: 4_000, recent: [], lastHour: lastHour({ stalledMs: 42_000, lagP99Ms: 2_300 }) } })
+    const { envelope } = await sys({ action: 'health' })
+    expect(envelope.data.healthy).toBe(false)
+    expect(envelope.summary).toContain('the server was unresponsive for 42 s in the last hour (p99 lag 2300 ms)')
+    expect(envelope.data.next).toEqual(expect.arrayContaining([expect.objectContaining({ args: { action: 'stalls' } })]))
+    const stalls = await sys({ action: 'stalls' })
+    expect(stalls.envelope.data.lastHour).toMatchObject({ stalledMs: 42_000, topOperations: expect.any(Array) })
+  })
+
+  it('an older server without the last hour keeps the since-start rule', async () => {
+    healthyRoutes()
+    route('GET /api/diagnostics/stalls', { body: { thresholdMs: 200, sampling: false, sinceMs: 1, total: 2, longestMs: 2_500, recent: [] } })
+    const { envelope } = await sys({ action: 'health' })
+    expect(envelope.summary).toContain('2 event-loop stalls (longest 2500 ms)')
+    expect(envelope.data.eventLoop).toBeUndefined()
+  })
 })
 
 describe('help', () => {
@@ -215,6 +247,41 @@ describe('updates', () => {
     const done = await sys({ ...args, confirm: stale.envelope.error.confirmToken })
     expect(done.envelope.ok).toBe(true)
     expect(calls('POST /api/desktop-updates/apply')[0].body).toEqual({ version: '3.6.1', restart: 'never' })
+  })
+
+  it('says when Core updates itself, names a Core that needs a newer Desktop and refuses to install it', async () => {
+    healthyRoutes()
+    route('GET /api/core-update/status', { body: {
+      currentVersion: '6.10.0', latestVersion: '6.11.0', updateAvailable: true, lastCheckedAt: 1, needsNewerDesktop: '6.12.0',
+      autoUpdate: { enabled: true, active: true, inactiveReason: null, waitingForIdle: true, lastError: null },
+    } })
+    const status = await sys({ action: 'updates' })
+    expect(status.envelope.data.core).toMatchObject({ auto: 'waiting_for_idle', needsNewerDesktop: '6.12.0' })
+    const health = await sys({ action: 'health' })
+    const issues: string[] = health.envelope.data.issues
+    // An update that installs itself is not the person's to do; the Desktop it needs is.
+    expect(issues.some((issue) => issue.includes('6.11.0'))).toBe(false)
+    expect(issues).toContain('Core 6.12.0 needs a newer Specrails Desktop')
+    const refused = await sys({ action: 'updates', op: 'apply', options: { target: 'core', version: '6.12.0' } })
+    expect(refused.envelope.error).toMatchObject({ code: 'invalid_input', message: expect.stringContaining('needs a newer Specrails Desktop') })
+    expect(calls('POST /api/core-update/update')).toHaveLength(0)
+  })
+
+  it('reports automatic updates that do not run, and a failed one', async () => {
+    healthyRoutes()
+    route('GET /api/core-update/status', { body: {
+      currentVersion: '6.10.0', latestVersion: '6.11.0', updateAvailable: true, lastCheckedAt: 1, lastError: null,
+      autoUpdate: { enabled: true, active: true, inactiveReason: null, waitingForIdle: false, lastError: 'Could not check for Core updates: offline' },
+    } })
+    expect((await sys({ action: 'updates' })).envelope.data.core).toMatchObject({ auto: 'on', error: 'Could not check for Core updates: offline' })
+    expect((await sys({ action: 'health' })).envelope.data.issues).toContain('Automatic Core update failed: Could not check for Core updates: offline')
+    route('GET /api/core-update/status', { body: {
+      currentVersion: '6.10.0', latestVersion: '6.11.0', updateAvailable: true, lastCheckedAt: 1,
+      autoUpdate: { enabled: true, active: false, inactiveReason: 'developer-core', waitingForIdle: false, lastError: null },
+    } })
+    expect((await sys({ action: 'updates' })).envelope.data.core.auto).toBe('developer-core')
+    // Nothing updates it by itself here, so the available update is the person's to apply.
+    expect((await sys({ action: 'health' })).envelope.data.issues).toContain('Core 6.11.0 is available')
   })
 
   it('starts a confirmed Core update', async () => {

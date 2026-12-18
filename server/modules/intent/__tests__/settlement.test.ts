@@ -61,10 +61,24 @@ describe('Intent conversation summary', () => {
     expect(bytes(summary)).toBeLessThanOrEqual(FLOW_SUMMARY_LIMIT_BYTES)
     expect(summary).toContain('message 99 ')
     expect(summary).not.toContain('message 0 ')
-    expect(summary).toContain('- keep me')
+    expect(summary).toContain('- D-001 keep me')
     const turns = Number(/transcriptTurns: (\d+)/.exec(summary)![1])
     expect(turns).toBeGreaterThan(0)
     expect(turns).toBeLessThan(100)
+  })
+
+  it('numbers each decision by its place in the session, and keeps that number when the oldest are dropped to fit', () => {
+    const decided = Array.from({ length: 120 }, (_, i) => ({ role: 'assistant', content: `Decision: rule ${i + 1} ` + 'x'.repeat(400) }))
+    const short = buildFlowSummary({ idea: 'idea', messages: decided.slice(0, 3) })
+    expect(short).toContain('- D-001 rule 1 ')
+    expect(short).toContain('- D-003 rule 3 ')
+    // 120 decisions of 400 bytes do not fit in 32 KB: the oldest go, and the ones kept are still D-0nn of the session.
+    const long = buildFlowSummary({ idea: 'idea', messages: decided })
+    expect(bytes(long)).toBeLessThanOrEqual(FLOW_SUMMARY_LIMIT_BYTES)
+    expect(long).not.toContain('- D-001 ')
+    expect(long).toContain('- D-120 rule 120 ')
+    const first = /^- (D-\d+) rule (\d+) /m.exec(long)!
+    expect(Number(first[1]!.slice(2))).toBe(Number(first[2]))
   })
 
   it('cuts at the byte bound when only the idea remains too large', () => {

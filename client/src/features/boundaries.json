@@ -308,7 +308,9 @@
       "components/AgentRailLaunchCard.tsx",
       "components/AgentRunStrip.tsx",
       "components/AgentToolbarSelector.tsx",
+      "components/AgentUsagePill.tsx",
       "components/AgentWorkspaceSidebar.tsx",
+      "components/CostBreakdownDetails.tsx",
       "components/MissionConversationMenu.tsx",
       "components/MissionModeBadge.tsx",
       "components/MissionOpenRequests.tsx",
@@ -336,8 +338,10 @@
       "lib/agent-api.ts",
       "lib/agent-refs.ts",
       "lib/device-windows.ts",
+      "lib/mission-cost.ts",
       "lib/mission-run-state.ts",
       "lib/mission-search.ts",
+      "lib/mission-usage.ts",
       "lib/mission-windows.ts",
       "lib/mobile-signing.ts",
       "lib/workspace-mission.ts"
@@ -367,7 +371,8 @@
     "publicEntries": [
       "components/GuidedTour.tsx",
       "components/SampleGuide.tsx",
-      "components/SampleProjectEntry.tsx"
+      "components/SampleProjectEntry.tsx",
+      "lib/tour-model.ts"
     ],
     "dependencies": [
       "jobs",
@@ -515,7 +520,8 @@
       "projects",
       "providers",
       "specs",
-      "subscription-usage"
+      "subscription-usage",
+      "user-environment"
     ]
   },
   "specs": {
@@ -581,5 +587,11 @@
       "providers",
       "settings"
     ]
+  },
+  "user-environment": {
+    "publicEntries": [
+      "components/UserEnvironmentSummary.tsx"
+    ],
+    "dependencies": []
   }
 }

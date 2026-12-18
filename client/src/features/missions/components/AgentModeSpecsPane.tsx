@@ -23,6 +23,7 @@ import { TicketStatusBadge } from '../../specs/components/TicketStatusIndicator'
 import { useTicketDetailModal } from '../../specs/context/TicketDetailModalContext'
 import { useTickets } from '../../specs/hooks/useTickets'
 import { useAgentWorkspace } from '../context/AgentWorkspaceContext'
+import { ConceptHint } from '../../../components/ConceptHint'
 
 const MIN_PANE = 320
 const DEFAULT_PANE = 420
@@ -267,6 +268,8 @@ export function AgentModeSpecsPane({ projectId, draftKey }: { projectId: string;
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
+        {/* First contact with specs from a mission: their CLI equivalence, once. */}
+        <ConceptHint id="spec" className="mb-2" />
         {tickets.length === 0 && isLoading ? (
           <div className="flex h-24 items-center justify-center text-muted-foreground">
             <RailTrack running className="w-16 shrink-0" />

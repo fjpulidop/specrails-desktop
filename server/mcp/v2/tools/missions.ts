@@ -1,5 +1,6 @@
 import fs from 'fs'
 import { specIntentOf } from '../../../modules/specs/domain/intent'
+import { phoneSpec } from './mission-phone-spec'
 import { asRecord, clip } from '../core/text'
 import { launchForecast, scaledCost, turnCostFromLedger } from '../core/forecast'
 import path from 'path'
@@ -7,6 +8,7 @@ import { randomUUID } from 'crypto'
 import { z } from 'zod'
 import { defineTool, type PreviewInput, type V2ActionDef, type V2CallContext } from '../core/registry'
 import { F, WRITE_FIELDS, optionsOf, resolveFields } from '../core/views'
+import { waitMsOf as boundedWaitMs } from '../core/bus'
 import { V2ToolError, isV2Result, oneLine, result } from '../core/envelope'
 import { decodeCursor, encodeCursor, pageOf } from '../core/cursor'
 import { formatRef, parseRef, type Ref } from '../core/refs'
@@ -22,9 +24,10 @@ import { FLOW_SPEC_LOOP_ID, type IntentSession } from '../../../modules/intent'
 import type { ProjectRow } from '../../../desktop-db'
 import type { WsMessage } from '../../../types'
 import { MOBILE_MISSION_LIST_MAX, missionSnapshot, mobileAttachmentView, mobileMissionList, snapshotSince, type SentSnapshot } from '../../../modules/missions/runtime/mobile-view'
+import { parseMissionPlanRow } from '../../../modules/missions/runtime/mission-plan'
 import {
   coerceFlowOffer, coerceRailLaunch, type RailLaunchProposal, intentDraftOf, openLimit, parseCardId, projectCards, projectIntentState, projectMissionState, replyFor,
-  type MessageLike, type MissionCard,
+  type MessageLike, type MissionCard, type MissionDeliveryHoldFacts, type MissionFacts,
 } from '../projectors/mission-state'
 
 /**
@@ -51,7 +54,7 @@ const excerpt = (value: unknown, max = 200) => neutralize(oneLine(typeof value =
 const minute = (iso: unknown) => typeof iso === 'string' ? iso.replace(/:\d\d(\.\d+)?Z$/, 'Z') : iso
 const enc = encodeURIComponent
 
-const MISSION_SECTIONS = ['messages', 'queue', 'cards', 'subagents', 'attachments', 'intent', 'links', 'resources', 'processes', 'plan'] as const
+const MISSION_SECTIONS = ['messages', 'queue', 'cards', 'subagents', 'attachments', 'intent', 'links', 'resources', 'processes', 'plan', 'roles'] as const
 const MESSAGE_CHARS = 2_000
 /** `message` reads one message whole, up to this. */
 const FULL_MESSAGE_CHARS = 40_000
@@ -109,7 +112,118 @@ function projectOfPin(ctx: V2CallContext, pin: unknown): ProjectRow | null {
   return ctx.v2.projects().find((row) => row.id === pin) ?? null
 }
 
-interface MissionRead { conversation: Row; messages: MessageLike[]; pending: Row[]; live: Row; session: Row | null; limitContinueAt: string | null }
+interface MissionRead {
+  conversation: Row; messages: MessageLike[]; pending: Row[]; live: Row; session: Row | null; limitContinueAt: string | null
+  /** The delivery supervisor's view (what holds the input, the last heal); absent on an older server. */
+  supervisor: Row | null
+  /** Autonomy that survives limits (defaults unless the mission changed them); absent on an older server. */
+  autonomy: Row | null
+}
+
+/** The agent runs a turn it started on its own (no Desktop turn): `live.background` of the mission route. */
+const agentTurnOf = (read: MissionRead) => read.live.isStreaming !== true && !!read.live.background && typeof read.live.background === 'object'
+
+/** The supervisor's hold as the state's facts (null when nothing holds the input). */
+function deliveryHoldOf(read: MissionRead): MissionDeliveryHoldFacts | null {
+  const hold = record(read.supervisor?.hold)
+  const kind = hold.kind
+  if (kind !== 'input_waiting' && kind !== 'behind_agent_turn' && kind !== 'stuck') return null
+  return { kind, since: str(hold.since), ...(typeof hold.queued === 'number' ? { queued: hold.queued } : {}) }
+}
+
+/** The mission's wait for its provider's network as the state's facts (null: it does not wait). */
+function networkWaitOf(read: MissionRead): MissionFacts['networkWait'] {
+  const wait = record(read.supervisor?.networkWait)
+  if (!wait.key || typeof wait.since !== 'string' || typeof wait.deadline !== 'string') return null
+  const mode = wait.mode === 'auto' || wait.mode === 'retry_once' || wait.mode === 'manual' ? wait.mode : 'manual'
+  return { mode, paused: wait.paused === true, since: wait.since, deadline: wait.deadline, nextProbeAt: str(wait.nextProbeAt), provider: String(wait.provider ?? ''), queued: typeof wait.queued === 'number' ? wait.queued : 0 }
+}
+
+/** The compact supervisor view `get` returns (null when nothing holds the input and nothing was healed). */
+function supervisorView(read: MissionRead): Row | null {
+  const supervisor = record(read.supervisor)
+  const hold = record(supervisor.hold)
+  const heal = record(supervisor.lastHeal)
+  const auto = record(supervisor.autoContinue)
+  const plan = planNudgeView(supervisor.plan)
+  const view: Row = {
+    ...(hold.kind ? { hold: { kind: hold.kind, ...(hold.stage ? { stage: hold.stage } : {}), since: minute(hold.since), ...(typeof hold.queued === 'number' && hold.queued ? { queued: hold.queued } : {}) } } : {}),
+    ...(heal.action ? { lastHeal: { action: heal.action, at: minute(heal.at), ...(heal.detail ? { detail: clip(String(heal.detail), 300) } : {}) } } : {}),
+    ...(auto.pending === true ? { autoContinuePending: { reason: auto.reason ?? null } } : {}),
+    ...(plan ? { plan } : {}),
+    ...(networkWaitOf(read) ? { networkWait: (() => { const wait = record(supervisor.networkWait); return { mode: wait.mode, ...(wait.paused === true ? { paused: true } : {}), since: minute(wait.since), until: minute(wait.deadline), ...(wait.nextProbeAt ? { nextProbe: minute(wait.nextProbeAt) } : {}), provider: wait.provider, ...(typeof wait.reason === 'string' ? { reason: clip(wait.reason, 200) } : {}), ...(typeof wait.queued === 'number' && wait.queued ? { queued: wait.queued } : {}) } })() } : {}),
+  }
+  return Object.keys(view).length ? view : null
+}
+
+/**
+ * The stale-plan reminder as the supervisor view shows it: the plan is stale,
+ * a reminder waits (for its 15-minute cap or for a running turn), the last one
+ * sent (steps by number). Null when there is nothing to say.
+ */
+function planNudgeView(value: unknown): Row | null {
+  const nudge = record(value)
+  const hold = record(nudge.hold)
+  const last = record(nudge.last)
+  const view: Row = {
+    ...(nudge.stale === true ? { stale: true } : {}),
+    ...(hold.waitsOn ? { reminderHeld: { waitsOn: hold.waitsOn, reasons: hold.reasons, steps: hold.steps, ...(hold.until ? { until: minute(hold.until) } : {}) } } : {}),
+    ...(last.at ? { lastReminder: { at: minute(last.at), reasons: last.reasons, steps: last.steps } } : {}),
+  }
+  return Object.keys(view).length ? view : null
+}
+
+/**
+ * The mission's effective plan as MCP shows it: the agent's steps with the
+ * Specrails overlay (each step's effective status, the agent's own when it
+ * differs, the helpers linked to it), who changed it last (`source`) and
+ * whether it is stale. `full` lists every step; otherwise the finished ones
+ * are only counted.
+ */
+function planView(value: unknown, options: { stale: boolean; full: boolean }): Row | null {
+  const plan = parseMissionPlanRow({ kind: 'mission-plan', v: 2, ...record(value) })
+  if (!plan) return null
+  const done = plan.steps.filter((step) => step.status === 'completed').length
+  const steps = plan.steps.flatMap((step, index) => options.full || step.status !== 'completed' ? [{
+    id: step.id, n: index + 1, step: excerpt(step.content, 240), status: step.status,
+    ...(step.agentStatus ? { agentStatus: step.agentStatus } : {}),
+    ...(step.helpers?.length ? { helpers: step.helpers.map((helper) => ({ kind: helper.kind, id: helper.id, state: helper.state, ...(helper.label ? { label: excerpt(helper.label, 60) } : {}), ...(helper.ref ? { ref: helper.ref } : {}) })) } : {}),
+  }] : [])
+  return {
+    ...(plan.title ? { title: plan.title } : {}), done, total: plan.steps.length, source: plan.source,
+    ...(options.stale ? { stale: true } : {}), steps, at: plan.at, ...(plan.agentAt ? { agentAt: plan.agentAt } : {}),
+  }
+}
+
+/** The latest plan row in the mission's messages (the open plan rides `get` and `intent_get`), or null when finished or absent. */
+function openPlanOf(read: MissionRead): Row | null {
+  for (let index = read.messages.length - 1; index >= 0; index--) {
+    const message = read.messages[index]!
+    if (message.role !== 'system' || !message.content.includes('"mission-plan"')) continue
+    const plan = parseMissionPlanRow(message.content)
+    if (!plan) continue
+    if (plan.steps.every((step) => step.status === 'completed')) return null
+    return planView(plan, { stale: record(record(read.supervisor).plan).stale === true, full: false })
+  }
+  return null
+}
+
+const PLAN_MARKS = ['/data/plan/title', '/data/plan/steps/*/step', '/data/plan/steps/*/helpers/*/label'] as const
+
+/**
+ * The compact autonomy view `get` returns, only when there is something to say:
+ * the mission's settings were changed, or it continued on its own in the last
+ * 24 h. The defaults need no configuration and cost no tokens.
+ */
+function autonomyView(read: MissionRead): Row | null {
+  const autonomy = record(read.autonomy)
+  const settings = record(autonomy.settings)
+  if (!Object.keys(settings).length) return null
+  const overrides = record(autonomy.overrides)
+  const continues = Array.isArray(autonomy.continues) ? autonomy.continues : []
+  if (!Object.keys(overrides).length && !continues.length) return null
+  return { ...settings, applies: autonomy.applies === true, continuesToday: continues.length, ...(Object.keys(overrides).length ? { changed: Object.keys(overrides) } : {}) }
+}
 
 /** The mission's route body as this tool reads it. */
 function missionRead(body: Row): MissionRead {
@@ -124,20 +238,41 @@ function missionRead(body: Row): MissionRead {
     live: record(body.live),
     session: body.session ? record(body.session) : null,
     limitContinueAt: str(body.limitContinueAt),
+    supervisor: body.supervisor ? record(body.supervisor) : null,
+    autonomy: body.autonomy ? record(body.autonomy) : null,
   }
 }
 
+/** The running sub-agents and the newest finished are enough here (it shows the newest 25). */
+const RECENT_SUBAGENTS = '?subagents=recent'
+
 async function readMission(ctx: V2CallContext, id: string): Promise<MissionRead> {
-  return missionRead(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}`)))
+  return missionRead(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}${RECENT_SUBAGENTS}`)))
 }
 
 function missionState(ctx: V2CallContext, id: string, read: MissionRead, cards: MissionCard[], flow?: { ref: Ref; state: string; session?: IntentSession } | null): DecisionState {
   const row = projectOfPin(ctx, read.conversation.pinned_project_id)
   return ctx.v2.state(projectMissionState({
     ref: missionRef(id), conversationId: id, updatedAt: String(read.conversation.updated_at ?? ''), archived: Boolean(read.conversation.archivedAt),
-    busy: read.live.isStreaming === true, queued: read.pending.length, cards, limitContinueAt: read.limitContinueAt,
+    busy: read.live.isStreaming === true, agentTurn: agentTurnOf(read), deliveryHold: deliveryHoldOf(read), networkWait: networkWaitOf(read), queued: read.pending.length, cards, limitContinueAt: read.limitContinueAt,
     limit: openLimit(read.messages), projectSlug: row?.slug ?? null, flow: flow ?? null,
   }))
+}
+
+/** `options.autonomy` of `update`: the PATCH body of the mission's autonomy (validated here, clamped by the server). */
+function autonomyPatch(ctx: V2CallContext, value: unknown): Row {
+  const raw = record(value)
+  if (raw.reset === true) return { reset: true }
+  const patch: Row = {}
+  if (typeof raw.autoContinue === 'boolean') patch.autoContinue = raw.autoContinue
+  if (typeof raw.planNudge === 'boolean') patch.planNudge = raw.planNudge
+  for (const key of ['maxAutoContinuesPerDay', 'backgroundMaxHours', 'planStaleMinutes'] as const) {
+    if (raw[key] === undefined) continue
+    if (typeof raw[key] !== 'number' || !Number.isFinite(raw[key])) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.autonomy_invalid'))
+    patch[key] = raw[key]
+  }
+  if (!Object.keys(patch).length) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.autonomy_invalid'))
+  return patch
 }
 
 /** The lean row every mission listing returns. */
@@ -273,6 +408,8 @@ async function sendAndWait(ctx: V2CallContext, conversationId: string, start: ()
   const unsubscribe = options.waitMs > 0 && ctx.eventBus?.onMessage ? ctx.eventBus.onMessage(handle) : null
   try {
     response = await start()
+    // The same text within seconds is the message already admitted: follow that one.
+    if (typeof response.duplicateOf === 'string') options.queueId = response.duplicateOf
     started = response.queued !== true
     for (const msg of early.splice(0)) handle(msg)
     if (!unsubscribe || options.waitsFor?.() === false) return { response, settled: { status: 'pending' } }
@@ -430,6 +567,9 @@ async function intentProgress(ctx: V2CallContext, target: IntentTarget): Promise
     if (last) { data.lastReply = { id: last.id, at: minute(last.created_at), text: neutralize(clip(last.content, 800)) }; marks.push('/data/lastReply/text') }
     const pending = projectCards(read.messages, { busy, provider: String(read.conversation.provider ?? 'claude') }).filter((card) => card.pending)
     if (pending.length) data.pendingCards = pending.map(brief)
+    // The effective plan while open: steps in progress, in review or blocked, their helpers, the stale flag.
+    const plan = openPlanOf(read)
+    if (plan) { data.plan = plan; marks.push(...PLAN_MARKS) }
   }
   try {
     const processes = rows(record(await apiCall(ctx, 'GET', `/projects/${enc(target.row.id)}/background-processes?chatId=${enc(target.flow.conversationId)}`)).processes)
@@ -873,7 +1013,7 @@ async function sendMessage(ctx: V2CallContext, rawArgs: Row, flags: { skipSelf?:
     // The session language (or the app's): the mission writes its intent card in it.
     language: ctx.v2.lang,
   })), { waitMs: waitMsOf(args), queueId, done: ['agent_done', 'agent_turn_done'], failed: ['agent_error'], started: ['agent_input_started', 'agent_dequeued'] })
-  return turnResult(ctx, id, ref, response, settled, { queueId })
+  return turnResult(ctx, id, ref, response, settled, { queueId: str(response.duplicateOf) ?? queueId })
 }
 
 /**
@@ -914,7 +1054,7 @@ async function turnResult(ctx: V2CallContext, id: string, ref: Ref, response: Ro
   const summary = settled.status === 'replied'
     ? ctx.v2.t(extra.keys?.replied ?? 'missions.summary.replied', { mission: ref, reply: excerpt(settled.text, 200), ...extra.vars })
     : settled.status === 'failed' ? ctx.v2.t('missions.summary.turn_failed', { mission: ref, error: excerpt(settled.error, 160) })
-      : ctx.v2.t(response.queued ? 'missions.summary.queued' : extra.keys?.working ?? 'missions.summary.working', { mission: ref, ...extra.vars })
+      : ctx.v2.t(response.queued ? (response.heldForNetwork ? 'missions.summary.queued_network' : 'missions.summary.queued') : extra.keys?.working ?? 'missions.summary.working', { mission: ref, ...extra.vars })
   return result(data, { summary, refs: { mission: ref }, ...(state ? { state } : {}), untrusted: untrusted('/data/reply/text', '/data/error') })
 }
 
@@ -962,7 +1102,7 @@ async function mobileMission(ctx: V2CallContext, args: Row): Promise<unknown> {
   const { id, ref } = await missionId(ctx, args)
   const options = optionsOf(args)
   const rich = options.cards === 'all'
-  const body = record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}`))
+  const body = record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}${RECENT_SUBAGENTS}`))
   if (args.project !== undefined && args.project !== null && record(body.conversation).pinned_project_id !== ctx.v2.project(args).id) {
     throw new V2ToolError('not_found', ctx.v2.t('missions.error.not_in_project', { mission: ref }))
   }
@@ -975,7 +1115,15 @@ async function mobileMission(ctx: V2CallContext, args: Row): Promise<unknown> {
     const flow = row ? await missionFlow(ctx, row, id) : null
     const flowRef = flow && row ? intentRef(row, flow.id) : null
     state = missionState(ctx, id, read, cards, flow && flowRef ? { ref: flowRef, state: flow.state, session: flow } : null)
-    view = { ...view, cards: mobileCards(cards), intent: flow && flowRef ? { ref: flowRef, state: flow.state } : null, limitContinueAt: read.limitContinueAt }
+    // The header's usage pill: the figure, who did the work and the main agent's memory (the sheet reads `usage`).
+    let usage: Row | null = null
+    try { usage = phoneUsage(usageView(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}/usage?limit=0`)))) } catch { usage = null }
+    // The Scribe pill: where the Intent's living spec stands, while the Intent is open (what the server already holds: no fresh check).
+    let spec: Row | null = null
+    if (flow && row && (flow.state === 'active' || flow.state === 'paused')) {
+      try { spec = phoneSpec(record(await apiCall(ctx, 'GET', `${flowBase(row)}/${enc(flow.id)}/spec`)).spec) } catch { spec = null }
+    }
+    view = { ...view, cards: mobileCards(cards), intent: flow && flowRef ? { ref: flowRef, state: flow.state, ...(spec ? { spec } : {}) } : null, limitContinueAt: read.limitContinueAt, ...(usage ? { usage } : {}) }
     const session = ctx.sessionState as object
     const sent = sentSnapshots.get(session) ?? new Map<string, SentSnapshot>()
     sentSnapshots.set(session, sent)
@@ -995,6 +1143,24 @@ async function mobileMission(ctx: V2CallContext, args: Row): Promise<unknown> {
   })
 }
 
+/** The mission's effective helpers, compact: per role its model and effort (null = the mission's). */
+async function missionRoles(ctx: V2CallContext, id: string): Promise<Row | null> {
+  try {
+    const body = record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}/roles`))
+    const resolved = record(body.roles)
+    return {
+      routing: resolved.routing ?? 'inherit',
+      useMissionModel: resolved.useMissionModel === true,
+      differs: resolved.differs === true,
+      supported: resolved.supported === true,
+      roles: rows(resolved.roles).map((role) => ({ role: role.id, name: role.name, enabled: role.enabled !== false, model: role.inherits ? 'mission' : role.model ?? 'default', effort: role.inherits ? 'mission' : role.effort ?? 'default', source: role.source })),
+      ...(body.roleRouting ? { override: body.roleRouting } : {}),
+    }
+  } catch {
+    return null
+  }
+}
+
 async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
   if (isMobileView(args)) return mobileMission(ctx, args)
   const { id, ref } = await missionId(ctx, args)
@@ -1009,10 +1175,15 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
   const flowRef = flow && row ? intentRef(row, flow.id) : null
   const state = missionState(ctx, id, read, cards, flow && flowRef ? { ref: flowRef, state: flow.state, session: flow } : null)
   const live = new Set(busy ? [id] : [])
+  const agentTurn = agentTurnOf(read)
+  const supervisor = supervisorView(read)
+  const autonomy = autonomyView(read)
+  const openPlan = sections.includes('plan') ? null : openPlanOf(read)
   const pendingCards = cards.filter((card) => card.pending)
   const lastReply = [...read.messages].reverse().find((message) => message.role === 'assistant')
   const data: Row = {
-    ...missionItem(ctx, conversation, { running: live, background: new Set() }),
+    ...missionItem(ctx, conversation, { running: live, background: new Set(agentTurn ? [id] : []) }),
+    ...(agentTurn ? { agentTurn: true } : {}),
     ...(busy && read.live.startedAt ? { turnStarted: read.live.startedAt } : {}),
     ...(busy && liveTail(read.live) ? { live: liveTail(read.live) } : {}),
     ...(read.pending.length ? { queued: read.pending.length } : {}),
@@ -1021,9 +1192,16 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
     ...(pendingCards.length ? { pendingCards: pendingCards.map(brief) } : {}),
     ...(flow && flowRef ? { intent: { ref: flowRef, state: flow.state } } : {}),
     ...(read.limitContinueAt ? { limitContinueAt: read.limitContinueAt } : {}),
+    ...(supervisor ? { supervisor } : {}),
+    ...(autonomy ? { autonomy } : {}),
+    ...(openPlan ? { plan: openPlan } : {}),
     ...(conversation.forkSource ? { forkedFrom: missionRef(String(record(conversation.forkSource).conversationId)) } : {}),
   }
-  const marks = ['/data/title', '/data/lastReply/text', '/data/live']
+  // Helpers (agent-roles): shown by default only when they run on another model than the
+  // mission (nothing new in the default `inherit` routing); `fields: ["roles"]` always.
+  const roles = await missionRoles(ctx, id)
+  if (roles && (sections.includes('roles') || roles.differs)) data.helpers = roles
+  const marks = ['/data/title', '/data/lastReply/text', '/data/live', ...(openPlan ? PLAN_MARKS : [])]
   let page
   if (sections.includes('messages') || str(optionsOf(args).after)) {
     const paged = pageMessages(args, id, read.messages, ctx.v2.view === 'detail' ? MESSAGES_BUDGET_DETAIL : MESSAGES_BUDGET_SUMMARY)
@@ -1056,13 +1234,12 @@ async function getMission(ctx: V2CallContext, args: Row): Promise<unknown> {
     marks.push('/data/processes/*/command')
   }
   if (sections.includes('plan')) {
-    // The agent's plan of work and each step's status (the mission's Plan pill).
+    // The effective plan (the mission's Plan pill): every step, its helpers, the source and the stale flag.
     const plan = record(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}/plan`)).plan)
-    const steps = rows(plan.steps)
-    data.plan = steps.length ? { ...(plan.title ? { title: plan.title } : {}), done: steps.filter((step) => step.status === 'completed').length, total: steps.length, steps: steps.map((step) => ({ step: step.content, status: step.status })), at: plan.at } : null
-    marks.push('/data/plan/title', '/data/plan/steps/*/step')
+    data.plan = planView(plan, { stale: plan.stale === true, full: true })
+    marks.push(...PLAN_MARKS)
   }
-  const summary = ctx.v2.t(busy ? 'missions.summary.get_running' : 'missions.summary.get', {
+  const summary = ctx.v2.t(busy || agentTurn ? 'missions.summary.get_running' : 'missions.summary.get', {
     title: excerpt(conversation.title, 80) || ref, status: state.label, count: read.messages.length, cards: pendingCards.length,
   })
   return result(data, { summary, refs: { mission: ref, ...(row ? { project: formatRef('project', row.slug) } : {}), ...(flowRef ? { intent: flowRef } : {}) }, state, ...(page ? { page } : {}), untrusted: untrusted(...marks) })
@@ -1230,6 +1407,9 @@ const ownIntentTierException = (ctx: V2CallContext): boolean => {
 
 const read: V2ActionDef = { tier: 'read', required: ['ref'] }
 const write: V2ActionDef = { tier: 'write', required: ['ref'] }
+/** Reading a cost is `read`; rebuilding its split from the journals writes derived rows (local, no provider call). */
+const costTier = (args: Row): 'read' | 'write' => optionsOf(args).rebuild === true ? 'write' : 'read'
+const COST_REBUILD_WAIT_MS = 20_000
 const spend: V2ActionDef = { tier: 'ai-spawn', confirm: 'costly', required: ['ref'] }
 /**
  * Talking to a mission (a message, a side question, answering its option): a turn, like typing in the
@@ -1250,7 +1430,7 @@ const simpleIntent = (path: string, key: string): V2ActionDef['handler'] => asyn
 export const missionsTool = defineTool({
   name: 'specrails_missions',
   title: 'Missions',
-  description: 'Missions (agent conversations): create, send, ask, queue, attachments, subagents, cards; intent_* sessions; chat_* legacy Explore chats.',
+  description: 'Missions: create, send, ask, queue, attachments, subagents, cards; intent_*; chat_* legacy.',
   owner: 'WP7',
   v1Aliases: [['text', 'message'], ['question', 'message']],
   fields: {
@@ -1260,8 +1440,8 @@ export const missionsTool = defineTool({
     query: z.string(),
     title: z.string(),
     provider: z.string(),
-    model: z.string().describe('update: "default" = the provider\'s default'),
-    effort: z.string().describe('update: "default" = the provider\'s default'),
+    model: z.string().describe('update: "default" (also effort) = the provider\'s default'),
+    effort: z.string(),
     cardId: z.string().describe('card_decide'),
     decision: z.string().describe('card_decide: the card option'),
     filter: F.filter.describe('list: project, archived, pinned'),
@@ -1298,7 +1478,7 @@ export const missionsTool = defineTool({
         })
       },
     },
-    get: { ...read, doc: 'One mission: state, last reply, pending cards. fields: messages (newest first; cursor pages older; options.after=<messageId> reads what followed), queue, cards, subagents, attachments, intent, links (runs/specs/deliveries), resources, processes (dev servers and preview app URLs). options.view:"mobile" (Companion): the conversation screen as the phone renders it (last 200 messages whole, receipts, queue, live reply, plan, sub-agents; options.cards:"all" adds every card and the next steps; options.base=<snapshotId> sends only what changed).', handler: getMission },
+    get: { ...read, doc: 'One mission: state, last reply, pending cards, the open plan (steps not done: effective status, the agent\'s own when it differs, helpers per step, source, stale; supervisor.plan: a held or last reminder to update it). fields: messages (newest first; cursor pages older; options.after=<messageId> reads what followed), queue, cards, subagents, attachments, intent, links (runs/specs/deliveries), resources, processes (dev servers and preview app URLs), plan (every step). options.view:"mobile" (Companion): the conversation screen as the phone renders it (last 200 messages whole, receipts, queue, live reply, plan, sub-agents; options.cards:"all" adds every card and the next steps; options.base=<snapshotId> sends only what changed).', handler: getMission },
     create: {
       // With the person's message it starts working in the same call (a turn: the send's tier and confirmation).
       tier: (args) => str(args.message) ? 'ai-spawn' : 'write',
@@ -1338,7 +1518,7 @@ export const missionsTool = defineTool({
     },
     send: {
       ...converse, required: ['ref', 'message'],
-      doc: 'Sends the person\'s message and waits up to options.waitMs (default and max 45000) for the reply. Busy mission: queued (options.deliveryMode queue|steer|interrupt). options.attachmentIds, options.queueId (idempotent retry). Not replied yet: specrails_wait(until, refs:[ref]) wakes with the reply.',
+      doc: 'Sends the person\'s message and waits up to options.waitMs (default and max 45000) for the reply. Busy mission: queued; options.deliveryMode steer reaches the running turn at its next tool step, interrupt (Intent, only when the person asks) cuts it. options.attachmentIds, options.queueId (idempotent retry; the same text within 10 s is the same message: duplicate). Not replied yet: specrails_wait(until, refs:[ref]) wakes with the reply.',
       preview: (ctx, args) => spendPreview(ctx, args, 'missions.preview.send'),
       handler: (ctx, args) => sendMessage(ctx, args),
     },
@@ -1374,15 +1554,36 @@ export const missionsTool = defineTool({
         return result({ ref, aborted: res.aborted === true }, { summary: ctx.v2.t(res.aborted ? 'missions.summary.aborted' : 'missions.summary.idle', { mission: ref }), refs: { mission: ref } })
       },
     },
+    network_wait: {
+      // Continuing now starts a turn (the one the outage cut, plus held messages); the rest only changes the wait.
+      tier: (args) => optionsOf(args).op === 'resume' ? 'ai-spawn' : 'write',
+      confirm: null,
+      required: ['ref'],
+      doc: 'Provider unreachable (hold network): options.op resume|pause|wait|cancel.',
+      handler: async (ctx, args) => {
+        const { id, ref } = await missionId(ctx, args)
+        refuseSelf(ctx, id)
+        const op = optionsOf(args).op
+        if (op !== 'resume' && op !== 'pause' && op !== 'wait' && op !== 'cancel') throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.network_op'))
+        let body: Row
+        try { body = record(await apiCall(ctx, 'POST', `${AGENT}/${enc(id)}/network-wait`, { action: op })) }
+        catch (error) {
+          if (error instanceof Error && /NOT_WAITING|not waiting/.test(error.message)) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.not_waiting'))
+          throw error
+        }
+        return result({ ref, op, wait: body.wait ?? null }, { summary: ctx.v2.t(`missions.summary.network_${op}`), refs: { mission: ref } })
+      },
+    },
     update: {
-      ...write, doc: 'Rename (title), provider, model, effort, options.pin (project, or null for Home), options.favorite (true/false: the person\'s Favorite missions). The permission level stays the person\'s.',
+      ...write, doc: 'Its Intent, on request: options.preHandOff true runs the checks the hand-off runs on the work as it is (and syncs the OpenSpec change when Specrails keeps it), options.syncSpec true only the change; both answer specSync with its step and follow, the wait call, or the reason none started. options.tellAgent true hands the agent what they found (toldAgent). Rename (title), provider, model, effort, options.pin (project, or null for Home), options.favorite (true/false: the person\'s Favorite missions), options.roles (the mission\'s helpers: { useMissionModel: true } runs every helper on the mission\'s own model; { roles: { verifier: { model: "inherit"|"balanced"|"fast"|<model>, effort } } } per role; null clears). Advanced, optional: options.autonomy { autoContinue, maxAutoContinuesPerDay 0–24, backgroundMaxHours 1–168, planNudge, planStaleMinutes 2–240 } or { reset: true } (an autonomous mission continues on its own after a limit; Specrails reminds the agent when its plan goes stale; both on by default). The permission level stays the person\'s.',
       handler: async (ctx, args) => {
         const { id, ref } = await missionId(ctx, args)
         const options = optionsOf(args)
-        // A mission's engine and pin are the person's: an in-app agent may rename, never re-engine or re-pin.
-        if (ctx.firstPartyAgent && (args.provider !== undefined || args.model !== undefined || args.effort !== undefined || 'pin' in options)) {
-          throw new V2ToolError('unauthorized', 'An in-app agent cannot change a mission\'s provider, model, effort or project pin: ask the person to change it in the app.')
+        // A mission's engine, pin and autonomy are the person's: an in-app agent may rename, never re-engine, re-pin or extend its own autonomy.
+        if (ctx.firstPartyAgent && (args.provider !== undefined || args.model !== undefined || args.effort !== undefined || 'pin' in options || 'autonomy' in options)) {
+          throw new V2ToolError('unauthorized', 'An in-app agent cannot change a mission\'s provider, model, effort, project pin or autonomy: ask the person to change it in the app.')
         }
+        const autonomy = 'autonomy' in options ? autonomyPatch(ctx, options.autonomy) : null
         const body: Row = {}
         if (args.title !== undefined) body.title = args.title
         if (args.provider !== undefined) body.provider = args.provider
@@ -1391,10 +1592,40 @@ export const missionsTool = defineTool({
         if (args.effort !== undefined) body.reasoningEffort = args.effort === 'default' ? null : args.effort
         if ('pin' in options) body.pinnedProjectId = options.pin === null || options.pin === 'home' ? null : ctx.v2.project({ project: options.pin }).id
         if (typeof options.favorite === 'boolean') body.favorite = options.favorite
-        if (!Object.keys(body).length) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.nothing_to_update'))
-        const conversation = record(record(await apiCall(ctx, 'PATCH', `${AGENT}/${enc(id)}`, body)).conversation)
+        const rolesChange = 'roles' in options
+        if (rolesChange && ctx.firstPartyAgent) throw new V2ToolError('unauthorized', 'An in-app agent cannot change a mission\'s helper models: ask the person to change them in the app.')
+        // The mission's Intent, on request: options.preHandOff runs the checks the hand-off runs on its work as it is
+        // (and brings its OpenSpec change up to date when Specrails keeps it); options.syncSpec only the change;
+        // options.tellAgent hands the agent what they found.
+        const preHandOff = options.preHandOff === true, tellAgent = options.tellAgent === true
+        const syncSpec = preHandOff || options.syncSpec === true
+        if (!Object.keys(body).length && !autonomy && !rolesChange && !syncSpec && !tellAgent) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.nothing_to_update'))
+        if (rolesChange) await apiCall(ctx, 'PATCH', `${AGENT}/${enc(id)}/roles`, { roleRouting: options.roles ?? null })
+        const conversation = Object.keys(body).length
+          ? record(record(await apiCall(ctx, 'PATCH', `${AGENT}/${enc(id)}`, body)).conversation)
+          : record(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}`)).conversation)
+        const updatedAutonomy = autonomy ? record(record(await apiCall(ctx, 'PATCH', `${AGENT}/${enc(id)}/autonomy`, autonomy)).autonomy) : null
         const live = await liveSets(ctx)
-        return result(missionItem(ctx, conversation, live), { summary: ctx.v2.t('missions.summary.updated', { mission: ref }), refs: { mission: ref }, untrusted: untrusted('/data/title') })
+        const item = missionItem(ctx, conversation, live)
+        const helpers = rolesChange ? await missionRoles(ctx, id) : null
+        const autonomyData = updatedAutonomy ? { ...record(updatedAutonomy.settings), applies: updatedAutonomy.applies === true } : null
+        let specSync: Row | null = null
+        if (syncSpec) {
+          const target = await intentTarget(ctx, { ...args, ref })
+          const answer = record(await apiCall(ctx, 'POST', `${flowBase(target.row)}/${enc(target.flowId)}/${preHandOff ? 'pre-hand-off' : 'spec-sync'}`, {}))
+          specSync = { started: answer.started === true, ...(answer.reason ? { reason: answer.reason } : {}), ...(typeof answer.step === 'string' ? { step: answer.step } : {}), spec: record(answer.spec) }
+        }
+        let told: Row | null = null
+        if (tellAgent) {
+          const target = await intentTarget(ctx, { ...args, ref })
+          told = record(await apiCall(ctx, 'POST', `${flowBase(target.row)}/${enc(target.flowId)}/spec/tell-agent`, {}))
+        }
+        const step = specSync && typeof specSync.step === 'string' ? specSync.step : null
+        const follow = step ? { tool: 'specrails_wait', args: { action: 'until', refs: [step], for: 'settled' } } : null
+        return result({ ...item, ...(helpers ? { helpers } : {}), ...(autonomyData ? { autonomy: autonomyData } : {}), ...(specSync ? { specSync } : {}), ...(told ? { toldAgent: told } : {}), ...(follow ? { follow } : {}) }, {
+          summary: specSync ? ctx.v2.t(specSync.started ? 'missions.summary.intent_spec_sync_started' : 'missions.summary.intent_spec_sync_not_started', { ref, reason: String(specSync.reason ?? '') }) : ctx.v2.t('missions.summary.updated', { mission: ref }),
+          refs: { mission: ref, ...(step ? { step } : {}) }, untrusted: untrusted('/data/title'),
+        })
       },
     },
     archive: { ...write, doc: 'Archives (refused while the mission is live).', handler: (ctx, args) => lifecycle(ctx, args, 'POST', '/archive', 'missions.summary.archived') },
@@ -1456,6 +1687,26 @@ export const missionsTool = defineTool({
         const body = record(await apiCall(ctx, 'POST', `${AGENT}/${enc(id)}/session/renew`, { language: ctx.v2.lang }))
         const summary = record(body.summary)
         return result({ ref, messageId: body.messageId, summary: neutralize(clip(String(summary.summary ?? summary.content ?? ''), 1_500)) }, { summary: ctx.v2.t('missions.summary.renewed', { mission: ref }), refs: { mission: ref }, untrusted: untrusted('/data/summary') })
+      },
+    },
+    session_renew: {
+      ...spend, doc: 'Forces an automatic session renewal (Intent: a fresh agent session in the same worktree and branch, seeded with a handoff of the plan, decisions, files and next step; a plain mission: from a summary), then one automatic turn continues the work (options.continue false: none). Runs now when nothing is live, else at the next safe point (data.waitsOn: turn, background-turn, queued-input, sub-agents). intent_get shows the session context and generation (a paused Intent: how it resumes, data.resume).',
+      preview: (ctx, args) => spendPreview(ctx, args, 'missions.preview.session_renew'),
+      handler: async (ctx, args) => {
+        const { id, ref } = await missionId(ctx, args)
+        const body = record(await apiCall(ctx, 'POST', `${AGENT}/${enc(id)}/session/renewal`, { ...(optionsOf(args).continue === false ? { continue: false } : {}) }))
+        const outcome = record(body.outcome)
+        const renewal = body.renewal ? sessionView(record(body.renewal)) : null
+        const status = String(outcome.status ?? 'none')
+        const summaryKey = status === 'renewed' ? 'missions.summary.session_renewed' : status === 'pending' ? 'missions.summary.session_renewal_pending' : 'missions.summary.session_renewal_none'
+        return result({
+          ref, status,
+          // `inPlace`: a fresh provider session in the same Core session (Core 5.24); else a new Core session.
+          ...(status === 'renewed' ? { fromSession: outcome.fromSession ?? null, toSession: outcome.toSession ?? null, ...(outcome.mode ? { inPlace: outcome.mode === 'fresh-provider' } : {}), ...(outcome.applied === false ? { applying: true } : {}) } : {}),
+          ...(status === 'pending' ? { waitsOn: Array.isArray(outcome.waitsOn) ? outcome.waitsOn : [], since: minute(outcome.since) } : {}),
+          ...(status === 'none' ? { reason: outcome.reason ?? null } : {}),
+          ...(renewal ? { session: renewal } : {}),
+        }, { summary: ctx.v2.t(summaryKey, { mission: ref, waits: Array.isArray(outcome.waitsOn) ? outcome.waitsOn.join(', ') : '' }), refs: { mission: ref } })
       },
     },
     queue_edit: {
@@ -1525,6 +1776,55 @@ export const missionsTool = defineTool({
         const items = (rows(body.subagents).length ? rows(body.subagents) : rows(record(body.session).subagents)).map(subagentView)
         const working = items.filter((item) => item.phase === 'running').length
         return result({ ref, items }, { summary: ctx.v2.t('missions.summary.subagents', { count: items.length, working }), refs: { mission: ref }, untrusted: untrusted('/data/items/*/description', '/data/items/*/result') })
+      },
+    },
+    cost: {
+      tier: costTier, required: ['ref'], doc: 'What the mission cost (every surface: its turns and its Intents\' turns, provider-billed costUsd) and who spent it: breakdown.own vs breakdown.subagents (sub-agent shares are carved estimates, estimated:true; they sum with own to the billed turns), bySubagent, byPlanStep (step in progress when each sub-agent was launched); metrics: avgContextTokensPerCall, compactions, costPerCompletedStepUsd, replyLatency (median/p90 ms; estimated:true when request counts were rebuilt). attribution: complete | partial | rebuilding (how much of the billed cost the split covers; turns recorded before cost attribution have none until rebuilt). options.rebuild:true rebuilds the missing split from the Core session journals (local, no provider call; waits options.waitMs, default 20000) and reports its progress. view detail: every sub-agent and the per-turn split. An Intent alone: intent_cost.',
+      handler: async (ctx, args) => {
+        const { id, ref } = await missionId(ctx, args)
+        const options = optionsOf(args)
+        const raw = options.rebuild === true
+          ? record(await apiCall(ctx, 'POST', `${AGENT}/${enc(id)}/cost/rebuild`, { waitMs: boundedWaitMs(options, COST_REBUILD_WAIT_MS, 30_000) }))
+          : record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}/cost`))
+        const cost = costView(raw, ctx.v2.view === 'detail')
+        const breakdown = record(cost.breakdown)
+        return result({ ref, ...cost }, {
+          summary: `${ctx.v2.t('missions.summary.mission_cost', { usd: Number(cost.costUsd ?? 0).toFixed(2), turns: Number(cost.turns ?? 0), subagents: Number(record(breakdown.subagents).usd ?? 0).toFixed(2) })}${attributionNote(ctx, cost.attribution)}`,
+          refs: { mission: ref }, untrusted: untrusted(...COST_UNTRUSTED),
+        })
+      },
+    },
+    usage: {
+      ...read, required: ['ref'], doc: 'Consumption by agent of a mission (ref mission:) or one Intent (ref intent:): who processed how many tokens and what it cost. totals: processedTokens (fresh input + cache writes + output), allTokens (cache reads too), tokens by kind (input is fresh input for every provider; null = not reported, never estimated), costUsd (billed plus rate-card: costEstimated). agents: main (the agent, with its context window: percent, level normal|warning|danger), intent:<id> (an Intent\'s agent), running sub-agents with their own context, the top others, others (folded, count), unitemized (reported for every agent but not itemized: Claude sub-agents\' output, auxiliary calls). itemized: full | prompt-only | none. billing per provider (plan | api | unknown); headline: cost when one bills per token, else tokens. coverage partial names what is missing. view detail: every sub-agent of a mission.',
+      handler: async (ctx, args) => {
+        if (parseRef(args.ref)?.kind === 'intent') {
+          const target = await intentTarget(ctx, args)
+          const cost = record(await apiCall(ctx, 'GET', `${flowBase(target.row)}/${enc(target.flowId)}/cost`))
+          if (!cost.usage) throw new V2ToolError('not_found', 'This Intent has no consumption to show yet.')
+          const usage = usageView(record(cost.usage))
+          return result({ ref: target.ref, ...usage }, { summary: usageSummary(ctx, 'missions.summary.intent_usage', usage), refs: { intent: target.ref }, untrusted: untrusted(...USAGE_UNTRUSTED) })
+        }
+        const { id, ref } = await missionId(ctx, args)
+        const detail = ctx.v2.view === 'detail'
+        const usage = usageView(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}/usage${detail ? '?detail=1' : ''}`)))
+        return result({ ref, ...usage }, { summary: usageSummary(ctx, 'missions.summary.mission_usage', usage), refs: { mission: ref }, untrusted: untrusted(...USAGE_UNTRUSTED) })
+      },
+    },
+    files: {
+      ...read, maxTokens: 2_000,
+      doc: 'query: a file name, or its letters in order (fuzzy, like @file in the composer). Searches the Intent worktrees while one is active, else the project\'s repositories (limit ≤ 50). Names only; read one with specrails_integrations(code_read) and the returned repositoryId and path.',
+      handler: async (ctx, args) => {
+        // `query` is checked here, not declared required: the catalog's Needs line stays one group.
+        const query = str(args.query)
+        if (!query) throw new V2ToolError('invalid_input', 'files needs query: a file name, or a few of its letters in order.')
+        const { id, ref } = await missionId(ctx, args)
+        const limit = typeof args.limit === 'number' ? Math.min(Math.max(1, Math.floor(args.limit)), 50) : 20
+        const body = record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}/files?q=${enc(query)}&limit=${limit}`))
+        const items = rows(body.matches).map((match) => ({ path: match.path, repository: match.repositoryName, repositoryId: match.repositoryId, ...(match.worktree ? { worktree: true } : {}) }))
+        return result({ ref, scope: body.scope ?? 'project', items, ...(body.truncated ? { truncated: true } : {}) }, {
+          summary: ctx.v2.t('missions.summary.files', { count: items.length, query: excerpt(query, 60) }),
+          refs: { mission: ref }, untrusted: untrusted('/data/items/*/path', '/data/items/*/repository'),
+        })
       },
     },
     subagents_stop: {
@@ -1655,11 +1955,23 @@ export const missionsTool = defineTool({
       },
     },
     intent_get: {
-      ...read, doc: 'The Intent session (intent or mission ref): state, branch, spec, delivery, legal moves; while open, its turn (running, live text), last reply, pending cards and preview apps (appUrls). view detail adds diff totals and cost.',
+      ...read, doc: 'The Intent session (intent or mission ref): state, branch, spec, delivery, legal moves; while open, its turn (running, live text), last reply, pending cards, preview apps (appUrls), its pre-hand-off and living spec (livingSpec: checks with verdict passed|failed|blocked, its commands and whether the tree is still the one checked; state and health of the OpenSpec change; history. Present once one ran or Specrails keeps the spec) and the open plan (steps in progress, in review or blocked with their helpers, source, stale). view detail adds diff totals and cost.',
       handler: async (ctx, args) => {
         const target = await intentTarget(ctx, args)
         const progress = target.flow.state === 'active' || target.flow.state === 'paused' ? await intentProgress(ctx, target) : null
         const extra: Row = { ...(progress?.data ?? {}) }
+        // Its agent session: context used, generation and what a pending renewal waits on;
+        // paused, how its next session starts (`resumeWith`, the handoff posted at pause).
+        if ((target.flow.state === 'active' || target.flow.state === 'paused') && target.flow.conversationId) {
+          const body = record(await apiCall(ctx, 'GET', `${AGENT}/${enc(target.flow.conversationId)}/session/renewal`).catch(() => null))
+          if (target.flow.state === 'active' && body.renewal && record(body.renewal).surface === 'intent') extra.session = sessionView(record(body.renewal))
+          if (target.flow.state === 'paused' && body.resume) extra.resume = resumeView(record(body.resume))
+        }
+        // The living spec: where Specrails' own OpenSpec change of this Intent stands and what it still misses.
+        if (target.flow.state === 'active' || target.flow.state === 'paused') {
+          const spec = record(record(await apiCall(ctx, 'GET', `${flowBase(target.row)}/${enc(target.flowId)}/spec?fresh=1`).catch(() => null)).spec)
+          if (spec.state && (spec.enabled === true || spec.state !== 'never' || spec.checks || spec.checking === true)) extra.livingSpec = spec
+        }
         if (ctx.v2.view === 'detail') {
           const [diff, cost] = await Promise.all([
             apiCall(ctx, 'GET', `${flowBase(target.row)}/${enc(target.flowId)}/diff`).catch(() => null),
@@ -1769,11 +2081,15 @@ export const missionsTool = defineTool({
       },
     },
     intent_cost: {
-      ...read, doc: 'Provider-billed cost of the Intent turns (never estimated).',
+      tier: costTier, required: ['ref'], doc: 'Provider-billed cost of the Intent turns (costUsd, never estimated) and who spent it: breakdown.own vs breakdown.subagents (the agent\'s own turns vs its sub-agents; sub-agent shares are carved estimates, estimated:true), bySubagent, byPlanStep (step in progress when each sub-agent was launched); metrics: avgContextTokensPerCall, compactions, costPerCompletedStepUsd, replyLatency (median/p90 ms). attribution: complete | partial | rebuilding. options.rebuild:true rebuilds the missing split of its mission from the Core session journals (local; waits options.waitMs, default 20000). view detail: every sub-agent and the per-turn split.',
       handler: async (ctx, args) => {
         const target = await intentTarget(ctx, args)
-        const cost = costView(record(await apiCall(ctx, 'GET', `${flowBase(target.row)}/${enc(target.flowId)}/cost`)))
-        return result({ ref: target.ref, ...cost }, { summary: ctx.v2.t('missions.summary.intent_cost', { usd: Number(cost.costUsd ?? 0).toFixed(2), turns: Number(cost.turns ?? 0) }), refs: { intent: target.ref } })
+        const options = optionsOf(args)
+        const rebuild = options.rebuild === true && target.flow.conversationId
+          ? record(await apiCall(ctx, 'POST', `${AGENT}/${enc(target.flow.conversationId)}/cost/rebuild`, { waitMs: boundedWaitMs(options, COST_REBUILD_WAIT_MS, 30_000) })).rebuild
+          : undefined
+        const cost = costView({ ...record(await apiCall(ctx, 'GET', `${flowBase(target.row)}/${enc(target.flowId)}/cost`)), ...(rebuild ? { rebuild } : {}) }, ctx.v2.view === 'detail')
+        return result({ ref: target.ref, ...cost }, { summary: `${ctx.v2.t('missions.summary.intent_cost', { usd: Number(cost.costUsd ?? 0).toFixed(2), turns: Number(cost.turns ?? 0) })}${attributionNote(ctx, cost.attribution)}`, refs: { intent: target.ref }, untrusted: untrusted(...COST_UNTRUSTED) })
       },
     },
     chat_list: {
@@ -1839,12 +2155,254 @@ export const missionsTool = defineTool({
   },
 })
 
-function costView(cost: Row): Row {
+/** An agent session as `intent_get` and `session_renew` show it: context, generation, renewal. */
+function sessionView(renewal: Row): Row {
+  const context = renewal.context ? record(renewal.context) : null
+  const pending = renewal.pending ? record(renewal.pending) : null
+  const settings = record(renewal.settings)
+  const last = renewal.last ? record(renewal.last) : null
+  return {
+    generation: renewal.generation ?? 1,
+    context: context ? { percent: context.percent ?? null, usedTokens: context.usedTokens ?? null, windowTokens: context.windowTokens ?? null } : null,
+    renewal: {
+      mode: settings.mode ?? null, atPercent: settings.atPercent ?? null, atTokens: settings.atTokens ?? null, ...(settings.resumeWith ? { resumeWith: settings.resumeWith } : {}),
+      ...(pending ? { pending: { reason: pending.reason, since: minute(pending.since), waitsOn: Array.isArray(pending.waitsOn) ? pending.waitsOn : [] } } : {}),
+      ...(renewal.renewing === true ? { renewing: true } : {}),
+      // `inPlace`: a fresh provider session in the same Core session (Core 5.24); else a new Core session.
+      // In place, Core's terminal outcome (`pending` until it applies) and the seed it delivered (characters).
+      ...(last ? { last: {
+        at: minute(last.at), reason: last.reason, source: last.source, ...(last.mode ? { inPlace: last.mode === 'fresh-provider' } : {}),
+        ...(last.mode === 'fresh-provider' ? { outcome: last.outcome ?? 'pending' } : {}),
+        ...(last.seed && typeof record(last.seed).chars === 'number' ? { seedChars: record(last.seed).chars } : {}),
+      } } : {}),
+    },
+  }
+}
+
+/** A paused Intent's next session (`intent_get`): from the handoff posted at pause, or by re-reading the history. */
+function resumeView(resume: Row): Row {
+  const handoff = resume.handoff ? record(resume.handoff) : null
+  return {
+    with: resume.with === 'history' ? 'history' : 'handoff',
+    ...(handoff ? { handoff: { at: minute(handoff.at), reason: handoff.reason ?? null, chars: typeof handoff.chars === 'number' ? handoff.chars : null } } : {}),
+  }
+}
+
+const usd4 = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) ? Math.round(value * 10_000) / 10_000 : null
+/** Sub-agents listed in a summary view (detail lists them all). */
+const COST_SUBAGENTS_SUMMARY = 10
+const COST_PLAN_STEPS = 20
+
+/**
+ * Billed cost plus who spent it. `breakdown.own` / `breakdown.subagents` split the
+ * attributed Core turns (sub-agent shares are carved estimates: `estimated: true`);
+ * `bySubagent` and `byPlanStep` (the step in progress at each sub-agent's launch)
+ * list them; `metrics` are the efficiency figures. Detail adds every sub-agent and
+ * the per-turn split (reported = own + sub-agents).
+ */
+function costView(cost: Row, detail = false): Row {
+  const breakdown = cost.breakdown ? record(cost.breakdown) : null
+  const metrics = cost.metrics ? record(cost.metrics) : null
+  const attribution = breakdown?.attribution ? attributionView(record(breakdown.attribution), cost.rebuild ? record(cost.rebuild) : null) : null
   return {
     costUsd: cost.costUsd ?? null, turns: cost.turns ?? null, ...(cost.unpricedTurns ? { unpricedTurns: cost.unpricedTurns } : {}),
     ...(Array.isArray(cost.providers) ? { providers: rows(cost.providers).map((p) => ({ provider: p.provider, costUsd: p.costUsd, turns: p.turns })) } : {}),
+    ...(attribution ? { attribution } : {}),
+    ...(breakdown ? { breakdown: costBreakdownView(breakdown, detail) } : {}),
+    ...(metrics ? { metrics: costMetricsView(metrics) } : {}),
   }
 }
+
+/**
+ * How much of the billed cost the split covers: `complete`, `partial` (turns
+ * recorded before cost attribution, not rebuilt yet or with no journal) or
+ * `rebuilding`; `unledgeredUsd` is Core-reported turn cost the ledger never
+ * recorded; `rebuild` is the progress of a rebuild (the one this call asked
+ * for, or one under way).
+ */
+function attributionView(attribution: Row, requested: Row | null): Row {
+  const rebuild = requested ?? (attribution.rebuild ? record(attribution.rebuild) : null)
+  return {
+    status: attribution.status,
+    ...(attribution.status !== 'complete' ? { unattributedUsd: usd4(attribution.unattributedUsd), billedUsd: usd4(attribution.billedUsd) } : {}),
+    ...(Number(attribution.unledgeredUsd) > 0 ? { unledgeredUsd: usd4(attribution.unledgeredUsd) } : {}),
+    ...(Number(attribution.rebuiltTurns) > 0 ? { rebuiltTurns: attribution.rebuiltTurns } : {}),
+    ...(Number(attribution.uncheckedSessions) > 0 ? { uncheckedSessions: attribution.uncheckedSessions } : {}),
+    ...(rebuild ? { rebuild: { state: rebuild.state, sessions: rebuild.sessions ?? 0, done: rebuild.done ?? 0, rebuiltTurns: rebuild.rebuiltTurns ?? 0 } } : {}),
+  }
+}
+
+/** The summary's note when the split does not cover the whole billed cost. */
+function attributionNote(ctx: V2CallContext, attribution: unknown): string {
+  const view = attribution ? record(attribution) : null
+  if (!view || view.status === 'complete') return ''
+  const usd = Number(view.unattributedUsd ?? 0).toFixed(2)
+  if (view.status === 'rebuilding') {
+    const rebuild = record(view.rebuild)
+    return ` ${ctx.v2.t('missions.summary.cost_rebuilding', { done: Number(rebuild.done ?? 0), sessions: Number(rebuild.sessions ?? 0) })}`
+  }
+  return ` ${ctx.v2.t(Number(view.uncheckedSessions ?? 0) > 0 ? 'missions.summary.cost_partial' : 'missions.summary.cost_partial_final', { usd })}`
+}
+
+function costBreakdownView(breakdown: Row, detail: boolean): Row {
+  const attributed = record(breakdown.attributed)
+  const subagents = rows(breakdown.subagents)
+  const listed = detail ? subagents : subagents.slice(0, COST_SUBAGENTS_SUMMARY)
+  const steps = rows(breakdown.planSteps)
+  return {
+    attributedTurns: attributed.turns ?? 0,
+    reportedUsd: usd4(attributed.reportedUsd),
+    own: { usd: usd4(attributed.ownUsd), estimated: attributed.estimated === true },
+    subagents: { usd: usd4(attributed.subagentsUsd), estimated: true, ...(usd4(attributed.billedSubagentsUsd) ? { billedSeparatelyUsd: usd4(attributed.billedSubagentsUsd) } : {}) },
+    bySubagent: listed.map((entry) => ({
+      id: entry.subagentId, description: neutralize(clip(String(entry.description ?? ''), 160)), ...(entry.agentType ? { type: entry.agentType } : {}),
+      ...(entry.planStep ? { step: neutralize(clip(String(entry.planStep), 160)) } : {}),
+      usd: usd4(entry.costUsd), estimated: entry.estimated === true, tokens: entry.tokens ?? 0, calls: entry.calls ?? 0,
+      ...(entry.delegated ? { delegated: entry.delegated } : {}),
+      ...(entry.parentId ? { parent: entry.parentId } : {}),
+    })),
+    ...(subagents.length > listed.length ? { moreSubagents: subagents.length - listed.length } : {}),
+    byPlanStep: steps.slice(0, COST_PLAN_STEPS).map((entry) => ({
+      ...(entry.title ? { plan: neutralize(clip(String(entry.title), 120)) } : {}), step: entry.step ? neutralize(clip(String(entry.step), 160)) : null,
+      usd: usd4(entry.costUsd), estimated: entry.estimated === true, subagents: entry.subagents ?? 0,
+    })),
+    ...(detail ? {
+      turns: rows(breakdown.turns).map((turn) => ({
+        turn: turn.turnId, origin: turn.origin, status: turn.status, at: minute(turn.completedAt), minutes: Math.round(Number(turn.durationMs ?? 0) / 6_000) / 10,
+        reportedUsd: usd4(turn.reportedUsd), ownUsd: usd4(turn.ownUsd), subagentsUsd: usd4(turn.subagentsUsd), estimated: turn.estimated === true,
+        ...(turn.invocationId ? { invocation: turn.invocationId } : {}),
+        ...(turn.rebuilt === true ? { rebuilt: true } : {}),
+      })),
+    } : {}),
+  }
+}
+
+function costMetricsView(metrics: Row): Row {
+  const compactions = record(metrics.compactions)
+  const latency = record(metrics.replyLatency)
+  return {
+    avgContextTokensPerCall: metrics.avgContextTokensPerCall ?? null, apiCalls: metrics.apiCalls ?? null,
+    ...(metrics.estimated === true ? { estimated: true, rebuiltTurns: metrics.rebuiltTurns ?? 0 } : {}),
+    compactions: { count: compactions.count ?? 0, ...(compactions.detected ? { detected: compactions.detected, estimated: true } : {}) },
+    completedPlanSteps: metrics.completedPlanSteps ?? 0, costPerCompletedStepUsd: usd4(metrics.costPerCompletedStepUsd),
+    replyLatency: { samples: latency.samples ?? 0, medianMs: latency.medianMs ?? null, p90Ms: latency.p90Ms ?? null },
+  }
+}
+
+const USAGE_UNTRUSTED = ['/data/agents/*/description', '/data/agents/*/step']
+
+/** Tokens by kind, with unreported kinds left out. */
+function tokensView(tokens: unknown): Row {
+  const value = record(tokens)
+  const out: Row = {}
+  for (const [key, name] of [['inputTokens', 'input'], ['cacheReadTokens', 'cacheRead'], ['cacheWriteTokens', 'cacheWrite'], ['outputTokens', 'output']] as const) {
+    if (typeof value[key] === 'number') out[name] = value[key]
+  }
+  return out
+}
+
+function contextView(context: unknown): Row | null {
+  if (!context) return null
+  const value = record(context)
+  return { usedTokens: value.usedTokens ?? null, windowTokens: value.windowTokens ?? null, percent: value.percent ?? null, level: value.level ?? 'unknown', ...(value.compacted ? { compacted: true } : {}) }
+}
+
+/** The accounting's `MissionUsage`, compact: agent-written text neutralized, unreported kinds left out. */
+function usageView(usage: Row): Row {
+  const totals = record(usage.totals)
+  const coverage = record(usage.coverage)
+  const counts = record(usage.counts)
+  return {
+    headline: usage.headline ?? 'tokens',
+    totals: {
+      processedTokens: totals.processedTokens ?? null, allTokens: totals.allTokens ?? null, tokens: tokensView(totals.tokens),
+      costUsd: usd4(totals.costUsd), ...(totals.costEstimated ? { costEstimated: true } : {}), ...(Number(totals.unpricedTurns) > 0 ? { unpricedTurns: totals.unpricedTurns } : {}),
+    },
+    mainContext: contextView(usage.mainContext),
+    ...(typeof usage.mainContextAgent === 'string' ? { mainContextAgent: usage.mainContextAgent } : {}),
+    billing: rows(usage.billing).map((entry) => ({ provider: entry.provider, billing: entry.billing, ...(entry.plan ? { plan: entry.plan } : {}) })),
+    agents: rows(usage.agents).map((entry) => {
+      const context = contextView(entry.context)
+      return {
+        id: entry.id, role: entry.role, state: entry.state,
+        ...(entry.description ? { description: neutralize(clip(String(entry.description), 160)) } : {}),
+        ...(entry.agentType ? { type: entry.agentType } : {}),
+        ...(entry.planStep ? { step: neutralize(clip(String(entry.planStep), 160)) } : {}),
+        ...(entry.flowId ? { intent: formatRef('intent', String(entry.flowId)) } : {}),
+        ...(entry.parentId ? { parent: entry.parentId } : {}),
+        ...(entry.provider ? { provider: entry.provider } : {}), ...(entry.model ? { model: entry.model } : {}),
+        processedTokens: entry.processedTokens ?? null, tokens: tokensView(entry.tokens), itemized: entry.itemized,
+        ...(entry.costUsd !== null && entry.costUsd !== undefined ? { usd: usd4(entry.costUsd), ...(entry.costEstimated ? { estimated: true } : {}) } : {}),
+        ...(context ? { context } : {}),
+        ...(typeof entry.count === 'number' ? { count: entry.count } : {}),
+      }
+    }),
+    counts: { subagents: counts.subagents ?? 0, running: counts.running ?? 0, listed: counts.listed ?? 0 },
+    coverage: { tokens: coverage.tokens ?? 'partial', ...(Array.isArray(coverage.notes) && coverage.notes.length > 0 ? { notes: coverage.notes } : {}) },
+  }
+}
+
+/**
+ * The phone header's usage pill, from a usage view: the headline figure, each
+ * kind of agent's share of the work for its bar, and the main agent's memory.
+ * `plan` is the plan name when every provider that worked runs on one.
+ */
+function planDisplay(plan: unknown): string | null {
+  return typeof plan === 'string' && plan ? plan.charAt(0).toUpperCase() + plan.slice(1) : null
+}
+
+function phoneUsage(usage: Row): Row {
+  const totals = record(usage.totals)
+  const processed = Number(totals.processedTokens ?? 0)
+  const shares: Record<string, number> = {}
+  if (processed > 0) {
+    for (const agent of rows(usage.agents)) {
+      const work = Number(agent.processedTokens ?? 0)
+      if (work > 0) shares[String(agent.role)] = Math.round(((shares[String(agent.role)] ?? 0) + work / processed) * 1000) / 1000
+    }
+  }
+  const billing = rows(usage.billing)
+  const onPlan = billing.length > 0 && billing.every((entry) => entry.billing === 'plan')
+  const contextRole = typeof usage.mainContextAgent === 'string' ? rows(usage.agents).find((agent) => agent.id === usage.mainContextAgent)?.role : null
+  return {
+    headline: usage.headline ?? 'tokens',
+    processedTokens: totals.processedTokens ?? null,
+    costUsd: totals.costUsd ?? null,
+    ...(totals.costEstimated ? { costEstimated: true } : {}),
+    // As the phone shows it (`Ultra`, `Max`): the phone prints it as sent.
+    ...(onPlan ? { plan: planDisplay(billing.map((entry) => entry.plan).find((plan) => typeof plan === 'string')) } : {}),
+    shares,
+    context: usage.mainContext ?? null,
+    // Whose conversation that is (`main`, `intent`): the phone names it over the figure.
+    ...(contextRole ? { contextRole } : {}),
+    counts: usage.counts,
+  }
+}
+
+function usageSummary(ctx: V2CallContext, key: string, usage: Row): string {
+  const totals = record(usage.totals)
+  const counts = record(usage.counts)
+  const main = usage.mainContext ? record(usage.mainContext) : null
+  const tokens = record(totals.tokens)
+  const base = ctx.v2.t(key, {
+    tokens: compactCount(Number(totals.processedTokens ?? 0)),
+    cached: compactCount(Number(tokens.cacheRead ?? 0)),
+    usd: Number(totals.costUsd ?? 0).toFixed(2),
+    subagents: Number(counts.subagents ?? 0),
+    running: Number(counts.running ?? 0),
+  })
+  return main && typeof main.percent === 'number' ? `${base} ${ctx.v2.t('missions.summary.usage_context', { percent: main.percent })}` : base
+}
+
+/** 1234567 → "1.2M", 18612 → "18.6k". */
+function compactCount(value: number): string {
+  const trim = (n: number) => (Math.round(n * 10) / 10).toString()
+  if (value >= 1_000_000) return `${trim(value / 1_000_000)}M`
+  if (value >= 1_000) return `${trim(value / 1_000)}k`
+  return String(Math.round(value))
+}
+
+const COST_UNTRUSTED = ['/data/breakdown/bySubagent/*/description', '/data/breakdown/bySubagent/*/step', '/data/breakdown/byPlanStep/*/plan', '/data/breakdown/byPlanStep/*/step']
 
 function runsOf(row: ProjectRow, body: Row): Row {
   const ids = Array.isArray(body.loopRunIds) ? body.loopRunIds.filter((id): id is string => typeof id === 'string') : []

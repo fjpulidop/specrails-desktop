@@ -2430,6 +2430,61 @@ const MIGRATIONS: Migration[] = [
     `)
   },
 
+  // Migration 108: delegated plan steps (server/modules/delegation): one row per step an
+  // orchestrator (an Intent session, later a run) handed to Specrails. The step runs as a loop run
+  // (`run_id`) in its own worktree on a step branch cut from the parent snapshot `base_sha`; its
+  // result commit `result_sha` is integrated back into the parent's working tree. `needs`, `files`,
+  // `verify`, `result` (verification, files, diffstat, cost by role), `integration` and `error` are
+  // JSON. `attempt` counts retries of the same step.
+  (db) => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS delegated_steps (
+        id            TEXT PRIMARY KEY,
+        parent_kind   TEXT NOT NULL CHECK (parent_kind IN ('intent', 'run')),
+        parent_id     TEXT NOT NULL,
+        conversation_id TEXT,
+        plan_step     TEXT NOT NULL,
+        brief         TEXT NOT NULL,
+        role          TEXT NOT NULL DEFAULT 'builder',
+        files         TEXT NOT NULL DEFAULT '[]',
+        verify        TEXT,
+        budget_usd    REAL,
+        needs         TEXT NOT NULL DEFAULT '[]',
+        integrate     TEXT NOT NULL DEFAULT 'auto',
+        base_sha      TEXT,
+        branch        TEXT,
+        worktree_path TEXT,
+        run_id        TEXT,
+        state         TEXT NOT NULL,
+        result_sha    TEXT,
+        result        TEXT,
+        integration   TEXT,
+        summary       TEXT,
+        cost_usd      REAL,
+        slot_wait_s   REAL NOT NULL DEFAULT 0,
+        error         TEXT,
+        attempt       INTEGER NOT NULL DEFAULT 1,
+        created_at    TEXT NOT NULL,
+        updated_at    TEXT NOT NULL,
+        started_at    TEXT,
+        finished_at   TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_delegated_steps_parent ON delegated_steps(parent_kind, parent_id, created_at);
+      CREATE INDEX IF NOT EXISTS idx_delegated_steps_run ON delegated_steps(run_id) WHERE run_id IS NOT NULL;
+      CREATE INDEX IF NOT EXISTS idx_delegated_steps_state ON delegated_steps(state);
+      CREATE INDEX IF NOT EXISTS idx_delegated_steps_conversation ON delegated_steps(conversation_id) WHERE conversation_id IS NOT NULL;
+    `)
+  },
+
+  // Migration 109 (versions follow array position):
+  // a run's last event time (`MAX(timestamp)` per job: the hold's `since` in readRunHolds, held time,
+  // the run ledger) becomes one index seek instead of a walk over every event of the run, which grew
+  // with the run (63k events: ~8,400 pages). Guarded: only where the events table has both columns.
+  (db) => {
+    const cols = new Set((db.prepare(`PRAGMA table_info(events)`).all() as { name: string }[]).map((row) => row.name))
+    if (cols.has('job_id') && cols.has('timestamp')) db.exec(`CREATE INDEX IF NOT EXISTS idx_events_job_timestamp ON events(job_id, timestamp)`)
+  },
+
 ]
 
 export function applyMigrations(db: DbInstance): void {

@@ -46,6 +46,7 @@ vi.mock('./specrails-tech-client', () => ({
 
 import { MissionConnectors } from './modules/missions/runtime/mission-connectors-discovery'
 import { createDesktopRouter, _resetAvailableProvidersCacheForTests, AVAILABLE_PROVIDERS_TTL_MS } from './desktop-router'
+import { coreAutoUpdateInactiveReason } from './desktop-router-core-update'
 import { displayPath } from './desktop-router-settings'
 import { checkCoreCompat, detectAvailableCLIsAsync } from './core-compat'
 import { kimiAdapter } from './providers'
@@ -819,6 +820,38 @@ describe('desktop-router', () => {
       expect(res.status).toBe(200)
       expect(res.body.ok).toBe(true)
       expect(getDesktopSetting(desktopDb, 'port')).toBe('9090')
+    })
+
+    it('helper-role routing: inherit by default (no row), tiered on request, anything else refused', async () => {
+      const { app } = createApp()
+      expect((await request(app).get('/api/settings')).body.roleRouting).toBe('inherit')
+      expect((await request(app).put('/api/settings').send({ roleRouting: 'tiered' })).status).toBe(200)
+      expect(getDesktopSetting(desktopDb, 'agent_role_routing')).toBe('tiered')
+      expect((await request(app).get('/api/settings')).body.roleRouting).toBe('tiered')
+      const bad = await request(app).put('/api/settings').send({ roleRouting: 'cheapest', port: 9191 })
+      expect(bad.status).toBe(400)
+      expect(getDesktopSetting(desktopDb, 'port')).not.toBe('9191')
+      await request(app).put('/api/settings').send({ roleRouting: 'inherit' })
+      expect(getDesktopSetting(desktopDb, 'agent_role_routing')).toBeUndefined()
+    })
+
+    it('automatic session renewal: the defaults until changed, only the changed keys stored, bad values refused', async () => {
+      const { app } = createApp()
+      const initial = (await request(app).get('/api/settings')).body
+      expect(initial.sessionRenewal).toBeNull()
+      expect(initial.sessionRenewalEffective).toEqual({ mode: 'step-boundary', atPercent: 60, atTokens: 200_000, resumeWith: 'handoff' })
+      expect((await request(app).put('/api/settings').send({ sessionRenewal: { atTokens: 150_000 } })).status).toBe(200)
+      expect(getDesktopSetting(desktopDb, 'session_renewal')).toBe('{"atTokens":150000}')
+      expect((await request(app).get('/api/settings')).body).toMatchObject({ sessionRenewal: { atTokens: 150_000 }, sessionRenewalEffective: { mode: 'step-boundary', atPercent: 60, atTokens: 150_000 } })
+      const bad = await request(app).put('/api/settings').send({ sessionRenewal: { atPercent: 101 }, port: 9191 })
+      expect(bad.status).toBe(400)
+      expect(getDesktopSetting(desktopDb, 'port')).not.toBe('9191')
+      // How a paused Intent resumes: from its handoff (default) or the history.
+      expect((await request(app).put('/api/settings').send({ sessionRenewal: { atTokens: 150_000, resumeWith: 'history' } })).status).toBe(200)
+      expect((await request(app).get('/api/settings')).body).toMatchObject({ sessionRenewal: { resumeWith: 'history' }, sessionRenewalEffective: { resumeWith: 'history' } })
+      expect((await request(app).put('/api/settings').send({ sessionRenewal: { resumeWith: 'summary' } })).status).toBe(400)
+      await request(app).put('/api/settings').send({ sessionRenewal: null })
+      expect(getDesktopSetting(desktopDb, 'session_renewal')).toBeUndefined()
     })
 
     it('returns ok even with empty body', async () => {
@@ -2234,6 +2267,37 @@ describe('desktop-router', () => {
     })
   })
 
+
+  describe('automatic Core updates', () => {
+    it('are on by default, persist through PUT /api/settings and reject a non-boolean', async () => {
+      const { app } = createApp()
+      expect((await request(app).get('/api/settings')).body.coreAutoUpdate).toBe(true)
+      expect((await request(app).put('/api/settings').send({ coreAutoUpdate: 'no' })).status).toBe(400)
+      expect(getDesktopSetting(desktopDb, 'core_auto_update')).toBeUndefined()
+      expect((await request(app).put('/api/settings').send({ coreAutoUpdate: false })).status).toBe(200)
+      expect((await request(app).get('/api/settings')).body.coreAutoUpdate).toBe(false)
+      expect((await request(app).get('/api/core-update/status')).body.autoUpdate).toMatchObject({ enabled: false, active: false })
+    })
+
+    it('report why they do not run in a build without a bundled Core or with a developer Core', async () => {
+      const keys = ['SPECRAILS_BUNDLED_CORE_PATH', 'SPECRAILS_CORE_BIN', 'SPECRAILS_CORE_RUNTIME_PATH'] as const
+      const prev = Object.fromEntries(keys.map((key) => [key, process.env[key]]))
+      try {
+        for (const key of keys) delete process.env[key]
+        const plain = (await request(createApp().app).get('/api/core-update/status')).body
+        expect(plain.autoUpdate).toMatchObject({ enabled: true, active: false, inactiveReason: 'not-packaged' })
+        expect(plain.desktopLevel).toBeGreaterThanOrEqual(1)
+        process.env.SPECRAILS_CORE_RUNTIME_PATH = '/tmp/dev-core/dist/agent-runtime/index.js'
+        expect(coreAutoUpdateInactiveReason()).toBe('developer-core')
+        expect((await request(createApp().app).get('/api/core-update/status')).body.autoUpdate.inactiveReason).toBe('developer-core')
+      } finally {
+        for (const key of keys) {
+          if (prev[key] === undefined) delete process.env[key]
+          else process.env[key] = prev[key]
+        }
+      }
+    })
+  })
 
   // ─── API version + release channel ──────────────────────────────────────────
 

@@ -6,6 +6,8 @@
 
 import { API_ORIGIN } from '../../../lib/origin'
 import type { SpecIntent } from '../../specs/lib/spec-intent'
+import type { CostBreakdown, CostMetrics } from '../../missions/lib/mission-cost'
+import type { MissionUsage } from '../../missions/lib/mission-usage'
 
 /** `closed`: a needs-review Intent the person ended keeping its branch (terminal). */
 export type IntentState = 'active' | 'paused' | 'handed_off' | 'delivered' | 'discarded' | 'closed' | 'needs-review'
@@ -102,6 +104,11 @@ export interface IntentCost {
   costUsd: number
   turns: number
   unpricedTurns: number
+  /** Who spent it (own turns vs sub-agents, estimated split) and the efficiency metrics. */
+  breakdown?: CostBreakdown
+  metrics?: CostMetrics
+  /** Consumption by agent: the Intent's agent, its sub-agents, what was not itemized. */
+  usage?: MissionUsage
 }
 
 export interface IntentHandOffResult {
@@ -115,6 +122,148 @@ export class IntentApiError extends Error {
   constructor(readonly code: string, readonly status: number, readonly detail?: string, readonly missing?: IntentCapability[], readonly action?: string) {
     super(detail || code)
     this.name = 'IntentApiError'
+  }
+}
+
+/** What a spec sync left (server: `SpecHealth`, loop-spec-sync-recipe). */
+export interface IntentSpecHealth {
+  change: string | null
+  adopted: boolean
+  files: { changed: number; explained: number; unexplained: string[] }
+  decisions: { total: number; accounted: number; missing: Array<{ id: string; text: string }> }
+  requirements: { added: number; modified: number; touched: number | null; tagged: number | null; untested: Array<{ id: string; name: string }>; unknownTags: number | null }
+}
+
+/** Where the living spec of an Intent stands (server: `SpecSyncStatus`). */
+export interface IntentSpecStatus {
+  enabled: boolean
+  state: 'never' | 'syncing' | 'current' | 'failed'
+  step: { ref: string; state: string; at: string } | null
+  syncedAt: string | null
+  health: IntentSpecHealth | null
+  /** A pre-hand-off (the hand-off checks, run on the work as it is) is running. */
+  checking: boolean
+  /** What the last finished pre-hand-off said; `current`: the files are still the ones it checked (null: not known). */
+  checks: IntentPreHandOffChecks | null
+  /** What the review of the last pre-hand-off found (null: it had none). */
+  review?: { approved: boolean; score: number | null; summary: string | null; issues: string[]; unrequested: string[]; judged?: number; notDemonstrated?: string[]; step: string; at: string | null } | null
+  history: IntentSpecEntry[]
+  /** The Intent's repositories, its own first; more than one groups what the pill lists. */
+  repositories?: Array<{ id: string; name: string }>
+}
+
+export interface IntentPreHandOffChecks {
+  verdict: 'passed' | 'failed' | 'blocked'
+  summary: string | null
+  commands: Array<{ command: string; ok: boolean; seconds: number | null; failures: string[]; repositoryId?: string | null }>
+  /** Repositories no check covers (ids). */
+  uncovered?: string[]
+  /** What the pre-hand-off installed on this machine to let a check run. */
+  installed?: string[]
+  step: string
+  at: string | null
+  current: boolean | null
+}
+
+export interface IntentSpecEntry {
+  ref: string
+  kind: 'sync' | 'pre-hand-off'
+  state: string
+  at: string
+  seconds: number | null
+  costUsd: number | null
+  checks: 'passed' | 'failed' | 'blocked' | null
+  /** Specrails started it by itself (a checkpoint). */
+  automatic?: boolean
+}
+
+/** What the pre-hand-off says in one line, as a message key (`flow.spec.*`); null when none ran and none runs. */
+export function checksStatusLine(status: IntentSpecStatus | null): { key: string; values?: Record<string, number> } | null {
+  if (!status) return null
+  if (status.checking) return { key: 'checksRunning' }
+  const checks = status.checks
+  if (!checks) return null
+  if (checks.verdict === 'blocked') return { key: 'checksBlocked' }
+  const failing = checks.commands.filter((command) => !command.ok).length
+  if (checks.verdict === 'failed') return { key: 'checksFailed', values: { count: Math.max(1, failing), total: checks.commands.length } }
+  return { key: checks.current === false ? 'checksPassedStale' : 'checksPassed', values: { count: checks.commands.length } }
+}
+
+/** One repository's share of what the pill lists (a multi-repository Intent). */
+export interface IntentSpecRepositoryGroup {
+  id: string
+  name: string
+  commands: IntentPreHandOffChecks['commands']
+  /** No check covers this repository: the checks could not run because of it. */
+  uncovered: boolean
+  /** Changed files of this repository the spec does not explain. */
+  unexplained: string[]
+}
+
+/**
+ * What the checks and the spec say, by repository. Null for an Intent in one repository (nothing to
+ * tell apart). A command or a file whose repository is not one of the Intent's goes to a last group.
+ */
+export function specByRepository(status: IntentSpecStatus | null): IntentSpecRepositoryGroup[] | null {
+  const repositories = status?.repositories ?? []
+  if (!status || repositories.length < 2) return null
+  const groups: IntentSpecRepositoryGroup[] = repositories.map((repository) => ({ ...repository, commands: [], uncovered: status.checks?.uncovered?.includes(repository.id) === true, unexplained: [] }))
+  const other: IntentSpecRepositoryGroup = { id: '', name: '', commands: [], uncovered: false, unexplained: [] }
+  const groupOf = (id: string | null | undefined) => groups.find((group) => group.id === id) ?? other
+  for (const command of status.checks?.commands ?? []) groupOf(command.repositoryId).commands.push(command)
+  // Core labels a file of a multi-repository change `<repository id>:<path>`.
+  for (const file of status.health?.files.unexplained ?? []) {
+    const cut = file.indexOf(':')
+    const group = cut > 0 ? groups.find((candidate) => candidate.id === file.slice(0, cut)) : undefined
+    if (group) group.unexplained.push(file.slice(cut + 1))
+    else other.unexplained.push(file)
+  }
+  return other.commands.length || other.unexplained.length ? [...groups, other] : groups
+}
+
+/**
+ * Somebody (the agent calling its work finished, or the person) is running a pre-hand-off right now: the
+ * agent is about to read what it finds and fix it, so handing off this instant hands off work its own
+ * author has not finished checking. A checkpoint Specrails started by itself is only watching: it never counts.
+ */
+export function requestedCheckRunning(status: IntentSpecStatus | null): boolean {
+  if (!status?.checking) return false
+  const running = status.history[0]
+  return !!running && running.kind === 'pre-hand-off' && running.automatic !== true
+}
+
+/** How many things the pill counts as open: failing commands plus what the spec still misses. */
+export function specOpenCount(status: IntentSpecStatus | null): number {
+  if (!status) return 0
+  const failing = status.checks && status.checks.verdict !== 'passed' ? Math.max(1, status.checks.commands.filter((command) => !command.ok).length) : 0
+  return failing + specStatusLines(status).misses.reduce((sum, miss) => sum + miss.count, 0) + (status.review?.issues.length ?? 0)
+}
+
+/**
+ * What the hand-off card says about the living spec, as message keys (`flow.spec.*`). Nothing at all
+ * for an Intent whose spec Specrails does not keep and that never synced: the card is then as it was.
+ */
+export function specStatusLines(status: IntentSpecStatus | null): { headline: { key: string; values?: Record<string, number> } | null; misses: Array<{ key: string; count: number }>; canSync: boolean } {
+  if (!status || (!status.enabled && status.state === 'never')) return { headline: null, misses: [], canSync: false }
+  if (status.state === 'syncing') return { headline: { key: 'syncing' }, misses: [], canSync: false }
+  if (status.checking) return { headline: status.health ? null : { key: 'never' }, misses: [], canSync: false }
+  if (status.state === 'never') return { headline: { key: 'never' }, misses: [], canSync: true }
+  const health = status.health
+  if (!health) return { headline: { key: status.state === 'failed' ? 'failed' : 'currentUnknown' }, misses: [], canSync: true }
+  const touched = health.requirements.touched ?? health.requirements.added + health.requirements.modified
+  const tagged = health.requirements.tagged
+  const misses = [
+    { key: 'missUntested', count: health.requirements.untested.length },
+    { key: 'missTags', count: health.requirements.unknownTags ?? 0 },
+    { key: 'missDecisions', count: health.decisions.missing.length },
+    { key: 'missFiles', count: health.files.unexplained.length },
+  ].filter((miss) => miss.count > 0)
+  return {
+    headline: status.state === 'failed'
+      ? { key: 'failed' }
+      : tagged === null ? { key: 'currentRequirements', values: { count: touched } } : { key: 'currentTested', values: { tagged, count: touched } },
+    misses,
+    canSync: true,
   }
 }
 
@@ -155,6 +304,18 @@ export const flowApi = {
       }
       throw error
     }
+  },
+  /** The living spec of the Intent: whether Specrails keeps it, the last sync and what it still misses. */
+  async spec(projectId: string, flowId: string): Promise<IntentSpecStatus> {
+    return (await call<{ spec: IntentSpecStatus }>(`${flowBase(projectId)}/${encodeURIComponent(flowId)}/spec?fresh=1`)).spec
+  },
+  /** Run the pre-hand-off now (the hand-off checks on the work as it is); answers where things stand. */
+  async preHandOff(projectId: string, flowId: string): Promise<IntentSpecStatus> {
+    return (await call<{ spec: IntentSpecStatus }>(`${flowBase(projectId)}/${encodeURIComponent(flowId)}/pre-hand-off`, post())).spec
+  },
+  /** Hand the notes (failing checks, what the spec still misses) to the Intent's agent. */
+  async tellAgent(projectId: string, flowId: string): Promise<{ sent: boolean; reason?: string }> {
+    return call<{ sent: boolean; reason?: string }>(`${flowBase(projectId)}/${encodeURIComponent(flowId)}/spec/tell-agent`, post())
   },
   async byConversation(projectId: string, conversationId: string): Promise<IntentSession | null> {
     return (await call<{ flow: IntentSession | null }>(`${flowBase(projectId)}/by-conversation/${encodeURIComponent(conversationId)}`)).flow

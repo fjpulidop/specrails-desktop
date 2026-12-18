@@ -21,3 +21,11 @@ Survolez l'accusé pour son explication. Une réponse ultérieure du modèle ne 
 Utilisez **Arrêter** quand vous voulez que l'agent cesse de travailler.
 
 Pour limiter ce que l'agent peut faire seul, changez son [niveau de permission](1-first-mission.md#permission-levels).
+
+## Clavier et commandes
+
+**Échap** interrompt le tour en cours : une notification propose **Annuler** un instant, et un second **Échap** l'arrête tout de suite. **⌘↵** (Ctrl+Entrée sous Windows et Linux) envoie même avec un menu ouvert, et **⌘K** (Ctrl+K) remet le curseur dans la zone de saisie.
+
+Tapez **/** au début de la zone de saisie pour les commandes : `/model`, `/effort`, `/plan`, `/compact` (ou `/fresh`), `/interrupt`, `/steer`, `/queue`, `/cost` et `/help`. Tout autre texte commençant par **/** est envoyé à l'agent tel que vous l'avez tapé. Tapez **@** pour mentionner un fichier, une spec ou une exécution : `@spec:`, `@run:` et `@file:` restreignent la liste, et les lettres doivent seulement être dans l'ordre (`@agcomp` trouve `AgentComposer.tsx`).
+
+Pendant que l'agent travaille, chaque appel d'outil apparaît comme une ligne avec sa durée ; sélectionnez-la pour voir l'entrée et la sortie complètes. Les modifications de fichiers affichent leurs changements en ligne.

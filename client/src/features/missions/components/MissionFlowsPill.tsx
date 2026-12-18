@@ -66,7 +66,7 @@ export function MissionFlowsPill({ projectId, conversationId, workingCopy = '' }
           className="relative inline-flex h-8 min-w-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-1.5 text-sm text-muted-foreground hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
         >
           <Workflow className="h-4 w-4 shrink-0" aria-hidden />
-          <span className="hidden @min-[640px]:inline">{t('missionFlows.button')}</span>
+          <span className="hidden @min-[1120px]:inline">{t('missionFlows.button')}</span>
           <span className={cn('inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-caption font-medium tabular-nums', failed ? 'bg-destructive/15 text-destructive' : 'bg-accent-info/15 text-accent-info')}>{flows.length}</span>
         </button>
       }

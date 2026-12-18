@@ -223,6 +223,26 @@
     "codeCopied": "Code copié",
     "cancel": "Annuler"
   },
+  "pairCode": {
+    "description": "Ouvrez Companion sur votre téléphone, choisissez « Associer avec un code » et saisissez ce code.",
+    "typeIt": "Saisissez ce code dans Companion",
+    "codeLabel": "Code d'appairage : {{code}}",
+    "expiresIn": "Valable {{time}}",
+    "connecting": "Votre téléphone se connecte…",
+    "confirmTitle": "« {{device}} » veut s'appairer",
+    "confirmCheck": "Vérifiez que votre téléphone affiche ce nombre :",
+    "checkLabel": "Nombre de vérification : {{check}}",
+    "confirmWarning": "N'appairez que s'il s'agit de votre téléphone et que le nombre est le même.",
+    "approve": "Appairer",
+    "decline": "Refuser",
+    "denied": "Appairage refusé. Rien n'a été appairé.",
+    "expired": "Le code a expiré. Demandez-en un nouveau pour appairer.",
+    "failed": "Le téléphone n'a pas pu se connecter. Demandez un nouveau code et réessayez.",
+    "newCode": "Nouveau code",
+    "startFailed": "Impossible de démarrer l'appairage : {{error}}",
+    "useQr": "Appairer avec un code QR",
+    "useCode": "Appairer avec un code"
+  },
   "coreUpdate": {
     "heading": "Specrails Core",
     "installed": "Installé :",
@@ -251,7 +271,16 @@
     "stableFallback": "specrails-core n'a pas encore de version stable : Core suit Dernière pour l'instant.",
     "updateFailed": "Échec de la mise à jour de Core",
     "checkFailed": "Échec de la recherche de mises à jour",
-    "loadError": "Impossible d’actualiser l’état de Core."
+    "loadError": "Impossible d’actualiser l’état de Core.",
+    "autoLabel": "Mettre à jour Core automatiquement",
+    "autoOnHint": "Installe le Core le plus récent pris en charge par ce Desktop quand rien n'est en cours.",
+    "autoOffHint": "Core reste sur sa version jusqu'à ce que vous le mettiez à jour ici.",
+    "autoWaiting": "Core {{version}} s'installera quand rien ne sera en cours.",
+    "autoDeveloperCore": "Les mises à jour automatiques sont désactivées tant que Desktop utilise un Core de développement.",
+    "needsNewerDesktop": "Core {{version}} nécessite un Specrails Desktop plus récent. Mettez Desktop à jour pour l'obtenir.",
+    "autoOn": "Core se met à jour automatiquement",
+    "autoOff": "Mises à jour automatiques de Core désactivées",
+    "autoSaveFailed": "Impossible d'enregistrer le réglage de mise à jour de Core"
   },
   "updateChannel": {
     "heading": "Canal de mise à jour",
@@ -695,6 +724,30 @@
     "disabled": "Les exécutions ne reçoivent plus les fichiers .env de ce projet",
     "saveFailed": "Impossible d'enregistrer le réglage des fichiers d'environnement"
   },
+  "executionSlots": {
+    "title": "Créneaux d'exécution",
+    "description": "Le travail lourd (builds, suites de tests complètes, émulateurs) passe à tour de rôle sur cette machine au lieu de tout démarrer en même temps. Désactivé tant que vous n'ajoutez pas de classe.",
+    "unavailable": "Le Core installé ne prend pas encore en charge les créneaux d'exécution. Les classes enregistrées ici s'appliqueront dès qu'il le fera.",
+    "usage": "Les agents lancent chaque commande d'une classe via sr-slot, qui attend tant que tous les créneaux de la classe sont pris et affiche sa place dans la file.",
+    "empty": "Aucune classe : chaque commande démarre aussitôt, comme avant.",
+    "name": "Nom",
+    "capacity": "Créneaux",
+    "maxWait": "Attente maximale (s)",
+    "maxWaitNone": "Sans limite",
+    "machine": "Partagé par tous les projets de cette machine",
+    "commands": "Commandes",
+    "commandsHint": "Noms d'exécutables séparés par des virgules. Les agents, rails et boucles de ce projet lancent chacun dans son créneau automatiquement.",
+    "match": "Lignes de commande",
+    "matchHint": "Un motif par ligne ; * correspond à n'importe quel texte. Un agent qui lance une ligne correspondante sans sr-slot est invité à l'envelopper.",
+    "remove": "Supprimer {{name}}",
+    "addPreset": "Ajouter le préréglage heavy",
+    "presetHint": "Un créneau pour le travail lourd sur toute la machine",
+    "addClass": "Ajouter une classe",
+    "save": "Enregistrer",
+    "saved": "Créneaux d'exécution enregistrés",
+    "saveFailed": "Impossible d'enregistrer les créneaux d'exécution",
+    "invalid": "Vérifiez chaque classe : un nom en minuscules, chiffres et -, de 1 à 16 créneaux, et un nombre entier de secondes ou rien pour l'attente."
+  },
   "missionAgent": {
     "title": "Agent de mission",
     "description": "Comment l'agent de mission travaille pour vous : vos propres instructions, les dépôts GitHub qu'il peut utiliser et où il les clone.",
@@ -763,6 +816,145 @@
       "descriptionGlobal": "Ses instructions sont supprimées et l'agent revient aux instructions globales dans ce projet.",
       "descriptionNone": "Ses instructions sont supprimées. Sans instructions globales, l'agent n'utilise que son comportement de base.",
       "confirm": "Supprimer et utiliser les globales"
+    }
+  },
+  "agentHelpers": {
+    "title": "Assistants et serveurs MCP (avancé)",
+    "description": "Facultatif. Les modèles utilisés par les assistants auxquels une mission délègue, et les serveurs MCP que chargent les missions de ce projet. Par défaut, les assistants utilisent le modèle de la mission et tous les connecteurs actifs sont chargés.",
+    "rolesLabel": "Assistants",
+    "rolesHint": "Le sélecteur de modèle de la mission continue de régir l'agent principal. Ces choix s'appliquent aux missions de ce projet ; le réglage d'une mission l'emporte.",
+    "role": {
+      "builder": "Constructeur",
+      "verifier": "Vérificateur",
+      "runner": "Exécutant",
+      "scribe": "Scribe"
+    },
+    "hint": {
+      "scribe": "Activé par défaut. Dans le pré-hand-off d'un Intent, Specrails écrit aussi son changement OpenSpec, exécute les vérifications qu'il propose et dit ce qui lui manque : le hand-off l'adopte au lieu de le dériver de tout le diff. Coûte une dérivation par pré-hand-off ; désactivez-le pour n'exécuter que les vérifications configurées."
+    },
+    "enabled": "{{role}} activé",
+    "modelLabel": "Modèle de {{role}}",
+    "effortLabel": "Effort de {{role}}",
+    "model": {
+      "default": "Par défaut (app)",
+      "inherit": "Celui de la mission",
+      "balanced": "Niveau moins cher",
+      "fast": "Niveau le plus rapide"
+    },
+    "effort": {
+      "default": "Effort par défaut",
+      "inherit": "Celui de la mission"
+    },
+    "mcpLabel": "Serveurs MCP dans les missions",
+    "mcpHint": "Ne charger que les serveurs utiles à ce projet. Les outils propres à Specrails sont toujours chargés.",
+    "mcpMode": {
+      "app": "Utiliser la liste de connecteurs de l'app",
+      "only": "Seulement les serveurs choisis"
+    },
+    "mcpNone": "Aucun serveur MCP ni connecteur utilisateur trouvé.",
+    "saveFailed": "Impossible d'enregistrer les réglages des assistants",
+    "routingTitle": "Assistants des missions",
+    "routingLabel": "Modèles des assistants",
+    "routingHint": "Les assistants sont les agents auxquels une mission délègue. L'agent principal utilise toujours le modèle choisi dans la mission.",
+    "routing": {
+      "inherit": "Celui de la mission (par défaut)",
+      "tiered": "Niveaux moins chers du même fournisseur"
+    },
+    "preReviewLabel": "Revue avant le hand-off",
+    "preReviewHint": "Désactivé par défaut. Quand l'agent d'un Intent lance son pré-hand-off, un relecteur lit aussi le code et ses tests et lui dit ce que la revue du hand-off rejetterait. Améliore les tests ; coûte une ou deux revues de plus par hand-off et n'évite pas toujours un tour de correction."
+  },
+  "sessionRenewal": {
+    "title": "Nouvelles sessions aux étapes du plan",
+    "label": "Poursuivre le travail Intent dans une nouvelle session",
+    "hint": "Les longues sessions Intent relisent tout leur contexte à chaque requête. À l’étape suivante du plan, une fois un seuil dépassé, l’agent écrit un relais et continue dans une nouvelle session sur la même branche. Activé par défaut ; les missions classiques ne changent pas.",
+    "projectHint": "Facultatif. Remplace le réglage de l’app pour les sessions Intent de ce projet.",
+    "modeLabel": "Quand continuer dans une nouvelle session",
+    "mode": {
+      "inherit": "Comme l’app",
+      "stepBoundary": "À une étape du plan, après un seuil",
+      "off": "Jamais"
+    },
+    "atPercent": "Contexte utilisé",
+    "atTokens": "ou taille du contexte",
+    "thousandTokens": "milliers de tokens",
+    "tokensHint": "Le premier atteint. Une grande fenêtre de contexte coûte plus cher par requête : la limite de taille s’applique même si la part est faible.",
+    "saveFailed": "Impossible d’enregistrer le réglage des nouvelles sessions",
+    "resumeLabel": "À la reprise d’un Intent en pause",
+    "resumeWith": {
+      "inherit": "Comme l’app",
+      "handoff": "Repartir du relais enregistré à la pause",
+      "history": "Relire la conversation"
+    },
+    "resumeHint": "Le relais contient le plan, les fichiers modifiés, les notes de l’agent, les questions ouvertes et le dernier échange. Il est créé sans appel à l’IA et pèse bien moins que la conversation ; sans note écrite, la conversation est relue."
+  },
+  "interfaceLevel": {
+    "title": "Interface",
+    "description": "Une nouvelle installation commence comme un chat, comme dans Claude Code ou Codex. Le Tableau, les specs, les rails, Intent et les loops apparaissent quand ils deviennent utiles et ne disparaissent plus une fois utilisés.",
+    "auto": "S'adapter à mon usage",
+    "autoHint": "Les notions apparaissent quand elles servent",
+    "full": "Tout afficher",
+    "fullHint": "Toutes les zones dès le départ",
+    "existing": "Cette installation était déjà utilisée : elle garde l'interface complète.",
+    "tipsTitle": "Conseils pour qui vient de Claude Code ou de Codex",
+    "resetHints": "Réafficher les conseils",
+    "resetHintsDone": "Les conseils réapparaîtront la prochaine fois que vous rencontrerez chaque notion.",
+    "failed": "Impossible d'enregistrer le réglage d'interface.",
+    "loadFailed": "Impossible de lire le réglage d'interface."
+  },
+  "userEnvironment": {
+    "line": "Utilise {{parts}}",
+    "provider": "votre configuration {{provider}} : {{items}}",
+    "notCarried": "votre configuration {{provider}} n'est pas reprise",
+    "details": "Détails",
+    "hide": "Masquer les détails",
+    "more": "+{{count}} de plus",
+    "project": "Propre à ce projet : {{items}}",
+    "conflictsTitle": "Specrails impose volontairement",
+    "carryLabel": "Reprendre ma configuration Claude Code dans les sessions Specrails",
+    "carryHint": "Les missions et les sessions Intent reçoivent vos hooks (à côté du hook de sécurité de Specrails), plugins, compétences, sous-agents, commandes et CLAUDE.md. Les rails et les boucles gardent la configuration de Specrails.",
+    "saveFailed": "Impossible d'enregistrer le réglage",
+    "count": {
+      "mcpServers_one": "{{count}} serveur MCP",
+      "mcpServers_other": "{{count}} serveurs MCP",
+      "skills_one": "{{count}} compétence",
+      "skills_other": "{{count}} compétences",
+      "commands_one": "{{count}} commande",
+      "commands_other": "{{count}} commandes",
+      "agents_one": "{{count}} sous-agent",
+      "agents_other": "{{count}} sous-agents",
+      "plugins_one": "{{count}} extension",
+      "plugins_other": "{{count}} extensions",
+      "hooks_one": "{{count}} hook",
+      "hooks_other": "{{count}} hooks"
+    },
+    "kinds": {
+      "instructions": "Instructions",
+      "mcpServers": "Serveurs MCP",
+      "skills": "Compétences",
+      "commands": "Commandes",
+      "agents": "Sous-agents",
+      "plugins": "Extensions",
+      "hooks": "Hooks"
+    },
+    "sessions": {
+      "carried": "Reprise dans les missions et les sessions Intent.",
+      "native": "Lue nativement par chaque session Specrails.",
+      "off": "Non reprise : désactivée."
+    },
+    "conflict": {
+      "model": "Modèle {{yours}} : les sessions utilisent le modèle choisi dans Specrails.",
+      "effort": "Effort {{yours}} : les sessions utilisent l'effort choisi dans Specrails.",
+      "permission_mode": "Mode d'autorisation {{yours}} : Specrails fixe le sien selon la surface (missions en lecture seule, accès complet dans les worktrees Intent et d'exécution, avec son hook de sécurité).",
+      "permission_rules": "{{yours}} règles d'autorisation ne sont pas reprises : une demande bloquerait une session sans surveillance.",
+      "output_style": "Style de sortie {{yours}} : les sessions utilisent le prompt système de Specrails.",
+      "approval_policy": "Politique d'approbation {{yours}} : les sessions tournent avec never ; les contrôles de Specrails décident.",
+      "sandbox_mode": "Bac à sable {{yours}} : Specrails choisit le bac à sable selon la surface.",
+      "env_not_carried": "{{yours}} variables env des réglages ne sont pas copiées dans les dossiers de session (leurs valeurs peuvent être secrètes).",
+      "hooks_disabled": "Vos réglages désactivent tous les hooks : aucun n'est repris.",
+      "specrails_mcp_duplicate": "{{yours}} est le serveur MCP de Specrails : les sessions utilisent le leur.",
+      "mcp_off_in_specrails": "Désactivés dans Specrails (Connecteurs ou serveurs de ce projet) : {{yours}}.",
+      "local_mcp_not_loaded": "Les serveurs ajoutés à ce seul projet (claude mcp add) ne sont pas chargés : {{yours}}.",
+      "carry_off": "La reprise de votre configuration est désactivée."
     }
   }
 }

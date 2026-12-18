@@ -15,6 +15,7 @@ import {
   type LoginShellEnvProbe,
   withProjectLoginPath,
 } from './path-resolver'
+import { applyExecutionSlotEnv } from './modules/execution-slots/runtime/binding'
 
 // ─── Project runtime environment: login-shell recovery + status ──────────────
 // Values stay in the owning project's memory, never process.env or SQLite.
@@ -378,6 +379,9 @@ export interface ProjectAgentEnvOptions {
    *  whose base already carries Specrails' SPECRAILS_* overlay passes it here;
    *  those names are allowlisted, so the overlay survives the filter. */
   sourceEnv?: NodeJS.ProcessEnv
+  /** Who holds an execution slot this process takes (after the project name in
+   *  the holder label others see): a run, a job, a mission. */
+  slotLabel?: string | null
 }
 
 /** Base environment for one agent process of this project. Inherit mode is
@@ -387,15 +391,18 @@ export interface ProjectAgentEnvOptions {
  *  as Core's verification does (see `withProjectLoginPath`), so an agent
  *  builds native addons for the Node that verifies them. */
 export function resolveProjectAgentEnv(db: DbInstance, options: ProjectAgentEnvOptions = {}): NodeJS.ProcessEnv {
-  if (projectAgentEnvMode(db) !== 'minimal') {
-    return withProjectLoginPath(options.inherit ? options.inherit() : applyWorktreeEnvPassthrough(db, process.env))
-  }
-  return withProjectLoginPath(buildAgentEnv({
-    mode: 'minimal',
-    sourceEnv: options.sourceEnv ?? process.env,
-    passthrough: resolveWorktreeEnvPassthrough(db, process.env),
-    providerAllowlist: options.providerAllowlist,
-  }))
+  const env = projectAgentEnvMode(db) !== 'minimal'
+    ? withProjectLoginPath(options.inherit ? options.inherit() : applyWorktreeEnvPassthrough(db, process.env))
+    : withProjectLoginPath(buildAgentEnv({
+      mode: 'minimal',
+      sourceEnv: options.sourceEnv ?? process.env,
+      passthrough: resolveWorktreeEnvPassthrough(db, process.env),
+      providerAllowlist: options.providerAllowlist,
+    }))
+  // Execution slots (only when the active Core advertises them and the project
+  // declares classes): its shims and `sr-slot` go first on PATH, after the
+  // login-shell PATH, so every spawn path (rails, loops, missions) gets them.
+  return applyExecutionSlotEnv(db, env, { label: options.slotLabel ?? null })
 }
 
 /** For spawn paths that never applied the passthrough overlay in `inherit`

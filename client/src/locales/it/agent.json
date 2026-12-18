@@ -181,7 +181,7 @@
     "mode": {
       "reference": {
         "title": "Riferimento",
-        "hint": "@ progetti, spec, missioni"
+        "hint": "@ file, spec, esecuzioni · @spec: @run: @file: restringono"
       },
       "trace": {
         "title": "Traccia",
@@ -190,6 +190,10 @@
       "action": {
         "title": "Azione",
         "hint": "/ comandi per questo contesto"
+      },
+      "command": {
+        "title": "Comando",
+        "hint": "Scegli un valore per il comando"
       }
     },
     "plus": {
@@ -1074,7 +1078,8 @@
     "count_one": "{{count}} agente",
     "count_other": "{{count}} agenti",
     "finishedIn": "completati in {{elapsed}}",
-    "delegatedHint": "Avviato da Specrails su {{provider}} ({{model}}); il suo costo è conteggiato a parte."
+    "delegatedHint": "Avviato da Specrails su {{provider}} ({{model}}); il suo costo è conteggiato a parte.",
+    "answeringYou": "Sta rispondendo al tuo messaggio"
   },
   "sessionNotice": {
     "host_degraded": "Le sessioni Core non sono disponibili per questo progetto dopo errori ripetuti, quindi questo turno ha usato il trasporto classico (senza sotto-agenti in background). Riprova dopo aver risolto la causa.",
@@ -1093,8 +1098,8 @@
   "cardPending": "Preparazione di una scheda…",
   "interrupt": {
     "placeholder": "Scrivi per interrompere: l’agente cambia rotta subito",
-    "send": "Interrompi e invia",
-    "sendHint": "Ferma il passo in corso e dà subito il tuo messaggio all’agente"
+    "send": "Interrompi ora",
+    "sendHint": "Ferma il passo attuale e consegna subito il tuo messaggio all’agente"
   },
   "flow": {
     "missing": {
@@ -1235,12 +1240,14 @@
         "settling": "Attendi che l’Intent finisca di salvare il suo stato",
         "busy": "Attendi che l’azione in corso finisca",
         "noSpec": "La spec dell’Intent non è ancora pronta",
-        "noChanges": "Ancora niente da consegnare: nessun file modificato"
+        "noChanges": "Ancora niente da consegnare: nessun file modificato",
+        "checking": "L'agente sta verificando il lavoro prima dell'hand-off; attendi che finisca"
       },
       "viewChangesStats": "Vedi modifiche · {{files}}, +{{additions}} −{{deletions}}",
       "handOff": "Affida",
       "close": "Chiudi questo Intent",
-      "closed": "Intent chiuso. Il branch viene conservato."
+      "closed": "Intent chiuso. Il branch viene conservato.",
+      "handOffAnyway": "Consegna comunque"
     },
     "preview": {
       "open": "Anteprima",
@@ -1396,6 +1403,68 @@
       },
       "openMission": "Apri la missione Intent",
       "started": "Esplorazione della spec #{{id}} su {{branch}}"
+    },
+    "spec": {
+      "syncing": "Spec: in aggiornamento…",
+      "never": "Spec: non ancora sincronizzata",
+      "failed": "Spec: l'ultima sincronizzazione non è terminata, quindi l'hand-off la deriverà",
+      "currentUnknown": "Spec: sincronizzata",
+      "currentRequirements_one": "Spec: sincronizzata, {{count}} requisito",
+      "currentRequirements_other": "Spec: sincronizzata, {{count}} requisiti",
+      "currentTested_one": "Spec: sincronizzata, {{tagged}} requisito su {{count}} ha un test etichettato",
+      "currentTested_other": "Spec: sincronizzata, {{tagged}} requisiti su {{count}} hanno un test etichettato",
+      "misses": "Manca ancora:",
+      "missUntested_one": "{{count}} requisito senza test",
+      "missUntested_other": "{{count}} requisiti senza test",
+      "missTags_one": "{{count}} etichetta di test, nei file toccati da questa modifica, cita un requisito che non esiste (può essere precedente a questa modifica)",
+      "missTags_other": "{{count}} etichette di test, nei file toccati da questa modifica, citano un requisito che non esiste (possono essere precedenti a questa modifica)",
+      "missDecisions_one": "{{count}} decisione non registrata",
+      "missDecisions_other": "{{count}} decisioni non registrate",
+      "missFiles_one": "{{count}} file modificato non spiegato",
+      "missFiles_other": "{{count}} file modificati non spiegati",
+      "pill": "Scriba",
+      "pillTitle": "Scriba",
+      "pillDescription": "Ciò che Specrails annota su questo Intent prima dell'hand-off. L'agente lo legge quando esegue il proprio pre-hand-off, o quando glielo passi tu.",
+      "pillOpen": "Apri le note dello Scriba",
+      "sectionChecks": "Verifiche dell'hand-off",
+      "installed": "Installato su questa macchina per eseguire le verifiche:",
+      "sectionSpec": "Spec",
+      "sectionHistory": "Cronologia",
+      "checksNever": "Non ancora eseguite su questo lavoro.",
+      "checksRunning": "Verifiche: in esecuzione sul lavoro così com'è…",
+      "checksBlocked": "Verifiche: impossibile eseguirle qui",
+      "checksFailed_one": "Verifiche: fallisce {{count}} comando su {{total}}",
+      "checksFailed_other": "Verifiche: falliscono {{count}} comandi su {{total}}",
+      "checksPassed_one": "Verifiche: {{count}} comando superato",
+      "checksPassed_other": "Verifiche: {{count}} comandi superati",
+      "checksPassedStale_one": "Verifiche: {{count}} comando superato, file modificati dopo",
+      "checksPassedStale_other": "Verifiche: {{count}} comandi superati, file modificati dopo",
+      "checkNow": "Esegui il pre-hand-off",
+      "checkRunning": "In esecuzione…",
+      "tellAgent": "Passa le note all'agente",
+      "toldAgent": "Inviato all'agente",
+      "nothingToTell": "Niente da passare",
+      "historyCheck": "Pre-hand-off",
+      "historySync": "Sincronizzazione della spec",
+      "historyState": "{{state}}",
+      "historySeconds_one": "{{count}} s",
+      "historySeconds_other": "{{count}} s",
+      "verdict": {
+        "passed": "superato",
+        "failed": "fallito",
+        "blocked": "non eseguibile"
+      },
+      "repoNoChecks": "Nessuna verifica configurata per questo repository",
+      "repoNotRun": "Qui non è stato eseguito nulla",
+      "repoOther": "Altri",
+      "historyCheckpoint": "Punto di controllo",
+      "checksNotRun": "Verifiche: non ancora eseguite su questo lavoro. L'hand-off troverà da solo ciò che fallisce, un giro di correzione alla volta.",
+      "sectionReview": "Revisione prima dell'hand-off",
+      "reviewIssues_one": "Revisione: {{count}} punto che la revisione dell'hand-off respingerebbe",
+      "reviewIssues_other": "Revisione: {{count}} punti che la revisione dell'hand-off respingerebbe",
+      "reviewClean": "Revisione: niente da correggere",
+      "reviewJudged_one": "{{count}} requisito giudicato, {{weak}} non dimostrato dal suo test",
+      "reviewJudged_other": "{{count}} requisiti giudicati uno a uno, {{weak}} non dimostrati dal loro test"
     }
   },
   "flowReturn": {
@@ -1408,6 +1477,7 @@
     "next": "L’agente dell’Intent inizia a lavorarci ora; puoi guidarlo o fermarlo in qualsiasi momento.",
     "automaticTurn": "Turno automatico · Di nuovo in Intent",
     "openingTurn": "Turno automatico · Ingresso in Intent",
+    "networkTurn": "Turno automatico · Riprende dopo l'interruzione",
     "titleFailure": "Perché l’affidamento si è fermato"
   },
   "turnErrors": {
@@ -1692,20 +1762,54 @@
     "cpuShareHint": "Di tutto il Mac ({{cores}} core): 100 % significa tutti i core occupati."
   },
   "contextUsage": {
-    "open": "Contesto usato: {{percent}}%",
-    "title": "Contesto",
-    "description": "Quanto è pieno il contesto della sessione del provider di questa missione, secondo il provider.",
     "tokens": "{{used}} / {{window}}",
-    "percent": "{{percent}}%",
     "model": "Modello",
     "sourceResponse": "Misurato dall'ultima risposta",
     "sourceSessionFile": "Letto dalla sessione {{provider}}",
     "compacted": "Il provider ha compattato il contesto durante l'ultimo turno.",
     "highNote": "Il provider compatta il contesto automaticamente quando si riempie. Anche avviare una nuova sessione con un riepilogo può aiutare.",
-    "openUnknown": "Contesto: quota della finestra sconosciuta",
     "tokensUsedOnly": "{{used}} token usati",
     "windowUnknown": "Il provider non ha indicato la finestra di contesto, quindi la quota usata è sconosciuta.",
     "usageUnknown": "L’uso del contesto è sconosciuto subito dopo che il provider lo ha compattato."
+  },
+  "usage": {
+    "title": "Consumo",
+    "description": "Token e costo di questa missione, per agente: l'agente principale, i suoi sub-agenti e i suoi Intent.",
+    "open": "Consumo: {{value}}",
+    "openWarning": "Consumo: {{value}}. La conversazione dell’agente al lavoro occupa il {{percent}}% della sua finestra",
+    "processed": "{{tokens}} token elaborati",
+    "cached": "+{{tokens}} letti dalla cache",
+    "cost": "Costo {{usd}}",
+    "costEstimated": "Costo ≈ {{usd}} (in parte stimato dalle tariffe)",
+    "planValue": "Valore a prezzo di listino {{usd}}, incluso nel tuo piano",
+    "planValueNamed": "Valore a prezzo di listino {{usd}}, incluso nel tuo piano {{plan}}",
+    "kinds": "Input {{input}} · cache scritta {{cacheWrite}} · output {{output}} · cache letta {{cacheRead}}",
+    "agentsTitle": "Per agente",
+    "agentsHint": "Lavoro nuovo di ogni agente in tutta la missione. Ciò che rilegge dalla cache non viene contato.",
+    "agent": {
+      "main": "Agente principale",
+      "intent": "Agente dell'Intent",
+      "subagent": "Sub-agente",
+      "others_one": "{{count}} altro sub-agente",
+      "others_other": "Altri {{count}} sub-agenti",
+      "unitemized": "Non dettagliato"
+    },
+    "unitemizedHint": "Riportato dal provider per tutti gli agenti insieme, senza dire quale: l'output dei sub-agenti, risposte non trasmesse in streaming e le sue chiamate ausiliarie (titoli, riepiloghi).",
+    "running": "in corso",
+    "delegatedTo": "su {{provider}}",
+    "showAll": "Mostra tutti i {{count}} sub-agenti",
+    "showFewer": "Mostra meno",
+    "promptOnly": "Claude non dettaglia l'output di ogni sub-agente; è conteggiato in «Non dettagliato».",
+    "coverage": {
+      "legacy-turns": "I turni precedenti a questa vista non hanno un totale per agente.",
+      "unreported-subagents": "Alcuni sub-agenti non hanno riportato il consumo.",
+      "ledger-only": "I token dell'agente principale provengono dal registro del provider."
+    },
+    "memoryTitle": "Dimensione della conversazione ora",
+    "memoryTitleOf": "{{agent}}: dimensione della conversazione ora",
+    "memoryHint": "Quanta parte della sua finestra occupa la conversazione in questo momento. Ogni risposta la rilegge, quasi tutta dalla cache, quindi non si somma ai totali qui sopra.",
+    "agentMemory": "Memoria piena al {{percent}}%",
+    "empty": "Ancora nessun consumo."
   },
   "sessionRenew": {
     "action": "Ricomincia con un riepilogo",
@@ -1825,7 +1929,47 @@
     "status": {
       "pending": "da fare",
       "in_progress": "in corso",
+      "review": "da verificare",
+      "blocked": "bloccato",
       "completed": "fatto"
+    },
+    "delegated": {
+      "label": "Delegato",
+      "other": "Altri passi delegati",
+      "files_one": "{{count}} file",
+      "files_other": "{{count}} file",
+      "state": {
+        "queued": "in coda",
+        "preparing": "in preparazione",
+        "running": "in corso",
+        "verifying": "in verifica",
+        "ready": "pronto da integrare",
+        "integrating": "integrazione",
+        "integrated": "integrato",
+        "conflicts": "conflitti",
+        "failed": "non riuscito",
+        "budget_exhausted": "budget raggiunto",
+        "cancelled": "fermato"
+      }
+    },
+    "stepNote": {
+      "review": "I suoi aiutanti hanno finito: l'agente lo verifica dopo.",
+      "blocked": "Bloccato: serve l'attenzione dell'agente."
+    },
+    "reviewCount_one": "{{count}} passo da verificare",
+    "reviewCount_other": "{{count}} passi da verificare",
+    "blockedCount_one": "{{count}} bloccato",
+    "blockedCount_other": "{{count}} bloccati",
+    "helper": {
+      "unnamed": "Aiutante",
+      "more": "+{{count}}",
+      "state": {
+        "running": "al lavoro",
+        "done": "finito",
+        "failed": "fallito",
+        "blocked": "bloccato",
+        "cancelled": "fermato"
+      }
     }
   },
   "missionFlows": {
@@ -2200,5 +2344,244 @@
   "newSinceAway": {
     "short": "Nuovo",
     "label": "Nuovo da quando eri via"
+  },
+  "costDetails": {
+    "show": "Dettagli",
+    "hide": "Nascondi dettagli",
+    "own": "Turni dell'agente stesso",
+    "subagents": "Sub-agenti",
+    "estimatedHint": "≈ Ripartizione stimata: il provider fattura insieme l'agente e i suoi sub-agenti; la quota di ogni sub-agente è stimata dai token usati. Insieme danno il costo fatturato.",
+    "notSplit": "Non ripartito (turni precedenti)",
+    "estimating": "Stima della ripartizione in corso…",
+    "partial": "Ripartizione parziale: alcuni turni precedenti non hanno una cronologia di sessione da ripartire.",
+    "bySubagent": "Per sub-agente",
+    "byPlanStep": "Per passo del piano (sub-agenti avviati in esso)",
+    "noStep": "Nessun passo del piano",
+    "more_one": "altri {{count}}",
+    "more_other": "altri {{count}}",
+    "fewer": "Mostra meno",
+    "metrics": "Efficienza",
+    "avgContext": "Contesto per richiesta",
+    "tokens": "{{tokens}} token",
+    "compactions": "Compattazioni",
+    "compactionsDetected": "{{count}} (rilevate)",
+    "perStep": "Costo per passo completato",
+    "perStepValue_one": "{{usd}} · {{count}} passo",
+    "perStepValue_other": "{{usd}} · {{count}} passi",
+    "replyTime": "Tempo di risposta",
+    "replyTimeValue": "mediana {{median}} · p90 {{p90}}",
+    "subagentShare": "{{usd}} del costo dell'agente"
+  },
+  "helpers": {
+    "chip": "Assistenti",
+    "open": "Mostra i modelli degli assistenti",
+    "title": "Assistenti",
+    "description": "Agenti a cui questa missione delega. Alcuni usano un modello diverso da quello scelto.",
+    "role": {
+      "builder": "Costruttore",
+      "verifier": "Verificatore",
+      "runner": "Esecutore",
+      "scribe": "Scriba"
+    },
+    "sameAsMission": "Quello della missione",
+    "defaultModel": "Modello predefinito",
+    "useMissionModel": "Usa il modello della missione per tutto",
+    "saveFailed": "Impossibile modificare gli assistenti"
+  },
+  "steerSend": {
+    "placeholder": "Aggiungi a ciò che fa l’agente: lo leggerà al prossimo passo",
+    "send": "Invia",
+    "sendHint": "L’agente legge il tuo messaggio al prossimo passo, senza fermare ciò che sta facendo"
+  },
+  "missionHealth": {
+    "healed": {
+      "released-input": "Messaggio consegnato",
+      "settled-turn": "Missione sbloccata",
+      "released-stranded": "Messaggio bloccato rilasciato",
+      "delivered-queue": "Messaggi in attesa consegnati"
+    },
+    "healedWhy": {
+      "released-input": "L’agente era impegnato in un lavoro in background e non aveva ancora preso il tuo messaggio, quindi Specrails lo ha inviato.",
+      "settled-turn": "L’agente aveva già finito, ma la missione lo mostrava ancora al lavoro.",
+      "released-stranded": "La sessione dell’agente ha trattenuto il tuo messaggio senza iniziarlo. Invialo di nuovo se conta ancora.",
+      "delivered-queue": "Alcuni messaggi aspettavano senza nulla in esecuzione, quindi Specrails li ha consegnati."
+    },
+    "continued": "Ha continuato da sola ({{attempt}} di {{max}} oggi)",
+    "continuedPlain": "Ha continuato da sola",
+    "capped": "In pausa: raggiunte {{max}} continuazioni automatiche oggi",
+    "cappedWhy": "Invia un messaggio per continuare, oppure cambia il limite giornaliero nel menu della missione ▸ Avanzate.",
+    "reason": {
+      "limit": "La sua sessione ha raggiunto il limite di tempo in background; ha ripreso il piano aperto da dove si era fermata.",
+      "stalled": "La sua sessione non faceva più progressi; ha ripreso il piano aperto da dove si era fermata."
+    },
+    "show": "Mostra perché",
+    "hide": "Nascondi",
+    "network": {
+      "resumed": "Connessione tornata · ha ripreso",
+      "resumedByPerson": "Ripresa dopo la perdita di connessione",
+      "expired": "Attesa della rete interrotta dopo {{minutes}} min",
+      "cancelled": "Attesa della rete interrotta",
+      "stopped": "Fermata durante l'attesa della rete",
+      "why": {
+        "resumed": "Il provider era di nuovo raggiungibile, quindi la missione ha ripreso dove la connessione l'aveva interrotta, controllando prima cosa era già fatto. I messaggi inviati nel frattempo sono seguiti.",
+        "expired": "Il provider è rimasto irraggiungibile per tutta l'attesa. Riprova dalla scheda quando torna la rete.",
+        "cancelled": "L'attesa è stata annullata; i messaggi trattenuti sono stati consegnati."
+      }
+    }
+  },
+  "networkWait": {
+    "title": "Connessione a {{provider}} persa",
+    "lostAt": "Connessione a {{provider}} persa alle {{time}}",
+    "body": {
+      "auto": "La missione riprende da sola quando torna la rete. Prossimo controllo: {{time}}.",
+      "retryOnce": "Riprova una volta quando torna la rete. Prossimo controllo: {{time}}.",
+      "paused": "L'attesa è in pausa: nulla riprende finché non riprovi o attendi di nuovo.",
+      "manual": "L'attesa è finita. Riprova quando torna la rete."
+    },
+    "held_one": "{{count}} messaggio trattenuto finché non riprende",
+    "held_other": "{{count}} messaggi trattenuti finché non riprende",
+    "resume": "Riprova ora",
+    "pause": "Metti in pausa",
+    "waitAgain": "Attendi di nuovo",
+    "cancel": "Smetti di attendere",
+    "failed": "Impossibile modificare l'attesa"
+  },
+  "autonomy": {
+    "menu": "Avanzate…",
+    "title": "Avanzate",
+    "autoContinue": "Continua dopo i limiti",
+    "autoContinueHint": "Se la sessione raggiunge un limite con passi del piano ancora aperti, la missione continua da sola.",
+    "onlyAutonomous": "Si applica quando la missione usa il livello di permessi Autonomo.",
+    "perDay": "Continuazioni automatiche al giorno",
+    "hours": "Ore in background",
+    "used_one": "{{count}} di {{max}} usata nelle ultime 24 h",
+    "used_other": "{{count}} di {{max}} usate nelle ultime 24 h",
+    "planNudge": "Mantieni il piano aggiornato",
+    "planNudgeHint": "Quando il piano non riflette più il lavoro in corso, Specrails lo ricorda all'agente al passo successivo. In ogni missione.",
+    "planStaleMinutes": "Piano obsoleto dopo (minuti)",
+    "reset": "Ripristina i valori predefiniti",
+    "loadFailed": "Impossibile caricare le impostazioni della missione",
+    "saveFailed": "Impossibile salvare le impostazioni della missione"
+  },
+  "sessionHandoff": {
+    "marker": "Proseguito in una nuova sessione",
+    "show": "Mostra il passaggio di consegne",
+    "hide": "Nascondi il passaggio di consegne",
+    "why": "Il contesto dell’agente era cresciuto; ha proseguito da questo passaggio di consegne a un passo del piano.",
+    "whyPercent": "Il contesto dell’agente era pieno al {{percent}}%; ha proseguito da questo passaggio di consegne a un passo del piano.",
+    "resumeMarker": "Passaggio di consegne salvato per la ripresa dell’Intent",
+    "resumeWhy": "L’Intent è in pausa; la sua prossima sessione parte da questo passaggio di consegne invece di rileggere la conversazione."
+  },
+  "toolRow": {
+    "status": {
+      "running": "In corso",
+      "done": "Fatto",
+      "failed": "Non riuscito",
+      "noResult": "Nessun risultato segnalato"
+    },
+    "mcp": "MCP",
+    "input": "Input",
+    "output": "Output",
+    "error": "Errore",
+    "noOutput": "Nessun output",
+    "waitingOutput": "In attesa del risultato…",
+    "noOutputReported": "Questo provider non ha segnalato alcun risultato per la chiamata.",
+    "inputClipped": "Qui i valori lunghi sono accorciati; l’agente li ha ricevuti per intero.",
+    "earlier_one": "{{count}} chiamata precedente",
+    "earlier_other": "{{count}} chiamate precedenti",
+    "summary": {
+      "tools_one": "Usato {{count}} strumento",
+      "tools_other": "Usati {{count}} strumenti",
+      "files_one": "modificato {{count}} file",
+      "files_other": "modificati {{count}} file",
+      "failed_one": "{{count}} non riuscito",
+      "failed_other": "{{count}} non riusciti"
+    },
+    "diff": {
+      "label": "Modifiche a {{path}}",
+      "newContent": "Nuovo contenuto",
+      "deleted": "Eliminato",
+      "added": "Aggiunto:",
+      "removed": "Rimosso:",
+      "showMore_one": "Mostra {{count}} altra riga",
+      "showMore_other": "Mostra altre {{count}} righe",
+      "showLess": "Mostra meno",
+      "partial": "Parte della modifica (i valori lunghi sono stati accorciati)."
+    }
+  },
+  "slash": {
+    "group": "Comandi",
+    "current": "attuale",
+    "close": "Chiudi",
+    "panelHint": "Esc per chiudere",
+    "needsMission": "Invia prima un messaggio: questo comando agisce su una missione avviata.",
+    "arg": {
+      "model": "<modello>",
+      "effort": "<livello>",
+      "message": "<messaggio>"
+    },
+    "model": {
+      "description": "Cambia il modello della missione (senza nome: apre il selettore)",
+      "group": "Modelli",
+      "unknown": "Nessun modello chiamato «{{model}}» per questo provider.",
+      "done": "Modello: {{model}}"
+    },
+    "effort": {
+      "description": "Imposta quanto pensa l’agente (senza livello: apre il selettore)",
+      "group": "Impegno",
+      "unknown": "«{{effort}}» non è un livello qui. Livelli: {{levels}}.",
+      "done": "Impegno: {{effort}}",
+      "unsupported": "Questo modello non ha livelli di impegno."
+    },
+    "plan": {
+      "description": "Mostra il piano della missione",
+      "none": "Questa missione non ha ancora un piano."
+    },
+    "compact": {
+      "description": "Avvia una nuova sessione da un riassunto di questa",
+      "running": "Scrittura del riassunto per una nuova sessione…",
+      "done": "Nuova sessione pronta: il prossimo messaggio la avvia.",
+      "failed": "Impossibile avviare una nuova sessione"
+    },
+    "interrupt": {
+      "description": "Ferma il turno in corso (con un messaggio: interrompi e dillo)",
+      "idle": "Non c’è nulla in corso."
+    },
+    "steer": {
+      "description": "Dillo subito al turno in corso; lo legge al passo successivo"
+    },
+    "queue": {
+      "description": "Invia quando il turno in corso finisce"
+    },
+    "cost": {
+      "description": "Quanto è costata questa missione e chi l’ha speso",
+      "title": "Costo della missione",
+      "loading": "Caricamento del costo…",
+      "turns_one": "{{count}} turno fatturato",
+      "turns_other": "{{count}} turni fatturati",
+      "unpriced_one": "{{count}} turno non ha ancora un prezzo segnalato.",
+      "unpriced_other": "{{count}} turni non hanno ancora un prezzo segnalato."
+    },
+    "help": {
+      "description": "Comandi, scorciatoie e menzioni",
+      "title": "Aiuto del compositore",
+      "commands": "Comandi",
+      "keys": "Tasti",
+      "mentions": "Menzioni",
+      "mentionsBody": "@ un file, una spec, un’esecuzione o un progetto (@spec:, @run:, @file: restringono; bastano le lettere in ordine, es. @agcomp). # una spec o un’esecuzione per ID.",
+      "passthrough": "Qualsiasi altro testo che inizia con / viene inviato all’agente così com’è."
+    }
+  },
+  "keys": {
+    "send": "Invia",
+    "sendChord": "Invia, anche con un menu aperto",
+    "newLine": "Nuova riga",
+    "interrupt": "Interrompi il turno in corso (Annulla per un attimo; di nuovo Esc: subito)",
+    "editQueued": "Modifica l’ultimo messaggio in coda (altrimenti: messaggi precedenti)",
+    "focusComposer": "Vai al compositore (di nuovo: tavolozza comandi)",
+    "cycleTier": "Cambia il livello di autonomia",
+    "pickReply": "Scegli una risposta suggerita",
+    "interrupting": "Interruzione del turno…",
+    "interruptingHint": "Di nuovo Esc lo ferma subito."
   }
 }

@@ -21,3 +21,11 @@ Halte die Maus über die Bestätigung, um ihre Erklärung zu sehen. Eine später
 Nutze **Stopp**, wenn der Agent aufhören soll zu arbeiten.
 
 Um zu begrenzen, was der Agent allein tun darf, ändere seine [Berechtigungsstufe](1-first-mission.md#permission-levels).
+
+## Tastatur und Befehle
+
+**Esc** unterbricht den laufenden Zug: Eine Meldung bietet kurz **Rückgängig** an, ein zweites **Esc** stoppt ihn sofort. **⌘↵** (Strg+Enter unter Windows und Linux) sendet auch bei offenem Menü, und **⌘K** (Strg+K) setzt den Cursor zurück in das Eingabefeld.
+
+Tippe **/** am Anfang des Eingabefelds für Befehle: `/model`, `/effort`, `/plan`, `/compact` (oder `/fresh`), `/interrupt`, `/steer`, `/queue`, `/cost` und `/help`. Jeder andere Text, der mit **/** beginnt, geht unverändert an den Agenten. Tippe **@**, um eine Datei, eine Spec oder einen Lauf zu erwähnen: `@spec:`, `@run:` und `@file:` grenzen die Liste ein, und die Buchstaben müssen nur in der richtigen Reihenfolge stehen (`@agcomp` findet `AgentComposer.tsx`).
+
+Während der Agent arbeitet, erscheint jeder Tool-Aufruf als Zeile mit seiner Dauer; wähle sie aus, um die ganze Eingabe und Ausgabe zu sehen. Dateiänderungen zeigen ihren Diff direkt an.

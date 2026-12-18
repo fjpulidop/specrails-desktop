@@ -53,6 +53,9 @@ import fs from 'fs'
 import path from 'path'
 import { createHash } from 'crypto'
 import { hasAnyPolicyHook, mergePolicyHook, stripPolicyHook } from './modules/agent-policy'
+import {
+  USER_INSTRUCTIONS_RULE, mergeCarriedSettings, parseCarriedSettings, stripCarriedSettings, type CarriedLocalSettings,
+} from './modules/user-environment/domain'
 import { cloneCopySync } from './util/clone-copy'
 
 const OPENSPEC_CONFIG_FILES = ['openspec/config.yaml', 'openspec/config.yml'] as const
@@ -80,6 +83,23 @@ export interface WorktreeOverlayInput {
    * the historical behaviour (the file is linked like any other entry).
    */
   policyHookCommand?: string | null
+  /**
+   * The provider's user config dir and the entries an interactive session may
+   * carry from it (server/modules/user-environment). A full overlay pass never
+   * carries them: it authenticates what `applyUserScopeOverlay` linked and
+   * removes it, with the carried local settings and instructions rule, so
+   * every other run in this worktree starts from Specrails' baseline.
+   * Undefined: nothing of the person's user scope is recognised.
+   */
+  userScope?: OverlayUserScope
+}
+
+/** The person's own provider config an interactive session carries (links under providerDir). */
+export interface OverlayUserScope {
+  /** The provider's user config dir (`~/.claude`, or the relocated one). */
+  root: string
+  /** Children of `root` linked per entry under providerDir (`skills`, `agents`, `commands`). */
+  children: readonly string[]
 }
 
 export interface WorktreeOverlayResult {
@@ -126,10 +146,28 @@ export interface OverlayManifest {
   version: number
   paths: string[]
   records: Record<string, OverlayManifestRecord>
+  /** Entries `applyUserScopeOverlay` merged into the managed local settings (the person's hooks, enabled plugins). */
+  carried?: CarriedLocalSettings
 }
 
 /** Claude's local settings: an overlay-managed copy when the policy hook is managed. */
 export const MANAGED_LOCAL_SETTINGS = '.claude/settings.local.json'
+
+/**
+ * Desktop-generated files (session helper agents, the Intent handoff note):
+ * written INTO a worktree by `writeGeneratedOverlayFiles`, not linked from a
+ * source root. Their paths are Desktop-reserved (`custom-sr-*` in a provider's
+ * agents directory), so the path itself authenticates them: they stay
+ * commit-excluded across every later overlay pass, whatever their content.
+ */
+const GENERATED_PATH = /^\.(?:claude|codex|gemini|kimi-code)\/agents\/custom-sr-[a-z0-9-]+\.(?:md|toml)$/
+export const GENERATED_HANDOFF_PATH = '.specrails/intent-handoff.md'
+/** The person's own CLAUDE.md, carried into an interactive session as a project rule. */
+export const USER_INSTRUCTIONS_RULE_PATH = `.claude/rules/${USER_INSTRUCTIONS_RULE}`
+
+export function isDesktopGeneratedPath(rel: string): boolean {
+  return GENERATED_PATH.test(rel) || rel === GENERATED_HANDOFF_PATH || rel === USER_INSTRUCTIONS_RULE_PATH
+}
 
 function readJsonObject(file: string): Record<string, unknown> | null {
   try {
@@ -148,13 +186,19 @@ function managedSettingsBase(sources: readonly string[]): { base: Record<string,
   return parsed ? { base: parsed, invalid: null } : { base: {}, invalid: source }
 }
 
-/** Is `destination` exactly a managed copy: the source settings plus only our hook entries? */
-function isManagedSettingsCopy(destination: string, sources: readonly string[]): boolean {
+/**
+ * Is `destination` exactly a managed copy: the source settings plus only our
+ * hook entries and the person's carried entries (`carried`, as the manifest
+ * recorded them)? Both sides lose the carried entries, so a carried hook the
+ * source settings also hold compares equal.
+ */
+function isManagedSettingsCopy(destination: string, sources: readonly string[], carried: CarriedLocalSettings | null = null): boolean {
   const stat = lstatSafe(destination)
   if (!stat?.isFile() || stat.isSymbolicLink()) return false
   const live = readJsonObject(destination)
   if (!live || !hasAnyPolicyHook(live)) return false
-  return JSON.stringify(stripPolicyHook(live)) === JSON.stringify(managedSettingsBase(sources).base)
+  const strip = (settings: Record<string, unknown>) => stripCarriedSettings(stripPolicyHook(settings), carried)
+  return stableJson(strip(live)) === stableJson(strip(managedSettingsBase(sources).base))
 }
 
 /** providerDir children that must NEVER be linked into a worktree: nested
@@ -235,7 +279,8 @@ export function parseOverlayManifest(text: string): OverlayManifest | null {
         if (record && safeRelativePath(rel) === rel) records[rel] = record
       }
     }
-    return { version, paths: paths.filter((p): p is string => typeof p === 'string'), records }
+    const carried = Array.isArray(raw) ? null : parseCarriedSettings((raw as { carried?: unknown }).carried)
+    return { version, paths: paths.filter((p): p is string => typeof p === 'string'), records, ...(carried ? { carried } : {}) }
   } catch {
     return null
   }
@@ -359,7 +404,31 @@ function sourceCandidatesForOverlayEntry(input: WorktreeOverlayInput, rel: strin
   if (!providerPrefix) return []
   const providerRel = rel.slice(providerPrefix.length)
   if (!providerRel || providerRel === 'worktrees' || providerRel.startsWith('worktrees/')) return []
-  return roots.map((root) => path.join(root, ...rel.split('/')))
+  const candidates = roots.map((root) => path.join(root, ...rel.split('/')))
+  const user = userScopeSource(input, rel)
+  return user ? [...candidates, user] : candidates
+}
+
+/** The person's own entry a provider-dir path may link to (`<root>/<child>/<name>…`), or null. */
+function userScopeSource(input: Pick<WorktreeOverlayInput, 'providerDir' | 'userScope'>, rel: string): string | null {
+  const scope = input.userScope
+  if (!scope || !rel.startsWith(`${input.providerDir}/`)) return null
+  const parts = rel.slice(input.providerDir.length + 1).split('/')
+  if (parts.length < 2 || !scope.children.includes(parts[0]!) || parts.some((part) => !part || part === '.' || part === '..')) return null
+  return path.join(scope.root, ...parts)
+}
+
+/** True when the worktree entry at `rel` is a link into the person's user scope (a carried entry). */
+function isUserScopeLink(input: Pick<WorktreeOverlayInput, 'worktreePath' | 'providerDir' | 'userScope'>, rel: string): boolean {
+  const source = userScopeSource(input, rel)
+  if (!source) return false
+  const destination = path.join(input.worktreePath, ...rel.split('/'))
+  try {
+    if (!fs.lstatSync(destination).isSymbolicLink()) return false
+    return path.resolve(path.dirname(destination), fs.readlinkSync(destination)) === path.resolve(source)
+  } catch {
+    return false
+  }
 }
 
 function sha256(parts: readonly (string | Buffer)[]): string {
@@ -420,6 +489,8 @@ export function captureOverlayCleanupEvidence(
 ): OverlayCleanupEvidence[] {
   const evidence: OverlayCleanupEvidence[] = []
   const seen = new Set<string>()
+  // What the last user-scope pass merged into the managed local settings.
+  const carried = input.userScope ? readOverlayManifest(path.join(input.worktreePath, OVERLAY_MANIFEST))?.carried ?? null : null
   for (const candidate of candidates) {
     if (typeof candidate !== 'string') continue
     const rel = safeRelativePath(candidate)
@@ -434,8 +505,18 @@ export function captureOverlayCleanupEvidence(
       }
       continue
     }
+    if (isDesktopGeneratedPath(rel)) {
+      // A regular file only: never a link a checkout or an agent put there.
+      const stat = lstatSafe(destination)
+      const fingerprint = stat?.isFile() && !stat.isSymbolicLink() ? fingerprintOverlayCleanupPath(destination) : null
+      if (fingerprint) {
+        evidence.push({ path: rel, ...fingerprint })
+        seen.add(rel)
+      }
+      continue
+    }
     const sources = sourceCandidatesForOverlayEntry(input, rel)
-    if (rel === MANAGED_LOCAL_SETTINGS && input.providerDir === '.claude' && isManagedSettingsCopy(destination, sources)) {
+    if (rel === MANAGED_LOCAL_SETTINGS && input.providerDir === '.claude' && isManagedSettingsCopy(destination, sources, carried)) {
       const fingerprint = fingerprintOverlayCleanupPath(destination)
       if (fingerprint) {
         evidence.push({ path: rel, ...fingerprint })
@@ -802,6 +883,39 @@ function applyManagedLocalSettings(
 }
 
 /**
+ * Remove what `applyUserScopeOverlay` carried: authenticated links into the
+ * person's user scope and the instructions rule (left when an agent changed
+ * it; it stays commit-excluded). Returns the removed paths.
+ */
+function removeCarriedUserScope(input: WorktreeOverlayInput, prior: readonly string[], warnings: string[]): Set<string> {
+  const removed = new Set<string>()
+  let manifest: OverlayManifest | null | undefined
+  for (const rel of prior) {
+    const target = path.join(input.worktreePath, ...rel.split('/'))
+    if (isUserScopeLink(input, rel)) {
+      try {
+        fs.unlinkSync(target)
+        removed.add(rel)
+      } catch (err) {
+        warnings.push(`failed to remove ${rel}: ${errMsg(err)}`)
+      }
+      continue
+    }
+    if (rel !== USER_INSTRUCTIONS_RULE_PATH || input.providerDir !== '.claude') continue
+    if (manifest === undefined) manifest = readOverlayManifest(path.join(input.worktreePath, OVERLAY_MANIFEST))
+    const record = manifest?.records[rel]
+    if (!record || !matchesOverlayManifestRecord(target, rel, record)) continue
+    try {
+      fs.unlinkSync(target)
+      removed.add(rel)
+    } catch (err) {
+      warnings.push(`failed to remove ${rel}: ${errMsg(err)}`)
+    }
+  }
+  return removed
+}
+
+/**
  * Apply the overlay. Never throws; see the module header for semantics.
  */
 export function applyWorktreeOverlay(input: WorktreeOverlayInput): WorktreeOverlayResult {
@@ -809,7 +923,14 @@ export function applyWorktreeOverlay(input: WorktreeOverlayInput): WorktreeOverl
   const warnings: string[] = []
   const created: string[] = []
   const manifestPath = path.join(worktreePath, OVERLAY_MANIFEST)
-  const prior = captureOverlayCleanupEvidence(input, readManifest(manifestPath)).map((entry) => entry.path)
+  let prior = captureOverlayCleanupEvidence(input, readManifest(manifestPath)).map((entry) => entry.path)
+  // A full pass is Specrails' baseline: what an interactive session carried
+  // from the person's user scope (links, the instructions rule) goes here,
+  // and the managed local settings below are rendered without it.
+  if (input.userScope) {
+    const removed = removeCarriedUserScope(input, prior, warnings)
+    if (removed.size > 0) prior = prior.filter((rel) => !removed.has(rel))
+  }
   const priorOwned = new Set(prior)
   const converted = new Set<string>()
 
@@ -957,4 +1078,292 @@ export function applyWorktreeOverlay(input: WorktreeOverlayInput): WorktreeOverl
   }
   const cleanupEvidence = captureOverlayCleanupEvidence(input, all, true)
   return { createdPaths: cleanupEvidence.map((entry) => entry.path), cleanupEvidence, warnings }
+}
+
+export interface GeneratedOverlayFile {
+  /** Worktree-relative POSIX path; must be a Desktop-generated path. */
+  rel: string
+  content: string
+  /** `create`: write only when absent (the agent keeps it current, e.g. the handoff note). Default `replace`. */
+  mode?: 'replace' | 'create'
+}
+
+export interface GeneratedOverlayResult {
+  written: string[]
+  removed: string[]
+  warnings: string[]
+}
+
+/**
+ * Turn an overlay-owned whole-directory link on the way to a generated file
+ * into a real directory of per-child links, so the file lands in the worktree
+ * and never in the linked source (a workspace or, for an in-repo project, the
+ * person's checkout). A link the overlay does not own is never touched.
+ */
+function ensureLocalDirectory(worktreePath: string, relDir: string, manifest: OverlayManifest, warnings: string[]): boolean {
+  const parts = relDir.split('/').filter(Boolean)
+  for (let index = 1; index <= parts.length; index++) {
+    const rel = parts.slice(0, index).join('/')
+    const abs = path.join(worktreePath, ...parts.slice(0, index))
+    const stat = lstatSafe(abs)
+    if (!stat) {
+      try { fs.mkdirSync(abs) } catch (err) { warnings.push(`failed to create ${rel}: ${errMsg(err)}`); return false }
+      continue
+    }
+    if (stat.isSymbolicLink()) {
+      const record = manifest.records[rel]
+      if (!manifest.paths.includes(rel) || record?.kind !== 'symlink') {
+        warnings.push(`${rel} is a link the overlay does not own; generated files are not written through it`)
+        return false
+      }
+      let names: string[]
+      try { names = fs.readdirSync(record.target) } catch (err) { warnings.push(`failed to read ${rel}: ${errMsg(err)}`); return false }
+      try {
+        fs.unlinkSync(abs)
+        fs.mkdirSync(abs)
+      } catch (err) {
+        warnings.push(`failed to localize ${rel}: ${errMsg(err)}`)
+        return false
+      }
+      manifest.paths = manifest.paths.filter((entry) => entry !== rel)
+      delete manifest.records[rel]
+      for (const name of names) {
+        const childRel = `${rel}/${name}`
+        const childTarget = path.join(record.target, name)
+        try {
+          fs.symlinkSync(childTarget, path.join(abs, name))
+          manifest.paths.push(childRel)
+          manifest.records[childRel] = { kind: 'symlink', target: childTarget }
+        } catch (err) {
+          warnings.push(`failed to link ${childRel}: ${errMsg(err)}`)
+        }
+      }
+      continue
+    }
+    if (!stat.isDirectory()) {
+      warnings.push(`${rel} is not a directory; generated files are not written there`)
+      return false
+    }
+    if (manifest.records[rel]?.kind === 'directory') {
+      // A copied source directory (link fallback): a file added inside would
+      // break its source digest and the overlay's ownership of the copy.
+      warnings.push(`${rel} is a copied overlay directory; generated files are not written there`)
+      return false
+    }
+  }
+  return true
+}
+
+/**
+ * Write Desktop-generated files into a worktree as overlay-owned entries
+ * (recorded in the overlay manifest: excluded from every commit and from the
+ * Intent diff) and remove the ones no longer wanted. A path the checkout owns
+ * is never overwritten; a removed file the agent changed is left (still
+ * excluded). Idempotent; never throws.
+ */
+export function writeGeneratedOverlayFiles(worktreePath: string, files: readonly GeneratedOverlayFile[], remove: readonly string[] = []): GeneratedOverlayResult {
+  const result: GeneratedOverlayResult = { written: [], removed: [], warnings: [] }
+  if (!isDir(worktreePath)) {
+    result.warnings.push(`worktree dir missing: ${worktreePath}`)
+    return result
+  }
+  const manifestPath = path.join(worktreePath, OVERLAY_MANIFEST)
+  const manifest: OverlayManifest = readOverlayManifest(manifestPath) ?? { version: OVERLAY_MANIFEST_VERSION, paths: [], records: {} }
+  if (applyGeneratedFiles(worktreePath, manifest, files, remove, result)) writeManifest(manifestPath, manifest, result.warnings)
+  return result
+}
+
+/** Persist a manifest edited in place (paths deduped, the carried settings kept). */
+function writeManifest(manifestPath: string, manifest: OverlayManifest, warnings: string[]): void {
+  try {
+    const next: OverlayManifest = {
+      version: OVERLAY_MANIFEST_VERSION,
+      paths: [...new Set(manifest.paths)],
+      records: manifest.records,
+      ...(manifest.carried ? { carried: manifest.carried } : {}),
+    }
+    fs.writeFileSync(manifestPath, JSON.stringify(next, null, 2))
+  } catch (err) {
+    warnings.push(`failed to write overlay manifest: ${errMsg(err)}`)
+  }
+}
+
+/** Write/remove Desktop-generated files against `manifest` (edited in place). Returns whether it changed. */
+function applyGeneratedFiles(worktreePath: string, manifest: OverlayManifest, files: readonly GeneratedOverlayFile[], remove: readonly string[], result: GeneratedOverlayResult): boolean {
+  let changed = false
+  for (const file of files) {
+    const rel = safeRelativePath(file.rel)
+    if (!rel || !isDesktopGeneratedPath(rel)) { result.warnings.push(`not a Desktop-generated path: ${file.rel}`); continue }
+    const dest = path.join(worktreePath, ...rel.split('/'))
+    const owned = manifest.paths.includes(rel)
+    const stat = lstatSafe(dest)
+    if (stat && !owned) { result.warnings.push(`${rel} belongs to the checkout; left as is`); continue }
+    if (stat && (stat.isSymbolicLink() || !stat.isFile())) { result.warnings.push(`${rel} is not a regular file; left as is`); continue }
+    if (stat && file.mode === 'create') continue
+    try {
+      if (stat && fs.readFileSync(dest, 'utf8') === file.content) continue
+      if (!ensureLocalDirectory(worktreePath, path.posix.dirname(rel), manifest, result.warnings)) { changed = true; continue }
+      fs.writeFileSync(dest, file.content)
+      if (!owned) manifest.paths.push(rel)
+      const record = overlayManifestRecordFor(dest, rel)
+      if (record) manifest.records[rel] = record
+      result.written.push(rel)
+      changed = true
+    } catch (err) {
+      result.warnings.push(`failed to write ${rel}: ${errMsg(err)}`)
+    }
+  }
+  for (const candidate of remove) {
+    const rel = safeRelativePath(candidate)
+    if (!rel || !isDesktopGeneratedPath(rel) || !manifest.paths.includes(rel)) continue
+    const dest = path.join(worktreePath, ...rel.split('/'))
+    const record = manifest.records[rel]
+    const stat = lstatSafe(dest)
+    if (stat && !(record && matchesOverlayManifestRecord(dest, rel, record))) continue
+    try {
+      if (stat) fs.unlinkSync(dest)
+      manifest.paths = manifest.paths.filter((entry) => entry !== rel)
+      delete manifest.records[rel]
+      result.removed.push(rel)
+      changed = true
+    } catch (err) {
+      result.warnings.push(`failed to remove ${rel}: ${errMsg(err)}`)
+    }
+  }
+  return changed
+}
+
+export interface UserScopeOverlayInput {
+  /** Provider dir the entries are linked under (`.claude`). */
+  providerDir: string
+  /** The person's own provider config dir and the children linked from it. */
+  scope: OverlayUserScope
+  /** False removes everything an earlier pass carried (the person turned carrying off). */
+  carry: boolean
+  /** Entries merged into the managed local settings (hooks, enabled plugins); null: none. */
+  settings: CarriedLocalSettings | null
+  /** Body of the instructions rule; null: none. */
+  instructions: string | null
+}
+
+export interface UserScopeOverlayResult {
+  linked: string[]
+  removed: string[]
+  /** `not-managed`: the checkout brings its own local settings, so hooks and plugins are not carried. */
+  settings: 'carried' | 'none' | 'not-managed'
+  warnings: string[]
+}
+
+/**
+ * Carry the person's own provider configuration into an interactive
+ * session's worktree (Intent): per-entry links to their skills, sub-agents and
+ * commands at the lowest priority (an entry the checkout or the project
+ * overlay already has wins), their hooks and enabled plugins merged into the
+ * overlay-managed local settings beside the policy hook, and their
+ * instructions as a project rule. Everything is recorded in the overlay
+ * manifest (excluded from commits and the Intent diff) and the next full
+ * overlay pass removes it again. Idempotent; never throws.
+ */
+export function applyUserScopeOverlay(worktreePath: string, input: UserScopeOverlayInput): UserScopeOverlayResult {
+  const result: UserScopeOverlayResult = { linked: [], removed: [], settings: 'none', warnings: [] }
+  if (!isDir(worktreePath)) {
+    result.warnings.push(`worktree dir missing: ${worktreePath}`)
+    return result
+  }
+  const manifestPath = path.join(worktreePath, OVERLAY_MANIFEST)
+  const manifest: OverlayManifest = readOverlayManifest(manifestPath) ?? { version: OVERLAY_MANIFEST_VERSION, paths: [], records: {} }
+  const scoped = { worktreePath, providerDir: input.providerDir, userScope: input.scope }
+  let changed = false
+
+  // 1. Links, per entry, never over anything already there.
+  const wanted = new Set<string>()
+  if (input.carry) {
+    for (const child of input.scope.children) {
+      const sourceDir = path.join(input.scope.root, child)
+      let names: string[]
+      try {
+        names = fs.readdirSync(sourceDir).filter((name) => !name.startsWith('.')).sort()
+      } catch {
+        continue
+      }
+      if (names.length === 0) continue
+      const relDir = `${input.providerDir}/${child}`
+      if (!ensureLocalDirectory(worktreePath, relDir, manifest, result.warnings)) { changed = true; continue }
+      for (const name of names) {
+        const rel = `${relDir}/${name}`
+        wanted.add(rel)
+        const dest = path.join(worktreePath, ...rel.split('/'))
+        if (lstatSafe(dest)) continue // ours already, or the checkout's / the project's entry (it wins)
+        const source = path.join(sourceDir, name)
+        try {
+          fs.symlinkSync(source, dest, process.platform === 'win32' && isDir(source) ? 'junction' : undefined)
+        } catch (err) {
+          result.warnings.push(`failed to link ${rel}: ${errMsg(err)}`)
+          continue
+        }
+        if (!manifest.paths.includes(rel)) manifest.paths.push(rel)
+        manifest.records[rel] = { kind: 'symlink', target: path.resolve(source) }
+        result.linked.push(rel)
+        changed = true
+      }
+    }
+  }
+  // 2. Links no longer wanted (carrying off, an entry the person removed).
+  for (const rel of [...manifest.paths]) {
+    if (wanted.has(rel) || !isUserScopeLink(scoped, rel)) continue
+    try {
+      fs.unlinkSync(path.join(worktreePath, ...rel.split('/')))
+    } catch (err) {
+      result.warnings.push(`failed to remove ${rel}: ${errMsg(err)}`)
+      continue
+    }
+    manifest.paths = manifest.paths.filter((entry) => entry !== rel)
+    delete manifest.records[rel]
+    result.removed.push(rel)
+    changed = true
+  }
+
+  if (input.providerDir === '.claude') {
+    // 3. The instructions rule (a Desktop-generated path).
+    const generated: GeneratedOverlayResult = { written: [], removed: [], warnings: result.warnings }
+    const rule = input.carry && input.instructions !== null ? [{ rel: USER_INSTRUCTIONS_RULE_PATH, content: input.instructions }] : []
+    if (applyGeneratedFiles(worktreePath, manifest, rule, rule.length ? [] : [USER_INSTRUCTIONS_RULE_PATH], generated)) changed = true
+    result.removed.push(...generated.removed)
+
+    // 4. Hooks and enabled plugins in the managed local settings, beside the policy hook.
+    const next = input.carry ? input.settings : null
+    const previous = manifest.carried ?? null
+    const dest = path.join(worktreePath, ...MANAGED_LOCAL_SETTINGS.split('/'))
+    const record = manifest.records[MANAGED_LOCAL_SETTINGS]
+    const managed = manifest.paths.includes(MANAGED_LOCAL_SETTINGS) && !!record && matchesOverlayManifestRecord(dest, MANAGED_LOCAL_SETTINGS, record)
+    if (!managed) {
+      if (next) {
+        result.settings = 'not-managed'
+        result.warnings.push(`${MANAGED_LOCAL_SETTINGS} is not managed by Specrails in this worktree; your hooks and plugins are not carried`)
+      }
+    } else {
+      const live = readJsonObject(dest) ?? {}
+      const rendered = mergeCarriedSettings(stripCarriedSettings(live, previous), next)
+      try {
+        const body = `${JSON.stringify(rendered, null, 2)}\n`
+        if (fs.readFileSync(dest, 'utf8') !== body) {
+          fs.writeFileSync(dest, body, { mode: 0o600 })
+          const updated = overlayManifestRecordFor(dest, MANAGED_LOCAL_SETTINGS)
+          if (updated) manifest.records[MANAGED_LOCAL_SETTINGS] = updated
+          changed = true
+        }
+        if (stableJson(previous) !== stableJson(next)) {
+          if (next) manifest.carried = next
+          else delete manifest.carried
+          changed = true
+        }
+        result.settings = next ? 'carried' : 'none'
+      } catch (err) {
+        result.warnings.push(`failed to write ${MANAGED_LOCAL_SETTINGS}: ${errMsg(err)}`)
+      }
+    }
+  }
+
+  if (changed) writeManifest(manifestPath, manifest, result.warnings)
+  return result
 }

@@ -50,6 +50,7 @@
   "hold.pr_decision": "交付正在等待你的决定。",
   "hold.quota": "正在等待提供商配额。",
   "hold.capacity": "正在等待本机的空闲容量。",
+  "hold.network": "正在等待提供方的网络。",
   "hold.chain": "里程碑链已暂停。",
   "hold.chain.chunk_failed": "里程碑链因一个 spec 失败而暂停；它从不自行重试。",
   "hold.chain.user_paused": "你暂停了里程碑链。",

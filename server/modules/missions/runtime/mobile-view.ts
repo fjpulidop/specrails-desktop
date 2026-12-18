@@ -3,7 +3,7 @@ import type { DbInstance } from '../../../db'
 import { attachmentManager } from '../../../attachment-manager'
 import { getAgentConversation } from '../../agents/runtime/agent-store'
 import { createHash } from 'node:crypto'
-import { MISSION_PLAN_KIND, normalizePlan } from './mission-plan'
+import { MISSION_PLAN_KIND, parseMissionPlanRow } from './mission-plan'
 
 /**
  * A mission as the Companion (the phone) renders it: the conversation screen's
@@ -44,15 +44,18 @@ export function conversationView(value: unknown) {
 }
 
 /** A user turn the SERVER wrote (Desktop shows it as a muted chip, never a
- *  bubble): the Intent's opening turn, a Back-to-Intent turn, or a run-failure
- *  briefing. Only that kind crosses; the reference's metadata does not. */
-export function automaticTurnOf(message: unknown): 'opening' | 'automatic' | 'briefing' | undefined {
+ *  bubble): the Intent's opening turn, a Back-to-Intent turn, the turn a mission
+ *  continues with after its provider's network came back (`network`) or after a
+ *  limit (`continued`), or a run-failure briefing. Only that kind crosses; the
+ *  reference's metadata does not. */
+export function automaticTurnOf(message: unknown): 'opening' | 'automatic' | 'network' | 'continued' | 'briefing' | undefined {
   if (record(message).role !== 'user') return undefined
   const refs = Array.isArray(record(message).context_refs) ? record(message).context_refs as unknown[] : []
   const ref = refs.map(record).find(value => value.kind === 'system-briefing')
   if (!ref) return undefined
   if (record(ref.metadata).automatic !== true) return 'briefing'
-  return typeof ref.id === 'string' && ref.id.startsWith('flow-opening:') ? 'opening' : 'automatic'
+  const id = typeof ref.id === 'string' ? ref.id : ''
+  return id.startsWith('flow-opening:') ? 'opening' : id.startsWith('network:') ? 'network' : id.startsWith('auto-continue:') ? 'continued' : 'automatic'
 }
 
 const CARD_TEXT = 600
@@ -99,6 +102,11 @@ function systemCard(content: string): Record<string, unknown> | null {
     case 'session-summary': return { ...pick(row, ['kind', 'at']), summary: words(row.summary, 4_000) }
     case 'policy-denied': return pickText(row, ['kind', 'rule', 'reason', 'tool', 'at'])
     case 'mcp-action': return pickText(row, ['kind', 'client', 'tool', 'action', 'ok', 'summary', 'at'])
+    // Waiting for the provider's network (mission-network-wait.ts): lost (the card), then resumed, expired or cancelled.
+    case 'mission-network-wait': return pickText(row, ['kind', 'status', 'key', 'provider', 'reason', 'by', 'attempt', 'minutes', 'since', 'at'])
+    // An autonomous mission continued on its own after a limit (or hit its daily cap); the supervisor healed delivery.
+    case 'mission-auto-continue': return pickText(row, ['kind', 'status', 'reason', 'attempt', 'max', 'at'])
+    case 'mission-healed': return pickText(row, ['kind', 'action', 'at'])
     default: return null
   }
 }
@@ -106,18 +114,39 @@ function systemCard(content: string): Record<string, unknown> | null {
 /** The cards every phone knows; the others go to one that asks for them (`options.cards: "all"`). */
 const LEGACY_CARDS: ReadonlySet<string> = new Set(['flow-boundary', 'pr_decision'])
 
-/** The mission's latest plan of work, from its transcript (null without one). */
-function planOf(messages: readonly unknown[]): Record<string, unknown> | null {
+/**
+ * The mission's latest plan of work, from its transcript (null without one), as
+ * Desktop's Plan pill shows it: each step's effective status (several may be in
+ * progress; `review`: its helpers finished, the agent has not verified it;
+ * `blocked`), the agent's own when it differs, and its helpers (what each is and
+ * how it is going; never what they run). `stale`: the plan stopped following the
+ * work. A phone that reads only `content` and `status` still draws it.
+ */
+function planOf(messages: readonly unknown[], stale: boolean): Record<string, unknown> | null {
   for (let i = messages.length - 1; i >= 0; i--) {
     const message = record(messages[i])
     if (message.role !== 'system' || typeof message.content !== 'string' || !message.content.includes(MISSION_PLAN_KIND)) continue
-    try {
-      const row = record(JSON.parse(message.content))
-      const plan = row.kind === MISSION_PLAN_KIND ? normalizePlan(row) : null
-      if (plan) return { ...plan, ...(typeof row.at === 'string' ? { at: row.at } : {}) }
-    } catch { /* not a plan row */ }
+    const row = parseMissionPlanRow(message.content)
+    if (!row) continue
+    return {
+      title: row.title,
+      steps: row.steps.map((step) => ({
+        id: step.id, content: step.content, status: step.status,
+        ...(step.agentStatus ? { agentStatus: step.agentStatus } : {}),
+        ...(step.helpers?.length ? { helpers: step.helpers.slice(0, 6).map((helper) => ({ kind: helper.kind, label: words(helper.label, 80) ?? '', state: helper.state })) } : {}),
+      })),
+      ...(row.at ? { at: row.at } : {}),
+      ...(stale ? { stale: true } : {}),
+    }
   }
   return null
+}
+
+/** The mission's wait for its provider's network (mission-network-wait.ts), as the phone's card shows it; null when it does not wait. */
+function networkWaitOf(supervisor: Record<string, unknown>): Record<string, unknown> | null {
+  const wait = record(supervisor.networkWait)
+  if (typeof wait.key !== 'string') return null
+  return { ...pick(wait, ['key', 'since', 'deadline', 'provider', 'mode', 'paused', 'nextProbeAt', 'probes', 'resumes', 'queued']), reason: words(wait.reason, 300) }
 }
 
 /**
@@ -199,7 +228,8 @@ export function missionSnapshot(value: unknown, attachmentOf: MobileAttachmentLo
   const session = record(data.session)
   return { conversation: conversationView(data.conversation), ...(forkedFrom ? { forkedFrom } : {}), messages: bounded, truncated,
     pendingMessages, pendingTruncated: pending.length > 50,
-    plan: planOf(messages),
+    plan: planOf(messages, record(record(data.supervisor).plan).stale === true),
+    networkWait: networkWaitOf(record(data.supervisor)),
     subagents: subagentsOf(session),
     live: {
       ...pick(live, ['isStreaming', 'startedAt']), streamingText, textTruncated: streamingText.length < liveRaw.length,
@@ -213,7 +243,7 @@ export function missionSnapshot(value: unknown, attachmentOf: MobileAttachmentLo
 // ── Changes since the phone's last read ─────────────────────────────────────
 
 /** The sections a read may leave out when the phone already has them as they are. */
-const SECTIONS = ['conversation', 'forkedFrom', 'pendingMessages', 'plan', 'subagents', 'cards'] as const
+const SECTIONS = ['conversation', 'forkedFrom', 'pendingMessages', 'plan', 'networkWait', 'subagents', 'cards'] as const
 
 /** What one read sent, so the next one can send only what changed. */
 export interface SentSnapshot { id: string; order: string[]; messages: Map<string, string>; sections: Map<string, string> }
