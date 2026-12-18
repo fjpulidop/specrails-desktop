@@ -3061,6 +3061,9 @@
       "runtime/start-build.ts"
     ],
     "dependencies": {
+      "domain/instructions.ts": [
+        "../../specs/domain/spec-record"
+      ],
       "domain/intent-reader.ts": [
         "../../specs/domain/spec-record"
       ],
@@ -3085,6 +3088,17 @@
         "./core-verification",
         "./harness-failure",
         "./spec-workspace"
+      ],
+      "runtime/build-turns.ts": [
+        "../../missions/runtime/flow-turn-context",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-record-store",
+        "../../specs/runtime/spec-records",
+        "../domain/instructions",
+        "./build-service",
+        "./spec-workspace",
+        "fs",
+        "path"
       ],
       "runtime/change-measure.ts": [
         "child_process",
