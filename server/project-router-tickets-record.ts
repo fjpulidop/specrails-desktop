@@ -102,12 +102,13 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
     const { by, ...input } = (req.body ?? {}) as Parameters<typeof proposeIntent>[1] & { by?: unknown }
     change(req, res, 'edit', (record, at) => proposeIntent(record, input, actor(by), at))
   })
-  // POST /:projectId/spec-intents { conversationId?, by?, ...the Intent }: present the Intent a conversation is defining.
+  // POST /:projectId/spec-intents { conversationId?, by?, spec?, ...the Intent }: present the Intent a conversation is defining.
   // The first call opens its card on the board; later ones correct the same Intent.
   router.post('/:projectId/spec-intents', (req: Request, res: Response) => {
-    const { conversationId, by, ...input } = (req.body ?? {}) as Parameters<typeof proposeIntent>[1] & { conversationId?: unknown; by?: unknown }
+    const { conversationId, by, spec, ...input } = (req.body ?? {}) as Parameters<typeof proposeIntent>[1] & { conversationId?: unknown; by?: unknown; spec?: unknown }
     try {
-      const outcome = presentIntent(envOf(req), typeof conversationId === 'string' && conversationId ? { conversationId } : {}, input, actor(by))
+      // `spec`: an existing card taken up as the Intent of this conversation.
+      const outcome = presentIntent(envOf(req), { ...(typeof conversationId === 'string' && conversationId ? { conversationId } : {}), ...(Number.isSafeInteger(spec) ? { id: spec as number } : {}) }, input, actor(by))
       const { broadcast, ticketWatcher, project } = ctx(req)
       const change = outcome.change!
       if (outcome.created) {

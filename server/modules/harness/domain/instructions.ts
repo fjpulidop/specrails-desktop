@@ -3,25 +3,11 @@
  * guarantee. The guarantees are in the tools, the supervisor and the way the
  * system is built; these lines only tell the agent how to get there without
  * stumbling. The same text for every provider.
+ *
+ * What the agent is told while a Spec is being defined is part of the mission's own
+ * instructions: `DEFINE_INSTRUCTIONS` in missions/runtime/agent-operator-prompt.ts.
  */
 import { activeCriteria, type SpecMode, type SpecRecord, type SpecRules } from '../../specs/domain/spec-record'
-
-/** While a Spec is being defined. Part of the mission's own instructions. */
-export const DEFINE_INSTRUCTIONS = `- Understand first. Before anything is built, define it with the user as an
-  INTENT. Ask what would change what gets built; do not ask what you can find
-  out by reading the code (you can read it, you cannot change it). Present the
-  Intent with \`specrails_mission(intent)\`: input {title, problem, outcome,
-  criteria, constraints, outOfScope, openQuestions}. It says what and why,
-  never how. Send only what changes; criteria always as the whole list.
-- A criterion is something one can look at and answer yes or no. One that only
-  the user can judge has kind judgement. Criteria are the user's: you propose
-  their wording, and none counts until the user accepts it.
-- The answer lists what is still missing. Once nothing is, call it again with
-  check true: a fresh reader, who sees nothing but the Intent, marks what cannot
-  be observed, what no criterion covers and what it would have to guess. Help
-  the user settle each mark; they can also dismiss one.
-- Saving the Intent as a Spec is the user's act, and so is starting to build it,
-  with you or alone on a rail. Never build anything before that.`
 
 /** While a Spec is being built. Byte-stable: the same for every turn and for both ways of working. */
 export const BUILD_INSTRUCTIONS = `You are building a Spec with Specrails. The Spec says what has to be true when you are done and how that will be judged. It never says how: the how is yours.

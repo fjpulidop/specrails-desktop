@@ -18,6 +18,7 @@ import { measureBaselineInBackground, startBuild } from './modules/harness/runti
 import { deliver, stop, takeBackDelivery, type DeliverDeps } from './modules/harness/runtime/deliver-service'
 import { reviewSpec, type ReviewDeps, type ReviewerChoice } from './modules/harness/runtime/review-service'
 import { getHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
+import { noteHarnessOutcome, railLog, resetRailState } from './modules/harness/runtime/rail-supervisor'
 import { loadSpec } from './modules/specs/runtime/spec-records'
 import { commitWorktreeAndVerify, defaultGitRunner } from './worktree-manager'
 import { defaultExec, publishDraftPr, pushBranch } from './modules/delivery/runtime/pr-publisher'
@@ -58,8 +59,11 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     const { project } = ctx(req)
     return { projectHome: projectHomeDir(project.slug), ticketStorePath: ticketPath(req), verification: coreVerification, projectChecks: () => readProjectChecks(project) }
   }
-  const fail = (res: Response, error: unknown, what: string): void => {
+  /** The supervisor counts failures of Specrails itself in a row; anything that works clears the count. */
+  const outcome = (req: Request, id: number, failed: boolean): void => { try { noteHarnessOutcome(envOf(req), id, failed) } catch { /* the count is a convenience, never a reason to fail */ } }
+  const fail = (res: Response, error: unknown, what: string, about?: { req: Request; id: number }): void => {
     if (error instanceof SpecNotFoundError) { res.status(404).json({ error: 'spec_not_found' }); return }
+    if (about && !(error instanceof SpecRecordError)) outcome(about.req, about.id, true)
     if (error instanceof HarnessFailure) { res.status(502).json({ error: 'specrails_failure', detail: error.message }); return }
     if (error instanceof SpecRecordError) { res.status(error.code.startsWith('unknown') ? 404 : 409).json({ error: error.code, detail: error.message, ...(error.details ? { details: error.details } : {}) }); return }
     console.error(`[project-router] spec build ${what} error:`, error)
@@ -125,6 +129,8 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
           return { worktreePath: prepared.worktreePath, branch: prepared.branch, baseSha: prepared.baseSha, initialSha: prepared.initialSha, integrationBranch: prepared.integrationBranch, excludes: prepared.overlayExcludes }
         },
       }, conversationId)
+      // A launch, or a relaunch after a stop: the supervisor starts over with this Spec.
+      resetRailState(env, id)
       announce(req, started.change)
       // What the checks say on the unchanged code, measured while the checkout is still fresh.
       if (started.created) void measureBaselineInBackground(env, id, error => console.warn(`[harness] baseline of spec ${id} was not measured:`, error instanceof Error ? error.message : error))
@@ -136,7 +142,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
   router.get('/:projectId/tickets/:id/build/state', async (req: Request, res: Response) => {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
-    try { res.json(await specState(envOf(req), id)) } catch (error) { fail(res, error, 'read') }
+    try { const env = envOf(req); res.json({ ...(await specState(env, id)), supervisor: railLog(env, id) }) } catch (error) { fail(res, error, 'read') }
   })
 
   // POST /:projectId/tickets/:id/build/decisions { text, reason, criteria?, outsideSpec? }
@@ -145,9 +151,9 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     if (id === null) return
     const body = (req.body ?? {}) as { text?: unknown; reason?: unknown; criteria?: unknown; outsideSpec?: unknown }
     try {
-      const outcome = decide(envOf(req), id, { text: text(body.text), reason: text(body.reason), ...(Array.isArray(body.criteria) ? { criteria: body.criteria.map(String) } : {}), ...(body.outsideSpec === true ? { outsideSpec: true } : {}) })
-      announce(req, outcome)
-      res.json({ decision: outcome.decision })
+      const decided = decide(envOf(req), id, { text: text(body.text), reason: text(body.reason), ...(Array.isArray(body.criteria) ? { criteria: body.criteria.map(String) } : {}), ...(body.outsideSpec === true ? { outsideSpec: true } : {}) })
+      announce(req, decided)
+      res.json({ decision: decided.decision })
     } catch (error) { fail(res, error, 'decide') }
   })
 
@@ -158,10 +164,10 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     const body = (req.body ?? {}) as { change?: unknown; criterionId?: unknown; text?: unknown; kind?: unknown; reason?: unknown }
     if (body.change !== 'added' && body.change !== 'changed' && body.change !== 'retired') { res.status(400).json({ error: 'change must be added, changed or retired' }); return }
     try {
-      const outcome = amendByAgent(envOf(req), id, { change: body.change as AmendmentChange, ...(typeof body.criterionId === 'string' ? { criterionId: body.criterionId } : {}), ...(typeof body.text === 'string' ? { text: body.text } : {}),
+      const amended = amendByAgent(envOf(req), id, { change: body.change as AmendmentChange, ...(typeof body.criterionId === 'string' ? { criterionId: body.criterionId } : {}), ...(typeof body.text === 'string' ? { text: body.text } : {}),
         ...(body.kind === 'judgement' || body.kind === 'checkable' ? { kind: body.kind } : {}), reason: text(body.reason) })
-      announce(req, outcome)
-      res.json({ amendment: outcome.amendment, criteria: outcome.record.criteria.filter(criterion => !criterion.retiredBy) })
+      announce(req, amended)
+      res.json({ amendment: amended.amendment, criteria: amended.record.criteria.filter(criterion => !criterion.retiredBy) })
     } catch (error) { fail(res, error, 'amend') }
   })
 
@@ -179,7 +185,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs, lastLine: answer.lastLine }); return }
       announce(req, answer.value.change)
       res.json({ proof: answer.value.change.record.proofs.find(proof => proof.criterionId === input.criterionId), ...(answer.value.result ? { verification: verificationForAgent(answer.value.result) } : {}) })
-    } catch (error) { fail(res, error, 'prove') }
+    } catch (error) { fail(res, error, 'prove', { req, id }) }
   })
 
   // POST /:projectId/tickets/:id/build/verify { only?, waitMs? }: starts a verification, or joins the one running.
@@ -192,32 +198,34 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       const env = envOf(req)
       const answer = await startOrJoin(jobKey(req, id, `verify:${only?.join(',') ?? 'all'}`), job => verify(env, id, only, { signal: job.signal, onProgress: job.progress }), waitOf(body.waitMs))
       if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs, lastLine: answer.lastLine }); return }
+      outcome(req, id, false)
       if (answer.value.change) announce(req, answer.value.change)
       res.json({ verification: verificationForAgent(answer.value.result) })
-    } catch (error) { fail(res, error, 'verify') }
+    } catch (error) { fail(res, error, 'verify', { req, id }) }
   })
 
-  // POST /:projectId/tickets/:id/build/deliver { acceptOpenFindings?, waitMs? }: the gate. Starts a delivery, or joins the one running.
-  // `acceptOpenFindings` is the person's word; the agent's tool never sends it.
+  // POST /:projectId/tickets/:id/build/deliver { byPerson?, acceptOpenFindings?, waitMs? }: the gate. Starts a delivery, or joins the one running.
+  // `byPerson` and `acceptOpenFindings` are the person's word; the agent's tool never sends either.
   router.post('/:projectId/tickets/:id/build/deliver', async (req: Request, res: Response) => {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
-    const body = (req.body ?? {}) as { acceptOpenFindings?: unknown; waitMs?: unknown }
+    const body = (req.body ?? {}) as { acceptOpenFindings?: unknown; byPerson?: unknown; waitMs?: unknown }
     try {
       const env = envOf(req), dependencies = deliverDeps(req, id)
-      const answer = await startOrJoin(jobKey(req, id, 'deliver'), job => deliver(env, id, dependencies, { signal: job.signal, onProgress: job.progress, ...(body.acceptOpenFindings === true ? { acceptOpenFindings: true } : {}) }), waitOf(body.waitMs))
+      const answer = await startOrJoin(jobKey(req, id, 'deliver'), job => deliver(env, id, dependencies, { signal: job.signal, onProgress: job.progress, ...(body.acceptOpenFindings === true ? { acceptOpenFindings: true } : {}), ...(body.byPerson === true ? { byPerson: true } : {}) }), waitOf(body.waitMs))
       if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs, lastLine: answer.lastLine }); return }
-      const outcome = answer.value
-      if (!outcome.delivered) {
+      outcome(req, id, false)
+      const delivery = answer.value
+      if (!delivery.delivered) {
         // What the gate found (a review round, proofs that passed) is already written: show it.
         try { const current = loadSpec(env, id); broadcastRecord(req, current.record.id, summarizeSpec(current.record)) } catch { /* the answer below is what matters */ }
-        res.json({ delivered: false, step: outcome.step, reason: outcome.reason, ...(outcome.refs ? { refs: outcome.refs } : {}), ...(outcome.verification ? { verification: verificationForAgent(outcome.verification) } : {}),
-          ...(outcome.findings ? { findings: outcome.findings } : {}), ...(outcome.forPerson ? { forPerson: true } : {}) })
+        res.json({ delivered: false, step: delivery.step, reason: delivery.reason, ...(delivery.refs ? { refs: delivery.refs } : {}), ...(delivery.verification ? { verification: verificationForAgent(delivery.verification) } : {}),
+          ...(delivery.findings ? { findings: delivery.findings } : {}), ...(delivery.forPerson ? { forPerson: true } : {}) })
         return
       }
-      announce(req, outcome.change)
-      res.json({ delivered: true, pullRequests: outcome.pullRequests, summary: outcome.summary, withOpenFindings: outcome.withOpenFindings, unreviewedChanges: outcome.unreviewedChanges })
-    } catch (error) { fail(res, error, 'deliver') }
+      announce(req, delivery.change)
+      res.json({ delivered: true, pullRequests: delivery.pullRequests, summary: delivery.summary, withOpenFindings: delivery.withOpenFindings, unreviewedChanges: delivery.unreviewedChanges })
+    } catch (error) { fail(res, error, 'deliver', { req, id }) }
   })
 
   // POST /:projectId/tickets/:id/build/stop { reason }: a rail ends without a delivery because it needs what only a person has.

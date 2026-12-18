@@ -33,7 +33,7 @@ export interface DeliverDeps {
   describe?: (checkout: Checkout, prUrl: string, body: string) => Promise<void>
 }
 
-export type DeliverStep = 'amendments' | 'proofs' | 'verification' | 'review' | 'delivery'
+export type DeliverStep = 'amendments' | 'proofs' | 'verification' | 'review' | 'confirmation' | 'delivery'
 export type DeliverOutcome =
   | { delivered: true; change: SpecChange; pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string }>; summary: string; withOpenFindings: boolean; unreviewedChanges: boolean }
   | { delivered: false; step: DeliverStep; reason: string; refs?: string[]; verification?: VerificationResult; findings?: ReviewFinding[]; /** The reviews ran out and the person is present: it is theirs to decide. */ forPerson?: true }
@@ -48,10 +48,12 @@ function factsOf(record: SpecRecord, verification: VerificationResult, flags: { 
 }
 
 /**
- * Asks for the delivery. `acceptOpenFindings` is the person's own word that the work
- * goes out with findings that still block, when the reviews ran out with them present.
+ * Asks for the delivery. `byPerson` says the person asked for it themselves: with them
+ * present, the agent's own request stops once everything passes and waits for their
+ * word before anything is published. `acceptOpenFindings` is the person's word that
+ * the work goes out with findings that still block, when the reviews ran out.
  */
-export async function deliver(env: BuildEnv, id: number, deps: DeliverDeps, options: RunOptions & { acceptOpenFindings?: boolean } = {}): Promise<DeliverOutcome> {
+export async function deliver(env: BuildEnv, id: number, deps: DeliverDeps, options: RunOptions & { acceptOpenFindings?: boolean; byPerson?: boolean } = {}): Promise<DeliverOutcome> {
   let { record } = loadSpec(env, id)
   if (record.state !== 'building' && record.state !== 'delivered' && record.state !== 'stopped') throw new SpecRecordError(record.state === 'intent' ? 'not-saved' : 'invalid-state', record.state === 'intent' ? 'This is still an Intent: it has to be saved as a Spec and built first.' : `The Spec is ${record.state}.`)
   const workspace = readSpecWorkspace(env.projectHome, id)
@@ -93,6 +95,9 @@ export async function deliver(env: BuildEnv, id: number, deps: DeliverDeps, opti
     }
   }
   record = loadSpec(env, id).record
+
+  // With the person present, opening a pull request is theirs to say.
+  if (mode === 'live' && !options.byPerson && !options.acceptOpenFindings) return refused('confirmation', 'Everything passes. The person is here: opening the pull request waits for their word.', { forPerson: true })
 
   // The delivery itself. Specrails commits and pushes; the agent never does.
   options.onProgress?.('Committing and publishing.')

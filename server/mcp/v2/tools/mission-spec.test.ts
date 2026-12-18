@@ -5,6 +5,7 @@ vi.mock('../../tools/types', async (original) => ({ ...(await original<typeof im
 
 import { McpApiError, type McpToolContext } from '../../tools/types'
 import { specAction } from './mission-spec'
+import { missionTools } from './mission'
 
 // `specrails_mission(intent)`: how the agent of a mission presents the Intent it is defining.
 
@@ -145,5 +146,19 @@ describe('specrails_mission: building a Spec', () => {
     expect(route(1)).toEqual(['POST', '/projects/p1/tickets/12/build/stop', { reason: 'The payment API key is missing.' }])
     apiCall.mockResolvedValueOnce(own).mockRejectedValueOnce(new McpApiError('x', 409, { error: 'invalid-state', detail: 'The person is here: ask them instead of stopping.' }))
     await expect(act('stop', { reason: 'x' })).rejects.toThrow(/^Rejected: The person is here/)
+  })
+})
+
+describe('the mission tool', () => {
+  it('offers the harness actions, and no longer the delegated steps', () => {
+    const tool = missionTools()[0]!
+    const actions = (tool.inputSchema.action as unknown as { options: string[] }).options
+    for (const action of ['intent', 'spec', 'decide', 'amend', 'prove', 'verify', 'deliver', 'stop', 'plan']) expect(actions, action).toContain(action)
+    expect(actions.filter(action => action.startsWith('step_'))).toEqual([])
+    // What each refuses is its own rule, not a permission level: the agent of a mission always reaches them.
+    const tier = tool.tier as (args: Record<string, unknown>) => string
+    for (const action of ['intent', 'spec', 'decide', 'prove', 'verify', 'deliver', 'stop']) expect(tier({ action }), action).toBe('read')
+    expect(tool.description).toContain('The Spec is done when deliver says so')
+    expect(tool.description).not.toContain('step_delegate')
   })
 })

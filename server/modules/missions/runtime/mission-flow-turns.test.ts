@@ -212,7 +212,7 @@ describe('Intent turns in missions', () => {
     const sent = () => host.requests.filter((request) => request.method === 'session.send').map((request) => String((request.params.input as { text: string }).text))
     // Mission surface: the turn note and the operator core.
     expect(sent()[0]).toContain(" | App language: Spanish (es); reply in the language of the person's message (this one only when unclear)")
-    expect(String(opens()[0]!.params.systemPrompt)).toContain("- All you write: the user's language;")
+    expect(String(opens()[0]!.params.systemPrompt)).toContain("- All you write, the Intent included: the user's language.")
     // Intent surface: the turn note and the persona.
     flow = flowTurn()
     await manager.sendMessage(conversation.id, 'construye el tablero')
@@ -839,7 +839,7 @@ describe('Intent turns in missions', () => {
       expect(open.systemPrompt).toBe(FLOW_SYSTEM_PROMPT)
     })
 
-    it('policy on (native) enables them in the worktree session and appends the static Intent addendum', async () => {
+    it('policy on (native) enables them in the worktree session and adds nothing to the instructions: the agent uses them as it sees fit', async () => {
       allowSubagents = true
       const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
       flow = flowTurn()
@@ -847,8 +847,9 @@ describe('Intent turns in missions', () => {
       await waitFor(() => doneCount() === 1)
       const open = opens()[0]!.params
       expect(open).toMatchObject({ sessionId: 'flow:f1', cwd: '/wt/f1/ticket-7', policy: { subagents: 'enabled', permissions: 'bypass', subagentRuntime: { mode: 'native' } } })
-      // Persona first, byte-identical; the addendum is separate and static.
-      expect(open.systemPrompt).toBe(`${FLOW_SYSTEM_PROMPT}\n\n${FLOW_SUBAGENTS_ADDENDUM}`)
+      // The instructions alone, byte-identical: nothing tells the agent to orchestrate or to hand work over.
+      expect(open.systemPrompt).toBe(FLOW_SYSTEM_PROMPT)
+      expect(String(open.systemPrompt)).not.toContain(FLOW_SUBAGENTS_ADDENDUM)
       expect(String(open.systemPrompt)).not.toContain('subagent_start')
     })
 
@@ -866,7 +867,8 @@ describe('Intent turns in missions', () => {
       await waitFor(() => doneCount() === 1)
       const open = opens()[0]!.params
       expect(open.policy).toMatchObject({ subagents: 'enabled', subagentRuntime: { mode: 'delegated', driver: 'codex', model: 'gpt-5' } })
-      expect(String(open.systemPrompt)).toContain(FLOW_SUBAGENTS_ADDENDUM)
+      // Only how to ask Specrails for one, since it is Specrails that launches them here.
+      expect(String(open.systemPrompt)).not.toContain(FLOW_SUBAGENTS_ADDENDUM)
       expect(String(open.systemPrompt)).toContain('sub-agents run on codex (gpt-5)')
       // The delegate request names the Intent session only: Core opens the child
       // with the parent session's cwd (the worktree) and permissions.

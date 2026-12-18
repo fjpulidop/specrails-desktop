@@ -81,16 +81,13 @@ export const TOOL_BRIEFS: Record<string, ToolBrief> = {
     },
   },
   specrails_mission: {
-    description: 'First-party mission only. plan(title, steps): your plan, every step each time. acknowledge_updates(revision): after reading mission_user_updates, alone, first. acknowledge_inputs(inputIds): read receipt for queueId messages. subagent_start (ai-spawn) / subagent_wait / subagent_list / subagent_stop: when Specrails launches its sub-agents. Own Intent: step_delegate (ai-spawn) runs a plan step in its own worktree; step_get, step_integrate, step_retry, step_stop.',
+    description: 'First-party mission only. plan(title, steps): your plan, every step each time. acknowledge_updates(revision): after reading mission_user_updates, alone, first. acknowledge_inputs(inputIds): read receipt for queueId messages. subagent_start (ai-spawn) / subagent_wait / subagent_list / subagent_stop: when Specrails launches its sub-agents. Your Spec, all with input: intent (define it), spec (what is left), decide, amend, prove, verify, deliver, stop.',
     fields: {
       steps: 'plan: every step with status',
       description: 'subagent_start: task name shown to the user',
       instructions: 'subagent_start: the self-contained task',
       agentType: 'subagent_start: kind of work',
-      step: 'step_delegate',
-      brief: 'step_delegate: the task',
-      ref: 'step_*: step ref',
-      options: 'step_*: rare fields',
+      input: 'what the action needs: specrails_describe',
       title: 'plan: name',
       contextTurns: 'subagent_start: recent turns to hand over',
       subagentIds: 'subagent_wait/stop: these sub-agents (default all)',

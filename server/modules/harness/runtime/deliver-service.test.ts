@@ -142,6 +142,20 @@ describe('delivering a Spec', () => {
     expect(await deliver(env, live.id, live.d, { acceptOpenFindings: true })).toMatchObject({ delivered: true, withOpenFindings: true })
   })
 
+  it('with the person present, stops once everything passes and waits for their word before anything is published', async () => {
+    const id = building('live')
+    const d = deps()
+    const waiting = await deliver(env, id, d)
+    expect(waiting).toMatchObject({ delivered: false, step: 'confirmation', forPerson: true })
+    expect(d.commit).not.toHaveBeenCalled()
+    expect(reviewMock).toHaveBeenCalledTimes(1)
+    // The person delivers: nothing is verified or reviewed again, it is published.
+    const delivered = await deliver(env, id, d, { byPerson: true })
+    expect(delivered).toMatchObject({ delivered: true })
+    expect(reviewMock).toHaveBeenCalledTimes(1)
+    expect(d.publish).toHaveBeenCalledTimes(1)
+  })
+
   it('takes a commit or a push that cannot be done as a failure of Specrails, and delivers nothing', async () => {
     const id = building()
     await expect(deliver(env, id, deps({ commit: vi.fn(async () => ({ committed: false, clean: false, dirty: ['?? secret.env'], error: 'index audit failed' })) }))).rejects.toThrow(/could not be committed: index audit failed/)

@@ -1,6 +1,16 @@
+import { createBuildTurnContext } from './modules/harness/runtime/build-turns'
+import { createRailPorts, startRailSupervisor } from './modules/harness/runtime/rail-ports'
+import { coreVerification } from './modules/harness/runtime/core-verification'
+import type { BuildEnv } from './modules/harness/runtime/build-service'
+import { readProjectChecks } from './project-router-tickets-build'
+import { summarizeSpec } from './modules/specs/runtime/spec-records'
+import { projectHomeDir } from './install-config-path'
+import { resolveProjectTicketsPath } from './workspace-resolution'
+import { quotaResumeAt } from './modules/provider-quota/runtime/quota-reports'
+import { readPrCiStatus } from './modules/delivery/runtime/pr-ci/pr-ci-status'
+import { defaultExec } from './modules/delivery/runtime/pr-publisher'
 import { setHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
 import { installAppWorktreeProcessReaper, sweepSettledRunWorktrees } from './worktree-process-reaper'
-import { readDelegationSettings } from './modules/delegation'
 import { configureCoreChildRegistry, reapOrphanedCoreChildren } from './util/core-child-process'
 import { createDesktopUsageService } from './modules/subscription-usage/runtime/composition'
 import { createDesktopQuotaStore } from './modules/provider-quota/runtime/composition'
@@ -26,10 +36,9 @@ import { API_VERSION, API_VERSION_HEADER, apiVersionHeader } from './api-version
 import { refreshDetection, getDetectedIdsSync } from './provider-detection'
 import { installProcessFaultHandlers } from './process-fault-handlers'
 import { setDetectedProvidersSupplier } from './provider-selection'
-import { getGlobalAllowSubagents, getGlobalSubagentRuntime, getRoleRouting, getSessionRenewal, setProjectProvidersMirror } from './desktop-db'
+import { getDesktopSetting, getGlobalAllowSubagents, getGlobalSubagentRuntime, getRoleRouting, getSessionRenewal, setProjectProvidersMirror } from './desktop-db'
 import { resolveSessionRenewal } from './shared/session-renewal-settings'
 import { SessionRenewalCoordinator } from './modules/missions/runtime/session-renewal'
-import { openDelegatedSteps } from './project-context-delegation'
 import { getProjectSettings } from './modules/project-settings/adapters/sqlite'
 import { projectEnvFileSecretValues } from './worktree-env-files'
 import { resolveSubagentPolicy } from './modules/agent-sessions'
@@ -61,7 +70,7 @@ import { MissionConnectors } from './modules/missions/runtime/mission-connectors
 import { projectConnectorAllowList } from './modules/missions/runtime/mission-connectors'
 import { agentCwdPath } from './modules/missions/runtime/agent-cwd-manager'
 import { createDenialIngest, ensurePolicyHookScript, markInteractiveRunDirectory, startDenialSpool } from './modules/agent-policy'
-import { createAgentRolesRouter, createSessionRoleResolver, materializeSessionRoles } from './modules/agent-roles'
+import { createAgentRolesRouter, createSessionRoleResolver } from './modules/agent-roles'
 import { UserEnvironmentCarrier, UserEnvironmentDetector, createUserEnvironmentRouter, readUserEnvironmentSetting, writeUserEnvironmentSetting } from './modules/user-environment'
 import { resolveProjectExecution } from './workspace-resolution'
 import { ensureBrowseTool } from './modules/browser/runtime/run-browse-tool'
@@ -71,7 +80,6 @@ import { createFileContinuityStore } from './modules/continuity/adapters/file-st
 import { registerContinuityRoutes } from './modules/continuity/adapters/http'
 import { registerPowerRoutes } from './modules/power/adapters/http'
 import { startPowerManagement, type PowerManagement } from './power-wiring'
-import { createFlowTurnContext, intentOpenQuestions } from './modules/intent/adapters/bindings'
 import { getAgentConversation, getAgentMessage, setAgentConversationRoleRouting, setAgentMessageIntent } from './modules/agents/runtime/agent-store'
 import { createInternalApi } from './internal-api'
 import { promoteAgentProtocolFences } from './modules/missions/runtime/agent-fence-promotion'
@@ -82,7 +90,7 @@ import { createWorkspacePlanRouter } from './modules/workspace-setup/adapters/ht
 import { SessionHostRegistry } from './modules/agent-sessions/runtime/session-host-registry'
 import { createSessionHostsRouter } from './modules/agent-sessions/adapters/http'
 import { CoreHostLauncher } from './modules/agent-sessions/adapters/host-process'
-import { coreSessionsAvailability, flowAvailability } from './modules/agent-sessions/runtime/core-sessions-availability'
+import { coreSessionsAvailability } from './modules/agent-sessions/runtime/core-sessions-availability'
 import { getAdapter, listAdapters } from './providers/registry'
 import { providerEnvAllowlist } from './providers/runtime'
 import { projectAgentSourceEnv } from './project-env'
@@ -994,10 +1002,6 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     projectKey: (projectId) => registry.getProjectRow(projectId)?.slug ?? null,
     revokeCapability: revokeAgentCapability,
     // "Allow sub-agents": the project setting decides; missions without a project use the app setting.
-    scribe: (conversation) => scribeEnabled(conversation.id),
-    // The pre-hand-off: on by default (app setting), for a mission whose project can run delegated steps.
-    preHandOff: (conversation) => readDelegationSettings(registry.desktopDb).preHandOffCheck && !!conversation.pinned_project_id && !!registry.getContext(conversation.pinned_project_id)?.specSync,
-    preHandOffReview: (conversation) => sessionRoles(conversation.id)?.resolved.roles.some((role) => role.id === 'scribe' && role.enabled && role.review === true) === true,
     subagentPolicy: (conversation) => resolveSubagentPolicy({
       surface: 'mission',
       projectAllows: conversation.pinned_project_id ? projectAllowsSubagents(conversation.pinned_project_id) : null,
@@ -1079,36 +1083,53 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       return context ? getProjectSettings(context.db).agentRoles : null
     },
   })
-  /** The living spec is on for the conversation: Specrails keeps the OpenSpec change of its Intent current (the opt-in scribe role). */
-  const scribeEnabled = (conversationId: string): boolean => sessionRoles(conversationId)?.resolved.roles.some((role) => role.id === 'scribe' && role.enabled) === true
-  const preparedIntentTurns = new Map<string, { key: string; at: number }>()
-  const flowTurnContext = createFlowTurnContext({
+  // A conversation that builds a Spec runs its turns in the Spec's own checkout, with the
+  // permissions to write there; until then its agent only reads (server/modules/harness).
+  const harnessEnv = (projectId: string): BuildEnv | null => {
+    const context = registry.getContext(projectId)
+    if (!context) return null
+    return { projectHome: projectHomeDir(context.project.slug), ticketStorePath: resolveProjectTicketsPath({ slug: context.project.slug, path: context.project.path }), verification: coreVerification, projectChecks: () => readProjectChecks(context.project) }
+  }
+  const flowTurnContext = createBuildTurnContext({
     conversationProject: (conversationId) => getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id ?? null,
-    flowServiceFor: (projectId) => registry.getContext(projectId)?.flow ?? null,
-    availability: () => flowAvailability(),
-    // A session handoff names the Intent's open delegated steps: they outlive the session.
-    delegatedSteps: (projectId, flowId) => openDelegatedSteps(registry.getContext(projectId), flowId),
-    // ...and the open questions of its spec nobody answered yet.
-    openQuestions: (projectId, flowId) => intentOpenQuestions(registry.getContext(projectId), flowId),
+    envFor: harnessEnv,
     prepareTurn: ({ conversationId, turn }) => {
-      const roles = sessionRoles(conversationId)
       const dirs = turn.worktrees?.length ? turn.worktrees.map((worktree) => worktree.path) : [turn.cwd]
-      // The person's own setup, every turn (cheap, idempotent): a full overlay pass removes it.
       const providerId = getAgentConversation(registry.desktopDb, conversationId)?.provider
-      if (providerId) for (const dir of dirs) userEnvironmentCarrier.worktree(providerId, dir)
-      const key = JSON.stringify({ dirs, roles: roles?.resolved.roles ?? null })
-      const last = preparedIntentTurns.get(conversationId)
-      if (last && last.key === key && Date.now() - last.at < 60_000) return
       for (const dir of dirs) {
-        const result = materializeSessionRoles({ dir, support: roles?.support ?? null, resolved: roles?.resolved ?? null, handoff: dir === turn.cwd })
-        if (result.warnings.length) console.warn(`[agent-roles] ${dir}: ${result.warnings.join('; ')}`)
-        // Intent sessions are interactive: the policy hook steers busy-waiting there (agent-facing only).
+        // The person's own setup, every turn (cheap, idempotent).
+        if (providerId) userEnvironmentCarrier.worktree(providerId, dir)
+        // A build is interactive work: the policy hook steers busy-waiting there.
         markInteractiveRunDirectory(dir, true)
       }
-      preparedIntentTurns.set(conversationId, { key, at: Date.now() })
     },
   })
   agentChatManager.setFlowTurnContext(flowTurnContext)
+  // The supervisor of the rails: Specs being built with nobody present. It keeps their agents
+  // going and makes the rules of each Spec hold. A restart loses nothing: its next pass carries on.
+  const railTotals = registry.desktopDb.prepare('SELECT COUNT(*) AS turns, COALESCE(SUM(duration_ms), 0) AS worked, SUM(total_cost_usd) AS spent FROM agent_invocations WHERE conversation_id = ? AND started_at >= ? AND finished_at IS NOT NULL')
+  startRailSupervisor(createRailPorts({
+    projects: () => registry.listContexts().flatMap((context) => { const env = harnessEnv(context.project.id); return env ? [{ projectId: context.project.id, path: context.project.path, env }] : [] }),
+    conversationProvider: (conversationId) => getAgentConversation(registry.desktopDb, conversationId)?.provider ?? null,
+    totals: (conversationId, since) => {
+      const row = railTotals.get(conversationId, since) as { turns: number; worked: number; spent: number | null }
+      return { turns: row.turns, workedMs: row.worked, spentUsd: row.spent }
+    },
+    busy: (conversationId) => agentChatManager.isBusy(conversationId),
+    networkWaiting: (conversationId) => agentChatManager.networkWait(conversationId) !== null,
+    quotaResumeAt,
+    startTurn: (conversationId, text, key) => { void agentChatManager.startAutomaticTurn(conversationId, text, { turnKey: key, label: 'Specrails' }).catch(logRejection('rail supervisor turn')) },
+    abort: (conversationId) => { agentChatManager.abort(conversationId) },
+    readCi: async (cwd, prUrl) => { const status = await readPrCiStatus(defaultExec, cwd, prUrl); return { state: status.state, failing: status.failing, headSha: status.headSha } },
+    capacity: () => { const value = Number(getDesktopSetting(registry.desktopDb, 'harness_rail_capacity')); return Number.isInteger(value) && value > 0 ? value : 2 },
+    changed: (projectId, change) => {
+      const context = registry.getContext(projectId)
+      if (!context) return
+      const timestamp = new Date().toISOString()
+      if (change.cardChanged) broadcast({ type: 'ticket_updated', ticket: change.ticket, projectId, timestamp } as unknown as WsMessage)
+      broadcast({ type: 'spec_record_updated', projectId, ticketId: change.record.id, summary: summarizeSpec(change.record), timestamp } as unknown as WsMessage)
+    },
+  }))
   // Automatic session renewal at plan-step boundaries: an Intent session past its context
   // threshold continues in a fresh session (same worktree and branch) from a handoff. Plain
   // missions stay off. App value `sessionRenewal`, a project's override over it.

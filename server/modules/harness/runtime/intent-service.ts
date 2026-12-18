@@ -59,7 +59,9 @@ export function presentIntent(env: SpecRecordsEnv, target: { id?: number; conver
       created = true
     }
   }
-  const change = changeSpec(env, id, (record, at) => proposeIntent(record, input, by, at))
+  // A card that already existed becomes the Intent of the conversation that takes it up.
+  const owner = target.conversationId
+  const change = changeSpec(env, id, (record, at) => { const proposed = proposeIntent(record, input, by, at); return owner && !proposed.conversationId ? { ...proposed, conversationId: owner } : proposed })
   return { ...standing(change.record, { change }), created }
 }
 

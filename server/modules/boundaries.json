@@ -1318,6 +1318,7 @@
       "runtime/pr-ci/pr-ci-handlers.ts",
       "runtime/pr-ci/pr-ci-on-demand.ts",
       "runtime/pr-ci/pr-ci-projection.ts",
+      "runtime/pr-ci/pr-ci-status.ts",
       "runtime/pr-ci/pr-ci-target.ts",
       "runtime/pr-merge-watch.ts",
       "runtime/pr-naming.ts",
@@ -3050,12 +3051,15 @@
     "publicEntries": [
       "domain/verification.ts",
       "runtime/build-service.ts",
+      "runtime/build-turns.ts",
       "runtime/core-verification.ts",
       "runtime/deliver-service.ts",
       "runtime/harness-failure.ts",
       "runtime/harness-hosts.ts",
       "runtime/intent-service.ts",
       "runtime/pure-model.ts",
+      "runtime/rail-ports.ts",
+      "runtime/rail-supervisor.ts",
       "runtime/review-service.ts",
       "runtime/running-jobs.ts",
       "runtime/start-build.ts"
@@ -3148,6 +3152,12 @@
         "../../accounting/runtime/result-event",
         "readline",
         "tree-kill"
+      ],
+      "runtime/rail-ports.ts": [
+        "../../specs/runtime/spec-records",
+        "../domain/supervisor",
+        "./build-service",
+        "./rail-supervisor"
       ],
       "runtime/rail-supervisor.ts": [
         "../../specs/domain/spec-record",
@@ -4303,7 +4313,6 @@
         "../../agent-sessions/runtime/session-host-registry",
         "../../agents/runtime/agent-store",
         "../../audit",
-        "./agent-flow-prompt",
         "./agent-session-store",
         "./core-session-runner",
         "./flow-turn-context",

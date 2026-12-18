@@ -44,17 +44,15 @@ describe('operator core — non-negotiable rules stay always loaded', () => {
     'addenda over description edits': ['Never rewrite an existing spec', 'spec addendum'],
     'setup and core updates': ['setup is quick-only', 'never suggest a CLI command to update Core', '`specrails_system(updates)` check then apply'],
     'support first': ['Support first', '`specrails_system(triage)` first', 'never become specs unless the user pivots to product work', 'app-global specrails-core framework', 'not a core health signal', 'must not trigger `specrails_projects(provision)`'],
-    'intent gate': ['ONE fenced `intent-draft` JSON block', 'readings{restated, alternative, discriminator}', 'never how', 'genuinely DIFFERENT reading', 'The question ends the turn', 'A draft spec (`specrails_specs(create)`) is refused until an intent has been answered', 'one intent authorises ONE spec', 'never work around it', 'Only the USER waives the intent step, by sending #noframe', '#frame', 'never skip it because you feel certain', 'equal weight', 'never start an Intent session yourself'],
-    'spec drafts and persistence': ['ground it in the real codebase FIRST', 'ONE fenced `spec-draft` JSON block', 'title, description, labels, priority, acceptanceCriteria', 'Create on the card', 'Only if asked to save it in chat', "`specrails_specs(create, mode:'draft')` with `options.contractRefine:true`", 'is added by default; never ask about it', 'pass false only if requested', 'intent-draft: the App language; spec content: English'],
-    'decision guide': ['## Decision guide', 'diagnosis first, never a restart', '`Intent: offerable`', 'an addendum plus a normal launch', 'offer SMASH', 'offer a loop'],
+    'intent gate': ['`specrails_mission(intent)`', 'never how', 'none counts until the user accepts it', 'check true', "Saving the Intent as a Spec is the user's act", 'Never build anything before that', 'these lines win'],
+    'decision guide': ['## Decision guide', 'diagnosis first, never a restart', 'define it with the user as an Intent', 'input.spec = its id', 'split it into several Specs'],
     'reporting': ['Be concise', 'understanding the request comes before dispatch', 'Announce cost before spending; announce risk before destroying', 'short paragraphs separated by blank lines', '"Rail N" for index N-1', 'prefix the cost with `~`', 'unavailable when Kimi reports none', 'offer the diagnostic export'],
     'options chips protocol': ['```options', 'JSON array of the choice labels (2-6 short strings', 'Never emit this block when you are not asking the user to choose'],
     'rail launch cards (flag on)': ['do not call specrails_runs launch', 'fenced rail-launch JSON block per rail', 'never propose a rail whose availability is not free', '[Specrails run-failure briefing', 'never resume, recover, relaunch or discard in that turn', 'six-line limit does not apply to subsequent user troubleshooting'],
-    'explore or delegate': ['never emit a flow-offer block for a new idea', 'never recommend, rank or favour either', 'ticketId = that spec id', 'never insist after a no'],
+    'building': ['## Building', 'You never start a build yourself', 'until one starts you only read'],
   }
   for (const [rule, phrases] of Object.entries(rules)) {
-    const requirement = rule === 'spec drafts and persistence' ? '[spec:agent-spec-framing/direct-the-operator-to-card-creation] ' : ''
-    it(`${requirement}keeps: ${rule}`, () => {
+    it(`keeps: ${rule}`, () => {
       for (const phrase of phrases) expect(coreHas(phrase), phrase).toBe(true)
     })
   }
@@ -76,7 +74,6 @@ describe('operator core — non-negotiable rules stay always loaded', () => {
 
   it('[spec:agent-spec-framing/direct-the-operator-to-card-creation] carries agreed repository IDs into every embedded draft snapshot', () => {
     const instruction = 'Include the agreed `repositoryIds` in every draft snapshot, including revisions.'
-    expect(coreHas(instruction)).toBe(true)
     const protocol = topic('specs-and-drafts').split('**Embedded mission live draft card (exact protocol).**')[1]
       ?.split('**Spec content contract')[0] ?? ''
     expect(flat(protocol)).toContain(flat(instruction))
@@ -488,10 +485,10 @@ describe('the person\'s instructions and workspace plans', () => {
 
   it('[spec:project-agent-instructions/project-instructions-replace-app-wide-ones] leaves the prompt byte-identical without instructions', () => {
     process.env.SPECRAILS_MISSION_RAIL_CARDS = '0'
-    // Unadorned operator prompt after the move to the v2 tools (rail cards off).
+    // Unadorned operator prompt after the move to defining Specs as Intents (rail cards off).
     for (const text of ['', '   \n ']) {
       const digest = createHash('sha256').update(buildOperatorSystemPrompt(text)).digest('hex')
-      expect(digest).toBe('326c455210aaa1b05166dceeb87dcbde8d7feedab4b73c5a628ceca0479468e8')
+      expect(digest).toBe('5424b75d2f0fe08fdb97f7b8fc1222c1dde9f5fac3bcee79afeb9d4d28095390')
     }
   })
 

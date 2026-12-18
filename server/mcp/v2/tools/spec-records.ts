@@ -49,7 +49,7 @@ export function specRecordActions(target: Target) {
     state: { area: 'build', open: true, path: () => 'state', method: 'GET', body: () => undefined },
     start: { area: 'build', path: () => 'start', method: 'POST', body: args => ({ mode: optionsOf(args).mode, conversationId: optionsOf(args).conversation }) },
     verify: { area: 'build', path: () => 'verify', method: 'POST', body: args => ({ only: optionsOf(args).only, waitMs: optionsOf(args).waitMs }) },
-    deliver: { area: 'build', path: () => 'deliver', method: 'POST', body: args => ({ ...(optionsOf(args).accept === true ? { acceptOpenFindings: true } : {}), waitMs: optionsOf(args).waitMs }) },
+    deliver: { area: 'build', path: () => 'deliver', method: 'POST', body: args => ({ byPerson: true, ...(optionsOf(args).accept === true ? { acceptOpenFindings: true } : {}), waitMs: optionsOf(args).waitMs }) },
     review: { area: 'build', path: () => 'review', method: 'POST', body: args => ({ waitMs: optionsOf(args).waitMs }) },
     take_back: { area: 'build', path: () => 'take-back', method: 'POST', body: args => ({ reason: optionsOf(args).reason }) },
   }

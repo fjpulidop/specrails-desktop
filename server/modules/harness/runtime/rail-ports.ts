@@ -1,0 +1,79 @@
+/**
+ * The supervisor's eyes and hands in the running app: what it reads from a
+ * conversation and from a pull request, and how it speaks to an agent. Everything
+ * arrives injected, so the supervisor itself knows nothing about the rest of the
+ * server.
+ */
+import type { SpecChange } from '../../specs/runtime/spec-records'
+import type { CiState } from '../domain/supervisor'
+import type { BuildEnv } from './build-service'
+import { superviseRails, type ConversationFacts, type RailPorts } from './rail-supervisor'
+
+export interface ConversationTotals { turns: number; workedMs: number; spentUsd: number | null }
+export interface CiReading { state: 'unknown' | 'closed' | 'conflict' | 'red' | 'pending' | 'none' | 'green'; failing: string[]; headSha: string | null }
+export interface RailPortDeps {
+  projects: () => Array<{ projectId: string; path: string; env: BuildEnv }>
+  /** The provider of a conversation, or null when the conversation is gone. */
+  conversationProvider: (conversationId: string) => string | null
+  /** Finished turns of a conversation since a moment: how many, how long, how much. */
+  totals: (conversationId: string, since: string) => ConversationTotals
+  busy: (conversationId: string) => boolean
+  networkWaiting: (conversationId: string) => boolean
+  /** When a provider that refused for its usage limit takes work again; null when it is not refusing. */
+  quotaResumeAt: (providerId: string) => string | null
+  startTurn: (conversationId: string, text: string, key: string) => void
+  abort: (conversationId: string) => void
+  readCi: (cwd: string, prUrl: string) => Promise<CiReading>
+  capacity: () => number
+  changed: (projectId: string, change: SpecChange) => void
+  now?: () => Date
+}
+
+const CI: Record<CiReading['state'], CiState> = { unknown: 'pending', pending: 'pending', red: 'failing', conflict: 'conflict', green: 'passing', none: 'none', closed: 'none' }
+
+export function createRailPorts(deps: RailPortDeps): RailPorts {
+  const now = deps.now ?? (() => new Date())
+  // A turn that is still running is not in the totals yet: its time counts from when it was first seen running.
+  const liveSince = new Map<string, number>()
+  return {
+    projects: () => deps.projects().map(project => ({ projectId: project.projectId, env: project.env })),
+    conversation(conversationId, since): ConversationFacts | undefined {
+      const provider = deps.conversationProvider(conversationId)
+      if (!provider) return undefined
+      const totals = deps.totals(conversationId, since)
+      const resumeAt = deps.quotaResumeAt(provider)
+      const held = resumeAt && Date.parse(resumeAt) > now().getTime() ? 'quota' as const : deps.networkWaiting(conversationId) ? 'network' as const : 'no' as const
+      const turnLive = deps.busy(conversationId)
+      if (turnLive && !liveSince.has(conversationId)) liveSince.set(conversationId, now().getTime())
+      if (!turnLive) liveSince.delete(conversationId)
+      const running = turnLive ? now().getTime() - liveSince.get(conversationId)! : 0
+      return { turnLive, held, workedMs: totals.workedMs + running, spentUsd: totals.spentUsd, turnsEnded: totals.turns }
+    },
+    say: (conversationId, text, key) => deps.startTurn(conversationId, text, key),
+    // A note for a turn that is running waits its turn behind it: the agent reads it next.
+    note: (conversationId, text) => deps.startTurn(conversationId, text, `rail-note:${conversationId}:${text.length}:${text.slice(0, 24)}`),
+    async interrupt(conversationId) { deps.abort(conversationId) },
+    async ci(projectId, record) {
+      const prUrl = record.delivery?.prUrl
+      const project = deps.projects().find(item => item.projectId === projectId)
+      if (!prUrl || !project) return { state: 'none' }
+      const reading = await deps.readCi(project.path, prUrl)
+      return { state: CI[reading.state], ...(reading.headSha ? { head: reading.headSha } : {}), ...(reading.failing.length ? { detail: `Failing: ${reading.failing.join(', ')}` } : {}) }
+    },
+    capacity: deps.capacity,
+    changed: deps.changed,
+    now,
+  }
+}
+
+/** Runs a pass every `intervalMs`, never two at once. Returns how to stop it. */
+export function startRailSupervisor(ports: RailPorts, intervalMs = 15_000, onError: (error: unknown) => void = error => console.error('[harness] supervisor pass failed:', error)): () => void {
+  let running = false
+  const timer = setInterval(() => {
+    if (running) return
+    running = true
+    superviseRails(ports).catch(onError).finally(() => { running = false })
+  }, intervalMs)
+  if (typeof timer.unref === 'function') timer.unref()
+  return () => clearInterval(timer)
+}

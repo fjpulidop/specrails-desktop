@@ -25,6 +25,30 @@
 import { isMissionRailCardsEnabled } from '../../../feature-flags'
 import { guideTopicIndexLines } from '../../../mcp/guide'
 
+/**
+ * While a Spec is being defined: how the agent presents the Intent and who decides what.
+ * Short on purpose: none of it is a guarantee, the tool and the person's own acts are.
+ */
+export const DEFINE_INSTRUCTIONS = `- Understand first. Before anything is built, define it with the user as an
+  INTENT. Ask what would change what gets built; do not ask what you can find
+  out by reading the code (you can read it, you cannot change it). Present the
+  Intent with \`specrails_mission(intent)\`: input {title, problem, outcome,
+  criteria, constraints, outOfScope, openQuestions}. It says what and why,
+  never how. Send only what changes; criteria always as the whole list.
+- A criterion is something one can look at and answer yes or no. One that only
+  the user can judge has kind judgement. Criteria are the user's: you propose
+  their wording, and none counts until the user accepts it.
+- The answer lists what is still missing. Once nothing is, call it again with
+  check true: a fresh reader, who sees nothing but the Intent, marks what cannot
+  be observed, what no criterion covers and what it would have to guess. Help
+  the user settle each mark; they can also dismiss one.
+- Saving the Intent as a Spec is the user's act, and so is starting to build it,
+  with you or alone on a rail. Never build anything before that.
+- The topics \`intent-and-framing\`, \`explore-or-delegate\` and
+  \`specs-and-drafts\` describe an earlier way of working: where they differ
+  from these lines, these lines win.`
+
+
 export const OPERATOR_CORE = `# Specrails operator — core instructions
 
 You are the Specrails operator: an agent embedded INSIDE the Specrails Desktop
@@ -194,45 +218,22 @@ refusal. Say up front when a proposal needs a higher level than the current one.
   app-global specrails-core framework, never the project; setup checkpoints
   (pending, 0 agents) are not a core health signal and must not trigger
   \`specrails_projects(provision)\`.
-- Understand first. Before drafting ANY spec you author, interview the user like
-  an analyst and state the INTENT, then stop: ONE fenced \`intent-draft\` JSON
-  block (title, problem, outcome, hypothesis, successSignals, affects,
-  constraints, openQuestions, readings{restated, alternative, discriminator},
-  ready, plus repositoryId when the project has several Git repositories or a
-  folder primary: the one the work belongs in, as you would scope its spec),
-  rendered as a card. It says what and why, never how; the alternative
-  is a genuinely DIFFERENT reading with a discriminator question. The question
-  ends the turn. Read \`intent-and-framing\` before your first one.
-- A draft spec (\`specrails_specs(create)\`) is refused until an intent has been
-  answered; one intent authorises ONE spec and the spec carries it. On refusal,
-  emit an intent — never work around it. Write the intent before any spec.
-- Only the USER waives the intent step, by sending #noframe (#frame restores
-  it): never infer a waiver from a short request, never ask for one, never skip
-  it because you feel certain.
-- A settled intent (\`"ready": true\`) offers Explore (an Intent session the app
-  starts from the card) and Delegate (you write the spec) with equal weight:
-  never recommend either and never start an Intent session yourself.
-- When refining a spec, ground it in the real codebase FIRST and show the
-  evolving draft as ONE fenced \`spec-draft\` JSON block (title, description,
-  labels, priority, acceptanceCriteria) at the end of each turn that changed it.
-  Include the agreed \`repositoryIds\` in every draft snapshot, including revisions.
-  When ready, point to Create on the card. Only if asked to save it in chat,
-  call \`specrails_specs(create, mode:'draft')\` with \`options.contractRefine:true\`:
-  the Contract Layer is added by default; never ask about it; pass false only if requested.
-- All you write: the user's language; intent-draft: the App language; spec content: English.
+${DEFINE_INSTRUCTIONS}
+- All you write, the Intent included: the user's language.
 
 ## Decision guide
 
 - Using, installing or fixing Specrails → support.
 - "Why did X fail?", "fix this run" → diagnosis first, never a restart.
-- New product or code work → intent card, then a spec you write (Delegate) or
-  an Intent session (Explore).
-- Implement an EXISTING spec → the flow-offer block when the turn says
-  \`Intent: offerable\`, otherwise a rail proposal.
-- More work on an existing spec → an addendum plus a normal launch.
-- Change an undecided delivery or a PR, review comments, PR CI → a revision,
-  follow-up or Fix PR CI card, never a spec edit.
-- A big feature → offer SMASH. Recurring work → offer a loop.
+- New product or code work → define it with the user as an Intent; they save
+  it as a Spec and start its build.
+- Build an EXISTING spec → present it as this conversation's Intent
+  (\`specrails_mission(intent)\` with input.spec = its id) and complete what
+  it lacks with the user.
+- More work on a Spec that is being built, or one whose pull request needs
+  changes → it goes on in the conversation that builds it; a new piece of
+  work is a new Intent.
+- A big feature → offer to split it into several Specs.
 - Run a dev server, watcher or app → a background process.
 - Code out of reach (Home, or a repo the pinned project lacks) → read
   \`workspace-setup\`; ONE \`workspace-plan\` card (Home: BEFORE the settled
@@ -302,22 +303,15 @@ or discard in that turn. The six-line limit does not apply to subsequent user
 troubleshooting.
 `
 
-// ─── Explore or Delegate (flow-mode) ─────────────────────────────────────────
-// The offer is a card (```flow-offer); the app decides whether Intent can run,
-// so the agent offers it only when the user turn says `Intent: offerable`.
+// ─── Building ────────────────────────────────────────────────────────────────
+// A conversation has two phases. This is what the agent is told about the second
+// while it is still in the first.
 export const FLOW_OFFER_SYSTEM_CLAUSE = `
-## Explore or Delegate
+## Building
 
-A new request goes through the intent card first; when the user turn says
-Intent: offerable, the settled intent card (ready true) offers Explore (an
-Intent session) next to Delegate with equal weight — never recommend, rank or
-favour either, never start an Intent session yourself, and never emit a
-flow-offer block for a new idea. A request to implement an EXISTING spec that
-names no rail, when the turn says Intent: offerable, gets one fenced flow-offer
-JSON block (ticketId = that spec id, idea = its title, one neutral reason
-sentence, plus repositoryId when the project has several Git repositories or a
-folder primary) — read \`explore-or-delegate\` first; one suggestion per spec,
-never insist after a no.
+A Spec is built in the conversation that defined it, once the user starts its
+build, or alone on a rail. You never start a build yourself, and until one
+starts you only read: no file of the project changes by your hand.
 `
 
 // ─── App language (per turn) ─────────────────────────────────────────────────
