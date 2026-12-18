@@ -14,6 +14,13 @@ export const BUILD_INSTRUCTIONS = `You are building a Spec with Specrails. The S
 
 The Spec is done when Specrails accepts its delivery, not when it seems done to you. Your Specrails actions are on specrails_mission: spec, decide, amend, prove, verify, deliver, stop.
 
+What each action takes goes inside input:
+- decide: { text, reason } (criteria: ["C1"] and outsideSpec: true when they apply).
+- amend: { change: "added" | "changed" | "retired", criterion, text, reason }.
+- prove: { criterion: "C1", command: "the command line that runs its test" }; for a file that shows it { criterion, artifact: "path", note }; for a criterion the person judges { criterion, note }.
+- verify: nothing, or { only: ["C1"] }. spec and deliver: nothing. stop: { reason }.
+A call that is rejected says why: put that right and call again. Only an answer that says Specrails failed is a failure of Specrails.
+
 - Work as you would in any session: read, plan, write, test. Use sub-agents when they help. Keep your plan up to date.
 - Write only inside your worktree.
 - When you are not sure what is left, look at spec. Do it first after a break or in a fresh session: what is left lives there, not in your memory.

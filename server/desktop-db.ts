@@ -1432,8 +1432,10 @@ export type AgentInvocationStatus = 'success' | 'failed' | 'aborted'
  *  `side-question` = an "Ask about this" side question about a mission selection (counted under Missions);
  *  `session-summary` = the summary written when a mission starts a fresh provider session (counted under Missions);
  *  `mission-title` = the short AI call that names a new mission (counted under Missions; not a turn, so cost
- *  attribution and per-turn forecasts leave it out). Older ledgers recorded it as `agent-chat`. */
-export type AgentInvocationSurface = 'agent-chat' | 'flow' | 'side-question' | 'session-summary' | 'mission-title'
+ *  attribution and per-turn forecasts leave it out). Older ledgers recorded it as `agent-chat`.
+ *  `spec-reader` and `spec-review` = the models Specrails calls for a Spec (the fresh reader of its Intent, the
+ *  reviewer of its work), under the Spec's conversation when it has one; not turns either. */
+export type AgentInvocationSurface = 'agent-chat' | 'flow' | 'side-question' | 'session-summary' | 'mission-title' | 'spec-reader' | 'spec-review'
 
 /** One agent-chat turn's billable accounting. App-global — `project_id` is the
  *  pinned project id when the turn ran project-scoped, else NULL (Home). Cost is
@@ -1441,7 +1443,8 @@ export type AgentInvocationSurface = 'agent-chat' | 'flow' | 'side-question' | '
  *  `total_cost_usd_estimated` flags which. */
 export interface AgentInvocationInput {
   id: string
-  conversation_id: string
+  /** Null: a Spec defined without a mission. */
+  conversation_id: string | null
   project_id?: string | null
   provider: string
   /** Default `agent-chat`. */

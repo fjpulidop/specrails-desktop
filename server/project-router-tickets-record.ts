@@ -4,6 +4,7 @@
 // through its own tools, which never expose the rules.
 
 import type { Request, Response } from 'express'
+import { specModelCallRecorder } from './spec-model-calls'
 import type { Ticket } from './modules/specs/runtime/ticket-store'
 import { SpecRecordError, acceptCriteria, amend, decideAmendment, dismissMark, proposeIntent, recordDecision, setRule, type SpecRecord } from './modules/specs/domain/spec-record'
 import { SpecNotFoundError, changeSpec, loadSpec, specRules, summarizeSpec, type SpecRecordsEnv } from './modules/specs/runtime/spec-records'
@@ -20,7 +21,7 @@ import type { ProjectRoutesDeps } from './project-router-helpers'
 
 export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
   const { router, ctx, ticketPath, registry } = deps
-  const envOf = (req: Request): SpecRecordsEnv => ({ projectHome: projectHomeDir(ctx(req).project.slug), ticketStorePath: ticketPath(req) })
+  const envOf = (req: Request): SpecRecordsEnv => ({ projectHome: projectHomeDir(ctx(req).project.slug), ticketStorePath: ticketPath(req), noteModelCall: specModelCallRecorder(registry.desktopDb, ctx(req).project.id) })
   const fail = (res: Response, error: unknown, what: string): void => {
     if (error instanceof SpecNotFoundError) { res.status(404).json({ error: 'spec_not_found' }); return }
     if (error instanceof HarnessFailure) { res.status(502).json({ error: 'specrails_failure', detail: error.message }); return }

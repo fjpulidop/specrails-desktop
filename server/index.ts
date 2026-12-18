@@ -4,6 +4,7 @@ import { coreVerification } from './modules/harness/runtime/core-verification'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { readProjectChecks } from './project-router-tickets-build'
 import { summarizeSpec } from './modules/specs/runtime/spec-records'
+import { specModelCallRecorder } from './spec-model-calls'
 import { projectHomeDir } from './install-config-path'
 import { resolveProjectTicketsPath } from './workspace-resolution'
 import { quotaResumeAt } from './modules/provider-quota/runtime/quota-reports'
@@ -1088,7 +1089,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   const harnessEnv = (projectId: string): BuildEnv | null => {
     const context = registry.getContext(projectId)
     if (!context) return null
-    return { projectHome: projectHomeDir(context.project.slug), ticketStorePath: resolveProjectTicketsPath({ slug: context.project.slug, path: context.project.path }), verification: coreVerification, projectChecks: () => readProjectChecks(context.project) }
+    return { projectHome: projectHomeDir(context.project.slug), ticketStorePath: resolveProjectTicketsPath({ slug: context.project.slug, path: context.project.path }), verification: coreVerification, projectChecks: () => readProjectChecks(context.project), noteModelCall: specModelCallRecorder(registry.desktopDb, context.project.id) }
   }
   const flowTurnContext = createBuildTurnContext({
     conversationProject: (conversationId) => getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id ?? null,
@@ -1107,7 +1108,8 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   agentChatManager.setFlowTurnContext(flowTurnContext)
   // The supervisor of the rails: Specs being built with nobody present. It keeps their agents
   // going and makes the rules of each Spec hold. A restart loses nothing: its next pass carries on.
-  const railTotals = registry.desktopDb.prepare('SELECT COUNT(*) AS turns, COALESCE(SUM(duration_ms), 0) AS worked, SUM(total_cost_usd) AS spent FROM agent_invocations WHERE conversation_id = ? AND started_at >= ? AND finished_at IS NOT NULL')
+  // Turns and time worked are the agent's own; the spend also counts what Specrails called for the Spec (its reviewer).
+  const railTotals = registry.desktopDb.prepare("SELECT COALESCE(SUM(CASE WHEN surface IN ('agent-chat', 'flow') THEN 1 ELSE 0 END), 0) AS turns, COALESCE(SUM(CASE WHEN surface IN ('agent-chat', 'flow') THEN duration_ms ELSE 0 END), 0) AS worked, SUM(total_cost_usd) AS spent FROM agent_invocations WHERE conversation_id = ? AND started_at >= ? AND finished_at IS NOT NULL")
   startRailSupervisor(createRailPorts({
     projects: () => registry.listContexts().flatMap((context) => { const env = harnessEnv(context.project.id); return env ? [{ projectId: context.project.id, path: context.project.path, env }] : [] }),
     conversationProvider: (conversationId) => getAgentConversation(registry.desktopDb, conversationId)?.provider ?? null,

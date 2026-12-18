@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest'
+import { initDesktopDb } from './desktop-db'
+import { specModelCallRecorder } from './spec-model-calls'
+
+const call = { specId: 7, provider: 'codex', model: 'm-1', startedAt: '2026-12-19T10:00:00.000Z', durationMs: 12_400, tokensIn: 1000, tokensOut: 50, tokensCacheRead: 800, costUsd: 0.02, costEstimated: true }
+
+describe('the accounts of the models Specrails calls for a Spec', () => {
+  it('keeps each call as a row of its own kind under the Spec\'s conversation, and never as a turn', () => {
+    const db = initDesktopDb(':memory:')
+    const note = specModelCallRecorder(db, 'p1')
+    note({ ...call, kind: 'reader', conversationId: 'conv-1', ok: true })
+    note({ ...call, kind: 'reviewer', conversationId: 'conv-1', costUsd: 0.4, costEstimated: false, ok: false })
+    // A Spec defined without a mission has no conversation to sit under.
+    note({ ...call, kind: 'reader', ok: true })
+    const rows = db.prepare('SELECT conversation_id, project_id, provider, surface, model, status, started_at, finished_at, duration_ms, tokens_in, tokens_cache_read, total_cost_usd, total_cost_usd_estimated, origin FROM agent_invocations ORDER BY rowid').all()
+    expect(rows).toEqual([
+      { conversation_id: 'conv-1', project_id: 'p1', provider: 'codex', surface: 'spec-reader', model: 'm-1', status: 'success', started_at: '2026-12-19T10:00:00.000Z', finished_at: '2026-12-19T10:00:12.400Z', duration_ms: 12400, tokens_in: 1000, tokens_cache_read: 800, total_cost_usd: 0.02, total_cost_usd_estimated: 1, origin: 'system' },
+      { conversation_id: 'conv-1', project_id: 'p1', provider: 'codex', surface: 'spec-review', model: 'm-1', status: 'failed', started_at: '2026-12-19T10:00:00.000Z', finished_at: '2026-12-19T10:00:12.400Z', duration_ms: 12400, tokens_in: 1000, tokens_cache_read: 800, total_cost_usd: 0.4, total_cost_usd_estimated: 0, origin: 'system' },
+      expect.objectContaining({ conversation_id: null, surface: 'spec-reader' }),
+    ])
+    // What a rail spent counts them; its turns and its time worked are the agent's own.
+    db.prepare("INSERT INTO agent_invocations (id, conversation_id, provider, surface, status, started_at, finished_at, duration_ms, total_cost_usd) VALUES ('t1', 'conv-1', 'codex', 'flow', 'success', '2026-12-19T10:01:00.000Z', '2026-12-19T10:06:00.000Z', 300000, 0.5)").run()
+    const totals = db.prepare("SELECT COALESCE(SUM(CASE WHEN surface IN ('agent-chat', 'flow') THEN 1 ELSE 0 END), 0) AS turns, COALESCE(SUM(CASE WHEN surface IN ('agent-chat', 'flow') THEN duration_ms ELSE 0 END), 0) AS worked, SUM(total_cost_usd) AS spent FROM agent_invocations WHERE conversation_id = ? AND started_at >= ? AND finished_at IS NOT NULL").get('conv-1', '2026-12-19T00:00:00.000Z') as { turns: number; worked: number; spent: number }
+    expect(totals.turns).toBe(1)
+    expect(totals.worked).toBe(300000)
+    expect(totals.spent).toBeCloseTo(0.92)
+  })
+})

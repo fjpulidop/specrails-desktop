@@ -3,7 +3,7 @@ import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SpecRecordError } from '../../specs/domain/spec-record'
-import { changeSpec, loadSpec, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
+import { type SpecModelCall, changeSpec, loadSpec, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { acceptCriteria, dismissMark, proposeIntent } from '../../specs/domain/spec-record'
 import { readStore } from '../../specs/runtime/ticket-store'
 import { HarnessFailure, checkIntent, presentIntent, saveIntent, type ReaderDeps } from './intent-service'
@@ -92,6 +92,20 @@ describe('defining a Spec', () => {
     expect(failure).toBeInstanceOf(HarnessFailure)
     expect(String(failure.message)).toMatch(/could not be read/)
     // Nothing was recorded as read: the next check asks again.
+    answers = ['{"marks":[]}']
+    expect((await checkIntent(env, record.id, deps())).read).toBe(true)
+  })
+
+  it('tells the accounts of every call the reader made, the ones that did not answer as asked included', async () => {
+    const calls: SpecModelCall[] = []
+    env = { ...env, noteModelCall: call => { calls.push(call) } }
+    const { record } = presentIntent(env, { conversationId: 'conv-1' }, INTENT, 'agent')
+    answers = ['Looks good to me!', '{"marks":[]}']
+    expect((await checkIntent(env, record.id, deps())).read).toBe(true)
+    expect(calls.map(call => [call.kind, call.specId, call.conversationId, call.provider, call.costUsd, call.tokensIn, call.ok])).toEqual([['reader', record.id, 'conv-1', 'claude', 0.01, 100, false], ['reader', record.id, 'conv-1', 'claude', 0.01, 100, true]])
+    // Keeping the accounts never stops a reading.
+    env = { ...env, noteModelCall: () => { throw new Error('ledger is locked') } }
+    changeSpec(env, record.id, (current, at) => proposeIntent(current, { outcome: 'The list can be exported as a CSV file.' }, 'person', at))
     answers = ['{"marks":[]}']
     expect((await checkIntent(env, record.id, deps())).read).toBe(true)
   })

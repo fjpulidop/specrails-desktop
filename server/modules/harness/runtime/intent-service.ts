@@ -76,17 +76,25 @@ export async function checkIntent(env: SpecRecordsEnv, id: number, deps: ReaderD
   if (!scope.full && !scope.body && !scope.criteria.length) return standing(record)
   let usage: PureModelUsage | undefined
   let failure: unknown
+  const note = (spent: PureModelUsage, startedAt: string, ok: boolean): void => {
+    try { env.noteModelCall?.({ kind: 'reader', specId: id, ...(record.conversationId ? { conversationId: record.conversationId } : {}), provider: spent.provider, model: spent.model, startedAt, durationMs: spent.durationMs, tokensIn: spent.tokensIn, tokensOut: spent.tokensOut, tokensCacheRead: spent.tokensCacheRead ?? null, tokensCacheCreate: spent.tokensCacheCreate ?? null, costUsd: spent.costUsd, costEstimated: spent.costEstimated, ok }) } catch { /* the accounts never stop a reading */ }
+  }
   for (let attempt = 0; attempt < 2; attempt++) {
+    const startedAt = new Date().toISOString()
     try {
       const answer = await deps.runModel({ label: 'Intent reader', projectId: deps.projectId, project: deps.project, provider: deps.provider, model: deps.model, systemPrompt: READER_SYSTEM_PROMPT, userPrompt: readerUserPrompt(record, scope), ...(deps.signal ? { signal: deps.signal } : {}) })
       const { text, ...spent } = answer
       usage = spent
       const findings = parseReaderAnswer(text, record, scope)
+      note(spent, startedAt, findings !== null && findings !== undefined)
       if (!findings) { failure = new Error('The reader did not answer in the form it was asked for.'); continue }
       // The Intent may have been edited while it was being read: what the reader saw is what gets recorded as seen.
       const change = changeSpec(env, id, (current, at) => current.updatedAt === record.updatedAt ? applyReaderPass(current, findings, hash, at) : current)
       return standing(change.record, { change, read: true, usage })
     } catch (error) {
+      // What a failed call was billed before failing is still spent.
+      const partial = error && typeof error === 'object' ? (error as { partial?: PureModelUsage }).partial : undefined
+      if (partial && typeof partial === 'object' && typeof partial.provider === 'string') note(partial, startedAt, false)
       if (deps.signal?.aborted) throw error
       failure = error
     }

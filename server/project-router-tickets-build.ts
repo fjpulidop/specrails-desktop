@@ -19,6 +19,7 @@ import { deliver, stop, takeBackDelivery, type DeliverDeps } from './modules/har
 import { reviewSpec, type ReviewDeps, type ReviewerChoice } from './modules/harness/runtime/review-service'
 import { getHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
 import { checkoutExclusions } from './modules/harness/runtime/spec-workspace'
+import { specModelCallRecorder } from './spec-model-calls'
 import { noteHarnessOutcome, railLog, resetRailState } from './modules/harness/runtime/rail-supervisor'
 import { loadSpec } from './modules/specs/runtime/spec-records'
 import { commitWorktreeAndVerify, defaultGitRunner } from './worktree-manager'
@@ -58,7 +59,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
   const { router, ctx, ticketPath, registry } = deps
   const envOf = (req: Request): BuildEnv => {
     const { project } = ctx(req)
-    return { projectHome: projectHomeDir(project.slug), ticketStorePath: ticketPath(req), verification: coreVerification, projectChecks: () => readProjectChecks(project) }
+    return { projectHome: projectHomeDir(project.slug), ticketStorePath: ticketPath(req), verification: coreVerification, projectChecks: () => readProjectChecks(project), noteModelCall: specModelCallRecorder(registry.desktopDb, project.id) }
   }
   /** The supervisor counts failures of Specrails itself in a row; anything that works clears the count. */
   const outcome = (req: Request, id: number, failed: boolean): void => { try { noteHarnessOutcome(envOf(req), id, failed) } catch { /* the count is a convenience, never a reason to fail */ } }

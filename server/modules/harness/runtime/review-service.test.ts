@@ -4,7 +4,7 @@ import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { acceptCriteria, applyReaderPass, registerProof, saveSpec, startBuilding } from '../../specs/domain/spec-record'
-import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
+import { changeSpec, loadSpec, type SpecModelCall } from '../../specs/runtime/spec-records'
 import type { ProjectionOp, ProjectionSink, PumpListener } from '../../agent-sessions'
 import type { AgentSessionHost } from './agent-run'
 import type { BuildEnv } from './build-service'
@@ -116,6 +116,16 @@ describe('reviewing a Spec’s work', () => {
     await expect(reviewSpec(env, id, deps())).rejects.toBeInstanceOf(HarnessFailure)
     // A failed review is not a round: nothing was written.
     expect(loadSpec(env, id).record.reviews).toHaveLength(1)
+  })
+
+  it('tells the accounts of every call the reviewer made', async () => {
+    const calls: SpecModelCall[] = []
+    env = { ...env, noteModelCall: call => { calls.push(call) } }
+    const id = building()
+    write('src/export.ts', 'one\n')
+    answers = ['It all looks good to me!', '{"summary":"ok","findings":[]}']
+    await reviewSpec(env, id, deps())
+    expect(calls.map(call => [call.kind, call.specId, call.provider, call.model, call.costUsd, call.ok])).toEqual([['reviewer', id, 'claude', 'opus', 0.1, false], ['reviewer', id, 'claude', 'opus', 0.1, true]])
   })
 
   it('needs a checkout to look at', async () => {

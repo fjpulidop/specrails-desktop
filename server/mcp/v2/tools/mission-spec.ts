@@ -3,10 +3,6 @@ import { McpApiError, apiCall, requireProject, type McpToolContext } from '../..
 import { McpToolError, toolResponse } from '../../tools/envelope'
 
 /**
- * Not registered on the mission tool yet: the catalog an agent is sent every turn is at
- * its size limit. These actions take the place of the delegated-step actions when the
- * conversation moves to the new way of building; until then they are reached only by tests.
- *
  * The harness tools of the first-party `specrails_mission`: what the agent of a
  * mission asks Specrails for while it defines a Spec and while it builds it. Every
  * action acts on the calling mission's own Spec (the conversation comes from the
@@ -15,6 +11,11 @@ import { McpToolError, toolResponse } from '../../tools/envelope'
  * - done;
  * - rejected: something the agent can put right, named exactly;
  * - a failure of Specrails: not the work's fault. Retry once, then say so and stop.
+ *
+ * An agent must never have to fight the form of a call. What it sends is read
+ * generously (a command as a line, as a list or as an object; the repository left
+ * out when the Spec has one), and a rejection for the form says exactly how to
+ * send it, with what was received.
  */
 
 export const SPEC_ACTIONS = ['intent', 'spec', 'decide', 'amend', 'prove', 'verify', 'deliver', 'stop'] as const
@@ -79,6 +80,73 @@ function field(args: Record<string, unknown>): Record<string, unknown> {
   return args.input && typeof args.input === 'object' && !Array.isArray(args.input) ? args.input as Record<string, unknown> : {}
 }
 
+/** How each action is sent: shown whenever a call cannot be read. */
+const HOW: Record<string, string> = {
+  decide: "specrails_mission({ action: 'decide', input: { text: 'what you decided', reason: 'why', criteria: ['C1'] } }) (criteria and outsideSpec: true are optional)",
+  amend: "specrails_mission({ action: 'amend', input: { change: 'changed', criterion: 'C2', text: 'the new wording', reason: 'why' } }) (change: added | changed | retired; added needs text and no criterion; retired needs no text)",
+  prove: "specrails_mission({ action: 'prove', input: { criterion: 'C1', kind: 'test', command: 'the command line that runs that test' } }); for a file that shows it: { criterion, kind: 'evidence', artifact: 'path/to/file', note }; for a criterion the person judges: { criterion, kind: 'note', note: 'where to look and what should be seen' }",
+  stop: "specrails_mission({ action: 'stop', input: { reason: 'what only a person can give, and why nothing else is left to do' } })",
+}
+/** The form of a call could not be read: the agent's to put right, never a failure of Specrails. */
+function badForm(action: string, problem: string, input: Record<string, unknown>): never {
+  const sent = Object.keys(input)
+  throw new McpToolError('invalid_input', `Rejected: ${problem} Send it like this: ${HOW[action]}. ${sent.length ? `You sent input with: ${sent.join(', ')}.` : 'You sent no input: what the action needs goes inside the field input.'} This is about the form of your call, not a failure of Specrails: correct it and call again.`)
+}
+const str = (value: unknown): string => typeof value === 'string' ? value.trim() : ''
+const first = (input: Record<string, unknown>, keys: readonly string[]): string => { for (const key of keys) { const value = str(input[key]); if (value) return value } return '' }
+
+/** A command line as its words: quotes group, a backslash keeps the next character. */
+export function commandWords(line: string): string[] {
+  const words: string[] = []
+  let word = '', quote: string | null = null, open = false
+  for (let index = 0; index < line.length; index++) {
+    const char = line[index]!
+    if (quote) {
+      if (char === quote) quote = null
+      else if (char === '\\' && quote === '"' && index + 1 < line.length && '"\\$`'.includes(line[index + 1]!)) word += line[++index]
+      else word += char
+    } else if (char === '"' || char === "'") { quote = char; open = true }
+    else if (char === '\\' && index + 1 < line.length) { word += line[++index]; open = true }
+    else if (/\s/.test(char)) { if (open || word) { words.push(word); word = ''; open = false } }
+    else { word += char; open = true }
+  }
+  if (open || word) words.push(word)
+  return words
+}
+/** What only a shell gives a line: pipes, sequences, redirections, substitutions, variables. */
+const NEEDS_SHELL = /[|&;<>`]|\$[({A-Za-z_]/
+
+interface Checkout { id: string; name: string }
+/** The command of a proof, however the agent wrote it, as the executable and its arguments in one repository of the Spec. */
+export function proofCommand(given: unknown, input: Record<string, unknown>, repositories: readonly Checkout[]): { repositoryId: string; command: string; args: string[]; cwd?: string } | undefined {
+  if (given === undefined || given === null || given === '') return undefined
+  const object = typeof given === 'object' && !Array.isArray(given) ? given as Record<string, unknown> : {}
+  let words: string[]
+  if (typeof given === 'string') words = NEEDS_SHELL.test(given) ? (process.platform === 'win32' ? ['cmd', '/d', '/s', '/c', given] : ['sh', '-c', given]) : commandWords(given)
+  else if (Array.isArray(given)) words = given.map(item => String(item))
+  else {
+    const head = str(object.command) || str(object.cmd) || str(object.executable)
+    const args = Array.isArray(object.args) ? object.args.map(item => String(item)) : typeof object.args === 'string' ? commandWords(object.args) : []
+    // An executable written with its arguments in one piece.
+    words = args.length || !/\s/.test(head) ? [head, ...args] : NEEDS_SHELL.test(head) ? (process.platform === 'win32' ? ['cmd', '/d', '/s', '/c', head] : ['sh', '-c', head]) : commandWords(head)
+  }
+  words = words.filter((word, index) => index > 0 || word)
+  if (!words.length || !words[0]) badForm('prove', 'The command of the proof is empty.', input)
+  const named = str(object.repositoryId) || str(object.repository) || str(object.repo) || first(input, ['repository', 'repositoryId', 'repo'])
+  let repository: Checkout | undefined
+  if (named) {
+    repository = repositories.find(item => item.id === named) ?? repositories.find(item => item.name.toLowerCase() === named.toLowerCase())
+    if (!repository && repositories.length === 1) repository = repositories[0]
+    if (!repository) badForm('prove', `This Spec has no repository "${named}". Its repositories: ${repositories.map(item => item.name).join(', ')}. Name one of them in input.repository.`, input)
+  } else {
+    repository = repositories[0]
+    if (repositories.length > 1) badForm('prove', `This Spec works in several repositories (${repositories.map(item => item.name).join(', ')}): say in input.repository which one the command runs in.`, input)
+  }
+  if (!repository) throw new McpToolError('provider_unavailable', `This Spec has no checkout to run a proof in. ${SPECRAILS_FAILURE}`)
+  const cwd = str(object.cwd) || str(input.cwd)
+  return { repositoryId: repository.id, command: words[0]!, args: words.slice(1), ...(cwd ? { cwd } : {}) }
+}
+
 /** The Spec the calling mission is building. */
 async function ownSpec(ctx: McpToolContext, base: string, conversationId: string): Promise<number> {
   try {
@@ -132,22 +200,44 @@ export async function specAction(ctx: McpToolContext, args: Record<string, unkno
       try { return stateAnswer(await apiCall(ctx, 'GET', `${build}/state`) as StateBody) } catch (error) { throw new McpToolError('provider_unavailable', `${error instanceof Error ? error.message : String(error)} ${SPECRAILS_FAILURE}`) }
     }
     case 'decide': {
-      const body = await ask(ctx, 'POST', `${build}/decisions`, { text: input.text, reason: input.reason, criteria: input.criteria, outsideSpec: input.outsideSpec }) as { decision: { id: string } }
+      const text = first(input, ['text', 'decision', 'what']), reason = first(input, ['reason', 'why'])
+      if (!text || !reason) badForm('decide', !text ? 'A decision needs its text.' : 'A decision needs its reason.', input)
+      const criteria = Array.isArray(input.criteria) ? input.criteria.map(item => String(item)) : str(input.criteria) ? [str(input.criteria)] : undefined
+      const body = await ask(ctx, 'POST', `${build}/decisions`, { text, reason, ...(criteria ? { criteria } : {}), outsideSpec: input.outsideSpec === true }) as { decision: { id: string } }
       return toolResponse({ decision: body.decision.id }, { summary: `Recorded as ${body.decision.id}.` })
     }
     case 'amend': {
-      const body = await ask(ctx, 'POST', `${build}/amendments`, { change: input.change, criterionId: input.criterion, text: input.text, kind: input.kind, reason: input.reason }) as { amendment: { id: string; state: string; criterionId: string }; criteria: unknown }
+      const change = str(input.change).toLowerCase()
+      if (change !== 'added' && change !== 'changed' && change !== 'retired') badForm('amend', 'An amendment says what it does: added, changed or retired.', input)
+      const reason = first(input, ['reason', 'why'])
+      if (!reason) badForm('amend', 'An amendment needs its reason.', input)
+      const body = await ask(ctx, 'POST', `${build}/amendments`, { change, criterionId: first(input, ['criterion', 'criterionId']) || undefined, text: input.text, kind: input.kind, reason }) as { amendment: { id: string; state: string; criterionId: string }; criteria: unknown }
       const pending = body.amendment.state === 'pending'
       return toolResponse({ amendment: body.amendment.id, state: body.amendment.state, criterion: body.amendment.criterionId, criteria: body.criteria },
         { summary: pending ? `${body.amendment.id} waits for the person's answer; the criteria stand as they were until then. Go on with what does not depend on it.` : `${body.amendment.id} is applied and written in the Spec with its reason.` })
     }
     case 'prove': {
-      const body = await ask(ctx, 'POST', `${build}/proofs`, { criterionId: input.criterion, kind: input.kind, command: input.command, artifact: input.artifact, note: input.note }, { timeoutMs: 120_000 })
+      const criterion = first(input, ['criterion', 'criterionId', 'id'])
+      if (!criterion) badForm('prove', 'A proof says which criterion it proves.', input)
+      const given = input.command ?? input.test ?? input.run
+      const artifact = first(input, ['artifact', 'file', 'path']), note = str(input.note)
+      const stated = str(input.kind).toLowerCase()
+      const kind = stated === 'test' || stated === 'evidence' || stated === 'note' ? stated : given ? 'test' : artifact ? 'evidence' : note ? 'note' : ''
+      if (!kind) badForm('prove', 'A proof is a test (a command that must pass), an evidence (a file that shows it) or a note for the person.', input)
+      let command: ReturnType<typeof proofCommand>
+      if (given !== undefined && given !== null && given !== '') {
+        let state: { workspace?: { repositories?: Checkout[] } }
+        try { state = await apiCall(ctx, 'GET', `${build}/state`) as typeof state } catch (error) { throw new McpToolError('provider_unavailable', `${error instanceof Error ? error.message : String(error)} ${SPECRAILS_FAILURE}`) }
+        command = proofCommand(given, input, state.workspace?.repositories ?? [])
+      }
+      if (kind === 'test' && !command) badForm('prove', 'A test proof needs the command that runs it.', input)
+      const body = await ask(ctx, 'POST', `${build}/proofs`, { criterionId: criterion, kind, ...(command ? { command } : {}), ...(artifact ? { artifact } : {}), ...(note ? { note } : {}) }, { timeoutMs: 120_000 })
       if (body.running === true) return STILL_RUNNING('The proof', body)
-      return toolResponse({ criterion: input.criterion, proof: body.proof, ...(body.verification ? { verification: body.verification } : {}) }, { summary: `${String(input.criterion)} has its proof.` })
+      return toolResponse({ criterion, proof: body.proof, ...(body.verification ? { verification: body.verification } : {}) }, { summary: `${criterion} has its proof.` })
     }
     case 'verify': {
-      const body = await ask(ctx, 'POST', `${build}/verify`, { ...(Array.isArray(input.only) ? { only: input.only } : {}) }, { timeoutMs: 120_000 })
+      const only = Array.isArray(input.only) ? input.only.map(item => String(item)) : str(input.only) ? [str(input.only)] : undefined
+      const body = await ask(ctx, 'POST', `${build}/verify`, { ...(only ? { only } : {}) }, { timeoutMs: 120_000 })
       if (body.running === true) return STILL_RUNNING('The verification', body)
       const verification = body.verification as { status: string; deliverable: boolean; reused?: boolean; scoped?: boolean; counts: Record<string, number>; reason?: string }
       const tail = verification.status === 'passed' ? (verification.scoped ? 'What you asked for passes; a partial run never certifies the whole.' : verification.reused ? 'Nothing changed since it last passed.' : 'It passes on this content.')
@@ -177,7 +267,9 @@ export async function specAction(ctx: McpToolContext, args: Record<string, unkno
         { summary: `Not delivered. Stopped at ${step}: ${String(body.reason)} ${next}` })
     }
     case 'stop': {
-      const body = await ask(ctx, 'POST', `${build}/stop`, { reason: input.reason })
+      const reason = first(input, ['reason', 'why', 'text'])
+      if (!reason) badForm('stop', 'Stopping needs its reason.', input)
+      const body = await ask(ctx, 'POST', `${build}/stop`, { reason })
       return toolResponse({ stopped: true, stop: body.stop }, { summary: 'Stopped, with your reason written in the Spec. The work stays in its checkout for the person to take up. End your turn.' })
     }
   }

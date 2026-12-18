@@ -81,11 +81,16 @@ export async function reviewSpec(env: BuildEnv, id: number, deps: ReviewDeps, op
   const driver = (client.initialize?.drivers ?? []).find((item: DriverDescriptor) => item.id === deps.reviewer.driver)
   let failure: unknown
   for (let attempt = 1; attempt <= 2; attempt++) {
+    const startedAt = new Date()
     try {
       const answer = await runAgentOnce(deps.host, { scope: deps.scope, sessionId: `review:${id}:${round}${attempt > 1 ? `:${attempt}` : ''}`, driver: deps.reviewer.driver, model: deps.reviewer.model, ...(deps.reviewer.effort ? { effort: deps.reviewer.effort } : {}),
         cwd: workspace.repositories[0]!.path, systemPrompt: reviewSystemPrompt(next), prompt: reviewUserPrompt(material), policy: readOnlyPolicy(driver), metadata: { surface: 'review', specId: id, round },
         ...(deps.signal ? { signal: deps.signal } : {}), ...(deps.onOps ? { onOps: deps.onOps } : {}) })
       const parsed = parseReview(answer.text, material)
+      try {
+        env.noteModelCall?.({ kind: 'reviewer', specId: id, ...(record.conversationId ? { conversationId: record.conversationId } : {}), provider: deps.reviewer.driver, model: answer.usage.model ?? deps.reviewer.model, startedAt: startedAt.toISOString(), durationMs: Date.now() - startedAt.getTime(),
+          tokensIn: answer.usage.inputTokens, tokensOut: answer.usage.outputTokens, tokensCacheRead: answer.usage.cacheReadTokens, tokensCacheCreate: answer.usage.cacheWriteTokens, costUsd: answer.usage.costUsd, costEstimated: answer.usage.costEstimated, ok: parsed !== null && parsed !== undefined })
+      } catch { /* the accounts never stop a review */ }
       if (!parsed) { failure = new Error('The reviewer did not answer in the form it was asked for.'); continue }
       const change = changeSpec<ReviewRound>(env, id, (current, at) => { const applied = applyReview(current, { kind: next, candidateHash, summary: parsed.summary, findings: parsed.findings, closed: parsed.closed, reviewer: `${deps.reviewer.driver}/${deps.reviewer.model}` }, at); return { record: applied.record, value: applied.round } })
       fs.writeFileSync(path.join(directory, 'round.json'), JSON.stringify({ round, trees } satisfies RoundFile, null, 2) + '\n', { mode: 0o600 })

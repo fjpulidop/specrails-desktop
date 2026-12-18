@@ -11,7 +11,13 @@ import { mutateStore, readStore, type Ticket } from './ticket-store'
 import { activeCriteria, boardStatus, effectiveRules, intentFromLegacy, mechanicalProblems, newIntent, openFindings, openMarks, pendingAmendments, type SpecRecord, type SpecRules } from '../domain/spec-record'
 import { listSpecRecords, readProjectSpecRules, readSpecRecord, specRecordDir, writeSpecRecord } from './spec-record-store'
 
-export interface SpecRecordsEnv { projectHome: string; ticketStorePath: string; now?: () => string }
+/** A model Specrails itself called for a Spec: the fresh reader of its Intent, or the reviewer of its work. */
+export interface SpecModelCall {
+  kind: 'reader' | 'reviewer'; specId: number; conversationId?: string; provider: string; model: string | null; startedAt: string; durationMs: number
+  tokensIn: number | null; tokensOut: number | null; tokensCacheRead?: number | null; tokensCacheCreate?: number | null; costUsd: number | null; costEstimated: boolean
+  /** It answered in the form it was asked for. A call that did not is still paid for. */ ok: boolean
+}
+export interface SpecRecordsEnv { projectHome: string; ticketStorePath: string; now?: () => string; /** For whoever keeps the accounts: every model Specrails calls for a Spec is told here. Never a reason to fail. */ noteModelCall?: (call: SpecModelCall) => void }
 export class SpecNotFoundError extends Error { constructor(id: number) { super(`Spec ${id} not found`); this.name = 'SpecNotFoundError' } }
 
 const LEGACY_FILE = 'legacy-description.md'
