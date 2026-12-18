@@ -1,9 +1,8 @@
 import type { RuntimeConfig } from './agent-runtime-settings'
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { execFile, execFileSync } from 'node:child_process'
-import { createRequire } from 'node:module'
-import { dirname, join, resolve } from 'node:path'
+import { dirname } from 'node:path'
 import { getCoreRuntimeStatus } from '../../../core-runtime'
 import { resolveCoreNodeRuntime } from '../../../core-node-runtime'
 import { windowsSpawnEnv } from '../../../util/win-spawn'
@@ -90,32 +89,8 @@ function readDefinitionValidation(value: unknown): WorkflowDefinitionValidation 
   return { ok: false, errors: value.errors as Extract<WorkflowDefinitionValidation, { ok: false }>['errors'] }
 }
 
-/** An explicit or bundled installation is authoritative: never silently replace
- * a broken production bundle with a developer's checkout. */
-export function findCoreAgentRuntimeEntry(): string | null {
-  const explicit = process.env.SPECRAILS_CORE_RUNTIME_PATH
-  if (explicit) {
-    const entry = resolve(explicit)
-    return existsSync(entry) ? entry : null
-  }
-  const selected = getCoreRuntimeStatus()
-  if (selected.error) return null
-  if (selected.runtime) {
-    const entry = join(selected.runtime.root, 'dist', 'agent-runtime', 'index.js')
-    if (existsSync(entry)) return entry
-    // Match Desktop's activated Core package, including managed upgrades. A
-    // missing API must never load an older bundle behind an active framework.
-    if (process.env.NODE_ENV === 'production' || ['managed', 'override', 'bundled'].includes(selected.runtime.source)) return null
-  }
-  try {
-    return createRequire(join(process.cwd(), 'package.json')).resolve('specrails-core/agent-runtime')
-  } catch { /* A source checkout can use the sibling Core build. */ }
-  if (process.env.NODE_ENV !== 'production') {
-    const entry = resolve(process.cwd(), '..', 'specrails-core', 'dist', 'agent-runtime', 'index.js')
-    if (existsSync(entry)) return entry
-  }
-  return null
-}
+export { findCoreAgentRuntimeCli, findCoreAgentRuntimeEntry } from '../../../core-runtime-entry'
+import { findCoreAgentRuntimeCli } from '../../../core-runtime-entry'
 
 /** Why Desktop selects no Core package (null when it selects one): what a caller shows when the runtime cannot be loaded. */
 export function coreRuntimeSelectionError(): string | null {
@@ -322,11 +297,4 @@ export function validateRequestedRoleEfforts(runtime: CoreAgentRuntimeModule, co
   if (!runtime.capabilities) throw new Error('Installed Core cannot validate requested role effort')
   const result = validateRoleCapabilities(runtime.capabilities(config), config)
   for (const row of result.roles) if (required.includes(row.role) && row.requestedEffort !== null && (row.effortSupport !== 'supported' || !row.supportedEfforts?.includes(String(row.requestedEffort)))) throw new RoleEffortUnconfirmedError(`${row.role} (${row.tier}): effort '${row.requestedEffort}' is not confirmed for ${row.transport}. Select provider default or a supported effort.`, row.role, String(row.requestedEffort), row.transport)
-}
-
-export function findCoreAgentRuntimeCli(): string | null {
-  const entry = findCoreAgentRuntimeEntry()
-  if (!entry) return null
-  const cli = join(dirname(entry), 'cli.js')
-  return existsSync(cli) ? cli : null
 }

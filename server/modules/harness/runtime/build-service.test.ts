@@ -1,0 +1,181 @@
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
+import { execFileSync } from 'child_process'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SpecRecordError, acceptCriteria, applyReaderPass, saveSpec, startBuilding } from '../../specs/domain/spec-record'
+import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
+import { presentIntent } from './intent-service'
+import { amendByAgent, decide, measureBaseline, prove, specState, verify, type BuildEnv } from './build-service'
+import { coreVerification, type CoreVerification } from './core-verification'
+import { HarnessFailure } from './harness-failure'
+import { readSpecWorkspace, readStoredVerification, writeSpecWorkspace } from './spec-workspace'
+import type { CheckCommand, VerificationRequest, VerificationResult } from '../domain/verification'
+
+let root: string
+let repo: string
+let calls: VerificationRequest[]
+const NOW = '2026-12-18T10:00:00.000Z'
+const INTENT = { title: 'Export customers', problem: 'People copy the list by hand.', outcome: 'The list can be exported.', criteria: [{ text: 'There is an Export button.' }, { text: 'It looks tidy.', kind: 'judgement' as const }] }
+
+function result(over: Partial<VerificationResult> & { checks: VerificationResult['checks'] }): VerificationResult {
+  const failing = over.checks.some(check => check.class === 'new' || check.class === 'environment' || check.class === 'not-run')
+  return { apiVersion: 1, status: failing ? 'failed' : 'passed', deliverable: !failing && !over.scoped, reused: false, scoped: false, candidateHash: 'hash-1', planHash: 'plan', receiptId: 'r', completedAt: NOW,
+    counts: { passed: 0, new: 0, preexisting: 0, flaky: 0, environment: 0, 'not-run': 0 }, summary: 's', fingerprint: 'f', repeats: failing ? 1 : 0, ...over }
+}
+const check = (over: Partial<VerificationResult['checks'][number]>): VerificationResult['checks'][number] => ({ key: 'k', kind: 'check', repositoryId: 'app', command: 'npm', args: ['test'], cwd: '.', class: 'passed', exitCode: 0, durationMs: 1, output: '', ...over })
+
+function env(verification: Partial<CoreVerification> = {}, checks: CheckCommand[] = [{ repositoryId: 'app', command: 'npm', args: ['test'] }]): BuildEnv {
+  return { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks, setup: [] }),
+    verification: { identify: vi.fn(async () => 'hash-1'), baseline: vi.fn(async () => ({ facts: { status: 'green' }, candidateHash: 'hash-0', planHash: 'p', state: { schemaVersion: 1 } })),
+      verify: vi.fn(async (request: VerificationRequest) => { calls.push(request); return { result: result({ checks: [check({})] }), state: { schemaVersion: 1, n: calls.length } } }), ...verification } }
+}
+/** A saved Spec that is being built in `repo`. */
+function building(e: BuildEnv, mode: 'live' | 'alone' = 'alone'): number {
+  const id = presentIntent(e, { conversationId: 'conv-1' }, INTENT, 'agent').record.id
+  changeSpec(e, id, (record, at) => startBuilding(saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), at), mode, at, 'conv-1'))
+  writeSpecWorkspace(e.projectHome, id, { repositories: [{ id: 'app', name: 'App', path: repo, baseSha: 'a'.repeat(40), branch: 'spec/1' }], createdAt: NOW })
+  return id
+}
+
+beforeEach(() => {
+  root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'build-service-')))
+  repo = path.join(root, 'checkout')
+  fs.mkdirSync(repo, { recursive: true })
+  fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
+  calls = []
+})
+afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
+
+describe('building a Spec', () => {
+  it('says what stands between the Spec and a delivery', async () => {
+    const e = env()
+    const id = building(e)
+    const state = await specState(e, id)
+    expect(state).toMatchObject({ candidateHash: 'hash-1', summary: { state: 'building', mode: 'alone' }, rules: { keepTheBar: true }, workspace: { repositories: [{ id: 'app', branch: 'spec/1' }] } })
+    expect(state.gaps.map(gap => gap.kind)).toEqual(['proof', 'verification', 'review'])
+    // A Spec that is not being built has no content to name; an Intent has no gate yet.
+    const idle = presentIntent(e, { conversationId: 'conv-2' }, INTENT, 'agent').record.id
+    expect(await specState(e, idle)).toMatchObject({ gaps: [], summary: { state: 'intent' } })
+    expect((await specState(e, idle)).candidateHash).toBeUndefined()
+  })
+
+  it('writes a decision at the moment it is taken, as the agent’s', () => {
+    const e = env()
+    const id = building(e)
+    expect(decide(e, id, { text: 'Comma as separator.', reason: 'It is the standard.', criteria: ['C1'] }).decision).toMatchObject({ id: 'D1', by: 'agent' })
+    expect(() => decide(e, id, { text: 'x', reason: '' })).toThrow(SpecRecordError)
+    expect(loadSpec(e, id).record.decisions).toHaveLength(1)
+  })
+
+  it('applies the agent’s amendment when it works alone and leaves it for the person when it does not', () => {
+    const e = env()
+    const alone = building(e, 'alone')
+    expect(amendByAgent(e, alone, { change: 'changed', criterionId: 'C1', text: 'There is an Export button in the toolbar.', reason: 'The list has no room.' }).amendment).toMatchObject({ state: 'applied', by: 'agent' })
+    const other = env()
+    other.projectHome = path.join(root, 'home-2'); other.ticketStorePath = path.join(root, 'project', '.specrails', 'other.json')
+    const live = building(other, 'live')
+    expect(amendByAgent(other, live, { change: 'retired', criterionId: 'C2', reason: 'Not needed.' }).amendment).toMatchObject({ state: 'pending' })
+    expect(loadSpec(other, live).record.criteria.every(criterion => !criterion.retiredBy)).toBe(true)
+  })
+
+  it('runs a proof before registering it, and refuses one that does not pass', async () => {
+    const command = { repositoryId: 'app', command: 'npx', args: ['vitest', 'run', 'export.test.ts'] }
+    const e = env({ verify: vi.fn(async (request: VerificationRequest) => { calls.push(request); return { result: result({ scoped: true, checks: [check({ key: 'C1', kind: 'proof', class: calls.length === 1 ? 'new' : 'passed', exitCode: calls.length === 1 ? 1 : 0, output: calls.length === 1 ? 'FAIL export.test.ts' : '' })] }), state: {} } }) })
+    const id = building(e)
+    const refused = await prove(e, id, { criterionId: 'C1', kind: 'test', command }).catch(error => error)
+    expect(refused).toMatchObject({ code: 'proof-mismatch', details: ['FAIL export.test.ts'] })
+    expect(loadSpec(e, id).record.proofs).toEqual([])
+    // Only that proof ran, on the Spec's own checkout, with its state kept outside it.
+    expect(calls[0]).toMatchObject({ only: ['C1'], proofs: [{ ...command, key: 'C1' }], workspace: { id: `spec-${id}`, repositories: [{ id: 'app', path: repo }] } })
+    expect(calls[0]!.workspace.stateRoot.startsWith(e.projectHome)).toBe(true)
+    const proven = await prove(e, id, { criterionId: 'C1', kind: 'test', command })
+    expect(proven.change.record.proofs).toMatchObject([{ criterionId: 'C1', kind: 'test', passedOn: 'hash-1' }])
+    // A scoped run never becomes the standing of the content.
+    expect(readStoredVerification(e.projectHome, id).standing).toBeUndefined()
+  })
+
+  it('refuses a proof for what the record alone can tell, without running anything', async () => {
+    const e = env()
+    const id = building(e)
+    await expect(prove(e, id, { criterionId: 'C9', kind: 'test', command: { repositoryId: 'app', command: 'x', args: [] } })).rejects.toMatchObject({ code: 'unknown-criterion' })
+    await expect(prove(e, id, { criterionId: 'C2', kind: 'test', command: { repositoryId: 'app', command: 'x', args: [] } })).rejects.toMatchObject({ code: 'proof-mismatch' })
+    expect(calls).toEqual([])
+    // What only the person can judge takes a note, and nothing has to run.
+    expect((await prove(e, id, { criterionId: 'C2', kind: 'note', note: 'Open the list: nothing overlaps.' })).change.record.proofs).toMatchObject([{ criterionId: 'C2', kind: 'note' }])
+    expect(calls).toEqual([])
+  })
+
+  it('verifies with the project’s checks and the proofs, keeps Core’s state, and remembers which proofs passed', async () => {
+    const command = { repositoryId: 'app', command: 'node', args: ['proof.js'] }
+    const e = env({ verify: vi.fn(async (request: VerificationRequest) => { calls.push(request); return { state: { n: calls.length }, flakeHistory: { key: { recent: [true] } },
+      result: result({ scoped: request.only !== undefined, candidateHash: 'hash-2', checks: [check({ key: 'C1', kind: 'proof' }), ...(request.only ? [] : [check({ class: 'preexisting', exitCode: 1, detail: 'Fails in exactly the same tests on the unchanged code.' })])] }) } }) })
+    const id = building(e)
+    await measureBaseline(e, id)
+    await prove(e, id, { criterionId: 'C1', kind: 'test', command })
+    const verified = await verify(e, id, undefined)
+    expect(verified.result).toMatchObject({ status: 'passed', deliverable: true })
+    expect(calls.at(-1)).toMatchObject({ checks: [{ repositoryId: 'app', command: 'npm' }], proofs: [{ ...command, key: 'C1' }], baseline: { status: 'green' }, state: { n: 1 }, flakeHistory: { key: { recent: [true] } } })
+    expect(calls.at(-1)!.only).toBeUndefined()
+    expect(verified.change!.record.proofs[0]).toMatchObject({ passedOn: 'hash-2' })
+    expect(readStoredVerification(e.projectHome, id)).toMatchObject({ state: { n: 2 }, standing: { candidateHash: 'hash-2', deliverable: true }, last: { status: 'passed' } })
+    // With the proof registered and the content verified, only the review is left (the person's note for C2 aside).
+    e.verification.identify = vi.fn(async () => 'hash-2')
+    expect((await specState(e, id)).gaps.map(gap => gap.kind)).toEqual(['proof', 'review'])
+  })
+
+  it('cannot verify or prove by running before the Spec has a checkout', async () => {
+    const e = env()
+    const id = building(e)
+    fs.rmSync(path.join(e.projectHome, 'specs', String(id), 'workspace.json'))
+    expect(readSpecWorkspace(e.projectHome, id)).toBeUndefined()
+    await expect(verify(e, id, undefined)).rejects.toMatchObject({ code: 'not-building' })
+    await expect(prove(e, id, { criterionId: 'C1', kind: 'test', command: { repositoryId: 'app', command: 'x', args: [] } })).rejects.toMatchObject({ code: 'not-building' })
+  })
+
+  it('lets a failure of Specrails through as what it is', async () => {
+    const e = env({ verify: vi.fn(async () => { throw new HarnessFailure('The verification ended without a result (exit 1).') }) })
+    const id = building(e)
+    await expect(verify(e, id, undefined)).rejects.toBeInstanceOf(HarnessFailure)
+  })
+})
+
+// The same service against the real Core of this branch, through its command line.
+const core = process.env.SPECRAILS_CORE_SOURCE_DIR
+describe.skipIf(!core || !fs.existsSync(path.join(core ?? '', 'dist', 'agent-runtime', 'cli.js')))('building a Spec, with the real Core', () => {
+  const previous = process.env.SPECRAILS_CORE_RUNTIME_PATH
+  beforeEach(() => { process.env.SPECRAILS_CORE_RUNTIME_PATH = path.join(core!, 'dist', 'agent-runtime', 'index.js') })
+  afterEach(() => { if (previous === undefined) delete process.env.SPECRAILS_CORE_RUNTIME_PATH; else process.env.SPECRAILS_CORE_RUNTIME_PATH = previous })
+
+  it('proves, verifies and tells a failure of the change from one that was already there, leaving the checkout untouched', async () => {
+    const git = (...args: string[]): string => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { encoding: 'utf8' })
+    const files: Record<string, string> = { 'checks/old.js': "console.log(' FAIL  tests/old.test.js > old thing'); process.exit(1)\n", 'checks/value.js': "const ok = require('node:fs').readFileSync('value.txt', 'utf8').trim() === 'good'; if (!ok) console.log(' FAIL  tests/value.test.js > value'); process.exit(ok ? 0 : 1)\n",
+      'tests/old.test.js': '//\n', 'tests/value.test.js': '//\n', 'value.txt': 'good\n' }
+    for (const [file, content] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true }); fs.writeFileSync(path.join(repo, file), content) }
+    execFileSync('git', ['init', '-q', repo]); git('add', '-A'); git('commit', '-q', '-m', 'base')
+    const node = (script: string): CheckCommand => ({ repositoryId: 'app', command: process.execPath, args: [script] })
+    const e: BuildEnv = { ...env({}, [node('checks/old.js')]), verification: coreVerification }
+    const id = building(e)
+    writeSpecWorkspace(e.projectHome, id, { repositories: [{ id: 'app', name: 'App', path: repo, baseSha: git('rev-parse', 'HEAD').trim(), branch: 'spec/1' }], createdAt: NOW })
+    await measureBaseline(e, id)
+    // The change breaks its own proof: refused, with the output that says why.
+    fs.writeFileSync(path.join(repo, 'value.txt'), 'bad\n')
+    const refused = await prove(e, id, { criterionId: 'C1', kind: 'test', command: node('checks/value.js') }).catch(error => error)
+    expect(refused).toMatchObject({ code: 'proof-mismatch' })
+    expect(String(refused.details?.[0])).toContain('tests/value.test.js')
+    fs.writeFileSync(path.join(repo, 'value.txt'), 'good\n')
+    fs.writeFileSync(path.join(repo, 'feature.txt'), 'the change\n')
+    await prove(e, id, { criterionId: 'C1', kind: 'test', command: node('checks/value.js') })
+    const lines: string[] = []
+    const verified = await verify(e, id, undefined, { onProgress: line => lines.push(line) })
+    expect(verified.result).toMatchObject({ status: 'passed', deliverable: true, counts: { passed: 1, preexisting: 1, new: 0 } })
+    expect(verified.result.checks.map(item => [item.kind, item.class])).toEqual([['proof', 'passed'], ['check', 'preexisting']])
+    const state = await specState(e, id)
+    expect(state.candidateHash).toBe(verified.result.candidateHash)
+    expect(state.gaps.map(gap => gap.kind)).toEqual(['proof', 'review'])
+    // Verifying again without changing anything runs nothing.
+    expect((await verify(e, id, undefined)).result.reused).toBe(true)
+    expect(git('status', '--porcelain').trim()).toBe('?? feature.txt')
+    expect(fs.existsSync(path.join(repo, '.specrails'))).toBe(false)
+  }, 120_000)
+})

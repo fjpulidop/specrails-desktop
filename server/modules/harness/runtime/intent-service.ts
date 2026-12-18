@@ -11,11 +11,9 @@ import { applyReaderPass, mechanicalProblems, openMarks, proposeIntent, readerSc
 import { changeSpec, createIntentCard, intentOfConversation, loadSpec, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { READER_SYSTEM_PROMPT, parseReaderAnswer, readerUserPrompt } from '../domain/intent-reader'
 import type { PureModelRunner, PureModelUsage } from './pure-model'
+import { HarnessFailure } from './harness-failure'
 
-/** Specrails itself failed: nothing the work or its author did. Retried once before it is raised. */
-export class HarnessFailure extends Error {
-  constructor(message: string, readonly cause?: unknown) { super(message); this.name = 'HarnessFailure' }
-}
+export { HarnessFailure } from './harness-failure'
 
 export interface ReaderDeps {
   runModel: PureModelRunner

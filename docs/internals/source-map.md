@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2237 source/build files. Nearby tests are linked where names
+Includes 2243 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1625,6 +1625,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [core-execution.ts](../../server/core-execution.ts) · [test](../../server/core-execution.test.ts)
 - [core-node-runtime.ts](../../server/core-node-runtime.ts) · [test](../../server/core-node-runtime.test.ts)
 - [core-package.ts](../../server/core-package.ts) · [test](../../server/core-package.test.ts)
+- [core-runtime-entry.ts](../../server/core-runtime-entry.ts)
 - [core-runtime.ts](../../server/core-runtime.ts) · [test](../../server/core-runtime.test.ts)
 - [core-update-manager.ts](../../server/core-update-manager.ts) · [test](../../server/core-update-manager.test.ts)
 - [core-update-state.ts](../../server/core-update-state.ts)
@@ -2476,11 +2477,16 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server/modules/harness/domain
 
 - [intent-reader.ts](../../server/modules/harness/domain/intent-reader.ts) · [test](../../server/modules/harness/domain/intent-reader.test.ts)
+- [verification.ts](../../server/modules/harness/domain/verification.ts)
 
 ## server/modules/harness/runtime
 
+- [build-service.ts](../../server/modules/harness/runtime/build-service.ts) · [test](../../server/modules/harness/runtime/build-service.test.ts)
+- [core-verification.ts](../../server/modules/harness/runtime/core-verification.ts)
+- [harness-failure.ts](../../server/modules/harness/runtime/harness-failure.ts)
 - [intent-service.ts](../../server/modules/harness/runtime/intent-service.ts) · [test](../../server/modules/harness/runtime/intent-service.test.ts)
 - [pure-model.ts](../../server/modules/harness/runtime/pure-model.ts)
+- [spec-workspace.ts](../../server/modules/harness/runtime/spec-workspace.ts)
 
 ## server/modules/inbox
 

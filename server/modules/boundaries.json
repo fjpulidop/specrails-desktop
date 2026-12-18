@@ -380,13 +380,13 @@
       "runtime/agent-runtime-loader.ts": [
         "../../../core-node-runtime",
         "../../../core-runtime",
+        "../../../core-runtime-entry",
         "../../../util/win-spawn",
         "./agent-runtime-package",
         "./agent-runtime-settings",
         "node:child_process",
         "node:crypto",
         "node:fs",
-        "node:module",
         "node:path"
       ],
       "runtime/agent-runtime-metrics.ts": [],
@@ -3055,10 +3055,32 @@
       "domain/intent-reader.ts": [
         "../../specs/domain/spec-record"
       ],
+      "domain/verification.ts": [],
+      "runtime/build-service.ts": [
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-record-store",
+        "../../specs/runtime/spec-records",
+        "../domain/verification",
+        "./core-verification",
+        "./harness-failure",
+        "./spec-workspace"
+      ],
+      "runtime/core-verification.ts": [
+        "../../../core-node-runtime",
+        "../../../core-runtime-entry",
+        "../../../util/win-spawn",
+        "../domain/verification",
+        "./harness-failure",
+        "node:child_process",
+        "node:path",
+        "node:readline"
+      ],
+      "runtime/harness-failure.ts": [],
       "runtime/intent-service.ts": [
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-records",
         "../domain/intent-reader",
+        "./harness-failure",
         "./pure-model",
         "crypto"
       ],
@@ -3072,6 +3094,13 @@
         "../../accounting/runtime/result-event",
         "readline",
         "tree-kill"
+      ],
+      "runtime/spec-workspace.ts": [
+        "../../specs/runtime/spec-record-store",
+        "../domain/verification",
+        "crypto",
+        "fs",
+        "path"
       ]
     }
   },

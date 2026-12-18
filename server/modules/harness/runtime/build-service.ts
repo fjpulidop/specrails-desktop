@@ -1,0 +1,125 @@
+/**
+ * Building a Spec: what the agent asks Specrails for while it works.
+ *
+ * - `specState`: the Spec and what stands between it and a delivery. What is left to
+ *   do lives here, not in the agent's memory.
+ * - `decide`, `amendByAgent`: what gets written at the moment it happens.
+ * - `prove`: how a criterion is shown to be met. Specrails runs the proof; one that
+ *   does not pass is not registered.
+ * - `verify`: Specrails runs the project's checks and the proofs on the content as it is.
+ */
+import { SpecRecordError, activeCriteria, amend, deliveryGaps, markProofsPassed, recordDecision, registerProof, type AmendmentChange, type CriterionKind, type DeliveryGap, type ProofCommand, type ProofKind, type SpecAmendment, type SpecDecision, type SpecRecord, type SpecRules } from '../../specs/domain/spec-record'
+import { changeSpec, loadSpec, specRules, summarizeSpec, type SpecChange, type SpecRecordsEnv, type SpecSummary } from '../../specs/runtime/spec-records'
+import { standingOf, type CheckCommand, type VerificationRequest, type VerificationResult, type VerificationStanding } from '../domain/verification'
+import type { CoreVerification } from './core-verification'
+import { HarnessFailure } from './harness-failure'
+import { mergeFlakeHistory, readFlakeHistory, readSpecWorkspace, readStoredVerification, storeVerification, type SpecWorkspace } from './spec-workspace'
+import { specVerificationDir } from '../../specs/runtime/spec-record-store'
+
+export interface BuildEnv extends SpecRecordsEnv {
+  verification: CoreVerification
+  /** The project's own checks and the commands that prepare a fresh checkout. */
+  projectChecks: () => { checks: CheckCommand[]; setup: CheckCommand[] }
+}
+export interface RunOptions { signal?: AbortSignal; onProgress?: (line: string) => void }
+
+export interface SpecState {
+  record: SpecRecord
+  summary: SpecSummary
+  rules: SpecRules
+  workspace?: SpecWorkspace
+  /** The identity of the content now; absent while nothing is being built or it cannot be named. */
+  candidateHash?: string
+  verification?: VerificationStanding
+  gaps: DeliveryGap[]
+}
+
+function requireWorkspace(env: BuildEnv, id: number): SpecWorkspace {
+  const workspace = readSpecWorkspace(env.projectHome, id)
+  if (!workspace) throw new SpecRecordError('not-building', 'This Spec is not being built yet: it has no checkout.')
+  return workspace
+}
+function coreWorkspace(env: BuildEnv, id: number, workspace: SpecWorkspace): VerificationRequest['workspace'] {
+  return { id: `spec-${id}`, stateRoot: specVerificationDir(env.projectHome, id), repositories: workspace.repositories.map(repository => ({ id: repository.id, name: repository.name, path: repository.path, baseSha: repository.baseSha })) }
+}
+function proofCommands(record: SpecRecord): CheckCommand[] {
+  const active = new Set(activeCriteria(record).map(criterion => criterion.id))
+  return record.proofs.filter(proof => proof.command && active.has(proof.criterionId)).map(proof => ({ ...proof.command!, key: proof.criterionId }))
+}
+function request(env: BuildEnv, id: number, record: SpecRecord, workspace: SpecWorkspace, only?: string[]): VerificationRequest {
+  const stored = readStoredVerification(env.projectHome, id)
+  const { checks, setup } = env.projectChecks()
+  return { workspace: coreWorkspace(env, id, workspace), checks, ...(setup.length ? { setup } : {}), proofs: proofCommands(record), ...(only?.length ? { only } : {}),
+    ...(stored.baseline !== undefined ? { baseline: stored.baseline } : {}), ...(stored.state !== undefined ? { state: stored.state } : {}), flakeHistory: readFlakeHistory(env.projectHome) }
+}
+
+/** The Spec, the rules in force and what stands between it and a delivery. */
+export async function specState(env: BuildEnv, id: number, options: RunOptions = {}): Promise<SpecState> {
+  const { record } = loadSpec(env, id)
+  const workspace = readSpecWorkspace(env.projectHome, id)
+  const stored = readStoredVerification(env.projectHome, id)
+  let candidateHash: string | undefined
+  if (workspace) {
+    try { candidateHash = await env.verification.identify(coreWorkspace(env, id, workspace), options) } catch { /* the content cannot be named right now: the gaps say it is not verified */ }
+  }
+  return { record, summary: summarizeSpec(record), rules: specRules(env, record).rules, ...(workspace ? { workspace } : {}), ...(candidateHash ? { candidateHash } : {}), ...(stored.standing ? { verification: stored.standing } : {}),
+    gaps: record.state === 'intent' ? [] : deliveryGaps(record, candidateHash, stored.standing) }
+}
+
+export function decide(env: BuildEnv, id: number, input: { text: string; reason: string; criteria?: string[]; outsideSpec?: boolean }): SpecChange & { decision: SpecDecision } {
+  const change = changeSpec<SpecDecision>(env, id, (record, at) => { const outcome = recordDecision(record, { ...input, by: 'agent' }, at); return { record: outcome.record, value: outcome.decision } })
+  return { ...change, decision: change.value! }
+}
+
+/** With the person present the amendment waits for their answer; alone it applies at once. Either way it is written with its reason. */
+export function amendByAgent(env: BuildEnv, id: number, input: { change: AmendmentChange; criterionId?: string; text?: string; kind?: CriterionKind; reason: string }): SpecChange & { amendment: SpecAmendment } {
+  const change = changeSpec<SpecAmendment>(env, id, (record, at) => { const outcome = amend(record, { ...input, by: 'agent' }, record.mode ?? 'live', at); return { record: outcome.record, value: outcome.amendment } })
+  return { ...change, amendment: change.value! }
+}
+
+async function runVerification(env: BuildEnv, id: number, record: SpecRecord, workspace: SpecWorkspace, only: string[] | undefined, options: RunOptions): Promise<VerificationResult> {
+  const outcome = await env.verification.verify(request(env, id, record, workspace, only), options)
+  mergeFlakeHistory(env.projectHome, outcome.flakeHistory)
+  // A scoped run says nothing about the whole: it never replaces the standing of the content.
+  storeVerification(env.projectHome, id, { state: outcome.state, ...(outcome.result.scoped ? {} : { last: outcome.result, standing: standingOf(outcome.result) }) })
+  return outcome.result
+}
+
+export interface ProofOutcome { change: SpecChange; result?: VerificationResult }
+/**
+ * Registers how a criterion is shown to be met. A proof that runs something is run
+ * first, on the content as it is: one that does not pass is refused and nothing is
+ * registered, so a criterion never carries a proof that never passed.
+ */
+export async function prove(env: BuildEnv, id: number, input: { criterionId: string; kind: ProofKind; command?: ProofCommand; artifact?: string; note?: string }, options: RunOptions = {}): Promise<ProofOutcome> {
+  const { record } = loadSpec(env, id)
+  // Refused for what the record alone can tell, before anything runs.
+  const candidate = registerProof(record, input, new Date().toISOString())
+  if (!input.command) return { change: changeSpec(env, id, (current, at) => registerProof(current, input, at)) }
+  const workspace = requireWorkspace(env, id)
+  const result = await runVerification(env, id, candidate, workspace, [input.criterionId], options)
+  const check = result.checks.find(item => item.kind === 'proof' && item.key === input.criterionId)
+  if (!check) throw new HarnessFailure(`The proof of ${input.criterionId} did not run.`)
+  if (check.class === 'environment') throw new SpecRecordError('proof-mismatch', `The proof of ${input.criterionId} could not run on this machine: ${check.detail ?? 'something it needs is missing'}.`, check.output ? [check.output] : undefined)
+  if (check.class !== 'passed') throw new SpecRecordError('proof-mismatch', `The proof of ${input.criterionId} does not pass${check.detail ? `: ${check.detail}` : '.'}`, check.output ? [check.output] : undefined)
+  return { result, change: changeSpec(env, id, (current, at) => markProofsPassed(registerProof(current, input, at), [input.criterionId], result.candidateHash, at)) }
+}
+
+/** Runs the project's checks and the proofs on the content as it is (or only `only`), and remembers what passed. */
+export async function verify(env: BuildEnv, id: number, only: string[] | undefined, options: RunOptions = {}): Promise<{ result: VerificationResult; change?: SpecChange }> {
+  const { record } = loadSpec(env, id)
+  if (record.state === 'intent') throw new SpecRecordError('not-saved', 'This is still an Intent: it has to be saved as a Spec first.')
+  const workspace = requireWorkspace(env, id)
+  const result = await runVerification(env, id, record, workspace, only, options)
+  const passed = result.checks.filter(check => check.kind === 'proof' && check.class === 'passed').map(check => check.key)
+  return { result, ...(passed.length ? { change: changeSpec(env, id, (current, at) => markProofsPassed(current, passed, result.candidateHash, at)) } : {}) }
+}
+
+/** What the checks say on the unchanged code, measured once when the checkout is fresh, so later failures can be told apart. */
+export async function measureBaseline(env: BuildEnv, id: number, options: RunOptions = {}): Promise<void> {
+  const workspace = requireWorkspace(env, id)
+  const { checks, setup } = env.projectChecks()
+  const stored = readStoredVerification(env.projectHome, id)
+  const outcome = await env.verification.baseline({ workspace: coreWorkspace(env, id, workspace), checks, ...(setup.length ? { setup } : {}), ...(stored.state !== undefined ? { state: stored.state } : {}) }, options)
+  storeVerification(env.projectHome, id, { baseline: outcome.facts, state: outcome.state })
+}
