@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FLOW_SUBAGENTS_ADDENDUM, FLOW_SYSTEM_PROMPT, INTENT_HANDOFF_FILE, buildFlowSystemPrompt } from './agent-flow-prompt'
+import { FLOW_PRE_HAND_OFF_ADDENDUM, FLOW_PRE_HAND_OFF_REVIEW_ADDENDUM, FLOW_SCRIBE_ADDENDUM, FLOW_SUBAGENTS_ADDENDUM, FLOW_SYSTEM_PROMPT, INTENT_HANDOFF_FILE, buildFlowSystemPrompt } from './agent-flow-prompt'
 
 describe('Intent persona prompt', () => {
   it('is static and byte-stable (no per-turn facts, same bytes on every build)', () => {
@@ -146,5 +146,40 @@ describe('intent-mode: ending the Intent', () => {
     expect(prompt).toContain('`Surface: MCP client`')
     expect(prompt).toContain('`specrails_missions` action `intent_hand_off`')
     expect(prompt).toContain('never a button')
+  })
+
+  it('keeps the pre-hand-off and living-spec rules out of the persona and the sub-agent addendum: each rides only the sessions that have it', () => {
+    for (const text of [FLOW_SYSTEM_PROMPT, FLOW_SUBAGENTS_ADDENDUM]) {
+      expect(text).not.toContain('pre-hand-off')
+      expect(text).not.toContain('living spec')
+    }
+    // The pre-hand-off: through the in-app tool; what it reports is fixed here.
+    expect(FLOW_PRE_HAND_OFF_ADDENDUM.startsWith('## Before you call the work ready')).toBe(true)
+    expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('options.role: "preflight"')
+    expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('`specrails_wait`')
+    expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('`step_get`')
+    // Specrails owns the passes in between: the agent never runs one for a step or a part, only at the very end.
+    expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('Specrails checks this work by itself along the way')
+    expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('never put one in your plan for an intermediate step')
+    expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('only once everything the user asked for in this Intent is done')
+    expect(FLOW_PRE_HAND_OFF_ADDENDUM).toContain('`step_stop`')
+    // By default the notes are about the commands only: nothing about a review that does not run.
+    expect(FLOW_PRE_HAND_OFF_ADDENDUM).not.toContain('review')
+    // The review is its own block, added only when it is turned on: bounded, and a weak test is rewritten, never loosened.
+    expect(FLOW_PRE_HAND_OFF_REVIEW_ADDENDUM.startsWith('## The review in the pre-hand-off')).toBe(true)
+    expect(FLOW_PRE_HAND_OFF_REVIEW_ADDENDUM).toContain('not deleted or loosened')
+    expect(FLOW_PRE_HAND_OFF_REVIEW_ADDENDUM).toContain('That review runs twice at most')
+    // The living spec: the session never writes the change; it writes and tags the tests it still needs.
+    expect(FLOW_SCRIBE_ADDENDUM.startsWith('## The living spec')).toBe(true)
+    expect(FLOW_SCRIBE_ADDENDUM).toContain('Never edit those files')
+    expect(FLOW_SCRIBE_ADDENDUM).toContain('spec: <capability>/<requirement-slug>')
+    expect(FLOW_SCRIBE_ADDENDUM).toContain('run the pre-hand-off again')
+    // The bar for a tagged test is stated before the tests are written, not discovered one review at a time.
+    expect(FLOW_SCRIBE_ADDENDUM).toContain('it would fail if that behaviour were removed or ignored')
+    expect(FLOW_SCRIBE_ADDENDUM).toContain('a fake that moves in lockstep with what it checks')
+    for (const text of [FLOW_PRE_HAND_OFF_ADDENDUM, FLOW_SCRIBE_ADDENDUM, FLOW_PRE_HAND_OFF_REVIEW_ADDENDUM]) {
+      expect(text).not.toMatch(/\{\{|\$\{/)
+      expect(text.length).toBeLessThan(2_400)
+    }
   })
 })

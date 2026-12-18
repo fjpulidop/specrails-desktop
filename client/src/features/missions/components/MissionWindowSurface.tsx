@@ -35,7 +35,7 @@ export function MissionWindowSurface() {
   return <div className="flex min-h-0 flex-1 overflow-hidden" data-mission-window>
     <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
       <div className="min-h-0 flex-1"><AgentModeSurface /></div>
-      {FEATURE_TERMINAL_PANEL && project && activeProjectId && <BottomPanel projectId={activeProjectId}
+      {FEATURE_TERMINAL_PANEL && project && activeProjectId && <BottomPanel projectId={activeProjectId} projectName={project.name}
         provider={project.provider} providers={projectProviders(project)} state={panelState}
         viewportHeight={height - 36} statusBarHeight={0} />}
     </div>

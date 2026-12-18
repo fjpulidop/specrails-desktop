@@ -40,6 +40,10 @@ export interface AgentRoleSpec {
   writes: boolean
   /** Tier under `tiered` routing. */
   tieredDefault: 'inherit' | 'balanced' | 'fast'
+  /** Off unless a setting turns it on (default: on). */
+  optIn?: boolean
+  /** Run by Specrails itself, never as a sub-agent of the session: no agent file is written for it. */
+  hostRun?: boolean
   instructions: string
 }
 
@@ -88,6 +92,19 @@ export const AGENT_ROLES: readonly AgentRoleSpec[] = [
       '- Return per command: the exit code, the duration, one to three lines on the result (the first error when it failed) and the path of its full output.',
     ].join('\n'),
   },
+  {
+    // The living spec: Specrails itself keeps the OpenSpec change of an Intent current while the code is
+    // built (a spec sync: Core's own derivation, run apart and integrated back), so the hand-off adopts it
+    // instead of deriving it from the whole diff. On from the start of every Intent; a project or a mission can turn it off. The role is
+    // the switch and the engine choice; it is never a sub-agent of the session, so it has no agent file.
+    id: 'scribe',
+    name: 'custom-sr-scribe',
+    description: 'Writes the OpenSpec change of an Intent in its pre-hand-off and says what it still misses. Run by Specrails, never as a sub-agent.',
+    writes: false,
+    tieredDefault: 'balanced',
+    hostRun: true,
+    instructions: 'Run by Specrails in the pre-hand-off (Core derives the OpenSpec change from the session\'s current work). It is not a sub-agent and has no instructions of its own.',
+  },
 ]
 
 export interface MissionSelection {
@@ -113,6 +130,8 @@ export interface ResolvedAgentRole {
   source: RoleSource
   /** An explicit model the mission's provider does not offer (the role kept the mission model). */
   unavailableModel?: string
+  /** The scribe: its pre-hand-off ends with a review of the code and its tests (the setting's `review`). */
+  review?: boolean
 }
 
 export interface ResolvedAgentRoles {
@@ -157,7 +176,7 @@ function resolveOne(input: {
   source: RoleSource
 }): ResolvedAgentRole {
   const { spec, mission, support, setting, source } = input
-  const enabled = setting?.enabled ?? true
+  const enabled = setting?.enabled ?? !spec.optIn
   const choice = setting?.model ?? (input.routing === 'tiered' ? spec.tieredDefault : 'inherit')
   const effortSetting = setting?.effort === 'inherit' ? undefined : setting?.effort
   if (choice === 'inherit') {
@@ -197,8 +216,10 @@ export function resolveAgentRoles(input: {
     const projectSetting = input.project?.[spec.id] ?? null
     const setting = missionSetting ?? projectSetting
     const source: RoleSource = missionSetting ? 'mission' : projectSetting ? 'project' : 'app'
-    if (useMissionModel) return inherit(spec, input.mission, setting?.enabled ?? true, 'mission')
-    return resolveOne({ spec, mission: input.mission, support: input.support, catalog: input.catalog, routing: input.routing, setting, source })
+    // The scribe's review follows the same layers as the rest of its setting, whatever engine it resolves to.
+    const extra = spec.id === 'scribe' && setting?.review === true ? { review: true } : {}
+    if (useMissionModel) return { ...inherit(spec, input.mission, setting?.enabled ?? !spec.optIn, 'mission'), ...extra }
+    return { ...resolveOne({ spec, mission: input.mission, support: input.support, catalog: input.catalog, routing: input.routing, setting, source }), ...extra }
   })
   return {
     provider: input.mission.provider,
@@ -249,7 +270,8 @@ export function renderRoleFiles(support: SessionRoleSupport, resolved: ResolvedA
   for (const role of resolved.roles) {
     const spec = AGENT_ROLES.find((candidate) => candidate.id === role.id)!
     const rel = `${support.dir.replace(/\/+$/, '')}/${spec.name}.${extension}`
-    if (!role.enabled) { remove.push(rel); continue }
+    // A host-run role is never an agent the session can call.
+    if (!role.enabled || spec.hostRun) { remove.push(rel); continue }
     files.push({ rel, content: support.format === 'claude-agent-md' ? renderClaude(spec, role) : renderCodex(spec, role) })
   }
   return { files, remove }

@@ -1,5 +1,6 @@
 import fs from 'fs'
 import { specIntentOf } from '../../../modules/specs/domain/intent'
+import { phoneSpec } from './mission-phone-spec'
 import { asRecord, clip } from '../core/text'
 import { launchForecast, scaledCost, turnCostFromLedger } from '../core/forecast'
 import path from 'path'
@@ -1117,7 +1118,12 @@ async function mobileMission(ctx: V2CallContext, args: Row): Promise<unknown> {
     // The header's usage pill: the figure, who did the work and the main agent's memory (the sheet reads `usage`).
     let usage: Row | null = null
     try { usage = phoneUsage(usageView(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}/usage?limit=0`)))) } catch { usage = null }
-    view = { ...view, cards: mobileCards(cards), intent: flow && flowRef ? { ref: flowRef, state: flow.state } : null, limitContinueAt: read.limitContinueAt, ...(usage ? { usage } : {}) }
+    // The Scribe pill: where the Intent's living spec stands, while the Intent is open (what the server already holds: no fresh check).
+    let spec: Row | null = null
+    if (flow && row && (flow.state === 'active' || flow.state === 'paused')) {
+      try { spec = phoneSpec(record(await apiCall(ctx, 'GET', `${flowBase(row)}/${enc(flow.id)}/spec`)).spec) } catch { spec = null }
+    }
+    view = { ...view, cards: mobileCards(cards), intent: flow && flowRef ? { ref: flowRef, state: flow.state, ...(spec ? { spec } : {}) } : null, limitContinueAt: read.limitContinueAt, ...(usage ? { usage } : {}) }
     const session = ctx.sessionState as object
     const sent = sentSnapshots.get(session) ?? new Map<string, SentSnapshot>()
     sentSnapshots.set(session, sent)
@@ -1569,7 +1575,7 @@ export const missionsTool = defineTool({
       },
     },
     update: {
-      ...write, doc: 'Rename (title), provider, model, effort, options.pin (project, or null for Home), options.favorite (true/false: the person\'s Favorite missions), options.roles (the mission\'s helpers: { useMissionModel: true } runs every helper on the mission\'s own model; { roles: { verifier: { model: "inherit"|"balanced"|"fast"|<model>, effort } } } per role; null clears). Advanced, optional: options.autonomy { autoContinue, maxAutoContinuesPerDay 0–24, backgroundMaxHours 1–168, planNudge, planStaleMinutes 2–240 } or { reset: true } (an autonomous mission continues on its own after a limit; Specrails reminds the agent when its plan goes stale; both on by default). The permission level stays the person\'s.',
+      ...write, doc: 'Its Intent, on request: options.preHandOff true runs the checks the hand-off runs on the work as it is (and syncs the OpenSpec change when Specrails keeps it), options.syncSpec true only the change; both answer specSync with its step and follow, the wait call, or the reason none started. options.tellAgent true hands the agent what they found (toldAgent). Rename (title), provider, model, effort, options.pin (project, or null for Home), options.favorite (true/false: the person\'s Favorite missions), options.roles (the mission\'s helpers: { useMissionModel: true } runs every helper on the mission\'s own model; { roles: { verifier: { model: "inherit"|"balanced"|"fast"|<model>, effort } } } per role; null clears). Advanced, optional: options.autonomy { autoContinue, maxAutoContinuesPerDay 0–24, backgroundMaxHours 1–168, planNudge, planStaleMinutes 2–240 } or { reset: true } (an autonomous mission continues on its own after a limit; Specrails reminds the agent when its plan goes stale; both on by default). The permission level stays the person\'s.',
       handler: async (ctx, args) => {
         const { id, ref } = await missionId(ctx, args)
         const options = optionsOf(args)
@@ -1588,7 +1594,12 @@ export const missionsTool = defineTool({
         if (typeof options.favorite === 'boolean') body.favorite = options.favorite
         const rolesChange = 'roles' in options
         if (rolesChange && ctx.firstPartyAgent) throw new V2ToolError('unauthorized', 'An in-app agent cannot change a mission\'s helper models: ask the person to change them in the app.')
-        if (!Object.keys(body).length && !autonomy && !rolesChange) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.nothing_to_update'))
+        // The mission's Intent, on request: options.preHandOff runs the checks the hand-off runs on its work as it is
+        // (and brings its OpenSpec change up to date when Specrails keeps it); options.syncSpec only the change;
+        // options.tellAgent hands the agent what they found.
+        const preHandOff = options.preHandOff === true, tellAgent = options.tellAgent === true
+        const syncSpec = preHandOff || options.syncSpec === true
+        if (!Object.keys(body).length && !autonomy && !rolesChange && !syncSpec && !tellAgent) throw new V2ToolError('invalid_input', ctx.v2.t('missions.error.nothing_to_update'))
         if (rolesChange) await apiCall(ctx, 'PATCH', `${AGENT}/${enc(id)}/roles`, { roleRouting: options.roles ?? null })
         const conversation = Object.keys(body).length
           ? record(record(await apiCall(ctx, 'PATCH', `${AGENT}/${enc(id)}`, body)).conversation)
@@ -1598,7 +1609,23 @@ export const missionsTool = defineTool({
         const item = missionItem(ctx, conversation, live)
         const helpers = rolesChange ? await missionRoles(ctx, id) : null
         const autonomyData = updatedAutonomy ? { ...record(updatedAutonomy.settings), applies: updatedAutonomy.applies === true } : null
-        return result({ ...item, ...(helpers ? { helpers } : {}), ...(autonomyData ? { autonomy: autonomyData } : {}) }, { summary: ctx.v2.t('missions.summary.updated', { mission: ref }), refs: { mission: ref }, untrusted: untrusted('/data/title') })
+        let specSync: Row | null = null
+        if (syncSpec) {
+          const target = await intentTarget(ctx, { ...args, ref })
+          const answer = record(await apiCall(ctx, 'POST', `${flowBase(target.row)}/${enc(target.flowId)}/${preHandOff ? 'pre-hand-off' : 'spec-sync'}`, {}))
+          specSync = { started: answer.started === true, ...(answer.reason ? { reason: answer.reason } : {}), ...(typeof answer.step === 'string' ? { step: answer.step } : {}), spec: record(answer.spec) }
+        }
+        let told: Row | null = null
+        if (tellAgent) {
+          const target = await intentTarget(ctx, { ...args, ref })
+          told = record(await apiCall(ctx, 'POST', `${flowBase(target.row)}/${enc(target.flowId)}/spec/tell-agent`, {}))
+        }
+        const step = specSync && typeof specSync.step === 'string' ? specSync.step : null
+        const follow = step ? { tool: 'specrails_wait', args: { action: 'until', refs: [step], for: 'settled' } } : null
+        return result({ ...item, ...(helpers ? { helpers } : {}), ...(autonomyData ? { autonomy: autonomyData } : {}), ...(specSync ? { specSync } : {}), ...(told ? { toldAgent: told } : {}), ...(follow ? { follow } : {}) }, {
+          summary: specSync ? ctx.v2.t(specSync.started ? 'missions.summary.intent_spec_sync_started' : 'missions.summary.intent_spec_sync_not_started', { ref, reason: String(specSync.reason ?? '') }) : ctx.v2.t('missions.summary.updated', { mission: ref }),
+          refs: { mission: ref, ...(step ? { step } : {}) }, untrusted: untrusted('/data/title'),
+        })
       },
     },
     archive: { ...write, doc: 'Archives (refused while the mission is live).', handler: (ctx, args) => lifecycle(ctx, args, 'POST', '/archive', 'missions.summary.archived') },
@@ -1928,7 +1955,7 @@ export const missionsTool = defineTool({
       },
     },
     intent_get: {
-      ...read, doc: 'The Intent session (intent or mission ref): state, branch, spec, delivery, legal moves; while open, its turn (running, live text), last reply, pending cards, preview apps (appUrls) and the open plan (steps in progress, in review or blocked with their helpers, source, stale). view detail adds diff totals and cost.',
+      ...read, doc: 'The Intent session (intent or mission ref): state, branch, spec, delivery, legal moves; while open, its turn (running, live text), last reply, pending cards, preview apps (appUrls), its pre-hand-off and living spec (livingSpec: checks with verdict passed|failed|blocked, its commands and whether the tree is still the one checked; state and health of the OpenSpec change; history. Present once one ran or Specrails keeps the spec) and the open plan (steps in progress, in review or blocked with their helpers, source, stale). view detail adds diff totals and cost.',
       handler: async (ctx, args) => {
         const target = await intentTarget(ctx, args)
         const progress = target.flow.state === 'active' || target.flow.state === 'paused' ? await intentProgress(ctx, target) : null
@@ -1939,6 +1966,11 @@ export const missionsTool = defineTool({
           const body = record(await apiCall(ctx, 'GET', `${AGENT}/${enc(target.flow.conversationId)}/session/renewal`).catch(() => null))
           if (target.flow.state === 'active' && body.renewal && record(body.renewal).surface === 'intent') extra.session = sessionView(record(body.renewal))
           if (target.flow.state === 'paused' && body.resume) extra.resume = resumeView(record(body.resume))
+        }
+        // The living spec: where Specrails' own OpenSpec change of this Intent stands and what it still misses.
+        if (target.flow.state === 'active' || target.flow.state === 'paused') {
+          const spec = record(record(await apiCall(ctx, 'GET', `${flowBase(target.row)}/${enc(target.flowId)}/spec?fresh=1`).catch(() => null)).spec)
+          if (spec.state && (spec.enabled === true || spec.state !== 'never' || spec.checks || spec.checking === true)) extra.livingSpec = spec
         }
         if (ctx.v2.view === 'detail') {
           const [diff, cost] = await Promise.all([
@@ -2287,6 +2319,7 @@ function usageView(usage: Row): Row {
       costUsd: usd4(totals.costUsd), ...(totals.costEstimated ? { costEstimated: true } : {}), ...(Number(totals.unpricedTurns) > 0 ? { unpricedTurns: totals.unpricedTurns } : {}),
     },
     mainContext: contextView(usage.mainContext),
+    ...(typeof usage.mainContextAgent === 'string' ? { mainContextAgent: usage.mainContextAgent } : {}),
     billing: rows(usage.billing).map((entry) => ({ provider: entry.provider, billing: entry.billing, ...(entry.plan ? { plan: entry.plan } : {}) })),
     agents: rows(usage.agents).map((entry) => {
       const context = contextView(entry.context)
@@ -2330,6 +2363,7 @@ function phoneUsage(usage: Row): Row {
   }
   const billing = rows(usage.billing)
   const onPlan = billing.length > 0 && billing.every((entry) => entry.billing === 'plan')
+  const contextRole = typeof usage.mainContextAgent === 'string' ? rows(usage.agents).find((agent) => agent.id === usage.mainContextAgent)?.role : null
   return {
     headline: usage.headline ?? 'tokens',
     processedTokens: totals.processedTokens ?? null,
@@ -2339,6 +2373,8 @@ function phoneUsage(usage: Row): Row {
     ...(onPlan ? { plan: planDisplay(billing.map((entry) => entry.plan).find((plan) => typeof plan === 'string')) } : {}),
     shares,
     context: usage.mainContext ?? null,
+    // Whose conversation that is (`main`, `intent`): the phone names it over the figure.
+    ...(contextRole ? { contextRole } : {}),
     counts: usage.counts,
   }
 }

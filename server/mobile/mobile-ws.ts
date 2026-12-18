@@ -81,6 +81,8 @@ function topicFor(type: string): TopicName | 'jobtail' | 'hub' | null {
     case 'agent_system_row': case 'agent_run_failure': case 'agent_limit_continue': case 'agent_network_wait':
     // The mission's Intent moved (started, paused, handed off…): its line and its next steps change.
     case 'flow.state':
+    // The scribe moved (a pre-hand-off started or ended, the spec was brought up to date): the phone's pill and its Hand off control follow.
+    case 'flow.spec':
     case 'agent_subagent': case 'agent_context_usage': case 'agent_usage': case 'agent_favorite': case 'agent_session_notice': return 'missions'
     case 'queue': return 'queue'
     case 'phase': return 'phase'

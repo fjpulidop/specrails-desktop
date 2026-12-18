@@ -1240,12 +1240,14 @@
         "settling": "Wait until the Intent finishes saving its state",
         "busy": "Wait for the current action to finish",
         "noSpec": "The Intent’s spec isn’t ready yet",
-        "noChanges": "Nothing to hand off yet: no files changed"
+        "noChanges": "Nothing to hand off yet: no files changed",
+        "checking": "The agent is checking the work before the hand-off; wait for it to finish"
       },
       "viewChangesStats": "View changes · {{files}}, +{{additions}} −{{deletions}}",
       "handOff": "Hand off",
       "close": "Close this Intent",
-      "closed": "Intent closed. The branch is kept."
+      "closed": "Intent closed. The branch is kept.",
+      "handOffAnyway": "Hand off anyway"
     },
     "preview": {
       "open": "Preview",
@@ -1401,6 +1403,68 @@
       },
       "openMission": "Open the Intent mission",
       "started": "Exploring spec #{{id}} on {{branch}}"
+    },
+    "spec": {
+      "syncing": "Spec: being brought up to date…",
+      "never": "Spec: not synced yet",
+      "failed": "Spec: the last sync did not finish, so the hand-off will derive it",
+      "currentUnknown": "Spec: synced",
+      "currentRequirements_one": "Spec: synced, {{count}} requirement",
+      "currentRequirements_other": "Spec: synced, {{count}} requirements",
+      "currentTested_one": "Spec: synced, {{tagged}} of {{count}} requirement has a tagged test",
+      "currentTested_other": "Spec: synced, {{tagged}} of {{count}} requirements have a tagged test",
+      "misses": "Still missing:",
+      "missUntested_one": "{{count}} requirement with no test",
+      "missUntested_other": "{{count}} requirements with no test",
+      "missTags_one": "{{count}} test tag in the files this change touched cites a requirement that does not exist (it may be older than this change)",
+      "missTags_other": "{{count}} test tags in the files this change touched cite a requirement that does not exist (they may be older than this change)",
+      "missDecisions_one": "{{count}} decision not recorded",
+      "missDecisions_other": "{{count}} decisions not recorded",
+      "missFiles_one": "{{count}} changed file not explained",
+      "missFiles_other": "{{count}} changed files not explained",
+      "pill": "Scribe",
+      "pillTitle": "Scribe",
+      "pillDescription": "What Specrails notes about this Intent before the hand-off. The agent reads it when it runs its own pre-hand-off, or when you pass it on.",
+      "pillOpen": "Open the Scribe notes",
+      "sectionChecks": "Hand-off checks",
+      "installed": "Installed on this machine to run the checks:",
+      "sectionSpec": "Spec",
+      "sectionHistory": "History",
+      "checksNever": "Not run yet on this work.",
+      "checksRunning": "Checks: running on the work as it is…",
+      "checksBlocked": "Checks: could not run here",
+      "checksFailed_one": "Checks: {{count}} command of {{total}} fails",
+      "checksFailed_other": "Checks: {{count}} commands of {{total}} fail",
+      "checksPassed_one": "Checks: {{count}} command passes",
+      "checksPassed_other": "Checks: {{count}} commands pass",
+      "checksPassedStale_one": "Checks: {{count}} command passed, files changed since",
+      "checksPassedStale_other": "Checks: {{count}} commands passed, files changed since",
+      "checkNow": "Run the pre-hand-off",
+      "checkRunning": "Running…",
+      "tellAgent": "Pass the notes to the agent",
+      "toldAgent": "Sent to the agent",
+      "nothingToTell": "Nothing to pass on",
+      "historyCheck": "Pre-hand-off",
+      "historySync": "Spec sync",
+      "historyState": "{{state}}",
+      "historySeconds_one": "{{count}} s",
+      "historySeconds_other": "{{count}} s",
+      "verdict": {
+        "passed": "passed",
+        "failed": "failed",
+        "blocked": "could not run"
+      },
+      "repoNoChecks": "No checks configured for this repository",
+      "repoNotRun": "Nothing ran here",
+      "repoOther": "Other",
+      "historyCheckpoint": "Checkpoint",
+      "checksNotRun": "Checks: not run on this work yet. The hand-off will find what fails by itself, one correction round at a time.",
+      "sectionReview": "Review before the hand-off",
+      "reviewIssues_one": "Review: {{count}} thing the hand-off's review would reject",
+      "reviewIssues_other": "Review: {{count}} things the hand-off's review would reject",
+      "reviewClean": "Review: nothing to fix",
+      "reviewJudged_one": "{{count}} requirement judged, {{weak}} not demonstrated by its test",
+      "reviewJudged_other": "{{count}} requirements judged one by one, {{weak}} not demonstrated by their test"
     }
   },
   "flowReturn": {
@@ -1712,7 +1776,7 @@
     "title": "Usage",
     "description": "Tokens and cost of this mission, by agent: the main agent, its sub-agents and its Intents.",
     "open": "Usage: {{value}}",
-    "openWarning": "Usage: {{value}}. The main agent's memory is {{percent}}% full",
+    "openWarning": "Usage: {{value}}. The conversation of the agent at work fills {{percent}}% of its window",
     "processed": "{{tokens}} tokens processed",
     "cached": "+{{tokens}} read from cache",
     "cost": "Cost {{usd}}",
@@ -1721,6 +1785,7 @@
     "planValueNamed": "List-price value {{usd}}, included in your {{plan}} plan",
     "kinds": "Input {{input}} · cache written {{cacheWrite}} · output {{output}} · cache read {{cacheRead}}",
     "agentsTitle": "By agent",
+    "agentsHint": "New work by each agent over the whole mission. What it re-reads from cache is not counted.",
     "agent": {
       "main": "Main agent",
       "intent": "Intent agent",
@@ -1740,7 +1805,9 @@
       "unreported-subagents": "Some sub-agents reported no usage.",
       "ledger-only": "The main agent's tokens come from the provider's ledger."
     },
-    "memoryTitle": "Main agent's memory",
+    "memoryTitle": "Conversation size now",
+    "memoryTitleOf": "{{agent}}: conversation size now",
+    "memoryHint": "How much of its window the conversation fills right now. Every reply re-reads it, nearly all from cache, so it is not added to the totals above.",
     "agentMemory": "Memory {{percent}}% full",
     "empty": "No usage yet."
   },
@@ -2313,7 +2380,8 @@
     "role": {
       "builder": "Builder",
       "verifier": "Verifier",
-      "runner": "Runner"
+      "runner": "Runner",
+      "scribe": "Scribe"
     },
     "sameAsMission": "Same as the mission",
     "defaultModel": "Default model",

@@ -3,7 +3,7 @@ import type { McpToolContext } from '../../tools/types'
 import { requireProject } from '../../tools/types'
 import { McpToolError, toolResponse } from '../../tools/envelope'
 import { activeFlowWorkspace } from '../../tools/background'
-import { DelegationError, parseStrategy, type DelegatedStep, type DelegationService } from '../../../modules/delegation'
+import { DelegationError, HOST_STEP_ROLES, PRE_HAND_OFF_ROLE, SPEC_SYNC_ROLE, parseStrategy, type DelegatedStep, type DelegationService } from '../../../modules/delegation'
 import { formatRef, parseRef } from '../core/refs'
 
 /**
@@ -26,7 +26,7 @@ export const STEP_FIELDS = {
   brief: z.string().optional().describe('step_delegate: the complete, self-contained task: goal, constraints, the checks to run, what to return'),
   ref: z.string().optional().describe('step_get / step_integrate / step_retry / step_stop: the step ref (step:<project>/<id>); step_get without ref lists this mission\'s steps'),
   options: z.record(z.string(), z.unknown()).optional().describe(
-    'step_delegate: role (builder default | verifier | runner: never edit), files (relative paths it owns), verify ("verifier" default | "configured" | [commands]), budgetUsd (default: the project run cap), needs ([step refs] integrated first), integrate (auto default | manual). ' +
+    'step_delegate: role (builder default | verifier | runner: never edit | preflight: the hand-off checks on your work as it is, no step or brief), files (relative paths it owns), verify ("verifier" default | "configured" | [commands]), budgetUsd (default: the project run cap), needs ([step refs] integrated first), integrate (auto default | manual). ' +
     'step_integrate: strategy (auto default: clean only | theirs | markers). step_retry: budgetUsd (continues a step held on its budget).'),
 }
 
@@ -97,6 +97,17 @@ export async function stepAction(ctx: McpToolContext, raw: Record<string, unknow
       case 'step_delegate': {
         const workspace = activeFlowWorkspace(requireProject(ctx, undefined), s.conversationId)
         if (!workspace) throw new McpToolError('conflict', 'parent_not_active: delegated steps run from your active Intent session; this mission has none.')
+        // Roles Specrails runs itself: "preflight" (the checks the hand-off runs, on the work as it is) and
+        // "scribe" (a spec sync). One at a time; the answer carries what it found, so the agent can act on it.
+        if (args.role === PRE_HAND_OFF_ROLE || args.role === SPEC_SYNC_ROLE) {
+          const sync = requireProject(ctx, undefined).specSync
+          if (!sync) throw new McpToolError('conflict', 'feature_unavailable: this project cannot run a pre-hand-off or keep a spec in sync.')
+          const answer = args.role === PRE_HAND_OFF_ROLE ? await sync.check(workspace.flowId) : await sync.sync(workspace.flowId)
+          const id = answer.step ? answer.step.split('/').pop()! : null
+          const open = id ? s.service.list({ conversationId: s.conversationId }).find((candidate) => candidate.id === id) : undefined
+          if (!open) throw new McpToolError('conflict', `not_started: ${answer.started ? 'unknown' : answer.reason}`)
+          return toolResponse(shape(s, open), { summary: answer.started ? `${summaryOf(s, open)}` : `One is already open: ${summaryOf(s, open)}` })
+        }
         const step = await s.service.delegate({ kind: 'intent', flowId: workspace.flowId }, {
           step: args.step, brief: args.brief, role: args.role, files: args.files, verify: args.verify, budgetUsd: args.budgetUsd,
           needs: needIds(args.needs, s.slug), integrate: args.integrate,
@@ -110,6 +121,11 @@ export async function stepAction(ctx: McpToolContext, raw: Record<string, unknow
           return toolResponse({ steps: steps.map((step) => shape(s, step)) }, { summary: `${steps.length} delegated step(s) in this mission, ${open} still open.` })
         }
         const step = ownStep(s, args.ref)
+        // A settled pre-hand-off or spec sync: what it found (failing checks, what the spec still misses), to act on.
+        if (HOST_STEP_ROLES.has(step.role) && s.service.view(step).settled && step.parent.kind === 'intent') {
+          const notes = await requireProject(ctx, undefined).specSync?.notes(step.parent.flowId).catch(() => null) ?? null
+          if (notes) return toolResponse({ ...shape(s, step), notes }, { summary: `${summaryOf(s, step)} ${notes}` })
+        }
         return toolResponse(shape(s, step), { summary: summaryOf(s, step) })
       }
       case 'step_integrate': {

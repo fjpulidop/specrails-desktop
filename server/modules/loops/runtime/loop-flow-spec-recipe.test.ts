@@ -81,14 +81,15 @@ describe('a Core released before loops phase 1', () => {
   })
 
   it('turns nothing of phase 1 on', () => {
-    expect(flowSpecFeatures(PINNED)).toEqual({ hostBlockers: true, testEvidence: true, typedEnds: false, decisions: false, environmentBranch: false, proposalDrop: false, fingerprint: false, flakyConfirm: false, requestedReverify: false, archiveRetry: false, trace: false, carry: false, readRetry: false, deliver: false })
+    expect(flowSpecFeatures(PINNED)).toEqual({ hostBlockers: true, testEvidence: true, typedEnds: false, decisions: false, environmentBranch: false, proposalDrop: false, fingerprint: false, flakyConfirm: false, requestedReverify: false, archiveRetry: false, adopt: false, trace: false, carry: false, readRetry: false, deliver: false })
     expect(flowSpecFeatures(PINNED, { openFindingsDelivery: true, carryReceipt: 'trusted' })).toEqual(flowSpecFeatures(PINNED))
   })
 })
 
 describe('what each capability turns on', () => {
   it('reads every feature from the capability that proves it', () => {
-    expect(flowSpecFeatures(PHASE1)).toEqual({ hostBlockers: true, testEvidence: true, typedEnds: true, decisions: true, environmentBranch: true, proposalDrop: true, fingerprint: true, flakyConfirm: true, requestedReverify: true, archiveRetry: true, trace: true, carry: true, readRetry: true, deliver: false })
+    expect(flowSpecFeatures(PHASE1)).toEqual({ hostBlockers: true, testEvidence: true, typedEnds: true, decisions: true, environmentBranch: true, proposalDrop: true, fingerprint: true, flakyConfirm: true, requestedReverify: true, archiveRetry: true, adopt: false, trace: true, carry: true, readRetry: true, deliver: false })
+    expect(flowSpecFeatures({ ...PHASE1, deriveAdopt: 1 }).adopt).toBe(true)
     expect(flowSpecFeatures(PHASE1, { openFindingsDelivery: true }).deliver).toBe(true)
     // The phase-1 routing as a whole waits for typed ends: the questions and budgets of a Core without them stay off.
     expect(flowSpecFeatures(without('endStopCode'))).toMatchObject({ typedEnds: false, decisions: false, environmentBranch: false, proposalDrop: false, fingerprint: false, flakyConfirm: true, trace: true, carry: true, readRetry: true })
@@ -323,7 +324,9 @@ const HAPPY: Script = {
 }
 
 describe.each(evaluators)('routing, with %s', (_name, evaluator) => {
-  const run = (script: Script, capabilities: Record<string, number> = PHASE1, options?: FlowSpecOptions) => walkDefinition(compile(capabilities, options), { ...HAPPY, ...script }, (expr, state) => evaluator.evaluate(expr, state))
+  const walk = (script: Script, capabilities: Record<string, number> = PHASE1, options?: FlowSpecOptions) => walkDefinition(compile(capabilities, options), { ...HAPPY, ...script }, (expr, state) => evaluator.evaluate(expr, state))
+  /** The walk without the question in front of the check (`check-unchanged`), which has its own tests below: the routes read as the steps that do work. */
+  const run = (...args: Parameters<typeof walk>) => { const result = walk(...args); return { ...result, path: result.path.filter(node => node !== 'check-unchanged'), visits: result.visits } }
   const prompt = (result: ReturnType<typeof run>, node: string, visit = -1): string => String(result.params[node]!.at(visit)!.prompt ?? result.params[node]!.at(visit)!.feedback)
 
   it('a clean hand-off: tag, trace, check, trace with the receipt, review, archive, the second run of the checks', () => {
@@ -398,6 +401,102 @@ describe.each(evaluators)('routing, with %s', (_name, evaluator) => {
       const stopped = run({ check: [blocked] })
       expect(stopped.end).toBe('host-blocked')
       expect(stopped.completion).toMatchObject({ stopCode: 'host_blocker', blockerFrom: 'check' })
+    })
+  })
+
+  it('tells the tag step to correct tags that cite a requirement that does not exist, with the Core that traces them', () => {
+    expect(String(run({}, { ...PHASE1, deriveAdopt: 1 }).params.tag![0]!.prompt)).toContain('cites a requirement that does not exist')
+    expect(String(run({}).params.tag![0]!.prompt)).not.toContain('cites a requirement that does not exist')
+  })
+
+  describe('the tag step on a change that was adopted as it stood', () => {
+    const ADOPT = { ...PHASE1, deriveAdopt: 1 }
+    const adopted: Step = { outcome: 'pass', output: { candidateHash: 'c1', adopted: true, movedFiles: 0, derivation: { unexplainedFiles: [] }, structured: { confidence: 'high', verification: [] } } }
+
+    it('does not run in the first round when the host traces a tagged test to every requirement: straight to the checks', () => {
+      const result = walk({ derive: [adopted] }, ADOPT)
+      expect(result.path.slice(0, 8)).toEqual(['init', 'derive', 'tag-gate', 'tag-adopted', 'trace-gate', 'tag-skipped', 'check-unchanged', 'check'])
+      expect(result.path).not.toContain('tag')
+      // No earlier receipt in this run: the checks run, and the hand-off ends verified as always.
+      expect(result.path.join(' ')).toContain('check trace-receipt review review-policy')
+      expect(result.completion).toEqual({ outcome: 'success', requiresVerified: true })
+      expect(result.visits.tag ?? 0).toBe(0)
+    })
+
+    it('still runs when the trace finds a requirement with no tagged test, or cannot be computed', () => {
+      for (const status of ['gaps', 'incomplete', 'failed']) {
+        const result = walk({ derive: [adopted], 'trace-gate': [trace(status)] }, ADOPT)
+        expect(result.path.slice(0, 8), status).toEqual(['init', 'derive', 'tag-gate', 'tag-adopted', 'trace-gate', 'tag', 'tag-report', 'trace'])
+      }
+    })
+
+    it('asks the trace too when the change was only brought up to date and no file moved (a decision stated after the last pre-hand-off)', () => {
+      const updated: Step = { outcome: 'pass', output: { candidateHash: 'c1', adopted: false, movedFiles: 0, derivation: { unexplainedFiles: [] }, structured: { confidence: 'high', verification: [] } } }
+      expect(walk({ derive: [updated] }, ADOPT).path.slice(0, 6)).toEqual(['init', 'derive', 'tag-gate', 'tag-adopted', 'trace-gate', 'tag-skipped'])
+      // A requirement that update added has no test yet: the trace sends the round to the tag step.
+      expect(walk({ derive: [updated], 'trace-gate': [trace('gaps')] }, ADOPT).path.slice(3, 6)).toEqual(['tag-adopted', 'trace-gate', 'tag'])
+    })
+
+    it('runs as before when the change was derived in this run (its ids are new), and on a Core that cannot adopt', () => {
+      const fresh = walk({}, ADOPT)
+      expect(fresh.path.slice(0, 6)).toEqual(['init', 'derive', 'tag-gate', 'tag-adopted', 'tag', 'tag-report'])
+      const moved = walk({ derive: [{ outcome: 'pass', output: { candidateHash: 'c1', adopted: false, movedFiles: 3, derivation: { unexplainedFiles: [] }, structured: { confidence: 'high', verification: [] } } }] }, ADOPT)
+      expect(moved.path.slice(3, 5)).toEqual(['tag-adopted', 'tag'])
+      // Derived in this run for the first time: Core reports no moved-file count at all.
+      const first = walk({ derive: [{ outcome: 'pass', output: { candidateHash: 'c1', adopted: false, movedFiles: null, derivation: { unexplainedFiles: [] }, structured: { confidence: 'high', verification: [] } } }] }, ADOPT)
+      expect(first.path.slice(3, 5)).toEqual(['tag-adopted', 'tag'])
+      const old = walk({ derive: [adopted] })
+      expect(old.path).not.toContain('tag-adopted')
+      expect(old.path.slice(0, 4)).toEqual(['init', 'derive', 'tag-gate', 'tag'])
+    })
+  })
+
+  it('asks Core to adopt a change derived before only when Core can', () => {
+    expect(run({}, { ...PHASE1, deriveAdopt: 1 }).params.derive![0]).toMatchObject({ adopt: true })
+    expect(run({}).params.derive![0]).not.toHaveProperty('adopt')
+    expect(run({}, PINNED).params.derive![0]).not.toHaveProperty('adopt')
+  })
+
+  describe('a correction round that changed no code', () => {
+    const fixed = (candidateHash: string): Step => ({ outcome: 'next', output: { candidateHash, structured: { summary: 'Nothing to change in the code.', incomplete: [] } } })
+
+    it('goes to the review on the receipt the checks already gave this candidate: the suite does not run again', () => {
+      // The finding was about the artifacts: the fixer touches no code, the deriver rewrites the specs.
+      const result = walk({ review: [rejected(), review()], fix: [fixed('c1')] })
+      expect(result.path.join(' ')).toContain('fix fix-progress derive tag-gate trace-gate tag-skipped check-unchanged trace-receipt review')
+      expect(result.visits('check')).toBe(1)
+      expect(result.visits('review')).toBe(2)
+      expect(result.end).toBe('done')
+    })
+
+    it('runs the checks whenever the fixer or the deriver left another candidate', () => {
+      const changed = walk({ review: [rejected(), review()] })
+      expect(changed.path.join(' ')).toContain('tag-skipped check-unchanged check trace-receipt review')
+      expect(changed.visits('check')).toBe(2)
+      // The fixer changed nothing, but the candidate the deriver left is not the one that was checked.
+      const drifted = walk({ review: [rejected(), review()], fix: [fixed('c1')], derive: [derived(), { ...derived(), output: { ...(derived().output as object), candidateHash: 'c9' } }] })
+      expect(drifted.visits('check')).toBe(2)
+    })
+
+    it('never carries a check that failed, and asks nothing on the first round', () => {
+      // A red check whose repair changed nothing must run again: its receipt is not a pass.
+      const red1 = walk({ check: [red('npm test (repo): exit 1'), pass()], fix: [fixed('c1')] })
+      expect(red1.path.join(' ')).toContain('tag-skipped check-unchanged check')
+      expect(red1.visits('check')).toBe(2)
+      const first = walk({})
+      expect(first.path.slice(0, 7)).toEqual(['init', 'derive', 'tag-gate', 'tag', 'tag-report', 'trace', 'check'])
+    })
+
+    it('always runs the checks after the tag step ran: that step edits test files after the deriver reported its candidate', () => {
+      const result = walk({ review: [rejected(), review()], fix: [fixed('c1')], 'trace-gate': [trace('gaps')] })
+      expect(result.path.join(' ')).toContain('trace-gate tag tag-report trace check trace-receipt review')
+      expect(result.visits('check')).toBe(2)
+    })
+
+    it('a Core without the trace piece has no such question: the check runs every round', () => {
+      const result = walk({ review: [rejected(), review()], fix: [fixed('c1')] }, without('requirementTrace'))
+      expect(result.path).not.toContain('check-unchanged')
+      expect(result.visits('check')).toBe(2)
     })
   })
 

@@ -56,9 +56,9 @@ export function AgentTierChip({ level, onCycle, compact = false }: Props) {
             icon keeps the level readable without text. */}
         <span className={compact ? 'flex flex-col items-center gap-0.5' : 'contents'}>
           <Icon className="h-4 w-4" />
-          {compact && <span className="@min-[640px]:hidden">{ladder(true)}</span>}
+          {compact && <span className="@min-[1120px]:hidden">{ladder(true)}</span>}
         </span>
-        <span className={compact ? 'hidden @min-[640px]:inline' : undefined}>{t(`tier.${tier.key}.name`)}</span>
+        <span className={compact ? 'hidden @min-[1120px]:inline' : undefined}>{t(`tier.${tier.key}.name`)}</span>
       </motion.span>
       {!compact && ladder(false)}
       {/* Cycling never moves focus, so the new level is announced here (WCAG 4.1.3). */}

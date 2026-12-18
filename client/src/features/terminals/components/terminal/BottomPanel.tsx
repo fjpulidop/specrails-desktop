@@ -26,6 +26,8 @@ type PanelCurtainPhase = 'hidden' | 'opening' | 'open' | 'closing'
 
 interface BottomPanelProps {
   projectId: string
+  /** Its name, shown in the panel's title: the terminals are the project's, whichever mission is in front. */
+  projectName?: string
   /** Project's primary CLI provider — drives the Sparkles shortcut label when a
    *  single provider is installed (claude vs codex). */
   provider?: ProviderId
@@ -37,7 +39,7 @@ interface BottomPanelProps {
   statusBarHeight: number
 }
 
-export function BottomPanel({ projectId, provider = 'claude', providers, state, viewportHeight, statusBarHeight }: BottomPanelProps) {
+export function BottomPanel({ projectId, projectName, provider = 'claude', providers, state, viewportHeight, statusBarHeight }: BottomPanelProps) {
   const t = useTerminals()
   const { t: translate } = useTranslation('terminal')
   const panelRef = useRef<HTMLDivElement | null>(null)
@@ -258,6 +260,7 @@ export function BottomPanel({ projectId, provider = 'claude', providers, state, 
         }}
       />
       <TerminalTopBar
+        projectName={projectName}
         visibility={state.visibility}
         canCreate={canCreate}
         hasActive={hasActive}

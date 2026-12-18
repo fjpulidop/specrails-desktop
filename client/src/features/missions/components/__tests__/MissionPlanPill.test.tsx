@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor } from '../../../../test-utils'
+import { act, fireEvent, render, screen, waitFor, within } from '../../../../test-utils'
 import { MissionPlanPill, latestPlan, parseMissionPlanRow } from '../MissionPlanPill'
 import { emitDelegatedStepChanged, type DelegatedStepView } from '../../lib/delegated-steps-api'
 
@@ -98,6 +98,26 @@ describe('MissionPlanPill delegated steps', () => {
   const step = (overrides: Partial<DelegatedStepView>): DelegatedStepView => ({
     id: 's1', step: 'Add the login form', state: 'running', runId: 'r1',
     result: { verification: null, diffstat: null, costUsd: null }, integration: null, error: null, ...overrides,
+  })
+
+  it('lists the delegated steps no plan step carries once each (the latest attempt), in a region of their own that scrolls apart from the plan', async () => {
+    const attempts = [
+      step({ id: 'a1', step: '[step 1] Format and vocabulary', state: 'failed' }),
+      step({ id: 'a2', step: '[step 1]  Format and  vocabulary', state: 'integrated', integration: { outcome: 'clean', files: ['a.ts'] }, result: { verification: 'passed', diffstat: { files: 1, additions: 3, deletions: 0 }, costUsd: null } }),
+      step({ id: 'b1', step: '[step 4] Generator and a long sentence about everything it must build', state: 'failed' }),
+    ]
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ steps: attempts }), { status: 200 })))
+    render(<MissionPlanPill projectId="p1" conversationId="c1" messages={[planRow([['Read the screen', 'completed'], ['Write the guide', 'in_progress']])]} />)
+    fireEvent.focus(screen.getByTestId('agent-composer-plan'))
+    const other = await screen.findByTestId('mission-plan-delegated-other')
+    // Two steps, not three rows: the retried one shows where it ended.
+    expect(within(other).getAllByRole('listitem')).toHaveLength(2)
+    expect(other).toHaveTextContent('Delegated · integrated · 1 file')
+    expect(other).not.toHaveTextContent('Delegated · failed[step 1]')
+    // The plan and the others each scroll on their own; the head of the panel stays put.
+    expect(screen.getByTestId('mission-plan-steps').className).toContain('overflow-y-auto')
+    expect(within(other).getByRole('list').className).toContain('overflow-y-auto')
+    expect(screen.getByTestId('mission-plan').className).toContain('min-h-0')
   })
 
   it('shows a delegated step quietly on its plan step and follows it live', async () => {

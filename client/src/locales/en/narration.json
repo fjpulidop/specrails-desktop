@@ -64,6 +64,7 @@
     "host-blocked-preflight": "Blocked before any change",
     "trace": "Trace requirements to tests",
     "trace-gate": "Trace requirements to tests before tagging",
+    "check-unchanged": "Check whether the checks already passed on this exact code",
     "trace-gaps": "Check for requirements without a test",
     "trace-budget": "Check remaining trace returns",
     "begin-trace-repair": "Send the missing tests back to the developer",

@@ -1,4 +1,5 @@
 import { installAppWorktreeProcessReaper, sweepSettledRunWorktrees } from './worktree-process-reaper'
+import { readDelegationSettings } from './modules/delegation'
 import { configureCoreChildRegistry, reapOrphanedCoreChildren } from './util/core-child-process'
 import { createDesktopUsageService } from './modules/subscription-usage/runtime/composition'
 import { createDesktopQuotaStore } from './modules/provider-quota/runtime/composition'
@@ -990,6 +991,10 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     projectKey: (projectId) => registry.getProjectRow(projectId)?.slug ?? null,
     revokeCapability: revokeAgentCapability,
     // "Allow sub-agents": the project setting decides; missions without a project use the app setting.
+    scribe: (conversation) => scribeEnabled(conversation.id),
+    // The pre-hand-off: on by default (app setting), for a mission whose project can run delegated steps.
+    preHandOff: (conversation) => readDelegationSettings(registry.desktopDb).preHandOffCheck && !!conversation.pinned_project_id && !!registry.getContext(conversation.pinned_project_id)?.specSync,
+    preHandOffReview: (conversation) => sessionRoles(conversation.id)?.resolved.roles.some((role) => role.id === 'scribe' && role.enabled && role.review === true) === true,
     subagentPolicy: (conversation) => resolveSubagentPolicy({
       surface: 'mission',
       projectAllows: conversation.pinned_project_id ? projectAllowsSubagents(conversation.pinned_project_id) : null,
@@ -1071,6 +1076,8 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       return context ? getProjectSettings(context.db).agentRoles : null
     },
   })
+  /** The living spec is on for the conversation: Specrails keeps the OpenSpec change of its Intent current (the opt-in scribe role). */
+  const scribeEnabled = (conversationId: string): boolean => sessionRoles(conversationId)?.resolved.roles.some((role) => role.id === 'scribe' && role.enabled) === true
   const preparedIntentTurns = new Map<string, { key: string; at: number }>()
   const flowTurnContext = createFlowTurnContext({
     conversationProject: (conversationId) => getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id ?? null,

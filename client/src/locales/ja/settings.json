@@ -826,7 +826,11 @@
     "role": {
       "builder": "ビルダー",
       "verifier": "検証役",
-      "runner": "実行役"
+      "runner": "実行役",
+      "scribe": "書記役"
+    },
+    "hint": {
+      "scribe": "既定でオン。Intent の pre-hand-off で、Specrails はその OpenSpec 変更も書き、変更が提案するチェックを実行し、不足を示します。hand-off は差分全体から導出し直さずにそれを採用します。pre-hand-off ごとに導出 1 回分のコストがかかります。設定済みのチェックだけを実行するにはオフにします。"
     },
     "enabled": "{{role}} を有効化",
     "modelLabel": "{{role}} のモデル",
@@ -855,7 +859,9 @@
     "routing": {
       "inherit": "ミッションと同じ（既定）",
       "tiered": "同じプロバイダーの安価なティア"
-    }
+    },
+    "preReviewLabel": "hand-off 前のレビュー",
+    "preReviewHint": "既定ではオフ。Intent のエージェントが pre-hand-off を実行すると、レビュアーがコードとテストも読み、hand-off のレビューが却下する点を伝えます。テストは良くなりますが、hand-off ごとにレビューが 1〜2 回増え、修正ラウンドを必ず省けるわけではありません。"
   },
   "sessionRenewal": {
     "title": "計画ステップで新しいセッション",

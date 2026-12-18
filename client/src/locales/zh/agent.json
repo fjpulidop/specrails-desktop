@@ -1240,12 +1240,14 @@
         "settling": "请等待 Intent 保存完状态",
         "busy": "请等待当前操作完成",
         "noSpec": "Intent 的 spec 尚未就绪",
-        "noChanges": "暂无可交接的内容：没有文件被更改"
+        "noChanges": "暂无可交接的内容：没有文件被更改",
+        "checking": "代理正在 hand-off 前检查工作；请等待其完成"
       },
       "viewChangesStats": "查看更改 · {{files}}，+{{additions}} −{{deletions}}",
       "handOff": "交给 Rail",
       "close": "关闭此 Intent",
-      "closed": "Intent 已关闭，分支已保留。"
+      "closed": "Intent 已关闭，分支已保留。",
+      "handOffAnyway": "仍然 hand-off"
     },
     "preview": {
       "open": "预览",
@@ -1401,6 +1403,68 @@
       },
       "openMission": "打开 Intent 任务",
       "started": "正在 {{branch}} 上探索规格 #{{id}}"
+    },
+    "spec": {
+      "syncing": "Spec：正在更新…",
+      "never": "Spec：尚未同步",
+      "failed": "Spec：上次同步未完成，hand-off 将自行推导",
+      "currentUnknown": "Spec：已同步",
+      "currentRequirements_one": "Spec：已同步，{{count}} 条需求",
+      "currentRequirements_other": "Spec：已同步，{{count}} 条需求",
+      "currentTested_one": "Spec：已同步，{{count}} 条需求中有 {{tagged}} 条带标记测试",
+      "currentTested_other": "Spec：已同步，{{count}} 条需求中有 {{tagged}} 条带标记测试",
+      "misses": "仍缺少：",
+      "missUntested_one": "{{count}} 条需求没有测试",
+      "missUntested_other": "{{count}} 条需求没有测试",
+      "missTags_one": "此更改涉及的文件中有 {{count}} 个测试标记指向不存在的需求(可能早于此更改)",
+      "missTags_other": "此更改涉及的文件中有 {{count}} 个测试标记指向不存在的需求(可能早于此更改)",
+      "missDecisions_one": "{{count}} 项决定未记录",
+      "missDecisions_other": "{{count}} 项决定未记录",
+      "missFiles_one": "{{count}} 个已更改文件未说明",
+      "missFiles_other": "{{count}} 个已更改文件未说明",
+      "pill": "书记",
+      "pillTitle": "书记",
+      "pillDescription": "Specrails 在 hand-off 之前对此 Intent 的记录。代理在运行自己的 pre-hand-off 时，或在你转交时才会读到。",
+      "pillOpen": "打开书记的记录",
+      "sectionChecks": "hand-off 检查",
+      "installed": "为运行检查已在本机安装:",
+      "sectionSpec": "Spec",
+      "sectionHistory": "历史",
+      "checksNever": "尚未在此工作上运行。",
+      "checksRunning": "检查：正在当前工作上运行…",
+      "checksBlocked": "检查：无法在此运行",
+      "checksFailed_one": "检查：{{total}} 条命令中有 {{count}} 条失败",
+      "checksFailed_other": "检查：{{total}} 条命令中有 {{count}} 条失败",
+      "checksPassed_one": "检查：{{count}} 条命令通过",
+      "checksPassed_other": "检查：{{count}} 条命令通过",
+      "checksPassedStale_one": "检查：{{count}} 条通过，此后文件已更改",
+      "checksPassedStale_other": "检查：{{count}} 条通过，此后文件已更改",
+      "checkNow": "运行 pre-hand-off",
+      "checkRunning": "运行中…",
+      "tellAgent": "把记录交给代理",
+      "toldAgent": "已发送给代理",
+      "nothingToTell": "没有可转交的内容",
+      "historyCheck": "Pre-hand-off",
+      "historySync": "Spec 同步",
+      "historyState": "{{state}}",
+      "historySeconds_one": "{{count}} 秒",
+      "historySeconds_other": "{{count}} 秒",
+      "verdict": {
+        "passed": "通过",
+        "failed": "失败",
+        "blocked": "无法运行"
+      },
+      "repoNoChecks": "此仓库未配置检查",
+      "repoNotRun": "此处未运行任何内容",
+      "repoOther": "其他",
+      "historyCheckpoint": "检查点",
+      "checksNotRun": "检查：尚未在此工作上运行。hand-off 会自行发现失败，但每次需要一轮修正。",
+      "sectionReview": "hand-off 前的评审",
+      "reviewIssues_one": "评审：hand-off 评审会驳回 {{count}} 项",
+      "reviewIssues_other": "评审：hand-off 评审会驳回 {{count}} 项",
+      "reviewClean": "评审：无需修正",
+      "reviewJudged_one": "已评判 {{count}} 项需求，其中 {{weak}} 项未被其测试证明",
+      "reviewJudged_other": "已逐项评判 {{count}} 项需求，其中 {{weak}} 项未被其测试证明"
     }
   },
   "flowReturn": {
@@ -1712,7 +1776,7 @@
     "title": "用量",
     "description": "按代理显示此任务的 token 与成本:主代理、其子代理及其 Intent。",
     "open": "用量:{{value}}",
-    "openWarning": "用量:{{value}}。主代理的内存已用 {{percent}}%",
+    "openWarning": "用量:{{value}}。当前工作代理的对话已占其窗口的 {{percent}}%",
     "processed": "已处理 {{tokens}} 个 token",
     "cached": "+{{tokens}} 从缓存读取",
     "cost": "成本 {{usd}}",
@@ -1721,6 +1785,7 @@
     "planValueNamed": "按标价计 {{usd}},已包含在你的 {{plan}} 套餐中",
     "kinds": "输入 {{input}} · 缓存写入 {{cacheWrite}} · 输出 {{output}} · 缓存读取 {{cacheRead}}",
     "agentsTitle": "按代理",
+    "agentsHint": "每个代理在整个任务中的新增工作量。从缓存重新读取的部分不计入。",
     "agent": {
       "main": "主代理",
       "intent": "Intent 代理",
@@ -1740,7 +1805,9 @@
       "unreported-subagents": "部分子代理未报告用量。",
       "ledger-only": "主代理的 token 来自提供方的账本。"
     },
-    "memoryTitle": "主代理内存",
+    "memoryTitle": "当前对话大小",
+    "memoryTitleOf": "{{agent}}:当前对话大小",
+    "memoryHint": "对话此刻占其窗口的比例。每次回复都会重新读取它,几乎全部来自缓存,因此不计入上方的合计。",
     "agentMemory": "内存已用 {{percent}}%",
     "empty": "暂无用量。"
   },
@@ -2313,7 +2380,8 @@
     "role": {
       "builder": "构建者",
       "verifier": "验证者",
-      "runner": "执行者"
+      "runner": "执行者",
+      "scribe": "记录者"
     },
     "sameAsMission": "与任务相同",
     "defaultModel": "默认模型",

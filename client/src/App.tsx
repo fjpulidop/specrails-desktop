@@ -764,6 +764,7 @@ function DesktopApp() {
         {FEATURE_TERMINAL_PANEL && activeProjectId && activeProject && (
           <BottomPanel
             projectId={activeProjectId}
+            projectName={activeProject.name}
             provider={activeProject.provider}
             providers={projectProviders(activeProject)}
             state={panelState}

@@ -114,7 +114,7 @@ export function flowChangeId(title: string | null | undefined, holder: (id: stri
   throw new Error(`No free OpenSpec change name for "${stem}"`)
 }
 
-const REVIEW_SCHEMA = {
+export const REVIEW_SCHEMA = {
   type: 'object',
   additionalProperties: false,
   required: ['approved', 'summary', 'issues', 'score', 'unrequested', 'followUps'],
@@ -234,6 +234,22 @@ export const FLOW_PROPOSAL_QUESTION_NO_ROUND = 'proposal-question-final'
  * the plain `counter < limit` nodes the lineage reader names.
  */
 export const FLOW_CHECK_ROUND_ROOM_EXPR = '$vars.checkRepairs < $vars.checkRepairLimit && $vars.correctionRounds < $vars.totalRoundLimit'
+/**
+ * The latest check passed on the very candidate the round is about to check: the fixer reported that
+ * candidate (it changed no code) and the deriver's turn left it as it was. False on the first round
+ * (no check, no fixer yet), after a failed check, and whenever either hash differs or is missing.
+ */
+/** The derivation adopted the change that already existed, reading nothing again (Core `deriveAdopt`). */
+export const FLOW_ADOPTED_EXPR = 'exists($outputs.derive.adopted) && $outputs.derive.adopted == true'
+/**
+ * The change already existed and no changed file moved since it was last derived: its requirement ids are
+ * the ones the session could tag its tests against, whether the change was adopted whole or only brought
+ * up to date (a decision stated after the last pre-hand-off). The host's trace then says whether a tag step is needed.
+ */
+export const FLOW_TAGS_MAY_STAND_EXPR = `(${FLOW_ADOPTED_EXPR}) || (exists($outputs.derive.movedFiles) && $outputs.derive.movedFiles == 0)`
+export const FLOW_CHECK_UNCHANGED_EXPR = 'exists($outputs.check.valid) && $outputs.check.valid == true && exists($outputs.check.candidateHash)'
+  + ' && exists($outputs.fix.candidateHash) && $outputs.fix.candidateHash == $outputs.check.candidateHash'
+  + ' && exists($outputs.derive.candidateHash) && $outputs.derive.candidateHash == $outputs.check.candidateHash'
 export const FLOW_GRANT_ROOM_EXPR = `$vars.roundsGranted < ${FLOW_GRANTED_ROUNDS} && $vars.correctionRounds < $vars.totalRoundLimit`
 
 export interface FlowSpecOptions {
@@ -290,6 +306,9 @@ export function flowSpecFeatures(capabilities?: Record<string, number>, options:
     flakyConfirm: has('verificationFlakyConfirm'),
     requestedReverify: decisions && environmentBranch && has('verificationReverify'),
     archiveRetry: typedEnds,
+    // Core `deriveAdopt`: a change derived before (a relaunch after Back to Intent, a sync during the
+    // session) is read only where the code moved since, and not at all when nothing did.
+    adopt: has('deriveAdopt'),
     trace,
     carry: has('receiptCarry') && (options.carryReceipt ?? FLOW_CARRY_DEFAULT) !== 'off',
     readRetry: has('nodeRetryCodes'),
@@ -338,7 +357,7 @@ export const FLOW_DELIVER_GUARD_EXPR = [
 export function flowSpecGraph(capabilities?: Record<string, number>, options: FlowSpecOptions = {}): LoopGraph {
   const change = '{{run.changeId}}'
   const features = flowSpecFeatures(capabilities, options)
-  const { hostBlockers, testEvidence, typedEnds, decisions, environmentBranch, proposalDrop, fingerprint, flakyConfirm, requestedReverify, archiveRetry, trace, carry, readRetry, deliver } = features
+  const { hostBlockers, testEvidence, typedEnds, decisions, environmentBranch, proposalDrop, fingerprint, flakyConfirm, requestedReverify, archiveRetry, adopt, trace, carry, readRetry, deliver } = features
   // Speed experiments: only the ones this Core can serve, and only those travel with the graph.
   const servable: Record<LoopExperiment, boolean> = {
     // Advice is the review's own `followUps` list here, so the re-review rules need no capability.
@@ -377,6 +396,8 @@ export function flowSpecGraph(capabilities?: Record<string, number>, options: Fl
   const afterDerive = trace ? 'tag-gate' : 'tag'
   const afterTag = trace ? 'trace' : 'check'
   const afterCheckPass = trace ? 'trace-receipt' : 'review'
+  // A round in which the tag step did not run enters the check through the question whether this candidate was checked already.
+  const checkEntry = trace ? 'check-unchanged' : 'check'
   const environmentEnd = FLOW_ENVIRONMENT_BLOCKED_END
   const checkRepairEntry = typedEnds ? 'check-repair-budget' : 'correction-budget'
   const reviewRoundEntry = typedEnds ? 'review-budget' : 'correction-budget'
@@ -397,14 +418,25 @@ export function flowSpecGraph(capabilities?: Record<string, number>, options: Fl
     ...(compact ? { [REVIEW_EVIDENCE_VAR]: '' } : {}),
     ...(deliver ? { openFindings: 0 } : {}),
     ...(typedEnds && flakyConfirm ? { archiveReverified: '' } : {}) } }, { next: 'derive', failed: 'failed' })
-  node('derive', 'Derive OpenSpec change', 'derive-change', { change, summaryPath: FLOW_SUMMARY_FILE, feedback: '{{run.latestFindings}}' }, { pass: afterDerive, fail: 'repair-guard' })
+  node('derive', 'Derive OpenSpec change', 'derive-change', { change, summaryPath: FLOW_SUMMARY_FILE, feedback: '{{run.latestFindings}}', ...(adopt ? { adopt: true } : {}) }, { pass: afterDerive, fail: 'repair-guard' })
   if (trace) {
-    // First round: the tag step always runs (the requirement ids only exist since derive wrote them).
-    // Later rounds: it runs only when the host's own trace cannot show a tagged test for every
-    // requirement. A trace that could not be computed proves nothing, so the step runs as before.
-    condition('tag-gate', 'Is this a later round?', '$vars.laterRound == 1', 'trace-gate', 'tag', 360)
+    // First round: the tag step runs (the requirement ids only exist since derive wrote them), unless the
+    // run ADOPTED a change that already existed (a pre-hand-off or an earlier run wrote it, so the session
+    // could tag its tests against those ids): then, as in later rounds, it runs only when the host's own
+    // trace cannot show a tagged test for every requirement. A trace that could not be computed proves
+    // nothing, so the step runs as before.
+    condition('tag-gate', 'Is this a later round?', '$vars.laterRound == 1', 'trace-gate', adopt ? 'tag-adopted' : 'tag', 360)
+    if (adopt) condition('tag-adopted', 'Did the change already stand, with no file moved since?', FLOW_TAGS_MAY_STAND_EXPR, 'trace-gate', 'tag', 360)
     node('trace-gate', 'Trace requirements to tests (before tagging)', tracePiece, { change }, { clean: 'tag-skipped', attention: 'tag-skipped', gaps: 'tag', incomplete: 'tag', failed: 'tag' }, 360)
-    assign('tag-skipped', 'Record that the tag step was not needed', { set: { tagReport: 'The tag step did not run in this round: the host traced a tagged test to every requirement the change adds or modifies. {{outputs.trace-gate.summary}}' } }, 'check', 360)
+    assign('tag-skipped', 'Record that the tag step was not needed', { set: { tagReport: 'The tag step did not run in this round: the host traced a tagged test to every requirement the change adds or modifies. {{outputs.trace-gate.summary}}' } }, checkEntry, 360)
+    // A correction round that only changed the artifacts (the fixer rightly touched no code, the deriver
+    // rewrote the specs) leaves the candidate the checks already passed on: its hash leaves the change's
+    // own directory out, and Core holds that passing receipt for exactly this candidate. Running the suite
+    // again proves nothing new, so the round goes on to the review with that receipt. Any change to the
+    // code or its tests gives another hash, and a check that failed is never carried. Only this route asks:
+    // when the tag step ran, it may have edited test files after the deriver reported its candidate (a
+    // benchmark run reviewed, and then could not archive, a candidate no check had seen).
+    condition('check-unchanged', 'Did the checks already pass on this exact candidate?', FLOW_CHECK_UNCHANGED_EXPR, afterCheckPass, 'check', 360)
   }
   // The requirement ids only exist once derive wrote the delta specs, so the Intent's tests cannot carry
   // them yet: without this step every first review failed on missing tags alone and spent a whole
@@ -424,6 +456,11 @@ export function flowSpecGraph(capabilities?: Record<string, number>, options: Fl
       `Tag the existing tests of OpenSpec change ${change} with the requirements they demonstrate.`,
       `Read the delta specs under openspec/changes/${change}/specs/. For every ADDED or MODIFIED requirement, find the tests in this worktree that demonstrate it and add its id to their titles as \`[spec:<capability>/<requirement-slug>]\` (or a \`// spec: <capability>/<requirement-slug>\` comment, \`# spec:\` in Python and shell, on the line before the test).`,
       'The slug is the requirement name after `### Requirement:`, lowercased, accents removed, every run of other characters one dash. A test already carrying the right tag stays as it is.',
+      // The session often tags as it writes, before the requirement ids exist, and guesses them. The host trace
+      // counts such a tag in a changed file as a gap, so the round after a correction ran this whole step again.
+      // Sent with the Core generation whose trace reads those tags in any language (`deriveAdopt`): an older Core
+      // receives the prompt it always received.
+      ...(adopt ? ['A tag in a test file of this change that cites a requirement that does not exist (a guessed capability or slug) is wrong: change it to the id of the ADDED or MODIFIED requirement its test demonstrates, or remove it when the test demonstrates none of them. Leave the tags of unchanged test files alone.'] : []),
       'Then, for every ADDED or MODIFIED requirement no existing test demonstrates, add one focused test that asserts its observable behaviour (its scenarios), tagged with its id, in a test file that already differs from the base (part of this change), reusing that file\'s harness and helpers. Run every test file you touched, in full.',
       ...(testEvidence
         ? [`Then bring openspec/changes/${change}/tasks.md and design.md up to date with the tests: wherever they say a behaviour has no automated test or name the evidence for a task, cite the tests you tagged or added, and add every test file you changed to the files the change touches. Change nothing else there.`]
@@ -438,6 +475,7 @@ export function flowSpecGraph(capabilities?: Record<string, number>, options: Fl
   node('tag-report', 'Record the tag step report', 'assign', { set: { tagReport: '{{outputs.tag.structured}}' } }, { next: afterTag, failed: 'failed' }, 360)
   // The trace of the candidate the check and the reviewer will see: Core hands the reviewer the trace
   // whose candidate is the one under review. It reports; no outcome of it fails or repeats anything.
+  // After the tag step the candidate is whatever that step left (it edits test files), so the checks always run.
   if (trace) node('trace', 'Trace requirements to tests', tracePiece, { change }, traceEnds('check'), 360)
   node('repair-guard', 'Repair the derivation once', 'condition', { expr: `$vars.derivationRepairs < ${FLOW_DERIVATION_REPAIRS}` }, { true: 'repair-count', false: 'failed' }, 360)
   node('repair-count', 'Count derivation repair', 'assign', { increment: { derivationRepairs: 1 } }, { next: 'derive', failed: 'failed' }, 360)

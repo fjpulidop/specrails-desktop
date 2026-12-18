@@ -3,7 +3,7 @@
  * read tolerantly: a malformed value reads as its empty default, never throws.
  */
 import type { DbInstance } from '../../../db'
-import { DELEGATED_STEP_STATES, OPEN_STEP_STATES, type DelegatedStep, type DelegatedStepState, type ParentRef } from '../domain'
+import { DELEGATED_STEP_STATES, DELEGATION_ROLES, OPEN_STEP_STATES, type DelegatedStep, type DelegatedStepState, type ParentRef } from '../domain'
 import type { DelegatedStepStore } from '../ports'
 
 interface Row {
@@ -48,7 +48,7 @@ function toStep(row: Row): DelegatedStep {
   const verify = json<DelegatedStep['verify'] | null>(row.verify, null)
   return {
     id: row.id, parent, conversationId: row.conversation_id, planStep: row.plan_step, brief: row.brief,
-    role: row.role === 'verifier' || row.role === 'runner' ? row.role : 'builder',
+    role: (DELEGATION_ROLES as readonly string[]).includes(row.role) ? row.role as DelegatedStep['role'] : 'builder',
     files: json<string[]>(row.files, []), verify: verify && typeof verify === 'object' && 'kind' in verify ? verify : { kind: 'verifier' },
     budgetUsd: row.budget_usd, needs: json<string[]>(row.needs, []), integrate: row.integrate === 'manual' ? 'manual' : 'auto',
     baseSha: row.base_sha, branch: row.branch, worktreePath: row.worktree_path, runId: row.run_id,

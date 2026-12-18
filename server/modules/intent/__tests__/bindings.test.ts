@@ -694,7 +694,7 @@ describe('settlement publication bindings', () => {
     expect(summary).toContain('   ↳ Agent: Voy a mirar qué efectos hay ya en el código.')
     expect(summary).toContain('2. [2026-10-22 12:55 UTC] puedes incluir todas')
     expect(summary).toContain('   ↳ Agent: Sí. Añado un catálogo de 27 efectos.')
-    expect(summary).toContain('- [2026-10-22 13:21 UTC] every effect is toggleable from Options')
+    expect(summary).toContain('- D-001 [2026-10-22 13:21 UTC] every effect is toggleable from Options')
     expect(summary).not.toContain('me gustaría añadir')
     expect(summary).not.toContain('run-failure briefing')
     expect(summary).not.toContain('(none)')
@@ -731,6 +731,28 @@ describe('settlement publication bindings', () => {
     expect(empty.resolve('flow-1')).not.toHaveProperty('acceptedScope')
   })
 
+  it('reads what the agent wrote in a turn still running: its decisions keep the ids they will have once the turn is stored', () => {
+    const ctx = context()
+    const conversation = createAgentConversation(ctx.desktopDb, { title: 'm' } as never)
+    const window = { conversationId: conversation.id, idea: 'Kanban', from: '1970-01-01', to: null }
+    addAgentMessage(ctx.desktopDb, { conversationId: conversation.id, role: 'user', content: 'Build a board' })
+    addAgentMessage(ctx.desktopDb, { conversationId: conversation.id, role: 'assistant', content: 'ok\nDecision: three columns' })
+    addAgentMessage(ctx.desktopDb, { conversationId: conversation.id, role: 'user', content: 'Add the wide layout here' })
+    // The reply to that is being written: a pre-hand-off the agent starts inside the turn must see its decision.
+    const live = 'Doing the wide layout.\nDecision: the redesign applies only above 760 px'
+    const during = flowConversationSummary(ctx.desktopDb, { ...window, live })
+    expect(during).toMatch(/^- D-001 (\[[^\]]+\] )?three columns$/m)
+    expect(during).toMatch(/^- D-002 (\[[^\]]+\] )?the redesign applies only above 760 px$/m)
+    expect(flowConversationSummary(ctx.desktopDb, window)).not.toContain('760 px')
+    // Once the turn is stored, the hand-off reads the same decisions under the same ids.
+    addAgentMessage(ctx.desktopDb, { conversationId: conversation.id, role: 'assistant', content: live })
+    const after = flowConversationSummary(ctx.desktopDb, { ...window, live: '' })
+    const ids = (summary: string) => summary.split('\n').filter((line) => /^- D-\d+/.test(line)).map((line) => line.replace(/\[[^\]]+\] /, ''))
+    expect(ids(after)).toEqual(ids(during))
+    // Nothing in flight changes nothing.
+    expect(flowConversationSummary(ctx.desktopDb, { ...window, live: '   ' })).toBe(flowConversationSummary(ctx.desktopDb, window))
+  })
+
   it('summarizes the Intent conversation for the hand-off (user messages and decisions)', () => {
     const ctx = context()
     const conversation = createAgentConversation(ctx.desktopDb, { title: 'm' } as never)
@@ -738,7 +760,7 @@ describe('settlement publication bindings', () => {
     addAgentMessage(ctx.desktopDb, { conversationId: conversation.id, role: 'assistant', content: 'ok\nDecision: three columns' })
     const summary = flowConversationSummary(ctx.desktopDb, { conversationId: conversation.id, idea: 'Kanban', from: '1970-01-01', to: null })
     expect(summary).toContain('transcriptTurns: 1')
-    expect(summary).toMatch(/^- (\[[^\]]+\] )?three columns$/m)
+    expect(summary).toMatch(/^- D-001 (\[[^\]]+\] )?three columns$/m)
     const repository = createSqliteFlowRepository(ctx.db)
     repository.insert({ id: 'flow-1', conversationId: conversation.id, ticketId: 7, state: 'paused', branch: 'b', worktreePath: '/wt', baseSha: null, headSha: 'a'.repeat(40), coreSessionId: null, railIndex: 1, deliveryId: null, step: 'handoff:launch', createdAt: 't', updatedAt: 't' })
     const authority = createFlowHandOffAuthority(repository, { now: () => 't' }, undefined, () => summary)

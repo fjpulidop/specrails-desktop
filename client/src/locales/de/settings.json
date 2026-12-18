@@ -826,7 +826,11 @@
     "role": {
       "builder": "Builder",
       "verifier": "Prüfer",
-      "runner": "Ausführer"
+      "runner": "Ausführer",
+      "scribe": "Schreiber"
+    },
+    "hint": {
+      "scribe": "Standardmäßig an. Im Pre-Hand-off eines Intents schreibt Specrails zusätzlich dessen OpenSpec-Änderung, führt die von ihr vorgeschlagenen Prüfungen aus und sagt, was ihr noch fehlt; der Hand-off übernimmt sie, statt sie aus dem ganzen Diff abzuleiten. Kostet eine Ableitung pro Pre-Hand-off; ausschalten, um nur die konfigurierten Prüfungen auszuführen."
     },
     "enabled": "{{role}} an",
     "modelLabel": "Modell für {{role}}",
@@ -855,7 +859,9 @@
     "routing": {
       "inherit": "Wie die Mission (Standard)",
       "tiered": "Günstigere Stufen desselben Anbieters"
-    }
+    },
+    "preReviewLabel": "Review vor dem Hand-off",
+    "preReviewHint": "Standardmäßig aus. Wenn der Agent eines Intents seinen Pre-Hand-off ausführt, liest ein Reviewer zusätzlich den Code und die Tests und sagt ihm, was das Hand-off-Review ablehnen würde. Verbessert die Tests; kostet ein bis zwei zusätzliche Reviews pro Hand-off und erspart nicht immer eine Korrekturrunde."
   },
   "sessionRenewal": {
     "title": "Neue Sitzungen bei Planschritten",

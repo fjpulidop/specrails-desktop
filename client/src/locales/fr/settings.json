@@ -826,7 +826,11 @@
     "role": {
       "builder": "Constructeur",
       "verifier": "Vérificateur",
-      "runner": "Exécutant"
+      "runner": "Exécutant",
+      "scribe": "Scribe"
+    },
+    "hint": {
+      "scribe": "Activé par défaut. Dans le pré-hand-off d'un Intent, Specrails écrit aussi son changement OpenSpec, exécute les vérifications qu'il propose et dit ce qui lui manque : le hand-off l'adopte au lieu de le dériver de tout le diff. Coûte une dérivation par pré-hand-off ; désactivez-le pour n'exécuter que les vérifications configurées."
     },
     "enabled": "{{role}} activé",
     "modelLabel": "Modèle de {{role}}",
@@ -855,7 +859,9 @@
     "routing": {
       "inherit": "Celui de la mission (par défaut)",
       "tiered": "Niveaux moins chers du même fournisseur"
-    }
+    },
+    "preReviewLabel": "Revue avant le hand-off",
+    "preReviewHint": "Désactivé par défaut. Quand l'agent d'un Intent lance son pré-hand-off, un relecteur lit aussi le code et ses tests et lui dit ce que la revue du hand-off rejetterait. Améliore les tests ; coûte une ou deux revues de plus par hand-off et n'évite pas toujours un tour de correction."
   },
   "sessionRenewal": {
     "title": "Nouvelles sessions aux étapes du plan",

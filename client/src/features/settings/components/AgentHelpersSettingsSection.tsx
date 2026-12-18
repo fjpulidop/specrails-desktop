@@ -17,9 +17,14 @@ import { notifyError } from '../../../lib/notify-error'
 // agent. MCP servers: the app's "Connectors in missions" list unless a project
 // narrows it to the servers it actually needs.
 
-export const HELPER_ROLES = ['builder', 'verifier', 'runner'] as const
+export const HELPER_ROLES = ['builder', 'verifier', 'runner', 'scribe'] as const
+/** Helpers that are off until turned on (the server's `OPT_IN_AGENT_ROLE_IDS`); the others are on until turned off. */
+const OPT_IN_ROLES: readonly string[] = []
+/** Helpers whose switch needs a line saying what it does and costs. */
+const HINTED_ROLES: readonly string[] = ['scribe']
+const roleEnabled = (role: string, setting: { enabled?: boolean }): boolean => setting.enabled ?? !OPT_IN_ROLES.includes(role)
 type HelperRole = (typeof HELPER_ROLES)[number]
-type RoleSetting = { enabled?: boolean; model?: string; effort?: string }
+type RoleSetting = { enabled?: boolean; model?: string; effort?: string; review?: boolean }
 type RolesSetting = Partial<Record<HelperRole, RoleSetting>>
 type McpSetting = { mode: 'app' } | { mode: 'only'; names: string[] }
 
@@ -30,7 +35,9 @@ const EFFORT_CHOICES = ['inherit', 'low', 'medium', 'high', 'xhigh'] as const
 function withRole(current: RolesSetting | null, role: HelperRole, patch: RoleSetting): RolesSetting | null {
   const merged: RoleSetting = { ...(current?.[role] ?? {}), ...patch }
   for (const key of Object.keys(merged) as Array<keyof RoleSetting>) if (merged[key] === undefined) delete merged[key]
-  if (merged.enabled === true) delete merged.enabled
+  // Only what differs from the role's default is stored.
+  if (merged.enabled === !OPT_IN_ROLES.includes(role)) delete merged.enabled
+  if (merged.review !== true) delete merged.review
   const next: RolesSetting = { ...(current ?? {}) }
   if (Object.keys(merged).length) next[role] = merged
   else delete next[role]
@@ -139,7 +146,7 @@ export function ProjectAgentHelpersSection() {
               return (
                 <div key={role} className="flex flex-wrap items-center gap-2" data-testid={`agent-helper-role-${role}`}>
                   <Switch
-                    checked={setting.enabled !== false}
+                    checked={roleEnabled(role, setting)}
                     onCheckedChange={(enabled) => changeRole(role, { enabled })}
                     disabled={saving}
                     aria-label={t('agentHelpers.enabled', { role: t(`agentHelpers.role.${role}`) })}
@@ -164,6 +171,23 @@ export function ProjectAgentHelpersSection() {
                       {EFFORT_CHOICES.map((choice) => <SelectItem key={choice} value={choice} className="text-xs">{choice === 'inherit' ? t('agentHelpers.effort.inherit') : t(`agent:effort.${choice}`)}</SelectItem>)}
                     </SelectContent>
                   </Select>
+                  {HINTED_ROLES.includes(role) && <p className="basis-full pl-11 text-xs text-muted-foreground" data-testid={`agent-helper-hint-${role}`}>{t(`agentHelpers.hint.${role}`)}</p>}
+                  {/* The scribe's own extra: a review at the end of the pre-hand-off, off until turned on. */}
+                  {role === 'scribe' && (
+                    <div className="flex basis-full items-start gap-3 pl-11 pt-1" data-testid="pre-hand-off-review-setting">
+                      <Switch
+                        checked={setting.review === true}
+                        onCheckedChange={(next) => changeRole(role, { review: next ? true : undefined })}
+                        disabled={saving || !roleEnabled(role, setting)}
+                        aria-label={t('agentHelpers.preReviewLabel')}
+                        data-testid="pre-hand-off-review-switch"
+                      />
+                      <div className="space-y-0.5">
+                        <p className="text-xs">{t('agentHelpers.preReviewLabel')}</p>
+                        <p className="text-xs text-muted-foreground">{t('agentHelpers.preReviewHint')}</p>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )
             })}

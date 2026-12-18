@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   DELEGATION_DEFAULTS, DelegationError, isSettledStep, needsStatus, normalizeDelegationSettings, normalizeStepInput, parseStrategy, phaseOfNode,
   stepAttention, stepView, stepsToStart, transition, validateDelegationSettingsPatch,
-  type DelegatedStepState, type StepEvent,
-} from '../domain'
+  type DelegatedStepState, type StepEvent, SPEC_SYNC_BRIEF, SPEC_SYNC_STEP } from '../domain'
 import { NOW, makeStep } from './fixtures'
 
 const result = { verification: 'passed' as const, files: [], diffstat: { files: 0, additions: 0, deletions: 0 }, costByRole: {}, endNode: 'done' }
@@ -116,12 +115,20 @@ describe('input and settings', () => {
       { step: 'x', brief: 'y', role: 'admin' }, { step: 'x', brief: 'y', budgetUsd: 0 }, { step: 'x', brief: 'y', verify: 'maybe' }, { step: 'x', brief: 'y', needs: ['a b'] }]) {
       expect(() => normalizeStepInput(bad, DELEGATION_DEFAULTS), JSON.stringify(bad)).toThrow(DelegationError)
     }
+    // A spec sync carries no task of the orchestrator's: its step and brief default; any other role still needs both.
+    expect(normalizeStepInput({ role: 'scribe' }, DELEGATION_DEFAULTS)).toMatchObject({ role: 'scribe', planStep: SPEC_SYNC_STEP, brief: SPEC_SYNC_BRIEF, integrate: 'auto' })
+    expect(normalizeStepInput({ role: 'scribe', step: 'Spec now' }, DELEGATION_DEFAULTS).planStep).toBe('Spec now')
+    expect(normalizeStepInput({ role: 'preflight' }, DELEGATION_DEFAULTS)).toMatchObject({ role: 'preflight', planStep: 'Pre-hand-off check', integrate: 'auto' })
+    expect(() => normalizeStepInput({ role: 'verifier' }, DELEGATION_DEFAULTS)).toThrow(DelegationError)
     expect(parseStrategy(undefined)).toBe('auto')
     expect(() => parseStrategy('force')).toThrow(/strategy/)
   })
 
   it('reads stored settings tolerantly and validates a patch strictly', () => {
-    expect(normalizeDelegationSettings(null)).toEqual({ maxConcurrentSteps: 3, defaultBudgetUsd: null, autoIntegrate: true })
+    expect(normalizeDelegationSettings(null)).toEqual({ maxConcurrentSteps: 3, defaultBudgetUsd: null, autoIntegrate: true, preHandOffCheck: true })
+    expect(normalizeDelegationSettings({ preHandOffCheck: false }).preHandOffCheck).toBe(false)
+    expect(validateDelegationSettingsPatch({ preHandOffCheck: false })).toEqual({ preHandOffCheck: false })
+    expect(() => validateDelegationSettingsPatch({ preHandOffCheck: 'no' })).toThrow(/preHandOffCheck/)
     expect(normalizeDelegationSettings({ maxConcurrentSteps: 99, defaultBudgetUsd: -1, autoIntegrate: 'yes' })).toEqual(DELEGATION_DEFAULTS)
     expect(validateDelegationSettingsPatch({ maxConcurrentSteps: 2, defaultBudgetUsd: null })).toEqual({ maxConcurrentSteps: 2, defaultBudgetUsd: null })
     expect(() => validateDelegationSettingsPatch({ maxConcurrentSteps: 0 })).toThrow(/maxConcurrentSteps/)

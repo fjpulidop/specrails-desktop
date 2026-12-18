@@ -16,6 +16,7 @@ describe('resolveAgentRoles', () => {
   it('inherit routing (the default) keeps every helper on the mission model: nothing changes', () => {
     const resolved = resolveAgentRoles({ mission: opusXhigh, support: claude, catalog: claudeCatalog, routing: 'inherit', project: null, override: null })
     expect(resolved.differs).toBe(false)
+    // The scribe is resolved like the others, on.
     for (const role of resolved.roles) expect(role).toMatchObject({ enabled: true, model: 'opus', effort: 'xhigh', inherits: true, source: 'app' })
   })
 
@@ -77,7 +78,7 @@ describe('renderRoleFiles', () => {
   it('renders Claude agents with model, effort and read-only tools for non-writers', () => {
     const { files, remove } = renderRoleFiles(claude, tiered)
     expect(files.map((file) => file.rel)).toEqual(['.claude/agents/custom-sr-builder.md', '.claude/agents/custom-sr-verifier.md'])
-    expect(remove).toEqual(['.claude/agents/custom-sr-runner.md'])
+    expect(remove).toEqual(['.claude/agents/custom-sr-runner.md', '.claude/agents/custom-sr-scribe.md'])
     const [builder, verifier] = files
     expect(builder!.content).toMatch(/^---\nname: custom-sr-builder\n/)
     expect(builder!.content).toContain('model: inherit')
@@ -95,6 +96,36 @@ describe('renderRoleFiles', () => {
     expect(byRel['.codex/agents/custom-sr-verifier.toml']).toContain('model_reasoning_effort = "medium"')
     expect(byRel['.codex/agents/custom-sr-runner.toml']).toContain('model = "gpt-6-luna"\nmodel_reasoning_effort = "low"')
     expect(byRel['.codex/agents/custom-sr-runner.toml']).toMatch(/developer_instructions = '''\n[\s\S]+\n'''\n$/)
+  })
+
+  it('the scribe is on from the start, whatever the routing, until a project or a mission turns it off', () => {
+    const scribe = (project: Parameters<typeof resolveAgentRoles>[0]['project'], override: Parameters<typeof resolveAgentRoles>[0]['override'] = null, routing: 'inherit' | 'tiered' = 'inherit') =>
+      resolveAgentRoles({ mission: { provider: 'claude', model: 'opus', effort: 'high' }, support: claude, catalog: claudeCatalog, routing, project, override }).roles.find((role) => role.id === 'scribe')!
+    expect(scribe(null)).toMatchObject({ name: 'custom-sr-scribe', enabled: true })
+    expect(scribe(null, null, 'tiered').enabled).toBe(true)
+    expect(scribe(null, { useMissionModel: true }).enabled).toBe(true)
+    expect(scribe({ scribe: { enabled: false } })).toMatchObject({ enabled: false, source: 'project' })
+    expect(scribe(null, { roles: { scribe: { enabled: false } } })).toMatchObject({ enabled: false, source: 'mission' })
+    // A mission turns it back on over a project that turned it off.
+    expect(scribe({ scribe: { enabled: false } }, { roles: { scribe: { enabled: true } } })).toMatchObject({ enabled: true, source: 'mission' })
+    // Its review at the end of the pre-hand-off: off unless a project or a mission asks for it, and its alone.
+    expect(scribe(null).review).toBeUndefined()
+    expect(scribe({ scribe: { review: true } })).toMatchObject({ enabled: true, review: true, source: 'project' })
+    expect(scribe({ scribe: { review: true } }, { roles: { scribe: { enabled: true } } }).review).toBeUndefined()
+    expect(scribe(null, { useMissionModel: true, roles: { scribe: { review: true } } })).toMatchObject({ review: true })
+    expect(parseAgentRolesSetting({ scribe: { review: true } })).toEqual({ scribe: { review: true } })
+    // Off is the default: it is not stored.
+    expect(parseAgentRolesSetting({ scribe: { review: false } })).toBeNull()
+    expect(() => parseAgentRolesSetting({ scribe: { review: 'yes' } })).toThrow(/scribe\.review/)
+    expect(() => parseAgentRolesSetting({ builder: { review: true } })).toThrow(/unknown fields: review/)
+    // Specrails runs it itself (a spec sync): it is never an agent the session can call, on or off.
+    for (const project of [null, { scribe: { enabled: false } }] as const) {
+      const rendered = renderRoleFiles(claude, resolveAgentRoles({ mission: { provider: 'claude', model: 'opus', effort: 'high' }, support: claude, catalog: claudeCatalog, routing: 'inherit', project, override: null }))
+      expect(rendered.files.map((file) => file.rel)).toEqual(['.claude/agents/custom-sr-builder.md', '.claude/agents/custom-sr-verifier.md', '.claude/agents/custom-sr-runner.md'])
+      expect(rendered.remove).toEqual(['.claude/agents/custom-sr-scribe.md'])
+    }
+    // Its engine follows the same layers as the other helpers.
+    expect(scribe({ scribe: { enabled: true, model: 'fast' } }, null, 'inherit')).toMatchObject({ enabled: true, model: 'haiku' })
   })
 
   it('keeps every role stack-neutral', () => {

@@ -114,6 +114,8 @@
   "summary.cost_partial": "{{usd}} USD ainda não têm divisão: turnos registados antes da divisão de custos (options.rebuild:true reconstrói-os a partir dos diários de sessão).",
   "summary.cost_partial_final": "{{usd}} USD não podem ser divididos: esses turnos não têm diário de sessão.",
   "summary.intent_diff": "{{files}} ficheiro(s) alterado(s), +{{add}} −{{del}}.",
+  "summary.intent_spec_sync_started": "Iniciado para {{ref}}; aguarde o passo.",
+  "summary.intent_spec_sync_not_started": "Nada foi iniciado para {{ref}}: {{reason}}.",
   "summary.intent_discarded": "{{ref}} descartado.",
   "summary.intent_get": "{{ref}} está {{state}}.",
   "summary.intent_handed_off": "{{ref}} passado para um rail; acompanhe a execução com specrails_wait.",

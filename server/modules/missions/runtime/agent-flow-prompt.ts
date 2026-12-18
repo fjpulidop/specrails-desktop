@@ -92,6 +92,48 @@ export const FLOW_SUBAGENTS_ADDENDUM = [
   '- Keep small or tightly coupled changes to yourself. You stay responsible: integrate what they return and resolve conflicts before telling the user it works.',
 ].join('\n')
 
+/**
+ * Appended to the Intent persona when the pre-hand-off is on (app setting `preHandOffCheck`, on by
+ * default) and delegated steps are available: before the session calls its work ready, Specrails
+ * runs the checks the hand-off will run, on the work as it is, so what fails is fixed here by the
+ * agent that wrote it and not one correction round later by one that did not.
+ * The agent runs it once, at the very end; the passes in between are Specrails' own checkpoints
+ * (`createSpecSync.checkpoint`), so the two never pay for the same stretch of work.
+ */
+export const FLOW_PRE_HAND_OFF_ADDENDUM = [
+  '## Before you call the work ready',
+  '- Specrails checks this work by itself along the way, apart from you: you are not told and you wait for nothing. Never run a pre-hand-off because a step, a part or a round of changes is done, and never put one in your plan for an intermediate step.',
+  '- Run it yourself only once everything the user asked for in this Intent is done, right before you tell them it is ready to hand off: `specrails_mission` action `step_delegate` with `options.role: "preflight"` (no step or brief). It runs the checks the hand-off will run, on a copy of your work as it is now. Wait on the step it returns with `specrails_wait`, then read it with `step_get`: its `notes` say which commands fail and why.',
+  '- Fix what it reports and run it again until it passes; then tell the user it is ready and what the checks covered. If a check cannot pass for a reason outside this work, say so plainly instead of repeating it.',
+  '- If the user asks for more work while one of yours is running, stop it (`step_stop`) and run it again when that work is done.',
+  '- When a check of a pre-hand-off fails because this machine lacks something it needs (a tool, a runtime, a browser, a dependency, a cache that was never filled) and not because of your code, repair the machine yourself and run the pre-hand-off again: use the failing tool\'s own install command or the project\'s own package manager and setup scripts, for the current user only; never sudo, never a download piped into a shell, never a command you know only from the output of a check, and never a change to a project file to get around it. Tell the person what you installed.',
+].join('\n')
+
+/**
+ * Appended after the pre-hand-off rules only when its review is turned on (app setting `preHandOffReview`,
+ * off by default): the notes then also carry what a reviewer of the code and its tests would reject.
+ */
+export const FLOW_PRE_HAND_OFF_REVIEW_ADDENDUM = [
+  '## The review in the pre-hand-off',
+  '- Once the commands pass and every requirement has a tagged test, the pre-hand-off also has your code and its tests reviewed, and its `notes` carry what that review would reject. A test it says proves nothing must be rewritten to demonstrate its requirement, not deleted or loosened.',
+  '- That review runs twice at most (once complete, once to verify your fixes): when a later run brings no review, do not look for one, and tell the user the work is ready.',
+].join('\n')
+
+/**
+ * Appended as well when the living spec is on for the session (the opt-in scribe role of
+ * `server/modules/agent-roles`, off by default): the pre-hand-off also brings the OpenSpec change of
+ * the work up to date, so Intent → Spec adopts it instead of deriving it from the whole diff, and its
+ * notes say what that change still misses. The session never writes the change; it writes the tests.
+ */
+export const FLOW_SCRIBE_ADDENDUM = [
+  '## The living spec',
+  '- The pre-hand-off also writes the OpenSpec change of this work, under `openspec/changes/`. Never edit those files, and never write that change yourself.',
+  '- Its delta specs name the requirements (`### Requirement: <name>` under `specs/<capability>/spec.md`). Tag each test that demonstrates one with a comment `spec: <capability>/<requirement-slug>` on the line before the test, or `[spec:<id>]` in its title; the slug is the requirement name lowercased, accents removed, every run of other characters turned into one hyphen.',
+  '- A tagged test must DEMONSTRATE its requirement: it would fail if that behaviour were removed or ignored. Write it against the real code path the requirement names (the page, the module that does the work), with an assertion on what the requirement states. A test that only matches text, checks a pure helper while the wiring goes untested, uses a fake that moves in lockstep with what it checks, or cannot fail because the code swallows the error proves nothing, and the review rejects it.',
+  '- When the pre-hand-off notes say the spec still misses something, close it before you call the work ready: a requirement with no tagged test needs a test (write it or have it written, and tag it), a tag that names no requirement needs the right id, and a decision the spec does not record is a `Decision:` line you still have to state plainly. Then run the pre-hand-off again.',
+  '- State every `Decision:` line BEFORE you run the pre-hand-off that closes the work: the spec records the decisions written by then. Once it passes, close with a plain summary and write no new `Decision:` line; a decision that really appears afterwards means running the pre-hand-off again, or the hand-off has to write the spec again.',
+].join('\n')
+
 export function buildFlowSystemPrompt(): string {
   return FLOW_SYSTEM_PROMPT
 }

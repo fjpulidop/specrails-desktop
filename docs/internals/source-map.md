@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2220 source/build files. Nearby tests are linked where names
+Includes 2227 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -565,6 +565,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [IntentRepositoryPrompt.tsx](../../client/src/features/intent/components/IntentRepositoryPrompt.tsx)
 - [IntentRunCardActions.tsx](../../client/src/features/intent/components/IntentRunCardActions.tsx)
 - [IntentRunFailure.tsx](../../client/src/features/intent/components/IntentRunFailure.tsx)
+- [IntentSpecLine.tsx](../../client/src/features/intent/components/IntentSpecLine.tsx)
+- [IntentSpecPill.tsx](../../client/src/features/intent/components/IntentSpecPill.tsx)
 - [IntentStripControls.tsx](../../client/src/features/intent/components/IntentStripControls.tsx)
 - [StartInIntent.tsx](../../client/src/features/intent/components/StartInIntent.tsx)
 
@@ -580,6 +582,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [intent-failure.ts](../../client/src/features/intent/lib/intent-failure.ts)
 - [intent-offer.ts](../../client/src/features/intent/lib/intent-offer.ts)
 - [intent-run-tone.ts](../../client/src/features/intent/lib/intent-run-tone.ts)
+- [use-intent-spec.ts](../../client/src/features/intent/lib/use-intent-spec.ts)
 
 ## client/src/features/jobs/components
 
@@ -1435,7 +1438,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [tauri-drag-drop.ts](../../client/src/lib/tauri-drag-drop.ts) · [test](../../client/src/lib/__tests__/tauri-drag-drop.test.ts)
 - [tauri-shell.ts](../../client/src/lib/tauri-shell.ts)
 - [titlebar-tools-inset.ts](../../client/src/lib/titlebar-tools-inset.ts)
-- [toast-class-names.ts](../../client/src/lib/toast-class-names.ts)
+- [toast-class-names.ts](../../client/src/lib/toast-class-names.ts) · [test](../../client/src/lib/__tests__/toast-class-names.test.ts)
 - [toasts-over-modals.ts](../../client/src/lib/toasts-over-modals.ts)
 - [ui-mode-storage.ts](../../client/src/lib/ui-mode-storage.ts)
 - [utils.ts](../../client/src/lib/utils.ts) · [test](../../client/src/lib/__tests__/utils.test.ts)
@@ -1577,6 +1580,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## scripts/benchmarks
 
+- [build-paths.mjs](../../scripts/benchmarks/build-paths.mjs)
 - [intent-to-spec-matrix.mjs](../../scripts/benchmarks/intent-to-spec-matrix.mjs)
 - [intent-to-spec.mjs](../../scripts/benchmarks/intent-to-spec.mjs)
 
@@ -1740,6 +1744,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [project-router-tickets-trash.ts](../../server/project-router-tickets-trash.ts)
 - [project-router-tickets.ts](../../server/project-router-tickets.ts)
 - [project-router.ts](../../server/project-router.ts) · [test](../../server/project-router.test.ts)
+- [project-spec-sync-http.ts](../../server/project-spec-sync-http.ts) · [test](../../server/project-spec-sync-http.test.ts)
 
 ## server/db
 
@@ -1892,6 +1897,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [index.ts](../../server/mcp/v2/tools/index.ts)
 - [insights.ts](../../server/mcp/v2/tools/insights.ts) · [test](../../server/mcp/v2/tools/insights.test.ts)
 - [integrations.ts](../../server/mcp/v2/tools/integrations.ts) · [test](../../server/mcp/v2/tools/integrations.test.ts)
+- [mission-phone-spec.ts](../../server/mcp/v2/tools/mission-phone-spec.ts) · [test](../../server/mcp/v2/tools/mission-phone-spec.test.ts)
 - [mission-steps.ts](../../server/mcp/v2/tools/mission-steps.ts) · [test](../../server/mcp/v2/tools/mission-steps.test.ts)
 - [mission.ts](../../server/mcp/v2/tools/mission.ts) · [test](../../server/mcp/v2/tools/mission.test.ts)
 - [missions.ts](../../server/mcp/v2/tools/missions.ts) · [test](../../server/mcp/v2/tools/missions.test.ts)
@@ -2582,6 +2588,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [loop-run-vars.ts](../../server/modules/loops/runtime/loop-run-vars.ts)
 - [loop-runs-store.ts](../../server/modules/loops/runtime/loop-runs-store.ts) · [test](../../server/modules/loops/runtime/loop-runs-store.test.ts)
 - [loop-shell-invocation.ts](../../server/modules/loops/runtime/loop-shell-invocation.ts)
+- [loop-spec-sync-recipe.ts](../../server/modules/loops/runtime/loop-spec-sync-recipe.ts) · [test](../../server/modules/loops/runtime/loop-spec-sync-recipe.test.ts)
 - [loop-step-accounting.ts](../../server/modules/loops/runtime/loop-step-accounting.ts)
 - [loop-step-idle.ts](../../server/modules/loops/runtime/loop-step-idle.ts) · [test](../../server/modules/loops/runtime/loop-step-idle.test.ts)
 - [loop-templates.ts](../../server/modules/loops/runtime/loop-templates.ts) · [test](../../server/modules/loops/runtime/loop-templates.test.ts)

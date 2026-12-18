@@ -449,6 +449,8 @@ export function createFlowService(ports: IntentPorts, log: Pick<Console, 'warn'>
         throw new IntentConflictError('flow_nothing_to_hand_off', 'Nothing to hand off yet: no file differs from the base in the Intent\'s worktrees. Hand off turns what the Intent built into a spec and a delivery, so build the change first (ask the Intent agent to implement it), then hand off.', session.id)
       }
     }
+    // A spec sync still running is given up: the hand-off derives the change itself from where the last one left it.
+    if (isOpenFlow(session)) await ports.delegatedSteps?.stopSpecSync?.({ flowId: session.id }).catch(() => undefined)
     // Delegated steps would lose their work in a hand-off: they finish (or are stopped) first.
     if (isOpenFlow(session) && ports.delegatedSteps?.open({ flowId: session.id })) {
       throw new IntentConflictError('flow_steps_running', 'Delegated steps of this Intent are still open. Wait until they integrate, or stop them, then hand off.', session.id)

@@ -43,6 +43,56 @@ describe('ProjectAgentHelpersSection', () => {
     await waitFor(() => expect(patches()).toEqual([{ agentRoles: { verifier: { model: 'balanced' }, runner: { enabled: false } } }]), { timeout: 10_000 })
   })
 
+  it('shows the scribe on from the start, says what it costs, and stores only that the project turned it off', async () => {
+    respond({ agentRoles: { verifier: { model: 'balanced' } }, agentMcpServers: { mode: 'app' } })
+    render(<ProjectAgentHelpersSection />)
+    await screen.findByTestId('agent-helpers-roles', { timeout: 10_000 })
+    const scribe = screen.getByRole('switch', { name: 'Scribe on' })
+    expect(scribe).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByTestId('agent-helper-hint-scribe')).toHaveTextContent('On by default')
+    expect(screen.getByTestId('agent-helper-hint-scribe')).toHaveTextContent('one derivation per pre-hand-off')
+    fireEvent.click(scribe)
+    await waitFor(() => expect(patches()).toEqual([{ agentRoles: { verifier: { model: 'balanced' }, scribe: { enabled: false } } }]), { timeout: 10_000 })
+  })
+
+  it('the scribe has its own switch for the review before the hand-off: off, stored only when on, unavailable with the scribe off', async () => {
+    // The section starts folded while nothing is configured.
+    const opened = async () => {
+      const toggle = await screen.findByTestId('agent-helpers-toggle', { timeout: 10_000 })
+      if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle)
+      return screen.findByTestId('pre-hand-off-review-switch', { timeout: 10_000 })
+    }
+    respond({ agentRoles: null, agentMcpServers: { mode: 'app' } })
+    const { unmount } = render(<ProjectAgentHelpersSection />)
+    const review = await opened()
+    expect(review).toHaveAttribute('aria-checked', 'false')
+    expect(screen.getByTestId('pre-hand-off-review-setting')).toHaveTextContent('Review before the hand-off')
+    expect(screen.getByTestId('pre-hand-off-review-setting')).toHaveTextContent('does not always spare a correction round')
+    fireEvent.click(review)
+    await waitFor(() => expect(patches()).toEqual([{ agentRoles: { scribe: { review: true } } }]), { timeout: 10_000 })
+    unmount()
+    // Turning it off again leaves nothing stored for it; with the scribe off it cannot be turned on.
+    respond({ agentRoles: { scribe: { review: true } }, agentMcpServers: { mode: 'app' } })
+    const again = render(<ProjectAgentHelpersSection />)
+    const on = await opened()
+    expect(on).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(on)
+    await waitFor(() => expect(patches().at(-1)).toEqual({ agentRoles: null }), { timeout: 10_000 })
+    again.unmount()
+    respond({ agentRoles: { scribe: { enabled: false } }, agentMcpServers: { mode: 'app' } })
+    render(<ProjectAgentHelpersSection />)
+    expect(await opened()).toBeDisabled()
+  })
+
+  it('turning the scribe on again stores nothing for it', async () => {
+    respond({ agentRoles: { scribe: { enabled: false } }, agentMcpServers: { mode: 'app' } })
+    render(<ProjectAgentHelpersSection />)
+    const scribe = await screen.findByRole('switch', { name: 'Scribe on' }, { timeout: 10_000 })
+    expect(scribe).toHaveAttribute('aria-checked', 'false')
+    fireEvent.click(scribe)
+    await waitFor(() => expect(patches()).toEqual([{ agentRoles: null }]), { timeout: 10_000 })
+  })
+
   it('narrows the MCP servers to the ones picked (Specrails\' own never listed)', async () => {
     respond({ agentRoles: null, agentMcpServers: { mode: 'only', names: [] } })
     render(<ProjectAgentHelpersSection />)

@@ -57,7 +57,7 @@ export function usageHeadline(usage: MissionUsage | null): string | null {
  * processed (or cost, when a provider bills per token) and a bar of who did
  * it; its panel lists the main agent, each Intent's agent, every running
  * sub-agent with its own memory, the top others and what the provider never
- * itemized. The main agent's memory and "Start fresh with a summary" live at
+ * itemized. The memory of the agent at work and "Start fresh with a summary" live at
  * its foot; the pill turns amber / red when that memory passes 75% / 90%.
  * Hidden until the mission has done some work or measured its window.
  */
@@ -139,7 +139,7 @@ export function AgentUsagePill({ conversationId, usage, contextUsage, busy = fal
         ) : (
           <p className="text-caption text-muted-foreground" data-testid="agent-usage-empty">{t('usage.empty')}</p>
         )}
-        <MainMemory context={main} snapshot={contextUsage ?? null} />
+        <MainMemory context={main} snapshot={contextUsage ?? null} agent={memoryAgentOf(current)} />
         <SessionRenewAction
           conversationId={conversationId}
           highlighted={level === 'warning' || level === 'danger'}
@@ -204,11 +204,12 @@ export function AgentUsageList({ usage, expanded = false, onShowAll, onShowFewer
   return (
     <section aria-label={t('usage.agentsTitle')} className="space-y-1.5">
       <p className="text-caption font-medium uppercase tracking-wide text-muted-foreground">{t('usage.agentsTitle')}</p>
+      <p className="text-caption leading-4 text-muted-foreground" data-testid="agent-usage-agents-hint">{t('usage.agentsHint')}</p>
       <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
         {agentShares(usage).map(({ entry, share }) => <span key={entry.id} className={cn('h-full', ROLE_COLOR[entry.role])} style={{ width: `${share * 100}%` }} />)}
       </div>
       <ul className="max-h-64 space-y-1 overflow-y-auto pr-1" data-testid="agent-usage-agents">
-        {usage.agents.map((entry) => <AgentUsageRow key={entry.id} entry={entry} all={usage.agents} />)}
+        {usage.agents.map((entry) => <AgentUsageRow key={entry.id} entry={entry} all={usage.agents} footAgent={footAgentId(usage)} />)}
       </ul>
       {!expanded && more > 0 && onShowAll && (
         <button type="button" className="text-caption text-accent-primary hover:underline" onClick={onShowAll} data-testid="agent-usage-show-all">
@@ -224,6 +225,19 @@ export function AgentUsageList({ usage, expanded = false, onShowAll, onShowFewer
       ))}
     </section>
   )
+}
+
+/** The agent whose window the panel's foot shows: the one the server names, else the mission's own (an older server). */
+function footAgentId(usage: MissionUsage): string | null {
+  if (typeof usage.mainContextAgent === 'string') return usage.mainContextAgent
+  return usage.agents.find((entry) => entry.role === 'main')?.id ?? null
+}
+
+/** That agent's entry, to name it over the memory; null when the server did not say whose window it is. */
+function memoryAgentOf(usage: MissionUsage | null): { entry: AgentUsageEntry; all: readonly AgentUsageEntry[] } | null {
+  if (!usage || typeof usage.mainContextAgent !== 'string') return null
+  const entry = usage.agents.find((item) => item.id === usage.mainContextAgent)
+  return entry ? { entry, all: usage.agents } : null
 }
 
 /** The same agent worked on several providers (a mission moved from Claude to Codex): each row names its provider. */
@@ -247,7 +261,7 @@ function baseAgentName(t: (key: string, options?: Record<string, unknown>) => st
   }
 }
 
-function AgentUsageRow({ entry, all }: { entry: AgentUsageEntry; all: readonly AgentUsageEntry[] }) {
+function AgentUsageRow({ entry, all, footAgent }: { entry: AgentUsageEntry; all: readonly AgentUsageEntry[]; footAgent: string | null }) {
   const { t } = useTranslation('agent')
   const live = entry.state === 'running' || entry.state === 'background'
   const details = [
@@ -274,7 +288,8 @@ function AgentUsageRow({ entry, all }: { entry: AgentUsageEntry; all: readonly A
       {(details || entry.context) && (
         <div className="flex min-w-0 items-center gap-2 pl-4 text-caption text-muted-foreground">
           {details && <span className="min-w-0 truncate">{details}</span>}
-          {entry.context && entry.role !== 'main' && entry.context.percent !== null && (
+          {/* The agent whose window the foot of the panel shows does not repeat it here. */}
+          {entry.context && entry.id !== footAgent && entry.context.percent !== null && (
             <span className="ml-auto flex shrink-0 items-center gap-1" title={t('usage.agentMemory', { percent: entry.context.percent })} data-testid="agent-usage-row-memory">
               <span className="sr-only">{t('usage.agentMemory', { percent: entry.context.percent })}</span>
               <span className="h-1 w-10 overflow-hidden rounded-full bg-muted">
@@ -289,8 +304,8 @@ function AgentUsageRow({ entry, all }: { entry: AgentUsageEntry; all: readonly A
   )
 }
 
-/** How full the main agent's own window is: what decides the provider's compaction and "Start fresh". */
-function MainMemory({ context, snapshot }: { context: UsageContext | null; snapshot: AgentContextUsage | null }) {
+/** How full the window of the agent at work is (an Intent's while one runs, else the mission's own): what decides the provider's compaction and "Start fresh". */
+function MainMemory({ context, snapshot, agent }: { context: UsageContext | null; snapshot: AgentContextUsage | null; agent: { entry: AgentUsageEntry; all: readonly AgentUsageEntry[] } | null }) {
   const { t } = useTranslation('agent')
   if (!context) return null
   const level = context.level
@@ -298,7 +313,7 @@ function MainMemory({ context, snapshot }: { context: UsageContext | null; snaps
   return (
     <section className="space-y-1.5 border-t border-border pt-2" data-testid="agent-usage-memory" aria-label={t('usage.memoryTitle')}>
       <div className="flex items-baseline justify-between gap-2">
-        <h4 className="text-label font-medium text-foreground">{t('usage.memoryTitle')}</h4>
+        <h4 className="text-label font-medium text-foreground" data-testid="agent-usage-memory-title">{agent ? t('usage.memoryTitleOf', { agent: agentName(t, agent.entry, agent.all) }) : t('usage.memoryTitle')}</h4>
         {known && <span className={cn('text-label font-medium tabular-nums', LEVEL_TEXT[level])}>{context.percent}%</span>}
       </div>
       {known ? (
@@ -327,6 +342,7 @@ function MainMemory({ context, snapshot }: { context: UsageContext | null; snaps
           {snapshot.source === 'session-file' ? t('contextUsage.sourceSessionFile', { provider: SESSION_FILE_PROVIDER[snapshot.provider] ?? snapshot.provider }) : t('contextUsage.sourceResponse')}
         </p>
       )}
+      <p className="text-caption leading-4 text-muted-foreground" data-testid="agent-usage-memory-hint">{t('usage.memoryHint')}</p>
       {context.compacted && <p className="text-caption text-muted-foreground">{t('contextUsage.compacted')}</p>}
       {(level === 'warning' || level === 'danger') && <p className={cn('text-caption', LEVEL_TEXT[level])} data-testid="agent-usage-memory-note">{t('contextUsage.highNote')}</p>}
     </section>

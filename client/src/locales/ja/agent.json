@@ -1240,12 +1240,14 @@
         "settling": "Intent が状態の保存を終えるまでお待ちください",
         "busy": "実行中の操作が終わるまでお待ちください",
         "noSpec": "Intent の spec はまだ準備できていません",
-        "noChanges": "まだ引き渡すものがありません: 変更されたファイルはありません"
+        "noChanges": "まだ引き渡すものがありません: 変更されたファイルはありません",
+        "checking": "エージェントが hand-off 前に作業を確認しています。完了をお待ちください"
       },
       "viewChangesStats": "変更を表示 · {{files}}、+{{additions}} −{{deletions}}",
       "handOff": "引き渡す",
       "close": "この Intent を閉じる",
-      "closed": "Intent を閉じました。ブランチは残っています。"
+      "closed": "Intent を閉じました。ブランチは残っています。",
+      "handOffAnyway": "それでも hand-off する"
     },
     "preview": {
       "open": "プレビュー",
@@ -1401,6 +1403,68 @@
       },
       "openMission": "Intent のミッションを開く",
       "started": "スペック #{{id}} を {{branch}} で探索中"
+    },
+    "spec": {
+      "syncing": "Spec：最新化しています…",
+      "never": "Spec：まだ同期されていません",
+      "failed": "Spec：最後の同期が完了しなかったため、hand-off が導出します",
+      "currentUnknown": "Spec：同期済み",
+      "currentRequirements_one": "Spec：同期済み、要件 {{count}} 件",
+      "currentRequirements_other": "Spec：同期済み、要件 {{count}} 件",
+      "currentTested_one": "Spec：同期済み、要件 {{count}} 件中 {{tagged}} 件にタグ付きテストあり",
+      "currentTested_other": "Spec：同期済み、要件 {{count}} 件中 {{tagged}} 件にタグ付きテストあり",
+      "misses": "不足：",
+      "missUntested_one": "テストのない要件 {{count}} 件",
+      "missUntested_other": "テストのない要件 {{count}} 件",
+      "missTags_one": "この変更が触れたファイル内で、存在しない要件を指すテストタグ {{count}} 件(この変更より前のものの可能性あり)",
+      "missTags_other": "この変更が触れたファイル内で、存在しない要件を指すテストタグ {{count}} 件(この変更より前のものの可能性あり)",
+      "missDecisions_one": "記録されていない決定 {{count}} 件",
+      "missDecisions_other": "記録されていない決定 {{count}} 件",
+      "missFiles_one": "説明のない変更ファイル {{count}} 件",
+      "missFiles_other": "説明のない変更ファイル {{count}} 件",
+      "pill": "書記",
+      "pillTitle": "書記",
+      "pillDescription": "hand-off の前に Specrails がこの Intent について記録した内容です。エージェントは自身の pre-hand-off を実行したとき、またはあなたが渡したときに読みます。",
+      "pillOpen": "書記のメモを開く",
+      "sectionChecks": "hand-off のチェック",
+      "installed": "チェックを実行するためにこのマシンにインストールしたもの:",
+      "sectionSpec": "Spec",
+      "sectionHistory": "履歴",
+      "checksNever": "この作業ではまだ実行されていません。",
+      "checksRunning": "チェック: 現在の作業に対して実行中…",
+      "checksBlocked": "チェック: ここでは実行できませんでした",
+      "checksFailed_one": "チェック: {{total}} 件中 {{count}} 件のコマンドが失敗",
+      "checksFailed_other": "チェック: {{total}} 件中 {{count}} 件のコマンドが失敗",
+      "checksPassed_one": "チェック: {{count}} 件のコマンドが成功",
+      "checksPassed_other": "チェック: {{count}} 件のコマンドが成功",
+      "checksPassedStale_one": "チェック: {{count}} 件成功、その後ファイルが変更されました",
+      "checksPassedStale_other": "チェック: {{count}} 件成功、その後ファイルが変更されました",
+      "checkNow": "pre-hand-off を実行",
+      "checkRunning": "実行中…",
+      "tellAgent": "メモをエージェントに渡す",
+      "toldAgent": "エージェントに送信しました",
+      "nothingToTell": "渡す内容はありません",
+      "historyCheck": "Pre-hand-off",
+      "historySync": "Spec 同期",
+      "historyState": "{{state}}",
+      "historySeconds_one": "{{count}} 秒",
+      "historySeconds_other": "{{count}} 秒",
+      "verdict": {
+        "passed": "成功",
+        "failed": "失敗",
+        "blocked": "実行不可"
+      },
+      "repoNoChecks": "このリポジトリにはチェックが設定されていません",
+      "repoNotRun": "ここでは何も実行されませんでした",
+      "repoOther": "その他",
+      "historyCheckpoint": "チェックポイント",
+      "checksNotRun": "チェック: この作業ではまだ実行されていません。hand-off は失敗を自分で見つけますが、修正ラウンドを 1 回ずつ要します。",
+      "sectionReview": "hand-off 前のレビュー",
+      "reviewIssues_one": "レビュー: hand-off のレビューが却下する点が {{count}} 件",
+      "reviewIssues_other": "レビュー: hand-off のレビューが却下する点が {{count}} 件",
+      "reviewClean": "レビュー: 修正点なし",
+      "reviewJudged_one": "要件 {{count}} 件を判定、うち {{weak}} 件はテストが実証していません",
+      "reviewJudged_other": "要件 {{count}} 件を 1 件ずつ判定、うち {{weak}} 件はテストが実証していません"
     }
   },
   "flowReturn": {
@@ -1712,7 +1776,7 @@
     "title": "使用量",
     "description": "このミッションのトークンとコストをエージェント別に表示します:メインエージェント、そのサブエージェント、Intent。",
     "open": "使用量: {{value}}",
-    "openWarning": "使用量: {{value}}。メインエージェントのメモリは {{percent}}% 使用中です",
+    "openWarning": "使用量:{{value}}。作業中のエージェントの会話がウィンドウの {{percent}}% を占めています",
     "processed": "{{tokens}} トークン処理",
     "cached": "+キャッシュ読み取り {{tokens}}",
     "cost": "コスト {{usd}}",
@@ -1721,6 +1785,7 @@
     "planValueNamed": "定価換算 {{usd}}({{plan}} プランに含まれます)",
     "kinds": "入力 {{input}} · キャッシュ書き込み {{cacheWrite}} · 出力 {{output}} · キャッシュ読み取り {{cacheRead}}",
     "agentsTitle": "エージェント別",
+    "agentsHint": "ミッション全体で各エージェントが新たに処理した量です。キャッシュから読み直した分は含みません。",
     "agent": {
       "main": "メインエージェント",
       "intent": "Intent のエージェント",
@@ -1740,7 +1805,9 @@
       "unreported-subagents": "使用量を報告していないサブエージェントがあります。",
       "ledger-only": "メインエージェントのトークンはプロバイダーの台帳から取得しています。"
     },
-    "memoryTitle": "メインエージェントのメモリ",
+    "memoryTitle": "現在の会話サイズ",
+    "memoryTitleOf": "{{agent}}:現在の会話サイズ",
+    "memoryHint": "会話が現在ウィンドウのどれだけを占めているかを示します。応答のたびにほぼすべてキャッシュから読み直されるため、上の合計には加算されません。",
     "agentMemory": "メモリ {{percent}}% 使用中",
     "empty": "まだ使用量はありません。"
   },
@@ -2313,7 +2380,8 @@
     "role": {
       "builder": "ビルダー",
       "verifier": "検証役",
-      "runner": "実行役"
+      "runner": "実行役",
+      "scribe": "書記役"
     },
     "sameAsMission": "ミッションと同じ",
     "defaultModel": "既定のモデル",

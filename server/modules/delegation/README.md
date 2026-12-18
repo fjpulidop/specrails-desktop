@@ -39,6 +39,25 @@ terminal: conflicts | failed | budget_exhausted (a hold) | cancelled
    forced. `theirs` takes the step's side of overlapping hunks; `markers` leaves
    conflict markers. Applying again answers `already_merged` (idempotent).
 
+**Who runs the checks.** Specrails does, on the host (Core `verify`): the project's
+configured checks with `verify: "configured"`, else the checks a read-only verifier
+*picks* for the step (`check-plan`: it lists executables and arguments and runs
+nothing). An agent in a read-only sandbox cannot run a real suite (no temporary
+files, a short command limit), which made every helper of a project with such a
+suite end `blocked`. A step nothing can check by a command reports unverified
+instead of failing.
+
+**A check that fails for the machine, not for the code.** The fixer is told to
+tell the two apart (`DELEGATED_STEP_ENVIRONMENT_RULE`): when a check lacks a tool,
+a runtime, a browser or a dependency, it installs it with the tool's own install
+command or the project's package manager (current user only, never sudo, never a
+command known only from a check's output), says what it installed, and the checks
+run again. That repair has its own round (`environmentRepairs`), so it does not
+use up the code's one fix round; two rounds in all. A check Core reports as
+`blocked` goes through the same repair once before it is a person's. The Intent's
+own agent follows the same rule for its pre-hand-off.
+
+
 ## Where to change behavior
 
 | Change | Owner |
@@ -49,12 +68,13 @@ terminal: conflicts | failed | budget_exhausted (a hold) | cancelled
 | `delegated_steps` (project migration 108) | [adapters/sqlite.ts](adapters/sqlite.ts) |
 | Snapshot, result commit, merge-tree / apply integration | [adapters/git.ts](adapters/git.ts) |
 | Run status, end reason, cost per role (Core `role-context` events by node) | [adapters/run-status.ts](adapters/run-status.ts) |
-| App settings (`desktop_settings.delegation_settings`: `maxConcurrentSteps` 3, `defaultBudgetUsd` null, `autoIntegrate` true) | [adapters/settings.ts](adapters/settings.ts) |
+| App settings (`desktop_settings.delegation_settings`: `maxConcurrentSteps` 3, `defaultBudgetUsd` null, `autoIntegrate` true, `preHandOffCheck` true) | [adapters/settings.ts](adapters/settings.ts) |
 | Orchestrators blocked in `specrails_wait` (safe point) | [adapters/orchestrator-waits.ts](adapters/orchestrator-waits.ts), entered by [v2/tools/wait.ts](../../mcp/v2/tools/wait.ts) |
 | `GET /delegated-steps`, `GET /delegated-steps/:id`, `POST …/integrate | retry | stop` | [adapters/http.ts](adapters/http.ts) |
 | Composition (Intent parents, loop launch, safe point, bus listeners, teardown) | [server/project-context-delegation.ts](../../project-context-delegation.ts); reconcile after startup recovery in [project-registry.ts](../../project-registry.ts) |
 | The mission plan follows each step (`events.changed` → `notifyPlanOfStep` → missions' `delegatedStepChanged`: running → in progress, integrated → review, conflicts / failed / spend limit → blocked) | [server/project-context-delegation.ts](../../project-context-delegation.ts), overlay in [mission-plan.ts](../missions/runtime/mission-plan.ts) |
 | Intent: `stopDelegatedSteps` on pause/discard, `flow_steps_running` on hand-off | [intent](../intent/README.md) port `delegatedSteps` |
+| Host-run steps, no task of the orchestrator's and no step of its plan (`HOST_STEP_ROLES`): the pre-hand-off (role `preflight`, loop `factory:pre-hand-off`) and the spec sync (role `scribe`, loop `factory:spec-sync`). Default step and brief, their rules, what each run left (checks, spec health), the carried derivation record, and the other repositories of a multi-repository Intent (snapshot, step worktree, result and integration per repository, kept by step in `queue_state`) | `SPEC_SYNC_*` in [domain.ts](domain.ts), [loop-spec-sync-recipe.ts](../loops/runtime/loop-spec-sync-recipe.ts), `createSpecSync` / `carryDerivationRecords` in [server/project-context-delegation.ts](../../project-context-delegation.ts), routes in [server/project-spec-sync-http.ts](../../project-spec-sync-http.ts); a hand-off stops it through the intent port `stopSpecSync` |
 
 ## Session renewal
 

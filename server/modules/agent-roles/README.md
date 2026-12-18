@@ -22,6 +22,19 @@ override > the project setting (`agentRoles`) > the app routing
   "Run sub-agents with" setting). An unknown model strength keeps the mission
   model. An explicit model id must belong to the mission's provider.
 
+## Opt-in and host-run roles
+
+A role with `optIn` in the catalog (`OPT_IN_AGENT_ROLE_IDS`) is off until a
+project or a mission stores `{ enabled: true }` for it; a setting that only
+picks its model does not turn it on. No role is opt-in today: the scribe is on
+from the start of every Intent and turned off with `{ enabled: false }`.
+
+A role with `hostRun` (the scribe) is run by Specrails itself, never called by
+the session: no agent file is rendered for it on any provider (a file an older
+version wrote is removed), it needs no `sessionRoles` support, and its resolved
+engine is what its runs use. The scribe keeps the OpenSpec change of an Intent
+current, see [the living spec](../../../docs/internals/intent-mode.md#the-living-spec).
+
 ## Where to change behavior
 
 | Change | Owner |

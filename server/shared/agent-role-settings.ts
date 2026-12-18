@@ -7,8 +7,10 @@
  * these settings only decide the helpers it delegates to.
  */
 
-export const AGENT_ROLE_IDS = ['builder', 'verifier', 'runner'] as const
+export const AGENT_ROLE_IDS = ['builder', 'verifier', 'runner', 'scribe'] as const
 export type AgentRoleId = (typeof AGENT_ROLE_IDS)[number]
+/** Roles that exist only when a setting turns them on (`enabled: true`); the others are on unless turned off. None today: the scribe is on from the start of every Intent. */
+export const OPT_IN_AGENT_ROLE_IDS: readonly AgentRoleId[] = []
 
 /**
  * App-wide default for the helpers: `inherit` = every role runs on the
@@ -24,12 +26,17 @@ export type RoleModelChoice = 'inherit' | 'balanced' | 'fast' | (string & {})
 export const ROLE_MODEL_TIERS = ['inherit', 'balanced', 'fast'] as const
 
 export interface AgentRoleSetting {
-  /** false removes the role (the orchestrator falls back to a general sub-agent). Default true. */
+  /** false removes the role (the orchestrator falls back to a general sub-agent). Default true, except an opt-in role (`OPT_IN_AGENT_ROLE_IDS`), which needs true. */
   enabled?: boolean
   /** Default: the app routing's choice for the role. */
   model?: RoleModelChoice
   /** Reasoning effort; `inherit` = the mission's. Default: the tier's (or the mission's). */
   effort?: string
+  /**
+   * The scribe only: the pre-hand-off of an Intent ends with a review of the code and its tests. Off unless
+   * true (measured: it makes the tests better and costs a review or two, without always sparing a round).
+   */
+  review?: boolean
 }
 
 export type AgentRolesSetting = Partial<Record<AgentRoleId, AgentRoleSetting>>
@@ -67,12 +74,17 @@ export function readRoleRouting(raw: unknown): RoleRouting {
 function parseRole(id: string, value: unknown): AgentRoleSetting | null {
   if (value === null) return null
   if (!isRecord(value)) throw new RoleSettingsValidationError(`${id} must be an object or null`)
-  const unknownKeys = Object.keys(value).filter((key) => !['enabled', 'model', 'effort'].includes(key))
+  const unknownKeys = Object.keys(value).filter((key) => !['enabled', 'model', 'effort', ...(id === 'scribe' ? ['review'] : [])].includes(key))
   if (unknownKeys.length) throw new RoleSettingsValidationError(`${id} has unknown fields: ${unknownKeys.join(', ')}`)
   const out: AgentRoleSetting = {}
   if (value.enabled !== undefined) {
     if (typeof value.enabled !== 'boolean') throw new RoleSettingsValidationError(`${id}.enabled must be true or false`)
     out.enabled = value.enabled
+  }
+  if (value.review !== undefined && value.review !== null) {
+    if (typeof value.review !== 'boolean') throw new RoleSettingsValidationError(`${id}.review must be true or false`)
+    // Only what differs from the default is stored.
+    if (value.review) out.review = true
   }
   if (value.model !== undefined && value.model !== null) {
     if (typeof value.model !== 'string' || !MODEL_RE.test(value.model.trim())) throw new RoleSettingsValidationError(`${id}.model must be inherit, balanced, fast or a model id`)
@@ -85,12 +97,12 @@ function parseRole(id: string, value: unknown): AgentRoleSetting | null {
   return Object.keys(out).length ? out : null
 }
 
-/** Strict parse of a roles object (`{ builder?, verifier?, runner? }`); null clears it. */
+/** Strict parse of a roles object (`{ builder?, verifier?, runner?, scribe? }`); null clears it. */
 export function parseAgentRolesSetting(value: unknown): AgentRolesSetting | null {
   if (value === null) return null
   if (!isRecord(value)) throw new RoleSettingsValidationError('agentRoles must be an object or null')
   const unknownRoles = Object.keys(value).filter((key) => !(AGENT_ROLE_IDS as readonly string[]).includes(key))
-  if (unknownRoles.length) throw new RoleSettingsValidationError(`unknown roles: ${unknownRoles.join(', ')} (builder, verifier, runner)`)
+  if (unknownRoles.length) throw new RoleSettingsValidationError(`unknown roles: ${unknownRoles.join(', ')} (${AGENT_ROLE_IDS.join(', ')})`)
   const out: AgentRolesSetting = {}
   for (const id of AGENT_ROLE_IDS) {
     if (value[id] === undefined) continue

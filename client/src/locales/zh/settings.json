@@ -826,7 +826,11 @@
     "role": {
       "builder": "构建者",
       "verifier": "验证者",
-      "runner": "执行者"
+      "runner": "执行者",
+      "scribe": "记录者"
+    },
+    "hint": {
+      "scribe": "默认开启。在 Intent 的 pre-hand-off 中，Specrails 还会编写其 OpenSpec 变更、运行该变更提出的检查并指出缺失，hand-off 直接采用它，而不是从整个差异重新推导。每次 pre-hand-off 花费一次推导；关闭后仅运行已配置的检查。"
     },
     "enabled": "启用{{role}}",
     "modelLabel": "{{role}}模型",
@@ -855,7 +859,9 @@
     "routing": {
       "inherit": "与任务相同（默认）",
       "tiered": "同一提供商的更便宜档位"
-    }
+    },
+    "preReviewLabel": "hand-off 前的评审",
+    "preReviewHint": "默认关闭。当 Intent 的代理运行 pre-hand-off 时，评审者还会阅读代码及其测试，并告知 hand-off 评审会驳回的内容。能改进测试；每次 hand-off 多花一到两次评审，且不一定能省去一轮修正。"
   },
   "sessionRenewal": {
     "title": "在计划步骤时开启新会话",

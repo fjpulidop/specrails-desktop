@@ -3302,6 +3302,7 @@
       "runtime/loop-run-manager.ts",
       "runtime/loop-runs-store.ts",
       "runtime/loop-shell-invocation.ts",
+      "runtime/loop-spec-sync-recipe.ts",
       "runtime/loop-turn-limits.ts",
       "runtime/loop-user-pauses.ts",
       "runtime/loops-router.ts",
@@ -3823,6 +3824,12 @@
       "runtime/loop-shell-invocation.ts": [
         "../../../bundled-openspec",
         "../../../path-resolver"
+      ],
+      "runtime/loop-spec-sync-recipe.ts": [
+        "./loop-agents",
+        "./loop-delegated-step-recipe",
+        "./loop-flow-spec-recipe",
+        "./loop-graph"
       ],
       "runtime/loop-step-accounting.ts": [
         "../../../db",

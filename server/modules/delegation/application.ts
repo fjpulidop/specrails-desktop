@@ -20,6 +20,10 @@ const RUN_STATES = new Set(['running', 'verifying', 'budget_exhausted'])
 /** The verification an end node of `factory:delegated-step` stands for (kept in step with the recipe's ends). */
 const VERIFICATION_BY_END: Record<string, StepResult['verification']> = {
   done: 'passed', 'done-after-fix': 'passed_after_fix', 'verification-failed': 'failed', 'verification-blocked': 'blocked', reported: 'not_run', 'work-blocked': 'not_run',
+  // A spec sync (`factory:spec-sync`) verifies nothing: the hand-off does.
+  synced: 'not_run', 'sync-failed': 'not_run',
+  // A pre-hand-off (`factory:pre-hand-off`): its end is what the hand-off checks said.
+  ready: 'passed', 'checks-failed': 'failed', 'checks-blocked': 'blocked',
 }
 
 const message = (error: unknown) => error instanceof Error ? error.message : String(error)
@@ -298,16 +302,16 @@ export function createDelegationService(ports: DelegationPorts) {
   }
 
   /** The parent pauses or ends: every open step stops (conflicts and failures keep their branches). */
-  async function stopForParent(parent: ParentRef): Promise<number> {
-    const open = store.listByParent(parent).filter((step) => OPEN_STEP_STATES.has(step.state))
+  async function stopForParent(parent: ParentRef, only?: (step: DelegatedStep) => boolean): Promise<number> {
+    const open = store.listByParent(parent).filter((step) => OPEN_STEP_STATES.has(step.state) && (!only || only(step)))
     for (const step of open) {
       try { await stop(step.id) } catch (error) { warn(`stop ${step.id}: ${message(error)}`) }
     }
     return open.length
   }
 
-  function hasOpenSteps(parent: ParentRef): boolean {
-    return store.listByParent(parent).some((step) => OPEN_STEP_STATES.has(step.state))
+  function hasOpenSteps(parent: ParentRef, only?: (step: DelegatedStep) => boolean): boolean {
+    return store.listByParent(parent).some((step) => OPEN_STEP_STATES.has(step.state) && (!only || only(step)))
   }
 
   // ── Run events (the project's broadcasts) ──────────────────────────────────

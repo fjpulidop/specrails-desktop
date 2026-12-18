@@ -68,6 +68,8 @@ export interface MissionUsage {
     unpricedTurns: number
   }
   mainContext: UsageContext | null
+  /** The id of the agent that window belongs to (absent from an older server). */
+  mainContextAgent?: string | null
   agents: AgentUsageEntry[]
   counts: { subagents: number; running: number; listed: number }
   coverage: { tokens: 'complete' | 'partial'; notes: UsageCoverageNote[] }

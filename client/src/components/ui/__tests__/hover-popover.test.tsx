@@ -8,6 +8,28 @@ afterEach(() => { cleanup(); vi.useRealTimers() })
 const mount = () => render(<HoverPopover label="Panel" trigger={<button type="button">Open</button>}><p>Inside</p></HoverPopover>)
 
 describe('HoverPopover', () => {
+  it('is never taller than the room above its trigger, so its top edge stays inside the window; its content scrolls as one unless it asks to lay itself out', () => {
+    const { unmount } = mount()
+    const trigger = screen.getByRole('button', { name: 'Open' })
+    // The trigger sits 620px down a window 800px tall: the panel opens upwards from there.
+    vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue({ left: 300, top: 620, right: 380, bottom: 652, width: 80, height: 32, x: 300, y: 620, toJSON: () => ({}) })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 })
+    fireEvent.focus(trigger)
+    const panel = screen.getByText('Inside').closest('[data-hover-popover]') as HTMLElement
+    expect(panel.style.bottom).toBe('186px')
+    // Bounded by where the trigger is (the test DOM rewrites the expression; a browser lays it out as written).
+    expect(panel.style.maxHeight).toMatch(/^max\(160px, .*100dvh.*186px/)
+    const body = panel.querySelector('[data-hover-popover-body]')!
+    expect(body.className).toContain('overflow-y-auto')
+    unmount()
+    render(<HoverPopover label="Panel" fill trigger={<button type="button">Open</button>}><p>Inside</p></HoverPopover>)
+    fireEvent.focus(screen.getByRole('button', { name: 'Open' }))
+    const filled = screen.getByText('Inside').closest('[data-hover-popover]')!.querySelector('[data-hover-popover-body]')!
+    // The content owns its scrolling regions: the body only bounds them.
+    expect(filled.className).toContain('overflow-hidden')
+    expect(filled.className).not.toContain('overflow-y-auto')
+  })
+
   it('[spec:mission-resources/mission-chat-exposes-read-only-resource-inspection] opens on mouse hover and closes shortly after the pointer leaves', async () => {
     vi.useFakeTimers()
     mount()

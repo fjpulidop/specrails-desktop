@@ -64,6 +64,7 @@
     "host-blocked-preflight": "Vor jeder Änderung blockiert",
     "trace": "Anforderungen den Tests zuordnen",
     "trace-gate": "Anforderungen vor dem Taggen den Tests zuordnen",
+    "check-unchanged": "Prüfen, ob die Checks für genau diesen Code schon bestanden wurden",
     "trace-gaps": "Auf Anforderungen ohne Test prüfen",
     "trace-budget": "Verbleibende Rückgaben wegen der Zuordnung prüfen",
     "begin-trace-repair": "Fehlende Tests an den Entwickler zurückgeben",

@@ -1240,12 +1240,14 @@
         "settling": "Espera a que el Intent termine de guardar su estado",
         "busy": "Espera a que termine la acción en curso",
         "noSpec": "La spec del Intent aún no está lista",
-        "noChanges": "Nada que entregar todavía: ningún archivo cambiado"
+        "noChanges": "Nada que entregar todavía: ningún archivo cambiado",
+        "checking": "El agente está comprobando el trabajo antes del hand-off; espera a que termine"
       },
       "viewChangesStats": "Ver cambios · {{files}}, +{{additions}} −{{deletions}}",
       "handOff": "Entregar",
       "close": "Cerrar este Intent",
-      "closed": "Intent cerrado. La rama se conserva."
+      "closed": "Intent cerrado. La rama se conserva.",
+      "handOffAnyway": "Entregar de todos modos"
     },
     "preview": {
       "open": "Vista previa",
@@ -1401,6 +1403,68 @@
       },
       "openMission": "Abrir la misión del Intent",
       "started": "Explorando la spec #{{id}} en {{branch}}"
+    },
+    "spec": {
+      "syncing": "Spec: poniéndose al día…",
+      "never": "Spec: aún sin sincronizar",
+      "failed": "Spec: la última sincronización no terminó, así que el hand-off la derivará",
+      "currentUnknown": "Spec: sincronizada",
+      "currentRequirements_one": "Spec: sincronizada, {{count}} requisito",
+      "currentRequirements_other": "Spec: sincronizada, {{count}} requisitos",
+      "currentTested_one": "Spec: sincronizada, {{tagged}} de {{count}} requisito tiene prueba etiquetada",
+      "currentTested_other": "Spec: sincronizada, {{tagged}} de {{count}} requisitos tienen prueba etiquetada",
+      "misses": "Aún falta:",
+      "missUntested_one": "{{count}} requisito sin prueba",
+      "missUntested_other": "{{count}} requisitos sin prueba",
+      "missTags_one": "{{count}} etiqueta de prueba, en los ficheros que toca este cambio, cita un requisito que no existe (puede ser anterior a este cambio)",
+      "missTags_other": "{{count}} etiquetas de prueba, en los ficheros que toca este cambio, citan un requisito que no existe (pueden ser anteriores a este cambio)",
+      "missDecisions_one": "{{count}} decisión sin recoger",
+      "missDecisions_other": "{{count}} decisiones sin recoger",
+      "missFiles_one": "{{count}} fichero cambiado sin explicar",
+      "missFiles_other": "{{count}} ficheros cambiados sin explicar",
+      "pill": "Escriba",
+      "pillTitle": "Escriba",
+      "pillDescription": "Lo que Specrails anota sobre este Intent antes del hand-off. El agente lo lee cuando ejecuta su propio pre-hand-off, o cuando tú se lo pasas.",
+      "pillOpen": "Abrir las notas del Escriba",
+      "sectionChecks": "Verificaciones del hand-off",
+      "installed": "Instalado en esta máquina para poder ejecutar las verificaciones:",
+      "sectionSpec": "Spec",
+      "sectionHistory": "Historial",
+      "checksNever": "Aún no se han ejecutado sobre este trabajo.",
+      "checksRunning": "Verificaciones: ejecutándose sobre el trabajo tal como está…",
+      "checksBlocked": "Verificaciones: no se han podido ejecutar aquí",
+      "checksFailed_one": "Verificaciones: falla {{count}} de {{total}} comando",
+      "checksFailed_other": "Verificaciones: fallan {{count}} de {{total}} comandos",
+      "checksPassed_one": "Verificaciones: {{count}} comando en verde",
+      "checksPassed_other": "Verificaciones: {{count}} comandos en verde",
+      "checksPassedStale_one": "Verificaciones: {{count}} comando en verde, los ficheros han cambiado después",
+      "checksPassedStale_other": "Verificaciones: {{count}} comandos en verde, los ficheros han cambiado después",
+      "checkNow": "Ejecutar el pre-hand-off",
+      "checkRunning": "Ejecutando…",
+      "tellAgent": "Pasar las notas al agente",
+      "toldAgent": "Enviado al agente",
+      "nothingToTell": "No hay nada que pasar",
+      "historyCheck": "Pre-hand-off",
+      "historySync": "Sincronización de spec",
+      "historyState": "{{state}}",
+      "historySeconds_one": "{{count}} s",
+      "historySeconds_other": "{{count}} s",
+      "verdict": {
+        "passed": "en verde",
+        "failed": "falla",
+        "blocked": "no se pudo ejecutar"
+      },
+      "repoNoChecks": "Este repositorio no tiene verificaciones configuradas",
+      "repoNotRun": "Aquí no se ejecutó nada",
+      "repoOther": "Otros",
+      "historyCheckpoint": "Punto de control",
+      "checksNotRun": "Verificaciones: aún no se han ejecutado sobre este trabajo. El hand-off encontrará lo que falle por su cuenta, una ronda de corrección cada vez.",
+      "sectionReview": "Review previa al hand-off",
+      "reviewIssues_one": "Review: {{count}} cosa que la review del hand-off rechazaría",
+      "reviewIssues_other": "Review: {{count}} cosas que la review del hand-off rechazaría",
+      "reviewClean": "Review: nada que corregir",
+      "reviewJudged_one": "{{count}} requisito juzgado, {{weak}} sin demostrar por su prueba",
+      "reviewJudged_other": "{{count}} requisitos juzgados uno a uno, {{weak}} sin demostrar por su prueba"
     }
   },
   "flowReturn": {
@@ -1712,7 +1776,7 @@
     "title": "Consumo",
     "description": "Tokens y coste de esta misión, por agente: el agente principal, sus subagentes y sus Intents.",
     "open": "Consumo: {{value}}",
-    "openWarning": "Consumo: {{value}}. La memoria del agente principal está al {{percent}} %",
+    "openWarning": "Consumo: {{value}}. La conversación del agente en curso ocupa el {{percent}} % de su ventana",
     "processed": "{{tokens}} tokens procesados",
     "cached": "+{{tokens}} leídos de caché",
     "cost": "Coste {{usd}}",
@@ -1721,6 +1785,7 @@
     "planValueNamed": "Valor a precio de lista {{usd}}, incluido en tu plan {{plan}}",
     "kinds": "Entrada {{input}} · caché escrita {{cacheWrite}} · salida {{output}} · caché leída {{cacheRead}}",
     "agentsTitle": "Por agente",
+    "agentsHint": "Trabajo nuevo de cada agente en toda la misión. Lo que relee de la caché no cuenta.",
     "agent": {
       "main": "Agente principal",
       "intent": "Agente del Intent",
@@ -1740,7 +1805,9 @@
       "unreported-subagents": "Algunos subagentes no informaron de su consumo.",
       "ledger-only": "Los tokens del agente principal salen del registro del proveedor."
     },
-    "memoryTitle": "Memoria del agente principal",
+    "memoryTitle": "Tamaño de la conversación ahora",
+    "memoryTitleOf": "{{agent}}: tamaño de la conversación ahora",
+    "memoryHint": "Cuánto ocupa la conversación en su ventana ahora mismo. Se relee en cada respuesta, casi toda de la caché, así que no se suma a los totales de arriba.",
     "agentMemory": "Memoria al {{percent}} %",
     "empty": "Todavía no hay consumo."
   },
@@ -2313,7 +2380,8 @@
     "role": {
       "builder": "Constructor",
       "verifier": "Verificador",
-      "runner": "Ejecutor"
+      "runner": "Ejecutor",
+      "scribe": "Escriba"
     },
     "sameAsMission": "El de la misión",
     "defaultModel": "Modelo por defecto",

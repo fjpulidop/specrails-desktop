@@ -247,6 +247,7 @@ describe('consumption by agent', () => {
 
       // The Intent worked last: its window is the one that matters now.
       expect(missionUsage(db, { conversationId }).mainContext).toBeNull()
+      expect(missionUsage(db, { conversationId }).mainContextAgent).toBeNull()
       const intent = missionUsage(db, { conversationId, flowId: 'f1' }, { billedUsd: 0.02 })
       expect(intent.agents.map((entry) => entry.id)).toEqual(['main', 'impl', 'unitemized'])
       expect(byId(intent.agents).main).toMatchObject({ role: 'main', flowId: 'f1', tokens: counts(2, 200, 20, 6) })
@@ -287,6 +288,7 @@ describe('consumption by agent', () => {
       const usage = missionUsage(db, { conversationId })
       expect(usage.agents.find((entry) => entry.role === 'main')?.context).toMatchObject({ usedTokens: 256_163, percent: 26 })
       expect(usage.mainContext).toMatchObject({ usedTokens: 256_163, percent: 26 })
+      expect(usage.mainContextAgent).toBe(usage.agents.find((entry) => entry.role === 'main')?.id)
     })
 
     it('is the Intent agent\'s while the mission works in an Intent, not the mission agent\'s older one (mission ce702085)', () => {
@@ -299,6 +301,8 @@ describe('consumption by agent', () => {
       ], 'flow')
       const usage = missionUsage(db, { conversationId })
       expect(usage.mainContext).toMatchObject({ usedTokens: 60_920, percent: 6 })
+      // And the view says whose window that is, so the panel can name it.
+      expect(usage.agents.find((entry) => entry.id === usage.mainContextAgent)?.role).toBe('intent')
       // Each agent keeps its own window in the list.
       expect(usage.agents.find((entry) => entry.role === 'main')?.context).toMatchObject({ usedTokens: 256_163 })
       expect(usage.agents.find((entry) => entry.role === 'intent')?.context).toMatchObject({ usedTokens: 60_920 })

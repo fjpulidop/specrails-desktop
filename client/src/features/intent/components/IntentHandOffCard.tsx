@@ -34,6 +34,7 @@ import { useProviderDetection } from '../../providers/hooks/useProviderDetection
 import { providerLabel } from '../../providers/lib/provider-capabilities'
 import { flowCostDisplay } from '../lib/intent-offer'
 import { useFlowLiveStats } from './IntentStripControls'
+import { IntentSpecLine } from './IntentSpecLine'
 
 /** The message whose flow-offer decision started this Intent (null if none). */
 export function findFlowAnchor(
@@ -115,6 +116,7 @@ export function IntentHandOffCard({ projectId, conversationId, flow, receipt }: 
           {costWords}
           {partialWords && <span className="sr-only"> ({partialWords})</span>}
         </p>
+        <IntentSpecLine projectId={projectId} flowId={flow.id} />
         <label data-testid="flow-hand-off-verify-in-ci" className="flex items-start gap-2 text-label leading-4 text-muted-foreground">
           <input type="checkbox" className="mt-0.5 h-3.5 w-3.5 shrink-0" checked={verifyInCi} onChange={(event) => setVerifyInCi(event.target.checked)} />
           <span>

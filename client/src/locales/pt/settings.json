@@ -826,7 +826,11 @@
     "role": {
       "builder": "Construtor",
       "verifier": "Verificador",
-      "runner": "Executor"
+      "runner": "Executor",
+      "scribe": "Escriba"
+    },
+    "hint": {
+      "scribe": "Ligado por omissão. No pré-hand-off de um Intent, o Specrails escreve também a sua alteração OpenSpec, executa as verificações que ela propõe e diz o que lhe falta: o hand-off adota-a em vez de a derivar de todo o diff. Custa uma derivação por pré-hand-off; desligue para executar só as verificações configuradas."
     },
     "enabled": "{{role}} ativo",
     "modelLabel": "Modelo de {{role}}",
@@ -855,7 +859,9 @@
     "routing": {
       "inherit": "O da missão (padrão)",
       "tiered": "Níveis mais baratos do mesmo provedor"
-    }
+    },
+    "preReviewLabel": "Revisão antes do hand-off",
+    "preReviewHint": "Desligado por omissão. Quando o agente de um Intent executa o pré-hand-off, um revisor lê também o código e os testes e diz-lhe o que a revisão do hand-off rejeitaria. Melhora os testes; custa uma ou duas revisões a mais por hand-off e nem sempre evita uma ronda de correção."
   },
   "sessionRenewal": {
     "title": "Novas sessões nos passos do plano",

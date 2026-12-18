@@ -457,6 +457,29 @@ describe('pause, resume and discard', () => {
 })
 
 describe('delegated steps of an Intent', () => {
+  it('a hand-off gives up a spec sync still running before it looks for open steps: only work of the orchestrator holds it', async () => {
+    let syncOpen = true
+    const order: string[] = []
+    const delegatedSteps = {
+      stop: vi.fn(async (_input: { flowId: string }) => {}),
+      stopSpecSync: vi.fn(async (_input: { flowId: string }) => { order.push('stop-sync'); syncOpen = false }),
+      open: vi.fn((_input: { flowId: string }) => { order.push('open'); return syncOpen }),
+    }
+    const { service, rails } = setup({ delegatedSteps })
+    await service.startFlow(startInput)
+    await expect(service.handOffFlow({ flowId: 'flow-1', railIndex: 0 })).resolves.toMatchObject({ flow: { state: 'handed_off' } })
+    expect(delegatedSteps.stopSpecSync).toHaveBeenCalledWith({ flowId: 'flow-1' })
+    expect(order).toEqual(['stop-sync', 'open'])
+    expect(rails.launch).toHaveBeenCalled()
+  })
+
+  it('a spec sync that cannot be stopped never fails the hand-off by itself', async () => {
+    const delegatedSteps = { stop: vi.fn(async () => {}), stopSpecSync: vi.fn(async () => { throw new Error('store busy') }), open: vi.fn(() => false) }
+    const { service } = setup({ delegatedSteps })
+    await service.startFlow(startInput)
+    await expect(service.handOffFlow({ flowId: 'flow-1', railIndex: 0 })).resolves.toMatchObject({ flow: { state: 'handed_off' } })
+  })
+
   it('pause and discard stop them (best effort); a hand-off waits while any is open', async () => {
     const delegatedSteps = { stop: vi.fn(async (_input: { flowId: string }) => {}), open: vi.fn((_input: { flowId: string }) => true) }
     const { service, worktrees, rails } = setup({ delegatedSteps })

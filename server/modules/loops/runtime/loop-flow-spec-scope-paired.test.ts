@@ -93,7 +93,7 @@ async function run(options: { unrequested?: boolean; review: (prompt: string) =>
     await tools.execute({ action: 'new' })
     const artifacts: Array<[string, string, string]> = [
       ['proposal', 'proposal.md', '## Why\nThe person asked for a horizontal layout and the Switch rules.\n## What Changes\nTwo columns; twelve categories and the 35-point bonus.\n## Capabilities\n### New Capabilities\n- generala-match: Switch rules.\n## Impact\nRules and layout.\n'],
-      ['design', 'design.md', '## Context\nDerived from the diff.\n## Blast radius\n' + files.map(file => `- \`${file}\`: changed in the Intent`).join('\n') + '\n## Rejected alternatives\nNone recorded.\n## Non-Goals\n- None.\n## Assumptions\n- Superseded: "No cambiar reglas" by the request of 2026-11-22 09:10 UTC.\n'],
+      ['design', 'design.md', '## Context\nDerived from the diff.\n## Blast radius\n' + files.map(file => `- \`${file}\`: changed in the Intent`).join('\n') + '\n## Decisions\n- D-001: two columns, scores on the left.\n- D-002: the Switch rules replace the earlier ones, as the person asked.\n## Rejected alternatives\nNone recorded.\n## Non-Goals\n- None.\n## Assumptions\n- Superseded: "No cambiar reglas" by the request of 2026-11-22 09:10 UTC.\n'],
       ['specs', 'specs/generala-match/spec.md', '## ADDED Requirements\n### Requirement: Twelve categories\nEach player SHALL have twelve categories and a 35-point numbers bonus.\n#### Scenario: Reach 63\n- **WHEN** the numbers reach 63\n- **THEN** the bonus adds 35\n'],
       ['tasks', 'tasks.md', '- [x] 1. Adopt the Switch rules\n  - Evidence: src/rules.cjs, src/rules.test.cjs\n- [x] 2. Two-column layout\n  - Evidence: src/layout.cjs (no test)\n' + (options.unrequested ? '- [x] 3. Credits\n  - Evidence: src/credits.cjs (no test)\n' : '')],
     ]
@@ -134,7 +134,8 @@ it.skipIf(coreMissing)('a rule change the person asked for during Explore reache
   // The deriver read the summary with the precedence and the stamped decision.
   const deriver = actual.requests[0]!.prompt
   expect(deriver).toContain('A later one supersedes an earlier one, and any constraint of the intent, that it contradicts')
-  expect(deriver).toContain(`- [2026-11-22 09:23 UTC] ${RULES_DECISION}`)
+  // Each decision carries the number of its place in the session, the id the scribe and the deriver cite.
+    expect(deriver).toContain(`- D-002 [2026-11-22 09:23 UTC] ${RULES_DECISION}`)
   expect(deriver).toContain('is requested scope: describe it as requirements, never as out-of-scope or incidental change')
   // Nothing the person asked for was undone.
   expect(readFileSync(path.join(actual.repository, 'src/rules.cjs'), 'utf8')).toContain('categories: 12, bonus: 35')

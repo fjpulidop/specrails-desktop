@@ -1,4 +1,5 @@
 import { Router, Request, Response, NextFunction } from 'express'
+import { registerSpecSyncHttp } from './project-spec-sync-http'
 import fs from 'node:fs'
 import { getProjectRepositories, resolveProjectRepository, validateTicketRepositoryIds, RepositoryValidationError } from './project-repositories'
 import { repositorySummaryRoot } from './modules/code/runtime/file-summary-manager'
@@ -139,6 +140,8 @@ export function createProjectRouter(registry: ProjectRegistry): Router {
   registerIntentHttp(router, (req) => ctx(req).flow)
   // Delegated plan steps (/:projectId/delegated-steps...): the plan card and the step actions.
   registerDelegationHttp(router, (req) => ctx(req).delegation)
+  // The living spec of an Intent: where it stands, and a sync on request.
+  registerSpecSyncHttp(router, (req) => ctx(req).specSync)
 
   // Mount rails router under each project
   const railsRouter = createRailsRouter()

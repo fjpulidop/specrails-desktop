@@ -114,6 +114,8 @@
   "summary.cost_partial": "{{usd}} USD davon sind noch nicht aufgeteilt: Turns, die vor der Kostenaufteilung erfasst wurden (options.rebuild:true baut sie aus den Sitzungsjournalen neu auf).",
   "summary.cost_partial_final": "{{usd}} USD davon lassen sich nicht aufteilen: Für diese Turns gibt es kein Sitzungsjournal.",
   "summary.intent_diff": "{{files}} Datei(en) geändert, +{{add}} −{{del}}.",
+  "summary.intent_spec_sync_started": "Für {{ref}} gestartet; warte auf den Schritt.",
+  "summary.intent_spec_sync_not_started": "Für {{ref}} wurde nichts gestartet: {{reason}}.",
   "summary.intent_discarded": "{{ref}} verworfen.",
   "summary.intent_get": "{{ref}} ist {{state}}.",
   "summary.intent_handed_off": "{{ref}} an eine Rail übergeben; verfolge den Lauf mit specrails_wait.",

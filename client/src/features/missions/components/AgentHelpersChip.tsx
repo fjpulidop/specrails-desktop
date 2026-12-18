@@ -8,7 +8,7 @@ import { notifyError } from '../../../lib/notify-error'
 
 /** One helper role as the server resolves it (`GET /api/agent/conversations/:id/roles`). */
 export interface ResolvedHelperRole {
-  id: 'builder' | 'verifier' | 'runner'
+  id: 'builder' | 'verifier' | 'runner' | 'scribe'
   enabled: boolean
   model: string | null
   effort: string | null
@@ -99,7 +99,7 @@ export function AgentHelpersChip({ conversationId, provider, model, effort }: {
           className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
         >
           <Users className="h-3.5 w-3.5" aria-hidden />
-          <span className="hidden @min-[640px]:inline">{t('helpers.chip')}</span>
+          <span className="hidden @min-[1120px]:inline">{t('helpers.chip')}</span>
         </button>
       }
     >

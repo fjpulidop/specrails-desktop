@@ -470,6 +470,174 @@ detected names). Wiring: the turn's connector plan carries the mission's
 (`claude.ai …`) are denied through the mission cwd's deny file; Intent
 worktrees do not carry that file yet.
 
+### The pre-hand-off
+
+Intent → Spec finds what is wrong with the work one correction round at a time,
+with an agent that was not there when it was written. The pre-hand-off runs the
+hand-off's own first verification before it, on the work as it is, so the agent
+that wrote the code fixes what fails while it still has the context.
+
+- **What runs.** One delegated step with role `preflight`
+  ([delegation](../../server/modules/delegation/README.md)): a snapshot of the
+  Intent worktree and a run of the unlisted loop `factory:pre-hand-off`
+  (`loop-spec-sync-recipe.ts`). Its `check` node is the hand-off's first
+  `verify`, same commands (`configured`), same setup. No model, no review, no
+  delivery. Every end is a success of the run; the end reached is the verdict
+  (`ready`, `checks-failed`, `checks-blocked`).
+- **When.** Never per turn. The session's agent runs it once, when everything
+  the user asked for is done and before it says so; it is told not to run one
+  for an intermediate step, since the passes in between are Specrails' own
+  checkpoints (below) and the two must not pay for the same stretch of work
+  (`FLOW_PRE_HAND_OFF_ADDENDUM`: `specrails_mission(step_delegate,
+  options.role: "preflight")`, `specrails_wait`, then `step_get`, whose `notes`
+  say which commands fail and why). The person runs it from the Scribe pill or
+  the hand-off card. One at a time per Intent (`already_running`).
+- **The review (off by default).** A setting of the scribe itself:
+  `agentRoles: { scribe: { review: true } }` (Project settings ▸ Sub-agents ▸
+  Helpers, under the Scribe; MCP `specrails_settings` section `agent_roles`; a
+  mission with `specrails_missions(update, options.roles)`). With it on, a
+  pre-hand-off somebody asked for (never a checkpoint) ends
+  with a review by Core's `reviewer` role, once the change was derived, the
+  host traces a tagged test to every requirement and the checks pass
+  (`review-gate`, `PRE_REVIEW_GATE_EXPR`): it reads the code and its tests for
+  what the hand-off's own review would reject, a tagged test that does not
+  demonstrate its requirement above all. What it finds is a note
+  (`preHandOffReviewOf`, `status.review`, the pill's Review section, the agent's
+  notes), never the verdict of the checks. The hand-off's review stays
+  independent and runs as always. It is complete by construction: it returns
+  one line for EVERY added or modified requirement (`PRE_REVIEW_SCHEMA`,
+  `requirements`), demonstrated or not by its tagged test, instead of a free
+  list of what stood out, which gave each new reviewer a different handful. The
+  bar itself (a tagged test fails when the behaviour is removed) is stated to
+  the agent before it writes the tests (`FLOW_SCRIBE_ADDENDUM`). It must converge: one complete review and
+  one re-review per Intent (`PRE_REVIEW_LIMIT`); the second is given the first
+  one's issues and only verifies them, and later pre-hand-offs run none. A
+  fresh complete review each time found a different list every time in a real
+  session (6, then 3 others, then 3 others) and the agent kept re-running. It is
+  off by default because of what was measured: it made the tests better (8 weak
+  ones rewritten in one session) and cost about two dollars, and the hand-off
+  after it still needed two rounds for defects in the code no test covered. The
+  agent's instructions for it (`FLOW_PRE_HAND_OFF_REVIEW_ADDENDUM`) ride only
+  when it is on.
+- **Checkpoints.** A long session is not left unchecked until the agent calls
+  it finished. When a turn of an active Intent ends, Specrails starts a
+  pre-hand-off by itself (`checkpoint` in `createSpecSync`, step name
+  `Checkpoint`) if none is open, the last one started more than
+  `CHECKPOINT_MIN_INTERVAL_MS` (10 minutes) ago, and the Intent's diff moved by
+  `CHECKPOINT_MIN_LINES` (200) changed lines or `CHECKPOINT_MIN_FILES` (6)
+  changed files since the last one started. The agent is not told and waits for
+  nothing: the notes go to the Scribe pill. A pre-hand-off somebody asks for
+  supersedes a checkpoint still running, so the agent never reads the verdict
+  of an older state of its work.
+- **Setting.** `preHandOffCheck` in the app's delegation settings (on by
+  default; MCP `specrails_settings` section `delegation`): off, the agent is
+  not told to run it and no checkpoint starts; the person still can.
+- **The Hand off control** waits while a pre-hand-off somebody asked for is
+  running (`requestedCheckRunning`): the agent is about to read what it finds
+  and fix it, and a hand-off would cancel it and deliver work its author is
+  still checking. The control says why and offers "Hand off anyway". A
+  checkpoint never holds it. This is the app's own courtesy: the hand-off
+  itself (HTTP, MCP `intent_hand_off`) still gives up whatever is running.
+- **The hand-off card** always says where the checks stand, "not run on this
+  work yet" included, with a way to run them first. Handing off without one is
+  allowed: the hand-off then finds what fails itself.
+- **What it does not see.** Only the project's configured checks, unless the
+  scribe is on: a check the deriver proposes for this change (an end-to-end
+  suite the project never configured) exists only once the change is derived.
+  A project that wants a suite checked before every hand-off configures it.
+
+### The living spec (the scribe)
+
+On from the start of every Intent. A project turns it off with
+`agentRoles: { scribe: { enabled: false } }` (Project settings ▸ Sub-agents ▸
+Helpers; MCP `specrails_settings` section `agent_roles`), a mission with
+`specrails_missions(update, options.roles)`. It needs no sub-agents and no
+provider feature: Specrails runs it. On a Core without `deriveAdopt` it does
+nothing and the pre-hand-off runs the configured checks alone.
+
+With it on, the pre-hand-off first brings the Intent's OpenSpec change up to
+date (Core's own `derive-change` with `adopt`, one repair round, a static
+`requirement-trace`), and then runs the configured checks **and the ones that
+derivation proposed**, exactly the plan the hand-off will run. The change is
+integrated back into the Intent worktree at a safe point. The hand-off then
+adopts it instead of deriving it from the whole diff.
+
+- **Exact, not guessed.** Each derivation leaves Core's content record of the
+  change (the digest of every changed file). The next one, and the hand-off,
+  read only what moved; when nothing moved and the artifacts pass Core's
+  checks, no model is asked. The record lives beside the runs of the project's
+  state root; for a project whose state lives in its own checkout it is carried
+  between the Intent worktree and each step's (`carryDerivationRecords`).
+- **Health.** What the change still misses (`specHealthOf`): requirements with
+  no tagged test, test tags that name no requirement, decisions the design does
+  not record, changed files it does not explain.
+- **Cost.** One derivation per pre-hand-off (measured at about $0.40–0.55 and
+  65–100 s on small changes, whatever the increment). A sync per turn was built
+  and measured first and cost more than it saved; nothing runs per turn now.
+- **In the hand-off.** A change the run adopts as it stood already has its ids, so
+  the session could tag its tests against them: the first round then asks the
+  host's trace before the tag step, and skips that step when every requirement
+  has a tagged test (`tag-adopted`, `FLOW_TAGS_MAY_STAND_EXPR`). The same holds
+  when the change was only brought up to date and no changed file moved since
+  (the agent stated a decision after its last pre-hand-off): the ids the tests
+  cite are still there, and the trace sends the round to the tag step if that
+  update added a requirement with no test.
+- **A sync alone.** `specrails_missions(update, options.syncSpec: true)` and
+  `step_delegate` role `scribe` still run `factory:spec-sync` (derive and trace,
+  no checks) on request.
+
+The agent never writes the change (`FLOW_SCRIBE_ADDENDUM`): it writes and tags
+the tests the notes say are missing, and runs the pre-hand-off again.
+
+### The Scribe pill
+
+Everything Specrails notes about an Intent before its hand-off lives outside
+the conversation, in the pill on the Intent strip (`IntentSpecPill`):
+
+- the last pre-hand-off: each command, whether it passed, how long it took and
+  the lines that say why it failed; whether the files are still the ones it
+  checked (`current`);
+- the spec: its state and each thing it misses, by id;
+- the history of pre-hand-offs and syncs with their duration and cost;
+- **Run the pre-hand-off** and **Pass the notes to the agent**.
+
+For a multi-repository Intent the panel is grouped by repository
+(`specByRepository`): each has its own block with its commands, a line when no
+check covers it, and its unexplained files. The status names the Intent's
+repositories (`repositories`), each command carries the repository it ran in and
+`checks.uncovered` lists the ones no check covers. One repository: no headings.
+
+Nothing of it enters the agent's context by itself: no turn note carries it.
+The agent reads it in the answer to its own pre-hand-off, or when the person
+passes it on (one message in the conversation, `tellAgent`). The hand-off card
+shows the same in two lines (`IntentSpecLine`).
+
+Surfaces: `GET /api/projects/:id/flow/:flowId/spec` (`?fresh=1` compares the
+tree with the one last checked), `POST …/pre-hand-off`, `POST …/spec-sync`,
+`POST …/spec/tell-agent` (`project-spec-sync-http.ts`); the `flow.spec`
+WebSocket message; MCP `specrails_missions(intent_get)` → `livingSpec`, and
+`update` with `options.preHandOff`, `options.syncSpec` or `options.tellAgent`.
+Both kinds of run are delegated steps, so `step_get`, `step_stop` and
+`specrails_wait` work on them. Rules: `createSpecSync` in
+`project-context-delegation.ts`; results are read from the run when its
+worktree is released and kept in the project database (`queue_state`).
+
+**Several repositories.** A multi-repository Intent is covered whole: each of
+its other repositories is snapshotted with the Intent's own, gets its own step
+worktree on the same branch name, and the run is launched across all of them
+with the execution manifest its hand-off uses (`stepExecutionManifest`), each
+measured against the Intent's base there. Each repository's result is committed
+on its own branch and integrated into its own working tree
+(`integrateAcrossRepositories`). A repository with no check the run can execute
+ends the pre-hand-off `blocked`, as it would the hand-off. Only the steps
+Specrails runs itself span repositories; an orchestrator's own delegated step
+still works in the Intent's own working tree alone.
+
+A hand-off gives up a pre-hand-off or a sync still running (`stopSpecSync`); it
+never waits for one. Refusals (`reason`): `intent_not_active`,
+`not_an_intent`, `core_unsupported`, `already_running`, and for a checkpoint
+only `checkpoints_off`, `too_soon`, `not_enough_change`.
+
 ### Session renewal
 
 Long Intent sessions re-read their whole context on every request, so cost
@@ -840,6 +1008,26 @@ opens: `active` Flows become `paused` (sessions never survive a restart);
 `handoff:*` complete as `paused`; a missing worktree becomes `needs-review`
 (nothing is deleted). Handed-off and terminal Flows are untouched.
 
+**When the machine lacks something.** A check that fails because this machine
+lacks a tool, a runtime, a browser or a dependency (Core marks it:
+`environmentFailure`), or that could not run at all, is repaired by the
+pre-hand-off itself, once (`environment-repair`, role `machine-repair`), and run
+again. Nobody has to be watching: one the person starts from the pill, or a
+checkpoint, mends the machine like one the agent runs. The role installs with the
+tool's own install command or the project's package manager, for the current
+user (never sudo, never a command known only from a check's output), changes no
+file of the worktree, and what it installed is said in the pill and in the note
+to the agent (`checks.installed`). A failure of the code asks for no repair.
+
+**On the phone.** The Companion shows the same pill above its message box. The
+mission's own read (`specrails_missions(get)`, `options.view: "mobile"`) carries it
+as `intent.spec` (`phoneSpec`, `server/mcp/v2/tools/mission-phone-spec.ts`): the
+last pre-hand-off's verdict and commands, what the spec still misses, how many
+things are open, and `held` (a pre-hand-off the agent asked for is running). While
+`held` is true the phone shows "Checking before the hand-off…" next to "Hand off
+anyway", as Desktop holds its own button. A `flow.spec` change reaches the phone as
+a `mission.updated` hint, so the pill follows without polling.
+
 ## Intent → Spec loop
 
 `factory:flow-spec` ([recipe](../../server/modules/loops/runtime/loop-flow-spec-recipe.ts))
@@ -958,9 +1146,20 @@ Core that lacks any one still gets a valid definition:
 | Read retry | `nodeRetryCodes` | `review` retries a dropped provider turn. |
 
 ```
-derive ─pass→ tag-gate ─first round→ tag → trace ─────────────→ check ─pass→ trace-receipt → review
-                 └─later round→ trace-gate ─clean/attention→ tag-skipped ↗
-                                    └─gaps/incomplete/failed→ tag
+derive ─pass→ tag-gate ─first round→ tag → trace ──────────────────────────────────→ check ─pass→ trace-receipt → review
+                 └─later round→ trace-gate ─clean/attention→ tag-skipped → check-unchanged ─no↗            ↑
+                                    └─gaps/incomplete/failed→ tag (→ trace)            └─yes───────────────┘
+```
+
+`check-unchanged` is a condition in front of `check` on the route where the tag step did not run (only
+with the trace; after the tag step the checks always run, since that step edits test files). It is true when the latest
+`check` passed and both the fixer and the deriver report the candidate that check ran on: a correction
+round that only changed the artifacts (the fixer touched no code, the deriver rewrote the specs). The
+candidate hash leaves the change's own directory out, and Core holds that passing receipt for exactly
+this candidate, so the round goes to the review without running the suite again. Any change to code or
+tests, a failed check, or a missing hash runs the checks as before; the first round always does.
+
+```
 
 check ─fail→ check-environment ─environment→ proposal-gate ─proposals→ check-configured ─pass→ proposal-question
                   │                              │                              └─blocked (no configured plan)→ environment-question

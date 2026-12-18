@@ -6,6 +6,13 @@ export {
   DelegationError,
   INTEGRATION_STRATEGIES,
   OPEN_STEP_STATES,
+  HOST_STEP_ROLES,
+  PRE_HAND_OFF_BRIEF,
+  PRE_HAND_OFF_ROLE,
+  PRE_HAND_OFF_STEP,
+  SPEC_SYNC_BRIEF,
+  SPEC_SYNC_ROLE,
+  SPEC_SYNC_STEP,
   TERMINAL_STEP_STATES,
   isSettledStep,
   normalizeDelegationSettings,
@@ -25,7 +32,7 @@ export {
   type StepView,
 } from './domain'
 export { createDelegationService, type DelegationService } from './application'
-export type { DelegationPorts, ParentWorkspace, StepRunStatus, StepRunner, StepWorktrees } from './ports'
+export type { DelegationPorts, ParentWorkspace, StepRunStatus, StepRunner, StepWorktrees, StepGit } from './ports'
 export { createSqliteDelegatedStepStore, delegatedStepOfRun } from './adapters/sqlite'
 export { createStepGit, execGit, type GitExec } from './adapters/git'
 export { readStepRunStatus } from './adapters/run-status'

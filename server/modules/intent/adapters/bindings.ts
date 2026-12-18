@@ -525,6 +525,8 @@ export function createFlowWorktrees(
         if (!commit.clean) {
           throw new IntentConflictError('flow_freeze_failed', `The Intent worktree could not be committed: ${commit.error ?? commit.dirty.slice(0, 5).join(', ')}`, input.flowId)
         }
+        // Links to places outside the checkout (the person's own agents and skills, linked in) were left out: said in the log, never a reason to stop.
+        if (commit.skippedLinks?.length) console.warn(`[intent] hand-off of ${input.flowId}: ${commit.skippedLinks.length} link(s) to outside the checkout left out of the commit (${commit.skippedLinks.slice(0, 5).join(', ')})`)
         const headSha = await readHeadSha(git, input.worktreePath)
         if (!headSha) throw new IntentConflictError('flow_freeze_failed', 'The Intent worktree HEAD could not be verified', input.flowId)
         return adoptedChange ? { headSha, adoptedChange } : { headSha }
@@ -1104,8 +1106,14 @@ const TEXT_CAP = 64 * 1024
  * agent reply and the recorded decisions. Message times (SQLite) and Intent times
  * (ISO) are compared as instants, never as strings.
  */
-function flowTranscript(desktopDb: ProjectContext['desktopDb'], input: { conversationId: string; from: string; to: string | null }): IntentTranscriptMessage[] {
-  return listAgentMessages(desktopDb, input.conversationId)
+/**
+ * `live`: what the agent has written so far in a turn that is still running. A reply is stored only
+ * when its turn ends, so a reader that runs INSIDE the turn (the pre-hand-off the agent itself starts)
+ * would otherwise miss the decisions the agent just stated; the hand-off, after the turn, then counted
+ * more decisions than the spec recorded and derived it again.
+ */
+function flowTranscript(desktopDb: ProjectContext['desktopDb'], input: { conversationId: string; from: string; to: string | null; live?: string | null }): IntentTranscriptMessage[] {
+  const stored: IntentTranscriptMessage[] = listAgentMessages(desktopDb, input.conversationId)
     .filter((message) => inFlowWindow(message.created_at, input.from, input.to))
     .map((message) => ({
       role: message.role,
@@ -1113,9 +1121,11 @@ function flowTranscript(desktopDb: ProjectContext['desktopDb'], input: { convers
       at: message.created_at,
       ...(message.context_refs.some((ref) => ref.kind === FAILURE_BRIEFING_REF_KIND) ? { automated: true } : {}),
     }))
+  const live = input.live?.trim()
+  return live ? [...stored, { role: 'assistant', content: live, at: new Date().toISOString() }] : stored
 }
 
-export function flowConversationSummary(desktopDb: ProjectContext['desktopDb'], input: { conversationId: string; idea: string | null; from: string; to: string | null; intent?: string | null }): string {
+export function flowConversationSummary(desktopDb: ProjectContext['desktopDb'], input: { conversationId: string; idea: string | null; from: string; to: string | null; intent?: string | null; live?: string | null }): string {
   return buildFlowSummary({ idea: input.idea, messages: flowTranscript(desktopDb, input), intent: input.intent ?? null })
 }
 
@@ -1124,7 +1134,7 @@ export function flowConversationSummary(desktopDb: ProjectContext['desktopDb'], 
  * constraints and what the person asked for and decided in the Intent
  * conversation, with provenance ('' when nothing was recorded).
  */
-export function flowAcceptedScope(desktopDb: ProjectContext['desktopDb'], input: { conversationId: string; from: string; to: string | null; constraints?: readonly string[] }): string {
+export function flowAcceptedScope(desktopDb: ProjectContext['desktopDb'], input: { conversationId: string; from: string; to: string | null; constraints?: readonly string[]; live?: string | null }): string {
   return buildAcceptedScope({ constraints: input.constraints ?? [], messages: flowTranscript(desktopDb, input) })
 }
 
