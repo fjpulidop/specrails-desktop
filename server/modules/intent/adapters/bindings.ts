@@ -525,6 +525,8 @@ export function createFlowWorktrees(
         if (!commit.clean) {
           throw new IntentConflictError('flow_freeze_failed', `The Intent worktree could not be committed: ${commit.error ?? commit.dirty.slice(0, 5).join(', ')}`, input.flowId)
         }
+        // Links to places outside the checkout (the person's own agents and skills, linked in) were left out: said in the log, never a reason to stop.
+        if (commit.skippedLinks?.length) console.warn(`[intent] hand-off of ${input.flowId}: ${commit.skippedLinks.length} link(s) to outside the checkout left out of the commit (${commit.skippedLinks.slice(0, 5).join(', ')})`)
         const headSha = await readHeadSha(git, input.worktreePath)
         if (!headSha) throw new IntentConflictError('flow_freeze_failed', 'The Intent worktree HEAD could not be verified', input.flowId)
         return adoptedChange ? { headSha, adoptedChange } : { headSha }

@@ -527,6 +527,37 @@ describe('commitWorktree', () => {
     }
   })
 
+  it('never commits what an agent keeps under the worktree\'s .specrails directory, but keeps committing a file the repository tracks there', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sr-scratch-'))
+    try {
+      const git = (args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' })
+      git(['init', '--quiet'])
+      git(['config', 'user.email', 'specrails@example.test'])
+      git(['config', 'user.name', 'Specrails Test'])
+      // A repository that installed something of its own there and tracks it.
+      fs.mkdirSync(path.join(dir, '.specrails'), { recursive: true })
+      fs.writeFileSync(path.join(dir, '.specrails', 'project.json'), '{"v":1}\n')
+      git(['add', '-A'])
+      git(['commit', '--quiet', '-m', 'base'])
+      await ensurePrNeverStageExcludes(defaultGitRunner, dir)
+      // What a real delivery carried into a pull request: screenshots, a downloaded package, a patch, a package cache, the hand-off note.
+      for (const file of ['dark.jpg', 'next-16.4.5.tgz', 'npm-peer.patch', 'intent-handoff.md', 'preview/shot.png', 'npm/_cacache/index-v5/41/entry', 'npm/_logs/debug-0.log']) {
+        fs.mkdirSync(path.dirname(path.join(dir, '.specrails', file)), { recursive: true })
+        fs.writeFileSync(path.join(dir, '.specrails', file), 'scratch\n')
+      }
+      fs.writeFileSync(path.join(dir, '.specrails', 'project.json'), '{"v":2}\n')
+      fs.writeFileSync(path.join(dir, 'App.tsx'), 'export {}\n')
+      const result = await commitWorktreeAndVerify(defaultGitRunner, dir, 'delivery', [])
+      expect(result).toMatchObject({ committed: true, clean: true })
+      const committed = git(['diff-tree', '--no-commit-id', '--name-only', '-r', '-z', 'HEAD']).slice(0, -1).split('\0').sort()
+      expect(committed).toEqual(['.specrails/project.json', 'App.tsx'])
+      // The scratch files stay where the agent left them.
+      expect(fs.existsSync(path.join(dir, '.specrails', 'next-16.4.5.tgz'))).toBe(true)
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it('never commits Core run state that lands in the checkout of an unassembled project', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'specrails-core-state-'))
     const git = (args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' })
@@ -778,17 +809,29 @@ describe('fresh launch and delivery artifact isolation with real Git', () => {
     })
   })
 
-  it('blocks unknown external links and commits only code when overlay exclusions prove ownership', async () => {
+  it('leaves unknown external links out of the commit and commits the code, with or without the overlay\'s exclusions', async () => {
     await repository(async (dir, git) => {
       fs.mkdirSync(path.join(dir, '.codex/skills'), { recursive: true })
       const link = '.codex/skills/implement'
       fs.symlinkSync('/outside/workspace/.codex/skills/implement', path.join(dir, link))
       fs.writeFileSync(path.join(dir, 'app.ts'), 'updated\n')
       const initial = git(['rev-parse', 'HEAD']).trim()
-      expect((await commitWorktreeAndVerify(defaultGitRunner, dir, 'delivery')).error).toContain('External absolute symlinks')
-      expect(git(['rev-parse', 'HEAD']).trim()).toBe(initial)
+      // A link to a place outside the checkout names this machine, never the repository: the delivery leaves
+      // it out, says so, and commits the code. (It used to stop the whole delivery, and the person had to
+      // repair the worktree by hand: a mission's own agents and skills are linked in exactly like this.)
+      const first = await commitWorktreeAndVerify(defaultGitRunner, dir, 'delivery')
+      expect(first).toMatchObject({ committed: true, clean: true, skippedLinks: [link] })
+      expect(first.error).toBeUndefined()
+      expect(git(['rev-parse', 'HEAD']).trim()).not.toBe(initial)
+      expect(git(['show', '--format=', '--name-only', 'HEAD']).trim()).toBe('app.ts')
+      // The link itself is untouched in the working files, and not staged for a later commit either.
       expect(fs.readlinkSync(path.join(dir, link))).toContain('/outside/')
-      expect(await commitWorktreeAndVerify(defaultGitRunner, dir, 'delivery', [link])).toMatchObject({ committed: true, clean: true })
+      expect(git(['diff', '--cached', '--name-only']).trim()).toBe('')
+      // With the overlay's own exclusion it is not even reported: it was never the delivery's to judge.
+      fs.writeFileSync(path.join(dir, 'app.ts'), 'updated again\n')
+      const owned = await commitWorktreeAndVerify(defaultGitRunner, dir, 'delivery', [link])
+      expect(owned).toMatchObject({ committed: true, clean: true })
+      expect(owned.skippedLinks).toBeUndefined()
       expect(git(['show', '--format=', '--name-only', 'HEAD']).trim()).toBe('app.ts')
       const clean = git(['rev-parse', 'HEAD']).trim()
       git(['add', '--', link]); git(['commit', '-q', '-m', 'agent commits its overlay'])
