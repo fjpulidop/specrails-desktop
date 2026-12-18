@@ -8,8 +8,8 @@
 import fs from 'fs'
 import path from 'path'
 import { mutateStore, readStore, type Ticket } from './ticket-store'
-import { activeCriteria, boardStatus, effectiveRules, intentFromLegacy, mechanicalProblems, openFindings, openMarks, pendingAmendments, type SpecRecord, type SpecRules } from '../domain/spec-record'
-import { readProjectSpecRules, readSpecRecord, specRecordDir, writeSpecRecord } from './spec-record-store'
+import { activeCriteria, boardStatus, effectiveRules, intentFromLegacy, mechanicalProblems, newIntent, openFindings, openMarks, pendingAmendments, type SpecRecord, type SpecRules } from '../domain/spec-record'
+import { listSpecRecords, readProjectSpecRules, readSpecRecord, specRecordDir, writeSpecRecord } from './spec-record-store'
 
 export interface SpecRecordsEnv { projectHome: string; ticketStorePath: string; now?: () => string }
 export class SpecNotFoundError extends Error { constructor(id: number) { super(`Spec ${id} not found`); this.name = 'SpecNotFoundError' } }
@@ -32,6 +32,29 @@ export function loadSpec(env: SpecRecordsEnv, id: number): { record: SpecRecord;
   const stored = readSpecRecord(env.projectHome, id)
   if (stored) return { record: stored, persisted: true }
   return { record: legacyRecord(ticketOf(env, id), now(env)), persisted: false }
+}
+
+/** The Intent a conversation is defining, if it has one that is not saved yet. The latest wins. */
+export function intentOfConversation(env: SpecRecordsEnv, conversationId: string): SpecRecord | undefined {
+  return listSpecRecords(env.projectHome).filter(record => record.conversationId === conversationId && record.state === 'intent').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+}
+
+/**
+ * A new card on the board for an Intent that a conversation starts to define, with its
+ * record. The card is a draft until the person saves the Spec.
+ */
+export function createIntentCard(env: SpecRecordsEnv, seed: { title?: string; conversationId?: string; repositoryIds?: string[] }): { record: SpecRecord; ticket: Ticket; revision: number } {
+  const at = now(env)
+  let created: Ticket | undefined
+  const store = mutateStore(env.ticketStorePath, current => {
+    const id = current.next_id++
+    created = { ...(seed.repositoryIds?.length ? { repositoryIds: [...seed.repositoryIds] } : {}), id, title: seed.title?.trim().slice(0, 200) || 'New Intent', description: '', status: 'draft', priority: null, labels: [], assignee: null, prerequisites: [], metadata: {}, comments: [],
+      origin_conversation_id: seed.conversationId ?? null, is_epic: false, parent_epic_id: null, execution_order: null, short_summary: null, created_at: at, updated_at: at, created_by: 'hub', source: 'hub' }
+    current.tickets[String(id)] = created
+  })
+  const ticket = created!
+  const record = writeSpecRecord(env.projectHome, newIntent(ticket.id, at, { ...(seed.title?.trim() ? { title: seed.title.trim().slice(0, 200) } : {}), ...(seed.conversationId ? { conversationId: seed.conversationId } : {}) }))
+  return { record, ticket, revision: store.revision }
 }
 
 /** What the card shows of its Spec: the problem, the outcome and the criteria. */
@@ -84,6 +107,9 @@ export interface SpecSummary {
   id: number
   state: SpecRecord['state']
   mode?: SpecRecord['mode']
+  /** The conversation that defines or builds it. */
+  conversationId?: string
+  title: string
   criteria: { total: number; accepted: number; proven: number; judgement: number }
   decisions: number
   amendments: { applied: number; pending: number }
@@ -96,7 +122,7 @@ export interface SpecSummary {
 }
 export function summarizeSpec(record: SpecRecord): SpecSummary {
   const criteria = activeCriteria(record)
-  return { id: record.id, state: record.state, ...(record.mode ? { mode: record.mode } : {}),
+  return { id: record.id, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(record.conversationId ? { conversationId: record.conversationId } : {}), title: record.title,
     criteria: { total: criteria.length, accepted: criteria.filter(criterion => criterion.accepted).length, proven: criteria.filter(criterion => record.proofs.some(proof => proof.criterionId === criterion.id)).length, judgement: criteria.filter(criterion => criterion.kind === 'judgement').length },
     decisions: record.decisions.length, amendments: { applied: record.amendments.filter(item => item.state === 'applied').length, pending: pendingAmendments(record).length },
     marks: openMarks(record).length, findings: { open: openFindings(record).length, blocking: openFindings(record, true).length },

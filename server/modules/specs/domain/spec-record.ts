@@ -292,8 +292,13 @@ export function readerScope(record: SpecRecord, hash: (text: string) => string):
   if (!seen) return { full: true, body: true, criteria: activeCriteria(record).map(criterion => criterion.id) }
   return { full: false, body: seen.body !== hash(body), criteria: activeCriteria(record).filter(criterion => seen.criteria[criterion.id] !== hash(criterion.kind + '\n' + criterion.text)).map(criterion => criterion.id) }
 }
+/**
+ * Everything but the wording of the criteria. Which criteria exist is part of it: adding or
+ * dropping one can leave the outcome uncovered, while rewording one only concerns that criterion.
+ */
 function bodyText(record: SpecRecord): string {
-  return [record.title, record.problem, record.outcome, ...record.constraints, '--', ...record.outOfScope, '--', ...record.openQuestions.map(item => item.question + '=' + (item.answer ?? (item.delegated ? 'delegated' : '')))].join('\n')
+  return [record.title, record.problem, record.outcome, ...record.constraints, '--', ...record.outOfScope, '--', ...record.openQuestions.map(item => item.question + '=' + (item.answer ?? (item.delegated ? 'delegated' : ''))),
+    '--', activeCriteria(record).map(criterion => criterion.id).join(',')].join('\n')
 }
 /** Records what the reader said about the scope it was given, and that it has now seen it. */
 export function applyReaderPass(record: SpecRecord, findings: readonly ReaderFinding[], hash: (text: string) => string, now: string): SpecRecord {

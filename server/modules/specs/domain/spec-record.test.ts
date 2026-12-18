@@ -52,6 +52,9 @@ describe('an Intent', () => {
     const reworded = proposeIntent(marked, { criteria: [{ id: 'C1', text: marked.criteria[0]!.text }, { id: 'C2', text: marked.criteria[1]!.text }, { id: 'C3', text: 'Columns are aligned at 1280 px.', kind: 'checkable' }] }, 'person', T1)
     expect(reworded.marks.map(mark => mark.state)).toEqual(['resolved', 'open'])
     expect(readerScope(reworded, hash)).toEqual({ full: false, body: false, criteria: ['C3'] })
+    // A criterion that is added or dropped reopens the question of coverage, so the body is read again.
+    const fewer = proposeIntent(applyReaderPass(reworded, [], hash, T1), { criteria: [{ id: 'C1', text: marked.criteria[0]!.text }, { id: 'C3', text: 'Columns are aligned at 1280 px.' }] }, 'person', T1)
+    expect(readerScope(fewer, hash)).toEqual({ full: false, body: true, criteria: [] })
     // The other mark is dismissed by the person: it stays written and no longer blocks.
     const dismissed = dismissMark(applyReaderPass(reworded, [], hash, T1), 'M2', T1)
     expect(saveSpec(dismissed, T1)).toMatchObject({ state: 'saved', savedAt: T1 })

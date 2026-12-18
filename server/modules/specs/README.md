@@ -48,6 +48,15 @@ readable `spec.md` written on every change.
   They are the person's. MCP: `specrails_specs(record)`, which the agent of a
   mission can read and never change; the rules above all.
 
+### Defining it
+
+An Intent is presented (`POST /spec-intents`, which opens its card the first time a
+conversation presents one), read by a fresh reader (`POST /tickets/:id/record/check`)
+and saved by the person (`POST /tickets/:id/record/save`). The reader and the save
+live in [`../harness/`](../harness/): a model that sees nothing but the Intent marks
+what cannot be observed, what no criterion covers and what it would have to guess.
+It reads everything once; afterwards only what changed.
+
 ## Ticket HTTP routes
 
 Ticket routes are registered on the project router by

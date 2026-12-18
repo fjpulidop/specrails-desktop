@@ -3046,6 +3046,35 @@
       "shims.ts": []
     }
   },
+  "harness": {
+    "publicEntries": [
+      "runtime/intent-service.ts",
+      "runtime/pure-model.ts"
+    ],
+    "dependencies": {
+      "domain/intent-reader.ts": [
+        "../../specs/domain/spec-record"
+      ],
+      "runtime/intent-service.ts": [
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-records",
+        "../domain/intent-reader",
+        "./pure-model",
+        "crypto"
+      ],
+      "runtime/pure-model.ts": [
+        "../../../providers",
+        "../../../providers/runtime",
+        "../../../providers/types",
+        "../../../transient-children",
+        "../../../util/cli-prompt",
+        "../../../workspace-resolution",
+        "../../accounting/runtime/result-event",
+        "readline",
+        "tree-kill"
+      ]
+    }
+  },
   "inbox": {
     "publicEntries": [
       "adapters/http.ts",

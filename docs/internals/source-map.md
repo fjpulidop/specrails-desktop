@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2233 source/build files. Nearby tests are linked where names
+Includes 2237 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1899,6 +1899,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [insights.ts](../../server/mcp/v2/tools/insights.ts) · [test](../../server/mcp/v2/tools/insights.test.ts)
 - [integrations.ts](../../server/mcp/v2/tools/integrations.ts) · [test](../../server/mcp/v2/tools/integrations.test.ts)
 - [mission-phone-spec.ts](../../server/mcp/v2/tools/mission-phone-spec.ts) · [test](../../server/mcp/v2/tools/mission-phone-spec.test.ts)
+- [mission-spec.ts](../../server/mcp/v2/tools/mission-spec.ts) · [test](../../server/mcp/v2/tools/mission-spec.test.ts)
 - [mission-steps.ts](../../server/mcp/v2/tools/mission-steps.ts) · [test](../../server/mcp/v2/tools/mission-steps.test.ts)
 - [mission.ts](../../server/mcp/v2/tools/mission.ts) · [test](../../server/mcp/v2/tools/mission.test.ts)
 - [missions.ts](../../server/mcp/v2/tools/missions.ts) · [test](../../server/mcp/v2/tools/missions.test.ts)
@@ -2471,6 +2472,15 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [spawn-lifecycle.ts](../../server/modules/execution/runtime/spawn-lifecycle.ts) · [test](../../server/modules/execution/runtime/spawn-lifecycle.test.ts)
 - [stuck-run-detector.ts](../../server/modules/execution/runtime/stuck-run-detector.ts) · [test](../../server/modules/execution/runtime/stuck-run-detector.test.ts)
 - [verification-sentinel.ts](../../server/modules/execution/runtime/verification-sentinel.ts)
+
+## server/modules/harness/domain
+
+- [intent-reader.ts](../../server/modules/harness/domain/intent-reader.ts) · [test](../../server/modules/harness/domain/intent-reader.test.ts)
+
+## server/modules/harness/runtime
+
+- [intent-service.ts](../../server/modules/harness/runtime/intent-service.ts) · [test](../../server/modules/harness/runtime/intent-service.test.ts)
+- [pure-model.ts](../../server/modules/harness/runtime/pure-model.ts)
 
 ## server/modules/inbox
 

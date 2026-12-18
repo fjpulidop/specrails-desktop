@@ -10,15 +10,20 @@ import { SpecNotFoundError, changeSpec, loadSpec, specRules, summarizeSpec, type
 import { listSpecRecords, readProjectSpecRuleOverrides, readProjectSpecRules, readSpecDocument, writeProjectSpecRule } from './modules/specs/runtime/spec-record-store'
 import { DEFAULT_SPEC_RULES } from './modules/specs/domain/spec-record'
 import { projectHomeDir } from './install-config-path'
+import { HarnessFailure, checkIntent, presentIntent, saveIntent, type IntentStanding, type ReaderDeps } from './modules/harness/runtime/intent-service'
+import { runPureModel } from './modules/harness/runtime/pure-model'
+import { getAgentConversation } from './modules/agents/runtime/agent-store'
+import { PROVIDER_DEFAULT_MODEL } from './modules/specs/runtime/spec-models'
 import { requireParsedTicketIdParam } from './project-router-tickets-shared'
-import type { LocalTicket, SpecRecordUpdatedMessage, TicketUpdatedMessage } from './types'
+import type { LocalTicket, SpecRecordUpdatedMessage, TicketCreatedMessage, TicketUpdatedMessage } from './types'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 
 export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
-  const { router, ctx, ticketPath } = deps
+  const { router, ctx, ticketPath, registry } = deps
   const envOf = (req: Request): SpecRecordsEnv => ({ projectHome: projectHomeDir(ctx(req).project.slug), ticketStorePath: ticketPath(req) })
   const fail = (res: Response, error: unknown, what: string): void => {
     if (error instanceof SpecNotFoundError) { res.status(404).json({ error: 'spec_not_found' }); return }
+    if (error instanceof HarnessFailure) { res.status(502).json({ error: 'specrails_failure', detail: error.message }); return }
     if (error instanceof SpecRecordError) { res.status(error.code.startsWith('unknown') ? 404 : 409).json({ error: error.code, detail: error.message, ...(error.details ? { details: error.details } : {}) }); return }
     console.error(`[project-router] spec record ${what} error:`, error)
     res.status(500).json({ error: `Failed to ${what} the spec record` })
@@ -35,6 +40,11 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
     const message: SpecRecordUpdatedMessage = { type: 'spec_record_updated', projectId: project.id, ticketId: record.id, summary: summarizeSpec(record), timestamp }
     broadcast(message)
   }
+  const broadcastRecord = (req: Request, record: SpecRecord): void => {
+    const { broadcast, project } = ctx(req)
+    const message: SpecRecordUpdatedMessage = { type: 'spec_record_updated', projectId: project.id, ticketId: record.id, summary: summarizeSpec(record), timestamp: new Date().toISOString() }
+    broadcast(message)
+  }
   /** Applies a change the person made and answers with the Spec as it now stands. */
   const change = (req: Request, res: Response, what: string, apply: (record: SpecRecord, at: string) => SpecRecord): void => {
     const id = requireParsedTicketIdParam(req, res)
@@ -46,6 +56,15 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
     } catch (error) { fail(res, error, what) }
   }
   const text = (value: unknown): string => typeof value === 'string' ? value : ''
+  /** The reader runs with the provider and model of the conversation that defines the Intent, or the project's. */
+  const readerDeps = (req: Request, record: SpecRecord): ReaderDeps => {
+    const { project } = ctx(req)
+    const conversation = record.conversationId ? getAgentConversation(registry.desktopDb, record.conversationId) : undefined
+    const provider = conversation?.provider ?? (project as { provider?: string }).provider ?? 'claude'
+    return { runModel: runPureModel, projectId: project.id, project: { slug: project.slug, path: project.path }, provider, model: conversation?.model ?? PROVIDER_DEFAULT_MODEL[provider] ?? 'sonnet' }
+  }
+  const standing = (req: Request, outcome: IntentStanding) => ({ ...view(req, outcome.record, true), missing: outcome.missing, marks: outcome.marks, read: outcome.read, ...(outcome.usage ? { usage: outcome.usage } : {}) })
+  const actor = (value: unknown): 'agent' | 'person' => value === 'agent' ? 'agent' : 'person'
 
   // GET /:projectId/spec-rules: the rules every Spec of this project starts with.
   router.get('/:projectId/spec-rules', (req: Request, res: Response) => {
@@ -77,9 +96,56 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
     if (document === undefined) { res.status(404).json({ error: 'spec_has_no_record' }); return }
     res.type('text/markdown').send(document)
   })
-  // PUT /:projectId/tickets/:id/record/intent { title?, problem?, outcome?, criteria?, constraints?, outOfScope?, repositoryIds?, openQuestions? }
+  // PUT /:projectId/tickets/:id/record/intent { title?, problem?, outcome?, criteria?, constraints?, outOfScope?, repositoryIds?, openQuestions?, by? }
+  // `by: 'agent'` marks the wording as an agent's: it then waits for the person to accept it.
   router.put('/:projectId/tickets/:id/record/intent', (req: Request, res: Response) => {
-    change(req, res, 'edit', (record, at) => proposeIntent(record, (req.body ?? {}) as Parameters<typeof proposeIntent>[1], 'person', at))
+    const { by, ...input } = (req.body ?? {}) as Parameters<typeof proposeIntent>[1] & { by?: unknown }
+    change(req, res, 'edit', (record, at) => proposeIntent(record, input, actor(by), at))
+  })
+  // POST /:projectId/spec-intents { conversationId?, by?, ...the Intent }: present the Intent a conversation is defining.
+  // The first call opens its card on the board; later ones correct the same Intent.
+  router.post('/:projectId/spec-intents', (req: Request, res: Response) => {
+    const { conversationId, by, ...input } = (req.body ?? {}) as Parameters<typeof proposeIntent>[1] & { conversationId?: unknown; by?: unknown }
+    try {
+      const outcome = presentIntent(envOf(req), typeof conversationId === 'string' && conversationId ? { conversationId } : {}, input, actor(by))
+      const { broadcast, ticketWatcher, project } = ctx(req)
+      const change = outcome.change!
+      if (outcome.created) {
+        ticketWatcher.notifyDesktopWrite(change.revision)
+        const created: TicketCreatedMessage = { type: 'ticket_created', ticket: change.ticket as unknown as LocalTicket, projectId: project.id, timestamp: new Date().toISOString() }
+        broadcast(created)
+      }
+      announce(req, change.record, change.ticket, change.revision, !outcome.created && change.cardChanged)
+      res.status(outcome.created ? 201 : 200).json({ ...standing(req, outcome), created: outcome.created })
+    } catch (error) { fail(res, error, 'present') }
+  })
+  // POST /:projectId/tickets/:id/record/check: put what changed in front of the fresh reader.
+  router.post('/:projectId/tickets/:id/record/check', async (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    try {
+      const env = envOf(req)
+      const outcome = await checkIntent(env, id, readerDeps(req, loadSpec(env, id).record))
+      if (outcome.change) announce(req, outcome.change.record, outcome.change.ticket, outcome.change.revision, outcome.change.cardChanged)
+      res.json(standing(req, outcome))
+    } catch (error) { fail(res, error, 'check') }
+  })
+  // POST /:projectId/tickets/:id/record/save: the person saves the Intent as a Spec. What was not read yet is read first.
+  router.post('/:projectId/tickets/:id/record/save', async (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    try {
+      const env = envOf(req)
+      const outcome = await saveIntent(env, id, readerDeps(req, loadSpec(env, id).record))
+      announce(req, outcome.change!.record, outcome.change!.ticket, outcome.change!.revision, outcome.change!.cardChanged)
+      res.json({ ...standing(req, outcome), saved: true })
+    } catch (error) {
+      // A refused save still stored what the reader marked: the card has to show it.
+      if (error instanceof SpecRecordError && error.code === 'not-sufficient') {
+        try { const current = loadSpec(envOf(req), id); if (current.persisted) broadcastRecord(req, current.record) } catch { /* the refusal below is the answer */ }
+      }
+      fail(res, error, 'save')
+    }
   })
   // POST /:projectId/tickets/:id/record/accept { ids? }: the person accepts the wording of criteria (all when omitted).
   router.post('/:projectId/tickets/:id/record/accept', (req: Request, res: Response) => {

@@ -12,6 +12,9 @@ import { applyReaderPass, saveSpec } from './modules/specs/domain/spec-record'
 import { readSpecRecord, specRecordDir, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
 import { projectHomeDir } from './install-config-path'
 
+const runPureModel = vi.fn()
+vi.mock('./modules/harness/runtime/pure-model', () => ({ runPureModel: (...args: unknown[]) => runPureModel(...args) }))
+
 // The Spec of a card over HTTP: these are the person's routes.
 
 let tmpDir: string
@@ -56,6 +59,8 @@ beforeEach(() => {
   previousHome = process.env.SPECRAILS_REGISTRY_HOME
   process.env.SPECRAILS_REGISTRY_HOME = home
   app = createApp()
+  runPureModel.mockReset()
+  runPureModel.mockResolvedValue({ text: '{"marks":[]}', model: 'sonnet', provider: 'claude', costUsd: null, costEstimated: false, tokensIn: null, tokensOut: null, durationMs: 1 })
 })
 afterEach(() => {
   if (previousHome === undefined) delete process.env.SPECRAILS_REGISTRY_HOME
@@ -129,5 +134,40 @@ describe('the Spec of a card', () => {
     const id = await card()
     expect((await request(app).get(`${api}/tickets/${id}/record`)).body.rules.noProgress).toEqual({ warnAt: 2, stopAt: 5 })
     expect((await request(app).put(`${api}/spec-rules/noProgress`).send({ value: 'never' })).body.error).toBe('invalid-rule')
+  })
+
+  it('opens a card when an agent presents the Intent of a conversation, reads it and lets the person save it', async () => {
+    const intent = { conversationId: 'conv-1', by: 'agent', title: 'Export customers', problem: 'People copy the list by hand.', outcome: 'The list can be exported.', criteria: [{ text: 'There is an Export button.' }, { text: 'It works well.' }] }
+    const presented = await request(app).post(`${api}/spec-intents`).send(intent)
+    expect(presented.status).toBe(201)
+    expect(presented.body).toMatchObject({ created: true, record: { state: 'intent', conversationId: 'conv-1', criteria: [{ id: 'C1', accepted: false, proposedBy: 'agent' }, { id: 'C2' }] }, missing: ['The person has not accepted C1, C2.'], marks: [] })
+    const id = presented.body.record.id as number
+    expect(await ticket(id)).toMatchObject({ status: 'draft', title: 'Export customers', origin_conversation_id: 'conv-1' })
+    expect(broadcast.mock.calls.map(call => call[0].type)).toEqual(expect.arrayContaining(['ticket_created', 'spec_record_updated']))
+    // A second call from the same conversation corrects the same Intent.
+    expect((await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-1', by: 'agent', constraints: ['No new dependency.'] })).body).toMatchObject({ created: false, record: { id } })
+    runPureModel.mockResolvedValueOnce({ text: '{"marks":[{"about":"criterion","criterion":"C2","text":"Cannot be observed.","suggestion":"It exports 10,000 customers in under 5 seconds."}]}', model: 'sonnet', provider: 'claude', costUsd: 0.02, costEstimated: false, tokensIn: 10, tokensOut: 5, durationMs: 3 })
+    const checked = await request(app).post(`${api}/tickets/${id}/record/check`).send()
+    expect(checked.body).toMatchObject({ read: true, marks: [{ id: 'M1', criterionId: 'C2' }], usage: { costUsd: 0.02 } })
+    expect(runPureModel.mock.calls[0]![0]).toMatchObject({ label: 'Intent reader', provider: 'claude', project: { slug: 'proj' } })
+    const refused = await request(app).post(`${api}/tickets/${id}/record/save`).send()
+    expect(refused.status).toBe(409)
+    expect(refused.body).toMatchObject({ error: 'not-sufficient', details: ['The person has not accepted C1, C2.'] })
+    await request(app).post(`${api}/tickets/${id}/record/accept`).send({})
+    await request(app).post(`${api}/tickets/${id}/record/marks/M1/dismiss`).send()
+    const saved = await request(app).post(`${api}/tickets/${id}/record/save`).send()
+    expect(saved.body).toMatchObject({ saved: true, record: { state: 'saved' }, missing: [], marks: [] })
+    expect((await ticket(id)).status).toBe('todo')
+    expect(runPureModel).toHaveBeenCalledTimes(1)
+  })
+
+  it('answers a reader that keeps failing as a failure of Specrails', async () => {
+    const id = (await request(app).post(`${api}/spec-intents`).send({ title: 'T', problem: 'P', outcome: 'O', criteria: [{ text: 'C' }] })).body.record.id as number
+    runPureModel.mockReset()
+    runPureModel.mockRejectedValue(new Error('provider down'))
+    const failed = await request(app).post(`${api}/tickets/${id}/record/check`).send()
+    expect(failed.status).toBe(502)
+    expect(failed.body).toMatchObject({ error: 'specrails_failure' })
+    expect(runPureModel).toHaveBeenCalledTimes(2)
   })
 })
