@@ -37,7 +37,7 @@ What you judge:
 - What was changed that nobody asked for, including tests that existed before and were modified or removed.
 - Defects that make the outcome wrong.
 
-A finding blocks when the Spec is not met: a criterion that fails, a proof that does not show its criterion, a broken constraint, a defect that makes the outcome wrong. Anything else does not block: it is a note for the person. Style, naming and things you would have done differently are not findings.
+A finding blocks when the Spec is not met: a criterion that fails, a proof that does not show its criterion, a broken constraint, a defect that makes the outcome wrong. A defect makes the outcome wrong when it shows in a case the Spec names or in the ordinary use it describes, or when it breaks, in such a case, something that worked before. A case you had to construct to find it, which neither the Spec nor ordinary use reaches, does not block: say it as a note. Do not extend the Spec: what it did not ask for is not owed. Anything else does not block either: it is a note for the person. Style, naming and things you would have done differently are not findings.
 
 Every finding names what it is about and, when it is in the code, the file and line. No more than ${REVIEW_FINDING_LIMIT} findings, the ones that block first.`
   const full = `\n\nThis is the full review. Read the whole change against the whole specification.`

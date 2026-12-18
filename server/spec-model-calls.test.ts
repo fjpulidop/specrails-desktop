@@ -10,6 +10,14 @@ describe('the accounts of the models Specrails calls for a Spec', () => {
     const note = specModelCallRecorder(db, 'p1')
     note({ ...call, kind: 'reader', conversationId: 'conv-1', ok: true })
     note({ ...call, kind: 'reviewer', conversationId: 'conv-1', costUsd: 0.4, costEstimated: false, ok: false })
+    // A provider that reports no cost: priced from its tokens when its model is known, and said to be an estimate; left unknown otherwise.
+    note({ ...call, kind: 'reviewer', conversationId: 'conv-2', provider: 'claude', model: 'claude-sonnet-5-5', costUsd: null, costEstimated: false, ok: true })
+    note({ ...call, kind: 'reviewer', conversationId: 'conv-2', provider: 'claude', model: 'a-model-nobody-priced', costUsd: null, costEstimated: false, ok: true })
+    const priced = db.prepare("SELECT total_cost_usd, total_cost_usd_estimated FROM agent_invocations WHERE conversation_id = 'conv-2' ORDER BY rowid").all() as Array<{ total_cost_usd: number | null; total_cost_usd_estimated: number }>
+    expect(priced[0]!.total_cost_usd).toBeGreaterThan(0)
+    expect(priced[0]!.total_cost_usd_estimated).toBe(1)
+    expect(priced[1]).toEqual({ total_cost_usd: null, total_cost_usd_estimated: 0 })
+    db.prepare("DELETE FROM agent_invocations WHERE conversation_id = 'conv-2'").run()
     // A Spec defined without a mission has no conversation to sit under.
     note({ ...call, kind: 'reader', ok: true })
     const rows = db.prepare('SELECT conversation_id, project_id, provider, surface, model, status, started_at, finished_at, duration_ms, tokens_in, tokens_cache_read, total_cost_usd, total_cost_usd_estimated, origin FROM agent_invocations ORDER BY rowid').all()
