@@ -9,6 +9,8 @@ import { execFileSync } from 'child_process'
 const verifyMock = vi.fn(), identifyMock = vi.fn(), baselineMock = vi.fn(), prepareMock = vi.fn()
 vi.mock('./modules/harness/runtime/core-verification', () => ({ coreVerification: { verify: (...args: unknown[]) => verifyMock(...args), identify: (...args: unknown[]) => identifyMock(...args), baseline: (...args: unknown[]) => baselineMock(...args) } }))
 vi.mock('./modules/delivery/runtime/isolated-worktree', () => ({ prepareIsolatedWorktree: (...args: unknown[]) => prepareMock(...args) }))
+const deliverMock = vi.fn(), stopMock = vi.fn(), takeBackMock = vi.fn()
+vi.mock('./modules/harness/runtime/deliver-service', () => ({ deliver: (...args: unknown[]) => deliverMock(...args), stop: (...args: unknown[]) => stopMock(...args), takeBackDelivery: (...args: unknown[]) => takeBackMock(...args) }))
 
 import { createProjectRouter } from './project-router'
 import { initDb } from './db'
@@ -16,7 +18,10 @@ import { initDesktopDb } from './desktop-db'
 import type { ProjectRegistry, ProjectContext } from './project-registry'
 import { acceptCriteria, applyReaderPass, saveSpec } from './modules/specs/domain/spec-record'
 import { readSpecRecord, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
-import { readProjectChecks } from './project-router-tickets-build'
+import { readProjectChecks, readReviewer } from './project-router-tickets-build'
+import { setHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
+import { loadSpec, changeSpec } from './modules/specs/runtime/spec-records'
+import { stopBuilding } from './modules/specs/domain/spec-record'
 import { projectHomeDir } from './install-config-path'
 
 // Building a Spec over HTTP: the person starts it; the rest is what the agent asks for.
@@ -60,7 +65,8 @@ beforeEach(() => {
   previousHome = process.env.SPECRAILS_REGISTRY_HOME
   process.env.SPECRAILS_REGISTRY_HOME = home
   app = createApp()
-  for (const mock of [verifyMock, identifyMock, baselineMock, prepareMock]) mock.mockReset()
+  for (const mock of [verifyMock, identifyMock, baselineMock, prepareMock, deliverMock, stopMock, takeBackMock]) mock.mockReset()
+  setHarnessSessionHost({ acquire: vi.fn(), track: vi.fn(), untrack: vi.fn() } as never)
   identifyMock.mockResolvedValue('hash-1')
   baselineMock.mockResolvedValue({ facts: { status: 'green' }, candidateHash: 'hash-1', planHash: 'p', state: { schemaVersion: 1 } })
   prepareMock.mockResolvedValue({ worktreePath: path.join(tmpDir, 'wt'), branch: 'spec/1-export', baseSha: 'a'.repeat(40), initialSha: 'a'.repeat(40), integrationBranch: 'main' })
@@ -151,5 +157,47 @@ describe('building a Spec', () => {
     fs.mkdirSync(path.join(tmpDir, '.specrails'), { recursive: true })
     fs.writeFileSync(path.join(tmpDir, '.specrails', 'agent-runtime.json'), JSON.stringify({ verification: [{ repositoryId: 'app', command: 'npm', args: ['test'] }, { command: 'broken' }], setup: [{ repositoryId: 'app', command: 'npm', args: ['ci'] }] }))
     expect(readProjectChecks({ slug: 'proj', path: tmpDir })).toEqual({ checks: [{ repositoryId: 'app', command: 'npm', args: ['test'] }], setup: [{ repositoryId: 'app', command: 'npm', args: ['ci'] }] })
+  })
+
+  it('runs the gate when a delivery is asked for, with the reviewer the project chose, and passes on what it says', async () => {
+    const id = await savedSpec()
+    await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone', conversationId: 'conv-1' })
+    deliverMock.mockResolvedValueOnce({ delivered: false, step: 'review', reason: 'The reviewer left findings that block.', findings: [{ id: 'R1', blocking: true, text: 'x' }] })
+    const refused = await request(app).post(`${api}/tickets/${id}/build/deliver`).send({})
+    expect(refused.status).toBe(200)
+    expect(refused.body).toMatchObject({ delivered: false, step: 'review', findings: [{ id: 'R1' }] })
+    const [, calledId, dependencies, options] = deliverMock.mock.calls[0]!
+    expect(calledId).toBe(id)
+    expect(dependencies.review).toMatchObject({ scope: 'proj', reviewer: { driver: 'claude', model: 'sonnet' } })
+    expect(options.acceptOpenFindings).toBeUndefined()
+    // Only the person's word lets findings through.
+    deliverMock.mockResolvedValueOnce({ delivered: false, step: 'review', reason: 'r', forPerson: true })
+    await request(app).post(`${api}/tickets/${id}/build/deliver`).send({ acceptOpenFindings: true })
+    expect(deliverMock.mock.calls[1]![3].acceptOpenFindings).toBe(true)
+    setHarnessSessionHost(null)
+    expect((await request(app).post(`${api}/tickets/${id}/build/deliver`).send({})).body).toMatchObject({ error: 'specrails_failure' })
+  })
+
+  it('lets a rail stop only when nobody is there to ask', async () => {
+    const id = await savedSpec()
+    await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'live', conversationId: 'conv-1' })
+    const refused = await request(app).post(`${api}/tickets/${id}/build/stop`).send({ reason: 'No key.' })
+    expect(refused.status).toBe(409)
+    expect(refused.body.detail).toContain('The person is here')
+    expect(stopMock).not.toHaveBeenCalled()
+    await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone' })
+    stopMock.mockImplementationOnce((env: Parameters<typeof changeSpec>[0], specId: number, input: { rule: 'personOnly'; reason: string }) => changeSpec(env, specId, (record, at) => stopBuilding(record, input, at)))
+    const stopped = await request(app).post(`${api}/tickets/${id}/build/stop`).send({ reason: 'The payment API key is missing.' })
+    expect(stopped.body).toMatchObject({ stopped: true, stop: { rule: 'personOnly', reason: 'The payment API key is missing.' } })
+    expect(loadSpec({ projectHome: projectHomeDir('proj'), ticketStorePath: path.join(tmpDir, '.specrails', 'local-tickets.json') }, id).record.state).toBe('stopped')
+  })
+
+  it('picks the reviewer the project set, else the conversation’s, else the project’s provider', () => {
+    const projectHome = projectHomeDir('proj')
+    expect(readReviewer(projectHome, undefined, undefined)).toEqual({ driver: 'claude', model: 'sonnet' })
+    expect(readReviewer(projectHome, { provider: 'codex', model: 'gpt-x', reasoning_effort: 'high' }, 'claude')).toEqual({ driver: 'codex', model: 'gpt-x', effort: 'high' })
+    fs.mkdirSync(projectHome, { recursive: true })
+    fs.writeFileSync(path.join(projectHome, 'spec-reviewer.json'), JSON.stringify({ driver: 'claude', model: 'opus', effort: 'max' }))
+    expect(readReviewer(projectHome, { provider: 'codex', model: 'gpt-x' }, 'codex')).toEqual({ driver: 'claude', model: 'opus', effort: 'max' })
   })
 })

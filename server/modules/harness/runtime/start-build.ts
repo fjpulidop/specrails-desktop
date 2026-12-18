@@ -9,7 +9,7 @@ import { changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-
 import { measureBaseline, type BuildEnv } from './build-service'
 import { readSpecWorkspace, writeSpecWorkspace, type SpecWorkspace } from './spec-workspace'
 
-export interface PreparedCheckout { worktreePath: string; branch: string; baseSha: string | null; initialSha: string | null; integrationBranch?: string }
+export interface PreparedCheckout { worktreePath: string; branch: string; baseSha: string | null; initialSha: string | null; integrationBranch?: string; /** Paths the preparation itself wrote into the checkout. */ excludes?: string[] }
 export interface BuildStartDeps {
   /** The project's repositories that can hold work. */
   repositories: () => Array<{ id: string; name: string; isPrimary: boolean }>
@@ -45,7 +45,7 @@ export async function startBuild(env: BuildEnv, id: number, mode: SpecMode, deps
       for (const checkout of done.reverse()) await deps.release?.(checkout).catch(() => undefined)
       throw error
     }
-    workspace = { createdAt: env.now?.() ?? new Date().toISOString(), repositories: done.map(checkout => ({ id: checkout.repositoryId, name: checkout.name, path: checkout.worktreePath, baseSha: checkout.baseSha!, branch: checkout.branch, ...(checkout.integrationBranch ? { baseBranch: checkout.integrationBranch } : {}) })) }
+    workspace = { createdAt: env.now?.() ?? new Date().toISOString(), repositories: done.map(checkout => ({ id: checkout.repositoryId, name: checkout.name, path: checkout.worktreePath, baseSha: checkout.baseSha!, branch: checkout.branch, ...(checkout.integrationBranch ? { baseBranch: checkout.integrationBranch } : {}), ...(checkout.excludes?.length ? { excludes: checkout.excludes } : {}) })) }
     writeSpecWorkspace(env.projectHome, id, workspace)
   }
   const change = changeSpec(env, id, (current, at) => startBuilding(current, mode, at, conversationId))

@@ -17,18 +17,19 @@ import { McpToolError, toolResponse } from '../../tools/envelope'
  * - a failure of Specrails: not the work's fault. Retry once, then say so and stop.
  */
 
-export const SPEC_ACTIONS = ['intent', 'spec', 'decide', 'amend', 'prove', 'verify'] as const
+export const SPEC_ACTIONS = ['intent', 'spec', 'decide', 'amend', 'prove', 'verify', 'deliver', 'stop'] as const
 
 /**
  * One field carries what an action needs: the catalog every turn resends stays small,
  * and the domain validates every value (server/modules/specs/domain/spec-record.ts).
  */
 export const SPEC_FIELDS = {
-  input: z.record(z.string(), z.unknown()).optional().describe('intent, decide, amend, prove, verify: what the action needs'),
+  input: z.record(z.string(), z.unknown()).optional().describe('intent, decide, amend, prove, verify, stop: what the action needs'),
 }
 
 export const SPEC_DESCRIPTION = 'Defining a Spec: intent (input: {title, problem, outcome, criteria [{id?, text, kind: checkable | judgement}], constraints, outOfScope, openQuestions [{question, answer?, delegated?}], check}) presents the Intent to the person, or corrects it: send only what changes, and criteria always as the whole list (an id keeps that criterion). It says what and why, never how. A criterion is something one can look at and answer yes or no; kind judgement is one only the person can judge. Your wording of a criterion waits for the person to accept it. The answer lists what is still missing; with check true a fresh reader, who sees nothing but the Intent, marks what cannot be observed, what no criterion covers and what it would have to guess. Saving the Intent as a Spec is the person\'s act, not yours. '
   + 'Building a Spec: spec shows the Spec and exactly what stands between it and a delivery; look at it whenever you are not sure what is left. decide (input: {text, reason, criteria?, outsideSpec?}) records a decision the moment you take it; outsideSpec true marks a repair outside what the Spec asked for, done because it stood in the way. amend (input: {change: added | changed | retired, criterion?, text?, kind?, reason}) changes a criterion: with the person present it waits for their answer, alone it applies at once. prove (input: {criterion, kind: test | evidence | note, command?: {repositoryId, command, args, cwd?}, note?, artifact?}) says how a criterion is shown to be met: Specrails runs the command first and refuses a proof that does not pass; a criterion for the person to judge takes a note saying where to look. verify (input: {only?: [criterion or check key]}) has Specrails run the project\'s checks and the proofs on the content as it is; every failure comes classified as new (yours), preexisting (it already failed), flaky or environment. Content that already passed is not verified again. Run single tests in your own shell; verify is for before delivering. A long verification answers running: call verify again to get its result. '
+  + 'deliver asks for the delivery: Specrails checks, in order, that every criterion has its proof, that the content passes verification, and that an independent reviewer who reads the work against the Spec approves it; then it commits, pushes and opens the pull request itself. It stops at the first thing that is missing and tells you exactly what: put it right and call deliver again. The Spec is done when deliver says so, not before. You never commit to deliver, push or open a pull request yourself. stop (input: {reason}) is for when you work alone and need something only a person has: it ends the work without a delivery and says why. '
 
 const SPECRAILS_FAILURE = 'This is a failure of Specrails, not of your work. Try once more; if it fails again, tell the person and stop. Do not work around it.'
 
@@ -155,6 +156,26 @@ export async function specAction(ctx: McpToolContext, args: Record<string, unkno
         : verification.reason ?? 'It did not complete.'
       const others = [verification.counts.preexisting ? `${verification.counts.preexisting} already failed before your change` : '', verification.counts.flaky ? `${verification.counts.flaky} passed on a re-run` : ''].filter(Boolean)
       return toolResponse(verification, { summary: `Verification ${verification.status}. ${tail}${others.length ? ` Not yours: ${others.join('; ')}.` : ''}` })
+    }
+    case 'deliver': {
+      const body = await ask(ctx, 'POST', `${build}/deliver`, {}, { timeoutMs: 120_000 })
+      if (body.running === true) return STILL_RUNNING('The delivery', body)
+      if (body.delivered === true) {
+        const urls = (body.pullRequests as Array<{ prUrl?: string }> | undefined ?? []).map(item => item.prUrl).filter(Boolean)
+        return toolResponse({ delivered: true, pullRequests: body.pullRequests, ...(body.withOpenFindings ? { withOpenFindings: true } : {}), ...(body.unreviewedChanges ? { unreviewedChanges: true } : {}) },
+          { summary: `Delivered${urls.length ? `: ${urls.join(', ')}` : ''}.${body.withOpenFindings ? ' It went out with review findings that still block, in sight of the person.' : ''} If its checks fail later you will be told.` })
+      }
+      const step = String(body.step)
+      const next = body.forPerson === true ? 'This one is the person\'s to decide: tell them and wait.'
+        : step === 'amendments' ? 'Wait for the person\'s answer; go on with what does not depend on it.'
+        : step === 'proofs' ? 'Use prove for each, then call deliver again.'
+        : 'Put it right and call deliver again.'
+      return toolResponse({ delivered: false, step, reason: body.reason, ...(body.refs ? { refs: body.refs } : {}), ...(body.verification ? { verification: body.verification } : {}), ...(body.findings ? { findings: body.findings } : {}) },
+        { summary: `Not delivered. Stopped at ${step}: ${String(body.reason)} ${next}` })
+    }
+    case 'stop': {
+      const body = await ask(ctx, 'POST', `${build}/stop`, { reason: input.reason })
+      return toolResponse({ stopped: true, stop: body.stop }, { summary: 'Stopped, with your reason written in the Spec. The work stays in its checkout for the person to take up. End your turn.' })
     }
   }
   throw new Error(`Unknown action: ${String(args.action)}`)

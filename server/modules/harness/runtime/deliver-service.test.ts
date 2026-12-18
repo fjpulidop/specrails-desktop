@@ -1,0 +1,164 @@
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const reviewMock = vi.fn()
+vi.mock('./review-service', () => ({ reviewSpec: (...args: unknown[]) => reviewMock(...args) }))
+
+import { acceptCriteria, amend, applyReaderPass, applyReview, registerProof, saveSpec, startBuilding, type ReviewInput, type SpecMode } from '../../specs/domain/spec-record'
+import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
+import { readStore } from '../../specs/runtime/ticket-store'
+import type { BuildEnv } from './build-service'
+import { deliver, stop, takeBackDelivery, type DeliverDeps } from './deliver-service'
+import { HarnessFailure } from './harness-failure'
+import { presentIntent } from './intent-service'
+import { writeSpecWorkspace } from './spec-workspace'
+import type { VerificationRequest, VerificationResult } from '../domain/verification'
+
+let root: string, env: BuildEnv, content: string, failing: boolean
+let reviews: Array<Pick<ReviewInput, 'findings' | 'closed'>>
+const NOW = '2026-12-18T10:00:00.000Z'
+const command = { repositoryId: 'app', command: 'npm', args: ['test'] }
+
+function verification(): VerificationResult {
+  const checks = [{ key: 'C1', kind: 'proof' as const, ...command, cwd: '.', class: failing ? 'new' as const : 'passed' as const, exitCode: failing ? 1 : 0, durationMs: 1, output: failing ? 'FAIL' : '' },
+    { key: 'suite', kind: 'check' as const, ...command, cwd: '.', class: 'preexisting' as const, detail: 'Fails in exactly the same tests on the unchanged code.', exitCode: 1, durationMs: 1, output: '' }]
+  return { apiVersion: 1, status: failing ? 'failed' : 'passed', deliverable: !failing, reused: false, scoped: false, candidateHash: content, planHash: 'p', receiptId: 'r', completedAt: NOW, checks,
+    counts: { passed: failing ? 0 : 1, new: failing ? 1 : 0, preexisting: 1, flaky: 0, environment: 0, 'not-run': 0 }, summary: 's', fingerprint: 'f', repeats: failing ? 1 : 0 }
+}
+const deps = (over: Partial<DeliverDeps> = {}): DeliverDeps => ({ review: { host: {} as never, scope: 'proj', reviewer: { driver: 'claude', model: 'opus' } },
+  commit: vi.fn(async () => ({ committed: true, clean: true, dirty: [] })), head: vi.fn(async () => `sha-${content}`),
+  publish: vi.fn(async () => ({ state: 'pr-created' as const, prUrl: 'https://example.test/pr/1' })), push: vi.fn(async () => ({ state: 'pushed' as const })), describe: vi.fn(async () => undefined), ...over })
+
+function building(mode: SpecMode = 'alone', proofs = true): number {
+  const id = presentIntent(env, { conversationId: 'conv-1' }, { title: 'Export customers', problem: 'P', outcome: 'The list can be exported as CSV.', criteria: [{ text: 'There is an Export button.' }, { text: 'It looks tidy.', kind: 'judgement' }] }, 'person').record.id
+  changeSpec(env, id, (record, at) => {
+    let next = startBuilding(saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), at), mode, at, 'conv-1')
+    if (proofs) next = registerProof(registerProof(next, { criterionId: 'C1', kind: 'test', command }, at), { criterionId: 'C2', kind: 'note', note: 'Open the list: nothing overlaps.' }, at)
+    return next
+  })
+  writeSpecWorkspace(env.projectHome, id, { repositories: [{ id: 'app', name: 'App', path: path.join(root, 'wt'), baseSha: 'a'.repeat(40), branch: 'spec/1-export', baseBranch: 'main', excludes: ['.claude'] }], createdAt: NOW })
+  return id
+}
+
+beforeEach(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'deliver-service-'))
+  fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
+  content = 'h1'; failing = false; reviews = []
+  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [command], setup: [] }),
+    verification: { identify: vi.fn(async () => content), baseline: vi.fn(), verify: vi.fn(async (_request: VerificationRequest) => ({ result: verification(), state: {} })) } }
+  reviewMock.mockReset()
+  // The reviewer answers with the next scripted round, on the content as it is.
+  reviewMock.mockImplementation(async (reviewEnv: BuildEnv, id: number) => {
+    const script = reviews.shift() ?? { findings: [] }
+    const { record } = loadSpec(reviewEnv, id)
+    const change = changeSpec(reviewEnv, id, (current, at) => { const applied = applyReview(current, { kind: record.reviews.length ? 'check' : 'full', candidateHash: content, summary: 's', findings: script.findings, ...(script.closed ? { closed: script.closed } : {}) }, at); return { record: applied.record, value: applied.round } })
+    return { change, round: change.value!, dropped: 0 }
+  })
+})
+afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
+const blocking = { blocking: true, about: 'proof' as const, ref: 'C1', text: 'The test never clicks the button.', file: 'src/export.test.ts' }
+
+describe('delivering a Spec', () => {
+  it('stops at the first thing that is missing, in order, and says exactly what', async () => {
+    const bare = building('live', false)
+    const d = deps()
+    expect(await deliver(env, bare, d)).toMatchObject({ delivered: false, step: 'proofs', refs: ['C1', 'C2'] })
+    expect(env.verification.verify).not.toHaveBeenCalled()
+    changeSpec(env, bare, (record, at) => amend(registerProof(registerProof(record, { criterionId: 'C1', kind: 'test', command }, at), { criterionId: 'C2', kind: 'note', note: 'Look.' }, at), { change: 'added', text: 'More.', reason: 'r', by: 'agent' }, 'live', at).record)
+    expect(await deliver(env, bare, d)).toMatchObject({ delivered: false, step: 'amendments', refs: ['A1'] })
+    const id = building()
+    failing = true
+    const failed = await deliver(env, id, d)
+    expect(failed).toMatchObject({ delivered: false, step: 'verification', verification: { status: 'failed' } })
+    expect(reviewMock).not.toHaveBeenCalled()
+    failing = false
+    reviews = [{ findings: [blocking, { blocking: false, about: 'defect', text: 'A typo.' }] }]
+    const reviewed = await deliver(env, id, d)
+    expect(reviewed).toMatchObject({ delivered: false, step: 'review', findings: [{ id: 'R1', blocking: true }] })
+    expect(d.commit).not.toHaveBeenCalled()
+  })
+
+  it('does not review again content the reviewer already refused', async () => {
+    const id = building()
+    reviews = [{ findings: [blocking] }]
+    await deliver(env, id, deps())
+    expect(await deliver(env, id, deps())).toMatchObject({ delivered: false, step: 'review', reason: expect.stringContaining('Nothing changed since') })
+    expect(reviewMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('delivers once everything passes: a clean commit, a draft pull request and a description written from the Spec', async () => {
+    const id = building()
+    reviews = [{ findings: [blocking] }, { findings: [], closed: ['R1'] }]
+    const d = deps()
+    await deliver(env, id, d)
+    content = 'h2' // the agent corrected the proof
+    const outcome = await deliver(env, id, d)
+    expect(outcome).toMatchObject({ delivered: true, withOpenFindings: false, unreviewedChanges: false, pullRequests: [{ repositoryId: 'app', branch: 'spec/1-export', prUrl: 'https://example.test/pr/1' }] })
+    expect((d.commit as ReturnType<typeof vi.fn>).mock.calls[0]).toEqual([expect.objectContaining({ id: 'app', excludes: ['.claude'] }), `Export customers\n\nSpec ${id}`])
+    expect((d.publish as ReturnType<typeof vi.fn>).mock.calls[0]!.slice(1)).toEqual(['Export customers', expect.stringContaining('**C1** There is an Export button. — test `npm test`')])
+    if (!outcome.delivered) throw new Error('not delivered')
+    expect(outcome.summary).toContain('The list can be exported as CSV.')
+    expect(outcome.summary).toContain('### For you to judge\n\n- **C2** It looks tidy. — for you to look at: Open the list: nothing overlaps.')
+    expect(outcome.summary).toContain('### Already failing before this change\n\n- `npm test`: Fails in exactly the same tests on the unchanged code.')
+    expect(outcome.change.record).toMatchObject({ state: 'delivered', delivery: { prUrl: 'https://example.test/pr/1', candidateHash: 'h2', commits: ['sha-h2'], withOpenFindings: false } })
+    expect(readStore(env.ticketStorePath).tickets[String(id)]!.status).toBe('on_review')
+  })
+
+  it('adds to the same pull request when it is delivered again', async () => {
+    const id = building()
+    const d = deps()
+    await deliver(env, id, d)
+    content = 'h2' // the CI failed and the agent fixed it
+    const again = await deliver(env, id, d)
+    expect(again).toMatchObject({ delivered: true, pullRequests: [{ prUrl: 'https://example.test/pr/1' }] })
+    expect(d.publish).toHaveBeenCalledTimes(1)
+    expect(d.push).toHaveBeenCalledTimes(1)
+    expect(d.describe).toHaveBeenCalledWith(expect.objectContaining({ id: 'app' }), 'https://example.test/pr/1', expect.any(String))
+    expect(loadSpec(env, id).record.delivery!.commits).toEqual(['sha-h1', 'sha-h2'])
+    expect(loadSpec(env, id).record.reviews.map(round => round.kind)).toEqual(['full', 'check'])
+  })
+
+  it('when the reviews run out: alone it goes out as a draft with the findings in sight; with the person present it is theirs to decide', async () => {
+    const run = async (mode: SpecMode, accept = false) => {
+      const id = building(mode)
+      const d = deps()
+      reviews = [{ findings: [blocking] }, { findings: [] }, { findings: [] }]
+      let outcome = await deliver(env, id, d)
+      for (const next of ['h2', 'h3']) { content = next; outcome = await deliver(env, id, d, accept ? { acceptOpenFindings: true } : {}) }
+      return { id, outcome, d }
+    }
+    const alone = await run('alone')
+    expect(alone.outcome).toMatchObject({ delivered: true, withOpenFindings: true })
+    if (alone.outcome.delivered) expect(alone.outcome.summary).toContain('**Delivered with review findings that still block.**')
+    expect(loadSpec(env, alone.id).record.delivery).toMatchObject({ withOpenFindings: true })
+    content = 'h1'
+    env.projectHome = path.join(root, 'home-live'); env.ticketStorePath = path.join(root, 'project', '.specrails', 'live.json')
+    const live = await run('live')
+    expect(live.outcome).toMatchObject({ delivered: false, step: 'review', forPerson: true, findings: [{ id: 'R1' }] })
+    expect(live.d.commit).not.toHaveBeenCalled()
+    // The person says it goes out as it is.
+    expect(await deliver(env, live.id, live.d, { acceptOpenFindings: true })).toMatchObject({ delivered: true, withOpenFindings: true })
+  })
+
+  it('takes a commit or a push that cannot be done as a failure of Specrails, and delivers nothing', async () => {
+    const id = building()
+    await expect(deliver(env, id, deps({ commit: vi.fn(async () => ({ committed: false, clean: false, dirty: ['?? secret.env'], error: 'index audit failed' })) }))).rejects.toThrow(/could not be committed: index audit failed/)
+    await expect(deliver(env, id, deps({ publish: vi.fn(async () => ({ state: 'local-only' as const, reason: 'no remote' })) }))).rejects.toBeInstanceOf(HarnessFailure)
+    expect(loadSpec(env, id).record.state).toBe('building')
+  })
+
+  it('lets a rail stop with its reason, and the person take a delivery back', async () => {
+    const id = building()
+    expect(stop(env, id, { rule: 'personOnly', reason: 'The payment API key is missing.' }).record).toMatchObject({ state: 'stopped', stop: { rule: 'personOnly' } })
+    changeSpec(env, id, (record, at) => startBuilding(record, 'alone', at))
+    await deliver(env, id, deps())
+    const close = vi.fn(async () => undefined)
+    const undone = await takeBackDelivery(env, id, 'Wrong branch.', close)
+    expect(close).toHaveBeenCalledWith('https://example.test/pr/1')
+    expect(undone.record).toMatchObject({ state: 'stopped', stop: { rule: 'person', reason: 'Wrong branch.' } })
+    expect(undone.record.delivery).toBeUndefined()
+    await expect(takeBackDelivery(env, id, 'again', close)).rejects.toMatchObject({ code: 'invalid-state' })
+  })
+})

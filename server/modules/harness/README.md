@@ -25,6 +25,18 @@ and not the agent's, and the tools the agent calls to reach them.
   next and writes its findings into the Spec. The diff is handed over as a file in
   the Spec's folder, so the reviewer needs no shell. An answer that is not the JSON
   asked for is asked for once more, and then it is Specrails that failed.
+- [runtime/deliver-service.ts](runtime/deliver-service.ts): the gate. In order: every
+  criterion has its proof, the content passes verification, an independent review
+  approves it, and only then the commit, the push and a draft pull request whose
+  description Specrails writes from the Spec
+  ([`../specs/domain/spec-delivery.ts`](../specs/domain/spec-delivery.ts)). It stops at
+  the first step that fails and says exactly what. Delivering again adds commits to the
+  same pull request. When the reviews run out with findings still open: alone, the
+  work goes out as a draft with them in sight; with the person present, it is theirs
+  to decide. Also `stop` (a rail ends without a delivery, with its reason) and
+  `takeBackDelivery`.
+- [runtime/harness-hosts.ts](runtime/harness-hosts.ts): the reference to the server's
+  agent session hosts, set at start.
 - [runtime/change-measure.ts](runtime/change-measure.ts): what the work changed,
   measured from git and never taken from what the agent says. A snapshot is a tree
   built through a temporary index: the working tree and its index are not touched.

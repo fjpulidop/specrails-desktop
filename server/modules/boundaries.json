@@ -3051,9 +3051,12 @@
       "domain/verification.ts",
       "runtime/build-service.ts",
       "runtime/core-verification.ts",
+      "runtime/deliver-service.ts",
       "runtime/harness-failure.ts",
+      "runtime/harness-hosts.ts",
       "runtime/intent-service.ts",
       "runtime/pure-model.ts",
+      "runtime/review-service.ts",
       "runtime/running-jobs.ts",
       "runtime/start-build.ts"
     ],
@@ -3096,7 +3099,20 @@
         "node:path",
         "node:readline"
       ],
+      "runtime/deliver-service.ts": [
+        "../../specs/domain/spec-delivery",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-records",
+        "../domain/verification",
+        "./build-service",
+        "./harness-failure",
+        "./review-service",
+        "./spec-workspace"
+      ],
       "runtime/harness-failure.ts": [],
+      "runtime/harness-hosts.ts": [
+        "./agent-run"
+      ],
       "runtime/intent-service.ts": [
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-records",
@@ -4682,6 +4698,7 @@
       "adapters/timeline-http.ts",
       "domain/intent.ts",
       "domain/non-goals.ts",
+      "domain/spec-delivery.ts",
       "domain/spec-record.ts",
       "domain/triage.ts",
       "runtime/contract-refine-runner.ts",
@@ -4723,6 +4740,9 @@
       ],
       "domain/intent.ts": [],
       "domain/non-goals.ts": [],
+      "domain/spec-delivery.ts": [
+        "./spec-record"
+      ],
       "domain/spec-markdown.ts": [
         "./spec-record"
       ],

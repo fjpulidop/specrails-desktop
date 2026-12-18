@@ -1,0 +1,139 @@
+/**
+ * Delivering a Spec: the gate. Specrails goes through the steps in order and stops
+ * at the first that fails, so nothing depends on the agent remembering an order:
+ *
+ *   1. every criterion has its proof;
+ *   2. the content as it is passes verification, with nothing new failing;
+ *   3. an independent review against the Spec approves it;
+ *   4. the delivery itself: a clean commit, the push and a draft pull request whose
+ *      description Specrails writes from the Spec.
+ *
+ * "Done" is this gate letting the work through, never the agent saying so.
+ */
+import { SpecRecordError, activeCriteria, markDelivered, nextReview, openFindings, pendingAmendments, stopBuilding, undoDelivery, type ReviewFinding, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
+import { deliveryTitle, renderDeliverySummary, type DeliveryFacts } from '../../specs/domain/spec-delivery'
+import { changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
+import type { VerificationResult } from '../domain/verification'
+import { verify, type BuildEnv, type RunOptions } from './build-service'
+import { HarnessFailure } from './harness-failure'
+import { reviewSpec, type ReviewDeps } from './review-service'
+import { readSpecWorkspace, type SpecWorkspace } from './spec-workspace'
+
+type Checkout = SpecWorkspace['repositories'][number]
+export interface DeliverDeps {
+  review: ReviewDeps
+  /** Commits what the checkout holds, leaving out what Specrails itself put there. */
+  commit: (checkout: Checkout, message: string) => Promise<{ committed: boolean; clean: boolean; error?: string; dirty: string[]; skippedLinks?: string[] }>
+  head: (checkout: Checkout) => Promise<string | null>
+  /** First delivery of a checkout: push and open a draft pull request. */
+  publish: (checkout: Checkout, title: string, body: string) => Promise<{ state: 'pr-created' | 'pushed' | 'local-only'; prUrl?: string; reason?: string }>
+  /** Later deliveries: push the new commits to the same pull request. */
+  push: (checkout: Checkout) => Promise<{ state: 'pushed' | 'local-only'; reason?: string }>
+  /** Best effort: bring the description of an open pull request up to date. */
+  describe?: (checkout: Checkout, prUrl: string, body: string) => Promise<void>
+}
+
+export type DeliverStep = 'amendments' | 'proofs' | 'verification' | 'review' | 'delivery'
+export type DeliverOutcome =
+  | { delivered: true; change: SpecChange; pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string }>; summary: string; withOpenFindings: boolean; unreviewedChanges: boolean }
+  | { delivered: false; step: DeliverStep; reason: string; refs?: string[]; verification?: VerificationResult; findings?: ReviewFinding[]; /** The reviews ran out and the person is present: it is theirs to decide. */ forPerson?: true }
+
+const refused = (step: DeliverStep, reason: string, extra: Partial<Extract<DeliverOutcome, { delivered: false }>> = {}): DeliverOutcome => ({ delivered: false, step, reason, ...extra })
+
+function factsOf(record: SpecRecord, verification: VerificationResult, flags: { withOpenFindings: boolean; unreviewedChanges: boolean }): DeliveryFacts {
+  const line = (check: VerificationResult['checks'][number]): string => `\`${[check.command, ...check.args].join(' ').slice(0, 160)}\`${check.detail ? `: ${check.detail}` : ''}`
+  return { preexisting: verification.checks.filter(check => check.class === 'preexisting').map(line), flaky: verification.checks.filter(check => check.class === 'flaky').map(line),
+    installed: (verification.environment?.installs ?? []).filter(install => install.ok).map(install => `\`${[install.command, ...install.args].join(' ')}\``), ...flags,
+    changedRules: record.ruleChanges.map(change => `${change.rule}: ${typeof change.value === 'string' ? change.value : JSON.stringify(change.value)}`) }
+}
+
+/**
+ * Asks for the delivery. `acceptOpenFindings` is the person's own word that the work
+ * goes out with findings that still block, when the reviews ran out with them present.
+ */
+export async function deliver(env: BuildEnv, id: number, deps: DeliverDeps, options: RunOptions & { acceptOpenFindings?: boolean } = {}): Promise<DeliverOutcome> {
+  let { record } = loadSpec(env, id)
+  if (record.state !== 'building' && record.state !== 'delivered' && record.state !== 'stopped') throw new SpecRecordError(record.state === 'intent' ? 'not-saved' : 'invalid-state', record.state === 'intent' ? 'This is still an Intent: it has to be saved as a Spec and built first.' : `The Spec is ${record.state}.`)
+  const workspace = readSpecWorkspace(env.projectHome, id)
+  if (!workspace) throw new SpecRecordError('not-building', 'This Spec is not being built yet: it has no checkout.')
+  const mode = record.mode ?? 'live'
+
+  const pending = pendingAmendments(record).map(item => item.id)
+  if (pending.length) return refused('amendments', `${pending.join(', ')} ${pending.length === 1 ? 'is' : 'are'} waiting for the person's answer.`, { refs: pending })
+
+  const unproven = activeCriteria(record).filter(criterion => !record.proofs.some(proof => proof.criterionId === criterion.id)).map(criterion => criterion.id)
+  if (unproven.length) return refused('proofs', `${unproven.join(', ')} ${unproven.length === 1 ? 'has' : 'have'} no proof yet. Say how each is shown to be met.`, { refs: unproven })
+
+  options.onProgress?.('Verifying the content as it is.')
+  const verified = await verify(env, id, undefined, options)
+  const verification = verified.result
+  if (!verification.deliverable) return refused('verification', verification.status === 'failed' ? 'The verification does not pass: something fails because of the change.' : verification.status === 'environment' ? 'The verification could not run: something is missing on this machine.' : verification.reason ?? 'The verification did not complete.', { verification })
+  record = loadSpec(env, id).record
+
+  // The review, on exactly the content that was just verified.
+  let withOpenFindings = false, unreviewedChanges = false
+  const last = record.reviews[record.reviews.length - 1]
+  const blocking = (): ReviewFinding[] => openFindings(loadSpec(env, id).record, true)
+  if (last && last.candidateHash === verification.candidateHash) {
+    if (blocking().length && !options.acceptOpenFindings) return refused('review', 'The review of this same content left findings that block. Nothing changed since.', { findings: blocking() })
+    withOpenFindings = blocking().length > 0
+  } else if (nextReview(record) === 'exhausted') {
+    // One full review and two checks were made. What is still open is not argued further.
+    if (blocking().length) {
+      if (mode === 'live' && !options.acceptOpenFindings) return refused('review', 'The reviews are used up and findings that block are still open. It is the person\'s to decide whether this goes out as it is.', { findings: blocking(), forPerson: true })
+      withOpenFindings = true
+    } else unreviewedChanges = true
+  } else {
+    options.onProgress?.('An independent reviewer is reading the work against the Spec.')
+    const reviewed = await reviewSpec(env, id, { ...deps.review, ...(options.signal ? { signal: options.signal } : {}) })
+    if (!reviewed.round.approved) {
+      const left = nextReview(reviewed.change.record)
+      if (left !== 'exhausted' || (mode === 'live' && !options.acceptOpenFindings)) return refused('review', left === 'exhausted' ? 'The reviews are used up and findings that block are still open. It is the person\'s to decide whether this goes out as it is.' : 'The reviewer left findings that block.', { findings: blocking(), ...(left === 'exhausted' ? { forPerson: true as const } : {}) })
+      withOpenFindings = true
+    }
+  }
+  record = loadSpec(env, id).record
+
+  // The delivery itself. Specrails commits and pushes; the agent never does.
+  options.onProgress?.('Committing and publishing.')
+  const title = deliveryTitle(record)
+  const body = renderDeliverySummary(record, factsOf(record, verification, { withOpenFindings, unreviewedChanges }))
+  const pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string }> = []
+  const commits: string[] = []
+  for (const checkout of workspace.repositories) {
+    const committed = await deps.commit(checkout, `${title}\n\nSpec ${record.id}`)
+    if (committed.error || !committed.clean) throw new HarnessFailure(`The work in ${checkout.name} could not be committed: ${committed.error ?? `these paths stayed out: ${committed.dirty.slice(0, 5).join(', ')}`}`)
+    const head = await deps.head(checkout)
+    if (head) commits.push(head)
+    const known = record.delivery?.pullRequests?.find(item => item.repositoryId === checkout.id)
+    if (known?.prUrl) {
+      const pushed = await deps.push(checkout)
+      if (pushed.state !== 'pushed') throw new HarnessFailure(`The new commits of ${checkout.name} could not be pushed: ${pushed.reason ?? 'unknown reason'}`)
+      await deps.describe?.(checkout, known.prUrl, body).catch(() => undefined)
+      pullRequests.push(known)
+    } else {
+      const published = await deps.publish(checkout, title, body)
+      if (published.state === 'local-only') throw new HarnessFailure(`The branch of ${checkout.name} could not be pushed: ${published.reason ?? 'unknown reason'}`)
+      pullRequests.push({ repositoryId: checkout.id, branch: checkout.branch, ...(published.prUrl ? { prUrl: published.prUrl } : {}) })
+    }
+  }
+  const primary = pullRequests[0]!
+  const delivery = { branch: primary.branch, ...(primary.prUrl ? { prUrl: primary.prUrl } : {}), candidateHash: verification.candidateHash, pullRequests, withOpenFindings, unreviewedChanges }
+  const change = changeSpec(env, id, (current, at) => commits.length ? commits.reduce((next, commit) => markDelivered(next, { ...delivery, commit }, at), current) : markDelivered(current, delivery, at))
+  return { delivered: true, change, pullRequests, summary: body, withOpenFindings, unreviewedChanges }
+}
+
+/** A rail ends without a delivery, saying which rule stopped it and why. The work stays in its checkout. */
+export function stop(env: BuildEnv, id: number, input: { rule: SpecStop['rule']; reason: string }): SpecChange {
+  return changeSpec(env, id, (record, at) => stopBuilding(record, input, at))
+}
+
+/** The person takes a delivery back: its pull requests are closed by `close`, and the Spec waits, stopped. */
+export async function takeBackDelivery(env: BuildEnv, id: number, reason: string, close: (prUrl: string) => Promise<void>): Promise<SpecChange> {
+  const { record } = loadSpec(env, id)
+  if (record.state !== 'delivered' || !record.delivery) throw new SpecRecordError('invalid-state', 'This Spec has no delivery to take back.')
+  for (const pullRequest of record.delivery.pullRequests ?? (record.delivery.prUrl ? [{ repositoryId: '', branch: record.delivery.branch ?? '', prUrl: record.delivery.prUrl }] : [])) {
+    if (pullRequest.prUrl) await close(pullRequest.prUrl).catch(error => { throw new HarnessFailure(`The pull request ${pullRequest.prUrl} could not be closed: ${error instanceof Error ? error.message : String(error)}`, error) })
+  }
+  return changeSpec(env, id, (current, at) => undoDelivery(current, reason, at))
+}

@@ -121,7 +121,9 @@ export const DEFAULT_SPEC_RULES: SpecRules = {
 }
 export const SPEC_RULE_NAMES: readonly SpecRuleName[] = ['machine', 'keepTheBar', 'budget', 'personOnly', 'noProgress', 'specrailsFailure']
 
-export interface SpecDelivery { branch?: string; prUrl?: string; prNumber?: number; deliveredAt: string; commits: string[]; candidateHash?: string; /** Delivered with review findings that still block: the reviews ran out. */ withOpenFindings?: boolean }
+export interface SpecDelivery { branch?: string; prUrl?: string; prNumber?: number; deliveredAt: string; commits: string[]; candidateHash?: string; /** Delivered with review findings that still block: the reviews ran out. */ withOpenFindings?: boolean;
+  /** Delivered with changes made after the last review, when no review was left to look at them. */ unreviewedChanges?: boolean;
+  /** One pull request per repository of the Spec. */ pullRequests?: Array<{ repositoryId: string; branch: string; prUrl?: string }> }
 export interface SpecStop { rule: SpecRuleName | 'person'; reason: string; at: string }
 
 export interface SpecRecord {
@@ -519,6 +521,15 @@ export function markDelivered(record: SpecRecord, delivery: Omit<SpecDelivery, '
   const commits = [...(record.delivery?.commits ?? []), ...(commit ? [commit] : [])].slice(-200)
   const { stop: _stop, ...base } = record
   return touch(base, now, { state: 'delivered', delivery: { ...record.delivery, ...rest, deliveredAt: now, commits } })
+}
+/**
+ * The person takes a delivery back (its pull request is closed). The work stays where
+ * it is and the Spec waits, stopped, to be taken up again.
+ */
+export function undoDelivery(record: SpecRecord, reason: string, now: string): SpecRecord {
+  if (record.state !== 'delivered' || !record.delivery) refuse('invalid-state', 'This Spec has no delivery to take back.')
+  const { delivery: _delivery, ...rest } = record
+  return touch(rest, now, { state: 'stopped', stop: { rule: 'person', reason: clean(reason, SPEC_LIMITS.reason, 'The reason') || 'The person took the delivery back.', at: now } })
 }
 export function closeSpec(record: SpecRecord, now: string): SpecRecord {
   if (record.state !== 'delivered') refuse('invalid-state', 'Only a delivered Spec can be closed.')

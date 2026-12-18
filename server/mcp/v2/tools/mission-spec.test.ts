@@ -118,4 +118,32 @@ describe('specrails_mission: building a Spec', () => {
     apiCall.mockResolvedValueOnce(own).mockRejectedValueOnce(new McpApiError('x', 502, { error: 'specrails_failure', detail: 'The verification ended without a result (exit 1).' }))
     await expect(act('verify')).rejects.toThrow(/failure of Specrails, not of your work/)
   })
+
+  it('asks for the delivery and reads the gate’s answer out as what to do next', async () => {
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ delivered: false, step: 'review', reason: 'The reviewer left findings that block.', findings: [{ id: 'R1', blocking: true, text: 'The test never clicks the button.' }] })
+    const refused = textOf(await act('deliver'))
+    expect(route(1)).toEqual(['POST', '/projects/p1/tickets/12/build/deliver', {}])
+    expect(refused).toContain('Not delivered. Stopped at review: The reviewer left findings that block. Put it right and call deliver again.')
+    expect(refused).toContain('The test never clicks the button.')
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ delivered: false, step: 'proofs', reason: 'C2 has no proof yet.', refs: ['C2'] })
+    expect(textOf(await act('deliver'))).toContain('Use prove for each, then call deliver again.')
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ delivered: false, step: 'review', reason: 'The reviews are used up.', forPerson: true, findings: [] })
+    expect(textOf(await act('deliver'))).toContain("This one is the person's to decide")
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ running: true, elapsedMs: 90_000, lastLine: 'An independent reviewer is reading the work against the Spec.' })
+    expect(textOf(await act('deliver'))).toContain('The delivery is still running.')
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ delivered: true, pullRequests: [{ repositoryId: 'app', branch: 'spec/12', prUrl: 'https://example.test/pr/9' }], withOpenFindings: true, summary: 's' })
+    const delivered = textOf(await act('deliver'))
+    expect(delivered).toContain('Delivered: https://example.test/pr/9.')
+    expect(delivered).toContain('review findings that still block')
+    // The agent can never say that findings are accepted: that is the person's word.
+    expect(apiCall.mock.calls.filter(call => String(call[2]).endsWith('/build/deliver')).every(call => JSON.stringify(call[3]) === '{}')).toBe(true)
+  })
+
+  it('stops, when alone, with its reason', async () => {
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ stopped: true, stop: { rule: 'personOnly', reason: 'The payment API key is missing.' } })
+    expect(textOf(await act('stop', { reason: 'The payment API key is missing.' }))).toContain('Stopped, with your reason written in the Spec.')
+    expect(route(1)).toEqual(['POST', '/projects/p1/tickets/12/build/stop', { reason: 'The payment API key is missing.' }])
+    apiCall.mockResolvedValueOnce(own).mockRejectedValueOnce(new McpApiError('x', 409, { error: 'invalid-state', detail: 'The person is here: ask them instead of stopping.' }))
+    await expect(act('stop', { reason: 'x' })).rejects.toThrow(/^Rejected: The person is here/)
+  })
 })

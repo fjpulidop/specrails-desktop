@@ -1,3 +1,4 @@
+import { setHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
 import { installAppWorktreeProcessReaper, sweepSettledRunWorktrees } from './worktree-process-reaper'
 import { readDelegationSettings } from './modules/delegation'
 import { configureCoreChildRegistry, reapOrphanedCoreChildren } from './util/core-child-process'
@@ -975,6 +976,8 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       broadcast({ type: 'agent_sessions_host', scope, status, detail: detail ?? null, code: code ?? null, timestamp: new Date().toISOString() } as unknown as WsMessage)
     },
   })
+  // The harness runs its own agents (the reviewer of a Spec's work) through the same hosts.
+  setHarnessSessionHost(sessionHosts)
   _sessionHosts = sessionHosts
   const projectAllowsSubagents = (projectId: string): boolean => {
     // A pinned project that is not loaded cannot vouch for sub-agents.

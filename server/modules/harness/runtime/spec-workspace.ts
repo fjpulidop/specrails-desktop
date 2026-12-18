@@ -10,7 +10,7 @@ import { specRecordDir, specVerificationDir } from '../../specs/runtime/spec-rec
 import type { VerificationResult, VerificationStanding } from '../domain/verification'
 
 /** One checkout per repository of the Spec: the worktree, the commit it started from and its branch. */
-export interface SpecWorkspace { repositories: Array<{ id: string; name: string; path: string; baseSha: string; branch: string; baseBranch?: string }>; createdAt: string }
+export interface SpecWorkspace { repositories: Array<{ id: string; name: string; path: string; baseSha: string; branch: string; baseBranch?: string; /** Paths Specrails itself put in the checkout: never part of a delivery. */ excludes?: string[] }>; createdAt: string }
 
 function writeJson(file: string, value: unknown): void {
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
