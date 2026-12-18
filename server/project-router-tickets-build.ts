@@ -18,6 +18,7 @@ import { measureBaselineInBackground, startBuild } from './modules/harness/runti
 import { deliver, stop, takeBackDelivery, type DeliverDeps } from './modules/harness/runtime/deliver-service'
 import { reviewSpec, type ReviewDeps, type ReviewerChoice } from './modules/harness/runtime/review-service'
 import { getHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
+import { checkoutExclusions } from './modules/harness/runtime/spec-workspace'
 import { noteHarnessOutcome, railLog, resetRailState } from './modules/harness/runtime/rail-supervisor'
 import { loadSpec } from './modules/specs/runtime/spec-records'
 import { commitWorktreeAndVerify, defaultGitRunner } from './worktree-manager'
@@ -97,7 +98,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
   }
   const deliverDeps = (req: Request, id: number): DeliverDeps => ({
     review: reviewDeps(req, id),
-    commit: (checkout, message) => commitWorktreeAndVerify(defaultGitRunner, checkout.path, message, checkout.excludes ?? []),
+    commit: (checkout, message) => commitWorktreeAndVerify(defaultGitRunner, checkout.path, message, checkoutExclusions(checkout)),
     head: async checkout => { const head = await defaultGitRunner.run(['rev-parse', 'HEAD'], checkout.path); return head.code === 0 ? head.stdout.trim() : null },
     hasRemote: async checkout => { const remotes = await defaultGitRunner.run(['remote'], checkout.path); return remotes.code !== 0 || remotes.stdout.trim().length > 0 },
     publish: (checkout, title, body) => publishDraftPr(defaultExec, { repoDir: checkout.path, branch: checkout.branch, baseBranch: checkout.baseBranch ?? 'main', title, body }),
@@ -126,7 +127,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       const started = await startBuild(env, id, body.mode, {
         repositories: () => getProjectRepositories(context.project).filter(repository => repository.kind === 'git').map(repository => ({ id: repository.id, name: repository.name, isPrimary: repository.isPrimary })),
         prepare: async input => {
-          const prepared = await prepareIsolatedWorktree({ ctx: context, ticketId: id, provider, runId: `spec-${id}`, ...(input.primary ? {} : { repositoryId: input.repositoryId }), ...(input.branch ? { branch: input.branch } : {}) })
+          const prepared = await prepareIsolatedWorktree({ ctx: context, ticketId: id, provider, runId: `spec-${id}`, surface: 'none', ...(input.primary ? {} : { repositoryId: input.repositoryId }), ...(input.branch ? { branch: input.branch } : {}) })
           return { worktreePath: prepared.worktreePath, branch: prepared.branch, baseSha: prepared.baseSha, initialSha: prepared.initialSha, integrationBranch: prepared.integrationBranch, excludes: prepared.overlayExcludes }
         },
       }, conversationId)

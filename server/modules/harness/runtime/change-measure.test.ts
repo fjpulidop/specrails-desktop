@@ -55,4 +55,23 @@ describe('measuring what the work changed', () => {
     for (const file of ['src/a.test.ts', 'src/a.spec.js', 'tests/unit/a.py', 'pkg/a_test.go', 'test_api.py', 'app/__tests__/a.tsx', 'src/FooTests.swift', 'lib/a_test.dart', 'e2e/login.ts', 'src/WidgetTest.java']) expect(isTestPath(file), file).toBe(true)
     for (const file of ['src/a.ts', 'src/contest.ts', 'docs/testing.md', 'src/latest.js', 'README.md']) expect(isTestPath(file), file).toBe(false)
   })
+
+  it('leaves out what Specrails itself put in the checkout, whether git ignores it or not', () => {
+    const plain = snapshotTree(repo)
+    // Laid in the checkout for the work to run: an agent's settings, a linked directory, dependencies git ignores.
+    write('.agent/settings.local.json', '{}\n')
+    fs.symlinkSync(os.tmpdir(), path.join(repo, '.agent', 'skills'))
+    write('AGENTS.md', '# for agents\n')
+    write('node_modules/dep/index.js', '// a dependency\n')
+    const exclude = ['.agent', 'AGENTS.md', 'node_modules', 'not-there']
+    expect(changesBetween(repo, base).map(file => file.path)).toEqual(['.agent/settings.local.json', '.agent/skills', 'AGENTS.md'])
+    expect(snapshotTree(repo, exclude)).toBe(plain)
+    expect(measureChange(repo, base, exclude).files).toEqual([])
+    // The work itself still counts, and a tracked file named by mistake stays as the commit has it.
+    write('src/list.ts', 'export const list = 2\n')
+    expect(measureChange(repo, base, exclude).files).toEqual(['src/list.ts'])
+    expect(measureChange(repo, base, [...exclude, 'src/list.ts']).files).toEqual([])
+    // Nothing of this touched the real index.
+    expect(git('diff', '--cached', '--name-only')).toBe('')
+  })
 })

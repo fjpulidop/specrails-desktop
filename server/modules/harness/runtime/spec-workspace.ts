@@ -7,10 +7,28 @@ import fs from 'fs'
 import path from 'path'
 import { randomUUID } from 'crypto'
 import { specRecordDir, specVerificationDir } from '../../specs/runtime/spec-record-store'
+import { OVERLAY_MANIFEST, readOverlayManifest } from '../../../worktree-overlay'
 import type { VerificationResult, VerificationStanding } from '../domain/verification'
 
 /** One checkout per repository of the Spec: the worktree, the commit it started from and its branch. */
 export interface SpecWorkspace { repositories: Array<{ id: string; name: string; path: string; baseSha: string; branch: string; baseBranch?: string; /** Paths Specrails itself put in the checkout: never part of a delivery. */ excludes?: string[] }>; createdAt: string }
+
+/**
+ * The paths of a checkout that are not the work: what Specrails put there for the work to run (linked
+ * dependencies, copied environment files, an agent's local settings and what it carries of the person's
+ * own setup). The list kept when the checkout was made, plus what the checkout's own record names now:
+ * a turn may have carried more since. They are never delivered, never reviewed and never counted as content.
+ */
+export function checkoutExclusions(checkout: { path: string; excludes?: string[] }): string[] {
+  const live = readOverlayManifest(path.join(checkout.path, OVERLAY_MANIFEST))?.paths ?? []
+  const paths = new Set<string>()
+  for (const entry of [...(checkout.excludes ?? []), ...live, OVERLAY_MANIFEST]) {
+    if (typeof entry !== 'string') continue
+    const normal = path.posix.normalize(entry.trim().replace(/\\/g, '/')).replace(/\/+$/, '')
+    if (normal && normal !== '.' && normal !== '..' && !normal.startsWith('../') && !path.posix.isAbsolute(normal)) paths.add(normal)
+  }
+  return [...paths].sort()
+}
 
 function writeJson(file: string, value: unknown): void {
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })

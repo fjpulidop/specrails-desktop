@@ -2498,7 +2498,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [rail-supervisor.ts](../../server/modules/harness/runtime/rail-supervisor.ts) · [test](../../server/modules/harness/runtime/rail-supervisor.test.ts)
 - [review-service.ts](../../server/modules/harness/runtime/review-service.ts) · [test](../../server/modules/harness/runtime/review-service.test.ts)
 - [running-jobs.ts](../../server/modules/harness/runtime/running-jobs.ts)
-- [spec-workspace.ts](../../server/modules/harness/runtime/spec-workspace.ts)
+- [spec-workspace.ts](../../server/modules/harness/runtime/spec-workspace.ts) · [test](../../server/modules/harness/runtime/spec-workspace.test.ts)
 - [start-build.ts](../../server/modules/harness/runtime/start-build.ts) · [test](../../server/modules/harness/runtime/start-build.test.ts)
 
 ## server/modules/inbox

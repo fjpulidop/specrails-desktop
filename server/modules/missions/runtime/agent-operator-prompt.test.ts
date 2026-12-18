@@ -488,7 +488,7 @@ describe('the person\'s instructions and workspace plans', () => {
     // Unadorned operator prompt after the move to defining Specs as Intents (rail cards off).
     for (const text of ['', '   \n ']) {
       const digest = createHash('sha256').update(buildOperatorSystemPrompt(text)).digest('hex')
-      expect(digest).toBe('5424b75d2f0fe08fdb97f7b8fc1222c1dde9f5fac3bcee79afeb9d4d28095390')
+      expect(digest).toBe('951557bd4a62281b4f2dd5ba4298fc546cb5238dbc19e6f7bd46339eb1113c00')
     }
   })
 

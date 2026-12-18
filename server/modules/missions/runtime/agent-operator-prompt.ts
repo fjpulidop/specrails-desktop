@@ -38,6 +38,9 @@ export const DEFINE_INSTRUCTIONS = `- Understand first. Before anything is built
 - A criterion is something one can look at and answer yes or no. One that only
   the user can judge has kind judgement. Criteria are the user's: you propose
   their wording, and none counts until the user accepts it.
+- Constraints and out of scope hold only what the user said or what the code
+  forces. Add no limit of your own (which files may change, for instance): it
+  would bind whoever builds it, tests included.
 - The answer lists what is still missing. Once nothing is, call it again with
   check true: a fresh reader, who sees nothing but the Intent, marks what cannot
   be observed, what no criterion covers and what it would have to guess. Help

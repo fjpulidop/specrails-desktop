@@ -3062,6 +3062,7 @@
       "runtime/rail-supervisor.ts",
       "runtime/review-service.ts",
       "runtime/running-jobs.ts",
+      "runtime/spec-workspace.ts",
       "runtime/start-build.ts"
     ],
     "dependencies": {
@@ -3187,6 +3188,7 @@
       ],
       "runtime/running-jobs.ts": [],
       "runtime/spec-workspace.ts": [
+        "../../../worktree-overlay",
         "../../specs/runtime/spec-record-store",
         "../domain/verification",
         "crypto",

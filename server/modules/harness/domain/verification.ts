@@ -35,7 +35,7 @@ export interface VerificationResult {
   fingerprint: string
   repeats: number
 }
-export interface VerificationWorkspace { id: string; stateRoot: string; repositories: Array<{ id: string; name: string; path: string; baseSha?: string; scope?: string[] }> }
+export interface VerificationWorkspace { id: string; stateRoot: string; repositories: Array<{ id: string; name: string; path: string; baseSha?: string; scope?: string[]; /** Paths of the checkout that are not the work: they take no part in the identity of its content. */ exclude?: string[] }> }
 export interface VerificationRequest {
   workspace: VerificationWorkspace
   checks?: CheckCommand[]

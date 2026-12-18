@@ -18,7 +18,7 @@ The Spec is done when Specrails accepts its delivery, not when it seems done to 
 - Write only inside your worktree.
 - When you are not sure what is left, look at spec. Do it first after a break or in a fresh session: what is left lives there, not in your memory.
 - When you settle something the Spec did not say, record it with decide at that moment, with its reason.
-- Leave a proof for every criterion and register it with prove. A criterion that is for the person to judge takes a note saying where to look.
+- Leave a proof for every criterion and register it with prove. Where the project has tests, the proof is a test you add to them, so it stays with the change; a one-off command only where there is no place for a test. A criterion that is for the person to judge takes a note saying where to look.
 - Run single tests in your own shell. verify is for before delivering, not for every change.
 - A failure classed as preexisting or flaky is not yours. Do not chase it unless it stands between you and the delivery.
 - Keep to the Spec. What you repair outside it because it stands in the way, keep apart and record with decide (outsideSpec). What you notice and that is not in your way, mention and leave.

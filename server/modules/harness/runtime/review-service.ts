@@ -13,10 +13,10 @@ import { specRecordDir } from '../../specs/runtime/spec-record-store'
 import type { DriverDescriptor, ProjectionOp } from '../../agent-sessions'
 import { parseReview, reviewSystemPrompt, reviewUserPrompt, type ReviewMaterial } from '../domain/reviewer'
 import { readOnlyPolicy, runAgentOnce, type AgentSessionHost } from './agent-run'
-import type { BuildEnv } from './build-service'
+import { coreWorkspace, type BuildEnv } from './build-service'
 import { changesBetween, measureChange } from './change-measure'
 import { HarnessFailure } from './harness-failure'
-import { readSpecWorkspace, readStoredVerification } from './spec-workspace'
+import { checkoutExclusions, readSpecWorkspace, readStoredVerification } from './spec-workspace'
 
 export const DIFF_FILE_LIMIT = 2 * 1024 * 1024
 
@@ -62,7 +62,7 @@ export async function reviewSpec(env: BuildEnv, id: number, deps: ReviewDeps, op
   const repositories: ReviewMaterial['repositories'] = []
   const touchedTests: string[] = []
   for (const repository of workspace.repositories) {
-    const measured = measureChange(repository.path, repository.baseSha)
+    const measured = measureChange(repository.path, repository.baseSha, checkoutExclusions(repository))
     trees[repository.id] = measured.tree
     const prefix = workspace.repositories.length > 1 ? `${repository.id}/` : ''
     touchedTests.push(...measured.touchedTests.map(file => prefix + file))
@@ -76,7 +76,7 @@ export async function reviewSpec(env: BuildEnv, id: number, deps: ReviewDeps, op
   const stored = readStoredVerification(env.projectHome, id)
   const material: ReviewMaterial = { record, rules: specRules(env, record).rules, kind: next, repositories, touchedTests, ...(stored.last ? { verification: stored.last } : {}),
     ...(next === 'check' ? { openFindings: openFindings(record), changedSinceLastReview: [...new Set(changedSince)] } : {}) }
-  const candidateHash = await env.verification.identify({ id: `spec-${id}`, stateRoot: directory, repositories: workspace.repositories.map(repository => ({ id: repository.id, name: repository.name, path: repository.path, baseSha: repository.baseSha })) }, deps.signal ? { signal: deps.signal } : {})
+  const candidateHash = await env.verification.identify(coreWorkspace(env, id, workspace, directory), deps.signal ? { signal: deps.signal } : {})
   const client = await deps.host.acquire(deps.scope).catch(error => { throw new HarnessFailure(`The agent session host is not available: ${error instanceof Error ? error.message : String(error)}`, error) })
   const driver = (client.initialize?.drivers ?? []).find((item: DriverDescriptor) => item.id === deps.reviewer.driver)
   let failure: unknown

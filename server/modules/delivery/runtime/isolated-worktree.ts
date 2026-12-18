@@ -423,6 +423,15 @@ export interface PrepareIsolatedWorktreeInput {
   branch?: string | null
   /** Provider whose project dir/instruction file the overlay materializes. */
   provider: string
+  /**
+   * `none`: the checkout gets nothing of the framework surface (no commands, agents, skills, `.mcp.json`,
+   * seeded instruction file or OpenSpec configuration). A Spec is built by an agent that is told what it
+   * needs when its session opens, so nothing of Specrails' has to sit among the project's files, where its
+   * checks and its reviewer would take it for part of the change. What stays is the project's own: its
+   * warm dependencies and its environment files, and for Claude the local settings that carry the policy
+   * hook. Default: the framework surface, as rails have always had it.
+   */
+  surface?: 'framework' | 'none'
   /** Mount id (`<worktreesRoot>/<runId>`). Default: a new id. */
   runId?: string
   /** Degraded fetch/overlay/warm-link warnings. Default: server log only. */
@@ -462,7 +471,12 @@ export async function prepareIsolatedWorktree(
   // A non-primary member overlays the PROJECT's framework surface (the
   // workspace when relocated), exactly like a multi-repository rail child.
   const resolveExecution = io.resolveExecution ?? (target.primary ? undefined : () => resolveProjectExecution(ctx.project))
-  const overlaySources = resolveOverlaySources({ slug, baseRepo, provider: input.provider }, resolveExecution)
+  const resolvedSources = resolveOverlaySources({ slug, baseRepo, provider: input.provider }, resolveExecution)
+  // No surface: the overlay reads from a place that holds nothing, so it links and copies nothing and still
+  // keeps its manifest, its exclusions and Claude's managed local settings.
+  const overlaySources: OverlaySources = input.surface === 'none'
+    ? { ...resolvedSources, sourceRoot: path.join(isolatedWorktreesRoot(slug), '.no-surface'), fallbackSourceRoots: undefined }
+    : resolvedSources
   const baseCommit = input.baseCommit?.trim() || null
   if (baseCommit) return withRepoLock(baseRepo, () => prepareAtCommit({ ...input, baseCommit, git, baseRepo, slug, runId, target, overlaySources, onDegraded }, io))
   return withRepoLock(baseRepo, async () => {
