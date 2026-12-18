@@ -17,17 +17,18 @@ import { McpToolError, toolResponse } from '../../tools/envelope'
  * - a failure of Specrails: not the work's fault. Retry once, then say so and stop.
  */
 
-export const SPEC_ACTIONS = ['intent'] as const
+export const SPEC_ACTIONS = ['intent', 'spec', 'decide', 'amend', 'prove', 'verify'] as const
 
 /**
- * One field carries the whole Intent: the catalog every turn resends stays small, and
- * the domain validates every value (server/modules/specs/domain/spec-record.ts).
+ * One field carries what an action needs: the catalog every turn resends stays small,
+ * and the domain validates every value (server/modules/specs/domain/spec-record.ts).
  */
 export const SPEC_FIELDS = {
-  intent: z.record(z.string(), z.unknown()).optional().describe('intent: title, problem, outcome, criteria [{id?, text, kind}], constraints, outOfScope, openQuestions [{question, answer?, delegated?}], check'),
+  input: z.record(z.string(), z.unknown()).optional().describe('intent, decide, amend, prove, verify: what the action needs'),
 }
 
-export const SPEC_DESCRIPTION = 'Defining a Spec: intent (intent: {title, problem, outcome, criteria [{id?, text, kind: checkable | judgement}], constraints, outOfScope, openQuestions [{question, answer?, delegated?}], check}) presents the Intent to the person, or corrects it: send only what changes, and criteria always as the whole list (an id keeps that criterion). It says what and why, never how. A criterion is something one can look at and answer yes or no; kind judgement is one only the person can judge. Your wording of a criterion waits for the person to accept it. The answer lists what is still missing; with check true a fresh reader, who sees nothing but the Intent, marks what cannot be observed, what no criterion covers and what it would have to guess. Saving the Intent as a Spec is the person\'s act, not yours. '
+export const SPEC_DESCRIPTION = 'Defining a Spec: intent (input: {title, problem, outcome, criteria [{id?, text, kind: checkable | judgement}], constraints, outOfScope, openQuestions [{question, answer?, delegated?}], check}) presents the Intent to the person, or corrects it: send only what changes, and criteria always as the whole list (an id keeps that criterion). It says what and why, never how. A criterion is something one can look at and answer yes or no; kind judgement is one only the person can judge. Your wording of a criterion waits for the person to accept it. The answer lists what is still missing; with check true a fresh reader, who sees nothing but the Intent, marks what cannot be observed, what no criterion covers and what it would have to guess. Saving the Intent as a Spec is the person\'s act, not yours. '
+  + 'Building a Spec: spec shows the Spec and exactly what stands between it and a delivery; look at it whenever you are not sure what is left. decide (input: {text, reason, criteria?, outsideSpec?}) records a decision the moment you take it; outsideSpec true marks a repair outside what the Spec asked for, done because it stood in the way. amend (input: {change: added | changed | retired, criterion?, text?, kind?, reason}) changes a criterion: with the person present it waits for their answer, alone it applies at once. prove (input: {criterion, kind: test | evidence | note, command?: {repositoryId, command, args, cwd?}, note?, artifact?}) says how a criterion is shown to be met: Specrails runs the command first and refuses a proof that does not pass; a criterion for the person to judge takes a note saying where to look. verify (input: {only?: [criterion or check key]}) has Specrails run the project\'s checks and the proofs on the content as it is; every failure comes classified as new (yours), preexisting (it already failed), flaky or environment. Content that already passed is not verified again. Run single tests in your own shell; verify is for before delivering. A long verification answers running: call verify again to get its result. '
 
 const SPECRAILS_FAILURE = 'This is a failure of Specrails, not of your work. Try once more; if it fails again, tell the person and stop. Do not work around it.'
 
@@ -73,12 +74,95 @@ function intentAnswer(standing: Standing, created: boolean, checked: boolean) {
   return toolResponse(data, { summary: parts.join(' ') })
 }
 
+function field(args: Record<string, unknown>): Record<string, unknown> {
+  return args.input && typeof args.input === 'object' && !Array.isArray(args.input) ? args.input as Record<string, unknown> : {}
+}
+
+/** The Spec the calling mission is building. */
+async function ownSpec(ctx: McpToolContext, base: string, conversationId: string): Promise<number> {
+  try {
+    const found = await apiCall(ctx, 'GET', `${base}/conversations/${encodeURIComponent(conversationId)}/spec`) as { id?: unknown; state?: unknown }
+    if (typeof found.id !== 'number') throw new Error('no id')
+    if (found.state === 'intent') throw new McpToolError('conflict', 'Rejected: this mission\'s Spec is still an Intent. It is built once the person saves it and starts the build.')
+    return found.id
+  } catch (error) {
+    if (error instanceof McpToolError) throw error
+    if (error instanceof McpApiError && error.status === 404) throw new McpToolError('not_found', 'Rejected: this mission is not building a Spec.')
+    throw new McpToolError('provider_unavailable', `${error instanceof Error ? error.message : String(error)} ${SPECRAILS_FAILURE}`)
+  }
+}
+
+const STILL_RUNNING = (what: string, body: Record<string, unknown>): unknown => toolResponse({ running: true, elapsedSeconds: Math.round(Number(body.elapsedMs ?? 0) / 1000), ...(body.lastLine ? { lastLine: body.lastLine } : {}) },
+  { summary: `${what} is still running. Call the same action again to get its result; do not change files meanwhile, or the result will not describe them.` })
+
+interface StateBody {
+  record: { id: number; state: string; mode?: string; title: string; problem: string; outcome: string; constraints: string[]; outOfScope: string[]; criteria: Array<{ id: string; text: string; kind: string; retiredBy?: string }>; openQuestions: Array<{ question: string; answer?: string; delegated?: boolean }>;
+    proofs: Array<{ criterionId: string; kind: string; passedOn?: string }>; decisions: Array<{ id: string; text: string }>; amendments: Array<{ id: string; state: string; change: string; criterionId: string }>; findings: Array<{ id: string; blocking: boolean; state: string; text: string; ref?: string; file?: string; line?: number }>; stop?: unknown }
+  rules: Record<string, unknown>
+  candidateHash?: string
+  verification?: { candidateHash: string; deliverable: boolean; status: string; summary: string }
+  gaps: Array<{ kind: string; text: string; refs?: string[] }>
+}
+
+function stateAnswer(body: StateBody) {
+  const { record } = body
+  const data = {
+    spec: record.id, state: record.state, ...(record.mode ? { mode: record.mode } : {}), title: record.title, problem: record.problem, outcome: record.outcome, constraints: record.constraints, outOfScope: record.outOfScope,
+    criteria: record.criteria.filter(item => !item.retiredBy).map(item => { const proof = record.proofs.find(entry => entry.criterionId === item.id); return { id: item.id, text: item.text, kind: item.kind, proof: proof ? proof.kind + (proof.passedOn && proof.passedOn === body.candidateHash ? ', passed on this content' : proof.passedOn ? ', passed earlier' : '') : 'none' } }),
+    leftToYou: record.openQuestions.filter(item => item.delegated).map(item => item.question),
+    decisions: record.decisions.map(item => `${item.id}: ${item.text}`),
+    pendingAmendments: record.amendments.filter(item => item.state === 'pending').map(item => item.id),
+    findings: record.findings.filter(item => item.state === 'open').map(item => ({ id: item.id, blocks: item.blocking, text: item.text, ...(item.ref ? { about: item.ref } : {}), ...(item.file ? { file: item.file + (item.line ? ':' + item.line : '') } : {}) })),
+    verification: body.verification ? { status: body.verification.status, onThisContent: body.verification.candidateHash === body.candidateHash, deliverable: body.verification.deliverable } : 'none yet',
+    rules: body.rules, missingForDelivery: body.gaps.map(gap => gap.text),
+  }
+  return toolResponse(data, { summary: body.gaps.length ? `Before this Spec can be delivered: ${body.gaps.map(gap => gap.text).join(' ')}` : 'Nothing stands between this Spec and a delivery.' })
+}
+
 export async function specAction(ctx: McpToolContext, args: Record<string, unknown>): Promise<unknown> {
   const { projectId, conversationId } = scope(ctx)
   const base = `/projects/${encodeURIComponent(projectId)}`
-  if (args.action !== 'intent') throw new Error(`Unknown action: ${String(args.action)}`)
-  const given = args.intent && typeof args.intent === 'object' && !Array.isArray(args.intent) ? args.intent as Record<string, unknown> : undefined
-  if (!given) throw new McpToolError('invalid_input', 'intent needs the Intent: { title, problem, outcome, criteria, constraints, outOfScope, openQuestions, check }.')
+  const input = field(args)
+  if (args.action === 'intent') return intentAction(ctx, base, conversationId, args)
+  const id = await ownSpec(ctx, base, conversationId)
+  const build = `${base}/tickets/${id}/build`
+  switch (args.action) {
+    case 'spec': {
+      try { return stateAnswer(await apiCall(ctx, 'GET', `${build}/state`) as StateBody) } catch (error) { throw new McpToolError('provider_unavailable', `${error instanceof Error ? error.message : String(error)} ${SPECRAILS_FAILURE}`) }
+    }
+    case 'decide': {
+      const body = await ask(ctx, 'POST', `${build}/decisions`, { text: input.text, reason: input.reason, criteria: input.criteria, outsideSpec: input.outsideSpec }) as { decision: { id: string } }
+      return toolResponse({ decision: body.decision.id }, { summary: `Recorded as ${body.decision.id}.` })
+    }
+    case 'amend': {
+      const body = await ask(ctx, 'POST', `${build}/amendments`, { change: input.change, criterionId: input.criterion, text: input.text, kind: input.kind, reason: input.reason }) as { amendment: { id: string; state: string; criterionId: string }; criteria: unknown }
+      const pending = body.amendment.state === 'pending'
+      return toolResponse({ amendment: body.amendment.id, state: body.amendment.state, criterion: body.amendment.criterionId, criteria: body.criteria },
+        { summary: pending ? `${body.amendment.id} waits for the person's answer; the criteria stand as they were until then. Go on with what does not depend on it.` : `${body.amendment.id} is applied and written in the Spec with its reason.` })
+    }
+    case 'prove': {
+      const body = await ask(ctx, 'POST', `${build}/proofs`, { criterionId: input.criterion, kind: input.kind, command: input.command, artifact: input.artifact, note: input.note }, { timeoutMs: 120_000 })
+      if (body.running === true) return STILL_RUNNING('The proof', body)
+      return toolResponse({ criterion: input.criterion, proof: body.proof, ...(body.verification ? { verification: body.verification } : {}) }, { summary: `${String(input.criterion)} has its proof.` })
+    }
+    case 'verify': {
+      const body = await ask(ctx, 'POST', `${build}/verify`, { ...(Array.isArray(input.only) ? { only: input.only } : {}) }, { timeoutMs: 120_000 })
+      if (body.running === true) return STILL_RUNNING('The verification', body)
+      const verification = body.verification as { status: string; deliverable: boolean; reused?: boolean; scoped?: boolean; counts: Record<string, number>; reason?: string }
+      const tail = verification.status === 'passed' ? (verification.scoped ? 'What you asked for passes; a partial run never certifies the whole.' : verification.reused ? 'Nothing changed since it last passed.' : 'It passes on this content.')
+        : verification.status === 'failed' ? `${verification.counts.new} ${verification.counts.new === 1 ? 'failure is' : 'failures are'} new: yours to fix.`
+        : verification.status === 'environment' ? 'Something is missing on this machine and Specrails could not install it: yours to put right, within your rules.'
+        : verification.reason ?? 'It did not complete.'
+      const others = [verification.counts.preexisting ? `${verification.counts.preexisting} already failed before your change` : '', verification.counts.flaky ? `${verification.counts.flaky} passed on a re-run` : ''].filter(Boolean)
+      return toolResponse(verification, { summary: `Verification ${verification.status}. ${tail}${others.length ? ` Not yours: ${others.join('; ')}.` : ''}` })
+    }
+  }
+  throw new Error(`Unknown action: ${String(args.action)}`)
+}
+
+async function intentAction(ctx: McpToolContext, base: string, conversationId: string, args: Record<string, unknown>): Promise<unknown> {
+  const given = args.input && typeof args.input === 'object' && !Array.isArray(args.input) ? args.input as Record<string, unknown> : undefined
+  if (!given) throw new McpToolError('invalid_input', 'intent needs input: { title, problem, outcome, criteria, constraints, outOfScope, openQuestions, check }.')
   const input: Record<string, unknown> = {}
   for (const key of ['title', 'problem', 'outcome', 'criteria', 'constraints', 'outOfScope', 'openQuestions'] as const) if (given[key] !== undefined) input[key] = given[key]
   const presented = await ask(ctx, 'POST', `${base}/spec-intents`, { ...input, conversationId, by: 'agent' }) as unknown as Standing & { created?: boolean }

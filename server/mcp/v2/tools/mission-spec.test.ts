@@ -10,7 +10,7 @@ import { specAction } from './mission-spec'
 
 const ctx = (over: Partial<McpToolContext> = {}) => ({ firstPartyAgent: true, originConversationId: 'conv-1', ...over }) as unknown as McpToolContext
 const record = { id: 12, state: 'intent', title: 'Export', criteria: [{ id: 'C1', text: 'A button.', kind: 'checkable', accepted: false }, { id: 'C2', text: 'Old.', kind: 'checkable', accepted: true, retiredBy: 'A1' }] }
-const answer = async (intent: Record<string, unknown>) => await specAction(ctx(), { action: 'intent', intent }) as { data: Record<string, unknown>; summary?: string; [key: string]: unknown }
+const answer = async (input: Record<string, unknown>) => await specAction(ctx(), { action: 'intent', input }) as { data: Record<string, unknown>; summary?: string; [key: string]: unknown }
 const textOf = (value: unknown): string => JSON.stringify(value)
 
 beforeEach(() => { apiCall.mockReset() })
@@ -49,9 +49,73 @@ describe('specrails_mission(intent)', () => {
   })
 
   it('is only for the agent of a mission', async () => {
-    await expect(specAction(ctx({ firstPartyAgent: false }), { action: 'intent', intent: { title: 'T' } })).rejects.toThrow(/agent of a mission/)
-    await expect(specAction(ctx({ originConversationId: undefined }), { action: 'intent', intent: { title: 'T' } })).rejects.toThrow(/agent of a mission/)
-    await expect(specAction(ctx(), { action: 'intent' })).rejects.toThrow(/needs the Intent/)
+    await expect(specAction(ctx({ firstPartyAgent: false }), { action: 'intent', input: { title: 'T' } })).rejects.toThrow(/agent of a mission/)
+    await expect(specAction(ctx({ originConversationId: undefined }), { action: 'intent', input: { title: 'T' } })).rejects.toThrow(/agent of a mission/)
+    await expect(specAction(ctx(), { action: 'intent' })).rejects.toThrow(/intent needs input/)
     expect(apiCall).not.toHaveBeenCalled()
+  })
+})
+
+describe('specrails_mission: building a Spec', () => {
+  const act = async (action: string, input: Record<string, unknown> = {}) => await specAction(ctx(), { action, input }) as { data: Record<string, unknown> }
+  const own = { id: 12, state: 'building' }
+  const route = (index: number) => apiCall.mock.calls[index]!.slice(1, 4)
+
+  it('shows the mission’s own Spec and what is left before a delivery', async () => {
+    apiCall.mockResolvedValueOnce(own)
+    apiCall.mockResolvedValueOnce({ record: { id: 12, state: 'building', mode: 'alone', title: 'Export', problem: 'P', outcome: 'O', constraints: ['No new dependency.'], outOfScope: [], criteria: [{ id: 'C1', text: 'A button.', kind: 'checkable' }, { id: 'C2', text: 'Gone.', kind: 'checkable', retiredBy: 'A1' }],
+      openQuestions: [{ question: 'Comma or semicolon?', delegated: true }], proofs: [{ criterionId: 'C1', kind: 'test', passedOn: 'h1' }], decisions: [{ id: 'D1', text: 'Comma.' }], amendments: [{ id: 'A2', state: 'pending', change: 'added', criterionId: 'C3' }],
+      findings: [{ id: 'R1', blocking: true, state: 'open', text: 'The test does not check the filters.', ref: 'C1', file: 'export.test.ts', line: 12 }, { id: 'R2', blocking: false, state: 'closed', text: 'x' }] },
+      rules: { keepTheBar: true }, candidateHash: 'h1', verification: { candidateHash: 'h0', deliverable: true, status: 'passed', summary: 's' }, gaps: [{ kind: 'verification', text: 'The current content has not been verified.' }, { kind: 'findings', text: 'R1 is a review finding that blocks.' }] })
+    const result = await act('spec')
+    expect(route(0)).toEqual(['GET', '/projects/p1/conversations/conv-1/spec'])
+    expect(route(1)).toEqual(['GET', '/projects/p1/tickets/12/build/state'])
+    const text = textOf(result)
+    expect(text).toContain('Before this Spec can be delivered: The current content has not been verified. R1 is a review finding that blocks.')
+    expect(text).toContain('passed on this content')
+    expect(text).toContain('Comma or semicolon?')
+    expect(text).toContain('export.test.ts:12')
+    expect(text).not.toContain('Gone.')
+    expect(text).toContain('"onThisContent":false')
+  })
+
+  it('records a decision, an amendment and a proof through the agent’s own routes', async () => {
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ decision: { id: 'D2' } })
+    expect(textOf(await act('decide', { text: 'UTF-8.', reason: 'Excel opens it.', outsideSpec: true }))).toContain('Recorded as D2.')
+    expect(route(1)).toEqual(['POST', '/projects/p1/tickets/12/build/decisions', { text: 'UTF-8.', reason: 'Excel opens it.', criteria: undefined, outsideSpec: true }])
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ amendment: { id: 'A1', state: 'pending', criterionId: 'C2' }, criteria: [] })
+    expect(textOf(await act('amend', { change: 'retired', criterion: 'C2', reason: 'Not needed.' }))).toContain("A1 waits for the person's answer")
+    expect(route(3)).toEqual(['POST', '/projects/p1/tickets/12/build/amendments', { change: 'retired', criterionId: 'C2', text: undefined, kind: undefined, reason: 'Not needed.' }])
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ amendment: { id: 'A2', state: 'applied', criterionId: 'C1' }, criteria: [] })
+    expect(textOf(await act('amend', { change: 'changed', criterion: 'C1', text: 'Other.', reason: 'r' }))).toContain('A2 is applied')
+    const command = { repositoryId: 'app', command: 'npx', args: ['vitest', 'run', 'x.test.ts'] }
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ proof: { criterionId: 'C1', kind: 'test' }, verification: { status: 'passed' } })
+    expect(textOf(await act('prove', { criterion: 'C1', kind: 'test', command }))).toContain('C1 has its proof.')
+    expect(route(7)).toEqual(['POST', '/projects/p1/tickets/12/build/proofs', { criterionId: 'C1', kind: 'test', command, artifact: undefined, note: undefined }])
+  })
+
+  it('reads a verification out in terms of whose each failure is', async () => {
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ verification: { status: 'failed', deliverable: false, counts: { passed: 3, new: 2, preexisting: 1, flaky: 1, environment: 0, 'not-run': 0 }, checks: [] } })
+    expect(textOf(await act('verify'))).toContain('Verification failed. 2 failures are new: yours to fix. Not yours: 1 already failed before your change; 1 passed on a re-run.')
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ verification: { status: 'passed', deliverable: true, reused: true, counts: { passed: 4, new: 0, preexisting: 0, flaky: 0, environment: 0, 'not-run': 0 }, checks: [] } })
+    expect(textOf(await act('verify'))).toContain('Nothing changed since it last passed.')
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ verification: { status: 'passed', deliverable: false, scoped: true, counts: { passed: 1, new: 0, preexisting: 0, flaky: 0, environment: 0, 'not-run': 0 }, checks: [] } })
+    expect(textOf(await act('verify', { only: ['C1'] }))).toContain('a partial run never certifies the whole')
+    expect(route(5)).toEqual(['POST', '/projects/p1/tickets/12/build/verify', { only: ['C1'] }])
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ running: true, elapsedMs: 61_000, lastLine: 'running the suite' })
+    const running = textOf(await act('verify'))
+    expect(running).toContain('The verification is still running. Call the same action again')
+    expect(running).toContain('"elapsedSeconds":61')
+  })
+
+  it('says so when the mission is not building anything, or its Spec is still an Intent', async () => {
+    apiCall.mockRejectedValueOnce(new McpApiError('x', 404, { error: 'spec_not_found' }))
+    await expect(act('spec')).rejects.toThrow(/not building a Spec/)
+    apiCall.mockResolvedValueOnce({ id: 12, state: 'intent' })
+    await expect(act('verify')).rejects.toThrow(/still an Intent/)
+    apiCall.mockResolvedValueOnce(own).mockRejectedValueOnce(new McpApiError('x', 409, { error: 'proof-mismatch', detail: 'The proof of C1 does not pass: It fails.', details: ['FAIL export.test.ts'] }))
+    await expect(act('prove', { criterion: 'C1', kind: 'test', command: {} })).rejects.toThrow(/^Rejected: The proof of C1 does not pass: It fails\. FAIL export\.test\.ts/)
+    apiCall.mockResolvedValueOnce(own).mockRejectedValueOnce(new McpApiError('x', 502, { error: 'specrails_failure', detail: 'The verification ended without a result (exit 1).' }))
+    await expect(act('verify')).rejects.toThrow(/failure of Specrails, not of your work/)
   })
 })

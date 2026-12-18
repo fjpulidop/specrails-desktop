@@ -1,0 +1,162 @@
+// Building a Spec. Starting it is the person's choice; the rest is what the agent
+// asks Specrails for while it works (the tools of `specrails_mission`), so what
+// these routes write is recorded as the agent's.
+//
+// Three answers: 200 done; 409/404 refused, with the reason; 502 a failure of
+// Specrails itself, which is never to be worked around.
+
+import fs from 'fs'
+import path from 'path'
+import type { Request, Response } from 'express'
+import { SpecRecordError, type AmendmentChange, type ProofKind } from './modules/specs/domain/spec-record'
+import { SpecNotFoundError, buildOfConversation, intentOfConversation, summarizeSpec } from './modules/specs/runtime/spec-records'
+import { amendByAgent, decide, prove, specState, verify, type BuildEnv } from './modules/harness/runtime/build-service'
+import { coreVerification } from './modules/harness/runtime/core-verification'
+import { HarnessFailure } from './modules/harness/runtime/harness-failure'
+import { DEFAULT_WAIT_MS, startOrJoin } from './modules/harness/runtime/running-jobs'
+import { measureBaselineInBackground, startBuild } from './modules/harness/runtime/start-build'
+import { verificationForAgent, type CheckCommand } from './modules/harness/domain/verification'
+import { prepareIsolatedWorktree } from './modules/delivery/runtime/isolated-worktree'
+import { getAgentConversation } from './modules/agents/runtime/agent-store'
+import { getProjectRepositories } from './project-repositories'
+import { resolveProjectExecution } from './workspace-resolution'
+import { projectHomeDir } from './install-config-path'
+import { requireParsedTicketIdParam } from './project-router-tickets-shared'
+import type { LocalTicket, SpecRecordUpdatedMessage, TicketUpdatedMessage } from './types'
+import type { ProjectRoutesDeps } from './project-router-helpers'
+import type { SpecChange } from './modules/specs/runtime/spec-records'
+
+/** The project's own checks and setup commands, as its settings hold them. Absent or unreadable: none, and Core falls back to each repository's standard check. */
+export function readProjectChecks(project: { slug: string; path: string }): { checks: CheckCommand[]; setup: CheckCommand[] } {
+  const list = (value: unknown): CheckCommand[] => Array.isArray(value) ? value.filter((item): item is CheckCommand => !!item && typeof item === 'object' && typeof (item as CheckCommand).repositoryId === 'string' && typeof (item as CheckCommand).command === 'string' && Array.isArray((item as CheckCommand).args)) : []
+  try {
+    const config = JSON.parse(fs.readFileSync(path.join(resolveProjectExecution(project).specrailsDir, 'agent-runtime.json'), 'utf8')) as { verification?: unknown; setup?: unknown }
+    return { checks: list(config.verification), setup: list(config.setup) }
+  } catch { return { checks: [], setup: [] } }
+}
+
+export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
+  const { router, ctx, ticketPath, registry } = deps
+  const envOf = (req: Request): BuildEnv => {
+    const { project } = ctx(req)
+    return { projectHome: projectHomeDir(project.slug), ticketStorePath: ticketPath(req), verification: coreVerification, projectChecks: () => readProjectChecks(project) }
+  }
+  const fail = (res: Response, error: unknown, what: string): void => {
+    if (error instanceof SpecNotFoundError) { res.status(404).json({ error: 'spec_not_found' }); return }
+    if (error instanceof HarnessFailure) { res.status(502).json({ error: 'specrails_failure', detail: error.message }); return }
+    if (error instanceof SpecRecordError) { res.status(error.code.startsWith('unknown') ? 404 : 409).json({ error: error.code, detail: error.message, ...(error.details ? { details: error.details } : {}) }); return }
+    console.error(`[project-router] spec build ${what} error:`, error)
+    res.status(502).json({ error: 'specrails_failure', detail: error instanceof Error ? error.message : String(error) })
+  }
+  const announce = (req: Request, change: SpecChange): void => {
+    const { broadcast, ticketWatcher, project } = ctx(req)
+    const timestamp = new Date().toISOString()
+    if (change.cardChanged) {
+      ticketWatcher.notifyDesktopWrite(change.revision)
+      const card: TicketUpdatedMessage = { type: 'ticket_updated', ticket: change.ticket as unknown as LocalTicket, projectId: project.id, timestamp }
+      broadcast(card)
+    }
+    const message: SpecRecordUpdatedMessage = { type: 'spec_record_updated', projectId: project.id, ticketId: change.record.id, summary: summarizeSpec(change.record), timestamp }
+    broadcast(message)
+  }
+  const text = (value: unknown): string => typeof value === 'string' ? value : ''
+  const waitOf = (value: unknown): number => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : DEFAULT_WAIT_MS
+  const jobKey = (req: Request, id: number, kind: string): string => `${ctx(req).project.id}:${id}:${kind}`
+
+  // GET /:projectId/conversations/:conversationId/spec: the Spec a conversation is defining or building.
+  router.get('/:projectId/conversations/:conversationId/spec', (req: Request, res: Response) => {
+    const env = envOf(req), conversationId = String(req.params.conversationId)
+    const record = buildOfConversation(env, conversationId) ?? intentOfConversation(env, conversationId)
+    if (!record) { res.status(404).json({ error: 'spec_not_found' }); return }
+    res.json({ id: record.id, state: record.state, summary: summarizeSpec(record) })
+  })
+
+  // POST /:projectId/tickets/:id/build/start { mode: live | alone, conversationId? }: the person starts building, or goes on.
+  router.post('/:projectId/tickets/:id/build/start', async (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    const body = (req.body ?? {}) as { mode?: unknown; conversationId?: unknown }
+    if (body.mode !== 'live' && body.mode !== 'alone') { res.status(400).json({ error: 'mode must be live or alone' }); return }
+    try {
+      const context = ctx(req), env = envOf(req)
+      const conversationId = typeof body.conversationId === 'string' && body.conversationId ? body.conversationId : undefined
+      const provider = (conversationId ? getAgentConversation(registry.desktopDb, conversationId)?.provider : undefined) ?? (context.project as { provider?: string }).provider ?? 'claude'
+      const started = await startBuild(env, id, body.mode, {
+        repositories: () => getProjectRepositories(context.project).filter(repository => repository.kind === 'git').map(repository => ({ id: repository.id, name: repository.name, isPrimary: repository.isPrimary })),
+        prepare: async input => {
+          const prepared = await prepareIsolatedWorktree({ ctx: context, ticketId: id, provider, runId: `spec-${id}`, ...(input.primary ? {} : { repositoryId: input.repositoryId }), ...(input.branch ? { branch: input.branch } : {}) })
+          return { worktreePath: prepared.worktreePath, branch: prepared.branch, baseSha: prepared.baseSha, initialSha: prepared.initialSha, integrationBranch: prepared.integrationBranch }
+        },
+      }, conversationId)
+      announce(req, started.change)
+      // What the checks say on the unchanged code, measured while the checkout is still fresh.
+      if (started.created) void measureBaselineInBackground(env, id, error => console.warn(`[harness] baseline of spec ${id} was not measured:`, error instanceof Error ? error.message : error))
+      res.json({ record: started.change.record, summary: summarizeSpec(started.change.record), workspace: started.workspace, created: started.created })
+    } catch (error) { fail(res, error, 'start') }
+  })
+
+  // GET /:projectId/tickets/:id/build/state: the Spec and what stands between it and a delivery.
+  router.get('/:projectId/tickets/:id/build/state', async (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    try { res.json(await specState(envOf(req), id)) } catch (error) { fail(res, error, 'read') }
+  })
+
+  // POST /:projectId/tickets/:id/build/decisions { text, reason, criteria?, outsideSpec? }
+  router.post('/:projectId/tickets/:id/build/decisions', (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    const body = (req.body ?? {}) as { text?: unknown; reason?: unknown; criteria?: unknown; outsideSpec?: unknown }
+    try {
+      const outcome = decide(envOf(req), id, { text: text(body.text), reason: text(body.reason), ...(Array.isArray(body.criteria) ? { criteria: body.criteria.map(String) } : {}), ...(body.outsideSpec === true ? { outsideSpec: true } : {}) })
+      announce(req, outcome)
+      res.json({ decision: outcome.decision })
+    } catch (error) { fail(res, error, 'decide') }
+  })
+
+  // POST /:projectId/tickets/:id/build/amendments { change, criterionId?, text?, kind?, reason }
+  router.post('/:projectId/tickets/:id/build/amendments', (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    const body = (req.body ?? {}) as { change?: unknown; criterionId?: unknown; text?: unknown; kind?: unknown; reason?: unknown }
+    if (body.change !== 'added' && body.change !== 'changed' && body.change !== 'retired') { res.status(400).json({ error: 'change must be added, changed or retired' }); return }
+    try {
+      const outcome = amendByAgent(envOf(req), id, { change: body.change as AmendmentChange, ...(typeof body.criterionId === 'string' ? { criterionId: body.criterionId } : {}), ...(typeof body.text === 'string' ? { text: body.text } : {}),
+        ...(body.kind === 'judgement' || body.kind === 'checkable' ? { kind: body.kind } : {}), reason: text(body.reason) })
+      announce(req, outcome)
+      res.json({ amendment: outcome.amendment, criteria: outcome.record.criteria.filter(criterion => !criterion.retiredBy) })
+    } catch (error) { fail(res, error, 'amend') }
+  })
+
+  // POST /:projectId/tickets/:id/build/proofs { criterionId, kind: test | evidence | note, command?, artifact?, note?, waitMs? }
+  router.post('/:projectId/tickets/:id/build/proofs', async (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    const body = (req.body ?? {}) as { criterionId?: unknown; kind?: unknown; command?: unknown; artifact?: unknown; note?: unknown; waitMs?: unknown }
+    if (body.kind !== 'test' && body.kind !== 'evidence' && body.kind !== 'note') { res.status(400).json({ error: 'kind must be test, evidence or note' }); return }
+    const command = body.command && typeof body.command === 'object' ? body.command as { repositoryId: string; command: string; args: string[]; cwd?: string } : undefined
+    const input = { criterionId: text(body.criterionId), kind: body.kind as ProofKind, ...(command ? { command } : {}), ...(typeof body.artifact === 'string' ? { artifact: body.artifact } : {}), ...(typeof body.note === 'string' ? { note: body.note } : {}) }
+    try {
+      const env = envOf(req)
+      const answer = await startOrJoin(jobKey(req, id, `prove:${input.criterionId}`), job => prove(env, id, input, { signal: job.signal, onProgress: job.progress }), waitOf(body.waitMs))
+      if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs, lastLine: answer.lastLine }); return }
+      announce(req, answer.value.change)
+      res.json({ proof: answer.value.change.record.proofs.find(proof => proof.criterionId === input.criterionId), ...(answer.value.result ? { verification: verificationForAgent(answer.value.result) } : {}) })
+    } catch (error) { fail(res, error, 'prove') }
+  })
+
+  // POST /:projectId/tickets/:id/build/verify { only?, waitMs? }: starts a verification, or joins the one running.
+  router.post('/:projectId/tickets/:id/build/verify', async (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    const body = (req.body ?? {}) as { only?: unknown; waitMs?: unknown }
+    const only = Array.isArray(body.only) && body.only.length ? body.only.map(String) : undefined
+    try {
+      const env = envOf(req)
+      const answer = await startOrJoin(jobKey(req, id, `verify:${only?.join(',') ?? 'all'}`), job => verify(env, id, only, { signal: job.signal, onProgress: job.progress }), waitOf(body.waitMs))
+      if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs, lastLine: answer.lastLine }); return }
+      if (answer.value.change) announce(req, answer.value.change)
+      res.json({ verification: verificationForAgent(answer.value.result) })
+    } catch (error) { fail(res, error, 'verify') }
+  })
+}

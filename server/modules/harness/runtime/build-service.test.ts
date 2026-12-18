@@ -27,7 +27,7 @@ const check = (over: Partial<VerificationResult['checks'][number]>): Verificatio
 
 function env(verification: Partial<CoreVerification> = {}, checks: CheckCommand[] = [{ repositoryId: 'app', command: 'npm', args: ['test'] }]): BuildEnv {
   return { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks, setup: [] }),
-    verification: { identify: vi.fn(async () => 'hash-1'), baseline: vi.fn(async () => ({ facts: { status: 'green' }, candidateHash: 'hash-0', planHash: 'p', state: { schemaVersion: 1 } })),
+    verification: { identify: vi.fn(async () => 'hash-1'), baseline: vi.fn(async () => ({ facts: { status: 'green' }, candidateHash: 'hash-1', planHash: 'p', state: { schemaVersion: 1 } })),
       verify: vi.fn(async (request: VerificationRequest) => { calls.push(request); return { result: result({ checks: [check({})] }), state: { schemaVersion: 1, n: calls.length } } }), ...verification } }
 }
 /** A saved Spec that is being built in `repo`. */

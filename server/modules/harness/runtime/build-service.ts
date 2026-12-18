@@ -120,6 +120,11 @@ export async function measureBaseline(env: BuildEnv, id: number, options: RunOpt
   const workspace = requireWorkspace(env, id)
   const { checks, setup } = env.projectChecks()
   const stored = readStoredVerification(env.projectHome, id)
-  const outcome = await env.verification.baseline({ workspace: coreWorkspace(env, id, workspace), checks, ...(setup.length ? { setup } : {}), ...(stored.state !== undefined ? { state: stored.state } : {}) }, options)
-  storeVerification(env.projectHome, id, { baseline: outcome.facts, state: outcome.state })
+  const target = coreWorkspace(env, id, workspace)
+  const outcome = await env.verification.baseline({ workspace: target, checks, ...(setup.length ? { setup } : {}), ...(stored.state !== undefined ? { state: stored.state } : {}) }, options)
+  // A baseline describes the unchanged code. If the content moved while it was measured
+  // (the agent already started to write), it describes nothing and is not kept: failures
+  // are then taken for the change's, which is the safe reading.
+  const now = await env.verification.identify(target, options).catch(() => undefined)
+  storeVerification(env.projectHome, id, { state: outcome.state, ...(now === outcome.candidateHash ? { baseline: outcome.facts } : {}) })
 }

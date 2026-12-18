@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2243 source/build files. Nearby tests are linked where names
+Includes 2246 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1738,6 +1738,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [project-router-tickets-ai-edit.ts](../../server/project-router-tickets-ai-edit.ts)
 - [project-router-tickets-attachments.ts](../../server/project-router-tickets-attachments.ts)
 - [project-router-tickets-authoring.ts](../../server/project-router-tickets-authoring.ts)
+- [project-router-tickets-build.ts](../../server/project-router-tickets-build.ts) · [test](../../server/project-router-tickets-build.test.ts)
 - [project-router-tickets-bulk.ts](../../server/project-router-tickets-bulk.ts) · [test](../../server/project-router-tickets-bulk.test.ts)
 - [project-router-tickets-crud.ts](../../server/project-router-tickets-crud.ts)
 - [project-router-tickets-drafts.ts](../../server/project-router-tickets-drafts.ts)
@@ -2486,7 +2487,9 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [harness-failure.ts](../../server/modules/harness/runtime/harness-failure.ts)
 - [intent-service.ts](../../server/modules/harness/runtime/intent-service.ts) · [test](../../server/modules/harness/runtime/intent-service.test.ts)
 - [pure-model.ts](../../server/modules/harness/runtime/pure-model.ts)
+- [running-jobs.ts](../../server/modules/harness/runtime/running-jobs.ts)
 - [spec-workspace.ts](../../server/modules/harness/runtime/spec-workspace.ts)
+- [start-build.ts](../../server/modules/harness/runtime/start-build.ts) · [test](../../server/modules/harness/runtime/start-build.test.ts)
 
 ## server/modules/inbox
 

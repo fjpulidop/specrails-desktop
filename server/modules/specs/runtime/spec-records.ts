@@ -39,6 +39,11 @@ export function intentOfConversation(env: SpecRecordsEnv, conversationId: string
   return listSpecRecords(env.projectHome).filter(record => record.conversationId === conversationId && record.state === 'intent').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
 }
 
+/** The Spec a conversation is building (or has built), if any. The latest wins. */
+export function buildOfConversation(env: SpecRecordsEnv, conversationId: string): SpecRecord | undefined {
+  return listSpecRecords(env.projectHome).filter(record => record.conversationId === conversationId && (record.state === 'building' || record.state === 'stopped' || record.state === 'delivered')).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+}
+
 /**
  * A new card on the board for an Intent that a conversation starts to define, with its
  * record. The card is a draft until the person saves the Spec.

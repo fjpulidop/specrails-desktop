@@ -1,0 +1,155 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
+import express from 'express'
+import request from 'supertest'
+import { execFileSync } from 'child_process'
+
+const verifyMock = vi.fn(), identifyMock = vi.fn(), baselineMock = vi.fn(), prepareMock = vi.fn()
+vi.mock('./modules/harness/runtime/core-verification', () => ({ coreVerification: { verify: (...args: unknown[]) => verifyMock(...args), identify: (...args: unknown[]) => identifyMock(...args), baseline: (...args: unknown[]) => baselineMock(...args) } }))
+vi.mock('./modules/delivery/runtime/isolated-worktree', () => ({ prepareIsolatedWorktree: (...args: unknown[]) => prepareMock(...args) }))
+
+import { createProjectRouter } from './project-router'
+import { initDb } from './db'
+import { initDesktopDb } from './desktop-db'
+import type { ProjectRegistry, ProjectContext } from './project-registry'
+import { acceptCriteria, applyReaderPass, saveSpec } from './modules/specs/domain/spec-record'
+import { readSpecRecord, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
+import { readProjectChecks } from './project-router-tickets-build'
+import { projectHomeDir } from './install-config-path'
+
+// Building a Spec over HTTP: the person starts it; the rest is what the agent asks for.
+
+let tmpDir: string, home: string, previousHome: string | undefined
+let app: express.Express
+let broadcast: ReturnType<typeof vi.fn>
+const api = '/api/projects/proj-1'
+const NOW = '2026-12-18T10:00:00.000Z'
+
+function createApp(): express.Express {
+  broadcast = vi.fn()
+  const ctx = { project: { id: 'proj-1', slug: 'proj', name: 'Test', path: tmpDir, db_path: ':memory:', added_at: '', last_seen_at: '' }, db: initDb(':memory:'), queueManager: { getJobs: vi.fn(() => []) } as any,
+    chatManager: { forgetSpecDraft: vi.fn(), forgetExploreLifecycle: vi.fn() } as any, setupManager: {} as any, proposalManager: {} as any, specLauncherManager: {} as any,
+    ticketWatcher: { notifyDesktopWrite: vi.fn(), start: vi.fn(), close: vi.fn() } as any, jiraSyncManager: { onSpecEdited: vi.fn() } as any, broadcast } as unknown as ProjectContext
+  const registry = { desktopDb: initDesktopDb(':memory:'), getContext: vi.fn(() => ctx), getContextByPath: vi.fn(() => undefined), touchProject: vi.fn(), listContexts: vi.fn(() => [ctx]) } as unknown as ProjectRegistry
+  const server = express()
+  server.use(express.json())
+  server.use('/api/projects', createProjectRouter(registry))
+  return server
+}
+const check = (over: Record<string, unknown> = {}) => ({ key: 'k', kind: 'check', repositoryId: 'app', command: 'npm', args: ['test'], cwd: '.', class: 'passed', exitCode: 0, durationMs: 1, output: '', ...over })
+const result = (checks: Array<Record<string, unknown>>, over: Record<string, unknown> = {}) => {
+  const failing = checks.some(item => item.class === 'new')
+  return { apiVersion: 1, status: failing ? 'failed' : 'passed', deliverable: !failing, reused: false, scoped: false, candidateHash: 'hash-1', planHash: 'p', receiptId: 'r', completedAt: NOW, checks,
+    counts: { passed: checks.filter(item => item.class === 'passed').length, new: checks.filter(item => item.class === 'new').length, preexisting: checks.filter(item => item.class === 'preexisting').length, flaky: 0, environment: 0, 'not-run': 0 }, summary: 's', fingerprint: 'f', repeats: failing ? 1 : 0, ...over }
+}
+/** A saved Spec, ready to be built. */
+async function savedSpec(): Promise<number> {
+  const id = (await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-1', by: 'agent', title: 'Export', problem: 'P', outcome: 'O', criteria: [{ text: 'There is an Export button.' }, { text: 'It looks tidy.', kind: 'judgement' }] })).body.record.id as number
+  const record = readSpecRecord(projectHomeDir('proj'), id)!
+  writeSpecRecord(projectHomeDir('proj'), saveSpec(applyReaderPass(acceptCriteria(record, undefined, NOW), [], text => text, NOW), NOW))
+  return id
+}
+
+beforeEach(() => {
+  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-build-routes-'))
+  // The project is a Git repository: only those can hold a Spec's work.
+  execFileSync('git', ['init', '-q', tmpDir])
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-build-home-'))
+  previousHome = process.env.SPECRAILS_REGISTRY_HOME
+  process.env.SPECRAILS_REGISTRY_HOME = home
+  app = createApp()
+  for (const mock of [verifyMock, identifyMock, baselineMock, prepareMock]) mock.mockReset()
+  identifyMock.mockResolvedValue('hash-1')
+  baselineMock.mockResolvedValue({ facts: { status: 'green' }, candidateHash: 'hash-1', planHash: 'p', state: { schemaVersion: 1 } })
+  prepareMock.mockResolvedValue({ worktreePath: path.join(tmpDir, 'wt'), branch: 'spec/1-export', baseSha: 'a'.repeat(40), initialSha: 'a'.repeat(40), integrationBranch: 'main' })
+  verifyMock.mockImplementation(async (req: { only?: string[] }) => ({ state: { schemaVersion: 1 }, result: result(req.only ? [check({ key: req.only[0], kind: 'proof' })] : [check({ key: 'C1', kind: 'proof' }), check()], req.only ? { scoped: true, deliverable: false } : {}) }))
+})
+afterEach(() => {
+  if (previousHome === undefined) delete process.env.SPECRAILS_REGISTRY_HOME
+  else process.env.SPECRAILS_REGISTRY_HOME = previousHome
+  fs.rmSync(tmpDir, { recursive: true, force: true }); fs.rmSync(home, { recursive: true, force: true })
+})
+
+describe('building a Spec', () => {
+  it('starts when the person says so: a checkout, the Spec marked as being built, and the baseline measured behind', async () => {
+    const id = await savedSpec()
+    expect((await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'sometimes' })).status).toBe(400)
+    const started = await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone', conversationId: 'conv-1' })
+    expect(started.status).toBe(200)
+    expect(started.body).toMatchObject({ created: true, record: { state: 'building', mode: 'alone' }, workspace: { repositories: [{ branch: 'spec/1-export', baseBranch: 'main' }] } })
+    expect(prepareMock.mock.calls[0]![0]).toMatchObject({ ticketId: id, runId: `spec-${id}`, provider: 'claude' })
+    expect((await request(app).get(`${api}/tickets/${id}`)).body.ticket.status).toBe('in_progress')
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(baselineMock).toHaveBeenCalledTimes(1)
+    expect((await request(app).get(`${api}/conversations/conv-1/spec`)).body).toMatchObject({ id, state: 'building' })
+    expect((await request(app).get(`${api}/conversations/nobody/spec`)).status).toBe(404)
+    // An Intent is not built.
+    const intent = (await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-2', title: 'T' })).body.record.id
+    expect((await request(app).post(`${api}/tickets/${intent}/build/start`).send({ mode: 'live' })).body.error).toBe('not-saved')
+  })
+
+  it('takes the agent’s decisions, amendments and proofs, and says what is left', async () => {
+    const id = await savedSpec()
+    await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone', conversationId: 'conv-1' })
+    expect((await request(app).get(`${api}/tickets/${id}/build/state`)).body.gaps.map((gap: { kind: string }) => gap.kind)).toEqual(['proof', 'verification', 'review'])
+    const decided = await request(app).post(`${api}/tickets/${id}/build/decisions`).send({ text: 'Comma as separator.', reason: 'It is the standard.' })
+    expect(decided.body.decision).toMatchObject({ id: 'D1', by: 'agent' })
+    expect((await request(app).post(`${api}/tickets/${id}/build/decisions`).send({ text: 'x' })).body.error).toBe('reason-required')
+    const amended = await request(app).post(`${api}/tickets/${id}/build/amendments`).send({ change: 'changed', criterionId: 'C1', text: 'There is an Export button in the toolbar.', reason: 'No room in the list.' })
+    expect(amended.body.amendment).toMatchObject({ id: 'A1', state: 'applied', by: 'agent' })
+    const command = { repositoryId: 'app', command: 'npx', args: ['vitest', 'run', 'export.test.ts'] }
+    const proven = await request(app).post(`${api}/tickets/${id}/build/proofs`).send({ criterionId: 'C1', kind: 'test', command })
+    expect(proven.status).toBe(200)
+    expect(proven.body).toMatchObject({ proof: { criterionId: 'C1', kind: 'test', passedOn: 'hash-1' }, verification: { status: 'passed', scoped: true } })
+    expect((await request(app).post(`${api}/tickets/${id}/build/proofs`).send({ criterionId: 'C2', kind: 'note', note: 'Open the list.' })).body.proof).toMatchObject({ kind: 'note' })
+    expect((await request(app).post(`${api}/tickets/${id}/build/proofs`).send({ criterionId: 'C1', kind: 'sermon' })).status).toBe(400)
+    expect(broadcast.mock.calls.filter(call => call[0].type === 'spec_record_updated').length).toBeGreaterThanOrEqual(5)
+  })
+
+  it('refuses a proof that does not pass, with the output that says why', async () => {
+    const id = await savedSpec()
+    await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone' })
+    verifyMock.mockResolvedValueOnce({ state: {}, result: result([check({ key: 'C1', kind: 'proof', class: 'new', exitCode: 1, output: 'FAIL export.test.ts', detail: 'It fails.' })], { scoped: true }) })
+    const refused = await request(app).post(`${api}/tickets/${id}/build/proofs`).send({ criterionId: 'C1', kind: 'test', command: { repositoryId: 'app', command: 'x', args: [] } })
+    expect(refused.status).toBe(409)
+    expect(refused.body).toMatchObject({ error: 'proof-mismatch', details: ['FAIL export.test.ts'] })
+  })
+
+  it('verifies, tells what is the change’s from what was already there, and answers "still running" when it takes long', async () => {
+    const id = await savedSpec()
+    await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone' })
+    verifyMock.mockResolvedValueOnce({ state: { n: 1 }, result: result([check({ key: 'C1', kind: 'proof', class: 'new', exitCode: 1, output: 'FAIL', detail: 'Broken.' }), check({ class: 'preexisting', exitCode: 1, detail: 'Fails in exactly the same tests on the unchanged code.' })]) })
+    const verified = await request(app).post(`${api}/tickets/${id}/build/verify`).send({})
+    expect(verified.body.verification).toMatchObject({ status: 'failed', deliverable: false, counts: { new: 1, preexisting: 1 } })
+    expect(verified.body.verification.checks).toMatchObject([{ criterion: 'C1', class: 'new', output: 'FAIL' }, { class: 'preexisting' }])
+    let finish: (value: unknown) => void = () => {}
+    verifyMock.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    const waiting = await request(app).post(`${api}/tickets/${id}/build/verify`).send({ waitMs: 10 })
+    expect(waiting.status).toBe(202)
+    expect(waiting.body).toMatchObject({ running: true })
+    const joined = request(app).post(`${api}/tickets/${id}/build/verify`).send({ waitMs: 5_000 }).then(response => response)
+    await new Promise(resolve => setTimeout(resolve, 20))
+    finish({ state: { n: 2 }, result: result([check()]) })
+    expect((await joined).body.verification).toMatchObject({ status: 'passed', deliverable: true })
+    expect(verifyMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('labels a failure of Specrails as such, never as a refusal', async () => {
+    const id = await savedSpec()
+    await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone' })
+    verifyMock.mockRejectedValueOnce(new Error('spawn node ENOENT'))
+    const failed = await request(app).post(`${api}/tickets/${id}/build/verify`).send({})
+    expect(failed.status).toBe(502)
+    expect(failed.body).toMatchObject({ error: 'specrails_failure' })
+    expect((await request(app).post(`${api}/tickets/999/build/verify`).send({})).status).toBe(404)
+  })
+
+  it('reads the project’s own checks from its settings, and none when there are no settings', () => {
+    expect(readProjectChecks({ slug: 'proj', path: tmpDir })).toEqual({ checks: [], setup: [] })
+    fs.mkdirSync(path.join(tmpDir, '.specrails'), { recursive: true })
+    fs.writeFileSync(path.join(tmpDir, '.specrails', 'agent-runtime.json'), JSON.stringify({ verification: [{ repositoryId: 'app', command: 'npm', args: ['test'] }, { command: 'broken' }], setup: [{ repositoryId: 'app', command: 'npm', args: ['ci'] }] }))
+    expect(readProjectChecks({ slug: 'proj', path: tmpDir })).toEqual({ checks: [{ repositoryId: 'app', command: 'npm', args: ['test'] }], setup: [{ repositoryId: 'app', command: 'npm', args: ['ci'] }] })
+  })
+})

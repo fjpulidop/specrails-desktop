@@ -3048,8 +3048,14 @@
   },
   "harness": {
     "publicEntries": [
+      "domain/verification.ts",
+      "runtime/build-service.ts",
+      "runtime/core-verification.ts",
+      "runtime/harness-failure.ts",
       "runtime/intent-service.ts",
-      "runtime/pure-model.ts"
+      "runtime/pure-model.ts",
+      "runtime/running-jobs.ts",
+      "runtime/start-build.ts"
     ],
     "dependencies": {
       "domain/intent-reader.ts": [
@@ -3095,12 +3101,19 @@
         "readline",
         "tree-kill"
       ],
+      "runtime/running-jobs.ts": [],
       "runtime/spec-workspace.ts": [
         "../../specs/runtime/spec-record-store",
         "../domain/verification",
         "crypto",
         "fs",
         "path"
+      ],
+      "runtime/start-build.ts": [
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-records",
+        "./build-service",
+        "./spec-workspace"
       ]
     }
   },
