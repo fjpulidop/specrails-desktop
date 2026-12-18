@@ -170,7 +170,10 @@ export function MissionPlanPill({ messages, projectId, conversationId }: { messa
   }, [delegated, plan])
   if (!plan) return null
   const placed = new Set([...byStep.values()].map((step) => step.id))
-  const unplanned = delegated.filter((step) => !placed.has(step.id))
+  // Delegated steps no plan step carries (the plan was rewritten since): one row per step, its latest attempt.
+  const latestUnplanned = new Map<string, DelegatedStepView>()
+  for (const step of delegated) if (!placed.has(step.id)) latestUnplanned.set(matchKey(step.step), step)
+  const unplanned = [...latestUnplanned.values()]
   const done = plan.steps.filter((step) => step.status === 'completed').length
   const total = plan.steps.length
   const current = plan.steps.filter((step) => step.status === 'in_progress')
@@ -181,7 +184,8 @@ export function MissionPlanPill({ messages, projectId, conversationId }: { messa
       label={t('missionPlan.title')}
       description={t('missionPlan.description')}
       testId="agent-composer-plan-popover"
-      width={380}
+      width={420}
+      fill
       trigger={
         <button
           type="button"
@@ -190,25 +194,27 @@ export function MissionPlanPill({ messages, projectId, conversationId }: { messa
           className="relative inline-flex h-8 min-w-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-1.5 text-sm text-muted-foreground hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
         >
           <ProgressRing done={done} total={total} />
-          <span className="hidden @min-[640px]:inline">{t('missionPlan.button')}</span>
+          <span className="hidden @min-[1120px]:inline">{t('missionPlan.button')}</span>
           <span className="text-caption font-medium tabular-nums">{done}/{total}</span>
           {blocked > 0 && <span className="h-1.5 w-1.5 rounded-full bg-accent-warning" data-testid="agent-composer-plan-blocked" aria-hidden />}
         </button>
       }
     >
-      <div className="flex flex-col gap-3" data-testid="mission-plan">
-        <div className="flex items-center gap-2">
+      {/* Head and foot stay put; the plan and the other delegated steps each scroll in their own region, so a
+          long plan never pushes the panel past the window. */}
+      <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="mission-plan">
+        <div className="flex shrink-0 items-center gap-2">
           <ListChecks className="h-4 w-4 shrink-0 text-accent-primary" aria-hidden />
           <p className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{plan.title ?? t('missionPlan.title')}</p>
           <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{t('missionPlan.progress', { done, total })}</span>
         </div>
-        <div className="flex gap-0.5" aria-hidden>
+        <div className="flex shrink-0 gap-0.5" aria-hidden>
           {plan.steps.map((step, index) => (
             <span key={index} className={cn('h-1 flex-1 rounded-full transition-colors duration-500',
               step.status === 'completed' && done === total ? 'bg-accent-success' : SEGMENT[step.status])} />
           ))}
         </div>
-        <ol className="flex max-h-80 flex-col gap-2 overflow-y-auto pr-1">
+        <ol className="flex min-h-[4.5rem] flex-[3_1_auto] flex-col gap-2.5 overflow-y-auto overscroll-contain pr-2 [scrollbar-gutter:stable] [scrollbar-width:thin]" data-testid="mission-plan-steps">
           {plan.steps.map((step, index) => (
             <li key={step.id ?? `${index}:${step.content}`} className="flex items-start gap-2.5 text-sm" data-status={step.status}>
               <StepIcon status={step.status} />
@@ -227,14 +233,23 @@ export function MissionPlanPill({ messages, projectId, conversationId }: { messa
           ))}
         </ol>
         {unplanned.length > 0 && (
-          <div className="flex flex-col gap-1 border-t border-border/60 pt-2" data-testid="mission-plan-delegated-other">
-            <p className="text-xs text-muted-foreground">{t('missionPlan.delegated.other')}</p>
-            {unplanned.map((step) => (
-              <div key={step.id} className="text-sm text-muted-foreground">{step.step}<DelegatedLine step={step} /></div>
-            ))}
+          <div className="flex min-h-[4.5rem] flex-[1_1_auto] flex-col gap-2 border-t border-border/60 pt-3" data-testid="mission-plan-delegated-other">
+            <p className="flex shrink-0 items-baseline justify-between gap-2 text-xs text-muted-foreground">
+              <span className="font-medium">{t('missionPlan.delegated.other')}</span>
+              <span className="tabular-nums">{unplanned.length}</span>
+            </p>
+            <ul className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-contain pr-2 [scrollbar-gutter:stable] [scrollbar-width:thin]">
+              {unplanned.map((step) => (
+                <li key={step.id} className="text-sm leading-5 text-muted-foreground">
+                  {/* A step an agent named with a whole sentence: two lines, the rest on hover. */}
+                  <span className="line-clamp-2" title={step.step}>{step.step}</span>
+                  <DelegatedLine step={step} />
+                </li>
+              ))}
+            </ul>
           </div>
         )}
-        {current.length > 0 && done < total && <p className="text-xs text-muted-foreground" data-testid="mission-plan-now">{t('missionPlan.now', { step: current.map((step) => step.content).join(' · ') })}</p>}
+        {current.length > 0 && done < total && <p className="line-clamp-2 shrink-0 text-xs text-muted-foreground" data-testid="mission-plan-now">{t('missionPlan.now', { step: current.map((step) => step.content).join(' · ') })}</p>}
         {(review > 0 || blocked > 0) && done < total && (
           <p className="text-xs text-muted-foreground" data-testid="mission-plan-attention">
             {[review > 0 ? t('missionPlan.reviewCount', { count: review }) : null, blocked > 0 ? t('missionPlan.blockedCount', { count: blocked }) : null].filter(Boolean).join(' · ')}

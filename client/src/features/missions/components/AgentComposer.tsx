@@ -1219,6 +1219,10 @@ export function AgentComposer({
             }`}
           />
         </div>
+        {/* One row, two groups. The chips on the left name themselves only when the composer is wide enough
+            for every name AND the usage, the model and the send controls on the right (`@min-[1120px]`); a
+            narrower composer (a split pane, a small window) keeps their icons and counts. One breakpoint for
+            all of them: at 640px the names alone took the row and pushed the send button out of the box. */}
         <div className="flex w-full items-center gap-1" data-testid="agent-composer-controls">
         {!inQueueEdit && <AgentPlusMenu
           open={plusOpen}
@@ -1257,7 +1261,7 @@ export function AgentComposer({
                   className="relative inline-flex h-8 min-w-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-1.5 text-sm text-muted-foreground hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
                 >
                   <ListTree className="h-4 w-4 shrink-0" aria-hidden />
-                  <span className="hidden @min-[640px]:inline">{t('backgroundProcess.history.button')}</span>
+                  <span className="hidden @min-[1120px]:inline">{t('backgroundProcess.history.button')}</span>
                   {backgroundProcesses.length > 0 && (
                     <span aria-hidden className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-info/15 px-1 text-caption font-medium tabular-nums text-accent-info">
                       {backgroundProcesses.length}
@@ -1286,7 +1290,7 @@ export function AgentComposer({
                   className="relative inline-flex h-8 min-w-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-1.5 text-sm text-muted-foreground hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
                 >
                   <Activity className="h-4 w-4 shrink-0" aria-hidden />
-                  <span className="hidden @min-[640px]:inline">{t('missionResources.button')}</span>
+                  <span className="hidden @min-[1120px]:inline">{t('missionResources.button')}</span>
                 </button>
               }
             >
