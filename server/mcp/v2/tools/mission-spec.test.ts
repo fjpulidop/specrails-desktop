@@ -207,6 +207,17 @@ describe('specrails_mission: building a Spec', () => {
     expect(apiCall.mock.calls.filter(call => String(call[2]).endsWith('/build/deliver')).every(call => JSON.stringify(call[3]) === '{}')).toBe(true)
   })
 
+  it('with the person present, is told to ask once everything passes, and passes their yes on', async () => {
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ delivered: false, step: 'confirmation', reason: 'Everything passes and nothing is published yet. The person is here: delivering waits for their word.', forPerson: true })
+    const waiting = textOf(await act('deliver'))
+    expect(waiting).toContain('ask whether to deliver')
+    expect(waiting).toContain('input { confirmed: true }')
+    expect(route(1)).toEqual(['POST', '/projects/p1/tickets/12/build/deliver', {}])
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ delivered: true, pullRequests: [{ repositoryId: 'app', branch: 'feat/12-x', prUrl: 'https://example.test/pr/3' }] })
+    expect(textOf(await act('deliver', { confirmed: true }))).toContain('Delivered: https://example.test/pr/3.')
+    expect(route(3)).toEqual(['POST', '/projects/p1/tickets/12/build/deliver', { personSaidYes: true }])
+  })
+
   it('stops, when alone, with its reason', async () => {
     apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ stopped: true, stop: { rule: 'personOnly', reason: 'The payment API key is missing.' } })
     expect(textOf(await act('stop', { reason: 'The payment API key is missing.' }))).toContain('Stopped, with your reason written in the Spec.')

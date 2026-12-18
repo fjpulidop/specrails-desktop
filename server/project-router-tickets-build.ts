@@ -207,15 +207,16 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     } catch (error) { fail(res, error, 'verify', { req, id }) }
   })
 
-  // POST /:projectId/tickets/:id/build/deliver { byPerson?, acceptOpenFindings?, waitMs? }: the gate. Starts a delivery, or joins the one running.
-  // `byPerson` and `acceptOpenFindings` are the person's word; the agent's tool never sends either.
+  // POST /:projectId/tickets/:id/build/deliver { byPerson?, personSaidYes?, acceptOpenFindings?, waitMs? }: the gate. Starts a delivery, or joins the one running.
+  // `byPerson` and `acceptOpenFindings` are the person's own word; the agent's tool never sends either. `personSaidYes` is the
+  // agent's: with the person present, its first request stops once everything passes, it asks, and passes their yes on.
   router.post('/:projectId/tickets/:id/build/deliver', async (req: Request, res: Response) => {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
-    const body = (req.body ?? {}) as { acceptOpenFindings?: unknown; byPerson?: unknown; waitMs?: unknown }
+    const body = (req.body ?? {}) as { acceptOpenFindings?: unknown; byPerson?: unknown; personSaidYes?: unknown; waitMs?: unknown }
     try {
       const env = envOf(req), dependencies = deliverDeps(req, id)
-      const answer = await startOrJoin(jobKey(req, id, 'deliver'), job => deliver(env, id, dependencies, { signal: job.signal, onProgress: job.progress, ...(body.acceptOpenFindings === true ? { acceptOpenFindings: true } : {}), ...(body.byPerson === true ? { byPerson: true } : {}) }), waitOf(body.waitMs))
+      const answer = await startOrJoin(jobKey(req, id, 'deliver'), job => deliver(env, id, dependencies, { signal: job.signal, onProgress: job.progress, ...(body.acceptOpenFindings === true ? { acceptOpenFindings: true } : {}), ...(body.byPerson === true ? { byPerson: true } : {}), ...(body.personSaidYes === true ? { personSaidYes: true } : {}) }), waitOf(body.waitMs))
       if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs, lastLine: answer.lastLine }); return }
       outcome(req, id, false)
       const delivery = answer.value

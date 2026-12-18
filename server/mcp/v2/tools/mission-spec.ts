@@ -248,7 +248,7 @@ export async function specAction(ctx: McpToolContext, args: Record<string, unkno
       return toolResponse(verification, { summary: `Verification ${verification.status}. ${tail}${others.length ? ` Not yours: ${others.join('; ')}.` : ''}` })
     }
     case 'deliver': {
-      const body = await ask(ctx, 'POST', `${build}/deliver`, {}, { timeoutMs: 120_000 })
+      const body = await ask(ctx, 'POST', `${build}/deliver`, input.confirmed === true ? { personSaidYes: true } : {}, { timeoutMs: 120_000 })
       if (body.running === true) return STILL_RUNNING('The delivery', body)
       if (body.delivered === true) {
         const published = body.pullRequests as Array<{ prUrl?: string; branch?: string; local?: boolean }> | undefined ?? []
@@ -258,7 +258,7 @@ export async function specAction(ctx: McpToolContext, args: Record<string, unkno
           { summary: `Delivered${urls.length ? `: ${urls.join(', ')}` : ''}.${local.length ? ` No remote to publish to: the work is committed on ${local.join(', ')}.` : ''}${body.withOpenFindings ? ' It went out with review findings that still block, in sight of the person.' : ''} If its checks fail later you will be told.` })
       }
       const step = String(body.step)
-      const next = step === 'confirmation' ? 'Tell the person it is ready and wait for them to deliver it.'
+      const next = step === 'confirmation' ? 'Tell the person it is ready and ask whether to deliver. When they say yes, call deliver again with input { confirmed: true }; they can also deliver it themselves.'
         : body.forPerson === true ? 'This one is the person\'s to decide: tell them and wait.'
         : step === 'amendments' ? 'Wait for the person\'s answer; go on with what does not depend on it.'
         : step === 'proofs' ? 'Use prove for each, then call deliver again.'

@@ -156,6 +156,15 @@ describe('delivering a Spec', () => {
     expect(d.publish).toHaveBeenCalledTimes(1)
   })
 
+  it('with the person present, delivers once the agent passes on that they said yes, without reviewing again', async () => {
+    const id = building('live')
+    const d = deps()
+    expect(await deliver(env, id, d)).toMatchObject({ delivered: false, step: 'confirmation' })
+    expect(await deliver(env, id, d, { personSaidYes: true })).toMatchObject({ delivered: true })
+    expect(reviewMock).toHaveBeenCalledTimes(1)
+    expect(d.publish).toHaveBeenCalledTimes(1)
+  })
+
   it('delivers a repository that has no remote on its branch, committed, and publishes nothing', async () => {
     const id = building('rail')
     const d = { ...deps(), hasRemote: vi.fn(async () => false) }
