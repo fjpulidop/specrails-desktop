@@ -99,6 +99,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     review: reviewDeps(req, id),
     commit: (checkout, message) => commitWorktreeAndVerify(defaultGitRunner, checkout.path, message, checkout.excludes ?? []),
     head: async checkout => { const head = await defaultGitRunner.run(['rev-parse', 'HEAD'], checkout.path); return head.code === 0 ? head.stdout.trim() : null },
+    hasRemote: async checkout => { const remotes = await defaultGitRunner.run(['remote'], checkout.path); return remotes.code !== 0 || remotes.stdout.trim().length > 0 },
     publish: (checkout, title, body) => publishDraftPr(defaultExec, { repoDir: checkout.path, branch: checkout.branch, baseBranch: checkout.baseBranch ?? 'main', title, body }),
     push: async checkout => { const pushed = await pushBranch(defaultExec, { repoDir: checkout.path, branch: checkout.branch, baseBranch: checkout.baseBranch ?? 'main' }); return pushed.state === 'pushed' ? { state: 'pushed' } : { state: 'local-only', reason: pushed.reason } },
     describe: async (checkout, prUrl, body) => { await defaultExec.run('gh', ['pr', 'edit', prUrl, '--body', body], checkout.path) },

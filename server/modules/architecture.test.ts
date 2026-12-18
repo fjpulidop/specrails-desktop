@@ -135,6 +135,16 @@ const coreDependencies: Record<string, string[]> = {
   'specs/domain/timeline.ts': [],
   'specs/domain/handoff-labels.ts': [],
   'specs/domain/handoff.ts': ['./handoff-labels'],
+  // The Spec as the one record of a piece of work, and what is written from it.
+  'specs/domain/spec-record.ts': [],
+  'specs/domain/spec-markdown.ts': ['./spec-record'],
+  'specs/domain/spec-delivery.ts': ['./spec-record'],
+  // The harness decides over the Spec alone: what a reader, a reviewer, the gate and the supervisor are given and say.
+  'harness/domain/verification.ts': [],
+  'harness/domain/instructions.ts': ['../../specs/domain/spec-record'],
+  'harness/domain/intent-reader.ts': ['../../specs/domain/spec-record'],
+  'harness/domain/reviewer.ts': ['../../specs/domain/spec-record', './verification'],
+  'harness/domain/supervisor.ts': ['../../specs/domain/spec-record'],
   // Project rules inventory (.specrails/rules.json, annex D.5): pure parsing.
   'project-rules/domain.ts': [],
   // Inbox (needs-you read-model): pure vocabulary; the collector depends only on its own port.

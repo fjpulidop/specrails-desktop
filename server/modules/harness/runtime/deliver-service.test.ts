@@ -156,6 +156,16 @@ describe('delivering a Spec', () => {
     expect(d.publish).toHaveBeenCalledTimes(1)
   })
 
+  it('delivers a repository that has no remote on its branch, committed, and publishes nothing', async () => {
+    const id = building('rail')
+    const d = { ...deps(), hasRemote: vi.fn(async () => false) }
+    const outcome = await deliver(env, id, d)
+    expect(outcome).toMatchObject({ delivered: true, pullRequests: [{ local: true }] })
+    expect(d.commit).toHaveBeenCalledTimes(1)
+    expect(d.publish).not.toHaveBeenCalled()
+    expect(loadSpec(env, id).record).toMatchObject({ state: 'delivered', delivery: { pullRequests: [{ local: true }] } })
+  })
+
   it('takes a commit or a push that cannot be done as a failure of Specrails, and delivers nothing', async () => {
     const id = building()
     await expect(deliver(env, id, deps({ commit: vi.fn(async () => ({ committed: false, clean: false, dirty: ['?? secret.env'], error: 'index audit failed' })) }))).rejects.toThrow(/could not be committed: index audit failed/)

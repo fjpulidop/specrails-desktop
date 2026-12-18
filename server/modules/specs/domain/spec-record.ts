@@ -123,7 +123,7 @@ export const SPEC_RULE_NAMES: readonly SpecRuleName[] = ['machine', 'keepTheBar'
 
 export interface SpecDelivery { branch?: string; prUrl?: string; prNumber?: number; deliveredAt: string; commits: string[]; candidateHash?: string; /** Delivered with review findings that still block: the reviews ran out. */ withOpenFindings?: boolean;
   /** Delivered with changes made after the last review, when no review was left to look at them. */ unreviewedChanges?: boolean;
-  /** One pull request per repository of the Spec. */ pullRequests?: Array<{ repositoryId: string; branch: string; prUrl?: string }> }
+  /** One per repository of the Spec. `local`: the repository has no remote, so the work stays committed on its branch. */ pullRequests?: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }> }
 export interface SpecStop { rule: SpecRuleName | 'person'; reason: string; at: string }
 
 export interface SpecRecord {

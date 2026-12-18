@@ -25,6 +25,8 @@ export interface DeliverDeps {
   /** Commits what the checkout holds, leaving out what Specrails itself put there. */
   commit: (checkout: Checkout, message: string) => Promise<{ committed: boolean; clean: boolean; error?: string; dirty: string[]; skippedLinks?: string[] }>
   head: (checkout: Checkout) => Promise<string | null>
+  /** Whether the checkout's repository has anywhere to push to. One that has none delivers on its branch, committed, and says so. */
+  hasRemote?: (checkout: Checkout) => Promise<boolean>
   /** First delivery of a checkout: push and open a draft pull request. */
   publish: (checkout: Checkout, title: string, body: string) => Promise<{ state: 'pr-created' | 'pushed' | 'local-only'; prUrl?: string; reason?: string }>
   /** Later deliveries: push the new commits to the same pull request. */
@@ -35,7 +37,7 @@ export interface DeliverDeps {
 
 export type DeliverStep = 'amendments' | 'proofs' | 'verification' | 'review' | 'confirmation' | 'delivery'
 export type DeliverOutcome =
-  | { delivered: true; change: SpecChange; pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string }>; summary: string; withOpenFindings: boolean; unreviewedChanges: boolean }
+  | { delivered: true; change: SpecChange; pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }>; summary: string; withOpenFindings: boolean; unreviewedChanges: boolean }
   | { delivered: false; step: DeliverStep; reason: string; refs?: string[]; verification?: VerificationResult; findings?: ReviewFinding[]; /** The reviews ran out and the person is present: it is theirs to decide. */ forPerson?: true }
 
 const refused = (step: DeliverStep, reason: string, extra: Partial<Extract<DeliverOutcome, { delivered: false }>> = {}): DeliverOutcome => ({ delivered: false, step, reason, ...extra })
@@ -103,13 +105,15 @@ export async function deliver(env: BuildEnv, id: number, deps: DeliverDeps, opti
   options.onProgress?.('Committing and publishing.')
   const title = deliveryTitle(record)
   const body = renderDeliverySummary(record, factsOf(record, verification, { withOpenFindings, unreviewedChanges }))
-  const pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string }> = []
+  const pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }> = []
   const commits: string[] = []
   for (const checkout of workspace.repositories) {
     const committed = await deps.commit(checkout, `${title}\n\nSpec ${record.id}`)
     if (committed.error || !committed.clean) throw new HarnessFailure(`The work in ${checkout.name} could not be committed: ${committed.error ?? `these paths stayed out: ${committed.dirty.slice(0, 5).join(', ')}`}`)
     const head = await deps.head(checkout)
     if (head) commits.push(head)
+    // A repository with no remote has nowhere to publish: its delivery is the commit on its branch.
+    if (deps.hasRemote && !(await deps.hasRemote(checkout))) { pullRequests.push({ repositoryId: checkout.id, branch: checkout.branch, local: true }); continue }
     const known = record.delivery?.pullRequests?.find(item => item.repositoryId === checkout.id)
     if (known?.prUrl) {
       const pushed = await deps.push(checkout)

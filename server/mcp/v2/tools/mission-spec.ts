@@ -161,9 +161,11 @@ export async function specAction(ctx: McpToolContext, args: Record<string, unkno
       const body = await ask(ctx, 'POST', `${build}/deliver`, {}, { timeoutMs: 120_000 })
       if (body.running === true) return STILL_RUNNING('The delivery', body)
       if (body.delivered === true) {
-        const urls = (body.pullRequests as Array<{ prUrl?: string }> | undefined ?? []).map(item => item.prUrl).filter(Boolean)
+        const published = body.pullRequests as Array<{ prUrl?: string; branch?: string; local?: boolean }> | undefined ?? []
+        const urls = published.map(item => item.prUrl).filter(Boolean)
+        const local = published.filter(item => item.local).map(item => item.branch)
         return toolResponse({ delivered: true, pullRequests: body.pullRequests, ...(body.withOpenFindings ? { withOpenFindings: true } : {}), ...(body.unreviewedChanges ? { unreviewedChanges: true } : {}) },
-          { summary: `Delivered${urls.length ? `: ${urls.join(', ')}` : ''}.${body.withOpenFindings ? ' It went out with review findings that still block, in sight of the person.' : ''} If its checks fail later you will be told.` })
+          { summary: `Delivered${urls.length ? `: ${urls.join(', ')}` : ''}.${local.length ? ` No remote to publish to: the work is committed on ${local.join(', ')}.` : ''}${body.withOpenFindings ? ' It went out with review findings that still block, in sight of the person.' : ''} If its checks fail later you will be told.` })
       }
       const step = String(body.step)
       const next = step === 'confirmation' ? 'Tell the person it is ready and wait for them to deliver it.'
