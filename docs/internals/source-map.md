@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2225 source/build files. Nearby tests are linked where names
+Includes 2227 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1580,6 +1580,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## scripts/benchmarks
 
+- [build-paths.mjs](../../scripts/benchmarks/build-paths.mjs)
 - [intent-to-spec-matrix.mjs](../../scripts/benchmarks/intent-to-spec-matrix.mjs)
 - [intent-to-spec.mjs](../../scripts/benchmarks/intent-to-spec.mjs)
 
@@ -1896,6 +1897,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [index.ts](../../server/mcp/v2/tools/index.ts)
 - [insights.ts](../../server/mcp/v2/tools/insights.ts) · [test](../../server/mcp/v2/tools/insights.test.ts)
 - [integrations.ts](../../server/mcp/v2/tools/integrations.ts) · [test](../../server/mcp/v2/tools/integrations.test.ts)
+- [mission-phone-spec.ts](../../server/mcp/v2/tools/mission-phone-spec.ts) · [test](../../server/mcp/v2/tools/mission-phone-spec.test.ts)
 - [mission-steps.ts](../../server/mcp/v2/tools/mission-steps.ts) · [test](../../server/mcp/v2/tools/mission-steps.test.ts)
 - [mission.ts](../../server/mcp/v2/tools/mission.ts) · [test](../../server/mcp/v2/tools/mission.test.ts)
 - [missions.ts](../../server/mcp/v2/tools/missions.ts) · [test](../../server/mcp/v2/tools/missions.test.ts)
