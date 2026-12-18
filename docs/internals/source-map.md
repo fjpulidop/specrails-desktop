@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2246 source/build files. Nearby tests are linked where names
+Includes 2248 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -2478,11 +2478,13 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server/modules/harness/domain
 
 - [intent-reader.ts](../../server/modules/harness/domain/intent-reader.ts) · [test](../../server/modules/harness/domain/intent-reader.test.ts)
+- [reviewer.ts](../../server/modules/harness/domain/reviewer.ts) · [test](../../server/modules/harness/domain/reviewer.test.ts)
 - [verification.ts](../../server/modules/harness/domain/verification.ts)
 
 ## server/modules/harness/runtime
 
 - [build-service.ts](../../server/modules/harness/runtime/build-service.ts) · [test](../../server/modules/harness/runtime/build-service.test.ts)
+- [change-measure.ts](../../server/modules/harness/runtime/change-measure.ts) · [test](../../server/modules/harness/runtime/change-measure.test.ts)
 - [core-verification.ts](../../server/modules/harness/runtime/core-verification.ts)
 - [harness-failure.ts](../../server/modules/harness/runtime/harness-failure.ts)
 - [intent-service.ts](../../server/modules/harness/runtime/intent-service.ts) · [test](../../server/modules/harness/runtime/intent-service.test.ts)

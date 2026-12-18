@@ -3061,6 +3061,10 @@
       "domain/intent-reader.ts": [
         "../../specs/domain/spec-record"
       ],
+      "domain/reviewer.ts": [
+        "../../specs/domain/spec-record",
+        "./verification"
+      ],
       "domain/verification.ts": [],
       "runtime/build-service.ts": [
         "../../specs/domain/spec-record",
@@ -3070,6 +3074,12 @@
         "./core-verification",
         "./harness-failure",
         "./spec-workspace"
+      ],
+      "runtime/change-measure.ts": [
+        "child_process",
+        "fs",
+        "os",
+        "path"
       ],
       "runtime/core-verification.ts": [
         "../../../core-node-runtime",

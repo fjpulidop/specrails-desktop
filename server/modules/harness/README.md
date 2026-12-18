@@ -12,6 +12,14 @@ and not the agent's, and the tools the agent calls to reach them.
   it builds. `specState` (the Spec and what stands between it and a delivery),
   `decide`, `amendByAgent`, `prove` (the proof is run first; one that does not pass is
   not registered) and `verify`.
+- [domain/reviewer.ts](domain/reviewer.ts): the independent review. Pure: what the
+  reviewer is told (the Spec as agreed and as amended, the work, the tests that
+  existed and were touched, the verification) and how its answer is read. One full
+  review, then rounds that only check: a new finding then counts only when it names
+  a file that changed since. An amendment never blocks.
+- [runtime/change-measure.ts](runtime/change-measure.ts): what the work changed,
+  measured from git and never taken from what the agent says. A snapshot is a tree
+  built through a temporary index: the working tree and its index are not touched.
 - [runtime/start-build.ts](runtime/start-build.ts): building starts. One checkout per
   repository of the Spec, on one branch name; starting again goes on in the same
   checkouts and only changes who is present.
