@@ -95,7 +95,7 @@ a step back.
   answers `step:<project>/<id>`; `step_get` (no `ref`: the mission's steps),
   `step_integrate` (`options.strategy`: auto | theirs | markers), `step_retry`
   (`options.budgetUsd` continues a budget hold), `step_stop`
-  ([mission-steps.ts](../../mcp/v2/tools/mission-steps.ts)). Integrate and stop
+  (removed: the mission's agent now builds its Spec itself; see [`../harness/`](../harness/)). Integrate and stop
   are admitted inside the agent's own active Intent.
 - Ref kind `step` ([core/refs.ts](../../mcp/v2/core/refs.ts)); the
   `delegation.step` broadcast is a journal row (`step.state`) that settles once
@@ -122,7 +122,7 @@ interrupted integration runs again.
 
 ```bash
 npx vitest run server/modules/delegation server/modules/loops/runtime/loop-delegated-step-recipe.test.ts
-npx vitest run server/mcp/v2/tools/mission-steps.test.ts server/mcp/v2/tools/wait.test.ts server/modules/events-journal server/modules/intent
+npx vitest run server/mcp/v2/tools/wait.test.ts server/modules/events-journal server/modules/intent
 npm run typecheck && npm run audit:architecture
 ```
 
