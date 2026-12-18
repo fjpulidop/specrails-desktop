@@ -3068,6 +3068,9 @@
         "../../specs/domain/spec-record",
         "./verification"
       ],
+      "domain/supervisor.ts": [
+        "../../specs/domain/spec-record"
+      ],
       "domain/verification.ts": [],
       "runtime/agent-run.ts": [
         "../../agent-sessions",
@@ -3131,6 +3134,17 @@
         "../../accounting/runtime/result-event",
         "readline",
         "tree-kill"
+      ],
+      "runtime/rail-supervisor.ts": [
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-record-store",
+        "../../specs/runtime/spec-records",
+        "../domain/supervisor",
+        "./build-service",
+        "./spec-workspace",
+        "crypto",
+        "fs",
+        "path"
       ],
       "runtime/review-service.ts": [
         "../../agent-sessions",

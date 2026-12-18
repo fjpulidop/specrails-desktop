@@ -37,6 +37,16 @@ and not the agent's, and the tools the agent calls to reach them.
   `takeBackDelivery`.
 - [runtime/harness-hosts.ts](runtime/harness-hosts.ts): the reference to the server's
   agent session hosts, set at start.
+- [domain/supervisor.ts](domain/supervisor.ts): what the supervisor of a rail decides,
+  given what it sees. Pure. A rail is a Spec built with nobody present; the supervisor
+  is code, not a model. It gives the agent its first turn, tells it to go on when a turn
+  ends without a delivery, warns and then stops on the budget and on no progress, stops
+  when Specrails itself keeps failing, and after a delivery wakes the agent once per
+  failure of the pull request's checks. Every stop names the rule that caused it.
+- [runtime/rail-supervisor.ts](runtime/rail-supervisor.ts): the same, running. One pass
+  over every rail through ports (the conversation, the checks of a pull request). What
+  it knows between passes and one line per thing it did are in the Spec's folder
+  (`supervisor.json`), so a restart loses nothing.
 - [runtime/change-measure.ts](runtime/change-measure.ts): what the work changed,
   measured from git and never taken from what the agent says. A snapshot is a tree
   built through a temporary index: the working tree and its index are not touched.

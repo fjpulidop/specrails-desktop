@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2253 source/build files. Nearby tests are linked where names
+Includes 2255 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -2479,6 +2479,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [intent-reader.ts](../../server/modules/harness/domain/intent-reader.ts) · [test](../../server/modules/harness/domain/intent-reader.test.ts)
 - [reviewer.ts](../../server/modules/harness/domain/reviewer.ts) · [test](../../server/modules/harness/domain/reviewer.test.ts)
+- [supervisor.ts](../../server/modules/harness/domain/supervisor.ts) · [test](../../server/modules/harness/domain/supervisor.test.ts)
 - [verification.ts](../../server/modules/harness/domain/verification.ts)
 
 ## server/modules/harness/runtime
@@ -2492,6 +2493,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [harness-hosts.ts](../../server/modules/harness/runtime/harness-hosts.ts)
 - [intent-service.ts](../../server/modules/harness/runtime/intent-service.ts) · [test](../../server/modules/harness/runtime/intent-service.test.ts)
 - [pure-model.ts](../../server/modules/harness/runtime/pure-model.ts)
+- [rail-supervisor.ts](../../server/modules/harness/runtime/rail-supervisor.ts) · [test](../../server/modules/harness/runtime/rail-supervisor.test.ts)
 - [review-service.ts](../../server/modules/harness/runtime/review-service.ts) · [test](../../server/modules/harness/runtime/review-service.test.ts)
 - [running-jobs.ts](../../server/modules/harness/runtime/running-jobs.ts)
 - [spec-workspace.ts](../../server/modules/harness/runtime/spec-workspace.ts)

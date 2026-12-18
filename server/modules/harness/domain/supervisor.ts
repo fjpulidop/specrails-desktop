@@ -1,0 +1,96 @@
+/**
+ * The supervisor of a rail: what it decides, given what it sees. Pure.
+ *
+ * A rail is a Spec being built with nobody present. The supervisor is code, not a
+ * model, and writes no code itself: it keeps the agent going and makes the rules
+ * of the Spec hold. Every stop names the rule that caused it.
+ */
+import type { SpecMode, SpecRuleName, SpecRules, SpecState } from '../../specs/domain/spec-record'
+
+export type CiState = 'none' | 'pending' | 'passing' | 'failing' | 'conflict'
+export interface RailFacts {
+  state: SpecState
+  mode?: SpecMode
+  rules: SpecRules
+  /** A turn of the agent is running now. */
+  turnLive: boolean
+  /** The agent has been given its first turn on this rail. */
+  started: boolean
+  /** Other rails already fill the places there are: this one waits its turn. */
+  queued?: boolean
+  /** The provider's usage limit or the network is holding the work: time that does not count. */
+  held: 'no' | 'quota' | 'network'
+  /** Time the agent has worked on this Spec, without the time it was held. */
+  workedMs: number
+  /** What it has spent; null when the provider does not say. */
+  spentUsd: number | null
+  /** Turns in a row that ended without the content changing and without a delivery. */
+  idleTurns: number
+  /** How many verifications in a row ended with the same failure on the same content. */
+  sameFailure: number
+  /** Failures of Specrails itself in a row. */
+  harnessFailures: number
+  /** What the agent was already told, so it is told once. */
+  told: { budget?: boolean; noProgress?: boolean }
+  /** After a delivery: what the pull request's checks say for the delivered commit, and whether the agent was already woken for it. */
+  ci?: { state: CiState; wokenForThis: boolean; detail?: string }
+}
+
+export type RailAction =
+  | { kind: 'none' }
+  /** Held by the provider or the network: nothing to do but wait. */
+  | { kind: 'wait'; why: 'quota' | 'network' | 'ci' | 'queue' }
+  /** Say something to the agent: a new turn when it is idle, a note into the turn when one is running. */
+  | { kind: 'tell'; about: 'start' | 'continue' | 'budget' | 'noProgress' | 'ci' | 'conflict'; text: string }
+  /** End the work without a delivery. `interrupt`: a turn is running and has to be cut first. */
+  | { kind: 'stop'; rule: SpecRuleName; reason: string; interrupt: boolean }
+  /** The delivery stands and its checks pass: the rail is over. */
+  | { kind: 'finish' }
+
+export const BUDGET_WARNING_AT = 0.8
+
+function budgetUsed(facts: RailFacts): { fraction: number; over: string | null } {
+  const { minutes, spendUsd } = facts.rules.budget
+  const time = minutes === null ? 0 : facts.workedMs / (minutes * 60_000)
+  const spend = spendUsd === null || facts.spentUsd === null ? 0 : facts.spentUsd / spendUsd
+  const over = time >= 1 ? `The ${minutes} minutes of work set for this Spec are used up.` : spend >= 1 ? `The ${spendUsd} USD set for this Spec are spent.` : null
+  return { fraction: Math.max(time, spend), over }
+}
+
+export const RAIL_TEXTS = {
+  start: 'You are alone on this Spec, from now until it is delivered. Look at spec, make your plan and build it. Nobody will answer a question: decide, record the decision and go on.',
+  continue: 'Nobody is here to answer. If you were waiting for an answer, decide it yourself and record it with decide. You have neither delivered nor stopped: look at spec to see what is left and go on. Use stop only if you need something that only a person has.',
+  budget: 'Most of the time or spend set for this Spec is used. Put what matters first: get to a delivery.',
+  noProgress: 'The same failure keeps coming back and nothing is moving. Stop repeating it: look at it another way, or take a different approach.',
+  ci: (detail: string): string => `The checks of your pull request failed.${detail ? `\n\n${detail}` : ''}\n\nPut it right and call deliver again: the new commits go to the same pull request.`,
+  conflict: (detail: string): string => `The branch your work started from moved on and your pull request no longer merges cleanly.${detail ? `\n\n${detail}` : ''}\n\nBring your branch up to date with it, resolve the conflicts, and call deliver again.`,
+} as const
+
+export function superviseRail(facts: RailFacts): RailAction {
+  const building = facts.state === 'building', delivered = facts.state === 'delivered'
+  if (facts.mode !== 'alone' || !(building || delivered)) return { kind: 'none' }
+  const budget = budgetUsed(facts)
+  if (facts.turnLive) {
+    // A turn is running: only the limits speak. The rest waits until it ends.
+    if (budget.over) return { kind: 'stop', rule: 'budget', reason: budget.over, interrupt: true }
+    if (budget.fraction >= BUDGET_WARNING_AT && !facts.told.budget) return { kind: 'tell', about: 'budget', text: RAIL_TEXTS.budget }
+    return { kind: 'none' }
+  }
+  if (facts.held !== 'no') return { kind: 'wait', why: facts.held }
+  if (!facts.started) return facts.queued ? { kind: 'wait', why: 'queue' } : { kind: 'tell', about: 'start', text: RAIL_TEXTS.start }
+  if (facts.harnessFailures > facts.rules.specrailsFailure.retries) return { kind: 'stop', rule: 'specrailsFailure', reason: `Specrails itself failed ${facts.harnessFailures} times in a row.`, interrupt: false }
+  if (budget.over) return { kind: 'stop', rule: 'budget', reason: budget.over, interrupt: false }
+  if (delivered) {
+    const ci = facts.ci
+    if (!ci || ci.state === 'none' || ci.state === 'passing') return { kind: 'finish' }
+    if (ci.state === 'pending' || ci.wokenForThis) return { kind: 'wait', why: 'ci' }
+    return ci.state === 'conflict' ? { kind: 'tell', about: 'conflict', text: RAIL_TEXTS.conflict(ci.detail ?? '') } : { kind: 'tell', about: 'ci', text: RAIL_TEXTS.ci(ci.detail ?? '') }
+  }
+  const stuck = facts.rules.noProgress
+  if (stuck) {
+    const repeats = Math.max(facts.sameFailure, facts.idleTurns)
+    if (repeats >= stuck.stopAt) return { kind: 'stop', rule: 'noProgress', interrupt: false, reason: facts.sameFailure >= stuck.stopAt ? `The same verification failed ${facts.sameFailure} times on content that did not change.` : `${facts.idleTurns} turns in a row ended without anything changing.` }
+    if (repeats >= stuck.warnAt && !facts.told.noProgress) return { kind: 'tell', about: 'noProgress', text: RAIL_TEXTS.noProgress }
+  }
+  return { kind: 'tell', about: 'continue', text: RAIL_TEXTS.continue }
+}
