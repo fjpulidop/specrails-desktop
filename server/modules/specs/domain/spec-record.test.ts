@@ -90,8 +90,8 @@ describe('an Intent', () => {
     expect(refusal({ openQuestions: [{ ask: 'What?' }] })).toBe('An open question is sent as a sentence, or as { question, answer?, delegated? }.')
     expect(refusal({ openQuestions: [42] })).toBe('An open question is sent as a sentence, or as { question, answer?, delegated? }.')
     expect(refusal({ openQuestions: { question: 'Not a list' } })).toBe('The open questions must be a list. An open question is sent as a sentence, or as { question, answer?, delegated? }.')
-    expect(refusal({ criteria: [{ wording: 'A button.' }] })).toBe('A criterion is sent as a sentence, or as { id?, text, kind?: checkable | judgement }.')
-    expect(refusal({ criteria: { text: 'Not a list' } })).toBe('The criteria must be a list. A criterion is sent as a sentence, or as { id?, text, kind?: checkable | judgement }.')
+    expect(refusal({ criteria: [{ wording: 'A button.' }] })).toBe('A criterion is sent as a sentence, or as { id?, text, kind?: checkable | judgement, answers?: [reader\'s mark ids it answers] }.')
+    expect(refusal({ criteria: { text: 'Not a list' } })).toBe('The criteria must be a list. A criterion is sent as a sentence, or as { id?, text, kind?: checkable | judgement, answers?: [reader\'s mark ids it answers] }.')
     expect(refusal({ constraints: 7 })).toBe('The constraints must be a list of lines')
   })
 
@@ -113,6 +113,24 @@ describe('an Intent', () => {
     const dismissed = dismissMark(applyReaderPass(reworded, [], hash, T1), 'M2', T1)
     expect(saveSpec(dismissed, T1)).toMatchObject({ state: 'saved', savedAt: T1 })
     expect(dismissed.marks[1]).toMatchObject({ state: 'dismissed', dismissedAt: T1 })
+  })
+
+  it('settles a mark with the criterion the agent adds or rewords for it, which still waits for the person', () => {
+    const accepted = acceptCriteria(intent(), undefined, T0)
+    const marked = applyReaderPass(accepted, [{ about: 'coverage', text: 'Nothing says what happens with an empty list.' }, { about: 'question', text: 'Which key stores the best time?' }, { about: 'criterion', criterionId: 'C3', text: '"tidy" cannot be observed.' }], hash, T0)
+    const kept = marked.criteria.map(criterion => ({ id: criterion.id, text: criterion.text }))
+    // A new criterion answers the coverage mark: the mark is settled, the wording is the agent's and waits.
+    const added = proposeIntent(marked, { criteria: [...kept, { text: 'An empty list shows "Nothing yet".', answers: ['M1'] }] }, 'agent', T1)
+    expect(added.marks.map(mark => [mark.id, mark.state, mark.answeredBy])).toEqual([['M1', 'resolved', 'C4'], ['M2', 'open', undefined], ['M3', 'open', undefined]])
+    expect(added.criteria.find(criterion => criterion.id === 'C4')).toMatchObject({ accepted: false, proposedBy: 'agent' })
+    // One reworded criterion answers a mark of another kind too, as one item.
+    const reworded = changeIntentItem(added, { criterion: 'C2', text: 'The best time is kept apart from the score records.', answers: 'M2' }, 'agent', T1)
+    expect(reworded.marks.find(mark => mark.id === 'M2')).toMatchObject({ state: 'resolved', answeredBy: 'C2' })
+    // A criterion this change leaves as it was answers nothing: the person judges and dismisses.
+    expect(code(() => proposeIntent(reworded, { criteria: reworded.criteria.map(criterion => criterion.id === 'C1' ? { id: 'C1', text: criterion.text, answers: ['M3'] } : { id: criterion.id, text: criterion.text }) }, 'agent', T1))).toBe('invalid-state')
+    expect(code(() => changeIntentItem(reworded, { text: 'Anything else.', answers: ['M9'] }, 'agent', T1))).toBe('unknown-mark')
+    // Nothing else moves: the reworded criterion's own marks resolve as before.
+    expect(reworded.marks.find(mark => mark.id === 'M3')!.state).toBe('open')
   })
 
   it('cannot be saved without having been read, nor built before it is saved', () => {

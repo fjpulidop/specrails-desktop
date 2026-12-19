@@ -42,6 +42,8 @@ export interface ReaderMark {
   state: 'open' | 'dismissed' | 'resolved'
   at: string
   dismissedAt?: string
+  /** The criterion added or reworded to answer it, when that is what resolved it. */
+  answeredBy?: string
 }
 
 export interface SpecDecision { id: string; text: string; reason: string; at: string; by: SpecActor; criteria?: string[]; /** A repair outside what the Spec asked for, done because it stood in the way of the delivery. */ outsideSpec?: boolean }
@@ -206,7 +208,7 @@ export interface IntentInput {
   problem?: string
   outcome?: string
   /** The whole list as it should stand. An entry with an `id` keeps that criterion; one without is new. */
-  criteria?: Array<{ id?: string; text: string; kind?: CriterionKind }>
+  criteria?: Array<{ id?: string; text: string; kind?: CriterionKind; /** Reader's marks this new or reworded criterion answers. */ answers?: string[] }>
   constraints?: string[]
   outOfScope?: string[]
   repositoryIds?: string[]
@@ -217,7 +219,7 @@ export interface IntentInput {
 // never has to fight the form: a criterion or an open question is read as a sentence or
 // as an object that carries it, and a refusal for the form says how to send it.
 const QUESTION_FORM = 'An open question is sent as a sentence, or as { question, answer?, delegated? }.'
-const CRITERION_FORM = 'A criterion is sent as a sentence, or as { id?, text, kind?: checkable | judgement }.'
+const CRITERION_FORM = 'A criterion is sent as a sentence, or as { id?, text, kind?: checkable | judgement, answers?: [reader\'s mark ids it answers] }.'
 const fields = (value: unknown): Record<string, unknown> | null => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null
 function readQuestion(written: unknown): SpecQuestion {
   if (typeof written === 'string') return { question: clean(written, SPEC_LIMITS.line, 'An open question') }
@@ -228,11 +230,25 @@ function readQuestion(written: unknown): SpecQuestion {
   const answer = item.answer === undefined || item.answer === null ? '' : clean(item.answer, SPEC_LIMITS.text, 'An answer')
   return { question, ...(answer ? { answer } : {}), ...(item.delegated === true && !answer ? { delegated: true } : {}) }
 }
-function readCriterion(written: unknown): { id?: string; text: string; kind?: unknown } {
+function readCriterion(written: unknown): { id?: string; text: string; kind?: unknown; answers?: string[] } {
   if (typeof written === 'string') return { text: written }
   const item = fields(written)
   if (!item || typeof item.text !== 'string') refuse('missing-field', CRITERION_FORM)
-  return { ...(typeof item.id === 'string' && item.id ? { id: item.id } : {}), text: item.text, kind: item.kind }
+  const answers = item.answers === undefined ? undefined : (Array.isArray(item.answers) ? item.answers : [item.answers]).filter((id): id is string => typeof id === 'string' && Boolean(id.trim())).map(id => id.trim())
+  return { ...(typeof item.id === 'string' && item.id ? { id: item.id } : {}), text: item.text, kind: item.kind, ...(answers?.length ? { answers } : {}) }
+}
+
+/**
+ * Settles the reader's marks a criterion answers. Only a criterion this change adds or rewords
+ * answers one: its wording waits for the person, so a mark never goes without them seeing the
+ * criterion it went into. An unchanged criterion that already covers a mark is the person's to
+ * judge: they dismiss the mark.
+ */
+function answerMarks(marks: ReaderMark[], answers: readonly string[] | undefined, criterionId: string, written: boolean): ReaderMark[] {
+  if (!answers?.length) return marks
+  for (const id of answers) if (!marks.some(mark => mark.id === id)) refuse('unknown-mark', `There is no mark ${id}`)
+  if (!written) refuse('invalid-state', `${criterionId} is not changed here, so it answers no mark: add or reword a criterion for ${answers.join(', ')}, or leave the mark to the person, who can dismiss it.`)
+  return marks.map(mark => answers.includes(mark.id) && mark.state === 'open' ? { ...mark, state: 'resolved' as const, answeredBy: criterionId } : mark)
 }
 
 /**
@@ -277,11 +293,13 @@ export function proposeIntent(record: SpecRecord, input: IntentInput, by: SpecAc
         const changed = existing.text !== text || (entry.kind !== undefined && existing.kind !== kind)
         criteria.push(changed ? { ...existing, text, kind: entry.kind === undefined ? existing.kind : kind, accepted: by === 'person', proposedBy: by } : existing)
         if (existing.text !== text) marks = marks.map(mark => mark.criterionId === existing.id && mark.state === 'open' ? { ...mark, state: 'resolved' as const } : mark)
+        marks = answerMarks(marks, entry.answers, existing.id, existing.text !== text)
         continue
       }
       const issued = nextId(next, 'C')
       next = { ...next, counters: issued.counters }
       criteria.push({ id: issued.id, text, kind, accepted: by === 'person', proposedBy: by })
+      marks = answerMarks(marks, entry.answers, issued.id, true)
     }
     // A criterion left out of the list is dropped while this is still an Intent; its id is not reused.
     const kept = new Set(criteria.map(criterion => criterion.id))
@@ -291,7 +309,7 @@ export function proposeIntent(record: SpecRecord, input: IntentInput, by: SpecAc
   return touch(next, now, {})
 }
 
-const ITEM_FORM = 'One part of an Intent is sent as { criterion: "C1", text?, kind? } or { criterion: "C1", remove: true } to change or drop a criterion, { text, kind? } to add one, or { question: <its position, from 0>, answer } or { question, delegated: true } to settle an open question.'
+const ITEM_FORM = 'One part of an Intent is sent as { criterion: "C1", text?, kind?, answers? } or { criterion: "C1", remove: true } to change or drop a criterion, { text, kind?, answers? } to add one (answers: the reader\'s marks it answers), or { question: <its position, from 0>, answer } or { question, delegated: true } to settle an open question.'
 /**
  * Changes one part of an Intent and leaves every other part exactly as it is written.
  * For a caller that holds only a rendering of the rest (a phone reads the texts with the
@@ -315,10 +333,10 @@ export function changeIntentItem(record: SpecRecord, change: unknown, by: SpecAc
     if (item.remove === true) return proposeIntent(record, { criteria: kept.filter(criterion => criterion.id !== id) }, by, now)
     if (item.text === undefined && item.kind === undefined) refuse('missing-field', ITEM_FORM)
     const kind = item.kind === 'judgement' || item.kind === 'checkable' ? item.kind : undefined
-    return proposeIntent(record, { criteria: kept.map(criterion => criterion.id !== id ? criterion : { id, text: typeof item.text === 'string' ? item.text : criterion.text, ...(kind ? { kind } : {}) }) }, by, now)
+    return proposeIntent(record, { criteria: kept.map(criterion => criterion.id !== id ? criterion : { id, text: typeof item.text === 'string' ? item.text : criterion.text, ...(kind ? { kind } : {}), ...(item.answers !== undefined ? { answers: item.answers as string[] } : {}) }) }, by, now)
   }
   if (typeof item.text === 'string' && item.text.trim()) {
-    return proposeIntent(record, { criteria: [...kept, { text: item.text, ...(item.kind === 'judgement' ? { kind: 'judgement' as const } : {}) }] }, by, now)
+    return proposeIntent(record, { criteria: [...kept, { text: item.text, ...(item.kind === 'judgement' ? { kind: 'judgement' as const } : {}), ...(item.answers !== undefined ? { answers: item.answers as string[] } : {}) }] }, by, now)
   }
   refuse('missing-field', ITEM_FORM)
 }
