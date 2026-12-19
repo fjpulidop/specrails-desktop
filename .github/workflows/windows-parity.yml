@@ -11,6 +11,8 @@ on:
     branches: [staging, main]
   merge_group:
     types: [checks_requested]
+  # A branch about to reach staging (a new Core, a release) can be checked on Windows first.
+  workflow_dispatch:
 
 permissions:
   contents: read
