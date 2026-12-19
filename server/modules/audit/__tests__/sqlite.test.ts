@@ -101,17 +101,19 @@ describe('HTTP export', () => {
     return server
   }
 
-  it('exports one run as JSONL and CSV with attachment headers', async () => {
+  it('exports the project as JSONL and CSV with attachment headers', async () => {
     const instance = db()
-    createSqliteAgentActionStore(instance).insertMany([row(), row({ kind: 'exec', target: 'npm run "build", now', ts: '2026-10-20T10:00:05.000Z' }), row({ runId: 'other', jobId: 'other' })])
-    const jsonl = await request(app(instance)).get('/api/projects/p1/jobs/run-1/audit')
+    createSqliteAgentActionStore(instance).insertMany([row(), row({ kind: 'exec', target: 'npm run "build", now', ts: '2026-10-20T10:00:05.000Z' })])
+    const jsonl = await request(app(instance)).get('/api/projects/p1/agent-actions')
     expect(jsonl.status).toBe(200)
     expect(jsonl.headers['content-type']).toContain('application/x-ndjson')
-    expect(jsonl.headers['content-disposition']).toBe('attachment; filename="agent-actions-run-1.jsonl"')
+    expect(jsonl.headers['content-disposition']).toBe('attachment; filename="agent-actions.jsonl"')
+    expect(jsonl.headers['x-agent-actions-rows']).toBe('2')
     expect(jsonl.text.trim().split('\n').map(line => JSON.parse(line).target)).toEqual(['src/a.ts', 'npm run "build", now'])
 
-    const csv = await request(app(instance)).get('/api/projects/p1/jobs/run-1/audit?format=csv')
+    const csv = await request(app(instance)).get('/api/projects/p1/agent-actions?format=csv')
     expect(csv.headers['content-type']).toContain('text/csv')
+    expect(csv.headers['content-disposition']).toBe('attachment; filename="agent-actions.csv"')
     expect(csv.text.trim().split('\n')).toEqual([
       'id,ts,run_id,job_id,role,kind,target,hash,source',
       '1,2026-10-20T10:00:00.000Z,run-1,run-1,developer,read,src/a.ts,,claude-stream',
@@ -128,6 +130,5 @@ describe('HTTP export', () => {
     expect((await request(app(instance)).get('/api/projects/p1/agent-actions?format=xml')).status).toBe(400)
     expect((await request(app(instance)).get('/api/projects/p1/agent-actions?from=yesterday')).status).toBe(400)
     expect((await request(app(instance)).get('/api/projects/p1/agent-actions?from=2026-10-02T00:00:00Z&to=2026-10-01T00:00:00Z')).status).toBe(400)
-    expect((await request(app(instance)).get('/api/projects/p1/jobs/x/audit?format=pdf')).status).toBe(400)
   })
 })

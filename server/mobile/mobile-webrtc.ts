@@ -14,7 +14,7 @@ function toPlatform(p: string): MobilePlatform {
   return p === 'android' ? 'android' : p === 'ios' ? 'ios' : 'web'
 }
 
-export interface RegisterDeviceDeps {
+interface RegisterDeviceDeps {
   db: DbInstance
   currentFingerprint: () => string
   desktopName: () => string
@@ -86,7 +86,7 @@ export interface FetchLike {
   }>
 }
 
-export interface RpcDispatchDeps {
+interface RpcDispatchDeps {
   /** Base URL of the local authenticated `/v1` gateway, e.g. `https://127.0.0.1:4202`. */
   gatewayBase: string
   /** Loopback fetch (the default ignores the gateway's self-signed cert). */

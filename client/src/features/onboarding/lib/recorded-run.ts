@@ -6,7 +6,7 @@ import { TOUR_LOG_LINE_INTERVAL_MS, type TourLogLine } from '../../../demo-mode/
  * and pacing; the text is looked up in the `onboarding` namespace by `key`.
  * Nothing here runs or bills anything, and the UI says so.
  */
-export interface RecordedLine extends Omit<TourLogLine, 'text'> {
+interface RecordedLine extends Omit<TourLogLine, 'text' | 'proven'> {
   key: string
 }
 
@@ -24,8 +24,8 @@ export const RECORDED_LINES: readonly RecordedLine[] = [
 
 export const RECORDED_LINE_INTERVAL_MS = TOUR_LOG_LINE_INTERVAL_MS
 
-/** What the recorded run's Review packet shows (numbers are part of the recording). */
-export const RECORDED_PACKET = {
+/** The pull request the recorded run ends at (numbers are part of the recording). */
+export const RECORDED_DELIVERY = {
   files: [
     { path: 'game.js', added: 14, removed: 2 },
     { path: 'logic.js', added: 4, removed: 0 },
@@ -33,5 +33,4 @@ export const RECORDED_PACKET = {
     { path: 'index.html', added: 1, removed: 0 },
   ],
   tests: 5,
-  confidence: 91,
 } as const

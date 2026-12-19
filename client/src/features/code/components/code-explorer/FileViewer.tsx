@@ -312,7 +312,7 @@ function FileViewerInner({ relPath, initialLine, initialJobId, compact = false, 
     registerHandler(id, (raw) => {
       const msg = raw as { type?: string; repositoryId?: string; projectId?: string; path?: string; reason?: string }
       if (msg.projectId !== activeProjectIdRef.current || !matchesCodeRepository(msg.repositoryId, repositoryScope)) return
-      if ((msg.type === 'file.summary_updated' || msg.type === 'file.provenance_updated' || msg.type === 'file.content_updated') && msg.path === relPathRef.current) {
+      if ((msg.type === 'file.summary_updated' || msg.type === 'file.content_updated') && msg.path === relPathRef.current) {
         if (msg.type === 'file.summary_updated') setRegenerating(false)
         fetchFile()
       } else if (msg.type === 'file.summary_failed' && msg.path === relPathRef.current) {
@@ -504,7 +504,7 @@ function FileViewerInner({ relPath, initialLine, initialJobId, compact = false, 
         <button className="ml-2 underline" onClick={() => { void fetchFile() }}>{t('reader.retry', { defaultValue: 'Retry' })}</button>
       </div>}
       <div className="min-h-0 flex-1 overflow-hidden">
-        {viewMode === 'recorded' && recordedJobId ? <div className="h-full overflow-auto p-3"><RecordedDiff path={relPath} jobId={recordedJobId} /></div> : missing ? (
+        {viewMode === 'recorded' && recordedJobId ? <div className="h-full overflow-auto p-3"><RecordedDiff path={relPath} runId={recordedJobId} /></div> : missing ? (
           <div className="h-full flex items-center justify-center text-sm text-muted-foreground" data-testid="file-missing">
             {t('viewer.missingFile')}
           </div>
@@ -704,7 +704,7 @@ function ProvenanceTimeline({
               </div>
               {openDiffKey === diffKey && (
                 <div className="px-2 pb-2">
-                  {row.jobId && <RecordedDiff path={row.path} jobId={row.jobId} />}
+                  {row.jobId && <RecordedDiff path={row.path} runId={row.jobId} />}
                 </div>
               )}
             </div>

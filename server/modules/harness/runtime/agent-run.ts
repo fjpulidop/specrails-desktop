@@ -17,7 +17,7 @@ export interface AgentSessionHost {
   untrack(scope: string, sessionId: string): void
 }
 
-export interface AgentRunRequest {
+interface AgentRunRequest {
   /** The host scope (a project's, or the global one). */
   scope: string
   sessionId: string
@@ -35,9 +35,9 @@ export interface AgentRunRequest {
   /** Everything the session does, as it happens: for whoever shows or meters it. */
   onOps?: (ops: ProjectionOp[]) => void
 }
-export interface AgentRunResult { status: string; text: string; error: string | null; usage: Usage }
+interface AgentRunResult { status: string; text: string; error: string | null; usage: Usage }
 
-export const AGENT_RUN_TIMEOUT_MS = 20 * 60_000
+const AGENT_RUN_TIMEOUT_MS = 20 * 60_000
 
 /**
  * The boundary of an agent that only looks. A driver whose tools can be filtered

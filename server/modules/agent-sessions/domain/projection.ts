@@ -111,7 +111,7 @@ export function restorableProjection(snapshot: unknown, sessionId: string, maxSe
   return state
 }
 
-export interface ReduceOptions {
+interface ReduceOptions {
   /**
    * The caller owns `state` and keeps only the result: sub-agent updates are
    * written into its `subagents` map instead of copying the whole map (a long
@@ -122,7 +122,7 @@ export interface ReduceOptions {
   inPlace?: boolean
 }
 
-export type ReduceResult =
+type ReduceResult =
   /** `revert`: with `inPlace`, undo the writes into the previous state's sub-agent map. */
   | { status: 'applied'; state: ProjectionState; ops: ProjectionOp[]; revert?: () => void }
   | { status: 'duplicate'; state: ProjectionState; ops: [] }
@@ -284,9 +284,4 @@ export function reduceEnvelope(state: ProjectionState, envelope: SessionEventEnv
       break
   }
   return undo?.length ? { status: 'applied', state: next, ops, revert: () => { for (const step of undo.reverse()) step() } } : { status: 'applied', state: next, ops }
-}
-
-/** Number of sub-agents the provider is still running. */
-export function liveSubagentCount(state: ProjectionState): number {
-  return Object.values(state.subagents).filter((node) => node.phase === 'running').length
 }

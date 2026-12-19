@@ -16,6 +16,7 @@
     "delivering": "Liefert",
     "paused-quota": "Pausiert: Nutzungslimit",
     "paused-network": "Pausiert: keine Verbindung",
+    "paused-limit": "Pausiert: Ausgabenlimit",
     "watching-ci": "Beobachtet die Checks",
     "delivered": "Geliefert",
     "stopped": "Gestoppt"
@@ -296,6 +297,7 @@
     "ended-failure": "Specrails selbst hat nach der Lieferung immer wieder versagt: Rail beendet, die Lieferung bleibt bestehen.",
     "waiting-quota": "Wartet darauf, dass das Nutzungslimit des Anbieters zurückgesetzt wird.",
     "waiting-network": "Wartet darauf, dass die Verbindung zurückkommt.",
+    "waiting-limit": "Wartet darauf, dass ein Ausgabenlimit zurückgesetzt oder erhöht wird.",
     "waiting-ci": "Wartet auf die Checks des Pull Requests.",
     "waiting-queue": "Wartet auf einen Platz: Andere Rails arbeiten."
   },
@@ -397,7 +399,8 @@
     "empty": {
       "title": "Noch keine Rails",
       "description": "Eine gespeicherte Spec, die auf einem Rail gestartet wurde, erscheint hier, während der Agent sie allein baut, mit der bisherigen Arbeitszeit und den Ausgaben."
-    }
+    },
+    "limitSpent": "Die Rails warten: {{detail}}"
   },
   "board": {
     "stoppedBy": "Gestoppt: {{rule}}",
@@ -410,8 +413,22 @@
   },
   "errors": {
     "refused": "Das ließ sich nicht ausführen",
+    "limitSpent": "Ein Ausgabenlimit ist aufgebraucht",
     "specrailsFailed": "Specrails selbst hat versagt. Es lag an nichts, was du getan hast.",
-    "unreachable": "Die Spec konnte nicht gelesen werden"
+    "unreachable": "Die Spec konnte nicht gelesen werden",
+    "readerMarks_one": "Nicht gespeichert: Der neue Leser hat {{count}} Markierung hinterlassen. Übernimm den Vorschlag, markiere sie als passend oder ändere den Intent.",
+    "readerMarks_other": "Nicht gespeichert: Der neue Leser hat {{count}} Markierungen hinterlassen. Übernimm die Vorschläge, markiere sie als passend oder ändere den Intent.",
+    "openLimit": "Limit ändern",
+    "limitSpentDetail": "{{name}}: {{spent}} ausgegeben. Erhöhe oder entferne es, oder warte bis {{when}}.",
+    "limitSpentDetailNoReset": "{{name}}: {{spent}} ausgegeben. Erhöhe oder entferne es, oder warte, bis es zurückgesetzt wird.",
+    "limitName": {
+      "project_day": "Tageslimit des Projekts ({{amount}})",
+      "project_week": "Wochenlimit des Projekts ({{amount}})",
+      "project_month": "Monatslimit des Projekts ({{amount}})",
+      "app_day": "App-weites Tageslimit ({{amount}})",
+      "app_week": "App-weites Wochenlimit ({{amount}})",
+      "app_month": "App-weites Monatslimit ({{amount}})"
+    }
   },
   "chain": {
     "label": "Kette",
@@ -472,7 +489,7 @@
       "existing": "Kette",
       "newChain": "Neue Kette",
       "name": "Name der Kette",
-      "namePlaceholder": "Meilenstein 1",
+      "namePlaceholder": "Kette 1",
       "confirm": "Hinzufügen"
     },
     "takeOutAction": "Aus ihrer Kette nehmen",
@@ -483,10 +500,6 @@
       "unsaved_one": "{{count}} noch nicht gespeichert",
       "unsaved_other": "{{count}} noch nicht gespeichert",
       "ready": "Startbereit"
-    },
-    "notify": {
-      "held": "Eine Kette wurde angehalten",
-      "done": "Eine Kette ist fertig"
     }
   }
 }

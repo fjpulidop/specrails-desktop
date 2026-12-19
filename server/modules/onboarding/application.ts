@@ -14,7 +14,7 @@ export interface SampleDeps {
   now?: () => Date
 }
 
-export interface CreateSampleInput {
+interface CreateSampleInput {
   sampleId: string
   locale: SampleLocale
   /** Exact target folder (must be new and inside the home directory). */
@@ -23,7 +23,7 @@ export interface CreateSampleInput {
   parentDir?: string
 }
 
-export interface CreateSampleResult {
+interface CreateSampleResult {
   project: SampleProjectRef
   record: SampleRecord
   /** True when the sample already existed and nothing was written. */
@@ -61,7 +61,7 @@ function insideHome(deps: SampleDeps, candidate: string): string {
 
 /**
  * Copy the sample into a new folder, make it a git repository with one commit,
- * install its specs and register it as a project. Idempotent: a second call
+ * register it as a project and install its specs in that project's spec store. Idempotent: a second call
  * returns the existing sample untouched. Every failure after the folder exists
  * removes what this call created.
  */
@@ -95,10 +95,11 @@ export async function createSample(deps: SampleDeps, input: CreateSampleInput): 
     try { await deps.git.initWithCommit(target, sample.commitMessage) } catch (err) {
       throw new SampleError('git_failed', `git could not create the sample repository: ${(err as Error).message}`, 500)
     }
-    const specIds = deps.specs.install(target, sample, input.locale)
     try { registered = deps.projects.register({ path: target, name: sample.name }) } catch (err) {
       throw new SampleError('register_failed', `Could not register the sample project: ${(err as Error).message}`, 500)
     }
+    // After registration, so the specs land in the store the project reads (outside the repository).
+    const specIds = deps.specs.install(registered, sample, input.locale)
     const record: SampleRecord = {
       sampleId: sample.id,
       projectId: registered.id,
@@ -114,7 +115,7 @@ export async function createSample(deps: SampleDeps, input: CreateSampleInput): 
   }
 }
 
-export interface RemoveSampleResult {
+interface RemoveSampleResult {
   removedProject: boolean
   deletedFolder: boolean
 }

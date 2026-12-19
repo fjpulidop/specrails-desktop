@@ -10,7 +10,7 @@
  */
 export const SPEC_TITLE_MAX_CHARS = 300
 
-export type SpecTitleResult = { ok: true; title: string } | { ok: false; error: string }
+type SpecTitleResult = { ok: true; title: string } | { ok: false; error: string }
 
 export function normalizeSpecTitle(raw: unknown, emptyError = 'title is required'): SpecTitleResult {
   if (typeof raw !== 'string') return { ok: false, error: emptyError }

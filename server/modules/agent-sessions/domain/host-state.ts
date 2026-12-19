@@ -28,7 +28,7 @@ export interface HostState {
 
 export const INITIAL_HOST_STATE: HostState = Object.freeze({ status: 'absent', failures: [] })
 
-export type HostDecision =
+type HostDecision =
   | { action: 'start' }
   | { action: 'restart'; delayMs: number }
   | { action: 'degrade'; reason: string }

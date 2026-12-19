@@ -18,7 +18,7 @@ import { changesBetween, measureChange } from './change-measure'
 import { HarnessFailure } from './harness-failure'
 import { checkoutExclusions, readSpecWorkspace, readStoredVerification } from './spec-workspace'
 
-export const DIFF_FILE_LIMIT = 2 * 1024 * 1024
+const DIFF_FILE_LIMIT = 2 * 1024 * 1024
 
 export interface ReviewerChoice { driver: string; model: string; effort?: string }
 export interface ReviewDeps {
@@ -26,12 +26,11 @@ export interface ReviewDeps {
   /** The session host scope of the project. */
   scope: string
   reviewer: ReviewerChoice
-  signal?: AbortSignal
   onOps?: (ops: ProjectionOp[]) => void
   /** Injectable for tests: the diff of a checkout against a commit, as text. */
   diff?: (repoPath: string, baseSha: string, tree: string) => string
 }
-export interface ReviewOutcome { change: SpecChange; round: ReviewRound; /** New findings of a check round that were left out: not about what changed. */ dropped: number; usage?: unknown }
+interface ReviewOutcome { change: SpecChange; round: ReviewRound; /** New findings of a check round that were left out: not about what changed. */ dropped: number; usage?: unknown }
 
 interface RoundFile { round: number; trees: Record<string, string> }
 const roundsDir = (env: BuildEnv, id: number): string => path.join(specRecordDir(env.projectHome, id), 'reviews')
@@ -76,7 +75,7 @@ export async function reviewSpec(env: BuildEnv, id: number, deps: ReviewDeps, op
   const stored = readStoredVerification(env.projectHome, id)
   const material: ReviewMaterial = { record, rules: specRules(env, record).rules, kind: next, repositories, touchedTests, ...(stored.last ? { verification: stored.last } : {}),
     ...(next === 'check' ? { openFindings: openFindings(record), changedSinceLastReview: [...new Set(changedSince)] } : {}) }
-  const candidateHash = await env.verification.identify(coreWorkspace(env, id, workspace, directory), deps.signal ? { signal: deps.signal } : {})
+  const candidateHash = await env.verification.identify(coreWorkspace(env, id, workspace, directory))
   const client = await deps.host.acquire(deps.scope).catch(error => { throw new HarnessFailure(`The agent session host is not available: ${error instanceof Error ? error.message : String(error)}`, error) })
   const driver = (client.initialize?.drivers ?? []).find((item: DriverDescriptor) => item.id === deps.reviewer.driver)
   let failure: unknown
@@ -85,7 +84,7 @@ export async function reviewSpec(env: BuildEnv, id: number, deps: ReviewDeps, op
     try {
       const answer = await runAgentOnce(deps.host, { scope: deps.scope, sessionId: `review:${id}:${round}${attempt > 1 ? `:${attempt}` : ''}`, driver: deps.reviewer.driver, model: deps.reviewer.model, ...(deps.reviewer.effort ? { effort: deps.reviewer.effort } : {}),
         cwd: workspace.repositories[0]!.path, systemPrompt: reviewSystemPrompt(next), prompt: reviewUserPrompt(material), policy: readOnlyPolicy(driver), metadata: { surface: 'review', specId: id, round },
-        ...(deps.signal ? { signal: deps.signal } : {}), ...(deps.onOps ? { onOps: deps.onOps } : {}) })
+        ...(deps.onOps ? { onOps: deps.onOps } : {}) })
       const parsed = parseReview(answer.text, material)
       try {
         env.noteModelCall?.({ kind: 'reviewer', specId: id, ...(record.conversationId ? { conversationId: record.conversationId } : {}), provider: deps.reviewer.driver, model: answer.usage.model ?? deps.reviewer.model, startedAt: startedAt.toISOString(), durationMs: Date.now() - startedAt.getTime(),
@@ -96,7 +95,7 @@ export async function reviewSpec(env: BuildEnv, id: number, deps: ReviewDeps, op
       fs.writeFileSync(path.join(directory, 'round.json'), JSON.stringify({ round, trees } satisfies RoundFile, null, 2) + '\n', { mode: 0o600 })
       return { change, round: change.value!, dropped: parsed.dropped, usage: answer.usage }
     } catch (error) {
-      if (deps.signal?.aborted || error instanceof SpecRecordError) throw error
+      if (error instanceof SpecRecordError) throw error
       failure = error
     }
   }

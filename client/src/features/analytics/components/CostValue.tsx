@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { cn } from '../../../lib/utils'
 import { formatUsd } from '../lib/format'
 
-export interface CostValueProps {
+interface CostValueProps {
   usd: number | null | undefined
   /** The amount is a pricing-table estimate, not a provider-billed cost. */
   estimated?: boolean

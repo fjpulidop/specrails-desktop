@@ -60,7 +60,7 @@ describe('CoreUpdateSection', () => {
     expect(await screen.findByText(/no stable release yet/)).toBeTruthy()
   })
 
-  it('distinguishes the active framework, selected runtime and older bundled version', async () => {
+  it('distinguishes the active Core, selected runtime and older bundled version', async () => {
     routeFetch({ '/core-update/status': { ok: true, body: STATUS({ currentVersion: '5.0.0', runtimeVersion: '5.0.1', runtimeSource: 'global', bundledVersion: '4.12.0' }) } })
     render(<CoreUpdateSection />)
     expect(await screen.findByText('5.0.0')).toBeTruthy()
@@ -76,7 +76,7 @@ describe('CoreUpdateSection', () => {
       .mockResolvedValue({ ok: true, json: async () => STATUS({ currentVersion: '5.0.0' }) }) as never
     render(<CoreUpdateSection />)
     await waitFor(() => expect(wsHandler).toBeTypeOf('function'))
-    act(() => wsHandler?.({ type: 'framework.updated', version: '5.0.0' }))
+    act(() => wsHandler?.({ type: 'core_update.progress', phase: 'done', version: '5.0.0' }))
     await screen.findByText('5.0.0')
     await act(async () => finishOld({ ok: true, json: async () => STATUS() }))
     expect(screen.queryByText('4.8.0')).toBeNull()

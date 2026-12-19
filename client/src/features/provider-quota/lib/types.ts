@@ -1,7 +1,7 @@
 /** Server `ProviderQuotaView` (server/modules/provider-quota/domain.ts). */
 export type QuotaLevel = 'unknown' | 'ok' | 'warning' | 'critical' | 'rejected'
 
-export interface QuotaWindow {
+interface QuotaWindow {
   id: string
   usedPercent: number | null
   resetsAt: string | null
@@ -45,11 +45,6 @@ export function parseProviderQuotas(raw: unknown): ProviderQuota[] {
       windowId: typeof row.windowId === 'string' ? row.windowId : null, rejectedUntil: row.rejectedUntil as string | null,
       rejectedIndefinitely: row.rejectedIndefinitely === true, windows, observedAt: row.observedAt as string | null }]
   })
-}
-
-/** A level that deserves a warning before launching more work. */
-export function quotaNeedsWarning(level: QuotaLevel): boolean {
-  return level === 'warning' || level === 'critical' || level === 'rejected'
 }
 
 /** Engines billed against the same account share one quota (server `sharesQuota`). */

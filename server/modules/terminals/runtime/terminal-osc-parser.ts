@@ -17,7 +17,7 @@
  *   - Sequence body length is capped (8 KB) to bound memory under adversarial input.
  */
 
-export type OscMarkKind = 'prompt-start' | 'prompt-end' | 'pre-exec' | 'post-exec' | 'cwd'
+type OscMarkKind = 'prompt-start' | 'prompt-end' | 'pre-exec' | 'post-exec' | 'cwd'
 
 export interface OscMarkEvent {
   kind: OscMarkKind

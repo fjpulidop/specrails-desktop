@@ -14,7 +14,7 @@ import { RefreshCcw } from 'lucide-react'
 import { AgentRunEventLine } from './AgentRunEventLine'
 import { MISSION_MARKDOWN_CLASS } from './AgentMessage'
 
-export interface SessionHandoffRow {
+interface SessionHandoffRow {
   kind: 'session-handoff'
   handoff: string
   reason: string

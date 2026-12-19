@@ -29,8 +29,8 @@ import { PlanPanel } from './spec-chain/PlanPanel'
 import { SpecPanel } from './spec-panel/SpecPanel'
 import { standingLabel, stateLabel, type SpecT } from './spec-panel/spec-words'
 
-export const specRunKey = (specId: number): string => `spec:${specId}`
-export const planRunKey = (chainId: string): string => `chain:${chainId}`
+const specRunKey = (specId: number): string => `spec:${specId}`
+const planRunKey = (chainId: string): string => `chain:${chainId}`
 
 /**
  * The plan of a conversation as ONE entry of the strip: several Intents in order, held

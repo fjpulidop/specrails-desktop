@@ -86,7 +86,7 @@ function withTrash<T>(storePath: string, fn: (trash: TrashFile) => T): T {
   }
 }
 
-export interface SoftDeleteResult {
+interface SoftDeleteResult {
   ticket: Ticket
   orphanedChildren: Ticket[]
   revision: number
@@ -130,7 +130,7 @@ export function softDeleteTicket(storePath: string, ticketId: number, now: Date 
   return { ticket: live, orphanedChildren, revision: store.revision, alreadyTrashed: false }
 }
 
-export interface RestoreResult {
+interface RestoreResult {
   ticket: Ticket
   readoptedChildren: Ticket[]
   revision: number

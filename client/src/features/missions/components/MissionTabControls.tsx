@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { PRIMARY_PANE, useMissionPaneId, useMissionSplitViews } from '../context/MissionSplitViewsContext'
 
 /** A pane's slot in its tab (MissionSplitLayout's tabs render one for the selected tab). */
-export const tabControlsSelector = (paneId: string) => `[data-tab-controls="${CSS.escape(paneId)}"]`
+const tabControlsSelector = (paneId: string) => `[data-tab-controls="${CSS.escape(paneId)}"]`
 
 /**
  * A pane's own controls (split layout, close, ⋮). Where they render is the only

@@ -2,7 +2,7 @@ import * as React from 'react'
 import { LiveDot } from '../live-dot'
 import { runStateLook, type RunState } from './run-state'
 
-export interface RunStateDotProps extends Omit<React.HTMLAttributes<HTMLSpanElement>, 'children' | 'color'> {
+interface RunStateDotProps extends Omit<React.HTMLAttributes<HTMLSpanElement>, 'children' | 'color'> {
   state: RunState
   size?: 'xs' | 'sm' | 'md'
   /** A `working` run with no current activity: lit, not pulsing. */

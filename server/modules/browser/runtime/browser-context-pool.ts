@@ -17,7 +17,7 @@ import { resolveSpecrailsHome } from '../../../util/specrails-home'
 
 const DEFAULT_VIEWPORT = { width: 1280, height: 800 }
 
-export interface SharedBrowserContextPoolOptions {
+interface SharedBrowserContextPoolOptions {
   /** Injectable for tests — defaults to the real Playwright launcher. */
   launcher?: ContextLauncher
   /** Override the global persistent-profile dir (tests). */

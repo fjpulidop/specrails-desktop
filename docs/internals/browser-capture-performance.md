@@ -1,6 +1,6 @@
 # Embedded browser: performance + popup support
 
-The Playwright capture engine backs **Add Spec → From a website** (`BrowserCaptureModal`) and the screencast fallback for in-app browsing. Desktop browsing uses a native webview when available; this document covers the instrumented capture/fallback path, its tuning knobs, and OAuth popup handling. Local smoke timings below describe this pipeline, not a measured comparison with Cursor.
+The Playwright capture engine backs the mission's browser capture (`BrowserCaptureModal`, opened from `AgentBrowserCapture`) and the screencast fallback for in-app browsing. Desktop browsing uses a native webview when available; this document covers the instrumented capture/fallback path, its tuning knobs, and OAuth popup handling.
 
 ## Pipeline map
 
@@ -23,16 +23,16 @@ useBrowserCaptureSession (client)  ───────────────
 - REST (`project-router-terminals.ts`, `/browser/sessions*`): create / navigate / capture / clipboard / element / popup-view / kill.
 - Session create opens one page in the app-wide shared persistent context (global cookies/logins).
 
-## Bottlenecks found (as-was)
+## Bottlenecks that were fixed
 
 1. **`create()` awaited the initial `page.goto(…, waitUntil: 'domcontentloaded')`** — the POST (and the modal spinner) blocked up to 30s on a slow site before the first frame could ever be shown.
 2. **Unthrottled wheel forwarding.** Every trackpad wheel event (60–120 Hz on macOS) crossed WS → manager → Playwright as `mouse.move` **then** `mouse.wheel` — two sequentially-awaited CDP commands per tick, flooding the page's input queue. This was the single biggest scroll-lag source. (`WebViewModal` also forwarded every raw `pointermove`, unthrottled.)
 3. **Client frame path dropped the *newest* frame.** While one decode was in flight, incoming frames were discarded — so under load the canvas kept showing the *older* frame and lagged reality.
 4. **Screencast ack after fan-out.** `Page.screencastFrameAck` was sent after the frame handler ran; Chromium throttles on unacked frames, so ack latency directly limited fps.
 5. **No backpressure handling.** A slow client's WS send-buffer queued unlimited stale frames — latency grew unboundedly instead of frames being dropped.
-6. **Pop-ups were silently ignored.** `window.open` / `target=_blank` / OAuth login windows opened invisible pages — an Okta-style login was impossible.
+6. **Pop-ups were silently ignored.** `window.open` / `target=_blank` / OAuth login windows opened invisible pages — a third-party login was impossible.
 
-## Changes applied
+## How it works now
 
 ### Server
 
@@ -98,7 +98,7 @@ detail missing from an interpolated 1× PNG, alongside diagonal/text comparisons
 Pop-ups now work end-to-end — the design:
 
 - **Adoption.** `PlaywrightPageHandle.onPopup` (Playwright `page.on('popup')`) hands every popup to the manager, which registers it on the session's `popups[]` stack. The popup lives in the **same browser context** natively, so cookies and the `window.opener`/`postMessage` relationship survive — exactly what completes an OAuth popup flow. Popups can themselves open popups (chained IdP windows): latest wins.
-- **Routing split.** *Interactive* traffic (mouse/wheel/keys, clipboard — pasting credentials) targets the **viewed** page (top popup while `popupView`, else root). *Capture-ish* traffic (region capture, breakpoints, hover probe, URL-bar navigation, lastUrl persistence) **always targets the root page** — a popup is never the spec's subject. `resize` fans to root + all popups so coordinate mapping never diverges.
+- **Routing split.** *Interactive* traffic (mouse/wheel/keys, clipboard — pasting credentials) targets the **viewed** page (top popup while `popupView`, else root). *Capture-ish* traffic (region capture, breakpoints, hover probe, URL-bar navigation, lastUrl persistence) **always targets the root page** — a popup is never the subject of a capture. `resize` fans to root + all popups so coordinate mapping never diverges.
 - **Screencast switch.** `applyScreencast` reconciles which page the CDP screencast runs on (`screencastPage`) against the active page on the same serialized per-session op chain; opening/closing/toggling a popup stops the cast on the old page and starts it on the new one (CDP emits a frame immediately on start, so the switch paints at once).
 - **Lifecycle.** Popup `close` (the typical OAuth self-close) auto-returns to the opener — or to the next popup down. Session `kill`/`shutdown` closes all popups. Viewport is inherited at adoption.
 - **Client.** WS `{type:'popup', count, active, url}` broadcasts (re-sent to late attachers, refreshed as the popup walks its redirect chain) drive a slim bar: *"Login window — <origin>"* + back-to-page while active; a *"Show login window"* chip while parked on the root; `+N` hint when stacked. Select mode is disabled (and force-exited) while a popup is viewed. The toggle is `POST /browser/sessions/:id/popup-view {target:'root'|'popup'}`.
@@ -114,7 +114,7 @@ Pop-ups now work end-to-end — the design:
 
 ## Deferred / non-goals
 
-- **Context prewarm on Add-Spec-modal open** — would shave the first-ever Chromium launch (~0.5–1 s); needs a hook outside the browser-capture surface. The shared context already persists across sessions, so only the first open pays it.
+- **Context prewarm when the capture opens** — would shave the first-ever Chromium launch (~0.5–1 s); needs a hook outside the browser-capture surface. The shared context already persists across sessions, so only the first open pays it.
 - **Input round-trip probe** — needs a server echo; the frame probe covers the visible symptom.
 
 ## Verification
@@ -133,13 +133,13 @@ override. These timings exclude WS/client decoding and are not end-to-end input
 latency. Earlier sample timings from the discarded enlarged-surface experiment
 are intentionally omitted: a partly painted frame is not a valid performance
 comparison. Run the smoke for current local diagnostics; no performance threshold
-or Cursor-equivalence claim is asserted.
+is asserted.
 
 Manual QA feel-check list:
 
 1. **Scroll fluidity** — open a long page (e.g. a docs site), trackpad-scroll fast: motion should track your fingers with no rubber-banding or seconds-later catch-up.
 2. **Typing latency** — click a search box, type quickly: characters should appear with terminal-like latency.
-3. **Cold open** — "From a website" on a slow site: the modal should show the page *painting* immediately, not a 10 s spinner.
+3. **Cold open** — open the capture on a slow site: the modal should show the page *painting* immediately, not a 10 s spinner.
 4. **Picker precision** — select mode: hover highlight follows exactly, clicked element == captured element, breadcrumb ↑/↓ unchanged.
-5. **Okta-style OAuth popup** — click a "Sign in with …" button: the login window takes over the canvas with the "Login window — <origin>" bar; complete the login (typing + ⌘V paste land in the popup); on the popup's self-close you're back on the opener **logged in**. "Back to page" / "Show login window" toggles views mid-flow.
+5. **OAuth popup** — click a "Sign in with …" button: the login window takes over the canvas with the "Login window — <origin>" bar; complete the login (typing + ⌘V paste land in the popup); on the popup's self-close you're back on the opener **logged in**. "Back to page" / "Show login window" toggles views mid-flow.
 6. **Perf numbers** — set the debug flag, repeat (1): `fpsDrawn` should sit near `fpsReceived` with `droppedUndrawn` low; during heavy load drops rise while the image stays *current*.

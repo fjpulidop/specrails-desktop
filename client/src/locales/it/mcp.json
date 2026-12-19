@@ -20,13 +20,12 @@
   },
   "tiers": {
     "heading": "Livelli di permesso",
-    "description": "Ogni livello che un client può usare. La lettura è sempre attiva e gli altri sono attivi di default. Disattivane uno per limitare i client.",
     "read": "Lettura",
     "readHelp": "Esplorare progetti, specifiche e analisi. Sempre consentito.",
     "write": "Scrittura",
     "writeHelp": "Creare e modificare spec.",
     "aiSpawn": "Avvio IA",
-    "aiSpawnHelp": "Avviare rail ed esecuzioni con le tue CLI di IA.",
+    "aiSpawnHelp": "Costruire Spec con le tue CLI di IA, dal vivo o su un rail.",
     "destructive": "Distruttivo",
     "destructiveHelp": "Eliminare spec e altri dati del progetto.",
     "updateFailed": "Impossibile aggiornare i permessi"
@@ -52,9 +51,7 @@
   },
   "tray": {
     "open": "Apri",
-    "exit": "Esci",
-    "statusOn": "Server MCP: attivo",
-    "statusOff": "Server MCP: disattivato"
+    "exit": "Esci"
   },
   "external": {
     "heading": "Server MCP esterni",
@@ -73,7 +70,6 @@
       "name": "Nome (es. jira-tools)",
       "command": "Comando (es. npx)",
       "args": "Argomenti (separati da spazi)",
-      "env": "Ambiente (KEY=VALUE per riga)",
       "cancel": "Annulla",
       "save": "Salva",
       "nameLabel": "Nome",
@@ -134,7 +130,7 @@
   },
   "preferences": {
     "threshold": "Chiedi prima di spendere",
-    "thresholdHelp": "Un'IA collegata ti chiede prima quando il lavoro che avvia potrebbe costare più di questo importo o avvia più di un'esecuzione. PR, merge ed eliminazioni chiedono sempre.",
+    "thresholdHelp": "Un’IA collegata ti chiede prima quando il lavoro che avvia potrebbe costare più di così, o avvia più di un rail. PR, merge ed eliminazioni chiedono sempre.",
     "thresholdInvalid": "Inserisci un importo da 0 a {{max}}",
     "v2": "Strumenti MCP semplificati",
     "v2Help": "15 strumenti con i prossimi passi già pronti, attesa senza interrogazioni ripetute e risposte nella tua lingua. Attivi per impostazione predefinita; disattivali per dare ai client il set di strumenti precedente. Vale per le nuove sessioni del client.",

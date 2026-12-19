@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Download } from 'lucide-react'
 
 import { notifyError } from '../../../lib/notify-error'
-export interface ExportDropdownProps {
+interface ExportDropdownProps {
   /** Base URL for the export endpoint, e.g. `${getApiBase()}/analytics/export` */
   baseUrl: string
   /** Page-level filter params to forward */

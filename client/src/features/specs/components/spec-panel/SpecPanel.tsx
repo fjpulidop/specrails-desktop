@@ -38,7 +38,7 @@ import { conversationForSpec, openConversation } from './spec-conversation'
 import { useSpecAction } from './spec-actions'
 import { stateLabel, standingLabel } from './spec-words'
 
-export interface SpecPanelProps {
+interface SpecPanelProps {
   projectId: string
   specId: number
   /** The conversation the panel is shown in. Omit it where the panel is a document (the board). */

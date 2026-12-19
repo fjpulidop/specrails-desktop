@@ -15,7 +15,6 @@ interface Stats {
   costToday: number
   /** Portion of today's cost that is a rate-card ESTIMATE (codex/gemini), not provider-billed. */
   estimatedCostToday?: number
-  totalJobs?: number
   pricedRuns?: number
   /** Runs whose provider reports no price (e.g. Kimi): the figure is then a lower bound. */
   unpricedRuns?: number
@@ -33,7 +32,8 @@ export function TodaySpend() {
     const controller = new AbortController()
     let base: string
     try { base = getApiBase() } catch { return } // no active project
-    fetch(`${base}/stats`, { signal: controller.signal })
+    // The project's spend of the person's local day (GET /budget), every surface included.
+    fetch(`${base}/budget?tzOffsetMinutes=${-new Date().getTimezoneOffset()}`, { signal: controller.signal })
       .then(res => res.ok ? res.json() as Promise<Stats> : null)
       .then(data => { if (data) setStats(data) })
       .catch(() => { /* nothing to show */ })
@@ -41,7 +41,7 @@ export function TodaySpend() {
   }, [])
   if (!stats) return null
   const unpriced = stats.unpricedRuns ?? 0
-  const priced = stats.pricedRuns ?? Math.max(0, (stats.totalJobs ?? 0) - unpriced)
+  const priced = stats.pricedRuns ?? 0
   const unavailable = !(stats.costToday > 0) && unpriced > 0 && priced === 0
   if (!(stats.costToday > 0) && !unavailable) return null
   // BUG-ANALYTICS-27: never present a rate-card estimate as a billed figure;

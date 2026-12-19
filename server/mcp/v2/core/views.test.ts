@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { optionsOf, resolveFields, resolveView } from './views'
-import { matchesPointer, neutralize, untrusted } from './untrusted'
+import { neutralize, untrusted } from './untrusted'
+import { matchesPointer } from '../__fixtures__/untrusted-pointer'
 
 describe('views and fields', () => {
   it('defaults to summary and resolves detail sections', () => {

@@ -14,7 +14,7 @@ export const PRIMARY_PANE = 'primary'
 export type SplitDirection = 'row' | 'column'
 /** Where a pane goes relative to another one. */
 export type SplitSide = 'left' | 'right' | 'up' | 'down'
-export interface SplitLeaf { readonly type: 'leaf'; readonly paneId: string }
+interface SplitLeaf { readonly type: 'leaf'; readonly paneId: string }
 export interface SplitBranch {
   readonly type: 'split'
   readonly direction: SplitDirection
@@ -29,7 +29,7 @@ export type SplitPath = readonly (0 | 1)[]
 /** A rectangle in fractions of the layout box (0–1). */
 export interface PaneRect { x: number; y: number; width: number; height: number }
 export interface SplitSize { width: number; height: number }
-export interface SplitDivider {
+interface SplitDivider {
   path: SplitPath
   direction: SplitDirection
   /** The box of the split the divider resizes. */
@@ -44,7 +44,7 @@ const RATIO_FLOOR = 0.05
 const EPSILON = 1e-6
 
 export const leaf = (paneId: string): SplitLeaf => ({ type: 'leaf', paneId })
-export const sideDirection = (side: SplitSide): SplitDirection => side === 'left' || side === 'right' ? 'row' : 'column'
+const sideDirection = (side: SplitSide): SplitDirection => side === 'left' || side === 'right' ? 'row' : 'column'
 /** The new pane is the first child for left / up. */
 const sideIsFirst = (side: SplitSide): boolean => side === 'left' || side === 'up'
 const clampUnit = (ratio: number): number => Math.min(1 - RATIO_FLOOR, Math.max(RATIO_FLOOR, ratio))
@@ -341,13 +341,6 @@ export function sameShape(a: SplitNode | null, b: SplitNode | null): boolean {
   if (!a || !b) return a === b
   if (a.type === 'leaf' || b.type === 'leaf') return a.type === b.type && (a as SplitLeaf).paneId === (b as SplitLeaf).paneId
   return a.direction === b.direction && sameShape(a.first, b.first) && sameShape(a.second, b.second)
-}
-
-/** Drop every pane `keep` rejects, collapsing their splits. */
-export function pruneTree(tree: SplitNode | null, keep: (paneId: string) => boolean): SplitNode | null {
-  let next = tree
-  for (const id of splitLeaves(tree)) if (!keep(id)) next = removePane(next, id).tree
-  return next
 }
 
 const MAX_DEPTH = 24

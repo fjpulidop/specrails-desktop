@@ -7,7 +7,7 @@ import type { Translate } from './lang'
 /**
  * Global refs: one string names any entity across projects.
  *
- *   project-scoped: `<kind>:<projectSlug>/<id>`   e.g. `run:shop-api/8f3c…`, `spec:shop-api/142`
+ *   project-scoped: `<kind>:<projectSlug>/<id>`   e.g. `spec:shop-api/142`, `chain:shop-api/K1`
  *   app-global:     `<kind>:<id>`                 e.g. `mission:c_91…`, `inbox:item-7`
  *
  * Any action accepts a ref without `project`; a bare id needs `project` or the
@@ -17,24 +17,13 @@ import type { Translate } from './lang'
 
 export const REF_KINDS = {
   project: 'global',
-  run: 'project',
   spec: 'project',
-  delivery: 'project',
+  /** A chain of Specs: `chain:<project>/K1`. */
   chain: 'project',
-  milestone: 'project',
-  rail: 'project',
-  intent: 'project',
-  addendum: 'project',
   attachment: 'project',
   repository: 'project',
-  /** A delegated plan step (server/modules/delegation): `step:<project>/<id>`. */
-  step: 'project',
   mission: 'global',
-  chat: 'global',
   inbox: 'global',
-  blueprint: 'global',
-  loop: 'global',
-  profile: 'global',
   plugin: 'global',
   clone: 'global',
 } as const
@@ -43,7 +32,7 @@ export type RefKind = keyof typeof REF_KINDS
 /** The serialized ref string. */
 export type Ref = string
 
-export interface ParsedRef {
+interface ParsedRef {
   kind: RefKind
   /** Project slug (or id) of a project-scoped ref; absent for app-global kinds. */
   project?: string
@@ -53,11 +42,11 @@ export interface ParsedRef {
 const SAFE_ID = /^[A-Za-z0-9._~:@-]+$/
 const encodeId = (id: string) => SAFE_ID.test(id) ? id : encodeURIComponent(id)
 
-export function isRefKind(value: string): value is RefKind {
+function isRefKind(value: string): value is RefKind {
   return Object.prototype.hasOwnProperty.call(REF_KINDS, value)
 }
 
-/** `formatRef('run', '8f3c', 'shop')` → `run:shop/8f3c`. A project-scoped kind requires the project. */
+/** `formatRef('spec', 142, 'shop')` → `spec:shop/142`. A project-scoped kind requires the project. */
 export function formatRef(kind: RefKind, id: string | number, project?: string | null): Ref {
   const value = encodeId(String(id))
   if (REF_KINDS[kind] === 'global') return `${kind}:${value}`
@@ -83,7 +72,7 @@ export function parseRef(value: unknown): ParsedRef | null {
 
 // ── Project resolution ──────────────────────────────────────────────────────
 
-export interface ProjectChoice { project: Ref; id: string; slug: string; name: string }
+interface ProjectChoice { project: Ref; id: string; slug: string; name: string }
 
 const choiceOf = (row: ProjectRow): ProjectChoice => ({ project: formatRef('project', row.slug), id: row.id, slug: row.slug, name: row.name })
 const normalizePath = (value: string) => path.resolve(value.replace(/^~(?=$|\/)/, os.homedir())).replace(/\/+$/, '')
@@ -111,7 +100,7 @@ export function resolveProjectSelector(rows: readonly ProjectRow[], selector: st
   throw new V2ToolError('not_found', translate('core.error.unknown_project', { selector: raw }), { choices: rows.slice(0, 10).map(choiceOf) })
 }
 
-export interface ScopeInput {
+interface ScopeInput {
   /** `ref` argument (a ref or a bare id). */
   ref?: unknown
   /** `project` argument. */

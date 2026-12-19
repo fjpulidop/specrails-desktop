@@ -4,8 +4,6 @@
 // ordered list of spec ids. A selection is a set of ids plus the anchor the
 // last plain toggle set, so Shift-click can extend a range inside ONE column.
 
-export type BoardColumn = 'active' | 'done'
-
 export interface BoardSelection {
   ids: ReadonlySet<number>
   /** The id Shift-click ranges start from (last toggled-on spec). */

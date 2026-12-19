@@ -1,6 +1,6 @@
 import type { DbInstance } from '../../../db'
 
-export interface CommandMark {
+interface CommandMark {
   id: number
   sessionId: string
   startedAt: number
@@ -10,7 +10,7 @@ export interface CommandMark {
   cwd: string | null
 }
 
-export interface AppendMarkInput {
+interface AppendMarkInput {
   sessionId: string
   startedAt: number
   finishedAt?: number | null
@@ -50,7 +50,7 @@ export function appendMark(db: DbInstance, input: AppendMarkInput): CommandMark 
   }
 }
 
-export interface ListMarksOptions {
+interface ListMarksOptions {
   limit?: number
   before?: number // started_at upper bound (exclusive) for pagination
 }
@@ -91,10 +91,6 @@ export function listMarks(db: DbInstance, sessionId: string, opts: ListMarksOpti
     ORDER BY started_at DESC, id DESC LIMIT ?
   `).all(sessionId, limit) as Array<Parameters<typeof rowToMark>[0]>
   return rows.map(rowToMark)
-}
-
-export function deleteForSession(db: DbInstance, sessionId: string): void {
-  db.prepare('DELETE FROM terminal_command_marks WHERE session_id = ?').run(sessionId)
 }
 
 export function pruneSessionFifo(db: DbInstance, sessionId: string, cap: number = MARKS_PER_SESSION_CAP): void {
@@ -155,7 +151,7 @@ export function closeOpenMark(
   return getMark(db, open.id)
 }
 
-export function getMark(db: DbInstance, id: number): CommandMark | null {
+function getMark(db: DbInstance, id: number): CommandMark | null {
   const row = db.prepare('SELECT * FROM terminal_command_marks WHERE id = ?').get(id) as Parameters<typeof rowToMark>[0] | undefined
   return row ? rowToMark(row) : null
 }

@@ -44,7 +44,7 @@ const GUIDE_SEARCH_DEBOUNCE_MS = 200
 const GUIDE_SEARCH_MIN_CHARS = 2
 
 /** Case-insensitive match of a shortcut's description, keys or group against the query. */
-export function filterShortcutGroups<T extends { label: string; shortcuts: Shortcut[] }>(
+function filterShortcutGroups<T extends { label: string; shortcuts: Shortcut[] }>(
   groups: T[],
   query: string,
   describe: (shortcut: Shortcut) => string,

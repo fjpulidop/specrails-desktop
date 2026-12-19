@@ -28,7 +28,7 @@ const toastMock = vi.hoisted(() => Object.assign(vi.fn(() => 'toast-1'), { error
 vi.mock('sonner', () => ({ toast: toastMock }))
 
 const { CONV } = vi.hoisted(() => ({
-  CONV: { id: 'c1', title: 'Limits', provider: 'claude', model: 'sonnet', session_id: null, pinned_project_id: 'p1', tier_level: 0 as const, created_at: '', updated_at: '', archivedAt: null, reasoning_effort: null },
+  CONV: { id: 'c1', title: 'Limits', provider: 'claude', model: 'sonnet', session_id: null, pinned_project_id: 'p1', created_at: '', updated_at: '', archivedAt: null, reasoning_effort: null },
 }))
 vi.mock('../../lib/agent-api', async (orig) => {
   const actual = await orig<typeof import('../../lib/agent-api')>()
@@ -236,8 +236,6 @@ describe('@ mentions', () => {
     expect(options().every((text) => /Login flow|Billing export/.test(text))).toBe(true)
     inputEditor(box, '@spec:bexp')
     await waitFor(() => expect(options()[0]).toContain('Billing export'))
-    inputEditor(box, '@run:')
-    await waitFor(() => expect(options()[0]).toContain('aaaabbbb'))
   })
 
   it('@file: searches the mission\'s files and inserts them as context references', async () => {

@@ -14,7 +14,7 @@ import {
  * Without the provider (other windows, isolated tests) everything shows and no
  * hint appears: the same as an unknown state.
  */
-export interface InterfaceLevelValue {
+interface InterfaceLevelValue {
   /** The last known state; null until known (everything shows meanwhile). */
   state: InterfaceState | null
   /** The server answered in this session: hints may be claimed. */
@@ -43,8 +43,7 @@ const InterfaceLevelContext = createContext<InterfaceLevelValue | null>(null)
 
 /** What can make a hidden concept useful: re-read (debounced) only while something is hidden. */
 const USAGE_EVENTS = new Set([
-  'ticket_created', 'spec_gen_done', 'smash.completed', 'rail.updated', 'rail.job_started', 'job_started',
-  'flow.state', 'loop.run_started', 'desktop.project_added', 'desktop.project_removed',
+  'ticket_created', 'spec_record_updated', 'spec_chain_updated', 'desktop.project_added', 'desktop.project_removed',
 ])
 const USAGE_REFRESH_MS = 1500
 

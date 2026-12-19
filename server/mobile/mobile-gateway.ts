@@ -37,7 +37,7 @@ const LEGACY_SETTING = {
   name: 'mobile.hub_name',
 } as const
 
-export interface MobileGatewayDeps {
+interface MobileGatewayDeps {
   desktopDb: DbInstance
   broadcast: (msg: WsMessage) => void
   /** Test seams. */
@@ -46,7 +46,7 @@ export interface MobileGatewayDeps {
   port?: number
 }
 
-export interface MobileGatewayStatus {
+interface MobileGatewayStatus {
   enabled: boolean
   running: boolean
   port: number

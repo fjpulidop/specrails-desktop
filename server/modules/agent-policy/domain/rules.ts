@@ -33,7 +33,7 @@ import { joinPath, readScript, type ShellWord, type SimpleCommand } from './shel
 import { findBusyWait, type BusyWaitKind } from './busy-wait'
 import { findUnwrappedSlotCommand, slotGuidanceReason, type SlotPolicyClass } from './slots'
 
-export const POLICY_RULES = [
+const POLICY_RULES = [
   'git-force-push',
   'git-push-protected',
   'git-push-delete',
@@ -72,8 +72,6 @@ export interface PolicyFacts {
   specrailsHome: string
   /** The run directory: Claude's project dir (worktree or the app-owned mission cwd). */
   projectDir: string
-  /** Further run directories of the same run (the other worktrees of a multi-repository Intent). */
-  runDirs?: readonly string[]
   /** The session's current working directory. */
   cwd: string
   /** Temp roots where recursive deletes are always fine. */
@@ -247,9 +245,9 @@ function evaluateGit(command: SimpleCommand, facts: PolicyFacts): PolicyDecision
   return null
 }
 
-/** Inside the run directory or one of the run's other directories. */
+/** Inside the run directory. */
 function withinRun(dir: string, facts: PolicyFacts): boolean {
-  return [facts.projectDir, ...(facts.runDirs ?? [])].some((root) => within(dir, root))
+  return within(dir, facts.projectDir)
 }
 
 // ─── Recursive deletion ──────────────────────────────────────────────────────
@@ -272,7 +270,7 @@ function deletionAllowed(word: ShellWord, cwd: string | null, facts: PolicyFacts
   // plain operand is the link itself, so only its parent is resolved).
   const followsLink = globbed || text.endsWith('/') || text.endsWith('/.')
   const real = followsLink ? facts.realpath(target) : joinPath(facts.realpath(joinPath(target, '..')), target.split('/').pop() ?? '')
-  const roots = [facts.projectDir, ...(facts.runDirs ?? [])].flatMap((dir) => [dir, facts.realpath(dir)])
+  const roots = [facts.projectDir, facts.realpath(facts.projectDir)]
   const temps = facts.tempDirs.flatMap((t) => [t, facts.realpath(t)])
   const ok = (p: string) => roots.some((root) => (globbed ? within(p, root) : strictlyWithin(p, root))) || temps.some((t) => (globbed ? within(p, t) && p !== t : strictlyWithin(p, t)))
   return ok(target) && ok(real)

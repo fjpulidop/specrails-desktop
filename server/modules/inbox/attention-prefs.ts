@@ -11,7 +11,7 @@
 export const ATTENTION_PREFS_KEY = 'attention_notifications'
 
 export const ATTENTION_CATEGORIES = ['question', 'review', 'failed', 'budget', 'done'] as const
-export type AttentionCategory = (typeof ATTENTION_CATEGORIES)[number]
+type AttentionCategory = (typeof ATTENTION_CATEGORIES)[number]
 
 export interface AttentionPrefs {
   enabled: boolean

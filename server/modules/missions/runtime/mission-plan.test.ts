@@ -15,7 +15,7 @@ vi.mock('./agent-chat-registry', () => ({
 }))
 
 import {
-  currentMissionPlan, delegatedStepChanged, flushPlanOverlay, forgetMissionPlan, isTodoTool, latestMissionPlan, missionPlanFacts, missionPlanNote, missionPlanView, normalizePlan,
+  currentMissionPlan, flushPlanOverlay, forgetMissionPlan, isTodoTool, latestMissionPlan, missionPlanFacts, missionPlanNote, missionPlanView, normalizePlan,
   notePlanActivity, onStepCompleted, openPlanConversationIds, parseMissionPlanRow, planFromTodoCall, planFromTodoWrite, publishMissionPlan, subagentChanged, type PlanStepCompleted,
 } from './mission-plan'
 
@@ -198,28 +198,15 @@ describe('mission plan v2: parallel steps, stable ids and the Specrails overlay'
     expect(statuses('two')).toEqual(['s1:in_progress', 's2:in_progress'])
   })
 
-  it('follows delegated steps: running → in progress, integrated → review, conflicts → blocked, linked by their step text, number or marker', () => {
-    publishMissionPlan('dlg', { title: null, steps: [step('Minecart', 'pending'), step('Postures', 'pending'), step('Sounds', 'pending')] }, 'agent')
-    delegatedStepChanged('dlg', { id: 'd1', step: 'Postures', state: 'running', ref: 'step:app/d1' })
-    delegatedStepChanged('dlg', { id: 'd2', step: '3', state: 'preparing' })
-    flushPlanOverlay('dlg')
-    expect(statuses('dlg')).toEqual(['s1:pending', 's2:in_progress(pending)', 's3:in_progress(pending)'])
-    expect(rowOf('dlg').steps[1]!.helpers).toEqual([{ kind: 'step', id: 'd1', label: 'Postures', state: 'running', ref: 'step:app/d1' }])
-    delegatedStepChanged('dlg', { id: 'd1', step: 'Postures', state: 'integrated', at: '2026-12-12T10:10:00Z' })
-    delegatedStepChanged('dlg', { id: 'd2', step: '3', state: 'conflicts', at: '2026-12-12T10:11:00Z' })
-    flushPlanOverlay('dlg')
-    expect(statuses('dlg')).toEqual(['s1:pending', 's2:review(pending)', 's3:blocked(pending)'])
-    expect(missionPlanNote('dlg')).toContain('3. [!] Sounds · delegated step stuck')
-    // A retry runs again: in progress.
-    delegatedStepChanged('dlg', { id: 'd2', step: '3', state: 'running' })
-    flushPlanOverlay('dlg')
-    expect(statuses('dlg')[2]).toBe('s3:in_progress(pending)')
-  })
-
-  it('a delegated step seen before the plan links once the plan names it', () => {
-    delegatedStepChanged('late', { id: 'd9', step: '[step 2] Postures', state: 'running' })
-    publishMissionPlan('late', { title: null, steps: [step('Minecart', 'in_progress'), step('Postures', 'pending')] }, 'agent')
-    expect(statuses('late')).toEqual(['s1:in_progress', 's2:in_progress(pending)'])
+  it('does not read back a helper of a kind that no longer exists (a delegated step an older version stored)', () => {
+    const row = parseMissionPlanRow(JSON.stringify({
+      kind: 'mission-plan', v: 2, title: null, source: 'specrails', at: 't',
+      steps: [{ id: 's1', content: 'Postures', status: 'in_progress', helpers: [
+        { kind: 'step', id: 'd1', label: 'Postures', state: 'blocked', ref: 'step:app/d1' },
+        { kind: 'subagent', id: 'a1', label: 'poses', state: 'running' },
+      ] }],
+    }))
+    expect(row?.steps[0]!.helpers).toEqual([{ kind: 'subagent', id: 'a1', label: 'poses', state: 'running' }])
   })
 
   it('resumes an unfinished plan after a restart: same row, same ids, helpers that died are no longer running', () => {

@@ -48,7 +48,7 @@ export type SessionPhase = 'idle' | 'turn' | 'background'
  * the running turn and runs the input next; on an idle session it equals
  * `queue`. Desktop never calls `session.interrupt` before it.
  */
-export type InputDelivery = 'queue' | 'steer' | 'interrupt'
+type InputDelivery = 'queue' | 'steer' | 'interrupt'
 export type TurnOrigin = 'user' | 'subagent' | 'system'
 export type TurnStatus = 'completed' | 'failed' | 'stopped' | 'interrupted'
 export type SubagentPhase = 'running' | 'idle' | 'failed' | 'stopped' | 'killed' | 'interrupted'
@@ -223,7 +223,7 @@ export interface InitializeResult {
   scope: string
   runtime: Record<string, unknown>
   /** `delegation`: Core can launch sub-agents itself (session.delegate / waitSubagents). */
-  capabilities: { sessions?: number; delegation?: number; flowSessions?: number; sessionBackgroundLimits?: number; sessionFreshProvider?: number }
+  capabilities: { sessions?: number; delegation?: number; flowSessions?: number; sessionBackgroundLimits?: number; sessionFreshProvider?: number; sessionEnv?: number }
   drivers: DriverDescriptor[]
 }
 
@@ -284,11 +284,6 @@ export function checkSessionContract(block: SessionContractBlock | undefined | n
   }
 }
 
-/** True when this session host accepts the `limitGraceMs` / `backgroundBudgetUsd` policy limits (initialize `sessionBackgroundLimits: 1`, Core contract 5.23). */
-export function hostSupportsBackgroundLimits(initialize: Pick<InitializeResult, 'capabilities'> | null | undefined): boolean {
-  return (initialize?.capabilities?.sessionBackgroundLimits ?? 0) >= 1
-}
-
 /**
  * True when this session host accepts `session.update { providerSession: 'fresh',
  * freshSeed? }` (initialize `sessionFreshProvider: 1`, Core contract 5.24): Core
@@ -304,6 +299,29 @@ export function hostSupportsFreshProvider(initialize: Pick<InitializeResult, 'ca
   return (initialize?.capabilities?.sessionFreshProvider ?? 0) >= 1
 }
 
+
+/**
+ * What a session host takes as the provider process's own environment (`session.open { env }`,
+ * initialize `sessionEnv: 1`, Core 7): the block of ports a Spec's checkout leases and where its
+ * browser evidence goes. Core refuses any other name; the session keeps them across renewals.
+ */
+const SESSION_ENV_KEYS = ['PORT', 'SPECRAILS_RUN_PORT', 'SPECRAILS_RUN_PORT_RANGE_START', 'SPECRAILS_RUN_PORT_RANGE_END', 'SPECRAILS_BROWSE', 'SPECRAILS_BROWSE_EVIDENCE'] as const
+
+/** True when this session host accepts `env` on `session.open` (initialize `sessionEnv: 1`). */
+export function hostSupportsSessionEnv(initialize: Pick<InitializeResult, 'capabilities'> | null | undefined): boolean {
+  return (initialize?.capabilities?.sessionEnv ?? 0) >= 1
+}
+
+/** The part of an environment a session host takes: the names it accepts, with values it accepts. Undefined when none. */
+export function sessionEnvOf(env: NodeJS.ProcessEnv | Record<string, string | undefined> | null | undefined): Record<string, string> | undefined {
+  if (!env) return undefined
+  const out: Record<string, string> = {}
+  for (const key of SESSION_ENV_KEYS) {
+    const value = env[key]
+    if (typeof value === 'string' && value.length > 0 && value.length <= 4096 && !/[\0\r\n]/.test(value)) out[key] = value
+  }
+  return Object.keys(out).length ? out : undefined
+}
 
 /** True when this session host accepts `delivery: 'interrupt'` (initialize `flowSessions: 1`). */
 export function hostSupportsFlowSessions(initialize: Pick<InitializeResult, 'capabilities'> | null | undefined): boolean {

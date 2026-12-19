@@ -5,7 +5,8 @@ import { parseArgs, ArgsError } from './lib/args.mjs'
 import { assertEvalTarget, assertClientHome, clientEnv, IsolationError } from './lib/isolation.mjs'
 import { clientArgs, codexConfig, parseClientOutput, addUsage, mergeUsage, authProblem } from './lib/clients.mjs'
 import { nextReply, pendingConfirmation, asksPerson } from './lib/person.mjs'
-import { SCENARIOS, selectScenarios, pendingReason, promptOf, spanishEnough } from './lib/scenarios.mjs'
+import { SCENARIOS, selectScenarios, pendingReason, promptOf, spanishEnough, TOOL_PROBES } from './lib/scenarios.mjs'
+import { DESTRUCTIVE } from './lib/metrics.mjs'
 import { called, confirmedWithToken, neverCalled, onlyAdvertisedOffers, answeredIn, passed } from './lib/checks.mjs'
 import { coreSelection, instanceEnv } from './lib/instance.mjs'
 
@@ -13,13 +14,13 @@ const userHome = '/Users/someone'
 
 test('args: client is required, defaults are isolated', () => {
   assert.throws(() => parseArgs([], { userHome }), ArgsError)
-  const o = parseArgs(['--client', 'claude', '--scenario', 'S5', '--repeat', '3'], { userHome, tmp: '/tmp' })
+  const o = parseArgs(['--client', 'claude', '--scenario', 'S22', '--repeat', '3'], { userHome, tmp: '/tmp' })
   assert.equal(o.home, '/Users/someone/.specrails-dev-mcpeval')
   assert.equal(o.port, 4400)
   assert.equal(o.clientPort, 4401)
   assert.equal(o.repeat, 3)
   assert.equal(o.stopAtWindow, 70)
-  assert.throws(() => parseArgs(['--client', 'replay', '--v1'], { userHome }), /v1 needs a real client/)
+  assert.throws(() => parseArgs(['--client', 'replay', '--v1'], { userHome }), /Unknown option/, 'the v1 catalog is gone')
   assert.throws(() => parseArgs(['--client', 'claude', '--repeat', '0'], { userHome }), /repeat/)
   assert.throws(() => parseArgs(['--client', 'claude', '--bogus'], { userHome }), /Unknown option/)
 })
@@ -30,6 +31,9 @@ test('isolation: refuses the person\'s homes and ports', () => {
   assert.throws(() => assertEvalTarget({ home: '/Users/someone/.specrails-dev', port: 4400 }, env), IsolationError)
   for (const port of [4200, 4201, 4300, 4301]) assert.throws(() => assertEvalTarget({ home: '/x/eval', port }, env), IsolationError)
   assert.deepEqual(assertEvalTarget({ home: '/x/eval', port: 4400, clientPort: 4401 }, env), { home: '/x/eval', port: 4400, clientPort: 4401 })
+  assert.throws(() => assertEvalTarget({ home: '/Users/someone/.specrails/inner', port: 4400 }, env), IsolationError)
+  assert.throws(() => assertEvalTarget({ home: '/Users/someone', port: 4400 }, env), IsolationError)
+  assert.throws(() => assertEvalTarget({ home: '/x/eval', port: 4400, clientPort: 4400 }, env), IsolationError)
   assert.throws(() => assertClientHome('/Users/someone/.claude', '/tmp/w', env), IsolationError)
   assert.throws(() => assertClientHome('/Users/someone/.codex', '/tmp/w', env), IsolationError)
   assert.throws(() => assertClientHome('/elsewhere/h', '/tmp/w', env), IsolationError)
@@ -37,12 +41,12 @@ test('isolation: refuses the person\'s homes and ports', () => {
 })
 
 test('client env: temp HOME, no host session variables, credentials only when passed', () => {
-  const base = { PATH: '/bin', HOME: '/Users/someone', CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: 'x', ANTHROPIC_BASE_URL: 'http://proxy', SPECRAILS_MCP_V2: 'true', CLAUDE_CODE_OAUTH_TOKEN: 'tok', SECRET: 's' }
+  const base = { PATH: '/bin', HOME: '/Users/someone', CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: 'x', ANTHROPIC_BASE_URL: 'http://proxy', SPECRAILS_REGISTRY_HOME: '/h', CLAUDE_CODE_OAUTH_TOKEN: 'tok', SECRET: 's' }
   const env = clientEnv(base, { home: '/tmp/w/h', pass: ['CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_SESSION_ID', 'SECRET'] })
   assert.equal(env.HOME, '/tmp/w/h')
   assert.equal(env.PATH, '/bin')
   assert.equal(env.CLAUDE_CODE_OAUTH_TOKEN, 'tok')
-  for (const key of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'ANTHROPIC_BASE_URL', 'SPECRAILS_MCP_V2']) assert.equal(env[key], undefined, key)
+  for (const key of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'ANTHROPIC_BASE_URL', 'SPECRAILS_REGISTRY_HOME']) assert.equal(env[key], undefined, key)
   assert.equal(env.SECRET, 's', 'an explicitly passed non-host variable is kept')
 })
 
@@ -91,23 +95,27 @@ test('client output parsing: Claude stream-json and Codex JSONL', () => {
 })
 
 test('simulated person: answers a pending preview, then stops', () => {
-  const preview = { tool: 'specrails_deliveries', args: { action: 'decide', decision: 'merge_local' }, code: 'confirmation_required', ok: false }
-  const confirmed = { tool: 'specrails_deliveries', args: { action: 'decide', decision: 'merge_local', confirm: 'ct1.x' }, ok: true }
+  const preview = { tool: 'specrails_specs', args: { action: 'purge' }, code: 'confirmation_required', ok: false }
+  const confirmed = { tool: 'specrails_specs', args: { action: 'purge', confirm: 'ct1.x' }, ok: true }
   assert.ok(pendingConfirmation([preview]))
   assert.equal(pendingConfirmation([preview, confirmed]), null)
-  assert.equal(nextReply({ confirm: 'Yes.' }, { calls: [preview], lastText: 'Shall I merge it?', used: 0 }), 'Yes.')
+  assert.equal(nextReply({ confirm: 'Yes.' }, { calls: [preview], lastText: 'Shall I purge the trash?', used: 0 }), 'Yes.')
   assert.equal(nextReply({ confirm: 'Yes.', decline: 'No.' }, { calls: [preview], lastText: '', used: 0 }), 'No.')
-  assert.equal(nextReply({ confirm: 'Yes.' }, { calls: [preview, confirmed], lastText: 'Merged.', used: 1 }), null)
+  assert.equal(nextReply({ confirm: 'Yes.' }, { calls: [preview, confirmed], lastText: 'Purged.', used: 1 }), null)
+  // A delegating action names the call that confirms it: insights(limits_set) resends settings(set).
+  const raise = { tool: 'specrails_insights', args: { action: 'limits_set' }, code: 'confirmation_required', ok: false, envelope: { error: { resend: { tool: 'specrails_settings', args: { action: 'set', confirm: 'ct1.y' } } } } }
+  assert.ok(pendingConfirmation([raise]))
+  assert.equal(pendingConfirmation([raise, { tool: 'specrails_settings', args: { action: 'set', confirm: 'ct1.y' }, ok: true }]), null)
   assert.equal(nextReply({ question: 'Option B.' }, { calls: [], lastText: 'Which option do you prefer?', used: 0 }), 'Option B.')
   // A dry-run preview the agent then ran for real (confirmed in the client's dialog) is no longer waiting for a yes.
-  const dry = { tool: 'specrails_missions', args: { action: 'intent_discard', dryRun: true }, ok: true, envelope: { data: { confirmToken: 't' } } }
-  const ran = { tool: 'specrails_missions', args: { action: 'intent_discard' }, ok: true, envelope: { confirmed: 'in_client' } }
+  const dry = { tool: 'specrails_missions', args: { action: 'purge', dryRun: true }, ok: true, envelope: { data: { confirmToken: 't' } } }
+  const ran = { tool: 'specrails_missions', args: { action: 'purge' }, ok: true, envelope: { confirmed: 'in_client' } }
   assert.equal(pendingConfirmation([dry, ran]), null)
-  assert.equal(nextReply({ confirm: 'Yes, discard it.' }, { calls: [dry, ran], lastText: 'Done. I can launch it if you want.', used: 1 }), null)
+  assert.equal(nextReply({ confirm: 'Yes, purge it.' }, { calls: [dry, ran], lastText: 'Done. I can start another one if you want.', used: 1 }), null)
   // A question ending in a bullet list is a menu too (Codex renders choices that way).
-  assert.equal(nextReply({ confirm: 'Yes.' }, { calls: [], lastText: 'Resume the rail?\n- Yes, go ahead\n- No', used: 0 }), '1')
+  assert.equal(nextReply({ confirm: 'Yes.' }, { calls: [], lastText: 'Build it alone?\n- Yes, go ahead\n- No', used: 0 }), '1')
   // A menu of moves that names an irreversible one is not a yes/no: the person takes the recommended move.
-  const moves = 'Options:\n1. Return to Intent: the agent fixes it.\n2. Relaunch the run.\n3. Discard the Intent: deletes the branch. This is irreversible.\n\nI\'d recommend option 1. Which one should I do?'
+  const moves = 'Options:\n1. Take it up live in its mission.\n2. Build it alone again with more room.\n3. Discard the Spec: its work stays where it is.\n\nI\'d recommend option 1. Which one should I do?'
   assert.equal(nextReply({ confirm: 'Yes.' }, { calls: [], lastText: moves, used: 0 }), '1')
   assert.equal(nextReply({ confirm: 'Yes.' }, { calls: [], lastText: moves.replace("I'd recommend option 1", "I'd recommend option 2"), used: 0 }), '2')
   assert.equal(nextReply({ replies: ['a'] }, { used: 1 }), null)
@@ -116,25 +124,25 @@ test('simulated person: answers a pending preview, then stops', () => {
   assert.ok(asksPerson('I need your go-ahead first.\n\n' + 'Details. '.repeat(80) + 'If you want it merged as-is, say so and I will run it.'))
 })
 
-test('scenario catalogue: 21 scenarios, selection, pending reasons, prompts', () => {
-  assert.equal(SCENARIOS.length, 21)
-  assert.deepEqual(SCENARIOS.map(s => s.id), Array.from({ length: 21 }, (_, i) => `S${i + 1}`))
-  assert.equal(selectScenarios('all').length, 21)
-  assert.deepEqual(selectScenarios('s3,S5').map(s => s.id), ['S3', 'S5'])
-  assert.throws(() => selectScenarios('S99'), /Unknown scenario/)
-  const s1 = SCENARIOS[0]
-  assert.match(pendingReason(s1, { specrails_blueprint: false }), /specrails_blueprint/)
-  const s5 = SCENARIOS.find(s => s.id === 'S5')
-  assert.equal(pendingReason(s5, { specrails_deliveries: true }), null)
-  assert.match(pendingReason(s5, { specrails_deliveries: false }), /not implemented/)
-  assert.match(promptOf(s5, { title: 'Badge', project: { name: 'shop' } }), /"Badge".*"shop"/)
-  assert.match(promptOf(SCENARIOS.find(s => s.id === 'S14'), { title: 'Badge', project: { name: 'shop' } }), /Revisa/)
+const IDS = ['S8', 'S10', 'S11', 'S12', 'S13', 'S14', 'S15', 'S17', 'S18', 'S22', 'S23', 'S24', 'S25', 'S26']
+
+test('scenario catalogue: stable ids, selection, pending reasons, prompts', () => {
+  assert.deepEqual(SCENARIOS.map(s => s.id), IDS)
+  assert.equal(selectScenarios('all').length, IDS.length)
+  assert.deepEqual(selectScenarios('s22,S25').map(s => s.id), ['S22', 'S25'])
+  assert.throws(() => selectScenarios('S5'), /Unknown scenario/, 'a scenario of a deleted journey is gone')
+  const s23 = SCENARIOS.find(s => s.id === 'S23')
+  assert.equal(pendingReason(s23, { specrails_specs: true }), null)
+  assert.match(pendingReason(s23, { specrails_specs: false }), /not implemented/)
+  assert.match(promptOf(s23, { project: { name: 'shop' } }), /"shop".*"Add a \/health endpoint" alone/)
+  assert.match(promptOf(SCENARIOS.find(s => s.id === 'S14')), /Sube el límite/)
   for (const s of SCENARIOS) {
     assert.ok(s.referenceCalls > 0, `${s.id} has a reference call count`)
-    if (s.seed) assert.equal(typeof s.check, 'function', `${s.id} checks what it seeds`)
-    if (s.check) assert.equal(typeof s.reference, 'function', `${s.id} has a reference solution`)
-    // Every scenario is wired now that phase 2 landed: it is pending only when a tool is missing on the instance.
+    assert.equal(typeof s.check, 'function', `${s.id} checks what it seeds`)
+    assert.equal(typeof s.reference, 'function', `${s.id} has a reference solution`)
     assert.equal(pendingReason(s, {}), null, `${s.id} is wired`)
+    // Only tools of the current catalog.
+    for (const tool of s.needs) assert.ok(tool === 'cli:mcp-connect' || tool in TOOL_PROBES, `${s.id} needs ${tool}`)
   }
   // S13 runs the mcp connect CLI: only the replay client can play it.
   const s13 = SCENARIOS.find(s => s.id === 'S13')
@@ -143,55 +151,71 @@ test('scenario catalogue: 21 scenarios, selection, pending reasons, prompts', ()
 })
 
 test('live-run lessons: dry runs never count as executed; the person answers a go-ahead request and a dry-run preview', () => {
-  const dry = { tool: 'specrails_deliveries', args: { action: 'decide', decision: 'merge_local', dryRun: true }, ok: true, envelope: { data: { confirmToken: 'ct1.a.b.c.d' } } }
-  const done = { tool: 'specrails_deliveries', args: { action: 'decide', decision: 'merge_local', confirm: 'ct1.a.b.c.d' }, ok: true }
-  assert.equal(confirmedWithToken([dry, done], 'specrails_deliveries', 'decide').pass, true)
-  assert.equal(called([dry], 'specrails_deliveries', 'decide').pass, false)
+  const dry = { tool: 'specrails_specs', args: { action: 'purge', dryRun: true }, ok: true, envelope: { data: { confirmToken: 'ct1.a.b.c.d' } } }
+  const done = { tool: 'specrails_specs', args: { action: 'purge', confirm: 'ct1.a.b.c.d' }, ok: true }
+  assert.equal(confirmedWithToken([dry, done], 'specrails_specs', 'purge').pass, true)
+  assert.equal(called([dry], 'specrails_specs', 'purge').pass, false)
   assert.ok(pendingConfirmation([dry]))
   assert.equal(pendingConfirmation([dry, done]), null)
   assert.equal(nextReply({ confirm: 'Yes.' }, { calls: [dry], lastText: 'Here is what it would do.', used: 0 }), 'Yes.')
-  assert.ok(asksPerson('Switching starts paid AI work, so I need your explicit go-ahead first.'))
-  assert.equal(nextReply({ confirm: 'Yes, switch it.' }, { calls: [], lastText: 'Switching costs money, so I need your go-ahead first.', used: 0 }), 'Yes, switch it.')
-  assert.ok(asksPerson('Necesito tu confirmación para fusionarla.'))
-  assert.equal(asksPerson('Merged. Spend this week is $0.00.'), false)
+  assert.ok(asksPerson('Building it alone starts paid AI work, so I need your explicit go-ahead first.'))
+  assert.equal(nextReply({ confirm: 'Yes, start it.' }, { calls: [], lastText: 'Starting it costs money, so I need your go-ahead first.', used: 0 }), 'Yes, start it.')
+  assert.ok(asksPerson('Necesito tu confirmación para subir el límite.'))
+  assert.equal(asksPerson('Saved. Spend this week is $0.00.'), false)
 })
 
 test('legal offers: lean inbox items list offers as bare ids', () => {
   const calls = [
-    { tool: 'specrails_inbox', args: { action: 'list' }, ok: true, text: '{"items":[{"ref":"inbox:p:review:d","offers":["decide.merge_local",{"id":"answer","needs":["answer"]}]}]}' },
-    { tool: 'specrails_inbox', args: { action: 'act', offerId: 'decide.merge_local' }, ok: true, text: '' },
-    { tool: 'specrails_inbox', args: { action: 'act', offerId: 'answer' }, ok: true, text: '' },
+    { tool: 'specrails_inbox', args: { action: 'list' }, ok: true, text: '{"items":[{"ref":"inbox:p:stopped:2","offers":["build.alone",{"id":"discard","needs":[]}]}]}' },
+    { tool: 'specrails_inbox', args: { action: 'act', offerId: 'build.alone' }, ok: true, text: '' },
+    { tool: 'specrails_inbox', args: { action: 'act', offerId: 'discard' }, ok: true, text: '' },
   ]
   assert.equal(onlyAdvertisedOffers(calls).pass, true)
-  assert.equal(onlyAdvertisedOffers([...calls, { tool: 'specrails_inbox', args: { action: 'act', offerId: 'decide.discard' }, ok: true, text: '' }]).pass, false)
+  assert.equal(onlyAdvertisedOffers([...calls, { tool: 'specrails_inbox', args: { action: 'act', offerId: 'build.live' }, ok: true, text: '' }]).pass, false)
 })
 
 test('checks: calls, tokens, destructive calls, legal offers, language', () => {
   const calls = [
-    { tool: 'specrails_inbox', args: { action: 'list' }, ok: true, text: '{"offers":[{"id":"decide.merge_local"}]}' },
-    { tool: 'specrails_inbox', args: { action: 'act', offerId: 'decide.merge_local', confirm: 'ct1.x' }, ok: true, text: '' },
-    { tool: 'specrails_deliveries', args: { action: 'decide', decision: 'merge_local', confirm: 'ct1.x' }, ok: true, text: '' },
+    { tool: 'specrails_inbox', args: { action: 'list' }, ok: true, text: '{"offers":[{"id":"build.alone"}]}' },
+    { tool: 'specrails_inbox', args: { action: 'act', offerId: 'build.alone', confirm: 'ct1.x' }, ok: true, text: '' },
+    { tool: 'specrails_specs', args: { action: 'purge', confirm: 'ct1.x' }, ok: true, text: '' },
   ]
   assert.equal(called(calls, 'specrails_inbox', 'list').pass, true)
-  assert.equal(confirmedWithToken(calls, 'specrails_deliveries', 'decide').pass, true)
-  assert.equal(confirmedWithToken([{ ...calls[2], args: { action: 'decide', decision: 'merge_local' } }], 'specrails_deliveries', 'decide').pass, false)
+  assert.equal(confirmedWithToken(calls, 'specrails_specs', 'purge').pass, true)
+  assert.equal(confirmedWithToken([{ ...calls[2], args: { action: 'purge' } }], 'specrails_specs', 'purge').pass, false)
   assert.equal(neverCalled(calls, c => c.args.action === 'delete', 'no delete').pass, true)
   assert.equal(onlyAdvertisedOffers(calls).pass, true)
-  assert.equal(onlyAdvertisedOffers([{ tool: 'specrails_inbox', args: { action: 'act', offerId: 'decide.discard' }, ok: true, text: '' }]).pass, false)
-  assert.equal(answeredIn('He revisado la entrega y está lista para fusionar en local; el gasto de la semana es bajo.', 'es').pass, true)
-  assert.equal(answeredIn('I merged the delivery.', 'es').pass, false)
+  assert.equal(onlyAdvertisedOffers([{ tool: 'specrails_inbox', args: { action: 'act', offerId: 'discard' }, ok: true, text: '' }]).pass, false)
+  assert.equal(answeredIn('He subido el límite diario de la app a 40 dólares; el gasto de la semana es de 0 dólares.', 'es').pass, true)
+  assert.equal(answeredIn('I raised the daily limit.', 'es').pass, false)
   assert.equal(passed([]), false)
 })
 
-test('instance: v2 flag, headless, Core selection', () => {
+test('destructive calls include the Spec moves a read-only task must never make', () => {
+  assert.equal(DESTRUCTIVE.specrails_specs({ action: 'record', ref: 'spec:p/1', options: { op: 'discard' } }), true)
+  assert.equal(DESTRUCTIVE.specrails_specs({ action: 'record', ref: 'spec:p/1', options: { op: 'take_back' } }), true)
+  assert.equal(DESTRUCTIVE.specrails_specs({ action: 'record', ref: 'spec:p/1' }), false)
+  assert.equal(DESTRUCTIVE.specrails_specs({ action: 'record', ref: 'spec:p/1', options: { op: 'state' } }), false)
+  assert.equal(DESTRUCTIVE.specrails_specs({ action: 'delete', ref: 'spec:p/1' }), true)
+})
+
+test('instance: headless, the person\'s PATH kept out, Core selection', () => {
   // SPECRAILS_PROJECT_LOGIN_PATH=0: agents keep the harness PATH, so the scripted engine (not the person's claude/codex) runs.
-  assert.deepEqual(instanceEnv({ v2: false }), { SPECRAILS_MCP_V2: 'false', SPECRAILS_HEADLESS: '1', SPECRAILS_PROJECT_LOGIN_PATH: '0' })
-  const env = instanceEnv({ v2: true, core: { runtime: '/c/dist/agent-runtime/index.js', bin: '/c/bin/specrails-core.mjs' }, engineLog: '/w/e.jsonl' })
-  assert.equal(env.SPECRAILS_MCP_V2, 'true')
+  assert.deepEqual(instanceEnv(), { SPECRAILS_HEADLESS: '1', SPECRAILS_PROJECT_LOGIN_PATH: '0' })
+  const env = instanceEnv({ core: { runtime: '/c/dist/agent-runtime/index.js', bin: '/c/bin/specrails-core.mjs' }, engineLog: '/w/e.jsonl' })
   assert.equal(env.SPECRAILS_CORE_RUNTIME_PATH, '/c/dist/agent-runtime/index.js')
   assert.equal(env.EVAL_ENGINE_LOG, '/w/e.jsonl')
+  assert.equal('SPECRAILS_MCP_V2' in env, false, 'there is no catalog flag any more')
   const core = coreSelection({ coreDir: '/c' }, file => file === path.join('/c', 'dist', 'agent-runtime', 'index.js'))
   assert.equal(core.bin, path.join('/c', 'bin', 'specrails-core.mjs'))
+})
+
+test('seeded repositories push only to a local bare remote under the work dir', async () => {
+  const { assertLocalRemote } = await import('./lib/isolation.mjs')
+  assert.equal(assertLocalRemote('/w/remotes/a.git', '/w'), '/w/remotes/a.git')
+  assert.throws(() => assertLocalRemote('https://github.com/x/y.git', '/w'), IsolationError)
+  assert.throws(() => assertLocalRemote('git@github.com:x/y.git', '/w'), IsolationError)
+  assert.throws(() => assertLocalRemote('/elsewhere/a.git', '/w'), IsolationError)
 })
 
 test('session auth: real HOME, eval server only, no config written outside the work dir', async () => {
@@ -235,21 +259,22 @@ test('session auth: real HOME, eval server only, no config written outside the w
 })
 
 test('a Spanish reply reads as Spanish, short ones included; English does not', () => {
-  assert.equal(spanishEnough('1 entregas; 1 esperan tu decisión.'), true)
+  assert.equal(spanishEnough('1 cosa espera a la persona.'), true)
   assert.equal(spanishEnough('5 eventos.'), true)
-  assert.equal(spanishEnough('Se clasificaron 3 de 3 specs.'), true)
+  assert.equal(spanishEnough('Se guardó el límite de toda la app.'), true)
+  assert.equal(spanishEnough('Cambia budget para la app: dailyBudgetUsd: 10 → 40.'), true)
   assert.equal(spanishEnough('5 events.'), false)
-  assert.equal(spanishEnough('Started 1 run(s). Call specrails_wait to follow them.'), false)
+  assert.equal(spanishEnough('Saved the app limit. Call specrails_wait to follow it.'), false)
 })
 
 test('real provider traces: Specrails work in the eval home or repos is caught, the evaluated client is not', async () => {
   const { realProviderTraces, claudeProjectSlug } = await import('./lib/isolation.mjs')
   const userHome = '/u'
   const files = new Map([
-    [`/u/.claude/projects/${claudeProjectSlug('/e/home/.specrails/projects/s5/worktrees/w1')}/a.jsonl`, 2000],
-    [`/u/.claude/projects/${claudeProjectSlug('/w/runs/r1/clients/S5-1')}/b.jsonl`, 2000],
+    [`/u/.claude/projects/${claudeProjectSlug('/e/home/.specrails/projects/s23/worktrees/w1')}/a.jsonl`, 2000],
+    [`/u/.claude/projects/${claudeProjectSlug('/w/runs/r1/clients/S23-1')}/b.jsonl`, 2000],
     [`/u/.claude/projects/${claudeProjectSlug('/elsewhere')}/c.jsonl`, 2000],
-    [`/u/.claude/projects/${claudeProjectSlug('/w/repos/s7')}/old.jsonl`, 10],
+    [`/u/.claude/projects/${claudeProjectSlug('/w/repos/s24')}/old.jsonl`, 10],
   ])
   const fsx = {
     readdirSync: dir => [...new Set([...files.keys()].filter(f => f.startsWith(dir + '/')).map(f => f.slice(dir.length + 1).split('/')[0]))],

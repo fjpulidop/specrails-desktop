@@ -4,7 +4,7 @@ import type { ProjectionSink, SessionHostClient, SyncWorkTimer } from '../ports'
 
 const PAGE = 500
 /** Events applied since the last snapshot before the state is saved again. */
-export const SNAPSHOT_EVERY_EVENTS = 2_000
+const SNAPSHOT_EVERY_EVENTS = 2_000
 /** A detaching pump saves its state when at least this many events are not in a snapshot yet. */
 const SNAPSHOT_ON_DETACH_EVENTS = 100
 

@@ -22,13 +22,9 @@ vi.mock('../../hooks/useDesktop', () => ({
     setActiveProjectId: mockSetActiveProjectId,
     removeProject: vi.fn(),
     isLoading: false,
-    setupProjectIds: new Set(),
-    startSetupWizard: vi.fn(),
-    completeSetupWizard: vi.fn(),
     addProject: vi.fn(),
   }),
 }))
-
 
 let sidebarUiMode = 'agent'
 const mockToggleUiMode = vi.fn()
@@ -42,7 +38,7 @@ vi.mock('sonner', () => ({ toast: { error: toastMocks.error, success: vi.fn(), i
 function conv(id: string, title: string | null, pinned: string | null): AgentConversation {
   return {
     id, title, provider: 'claude', model: null, session_id: null,
-    pinned_project_id: pinned, archivedAt: agentChatState.archivedIds.has(id) ? 'stamp' : null, reasoning_effort: null, tier_level: 0, created_at: '', updated_at: '',
+    pinned_project_id: pinned, archivedAt: agentChatState.archivedIds.has(id) ? 'stamp' : null, reasoning_effort: null, created_at: '', updated_at: '',
   }
 }
 
@@ -111,7 +107,6 @@ const mockSetArchiveScope = vi.fn((scope: ArchiveScope) => { agentChatState.arch
 
 const defaultProps = {
   onAddProject: vi.fn(),
-  onOpenLoops: vi.fn(),
   onOpenPlugins: vi.fn(),
 }
 
@@ -428,17 +423,9 @@ describe('ArcSidebar agent-mode conversation rows', () => {
     renderExpanded()
     const mark = document.querySelector('[data-testid="mission-attention-mark"]') as HTMLElement
     expect(mark).toHaveAttribute('data-kind', 'failed')
-    expect(mark).toHaveAttribute('title', 'Needs attention: a run failed')
-    expect(mark).toHaveTextContent('Needs attention: a run failed')
+    expect(mark).toHaveAttribute('title', 'Needs attention: something stopped')
+    expect(mark).toHaveTextContent('Needs attention: something stopped')
     expect(mark).not.toHaveTextContent('Waiting for your decision')
-  })
-
-  it('marks a mission in Intent with the extension’s icon and "In Intent"', async () => {
-    const { MissionExtensionsProvider } = await import('../../features/missions/context/MissionExtensionsContext')
-    const marks = new Map([['c-1', { label: 'In Intent', description: 'Intent mode' }]])
-    render(<MissionExtensionsProvider value={{ useConversationMarks: () => marks }}><ArcSidebar {...defaultProps} /></MissionExtensionsProvider>)
-    const row = screen.getAllByText('Fix the build')[0].closest('button') as HTMLElement
-    expect(row.querySelector('[data-testid="mission-mode-row-mark"]')).toHaveTextContent('In Intent')
   })
 
   it('marks unread background conversations calmly: accent icon, dot and words', () => {

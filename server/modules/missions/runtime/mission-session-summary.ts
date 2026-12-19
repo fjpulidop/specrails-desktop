@@ -98,7 +98,7 @@ export interface SessionHandoffRow {
   /**
    * Why: `step-boundary` (automatic), `forced` (an MCP client or the person),
    * `manual` (Start fresh with a summary); `pause` / `resume`: the handoff a
-   * paused Intent resumes from (built without an AI call, see RESUME_HANDOFF_REASONS).
+   * paused Intent resumed from (only earlier versions posted these; see RESUME_HANDOFF_REASONS).
    */
   reason: string
   /** The session that was closed and the one that continues (the same one when renewed in place). */
@@ -117,8 +117,8 @@ export interface SessionHandoffRow {
   at: string
 }
 
-/** Handoff reasons of a paused Intent (not a renewal): `resumeWith: history` ignores them as markers. */
-export const RESUME_HANDOFF_REASONS: ReadonlySet<string> = new Set(['pause', 'resume'])
+/** Handoff reasons of a paused Intent (not a renewal). Only earlier versions posted them; their rows still seed with their own heading. */
+const RESUME_HANDOFF_REASONS: ReadonlySet<string> = new Set(['pause', 'resume'])
 
 /** Parse a system row; null when it is not a session handoff marker. */
 export function parseSessionHandoffRow(content: string): SessionHandoffRow | null {
@@ -146,15 +146,9 @@ export function parseSessionHandoffRow(content: string): SessionHandoffRow | nul
  * renewed only with a `session-summary`; an Intent session also by a
  * `session-handoff` (it describes the Intent's work, not the mission before it).
  */
-export interface SessionSeedOptions {
+interface SessionSeedOptions {
   /** Treat `session-handoff` rows as markers too (an Intent session). */
   handoff?: boolean
-  /**
-   * With `handoff`: also the handoffs a paused Intent resumes from (reasons
-   * `pause` / `resume`). Default true; false is the `resumeWith: history`
-   * setting (a resumed session re-reads the history; renewal handoffs still count).
-   */
-  resumeHandoff?: boolean
 }
 
 interface SeedMarker { text: string; at: string; kind: 'summary' | 'handoff'; reason: string | null; coversThrough: string | null }
@@ -166,12 +160,11 @@ function markerOf(message: Pick<AgentMessage, 'role' | 'content'>, options: Sess
   if (!options.handoff) return null
   const handoff = parseSessionHandoffRow(message.content)
   if (!handoff) return null
-  if (options.resumeHandoff === false && RESUME_HANDOFF_REASONS.has(handoff.reason)) return null
   return { text: handoff.handoff, at: handoff.at, kind: 'handoff', reason: handoff.reason, coversThrough: handoff.coversThrough ?? null }
 }
 
 /** Index of the newest session summary marker (and, with `handoff`, handoff marker), or -1. */
-export function latestSessionSummaryIndex(messages: readonly Pick<AgentMessage, 'role' | 'content'>[], options: SessionSeedOptions = {}): number {
+function latestSessionSummaryIndex(messages: readonly Pick<AgentMessage, 'role' | 'content'>[], options: SessionSeedOptions = {}): number {
   for (let i = messages.length - 1; i >= 0; i--) {
     if (markerOf(messages[i], options)) return i
   }
@@ -198,8 +191,7 @@ function messagesAfterMarker(messages: AgentMessage[], index: number, coversThro
  * summary (or, for an Intent session, the newest handoff), marked as data,
  * followed by the bounded history of the messages that came after it; the
  * messages before the marker are never sent again. A paused Intent's handoff
- * (`pause` / `resume`) seeds its resumed session the same way, unless
- * `resumeHandoff: false` (setting `resumeWith: history`).
+ * (`pause` / `resume`, posted by earlier versions) seeds the same way.
  */
 export function buildSessionSeedBlock(messages: AgentMessage[], options: SessionSeedOptions = {}): string {
   const index = latestSessionSummaryIndex(messages, options)
@@ -248,7 +240,7 @@ function clip(value: string, max: number): string {
   return value.length > max ? `${value.slice(0, max)}…[truncated]` : value
 }
 
-export interface SessionSummaryEvidence {
+interface SessionSummaryEvidence {
   missionTitle: string | null
   transcript: Array<{ role: string; content: string }>
   includedMessages: number

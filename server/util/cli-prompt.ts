@@ -33,7 +33,6 @@ import {
   withHeadroomSpawnEnv,
 } from '../headroom-routing'
 import { assertProcessAdmission } from '../process-admission'
-import { ensureOpenSpecRuntimePluginForArgs } from '../openspec-runtime-plugin'
 import { withWindowsProviderShell } from './windows-provider-shell'
 
 // Per-call (not a frozen module const) so a test can flip the platform with a
@@ -178,7 +177,6 @@ export function ensureStdinPipe(stdio: StdioOptions | undefined): StdioOptions {
  */
 export function spawnClaude(args: string[], options: SpawnOptions = {}): ChildProcess {
   assertProcessAdmission()
-  ensureOpenSpecRuntimePluginForArgs(args)
   options = withWindowsProviderShell('claude', options)
   options = withHeadroomSpawnEnv('claude', options)
   let child: ChildProcess
@@ -454,8 +452,5 @@ export function spawnAiCli(
   if (binary === 'codex') return spawnCodex(args, options)
   if (binary === 'gemini') return spawnGemini(args, options)
   if (binary === 'kimi') return spawnKimi(args, options)
-  // An explicitly selected Claude executable can be an absolute path/shim.
-  // Its adapter still supplies the same exact managed-plugin argv contract.
-  ensureOpenSpecRuntimePluginForArgs(args)
   return spawnCli(binary, args, options)
 }

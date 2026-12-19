@@ -43,7 +43,7 @@ export interface ChoicePoint {
 }
 
 /** What the person picked in the client's form. */
-export type Picked = { id: string } | { other: string }
+type Picked = { id: string } | { other: string }
 
 /** desktop_settings key: "off" keeps choices in the chat (the agent's menu) even when the client can show a form. */
 export const CHOICES_IN_CLIENT_KEY = 'mcp_choices_in_client'
@@ -109,7 +109,7 @@ export function compactChoices(choices: readonly Choice[], options: { calls?: bo
 }
 
 /** `label — effect` for one form entry (cost appended when known). */
-export function choiceTitle(choice: Choice, t: Translate): string {
+function choiceTitle(choice: Choice, t: Translate): string {
   const parts = [choice.label]
   if (choice.effect) parts.push(choice.effect)
   let title = parts.join(' — ')

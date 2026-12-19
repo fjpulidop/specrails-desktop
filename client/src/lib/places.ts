@@ -16,17 +16,11 @@ export type PlaceMode = 'kanban' | 'agent'
 
 /** `?spec=<ticketId>` — the spec detail modal. */
 export const SPEC_PARAM = 'spec'
-/** `?review=<prDeliveryId>` — the review packet over a mission (route `/review/:id` in Board mode). */
-export const REVIEW_PARAM = 'review'
-/** `?job=<jobId>` — the job detail over a mission (route `/jobs/:id` in Board mode). */
-export const JOB_PARAM = 'job'
 /** `?mission=<conversationId>` — the selected mission (Mission mode). */
 export const MISSION_PARAM = 'mission'
 /** `?inbox=1` — the "Needs you" inbox panel, over whatever place the person is on. */
 export const INBOX_PARAM = 'inbox'
-/** `?live=1` — the live board (every run of every project), over whatever place the person is on. */
-export const LIVE_BOARD_PARAM = 'live'
-/** `?overlay=loops|plugins|docs|analytics` — a full-page modal. */
+/** `?overlay=plugins|docs|analytics` — a full-page modal. */
 export const OVERLAY_PARAM = 'overlay'
 /**
  * `?view=<savedViewId>` — a saved specs-board view (CD4). NOT a place: opening a
@@ -37,7 +31,7 @@ export const VIEW_PARAM = 'view'
 /** `?p=<projectId>` — the project a place belongs to (Back across a project switch restores it). */
 export const PROJECT_PARAM = 'p'
 
-export const OVERLAY_KINDS = ['loops', 'plugins', 'docs', 'analytics'] as const
+const OVERLAY_KINDS = ['plugins', 'docs', 'analytics'] as const
 export type OverlayKind = (typeof OVERLAY_KINDS)[number]
 
 export function parseOverlay(value: string | null): OverlayKind | null {
@@ -47,7 +41,7 @@ export function parseOverlay(value: string | null): OverlayKind | null {
 /** Marker stored in `location.state` on entries a place param pushed, so closing pops them. */
 export const PLACE_PUSH_STATE = 'placePush'
 
-export interface PlaceLocation {
+interface PlaceLocation {
   pathname: string
   search: string
 }
@@ -61,59 +55,39 @@ export interface PlaceEntry extends PlaceLocation {
   label?: string
 }
 
-/** `/review/:id` → id. */
-export function reviewIdFromPath(pathname: string): string | null {
-  const m = /^\/review\/([^/]+)\/?$/.exec(pathname)
-  return m ? decodeURIComponent(m[1]) : null
-}
-
-/** `/jobs/:id` → id. */
-export function jobIdFromPath(pathname: string): string | null {
-  const m = /^\/jobs\/([^/]+)\/?$/.exec(pathname)
-  return m ? decodeURIComponent(m[1]) : null
-}
-
 /**
  * The mode-aware identity of a place in `mode`: two entries with the same key
  * are the same place, so Back/Forward skip the duplicate instead of landing on
  * something that looks like a no-op.
  *
  * - Board mode: the route (+ spec, + docs/analytics overlays). `?mission` is
- *   meaningless there; `?review`/`?job`/loops/plugins overlays are the same
- *   place as their route form (`/review/:id`, `/jobs/:id`, `/loops`, `/plugins`).
- * - Mission mode: the mission + overlays (spec, review, job, overlay). Board
- *   routes (`/jobs`, `/analytics`...) render nothing there, so they collapse
- *   onto the mission itself; `/docs` stays a real routed place; `/loops`,
- *   `/plugins`, `/review/:id` map to their modal form. See `isComposeKey` for
- *   the compose screen.
+ *   meaningless there; the plugins overlay is the same place as its route form
+ *   (`/plugins`).
+ * - Mission mode: the mission + overlays (spec, overlay). Board routes
+ *   (`/analytics`...) render nothing there, so they collapse onto the mission
+ *   itself; `/docs` stays a real routed place; `/plugins` maps to its modal
+ *   form. See `isComposeKey` for the compose screen.
  */
 export function placeKey(entry: PlaceLocation & { projectId?: string | null }, mode: PlaceMode): string | null {
   const params = new URLSearchParams(entry.search)
   const path = entry.pathname
   const spec = params.get(SPEC_PARAM) ?? ''
-  const reviewId = params.get(REVIEW_PARAM) ?? reviewIdFromPath(path) ?? ''
-  const jobId = params.get(JOB_PARAM) ?? jobIdFromPath(path) ?? ''
   let overlay: string = parseOverlay(params.get(OVERLAY_PARAM)) ?? ''
-  if (path.startsWith('/loops')) overlay = 'loops'
-  else if (path.startsWith('/plugins')) overlay = 'plugins'
+  if (path.startsWith('/plugins')) overlay = 'plugins'
   const project = entry.projectId ?? ''
   // Appended only while open, so the key of every other place keeps its shape.
-  const inbox = (params.get(INBOX_PARAM) === '1' ? '|i=1' : '') + (params.get(LIVE_BOARD_PARAM) === '1' ? '|l=1' : '')
+  const inbox = params.get(INBOX_PARAM) === '1' ? '|i=1' : ''
 
   if (mode === 'kanban') {
-    // Param-form overlays that only exist as modals in Mission mode collapse onto their route.
-    const asRoute = reviewId ? `/review/${reviewId}`
-      : jobId ? `/jobs/${jobId}`
-        : overlay === 'loops' && !path.startsWith('/loops') ? '/loops'
-          : overlay === 'plugins' && !path.startsWith('/plugins') ? '/plugins'
-            : path
+    // The param-form overlay that only exists as a modal in Mission mode collapses onto its route.
+    const asRoute = overlay === 'plugins' && !path.startsWith('/plugins') ? '/plugins' : path
     const kanbanOverlay = overlay === 'docs' || overlay === 'analytics' ? overlay : ''
     return `k|${project}|${asRoute}|s=${spec}|o=${kanbanOverlay}${inbox}`
   }
 
   const mission = params.get(MISSION_PARAM) ?? ''
   const isDocsRoute = path.startsWith('/docs')
-  return `a|${project}|${isDocsRoute ? path : '/'}|m=${mission}|s=${spec}|r=${reviewId}|j=${jobId}|o=${overlay}${inbox}`
+  return `a|${project}|${isDocsRoute ? path : '/'}|m=${mission}|s=${spec}|o=${overlay}${inbox}`
 }
 
 /**

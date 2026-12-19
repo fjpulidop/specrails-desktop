@@ -6,22 +6,13 @@ import { spawnSync } from 'child_process'
 
 import { CoreUpdateManager, defaultNpmInstall, fetchCompatibleRelease } from './core-update-manager'
 import { DESKTOP_LEVEL } from './core-package'
-import { frameworkRoot, readCurrentFrameworkVersion } from './framework-manager'
-import { managedCoreRoot, resolveCoreRuntime } from './core-runtime'
+import { managedCoreRoot, readActiveCoreVersion, resolveCoreRuntime } from './core-runtime'
 
-/** Minimal fake of core's compiled CLI — enough for install-framework + swap-current. */
-const FAKE_CLI = `
-const fs = require('fs'); const path = require('path')
-function arg(n){const i=process.argv.indexOf('--'+n);return i>=0?process.argv[i+1]:undefined}
-const pd=(p)=>p==='codex'?'.codex':p==='gemini'?'.gemini':'.claude'
-function swap(fw,v){const c=path.join(fw,'current');try{fs.unlinkSync(c)}catch{}fs.symlinkSync(v,c)}
-const sub=process.argv[2]
-if(sub==='install-framework'){const fw=arg('framework-dir');const v=arg('version');const d=path.join(fw,v,pd(arg('provider')),'agents');fs.mkdirSync(d,{recursive:true});fs.writeFileSync(path.join(d,'sr-architect.md'),'x');if(!process.argv.includes('--no-swap'))swap(fw,v);process.exit(0)}
-if(sub==='swap-current'){const fw=arg('framework-dir');const v=arg('version');if(!fs.existsSync(path.join(fw,v)))process.exit(41);swap(fw,v);process.exit(0)}
-process.exit(7)
-`
-/** Fake CLI whose install-framework always fails. */
-const FAKE_CLI_FAIL = `process.exit(2)`
+/** Where an installation from before Core stopped installing a framework recorded the Core in use (read only). */
+const earlierFrameworkRoot = (home: string): string => path.join(home, '.specrails', 'framework')
+
+/** A Core package's CLI entry: Desktop only checks that it is there (it never runs it on update). */
+const FAKE_CLI = `process.exit(0)`
 
 function writeCore(dir: string, version: string, cliBody = FAKE_CLI, engines?: Record<string, string>): void {
   mkdirSync(path.join(dir, 'dist', 'installer'), { recursive: true })
@@ -188,7 +179,7 @@ describe('CoreUpdateManager', () => {
     })
 
     it('never chooses a deprecated version, an unreadable level or an unsupported major', async () => {
-      const document = registryDocument({ latest: '7.0.0' }, { '6.7.0': {}, '6.7.1': { deprecated: 'broken: use 6.7.2' }, '6.7.2': { level: '^1' }, '7.0.0': {} })
+      const document = registryDocument({ latest: '8.0.0' }, { '6.7.0': {}, '6.7.1': { deprecated: 'broken: use 6.7.2' }, '6.7.2': { level: '^1' }, '8.0.0': {} })
       expect(await fetchCompatibleRelease('latest', { fetchImpl: registryFetch(document).fetchImpl, level: 9 })).toEqual({ version: '6.7.0', distTag: 'latest', needsNewerDesktop: '6.7.2' })
       await expect(fetchCompatibleRelease('latest', { fetchImpl: registryFetch(registryDocument({ latest: '6.7.0' }, { '6.7.0': { level: '>=99' } })).fetchImpl }))
         .rejects.toThrow(/No published Core works with this Desktop/)
@@ -229,15 +220,15 @@ describe('CoreUpdateManager', () => {
     })
   })
 
-  it.each(['6.2.0', '7.0.0'])('offers only compatible registry updates: %s', async (latest) => {
+  it.each(['6.2.0', '8.0.0'])('offers only compatible registry updates: %s', async (latest) => {
     bundle('6.1.0')
     const manager = new CoreUpdateManager({ home, fetchLatest: async () => latest })
     expect((await manager.checkForUpdate()).updateAvailable).toBe(latest === '6.2.0')
   })
 
-  it('offers repair of Core 6 when the active framework has no runtime', async () => {
+  it('offers repair of Core 6 when the Core an earlier installation recorded has no runtime', async () => {
     bundle('6.1.0')
-    const root = frameworkRoot(home)
+    const root = earlierFrameworkRoot(home)
     mkdirSync(path.join(root, '6.2.0'), { recursive: true })
     symlinkSync('6.2.0', path.join(root, 'current'))
     const manager = new CoreUpdateManager({ home, fetchLatest: async () => '6.2.0', npmInstall: stagingInstaller('6.2.0') })
@@ -268,7 +259,7 @@ describe('CoreUpdateManager', () => {
       expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/needs a newer Specrails Desktop/) })
       // The reason stays readable after the request (API and MCP callers see no progress events).
       expect(m.getStatus().lastError).toMatch(/needs a newer Specrails Desktop/)
-      expect(readCurrentFrameworkVersion(home)).not.toBe('6.9.0')
+      expect(readActiveCoreVersion(home)).not.toBe('6.9.0')
       expect(existsSync(path.join(managedCoreRoot(home), '6.9.0'))).toBe(false)
     })
   })
@@ -294,7 +285,7 @@ describe('CoreUpdateManager', () => {
       const { m } = autoManager({ latest: '6.6.0' })
       expect(m.getStatus().autoUpdate).toMatchObject({ enabled: true, active: true, inactiveReason: null })
       expect(await m.autoUpdatePass()).toBe('updated')
-      expect(readCurrentFrameworkVersion(home)).toBe('6.6.0')
+      expect(readActiveCoreVersion(home)).toBe('6.6.0')
       expect(m.getStatus()).toMatchObject({ updateAvailable: false, autoUpdate: { waitingForIdle: false, lastError: null } })
     })
 
@@ -304,7 +295,7 @@ describe('CoreUpdateManager', () => {
       const { m, fetches } = autoManager({ latest: '6.6.0', busy: () => busy })
       expect(await m.autoUpdatePass()).toBe('waiting')
       expect(m.getStatus().autoUpdate.waitingForIdle).toBe(true)
-      expect(readCurrentFrameworkVersion(home)).not.toBe('6.6.0')
+      expect(readActiveCoreVersion(home)).not.toBe('6.6.0')
       busy = false
       expect(await m.autoUpdatePass()).toBe('updated')
       expect(fetches()).toBe(1)
@@ -357,31 +348,28 @@ describe('CoreUpdateManager', () => {
   })
 
   describe('update', () => {
-    it('materializes + swaps current to the newer staged core and broadcasts', async () => {
+    it('installs the newer Core, makes it the Core in use and broadcasts progress, writing nothing else', async () => {
       bundle('4.8.0')
       const events: Array<Record<string, unknown>> = []
       const m = new CoreUpdateManager({
         home,
         broadcast: (msg) => events.push(msg as Record<string, unknown>),
-        providers: () => ['claude', 'gemini'],
         fetchLatest: async () => '4.9.0',
         npmInstall: stagingInstaller('4.9.0'),
       })
       await m.checkForUpdate()
       const res = await m.update()
       expect(res).toEqual({ ok: true, version: '4.9.0' })
-      expect(readCurrentFrameworkVersion(home)).toBe('4.9.0')
-      const fw = frameworkRoot(home)
-      expect(existsSync(path.join(fw, '4.9.0', '.claude', 'agents', 'sr-architect.md'))).toBe(true)
-      expect(existsSync(path.join(fw, '4.9.0', '.gemini', 'agents'))).toBe(true)
+      expect(readActiveCoreVersion(home)).toBe('4.9.0')
+      expect(resolveCoreRuntime(home)).toMatchObject({ version: '4.9.0', source: 'managed' })
+      // No framework is materialized under the Specrails home any more.
+      expect(existsSync(earlierFrameworkRoot(home))).toBe(false)
       const phases = events.filter((e) => e.type === 'core_update.progress').map((e) => e.phase)
-      expect(phases).toContain('downloading')
-      expect(phases).toContain('materializing')
-      expect(phases).toContain('done')
-      expect(events.some((e) => e.type === 'framework.updated' && e.version === '4.9.0')).toBe(true)
+      expect(phases).toEqual(['downloading', 'done'])
+      expect(events.some((e) => e.type === 'framework.updated')).toBe(false)
     })
 
-    it('keeps the full runtime across a real Node restart and uses it for offline materialization', async () => {
+    it('keeps the full runtime across a real Node restart', async () => {
       bundle('4.12.0')
       const statuses: boolean[] = []
       const manager = new CoreUpdateManager({
@@ -397,8 +385,7 @@ describe('CoreUpdateManager', () => {
       expect(await manager.update('5.0.0')).toEqual({ ok: true, version: '5.0.0' })
       expect(statuses).toEqual([false])
       const entry = path.resolve('server/core-runtime.ts')
-      const framework = path.resolve('server/framework-manager.ts')
-      const script = `const { resolveCoreRuntime } = require(${JSON.stringify(entry)}); const { FrameworkManager } = require(${JSON.stringify(framework)}); const home=${JSON.stringify(home)}; const runtime=resolveCoreRuntime(home); const fm=new FrameworkManager({home}); const boot=fm.versionCheck(['claude']); const materialized=fm.materialize(undefined,['codex']); process.stdout.write(JSON.stringify({runtime,boot,materialized}));`
+      const script = `const { resolveCoreRuntime } = require(${JSON.stringify(entry)}); const home=${JSON.stringify(home)}; const runtime=resolveCoreRuntime(home); process.stdout.write(JSON.stringify({runtime}));`
       const child = spawnSync(process.execPath, ['--import', 'tsx', '-e', script], {
         encoding: 'utf8', timeout: 20_000,
         env: { ...process.env, SPECRAILS_BUNDLED_CORE_PATH: bundledCore, SPECRAILS_CORE_BIN: '', SPECRAILS_REGISTRY_HOME: home },
@@ -406,9 +393,7 @@ describe('CoreUpdateManager', () => {
       expect(child.status, child.stderr).toBe(0)
       const result = JSON.parse(child.stdout)
       expect(result.runtime).toMatchObject({ version: '5.0.0', source: 'managed' })
-      expect(result.boot).toEqual({ swapped: false, version: '5.0.0' })
-      expect(result.materialized.errors).toEqual([])
-      expect(result.materialized.providers).toEqual(['codex', 'claude'])
+      expect(existsSync(path.join(managedCoreRoot(home), '5.0.0', 'node_modules', 'retained-dependency', 'index.js'))).toBe(true)
       expect(new CoreUpdateManager({ home }).getStatus()).toMatchObject({ currentVersion: '5.0.0', runtimeVersion: '5.0.0', runtimeSource: 'managed', bundledVersion: '4.12.0' })
     })
 
@@ -417,7 +402,7 @@ describe('CoreUpdateManager', () => {
       const manager = new CoreUpdateManager({ home, npmInstall: stagingInstaller('5.1.0') })
       expect(await manager.update('5.0.0')).toMatchObject({ ok: false, error: expect.stringMatching(/does not match/) })
       expect(resolveCoreRuntime(home)?.version).toBe('4.12.0')
-      expect(readCurrentFrameworkVersion(home)).toBeNull()
+      expect(readActiveCoreVersion(home)).toBeNull()
     })
     it('repairs an incomplete retained package automatically while retaining its old contents', async () => {
       bundle('4.12.0')
@@ -429,17 +414,12 @@ describe('CoreUpdateManager', () => {
       const backup = readdirSync(managedCoreRoot(home)).find(name => name.startsWith('.previous-5.0.0-'))!
       expect(readFileSync(path.join(managedCoreRoot(home), backup, 'installation', 'previous-evidence.txt'), 'utf8')).toBe('retain this failed stage')
     })
-    it('does not move current if recovery metadata cannot be persisted', async () => {
+    it('activates the Core even when the registry cache cannot be written', async () => {
       bundle('4.12.0')
-      const fw = frameworkRoot(home)
-      mkdirSync(path.join(fw, '4.12.0'), { recursive: true })
-      symlinkSync('4.12.0', path.join(fw, 'current'))
       mkdirSync(path.join(managedCoreRoot(home), 'update-status.json'), { recursive: true })
-      let reseeded = false
-      const manager = new CoreUpdateManager({ home, npmInstall: stagingInstaller('5.0.0'), reseed: async () => { reseeded = true; return [] } })
-      expect(await manager.update('5.0.0')).toMatchObject({ ok: false, error: expect.stringMatching(/persist Core update recovery state/) })
-      expect(readCurrentFrameworkVersion(home)).toBe('4.12.0')
-      expect(reseeded).toBe(false)
+      const manager = new CoreUpdateManager({ home, npmInstall: stagingInstaller('5.0.0') })
+      expect(await manager.update('5.0.0')).toEqual({ ok: true, version: '5.0.0' })
+      expect(readActiveCoreVersion(home)).toBe('5.0.0')
     })
     it('does not replace a newer registry-latest result with the explicitly installed version', async () => {
       bundle('4.12.0')
@@ -450,37 +430,29 @@ describe('CoreUpdateManager', () => {
       expect(manager.getStatus()).toMatchObject({ latestVersion: '5.1.0', currentVersion: '5.0.0', updateAvailable: true, lastCheckedAt: checkedAt })
     })
 
-    it('persists partial project refresh and retries it offline after restart without reporting premature success', async () => {
+    it('reinstalls a retained package offline, and never touches a project', async () => {
       bundle('4.12.0')
-      const events: string[] = []
-      const manager = new CoreUpdateManager({
-        home, npmInstall: stagingInstaller('5.0.0'),
-        reseed: async () => [{ projectId: 'fixture-project', error: 'copy failed' }],
-        broadcast: event => { if (event.phase) events.push(String(event.phase)) },
-      })
-      expect(await manager.update('5.0.0')).toMatchObject({ ok: false, error: expect.stringMatching(/fixture-project/) })
-      expect(events).not.toContain('done')
-      const restarted = new CoreUpdateManager({
-        home,
-        npmInstall: () => { throw new Error('network must not be used for repair') },
-        reseed: async () => [{ projectId: 'fixture-project' }],
-      })
-      expect(restarted.getStatus()).toMatchObject({ pendingVersion: '5.0.0', updateAvailable: true, currentVersion: '5.0.0' })
-      expect(await restarted.update()).toEqual({ ok: true, version: '5.0.0' })
-      expect(restarted.getStatus()).toMatchObject({ pendingVersion: null, migrationError: null, updating: false })
+      const project = mkdtempSync(path.join(os.tmpdir(), 'cu-project-'))
+      try {
+        expect(await new CoreUpdateManager({ home, npmInstall: stagingInstaller('5.0.0') }).update('5.0.0')).toEqual({ ok: true, version: '5.0.0' })
+        // Repair of a broken active package (here: its pointer rewound) works without the network.
+        writeFileSync(path.join(managedCoreRoot(home), 'current.json'), JSON.stringify({ version: '4.12.0' }))
+        const restarted = new CoreUpdateManager({ home, npmInstall: () => { throw new Error('network must not be used for repair') } })
+        expect(await restarted.update('5.0.0')).toEqual({ ok: true, version: '5.0.0' })
+        expect(readdirSync(project)).toEqual([])
+      } finally {
+        rmSync(project, { recursive: true, force: true })
+      }
     })
 
     it('stages the download under a fully realpathed tmp dir (symlinked macOS /var/folders)', async () => {
-      // Core's cli.js auto-run guard compares import.meta.url (realpathed by
-      // Node) against the literal argv[1]; a symlinked staging path makes the
-      // child a silent exit-0 no-op. The staging dir must therefore already be
-      // symlink-free.
+      // The staged package is compared by its real path, so the staging dir
+      // must already be symlink-free.
       bundle('4.8.0')
       let stagedCwd = ''
       let stagedReal = ''
       const m = new CoreUpdateManager({
         home,
-        providers: () => ['claude'],
         fetchLatest: async () => '4.9.0',
         npmInstall: (spec, cwd) => {
           stagedCwd = cwd
@@ -508,7 +480,7 @@ describe('CoreUpdateManager', () => {
       const m = new CoreUpdateManager({ home, npmInstall: async () => { throw new Error('npm install timed out after 180 s') } })
       const res = await m.update('4.9.0')
       expect(res).toEqual({ ok: false, error: 'npm install timed out after 180 s' })
-      expect(readCurrentFrameworkVersion(home)).toBeNull()
+      expect(readActiveCoreVersion(home)).toBeNull()
       // Not stuck in "updating": a retry runs again.
       expect((await m.update('4.9.0')).error).not.toMatch(/already in progress/)
     })
@@ -523,8 +495,8 @@ describe('CoreUpdateManager', () => {
 
     it('rejects a target that is not newer than current', async () => {
       bundle('5.0.0')
-      // Seed framework/current at 5.0.0.
-      const fw = frameworkRoot(home)
+      // An earlier installation recorded 5.0.0 as the Core in use.
+      const fw = earlierFrameworkRoot(home)
       mkdirSync(path.join(fw, '5.0.0'), { recursive: true })
       symlinkSync('5.0.0', path.join(fw, 'current'))
       const m = new CoreUpdateManager({ home, npmInstall: stagingInstaller('4.0.0') })
@@ -533,60 +505,7 @@ describe('CoreUpdateManager', () => {
       expect(res.error).toMatch(/not newer/i)
     })
 
-    it('surfaces a materialize failure as a failed result + error event', async () => {
-      bundle('4.8.0')
-      const events: Array<Record<string, unknown>> = []
-      const m = new CoreUpdateManager({
-        home,
-        broadcast: (msg) => events.push(msg as Record<string, unknown>),
-        npmInstall: stagingInstaller('4.9.0', FAKE_CLI_FAIL),
-      })
-      const res = await m.update('4.9.0')
-      expect(res.ok).toBe(false)
-      expect(readCurrentFrameworkVersion(home)).toBeNull()
-      expect(events.some((e) => e.type === 'core_update.progress' && e.phase === 'error')).toBe(true)
-    })
-
-    it('surfaces the swap-current subprocess stderr in the error', async () => {
-      bundle('4.8.0')
-      // install-framework succeeds; swap-current fails loudly.
-      const cliSwapFail = FAKE_CLI.replace(
-        `if(sub==='swap-current'){const fw=arg('framework-dir');const v=arg('version');if(!fs.existsSync(path.join(fw,v)))process.exit(41);swap(fw,v);process.exit(0)}`,
-        `if(sub==='swap-current'){process.stderr.write('symlink EPERM: operation not permitted');process.exit(41)}`,
-      )
-      const m = new CoreUpdateManager({
-        home,
-        npmInstall: stagingInstaller('4.9.0', cliSwapFail),
-      })
-      const res = await m.update('4.9.0')
-      expect(res.ok).toBe(false)
-      expect(res.error).toMatch(/swap-current failed: .*EPERM/)
-      expect(readCurrentFrameworkVersion(home)).toBeNull()
-    })
-
-    it('fails BEFORE the swap when materialize reports no errors but zero providers', async () => {
-      bundle('4.8.0')
-      let swapAttempted = false
-      const m = new CoreUpdateManager({
-        home,
-        npmInstall: stagingInstaller('4.9.0'),
-        makeFramework: () =>
-          ({
-            bundledVersion: () => '4.9.0',
-            materializeAsync: async () => ({ ran: true, version: '4.9.0', providers: [], errors: [] }),
-            swapCurrentDetailed: () => {
-              swapAttempted = true
-              return { ok: false, detail: null }
-            },
-          }) as unknown as import('./framework-manager').FrameworkManager,
-      })
-      const res = await m.update('4.9.0')
-      expect(res.ok).toBe(false)
-      expect(res.error).toMatch(/without materializing any provider/)
-      expect(swapAttempted).toBe(false)
-    })
-
-    it('fails when the staged core has no cli.js', async () => {
+    it('fails when the staged core is not a usable package (no cli.js)', async () => {
       bundle('4.8.0')
       const m = new CoreUpdateManager({
         home,
@@ -595,7 +514,7 @@ describe('CoreUpdateManager', () => {
       })
       const res = await m.update('4.9.0')
       expect(res.ok).toBe(false)
-      expect(res.error).toMatch(/cli\.js/)
+      expect(res.error).toMatch(/not usable/)
     })
   })
 })
@@ -627,5 +546,4 @@ describe('defaultNpmInstall (non-blocking)', () => {
       .rejects.toThrow(/timed out/)
     expect(Date.now() - started).toBeLessThan(5_000)
   })
-
 })

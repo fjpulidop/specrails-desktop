@@ -1,7 +1,6 @@
 import i18n from '../../../lib/i18n'
 import { requestOpenMission } from '../../../lib/mission-events'
 import { createAgentConversation, sendAgentMessage } from './agent-api'
-import { readLastTierLevel } from './agent-chat-storage'
 
 /**
  * Add project ▸ "Talk it through in a mission": a mission with no project whose
@@ -11,7 +10,6 @@ import { readLastTierLevel } from './agent-chat-storage'
 export async function startWorkspaceMission(): Promise<string> {
   const created = await createAgentConversation({
     pinnedProjectId: null,
-    tierLevel: readLastTierLevel(),
     opening: { kind: 'workspace', text: i18n.t('agent:workspaceMission.opening') },
   })
   requestOpenMission(created.id)
@@ -24,7 +22,7 @@ export async function startWorkspaceMission(): Promise<string> {
  * mission waits for the person.
  */
 export async function startProjectMission(projectId: string, idea: string): Promise<string> {
-  const created = await createAgentConversation({ pinnedProjectId: projectId, tierLevel: readLastTierLevel() })
+  const created = await createAgentConversation({ pinnedProjectId: projectId })
   requestOpenMission(created.id)
   if (idea.trim()) await sendAgentMessage(created.id, idea.trim())
   return created.id

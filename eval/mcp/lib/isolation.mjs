@@ -4,21 +4,54 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { assertIsolatedTarget, IsolationError } from '../../../scripts/benchmark/lib/isolation.mjs'
 
 /** The person's own apps: packaged (4200/4201) and dev (4300/4301). */
 export const PERSON_PORTS = Object.freeze([4200, 4201, 4300, 4301])
 export const DEFAULT_PORT = 4400
 export const DEFAULT_CLIENT_PORT = 4401
-export { IsolationError }
 
-/** Validated `{ home, port, clientPort }`; refuses the person's data home and ports. */
+export class IsolationError extends Error {
+  constructor(message) { super(message); this.name = 'IsolationError' }
+}
+
+const normalize = p => path.resolve(p).replace(/[\\/]+$/, '')
+
+function parsePort(value, flag) {
+  const n = Number(value)
+  if (!Number.isInteger(n) || n <= 0 || n > 65535) throw new IsolationError(`${flag} must be a TCP port (got ${value})`)
+  return n
+}
+
+/**
+ * Validated `{ home, port, clientPort }`; refuses the person's data home (the home directory, ~/.specrails and
+ * anything inside it, ~/.specrails-dev) and the ports of their own apps.
+ */
 export function assertEvalTarget(target, env = { userHome: os.homedir() }) {
-  const checked = assertIsolatedTarget(target, env)
-  for (const port of [checked.port, checked.clientPort]) {
-    if (port !== undefined && PERSON_PORTS.includes(port)) throw new IsolationError(`Refusing port ${port}: it belongs to the person's own Specrails app.`)
+  const userHome = normalize(env.userHome)
+  if (!target?.home || !String(target.home).trim()) throw new IsolationError('--home is required (an isolated registry home such as ~/.specrails-dev-mcpeval)')
+  const home = normalize(String(target.home).replace(/^~(?=$|[\\/])/, userHome))
+  const forbidden = [userHome, path.join(userHome, '.specrails'), path.join(userHome, '.specrails-dev')]
+  if (forbidden.includes(home)) throw new IsolationError(`Refusing registry home ${home}: it is the person's own Specrails data. Pass a dedicated --home.`)
+  if (home === path.parse(home).root) throw new IsolationError('Refusing the filesystem root as registry home')
+  if (home.startsWith(path.join(userHome, '.specrails') + path.sep)) throw new IsolationError(`Refusing registry home ${home}: it is inside ~/.specrails.`)
+  const port = parsePort(target.port, '--port')
+  const clientPort = target.clientPort === undefined || target.clientPort === null || target.clientPort === '' ? undefined : parsePort(target.clientPort, '--client-port')
+  for (const [flag, value] of [['--port', port], ['--client-port', clientPort]]) {
+    if (value !== undefined && PERSON_PORTS.includes(value)) throw new IsolationError(`Refusing ${flag} ${value}: it belongs to the person's own Specrails app.`)
   }
-  return checked
+  if (clientPort !== undefined && clientPort === port) throw new IsolationError('--client-port must differ from --port')
+  return { home, port, clientPort }
+}
+
+/**
+ * A git remote the harness may push to while seeding repositories: only a local bare repository under the work
+ * directory. Anything else (a hosted remote, ssh, https) is refused, so seeding never publishes.
+ */
+export function assertLocalRemote(remote, workDir) {
+  const resolved = normalize(remote)
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(remote) || /^[^/\\]+@[^:]+:/.test(remote)) throw new IsolationError(`Refusing remote ${remote}: only local bare repositories are allowed`)
+  if (!resolved.startsWith(normalize(workDir) + path.sep)) throw new IsolationError(`Refusing remote ${remote}: it is outside the work directory`)
+  return resolved
 }
 
 /**

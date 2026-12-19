@@ -23,7 +23,7 @@ import * as path from 'path'
 
 const POLL_MS = 50
 /** Commits and staging release the lock well within this. */
-export const INDEX_LOCK_MAX_WAIT_MS = 1_000
+const INDEX_LOCK_MAX_WAIT_MS = 1_000
 const MAX_REMEMBERED = 64
 
 /** lockPath → identity of the lock that outlived a full wait. */
@@ -141,7 +141,7 @@ export async function inspectIndexLock(cwd: string): Promise<IndexLockObservatio
 const LOCK_FAILURE_RE = /Unable to create '([^']*index\.lock)': File exists/
 
 /** True when Git's stderr reports it could not take the index lock. */
-export function isIndexLockFailure(stderr: string): boolean {
+function isIndexLockFailure(stderr: string): boolean {
   return LOCK_FAILURE_RE.test(stderr)
 }
 

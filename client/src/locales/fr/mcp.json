@@ -20,13 +20,12 @@
   },
   "tiers": {
     "heading": "Niveaux de permission",
-    "description": "Chaque niveau qu’un client peut utiliser. La lecture est toujours active et les autres sont activés par défaut. Désactivez-en un pour restreindre les clients.",
     "read": "Lecture",
     "readHelp": "Parcourir les projets, les spécifications et les analyses. Toujours autorisé.",
     "write": "Écriture",
     "writeHelp": "Créer et modifier des specs.",
     "aiSpawn": "Lancer l'IA",
-    "aiSpawnHelp": "Lancer des rails et des exécutions avec vos CLI d’IA.",
+    "aiSpawnHelp": "Construire des Specs avec vos CLI d’IA, en direct ou sur un rail.",
     "destructive": "Destructif",
     "destructiveHelp": "Supprimer des specs et d'autres données du projet.",
     "updateFailed": "Impossible de mettre à jour les permissions"
@@ -52,9 +51,7 @@
   },
   "tray": {
     "open": "Ouvrir",
-    "exit": "Quitter",
-    "statusOn": "Serveur MCP : activé",
-    "statusOff": "Serveur MCP : désactivé"
+    "exit": "Quitter"
   },
   "external": {
     "heading": "Serveurs MCP externes",
@@ -73,7 +70,6 @@
       "name": "Nom (p. ex. jira-tools)",
       "command": "Commande (p. ex. npx)",
       "args": "Arguments (séparés par des espaces)",
-      "env": "Environnement (KEY=VALUE par ligne)",
       "cancel": "Annuler",
       "save": "Enregistrer",
       "nameLabel": "Nom",
@@ -134,7 +130,7 @@
   },
   "preferences": {
     "threshold": "Demander avant de dépenser",
-    "thresholdHelp": "Une IA connectée vous demande d'abord quand le travail qu'elle lance pourrait coûter plus que ce montant, ou lance plus d'une exécution. Les PR, fusions et suppressions demandent toujours.",
+    "thresholdHelp": "Une IA connectée vous demande d’abord quand le travail qu’elle lance pourrait coûter plus que ce montant, ou lance plus d’un rail. Les PR, merges et suppressions demandent toujours.",
     "thresholdInvalid": "Saisissez un montant de 0 à {{max}}",
     "v2": "Outils MCP simplifiés",
     "v2Help": "15 outils avec les prochaines étapes prêtes, une attente sans interrogation répétée et des réponses dans votre langue. Activés par défaut ; désactivez-les pour donner aux clients l'ancien jeu d'outils. S'applique aux nouvelles sessions du client.",

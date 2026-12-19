@@ -1,5 +1,5 @@
 import { MISSION_ACCESS_REASON, MOBILE_MCP_ACTIONS } from './mobile-mcp'
-import { isMissionRailCardsEnabled, isCodeExplorerEnabled } from '../feature-flags'
+import { isCodeExplorerEnabled } from '../feature-flags'
 import { Router, type Request, type Response } from 'express'
 import type { DbInstance } from '../db'
 import { getAgentConversation } from '../modules/agents/runtime/agent-store'
@@ -19,20 +19,20 @@ const MOBILE_IMAGE_MAX_BYTES = 6 * 1024 * 1024
 
 const ID = /^[A-Za-z0-9_-]{1,160}$/
 /** 3: the phone reaches everything through `/v1/mcp/:tool` (the REST routes of 2 are gone). */
-export const MOBILE_PROTOCOL_VERSION = 3
+const MOBILE_PROTOCOL_VERSION = 3
 
 /** What a device limited to some projects may not call: mission conversations and machine processes reach past any one project. */
 const ALL_PROJECTS_TOOLS = new Set(['specrails_missions', 'specrails_system'])
 
-export function mobileCapabilities(db: DbInstance, deviceId: string) {
+function mobileCapabilities(db: DbInstance, deviceId: string) {
   const missions = process.env.SPECRAILS_AGENT_CHAT !== 'false' && getAllowedProjects(db, deviceId) === null
   // `mcp`: the tool actions /v1/mcp/:tool runs for this device. A device
-  // limited to some projects keeps specs, rails, runs, the inbox… on its
+  // limited to some projects keeps its Specs, chains and inbox on its
   // projects; only what reaches past them (missions, processes) leaves.
   const mcp = Object.fromEntries(Object.entries(MOBILE_MCP_ACTIONS)
     .filter(([tool]) => missions || !ALL_PROJECTS_TOOLS.has(tool))
     .map(([tool, actions]) => [tool, [...actions]]))
-  return { protocolVersion: MOBILE_PROTOCOL_VERSION, features: { missions, missionControl: missions, missionQueue: missions, missionProcesses: missions, repositories: true, codeExplorer: isCodeExplorerEnabled(), missionRailCards: missions && isMissionRailCardsEnabled(), missionImages: missions, mcp },
+  return { protocolVersion: MOBILE_PROTOCOL_VERSION, features: { missions, missionControl: missions, missionQueue: missions, missionProcesses: missions, repositories: true, codeExplorer: isCodeExplorerEnabled(), missionImages: missions, mcp },
     ...(!missions ? { missionsUnavailableReason: process.env.SPECRAILS_AGENT_CHAT === 'false' ? 'Missions are disabled on Desktop.' : MISSION_ACCESS_REASON } : {}) }
 }
 

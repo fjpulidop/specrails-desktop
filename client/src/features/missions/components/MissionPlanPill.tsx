@@ -3,24 +3,24 @@
 // the composer. Source: the latest silent `mission-plan` system row (server
 // mission-plan.ts), written from the agent's own todo list (Claude's task list,
 // Codex's update_plan) or `specrails_mission(plan)`, plus the Specrails overlay:
-// several steps may be in progress at once, a step whose helpers finished waits
-// for the agent's review, a stuck delegated step is blocked, and each step shows
-// its helpers as small quiet chips. Hover or focus opens the steps.
+// several steps may be in progress at once, a step whose sub-agents finished
+// waits for the agent's review, and each step shows its sub-agents as small
+// quiet chips. Hover or focus opens the steps.
 
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Bot, Check, Circle, Eye, GitBranch, ListChecks, OctagonAlert } from 'lucide-react'
+import { Bot, Check, Circle, Eye, ListChecks, OctagonAlert } from 'lucide-react'
 import { HoverPopover } from '../../../components/ui/hover-popover'
 import { RunStateDot } from '../../../components/ui/run-state/run-state-dot'
 import type { RunState } from '../../../components/ui/run-state/run-state'
 import { cn } from '../../../lib/utils'
-import { useDelegatedSteps, type DelegatedStepView } from '../lib/delegated-steps-api'
 
-export type PlanStepStatus = 'pending' | 'in_progress' | 'review' | 'blocked' | 'completed'
-export type PlanHelperState = 'running' | 'done' | 'failed' | 'blocked' | 'cancelled'
-export interface PlanStepHelper { kind: 'subagent' | 'step'; id: string; label: string; state: PlanHelperState }
-export interface MissionPlanStep { id: string | null; content: string; status: PlanStepStatus; helpers: PlanStepHelper[] }
-export interface MissionPlanView { title: string | null; steps: MissionPlanStep[]; at: string | null }
+type PlanStepStatus = 'pending' | 'in_progress' | 'review' | 'blocked' | 'completed'
+type PlanHelperState = 'running' | 'done' | 'failed' | 'blocked' | 'cancelled'
+/** A sub-agent the agent launched for a step. */
+interface PlanStepHelper { kind: 'subagent'; id: string; label: string; state: PlanHelperState }
+interface MissionPlanStep { id: string | null; content: string; status: PlanStepStatus; helpers: PlanStepHelper[] }
+interface MissionPlanView { title: string | null; steps: MissionPlanStep[]; at: string | null }
 
 const STATUSES: readonly PlanStepStatus[] = ['pending', 'in_progress', 'review', 'blocked', 'completed']
 const HELPER_STATES: readonly PlanHelperState[] = ['running', 'done', 'failed', 'blocked', 'cancelled']
@@ -29,8 +29,9 @@ function parseHelpers(value: unknown): PlanStepHelper[] {
   if (!Array.isArray(value)) return []
   return value.flatMap((raw) => {
     const helper = raw && typeof raw === 'object' ? raw as Record<string, unknown> : null
-    if (!helper || (helper.kind !== 'subagent' && helper.kind !== 'step') || typeof helper.id !== 'string' || !HELPER_STATES.includes(helper.state as PlanHelperState)) return []
-    return [{ kind: helper.kind, id: helper.id, label: typeof helper.label === 'string' ? helper.label : '', state: helper.state as PlanHelperState }]
+    // Other kinds of helper belong to plans from before Specs: they are not shown.
+    if (!helper || helper.kind !== 'subagent' || typeof helper.id !== 'string' || !HELPER_STATES.includes(helper.state as PlanHelperState)) return []
+    return [{ kind: 'subagent', id: helper.id, label: typeof helper.label === 'string' ? helper.label : '', state: helper.state as PlanHelperState }]
   })
 }
 
@@ -104,34 +105,17 @@ const STEP_TEXT: Record<PlanStepStatus, string> = {
   completed: 'text-muted-foreground line-through decoration-muted-foreground/40',
   in_progress: 'font-medium text-foreground', review: 'text-foreground', blocked: 'text-foreground', pending: 'text-muted-foreground',
 }
-const DELEGATED_TONE: Record<string, string> = {
-  integrated: 'text-accent-success', conflicts: 'text-accent-warning', failed: 'text-destructive', budget_exhausted: 'text-accent-warning', cancelled: 'text-muted-foreground',
-}
 /** A helper's state in the app's status vocabulary (running is the working lamp, never a pulsing colour of its own). */
 const HELPER_RUN_STATE: Record<PlanHelperState, RunState> = {
   running: 'working', done: 'done', failed: 'failed', blocked: 'blocked', cancelled: 'stopped',
 }
-const matchKey = (text: string) => text.replace(/\s+/g, ' ').trim().toLowerCase()
 /** Sub-agent chips shown per step before "+N". */
 const MAX_CHIPS = 3
-
-/** A delegated step, quietly: who runs it (Specrails, apart) and where it is. */
-function DelegatedLine({ step }: { step: DelegatedStepView }) {
-  const { t } = useTranslation('agent')
-  const files = step.integration?.conflicts?.length ?? step.result.diffstat?.files ?? 0
-  return (
-    <span className={cn('mt-0.5 flex items-center gap-1 text-xs', DELEGATED_TONE[step.state] ?? 'text-muted-foreground')} data-testid="mission-plan-delegated" data-state={step.state}>
-      <GitBranch className="h-3 w-3 shrink-0" aria-hidden />
-      {t('missionPlan.delegated.label')} · {t(`missionPlan.delegated.state.${step.state}`)}
-      {files > 0 && (step.state === 'integrated' || step.state === 'conflicts' || step.state === 'ready') ? ` · ${t('missionPlan.delegated.files', { count: files })}` : ''}
-    </span>
-  )
-}
 
 /** The sub-agents working on a step: one small chip each (its label and a state dot), live first. */
 function HelperChips({ helpers }: { helpers: PlanStepHelper[] }) {
   const { t } = useTranslation('agent')
-  const agents = helpers.filter((helper) => helper.kind === 'subagent' && helper.state !== 'cancelled')
+  const agents = helpers.filter((helper) => helper.state !== 'cancelled')
   if (!agents.length) return null
   const shown = agents.slice(0, MAX_CHIPS)
   return (
@@ -151,29 +135,10 @@ function HelperChips({ helpers }: { helpers: PlanStepHelper[] }) {
   )
 }
 
-/** `projectId` / `conversationId`: the mission's delegated steps show on their plan step (absent: none read). */
-export function MissionPlanPill({ messages, projectId, conversationId }: { messages: ReadonlyArray<{ role: string; content: string }>; projectId?: string | null; conversationId?: string | null }) {
+export function MissionPlanPill({ messages }: { messages: ReadonlyArray<{ role: string; content: string }> }) {
   const { t } = useTranslation('agent')
   const plan = useMemo(() => latestPlan(messages), [messages])
-  const delegated = useDelegatedSteps(projectId, conversationId)
-  // A delegated step sits on the plan step the server linked it to, else on the step with its text.
-  const byStep = useMemo(() => {
-    const map = new Map<number, DelegatedStepView>()
-    if (!plan) return map
-    const linked = new Map<string, number>()
-    plan.steps.forEach((step, index) => step.helpers.forEach((helper) => { if (helper.kind === 'step') linked.set(helper.id, index) }))
-    for (const step of delegated) {
-      const index = linked.get(step.id) ?? plan.steps.findIndex((item) => matchKey(item.content) === matchKey(step.step))
-      if (index >= 0) map.set(index, step) // the latest attempt of a step wins
-    }
-    return map
-  }, [delegated, plan])
   if (!plan) return null
-  const placed = new Set([...byStep.values()].map((step) => step.id))
-  // Delegated steps no plan step carries (the plan was rewritten since): one row per step, its latest attempt.
-  const latestUnplanned = new Map<string, DelegatedStepView>()
-  for (const step of delegated) if (!placed.has(step.id)) latestUnplanned.set(matchKey(step.step), step)
-  const unplanned = [...latestUnplanned.values()]
   const done = plan.steps.filter((step) => step.status === 'completed').length
   const total = plan.steps.length
   const current = plan.steps.filter((step) => step.status === 'in_progress')
@@ -200,8 +165,8 @@ export function MissionPlanPill({ messages, projectId, conversationId }: { messa
         </button>
       }
     >
-      {/* Head and foot stay put; the plan and the other delegated steps each scroll in their own region, so a
-          long plan never pushes the panel past the window. */}
+      {/* Head and foot stay put; the steps scroll in their own region, so a long plan never pushes the
+          panel past the window. */}
       <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="mission-plan">
         <div className="flex shrink-0 items-center gap-2">
           <ListChecks className="h-4 w-4 shrink-0 text-accent-primary" aria-hidden />
@@ -226,29 +191,11 @@ export function MissionPlanPill({ messages, projectId, conversationId }: { messa
                     {t(`missionPlan.stepNote.${step.status}`)}
                   </span>
                 )}
-                {byStep.get(index) && <DelegatedLine step={byStep.get(index)!} />}
                 <HelperChips helpers={step.helpers} />
               </span>
             </li>
           ))}
         </ol>
-        {unplanned.length > 0 && (
-          <div className="flex min-h-[4.5rem] flex-[1_1_auto] flex-col gap-2 border-t border-border/60 pt-3" data-testid="mission-plan-delegated-other">
-            <p className="flex shrink-0 items-baseline justify-between gap-2 text-xs text-muted-foreground">
-              <span className="font-medium">{t('missionPlan.delegated.other')}</span>
-              <span className="tabular-nums">{unplanned.length}</span>
-            </p>
-            <ul className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-contain pr-2 [scrollbar-gutter:stable] [scrollbar-width:thin]">
-              {unplanned.map((step) => (
-                <li key={step.id} className="text-sm leading-5 text-muted-foreground">
-                  {/* A step an agent named with a whole sentence: two lines, the rest on hover. */}
-                  <span className="line-clamp-2" title={step.step}>{step.step}</span>
-                  <DelegatedLine step={step} />
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
         {current.length > 0 && done < total && <p className="line-clamp-2 shrink-0 text-xs text-muted-foreground" data-testid="mission-plan-now">{t('missionPlan.now', { step: current.map((step) => step.content).join(' · ') })}</p>}
         {(review > 0 || blocked > 0) && done < total && (
           <p className="text-xs text-muted-foreground" data-testid="mission-plan-attention">

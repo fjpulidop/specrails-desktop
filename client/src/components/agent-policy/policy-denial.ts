@@ -5,7 +5,7 @@
  * - missions: a `system` row `{ kind: 'policy-denied', rule, reason, tool }`.
  */
 
-export const POLICY_RULES = [
+const POLICY_RULES = [
   'git-force-push',
   'git-push-protected',
   'git-push-delete',
@@ -18,9 +18,9 @@ export const POLICY_RULES = [
   'machine-install',
   'policy-error',
 ] as const
-export type PolicyRule = typeof POLICY_RULES[number]
+type PolicyRule = typeof POLICY_RULES[number]
 
-export function isPolicyRule(value: unknown): value is PolicyRule {
+function isPolicyRule(value: unknown): value is PolicyRule {
   return typeof value === 'string' && (POLICY_RULES as readonly string[]).includes(value)
 }
 
@@ -28,15 +28,6 @@ export interface PolicyDenial {
   rule: PolicyRule
   reason: string
   tool?: string
-}
-
-const LOG_LINE_RE = /^\[specrails-policy:([a-z-]+)\]\s*(.*)$/s
-
-/** A job/loop log line written for a denial, or null. */
-export function parsePolicyLogLine(line: string): PolicyDenial | null {
-  const match = LOG_LINE_RE.exec(line)
-  if (!match || !isPolicyRule(match[1])) return null
-  return { rule: match[1], reason: match[2]!.trim() }
 }
 
 /** A mission system row for a denial, or null. */

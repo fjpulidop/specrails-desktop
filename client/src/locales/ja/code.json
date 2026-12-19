@@ -1,7 +1,6 @@
 {
   "page": {
-    "resizeFileTree": "ファイルツリーのサイズを変更",
-    "selectFile": "プレビューするファイルを選択してください。"
+    "resizeFileTree": "ファイルツリーのサイズを変更"
   },
   "resizer": {
     "hint": "ドラッグでサイズ変更。ダブルクリックでリセット。"
@@ -9,7 +8,7 @@
   "toolbar": {
     "scope": "スコープ",
     "allAi": "すべての AI",
-    "spec": "スペック",
+    "spec": "Spec",
     "ticketIdPlaceholder": "id",
     "copyFilePath": "ファイルパスをコピー",
     "generateSummary": "要約を生成",
@@ -17,15 +16,14 @@
     "generating": "生成中…",
     "regenerating": "再生成中…",
     "summaryUnavailable": "要約は利用できません: {{reason}}",
-    "jobContext": "ジョブコンテキスト",
+    "jobContext": "以前のジョブ",
     "clear": "クリア"
   },
   "provenancePanel": {
-    "jobTitle": "ジョブ {{jobId}}",
-    "specTitle": "スペック #{{ticketId}}",
+    "jobTitle": "以前のジョブ {{jobId}}",
+    "specTitle": "Spec #{{ticketId}}",
     "touchedFiles_one": "変更ファイル {{count}} 件",
-    "touchedFiles_other": "変更ファイル {{count}} 件",
-    "log": "ログ"
+    "touchedFiles_other": "変更ファイル {{count}} 件"
   },
   "kind": {
     "created": "作成",
@@ -43,19 +41,14 @@
     "markdownViewMode": "Markdown 表示モード",
     "preview": "プレビュー",
     "raw": "Raw",
-    "missingFile": "このファイルは AI ジョブによって変更されましたが、作業ツリーにはもう存在しません。",
+    "missingFile": "このファイルは AI によって変更されましたが、作業ツリーにはもう存在しません。",
     "binaryFile": "バイナリファイルです。",
     "tooLarge": "ファイルが大きすぎてプレビューできません ({{size}} MB)。",
     "noContent": "表示できる内容がありません。",
     "pathCopied": "パスをコピーしました",
     "copyPathFailed": "パスをコピーできませんでした",
-    "budgetPrompt": "予算上限を超過して実行しますか？",
-    "edit": "編集",
-    "save": "保存",
-    "saving": "保存中…",
-    "saved": "ファイルを保存しました",
-    "saveFailed": "保存に失敗しました",
-    "budgetPromptBody": "ファイル要約の AI 予算上限に達しました。それでも再生成すると、上限を超えて要約がもう 1 回実行されます。",
+    "budgetPrompt": "支出上限を超えて実行しますか？",
+    "budgetPromptBody": "ファイル要約の AI 支出上限に達しました。それでも再生成すると、上限を超えて要約がもう 1 回作成されます。",
     "budgetPromptConfirm": "それでも再生成"
   },
   "summary": {
@@ -93,15 +86,15 @@
       "created": "このファイルはこの spec の実装中に作成されました。",
       "modified": "このファイルはこの spec の実装中に変更されました。",
       "deleted": "このファイルはこの spec の実装中に削除されました。",
-      "createdNoSpec": "このファイルは AI ジョブによって作成されました。",
-      "modifiedNoSpec": "このファイルは AI ジョブによって変更されました。",
-      "deletedNoSpec": "このファイルは AI ジョブによって削除されました。"
+      "createdNoSpec": "このファイルは以前の AI ジョブによって作成されました。",
+      "modifiedNoSpec": "このファイルは以前の AI ジョブによって変更されました。",
+      "deletedNoSpec": "このファイルは以前の AI ジョブによって削除されました。"
     },
     "explain": "この変更を説明",
     "explaining": "説明を生成中…",
     "explainFailed": "説明を生成できませんでした",
     "explainUnavailable": "選択したプロバイダーが安全な出力専用モードを強制できないため、AI による説明は利用できません。",
-    "budgetReached": "月間 AI 予算に達しました。",
+    "budgetReached": "月間 AI 支出上限に達しました。",
     "generateAnyway": "それでも生成する",
     "explainedBy": "{{model}} による説明",
     "linesAdded": "追加された行",
@@ -113,18 +106,17 @@
     "title_other": "AI 変更履歴 · {{count}} 件の変更",
     "show": "表示",
     "hide": "非表示",
-    "unknownJob": "不明なジョブ",
-    "filterByJob": "ジョブ {{jobId}} でコードを絞り込み",
+    "unknownJob": "不明な以前のジョブ",
+    "filterByJob": "以前のジョブ {{jobId}} でコードを絞り込み",
     "diff": "差分",
-    "openSpec": "スペック #{{ticketId}} を開く",
-    "specChip": "スペック #{{ticketId}}",
+    "openSpec": "Spec #{{ticketId}} を開く",
+    "specChip": "Spec #{{ticketId}}",
     "loadingDiff": "差分を読み込み中...",
-    "diffUnavailable": "この過去の変更の差分は利用できません。新しいジョブからはパッチが自動的に保存されます。",
-    "diffTruncated": "[差分は切り捨てられました]"
+    "diffUnavailable": "この以前の変更には差分がありません。Specrails がパッチを保存する前に記録されたものです。"
   },
   "tree": {
-    "jobFiles": "ジョブのファイル",
-    "specFiles": "スペックのファイル",
+    "jobFiles": "以前のジョブのファイル",
+    "specFiles": "Spec のファイル",
     "touchedByAi": "AI が変更",
     "allFiles": "すべてのファイル",
     "collapseAll": "すべてのフォルダを折りたたむ",
@@ -132,28 +124,26 @@
     "touchedCount_one": "AI が変更したファイル {{count}} 件",
     "touchedCount_other": "AI が変更したファイル {{count}} 件",
     "loadingFiles": "ファイルを読み込み中…",
-    "emptyTouched": "AI が変更したファイルはまだありません。ジョブを実行するか、「すべてのファイル」に切り替えてください。",
+    "emptyTouched": "AI が変更したファイルは記録されていません。「すべてのファイル」に切り替えてください。",
     "showAllFiles": "すべてのファイルを表示",
     "noFiles": "ファイルがありません。",
     "folderTouched_one": "このフォルダ以下に AI が変更したファイルが {{count}} 件あります",
     "folderTouched_other": "このフォルダ以下に AI が変更したファイルが {{count}} 件あります",
-    "jobTitle": "ジョブ {{jobId}}",
-    "createdBySpec": "スペック #{{id}} の実装中に作成",
-    "modifiedBySpec": "スペック #{{id}} の実装中に変更",
-    "latestTitleCreated": "最新の AI ジョブがこのファイルを追加しました",
-    "latestTitleModified": "最新の AI ジョブがこのファイルを変更しました",
-    "latestTitleDeleted": "最新の AI ジョブがこのファイルを削除しました",
+    "jobTitle": "以前のジョブ {{jobId}}",
+    "createdBySpec": "Spec #{{id}} の実装中に作成",
+    "modifiedBySpec": "Spec #{{id}} の実装中に変更",
+    "latestTitleCreated": "最後に記録された AI の変更でこのファイルが追加されました",
+    "latestTitleModified": "最後に記録された AI の変更でこのファイルが変更されました",
+    "latestTitleDeleted": "最後に記録された AI の変更でこのファイルが削除されました",
     "loadFailed": "ファイルツリーを読み込めませんでした。表示中のファイルは前回正常に読み込まれたものです。",
     "partial": "ファイルツリーは一部のみです。検索でフォルダーや名前を絞り込むか、更新してください。"
   },
   "monaco": {
-    "loadFailed": "コードビューアの読み込みに失敗しました。",
-    "reload": "再読み込み",
-    "loadingEditor": "エディタを読み込み中…"
+    "loadFailed": "コードビューアの読み込みに失敗しました。"
   },
   "ticketFiles": {
-    "title": "このスペックが変更したファイル",
-    "jobTitle": "ジョブ {{jobId}}",
+    "title": "この Spec が変更したファイル",
+    "jobTitle": "以前のジョブ {{jobId}}",
     "loading": "記録されたファイルを読み込み中…",
     "loadFailed": "記録されたファイルを読み込めませんでした。",
     "retry": "再試行",
@@ -177,7 +167,7 @@
     "description": "リポジトリを探索し、必要なコードを見つけ、Specrails による変更を確認できます。",
     "findCode": "コードを探す",
     "viewActivity": "変更を調べる",
-    "sourceHint": "ファイルには登録済みチェックアウトの現在の内容を表示します。アクティビティには未統合の作業を含む実行時の変更を保持します。"
+    "sourceHint": "「ファイル」は現在登録されているチェックアウトを表示します。「アクティビティ」には、統合されなかった作業も含め、Specrails が記録した変更が残ります。"
   },
   "search": {
     "find": "ファイル名",
@@ -201,11 +191,11 @@
     "noMatchesPartial": "検索済みの範囲に一致する結果はありません。未検索のファイルまたはリポジトリがあります。"
   },
   "activity": {
-    "description": "Specrails の実行で記録された変更を、リポジトリと実行ごとに表示します。",
+    "description": "Specrails が記録した変更を、リポジトリと、変更を行った作業ごとにまとめて表示します。",
     "scope": "アクティビティの範囲",
     "failed": "記録されたアクティビティを読み込めませんでした。",
     "partial": "この履歴は不完全です。更新するかリポジトリを選んで追加の記録を確認してください。",
-    "empty": "この範囲にはまだ変更の記録がありません。完了した実行がここに表示されます。",
+    "empty": "この範囲に記録された変更はありません。",
     "patch": "パッチあり",
     "partialPatch": "部分的なパッチ",
     "noPatch": "保存されたパッチなし",
@@ -215,7 +205,7 @@
   "reader": {
     "currentFile": "現在のファイル",
     "recordedChange": "記録された変更",
-    "recordedNotice": "このパッチは過去の実行を記録したもので、登録済みチェックアウトの現在の内容とは異なる場合があります。",
+    "recordedNotice": "このパッチは以前の変更を記録したものです。現在登録されているチェックアウトとは異なる場合があります。",
     "diffFailed": "記録された変更を読み込めませんでした。",
     "retry": "再試行",
     "patchIncomplete": "保存されたパッチは不完全です。この記録から不足する内容を復元することはできません。",

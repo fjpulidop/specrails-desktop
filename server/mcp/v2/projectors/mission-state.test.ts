@@ -1,21 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { projectCards, projectMissionState, type MissionFacts } from './mission-state'
 
-const draft = (ready: boolean) => '```intent-draft\n' + JSON.stringify({
-  title: 'Greeting', problem: 'People are not greeted.', outcome: 'A greeting shows on load.',
-  successSignals: ['The greeting shows'], affects: ['Visitors'], constraints: [], openQuestions: [],
-  readings: { restated: 'Show a greeting.', alternative: 'Send a greeting email.', discriminator: 'On screen or by email?' }, ready,
-}) + '\n```'
-
-describe('intent-draft card decisions', () => {
-  it('an open intent asks which reading; a settled one offers only Explore or Delegate, as the card does', () => {
-    const open = projectCards([{ id: 'm1', role: 'assistant', content: draft(false), created_at: 'now' }], { busy: false })
-    expect(open.find((card) => card.kind === 'intent-draft')?.decisions).toEqual(['restated', 'alternative'])
-    const settled = projectCards([{ id: 'm2', role: 'assistant', content: draft(true), created_at: 'now' }], { busy: false })
-    expect(settled.find((card) => card.kind === 'intent-draft')?.decisions).toEqual(['explore', 'delegate'])
-  })
-})
-
 describe('mission delivery state', () => {
   const facts = (patch: Partial<MissionFacts> = {}): MissionFacts => ({
     ref: 'mission:c1' as MissionFacts['ref'], conversationId: 'c1', updatedAt: '2026-12-12T11:52:59.000Z', archived: false, busy: false,
@@ -33,7 +18,7 @@ describe('mission delivery state', () => {
   it('what holds the input while the mission works becomes the hold, and nothing when idle', () => {
     for (const [kind, key] of [['input_waiting', 'missions.hold.input_waiting'], ['behind_agent_turn', 'missions.hold.behind_agent_turn'], ['stuck', 'missions.hold.input_stuck']] as const) {
       const state = projectMissionState(facts({ busy: true, queued: 1, deliveryHold: { kind, since: '2026-12-12T11:53:00.000Z' } }))
-      expect(state.hold).toMatchObject({ kind: 'queued', code: kind, reasonKey: key, params: { count: 1 }, since: '2026-12-12T11:53:00.000Z' })
+      expect(state.hold).toMatchObject({ kind: 'input', code: kind, reasonKey: key, params: { count: 1 }, since: '2026-12-12T11:53:00.000Z' })
     }
     expect(projectMissionState(facts({ deliveryHold: { kind: 'stuck', since: null } })).hold).toBeNull()
   })

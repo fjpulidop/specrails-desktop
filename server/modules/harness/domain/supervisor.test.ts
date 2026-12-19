@@ -28,6 +28,14 @@ describe('the supervisor of a rail', () => {
     expect(superviseRail(facts({ held: 'network' }))).toEqual({ kind: 'wait', why: 'network' })
   })
 
+  it('while a spending limit of the project or the app is used up: lets a running turn end, then starts nothing and says nothing', () => {
+    expect(superviseRail(facts({ held: 'limit', turnLive: true }))).toEqual({ kind: 'none' })
+    expect(superviseRail(facts({ held: 'limit' }))).toEqual({ kind: 'wait', why: 'limit' })
+    expect(superviseRail(facts({ held: 'limit', started: false }))).toEqual({ kind: 'wait', why: 'limit' })
+    // The Spec's own limit still speaks over it.
+    expect(superviseRail(facts({ held: 'limit', turnLive: true, workedMs: 241 * 60_000 }))).toMatchObject({ kind: 'stop', rule: 'budget', interrupt: true })
+  })
+
   it('warns once when most of the budget is used, and stops when it is gone, cutting a running turn', () => {
     const near = { workedMs: 200 * 60_000 }
     expect(superviseRail(facts({ ...near, turnLive: true }))).toEqual({ kind: 'tell', about: 'budget', text: RAIL_TEXTS.budget })

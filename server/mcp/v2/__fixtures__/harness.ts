@@ -62,7 +62,7 @@ export async function call(client: Client, name: string, args: Record<string, un
 /**
  * Registers several v2 tools on the harness server with `ctx.v2.dispatch`
  * wired between them (a delegating action and its target, e.g. insights
- * budget_set → settings set). Returns the callbacks by tool name.
+ * limits_set → settings set). Returns the callbacks by tool name.
  */
 export function registerTools(h: Harness, tools: readonly V2ToolDef[], options: Omit<RegisterOptions, 'dispatch' | 'catalog'> & { catalog: V2Catalog }): Map<string, V2Callback> {
   const callbacks = new Map<string, V2Callback>()

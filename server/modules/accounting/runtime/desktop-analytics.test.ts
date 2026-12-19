@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, it, expect, vi } from 'vitest'
 // suite runs in (UTC in CI; Europe, the Americas and East Asia locally).
 beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-15T10:30:00.000Z') }) })
 afterAll(() => { vi.useRealTimers() })
-import { APP_LEDGER_ROW_ID, getDesktopAnalytics, getDesktopTodayStats, getDesktopRecentJobs } from './desktop-analytics'
+import { APP_LEDGER_ROW_ID, getDesktopAnalytics, getDesktopTodayStats } from './desktop-analytics'
 import { initDb } from '../../../db'
 import { recordInvocation, type Surface } from './ai-invocations'
 import { initDesktopDb, recordAgentInvocation } from '../../../desktop-db'
@@ -20,27 +20,15 @@ import type { DbInstance } from '../../../db'
 interface JobSeed { costUsd: number | null; status: string; startedAt?: string; estimated?: boolean }
 interface InvSeed { costUsd: number | null; surface: Surface; startedAt?: string; estimated?: boolean; status?: 'success' | 'failed' | 'aborted' }
 
-// A job entry seeds BOTH a jobs row (for the job-COUNT metrics) and a matching
-// ai_invocations `surface='job'` row (for COST — MED-8 sources cost from
-// ai_invocations, not the jobs table). `extraInvocations` seeds non-job
-// billable surfaces so tests can prove they now feed the app-level KPI.
+// A job entry seeds an ai_invocations `surface='job'` row: spend is read from
+// the ledger only (the old `jobs` table is never read). `extraInvocations`
+// seeds other billable surfaces so tests can prove they feed the app-level KPI.
 function makeProjectDb(jobs: JobSeed[], extraInvocations: InvSeed[] = []): DbInstance {
   const db = initDb(':memory:')
   const today = new Date().toISOString().slice(0, 10)
   let i = 0
   for (const job of jobs) {
     const startedAt = job.startedAt ?? `${today}T10:00:00.000Z`
-    db.prepare(`
-      INSERT INTO jobs (id, command, status, started_at, finished_at, total_cost_usd, total_cost_usd_estimated, duration_ms)
-      VALUES (?, 'implement', ?, ?, ?, ?, ?, 1000)
-    `).run(
-      crypto.randomUUID(),
-      job.status,
-      startedAt,
-      `${today}T10:01:00.000Z`,
-      job.costUsd,
-      job.estimated ? 1 : 0
-    )
     recordInvocation(db, {
       id: `job-inv-${i++}`,
       project_id: 'p',
@@ -104,9 +92,8 @@ describe('getDesktopAnalytics', () => {
     const registry = makeRegistry([])
     const result = getDesktopAnalytics(registry, { period: '7d' })
 
-    expect(result.kpi.totalJobs).toBe(0)
     expect(result.kpi.totalCostUsd).toBe(0)
-    expect(result.kpi.successRate).toBe(0)
+    expect(result.kpi.costToday).toBe(0)
     expect(result.projectBreakdown).toEqual([])
     expect(result.costTimeline).toEqual([])
   })
@@ -126,10 +113,29 @@ describe('getDesktopAnalytics', () => {
 
     const result = getDesktopAnalytics(registry, { period: '7d' })
 
-    expect(result.kpi.totalJobs).toBe(3)
-    // All three ai_invocations rows are authoritative (estimated=0) → all count.
+    // All three ai_invocations rows are authoritative (estimated=0) → all count, the failed one too.
     expect(result.kpi.totalCostUsd).toBeCloseTo(0.06, 5)
-    expect(result.kpi.successRate).toBeCloseTo(2 / 3, 5)
+    expect(result.kpi.pricedRuns).toBe(3)
+  })
+
+  it('is spend only: no run counts, success rates or durations, and old jobs rows are never read', () => {
+    const db = makeProjectDb([{ costUsd: 0.04, status: 'completed' }])
+    // A leftover row of the old jobs table (nothing writes it any more) must not show anywhere.
+    db.prepare(`
+      INSERT INTO jobs (id, command, status, started_at, finished_at, total_cost_usd, total_cost_usd_estimated, duration_ms)
+      VALUES ('old-job', 'implement', 'completed', ?, ?, 9, 0, 1000)
+    `).run(new Date().toISOString(), new Date().toISOString())
+    const registry = makeRegistry([{ id: 'p1', name: 'Proj', db }])
+
+    const result = getDesktopAnalytics(registry, { period: '7d' })
+    expect(result.kpi.totalCostUsd).toBeCloseTo(0.04, 5)
+    for (const field of ['totalJobs', 'successRate', 'jobsToday', 'avgDurationMs']) {
+      expect(result.kpi).not.toHaveProperty(field)
+      expect(result.projectBreakdown[0]).not.toHaveProperty(field)
+    }
+    const today = getDesktopTodayStats(registry)
+    expect(today.costToday).toBeCloseTo(0.04, 5)
+    expect(today).not.toHaveProperty('jobsToday')
   })
 
   it('returns one entry per project in projectBreakdown', () => {
@@ -179,7 +185,7 @@ describe('getDesktopAnalytics', () => {
     expect(() => getDesktopAnalytics(registry, { period: 'custom', from: '2026-01-01', to: 'garbage' })).not.toThrow()
   })
 
-  it('jobsToday and costToday reflect only today\'s data', () => {
+  it('costToday and its coverage reflect only today\'s data', () => {
     const today = new Date().toISOString().slice(0, 10)
     const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10)
 
@@ -191,8 +197,9 @@ describe('getDesktopAnalytics', () => {
 
     const result = getDesktopAnalytics(registry, { period: '7d' })
 
-    expect(result.kpi.jobsToday).toBe(1)
+    expect(result.kpi.pricedTodayRuns).toBe(1)
     expect(result.kpi.costToday).toBeCloseTo(0.10, 5)
+    expect(result.kpi.totalCostUsd).toBeCloseTo(0.30, 5)
   })
 
   it('a run just after local midnight is today and lands on that local day in the timeline (any timezone)', () => {
@@ -258,8 +265,7 @@ describe('getDesktopAnalytics — MED-8 all-surface sourcing', () => {
     expect(result.kpi.costToday).toBeCloseTo(0.20, 5)
     const todayEntry = result.costTimeline.find((e) => e.date === today)
     expect(todayEntry!.costUsd).toBeCloseTo(0.20, 5)
-    // Job COUNT metrics remain jobs-table scoped (non-job surfaces don't inflate them).
-    expect(result.kpi.totalJobs).toBe(1)
+    expect(result.kpi.pricedRuns).toBe(5)
   })
 
   it('counts every status (a failed/aborted invocation still contributes cost)', () => {
@@ -386,7 +392,7 @@ describe('getDesktopTodayStats', () => {
         { costUsd: 0.25, status: 'completed', startedAt: '2026-11-17T11:00:00.000Z' }, // local today 00:00
       ])
       const stats = getDesktopTodayStats(makeRegistry([{ id: 'p1', name: 'A', db }]), now)
-      expect(stats.jobsToday).toBe(1)
+      expect(stats.pricedRuns).toBe(1)
       expect(stats.costToday).toBeCloseTo(0.25, 5)
     } finally {
       if (previousTz === undefined) delete process.env.TZ
@@ -397,8 +403,7 @@ describe('getDesktopTodayStats', () => {
   it('returns zeros when no projects', () => {
     const registry = makeRegistry([])
     const stats = getDesktopTodayStats(registry)
-    expect(stats.costToday).toBe(0)
-    expect(stats.jobsToday).toBe(0)
+    expect(stats).toEqual({ costToday: 0, estimatedCostToday: 0, includesEstimated: false, pricedRuns: 0, unpricedRuns: 0 })
   })
 
   it('aggregates today stats from all projects', () => {
@@ -411,7 +416,7 @@ describe('getDesktopTodayStats', () => {
     ])
 
     const stats = getDesktopTodayStats(registry)
-    expect(stats.jobsToday).toBe(2)
+    expect(stats.pricedRuns).toBe(2)
     expect(stats.costToday).toBeCloseTo(0.12, 5)
   })
 
@@ -444,7 +449,7 @@ describe('getDesktopTodayStats', () => {
     expect(stats.costToday).toBeCloseTo(0.08 + 0.99 + 0.05, 5) // 1.12
     expect(stats.estimatedCostToday).toBeCloseTo(0.99 + 0.05, 5) // 1.04
     expect(stats.includesEstimated).toBe(true)
-    expect(stats.jobsToday).toBe(2) // job-count metric stays jobs-table scoped
+    expect(stats.pricedRuns).toBe(3)
   })
 
   it('folds app-level agent-chat spend into costToday', () => {
@@ -473,61 +478,13 @@ describe('getDesktopTodayStats', () => {
   })
 })
 
-// ─── getDesktopRecentJobs ─────────────────────────────────────────────────────────
-
-describe('getDesktopRecentJobs', () => {
-  it('returns empty list when no projects', () => {
-    const registry = makeRegistry([])
-    expect(getDesktopRecentJobs(registry)).toEqual([])
-  })
-
-  it('returns jobs sorted by started_at descending', () => {
-    const today = new Date().toISOString().slice(0, 10)
-    const db = makeProjectDb([
-      { costUsd: 0.01, status: 'completed', startedAt: `${today}T08:00:00.000Z` },
-      { costUsd: 0.02, status: 'completed', startedAt: `${today}T10:00:00.000Z` },
-    ])
-    const registry = makeRegistry([{ id: 'p1', name: 'Proj', db }])
-    const jobs = getDesktopRecentJobs(registry)
-    expect(jobs[0].started_at > jobs[1].started_at).toBe(true)
-  })
-
-  it('merges jobs across projects and respects limit', () => {
-    const today = new Date().toISOString().slice(0, 10)
-    const db1 = makeProjectDb([
-      { costUsd: 0.01, status: 'completed', startedAt: `${today}T09:00:00.000Z` },
-      { costUsd: 0.01, status: 'completed', startedAt: `${today}T11:00:00.000Z` },
-    ])
-    const db2 = makeProjectDb([
-      { costUsd: 0.01, status: 'running', startedAt: `${today}T10:00:00.000Z` },
-    ])
-    const registry = makeRegistry([
-      { id: 'p1', name: 'Alpha', db: db1 },
-      { id: 'p2', name: 'Beta', db: db2 },
-    ])
-    const jobs = getDesktopRecentJobs(registry, 2)
-    expect(jobs).toHaveLength(2)
-    expect(jobs[0].started_at >= jobs[1].started_at).toBe(true)
-  })
-
-  it('includes projectId and projectName on each job', () => {
-    const db = makeProjectDb([{ costUsd: 0.01, status: 'completed' }])
-    const registry = makeRegistry([{ id: 'proj-1', name: 'MyProject', db }])
-    const jobs = getDesktopRecentJobs(registry)
-    expect(jobs[0].projectId).toBe('proj-1')
-    expect(jobs[0].projectName).toBe('MyProject')
-  })
-})
-
-// ─── getDesktopAnalytics — buildWhere edge cases ──────────────────────────────────
-
 describe('getDesktopAnalytics — custom period edge cases', () => {
   it('handles custom period with only from date', () => {
     const db = makeProjectDb([{ costUsd: 0.05, status: 'completed' }])
     const registry = makeRegistry([{ id: 'p1', name: 'Proj', db }])
     const today = new Date().toISOString().slice(0, 10)
     const result = getDesktopAnalytics(registry, { period: 'custom', from: today })
-    expect(result.kpi.totalJobs).toBeGreaterThanOrEqual(0)
+    expect(result.kpi.totalCostUsd).toBeCloseTo(0.05, 5)
   })
 
   it('handles custom period with only to date', () => {
@@ -535,24 +492,24 @@ describe('getDesktopAnalytics — custom period edge cases', () => {
     const registry = makeRegistry([{ id: 'p1', name: 'Proj', db }])
     const today = new Date().toISOString().slice(0, 10)
     const result = getDesktopAnalytics(registry, { period: 'custom', to: today })
-    expect(result.kpi.totalJobs).toBeGreaterThanOrEqual(0)
+    expect(result.kpi.totalCostUsd).toBeCloseTo(0.05, 5)
   })
 })
 
-// ─── App ledger (missions, Intent, Home & Blueprint) counted everywhere ───────
+// ─── App ledger (missions, with or without a project) counted everywhere ─────
 
 describe('getDesktopAnalytics — app ledger rows', () => {
   let n = 0
   const turn = (ddb: DbInstance, projectId: string | null, startedAt: string, cost: number | null, extra: Record<string, unknown> = {}) =>
     recordAgentInvocation(ddb, { id: `t${n++}`, conversation_id: 'c1', project_id: projectId, provider: 'claude', status: 'success', started_at: startedAt, total_cost_usd: cost, tokens_in: 10, tokens_out: 5, ...extra } as Parameters<typeof recordAgentInvocation>[1])
 
-  it('puts pinned turns under their project and the rest in an explicit Home & Blueprint row', () => {
+  it('puts pinned turns under their project and the rest in an explicit "Without a project" row', () => {
     const today = new Date().toISOString().slice(0, 10)
     const db = makeProjectDb([{ costUsd: 0.10, status: 'completed', startedAt: `${today}T10:00:00.000Z` }])
     const ddb = initDesktopDb(':memory:')
     turn(ddb, 'p1', `${today}T11:00:00.000Z`, 0.20) // mission pinned to p1
     turn(ddb, 'p1', `${today}T11:30:00.000Z`, 0.05, { surface: 'flow', total_cost_usd_estimated: true }) // Intent turn, estimated
-    turn(ddb, null, `${today}T12:00:00.000Z`, 0.30) // Home / Blueprint
+    turn(ddb, null, `${today}T12:00:00.000Z`, 0.30) // no project
     turn(ddb, null, `${today}T12:30:00.000Z`, null) // unpriced Builder chat turn
     turn(ddb, 'not-loaded', `${today}T13:00:00.000Z`, 0.01) // pinned to a project that is not loaded
     const result = getDesktopAnalytics(makeRegistry([{ id: 'p1', name: 'Proj', db }], ddb), { period: '7d' })
@@ -560,15 +517,15 @@ describe('getDesktopAnalytics — app ledger rows', () => {
     const project = result.projectBreakdown.find((row) => row.projectId === 'p1')!
     expect(project.totalCostUsd).toBeCloseTo(0.35, 6)
     expect(project.estimatedCostUsd).toBeCloseTo(0.05, 6)
-    expect(project).toMatchObject({ kind: 'project', agentTurns: 2, pricedRuns: 3, unpricedRuns: 0, totalJobs: 1 })
+    expect(project).toMatchObject({ kind: 'project', agentTurns: 2, pricedRuns: 3, unpricedRuns: 0 })
     const app = result.projectBreakdown.find((row) => row.projectId === APP_LEDGER_ROW_ID)!
-    expect(app).toMatchObject({ kind: 'app', agentTurns: 3, pricedRuns: 2, unpricedRuns: 1, totalJobs: 0 })
+    expect(app).toMatchObject({ kind: 'app', agentTurns: 3, pricedRuns: 2, unpricedRuns: 1 })
     expect(app.totalCostUsd).toBeCloseTo(0.31, 6)
 
     // KPIs, coverage and the timeline reconcile with the rows.
     expect(result.kpi.totalCostUsd).toBeCloseTo(0.66, 6)
     expect(result.kpi.estimatedCostUsd).toBeCloseTo(0.05, 6)
-    expect(result.kpi).toMatchObject({ pricedRuns: 5, unpricedRuns: 1, pricedTodayRuns: 5, unpricedTodayRuns: 1, totalJobs: 1 })
+    expect(result.kpi).toMatchObject({ pricedRuns: 5, unpricedRuns: 1, pricedTodayRuns: 5, unpricedTodayRuns: 1 })
     expect(result.kpi.costToday).toBeCloseTo(0.66, 6)
     expect(result.projectBreakdown.reduce((sum, row) => sum + row.totalCostUsd, 0)).toBeCloseTo(result.kpi.totalCostUsd, 6)
     expect(result.costTimeline).toEqual([expect.objectContaining({ date: today, unpricedCount: 1 })])
@@ -601,7 +558,7 @@ describe('getDesktopAnalytics — app ledger rows', () => {
     expect(result.kpi.totalCostUsd).toBe(1)
   })
 
-  it('omits the Home & Blueprint row when every turn belongs to a loaded project', () => {
+  it('omits the "Without a project" row when every turn belongs to a loaded project', () => {
     const today = new Date().toISOString().slice(0, 10)
     const ddb = initDesktopDb(':memory:')
     turn(ddb, 'p1', `${today}T12:00:00.000Z`, 0.5)

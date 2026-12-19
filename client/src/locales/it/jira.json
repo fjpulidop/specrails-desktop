@@ -1,8 +1,6 @@
 {
   "section": {
-    "title": "Jira",
-    "subtitle": "Sincronizza le spec di questo progetto con una board Jira",
-    "connectCta": "Connetti a Jira"
+    "title": "Jira"
   },
   "wizard": {
     "step": "Passo {{current}} di {{total}}",
@@ -35,7 +33,6 @@
     "searchPlaceholder": "Cerca progetti…",
     "manualLabel": "Oppure inserisci una chiave progetto",
     "manualPlaceholder": "PROJ",
-    "selected": "{{key}} — {{name}}",
     "none": "Nessun progetto trovato",
     "loading": "Caricamento progetti…",
     "search": "Cerca"
@@ -90,17 +87,8 @@
     "opUpdate": "Modifica issue",
     "nonePending": "Nessun aggiornamento Jira in sospeso"
   },
-  "authExpired": {
-    "title": "Jira disconnesso",
-    "body": "Il tuo token Jira è scaduto o è stato revocato. Riconnettiti per sincronizzare {{count}} aggiornamenti in sospeso.",
-    "reconnect": "Riconnetti"
-  },
   "badge": {
-    "label": "Jira",
     "openInJira": "Apri in Jira"
-  },
-  "addSpec": {
-    "willCreate": "Verrà creato in Jira · {{key}}"
   },
   "detail": {
     "saveTitle": "Aggiorna il ticket Jira",
@@ -131,11 +119,10 @@
     "reviewLabel": "Lo scarto sposta in"
   },
   "errors": {
-    "generic": "Qualcosa è andato storto",
-    "testFirst": "Prova prima la connessione"
+    "generic": "Qualcosa è andato storto"
   },
   "moveToStatus": {
-    "queued": "Spostamento in \"{{status}}\" in coda — sincronizzazione con Jira",
+    "queued": "Spostamento in “{{status}}” — sincronizzazione con Jira",
     "failed": "Impossibile spostare la spec in Jira"
   }
 }

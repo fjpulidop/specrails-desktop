@@ -3,6 +3,7 @@
 // what they change is recorded as done by the person. An agent reaches a Spec only
 // through its own tools, which never expose the rules.
 
+import { specStateEffects } from './spec-state-effects'
 import type { Request, Response } from 'express'
 import { specModelCallRecorder } from './spec-model-calls'
 import type { Ticket } from './modules/specs/runtime/ticket-store'
@@ -26,7 +27,7 @@ import type { SpecChainUpdatedMessage } from './types'
 
 export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
   const { router, ctx, ticketPath, registry } = deps
-  const envOf = (req: Request): SpecRecordsEnv => ({ projectHome: projectHomeDir(ctx(req).project.slug), ticketStorePath: ticketPath(req), noteModelCall: specModelCallRecorder(registry.desktopDb, ctx(req).project.id) })
+  const envOf = (req: Request): SpecRecordsEnv => ({ projectHome: projectHomeDir(ctx(req).project.slug), ticketStorePath: ticketPath(req), noteModelCall: specModelCallRecorder(registry.desktopDb, ctx(req).project.id), onStateMoved: specStateEffects(ctx(req)) })
   const fail = (res: Response, error: unknown, what: string): void => {
     if (error instanceof SpecNotFoundError) { res.status(404).json({ error: 'spec_not_found' }); return }
     if (error instanceof HarnessFailure) { res.status(502).json({ error: 'specrails_failure', detail: error.message }); return }
@@ -123,7 +124,7 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
       const { broadcast, ticketWatcher, project } = ctx(req)
       const planned = step !== undefined || plan !== undefined
       if (planned && !(typeof conversationId === 'string' && conversationId)) { res.status(409).json({ error: 'missing-field', detail: 'A plan belongs to a conversation: step and plan need conversationId.' }); return }
-      const buildEnv = buildEnvOf(project, ticketPath(req), registry.desktopDb)
+      const buildEnv = buildEnvOf(project, ticketPath(req), registry.desktopDb, specStateEffects(ctx(req)))
       // `spec`: an existing card taken up as the Intent of this conversation.
       const outcome: IntentStanding & { created: boolean; chain?: SpecChain; chainChanged?: boolean } = planned
         ? presentPlanStep(buildEnv, conversationId as string, step ?? 1, input, actor(by), plan)

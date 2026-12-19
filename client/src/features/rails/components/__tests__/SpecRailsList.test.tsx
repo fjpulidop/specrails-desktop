@@ -11,14 +11,15 @@ import { SpecRailsList } from '../SpecRailsList'
 
 const row = (over: Partial<RailRow> = {}): RailRow => ({ id: 7, title: 'Export customers', standing: 'working', conversationId: 'conv-7', workedMs: 125_000, spentUsd: 1.25, limit: { minutes: 240, spendUsd: null }, criteria: { total: 4, proven: 1 }, last: { at: new Date().toISOString(), code: 'continued' }, updatedAt: '', ...over })
 let rails: RailRow[]
+let limitSpent: string | undefined
 let chains: SpecChain[]
 let opened: string[]
 const hearOpen = ((event: CustomEvent<{ conversationId: string }>) => { opened.push(event.detail.conversationId) }) as EventListener
 
 beforeEach(() => {
-  rails = []; chains = []; opened = []; wsHandler = null
+  rails = []; chains = []; opened = []; wsHandler = null; limitSpent = undefined
   specChainsStore.reset()
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => new Response(JSON.stringify(String(input).endsWith('/spec-chains') ? { chains } : { rails, capacity: 2 }), { status: 200, headers: { 'content-type': 'application/json' } })))
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => new Response(JSON.stringify(String(input).endsWith('/spec-chains') ? { chains } : { rails, capacity: 2, ...(limitSpent ? { limitSpent } : {}) }), { status: 200, headers: { 'content-type': 'application/json' } })))
   window.addEventListener(OPEN_MISSION_EVENT, hearOpen)
 })
 afterEach(() => { window.removeEventListener(OPEN_MISSION_EVENT, hearOpen) })
@@ -42,6 +43,23 @@ describe('the rails of a project', () => {
     // The rails stay under them: the Spec of the chain that is on a rail now is one of those rows.
     expect(await screen.findAllByTestId('spec-rail-row')).toHaveLength(1)
     expect(screen.getByTestId('spec-chains').compareDocumentPosition(screen.getByTestId('spec-rails-summary')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('says at the top why the rails wait while a spending limit is used up, with the waiting row paused and its line', async () => {
+    limitSpent = "Today's spend of $20.00 has reached the project's daily limit of $20.00."
+    rails = [row({ standing: 'paused-limit', last: { at: new Date().toISOString(), code: 'waiting-limit', detail: limitSpent } })]
+    render(<SpecRailsList projectId="p1" />)
+    expect(await screen.findByTestId('spec-rails-limit-spent')).toHaveTextContent(`Rails wait: ${limitSpent}`)
+    expect(screen.getByTestId('spec-rail-row')).toHaveAttribute('data-standing', 'paused-limit')
+    expect(screen.getByTestId('spec-rail-row')).toHaveTextContent('Paused: spending limit')
+    expect(screen.getByTestId('spec-rail-line')).toHaveTextContent(`Waiting for a spending limit to reset or be raised. ${limitSpent}`)
+  })
+
+  it('says nothing about limits while none is used up', async () => {
+    rails = [row()]
+    render(<SpecRailsList projectId="p1" />)
+    await screen.findByTestId('spec-rail-row')
+    expect(screen.queryByTestId('spec-rails-limit-spent')).toBeNull()
   })
 
   it('shows a chain that was not launched even while nothing is on a rail', async () => {

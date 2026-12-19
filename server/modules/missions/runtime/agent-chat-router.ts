@@ -15,8 +15,7 @@ import {
   reasoningEffortsForModel,
 } from '../../../providers'
 import { defaultMachineProvider } from '../../../provider-selection'
-import { normalizeLevel } from './agent-tier'
-import { isCodeExplorerEnabled, isMissionRailCardsEnabled } from '../../../feature-flags'
+import { isCodeExplorerEnabled } from '../../../feature-flags'
 import { attachmentManager } from '../../../attachment-manager'
 import {
   archiveAgentConversation,
@@ -24,8 +23,6 @@ import {
   setAgentConversationFavorite,
   listFavoriteAgentConversationIds,
   createAgentConversation,
-  missionDefaultTierLevel,
-  setMissionDefaultTierLevel,
   copyAgentHistory,
   listAgentConversations,
   getAgentConversation,
@@ -51,7 +48,7 @@ import { decorateAgentInputMessages, getAgentInput, AgentInputConflictError, Age
 import { askSideQuestion, SideQuestionError, validateSideQuestionRequest, type SideQuestionDeps } from './mission-side-question'
 import { SessionRenewalError, summaryLanguage, writeSessionSummary, type SessionSummaryDeps } from './mission-session-summary'
 import { missionPlanView } from './mission-plan'
-import { normalizeAutonomyPatch } from './mission-autonomy'
+import { normalizePlanReminderPatch } from './mission-plan-reminder'
 import { createMissionFileSearch, type MissionFileRoot } from './mission-file-search'
 import { getProject } from '../../../desktop-db'
 import { getProjectRepositories } from '../../../project-repositories'
@@ -62,7 +59,7 @@ import { getProjectRepositories } from '../../../project-repositories'
 // SPECRAILS_AGENT_CHAT (default on, opt-out). Conversations are app-global; a
 // `send` is fire-and-forget (202) — the turn streams over the `agent_*` WS events.
 
-export interface AgentRouterDeps {
+interface AgentRouterDeps {
   manager: AgentChatManager
   desktopDb: DbInstance
   /** Best-effort cleanup in open projects; closed projects sweep on their next open. */
@@ -106,7 +103,7 @@ function validProvider(provider: unknown): string | null {
   }
 }
 
-const CONTEXT_KINDS = new Set(['project', 'spec', 'job', 'trace', 'conversation', 'file', 'alias', 'pr', 'rail', 'action'])
+const CONTEXT_KINDS = new Set(['project', 'spec', 'trace', 'conversation', 'file', 'alias', 'pr', 'action'])
 
 function cleanContextString(value: unknown, max: number): string | null {
   if (typeof value !== 'string') return null
@@ -175,7 +172,7 @@ const attachmentUpload = multer({
 })
 
 /** Marks the app-written invitation that opens a workspace mission (Add project ▸ Talk it through in a mission). */
-export const MISSION_OPENING_REF_KIND = 'mission-opening'
+const MISSION_OPENING_REF_KIND = 'mission-opening'
 
 export function createAgentChatRouter(deps: AgentRouterDeps): Router {
   const { manager, desktopDb } = deps
@@ -282,17 +279,6 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     res.json(manager.activeTurns())
   })
 
-  // The permission level new missions start at, wherever they are created (app, MCP, Run on a PR).
-  router.get('/mission-defaults', (_req: Request, res: Response) => {
-    res.json({ tierLevel: missionDefaultTierLevel(desktopDb) })
-  })
-  router.patch('/mission-defaults', (req: Request, res: Response) => {
-    const level = (req.body ?? {}).tierLevel
-    if (![0, 1, 2, 3].includes(level)) { res.status(400).json({ error: 'tier_level_invalid', message: 'tierLevel must be 0, 1, 2 or 3.' }); return }
-    setMissionDefaultTierLevel(desktopDb, level)
-    res.json({ tierLevel: missionDefaultTierLevel(desktopDb) })
-  })
-
   router.post('/conversations', (req: Request, res: Response) => {
     const body = (req.body ?? {}) as Record<string, unknown>
     // No explicit provider ⇒ the machine's primary (a local-only machine lands
@@ -317,8 +303,6 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       provider,
       model: requestedModel,
       pinnedProjectId: typeof body.pinnedProjectId === 'string' ? body.pinnedProjectId : null,
-      // Absent: the person's default (the level they last chose in the app; Autonomous until then).
-      tierLevel: body.tierLevel !== undefined ? normalizeLevel(body.tierLevel) : missionDefaultTierLevel(desktopDb),
       // Off-catalog values fall back to null (= no provider-specific override).
       reasoningEffort: validEffort(provider, effectiveModel, body.reasoningEffort) ?? null,
       // Created by an external MCP client: Desktop marks it (the person did not make it here).
@@ -336,7 +320,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       })
     }
     manager.notifyConversationCreated(conversation.id)
-    res.status(201).json({ conversation: { ...conversation, missionRailCardsEnabled: isMissionRailCardsEnabled() } })
+    res.status(201).json({ conversation })
   })
 
   // A selection always names its source and final committed message. Snapshot
@@ -358,7 +342,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       conversation = desktopDb.transaction(() => {
         const created = createAgentConversation(desktopDb, {
           provider: source.provider, model: source.model, pinnedProjectId: source.pinned_project_id,
-          tierLevel: source.tier_level, reasoningEffort: source.reasoning_effort,
+          reasoningEffort: source.reasoning_effort,
           ...(mode === 'fork' ? { forkSource: { conversationId: source.id, messageId: throughMessageId, title: source.title } } : {}),
         })
         createdId = created.id
@@ -441,12 +425,11 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
 
   // Automatic session renewal (session-renewal.ts): the session's context, generation and
   // what a pending renewal waits on; POST forces one (now when safe, else at the next safe point).
-  // `resume`: how the Intent's next session starts after a pause (`resumeWith`, the current handoff).
   router.get('/conversations/:id/session/renewal', (req: Request, res: Response) => {
     const id = String(req.params.id)
     if (!getAgentConversation(desktopDb, id)) { res.status(404).json({ error: 'Unknown conversation' }); return }
     const renewal = manager.sessionRenewal?.() ?? null
-    res.json({ renewal: renewal?.state(id) ?? null, resume: renewal?.resumeState?.(id) ?? null })
+    res.json({ renewal: renewal?.state(id) ?? null })
   })
 
   router.post('/conversations/:id/session/renewal', async (req: Request, res: Response) => {
@@ -491,7 +474,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       return
     }
     res.json({
-      conversation: { ...conversation, missionRailCardsEnabled: isMissionRailCardsEnabled() },
+      conversation,
       messages: decorateAgentInputMessages(desktopDb, listAgentMessages(desktopDb, conversation.id)),
       pendingMessages: manager.pendingMessages(conversation.id),
       live: manager.conversationLive(conversation.id),
@@ -503,29 +486,29 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       limitContinueAt: typeof manager.limitContinueAt === 'function' ? manager.limitContinueAt(conversation.id) : null,
       // What holds the mission's input now and the last thing the delivery supervisor healed.
       ...(typeof manager.supervisorState === 'function' ? { supervisor: manager.supervisorState(conversation.id) } : {}),
-      // Autonomy that survives limits (defaults unless the mission changed them).
-      ...(typeof manager.missionAutonomy === 'function' ? { autonomy: manager.missionAutonomy(conversation.id) } : {}),
+      // The plan reminder (defaults unless the mission changed them).
+      ...(typeof manager.missionPlanReminder === 'function' ? { planReminder: manager.missionPlanReminder(conversation.id) } : {}),
     })
   })
 
-  // Autonomy that survives limits (mission-autonomy.ts): on by default for
-  // autonomous missions; power users change it per mission (Advanced, MCP v2).
-  router.get('/conversations/:id/autonomy', (req: Request, res: Response) => {
+  // The plan reminder of a mission (mission-plan-reminder.ts): on by default; the person
+  // changes it per mission (Advanced, MCP v2). A mission never continues on its own.
+  router.get('/conversations/:id/plan-reminder', (req: Request, res: Response) => {
     const conversation = getAgentConversation(desktopDb, String(req.params.id))
     if (!conversation || conversation.deleted_at) { res.status(404).json({ error: 'Unknown conversation' }); return }
-    res.json({ autonomy: manager.missionAutonomy(conversation.id) })
+    res.json({ planReminder: manager.missionPlanReminder(conversation.id) })
   })
-  router.patch('/conversations/:id/autonomy', (req: Request, res: Response) => {
+  router.patch('/conversations/:id/plan-reminder', (req: Request, res: Response) => {
     const conversation = getAgentConversation(desktopDb, String(req.params.id))
     if (!conversation || conversation.deleted_at) { res.status(404).json({ error: 'Unknown conversation' }); return }
     const body = (req.body ?? {}) as Record<string, unknown>
-    if (body.reset === true) { res.json({ autonomy: manager.setMissionAutonomy(conversation.id, null) }); return }
-    const patch = normalizeAutonomyPatch(body)
+    if (body.reset === true) { res.json({ planReminder: manager.setMissionPlanReminder(conversation.id, null) }); return }
+    const patch = normalizePlanReminderPatch(body)
     if (Object.keys(patch).length === 0) {
-      res.status(400).json({ error: 'Send autoContinue (boolean), maxAutoContinuesPerDay (0–24), backgroundMaxHours (1–168), planNudge (boolean), planStaleMinutes (2–240) or reset: true.', code: 'autonomy_invalid' })
+      res.status(400).json({ error: 'Send planNudge (boolean), planStaleMinutes (2–240) or reset: true.', code: 'plan_reminder_invalid' })
       return
     }
-    res.json({ autonomy: manager.setMissionAutonomy(conversation.id, patch) })
+    res.json({ planReminder: manager.setMissionPlanReminder(conversation.id, patch) })
   })
 
   // provider-quota: continue a limit-stopped mission by itself at the reset
@@ -676,7 +659,6 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     if (body.pinnedProjectId !== undefined) {
       patch.pinned_project_id = typeof body.pinnedProjectId === 'string' ? body.pinnedProjectId : null
     }
-    if (body.tierLevel !== undefined) patch.tier_level = normalizeLevel(body.tierLevel)
     if (body.provider !== undefined) {
       const v = validProvider(body.provider)
       if (!v) {
@@ -739,7 +721,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       manager.notifyFavorite(conversation.id, body.favorite)
     }
     if (patch.title !== undefined && patch.title !== conversation.title) manager.notifyTitle(conversation.id, updated?.title ?? null)
-    res.json({ conversation: updated && { ...updated, missionRailCardsEnabled: isMissionRailCardsEnabled() } })
+    res.json({ conversation: updated })
   })
 
   // Stop everything live in a mission (turn, Core session, background processes).
@@ -935,7 +917,6 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       res.status(400).json({ error: 'text is required' })
       return
     }
-    const tierLevel = body.tierLevel !== undefined ? normalizeLevel(body.tierLevel) : undefined
     const model = typeof body.model === 'string' ? body.model : undefined
     if (body.deliveryMode !== undefined && body.deliveryMode !== 'queue' && body.deliveryMode !== 'steer' && body.deliveryMode !== 'interrupt') {
       res.status(400).json({ error: 'deliveryMode must be queue, steer or interrupt' })
@@ -963,10 +944,11 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const contextRefs = sanitizeContextRefs(body.contextRefs)
     // `surface: 'mcp'`: written from the person's own MCP client (v2 send); the turn tells the agent so.
     const surface = body.surface === 'mcp' ? 'mcp' as const : undefined
+    // `byAgent`: another mission's in-app agent sent it (v2 send); it is never the person's yes to a confirmation.
+    const byAgent = body.byAgent === true
     // The app's (or MCP session's) language: the agent writes its intent card in it.
     const language = normalizeAppLanguage(body.language) ?? undefined
-    // Fire-and-forget: the turn streams over WS. Persist the chosen tier first so
-    // a refresh mid-turn restores the right level.
+    // Fire-and-forget: the turn streams over WS.
     // isBusy here and sendMessage's own busy/enqueue branch run in the same
     // synchronous frame (the enqueue happens before sendMessage's first await),
     // so the flag the client gets always matches what actually happened.
@@ -991,10 +973,9 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     try {
       const previous = queueId ? getAgentInput(desktopDb, conversation.id, queueId) : undefined
       try { deps.onPersonMessage?.(conversation.id) } catch (error) { console.warn('[agent-chat] onPersonMessage failed:', error instanceof Error ? error.message : error) }
-      void manager.sendMessage(conversation.id, text, { tierLevel, model, attachmentIds, queueId, contextRefs, deliveryMode, ...(interrupt ? { interrupt: true } : {}), ...(surface ? { surface } : {}), ...(language ? { language } : {}) }).catch((e) =>
+      void manager.sendMessage(conversation.id, text, { model, attachmentIds, queueId, contextRefs, deliveryMode, ...(interrupt ? { interrupt: true } : {}), ...(surface ? { surface } : {}), ...(byAgent ? { byAgent: true } : {}), ...(language ? { language } : {}) }).catch((e) =>
         console.error('[agent-chat] send failed:', e),
       )
-      if (tierLevel !== undefined) updateAgentConversation(desktopDb, conversation.id, { tier_level: tierLevel })
       const input = queueId ? getAgentInput(desktopDb, conversation.id, queueId) : undefined
       const pending = manager.pendingMessages(conversation.id).find((item) => item.queueId === queueId)
       const stillQueued = input ? input.status === 'pending' && pending !== undefined : queued
@@ -1019,22 +1000,14 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     }
   })
 
-  // Edit a still-queued (not yet dispatched) message in place. 409 when the
-  // queue already consumed it — the client keeps the user's text as a draft so
-  // nothing is lost (never-lose-input semantics).
   // PATCH /conversations/:id/messages/:messageId/intent — persist a decision the
   // user took on an agent-emitted card. Body:
-  // { kind:'rail-launch'|'flow-hand-off', proposalIndex, status:'launched'|'dismissed', railIndex?, runIds?, prDeliveryId?, config? }
-  // { kind:'flow-offer', proposalIndex, status:'accepted'|'dismissed', recommendedMode?, chosenMode?, config? }.
-  // 409 when that card was already decided (a decision is final). Rail-launch
-  // decisions need mission rail cards; Intent cards are gated by Intent itself.
+  // { kind:'workspace-plan', proposalIndex, status:'accepted'|'dismissed', config? }.
+  // 409 when that card was already decided (a decision is final).
   router.patch('/conversations/:id/messages/:messageId/intent', (req: Request, res: Response) => {
     const body = (req.body ?? {}) as Record<string, unknown>
-    if (!isAgentMessageIntentKind(body.kind) || body.kind === 'spec-draft-created') { res.status(400).json({ error: 'Unsupported card decision kind' }); return }
+    if (!isAgentMessageIntentKind(body.kind)) { res.status(400).json({ error: 'Unsupported card decision kind' }); return }
     const kind = body.kind
-    if ((kind === 'rail-launch' || (kind === 'spec-created-followup' && body.decision === 'assigned')) && !isMissionRailCardsEnabled()) {
-      res.status(403).json({ error: 'mission_rail_cards_disabled' }); return
-    }
     const conversation = getAgentConversation(desktopDb, String(req.params.id))
     if (!conversation) { res.status(404).json({ error: 'Unknown conversation' }); return }
     if (typeof body.proposalIndex !== 'number' || !Number.isInteger(body.proposalIndex) || body.proposalIndex < 0) {
@@ -1042,52 +1015,30 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     }
     const message = getAgentMessage(desktopDb, String(req.params.messageId))
     if (message?.conversation_id !== conversation.id) { res.status(404).json({ error: 'Unknown message' }); return }
-    if (kind === 'spec-created-followup') {
-      const receipt = message.intents.find((intent) => intent.kind === 'spec-draft-created' && intent.proposalIndex === 0)
-      if (body.proposalIndex !== 0 || !receipt) {
-        res.status(409).json({ error: 'spec_not_created' }); return
-      }
-      if (receipt.projectId && receipt.projectId !== conversation.pinned_project_id) {
-        res.status(409).json({ error: 'draft_project_changed' }); return
-      }
-      if (body.decision !== 'assigned' && body.decision !== 'dismissed') {
-        res.status(400).json({ error: 'decision must be "assigned" or "dismissed"' }); return
-      }
-    }
-    const status = kind === 'spec-created-followup' ? body.decision : body.status
+    const status = body.status
     if (!isIntentStatusFor(kind, status)) {
-      res.status(400).json({ error: kind === 'flow-offer' || kind === 'workspace-plan' ? 'status must be "accepted" or "dismissed"' : 'status must be "launched" or "dismissed"' }); return
+      res.status(400).json({ error: 'status must be "accepted" or "dismissed"' }); return
     }
-    const runIds = Array.isArray(body.runIds) ? body.runIds.filter((id): id is string => typeof id === 'string' && id.length > 0).slice(0, 50) : undefined
-    const railIndex = typeof body.railIndex === 'number' && Number.isInteger(body.railIndex) && body.railIndex >= 0 ? body.railIndex : undefined
-    const prDeliveryId = typeof body.prDeliveryId === 'string' ? body.prDeliveryId : body.prDeliveryId === null ? null : undefined
     const config = body.config && typeof body.config === 'object' && !Array.isArray(body.config) ? body.config as Record<string, unknown> : undefined
-    const flowMode = (value: unknown): 'flow' | 'implement' | null | undefined =>
-      value === 'flow' || value === 'implement' ? value : value === null ? null : undefined
-    const recommendedMode = kind === 'flow-offer' ? flowMode(body.recommendedMode) : undefined
-    const chosenMode = kind === 'flow-offer' ? flowMode(body.chosenMode) : undefined
     const result = setAgentMessageIntent(desktopDb, String(req.params.messageId), {
       kind,
       proposalIndex: body.proposalIndex,
       status,
-      ...(status === 'assigned' || (kind === 'spec-created-followup' && status === 'dismissed') ? { decision: status } : {}),
       at: new Date().toISOString(),
-      ...(railIndex !== undefined ? { railIndex } : {}),
-      ...(runIds ? { runIds } : {}),
-      ...(prDeliveryId !== undefined ? { prDeliveryId } : {}),
       ...(config ? { config } : {}),
-      ...(recommendedMode !== undefined ? { recommendedMode } : {}),
-      ...(chosenMode !== undefined ? { chosenMode } : {}),
     })
     if (!result.ok) {
       if (result.reason === 'not_found') { res.status(404).json({ error: 'Unknown message' }); return }
-      res.status(409).json({ error: 'already_decided', ...(kind === 'spec-created-followup' ? { message } : {}) }); return
+      res.status(409).json({ error: 'already_decided' }); return
     }
     // Another window, or the phone, shows the same card.
     manager.announceMessageUpdated?.(conversation.id, message.id)
     res.json({ message: result.message })
   })
 
+  // Edit a still-queued (not yet dispatched) message in place. 409 when the
+  // queue already consumed it — the client keeps the user's text as a draft so
+  // nothing is lost (never-lose-input semantics).
   router.patch('/conversations/:id/queue/:queueId', (req: Request, res: Response) => {
     const conversation = getAgentConversation(desktopDb, String(req.params.id))
     if (!conversation) {

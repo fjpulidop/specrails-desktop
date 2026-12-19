@@ -1,6 +1,5 @@
 {
   "title": "Moteur d’agents",
-  "description": "Architecte, développeur et relecteur s’exécutent en phases séparées avec une vérification déterministe entre elles. Choisissez un fournisseur par rôle ; tout le reste a une valeur par défaut qui fonctionne.",
   "loading": "Chargement des paramètres…",
   "loadFailed": "Impossible de charger les paramètres. Réessayez avant de les modifier.",
   "retry": "Réessayer",
@@ -9,25 +8,16 @@
   "saving": "Enregistrement…",
   "saved": "Paramètres enregistrés",
   "saveFailed": "Impossible d’enregistrer les paramètres.",
-  "approvalBeforeArchive": "Demander une approbation avant de terminer le workflow",
   "providers": {
-    "title": "Fournisseurs",
-    "hint": "Les CLI utilisent leur connexion existante. Pour les API, indiquez uniquement un nom de variable d’environnement, jamais une clé. Il peut rester vide en local. Réaffectez les rôles avant de supprimer leur fournisseur.",
-    "entry": "Fournisseur {{index}}",
     "id": "ID du fournisseur",
-    "kind": "Type de connexion",
-    "cli": "CLI de programmation installé",
-    "compatible": "API compatible OpenAI",
     "command": "CLI de programmation",
     "baseUrl": "URL de base de l’API",
     "apiKeyEnv": "Variable d’environnement de la clé (facultative)",
     "remove": "Supprimer le fournisseur",
     "addCli": "Ajouter un fournisseur CLI",
     "addLocal": "Ajouter un fournisseur local / API",
-    "show": "Afficher les connexions aux fournisseurs",
-    "hide": "Masquer les connexions aux fournisseurs",
     "globalTitle": "Fournisseurs d'IA",
-    "globalHint": "Deux types de fournisseurs alimentent chaque projet : les CLI de programmation détectées sur cette machine et les moteurs locaux compatibles OpenAI que vous enregistrez ici. Attribuez-les aux phases du pipeline dans Paramètres du projet ▸ Moteur des agents. Les changements s’appliquent aux nouvelles exécutions.",
+    "globalHint": "Deux types de fournisseur servent tous les projets : les CLI de code détectés sur cette machine et les moteurs locaux compatibles OpenAI que vous enregistrez ici. Les changements s’appliquent aux agents lancés ensuite.",
     "label": "Nom affiché (facultatif)",
     "labelPlaceholder": "ex. Machine LAN",
     "defaultModel": "Modèle par défaut",
@@ -69,11 +59,11 @@
       "unknown": "Connexion inconnue"
     },
     "agentLoop": "Boucle de l'agent",
-    "agentLoopHint": "comment le pipeline implement pilote ce modèle",
+    "agentLoopHint": "comment l’agent pilote ce modèle",
     "agentLoop_compact": "Compacte",
     "agentLoop_compactHint": "Micro-étapes pilotées par l'application avec sortie structurée. Recommandé pour les modèles de moins de ~30B.",
     "agentLoop_free": "Libre",
-    "agentLoop_freeHint": "Une boucle agentique par rôle, comme un fournisseur CLI. Nécessite un modèle puissant.",
+    "agentLoop_freeHint": "Une seule boucle agentique, comme un fournisseur CLI. Demande un modèle puissant.",
     "contextWindow": "Fenêtre de contexte (tokens)",
     "contextWindowHint": "Alignez sur la taille de contexte du serveur (n_ctx / num_ctx). Sert à compacter les anciens résultats d'outils avant de remplir la fenêtre. Par défaut 32768.",
     "maxOutput": "Budget de sortie par tour (tokens)",
@@ -93,8 +83,7 @@
     "collapse": "Masquer les paramètres",
     "overflow": "Plus d'actions",
     "addLocalHero": "Ajouter un moteur local",
-    "emptyLocalPitch": "Aucun moteur local pour l'instant. Pointez l'application vers un point de terminaison compatible OpenAI pour exécuter le pipeline sur votre propre matériel : le coût reste sous votre contrôle et rien ne quitte votre réseau.",
-    "defaultsGroup": "Valeurs par défaut du fournisseur"
+    "emptyLocalPitch": "Aucun moteur local pour l’instant. Pointez l’app vers un endpoint compatible OpenAI pour faire tourner l’agent sur votre propre matériel : le coût reste sous votre contrôle et rien ne quitte votre réseau."
   },
   "cliNames": {
     "claude": "Claude",
@@ -102,43 +91,13 @@
     "gemini": "Gemini",
     "kimi": "Kimi"
   },
-  "roles": {
-    "architect": "Architecte",
-    "developer": "Développeur",
-    "reviewer": "Réviseur",
-    "fixer": "Correcteur",
-    "verify": "Vérification",
-    "archive": "Finalisation"
-  },
-  "agents": {
-    "title": "Attribution des rôles",
-    "hint": "Chaque rôle peut utiliser un fournisseur et un modèle différents. Connexions : Paramètres généraux → Fournisseurs d'IA. Limite par défaut : {{turns}} tours par agent.",
-    "provider": "Fournisseur",
-    "model": "Modèle",
-    "modelPlaceholder": "ID du modèle ou modèle par défaut du CLI",
-    "maxTurns": "Nombre maximal de tours (par défaut {{turns}})",
-    "defaultModel": "Par défaut ({{model}})",
-    "thinking": "Raisonnement privé",
-    "thinking_off": "Désactivé",
-    "thinking_on": "Activé",
-    "thinkingHint": "Désactivé par défaut : le raisonnement caché consomme le budget de sortie et des minutes par tour dans une boucle pilotée par l'hôte. Activez-le pour un rôle qui profite de la délibération (envoyé comme chat_template_kwargs.enable_thinking ; ignoré par les endpoints qui ne le connaissent pas)."
-  },
-  "limits": {
-    "title": "Limites du workflow",
-    "hint": "Les champs vides utilisent les valeurs de Core : {{attempts}} tentatives de correction et {{minutes}} minutes par étape de rôle. Sur les moteurs locaux, le délai s'applique à chaque unité de travail (un groupe de tâches, un artefact, une revue) — 45 minutes par défaut — plus une surveillance d'inactivité de 20 minutes ; une étape qui dépasse son temps bloque l'exécution et peut reprendre au prochain groupe ouvert. Les plafonds de tokens et USD sont facultatifs ; ceux en USD exigent Claude pour tous les rôles.",
-    "maxAttempts": "Tentatives maximales du développeur (par défaut {{attempts}})",
-    "timeoutMinutes": "Délai en minutes (par défaut {{minutes}} ; moteurs locaux 45 par groupe de tâches)",
-    "maxTokens": "Jetons maximum",
-    "maxCostUsd": "Coût maximum (USD)",
-    "unlimited": "Sans limite"
-  },
   "verification": {
     "title": "Commandes de vérification",
-    "hint": "Facultatif. Elles s’exécutent quand le développeur a terminé et leurs échecs lui reviennent. Liste vide : l’architecte propose les vérifications propres au projet à chaque exécution ; les dépôts sans vérification automatique sont quand même relus.",
+    "hint": "Facultatif. Chaque vérification les exécute dans la copie de la Spec ; un échec causé par le changement retient la livraison. Laissez la liste vide et Specrails utilise les contrôles qu’il trouve dans le dépôt, sinon ceux que l’agent propose.",
     "detect": "Détecter les vérifications du projet",
     "detecting": "Détection…",
     "detected": "Rempli avec les vérifications que ce projet définit déjà.",
-    "nothingDetected": "Aucune commande de test, de vérification de types ou de build trouvée. Ce n’est pas grave : l’architecte propose des vérifications à chaque exécution quand c’est possible.",
+    "nothingDetected": "Aucune commande de test, de vérification de types ou de build trouvée. Ce n’est pas grave : l’agent propose des contrôles quand c’est possible.",
     "detectFailed": "Impossible d’inspecter les dépôts du projet.",
     "repository": "Dépôt",
     "command": "Commande",
@@ -148,7 +107,8 @@
     "invalidLine": "Commande de vérification vide ou guillemet non fermé : {{line}}",
     "label": "Libellé du contrôle (facultatif)",
     "moveUp": "Monter",
-    "moveDown": "Descendre"
+    "moveDown": "Descendre",
+    "projectHint": "Les vérifications qui valident une Spec dans chaque dépôt, et les commandes de préparation lancées avant."
   },
   "setup": {
     "title": "Commandes de préparation",
@@ -163,481 +123,5 @@
     "moveDown": "Descendre la commande de préparation",
     "empty": "Aucune commande de préparation. La vérification s'exécute directement dans le checkout."
   },
-  "runs": {
-    "title": "Exécutions enregistrées",
-    "refresh": "Actualiser",
-    "hint": "Continue dans le worktree d’origine avec le périmètre et les paramètres enregistrés ; la progression apparaît dans le journal de ce job. Ne publie pas et ne relance pas la livraison Desktop. Les exécutions actives s’arrêtent depuis les contrôles du job.",
-    "empty": "Aucune exécution enregistrée.",
-    "loadFailed": "Impossible de charger les exécutions.",
-    "actionFailed": "Impossible de mettre à jour cette exécution.",
-    "phase": "Phase suivante : {{phase}}",
-    "approve": "Approuver",
-    "recover": "Récupérer la phase interrompue",
-    "resume": "Reprendre",
-    "cancel": "Annuler l’exécution",
-    "status": {
-      "running": "Reprise en cours…",
-      "succeeded": "Réussi",
-      "failed": "Échec",
-      "blocked": "Bloqué",
-      "paused": "En pause",
-      "cancelled": "Annulé",
-      "interrupted": "Interrompu",
-      "unavailable": "Indisponible",
-      "expired": "Expiré"
-    },
-    "question": "L’exécution attend votre réponse",
-    "answerLabel": "Votre réponse",
-    "answerPlaceholder": "Répondez à la question ; l'architecte poursuit avec elle.",
-    "answer": "Répondre",
-    "viewLog": "Voir le journal du job",
-    "implementation": "Implémentation",
-    "preserveProgress": "Reprendre à la phase indiquée en conservant le travail et les paramètres enregistrés.",
-    "reviewDelivery": "Implémentation terminée. Vérifiez le résultat dans le journal avant la livraison ; cette reprise ne l’a pas publié.",
-    "prepareDelivery": "Préparer la livraison",
-    "dismiss": "Ignorer",
-    "selectRecovery": "Choisissez les étapes interrompues à continuer",
-    "continue": "Continuer",
-    "continueConsequence": "L’étape {{step}} reprend là où elle s’est arrêtée ; ses modifications partielles sont conservées.",
-    "continueConsequenceMany": "Les étapes interrompues reprennent là où elles se sont arrêtées ; leurs modifications partielles sont conservées.",
-    "recoveryHint": "Chacune reprend là où elle s’est arrêtée et garde ses modifications partielles. Une étape laissée de côté reste interrompue.",
-    "recoveryBranch": "{{step}} · branche {{index}}"
-  },
-  "roleHints": {
-    "architect": "Lit le code et rédige la proposition, la conception, les tâches et la spec. Lecture seule.",
-    "developer": "Implémente les tâches avec des tests. Peut modifier des fichiers et exécuter des commandes dans le bac à sable du CLI.",
-    "reviewer": "Vérifie le résultat par rapport à la spec et aux preuves de vérification. Lecture seule."
-  },
-  "review": {
-    "title": "Seuil de revue",
-    "hint": "Les champs vides utilisent le seuil de Core. Les valeurs ne peuvent que le relever : score global d'au moins {{score}}, sécurité d'au moins {{security}}, autres aspects d'au moins {{aspect}}.",
-    "minScore": "Score global minimal (par défaut {{score}})",
-    "aspects": {
-      "type_correctness": "Exactitude des types (par défaut {{score}})",
-      "pattern_adherence": "Respect des patrons (par défaut {{score}})",
-      "test_coverage": "Couverture de tests (par défaut {{score}})",
-      "security": "Sécurité (par défaut {{score}})",
-      "architectural_alignment": "Alignement architectural (par défaut {{score}})"
-    }
-  },
-  "architect": {
-    "title": "Confiance de l'architecte",
-    "hint": "Après une passe d'investigation autonome, une conception encore peu sûre se met en pause avec la question de l'architecte ou continue sur des hypothèses explicites.",
-    "onLowConfidence": "En cas de faible confiance",
-    "ask": "Demander (pause avec la question)",
-    "proceed": "Continuer sur des hypothèses explicites"
-  },
-  "metrics": {
-    "title": "Consommation et durée",
-    "hint": "Inclut les corrections et les appels échoués. La durée des agents inclut les outils. Les tokens en cache font partie des tokens en entrée.",
-    "unknown": "Indisponible",
-    "duration": "Durée d’exécution",
-    "agentTime": "Durée des agents",
-    "cost": "Coût déclaré",
-    "providerCalls": "Appels aux agents",
-    "toolCalls": "Appels aux outils",
-    "input": "Tokens en entrée",
-    "output": "Tokens en sortie",
-    "uncached": "Entrée sans cache",
-    "cacheRead": "Lectures du cache",
-    "cacheWrite": "Écritures du cache",
-    "partial": "Certains essais ne disposent pas de mesures détaillées.",
-    "phases": "Consommation par phase",
-    "phase": "Phase",
-    "attempts": "Essais"
-  },
-  "efficiency": {
-    "title": "Efficacité de l’implémentation",
-    "scope": "S’applique aux nouvelles exécutions. Les exécutions enregistrées conservent leur configuration et leur moteur.",
-    "effort": "Effort de raisonnement",
-    "providerDefault": "Valeur du fournisseur",
-    "unconfirmed": "Non confirmé",
-    "unknownSupport": "La prise en charge de ce modèle et de ce transport reste à confirmer.",
-    "escalation": "Autoriser un niveau supérieur avec le même fournisseur",
-    "baseRequired": "Sélectionnez d’abord un modèle de base explicite.",
-    "escalationModel": "Modèle supérieur",
-    "triggers": {
-      "architect": "Seule l’investigation approfondie existante peut sélectionner ce niveau.",
-      "developer": "Après deux candidats en échec, la prochaine tentative autorisée peut sélectionner ce niveau.",
-      "reviewer": "Uniquement pour réparer une réponse mal formée, jamais pour un refus du code.",
-      "fixer": "Seul un tour de correction peut atteindre ce palier ; les premiers passages n'exécutent jamais le correcteur."
-    },
-    "contextMode": "Contexte du dépôt",
-    "reviewMode": "Revue des corrections",
-    "planning": "Profondeur de planification",
-    "adaptive": "Adaptatif",
-    "full": "Complet",
-    "developerChecks": "Accepter les contrôles supplémentaires proposés par le développeur",
-    "concurrency": "Contrôles simultanés maximum",
-    "concurrencyHint": "Par défaut : 1. Seuls les contrôles indépendants déclarés par l’hôte dans différents dépôts peuvent s’exécuter ensemble. Aucune réutilisation par défaut.",
-    "checkCapabilities": "Vérifier la compatibilité des modèles",
-    "capabilitiesFailed": "Compatibilité non confirmée. Mettez à jour Core ou conservez les valeurs du fournisseur."
-  },
-  "evidence": {
-    "title": "Preuves de vérification",
-    "chip": "Vérification",
-    "checksCount_one": "{{count}} contrôle",
-    "checksCount_other": "{{count}} contrôles",
-    "acceptance": "Acceptation technique",
-    "acceptanceStatus": {
-      "pending": "En attente",
-      "validated": "Validé",
-      "with-exceptions": "Avec exceptions",
-      "blocked": "Bloqué"
-    },
-    "calls": "Appels aux agents",
-    "executed": "Contrôles exécutés",
-    "reused": "Contrôles réutilisés",
-    "unknown": "Indisponible",
-    "unavailable": "Preuves indisponibles. Le résultat enregistré ne prouve pas la validité actuelle.",
-    "current": "Candidat et plan actuels",
-    "historical": "Résultat historique",
-    "moreChecks": "Plus de contrôles",
-    "output": "Sortie de vérification",
-    "empty": "Aucune sortie",
-    "truncated": "Page limitée ou capture tronquée.",
-    "nextPage": "Page de sortie suivante",
-    "status": {
-      "passed": "Réussi",
-      "failed": "Échec",
-      "cancelled": "Annulé",
-      "interrupted": "Interrompu"
-    },
-    "disposition": {
-      "executed": "Exécuté",
-      "reused": "Réutilisé",
-      "not-run": "Non exécuté"
-    },
-    "origin": "Origine",
-    "origins": {
-      "host": "Hôte",
-      "architect": "Architecte",
-      "developer": "Développeur",
-      "frozen-runtime-config": "Configuration enregistrée",
-      "project-role": "Rôle du projet",
-      "default": "Par défaut",
-      "explicit-launch-override": "Fournisseur choisi pour le lancement",
-      "loop-role": "Rôle de la boucle"
-    },
-    "reuseDisabled": "Réutilisation désactivée pour ce contrôle.",
-    "reuseConfirmed": "Réutilisé après confirmation des entrées et outils identiques.",
-    "inputsChanged": "Entrées modifiées pendant la vérification ; résultat invalidé.",
-    "reuseUnproven": "Aucun résultat actuel avec des entrées identiques prouvées ; contrôle relancé.",
-    "original": "Exécution originale",
-    "requested": "Demandé",
-    "reported": "Rapporté"
-  },
-  "loopRoles": {
-    "title": "Rôles de boucle",
-    "hint": "Moteurs des rôles côté boucle lorsqu'un rail est lancé avec le moteur « Rôles ». Les rôles du pipeline ci-dessus (architect, developer, reviewer) proviennent déjà de cette configuration du runtime.",
-    "verifier": "Vérificateur",
-    "verifierHint": "Chaque étape IA de la boucle hors core : verify, fix et étapes IA personnalisées.",
-    "decider": "Décideur",
-    "deciderHint": "Le Loop Decider qui lit le verdict et choisit l'étape suivante — un modèle rapide et peu coûteux est le choix naturel.",
-    "inherit": "Hériter du principal",
-    "model": "Modèle",
-    "effort": "Effort de raisonnement",
-    "disabled": "Le runtime des agents est désactivé : les rails lancés avec le moteur « Rôles » sont refusés tant qu'il n'est pas activé.",
-    "saveFailed": "Impossible d'enregistrer les rôles de boucle."
-  },
-  "pipeline": {
-    "title": "Pipeline d'implémentation",
-    "explainer": "Ces phases s'exécutent dans cet ordre à chaque implémentation. Quand le moteur du rail est « {{roles}} », chaque phase utilise le moteur configuré ci-dessous : fournisseur, modèle et effort différents par phase. Choisir un moteur précis sur le rail exécute toutes les phases avec ce moteur.",
-    "host": "Hôte",
-    "noCommand": "aucune commande",
-    "inherits": "Hérite du principal",
-    "inheritsDeveloper": "Hérite du développeur",
-    "open": "Ouvrir",
-    "collapse": "Réduire",
-    "groups": {
-      "core": {
-        "title": "Pipeline principal",
-        "hint": "S'exécute dans chaque implémentation : planifier, construire, vérifier, corriger, relire."
-      },
-      "loop": {
-        "title": "Étapes de la boucle",
-        "hint": "Étapes IA de la boucle du rail qui entoure l'exécution (vérifier → décider → corriger) et des boucles personnalisées ; elles héritent du moteur principal sauf réglage.",
-        "chip": "boucle du rail"
-      }
-    },
-    "phases": {
-      "architect": {
-        "name": "Architecte",
-        "purpose": "Lit le code et rédige la proposition, la conception et les tâches."
-      },
-      "developer": {
-        "name": "Développeur",
-        "purpose": "Implémente les tâches avec des tests."
-      },
-      "verification": {
-        "name": "Vérification",
-        "purpose": "L'hôte exécute vos contrôles ; les échecs reviennent au développeur."
-      },
-      "fixer": {
-        "name": "Correcteur",
-        "purpose": "Corrige ce que la vérification ou la revue rejettent ; hérite du développeur s'il n'est pas configuré."
-      },
-      "reviewer": {
-        "name": "Relecteur",
-        "purpose": "Confronte le résultat à la spec et aux preuves."
-      },
-      "verifier": {
-        "name": "Vérificateur",
-        "purpose": "Étapes IA verify, fix et personnalisées de la boucle."
-      },
-      "decider": {
-        "name": "Décideur",
-        "purpose": "Lit le verdict et choisit l'étape suivante de la boucle."
-      }
-    }
-  },
-  "fixer": {
-    "title": "Moteur du correcteur",
-    "inherit": "Hériter du développeur",
-    "own": "Moteur dédié",
-    "hint": "Ne s'exécute que lors des tours de correction : après une vérification échouée ou une revue rejetée ; les premiers passages restent sur le développeur. Un modèle plus puissant ou cloud ici est rentable quand le développeur est un modèle local bon marché."
-  },
-  "guardrails": {
-    "title": "Garde-fous",
-    "intro": "Règles de processus que l'hôte applique autour des modèles locaux pour qu'un petit modèle ne déraille pas. Toutes actives par défaut ; n'en désactivez une que pour ajuster le processus. Les fournisseurs CLI ne sont jamais concernés.",
-    "unsupported": "Cette installation de Core n'expose pas de garde-fous configurables. Mettez Core à jour pour les ajuster ; les règles intégrées s'appliquent toujours.",
-    "active": "{{on}} sur {{total}} actifs",
-    "reset": "Rétablir les valeurs par défaut",
-    "phases": {
-      "architect": "Architecte",
-      "developer": "Développeur",
-      "host": "Hôte"
-    },
-    "unknown": "Un garde-fou ajouté par un Core plus récent ; cette application n'a pas encore de description pour lui.",
-    "items": {
-      "plan-validation": {
-        "title": "Plan de tâches validé",
-        "description": "Rejette les plans qui ciblent openspec/, listent de simples noms de fichiers comme tâches, ont trop peu de tâches/groupes pour la spec ou laissent des critères d'acceptation non couverts ; l'architecte réessaie.",
-        "why": "Un plan vague ou incomplet est la raison nº 1 pour laquelle un petit modèle développeur écrit des stubs."
-      },
-      "genuine-blocking-question": {
-        "title": "Uniquement de vraies questions bloquantes",
-        "description": "L'architecte ne peut mettre l'exécution en pause qu'avec une vraie question terminée par « ? », jamais avec un texte d'exemple copié.",
-        "why": "Les petits modèles répètent les espaces réservés du prompt et bloqueraient chaque exécution."
-      },
-      "plan-language-hint": {
-        "title": "Planifier dans le langage du dépôt",
-        "description": "Indique à l'architecte le langage principal pour que les noms de fichiers des tâches portent la bonne extension.",
-        "why": "Un plan JS sur un dépôt TypeScript rend les tâches impossibles à cocher."
-      },
-      "frozen-plan-writes": {
-        "title": "Les artefacts de planification sont figés",
-        "description": "Le développeur ne peut pas écrire sous openspec/ ; le plan appartient à l'hôte.",
-        "why": "Les modèles « implémentent » en modifiant le plan au lieu du code."
-      },
-      "primary-language": {
-        "title": "Rappel du langage principal",
-        "description": "Chaque groupe de tâches reçoit le langage principal du dépôt ; les nouveaux fichiers doivent l'utiliser.",
-        "why": "Évite une seconde implémentation dans un autre langage."
-      },
-      "duplicate-sibling": {
-        "title": "Pas de modules jumeaux entre langages",
-        "description": "Refuse board.js quand board.ts existe déjà ; étendez plutôt le module existant.",
-        "why": "Les jumeaux compilent tous les deux et les tests importent le mauvais."
-      },
-      "one-test-per-module": {
-        "title": "Un fichier de test par module",
-        "description": "Refuse board.tick.test.ts quand board.test.ts existe ; étendez-le plutôt.",
-        "why": "Sinon chaque passe de correction ajoute une nouvelle suite."
-      },
-      "empty-write": {
-        "title": "Pas d'écrasements vides",
-        "description": "Une écriture vide sur un fichier rempli est refusée ; écrivez le contenu complet ou appliquez un patch.",
-        "why": "Une passe de « nettoyage » a un jour laissé index.ts à 0 ligne."
-      },
-      "evidence-gated-ticking": {
-        "title": "Des preuves avant de cocher une tâche",
-        "description": "Une tâche nommant des fichiers n'est terminée que s'ils existent et ne sont pas des stubs (extensions sœurs acceptées).",
-        "why": "Sans cela, « terminé » n'est qu'une affirmation et la vérification s'exécute sur rien."
-      },
-      "inventory-retry": {
-        "title": "Réessayer avec le vrai inventaire",
-        "description": "Quand le modèle abandonne en prétendant que le dépôt est vide alors qu'il ne l'est pas, réessaie une fois avec la liste des fichiers.",
-        "why": "Une seconde chance peu coûteuse plutôt qu'une étape échouée."
-      },
-      "synthetic-corrections": {
-        "title": "Transformer le retour en tâches",
-        "description": "Quand toutes les tâches sont cochées mais que la revue/vérification a échoué, le retour devient des tâches de correction concrètes.",
-        "why": "Sinon le développeur répond « déjà fait » et rien ne change."
-      },
-      "silent-group-closure": {
-        "title": "Fermer les groupes silencieux, garder leurs fichiers",
-        "description": "Un groupe dont le modèle cesse de répondre est fermé en créditant les fichiers écrits et en laissant ses tâches ouvertes, au lieu de faire échouer l'exécution.",
-        "why": "Un modèle 9B a écrit cinq modules, s'est tu, et toute l'exécution a échoué."
-      },
-      "environment-repair": {
-        "title": "L'hôte répare l'environnement",
-        "description": "Les dépendances ou outils de test manquants (npm install, ts-jest, @types/jest, modules de config Jest) sont installés par l'hôte, puis la vérification est relancée une fois.",
-        "why": "Le modèle ne peut pas réparer l'environnement et gaspille des corrections à essayer."
-      },
-      "lockfile-repair": {
-        "title": "Supprimer les lockfiles écrits à la main",
-        "description": "Un package-lock.json inventé par le modèle (EINTEGRITY/ETARGET) est supprimé et l'installation retentée une fois.",
-        "why": "Des hachages inventés ne s'installent jamais."
-      },
-      "verify-idle-timeout": {
-        "title": "Arrêter les tests bloqués",
-        "description": "Une commande de vérification sans sortie pendant 5 minutes est arrêtée et signalée comme blocage probable (dernière sortie incluse).",
-        "why": "Sinon une boucle while dans un test retient l'exécution jusqu'à la limite de 15 minutes."
-      },
-      "verify-per-group": {
-        "title": "Vérifier après chaque groupe",
-        "description": "Lance la commande de test du dépôt juste après chaque groupe de tâches ; un échec reçoit une correction immédiate tant que le contexte du groupe est frais.",
-        "why": "Cinq suites cassées à la fin sont bien plus dures à corriger qu'une à la fois."
-      },
-      "test-reachability": {
-        "title": "Chaque nouveau test doit vraiment s'exécuter",
-        "description": "Un fichier de test écrit par le developer que la commande de test du dépôt n'exécute jamais (un script `test` énumératif qui omet le nouveau fichier) fait échouer la vérification en nommant le fichier exact, d'abord au niveau du groupe puis à la vérification de l'hôte.",
-        "why": "Une suite de 622 lignes avec six cas en échec est passée au vert parce que rien ne l'avait jamais lancée."
-      },
-      "exit-code-honesty": {
-        "title": "Se méfier d'un code de sortie 0 qui signale des échecs",
-        "description": "Une commande de vérification qui sort avec 0 alors que sa sortie affiche des échecs (lignes `FAIL:`, « 3 failed », une AssertionError) est traitée comme ÉCHOUÉE et transmise au correcteur, le harnais étant désigné comme le défaut.",
-        "why": "Un lanceur de tests maison qui ne fixait jamais de code de sortie non nul a livré trois tests rouges comme verts."
-      },
-      "verification-output-adoption": {
-        "title": "Adopter la sortie écrite par les vérifications",
-        "description": "Si la vérification réussit mais que ses commandes réécrivent des fichiers suivis (une étape de lint qui régénère un mapping), l'hôte conserve ces fichiers dans le candidat et vérifie une fois de plus ; le reviewer et le fixer ne doivent pas les annuler.",
-        "why": "Une étape de lint qui régénérait un fichier suivi faisait passer chaque exécution verte pour un candidat modifié et consommait des corrections pour un non-défaut."
-      }
-    }
-  },
-  "unsavedChanges": "Modifications non enregistrées",
-  "customRoles": {
-    "title": "Rôles personnalisés",
-    "hint": "Définissez des instructions réutilisables et des permissions explicites pour les rôles du workflow.",
-    "unsupported": "Mettez Core à jour pour modifier les rôles personnalisés.",
-    "remove": "Supprimer {{id}}",
-    "access": "Accès au code",
-    "read": "Lecture seule",
-    "write": "Lecture et écriture",
-    "artifacts": "Accès aux artefacts OpenSpec",
-    "none": "Aucun",
-    "tasks": "Cases des tâches uniquement",
-    "all": "Tous les artefacts du changement",
-    "skill": "Skill OpenSpec",
-    "noSkill": "Aucun skill associé",
-    "prompt": "Instructions du rôle",
-    "id": "ID du rôle",
-    "add": "Ajouter un rôle",
-    "invalidId": "Utilisez un ID unique en minuscules commençant par une lettre, avec au plus 64 lettres, chiffres ou tirets. Les IDs intégrés sont réservés.",
-    "escalationHint": "Seule une réparation autorisée du protocole peut utiliser le modèle supérieur. Aucun nouvel essai n’est ajouté."
-  },
-  "steering": {
-    "title": "Instructions d’exécution",
-    "hint": "Appliquées au prochain tour compatible de l'agent ; elles ne répondent pas aux questions et n'accordent pas d'approbation.",
-    "about": "À propos des instructions d'exécution",
-    "placeholder": "Dites quelque chose à l'agent pour sa prochaine étape…",
-    "label": "Instructions supplémentaires",
-    "send": "Envoyer les instructions",
-    "sent": "Instructions envoyées",
-    "queuedCount_one": "{{count}} en attente",
-    "queuedCount_other": "{{count}} en attente",
-    "appliedCount_one": "{{count}} appliquée",
-    "appliedCount_other": "{{count}} appliquées",
-    "accepted": "Reçues par Core ; en attente de traitement.",
-    "pending": "En attente du prochain tour de l'agent",
-    "consumed": "Appliquée par l'agent",
-    "failed": "Impossible d’envoyer les instructions. Réessayez pour confirmer le même message.",
-    "unavailable": "Les détails des reçus sont indisponibles.",
-    "unreported": "Cette version de Core ne signale pas la prise en compte.",
-    "truncated": "Seuls les reçus récents et les messages en attente sont affichés."
-  },
-  "studioRole": {
-    "title": "Valeurs par défaut du rôle Core",
-    "hint": "Ces valeurs du fichier s’appliquent aux nouveaux workflows. Les paramètres explicites du projet sont prioritaires ; les exécutions enregistrées conservent leurs paramètres figés.",
-    "invalid": "Corrigez l’en-tête YAML dans l’éditeur avant de modifier les champs du rôle.",
-    "escalationEffort": "Effort de raisonnement du modèle supérieur"
-  },
-  "retention": {
-    "title": "Conservation de l’historique",
-    "description": "Supprimez les historiques expirés et les versions de Core inutilisées. Un historique supprimé ne peut plus être repris ni bifurqué. Les exécutions actives ou récupérables et les livraisons en attente restent protégées ; les journaux et les coûts sont conservés.",
-    "forever": "Conserver indéfiniment",
-    "days": "Jours de conservation",
-    "save": "Enregistrer la conservation",
-    "preview": "Aperçu du nettoyage",
-    "collect": "Supprimer les historiques expirés",
-    "previewSummary": "Éligibles : {{runs}} historiques et {{packages}} versions de Core inutilisées.",
-    "collectedSummary": "Expirés : {{runs}} historiques. Supprimées : {{packages}} versions de Core inutilisées.",
-    "more": "{{count}} exécutions supplémentaires.",
-    "failed": "Impossible de consulter ou modifier la conservation.",
-    "expired": "Cet historique a expiré selon la politique du projet. Le journal et la comptabilité restent disponibles.",
-    "loading": "Chargement de la politique…",
-    "states": {
-      "protected": "Conservé",
-      "eligible": "Éligible",
-      "expired": "Expiré",
-      "cleanup_pending": "Nettoyage en attente",
-      "busy": "Utilisé",
-      "error": "Échec de vérification"
-    },
-    "reasons": {
-      "disabled": "Conservation indéfinie",
-      "recoverable": "Récupération encore possible",
-      "active": "Exécution active",
-      "human_pending": "Réponse humaine attendue",
-      "interrupted_writes": "Écritures interrompues à examiner",
-      "delivery_pending": "Livraison en attente",
-      "fork_pending": "Bifurcation dépendante restante",
-      "unknown_terminal_time": "Date de fin inconnue",
-      "within_retention": "Durée de conservation non dépassée"
-    }
-  },
-  "loopAgents": {
-    "title": "Agents de la boucle",
-    "hint": "Ces définitions sont partagées par tous les projets qui utilisent cette boucle. Dupliquez la boucle pour personnaliser un workflow distinct.",
-    "legacy": "Cette boucle enregistrée utilise encore les agents historiques du projet. Importez-les ou activez les agents de la boucle avant de modifier sa configuration.",
-    "enable": "Utiliser les agents de la boucle",
-    "import": "Importer les agents du projet actuel",
-    "restoreDefinition": "Utiliser la définition de Core",
-    "default": "Valeur par défaut du fournisseur",
-    "effort": "Effort de raisonnement",
-    "escalationModel": "Modèle d'escalade",
-    "escalationEffort": "Effort d'escalade",
-    "policy": "Politique du workflow",
-    "maxAttempts": "Tentatives de correction maximales",
-    "maxTokens": "Budget de tokens",
-    "maxCostUsd": "Budget de coût (USD)",
-    "timeoutMs": "Délai d'exécution (ms)",
-    "projectHint": "Configurez ici les vérifications du dépôt. Les définitions d'agents, les modèles et la politique du workflow se configurent dans l'éditeur de boucles. Les agents historiques du projet peuvent être importés dans une boucle dupliquée.",
-    "showUnused": "Afficher aussi les agents non utilisés dans cette boucle",
-    "stepTitle": "Agent et options de l'étape",
-    "stepHint": "Modifiez la définition de l’agent et le moteur de cette étape. Les étapes de cette boucle qui utilisent le même rôle partagent ces réglages.",
-    "inheritProvider": "Hériter du fournisseur de la mission",
-    "inheritDefinition": "Suit la définition de Core : chaque mise à niveau de Core la met à jour automatiquement.",
-    "customizeDefinition": "Personnaliser pour cette boucle",
-    "coreDefinitionUnavailable": "Aperçu indisponible tant qu’aucun runtime Core n’est installé.",
-    "turnLimits": {
-      "title": "Limites de tours",
-      "hint": "Chaque appel d'outil d'un agent compte comme un tour. Si une étape s'arrête avec \"reached the configured limit of N turns\", augmentez sa limite ici, enregistrez et publiez ; les nouveaux lancements l'utiliseront. Vide utilise la valeur par défaut de Core ({{turns}}). Les paramètres du projet ne modifient pas les exécutions de loops.",
-      "role": "Rôle {{role}}",
-      "input": "Nombre maximal de tours pour {{steps}} (rôle {{role}})",
-      "stepHint": "Le rôle {{role}} s'arrête après {{turns}} tours. Les étapes qui partagent ce rôle partagent la limite ; elle s'applique aux nouveaux lancements après publication.",
-      "unlimited": "aucune limite",
-      "stepHintUnlimited": "Le rôle {{role}} n'a aucune limite de tours. Saisissez un nombre pour le plafonner ; cela s'applique aux nouveaux lancements après publication."
-    }
-  },
-  "reviewerSuggestion": {
-    "label": "Suggestion de famille de modèles pour le relecteur",
-    "title": "Exécutez le relecteur avec {{provider}} : une autre famille de modèles repère d'autres erreurs",
-    "body": "Le développeur et le relecteur utilisent actuellement le même fournisseur. Ce n'est qu'une suggestion : rien ne change tant que vous ne l'appliquez pas.",
-    "apply": "Appliquer",
-    "dismiss": "Ignorer"
-  },
-  "triageEngine": {
-    "title": "Moteur du triage des specs",
-    "hint": "Le triage lit chaque spec nouvelle ou modifiée et recommande la boucle avec laquelle la lancer. C’est un appel court et structuré par spec. Par défaut, il utilise le fournisseur principal du projet avec son modèle le moins cher.",
-    "provider": "Fournisseur du triage",
-    "inherit": "Fournisseur principal",
-    "model": "Modèle",
-    "cheapestModel": "Modèle le moins cher (par défaut)",
-    "loading": "Chargement du moteur de triage…",
-    "loadFailed": "Impossible de lire le moteur de triage. Le triage continue d’utiliser le fournisseur principal ; rouvrez ces réglages pour réessayer.",
-    "saveFailed": "Le moteur de triage n’a pas été enregistré. Le choix précédent est conservé."
-  }
+  "unsavedChanges": "Modifications non enregistrées"
 }

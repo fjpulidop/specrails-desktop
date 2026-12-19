@@ -3,6 +3,7 @@
 // persistence stay in the ticket store; these handlers map them onto HTTP and
 // the ticket_created / ticket_updated / ticket_deleted WebSocket contract.
 
+import { specStateEffects } from './spec-state-effects'
 import { PageCursorError, pageOf, parsePageQuery } from './util/page-cursor'
 import type { Request, Response } from 'express'
 import { validateNonGoals } from './modules/specs/domain/non-goals'
@@ -224,7 +225,7 @@ export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
       const filePath = ticketPath(req)
       // A card whose Spec has a record follows that Spec. A move by hand either means something for
       // the Spec (discard, close, restore), and then the Spec moves the card, or it is refused.
-      const specEnv: SpecRecordsEnv = { projectHome: projectHomeDir(ctx(req).project.slug), ticketStorePath: filePath }
+      const specEnv: SpecRecordsEnv = { projectHome: projectHomeDir(ctx(req).project.slug), ticketStorePath: filePath, onStateMoved: specStateEffects(ctx(req)) }
       let specFollows = false
       if (status !== undefined) {
         try { specFollows = cardMoveFollows(specEnv, Number(ticketId), status) } catch (error) {

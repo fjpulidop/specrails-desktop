@@ -1,8 +1,7 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { render, screen } from '../../../test-utils'
 import { RailMark } from '../RailMark'
 import { RailTrack } from '../RailTrack'
-import { DeliveryArrival } from '../DeliveryArrival'
 
 describe('RailMark', () => {
   it('is decorative by default and exposes state', () => {
@@ -41,29 +40,3 @@ describe('RailTrack', () => {
   })
 })
 
-describe('DeliveryArrival', () => {
-  const mm = window.matchMedia
-  afterEach(() => { window.matchMedia = mm })
-
-  it('announces the arrival politely and links the PR number', () => {
-    render(<DeliveryArrival deliveryId="d-1" prNumber={42} prUrl="https://x/pull/42" />)
-    const live = screen.getByRole('status')
-    expect(live).toHaveAttribute('aria-live', 'polite')
-    expect(live).toHaveTextContent('Arrived at review — PR #42')
-    expect(screen.getByTestId('delivery-arrival-link')).toHaveTextContent('#42')
-    expect(screen.getByTestId('rail-mark-arrow').getAttribute('class')).toContain('animate-mark-arrive')
-  })
-  it('does not replay on remount of the same delivery', () => {
-    const { unmount } = render(<DeliveryArrival deliveryId="d-2" prNumber={1} prUrl="u" />)
-    unmount()
-    render(<DeliveryArrival deliveryId="d-2" prNumber={1} prUrl="u" />)
-    expect(screen.getByTestId('delivery-arrival')).toHaveAttribute('data-animated', 'false')
-    expect(screen.getByTestId('rail-mark-arrow').getAttribute('class') ?? '').not.toContain('animate-mark-arrive')
-  })
-  it('has no animation class under reduced motion', () => {
-    window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as unknown as typeof window.matchMedia
-    render(<DeliveryArrival deliveryId="d-3" prNumber={7} prUrl="u" />)
-    expect(screen.getByTestId('rail-mark-arrow').getAttribute('class') ?? '').not.toContain('animate-')
-    expect(document.querySelector('.u-arrive-check')).toBeNull()
-  })
-})

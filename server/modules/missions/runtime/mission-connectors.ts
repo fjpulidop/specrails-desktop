@@ -29,13 +29,13 @@
 
 export const MISSION_CONNECTORS_SETTING_KEY = 'mission_connectors'
 
-export const CONNECTOR_PROVIDERS = ['claude', 'codex', 'gemini', 'kimi'] as const
+const CONNECTOR_PROVIDERS = ['claude', 'codex', 'gemini', 'kimi'] as const
 export type ConnectorProvider = (typeof CONNECTOR_PROVIDERS)[number]
 
-export type ConnectorKind = 'account-connector' | 'mcp-server'
+type ConnectorKind = 'account-connector' | 'mcp-server'
 
 /** Why a listed connector cannot be toggled. */
-export type ConnectorLock =
+type ConnectorLock =
   /** Same server as Specrails' own MCP: always excluded. */
   | 'specrails-duplicate'
   /** Turned off in the provider's own config; Specrails never turns it on. */
@@ -45,7 +45,7 @@ export type ConnectorLock =
   /** The provider has no per-server switch Specrails can use. */
   | 'unsupported'
 
-export interface ConnectorTransport {
+interface ConnectorTransport {
   command?: string
   args?: string[]
   url?: string
@@ -88,7 +88,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-export function isConnectorProvider(value: unknown): value is ConnectorProvider {
+function isConnectorProvider(value: unknown): value is ConnectorProvider {
   return typeof value === 'string' && (CONNECTOR_PROVIDERS as readonly string[]).includes(value)
 }
 
@@ -249,7 +249,7 @@ export function geminiExcluded(json: unknown): string[] {
 }
 
 /** Prefix Claude Code gives account connectors (`claude.ai Google Drive`). */
-export const CLAUDE_ACCOUNT_CONNECTOR_PREFIX = 'claude.ai '
+const CLAUDE_ACCOUNT_CONNECTOR_PREFIX = 'claude.ai '
 
 /**
  * Account connectors from `claude mcp list` output, e.g.
@@ -309,7 +309,7 @@ export function isSpecrailsDuplicate(connector: Pick<DetectedConnector, 'name' |
 
 // ─── Inventory shown in Settings ──────────────────────────────────────────────
 
-export interface ConnectorRow {
+interface ConnectorRow {
   name: string
   kind: ConnectorKind
   enabled: boolean
@@ -367,7 +367,7 @@ export function connectorRows(
 // ─── Translation into a mission turn ─────────────────────────────────────────
 
 /** MCP spec as Core's session protocol takes it (name-only = "keep the user's definition"). */
-export interface ConnectorServerSpec {
+interface ConnectorServerSpec {
   name: string
   command?: string
   args?: string[]

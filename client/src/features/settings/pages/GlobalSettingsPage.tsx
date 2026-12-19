@@ -1,15 +1,8 @@
-import { AutoContinueSection } from '../components/AutoContinueSection'
-import { DailyResetResumeSetting } from '../components/DailyResetResumeSetting'
-import { MobileFlowsSection } from '../components/MobileFlowsSection'
 import { MissionAgentSection } from '../components/MissionAgentSection'
-import { MachineInstallsSection } from '../components/MachineInstallsSection'
 import { GlobalSubagentsSection } from '../components/SubagentsSettingsSection'
-import { GlobalHelperRoutingSection } from '../components/AgentHelpersSettingsSection'
 import { GlobalSessionRenewalSection } from '../components/SessionRenewalSettingsSection'
 import { openBudgetPanel, type AppSettingsSection } from '../../../lib/app-settings-events'
 import { SubscriptionUsagePanel } from '../../subscription-usage/components/SubscriptionUsagePanel'
-import { RetainedWorktreesSection } from '../../background/components/RetainedWorktreesSection'
-import { SafetyArchivesSection } from '../../background/components/SafetyArchivesSection'
 import { lazy, Suspense, useEffect, useState, useCallback } from 'react'
 import { toast } from 'sonner'
 import { useTranslation, Trans } from 'react-i18next'
@@ -20,7 +13,6 @@ import { LanguageSection } from '../components/LanguageSection'
 import { AccessibilitySettings } from '../components/AccessibilitySection'
 import { InterfaceLevelSection } from '../components/InterfaceLevelSection'
 import { CodeSectionSettings } from '../components/CodeSectionSettings'
-import { EditorSection } from '../components/EditorSection'
 import { ProviderConnectionsCard } from '../components/provider-connections'
 import { CoreUpdateSection } from '../components/CoreUpdateSection'
 import { AppUpdateSection } from '../components/AppUpdateSection'
@@ -29,7 +21,7 @@ import { MobileAccessSection } from '../components/MobileAccessSection'
 import { McpSettingsSection } from '../components/McpSettingsSection'
 import { MissionConnectorsSection } from '../components/MissionConnectorsSection'
 import { FEATURE_MCP } from '../../../lib/feature-flags'
-import { Settings, Trash2, Zap, Plus, Bell, GraduationCap, Palette, Code2, RefreshCw, Smartphone, Bot, Cpu, FolderOpen, SlidersHorizontal, Webhook, Info, TerminalSquare, Sparkles, Gauge, Save, HardDrive } from 'lucide-react'
+import { Settings, Trash2, Zap, Plus, Bell, GraduationCap, Palette, Code2, RefreshCw, Smartphone, Bot, Cpu, FolderOpen, SlidersHorizontal, Webhook, Info, TerminalSquare, Sparkles, Gauge } from 'lucide-react'
 import { cn } from '../../../lib/utils'
 import { Button } from '../../../components/ui/button'
 import { formatUsd } from '../../../lib/format-usd'
@@ -56,13 +48,37 @@ import { AttentionSettingsSection } from '../components/AttentionSettingsSection
 import { notifyError } from '../../../lib/notify-error'
 import { useMountOnOpen } from '../../../hooks/useMountOnOpen'
 const ReportProblemDialog = lazy(() => import('../../diagnostics/components/ReportProblemDialog'))
-type WebhookEvent = 'job.completed' | 'job.failed' | 'daily_budget_exceeded'
+/** What a webhook can be told: a Spec's moves (server `WEBHOOK_EVENTS`). */
+type WebhookEvent = 'spec.started' | 'spec.delivered' | 'spec.stopped' | 'spec.closed' | 'spec.discarded'
 
 const WEBHOOK_EVENTS: { value: WebhookEvent; labelKey: string }[] = [
-  { value: 'job.completed', labelKey: 'webhooks.eventJobCompleted' },
-  { value: 'job.failed', labelKey: 'webhooks.eventJobFailed' },
-  { value: 'daily_budget_exceeded', labelKey: 'webhooks.eventDailyBudgetExceeded' },
+  { value: 'spec.started', labelKey: 'webhooks.eventSpecStarted' },
+  { value: 'spec.delivered', labelKey: 'webhooks.eventSpecDelivered' },
+  { value: 'spec.stopped', labelKey: 'webhooks.eventSpecStopped' },
+  { value: 'spec.closed', labelKey: 'webhooks.eventSpecClosed' },
+  { value: 'spec.discarded', labelKey: 'webhooks.eventSpecDiscarded' },
 ]
+const DEFAULT_WEBHOOK_EVENTS: WebhookEvent[] = ['spec.delivered', 'spec.stopped', 'spec.discarded']
+/** Names a webhook saved before Specs replaced jobs; the server reads them as the event that replaced them. */
+const LEGACY_WEBHOOK_EVENTS: Record<string, WebhookEvent> = {
+  'job.completed': 'spec.delivered',
+  'job.failed': 'spec.stopped',
+  'job.canceled': 'spec.discarded',
+}
+
+/** A saved webhook's events as the person reads them: legacy names shown as their replacement, gone ones dropped. */
+function webhookEventLabels(raw: string, t: (key: string) => string): string[] {
+  let names: unknown
+  try { names = JSON.parse(raw) } catch { return [] }
+  if (!Array.isArray(names)) return []
+  const events = new Set<WebhookEvent>()
+  for (const name of names) {
+    if (typeof name !== 'string') continue
+    const event = LEGACY_WEBHOOK_EVENTS[name] ?? WEBHOOK_EVENTS.find((e) => e.value === name)?.value
+    if (event) events.add(event)
+  }
+  return WEBHOOK_EVENTS.filter((e) => events.has(e.value)).map((e) => t(e.labelKey))
+}
 
 interface WebhookRow {
   id: string
@@ -76,8 +92,6 @@ interface WebhookRow {
 
 interface DesktopSettings {
   port: number
-  specrailsTechUrl: string
-  costAlertThresholdUsd: number | null
   /** The port this server instance actually listens on (server). */
   runningPort?: number
   /** The running app's version (server). */
@@ -151,7 +165,6 @@ const SETTINGS_GROUPS = [
     labelKey: 'desktop.navGroups.system',
     items: [
       { id: 'projects', icon: FolderOpen, labelKey: 'desktop.nav.projects' },
-      { id: 'storage', icon: HardDrive, labelKey: 'desktop.nav.storage' },
       { id: 'advanced', icon: SlidersHorizontal, labelKey: 'desktop.nav.advanced' },
       { id: 'webhooks', icon: Webhook, labelKey: 'desktop.nav.webhooks' },
       { id: 'updates', icon: RefreshCw, labelKey: 'desktop.nav.updates' },
@@ -179,13 +192,8 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
   const paneCls = (id: string) => cn('space-y-5', activeSection === id ? '' : 'hidden')
   const sectionHelp = (APP_SETTINGS_HELP as Record<string, HelpTopicId | undefined>)[activeSection]
   const [desktopSettings, setDesktopSettings] = useState<DesktopSettings | null>(null)
-  // Advanced pane: draft vs last-saved values feed one dirty save bar.
-  const [costAlertThreshold, setCostAlertThreshold] = useState('')
-  const [savedCostAlertThreshold, setSavedCostAlertThreshold] = useState('')
-  // Read-only here: every cap is edited in Analytics ▸ Budget (the single editor).
+  // Read-only here: every limit is edited in Analytics (the single editor).
   const [desktopDailyBudget, setDesktopDailyBudget] = useState('')
-  const [isSavingAdvanced, setIsSavingAdvanced] = useState(false)
-  const advancedDirty = costAlertThreshold !== savedCostAlertThreshold
 
   // Destructive-action confirmations
   const [pendingRemoveProject, setPendingRemoveProject] = useState<DesktopProject | null>(null)
@@ -197,7 +205,7 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
   const [webhooks, setWebhooks] = useState<WebhookRow[]>([])
   const [newWebhookUrl, setNewWebhookUrl] = useState('')
   const [newWebhookSecret, setNewWebhookSecret] = useState('')
-  const [newWebhookEvents, setNewWebhookEvents] = useState<WebhookEvent[]>(['job.completed', 'job.failed'])
+  const [newWebhookEvents, setNewWebhookEvents] = useState<WebhookEvent[]>(DEFAULT_WEBHOOK_EVENTS)
   const [isAddingWebhook, setIsAddingWebhook] = useState(false)
 
   const loadWebhooks = useCallback(async () => {
@@ -218,8 +226,6 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
         if (res.ok) {
           const data = await res.json() as DesktopSettings
           setDesktopSettings(data)
-          setCostAlertThreshold(amountValue(data.costAlertThresholdUsd))
-          setSavedCostAlertThreshold(amountValue(data.costAlertThresholdUsd))
         }
       } catch {
         // ignore — the panes render with their defaults
@@ -238,41 +244,6 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
       })
       .catch(() => {})
   }, [open])
-
-  /** Persists the per-job cost alert threshold. Returns true on success. */
-  async function saveCostAlertThreshold(): Promise<boolean> {
-    try {
-      const parsed = costAlertThreshold.trim() === '' ? null : parseFloat(costAlertThreshold)
-      if (parsed !== null && (isNaN(parsed) || parsed <= 0)) {
-        notifyError(t('budget.invalidNumber'))
-        return false
-      }
-      const res = await fetch('/api/settings', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ costAlertThresholdUsd: parsed }),
-      })
-      if (res.ok) {
-        setSavedCostAlertThreshold(costAlertThreshold)
-        toast.success(parsed == null ? t('desktop.costAlertsDisabled') : t('budget.alertSet', { amount: formatUsd(parsed) }))
-        return true
-      }
-      notifyError(t('budget.saveThresholdFailed'), { retry: () => void saveCostAlertThreshold() })
-    } catch {
-      notifyError(t('budget.saveThresholdFailed'), { retry: () => void saveCostAlertThreshold() })
-    }
-    return false
-  }
-
-  /** One save for the whole Advanced pane: only the edited fields are sent. */
-  async function handleSaveAdvanced() {
-    setIsSavingAdvanced(true)
-    try {
-      if (costAlertThreshold !== savedCostAlertThreshold) await saveCostAlertThreshold()
-    } finally {
-      setIsSavingAdvanced(false)
-    }
-  }
 
   async function handleRemoveProject(id: string) {
     try {
@@ -303,7 +274,7 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
         toast.success(t('webhooks.added'))
         setNewWebhookUrl('')
         setNewWebhookSecret('')
-        setNewWebhookEvents(['job.completed', 'job.failed'])
+        setNewWebhookEvents(DEFAULT_WEBHOOK_EVENTS)
         await loadWebhooks()
       } else {
         const err = await res.json() as { error?: string }
@@ -457,16 +428,12 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
               <SettingAnchor id="providers"><ProviderConnectionsCard /></SettingAnchor>
               <SettingAnchor id="subagentsApp"><GlobalSubagentsSection /></SettingAnchor>
               <SettingAnchor id="missionAgent"><MissionAgentSection /></SettingAnchor>
-              <SettingAnchor id="autoContinue"><AutoContinueSection /></SettingAnchor>
-              <SettingAnchor id="mobileFlowsOutsideIntent"><MobileFlowsSection /></SettingAnchor>
-              <SettingAnchor id="machineInstalls"><MachineInstallsSection /></SettingAnchor>
               <MissionConnectorsSection />
             </div>
 
             {activeSection === 'subscriptionUsage' && <SubscriptionUsagePanel showDataDetails />}
 
             <div className={paneCls('code')}>
-              <SettingAnchor id="editor"><EditorSection /></SettingAnchor>
               <SettingAnchor id="codeSection"><CodeSectionSettings /></SettingAnchor>
             </div>
 
@@ -502,16 +469,6 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
               </SettingsCard>
             </div>
 
-            <div className={paneCls('storage')}>
-              <SettingsCard title={t('resources:retained.title')} description={t('resources:retained.description')} data-setting-id="retainedWorktrees">
-                {/* Reads Git evidence for every project: only while this pane is shown. */}
-                <RetainedWorktreesSection active={open && activeSection === 'storage'} />
-              </SettingsCard>
-              <SettingsCard title={t('resources:safetyArchives.title')} description={t('resources:safetyArchives.description')} data-setting-id="safetyArchives">
-                <SafetyArchivesSection active={open && activeSection === 'storage'} />
-              </SettingsCard>
-            </div>
-
             <div className={paneCls('advanced')}>
               <SettingsCard title={t('desktop.budgetAlertsHeading')} contentClassName="space-y-4" data-setting-id="budgetAlerts">
                 <div className="space-y-1.5">
@@ -530,51 +487,12 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
                   </div>
                   <p className="text-caption text-muted-foreground">{t('budgetMoved')}</p>
                 </div>
-                <DailyResetResumeSetting />
-                <div className="space-y-1.5 border-t border-border pt-3">
-                  <label htmlFor="settings-cost-alert" className="text-label">{t('budget.perJobLabel')}</label>
-                  <p className="text-xs text-muted-foreground">{t('desktop.perJobHelper')}</p>
-                  <Input
-                    id="settings-cost-alert"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={costAlertThreshold}
-                    onChange={(e) => setCostAlertThreshold(e.target.value)}
-                    placeholder={t('budget.perJobPlaceholder')}
-                    className="h-7 text-xs font-mono"
-                  />
-                </div>
-              </SettingsCard>
-
-              <SettingsCard title={t('agentHelpers.routingTitle')} data-setting-id="helperRouting">
-                <GlobalHelperRoutingSection />
               </SettingsCard>
 
               <SettingsCard title={t('sessionRenewal.title')} data-setting-id="sessionRenewal">
                 <GlobalSessionRenewalSection />
               </SettingsCard>
 
-              {/* One save bar for the pane, matching Settings ▸ AI providers. */}
-              <div
-                className={cn(
-                  'flex flex-wrap items-center justify-end gap-3 rounded-xl px-3 py-2 transition-colors duration-200',
-                  advancedDirty && 'sticky bottom-0 z-20 border border-accent-warning/30 bg-popover shadow-lg',
-                )}
-                data-testid="advanced-save-bar"
-                data-sticky={advancedDirty}
-              >
-                {advancedDirty && (
-                  <span className="mr-auto inline-flex h-6 items-center gap-1.5 rounded-full border border-accent-warning/30 bg-accent-warning/10 px-2.5 text-label text-accent-warning" role="status">
-                    <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent-warning" />
-                    {t('desktop.unsavedChanges')}
-                  </span>
-                )}
-                <Button disabled={isSavingAdvanced || !advancedDirty} className="gap-1.5" onClick={() => void handleSaveAdvanced()}>
-                  <Save className="h-3.5 w-3.5" aria-hidden />
-                  {isSavingAdvanced ? t('common:states.saving') : t('common:actions.save')}
-                </Button>
-              </div>
             </div>
 
             <div className={paneCls('webhooks')}>
@@ -592,7 +510,7 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
                 {webhooks.length > 0 && (
                   <div className="space-y-1.5">
                     {webhooks.map((wh) => {
-                      const events: string[] = (() => { try { return JSON.parse(wh.events) as string[] } catch { return [] } })()
+                      const events = webhookEventLabels(wh.events, t)
                       return (
                         <div key={wh.id} className="flex items-start gap-2 rounded-md border border-border p-2">
                           <div className="flex-1 min-w-0 space-y-0.5">

@@ -10,7 +10,7 @@ import { V2ToolError } from './envelope'
  * - `i`: a domain cursor the tool forwards to its own store (keyset pagination).
  */
 
-export interface CursorState {
+interface CursorState {
   offset: number
   path: string
   key?: string

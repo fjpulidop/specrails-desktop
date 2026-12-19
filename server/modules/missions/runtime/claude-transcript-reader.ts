@@ -11,7 +11,7 @@ import { readFileTail } from './codex-rollout-reader'
 // symlinked tmp dir), a bounded scan of the project dirs finds the file. The
 // caller owns the per-session path cache, so no global state is kept here.
 
-export const CLAUDE_PROJECT_SCAN_LIMIT = 2000
+const CLAUDE_PROJECT_SCAN_LIMIT = 2000
 
 export function claudeProjectsRoot(env: NodeJS.ProcessEnv = process.env): string {
   const configDir = env.CLAUDE_CONFIG_DIR?.trim()

@@ -2,8 +2,8 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { DEFAULT_SPEC_RULES, SpecRecordError, acceptCriteria, newIntent, proposeIntent, recordDecision } from '../domain/spec-record'
-import { listSpecRecords, mutateSpecRecord, readProjectSpecRules, readSpecDocument, readSpecRecord, specEvidenceDir, specRecordDir, specVerificationDir, writeProjectSpecRule, writeSpecRecord } from './spec-record-store'
+import { DEFAULT_SPEC_RULES, SpecRecordError, newIntent, proposeIntent } from '../domain/spec-record'
+import { listSpecRecords, readProjectSpecRules, readSpecDocument, readSpecRecord, specRecordDir, specVerificationDir, writeProjectSpecRule, writeSpecRecord } from './spec-record-store'
 
 const homes: string[] = []
 afterEach(() => { for (const home of homes.splice(0)) fs.rmSync(home, { recursive: true, force: true }) })
@@ -21,18 +21,8 @@ describe('the Spec store', () => {
     expect(readSpecRecord(home, 4)).toBeUndefined()
     writeSpecRecord(home, newIntent(11, NOW, { title: 'Later' }))
     expect(listSpecRecords(home).map(item => item.id)).toEqual([3, 11])
-    expect(specEvidenceDir(home, 3)).toBe(path.join(specRecordDir(home, 3), 'evidence'))
     expect(specVerificationDir(home, 3)).toBe(path.join(specRecordDir(home, 3), 'verification'))
     expect(listSpecRecords(home).map(item => item.id)).toEqual([3, 11])
-  })
-
-  it('changes a record in one step and leaves it untouched when the change is refused', () => {
-    const home = projectHome()
-    writeSpecRecord(home, proposeIntent(newIntent(1, NOW), { title: 'T', problem: 'P', outcome: 'O', criteria: [{ text: 'C' }] }, 'agent', NOW))
-    expect(mutateSpecRecord(home, 1, record => acceptCriteria(record, undefined, NOW)).criteria[0]!.accepted).toBe(true)
-    expect(() => mutateSpecRecord(home, 1, record => recordDecision(record, { text: 'x', reason: 'y', by: 'agent' }, NOW))).toThrow(SpecRecordError)
-    expect(readSpecRecord(home, 1)!.decisions).toEqual([])
-    expect(() => mutateSpecRecord(home, 99, record => record)).toThrow(/no record/)
   })
 
   it('ignores a file that is not a record', () => {

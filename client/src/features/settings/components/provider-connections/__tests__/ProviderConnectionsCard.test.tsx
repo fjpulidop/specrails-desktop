@@ -12,7 +12,7 @@ vi.mock('../../../../../lib/feature-flags', async (importOriginal) => ({
 import { toast } from 'sonner'
 import { ProviderConnectionsCard } from '../ProviderConnectionsCard'
 import { formatContextWindow } from '../LocalEngineCard'
-import { modelsForProvider, resetDynamicModelCatalogs } from '../../../../loops/lib/loop-run-models'
+import { modelsForProvider, resetDynamicModelCatalogs } from '../../../../providers/lib/provider-models'
 
 const CLAUDE = { id: 'claude', kind: 'cli', cli: 'claude' }
 const CODEX = { id: 'codex', kind: 'cli', cli: 'codex' }

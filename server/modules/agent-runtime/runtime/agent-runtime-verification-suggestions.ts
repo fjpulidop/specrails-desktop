@@ -104,8 +104,8 @@ function otherSuggestions(repository: Repository): VerificationSuggestion[] {
 }
 
 /** Deterministic, offline detection of a repository's own checks. Repositories
- *  with nothing recognisable produce no entry: the architect proposes commands
- *  at run time, and Core admits repositories that have no automated check. */
+ *  with nothing recognisable produce no entry: when a Spec is verified, Core
+ *  falls back to the repository's standard check or runs none. */
 export function suggestVerificationCommands(repositories: Repository[], findExecutable: (name: string) => string | null = defaultProbe.findExecutable): VerificationSuggestion[] {
   const out: VerificationSuggestion[] = []
   for (const repository of repositories) {
@@ -123,10 +123,10 @@ export function suggestVerificationCommands(repositories: Repository[], findExec
 }
 
 /** A host command for `setup` or `verification` (the settings entry shape). */
-export interface PlannedHostCommand { repositoryId: string; command: string; args: string[]; cwd?: string; key?: string; label?: string }
+interface PlannedHostCommand { repositoryId: string; command: string; args: string[]; cwd?: string; key?: string; label?: string }
 /** Setup that builds a project virtual environment with the pinned interpreter, and checks that run in it. */
-export interface PythonEnvironmentPlan { version: string; setup: PlannedHostCommand[]; verification: PlannedHostCommand[]; reason: string }
-export interface PythonEnvironmentProbe {
+interface PythonEnvironmentPlan { version: string; setup: PlannedHostCommand[]; verification: PlannedHostCommand[]; reason: string }
+interface PythonEnvironmentProbe {
   /** Absolute path of an executable on the host PATH, or null. */
   findExecutable(name: string): string | null
   /** True when Git ignores the path in the repository (a venv must never be committed). */

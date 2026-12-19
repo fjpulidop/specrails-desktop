@@ -240,16 +240,6 @@ export function issueCreateMarker(projectId: string, localTicketId: number): str
 }
 
 /**
- * Deterministic idempotency marker. Jira has no native comment idempotency, so
- * before re-posting on retry we GET the issue comments and skip if one already
- * carries this marker (now via an invisible comment property — see
- * SPECRAILS_COMMENT_PROP_KEY — with a legacy body-scan fallback).
- */
-export function commentMarker(jobId: string, ticketId: number): string {
-  return `[specrails:job=${jobId}:ticket=${ticketId}]`
-}
-
-/**
  * Idempotency marker for a user-initiated "discard / move-to" comment. The
  * `nonce` (captured at enqueue) makes each discard distinct so a later re-discard
  * of the same spec posts a fresh comment instead of being deduped away.
@@ -265,16 +255,6 @@ export function discardCommentMarker(ticketId: number, nonce: string): string {
  */
 export function prMergedCommentMarker(refId: string, ticketId: number): string {
   return `[specrails:pr-merged=${refId}:ticket=${ticketId}]`
-}
-
-/** Idempotency marker for accepting a fresh no-change delivery as complete. */
-export function railCompletedCommentMarker(refId: string, ticketId: number): string {
-  return `[specrails:rail-completed=${refId}:ticket=${ticketId}]`
-}
-
-/** Idempotency marker for returning a fresh no-change delivery to refinement. */
-export function railRefinedCommentMarker(refId: string, ticketId: number): string {
-  return `[specrails:rail-refined=${refId}:ticket=${ticketId}]`
 }
 
 /**

@@ -6,9 +6,9 @@ import type { SpecStanding, SpecState, SpecSummary } from '../lib/spec-record'
 import { isSpecRecordUpdated } from './useSpecSummaries'
 
 /** How often a Spec that is being built is read again for what no frame announces: time worked, spend, the supervisor's last line. */
-export const BUILD_REFRESH_MS = 20_000
+const BUILD_REFRESH_MS = 20_000
 
-export interface SpecStandingState {
+interface SpecStandingState {
   standing: SpecStanding | null
   /** The first read has not answered yet. */
   loading: boolean
@@ -49,7 +49,7 @@ export function useSpecStanding(projectId: string | null, specId: number | null)
   return { standing: cell.standing, loading: cell.loading || (!cell.standing && !cell.error && !!projectId && specId !== null), error: cell.error, refresh }
 }
 
-export interface ConversationSpec { id: number; state: SpecState; summary: SpecSummary }
+interface ConversationSpec { id: number; state: SpecState; summary: SpecSummary }
 
 /** The Spec a conversation is defining, has saved or is building; null when it has none (or none yet). */
 export function useConversationSpec(projectId: string | null, conversationId: string | null): { spec: ConversationSpec | null; refresh: () => void } {

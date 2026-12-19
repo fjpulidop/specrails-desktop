@@ -23,7 +23,6 @@
     "readOnly": "恢复此已归档任务后即可发送消息。"
   },
   "title": "任务中心",
-  "subtitle": "通过对话操作 Specrails",
   "trigger": "任务中心",
   "composerPlaceholder": "这次的任务是什么？",
   "send": "发送",
@@ -32,12 +31,10 @@
   "attachment": {
     "openPreview": "预览 {{name}}",
     "openDownload": "下载 {{name}}",
-    "previewTitle": "{{name}} 预览",
     "downloadTitle": "下载文件？",
     "downloadPrompt": "此文件无法在此处预览。要下载它吗？",
     "download": "下载",
     "cancelDownload": "暂不",
-    "loading": "正在准备文件…",
     "loadFailed": "无法加载附件",
     "loadError": "无法加载附件：{{error}}",
     "remove": "移除 {{name}}"
@@ -48,15 +45,9 @@
   "close": "关闭",
   "newConversation": "新任务",
   "emptyTitle": "这次的任务是什么？",
-  "emptyHint": "可以询问关于此项目的任何问题——智能体可以读取内容、规划规格并启动 rail。",
+  "emptyHint": "可以询问关于此项目的任何问题——代理可以读取内容、规划 Spec 并启动 rail。",
   "thinking": "思考中…",
   "connecting": "连接中…",
-  "consultingCode": "正在查询应用…",
-  "size": {
-    "compact": "紧凑",
-    "comfortable": "舒适",
-    "max": "最大化"
-  },
   "model": {
     "label": "模型",
     "loading": "正在加载模型…",
@@ -66,16 +57,11 @@
     "hint": "浏览提示历史 — 输入以编辑，↑↓ 导航"
   },
   "queue": {
-    "queued": "已排队",
     "send": "将消息加入队列",
     "sendHint": "排队等待下一轮。点击队列中消息的“调整方向”，即可在不中断模型的情况下发送。",
     "placeholder": "向队列添加消息…",
-    "delivered": "已送达智能体",
-    "interrupted": "送达未确认",
-    "cancelled": "送达前取消",
     "steer": "调整方向",
     "steerHint": "在不中断模型的情况下发送",
-    "steering": "正在发送给智能体…",
     "remove": "删除队列中的消息",
     "more": "消息选项",
     "edit": "编辑",
@@ -84,9 +70,9 @@
     "removed": "已删除排队消息"
   },
   "receipt": {
-    "sent": "已发送给智能体",
-    "received": "已送达智能体",
-    "read": "智能体已读",
+    "sent": "已发送给代理",
+    "received": "已送达代理",
+    "read": "代理已读",
     "interrupted": "送达未确认",
     "cancelled": "送达前取消"
   },
@@ -104,7 +90,7 @@
     "dirty": "有未提交的更改",
     "switched": "已切换到 {{branch}}",
     "switchFailed": "无法切换分支",
-    "lockedWhileWorking": "智能体工作时分支已锁定",
+    "lockedWhileWorking": "代理工作时分支已锁定",
     "searchPlaceholder": "搜索分支…",
     "noMatches": "没有匹配的分支",
     "worktrees": "工作树",
@@ -116,60 +102,21 @@
     "notGit": "上下文文件夹 · 无 Git",
     "retry": "重试",
     "copyBranch": "复制分支名",
-    "branchCopied": "已复制分支名",
-    "copyBranchOf": "复制 {{repository}} 的分支名"
+    "branchCopied": "已复制分支名"
   },
   "provider": {
-    "label": "提供方",
+    "label": "提供商",
     "claude": "Claude",
     "codex": "Codex",
     "gemini": "Gemini",
     "kimi": "Kimi"
-  },
-  "tier": {
-    "cycleHint": "⇧⇥ 切换",
-    "observe": {
-      "name": "观察",
-      "desc": "只读 — 不做任何更改"
-    },
-    "edit": {
-      "name": "编辑",
-      "desc": "创建和编辑（可撤销）"
-    },
-    "operate": {
-      "name": "操作",
-      "desc": "启动 AI — 会产生费用"
-    },
-    "autonomous": {
-      "name": "自主",
-      "desc": "删除和终止 — 不可逆"
-    },
-    "lockedTitle": "需要更高的级别",
-    "lockedBody": "该操作需要「{{level}}」级别。你当前处于「{{current}}」。",
-    "raiseHint": "⇧⇥ 提升级别，或换一种方式询问。",
-    "confirmAutonomous": "切换到自主",
-    "autonomousWarning": "自主级别可以删除内容并终止进程。",
-    "skipAutonomousHint": "再次按 ⇧⇥ 返回“观察”。"
-  },
-  "approval": {
-    "title": "确认操作",
-    "costAction": "{{action}} · ~{{cost}} · {{tier}}",
-    "approve": "批准",
-    "cancel": "取消",
-    "dontAskAgain": "本次会话不再询问",
-    "approved": "已批准",
-    "cancelled": "已取消"
   },
   "project": {
     "home": "主页",
     "searchPlaceholder": "与 Specrails 对话…",
     "searchProjectsPlaceholder": "搜索项目…",
     "recents": "最近",
-    "allProjects": "所有项目",
-    "searchAll": "在所有项目中搜索",
-    "addProject": "添加项目…",
-    "homeHint": "未选择项目 — 正在跨所有项目操作。",
-    "askCreateOrSearch": "未选择任何项目。你想创建一个新项目，还是在所有项目中搜索？"
+    "allProjects": "所有项目"
   },
   "palette": {
     "remove": "移除 {{label}}",
@@ -181,11 +128,11 @@
     "mode": {
       "reference": {
         "title": "引用",
-        "hint": "@ 文件、spec、运行 · @spec: @run: @file: 缩小范围"
+        "hint": "@ 文件、spec、项目 · @spec: @file: 缩小范围"
       },
       "trace": {
         "title": "追踪",
-        "hint": "# 作业、运行、ID"
+        "hint": "# 按编号引用 spec"
       },
       "action": {
         "title": "操作",
@@ -198,18 +145,16 @@
     },
     "plus": {
       "reference": "引用",
-      "referenceHint": "项目、规格、任务",
+      "referenceHint": "项目、Spec、任务",
       "trace": "追踪",
-      "traceHint": "作业、运行、ID",
+      "traceHint": "按编号引用 spec",
       "action": "操作",
       "actionHint": "创建、启动、检查",
       "fileAttachment": "文件附件",
       "fileAttachmentHint": "添加文档、图片、日志",
       "browserCapture": "浏览器捕获",
       "browserCaptureHint": "捕获页面区域并添加到此任务"
-    },
-    "railGroup": "Rail",
-    "railGroupInUse": "使用中的 Rail"
+    }
   },
   "mission": {
     "label": "切换任务",
@@ -227,34 +172,16 @@
     "deleteFailed": "无法删除任务"
   },
   "noProvider": {
-    "title": "未安装 AI 提供方",
-    "body": "智能体需要一个 AI 提供方（Claude、Codex、Gemini 或本地引擎）。安装或连接一个后，重新打开智能体。",
-    "placeholder": "连接一个 AI 提供方以使用智能体…"
+    "title": "未安装 AI 提供商",
+    "body": "代理需要一个 AI 提供商（Claude、Codex、Gemini 或本地引擎）。安装或连接一个后，重新打开代理。",
+    "placeholder": "连接一个 AI 提供商以使用代理…"
   },
   "degraded": {
-    "title": "Specrails MCP 已关闭",
-    "body": "智能体需要内置的 MCP 服务器来操作应用。",
+    "body": "代理需要内置的 MCP 服务器来操作应用。",
     "enable": "启用 Specrails MCP",
-    "enabling": "正在启用…",
-    "enabled": "MCP 已启用"
-  },
-  "toolCard": {
-    "live": "实时",
-    "queued": "排队中",
-    "running": "运行中",
-    "done": "已完成",
-    "failed": "失败"
-  },
-  "error": {
-    "generic": "出了点问题。请重试。",
-    "busy": "智能体正忙。请稍后重试。"
-  },
-  "chip": {
-    "kindAgent": "智能体任务"
+    "enabling": "正在启用…"
   },
   "newAgent": "新任务",
-  "switchToAgent": "切换到任务中心",
-  "switchToKanban": "切换到看板",
   "search": "搜索",
   "home": "未分配的任务",
   "favoriteMissions": "收藏任务",
@@ -267,29 +194,23 @@
     "requiresProject": "请选择一个项目以使用此工具",
     "resizeCode": "调整代码面板",
     "closeFiles": "关闭代码",
-    "browserConfirm": "添加到智能体",
+    "browserConfirm": "添加到代理",
     "browserSelectStart": "选择以添加到任务",
     "browserCaptured": "已添加捕获",
     "uploadFailed": "上传失败",
-    "requiresConversation": "启动任务后才能使用此工具",
-    "jobs": "作业",
-    "closeJobs": "关闭作业",
-    "resizeJobs": "调整作业面板大小",
     "rails": "Rails",
     "closeRails": "关闭 Rails",
     "resizeRails": "调整 Rails 面板大小",
-    "noJobs": "还没有作业——让智能体启动一个吧",
     "analytics": "分析",
     "closeAnalytics": "关闭分析",
     "resizeAnalytics": "调整分析面板大小",
-    "specs": "规格",
-    "closeSpecs": "关闭规格",
-    "resizeSpecs": "调整规格面板大小",
-    "noSpecs": "还没有规格——让智能体创建一个吧",
+    "specs": "Spec",
+    "closeSpecs": "关闭 Spec",
+    "resizeSpecs": "调整 Spec 面板大小",
+    "noSpecs": "还没有 Spec——让代理创建一个吧",
     "specsClosed": "已关闭",
     "openSpecMission": "打开 Spec #{{id}} 的任务"
   },
-  "attachFile": "附加文件",
   "deleteConversation": "删除「{{title}}」",
   "confirmDeleteConversation": "确认删除「{{title}}」",
   "addFavoriteConversation": "将「{{title}}」添加到收藏",
@@ -306,337 +227,11 @@
     "max": "最大",
     "ultra": "超级"
   },
-  "prCard": {
-    "operation": {
-      "inProgress": "操作进行中…",
-      "create-pr": "正在创建 PR…",
-      "publish": "正在发布…",
-      "discard": "正在丢弃…",
-      "dismiss": "正在关闭后续任务…",
-      "poll-merge": "正在检查合并…",
-      "reopen": "正在重新打开…",
-      "merge-local": "正在本地集成…",
-      "recover-and-retry": "正在提交并重新推送已保留的结果…",
-      "acknowledge-no-changes": "正在标记完成…",
-      "refresh-on-base": "正在基于新基线更新…"
-    },
-    "markDone": "标记为完成",
-    "refine": "细化",
-    "completedNote": "已确认。spec 已移至完成",
-    "partialSummary": "{{total}} 个中 {{succeeded}} 个完成，{{failed}} 个失败",
-    "unit": {
-      "failed": "实现失败",
-      "blocked": "交付受阻",
-      "noChanges": "无更改",
-      "succeeded": "已就绪"
-    },
-    "rail": "Rail {{index}}",
-    "specCount_one": "{{count}} 个 Spec",
-    "specCount_other": "{{count}} 个 Spec",
-    "base": "基础分支",
-    "openPr": "打开 PR",
-    "existingPr": "现有 PR",
-    "title": {
-      "no_changes": "无需更改",
-      "partial": "部分实现完成",
-      "delivery_blocked": "实现完成：交付需要处理",
-      "update_failed": "实现完成：更新失败",
-      "pr_closed": "PR 已关闭但未合并",
-      "superseded": "已被较新的运行取代",
-      "existing_pr_updated": "现有 PR 已更新",
-      "building": "正在隔离的 worktree 中实现…",
-      "buildingInPlace": "正在项目文件夹中实现…",
-      "buildingExistingPr": "正在向现有 PR 应用更改…",
-      "paused": "已暂停",
-      "on_review": "实现已完成，待评审",
-      "pr_draft": "已创建草稿 PR",
-      "pr_draft_degraded": "PR 交付未完成",
-      "pr_ready": "PR 已就绪，可合并",
-      "implementation_failed": "实现失败",
-      "pr_failed": "PR 创建失败",
-      "merged": "PR 已合并",
-      "discarded": "已丢弃",
-      "review_changes_requested": "审阅者要求修改",
-      "returned_to_flow": "已回到 Intent",
-      "flowSpecChanges": "尚未就绪：审阅者要求修改",
-      "flowSpecDelivered": "你的 Intent 已成为经过评审的 PR",
-      "flowSpecFailed": "移交已停止",
-      "flowSpecBuilding": "正在把你的 Intent 变成经过评审的 PR",
-      "ci_green": "PR 已就绪 — CI 全部通过",
-      "ci_conflict": "PR 存在待解决的合并冲突",
-      "ci_needs_attention": "PR 已推送 — CI 尚未通过",
-      "ciBuilding": "正在监控 PR {{pr}} 的 CI",
-      "run_stopped": "运行已停止",
-      "ci_pending": "PR 已推送 — CI 运行中"
-    },
-    "buildingHint": "完成后会询问你是否创建 PR。",
-    "buildingExistingPrHint": "Specrails 正在现有 PR 的分支上工作，并会把 review 更改推送回同一个 PR。",
-    "paused": "实现已暂停",
-    "pausedForRun": "在 {{ref}} 暂停",
-    "resume": "继续",
-    "stopExecution": "停止执行",
-    "stopExecutionSent": "已发送停止信号",
-    "stopExecutionFailed": "无法停止执行",
-    "createPr": "创建 PR",
-    "publish": "发布",
-    "checkout": "检出分支",
-    "openReview": "审阅",
-    "openReviewTooltip": "打开通俗语言的审阅",
-    "checkoutTooltip": "在项目主目录检出 {{branch}}",
-    "checkoutSuccess": "已检出 {{branch}}",
-    "checkoutFailed": "无法检出实现分支",
-    "checkoutDirtyTitle": "为保护你的更改，已阻止检出",
-    "checkoutDirtyBody": "项目主目录中有未提交的更改。请先提交或暂存这些更改，然后重试。本次操作没有修改任何内容。",
-    "checkoutSafetyUnknownTitle": "无法验证安全状态，已暂停检出",
-    "checkoutSafetyUnknownBody": "Specrails 无法读取项目主目录的 Git 状态。没有释放或修改任何内容。请在 Git 恢复可用后重试。",
-    "checkoutNotDeliverableTitle": "此分支不包含保留的实现",
-    "checkoutNotDeliverableBody": "尚未验证本次交付的精确提交。请改为检查或恢复本地结果。",
-    "inspectLocalResult": "检查本地结果",
-    "inspectLocalResultTooltip": "显示已保留的隔离 worktree 并复制其路径",
-    "localResultPathCopied": "已复制本地结果路径",
-    "localResultPath": "已保留的本地结果",
-    "localResultUnavailableHere": "此电脑上没有可恢复的 worktree。请在运行该任务的电脑上查看运行日志。",
-    "recoverAndRetry": "提交并重试推送",
-    "recoverAndRetryVerified": "已恢复的提交 {{sha}} 已在 PR 中验证",
-    "recoveryStillBlocked": "本地恢复仍需处理",
-    "recheckRecovery": "再次检查",
-    "recoveryUnavailable": "无法在此计算机上验证恢复结果",
-    "recoveryUnavailableBody": "Specrails 无法在此克隆中安全证明唯一一个属于此次交付的结果。没有更改或删除任何内容。请检查阶段详情和运行日志。如果 run 在另一台计算机上执行，请在那里打开 Specrails，然后再次检查。",
-    "recoveryDetailSummary": "恢复技术详情",
-    "retry": "重试",
-    "retryPr": "重试 PR",
-    "checkMerge": "检查合并",
-    "verifyPr": "验证 PR",
-    "discard": "丢弃",
-    "confirmDiscard": "确认丢弃？",
-    "mergedNote": "已合并。Spec 已移至完成",
-    "discardedNote": "已丢弃。Spec 已退回待办",
-    "implementationFailedNote": "运行在产出可交付内容之前就停止了。打开其日志查看原因。",
-    "dismiss": "关闭后续任务",
-    "discardLocalResult": "丢弃本地结果",
-    "retryPush": "重试推送",
-    "retryPushVerified": "推送已验证 · 提交 {{sha}} 已在 PR 中",
-    "commitAlreadyVerified": "提交 {{sha}} 已在 PR 中验证",
-    "deliveryCommit": "提交 {{sha}}",
-    "reopen": "重新打开",
-    "createPartialPr": "用 {{count}} 个结果创建 PR",
-    "supersededNote": "较新的实现运行已取代此卡片。",
-    "noChangesExisting": "无需新的更改；现有 PR 保持不变。",
-    "noChangesNote": "无需更改代码。请将 spec 标记为完成，或退回待办列表继续细化。",
-    "deliveryNeedsAttention": "实现完成；交付需要处理",
-    "localIntegrationBlockedNote": "请检查阻止集成的原因,解决后再重试。",
-    "deliveryBlockedNote": "实现已成功，但交付受阻。丢弃本地结果前，请查看阶段详情和运行日志。",
-    "partialDeliveryBlockedNote": "部分实现已成功，但目前还没有可安全交付的内容。在选择下一步操作前，请查看各单元的结果和运行日志。",
-    "retryPushNote": "实现已成功，更改安全保存在本地。请仅重试推送。",
-    "cleanupIncomplete_one": "清理未完成（{{count}} 条警告）",
-    "cleanupIncomplete_other": "清理未完成（{{count}} 条警告）",
-    "integrationNotices_one": "已集成（{{count}} 条提示）",
-    "integrationNotices_other": "已集成（{{count}} 条提示）",
-    "confirm": {
-      "recoverAndRetryTitle": "提交并推送已保留的结果？",
-      "recoverAndRetryBody": "Specrails 只会使用 {{branch}} 对应的隔离 worktree 或已记录且可快进的分支。必要时，它会提交可交付文件；仅当 PR 仍以预期的源分支和目标分支保持打开状态时，才会推送这个精确提交。不会触碰项目主目录及其中尚未提交的更改。",
-      "recheckRecoveryTitle": "再次检查此计算机？",
-      "recheckRecoveryBody": "我们将检查此次交付是否还有可恢复的内容。不会删除任何内容。",
-      "noChangesDoneTitle": "将这些 spec 标记为完成？",
-      "noChangesDoneBody": "实现已确认无需更改代码。spec 将移至完成，并清理无更改的 worktree。",
-      "refineTitle": "细化这些 spec？",
-      "refineBody": "无更改结果将被关闭，spec 会返回待办列表以便细化。运行日志仍可查看。",
-      "mergeLocalTitle": "在本地集成？",
-      "mergeLocalBody": "交付的分支将在本地合并到 {{base}}。现有更改会被保留；重叠的更改可能需要先解决才能集成。",
-      "freshDiscardTitle": "丢弃此交付？",
-      "freshDiscardBody": "PR 将关闭，但不会删除其远程分支。只会删除归 Specrails 所有且仍停留在已记录提交上的本地分支和 worktree；任何已更改的内容都会保留并显示警告。spec 将返回待办列表。已删除的本地资源无法恢复。",
-      "implementationFailedDiscardTitle": "丢弃此失败的交付？",
-      "implementationFailedDiscardBody": "卡片将被关闭，spec 会返回待办列表。本地工作和分支将保留以供检查。只有确认可安全清理的资源才可能被移除。",
-      "dismissTitle": "关闭此后续任务？",
-      "dismissBody": "此后续卡片将被关闭。仅在仍可安全删除时才会移除其专用 worktree；否则将保留并显示警告。现有 PR、分支和审查状态不会改变。",
-      "discardLocalTitle": "丢弃本地结果？",
-      "discardLocalBody": "仅在仍可安全删除时才会移除可恢复的本地迭代；如果它已发生变化，将保留并显示警告。任何现有 PR 及其分支都不会改变。已删除的结果无法恢复。",
-      "recheckRecoveryTechnical": "Specrails 将在此克隆中重新扫描属于 {{branch}} 交付的 worktree、分支、refs、reflogs 和孤立 Git 对象。如果能证明唯一结果，它可以提交隔离的更改并重试精确 push。不会触碰主项目文件夹。"
-    },
-    "degraded": {
-      "pushed": "分支已推送，但无法创建 PR。请重试以完成。",
-      "localOnly": "更改已在本地组装但未推送。请重试以发布 PR。"
-    },
-    "alreadyResolved": "已在其他地方处理",
-    "actionFailed": "操作失败",
-    "notMergedYet": "尚未合并",
-    "commitMissingRetry": "交付提交已不在 PR 中。你可以重新尝试推送。",
-    "prVerifiedWaiting": "提交 {{sha}} 已验证 · 等待合并",
-    "viewLog": "查看 {{ref}} 的运行日志",
-    "runElapsedAria": "已运行 {{elapsed}}",
-    "runCostAria": "已花费 {{cost}}",
-    "focusRegion": "实现卡片 · {{rail}} {{tickets}}",
-    "pinned": {
-      "state": {
-        "completed": "已完成",
-        "no_changes": "无更改",
-        "pr_closed": "已关闭",
-        "superseded": "已取代",
-        "building": "构建中",
-        "on_review": "待审阅",
-        "pr_draft": "草稿 PR",
-        "pr_ready": "已发布",
-        "implementation_failed": "失败",
-        "pr_failed": "失败",
-        "merged": "已合并",
-        "discarded": "已丢弃"
-      }
-    },
-    "retryLocalIntegration": "重试本地集成",
-    "mergeLocal": "本地集成",
-    "mergeLocalTooltip": "将交付的分支合并到本地检出的 {{base}}（无需 GitHub）",
-    "mergeLocalBlockedDirty": "无法集成：{{base}} 上的本地更改与交付内容重叠。请先提交或暂存这些更改，然后重试。",
-    "mergeLocalBlockedBranch": "无法集成：当前检出在 {{current}}，而不是 {{base}}。请切换到 {{base}} 后重试。",
-    "mergedLocally": "已在本地集成到 {{base}}",
-    "mergedLocallyPushed": "已在本地集成到 {{base}} 并推送到 origin",
-    "pushAfterMergeFailed": "已在本地集成到 {{base}}，但推送到 origin 失败",
-    "discardStackedNote": "此里程碑的后续轨道基于此交付构建。丢弃它会暂停里程碑链；后续轨道保留其工作。",
-    "resumeFromStep": "从 {{step}} 继续",
-    "resumeFromStepHint": "被中断的 {{step}} 步骤将从头重新运行；磁盘上已有的工作会保留。",
-    "retryDelivery": "重试交付",
-    "retryDeliveryHint": "只在此运行的分支上重复最后一步（提交、推送和 PR），不会重做任何 AI 工作。",
-    "retryDeliverySent": "正在重试交付…",
-    "retryDeliveryFailed": "无法重试交付",
-    "mergedLocallyRestored": "已保存你的本地更改，集成了 {{tickets}}，并已恢复这些更改。",
-    "mergedLocallyStashConflict": "已集成 {{tickets}}。你的本地更改安全保存在 stash 中；Specrails 正在一个单独的分支上恢复它们。",
-    "mergedLocallyStashKept": "已集成 {{tickets}}。你的本地更改安全保存在 stash 中；准备好后再恢复。",
-    "localStash": {
-      "title": "你的本地更改已保存为 stash",
-      "conflictBody": "在集成结果上重新应用时发生冲突，因此 {{branch}} 保持为集成后的状态。恢复它们即可在单独的分支上重试。",
-      "savedBody": "这些更改尚未恢复。请在检出 {{branch}} 时恢复。",
-      "files": "冲突的文件",
-      "restore": "恢复我的更改",
-      "restoring": "正在恢复…",
-      "copy": "复制 stash 名称",
-      "copied": "已复制 stash 名称",
-      "restoredToast": "你的本地更改已回到 {{branch}}。",
-      "stillConflicting": "你的本地更改仍与 {{branch}} 冲突；它们仍安全保存在 stash 中。",
-      "released": "该 stash 已不存在，没有可恢复的内容。",
-      "blockedBranch": "请先检出 {{base}}（当前在 {{current}}），然后再恢复。",
-      "blockedDirty": "其中一些文件在保存后又被修改了。请先提交或移走这些编辑，然后再恢复。",
-      "failed": "无法恢复你的本地更改",
-      "restoringBody": "在集成结果上重新应用时发生冲突，因此 {{branch}} 保持为集成后的状态。Specrails 正在单独的 worktree 中的 {{restoreBranch}} 上恢复它们，并在那里解决冲突。",
-      "readyBodyClean": "你的更改已在 {{restoreBranch}} 上恢复并提交；在那里应用时没有冲突。请检查后将它们带回 {{branch}}。",
-      "readyBodyResolved": "你的更改已在 {{restoreBranch}} 上恢复并提交，冲突已自动解决。请检查后将它们带回 {{branch}}。",
-      "failedBody": "Specrails 未能在 {{restoreBranch}} 上完成恢复。它们仍安全保存在 stash 中；请丢弃该分支或再次恢复。",
-      "restoredFiles": "已在 {{restoreBranch}} 上恢复",
-      "binary": "二进制",
-      "managedNote": "由 Specrails 管理的生成文件保留了集成版本：{{files}}",
-      "bringBack": "带回 {{branch}}",
-      "bringingBack": "正在带回…",
-      "discardBranch": "丢弃恢复的分支",
-      "discarding": "正在丢弃…",
-      "broughtBackToast": "你的本地更改已回到 {{branch}}。",
-      "discardedToast": "已丢弃恢复的分支。你的更改仍安全保存在 stash 中。",
-      "blockedBringBack": "无法安全地将更改带回 {{branch}}。",
-      "notReady": "恢复的分支尚未就绪。"
-    },
-    "failed": {
-      "createPr": "无法创建 PR",
-      "mergeLocal": "无法在本地集成",
-      "discard": "无法丢弃结果",
-      "publish": "无法发布 PR",
-      "generic": "交付已停止。请查看技术详情。"
-    },
-    "moreActions": "更多操作",
-    "ci": {
-      "green": "所有检查均已通过。",
-      "attention": "CI 循环在检查通过之前停止了。PR 保留了已推送的全部内容。",
-      "pending": "CI 正在运行（{{count}} 项检查待完成）。",
-      "notGreen": "PR 的 CI 尚未通过。",
-      "conflict": "虽然 CI 已通过，但 PR 与基础分支存在合并冲突。解决之前无法合并：请点击“修复 CI / 冲突”。",
-      "failing": "失败的检查：{{checks}}",
-      "failing_pr": "{{pr}}：失败的检查：{{checks}}"
-    },
-    "ciBuildingHint": "等待检查结果，修复代码导致的失败并推送到同一个 PR。非代码原因的失败只报告，不重试。",
-    "runStoppedNote": "你在交付前停止了此次运行。继续会在同一个 worktree 中从停止处接着运行。",
-    "runStoppedNoteNoContinue": "你在交付前停止了此次运行。其工作保留在 worktree 中。",
-    "continue": "继续",
-    "startOver": "从头开始",
-    "startOverHint": "从基线重新运行；此次尝试的工作保留在旧的 worktree 中。",
-    "launchOrderBlocked": "请先合并它依赖的拉取请求",
-    "launchOrderForce": "仍然发布"
-  },
-  "specDraft": {
-    "create": "创建",
-    "creating": "正在创建…",
-    "created": "已创建规格 #{{id}}",
-    "intentIncomplete": "Intent 尚未完成。请先回答 Intent，再创建规格。",
-    "createError": "无法创建规格。请重试。",
-    "followup": "将规格 #{{id}} 分配到轨道？",
-    "assign": "分配",
-    "discard": "丢弃",
-    "followupError": "无法保存你的选择。请重试。",
-    "heading": "规格草稿",
-    "drafting": "正在更新草稿…",
-    "acceptanceCriteria": "验收标准",
-    "untitled": "未命名规格",
-    "expand": "显示完整描述",
-    "collapse": "收起描述"
-  },
-  "intentDraft": {
-    "heading": "Intent",
-    "settled": "已达成一致",
-    "writing": "正在撰写 Intent…",
-    "pick": "用这个回复",
-    "problem": "问题",
-    "outcome": "期望结果",
-    "successSignals": "如何判断",
-    "affects": "影响谁和什么",
-    "constraints": "约束",
-    "openQuestions": "待解决的问题",
-    "restated": "我的理解",
-    "alternative": "也可能是指",
-    "discriminator": "是哪一种?",
-    "pathsLabel": "你想如何继续?",
-    "explore": "探索",
-    "exploreHint": "在隔离的 Intent 会话中一起构建;规格来自你们构建的结果。",
-    "delegate": "委派",
-    "delegateHint": "智能体根据这个 Intent 撰写规格供你审阅,然后由 rail 实现。",
-    "delegateReply": "根据这个 intent 撰写规格，我来审阅。",
-    "inIntent": "此任务正在其 Intent 分支上探索。请在运行条中继续。",
-    "answerHint": "在这里回答；把所有回答一起发送。",
-    "answer": "回答",
-    "open": "待定",
-    "readingConfirmed": "理解已确认",
-    "expand": "显示完整 intent",
-    "collapse": "收起",
-    "more": "还有 {{count}} 项",
-    "openCount_one": "{{count}} 个待定",
-    "openCount_other": "{{count}} 个待定",
-    "pickDescription": "将此理解作为你的回复发送",
-    "answerHere": "在这里回答",
-    "answerPlaceholder": "你的回答…",
-    "answerKeys": "Enter 保存并跳到下一个 · Shift+Enter 换行 · Esc 关闭",
-    "answered": "已回答",
-    "yourAnswer": "你的回答",
-    "clearAnswers": "清除",
-    "sendAnswers_one": "发送回答",
-    "sendAnswers_other": "发送 {{count}} 个回答",
-    "prepareWorkspaceReply": "在探索之前，请为这个 intent 准备项目：提议它的工作区（项目及其仓库）。",
-    "needsProject": "探索和委托都需要一个项目。代理会先准备好项目，之后这个 intent 就可以走任一条路径。"
-  },
-  "problemFrame": {
-    "heading": "理解框架",
-    "framing": "正在梳理需求…",
-    "restated": "我的理解",
-    "alternative": "也可能是指",
-    "pick": "以此回复",
-    "touches": "会涉及",
-    "discriminator": "是哪一种？",
-    "assumptions": "我的假设",
-    "unknowns": "仍待确认"
-  },
   "refs": {
     "openTicket": "打开 Spec #{{id}}",
     "openPullRequest": "打开 PR #{{id}}",
-    "openJob": "打开任务 {{id}}",
-    "openLoop": "打开循环 {{id}}",
     "ticketNotFound": "未找到 Spec #{{id}}，可能已被删除",
-    "pullRequestUrlMissing": "PR #{{id}} 被引用但没有 URL",
     "pullRequestNotFound": "在此项目中找不到 PR #{{id}}",
-    "jobNotFound": "未找到任务，可能已被删除",
-    "loopNotFound": "未找到循环，可能已被删除",
     "lookupFailed": "无法验证该引用，请重试"
   },
   "header": {
@@ -666,7 +261,7 @@
   },
   "emptyTitleCodeRain": "接下来要构建什么？",
   "activity": {
-    "title": "执行日志",
+    "title": "活动日志",
     "live": "实时",
     "empty": "本回合尚无工具活动。",
     "output": "输出",
@@ -675,19 +270,18 @@
     "copyEntry": "复制条目",
     "copySuccess": "日志已复制到剪贴板",
     "copyFailed": "无法复制日志",
-    "openLog": "查看执行日志",
-    "close": "关闭",
+    "openLog": "查看活动日志",
     "tool": {
       "terminal": "终端",
       "reading": "正在读取",
       "searching": "正在搜索",
       "editing": "正在编辑",
       "web": "网页",
-      "agent": "智能体",
-      "agentNamed": "智能体 · {{description}}",
+      "agent": "代理",
+      "agentNamed": "代理 · {{description}}",
       "mcp": "MCP · {{name}}",
       "mcpTool": "MCP 工具",
-      "specs": "规格",
+      "specs": "Spec",
       "rails": "Rails",
       "git": "Git",
       "working": "处理中"
@@ -697,7 +291,6 @@
     "open": "查看 {{command}} 的日志",
     "logsTitle": "进程日志",
     "logsDescription": "此进程的实时输出和已保存的历史。",
-    "close": "关闭日志",
     "command": "命令",
     "directory": "目录",
     "exitCode": "退出码：{{code}}",
@@ -739,10 +332,9 @@
       "button": "进程",
       "title": "任务进程",
       "open": "查看进程历史",
-      "description": "查看正在运行的进程和之前执行时保存的日志。",
+      "description": "浏览正在运行的进程以及之前进程保存的日志。",
       "search": "搜索命令或仓库…",
       "refresh": "刷新历史",
-      "close": "关闭进程历史",
       "back": "返回进程列表",
       "loading": "正在加载进程历史…",
       "empty": "此任务尚无进程记录。",
@@ -773,192 +365,6 @@
     "dismiss": "关闭提示",
     "wrongMission": "请先打开此任务，再移动窗口。",
     "finishPending": "请先完成当前操作，或保存或取消消息或截图，再移动任务。"
-  },
-  "railCard": {
-    "heading": "Rail 启动",
-    "rail": "Rail {{index}}",
-    "newRail": "新建 Rail",
-    "play": "启动",
-    "launching": "正在启动…",
-    "dismiss": "忽略",
-    "playHint": "随意调整后，按“启动”以你自己的授权启动。",
-    "pending": "正在准备启动提案…",
-    "unreadable_one": "无法读取代理的启动提案。",
-    "unreadable_other": "无法读取 {{count}} 个启动提案。",
-    "effortDefault": "默认推理强度",
-    "profileNone": "无配置文件",
-    "status": {
-      "proposal": "提案",
-      "ready": "就绪",
-      "blocked": "需要关注",
-      "loading": "检查中…"
-    },
-    "availability": {
-      "free": "空闲",
-      "busy": "运行中",
-      "pending_decision": "等待决定",
-      "on_review": "审核中"
-    },
-    "fields": {
-      "rail": "Rail",
-      "newRailName": "新 Rail 名称（可选）",
-      "railName": "Rail 名称",
-      "addSpec": "添加 Spec",
-      "removeSpec": "移除 #{{id}}",
-      "loop": "Loop",
-      "engine": "AI 引擎",
-      "model": "模型",
-      "effort": "推理强度",
-      "profile": "代理配置文件",
-      "targetPr": "目标 PR #",
-      "baseBranch": "基础分支"
-    },
-    "notes": {
-      "railMissing": "Rail {{index}} 已不存在。请选择其他 Rail 或新建一个。",
-      "railBusy": "Rail {{index}} 当前{{state}}，无法在此启动。",
-      "useFree": "使用 Rail {{index}}",
-      "specsDropped": "已不在此项目中：{{ids}}",
-      "engineStale": "本机未检测到 {{engine}}，将使用 {{fallback}}。",
-      "modelStale": "{{model}} 不可用，将使用 {{fallback}}。"
-    },
-    "block": {
-      "noProject": "此任务未固定到任何项目。",
-      "loadFailed": "无法加载项目的轨道、规格或仓库。",
-      "noSpecs": "至少添加一个 Spec 才能启动。",
-      "railLimit": "{{max}} 个 Rail 已全部存在，且没有空闲的。"
-    },
-    "errors": {
-      "tickets_in_flight": "其中一个 Spec 已在其他 Rail 上运行。",
-      "pr_decision_pending": "此 Rail 正在等待 PR 决定。",
-      "rail_limit_reached": "项目已达到 Rail 数量上限。",
-      "invalid_base_branch": "该基础分支在本地不存在。",
-      "base_branch_requires_isolation": "基础分支需要 worktree 隔离（带有提交的 git 仓库）。",
-      "target_pr_requires_pr_mode": "目标 PR 需要 worktree 隔离（带有提交的 git 仓库）。",
-      "invalid_response": "服务器返回了意外的响应。",
-      "scope_save_failed": "无法保存规格的仓库。",
-      "repository_scope_incomplete": "本次运行缺少规格所需的仓库。请检查上方的分配。",
-      "rail_not_empty": "该轨道已有 spec",
-      "flow_freeze_failed": "无法为移交保存 Intent 的更改",
-      "flow_head_mismatch": "移交过程中 Intent 发生了变化。请重试",
-      "flow_already_handed_off": "此 Intent 已交给 Rail",
-      "flow_handoff_not_adopted": "Rail 已启动，但没有接管你 Intent 的更改",
-      "illegal_transition": "Intent 的状态已发生变化",
-      "feature_unavailable": "Intent 不可用",
-      "daily_budget_exceeded": "已达到每日预算，未启动任何任务。",
-      "review_wip_limit_reached": "已达到评审上限，未启动任何任务。",
-      "repository_has_no_commits": "此仓库还没有任何提交。请先创建一次初始提交，以便 Specrails 创建项目的隔离副本。",
-      "launch_preflight_blocked": "启动前请先修复未通过的检查。"
-    },
-    "stub": {
-      "launched": "已启动 → Rail {{rail}}",
-      "dismissed": "提案已忽略",
-      "viewRun": "查看运行",
-      "goToCard": "前往卡片",
-      "goToCardTitle": "跳转到此次启动的实现卡片",
-      "viewRunTitle": "打开该 run 的实时日志"
-    },
-    "followUp": {
-      "title": "解决 PR 上的 {{count}} 条评审意见",
-      "excluded": "不要改动",
-      "verification": "验证",
-      "specUntouched": "不会编辑 spec 及其 Jira 描述。范围随本次运行一起传递。",
-      "source": {
-        "pasted": "粘贴",
-        "github": "来自 GitHub"
-      }
-    },
-    "addenda": {
-      "rides_one": "{{count}} 个待处理附录将随本次启动传递：",
-      "rides_other": "{{count}} 个待处理附录将随本次启动传递："
-    },
-    "repositories": {
-      "launch": "本次运行的仓库",
-      "launchHint": "包含规格所需的仓库。你可以添加项目中的其他仓库。",
-      "assignments": "各规格分配的仓库",
-      "edit": "编辑",
-      "editSpec": "编辑 #{{id}} 的仓库",
-      "spec": "规格 #{{id}} 的仓库",
-      "saveHint": "保存后，此规格未来的运行也会使用更新后的仓库分配。",
-      "save": "保存仓库",
-      "cancel": "取消",
-      "finishEditing": "运行前请保存或取消仓库编辑。",
-      "missing": "缺少必需的仓库：{{names}}。请在上方选中它们；如果规格的目标已变更，请编辑仓库分配。",
-      "unavailable": "所选仓库无法用于实现：{{names}}。请更新选择或规格的仓库分配。",
-      "refresh": "刷新",
-      "retry": "重新加载",
-      "checkScope": "运行前请检查仓库选择。"
-    },
-    "triageLabel": "分诊",
-    "handOff": {
-      "newRail": "新建的 Rail",
-      "changeHow": "更改方式"
-    }
-  },
-  "runCard": {
-    "status": {
-      "running": "运行中",
-      "paused": "已暂停",
-      "succeeded": "已成功",
-      "failed": "已失败",
-      "stalled": "已停滞",
-      "cancelled": "已取消",
-      "unknown": "未知",
-      "changes_requested": "需要修改",
-      "returned": "已回到 Intent"
-    },
-    "title": {
-      "running": "正在项目检出目录中实现…",
-      "paused": "需要人工决定",
-      "succeeded": "实现已完成",
-      "failed": "实现失败",
-      "stalled": "实现已停滞",
-      "cancelled": "运行已取消",
-      "unknown": "运行状态未知",
-      "changes_requested": "审阅者要求修改",
-      "returned": "已回到 Intent"
-    },
-    "noDeliveryNote": "无 PR 阶段：此项目没有 git 仓库或提交，因此工作已直接落在项目文件夹中。",
-    "noDeliveryHint": "直接在项目文件夹中运行（没有 git 仓库或提交，因此不会提议 PR）。",
-    "failure": {
-      "title": "停止原因",
-      "step": "步骤 {{step}}",
-      "unit": "#{{ticket}} · {{code}}"
-    },
-    "actions": {
-      "resume": "继续",
-      "approve": "批准",
-      "recover": "恢复并重试",
-      "relaunch": "重新启动"
-    },
-    "relaunchSent": "Rail {{index}} 已重新启动。新卡片将跟踪此运行。",
-    "relaunchFailed": "无法重新启动该 Rail",
-    "relaunchBlockedActive": "该 Rail 仍有活动的运行",
-    "review": {
-      "title": {
-        "review": "审阅者要求修改",
-        "check": "检查仍未通过"
-      },
-      "score": "评分 {{score}}",
-      "issues_one": "{{count}} 个问题",
-      "issues_other": "{{count}} 个问题",
-      "showAll": "显示全部（{{count}}）",
-      "showLess": "收起",
-      "omitted_one": "运行的评审中另有 {{count}} 项",
-      "omitted_other": "运行的评审中另有 {{count}} 项",
-      "failingChecks": "失败",
-      "check": "{{command}} · 退出码 {{code}}",
-      "next": "自动修正轮次没有解决这些问题。回到 Intent 与智能体一起解决，或从相同的 Intent 分支重新启动。",
-      "returned": "已回到 Intent：你的更改已连同评审返回其 Intent。请在 Intent 条带中继续。"
-    },
-    "repeatFromStep": "从“{{step}}”重新执行",
-    "repeatFromStepHint": "从失败的步骤“{{step}}”继续，保留之前完成的所有工作。",
-    "repeatFromStepNote": "运行停在了“{{step}}”：可以只从那里重新执行，或从头再运行一次。",
-    "repeatFromStepSent": "正在从“{{step}}”重新执行…"
-  },
-  "runFailure": {
-    "briefing": {
-      "title": "自动故障简报"
-    }
   },
   "split": {
     "open": "拆分视图",
@@ -1092,459 +498,18 @@
   },
   "cardPending": "正在准备卡片…",
   "interrupt": {
-    "placeholder": "输入即可打断——智能体会立即调整方向",
     "send": "立即打断",
-    "sendHint": "停止当前步骤，立即把你的消息交给智能体"
-  },
-  "flow": {
-    "missing": {
-      "sessions": "Core 智能体会话已关闭或不可用",
-      "flowSessions": "你的 Specrails Core 还不能打断正在运行的智能体",
-      "deriveChange": "你的 Specrails Core 还不能从代码推导 spec"
-    },
-    "errors": {
-      "generic": "Intent 无法完成该操作，请重试。",
-      "network": "无法连接 Specrails。",
-      "feature_unavailable": "当前安装的 Specrails Core 不支持 Intent。",
-      "flow_already_open": "此任务已有一个 Intent。请先恢复或丢弃它。",
-      "illegal_transition": "Intent 的状态已发生变化。请刷新后重试。",
-      "flow_worktree_missing": "此 Intent 的项目副本已不存在。继续之前请检查 Intent 分支。",
-      "flow_repository_required": "选择此 Intent 运行所在的仓库。",
-      "flow_repository_not_git": "Intent 需要 Git 仓库来创建分支；普通文件夹不行。请选择一个 Git 仓库。",
-      "flow_repository_unknown": "该仓库已不属于此项目。请选择其他仓库。",
-      "flow_repository_missing": "此 Intent 的仓库在该项目中已不可用。",
-      "rail_not_empty": "该轨道已有 spec。请选择一个空闲且为空的轨道。",
-      "flow_already_handed_off": "此 Intent 已交给 Rail。",
-      "flow_freeze_failed": "无法为移交保存 Intent 的更改。",
-      "flow_head_mismatch": "移交过程中 Intent 发生了变化。请重试。",
-      "flow_handoff_not_adopted": "Rail 已启动，但没有接管你 Intent 的更改。",
-      "repository_has_no_commits": "此仓库还没有任何提交。请先创建一次初始提交，以便 Specrails 创建项目的隔离副本。",
-      "flow_not_found": "此 Intent 已不存在。",
-      "flow_failed": "Intent 遇到意外错误，请重试。",
-      "conversation_not_found": "此任务已不存在。",
-      "conversation_not_pinned": "启动 Intent 前，请先将此任务固定到项目。",
-      "flow_not_handed_off": "此 Intent 已不再等待该运行。",
-      "flow_rail_unknown": "该运行的 Rail 未知。请从 Intent 条带重新交给 Rail。",
-      "flow_return_busy": "该运行正忙于其他操作，请稍后重试。",
-      "flow_return_not_allowed": "只有在交付前停止的移交才能回到其 Intent。",
-      "flow_return_not_found": "该运行不是 Intent 移交。",
-      "flow_return_worktree_mismatch": "该运行没有接管此 Intent 的更改。",
-      "spec_in_flow": "该规格已在 Intent 中。打开其任务以继续。",
-      "spec_on_rail": "该规格在某条轨道上。请先将其移出轨道，再在 Intent 中开始。",
-      "spec_running": "该规格正在轨道上运行。请等待运行结束。",
-      "spec_closed": "该规格已完成或已取消。重新打开后才能在 Intent 中处理。",
-      "spec_not_found": "该规格已不存在。",
-      "invalid_ticket_id": "无法识别该规格。"
-    },
-    "entry": {
-      "heading": "与智能体一起探索",
-      "body": "Specrails 会在专属的 Intent 分支上创建项目的独立副本，智能体可以在其中编写代码。你的主分支不会被改动。",
-      "provider": "智能体使用 {{provider}}，只在 Intent 的副本中写入。",
-      "providerUnknown": "智能体只在 Intent 的副本中写入。",
-      "repository": {
-        "label": "仓库",
-        "hint": "Intent 在此仓库的独立副本中工作。",
-        "choose": "选择此 Intent 运行所在的仓库",
-        "loading": "正在加载仓库…",
-        "loadFailed": "无法加载项目的仓库。请重试。",
-        "suggested": "由智能体建议",
-        "noGit": "此项目没有 Git 仓库。Intent 需要它来创建分支。",
-        "target": "在 {{name}} 中运行",
-        "targets": "在 {{names}} 中工作，每个仓库一份副本，使用同一分支",
-        "change": "更改",
-        "changeLabel": "更改此 Intent 运行的仓库"
-      },
-      "blocked": {
-        "noProject": "将此任务固定到某个项目后才能使用 Intent。",
-        "open": "此任务已有一个 Intent。",
-        "missing": "Intent 需要更新版本的 Specrails Core：",
-        "unavailable": "Intent 目前不可用。",
-        "goToFlow": "前往该 Intent",
-        "prepareWorkspace": "请代理准备项目",
-        "prepareWorkspaceHint": "它会提议项目及其仓库；你批准后即可探索。"
-      },
-      "cancel": "取消",
-      "start": "开始探索",
-      "starting": "正在开始…",
-      "existingSpec": {
-        "label": "规格 #{{id}}",
-        "note": "Intent 基于该规格工作，代理从它开始。交付时，规格会根据所构建内容重写；当前文本会作为评论保留。"
-      }
-    },
-    "offer": {
-      "heading": "你想如何继续?",
-      "notNow": "暂不",
-      "implementReply": "我们先写 spec，再运行 Implement。",
-      "mode": {
-        "flow": {
-          "title": "探索",
-          "hint": "在独立的 Intent 分支上一起构建；spec 最后再写。",
-          "hintExisting": "在独立的 Intent 分支上一起构建该规格；规格会根据所构建的内容重写。"
-        },
-        "implement": {
-          "title": "委派",
-          "hint": "先确定 spec，再交给轨道执行。",
-          "hintExisting": "按现有内容将该规格交给轨道。"
-        }
-      },
-      "stub": {
-        "flow": "你选择了探索",
-        "implement": "你选择了委派",
-        "dismissed": "已忽略建议",
-        "handedOff": "Intent 已交给 Rail {{rail}}",
-        "state": {
-          "active": "Intent 进行中",
-          "paused": "Intent 已暂停",
-          "handed_off": "Intent 已交给 Rail",
-          "delivered": "Intent 已完成",
-          "discarded": "Intent 已丢弃",
-          "needs-review": "Intent 需要检查",
-          "closed": "Intent 已关闭（保留分支）"
-        },
-        "viewRun": "查看运行"
-      },
-      "why": "智能体为何询问",
-      "waitForReply": "智能体完成这条回复后即可选择。",
-      "implementExistingReply": "在轨道上实现规格 #{{id}}。"
-    },
-    "bar": {
-      "controls": "Intent 操作",
-      "viewChanges": "查看更改",
-      "resume": "恢复 Intent",
-      "pause": "暂停 Intent",
-      "discard": "丢弃",
-      "discarded": "已丢弃 Intent",
-      "files_one": "{{count}} 个文件",
-      "files_other": "{{count}} 个文件",
-      "filesTitle": "Intent 分支上更改的文件",
-      "costTitle": "此 Intent 各轮的实际费用（以提供商计费为准）",
-      "costPartial_one": "{{count}} 轮没有提供商报告的费用，未计入",
-      "costPartial_other": "{{count}} 轮没有提供商报告的费用，未计入",
-      "needsReview": "此 Intent 的项目副本丢失。没有删除任何内容；继续之前请检查 Intent 分支。",
-      "pausedNote": "已暂停。你的更改和 spec 都会保留；随时可以继续。",
-      "state": {
-        "active": "探索中",
-        "paused": "Intent 已暂停",
-        "needs-review": "Intent 需要检查",
-        "handed_off": "已交给 Rail",
-        "delivered": "已完成",
-        "discarded": "已丢弃",
-        "closed": "已关闭"
-      },
-      "disabled": {
-        "settling": "请等待 Intent 保存完状态",
-        "busy": "请等待当前操作完成",
-        "noSpec": "Intent 的 spec 尚未就绪",
-        "noChanges": "暂无可交接的内容：没有文件被更改",
-        "checking": "代理正在 hand-off 前检查工作；请等待其完成"
-      },
-      "viewChangesStats": "查看更改 · {{files}}，+{{additions}} −{{deletions}}",
-      "handOff": "交给 Rail",
-      "close": "关闭此 Intent",
-      "closed": "Intent 已关闭，分支已保留。",
-      "handOffAnyway": "仍然 hand-off"
-    },
-    "preview": {
-      "open": "预览",
-      "openTitle": "在浏览器中打开 {{url}} 上的应用",
-      "stopping": "正在停止…",
-      "more": "应用操作",
-      "local": "在此电脑上打开",
-      "network": "在局域网中打开",
-      "localOnly": "仅可从此电脑访问。如需在手机上打开，请让智能体以局域网公开方式重新启动。",
-      "stop": "停止应用",
-      "stopFailed": "无法停止应用"
-    },
-    "discard": {
-      "title": "丢弃这个 Intent？",
-      "body": "丢弃会删除以下全部内容，且无法撤销：",
-      "cancel": "保留 Intent",
-      "confirm": "丢弃 Intent",
-      "lossFiles_one": "{{count}} 个已更改文件",
-      "lossFiles_other": "{{count}} 个已更改文件",
-      "lossNoChanges": "尚无已更改文件",
-      "lossUnknown": "Intent 分支上的所有更改",
-      "lossSpec": "看板上的占位 spec"
-    },
-    "changes": {
-      "title": "Intent 更改",
-      "subtitle": "分支 {{branch}} 与起点的对比",
-      "subtitleNoBranch": "与 Intent 起点对比的更改",
-      "refresh": "刷新",
-      "loadFailed": "无法加载更改。",
-      "empty": "暂无更改。",
-      "status": {
-        "added": "新增",
-        "modified": "已修改",
-        "deleted": "已删除",
-        "renamed": "已重命名",
-        "untracked": "新文件，未跟踪"
-      }
-    },
-    "handOff": {
-      "heading": "把这个 Intent 变成经过评审的 PR",
-      "loop": "Intent 移交",
-      "launch": "启动",
-      "notYet": "暂不",
-      "engineFallback": "{{provider}} 无法在此设备上运行 Intent 移交，因此已选择该 Rail 的默认引擎。",
-      "cost": "目前已花费 {{cost}}",
-      "costUnknown": "尚无计费成本",
-      "line_one": "{{rail}} 会把你更改的 1 个文件变成经过评审的 PR。即使失败，你的工作也不会丢失。",
-      "line_other": "{{rail}} 会把你更改的 {{count}} 个文件变成经过评审的 PR。即使失败，你的工作也不会丢失。",
-      "lineNoCount": "{{rail}} 会把你的更改变成经过评审的 PR。即使失败，你的工作也不会丢失。",
-      "verifyInCi": "如果此处无法运行某项检查，则把验证交给 CI",
-      "verifyInCiHint": "若本机缺少检查、其工具链或私有仓库的令牌，运行会继续进入评审，PR 会注明未在本地验证。能运行的检查仍然决定结果。"
-    },
-    "review": {
-      "backToFlow": "回到 Intent",
-      "backToFlowHint": "以相同的更改重新打开此 Intent；智能体会在下一轮收到评审",
-      "relaunch": "重新运行",
-      "relaunchHint": "使用相同的 Intent 分支、Rail 和引擎重试",
-      "returned": "已回到 Intent。智能体已收到评审。",
-      "relaunched": "已在 Rail {{index}} 上重新启动",
-      "returnFailed": "无法回到 Intent：{{detail}}",
-      "relaunchFailed": "无法重新启动：{{detail}}",
-      "backToFlowFailureHint": "以相同的更改重新打开此 Intent；智能体会在下一轮收到错误",
-      "returnedFailure": "已回到 Intent。智能体已收到错误。"
-    },
-    "failure": {
-      "step": {
-        "derive": "无法根据你的更改编写 spec",
-        "verify": "无法验证你的更改",
-        "review": "评审未能完成",
-        "fix": "自动修复未能完成",
-        "archive": "无法归档完成的 spec",
-        "settle": "无法交还结果",
-        "unknown": "移交在完成前停止了"
-      },
-      "cause": "原因：",
-      "next": "你的工作完好无损。回到 Intent 后，智能体会收到该错误。",
-      "nextReturned": "你的工作完好无损。已回到 Intent，智能体已收到该错误。",
-      "returned": "已回到 Intent",
-      "technical": {
-        "title": "技术细节",
-        "repository": "仓库",
-        "step": "步骤",
-        "status": "状态",
-        "failure": "失败",
-        "detail": "详情"
-      }
-    },
-    "announce": {
-      "active": "Intent 已启用：智能体在 Intent 分支上写入。",
-      "paused": "Intent 已暂停。",
-      "needs-review": "Intent 需要检查：它的项目副本丢失了。",
-      "handed_off": "Intent 已交给 Rail。",
-      "delivered": "Intent 已交付。",
-      "discarded": "Intent 已丢弃。",
-      "returned": "已回到 Intent：工作连同移交中发现的问题一起返回。",
-      "closed": "Intent 已关闭，分支已保留。"
-    },
-    "strip": {
-      "label": "Intent",
-      "ready": "可以变成 PR 了",
-      "launching": "正在交给 Rail…",
-      "launchingOn": "正在交给 {{rail}}…",
-      "stillHandingOff": "仍在交给 {{rail}}…",
-      "refresh": "刷新",
-      "step": {
-        "derive": "正在根据你的更改编写 spec",
-        "verify": "正在验证你的更改",
-        "review": "正在评审更改",
-        "fix": "正在按评审意见修复",
-        "archive": "正在归档完成的 spec",
-        "settle": "正在交还结果"
-      },
-      "headline": "{{state}} · {{files}}"
-    },
-    "mode": {
-      "chip": "Intent",
-      "description": "Intent 模式：智能体在 Intent 分支上写入，而不是你的主分支",
-      "placeholder": "告诉智能体要在这个分支上构建什么…"
-    },
-    "panel": {
-      "branch": "分支",
-      "branchPending": "待定",
-      "changes": "更改",
-      "cost": "目前成本",
-      "actions": "更多 Intent 操作"
-    },
-    "close": {
-      "title": "关闭此 Intent？",
-      "body": "对话将退出 Intent。不会删除任何内容：",
-      "keptBranch": "保留分支：",
-      "keptSpec": "规格保留在看板上，但不再显示“Intent 中”标签",
-      "cancel": "暂不",
-      "confirm": "关闭 Intent，保留分支"
-    },
-    "startFromSpec": {
-      "action": "与智能体一起探索",
-      "hint": "在任务中与代理在独立的 Intent 分支上构建该规格",
-      "starting": "正在启动 Intent…",
-      "failed": "规格 #{{id}} 无法在 Intent 中开始",
-      "repository": {
-        "title": "这个 Intent 在哪里运行？",
-        "body": "此项目有多个 Git 仓库。Intent 会在你所选仓库的独立副本中、在自己的分支上工作。",
-        "fromSpec": "规格中指定"
-      },
-      "blocked": {
-        "noProject": "打开一个项目以使用 Intent",
-        "unavailable": "已安装的 Specrails Core 不支持 Intent",
-        "inFlow": "已在 Intent 中",
-        "closed": "已完成或已取消的规格无法在 Intent 中开始",
-        "running": "正在轨道上运行",
-        "onRail": "在轨道上：请先将其移出",
-        "missionInFlow": "该任务已有 Intent"
-      },
-      "openMission": "打开 Intent 任务",
-      "started": "正在 {{branch}} 上探索规格 #{{id}}"
-    },
-    "spec": {
-      "syncing": "Spec：正在更新…",
-      "never": "Spec：尚未同步",
-      "failed": "Spec：上次同步未完成，hand-off 将自行推导",
-      "currentUnknown": "Spec：已同步",
-      "currentRequirements_one": "Spec：已同步，{{count}} 条需求",
-      "currentRequirements_other": "Spec：已同步，{{count}} 条需求",
-      "currentTested_one": "Spec：已同步，{{count}} 条需求中有 {{tagged}} 条带标记测试",
-      "currentTested_other": "Spec：已同步，{{count}} 条需求中有 {{tagged}} 条带标记测试",
-      "misses": "仍缺少：",
-      "missUntested_one": "{{count}} 条需求没有测试",
-      "missUntested_other": "{{count}} 条需求没有测试",
-      "missTags_one": "此更改涉及的文件中有 {{count}} 个测试标记指向不存在的需求(可能早于此更改)",
-      "missTags_other": "此更改涉及的文件中有 {{count}} 个测试标记指向不存在的需求(可能早于此更改)",
-      "missDecisions_one": "{{count}} 项决定未记录",
-      "missDecisions_other": "{{count}} 项决定未记录",
-      "missFiles_one": "{{count}} 个已更改文件未说明",
-      "missFiles_other": "{{count}} 个已更改文件未说明",
-      "pill": "书记",
-      "pillTitle": "书记",
-      "pillDescription": "Specrails 在 hand-off 之前对此 Intent 的记录。代理在运行自己的 pre-hand-off 时，或在你转交时才会读到。",
-      "pillOpen": "打开书记的记录",
-      "sectionChecks": "hand-off 检查",
-      "installed": "为运行检查已在本机安装:",
-      "sectionSpec": "Spec",
-      "sectionHistory": "历史",
-      "checksNever": "尚未在此工作上运行。",
-      "checksRunning": "检查：正在当前工作上运行…",
-      "checksBlocked": "检查：无法在此运行",
-      "checksFailed_one": "检查：{{total}} 条命令中有 {{count}} 条失败",
-      "checksFailed_other": "检查：{{total}} 条命令中有 {{count}} 条失败",
-      "checksPassed_one": "检查：{{count}} 条命令通过",
-      "checksPassed_other": "检查：{{count}} 条命令通过",
-      "checksPassedStale_one": "检查：{{count}} 条通过，此后文件已更改",
-      "checksPassedStale_other": "检查：{{count}} 条通过，此后文件已更改",
-      "checkNow": "运行 pre-hand-off",
-      "checkRunning": "运行中…",
-      "tellAgent": "把记录交给代理",
-      "toldAgent": "已发送给代理",
-      "nothingToTell": "没有可转交的内容",
-      "historyCheck": "Pre-hand-off",
-      "historySync": "Spec 同步",
-      "historyState": "{{state}}",
-      "historySeconds_one": "{{count}} 秒",
-      "historySeconds_other": "{{count}} 秒",
-      "verdict": {
-        "passed": "通过",
-        "failed": "失败",
-        "blocked": "无法运行"
-      },
-      "repoNoChecks": "此仓库未配置检查",
-      "repoNotRun": "此处未运行任何内容",
-      "repoOther": "其他",
-      "historyCheckpoint": "检查点",
-      "checksNotRun": "检查：尚未在此工作上运行。hand-off 会自行发现失败，但每次需要一轮修正。",
-      "sectionReview": "hand-off 前的评审",
-      "reviewIssues_one": "评审：hand-off 评审会驳回 {{count}} 项",
-      "reviewIssues_other": "评审：hand-off 评审会驳回 {{count}} 项",
-      "reviewClean": "评审：无需修正",
-      "reviewJudged_one": "已评判 {{count}} 项需求，其中 {{weak}} 项未被其测试证明",
-      "reviewJudged_other": "已逐项评判 {{count}} 项需求，其中 {{weak}} 项未被其测试证明"
-    }
-  },
-  "flowReturn": {
-    "title": "审阅者的要求",
-    "noFindings": "移交在交付前停止；你的更改已完好地回到此 Intent。",
-    "coverage": "spec 说明了 {{files}} 个已更改文件中的 {{explained}} 个",
-    "unexplained": "未被任何需求说明的文件",
-    "moreFiles_one": "另有 {{count}} 个文件",
-    "moreFiles_other": "另有 {{count}} 个文件",
-    "next": "Intent 智能体现在开始处理；你可以随时引导或停止它。",
-    "automaticTurn": "自动轮次 · 回到 Intent",
-    "openingTurn": "自动回合 · 已进入 Intent",
-    "networkTurn": "自动轮次 · 断线后继续",
-    "railTurn": "自动轮次 · Rail 的监督者",
-    "titleFailure": "移交停止的原因"
+    "sendHint": "停止当前步骤，立即把你的消息交给代理"
   },
   "turnErrors": {
-    "providerInactivity": "提供方长时间没有响应，本轮已结束。请重新发送消息以继续。",
-    "toolInactivity": "某个工具运行过久且提供方没有任何活动，本轮已结束。请重新发送消息以继续，或让智能体拆分该步骤。",
-    "generic": "智能体本轮执行失败。"
-  },
-  "flowDelivered": {
-    "title": "Intent 已交付",
-    "pr": "打开 PR",
-    "prNumber": "PR #{{number}}",
-    "specRewritten": "已根据你构建的内容重写 spec",
-    "specKept": "spec 重写未完成；已保留其草稿",
-    "change": "spec 变更 {{change}}",
-    "changeArchived": "spec 变更 {{change}} 已归档",
-    "jira": "Jira 工单 {{key}}",
-    "jiraPending": "正在创建 Jira 工单",
-    "subtitle": "一起构建、经过评审并已集成。干得好。",
-    "titleReview": "待评审",
-    "subtitleReview": "一起构建，已可评审。拉取请求合并后即视为已集成。",
-    "costIncluded": "已包含在你的套餐中",
-    "costPlan": "{{provider}}：已包含在你的套餐中 · 按 API 价格相当于 {{usd}}",
-    "costPlanNamed": "{{provider}}：已包含在你的 {{plan}} 套餐中 · 按 API 价格相当于 {{usd}}",
-    "untitled": "你的 Intent",
-    "files_one": "{{count}} 个文件",
-    "files_other": "{{count}} 个文件",
-    "specRewrittenId": "已根据你构建的内容重写规格 #{{id}}",
-    "specRewriting": "正在根据你构建的内容重写规格…",
-    "prOpen": "待评审：拉取请求",
-    "prDraft": "草稿：拉取请求",
-    "integratedPrMerged": "已集成：拉取请求已合并",
-    "integratedLocally": "已在本地集成到 {{branch}}",
-    "questionsAnswered_one": "已回答 {{count}} 个未决问题",
-    "questionsAnswered_other": "已回答 {{count}} 个未决问题",
-    "next": {
-      "openSpec": "打开规格",
-      "viewPr": "查看拉取请求"
-    },
-    "repositoryNoPr": "尚无拉取请求",
-    "repositoryAfter": "在 {{names}} 之后"
+    "providerInactivity": "提供商长时间没有响应，本轮已结束。请重新发送消息以继续。",
+    "toolInactivity": "某个工具运行过久且提供商没有任何活动，本轮已结束。请重新发送消息以继续，或让代理拆分该步骤。",
+    "generic": "代理本轮执行失败。"
   },
   "runStrip": {
-    "launching": "正在 {{rail}} 上启动…",
-    "running": "工作中",
-    "paused": "已暂停。等待你处理",
-    "pausedReason": "已暂停：{{reason}}",
     "decision": {
-      "approval": "需要处理",
-      "changes": "审阅者要求修改",
-      "on_review": "可供你评审",
-      "pr_draft": "草稿 PR 已可发布",
-      "no_changes": "已完成，没有更改",
-      "pr_closed": "PR 未合并即被关闭",
       "generic": "等待你的决定"
     },
-    "failed": {
-      "generic": "因错误而停止",
-      "implementation_failed": "实现失败",
-      "stalled": "运行停滞",
-      "stuck": "运行卡住了",
-      "provider_limit": "已达到提供商的用量上限",
-      "launch_failed": "运行无法启动",
-      "delivery_failed": "无法交付结果",
-      "push_failed": "无法推送分支",
-      "pr_failed": "无法创建 PR",
-      "run_stopped": "运行已停止"
-    },
-    "progressAria": "已完成 {{done}}/{{total}} 个运行",
-    "costTitle": "到目前为止提供商实际计费的成本",
-    "costPartial": "部分运行尚无计费成本，未计入",
-    "costNone": "暂无计费成本",
     "state": {
       "launching": "启动中：",
       "running": "运行中：",
@@ -1553,63 +518,22 @@
       "paused": "已暂停：",
       "info": "供参考："
     },
-    "proposal": "提议为 {{tickets}} 启动",
-    "proposalNoTickets": "已提议启动",
-    "proposalLabel": "提议",
     "panelLabel": "{{run}} 详情",
     "showDetails": "显示详情",
     "withShortcut": "{{label}}（{{keys}}）",
-    "cycleHint": "切换运行：{{keys}}",
+    "cycleHint": "切换:{{keys}}",
     "hideDetails": "隐藏详情",
-    "switcher": "进行中的运行",
-    "more": "更多运行（{{count}}）",
+    "switcher": "此任务的工作",
+    "more": "更多({{count}})",
     "announce": {
-      "settled": "{{run}} 已结束",
       "shown": "正在显示 {{run}}：{{state}}",
       "needsYou": "{{run}} 需要你处理"
     },
-    "event": {
-      "launched": "已在 {{run}} 上启动",
-      "failed": "{{run}} 失败：{{reason}}",
-      "openRun": "查看运行",
-      "proposed": "已提议启动。等待你处理",
-      "backToFlow": "回到 Intent",
-      "flowReturned": "{{run}} 已把工作退回 Intent",
-      "stopped": "{{run}} 已停止",
-      "delivered": "已交付：PR {{pr}}",
-      "deliveredNoPr": "已在 {{run}} 上交付",
-      "inReview": "评审中：PR {{pr}}",
-      "inReviewNoPr": "已在 {{run}} 上待评审",
-      "superseded": "{{run}} 已被更新的运行取代",
-      "discarded": "{{run}} 已被丢弃",
-      "changes": "{{run}}：审阅者要求修改"
-    },
     "needsYou": "需要你处理",
-    "opensCard": "打开该运行的卡片，在那里确认",
-    "open": {
-      "decision": "打开决定",
-      "failed": "查看失败原因",
-      "paused": "查看暂停原因"
-    },
+    "opensCard": "打开它的卡片，在那里确认",
     "attention": {
-      "failed": "需要处理：有运行失败"
+      "failed": "需要处理：有工作已停止"
     }
-  },
-  "flowBoundary": {
-    "entered": "进入 Intent",
-    "left": "离开 Intent",
-    "turnMark": "Intent",
-    "reason": {
-      "started": "已开始",
-      "returned": "从 Rail 返回",
-      "handed_off": "已交给 Rail",
-      "discarded": "已丢弃",
-      "closed": "已关闭，分支已保留",
-      "paused": "代理会话已关闭，不会丢失任何内容",
-      "resumed": "代理会话已重新打开"
-    },
-    "paused": "Intent 已暂停",
-    "resumed": "Intent 已恢复"
   },
   "unread": "未读",
   "unreadCount": "{{count}} 条未读",
@@ -1623,103 +547,51 @@
   },
   "errors": {
     "sendFailed": "无法发送消息。",
-    "stopFailed": "无法停止智能体。",
+    "stopFailed": "无法停止代理。",
     "mcpEnableFailed": "无法启用 MCP。",
     "removeAttachmentFailed": "无法移除附件。",
     "sendFailedHint": "你的文本已放回输入框，按 Enter 重试。",
-    "providerSwitchFailed": "无法切换提供方，之前的提供方仍在使用中。",
+    "providerSwitchFailed": "无法切换提供商，之前的提供商仍在使用中。",
     "modelSwitchFailed": "无法切换模型，之前的模型仍在使用中。",
     "effortSwitchFailed": "无法切换推理强度，之前的设置仍在使用中。"
   },
   "composer": {
-    "ariaLabel": "发送给智能体的消息",
+    "ariaLabel": "发送给代理的消息",
     "dropFiles": "拖放文件以添加附件",
-    "dropSpec": "拖放以引用此规格",
+    "dropSpec": "拖放以引用此 Spec",
     "uploading": "正在上传…"
   },
   "conversation": {
     "ariaLabel": "任务对话",
-    "agentWorking": "智能体正在工作…",
-    "agentReplied": "智能体已回复",
+    "agentWorking": "代理正在工作…",
+    "agentReplied": "代理已回复",
     "newMessages": "新消息"
   },
   "message": {
     "you": "你",
-    "agent": "智能体"
+    "agent": "代理"
   },
   "options": {
-    "groupLabel": "建议回复",
-    "shortcut": "Alt+{{n}}"
+    "groupLabel": "建议回复"
   },
   "copied": "已复制",
   "copyCode": "复制代码",
   "composerReplyPlaceholder": "回复，或输入 @ 引用…",
   "sendHint": "发送 (Enter) · 换行 (Shift+Enter)",
   "undo": "撤销",
-  "imagesUnsupportedCount": "该提供方暂不支持读取图片，{{count}} 张图片未添加",
+  "imagesUnsupportedCount": "该提供商暂不支持读取图片，{{count}} 张图片未添加",
   "starter": {
-    "reference": "引用规格",
+    "reference": "引用 Spec",
     "action": "运行操作",
     "plan": "从一个问题开始",
     "planSpec": "我想解决这个问题："
   },
-  "emptyLegend": "⇧⇥ 更改智能体的权限 · ↑ 调出上一条提示",
-  "delivery": {
-    "arrived": "已送达评审 — PR #{{number}}",
-    "arrivedNoNumber": "已送达评审",
-    "openPr": "打开 PR"
-  },
+  "emptyLegend": "↑ 调出上一条提示",
   "missionHome": {
     "greeting": "{{project}} 接下来要交付什么?",
     "greetingNoProject": "接下来要交付什么?",
     "statusTodo_one": "{{count}} 项待办",
     "statusTodo_other": "{{count}} 项待办"
-  },
-  "prCi": {
-    "title": "监控并修复 PR {{pr}} 的 CI",
-    "thisPr": "此 PR",
-    "body": "Specrails 会等待 PR 的检查，修复失败的检查，通过合并基础分支解决冲突，并将修复推送到同一个 PR，直到全部通过。它会自动运行，何时开始由你决定。",
-    "guarantee": "它绝不会强制推送、合并、发布或关闭 PR，也绝不会削弱任何检查。",
-    "start": "开始",
-    "notNow": "暂不",
-    "dismissed": "未开始监控 PR {{pr}} 的 CI。",
-    "started": "正在 {{rail}} 上监控 PR {{pr}} 的 CI",
-    "startedBody": "循环会等待检查、修复失败并推送到同一个 PR。可在运行条中查看进度。",
-    "startedMission": "正在修复 PR {{pr}} 的 CI：修复已开始",
-    "startedMissionBody": "修复在 PR 分支的隔离 worktree 中运行，只会推送到该 PR。结果显示在此处之前并未完成；可在下方查看日志。",
-    "needsAttentionMission": "PR {{pr}} 的 CI 修复在检查变绿之前已停止",
-    "green": "PR {{pr}}：所有检查均已通过",
-    "greenBody_one": "经过 {{rounds}} 轮失败后，向 PR 推送了 {{pushes}} 个修复。",
-    "greenBody_other": "经过 {{rounds}} 轮失败后，向 PR 推送了 {{pushes}} 个修复。",
-    "noCi": "PR {{pr}} 没有 CI 检查",
-    "noCiBody": "没有需要监控的内容；PR 未被改动。",
-    "needsAttention": "PR {{pr}} 已推送，但 CI 尚未通过",
-    "needsAttentionBody": "循环在检查通过之前停止了。",
-    "openRun": "打开运行",
-    "openPr": "打开 PR {{pr}}",
-    "startFailed": "无法启动 CI 循环。",
-    "dismissFailed": "无法保存你的选择，请重试。",
-    "startedToast": "已在轨道 {{index}} 上开始监控 CI",
-    "fixCi": "修复 CI / 冲突",
-    "fixCiTooltip": "等待检查，修复失败和冲突，并推送到此 PR，直到全部通过",
-    "step": {
-      "checks": "正在等待 CI",
-      "fixing": "正在修复失败的检查",
-      "rerun": "正在重新运行失败的检查",
-      "base": "正在与基础分支同步",
-      "conflicts": "正在解决与基础分支的冲突",
-      "verify": "正在本地验证",
-      "push": "正在将修复推送到 PR",
-      "watching": "正在监控 CI"
-    },
-    "titleMany": "监控并修复 PR {{pr}} 的 CI",
-    "startedMany": "正在 {{rail}} 上监控 PR {{pr}} 的 CI",
-    "greenMany": "PR {{pr}}：所有检查均已通过",
-    "noCiMany": "PR {{pr}} 没有 CI 检查",
-    "needsAttentionMany": "PR {{pr}} 已推送，但 CI 尚未通过",
-    "dismissedMany": "未开始监控 PR {{pr}} 的 CI。",
-    "retry": "再次修复 CI / 冲突",
-    "openLog": "查看日志"
   },
   "missionResources": {
     "button": "资源",
@@ -1732,7 +604,7 @@
     "cpu": "CPU",
     "memory": "内存",
     "processes": "进程",
-    "agentSession": "智能体会话",
+    "agentSession": "代理会话",
     "notRunning": "已停止",
     "worktree": "工作树磁盘",
     "notScanned": "未扫描",
@@ -1743,7 +615,7 @@
     "processCount_one": "{{count}} 个进程",
     "processCount_other": "{{count}} 个进程",
     "kind": {
-      "agent-session": "智能体",
+      "agent-session": "代理",
       "background-process": "后台进程",
       "mission-activity": "任务活动",
       "mobile-device": "移动设备",
@@ -1762,11 +634,11 @@
     "model": "模型",
     "sourceResponse": "根据上一次响应测得",
     "sourceSessionFile": "从 {{provider}} 会话读取",
-    "compacted": "提供方在上一轮中压缩了上下文。",
-    "highNote": "上下文填满时，提供方会自动压缩。带着摘要开始新会话也会有帮助。",
+    "compacted": "提供商在上一轮中压缩了上下文。",
+    "highNote": "上下文填满时，提供商会自动压缩。带着摘要开始新会话也会有帮助。",
     "tokensUsedOnly": "已使用 {{used}} 个 token",
-    "windowUnknown": "提供方未报告上下文窗口，因此占用比例未知。",
-    "usageUnknown": "提供方刚压缩了上下文，当前用量未知。"
+    "windowUnknown": "提供商未报告上下文窗口，因此占用比例未知。",
+    "usageUnknown": "提供商刚压缩了上下文，当前用量未知。"
   },
   "usage": {
     "title": "用量",
@@ -1790,7 +662,7 @@
       "others_other": "另外 {{count}} 个子代理",
       "unitemized": "未细分"
     },
-    "unitemizedHint": "由提供方为所有代理合并报告,未说明属于哪个:子代理的输出、未流式传输的回答以及它自己的辅助调用(标题、摘要)。",
+    "unitemizedHint": "由提供商为所有代理合并报告,未说明属于哪个:子代理的输出、未流式传输的回答以及它自己的辅助调用(标题、摘要)。",
     "running": "运行中",
     "delegatedTo": "在 {{provider}} 上",
     "showAll": "显示全部 {{count}} 个子代理",
@@ -1799,7 +671,7 @@
     "coverage": {
       "legacy-turns": "此视图之前的轮次没有按代理的合计。",
       "unreported-subagents": "部分子代理未报告用量。",
-      "ledger-only": "主代理的 token 来自提供方的账本。"
+      "ledger-only": "主代理的 token 来自提供商的账本。"
     },
     "memoryTitle": "当前对话大小",
     "memoryTitleOf": "{{agent}}:当前对话大小",
@@ -1810,7 +682,7 @@
   "sessionRenew": {
     "action": "用摘要重新开始",
     "hint": "为此任务撰写摘要；你的下一条消息将开启一个只了解该摘要的新会话。",
-    "confirmBody": "Specrails 将为此任务撰写摘要（目标、决定、当前状态、后续步骤）。你的下一条消息将开启一个只了解该摘要的新提供方会话。对话会保留在历史记录中。",
+    "confirmBody": "Specrails 将为此任务撰写摘要（目标、决定、当前状态、后续步骤）。你的下一条消息将开启一个只了解该摘要的新提供商会话。对话会保留在历史记录中。",
     "confirm": "重新开始",
     "cancel": "取消",
     "running": "正在撰写摘要…",
@@ -1825,7 +697,7 @@
     "basedOnPartial": "基于 {{total}} 条消息中最新的 {{included}} 条",
     "errors": {
       "MISSION_BUSY": "请等待当前轮次结束后重试。",
-      "MISSION_IN_INTENT": "此任务处于 Intent 中，使用自己的会话。退出 Intent 后才能开启新会话。",
+      "MISSION_IN_INTENT": "此任务正在构建一个 Spec，它使用自己的会话：等构建结束后再重新开始。",
       "MISSION_ARCHIVED": "开启新会话前，请先恢复此已归档的任务。",
       "NOTHING_TO_SUMMARIZE": "还没有可以摘要的对话。",
       "RENEWAL_CANCELLED": "新会话已取消。",
@@ -1860,64 +732,10 @@
     "actionFailed": "{{client}} · {{call}} 失败",
     "missionBadgeTitle": "由 {{client}} 通过 MCP 创建:其操作记录在此"
   },
-  "mobileTest": {
-    "title": "在移动设备上测试",
-    "body": "为模拟器构建 {{platform}} 应用，并在 Tapflow 设备上运行。",
-    "bodyChoose": "为模拟器构建应用，并在 Tapflow 设备上运行。请选择平台：",
-    "start": "在设备上测试",
-    "both": "两者",
-    "notNow": "暂不",
-    "retry": "重试",
-    "started": "正在构建并安装到设备…",
-    "startedBody": "构建在此交付的工作副本中进行；运行日志会显示每一步。",
-    "launched": "运行中：{{devices}}",
-    "launchedBody": "应用已安装并在设备上打开。",
-    "failed": "移动测试未完成",
-    "failedBody": "详情请查看运行日志。",
-    "expired": "移动测试已不可用",
-    "expiredBody": "此交付的代码已不在本机上。请在发布前测试。",
-    "dismissed": "已跳过此交付的移动测试。",
-    "openLog": "打开日志",
-    "startFailed": "无法启动移动测试。",
-    "onDevice": "{{device}} 上的 {{platform}}",
-    "platform": {
-      "ios": "iOS",
-      "android": "Android"
-    },
-    "openDevice": "打开 {{device}}",
-    "startedBodyMission": "正在构建并安装此会话的代码；进度和日志在“进程”中。",
-    "failedBodyMission": "解决后请让智能体再次运行。"
-  },
-  "mobileSigning": {
-    "title": "这台 Mac 尚未配置 Android 签名",
-    "body": "构建从 {{file}} 读取签名，但此工作副本中没有该文件。",
-    "bodyKeystore": "{{file}} 指向的密钥库不在这台 Mac 上。",
-    "doc": "{{file}}（第 {{line}} 行）说明了获取方式。",
-    "setUp": "配置签名",
-    "setUpDoes": "你提供密钥库及其各项值；Specrails 检查密钥库并写入 git 忽略的 {{file}}，然后重新运行测试。",
-    "temporary": "使用临时密钥签名",
-    "temporaryDoes": "使用 Specrails 在项目之外生成的调试密钥重新运行测试。应用的签名与团队的不同：Google 登录、Firebase App Check 以及按证书限制的 API 密钥可能在应用中失败。",
-    "again": "重新运行",
-    "againDoes": "适用于你已自行添加 {{file}} 的情况。",
-    "field": {
-      "keystorePath": "密钥库文件（完整路径）",
-      "keyAlias": "密钥别名",
-      "storePassword": "密钥库密码",
-      "keyPassword": "密钥密码",
-      "keyPasswordHint": "留空：与密钥库相同"
-    },
-    "browse": "浏览…",
-    "browseTitle": "选择密钥库文件",
-    "formNote": "这些值只会写入这台 Mac 上的 {{file}}。Specrails 不会保存它们，也不会发送给 AI 提供商。",
-    "save": "检查、保存并运行",
-    "cancel": "取消",
-    "restarted": "已开始新的运行。",
-    "failed": "无法完成该操作。"
-  },
   "missionPlan": {
     "button": "计划",
     "title": "工作计划",
-    "description": "智能体打算做什么，以及进行到哪里了。",
+    "description": "代理打算做什么，以及进行到哪里了。",
     "open": "工作计划：已完成 {{done}}/{{total}} 步",
     "progress": "{{done}} / {{total}}",
     "now": "当前：{{step}}",
@@ -1929,28 +747,9 @@
       "blocked": "受阻",
       "completed": "已完成"
     },
-    "delegated": {
-      "label": "已委派",
-      "other": "其他委派步骤",
-      "files_one": "{{count}} 个文件",
-      "files_other": "{{count}} 个文件",
-      "state": {
-        "queued": "排队中",
-        "preparing": "准备中",
-        "running": "运行中",
-        "verifying": "验证中",
-        "ready": "待集成",
-        "integrating": "集成中",
-        "integrated": "已集成",
-        "conflicts": "冲突",
-        "failed": "失败",
-        "budget_exhausted": "已达预算",
-        "cancelled": "已停止"
-      }
-    },
     "stepNote": {
-      "review": "它的助手已完成：智能体接下来会检查。",
-      "blocked": "受阻：需要智能体处理。"
+      "review": "它的助手已完成：代理接下来会检查。",
+      "blocked": "受阻：需要代理处理。"
     },
     "reviewCount_one": "{{count}} 个步骤待检查",
     "reviewCount_other": "{{count}} 个步骤待检查",
@@ -1968,99 +767,9 @@
       }
     }
   },
-  "missionFlows": {
-    "button": "流程",
-    "title": "应用流程",
-    "description": ".tapflow/flows/ 中的应用界面测试，由智能体维护。仅在需要时运行。",
-    "open": "应用流程：{{count}}",
-    "where": "位于仓库中（.tapflow/flows/）。在最后打开应用的设备上运行。",
-    "runAll": "全部运行",
-    "run": "运行 {{name}}",
-    "runFailed": "无法启动流程。",
-    "noDescription": "没有描述。",
-    "result": {
-      "passed": "上次通过",
-      "failed": "上次失败",
-      "skipped": "上次跳过",
-      "none": "尚未运行",
-      "invalid": "Tapflow 无法运行它"
-    }
-  },
   "runCommand": {
     "run": "在终端中运行:{{command}}",
     "started": "正在终端中运行"
-  },
-  "appLogs": {
-    "title": "应用日志",
-    "description": "{{device}} 上的 {{app}}",
-    "loading": "正在加载应用日志…",
-    "status": {
-      "live": "实时",
-      "ended": "已结束",
-      "crashed": "已崩溃"
-    },
-    "search": "搜索日志  ( / )",
-    "regex": "正则表达式",
-    "regexTitle": "使用正则表达式搜索",
-    "scope": {
-      "label": "显示哪些行",
-      "app": "你的应用",
-      "all": "全部",
-      "appTitle": "应用自身的行，以及其进程中的任何错误或严重故障",
-      "allTitle": "应用进程的所有行，包括系统框架的行"
-    },
-    "tag": "标签",
-    "allTags": "所有标签",
-    "follow": "跟随",
-    "copyShown": "复制显示的行",
-    "download": "下载完整日志",
-    "levels": {
-      "debug": "调试",
-      "info": "信息",
-      "warning": "警告",
-      "error": "错误",
-      "fault": "严重故障"
-    },
-    "levelTitle": "显示或隐藏此级别。按住 Option 点击仅显示此级别。",
-    "clearFilters": "清除筛选",
-    "invalidRegex": "该正则表达式无效：{{error}}",
-    "loadFailed": "无法加载日志。",
-    "retry": "重试",
-    "truncated": "此会话超出大小上限，最早的行已被丢弃。",
-    "loadOlder": "加载更早的行",
-    "loadingOlder": "正在加载更早的行…",
-    "missing": "此日志已不可用（日志保留 7 天）。",
-    "newLines_one": "{{count}} 行新内容",
-    "newLines_other": "{{count}} 行新内容",
-    "showing": "{{matched}} 行匹配中显示 {{shown}} 行",
-    "hidden_one": "{{count}} 行被筛选隐藏",
-    "hidden_other": "{{count}} 行被筛选隐藏",
-    "noMatches": "没有行符合这些筛选条件。",
-    "waiting": "正在等待应用的第一行日志…",
-    "empty": "此会话没有记录任何行。",
-    "iosHint": "iOS：print() 不会进入系统日志。请使用 Logger、os_log 或 NSLog 以在此查看。",
-    "androidHint": "Android：应用进程的 logcat，包括 System.out。",
-    "thread": "线程",
-    "system": "系统",
-    "copyLine": "复制",
-    "onlyTag": "仅此标签",
-    "context": "查看上下文",
-    "crash": {
-      "title": "应用已崩溃",
-      "stack_one": "调用栈（{{count}} 帧）",
-      "stack_other": "调用栈（{{count}} 帧）",
-      "more_one": "还有 {{count}} 帧",
-      "more_other": "还有 {{count}} 帧",
-      "jump": "转到崩溃",
-      "copy": "复制崩溃信息"
-    },
-    "open": "应用日志",
-    "openOn": "{{device}} 的日志",
-    "crashedOn": "在 {{device}} 上崩溃",
-    "crashedBody": "应用已安装并打开，随后崩溃：它的日志显示了崩溃和调用栈。",
-    "captureConsole": "捕获 print()",
-    "consoleCaptured": "正在捕获 print() 和 stderr：已将应用重新启动并把控制台输出到这里。",
-    "captureFailed": "无法带控制台重新启动应用。"
   },
   "appTests": {
     "title": "应用测试",
@@ -2083,9 +792,6 @@
     "didNotRun": "未运行",
     "moreFailures_one": "输出中还有 {{count}} 个失败",
     "moreFailures_other": "输出中还有 {{count}} 个失败",
-    "rerun": "重新运行",
-    "run": "运行测试",
-    "runFailed": "无法启动测试。",
     "clean": "没有问题",
     "errorsCount_one": "{{count}} 个错误",
     "errorsCount_other": "{{count}} 个错误",
@@ -2099,164 +805,13 @@
     "lintFailed_one": "应用检查：{{count}} 个 lint 错误",
     "lintFailed_other": "应用检查：{{count}} 个 lint 错误"
   },
-  "liveReload": {
-    "failed": "无法应用更改。",
-    "mode": {
-      "fast-refresh": "Fast Refresh",
-      "hot-reload": "热重载",
-      "rebuild": "重新构建并启动"
-    },
-    "connecting": "正在连接应用…",
-    "applying": "正在应用…",
-    "unavailable": "不可用",
-    "onSave": "保存的文件会自动应用",
-    "onRequest": "增量构建，同一设备",
-    "apply": "应用更改",
-    "rebuild": "重新构建",
-    "restart": "热重启",
-    "restartHint": "重启应用的 Dart 代码（重置状态）：用于热重载无法生效的更改",
-    "lastSaved": "保存时：{{summary}}（{{duration}}）",
-    "lastApplied": "已应用：{{summary}}（{{duration}}）",
-    "lastFailed": "未应用：{{summary}}"
-  },
-  "deviceControls": {
-    "button": "设备控制",
-    "title": "设备控制",
-    "description": "应用在 {{device}} 上看到的：位置、链接、推送、权限、外观、生物识别和网络。",
-    "loading": "正在加载设备…",
-    "noDevice": "此运行没有在设备上运行的应用。",
-    "device": "设备",
-    "failed": "设备未接受。",
-    "location": "位置",
-    "latitude": "纬度",
-    "longitude": "经度",
-    "setLocation": "设置",
-    "drive": "模拟行程",
-    "clearLocation": "清除",
-    "link": "深层链接",
-    "linkPlaceholder": "myapp://path 或 https://…",
-    "open": "打开",
-    "push": "推送通知",
-    "pushTitle": "标题",
-    "pushBody": "消息",
-    "send": "发送",
-    "permissions": "权限",
-    "permission": "权限",
-    "grant": "授予",
-    "revoke": "拒绝",
-    "reset": "重新询问",
-    "appearance": "外观",
-    "light": "浅色",
-    "dark": "深色",
-    "biometrics": "面容 ID / 指纹",
-    "network": "网络",
-    "offline": "离线",
-    "online": "在线",
-    "biometric": {
-      "match": "识别成功",
-      "no_match": "识别失败",
-      "enroll": "录入",
-      "unenroll": "取消录入"
-    },
-    "services": {
-      "location": "位置（使用期间）",
-      "location-always": "位置（始终）",
-      "camera": "相机",
-      "microphone": "麦克风",
-      "photos": "照片",
-      "contacts": "通讯录",
-      "calendar": "日历",
-      "reminders": "提醒事项",
-      "motion": "运动与健身",
-      "notifications": "通知"
-    },
-    "places": {
-      "madrid": "马德里",
-      "london": "伦敦",
-      "newYork": "纽约",
-      "sanFrancisco": "旧金山",
-      "tokyo": "东京"
-    },
-    "hint": "每个操作也会作为一行写入应用日志。",
-    "notDeclared": "应用未声明：{{permissions}}。",
-    "done": {
-      "location": "位置已设为 {{latitude}}, {{longitude}}。",
-      "location_route": "正在模拟行程（约 2 公里，时速 50 公里）。",
-      "location_clear": "已清除模拟位置。",
-      "open_url": "已打开 {{url}}。",
-      "push": "已发送推送。",
-      "permission_grant": "{{service}}：已授予。",
-      "permission_revoke": "{{service}}：已拒绝。",
-      "permission_reset": "{{service}}：应用会再次询问。",
-      "appearance": "外观：{{mode}}。",
-      "biometric": "生物识别：{{result}}。",
-      "offline": "设备已离线（飞行模式）。",
-      "online": "设备已联网。"
-    },
-    "unsupported": {
-      "ios_permission": "iOS 模拟器无法从应用外部设置此权限：由应用请求，并在设备上作答。",
-      "ios_network": "iOS 模拟器共享 Mac 的网络。请在设备窗口中使用“Take device offline”。",
-      "android_location_clear": "Android 模拟器会保留最后的位置：请改为设置另一个位置。",
-      "android_push": "Android 推送来自 Firebase Cloud Messaging：请在 Firebase 控制台向应用的 FCM 令牌发送测试消息。",
-      "android_permission": "Android 没有此权限。",
-      "android_biometric_enroll": "请先在模拟器的设置 › 安全中录入一次指纹（通过模拟器的 Fingerprint 控件触摸传感器）；之后“识别成功”和“识别失败”即可使用。"
-    }
-  },
-  "appDebug": {
-    "button": "调试",
-    "title": "调试应用",
-    "description": "应用自身运行时的 CPU 和内存，以及它的网络请求。",
-    "view": "视图",
-    "perf": "性能",
-    "network": "网络",
-    "networkCount": "网络（{{count}}）",
-    "cpu": "CPU",
-    "memory": "内存",
-    "cpuDetail": "平均 {{average}} · 峰值 {{peak}}",
-    "memoryDetail": "峰值 {{peak}}",
-    "cpuChart": "CPU（单核百分比）",
-    "memoryChart": "内存",
-    "growing": "内存持续增长（每分钟约 {{amount}}）：如果界面处于空闲，请排查泄漏。",
-    "restarts_one": "此时间段内应用重启了 {{count}} 次。",
-    "restarts_other": "此时间段内应用重启了 {{count}} 次。",
-    "perfHint": "每 2 秒对应用进程采样。内存在 iOS 上为 footprint（Xcode 显示的值），在 Android 上为 PSS（Android Studio 显示的值）。",
-    "measuring": "正在测量… 首批样本几秒后到达。",
-    "noRequests": "还没有请求。",
-    "unknownUrl": "（未知 URL）",
-    "reused": "复用的连接",
-    "cached": "缓存",
-    "failed": "失败",
-    "failedOnly": "仅失败",
-    "unavailable": "此运行不可用。",
-    "unsupported": {
-      "android_network": "Android 应用不会把请求写入日志。请使用 Android Studio 的 Network Inspector，或在应用中记录（OkHttp 日志拦截器）后在应用日志中查看。"
-    },
-    "loading": "正在读取应用…"
-  },
-  "mobileInstallConflict": {
-    "title": "{{device}} 上的一个应用阻止了安装",
-    "bodyPermission": "{{package}} 已在设备上，并拥有此应用声明的权限 {{permission}}。Android 只允许一个应用声明该权限。",
-    "bodySignature": "{{package}} 已在设备上，且使用另一个密钥签名。Android 不会用签名不同的应用替换它。",
-    "uninstall": "卸载 {{package}} 并重新运行",
-    "uninstallDoes": "从 {{device}} 移除 {{package}}：它在该设备上的数据将丢失。然后测试会重新运行。",
-    "restarted": "测试正在重新运行。",
-    "failed": "无法重新开始测试。"
-  },
-  "mobileLockedDevice": {
-    "title": "{{device}} 已锁定",
-    "body": "应用已安装，但 {{device}} 设有屏幕锁（PIN、图案或密码），启动后还没有人输入过，在此之前 Android 不会启动任何应用。请打开设备并解锁，然后重新运行。",
-    "open": "打开 {{device}}",
-    "again": "重新运行",
-    "restarted": "测试正在重新运行。",
-    "failed": "无法重新开始测试。"
-  },
   "workspacePlan": {
     "heading": "此项工作的工作区",
     "checking": "正在检查这台电脑上已有的内容…",
     "unreadable": "无法读取此工作区计划。",
     "newProject": "新项目",
     "extendProject": "添加到项目“{{project}}”",
-    "forSpec": "用于规格 #{{id}}",
+    "forSpec": "用于 Spec #{{id}}",
     "repositories": "仓库",
     "destination": "{{name}} 的克隆目标",
     "action": {
@@ -2299,7 +854,7 @@
     "replyCreated": "工作区就绪：已用 {{repositories}} 创建项目“{{project}}”(projectId {{projectId}})。任务已固定到该项目；请继续。",
     "replyExtended": "工作区就绪：已添加到项目“{{project}}”(projectId {{projectId}})：{{repositories}}。请继续。",
     "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
-    "replySpec": "已添加到规格 #{{id}}。",
+    "replySpec": "已添加到 Spec #{{id}}。",
     "creating": "正在创建仓库…",
     "newRepository": "新仓库"
   },
@@ -2342,8 +897,6 @@
     "label": "你离开后的新消息"
   },
   "costDetails": {
-    "show": "详情",
-    "hide": "隐藏详情",
     "own": "代理自身的回合",
     "subagents": "子代理",
     "estimatedHint": "≈ 估算分摊：提供商将代理与其子代理合并计费；每个子代理的份额按其使用的 token 估算。两者合计等于计费成本。",
@@ -2368,26 +921,10 @@
     "replyTimeValue": "中位数 {{median}} · p90 {{p90}}",
     "subagentShare": "代理成本中的 {{usd}}"
   },
-  "helpers": {
-    "chip": "助手",
-    "open": "查看助手的模型",
-    "title": "助手",
-    "description": "此任务委派给的代理。其中一些使用的模型与你选择的不同。",
-    "role": {
-      "builder": "构建者",
-      "verifier": "验证者",
-      "runner": "执行者",
-      "scribe": "记录者"
-    },
-    "sameAsMission": "与任务相同",
-    "defaultModel": "默认模型",
-    "useMissionModel": "所有工作都使用任务的模型",
-    "saveFailed": "无法更改助手"
-  },
   "steerSend": {
-    "placeholder": "补充智能体正在做的事——它会在下一步读到",
+    "placeholder": "补充代理正在做的事——它会在下一步读到",
     "send": "发送",
-    "sendHint": "智能体会在下一步读到你的消息，不会停下手头的工作"
+    "sendHint": "代理会在下一步读到你的消息，不会停下手头的工作"
   },
   "missionHealth": {
     "healed": {
@@ -2397,9 +934,9 @@
       "delivered-queue": "已送达等待中的消息"
     },
     "healedWhy": {
-      "released-input": "智能体正忙于后台工作，还没有接收你的消息，因此 Specrails 已将其发送。",
-      "settled-turn": "智能体其实已经完成，但任务仍显示为工作中。",
-      "released-stranded": "智能体会话保留了你的消息却没有开始处理。如果仍然需要，请重新发送。",
+      "released-input": "代理正忙于后台工作，还没有接收你的消息，因此 Specrails 已将其发送。",
+      "settled-turn": "代理其实已经完成，但任务仍显示为工作中。",
+      "released-stranded": "代理会话保留了你的消息却没有开始处理。如果仍然需要，请重新发送。",
       "delivered-queue": "没有任何任务在运行，却有消息在等待，因此 Specrails 已将其送达。"
     },
     "continued": "已自动继续（今天第 {{attempt}} 次，共 {{max}} 次）",
@@ -2419,8 +956,8 @@
       "cancelled": "已停止等待网络",
       "stopped": "在等待网络时已停止",
       "why": {
-        "resumed": "提供方恢复可达，任务从断开处继续，并先检查已完成的工作。期间发送的消息随后送达。",
-        "expired": "整个等待期间提供方都无法访问。网络恢复后请在卡片上重试。",
+        "resumed": "提供商恢复可达，任务从断开处继续，并先检查已完成的工作。期间发送的消息随后送达。",
+        "expired": "整个等待期间提供商都无法访问。网络恢复后请在卡片上重试。",
         "cancelled": "等待已取消；保留的消息已发送。"
       }
     }
@@ -2445,15 +982,8 @@
   "autonomy": {
     "menu": "高级…",
     "title": "高级",
-    "autoContinue": "达到上限后继续",
-    "autoContinueHint": "当会话达到上限而计划仍有未完成步骤时，任务会自动继续。",
-    "onlyAutonomous": "在任务以“自主”权限级别运行时生效。",
-    "perDay": "每天自动继续次数",
-    "hours": "后台小时数",
-    "used_one": "过去 24 小时已用 {{count}} 次，共 {{max}} 次",
-    "used_other": "过去 24 小时已用 {{count}} 次，共 {{max}} 次",
     "planNudge": "保持计划为最新",
-    "planNudgeHint": "当计划与进行中的工作不再一致时，Specrails 会在下一步提醒智能体。适用于所有任务。",
+    "planNudgeHint": "当计划与进行中的工作不再一致时，Specrails 会在下一步提醒代理。适用于所有任务。",
     "planStaleMinutes": "计划多久未更新视为过时（分钟）",
     "reset": "恢复默认值",
     "loadFailed": "无法加载任务设置",
@@ -2481,8 +1011,8 @@
     "error": "错误",
     "noOutput": "无输出",
     "waitingOutput": "正在等待结果…",
-    "noOutputReported": "该提供方没有报告这次调用的结果。",
-    "inputClipped": "此处较长的值已缩短;智能体收到的是完整内容。",
+    "noOutputReported": "该提供商没有报告这次调用的结果。",
+    "inputClipped": "此处较长的值已缩短;代理收到的是完整内容。",
     "earlier_one": "更早的 {{count}} 次工具调用",
     "earlier_other": "更早的 {{count}} 次工具调用",
     "summary": {
@@ -2519,11 +1049,11 @@
     "model": {
       "description": "切换任务的模型(不带名称:打开选择器)",
       "group": "模型",
-      "unknown": "该提供方没有名为“{{model}}”的模型。",
+      "unknown": "该提供商没有名为“{{model}}”的模型。",
       "done": "模型:{{model}}"
     },
     "effort": {
-      "description": "设置智能体的思考强度(不带级别:打开选择器)",
+      "description": "设置代理的思考强度(不带级别:打开选择器)",
       "group": "思考强度",
       "unknown": "“{{effort}}”不是这里可用的级别。可用级别:{{levels}}。",
       "done": "思考强度:{{effort}}",
@@ -2564,8 +1094,8 @@
       "commands": "命令",
       "keys": "按键",
       "mentions": "提及",
-      "mentionsBody": "@ 一个文件、spec、运行或项目(@spec:、@run:、@file: 可缩小范围;按顺序输入字母即可匹配,例如 @agcomp)。# 按 ID 引用 spec 或运行。",
-      "passthrough": "其他以 / 开头的文本会按原样发送给智能体。"
+      "mentionsBody": "@ 一个文件、spec 或项目(@spec:、@file: 可缩小范围;按顺序输入字母即可匹配,例如 @agcomp)。# 按编号引用 spec。",
+      "passthrough": "其他以 / 开头的文本会按原样发送给代理。"
     }
   },
   "keys": {
@@ -2575,9 +1105,13 @@
     "interrupt": "中断正在运行的回合(短时间内可撤销;再按 Esc:立即)",
     "editQueued": "编辑最后一条排队消息(否则:之前的消息)",
     "focusComposer": "聚焦输入框(再按:命令面板)",
-    "cycleTier": "切换自主级别",
     "pickReply": "选择建议回复",
     "interrupting": "正在中断回合…",
     "interruptingHint": "再按 Esc 立即停止。"
+  },
+  "automaticTurn": {
+    "generic": "自动轮次",
+    "network": "自动轮次 · 断线后继续",
+    "rail": "自动轮次 · Rail 的监督者"
   }
 }

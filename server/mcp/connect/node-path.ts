@@ -18,7 +18,7 @@ import path from 'path'
  *   4. the versioned execPath, with a warning.
  */
 
-export type NodeSource = 'bundled' | 'exec_path' | 'stable_link' | 'versioned'
+type NodeSource = 'bundled' | 'exec_path' | 'stable_link' | 'versioned'
 
 export interface StableNode {
   command: string

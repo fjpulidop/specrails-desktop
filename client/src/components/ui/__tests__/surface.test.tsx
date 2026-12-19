@@ -82,7 +82,7 @@ describe('Surface: web fallback', () => {
     localStorage.setItem(NATIVE_SURFACES_PREF_KEY, 'off')
     expect(nativeSurfaceEnabled('app-settings')).toBe(false)
     localStorage.clear()
-    window.history.replaceState(null, '', '/?surfaceWindow=job-detail&requestId=r1&jobId=j1')
+    window.history.replaceState(null, '', '/?surfaceWindow=project-settings&requestId=r1&projectId=p1')
     expect(nativeSurfaceEnabled('app-settings')).toBe(false)
   })
 
@@ -335,14 +335,15 @@ describe('native surface transport', () => {
   it('parses the surface window route', () => {
     expect(surfaceWindowRoute('?loopsWindow=1')).toBeNull()
     expect(surfaceWindowRoute('?surfaceWindow=evil')).toBeNull()
-    expect(surfaceWindowRoute('?surfaceWindow=job-detail&requestId=r1&jobId=j1&projectId=p1')).toEqual({ id: 'job-detail', requestId: 'r1', params: { jobId: 'j1', projectId: 'p1' } })
+    expect(surfaceWindowRoute('?surfaceWindow=job-detail&requestId=r1&jobId=j1')).toBeNull()
+    expect(surfaceWindowRoute('?surfaceWindow=project-settings&requestId=r1&section=rules&projectId=p1')).toEqual({ id: 'project-settings', requestId: 'r1', params: { section: 'rules', projectId: 'p1' } })
   })
 
   it('round-trips geometry and ignores corrupt values', () => {
-    saveSurfaceGeometry('job-detail', { width: 900, height: 700 })
-    expect(loadSurfaceGeometry('job-detail')).toEqual({ width: 900, height: 700 })
-    localStorage.setItem('specrails.surface.job-detail.geometry', '{bad')
-    expect(loadSurfaceGeometry('job-detail')).toBeNull()
+    saveSurfaceGeometry('project-settings', { width: 900, height: 700 })
+    expect(loadSurfaceGeometry('project-settings')).toEqual({ width: 900, height: 700 })
+    localStorage.setItem('specrails.surface.project-settings.geometry', '{bad')
+    expect(loadSurfaceGeometry('project-settings')).toBeNull()
   })
 
   it('remembers only the size: a stored position (older builds) is ignored, so a new window centers on its opener', async () => {

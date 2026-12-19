@@ -117,6 +117,15 @@ describe('an Intent in the panel', () => {
     expect(notifyError.mock.calls[1]![0]).toBe('Specrails itself failed. Nothing you did caused it.')
     expect(notifyError.mock.calls[1]![1]).toMatchObject({ detail: 'The Intent could not be read.' })
   })
+
+  it('says why a save was refused when the fresh reader left marks, without dumping them (the card shows them)', async () => {
+    await panel(standingOf(intent({ criteria: [{ id: 'C1', text: 'x', kind: 'checkable', accepted: true, proposedBy: 'person' }] })), (call) => call.path.endsWith('/record/save')
+      ? { status: 409, body: { error: 'not-sufficient', detail: 'The reader left marks that are neither resolved nor dismissed.', details: ['M1: one', 'M2: two'] } } : undefined)
+    fireEvent.click(screen.getByTestId('spec-intent-save'))
+    await waitFor(() => expect(notifyError).toHaveBeenCalledTimes(1))
+    expect(notifyError.mock.calls[0]![0]).toBe('Not saved: the fresh reader left 2 marks. Use their suggestions, mark them as fine, or change the Intent.')
+    expect(notifyError.mock.calls[0]![1]).not.toHaveProperty('detail')
+  })
 })
 
 describe('a saved Spec in the panel', () => {

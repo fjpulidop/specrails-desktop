@@ -26,7 +26,6 @@ function memberOf(env: BuildEnv, record: SpecRecord): ChainMember {
 export function chainRecords(env: BuildEnv, chain: Pick<SpecChain, 'specs'>): Array<{ record: SpecRecord; member: ChainMember }> {
   return chain.specs.flatMap(id => { const record = recordOf(env, id); return record ? [{ record, member: memberOf(env, record) }] : [] })
 }
-export function chainMembers(env: BuildEnv, chain: Pick<SpecChain, 'specs'>): ChainMember[] { return chainRecords(env, chain).map(item => item.member) }
 
 export function loadChain(env: BuildEnv, id: string): SpecChain {
   const chain = readSpecChain(env.projectHome, id)
@@ -34,7 +33,7 @@ export function loadChain(env: BuildEnv, id: string): SpecChain {
   return chain
 }
 
-export interface ChainMemberView {
+interface ChainMemberView {
   id: number
   title: string
   state: SpecRecord['state']

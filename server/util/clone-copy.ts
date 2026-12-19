@@ -19,9 +19,9 @@ import * as fs from 'fs'
 export const CLONE_MIN_FILE_BYTES = 1024 * 1024
 const CLONE_TIMEOUT_MS = 60_000
 
-export type CloneCopyOutcome = 'cloned' | 'copied'
+type CloneCopyOutcome = 'cloned' | 'copied'
 
-export interface CloneCopyOptions {
+interface CloneCopyOptions {
   /** Follow symlinks inside a copied directory (like `cpSync({ dereference })`). */
   dereference?: boolean
   /** Test seam: platform override. */

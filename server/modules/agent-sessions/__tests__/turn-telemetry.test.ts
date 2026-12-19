@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CONTEXT_DELEGATE_PERCENT, buildTurnTelemetryLine, formatElapsed } from '../domain/turn-telemetry'
+import { CONTEXT_DELEGATE_PERCENT, buildTurnTelemetryLine } from '../domain/turn-telemetry'
 
 describe('turn telemetry line', () => {
   const now = '2026-12-12T10:30:00.000Z'
@@ -40,13 +40,6 @@ describe('turn telemetry line', () => {
     // The shown share is rounded down to 5%, never across the threshold.
     expect(buildTurnTelemetryLine({ now, contextPercent: 49.4 })).toBe('Telemetry: context 45%')
     expect(buildTurnTelemetryLine({ now, contextTokens: 1_500_000, contextWindowTokens: 2_000_000 })).toBe('Telemetry: context 75% of 2M over half: delegate')
-  })
-
-  it('formats elapsed time like a person reads it', () => {
-    expect(formatElapsed(45_000)).toBe('45s')
-    expect(formatElapsed(724_000)).toBe('12m 4s')
-    expect(formatElapsed(3 * 3_600_000 + 2 * 60_000)).toBe('3h 2m')
-    expect(formatElapsed(-5)).toBe('0s')
   })
 
   it('ignores invalid timestamps and negative costs', () => {

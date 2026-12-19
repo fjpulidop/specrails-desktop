@@ -47,7 +47,7 @@ describe('WebhookManager', () => {
         projectId: null,
         url: 'http://127.0.0.1:9000/hook',
         secret: 'shh',
-        events: ['job.completed'],
+        events: ['spec.delivered'],
       })
 
       manager.deliverTest(webhook)
@@ -67,7 +67,7 @@ describe('WebhookManager', () => {
         projectId: null,
         url: 'https://example.com/hook',
         secret: '',
-        events: ['job.completed'],
+        events: ['spec.delivered'],
       })
 
       manager.deliverTest(webhook)
@@ -78,7 +78,7 @@ describe('WebhookManager', () => {
       expect(url).toBe('https://example.com/hook')
       expect(opts.method).toBe('POST')
       const body = JSON.parse(opts.body as string)
-      expect(body.event).toBe('job.completed')
+      expect(body.event).toBe('spec.delivered')
       expect(body.data.test).toBe(true)
       expect(body.data.message).toContain('test ping')
     })
@@ -90,7 +90,7 @@ describe('WebhookManager', () => {
         projectId: null,
         url: 'https://example.com/hook',
         secret: 'my-secret',
-        events: ['job.completed'],
+        events: ['spec.delivered'],
       })
 
       manager.deliverTest(webhook)
@@ -108,7 +108,7 @@ describe('WebhookManager', () => {
         projectId: null,
         url: 'https://example.com/hook',
         secret: '',
-        events: ['job.completed'],
+        events: ['spec.delivered'],
       })
 
       manager.deliverTest(webhook)
@@ -124,7 +124,7 @@ describe('WebhookManager', () => {
         id: 'wh-4',
         projectId: null,
         url: 'https://example.com/hook',
-        events: ['job.completed'],
+        events: ['spec.delivered'],
       })
 
       manager.deliverTest(webhook)
@@ -141,7 +141,7 @@ describe('WebhookManager', () => {
         id: 'wh-5',
         projectId: 'proj-123',
         url: 'https://example.com/hook',
-        events: ['job.completed'],
+        events: ['spec.delivered'],
       })
 
       manager.deliverTest(webhook)
@@ -157,7 +157,7 @@ describe('WebhookManager', () => {
         id: 'wh-6',
         projectId: null,
         url: 'https://example.com/hook',
-        events: ['job.completed'],
+        events: ['spec.delivered'],
       })
 
       manager.deliverTest(webhook)
@@ -178,17 +178,30 @@ describe('WebhookManager', () => {
         id: 'wh-1',
         projectId: null,
         url: 'https://example.com/hook',
-        events: ['job.completed'],
+        events: ['spec.delivered'],
       })
 
-      manager.deliver('proj-1', 'job.completed', { jobId: 'j1' })
+      manager.deliver('proj-1', 'spec.delivered', { specId: 1 })
       await flushAsync()
 
       expect(fetchMock).toHaveBeenCalledOnce()
       const body = JSON.parse((fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string)
-      expect(body.event).toBe('job.completed')
+      expect(body.event).toBe('spec.delivered')
       expect(body.projectId).toBe('proj-1')
-      expect(body.data.jobId).toBe('j1')
+      expect(body.data.specId).toBe(1)
+    })
+
+    it('reads the event names a webhook saved by an earlier version as the ones that took their place', async () => {
+      fetchMock.mockResolvedValue({ ok: true })
+      // Saved through the database as an earlier version left it: the API no longer takes these names.
+      desktopDb.prepare('INSERT INTO webhooks (id, project_id, url, secret, events) VALUES (?, ?, ?, ?, ?)')
+        .run('wh-old', null, 'https://example.com/hook', '', JSON.stringify(['job.completed', 'job.failed']))
+      manager.deliver('proj-1', 'spec.delivered', {})
+      manager.deliver('proj-1', 'spec.stopped', {})
+      manager.deliver('proj-1', 'spec.closed', {})
+      await flushAsync()
+      const events = fetchMock.mock.calls.map((call) => JSON.parse((call as [string, RequestInit])[1].body as string).event)
+      expect(events).toEqual(['spec.delivered', 'spec.stopped'])
     })
 
     it('does not send to webhooks not matching the event', async () => {
@@ -197,10 +210,10 @@ describe('WebhookManager', () => {
         id: 'wh-1',
         projectId: null,
         url: 'https://example.com/hook',
-        events: ['job.failed'],
+        events: ['spec.stopped'],
       })
 
-      manager.deliver('proj-1', 'job.completed', {})
+      manager.deliver('proj-1', 'spec.delivered', {})
       await flushAsync()
 
       expect(fetchMock).not.toHaveBeenCalled()
@@ -212,10 +225,10 @@ describe('WebhookManager', () => {
         id: 'wh-global',
         projectId: null,
         url: 'https://example.com/global',
-        events: ['job.completed'],
+        events: ['spec.delivered'],
       })
 
-      manager.deliver('any-project', 'job.completed', {})
+      manager.deliver('any-project', 'spec.delivered', {})
       await flushAsync()
 
       expect(fetchMock).toHaveBeenCalledOnce()
@@ -228,7 +241,7 @@ describe('WebhookManager', () => {
         `INSERT INTO webhooks (id, project_id, url, secret, events, enabled) VALUES (?, NULL, ?, '', ?, 1)`
       ).run('wh-bad', 'https://example.com/hook', 'not-valid-json')
 
-      expect(() => manager.deliver('proj-1', 'job.completed', {})).not.toThrow()
+      expect(() => manager.deliver('proj-1', 'spec.delivered', {})).not.toThrow()
       await flushAsync()
       // Malformed events are treated as non-matching
       expect(fetchMock).not.toHaveBeenCalled()
@@ -241,11 +254,11 @@ describe('WebhookManager', () => {
           id: `wh-${i}`,
           projectId: null,
           url: `https://example.com/hook${i}`,
-          events: ['job.completed'],
+          events: ['spec.delivered'],
         })
       }
 
-      manager.deliver('proj-1', 'job.completed', {})
+      manager.deliver('proj-1', 'spec.delivered', {})
       await flushAsync()
 
       expect(fetchMock).toHaveBeenCalledTimes(3)
@@ -257,10 +270,10 @@ describe('WebhookManager', () => {
         id: 'wh-1',
         projectId: null,
         url: 'https://example.com/hook',
-        events: ['job.completed'],
+        events: ['spec.delivered'],
       })
 
-      manager.deliver('proj-1', 'job.completed', {})
+      manager.deliver('proj-1', 'spec.delivered', {})
       await flushAsync()
 
       const body = JSON.parse((fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string)
@@ -279,10 +292,10 @@ describe('WebhookManager', () => {
         id: 'wh-1',
         projectId: null,
         url: 'https://example.com/hook',
-        events: ['job.completed'],
+        events: ['spec.delivered'],
       })
 
-      manager.deliver('proj-1', 'job.completed', {})
+      manager.deliver('proj-1', 'spec.delivered', {})
       await vi.runAllTimersAsync()
 
       expect(fetchMock).toHaveBeenCalledTimes(3)
@@ -296,10 +309,10 @@ describe('WebhookManager', () => {
         id: 'wh-1',
         projectId: null,
         url: 'https://example.com/hook',
-        events: ['job.completed'],
+        events: ['spec.delivered'],
       })
 
-      manager.deliver('proj-1', 'job.completed', {})
+      manager.deliver('proj-1', 'spec.delivered', {})
       await vi.runAllTimersAsync()
 
       expect(fetchMock).toHaveBeenCalledTimes(3)
@@ -312,10 +325,10 @@ describe('WebhookManager', () => {
         id: 'wh-1',
         projectId: null,
         url: 'https://example.com/hook',
-        events: ['job.completed'],
+        events: ['spec.delivered'],
       })
 
-      manager.deliver('proj-1', 'job.completed', {})
+      manager.deliver('proj-1', 'spec.delivered', {})
       await flushAsync()
 
       expect(fetchMock).toHaveBeenCalledTimes(1)

@@ -21,7 +21,7 @@ import { chainOf, chainRecords } from './chain-service'
 import type { SharedDelivery } from './deliver-service'
 import { resetRailState } from './rail-supervisor'
 import { readSpecWorkspace, writeSpecWorkspace, type SpecWorkspace } from './spec-workspace'
-import { measureBaselineInBackground, startBuild, type BuildStartDeps } from './start-build'
+import { measureBaselineInBackground, mountAgain, startBuild, type BuildStartDeps } from './start-build'
 
 type Checkout = SpecWorkspace['repositories'][number]
 
@@ -39,10 +39,10 @@ export interface ChainStartDeps extends BuildStartDeps {
   openConversation: (record: SpecRecord, engine: ChainEngine | undefined) => string | Promise<string>
 }
 
-/** The checkout the chain works in so far: the one of the last Spec of it that was started before `specId`. */
-function sharedWorkspace(env: BuildEnv, chain: SpecChain, specId: number): SpecWorkspace | undefined {
+/** The checkout the chain works in so far: the one of the last Spec of it that was started before `specId`, and that Spec. */
+function sharedWorkspace(env: BuildEnv, chain: SpecChain, specId: number): { owner: number; workspace: SpecWorkspace } | undefined {
   const before = chain.specs.slice(0, Math.max(0, chain.specs.indexOf(specId)))
-  for (const id of before.reverse()) { const workspace = readSpecWorkspace(env.projectHome, id); if (workspace) return workspace }
+  for (const id of before.reverse()) { const workspace = readSpecWorkspace(env.projectHome, id); if (workspace) return { owner: id, workspace } }
   return undefined
 }
 
@@ -56,8 +56,10 @@ export async function startChainMember(env: BuildEnv, chain: SpecChain, record: 
   const setAside: string[] = []
   let options: { branch?: string } = {}
   if (!readSpecWorkspace(env.projectHome, record.id)) {
-    const shared = sharedWorkspace(env, chain, record.id)
-    if (shared) {
+    const found = sharedWorkspace(env, chain, record.id)
+    if (found) {
+      // Taken off the disk once every Spec of an earlier run of the chain was over: mounted again where it was.
+      const shared = await mountAgain(env, found.owner, found.workspace, deps)
       const repositories: Checkout[] = []
       for (const repository of shared.repositories) {
         const moved = await deps.setAside(repository, `before-${record.id}`)

@@ -56,7 +56,7 @@ describe('AgentModeSurface', () => {
     __clearComposerDrafts()
     render(<AgentModeSurface />)
     const starters = screen.getByTestId('agent-empty-starters')
-    expect(starters).toHaveTextContent('⇧⇥ changes what the agent may do')
+    expect(starters).toHaveTextContent('↑ recalls your last prompt')
     fireEvent.click(screen.getByRole('button', { name: /Reference a spec/ }))
     expect(composerDrafts.get(NEW_MISSION_DRAFT_KEY)).toBe('@')
     fireEvent.click(screen.getByRole('button', { name: /Run an action/ }))

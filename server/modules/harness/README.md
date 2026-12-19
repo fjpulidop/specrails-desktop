@@ -56,6 +56,28 @@ and not the agent's, and the tools the agent calls to reach them.
 - [runtime/running-jobs.ts](runtime/running-jobs.ts): work that takes minutes behind a
   call that must answer soon. The call starts or joins the work and waits a bounded
   time: it gets the result, or is told it is still running and asks again.
+- [runtime/harness-failure.ts](runtime/harness-failure.ts): `HarnessFailure`, Specrails
+  itself failing. Never presented as a refusal of the work.
+- [domain/instructions.ts](domain/instructions.ts): what the agent is told while it
+  builds (`BUILD_INSTRUCTIONS`, `modeInstructions`, `specBriefing`). Short and the same
+  for every provider; the guarantees are in the tools and the supervisor, not here.
+- [runtime/build-turns.ts](runtime/build-turns.ts): how a conversation's turns run once
+  its Spec is being built: in a session of their own, with the Spec's checkout as
+  directory and permission to write in it.
+- [runtime/rail-ports.ts](runtime/rail-ports.ts): the supervisor's ports in the running
+  app (`createRailPorts`) and its timer (`startRailSupervisor`).
+- [runtime/rail-view.ts](runtime/rail-view.ts): the rails as the person sees them, one
+  row per Spec built alone. Read-only.
+- [runtime/plan-service.ts](runtime/plan-service.ts): a plan, several Intents defined in
+  one conversation and held together by a chain the conversation owns.
+- [runtime/chain-service.ts](runtime/chain-service.ts) and
+  [runtime/chain-build.ts](runtime/chain-build.ts): chains of Specs. The first is the
+  person's side (view, put together, launch, hold, dissolve); the second starts each
+  Spec when the one before it has finished, on the branch the chain shares, ending in
+  one pull request. A Spec that stopped holds the ones behind it.
+- [runtime/checkout-release.ts](runtime/checkout-release.ts): a day after a Spec is
+  over, its checkouts are taken off the disk unless another Spec still needs them.
+  Uncommitted work goes to a branch of its own first, so nothing is lost.
 - [runtime/core-verification.ts](runtime/core-verification.ts): runs a verification in
   Core as a process of its own (`specrails-core runtime verify --stdin`). Core
   classifies every command: passed, new, preexisting, flaky, environment, not-run.
@@ -70,6 +92,8 @@ and not the agent's, and the tools the agent calls to reach them.
 The Spec itself is in [`../specs/`](../specs/) (`domain/spec-record.ts`).
 
 Routes: [`project-router-tickets-build.ts`](../../project-router-tickets-build.ts)
-(`/tickets/:id/build/*`). Starting a build is the person's; the rest is what the
-agent asks for, and is recorded as the agent's. The agent's actions are in
+(`/tickets/:id/build/*`, `/spec-rails`). Starting a build is the person's; the rest is
+what the agent asks for, and is recorded as the agent's. Chains:
+[`project-router-spec-chains.ts`](../../project-router-spec-chains.ts)
+(`/spec-chains/*`). The agent's actions are in
 [`server/mcp/v2/tools/mission-spec.ts`](../../mcp/v2/tools/mission-spec.ts).

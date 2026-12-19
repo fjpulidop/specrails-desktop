@@ -9,7 +9,7 @@ import { CODE_KEY, proveReconnect, verifiedPairCheck } from './mobile-pair-code'
 // answer SDP. The protocol on top of the channel is handled by DataChannelPeer
 // (unit-tested); this file is the thin, runtime-only wiring around werift.
 
-export interface MobileWebrtcGatewayDeps {
+interface MobileWebrtcGatewayDeps {
   /** Creates (or, with a known token, re-uses) the device. `requireExistingToken`
    *  is forwarded for the reconnect path: when set, only an already-paired,
    *  non-revoked device token may re-register (no mint). See BUG-AUTH-01. */
@@ -68,7 +68,7 @@ interface PendingOffer {
 }
 
 /** A newer offer was asked for the same room while this one was being made. */
-export class OfferSuperseded extends Error {
+class OfferSuperseded extends Error {
   constructor() {
     super('A newer offer replaced this one')
     this.name = 'OfferSuperseded'

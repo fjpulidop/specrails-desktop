@@ -6,10 +6,9 @@ export const READY: SampleStatus = {
   defaultParentDir: '/Users/me/Specrails Samples',
   launch: {
     ready: true,
-    preset: { provider: 'claude', model: 'haiku', local: false, loopId: 'factory:implement', runCapUsd: 2 },
+    preset: { provider: 'claude', model: 'haiku', local: false },
     localPreset: null,
     estimate: { minutes: [5, 12], usd: [0.5, 2] },
-    runCapUsd: 2,
   },
 }
 
@@ -20,13 +19,13 @@ export const WITH_SAMPLE: SampleStatus = {
 
 export const NOT_READY: SampleStatus = {
   ...WITH_SAMPLE,
-  launch: { ready: false, reason: 'no_provider', estimate: { minutes: [5, 12], usd: [0.5, 2] }, runCapUsd: 2 },
+  launch: { ready: false, reason: 'no_provider', estimate: { minutes: [5, 12], usd: [0.5, 2] } },
 }
 
 export const WITH_LOCAL: SampleStatus = {
   ...WITH_SAMPLE,
   launch: {
     ...(READY.launch as Extract<SampleStatus['launch'], { ready: true }>),
-    localPreset: { provider: 'local-lan', model: 'qwen3-coder', local: true, loopId: 'factory:implement', runCapUsd: null },
+    localPreset: { provider: 'local-lan', model: 'qwen3-coder', local: true },
   },
 }

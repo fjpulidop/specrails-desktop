@@ -12,14 +12,14 @@ import type { RunnableTool } from './types'
  * frames. A server that fails to start is logged on stderr and skipped — the
  * turn continues with the remaining tools.
  */
-export interface McpServerSpec {
+interface McpServerSpec {
   command: string
   args?: string[]
   env?: Record<string, string>
   cwd?: string
 }
 
-export interface McpConfig {
+interface McpConfig {
   mcpServers: Record<string, McpServerSpec>
 }
 

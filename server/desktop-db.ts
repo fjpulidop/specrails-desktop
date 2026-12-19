@@ -1,5 +1,4 @@
 import { parseSubagentRuntimeSetting, type SubagentRuntimeSetting } from './modules/project-settings'
-import { DEFAULT_ROLE_ROUTING, readRoleRouting, type RoleRouting } from './shared/agent-role-settings'
 import { readSessionRenewalSetting, type SessionRenewalOverride } from './shared/session-renewal-settings'
 import fs from 'fs'
 import path from 'path'
@@ -20,7 +19,7 @@ import { resolveSpecrailsHome } from './util/specrails-home'
 // Provider id for a project. Open by design: the set of valid ids is owned by
 // the provider registry (`server/providers`), not this union — adding a provider
 // is one adapter file + one `register()` call, with no type edit here. Runtime
-// validation of an actual value goes through `hasAdapter` / `validateRequestedProvider`.
+// validation of an actual value goes through `hasAdapter`.
 export type CliProvider = ProviderId
 
 export interface ProjectRow {
@@ -94,20 +93,6 @@ function mapProjectRow(db: DbInstance, row: ProjectRowRaw | undefined): ProjectR
   return { ...raw, ...membership, provider, providers: stored }
 }
 
-export type AgentStatus = 'idle' | 'busy' | 'offline'
-
-export interface AgentRow {
-  id: string
-  slug: string
-  name: string
-  role: string | null
-  status: AgentStatus
-  current_job_id: string | null
-  last_heartbeat_at: string | null
-  config: string | null
-  created_at: string
-}
-
 // ─── Desktop DB path ──────────────────────────────────────────────────────────
 
 export function getDesktopDbPath(): string {
@@ -162,7 +147,7 @@ function getProjectDbPath(slug: string): string {
  * column order matters: `content` is column 3, which is what `snippet()` and
  * `highlight()` address in `agent-store.ts`.
  */
-export const AGENT_SEARCH_INDEX_DDL = `
+const AGENT_SEARCH_INDEX_DDL = `
   CREATE VIRTUAL TABLE IF NOT EXISTS agent_messages_fts USING fts5(
     conversation_id UNINDEXED,
     message_id UNINDEXED,
@@ -1128,14 +1113,6 @@ export function getProject(db: DbInstance, id: string): ProjectRow | undefined {
   return mapProjectRow(db, db.prepare('SELECT * FROM projects WHERE id = ?').get(id) as ProjectRowRaw | undefined)
 }
 
-export function getProjectBySlug(db: DbInstance, slug: string): ProjectRow | undefined {
-  return mapProjectRow(db, db.prepare('SELECT * FROM projects WHERE slug = ?').get(slug) as ProjectRowRaw | undefined)
-}
-
-export function getProjectByPath(db: DbInstance, projectPath: string): ProjectRow | undefined {
-  return mapProjectRow(db, db.prepare('SELECT * FROM projects WHERE path = ?').get(projectPath) as ProjectRowRaw | undefined)
-}
-
 export function addProject(
   db: DbInstance,
   project: {
@@ -1245,34 +1222,12 @@ export function touchProject(db: DbInstance, id: string): void {
   ).run(id)
 }
 
-/** Specrails continues a failed run once by itself when the cause is known and fixable (default on). */
-export const AUTO_CONTINUE_RUNS_KEY = 'auto_continue_runs'
-export function getAutoContinueRuns(db: DbInstance): boolean {
-  return getDesktopSetting(db, AUTO_CONTINUE_RUNS_KEY) !== 'false'
-}
-
-/** A run held on the DAILY budget resumes by itself when the day resets (default on). */
-export const RESUME_ON_DAILY_RESET_KEY = 'resume_runs_on_daily_reset'
-export function getResumeOnDailyReset(db: DbInstance): boolean {
-  return getDesktopSetting(db, RESUME_ON_DAILY_RESET_KEY) !== 'false'
-}
-
-/**
- * Mission agents may save or delete app flows (Tapflow) in a project's checkout outside an Intent (default
- * off): such a file lands uncommitted on the checked-out branch, outside any delivery. Inside an active Intent
- * flows are always allowed (its worktree, delivered with it).
- */
-export const MOBILE_FLOWS_OUTSIDE_INTENT_KEY = 'mobile_flows_outside_intent'
-export function getMobileFlowsOutsideIntent(db: DbInstance): boolean {
-  return getDesktopSetting(db, MOBILE_FLOWS_OUTSIDE_INTENT_KEY) === 'true'
-}
-
 /**
  * The person's own instructions for the mission agent (Settings → Specrails Agents), appended after the
  * operator core on every mission turn. Trimmed; empty = unset (the prompt stays byte-identical).
  */
-export const MISSION_AGENT_INSTRUCTIONS_KEY = 'mission_agent_instructions'
-export const MISSION_AGENT_INSTRUCTIONS_MAX = 8000
+const MISSION_AGENT_INSTRUCTIONS_KEY = 'mission_agent_instructions'
+const MISSION_AGENT_INSTRUCTIONS_MAX = 8000
 
 export function getMissionAgentInstructions(db: DbInstance): string {
   return (getDesktopSetting(db, MISSION_AGENT_INSTRUCTIONS_KEY) ?? '').trim()
@@ -1300,7 +1255,7 @@ export function getAgentPublicGithubRepos(db: DbInstance): boolean {
 }
 
 /** Where agent-proposed clones go by default: `<clone root>/<repository name>` (default `<home>/repos`). */
-export const AGENT_CLONE_ROOT_KEY = 'agent_clone_root'
+const AGENT_CLONE_ROOT_KEY = 'agent_clone_root'
 export function defaultAgentCloneRoot(): string {
   return path.join(process.env.SPECRAILS_REGISTRY_HOME || os.homedir(), 'repos')
 }
@@ -1332,7 +1287,7 @@ export function getGlobalAllowSubagents(db: DbInstance): boolean {
 }
 
 /** App-wide "Run sub-agents with" for missions without a project; null = the mission agent's provider. */
-export const GLOBAL_SUBAGENT_RUNTIME_KEY = 'agent_subagent_runtime'
+const GLOBAL_SUBAGENT_RUNTIME_KEY = 'agent_subagent_runtime'
 
 export function getGlobalSubagentRuntime(db: DbInstance): SubagentRuntimeSetting | null {
   const raw = getDesktopSetting(db, GLOBAL_SUBAGENT_RUNTIME_KEY)
@@ -1346,27 +1301,11 @@ export function setGlobalSubagentRuntime(db: DbInstance, value: SubagentRuntimeS
 }
 
 /**
- * App-wide helper-role routing (server/modules/agent-roles): `inherit` (default, today's
- * behaviour: every helper runs on the mission's model) or `tiered` (cheaper tiers of the
- * mission's own provider for the verifier and the runner).
- */
-export const AGENT_ROLE_ROUTING_KEY = 'agent_role_routing'
-
-export function getRoleRouting(db: DbInstance): RoleRouting {
-  return readRoleRouting(getDesktopSetting(db, AGENT_ROLE_ROUTING_KEY))
-}
-
-export function setRoleRouting(db: DbInstance, value: RoleRouting): void {
-  if (value === DEFAULT_ROLE_ROUTING) db.prepare('DELETE FROM desktop_settings WHERE key = ?').run(AGENT_ROLE_ROUTING_KEY)
-  else setDesktopSetting(db, AGENT_ROLE_ROUTING_KEY, value)
-}
-
-/**
  * App-wide automatic session renewal (server/modules/agent-sessions/domain/renewal-policy.ts):
  * only what the person changed over the defaults (Intent: renew at a plan-step boundary past
  * 60% of the window or 200k tokens). No row = the defaults. A project can override it.
  */
-export const SESSION_RENEWAL_KEY = 'session_renewal'
+const SESSION_RENEWAL_KEY = 'session_renewal'
 
 export function getSessionRenewal(db: DbInstance): SessionRenewalOverride | null {
   return readSessionRenewalSetting(getDesktopSetting(db, SESSION_RENEWAL_KEY))
@@ -1378,7 +1317,7 @@ export function setSessionRenewal(db: DbInstance, value: SessionRenewalOverride 
 }
 
 /** App-global release channel for Desktop and Core updates (default `latest`). */
-export const UPDATE_CHANNEL_KEY = 'update_channel'
+const UPDATE_CHANNEL_KEY = 'update_channel'
 
 export function getUpdateChannel(db: DbInstance): UpdateChannel {
   return parseUpdateChannel(getDesktopSetting(db, UPDATE_CHANNEL_KEY))
@@ -1390,7 +1329,7 @@ export function setUpdateChannel(db: DbInstance, channel: UpdateChannel): void {
 }
 
 /** Keep Core on the newest compatible version automatically (default on). */
-export const CORE_AUTO_UPDATE_KEY = 'core_auto_update'
+const CORE_AUTO_UPDATE_KEY = 'core_auto_update'
 
 export function getCoreAutoUpdate(db: DbInstance): boolean {
   return getDesktopSetting(db, CORE_AUTO_UPDATE_KEY) !== 'false'
@@ -1411,20 +1350,6 @@ export function setDesktopSetting(db: DbInstance, key: string, value: string): v
   ).run(key, value)
 }
 
-// ─── Setup session persistence ────────────────────────────────────────────────
-
-export function setProjectSetupSession(db: DbInstance, projectId: string, sessionId: string): void {
-  setDesktopSetting(db, `setup_session:${projectId}`, sessionId)
-}
-
-export function getProjectSetupSession(db: DbInstance, projectId: string): string | undefined {
-  return getDesktopSetting(db, `setup_session:${projectId}`)
-}
-
-export function clearProjectSetupSession(db: DbInstance, projectId: string): void {
-  db.prepare('DELETE FROM desktop_settings WHERE key = ?').run(`setup_session:${projectId}`)
-}
-
 // ─── Agent-chat invocations (cost accounting, HIGH-3) ───────────────────────────
 
 export type AgentInvocationStatus = 'success' | 'failed' | 'aborted'
@@ -1441,7 +1366,7 @@ export type AgentInvocationSurface = 'agent-chat' | 'flow' | 'side-question' | '
  *  pinned project id when the turn ran project-scoped, else NULL (Home). Cost is
  *  native when the provider reports it, else estimated (from the pricing table);
  *  `total_cost_usd_estimated` flags which. */
-export interface AgentInvocationInput {
+interface AgentInvocationInput {
   id: string
   /** Null: a Spec defined without a mission. */
   conversation_id: string | null
@@ -1465,29 +1390,6 @@ export interface AgentInvocationInput {
   session_id?: string | null
   /** Who started the turn: the user, Core after sub-agents finished, or a policy handoff. */
   origin?: 'user' | 'subagent' | 'system'
-}
-
-export interface AgentInvocationRow {
-  id: string
-  conversation_id: string | null
-  project_id: string | null
-  provider: string | null
-  surface: string
-  model: string | null
-  status: AgentInvocationStatus
-  started_at: string
-  finished_at: string | null
-  duration_ms: number | null
-  duration_api_ms: number | null
-  tokens_in: number | null
-  tokens_out: number | null
-  tokens_cache_read: number | null
-  tokens_cache_create: number | null
-  total_cost_usd: number | null
-  total_cost_usd_estimated: number
-  num_turns: number | null
-  session_id: string | null
-  created_at: string
 }
 
 export function recordAgentInvocation(db: DbInstance, input: AgentInvocationInput): void {
@@ -1522,82 +1424,17 @@ export function recordAgentInvocation(db: DbInstance, input: AgentInvocationInpu
   )
 }
 
-/**
- * Sum of all agent-chat turn costs, optionally since an ISO instant (inclusive).
- * Read helper for the analytics package so app-level surfaces (HOME, StatusBar,
- * exports) can include the previously-invisible orchestration spend. NULL costs
- * (a spawn-fail / no-usage turn) contribute 0.
- */
-export function sumAgentInvocationsCost(db: DbInstance, sinceIso?: string): number {
-  const row = (sinceIso
-    ? db.prepare(
-        'SELECT COALESCE(SUM(total_cost_usd), 0) AS total FROM agent_invocations WHERE started_at >= ?'
-      ).get(sinceIso)
-    : db.prepare('SELECT COALESCE(SUM(total_cost_usd), 0) AS total FROM agent_invocations').get()
-  ) as { total: number }
-  return row.total
-}
-
-// ─── Agent CRUD ───────────────────────────────────────────────────────────────
-
-export function listAgents(db: DbInstance): AgentRow[] {
-  return db.prepare('SELECT * FROM agents ORDER BY created_at ASC').all() as AgentRow[]
-}
-
-export function getAgent(db: DbInstance, id: string): AgentRow | undefined {
-  return db.prepare('SELECT * FROM agents WHERE id = ?').get(id) as AgentRow | undefined
-}
-
-export function getAgentBySlug(db: DbInstance, slug: string): AgentRow | undefined {
-  return db.prepare('SELECT * FROM agents WHERE slug = ?').get(slug) as AgentRow | undefined
-}
-
-export function addAgent(
-  db: DbInstance,
-  agent: { id: string; slug: string; name: string; role?: string; config?: string }
-): AgentRow {
-  db.prepare(`
-    INSERT INTO agents (id, slug, name, role, config)
-    VALUES (?, ?, ?, ?, ?)
-  `).run(agent.id, agent.slug, agent.name, agent.role ?? null, agent.config ?? null)
-  return db.prepare('SELECT * FROM agents WHERE id = ?').get(agent.id) as AgentRow
-}
-
-// B72: column names are interpolated into the SET clause below. TS restricts the
-// keys at compile time, but a runtime caller passing an attacker-influenced
-// object would otherwise inject SQL via the key. Gate on an explicit allow-list.
-const UPDATABLE_AGENT_COLUMNS = new Set<string>([
-  'name', 'role', 'status', 'current_job_id', 'last_heartbeat_at', 'config',
-])
-
-export function updateAgent(
-  db: DbInstance,
-  id: string,
-  updates: Partial<Pick<AgentRow, 'name' | 'role' | 'status' | 'current_job_id' | 'last_heartbeat_at' | 'config'>>
-): AgentRow | undefined {
-  const fields = (Object.keys(updates) as (keyof typeof updates)[])
-    .filter((f) => UPDATABLE_AGENT_COLUMNS.has(f as string))
-  if (fields.length === 0) return getAgent(db, id)
-
-  const setClauses = fields.map((f) => `${f} = ?`).join(', ')
-  const values = fields.map((f) => updates[f] ?? null)
-  db.prepare(`UPDATE agents SET ${setClauses} WHERE id = ?`).run(...values, id)
-  return db.prepare('SELECT * FROM agents WHERE id = ?').get(id) as AgentRow | undefined
-}
-
-export function findAgentByCurrentJobId(db: DbInstance, jobId: string): AgentRow | undefined {
-  return db.prepare('SELECT * FROM agents WHERE current_job_id = ?').get(jobId) as AgentRow | undefined
-}
-
-export function clearAgentJob(db: DbInstance, jobId: string): void {
-  db.prepare(
-    "UPDATE agents SET status = 'idle', current_job_id = NULL WHERE current_job_id = ? AND status != 'idle'"
-  ).run(jobId)
-}
-
 // ─── Webhook CRUD ─────────────────────────────────────────────────────────────
 
-export type WebhookEvent = 'job.completed' | 'job.failed' | 'job.canceled' | 'daily_budget_exceeded' | 'desktop_daily_budget_exceeded'
+/**
+ * What a webhook can be told: a Spec moved. `spec.started`: it is being built (live or alone);
+ * `spec.delivered`: delivered and waiting for its review; `spec.stopped`: a rule or the agent stopped it;
+ * `spec.closed`: its delivery was accepted (its pull request merged); `spec.discarded`: dropped.
+ */
+export const WEBHOOK_EVENTS = ['spec.started', 'spec.delivered', 'spec.stopped', 'spec.closed', 'spec.discarded'] as const
+export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number]
+/** Names a webhook saved by an earlier version may hold, read as the event that took their place. */
+export const LEGACY_WEBHOOK_EVENTS: Readonly<Record<string, WebhookEvent>> = { 'job.completed': 'spec.delivered', 'job.failed': 'spec.stopped', 'job.canceled': 'spec.discarded' }
 
 export interface WebhookRow {
   id: string
@@ -1628,7 +1465,7 @@ export function addWebhook(
   db: DbInstance,
   webhook: { id: string; projectId: string | null; url: string; secret?: string; events?: WebhookEvent[] }
 ): WebhookRow {
-  const events = JSON.stringify(webhook.events ?? ['job.completed', 'job.failed'])
+  const events = JSON.stringify(webhook.events ?? ['spec.delivered', 'spec.stopped'])
   db.prepare(`
     INSERT INTO webhooks (id, project_id, url, secret, events)
     VALUES (?, ?, ?, ?, ?)
@@ -1657,55 +1494,3 @@ export function removeWebhook(db: DbInstance, id: string): void {
   db.prepare('DELETE FROM webhooks WHERE id = ?').run(id)
 }
 
-/**
- * Real usage of a conversation's Intent turns in a time window (Intent bar).
- * `costUsd` sums ONLY provider-billed cost; turns whose cost was estimated (or
- * unknown) are counted in `unpricedTurns` and never added. Tokens are the
- * provider-reported counts.
- */
-export function sumFlowInvocations(db: DbInstance, input: { conversationId: string; from: string; to: string | null }): {
-  costUsd: number
-  turns: number
-  unpricedTurns: number
-  tokensIn: number
-  tokensOut: number
-  byProvider: FlowProviderUsage[]
-} {
-  const row = db.prepare(`
-    SELECT
-      COALESCE(SUM(CASE WHEN total_cost_usd_estimated = 0 AND total_cost_usd IS NOT NULL THEN total_cost_usd ELSE 0 END), 0) AS costUsd,
-      COUNT(*) AS turns,
-      COALESCE(SUM(CASE WHEN total_cost_usd_estimated = 1 OR total_cost_usd IS NULL THEN 1 ELSE 0 END), 0) AS unpricedTurns,
-      COALESCE(SUM(tokens_in), 0) AS tokensIn,
-      COALESCE(SUM(tokens_out), 0) AS tokensOut
-    FROM agent_invocations
-    WHERE conversation_id = ? AND surface = 'flow' AND started_at >= ? AND (? IS NULL OR started_at <= ?)
-  `).get(input.conversationId, input.from, input.to, input.to) as { costUsd: number; turns: number; unpricedTurns: number; tokensIn: number; tokensOut: number }
-  // Per provider, so the caller can tell plan-included turns (a subscription:
-  // no marginal cost) from API-billed ones. `estimatedUsd` is our list-price
-  // estimate of the unpriced turns, never summed into `costUsd`.
-  const byProvider = db.prepare(`
-    SELECT
-      COALESCE(provider, 'unknown') AS provider,
-      COUNT(*) AS turns,
-      COALESCE(SUM(CASE WHEN total_cost_usd_estimated = 0 AND total_cost_usd IS NOT NULL THEN total_cost_usd ELSE 0 END), 0) AS costUsd,
-      COALESCE(SUM(CASE WHEN total_cost_usd_estimated = 1 AND total_cost_usd IS NOT NULL THEN total_cost_usd ELSE 0 END), 0) AS estimatedUsd,
-      COALESCE(SUM(CASE WHEN total_cost_usd_estimated = 1 OR total_cost_usd IS NULL THEN 1 ELSE 0 END), 0) AS unpricedTurns
-    FROM agent_invocations
-    WHERE conversation_id = ? AND surface = 'flow' AND started_at >= ? AND (? IS NULL OR started_at <= ?)
-    GROUP BY COALESCE(provider, 'unknown')
-    ORDER BY provider
-  `).all(input.conversationId, input.from, input.to, input.to) as FlowProviderUsage[]
-  return { ...row, byProvider }
-}
-
-/** One provider's share of an Intent's turns (see `sumFlowInvocations`). */
-export interface FlowProviderUsage {
-  provider: string
-  turns: number
-  /** Provider-billed (reported) cost. */
-  costUsd: number
-  /** Our estimate for the turns the provider did not price. */
-  estimatedUsd: number
-  unpricedTurns: number
-}

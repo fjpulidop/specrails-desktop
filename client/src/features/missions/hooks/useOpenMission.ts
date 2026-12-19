@@ -7,7 +7,7 @@ import { useDesktop } from '../../../hooks/useDesktop'
 import { resolveMissionProjectSwitch } from '../lib/resolve-mission-project-switch'
 
 /** Routes that take over the Mission-mode centre (loops/plugins are modals there, but the sidebar has always left them too). */
-const CENTRE_ROUTES = ['/loops', '/plugins', '/docs', '/settings']
+const CENTRE_ROUTES = ['/plugins', '/docs', '/settings']
 
 /**
  * Open a mission so it is actually visible: focus an existing split pane or show the

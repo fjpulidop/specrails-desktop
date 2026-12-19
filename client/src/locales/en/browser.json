@@ -51,7 +51,6 @@
       "hint": "↑ parent · ↓ child"
     },
     "toast": {
-      "captured": "Captured page selection",
       "captureFailed": "Capture failed"
     }
   },
@@ -75,26 +74,6 @@
     "reselect": "Reselect",
     "createSpec": "Create spec",
     "skipContinue": "Skip & continue"
-  },
-  "domPanel": {
-    "header": "Captured page · {{title}}",
-    "badge": {
-      "elements_one": "{{count}} element",
-      "elements_other": "{{count}} elements",
-      "tokens": "tokens",
-      "requests": "{{count}} req",
-      "truncated": "truncated"
-    },
-    "removeLabel": "Remove captured page context",
-    "noMarkup": "(no markup captured)",
-    "appliedCss": "Applied CSS",
-    "appliedCssTruncated": "Applied CSS (truncated)",
-    "designTokens": "Design tokens",
-    "fonts": "Fonts:",
-    "copyJson": "Copy as JSON",
-    "copied": "Copied!",
-    "network_one": "Network · {{count}} request",
-    "network_other": "Network · {{count}} requests"
   },
   "session": {
     "connectionError": "Connection error",

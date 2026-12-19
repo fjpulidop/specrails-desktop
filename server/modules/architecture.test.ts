@@ -20,44 +20,25 @@ const coreDependencies: Record<string, string[]> = {
   'events-journal/ports.ts': ['./domain'],
   'events-journal/application.ts': ['./domain', './ports'],
   'events-journal/index.ts': ['./application', './domain', './ports', './runtime'],
-  // Provider quota and launch preflight: pure rules, no infrastructure.
+  // Provider quota: pure rules, no infrastructure.
   'provider-quota/domain.ts': [],
   'provider-quota/ports.ts': ['./domain'],
-  'launch-preflight/domain.ts': [],
   // Power (sleep assertion): pure rules and a controller whose process access is injected.
   'power/domain.ts': [],
   'power/ports.ts': ['./domain'],
   'power/application.ts': ['./domain', './ports'],
   'power/index.ts': ['./application', './domain', './ports', './registry'],
-  // Run capacity: pure admission rules; the queue and its probes are injected.
-  'capacity/domain.ts': [],
-  'capacity/index.ts': ['./domain', './admission'],
   // Per-project agent instructions: pure resolution; the file store and HTTP are adapters.
   'agent-instructions/domain.ts': [],
   'agent-instructions/index.ts': ['./domain'],
-  'project-settings/domain.ts': ['../../shared/git-branch-name', '../../shared/agent-role-settings', '../../shared/session-renewal-settings', '../../shared/execution-slots'],
+  'project-settings/domain.ts': ['../../shared/git-branch-name', '../../shared/session-renewal-settings', '../../shared/execution-slots'],
   'project-settings/ports.ts': ['./domain'],
   'project-settings/application.ts': ['./domain', './ports'],
   'project-settings/index.ts': ['./domain', './ports', './application'],
-  'execution/domain/scheduling.ts': [],
-  'execution/domain/job-accounting.ts': [],
-  'execution/domain/usage.ts': ['./job-accounting'],
   'execution/domain/agent-env.ts': [],
-  'execution/ports.ts': ['./domain/job-accounting', './domain/usage'],
-  'execution/application/record-job-invocations.ts': ['../../../util/distribute-int', '../domain/job-accounting', '../ports'],
   'execution/domain/daily-budget.ts': [],
   'execution/domain/spend-caps.ts': ['./daily-budget'],
-  'execution/application/enforce-budget.ts': ['../domain/daily-budget'],
-  'execution/application/recover-job-usage.ts': ['../domain/usage', '../ports'],
-  'execution/index.ts': ['./domain/scheduling', './application/record-job-invocations', './domain/job-accounting', './ports', './application/recover-job-usage', './domain/usage', './application/enforce-budget', './domain/daily-budget', './domain/spend-caps', './domain/agent-env'],
-  'delivery/domain/state.ts': [],
-  'delivery/domain/decision-policy.ts': ['./state'],
-  'delivery/domain/merge-preview.ts': [],
-  'delivery/domain/launch-overlap.ts': [],
-  'delivery/domain/retained-worktrees.ts': [],
-  'delivery/domain/static-check.ts': [],
-  'delivery/domain/review-wip.ts': ['./state'],
-  'delivery/index.ts': ['./domain/decision-policy', './domain/state', './domain/review-wip'],
+  'execution/index.ts': ['./domain/daily-budget', './domain/agent-env', './domain/spend-caps'],
   'agent-sessions/domain/protocol.ts': [],
   'agent-sessions/domain/errors.ts': ['./protocol'],
   'agent-sessions/domain/projection.ts': ['./protocol'],
@@ -67,28 +48,18 @@ const coreDependencies: Record<string, string[]> = {
   'agent-sessions/domain/turn-telemetry.ts': [],
   // Automatic session renewal: the pure decision over the shared settings shape.
   'agent-sessions/domain/renewal-policy.ts': ['../../../shared/session-renewal-settings'],
-  'agent-roles/domain.ts': ['../../shared/agent-role-settings'],
-  'agent-roles/index.ts': ['./domain', './adapters/materialize', './adapters/http', './adapters/runtime'],
   // The person's own provider setup: pure parsing, inventory and carried-settings rules.
   'user-environment/domain.ts': [],
   'user-environment/index.ts': ['./domain', './adapters/detect', './adapters/carry', './adapters/settings', './adapters/http'],
   'agent-sessions/ports.ts': ['./domain/projection', './domain/protocol'],
   'agent-sessions/application/session-event-pump.ts': ['../domain/projection', '../domain/protocol', '../ports'],
   'agent-sessions/index.ts': ['./domain/protocol', './domain/errors', './domain/subagent-policy', './domain/projection', './domain/host-state', './application/session-event-pump', './ports', './domain/availability', './domain/turn-telemetry', './domain/renewal-policy'],
-  'conversations/domain/recovery-context.ts': [],
-  'conversations/domain/draft-stream.ts': [],
-  'conversations/index.ts': ['./domain/recovery-context', './domain/draft-stream'],
   'terminals/domain/app-resources.ts': ['./mission-resources'],
   'terminals/domain/app-urls.ts': [],
   'terminals/domain/mission-resources.ts': [],
   'terminals/domain/run-ports.ts': ['./mission-resources'],
   'terminals/domain/worktree-leftovers.ts': ['./mission-resources'],
-  // Failure recovery: pure diagnosis vocabulary and rules (the provider-limit and provider-outage classifiers are themselves pure).
-  'recovery/domain.ts': ['../../provider-limit', '../../provider-outage', './continuation'],
-  'recovery/index.ts': ['./domain', './continuation', './analysis', './verification-tests'],
   // Loop scorecard: metric rules stay pure; SQLite and HTTP are adapters.
-  'scorecard/domain.ts': [],
-  'scorecard/index.ts': ['./domain'],
   'audit/domain.ts': [],
   'audit/ports.ts': ['./domain'],
   // The stream tap recognises in-turn policy denials with the policy's own (pure) marker parser.
@@ -102,7 +73,7 @@ const coreDependencies: Record<string, string[]> = {
   'agent-policy/domain/busy-wait.ts': ['./shell'],
   'agent-policy/domain/denial.ts': ['./rules'],
   'agent-policy/domain/settings.ts': [],
-  'agent-policy/domain/run-dirs.ts': [],
+  'agent-policy/domain/run-profile.ts': [],
   'agent-policy/domain/report.ts': ['./rules'],
   'agent-policy/index.ts': ['./domain/rules', './domain/denial', './domain/settings', './adapters/install', './adapters/spool', './adapters/ingest', './domain/report', './domain/busy-wait'],
   // Execution slots: pure declarations, environment and state rules on the shared setting; the store and Core are ports.
@@ -115,26 +86,10 @@ const coreDependencies: Record<string, string[]> = {
   'continuity/ports.ts': ['./domain'],
   'continuity/application.ts': ['./domain', './ports'],
   'continuity/index.ts': ['./application', './domain', './ports'],
-  // Delegated plan steps: pure state machine and scheduling; use cases depend only on their own ports.
-  'delegation/domain.ts': [],
-  'delegation/ports.ts': ['./domain'],
-  'delegation/application.ts': ['./domain', './ports'],
-  'delegation/index.ts': ['./domain', './application', './ports', './adapters/sqlite', './adapters/git', './adapters/run-status', './adapters/settings', './adapters/orchestrator-waits', './adapters/http'],
-  // Intent: pure state machine; use cases depend only on their own ports.
-  'intent/domain.ts': [],
-  'intent/ports.ts': ['./domain'],
-  'intent/application.ts': ['./domain', './ports'],
-  'intent/index.ts': ['./application', './domain', './ports'],
-  // Spec triage: pure rules (canonical inputs, parsing, recommendation).
-  'specs/domain/triage.ts': [],
-  // Ticket non-goals ("Out of scope"): validation, extraction, rendering.
+  // Ticket non-goals ("Out of scope"): validation and bounds.
   'specs/domain/non-goals.ts': [],
   // Spec intent (intent-mode): validation, Markdown form, agent block, answer merge.
   'specs/domain/intent.ts': [],
-  // Spec lifecycle timeline and hand-off export: pure vocabulary, paging, cost folding and renderers.
-  'specs/domain/timeline.ts': [],
-  'specs/domain/handoff-labels.ts': [],
-  'specs/domain/handoff.ts': ['./handoff-labels'],
   // The Spec as the one record of a piece of work, and what is written from it.
   'specs/domain/spec-record.ts': [],
   'specs/domain/spec-markdown.ts': ['./spec-record'],
@@ -149,21 +104,13 @@ const coreDependencies: Record<string, string[]> = {
   // Project rules inventory (.specrails/rules.json, annex D.5): pure parsing.
   'project-rules/domain.ts': [],
   // Inbox (needs-you read-model): pure vocabulary; the collector depends only on its own port.
-  'machine-installs/domain.ts': [],
-  'machine-installs/application.ts': ['./domain'],
   'tapflow/domain.ts': [],
   'tapflow/application.ts': ['./domain'],
   'tapflow/index.ts': ['./domain', './application', './adapters/http', './runtime'],
-  'machine-installs/index.ts': ['./application', './domain'],
-  'inbox/domain.ts': ['../../shared/run-question'],
+  'inbox/domain.ts': [],
   'inbox/ports.ts': ['./domain'],
   'inbox/application.ts': ['./domain', './ports'],
   'inbox/index.ts': ['./application', './domain', './ports'],
-  // Live board (every run across projects): pure columns/lanes; the collector depends only on its own ports.
-  'live-board/domain.ts': ['../../shared/run-question'],
-  'live-board/ports.ts': ['./domain'],
-  'live-board/application.ts': ['./domain', './ports'],
-  'live-board/index.ts': ['./application', './domain', './ports'],
   // Onboarding (sample project): pure preset/naming rules; the use cases depend only on their own ports.
   'onboarding/domain.ts': [],
   'onboarding/ports.ts': ['./domain'],

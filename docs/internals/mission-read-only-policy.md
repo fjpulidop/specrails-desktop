@@ -1,18 +1,15 @@
 # Read-only missions
 
 Mission agents (the in-app agent chat) drive Specrails through the
-`specrails_*` MCP tools. They do not edit workspaces themselves. Until
-2026-10 that rule was held up by an app-owned working directory
-(`~/.specrails/agent-cwd`), the operator prompt and the MCP permission ladder:
-every provider still spawned in its write-capable mode. Since the
-`mission-read-only-policy` change, mission turns use each provider's native
-read-only boundary, so the rule holds even if a model ignores its prompt. Intent
-(see [Intent mode](intent-mode.md)) is the only write-capable mission mode, and it
-uses its own session; see [The Intent exception](#the-intent-exception).
+`specrails_*` MCP tools. They do not edit workspaces themselves: mission turns
+run in an app-owned working directory (`~/.specrails/agent-cwd`) and use each
+provider's native read-only boundary, so the rule holds even if a model ignores
+its prompt. The only write-capable turns are those that build a Spec, in their
+own session; see [Building a Spec](#building-a-spec).
 
 Source: [`mission-tool-policy.ts`](../../server/modules/missions/runtime/mission-tool-policy.ts).
 Kill switch: `SPECRAILS_MISSION_READ_ONLY=false` (see
-[configuration](configuration.md#mission-read-only-policy)).
+[configuration](configuration.md#switches)).
 
 ## Per-provider mapping
 
@@ -22,7 +19,7 @@ mission runs on Core agent sessions.
 
 | Provider | Legacy transport argv | Core session policy | MCP tools |
 | --- | --- | --- | --- |
-| Claude | `--dangerously-skip-permissions --tools Read,Grep,Glob,Agent,WebFetch,WebSearch` | `permissions: 'bypass'`, `tools: { mode: 'read-only' }` (Core's `--tools Read,Grep,Glob`) | ✅ |
+| Claude | `--dangerously-skip-permissions --tools Read,Grep,Glob,Agent,WebFetch,WebSearch` | `permissions: 'bypass'`, `tools: { mode: 'read-only' }` (Core's `--tools Read,Grep,Glob`, plus `Agent,Task` with sub-agents on) | ✅ |
 | Codex | `--sandbox read-only` (resume: `-c sandbox_mode="read-only"`; app-server `sandbox: 'read-only'`) | `permissions: 'read-only'` (read-only sandbox; the driver has no tool filtering) | ✅ |
 | Gemini | `--approval-mode plan --policy <cwd>/.gemini/specrails-plan-mcp-policy.toml` | no Core session driver | ✅ through the policy file |
 | Local engines | runner `--tools Read,Grep,Glob` | not applicable | ✅ (runner always adds `--mcp-config` tools) |
@@ -94,41 +91,37 @@ outside every workspace.
   needs `tools: 'read-only'` does not advertise `toolFiltering`, Desktop keeps
   the legacy policy. Core would otherwise reject the session with
   `policy_unenforceable`.
-- **Claude native sub-agents on Core sessions.** Core's read-only tool set has
-  no `Agent` tool, so a Claude mission on Core sessions cannot start native
-  sub-agents. Delegated sub-agents (`subagentRuntime.mode: 'delegated'`) are
-  launched by Core, so the missing `Agent` tool does not affect them. Keeping
-  `Agent` with read-only tools requires a Core change.
+- **Claude native sub-agents on Core sessions.** Core's read-only tool set is
+  `Read,Grep,Glob`, plus `Agent,Task` when sub-agents are allowed; native
+  sub-agents inherit the same read-only set (see
+  [agent sessions](agent-sessions.md#the-sub-agent-tool-follows-the-setting)).
 
-## The Intent exception
+## Building a Spec
 
-A conversation with an ACTIVE Intent runs its turns in a separate Core session
-(`flow:<flowId>`) whose cwd is the Intent worktree and whose policy is the rail
-write-role level: `permissions: 'bypass'`, default tools (Claude
+A conversation whose Spec is being built (live, or alone on a rail) runs its
+build turns in a separate Core session (`flow:<id>`) whose cwd is the Spec's
+checkout, with `permissions: 'bypass'` and default tools (Claude
 `--dangerously-skip-permissions`, Codex `--sandbox danger-full-access`). The
 agent can therefore write, run the typecheck and tests, and install
-dependencies in the worktree without interactive approvals. Long-lived apps
-run as Specrails background processes in the worktree, admitted below the
-Autonomous level after the user's explicit confirmation, and stopped with the
-Intent.
+dependencies in the checkout without interactive approvals. Long-lived apps run
+as Specrails background processes in that checkout, after the person confirmed
+the exact command. See [build turns](../../server/modules/missions/README.md#build-turns).
 
-The containment is honest but not a sandbox, exactly as for rails: the cwd,
-the persona rule never to touch anything outside the worktree, and the
-worktree's own branch (Intent delivers only that worktree). Details:
-[Intent mode › Permissions](intent-mode.md#permissions).
-
-Everything in this document still applies to every other mission turn: when
-the Intent is paused or ended, the conversation's next turn is a normal
-read-only mission turn again.
+The containment is honest but not a sandbox: the cwd, the instruction never to
+touch anything outside the checkout, the in-turn
+[policy hook](agent-policy-and-continuity.md), and the checkout's own branch
+(delivery commits only that checkout). Defining a Spec stays read-only, and a
+Spec that stops being built sends the conversation back to normal read-only
+mission turns.
 
 ## Operator features that need no native write tool
 
 Everything the operator manual asks for already goes through MCP on the server
 side. That includes code reads (`specrails_integrations(code_*)`), git and gh
 diagnostics (`specrails_integrations(git_*)`), background applications and their
-logs (`specrails_system(background)`), rails, specs, recovery patches
-(`specrails_runs(recovery_*)`) and support (`specrails_system`). The manual no longer promises a raw shell.
-It says that a shell, if one exists, is only for read-only git/gh diagnostics.
+logs (`specrails_system(background)`), specs and support (`specrails_system`).
+The manual promises no raw shell; a shell, if one exists, is only for read-only
+git/gh diagnostics.
 
 ## Verification
 
@@ -140,9 +133,9 @@ It says that a shell, if one exists, is only for read-only git/gh diagnostics.
   [`mission-core-sessions.test.ts`](../../server/modules/missions/runtime/mission-core-sessions.test.ts),
   adapter argv tests, and the Gemini policy tests in
   [`agent-mcp-config.test.ts`](../../server/agent-mcp-config.test.ts).
-- Live smokes (2026-10-21) used the adapter-built argv against a temporary
-  directory with a stub MCP server.
-  - **Claude 2.1.299 (haiku):** the MCP call ran, `secret.txt` was read, and no
+- Live smokes used the adapter-built argv against a temporary directory with a
+  stub MCP server.
+  - **Claude 2.1.299:** the MCP call ran, `secret.txt` was read, and no
     file was created, including by a sub-agent.
   - **Codex 0.160.1:** `exec --sandbox read-only` with the `-c mcp_servers.*`
     overrides. The MCP call ran, the read succeeded, and the write was refused

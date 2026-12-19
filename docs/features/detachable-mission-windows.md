@@ -10,11 +10,11 @@ The reintegrate action and the mission window's native close button return it to
 
 ## State and execution
 
-The feature moves a view of the existing conversation. It does not create another server, database, agent invocation or provider session, and it does not restart a running agent. Transcript, queued messages, active tools and running jobs remain in the existing backend. The destination reconnects to that state.
+The feature moves a view of the existing conversation. It does not create another server, database, agent invocation or provider session, and it does not restart a running agent. Transcript, queued messages, active tools and running work remain in the existing backend. The destination reconnects to that state.
 
 A versioned snapshot carries unsent composer text, inline reference positions, uploaded attachment descriptors, scroll position, workspace panels, selected repository/file, browser identity/URL and the selected terminal layout/session ID. Input is frozen during the handoff. The destination restores its view and acknowledges the current transfer revision before ownership changes or the old mission window is destroyed. Failed hydration and timeouts retain a recoverable source snapshot; a delayed acknowledgement cannot commit an obsolete transfer. Pending uploads or other unfinished composer operations must finish before moving the view.
 
-Window placement and unsent view snapshots are session state, not a new durable draft backup. Existing persisted messages and jobs retain their normal storage behavior. Restarting the application is not covered by the in-memory handoff guarantee.
+Window placement and unsent view snapshots are session state, not a new durable draft backup. Persisted messages keep their normal storage. Restarting the application is not covered by the in-memory handoff guarantee.
 
 ## Browsers and authentication windows
 
@@ -54,6 +54,6 @@ On Windows the examples embed `src-tauri/examples/windows-app.manifest` (Common 
 - At most 16 detached missions and a 2 MiB transfer snapshot. Oversized state is rejected without truncating unsent work.
 - Live browser transfer requires the same running native host. It does not migrate sessions between computers or survive application termination.
 - Local macOS capture verifies the destination display's actual scale. Mixed-DPI monitor movement, Windows 100%/150%/200% scaling, and installed UI behavior still need real-device acceptance.
-- Local authentication fixtures exercise browser mechanics. Corporate Okta/SSO tenants, OS policies and external provider authentication require separate acceptance with the intended environment.
+- Local authentication fixtures exercise browser mechanics. Corporate single sign-on tenants, OS policies and external provider authentication require separate acceptance with the intended environment.
 
-See [Windows feature parity](../platforms/windows-parity.md) for installer and real-device release gates.
+See [Windows feature parity](../platforms/windows-parity.md) for installer and real-device gates.

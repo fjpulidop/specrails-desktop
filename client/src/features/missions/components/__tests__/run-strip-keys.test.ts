@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { isTextEntry, registerRunStrip, resolveRunStrip, runStripCommand, stripKeyCode, type RunStripHandle } from '../run-strip-keys'
+import { isTextEntry, registerRunStrip, resolveRunStrip, runStripCommand, type RunStripHandle } from '../run-strip-keys'
 
 const key = (code: string, mods: Partial<Record<'altKey' | 'metaKey' | 'ctrlKey' | 'shiftKey', boolean>> = {}) =>
   ({ altKey: false, metaKey: false, ctrlKey: false, shiftKey: false, code, ...mods })
@@ -20,7 +20,7 @@ describe('runStripCommand', () => {
   })
 })
 
-describe('isTextEntry / stripKeyCode', () => {
+describe('isTextEntry', () => {
   it('recognizes fields and contenteditable editors', () => {
     const input = document.createElement('input')
     const editor = document.createElement('div')
@@ -34,11 +34,6 @@ describe('isTextEntry / stripKeyCode', () => {
     expect(isTextEntry(off)).toBe(false)
     expect(isTextEntry(document.createElement('button'))).toBe(false)
     expect(isTextEntry(null)).toBe(false)
-  })
-
-  it('maps a claimed letter to its physical key', () => {
-    expect(stripKeyCode('p')).toBe('KeyP')
-    expect(stripKeyCode('H')).toBe('KeyH')
   })
 })
 

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { cachedShellEnv, parseShellEnv, withShellGaps } from '../adapters/user-shell-env'
-import { signingHint } from '../adapters/mobile-build'
 
 describe('the person\'s shell environment for mobile builds', () => {
   it('reads env -0 between the sentinels, ignoring profile noise and shell bookkeeping', () => {
@@ -25,10 +24,5 @@ describe('the person\'s shell environment for mobile builds', () => {
     now += 5 * 60_000
     await reader()
     expect(calls).toBe(2)
-  })
-
-  it('explains a keystore path that came out empty', () => {
-    expect(signingHint(["Keystore file '/repo/shopAndroidApp/shopAndroidApp' not found for signing config 'debug'."])).toMatch(/"debug" signing config reads its keystore path.*environment variable/)
-    expect(signingHint(['Something else'])).toBe('')
   })
 })

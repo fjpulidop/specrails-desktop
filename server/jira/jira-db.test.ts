@@ -19,14 +19,11 @@ import {
   deleteConnection,
   type UpsertConnectionInput,
   // links
-  ensureLink,
   insertLinkWithId,
   getLinkByIssueId,
   getLinkByLocalId,
   listLinks,
-  nextLocalId,
   updateLinkStatusCategory,
-  setLinkState,
   tombstoneLink,
   // outbox
   enqueueOutbox,
@@ -259,7 +256,7 @@ describe('jira_connection', () => {
 
 // ─── links ──────────────────────────────────────────────────────────────────
 
-const linkArgs = (over: Partial<Parameters<typeof ensureLink>[1]> = {}) => ({
+const linkArgs = (over: Partial<Parameters<typeof insertLinkWithId>[1]> = {}) => ({
   jiraIssueId: '10100',
   jiraKey: 'PROJ-1',
   jiraProjectId: '10001',
@@ -267,18 +264,14 @@ const linkArgs = (over: Partial<Parameters<typeof ensureLink>[1]> = {}) => ({
   ...over,
 })
 
-describe('jira_links', () => {
-  it('nextLocalId starts at 1 on an empty table', () => {
-    expect(nextLocalId(db)).toBe(1)
-  })
+/** A link at the next local id (max + 1), as the materializer allocates it. */
+const mintLink = (over: Partial<Parameters<typeof insertLinkWithId>[1]> = {}) =>
+  insertLinkWithId(db, linkArgs({ localId: Math.max(0, ...listLinks(db).map((link) => link.localId)) + 1, ...over }))
 
-  it('ensureLink mints a new monotonic local id', () => {
-    const a = ensureLink(db, linkArgs({ jiraIssueId: '1', jiraKey: 'P-1' }))
-    const b = ensureLink(db, linkArgs({ jiraIssueId: '2', jiraKey: 'P-2' }))
-    const c = ensureLink(db, linkArgs({ jiraIssueId: '3', jiraKey: 'P-3' }))
+describe('jira_links', () => {
+  it('a minted link starts linked, untombstoned and without a status category', () => {
+    const a = mintLink({ jiraIssueId: '1', jiraKey: 'P-1' })
     expect(a.localId).toBe(1)
-    expect(b.localId).toBe(2)
-    expect(c.localId).toBe(3)
     expect(a.jiraIssueId).toBe('1')
     expect(a.jiraKey).toBe('P-1')
     expect(a.jiraProjectId).toBe('10001')
@@ -286,43 +279,6 @@ describe('jira_links', () => {
     expect(a.statusCategory).toBeNull()
     expect(a.state).toBe('linked')
     expect(a.tombstoned).toBe(false)
-    expect(nextLocalId(db)).toBe(4)
-  })
-
-  it('ensureLink is idempotent for the same issue id (returns the existing link, no new id)', () => {
-    const first = ensureLink(db, linkArgs({ jiraIssueId: '50', jiraKey: 'P-50' }))
-    const again = ensureLink(db, linkArgs({ jiraIssueId: '50', jiraKey: 'P-50' }))
-    expect(again.localId).toBe(first.localId)
-    expect(listLinks(db)).toHaveLength(1)
-  })
-
-  it('ensureLink refreshes the display key when it changes (id immutable)', () => {
-    const first = ensureLink(db, linkArgs({ jiraIssueId: '60', jiraKey: 'OLD-60' }))
-    const moved = ensureLink(db, linkArgs({ jiraIssueId: '60', jiraKey: 'NEW-60' }))
-    expect(moved.localId).toBe(first.localId)
-    expect(moved.jiraKey).toBe('NEW-60')
-    // Persisted, not just returned.
-    expect(getLinkByIssueId(db, '60')!.jiraKey).toBe('NEW-60')
-  })
-
-  it('ensureLink does NOT update the key when the new key is null', () => {
-    ensureLink(db, linkArgs({ jiraIssueId: '70', jiraKey: 'KEEP-70' }))
-    const same = ensureLink(db, linkArgs({ jiraIssueId: '70', jiraKey: null }))
-    expect(same.jiraKey).toBe('KEEP-70')
-  })
-
-  it('ensureLink does NOT touch the key when it is unchanged', () => {
-    const first = ensureLink(db, linkArgs({ jiraIssueId: '80', jiraKey: 'SAME-80' }))
-    const again = ensureLink(db, linkArgs({ jiraIssueId: '80', jiraKey: 'SAME-80' }))
-    // Returns the existing (unmodified) row.
-    expect(again.jiraKey).toBe('SAME-80')
-    expect(again.updatedAt).toBe(first.updatedAt)
-  })
-
-  it('ensureLink can mint a link with a null jiraKey', () => {
-    const link = ensureLink(db, linkArgs({ jiraIssueId: '90', jiraKey: null }))
-    expect(link.jiraKey).toBeNull()
-    expect(link.localId).toBe(1)
   })
 
   it('insertLinkWithId honours a caller-chosen local id', () => {
@@ -335,8 +291,6 @@ describe('jira_links', () => {
     })
     expect(link.localId).toBe(500)
     expect(link.jiraIssueId).toBe('900')
-    // Subsequent ensureLink mints above the inserted id.
-    expect(nextLocalId(db)).toBe(501)
   })
 
   it('insertLinkWithId accepts a null jiraKey', () => {
@@ -357,7 +311,7 @@ describe('jira_links', () => {
   })
 
   it('getLinkByIssueId and getLinkByLocalId resolve to the same row', () => {
-    const created = ensureLink(db, linkArgs({ jiraIssueId: '111', jiraKey: 'P-111' }))
+    const created = mintLink({ jiraIssueId: '111', jiraKey: 'P-111' })
     expect(getLinkByIssueId(db, '111')!.localId).toBe(created.localId)
     expect(getLinkByLocalId(db, created.localId)!.jiraIssueId).toBe('111')
   })
@@ -374,31 +328,22 @@ describe('jira_links', () => {
   })
 
   it('updateLinkStatusCategory sets the category', () => {
-    ensureLink(db, linkArgs({ jiraIssueId: '200' }))
+    mintLink({ jiraIssueId: '200' })
     updateLinkStatusCategory(db, '200', 'done')
     expect(getLinkByIssueId(db, '200')!.statusCategory).toBe('done')
     updateLinkStatusCategory(db, '200', 'indeterminate')
     expect(getLinkByIssueId(db, '200')!.statusCategory).toBe('indeterminate')
   })
 
-  it('setLinkState transitions the link state', () => {
-    ensureLink(db, linkArgs({ jiraIssueId: '300' }))
-    expect(getLinkByIssueId(db, '300')!.state).toBe('linked')
-    setLinkState(db, '300', 'conflict')
-    expect(getLinkByIssueId(db, '300')!.state).toBe('conflict')
-    setLinkState(db, '300', 'orphaned')
-    expect(getLinkByIssueId(db, '300')!.state).toBe('orphaned')
-  })
-
   it('tombstoneLink marks the link tombstoned + orphaned and keeps the local id', () => {
-    const link = ensureLink(db, linkArgs({ jiraIssueId: '400', jiraKey: 'P-400' }))
+    const link = mintLink({ jiraIssueId: '400', jiraKey: 'P-400' })
     tombstoneLink(db, '400')
     const after = getLinkByIssueId(db, '400')!
     expect(after.tombstoned).toBe(true)
     expect(after.state).toBe('orphaned')
     expect(after.localId).toBe(link.localId)
-    // Local id stays reserved — next mint is above it.
-    expect(nextLocalId(db)).toBe(link.localId + 1)
+    // Local id stays reserved — the next mint is above it.
+    expect(mintLink({ jiraIssueId: '401' }).localId).toBe(link.localId + 1)
   })
 })
 

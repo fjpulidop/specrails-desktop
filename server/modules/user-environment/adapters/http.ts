@@ -7,7 +7,7 @@
 import { Router, type Request, type Response } from 'express'
 import { UserEnvironmentSettingError, type UserEnvironmentSetting, type UserEnvironmentView } from '../domain'
 
-export interface UserEnvironmentRouterDeps {
+interface UserEnvironmentRouterDeps {
   view(projectId: string | null): Promise<UserEnvironmentView>
   /** False for an unknown project. */
   knownProject(projectId: string): boolean

@@ -6,7 +6,7 @@
   "loading": "Vérification de vos projets…",
   "empty": {
     "title": "Rien en attente",
-    "description": "Les revues, questions et échecs de tous les projets apparaissent ici dès qu'ils surviennent."
+    "description": "Les Specs qui s'arrêtent ou attendent votre accord, les chaînes en attente et les limites atteintes de tous les projets apparaissent ici."
   },
   "error": {
     "title": "Impossible de charger la liste À traiter",
@@ -14,27 +14,22 @@
     "retry": "Réessayer"
   },
   "kinds": {
-    "review": "Revue prête",
-    "question": "Attend votre réponse",
-    "failed": "Échec",
-    "blocked": "Bloqué",
-    "budget": "En pause (budget)",
     "jira": "Échec de la synchronisation Jira",
-    "failedNoCause": "Arrêté avant la livraison",
     "capReached": "Travail en pause",
-    "chain": "Jalon en pause",
-    "chainCheckpoint": "Jalon en attente de votre feu vert"
+    "stopped": "Spec arrêtée",
+    "amendment": "Modification d'un critère demandée",
+    "deliveryWord": "Prêt : attend votre accord",
+    "deliveryFindings": "Des remarques de revue bloquent encore",
+    "chainStopped": "Chaîne en attente d’une Spec arrêtée",
+    "chainHeld": "Chaîne retenue"
   },
   "actions": {
     "open": "Ouvrir",
-    "openReview": "Ouvrir la revue",
-    "answer": "Répondre",
-    "resume": "Reprendre",
     "retry": "Réessayer",
     "raiseCap": "Relever le plafond",
-    "resumeChain": "Reprendre",
-    "continueChain": "Continuer",
-    "openMission": "Ouvrir la mission"
+    "openMission": "Ouvrir la mission",
+    "openSpec": "Ouvrir la Spec",
+    "openChain": "Ouvrir la chaîne"
   },
   "working": "En cours…",
   "rowLabel": "{{action}} : {{title}}",
@@ -55,33 +50,26 @@
     "title": "{{label}} ({{shortcut}})"
   },
   "toast": {
-    "resumed": "Exécution reprise",
-    "retried": "Nouvelle tentative en file",
-    "resumeFailed": "Impossible de reprendre l'exécution",
+    "retried": "Nouvelle tentative de mise à jour Jira",
     "retryFailed": "Impossible de relancer la mise à jour Jira",
-    "stillOverBudget": "Toujours au-dessus du budget quotidien",
     "done": "Marqué comme terminé",
     "snoozed": "Reporté jusqu'à {{when}}",
     "undo": "Annuler",
-    "stillOverBudget_week": "Toujours au-dessus du budget hebdomadaire",
-    "stillOverBudget_month": "Toujours au-dessus du budget mensuel",
     "muted": "Notifications de {{project}} coupées",
     "unmuted": "Notifications de {{project}} réactivées",
-    "muteFailed": "Impossible de modifier les notifications du projet",
-    "chainResumed": "Jalon repris",
-    "chainResumeFailed": "Impossible de reprendre le jalon"
+    "muteFailed": "Impossible de modifier les notifications du projet"
   },
   "cap": {
     "title": {
       "project": {
-        "day": "Budget quotidien du projet atteint",
-        "week": "Budget hebdomadaire du projet atteint",
-        "month": "Budget mensuel du projet atteint"
+        "day": "Plafond quotidien du projet atteint",
+        "week": "Plafond hebdomadaire du projet atteint",
+        "month": "Plafond mensuel du projet atteint"
       },
       "desktop": {
-        "day": "Budget quotidien global atteint",
-        "week": "Budget hebdomadaire global atteint",
-        "month": "Budget mensuel global atteint"
+        "day": "Plafond quotidien global atteint",
+        "week": "Plafond hebdomadaire global atteint",
+        "month": "Plafond mensuel global atteint"
       }
     },
     "detail": "{{spent}} dépensés sur {{budget}}"
@@ -96,29 +84,10 @@
   },
   "attempt": "tentative {{number}}",
   "chain": {
-    "title": "Jalon {{n}}",
     "progress": "Rail {{done}} sur {{total}} terminé",
-    "reason": {
-      "chunk_failed": "Un rail a échoué",
-      "chunk_stalled": "Un rail est bloqué",
-      "chunk_stopped": "Un rail a été arrêté",
-      "provider_limit": "La limite d'utilisation du fournisseur est atteinte",
-      "head_missing": "La branche de base est introuvable",
-      "head_discarded": "La branche de base a été abandonnée",
-      "run_lost": "L'exécution d'un rail a été perdue",
-      "rail_limit_reached": "Aucun rail libre",
-      "launch_rejected": "Un rail n'a pas pu démarrer",
-      "integration_failed": "L'intégration du dernier rail a besoin de vous",
-      "paused": "En pause"
-    }
+    "specs": "{{done}} Specs faits sur {{total}}"
   },
   "missionCard": {
-    "railLaunch": "Proposition de lancement",
-    "flowOffer": "Intent ou implémenter ?",
-    "prCiOffer": "Corriger la CI en échec ?",
     "networkWait": "Connexion perdue · vous attend"
-  },
-  "card": {
-    "pr": "PR n° {{number}}"
   }
 }

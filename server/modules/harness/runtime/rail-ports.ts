@@ -11,8 +11,8 @@ import type { BuildEnv } from './build-service'
 import { closeMergedSpecs, superviseRails, type ConversationFacts, type RailPorts } from './rail-supervisor'
 import { superviseChains, type ChainPorts } from './chain-build'
 
-export interface ConversationTotals { turns: number; workedMs: number; spentUsd: number | null }
-export interface CiReading { state: 'unknown' | 'closed' | 'conflict' | 'red' | 'pending' | 'none' | 'green'; failing: string[]; headSha: string | null }
+interface ConversationTotals { turns: number; workedMs: number; spentUsd: number | null }
+interface CiReading { state: 'unknown' | 'closed' | 'conflict' | 'red' | 'pending' | 'none' | 'green'; failing: string[]; headSha: string | null }
 export interface RailPortDeps {
   projects: () => Array<{ projectId: string; path: string; env: BuildEnv }>
   /** The provider of a conversation, or null when the conversation is gone. */
@@ -34,6 +34,8 @@ export interface RailPortDeps {
   moved: (projectId: string, record: SpecRecord) => void
   /** Whether a delivery of this Spec is running. */
   delivering: (projectId: string, id: number) => boolean
+  /** Why no rail of this project may work now (a spending limit of the project or the app is used up); null when none is. */
+  limitSpent?: (projectId: string) => string | null
   now?: () => Date
 }
 
@@ -76,6 +78,7 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
     changed: deps.changed,
     moved: deps.moved,
     delivering: deps.delivering,
+    ...(deps.limitSpent ? { limitSpent: deps.limitSpent } : {}),
     now,
   }
 }

@@ -32,7 +32,7 @@ import type {
   SpawnOptions,
 } from './types'
 
-export interface LocalConnectionRates {
+interface LocalConnectionRates {
   /** USD per 1 000 000 input tokens. */
   inputPer1M: number
   /** USD per 1 000 000 output tokens. */
@@ -58,8 +58,8 @@ export function isLocalAdapter(adapter: ProviderAdapter): adapter is LocalProvid
     && (adapter as { localConnection?: unknown }).localConnection !== null
 }
 
-export const LOCAL_PROJECT_DIR = '.specrails-local'
-export const LOCAL_REASONING_EFFORTS: readonly ReasoningEffort[] = ['low', 'medium', 'high']
+const LOCAL_PROJECT_DIR = '.specrails-local'
+const LOCAL_REASONING_EFFORTS: readonly ReasoningEffort[] = ['low', 'medium', 'high']
 
 function fileExists(p: string): boolean {
   try { return fs.statSync(p).isFile() } catch { return false }
@@ -126,8 +126,8 @@ export function resolveLocalRunnerNode(): string {
 // ─── extraArgs allowlist ─────────────────────────────────────────────────────
 //
 // Managers forward provider-shaped extras through `extraArgs` (context-scope
-// tool flags, `--mcp-config`, repo access, codex plugin `-c` pairs, the claude
-// openspec `--plugin-dir`…). The runner fails fast on unknown flags, so only
+// tool flags, `--mcp-config`, repo access, codex plugin `-c` pairs, a caller's
+// `--plugin-dir`…). The runner fails fast on unknown flags, so only
 // the flags it understands pass; everything else is dropped WITH its value.
 
 const RUNNER_VALUE_FLAGS = new Set([
@@ -216,18 +216,6 @@ function buildLocalArgs(connection: LocalConnection, action: SpawnAction, opts: 
       args.push(...common(), ...maxTurns)
       if (opts.systemPrompt) args.push('--system-prompt', opts.systemPrompt)
       args.push('-p', opts.prompt, ...extras)
-      return args
-    case 'agent-refine':
-      args.push(...common())
-      if (opts.sessionId) args.push('--resume', safeProviderSessionId(opts.sessionId, 'local'))
-      args.push('-p', opts.prompt, ...extras)
-      return args
-    case 'setup-enrich':
-      args.push('-p', opts.prompt, ...common(), ...extras)
-      return args
-    case 'setup-enrich-resume':
-      if (!opts.sessionId) throw new Error('setup-enrich-resume requires sessionId')
-      args.push('--resume', safeProviderSessionId(opts.sessionId, 'local'), ...common(), '-p', opts.prompt, ...extras)
       return args
     case 'auto-title':
       args.push(...common(), '-p', opts.prompt)
@@ -417,23 +405,13 @@ export function createLocalAdapter(connection: LocalConnection): LocalProviderAd
     localConnection: connection,
     capabilities: {
       nativeResume: true,
-      nativeStreamJson: true,
       nativeCostUsd: false,
-      reportsUsage: true,
-      nativeOtelEnv: false,
-      profileEnvSupport: false,
       systemPromptArg: true,
-      persistentStdin: true,
       supportsReasoningEffort: supportsEffort,
       ...(supportsEffort ? { reasoningEfforts: LOCAL_REASONING_EFFORTS } : {}),
       supportsImageInput: false,
-      structuredActions: false,
       toolPolicies: ['none', 'read-only'],
-      profiles: false,
       customModelAliases: true,
-      customRoles: false,
-      freestyle: true,
-      userMcp: false,
     },
     modelCatalog: () => {
       const cached = getCachedModels(connection.id)
@@ -448,7 +426,6 @@ export function createLocalAdapter(connection: LocalConnection): LocalProviderAd
     buildArgs: (action: SpawnAction, opts: SpawnOptions) => buildLocalArgs(connection, action, opts),
     parseStreamLine: parseLocalStreamLine,
     extractResult: extractLocalResult,
-    formatCoreCommand: (command: string) => command,
     buildRepoAccessArgs: (paths: readonly string[]) => paths.flatMap((p) => ['--add-dir', p]),
     projectMcpPath: (root: string) => path.join(root, LOCAL_PROJECT_DIR, 'mcp.json'),
     baselineAgents: () => ['sr-architect', 'sr-developer', 'sr-reviewer'],
@@ -464,7 +441,3 @@ export function createLocalAdapter(connection: LocalConnection): LocalProviderAd
   return adapter
 }
 
-/** Rates of a registered local adapter (null for CLI/unknown ids or no rates). */
-export function localConnectionRates(adapter: ProviderAdapter): LocalConnectionRates | null {
-  return isLocalAdapter(adapter) ? adapter.localConnection.rates ?? null : null
-}

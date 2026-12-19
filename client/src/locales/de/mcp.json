@@ -20,13 +20,12 @@
   },
   "tiers": {
     "heading": "Berechtigungsstufen",
-    "description": "Jede Stufe, die ein Client verwenden darf. Lesen ist immer aktiv, die anderen sind standardmäßig an. Schalte eine aus, um Clients einzuschränken.",
     "read": "Lesen",
     "readHelp": "Projekte, Spezifikationen und Analysen durchsuchen. Immer erlaubt.",
     "write": "Schreiben",
     "writeHelp": "Specs erstellen und bearbeiten.",
     "aiSpawn": "KI starten",
-    "aiSpawnHelp": "Rails und Läufe mit deinen KI-CLIs starten.",
+    "aiSpawnHelp": "Specs mit deinen KI-CLIs bauen, live oder auf einer Rail.",
     "destructive": "Destruktiv",
     "destructiveHelp": "Specs und andere Projektdaten löschen.",
     "updateFailed": "Berechtigungen konnten nicht aktualisiert werden"
@@ -52,9 +51,7 @@
   },
   "tray": {
     "open": "Öffnen",
-    "exit": "Beenden",
-    "statusOn": "MCP-Server: an",
-    "statusOff": "MCP-Server: aus"
+    "exit": "Beenden"
   },
   "external": {
     "heading": "Externe MCP-Server",
@@ -73,7 +70,6 @@
       "name": "Name (z. B. jira-tools)",
       "command": "Befehl (z. B. npx)",
       "args": "Argumente (durch Leerzeichen getrennt)",
-      "env": "Umgebung (KEY=VALUE pro Zeile)",
       "cancel": "Abbrechen",
       "save": "Speichern",
       "nameLabel": "Name",
@@ -134,7 +130,7 @@
   },
   "preferences": {
     "threshold": "Vor dem Ausgeben fragen",
-    "thresholdHelp": "Eine verbundene KI fragt dich zuerst, wenn die gestartete Arbeit mehr als diesen Betrag kosten könnte oder mehr als einen Lauf startet. PRs, Merges und Löschungen fragen immer.",
+    "thresholdHelp": "Eine verbundene KI fragt zuerst, wenn Arbeit, die sie startet, mehr kosten könnte oder mehr als eine Rail startet. PRs, Merges und Löschungen fragen immer.",
     "thresholdInvalid": "Gib einen Betrag von 0 bis {{max}} ein",
     "v2": "Vereinfachte MCP-Tools",
     "v2Help": "15 Tools mit fertigen nächsten Schritten, Warten ohne Abfragen und Antworten in deiner Sprache. Standardmäßig an; schalte sie aus, um Clients den bisherigen Tool-Satz zu geben. Gilt für neue Client-Sitzungen.",

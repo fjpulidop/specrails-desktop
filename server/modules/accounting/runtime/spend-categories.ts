@@ -36,11 +36,6 @@ export function categoryForSurface(surface: string): SpendCategory {
   return CATEGORY_BY_SURFACE.get(surface) ?? 'support'
 }
 
-/** Surfaces of a category, in canonical order. */
-export function surfacesForCategory(category: SpendCategory): readonly SpendSurface[] {
-  return CATEGORY_SURFACES[category]
-}
-
 /** Union of the surfaces of several categories (deduplicated, canonical order). */
 export function surfacesForCategories(categories: readonly SpendCategory[]): SpendSurface[] {
   const out: SpendSurface[] = []
@@ -62,7 +57,7 @@ export interface SurfaceSpendAggregate {
   unpricedCount: number
 }
 
-export interface CategorySurfaceEntry {
+interface CategorySurfaceEntry {
   surface: SpendSurface
   costUsd: number
   count: number

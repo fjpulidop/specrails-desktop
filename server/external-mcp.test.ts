@@ -6,7 +6,6 @@ import {
   EXTERNAL_MCP_SETTING_KEY,
   ExternalMcpValidationError,
   applyExternalMcpPatch,
-  customId,
   discoverExternalMcp,
   discoveredId,
   isCodexInjectable,
@@ -176,7 +175,7 @@ describe('applyExternalMcpPatch', () => {
   it('stores a valid patch and round-trips', () => {
     const stored = applyExternalMcpPatch(db, {
       servers: {
-        [customId('mi-tool')]: { source: 'custom', name: 'mi-tool', providers: { claude: true }, transport: STDIO },
+        ['c:mi-tool']: { source: 'custom', name: 'mi-tool', providers: { claude: true }, transport: STDIO },
         [discoveredId('claude', 'jira')]: { source: 'discovered', sourceProvider: 'claude', name: 'jira', providers: { kimi: true } },
       },
     })

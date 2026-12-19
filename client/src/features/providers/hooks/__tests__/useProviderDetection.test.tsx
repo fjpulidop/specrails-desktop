@@ -3,7 +3,7 @@ import { renderHook, waitFor, act } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { useProviderDetection } from '../useProviderDetection'
 import { SharedWebSocketContext } from '../../../../hooks/useSharedWebSocket'
-import { modelsForProvider, resetDynamicModelCatalogs } from '../../../loops/lib/loop-run-models'
+import { modelsForProvider, resetDynamicModelCatalogs } from '../../lib/provider-models'
 
 const localInfo = { id: 'lan-box', displayName: 'lan-box', installed: true, executable: true, authState: 'authenticated' as const, usable: true, kind: 'local' as const, models: ['qwen', 'llama'] }
 

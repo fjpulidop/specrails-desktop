@@ -11,10 +11,9 @@ import { useMissionSplitViews, type SplitSide } from '../context/MissionSplitVie
 import { useMissionWindows } from '../context/MissionWindowsContext'
 import { createAgentConversation } from '../lib/agent-api'
 import { DRAG_THRESHOLD, SIDE_ICON, SIDE_LABEL, useSplitDrag } from './SplitDropDrag'
-import { readLastTierLevel } from '../lib/agent-chat-storage'
 
 /** Where a new mission can open: here (the main pane), beside a pane, or in a window of its own. */
-export type NewMissionTarget = { kind: 'here' } | { kind: 'split'; side: SplitSide; beside?: string } | { kind: 'window' }
+type NewMissionTarget = { kind: 'here' } | { kind: 'split'; side: SplitSide; beside?: string } | { kind: 'window' }
 
 /** A press held this long opens the menu (a short click starts a mission here). */
 export const HOLD_MS = 450
@@ -56,7 +55,7 @@ export function NewMissionButton({ expanded, projectId, onNewHere, className }: 
     setMenuAt(null)
     if (target.kind === 'here') { onNewHere(); return }
     try {
-      const created = await createAgentConversation({ pinnedProjectId: projectId, tierLevel: readLastTierLevel() })
+      const created = await createAgentConversation({ pinnedProjectId: projectId })
       void chat.refreshConversations()
       if (target.kind === 'window') {
         // A window takes the mission in view: show the new one, then move it out.

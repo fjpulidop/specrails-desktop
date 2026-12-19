@@ -16,6 +16,7 @@
     "delivering": "Entregando",
     "paused-quota": "En pausa: límite de uso",
     "paused-network": "En pausa: sin conexión",
+    "paused-limit": "En pausa: límite de gasto",
     "watching-ci": "Vigilando las comprobaciones",
     "delivered": "Entregada",
     "stopped": "Parada"
@@ -296,6 +297,7 @@
     "ended-failure": "El propio Specrails seguía fallando después de entregar: el rail termina y la entrega se queda como está.",
     "waiting-quota": "Esperando a que se renueve el límite de uso del proveedor.",
     "waiting-network": "Esperando a que vuelva la conexión.",
+    "waiting-limit": "Esperando a que se renueve o se suba un límite de gasto.",
     "waiting-ci": "Esperando las comprobaciones de la pull request.",
     "waiting-queue": "Esperando plaza: otros rails están trabajando."
   },
@@ -397,7 +399,8 @@
     "empty": {
       "title": "Todavía no hay rails",
       "description": "Una Spec guardada que lances en un rail aparece aquí mientras el agente la construye solo, con lo que lleva trabajado y gastado."
-    }
+    },
+    "limitSpent": "Los rails esperan: {{detail}}"
   },
   "board": {
     "stoppedBy": "Parada: {{rule}}",
@@ -410,8 +413,22 @@
   },
   "errors": {
     "refused": "No se ha podido hacer",
+    "limitSpent": "Se ha agotado un límite de gasto",
     "specrailsFailed": "Ha fallado el propio Specrails. No es por nada que hayas hecho.",
-    "unreachable": "No se ha podido leer la Spec"
+    "unreachable": "No se ha podido leer la Spec",
+    "readerMarks_one": "Sin guardar: el lector nuevo dejó {{count}} marca. Usa su sugerencia, márcala como «Así está bien» o cambia el Intent.",
+    "readerMarks_other": "Sin guardar: el lector nuevo dejó {{count}} marcas. Usa sus sugerencias, márcalas como «Así está bien» o cambia el Intent.",
+    "openLimit": "Cambiar el límite",
+    "limitSpentDetail": "{{name}}: {{spent}} gastados. Súbelo o quítalo, o espera hasta {{when}}.",
+    "limitSpentDetailNoReset": "{{name}}: {{spent}} gastados. Súbelo o quítalo, o espera a que se reinicie.",
+    "limitName": {
+      "project_day": "Límite diario del proyecto ({{amount}})",
+      "project_week": "Límite semanal del proyecto ({{amount}})",
+      "project_month": "Límite mensual del proyecto ({{amount}})",
+      "app_day": "Límite diario de la app ({{amount}})",
+      "app_week": "Límite semanal de la app ({{amount}})",
+      "app_month": "Límite mensual de la app ({{amount}})"
+    }
   },
   "chain": {
     "label": "Cadena",
@@ -472,7 +489,7 @@
       "existing": "Cadena",
       "newChain": "Cadena nueva",
       "name": "Nombre de la cadena",
-      "namePlaceholder": "Hito 1",
+      "namePlaceholder": "Cadena 1",
       "confirm": "Añadir"
     },
     "takeOutAction": "Sacar de su cadena",
@@ -483,10 +500,6 @@
       "unsaved_one": "{{count}} sin guardar",
       "unsaved_other": "{{count}} sin guardar",
       "ready": "Lista para lanzar"
-    },
-    "notify": {
-      "held": "Una cadena se ha pausado",
-      "done": "Una cadena ha terminado"
     }
   }
 }

@@ -22,17 +22,15 @@ let home: string
 let previousHome: string | undefined
 let app: express.Express
 let broadcast: ReturnType<typeof vi.fn>
+const onSpecMoved = vi.fn()
 
 function createApp(): express.Express {
   broadcast = vi.fn()
   const ctx = {
     project: { id: 'proj-1', slug: 'proj', name: 'Test', path: tmpDir, db_path: ':memory:', added_at: '', last_seen_at: '' },
     db: initDb(':memory:'),
-    queueManager: { getJobs: vi.fn(() => []) } as any,
-    chatManager: { forgetSpecDraft: vi.fn(), forgetExploreLifecycle: vi.fn() } as any,
-    setupManager: {} as any, proposalManager: {} as any, specLauncherManager: {} as any,
     ticketWatcher: { notifyDesktopWrite: vi.fn(), start: vi.fn(), close: vi.fn() } as any,
-    jiraSyncManager: { onSpecEdited: vi.fn() } as any,
+    jiraSyncManager: { onSpecEdited: vi.fn(), onSpecMoved } as any,
     broadcast,
   } as unknown as ProjectContext
   const registry = { desktopDb: initDesktopDb(':memory:'), getContext: vi.fn(() => ctx), getContextByPath: vi.fn(() => undefined), touchProject: vi.fn(), listContexts: vi.fn(() => [ctx]) } as unknown as ProjectRegistry
@@ -54,6 +52,7 @@ function saveAsSpec(id: number): void {
 }
 
 beforeEach(() => {
+  onSpecMoved.mockClear()
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-record-routes-'))
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-record-home-'))
   previousHome = process.env.SPECRAILS_REGISTRY_HOME
@@ -137,6 +136,9 @@ describe('the Spec of a card', () => {
     expect(broadcast).toHaveBeenCalledWith(expect.objectContaining({ type: 'spec_record_updated', ticketId: id, summary: expect.objectContaining({ state: 'discarded' }) }))
     expect((await request(app).post(`${api}/tickets/${id}/record/restore`).send()).body.record.state).toBe('saved')
     expect((await ticket(id)).status).toBe('todo')
+    // Whatever follows a Spec outside its record (its Jira issue) was told of each move, once, with the move's own name.
+    expect(onSpecMoved.mock.calls.map(call => [call[0], call[1]])).toEqual([[id, 'discarded'], [id, 'saved']])
+    expect(new Set(onSpecMoved.mock.calls.map(call => call[2])).size).toBe(2)
     // Only a delivered Spec is closed, and only a discarded one restored.
     expect((await request(app).post(`${api}/tickets/${id}/record/close`).send()).body).toMatchObject({ error: 'invalid-state' })
     expect((await request(app).post(`${api}/tickets/${id}/record/restore`).send()).status).toBe(409)

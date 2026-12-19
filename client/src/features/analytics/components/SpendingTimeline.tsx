@@ -18,7 +18,7 @@ interface Props {
 type Day = SpendingResponse['dailyTimeline'][number]
 
 /** A day's cost per category: the server's split, else folded from the legacy per-surface fields. */
-export function dayByCategory(d: Day): Record<SpendCategory, number> {
+function dayByCategory(d: Day): Record<SpendCategory, number> {
   if (d.byCategory) return d.byCategory
   const implementation = d.jobsCostUsd + (d.loopCostUsd ?? 0)
   const missions = d.missionCostUsd ?? 0

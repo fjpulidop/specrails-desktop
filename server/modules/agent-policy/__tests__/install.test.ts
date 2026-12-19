@@ -6,7 +6,7 @@ import { initDb, type DbInstance } from '../../../db'
 import { createAgentAuditRecorder, createAgentAuditService } from '../../audit'
 import { createSqliteAgentActionStore } from '../../audit/adapters/sqlite'
 import { writeClaudeConnectorDenyFile } from '../../missions/runtime/mission-connectors-discovery'
-import { claudeFrameDenials, parsePolicyDenial } from '../domain/denial'
+import { parsePolicyDenial } from '../domain/denial'
 import { hasAnyPolicyHook, mergePolicyHook, policyHookCommand, stripPolicyHook } from '../domain/settings'
 import { parseDenialReport } from '../domain/report'
 import { ensurePolicyHookScript, installPolicyHookIn, updateClaudeLocalSettings } from '../adapters/install'
@@ -93,17 +93,6 @@ describe('denial marker', () => {
     expect(parsePolicyDenial(`Exit code 1\n${reason}`)).toBeNull()
     expect(parsePolicyDenial('Exit code 1\n[specrails-policy:git-force-push]', { fromHook: false })).toBeNull()
     expect(parsePolicyDenial('PreToolUse:Bash hook error: [specrails-policy:not-a-rule]')).toBeNull()
-  })
-
-  it('reads denials from a Claude stream-json user frame', () => {
-    const frame = {
-      type: 'user',
-      message: { content: [{ type: 'tool_result', tool_use_id: 't1', is_error: true, content: `PreToolUse:Bash hook error: ${reason}` }, { type: 'tool_result', tool_use_id: 't2', is_error: true, content: `Exit code 1\n${reason}` }] },
-      tool_result_meta: [{ id: 't1', permission_decision: { decision: 'reject', source: 'hook' } }],
-    }
-    expect(claudeFrameDenials(frame)).toEqual([{ rule: 'git-force-push', reason: 'Force-pushing rewrites shared history.', toolUseId: 't1' }])
-    expect(claudeFrameDenials({ type: 'assistant' })).toEqual([])
-    expect(claudeFrameDenials(null)).toEqual([])
   })
 })
 

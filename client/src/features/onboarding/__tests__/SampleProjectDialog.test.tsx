@@ -12,7 +12,7 @@ vi.mock('../lib/sample-api', async (importActual) => ({
 }))
 
 let billing = { ready: true, plan: false, metered: true }
-vi.mock('../../../hooks/useLaunchForecast', () => ({ useProviderBilling: () => billing }))
+vi.mock('../../../hooks/useProviderBilling', () => ({ useProviderBilling: () => billing }))
 
 const outcome = { reused: false, project: { id: 'sample-p', name: 'tic-tac-toe', path: '/x' }, sample: { sampleId: 'tic-tac-toe', projectId: 'sample-p', path: '/x', specIds: [1, 2, 3] } }
 
@@ -37,7 +37,6 @@ describe('SampleProjectDialog', () => {
     expect(cost).toHaveAttribute('data-billing', 'metered')
     expect(cost).toHaveTextContent(/≈ \$0\.50–\$2/)
     expect(cost).toHaveTextContent(/estimate/i)
-    expect(cost).toHaveTextContent(/pauses and asks before passing \$2/i)
     expect(cost).toHaveTextContent(/haiku on claude/i)
   })
 

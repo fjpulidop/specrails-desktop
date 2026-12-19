@@ -40,14 +40,13 @@ function baseIo(handle: Partial<WorktreeHandle> = {}): Required<Pick<IsolatedWor
       worktreeCreated: true, branchCreated: true, ...handle,
     })),
     remove: vi.fn(async () => {}),
-    overlay: vi.fn(() => ({ createdPaths: ['.claude'], warnings: [], cleanupEvidence: [{ path: '.claude' }] })) as never,
-    linkNodeModules: vi.fn(() => ({ linked: ['node_modules'], authenticated: ['node_modules'], warnings: [], evidence: [{ path: 'node_modules' }] })) as never,
-    snapshot: vi.fn(() => null) as never,
+    overlay: vi.fn(() => ({ createdPaths: ['.claude'], warnings: [] })) as never,
+    linkNodeModules: vi.fn(() => ({ linked: ['node_modules'], authenticated: ['node_modules'], warnings: [] })) as never,
   }
 }
 
 describe('materializeIsolatedWorktree', () => {
-  it('creates the worktree and returns overlay, warm-link and ownership evidence', async () => {
+  it('creates the worktree and returns its overlay and warm-link exclusions and its ownership', async () => {
     const { git } = gitRecorder()
     const io = { ...baseIo(), git }
     const onDegraded = vi.fn()
@@ -60,7 +59,6 @@ describe('materializeIsolatedWorktree', () => {
     expect(result).toMatchObject({
       worktreePath: '/wt/run-1/ticket-7', branch: 'feat/7-x', initialSha: SHA,
       overlayExcludes: ['.claude', 'node_modules'],
-      overlayCleanupEvidence: [{ path: '.claude' }], warmLinkEvidence: [{ path: 'node_modules' }],
       branchOwnership: 'created', worktreeOwnership: 'created',
     })
     expect(onDegraded).not.toHaveBeenCalled()
@@ -71,7 +69,7 @@ describe('materializeIsolatedWorktree', () => {
     const io = {
       ...baseIo(), git,
       overlay: vi.fn(() => { throw new Error('overlay boom') }) as never,
-      linkNodeModules: vi.fn(() => ({ linked: [], warnings: ['lockfile differs'], evidence: [] })) as never,
+      linkNodeModules: vi.fn(() => ({ linked: [], authenticated: [], warnings: ['lockfile differs'] })) as never,
     }
     const onDegraded = vi.fn()
     const result = await materializeIsolatedWorktree({

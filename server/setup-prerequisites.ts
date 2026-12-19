@@ -4,8 +4,6 @@ import fs from 'fs'
 import path from 'path'
 import { listAdapters } from './providers'
 import { treeKillSafe, windowsSpawnEnv } from './util/win-spawn'
-import { getBundledCoreCli } from './bundled-core'
-import { getBundledOpenspecCli } from './bundled-openspec'
 
 const WHICH_CMD = process.platform === 'win32' ? 'where' : 'which'
 
@@ -74,15 +72,15 @@ function runVersionCommand(cmd: string, args: string[], timeoutMs = 5_000): Prom
 // budget; the `where`/`which` LOCATE probe stays fast (5s) since it's a builtin.
 const VERSION_PROBE_TIMEOUT_MS = process.platform === 'win32' ? 20_000 : 8_000
 
-export type Platform = 'darwin' | 'win32' | 'linux'
+type Platform = 'darwin' | 'win32' | 'linux'
 
 /** Discriminator on `SetupPrerequisite.kind`. `'tool'` is a dev prerequisite
- *  always required (node, npm, npx, git) or always optional (uv). `'provider'`
+ *  required (node, git) or optional (npm, npx, gh, uv). `'provider'`
  *  is an AI CLI registered in `providerRegistry`; at least one must be
  *  usable for the app to accept Add Project. */
-export type PrerequisiteKind = 'tool' | 'provider'
+type PrerequisiteKind = 'tool' | 'provider'
 
-export interface SetupPrerequisite {
+interface SetupPrerequisite {
   /** Stable lookup key. For tools: the literal `node`/`npm`/.... For providers:
    *  the adapter id (`claude`, `codex`, future ids). */
   key: string
@@ -121,7 +119,7 @@ export interface SetupPrerequisitesStatus {
   missingRequired: SetupPrerequisite[]
 }
 
-export const MIN_VERSIONS: Record<'node' | 'npm' | 'git' | 'uv', string> = {
+const MIN_VERSIONS: Record<'node' | 'npm' | 'git' | 'uv', string> = {
   node: '20.19.0',
   npm: '9.0.0',
   git: '2.20.0',
@@ -301,9 +299,9 @@ async function probeBundledNpmLike(runtimesBase: string, tool: 'npm' | 'npx'): P
   return { probe: await runProbe(nodeExe, [cliJs, '--version']), resolvedPath: cliJs }
 }
 
-export interface PrerequisiteOptions {
+interface PrerequisiteOptions {
   /** Optional: include `uv` (used by plugins like Serena). When false the
-   *  setup wizard's `missingRequired` is not affected by uv's absence. */
+   *  `missingRequired` is not affected by uv's absence. */
   includeUv?: boolean
 }
 
@@ -317,7 +315,7 @@ export interface PrerequisiteOptions {
 // `refresh` (the person's "Recheck") waits for a new probe.
 const STATUS_FRESH_MS = 10 * 60_000
 
-export interface PrerequisiteRequest extends PrerequisiteOptions {
+interface PrerequisiteRequest extends PrerequisiteOptions {
   /** Probe again now and wait for the result (an explicit recheck). */
   refresh?: boolean
 }
@@ -357,21 +355,6 @@ export async function getSetupPrerequisitesStatus(options: PrerequisiteRequest =
   return revalidate(key, options)
 }
 
-/**
- * The last known status without waiting for a probe (null before the first
- * one finished). Starts a probe in the background when there is none yet, when
- * it is old, or when it reports something missing (the person may be
- * installing it right now), so the next look is current.
- */
-export function cachedSetupPrerequisitesStatus(options: PrerequisiteOptions = {}): SetupPrerequisitesStatus | null {
-  const key = statusKey(options)
-  const cached = _statusCache.get(key)
-  if (!cached || !cached.value.ok || Date.now() - cached.at >= STATUS_FRESH_MS) {
-    void revalidate(key, options).catch(() => { /* the next read retries */ })
-  }
-  return cached?.value ?? null
-}
-
 /** Test-only: forget every probed status (and ignore probes still running). */
 export function __resetSetupPrerequisitesCacheForTest(): void {
   _statusGeneration++
@@ -383,13 +366,8 @@ async function computeSetupPrerequisitesStatus(options: PrerequisiteOptions = {}
   const isDesktop = process.env.SPECRAILS_IS_DESKTOP === '1'
   const runtimesBase = process.env.SPECRAILS_BUNDLED_RUNTIMES_PATH ?? ''
 
-  // When the app ships a bundled core AND bundled openspec, project-add is fully
-  // OFFLINE: it runs `node cli.js` / `node openspec.js` directly and NEVER spawns
-  // npm or npx. So npm/npx are advisory (not required) in that mode — a broken or
-  // unprobeable npm/npx must NOT dead-end Add Project for tools the install flow
-  // never invokes. Outside the bundled-offline path (dev / no bundle) npx IS used
-  // (npx specrails-core), so npm/npx stay required there.
-  const bundledOfflineSetup = isDesktop && getBundledCoreCli() !== null && getBundledOpenspecCli() !== null
+  // Registering a project installs nothing, so npm and npx are advisory: npm
+  // downloads Core updates, and neither may dead-end Add Project.
 
   const platform: Platform = process.platform === 'darwin'
     ? 'darwin'
@@ -415,7 +393,7 @@ async function computeSetupPrerequisitesStatus(options: PrerequisiteOptions = {}
       kind: 'tool',
       label: 'npm',
       command: 'npm',
-      required: !bundledOfflineSetup,
+      required: false,
       minVersion: MIN_VERSIONS.npm,
       installUrl: 'https://nodejs.org/en/download',
       installHint: 'npm ships with Node.js LTS.',
@@ -425,9 +403,9 @@ async function computeSetupPrerequisitesStatus(options: PrerequisiteOptions = {}
       kind: 'tool',
       label: 'npx',
       command: 'npx',
-      required: !bundledOfflineSetup,
+      required: false,
       installUrl: 'https://nodejs.org/en/download',
-      installHint: 'npx ships with npm and is required to run specrails-core.',
+      installHint: 'npx ships with npm.',
     },
     {
       key: 'git',
@@ -743,25 +721,4 @@ function providerInstallHint(id: string, platform: NodeJS.Platform): string {
     default:
       return `Install the ${id} CLI and restart Specrails.`
   }
-}
-
-export function formatMissingSetupPrerequisites(status: SetupPrerequisitesStatus): string | null {
-  if (status.ok) return null
-
-  return [
-    'Specrails setup needs a few developer tools before it can install this project.',
-    '',
-    ...status.missingRequired.map((item) => {
-      if (!item.installed) {
-        return `- ${item.label} (${item.command}) is not on PATH. ${item.installHint}`
-      }
-      if (!item.executable) {
-        return `- ${item.installHint}`
-      }
-      // installed and executable but below minimum version
-      return `- ${item.label} ${item.version ?? '?'} found, but version ${item.minVersion}+ is required. ${item.installHint}`
-    }),
-    '',
-    'Install the missing tools, restart Specrails, then retry setup.',
-  ].join('\n')
 }

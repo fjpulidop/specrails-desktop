@@ -22,7 +22,7 @@ export function normalizeLang(value: unknown): Lang | null {
 }
 
 /** App UI language (`desktop_settings.ui_language`), null when the person never chose one. */
-export function appLanguage(db: DbInstance | undefined): Lang | null {
+function appLanguage(db: DbInstance | undefined): Lang | null {
   if (!db) return null
   try { return normalizeLang(getDesktopSetting(db, 'ui_language')) } catch { return null }
 }

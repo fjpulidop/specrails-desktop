@@ -2,30 +2,30 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 
-import { FrameworkManager, readCurrentFrameworkVersion, type FrameworkBroadcast } from './framework-manager'
 import { compareVersions, isNewer, isValidVersion } from './semver-lite'
 import { windowsSpawnEnv } from './util/win-spawn'
 import { runBounded } from './util/bounded-exec'
 import { getBundledCoreVersion } from './bundled-core'
-import { getCoreRuntimeStatus, managedCoreRoot, readCoreRuntime, type CoreRuntimeSource } from './core-runtime'
+import { getCoreRuntimeStatus, managedCoreRoot, readActiveCoreVersion, readCoreRuntime, writeActiveCoreVersion, type CoreRuntimeSource } from './core-runtime'
 import { coreDesktopLevel, coreFitsDesktop, DESKTOP_LEVEL, isSupportedCoreVersion, SUPPORTED_CORE_MAJORS } from './core-package'
 import { atomicWrite, withFileLockAsync } from './artifact-registry'
 import { DEFAULT_UPDATE_CHANNEL, isUpdateChannel, type UpdateChannel } from './update-channel'
 
-/** Core updates retain the complete npm package and dependencies, publish its
- * framework, then await every project refresh. Partial refreshes remain
- * explicitly pending across restart and can retry without the network. Older
- * packages/frameworks remain available for diagnosis and recovery.
+/** A Core update retains the complete npm package and its dependencies under
+ * the Specrails home and then records it as the Core in use: the sessions and
+ * the verification of every project start from it from then on. Nothing is
+ * written into any project. Older packages remain available for diagnosis and
+ * recovery.
  *
  * The target is the newest published Core this Desktop can run (its supported
  * majors and DESKTOP_LEVEL, never a deprecated version). Packaged builds keep
  * Core on it automatically, switching only when nothing is running
  * (`startAutoUpdates`); the person can turn that off and update from Settings. */
 
-export const CORE_PACKAGE = 'specrails-core'
+const CORE_PACKAGE = 'specrails-core'
 const CHECK_TIMEOUT_MS = 10_000
 const INSTALL_TIMEOUT_MS = 180_000
-/** First automatic check after startup: after startup's own framework work. */
+/** First automatic check after startup: once startup itself has settled. */
 const AUTO_FIRST_CHECK_MS = 60_000
 /** Registry check cadence of automatic updates. */
 const AUTO_CHECK_EVERY_MS = 6 * 60 * 60_000
@@ -33,14 +33,14 @@ const AUTO_CHECK_EVERY_MS = 6 * 60 * 60_000
 const AUTO_IDLE_RETRY_MS = 5 * 60_000
 
 /** npm registry Core is read from: `SPECRAILS_CORE_REGISTRY` (a mirror) or the public registry. */
-export function coreRegistryBase(): string {
+function coreRegistryBase(): string {
   const custom = (process.env.SPECRAILS_CORE_REGISTRY ?? '').trim().replace(/\/+$/, '')
   return /^https?:\/\//.test(custom) ? custom : 'https://registry.npmjs.org'
 }
 
 /** npm dist-tag a channel resolved to. `stable` falls back to `latest` while
  * Core publishes no `stable` dist-tag (HTTP 404 on the tag). */
-export interface CoreChannelRelease {
+interface CoreChannelRelease {
   version: string
   distTag: 'latest' | 'stable'
   /** The newest version up to the channel's tag that needs a newer Desktop than this one. */
@@ -50,7 +50,7 @@ export interface CoreChannelRelease {
 /** Why automatic updates are not running in this build (null: they are). */
 export type CoreAutoUpdateInactive = 'developer-core' | 'not-packaged'
 
-export interface CoreAutoUpdateStatus {
+interface CoreAutoUpdateStatus {
   /** The person's setting (default on). */
   enabled: boolean
   /** Automatic updates run in this build: packaged, with no developer Core override. */
@@ -62,12 +62,15 @@ export interface CoreAutoUpdateStatus {
   lastError: string | null
 }
 
-export type CoreUpdatePhase = 'downloading' | 'materializing' | 'done' | 'error'
+type CoreUpdatePhase = 'downloading' | 'done' | 'error'
 
-export interface CoreUpdateStatus {
-  /** True when the bundled-framework system is active (desktop mode). */
+/** App-level WS broadcast (no projectId): `core_update.progress`. */
+type CoreUpdateBroadcast = (msg: { type: string; [k: string]: unknown }) => void
+
+interface CoreUpdateStatus {
+  /** True when Desktop has a Core it can update (a usable Core, or one an update activated). */
   available: boolean
-  /** The version `framework/current` resolves to (falls back to bundled). */
+  /** The Core in use: the one Desktop starts (falls back to the one an update last activated). */
   currentVersion: string | null
   /** The core version shipped inside this app build. */
   bundledVersion: string | null
@@ -81,10 +84,7 @@ export interface CoreUpdateStatus {
   lastCheckedAt: number | null
   runtimeVersion: string | null
   runtimeSource: CoreRuntimeSource | null
-  frameworkVersion: string | null
   runtimeError: string | null
-  pendingVersion: string | null
-  migrationError: string | null
   /** Selected release channel (app setting). */
   channel: UpdateChannel
   /** npm dist-tag the last check for this channel resolved (null until checked). */
@@ -100,10 +100,10 @@ export interface CoreUpdateStatus {
   autoUpdate: CoreAutoUpdateStatus
 }
 
-export interface CoreAutoUpdateDeps {
+interface CoreAutoUpdateDeps {
   /** The person's setting; read on every pass. */
   enabled: () => boolean
-  /** True while anything runs (mission turns, rails, loops): Core switches only when nothing does. */
+  /** True while anything runs (a mission's turn, a Spec on a rail): Core switches only when nothing does. */
   busy: () => boolean
   firstCheckMs?: number
   checkEveryMs?: number
@@ -111,38 +111,31 @@ export interface CoreAutoUpdateDeps {
 }
 
 /** Outcome of one automatic pass (tests and logs). */
-export type CoreAutoUpdatePass = 'disabled' | 'unavailable' | 'current' | 'waiting' | 'updated' | 'failed'
+type CoreAutoUpdatePass = 'disabled' | 'unavailable' | 'current' | 'waiting' | 'updated' | 'failed'
 
-export interface CoreUpdateResult {
+interface CoreUpdateResult {
   ok: boolean
   version?: string
   error?: string
 }
 
-export interface CoreUpdateManagerOptions {
+interface CoreUpdateManagerOptions {
   home?: string
-  broadcast?: FrameworkBroadcast
-  /** Installed-provider union to materialize for (default `['claude']`). */
-  providers?: () => string[]
+  broadcast?: CoreUpdateBroadcast
   /** Selected release channel; read on every check/status (default `latest`). */
   channel?: () => UpdateChannel
   /** Override the npm dist-tag fetch (tests). A bare string means `latest`. */
   fetchLatest?: (channel: UpdateChannel) => Promise<string | CoreChannelRelease>
   /** Override the npm install (tests). Installs `spec` into `cwd`. */
   npmInstall?: (spec: string, cwd: string) => void | Promise<void>
-  /** Override FrameworkManager construction for a staged core root (tests). */
-  makeFramework?: (coreRoot: string) => FrameworkManager
-  reseed?: (version: string) => Promise<Array<{ projectId: string; error?: string }>>
 }
 
 export class CoreUpdateManager {
   private readonly home?: string
-  private readonly broadcast?: FrameworkBroadcast
-  private readonly providersFn: () => string[]
+  private readonly broadcast?: CoreUpdateBroadcast
   private readonly fetchLatestFn: (channel: UpdateChannel) => Promise<string | CoreChannelRelease>
   private readonly channelFn: () => UpdateChannel
   private readonly npmInstallFn: (spec: string, cwd: string) => void | Promise<void>
-  private readonly makeFrameworkFn: (coreRoot: string) => FrameworkManager
 
   private latestVersion: string | null = null
   /** Channel the cached `latestVersion` was resolved for (legacy caches: latest). */
@@ -157,21 +150,13 @@ export class CoreUpdateManager {
   private autoEnabled: () => boolean = () => true
   private lastCheckedAt: number | null = null
   private updating = false
-  private pendingVersion: string | null = null
-  private migrationError: string | null = null
-  private readonly reseed: NonNullable<CoreUpdateManagerOptions['reseed']>
 
   constructor(opts: CoreUpdateManagerOptions = {}) {
     this.home = opts.home
     this.broadcast = opts.broadcast
-    this.providersFn = opts.providers ?? (() => ['claude'])
     this.fetchLatestFn = opts.fetchLatest ?? ((channel) => fetchCompatibleRelease(channel))
     this.channelFn = opts.channel ?? (() => DEFAULT_UPDATE_CHANNEL)
     this.npmInstallFn = opts.npmInstall ?? defaultNpmInstall
-    this.makeFrameworkFn =
-      opts.makeFramework ??
-      ((coreRoot) => new FrameworkManager({ home: this.home, broadcast: this.broadcast, coreRoot }))
-    this.reseed = opts.reseed ?? (async () => [])
     try {
       const cached = JSON.parse(fs.readFileSync(path.join(managedCoreRoot(this.home), 'update-status.json'), 'utf8'))
       if (typeof cached.latestVersion === 'string' && isValidVersion(cached.latestVersion) && Number.isFinite(cached.lastCheckedAt)) {
@@ -182,16 +167,12 @@ export class CoreUpdateManager {
         // A check made by a Desktop of another level says nothing about this one.
         this.needsNewerDesktop = cached.desktopLevel === DESKTOP_LEVEL && typeof cached.needsNewerDesktop === 'string' && isValidVersion(cached.needsNewerDesktop) ? cached.needsNewerDesktop : null
       }
-      if (typeof cached.pendingVersion === 'string' && isValidVersion(cached.pendingVersion)) {
-        this.pendingVersion = cached.pendingVersion
-        this.migrationError = typeof cached.migrationError === 'string' ? cached.migrationError : 'Core project refresh was interrupted. Retry to finish updating project files.'
-      }
     } catch { /* first launch / cache unavailable: installed state is independent */ }
   }
 
-  /** True when the bundled-framework system is active (a bundled core is present). */
+  /** True when there is a Core to update: one Desktop can start, or one an update activated. */
   isAvailable(): boolean {
-    return getCoreRuntimeStatus(this.home).runtime !== null || readCurrentFrameworkVersion(this.home) !== null
+    return getCoreRuntimeStatus(this.home).runtime !== null || readActiveCoreVersion(this.home) !== null
   }
 
   private currentChannel(): UpdateChannel {
@@ -213,10 +194,8 @@ export class CoreUpdateManager {
     const resolvedDistTag = latestVersion === null ? null : this.latestDistTag
     const selected = getCoreRuntimeStatus(this.home)
     const bundledVersion = getBundledCoreVersion()
-    const frameworkVersion = readCurrentFrameworkVersion(this.home)
-    const currentVersion = frameworkVersion ?? selected.runtime?.version ?? null
-    const updateAvailable = this.pendingVersion !== null ||
-      latestVersion != null &&
+    const currentVersion = selected.runtime?.version ?? readActiveCoreVersion(this.home)
+    const updateAvailable = latestVersion != null &&
       currentVersion != null &&
       (isNewer(latestVersion, currentVersion) || selected.error !== null && latestVersion === currentVersion) &&
       isSupportedCoreVersion(latestVersion)
@@ -230,10 +209,7 @@ export class CoreUpdateManager {
       lastCheckedAt: this.lastCheckedAt,
       runtimeVersion: selected.runtime?.version ?? null,
       runtimeSource: selected.runtime?.source ?? null,
-      frameworkVersion,
       runtimeError: selected.error,
-      pendingVersion: this.pendingVersion,
-      migrationError: this.migrationError,
       channel,
       resolvedDistTag,
       channelFallback: channel === 'stable' && resolvedDistTag === 'latest',
@@ -353,10 +329,9 @@ export class CoreUpdateManager {
   }
 
   /**
-   * Materialize + swap to `targetVersion` (default: the cached latest). Streams
-   * `core_update.progress` WS events and broadcasts `framework.updated` on
-   * success. Returns the outcome; never throws (errors become a failed result +
-   * an `error` progress event).
+   * Install `targetVersion` (default: the cached latest) and make it the Core in
+   * use. Streams `core_update.progress` WS events. Returns the outcome; never
+   * throws (errors become a failed result + an `error` progress event).
    */
   async update(targetVersion?: string): Promise<CoreUpdateResult> {
     if (this.updating) {
@@ -365,32 +340,33 @@ export class CoreUpdateManager {
     if (!this.isAvailable()) {
       return { ok: false, error: 'Core updates are unavailable in this build.' }
     }
-    const requested = (targetVersion ?? this.pendingVersion ?? this.channelLatest() ?? '').trim().replace(/^[v=]+/, '')
+    const requested = (targetVersion ?? this.channelLatest() ?? '').trim().replace(/^[v=]+/, '')
     if (!requested || !isValidVersion(requested)) {
       return { ok: false, error: 'No valid target version to update to. Check for updates first.' }
     }
     if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(requested) || !isSupportedCoreVersion(requested)) {
       return { ok: false, error: `This Desktop supports Core ${SUPPORTED_CORE_MAJORS.join(', ')}. Update Desktop before installing another major version.` }
     }
-    const current = readCurrentFrameworkVersion(this.home)
-    if (current && !isNewer(requested, current) && !(requested === current && (getCoreRuntimeStatus(this.home).error || this.pendingVersion === requested))) {
-      return { ok: false, error: `Already on ${current}; ${requested} is not newer.` }
+    // The Core in use is the floor: the one Desktop starts, or the one last activated when that one cannot start.
+    const inUse = (): { version: string | null; broken: boolean } => {
+      const selected = getCoreRuntimeStatus(this.home)
+      return { version: selected.runtime?.version ?? readActiveCoreVersion(this.home), broken: selected.error !== null }
+    }
+    const before = inUse()
+    if (before.version && !isNewer(requested, before.version) && !(requested === before.version && before.broken)) {
+      return { ok: false, error: `Already on ${before.version}; ${requested} is not newer.` }
     }
 
     this.updating = true
     this.emit('downloading', { version: requested })
     // realpath the tmp root: on macOS os.tmpdir() is a symlinked path
-    // (/var/folders → /private/var/folders). The staged core's cli.js has an
-    // auto-run guard comparing import.meta.url (realpathed by Node's ESM
-    // loader) against process.argv[1] (the literal spawn arg) — a symlinked
-    // staging path makes them differ, so main() never runs and every
-    // install-framework/swap-current child exits 0 as a silent no-op.
+    // (/var/folders → /private/var/folders), and the package is compared by its real path below.
     let tmp: string | undefined
     try {
       tmp = fs.mkdtempSync(path.join(realTmpDir(), 'core-update-'))
       const retained = path.join(managedCoreRoot(this.home), requested, 'node_modules', CORE_PACKAGE)
       if (readCoreRuntime(retained, 'managed')?.version === requested) {
-        // A project migration retry can finish fully offline.
+        // A package retained by an earlier attempt installs fully offline.
         // Force JS traversal: Node 22's native directory copy mishandles Unicode
         // Windows profiles (nodejs/node#61878). Both copy targets are fresh
         // staging directories, so native file replacement is avoided too.
@@ -402,12 +378,9 @@ export class CoreUpdateManager {
         await this.npmInstallFn(`${CORE_PACKAGE}@${requested}`, tmp)
       }
       let coreRoot = path.join(tmp, 'node_modules', CORE_PACKAGE)
-      const cli = path.join(coreRoot, 'dist', 'installer', 'cli.js')
-      if (!fs.existsSync(cli)) {
-        throw new Error('downloaded core is missing dist/installer/cli.js')
-      }
       const staged = readCoreRuntime(coreRoot, 'managed')
-      if (!staged || staged.version !== requested) throw new Error(`Downloaded Core version does not match requested ${requested}.`)
+      if (!staged) throw new Error('The downloaded Core package is not usable.')
+      if (staged.version !== requested) throw new Error(`Downloaded Core version does not match requested ${requested}.`)
       // However it was requested, a Core that needs a newer Desktop is never activated.
       const engines = readPackageEngines(coreRoot)
       if (!coreFitsDesktop(engines)) {
@@ -416,7 +389,7 @@ export class CoreUpdateManager {
       }
       const installed = staged.version
       // Retain the complete npm installation, including sibling dependencies.
-      // Publication is a same-filesystem rename and occurs before current moves.
+      // Publication is a same-filesystem rename and occurs before the Core in use changes.
       const store = managedCoreRoot(this.home)
       fs.mkdirSync(store, { recursive: true, mode: 0o700 })
       const destination = path.join(store, installed)
@@ -443,78 +416,23 @@ export class CoreUpdateManager {
       }
       coreRoot = path.join(destination, 'node_modules', CORE_PACKAGE)
       if (readCoreRuntime(coreRoot, 'managed')?.version !== installed) throw new Error('The retained Core package could not be verified. Retry the update.')
-      const fm = this.makeFrameworkFn(coreRoot)
-
-      this.emit('materializing', { version: installed })
-      const providers = uniqueProviders(this.providersFn())
-      const refuseDowngrade = () => {
-        const now = readCurrentFrameworkVersion(this.home)
-        if (now && isNewer(now, installed)) throw new Error(`Core advanced to ${now} while downloading; refusing to downgrade.`)
-      }
-      refuseDowngrade()
-      // Materialize (`install-framework --no-swap`) off the event loop: it only
-      // writes framework/<installed>/ and never moves `current`, so it does not
-      // need the registry lock. Publication — the downgrade re-check, recovery
-      // state and the `current` swap — still happens atomically under the lock,
-      // exactly as before, so no rail ever observes a half-swapped `current`.
-      const mat = await fm.materializeAsync(installed, providers)
-      // The swap child is awaited under the async variant of the SAME registry
-      // lock: publication stays serialised, but the event loop is not frozen
-      // for the length of `swap-current`.
+      // Activation is one atomic write under the registry lock, so two Desktop
+      // processes never record different versions out of order: the newer one stays.
       await withFileLockAsync(this.home, async () => {
-        refuseDowngrade()
-        if (!mat.ran) {
-          throw new Error('framework materialize did not run (no usable core)')
-        }
-        if (mat.errors.length > 0) {
-          throw new Error(
-            `framework materialize failed: ${mat.errors.map((e) => `${e.provider}: ${e.message}`).join('; ')}`,
-          )
-        }
-        // A materialize that reports no errors but ALSO no materialized providers
-        // wrote nothing — swapping `current` at a nonexistent version dir would
-        // fail downstream with a misleading "swap-current failed". Surface the
-        // real condition instead (mirrors FrameworkManager.versionCheck's guard).
-        if (mat.providers.length === 0) {
-          throw new Error(
-            `framework materialize completed without materializing any provider (requested: ${providers.join(', ') || 'none'})`,
-          )
-        }
-        // Recovery state is mandatory before publication. If this write fails,
-        // current stays on the previous usable version and no project is reseeded.
-        this.pendingVersion = installed
-        this.migrationError = null
-        this.persistStatus(true)
-        const swapped = await fm.swapCurrentDetailedAsync(installed)
-        if (!swapped.ok) {
-          throw new Error(`framework swap-current failed${swapped.detail ? `: ${swapped.detail}` : ''}`)
-        }
+        const now = inUse()
+        if (now.version && isNewer(now.version, installed)) throw new Error(`Core advanced to ${now.version} while downloading; refusing to downgrade.`)
+        writeActiveCoreVersion(installed, this.home)
       })
-
-      const projects = await this.reseed(installed)
-      const failed = projects.filter(project => project.error)
-      if (failed.length) throw new Error(`Core ${installed} is installed, but project refresh failed: ${failed.map(project => `${project.projectId}: ${project.error}`).join('; ')}. Retry the update to finish refreshing project files.`)
-      this.pendingVersion = null
-      this.migrationError = null
-
       // Installation is not a registry-latest check. Preserve its cached value
       // and timestamp, including a known version newer than this target.
-      try { this.persistStatus(true) }
-      catch (error) { this.pendingVersion = installed; throw error }
+      this.persistStatus()
       this.updating = false
       this.lastUpdateError = null
       this.emit('done', { version: installed })
-      // Reuse the existing app-level event so any listener that reacts to a
-      // framework version bump (e.g. core-version banners) refreshes too.
-      this.safeBroadcast({ type: 'framework.updated', version: installed })
       return { ok: true, version: installed }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       this.lastUpdateError = message
-      if (this.pendingVersion) {
-        this.migrationError = message
-        this.persistStatus()
-      }
       this.updating = false
       this.emit('error', { message })
       return { ok: false, error: message }
@@ -528,13 +446,12 @@ export class CoreUpdateManager {
     }
   }
 
-  private persistStatus(required = false): void {
+  private persistStatus(): void {
     try {
       const root = managedCoreRoot(this.home)
       fs.mkdirSync(root, { recursive: true, mode: 0o700 })
-      atomicWrite(path.join(root, 'update-status.json'), JSON.stringify({ latestVersion: this.latestVersion, channel: this.latestChannel, distTag: this.latestDistTag, lastCheckedAt: this.lastCheckedAt, pendingVersion: this.pendingVersion, migrationError: this.migrationError, needsNewerDesktop: this.needsNewerDesktop, desktopLevel: DESKTOP_LEVEL }))
-    } catch (error) {
-      if (required) throw new Error(`Could not persist Core update recovery state: ${error instanceof Error ? error.message : String(error)}`)
+      atomicWrite(path.join(root, 'update-status.json'), JSON.stringify({ latestVersion: this.latestVersion, channel: this.latestChannel, distTag: this.latestDistTag, lastCheckedAt: this.lastCheckedAt, needsNewerDesktop: this.needsNewerDesktop, desktopLevel: DESKTOP_LEVEL }))
+    } catch {
       // A registry-cache failure does not erase the installed version.
     }
   }
@@ -550,11 +467,6 @@ export class CoreUpdateManager {
       /* broadcast is best-effort */
     }
   }
-}
-
-function uniqueProviders(values: string[]): string[] {
-  const out = Array.from(new Set(values.filter((v) => typeof v === 'string' && v.length > 0)))
-  return out.length > 0 ? out : ['claude']
 }
 
 /** os.tmpdir() with symlinks resolved (macOS /var/folders → /private/var/folders). */

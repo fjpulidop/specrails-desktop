@@ -14,7 +14,7 @@ function Probe() {
   const { isVisible, state } = useInterfaceLevel()
   return (
     <p data-testid="probe">
-      {(['board', 'specs', 'rails', 'intent', 'loops'] as const).filter((concept) => isVisible(concept)).join(',')}|{state?.effective ?? 'unknown'}
+      {(['board', 'specs', 'rails'] as const).filter((concept) => isVisible(concept)).join(',')}|{state?.effective ?? 'unknown'}
     </p>
   )
 }
@@ -29,7 +29,7 @@ describe('interface level model', () => {
   it('reads the wire record defensively: unknown shows everything, a missing key never hides', () => {
     expect(readInterfaceState(null)).toBeNull()
     expect(readInterfaceState({ effective: 'weird' })).toBeNull()
-    expect(readInterfaceState({ effective: 'guided', concepts: { board: false } })?.concepts).toEqual({ board: false, specs: true, rails: true, intent: true, loops: true })
+    expect(readInterfaceState({ effective: 'guided', concepts: { board: false } })?.concepts).toEqual({ board: false, specs: true, rails: true })
     expect(isConceptVisible(null, 'board')).toBe(true)
     expect(isHintPending(null, 'mission')).toBe(false)
     expect(hasHiddenConcepts(null)).toBe(false)
@@ -38,18 +38,17 @@ describe('interface level model', () => {
   it('knows when something is still hidden, and what a patch changes', () => {
     expect(hasHiddenConcepts(NEW_USER)).toBe(true)
     expect(hasHiddenConcepts(HEAVY_USER)).toBe(false)
-    // Intent has no chrome of its own: it alone does not justify "Show everything".
-    expect(hasHiddenConcepts({ ...NEW_USER, concepts: { board: true, specs: true, rails: true, loops: true, intent: false } })).toBe(false)
+    expect(hasHiddenConcepts({ ...NEW_USER, concepts: { board: true, specs: true, rails: true } })).toBe(false)
     const revealed = applyInterfacePatch(NEW_USER, { reveal: ['specs'] })
-    expect(revealed.concepts).toMatchObject({ specs: true, board: true, loops: false })
-    expect(applyInterfacePatch(NEW_USER, { level: 'full' })).toMatchObject({ effective: 'full', concepts: { loops: true } })
+    expect(revealed.concepts).toMatchObject({ specs: true, board: true, rails: false })
+    expect(applyInterfacePatch(NEW_USER, { level: 'full' })).toMatchObject({ effective: 'full', concepts: { rails: true } })
     expect(applyInterfacePatch(USER_WITH_SPECS, { seeHints: ['spec'] }).hintsSeen).toEqual(['mission', 'spec'])
   })
 })
 
 describe('InterfaceLevelProvider', () => {
   it('a new user sees nothing but the chat; a user with specs sees the Board; an existing heavy user sees everything', async () => {
-    for (const [state, expected] of [[NEW_USER, '|guided'], [USER_WITH_SPECS, 'board,specs|guided'], [HEAVY_USER, 'board,specs,rails,intent,loops|full']] as const) {
+    for (const [state, expected] of [[NEW_USER, '|guided'], [USER_WITH_SPECS, 'board,specs|guided'], [HEAVY_USER, 'board,specs,rails|full']] as const) {
       vi.stubGlobal('fetch', vi.fn(interfaceServer(state).fetch))
       const { unmount } = render(<InterfaceLevelProvider><Probe /></InterfaceLevelProvider>)
       await waitFor(() => expect(screen.getByTestId('probe')).toHaveTextContent(expected))
@@ -60,11 +59,11 @@ describe('InterfaceLevelProvider', () => {
 
   it('shows everything while unknown or when the server cannot answer, and nothing without a provider', async () => {
     render(<Probe />)
-    expect(screen.getByTestId('probe')).toHaveTextContent('board,specs,rails,intent,loops|unknown')
+    expect(screen.getByTestId('probe')).toHaveTextContent('board,specs,rails|unknown')
     vi.stubGlobal('fetch', vi.fn(interfaceServer(NEW_USER, { fail: true }).fetch))
     render(<InterfaceLevelProvider><Probe /></InterfaceLevelProvider>)
     await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(screen.getAllByTestId('probe')[1]).toHaveTextContent('board,specs,rails,intent,loops|unknown')
+    expect(screen.getAllByTestId('probe')[1]).toHaveTextContent('board,specs,rails|unknown')
   })
 
   it('remembers the last answer for the next first paint', async () => {
@@ -82,16 +81,16 @@ describe('InterfaceLevelProvider', () => {
     let answer: () => void = () => {}
     const gate = new Promise<void>((resolve) => { answer = resolve })
     vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => { if (!init?.method) await gate; return server.fetch(url, init) }))
-    function OpenLoops() {
+    function OpenRails() {
       const { reveal } = useInterfaceLevel()
-      useEffect(() => { reveal('loops') }, [reveal])
+      useEffect(() => { reveal('rails') }, [reveal])
       return null
     }
-    render(<InterfaceLevelProvider><OpenLoops /><Probe /></InterfaceLevelProvider>)
+    render(<InterfaceLevelProvider><OpenRails /><Probe /></InterfaceLevelProvider>)
     expect(server.patches).toEqual([])
     answer()
-    await waitFor(() => expect(server.patches).toEqual([{ reveal: ['loops'] }]))
-    await waitFor(() => expect(screen.getByTestId('probe')).toHaveTextContent('loops|guided'))
+    await waitFor(() => expect(server.patches).toEqual([{ reveal: ['rails'] }]))
+    await waitFor(() => expect(screen.getByTestId('probe')).toHaveTextContent('rails|guided'))
   })
 
   it('applies a change made elsewhere (Settings, MCP) from the desktop.interface broadcast', async () => {
@@ -101,7 +100,7 @@ describe('InterfaceLevelProvider', () => {
     render(<SharedWebSocketContext.Provider value={ws}><InterfaceLevelProvider><Probe /></InterfaceLevelProvider></SharedWebSocketContext.Provider>)
     await waitFor(() => expect(screen.getByTestId('probe')).toHaveTextContent('|guided'))
     act(() => { for (const fn of handlers.values()) fn({ type: 'desktop.interface', state: HEAVY_USER }) })
-    expect(screen.getByTestId('probe')).toHaveTextContent('board,specs,rails,intent,loops|full')
+    expect(screen.getByTestId('probe')).toHaveTextContent('board,specs,rails|full')
   })
 })
 
@@ -109,17 +108,17 @@ describe('ConceptHint (coming from Claude Code / Codex)', () => {
   it('shows once: recorded as seen when it appears, never again after a remount', async () => {
     const server = interfaceServer(NEW_USER)
     vi.stubGlobal('fetch', vi.fn(server.fetch))
-    const { unmount } = render(<InterfaceLevelProvider><ConceptHint id="intent" /><ConceptHint id="intent" /></InterfaceLevelProvider>)
-    const hint = await screen.findByTestId('concept-hint-intent')
+    const { unmount } = render(<InterfaceLevelProvider><ConceptHint id="spec" /><ConceptHint id="spec" /></InterfaceLevelProvider>)
+    const hint = await screen.findByTestId('concept-hint-spec')
     expect(hint).toHaveTextContent('Coming from Claude Code or Codex?')
-    expect(hint).toHaveTextContent('An Intent is a Claude Code or Codex session in its own worktree that Specrails can verify and deliver.')
-    // Two places met Intent at once: one note, one record.
-    expect(screen.getAllByTestId('concept-hint-intent')).toHaveLength(1)
-    await waitFor(() => expect(server.patches).toEqual([{ seeHints: ['intent'] }]))
+    expect(hint).toHaveTextContent('A spec is the prompt you would paste, written down with acceptance criteria that a rail builds and checks.')
+    // Two places met specs at once: one note, one record.
+    expect(screen.getAllByTestId('concept-hint-spec')).toHaveLength(1)
+    await waitFor(() => expect(server.patches).toEqual([{ seeHints: ['spec'] }]))
     unmount()
-    render(<InterfaceLevelProvider><ConceptHint id="intent" /></InterfaceLevelProvider>)
+    render(<InterfaceLevelProvider><ConceptHint id="spec" /></InterfaceLevelProvider>)
     await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(screen.queryByTestId('concept-hint-intent')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('concept-hint-spec')).not.toBeInTheDocument()
     expect(server.patches).toHaveLength(1)
   })
 
@@ -158,18 +157,18 @@ describe('ConceptHint (coming from Claude Code / Codex)', () => {
   })
 
   it('shows again after "Show the tips again"', async () => {
-    const server = interfaceServer({ ...NEW_USER, hintsSeen: ['loop'] })
+    const server = interfaceServer({ ...NEW_USER, hintsSeen: ['rail'] })
     vi.stubGlobal('fetch', vi.fn(server.fetch))
     function Reset() {
       const { resetHints } = useInterfaceLevel()
       return <button type="button" onClick={() => { void resetHints() }}>reset</button>
     }
     const user = userEvent.setup()
-    render(<InterfaceLevelProvider><Reset /><ConceptHint id="loop" /></InterfaceLevelProvider>)
+    render(<InterfaceLevelProvider><Reset /><ConceptHint id="rail" /></InterfaceLevelProvider>)
     await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(screen.queryByTestId('concept-hint-loop')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('concept-hint-rail')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'reset' }))
-    expect(await screen.findByTestId('concept-hint-loop')).toBeInTheDocument()
-    expect(server.patches).toEqual([{ hintsSeen: [] }, { seeHints: ['loop'] }])
+    expect(await screen.findByTestId('concept-hint-rail')).toBeInTheDocument()
+    expect(server.patches).toEqual([{ hintsSeen: [] }, { seeHints: ['rail'] }])
   })
 })

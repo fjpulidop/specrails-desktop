@@ -5,7 +5,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react'
  *
  * The palette (mounted once, in the app shell) must not re-implement what a
  * button does. A surface that is on screen registers the SAME callbacks its
- * buttons call (launch gating, Jira-backed moves, IntentSession availability, ...) and
+ * buttons call (Jira-backed moves, the board's selection, ...) and
  * unregisters on unmount. A surface that is not mounted is simply absent, so
  * the actions that need it are not offered.
  *
@@ -16,19 +16,10 @@ import { useEffect, useRef, useSyncExternalStore } from 'react'
  * handler closures.
  */
 
-export interface PaletteSpec {
+interface PaletteSpec {
   id: number
   title: string
   status: string
-}
-
-export interface PaletteRail {
-  id: string
-  label: string
-  /** True while a job runs on the rail (launching would not start anything). */
-  running: boolean
-  /** The spec is already on this rail. */
-  hasSpec: boolean
 }
 
 export interface PaletteStatusOption {
@@ -37,28 +28,20 @@ export interface PaletteStatusOption {
   current: boolean
 }
 
-/** The board dashboard: specs, rails, and the guarded handlers over them. */
+/** The board dashboard: its specs and the status move over them. */
 export interface PaletteBoardSurface {
   specs: () => PaletteSpec[]
-  /** Rails a spec can be launched on (labels, running state). */
-  rails: (ticketId: number) => PaletteRail[]
-  /** Why a spec cannot be launched right now (null = launchable). */
-  launchBlocker: (ticketId: number) => string | null
-  /** Moves the spec to the rail (when needed) and launches it through the rail's own gates. */
-  launchOnRail: (ticketId: number, railId: string) => void
   /** Status targets for a spec (manual statuses, or the Jira board's workflow statuses). */
   statusOptions: (ticketId: number) => Promise<PaletteStatusOption[]>
   moveStatus: (ticketId: number, optionId: string) => void
-  /** Route of the spec's review packet, or null when it has none. */
-  reviewPath: (ticketId: number) => string | null
 }
 
-/** The specs column: opens the New spec modal (optionally already in Explore). */
+/** The specs column: "New spec" starts a mission, like the board's own button. */
 export interface PaletteSpecsSurface {
-  openNewSpec: (mode: 'intent' | 'quick' | 'explore') => void
+  openNewSpec: () => void
   /** A board card was focused and can be moved (keyboard `m`). */
   canMoveFocused: () => boolean
-  /** Opens the status/rail picker for the last focused card (or the selection it belongs to). */
+  /** Opens the status picker for the last focused card (or the selection it belongs to). */
   openMovePicker: () => void
 }
 
@@ -79,9 +62,6 @@ export interface PaletteSelectionSurface {
   /** Labels not yet on every selected spec. */
   labelOptions: () => string[]
   addLabel: (label: string) => void
-  railOptions: () => { id: string; label: string; running: boolean }[]
-  addToRail: (railId: string) => void
-  launch: () => void
   remove: () => void
   views: () => { id: string; name: string }[]
   switchView: (id: string) => void
@@ -89,39 +69,13 @@ export interface PaletteSelectionSurface {
   saveCurrentView: () => void
 }
 
-export interface PaletteFlowControl {
-  id: 'pause' | 'resume' | 'hand-off'
-  label: string
-  disabled: boolean
-  run: () => void
-}
-
-/** The mounted Intent strip's controls (absent when no Intent is open). */
-export interface PaletteFlowSurface {
-  controls: () => PaletteFlowControl[]
-}
-
-/**
- * The spec detail modal's hand-off export. It is mounted for exactly the spec
- * that `?spec=` names, so `ticketId()` is the spec the actions apply to.
- */
-export interface PaletteHandoffSurface {
-  ticketId: () => number
-  /** Builds the Markdown hand-off and opens the save dialog. */
-  exportHandoff: (ticketId: number) => void
-  /** Copies the concise PR description to the clipboard (toast on success). */
-  copyPrDescription: (ticketId: number) => void
-}
-
 export interface PaletteSurfaces {
   board: PaletteBoardSurface
   specs: PaletteSpecsSurface
   selection: PaletteSelectionSurface
-  flow: PaletteFlowSurface
-  handoff: PaletteHandoffSurface
 }
 
-export type PaletteSurfaceKey = keyof PaletteSurfaces
+type PaletteSurfaceKey = keyof PaletteSurfaces
 
 const surfaces = new Map<PaletteSurfaceKey, unknown>()
 const listeners = new Set<() => void>()
@@ -166,7 +120,7 @@ export function usePaletteSurfaces(): Partial<PaletteSurfaces> {
 
 /**
  * Register a surface for as long as the caller is mounted and `current` is
- * non-null (pass null while the surface is not usable, e.g. no Intent open).
+ * non-null (pass null while the surface is not usable).
  */
 export function useRegisterPaletteSurface<K extends PaletteSurfaceKey>(key: K, current: PaletteSurfaces[K] | null): void {
   const ref = useRef(current)

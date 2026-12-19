@@ -18,19 +18,15 @@
 import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
-import { fingerprintOverlayCleanupPath, type OverlayCleanupEvidence } from './worktree-overlay'
 import { checkoutSubdirectory } from './util/checkout-path'
 
-export interface NodeModulesLinkResult {
+interface NodeModulesLinkResult {
   /** Worktree-relative dependency directories prepared by THIS call. */
   linked: string[]
   /** Worktree-relative POSIX paths of every warm link PROVEN to point at the
    *  registered source's corresponding dependency entry — created by this call OR
    *  by an earlier pass. This is the set callers must exclude and authorize. */
   authenticated: string[]
-  /** Cleanup fingerprints for `authenticated`, in overlay-evidence shape so the
-   *  existing exclusion + atomic-quarantine machinery handles them unchanged. */
-  evidence: OverlayCleanupEvidence[]
   /** Non-fatal degradation notes (link failures, unreadable dirs). */
   warnings: string[]
 }
@@ -68,7 +64,7 @@ function errMsg(err: unknown): string {
 }
 
 /** Relative POSIX paths of package dirs (containing package.json) at depth ≤ MAX_DEPTH. */
-export function discoverPackageDirs(baseRepo: string): string[] {
+function discoverPackageDirs(baseRepo: string): string[] {
   const found: string[] = []
   const walk = (rel: string, depth: number): void => {
     const abs = rel === '' ? baseRepo : path.join(baseRepo, rel)
@@ -95,10 +91,10 @@ export function discoverPackageDirs(baseRepo: string): string[] {
 }
 
 /** Lockfiles in lookup priority order; the first one found in a directory wins. */
-export const DEPENDENCY_LOCKFILES = ['pnpm-lock.yaml', 'yarn.lock', 'package-lock.json', 'npm-shrinkwrap.json', 'bun.lock'] as const
+const DEPENDENCY_LOCKFILES = ['pnpm-lock.yaml', 'yarn.lock', 'package-lock.json', 'npm-shrinkwrap.json', 'bun.lock'] as const
 const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'] as const
 
-export interface DependencyInputs {
+interface DependencyInputs {
   /** Nearest lockfile between the package directory and the Git top level.
    *  `location` is its directory relative to the package directory, so both
    *  checkouts must find it at the same relative position. `digest` is null
@@ -202,7 +198,7 @@ function hasLocalParents(worktreePath: string, rel: string): boolean {
 
 /**
  * Prove one worktree-relative path is an app-created warm-dependency link and
- * fingerprint it. Returns null for anything that is not EXACTLY a symlink whose
+ * return the target it resolves to. Returns null for anything that is not EXACTLY a symlink whose
  * target resolves to the registered source's corresponding entry — a real
  * directory, a dereferencing copy, a dangling link, or a link into some other
  * tree are all unauthorized and must keep preserving the worktree.
@@ -212,7 +208,7 @@ function authenticateWarmLink(
   worktreePath: string,
   rel: string,
   sourceRel = rel,
-): OverlayCleanupEvidence | null {
+): string | null {
   if (!hasLocalParents(worktreePath, rel)) return null
   const dest = path.join(worktreePath, ...rel.split('/'))
   try {
@@ -223,11 +219,10 @@ function authenticateWarmLink(
     // A dangling link proves nothing about the source dependency tree (entries
     // include both package directories and files such as Yarn's install state).
     if (!exists(target)) return null
+    return target
   } catch {
     return null
   }
-  const fingerprint = fingerprintOverlayCleanupPath(dest)
-  return fingerprint ? { path: rel, ...fingerprint } : null
 }
 
 /** Worktree-relative POSIX paths of every `node_modules` entry the worktree
@@ -264,19 +259,16 @@ function discoverWorktreeDependencyPaths(worktreePath: string): string[] {
 }
 
 /**
- * Live authentication of the warm-dependency links a worktree currently holds.
- *
- * Deriving this from the filesystem (instead of only from persisted evidence)
- * is what heals worktrees that settled BEFORE the links carried evidence: they
- * are stuck at `needs-review` with the link as their only "dirt", and a
- * persisted-only fix would never reach them. The proof is identical either way
- * — the link target anchored to a directory the app controls.
+ * Live authentication of the warm-dependency links a worktree currently holds:
+ * worktree-relative POSIX paths, each a link whose target is anchored to the
+ * registered source's corresponding entry. Derived from the filesystem, so it
+ * also covers links an earlier pass created.
  */
 export function authenticateWarmNodeModulesLinks(
   baseRepo: string,
   worktreePath: string,
-): OverlayCleanupEvidence[] {
-  const evidence = new Map<string, OverlayCleanupEvidence>()
+): string[] {
+  const owned = new Set<string>()
   const prefix = checkoutSubdirectory(baseRepo)
   // Retained mounts may still contain the former misplaced layout. Keep its
   // exact source proof, without moving it or broadening cleanup to directories.
@@ -284,11 +276,11 @@ export function authenticateWarmNodeModulesLinks(
     const project = (rel: string): string => destinationPrefix ? `${destinationPrefix}/${rel}` : rel
     if (!hasLocalParents(worktreePath, project(DEPS_DIR))) continue
     const destinationRoot = path.join(worktreePath, destinationPrefix)
-    const authenticate = (sourceRel: string): OverlayCleanupEvidence | null =>
-      authenticateWarmLink(baseRepo, worktreePath, project(sourceRel), sourceRel)
+    const authenticate = (sourceRel: string): string | null =>
+      authenticateWarmLink(baseRepo, worktreePath, project(sourceRel), sourceRel) === null ? null : project(sourceRel)
     for (const rel of discoverWorktreeDependencyPaths(destinationRoot)) {
       const legacy = authenticate(rel)
-      if (legacy) { evidence.set(legacy.path, legacy); continue }
+      if (legacy) { owned.add(legacy); continue }
       const dest = path.join(destinationRoot, rel)
       try {
         if (!fs.lstatSync(dest).isDirectory()) continue
@@ -296,19 +288,19 @@ export function authenticateWarmNodeModulesLinks(
           if ((WORKTREE_DEPENDENCY_CACHES as readonly string[]).includes(name)) continue
           const entryRel = `${rel}/${name}`
           const entry = authenticate(entryRel)
-          if (entry) { evidence.set(entry.path, entry); continue }
+          if (entry) { owned.add(entry); continue }
           // Scoped package parents are local too; never follow foreign symlinks.
           if (name.startsWith('@') && fs.lstatSync(path.join(dest, name)).isDirectory()) {
             for (const scoped of fs.readdirSync(path.join(dest, name))) {
               const child = authenticate(`${entryRel}/${scoped}`)
-              if (child) evidence.set(child.path, child)
+              if (child) owned.add(child)
             }
           }
         }
       } catch { /* Unreadable or concurrently removed entries confer no authority. */ }
     }
   }
-  return [...evidence.values()]
+  return [...owned]
 }
 
 function linkDependencyEntry(source: string, destination: string): void {
@@ -338,7 +330,7 @@ function createLocalDependencyTree(source: string, destination: string): void {
  * those paths from commits and authorize them for release.
  */
 export function linkNodeModulesIntoWorktree(baseRepo: string, worktreePath: string): NodeModulesLinkResult {
-  const result: NodeModulesLinkResult = { linked: [], authenticated: [], evidence: [], warnings: [] }
+  const result: NodeModulesLinkResult = { linked: [], authenticated: [], warnings: [] }
   if (!isWorktreeNodeModulesEnabled()) return result
   const prefix = checkoutSubdirectory(baseRepo)
   for (const pkgRel of discoverPackageDirs(baseRepo)) {
@@ -377,7 +369,7 @@ export function linkNodeModulesIntoWorktree(baseRepo: string, worktreePath: stri
           // Recheck immediately before removing the old link. Never unlink a
           // directory or a replacement another actor installed in the meantime.
           const current = authenticateWarmLink(baseRepo, worktreePath, rel, sourceRel)
-          if (!current || current.digest !== legacy.digest) throw new Error('dependency link changed during preparation')
+          if (current === null || current !== legacy) throw new Error('dependency link changed during preparation')
           fs.unlinkSync(dest)
           removedLegacy = true
         }
@@ -394,7 +386,6 @@ export function linkNodeModulesIntoWorktree(baseRepo: string, worktreePath: stri
       }
     }
   }
-  result.evidence = authenticateWarmNodeModulesLinks(baseRepo, worktreePath)
-  result.authenticated = result.evidence.map(entry => entry.path)
+  result.authenticated = authenticateWarmNodeModulesLinks(baseRepo, worktreePath)
   return result
 }

@@ -3,57 +3,12 @@ import { getDesktopSetting, setDesktopSetting } from '../desktop-db'
 import type { InboxItem } from '../modules/inbox'
 
 /**
- * Inbox helpers shared by the MCP surfaces the paired phone and MCP clients
- * use (`specrails_inbox`, `specrails_overview`): which safe actions a "Needs
- * you" item offers, and the app-wide Snooze / Done record. The phone reaches
- * the inbox only through MCP v2 (`POST /v1/mcp/specrails_inbox`).
+ * The app-wide Snooze / Done record shared by the surfaces without local
+ * storage: the paired phone and MCP clients (`specrails_inbox`,
+ * `specrails_overview`). The phone reaches the inbox only through MCP v2
+ * (`POST /v1/mcp/specrails_inbox`) and acts on an item through its offers
+ * (`specrails_inbox(act)`), the same calls and rules as any client.
  */
-
-/** Actions a companion may run. Anything else is desktop-only. */
-export const COMPANION_ACTIONS = ['answer', 'resume', 'retry', 'create-pr'] as const
-export type CompanionActionId = (typeof COMPANION_ACTIONS)[number]
-
-/** The identities an action addresses. */
-export interface CompanionTarget {
-  /** Run addressed by `answer` / `resume`. */
-  runId?: string
-  /** Delivery id, or `run:<id>`, addressed by `retry`. */
-  sourceId?: string
-  railIndex?: number
-  /** Concurrency token `create-pr` must echo back. */
-  expectedDecision?: string
-}
-
-const NOT_PRIMARY: ReadonlySet<string> = new Set(['open-logs', 'edit-spec'])
-
-/** The first remedy a phone can act on, mirroring the desktop's ranking (open-logs / edit-spec need the desk). */
-function primaryRemedy(item: InboxItem): string | null {
-  const remedies = item.diagnosis?.remedies ?? []
-  return remedies.find((remedy) => !NOT_PRIMARY.has(remedy)) ?? null
-}
-
-/** Which safe actions an item offers, and the identities the phone posts back. Pure. */
-export function companionTargetsFor(item: InboxItem): { ids: CompanionActionId[]; target: CompanionTarget } {
-  const none = { ids: [] as CompanionActionId[], target: {} }
-  if (item.action === 'raise-cap' || item.action === 'retry-jira') return none
-  if (item.kind === 'question') return { ids: ['answer'], target: { runId: item.subjectId } }
-  if (item.action === 'resume-run') return { ids: ['resume'], target: { runId: item.subjectId } }
-  if (item.kind === 'review') {
-    return item.decision === 'on_review'
-      ? { ids: ['create-pr'], target: { expectedDecision: 'on_review' } }
-      : none
-  }
-  if (item.kind === 'failed' || item.kind === 'blocked') {
-    const primary = primaryRemedy(item)
-    const isRun = item.action === 'open-run'
-    // `continue` is the desktop's Continue (`resume` is its older id); the phone's Resume runs it.
-    if ((primary === 'continue' || primary === 'resume') && isRun) return { ids: ['resume'], target: { runId: item.subjectId } }
-    if (primary === 'retry' && typeof item.railIndex === 'number') {
-      return { ids: ['retry'], target: { sourceId: isRun ? `run:${item.subjectId}` : item.subjectId, railIndex: item.railIndex } }
-    }
-  }
-  return none
-}
 
 const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
 
@@ -71,7 +26,7 @@ export const INBOX_DISMISSALS_KEY = 'inbox_dismissals'
 export const MAX_INBOX_DISMISSALS = 500
 const MAX_SNOOZE_MS = 30 * 24 * 60 * 60 * 1000
 
-export interface InboxDismissal {
+interface InboxDismissal {
   /** `done`: hidden while the version is unchanged; `snooze`: hidden until `until`. */
   kind: 'done' | 'snooze'
   version: string
@@ -79,11 +34,11 @@ export interface InboxDismissal {
   at: string
 }
 
-export type InboxDismissals = Record<string, InboxDismissal>
+type InboxDismissals = Record<string, InboxDismissal>
 
 const ITEM_ID = /^[A-Za-z0-9_-]{1,64}:[a-z]{1,16}:[A-Za-z0-9:._-]{1,160}$/
 
-export function isInboxItemId(value: unknown): value is string {
+function isInboxItemId(value: unknown): value is string {
   return typeof value === 'string' && ITEM_ID.test(value)
 }
 

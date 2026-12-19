@@ -90,7 +90,7 @@ export function ensureAgentConversationCwd(conversationId: string, operatorPromp
 }
 
 /** Path of a project's operator cwd (its own agent instructions in the instruction files). */
-export function agentProjectCwdPath(projectId: string): string {
+function agentProjectCwdPath(projectId: string): string {
   if (!AGENT_CONVERSATION_ID_RE.test(projectId)) {
     throw new Error(`unsafe project id: ${projectId}`)
   }
@@ -105,13 +105,4 @@ export function agentProjectCwdPath(projectId: string): string {
  */
 export function ensureAgentProjectCwd(projectId: string, operatorPrompt: string = buildOperatorSystemPrompt()): string {
   return ensureCwd(agentProjectCwdPath(projectId), operatorPrompt)
-}
-
-/** Removes the agent cwd (used on full teardown / reset). Best-effort. */
-export function removeAgentCwd(): void {
-  try {
-    fs.rmSync(agentCwdPath(), { recursive: true, force: true })
-  } catch {
-    /* best-effort */
-  }
 }

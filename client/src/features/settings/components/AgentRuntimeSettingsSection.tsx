@@ -2,11 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { repositoryApiBase, projectRepositories } from '../../projects/lib/project-repositories'
-import { formatVerificationCommand, parseVerificationCommand, isAgentRuntimeSettingsResponse, isVerificationSuggestionsResponse, type AgentRuntimeConfig, type AgentRuntimeSettingsResponse, type RuntimeVerificationCommand, type VerificationSuggestion } from '../lib/agent-runtime'
+import { formatVerificationCommand, parseVerificationCommand, isAgentRuntimeSettingsResponse, isVerificationSuggestionsResponse, type ProjectChecks, type AgentRuntimeSettingsResponse, type RuntimeVerificationCommand, type VerificationSuggestion } from '../lib/agent-runtime'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../components/ui/card'
 import { Input } from '../../../components/ui/input'
 import { Button } from '../../../components/ui/button'
-import { TriageEngineSection } from './TriageEngineSection'
 import { SettingsSelect } from './SettingsSelect'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 
@@ -26,7 +25,7 @@ function readRows(rows: VerificationRow[], onInvalid: (line: string) => void): R
 
 /** One repository-scoped command list (verification checks or setup commands): repository, command line, label, reorder, remove, add.
  *  `keys` selects the i18n namespace branch so every visible string and accessible name stays distinct per list. */
-export function CommandListEditor({ rows, repositories, onChange, keys, placeholder, toolbar, testId }: {
+function CommandListEditor({ rows, repositories, onChange, keys, placeholder, toolbar, testId }: {
   rows: VerificationRow[]; repositories: Array<{ id: string; name: string }>; onChange: (rows: VerificationRow[]) => void
   keys: 'verification' | 'setup'; placeholder: string; toolbar?: ReactNode; testId: string
 }) {
@@ -72,13 +71,13 @@ export function AgentRuntimeSettingsSection() {
   const { activeProjectId, projects } = useDesktop()
   const cache = useRef(new Map<string, AgentRuntimeSettingsResponse>())
   const project = projects.find(item => item.id === activeProjectId)
-  return activeProjectId ? <RuntimeSettings key={activeProjectId} projectId={activeProjectId} cache={cache.current} repositories={projectRepositories(project).map(({ id, name }) => ({ id, name }))} providers={project ? (project.providers?.length ? project.providers : project.provider ? [project.provider] : []) : []} /> : null
+  return activeProjectId ? <RuntimeSettings key={activeProjectId} projectId={activeProjectId} cache={cache.current} repositories={projectRepositories(project).map(({ id, name }) => ({ id, name }))} /> : null
 }
 
-function RuntimeSettings({ projectId, cache, repositories, providers }: { projectId: string; cache: Map<string, AgentRuntimeSettingsResponse>; repositories: Array<{ id: string; name: string }>; providers: readonly string[] }) {
+function RuntimeSettings({ projectId, cache, repositories }: { projectId: string; cache: Map<string, AgentRuntimeSettingsResponse>; repositories: Array<{ id: string; name: string }> }) {
   const { t } = useTranslation('agentRuntime')
   const cached = cache.get(projectId)
-  const [config, setConfig] = useState<AgentRuntimeConfig | null>(cached?.config ?? null)
+  const [config, setConfig] = useState<ProjectChecks | null>(cached?.config ?? null)
   const [rows, setRows] = useState<VerificationRow[]>(rowsFrom(cached?.config.verification))
   const [setupRows, setSetupRows] = useState<VerificationRow[]>(rowsFrom(cached?.config.setup))
   const [busy, setBusy] = useState(false), [detecting, setDetecting] = useState(false)
@@ -154,7 +153,7 @@ function RuntimeSettings({ projectId, cache, repositories, providers }: { projec
     if (!setup) return
     setBusy(true)
     try {
-      const response = await fetch(endpoint, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...config, verification: commands, setup }) })
+      const response = await fetch(endpoint, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ verification: commands, setup }) })
       const data = await response.json() as AgentRuntimeSettingsResponse & { error?: string; message?: string }
       if (!response.ok) throw new Error(data.message ?? data.error ?? t('saveFailed'))
       if (!isAgentRuntimeSettingsResponse(data)) throw new Error(t('saveFailed'))
@@ -184,7 +183,7 @@ function RuntimeSettings({ projectId, cache, repositories, providers }: { projec
   }
 
   return <Card id="agent-runtime-settings">
-    <CardHeader><CardTitle>{t('verification.title')}</CardTitle><CardDescription>{t('loopAgents.projectHint')}</CardDescription></CardHeader>
+    <CardHeader><CardTitle>{t('verification.title')}</CardTitle><CardDescription>{t('verification.projectHint')}</CardDescription></CardHeader>
     <CardContent className="space-y-4">
       {loading && <p role="status">{t('loading')}</p>}
       {error && <p role="alert" className="text-destructive">{error}</p>}
@@ -196,8 +195,6 @@ function RuntimeSettings({ projectId, cache, repositories, providers }: { projec
           <Button disabled={busy} onClick={() => void save()}>{busy ? t('saving') : t('save')}</Button>
         </div>
       </fieldset>}
-      {/* Saved on change (its own endpoint), independent of the verification draft above. */}
-      {config && <TriageEngineSection projectId={projectId} providers={providers} />}
     </CardContent>
   </Card>
 }

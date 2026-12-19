@@ -7,22 +7,15 @@
  * backoff, holds the person's queued messages (a turn now would fail the same way),
  * and when the API answers again it continues with a short automatic note.
  *
- * Autonomy decides who continues:
- * - `auto`: an autonomous mission (permission level 3, autonomy `autoContinue` on)
- *   continues by itself, as it does after a background limit. A resume that fails
- *   on the network again keeps waiting within the same window.
- * - `retry_once`: any other mission shows "Connection lost · Retry" and retries the
+ * Who continues:
+ * - `retry_once`: the mission shows "Connection lost · Retry" and retries the
  *   interrupted turn once when the network is back. That turn is work the person
  *   already asked for (their message, or the turn that was running), so one retry
  *   adds nothing they did not approve; a second loss is theirs to retry.
  * - `manual`: the window ran out (30 min), the one retry was spent, or the person
  *   paused it: nothing continues until the person retries or cancels.
- *
- * Resumes are not automatic continuations: they do not count toward
- * `maxAutoContinuesPerDay`. That cap bounds how far an autonomous mission extends
- * its work on its own after a limit; a resume re-runs the interrupted turn, adds no
- * work, and an outage outside the mission must not spend the day's continuations.
- * The window bounds it instead.
+ * - `auto`: only in a wait an older version stored; it is read back as `retry_once`
+ *   (a mission never continues on its own).
  *
  * Stored in desktop_settings (no migration): `mission_network_wait:<id>` survives a
  * restart, so a wait that outlives the app still resumes.
@@ -32,7 +25,7 @@ import net from 'node:net'
 import type { DbInstance } from '../../../db'
 import { getDesktopSetting, setDesktopSetting } from '../../../desktop-db'
 
-export type NetworkWaitMode = 'auto' | 'retry_once' | 'manual'
+type NetworkWaitMode = 'auto' | 'retry_once' | 'manual'
 
 export interface NetworkWaitState {
   /** One outage: the id of its history row and of each resume turn. */
@@ -60,11 +53,11 @@ export interface NetworkWaitState {
 /** How long a mission waits for the provider before it stops and asks the person. */
 export const NETWORK_WAIT_WINDOW_MS = 30 * 60_000
 /** Probe delays: quick at first (most cuts are short), then once a minute. */
-export const NETWORK_PROBE_BACKOFF_MS: readonly number[] = Object.freeze([5_000, 10_000, 20_000, 40_000, 60_000])
+const NETWORK_PROBE_BACKOFF_MS: readonly number[] = Object.freeze([5_000, 10_000, 20_000, 40_000, 60_000])
 /** With no API to probe (an unknown provider), a resume is simply tried after this long. */
 export const NETWORK_BLIND_RETRY_MS = 60_000
 /** A probe that takes longer than this counts as unreachable. */
-export const NETWORK_PROBE_TIMEOUT_MS = 5_000
+const NETWORK_PROBE_TIMEOUT_MS = 5_000
 
 export const MISSION_NETWORK_WAIT_KIND = 'mission-network-wait'
 
@@ -74,9 +67,9 @@ export function nextProbeDelay(probes: number): number {
   return NETWORK_PROBE_BACKOFF_MS[Math.min(probes, NETWORK_PROBE_BACKOFF_MS.length - 1)]!
 }
 
-/** Who continues after the outage (see the module comment). Pure. */
-export function networkWaitMode(input: { tierLevel: number; autoContinue: boolean }): NetworkWaitMode {
-  return input.tierLevel === 3 && input.autoContinue ? 'auto' : 'retry_once'
+/** Who continues after the outage (see the module comment): one retry, then the person. A mission never continues on its own. */
+export function networkWaitMode(): NetworkWaitMode {
+  return 'retry_once'
 }
 
 /**
@@ -95,7 +88,7 @@ export function openNetworkWait(input: {
   const previous = input.previous && Date.parse(input.previous.deadline) > input.now ? input.previous : null
   const reason = input.reason.replace(/\s+/g, ' ').trim().slice(0, 300)
   if (previous) {
-    // The one retry of a mission that is not autonomous is spent: the person decides now.
+    // The one retry is spent: the person decides now (`auto` only survives in a wait an older version stored).
     const mode: NetworkWaitMode = previous.mode === 'auto' && input.mode === 'auto' ? 'auto' : previous.resumes > 0 ? 'manual' : input.mode
     return { ...previous, reason, mode, paused: false, probes: 0, nextProbeAt: mode === 'manual' ? null : new Date(input.now + nextProbeDelay(0)).toISOString(), message: input.message ?? previous.message }
   }
@@ -124,7 +117,7 @@ export function networkResumeNote(state: Pick<NetworkWaitState, 'since' | 'provi
     'If what you were doing no longer applies, say why and stop.'
 }
 
-export function readNetworkWait(db: DbInstance, conversationId: string): NetworkWaitState | null {
+function readNetworkWait(db: DbInstance, conversationId: string): NetworkWaitState | null {
   const raw = getDesktopSetting(db, key(conversationId))
   if (!raw) return null
   try {

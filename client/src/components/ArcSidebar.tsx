@@ -11,7 +11,7 @@ import { createPortal } from 'react-dom'
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowUp, FolderOpen, Plus, Settings, X, Workflow, ChevronRight, ChevronDown, MessageSquare, MessagesSquare, LayoutGrid, Search, Home, Heart, Puzzle, RotateCw, Archive, ArchiveRestore } from 'lucide-react'
+import { ArrowDown, ArrowUp, FolderOpen, Plus, Settings, X, ChevronRight, ChevronDown, MessageSquare, MessagesSquare, LayoutGrid, Search, Home, Heart, Puzzle, Archive, ArchiveRestore } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type Modifier } from '@dnd-kit/core'
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
@@ -20,7 +20,6 @@ import { useResizableSidebar } from '../hooks/useResizableSidebar'
 import { MissionFilterMenu, type MissionFilter } from './MissionFilterMenu'
 import { SidebarResizeGrip } from './SidebarResizeGrip'
 import { localizedRelativeTime, absoluteTime } from '../lib/relative-time'
-import { useAssembleProgress } from '../features/jobs/hooks/useAssembleProgress'
 import { useDesktop } from '../hooks/useDesktop'
 import type { DesktopProject } from '../hooks/useDesktop'
 import { useSidebarPin } from '../context/SidebarPinContext'
@@ -29,14 +28,13 @@ import { useInterfaceLevel } from '../context/InterfaceLevelContext'
 import { hasHiddenConcepts } from '../lib/interface-level'
 import { useAgentChat } from '../features/missions/context/AgentChatContext'
 import { useStreamingConversationIds } from '../features/missions/hooks/useAgentLive'
-import { useMissionConversationMarks } from '../features/missions/context/MissionExtensionsContext'
-import { MissionAttentionMark, MissionModeRowMark } from '../features/missions/components/MissionModeBadge'
+import { MissionAttentionMark } from '../features/missions/components/MissionAttentionMark'
 import { RunStateDot } from './ui/run-state/run-state-dot'
 import { motion } from 'motion/react'
 import { useMissionSessions } from '../features/missions/context/MissionSessionsContext'
 import type { AgentConversation } from '../features/missions/lib/agent-api'
 import { filterActiveConversations } from '../lib/filterActiveConversations'
-import { FEATURE_LOOPS_SECTION, FEATURE_AGENT_MODE } from '../lib/feature-flags'
+import { FEATURE_AGENT_MODE } from '../lib/feature-flags'
 
 import { notifyError } from '../lib/notify-error'
 
@@ -190,12 +188,10 @@ function ConversationRow({
   const { t } = useTranslation('agent')
   const label = conversation.title?.trim() || t('untitled')
   const [confirming, setConfirming] = useState(false)
-  // Marks next to the title: a delivery waits for the person; the mission is in Intent.
+  // The mark next to the title: something of the mission waits for the person.
   const chat = useAgentChat()
   const attention = chat.attentionConversationIds?.has(conversation.id) ?? false
   const attentionKind = chat.attentionKinds?.get(conversation.id) ?? 'decision'
-  const markRefs = useMemo(() => [{ id: conversation.id, pinned_project_id: conversation.pinned_project_id ?? null }], [conversation.id, conversation.pinned_project_id])
-  const modeMark = useMissionConversationMarks(markRefs).get(conversation.id) ?? null
   const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Rename from the row's menu or a double-click: the name becomes a field with its text selected.
@@ -377,7 +373,6 @@ function ConversationRow({
             {unread && <span aria-hidden className="h-1.5 w-1.5 flex-shrink-0 rounded-full bg-accent-primary" data-testid="conversation-unread-dot" />}
             <span className="flex-1" aria-hidden />
             {streaming && <RunStateDot state="working" data-testid="conversation-live-dot" />}
-            {modeMark && <MissionModeRowMark badge={modeMark} />}
             {attention && <MissionAttentionMark kind={attentionKind} />}
             {unread && <span className="sr-only">{t('unread')}</span>}
             {streaming && <span className="sr-only">{t('live')}</span>}
@@ -446,7 +441,6 @@ function ConversationRow({
 
 interface ArcSidebarProps {
   onAddProject: () => void
-  onOpenLoops: () => void
   onOpenPlugins: () => void
 }
 
@@ -510,8 +504,6 @@ function ProjectItem({
   onUnarchiveConversation,
   pendingConversationIds,
   onOpenProjectSettings,
-  assembleStatus = 'ready',
-  onRetryAssemble,
   onMoveUp,
   onMoveDown,
 }: {
@@ -541,9 +533,6 @@ function ProjectItem({
   pendingConversationIds?: ReadonlySet<string>
   /** Hover gear (Agent Mode): open this project's settings modal. */
   onOpenProjectSettings?: () => void
-  /** Silent-add workspace assembly state (silent-project-add). */
-  assembleStatus?: 'assembling' | 'failed' | 'ready'
-  onRetryAssemble?: () => void
   /** Reorder from the row menu (the keyboard's way to do what dragging does); absent at the edge. */
   onMoveUp?: () => void
   onMoveDown?: () => void
@@ -714,34 +703,6 @@ function ProjectItem({
             aria-expanded={treeOpen}
           >
             {treeOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-          </button>
-        )}
-        {assembleStatus === 'assembling' && (
-          <span
-            role="status"
-            className={cn('inline-flex flex-shrink-0', !expanded && 'absolute bottom-1 right-1')}
-            title={t('projects.assembling')}
-            data-testid="assemble-indicator"
-          >
-            <RunStateDot state="working" />
-            <span className="sr-only">{t('projects.assembling')}</span>
-          </span>
-        )}
-        {assembleStatus === 'failed' && (
-          <button
-            type="button"
-            onClick={(e) => { e.stopPropagation(); onRetryAssemble?.() }}
-            className={cn(
-              'flex flex-shrink-0 items-center justify-center gap-1 rounded text-accent-warning bg-accent-warning/10 hover:bg-accent-warning/20 transition-colors',
-              ROW_FOCUS,
-              expanded ? 'h-5 px-1.5 text-caption font-medium' : 'absolute -bottom-0.5 right-0 h-4 w-4',
-            )}
-            title={t('projects.assembleFailed')}
-            data-testid="assemble-retry"
-            aria-label={t('projects.assembleFailed')}
-          >
-            <RotateCw className="h-3 w-3" aria-hidden />
-            {expanded && <span>{t('projects.retrySetup')}</span>}
           </button>
         )}
         {expanded && (
@@ -915,24 +876,20 @@ function GroupHeader({
 
 export function ArcSidebar({
   onAddProject,
-  onOpenLoops,
   onOpenPlugins,
 }: ArcSidebarProps) {
   const { t } = useTranslation('nav')
   const { t: tAgent } = useTranslation('agent')
   const { projects, activeProjectId, setActiveProjectId, removeProject, reorderProjects } = useDesktop()
-  const assembleProgress = useAssembleProgress()
   const navigate = useNavigate()
   const location = useLocation()
-  const onLoopsRoute = location.pathname.startsWith('/loops')
   const onPluginsRoute = location.pathname.startsWith('/plugins')
-  const onGlobalRoute = onLoopsRoute || onPluginsRoute || location.pathname.startsWith('/docs')
+  const onGlobalRoute = onPluginsRoute || location.pathname.startsWith('/docs')
   const { leftMode, setLeftMode } = useSidebarPin()
   const { uiMode, requestedMode, toggleUiMode } = useUiMode()
-  // Progressive disclosure: the Board switch and Loops appear once they are useful (or on screen).
+  // Progressive disclosure: the Board switch appears once it is useful (or on screen).
   const disclosure = useInterfaceLevel()
   const showModeSwitch = disclosure.isVisible('board') || uiMode === 'kanban' || requestedMode === 'kanban'
-  const showLoops = disclosure.isVisible('loops') || onLoopsRoute
   const somethingHidden = hasHiddenConcepts(disclosure.state)
   const [showingEverything, setShowingEverything] = useState(false)
   const showEverything = () => {
@@ -1053,7 +1010,7 @@ export function ArcSidebar({
     })
   }
 
-  // Also leaves a global route (/loops, /docs, /settings) so the thread is visible on the agent surface.
+  // Also leaves a global route (/plugins, /docs, /settings) so the thread is visible on the agent surface.
   const handleSelectConversation = useOpenMission()
 
   const pendingMissionActionsRef = useRef(new Set<string>())
@@ -1112,7 +1069,7 @@ export function ArcSidebar({
   }
 
   // Selecting a project from the sidebar. When the user is on a GLOBAL route
-  // (/loops, /docs) and taps a project, switching activeProjectId alone doesn't
+  // (/plugins, /docs) and taps a project, switching activeProjectId alone doesn't
   // leave the global page — and tapping the ALREADY-active project is a no-op
   // (no state change → the route-memory effect never fires). So when on a global
   // route, navigate the active project back to its dashboard explicitly; a
@@ -1320,40 +1277,23 @@ export function ArcSidebar({
         </div>
       )}
 
-      {/* Loops + Plugins — global tools, above the project list */}
-      {FEATURE_LOOPS_SECTION && (
-        <>
-          {/* The tour's Loops stop points here only while Loops is shown. */}
-          <nav data-tour={showLoops ? 'sidebar-tools' : undefined} aria-label={t('arcSidebar.sectionTools')} className="py-2 px-1.5">
-            {expanded && <div className={SECTION_LABEL} aria-hidden>{t('arcSidebar.sectionTools')}</div>}
-            {showLoops && <button
-              type="button"
-              onClick={onOpenLoops}
-              className={rowClass(onLoopsRoute)}
-              aria-label={t('arcSidebar.loops')}
-              aria-current={onLoopsRoute ? 'page' : undefined}
-              title={!expanded ? t('arcSidebar.loops') : undefined}
-            >
-              {onLoopsRoute && <NavRailIndicator />}
-              <Workflow className={cn('w-4 h-4 flex-shrink-0', onLoopsRoute && 'text-accent-primary')} />
-              {expanded && <span className="text-xs whitespace-nowrap">{t('arcSidebar.loops')}</span>}
-            </button>}
-            <button
-              type="button"
-              onClick={onOpenPlugins}
-              className={cn(showLoops && 'mt-0.5', rowClass(onPluginsRoute))}
-              aria-label={t('arcSidebar.plugins')}
-              aria-current={onPluginsRoute ? 'page' : undefined}
-              title={!expanded ? t('arcSidebar.plugins') : undefined}
-            >
-              {onPluginsRoute && <NavRailIndicator />}
-              <Puzzle className={cn('w-4 h-4 flex-shrink-0', onPluginsRoute && 'text-accent-primary')} />
-              {expanded && <span className="text-xs whitespace-nowrap">{t('arcSidebar.plugins')}</span>}
-            </button>
-          </nav>
-          <div className="border-t border-border" aria-hidden />
-        </>
-      )}
+      {/* Plugins — a global tool, above the project list */}
+      <nav aria-label={t('arcSidebar.sectionTools')} className="py-2 px-1.5">
+        {expanded && <div className={SECTION_LABEL} aria-hidden>{t('arcSidebar.sectionTools')}</div>}
+        <button
+          type="button"
+          onClick={onOpenPlugins}
+          className={rowClass(onPluginsRoute)}
+          aria-label={t('arcSidebar.plugins')}
+          aria-current={onPluginsRoute ? 'page' : undefined}
+          title={!expanded ? t('arcSidebar.plugins') : undefined}
+        >
+          {onPluginsRoute && <NavRailIndicator />}
+          <Puzzle className={cn('w-4 h-4 flex-shrink-0', onPluginsRoute && 'text-accent-primary')} />
+          {expanded && <span className="text-xs whitespace-nowrap">{t('arcSidebar.plugins')}</span>}
+        </button>
+      </nav>
+      <div className="border-t border-border" aria-hidden />
 
       {/* Projects list */}
       <nav data-tour="sidebar-projects" aria-label={t('arcSidebar.sectionProjects')} className="flex-1 overflow-y-auto py-2 px-1.5 space-y-0.5">
@@ -1473,8 +1413,6 @@ export function ArcSidebar({
               onArchiveConversation={(id) => void handleArchiveConversation(id)}
               onUnarchiveConversation={(id) => void handleUnarchiveConversation(id)}
               pendingConversationIds={pendingMissionActions}
-              assembleStatus={assembleProgress.statusFor(project.id)}
-              onRetryAssemble={() => { void assembleProgress.retry(project.id) }}
               onOpenProjectSettings={agentMode ? () => openProjectSettings(undefined, undefined, project.id) : undefined}
             />
             </SortableProject>

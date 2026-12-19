@@ -25,7 +25,7 @@ vi.mock('../../../providers/hooks/useAvailableProviders', () => ({
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), info: vi.fn(), success: vi.fn(), dismiss: vi.fn(), loading: vi.fn() }) }))
 
 const { CONV } = vi.hoisted(() => ({
-  CONV: { id: 'c1', title: 'Fix limits', provider: 'claude', model: null, session_id: null, pinned_project_id: null, tier_level: 0 as const, created_at: '', updated_at: '', archivedAt: null, reasoning_effort: null },
+  CONV: { id: 'c1', title: 'Fix limits', provider: 'claude', model: null, session_id: null, pinned_project_id: null, created_at: '', updated_at: '', archivedAt: null, reasoning_effort: null },
 }))
 vi.mock('../../lib/agent-api', async (orig) => {
   const actual = await orig<typeof import('../../lib/agent-api')>()

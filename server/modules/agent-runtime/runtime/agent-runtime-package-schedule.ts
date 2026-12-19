@@ -3,10 +3,10 @@ import { configureSharedRuntimePackageCache, sharedRuntimePackageCache } from '.
 
 export { configureSharedRuntimePackageCache }
 
-/** The current Core build plus the two before it stay, whatever references them. */
+/** The three most recently used Core builds stay, whatever references them. */
 export const SHARED_PACKAGE_KEEP_RECENT = 3
-/** A package used within the last hour is never collected (a launch may be about to pin it). */
-export const SHARED_PACKAGE_MIN_AGE_MS = 60 * 60_000
+/** A package used within the last hour is never collected. */
+const SHARED_PACKAGE_MIN_AGE_MS = 60 * 60_000
 const FIRST_COLLECTION_MS = 5 * 60_000
 const COLLECTION_INTERVAL_MS = 6 * 60 * 60_000
 
@@ -18,7 +18,7 @@ export async function collectSharedRuntimePackagesNow(input: { projectsRoot: str
   try {
     const result = collectSharedRuntimePackages({ cache, projectsRoot: input.projectsRoot, pipelineRoots: input.pipelineRoots(), keepRecent: SHARED_PACKAGE_KEEP_RECENT, minimumAgeMs: SHARED_PACKAGE_MIN_AGE_MS, now: (input.now ?? Date.now)() })
     await removeCollectedPackages(result.garbage)
-    if (result.collected.length) log(`[runtime-packages] collected ${result.collected.length} unused Core build(s); kept ${result.referenced.length} still pinned by runs`)
+    if (result.collected.length) log(`[runtime-packages] collected ${result.collected.length} unused Core build(s); kept ${result.referenced.length} a saved run still names`)
     return result.collected
   } catch (error) {
     log(`[runtime-packages] collection skipped: ${error instanceof Error ? error.message : String(error)}`)

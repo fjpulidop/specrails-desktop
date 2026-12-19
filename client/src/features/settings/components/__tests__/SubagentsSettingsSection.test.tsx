@@ -32,7 +32,7 @@ describe('ProjectSubagentsSection', () => {
     const toggle = await screen.findByRole('switch', { name: 'Allow sub-agents in this project' })
     expect(toggle).toHaveAttribute('aria-checked', 'false')
     expect(screen.getByText(/uses its own tokens/)).toBeInTheDocument()
-    expect(screen.getByText(/Implement pipelines are not affected/)).toBeInTheDocument()
+    expect(screen.getByText(/apply a change once those finish/)).toBeInTheDocument()
     fireEvent.click(toggle)
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Sub-agents allowed'))
     expect(toggle).toHaveAttribute('aria-checked', 'true')

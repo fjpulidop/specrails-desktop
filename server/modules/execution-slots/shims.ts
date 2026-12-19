@@ -15,7 +15,7 @@
 
 export const SHIM_MARKER = 'specrails-execution-slot-shim'
 
-export interface WrapperInput {
+interface WrapperInput {
   /** Node that runs Core (Desktop's bundled runtime). */
   node: string
   /** Core's CLI entry (`bin/specrails-core.mjs`). */
@@ -24,7 +24,7 @@ export interface WrapperInput {
   root: string
 }
 
-export interface CommandShimInput {
+interface CommandShimInput {
   command: string
   classes: readonly string[]
   /** Absolute path of the wrapper (`sr-slot`, `sr-slot.cmd`). */

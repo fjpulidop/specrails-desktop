@@ -5,7 +5,7 @@
 // never exposed.
 
 export { MobileGateway } from './mobile-gateway'
-export type { MobileGatewayStatus, MobileGatewayDeps } from './mobile-gateway'
+export type {  } from './mobile-gateway'
 export { createMobileAdminRouter } from './mobile-admin-router'
 export { getMobileEventBus } from './mobile-event-bus'
 export { MOBILE_ALLOWLIST } from './mobile-router'

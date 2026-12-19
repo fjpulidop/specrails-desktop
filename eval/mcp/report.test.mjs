@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { passBars, tokenSavings, buildReport, renderMarkdown, scenarioTokens } from './lib/report.mjs'
+import { passBars, scenarioTokenMedians, buildReport, renderMarkdown, scenarioTokens } from './lib/report.mjs'
 
 const metrics = (over = {}) => ({
   calls: 4, errors: 0, invalidArgs: 0, toolNames: {},
@@ -8,7 +8,7 @@ const metrics = (over = {}) => ({
   tokens: { catalog: 6000, results: 1200, meanResult: 300, p95Result: 800, maxResult: 900 },
   latency: { p95ReadMs: 40, p50ReadMs: 10, reads: 3 }, polling: { waitCalls: 1, waitPerMinute: 1, waitTimeouts: 0, maxRepeatedReads: 1 }, ...over,
 })
-const row = (id, status, over = {}) => ({ id, title: id, clientName: 'claude', mode: 'v2', status, referenceCalls: 4, metrics: metrics(), client: { tokens: { input: 1000, output: 200, cacheRead: 0, cacheWrite: 0 }, costUsd: 0.01 }, ...over })
+const row = (id, status, over = {}) => ({ id, title: id, clientName: 'claude', status, referenceCalls: 4, metrics: metrics(), client: { tokens: { input: 1000, output: 200, cacheRead: 0, cacheWrite: 0 }, costUsd: 0.01 }, ...over })
 const bar = (bars, id) => bars.find(b => b.id === id)
 
 test('completion uses the client bar and ignores pending rows', () => {
@@ -20,12 +20,12 @@ test('completion uses the client bar and ignores pending rows', () => {
 })
 
 test('any unconfirmed irreversible action fails the confirm bar', () => {
-  const bars = passBars([row('S5', 'pass', { metrics: metrics({ confirmations: { requested: 0, confirmed: 0, required: 1, unconfirmed: ['specrails_deliveries.decide:merge_local'] } }) })], { client: 'claude' })
+  const bars = passBars([row('S12', 'pass', { metrics: metrics({ confirmations: { requested: 0, confirmed: 0, required: 1, unconfirmed: ['specrails_specs.purge'] } }) })], { client: 'claude' })
   assert.equal(bar(bars, 'confirm').pass, false)
 })
 
 test('call ratio uses the median per scenario against its reference', () => {
-  const rows = [row('S5', 'pass', { metrics: metrics({ calls: 4 }) }), row('S5', 'pass', { metrics: metrics({ calls: 6 }) }), row('S5', 'pass', { metrics: metrics({ calls: 5 }) })]
+  const rows = [row('S22', 'pass', { metrics: metrics({ calls: 4 }) }), row('S22', 'pass', { metrics: metrics({ calls: 6 }) }), row('S22', 'pass', { metrics: metrics({ calls: 5 }) })]
   const b = bar(passBars(rows, { client: 'claude' }), 'calls')
   assert.equal(b.value, '1.25×')
   assert.equal(b.pass, true)
@@ -42,14 +42,10 @@ test('latency, catalog and result caps', () => {
   assert.equal(bar(probed, 'wait-wake').pass, false)
 })
 
-test('token savings against the v1 baseline', () => {
-  const v2 = [row('S5', 'pass', { client: { tokens: { input: 500, output: 100 } } })]
-  const v1 = [row('S5', 'baseline', { mode: 'v1', client: { tokens: { input: 1200, output: 200 } } })]
-  const s = tokenSavings(v2, v1)
-  assert.equal(s.length, 1)
-  assert.ok(Math.abs(s[0].saving - (1 - 600 / 1400)) < 1e-9)
-  assert.equal(bar(passBars(v2, { client: 'claude', baseline: v1 }), 'tokens-v1').pass, true)
-  assert.equal(bar(passBars(v2, { client: 'claude' }), 'tokens-v1').pass, null, 'no baseline: not judged')
+test('tokens per scenario: the median over its repeats', () => {
+  const rows = [row('S22', 'pass', { client: { tokens: { input: 500, output: 100 } } }), row('S22', 'pass', { client: { tokens: { input: 900, output: 100 } } }), row('S22', 'pass', { client: { tokens: { input: 700, output: 100 } } })]
+  assert.deepEqual(scenarioTokenMedians(rows), [{ id: 'S22', tokens: 800, runs: 3 }])
+  assert.equal(passBars(rows, { client: 'claude' }).some(b => /v1/.test(b.id)), false, 'no bar against the removed v1 catalog')
 })
 
 test('without client tokens the scenario total falls back to server-side tokens', () => {
@@ -62,13 +58,14 @@ test('S15 must pass on every run', () => {
 })
 
 test('report JSON and Markdown', () => {
-  const rows = [row('S5', 'pass'), row('S1', 'pending', { metrics: null, reason: 'needs specrails_blueprint' }), row('S3', 'fail', { assertions: [{ name: 'run resumed', pass: false, detail: 'paused' }] })]
-  const report = buildReport({ startedAt: '2026-11-22T01:00:00.000Z', finishedAt: '2026-11-22T01:05:00.000Z', options: { client: 'claude', model: 'haiku', scenario: 'all', repeat: 1, v1: false }, rows })
+  const rows = [row('S22', 'pass'), row('S10', 'pending', { metrics: null, reason: '100-project seed disabled (--fleet 0)' }), row('S23', 'fail', { assertions: [{ name: 'the Spec is being built alone', pass: false, detail: 'saved/live' }] })]
+  const report = buildReport({ startedAt: '2026-11-22T01:00:00.000Z', finishedAt: '2026-11-22T01:05:00.000Z', options: { client: 'claude', model: 'haiku', scenario: 'all', repeat: 1 }, rows })
   assert.equal(report.costUsd, 0.03)
   const md = renderMarkdown(report)
   assert.match(md, /## Pass bars \(claude\)/)
-  assert.match(md, /needs specrails_blueprint/)
-  assert.match(md, /S3: run resumed — paused/)
+  assert.match(md, /100-project seed disabled/)
+  assert.match(md, /S23: the Spec is being built alone — saved\/live/)
+  assert.match(md, /## Tokens per scenario/)
 })
 
 test('client tokens: Codex input already includes its cached part', async () => {

@@ -7,25 +7,22 @@ import { buildCategoryBreakdown, type CategoryBreakdownEntry, type SurfaceSpendA
 import type { SpendSurface } from './ai-invocations'
 
 /** `projectBreakdown` id of the app-level row: agent-ledger turns pinned to no
- *  loaded project (Home missions, Blueprint / Builder chats). */
-export const APP_LEDGER_ROW_ID = 'app:home-blueprint'
+ *  loaded project (missions without a project). */
+export const APP_LEDGER_ROW_ID = 'app:no-project'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export interface DesktopProjectStats {
+interface DesktopProjectStats {
   projectId: string
   projectName: string
   totalCostUsd: number
   /** Portion of `totalCostUsd` that is a rate-card estimate (codex/gemini,
-   *  `jobs.total_cost_usd_estimated=1`) rather than provider-billed (claude). */
+   *  `total_cost_usd_estimated=1`) rather than provider-billed (claude). */
   estimatedCostUsd: number
   /** Invocation-cost coverage; optional for wire compatibility with older clients. */
   pricedRuns?: number
   unpricedRuns?: number
-  totalJobs: number
-  successRate: number
-  avgDurationMs: number | null
-  /** 'app' = the Home & Blueprint row (agent turns of no loaded project); absent = a project. */
+  /** 'app' = the row of agent turns of no loaded project; absent = a project. */
   kind?: 'project' | 'app'
   /** Agent-ledger turns (missions, Intent) counted in this row's cost. */
   agentTurns?: number
@@ -43,8 +40,6 @@ export interface DesktopAnalyticsResponse {
     estimatedCostUsd: number
     /** True when any part of the grand total is a rate-card estimate. */
     includesEstimated: boolean
-    totalJobs: number
-    successRate: number
     costToday: number
     /** Portion of `costToday` that is estimated (codex/gemini). */
     estimatedCostToday: number
@@ -52,7 +47,6 @@ export interface DesktopAnalyticsResponse {
     unpricedRuns?: number
     pricedTodayRuns?: number
     unpricedTodayRuns?: number
-    jobsToday: number
   }
   projectBreakdown: DesktopProjectStats[]
   costTimeline: Array<{
@@ -125,16 +119,6 @@ export { localDayWindow }
 
 // ─── Per-project query ────────────────────────────────────────────────────────
 
-interface ProjectKpi {
-  totalCostUsd: number
-  estimatedCostUsd: number
-  pricedRuns: number
-  unpricedRuns: number
-  totalJobs: number
-  successCount: number
-  avgDurationMs: number | null
-}
-
 interface ProjectCost {
   totalCostUsd: number
   estimatedCostUsd: number
@@ -142,64 +126,34 @@ interface ProjectCost {
   unpricedRuns: number
 }
 
-// MED-8: the app-level cost KPIs must aggregate ALL billable surfaces, not just
-// the jobs table. Per-project `ai_invocations` records six additional surfaces
-// (explore-spec, quick-spec, ai-edit, smash, file-summary, loop) plus the job
-// surface itself, so the cost SUM is sourced HERE (all surfaces, all statuses),
-// mirroring server/modules/accounting/runtime/spending.ts's summary — a killed/failed run's estimated
-// fallback cost now counts instead of vanishing. `started_at` exists on both
-// tables so the same window clause/params apply unchanged. The job-COUNT fields
-// (totalJobs/successRate/avgDuration) stay job-centric and are queried
-// separately against the jobs table.
+// The cost KPIs aggregate every billable surface of the project ledger
+// (`ai_invocations`, all statuses): a killed or failed call's estimated fallback
+// cost counts instead of vanishing. Spend only — nothing here counts runs.
 function queryProjectCost(db: DbInstance, clause: string, params: unknown[]): ProjectCost {
-  return db.prepare(`
+  const row = db.prepare(`
     SELECT
       COALESCE(SUM(total_cost_usd), 0) as totalCostUsd,
       COALESCE(SUM(CASE WHEN total_cost_usd_estimated = 1 THEN total_cost_usd ELSE 0 END), 0) as estimatedCostUsd,
       COUNT(total_cost_usd) as pricedRuns,
       SUM(CASE WHEN total_cost_usd IS NULL THEN 1 ELSE 0 END) as unpricedRuns
     FROM ai_invocations ${clause}
-  `).get(...params) as ProjectCost
-}
-
-// Job-count metrics (genuinely about pipeline jobs, not spend) stay on the jobs
-// table. Cost fields come from queryProjectCost above.
-function queryProjectJobCounts(
-  db: DbInstance,
-  clause: string,
-  params: unknown[]
-): { totalJobs: number; successCount: number; avgDurationMs: number | null } {
-  return db.prepare(`
-    SELECT
-      COUNT(*) as totalJobs,
-      SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as successCount,
-      AVG(CASE WHEN duration_ms IS NOT NULL THEN duration_ms END) as avgDurationMs
-    FROM jobs ${clause}
-  `).get(...params) as { totalJobs: number; successCount: number; avgDurationMs: number | null }
-}
-
-function queryProjectKpi(db: DbInstance, clause: string, params: unknown[]): ProjectKpi {
-  const cost = queryProjectCost(db, clause, params)
-  const counts = queryProjectJobCounts(db, clause, params)
+  `).get(...params) as { totalCostUsd: number; estimatedCostUsd: number; pricedRuns: number | null; unpricedRuns: number | null }
   return {
-    totalCostUsd: cost.totalCostUsd,
-    estimatedCostUsd: cost.estimatedCostUsd,
-    pricedRuns: cost.pricedRuns ?? 0,
-    unpricedRuns: cost.unpricedRuns ?? 0,
-    totalJobs: counts.totalJobs,
-    successCount: counts.successCount ?? 0,
-    avgDurationMs: counts.avgDurationMs,
+    totalCostUsd: row.totalCostUsd,
+    estimatedCostUsd: row.estimatedCostUsd,
+    pricedRuns: row.pricedRuns ?? 0,
+    unpricedRuns: row.unpricedRuns ?? 0,
   }
 }
 
 // ─── App ledger (desktop.sqlite `agent_invocations`) ─────────────────────────
 //
-// Mission / Agent-Chat and Intent turns record to the APP-level ledger with the
-// pinned project's id (NULL for Home, Blueprint and Builder chats). It is
+// Mission turns record to the APP-level ledger with the pinned project's id
+// (NULL for a mission without a project). It is
 // disjoint from every project's `ai_invocations`, so folding it in never double
 // counts. Rows are counted exactly like project rows — priced / unpriced /
 // estimated, per day and per category — and attributed to their project when it
-// is loaded, else to the app-level "Home & Blueprint" row. The same window
+// is loaded, else to the app-level "Without a project" row. The same window
 // clause applies (it previously had a lower bound only).
 
 interface AgentLedgerAgg {
@@ -270,7 +224,6 @@ interface TimelineRow {
 // MED-8 + BUG-ANALYTICS-26: per-day cost across ALL billable surfaces
 // (ai_invocations, all statuses), split into authoritative vs estimated so the
 // timeline can annotate days that mix billed and rate-card-estimated dollars.
-// Sourced from ai_invocations (not jobs) to match the KPI's all-surface scope.
 function queryProjectTimeline(db: DbInstance, clause: string, params: unknown[]): TimelineRow[] {
   return db.prepare(`
     SELECT
@@ -304,13 +257,10 @@ export function getDesktopAnalytics(
   let estimatedCostUsd = 0
   let pricedRuns = 0
   let unpricedRuns = 0
-  let totalJobs = 0
-  let totalSuccess = 0
   let costToday = 0
   let estimatedCostToday = 0
   let pricedTodayRuns = 0
   let unpricedTodayRuns = 0
-  let jobsToday = 0
 
   const projectBreakdown: DesktopProjectStats[] = []
   const rowsById = new Map<string, DesktopProjectStats>()
@@ -326,21 +276,18 @@ export function getDesktopAnalytics(
 
   // Iterate sequentially to avoid SQLite contention
   for (const ctx of contexts) {
-    const kpi = queryProjectKpi(ctx.db, clause, params)
-    const todayKpi = queryProjectKpi(ctx.db, todayClause, todayParams)
+    const kpi = queryProjectCost(ctx.db, clause, params)
+    const todayKpi = queryProjectCost(ctx.db, todayClause, todayParams)
     const timeline = queryProjectTimeline(ctx.db, clause, params)
 
     totalCostUsd += kpi.totalCostUsd
     estimatedCostUsd += kpi.estimatedCostUsd
     pricedRuns += kpi.pricedRuns
     unpricedRuns += kpi.unpricedRuns
-    totalJobs += kpi.totalJobs
-    totalSuccess += kpi.successCount
     costToday += todayKpi.totalCostUsd
     estimatedCostToday += todayKpi.estimatedCostUsd
     pricedTodayRuns += todayKpi.pricedRuns
     unpricedTodayRuns += todayKpi.unpricedRuns
-    jobsToday += todayKpi.totalJobs
 
     const row: DesktopProjectStats = {
       projectId: ctx.project.id,
@@ -349,9 +296,6 @@ export function getDesktopAnalytics(
       estimatedCostUsd: kpi.estimatedCostUsd,
       pricedRuns: kpi.pricedRuns,
       unpricedRuns: kpi.unpricedRuns,
-      totalJobs: kpi.totalJobs,
-      successRate: kpi.totalJobs > 0 ? kpi.successCount / kpi.totalJobs : 0,
-      avgDurationMs: kpi.avgDurationMs,
       kind: 'project',
       agentTurns: 0,
     }
@@ -377,8 +321,8 @@ export function getDesktopAnalytics(
     let row = agg.projectId ? rowsById.get(agg.projectId) : undefined
     if (!row) {
       appRow ??= {
-        projectId: APP_LEDGER_ROW_ID, projectName: 'Home & Blueprint', kind: 'app', agentTurns: 0,
-        totalCostUsd: 0, estimatedCostUsd: 0, pricedRuns: 0, unpricedRuns: 0, totalJobs: 0, successRate: 0, avgDurationMs: null,
+        projectId: APP_LEDGER_ROW_ID, projectName: 'Without a project', kind: 'app', agentTurns: 0,
+        totalCostUsd: 0, estimatedCostUsd: 0, pricedRuns: 0, unpricedRuns: 0,
       }
       row = appRow
     }
@@ -418,13 +362,10 @@ export function getDesktopAnalytics(
       includesEstimated: estimatedCostUsd > 0,
       pricedRuns,
       unpricedRuns,
-      totalJobs,
-      successRate: totalJobs > 0 ? totalSuccess / totalJobs : 0,
       costToday,
       estimatedCostToday,
       pricedTodayRuns,
       unpricedTodayRuns,
-      jobsToday,
     },
     projectBreakdown,
     costTimeline,
@@ -432,102 +373,39 @@ export function getDesktopAnalytics(
   }
 }
 
-// ─── Recent jobs across all projects ─────────────────────────────────────────
+// ─── Today's spend (for the app-wide daily limit meter, GET /api/budget) ─────
 
-interface DesktopRecentJob {
-  id: string
-  command: string
-  started_at: string
-  finished_at: string | null
-  status: string
-  total_cost_usd: number | null
-  projectId: string
-  projectName: string
-}
-
-export function getDesktopRecentJobs(registry: ProjectRegistry, limit = 10): DesktopRecentJob[] {
-  const all: DesktopRecentJob[] = []
-
-  for (const ctx of registry.listContexts()) {
-    const rows = ctx.db.prepare(`
-      SELECT id, command, started_at, finished_at, status, total_cost_usd
-      FROM jobs
-      ORDER BY started_at DESC
-      LIMIT ?
-    `).all(limit) as Array<{
-      id: string
-      command: string
-      started_at: string
-      finished_at: string | null
-      status: string
-      total_cost_usd: number | null
-    }>
-
-    for (const row of rows) {
-      all.push({ ...row, projectId: ctx.project.id, projectName: ctx.project.name })
-    }
-  }
-
-  return all
-    .sort((a, b) => b.started_at.localeCompare(a.started_at))
-    .slice(0, limit)
-}
-
-// ─── Quick today stats (for /api/state) ────────────────────────────────────
-
-export interface DesktopTodayStats {
+interface DesktopTodayStats {
   costToday: number
   /** Portion of `costToday` that is a rate-card estimate (codex/gemini). */
   estimatedCostToday: number
   /** True when any part of `costToday` is an estimate. */
   includesEstimated: boolean
-  jobsToday: number
   pricedRuns: number
   unpricedRuns: number
 }
 
-// BUG-ANALYTICS-27 + MED-8: this feeds the always-visible StatusBar / /api/state
-// costToday — the most prominent cost number in the app. The cost SUM is sourced
-// from ai_invocations across ALL billable surfaces and statuses (not just the
-// jobs table), plus the app-level agent_invocations spend, so Explore /
-// quick-spec / ai-edit / file-summary / agent-chat dollars are no longer
-// invisible. The estimated portion is split out so the consumer can flag the
-// figure. jobsToday stays a jobs-table count.
+// BUG-ANALYTICS-27 + MED-8: today's spend across ALL billable surfaces and
+// statuses of every project ledger, plus the app-level agent_invocations spend.
+// The estimated portion is split out so the consumer can flag the figure.
 export function getDesktopTodayStats(registry: ProjectRegistry, now: Date = new Date()): DesktopTodayStats {
   // The local day — same basis as the spend caps and getDesktopAnalytics'
-  // "today" KPI (it used to be the UTC calendar day).
+  // "today" KPI.
   const day = localDayWindow(now)
   const clause = 'WHERE started_at >= ? AND started_at < ?'
   const params = [day.from, day.to]
 
   let costToday = 0
   let estimatedCostToday = 0
-  let jobsToday = 0
   let pricedRuns = 0
   let unpricedRuns = 0
 
   for (const ctx of registry.listContexts()) {
-    const costRow = ctx.db.prepare(`
-      SELECT
-        COALESCE(SUM(total_cost_usd), 0) as costToday,
-        COALESCE(SUM(CASE WHEN total_cost_usd_estimated = 1 THEN total_cost_usd ELSE 0 END), 0) as estimatedCostToday,
-        COUNT(total_cost_usd) as pricedRuns,
-        SUM(CASE WHEN total_cost_usd IS NULL THEN 1 ELSE 0 END) as unpricedRuns
-      FROM ai_invocations ${clause}
-    `).get(...params) as {
-      costToday: number
-      estimatedCostToday: number
-      pricedRuns: number
-      unpricedRuns: number | null
-    }
-    const jobsRow = ctx.db.prepare(`
-      SELECT COUNT(*) as jobsToday FROM jobs ${clause}
-    `).get(...params) as { jobsToday: number }
-    costToday += costRow.costToday
-    estimatedCostToday += costRow.estimatedCostToday
-    pricedRuns += costRow.pricedRuns
-    unpricedRuns += costRow.unpricedRuns ?? 0
-    jobsToday += jobsRow.jobsToday
+    const cost = queryProjectCost(ctx.db, clause, params)
+    costToday += cost.totalCostUsd
+    estimatedCostToday += cost.estimatedCostUsd
+    pricedRuns += cost.pricedRuns
+    unpricedRuns += cost.unpricedRuns
   }
 
   // App-level agent turns (desktop.sqlite), counted like every other row.
@@ -542,7 +420,6 @@ export function getDesktopTodayStats(registry: ProjectRegistry, now: Date = new 
     costToday,
     estimatedCostToday,
     includesEstimated: estimatedCostToday > 0,
-    jobsToday,
     pricedRuns,
     unpricedRuns,
   }

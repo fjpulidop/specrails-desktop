@@ -84,7 +84,7 @@ function jsonIn(text: string): unknown {
 }
 const sameFile = (left: string, right: string): boolean => left === right || left.endsWith('/' + right) || right.endsWith('/' + left)
 
-export type ParsedReview = Pick<ReviewInput, 'summary' | 'findings' | 'closed'> & { /** New findings of a check round that were not about a changed file: left out. */ dropped: number }
+type ParsedReview = Pick<ReviewInput, 'summary' | 'findings' | 'closed'> & { /** New findings of a check round that were not about a changed file: left out. */ dropped: number }
 /**
  * The reviewer's answer. `undefined` when it is not the JSON it was asked for: a
  * failure of the review, never an approval. In a check round a new finding counts

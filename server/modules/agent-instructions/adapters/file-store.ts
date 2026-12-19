@@ -6,9 +6,9 @@ import fs from 'fs'
 import path from 'path'
 import { resolveSpecrailsHome } from '../../../util/specrails-home'
 
-export const AGENT_INSTRUCTIONS_FILE = 'agent-instructions.md'
+const AGENT_INSTRUCTIONS_FILE = 'agent-instructions.md'
 
-export interface StoredAgentInstructions {
+interface StoredAgentInstructions {
   text: string
   /** ISO time of the last change, null when unset. */
   updatedAt: string | null

@@ -1,0 +1,49 @@
+# Eine Spec live oder allein bauen
+
+Ein Agent baut eine Spec vom Anfang bis zur Lieferung, im eigenen Gespräch der Spec. Er arbeitet in einer eigenen Arbeitskopie, auf seinem eigenen Branch, nie in deinem Projektordner. Er kann lesen, planen, Code schreiben, das Projekt und seine Tests ausführen und Sub-Agenten nutzen. Was sich ändert, ist, ob du dabei bist.
+
+## Live
+
+Wähle **Live bauen** bei einer gespeicherten Spec. Du bleibst im Gespräch (das Panel zeigt **Mit dir**), und der Agent fragt dich, bevor er:
+
+- ein Kriterium ändert,
+- etwas außerhalb der Spec repariert,
+- den Pull Request öffnet: Wenn alles besteht, wartet **Alles besteht. Liefern?** auf dein **Liefern**.
+
+Er fragt bei Zweifeln, die das Ergebnis verändern würden. Standardmäßig gibt es kein Limit für Zeit oder Ausgaben: Du schaust ja zu.
+
+## Allein, auf einem Rail
+
+Wähle **Auf einem Rail starten…**. Der Dialog zeigt zuerst das **Limit** der Spec (die längste Zeit, die der Agent arbeiten darf, und das Meiste, das er ausgeben darf) und die anderen Regeln unter **Weitere Regeln**. **Starten** legt los (das Panel zeigt **Auf einem Rail**).
+
+Niemand ist dabei, also fragt der Agent nicht: Er entscheidet und hält fest, warum, repariert alles, was zwischen ihm und der Lieferung steht, und liefert selbst. Eine **Aufsicht** hält ihn innerhalb der [Regeln](2-rules-and-limits.md) der Spec in Gang:
+
+- Ein Zug endet ohne Lieferung: Sie sagt dem Agenten, er soll weitermachen.
+- Der größte Teil des Limits ist verbraucht: Sie sagt dem Agenten, er soll zu einer Lieferung kommen.
+- Derselbe Fehler immer wieder: zuerst eine Warnung, den Ansatz zu ändern, dann ein Stopp.
+- Das Nutzungslimit des Anbieters, eine verlorene Verbindung oder ein aufgebrauchtes [Ausgabenlimit](../insights/1-spend-and-limits.md#daily-budget): Sie wartet und setzt fort. Wartezeit zählt nicht.
+- Die App startet neu: Das Rail setzt fort.
+- Nach der Lieferung schlagen die Checks des Pull Requests fehl, oder er lässt sich nicht mehr sauber mergen: Sie weckt den Agenten, um das zu beheben.
+
+**Was die Aufsicht getan hat** im Spec-Panel listet jedes dieser Ereignisse, eine Zeile pro Ereignis.
+
+Nur eine begrenzte Zahl von Rails arbeitet gleichzeitig; die übrigen zeigen **Wartet auf den Start**, bis ein Platz frei wird.
+
+## Zwischen beiden wechseln
+
+- **Von live zu allein**: **Allein weitermachen lassen…**. Dasselbe Gespräch, dieselbe Arbeitskopie; der Agent macht weiter, ohne zu fragen.
+- **Von allein zu live**: Schreib in sein Gespräch, oder wähle **Live mit ihm arbeiten**. Die Aufsicht hört auf zu drängen, und der Agent antwortet dir.
+
+## Wenn ein Rail stoppt
+
+Eine allein gebaute Spec stoppt nur, wenn eine Regel sie stoppt oder wenn sie etwas braucht, das nur ein Mensch hat (einen Schlüssel, ein Konto, eine Berechtigung). Sie stoppt sauber: Der Agent hält fest, wo er steht, die Arbeit bleibt in ihrer Arbeitskopie, und die Spec zeigt **Gestoppt durch** und die Regel. Der Posteingang zeigt sie, mit drei Möglichkeiten:
+
+- **Live wieder aufnehmen**: mit dem Agenten im Gespräch weitermachen.
+- **Mit mehr Spielraum erneut starten…**: ihr geben, was ihr fehlte, etwa ein höheres Limit, und sie erneut starten. Sie macht dort weiter, wo sie gestoppt hat: dieselbe Arbeit, dieselben Entscheidungen und Befunde.
+- **Verwerfen**: die Spec fallen lassen. Ihre Arbeit bleibt, und sie lässt sich wiederherstellen.
+
+## Die Liste der Rails {#rails-list}
+
+**Rails** listet jede Spec, die der Agent allein baut: in der rechten Hälfte des Boards und im Seitenpanel einer Mission. Jede Zeile zeigt ihren Zustand (**Wartet auf den Start**, **Arbeitet allein**, **Liefert**, **Beobachtet die Checks**, pausiert wegen eines Nutzungslimits, der Verbindung oder eines Ausgabenlimits, **Geliefert** oder **Gestoppt**), Zeit und Ausgaben im Verhältnis zu ihrem Limit und die letzte Zeile der Aufsicht. Klicke auf eine Zeile, um ihr Gespräch zu öffnen.
+
+Wenn ein Rail liefert oder stoppt oder darum bittet, ein Kriterium zu ändern, bekommst du eine Benachrichtigung auf dem Desktop und auf dem Handy.

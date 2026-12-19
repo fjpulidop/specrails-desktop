@@ -1,24 +1,23 @@
 /**
  * DOM selectors used by the tour orchestrator. One exported constant per
- * selector so the `selectors.test.ts` unit test can iterate and assert each
- * resolves to exactly one element in the demo build.
- *
- * openspec: desktop-demo-scripted-tour
+ * selector so the orchestrator can resolve each to exactly one element.
  */
 
-export const TOUR_SELECTORS = {
-  /** The "New spec" button inside the Specs toolbar that opens the Propose Spec modal. */
+const TOUR_SELECTORS = {
+  /** The Board's "+": a new conversation in the project (`SpecsBoard`). */
   addSpecButton: '[data-tour="add-spec-btn"]',
-  /** Textarea inside the Propose Spec modal where the spec description is typed. */
-  proposeSpecTextarea: '[data-tour="propose-spec-textarea"]',
-  /** "Generate Spec" submit button inside the Propose Spec modal. */
-  generateSpecButton: '[data-tour="generate-spec-btn"]',
-  /** The REAL new-spec ticket rendered inside the Specs column (id 9999). */
+  /** The composer of the tour's conversation (fake, in `TourOverlay`). */
+  missionComposer: '[data-tour="mission-composer"]',
+  /** Its send button. */
+  missionSend: '[data-tour="mission-send"]',
+  /** "Save as Spec" on the Spec panel beside the conversation. */
+  saveSpecButton: '[data-tour="save-spec-btn"]',
+  /** "Build alone, on a rail" once the Spec is saved. */
+  buildAloneButton: '[data-tour="build-alone-btn"]',
+  /** The REAL new-spec card rendered inside the Specs column (id 9999). */
   newSpecCard: '[data-ticket-id="9999"]',
-  /** The Play control on the first rail (Rail 1). */
-  rail1PlayButton: '[data-tour="rail-1-play"]',
-  /** The View Log (scroll icon) control on the first rail. Only visible while the rail is running. */
-  rail1LogButton: '[data-tour="rail-1-logs"]',
+  /** The fake rail row the saved Spec is built on. */
+  tourRailRow: '[data-tour="tour-rail-row"]',
 } as const
 
 export type TourSelectorKey = keyof typeof TOUR_SELECTORS
@@ -30,3 +29,6 @@ export function findTourElement(key: TourSelectorKey): Element | null {
   if (matches.length !== 1) return null
   return matches[0]
 }
+
+/** How far below the top of the Board's rails section the tour's rail row sits (clears the section header). */
+export const RAIL_ROW_OFFSET = 74

@@ -14,9 +14,9 @@ import { notifyError } from '../../../lib/notify-error'
 // provider's auth/config names and the project's passthrough names. The status
 // endpoint returns variable NAMES only; values never reach the client.
 
-export type AgentEnvMode = 'inherit' | 'minimal'
+type AgentEnvMode = 'inherit' | 'minimal'
 
-export interface AgentEnvStatusReport {
+interface AgentEnvStatusReport {
   mode: AgentEnvMode
   names: string[]
   passthrough: string[]

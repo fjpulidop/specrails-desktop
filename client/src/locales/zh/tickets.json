@@ -18,7 +18,10 @@
     "productBacklog": "来自产品 backlog",
     "proposeSpec": "来自 spec 提案",
     "getBacklogSpecs": "来自 backlog spec",
-    "freePrompt": "来自 Raw prompt"
+    "freePrompt": "来自 Raw prompt",
+    "mission": "来自任务",
+    "mcp": "来自 MCP 客户端",
+    "jira": "来自 Jira"
   },
   "fields": {
     "title": "标题",
@@ -37,12 +40,10 @@
   "untitled": "未命名",
   "detailModal": {
     "moreActions": "更多操作",
-    "openReview": "打开评审",
-    "viewJob": "查看作业",
     "toast": {
-      "updated": "规格已更新",
-      "updateFailed": "更新规格失败",
-      "deleteFailed": "删除规格失败"
+      "updated": "Spec 已更新",
+      "updateFailed": "更新 Spec 失败",
+      "deleteFailed": "删除 Spec 失败"
     },
     "compare": "对比",
     "compareTooltip": "与另一个 spec 对比",
@@ -52,34 +53,19 @@
     "addLabel": "添加标签",
     "addLabelPlaceholder": "添加标签…",
     "effort": "工作量",
-    "assignee": "负责人",
-    "continueEditing": "继续编辑",
-    "ticketFallbackLabel": "规格 #{{id}}",
-    "spendingLineHint": "到目前为止在此规格上的全部消耗：总成本 · 智能体轮次（末尾的 + 表示部分运行未报告轮次）· 活跃时间 · 按类型统计的运行（例如“1 quick, 3 loops”= 一次 Quick 规格生成和三次 loop 运行）。点击可在 Analytics 中打开。"
+    "assignee": "负责人"
   },
   "contractLayer": {
     "title": "Contract Layer",
     "populated": "已填充 {{n}}/5"
   },
-  "rail": {
-    "moveToRail": "放入 rail",
-    "removeFromRail": "从 rail 移除",
-    "currentlyOn": "当前位于 {{rail}}",
-    "popoverTitle": "放入 rail",
-    "noRails": "没有可用的 rail。"
-  },
   "contextMenu": {
-    "ariaLabel": "规格操作",
-    "deleteTicket": "删除规格",
+    "ariaLabel": "Spec 操作",
+    "deleteTicket": "删除 Spec",
     "changeStatus": "更改状态",
     "statusOptions": "状态选项",
     "setPriority": "设置优先级",
     "priorityOptions": "优先级选项"
-  },
-  "viewMode": {
-    "list": "列表视图",
-    "grid": "网格视图（看板）",
-    "postit": "便签视图"
   },
   "comparePicker": {
     "title": "选择对比对象…",
@@ -89,107 +75,29 @@
     "empty": "没有其他可对比的 spec"
   },
   "spendingLine": {
-    "ariaLabel": "在分析页查看此规格的支出",
-    "turns_one": "{{count}} 轮智能体交互",
-    "turns_other": "{{count}} 轮智能体交互",
-    "turnsAtLeast_one": "{{count}}+ 轮智能体交互",
-    "turnsAtLeast_other": "{{count}}+ 轮智能体交互",
+    "ariaLabel": "在分析页查看此 Spec 的支出",
+    "turns_one": "{{count}} 轮代理交互",
+    "turns_other": "{{count}} 轮代理交互",
+    "turnsAtLeast_one": "{{count}}+ 轮代理交互",
+    "turnsAtLeast_other": "{{count}}+ 轮代理交互",
     "active": "活跃 {{duration}}",
     "breakdownItem": "{{n}} {{label}}",
     "estimatedTooltip": "根据本地价格表估算 — 此提供商不原生报告成本。",
-    "costUnavailableTooltip": "此规格的所有调用均未提供成本遥测数据。",
+    "costUnavailableTooltip": "此 Spec 的所有调用均未提供成本遥测数据。",
     "costPartiallyUnavailableTooltip": "仅显示已知成本小计；部分调用未提供成本遥测数据。",
-    "turnsUnavailableTooltip": "此规格的轮次遥测数据不可用。",
+    "turnsUnavailableTooltip": "此 Spec 的轮次遥测数据不可用。",
     "turnsPartiallyUnavailableTooltip": "仅显示已知轮次小计；部分调用未提供轮次遥测数据。"
   },
   "toasts": {
-    "newTicket": "新规格：{{title}}",
-    "newTicketsAdded_one": "已从产品发现新增 {{count}} 个规格",
-    "newTicketsAdded_other": "已从产品发现新增 {{count}} 个规格"
-  },
-  "addenda": {
-    "lint": {
-      "edits_planning_artifacts": "要求运行编辑主规格或规划产物，任何角色都做不到。请改为描述期望的结果。",
-      "workflow_gate": "添加了工作流中没有任何步骤会执行的关卡。请写明结果或验收标准，或将其配置为验证命令。",
-      "host_access": "要求运行获取主机访问权限（例如 Docker）。请在启动前使其可用，或配置使用它的验证命令。"
-    },
-    "title": "附录",
-    "hint": "叠加在规格之上的迭代说明。随下一次启动一起传递，不会修改描述。",
-    "add": "添加附录",
-    "emptyCta": "添加附录以在此规格上迭代：下一次启动（Implement 或任意循环）会收到它作为简报，描述保持不变。",
-    "openCount_one": "{{count}} 个待处理",
-    "openCount_other": "{{count}} 个待处理",
-    "kind": {
-      "change-request": "变更请求",
-      "review-feedback": "评审反馈",
-      "clarification": "澄清",
-      "constraint": "约束"
-    },
-    "status": {
-      "open": "待处理",
-      "in_flight": "进行中",
-      "applied": "已应用",
-      "dismissed": "已撤回"
-    },
-    "statusHint": {
-      "open": "随此规格的下一次启动传递",
-      "in_flight": "已被运行中的任务认领 — 在其结束前冻结",
-      "applied": "由已完成的运行交付",
-      "dismissed": "已撤回 — 不会注入"
-    },
-    "form": {
-      "kind": "类型",
-      "titlePlaceholder": "标题（可选 — 从第一行推导）",
-      "bodyPlaceholder": "用自己的话描述变更。支持 Markdown；如有评审意见请原文引用。",
-      "hint": "⌘/Ctrl+Enter 保存 · 描述永远不会被编辑",
-      "save": "保存附录",
-      "cancel": "取消",
-      "saving": "保存中…"
-    },
-    "actions": {
-      "edit": "编辑",
-      "dismiss": "撤回",
-      "reopen": "重新打开",
-      "delete": "删除",
-      "confirmDelete": "确认删除",
-      "release": "释放",
-      "releaseHint": "如果认领它的运行已不存在，则释放该附录"
-    },
-    "meta": {
-      "by": "来自 {{who}}",
-      "run": "运行 {{id}}",
-      "hash": "哈希 {{hash}}",
-      "applied": "已应用 {{when}}"
-    },
-    "who": {
-      "user": "你",
-      "agent": "智能体",
-      "mcp": "MCP 客户端"
-    },
-    "toast": {
-      "added": "附录已添加 — 将随下一次启动传递",
-      "updated": "附录已更新",
-      "removed": "附录已删除",
-      "failed": "无法保存附录",
-      "inFlight": "此附录正在进行中 — 请等待运行结束"
-    }
-  },
-  "regressionOf": {
-    "label": "回归自",
-    "hint": "引入此缺陷的交付（计为其循环的逃逸缺陷）",
-    "none": "未关联",
-    "loading": "正在加载交付…",
-    "unavailable": "无法加载交付。",
-    "empty": "还没有已交付的变更。",
-    "option": "{{loop}} · {{date}}",
-    "tickets": "#{{ids}}",
-    "missing": "未知交付（{{id}}）"
+    "newTicket": "新 Spec：{{title}}",
+    "newTicketsAdded_one": "已从产品发现新增 {{count}} 个 Spec",
+    "newTicketsAdded_other": "已从产品发现新增 {{count}} 个 Spec"
   },
   "intent": {
     "title": "Intent",
     "add": "添加 Intent:问题、期望结果以及如何判断成功",
     "addShort": "添加 Intent",
-    "editorHint": "描述问题,而不是解决方案。智能体会据此推导如何实现。",
+    "editorHint": "描述问题,而不是解决方案。代理会据此推导如何实现。",
     "save": "保存 Intent",
     "problem": "问题",
     "outcome": "期望结果",
@@ -219,136 +127,8 @@
     "openCount_one": "{{count}} 个待解决的问题",
     "openCount_other": "{{count}} 个待解决的问题"
   },
-  "nonGoals": {
-    "title": "不在范围内",
-    "ariaLabel": "不在范围内，每行一项",
-    "placeholder": "此规格有意不更改或不交付的内容，每行一项",
-    "onePerLine": "每行一项",
-    "add": "添加此规格不涵盖的内容"
-  },
   "split": {
-    "label": "比较规格",
+    "label": "比较 Spec",
     "resize": "调整面板大小"
-  },
-  "timeline": {
-    "tabs": {
-      "aria": "规格分区",
-      "details": "详情",
-      "timeline": "时间线"
-    },
-    "filters": {
-      "aria": "按类型筛选"
-    },
-    "kinds": {
-      "spec_edit": "规格",
-      "addendum": "补充",
-      "mission_turn": "任务",
-      "job": "运行",
-      "phase": "阶段",
-      "audit": "智能体操作",
-      "pr_event": "PR",
-      "review": "评审"
-    },
-    "loading": "正在加载时间线…",
-    "error": "无法加载时间线。",
-    "retry": "重试",
-    "loadMore": "显示更早的",
-    "empty": {
-      "title": "此规格尚无任何记录",
-      "description": "编辑、补充、任务、运行、PR 事件和评审结论会在发生时显示在这里。",
-      "filtered": "没有此类条目。",
-      "refresh": "刷新"
-    },
-    "today": "今天",
-    "yesterday": "昨天",
-    "expand": "显示详情",
-    "collapse": "隐藏详情",
-    "actors": {
-      "user": "你",
-      "mcp": "外部客户端",
-      "system": "系统",
-      "agent": "智能体"
-    },
-    "tone": {
-      "failure": "失败",
-      "review": "待评审",
-      "ok": "完成"
-    },
-    "events": {
-      "spec_created": "规格已创建",
-      "spec_updated": "规格已编辑",
-      "spec_comment": "已添加评论",
-      "spec_ai_ai-edit": "已用 AI 编辑",
-      "spec_ai_quick-spec": "已用 Quick 生成",
-      "spec_ai_smash": "已拆分为子规格",
-      "spec_ai_triage": "已分诊",
-      "spec_ai_spec-launcher": "已用 AI 启动",
-      "addendum_created": "已添加补充",
-      "addendum_applied": "补充已应用",
-      "addendum_in_flight": "补充进行中",
-      "addendum_dismissed": "补充已忽略",
-      "job_run": "运行",
-      "pr_delivery_started": "交付已开始",
-      "pr_ready_for_review": "可供评审",
-      "pr_published": "拉取请求已发布",
-      "pr_merged": "已合并",
-      "pr_failed": "交付失败",
-      "pr_discarded": "交付已丢弃",
-      "pr_superseded": "交付已被取代",
-      "review_approved": "评审已批准",
-      "review_changes_requested": "评审要求修改",
-      "review_failed": "验证失败",
-      "review_recorded": "已记录评审",
-      "mission_turns_one": "{{count}} 轮任务交互",
-      "mission_turns_other": "{{count}} 轮任务交互",
-      "phase_group_one": "{{count}} 个阶段",
-      "phase_group_other": "{{count}} 个阶段",
-      "audit_group_one": "{{count}} 个智能体操作",
-      "audit_group_other": "{{count}} 个智能体操作"
-    },
-    "phaseFailed": "{{count}} 个失败",
-    "findings_one": "{{count}} 项发现",
-    "findings_other": "{{count}} 项发现",
-    "cost": {
-      "billed": "{{amount}}",
-      "estimated": "约 {{amount}}（估算）",
-      "billedTitle": "由提供方报告",
-      "estimatedTitle": "按本地价格表估算，非实际计费",
-      "turns_one": "{{count}} 轮",
-      "turns_other": "{{count}} 轮"
-    },
-    "links": {
-      "mission": "打开任务",
-      "job": "打开运行",
-      "review": "打开评审",
-      "pr": "打开拉取请求",
-      "spec": "此规格"
-    },
-    "export": {
-      "menu": "导出交接",
-      "markdown": "交接（Markdown）",
-      "html": "交接（HTML）",
-      "copyPr": "复制为 PR 描述",
-      "saved": "已保存 #{{id}} 的交接",
-      "copied": "已复制 #{{id}} 的 PR 描述",
-      "failed": "无法生成交接文档。",
-      "copyFailed": "无法复制到剪贴板。",
-      "redacted_one": "已隐去 {{count}} 个疑似机密的值。",
-      "redacted_other": "已隐去 {{count}} 个疑似机密的值。"
-    },
-    "agentRoles": {
-      "reviewer": "评审",
-      "loop": "Rail",
-      "triage": "分诊",
-      "quick-spec": "快速 Spec",
-      "explore-spec": "探索",
-      "mission": "任务",
-      "job": "作业",
-      "ai-edit": "AI 编辑",
-      "smash": "拆分",
-      "spec-launcher": "Spec 启动器",
-      "chat-sidebar": "聊天",
-      "flow": "Intent"
-    }
   }
 }

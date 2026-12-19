@@ -6,7 +6,6 @@ import { useSharedWebSocket } from '../../../hooks/useSharedWebSocket'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { TRASH_RETENTION_DAYS, useUndo } from '../../../hooks/useUndo'
 import { readProjectCache, writeProjectCache } from '../../../hooks/useProjectCache'
-import { isSpecGenInFlight } from '../lib/spec-gen-suppression'
 import type { LocalTicket } from '../../../types'
 import type { SpecIntent } from '../lib/spec-intent'
 
@@ -16,7 +15,7 @@ export type { LocalTicket }
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface TicketWsMessage {
-  type: 'ticket_created' | 'ticket_updated' | 'ticket_deleted' | 'explore.contract_refine_started' | 'explore.contract_refine_failed' | 'mcp.activity' | 'desktop.project_recovered'
+  type: 'ticket_created' | 'ticket_updated' | 'ticket_deleted' | 'mcp.activity' | 'desktop.project_recovered'
   projectId?: string
   /** mcp.activity: the project an external-MCP action touched (no top-level projectId so it isn't filtered). */
   affectedProjectId?: string
@@ -27,7 +26,6 @@ interface TicketWsMessage {
 
 const GLOW_DURATION_MS = 3000
 const TICKETS_CACHE_NAMESPACE = 'tickets'
-const CONTRACT_LAYER_MARKER = '\n\n---\n\n## Contract Layer\n\n'
 
 function ticketsApiBase(projectId: string): string {
   return `${API_ORIGIN}/api/projects/${encodeURIComponent(projectId)}`
@@ -56,7 +54,7 @@ export function reconcileTickets(prev: LocalTicket[], fetched: LocalTicket[]): L
 }
 
 /** Options of the per-item mutations when a bulk operation drives them. */
-export interface ItemOpts {
+interface ItemOpts {
   /** Receives the item's undo instead of the item pushing its own toast. */
   collect?: (undo: () => Promise<void>) => void
   /** false = skip the post-mutation refetch (the bulk runner refetches once). */
@@ -86,7 +84,6 @@ export function useTickets() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [newTicketIds, setNewTicketIds] = useState<Set<number>>(new Set())
-  const [contractRefiningIds, setContractRefiningIds] = useState<Set<number>>(new Set())
 
   const activeProjectIdRef = useRef(activeProjectId)
   activeProjectIdRef.current = activeProjectId
@@ -210,7 +207,6 @@ export function useTickets() {
     setError(null)
     knownIdsRef.current = new Set(cached.map((ticket) => ticket.id))
     setNewTicketIds(new Set())
-    setContractRefiningIds(new Set())
 
     if (!activeProjectId) {
       return
@@ -259,11 +255,9 @@ export function useTickets() {
         })
         knownIdsRef.current.add(ticket.id)
         setNewTicketIds((prev) => new Set([...prev, ticket.id]))
-        if (!isSpecGenInFlight(currentProjectId)) {
-          // Stable id so the several live useTickets instances (dashboard, ticket
-          // modal context, …) collapse to ONE toast instead of one each.
-          toast.success(t('toasts.newTicket', { title: ticket.title }), { id: `new-ticket-${ticket.id}` })
-        }
+        // Stable id so the several live useTickets instances (dashboard, ticket
+        // modal context, …) collapse to ONE toast instead of one each.
+        toast.success(t('toasts.newTicket', { title: ticket.title }), { id: `new-ticket-${ticket.id}` })
         setTimeout(() => {
           setNewTicketIds((prev) => {
             const next = new Set(prev)
@@ -284,14 +278,6 @@ export function useTickets() {
         setTickets((prev) =>
           prev.map((t) => (t.id === updated.id ? updated : t))
         )
-        if (typeof updated.description === 'string' && updated.description.includes(CONTRACT_LAYER_MARKER)) {
-          setContractRefiningIds((prev) => {
-            if (!prev.has(updated.id)) return prev
-            const next = new Set(prev)
-            next.delete(updated.id)
-            return next
-          })
-        }
         break
       }
 
@@ -300,24 +286,6 @@ export function useTickets() {
         const deletedId = msg.ticketId
         setTickets((prev) => prev.filter((t) => t.id !== deletedId))
         knownIdsRef.current.delete(deletedId)
-        break
-      }
-
-      case 'explore.contract_refine_started': {
-        if (msg.ticketId == null) break
-        setContractRefiningIds((prev) => new Set([...prev, msg.ticketId!]))
-        break
-      }
-
-      case 'explore.contract_refine_failed': {
-        if (msg.ticketId == null) break
-        const ticketId = msg.ticketId
-        setContractRefiningIds((prev) => {
-          if (!prev.has(ticketId)) return prev
-          const next = new Set(prev)
-          next.delete(ticketId)
-          return next
-        })
         break
       }
     }
@@ -452,7 +420,7 @@ export function useTickets() {
   )
 
   const createTicket = useCallback(
-    async (ticket: { title: string; description?: string; status?: LocalTicket['status']; priority?: LocalTicket['priority']; labels?: string[]; repositoryIds?: string[]; metadata?: { regressionOf?: string } }): Promise<boolean> => {
+    async (ticket: { title: string; description?: string; status?: LocalTicket['status']; priority?: LocalTicket['priority']; labels?: string[]; repositoryIds?: string[] }): Promise<boolean> => {
       const ownerProjectId = activeProjectId
       if (!ownerProjectId) return false
       try {
@@ -473,7 +441,7 @@ export function useTickets() {
   )
 
   const updateTicket = useCallback(
-    async (ticketId: number, fields: Partial<Pick<LocalTicket, 'title' | 'description' | 'status' | 'priority' | 'labels' | 'prerequisites' | 'repositoryIds' | 'nonGoals'>> & { intent?: SpecIntent | null; metadata?: { regressionOf?: string | null } }, opts?: ItemOpts): Promise<boolean> => {
+    async (ticketId: number, fields: Partial<Pick<LocalTicket, 'title' | 'description' | 'status' | 'priority' | 'labels' | 'prerequisites' | 'repositoryIds' | 'nonGoals'>> & { intent?: SpecIntent | null }, opts?: ItemOpts): Promise<boolean> => {
       const ownerProjectId = activeProjectId
       if (!ownerProjectId) return false
       const before = ticketsRef.current.find((tk) => tk.id === ticketId)
@@ -585,7 +553,6 @@ export function useTickets() {
     isLoading: loading,
     error,
     newTicketIds,
-    contractRefiningIds,
     refetch,
     refresh: refetch,
     deleteTicket,

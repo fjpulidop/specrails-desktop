@@ -10,7 +10,6 @@ import { CoreUpdateManager, type CoreAutoUpdateInactive } from './core-update-ma
 import { getBundledCoreRoot } from './bundled-core'
 import { API_VERSION } from './api-version'
 import { appUpdaterManifestUrl } from './update-channel'
-import { reseedStaleWorkspaces } from './framework-reseed'
 import { checkCoreCompat } from './core-compat'
 import { logRejection } from './util/log-rejection'
 
@@ -32,20 +31,14 @@ export function registerCoreUpdateRoutes(router: Router, deps: {
 }): void {
   const { registry, broadcast } = deps
   // ─── specrails-core update channel (app-global) ─────────────────────────────
-  // Detect + apply a specrails-core framework update independently of the desktop
+  // Detect + apply an update of the Core package independently of the desktop
   // app update. See server/core-update-manager.ts. A single manager instance
   // persists for the router lifetime (holds the cached latest + in-progress flag).
   const coreUpdate = new CoreUpdateManager({
-    // `core_update.progress` / `framework.updated` are app-level (no projectId)
-    // and not members of the WsMessage union; cast at this single boundary.
+    // `core_update.progress` is app-level (no projectId) and not a member of
+    // the WsMessage union; cast at this single boundary.
     broadcast: (msg) => broadcast(msg as unknown as WsMessage),
-    providers: () => registry.installedProvidersUnion(),
     channel: () => getUpdateChannel(registry.desktopDb),
-    reseed: version => reseedStaleWorkspaces(registry.listContexts().map(context => ({
-      id: context.project.id,
-      slug: context.project.slug,
-      path: context.project.path,
-    })), version),
   })
   // Keep Core on the newest version this Desktop can run, switching when nothing runs.
   const autoEnabled = () => getCoreAutoUpdate(registry.desktopDb)
@@ -85,7 +78,7 @@ export function registerCoreUpdateRoutes(router: Router, deps: {
       })
   })
 
-  // POST /api/core-update/update — materialize + swap to the target (default latest).
+  // POST /api/core-update/update — install the target (default latest) and make it the Core in use.
   // 202 + async progress over the `core_update.progress` WS event.
   router.post('/core-update/update', (req, res) => {
     if (!coreUpdate.isAvailable()) {

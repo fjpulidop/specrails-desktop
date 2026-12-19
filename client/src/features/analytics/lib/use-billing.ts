@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { fetchUsageSnapshot, isMeteredBilled } from '../../../lib/launch-forecast'
+import { fetchUsageSnapshot, isMeteredBilled } from '../../../lib/provider-billing'
 
 export interface Billing { ready: boolean; snapshot: unknown }
 

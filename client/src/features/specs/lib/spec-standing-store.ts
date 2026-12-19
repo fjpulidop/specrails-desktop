@@ -5,7 +5,7 @@
 import { specApi } from './spec-record-api'
 import type { SpecStanding } from './spec-record'
 
-export interface StandingCell { standing: SpecStanding | null; error: unknown; loading: boolean }
+interface StandingCell { standing: SpecStanding | null; error: unknown; loading: boolean }
 interface Entry extends StandingCell { listeners: Set<() => void>; flight: Promise<void> | null; again: boolean; readAt: number; snapshot: StandingCell }
 
 const EMPTY: StandingCell = Object.freeze({ standing: null, error: null, loading: false })

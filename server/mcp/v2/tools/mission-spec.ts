@@ -261,11 +261,14 @@ export async function specAction(ctx: McpToolContext, args: Record<string, unkno
         const published = body.pullRequests as Array<{ prUrl?: string; branch?: string; local?: boolean }> | undefined ?? []
         const urls = published.map(item => item.prUrl).filter(Boolean)
         const local = published.filter(item => item.local).map(item => item.branch)
+        // Pushed, but no pull request was opened (the remote does not take them, or its command line tool is missing).
+        const pushedOnly = published.filter(item => !item.prUrl && !item.local).map(item => item.branch)
         return toolResponse({ delivered: true, pullRequests: body.pullRequests, ...(body.withOpenFindings ? { withOpenFindings: true } : {}), ...(body.unreviewedChanges ? { unreviewedChanges: true } : {}) },
-          { summary: `Delivered${urls.length ? `: ${urls.join(', ')}` : ''}.${local.length ? ` No remote to publish to: the work is committed on ${local.join(', ')}.` : ''}${body.withOpenFindings ? ' It went out with review findings that still block, in sight of the person.' : ''} If its checks fail later you will be told.` })
+          { summary: `Delivered${urls.length ? `: ${urls.join(', ')}` : ''}.${local.length ? ` No remote to publish to: the work is committed on ${local.join(', ')}.` : ''}${pushedOnly.length ? ` ${pushedOnly.join(', ')} was pushed, but no pull request was opened: tell the person the branch is ready for one, never that one was opened.` : ''}${body.withOpenFindings ? ' It went out with review findings that still block, in sight of the person.' : ''} If its checks fail later you will be told.` })
       }
       const step = String(body.step)
       const next = step === 'confirmation' ? 'Tell the person it is ready and ask whether to deliver. When they say yes, call deliver again with input { confirmed: true }; they can also deliver it themselves.'
+        : body.forPerson === true && step === 'review' ? 'Only the person can let it go out with findings that still block, and not through you: tell them what is still open, and that they either deliver it with the findings in sight from the Spec (in the app or on the phone) or ask you to keep working on it. A yes written here does not deliver it. Then wait.'
         : body.forPerson === true ? 'This one is the person\'s to decide: tell them and wait.'
         : step === 'amendments' ? 'Wait for the person\'s answer; go on with what does not depend on it.'
         : step === 'proofs' ? 'Use prove for each, then call deliver again.'

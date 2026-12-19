@@ -145,7 +145,7 @@ function TourCard({ id, step, hasProjects, boardShown, guided, onStep, onEnd, on
   const back = nextStep(id, step, -1, onScreen)
   const toBoard = forward === null && id === 'mission' && hasProjects && boardShown
   const key = `tour.${id}.${current.id}`
-  // Guided: the side panel shows its jobs and specs only once there are some.
+  // Guided: the side panel shows its rails and specs only once there are some.
   const bodyKey = guided && id === 'mission' && current.id === 'panel' ? `${key}.bodyGuided` : `${key}.body`
 
   return (

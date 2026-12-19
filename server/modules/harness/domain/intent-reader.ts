@@ -8,7 +8,7 @@
  */
 import { activeCriteria, type ReaderFinding, type SpecRecord } from '../../specs/domain/spec-record'
 
-export interface ReaderScope { full: boolean; body: boolean; criteria: string[] }
+interface ReaderScope { full: boolean; body: boolean; criteria: string[] }
 export const READER_MARK_LIMIT = 8
 
 export const READER_SYSTEM_PROMPT = `You are reading a specification that someone else wrote. You were not in the conversation that produced it and you cannot ask anything: read it as the one who has to build it with nothing but this text.

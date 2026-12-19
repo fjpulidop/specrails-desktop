@@ -29,66 +29,46 @@ export function relativeCodePath(value: unknown): value is string {
 
 /** Tool → actions a paired phone may call. Everything else answers 403 `action_not_allowed_for_companion`. */
 export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
-  // Review a delivery (packet, changes, file diff, merge preview, CI) and decide it.
-  specrails_deliveries: new Set(['list', 'get', 'decide']),
   // Missions: find and read them (the conversation screen: get/list with
   // options.view "mobile"), start one, talk to it (send, stop the reply, edit,
   // steer or drop a queued message), decide their cards, organize them (rename,
   // favorite, archive, trash/restore), attach photos and files, continue after
-  // a usage limit or a lost connection (network_wait), ask aside, watch subagents
-  // and drive their Intent. Never purge (permanent) from the phone.
+  // a usage limit or a lost connection (network_wait), ask aside, watch
+  // subagents, read what a mission cost. Never purge (permanent) from the phone.
   specrails_missions: new Set([
     'list', 'search', 'get', 'card_decide',
     'create', 'send', 'abort', 'queue_edit', 'queue_remove', 'queue_steer',
     'update', 'archive', 'unarchive', 'delete', 'restore', 'trash', 'branch',
-    'attach', 'attachments', 'limit_continue', 'network_wait', 'ask', 'subagents', 'subagents_stop',
-    'intent_list', 'intent_get', 'intent_pause', 'intent_resume', 'intent_hand_off', 'intent_return',
-    'intent_relaunch', 'intent_discard', 'intent_close', 'intent_diff', 'intent_cost', 'cost', 'usage',
-    // Explore (a project chat that drafts a spec): start it, talk, stop a reply.
-    'chat_create', 'chat_send', 'chat_abort',
+    'attach', 'attachments', 'limit_continue', 'network_wait', 'ask', 'subagents', 'subagents_stop', 'cost', 'usage',
   ]),
-  // The "Needs you" inbox: read it, answer a question, approve or reject, snooze
-  // and mark done (shared with Desktop). Never `act`: it re-dispatches an offer
-  // in process, past this list; the phone runs each offer's own call instead.
-  specrails_inbox: new Set(['list', 'open', 'answer', 'approve', 'reject', 'snooze', 'done']),
-  // A milestone chain the inbox brings up: read it, resume it, turn its
-  // auto-advance on or off, cancel it. Launching a milestone and the rest of
-  // the blueprint stay on Desktop.
-  specrails_blueprint: new Set(['chain_get', 'chain_resume', 'chain_auto_advance', 'chain_cancel']),
-  // "Today": what needs the person, what runs, what landed; app-wide glance.
-  specrails_overview: new Set(['app', 'live']),
-  // Spend, subscription meters, provider limits, cost forecasts, budget caps.
-  specrails_insights: new Set(['spend', 'usage', 'quota', 'forecast', 'preflight', 'budget_get', 'budget_set']),
-  // Runs: history (loop runs included), one run's story and why a failed one
-  // stopped; the queue (read, pause, resume); launching a rail or specs (with
-  // the cost preview) and stopping a run or a rail; what the inbox offers a
-  // held or failed run (resume, past a usage limit, continue or start over);
-  // pausing a run, a word for its agent mid-run (steer), and settling or
-  // dismissing a finished runtime continuation.
-  specrails_runs: new Set(['list', 'get', 'diagnose', 'queue', 'launch', 'stop', 'resume', 'limit', 'remedy', 'pause', 'steer', 'settle', 'dismiss', 'launch_all']),
-  // The backlog, a spec's full text, adding one (AI request, as written, or an
-  // Explore draft), editing it, moving it to the trash (restorable on
-  // Desktop) and attaching a photo to it; notes for its next launch
-  // (addenda: add, rewrite, dismiss, reopen). Never purge or delete a note.
-  // `record`: the Spec of a card, as the person handles it on Desktop (its
-  // Intent, saving it, building it live or on a rail with its rules, what waits
-  // for them, delivering) and the project's Specs and rails at a glance.
-  specrails_specs: new Set(['list', 'get', 'search', 'create', 'update', 'delete', 'restore', 'attach', 'trash', 'addendum_add', 'addendum_update', 'addendum_dismiss', 'addendum_reopen', 'record']),
+  // The "Needs you" inbox: read it, open an item (its Spec, chain or mission
+  // and what the person can do), snooze and mark done (shared with Desktop).
+  // Never `act`: it re-dispatches an offer in process, past this list; the
+  // phone runs each offer's own call instead.
+  specrails_inbox: new Set(['list', 'open', 'snooze', 'done']),
+  // "Today": what needs the person, what is being built, what landed.
+  specrails_overview: new Set(['app', 'project']),
+  // Spend, subscription meters, provider limits, the spend limits.
+  specrails_insights: new Set(['spend', 'usage', 'quota', 'limits', 'limits_set']),
+  // The cards, a card's text, adding one, editing it, moving it to the trash
+  // (restorable on Desktop) and attaching a photo to it. `record`: the Spec of
+  // a card, as the person handles it on Desktop (its Intent, saving it,
+  // building it live or alone on a rail with its rules, what waits for them,
+  // delivering, chains) and the project's Specs, rails and chains at a glance.
+  specrails_specs: new Set(['list', 'get', 'search', 'create', 'update', 'delete', 'restore', 'attach', 'trash', 'record']),
   // The projects this device may see (a limited device gets its own only) and a project's repositories.
   specrails_projects: new Set(['list', 'get', 'repositories']),
-  // A project's rails: read them, add one, rename it, assign specs, engine, profile.
-  specrails_rails: new Set(['list', 'create', 'rename', 'configure']),
-  // Models (and a project's Add Spec model) and a project's agent profiles.
-  specrails_providers: new Set(['models', 'profiles_list']),
-  // The loop library, for the rail Loop picker; the Code explorer (read only).
-  specrails_integrations: new Set(['loops_list', 'code_tree', 'code_find', 'code_read']),
+  // A provider's models.
+  specrails_providers: new Set(['models']),
+  // The Code explorer (read only) and the app's own tests of a mobile project.
+  specrails_integrations: new Set(['code_tree', 'code_find', 'code_read', 'mobile_tests', 'mobile_tests_status']),
   // A project's settings (its Settings screen): read and change them, one
   // project at a time; app-wide settings stay on Desktop (see below).
   specrails_settings: new Set(['get', 'set']),
   // A mission's apps and processes (op list, logs, kill), always named by
   // options.mission (see mobileArgumentRefusal); terminals stay on Desktop.
-  // After a Desktop restart: the interrupted missions and paused runs
-  // (continuity list), resuming or dismissing them (resume, settle).
+  // After a Desktop restart: the interrupted missions (continuity list),
+  // resuming or dismissing them (resume, settle).
   specrails_system: new Set(['background', 'continuity']),
 }
 
@@ -98,7 +78,7 @@ export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> =
  * phone's mission screens always were, they need a device with every project
  * granted. Reads of mission lists, cards and Intent stay project-scoped.
  */
-export function needsAllProjects(tool: string, action: string, args: Record<string, unknown>): boolean {
+function needsAllProjects(tool: string, action: string, args: Record<string, unknown>): boolean {
   const options = args.options && typeof args.options === 'object' ? args.options as Record<string, unknown> : {}
   if (tool === 'specrails_missions') return MISSION_CONVERSATION.has(action) || ((action === 'get' || action === 'list') && options.view === 'mobile')
   // Continuity resumes mission conversations across every project.
@@ -112,11 +92,10 @@ const MOBILE_BACKGROUND_OPS = new Set(['list', 'logs', 'kill'])
 
 /**
  * App-wide reads a device limited to some projects may still make: catalogs
- * that hold no project's data (the loop library, a provider's models). With a
+ * that hold no project's data (a provider's models). With a
  * project named they are checked like any other call.
  */
-export const MOBILE_CATALOG_READS: Readonly<Record<string, ReadonlySet<string>>> = {
-  specrails_integrations: new Set(['loops_list']),
+const MOBILE_CATALOG_READS: Readonly<Record<string, ReadonlySet<string>>> = {
   specrails_providers: new Set(['models']),
 }
 
@@ -125,9 +104,8 @@ export const MOBILE_CATALOG_READS: Readonly<Record<string, ReadonlySet<string>>>
  * own Settings, as Desktop shows them. App-wide sections (webhooks, MCP,
  * pairing, appearance…) and the terminal stay on Desktop.
  */
-export const MOBILE_PROJECT_SETTINGS = new Set([
-  'general', 'agent_instructions', 'runtime', 'guardrails', 'verification', 'subagents',
-  'branch', 'env', 'budget', 'telemetry', 'retention', 'rules',
+const MOBILE_PROJECT_SETTINGS = new Set([
+  'agent_instructions', 'verification', 'subagents', 'branch', 'env', 'budget', 'telemetry', 'rules',
 ])
 
 /**
@@ -144,11 +122,6 @@ export function mobileArgumentRefusal(tool: string, action: string, args: Record
     if (!sections.length || sections.some((section) => typeof section !== 'string' || !MOBILE_PROJECT_SETTINGS.has(section))) {
       return `Project settings only (${[...MOBILE_PROJECT_SETTINGS].join(', ')}); the rest stays on Desktop.`
     }
-  }
-  if (tool === 'specrails_runs' && action === 'launch') {
-    // The phone launches a rail or specs (a loop on them included), never a raw command or a template.
-    const target = args.target && typeof args.target === 'object' ? args.target as Record<string, unknown> : {}
-    if (target.command !== undefined || target.template !== undefined) return 'Launch a rail or specs from the phone; commands and templates stay on Desktop.'
   }
   if (tool === 'specrails_system' && action === 'background') {
     const options = args.options && typeof args.options === 'object' ? args.options as Record<string, unknown> : {}
@@ -171,7 +144,7 @@ export function mobileArgumentRefusal(tool: string, action: string, args: Record
  * belongs to. Null when the call names no project at all (an app-wide read).
  * A selector that matches no project, or a Home mission, is `false`.
  */
-export function projectsOfCall(db: DbInstance, args: Record<string, unknown>): Set<string> | null | false {
+function projectsOfCall(db: DbInstance, args: Record<string, unknown>): Set<string> | null | false {
   const projects = db.prepare('SELECT id, slug FROM projects').all() as Array<{ id: string; slug: string }>
   const byKey = new Map<string, string>()
   for (const p of projects) { byKey.set(p.id, p.id); byKey.set(p.slug, p.id); byKey.set(`project:${p.slug}`, p.id) }
@@ -209,7 +182,7 @@ export function projectsOfCall(db: DbInstance, args: Record<string, unknown>): S
 
 export type MobileMcpCall = (deviceId: string, tool: string, args: Record<string, unknown>) => Promise<CallToolResult>
 
-export interface MobileMcpDeps {
+interface MobileMcpDeps {
   db: DbInstance
   /** Null until the MCP manager is up (it boots after the gateway). */
   call: () => MobileMcpCall | null
@@ -258,7 +231,7 @@ function inboxOfOwnProjects(body: Record<string, unknown>, tool: string, action:
  * Only for the file the phone asked for, by a repository-relative path, as
  * `relativeCodePath` guards it: anything else goes through the redactor whole.
  */
-export function sourceTextOf(envelope: Record<string, unknown>, body: Record<string, unknown>): string | null {
+function sourceTextOf(envelope: Record<string, unknown>, body: Record<string, unknown>): string | null {
   if (envelope.ok !== true || !envelope.data || typeof envelope.data !== 'object') return null
   const data = envelope.data as Record<string, unknown>
   if (typeof data.content !== 'string' || !relativeCodePath(data.path) || data.path !== body.path) return null

@@ -24,14 +24,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { ChildProcess } from 'node:child_process'
 
-export type CoreChildKind = 'runtime' | 'session-host'
+type CoreChildKind = 'runtime' | 'session-host'
 
 /** Spawn options every Core runtime/session child gets: its own process group. */
 export function coreChildSpawnOptions(): { detached: true } {
   return { detached: true }
 }
 
-export interface CoreChildRecord {
+interface CoreChildRecord {
   schemaVersion: 1
   pid: number
   /** The Desktop server process that spawned and owns it. */
@@ -47,10 +47,6 @@ let registryDirectory: string | null = null
 /** Where records live; set once at boot (null disables tracking, e.g. in unit tests that do not opt in). */
 export function configureCoreChildRegistry(directory: string | null): void {
   registryDirectory = directory
-}
-
-export function coreChildRegistryDirectory(): string | null {
-  return registryDirectory
 }
 
 const recordFile = (directory: string, pid: number): string => path.join(directory, `${pid}.json`)
@@ -72,9 +68,9 @@ export function trackCoreChild(child: ChildProcess, kind: CoreChildKind, marker:
 }
 
 /** The command line of a live pid, or null when it is gone. */
-export type CommandLineReader = (pid: number) => string | null
+type CommandLineReader = (pid: number) => string | null
 /** Kill a pid and everything it started; synchronous so boot can finish it before recovery. */
-export type GroupKiller = (pid: number) => void
+type GroupKiller = (pid: number) => void
 
 export function readCommandLine(pid: number): string | null {
   try {
@@ -125,7 +121,7 @@ export function killCoreChildTree(pid: number): void {
   for (const target of [pid, ...descendants]) { try { process.kill(target, 'SIGKILL') } catch { /* already gone */ } }
 }
 
-export interface ReapedCoreChild {
+interface ReapedCoreChild {
   pid: number
   kind: CoreChildKind
   ownerPid: number

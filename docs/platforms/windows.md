@@ -65,11 +65,7 @@ Normal quit and updates request an authenticated graceful shutdown of the owned 
 
 ## Project setup
 
-Adding a project assembles the framework from the bundled or newer compatible activated core. The installed app includes the Node-native core and OpenSpec resources, so normal project setup does not require a separate core installation. Core updates preserve the previous active framework if switching the Windows junction fails.
-
-Online fallback uses the range in `server/core-package.ts` (currently `specrails-core@^6.0.0`). Runtime selection and the activated version are shared with the Settings view so a restart cannot silently downgrade a newer working core. `SPECRAILS_CORE_BIN` remains available for a deliberately selected local core executable. Legacy pre-4.1 bash/Python installers are not used for Windows setup.
-
-Reserved paths (`.specrails/profiles/**`, `.claude/agents/custom-*.md`) are preserved across re-runs per the contract documented in [specrails-core's README](https://github.com/fjpulidop/specrails-core#reserved-paths).
+The installed app includes Specrails Core, so adding a project needs no separate installation. Adding a project only registers it; nothing is written into your repository. A newer compatible Core can arrive through the update channel, and a restart never downgrades the Core an update activated. `SPECRAILS_CORE_BIN` selects a local Core package on purpose.
 
 ## Uninstall
 
@@ -87,9 +83,9 @@ Reserved paths (`.specrails/profiles/**`, `.claude/agents/custom-*.md`) are pres
 ## See also
 
 - [macOS platform guide](./macos.md) — the equivalent guide for Apple Silicon.
-- [Getting started](../getting-started.md) — first run, adding a project, the dashboard tour.
+- [Getting started](../getting-started.md) — first run and adding a project.
 - [CLI reference](../cli.md) — driving Specrails from the command line.
 
 ## Verification
 
-See [Windows parity audit](./windows-parity.md) for coverage, automated release gates and the real-device checks still required before making a compatibility claim. The source checks run on Windows x64 for every change and on ARM64 for pushes to `main` (`windows-parity.yml`, separate from the release-gating CI). Desktop Release installs both NSIS and MSI packages in temporary paths with spaces and exercises the installed server, database, repository browsing, PTY input/output/stop, graceful shutdown and restart.
+See [Windows feature parity](./windows-parity.md) for coverage, automated gates and the real-device checks still needed before claiming compatibility. `windows-parity.yml` runs on Windows x64 and ARM64 for pushes to `staging` (and to `main` when its files did not already pass), separate from the release-gating CI. Desktop Release installs the NSIS package in a temporary path with spaces and exercises the installed server, database, repository browsing, PTY input/output/stop, background processes, graceful shutdown and restart.

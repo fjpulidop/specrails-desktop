@@ -69,7 +69,7 @@ describe('UserEnvironmentSummary', () => {
     fireEvent.click(await screen.findByTestId('user-environment-toggle', {}, { timeout: 10_000 }))
     const details = screen.getByTestId('user-environment-details')
     expect(screen.getByTestId('user-environment-toggle')).toHaveAttribute('aria-expanded', 'true')
-    expect(details).toHaveTextContent('Carried into missions and Intent sessions.')
+    expect(details).toHaveTextContent('Carried into missions.')
     expect(details).toHaveTextContent('Read natively by every Specrails session.')
     expect(details).toHaveTextContent('skill-1, skill-2, skill-3, skill-4, skill-5, skill-6, skill-7, skill-8 +4 more')
     expect(details).toHaveTextContent('PreToolUse, SessionStart, Stop')

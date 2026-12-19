@@ -21,16 +21,16 @@ describe('HelpHint', () => {
     const capture = captureOpenDocs()
     stop = capture.stop
     render(<HelpHint topic="dailyBudget" />)
-    const button = screen.getByRole('button', { name: 'Learn more about daily limits' })
+    const button = screen.getByRole('button', { name: 'Learn more about spending limits' })
     await userEvent.click(button)
     expect(capture.seen).toEqual([
-      { target: { category: 'insights', slug: 'analytics-and-cost-tracking', anchor: 'daily-budget' } },
+      { target: { category: 'insights', slug: 'spend-and-limits', anchor: 'daily-budget' } },
     ])
   })
 
   it('link variant reads "Learn more" but keeps the topic in its accessible name', () => {
-    render(<HelpHint topic="flowMode" variant="link" />)
-    const button = screen.getByRole('button', { name: 'Learn more about Intent' })
+    render(<HelpHint topic="glossarySpec" variant="link" />)
+    const button = screen.getByRole('button', { name: 'Learn more about specs' })
     expect(button).toHaveTextContent('Learn more')
   })
 
@@ -38,8 +38,8 @@ describe('HelpHint', () => {
     const capture = captureOpenDocs()
     stop = capture.stop
     const onParent = vi.fn()
-    render(<div onClick={onParent} onMouseDown={onParent}><HelpHint topic="railLoops" /></div>)
-    await userEvent.click(screen.getByRole('button', { name: /what a rail runs/ }))
+    render(<div onClick={onParent} onMouseDown={onParent}><HelpHint topic="specsBoard" /></div>)
+    await userEvent.click(screen.getByRole('button', { name: /Specs and the Board/ }))
     expect(onParent).not.toHaveBeenCalled()
     expect(capture.seen).toHaveLength(1)
   })
@@ -47,9 +47,9 @@ describe('HelpHint', () => {
 
 describe('EmptyState learnMore', () => {
   it('shows Learn more after the action, only when asked', () => {
-    const { rerender } = render(<EmptyState title="Nothing" description="Runs appear here" action={<button>Go</button>} learnMore="railLoops" />)
+    const { rerender } = render(<EmptyState title="Nothing" description="Runs appear here" action={<button>Go</button>} learnMore="specsBoard" />)
     const buttons = screen.getAllByRole('button')
-    expect(buttons.map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Go', 'Learn more about what a rail runs'])
+    expect(buttons.map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Go', 'Learn more about Specs and the Board'])
     rerender(<EmptyState title="Nothing" />)
     expect(screen.queryByRole('button')).toBeNull()
   })

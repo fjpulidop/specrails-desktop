@@ -20,7 +20,7 @@ export interface ProblemReports {
   get(id: string): ReportPreview | undefined
 }
 
-export const REPORT_PREVIEW_TTL_MS = 15 * 60_000
+const REPORT_PREVIEW_TTL_MS = 15 * 60_000
 const MAX_KEPT_PREVIEWS = 3
 
 export function createProblemReports(deps: {

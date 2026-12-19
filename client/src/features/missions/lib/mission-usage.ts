@@ -25,8 +25,8 @@ export interface UsageContext {
   compacted?: boolean
 }
 
-export type AgentUsageRole = 'main' | 'intent' | 'subagent' | 'delegated' | 'unitemized' | 'others'
-export type AgentUsageState = 'running' | 'background' | 'idle' | 'done' | 'failed' | 'stopped'
+type AgentUsageRole = 'main' | 'intent' | 'subagent' | 'delegated' | 'unitemized' | 'others'
+type AgentUsageState = 'running' | 'background' | 'idle' | 'done' | 'failed' | 'stopped'
 
 export interface AgentUsageEntry {
   id: string
@@ -52,8 +52,8 @@ export interface AgentUsageEntry {
   count?: number
 }
 
-export type UsageCoverageNote = 'legacy-turns' | 'unreported-subagents' | 'ledger-only'
-export type ProviderBillingMode = 'plan' | 'api' | 'unknown'
+type UsageCoverageNote = 'legacy-turns' | 'unreported-subagents' | 'ledger-only'
+type ProviderBillingMode = 'plan' | 'api' | 'unknown'
 
 export interface MissionUsage {
   conversationId: string
@@ -96,7 +96,7 @@ export function hasUsage(usage: MissionUsage | null | undefined): usage is Missi
 }
 
 /** A plan id as people read it: `ultra` → `Ultra`, `max` → `Max`. */
-export function planName(plan: string): string {
+function planName(plan: string): string {
   return plan.charAt(0).toUpperCase() + plan.slice(1)
 }
 

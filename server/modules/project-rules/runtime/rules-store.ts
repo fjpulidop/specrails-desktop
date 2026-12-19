@@ -15,20 +15,27 @@ import { resolveProjectExecution } from '../../../workspace-resolution'
 import { parseRulesInventory, RULES_FILE, type ProjectRulesInventory } from '../domain'
 
 const FILE_CAP = 2 * 1024 * 1024
-export const RULES_INVENTORY_TIMEOUT_MS = 10 * 60 * 1000
+const RULES_INVENTORY_TIMEOUT_MS = 10 * 60 * 1000
 
 /**
- * Core CLI arguments of the re-runnable inventory step (contract 5.7
- * `agentRuntime.rulesInventory.cli`: `specrails-core rules inventory --root
- * <repo> [--artifact-root <dir>]`; exits 0 and always writes the file).
- * Desktop only runs it when Core announces `rulesInventory: 1`.
+ * Core CLI arguments of the re-runnable inventory step (`specrails-core rules
+ * inventory --root <repo> [--artifact-root <dir>] [--provider <id> --model <name>
+ * [--effort <level>]]`; exits 0 and always writes the file). Desktop only runs it
+ * when Core announces `rulesInventory: 1`. Rules are classified only with a
+ * provider, passed when Core announces `rulesInventoryProvider: 1`; without one
+ * the gates are still found and the rules stay unclassified.
  */
 export const RULES_INVENTORY_ARGS = ['rules', 'inventory'] as const
 
-export interface RulesProject { slug: string; path: string }
+export interface RulesProject {
+  slug: string
+  path: string
+  /** Who classifies the rules: the project's provider and its default model. */
+  engine?: { provider: string; model: string; effort?: string }
+}
 
 /** The directory that holds `.specrails/agent-runtime.json` (Core's artifact root). */
-export function rulesArtifactRoot(project: RulesProject): string {
+function rulesArtifactRoot(project: RulesProject): string {
   try {
     const execution = resolveProjectExecution({ slug: project.slug, path: project.path })
     if (execution.specrailsDir) return path.dirname(execution.specrailsDir)
@@ -38,13 +45,13 @@ export function rulesArtifactRoot(project: RulesProject): string {
 
 /** Candidate locations: `<artifactRoot>/.specrails/rules.json` (where Core writes
  *  it), then the repository's `.specrails/rules.json`. */
-export function rulesFileCandidates(project: RulesProject): string[] {
+function rulesFileCandidates(project: RulesProject): string[] {
   const candidates: string[] = [path.join(rulesArtifactRoot(project), '.specrails', RULES_FILE)]
   candidates.push(path.join(project.path, '.specrails', RULES_FILE))
   return [...new Set(candidates)]
 }
 
-export type RulesReadResult =
+type RulesReadResult =
   | { state: 'missing' }
   | { state: 'invalid'; file: string; message: string }
   | { state: 'ok'; file: string; inventory: ProjectRulesInventory; modifiedAt: string | null }
@@ -69,7 +76,7 @@ export function readProjectRules(project: RulesProject): RulesReadResult {
   return { state: 'missing' }
 }
 
-/** The inventory or null (absent/invalid) — for packet harvest and suggestions. */
+/** The inventory or null (absent or invalid): what the check suggestions read. */
 export function readProjectRulesInventory(project: RulesProject): ProjectRulesInventory | null {
   const result = readProjectRules(project)
   return result.state === 'ok' ? result.inventory : null
@@ -78,7 +85,7 @@ export function readProjectRulesInventory(project: RulesProject): ProjectRulesIn
 export interface RulesInventoryRunResult { ok: boolean; exitCode: number | null; output: string }
 
 /** Injectable process seam (tests replace it). */
-export type RulesInventoryRunner = (file: string, args: string[], options: { cwd: string; timeout: number; env: NodeJS.ProcessEnv }) => Promise<RulesInventoryRunResult>
+type RulesInventoryRunner = (file: string, args: string[], options: { cwd: string; timeout: number; env: NodeJS.ProcessEnv }) => Promise<RulesInventoryRunResult>
 
 const defaultRunner: RulesInventoryRunner = (file, args, options) => new Promise((resolve) => {
   execFile(file, args, { ...options, maxBuffer: 4 * 1024 * 1024, windowsHide: true }, (error, stdout, stderr) => {
@@ -98,6 +105,7 @@ export async function runRulesInventory(project: RulesProject, runner: RulesInve
   // In the packaged app process.execPath is the server binary, not node.
   const node = resolveBundledNodeExe() ?? process.execPath
   const artifactRoot = rulesArtifactRoot(project)
-  const args = [cli, ...RULES_INVENTORY_ARGS, '--root', project.path, ...(path.resolve(artifactRoot) !== path.resolve(project.path) ? ['--artifact-root', artifactRoot] : [])]
+  const engine = project.engine ? ['--provider', project.engine.provider, '--model', project.engine.model, ...(project.engine.effort ? ['--effort', project.engine.effort] : [])] : []
+  const args = [cli, ...RULES_INVENTORY_ARGS, '--root', project.path, ...(path.resolve(artifactRoot) !== path.resolve(project.path) ? ['--artifact-root', artifactRoot] : []), ...engine]
   return runner(node, args, { cwd: project.path, timeout: RULES_INVENTORY_TIMEOUT_MS, env: process.env })
 }

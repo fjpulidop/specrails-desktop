@@ -20,14 +20,10 @@
 // `mcp_tool_call`. The parser matches all four for forward/backward compat.
 //
 // Codex does not emit `total_cost_usd`; cost is estimated downstream via
-// server/modules/accounting/runtime/pricing.ts. Codex does not honour Claude's OTEL env vars; signals are
-// synthesised by server/modules/accounting/runtime/codex-otel-bridge.ts.
-//
-// Spec: openspec/specs/multi-provider-architecture/spec.md
+// server/modules/accounting/runtime/pricing.ts.
 
 import { safeProviderSessionId } from './session-id'
 import { probeCliBinary } from '../binary-probe'
-import path from 'path'
 import type {
   AdapterEvent,
   DetectionResult,
@@ -145,9 +141,7 @@ function buildCodexArgs(action: SpawnAction, opts: SpawnOptions): string[] {
       return args
     }
     case 'spec-gen':
-    case 'agent-refine':
-    case 'auto-title':
-    case 'setup-enrich': {
+    case 'auto-title': {
       args.push('exec', '--json', ...sandboxFlags(opts), SKIP_GIT_CHECK)
       args.push(fold(opts.systemPrompt, opts.prompt))
       args.push('--model', opts.model)
@@ -176,24 +170,9 @@ function buildCodexArgs(action: SpawnAction, opts: SpawnOptions): string[] {
       if (opts.extraArgs) args.push(...opts.extraArgs)
       return args
     }
-    case 'setup-enrich-resume': {
-      if (!opts.sessionId) {
-        throw new Error(`${action} requires sessionId`)
-      }
-      args.push('exec', 'resume', '--json', ...resumeSandboxFlags(opts), SKIP_GIT_CHECK)
-      args.push(safeProviderSessionId(opts.sessionId, 'codex'))
-      args.push(fold(opts.systemPrompt, opts.prompt))
-      args.push('--model', opts.model)
-      // Native reasoning effort (codex 0.139+). String value is quoted to match
-      // the `-c key="value"` override form used elsewhere in this adapter.
-      if (opts.reasoning_effort) args.push('-c', `model_reasoning_effort="${opts.reasoning_effort}"`)
-      if (opts.extraArgs) args.push(...opts.extraArgs)
-      return args
-    }
     case 'chat-stream': {
-      // Codex has no persistent stdin multi-turn transport; the Explore
-      // fast-path gates on capabilities.persistentStdin, so this is never
-      // reached. Throw defensively rather than emit a broken argv.
+      // Codex has no persistent stdin multi-turn transport and nothing asks it
+      // for one. Throw defensively rather than emit a broken argv.
       throw new Error('codex does not support persistent stdin streaming (chat-stream)')
     }
     case 'rail-job': {
@@ -397,30 +376,19 @@ export const codexAdapter = {
   capabilities: {
     liveInputTransport: 'codex-app-server',
     nativeResume: true,
-    nativeStreamJson: true,
     nativeCostUsd: false,
-    nativeOtelEnv: false,
-    profileEnvSupport: true,
     systemPromptArg: false,
     supportsReasoningEffort: true,
     // codex model_reasoning_effort values. xhigh/max ship with GPT-5.6 (all
     // tiers); ultra is Sol-only upstream — codex validates the combo itself.
     reasoningEfforts: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'],
     supportsImageInput: true, // codex-cli `-i/--image <FILE>...` (verified 0.141)
-    structuredActions: false,
     // Codex has an enforced read-only sandbox, but no true "no tools" mode in
     // this adapter (workspace-write is not an output-only boundary).
     toolPolicies: ['read-only'],
     // Core's Codex driver maps `permissions: 'read-only'` to the read-only
     // sandbox; MCP tool calls run outside the sandbox (verified codex 0.160).
     missionReadOnlySession: { permissions: 'read-only', tools: 'default' },
-    profiles: false,
-    customRoles: false,
-    // Non-interactive Freestyle (Core prompt → verify → decider) verified with a
-    // real run; interactive Freestyle still needs persistentStdin (Claude only).
-    // Evidence: openspec/changes/freestyle-codex-gemini/design.md.
-    freestyle: true,
-    userMcp: false,
   },
   modelCatalog: () => CODEX_MODELS,
   reasoningEffortsForModel: (model: string) => CODEX_MODEL_EFFORTS[model]
@@ -429,8 +397,6 @@ export const codexAdapter = {
   buildArgs: buildCodexArgs,
   parseStreamLine: parseCodexStreamLine,
   extractResult: extractCodexResult,
-  formatCoreCommand: (command: string) =>
-    command.replace(/^\/(?:specrails|sr):([\w-]+)/, '$$$1'),
   buildRepoAccessArgs: (paths: readonly string[]) =>
     paths.length === 0
       ? []
@@ -438,8 +404,6 @@ export const codexAdapter = {
           '-c',
           `sandbox_workspace_write.writable_roots=[${paths.map((repoPath) => JSON.stringify(repoPath)).join(', ')}]`,
         ],
-  customRolePath: (root: string, roleId: string) =>
-    path.join(root, '.codex', 'skills', 'rails', roleId, 'SKILL.md'),
   // Session helper agents: standalone `.codex/agents/<name>.toml` files
   // (`name`, `description`, `developer_instructions`; optional `model`,
   // `model_reasoning_effort`), the custom agents Codex's multi-agent tool
@@ -459,12 +423,5 @@ export const codexAdapter = {
   baselineAgents: () => ['sr-architect', 'sr-developer', 'sr-reviewer'],
   detectInstalled: detectCodexInstalled,
 } satisfies ProviderAdapter
-
-/** Per-model Codex CLI floor (stricter than CODEX_MIN_VERSION), if any. */
-export function codexModelMinCliVersion(model: string): string | undefined {
-  const entry: { value: string; minCliVersion?: string } | undefined =
-    CODEX_MODELS.find((m) => m.value === model)
-  return entry?.minCliVersion
-}
 
 export { CODEX_MIN_VERSION as _CODEX_MIN_VERSION, compareSemver as _compareSemver }

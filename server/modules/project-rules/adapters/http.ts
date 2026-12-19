@@ -23,8 +23,6 @@ export interface ProjectRulesHttpPorts {
  * and the read reports `supported: false`; an existing file is still shown.
  */
 export function registerProjectRulesHttp(router: Router, portsFor: (req: Request) => ProjectRulesHttpPorts, runs: RulesInventoryRuns = createRulesInventoryRuns()): void {
-  // Shared with the automatic run after project setup (one run per project at a time).
-
   const read = (ports: ProjectRulesHttpPorts) => {
     const result = readProjectRules(ports.project)
     return result.state === 'ok'

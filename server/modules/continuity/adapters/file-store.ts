@@ -4,7 +4,7 @@ import { resolveSpecrailsHome } from '../../../util/specrails-home'
 import { parseContinuityState, type ContinuityState } from '../domain'
 import type { ContinuityStore } from '../ports'
 
-export function continuityFilePath(specrailsHome: string = resolveSpecrailsHome()): string {
+function continuityFilePath(specrailsHome: string = resolveSpecrailsHome()): string {
   return path.join(specrailsHome, '.specrails', 'turn-continuity.json')
 }
 

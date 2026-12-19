@@ -45,7 +45,7 @@ vi.mock('../../features/specs/context/TicketDetailModalContext', () => ({
 
 function conv(id: string, title: string): AgentConversation {
   const at = new Date(Date.now() - 60_000).toISOString()
-  return { id, title, provider: 'claude', model: null, session_id: null, pinned_project_id: 'p1', tier_level: 0, reasoning_effort: null, created_at: at, updated_at: at }
+  return { id, title, provider: 'claude', model: null, session_id: null, pinned_project_id: 'p1', reasoning_effort: null, created_at: at, updated_at: at }
 }
 const selectConversation = vi.fn(async () => {})
 vi.mock('../../features/missions/context/AgentChatContext', () => ({
@@ -89,7 +89,7 @@ describe('CommandPalette — scoped search', () => {
     render(<CommandPalette />)
     await openPalette(user)
     const hints = await screen.findByTestId('palette-scope-hints')
-    for (const prefix of ['#', '@', '/', 'f:', 'log:', '?']) expect(within(hints).getByText(prefix)).toBeInTheDocument()
+    for (const prefix of ['#', '@', '/', 'f:', '?']) expect(within(hints).getByText(prefix)).toBeInTheDocument()
     // Narrow windows wrap the scope row onto a second line instead of clipping the last scopes.
     expect(hints.className).toContain('flex-wrap')
     expect(hints.className).not.toContain('overflow-hidden')
@@ -126,7 +126,7 @@ describe('CommandPalette — scoped search', () => {
     const user = userEvent.setup()
     render(<CommandPalette />)
     const input = await openPalette(user)
-    const expected: Array<[string, string]> = [['@', 'Missions'], ['/', 'Settings'], ['f:', 'Files'], ['log:', 'Job logs'], ['?', 'Guide']]
+    const expected: Array<[string, string]> = [['@', 'Missions'], ['/', 'Settings'], ['f:', 'Files'], ['?', 'Guide']]
     for (const [prefix, label] of expected) {
       await user.type(input, prefix)
       expect(screen.getByTestId('palette-scope-chip')).toHaveTextContent(label)
@@ -216,30 +216,7 @@ describe('CommandPalette — scoped search', () => {
     }
   })
 
-  it('/implement lists the matching slash command under the settings instead of "Nothing found"', async () => {
-    responses['/config'] = { commands: [
-      { id: 'c1', name: 'Implement', slug: 'implement', description: 'Implement a spec end to end' },
-      { id: 'c2', name: 'Batch implement', slug: 'batch-implement', description: '' },
-      { id: 'c3', name: 'Retry', slug: 'retry', description: '' },
-    ] }
-    responses['/spawn'] = { jobId: 'job-1' }
-    const user = userEvent.setup()
-    render(<CommandPalette />)
-    const input = await openPalette(user)
-    await user.type(input, '/implement')
-    const group = await screen.findByTestId('palette-group-slash-commands')
-    expect(group).toHaveTextContent('Commands matching “/implement”')
-    expect(within(group).getByTestId('palette-slash-command-implement')).toBeInTheDocument()
-    expect(within(group).getByTestId('palette-slash-command-batch-implement')).toBeInTheDocument()
-    expect(within(group).queryByTestId('palette-slash-command-retry')).toBeNull()
-    // While there are command rows the "nothing found" message stays away.
-    expect(screen.queryByTestId('palette-scope-empty')).toBeNull()
-    await user.click(within(group).getByTestId('palette-slash-command-implement'))
-    await waitFor(() => expect(fetchMock.mock.calls.some((c) => String(c[0]).includes('/spawn'))).toBe(true))
-  })
-
-  it('/ keeps "Nothing found" when neither a setting nor a command matches', async () => {
-    responses['/config'] = { commands: [{ id: 'c1', name: 'Implement', slug: 'implement', description: '' }] }
+  it('/ keeps "Nothing found" when no setting matches', async () => {
     const user = userEvent.setup()
     render(<CommandPalette />)
     const input = await openPalette(user)
@@ -333,23 +310,6 @@ describe('CommandPalette — scoped search', () => {
     expect(navigate).toHaveBeenCalledWith('/code?path=server%2Fdb%2Fstore.ts')
   })
 
-  it('log: searches job logs with highlighted snippets and opens the job', async () => {
-    responses['/search/jobs'] = {
-      results: [{ jobId: 'job-9', command: '/specrails:implement #4', status: 'failed', startedAt: '', field: 'detail', snippet: { text: 'Playwright browsers are not installed', ranges: [[0, 10]] } }],
-    }
-    const user = userEvent.setup()
-    render(<CommandPalette />)
-    const input = await openPalette(user)
-    await user.type(input, 'log:playwright')
-    const row = await screen.findByTestId('palette-log-job-9')
-    expect(calls('/search/jobs')[0]).toContain('q=playwright')
-    expect(row).toHaveTextContent('Failed')
-    expect(row).toHaveTextContent('Detail')
-    expect(within(screen.getByTestId('palette-log-snippet-job-9')).getByText('Playwright').tagName).toBe('MARK')
-    await user.click(row)
-    expect(navigate).toHaveBeenCalledWith('/jobs/job-9')
-  })
-
   it('? searches the guide and opens it at the heading', async () => {
     responses['/api/docs/search'] = {
       results: [
@@ -400,7 +360,7 @@ describe('CommandPalette — scoped search', () => {
     const user = userEvent.setup()
     render(<CommandPalette />)
     const input = await openPalette(user)
-    await user.type(input, 'log:abc')
+    await user.type(input, 'f:abc')
     expect(await screen.findByTestId('palette-scope-needs-project')).toBeInTheDocument()
     expect(calls('/search/')).toEqual([])
   })

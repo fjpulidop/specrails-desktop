@@ -1,8 +1,8 @@
 /**
- * Runs the app's own tests (OpenSpec change `add-mobile-app-tests`): XCTest on the iOS simulator, Gradle unit and
- * instrumented tests, `flutter test`, Jest. In the mission's working copy (its Intent worktree, else the project),
- * after the dependencies a build would install, one suite after another; each suite's output in the mission's
- * Processes, its report read into a result (`app-tests.ts`) and kept in `mobile_test_suite_runs`.
+ * Runs the app's own tests: XCTest on the iOS simulator, Gradle unit and instrumented tests, `flutter test`,
+ * Jest. In the mission's working copy (the checkout of the Spec it is building, else the project), after the
+ * dependencies a build would install, one suite after another; each suite's output in the mission's Processes,
+ * its report read into a result (`app-tests.ts`) and kept in `mobile_test_suite_runs`.
  */
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -51,24 +51,18 @@ export function createMobileTestSuitesStore(db: DbInstance) {
       const row = db.prepare('SELECT * FROM mobile_test_suite_runs WHERE run_id = ?').get(runId) as Row | undefined
       return row ? toRun(row) : null
     },
-    latest(conversationId: string | null, limit = 5): MobileTestSuiteRun[] {
-      const rows = conversationId
-        ? db.prepare('SELECT * FROM mobile_test_suite_runs WHERE conversation_id = ? ORDER BY created_at DESC LIMIT ?').all(conversationId, limit)
-        : db.prepare('SELECT * FROM mobile_test_suite_runs ORDER BY created_at DESC LIMIT ?').all(limit)
-      return (rows as Row[]).map(toRun)
-    },
     /** A run left `running` by a server that stopped never finishes: it is an error with that reason. */
     settleInterrupted(): void {
       db.prepare("UPDATE mobile_test_suite_runs SET state = 'error', detail = COALESCE(detail, 'Specrails stopped while the tests ran.'), updated_at = ? WHERE state = 'running'").run(now())
     },
   }
 }
-export type MobileTestSuitesStore = ReturnType<typeof createMobileTestSuitesStore>
+type MobileTestSuitesStore = ReturnType<typeof createMobileTestSuitesStore>
 
 type Builder = ReturnType<typeof createMobileBuilder>
 
-export interface MobileTestsDeps {
-  builder: Pick<Builder, 'prepare' | 'scheme' | 'derivedData' | 'androidEnv' | 'flavor' | 'run' | 'apps'> & Partial<Pick<Builder, 'checkXcodeProject'>>
+interface MobileTestsDeps {
+  builder: Pick<Builder, 'prepare' | 'scheme' | 'derivedData' | 'androidEnv' | 'flavor' | 'run' | 'apps'> & Partial<Pick<Builder, 'checkXcodeProject' | 'whyNoIosApp'>>
   /** A booted simulator's UDID / a running emulator's adb serial for device suites (booting one when needed); null: none. */
   device: { ios: () => Promise<string | null>; android: () => Promise<string | null> }
   /** Keeps the device booted while its suite runs. */
@@ -259,9 +253,14 @@ export function createMobileTests(deps: MobileTestsDeps) {
         const reportDir = path.join(reportRoot, runId)
         fs.mkdirSync(reportDir, { recursive: true })
         try {
-          if (!apps.length) { input.store.update(runId, { state: 'error', detail: 'This project has no iOS or Android app Specrails can test.' }); return changed() }
+          if (!apps.length) {
+            // An Xcode project that is there and is not an iOS app Specrails recognises (a conflicted project file, a macOS app): say which.
+            const why = deps.builder.whyNoIosApp?.(input.targetPath) ?? null
+            input.store.update(runId, { state: 'error', detail: `This project has no iOS or Android app Specrails can test.${why ? ` ${why}` : ''}` })
+            return changed()
+          }
           const prepared = await deps.builder.prepare(input.targetPath, apps.filter((app) => platforms.includes(app.platform)), (line) => log(line), (pid) => watch?.setPid(pid))
-          if (prepared && prepared.outcome !== 'built') { input.store.update(runId, { state: 'error', detail: 'detail' in prepared ? prepared.detail : 'The dependencies could not be installed.' }); return changed() }
+          if (prepared) { input.store.update(runId, { state: 'error', detail: prepared.detail }); return changed() }
           const device: Partial<Record<MobilePlatform, string>> = {}
           if (scopes.includes('device')) {
             for (const platform of platforms) {

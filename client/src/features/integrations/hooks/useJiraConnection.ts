@@ -3,7 +3,7 @@ import { useDesktop } from '../../../hooks/useDesktop'
 import { FEATURE_JIRA } from '../../../lib/feature-flags'
 import { jiraApi } from '../lib/jira-api'
 
-export interface JiraConnectionInfo {
+interface JiraConnectionInfo {
   /** True only when a connection exists AND sync is enabled. */
   connected: boolean
   jiraProjectKey: string | null

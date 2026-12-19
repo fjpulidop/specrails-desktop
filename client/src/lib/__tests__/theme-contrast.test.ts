@@ -132,7 +132,7 @@ const FADED_TEXT = /(?<![\w-])(?:[a-z-]+:)*(?:placeholder[:-])?text-[a-z][a-z-]*
  * text over imagery, where the page background is not a theme surface.
  */
 const FADED_TEXT_ALLOWLIST = new Map<string, string>([
-  ['features/chat/components/AttachmentPreviewLightbox.tsx', 'white text on the dark lightbox scrim, not on a theme surface'],
+  ['components/AttachmentPreviewLightbox.tsx', 'white text on the dark lightbox scrim, not on a theme surface'],
   ['features/analytics/components/CostScatter.tsx', 'chart grid stroke drawn through currentColor, no text'],
   ['features/analytics/components/SpendingTimeline.tsx', 'chart grid stroke drawn through currentColor, no text'],
 ])

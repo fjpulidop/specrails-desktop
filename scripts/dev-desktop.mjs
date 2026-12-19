@@ -121,7 +121,7 @@ export async function installedAppRunning(port = RELEASE_SERVER_PORT) {
 
 /**
  * Resource globs whose folder is staged only for a release build (core/,
- * openspec/, runtimes/ by the assemble scripts in CI). Tauri fails `tauri dev`
+ * runtimes/ by the assemble scripts in CI). Tauri fails `tauri dev`
  * when a glob matches nothing, so the overlay leaves out the unstaged ones.
  * binaries/ is kept: beforeDevCommand builds it after this config is read.
  */

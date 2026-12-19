@@ -1,12 +1,9 @@
 import { useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { openAddenda } from '../lib/spec-addenda-core'
-import { specFlowLabel } from '../lib/spec-flow'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Trash2, AlertTriangle, ArrowUp, Layers } from 'lucide-react'
+import { Trash2, ArrowUp } from 'lucide-react'
 import { Badge } from '../../../components/ui/badge'
-import { InIntentBadge, IntentOpenBadge } from './SpecIntentBadges'
 import type { LocalTicket } from '../../../types'
 import { PriorityBadge } from './PriorityBadge'
 import { SpecStateBadge } from './SpecStateBadge'
@@ -20,9 +17,6 @@ interface SpecCardProps {
   ticket: LocalTicket
   onClick: (ticket: LocalTicket) => void
   dragDisabled?: boolean
-  /** Allows an on_review ticket to be dragged back onto a rail to continue its open PR. */
-  allowOnReviewDrag?: boolean
-  contractRefining?: boolean
   /** Number of children when this ticket is an épica (drives the badge). */
   epicChildrenCount?: number
   /** Resolved épica title when this ticket is a child (drives the pill). */
@@ -33,11 +27,7 @@ interface SpecCardProps {
   jiggleMode?: boolean
   onLongPress?: () => void
   onDelete?: (ticket: LocalTicket) => void
-  /** Opens the mission conversation of an "In Intent" spec. */
-  onOpenFlow?: (conversationId: string) => void
-  /** Rendered inside a rail: an Intent session spec there was handed off, so no "In Intent" label. */
-  onRail?: boolean
-  /** Multi-select state from the specs board (absent in a rail). */
+  /** Multi-select state from the specs board. */
   selection?: CardSelection
 }
 
@@ -45,26 +35,17 @@ export function SpecCard({
   ticket,
   onClick,
   dragDisabled,
-  allowOnReviewDrag = false,
-  contractRefining = false,
   epicChildrenCount,
   parentEpicTitle,
   onOpenParentEpic,
   jiggleMode = false,
   onLongPress,
   onDelete,
-  onOpenFlow,
-  onRail = false,
   selection,
 }: SpecCardProps) {
   const { t } = useTranslation('specs')
-  const openAddendaCount = openAddenda(ticket.addenda).length
-  // Intent mode: the placeholder spec belongs to its Intent until the rail adopts
-  // it — label it and keep it off the rails (no drag).
-  const flowLabel = onRail ? null : specFlowLabel(ticket)
-  // On-review specs are frozen unless there is an open PR branch the rail can
-  // continue by adding another commit.
-  const dragFrozen = dragDisabled || jiggleMode || !!flowLabel || (ticket.status === 'on_review' && !allowOnReviewDrag)
+  // A delivered Spec waits for its pull request: its card does not move by hand.
+  const dragFrozen = dragDisabled || jiggleMode || ticket.status === 'on_review'
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: ticket.id,
     disabled: dragFrozen, // disable DnD while in jiggle mode / on review
@@ -145,14 +126,10 @@ export function SpecCard({
   const isOnReview = ticket.status === 'on_review'
   const baseClass = 'relative flex items-center gap-2 px-3 py-(--density-card-y) rounded-lg border transition-colors group touch-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-info/60'
   // No grab cursor when the card cannot actually be dragged.
-  const cursorClass = jiggleMode || (isOnReview && !allowOnReviewDrag) ? '' : 'cursor-grab active:cursor-grabbing'
+  const cursorClass = jiggleMode || isOnReview ? '' : 'cursor-grab active:cursor-grabbing'
   const variantClass = isDraft
     ? 'border-dashed border-accent-secondary/50 bg-accent-secondary/10 hover:bg-accent-secondary/15 hover:border-accent-secondary/70'
-    : isOnReview
-      ? 'border-border/40 bg-card/60 hover:bg-card/80 hover:border-border/60'
-      : contractRefining
-        ? 'border-accent-highlight/70 bg-card/70 ring-1 ring-accent-highlight/50'
-        : 'border-border/40 bg-card/60 hover:bg-card/80 hover:border-border/60'
+    : 'border-border/40 bg-card/60 hover:bg-card/80 hover:border-border/60'
   const jiggleClass = jiggleMode ? 'motion-safe:animate-jiggle' : ''
   // The card is its own container: what is least needed (its place in a chain) leaves first when the column is narrow.
   const cardClass = `@container/card ${baseClass} ${cursorClass} ${selection?.selected ? SELECTED_CARD_CLASS : variantClass} ${jiggleClass}`
@@ -163,7 +140,6 @@ export function SpecCard({
       data-ticket-id={ticket.id}
       data-draft={isDraft || undefined}
       data-on-review={isOnReview || undefined}
-      data-contract-refining={contractRefining || undefined}
       data-jiggle={jiggleMode || undefined}
       style={style}
       {...(!dragFrozen ? { ...attributes, ...listeners } : {})}
@@ -231,18 +207,6 @@ export function SpecCard({
           <span className="truncate">#{ticket.parent_epic_id} {parentEpicTitle}</span>
         </button>
       ) : null}
-      <InIntentBadge ticket={ticket} onOpenFlow={onOpenFlow} onRail={onRail} />
-      {ticket.needs_review ? (
-        <Badge
-          variant="outline"
-          className="text-caption shrink-0 gap-1 border-accent-warning/60 text-accent-warning bg-accent-warning/10"
-          title={t('badges.needsReviewTitle')}
-          data-testid={`needs-review-badge-${ticket.id}`}
-        >
-          <AlertTriangle className="w-2.5 h-2.5" aria-hidden />
-          {t('badges.review')}
-        <span className="sr-only"> ({t('badges.needsReviewTitle')})</span></Badge>
-      ) : null}
       {ticket.source === 'free-prompt' ? (
         <Badge
           variant="outline"
@@ -263,32 +227,11 @@ export function SpecCard({
           {ticket.jira_key}
         </Badge>
       ) : null}
-      {openAddendaCount > 0 ? (
-        <Badge
-          variant="outline"
-          className="text-caption shrink-0 border-accent-primary/50 text-accent-primary bg-accent-primary/10 gap-0.5"
-          title={t('badges.addendaTitle', { count: openAddendaCount })}
-          data-testid={`addenda-badge-${ticket.id}`}
-        >
-          <Layers className="h-2.5 w-2.5" />
-          {openAddendaCount}
-        <span className="sr-only"> ({t('badges.addendaTitle', { count: openAddendaCount })})</span></Badge>
-      ) : null}
-      <IntentOpenBadge ticket={ticket} />
       {/* Where its Spec stands: Intent, saved, being built, stopped (and by which rule), delivered, closed, discarded. */}
       <SpecStateBadge ticketId={ticket.id} status={ticket.status} />
       {/* Its place in a chain, when it is in one: the chain's name and "2/3". */}
       <ChainChip specId={ticket.id} compact className="hidden shrink-0 @[22rem]/card:inline-flex" />
-      {contractRefining ? (
-        <Badge
-          variant="outline"
-          className="text-caption shrink-0 border-accent-highlight/70 text-accent-highlight bg-accent-highlight/10"
-        >
-          {t('badges.contract')}
-        </Badge>
-      ) : ticket.priority ? (
-        <PriorityBadge priority={ticket.priority} />
-      ) : null}
+      {ticket.priority ? <PriorityBadge priority={ticket.priority} /> : null}
 
       {/* Jiggle-mode delete button */}
       {jiggleMode && onDelete && (

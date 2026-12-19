@@ -1,16 +1,15 @@
 // ─── The mission's run strip ──────────────────────────────────────────────────
-// ONE strip above the composer is the single live representation of a
-// mission's runs: the deliveries it launched (mission-rail-cards), its
-// undecided launch proposals and the runs an extension owns (IntentSession). It shows
-// one run at a time — the most urgent (waiting for you › failed › running ›
-// paused) unless the person picked another in the switcher — as a status mark,
-// the current step in plain words, progress, elapsed time and billed cost.
+// ONE strip above the composer is the single live representation of what a
+// mission is building: the runs a mission extension supplies (its Spec, its
+// plan). It shows one run at a time (the most urgent: waiting for you ›
+// failed › running › paused, unless the person picked another in the
+// switcher) as a status mark, where it stands in plain words and the
+// extension's own figures.
 // A primary action appears only when the run needs the person. The run's card
 // DECLARES it (run-primary.tsx: id, label, kind, handler). A `local` action
-// (Resume, Back to Intent) runs in one click, in place; an `outward` one (Create
-// PR, Publish, Reopen, Approve, Relaunch, Retry delivery, Launch) is never
-// fired from here: the strip opens the panel with focus on the card's own
-// control.
+// runs in one click, in place; an `outward` one (anything other people see or
+// that spends money on new work) is never fired from here: the strip opens the
+// panel with focus on the card's own control.
 //
 // The strip never swaps the run it shows while the person uses it (panel open,
 // focus inside, a run picked in the switcher). A run that starts needing the
@@ -20,48 +19,34 @@
 // Clicking the strip opens the run's full card as a panel anchored ABOVE the
 // strip, over the conversation (not a modal: Esc or a click in the
 // conversation closes it, focus returns to the strip). The cards stay mounted
-// while hidden: they measure the run (live step, vitals) the strip shows.
+// while hidden: they declare the run's primary action the strip offers.
 // State changes are announced politely.
 //
 // Keyboard (run-strip-keys.ts), scoped to this mission: ⌥R jumps here (again:
 // details), ⌥[ / ⌥] switch runs outside text fields, Esc returns to where ⌥R
-// came from, ←/→ move along the switcher, and a row control may claim a
-// letter while the strip has focus (`data-strip-key`, Intent's P and H).
+// came from and ←/→ move along the switcher.
 
-import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { motion } from 'motion/react'
 import { useReducedMotion } from '../../../hooks/useReducedMotion'
 import { ChevronUp } from 'lucide-react'
 import { cn } from '../../../lib/utils'
 import { keyboardLabel } from '../../../lib/keyboard-label'
-import { formatRunElapsed } from '../../jobs/hooks/useRunVitals'
-import type { AgentPrDecisionEnvelope } from '../lib/agent-api'
 import { useAgentChat } from '../context/AgentChatContext'
-import { modeAccent, useMissionExtensions, useMissionLiveRuns, type MissionLiveRun, type MissionModeBadge, type MissionPanelCloseReason } from '../context/MissionExtensionsContext'
-import { AgentPrDecisionCard } from './AgentPrDecisionCard'
-import { AgentRailLaunchCard } from './AgentRailLaunchCard'
-import type { PinnedPrCard } from './agent-pr-pinning'
+import { modeAccent, useMissionExtensions, useMissionLiveRuns, type MissionLiveRun, type MissionModeBadge } from '../context/MissionExtensionsContext'
 import {
-  FOCUS_PR_CARD_EVENT, OPEN_RUN_STRIP_EVENT, focusInConversation, focusMatchesCard, focusPrCard,
-  type FocusPrCardDetail, type OpenRunStripDetail,
-} from './agent-run-failure'
-import {
-  deliveryRunKey, deliveryRunTone, formatRunCost, heldStripKey, urgencyRank, humanizeStepId, missionRunTotals, newlyUrgentKey, pickStripRun,
-  proposalRunKey, readStripPick, urgencyOfTone, writeStripPick,
-  type MissionRunCardSummary, type MissionRunTone, type MissionRunUrgency, type MissionRunVitalsSnapshot,
+  heldStripKey, urgencyRank, newlyUrgentKey, pickStripRun, readStripPick, urgencyOfTone, writeStripPick,
+  type MissionRunTone, type MissionRunUrgency,
 } from './mission-run-strip'
 import { bestRunPrimary, PRIMARY_ACTION, RunPrimaryScope, type RunPrimaryAction, type RunPrimaryRegistry } from './run-primary'
-import { isTextEntry, registerRunStrip, RUN_STRIP_ARIA_KEYS, RUN_STRIP_KEYS, stripKeyCode } from './run-strip-keys'
-import type { PinnedRailProposal } from './useRailLaunchProposals'
+import { isTextEntry, registerRunStrip, RUN_STRIP_ARIA_KEYS, RUN_STRIP_KEYS } from './run-strip-keys'
 import { RunStateGlyph } from '../../../components/ui/run-state/run-state-glyph'
 import { runStateLook, type RunState } from '../../../components/ui/run-state/run-state'
-import { deliveryStripRunState, missionToneRunState } from '../lib/mission-run-state'
-import { describePrCiStep } from '../lib/pr-ci-steps'
-import { PR_CI_LOOP_ID } from '../../delivery/lib/pr-ci'
+import { missionToneRunState } from '../lib/mission-run-state'
 
 /** The strip's primary action style (the shared primary recipe) — extensions reuse it. */
-export const RUN_STRIP_PRIMARY = PRIMARY_ACTION
+const RUN_STRIP_PRIMARY = PRIMARY_ACTION
 
 /** A quiet control inside the strip (switcher, overflow). Type rule: strip
  *  text and controls are 12px; only compact chips/pills may stay 11px (≥/70). */
@@ -77,31 +62,26 @@ interface StripEntry {
   urgency: MissionRunUrgency
   /** Running without current activity: no pulse. */
   quiet: boolean
-  /** The run's mode (extension runs, IntentSession): its mark while running. */
+  /** The run's mode, when its extension has one: its mark while running. */
   mode: MissionModeBadge | null
   headline: ReactNode
   /** The headline as text (announcements, switcher titles). */
   headlineText: string
   meta: ReactNode | null
-  controls: ReactNode | null
   /** The run may offer a primary action (its card declares which one). */
   wantsPrimary: boolean
   panel: ReactNode | null
   autoOpenToken: string | null
-  /** The person closed this run's panel (extension runs). */
-  onPanelClose: ((reason: MissionPanelCloseReason) => void) | null
   attributes: Readonly<Record<string, string>>
   announcement: string | null
-  match: { prDeliveryId: string; runIds: readonly string[] } | null
-  source: 'delivery' | 'proposal' | 'extension'
 }
 
 const MARK_CLASS = 'h-3.5 w-3.5 shrink-0'
 
 /** The status mark: the state's shape from the status vocabulary, never color
- *  alone. A run of an extension's mode (IntentSession) keeps the mode's icon in the
- *  mode's color in every state, with the state's shape on it as a small badge
- *  (the working lamp while it runs). */
+ *  alone. A run with a mode keeps the mode's icon in the mode's color in every
+ *  state, with the state's shape on it as a small badge (the working lamp
+ *  while it runs). */
 function StatusMark({ tone, state, quiet, mode }: { tone: MissionRunTone; state: RunState; quiet: boolean; mode: MissionModeBadge | null }) {
   if (mode?.icon) {
     const Icon = mode.icon
@@ -133,10 +113,6 @@ function NeedsYouMark() {
   )
 }
 
-function Dot() {
-  return <span aria-hidden className="text-muted-foreground">·</span>
-}
-
 /** Launching: the data slots exist but have nothing yet. */
 function MetaSkeleton() {
   return (
@@ -147,218 +123,38 @@ function MetaSkeleton() {
   )
 }
 
-export interface AgentRunStripProps {
+interface AgentRunStripProps {
   conversationId: string
   projectId: string | null
   inline: boolean
-  /** Live deliveries in message order (newest last) — `derivePrCards().pinned`. */
-  deliveries?: readonly PinnedPrCard[]
-  /** Undecided launch proposals in message order. */
-  proposals?: readonly PinnedRailProposal[]
 }
 
-export function AgentRunStrip({ conversationId, projectId, inline, deliveries = [], proposals = [] }: AgentRunStripProps) {
+export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStripProps) {
   const { t } = useTranslation('agent')
   const reduced = useReducedMotion()
-  const { describeRun, ConversationDock, useRunAttention } = useMissionExtensions()
+  const { useRunAttention } = useMissionExtensions()
   // The extension derives its runs' attention app-wide: the strip leaves it be.
   const attentionOwnedElsewhere = !!useRunAttention
-  const extensionRuns = useMissionLiveRuns({ conversationId, projectId, inline })
+  const liveRuns = useMissionLiveRuns({ conversationId, projectId, inline })
   const { reportRunAttention } = useAgentChat()
 
-  // What the hidden cards measured: their live summary and each run's vitals.
-  const [summaries, setSummaries] = useState<ReadonlyMap<string, MissionRunCardSummary>>(new Map())
-  const [vitals, setVitals] = useState<ReadonlyMap<string, ReadonlyMap<string, MissionRunVitalsSnapshot>>>(new Map())
-  const summaryHandlers = useRef(new Map<string, (summary: MissionRunCardSummary) => void>())
-  const vitalsHandlers = useRef(new Map<string, (runId: string, snapshot: MissionRunVitalsSnapshot) => void>())
-  const summaryHandler = useCallback((key: string) => {
-    let handler = summaryHandlers.current.get(key)
-    if (!handler) {
-      handler = (summary) => setSummaries((current) => {
-        const before = current.get(key)
-        if (before && before.step === summary.step && before.paused === summary.paused && before.pausedReason === summary.pausedReason
-          && before.stalled === summary.stalled && before.pendingApproval === summary.pendingApproval) return current
-        return new Map(current).set(key, summary)
-      })
-      summaryHandlers.current.set(key, handler)
-    }
-    return handler
-  }, [])
-  const vitalsHandler = useCallback((key: string) => {
-    let handler = vitalsHandlers.current.get(key)
-    if (!handler) {
-      handler = (runId, snapshot) => setVitals((current) => {
-        const runs = current.get(key)
-        const before = runs?.get(runId)
-        if (before && before.running === snapshot.running && before.loaded === snapshot.loaded && before.status === snapshot.status
-          && before.elapsedMs === snapshot.elapsedMs && before.costUsd === snapshot.costUsd) return current
-        const nextRuns = new Map(runs ?? []).set(runId, snapshot)
-        return new Map(current).set(key, nextRuns)
-      })
-      vitalsHandlers.current.set(key, handler)
-    }
-    return handler
-  }, [])
-
-  const deliveryEntry = useCallback((card: PinnedPrCard): StripEntry => {
-    const envelope: AgentPrDecisionEnvelope = card.envelope
-    const key = deliveryRunKey(envelope.prDeliveryId)
-    const summary = summaries.get(key) ?? null
-    const tone = deliveryRunTone(envelope, summary)
-    const label = envelope.railName || t('prCard.rail', { index: envelope.railIndex + 1 })
-    const loopId = envelope.loopId ?? null
-    let headlineText: string
-    if (tone === 'launching') {
-      headlineText = t('runStrip.launching', { rail: label })
-    } else if (tone === 'running') {
-      const described = summary?.step ? describePrCiStep(t, loopId, summary.step) ?? describeRun?.(t, { loopId, stepId: summary.step, codes: [] })?.step ?? null : null
-      headlineText = described ?? (loopId === PR_CI_LOOP_ID ? t('prCi.step.watching') : summary?.step ? humanizeStepId(summary.step) : t('runStrip.running'))
-    } else if (tone === 'paused') {
-      headlineText = summary?.pausedReason ? t('runStrip.pausedReason', { reason: summary.pausedReason }) : t('runStrip.paused')
-    } else if (envelope.statusCode === 'ci_needs_attention' || envelope.statusCode === 'ci_green') {
-      // pr-ci-loop: the CI outcome on the PR, not an implementation verdict.
-      headlineText = t(envelope.statusCode === 'ci_green' ? 'prCard.ci.green' : 'prCard.ci.attention')
-    } else if (envelope.statusCode === 'run_stopped') {
-      headlineText = t('runStrip.failed.run_stopped')
-    } else if (tone === 'info') {
-      headlineText = t(`runStrip.decision.${envelope.decision}`, { defaultValue: t('runStrip.decision.generic') })
-    } else if (tone === 'decision') {
-      headlineText = summary?.pendingApproval || envelope.runtime?.pendingApproval
-        ? t('runStrip.decision.approval')
-        : envelope.statusCode === 'review_changes_requested'
-          ? t('runStrip.decision.changes')
-          : t(`runStrip.decision.${envelope.decision}`, { defaultValue: t('runStrip.decision.generic') })
-    } else {
-      const failure = envelope.runtime?.failure ?? null
-      const stepId = failure?.stepId ?? summary?.step ?? null
-      const codes = [envelope.statusCode, failure?.code, ...(envelope.units ?? []).map((unit) => unit.failureCode)]
-      const described = describeRun?.(t, { loopId, stepId, codes })?.failure ?? null
-      const code = failure?.code ?? (summary?.stalled ? 'stalled' : envelope.statusCode)
-        ?? (envelope.decision === 'implementation_failed' || envelope.decision === 'pr_failed' ? envelope.decision : null)
-      headlineText = described ?? (code ? t(`runStrip.failed.${code}`, { defaultValue: '' }) : '') ?? ''
-      if (!headlineText) headlineText = t('runStrip.failed.generic')
-    }
-    const totals = missionRunTotals(envelope.runIds ?? [], vitals.get(key))
-    const meta = tone === 'launching' ? <MetaSkeleton /> : (
-      <>
-        {/* Each figure: the short visible form, and its words for screen readers
-            (a generic span cannot carry an accessible name). */}
-        {totals.progress && (
-          <span data-testid="mission-run-strip-progress">
-            <span aria-hidden>{totals.progress.done}/{totals.progress.total}</span>
-            <span className="sr-only">{t('runStrip.progressAria', { done: totals.progress.done, total: totals.progress.total })}</span>
-          </span>
-        )}
-        {totals.progress && <Dot />}
-        <span data-testid="mission-run-strip-elapsed">
-          {totals.elapsedMs !== null ? (
-            <>
-              <span aria-hidden>{formatRunElapsed(totals.elapsedMs)}</span>
-              <span className="sr-only">{t('prCard.runElapsedAria', { elapsed: formatRunElapsed(totals.elapsedMs) })}</span>
-            </>
-          ) : <span aria-hidden>—</span>}
-        </span>
-        {/* No billed cost yet (a run that only waits, e.g. on CI): nothing to show, not a dash. */}
-        {totals.costUsd !== null ? (
-          <>
-            <Dot />
-            <span data-testid="mission-run-strip-cost" title={totals.costPartial ? t('runStrip.costPartial') : t('runStrip.costTitle')}>
-              <span aria-hidden>{`${formatRunCost(totals.costUsd)}${totals.costPartial ? '*' : ''}`}</span>
-              <span className="sr-only">
-                {t('prCard.runCostAria', { cost: formatRunCost(totals.costUsd) })}
-                {!totals.costPartial ? ` (${t('runStrip.costTitle')})` : ''}
-              </span>
-              {/* The `*` is said in words too, not only in a tooltip. */}
-              {totals.costPartial && <span className="sr-only" data-testid="mission-run-strip-cost-partial"> ({t('runStrip.costPartial')})</span>}
-            </span>
-          </>
-        ) : <span className="sr-only" data-testid="mission-run-strip-cost-none">{t('runStrip.costNone')}</span>}
-      </>
-    )
-    const needsPerson = tone === 'decision' || tone === 'failed' || tone === 'paused'
-    return {
-      key, label, tone, state: deliveryStripRunState(envelope, tone, summary), urgency: urgencyOfTone(tone), quiet: false, mode: null,
-      headline: headlineText, headlineText, meta, controls: null,
-      wantsPrimary: needsPerson,
-      panel: (
-        <AgentPrDecisionCard
-          envelope={envelope}
-          conversationId={conversationId}
-          embedded
-          onSummary={summaryHandler(key)}
-          onRunVitals={vitalsHandler(key)}
-        />
-      ),
-      autoOpenToken: null,
-      onPanelClose: null,
-      attributes: { 'data-pr-delivery-id': envelope.prDeliveryId },
-      announcement: `${label}: ${t(`runStrip.state.${tone}`)} ${headlineText}`,
-      match: { prDeliveryId: envelope.prDeliveryId, runIds: envelope.runIds ?? [] },
-      source: 'delivery',
-    }
-  }, [summaries, vitals, t, describeRun, conversationId, summaryHandler, vitalsHandler])
-
-  const entries = useMemo<StripEntry[]>(() => {
-    const list: StripEntry[] = []
-    const liveExtensionRuns = extensionRuns.filter((run) => !(run.yieldsTo && deliveries.some((card) => focusMatchesCard(
-      { prDeliveryId: run.yieldsTo?.prDeliveryId ?? null, runIds: [...(run.yieldsTo?.runIds ?? [])] },
-      { prDeliveryId: card.envelope.prDeliveryId, runIds: card.envelope.runIds },
-    ))))
-    // While an extension run (IntentSession) is live in this mission, the strip shows its
-    // controls: an undecided launch proposal stays in its message, not in the strip.
-    for (const p of liveExtensionRuns.length > 0 ? [] : proposals) {
-      const tickets = p.proposal.ticketIds.map((id) => `#${id}`).join(' ')
-      const headlineText = tickets ? t('runStrip.proposal', { tickets }) : t('runStrip.proposalNoTickets')
-      list.push({
-        key: proposalRunKey(p.messageId, p.proposalIndex),
-        label: t('runStrip.proposalLabel'),
-        // The agent proposes a launch and asks the person to confirm it.
-        tone: 'decision', state: 'needs-input', urgency: 'decision', quiet: false, mode: null,
-        headline: headlineText, headlineText, meta: null, controls: null,
-        wantsPrimary: true,
-        panel: (
-          <AgentRailLaunchCard
-            proposal={p.proposal}
-            proposalIndex={p.proposalIndex}
-            messageId={p.messageId}
-            conversationId={conversationId}
-            projectId={projectId}
-            intent={null}
-            compact
-          />
-        ),
-        autoOpenToken: null,
-        onPanelClose: null,
-        attributes: {},
-        announcement: `${t('runStrip.proposalLabel')}: ${headlineText}`,
-        match: null,
-        source: 'proposal',
-      })
-    }
-    for (const card of deliveries) list.push(deliveryEntry(card))
-    for (const run of liveExtensionRuns) list.push(extensionEntry(run))
-    return list
-  }, [proposals, deliveries, extensionRuns, deliveryEntry, conversationId, projectId, t])
+  const entries = useMemo<StripEntry[]>(() => liveRuns.map(stripEntry), [liveRuns])
   const entriesRef = useRef(entries)
   entriesRef.current = entries
 
-  // An extension's run that waits for the person (decision or failure) feeds
-  // the mission list's attention dot like a delivery does; a calm state (the
-  // Intent's "Ready to turn into a PR") does not. Deliveries report from their
-  // envelopes (deliveryNeedsPerson), so only extension runs are reported here,
-  // and only for an extension WITHOUT an app-wide source (`useRunAttention`,
-  // Intent's): that source stays live while the mission is closed, which a
-  // strip cannot (it reports only while mounted).
+  // A run that waits for the person (decision or failure) feeds the mission
+  // list's attention dot; a calm state does not. Reported from here only for an
+  // extension WITHOUT an app-wide source (`useRunAttention`): that source stays
+  // live while the mission is closed, which a strip cannot (it reports only
+  // while mounted).
   const reported = useRef(new Map<string, string>())
-  const attentionSignature = attentionOwnedElsewhere ? '' : entries.filter((entry) => entry.source === 'extension')
+  const attentionSignature = attentionOwnedElsewhere ? '' : entries
     .map((entry) => `${entry.key}=${entry.urgency === 'decision' || entry.urgency === 'failed' ? entry.urgency : 0}`).join('|')
   useEffect(() => {
     if (!reportRunAttention) return
     const now = new Map<string, boolean | 'decision' | 'failed'>()
     if (!attentionOwnedElsewhere) {
-      for (const entry of entriesRef.current) {
-        if (entry.source === 'extension') now.set(entry.key, entry.urgency === 'decision' || entry.urgency === 'failed' ? entry.urgency : false)
-      }
+      for (const entry of entriesRef.current) now.set(entry.key, entry.urgency === 'decision' || entry.urgency === 'failed' ? entry.urgency : false)
     }
     for (const [key, owner] of reported.current) {
       if (owner === conversationId && !now.has(key)) reportRunAttention(conversationId, key, false)
@@ -451,7 +247,6 @@ export function AgentRunStrip({ conversationId, projectId, inline, deliveries = 
   const panelOpen = open && !!selected?.panel
   const [focusPanel, setFocusPanel] = useState(0)
   const [pendingOutward, setPendingOutward] = useState<string | null>(null)
-  const [pendingFocus, setPendingFocus] = useState<FocusPrCardDetail | null>(null)
 
   const openPanel = useCallback((key: string, focus = true) => {
     setOpenKey(key)
@@ -471,7 +266,7 @@ export function AgentRunStrip({ conversationId, projectId, inline, deliveries = 
     return () => cancelAnimationFrame(frame)
   }, [focusPanel, panelOpen])
 
-  // Auto-open (the Intent hand-off): once per token.
+  // Auto-open (a run whose panel asks to be seen): once per token.
   const seenTokens = useRef(new Set<string>())
   const tokenSignature = entries.map((entry) => entry.autoOpenToken ?? '').join('|')
   useEffect(() => {
@@ -483,20 +278,6 @@ export function AgentRunStrip({ conversationId, projectId, inline, deliveries = 
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the tokens
   }, [tokenSignature])
-
-  // The person closed a run's panel: its owner hears it once, with HOW — Esc
-  // dismisses (Intent: the hand-off's "Not yet"); a click outside, the toggle or
-  // another run only collapses it.
-  const previousOpenKey = useRef<string | null>(null)
-  const closeReason = useRef<MissionPanelCloseReason>('collapse')
-  useEffect(() => {
-    const previous = previousOpenKey.current
-    previousOpenKey.current = openKey
-    const reason = closeReason.current
-    closeReason.current = 'collapse'
-    if (!previous || previous === openKey) return
-    entriesRef.current.find((entry) => entry.key === previous)?.onPanelClose?.(reason)
-  }, [openKey])
 
   // A click in the conversation closes the panel (it is not a modal). Portaled
   // menus and dialogs of the card live outside the surface and never close it.
@@ -548,40 +329,8 @@ export function AgentRunStrip({ conversationId, projectId, inline, deliveries = 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- primaryOf reads the live registry
   }, [pendingOutward, panelOpen])
 
-  // Focus bus: a history line asks for a run. A live run opens here; the card
-  // hears the re-dispatch once visible (scroll, focus, pulse).
-  useEffect(() => {
-    const onFocus = (event: Event): void => {
-      const detail = (event as CustomEvent<FocusPrCardDetail>).detail
-      if (!detail || detail.expanded || !focusInConversation(detail, conversationId)) return
-      const match = entriesRef.current.find((entry) => entry.match && focusMatchesCard(detail, { prDeliveryId: entry.match.prDeliveryId, runIds: [...entry.match.runIds] }))
-      if (!match) return
-      openPanel(match.key, false)
-      setPendingFocus({ ...detail, prDeliveryId: match.match?.prDeliveryId ?? null, conversationId })
-    }
-    const onOpen = (event: Event): void => {
-      const detail = (event as CustomEvent<OpenRunStripDetail>).detail
-      if (!detail || (detail.conversationId && detail.conversationId !== conversationId)) return
-      if (entriesRef.current.some((entry) => entry.key === detail.key)) openPanel(detail.key)
-    }
-    window.addEventListener(FOCUS_PR_CARD_EVENT, onFocus)
-    window.addEventListener(OPEN_RUN_STRIP_EVENT, onOpen)
-    return () => {
-      window.removeEventListener(FOCUS_PR_CARD_EVENT, onFocus)
-      window.removeEventListener(OPEN_RUN_STRIP_EVENT, onOpen)
-    }
-  }, [conversationId, openPanel])
-  useEffect(() => {
-    if (!pendingFocus) return
-    setPendingFocus(null)
-    focusPrCard({ ...pendingFocus, expanded: true })
-  }, [pendingFocus])
-
-  // ── Announcements (polite): state changes, a run leaving the strip, needs you ──
+  // ── Announcements (polite): state changes and "needs you" ─────────────────────
   const [announcement, setAnnouncement] = useState('')
-  // The extension's dock (IntentSession) speaks through this same region: one voice.
-  const announce = useCallback((message: string) => { if (message) setAnnouncement(message) }, [])
-  const dock = ConversationDock ? <ConversationDock conversationId={conversationId} projectId={projectId} inline={inline} announce={announce} /> : null
   const announced = useRef<Map<string, { text: string; label: string }> | null>(null)
   const announceSignature = entries.map((entry) => `${entry.key}\u0000${entry.announcement ?? ''}`).join('\u0001')
   useEffect(() => {
@@ -601,11 +350,6 @@ export function AgentRunStrip({ conversationId, projectId, inline, deliveries = 
     }
     // A run marked "needs you" is announced by its mark, not twice.
     if (message && needsYouNotice && message === next.get(needsYouNotice.key)?.text) message = ''
-    if (previous && !message) {
-      for (const [key, value] of previous) {
-        if (!next.has(key) && key.startsWith('delivery:')) message = t('runStrip.announce.settled', { run: value.label })
-      }
-    }
     announced.current = next
     if (message) setAnnouncement(message)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the announcements
@@ -670,35 +414,27 @@ export function AgentRunStrip({ conversationId, projectId, inline, deliveries = 
     },
   }), [focusStrip, switchRun, t])
   if (!selected) {
-    // Keyed like the full strip below: the dock and the live region keep their state.
-    return (
-      <>
-        <Fragment key="dock">{dock}</Fragment>
-        <div key="announcer" ref={anchorRef} role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-testid="mission-run-strip-announcer">{announcement}</div>
-      </>
-    )
+    // Keyed like the full strip below: the live region keeps its state.
+    return <div key="announcer" ref={anchorRef} role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-testid="mission-run-strip-announcer">{announcement}</div>
   }
 
-  // The run's declared primary; a run that needs the person but declares none
-  // gets a specific way into its card. While the panel is open its card shows
-  // the action itself: no second copy.
+  // The run's declared primary. While the panel is open its card shows the
+  // action itself: no second copy.
   const primary = selected.wantsPrimary ? primaryOf(selected.key) : null
-  const fallbackLabel = selected.wantsPrimary && !primary && selected.panel && selected.source !== 'extension'
-    ? t(`runStrip.open.${selected.tone}`, { defaultValue: t('runStrip.open.decision') })
-    : null
-  const showPrimary = !panelOpen && (primary !== null || fallbackLabel !== null)
+  const showPrimary = !panelOpen && primary !== null
   const runPrimary = (): void => {
-    if (primary?.kind === 'local') { primary.run(); return }
+    if (!primary) return
+    if (primary.kind === 'local') { primary.run(); return }
     if (!selected.panel) return
-    if (primary) { openPanel(selected.key, false); setPendingOutward(selected.key); return }
-    openPanel(selected.key)
+    openPanel(selected.key, false)
+    setPendingOutward(selected.key)
   }
   const onKeyDown = (event: React.KeyboardEvent): void => {
     const target = event.target as HTMLElement
     const inPanel = !!panelRef.current?.contains(target)
     if (event.key === 'Escape') {
       if (overflowOpen) { closeMenu(true); event.stopPropagation(); return }
-      if (panelOpen) { event.stopPropagation(); closeReason.current = 'escape'; closePanel(true); return }
+      if (panelOpen) { event.stopPropagation(); closePanel(true); return }
       // Nothing open: back to where ⌥R came from.
       const back = returnFocus.current
       returnFocus.current = null
@@ -718,13 +454,6 @@ export function AgentRunStrip({ conversationId, projectId, inline, deliveries = 
       if (next) { event.preventDefault(); next.focus() }
       return
     }
-    // A row control's own letter (Intent: P pause/resume, H hand off), only while the strip has focus.
-    if (event.shiftKey || !/^Key[A-Z]$/.test(event.code)) return
-    const claimed = [...(stripRef.current?.querySelectorAll<HTMLButtonElement>('[data-strip-key]') ?? [])]
-      .find((element) => !panelRef.current?.contains(element) && stripKeyCode(element.dataset.stripKey ?? '') === event.code)
-    if (!claimed) return
-    event.preventDefault()
-    if (!claimed.disabled) claimed.click()
   }
 
   // Switcher: every run when few, else the shown one + the two most urgent + "+N".
@@ -868,21 +597,19 @@ export function AgentRunStrip({ conversationId, projectId, inline, deliveries = 
             <div tabIndex={-1} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/50" data-testid="mission-run-strip-summary">{toggleContent}</div>
           )}
 
-          {selected.controls}
-
           {showPrimary && (
             <button
               type="button"
               data-agent-interactive
               data-testid="mission-run-strip-primary"
-              data-kind={primary?.kind ?? 'open'}
+              data-kind={primary?.kind}
               disabled={primary?.disabled ?? false}
               onClick={runPrimary}
               aria-describedby={primary?.kind === 'local' ? undefined : `${panelId}-primary-hint`}
               title={primary?.kind === 'local' ? undefined : t('runStrip.opensCard')}
               className={RUN_STRIP_PRIMARY}
             >
-              {primary?.label ?? fallbackLabel}
+              {primary?.label}
               {primary?.kind !== 'local' && <ChevronUp className="h-3 w-3 shrink-0 opacity-80" aria-hidden />}
             </button>
           )}
@@ -965,7 +692,6 @@ export function AgentRunStrip({ conversationId, projectId, inline, deliveries = 
         </motion.div>
       </div>
     </div>
-    <Fragment key="dock">{dock}</Fragment>
     <div key="announcer" ref={anchorRef} role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-testid="mission-run-strip-announcer">{announcement}</div>
     </>
   )
@@ -975,7 +701,7 @@ function urgencyOrder(entry: StripEntry): number {
   return urgencyRank(entry.urgency)
 }
 
-function extensionEntry(run: MissionLiveRun): StripEntry {
+function stripEntry(run: MissionLiveRun): StripEntry {
   return {
     key: run.key,
     label: run.label,
@@ -987,14 +713,10 @@ function extensionEntry(run: MissionLiveRun): StripEntry {
     headline: run.headline,
     headlineText: typeof run.headline === 'string' ? run.headline : run.label,
     meta: run.tone === 'launching' && !run.meta ? <MetaSkeleton /> : run.meta ?? null,
-    controls: run.controls ?? null,
     wantsPrimary: run.wantsPrimary ?? (run.tone !== 'running' && run.tone !== 'launching' && run.tone !== 'info'),
     panel: run.panel ?? null,
     autoOpenToken: run.autoOpenToken ?? null,
-    onPanelClose: run.onPanelClose ?? null,
     attributes: run.attributes ?? {},
     announcement: run.announcement ?? null,
-    match: null,
-    source: 'extension',
   }
 }

@@ -1,55 +1,7 @@
 {
   "page": {
     "title": "Integrations",
-    "subtitle": "Per-project plugins. Each project decides which integrations to enable independently.",
-    "selectProject": "Select a project to manage integrations.",
-    "deprecated": "Deprecated",
-    "loadError": "Failed to load plugins.",
-    "empty": "No plugins are bundled with this build."
-  },
-  "card": {
-    "statusActive": "Active",
-    "statusDeactivated": "Deactivated",
-    "statusDegraded": "Degraded",
-    "updateAvailable": "Update available",
-    "requires": "Requires: {{list}}",
-    "deactivatedHint": "Installed but deactivated — Claude won't load it next session. Toggle <strong>Active</strong> to re-enable.",
-    "install": "Install",
-    "uninstall": "Uninstall"
-  },
-  "toggle": {
-    "titleActive": "Active — click to deactivate",
-    "titleDeactivated": "Deactivated — click to activate"
-  },
-  "cachedNotice": {
-    "body": "Claude has the marketplace plugin <strong>installed but disabled</strong> in its cache. It may still resolve the server from <code>~/.claude/plugins/cache/...</code> even though the toggle is off. To force project-scoped only, uninstall the marketplace plugin from Claude:",
-    "runInstruction": "Run inside an active Claude session, then restart Claude in this project."
-  },
-  "update": {
-    "body": "The bundled manifest changed since you installed (likely an upstream rename). Re-write <code>.mcp.json</code> with the canonical entry — surgical, only the plugin's owned keys are touched.",
-    "button": "Update <code>.mcp.json</code> entry"
-  },
-  "conflict": {
-    "body": "<strong>{{name}}</strong> is also enabled globally via Claude's plugin marketplace, which shadows this project-scoped install. To make this card go Active, disable the global version below — it can be re-enabled from Claude any time.",
-    "disableButton": "Disable <code>{{key}}</code>"
-  },
-  "orphan": {
-    "badge": "Orphan",
-    "removeButton": "Remove orphan"
-  },
-  "installDialog": {
-    "title": "Install {{name}}",
-    "computingChanges": "Computing changes…",
-    "filesHeading": "Files that will change",
-    "prerequisites": "Prerequisites",
-    "autoInstall": "Auto-install",
-    "progress": "Progress",
-    "installingPrereq": "Installing {{name}}…",
-    "prereqStartFailed": "Failed to start: {{message}}"
-  },
-  "uninstallDialog": {
-    "title": "Uninstall {{name}}?",
-    "body": "This will revert plugin-managed entries in <code>.mcp.json</code> and remove any plugin-created files. Your code, history, and other plugins are not affected."
+    "subtitle": "Per-project plugins. Each project decides which integrations to enable independently."
   },
   "docs": {
     "title": "Documentation",
@@ -70,21 +22,6 @@
     "guideCount_other": "{{count}} guides bundled with this version",
     "filterPlaceholder": "Filter guides",
     "filterNoResults": "No guides match “{{query}}”."
-  },
-  "jiraCard": {
-    "title": "Jira",
-    "category": "Issue tracking",
-    "description": "Back this project's specs with a Jira board — two-way sync of status, plus a completion comment when a rail finishes.",
-    "connectedDescription": "Synced with {{key}}. Specs mirror your Jira board both ways.",
-    "connect": "Connect",
-    "connected": "Connected",
-    "manage": "Manage",
-    "modalTitle": "Connect to Jira",
-    "manageTitle": "Jira connection",
-    "bullet1": "Two-way status sync with your Jira board.",
-    "bullet2": "Posts a completion comment when a rail finishes.",
-    "bullet3": "Your Jira backlog appears as specs on the board.",
-    "requires": "Requires a Jira Cloud or Data Center account."
   },
   "plugins": {
     "page": {
@@ -208,16 +145,11 @@
       },
       "savings": {
         "title": "Headroom token savings",
-        "learningOn": "output measured",
-        "waitingForOutputSamples": "output not measured",
-        "baseline": "{{method}} baseline",
         "updatedLive": "updated live",
         "baselineSamples_one": "{{count}} baseline sample",
         "baselineSamples_other": "{{count}} baseline samples",
         "tokens": "tokens",
-        "learning": "No data",
         "off": "Off",
-        "requestDetail": "{{method}} · {{count}} requests",
         "requestCount": "{{count}} requests",
         "detected": "detected",
         "totals": "Totals",
@@ -226,20 +158,11 @@
         "processed": "Processed",
         "saved": "Saved",
         "noData": "No data",
-        "inputSaved": "Input saved",
-        "outputSaved": "Output saved",
         "inputSavingsActive": "Routing through Headroom",
         "statusInputOutput": "Input + output",
         "statusInputOnly": "Input active",
         "statusRouting": "Routing active",
         "statusInactive": "Inactive",
-        "methods": {
-          "estimated": "estimated",
-          "measured": "measured",
-          "none": "none"
-        },
-        "waitingForShapedResponses": "No output responses measured yet",
-        "outputObserved": "{{value}} output observed",
         "routeDisabled": "Route disabled"
       },
       "issues": {
@@ -310,7 +233,6 @@
       "installSerena": "Install Serena",
       "description": "Select the project where this project-scoped plugin should be configured.",
       "chooseProject": "Choose project",
-      "requiresClaudeProvider": "Requires Claude provider",
       "selectProjectToContinue": "Select a project to continue.",
       "requiresSupportedProvider": "Requires Claude or Codex"
     },

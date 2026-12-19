@@ -41,7 +41,7 @@ vi.mock('../../../attachment-manager', () => ({
 
 import { spawn as mockSpawn } from 'child_process'
 import { addProject, getProject, initDesktopDb, setDesktopSetting } from '../../../desktop-db'
-import { createJob, finishJob, initDb, type DbInstance } from '../../../db'
+import { initDb, type DbInstance } from '../../../db'
 import '../../../providers'
 import { getAdapter } from '../../../providers/registry'
 import { _resetAgentCapabilitiesForTest, revokeAgentCapability } from '../../../mcp/agent-capability'
@@ -54,7 +54,8 @@ import { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-r
 import { addAgentMessage, createAgentConversation } from '../../agents/runtime/agent-store'
 import { AgentChatManager } from './agent-chat-manager'
 import { setAgentChatManager } from './agent-chat-registry'
-import { FLOW_SYSTEM_PROMPT } from './agent-flow-prompt'
+// The build turn's instructions (harness/runtime/build-turns.ts), the persona every build session opens with.
+import { BUILD_INSTRUCTIONS as FLOW_SYSTEM_PROMPT } from '../../harness/domain/instructions'
 import { setResidentState } from './agent-session-store'
 import { FLOW_SESSION_BOUNDARY, type IntentTurn } from './flow-turn-context'
 import { MissionCoreSessions } from './mission-core-sessions'
@@ -245,8 +246,6 @@ describe('prompt-cache harness', () => {
   const setTicket = (id: number, title: string, status: Ticket['status'], minute: number) => mutateStore(ticketsPath, (store) => {
     store.tickets[String(id)] = { id, title, description: `${title}.`, status, priority: 'medium', labels: [], assignee: null, prerequisites: [], metadata: {}, created_at: new Date(T0).toISOString(), updated_at: new Date(minutes(minute)).toISOString() } as unknown as Ticket
   })
-  const job = (id: string, command: string, minute: number) => createJob(projectDb, { id, command, started_at: new Date(minutes(minute)).toISOString() })
-  const finish = (id: string, status: 'completed' | 'failed', minute: number) => finishJob(projectDb, id, { status, exit_code: status === 'completed' ? 0 : 1, finished_at: new Date(minutes(minute)).toISOString() } as never)
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -279,9 +278,6 @@ describe('prompt-cache harness', () => {
     setTicket(4, 'Refund webhooks', 'todo', -30)
     setTicket(5, 'Audit log', 'on_review', -20)
     projectDb = initDb(':memory:')
-    job('aaaa1111-0000-4000-8000-000000000001', '/specrails:implement #1', -90)
-    finish('aaaa1111-0000-4000-8000-000000000001', 'completed', -70)
-    job('bbbb2222-0000-4000-8000-000000000003', '/specrails:implement #3', -10)
     const registry = {
       getContext: (id: string) => id === 'p1' ? { project, db: projectDb } : undefined,
       getProjectRow: (id: string) => id === 'p1' ? project : undefined,
@@ -344,11 +340,11 @@ describe('prompt-cache harness', () => {
 
   /**
    * Eight turns of a pinned mission. The project changes before turns 2, 4 and 6
-   * (a spec moves, a run fails, a spec is added); the plan opens on turn 2 and
+   * (a spec moves, another one goes back to do, a spec is added); the plan opens on turn 2 and
    * advances; minutes pass. Before turn 6 the connector set arrives in another order.
    */
   const missionTurns = async (): Promise<SentTurn[]> => {
-    const conversation = createAgentConversation(db, { provider: 'claude', model: 'sonnet', pinnedProjectId: 'p1', tierLevel: 1 })
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'sonnet', pinnedProjectId: 'p1' })
     const steps = ['Read the open specs', 'Check the failing run', 'Summarise blockers']
     const turns: SentTurn[] = []
     // Core measures the session's context on every turn (it grows with each one).
@@ -364,7 +360,8 @@ describe('prompt-cache harness', () => {
     plan(conversation.id, 'Review', ['completed', 'in_progress'], steps)
     await send('¿Sigue corriendo?')
     vi.setSystemTime(minutes(15))
-    finish('bbbb2222-0000-4000-8000-000000000003', 'failed', 13)
+    // What a failed run used to be here (runs left the product): the spec it built goes back to do.
+    setTicket(3, 'Rate-limit the public API', 'todo', 13)
     await send('¿Por qué ha fallado?')
     vi.setSystemTime(minutes(22))
     await send('Vale, explícamelo con más detalle.')
@@ -382,10 +379,10 @@ describe('prompt-cache harness', () => {
 
   /**
    * Eight turns of an Intent: cost and context grow every turn, helpers come and
-   * go, the plan advances; the project changes once (a run settles before turn 5).
+   * go, the plan advances; the project changes once (a spec reaches review before turn 5).
    */
   const intentTurns = async (): Promise<SentTurn[]> => {
-    const conversation = createAgentConversation(db, { provider: 'claude', model: 'sonnet', pinnedProjectId: 'p1', tierLevel: 2 })
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'sonnet', pinnedProjectId: 'p1' })
     flow = { flowId: 'f1', cwd: path.join(home, 'worktrees', 'f1', 'ticket-2'), branch: 'feat/2-export-csv', coreSessionId: 'flow:f1', systemPrompt: FLOW_SYSTEM_PROMPT, policy: FLOW_SESSION_BOUNDARY }
     const steps = ['Endpoint', 'Streaming writer', 'UI button', 'Tests']
     const turns: SentTurn[] = []
@@ -403,7 +400,7 @@ describe('prompt-cache harness', () => {
     await step(6, 0.63, 61_500, 1, ['in_progress'], 'Usa streaming, hay pedidos de 2 GB.')
     await step(13, 0.58, 84_200, 2, ['completed', 'in_progress', 'in_progress'], 'El botón va en la cabecera de la tabla.')
     await step(21, 0.77, 103_900, 1, ['completed', 'completed', 'in_progress'], '¿Cómo va?')
-    finish('bbbb2222-0000-4000-8000-000000000003', 'completed', 24)
+    setTicket(3, 'Rate-limit the public API', 'on_review', 24)
     await step(28, 0.49, 121_400, 0, ['completed', 'completed', 'completed', 'in_progress'], 'Añade un test para pedidos vacíos.')
     await step(36, 0.52, 138_800, 1, ['completed', 'completed', 'completed', 'in_progress'], '¿Y con caracteres especiales?')
     await step(44, 0.44, 151_200, 0, ['completed', 'completed', 'completed', 'completed'], 'Perfecto.')
@@ -414,7 +411,7 @@ describe('prompt-cache harness', () => {
   /** A mission that continues in a fresh provider session: its first turn is seeded with the history. */
   const seededTurn = async (): Promise<SentTurn> => {
     flow = null
-    const conversation = createAgentConversation(db, { provider: 'claude', model: 'sonnet', pinnedProjectId: 'p1', tierLevel: 1 })
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'sonnet', pinnedProjectId: 'p1' })
     for (const [role, content] of [['user', '¿Qué specs están bloqueadas?'], ['assistant', 'La #3 espera a la #2.'], ['user', 'Prepara la #2.'], ['assistant', 'Hecho: la #2 está lista para un rail.']] as const) {
       addAgentMessage(db, { conversationId: conversation.id, role, content })
     }
@@ -483,8 +480,8 @@ describe('prompt-cache harness', () => {
   })
 
   it('gives the same bytes for the same inputs', async () => {
-    const first = createAgentConversation(db, { provider: 'claude', model: 'sonnet', pinnedProjectId: 'p1', tierLevel: 1 })
-    const second = createAgentConversation(db, { provider: 'claude', model: 'sonnet', pinnedProjectId: 'p1', tierLevel: 1 })
+    const first = createAgentConversation(db, { provider: 'claude', model: 'sonnet', pinnedProjectId: 'p1' })
+    const second = createAgentConversation(db, { provider: 'claude', model: 'sonnet', pinnedProjectId: 'p1' })
     const a = await turn(first.id, 'Hola')
     const b = await turn(second.id, 'Hola')
     expect(b.text).toBe(a.text)
@@ -495,10 +492,9 @@ describe('prompt-cache harness', () => {
   it('lists the same Specrails tool definitions to every in-app session', async () => {
     const { createHarness } = await import('../../../mcp/v2/__fixtures__/harness')
     const { registerV2Surface } = await import('../../../mcp/v2')
-    const { buildToolSpecs } = await import('../../../mcp/tools/catalog')
     const listed = async (projects: Array<{ id: string; slug: string; name: string; path: string }>) => {
       const harness = createHarness({ projects })
-      registerV2Surface(harness.server, harness.ctx, buildToolSpecs(), { inApp: true })
+      registerV2Surface(harness.server, harness.ctx, { inApp: true })
       const client = await harness.connect()
       const { tools } = await client.listTools()
       await client.close()

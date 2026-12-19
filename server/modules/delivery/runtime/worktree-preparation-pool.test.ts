@@ -4,8 +4,7 @@ import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import {
-  __preparedCheckoutCount, __resetPreparedCheckouts, ensurePreparedCheckout, preparedCheckoutClaimer,
-  prewarmPreparedCheckouts, releasePreparedCheckouts, PREPARED_DIR,
+  __preparedCheckoutCount, __resetPreparedCheckouts, closePreparedCheckouts, ensurePreparedCheckout, preparedCheckoutClaimer, PREPARED_DIR,
 } from './worktree-preparation-pool'
 import { __resetCheckoutWorkersCache, checkoutWorkersArgs, createWorktree, defaultGitRunner, listWorktrees } from '../../../worktree-manager'
 
@@ -60,9 +59,10 @@ async function settle(): Promise<void> {
 }
 
 describe('prepared run checkouts', () => {
-  it('prepares detached populated checkouts without running hooks, and a fresh worktree adopts one', async () => {
-    expect(prewarmPreparedCheckouts({ git: defaultGitRunner, repoDir: repo, worktreesRoot: root, baseRef: 'main' }, 2)).toBe(2)
-    expect(__preparedCheckoutCount(repo)).toBe(2)
+  it('prepares a detached populated checkout without running hooks, and a fresh worktree adopts it', async () => {
+    ensurePreparedCheckout({ git: defaultGitRunner, repoDir: repo, worktreesRoot: root, baseRef: 'main' })
+    ensurePreparedCheckout({ git: defaultGitRunner, repoDir: repo, worktreesRoot: root, baseRef: 'main' })
+    expect(__preparedCheckoutCount(repo)).toBe(1)
     await settle()
     expect(fs.existsSync(hookLog)).toBe(false)
 
@@ -77,7 +77,7 @@ describe('prepared run checkouts', () => {
     expect(git(handle.worktreePath, 'rev-parse', 'HEAD')).toBe(git(repo, 'rev-parse', 'main'))
     expect(git(handle.worktreePath, 'status', '--porcelain')).toBe('')
     expect(fs.readFileSync(hookLog, 'utf8').trim().split('\n')).toEqual(['1 files feat/7-thing'])
-    expect(__preparedCheckoutCount(repo)).toBe(1)
+    expect(__preparedCheckoutCount(repo)).toBe(0)
   })
 
   it('adoption resets a checkout prepared from an older base to the exact launch base', async () => {
@@ -104,20 +104,13 @@ describe('prepared run checkouts', () => {
     expect(fs.readFileSync(hookLog, 'utf8').trim().split('\n')).toEqual(['1 files feat/9'])
   })
 
-  it('release drops unclaimed checkouts, and leftovers of a previous process are swept', async () => {
-    prewarmPreparedCheckouts({ git: defaultGitRunner, repoDir: repo, worktreesRoot: root, baseRef: 'main' }, 1)
-    await settle()
-    expect(await releasePreparedCheckouts(defaultGitRunner, repo, root)).toBe(1)
-    expect(__preparedCheckoutCount(repo)).toBe(0)
-    expect((await listWorktrees(defaultGitRunner, repo)).length).toBe(0)
-
+  it('sweeps the leftovers of a previous process the first time a repository is touched', async () => {
     // A previous process left a registered checkout and a stray directory.
     const stale = path.join(root, PREPARED_DIR, 'stale')
     fs.mkdirSync(path.dirname(stale), { recursive: true })
     git(repo, 'worktree', 'add', '--detach', '--no-checkout', stale, 'main')
     fs.mkdirSync(path.join(root, PREPARED_DIR, 'stray'))
-    await __resetPreparedCheckouts() // a fresh process: nothing owned, nothing swept yet
-    prewarmPreparedCheckouts({ git: defaultGitRunner, repoDir: repo, worktreesRoot: root, baseRef: 'main' }, 1)
+    ensurePreparedCheckout({ git: defaultGitRunner, repoDir: repo, worktreesRoot: root, baseRef: 'main' })
     await settle()
     const left = fs.readdirSync(path.join(root, PREPARED_DIR))
     expect(left).toHaveLength(1)
@@ -131,6 +124,33 @@ describe('prepared run checkouts', () => {
     await settle()
     expect(await preparedCheckoutClaimer(defaultGitRunner, repo, path.join(tmp, 'elsewhere'))()).toBeNull()
     expect(__preparedCheckoutCount(repo)).toBe(1)
+  })
+
+  it('discards every unclaimed checkout at shutdown, including one still being prepared, and prepares nothing after', async () => {
+    const other = path.join(tmp, 'worktrees-other')
+    ensurePreparedCheckout({ git: defaultGitRunner, repoDir: repo, worktreesRoot: root, baseRef: 'main' })
+    await settle()
+    // A second preparation, in flight when the shutdown starts.
+    ensurePreparedCheckout({ git: defaultGitRunner, repoDir: repo, worktreesRoot: other, baseRef: 'main' })
+    expect(__preparedCheckoutCount(repo)).toBe(2)
+    await closePreparedCheckouts()
+    expect(__preparedCheckoutCount(repo)).toBe(0)
+    for (const mount of [root, other]) {
+      const prepared = path.join(mount, PREPARED_DIR)
+      expect(fs.existsSync(prepared) ? fs.readdirSync(prepared) : []).toEqual([])
+    }
+    expect(await listWorktrees(defaultGitRunner, repo)).toEqual([])
+    ensurePreparedCheckout({ git: defaultGitRunner, repoDir: repo, worktreesRoot: root, baseRef: 'main' })
+    expect(__preparedCheckoutCount(repo)).toBe(0)
+    expect(await preparedCheckoutClaimer(defaultGitRunner, repo, root)()).toBeNull()
+  })
+
+  it('is closed by the server graceful shutdown', () => {
+    const source = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'index.ts'), 'utf8')
+    const start = source.indexOf('async function shutdown(')
+    const end = source.indexOf('awaitBackgroundProcessesStopped(', start)
+    expect(start).toBeGreaterThan(-1)
+    expect(source.slice(start, end)).toContain('closePreparedCheckouts()')
   })
 
   it('keeps a checkout.workers value the person configured', async () => {

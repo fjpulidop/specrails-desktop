@@ -2,13 +2,13 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { acceptCriteria, applyReaderPass, saveSpec } from '../../specs/domain/spec-record'
+import { acceptCriteria, applyReaderPass, discardSpec, restoreSpec, saveSpec } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
 import { readStore } from '../../specs/runtime/ticket-store'
 import type { BuildEnv } from './build-service'
 import { presentIntent } from './intent-service'
-import { DEFAULT_WAIT_MS, cancelJob, runningJob, startOrJoin } from './running-jobs'
-import { readSpecWorkspace, readStoredVerification } from './spec-workspace'
+import { DEFAULT_WAIT_MS, runningJob, startOrJoin } from './running-jobs'
+import { readSpecWorkspace, readStoredVerification, writeSpecWorkspace } from './spec-workspace'
 import { measureBaselineInBackground, personJoined, startBuild, type BuildStartDeps } from './start-build'
 
 let root: string
@@ -58,6 +58,34 @@ describe('starting to build a Spec', () => {
     const second = await startBuild(env, id, 'alone', d)
     expect(second).toMatchObject({ created: false, workspace: first.workspace, change: { record: { state: 'building', mode: 'alone', conversationId: 'conv-1' } } })
     expect(d.prepare).toHaveBeenCalledTimes(1)
+  })
+
+  it('mounts again, on the branches they had, the checkouts of a Spec that were taken off the disk, and goes on where its work was', async () => {
+    const id = savedSpec(['app', 'api'])
+    const d = deps({ remount: vi.fn(async input => ({ ...prepared(input.repositoryId, input.branch), worktreePath: path.join(root, 'again', input.repositoryId), excludes: ['.claude'] })) })
+    const first = await startBuild(env, id, 'alone', d)
+    // Discarded, its checkouts taken off the disk a day later, then restored.
+    changeSpec(env, id, (record, at) => discardSpec(record, at))
+    writeSpecWorkspace(env.projectHome, id, { ...first.workspace, released: { at: '2026-12-20T10:00:00.000Z', setAside: ['spec/1-export-set-aside-spec-1'] } })
+    changeSpec(env, id, (record, at) => restoreSpec(record, at))
+    const again = await startBuild(env, id, 'alone', d)
+    expect(d.prepare).toHaveBeenCalledTimes(2)
+    expect((d.remount as ReturnType<typeof vi.fn>).mock.calls.map(call => call[0])).toEqual([{ repositoryId: 'app', primary: true, branch: 'spec/1-export' }, { repositoryId: 'api', primary: false, branch: 'spec/1-export' }])
+    // Where it started from stays: its diff and its comparisons still read only what the Spec changed.
+    expect(again.workspace).toEqual({ createdAt: first.workspace.createdAt, repositories: first.workspace.repositories.map(repository => ({ ...repository, path: path.join(root, 'again', repository.id), excludes: ['.claude'] })) })
+    expect(readSpecWorkspace(env.projectHome, id)).toEqual(again.workspace)
+    expect(again).toMatchObject({ created: false, change: { record: { state: 'building', mode: 'alone' } } })
+  })
+
+  it('refuses a Spec whose checkouts are gone where they cannot be mounted again, and undoes a partial mount', async () => {
+    const id = savedSpec(['app', 'api'])
+    const first = await startBuild(env, id, 'alone', deps())
+    writeSpecWorkspace(env.projectHome, id, { ...first.workspace, released: { at: '2026-12-20T10:00:00.000Z' } })
+    await expect(startBuild(env, id, 'alone', deps())).rejects.toMatchObject({ code: 'invalid-state' })
+    const d = deps({ remount: vi.fn(async input => { if (input.repositoryId === 'api') throw new Error('The branch spec/1-export is no longer in api.'); return prepared(input.repositoryId, input.branch) }) })
+    await expect(startBuild(env, id, 'alone', d)).rejects.toThrow('no longer in api')
+    expect((d.release as ReturnType<typeof vi.fn>).mock.calls.map(call => call[0].repositoryId)).toEqual(['app'])
+    expect(readSpecWorkspace(env.projectHome, id)?.released).toBeDefined()
   })
 
   it('undoes the checkouts it made when a later one fails, and starts nothing', async () => {
@@ -126,14 +154,5 @@ describe('work that takes longer than a call', () => {
   it('hands a failure to whoever is waiting and forgets the work', async () => {
     await expect(startOrJoin('k2', async () => { throw new Error('boom') }, 1_000)).rejects.toThrow('boom')
     expect(runningJob('k2')).toBeUndefined()
-  })
-
-  it('can be cancelled', async () => {
-    const answer = await startOrJoin('k3', job => new Promise<string>((_resolve, reject) => { job.signal.addEventListener('abort', () => reject(new Error('cancelled'))) }), 10)
-    expect(answer.running).toBe(true)
-    expect(cancelJob('k3')).toBe(true)
-    await new Promise(resolve => setTimeout(resolve, 10))
-    expect(runningJob('k3')).toBeUndefined()
-    expect(cancelJob('k3')).toBe(false)
   })
 })

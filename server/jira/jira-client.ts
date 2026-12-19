@@ -357,7 +357,7 @@ export class JiraClient {
 
 export type DevStatusDataType = 'pullrequest' | 'branch' | 'repository'
 
-export interface JiraDevSummaryRaw {
+interface JiraDevSummaryRaw {
   errors?: unknown[]
   configErrors?: unknown[]
   summary?: Record<string, { overall?: { count?: number }; byInstanceType?: Record<string, { count?: number; name?: string }> }>

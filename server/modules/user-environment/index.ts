@@ -3,8 +3,6 @@
 // directories when the provider's sessions start with the user scope off.
 export {
   CARRIED_CHILDREN,
-  NAME_LIMIT,
-  USER_ENVIRONMENT_DEFAULTS,
   USER_INSTRUCTIONS_RULE,
   UserEnvironmentSettingError,
   carriedClaudeSettings,
@@ -13,7 +11,6 @@ export {
   stripCarriedSettings,
   validateUserEnvironmentPatch,
   type CarriedLocalSettings,
-  type ConflictCode,
   type EnvironmentConflict,
   type ProviderEnvironmentView,
   type ScopeInventory,
@@ -21,17 +18,10 @@ export {
   type UserEnvironmentSetting,
   type UserEnvironmentView,
 } from './domain'
-export { UserEnvironmentDetector, personHome, providerConfigHome, type EnvironmentProvider, type UserEnvironmentDetectorOptions } from './adapters/detect'
+export { UserEnvironmentDetector, personHome, providerConfigHome, type EnvironmentProvider } from './adapters/detect'
 export {
   UserEnvironmentCarrier,
-  carryIntoAppOwnedDir,
-  carryIntoWorktree,
   overlayUserScope,
-  readCarriedScope,
-  renderMemoryFile,
-  type CarriedScope,
-  type CarryResult,
-  type UserEnvironmentCarrierOptions,
 } from './adapters/carry'
-export { USER_ENVIRONMENT_SETTING_KEY, readUserEnvironmentSetting, writeUserEnvironmentSetting } from './adapters/settings'
-export { createUserEnvironmentRouter, type UserEnvironmentRouterDeps } from './adapters/http'
+export { readUserEnvironmentSetting, writeUserEnvironmentSetting } from './adapters/settings'
+export { createUserEnvironmentRouter } from './adapters/http'

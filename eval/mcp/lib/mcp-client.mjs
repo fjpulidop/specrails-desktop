@@ -1,6 +1,6 @@
 // A programmatic MCP client over the logging proxy. The `replay` client uses
-// it to run a scenario's reference solution (no model, $0); seeds use it to
-// reach states only MCP drives (a Builder project); checkers read the HTTP API
+// it to run a scenario's reference solution (no model, $0); seeds may use it
+// too (its calls never count as the scenario's); checkers read the HTTP API
 // (S13 also starts the entry `mcp connect` registered, as a client would).
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'

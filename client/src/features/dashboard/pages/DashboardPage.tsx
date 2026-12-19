@@ -11,7 +11,6 @@ import { useTickets } from '../../specs/hooks/useTickets'
 import { SpecsBoard } from '../../specs/components/SpecsBoard'
 import { JiraDiscardProvider } from '../../integrations/context/JiraDiscardContext'
 import { SpecRailsList } from '../../rails/components/SpecRailsList'
-import type { RailState } from '../../rails/components/RailsBoard'
 import { ConceptHint } from '../../../components/ConceptHint'
 import { DashboardSplitter } from '../components/DashboardSplitter'
 import { BoardDragOverlay } from '../components/BoardDragOverlay'
@@ -20,25 +19,14 @@ import { useDashboardSplit } from '../hooks/useDashboardSplit'
 import { useSpecBulkActions } from '../hooks/useSpecBulkActions'
 import { useSpecDetailPlace } from '../hooks/useSpecDetailPlace'
 import { useBoardViewPrefs } from '../hooks/useBoardViewPrefs'
-import { useBoardRails } from '../hooks/useBoardRails'
+import { useSpecOrder } from '../hooks/useSpecOrder'
 import { useBoardSpecColumns } from '../hooks/useBoardSpecColumns'
 import { useBoardDnd } from '../hooks/useBoardDnd'
+import { useBoardPalette } from '../hooks/useBoardPalette'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { useJiraConnection } from '../../integrations/hooks/useJiraConnection'
 import { useActiveTheme } from '../../settings/context/ThemeContext'
 import { Starfield } from '../../settings/components/theme-effects/Starfield'
-import type { RailPrStateSnapshot } from '../../../types'
-
-// A Spec is launched on a rail from its own panel, with its rules. The board holds no
-// lanes of its own any more: the hooks that still take them are given none.
-const NO_RAILS: RailState[] = []
-const NO_DECISIONS: ReadonlyMap<number, RailPrStateSnapshot> = new Map()
-const NO_BULK_LAUNCH = {
-  moveToRail: (): boolean => false,
-  launchRail: async (): Promise<'skipped'> => 'skipped',
-  gates: { blockerOf: (): string | null => null, hasPendingDecision: (): boolean => false, takesReviewSlot: (): boolean => false, reviewCapacity: Number.POSITIVE_INFINITY },
-  forecastQueryOf: (): null => null,
-} as const
 
 export default function DashboardPage() {
   const { t } = useTranslation('dashboard')
@@ -46,27 +34,27 @@ export default function DashboardPage() {
   const jira = useJiraConnection()
   const { activeProjectId, projects } = useDesktop()
   const isGalaxy = useActiveTheme().id === 'galaxy'
-  const { tickets, isLoading, error: ticketsError, updateTicket, updateTicketStatus, updateTicketPriority, deleteTicket, refetch, contractRefiningIds, bulkDelete, bulkUpdateStatus, bulkUpdatePriority, bulkUpdateLabels } = useTickets()
-  const { detailTicket, setDetailTicket } = useSpecDetailPlace(tickets, activeProjectId, refetch)
+  const { tickets, isLoading, error: ticketsError, updateTicket, updateTicketStatus, updateTicketPriority, deleteTicket, refetch, bulkDelete, bulkUpdateStatus, bulkUpdatePriority, bulkUpdateLabels } = useTickets()
+  const { detailTicket, setDetailTicket } = useSpecDetailPlace(tickets)
 
   // ── Board state ─────────────────────────────────────────────────────────────
-  const { updateRails, specOrderIds, updateSpecOrder } = useBoardRails(activeProjectId)
+  const { specOrderIds, updateSpecOrder } = useSpecOrder(activeProjectId)
   const { sortMode, sortDir, viewTier, handleSortChange, handleViewTierChange, resetSortAfterManualReorder } = useBoardViewPrefs(activeProjectId)
 
   // ── Derived columns and drag order ──────────────────────────────────────────
   const { ticketMap, allTicketLabels, specTickets, doneSpecTickets } = useBoardSpecColumns({
-    tickets, isLoading, rails: NO_RAILS, specOrderIds, sortMode, sortDir, handleSortChange, railPrDecisions: NO_DECISIONS, railPrDecisionsHydrated: true,
+    tickets, isLoading, specOrderIds, sortMode, sortDir, handleSortChange,
   })
-  const dnd = useBoardDnd({
-    rails: NO_RAILS, tickets, ticketMap, specTickets, doneSpecTickets, updateRails, updateSpecOrder, updateTicket,
-    resetSortAfterManualReorder, railPrDecisions: NO_DECISIONS, railPrDecisionsHydrated: true,
-  })
+  const dnd = useBoardDnd({ tickets, ticketMap, specTickets, doneSpecTickets, updateSpecOrder, updateTicket, resetSortAfterManualReorder })
+
+  // ⌘K "Move spec…": the same status move the cards make.
+  useBoardPalette({ tickets, jiraConnected: jira.connected, updateTicketStatus })
 
   const dashboardContainerRef = useRef<HTMLDivElement | null>(null)
 
   // Board multi-select: status, priority, labels and delete for several specs at once.
   const bulkStore = useMemo(() => ({ bulkDelete, bulkUpdateStatus, bulkUpdatePriority, bulkUpdateLabels }), [bulkDelete, bulkUpdateStatus, bulkUpdatePriority, bulkUpdateLabels])
-  const bulkActions = useSpecBulkActions({ rails: NO_RAILS, jiraConnected: jira.connected, allLabels: allTicketLabels, store: bulkStore, ...NO_BULK_LAUNCH })
+  const bulkActions = useSpecBulkActions({ jiraConnected: jira.connected, allLabels: allTicketLabels, store: bulkStore })
 
   const { leftWidth, enabled: splitterEnabled, beginDrag, resetToDefault, nudge: nudgeSplit } = useDashboardSplit(activeProjectId, dashboardContainerRef)
   const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1200
@@ -97,20 +85,17 @@ export default function DashboardPage() {
             error={ticketsError}
             onRetry={() => { void refetch() }}
             onTicketClick={setDetailTicket}
-            onTicketCreated={(ticket) => { setDetailTicket(ticket); refetch() }}
             onTicketDelete={(id) => {
               const attemptDelete = (): void => { void Promise.resolve(deleteTicket(id)).then((ok) => { if (!ok) notifyError(t('errors.deleteFailed'), { retry: attemptDelete }) }) }
               attemptDelete()
             }}
             onTicketStatusChange={(id, status) => { void updateTicketStatus(id, status) }}
             onTicketPriorityChange={(id, priority) => { void updateTicketPriority(id, priority) }}
-            contractRefiningIds={contractRefiningIds}
             sortMode={sortMode}
             sortDir={sortDir}
             onSortChange={handleSortChange}
             viewTier={viewTier}
             onViewTierChange={handleViewTierChange}
-            rails={NO_RAILS}
             bulk={bulkActions.handlers}
           />
         </div>
@@ -129,7 +114,7 @@ export default function DashboardPage() {
         {/* Right panel: the rails. The visual separator is rendered by
             `DashboardSplitter` (a centered 1px rule inside its 6px hit area);
             adding a `border-l` here would duplicate the line. */}
-        <section aria-labelledby="board-rails-heading" data-area="jobs" className="relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden">
+        <section aria-labelledby="board-rails-heading" data-area="jobs" data-tour="spec-rails" className="relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden">
           <ConceptHint id="rail" className="mx-3 mt-3 shrink-0" />
           <header className="shrink-0 px-3 pb-2 pt-3">
             <h2 id="board-rails-heading" className="text-title text-foreground">{tSpec('rails.title')}</h2>
@@ -145,7 +130,7 @@ export default function DashboardPage() {
           active view tier so a postit dragged from the postit grid keeps
           looking like a postit instead of collapsing back to a compact row. */}
 
-      <BoardDragOverlay activeTicket={dnd.activeTicket} activeRailDragLabel={dnd.activeRailDragLabel} viewTier={viewTier} />
+      <BoardDragOverlay activeTicket={dnd.activeTicket} viewTier={viewTier} />
 
       {/* Modals */}
       {detailTicket && (
@@ -158,8 +143,6 @@ export default function DashboardPage() {
           deleteTicket={deleteTicket}
         />
       )}
-      {bulkActions.dialogs}
-
     </DndContext>
     </JiraDiscardProvider>
   )

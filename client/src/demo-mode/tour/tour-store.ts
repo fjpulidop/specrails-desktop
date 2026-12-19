@@ -1,13 +1,11 @@
 /**
  * Lightweight external store for tour state. Consumed by TourOverlay via
  * useSyncExternalStore. No external deps.
- *
- * openspec: desktop-demo-scripted-tour
  */
 
 import { TOUR_LOG_LINES, type TourLogLine } from '../fixtures/tour-log'
 
-export interface TourState {
+interface TourState {
   /** Current beat id (from timeline.ts). `null` before first beat. */
   currentBeatId: string | null
   /** Cursor x/y in viewport coordinates. */
@@ -17,22 +15,23 @@ export interface TourState {
   clickPulse: number
   /** Cursor visible? (hidden during reduced-motion). */
   cursorVisible: boolean
-  /** Propose Spec modal visible. */
-  modalOpen: boolean
-  /** Text typed into the fake textarea so far. */
+  /** The tour's conversation is open. */
+  missionOpen: boolean
+  /** Text typed into the conversation's composer so far. */
   typedText: string
+  /** The person's message was sent (it shows in the conversation). */
+  messageSent: boolean
+  /** The agent wrote the Intent down: the Spec panel shows it. */
+  specProposed: boolean
+  /** The person saved it as a Spec. */
+  specSaved: boolean
   /**
-   * Drag overlay stage. `'hidden'` during Beats 01-08b — the real 9999 card
-   * is what the viewer sees in Specs. `'at-specs'` at the start of Beat 09
-   * — overlay pops in over the real card. `'at-rail'` mid-Beat 09 — overlay
-   * animates to Rail 1. Stays `'at-rail'` through Beats 10-14.
+   * Where the moving card is. `'hidden'`: the REAL 9999 card in Specs is what
+   * the viewer sees. `'at-specs'`: the overlay pops in over it. `'at-rails'`:
+   * it glides to the rails and becomes a rail row.
    */
-  dragOverlayStage: 'hidden' | 'at-specs' | 'at-rail'
-  /** Rail 1 is running (Beat 11+). */
-  rail1Running: boolean
-  /** Log drawer open (Beat 13+). */
-  logDrawerOpen: boolean
-  /** Log lines currently visible in the drawer. */
+  dragOverlayStage: 'hidden' | 'at-specs' | 'at-rails'
+  /** Supervisor lines shown on the tour's rail row. */
   logLines: TourLogLine[]
   /** Paused (debug / window.__specrailsTour.pause). */
   paused: boolean
@@ -44,11 +43,12 @@ const INITIAL_STATE: TourState = {
   cursorY: 0,
   clickPulse: 0,
   cursorVisible: false,
-  modalOpen: false,
+  missionOpen: false,
   typedText: '',
+  messageSent: false,
+  specProposed: false,
+  specSaved: false,
   dragOverlayStage: 'hidden',
-  rail1Running: false,
-  logDrawerOpen: false,
   logLines: [],
   paused: false,
 }
@@ -73,16 +73,17 @@ class TourStore {
     this.emit()
   }
 
-  /** Reset all visual flags (Beat 15). Keeps paused and cursorVisible. */
+  /** Reset all visual flags (end of the loop). Keeps paused and cursorVisible. */
   softReset = () => {
     this.state = {
       ...this.state,
       currentBeatId: null,
-      modalOpen: false,
+      missionOpen: false,
       typedText: '',
+      messageSent: false,
+      specProposed: false,
+      specSaved: false,
       dragOverlayStage: 'hidden',
-      rail1Running: false,
-      logDrawerOpen: false,
       logLines: [],
     }
     this.emit()

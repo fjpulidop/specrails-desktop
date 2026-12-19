@@ -45,7 +45,7 @@ vi.mock('react-markdown', async (orig) => {
 const { CONVS, transcript, requests } = vi.hoisted(() => {
 const CONVS = ['c1', 'c2', 'c3', 'c4'].map((id) => ({
   id, title: `Mission ${id}`, provider: 'claude', model: null, session_id: null, pinned_project_id: null,
-  tier_level: 0 as const, created_at: '', updated_at: '',
+  created_at: '', updated_at: '',
 }))
 const transcript = (conversationId: string, n: number) => Array.from({ length: n }, (_, i) => ({
   id: `${conversationId}-m${i}`, conversation_id: conversationId, role: (i % 2 ? 'assistant' : 'user') as 'assistant' | 'user',

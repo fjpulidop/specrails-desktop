@@ -18,12 +18,12 @@ import { toast, useSonner, type ToastT } from 'sonner'
 import { isTauri } from './tauri-shell'
 import { isSurfaceWindowRoute } from './native-surfaces'
 
-export const SURFACE_TOAST_EVENT = 'surface-window:toast'
+const SURFACE_TOAST_EVENT = 'surface-window:toast'
 
 const TOAST_TYPES = ['success', 'info', 'warning', 'error', 'loading'] as const
 type ForwardedType = (typeof TOAST_TYPES)[number] | 'default'
 
-export interface ForwardedToast {
+interface ForwardedToast {
   id: string | number
   type?: ForwardedType
   title?: string

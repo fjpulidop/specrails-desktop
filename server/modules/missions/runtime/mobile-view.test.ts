@@ -31,13 +31,15 @@ describe('mobile mission view', () => {
     expect(result.messages.reduce((sum, row) => sum + String(row.content).length, 0)).toBeLessThanOrEqual(400000)
     expect(result.live.streamingText).toHaveLength(80000)
     expect(JSON.stringify(result)).not.toContain('private')
-    const cards = missionSnapshot({ messages: [{ id: 'card', role: 'system', content: JSON.stringify({ kind: 'pr_decision', decision: 'on_review', ticketIds: [17], runIds: ['run-1'], runtime: {status: 'running', currentStep: 'Developer', secret: 'private'}, executionManifest: { secret: 'private' } }) }] })
-    expect(cards.messages[0]).toMatchObject({ content: '', card: { decision: 'on_review', ticketIds: [17], runIds: ['run-1'], runtime: {status: 'running', currentStep: 'Developer'} } })
+    const cards = missionSnapshot({ messages: [{ id: 'card', role: 'system', content: JSON.stringify({ kind: 'policy-denied', rule: 'r', reason: 'why', tool: 'Bash', at: 't', input: { secret: 'private' } }) }] }, () => null, { rich: true })
+    expect(cards.messages[0]).toMatchObject({ content: '', card: { kind: 'policy-denied', rule: 'r', reason: 'why', tool: 'Bash', at: 't' } })
     expect(JSON.stringify(cards)).not.toContain('private')
-    // Intent boundaries reach the phone as system lines, with nothing but their facts.
-    const boundary = missionSnapshot({ messages: [{ id: 'b', role: 'system', content: JSON.stringify({ kind: 'flow-boundary', flowId: 'private', event: 'paused', reason: 'paused', branch: 'feat/x', at: '2026-12-07T13:34:00Z' }) }] })
-    expect(boundary.messages[0]).toMatchObject({ content: '', card: { kind: 'flow-boundary', event: 'paused', reason: 'paused', branch: 'feat/x', at: '2026-12-07T13:34:00Z' } })
-    expect(JSON.stringify(boundary)).not.toContain('private')
+    // Rows of cards that no longer exist (a delivery, an Intent boundary, a run failure, a mobile test offer) reach no phone.
+    for (const kind of ['pr_decision', 'pr-ci-offer', 'flow-boundary', 'flow-delivered', 'flow-return-briefing', 'run-failure', 'mobile-test-offer']) {
+      for (const rich of [false, true]) {
+        expect(missionSnapshot({ messages: [{ id: 'x', role: 'system', content: JSON.stringify({ kind, runId: 'r', at: 't' }) }] }, () => null, { rich }).messages, kind).toEqual([])
+      }
+    }
   })
 
   it('marks the turns the server wrote, without their reference metadata', () => {
@@ -51,7 +53,8 @@ describe('mobile mission view', () => {
       { id: 'e', role: 'user', content: 'Build this Spec alone…', context_refs: ref('rail:p1:7:start:0:', { automatic: true }) },
       { id: 'f', role: 'user', content: 'A note for the builder…', context_refs: ref('rail-note:c1:20:A note', { automatic: true }) },
     ] })
-    expect(result.messages.map(m => m.automatic)).toEqual(['opening', 'automatic', 'briefing', undefined, 'rail', 'rail'])
+    // An opening turn of the old Intent reads as an ordinary automatic turn; a reference without `automatic` is a briefing an older version posted.
+    expect(result.messages.map(m => m.automatic)).toEqual(['automatic', 'automatic', 'briefing', undefined, 'rail', 'rail'])
     expect(JSON.stringify(result)).not.toContain('railIndex')
   })
 
@@ -89,7 +92,7 @@ describe('the phone\'s whole mission screen', () => {
         system('p', { kind: 'mission-plan', v: 2, title: 'Ship it', source: 'specrails', at: 't', steps: [
           { id: 's1', content: 'Build the API', status: 'review', agentStatus: 'in_progress', helpers: [{ kind: 'subagent', id: 'a1', label: 'Write the tests', state: 'done', at: 't', ref: 'private-ref' }] },
           { id: 's2', content: 'Build the UI', status: 'in_progress' },
-          { id: 's3', content: 'Run the e2e suite', status: 'blocked', helpers: [{ kind: 'step', id: 'st1', label: 'e2e on the simulator', state: 'blocked' }] },
+          { id: 's3', content: 'Run the e2e suite', status: 'blocked', helpers: [{ kind: 'step', id: 'st1', label: 'a delegated step an older version stored', state: 'blocked' }] },
           { id: 's4', content: 'Open the PR', status: 'pending' },
         ] }),
         system('n', { kind: 'mission-network-wait', status: 'lost', key: 'network:c1:1', provider: 'claude', reason: "API Error: Can't reach the API server", since: 't0', at: 't0', private: 'x' }),
@@ -104,7 +107,7 @@ describe('the phone\'s whole mission screen', () => {
     expect(view.plan).toEqual({ title: 'Ship it', at: 't', stale: true, steps: [
       { id: 's1', content: 'Build the API', status: 'review', agentStatus: 'in_progress', helpers: [{ kind: 'subagent', label: 'Write the tests', state: 'done' }] },
       { id: 's2', content: 'Build the UI', status: 'in_progress' },
-      { id: 's3', content: 'Run the e2e suite', status: 'blocked', helpers: [{ kind: 'step', label: 'e2e on the simulator', state: 'blocked' }] },
+      { id: 's3', content: 'Run the e2e suite', status: 'blocked' },
       { id: 's4', content: 'Open the PR', status: 'pending' },
     ] })
     expect(view.networkWait).toEqual({ key: 'network:c1:1', since: 't0', deadline: 't9', provider: 'claude', reason: 'API Error: Connection error.', mode: 'auto', paused: false, nextProbeAt: 't5', probes: 2, resumes: 0, queued: 2 })
@@ -120,18 +123,17 @@ describe('the phone\'s whole mission screen', () => {
     expect(view.subagents.map((node) => node.phase)).toEqual(['interrupted', 'idle'])
   })
 
-  it('sends every card to a phone that knows them, and only the first two kinds to one that does not', () => {
+  it('sends the cards it knows to a phone that knows them, and none to one that does not', () => {
     const messages = [
-      system('d', { kind: 'pr_decision', decision: 'on_review', repositoryDeliveries: [{ repositoryId: 'r', name: 'Web', path: '/Users/x/private', decision: 'on_review' }], units: [{ worktreePath: '/Users/x/private' }], runtime: { status: 'failed', failure: { code: 'stalled', detail: 'It stopped', stepId: 'dev' } } }),
-      system('ci', { kind: 'pr-ci-offer', state: 'offered', prNumber: 4, prUrl: 'https://x/4', projectId: 'private' }),
-      system('u', { kind: 'usage-limit', provider: 'claude', resumeAt: 'r', message: 'm' }),
+      system('u', { kind: 'usage-limit', provider: 'claude', resumeAt: 'r', message: 'm', projectId: 'private' }),
+      system('t', { kind: 'mobile-tests', runId: 'r1', state: 'passed', platforms: ['ios'], suites: [{ label: 'Login', platform: 'ios', status: 'passed', total: 3, passed: 3, failed: 0, skipped: 0, durationMs: 9, log: 'private' }], at: 't' }),
       system('m', { kind: 'spec-framing.committed', publication: { private: true } }),
     ]
     const all = missionSnapshot({ messages }, () => null, { rich: true })
-    expect(all.messages.map((m) => (m.card as { kind: string }).kind)).toEqual(['pr_decision', 'pr-ci-offer', 'usage-limit'])
-    expect(all.messages[0]!.card).toMatchObject({ failure: { code: 'stalled', detail: 'It stopped', stepId: 'dev' }, repositoryDeliveries: [{ repositoryName: 'Web', decision: 'on_review' }] })
+    expect(all.messages.map((m) => (m.card as { kind: string }).kind)).toEqual(['usage-limit', 'mobile-tests'])
+    expect(all.messages[1]!.card).toMatchObject({ runId: 'r1', state: 'passed', suites: [{ label: 'Login', passed: 3 }] })
     expect(JSON.stringify(all)).not.toContain('private')
-    expect(missionSnapshot({ messages }).messages.map((m) => m.id)).toEqual(['d'])
+    expect(missionSnapshot({ messages }).messages).toEqual([])
   })
 })
 

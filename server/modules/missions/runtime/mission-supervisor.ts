@@ -43,7 +43,7 @@ export type SupervisorAction =
   | { kind: 'drain' }
   | { kind: 'deliver-steers' }
 
-export interface SupervisorDecision {
+interface SupervisorDecision {
   action: SupervisorAction | null
   /** The suspicion to remember for the next tick (null clears it). */
   suspectSince: number | null
@@ -114,7 +114,7 @@ export interface PlanNudgeFacts {
 }
 
 export type PlanNudgeReason = 'stale' | 'helper-on-pending' | 'review-overdue'
-export interface PlanNudgeStep { id: string; position: number; content: string; ask: 'in_progress' | 'verify' | 'update' }
+interface PlanNudgeStep { id: string; position: number; content: string; ask: 'in_progress' | 'verify' | 'update' }
 
 export type PlanNudgeDecision =
   | { kind: 'none'; stale: boolean }

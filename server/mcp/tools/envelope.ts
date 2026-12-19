@@ -45,7 +45,7 @@ export interface EnvelopeError {
   resend?: { tool: string; args: Record<string, unknown> }
 }
 
-export interface SuccessEnvelope {
+interface SuccessEnvelope {
   ok: true
   summary: string
   status?: string
@@ -58,7 +58,7 @@ export interface SuccessEnvelope {
   partial?: boolean
 }
 
-export interface ErrorEnvelope {
+interface ErrorEnvelope {
   ok: false
   summary: string
   error: EnvelopeError
@@ -72,7 +72,7 @@ export type EnvelopeMeta = Partial<Omit<SuccessEnvelope, 'ok' | 'data'>>
 const RESPONSE = Symbol.for('specrails.mcp.response')
 
 /** A handler result that carries its own summary/next instead of the generic one. */
-export interface ToolResponse extends EnvelopeMeta {
+interface ToolResponse extends EnvelopeMeta {
   [RESPONSE]: true
   data: unknown
 }

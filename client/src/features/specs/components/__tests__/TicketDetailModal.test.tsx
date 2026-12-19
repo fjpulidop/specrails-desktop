@@ -9,11 +9,6 @@ vi.mock('react-markdown', () => ({
   default: ({ children }: { children: string }) => <span>{children}</span>,
 }))
 vi.mock('remark-gfm', () => ({ default: () => {} }))
-const { mockDecisions } = vi.hoisted(() => ({ mockDecisions: new Map<string, { ticketIds: number[]; prDeliveryId: string }>() }))
-vi.mock('../../../delivery/context/RailPrDecisionContext', async (orig) => ({
-  ...(await orig<Record<string, unknown>>()),
-  useRailPrDecisions: () => ({ decisions: mockDecisions }),
-}))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('../../../../hooks/useSharedWebSocket', () => ({
   useSharedWebSocket: () => ({
@@ -30,22 +25,10 @@ vi.mock('../../../../hooks/useDesktop', () => ({
     removeProject: vi.fn(),
     isLoading: false,
     isSwitchingProject: false,
-    setupProjectIds: new Set(),
-    startSetupWizard: vi.fn(),
-    completeSetupWizard: vi.fn(),
   }),
-}))
-vi.mock('../specs-smash/SmashActions', () => ({
-  SmashActions: () => <div data-testid="smash-actions-stub" />,
 }))
 const mockOpenExternalUrl = vi.fn()
 vi.mock('../../../../lib/tauri-shell', () => ({ openExternalUrl: (u: string) => mockOpenExternalUrl(u) }))
-
-const { mockExportHandoff, mockCopyPr } = vi.hoisted(() => ({ mockExportHandoff: vi.fn(), mockCopyPr: vi.fn() }))
-vi.mock('../../lib/spec-handoff-actions', () => ({ exportHandoff: mockExportHandoff, copyPrDescription: mockCopyPr }))
-vi.mock('../SpecTimeline', () => ({
-  SpecTimeline: ({ ticketId, refreshKey }: { ticketId: number; refreshKey?: string }) => <div data-testid="spec-timeline-stub">{ticketId}:{refreshKey}</div>,
-}))
 
 import { TicketDetailModal } from '../TicketDetailModal'
 import type { LocalTicket } from '../../../../types'
@@ -108,42 +91,21 @@ describe('TicketDetailModal', () => {
     })
   })
 
-  describe('Timeline tab and hand-off export', () => {
-    it('keeps Details as the default and switches to the Timeline tab without touching history', () => {
-      render(<TicketDetailModal {...makeDefaultProps({ ticket: makeTicket({ id: 7 }) })} />)
-      expect(screen.getByTestId('ticket-tab-details')).toHaveAttribute('aria-selected', 'true')
-      expect(screen.queryByTestId('spec-timeline-stub')).not.toBeInTheDocument()
-      fireEvent.click(screen.getByTestId('ticket-tab-timeline'))
-      expect(screen.getByTestId('ticket-tab-timeline')).toHaveAttribute('aria-selected', 'true')
-      expect(screen.getByTestId('spec-timeline-stub')).toHaveTextContent('7:2026-01-01T00:00:00.000Z')
-      expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'ticket-panel-timeline')
-      fireEvent.keyDown(screen.getByTestId('ticket-tab-timeline'), { key: 'ArrowLeft' })
-      expect(screen.getByTestId('ticket-tab-details')).toHaveAttribute('aria-selected', 'true')
-      expect(screen.queryByTestId('spec-timeline-stub')).not.toBeInTheDocument()
-    })
+  it('is the Spec\'s document and nothing else: no tabs, no timeline, no export', () => {
+    render(<TicketDetailModal {...makeDefaultProps({ ticket: makeTicket({ id: 7 }) })} />)
+    expect(screen.queryByRole('tablist')).toBeNull()
+    expect(screen.queryByRole('tab')).toBeNull()
+    expect(screen.queryByTestId('ticket-export-menu')).toBeNull()
+  })
 
-    it('returns to Details when another spec opens in the same modal', () => {
-      const { rerender } = render(<TicketDetailModal {...makeDefaultProps({ ticket: makeTicket({ id: 7 }) })} />)
-      fireEvent.click(screen.getByTestId('ticket-tab-timeline'))
-      rerender(<TicketDetailModal {...makeDefaultProps({ ticket: makeTicket({ id: 8 }) })} />)
-      expect(screen.getByTestId('ticket-tab-details')).toHaveAttribute('aria-selected', 'true')
-    })
-
-    it('exports Markdown, HTML and the PR description from the Export menu', async () => {
-      const user = userEvent.setup()
-      render(<TicketDetailModal {...makeDefaultProps({ ticket: makeTicket({ id: 7 }) })} />)
-      await user.click(screen.getByTestId('ticket-export-menu'))
-      fireEvent.click(await screen.findByTestId('ticket-export-md'))
-      expect(mockExportHandoff).toHaveBeenCalledWith(7, 'md', expect.any(Function))
-      await waitFor(() => expect(screen.queryByTestId('ticket-export-md')).not.toBeInTheDocument())
-      await user.click(screen.getByTestId('ticket-export-menu'))
-      fireEvent.click(await screen.findByTestId('ticket-export-html'))
-      expect(mockExportHandoff).toHaveBeenCalledWith(7, 'html', expect.any(Function))
-      await waitFor(() => expect(screen.queryByTestId('ticket-export-md')).not.toBeInTheDocument())
-      await user.click(screen.getByTestId('ticket-export-menu'))
-      fireEvent.click(await screen.findByTestId('ticket-copy-pr'))
-      expect(mockCopyPr).toHaveBeenCalledWith(7, expect.any(Function))
-    })
+  it('says a Spec came from a mission, and never shows a raw stored source', () => {
+    const { unmount } = render(<TicketDetailModal {...makeDefaultProps({ ticket: makeTicket({ source: 'hub', origin_conversation_id: 'c1' }) })} />)
+    expect(screen.getByText('From a mission')).toBeInTheDocument()
+    expect(screen.queryByText('hub')).toBeNull()
+    unmount()
+    render(<TicketDetailModal {...makeDefaultProps({ ticket: makeTicket({ source: 'hub', origin_conversation_id: null }) })} />)
+    expect(screen.queryByText('hub')).toBeNull()
+    expect(screen.queryByText('From a mission')).toBeNull()
   })
 
   describe('Jira "Go to Ticket" button', () => {
@@ -266,7 +228,6 @@ describe('TicketDetailModal', () => {
       fireEvent.pointerDown(screen.getByTestId('ticket-modal-overlay'))
       expect(onClose).toHaveBeenCalledTimes(1)
     })
-
   })
 
   describe('delete behavior', () => {
@@ -465,27 +426,6 @@ describe('TicketDetailModal', () => {
       expect(screen.getByText('alice')).toBeDefined()
     })
   })
-
-})
-
-describe('TicketDetailModal regressionOf', () => {
-  it('hides the picker for non-bug tickets without a link', () => {
-    render(<TicketDetailModal {...makeDefaultProps({ ticket: makeTicket({ labels: ['area:frontend'] }) })} />)
-    expect(screen.queryByTestId('regression-of-picker')).toBeNull()
-  })
-
-  it('clears an existing link with metadata.regressionOf = null', async () => {
-    const onSave = vi.fn(async () => true)
-    render(<TicketDetailModal {...makeDefaultProps({ onSave, ticket: makeTicket({ labels: [], metadata: { regressionOf: 'del-9' } }) })} />)
-    const picker = screen.getByTestId('regression-of-picker')
-    const select = picker.querySelector('select') as HTMLSelectElement
-    await waitFor(() => expect(select.disabled).toBe(false))
-    expect(select.value).toBe('del-9')
-    fireEvent.change(select, { target: { value: '' } })
-    await waitFor(() => expect(screen.getByRole('button', { name: /save/i })).toBeDefined())
-    fireEvent.click(screen.getByRole('button', { name: /save/i }))
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith(1, expect.objectContaining({ metadata: { regressionOf: null } })))
-  })
 })
 
 describe('TicketDetailModal — Out of scope (non-goals)', () => {
@@ -499,18 +439,6 @@ describe('TicketDetailModal — Out of scope (non-goals)', () => {
     fireEvent.click(screen.getByRole('button', { name: /save/i }))
     await waitFor(() => expect(onSave).toHaveBeenCalled())
     expect(onSave.mock.calls[0][1]).not.toHaveProperty('nonGoals')
-  })
-})
-
-describe('TicketDetailModal — Done spec header', () => {
-  it('offers SMASH for an open spec', () => {
-    render(<TicketDetailModal {...makeDefaultProps({ ticket: makeTicket({ status: 'todo' }) })} />)
-    expect(screen.getByTestId('smash-actions-stub')).toBeInTheDocument()
-  })
-
-  it('hides SMASH once the spec is done', () => {
-    render(<TicketDetailModal {...makeDefaultProps({ ticket: makeTicket({ status: 'done' }) })} />)
-    expect(screen.queryByTestId('smash-actions-stub')).toBeNull()
   })
 })
 
@@ -577,10 +505,11 @@ describe('TicketDetailModal — modal standard', () => {
     })
   })
 
-  it('hides Compare when there is no other spec to compare against', () => {
+  it('hides Compare, and the menu with it, when there is no other spec to compare against', () => {
     const ticket = makeTicket()
     render(<TicketDetailModal {...makeDefaultProps({ ticket })} allTickets={[ticket]} />)
     expect(screen.queryByTestId('ticket-modal-compare')).toBeNull()
+    expect(screen.queryByTestId('ticket-modal-more')).toBeNull()
   })
 
   it('keeps Compare in the "more actions" menu when another spec exists', async () => {
@@ -589,11 +518,12 @@ describe('TicketDetailModal — modal standard', () => {
     expect(screen.queryByTestId('ticket-modal-compare')).toBeNull()
     await userEvent.setup().click(screen.getByTestId('ticket-modal-more'))
     expect(await screen.findByTestId('ticket-modal-compare')).toBeInTheDocument()
+    // Compare is all the menu holds: a Spec is not split into Sub-Specs from here any more.
+    expect(screen.getAllByRole('menuitem')).toHaveLength(1)
   })
 })
 
 describe('TicketDetailModal — status primary action', () => {
-
   it('shows no job action for a todo spec', () => {
     render(<TicketDetailModal {...makeDefaultProps({ ticket: makeTicket({ status: 'todo' }) })} />)
     expect(screen.queryByTestId('modal-primary-action')).toBeNull()

@@ -21,9 +21,9 @@ import type { SignalFetchResult } from './mobile-signal-reconnect'
 export const CODE_KEY = '__code__'
 
 /** How long a code can be used. */
-export const PAIR_CODE_TTL_MS = 3 * 60_000
+const PAIR_CODE_TTL_MS = 3 * 60_000
 /** How long the person has to confirm on Desktop once the phone is connected. */
-export const PAIR_CONFIRM_TTL_MS = 2 * 60_000
+const PAIR_CONFIRM_TTL_MS = 2 * 60_000
 /** How long the confirmed phone has to take its device. */
 const PAIR_FINISH_TTL_MS = 15_000
 /** The mailbox keeps a blob for 60 s: the offer is left again this often while nobody answered. */
@@ -34,7 +34,7 @@ const sha256 = (text: string): Buffer => createHash('sha256').update(text).diges
 
 /** The symbols of a code: digits and capital letters, without the ones people confuse (0/O, 1/I/L). FROZEN: Companion accepts the same. */
 export const PAIR_CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
-export const PAIR_CODE_LENGTH = 8
+const PAIR_CODE_LENGTH = 8
 
 /** A new code, every value equally likely. */
 export function newPairCode(): string {
@@ -59,7 +59,7 @@ export function pairCommit(phoneNonce: string): string {
   return sha256(`specrails-pair-commit-v1:${phoneNonce}`).toString('hex')
 }
 
-export function sameText(a: string, b: string): boolean {
+function sameText(a: string, b: string): boolean {
   const left = Buffer.from(a)
   const right = Buffer.from(b)
   return left.length === right.length && timingSafeEqual(left, right)
@@ -132,7 +132,7 @@ export function verifiedPairCheck(input: { offerSdp: string; answerSdp: string |
   return pairCheck({ offerFingerprint, answerFingerprint, desktopNonce: proof.desktopNonce, phoneNonce: proof.phoneNonce })
 }
 
-export type PairCodeStatus = 'idle' | 'waiting' | 'connecting' | 'confirm' | 'paired' | 'denied' | 'expired' | 'failed'
+type PairCodeStatus = 'idle' | 'waiting' | 'connecting' | 'confirm' | 'paired' | 'denied' | 'expired' | 'failed'
 
 /** What the Desktop UI (and an MCP client) sees of the pairing in course. */
 export interface PairCodeState {
@@ -145,7 +145,7 @@ export interface PairCodeState {
   device: { name: string; platform: string; check: string } | null
 }
 
-export interface PairCodeDeps {
+interface PairCodeDeps {
   signalBase: string
   doFetch: (url: string, init?: { method?: string; body?: string; signal?: AbortSignal }) => Promise<SignalFetchResult>
   /** Opens the offer of this pairing (replacing an earlier one). */

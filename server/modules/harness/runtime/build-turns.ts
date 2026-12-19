@@ -18,7 +18,7 @@ import { BUILD_INSTRUCTIONS, modeInstructions, specBriefing, type BuilderStandin
 import type { BuildEnv } from './build-service'
 import { readSpecWorkspace } from './spec-workspace'
 
-export interface BuildTurnDeps {
+interface BuildTurnDeps {
   /** The project a conversation is pinned to, if any. */
   conversationProject: (conversationId: string) => string | null
   envFor: (projectId: string) => BuildEnv | null
@@ -66,14 +66,12 @@ export function createBuildTurnContext(deps: BuildTurnDeps): IntentTurnContext {
     const briefing = [state.briefed ? '' : specBriefing(spec.record, specRules(spec.env, spec.record).rules), state.modeTold === mode ? '' : modeInstructions(mode)].filter(Boolean).join('\n\n')
     const first = workspace.repositories[0]!
     const turn: IntentTurn = { flowId: buildFlowId(spec.record), cwd: first.path, branch: first.branch, coreSessionId: `flow:${buildFlowId(spec.record)}${state.generation ? `:${state.generation}` : ''}`, systemPrompt: BUILD_INSTRUCTIONS, policy: FLOW_SESSION_BOUNDARY,
-      ...(briefing ? { briefing } : {}), ...(workspace.repositories.length > 1 ? { worktrees: workspace.repositories.map(repository => ({ name: repository.name, path: repository.path })) } : {}) }
+      ...(briefing ? { briefing } : {}), ...(mode === 'alone' ? { alone: true } : {}), ...(workspace.repositories.length > 1 ? { worktrees: workspace.repositories.map(repository => ({ name: repository.name, path: repository.path })) } : {}) }
     if (deps.prepareTurn) { try { deps.prepareTurn({ conversationId, projectId: spec.projectId, turn }) } catch (error) { console.warn(`[harness] could not prepare the build turn of ${conversationId}: ${(error as Error).message}`) } }
     return turn
   }
   return {
     forConversation: turnOf,
-    // Defining a Spec needs no offer: it is how every mission works.
-    async offerable() { return false },
     async briefingDelivered(conversationId) {
       const spec = found(conversationId)
       if (!spec) return
@@ -87,7 +85,5 @@ export function createBuildTurnContext(deps: BuildTurnDeps): IntentTurnContext {
       writeState(spec.env, spec.record.id, { generation: state.generation + 1 })
       return turnOf(conversationId)
     },
-    // A fresh session needs no hand-written handoff: what is left lives in the Spec, and `spec` shows it.
-    async handoff() { return null },
   }
 }

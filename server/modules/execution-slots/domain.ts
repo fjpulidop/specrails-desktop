@@ -17,19 +17,16 @@ export {
   HEAVY_SLOT_PRESET,
   MACHINE_SLOT_SCOPE,
   SLOT_LEDGER_FILE,
-  SLOT_WRAPPER_NAME,
   isSlotScopeKey,
   parseExecutionSlotsSetting,
-  slotClassKey,
   slotLedgerFor,
   type ExecutionSlotClassSetting,
-  type ExecutionSlotScope,
   type SlotLedger,
   type SlotLedgerClass,
 } from '../../shared/execution-slots'
 
 /** Environment names Core reads (`agentRuntime.slots.env`) plus the wrapper's path. */
-export const SLOT_ENV = {
+const SLOT_ENV = {
   /** Absolute path of `sr-slot` (Windows: `sr-slot.cmd`). */
   wrapper: 'SPECRAILS_SLOT',
   scope: 'SPECRAILS_SLOT_SCOPE',
@@ -38,16 +35,14 @@ export const SLOT_ENV = {
   root: 'SPECRAILS_SLOTS_ROOT',
 } as const
 
-/** Core's exit status when the longest wait passed (`slot run`). */
-export const SLOT_EXIT_MAX_WAIT = 75
 /** A slot directory with no owner file yet is being taken; after this long it was abandoned (Core's grace). */
-export const SLOT_UNCLAIMED_GRACE_MS = 30_000
+const SLOT_UNCLAIMED_GRACE_MS = 30_000
 const LABEL_MAX = 120
 
 // ─── Declarations ───────────────────────────────────────────────────────────
 
 /** One project's declared classes, as the host recorded them. */
-export interface ProjectSlotClasses {
+interface ProjectSlotClasses {
   slug: string
   classes: readonly ExecutionSlotClassSetting[]
 }
@@ -114,7 +109,7 @@ export function shimCommands(classes: readonly ExecutionSlotClassSetting[]): Arr
 
 // ─── Agent environment ──────────────────────────────────────────────────────
 
-export interface SlotEnvironmentInput {
+interface SlotEnvironmentInput {
   slug: string
   label: string
   /** `~/.specrails/bin` (holds `sr-slot`). */
@@ -184,7 +179,7 @@ export function slotRoleNote(classes: readonly ExecutionSlotClassSetting[]): str
 // ─── Live state ─────────────────────────────────────────────────────────────
 
 /** A holder (`owner.json`) or a waiter (queue ticket), as Core writes it. */
-export interface SlotOwnerRecord {
+interface SlotOwnerRecord {
   pid: number
   host: string
   since: string
@@ -207,7 +202,7 @@ export interface SlotLivenessProbes {
  * dead; otherwise its process, or once it started its command, the command's
  * process group (POSIX) or the command itself (Windows).
  */
-export function recordAlive(owner: SlotOwnerRecord, probes: SlotLivenessProbes): boolean {
+function recordAlive(owner: SlotOwnerRecord, probes: SlotLivenessProbes): boolean {
   if (owner.host !== probes.host) return true
   if (probes.pidAlive(owner.pid)) return true
   if (probes.platform === 'win32') return owner.childPid !== undefined && owner.childPid !== owner.pid && probes.pidAlive(owner.childPid)
@@ -233,7 +228,7 @@ export function parseOwnerRecord(raw: string | null): SlotOwnerRecord | null {
   }
 }
 
-export interface SlotHolderView {
+interface SlotHolderView {
   slot: number
   state: 'held' | 'pending' | 'stale'
   pid?: number
@@ -242,7 +237,7 @@ export interface SlotHolderView {
   label?: string
 }
 
-export interface SlotWaiterView {
+interface SlotWaiterView {
   /** 1-based place among live waiters; null for a stale ticket. */
   position: number | null
   state: 'waiting' | 'stale'

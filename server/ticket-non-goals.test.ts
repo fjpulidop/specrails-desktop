@@ -91,24 +91,4 @@ describe('ticket non-goals over HTTP (feedback-2026-10 task 3.2)', () => {
     const bad = await request(app).patch(`/api/projects/proj-1/tickets/${id}`).send({ nonGoals: [1] })
     expect(bad.status).toBe(400)
   })
-
-  it('from-draft takes explicit non-goals, or moves the Out of Scope section of the description', async () => {
-    const app = createApp(ctx)
-    const explicit = await request(app).post('/api/projects/proj-1/tickets/from-draft').send({
-      title: 'A', description: '## Problem Statement\nP\n\n## Out of Scope\n- Ignored\n\n## Proposed Solution\nS', nonGoals: ['Explicit'],
-    })
-    expect(explicit.status).toBe(201)
-    expect(explicit.body.ticket.nonGoals).toEqual(['Explicit'])
-    expect(explicit.body.ticket.description).not.toContain('## Out of Scope')
-    const fromSection = await request(app).post('/api/projects/proj-1/tickets/from-draft').send({
-      title: 'B', description: '## Problem Statement\nP\n\n## Out of Scope\n- Offline mode\n- Exports\n\n## Proposed Solution\nS',
-    })
-    expect(fromSection.body.ticket.nonGoals).toEqual(['Offline mode', 'Exports'])
-    expect(fromSection.body.ticket.description).toContain('## Proposed Solution')
-    expect(fromSection.body.ticket.description).not.toContain('Offline mode')
-    const legacy = await request(app).post('/api/projects/proj-1/tickets/from-draft').send({ title: 'C', description: '## Problem Statement\nP' })
-    expect(legacy.body.ticket).not.toHaveProperty('nonGoals')
-    const bad = await request(app).post('/api/projects/proj-1/tickets/from-draft').send({ title: 'D', nonGoals: {} })
-    expect(bad.status).toBe(400)
-  })
 })

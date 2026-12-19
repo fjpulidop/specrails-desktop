@@ -48,8 +48,8 @@ export interface SharedDelivery {
   pullRequests: Array<{ repositoryId: string; prUrl: string }>
 }
 
-export type DeliverStep = 'amendments' | 'proofs' | 'verification' | 'review' | 'confirmation' | 'delivery'
-export type DeliverOutcome =
+type DeliverStep = 'amendments' | 'proofs' | 'verification' | 'review' | 'confirmation' | 'delivery'
+type DeliverOutcome =
   | { delivered: true; change: SpecChange; pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }>; summary: string; withOpenFindings: boolean; unreviewedChanges: boolean }
   | { delivered: false; step: DeliverStep; reason: string; refs?: string[]; verification?: VerificationResult; findings?: ReviewFinding[]; /** The reviews ran out and the person is present: it is theirs to decide. */ forPerson?: true }
 
@@ -103,7 +103,7 @@ export async function deliver(env: BuildEnv, id: number, deps: DeliverDeps, opti
     } else unreviewedChanges = true
   } else {
     options.onProgress?.('An independent reviewer is reading the work against the Spec.')
-    const reviewed = await reviewSpec(env, id, { ...deps.review, ...(options.signal ? { signal: options.signal } : {}) })
+    const reviewed = await reviewSpec(env, id, deps.review)
     if (!reviewed.round.approved) {
       const left = nextReview(reviewed.change.record)
       if (left !== 'exhausted' || (mode === 'live' && !options.acceptOpenFindings)) return refused('review', left === 'exhausted' ? 'The reviews are used up and findings that block are still open. It is the person\'s to decide whether this goes out as it is.' : 'The reviewer left findings that block.', { findings: blocking(), ...(left === 'exhausted' ? { forPerson: true as const } : {}) })

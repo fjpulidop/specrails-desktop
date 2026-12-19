@@ -5,35 +5,20 @@ import http from 'http'
 import type { AddressInfo } from 'net'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
-import { addProject, getProject, initDesktopDb, listProjects, setDesktopSetting } from '../../desktop-db'
+import { addProject, getProject, initDesktopDb, listProjects } from '../../desktop-db'
 import type { DbInstance } from '../../db'
 import type { ProjectRegistry } from '../../project-registry'
 import { McpServerManager } from '../mcp-server'
-import { buildToolSpecs } from '../tools/catalog'
 import { createHarness, call } from './__fixtures__/harness'
-import { MCP_V2_KEY, isMcpV2Enabled, registerV2Surface, V2_INSTRUCTIONS, v2Catalog } from './index'
+import { registerV2Surface, V2_INSTRUCTIONS, v2Catalog } from './index'
 
-// The `mcp_v2` flag: on (default) serves the 15 v2 tools, the instructions, and
-// every v1 tool as a hidden alias; off (the escape hatch) serves exactly the v1 catalog.
+// One catalog: an external client gets the v2 tools and the instructions, nothing else
+// (no hidden v1 aliases); an in-app session also gets its own `specrails_mission`.
 
-const V1_NAMES = buildToolSpecs().map((spec) => spec.name)
 const V2_NAMES = v2Catalog().tools.map((tool) => tool.name)
+const CATALOG = ['specrails_overview', 'specrails_inbox', 'specrails_wait', 'specrails_projects', 'specrails_specs', 'specrails_missions', 'specrails_insights', 'specrails_settings', 'specrails_providers', 'specrails_integrations', 'specrails_system']
 
-describe('mcp_v2 flag', () => {
-  it('is on by default; the setting or SPECRAILS_MCP_V2=false turns it off, the env var wins', () => {
-    const db = initDesktopDb(':memory:')
-    expect(isMcpV2Enabled(db, {})).toBe(true)
-    expect(isMcpV2Enabled(undefined, {})).toBe(true)
-    expect(isMcpV2Enabled(db, { SPECRAILS_MCP_V2: 'false' })).toBe(false)
-    setDesktopSetting(db, MCP_V2_KEY, 'false')
-    expect(isMcpV2Enabled(db, {})).toBe(false)
-    expect(isMcpV2Enabled(db, { SPECRAILS_MCP_V2: 'true' })).toBe(true)
-    setDesktopSetting(db, MCP_V2_KEY, 'true')
-    expect(isMcpV2Enabled(db, {})).toBe(true)
-  })
-})
-
-describe('McpServerManager with and without v2', () => {
+describe('McpServerManager', () => {
   let db: DbInstance
   let manager: McpServerManager
   let server: http.Server
@@ -41,7 +26,6 @@ describe('McpServerManager with and without v2', () => {
   let client: Client | null = null
 
   beforeEach(async () => {
-    vi.stubEnv('SPECRAILS_MCP_V2', '')
     db = initDesktopDb(':memory:')
     addProject(db, { id: 'p1', slug: 'shop-api', name: 'Shop API', path: '/tmp/v2-surface-shop' })
     const registry = { desktopDb: db, listContexts: () => [], listProjects: () => listProjects(db), getProjectRow: (id: string) => getProject(db, id), getContext: () => undefined } as unknown as ProjectRegistry
@@ -56,7 +40,6 @@ describe('McpServerManager with and without v2', () => {
   })
 
   afterEach(async () => {
-    vi.unstubAllEnvs()
     await client?.close()
     client = null
     await manager.stop()
@@ -69,39 +52,23 @@ describe('McpServerManager with and without v2', () => {
     return client
   }
 
-  it('flag off (the escape hatch): the v1 catalog exactly, no instructions', async () => {
-    setDesktopSetting(db, MCP_V2_KEY, 'false')
+  it('serves the one catalog and the instructions; retired tools are unknown', async () => {
     const c = await connect()
-    expect((await c.listTools()).tools.map((tool) => tool.name)).toEqual(V1_NAMES)
-    expect(c.getInstructions()).toBeUndefined()
-    expect(manager.status().toolCount).toBe(V1_NAMES.length)
-    const status = (await c.callTool({ name: 'specrails_guide', arguments: {} })) as { structuredContent?: Record<string, unknown> }
-    expect(status.structuredContent?.warnings).toBeUndefined()
-  })
-
-  it('default (on): 15 v2 tools and the instructions; v1 tools stay callable, hidden and deprecated', async () => {
-    const c = await connect()
-    expect((await c.listTools()).tools.map((tool) => tool.name)).toEqual(V2_NAMES)
+    expect((await c.listTools()).tools.map((tool) => tool.name)).toEqual(CATALOG)
+    expect(V2_NAMES).toEqual(CATALOG)
     expect(c.getInstructions()).toBe(V2_INSTRUCTIONS)
-    expect(manager.status().toolCount).toBe(15)
-
-    const guide = await c.callTool({ name: 'specrails_guide', arguments: {} }) as { structuredContent: Record<string, unknown> }
-    expect(guide.structuredContent).toMatchObject({ ok: true, warnings: ['deprecated: use specrails_system(help)'] })
-
-    const select = await c.callTool({ name: 'specrails_select_project', arguments: { projectId: 'p1' } }) as { structuredContent: Record<string, unknown> }
-    expect(select.structuredContent).toMatchObject({ ok: true, warnings: ['deprecated: use specrails_projects(select)'] })
-
-    // A v1 action v2 does not define (`specrails_specs(board)`) runs its v1 handler through the v2 tool of the same name.
-    const board = await c.callTool({ name: 'specrails_specs', arguments: { action: 'board', projectId: 'p1' } }) as { structuredContent: Record<string, any> }
-    // (The harness loads no project database, so the v1 handler answers its own v1 error.)
-    expect(board.structuredContent).toMatchObject({ warnings: ['deprecated: use specrails_overview(project)'] })
-    expect(board.structuredContent.v).toBeUndefined()
-    expect(board.structuredContent.error?.code).not.toBe('invalid_input')
-
+    expect(manager.status().toolCount).toBe(CATALOG.length)
+    for (const name of ['specrails_guide', 'specrails_select_project', 'specrails_runs', 'specrails_rails', 'specrails_blueprint', 'specrails_deliveries', 'specrails_jobs']) {
+      const answer = await c.callTool({ name, arguments: {} }) as { isError?: boolean }
+      expect(answer.isError, name).toBe(true)
+    }
+    // An action a tool does not define is refused, never routed to an old handler.
+    const board = await c.callTool({ name: 'specrails_specs', arguments: { action: 'board', project: 'shop-api' } }) as { isError?: boolean; content: Array<{ text: string }> }
+    expect(board.isError).toBe(true)
+    expect(board.content[0].text).not.toMatch(/deprecated/)
   })
 
   it('a confirmation survives a reconnect of the same client (headless resume), never another client', async () => {
-    setDesktopSetting(db, MCP_V2_KEY, 'true')
     const open = async (name: string) => {
       const c = new Client({ name, version: '1' })
       await c.connect(new StreamableHTTPClientTransport(url))
@@ -129,7 +96,6 @@ describe('McpServerManager with and without v2', () => {
   })
 
   it('a truncated confirm token is reported as incomplete, not as another session', async () => {
-    setDesktopSetting(db, MCP_V2_KEY, 'true')
     const c = await connect()
     const unregister = { action: 'unregister', project: 'shop-api' }
     const preview = await c.callTool({ name: 'specrails_projects', arguments: unregister }) as { structuredContent: Record<string, any> }
@@ -145,15 +111,15 @@ describe('McpServerManager with and without v2', () => {
   })
 })
 
-describe('in-app sessions under v2', () => {
-  it('list the first-party mission tool next to the 15 v2 tools', async () => {
+describe('in-app sessions', () => {
+  it('list the first-party mission tool next to the catalog', async () => {
     const harness = createHarness()
-    const { toolCount: count, dispose } = registerV2Surface(harness.server, harness.ctx, buildToolSpecs(), { inApp: true })
+    const { toolCount: count, dispose } = registerV2Surface(harness.server, harness.ctx, { inApp: true })
     const client = await harness.connect()
     const names = (await client.listTools()).tools.map((tool) => tool.name)
     expect(new Set(names)).toEqual(new Set([...V2_NAMES, 'specrails_mission']))
-    expect(names).toHaveLength(16)
-    expect(count).toBe(16)
+    expect(names).toHaveLength(CATALOG.length + 1)
+    expect(count).toBe(CATALOG.length + 1)
     dispose()
     await client.close()
   })

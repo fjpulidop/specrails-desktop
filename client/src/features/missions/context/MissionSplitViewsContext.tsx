@@ -10,7 +10,7 @@ import { loadMissionSplitTree, saveMissionSplitTree } from '../lib/mission-split
 export { PRIMARY_PANE }
 export type { SplitSide }
 
-export interface MissionSplitOpenOptions {
+interface MissionSplitOpenOptions {
   focusComposer?: boolean
   /** Where the new pane goes; default: right of the focused pane when it is wide enough, else below. */
   side?: SplitSide

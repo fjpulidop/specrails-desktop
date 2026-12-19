@@ -8,14 +8,11 @@ export interface SamplePreset {
   provider: string
   model: string
   local: boolean
-  loopId: string
-  /** Per-run soft cap in USD; null for a local engine. */
-  runCapUsd: number | null
 }
 
 export type SampleLaunch =
-  | { ready: true; preset: SamplePreset; localPreset: SamplePreset | null; estimate: SampleEstimate; runCapUsd: number }
-  | { ready: false; reason: 'no_provider' | 'not_signed_in'; estimate: SampleEstimate; runCapUsd: number }
+  | { ready: true; preset: SamplePreset; localPreset: SamplePreset | null; estimate: SampleEstimate }
+  | { ready: false; reason: 'no_provider' | 'not_signed_in'; estimate: SampleEstimate }
 
 export interface SampleEstimate {
   minutes: [number, number]
@@ -46,14 +43,8 @@ function pair(value: unknown, fallback: [number, number]): [number, number] {
 function preset(value: unknown): SamplePreset | null {
   if (typeof value !== 'object' || value === null) return null
   const v = value as Record<string, unknown>
-  if (typeof v.provider !== 'string' || typeof v.model !== 'string' || typeof v.loopId !== 'string') return null
-  return {
-    provider: v.provider,
-    model: v.model,
-    local: v.local === true,
-    loopId: v.loopId,
-    runCapUsd: typeof v.runCapUsd === 'number' && Number.isFinite(v.runCapUsd) && v.runCapUsd > 0 ? v.runCapUsd : null,
-  }
+  if (typeof v.provider !== 'string' || typeof v.model !== 'string') return null
+  return { provider: v.provider, model: v.model, local: v.local === true }
 }
 
 /** Tolerant reader: an unreadable answer is "not ready", never a crash. */
@@ -63,11 +54,10 @@ export function readSampleStatus(raw: unknown): SampleStatus | null {
   const launchRaw = (typeof r.launch === 'object' && r.launch !== null ? r.launch : {}) as Record<string, unknown>
   const estimateRaw = (typeof launchRaw.estimate === 'object' && launchRaw.estimate !== null ? launchRaw.estimate : {}) as Record<string, unknown>
   const estimate: SampleEstimate = { minutes: pair(estimateRaw.minutes, FALLBACK_ESTIMATE.minutes), usd: pair(estimateRaw.usd, FALLBACK_ESTIMATE.usd) }
-  const runCapUsd = typeof launchRaw.runCapUsd === 'number' && launchRaw.runCapUsd > 0 ? launchRaw.runCapUsd : 2
   const main = launchRaw.ready === true ? preset(launchRaw.preset) : null
   const launch: SampleLaunch = main
-    ? { ready: true, preset: main, localPreset: preset(launchRaw.localPreset), estimate, runCapUsd }
-    : { ready: false, reason: launchRaw.reason === 'not_signed_in' ? 'not_signed_in' : 'no_provider', estimate, runCapUsd }
+    ? { ready: true, preset: main, localPreset: preset(launchRaw.localPreset), estimate }
+    : { ready: false, reason: launchRaw.reason === 'not_signed_in' ? 'not_signed_in' : 'no_provider', estimate }
   const sampleRaw = r.sample
   let sample: SampleRecordView | null = null
   if (typeof sampleRaw === 'object' && sampleRaw !== null) {
@@ -91,7 +81,7 @@ export function readSampleStatus(raw: unknown): SampleStatus | null {
 }
 
 /** How the run is billed, as far as the machine can tell. Only `metered` licenses a dollar figure. */
-export type SampleBilling = 'local' | 'plan' | 'metered' | 'unknown'
+type SampleBilling = 'local' | 'plan' | 'metered' | 'unknown'
 
 export function sampleBilling(preset: SamplePreset, billing: { ready: boolean; plan: boolean; metered: boolean }): SampleBilling {
   if (preset.local) return 'local'

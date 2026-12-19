@@ -4,13 +4,13 @@
  * the state and the baseline are carried back to Core as they came.
  */
 
-export type CheckClass = 'passed' | 'new' | 'preexisting' | 'flaky' | 'environment' | 'not-run'
-export type CheckKind = 'check' | 'proposed' | 'proof'
-export type VerificationStatus = 'passed' | 'failed' | 'environment' | 'incomplete' | 'cancelled'
+type CheckClass = 'passed' | 'new' | 'preexisting' | 'flaky' | 'environment' | 'not-run'
+type CheckKind = 'check' | 'proposed' | 'proof'
+type VerificationStatus = 'passed' | 'failed' | 'environment' | 'incomplete' | 'cancelled'
 
 export interface CheckCommand { repositoryId: string; command: string; args: string[]; cwd?: string; env?: Record<string, string>; timeoutMs?: number; key?: string; label?: string }
-export interface CheckResult { key: string; kind: CheckKind; repositoryId: string; command: string; args: string[]; cwd: string; class: CheckClass; detail?: string; exitCode: number | null; durationMs: number; output: string }
-export interface EnvironmentReport {
+interface CheckResult { key: string; kind: CheckKind; repositoryId: string; command: string; args: string[]; cwd: string; class: CheckClass; detail?: string; exitCode: number | null; durationMs: number; output: string }
+interface EnvironmentReport {
   installs: Array<{ command: string; args: string[]; root: string; ok: boolean; detail: string }>
   blocker?: { kind: string; reason: string; requiredAction: string; command: string; args: string[]; cwd: string }
 }
@@ -35,7 +35,7 @@ export interface VerificationResult {
   fingerprint: string
   repeats: number
 }
-export interface VerificationWorkspace { id: string; stateRoot: string; repositories: Array<{ id: string; name: string; path: string; baseSha?: string; scope?: string[]; /** Paths of the checkout that are not the work: they take no part in the identity of its content. */ exclude?: string[] }> }
+interface VerificationWorkspace { id: string; stateRoot: string; repositories: Array<{ id: string; name: string; path: string; baseSha?: string; scope?: string[]; /** Paths of the checkout that are not the work: they take no part in the identity of its content. */ exclude?: string[] }> }
 export interface VerificationRequest {
   workspace: VerificationWorkspace
   checks?: CheckCommand[]

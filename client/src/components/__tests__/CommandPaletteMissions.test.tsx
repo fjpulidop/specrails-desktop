@@ -48,7 +48,7 @@ vi.mock('../../context/UiModeContext', () => ({
 function conv(id: string, title: string | null, updatedAt: string, pinned: string | null = null): AgentConversation {
   return {
     id, title, provider: 'claude', model: null, session_id: null, pinned_project_id: pinned,
-    tier_level: 0, reasoning_effort: null, created_at: updatedAt, updated_at: updatedAt,
+    reasoning_effort: null, created_at: updatedAt, updated_at: updatedAt,
   }
 }
 

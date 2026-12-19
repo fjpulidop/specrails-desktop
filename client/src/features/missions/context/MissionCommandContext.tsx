@@ -2,7 +2,7 @@
 // terminal where the mission works). Null outside a mission or for a mission without a project.
 import { createContext, useContext, type ReactNode } from 'react'
 
-export interface MissionCommandTarget { projectId: string; conversationId: string }
+interface MissionCommandTarget { projectId: string; conversationId: string }
 
 const MissionCommandContext = createContext<MissionCommandTarget | null>(null)
 

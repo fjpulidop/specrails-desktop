@@ -21,7 +21,7 @@ vi.mock('../../../../hooks/useDesktop', () => ({
 function conv(id: string, title: string | null, updatedAt: string) {
   return {
     id, title, provider: 'claude', model: null, session_id: null,
-    pinned_project_id: null, archivedAt: null as string | null, tier_level: 0 as const, reasoning_effort: null,
+    pinned_project_id: null, archivedAt: null as string | null, reasoning_effort: null,
     created_at: updatedAt, updated_at: updatedAt,
   }
 }

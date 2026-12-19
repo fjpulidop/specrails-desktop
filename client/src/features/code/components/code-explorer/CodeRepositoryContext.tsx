@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react'
 import { getApiBase } from '../../../../lib/api'
 
-export interface CodeRepositoryScope {
+interface CodeRepositoryScope {
   apiBase: string
   repositoryId?: string
   repositoryPath?: string

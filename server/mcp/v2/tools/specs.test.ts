@@ -15,12 +15,12 @@ import type { ProjectContext, ProjectRegistry } from '../../../project-registry'
 import { call, createHarness, type Harness } from '../__fixtures__/harness'
 import { registerV2Tool } from '../core/registry'
 import { approxTokens } from '../core/size-guard'
-import { matchesPointer } from '../core/untrusted'
+import { matchesPointer } from '../__fixtures__/untrusted-pointer'
 import { v2Catalog } from '../index'
-import { bodyOf, criteriaOf, forecastFor, projectSpecState, specsTool } from './specs'
+import { criteriaOf, projectSpecState, specsTool } from './specs'
 
 // End to end: the MCP tool → loopback HTTP → the real project router (ticket,
-// trash, addenda, attachment, search, rails and bulk routes) on a temp project.
+// trash, attachment, search, record and bulk routes) on a temp project.
 
 let server: Server
 let port = 0
@@ -40,8 +40,6 @@ function makeContext(): ProjectContext {
     proposalManager: {} as any,
     specLauncherManager: {} as any,
     ticketWatcher: { notifyDesktopWrite: vi.fn(), start: vi.fn(), close: vi.fn() } as any,
-    railJobs: new Map(),
-    railLoopRuns: new Map(),
     broadcast: (msg: unknown) => broadcast(msg),
   } as unknown as ProjectContext
 }
@@ -125,12 +123,12 @@ describe('specrails_specs list and search', () => {
     expect(other.envelope.error.code).toBe('invalid_input')
   })
 
-  it('filters by status, priority, label, milestone and rail', async () => {
+  it('filters by status, priority and label', async () => {
     const ids = await seed(6, (i) => ({ priority: i < 2 ? 'high' : 'low', status: i === 5 ? 'done' : 'todo', labels: i % 2 ? ['M2', 'api'] : ['M1'] }))
     const high = await specs({ action: 'list', filter: { priority: 'high' } })
     expect(high.envelope.data.items).toHaveLength(2)
-    const milestone = await specs({ action: 'list', filter: { milestone: 2, label: 'api' } })
-    expect(milestone.envelope.data.items.map((i: { ref: string }) => i.ref).sort()).toEqual([ids[1], ids[3], ids[5]].map(ref).sort())
+    const labelled = await specs({ action: 'list', filter: { label: 'api' } })
+    expect(labelled.envelope.data.items.map((i: { ref: string }) => i.ref).sort()).toEqual([ids[1], ids[3], ids[5]].map(ref).sort())
     const active = await specs({ action: 'list', filter: { status: ['active'] } })
     expect(active.envelope.data.items).toHaveLength(5)
     expect(active.envelope.summary).toMatch(/5 specs/)
@@ -144,9 +142,6 @@ describe('specrails_specs list and search', () => {
     const mixed = await specs({ action: 'list', filter: { status: ['todo', 'trashed'] } })
     expect(mixed.envelope.error.message).toMatch(/specrails_specs\(trash\)/)
     expect(mixed.envelope.error.next).toEqual([expect.objectContaining({ tool: 'specrails_specs', args: { action: 'trash' } })])
-    await fetch(`http://127.0.0.1:${port}/api/projects/p1/rails/0/tickets`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ticketIds: [ids[0], ids[4]] }) })
-    const rail = await specs({ action: 'list', filter: { rail: 0 } })
-    expect(rail.envelope.data.items.map((i: { ref: string }) => i.ref).sort()).toEqual([ids[0], ids[4]].map(ref).sort())
   })
 
   it('keeps a 100-spec page under the summary cap with an absolute cursor', async () => {
@@ -173,46 +168,43 @@ describe('specrails_specs list and search', () => {
 })
 
 describe('specrails_specs get', () => {
-  it('returns the summary with decision state and offers', async () => {
+  it('returns the card with its Spec summary, decision state and offers', async () => {
     const [id] = await seed(1, () => ({ description: 'Intro\n\n## Acceptance Criteria\n- one\n- two\n\n## Notes\nx' }))
     const { envelope } = await specs({ action: 'get', ref: ref(id) })
     expect(envelope.ok).toBe(true)
     expect(envelope.data).toMatchObject({ ref: ref(id), status: 'todo', criteria: 2 })
-    expect(envelope.state.status).toBe('queued')
-    expect(envelope.state.recommended).toBe('launch')
-    expect(envelope.state.offers.find((o: { id: string }) => o.id === 'launch').call).toEqual({ tool: 'specrails_runs', args: { action: 'launch', project: 'shop-api', target: { specIds: [ref(id)] } } })
+    // A card with no record yet reads as an Intent: a fresh reader checks it before it is saved.
+    expect(envelope.data.spec).toMatchObject({ state: 'intent', persisted: false })
+    expect(envelope.state.status).toBe('waiting')
+    const ids = envelope.state.offers.map((offer: { id: string }) => offer.id)
+    expect(ids).toContain('check')
+    expect(ids).toContain('open')
+    for (const offer of envelope.state.offers) expect(offer.call.tool).toBe('specrails_specs')
+    expect(envelope.state.offers.find((o: { id: string }) => o.id === 'check').call.args).toEqual({ action: 'record', ref: ref(id), options: { op: 'check' } })
     expect(envelope.untrusted.some((p: string) => matchesPointer(p, '/data/excerpt'))).toBe(true)
     expect(tokens(envelope)).toBeLessThan(1_500)
   })
 
   it('detail adds the body and the requested sections', async () => {
-    const [id] = await seed(1)
-    await specs({ action: 'addendum_add', ref: ref(id), body: 'Also handle refunds' })
-    const { envelope } = await specs({ action: 'get', ref: ref(id), view: 'detail', fields: ['addenda', 'timeline', 'criteria'] })
-    expect(envelope.data.body).toBe('Body 0')
-    expect(envelope.data.addenda[0]).toMatchObject({ kind: 'change-request', status: 'open', body: 'Also handle refunds' })
-    expect(envelope.data.addenda[0].ref).toMatch(/^addendum:shop-api\/\d+:/)
-    expect(envelope.data.timeline.items.length).toBeGreaterThan(0)
-    expect(envelope.state.offers.find((o: { id: string }) => o.id === 'launch').label).toMatch(/1 open addenda/)
+    const [id] = await seed(1, () => ({ description: 'Body\n\n## Acceptance Criteria\n- one' }))
+    const { envelope } = await specs({ action: 'get', ref: ref(id), view: 'detail', fields: ['criteria', 'attachments'] })
+    expect(envelope.data.body).toBe('Body\n\n## Acceptance Criteria\n- one')
+    expect(envelope.data.criteria).toEqual(['one'])
+    expect(envelope.data.attachments).toEqual([])
     expect(tokens(envelope)).toBeLessThan(10_000)
   })
 
-  it('fails clearly for a missing spec, a bad ref and the v1 id shape', async () => {
+  it('fails clearly for a missing spec and a bad ref', async () => {
     expect((await specs({ action: 'get', ref: ref(999) })).envelope.error.code).toBe('not_found')
     expect((await specs({ action: 'get', ref: 'spec:shop-api/abc' })).envelope.error.code).toBe('invalid_input')
-    // The v1 `id` shape keeps working as a bare ref (core v1 argument normalization).
-    const [id] = await seed(1)
-    const v1 = await specs({ action: 'get', id })
-    expect(v1.envelope.ok).toBe(true)
-    expect(v1.envelope.data.ref).toBe(ref(id))
   })
 })
 
 describe('specrails_specs create and update', () => {
   it('reads a spec by its title (a named ref): one match is the spec, several a choice, none a hint to list', async () => {
-    await specs({ action: 'create', mode: 'verbatim', title: 'Add the discount badge', body: 'Badge' })
-    await specs({ action: 'create', mode: 'verbatim', title: 'Fix the login timeout', body: 'Timeout' })
-    await specs({ action: 'create', mode: 'verbatim', title: 'Fix the login copy', body: 'Copy' })
+    await specs({ action: 'create', title: 'Add the discount badge', body: 'Badge' })
+    await specs({ action: 'create', title: 'Fix the login timeout', body: 'Timeout' })
+    await specs({ action: 'create', title: 'Fix the login copy', body: 'Copy' })
     const byName = await specs({ action: 'get', ref: 'spec:shop-api/Add the discount badge' })
     expect(byName.envelope.data.title).toBe('Add the discount badge')
     const bare = await specs({ action: 'get', ref: 'add the DISCOUNT badge' })
@@ -224,92 +216,32 @@ describe('specrails_specs create and update', () => {
     expect(none.envelope.error.code).toBe('not_found')
   })
 
-  it('creates verbatim, idea and draft specs without AI', async () => {
-    const verbatim = await specs({ action: 'create', mode: 'verbatim', title: 'Raw', body: 'Exactly this' })
-    expect(verbatim.envelope.ok).toBe(true)
-    expect(verbatim.envelope.refs.spec).toMatch(/^spec:shop-api\//)
-    const idea = await specs({ action: 'create', mode: 'idea', body: 'Dark mode\nsome notes' })
-    expect(idea.envelope.data).toMatchObject({ status: 'draft', title: 'Dark mode' })
-    expect(idea.envelope.state.recommended).toBe('promote')
-    const draft = await specs({ action: 'create', mode: 'draft', title: 'Authored', body: 'Full spec', options: { labels: ['api'], priority: 'high', criteria: ['works'] } })
-    expect(draft.envelope.ok).toBe(true)
-    expect(draft.envelope.data).toMatchObject({ title: 'Authored', priority: 'high', labels: ['api'] })
-    const missing = await specs({ action: 'create', mode: 'verbatim' })
+  it('creates a card from text, read as an Intent until it is saved', async () => {
+    const created = await specs({ action: 'create', title: 'Raw', body: 'Exactly this', options: { labels: ['api'], priority: 'high' } })
+    expect(created.envelope.ok).toBe(true)
+    expect(created.envelope.refs.spec).toMatch(/^spec:shop-api\//)
+    expect(created.envelope.data).toMatchObject({ title: 'Raw', priority: 'high', labels: ['api'] })
+    expect(created.envelope.state.offers.map((o: { id: string }) => o.id)).toContain('check')
+    const titled = await specs({ action: 'create', body: 'Dark mode\nsome notes' })
+    expect(titled.envelope.data).toMatchObject({ title: 'Dark mode' })
+    const missing = await specs({ action: 'create' })
     expect(missing.envelope.error.code).toBe('invalid_input')
-    // An Explore conversation is saved through the window's Save as draft (it needs the person's first turn).
-    const explore = await specs({ action: 'create', mode: 'idea', title: 'From Explore', options: { conversationId: 'chat-without-turns' } })
-    expect(JSON.stringify(explore.envelope)).toContain('user-submitted turn')
   })
 
-  it('create(request) asks to confirm the unknown cost, then waits for the spec agent', async () => {
-    const first = await specs({ action: 'create', mode: 'request', body: 'Users want CSV export' })
-    expect(first.envelope.error.code).toBe('confirmation_required')
-    const realFetch = globalThis.fetch
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      if (String(input).endsWith('/tickets/generate-spec')) {
-        setTimeout(async () => {
-          const res = await realFetch(`http://127.0.0.1:${port}/api/projects/p1/tickets`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: 'CSV export', status: 'todo', priority: 'medium' }) })
-          const ticket = ((await res.json()) as { ticket: unknown }).ticket
-          h.ctx.eventBus.publish({ type: 'spec_gen_done', projectId: 'p1', requestId: 'req-1', ticket } as never)
-        }, 20)
-        return new Response(JSON.stringify({ requestId: 'req-1' }), { status: 202 })
-      }
-      return realFetch(input, init)
-    })
-    const done = await specs({ action: 'create', mode: 'request', body: 'Users want CSV export', confirm: first.envelope.error.confirmToken })
-    expect(done.envelope.ok).toBe(true)
-    expect(done.envelope.data.title).toBe('CSV export')
-    const again = await specs({ action: 'create', mode: 'request', body: 'Users want CSV export', confirm: first.envelope.error.confirmToken })
-    expect(again.envelope.error.code).toBe('stale')
-    expect(again.envelope.error.reason).toBe('replayed')
-  })
-
-  it('a pending AI result stays readable through get(options.request)', async () => {
-    const realFetch = globalThis.fetch
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      if (String(input).endsWith('/ai-edit')) return new Response(JSON.stringify({ requestId: 'edit-1' }), { status: 202 })
-      return realFetch(input, init)
-    })
-    const [id] = await seed(1)
-    const preview = await specs({ action: 'ai_edit', ref: ref(id), body: 'Shorter', dryRun: true, options: { waitMs: 0 } })
-    const pending = await specs({ action: 'ai_edit', ref: ref(id), body: 'Shorter', confirm: preview.envelope.data.confirmToken, options: { waitMs: 0 } })
-    expect(pending.envelope.data).toMatchObject({ request: 'edit-1', status: 'pending' })
-    h.ctx.eventBus.publish({ type: 'ticket_ai_edit_done', projectId: 'p1', ticketId: id, requestId: 'edit-1', fullText: 'New body' } as never)
-    // The hint names only the request: that alone reads it (it remembers its project).
-    const byRequest = await specs({ action: 'get', options: { request: 'edit-1' } })
-    expect(byRequest.isError, JSON.stringify(byRequest.envelope)).toBe(false)
-    expect(byRequest.envelope.data).toMatchObject({ request: 'edit-1' })
-    const read = await specs({ action: 'get', ref: ref(id), options: { request: 'edit-1' } })
-    expect(read.envelope.data).toMatchObject({ status: 'done', proposal: 'New body', spec: ref(id) })
-    expect(read.envelope.untrusted).toContain('/data/proposal')
-  })
-
-  it('get(options.request) waits for a still-running AI result instead of answering pending', async () => {
-    const realFetch = globalThis.fetch
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      if (String(input).endsWith('/ai-edit')) return new Response(JSON.stringify({ requestId: 'edit-2' }), { status: 202 })
-      return realFetch(input, init)
-    })
-    const [id] = await seed(1)
-    const preview = await specs({ action: 'ai_edit', ref: ref(id), body: 'Shorter', dryRun: true, options: { waitMs: 0 } })
-    await specs({ action: 'ai_edit', ref: ref(id), body: 'Shorter', confirm: preview.envelope.data.confirmToken, options: { waitMs: 0 } })
-    setTimeout(() => h.ctx.eventBus.publish({ type: 'ticket_ai_edit_done', projectId: 'p1', ticketId: id, requestId: 'edit-2', fullText: 'Done body' } as never), 300)
-    const read = await specs({ action: 'get', options: { request: 'edit-2', waitMs: 5_000 } })
-    expect(read.envelope.data).toMatchObject({ status: 'done', proposal: 'Done body' })
-  })
-
-  it('updates fields, milestone and rail, and returns an undo call', async () => {
+  it('updates fields and labels, and returns an undo call', async () => {
     const [id] = await seed(1, () => ({ labels: ['M1', 'ui'] }))
-    const { envelope } = await specs({ action: 'update', ref: ref(id), patch: { title: 'Renamed', status: 'done', milestone: 2, rail: 1 } })
+    const { envelope } = await specs({ action: 'update', ref: ref(id), patch: { title: 'Renamed', status: 'done', addLabels: ['api'] } })
     expect(envelope.ok).toBe(true)
-    expect(envelope.data).toMatchObject({ title: 'Renamed', status: 'done', labels: ['ui', 'M2'], rail: { index: 1 } })
-    expect(envelope.state.status).toBe('succeeded')
+    expect(envelope.data).toMatchObject({ title: 'Renamed', status: 'done', labels: ['M1', 'ui', 'api'] })
     const undo = envelope.data.undo
     expect(undo.args.patch).toMatchObject({ title: 'Spec 0', status: 'todo', labels: ['M1', 'ui'] })
     const back = await specs(undo.args)
     expect(back.envelope.data).toMatchObject({ title: 'Spec 0', status: 'todo', labels: ['M1', 'ui'] })
     const bad = await specs({ action: 'update', ref: ref(id), patch: { colour: 'red' } })
     expect(bad.envelope.error.code).toBe('invalid_input')
+    // Rails and milestones are gone: a Spec is built through record.
+    for (const patch of [{ rail: 1 }, { milestone: 2 }]) expect((await specs({ action: 'update', ref: ref(id), patch })).envelope.error.code).toBe('invalid_input')
+    expect((await specs({ action: 'update', ref: ref(id), patch: {} })).envelope.error.code).toBe('invalid_input')
   })
 })
 
@@ -374,7 +306,7 @@ describe('specrails_specs bulk_update', () => {
   })
 })
 
-describe('specrails_specs trash, purge, addenda, attachments', () => {
+describe('specrails_specs trash, purge, attachments', () => {
   it('delete → restore round trip, purge is always confirmed and stale-checked', async () => {
     const [id, other] = await seed(2)
     const deleted = await specs({ action: 'delete', ref: ref(id) })
@@ -395,20 +327,6 @@ describe('specrails_specs trash, purge, addenda, attachments', () => {
     const done = await specs({ action: 'purge', refs: [ref(id), ref(other)], confirm: stale.envelope.error.confirmToken })
     expect(done.envelope.data.purged).toEqual([ref(id), ref(other)])
     expect((await specs({ action: 'trash' })).envelope.data.items).toHaveLength(0)
-  })
-
-  it('runs the addendum lifecycle', async () => {
-    const [id] = await seed(1)
-    const added = await specs({ action: 'addendum_add', ref: ref(id), body: 'Support EUR', title: 'Currency', options: { kind: 'constraint' } })
-    expect(added.envelope.data).toMatchObject({ kind: 'constraint', status: 'open', title: 'Currency' })
-    const aref = added.envelope.data.ref
-    expect((await specs({ action: 'addendum_update', ref: aref, body: 'Support EUR and GBP' })).envelope.data.body).toBe('Support EUR and GBP')
-    expect((await specs({ action: 'addendum_dismiss', ref: aref })).envelope.data.status).toBe('dismissed')
-    expect((await specs({ action: 'addendum_reopen', ref: aref })).envelope.data.status).toBe('open')
-    const ask = await specs({ action: 'addendum_delete', ref: aref })
-    expect(ask.envelope.error.code).toBe('confirmation_required')
-    const done = await specs({ action: 'addendum_delete', ref: aref, confirm: ask.envelope.error.confirmToken })
-    expect(done.envelope.data.deleted).toBe(true)
   })
 
   it('attaches a local file and detaches it with confirmation', async () => {
@@ -432,43 +350,43 @@ describe('specrails_specs trash, purge, addenda, attachments', () => {
 
 describe('spec domain projections', () => {
   const row = { id: 'p1', slug: 'shop-api', name: 'Shop API' } as never
-  const ticket = (fields: Record<string, unknown>) => ({ id: 7, title: 't', description: '', status: 'todo', priority: 'medium', labels: [], parent_epic_id: null, is_epic: false, updated_at: 'u1', metadata: {}, ...fields })
-  const offers = (fields: Record<string, unknown>, facts = {}) => projectSpecState(row, ticket(fields), facts).offers.map((o) => o.id)
+  const ticket = (fields: Record<string, unknown> = {}) => ({ id: 7, title: 't', description: '', status: 'todo', priority: 'medium', labels: [], updated_at: 'u1', metadata: {}, ...fields })
+  const spec = (summary: Record<string, unknown>, persisted = true) => ({ summary: { id: 7, ...summary }, persisted })
+  const offers = (summary: Record<string, unknown>) => projectSpecState(row, ticket(), spec(summary)).offers.map((o) => o.id)
 
-  it('offers what each status allows, validated against the catalog', () => {
-    expect(offers({ status: 'draft', priority: null })).toEqual(['promote', 'refine'])
-    expect(projectSpecState(row, ticket({ status: 'draft', priority: null })).offers[0].call.args).toMatchObject({ patch: { status: 'todo', priority: 'medium' } })
-    expect(offers({ status: 'todo' })).toEqual(['launch', 'triage', 'refine'])
-    expect(offers({ status: 'todo', description: '## Contract Layer\nx', metadata: { triage: { status: 'ready' } } })).toEqual(['launch', 'smash'])
-    expect(offers({ status: 'todo', description: '## Contract Layer', is_epic: true }, { children: 2 })).not.toContain('smash')
-    expect(offers({ status: 'in_progress' })).toEqual(['runs'])
-    expect(offers({ status: 'on_review' })).toEqual(['review'])
-    expect(offers({ status: 'done' })).toEqual(['iterate', 'reopen'])
-    expect(offers({ status: 'cancelled' })).toEqual(['reopen'])
-    for (const status of ['draft', 'todo', 'in_progress', 'on_review', 'done', 'cancelled']) {
-      const input = projectSpecState(row, ticket({ status, description: '## Contract Layer' }))
-      for (const offer of input.offers) expect(v2Catalog().policyFor(offer.call.tool, String(offer.call.args.action), offer.call.args), `${status}:${offer.id}`).not.toBeNull()
+  it('offers what each state of the Spec allows, validated against the catalog', () => {
+    expect(offers({ state: 'intent', missing: ['outcome'] })).toEqual(['check', 'open'])
+    expect(projectSpecState(row, ticket(), spec({ state: 'intent', missing: ['outcome'] })).recommended).toBe('check')
+    expect(offers({ state: 'intent', missing: [] })).toEqual(['check', 'save', 'open'])
+    expect(projectSpecState(row, ticket(), spec({ state: 'intent', missing: [] })).recommended).toBe('save')
+    expect(offers({ state: 'saved' })).toEqual(['build.alone', 'discard', 'open'])
+    expect(offers({ state: 'building' })).toEqual(['state', 'open'])
+    expect(offers({ state: 'stopped', stop: { rule: 'budget', reason: 'Out of time.', at: '2026-12-19T10:00:00Z' } })).toEqual(['build.alone', 'build.live', 'limit.raise', 'discard', 'open'])
+    expect(offers({ state: 'delivered' })).toEqual(['close', 'open'])
+    expect(offers({ state: 'discarded' })).toEqual(['restore', 'open'])
+    expect(offers({ state: 'closed' })).toEqual(['open'])
+    const stopped = projectSpecState(row, ticket(), spec({ state: 'stopped', stop: { rule: 'noProgress', reason: 'No progress.', at: '2026-12-19T10:00:00Z' } }))
+    expect(stopped.status).toBe('needs_you')
+    expect(stopped.hold).toMatchObject({ kind: 'stopped', code: 'noProgress' })
+    // No record could be read: the board's status, and the Spec to open.
+    const unread = projectSpecState(row, ticket({ status: 'in_progress' }), null)
+    expect(unread.status).toBe('running')
+    expect(unread.offers.map((o) => o.id)).toEqual(['open'])
+    for (const state of ['intent', 'saved', 'building', 'stopped', 'delivered', 'closed', 'discarded']) {
+      const input = projectSpecState(row, ticket(), spec({ state, missing: [], stop: { rule: 'budget', reason: 'r', at: 'a' } }))
+      for (const offer of input.offers) expect(v2Catalog().policyFor(offer.call.tool, String(offer.call.args.action), offer.call.args), `${state}:${offer.id}`).not.toBeNull()
     }
   })
 
-  it('changes the version with the spec', () => {
-    const a = projectSpecState(row, ticket({}))
-    const b = projectSpecState(row, ticket({ updated_at: 'u2' }))
+  it('changes the version with the card and the Spec', () => {
+    const a = projectSpecState(row, ticket(), spec({ state: 'intent' }))
+    const b = projectSpecState(row, ticket({ updated_at: 'u2' }), spec({ state: 'intent' }))
+    const c = projectSpecState(row, ticket(), spec({ state: 'saved' }))
     expect(JSON.stringify(a.versionFacts)).not.toBe(JSON.stringify(b.versionFacts))
+    expect(JSON.stringify(a.versionFacts)).not.toBe(JSON.stringify(c.versionFacts))
   })
 
-  it('parses criteria and the Contract Layer', () => {
+  it('parses criteria', () => {
     expect(criteriaOf('x\n## Acceptance Criteria\n- [ ] a\n* b\n1. c\n## Next\n- d')).toEqual(['a', 'b', 'c'])
-    expect(bodyOf('Body\n\n## Contract Layer\nstuff')).toEqual({ body: 'Body', contractLayer: true })
-  })
-
-  it('forecasts from at least three provider-reported costs', () => {
-    const insert = projectDb.prepare(`INSERT INTO ai_invocations (id, project_id, provider, surface, status, started_at, total_cost_usd, total_cost_usd_estimated) VALUES (?, 'p1', 'claude', 'smash', 'success', ?, ?, 0)`)
-    const ctx = { registry: { getContext: () => ({ db: projectDb }) } } as never
-    insert.run('a', '2026-01-01', 0.1)
-    insert.run('b', '2026-01-02', 0.2)
-    expect(forecastFor(ctx, row, ['smash'])).toBeNull()
-    insert.run('c', '2026-01-03', 0.4)
-    expect(forecastFor(ctx, row, ['smash'])).toEqual([0.1, 0.4])
   })
 })

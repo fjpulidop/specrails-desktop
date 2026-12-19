@@ -2,11 +2,8 @@
 // `<project>/.mcp.json`; instead, the app invokes `codex mcp add` against
 // a per-project `CODEX_HOME` so the resulting MCP registration is scoped
 // to that project alone, never leaking into the user's terminal codex
-// state or another managed project.
-//
-// Spec: openspec/changes/add-multi-provider-support/specs/plugin-system/spec.md
-//   - "Plugin install path is provider-aware" / "Per-provider home directory
-//      isolates plugin state"
+// state or another managed project: the plugin install path is provider-aware
+// and each provider's home directory isolates its plugin state.
 
 import { spawnSync } from 'child_process'
 import crossSpawn from 'cross-spawn'
@@ -45,13 +42,13 @@ export function ensureCodexHome(slug: string): string {
   return dir
 }
 
-export interface CodexMcpEntry {
+interface CodexMcpEntry {
   command: string
   args: string[]
   env?: Record<string, string>
 }
 
-export interface CodexMcpResult {
+interface CodexMcpResult {
   ok: boolean
   stdout: string
   stderr: string

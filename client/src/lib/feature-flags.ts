@@ -1,17 +1,8 @@
-export const FEATURE_CHAT_ENABLED = false
 
 export const FEATURE_TERMINAL_PANEL = (() => {
   const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env
   const override = env?.VITE_FEATURE_TERMINAL_PANEL
   // Default ON. Opt-out by setting VITE_FEATURE_TERMINAL_PANEL=false.
-  if (typeof override === 'string') return override !== 'false'
-  return true
-})()
-
-/** Gates the Agents section (sidebar entry + /agents route). Default ON. */
-export const FEATURE_AGENTS_SECTION = (() => {
-  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env
-  const override = env?.VITE_FEATURE_AGENTS_SECTION
   if (typeof override === 'string') return override !== 'false'
   return true
 })()
@@ -63,25 +54,6 @@ export const FEATURE_AGENT_MODE = (() => {
   return FEATURE_AGENT_CHAT && own
 })()
 
-/** Gates interactive freestyle jobs UI (rail "Interactive" toggle + in-job chat
- *  + Finalize button). Default ON; mirrors server SPECRAILS_INTERACTIVE_JOBS. */
-export const FEATURE_INTERACTIVE_JOBS = (() => {
-  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env
-  const override = env?.VITE_FEATURE_INTERACTIVE_JOBS
-  if (typeof override === 'string') return override !== 'false'
-  return true
-})()
-
-/** Gates the global Loops section (sidebar entry above the project list + the
- *  /loops route + the rail "loop" mode). Default ON; mirrors server
- *  SPECRAILS_LOOPS_SECTION. Opt-out by setting VITE_FEATURE_LOOPS_SECTION=false. */
-export const FEATURE_LOOPS_SECTION = (() => {
-  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env
-  const override = env?.VITE_FEATURE_LOOPS_SECTION
-  if (typeof override === 'string') return override !== 'false'
-  return true
-})()
-
 /** Gates the native embedded browser pane (Tauri child webview replacing the
  *  screencast WebViewModal experience inside the desktop app). Default ON.
  *  Kill switch VITE_FEATURE_NATIVE_BROWSER=false ⇒ screencast everywhere,
@@ -89,41 +61,6 @@ export const FEATURE_LOOPS_SECTION = (() => {
 export const FEATURE_NATIVE_BROWSER = (() => {
   const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env
   const override = env?.VITE_FEATURE_NATIVE_BROWSER
-  if (typeof override === 'string') return override !== 'false'
-  return true
-})()
-
-/** Gates the Project Builder (greenfield "New project" path on Add Project:
- *  day-0 blueprint chat + orchestrated bootstrap commit). Default ON; mirrors
- *  server SPECRAILS_PROJECT_BUILDER. Opt-out via VITE_FEATURE_PROJECT_BUILDER=false. */
-export const FEATURE_PROJECT_BUILDER = (() => {
-  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env
-  const override = env?.VITE_FEATURE_PROJECT_BUILDER
-  if (typeof override === 'string') return override !== 'false'
-  return true
-})()
-
-/**
- * Gates the review-packet surface (the /review/:prDeliveryId page and its entry
- * points). Default ON; set VITE_FEATURE_REVIEW_PACKET=false to fall back to the
- * existing decision strip alone. The server gates the packet route separately
- * on SPECRAILS_REVIEW_PACKET.
- */
-export const FEATURE_REVIEW_PACKET = (() => {
-  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env
-  const override = env?.VITE_FEATURE_REVIEW_PACKET
-  if (typeof override === 'string') return override !== 'false'
-  return true
-})()
-
-/**
- * Gates the narrated (plain-language) altitude on the job log surfaces. Default
- * ON; set VITE_FEATURE_NARRATED_PROGRESS=false to render the raw log views
- * exactly as before, with no mode toggle.
- */
-export const FEATURE_NARRATED_PROGRESS = (() => {
-  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env
-  const override = env?.VITE_FEATURE_NARRATED_PROGRESS
   if (typeof override === 'string') return override !== 'false'
   return true
 })()
@@ -146,28 +83,3 @@ export function isLocalEnginesEnabled(): boolean {
   return FEATURE_LOCAL_ENGINES
 }
 
-/**
- * Mission rail cards (mission-rail-cards): agent-proposed editable launch cards
- * + run-phase rendering on the mission PR card. Default ON; set
- * VITE_FEATURE_MISSION_RAIL_CARDS=false to ignore ```rail-launch blocks and
- * render the PR card exactly as before.
- */
-export const FEATURE_MISSION_RAIL_CARDS = (() => {
-  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env
-  const override = env?.VITE_FEATURE_MISSION_RAIL_CARDS
-  if (typeof override === 'string') return override !== 'false'
-  return true
-})()
-
-/**
- * PR CI loop offer (pr-ci-loop): the optional "Watch and fix the PR's CI" card
- * in the mission. Default ON; set VITE_FEATURE_PR_CI_CARD=false to stop
- * rendering `pr-ci-offer` rows and the "Fix CI" action (the server keeps its own
- * SPECRAILS_PR_CI_LOOP switch and Core capability gate).
- */
-export const FEATURE_PR_CI_CARD = (() => {
-  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env
-  const override = env?.VITE_FEATURE_PR_CI_CARD
-  if (typeof override === 'string') return override !== 'false'
-  return true
-})()

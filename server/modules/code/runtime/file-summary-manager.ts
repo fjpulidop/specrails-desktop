@@ -29,7 +29,7 @@ export interface SummaryPayload {
   triggeredBy: { kind: 'job' | 'user'; id: string; ticketId: number | null }
 }
 
-export interface EnqueueRequest {
+interface EnqueueRequest {
   /** The user's repo. Source files are ALWAYS read from here (never the
    *  workspace) — Code Explorer reads the real code. */
   projectPath: string
@@ -96,7 +96,7 @@ export interface FileSummaryDeps {
   now?: () => number
 }
 
-export interface FileSummaryOpts {
+interface FileSummaryOpts {
   perProjectConcurrency?: number
   desktopConcurrency?: number
   perJobCap?: number
@@ -105,7 +105,7 @@ export interface FileSummaryOpts {
   maxJobCounters?: number
 }
 
-export type EnqueueResult =
+type EnqueueResult =
   | 'enqueued'
   | 'failed'
   | 'skipped:hash'
@@ -272,7 +272,7 @@ export function writeSummary(
   }
 }
 
-export function ensureGitignoreLine(projectPath: string, line: string): boolean {
+function ensureGitignoreLine(projectPath: string, line: string): boolean {
   const gi = path.join(projectPath, '.gitignore')
   let existing = ''
   try { existing = fs.readFileSync(gi, 'utf8') } catch (err) {
@@ -329,7 +329,7 @@ export function sweepOrphans(
   return { deleted, remaining }
 }
 
-export interface ExplanationTaskRequest {
+interface ExplanationTaskRequest {
   projectId: string
   repositoryId?: string
   relPath: string
@@ -347,11 +347,11 @@ interface QueueEntry {
 }
 
 /** Which engine backs a project's source watcher. */
-export type WatchEngine = 'native' | 'chokidar'
+type WatchEngine = 'native' | 'chokidar'
 /** `degraded` = the watcher could not start or died (fd / inotify exhaustion,
  *  unsupported platform). The manager keeps working — edits just stop marking
  *  summaries stale until the next explicit read/regenerate hash check. */
-export type WatcherStatus = WatchEngine | 'degraded'
+type WatcherStatus = WatchEngine | 'degraded'
 
 interface WatcherState {
   projectPath: string

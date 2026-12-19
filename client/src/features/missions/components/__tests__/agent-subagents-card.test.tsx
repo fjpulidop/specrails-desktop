@@ -4,7 +4,6 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { AgentSubagentsCard, SUBAGENTS_AUTO_OPEN_MAX, _resetSubagentChoicesForTest } from '../AgentSubagentsCard'
 import { AgentBackgroundTurn, AgentDeferredChangeNotice, AgentSessionNotices, AgentTurnOriginLabel } from '../AgentSessionIndicators'
 import type { AgentSubagent } from '../../lib/agent-api'
-import { getAction } from './pr-card-actions'
 
 const node = (over: Partial<AgentSubagent> = {}): AgentSubagent => ({
   subagentId: 'sa-1', parentId: null, kind: 'background', agentType: 'Explore', description: 'Scan the repo',
@@ -305,7 +304,7 @@ describe('AgentSessionNotices', () => {
     const onDismiss = vi.fn()
     const { container, rerender } = render(<AgentSessionNotices notices={[{ id: 'n3', code: 'provider.retrying', level: 'info', message: 'Rate limited, retrying', scope: null }]} onDismiss={onDismiss} />)
     expect(screen.getByRole('status')).toHaveTextContent('Rate limited, retrying')
-    fireEvent.click(getAction('Dismiss'))
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(onDismiss).toHaveBeenCalledWith('n3')
     rerender(<AgentSessionNotices notices={[]} onDismiss={onDismiss} />)
     expect(container).toBeEmptyDOMElement()

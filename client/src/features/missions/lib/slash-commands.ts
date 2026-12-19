@@ -10,7 +10,7 @@
 
 export type SlashCommandId = 'model' | 'effort' | 'plan' | 'compact' | 'interrupt' | 'steer' | 'queue' | 'cost' | 'help'
 
-export interface SlashCommandSpec {
+interface SlashCommandSpec {
   id: SlashCommandId
   /** Typed names, the canonical one first (`/compact` and `/fresh` are one command). */
   names: readonly string[]
@@ -82,7 +82,7 @@ export function matchSlashCommands(query: string): SlashCommandSpec[] {
   return [...prefix, ...inside]
 }
 
-export interface SlashArgumentContext {
+interface SlashArgumentContext {
   command: SlashCommandSpec
   /** The argument typed so far (up to the caret). */
   query: string

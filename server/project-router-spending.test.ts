@@ -121,15 +121,6 @@ describe('project-router-spending', () => {
     fs.rmSync(h.tmpDir, { recursive: true, force: true })
   })
 
-  it('exposes observed legacy counts without asserting two-release retirement evidence', async () => {
-    h.db.prepare('INSERT INTO legacy_launch_events (id,kind,project_id,run_id,at) VALUES (?,?,?,?,?)').run('e1', 'legacy_loop_traversal', PROJECT_ID, 'r1', '2026-09-26T12:00:00.000Z')
-    const base = `/api/projects/${PROJECT_ID}/analytics/legacy-launches`
-    const result = await request(h.app).get(base).expect(200)
-    expect(result.body).toMatchObject({ total: 1, byKind: { legacy_loop_traversal: 1 }, retirementEvidence: 'not-evaluated' })
-    await request(h.app).get(base + '?since=invalid').expect(400)
-    await request(h.app).get(base + '?since=2026-09-27').expect(200).expect(response => expect(response.body.total).toBe(0))
-  })
-
   // ─── BUG-ANALYTICS-18 / 36: /spending enriches topTickets titles ────────────
   describe('GET /spending — topTickets title enrichment', () => {
     it('populates ticketTitle for a live ticket (not "Deleted")', async () => {
@@ -459,6 +450,25 @@ describe('GET /spending + /invocations — agent ledger and category filter', ()
     expect(missions.costUsd).toBeCloseTo(0.75)
     expect(missions.count).toBe(2)
     expect(res.body.agentMissions.summary.turns).toBe(2)
+  })
+
+  it('GET /budget: costToday counts the agent turns pinned to the project, not other projects\' turns', async () => {
+    const { recordAgentInvocation } = await import('./desktop-db')
+    const before = (await request(h.app).get(`/api/projects/${PROJECT_ID}/budget`).expect(200)).body
+    const now = new Date().toISOString()
+    recordAgentInvocation(ddb, { id: 'm-today', conversation_id: 'conv-2', project_id: PROJECT_ID, provider: 'claude', status: 'success', started_at: now, total_cost_usd: 1.25 })
+    recordAgentInvocation(ddb, { id: 'm-unpriced', conversation_id: 'conv-2', project_id: PROJECT_ID, provider: 'kimi', status: 'success', started_at: now, total_cost_usd: null })
+    recordAgentInvocation(ddb, { id: 'm-other', conversation_id: 'conv-3', project_id: 'other-project', provider: 'claude', status: 'success', started_at: now, total_cost_usd: 9 })
+    recordAgentInvocation(ddb, { id: 'm-old', conversation_id: 'conv-2', project_id: PROJECT_ID, provider: 'claude', status: 'success', started_at: new Date(Date.now() - 3 * 86_400_000).toISOString(), total_cost_usd: 7 })
+    const after = (await request(h.app).get(`/api/projects/${PROJECT_ID}/budget`).expect(200)).body
+    // Only today's pinned turns count: the priced one adds its cost, the unpriced one its coverage gap.
+    expect(after.costToday - before.costToday).toBeCloseTo(1.25, 5)
+    expect(after.pricedRuns - before.pricedRuns).toBe(1)
+    expect(after.unpricedRuns - before.unpricedRuns).toBe(1)
+    // The project's own ledger (job 2 + quick-spec 1, recorded now) is still in the number.
+    expect(after.costToday).toBeGreaterThanOrEqual(3 + 1.25 - 1e-9)
+    expect(after).not.toHaveProperty('runCapUsd')
+    expect(after).not.toHaveProperty('jobCostThresholdUsd')
   })
 
   it('filters /spending and /invocations by category', async () => {

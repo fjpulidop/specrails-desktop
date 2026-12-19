@@ -9,7 +9,7 @@
  */
 import { performance } from 'node:perf_hooks'
 
-export type SyncWorkObserver = (label: string, syncMs: number, endedAt: number) => void
+type SyncWorkObserver = (label: string, syncMs: number, endedAt: number) => void
 
 /** Shorter runs are not reported (the probe ignores them too). */
 const REPORT_MIN_MS = 50

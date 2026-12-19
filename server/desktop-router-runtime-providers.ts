@@ -4,10 +4,8 @@
  * probing an unsaved draft.
  */
 import type { Router } from 'express'
-import { AgentRuntimeConfigError, loadRuntimeProviders, saveRuntimeProviders, validateRuntimeProviders, loadAgentRuntimeConfig, validateAgentRuntimeConfig } from './modules/agent-runtime/runtime/agent-runtime-settings'
-import type { ProjectRegistry } from './project-registry'
+import { AgentRuntimeConfigError, loadRuntimeProviders, saveRuntimeProviders } from './modules/agent-runtime/runtime/agent-runtime-settings'
 import type { WsMessage } from './types'
-import { listProjects } from './desktop-db'
 import { getSnapshotSync, refreshLocalDetection } from './provider-detection'
 import { getCachedProbe, probeConnection } from './local-engine-detection'
 import { isLocalEnginesEnabled, syncLocalAdapters } from './providers/local-adapter-registry'
@@ -16,10 +14,10 @@ import { isLocalEnginesEnabled, syncLocalAdapters } from './providers/local-adap
 export type RuntimeProviderStatus =
   | { kind: 'local'; reachable: boolean; authState: 'authenticated' | 'unauthenticated' | 'unknown'; models: string[]; latencyMs?: number; error?: string; apiKeyEnvMissing?: boolean; probing?: boolean }
   | { kind: 'cli'; reachable: boolean; installed: boolean; executable: boolean; authState: 'authenticated' | 'unauthenticated' | 'unknown'; models: string[]; version?: string; error?: string; probing?: boolean }
-export type RuntimeProviderStatusMap = Record<string, RuntimeProviderStatus>
+type RuntimeProviderStatusMap = Record<string, RuntimeProviderStatus>
 
-export function registerRuntimeProviderRoutes(router: Router, deps: { registry: ProjectRegistry; broadcast: (msg: WsMessage) => void }): void {
-  const { registry, broadcast } = deps
+export function registerRuntimeProviderRoutes(router: Router, deps: { broadcast: (msg: WsMessage) => void }): void {
+  const { broadcast } = deps
   // ─── Runtime provider connections (local AI engines) ──────────────────────
   // GET returns every connection plus a per-id status: local ids read the
   // detection cache (reachable/authState/models), CLI ids the detection
@@ -50,7 +48,6 @@ export function registerRuntimeProviderRoutes(router: Router, deps: { registry: 
   }
   router.get('/runtime-providers', (_req, res) => {
     try {
-      for (const project of listProjects(registry.desktopDb)) loadAgentRuntimeConfig(project)
       const providers = loadRuntimeProviders()
       res.json({ providers, status: runtimeProviderStatus(providers), localEnginesEnabled: isLocalEnginesEnabled() })
     } catch (error) { res.status(422).json({ message: (error as Error).message }) }
@@ -58,10 +55,7 @@ export function registerRuntimeProviderRoutes(router: Router, deps: { registry: 
   router.put('/runtime-providers', async (req, res) => {
     let saved: ReturnType<typeof saveRuntimeProviders>
     try {
-      const projects = listProjects(registry.desktopDb).map(project => loadAgentRuntimeConfig(project))
-      const providers = validateRuntimeProviders(req.body.providers)
-      for (const config of projects) if (config) validateAgentRuntimeConfig({ ...config, providers })
-      saved = saveRuntimeProviders(providers)
+      saved = saveRuntimeProviders(req.body?.providers)
     } catch (error) { res.status(error instanceof AgentRuntimeConfigError ? 400 : 500).json({ message: (error as Error).message }); return }
     try {
       syncLocalAdapters(saved)

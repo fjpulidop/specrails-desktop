@@ -5,7 +5,7 @@
 import { API_ORIGIN } from '../../../lib/origin'
 import { parseProviderQuotas, type ProviderQuota } from './types'
 
-export interface QuotaState { providers: ProviderQuota[]; loaded: boolean }
+interface QuotaState { providers: ProviderQuota[]; loaded: boolean }
 
 export function createQuotaStore(request: typeof fetch = (...args) => fetch(...args)) {
   let state: QuotaState = { providers: [], loaded: false }

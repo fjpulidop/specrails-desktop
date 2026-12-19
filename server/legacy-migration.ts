@@ -1,22 +1,22 @@
-// Forced migration of legacy repo-resident specrails-core installs
-// (global-core-zero-friction / legacy-install-migration spec).
+// Moves the data of a project out of the person's repository
+// (legacy-install-migration).
 //
-// A "legacy" project has core installed INSIDE the user's repo (the pre-
-// relocation layout): `<repo>/.specrails/specrails-version` exists and the
-// relocated workspace is not populated. Migration, per project and serialized:
-//   1. assemble the relocated workspace from the bundled framework,
-//   2. MOVE per-project state from `<repo>/.specrails/` (and provider
-//      `agent-memory/`) into the workspace,
-//   3. CLEAN the repo with a manifest — exact framework listing (from
-//      `~/.specrails/framework/current`) UNION narrow historical patterns
-//      (`sr-*` agents, `commands/{sr,specrails,opsx}`, `sr-*`/`specrails-*`
-//      skills) that older core versions installed,
-//   4. journal every action write-ahead to
-//      `~/.specrails/projects/<slug>/migration-log.json` (fail-open, resumable).
+// A "legacy" project is one an older Specrails installed INSIDE the repository:
+// `<repo>/.specrails/specrails-version` exists and its workspace holds nothing
+// yet. For each one, serialized and in the background:
+//   1. the plan is journaled write-ahead to
+//      `~/.specrails/projects/<slug>/migration-log.json` (fail-open, resumable),
+//   2. the workspace is marked as the place the project's data lives,
+//   3. the project's own state moves from `<repo>/.specrails/` (and each
+//      provider's `agent-memory/`) into the workspace,
+//   4. the MCP server keys Specrails' own plugins wrote into the repository's
+//      `.mcp.json` are removed, key by key (they are written to the workspace
+//      from then on).
 //
-// NEVER touched: `openspec/**`, `<providerDir>/worktrees/**`, `custom-*` files,
-// user instruction files (CLAUDE.md/AGENTS.md/GEMINI.md), user settings, and
-// `.mcp.json` keys we do not own (surgical key removal only).
+// Nothing else in the repository is touched. What an older Specrails installed
+// there (agents, commands, skills, rules, the `.specrails/` version marker)
+// stays where it is, unused: a journal an older version left with deletions
+// still to run has them skipped, never executed.
 //
 // Kill switch: SPECRAILS_LEGACY_MIGRATION=false disables the whole sweep.
 
@@ -24,9 +24,8 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { listAdapters } from './providers'
 import { resolveHome } from './artifact-registry'
-import { workspacePathFor } from './workspace-manager'
-import { isWorkspacePopulated } from './workspace-resolution'
-import { assembleProjectOffline } from './offline-assemble'
+import { ensureWorkspace, workspacePathFor } from './workspace-manager'
+import { isWorkspacePopulated, markWorkspace } from './workspace-resolution'
 import { PluginManager } from './plugin-manager'
 import { BUNDLED_PLUGINS } from './plugins'
 
@@ -41,16 +40,19 @@ export interface MigrationProject {
   path: string
 }
 
-export interface JournalEntry {
+interface JournalEntry {
+  /** `delete` is only found in a journal an older version wrote: it is skipped. */
   action: 'move' | 'delete' | 'mcp-key-remove'
   src: string
   dest?: string
   reason: string
   executed: boolean
+  /** Why the entry was left undone on purpose. */
+  skipped?: string
   error?: string
 }
 
-export interface MigrationJournal {
+interface MigrationJournal {
   schemaVersion: 1
   projectId: string
   repoPath: string
@@ -59,7 +61,7 @@ export interface MigrationJournal {
   entries: JournalEntry[]
 }
 
-export interface MigrationResult {
+interface MigrationResult {
   projectId: string
   migrated: boolean
   skippedReason?: string
@@ -67,16 +69,12 @@ export interface MigrationResult {
   journalPath?: string
 }
 
-export interface MigrationIO {
-  /** Workspace assemble seam (defaults to the real offline assemble). */
-  assemble?: (project: MigrationProject, providers: string[]) => Promise<void>
-  /** Detected providers to assemble for (defaults to every registered adapter id). */
-  providers?: string[]
+interface MigrationIO {
   /** Mcp key removal seam (defaults to PluginManager.removeMcpServers). */
   removeMcpKeys?: (repoPath: string, keys: string[]) => Promise<void>
 }
 
-/** True when the project still runs from a repo-resident core install. */
+/** True when the project still keeps its data inside the repository an older Specrails installed into. */
 export function isLegacyProject(project: MigrationProject): boolean {
   if (!fs.existsSync(path.join(project.path, '.specrails', 'specrails-version'))) return false
   return !isWorkspacePopulated(workspacePathFor(project.slug))
@@ -84,108 +82,6 @@ export function isLegacyProject(project: MigrationProject): boolean {
 
 export function journalPathFor(slug: string): string {
   return path.join(resolveHome(), 'projects', slug, 'migration-log.json')
-}
-
-// ─── Manifest ────────────────────────────────────────────────────────────────
-
-/** Legacy command namespaces older cores installed (deprecated `sr` included). */
-const HISTORICAL_COMMAND_DIRS = ['sr', 'specrails', 'opsx']
-
-function isFrameworkOwnedName(name: string): boolean {
-  // Framework naming conventions ONLY — `custom-*`, `openspec-*` and any other
-  // user/third-party name can never match.
-  return name.startsWith('sr-') || name.startsWith('specrails-')
-}
-
-function listFrameworkRelPaths(providerDir: string, home: string): string[] {
-  // Exact relative paths (under the provider dir) from the CURRENT framework
-  // version — covers files the historical patterns don't (e.g. rules).
-  const root = path.join(home, 'framework', 'current', providerDir)
-  const out: string[] = []
-  const walk = (dir: string, rel: string) => {
-    let entries: fs.Dirent[]
-    try {
-      entries = fs.readdirSync(dir, { withFileTypes: true })
-    } catch {
-      return
-    }
-    for (const e of entries) {
-      const childRel = rel ? `${rel}/${e.name}` : e.name
-      if (e.isDirectory()) walk(path.join(dir, e.name), childRel)
-      else out.push(childRel)
-    }
-  }
-  walk(root, '')
-  return out
-}
-
-/**
- * The repo paths (absolute) migration is allowed to delete. Exact framework
- * listing ∪ narrow historical patterns. Only existing paths are returned.
- */
-export function buildCleanupManifest(repoPath: string, home = resolveHome()): Array<{ path: string; reason: string }> {
-  const out: Array<{ path: string; reason: string }> = []
-  const seen = new Set<string>()
-  const add = (abs: string, reason: string) => {
-    if (seen.has(abs)) return
-    if (!fs.existsSync(abs)) return
-    if (isProtectedPath(repoPath, abs)) return
-    seen.add(abs)
-    out.push({ path: abs, reason })
-  }
-
-  for (const adapter of listAdapters()) {
-    const pd = path.join(repoPath, adapter.projectDirName)
-    if (!fs.existsSync(pd)) continue
-
-    // Historical pattern: framework agents.
-    const agentsDir = path.join(pd, 'agents')
-    try {
-      for (const f of fs.readdirSync(agentsDir)) {
-        if (isFrameworkOwnedName(f) && f.endsWith('.md')) {
-          add(path.join(agentsDir, f), 'framework agent (sr-*)')
-        }
-      }
-    } catch { /* no agents dir */ }
-
-    // Historical pattern: framework command namespaces (whole dirs).
-    for (const ns of HISTORICAL_COMMAND_DIRS) {
-      add(path.join(pd, 'commands', ns), `framework command namespace (${ns})`)
-    }
-
-    // Historical pattern: framework skills (per-child, never openspec-*/custom-*).
-    const skillsDir = path.join(pd, 'skills')
-    try {
-      for (const child of fs.readdirSync(skillsDir)) {
-        if (isFrameworkOwnedName(child)) {
-          add(path.join(skillsDir, child), 'framework skill (sr-*/specrails-*)')
-        }
-      }
-    } catch { /* no skills dir */ }
-
-    // Exact current-framework listing (covers rules and anything pattern-less).
-    for (const rel of listFrameworkRelPaths(adapter.projectDirName, home)) {
-      add(path.join(pd, rel), 'exact framework listing match')
-    }
-  }
-
-  return out
-}
-
-/** Hard exclusions — checked even though the manifest never generates them. */
-export function isProtectedPath(repoPath: string, abs: string): boolean {
-  const rel = path.relative(repoPath, abs)
-  if (rel.startsWith('..')) return true // outside the repo — never
-  const parts = rel.split(path.sep)
-  if (parts[0] === 'openspec') return true
-  if (parts.includes('worktrees')) return true
-  const base = path.basename(abs)
-  if (base.startsWith('custom-')) return true
-  if (base.startsWith('openspec')) return true
-  if (['CLAUDE.md', 'AGENTS.md', 'GEMINI.md'].includes(base)) return true
-  if (base === 'settings.json' || base === 'settings.local.json') return true
-  if (base === '.mcp.json') return true // handled surgically, never deleted
-  return false
 }
 
 // ─── State move ──────────────────────────────────────────────────────────────
@@ -220,8 +116,7 @@ function planStateMoves(repoPath: string, workspace: string): Array<{ src: strin
 
 function moveOverwriting(src: string, dest: string): void {
   fs.mkdirSync(path.dirname(dest), { recursive: true })
-  // Repo state is the REAL user data — it wins over freshly-seeded workspace
-  // defaults (e.g. the seeded default profile).
+  // Repo state is the REAL user data: it wins over anything already in the workspace.
   fs.rmSync(dest, { recursive: true, force: true })
   try {
     fs.renameSync(src, dest)
@@ -259,7 +154,7 @@ export async function migrateProject(project: MigrationProject, io?: MigrationIO
 
   // Resume path: a prior crash left unexecuted entries — re-attempt those only.
   const prior = readJournal(journalPath)
-  const resuming = prior !== null && !prior.finishedAt && prior.entries.some((e) => !e.executed)
+  const resuming = prior !== null && !prior.finishedAt && prior.entries.some((e) => !e.executed && !e.skipped)
 
   if (!resuming && !isLegacyProject(project)) {
     return { projectId: project.id, migrated: false, skippedReason: 'not-legacy' }
@@ -267,32 +162,7 @@ export async function migrateProject(project: MigrationProject, io?: MigrationIO
 
   const workspace = workspacePathFor(project.slug)
 
-  // 1. Ensure the relocated workspace exists (idempotent, continue-on-error —
-  //    the state move below is what flips the activation gate).
-  if (!isWorkspacePopulated(workspace)) {
-    const providers = io?.providers ?? listAdapters().map((a) => a.id)
-    const assemble = io?.assemble
-      ?? (async (p: MigrationProject, provs: string[]) => {
-        await assembleProjectOffline({
-          projectPath: p.path,
-          slug: p.slug,
-          desktopProjectId: p.id,
-          providers: provs,
-          continueOnError: true,
-        })
-      })
-    try {
-      await assemble(project, providers)
-    } catch (err) {
-      return {
-        projectId: project.id,
-        migrated: false,
-        error: `workspace assemble failed: ${err instanceof Error ? err.message : String(err)}`,
-      }
-    }
-  }
-
-  // 2+3. Plan (write-ahead) then execute.
+  // 1. Plan, write-ahead.
   const journal: MigrationJournal = resuming
     ? (prior as MigrationJournal)
     : {
@@ -307,17 +177,6 @@ export async function migrateProject(project: MigrationProject, io?: MigrationIO
     for (const m of planStateMoves(project.path, workspace)) {
       journal.entries.push({ action: 'move', src: m.src, dest: m.dest, reason: m.reason, executed: false })
     }
-    for (const d of buildCleanupManifest(project.path)) {
-      journal.entries.push({ action: 'delete', src: d.path, reason: d.reason, executed: false })
-    }
-    // The now-empty app-owned `.specrails/` residue (version marker etc.) —
-    // fully ours by the reserved-paths contract.
-    journal.entries.push({
-      action: 'delete',
-      src: path.join(project.path, '.specrails'),
-      reason: 'app-owned .specrails residue',
-      executed: false,
-    })
     // Surgical .mcp.json cleanup: only bundled-plugin-owned keys.
     const ownedKeys = BUNDLED_PLUGINS.flatMap((p) => p.manifest.owns.mcpServers ?? [])
     if (ownedKeys.length > 0 && fs.existsSync(path.join(project.path, '.mcp.json'))) {
@@ -328,7 +187,22 @@ export async function migrateProject(project: MigrationProject, io?: MigrationIO
         executed: false,
       })
     }
-    writeJournal(journalPath, journal) // write-ahead: plan on disk BEFORE deleting
+    writeJournal(journalPath, journal) // the plan is on disk BEFORE anything moves
+  }
+
+  // 2. The workspace becomes the place this project's data lives. From here the
+  //    project reads its workspace, so the moves below must complete (a crash
+  //    resumes them from the journal).
+  try {
+    ensureWorkspace(project.slug, project.path)
+    if (!isWorkspacePopulated(workspace) && !markWorkspace(workspace)) throw new Error('the workspace marker could not be written')
+  } catch (err) {
+    return {
+      projectId: project.id,
+      migrated: false,
+      error: `workspace could not be prepared: ${err instanceof Error ? err.message : String(err)}`,
+      journalPath,
+    }
   }
 
   const removeMcpKeys = io?.removeMcpKeys
@@ -336,14 +210,18 @@ export async function migrateProject(project: MigrationProject, io?: MigrationIO
       await PluginManager.removeMcpServers(repoPath, keys, 'claude')
     })
 
+  // 3 + 4. Execute.
   for (const entry of journal.entries) {
-    if (entry.executed) continue
+    if (entry.executed || entry.skipped) continue
     try {
+      if (entry.action === 'delete') {
+        // Planned by an older version: what it installed in the repository stays there.
+        entry.skipped = 'files in the repository are left in place'
+        writeJournal(journalPath, journal)
+        continue
+      }
       if (entry.action === 'move' && entry.dest) {
         if (fs.existsSync(entry.src)) moveOverwriting(entry.src, entry.dest)
-      } else if (entry.action === 'delete') {
-        if (isProtectedPath(project.path, entry.src)) throw new Error(`protected path: ${entry.src}`)
-        fs.rmSync(entry.src, { recursive: true, force: true })
       } else if (entry.action === 'mcp-key-remove') {
         const ownedKeys = BUNDLED_PLUGINS.flatMap((p) => p.manifest.owns.mcpServers ?? [])
         await removeMcpKeys(project.path, ownedKeys)
@@ -351,8 +229,8 @@ export async function migrateProject(project: MigrationProject, io?: MigrationIO
       entry.executed = true
       writeJournal(journalPath, journal)
     } catch (err) {
-      // Fail-open: abort the remaining cleanup for this project. State already
-      // moved keeps working (the activation gate prefers the workspace).
+      // Fail-open: stop here for this project. State already moved keeps working
+      // (the project reads its workspace), and the next start resumes the rest.
       entry.error = err instanceof Error ? err.message : String(err)
       writeJournal(journalPath, journal)
       return {

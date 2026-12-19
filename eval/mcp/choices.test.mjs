@@ -37,7 +37,7 @@ test('picks by number: the option they want, yes/no for a preview, else the reco
 })
 
 test('replies with a number when the agent shows a menu, with words only where the scenario needs them', () => {
-  const preview = { tool: 'specrails_deliveries', args: { action: 'decide', decision: 'merge_local' }, code: 'confirmation_required', ok: false }
+  const preview = { tool: 'specrails_specs', args: { action: 'purge' }, code: 'confirmation_required', ok: false }
   assert.equal(nextReply({ confirm: 'Sí, adelante.' }, { calls: [preview], lastText: '¿Confirmas?\n1. Sí, integrar\n2. No\n3. Otra cosa — escríbela', used: 0 }), '1')
   assert.equal(nextReply({ confirm: 'Yes.', pick: /codex/i }, { calls: [], lastText: 'Pick one:\n1. Try again now\n2. Continue on codex\n3. Something else — write it', used: 0 }), '2')
   // Their own words once, when no option is what they want; then numbers again.
@@ -45,7 +45,7 @@ test('replies with a number when the agent shows a menu, with words only where t
   assert.equal(nextReply({ freeText: 'A CLI todo list.' }, { lastText: ask, used: 0, wrote: 0 }), 'A CLI todo list.')
   assert.equal(nextReply({ freeText: 'A CLI todo list.' }, { lastText: ask, used: 1, wrote: 1 }), '1')
   // No menu: the old chat words (the keyboard bar then counts it as free text).
-  assert.equal(nextReply({ confirm: 'Yes.' }, { calls: [preview], lastText: 'Shall I merge it?', used: 0 }), 'Yes.')
+  assert.equal(nextReply({ confirm: 'Yes.' }, { calls: [preview], lastText: 'Shall I purge it?', used: 0 }), 'Yes.')
   assert.equal(isKeyboardReply('2'), true)
   assert.equal(isKeyboardReply(' 3. '), true)
   assert.equal(isKeyboardReply('Yes, go ahead'), false)
@@ -76,15 +76,15 @@ const record = (calls) => {
   })
   return out
 }
-const CHOICE = { mode: 'form', message: 'Pick', requestedSchema: { properties: { choice: { type: 'string', enum: ['decide.merge_local'] }, other: { type: 'string' } } } }
+const CHOICE = { mode: 'form', message: 'Pick', requestedSchema: { properties: { choice: { type: 'string', enum: ['build.alone'] }, other: { type: 'string' } } } }
 const CONFIRM = { mode: 'form', message: 'Go ahead?', requestedSchema: { properties: { confirm: { type: 'boolean' } } } }
 
 test('counts decision points and keyboard inputs from the forms and the chat', () => {
   const { calls } = pairCalls(record([
-    { name: 'specrails_deliveries', args: { action: 'decide', ref: 'delivery:p/1' }, envelope: { v: 2, ok: false, chosen: 'decide.merge_local', summary: '', error: { code: 'confirmation_required' } }, forms: [[CHOICE, { action: 'accept', content: { choice: 'decide.merge_local' } }], [CONFIRM, { action: 'cancel' }]] },
-    { name: 'specrails_runs', args: { action: 'answer', ref: 'run:p/1' }, envelope: { v: 2, ok: true, summary: '', data: { question: 'Which?', choices: [{ id: 'a' }] } } },
+    { name: 'specrails_inbox', args: { action: 'act', ref: 'inbox:p:stopped:1' }, envelope: { v: 2, ok: false, chosen: 'build.alone', summary: '', error: { code: 'confirmation_required' } }, forms: [[CHOICE, { action: 'accept', content: { choice: 'build.alone' } }], [CONFIRM, { action: 'cancel' }]] },
+    { name: 'specrails_missions', args: { action: 'card_decide', ref: 'mission:m1', cardId: 'c1' }, envelope: { v: 2, ok: true, summary: '', data: { question: 'Which?', choices: [{ id: 'a' }] } } },
   ]))
-  assert.deepEqual(effectiveArgs(calls[0]), { action: 'decide', ref: 'delivery:p/1', decision: 'merge_local' })
+  assert.deepEqual(effectiveArgs(calls[0]), { action: 'act', ref: 'inbox:p:stopped:1', offerId: 'build.alone' })
   const live = decisionMetrics(calls, { asked: [{ menu: true }, { menu: false }], replies: ['1', 'Yes please'] })
   assert.deepEqual({ ...live, inputs: live.inputs }, { points: 4, asChoices: 3, forms: { choice: 1, confirm: 1 }, menusReturned: 1, inputs: ['number', 'text', 'option'], freeText: 1, keyboardOnly: true })
   const typed = decisionMetrics(calls, { replies: ['Yes', 'Do it'] })
@@ -95,10 +95,10 @@ test('counts decision points and keyboard inputs from the forms and the chat', (
 })
 
 test('reports the two choice bars', () => {
-  const row = (id, status, decisions) => ({ id, status, mode: 'v2', clientName: 'claude', metrics: { calls: 1, invalidArgs: 0, tokens: {}, latency: {}, polling: {}, confirmations: { unconfirmed: [] }, decisions } })
+  const row = (id, status, decisions) => ({ id, status, clientName: 'claude', metrics: { calls: 1, invalidArgs: 0, tokens: {}, latency: {}, polling: {}, confirmations: { unconfirmed: [] }, decisions } })
   const bars = passBars([
-    row('S5', 'pass', { points: 2, asChoices: 2, inputs: ['number', 'number'], keyboardOnly: true }),
-    row('S6', 'pass', { points: 1, asChoices: 0, inputs: ['text', 'text'], keyboardOnly: false }),
+    row('S23', 'pass', { points: 2, asChoices: 2, inputs: ['number', 'number'], keyboardOnly: true }),
+    row('S22', 'pass', { points: 1, asChoices: 0, inputs: ['text', 'text'], keyboardOnly: false }),
     row('S8', 'pass', { points: 0, asChoices: 0, inputs: [], keyboardOnly: false }),
   ], { client: 'claude' })
   const byId = Object.fromEntries(bars.map(b => [b.id, b]))

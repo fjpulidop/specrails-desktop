@@ -16,7 +16,7 @@
 
 const FILE_BOUNDARY = '\ndiff --git '
 
-export interface DiffBudgetResult {
+interface DiffBudgetResult {
   text: string
   /** Files whose section was shortened (but kept at least partly). */
   truncatedFiles: number

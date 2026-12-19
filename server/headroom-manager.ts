@@ -24,7 +24,7 @@ import {
 import { treeKillSafe, windowsSpawnEnv } from './util/win-spawn'
 import { logRejection } from './util/log-rejection'
 
-export type HeadroomPhase =
+type HeadroomPhase =
   | 'idle'
   | 'installing'
   | 'installed'
@@ -32,7 +32,7 @@ export type HeadroomPhase =
   | 'active'
   | 'failed'
 
-export type HeadroomErrorCode =
+type HeadroomErrorCode =
   | 'uv_missing_or_corrupt'
   | 'network_unavailable'
   | 'package_resolution_failed'
@@ -49,7 +49,7 @@ export type HeadroomErrorCode =
   | 'uninstall_failed'
   | 'unknown'
 
-export interface HeadroomIssue {
+interface HeadroomIssue {
   code: HeadroomErrorCode
   title: string
   guidance: string
@@ -57,9 +57,9 @@ export interface HeadroomIssue {
   command?: string
 }
 
-export type HeadroomInstallSource = 'managed' | 'system'
+type HeadroomInstallSource = 'managed' | 'system'
 
-export interface HeadroomProviderMetric {
+interface HeadroomProviderMetric {
   provider: HeadroomProvider
   label: string
   active: boolean
@@ -75,7 +75,7 @@ export interface HeadroomProviderMetric {
   outputSavingsAllocated: boolean
 }
 
-export interface HeadroomMetricsState {
+interface HeadroomMetricsState {
   updatedAt: string | null
   proxyStatsAvailable: boolean
   durableSavingsAvailable: boolean
@@ -89,7 +89,7 @@ export interface HeadroomMetricsState {
   lastIssue: HeadroomIssue | null
 }
 
-export interface HeadroomLearningState {
+interface HeadroomLearningState {
   enabled: boolean
   baselineReady: boolean
   baselineSamples: number
@@ -97,7 +97,7 @@ export interface HeadroomLearningState {
   lastIssue: HeadroomIssue | null
 }
 
-export interface HeadroomState {
+interface HeadroomState {
   installed: boolean
   installSource: HeadroomInstallSource | null
   version: string | null
@@ -116,7 +116,7 @@ export interface HeadroomState {
   updatedAt: string | null
 }
 
-export interface HeadroomActionResult {
+interface HeadroomActionResult {
   ok: boolean
   state: HeadroomState
   issue?: HeadroomIssue
@@ -147,7 +147,7 @@ interface WindowsOwnershipPayload {
   processes?: unknown
 }
 
-export interface WindowsOwnershipSnapshot {
+interface WindowsOwnershipSnapshot {
   listeningPids: Set<number>
   parentByPid: Map<number, number>
 }

@@ -2,16 +2,16 @@ import fs from 'fs'
 import path from 'path'
 import { WORKTREE_ENV_NAME_RE } from './db'
 
-export type EnvDiscoveryConfidence = 'high' | 'medium'
+type EnvDiscoveryConfidence = 'high' | 'medium'
 
-export interface EnvDiscoveryCandidate {
+interface EnvDiscoveryCandidate {
   name: string
   confidence: EnvDiscoveryConfidence
   reasons: string[]
   files: string[]
 }
 
-export interface EnvDiscoveryResult {
+interface EnvDiscoveryResult {
   candidates: EnvDiscoveryCandidate[]
   scannedFiles: string[]
   skipped: string[]

@@ -78,10 +78,15 @@ describe('event-loop stall probe', () => {
     const base = performance.now()
     p.noteOperation('GET /api/projects', 120, base + 500)
     p.tick(base + 1000 + 2000)
+    // The probe starts on the real clock a moment before `base` is read, so the stall is 2000 ms plus that moment.
     const [stall] = p.snapshot().recent
-    expect(stall).toMatchObject({ durationMs: 2000, operation: null })
+    expect(stall).toMatchObject({ operation: null })
+    expect(stall.durationMs).toBeGreaterThanOrEqual(2000)
+    expect(stall.durationMs).toBeLessThan(2100)
     expect(stall).not.toHaveProperty('attributedMs')
-    expect(p.snapshot().lastHour).toMatchObject({ stalls: 1, stalledMs: 2000, unattributedMs: 2000 })
+    const lastHour = p.snapshot().lastHour
+    expect(lastHour).toMatchObject({ stalls: 1 })
+    expect(lastHour?.unattributedMs).toBe(lastHour?.stalledMs)
   })
 
   it('names the work that explains the stall, the longest one in its window', () => {
@@ -91,8 +96,13 @@ describe('event-loop stall probe', () => {
     p.noteOperation('GET /api/projects', 300, base + 600)
     p.noteOperation('agent session replay', 1500, base + 2400)
     p.tick(base + 1000 + 1600)
-    expect(p.snapshot().recent[0]).toMatchObject({ durationMs: 1600, operation: 'agent session replay', attributedMs: 1500 })
-    expect(p.snapshot().lastHour?.unattributedMs).toBe(100)
+    // As above, the stall is 1600 ms plus the moment between `start()` and reading `base`.
+    const [stall] = p.snapshot().recent
+    expect(stall).toMatchObject({ operation: 'agent session replay', attributedMs: 1500 })
+    expect(stall.durationMs).toBeGreaterThanOrEqual(1600)
+    expect(stall.durationMs).toBeLessThan(1700)
+    expect(p.snapshot().lastHour?.unattributedMs).toBeGreaterThanOrEqual(100)
+    expect(p.snapshot().lastHour?.unattributedMs).toBeLessThan(200)
   })
 
   it('reports the last hour: lag percentiles, stalled time and the work that held the loop longest', () => {

@@ -1,7 +1,6 @@
 /**
  * Public entry for the desktop-demo scripted tour.
- *
- * openspec: desktop-demo-scripted-tour
+
  */
 
 export { TourCursor } from './TourCursor'

@@ -11,16 +11,11 @@ keeps the machine awake.
 
 | Holder key | When |
 | --- | --- |
-| `work:run:<project>/<id>` | a loop run is executing |
-| `work:job:<project>/<id>` | a rail job is executing |
-| `work:mission:<conversation>` | a mission has work in flight: a turn (an Intent builds inside one), a turn the agent started on its own, or sub-agents still running in its Core session |
-| `work:resume:mission/<conversation>` | an autonomous mission with plan steps left may continue on its own after a limit, within its background window since its last activity and its daily cap ([mission autonomy](../missions/runtime/mission-autonomy.ts)). Not on battery, like a scheduled resume |
-| `work:resume:<project>/<id>` | a resume is scheduled: a usage-limit reset with automatic resume on, or a daily-budget hold that resumes when the day resets. Not on battery (macOS reports it): a wait of hours would drain it, and the resume fires when the machine is next awake |
-| `resume:<project>/<id>` | startup is continuing a run the restart interrupted |
+| `work:mission:<conversation>` | a mission has work in flight: a turn, a turn the agent started on its own, or sub-agents still running in its Core session (a Spec built alone on a rail is a mission too) |
 | `always` | the setting is `always` |
 
-The `work:` holders are read every 5 s from the loaded projects
-([power-wiring.ts](../../power-wiring.ts)); a failed read keeps the last holders.
+The `work:` holders are read every 5 s from the missions' host
+(`readPowerHolders` in [power-wiring.ts](../../power-wiring.ts)); a failed read keeps the last holders.
 The assertion is released when the last holder goes.
 
 ## Mechanism per platform
@@ -35,25 +30,23 @@ The assertion is released when the last holder goes.
 A child that dies while still wanted is started again after 2 s, at most 3
 times in a row (a child that lived a minute resets the count); after that the
 state is `failed` until nothing asks any more. Nothing here ever throws into
-the work that asked: failing to keep the machine awake never fails a run.
+the work that asked: failing to keep the machine awake never fails the work.
 
 ## What it cannot do
 
 Closing a laptop lid sleeps the machine whatever is held (on battery always; on
 mains unless an external display is attached). Core's limits count awake time,
-so a run is not failed by the sleep: it waits and continues on wake. The status
+so the sleep does not fail the work: it waits and continues on wake. The status
 says so in `note` whenever the machine is on battery (macOS), the setting is
-off, or there is no mechanism; startup writes that note into the log of a run
-it continues after a restart.
+off, or there is no mechanism.
 
 ## Settings and API
 
 | Surface | What |
 | --- | --- |
-| `GET/PUT /api/settings` `keepAwake` | `runs` (default), `always`, `off`; applied at once |
-| `GET/PUT /api/settings` `resumeRunsAfterRestart` | default `true`; see [loop-restart-resume.ts](../loops/runtime/loop-restart-resume.ts) |
+| `GET/PUT /api/settings` `keepAwake` | `runs` (default: while work is active), `always`, `off`; applied at once |
 | `GET /api/power` | `{ mode, platform, state, guarantee, holders, powerSource, reason, note, since }` |
-| MCP v2 | `specrails_settings(get \| set, section: app)`: both keys, and the live state under `power` |
+| MCP v2 | `specrails_settings(get \| set, section: app)`: `keepAwake`, and the live state under `power` |
 
 ## Where to change behavior
 

@@ -62,7 +62,7 @@ export interface ResizeHandleProps {
   onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void
 }
 
-export interface UseMovableResizableModalResult {
+interface UseMovableResizableModalResult {
   /** Callback ref — attach to the panel element. */
   panelRef: React.RefCallback<HTMLDivElement>
   /** Empty until the user first moves/resizes; then fixed inline geometry. */
@@ -413,4 +413,3 @@ export function useMovableResizableModal(
 }
 
 /** Expose for tests / consumers that need to read the suppression flag. */
-export { KEY_STEP, KEY_STEP_LARGE }

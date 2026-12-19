@@ -67,12 +67,11 @@ describe('a new project', () => {
   })
 
   it('is what "New project" opens in Add project, and goes back to the choice', async () => {
-    const onProjectCreated = vi.fn(), onClose = vi.fn(), onOpenBuilder = vi.fn()
-    render(<AddProjectDialog open onClose={onClose} onOpenBuilder={onOpenBuilder} onProjectCreated={onProjectCreated} />)
+    const onProjectCreated = vi.fn(), onClose = vi.fn()
+    render(<AddProjectDialog open onClose={onClose} onProjectCreated={onProjectCreated} />)
     expect(screen.getByTestId('chooser-new')).toHaveTextContent('Start an empty repository and tell the agent what you want to build.')
     fireEvent.click(screen.getByTestId('chooser-new'))
     expect(await screen.findByTestId('new-project-dialog')).toHaveTextContent('Specrails creates an empty Git repository')
-    expect(onOpenBuilder).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
     expect(await screen.findByTestId('chooser-existing')).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('chooser-new'))

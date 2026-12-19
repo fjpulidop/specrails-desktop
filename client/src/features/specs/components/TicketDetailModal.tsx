@@ -5,8 +5,7 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { formatDistanceToNow } from 'date-fns'
 import { useTranslation } from 'react-i18next'
-import { X, Pencil, Trash2, Save, Plus, XCircle, ArrowRight, Columns2, ExternalLink, MoreHorizontal, Split, Download, FileText, FileCode, ClipboardCopy } from 'lucide-react'
-import { useInRouterContext, useLocation, useNavigate } from 'react-router-dom'
+import { X, Pencil, Trash2, Save, Plus, XCircle, ArrowRight, Columns2, ExternalLink, MoreHorizontal } from 'lucide-react'
 import { openExternalUrl } from '../../../lib/tauri-shell'
 import { toast } from 'sonner'
 import { getDateFnsLocale } from '../../../lib/i18n'
@@ -17,14 +16,8 @@ import { DIALOG_SCRIM_CLASS, DialogLayerProvider } from '../../../components/ui/
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
 import { DIALOG_LAYER_CLASS } from '../../../lib/layers'
 import { cn } from '../../../lib/utils'
-import { AttachmentsSection } from '../../chat/components/AttachmentsSection'
+import { AttachmentsSection } from './AttachmentsSection'
 import { TicketFilesTouched } from '../../code/components/code-explorer/TicketFilesTouched'
-import { SpecTimeline } from './SpecTimeline'
-import { copyPrDescription, exportHandoff } from '../lib/spec-handoff-actions'
-import type { TimelineTarget } from '../lib/spec-timeline'
-import { useUiMode } from '../../../context/UiModeContext'
-import { PLACE_PUSH_STATE } from '../../../lib/places'
-import { useRegisterPaletteSurface } from '../../../lib/palette-bridge'
 import { SpecStateBadge } from './SpecStateBadge'
 import { SpecPanel } from './spec-panel/SpecPanel'
 import { useSpecSummaries } from '../hooks/useSpecSummaries'
@@ -37,12 +30,9 @@ import { JiraSpecDetailsPanel } from '../../integrations/components/jira/JiraSpe
 import { useWebViewModal } from '../../browser/context/WebViewModalContext'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { RepositoryScopeSelector } from '../../projects/components/RepositoryScopeSelector'
-import { RegressionOfPicker, isBugTicket } from './RegressionOfPicker'
 import type { SpecIntent } from '../lib/spec-intent'
-import { SmashActions } from './specs-smash/SmashActions'
-import { EpicBreadcrumb } from './specs-smash/EpicChildrenSection'
-import { EpicFamilySidebar } from './specs-smash/EpicFamilySidebar'
-import { isSmashCapable } from '../../providers/lib/provider-capabilities'
+import { EpicBreadcrumb } from './EpicBreadcrumb'
+import { EpicFamilySidebar } from './EpicFamilySidebar'
 import type { Attachment, LocalTicket, TicketPriority } from '../../../types'
 import { MODAL_FLOAT_VIEWPORT_MIN } from '../../../lib/viewport'
 import { useMovableResizableModal } from '../../../hooks/useMovableResizableModal'
@@ -74,6 +64,17 @@ const SOURCE_LABEL_KEYS: Record<string, string> = {
   'propose-spec': 'source.proposeSpec',
   'get-backlog-specs': 'source.getBacklogSpecs',
   'free-prompt': 'source.freePrompt',
+  mcp: 'source.mcp',
+  jira: 'source.jira',
+}
+
+/** Where a Spec came from, in words; null when there is nothing worth saying. Never a raw stored value. */
+function sourceLabelKey(ticket: LocalTicket): string | null {
+  const source = ticket.source
+  if (!source) return null
+  if (SOURCE_LABEL_KEYS[source]) return SOURCE_LABEL_KEYS[source]
+  // `hub` is the stored value of anything made in Specrails itself: say so only when a mission made it.
+  return source === 'hub' && ticket.origin_conversation_id ? 'source.mission' : null
 }
 
 // ─── Props ──────────────────────────────────────────────────────────────────
@@ -86,7 +87,7 @@ interface TicketDetailModalProps {
   onClose: () => void
   /** Navigation hook: open a different ticket inside the same modal stack. */
   onOpenTicket?: (ticketId: number) => void
-  onSave: (ticketId: number, fields: Partial<Pick<LocalTicket, 'title' | 'description' | 'status' | 'priority' | 'labels' | 'repositoryIds' | 'nonGoals'>> & { intent?: SpecIntent | null; metadata?: { regressionOf?: string | null } }) => Promise<boolean>
+  onSave: (ticketId: number, fields: Partial<Pick<LocalTicket, 'title' | 'description' | 'status' | 'priority' | 'labels' | 'repositoryIds' | 'nonGoals'>> & { intent?: SpecIntent | null }) => Promise<boolean>
   onDelete: (ticketId: number) => Promise<boolean>
   /**
    * When true the modal renders as a panel without the centered backdrop
@@ -110,37 +111,11 @@ export function TicketDetailModal({
 }: TicketDetailModalProps) {
   const { t } = useTranslation('tickets')
   const { t: tj } = useTranslation('jira')
-  const { t: tAct } = useTranslation('activity')
-  const { activeProjectId, projects } = useDesktop()
+  const { activeProjectId } = useDesktop()
   // A card from before Specs had criteria has no record until its Intent is first changed.
   const hasSpecRecord = useSpecSummaries(activeProjectId).has(ticket.id)
   const { enterSplit, state: splitState } = useTicketDetailModal()
   const inSplit = splitState.originSide !== null
-  // ⌘K: "Export hand-off for #N" / "Copy PR description for #N" run the very handlers the Export menu calls.
-  const { t: tTimeline } = useTranslation('tickets')
-  useRegisterPaletteSurface('handoff', {
-    ticketId: () => ticket.id,
-    exportHandoff: (id) => { void exportHandoff(id, 'md', tTimeline) },
-    copyPrDescription: (id) => { void copyPrDescription(id, tTimeline) },
-  })
-  // Feature flag for SMASH. Server gates with `SPECRAILS_SMASH=0` returning
-  // 409 from endpoints; the UI optimistically shows the affordance and lets
-  // the server reject if disabled.
-  //
-  // SMASH's pipeline depends on Claude-specific structured actions and
-  // multi-agent fan-out. Hide the affordance for every provider that cannot
-  // honour that contract (including Kimi), with an unknown provider failing
-  // closed while project context is loading.
-  const activeProvider = projects.find((p) => p.id === activeProjectId)?.provider
-  const smashFlagOn = isSmashCapable(activeProvider)
-  const [tab, setTab] = useState<'details' | 'timeline'>('details')
-  useEffect(() => { setTab('details') }, [ticket.id])
-  const [smashAvailable, setSmashAvailable] = useState(false)
-  const [smashOpenRequest, setSmashOpenRequest] = useState(0)
-  const childrenList = useMemo(
-    () => (allTickets ?? []).filter((t) => t.parent_epic_id === ticket.id),
-    [allTickets, ticket.id],
-  )
   const epicParent = useMemo(() => {
     if (ticket.parent_epic_id == null) return null
     return (allTickets ?? []).find((t) => t.id === ticket.parent_epic_id) ?? null
@@ -156,7 +131,6 @@ export function TicketDetailModal({
   const [priority, setPriority] = useState<TicketPriority>(ticket.priority ?? 'medium')
   const [labels, setLabels] = useState<string[]>([...(ticket.labels ?? [])])
   const [repositoryIds, setRepositoryIds] = useState(ticket.repositoryIds)
-  const [regressionOf, setRegressionOf] = useState<string | null>(ticket.metadata?.regressionOf ?? null)
 
   // Edit mode toggles
   const [editingDescription, setEditingDescription] = useState(false)
@@ -215,10 +189,9 @@ export function TicketDetailModal({
       description !== ticket.description ||
       priority !== ticket.priority ||
       JSON.stringify(labels) !== JSON.stringify(ticket.labels) ||
-      JSON.stringify(repositoryIds) !== JSON.stringify(ticket.repositoryIds) ||
-      regressionOf !== (ticket.metadata?.regressionOf ?? null)
+      JSON.stringify(repositoryIds) !== JSON.stringify(ticket.repositoryIds)
     )
-  }, [description, priority, labels, repositoryIds, regressionOf, ticket])
+  }, [description, priority, labels, repositoryIds, ticket])
 
   useEffect(() => {
     if (editingDescription) {
@@ -234,15 +207,14 @@ export function TicketDetailModal({
     if (showLabelInput) labelInputRef.current?.focus()
   }, [showLabelInput])
 
-  // Escape (Radix): close the spec unless an inline editor or the Move-to-rail
-  // popover owns it. Nested dialogs (confirms, SMASH, Selects) are their own
-  // Radix layers, so Escape only ever closes the top one.
+  // Escape (Radix): close the spec unless an inline editor owns it. Nested
+  // dialogs (confirms, Selects) are their own Radix layers, so Escape only
+  // ever closes the top one.
   const handleEscapeKeyDown = useCallback((e: KeyboardEvent) => {
     const target = e.target instanceof HTMLElement ? e.target : null
     if (
       editingDescription
       || target?.closest('input, textarea, select, [contenteditable="true"]')
-      || document.querySelector('[data-testid="move-to-rail-popover"]')
     ) {
       e.preventDefault()
     }
@@ -270,12 +242,11 @@ export function TicketDetailModal({
   }, [])
 
   const handleSave = useCallback(async () => {
-    const changes: Partial<Pick<LocalTicket, 'title' | 'description' | 'priority' | 'labels' | 'repositoryIds' | 'nonGoals'>> & { intent?: SpecIntent | null; metadata?: { regressionOf: string | null } } = {}
+    const changes: Partial<Pick<LocalTicket, 'title' | 'description' | 'priority' | 'labels' | 'repositoryIds' | 'nonGoals'>> & { intent?: SpecIntent | null } = {}
     if (description !== ticket.description) changes.description = description
     if (priority !== ticket.priority) changes.priority = priority
     if (JSON.stringify(labels) !== JSON.stringify(ticket.labels)) changes.labels = labels
     if (JSON.stringify(repositoryIds) !== JSON.stringify(ticket.repositoryIds)) changes.repositoryIds = repositoryIds
-    if (regressionOf !== (ticket.metadata?.regressionOf ?? null)) changes.metadata = { regressionOf }
 
     if (Object.keys(changes).length === 0) {
       onClose()
@@ -292,7 +263,7 @@ export function TicketDetailModal({
     } else {
       notifyError(t('detailModal.toast.updateFailed'))
     }
-  }, [description, priority, labels, repositoryIds, regressionOf, ticket, onSave, onClose, t])
+  }, [description, priority, labels, repositoryIds, ticket, onSave, onClose, t])
 
   const handleDelete = useCallback(async () => {
     if (deleting) return
@@ -442,7 +413,7 @@ export function TicketDetailModal({
   )
   const panelContent = (
     <>
-        {/* Épica breadcrumb (children only) */}
+        {/* Epic breadcrumb (children only) */}
         {epicParent && (
           <div className="px-5 pt-3">
             <EpicBreadcrumb
@@ -468,23 +439,7 @@ export function TicketDetailModal({
             </div>
           </div>
 
-          {/* A Done spec is finished work — SMASHing it into Sub-Specs makes no sense. */}
-          {activeProjectId && ticket.status !== 'done' && (
-            <div className="shrink-0">
-              <SmashActions
-                ticket={ticket}
-                projectId={activeProjectId}
-                provider={activeProvider}
-                featureFlagOn={smashFlagOn}
-                childrenCount={childrenList.length}
-                hideButton
-                openRequest={smashOpenRequest}
-                onAvailableChange={setSmashAvailable}
-              />
-            </div>
-          )}
-
-          {((activeProjectId && ticket.status !== 'done' && smashAvailable) || (canDrag && hasComparable)) && (
+          {canDrag && hasComparable && (
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label={t('detailModal.moreActions')}
@@ -495,16 +450,6 @@ export function TicketDetailModal({
                 <MoreHorizontal className="w-4 h-4" aria-hidden />
               </DropdownMenuTrigger>
               <DropdownMenuContent className={DIALOG_LAYER_CLASS.stacked}>
-                {activeProjectId && ticket.status !== 'done' && smashAvailable && (
-                  <DropdownMenuItem
-                    data-testid="ticket-modal-smash"
-                    onSelect={() => setSmashOpenRequest((n) => n + 1)}
-                  >
-                    <Split className="w-3.5 h-3.5" aria-hidden />
-                    {ticket.is_epic ? tAct('smash.reSmashButton') : tAct('smash.smashButton')}
-                  </DropdownMenuItem>
-                )}
-                {canDrag && hasComparable && (
                   <DropdownMenuItem
                     data-testid="ticket-modal-compare"
                     onSelect={handleCompareClick}
@@ -513,7 +458,6 @@ export function TicketDetailModal({
                     <Columns2 className="w-3.5 h-3.5" aria-hidden />
                     {t('detailModal.compare')}
                   </DropdownMenuItem>
-                )}
               </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -529,61 +473,8 @@ export function TicketDetailModal({
           </button>
         </div>
 
-        {/* Sections: a tab inside the modal is not a place (no history entry). */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/30 px-5" data-testid="ticket-modal-tabs">
-          <div role="tablist" aria-label={t('timeline.tabs.aria')} className="flex items-center gap-1">
-            {(['details', 'timeline'] as const).map((id) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                id={`ticket-tab-${id}`}
-                aria-selected={tab === id}
-                aria-controls={`ticket-panel-${id}`}
-                tabIndex={tab === id ? 0 : -1}
-                data-testid={`ticket-tab-${id}`}
-                onClick={() => setTab(id)}
-                onKeyDown={(e) => {
-                  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); setTab(id === 'details' ? 'timeline' : 'details') }
-                }}
-                className={cn(
-                  '-mb-px border-b-2 px-2.5 py-2 text-label transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  tab === id ? 'border-accent-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {t(`timeline.tabs.${id}`)}
-              </button>
-            ))}
-          </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              data-testid="ticket-export-menu"
-              className="my-1 inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-label text-muted-foreground transition-colors hover:bg-surface/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
-            >
-              <Download className="h-3.5 w-3.5" aria-hidden />
-              {t('timeline.export.menu')}
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className={DIALOG_LAYER_CLASS.stacked}>
-              <DropdownMenuItem data-testid="ticket-export-md" onSelect={() => { void exportHandoff(ticket.id, 'md', t) }}>
-                <FileText className="h-3.5 w-3.5" aria-hidden />{t('timeline.export.markdown')}
-              </DropdownMenuItem>
-              <DropdownMenuItem data-testid="ticket-export-html" onSelect={() => { void exportHandoff(ticket.id, 'html', t) }}>
-                <FileCode className="h-3.5 w-3.5" aria-hidden />{t('timeline.export.html')}
-              </DropdownMenuItem>
-              <DropdownMenuItem data-testid="ticket-copy-pr" onSelect={() => { void copyPrDescription(ticket.id, t) }}>
-                <ClipboardCopy className="h-3.5 w-3.5" aria-hidden />{t('timeline.export.copyPr')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-
         {/* Body */}
-        {tab === 'timeline' ? (
-          <div className="flex-1 overflow-y-auto min-h-0 px-5 py-4" role="tabpanel" id="ticket-panel-timeline" aria-labelledby="ticket-tab-timeline">
-            <TimelineHost ticketId={ticket.id} refreshKey={ticket.updated_at} onClose={onClose} />
-          </div>
-        ) : (
-        <div className="flex-1 overflow-y-auto min-h-0" role="tabpanel" id="ticket-panel-details" aria-labelledby="ticket-tab-details">
+        <div className="flex-1 overflow-y-auto min-h-0">
           <div className="flex flex-col sm:flex-row h-full">
             {/* Main content */}
             <div className="flex-1 min-w-0 px-5 py-4 space-y-4 flex flex-col">
@@ -851,12 +742,7 @@ export function TicketDetailModal({
                 )}
               </div>
 
-              {/* Escaped-defect link — bug tickets (or an existing link) only */}
-              {(isBugTicket(labels) || regressionOf !== null) && (
-                <RegressionOfPicker value={regressionOf} onChange={setRegressionOf} disabled={saving} />
-              )}
-
-              {/* SMASH family — list of Sub-Specs (Epic view) or parent + siblings (child view) */}
+              {/* The epic's family: its Sub-Specs (epic view) or the parent and siblings (child view) */}
               <EpicFamilySidebar
                 ticket={ticket}
                 allTickets={allTickets ?? []}
@@ -891,7 +777,6 @@ export function TicketDetailModal({
             </div>
           </div>
         </div>
-        )}
 
         {/* Footer: destructive action + provenance on the left, Save on the right. */}
         <div className="flex shrink-0 items-center justify-between gap-3 px-5 py-3 border-t border-border/40">
@@ -919,10 +804,8 @@ export function TicketDetailModal({
             )}
             <span>{t('meta.createdAgo', { time: formatRelTime(ticket.created_at) })}</span>
             <span>{t('meta.updatedAgo', { time: formatRelTime(ticket.updated_at) })}</span>
-            {ticket.source && (
-              <span className="bg-muted/30 rounded px-1.5 py-0.5">
-                {SOURCE_LABEL_KEYS[ticket.source] ? t(SOURCE_LABEL_KEYS[ticket.source]) : ticket.source}
-              </span>
+            {sourceLabelKey(ticket) && (
+              <span className="bg-muted/30 rounded px-1.5 py-0.5">{t(sourceLabelKey(ticket)!)}</span>
             )}
           </div>
           {isDirty && (
@@ -981,9 +864,8 @@ export function TicketDetailModal({
   }
 
   // Standalone: a Radix modal on the `entity` layer (focus trap, hideOthers,
-  // focus return, Escape stacking). Above the floating agent panel and level
-  // with Job detail — a spec opened from inside Job detail mounts later, so it
-  // is the top layer; nested confirms/SMASH climb to `stacked`.
+  // focus return, Escape stacking). Above the floating agent panel; nested
+  // confirms climb to `stacked`.
   return (
     <DialogPrimitive.Root open onOpenChange={(next) => { if (!next) onClose() }}>
       <DialogPrimitive.Portal>
@@ -1031,27 +913,6 @@ function formatRelTime(dateStr: string): string {
   }
 }
 
-
-// ─── Timeline tab host ──────────────────────────────────────────────────────
-
-/** Mounts the timeline with router-aware navigation (the modal also renders outside a router in isolation). */
-function TimelineHost(props: { ticketId: number; refreshKey: string; onClose: () => void }) {
-  const inRouter = useInRouterContext()
-  return inRouter ? <TimelineHostInner {...props} /> : <SpecTimeline ticketId={props.ticketId} refreshKey={props.refreshKey} uiMode="kanban" currentSearch="" onNavigate={() => {}} />
-}
-
-function TimelineHostInner({ ticketId, refreshKey, onClose }: { ticketId: number; refreshKey: string; onClose: () => void }) {
-  const navigate = useNavigate()
-  const location = useLocation()
-  const { uiMode, setUiMode } = useUiMode()
-  const goTo = useCallback((target: TimelineTarget) => {
-    onClose()
-    const go = (): void => { navigate({ pathname: target.pathname, search: target.search }, { state: { [PLACE_PUSH_STATE]: target.place } }) }
-    // A mission only exists in Mission mode: switch first, then navigate in the next task (the mode switch restores its own route).
-    if (target.needsAgentMode) { setUiMode('agent', { immediate: true }); setTimeout(go, 0) } else go()
-  }, [navigate, onClose, setUiMode])
-  return <SpecTimeline ticketId={ticketId} refreshKey={refreshKey} uiMode={uiMode} currentSearch={location.search} onNavigate={goTo} onOpenExternal={(url) => { void openExternalUrl(url) }} />
-}
 
 // ─── Contract Layer disclosure ──────────────────────────────────────────────
 

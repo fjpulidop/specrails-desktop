@@ -34,7 +34,7 @@ export function chainBranchName(chain: { id: string; name: string }): string {
  * clean on the branch it was on. What Specrails itself put in the checkout stays where it
  * is and is never part of it. Answers the new branch, or nothing when there was nothing.
  */
-export async function setAsideUncommitted(git: GitRunner, checkout: { path: string; branch: string; excludes?: string[] }, label: string): Promise<string | undefined> {
+export async function setAsideUncommitted(git: GitRunner, checkout: { path: string; branch: string; excludes?: string[] }, label: string, why = 'The Spec it belonged to stopped or was discarded before the next Spec of its chain started.'): Promise<string | undefined> {
   const status = await git.run(['status', '--porcelain', '--untracked-files=all'], checkout.path)
   if (status.code !== 0) throw new Error(`The state of ${checkout.path} could not be read: ${status.stderr.trim()}`)
   if (!status.stdout.trim()) return undefined
@@ -43,7 +43,7 @@ export async function setAsideUncommitted(git: GitRunner, checkout: { path: stri
   if (created.code !== 0) throw new Error(`The branch ${aside} could not be created: ${created.stderr.trim()}`)
   let committed = false
   try {
-    const result = await commitWorktreeAndVerify(git, checkout.path, 'Set aside by Specrails: work nobody delivered\n\nThe Spec it belonged to stopped or was discarded before the next Spec of its chain started.', checkoutExclusions(checkout))
+    const result = await commitWorktreeAndVerify(git, checkout.path, `Set aside by Specrails: work nobody delivered\n\n${why}`, checkoutExclusions(checkout))
     if (result.error) throw new Error(`What nobody delivered in ${checkout.path} could not be set aside: ${result.error}`)
     committed = result.committed
   } finally {

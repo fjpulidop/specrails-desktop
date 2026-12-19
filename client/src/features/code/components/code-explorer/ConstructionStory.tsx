@@ -138,7 +138,7 @@ function ConstructionStoryInner({ relPath, height, onOpenTicket, onFilterJob, on
       const msg = raw as { type?: string; repositoryId?: string; projectId?: string; path?: string }
       if (msg.projectId !== activeProjectIdRef.current || !matchesCodeRepository(msg.repositoryId, repositoryScope)) return
       if (msg.path !== relPathRef.current) return
-      if (msg.type === 'file.story_updated' || msg.type === 'file.provenance_updated') {
+      if (msg.type === 'file.story_updated') {
         void fetchStory()
       }
     })
@@ -370,7 +370,7 @@ function StoryCard({
         {(entry.summaryEvidence?.truncated ?? entry.evidence?.truncated) && <p className="mt-2 text-caption text-accent-warning">{t('reader.excerptEvidence', { defaultValue: 'This explanation uses incomplete patch evidence.' })}</p>}
         {entry.jobId && <div className="mt-2">
           <Button type="button" variant="outline" size="sm" aria-expanded={onViewDiff ? undefined : diffOpen} onClick={() => { if (onViewDiff) onViewDiff(entry.jobId!); else setDiffOpen((value) => !value) }}>{t('reader.viewPatch')}</Button>
-          {diffOpen && <div className="mt-2"><RecordedDiff path={path} jobId={entry.jobId} /></div>}
+          {diffOpen && <div className="mt-2"><RecordedDiff path={path} runId={entry.jobId} /></div>}
         </div>}
         {entry.jobId && onFilterJob && (
           <footer className="mt-1.5">

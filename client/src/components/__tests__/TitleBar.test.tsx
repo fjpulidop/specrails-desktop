@@ -243,10 +243,10 @@ describe('TitleBar', () => {
     render(<SidebarPinProvider><TitleBar /></SidebarPinProvider>)
     const tools = screen.getAllByTestId(/^titlebar-tool-/)
     expect(tools.map(b => b.getAttribute('aria-label'))).toEqual([
-      'Live board', 'All-projects analytics', 'Companion', 'Docs', 'Settings',
+      'All-projects analytics', 'Companion', 'Docs', 'Settings',
     ])
     for (const tool of tools) fireEvent.click(tool)
-    expect(opened).toEqual(['live-board', 'analytics', 'companion', 'docs', 'settings'])
+    expect(opened).toEqual(['analytics', 'companion', 'docs', 'settings'])
     window.removeEventListener(OPEN_SHELL_TOOL_EVENT, listener)
   })
 

@@ -15,19 +15,20 @@ import { projectHomeDir } from './install-config-path'
 // Chains of Specs over HTTP: the person's routes.
 
 let tmpDir: string, home: string, previousHome: string | undefined, app: express.Express, broadcast: ReturnType<typeof vi.fn>
+const onSpecMoved = vi.fn()
 const api = '/api/projects/proj-1'
 
+const SPENT_LIMIT = { error: 'daily_budget_exceeded', scope: 'project', budgetUsd: 20, spentUsd: 20, resetsAt: '2026-12-19T00:00:00.000Z', detail: "Today's spend of $20.00 has reached the project's daily limit of $20.00.", action: 'Raise it.' }
+let spentLimit: typeof SPENT_LIMIT | null = null
 function createApp(): express.Express {
   broadcast = vi.fn()
   const ctx = {
     project: { id: 'proj-1', slug: 'proj', name: 'Test', path: tmpDir, db_path: ':memory:', added_at: '', last_seen_at: '' },
     db: initDb(':memory:'),
-    queueManager: { getJobs: vi.fn(() => []) } as any,
-    chatManager: { forgetSpecDraft: vi.fn(), forgetExploreLifecycle: vi.fn() } as any,
-    setupManager: {} as any, proposalManager: {} as any, specLauncherManager: {} as any,
     ticketWatcher: { notifyDesktopWrite: vi.fn(), start: vi.fn(), close: vi.fn() } as any,
-    jiraSyncManager: { onSpecEdited: vi.fn() } as any,
+    jiraSyncManager: { onSpecEdited: vi.fn(), onSpecMoved } as any,
     broadcast,
+    dailyBudgetRejection: () => spentLimit,
   } as unknown as ProjectContext
   const registry = { desktopDb: initDesktopDb(':memory:'), getContext: vi.fn(() => ctx), getContextByPath: vi.fn(() => undefined), touchProject: vi.fn(), listContexts: vi.fn(() => [ctx]) } as unknown as ProjectRegistry
   const server = express()
@@ -45,6 +46,7 @@ async function spec(title: string, saved = true): Promise<number> {
 const frames = (type: string): Array<Record<string, any>> => broadcast.mock.calls.map(call => call[0] as Record<string, any>).filter(frame => frame.type === type)
 
 beforeEach(() => {
+  spentLimit = null
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-chain-routes-'))
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-chain-home-'))
   previousHome = process.env.SPECRAILS_REGISTRY_HOME
@@ -131,6 +133,11 @@ describe('chains of Specs', () => {
     await request(app).post(`${api}/spec-chains`).send({ name: 'A', specs: [first, second] })
     const invalid = await request(app).post(`${api}/spec-chains/K1/launch`).send({ rules: { budget: { minutes: -1, spendUsd: null } } })
     expect([invalid.status, invalid.body.error]).toEqual([409, 'invalid-rule'])
+    // Its Specs are built with nobody present: no chain is launched while a spending limit is used up.
+    spentLimit = SPENT_LIMIT
+    const refused = await request(app).post(`${api}/spec-chains/K1/launch`).send({})
+    expect([refused.status, refused.body.error]).toEqual([409, 'daily_budget_exceeded'])
+    spentLimit = null
     broadcast.mockClear()
     const launched = await request(app).post(`${api}/spec-chains/K1/launch`).send({ rules: { budget: { minutes: 20, spendUsd: 3 } }, engine: { provider: 'claude', model: 'sonnet' } })
     expect(launched.body.chain).toMatchObject({ state: 'running', standing: 'working', current: first, engine: { provider: 'claude', model: 'sonnet' }, members: [{ id: first }, { id: second, waitsFor: first }] })

@@ -9,21 +9,19 @@ import { getMobileEventBus, type MobileEventBus } from '../mobile/mobile-event-b
 import { isMcpEnabled, MCP_ENABLED_KEY } from './mcp-tiers'
 import { AGENT_CAPABILITY_HEADER } from '../modules/missions/runtime/agent-tier'
 import { setDesktopSetting } from '../desktop-db'
-import { buildToolSpecs } from './tools/catalog'
-import { registerTieredTool, type McpToolContext } from './tools/types'
+import type { McpToolContext } from './tools/types'
 import { registerResources, registerResourceSubscriptions } from './resources'
-import { registerPrompts } from './prompts'
 import { registerV2Prompts } from './v2/prompts'
 import { registerV2GuideResources } from './v2/guide'
 import { verifyAgentCapability, onAgentCapabilityRevoked } from './agent-capability'
-import { isMcpV2Enabled, registerV2Surface, V2_INSTRUCTIONS, V2_IN_APP_INSTRUCTIONS, v2Catalog } from './v2'
+import { registerV2Surface, V2_INSTRUCTIONS, V2_IN_APP_INSTRUCTIONS, v2Catalog } from './v2'
 import { textModeFor } from './v2/core/envelope'
 import { confirmationKey, elicitsForms } from './v2/core/confirm'
 
 /** A paired phone's response budget (tokens ≈ bytes / 2.9): whole screens, not a model's context. */
 const MOBILE_RESPONSE_TOKENS = 200_000
 
-export interface McpServerManagerDeps {
+interface McpServerManagerDeps {
   registry: ProjectRegistry
   broadcast: (msg: WsMessage) => void
   desktopPort: number
@@ -66,7 +64,6 @@ export class McpServerManager {
   private readonly _version: string
   private readonly _sessions = new Map<string, McpSession>()
   private readonly _pending = new Set<McpSession>()
-  private readonly _toolCount: number
   private readonly _deviceSurfaces = new Map<string, ReturnType<typeof registerV2Surface>>()
 
   constructor(deps: McpServerManagerDeps) {
@@ -78,7 +75,6 @@ export class McpServerManager {
       desktopPort: deps.desktopPort,
     }
     this._version = deps.version ?? '1.0.0'
-    this._toolCount = buildToolSpecs().length
   }
 
   isEnabledSetting(): boolean {
@@ -130,7 +126,7 @@ export class McpServerManager {
   }
 
   /**
-   * Runs a v2 tool for a paired phone (the Companion), in process: the same
+   * Runs a tool for a paired phone (the Companion), in process: the same
    * pipeline an MCP client gets — permission tiers, decision state and offers,
    * bound confirmations (`confirmation_required` + confirmToken, resent with
    * `confirm`), localized text — never a parallel implementation. One session
@@ -155,7 +151,7 @@ export class McpServerManager {
         companion: true,
       }
       // The phone reads structuredContent only: content carries the summary, not a second copy of the screen.
-      surface = registerV2Surface(server, { ...this._ctx, sessionState }, buildToolSpecs(), { inApp: false, textMode: 'structured' })
+      surface = registerV2Surface(server, { ...this._ctx, sessionState }, { inApp: false, textMode: 'structured' })
       this._deviceSurfaces.set(deviceId, surface)
     }
     return surface.call(tool, args)
@@ -177,59 +173,43 @@ export class McpServerManager {
       enabled: this.isEnabledSetting(),
       running: this.isEnabledSetting(),
       activeSessions: this._sessions.size,
-      // Advertised to an external client: the v2 catalog while `mcp_v2` is on (the default).
-      toolCount: isMcpV2Enabled(this._ctx.desktopDb) ? v2Catalog().tools.length : this._toolCount,
+      // What an external client is offered.
+      toolCount: v2Catalog().tools.length,
     }
   }
 
   /**
-   * Build a fresh McpServer with the full tool, resource and prompt catalog
-   * registered. Every in-app (first-party) turn gets the v2 catalog, loaded up
-   * front, plus the first-party `specrails_mission`, with the in-app protocol
-   * instructions. An external session gets the v2 catalog while `mcp_v2` is on
-   * (the default), or exactly the v1 catalog with it off (the escape hatch for
-   * external clients). Either way the v1 tools stay callable as hidden aliases.
+   * Build a fresh McpServer with the tool, resource and prompt catalog
+   * registered. An in-app (first-party) turn gets the catalog loaded up front
+   * plus its own `specrails_mission`, with the in-app protocol instructions;
+   * an external session gets the catalog and the external instructions.
    */
   private buildServer(options: { inApp?: boolean; protocolVersion?: string } = {}): { server: McpServer; dispose: () => void } {
-    const v2 = options.inApp === true || isMcpV2Enabled(this._ctx.desktopDb)
+    const inApp = options.inApp === true
     const server = new McpServer(
       { name: 'specrails-desktop', version: this._version },
-      { capabilities: { logging: {}, tools: {}, resources: { subscribe: true, listChanged: true }, prompts: {} }, ...(v2 ? { instructions: options.inApp === true ? V2_IN_APP_INSTRUCTIONS : V2_INSTRUCTIONS } : {}) },
+      { capabilities: { logging: {}, tools: {}, resources: { subscribe: true, listChanged: true }, prompts: {} }, instructions: inApp ? V2_IN_APP_INSTRUCTIONS : V2_INSTRUCTIONS },
     )
     // Confirmations bind to the client, not to this connection (see `confirmationKey`); in-app turns keep a per-connection key.
     const connectionKey = randomUUID()
-    const inApp = options.inApp === true
-    const sessionState = v2
-      ? {
-          activeProjectId: null,
-          get sessionKey() { return inApp ? connectionKey : confirmationKey(server.server.getClientVersion(), connectionKey) },
-          // Form elicitation (an empty `elicitation: {}` is form mode too); in-app turns confirm through their own cards.
-          elicitation: () => !inApp && elicitsForms(server.server.getClientCapabilities()),
-          // An external client's changes are logged in a mission (v2/core/mission-journal.ts).
-          external: !inApp,
-          journalMissions: {} as Record<string, string>,
-          clientName: () => server.server.getClientVersion()?.name ?? null,
-        }
-      : { activeProjectId: null }
+    const sessionState = {
+      activeProjectId: null,
+      get sessionKey() { return inApp ? connectionKey : confirmationKey(server.server.getClientVersion(), connectionKey) },
+      // Form elicitation (an empty `elicitation: {}` is form mode too); in-app turns confirm through their own cards.
+      elicitation: () => !inApp && elicitsForms(server.server.getClientCapabilities()),
+      // An external client's changes are logged in a mission (v2/core/mission-journal.ts).
+      external: !inApp,
+      journalMissions: {} as Record<string, string>,
+      clientName: () => server.server.getClientVersion()?.name ?? null,
+    }
     const context = { ...this._ctx, sessionState }
-    const specs = buildToolSpecs()
-    // One subscription set per session, shared by the v1 bus and the v2 journal.
+    // One subscription set per session, shared by the app's events and the journal.
     const subscriptions = registerResourceSubscriptions(server, context)
-    let disposeV2 = () => {}
-    if (v2) {
-      disposeV2 = registerV2Surface(server, context, specs, { inApp: options.inApp === true, textMode: textModeFor(options.protocolVersion), resources: subscriptions }).dispose
-    } else {
-      // External client with mcp_v2 off: exactly the v1 catalog, left to its own tool search.
-      for (const spec of specs) registerTieredTool(server, context, spec)
-    }
-    registerResources(server, context, specs)
-    if (v2) {
-      registerV2Prompts(server)
-      registerV2GuideResources(server)
-    } else {
-      registerPrompts(server)
-    }
-    const dispose = () => { disposeV2(); subscriptions() }
+    const surface = registerV2Surface(server, context, { inApp, textMode: textModeFor(options.protocolVersion), resources: subscriptions })
+    registerResources(server, context, surface.call)
+    registerV2Prompts(server)
+    registerV2GuideResources(server)
+    const dispose = () => { surface.dispose(); subscriptions() }
     return { server, dispose }
   }
 

@@ -23,7 +23,7 @@ const MIN_CHUNK_CHARS = 1200
 const FENCE = /^ {0,3}(`{3,}|~{3,})/
 const CONTINUES_PREVIOUS_BLOCK = /^(?:[-*+]\s|\d{1,9}[.)]\s|>|\||\s|[-*_]{3,}\s*$|\[[^\]]+\]:|<|:)/
 
-export interface StreamChunks {
+interface StreamChunks {
   stable: string[]
   tail: string
 }

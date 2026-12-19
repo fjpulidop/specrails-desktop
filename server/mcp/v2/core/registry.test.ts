@@ -8,7 +8,7 @@ import { call, createHarness, type Harness } from '../__fixtures__/harness'
 import { V2_TOOLS } from '../tools'
 import { ConfirmationLedger, elicitsForms } from './confirm'
 import { result } from './envelope'
-import { createCatalog, defineTool, registerV2Tool, type LegacyDelegate } from './registry'
+import { createCatalog, defineTool, registerV2Tool } from './registry'
 import { WRITE_FIELDS } from './views'
 
 // The registry contract every v2 tool inherits: admission, required fields,
@@ -24,18 +24,17 @@ const fake = defineTool({
   fields: { ...WRITE_FIELDS, note: z.string() },
   actions: {
     whoami: { tier: 'read', handler: (ctx, args) => result({ project: ctx.v2.project(args).slug, lang: ctx.v2.lang }, { summary: ctx.v2.t('core.status.running') }) },
-    target: { tier: 'read', required: ['ref'], handler: (ctx, args) => ctx.v2.target(args, 'run') },
+    target: { tier: 'read', required: ['ref'], handler: (ctx, args) => ctx.v2.target(args, 'chain') },
     needs: { tier: 'write', required: ['ref', 'note'], handler: () => 'ok' },
-    stub: { tier: 'read' },
     later: { tier: 'read' },
     big: { tier: 'read', handler: () => ({ items: Array.from({ length: 400 }, (_, i) => ({ id: i, text: `item number ${i} with some words` })) }) },
     state: {
       tier: 'read',
-      handler: (ctx) => result({}, { state: ctx.v2.state({ status: 'paused', hold: { kind: 'paused', since: null }, offers: [{ id: 'resume', labelKey: 'core.offer.run.resume', call: { tool: 'specrails_runs', args: { action: 'resume', ref: 'run:shop-api/1' } } }], recommended: 'resume' }) }),
+      handler: (ctx) => result({}, { state: ctx.v2.state({ status: 'needs_you', hold: { kind: 'stopped', reasonKey: 'core.hold.stopped', params: { reason: 'x' }, since: null }, offers: [{ id: 'build.alone', labelKey: 'core.offer.spec.build_alone', call: { tool: 'specrails_specs', args: { action: 'record', ref: 'spec:shop-api/1', options: { op: 'start', mode: 'alone' } } } }], recommended: 'build.alone' }) }),
     },
     merge: {
       tier: 'destructive', confirm: 'irreversible', required: ['ref'],
-      preview: () => ({ version: control.version, refs: ['delivery:shop-api/1'], effect: 'Merges the delivery into main.' }),
+      preview: () => ({ version: control.version, refs: ['spec:shop-api/1'], effect: 'Deletes the Spec for good.' }),
       handler: () => { control.merged++; return { merged: true } },
     },
     spend: {
@@ -46,21 +45,13 @@ const fake = defineTool({
   },
 })
 
-const legacyCalls: Array<Record<string, unknown>> = []
-const legacy: LegacyDelegate = {
-  actions: new Set(['old_action', 'stub']),
-  shape: { confirm: z.boolean().optional(), projectId: z.string().optional() },
-  hint: (action) => action === 'old_action' ? 'specrails_fake(whoami)' : null,
-  call: async (args) => { legacyCalls.push(args); return { content: [{ type: 'text', text: '{"ok":true}' }], structuredContent: { ok: true, summary: 'v1', data: 1 } } },
-}
-
 let harness: Harness
 let client: Client
 
 beforeAll(async () => {
   harness = createHarness()
   const catalog = createCatalog([...V2_TOOLS, fake])
-  registerV2Tool(harness.server, harness.ctx, fake, { catalog, ledger: new ConfirmationLedger(), legacy, legacyEquivalent: (_tool, action) => action === 'stub' ? null : 'specrails_jobs(list)' })
+  registerV2Tool(harness.server, harness.ctx, fake, { catalog, ledger: new ConfirmationLedger() })
   client = await harness.connect()
 })
 afterAll(async () => { await client.close() })
@@ -70,7 +61,6 @@ beforeEach(() => {
   // The language a client last chose outlives its session: each test starts from none.
   try { harness.ctx.desktopDb?.prepare("DELETE FROM desktop_settings WHERE key = 'mcp_last_lang'").run() } catch { /* no settings table */ }
   harness.broadcasts.length = 0
-  legacyCalls.length = 0
 })
 
 describe('v2 registry', () => {
@@ -89,14 +79,14 @@ describe('v2 registry', () => {
   })
 
   it('resolves refs and fails a call without project with choices', async () => {
-    expect((await call(client, 'specrails_fake', { action: 'target', ref: 'run:shop-api/r7' })).envelope.data).toMatchObject({ kind: 'run', id: 'r7', ref: 'run:shop-api/r7' })
+    expect((await call(client, 'specrails_fake', { action: 'target', ref: 'chain:shop-api/K7' })).envelope.data).toMatchObject({ kind: 'chain', id: 'K7', ref: 'chain:shop-api/K7' })
     const { envelope, isError } = await call(client, 'specrails_fake', { action: 'whoami' })
     expect(isError).toBe(true)
     expect(envelope.error).toMatchObject({ code: 'ambiguous', choices: [{ slug: 'shop-api' }] })
   })
 
   it('validates per-action required fields with the fields it takes', async () => {
-    const { envelope } = await call(client, 'specrails_fake', { action: 'needs', ref: 'run:shop-api/1' })
+    const { envelope } = await call(client, 'specrails_fake', { action: 'needs', ref: 'chain:shop-api/1' })
     expect(envelope.error.code).toBe('invalid_input')
     expect(envelope.error.message).toBe('specrails_fake(needs) missing "note". It takes: ref, note.')
   })
@@ -104,16 +94,16 @@ describe('v2 registry', () => {
   it('refuses a disabled tier', async () => {
     setDesktopSetting(harness.db, 'mcp_tier_destructive', 'false')
     try {
-      const { envelope } = await call(client, 'specrails_fake', { action: 'merge', ref: 'delivery:shop-api/1' })
+      const { envelope } = await call(client, 'specrails_fake', { action: 'merge', ref: 'spec:shop-api/1' })
       expect(envelope.error.code).toBe('unauthorized')
     } finally { setDesktopSetting(harness.db, 'mcp_tier_destructive', 'true') }
   })
 
-  it('answers not_implemented for a stub, naming the v1 call to use meanwhile', async () => {
+  it('answers not_implemented for a stub, with no other tool to send the caller to', async () => {
     const { envelope } = await call(client, 'specrails_fake', { action: 'later' })
-    expect(envelope.error).toMatchObject({ code: 'not_implemented', message: 'specrails_fake(later) is not available in this version yet; meanwhile use specrails_jobs(list).' })
-    // `stub` is also a v1 action of the same tool name: the v1 handler serves it while the v2 action is a stub.
-    expect((await call(client, 'specrails_fake', { action: 'stub' })).envelope).toEqual({ ok: true, summary: 'v1', data: 1 })
+    expect(envelope.error).toMatchObject({ code: 'not_implemented' })
+    expect(envelope.error.message).toMatch(/^specrails_fake\(later\)/)
+    expect(envelope.error.message).not.toMatch(/meanwhile|deprecated/)
   })
 
   it('cuts oversized results with a cursor', async () => {
@@ -124,7 +114,7 @@ describe('v2 registry', () => {
 
   it('returns decision state with localized labels and catalog facts', async () => {
     const { envelope } = await call(client, 'specrails_fake', { action: 'state', lang: 'es' })
-    expect(envelope.state).toMatchObject({ status: 'paused', label: 'En pausa', recommended: 'resume', offers: [{ id: 'resume', tier: 'ai-spawn', call: { tool: 'specrails_runs' } }] })
+    expect(envelope.state).toMatchObject({ status: 'needs_you', hold: { kind: 'stopped', reason: 'Parada: x' }, recommended: 'build.alone', offers: [{ id: 'build.alone', label: 'Construirla sola', tier: 'ai-spawn', call: { tool: 'specrails_specs' } }] })
   })
 
   it('broadcasts activity for mutating calls only', async () => {
@@ -135,17 +125,17 @@ describe('v2 registry', () => {
 })
 
 describe('confirmation protocol', () => {
-  const merge = { action: 'merge', ref: 'delivery:shop-api/1' }
+  const merge = { action: 'merge', ref: 'spec:shop-api/1' }
 
   it('requires a confirmation with a preview and token, then executes once with it', async () => {
     const first = await call(client, 'specrails_fake', merge)
     expect(first.envelope.error).toMatchObject({
       code: 'confirmation_required', confirmToken: expect.stringMatching(/^ct1\./),
-      preview: { label: 'specrails_fake(merge)', class: 'irreversible', reversible: false, external: false, refs: ['delivery:shop-api/1'], version: 'v1aaaa', effect: 'Merges the delivery into main. It cannot be undone.' },
+      preview: { label: 'specrails_fake(merge)', class: 'irreversible', reversible: false, external: false, refs: ['spec:shop-api/1'], version: 'v1aaaa', effect: 'Deletes the Spec for good. It cannot be undone.' },
     })
     // The exact confirming call comes back with the preview, so the agent makes it without rebuilding the arguments.
     expect(first.envelope.error.resend).toEqual({ tool: 'specrails_fake', args: { ...merge, confirm: first.envelope.error.confirmToken } })
-    expect(first.envelope.summary).toBe('specrails_fake(merge): Merges the delivery into main. It cannot be undone.')
+    expect(first.envelope.summary).toBe('specrails_fake(merge): Deletes the Spec for good. It cannot be undone.')
     expect(control.merged).toBe(0)
     const confirmed = await call(client, 'specrails_fake', { ...merge, confirm: first.envelope.error.confirmToken })
     expect(confirmed.envelope).toMatchObject({ ok: true, data: { merged: true } })
@@ -197,25 +187,24 @@ describe('confirmation protocol', () => {
   })
 })
 
-describe('legacy delegate (a v1 tool of the same name)', () => {
-  it('serves v1 actions with the v1 handler, adds a deprecation warning, and accepts v1 argument types', async () => {
-    const { envelope, text } = await call(client, 'specrails_fake', { action: 'old_action', projectId: 'p1', confirm: true })
-    expect(legacyCalls).toEqual([{ action: 'old_action', projectId: 'p1', confirm: true }])
-    expect(envelope).toEqual({ ok: true, summary: 'v1', data: 1, warnings: ['deprecated: use specrails_fake(whoami)'] })
-    expect(JSON.parse(text)).toEqual(envelope)
-  })
-
-  it('advertises only the v2 actions and the v2 field types', async () => {
+describe('one catalog', () => {
+  it('advertises only the tool\'s own actions and the v2 field types', async () => {
     const tool = (await client.listTools()).tools.find((entry) => entry.name === 'specrails_fake')!
     const properties = tool.inputSchema.properties as Record<string, { enum?: string[]; type?: string }>
-    expect(properties.action.enum).not.toContain('old_action')
+    expect(properties.action.enum).toEqual(['whoami', 'target', 'needs', 'later', 'big', 'state', 'merge', 'spend'])
     expect(properties.confirm).toMatchObject({ type: 'string' })
     expect(tool.inputSchema.required).toEqual(['action'])
+  })
+
+  it('refuses an action the tool does not define, with no deprecation path', async () => {
+    const { isError, envelope, text } = await call(client, 'specrails_fake', { action: 'old_action', projectId: 'p1', confirm: true })
+    expect(isError).toBe(true)
+    expect(JSON.stringify(envelope ?? text)).not.toMatch(/deprecated/)
   })
 })
 
 describe('confirmation inside the call (MCP elicitation)', () => {
-  const merge = { action: 'merge', ref: 'delivery:shop-api/1' }
+  const merge = { action: 'merge', ref: 'spec:shop-api/1' }
   let own: Harness
   let asking: Client
   const asked: Array<Record<string, unknown>> = []
@@ -241,7 +230,7 @@ describe('confirmation inside the call (MCP elicitation)', () => {
     const done = await call(asking, 'specrails_fake', merge)
     expect(done.envelope).toMatchObject({ ok: true, data: { merged: true }, confirmed: 'in_client' })
     expect(asked).toHaveLength(1)
-    expect(asked[0]).toMatchObject({ mode: 'form', message: 'Merges the delivery into main. It cannot be undone. Go ahead?', requestedSchema: { required: ['confirm'] } })
+    expect(asked[0]).toMatchObject({ mode: 'form', message: 'Deletes the Spec for good. It cannot be undone. Go ahead?', requestedSchema: { required: ['confirm'] } })
     expect(control.merged).toBe(1)
   })
 

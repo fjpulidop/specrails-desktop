@@ -6,7 +6,7 @@
   "loading": "Projekte werden geprüft …",
   "empty": {
     "title": "Nichts offen",
-    "description": "Reviews, Rückfragen und Fehler aus allen Projekten erscheinen hier, sobald sie auftreten."
+    "description": "Hier erscheinen aus allen Projekten Specs, die stoppen oder auf dein Wort warten, wartende Ketten und erreichte Limits."
   },
   "error": {
     "title": "Die Liste „Offen“ konnte nicht geladen werden",
@@ -14,27 +14,22 @@
     "retry": "Erneut versuchen"
   },
   "kinds": {
-    "review": "Review bereit",
-    "question": "Wartet auf deine Antwort",
-    "failed": "Fehlgeschlagen",
-    "blocked": "Blockiert",
-    "budget": "Wegen Budget pausiert",
     "jira": "Jira-Sync fehlgeschlagen",
-    "failedNoCause": "Vor der Auslieferung gestoppt",
     "capReached": "Arbeit pausiert",
-    "chain": "Meilenstein pausiert",
-    "chainCheckpoint": "Meilenstein wartet auf dein Okay"
+    "stopped": "Spec gestoppt",
+    "amendment": "Änderung eines Kriteriums angefragt",
+    "deliveryWord": "Bereit: wartet auf dein Wort",
+    "deliveryFindings": "Review-Befunde blockieren noch",
+    "chainStopped": "Kette wartet auf einen gestoppten Spec",
+    "chainHeld": "Kette angehalten"
   },
   "actions": {
     "open": "Öffnen",
-    "openReview": "Review öffnen",
-    "answer": "Antworten",
-    "resume": "Fortsetzen",
     "retry": "Wiederholen",
     "raiseCap": "Limit erhöhen",
-    "resumeChain": "Fortsetzen",
-    "continueChain": "Weiter",
-    "openMission": "Mission öffnen"
+    "openMission": "Mission öffnen",
+    "openSpec": "Spec öffnen",
+    "openChain": "Kette öffnen"
   },
   "working": "Läuft …",
   "rowLabel": "{{action}}: {{title}}",
@@ -55,33 +50,26 @@
     "title": "{{label}} ({{shortcut}})"
   },
   "toast": {
-    "resumed": "Lauf fortgesetzt",
-    "retried": "Wiederholung eingeplant",
-    "resumeFailed": "Lauf konnte nicht fortgesetzt werden",
+    "retried": "Jira-Aktualisierung wird erneut versucht",
     "retryFailed": "Jira-Update konnte nicht wiederholt werden",
-    "stillOverBudget": "Tagesbudget weiterhin überschritten",
     "done": "Als erledigt markiert",
     "snoozed": "Zurückgestellt bis {{when}}",
     "undo": "Rückgängig",
-    "stillOverBudget_week": "Wochenbudget weiterhin überschritten",
-    "stillOverBudget_month": "Monatsbudget weiterhin überschritten",
     "muted": "Benachrichtigungen von {{project}} stummgeschaltet",
     "unmuted": "Benachrichtigungen von {{project}} eingeschaltet",
-    "muteFailed": "Die Benachrichtigungen des Projekts konnten nicht geändert werden",
-    "chainResumed": "Meilenstein fortgesetzt",
-    "chainResumeFailed": "Meilenstein konnte nicht fortgesetzt werden"
+    "muteFailed": "Die Benachrichtigungen des Projekts konnten nicht geändert werden"
   },
   "cap": {
     "title": {
       "project": {
-        "day": "Tagesbudget des Projekts erreicht",
-        "week": "Wochenbudget des Projekts erreicht",
-        "month": "Monatsbudget des Projekts erreicht"
+        "day": "Tageslimit des Projekts erreicht",
+        "week": "Wochenlimit des Projekts erreicht",
+        "month": "Monatslimit des Projekts erreicht"
       },
       "desktop": {
-        "day": "Globales Tagesbudget erreicht",
-        "week": "Globales Wochenbudget erreicht",
-        "month": "Globales Monatsbudget erreicht"
+        "day": "Globales Tageslimit erreicht",
+        "week": "Globales Wochenlimit erreicht",
+        "month": "Globales Monatslimit erreicht"
       }
     },
     "detail": "{{spent}} von {{budget}} ausgegeben"
@@ -96,29 +84,10 @@
   },
   "attempt": "Versuch {{number}}",
   "chain": {
-    "title": "Meilenstein {{n}}",
     "progress": "Rail {{done}} von {{total}} fertig",
-    "reason": {
-      "chunk_failed": "Ein Rail ist fehlgeschlagen",
-      "chunk_stalled": "Ein Rail hängt",
-      "chunk_stopped": "Ein Rail wurde gestoppt",
-      "provider_limit": "Das Nutzungslimit des Anbieters ist erreicht",
-      "head_missing": "Der Basis-Branch fehlt",
-      "head_discarded": "Der Basis-Branch wurde verworfen",
-      "run_lost": "Die Ausführung eines Rails ging verloren",
-      "rail_limit_reached": "Kein Rail frei",
-      "launch_rejected": "Ein Rail konnte nicht starten",
-      "integration_failed": "Das Integrieren des letzten Rails braucht dich",
-      "paused": "Pausiert"
-    }
+    "specs": "{{done}} von {{total}} Specs erledigt"
   },
   "missionCard": {
-    "railLaunch": "Startvorschlag",
-    "flowOffer": "Intent oder umsetzen?",
-    "prCiOffer": "Fehlschlagende CI reparieren?",
     "networkWait": "Verbindung verloren · wartet auf dich"
-  },
-  "card": {
-    "pr": "PR #{{number}}"
   }
 }

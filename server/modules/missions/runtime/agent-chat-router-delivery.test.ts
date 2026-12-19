@@ -1,4 +1,4 @@
-// The mission routes for input delivery and autonomy (zero-config: defaults
+// The mission routes for input delivery and the plan reminder (zero-config: defaults
 // work, settings are optional overrides).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import express from 'express'
@@ -34,28 +34,41 @@ function app() {
   return server
 }
 
-describe('mission autonomy routes', () => {
+describe('mission plan reminder routes', () => {
   it('reads the defaults with nothing configured, changes one field, resets, and reports the mission in GET', async () => {
-    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku', tierLevel: 3 })
-    const read = await request(app()).get(`/api/agent/conversations/${conversation.id}/autonomy`)
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    const read = await request(app()).get(`/api/agent/conversations/${conversation.id}/plan-reminder`)
     expect(read.status).toBe(200)
-    expect(read.body.autonomy).toMatchObject({ applies: true, overrides: {}, settings: { autoContinue: true, maxAutoContinuesPerDay: 6, backgroundMaxHours: 8 }, continues: [] })
-    const patched = await request(app()).patch(`/api/agent/conversations/${conversation.id}/autonomy`).send({ backgroundMaxHours: 12 })
-    expect(patched.body.autonomy).toMatchObject({ overrides: { backgroundMaxHours: 12 }, settings: { backgroundMaxHours: 12 } })
-    expect(broadcasts.at(-1)).toMatchObject({ type: 'agent_autonomy', conversationId: conversation.id, autonomy: { settings: { backgroundMaxHours: 12 } } })
+    expect(read.body.planReminder).toEqual({ overrides: {}, settings: { planNudge: true, planStaleMinutes: 10 }, defaults: { planNudge: true, planStaleMinutes: 10 } })
+    const patched = await request(app()).patch(`/api/agent/conversations/${conversation.id}/plan-reminder`).send({ planStaleMinutes: 30 })
+    expect(patched.body.planReminder).toMatchObject({ overrides: { planStaleMinutes: 30 }, settings: { planNudge: true, planStaleMinutes: 30 } })
+    expect(broadcasts.at(-1)).toMatchObject({ type: 'agent_plan_reminder', conversationId: conversation.id, planReminder: { settings: { planStaleMinutes: 30 } } })
     const mission = await request(app()).get(`/api/agent/conversations/${conversation.id}`)
-    expect(mission.body.autonomy).toMatchObject({ settings: { backgroundMaxHours: 12 } })
-    expect(mission.body.supervisor).toEqual({ hold: null, lastHeal: null, autoContinue: { pending: false, reason: null }, plan: null, networkWait: null })
-    const reset = await request(app()).patch(`/api/agent/conversations/${conversation.id}/autonomy`).send({ reset: true })
-    expect(reset.body.autonomy.overrides).toEqual({})
+    expect(mission.body.planReminder).toMatchObject({ settings: { planStaleMinutes: 30 } })
+    expect(mission.body).not.toHaveProperty('autonomy')
+    // A mission never continues on its own: nothing about it in the supervisor's view.
+    expect(mission.body.supervisor).toEqual({ hold: null, lastHeal: null, plan: null, networkWait: null })
+    const reset = await request(app()).patch(`/api/agent/conversations/${conversation.id}/plan-reminder`).send({ reset: true })
+    expect(reset.body.planReminder.overrides).toEqual({})
   })
 
-  it('refuses an empty or invalid change and unknown missions', async () => {
+  it('refuses an empty or invalid change (the old autonomy fields included), the old route and unknown missions', async () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
-    const invalid = await request(app()).patch(`/api/agent/conversations/${conversation.id}/autonomy`).send({ autoContinue: 'sometimes' })
-    expect(invalid.status).toBe(400)
-    expect(invalid.body.code).toBe('autonomy_invalid')
-    expect((await request(app()).get('/api/agent/conversations/nope/autonomy')).status).toBe(404)
+    for (const body of [{ planNudge: 'sometimes' }, { autoContinue: false }, { maxAutoContinuesPerDay: 3, backgroundMaxHours: 12 }, {}]) {
+      const invalid = await request(app()).patch(`/api/agent/conversations/${conversation.id}/plan-reminder`).send(body)
+      expect(invalid.status, JSON.stringify(body)).toBe(400)
+      expect(invalid.body.code).toBe('plan_reminder_invalid')
+    }
+    expect((await request(app()).patch(`/api/agent/conversations/${conversation.id}/autonomy`).send({ autoContinue: true })).status).toBe(404)
+    expect((await request(app()).get('/api/agent/conversations/nope/plan-reminder')).status).toBe(404)
+  })
+
+  it('keeps no permission level: the mission defaults route is gone and a level sent along is ignored', async () => {
+    expect((await request(app()).get('/api/agent/mission-defaults')).status).toBe(404)
+    expect((await request(app()).patch('/api/agent/mission-defaults').send({ tierLevel: 3 })).status).toBe(404)
+    const created = await request(app()).post('/api/agent/conversations').send({ provider: 'claude', tierLevel: 3 })
+    expect(created.status).toBe(201)
+    expect(created.body.conversation).not.toHaveProperty('tier_level')
   })
 })
 

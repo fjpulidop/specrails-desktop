@@ -5,14 +5,16 @@ import { specApi } from '../../specs/lib/spec-record-api'
 import type { RailRow } from '../../specs/lib/spec-record'
 
 /** How often the rails are read again while one of them works: time, spend and the supervisor's last line move without a frame. */
-export const RAILS_REFRESH_MS = 15_000
+const RAILS_REFRESH_MS = 15_000
 
-export interface SpecRailsState { rails: RailRow[]; capacity: number; loading: boolean; error: unknown; refresh: () => void }
+/** `limitSpent`: the text of the spending limit that is used up while rails wait for it; null otherwise. */
+interface SpecRailsState { rails: RailRow[]; capacity: number; limitSpent: string | null; loading: boolean; error: unknown; refresh: () => void }
 
 /** The Specs of a project that are built with nobody present, kept current. */
 export function useSpecRails(projectId: string | null): SpecRailsState {
   const [rails, setRails] = useState<RailRow[]>([])
   const [capacity, setCapacity] = useState(0)
+  const [limitSpent, setLimitSpent] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const { registerHandler, unregisterHandler } = useSharedWebSocket()
@@ -24,7 +26,7 @@ export function useSpecRails(projectId: string | null): SpecRailsState {
     if (!projectId) return
     void specApi.rails(projectId).then((read) => {
       if (target.current !== projectId) return
-      setRails(read.rails); setCapacity(read.capacity); setError(null); setLoading(false)
+      setRails(read.rails); setCapacity(read.capacity); setLimitSpent(read.limitSpent || null); setError(null); setLoading(false)
     }, (failure) => {
       if (target.current !== projectId) return
       setError(failure); setLoading(false)
@@ -32,7 +34,7 @@ export function useSpecRails(projectId: string | null): SpecRailsState {
   }, [projectId])
 
   useEffect(() => {
-    setRails([]); setError(null)
+    setRails([]); setLimitSpent(null); setError(null)
     if (!projectId) { setLoading(false); return }
     setLoading(true)
     refresh()
@@ -51,5 +53,5 @@ export function useSpecRails(projectId: string | null): SpecRailsState {
     return () => window.clearInterval(timer)
   }, [moving, refresh])
 
-  return { rails, capacity, loading, error, refresh }
+  return { rails, capacity, limitSpent, loading, error, refresh }
 }

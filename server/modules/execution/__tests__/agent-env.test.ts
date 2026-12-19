@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
-import { agentEnvAllowlist, buildAgentEnv, matchesEnvPattern, minimalAgentEnvNames } from '..'
+import { agentEnvAllowlist, buildAgentEnv, matchesEnvPattern, minimalAgentEnvNames } from '../domain/agent-env'
 
 const SOURCE: NodeJS.ProcessEnv = {
   PATH: '/usr/bin:/bin',

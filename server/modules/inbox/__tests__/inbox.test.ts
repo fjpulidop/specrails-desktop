@@ -1,209 +1,146 @@
-import { saveLimitPause } from '../../loops/runtime/loop-limit-pauses'
-import { saveUserPause } from '../../loops/runtime/loop-user-pauses'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import express from 'express'
-import type { AddressInfo } from 'node:net'
 import { initDb, type DbInstance } from '../../../db'
-import { createPrDelivery, transitionDecision } from '../../delivery/runtime/rail-pr-store'
-import { createLoopRun, finishLoopRun, pauseLoopRun } from '../../loops/runtime/loop-runs-store'
 import { enqueueOutbox, markOutboxDead } from '../../../jira/jira-db'
+import { acceptCriteria, amend, applyReaderPass, applyReview, markDelivered, registerProof, saveSpec, startBuilding, stopBuilding, undoDelivery, type SpecMode } from '../../specs/domain/spec-record'
+import { changeSpec } from '../../specs/runtime/spec-records'
+import { writeSpecChain } from '../../specs/runtime/spec-record-store'
+import { storeVerification } from '../../harness/runtime/spec-workspace'
+import { presentIntent } from '../../harness/runtime/intent-service'
+import type { BuildEnv } from '../../harness/runtime/build-service'
+import type { ConversationFactsReader } from '../../harness/runtime/rail-view'
 import { collectInbox } from '../application'
 import { compareInboxItems, inboxItemId, oneLine, toIso, type InboxItem } from '../domain'
-import { deriveFailureDiagnosis, serializeDiagnosis } from '../../recovery'
 import { createProjectInboxSource } from '../adapters/project-source'
 import { registerInboxRoutes } from '../adapters/http'
 import { listenOnLoopback } from '../../../__fixtures__/loopback-test-server'
 
-const NOW = Date.parse('2026-10-24T12:00:00.000Z')
+const NOW = Date.parse('2026-12-18T12:00:00.000Z')
 const iso = (offsetMs: number): string => new Date(NOW + offsetMs).toISOString()
 
 let db: DbInstance
-beforeEach(() => { db = initDb(':memory:') })
+let root: string
+let env: BuildEnv
+let conversations: Record<string, { turnLive?: boolean }>
+let facts: ConversationFactsReader
 
-const source = (handle: { id: string; name: string; db: DbInstance }) =>
-  createProjectInboxSource({ project: { id: handle.id, name: handle.name }, db: handle.db }, () => NOW)
+beforeEach(() => {
+  db = initDb(':memory:')
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'inbox-'))
+  fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
+  conversations = {}
+  facts = (id => conversations[id] ? { turnLive: false, held: 'no', workedMs: 0, spentUsd: 0, turnsEnded: 0, ...conversations[id] } : undefined) as ConversationFactsReader
+  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }),
+    verification: { verify: vi.fn(), baseline: vi.fn(), identify: vi.fn(async () => 'content') } } as unknown as BuildEnv
+})
+afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
 
-function delivery(id: string, rail: number, decision: Parameters<typeof transitionDecision>[3], patch: Parameters<typeof transitionDecision>[4] = {}, conv: string | null = 'conv-1') {
-  createPrDelivery(db, { id, railIndex: rail, loopId: 'loop-1', railKey: `${rail}-loop-1`, ticketIds: [rail + 1], baseBranch: 'main', loopName: 'Implement', originSurface: 'agent', originConversationId: conv })
-  if (decision !== 'building') expect(transitionDecision(db, id, 'building', decision, patch)).toBe(true)
+const source = (handle: { id: string; name: string; db: DbInstance }, specs = false) =>
+  createProjectInboxSource({ project: { id: handle.id, name: handle.name }, db: handle.db, ...(specs ? { specs: { env, facts: (id, since) => facts(id, since) } } : {}) }, () => NOW)
+const specItems = () => source({ id: 'p1', name: 'Alpha', db }, true).collect()
+
+/** A saved Spec with two criteria, built in `mode` by `conversationId` (or only saved). */
+function spec(conversationId: string, mode: SpecMode | null = 'alone'): number {
+  const id = presentIntent(env, { conversationId }, { title: `Spec of ${conversationId}`, problem: 'P', outcome: 'O', criteria: [{ text: 'It lists the orders.' }, { text: 'It looks tidy.', kind: 'judgement' }] }, 'person').record.id
+  changeSpec(env, id, (record, at) => { const saved = saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), at); return mode ? startBuilding(saved, mode, at, conversationId) : saved })
+  conversations[conversationId] = {}
+  return id
+}
+/** Every criterion proven, the content verified as deliverable and reviewed `rounds` times (the first round finds `findings`). */
+function readyToDeliver(id: number, findings: Array<{ blocking: boolean; text: string }> = [], rounds = 1): void {
+  changeSpec(env, id, (record, at) => {
+    let next = registerProof(registerProof(record, { criterionId: 'C1', kind: 'test', command: { repositoryId: 'main', command: 'npm', args: ['test'] } }, at), { criterionId: 'C2', kind: 'note', note: 'Look at it.' }, at)
+    for (let round = 0; round < rounds; round++) {
+      next = applyReview(next, { kind: round === 0 ? 'full' : 'check', candidateHash: 'hash-1', summary: 'Reviewed.', findings: round === 0 ? findings.map(finding => ({ ...finding, about: 'criterion' as const })) : [] }, at).record
+    }
+    return next
+  })
+  storeVerification(env.projectHome, id, { standing: { candidateHash: 'hash-1', deliverable: true, status: 'passed' } as never })
 }
 
-function run(id: string, rail: number, startedAt = iso(-3_600_000)) {
-  createLoopRun(db, { id, projectId: 'p1', loopId: 'loop-a', loopName: 'Implement', railIndex: rail, ticketIds: [7], iterationLimit: 3, startedAt })
-}
-
-describe('inbox projection: deliveries', () => {
-  it('lists review-ready deliveries with the origin mission and ignores building/closed ones', () => {
-    delivery('d-review', 0, 'on_review')
-    delivery('d-draft', 1, 'pr_draft')
-    delivery('d-building', 2, 'building')
-    delivery('d-nochanges', 3, 'no_changes')
-    const items = source({ id: 'p1', name: 'Alpha', db }).collect()
-    expect(items.map((i) => i.subjectId).sort()).toEqual(['d-draft', 'd-review'])
-    const review = items.find((i) => i.subjectId === 'd-review')!
-    expect(review).toMatchObject({ kind: 'review', action: 'open-review', projectId: 'p1', projectName: 'Alpha', conversationId: 'conv-1', id: 'p1:review:d-review' })
-    expect(review.version).toMatch(/^on_review:.*:none$/)
+describe('inbox projection: Specs', () => {
+  it('lists a Spec a rule stopped on a rail, with the rule and its reason, and opens the Spec', () => {
+    const id = spec('conv-1')
+    spec('conv-2')
+    changeSpec(env, id, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'The 240 minutes of work set for this Spec are used up.' }, at))
+    const items = specItems()
+    expect(items).toHaveLength(1)
+    expect(items[0]).toMatchObject({
+      id: inboxItemId('p1', 'stopped', String(id)), kind: 'stopped', action: 'open-spec', subjectId: String(id), specId: id, conversationId: 'conv-1', title: 'Spec of conv-1',
+      detail: 'The 240 minutes of work set for this Spec are used up.', stop: { rule: 'budget', reason: 'The 240 minutes of work set for this Spec are used up.' },
+    })
   })
 
-  it('treats a failed delivery as failed, but review_changes_requested as a decision', () => {
-    delivery('d-fail', 0, 'implementation_failed', { statusCode: 'implementation_failed', statusDetail: 'Tests\nfailed   in Reviewer' })
-    delivery('d-chg', 1, 'implementation_failed', { statusCode: 'review_changes_requested' })
-    delivery('d-prfail', 2, 'pr_failed')
-    const byId = Object.fromEntries(source({ id: 'p1', name: 'Alpha', db }).collect().map((i) => [i.subjectId, i]))
-    expect(byId['d-fail']).toMatchObject({ kind: 'failed', detail: 'Tests failed in Reviewer' })
-    expect(byId['d-chg'].kind).toBe('review')
-    expect(byId['d-prfail'].kind).toBe('failed')
+  it('lists a Spec whose delivery the person took back, and its version moves with each stop', () => {
+    const id = spec('conv-1')
+    changeSpec(env, id, (record, at) => markDelivered(record, { prUrl: 'https://example.test/pr/1', commit: 'c'.repeat(40) }, at))
+    expect(specItems()).toEqual([])
+    changeSpec(env, id, (record, at) => undoDelivery(record, 'The pull request was closed.', at))
+    const [first] = specItems()
+    expect(first).toMatchObject({ kind: 'stopped', stop: { rule: 'person', reason: 'The pull request was closed.' } })
+    expect(first!.version).toBe(`stopped:person:${first!.at}`)
   })
 
-  it('changes version when the delivery state changes (Done re-arms)', () => {
-    delivery('d1', 0, 'on_review')
-    const before = source({ id: 'p1', name: 'Alpha', db }).collect()[0].version
-    transitionDecision(db, 'd1', 'on_review', 'pr_draft')
-    expect(source({ id: 'p1', name: 'Alpha', db }).collect()[0].version).not.toBe(before)
-  })
-})
-
-describe('inbox projection: runs', () => {
-  it('maps paused runs by pause kind', () => {
-    run('r-budget', 0); pauseLoopRun(db, 'r-budget', undefined, 'budget_paused')
-    run('r-human', 1); pauseLoopRun(db, 'r-human')
-    run('r-restart', 2); db.prepare("UPDATE loop_runs SET status='paused', restart_reason='restart' WHERE id='r-restart'").run()
-    run('r-fork', 3); db.prepare("UPDATE loop_runs SET status='paused', restart_reason='fork' WHERE id='r-fork'").run()
-    const byId = Object.fromEntries(source({ id: 'p1', name: 'Alpha', db }).collect().map((i) => [i.subjectId, i]))
-    expect(byId['r-budget']).toMatchObject({ kind: 'budget', action: 'resume-run' })
-    expect(byId['r-human']).toMatchObject({ kind: 'question', action: 'open-run' })
-    // A restart is a pause that waits for Resume, worded like the run window (the run's hold).
-    expect(byId['r-restart']).toMatchObject({ kind: 'blocked', action: 'resume-run', detail: 'held:restart' })
-    expect(byId['r-fork']).toBeUndefined()
+  it('lists an amendment the agent asked for with the person present until it is answered', () => {
+    const id = spec('conv-1', 'live')
+    const asked = changeSpec(env, id, (record, at) => { const out = amend(record, { change: 'changed', criterionId: 'C1', text: 'It lists the paid orders.', reason: 'Unpaid orders are drafts.', by: 'agent' }, 'live', at); return { record: out.record, value: out.amendment } })
+    const amendmentId = asked.value!.id
+    expect(specItems().filter(item => item.kind === 'amendment')).toEqual([expect.objectContaining({
+      id: inboxItemId('p1', 'amendment', `${id}:${amendmentId}`), action: 'open-spec', specId: id, detail: 'Unpaid orders are drafts.', version: `amendment:${amendmentId}`,
+      amendment: { id: amendmentId, change: 'changed', criterionId: 'C1', text: 'It lists the paid orders.', reason: 'Unpaid orders are drafts.' },
+    })])
   })
 
-  it('words a run the person paused as paused by you, also after a restart', () => {
-    run('r-you', 0); pauseLoopRun(db, 'r-you', undefined, 'user_paused')
-    run('r-you-restart', 1); db.prepare("UPDATE loop_runs SET status='paused', restart_reason='restart' WHERE id='r-you-restart'").run()
-    saveUserPause(db, 'r-you-restart', { requestId: 'req-1', requestedAt: iso(-60_000), pausedAt: iso(-30_000) })
-    const byId = Object.fromEntries(source({ id: 'p1', name: 'Alpha', db }).collect().map((i) => [i.subjectId, i]))
-    expect(byId['r-you']).toMatchObject({ kind: 'blocked', action: 'resume-run', detail: 'held:pausedByYou' })
-    expect(byId['r-you-restart']).toMatchObject({ kind: 'blocked', action: 'resume-run', detail: 'held:pausedByYou' })
+  it('an amendment made alone applies at once and asks nobody', () => {
+    const id = spec('conv-1', 'alone')
+    changeSpec(env, id, (record, at) => amend(record, { change: 'added', text: 'It shows totals.', reason: 'Needed.', by: 'agent' }, 'alone', at).record)
+    expect(specItems()).toEqual([])
   })
 
-  it('a question item carries its card and a short question for the notification; a limit, budget or restart pause never becomes one', () => {
-    const status = (pending: unknown[]) => JSON.stringify({ pendingInterrupts: pending })
-    const question = { id: 'q1', nodePath: 'developer', kind: 'question', value: { kind: 'question', prompt: 'Task 2.1 needs touch controls, a declared non-goal: implement or drop?', text: 'Task 2.1 needs touch controls, a declared non-goal: implement or drop?', asker: 'build', options: [{ id: 'implement', label: 'Implement' }, { id: 'drop', label: 'Drop 2.1' }] } }
-    run('r-ask', 0); pauseLoopRun(db, 'r-ask'); db.prepare('UPDATE loop_runs SET runtime_status_json=? WHERE id=?').run(status([question]), 'r-ask')
-    run('r-restart-ask', 1); db.prepare("UPDATE loop_runs SET status='paused', restart_reason='restart', runtime_status_json=? WHERE id='r-restart-ask'").run(status([question]))
-    run('r-budget-ask', 2); pauseLoopRun(db, 'r-budget-ask', undefined, 'budget_paused'); db.prepare('UPDATE loop_runs SET runtime_status_json=? WHERE id=?').run(status([question]), 'r-budget-ask')
-    const byId = Object.fromEntries(source({ id: 'p1', name: 'Alpha', db }).collect().map((i) => [i.subjectId, i]))
-    expect(byId['r-ask']).toMatchObject({ kind: 'question', action: 'open-run', detail: 'Task 2.1 needs touch controls, a declared non-goal: implement or drop?',
-      question: { interruptId: 'q1', asker: 'developer', options: [{ id: 'implement' }, { id: 'drop' }] } })
-    expect(byId['r-ask'].version).toContain(':q1')
-    // A run cut off by a restart while it asked still asks the same question.
-    expect(byId['r-restart-ask']).toMatchObject({ kind: 'question', question: { interruptId: 'q1' } })
-    expect(byId['r-budget-ask']).toMatchObject({ kind: 'budget' })
-    expect(byId['r-budget-ask'].question).toBeUndefined()
+  it('lists a live Spec whose delivery waits only for the person\'s word, never while its agent is in a turn', () => {
+    const id = spec('conv-1', 'live')
+    expect(specItems()).toEqual([])
+    readyToDeliver(id)
+    expect(specItems()).toEqual([expect.objectContaining({ id: inboxItemId('p1', 'delivery', String(id)), kind: 'delivery', action: 'open-spec', specId: id, delivery: { waits: 'word' }, version: 'delivery:word:hash-1' })])
+    conversations['conv-1'] = { turnLive: true }
+    expect(specItems()).toEqual([])
   })
 
-  it('shows a run paused at a usage limit as a budget item that names the provider and its resume time', () => {
-    run('r-limit', 0); pauseLoopRun(db, 'r-limit', undefined, 'limit_paused')
-    saveLimitPause(db, 'r-limit', { providerId: 'claude', resumeAt: '2026-11-19T02:00:00.000Z', autoResume: true, message: 'limit', pausedAt: iso(-60_000), switchable: true })
-    run('r-limit-restart', 1); db.prepare("UPDATE loop_runs SET status='paused', restart_reason='restart' WHERE id='r-limit-restart'").run()
-    saveLimitPause(db, 'r-limit-restart', { providerId: 'codex', resumeAt: '2026-11-19T02:00:00.000Z', autoResume: false, message: 'limit', pausedAt: iso(-60_000), switchable: false })
-    const byId = Object.fromEntries(source({ id: 'p1', name: 'Alpha', db }).collect().map((i) => [i.subjectId, i]))
-    expect(byId['r-limit']).toMatchObject({ kind: 'budget', action: 'resume-run', detail: 'usage_limit:claude:2026-11-19T02:00:00.000Z' })
-    // Retained over a restart, still a limit; automatic resume off → no time promised.
-    expect(byId['r-limit-restart']).toMatchObject({ kind: 'budget', detail: 'usage_limit:codex:' })
+  it('a Spec built alone delivers on its own: its delivery asks nobody', () => {
+    readyToDeliver(spec('conv-1', 'alone'))
+    expect(specItems()).toEqual([])
   })
 
-  it('lists recent failed/blocked runs, drops old ones, successes and superseded ones', () => {
-    run('r-failed', 0); finishLoopRun(db, 'r-failed', { outcome: 'failed', finishedAt: iso(-60_000) })
-    run('r-blocked', 1); finishLoopRun(db, 'r-blocked', { outcome: 'blocked', finishedAt: iso(-60_000) })
-    run('r-old', 2, iso(-10 * 86_400_000)); finishLoopRun(db, 'r-old', { outcome: 'failed', finishedAt: iso(-9 * 86_400_000) })
-    run('r-ok', 3); finishLoopRun(db, 'r-ok', { outcome: 'success', finishedAt: iso(-60_000) })
-    run('r-superseded', 4, iso(-7_200_000)); finishLoopRun(db, 'r-superseded', { outcome: 'stalled', finishedAt: iso(-7_000_000) })
-    run('r-retry', 4, iso(-3_600_000)); finishLoopRun(db, 'r-retry', { outcome: 'success', finishedAt: iso(-3_000_000) })
-    const byId = Object.fromEntries(source({ id: 'p1', name: 'Alpha', db }).collect().map((i) => [i.subjectId, i]))
-    expect(Object.keys(byId).sort()).toEqual(['r-blocked', 'r-failed'])
-    expect(byId['r-failed']).toMatchObject({ kind: 'failed', title: 'Implement · #7', action: 'open-run' })
-    expect(byId['r-blocked'].kind).toBe('blocked')
+  it('lists blocking findings only once the reviews ran out: then only the person can let it out', () => {
+    readyToDeliver(spec('conv-1', 'live'), [{ blocking: true, text: 'The totals are wrong.' }])
+    expect(specItems()).toEqual([])
+    const other = spec('conv-2', 'live')
+    readyToDeliver(other, [{ blocking: true, text: 'The totals are wrong.' }], 3)
+    expect(specItems()).toEqual([expect.objectContaining({ kind: 'delivery', specId: other, delivery: { waits: 'findings', findings: ['R1'] } })])
   })
 
-  it('leaves runs a delivery already represents to the delivery', () => {
-    run('r-del', 0); finishLoopRun(db, 'r-del', { outcome: 'failed', finishedAt: iso(-60_000) })
-    delivery('d1', 0, 'implementation_failed', { runIds: ['r-del'], statusCode: 'implementation_failed' })
-    const items = source({ id: 'p1', name: 'Alpha', db }).collect()
-    expect(items.map((i) => i.subjectId)).toEqual(['d1'])
-  })
-})
-
-describe('inbox projection: rail runs waiting on the person', () => {
-  it('lists a paused rail run even though its building delivery represents it', () => {
-    run('r-question', 0); pauseLoopRun(db, 'r-question')
-    delivery('d-q', 0, 'building')
-    db.prepare(`UPDATE rail_pr_deliveries SET run_ids = '["r-question"]' WHERE id = 'd-q'`).run()
-    run('r-limit', 1); pauseLoopRun(db, 'r-limit', undefined, 'limit_paused')
-    saveLimitPause(db, 'r-limit', { providerId: 'claude', resumeAt: '2026-11-19T02:00:00.000Z', autoResume: true, message: 'limit', pausedAt: iso(-60_000), switchable: false })
-    delivery('d-l', 1, 'building')
-    db.prepare(`UPDATE rail_pr_deliveries SET run_ids = '["r-limit"]' WHERE id = 'd-l'`).run()
-    const byId = Object.fromEntries(source({ id: 'p1', name: 'Alpha', db }).collect().map((i) => [i.subjectId, i]))
-    expect(byId['r-question']).toMatchObject({ kind: 'question', action: 'open-run', railIndex: 0 })
-    expect(byId['r-limit']).toMatchObject({ kind: 'budget', action: 'resume-run', detail: 'usage_limit:claude:2026-11-19T02:00:00.000Z' })
-    expect(byId['d-q']).toBeUndefined()
-  })
-})
-
-describe('inbox projection: titles', () => {
-  it('names a run by the spec it works on (its delivery snapshot), with the spec ids alongside', () => {
-    run('r-held', 0); pauseLoopRun(db, 'r-held')
-    delivery('d-held', 0, 'building')
-    db.prepare(`UPDATE rail_pr_deliveries SET run_ids = '["r-held"]', spec_snapshot = ? WHERE id = 'd-held'`)
-      .run(JSON.stringify([{ ticketId: 7, title: 'Add the search filter', description: null, labels: [] }]))
-    run('r-bare', 1); pauseLoopRun(db, 'r-bare')
-    const byId = Object.fromEntries(source({ id: 'p1', name: 'Alpha', db }).collect().map((i) => [i.subjectId, i]))
-    expect(byId['r-held']).toMatchObject({ title: 'Add the search filter', ticketIds: [7] })
-    // No delivery snapshot: the loop's name stays the fallback.
-    expect(byId['r-bare']).toMatchObject({ title: 'Implement · #7', ticketIds: [7] })
-  })
-})
-
-describe('inbox projection: failure diagnosis', () => {
-  const diagnose = (input: Parameters<typeof deriveFailureDiagnosis>[0]) => serializeDiagnosis(deriveFailureDiagnosis(input))
-
-  it('labels a provider-limit run as blocked, with its reset hint and ranked remedies', () => {
-    run('r-limit', 0)
-    finishLoopRun(db, 'r-limit', { outcome: 'failed', finishedAt: iso(-60_000), failureDiagnosis: diagnose({ outcome: 'stalled', stallReason: 'provider_limit', providerLimit: { kind: 'session_limit', message: "You've hit your session limit", resetsAt: '3am (Europe/Madrid)' } }) })
-    const [item] = source({ id: 'p1', name: 'Alpha', db }).collect()
-    expect(item).toMatchObject({ kind: 'blocked', detail: "You've hit your session limit", diagnosis: { kind: 'provider_limit', confidence: 'high', resetAt: '3am (Europe/Madrid)', remedies: ['continue', 'open-logs', 'retry'] } })
-    expect(item.version).toContain('provider_limit')
+  it('lists a chain Specrails held, with its reason, and opens the chain; one the person held needs nobody', () => {
+    const a = spec('conv-a', null), b = spec('conv-b', null), c = spec('conv-c', null)
+    writeSpecChain(env.projectHome, { id: 'K1', name: 'Checkout', specs: [a, b], state: 'held', heldReason: 'The machine has no room for another build.', conversationId: 'conv-plan', createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)
+    writeSpecChain(env.projectHome, { id: 'K2', name: 'Held by the person', specs: [c], state: 'held', createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)
+    expect(specItems()).toEqual([expect.objectContaining({
+      id: inboxItemId('p1', 'chain', 'K1'), kind: 'chain', action: 'open-chain', subjectId: 'K1', title: 'Checkout', detail: 'The machine has no room for another build.', conversationId: 'conv-plan', specId: a,
+      chain: { id: 'K1', name: 'Checkout', standing: 'held', heldReason: 'The machine has no room for another build.', current: a, done: 0, total: 2 },
+    })])
   })
 
-  it('labels an environment blocker as blocked and keeps a plain failure as failed', () => {
-    run('r-env', 0); finishLoopRun(db, 'r-env', { outcome: 'failed', finishedAt: iso(-60_000), failureDiagnosis: diagnose({ outcome: 'failed', errorText: 'Verification cannot run in this environment: the registry rejected the credentials' }) })
-    run('r-tests', 1); finishLoopRun(db, 'r-tests', { outcome: 'failed', finishedAt: iso(-50_000), failureDiagnosis: diagnose({ outcome: 'failed', core: { kind: 'tests_failed', phase: 'fixer', rounds: 4, resumablePhase: 'fixer', confidence: 'high' } }) })
-    const byId = Object.fromEntries(source({ id: 'p1', name: 'Alpha', db }).collect().map((i) => [i.subjectId, i]))
-    expect(byId['r-env']).toMatchObject({ kind: 'blocked', diagnosis: { kind: 'environment', remedies: expect.arrayContaining(['fix-environment']) } })
-    expect(byId['r-tests']).toMatchObject({ kind: 'failed', diagnosis: { kind: 'tests_failed', rounds: 4, remedies: ['continue', 'edit-spec', 'open-logs', 'retry'] } })
-  })
-
-  it('never claims a cause for a run finished before diagnosis existed', () => {
-    run('r-old', 0); finishLoopRun(db, 'r-old', { outcome: 'failed', finishedAt: iso(-60_000) })
-    const [item] = source({ id: 'p1', name: 'Alpha', db }).collect()
-    expect(item).toMatchObject({ kind: 'failed', detail: 'failed', diagnosis: { kind: 'unknown', confidence: 'low', remedies: ['open-logs', 'retry'] } })
-  })
-
-  it('leads a failed delivery with its run\'s cause, not the settlement note about its partial work', () => {
-    run('r-env-del', 0)
-    finishLoopRun(db, 'r-env-del', { outcome: 'failed', finishedAt: iso(-60_000), failureDiagnosis: diagnose({ outcome: 'failed', errorText: 'Verification cannot run in this environment: `deno` is not installed or not on PATH' }) })
-    delivery('d-env', 0, 'implementation_failed', { runIds: ['r-env-del'], statusCode: 'implementation_failed', statusDetail: 'OpenSpec delivery blocked by new active changes: "openspec/changes/runtime-1". Archive the intended change and review unrelated work before delivery; files were preserved.' })
-    const [item] = source({ id: 'p1', name: 'Alpha', db }).collect()
-    expect(item.detail).toMatch(/deno/)
-    expect(item.detail).not.toMatch(/OpenSpec delivery blocked/)
-  })
-
-  it('explains a failed delivery through its last run', () => {
-    run('r-del', 0)
-    finishLoopRun(db, 'r-del', { outcome: 'stalled', finishedAt: iso(-60_000), failureDiagnosis: diagnose({ outcome: 'stalled', stallReason: 'idle_timeout' }) })
-    delivery('d1', 0, 'implementation_failed', { runIds: ['r-del'], statusCode: 'implementation_failed' })
-    const [item] = source({ id: 'p1', name: 'Alpha', db }).collect()
-    expect(item).toMatchObject({ subjectId: 'd1', kind: 'failed', diagnosis: { kind: 'tool_inactivity' } })
+  it('lists a chain stopped on one of its Specs only when others wait behind it', () => {
+    const a = spec('conv-a'), b = spec('conv-b', null), c = spec('conv-c')
+    changeSpec(env, a, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, at))
+    changeSpec(env, c, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, at))
+    writeSpecChain(env.projectHome, { id: 'K1', name: 'Checkout', specs: [a, b], state: 'running', createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)
+    writeSpecChain(env.projectHome, { id: 'K2', name: 'Last one stopped', specs: [c], state: 'running', createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)
+    const items = specItems()
+    expect(items.map(item => item.kind).sort()).toEqual(['chain', 'stopped', 'stopped'])
+    expect(items.find(item => item.kind === 'chain')).toMatchObject({ subjectId: 'K1', detail: 'Spec of conv-a', chain: { standing: 'stopped', current: a, done: 0, total: 2 } })
   })
 })
 
@@ -220,7 +157,7 @@ describe('inbox projection: jira', () => {
 
 describe('collectInbox', () => {
   const item = (projectId: string, id: string, at: string): InboxItem => ({
-    id: inboxItemId(projectId, 'review', id), projectId, projectName: projectId, kind: 'review', title: id, detail: null, at, version: 'v', action: 'open-review', subjectId: id, conversationId: null, diagnosis: null,
+    id: inboxItemId(projectId, 'stopped', id), projectId, projectName: projectId, kind: 'stopped', title: id, detail: null, at, version: 'v', action: 'open-spec', subjectId: id, conversationId: null,
   })
 
   it('orders newest first across projects and counts per project', () => {
@@ -246,11 +183,19 @@ describe('collectInbox', () => {
 
   it('keeps two projects separate: each source reads only its own database', () => {
     const dbB = initDb(':memory:')
-    delivery('only-in-a', 0, 'on_review')
-    createPrDelivery(dbB, { id: 'only-in-b', railIndex: 0, loopId: 'l', railKey: '0-l', ticketIds: [1], baseBranch: 'main', loopName: 'Implement', originSurface: 'agent' })
-    transitionDecision(dbB, 'only-in-b', 'building', 'on_review')
+    markOutboxDead(db, enqueueOutbox(db, { jiraIssueId: 'A-1', opType: 'comment', idempotencyKey: 'a', payload: {} }), 'gone')
+    markOutboxDead(dbB, enqueueOutbox(dbB, { jiraIssueId: 'B-1', opType: 'comment', idempotencyKey: 'b', payload: {} }), 'gone')
     const snap = collectInbox([source({ id: 'a', name: 'A', db }), source({ id: 'b', name: 'B', db: dbB })])
-    expect(snap.items.map((i) => `${i.projectId}:${i.subjectId}`).sort()).toEqual(['a:only-in-a', 'b:only-in-b'])
+    expect(snap.items.map((i) => `${i.projectId}:${i.title}`).sort()).toEqual(['a:A-1 · comment', 'b:B-1 · comment'])
+  })
+
+  it('a failing Spec read costs only the Spec items', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    markOutboxDead(db, enqueueOutbox(db, { jiraIssueId: '1', opType: 'comment', idempotencyKey: 'k', payload: {} }), 'gone')
+    readyToDeliver(spec('conv-1', 'live'))
+    facts = () => { throw new Error('conversation store locked') }
+    expect(specItems().map(i => i.kind)).toEqual(['jira'])
+    warn.mockRestore()
   })
 })
 
@@ -270,7 +215,8 @@ describe('domain helpers', () => {
 
 describe('GET /inbox', () => {
   it('projects every registered project context', async () => {
-    delivery('d1', 0, 'on_review')
+    const id = enqueueOutbox(db, { jiraIssueId: '10001', opType: 'transition', idempotencyKey: 'k1', payload: {} })
+    markOutboxDead(db, id, 'Transition not allowed')
     const router = express.Router()
     registerInboxRoutes(router, { listContexts: () => [{ project: { id: 'p1', name: 'Alpha' }, db }], withSpendSnapshot: <T>(fn: () => T): T => fn() } as never)
     const app = express(); app.use('/api', router)
@@ -278,34 +224,54 @@ describe('GET /inbox', () => {
     try {
       const body = await (await fetch(`${fixture.baseUrl}/api/inbox`)).json() as { items: InboxItem[]; projects: unknown[] }
       expect(body.items).toHaveLength(1)
-      expect(body.items[0]).toMatchObject({ projectId: 'p1', kind: 'review', subjectId: 'd1' })
+      expect(body.items[0]).toMatchObject({ projectId: 'p1', kind: 'jira', subjectId: String(id) })
       expect(body.projects).toEqual([{ projectId: 'p1', projectName: 'Alpha', count: 1 }])
     } finally { await fixture.close() }
   })
 })
 
-describe('inbox projection: spend caps (CD5)', () => {
+describe('inbox projection: spend limits', () => {
   const cap = (over: Partial<import('../../execution').CapStatus> = {}): import('../../execution').CapStatus =>
     ({ scope: 'project', period: 'week', budgetUsd: 20, spentUsd: 21, exhausted: true, resetsAt: '2026-10-26T00:00:00.000Z', ...over })
   const withCaps = (caps: import('../../execution').CapStatus[]) =>
     createProjectInboxSource({ project: { id: 'p1', name: 'Alpha' }, db, caps: () => caps }, () => NOW).collect()
 
-  it('lists a reached cap with a Raise-cap action and leaves the unreached ones out', () => {
+  it('lists a reached limit with a raise-limit action and leaves the unreached ones out', () => {
     const items = withCaps([cap(), cap({ period: 'month', spentUsd: 3, exhausted: false }), cap({ scope: 'desktop', period: 'day' })])
-    expect(items.map((i) => i.id).sort()).toEqual(['p1:budget:cap-desktop-day', 'p1:budget:cap-project-week'])
+    expect(items.map((i) => i.id).sort()).toEqual(['p1:limit:desktop-day', 'p1:limit:project-week'])
     expect(items.find((i) => i.subjectId === 'project:week')).toMatchObject({
-      kind: 'budget', action: 'raise-cap', projectId: 'p1', at: new Date(NOW).toISOString(),
-      cap: { scope: 'project', period: 'week', budgetUsd: 20, spentUsd: 21, resetsAt: '2026-10-26T00:00:00.000Z' },
+      kind: 'limit', action: 'raise-limit', projectId: 'p1', at: new Date(NOW).toISOString(),
+      limit: { scope: 'project', period: 'week', limitUsd: 20, spentUsd: 21, resetsAt: '2026-10-26T00:00:00.000Z' },
     })
   })
 
-  it('re-arms a dismissal when the cap is raised or the period rolls over (version moves)', () => {
+  it('re-arms a dismissal when the limit is raised or the period rolls over (version moves)', () => {
     const v = (c: import('../../execution').CapStatus) => withCaps([c])[0].version
     expect(v(cap({ budgetUsd: 25 }))).not.toBe(v(cap()))
     expect(v(cap({ resetsAt: '2026-11-02T00:00:00.000Z' }))).not.toBe(v(cap()))
   })
 
-  it('shows nothing without caps and survives a failing cap reader', () => {
+  it('names what waits behind a spent limit: the Specs on rails that get nothing new, and the chains waiting on them', () => {
+    const a = spec('conv-a'); spec('conv-b'); const stoppedRail = spec('conv-c'), next = spec('conv-n', null)
+    spec('conv-live', 'live')
+    changeSpec(env, stoppedRail, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'Used up.' }, at))
+    // A rail whose agent is in a turn is still working, not waiting.
+    conversations['conv-b'] = { turnLive: true }
+    writeSpecChain(env.projectHome, { id: 'K1', name: 'Checkout', specs: [a, next], state: 'running', createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)
+    const items = createProjectInboxSource({ project: { id: 'p1', name: 'Alpha' }, db, specs: { env, facts: (id, since) => facts(id, since) }, caps: () => [cap()] }, () => NOW).collect().filter((i) => i.kind === 'limit')
+    expect(items).toEqual([expect.objectContaining({ detail: '1 Spec on a rail and 1 chain wait for it.', limit: expect.objectContaining({ waiting: { rails: 1, chains: 1 } }) })])
+    conversations['conv-b'] = {}
+    const two = createProjectInboxSource({ project: { id: 'p1', name: 'Alpha' }, db, specs: { env, facts: (id, since) => facts(id, since) }, caps: () => [cap()] }, () => NOW).collect().find((i) => i.kind === 'limit')
+    expect(two?.detail).toBe('2 Specs on rails and 1 chain wait for it.')
+  })
+
+  it('an app-wide limit counts what waits in every project; nothing waiting says nothing', () => {
+    const items = createProjectInboxSource({ project: { id: 'p1', name: 'Alpha' }, db, specs: { env, facts }, caps: () => [cap({ scope: 'desktop' }), cap()], appWaiting: () => ({ rails: 3, chains: 0 }) }, () => NOW).collect()
+    expect(items.find((i) => i.subjectId === 'desktop:week')).toMatchObject({ detail: '3 Specs on rails wait for it.', limit: { waiting: { rails: 3, chains: 0 } } })
+    expect(items.find((i) => i.subjectId === 'project:week')).toMatchObject({ detail: null, limit: { waiting: { rails: 0, chains: 0 } } })
+  })
+
+  it('shows nothing without limits and survives a failing limit reader', () => {
     expect(withCaps([])).toEqual([])
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     expect(createProjectInboxSource({ project: { id: 'p1', name: 'Alpha' }, db, caps: () => { throw new Error('boom') } }, () => NOW).collect()).toEqual([])

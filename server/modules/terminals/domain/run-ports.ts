@@ -2,7 +2,7 @@
 // listening port. No I/O: the runtime feeds lease tables, process tables and
 // listener output in.
 //
-// Why: rails launched together each start their own dev server or e2e
+// Why: Specs built at the same time each start their own dev server or e2e
 // webServer. Without a port of their own they all reach for :3000 and the
 // loser fails its checks with EADDRINUSE, which read as "tests failed".
 // Each run worktree therefore leases a small block of ports, exported to
@@ -13,11 +13,11 @@ import { commandReferencesPath, type ProcessSample } from './mission-resources'
 
 /** First port of the reserved area. Below every common OS ephemeral range
  *  (Linux 32768+, macOS/Windows 49152+) and clear of the usual dev ports. */
-export const DEFAULT_RUN_PORT_BASE = 30100
+const DEFAULT_RUN_PORT_BASE = 30100
 /** Ports per run: the app, its HMR/websocket, an API, a preview, e2e, … */
-export const DEFAULT_RUN_PORT_BLOCK_SIZE = 10
+const DEFAULT_RUN_PORT_BLOCK_SIZE = 10
 /** Blocks in the reserved area (30100–32099 by default). */
-export const DEFAULT_RUN_PORT_BLOCKS = 200
+const DEFAULT_RUN_PORT_BLOCKS = 200
 
 export interface RunPortArea {
   base: number
@@ -93,13 +93,10 @@ export function runPortEnv(lease: RunPortLease | null, env: NodeJS.ProcessEnv): 
   }
 }
 
-/** Env keys this feature owns (frozen-host replay and tests). */
-export const RUN_PORT_ENV_KEYS = ['SPECRAILS_RUN_PORT', 'SPECRAILS_RUN_PORT_RANGE_START', 'SPECRAILS_RUN_PORT_RANGE_END'] as const
-
 /**
  * Whether `candidate` is a run worktree: `<specrailsHome>/.specrails/projects/<slug>/worktrees/<…>/<…>`,
- * the root every isolated rail, loop and Intent worktree is mounted under. Anything else (the
- * project checkout, a mission cwd) gets no lease.
+ * the root the checkout of every Spec is mounted under. Anything else (the project checkout, a mission
+ * cwd) gets no lease.
  */
 export function isRunWorktreePath(candidate: string, projectsRoot: string, windows = false): boolean {
   const norm = (value: string) => {
@@ -197,9 +194,9 @@ function procHost(hex: string, family: 4 | 6): string {
 // ─── Attribution ────────────────────────────────────────────────────────────
 
 /** How the owner was established: the process's own cwd, a command line that names the worktree, or neither. */
-export type PortAttributionConfidence = 'cwd' | 'command' | 'none'
+type PortAttributionConfidence = 'cwd' | 'command' | 'none'
 
-export interface RunPortOwner {
+interface RunPortOwner {
   worktreePath: string
   /** Assigned block of that worktree, when it holds one. */
   lease: RunPortLease | null
@@ -254,41 +251,4 @@ export function attributeListeners(
     out.push({ ...listener, owner: owner ?? leaseHolder, confidence, squatting })
   }
   return out.sort((a, b) => a.port - b.port || (a.pid ?? 0) - (b.pid ?? 0))
-}
-
-// ─── Port conflicts in run output ───────────────────────────────────────────
-
-const CONFLICT_HINT = /EADDRINUSE|address already in use|port \d{2,5} is (?:already )?in use|already in use.*port/i
-const PORT_PATTERNS = [
-  /EADDRINUSE[^\n]*?(?::|port\s+)(\d{2,5})\b/i,
-  /address already in use[^\n]*?(?::|port\s+)(\d{2,5})\b/i,
-  /port\s+(\d{2,5})\s+is\s+(?:already\s+)?in\s+use/i,
-  /(?::|port\s+)(\d{2,5})\b[^\n]*?address already in use/i,
-]
-
-export interface PortConflict {
-  /** The contested port when the message names one. */
-  port: number | null
-  /** The output line, bounded. */
-  line: string
-}
-
-/**
- * A port-collision signature in one output line: Node's `EADDRINUSE`, the
- * POSIX "Address already in use" (Python, Go, Ruby, Java), and dev servers'
- * "Port 3000 is in use". A cheap substring gate runs before any regex.
- */
-export function detectPortConflict(line: string): PortConflict | null {
-  if (!line || line.length > 64 * 1024) return null
-  const lower = line.toLowerCase()
-  if (!lower.includes('eaddrinuse') && !lower.includes('in use')) return null
-  if (!CONFLICT_HINT.test(line)) return null
-  let port: number | null = null
-  for (const pattern of PORT_PATTERNS) {
-    const match = pattern.exec(line)
-    const value = match ? Number(match[1]) : NaN
-    if (Number.isInteger(value) && value >= 1 && value <= 65535) { port = value; break }
-  }
-  const flat = line.replace(/\s+/g, ' ').trim()
-  return { port, line: flat.length > 280 ? `${flat.slice(0, 279)}…` : flat }
 }

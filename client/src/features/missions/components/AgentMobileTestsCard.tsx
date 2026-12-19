@@ -1,21 +1,20 @@
-// ─── The app's own tests (OpenSpec change `add-mobile-app-tests`) ────────────
+// ─── The app's own tests ──────────────────────────────────────────────────────
 // A server-authored system row (`mobile-tests`) for a run of the app's tests (XCTest on the simulator, Gradle unit
-// and instrumented, flutter test, Jest) the mission's agent or the person started. Updated in place while it runs:
-// each suite with its counts and duration, and its failures (test, message, file:line) one click away.
+// and instrumented, flutter test, Jest) the mission's agent started. Updated in place while it runs: each suite
+// with its counts and duration, and its failures (test, message, file:line) one click away.
 
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, ChevronRight, FlaskConical, Loader2, RotateCw } from 'lucide-react'
+import { ChevronDown, ChevronRight, FlaskConical } from 'lucide-react'
 import { cn } from '../../../lib/utils'
 import { RunStateGlyph } from '../../../components/ui/run-state/run-state-glyph'
 import { RunStatePill } from '../../../components/ui/run-state/run-state-pill'
 import type { RunState } from '../../../components/ui/run-state/run-state'
-import { runAppTests } from '../lib/mobile-app-tests'
 
 type SuiteStatus = 'passed' | 'failed' | 'error' | 'skipped'
-export interface MobileTestsFailure { name: string; message: string; file: string | null; line: number | null; severity?: 'error' | 'warning' }
-export interface MobileTestsSuite { kind: string; platform: 'ios' | 'android' | null; label: string; status: SuiteStatus; total: number; passed: number; failed: number; skipped: number; durationMs: number; detail: string | null; failures: MobileTestsFailure[]; moreFailures?: number; issues?: { errors: number; warnings: number } }
-export interface MobileTestsRow {
+interface MobileTestsFailure { name: string; message: string; file: string | null; line: number | null; severity?: 'error' | 'warning' }
+interface MobileTestsSuite { kind: string; platform: 'ios' | 'android' | null; label: string; status: SuiteStatus; total: number; passed: number; failed: number; skipped: number; durationMs: number; detail: string | null; failures: MobileTestsFailure[]; moreFailures?: number; issues?: { errors: number; warnings: number } }
+interface MobileTestsRow {
   kind: 'mobile-tests'
   projectId: string
   conversationId: string | null
@@ -53,8 +52,6 @@ const seconds = (ms: number) => (ms >= 60_000 ? `${Math.floor(ms / 60_000)}m ${M
 export function AgentMobileTestsCard({ row }: { row: MobileTestsRow }) {
   const { t } = useTranslation('agent')
   const [open, setOpen] = useState<Set<number>>(() => new Set(row.suites.map((suite, index) => (suite.status === 'failed' ? index : -1)).filter((index) => index >= 0)))
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   // Tests and linters count apart: a test fails, a linter reports errors.
   const tests = row.suites.filter((suite) => !suite.issues)
   const failed = tests.reduce((sum, suite) => sum + suite.failed, 0)
@@ -64,12 +61,6 @@ export function AgentMobileTestsCard({ row }: { row: MobileTestsRow }) {
     : row.state === 'passed' ? (total ? t('appTests.passed', { count: total }) : t('appTests.lintPassed'))
     : row.state === 'failed' ? (failed ? t('appTests.failed', { count: failed, total }) : t('appTests.lintFailed', { count: lintErrors }))
     : t('appTests.error')
-  const rerun = async () => {
-    setBusy(true); setError(null)
-    const outcome = await runAppTests(row.projectId, { conversationId: row.conversationId, platforms: row.platforms, scopes: row.scopes })
-    setBusy(false)
-    if (!outcome.ok) setError(outcome.error || t('appTests.runFailed'))
-  }
 
   return (
     <section data-testid="agent-mobile-tests" data-state={row.state} aria-label={t('appTests.title')} className="rounded-xl border border-border/60 bg-surface/50 px-3.5 py-3 text-xs">
@@ -124,15 +115,6 @@ export function AgentMobileTestsCard({ row }: { row: MobileTestsRow }) {
                 )
               })}
             </ul>
-          )}
-          {error && <p role="alert" className="mt-1.5 leading-4 text-destructive">{error}</p>}
-          {row.state !== 'running' && row.conversationId && (
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              <button type="button" data-agent-interactive data-testid="agent-mobile-tests-rerun" disabled={busy} onClick={() => void rerun()}
-                className="inline-flex min-h-7 items-center gap-1.5 rounded-md border border-border/60 px-2.5 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60">
-                {busy ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : <RotateCw className="h-3 w-3" aria-hidden />}{t('appTests.rerun')}
-              </button>
-            </div>
           )}
         </div>
       </div>

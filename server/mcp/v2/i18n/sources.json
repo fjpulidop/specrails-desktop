@@ -8,7 +8,6 @@
     "status.blocked": "common:runState.blocked",
     "status.failed": "common:runState.failed",
     "status.succeeded": "common:runState.done",
-    "status.cancelled": "common:status.canceled",
     "status.ready_for_review": "common:runState.review",
     "appState.queued": "common:runState.queued",
     "appState.working": "common:runState.working",

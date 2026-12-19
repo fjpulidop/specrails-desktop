@@ -94,16 +94,13 @@ describe('MissionSessionProjector', () => {
   describe('inputs no runner follows', () => {
     let detached: Set<string>
     let inputStates: Array<{ inputId: string; state: string }>
-    let retirements: Array<{ reason: string | null; state: string; mission: boolean }>
     beforeEach(() => {
       detached = new Set()
       inputStates = []
-      retirements = []
       projector = new MissionSessionProjector(conversationId, {
         db, broadcast: (message) => broadcasts.push(message), adapterFor: getAdapter,
         detachedInput: (_session, inputId) => detached.has(inputId),
         onInputState: (_conversation, _session, input) => inputStates.push(input),
-        onProcessRetired: (_conversation, retirement) => retirements.push(retirement),
       })
     })
 
@@ -138,21 +135,6 @@ describe('MissionSessionProjector', () => {
         { type: 'turn.completed', turnId: 'u3', status: 'completed', text: 'mine', usage: usage(0.1) },
       ])
       expect(listAgentMessages(db, conversationId)).toHaveLength(1)
-    })
-
-    it('reports why Core retired the provider process', () => {
-      feed([
-        { type: 'session.process', state: 'started', generation: 1 },
-        { type: 'session.process', state: 'retired', generation: 1, reason: 'limit' },
-        { type: 'session.process', state: 'started', generation: 2 },
-        // Core 5.23 says which cap was reached.
-        { type: 'session.process', state: 'retired', generation: 2, reason: 'limit', limit: { kind: 'time', sinceLastUserTurnMs: 7_200_000, spentUsd: 3.5, limitMs: 7_200_000, turnCut: false, toolCut: false } },
-      ])
-      expect(retirements).toEqual([
-        expect.objectContaining({ state: 'retired', reason: 'limit', mission: true }),
-        expect.objectContaining({ reason: 'limit', limit: expect.objectContaining({ kind: 'time', sinceLastUserTurnMs: 7_200_000 }) }),
-      ])
-      expect(retirements[0]).not.toHaveProperty('limit')
     })
   })
 

@@ -11,10 +11,9 @@ the read-only HTTP view. The client feature is
 | Source | Where it is observed |
 | --- | --- |
 | Core session `provider.rate-limit` (contract 5.14) | `SessionHostRegistry` `onRateLimit` (composition in `server/index.ts`) |
-| Core runtime `agent-event` kind `rate-limit` (jobs, rails, loops) | `agent-runtime-bridge.ts`, live job/loop stream handlers through [stream-observer](runtime/stream-observer.ts) |
-| Claude `rate_limit_event` of turns Desktop spawns itself | live line handlers (chat, missions, jobs, interactive steps) through [stream-observer](runtime/stream-observer.ts); never replays of stored logs |
+| Claude `rate_limit_event` of turns Desktop spawns itself | live line handlers (missions, the CLI spawn lifecycle) through [stream-observer](runtime/stream-observer.ts); never replays of stored logs |
 | Provider prose ("You've hit your session limit · resets 3am (Europe/Madrid)") | `server/provider-limit.ts` classifier, kept as the fallback for providers/versions without the typed event; [resolveResetText](domain.ts) turns the words into an instant when they pin one down |
-| Subscription usage (OAuth / app-server) | read lazily from the usage service; run reports also update its rows (no extra polling) |
+| Subscription usage (OAuth / app-server) | read lazily from the usage service; observed reports also update its rows (no extra polling) |
 
 ## Rules
 
@@ -25,18 +24,14 @@ the read-only HTTP view. The client feature is
   last reset).
 - Levels: `warning` at ≥80 %, `critical` at ≥90 %, `rejected`.
 - A replayed, older report never moves the state backwards.
-- Engines share a quota only within one provider id (`sharesQuota`).
-- Work handed to another provider after a refusal carries the prior record as
-  historical data the new agent must not obey ([historicalContext](domain.ts)).
 
 ## Persistence
 
 Only refusals (window → reset) are persisted, as one `desktop_settings` value
 (`provider_quota_refusals_v1`) written when that set changes: a restart must
-not forget that the account refuses requests (launching more rails into it),
-while utilization is re-read by the subscription reader and the next run. A
-loop run paused at a limit persists its own `resumeAt` with the run (see the
-loops module).
+not forget that the account refuses requests (starting more work against it),
+while utilization is re-read by the subscription reader and the next report.
+Missions and the rail supervisor read `quotaResumeAt` / `quotaView` to wait.
 
 ## Resuming at a reset
 
@@ -52,6 +47,6 @@ wake). The server has no OS power events, so this gap rule is the guard.
 - `runtime/quota-reports.ts`: `reportRateLimit`, `reportProviderRefusal`, `quotaResumeAt`, `quotaView`, `scheduleLimitResume`.
 - `runtime/stream-observer.ts`: live stream lines → reports.
 - `adapters/http.ts`: `GET /api/provider-quota`.
-- `domain.ts`: pure rules (also used by loops, missions and recovery callers).
+- `domain.ts`: pure rules (also used by missions).
 
 Run `npx vitest run server/modules/provider-quota`.

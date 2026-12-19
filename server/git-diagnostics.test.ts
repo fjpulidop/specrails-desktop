@@ -7,7 +7,6 @@ import {
   runGitDiagnostic,
   isGitDiagnosticAction,
   GIT_DIAGNOSTIC_ACTIONS,
-  gitDiagnosticHelp,
   type DiagnosticExec,
 } from './git-diagnostics'
 
@@ -57,12 +56,10 @@ describe('git-diagnostics — fixed read-only allowlist', () => {
     expect(r.stdout).toContain('…(truncated)')
   })
 
-  it('isGitDiagnosticAction guards the allowlist; help covers every action', () => {
+  it('isGitDiagnosticAction guards the allowlist', () => {
     expect(isGitDiagnosticAction('remote')).toBe(true)
     expect(isGitDiagnosticAction('push')).toBe(false)
     expect(isGitDiagnosticAction(42)).toBe(false)
-    const help = gitDiagnosticHelp()
-    for (const a of GIT_DIAGNOSTIC_ACTIONS) expect(help[a]).toBeTruthy()
   })
 })
 

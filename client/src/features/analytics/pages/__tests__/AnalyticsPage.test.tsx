@@ -24,10 +24,7 @@ vi.mock('../../../../hooks/useDesktop', () => ({
     activeProjectId: 'proj-1',
     projects: desktop.projects,
     isLoading: false,
-    setupProjectIds: new Set(),
     setActiveProjectId: vi.fn(),
-    startSetupWizard: vi.fn(),
-    completeSetupWizard: vi.fn(),
     addProject: vi.fn(),
     removeProject: vi.fn(),
   }),
@@ -46,9 +43,6 @@ vi.mock('sonner', () => ({
 }))
 
 // Stub all dashboard child components to keep test focus on the page wiring.
-vi.mock('../../components/LegacyWorkflowUsage', () => ({
-  LegacyWorkflowUsage: ({ projectId }: { projectId: string }) => <div data-testid="legacy-usage">{projectId}</div>,
-}))
 vi.mock('../../components/SpendingHero', () => ({
   SpendingHero: ({ data }: { data: unknown }) => (
     <div data-testid="hero">{data ? 'hero-loaded' : 'hero-loading'}</div>
@@ -67,9 +61,6 @@ vi.mock('../../components/ProviderBreakdownCard', () => ({
 }))
 vi.mock('../../components/SpendingTimeline', () => ({
   SpendingTimeline: () => <div data-testid="timeline">timeline</div>,
-}))
-vi.mock('../../components/QuickVsExploreCard', () => ({
-  QuickVsExploreCard: () => <div data-testid="qvse">qvse</div>,
 }))
 vi.mock('../../components/ModelBreakdown', () => ({
   // Expose onSelectModel via a clickable button so the page's model-filter
@@ -115,7 +106,7 @@ const emptySpending = {
     deltaPct: null,
     avgCostPerRun: null,
   },
-  bySurface: [], byModel: [], byMode: [], byProvider: [], dailyTimeline: [], scatter: [], topTickets: [],
+  bySurface: [], byModel: [], byProvider: [], dailyTimeline: [], scatter: [], topTickets: [],
   trackingStartedAt: null, rangeFrom: '', rangeTo: '',
 }
 const emptyInvocations = { rows: [], total: 0, truncated: false, totalAvailable: 0 }
@@ -135,17 +126,15 @@ function renderPage() {
 describe('AnalyticsPage', () => {
   beforeEach(() => { vi.clearAllMocks(); mockFetch(); desktop.projects = []; desktop.available = {} })
 
-  it('renders the seven dashboard blocks once data loads', async () => {
+  it('renders the dashboard blocks once data loads', async () => {
     renderPage()
     await waitFor(() => expect(screen.getByTestId('hero').textContent).toBe('hero-loaded'))
     expect(screen.getByTestId('breakdown')).toBeInTheDocument()
     expect(screen.getByTestId('timeline')).toBeInTheDocument()
-    expect(screen.getByTestId('qvse')).toBeInTheDocument()
     expect(screen.getByTestId('models')).toBeInTheDocument()
     expect(screen.getByTestId('scatter')).toBeInTheDocument()
     expect(screen.getByTestId('top')).toBeInTheDocument()
     expect(screen.getByTestId('table')).toBeInTheDocument()
-    expect(screen.getByTestId('legacy-usage')).toHaveTextContent('proj-1')
   })
 
   const withProviders = (byProvider: Array<{ provider: string; count: number }>) => {
@@ -219,7 +208,6 @@ describe('AnalyticsPage', () => {
     }
     // Secondary cards live in the collapsed "more breakdowns" section.
     const more = screen.getByTestId('analytics-more-breakdowns')
-    expect(more).toContainElement(screen.getByTestId('qvse'))
     expect(more).toContainElement(screen.getByTestId('scatter'))
     expect(screen.queryByTestId('agent-missions-card')).not.toBeInTheDocument()
   })

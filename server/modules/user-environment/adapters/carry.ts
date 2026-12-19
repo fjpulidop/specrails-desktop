@@ -35,7 +35,7 @@ import {
 import { personHome, providerConfigHome, type EnvironmentLocation, type EnvironmentProvider } from './detect'
 
 /** What one turn carries from the person's user scope. */
-export interface CarriedScope {
+interface CarriedScope {
   root: string
   children: readonly string[]
   settings: CarriedLocalSettings | null
@@ -117,7 +117,7 @@ function readSidecar(dir: string): Sidecar {
   }
 }
 
-export interface CarryResult {
+interface CarryResult {
   linked: number
   settings: 'carried' | 'none' | 'not-managed'
   instructions: boolean
@@ -220,7 +220,7 @@ export function carryIntoWorktree(dir: string, providerDir: string, root: Overla
 
 // ─── Composition ─────────────────────────────────────────────────────────────
 
-export interface UserEnvironmentCarrierOptions extends EnvironmentLocation {
+interface UserEnvironmentCarrierOptions extends EnvironmentLocation {
   provider: (providerId: string) => (EnvironmentProvider & { projectDirName: string }) | null
   /** App setting (default on). */
   enabled: () => boolean

@@ -6,7 +6,7 @@ import type { DbInstance } from '../../../db'
 import { getDesktopSetting, setDesktopSetting } from '../../../desktop-db'
 import { parseUserEnvironmentSetting, validateUserEnvironmentPatch, type UserEnvironmentSetting } from '../domain'
 
-export const USER_ENVIRONMENT_SETTING_KEY = 'user_environment'
+const USER_ENVIRONMENT_SETTING_KEY = 'user_environment'
 
 export function readUserEnvironmentSetting(db: DbInstance): UserEnvironmentSetting {
   try { return parseUserEnvironmentSetting(getDesktopSetting(db, USER_ENVIRONMENT_SETTING_KEY)) } catch { return parseUserEnvironmentSetting(null) }

@@ -28,7 +28,6 @@
       "existingTitle": "Progetto esistente",
       "existingDescription": "Usa un repository locale o clonane uno da GitHub.",
       "newTitle": "Nuovo progetto",
-      "newDescription": "Descrivi un'idea e ottieni un repo inizializzato con un backlog della Milestone 1.",
       "missionTitle": "Parlarne in una missione",
       "missionDescription": "Di' all'agente cosa vuoi ottenere: trova i repository adatti (o ne crea uno nuovo) e prepara il progetto per te."
     },
@@ -117,13 +116,12 @@
   },
   "welcome": {
     "title": "Benvenuto in <spec>spec</spec><rails>rails</rails>",
-    "tagline": "Specs in ingresso, pull request riviste in uscita.",
+    "tagline": "Spec in ingresso, pull request riviste in uscita.",
     "description": "Specrails gestisce più progetti da un'unica interfaccia. Aggiungi il tuo primo progetto per iniziare.",
     "addFirstProject": "Aggiungi il tuo primo progetto",
     "jiraHint": "Collega ogni progetto alla sua board Jira — le spec restano sincronizzate in entrambe le direzioni.",
     "mcpHint": "Collega strumenti IA esterni a Specrails tramite un server MCP locale sicuro: attivo di default, gestiscilo in Impostazioni → MCP.",
     "agentChatHint": "Gestisci Specrails chattando — un agente integrato gestisce spec, rail e analisi per te tramite l'MCP locale. Aprilo dalla bolla o con ⌘⇧A.",
-    "localEnginesHint": "Solo un modello locale? Aggiungi un endpoint compatibile OpenAI in Impostazioni → Provider di IA e ogni superficie — rail, chat, missioni — lo userà per impostazione predefinita.",
-    "replayTour": "Rivedi il tour"
+    "localEnginesHint": "Solo un modello locale? Aggiungi un endpoint compatibile OpenAI in Impostazioni → Provider di IA e ogni superficie — rail, chat, missioni — lo userà per impostazione predefinita."
   }
 }

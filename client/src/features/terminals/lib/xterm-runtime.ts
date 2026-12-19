@@ -10,7 +10,7 @@ import type { WebLinksAddon } from '@xterm/addon-web-links'
 import type { SearchAddon } from '@xterm/addon-search'
 import type { Unicode11Addon } from '@xterm/addon-unicode11'
 
-export interface XtermRuntime {
+interface XtermRuntime {
   Terminal: typeof Terminal
   FitAddon: typeof FitAddon
   WebLinksAddon: typeof WebLinksAddon

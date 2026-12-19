@@ -13,25 +13,24 @@ import { createMissionResourceHistoryStore } from './modules/terminals/runtime/m
 
 const tableReader = vi.hoisted(() => vi.fn())
 const agentManager = vi.hoisted(() => ({ activeConversationIds: vi.fn(), getProcessPids: vi.fn() }))
+const checkout = vi.hoisted(() => ({ of: vi.fn() }))
 // A 10-core machine: every CPU value is a share of it.
 vi.mock('./modules/terminals/runtime/app-resources', async (load) => ({ ...(await load<typeof import('./modules/terminals/runtime/app-resources')>()), logicalCores: () => 10 }))
 vi.mock('./transient-children', () => ({ listBackgroundProcesses: vi.fn() }))
 vi.mock('./modules/missions/runtime/agent-chat-registry', () => ({ getAgentChatManager: () => agentManager }))
+vi.mock('./modules/terminals/runtime/mission-checkout', () => ({ missionCheckout: (_project: unknown, conversationId: string) => checkout.of(conversationId) }))
 vi.mock('./modules/terminals/runtime/resource-sampler', async (orig) => ({
   ...(await orig<typeof import('./modules/terminals/runtime/resource-sampler')>()),
   createProcessTableReader: () => (() => tableReader()) as ProcessTableReader,
   readDiskUsage: vi.fn(async () => 4096),
 }))
 
+/** A project whose mission `chat-1` builds a Spec in `worktreePath` (or builds none). */
 function app(worktreePath: string | null, db = initDb(':memory:')) {
   const a = express()
   const router = Router()
-  const ctx = () => ({
-    project: { id: 'p1' },
-    db,
-    chatManager: { getProcessPids: (id: string) => (id === 'chat-1' ? [10] : []) },
-    flow: { getByConversation: (id: string) => (id === 'chat-1' && worktreePath ? { worktreePath } : null) },
-  })
+  checkout.of.mockImplementation((id: string) => (id === 'chat-1' && worktreePath ? { path: worktreePath } : null))
+  const ctx = () => ({ project: { id: 'p1' }, db })
   registerMissionResourceRoutes({ router, ctx } as unknown as ProjectRoutesDeps)
   a.use('/api/projects', router)
   return a
@@ -39,7 +38,8 @@ function app(worktreePath: string | null, db = initDb(':memory:')) {
 
 beforeEach(() => {
   agentManager.activeConversationIds.mockReset().mockReturnValue([])
-  agentManager.getProcessPids.mockReset().mockReturnValue([])
+  agentManager.getProcessPids.mockReset().mockImplementation((id: string) => (id === 'chat-1' ? [10] : []))
+  checkout.of.mockReset().mockReturnValue(null)
   vi.mocked(listBackgroundProcesses).mockReset().mockReturnValue([
     { processId: 'e1', pid: 11, command: 'npm run dev', chatId: 'chat-1', projectId: 'p1' } as never,
   ])
@@ -70,7 +70,6 @@ describe('mission resources routes', () => {
     const a = express(); const router = Router()
     registerMissionResourceRoutes({ router, ctx: (req: { params: { projectId: string } }) => ({
       project: { id: req.params.projectId }, db, desktopDb,
-      chatManager: { getProcessPids: () => [] },
     }) } as unknown as ProjectRoutesDeps)
     a.use('/api/projects', router)
     try {
@@ -98,6 +97,23 @@ describe('mission resources routes', () => {
     expect(res.body.history[1]).toEqual({ at: 2000, cpuPercent: 0.7, memoryBytes: 70, processCount: 2 })
   })
 
+  it('counts what runs in the checkout of the Spec the mission builds, and a step of work Specrails reports itself', async () => {
+    tableReader.mockResolvedValue([
+      { pid: 10, ppid: 1, cpuPercent: 5, rssBytes: 1000, command: 'claude' },
+      { pid: 20, ppid: 1, cpuPercent: 1, rssBytes: 500, command: 'node /tmp/wt/node_modules/.bin/vitest' },
+      { pid: 30, ppid: 1, cpuPercent: 2, rssBytes: 700, command: 'xcodebuild test' },
+      { pid: 99, ppid: 1, cpuPercent: 50, rssBytes: 9999, command: 'unrelated' },
+    ])
+    vi.mocked(listBackgroundProcesses).mockReturnValue([
+      // The app's own tests: listed while a step runs (pid 30), not between steps (no pid).
+      { processId: 'o1', pid: 30, command: 'App tests · iOS', chatId: 'chat-1', projectId: 'p1', observed: true } as never,
+      { processId: 'o2', pid: 0, command: 'App tests · Android', chatId: 'chat-1', projectId: 'p1', observed: true } as never,
+    ])
+    const res = await request(app('/tmp/wt')).get('/api/projects/p1/missions/chat-1/resources')
+    expect(res.body.entries.map((e: { kind: string; pid: number }) => [e.kind, e.pid])).toEqual([['agent-session', 10], ['background-process', 30], ['mission-activity', 20]])
+    expect(res.body.totals.processCount).toBe(3)
+  })
+
   it('[spec:mission-resources/resource-snapshots-measure-selected-process-trees] shows nothing for another mission', async () => {
     vi.mocked(listBackgroundProcesses).mockReturnValue([])
     const res = await request(app(null)).get('/api/projects/p1/missions/chat-2/resources')
@@ -116,7 +132,6 @@ describe('mission resources routes', () => {
   })
 })
 
-
 describe('project resource recording', () => {
   it('[spec:mission-resources/resource-history-follows-permanent-mission-deletion] sweeps orphan history on project open but keeps local chats, moved missions and restorable trash', () => {
     const db = initDb(':memory:')
@@ -131,10 +146,7 @@ describe('project resource recording', () => {
     for (const id of [live.id, moved.id, trash.id, 'local', 'permanently-deleted']) {
       store.append(id, { at: 1, cpuPercent: 1, memoryBytes: 10, processCount: 1 })
     }
-    const context = {
-      project: { id: 'p1' }, db, desktopDb,
-      chatManager: { activeConversationIds: () => [] },
-    } as unknown as ProjectContext
+    const context = { project: { id: 'p1' }, db, desktopDb } as unknown as ProjectContext
     const recorder = startMissionResourceRecording(context)
     try {
       expect(store.list('permanently-deleted')).toEqual([])
@@ -149,10 +161,7 @@ describe('project resource recording', () => {
     agentManager.activeConversationIds.mockReturnValue([mission.id])
     agentManager.getProcessPids.mockReturnValue([10])
     vi.mocked(listBackgroundProcesses).mockReturnValue([])
-    const recorder = startMissionResourceRecording({
-      project: { id: 'p1' }, db, desktopDb,
-      chatManager: { activeConversationIds: () => [], getProcessPids: () => [] },
-    } as unknown as ProjectContext)
+    const recorder = startMissionResourceRecording({ project: { id: 'p1' }, db, desktopDb } as unknown as ProjectContext)
     try {
       await vi.advanceTimersByTimeAsync(3000)
       const store = createMissionResourceHistoryStore(db)
@@ -170,23 +179,16 @@ describe('project resource recording', () => {
     } finally { recorder.stop(); vi.useRealTimers(); db.close(); desktopDb.close() }
   })
 
-  it('[spec:mission-resources/server-recording-persists-bounded-mission-history] records desktop missions in their pinned project without a local chat row, alongside local chats', async () => {
+  it('[spec:mission-resources/server-recording-persists-bounded-mission-history] records missions in their pinned project only, and stops with it', async () => {
     vi.useFakeTimers()
     const db1 = initDb(':memory:')
     const db2 = initDb(':memory:')
     const desktopDb = initDesktopDb(':memory:')
     const mission = createAgentConversation(desktopDb, { pinnedProjectId: 'p1' })
-    db1.prepare("INSERT INTO chat_conversations (id) VALUES ('local')").run()
     agentManager.activeConversationIds.mockImplementation((projectId: string) => projectId === 'p1' ? [mission.id] : [])
     agentManager.getProcessPids.mockImplementation((id: string) => id === mission.id ? [10] : [])
     vi.mocked(listBackgroundProcesses).mockReturnValue([])
-    const context = (id: string, db: ReturnType<typeof initDb>) => ({
-      project: { id }, db, desktopDb,
-      chatManager: {
-        activeConversationIds: () => id === 'p1' ? ['local'] : [],
-        getProcessPids: (chatId: string) => chatId === 'local' ? [11] : [],
-      },
-    }) as unknown as ProjectContext
+    const context = (id: string, db: ReturnType<typeof initDb>) => ({ project: { id }, db, desktopDb }) as unknown as ProjectContext
     const first = startMissionResourceRecording(context('p1', db1))
     const second = startMissionResourceRecording(context('p2', db2))
     try {
@@ -196,7 +198,6 @@ describe('project resource recording', () => {
       expect(createMissionResourceHistoryStore(db1).list(mission.id)).toEqual([
         expect.objectContaining({ cpuPercent: 5, memoryBytes: 1000, processCount: 1 }),
       ])
-      expect(createMissionResourceHistoryStore(db1).list('local')).toHaveLength(1)
       expect(db2.prepare('SELECT * FROM mission_resource_samples').all()).toEqual([])
       first.stop(); second.stop()
       await vi.advanceTimersByTimeAsync(6000)

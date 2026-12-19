@@ -1,6 +1,6 @@
 import { API_ORIGIN } from '../../../lib/origin'
 import { isUsageSnapshot, type UsageSnapshot } from './types'
-export interface UsageState { snapshot: UsageSnapshot | null; error: boolean; busy: boolean }
+interface UsageState { snapshot: UsageSnapshot | null; error: boolean; busy: boolean }
 export function createUsageStore(request: typeof fetch = (...args) => fetch(...args)) {
   let state: UsageState = { snapshot: null, error: false, busy: false }
   const listeners = new Set<() => void>()

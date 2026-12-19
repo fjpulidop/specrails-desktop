@@ -4,15 +4,10 @@ vi.mock('./providers/live-session', () => ({ nativeLiveSessionRunner: () => unde
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import express from 'express'
 import { initDesktopDb, setDesktopSetting, type DbInstance } from './desktop-db'
-import { appendEvent, createJob, initDb } from './db'
+import { initDb } from './db'
+import { resolveTicketStoragePath } from './modules/specs/runtime/ticket-store'
 import {
-  normalizeLevel,
-  nextLevel,
-  levelForTierName,
-  tierNameForLevel,
-  levelAllowsTier,
-  levelFromHeader,
-  tierNeedsApproval,
+  isAgentTurnMode,
   AGENT_TIER_HEADER,
   AGENT_TIER_ENV,
   AGENT_CAPABILITY_HEADER,
@@ -23,8 +18,6 @@ import {
   softDeleteAgentConversation,
   restoreAgentConversation,
   createAgentConversation,
-  missionDefaultTierLevel,
-  setMissionDefaultTierLevel,
   getAgentConversation,
   listAgentConversations,
   updateAgentConversation,
@@ -32,69 +25,29 @@ import {
   addAgentMessage,
   listAgentMessages,
 } from './modules/agents/runtime/agent-store'
-import { buildSpecrailsMcpEntry, buildAgentMcpArgs, resolveBridgeScript, resolveNodeCommand, mergeSpecrailsIntoWorkspaceMcp, prepareAgentMcp } from './agent-mcp-config'
+import { buildSpecrailsMcpEntry, buildAgentMcpArgs, resolveBridgeScript, resolveNodeCommand, prepareAgentMcp } from './agent-mcp-config'
 import {
   ensureAgentCwd,
   ensureAgentConversationCwd,
   agentCwdPath,
   agentConversationCwdPath,
-  removeAgentCwd,
 } from './modules/missions/runtime/agent-cwd-manager'
-import { registerTieredTool, setActiveProject, getActiveProject, type McpToolContext, type McpToolSpec, type ToolHandlerExtra } from './mcp/tools/types'
+import { registerTieredTool, getActiveProject, type McpToolContext, type McpToolSpec, type ToolHandlerExtra } from './mcp/tools/types'
 import { AGENT_PROJECT_HEADER } from './modules/missions/runtime/agent-tier'
 import { MobileEventBus } from './mobile/mobile-event-bus'
 import type { ProjectRegistry } from './project-registry'
 import { _resetAgentCapabilitiesForTest, mintAgentCapability } from './mcp/agent-capability'
 import fs from 'fs'
+import path from 'path'
 import { getAgentInput } from './modules/missions/runtime/agent-input-store'
 import os from 'os'
 
-// ── agent-tier (pure ladder) ──────────────────────────────────────────────────
+// ── agent-tier (live or alone) ────────────────────────────────────────────────
 describe('agent-tier', () => {
-  it('normalizeLevel clamps numbers, names and junk', () => {
-    expect(normalizeLevel(2)).toBe(2)
-    expect(normalizeLevel('3')).toBe(3)
-    expect(normalizeLevel('operate')).toBe(2)
-    expect(normalizeLevel(9)).toBe(0)
-    expect(normalizeLevel('nonsense')).toBe(0)
-    expect(normalizeLevel(undefined)).toBe(0)
-  })
-
-  it('nextLevel cycles 0→1→2→3→0', () => {
-    expect([nextLevel(0), nextLevel(1), nextLevel(2), nextLevel(3)]).toEqual([1, 2, 3, 0])
-  })
-
-  it('name ↔ level round-trips', () => {
-    expect(levelForTierName('autonomous')).toBe(3)
-    expect(levelForTierName('bogus')).toBeNull()
-    expect(tierNameForLevel(0)).toBe('observe')
-  })
-
-  it('levelAllowsTier is cumulative', () => {
-    expect(levelAllowsTier(0, 'read')).toBe(true)
-    expect(levelAllowsTier(0, 'write')).toBe(false)
-    expect(levelAllowsTier(1, 'write')).toBe(true)
-    expect(levelAllowsTier(1, 'ai-spawn')).toBe(false)
-    expect(levelAllowsTier(2, 'ai-spawn')).toBe(true)
-    expect(levelAllowsTier(2, 'destructive')).toBe(false)
-    expect(levelAllowsTier(3, 'destructive')).toBe(true)
-  })
-
-  it('levelFromHeader parses names, numbers and rejects junk', () => {
-    expect(levelFromHeader('operate')).toBe(2)
-    expect(levelFromHeader('2')).toBe(2)
-    expect(levelFromHeader(['edit'])).toBe(1)
-    expect(levelFromHeader(undefined)).toBeNull()
-    expect(levelFromHeader('')).toBeNull()
-    expect(levelFromHeader('nope')).toBeNull()
-    expect(levelFromHeader('7')).toBeNull()
-  })
-
-  it('tierNeedsApproval flags cost + destructive', () => {
-    expect(tierNeedsApproval('read')).toBe(false)
-    expect(tierNeedsApproval('write')).toBe(false)
-    expect(tierNeedsApproval('ai-spawn')).toBe(true)
-    expect(tierNeedsApproval('destructive')).toBe(true)
+  it('knows exactly two turn modes', () => {
+    expect(isAgentTurnMode('live')).toBe(true)
+    expect(isAgentTurnMode('alone')).toBe(true)
+    for (const other of ['autonomous', 3, 'observe', '', null, undefined]) expect(isAgentTurnMode(other)).toBe(false)
   })
 
   it('header/env constant names are stable', () => {
@@ -113,19 +66,20 @@ describe('agent-store', () => {
   })
 
   it('creates, lists, gets, patches and deletes conversations', () => {
-    const c = createAgentConversation(db, { provider: 'claude', pinnedProjectId: 'p1', tierLevel: 2 })
+    const c = createAgentConversation(db, { provider: 'claude', pinnedProjectId: 'p1' })
     expect(c.provider).toBe('claude')
     expect(c.pinned_project_id).toBe('p1')
-    expect(c.tier_level).toBe(2)
+    // The column of an older version stays in the table, but nothing reads it.
+    expect(c).not.toHaveProperty('tier_level')
     expect(getAgentConversation(db, c.id)?.id).toBe(c.id)
     expect(listAgentConversations(db).map((x) => x.id)).toContain(c.id)
     expect(c.archivedAt).toBeNull()
     expect(c).not.toHaveProperty('archived_at')
 
-    const patched = updateAgentConversation(db, c.id, { title: 'Hi', session_id: 's1', tier_level: 3 })
+    const patched = updateAgentConversation(db, c.id, { title: 'Hi', session_id: 's1' })
     expect(patched?.title).toBe('Hi')
     expect(patched?.session_id).toBe('s1')
-    expect(patched?.tier_level).toBe(3)
+    expect(patched).not.toHaveProperty('tier_level')
 
     deleteAgentConversation(db, c.id)
     expect(getAgentConversation(db, c.id)).toBeUndefined()
@@ -139,14 +93,13 @@ describe('agent-store', () => {
     expect(restoreAgentConversation(db, c.id)?.archivedAt).toBe('2026-01-01T00:00:00.000Z')
   })
 
-  it('defaults a bare conversation to claude at the person\'s default level (autonomous until they choose)', () => {
+  it('defaults a bare conversation to claude at Home, writing no permission level', () => {
     const c = createAgentConversation(db)
     expect(c.provider).toBe('claude')
-    expect(c.tier_level).toBe(3)
     expect(c.pinned_project_id).toBeNull()
-    setMissionDefaultTierLevel(db, 0)
-    expect(missionDefaultTierLevel(db)).toBe(0)
-    expect(createAgentConversation(db).tier_level).toBe(0)
+    expect(c).not.toHaveProperty('tier_level')
+    // The insert leaves the column to its default (migrations are never changed).
+    expect(db.prepare('SELECT tier_level FROM agent_conversations WHERE id = ?').get(c.id)).toEqual({ tier_level: 0 })
   })
 
   it('adds + lists messages in order and cascade-deletes', () => {
@@ -219,36 +172,6 @@ describe('agent-mcp-config', () => {
     const json = JSON.parse(fs.readFileSync(`${cwd}/.gemini/settings.json`, 'utf-8'))
     expect(json.mcpServers.specrails.args[0]).toContain('specrails-mcp.js')
   })
-
-  it('Part A: merges specrails into Kimi project mcp.json without replacing other servers', () => {
-    const ws = fs.mkdtempSync(`${os.tmpdir()}/agent-kimi-ws-`)
-    fs.mkdirSync(`${ws}/.kimi-code`, { recursive: true })
-    fs.writeFileSync(
-      `${ws}/.kimi-code/mcp.json`,
-      JSON.stringify({ mcpServers: { serena: { command: 'uvx' } }, other: 1 }),
-    )
-    expect(mergeSpecrailsIntoWorkspaceMcp(ws, 4242, 'kimi')).toBe(true)
-    const json = JSON.parse(fs.readFileSync(`${ws}/.kimi-code/mcp.json`, 'utf-8'))
-    expect(json.mcpServers.serena).toEqual({ command: 'uvx' })
-    expect(json.mcpServers.specrails.env.SPECRAILS_MCP_PORT).toBe('4242')
-    expect(json.other).toBe(1)
-    expect(JSON.stringify(json)).not.toMatch(/mcp\.token|Bearer/i)
-  })
-
-  it('Part A: merges specrails into a workspace .mcp.json, preserving others, no token', () => {
-    const ws = fs.mkdtempSync(`${os.tmpdir()}/agent-ws-`)
-    fs.writeFileSync(`${ws}/.mcp.json`, JSON.stringify({ mcpServers: { serena: { command: 'uvx' } }, other: 1 }))
-    expect(mergeSpecrailsIntoWorkspaceMcp(ws, 4242)).toBe(true)
-    const json = JSON.parse(fs.readFileSync(`${ws}/.mcp.json`, 'utf-8'))
-    expect(json.mcpServers.serena).toEqual({ command: 'uvx' }) // preserved
-    expect(json.mcpServers.specrails.env.SPECRAILS_MCP_PORT).toBe('4242')
-    expect(json.other).toBe(1) // top-level preserved
-    expect(JSON.stringify(json)).not.toMatch(/mcp\.token|Bearer/i)
-    // idempotent + recovers from a corrupt file
-    fs.writeFileSync(`${ws}/.mcp.json`, 'not json{')
-    expect(mergeSpecrailsIntoWorkspaceMcp(ws, 4242)).toBe(true)
-    expect(JSON.parse(fs.readFileSync(`${ws}/.mcp.json`, 'utf-8')).mcpServers.specrails).toBeTruthy()
-  })
 })
 
 // ── agent-cwd-manager ─────────────────────────────────────────────────────────
@@ -271,8 +194,7 @@ describe('agent-cwd-manager', () => {
     expect(fs.existsSync(`${dir}/.mcp.json`)).toBe(false)
     expect(fs.existsSync(`${dir}/.gemini/settings.json`)).toBe(false)
 
-    removeAgentCwd()
-    expect(fs.existsSync(dir)).toBe(false)
+    fs.rmSync(dir, { recursive: true, force: true })
   })
 
   it('materializes distinct provider-state cwd trees per conversation', () => {
@@ -284,7 +206,7 @@ describe('agent-cwd-manager', () => {
     expect(fs.readFileSync(`${first}/GEMINI.md`, 'utf-8')).toMatch(/operator/i)
     expect(fs.readFileSync(`${second}/GEMINI.md`, 'utf-8')).toMatch(/operator/i)
     expect(() => ensureAgentConversationCwd('../escape')).toThrow(/unsafe/)
-    removeAgentCwd()
+    fs.rmSync(agentCwdPath(), { recursive: true, force: true })
   })
 })
 
@@ -321,23 +243,24 @@ describe('registerTieredTool agent capability', () => {
     registerTieredTool(fakeServer as any, ctx, writeSpec())
   })
 
-  function withCapability(tierLevel: 0 | 1 | 2 | 3, projectId: string | null = null): ToolHandlerExtra {
-    const token = mintAgentCapability({ conversationId: 'conv-cap', projectId, tierLevel })
+  function withCapability(mode: 'live' | 'alone', projectId: string | null = null): ToolHandlerExtra {
+    const token = mintAgentCapability({ conversationId: 'conv-cap', projectId, mode })
     return { requestInfo: { headers: { [AGENT_CAPABILITY_HEADER]: token } } }
   }
 
-  it('uses the server-side capability ladder in place of Settings tiers', async () => {
-    // observe: a write action is refused even though Settings could allow it
-    const r1 = await captured!({ action: 'create' }, withCapability(0))
-    expect(r1.isError).toBe(true)
-    // edit: write allowed, ai-spawn still refused
-    expect((await captured!({ action: 'create' }, withCapability(1))).isError).toBeFalsy()
-    expect((await captured!({ action: 'run' }, withCapability(1))).isError).toBe(true)
-    // operate: ai-spawn allowed, destructive refused
-    expect((await captured!({ action: 'run' }, withCapability(2))).isError).toBeFalsy()
-    expect((await captured!({ action: 'delete' }, withCapability(2))).isError).toBe(true)
-    // autonomous: destructive allowed
-    expect((await captured!({ action: 'delete' }, withCapability(3))).isError).toBeFalsy()
+  it('runs write and ai-spawn in both modes, whatever the Settings tiers, and never a destructive action on this path', async () => {
+    setDesktopSetting(db, 'mcp_tier_write', 'false')
+    setDesktopSetting(db, 'mcp_tier_ai_spawn', 'false')
+    for (const mode of ['live', 'alone'] as const) {
+      expect((await captured!({ action: 'create' }, withCapability(mode))).isError).toBeFalsy()
+      expect((await captured!({ action: 'run' }, withCapability(mode))).isError).toBeFalsy()
+    }
+    // This path has no confirmation protocol: a destructive call is refused live and alone.
+    const live = await captured!({ action: 'delete' }, withCapability('live'))
+    expect(live.isError).toBe(true)
+    const alone = await captured!({ action: 'delete' }, withCapability('alone'))
+    expect(alone.isError).toBe(true)
+    expect(alone.content[0].text).toContain('built alone')
   })
 
   it('falls back to Settings tiers when no agent capability is present', async () => {
@@ -351,14 +274,13 @@ describe('registerTieredTool agent capability', () => {
   })
 
   it('derives project + conversation from the capability and ignores spoofed headers', async () => {
-    setActiveProject(null)
     const echo: McpToolSpec = {
       name: 'echo', title: 'Echo', description: '', tier: 'read', inputSchema: {},
       handler: (c) => ({ active: getActiveProject(c), conversation: c.originConversationId, firstParty: c.firstPartyAgent }),
     }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     registerTieredTool(fakeServer as any, ctx, echo)
-    const trusted = withCapability(0, 'proj-bound')
+    const trusted = withCapability('live', 'proj-bound')
     trusted.requestInfo!.headers![AGENT_PROJECT_HEADER] = 'proj-spoofed'
     const r = await captured!({}, trusted)
     expect(JSON.parse(r.content[0].text).data).toMatchObject({
@@ -465,6 +387,7 @@ describe('agent-chat-router', () => {
   })
 
   it('full lifecycle: create → list → get → patch → send → abort → delete', async () => {
+    // A level an older client still sends is ignored.
     const created = await req(app, 'POST', '/api/agent/conversations', { provider: 'claude', tierLevel: 1 })
     expect(created.status).toBe(201)
     const id = created.body.conversation.id
@@ -477,14 +400,15 @@ describe('agent-chat-router', () => {
 
     const patched = await req(app, 'PATCH', `/api/agent/conversations/${id}`, { title: 'T', tierLevel: 2 })
     expect(patched.body.conversation.title).toBe('T')
-    expect(patched.body.conversation.tier_level).toBe(2)
+    expect(patched.body.conversation).not.toHaveProperty('tier_level')
 
     const send = await req(app, 'POST', `/api/agent/conversations/${id}/send`, { text: 'do it', tierLevel: 3 })
     expect(send.status).toBe(202)
     expect(send.body.queued).toBe(false)
     expect(sent).toEqual([{ id, text: 'do it' }])
-    // tier persisted before dispatch
-    expect((await req(app, 'GET', `/api/agent/conversations/${id}`)).body.conversation.tier_level).toBe(3)
+    // Nothing about a level is stored or sent on.
+    expect((await req(app, 'GET', `/api/agent/conversations/${id}`)).body.conversation).not.toHaveProperty('tier_level')
+    expect(db.prepare('SELECT tier_level FROM agent_conversations WHERE id = ?').get(id)).toEqual({ tier_level: 0 })
 
     expect((await req(app, 'POST', `/api/agent/conversations/${id}/abort`)).body.aborted).toBe(true)
     archiveAgentConversation(db, id)
@@ -859,7 +783,7 @@ describe('AgentChatManager', () => {
     expect(asked[0]?.[1]).toEqual(expect.any(String))
   })
 
-  it('expands selected context chips into rich job snapshots before invoking the provider', async () => {
+  it('expands a `#` chip into the Spec it names before invoking the provider', async () => {
     const projectDb = initDb(':memory:')
     const project = {
       id: 'p1',
@@ -872,17 +796,12 @@ describe('AgentChatManager', () => {
       added_at: '2026-07-06T10:00:00.000Z',
       last_seen_at: '2026-07-06T10:00:00.000Z',
     } as const
-    const jobId = 'dc2a741e-1234-4d18-9b7a-111111111111'
-    createJob(projectDb, {
-      id: jobId,
-      command: '/specrails:implement #42',
-      started_at: '2026-07-06T10:01:00.000Z',
-    })
-    appendEvent(projectDb, jobId, 1, {
-      event_type: 'log',
-      source: 'stderr',
-      payload: 'settings.json validation failed at line 12',
-    })
+    const store = resolveTicketStoragePath(project.path)
+    fs.mkdirSync(path.dirname(store), { recursive: true })
+    fs.writeFileSync(store, JSON.stringify({ schema_version: '1.1', revision: 0, next_id: 43, tickets: { '42': {
+      id: 42, title: 'Export customers', description: 'settings.json validation failed at line 12', status: 'todo', priority: 'medium',
+      created_at: '2026-07-06T10:01:00.000Z', updated_at: '2026-07-06T10:01:00.000Z',
+    } } }))
     const registry = {
       getContext: (id: string) => id === project.id ? { project, db: projectDb } : undefined,
       getProjectRow: (id: string) => id === project.id ? project : undefined,
@@ -897,29 +816,27 @@ describe('AgentChatManager', () => {
       return { code: 0, timedOut: false, spawnFailed: false, events: [], lastResultEvent: null, sessionId: null, stderrTail: '', child: null } as InvocationResult
     })
 
-    const c = createAgentConversation(db, { provider: 'claude', pinnedProjectId: project.id, tierLevel: 0 })
+    const c = createAgentConversation(db, { provider: 'claude', pinnedProjectId: project.id })
     await manager.sendMessage(c.id, 'analizalo y dime', {
       contextRefs: [{
         kind: 'trace',
-        id: jobId,
-        label: 'dc2a741e',
-        token: '#dc2a741e',
+        id: '42',
+        label: 'Export customers',
+        token: '#42',
         scope: { projectId: project.id, projectName: project.name },
-        status: 'failed',
+        status: 'todo',
       }],
     })
 
     expect(prompt).toContain('## Resolved Specrails Context')
     expect(prompt).toContain('## Current Specrails project snapshot')
-    expect(prompt).toContain('Permission level: 0 (observe)')
     expect(prompt).toContain('Provider: claude | Model:')
     expect(prompt).toContain('project.name: MyProject')
-    expect(prompt).toContain('job.command: /specrails:implement #42')
-    expect(prompt).toContain('job.status: running')
+    expect(prompt).toContain('Export customers')
     expect(prompt).toContain('settings.json validation failed at line 12')
     const userMessage = listAgentMessages(db, c.id).find((m) => m.role === 'user')
     expect(userMessage?.content).toBe('analizalo y dime')
-    expect(userMessage?.context_refs[0]?.id).toBe(jobId)
+    expect(userMessage?.context_refs[0]?.id).toBe('42')
   })
 
   it('tells the agent when the person writes from their own MCP client (no app buttons to point at), and only then', async () => {
@@ -1197,7 +1114,7 @@ describe('AgentChatManager', () => {
     const first = manager.sendMessage(c.id, 'one')
     await manager.sendMessage(c.id, 'original wording', {
       queueId: 'q-9',
-      contextRefs: [{ kind: 'job', id: 'job-1', label: 'Job 1', token: '#job-1' }],
+      contextRefs: [{ kind: 'spec', id: '12', label: 'Spec 12', token: '#12' }],
     })
 
     // Unknown queueId / unknown conversation → false, no broadcast.
@@ -1212,7 +1129,7 @@ describe('AgentChatManager', () => {
       | undefined
     expect(editedEv?.queueId).toBe('q-9')
     expect(editedEv?.text).toBe('edited wording')
-    expect(editedEv?.contextRefs?.[0]?.id).toBe('job-1')
+    expect(editedEv?.contextRefs?.[0]?.id).toBe('12')
 
     release()
     await first
@@ -1221,7 +1138,7 @@ describe('AgentChatManager', () => {
       | { text?: string; contextRefs?: Array<{ id: string }> }
       | undefined
     expect(dequeuedEv?.text).toBe('edited wording')
-    expect(dequeuedEv?.contextRefs?.[0]?.id).toBe('job-1')
+    expect(dequeuedEv?.contextRefs?.[0]?.id).toBe('12')
     const msgs = listAgentMessages(db, c.id).map((m) => `${m.role}:${m.content}`)
     expect(msgs).toContain('user:edited wording')
     expect(msgs.some((m) => m.includes('original wording'))).toBe(false)

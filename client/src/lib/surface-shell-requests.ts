@@ -27,7 +27,7 @@ import {
 import { isSurfaceWindowRoute, listenSurfaceWindowEvents } from './native-surfaces'
 import { isTauri } from './tauri-shell'
 
-export type SurfaceShellRequest =
+type SurfaceShellRequest =
   | { kind: 'appSettings'; section: AppSettingsSection; settingId?: string }
   | { kind: 'projectSettings'; section: string; settingId?: string; projectId?: string }
   | { kind: 'budget' }
@@ -60,7 +60,7 @@ export function readSurfaceShellResult(value: unknown): SurfaceShellRequest | nu
 }
 
 /** Opener side: run the request here, as the local window event. */
-export function runSurfaceShellRequest(request: SurfaceShellRequest): void {
+function runSurfaceShellRequest(request: SurfaceShellRequest): void {
   if (request.kind === 'budget') openBudgetPanel()
   else if (request.kind === 'appSettings') openAppSettings(request.section, request.settingId)
   else openProjectSettings(request.section, request.settingId, request.projectId)

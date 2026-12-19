@@ -1,11 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { classifyProviderLimit, describeProviderLimit, extractLimitReset } from './provider-limit'
+import { classifyProviderLimit, extractLimitReset } from './provider-limit'
 
 describe('classifyProviderLimit', () => {
   it('recognises the claude session-limit notice and its reset hint (run 52124009)', () => {
     const r = classifyProviderLimit("You've hit your session limit · resets 3am (Europe/Madrid)")
     expect(r).toEqual({ kind: 'session_limit', message: "You've hit your session limit · resets 3am (Europe/Madrid)", resetsAt: '3am (Europe/Madrid)' })
-    expect(describeProviderLimit(r!)).toBe("You've hit your session limit · resets 3am (Europe/Madrid)")
   })
 
   it('recognises the API error wrapper (rate_limit / HTTP 429) and typographic apostrophes', () => {
@@ -43,7 +42,5 @@ describe('classifyProviderLimit', () => {
     expect(extractLimitReset('codex execution failed (exit 1). You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 3:32 AM.')).toBe('3:32 AM')
     expect(extractLimitReset("You've reached your usage limit. Try again in 2 hours.")).toBe('in 2 hours')
     expect(extractLimitReset('no reset here')).toBeNull()
-    expect(describeProviderLimit({ kind: 'quota', message: 'Quota exceeded', resetsAt: 'in 2 hours' })).toBe('Quota exceeded — resets in 2 hours')
-    expect(describeProviderLimit({ kind: 'quota', message: 'Quota exceeded', resetsAt: null })).toBe('Quota exceeded')
   })
 })

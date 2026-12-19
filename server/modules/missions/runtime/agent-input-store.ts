@@ -1,10 +1,8 @@
 import { randomUUID } from 'crypto'
 import type { DbInstance } from '../../../db'
-import type { AgentTierLevel } from './agent-tier'
 import { addAgentMessage, listAgentMessages, type AgentMessage, type AgentMessageContextRef } from '../../agents/runtime/agent-store'
 
-export interface AgentInputOptions {
-  tierLevel?: AgentTierLevel
+interface AgentInputOptions {
   model?: string
   attachmentIds?: string[]
   contextRefs?: AgentMessageContextRef[]
@@ -13,13 +11,15 @@ export interface AgentInputOptions {
   interrupt?: boolean
   /** Where the person wrote it: `mcp` = their own MCP client (no Specrails window in front of them). */
   surface?: 'mcp'
+  /** Sent by another mission's in-app agent, not by the person (person-messages.ts never counts it as their yes). */
+  byAgent?: boolean
 }
 
-export type AgentInputStatus = 'pending' | 'delivered' | 'cancelled' | 'interrupted'
-export type AgentInputDeliveryStatus = Exclude<AgentInputStatus, 'pending'>
-export type AgentInputReceipt = 'sent' | 'received' | 'read'
-export type AgentInputMessage = AgentMessage & { delivery_status: AgentInputDeliveryStatus; delivery_receipt?: AgentInputReceipt; queue_id?: string }
-export interface AgentInput {
+type AgentInputStatus = 'pending' | 'delivered' | 'cancelled' | 'interrupted'
+type AgentInputDeliveryStatus = Exclude<AgentInputStatus, 'pending'>
+type AgentInputReceipt = 'sent' | 'received' | 'read'
+type AgentInputMessage = AgentMessage & { delivery_status: AgentInputDeliveryStatus; delivery_receipt?: AgentInputReceipt; queue_id?: string }
+interface AgentInput {
   id: string
   conversationId: string
   queueId: string
@@ -30,8 +30,8 @@ export interface AgentInput {
   createdAt: string
   messageId: string | null
 }
-export interface AgentInputSettlement { input: AgentInput; message: AgentInputMessage }
-export interface AgentInputReceiptUpdate { input: AgentInput; message?: AgentInputMessage }
+interface AgentInputSettlement { input: AgentInput; message: AgentInputMessage }
+interface AgentInputReceiptUpdate { input: AgentInput; message?: AgentInputMessage }
 
 interface RawInput {
   id: string
@@ -98,11 +98,11 @@ export function enqueueAgentInput(db: DbInstance, input: {
   // Copy only the supported options. Persist arrays even when empty so absent
   // and explicitly empty metadata have the same idempotency semantics.
   const options = {
-    ...(input.options?.tierLevel !== undefined ? { tierLevel: input.options.tierLevel } : {}),
     ...(input.options?.model !== undefined ? { model: input.options.model } : {}),
     ...(input.options?.deliveryMode !== undefined ? { deliveryMode: input.options.deliveryMode } : {}),
     ...(input.options?.interrupt === true ? { interrupt: true } : {}),
     ...(input.options?.surface === 'mcp' ? { surface: 'mcp' as const } : {}),
+    ...(input.options?.byAgent === true ? { byAgent: true } : {}),
     attachmentIds: input.options?.attachmentIds ?? [], contextRefs: input.options?.contextRefs ?? [],
   }
   const optionsJson = canonicalJson(options)
@@ -122,7 +122,7 @@ export function enqueueAgentInput(db: DbInstance, input: {
 }
 
 /** Identical text sent again within this window is the same message (a double tap, a retried pick). */
-export const DUPLICATE_INPUT_WINDOW_SECONDS = 10
+const DUPLICATE_INPUT_WINDOW_SECONDS = 10
 
 /**
  * The input this message repeats, if any: same conversation, same text, same

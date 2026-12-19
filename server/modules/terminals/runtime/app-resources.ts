@@ -3,7 +3,7 @@ import os from 'node:os'
 import { withMachineCpu, type MissionResourceSample, type MissionResourceTotals, type ProcessSample } from '../domain/mission-resources'
 import type { ProcessTableReader } from './resource-sampler'
 
-export interface AppResourcesSnapshot {
+interface AppResourcesSnapshot {
   measuredAt: number
   /** False when the process table could not be read on this platform. */
   supported: boolean
@@ -20,7 +20,7 @@ export function logicalCores(): number {
   return (typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length) || 1
 }
 
-export interface AppResourcesSamplerOptions {
+interface AppResourcesSamplerOptions {
   readProcessTable: ProcessTableReader
   /** Roots with a known owner, resolved against the same table. */
   listRoots: (table: ProcessSample[]) => AppResourceRoot[]

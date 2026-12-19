@@ -26,7 +26,7 @@ const LEVEL_BAR: Record<UsageContextLevel, string> = {
 }
 
 /** One colour per kind of agent, shared by the bar and the list's dots. */
-export const ROLE_COLOR: Record<AgentUsageEntry['role'], string> = {
+const ROLE_COLOR: Record<AgentUsageEntry['role'], string> = {
   main: 'bg-accent-primary',
   intent: 'bg-accent-intent',
   subagent: 'bg-accent-info',
@@ -192,7 +192,7 @@ function kindsLine(t: (key: string, options?: Record<string, unknown>) => string
 }
 
 /** The agents of a usage view: dot, name, tokens processed, model and cost, and a running one's own memory. */
-export function AgentUsageList({ usage, expanded = false, onShowAll, onShowFewer }: {
+function AgentUsageList({ usage, expanded = false, onShowAll, onShowFewer }: {
   usage: MissionUsage
   expanded?: boolean
   onShowAll?: () => void

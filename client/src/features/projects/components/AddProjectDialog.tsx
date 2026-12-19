@@ -18,7 +18,6 @@ import {
   DialogFooter,
 } from '../../../components/ui/dialog'
 import { useDesktop } from '../../../hooks/useDesktop'
-import { FEATURE_PROJECT_BUILDER } from '../../../lib/feature-flags'
 import { FolderGit2, MessagesSquare, Sparkles } from 'lucide-react'
 import { usePrerequisites } from '../hooks/usePrerequisites'
 import { PrerequisitesPanel } from './PrerequisitesPanel'
@@ -29,24 +28,17 @@ import { notifyError } from '../../../lib/notify-error'
 interface AddProjectDialogProps {
   open: boolean
   onClose: () => void
-  /** Opens the Project Builder (greenfield path). When absent the chooser
-   *  pre-screen is skipped and the dialog behaves exactly as before. */
-  onOpenBuilder?: () => void
   /** Opens a mission with no project whose agent asks for the goal and sets
    *  the project up from the conversation (workspace plan). */
   onTalkInMission?: () => void
   /** A new, empty project was created from the dialog: the mission in it opens from here.
-   *  When wired, "New project" is this short form and not the Project Builder. */
+   *  When wired, "New project" is this short form. */
   onProjectCreated?: (projectId: string, idea: string) => void | Promise<void>
 }
 
-export function AddProjectDialog({ open, onClose, onOpenBuilder, onTalkInMission, onProjectCreated }: AddProjectDialogProps) {
-  // Existing|New chooser pre-screen (add-project-builder). Only when the
-  // Project Builder is enabled AND the parent wired the Builder open callback;
-  // otherwise the dialog is byte-identical to the pre-Builder behaviour.
-  const builderEnabled = FEATURE_PROJECT_BUILDER && !!onOpenBuilder
-  // "New project" is offered when there is a way to make one: the short form, or the Builder.
-  const newEnabled = !!onProjectCreated || builderEnabled
+export function AddProjectDialog({ open, onClose, onTalkInMission, onProjectCreated }: AddProjectDialogProps) {
+  // Existing|New chooser pre-screen: "New project" is offered when the short form is wired.
+  const newEnabled = !!onProjectCreated
   const chooserEnabled = newEnabled || !!onTalkInMission
   const [step, setStep] = useState<'choose' | 'existing' | 'new'>(chooserEnabled ? 'choose' : 'existing')
   const [projectPath, setProjectPath] = useState('')
@@ -102,8 +94,7 @@ export function AddProjectDialog({ open, onClose, onOpenBuilder, onTalkInMission
 
     setIsAdding(true)
     try {
-      // No provider selection: the server registers with the detected set and
-      // assembles the workspace silently in the background (no wizard).
+      // No provider selection: the server registers the project with the detected set.
       const roots = additionalPaths.map((path) => ({ path: path.trim() })).filter((root) => root.path)
       const workspaces = workspacePaths.trim() ? workspacePaths.split('\n').map(item => item.trim()).filter(Boolean) : undefined
       const data = workspaces
@@ -171,12 +162,12 @@ export function AddProjectDialog({ open, onClose, onOpenBuilder, onTalkInMission
             {newEnabled && <button
               type="button"
               data-testid="chooser-new"
-              onClick={() => { if (onProjectCreated) setStep('new'); else { resetAndClose(); onOpenBuilder?.() } }}
+              onClick={() => setStep('new')}
               className="group flex flex-col items-start gap-2 rounded-lg border border-border p-4 text-left transition-colors hover:border-foreground/20 hover:bg-foreground/[0.03] focus:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               <Sparkles className="h-5 w-5 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden />
               <span className="text-sm font-medium">{t('addProject.chooser.newTitle')}</span>
-              <span className="text-xs text-muted-foreground">{t(onProjectCreated ? 'addProject.newProject.chooserDescription' : 'addProject.chooser.newDescription')}</span>
+              <span className="text-xs text-muted-foreground">{t('addProject.newProject.chooserDescription')}</span>
             </button>}
           </DialogBody>
         </DialogContent>

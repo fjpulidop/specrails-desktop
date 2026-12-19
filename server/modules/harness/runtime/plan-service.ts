@@ -26,7 +26,7 @@ function ownSpec(env: BuildEnv, conversationId: string): SpecRecord | undefined 
     ?? listSpecRecords(env.projectHome).filter(record => record.conversationId === conversationId && record.state === 'saved').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
 }
 
-export type PlanStanding = IntentStanding & { created: boolean; /** The plan the step belongs to, when there is one. */ chain?: SpecChain; /** The plan itself was created or changed by this call. */ chainChanged: boolean }
+type PlanStanding = IntentStanding & { created: boolean; /** The plan the step belongs to, when there is one. */ chain?: SpecChain; /** The plan itself was created or changed by this call. */ chainChanged: boolean }
 
 /**
  * Presents or corrects step `step` (from 1) of the plan of a conversation. A step past the

@@ -36,12 +36,12 @@ interface AnnotationEditorProps {
   onCancel: () => void
 }
 
-export interface AnnotatedImage {
+interface AnnotatedImage {
   screenshotDataUrl: string
   annotations?: AnnotationSet
 }
 
-export interface ImageAnnotationEditorProps {
+interface ImageAnnotationEditorProps {
   screenshotDataUrl: string
   /** Responsive captures show one canonical bitmap; other sizes are references. */
   responsive?: boolean

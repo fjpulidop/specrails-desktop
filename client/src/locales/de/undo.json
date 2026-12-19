@@ -6,10 +6,8 @@
   "specDeleted": "„{{title}}“ gelöscht",
   "missionDeleted": "Mission „{{title}}“ gelöscht",
   "missionUntitled": "Mission ohne Titel",
-  "removedFromRail": "#{{id}} aus {{rail}} entfernt",
   "statusMoved": "#{{id}} nach {{status}} verschoben",
   "labelsUpdated": "Labels von #{{id}} aktualisiert",
-  "railRunning": "Diese Rail läuft gerade, daher kann #{{id}} nicht zurück",
   "recent": {
     "title": "Zuletzt gelöscht",
     "description": "Gelöschte Specs und Missionen bleiben {{days}} Tage hier und werden dann endgültig entfernt.",

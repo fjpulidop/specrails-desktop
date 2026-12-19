@@ -6,10 +6,8 @@
   "specDeleted": "Deleted “{{title}}”",
   "missionDeleted": "Deleted mission “{{title}}”",
   "missionUntitled": "Untitled mission",
-  "removedFromRail": "Removed #{{id}} from {{rail}}",
   "statusMoved": "Moved #{{id}} to {{status}}",
   "labelsUpdated": "Labels updated on #{{id}}",
-  "railRunning": "That rail is running now, so #{{id}} can't go back to it",
   "recent": {
     "title": "Recently deleted",
     "description": "Specs and missions you delete stay here for {{days}} days, then they are removed for good.",

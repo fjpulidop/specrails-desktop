@@ -43,7 +43,7 @@ const ROWS = 5000
 const { CONV, transcript } = vi.hoisted(() => {
   const CONV = {
     id: 'long', title: 'Long mission', provider: 'claude', model: null, session_id: null, pinned_project_id: null,
-    tier_level: 0 as const, created_at: '', updated_at: '', archivedAt: null, reasoning_effort: null,
+    created_at: '', updated_at: '', archivedAt: null, reasoning_effort: null,
   }
   const transcript = (n: number) => Array.from({ length: n }, (_, i) => ({
     id: `long-m${i}`, conversation_id: 'long', role: (i % 2 ? 'assistant' : 'user') as 'assistant' | 'user',

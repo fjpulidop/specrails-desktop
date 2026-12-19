@@ -12,12 +12,12 @@ interface AwakeStatus { supported: boolean; awake: boolean }
  * can be switched on even when the app resources popover (which holds the
  * switch) is hidden because nothing runs.
  */
-export const KEEP_AWAKE_TOGGLE_EVENT = 'specrails:keep-awake-toggle'
+const KEEP_AWAKE_TOGGLE_EVENT = 'specrails:keep-awake-toggle'
 export function requestKeepAwakeToggle(): void {
   window.dispatchEvent(new Event(KEEP_AWAKE_TOGGLE_EVENT))
 }
 
-export interface KeepAwake {
+interface KeepAwake {
   supported: boolean
   awake: boolean
   busy: boolean

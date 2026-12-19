@@ -13,7 +13,7 @@ export interface BusLike {
   onMessage(listener: (msg: unknown) => void): () => void
 }
 
-export interface EventJournalDeps {
+interface EventJournalDeps {
   store: JournalStore
   now?: () => number
   retention?: RetentionPolicy
@@ -24,7 +24,7 @@ export interface EventJournalDeps {
   signatureCapacity?: number
 }
 
-export interface WaitRequest {
+interface WaitRequest {
   afterSeq: number
   filter: JournalFilter
   limit: number
@@ -39,9 +39,9 @@ export interface WaitRequest {
   interrupt?: (wake: () => void) => () => void
 }
 
-export type WaitReason = 'event' | 'timeout' | 'aborted' | 'interrupted'
+type WaitReason = 'event' | 'timeout' | 'aborted' | 'interrupted'
 
-export interface WaitOutcome {
+interface WaitOutcome {
   events: JournalEvent[]
   reason: WaitReason
   /** Where the next read resumes (after the last row considered). */
@@ -83,9 +83,6 @@ export function matchesFilter(filter: JournalFilter, event: JournalEvent): boole
 }
 
 interface Known { sig: string; status: string; settled: boolean; hold: string | null }
-
-/** Holds a cleared question can end; any other hold (the person's pause, a limit, a cap) outlives it. */
-const QUESTION_HOLDS = new Set(['question', 'approval'])
 
 export function createEventJournal(deps: EventJournalDeps): EventJournal {
   const { store } = deps
@@ -130,11 +127,6 @@ export function createEventJournal(deps: EventJournalDeps): EventJournal {
       const last = lastOf(draft)
       const sig = signatureOf(draft)
       if (last && last.sig === sig) continue
-      // The queue snapshot only fills gaps: it never overrides a hold or a finished run.
-      if (draft.source === 'queue' && last && (last.settled || last.status === draft.status)) continue
-      // "No pending question" (job.interactive) clears a question, never the person's pause or a limit:
-      // Core settles its step after a pause and reports an empty interrupt list, which is not a resume.
-      if (draft.kind === 'run.hold' && draft.hold === null && last?.hold && !QUESTION_HOLDS.has(last.hold)) continue
       remember(refKey(draft.refKind, draft.refId), { sig, status: draft.status, settled: draft.settled, hold: draft.hold })
       // Same status, new content: the spec was edited (title, body, priority, labels).
       const kind = draft.kind === 'spec.status' && last && last.status === draft.status ? 'spec.updated' : draft.kind

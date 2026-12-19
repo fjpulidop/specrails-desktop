@@ -1,55 +1,7 @@
 {
   "page": {
     "title": "集成",
-    "subtitle": "按项目管理的插件。每个项目独立决定启用哪些集成。",
-    "selectProject": "选择一个项目以管理集成。",
-    "deprecated": "已弃用",
-    "loadError": "加载插件失败。",
-    "empty": "此构建未捆绑任何插件。"
-  },
-  "card": {
-    "statusActive": "已启用",
-    "statusDeactivated": "已停用",
-    "statusDegraded": "已降级",
-    "updateAvailable": "有可用更新",
-    "requires": "需要：{{list}}",
-    "deactivatedHint": "已安装但已停用 — Claude 下次会话不会加载它。切换<strong>启用</strong>以重新启用。",
-    "install": "安装",
-    "uninstall": "卸载"
-  },
-  "toggle": {
-    "titleActive": "已启用 — 点击停用",
-    "titleDeactivated": "已停用 — 点击启用"
-  },
-  "cachedNotice": {
-    "body": "Claude 的缓存中<strong>已安装但已禁用</strong>该 marketplace 插件。即使开关已关闭，它仍可能从 <code>~/.claude/plugins/cache/...</code> 解析该服务器。如需强制仅项目范围，请从 Claude 卸载该 marketplace 插件：",
-    "runInstruction": "在活动的 Claude 会话中运行，然后在此项目中重启 Claude。"
-  },
-  "update": {
-    "body": "自你安装以来，捆绑的 manifest 已发生变化（可能是上游重命名）。用规范条目重写 <code>.mcp.json</code> — 精准操作，仅改动插件所拥有的键。",
-    "button": "更新 <code>.mcp.json</code> 条目"
-  },
-  "conflict": {
-    "body": "<strong>{{name}}</strong> 也已通过 Claude 的插件 marketplace 全局启用，这会遮蔽此项目范围的安装。要使此卡片变为“已启用”，请在下方禁用全局版本 — 随时可从 Claude 重新启用。",
-    "disableButton": "禁用 <code>{{key}}</code>"
-  },
-  "orphan": {
-    "badge": "孤立",
-    "removeButton": "移除孤立项"
-  },
-  "installDialog": {
-    "title": "安装 {{name}}",
-    "computingChanges": "正在计算变更…",
-    "filesHeading": "将更改的文件",
-    "prerequisites": "前置条件",
-    "autoInstall": "自动安装",
-    "progress": "进度",
-    "installingPrereq": "正在安装 {{name}}…",
-    "prereqStartFailed": "启动失败：{{message}}"
-  },
-  "uninstallDialog": {
-    "title": "卸载 {{name}}？",
-    "body": "这将还原 <code>.mcp.json</code> 中由插件管理的条目，并删除插件创建的文件。你的代码、历史记录和其他插件不受影响。"
+    "subtitle": "按项目管理的插件。每个项目独立决定启用哪些集成。"
   },
   "docs": {
     "title": "文档",
@@ -70,21 +22,6 @@
     "guideCount_other": "此版本随附 {{count}} 篇指南",
     "filterPlaceholder": "筛选指南",
     "filterNoResults": "没有与“{{query}}”匹配的指南。"
-  },
-  "jiraCard": {
-    "title": "Jira",
-    "category": "事务跟踪",
-    "description": "用 Jira 看板支撑此项目的规格——状态双向同步，并在 rail 结束时发布完成评论。",
-    "connectedDescription": "已与 {{key}} 同步。规格与你的 Jira 看板双向镜像。",
-    "connect": "连接",
-    "connected": "已连接",
-    "manage": "管理",
-    "modalTitle": "连接到 Jira",
-    "manageTitle": "Jira 连接",
-    "bullet1": "与你的 Jira 看板进行状态双向同步。",
-    "bullet2": "rail 结束时发布完成评论。",
-    "bullet3": "你的 Jira 待办会作为规格出现在看板上。",
-    "requires": "需要 Jira Cloud 或 Data Center 账户。"
   },
   "plugins": {
     "page": {
@@ -164,7 +101,7 @@
         "description": "通过 Serena MCP 提供项目本地语义代码导航。"
       },
       "tapflow": {
-        "description": "在 Specrails 中运行 iOS 模拟器和 Android 模拟器，让智能体测试它们构建的应用。"
+        "description": "在 Specrails 中运行 iOS 模拟器和 Android 模拟器，让代理测试它们构建的应用。"
       }
     },
     "headroom": {
@@ -208,16 +145,11 @@
       },
       "savings": {
         "title": "Headroom Token 节省",
-        "learningOn": "输出已测量",
-        "waitingForOutputSamples": "输出未测量",
-        "baseline": "{{method}}基线",
         "updatedLive": "实时更新",
         "baselineSamples_one": "{{count}} 个基线样本",
         "baselineSamples_other": "{{count}} 个基线样本",
         "tokens": "tokens",
-        "learning": "无数据",
         "off": "关闭",
-        "requestDetail": "{{method}} · {{count}} 次请求",
         "requestCount": "{{count}} 次请求",
         "detected": "已检测",
         "totals": "总计",
@@ -226,20 +158,11 @@
         "processed": "已处理",
         "saved": "已节省",
         "noData": "无数据",
-        "inputSaved": "输入节省",
-        "outputSaved": "输出节省",
         "inputSavingsActive": "正在通过 Headroom 路由",
         "statusInputOutput": "输入 + 输出",
         "statusInputOnly": "输入已启用",
         "statusRouting": "路由中",
         "statusInactive": "未启用",
-        "methods": {
-          "estimated": "估算",
-          "measured": "实测",
-          "none": "无"
-        },
-        "waitingForShapedResponses": "尚未测量输出响应",
-        "outputObserved": "已观察到 {{value}} 输出",
         "routeDisabled": "路由已禁用"
       },
       "issues": {
@@ -310,7 +233,6 @@
       "installSerena": "安装 Serena",
       "description": "选择要配置此项目级插件的项目。",
       "chooseProject": "选择项目",
-      "requiresClaudeProvider": "需要 Claude 提供商",
       "selectProjectToContinue": "选择一个项目以继续。",
       "requiresSupportedProvider": "需要 Claude 或 Codex"
     },
@@ -343,7 +265,7 @@
     },
     "tapflow": {
       "title": "Tapflow",
-      "dialogDescription": "iOS 模拟器和 Android 模拟器，串流到 Specrails 中并供智能体使用。",
+      "dialogDescription": "iOS 模拟器和 Android 模拟器，串流到 Specrails 中并供代理使用。",
       "loading": "正在检查 Tapflow…",
       "summary": "Specrails 负责安装、运行和计量 Tapflow。仅在测试时开启：设备按需启动。",
       "externalHint": "此 Tapflow 是在 Specrails 之外启动的。Specrails 会使用它，但不会停止它。",

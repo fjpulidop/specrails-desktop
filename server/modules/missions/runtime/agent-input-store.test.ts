@@ -19,7 +19,7 @@ describe('durable mission inputs', () => {
   afterEach(() => { db.close() })
 
   const options = () => ({
-    tierLevel: 3 as const, model: 'gpt-6-astra', attachmentIds: ['image-1'],
+    model: 'gpt-6-astra', attachmentIds: ['image-1'],
     contextRefs: [{ kind: 'file', id: 'README.md', label: 'README.md', token: '@README.md', scope: { projectId: 'p', repositoryId: 'frontend' }, metadata: { line: 4 } }],
   })
   const put = (text = 'Use the shared frontend contract.', queueId = 'q1') => enqueueAgentInput(db, { conversationId, queueId, text, options: options() })

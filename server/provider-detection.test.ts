@@ -36,13 +36,7 @@ import {
   isGeminiBetaDisabled,
   _resetDetectionForTests,
 } from './provider-detection'
-import {
-  setDetectedProvidersSupplier,
-  resolveProvider,
-  derivePrimaryProvider,
-  validateRequestedProvider,
-  isMultiProvider,
-} from './provider-selection'
+import { setDetectedProvidersSupplier, derivePrimaryProvider } from './provider-selection'
 import type { CliProvider } from './desktop-db'
 
 const installed = async () => ({ installed: true, executable: true, version: '1.0.0' })
@@ -229,13 +223,6 @@ describe('beta veto helpers', () => {
 describe('provider-selection with a detection supplier', () => {
   const row = { provider: 'codex' as CliProvider, providers: ['codex'] as CliProvider[] }
 
-  it('detected set is authoritative over the project row', () => {
-    setDetectedProvidersSupplier(() => ['claude', 'kimi'])
-    expect(isMultiProvider(row)).toBe(true)
-    expect(validateRequestedProvider(row, 'kimi')).toEqual({ ok: true, provider: 'kimi' })
-    expect(validateRequestedProvider(row, 'codex').ok).toBe(false)
-  })
-
   it('primary derivation: stored while detected, else claude, else preference order', () => {
     setDetectedProvidersSupplier(() => ['claude', 'codex'])
     expect(derivePrimaryProvider(row)).toBe('codex')
@@ -245,15 +232,9 @@ describe('provider-selection with a detection supplier', () => {
     expect(derivePrimaryProvider(row)).toBe('gemini')
   })
 
-  it('stale stored engine falls back to derived primary without throwing', () => {
-    setDetectedProvidersSupplier(() => ['claude'])
-    expect(resolveProvider(row, 'gemini')).toBe('claude')
-  })
-
   it('null supplier restores legacy row behaviour', () => {
     setDetectedProvidersSupplier(null)
-    expect(resolveProvider(row, 'gemini')).toBe('codex')
-    expect(isMultiProvider(row)).toBe(false)
+    expect(derivePrimaryProvider(row)).toBe('codex')
   })
 
   it('getDetectedIdsSync is null before any detection', () => {

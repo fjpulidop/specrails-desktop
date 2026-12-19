@@ -23,14 +23,14 @@ import { applyExecutionSlotEnv } from './modules/execution-slots/runtime/binding
 // settings UI, the MCP `env` tool and the run-log warning all derive from it.
 
 /** Resolution state of one configured name. Never carries a value. */
-export type WorktreeEnvResolutionStatus =
+type WorktreeEnvResolutionStatus =
   | 'inherited'
   | 'recovered'
   | 'not-defined'
   | 'probe-timeout'
   | 'probe-failed'
 
-export interface WorktreeEnvNameStatus {
+interface WorktreeEnvNameStatus {
   name: string
   /** `pending` only while a configured name has never been checked yet. */
   status: WorktreeEnvResolutionStatus | 'pending'
@@ -42,7 +42,7 @@ export interface WorktreeEnvNameStatus {
   exitCode: number | null
 }
 
-export interface WorktreeEnvStatusReport {
+interface WorktreeEnvStatusReport {
   /** False on Windows, where only the inherited environment is used. */
   loginShellRecovery: boolean
   /** Asynchronous probe budget in ms (`SPECRAILS_LOGIN_SHELL_TIMEOUT_MS`). */
@@ -333,27 +333,6 @@ export function getProjectEnvStatus(db: DbInstance): WorktreeEnvStatusReport {
   }
 }
 
-/** One aggregated, value-free run-log line naming every configured name that
- *  is absent from `env`, or null when all configured names resolved. */
-export function worktreeEnvPassthroughWarning(db: DbInstance, env: NodeJS.ProcessEnv): string | null {
-  const names = configuredNames(db)
-  const unresolved = names.filter(name => !env[name])
-  if (!unresolved.length) return null
-  const state = states.get(db)
-  const now = Date.now()
-  const parts = unresolved.map(name => {
-    const record = state?.records.get(name)
-    // An expired success no longer counts as recovered; failures keep their cause.
-    const status: ShellStatus = !record ? 'not-defined' : record.status === 'recovered' && now >= record.expiresAt ? 'not-defined' : record.status
-    return { name, status }
-  })
-  const hint = process.platform === 'win32'
-    ? 'set it in the environment Specrails starts with'
-    : 'configure it in the login shell or launch from a terminal'
-  if (parts.length === 1) return `[environment] ${parts[0].name} not available (${parts[0].status}); ${hint}`
-  return `[environment] ${parts.map(p => `${p.name} (${p.status})`).join(', ')} not available; ${hint.replace(' it ', ' them ')}`
-}
-
 // ─── Agent environment mode (inherit | minimal) ──────────────────────────────
 // The single base-environment builder for every project agent spawn path.
 // Callers add their Specrails overlays (telemetry, profile, relocation,
@@ -368,7 +347,7 @@ export function projectAgentEnvMode(db: DbInstance): AgentEnvMode {
   }
 }
 
-export interface ProjectAgentEnvOptions {
+interface ProjectAgentEnvOptions {
   /** Auth/config name patterns of the provider(s) this spawn may run
    *  (`providerEnvAllowlist(adapter)`). Used only in minimal mode. */
   providerAllowlist?: readonly string[]
@@ -416,14 +395,14 @@ export function projectAgentSourceEnv(
   return db ? resolveProjectAgentEnv(db, { providerAllowlist, sourceEnv, inherit: () => sourceEnv }) : sourceEnv
 }
 
-export interface AgentEnvProviderInput {
+interface AgentEnvProviderInput {
   id: string
   displayName: string
   allowlist: readonly string[]
 }
 
 /** Value-free report of the minimal agent environment for this project. */
-export interface AgentEnvStatusReport {
+interface AgentEnvStatusReport {
   mode: AgentEnvMode
   /** Allowlist patterns shared by every agent process. */
   patterns: { base: string[]; windows: string[]; specrails: string[] }

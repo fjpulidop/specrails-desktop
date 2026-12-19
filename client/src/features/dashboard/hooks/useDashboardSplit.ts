@@ -23,7 +23,7 @@ export const DISABLE_BELOW_VIEWPORT_PX = 900
  * tolerance than any other snap so the user feels the splitter "stick" to its
  * starting position when they drag close to it.
  */
-export const DEFAULT_SNAP_TOLERANCE_PX = 48
+const DEFAULT_SNAP_TOLERANCE_PX = 48
 
 function storageKey(projectId: string | null): string | null {
   return projectId ? `specrails-desktop:dashboard-split:${projectId}` : null
@@ -59,7 +59,7 @@ function clampToViewport(width: number, viewport: number): number {
 
 /** Default dashboard split ratio — left (Specs) share of the viewport. Specs get
  *  70% (rails ~30%) so the specs toolbar (tabs + filters + sort) isn't cramped. */
-export const DEFAULT_LEFT_RATIO = 0.70
+const DEFAULT_LEFT_RATIO = 0.70
 
 /**
  * Default splitter position the first time a project is opened (no stored
@@ -68,7 +68,7 @@ export const DEFAULT_LEFT_RATIO = 0.70
  * `[MIN_LEFT_PX, viewport - MIN_RIGHT_PX]` so very narrow viewports still
  * honour the minimum gutters.
  */
-export function computeDefaultLeftWidth(viewport: number): number {
+function computeDefaultLeftWidth(viewport: number): number {
   const preferred = Math.round(viewport * DEFAULT_LEFT_RATIO)
   return clampToViewport(preferred, viewport)
 }

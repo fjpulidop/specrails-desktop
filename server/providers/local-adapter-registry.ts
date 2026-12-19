@@ -15,7 +15,7 @@ export function isLocalEnginesEnabled(): boolean {
   return !(raw === '0' || raw === 'false' || raw === 'off')
 }
 
-export interface SyncResult {
+interface SyncResult {
   registered: string[]
   unregistered: string[]
   /** Ids skipped because they collide with a CLI adapter. */
@@ -27,17 +27,12 @@ export function listLocalAdapters(): LocalProviderAdapter[] {
   return listAdapters().filter(isLocalAdapter)
 }
 
-/** The connections behind the registered local adapters. */
-export function listLocalConnections(): LocalConnection[] {
-  return listLocalAdapters().map((a) => a.localConnection)
-}
-
 /**
  * Reconcile the registry with the given connections: register new/changed
  * openai-compatible ids, unregister ids no longer present. CLI ids are never
  * touched. Under the kill switch every local adapter is unregistered.
  */
-export type SyncableConnection = { id: string; kind: 'cli' } | ({ id: string; kind: 'openai-compatible'; baseUrl: string } & Partial<Omit<LocalConnection, 'id' | 'kind' | 'baseUrl'>>)
+type SyncableConnection = { id: string; kind: 'cli' } | ({ id: string; kind: 'openai-compatible'; baseUrl: string } & Partial<Omit<LocalConnection, 'id' | 'kind' | 'baseUrl'>>)
 
 export function syncLocalAdapters(connections: readonly SyncableConnection[]): SyncResult {
   const result: SyncResult = { registered: [], unregistered: [], skipped: [] }

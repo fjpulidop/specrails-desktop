@@ -1,24 +1,7 @@
-import {
-  AtSign,
-  Bot,
-  MessagesSquare,
-  BriefcaseBusiness,
-  Camera,
-  FileText,
-  GitPullRequest,
-  Hash,
-  Paperclip,
-  Plus,
-  Search,
-  Sparkles,
-  X,
-  Route,
-  SquareSlash,
-  type LucideIcon,
-} from 'lucide-react'
+import { AtSign, MessagesSquare, BriefcaseBusiness, Camera, FileText, GitPullRequest, Hash, Paperclip, Plus, Search, Sparkles, SquareSlash, type LucideIcon } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { AgentContextChip, AgentContextKind, AgentPaletteItem, AgentPaletteMode } from '../lib/agent-context-palette'
+import type { AgentContextKind, AgentPaletteItem, AgentPaletteMode } from '../lib/agent-context-palette'
 
 import { RunStateDot } from '../../../components/ui/run-state/run-state-dot'
 const modeIcon: Record<AgentPaletteMode, LucideIcon> = {
@@ -31,13 +14,11 @@ const modeIcon: Record<AgentPaletteMode, LucideIcon> = {
 const iconMap: Record<AgentContextKind | 'action', LucideIcon> = {
   project: BriefcaseBusiness,
   spec: FileText,
-  job: Bot,
   trace: Hash,
   conversation: MessagesSquare,
   file: Paperclip,
   alias: AtSign,
   pr: GitPullRequest,
-  rail: Route,
   action: Sparkles,
 }
 
@@ -47,30 +28,21 @@ function modeGlyph(mode: AgentPaletteMode): string {
   return '/'
 }
 
-function chipTone(kind: AgentContextKind): string {
-  if (kind === 'spec') return 'border-accent-highlight/30 bg-accent-highlight/10 text-accent-highlight'
-  if (kind === 'job' || kind === 'trace') return 'border-accent-info/30 bg-accent-info/10 text-accent-info'
-  if (kind === 'action') return 'border-accent-highlight/30 bg-accent-highlight/10 text-accent-highlight'
-  if (kind === 'project' || kind === 'alias') return 'border-accent-primary/30 bg-accent-primary/10 text-accent-primary'
-  if (kind === 'rail') return 'border-accent-warning/30 bg-accent-warning/10 text-accent-warning'
-  return 'border-border/60 bg-surface/70 text-foreground'
-}
-
 /** Below this much room above its anchor a composer popover opens BELOW it
  *  (the centred empty-state composer); otherwise it opens above, capped. */
-export const COMPOSER_POPOVER_MIN_SPACE = 240
+const COMPOSER_POPOVER_MIN_SPACE = 240
 const POPOVER_GAP = 8
 const POPOVER_MARGIN = 16
 const POPOVER_MIN_HEIGHT = 160
 
-export type ComposerPopoverPlacement = 'above' | 'below'
+type ComposerPopoverPlacement = 'above' | 'below'
 
 /**
  * Measures the room around a composer popover's anchor so the popover never
  * opens off-screen: flips below when the space above is too small, and caps
  * the scrollable body to the room that is left on the chosen side.
  */
-export function useComposerPopoverPlacement(
+function useComposerPopoverPlacement(
   anchor: () => HTMLElement | null | undefined,
   options: { active: boolean; headerRef?: RefObject<HTMLElement | null>; revision?: unknown },
 ): { placement: ComposerPopoverPlacement; maxHeight: number | undefined } {
@@ -95,43 +67,6 @@ export function useComposerPopoverPlacement(
     return () => window.removeEventListener('resize', measure)
   }, [active, headerRef, revision])
   return state
-}
-
-export function AgentComposerContextChips({
-  chips,
-  onRemove,
-}: {
-  chips: AgentContextChip[]
-  onRemove: (chip: AgentContextChip) => void
-}) {
-  const { t } = useTranslation('agent')
-  if (chips.length === 0) return null
-  return (
-    <>
-      {chips.map((chip) => {
-        const Icon = iconMap[chip.kind] ?? AtSign
-        return (
-          <span
-            key={`${chip.kind}:${chip.id}`}
-            title={[chip.label, chip.detail, chip.projectName, chip.status].filter(Boolean).join(' · ')}
-            className={`inline-flex max-w-[240px] items-center gap-1.5 rounded-full border px-2 py-0.5 text-caption ${chipTone(chip.kind)}`}
-          >
-            <Icon className="h-3 w-3 shrink-0" />
-            <span className="truncate font-medium">{chip.label}</span>
-            {chip.status && <span className="text-muted-foreground">{chip.status}</span>}
-            <button
-              type="button"
-              onClick={() => onRemove(chip)}
-              aria-label={t('palette.remove', { label: chip.label })}
-              className="-my-1 -mr-1.5 flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-background/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
-            >
-              <X className="h-3 w-3" />
-            </button>
-          </span>
-        )
-      })}
-    </>
-  )
 }
 
 export function AgentContextPalette({

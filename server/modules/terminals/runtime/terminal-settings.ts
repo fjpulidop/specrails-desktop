@@ -5,11 +5,11 @@ function defaultUsername(): string {
   try { return os.userInfo().username || 'friend' } catch { return 'friend' }
 }
 
-export function defaultQuickScript(): string {
+function defaultQuickScript(): string {
   return `echo "Wake up, ${defaultUsername()} (edit this snippet in settings to help your local development)"`
 }
 
-export type TerminalRenderMode = 'auto' | 'canvas' | 'webgl'
+type TerminalRenderMode = 'auto' | 'canvas' | 'webgl'
 
 export interface TerminalSettings {
   fontFamily: string
@@ -27,7 +27,7 @@ export interface TerminalSettings {
   quickScript: string
 }
 
-export type PartialTerminalSettings = Partial<TerminalSettings>
+type PartialTerminalSettings = Partial<TerminalSettings>
 
 export const TERMINAL_SETTINGS_KEYS: ReadonlyArray<keyof TerminalSettings> = [
   'fontFamily',
@@ -122,7 +122,7 @@ function decode<K extends keyof TerminalSettings>(field: K, raw: string): Termin
 
 // ─── Validation (apply BEFORE encode) ─────────────────────────────────────────
 
-export function validateField<K extends keyof TerminalSettings>(field: K, value: TerminalSettings[K]): void {
+function validateField<K extends keyof TerminalSettings>(field: K, value: TerminalSettings[K]): void {
   switch (field) {
     case 'fontFamily': {
       const v = value as string
@@ -186,7 +186,7 @@ export function validateField<K extends keyof TerminalSettings>(field: K, value:
   }
 }
 
-export function validatePartial(patch: Record<string, unknown>): PartialTerminalSettings {
+function validatePartial(patch: Record<string, unknown>): PartialTerminalSettings {
   const out: PartialTerminalSettings = {}
   for (const key of Object.keys(patch)) {
     if (!(TERMINAL_SETTINGS_KEYS as readonly string[]).includes(key)) {

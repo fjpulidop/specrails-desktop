@@ -1,21 +1,12 @@
 import {
   Coffee,
   FilePlus2,
-  Sparkles,
-  Rocket,
   MoveRight,
-  ClipboardCheck,
-  FileDown,
-  ClipboardCopy,
-  Pause,
-  Play,
-  Check,
   MessagesSquare,
   Palette,
   LayoutDashboard,
   Settings,
   SlidersHorizontal,
-  Workflow,
   PanelLeft,
   PanelRight,
   ArrowLeft,
@@ -24,7 +15,6 @@ import {
   Trash2,
   FolderOpen,
   Inbox,
-  Columns3,
   ListChecks,
   X,
   BookmarkPlus,
@@ -49,15 +39,15 @@ import { PROJECT_SETTINGS_SECTION_IDS } from '../../features/settings/lib/projec
  * and a shortcut that teaches the key.
  *
  * Actions own no business logic. They call what the buttons call: handlers
- * published by the mounted surfaces through `lib/palette-bridge` (launch
- * gating, Jira-backed status moves, IntentSession availability) or the app-level
- * callbacks in `PaletteContext.go`. A surface that is not mounted is absent,
+ * published by the mounted surfaces through `lib/palette-bridge` (Jira-backed
+ * status moves, the board's selection) or the app-level callbacks in
+ * `PaletteContext.go`. A surface that is not mounted is absent,
  * so the actions depending on it are not offered.
  */
 
 export type TFn = (key: string, options?: Record<string, unknown>) => string
 
-export type ActionGroup = 'board' | 'mission' | 'global'
+type ActionGroup = 'board' | 'mission' | 'global'
 
 /** Rows the Actions group may show: a hard cap so the list never drowns the other groups. */
 export const MAX_ACTION_ROWS = 8
@@ -78,19 +68,16 @@ export interface PaletteContext {
   /** Spec open in the detail modal (`?spec=`), the one actions default to. */
   focusedSpecId: number | null
   surfaces: Partial<PaletteSurfaces>
-  flags: { agentMode: boolean; loops: boolean }
+  flags: { agentMode: boolean }
   theme: { id: ThemeId; set: (id: ThemeId) => Promise<void> } | null
   history: { canBack: boolean; canForward: boolean; back: () => void; forward: () => void } | null
   /** The "Needs you" inbox (null where no inbox exists, e.g. secondary windows). */
   inbox: { count: number; open: () => void } | null
-  /** The live board (null where there is none, e.g. secondary windows). */
-  liveBoard: { open: () => void } | null
   /** Label of what ⌘Z would undo right now. */
   undoLabel: string | null
   /** Labels of the left/right sidebar toggles. */
   sidebarLabels: { left: string; right: string }
   go: {
-    navigate: (path: string) => void
     setUiMode: (mode: 'kanban' | 'agent') => void
     openAppSettings: (section: AppSettingsSection, settingId?: string) => void
     openProjectSettings: (section: string, settingId?: string) => void
@@ -99,22 +86,19 @@ export interface PaletteContext {
     toggleLeftSidebar: () => void
     toggleRightSidebar: () => void
     undoLast: () => void
-    /** Loops that run without a spec, for the Run loop page. */
-    listRunnableLoops: () => Promise<{ id: string; name: string }[]>
-    runLoop: (loopId: string, name: string) => void
   }
 }
 
 export interface ArgOption {
   id: string
   label: string
-  /** Secondary text (status, rail state, ...). */
+  /** Secondary text (status, current value, ...). */
   hint?: string
   /** Shown but not selectable; `hint` says why. */
   disabled?: boolean
   /** The value handed to `run(ctx, arg)` (when there is no `next`). */
   arg?: unknown
-  /** A further page (multi-step arguments: pick a spec, then a rail). */
+  /** A further page (multi-step arguments: pick a spec, then a status). */
   next?: ArgPage
 }
 
@@ -161,23 +145,6 @@ function specOptions(ctx: PaletteContext, keep: (id: number) => boolean, next: (
     .map((s) => ({ id: `spec-${s.id}`, label: `#${s.id} ${s.title}`, hint: s.status, next: next(s.id), arg: arg(s.id) }))
 }
 
-function railPage(ctx: PaletteContext, ticketId: number): ArgPage {
-  const board = ctx.surfaces.board
-  const blocker = board?.launchBlocker(ticketId) ?? null
-  return {
-    title: ctx.t('palette.actions.pages.railTitle', { id: ticketId }),
-    placeholder: ctx.t('palette.actions.pages.railPlaceholder'),
-    emptyLabel: ctx.t('palette.actions.pages.noRails'),
-    options: (board?.rails(ticketId) ?? []).map((rail) => ({
-      id: `rail-${rail.id}`,
-      label: rail.label,
-      hint: blocker ?? (rail.running ? ctx.t('palette.actions.pages.railRunning') : rail.hasSpec ? ctx.t('palette.actions.pages.railHasSpec') : undefined),
-      disabled: blocker !== null || rail.running,
-      arg: { ticketId, railId: rail.id },
-    })),
-  }
-}
-
 function statusPage(ctx: PaletteContext, ticketId: number): ArgPage {
   const board = ctx.surfaces.board
   return {
@@ -194,9 +161,6 @@ function statusPage(ctx: PaletteContext, ticketId: number): ArgPage {
   }
 }
 
-const launchableSpecs = (ctx: PaletteContext) => (ctx.surfaces.board?.specs() ?? []).filter((s) => ctx.surfaces.board?.launchBlocker(s.id) === null)
-
-
 const selectionCount = (ctx: PaletteContext): number => ctx.surfaces.selection?.count() ?? 0
 
 function selectedPage(ctx: PaletteContext, titleKey: string, placeholderKey: string, options: ArgOption[], emptyKey: string): ArgPage {
@@ -206,11 +170,6 @@ function selectedPage(ctx: PaletteContext, titleKey: string, placeholderKey: str
     emptyLabel: ctx.t(emptyKey),
     options,
   }
-}
-
-function flowControl(ctx: PaletteContext, id: 'pause' | 'resume' | 'hand-off') {
-  const control = ctx.surfaces.flow?.controls().find((c) => c.id === id)
-  return control && !control.disabled ? control : null
 }
 
 function sectionOptions(sections: readonly string[], labelOf: (id: string) => string): ArgOption[] {
@@ -223,38 +182,9 @@ export const PALETTE_ACTIONS: readonly PaletteAction[] = [
   // Board
   {
     id: 'spec.new', labelKey: 'palette.actions.newSpec', group: 'board', icon: FilePlus2, shortcut: '⌘↵',
-    keywords: ['create', 'add', 'spec', 'ticket', 'idea', 'intent', 'problem'],
+    keywords: ['create', 'add', 'spec', 'ticket', 'idea', 'intent', 'problem', 'mission'],
     when: (ctx) => !!ctx.surfaces.specs,
-    run: (ctx) => ctx.surfaces.specs?.openNewSpec('intent'),
-  },
-  {
-    id: 'spec.newExplore', labelKey: 'palette.actions.newSpecExplore', group: 'board', icon: Sparkles,
-    keywords: ['create', 'add', 'spec', 'explore', 'chat'],
-    when: (ctx) => !!ctx.surfaces.specs,
-    run: (ctx) => ctx.surfaces.specs?.openNewSpec('explore'),
-  },
-  {
-    id: 'spec.launch', labelKey: 'palette.actions.launchSpec', group: 'board', icon: Rocket,
-    keywords: ['launch', 'run', 'rail', 'implement', 'start'],
-    resolveLabel: (ctx) => ctx.focusedSpecId !== null ? ctx.t('palette.actions.launchSpecN', { id: ctx.focusedSpecId }) : ctx.t('palette.actions.launchSpec'),
-    when: (ctx) => {
-      const board = ctx.surfaces.board
-      if (!board) return false
-      return ctx.focusedSpecId !== null ? board.launchBlocker(ctx.focusedSpecId) === null && board.rails(ctx.focusedSpecId).length > 0 : launchableSpecs(ctx).length > 0
-    },
-    page: (ctx) => {
-      if (ctx.focusedSpecId !== null) return railPage(ctx, ctx.focusedSpecId)
-      return {
-        title: ctx.t('palette.actions.pages.specTitle'),
-        placeholder: ctx.t('palette.actions.pages.specPlaceholder'),
-        emptyLabel: ctx.t('palette.actions.pages.noSpecs'),
-        options: specOptions(ctx, (id) => ctx.surfaces.board?.launchBlocker(id) === null, (id) => railPage(ctx, id), () => undefined),
-      }
-    },
-    run: (ctx, arg) => {
-      const { ticketId, railId } = arg as { ticketId: number; railId: string }
-      ctx.surfaces.board?.launchOnRail(ticketId, railId)
-    },
+    run: (ctx) => ctx.surfaces.specs?.openNewSpec(),
   },
   {
     id: 'spec.move', labelKey: 'palette.actions.moveSpec', group: 'board', icon: MoveRight,
@@ -277,52 +207,10 @@ export const PALETTE_ACTIONS: readonly PaletteAction[] = [
   },
   {
     id: 'spec.moveFocused', labelKey: 'palette.actions.moveFocusedSpec', group: 'board', icon: MoveRight, shortcut: 'M',
-    keywords: ['move', 'keyboard', 'focused', 'status', 'rail', 'picker', 'accessibility'],
+    keywords: ['move', 'keyboard', 'focused', 'status', 'picker', 'accessibility'],
     when: (ctx) => !!ctx.surfaces.specs?.canMoveFocused?.(),
     run: (ctx) => ctx.surfaces.specs?.openMovePicker(),
   },
-  {
-    id: 'spec.review', labelKey: 'palette.actions.openReview', group: 'board', icon: ClipboardCheck,
-    keywords: ['review', 'pr', 'pull request', 'packet', 'delivery'],
-    resolveLabel: (ctx) => ctx.focusedSpecId !== null ? ctx.t('palette.actions.openReviewN', { id: ctx.focusedSpecId }) : ctx.t('palette.actions.openReview'),
-    when: (ctx) => {
-      const board = ctx.surfaces.board
-      if (!board) return false
-      return ctx.focusedSpecId !== null ? board.reviewPath(ctx.focusedSpecId) !== null : board.specs().some((s) => board.reviewPath(s.id) !== null)
-    },
-    page: (ctx) => {
-      const board = ctx.surfaces.board
-      if (ctx.focusedSpecId !== null) return null
-      return {
-        title: ctx.t('palette.actions.pages.specTitle'),
-        placeholder: ctx.t('palette.actions.pages.specPlaceholder'),
-        emptyLabel: ctx.t('palette.actions.pages.noSpecs'),
-        options: specOptions(ctx, (id) => board?.reviewPath(id) != null, () => undefined, (id) => id),
-      }
-    },
-    run: (ctx, arg) => {
-      const id = typeof arg === 'number' ? arg : ctx.focusedSpecId
-      const path = id !== null && id !== undefined ? ctx.surfaces.board?.reviewPath(id) : null
-      if (path) ctx.go.navigate(path)
-    },
-  },
-
-  // Spec hand-off (BB2): both run the handlers the spec modal's Export menu calls; offered only while that modal is open.
-  {
-    id: 'spec.exportHandoff', labelKey: 'palette.actions.exportHandoff', group: 'board', icon: FileDown,
-    keywords: ['export', 'handoff', 'hand-off', 'summary', 'markdown', 'report', 'timeline'],
-    resolveLabel: (ctx) => ctx.t('palette.actions.exportHandoffN', { id: ctx.focusedSpecId }),
-    when: (ctx) => ctx.focusedSpecId !== null && ctx.surfaces.handoff?.ticketId() === ctx.focusedSpecId,
-    run: (ctx) => { if (ctx.focusedSpecId !== null) ctx.surfaces.handoff?.exportHandoff(ctx.focusedSpecId) },
-  },
-  {
-    id: 'spec.copyPrDescription', labelKey: 'palette.actions.copyPrDescription', group: 'board', icon: ClipboardCopy,
-    keywords: ['copy', 'pr', 'pull request', 'description', 'clipboard'],
-    resolveLabel: (ctx) => ctx.t('palette.actions.copyPrDescriptionN', { id: ctx.focusedSpecId }),
-    when: (ctx) => ctx.focusedSpecId !== null && ctx.surfaces.handoff?.ticketId() === ctx.focusedSpecId,
-    run: (ctx) => { if (ctx.focusedSpecId !== null) ctx.surfaces.handoff?.copyPrDescription(ctx.focusedSpecId) },
-  },
-
 
   // Board selection (CD4): bulk actions exist only while specs are selected.
   {
@@ -369,24 +257,6 @@ export const PALETTE_ACTIONS: readonly PaletteAction[] = [
     run: (ctx, arg) => ctx.surfaces.selection?.setPriority(arg as string),
   },
   {
-    id: 'selection.rail', labelKey: 'palette.actions.railSelected', group: 'board', icon: MoveRight,
-    keywords: ['rail', 'add', 'selected', 'bulk', 'queue'],
-    resolveLabel: (ctx) => ctx.t('palette.actions.railSelectedN', { count: selectionCount(ctx) }),
-    when: (ctx) => selectionCount(ctx) > 0,
-    page: (ctx) => selectedPage(ctx, 'palette.actions.pages.railSelectedTitle', 'palette.actions.pages.railPlaceholder',
-      (ctx.surfaces.selection?.railOptions() ?? []).map((r) => ({
-        id: `rail-${r.id}`, label: r.label, hint: r.running ? ctx.t('palette.actions.pages.railRunning') : undefined, disabled: r.running, arg: r.id,
-      })), 'palette.actions.pages.noRails'),
-    run: (ctx, arg) => ctx.surfaces.selection?.addToRail(arg as string),
-  },
-  {
-    id: 'selection.launch', labelKey: 'palette.actions.launchSelected', group: 'board', icon: Rocket,
-    keywords: ['launch', 'run', 'start', 'implement', 'selected', 'bulk'],
-    resolveLabel: (ctx) => ctx.t('palette.actions.launchSelectedN', { count: selectionCount(ctx) }),
-    when: (ctx) => selectionCount(ctx) > 0,
-    run: (ctx) => ctx.surfaces.selection?.launch(),
-  },
-  {
     id: 'selection.delete', labelKey: 'palette.actions.deleteSelected', group: 'board', icon: Trash2,
     keywords: ['delete', 'remove', 'selected', 'bulk', 'trash'],
     resolveLabel: (ctx) => ctx.t('palette.actions.deleteSelectedN', { count: selectionCount(ctx) }),
@@ -414,24 +284,6 @@ export const PALETTE_ACTIONS: readonly PaletteAction[] = [
   },
 
   // Mission
-  {
-    id: 'flow.handOff', labelKey: 'palette.actions.handOffFlow', group: 'mission', icon: Check, shortcut: 'H',
-    keywords: ['flow', 'hand off', 'handoff', 'spec', 'implement'],
-    when: (ctx) => flowControl(ctx, 'hand-off') !== null,
-    run: (ctx) => flowControl(ctx, 'hand-off')?.run(),
-  },
-  {
-    id: 'flow.pause', labelKey: 'palette.actions.pauseFlow', group: 'mission', icon: Pause, shortcut: 'P',
-    keywords: ['flow', 'pause', 'stop'],
-    when: (ctx) => flowControl(ctx, 'pause') !== null,
-    run: (ctx) => flowControl(ctx, 'pause')?.run(),
-  },
-  {
-    id: 'flow.resume', labelKey: 'palette.actions.resumeFlow', group: 'mission', icon: Play, shortcut: 'P',
-    keywords: ['flow', 'resume', 'continue'],
-    when: (ctx) => flowControl(ctx, 'resume') !== null,
-    run: (ctx) => flowControl(ctx, 'resume')?.run(),
-  },
   {
     id: 'mission.new', labelKey: 'palette.actions.newMission', group: 'mission', icon: MessagesSquare,
     keywords: ['create', 'agent', 'chat', 'conversation'],
@@ -503,18 +355,6 @@ export const PALETTE_ACTIONS: readonly PaletteAction[] = [
     run: (ctx, arg) => ctx.go.setProject(arg as string),
   },
   {
-    id: 'loop.run', labelKey: 'palette.actions.runLoop', group: 'global', icon: Workflow,
-    keywords: ['loop', 'run', 'execute', 'workflow'],
-    when: (ctx) => ctx.flags.loops && ctx.projectId !== null,
-    page: (ctx) => ({
-      title: ctx.t('palette.actions.pages.loopTitle'),
-      placeholder: ctx.t('palette.actions.pages.loopPlaceholder'),
-      emptyLabel: ctx.t('palette.actions.pages.noLoops'),
-      load: async () => (await ctx.go.listRunnableLoops()).map((l) => ({ id: `loop-${l.id}`, label: l.name, arg: l })),
-    }),
-    run: (ctx, arg) => { const l = arg as { id: string; name: string }; ctx.go.runLoop(l.id, l.name) },
-  },
-  {
     id: 'sidebar.left', labelKey: 'palette.actions.toggleLeftSidebar', group: 'global', icon: PanelLeft, shortcut: '⌘B',
     keywords: ['sidebar', 'panel', 'left', 'show', 'hide', 'toggle'],
     resolveLabel: (ctx) => ctx.sidebarLabels.left,
@@ -562,13 +402,6 @@ export const PALETTE_ACTIONS: readonly PaletteAction[] = [
     run: () => requestKeepAwakeToggle(),
   },
   {
-    id: 'liveBoard.open', labelKey: 'palette.actions.openLiveBoard', group: 'global', icon: Columns3, shortcut: '⌘⇧B',
-    keywords: ['live board', 'board', 'runs', 'running', 'all projects', 'missions', 'dashboard', 'status', 'in progress'],
-    keywordsKey: 'palette.actions.openLiveBoardKeywords',
-    when: (ctx) => ctx.liveBoard !== null,
-    run: (ctx) => ctx.liveBoard?.open(),
-  },
-  {
     // Caps, projection and what-if all live in Analytics ▸ Budget: one action that opens it. `/budget` finds it too.
     id: 'budget.open', labelKey: 'palette.actions.openBudget', group: 'global', icon: Gauge,
     keywords: ['budget', 'cap', 'limit', 'weekly', 'monthly', 'daily', 'spend', 'cost', 'projection', 'what if'],
@@ -585,7 +418,7 @@ export const PALETTE_ACTIONS: readonly PaletteAction[] = [
 ]
 
 /** English keywords plus the localized ones, so `>` finds an action in the viewer's own language. */
-export function actionKeywords(action: PaletteAction, ctx: PaletteContext): string[] {
+function actionKeywords(action: PaletteAction, ctx: PaletteContext): string[] {
   const base = action.keywords ?? []
   if (!action.keywordsKey) return base
   const localized = ctx.t(action.keywordsKey)
@@ -638,7 +471,7 @@ function matchScore(label: string, keywords: readonly string[], query: string): 
   return 4
 }
 
-export interface RankedActions {
+interface RankedActions {
   /** Whether the Actions group leads the list. */
   leading: boolean
   rows: { action: PaletteAction; label: string }[]

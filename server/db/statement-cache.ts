@@ -1,7 +1,7 @@
 import type { DbInstance } from './types'
 
 /** Distinct SQL texts kept per connection (dynamic `IN (?, ?, …)` lists vary). */
-export const STATEMENT_CACHE_LIMIT = 256
+const STATEMENT_CACHE_LIMIT = 256
 
 type Statement = ReturnType<DbInstance['prepare']>
 

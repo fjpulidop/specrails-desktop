@@ -33,10 +33,7 @@ vi.mock('../../../../hooks/useDesktop', () => ({
     activeProjectId: 'proj-1',
     projects: [],
     isLoading: false,
-    setupProjectIds: new Set(),
     setActiveProjectId: vi.fn(),
-    startSetupWizard: vi.fn(),
-    completeSetupWizard: vi.fn(),
     addProject: vi.fn(),
     removeProject: vi.fn(),
   }),
@@ -147,16 +144,15 @@ describe('SettingsPage', () => {
     })
   })
 
-  it('shows Rail pre-prompt section after load', async () => {
+  it('has no pre-prompt editor any more (nothing runs with it)', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => mockConfig,
     })
     render(<SettingsPage />)
-    await waitFor(() => {
-      expect(screen.getByText('Rail pre-prompt')).toBeInTheDocument()
-      expect(screen.getByLabelText('Pre-prompt')).toBeInTheDocument()
-    })
+    expect(await screen.findByTestId('project-daily-budget-summary')).toBeInTheDocument()
+    expect(screen.queryByText('Rail pre-prompt')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Pre-prompt')).not.toBeInTheDocument()
   })
 
   it('shows the daily limit as a read-only summary with a link to Analytics ▸ Spend limits, not a second editor', async () => {

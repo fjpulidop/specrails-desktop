@@ -7,7 +7,7 @@
  * Pure: no I/O.
  */
 
-export interface PageRequest {
+interface PageRequest {
   limit: number
   offset: number
   /** The cursor was issued for a different revision; items may have shifted. */

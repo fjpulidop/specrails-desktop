@@ -6,7 +6,7 @@
   "loading": "Checking your projects…",
   "empty": {
     "title": "Nothing pending",
-    "description": "Reviews, questions and failures from every project show up here as they happen."
+    "description": "Specs that stop or wait for your word, chains that wait and reached limits from every project show up here."
   },
   "error": {
     "title": "Couldn't load the inbox",
@@ -14,27 +14,22 @@
     "retry": "Try again"
   },
   "kinds": {
-    "review": "Review ready",
-    "question": "Awaiting your response",
-    "failed": "Failed",
-    "blocked": "Blocked",
-    "budget": "Paused: spend limit reached",
     "jira": "Jira sync failed",
-    "failedNoCause": "Stopped before delivery",
     "capReached": "Work paused",
-    "chain": "Milestone paused",
-    "chainCheckpoint": "Milestone waiting for your go"
+    "stopped": "Spec stopped",
+    "amendment": "Change to a criterion asked",
+    "deliveryWord": "Ready: waits for your word",
+    "deliveryFindings": "Review findings still block it",
+    "chainStopped": "Chain waiting on a stopped Spec",
+    "chainHeld": "Chain held"
   },
   "actions": {
     "open": "Open",
-    "openReview": "Open review",
-    "answer": "Answer",
-    "resume": "Resume",
     "retry": "Retry",
     "raiseCap": "Raise limit",
-    "resumeChain": "Resume",
-    "continueChain": "Continue",
-    "openMission": "Open mission"
+    "openMission": "Open mission",
+    "openSpec": "Open Spec",
+    "openChain": "Open chain"
   },
   "working": "Working…",
   "rowLabel": "{{action}}: {{title}}",
@@ -55,21 +50,14 @@
     "title": "{{label}} ({{shortcut}})"
   },
   "toast": {
-    "resumed": "Run resumed",
-    "retried": "Retry queued",
-    "resumeFailed": "Couldn't resume the run",
+    "retried": "Retrying the Jira update",
     "retryFailed": "Couldn't retry the Jira update",
-    "stillOverBudget": "Still over the daily limit",
     "done": "Marked done",
     "snoozed": "Snoozed until {{when}}",
     "undo": "Undo",
-    "stillOverBudget_week": "Still over the weekly limit",
-    "stillOverBudget_month": "Still over the monthly limit",
     "muted": "Notifications from {{project}} muted",
     "unmuted": "Notifications from {{project}} on",
-    "muteFailed": "Couldn't change the project's notifications",
-    "chainResumed": "Milestone resumed",
-    "chainResumeFailed": "Couldn't resume the milestone"
+    "muteFailed": "Couldn't change the project's notifications"
   },
   "cap": {
     "title": {
@@ -96,29 +84,10 @@
   },
   "attempt": "attempt {{number}}",
   "chain": {
-    "title": "Milestone {{n}}",
     "progress": "Rail {{done}} of {{total}} done",
-    "reason": {
-      "chunk_failed": "A rail failed",
-      "chunk_stalled": "A rail stalled",
-      "chunk_stopped": "A rail was stopped",
-      "provider_limit": "The provider's usage limit was reached",
-      "head_missing": "The branch to build on is missing",
-      "head_discarded": "The branch to build on was discarded",
-      "run_lost": "A rail's run was lost",
-      "rail_limit_reached": "No free rail",
-      "launch_rejected": "A rail couldn't start",
-      "integration_failed": "Integrating the last rail needs you",
-      "paused": "Paused"
-    }
+    "specs": "{{done}} of {{total}} Specs done"
   },
   "missionCard": {
-    "railLaunch": "Launch proposal",
-    "flowOffer": "Intent or implement?",
-    "prCiOffer": "Fix the failing CI?",
     "networkWait": "Connection lost · waiting for you"
-  },
-  "card": {
-    "pr": "PR #{{number}}"
   }
 }

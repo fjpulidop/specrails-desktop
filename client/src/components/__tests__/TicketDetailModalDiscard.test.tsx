@@ -23,9 +23,6 @@ vi.mock('../../hooks/useDesktop', () => ({
     removeProject: vi.fn(),
     isLoading: false,
     isSwitchingProject: false,
-    setupProjectIds: new Set(),
-    startSetupWizard: vi.fn(),
-    completeSetupWizard: vi.fn(),
   }),
 }))
 vi.mock('../../lib/tauri-shell', () => ({ openExternalUrl: vi.fn() }))

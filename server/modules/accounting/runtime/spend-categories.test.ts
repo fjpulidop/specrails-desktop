@@ -1,8 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
-  SPEND_CATEGORIES, buildCategoryBreakdown, categoryForSurface, isSpendCategory,
-  surfacesForCategories, surfacesForCategory,
-} from './spend-categories'
+import { SPEND_CATEGORIES, buildCategoryBreakdown, categoryForSurface, isSpendCategory, surfacesForCategories } from './spend-categories'
 import type { SpendSurface } from './ai-invocations'
 
 const EVERY_SURFACE: SpendSurface[] = [
@@ -12,22 +9,6 @@ const EVERY_SURFACE: SpendSurface[] = [
 ]
 
 describe('spend categories', () => {
-  it('maps every surface to exactly one category', () => {
-    const seen = SPEND_CATEGORIES.flatMap((c) => surfacesForCategory(c))
-    expect([...seen].sort()).toEqual([...EVERY_SURFACE].sort())
-    expect(new Set(seen).size).toBe(seen.length)
-  })
-
-  it('assigns the documented categories', () => {
-    expect(surfacesForCategory('implementation')).toEqual(['job', 'loop'])
-    expect(surfacesForCategory('missions')).toEqual(['mission', 'intent', 'flow'])
-    expect(surfacesForCategory('specs')).toEqual(['quick-spec', 'explore-spec', 'ai-edit', 'smash', 'spec-launcher', 'proposal', 'triage'])
-    expect(surfacesForCategory('code')).toEqual(['file-summary'])
-    expect(surfacesForCategory('support')).toEqual(['failure-analysis', 'setup', 'agent-studio', 'chat-sidebar'])
-    expect(categoryForSurface('intent')).toBe('missions')
-    expect(categoryForSurface('triage')).toBe('specs')
-  })
-
   it('sends an unknown surface to support instead of dropping it', () => {
     expect(categoryForSurface('brand-new-surface')).toBe('support')
   })

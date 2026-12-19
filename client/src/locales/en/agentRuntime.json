@@ -1,6 +1,5 @@
 {
   "title": "Agent runtime",
-  "description": "Architect, developer and reviewer run as separate phases with deterministic verification in between. Pick a provider per role; everything else has a working default.",
   "loading": "Loading runtime settings…",
   "loadFailed": "Could not load runtime settings. Retry before making changes.",
   "retry": "Retry",
@@ -9,25 +8,16 @@
   "saving": "Saving…",
   "saved": "Runtime settings saved",
   "saveFailed": "Could not save runtime settings.",
-  "approvalBeforeArchive": "Pause for approval before completing the workflow",
   "providers": {
-    "title": "Providers",
-    "hint": "CLI providers use their existing login. API providers accept an environment variable name only, never an API key. Local endpoints can leave it blank. Assign another provider to a role before removing its current provider.",
-    "entry": "Provider {{index}}",
     "id": "Provider ID",
-    "kind": "Connection type",
-    "cli": "Installed coding CLI",
-    "compatible": "OpenAI-compatible endpoint",
     "command": "Coding CLI",
     "baseUrl": "API base URL",
     "apiKeyEnv": "API key environment variable (optional)",
     "remove": "Remove provider",
     "addCli": "Add CLI provider",
     "addLocal": "Add local / API provider",
-    "show": "Show provider connections",
-    "hide": "Hide provider connections",
     "globalTitle": "AI providers",
-    "globalHint": "Two kinds of provider power every project: coding CLIs detected on this machine and local OpenAI-compatible engines you register here. Assign them to the pipeline phases in Project settings ▸ Agent engine. Changes apply to new runs.",
+    "globalHint": "Two kinds of provider power every project: coding CLIs detected on this machine and local OpenAI-compatible engines you register here. Changes apply to agents started afterwards.",
     "label": "Display name (optional)",
     "labelPlaceholder": "e.g. LAN box",
     "defaultModel": "Default model",
@@ -69,11 +59,11 @@
       "unknown": "Sign-in unknown"
     },
     "agentLoop": "Agent loop",
-    "agentLoopHint": "how the implement pipeline drives this model",
+    "agentLoopHint": "how the agent drives this model",
     "agentLoop_compact": "Compact",
     "agentLoop_compactHint": "Host-driven micro-steps with structured output. Recommended for models under ~30B.",
     "agentLoop_free": "Free",
-    "agentLoop_freeHint": "One agentic loop per role, like a CLI provider. Needs a strong model.",
+    "agentLoop_freeHint": "One agentic loop, like a CLI provider. Needs a strong model.",
     "contextWindow": "Context window (tokens)",
     "contextWindowHint": "Match the server's context size (n_ctx / num_ctx). Used to compact old tool results before the window fills. Default 32768.",
     "maxOutput": "Output budget per turn (tokens)",
@@ -93,8 +83,7 @@
     "collapse": "Hide settings",
     "overflow": "More actions",
     "addLocalHero": "Add local engine",
-    "emptyLocalPitch": "No local engine yet. Point the app at an OpenAI-compatible endpoint to run the pipeline on your own hardware — cost stays under your control and nothing leaves your network.",
-    "defaultsGroup": "Provider defaults"
+    "emptyLocalPitch": "No local engine yet. Point the app at an OpenAI-compatible endpoint to run the agent on your own hardware — cost stays under your control and nothing leaves your network."
   },
   "cliNames": {
     "claude": "Claude",
@@ -102,43 +91,13 @@
     "gemini": "Gemini",
     "kimi": "Kimi"
   },
-  "roles": {
-    "architect": "Architect",
-    "developer": "Developer",
-    "reviewer": "Reviewer",
-    "fixer": "Fixer",
-    "verify": "Verification",
-    "archive": "Completion"
-  },
-  "agents": {
-    "title": "Role assignments",
-    "hint": "Each role can use a different provider and model. Manage connections in General settings → AI providers. Default limit: {{turns}} turns per agent.",
-    "provider": "Provider",
-    "model": "Model",
-    "modelPlaceholder": "Model ID or CLI default",
-    "maxTurns": "Maximum turns (default {{turns}})",
-    "defaultModel": "Default ({{model}})",
-    "thinking": "Private thinking",
-    "thinking_off": "Off",
-    "thinking_on": "On",
-    "thinkingHint": "Off by default: hidden reasoning spends the output budget and minutes per turn in a host-driven loop. Turn it on for a role that benefits from deliberation (sent as chat_template_kwargs.enable_thinking; ignored by endpoints that do not know it)."
-  },
-  "limits": {
-    "title": "Workflow limits",
-    "hint": "Empty fields use Core defaults: {{attempts}} correction attempts and {{minutes}} minutes per role step. On local engines the timeout applies to each unit of work (a task group, an artifact, a review) — 45 minutes by default — plus a 20-minute idle watchdog; a step that runs out of time blocks the run and can be resumed from the next open task group. Token and USD limits are optional; USD limits require Claude for every AI role.",
-    "maxAttempts": "Maximum developer attempts (default {{attempts}})",
-    "timeoutMinutes": "Timeout in minutes (default {{minutes}}; local engines 45 per task group)",
-    "maxTokens": "Maximum tokens",
-    "maxCostUsd": "Maximum cost (USD)",
-    "unlimited": "No limit"
-  },
   "verification": {
     "title": "Verification commands",
-    "hint": "Optional. These run after the developer finishes and their failures go back to the developer. Leave the list empty and the architect proposes the project's own checks on each run; repositories without any automated check are still reviewed.",
+    "hint": "Optional. Every verification runs these on the Spec’s checkout; a failure the change caused holds the delivery back. Leave the list empty and Specrails uses the checks it finds in the repository, otherwise the ones the agent proposes.",
     "detect": "Detect project checks",
     "detecting": "Detecting…",
     "detected": "Filled in from the checks this project already defines.",
-    "nothingDetected": "No test, type-check or build command was found. That is fine: the architect proposes checks at run time when possible.",
+    "nothingDetected": "No test, type-check or build command was found. That is fine: the agent proposes checks when possible.",
     "detectFailed": "Could not inspect the project repositories.",
     "repository": "Repository",
     "command": "Command",
@@ -148,7 +107,8 @@
     "invalidLine": "Verification command is empty or has an unterminated quote: {{line}}",
     "label": "Check label (optional)",
     "moveUp": "Move up",
-    "moveDown": "Move down"
+    "moveDown": "Move down",
+    "projectHint": "The checks that verify a Spec in each repository, and the setup commands that run before them."
   },
   "setup": {
     "title": "Setup commands",
@@ -163,481 +123,5 @@
     "moveDown": "Move setup command down",
     "empty": "No setup commands. Verification runs directly in the checkout."
   },
-  "runs": {
-    "title": "Saved runs",
-    "refresh": "Refresh",
-    "hint": "Continue in the original worktree with the frozen scope and settings; progress appears in that job's log. This does not publish or restart Desktop delivery. Active rail runs are stopped from their job controls.",
-    "empty": "No saved runtime runs.",
-    "loadFailed": "Could not load saved runs.",
-    "actionFailed": "Could not update this run.",
-    "phase": "Next phase: {{phase}}",
-    "approve": "Approve",
-    "recover": "Recover interrupted phase",
-    "resume": "Resume",
-    "cancel": "Cancel run",
-    "status": {
-      "running": "Continuing…",
-      "succeeded": "Succeeded",
-      "failed": "Failed",
-      "blocked": "Blocked",
-      "paused": "Paused",
-      "cancelled": "Cancelled",
-      "interrupted": "Interrupted",
-      "unavailable": "Unavailable",
-      "expired": "Expired"
-    },
-    "question": "The run needs your answer",
-    "answerLabel": "Your answer",
-    "answerPlaceholder": "Answer the question; the architect continues with it.",
-    "answer": "Answer",
-    "viewLog": "View job log",
-    "implementation": "Implementation",
-    "preserveProgress": "Continue from the indicated phase, preserving your existing work and saved settings.",
-    "reviewDelivery": "Implementation completed. Review the result in this job log before arranging delivery; this continuation has not published it.",
-    "prepareDelivery": "Prepare delivery",
-    "dismiss": "Dismiss",
-    "selectRecovery": "Choose which interrupted steps to continue",
-    "continue": "Continue",
-    "continueConsequence": "The {{step}} step resumes where it stopped; its partial changes are kept.",
-    "continueConsequenceMany": "The interrupted steps resume where they stopped; their partial changes are kept.",
-    "recoveryHint": "Each one resumes where it stopped and keeps its partial changes. A step you leave out stays interrupted.",
-    "recoveryBranch": "{{step}} · branch {{index}}"
-  },
-  "roleHints": {
-    "architect": "Reads the code and writes the proposal, design, tasks and spec. Read-only.",
-    "developer": "Implements the tasks with tests. Can edit files and run commands inside the CLI sandbox.",
-    "reviewer": "Checks the result against the spec and the verification evidence. Read-only."
-  },
-  "review": {
-    "title": "Review gate",
-    "hint": "Empty fields use Core's gate. Values can only raise it: overall score at least {{score}}, security at least {{security}}, other aspects at least {{aspect}}.",
-    "minScore": "Minimum overall score (default {{score}})",
-    "aspects": {
-      "type_correctness": "Type correctness (default {{score}})",
-      "pattern_adherence": "Pattern adherence (default {{score}})",
-      "test_coverage": "Test coverage (default {{score}})",
-      "security": "Security (default {{score}})",
-      "architectural_alignment": "Architectural alignment (default {{score}})"
-    }
-  },
-  "architect": {
-    "title": "Architect confidence",
-    "hint": "After one autonomous investigation pass, a design that is still low in confidence either pauses with the architect's question or proceeds on stated assumptions.",
-    "onLowConfidence": "On low confidence",
-    "ask": "Ask (pause with the question)",
-    "proceed": "Proceed on stated assumptions"
-  },
-  "metrics": {
-    "title": "Usage and time",
-    "hint": "Includes corrections and failed calls. Agent time includes tool work. Cached tokens are part of input tokens.",
-    "unknown": "Unavailable",
-    "duration": "Run time",
-    "agentTime": "Agent time",
-    "cost": "Reported cost",
-    "providerCalls": "Agent calls",
-    "toolCalls": "Tool calls",
-    "input": "Input tokens",
-    "output": "Output tokens",
-    "uncached": "Uncached input",
-    "cacheRead": "Cache reads",
-    "cacheWrite": "Cache writes",
-    "partial": "Some attempts have no detailed measurements.",
-    "phases": "Usage by phase",
-    "phase": "Phase",
-    "attempts": "Attempts"
-  },
-  "efficiency": {
-    "title": "Implementation efficiency",
-    "scope": "Applies to new runs. Saved runs retain their original configuration and runtime.",
-    "effort": "Reasoning effort",
-    "providerDefault": "Provider default",
-    "unconfirmed": "Unconfirmed",
-    "unknownSupport": "Support is not confirmed for this model and transport. Provider default remains available.",
-    "escalation": "Allow one higher tier with the same provider",
-    "baseRequired": "Select an explicit base model first.",
-    "escalationModel": "Higher-tier model",
-    "triggers": {
-      "architect": "Only the existing deeper investigation pass can select this tier.",
-      "developer": "After two failed candidates, the next permitted attempt can select this tier.",
-      "reviewer": "Only a malformed-response repair can select this tier; rejecting code does not trigger it.",
-      "fixer": "Only a correction round can reach this tier; first passes never run the fixer."
-    },
-    "contextMode": "Repository context",
-    "reviewMode": "Correction review",
-    "planning": "Planning depth",
-    "adaptive": "Adaptive",
-    "full": "Full",
-    "developerChecks": "Accept additional checks proposed by the developer",
-    "concurrency": "Maximum concurrent checks",
-    "concurrencyHint": "Default 1. Only host-declared independent checks across different repositories may run together. Checks are never reused by default.",
-    "checkCapabilities": "Check model compatibility",
-    "capabilitiesFailed": "Could not confirm model capabilities. Update the paired Core runtime or keep provider defaults."
-  },
-  "evidence": {
-    "title": "Verification evidence",
-    "chip": "Verification",
-    "checksCount_one": "{{count}} check",
-    "checksCount_other": "{{count}} checks",
-    "acceptance": "Technical acceptance",
-    "acceptanceStatus": {
-      "pending": "Pending",
-      "validated": "Validated",
-      "with-exceptions": "With exceptions",
-      "blocked": "Blocked"
-    },
-    "calls": "Agent calls",
-    "executed": "Executed checks",
-    "reused": "Reused checks",
-    "unknown": "Unavailable",
-    "unavailable": "Evidence is unavailable for this run. Its recorded outcome is not proof of current validity.",
-    "current": "Current candidate and plan",
-    "historical": "Historical result",
-    "moreChecks": "More checks",
-    "output": "Verification output",
-    "empty": "No output",
-    "truncated": "This is a bounded page or a truncated capture.",
-    "nextPage": "Next output page",
-    "status": {
-      "passed": "Passed",
-      "failed": "Failed",
-      "cancelled": "Cancelled",
-      "interrupted": "Interrupted"
-    },
-    "disposition": {
-      "executed": "Executed",
-      "reused": "Reused",
-      "not-run": "Not run"
-    },
-    "origin": "Origin",
-    "origins": {
-      "host": "Host",
-      "architect": "Architect",
-      "developer": "Developer",
-      "frozen-runtime-config": "Frozen configuration",
-      "project-role": "Project role",
-      "default": "Default",
-      "explicit-launch-override": "Selected launch provider",
-      "loop-role": "Loop role"
-    },
-    "reuseDisabled": "Reuse disabled for this check.",
-    "reuseConfirmed": "Reused after verifying matching inputs and toolchain.",
-    "inputsChanged": "Inputs changed during verification; result invalidated.",
-    "reuseUnproven": "No current result with proven matching inputs; the check ran again.",
-    "original": "Original run",
-    "requested": "Requested",
-    "reported": "Reported"
-  },
-  "loopRoles": {
-    "title": "Loop roles",
-    "hint": "Engines for the loop-side roles when a rail launches with the \"Roles\" engine. The pipeline roles above (architect, developer, reviewer) already come from this runtime configuration.",
-    "verifier": "Verifier",
-    "verifierHint": "Every non-core AI step of the loop: verify, fix and custom AI steps.",
-    "decider": "Decider",
-    "deciderHint": "The Loop Decider that reads the verdict and routes the next step — a cheap, fast model is the natural pick.",
-    "inherit": "Inherit primary",
-    "model": "Model",
-    "effort": "Reasoning effort",
-    "disabled": "The agent runtime is disabled — rails launched with the \"Roles\" engine are refused until it is enabled.",
-    "saveFailed": "Could not save the loop roles."
-  },
-  "pipeline": {
-    "title": "Implement pipeline",
-    "explainer": "These phases run in this order on every implementation. When the rail's engine is \"{{roles}}\", each phase runs on the engine configured below — a different provider, model and effort per phase. Picking a concrete engine on the rail runs every phase on that engine instead.",
-    "host": "Host",
-    "noCommand": "no command",
-    "inherits": "Inherits primary",
-    "inheritsDeveloper": "Inherits developer",
-    "open": "Open",
-    "collapse": "Collapse",
-    "groups": {
-      "core": {
-        "title": "Core pipeline",
-        "hint": "Runs inside every implement: plan, build, verify, fix, review."
-      },
-      "loop": {
-        "title": "Loop steps",
-        "hint": "AI steps of the rail's loop around the run (verify → decide → fix) and of custom loops; they inherit the primary engine unless set.",
-        "chip": "rail loop"
-      }
-    },
-    "phases": {
-      "architect": {
-        "name": "Architect",
-        "purpose": "Reads the code and writes the proposal, design and tasks."
-      },
-      "developer": {
-        "name": "Developer",
-        "purpose": "Implements the tasks with tests."
-      },
-      "verification": {
-        "name": "Verification",
-        "purpose": "The host runs your checks; failures go back to the developer."
-      },
-      "fixer": {
-        "name": "Fixer",
-        "purpose": "Corrects what verification or review reject; inherits the developer when not configured."
-      },
-      "reviewer": {
-        "name": "Reviewer",
-        "purpose": "Checks the result against the spec and the evidence."
-      },
-      "verifier": {
-        "name": "Verifier",
-        "purpose": "Verify, fix and custom AI steps of the loop."
-      },
-      "decider": {
-        "name": "Decider",
-        "purpose": "Reads the verdict and routes the next loop step."
-      }
-    }
-  },
-  "fixer": {
-    "title": "Fixer engine",
-    "inherit": "Inherit developer",
-    "own": "Own engine",
-    "hint": "Runs only on correction rounds — after a failed verification or a rejected review; first passes stay on the developer. A stronger or cloud model here pays off when the developer is a cheap local model."
-  },
-  "guardrails": {
-    "title": "Guardrails",
-    "intro": "Process rules the host applies around local models so a small model does not derail. All on by default; switch one off only to tune the process. CLI providers are never affected.",
-    "unsupported": "This Core installation does not expose configurable guardrails. Update Core to tune them; the built-in rules still apply.",
-    "active": "{{on}} of {{total}} active",
-    "reset": "Reset to defaults",
-    "phases": {
-      "architect": "Architect",
-      "developer": "Developer",
-      "host": "Host"
-    },
-    "unknown": "A guardrail added by a newer Core; this app has no description for it yet.",
-    "items": {
-      "plan-validation": {
-        "title": "Validated task plan",
-        "description": "Rejects plans that target openspec/, list bare file names as tasks, have too few tasks/groups for the spec, or leave acceptance criteria uncovered; the architect retries.",
-        "why": "A vague or incomplete plan is the #1 reason a small developer model writes stubs."
-      },
-      "genuine-blocking-question": {
-        "title": "Only real blocking questions",
-        "description": "The architect can pause the run only with an actual question ending in '?', never with copied example text.",
-        "why": "Small models echo prompt placeholders and would block every run."
-      },
-      "plan-language-hint": {
-        "title": "Plan in the repository's language",
-        "description": "Tells the architect the primary language so task file names carry the right extension.",
-        "why": "A JS plan on a TypeScript repo makes tasks impossible to tick."
-      },
-      "frozen-plan-writes": {
-        "title": "Planning artifacts are frozen",
-        "description": "The developer cannot write under openspec/; the plan is the host's.",
-        "why": "Models 'implement' by editing the plan instead of the code."
-      },
-      "primary-language": {
-        "title": "Primary language reminder",
-        "description": "Each task group is told the repository's primary language; new files should use it.",
-        "why": "Prevents a second implementation in another language."
-      },
-      "duplicate-sibling": {
-        "title": "No twin modules across languages",
-        "description": "Refuses board.js when board.ts already exists; extend the existing module instead.",
-        "why": "Twins compile both and the tests import the wrong one."
-      },
-      "one-test-per-module": {
-        "title": "One test file per module",
-        "description": "Refuses board.tick.test.ts when board.test.ts exists; extend it instead.",
-        "why": "Correction passes otherwise add a new suite per attempt."
-      },
-      "empty-write": {
-        "title": "No empty overwrites",
-        "description": "An empty write over a populated file is refused; write the full content or patch it.",
-        "why": "A 'cleanup' pass once left index.ts at 0 lines."
-      },
-      "evidence-gated-ticking": {
-        "title": "Evidence before ticking a task",
-        "description": "A task naming files is done only when they exist and are not stubs (sibling extensions accepted).",
-        "why": "Without it 'done' is just a claim and verify runs against nothing."
-      },
-      "inventory-retry": {
-        "title": "Retry with the real inventory",
-        "description": "When the model gives up claiming the repo is empty while it is not, retry once with the file list.",
-        "why": "Cheap second chance instead of a failed step."
-      },
-      "synthetic-corrections": {
-        "title": "Turn feedback into tasks",
-        "description": "When every task is ticked but review/verify failed, the feedback becomes concrete correction tasks.",
-        "why": "Otherwise the developer reports 'already done' and nothing changes."
-      },
-      "silent-group-closure": {
-        "title": "Close silent groups, keep their files",
-        "description": "A group whose model stops answering is closed with the files it wrote credited and its tasks left open, instead of failing the run.",
-        "why": "A 9B model wrote five modules, went silent, and the whole run failed."
-      },
-      "environment-repair": {
-        "title": "Host repairs the environment",
-        "description": "Missing dependencies or test tooling (npm install, ts-jest, @types/jest, Jest config modules) are installed by the host, then verify re-runs once.",
-        "why": "The model cannot fix the environment and burns corrections trying."
-      },
-      "lockfile-repair": {
-        "title": "Drop hand-written lockfiles",
-        "description": "A package-lock.json the model invented (EINTEGRITY/ETARGET) is removed and the install retried once.",
-        "why": "Invented hashes never install."
-      },
-      "verify-idle-timeout": {
-        "title": "Stop hanging tests",
-        "description": "A verification command with no output for 5 minutes is stopped and reported as a probable hang (last output included).",
-        "why": "A while-loop in a test otherwise holds the run until the 15-minute wall clock."
-      },
-      "verify-per-group": {
-        "title": "Verify after each group",
-        "description": "Runs the repository's own test command right after each task group; a failure gets one in-place fix round while the group's context is still fresh.",
-        "why": "Five broken suites at the end are much harder to fix than one at a time."
-      },
-      "test-reachability": {
-        "title": "Every new test must actually run",
-        "description": "A test file the developer writes that the repository's test command never executes (an enumerating `test` script that skips the new file) fails verification with the exact file, at group altitude first and again at the host verify.",
-        "why": "A 622-line test suite with six failing cases once shipped green because nothing ever ran it."
-      },
-      "exit-code-honesty": {
-        "title": "Distrust a green exit code that reports failures",
-        "description": "A verification command that exits 0 while its output prints failures (`FAIL:` lines, \"3 failed\", an AssertionError) is treated as FAILED and handed to the fixer with the harness named as the defect.",
-        "why": "A hand-rolled test runner that never sets a non-zero exit code once shipped three red tests as green."
-      },
-      "verification-output-adoption": {
-        "title": "Adopt output the checks write themselves",
-        "description": "When verification passes but its own commands rewrite tracked files (a lint step regenerating a mapping), the host keeps those files in the candidate and verifies once more; the reviewer and fixer must not revert them.",
-        "why": "A lint pre-step that regenerated a tracked file made every green run look like a changed candidate, burning corrections on a non-defect."
-      }
-    }
-  },
-  "unsavedChanges": "Unsaved changes",
-  "customRoles": {
-    "title": "Custom roles",
-    "hint": "Declare reusable instructions and explicit permissions for workflow roles.",
-    "unsupported": "Update Core to edit custom roles.",
-    "remove": "Remove {{id}}",
-    "access": "Source access",
-    "read": "Read only",
-    "write": "Read and write",
-    "artifacts": "OpenSpec artifact access",
-    "none": "None",
-    "tasks": "Task checkboxes only",
-    "all": "All change artifacts",
-    "skill": "OpenSpec skill",
-    "noSkill": "No skill binding",
-    "prompt": "Role instructions",
-    "id": "Role ID",
-    "add": "Add role",
-    "invalidId": "Use a unique lowercase ID beginning with a letter, up to 64 letters, digits or hyphens. Built-in IDs are reserved.",
-    "escalationHint": "Only a permitted protocol repair may use the escalation model. No extra retry is added."
-  },
-  "steering": {
-    "title": "Run instructions",
-    "hint": "Applied at the agent's next compatible turn; it doesn't answer questions or grant approvals.",
-    "about": "About run instructions",
-    "placeholder": "Tell the agent something for its next step…",
-    "label": "Additional instructions",
-    "send": "Send instructions",
-    "sent": "Sent instructions",
-    "queuedCount_one": "{{count}} queued",
-    "queuedCount_other": "{{count}} queued",
-    "appliedCount_one": "{{count}} applied",
-    "appliedCount_other": "{{count}} applied",
-    "accepted": "Accepted by Core; awaiting consumption.",
-    "pending": "Queued for the agent's next turn",
-    "consumed": "Applied by the agent",
-    "failed": "Could not send instructions. Retry to confirm the same message.",
-    "unavailable": "Receipt details are unavailable.",
-    "unreported": "This Core version does not report consumption.",
-    "truncated": "Only the most recent receipts and pending messages are shown."
-  },
-  "studioRole": {
-    "title": "Core role defaults",
-    "hint": "These file defaults apply to new workflows. Explicit project settings take precedence; saved runs keep their frozen settings.",
-    "invalid": "Fix the YAML frontmatter in the editor before changing role fields.",
-    "escalationEffort": "Higher-tier reasoning effort"
-  },
-  "retention": {
-    "title": "History retention",
-    "description": "Delete expired run histories and unused Core versions. Deleted histories cannot be resumed or forked. Active or recoverable runs and pending deliveries stay protected; job logs and cost records remain.",
-    "forever": "Keep history indefinitely",
-    "days": "Retention days",
-    "save": "Save retention",
-    "preview": "Preview cleanup",
-    "collect": "Delete expired history",
-    "previewSummary": "Eligible: {{runs}} histories and {{packages}} unused Core versions.",
-    "collectedSummary": "Expired: {{runs}} histories. Removed: {{packages}} unused Core versions.",
-    "more": "{{count}} additional runs.",
-    "failed": "Could not inspect or update retention.",
-    "expired": "This run history expired under the project policy. Its job log and accounting remain available.",
-    "loading": "Loading retention policy…",
-    "states": {
-      "protected": "Kept",
-      "eligible": "Eligible",
-      "expired": "Expired",
-      "cleanup_pending": "Cleanup pending",
-      "busy": "In use",
-      "error": "Inspection failed"
-    },
-    "reasons": {
-      "disabled": "Indefinite retention",
-      "recoverable": "Recovery remains available",
-      "active": "Active run",
-      "human_pending": "Waiting for a human",
-      "interrupted_writes": "Interrupted writes need review",
-      "delivery_pending": "Delivery is pending",
-      "fork_pending": "A dependent fork remains",
-      "unknown_terminal_time": "Completion time is unknown",
-      "within_retention": "Still within the retention period"
-    }
-  },
-  "loopAgents": {
-    "title": "Loop agents",
-    "hint": "These definitions are shared by every project using this loop. Duplicate the loop to customize a separate workflow.",
-    "legacy": "This saved loop still uses historical project agents. Import them or enable loop agents before changing its configuration.",
-    "enable": "Use loop agents",
-    "import": "Import current project agents",
-    "restoreDefinition": "Use the Core definition",
-    "default": "Provider default",
-    "effort": "Reasoning effort",
-    "escalationModel": "Escalation model",
-    "escalationEffort": "Escalation effort",
-    "policy": "Workflow policy",
-    "maxAttempts": "Maximum correction attempts",
-    "maxTokens": "Token budget",
-    "maxCostUsd": "Cost limit (USD)",
-    "timeoutMs": "Run timeout (ms)",
-    "projectHint": "Configure repository checks here. Agent definitions, models and workflow policy are configured in the loop editor. Historical project agents can be imported into a duplicated loop.",
-    "showUnused": "Also show agents not used in this loop",
-    "stepTitle": "Step agent and options",
-    "stepHint": "Edit this step’s agent definition and engine. Steps using the same role in this loop share these settings.",
-    "inheritProvider": "Inherit mission provider",
-    "inheritDefinition": "Follows the Core definition: every Core upgrade updates it automatically.",
-    "customizeDefinition": "Customize for this loop",
-    "coreDefinitionUnavailable": "Preview unavailable until a Core runtime is installed.",
-    "turnLimits": {
-      "title": "Turn limits",
-      "hint": "Each tool call an agent makes counts as a turn. When a step stops with \"reached the configured limit of N turns\", raise that step here, save and publish; new launches use it. Empty uses Core's default ({{turns}}). Project Settings do not change loop runs.",
-      "role": "Role {{role}}",
-      "input": "Maximum turns for {{steps}} (role {{role}})",
-      "stepHint": "Role {{role}} stops after {{turns}} turns. Steps sharing this role share the limit; it applies to new launches after you publish.",
-      "unlimited": "no limit",
-      "stepHintUnlimited": "Role {{role}} has no turn limit. Enter a number to limit it; it applies to new launches after you publish."
-    }
-  },
-  "reviewerSuggestion": {
-    "label": "Reviewer model family suggestion",
-    "title": "Run the reviewer on {{provider}} — a different model family catches different mistakes",
-    "body": "The developer and the reviewer currently run on the same provider. This is only a suggestion: nothing changes unless you apply it.",
-    "apply": "Apply",
-    "dismiss": "Dismiss"
-  },
-  "triageEngine": {
-    "title": "Spec triage engine",
-    "hint": "Triage reads each new or edited spec and recommends the loop to launch it with. It is one short structured call per spec. By default it runs on the project's primary provider with its cheapest model.",
-    "provider": "Triage provider",
-    "inherit": "Primary provider",
-    "model": "Model",
-    "cheapestModel": "Cheapest model (default)",
-    "loading": "Loading the triage engine…",
-    "loadFailed": "The triage engine could not be read. Triage keeps using the primary provider; reopen these settings to retry.",
-    "saveFailed": "The triage engine was not saved. The previous choice is kept."
-  }
+  "unsavedChanges": "Unsaved changes"
 }

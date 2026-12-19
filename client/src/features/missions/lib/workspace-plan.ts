@@ -8,7 +8,7 @@ import { API_ORIGIN } from '../../../lib/origin'
 
 export const WORKSPACE_PLAN_TAG = 'workspace-plan'
 
-export type WorkspaceRepositoryAction =
+type WorkspaceRepositoryAction =
   | { kind: 'already_member'; path: string; repositoryId: string }
   | { kind: 'registered'; path: string }
   | { kind: 'existing_clone'; path: string }

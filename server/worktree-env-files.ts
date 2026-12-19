@@ -38,7 +38,7 @@ import { getProjectRepositories, type RepositoryProject } from './project-reposi
 /** Largest env file that is copied. Bigger files are not configuration. */
 export const MAX_ENV_FILE_BYTES = 256 * 1024
 /** Manifest of the copies, inside the worktree's private Git directory. */
-export const ENV_FILES_MANIFEST = 'specrails-env-files.json'
+const ENV_FILES_MANIFEST = 'specrails-env-files.json'
 
 const ENV_NAME = /^\.env(?:\.[A-Za-z0-9_-][A-Za-z0-9_.-]*)?$/
 const TEMPLATE_SEGMENTS = new Set(['example', 'sample', 'template'])
@@ -49,9 +49,9 @@ export function isCopyableEnvFileName(name: string): boolean {
   return !name.split('.').slice(2).some((segment) => TEMPLATE_SEGMENTS.has(segment.toLowerCase()))
 }
 
-export type EnvFileSkipReason = 'tracked' | 'not-ignored' | 'symlink' | 'not-a-file' | 'too-large' | 'unreadable' | 'destination-occupied'
+type EnvFileSkipReason = 'tracked' | 'not-ignored' | 'symlink' | 'not-a-file' | 'too-large' | 'unreadable' | 'destination-occupied'
 
-export interface EnvFilesSyncResult {
+interface EnvFilesSyncResult {
   /** Worktree-relative paths written by this pass. */
   copied: string[]
   /** Worktree-relative paths removed (stale copies, or the setting is off). */
@@ -154,7 +154,7 @@ async function gitList(git: GitRunner, cwd: string, args: string[]): Promise<Set
 
 /** Read one source file without following a link; null when it is not a small regular file. */
 export const ENV_EXCLUDE_MARKER_BEGIN = '# >>> specrails env files (copied into run worktrees; never committed) >>>'
-export const ENV_EXCLUDE_MARKER_END = '# <<< specrails env files <<<'
+const ENV_EXCLUDE_MARKER_END = '# <<< specrails env files <<<'
 
 /** Root-anchored, glob-escaped exclude pattern for one worktree-relative path. */
 function excludePattern(rel: string): string {
@@ -225,7 +225,7 @@ async function removeCopy(worktreePath: string, rel: string): Promise<boolean> {
   }
 }
 
-export interface SyncWorktreeEnvFilesInput {
+interface SyncWorktreeEnvFilesInput {
   git: GitRunner
   /** The person's checkout (the project repository path). Only read. */
   repoDir: string
@@ -313,7 +313,7 @@ async function copyEligible(input: SyncWorktreeEnvFilesInput, result: EnvFilesSy
 
 const ENV_LINE = /^\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_.-]*\s*=\s*(.*)$/
 /** Shorter values are too common to replace literally ("true", "local"). */
-export const MIN_ENV_SECRET_LENGTH = 8
+const MIN_ENV_SECRET_LENGTH = 8
 
 /** The values assigned in a dotenv text (quotes and inline comments removed). */
 export function envFileValues(text: string): string[] {
@@ -348,13 +348,6 @@ export function readEnvFileSecretValues(repoDirs: readonly string[]): string[] {
     }
   }
   return [...values].sort((a, b) => b.length - a.length)
-}
-
-/** Replace every known env value in `text`. */
-export function redactEnvValues(text: string, values: readonly string[]): string {
-  let out = text
-  for (const value of values) if (value.length >= MIN_ENV_SECRET_LENGTH) out = out.split(value).join('[redacted]')
-  return out
 }
 
 /**

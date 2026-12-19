@@ -1,4 +1,4 @@
-import { Children, isValidElement, memo, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type CSSProperties, type ReactNode } from 'react'
+import { Children, isValidElement, memo, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { AlertCircle, AtSign, Bot, BriefcaseBusiness, Check, Copy, Download, File, FileText, GitPullRequest, Hash, Image as ImageIcon, Loader2, Paperclip, Play, Sparkles, type LucideIcon } from 'lucide-react'
@@ -10,29 +10,18 @@ import { splitStreamedMarkdown } from '../lib/stream-markdown-blocks'
 import { cn } from '../../../lib/utils'
 import { keyboardLabel } from '../../../lib/keyboard-label'
 import { useWebViewModal } from '../../browser/context/WebViewModalContext'
-import { MediaLightbox } from '../../chat/components/AttachmentPreviewLightbox'
+import { MediaLightbox } from '../../../components/AttachmentPreviewLightbox'
 import { formatBytes, isImageAttachment } from '../lib/attachment-display'
 import { Button } from '../../../components/ui/button'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../components/ui/dialog'
 import { extractAgentOptions } from './agent-options'
 import { promoteAgentProtocolFences } from './agent-fence-promotion'
-import { extractAgentSpecDraft } from './agent-spec-draft'
-import { AgentSpecDraftCard, AgentSpecDraftPending, type SpecDraftCreateStatus } from './AgentSpecDraftCard'
-import { AgentSpecCreatedCard, type SpecFollowupDecision } from './AgentSpecCreatedCard'
-import type { SpecDraft } from '../../specs/lib/spec-draft'
-import { buildRailLaunchProposalForTicket, extractRailLaunchProposals } from '../../rails/lib/rail-launch-draft'
-import { AgentRailLaunchCard, AgentRailLaunchPending, AgentRailLaunchUnreadable } from './AgentRailLaunchCard'
-import { FEATURE_MISSION_RAIL_CARDS, FEATURE_TERMINAL_PANEL } from '../../../lib/feature-flags'
+import { FEATURE_TERMINAL_PANEL } from '../../../lib/feature-flags'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { useTerminals } from '../../terminals/context/TerminalsContext'
 import { useMissionCommandTarget } from '../context/MissionCommandContext'
 import { commandTerminalName, runnableCommand } from '../lib/run-command'
-import { intentFor, recordLocalIntent, useLocalIntents } from '../../rails/lib/rail-launch-intents'
-import { createTicketFromAgentDraft, patchAgentMessageIntent, type AgentMessageIntent } from '../lib/agent-api'
-import { extractAgentProblemFrame } from './agent-problem-frame'
-import { extractAgentIntentDraft } from './agent-intent-draft'
-import { AgentIntentDraftCard, AgentIntentDraftPending } from './AgentIntentDraftCard'
-import { AgentProblemFrameCard, AgentProblemFramePending } from './AgentProblemFrameCard'
+import type { AgentMessageIntent } from '../lib/agent-api'
 import { parseAgentRefHref, remarkAgentRefs, type AgentRefTarget } from '../lib/agent-refs'
 import { fetchAgentAttachmentBlob, type AgentAttachment, type AgentContextReference } from '../lib/agent-api'
 import { AgentRefChip } from './AgentRefChip'
@@ -41,7 +30,7 @@ import { extractExtensionFences } from './agent-extension-fences'
 import { AgentWorkspacePlanCard } from './AgentWorkspacePlanCard'
 import { WORKSPACE_PLAN_TAG } from '../lib/workspace-plan'
 import { useIsConversationStreaming } from '../hooks/useAgentLive'
-import { modeAccent, useMissionExtensions, type MissionFenceCardProps, type MissionModeBadge } from '../context/MissionExtensionsContext'
+import type { MissionFenceCardProps } from '../context/MissionExtensionsContext'
 import { LiveDot } from '../../../components/ui/live-dot'
 
 // Token-based markdown styling — works across ALL themes (no prose-invert, which
@@ -431,7 +420,6 @@ export function AgentAttachmentChips({
 function contextIcon(kind: string): LucideIcon {
   if (kind === 'project' || kind === 'alias') return BriefcaseBusiness
   if (kind === 'spec') return FileText
-  if (kind === 'job') return Bot
   if (kind === 'trace') return Hash
   if (kind === 'conversation') return Bot
   if (kind === 'file') return Paperclip
@@ -442,7 +430,7 @@ function contextIcon(kind: string): LucideIcon {
 
 function contextTone(kind: string): string {
   if (kind === 'action') return 'border-accent-highlight/30 bg-accent-highlight/10 text-accent-highlight'
-  if (kind === 'job' || kind === 'trace') return 'border-accent-info/30 bg-accent-info/10 text-accent-info'
+  if (kind === 'trace') return 'border-accent-info/30 bg-accent-info/10 text-accent-info'
   if (kind === 'spec') return 'border-accent-highlight/30 bg-accent-highlight/10 text-accent-highlight'
   if (kind === 'project' || kind === 'alias') return 'border-accent-primary/30 bg-accent-primary/10 text-accent-primary'
   return 'border-border/60 bg-surface/70 text-foreground'
@@ -519,39 +507,31 @@ function AgentExtensionPending() {
 interface Props {
   /** The person wrote it from an external MCP client: the bubble says so. */
   viaMcp?: boolean
-  /** `system` rows are app-authored inline cards (PR-decision card, P7);
-   *  until the card branch lands they render through the assistant path. */
+  /** `system` rows are app-authored records: the conversation view renders their
+   *  cards itself, and one that reaches here renders through the assistant path. */
   role: 'user' | 'assistant' | 'system'
   content: string
   /** ISO creation time — rendered as a subtle per-bubble timestamp. Absent on
    *  the live streaming buffer (the time appears once the turn settles). */
   createdAt?: string
-  /** A discreet mode mark next to the timestamp (an agent turn produced in an
-   *  extension's mode, e.g. Intent): its icon, color and words come from the
-   *  extension (useMissionTurnMark), never hard-coded here. */
-  modeMark?: MissionModeBadge | null
   /** Streaming assistant bubble: render markdown live, hide the copy button. */
   streaming?: boolean
   /** True only for the newest message while no turn is streaming — gates chips. */
   isLast?: boolean
   /** True for the newest message in the thread, streaming or not. Unlike
-   *  `isLast` this survives an in-flight turn, so the problem-frame card can
-   *  keep its (disabled) reading affordance instead of silently going static. */
+   *  `isLast` this survives an in-flight turn, so a card of the message can
+   *  stay in place (disabled) instead of silently going static. */
   isLatest?: boolean
-  /** True for the newest agreed intent card with no agent reply after it:
-   *  its Explore/Delegate paths survive the user's own follow-up messages. */
-  isLatestSettledIntent?: boolean
-  isLatestSpecDraft?: boolean
-  /** A turn is in flight anywhere in the conversation — disables the frame
-   *  card's readings so a click can't queue a duplicate concurrent reply. */
+  /** A turn is in flight anywhere in the conversation: disables a card's
+   *  actions so a click can't queue a duplicate concurrent reply. */
   isStreaming?: boolean
-  /** Sends the clicked option label — or a picked problem-frame reading — as
-   *  the user's reply (the same send() the composer's submit() calls). */
+  /** Sends the clicked option label as the user's reply (the same send() the
+   *  composer's submit() calls). */
   onPickOption?: (option: string) => void
-  /** Project scope for ticket/job ref chips — the mission's pinned project.
+  /** Project scope for Spec ref chips: the mission's pinned project.
    *  null/undefined (Home / app-global conversations) ⇒ refs stay plain text. */
   refsProjectId?: string | null
-  /** Opens a clicked ref chip (ticket → TicketDetailModal, job → JobDetailModal). */
+  /** Opens a clicked ref chip (a Spec: its document). */
   onOpenRef?: (ref: AgentRefTarget) => void
   /** Structured refs selected in the composer. User messages render them as chips. */
   contextRefs?: AgentContextReference[]
@@ -563,14 +543,10 @@ interface Props {
   conversationId?: string
   /** Local (OpenAI-compatible) engines only: re-tag ```json protocol blocks. CLI providers stay strict. */
   tolerantFences?: boolean
-  /** The message row id — needed to persist a rail-launch card decision. */
+  /** The message row id: needed to persist the decision taken on one of its cards. */
   messageId?: string
-  /** Persisted card decisions on this row, one per proposal (mission-rail-cards). */
+  /** Persisted card decisions on this row, one per card. */
   intents?: readonly AgentMessageIntent[] | null
-  /** True when this message's undecided rail-launch proposals are rendered in
-   *  the pinned dock instead — the history slot shows a slim marker. */
-  railProposalsPinned?: boolean
-  missionRailCardsEnabled?: boolean
 }
 
 type MarkdownPlugins = ComponentProps<typeof ReactMarkdown>['remarkPlugins']
@@ -611,118 +587,17 @@ function useConversationBusy(conversationId: string | null, rowStreaming: boolea
   const live = useIsConversationStreaming(conversationId)
   return rowStreaming || live
 }
-function LiveBusyFrameCard({ conversationId, isStreaming, ...rest }: ComponentProps<typeof AgentProblemFrameCard> & { conversationId: string | null }) {
-  return <AgentProblemFrameCard {...rest} isStreaming={useConversationBusy(conversationId, !!isStreaming)} />
-}
-
-function LiveBusyIntentCard({ conversationId, isStreaming, ...rest }: ComponentProps<typeof AgentIntentDraftCard> & { conversationId: string | null }) {
-  return <AgentIntentDraftCard {...rest} conversationId={conversationId} isStreaming={useConversationBusy(conversationId, !!isStreaming)} />
-}
-/** Fence cards missions renders itself (no extension needed). */
+/** The cards that replace a fenced protocol block of an assistant message, by fence tag. */
 const MISSION_FENCE_CARDS: Readonly<Record<string, ComponentType<MissionFenceCardProps>>> = Object.freeze({ [WORKSPACE_PLAN_TAG]: AgentWorkspacePlanCard })
+const FENCE_CARD_TAGS: readonly string[] = Object.freeze(Object.keys(MISSION_FENCE_CARDS).sort())
 
 function LiveBusyFenceCard({ Card, ...props }: { Card: ComponentType<MissionFenceCardProps> } & MissionFenceCardProps) {
   const busy = useConversationBusy(props.conversationId, props.isStreaming)
   return <Card {...props} isStreaming={busy} />
 }
 
-interface MissionSpecDraftProps {
-  draft: SpecDraft
-  superseded: boolean
-  canCreate: boolean
-  conversationId: string
-  messageId: string
-  projectId: string
-  railProposalIndex: number
-  createdTicketId: number | null
-  createdProjectId: string | undefined
-  followup: SpecFollowupDecision | undefined
-  railIntent: AgentMessageIntent | null
-  missionRailCardsEnabled: boolean
-}
-
-function MissionSpecDraft({
-  draft, superseded, canCreate, conversationId, messageId, projectId,
-  railProposalIndex, createdTicketId, createdProjectId, followup, railIntent, missionRailCardsEnabled,
-}: MissionSpecDraftProps) {
-  const [createState, setCreateState] = useState<SpecDraftCreateStatus>('idle')
-  const [followupState, setFollowupState] = useState<'idle' | 'saving' | 'error'>('idle')
-  const creating = useRef(false)
-  const deciding = useRef(false)
-  const canFollowUp = missionRailCardsEnabled && (!createdProjectId || createdProjectId === projectId)
-
-  async function create() {
-    if (!canCreate || creating.current || createdTicketId != null) return
-    creating.current = true
-    setCreateState('creating')
-    try {
-      const result = await createTicketFromAgentDraft(projectId, { ...draft, missionId: conversationId, messageId })
-      if (result.ok) {
-        recordLocalIntent(messageId, {
-          kind: 'spec-draft-created', proposalIndex: 0, status: 'created',
-          ticketId: result.ticketId, projectId, at: new Date().toISOString(),
-        })
-        setCreateState('created')
-      } else {
-        setCreateState(result.code === 'intent_incomplete' ? 'intent-incomplete' : 'error')
-      }
-    } finally {
-      creating.current = false
-    }
-  }
-
-  async function decide(decision: SpecFollowupDecision) {
-    if (!canFollowUp || deciding.current || followup) return
-    deciding.current = true
-    setFollowupState('saving')
-    try {
-      const result = await patchAgentMessageIntent(conversationId, messageId, {
-        kind: 'spec-created-followup', proposalIndex: 0, status: decision, decision,
-      })
-      // A retry or another window may already have decided this card.
-      if (result.intent) recordLocalIntent(messageId, result.intent)
-      setFollowupState(result.intent ? 'idle' : 'error')
-    } catch {
-      setFollowupState('error')
-    } finally {
-      deciding.current = false
-    }
-  }
-
-  return (
-    <>
-      <AgentSpecDraftCard
-        draft={draft}
-        superseded={superseded && createdTicketId == null}
-        onCreate={canCreate ? create : undefined}
-        createdTicketId={createdTicketId}
-        createState={createdTicketId != null ? 'created' : createState}
-      />
-      {createdTicketId != null && canFollowUp && !followup && (
-        <AgentSpecCreatedCard ticketId={createdTicketId} busy={followupState === 'saving'} error={followupState === 'error'}
-          onAssign={() => void decide('assigned')} onDiscard={() => void decide('dismissed')} />
-      )}
-      {createdTicketId != null && canFollowUp && followup === 'assigned' && (
-        <AgentRailLaunchCard
-          proposal={buildRailLaunchProposalForTicket(createdTicketId, draft.repositoryIds ?? [])}
-          proposalIndex={railProposalIndex}
-          messageId={messageId}
-          conversationId={conversationId}
-          projectId={projectId}
-          intent={railIntent}
-        />
-      )}
-    </>
-  )
-}
-
-export function AgentMessage({ role, content, createdAt, modeMark = null, streaming, isLast, isLatest, isLatestSettledIntent, isLatestSpecDraft = isLatest, isStreaming, onPickOption, refsProjectId, onOpenRef, contextRefs, attachments, conversationId, deliveryStatus, deliveryReceipt, tolerantFences = false, messageId, intents = null, railProposalsPinned = false, missionRailCardsEnabled = true, viaMcp = false }: Props) {
+export function AgentMessage({ role, content, createdAt, streaming, isLast, isLatest, isStreaming, onPickOption, refsProjectId, onOpenRef, contextRefs, attachments, conversationId, deliveryStatus, deliveryReceipt, tolerantFences = false, messageId, intents = null, viaMcp = false }: Props) {
   const { t } = useTranslation('agent')
-  const localIntents = useLocalIntents()
-  const extensions = useMissionExtensions()
-  // Missions' own fence cards (workspace plans) beside the extensions' ones.
-  const fenceCards = useMemo(() => ({ ...MISSION_FENCE_CARDS, ...extensions.fenceCards }), [extensions])
-  const extensionTags = Object.keys(fenceCards).sort().join(',')
   const isUser = role === 'user'
   const { openWebView, canOpenWebView } = useWebViewModal()
 
@@ -806,50 +681,23 @@ export function AgentMessage({ role, content, createdAt, modeMark = null, stream
   // ALWAYS stripped from the rendered markdown; the chips themselves render only
   // on the last settled message — older questions keep just their prose.
   //
-  // A fenced ```spec-draft block (the spec-refinement live draft protocol) is
-  // likewise stripped and rendered as a premium draft card below the prose;
-  // while it is still streaming in, the raw JSON tail is cut and a small
-  // "updating draft" chip shows instead.
-  //
-  // A fenced ```problem-frame block (the framing step that PRECEDES drafting)
-  // gets the same treatment and renders above the draft card. A turn may carry
-  // both when the agent re-frames and re-drafts in one reply. The whole
-  // extraction chain is memoized on (content, streaming) so a streaming turn
-  // does not reparse three protocols on every frame.
-  const { body, options, intentDraft, intentPending, frame, framePending, draft, pending, rail, extensionBlocks, extensionPending } = useMemo(() => {
-    // Small/local models emit protocol JSON under ```json — re-tag first.
+  // A fenced block of a card missions renders (a workspace plan) is stripped
+  // too and its card renders below the prose; while it is still streaming in,
+  // the raw JSON tail is cut and a small "preparing" chip shows instead. The
+  // extraction is memoized on (content, streaming) so a streaming turn does
+  // not reparse the protocols on every frame.
+  const { body, options, cardBlocks, cardPending } = useMemo(() => {
+    // Small/local models emit protocol JSON under ```json: re-tag first.
     const promoted = tolerantFences ? promoteAgentProtocolFences(content) : content
     const withoutOptions = extractAgentOptions(promoted)
-    // The intent card (intent-mode) replaces the legacy problem frame; stored
-    // conversations may still carry frames, which keep rendering.
-    const withoutIntent = extractAgentIntentDraft(withoutOptions.body, streaming)
-    const withoutFrame = extractAgentProblemFrame(withoutIntent.body, streaming)
-    const withoutDraft = extractAgentSpecDraft(withoutFrame.body, streaming)
-    // A fenced ```rail-launch block (mission-rail-cards) is stripped too and
-    // renders as an editable launch card; feature off ⇒ untouched.
-    const withoutRail = FEATURE_MISSION_RAIL_CARDS
-      ? extractRailLaunchProposals(withoutDraft.body, streaming)
-      : { body: withoutDraft.body, proposals: [], rejected: [], pending: false, truncated: false, repaired: false }
-    // Fences registered by mission extensions (e.g. ```flow-offer) — the
-    // extension renders the card; missions only strips the block.
-    const withoutExtensions = extractExtensionFences(withoutRail.body, extensionTags ? extensionTags.split(',') : [], streaming)
+    const withoutCards = extractExtensionFences(withoutOptions.body, FENCE_CARD_TAGS, streaming)
     return {
-      body: withoutExtensions.body,
+      body: withoutCards.body,
       options: withoutOptions.options,
-      intentDraft: withoutIntent.draft,
-      intentPending: withoutIntent.pending,
-      frame: withoutFrame.frame,
-      framePending: withoutFrame.pending,
-      draft: withoutDraft.draft,
-      pending: withoutDraft.pending,
-      rail: withoutRail,
-      extensionBlocks: withoutExtensions.blocks,
-      extensionPending: withoutExtensions.pending.length > 0,
+      cardBlocks: withoutCards.blocks,
+      cardPending: withoutCards.pending.length > 0,
     }
-  }, [content, streaming, tolerantFences, extensionTags])
-  const railUnreadable = !streaming && rail.rejected.length > 0 ? rail.rejected.map((r) => r.excerpt) : []
-  const createdSpec = messageId ? intentFor(localIntents, messageId, intents, 0, 'spec-draft-created') : null
-  const specFollowup = messageId ? intentFor(localIntents, messageId, intents, 0, 'spec-created-followup') : null
+  }, [content, streaming, tolerantFences])
   const showChips = !!options && !!isLast && !streaming && !!onPickOption
   return (
     <article aria-label={t('message.agent')} aria-busy={streaming || undefined} className="group flex flex-col gap-1">
@@ -857,65 +705,8 @@ export function AgentMessage({ role, content, createdAt, modeMark = null, stream
         <MessageMarkdown body={body} streaming={!!streaming} remarkPlugins={remarkPlugins} components={markdownComponents} />
       </div>
       <AgentReplyAttachments conversationId={conversationId} attachments={attachments} />
-      {intentDraft && (
-        // Readings answer the discriminating question; a settled intent offers
-        // Explore and Delegate with equal weight on the newest agreed card, never mid-turn.
-        <LiveBusyIntentCard
-          draft={intentDraft}
-          isLatest={!!isLatest}
-          isLatestSettledIntent={isLatestSettledIntent}
-          isStreaming={!!isStreaming || !!streaming}
-          conversationId={conversationId ?? null}
-          projectId={refsProjectId ?? null}
-          onSelect={onPickOption}
-        />
-      )}
-      {intentPending && <AgentIntentDraftPending />}
-      {frame && (
-        // Both readings are clickable answers to the discriminating question:
-        // the same send() the option chips use, gated to the newest card and
-        // disabled while a turn is in flight (no resend of an answered frame,
-        // no duplicate concurrent turn).
-        <LiveBusyFrameCard
-          frame={frame}
-          isLatest={!!isLatest}
-          isStreaming={!!isStreaming || !!streaming}
-          conversationId={conversationId ?? null}
-          onSelect={onPickOption}
-        />
-      )}
-      {framePending && <AgentProblemFramePending />}
-      {draft && (messageId && conversationId && refsProjectId ? (
-        <MissionSpecDraft key={messageId} draft={draft} superseded={!isLatestSpecDraft}
-          canCreate={!!isLatestSpecDraft && !streaming && !isStreaming && !pending && !!draft.title.trim()}
-          conversationId={conversationId} messageId={messageId} projectId={refsProjectId}
-          createdTicketId={createdSpec?.ticketId ?? null} createdProjectId={createdSpec?.projectId} followup={specFollowup?.decision}
-          missionRailCardsEnabled={FEATURE_MISSION_RAIL_CARDS && missionRailCardsEnabled}
-          railProposalIndex={rail.proposals.length}
-          railIntent={intentFor(localIntents, messageId, intents, rail.proposals.length)}
-        />
-      ) : <AgentSpecDraftCard draft={draft} createdTicketId={createdSpec?.ticketId ?? null} />)}
-      {pending && <AgentSpecDraftPending />}
-      {!streaming && messageId && conversationId && rail.proposals.map((proposal, index) => {
-        const decided = intentFor(localIntents, messageId, intents, index)
-        // Undecided proposals live in the pinned dock; the slot keeps a marker
-        // (rendered by the conversation view). Decided ones freeze here.
-        if (!decided && railProposalsPinned) return null
-        return (
-          <AgentRailLaunchCard
-            key={`${messageId}:${index}`}
-            proposal={proposal}
-            proposalIndex={index}
-            messageId={messageId}
-            conversationId={conversationId}
-            projectId={refsProjectId ?? null}
-            intent={decided}
-          />
-        )
-      })}
-      {rail.pending && <AgentRailLaunchPending />}
-      {!streaming && extensionBlocks.map((block) => {
-        const Card = fenceCards[block.tag]
+      {!streaming && cardBlocks.map((block) => {
+        const Card = MISSION_FENCE_CARDS[block.tag]
         return Card ? (
           <LiveBusyFenceCard
             Card={Card}
@@ -933,8 +724,7 @@ export function AgentMessage({ role, content, createdAt, modeMark = null, stream
           />
         ) : null
       })}
-      {extensionPending && <AgentExtensionPending />}
-      {railUnreadable.length > 0 && <AgentRailLaunchUnreadable excerpts={railUnreadable} />}
+      {cardPending && <AgentExtensionPending />}
       {showChips && (
         <div role="group" aria-label={t('options.groupLabel')} className="flex flex-wrap gap-1.5 pt-1" data-testid="agent-option-chips">
           {options.map((option, i) => (
@@ -957,12 +747,6 @@ export function AgentMessage({ role, content, createdAt, modeMark = null, stream
         <div className="flex items-center gap-2">
           {body.trim() && <CopyButton text={body} timestampIso={createdAt} />}
           {createdAt && <MessageTime iso={createdAt} />}
-          {modeMark && (
-            <span className="inline-flex shrink-0 select-none items-center gap-1 text-caption leading-none text-muted-foreground" data-testid="agent-message-mode-mark" title={modeMark.description} style={{ '--turn-mode-accent': modeAccent(modeMark) } as CSSProperties}>
-              {modeMark.icon && <modeMark.icon className="h-3 w-3 shrink-0 text-[color:var(--turn-mode-accent)]" aria-hidden />}
-              {modeMark.label}
-            </span>
-          )}
         </div>
       )}
     </article>

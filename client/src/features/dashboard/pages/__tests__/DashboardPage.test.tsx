@@ -77,8 +77,7 @@ vi.mock('../../../specs/components/SpecsBoard', () => ({
       >
         open ticket
       </button>
-      <button data-testid="bulk-add-to-rail" onClick={() => bulk?.onMoveToRail([tickets[0].id], 'rail-1')}>bulk rail</button>
-      <button data-testid="bulk-launch" onClick={() => bulk?.onLaunch(tickets.map((tk) => tk.id))}>bulk launch</button>
+      <span data-testid="bulk-handlers">{bulk ? Object.keys(bulk).sort().join(',') : 'none'}</span>
     </div>
   ),
 }))
@@ -253,15 +252,9 @@ describe('DashboardPage', () => {
   })
 
   describe('board bulk actions (CD4)', () => {
-    it('hands the board its bulk handlers, and starts nothing by itself: a Spec is launched from its own panel', () => {
-      const fetchMock = vi.mocked(global.fetch)
+    it('hands the board its bulk handlers, none of which launches: a Spec is launched from its own panel', () => {
       render(<DashboardPage />)
-      fetchMock.mockClear()
-      fireEvent.click(screen.getByTestId('bulk-add-to-rail'))
-      fireEvent.click(screen.getByTestId('bulk-launch'))
-      expect(screen.queryByRole('dialog')).toBeNull()
-      expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/launch'))).toBe(false)
+      expect(screen.getByTestId('bulk-handlers').textContent).toBe('allLabels,jiraConnected,loadJiraStatuses,onDelete,onLabel,onPriority,onStatus')
     })
-
   })
 })

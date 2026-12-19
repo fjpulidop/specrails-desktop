@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { MOBILE_FLOWS_CHANGED_EVENT } from '../lib/mobile-flows-api'
 import { useState } from 'react'
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 
@@ -49,7 +48,6 @@ const api = {
     pinned_project_id: null,
     archivedAt: null as string | null,
     reasoning_effort: null,
-    tier_level: 0 as const,
     created_at: '',
     updated_at: '',
   },
@@ -62,7 +60,6 @@ const api = {
     pinned_project_id: null,
     archivedAt: null as string | null,
     reasoning_effort: null,
-    tier_level: 0 as const,
     created_at: '',
     updated_at: '',
   },
@@ -104,22 +101,14 @@ vi.mock('sonner', () => ({
 }))
 
 import * as agentApi from '../lib/agent-api'
-import type { AgentPrDecisionEnvelope } from '../lib/agent-api'
 import { AgentChatProvider, useAgentChat } from './AgentChatContext'
 import { useActiveLive } from '../hooks/useAgentLive'
 
-const prEnvelope = (over: Partial<AgentPrDecisionEnvelope> = {}): AgentPrDecisionEnvelope => ({
-  kind: 'pr_decision', prDeliveryId: 'd1', railIndex: 0, projectId: 'p1', baseBranch: 'main', ticketIds: [1],
-  decision: 'on_review', prUrl: null, prNumber: null, prState: 'none', branch: null, runIds: [], ...over,
-})
-
-const prMessage = (
-  conversationId: string,
-  envelope: AgentPrDecisionEnvelope = prEnvelope(),
-  id = `msg-${conversationId}-${envelope.prDeliveryId}`,
-) => ({
+/** A system row the server writes and updates in place (a run of the app's tests). */
+const testsRow = (conversationId: string, state: 'running' | 'passed' | 'failed', id = 'tests-row') => ({
   id, conversation_id: conversationId, role: 'system' as const,
-  content: JSON.stringify(envelope), created_at: '',
+  content: JSON.stringify({ kind: 'mobile-tests', projectId: 'p1', conversationId, runId: 'tests-1', state, platforms: [], scopes: [], suites: [], detail: null }),
+  created_at: '',
 })
 
 function setDocumentVisibility(value: DocumentVisibilityState): void {
@@ -135,8 +124,6 @@ function Harness() {
   const [applyResult, setApplyResult] = useState('')
   return (
     <div>
-      <button onClick={() => agentChat.builderMode.enter()}>enter-builder</button>
-      <span data-testid="builder-active">{String(agentChat.builderMode.active)}</span>
       <span data-testid="archive-scope">{agentChat.archiveScope}</span>
       <span data-testid="list-loading">{String(agentChat.conversationsLoading)}</span>
       <span data-testid="list-error">{agentChat.conversationsError ?? ''}</span>
@@ -149,10 +136,15 @@ function Harness() {
       <span data-testid="unread-ids">{[...agentChat.unreadConversationIds].sort().join(',')}</span>
       <span data-testid="attention-ids">{[...agentChat.attentionConversationIds].sort().join(',')}</span>
       <span data-testid="attention-kinds">{[...(agentChat.attentionKinds ?? new Map())].map(([id, kind]) => `${id}=${kind}`).sort().join(',')}</span>
-      <span data-testid="pr-deliveries">{agentChat.messages.flatMap((message) => {
-        const envelope = message.role === 'system' ? agentApi.parsePrDecisionEnvelope(message.content) : null
-        return envelope ? [`${envelope.prDeliveryId}:${envelope.decision}`] : []
+      <span data-testid="system-rows">{agentChat.messages.flatMap((message) => {
+        if (message.role !== 'system') return []
+        const row = JSON.parse(message.content) as { kind?: string; state?: string }
+        return [`${row.kind}:${row.state}`]
       }).join(',')}</span>
+      <button onClick={() => agentChat.reportRunAttention?.('c2', 'run-a', 'failed')}>report-failed-c2</button>
+      <button onClick={() => agentChat.reportRunAttention?.('c2', 'run-b', true)}>report-decision-c2</button>
+      <button onClick={() => agentChat.reportRunAttention?.('c2', 'run-b', false)}>clear-decision-c2</button>
+      <button onClick={() => agentChat.reportRunAttention?.('c2', 'run-a', false)}>clear-failed-c2</button>
       <span data-testid="apply-result">{applyResult}</span>
       <span data-testid="streaming">{String(live.isStreaming)}</span>
       <span data-testid="stream-text">{live.streamingText}</span>
@@ -181,11 +173,6 @@ function Harness() {
       <button onClick={() => void agentChat.removeQueuedMessage('selected-input')}>remove-selected</button>
       <button onClick={() => void agentChat.selectConversation('c1')}>select-c1</button>
       <button onClick={() => void agentChat.selectConversation('c2')}>select-c2</button>
-      <button onClick={() => setApplyResult(agentChat.applyPrDecisionSnapshot(prEnvelope({ decision: 'pr_draft' })))}>apply-d1</button>
-      <button onClick={() => setApplyResult(agentChat.applyPrDecisionSnapshot(prEnvelope({
-        prDeliveryId: 'generation-a', decision: 'pr_ready', prUrl: 'https://github.com/o/r/pull/7',
-        prState: 'pr-created', branch: 'feat/a',
-      })))}>apply-a-late</button>
     </div>
   )
 }
@@ -217,18 +204,6 @@ beforeEach(() => {
 })
 
 describe('cross-client mission synchronization', () => {
-  it('[spec:builder-mode-agent-panel/mission-arrival-preserves-active-builder] keeps the Builder visible when project creation announces its placeholder mission', async () => {
-    render(<AgentChatProvider><Harness /></AgentChatProvider>)
-    await act(async () => { fireEvent.click(screen.getByText('enter-builder')) })
-    expect(screen.getByTestId('builder-active')).toHaveTextContent('true')
-    vi.mocked(agentApi.listAgentConversations).mockResolvedValue([{ ...api.conv1, id: 'placeholder' }])
-    await act(async () => { wsHandler!({ type: 'agent_conversation_created', conversationId: 'placeholder', openOnArrival: true }) })
-    await waitFor(() => expect(screen.getByTestId('conversation-ids')).toHaveTextContent('placeholder'))
-    expect(screen.getByTestId('builder-active')).toHaveTextContent('true')
-    expect(screen.getByTestId('active-id')).not.toHaveTextContent('placeholder')
-    expect(agentApi.getAgentConversation).not.toHaveBeenCalledWith('placeholder')
-  })
-
   it('refreshes remotely created missions without changing the active conversation', async () => {
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('select-c1')) })
@@ -237,29 +212,13 @@ describe('cross-client mission synchronization', () => {
     await waitFor(() => expect(screen.getByTestId('conversation-ids')).toHaveTextContent('mobile-new'))
     expect(screen.getByTestId('active-id')).toHaveTextContent('c1')
   })
-  it('opens a blueprint placeholder conversation on arrival (openOnArrival)', async () => {
-    render(<AgentChatProvider><Harness /></AgentChatProvider>)
-    await act(async () => { fireEvent.click(screen.getByText('select-c1')) })
-    vi.mocked(agentApi.listAgentConversations).mockResolvedValue([{ ...api.conv2, id: 'placeholder' }, api.conv1])
-    vi.mocked(agentApi.getAgentConversation).mockImplementation(async (id: string) => ({ conversation: { ...api.conv2, id }, messages: [] }))
-    await act(async () => { wsHandler!({ type: 'agent_conversation_created', conversationId: 'placeholder', openOnArrival: true }) })
-    await waitFor(() => expect(screen.getByTestId('active-id')).toHaveTextContent('placeholder'))
-  })
-  it('does not open the conversation when openOnArrival is absent', async () => {
+  it('a new mission joins the list without being opened', async () => {
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('select-c1')) })
     vi.mocked(agentApi.listAgentConversations).mockResolvedValue([{ ...api.conv2, id: 'other' }, api.conv1])
     await act(async () => { wsHandler!({ type: 'agent_conversation_created', conversationId: 'other' }) })
     await waitFor(() => expect(screen.getByTestId('conversation-ids')).toHaveTextContent('other'))
     expect(screen.getByTestId('active-id')).toHaveTextContent('c1')
-  })
-  it('does not open the placeholder in a secondary window', async () => {
-    missionWindowsMock.secondary = true
-    render(<AgentChatProvider><Harness /></AgentChatProvider>)
-    vi.mocked(agentApi.listAgentConversations).mockResolvedValue([{ ...api.conv2, id: 'placeholder' }, api.conv1])
-    await act(async () => { wsHandler!({ type: 'agent_conversation_created', conversationId: 'placeholder', openOnArrival: true }) })
-    await waitFor(() => expect(agentApi.listAgentConversations).toHaveBeenCalled())
-    expect(screen.getByTestId('active-id')).not.toHaveTextContent('placeholder')
   })
   it('shows a direct mobile input immediately and deduplicates its event', async () => {
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
@@ -484,11 +443,11 @@ describe('AgentChatContext reconnect reconciliation', () => {
   })
 
   it('shows a card decision taken on the phone without reloading the mission', async () => {
-    const message = { id: 'm1', conversation_id: 'c1', role: 'assistant' as const, content: 'Launch?', created_at: '' }
+    const message = { id: 'm1', conversation_id: 'c1', role: 'assistant' as const, content: 'Create this workspace?', created_at: '' }
     vi.mocked(agentApi.getAgentConversation).mockResolvedValue({ conversation: api.conv1, messages: [message], pendingMessages: [], live: { isStreaming: false, streamingText: '' } })
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
-    const intents = [{ kind: 'rail-launch', proposalIndex: 0, status: 'launched', at: 'now', railIndex: 1 }]
+    const intents = [{ kind: 'workspace-plan', proposalIndex: 0, status: 'accepted', at: 'now' }]
     const reads = vi.mocked(agentApi.getAgentConversation).mock.calls.length
     await act(async () => {
       wsHandler!({ type: 'agent_message_updated', conversationId: 'c1', messageId: 'm1', intents })
@@ -530,7 +489,7 @@ describe('AgentChatContext reconnect reconciliation', () => {
     expect(agentApi.sendAgentMessage).not.toHaveBeenCalled()
   })
 
-  it('refreshes persisted cards after project recovery while preserving the current live turn', async () => {
+  it('re-reads the transcript after project recovery while preserving the current live turn', async () => {
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
     await waitFor(() => expect(screen.getByTestId('active-id')).toHaveTextContent('c1'))
@@ -539,10 +498,10 @@ describe('AgentChatContext reconnect reconciliation', () => {
     const listCalls = vi.mocked(agentApi.listAgentConversations).mock.calls.length
     vi.mocked(agentApi.getAgentConversation).mockResolvedValue({
       conversation: api.conv1,
-      messages: [prMessage('c1', prEnvelope({ decision: 'pr_draft' }))],
+      messages: [testsRow('c1', 'passed')],
     })
     await act(async () => { wsHandler?.({ type: 'desktop.project_recovered', projectId: 'p1' }) })
-    await waitFor(() => expect(screen.getByTestId('pr-deliveries')).toHaveTextContent('d1:pr_draft'))
+    await waitFor(() => expect(screen.getByTestId('system-rows')).toHaveTextContent('mobile-tests:passed'))
     expect(agentApi.listAgentConversations).toHaveBeenCalledTimes(listCalls + 1)
     expect(screen.getByTestId('active-id')).toHaveTextContent('c1')
     expect(screen.getByTestId('streaming')).toHaveTextContent('true')
@@ -640,323 +599,35 @@ describe('AgentChatContext unread conversations', () => {
 })
 
 describe('AgentChatContext attention (waiting for the person)', () => {
-  it('marks a background conversation whose delivery waits for a decision, and clears it once decided', async () => {
+  it('marks a mission whose run waits for the person; a waiting decision outranks a failure; cleared once nothing waits', async () => {
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
     await waitFor(() => expect(screen.getByTestId('active-id').textContent).toBe('c1'))
-    const ws = (decision: string) => ({ type: 'agent_pr_decision', conversationId: 'c2', kind: 'pr_decision', prDeliveryId: 'd9', railIndex: 0, projectId: 'p1', baseBranch: 'main', ticketIds: [3], decision, prUrl: null, prNumber: null, prState: 'none', branch: null, runIds: [] })
-    await act(async () => { wsHandler!(ws('building')) })
     expect(screen.getByTestId('attention-ids').textContent).toBe('')
-    await act(async () => { wsHandler!(ws('on_review')) })
+    await act(async () => { fireEvent.click(screen.getByText('report-failed-c2')) })
     expect(screen.getByTestId('attention-ids').textContent).toBe('c2')
+    // A failed run is told apart from a waiting decision.
+    expect(screen.getByTestId('attention-kinds').textContent).toBe('c2=failed')
+    await act(async () => { fireEvent.click(screen.getByText('report-decision-c2')) })
     expect(screen.getByTestId('attention-kinds').textContent).toBe('c2=decision')
-    await act(async () => { wsHandler!(ws('discarded')) })
+    await act(async () => { fireEvent.click(screen.getByText('clear-decision-c2')) })
+    expect(screen.getByTestId('attention-kinds').textContent).toBe('c2=failed')
+    await act(async () => { fireEvent.click(screen.getByText('clear-failed-c2')) })
     expect(screen.getByTestId('attention-ids').textContent).toBe('')
   })
 
-  it('the open conversation’s own rows decide its mark', async () => {
+  it('rows of a run from before Specs no longer mark a mission', async () => {
     vi.mocked(agentApi.getAgentConversation).mockResolvedValue({
       conversation: api.conv1,
       messages: [{ id: 's1', conversation_id: 'c1', role: 'system', created_at: '', content: JSON.stringify({ kind: 'pr_decision', prDeliveryId: 'd1', railIndex: 0, projectId: 'p1', baseBranch: 'main', ticketIds: [3], decision: 'implementation_failed', prUrl: null, prNumber: null, prState: 'none', branch: null, runIds: [] }) }],
     } as never)
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
-    await waitFor(() => expect(screen.getByTestId('attention-ids').textContent).toBe('c1'))
-    // A failed run is told apart from a waiting decision.
-    expect(screen.getByTestId('attention-kinds').textContent).toBe('c1=failed')
+    await waitFor(() => expect(screen.getByTestId('active-id').textContent).toBe('c1'))
+    await act(async () => { wsHandler!({ type: 'agent_pr_decision', conversationId: 'c2', kind: 'pr_decision', prDeliveryId: 'd9', decision: 'on_review' }) })
+    expect(screen.getByTestId('attention-ids').textContent).toBe('')
   })
 })
-
-describe('AgentChatContext authoritative PR snapshots', () => {
-  it('updates an authoritative snapshot when its delivery still belongs to the active thread', async () => {
-    vi.mocked(agentApi.getAgentConversation).mockResolvedValue({ conversation: api.conv1, messages: [prMessage('c1')] })
-    render(<AgentChatProvider><Harness /></AgentChatProvider>)
-    await act(async () => { fireEvent.click(screen.getByText('open')) })
-    await waitFor(() => expect(screen.getByTestId('pr-deliveries')).toHaveTextContent('d1:on_review'))
-    await act(async () => { fireEvent.click(screen.getByText('apply-d1')) })
-    expect(screen.getByTestId('pr-deliveries')).toHaveTextContent('d1:pr_draft')
-    expect(screen.getByTestId('apply-result')).toHaveTextContent('accepted')
-  })
-
-  it('orders same-delivery WS snapshots by updatedAt and keeps a conflicting tie fail-safe', async () => {
-    vi.mocked(agentApi.getAgentConversation).mockResolvedValue({
-      conversation: api.conv1,
-      messages: [prMessage('c1', prEnvelope({
-        decision: 'pr_draft', updatedAt: '2026-07-10 12:00:02',
-        prUrl: 'https://github.com/o/r/pull/4', prState: 'pr-created',
-      }))],
-    })
-    render(<AgentChatProvider><Harness /></AgentChatProvider>)
-    await act(async () => { fireEvent.click(screen.getByText('open')) })
-    await waitFor(() => expect(screen.getByTestId('pr-deliveries')).toHaveTextContent('d1:pr_draft'))
-
-    await act(async () => { wsHandler!({
-      type: 'agent_pr_decision', conversationId: 'c1',
-      ...prEnvelope({ decision: 'on_review', updatedAt: '2026-07-10 12:00:01' }),
-    }) })
-    expect(screen.getByTestId('pr-deliveries')).toHaveTextContent('d1:pr_draft')
-
-    await act(async () => { wsHandler!({
-      type: 'agent_pr_decision', conversationId: 'c1',
-      ...prEnvelope({ decision: 'pr_failed', updatedAt: '2026-07-10 12:00:02' }),
-    }) })
-    expect(screen.getByTestId('pr-deliveries')).toHaveTextContent('d1:pr_draft')
-
-    await act(async () => { wsHandler!({
-      type: 'agent_pr_decision', conversationId: 'c1',
-      ...prEnvelope({ decision: 'pr_ready', updatedAt: '2026-07-10 12:00:03', prState: 'pr-created' }),
-    }) })
-    expect(screen.getByTestId('pr-deliveries')).toHaveTextContent('d1:pr_ready')
-  })
-
-  it('projects an older rail generation out when a newer createdAt generation arrives without coexistence', async () => {
-    vi.mocked(agentApi.getAgentConversation).mockResolvedValue({
-      conversation: api.conv1,
-      messages: [prMessage('c1', prEnvelope({
-        prDeliveryId: 'generation-a', decision: 'pr_failed',
-        createdAt: '2026-07-10 12:00:01', updatedAt: '2026-07-10 12:00:01',
-      }), 'msg-a')],
-    })
-    render(<AgentChatProvider><Harness /></AgentChatProvider>)
-    await act(async () => { fireEvent.click(screen.getByText('open')) })
-    await waitFor(() => expect(screen.getByTestId('pr-deliveries')).toHaveTextContent('generation-a:pr_failed'))
-
-    await act(async () => { wsHandler!({
-      type: 'agent_pr_decision', conversationId: 'c1',
-      ...prEnvelope({
-        prDeliveryId: 'generation-b', decision: 'building',
-        createdAt: '2026-07-10 12:00:02', updatedAt: '2026-07-10 12:00:02',
-      }),
-    }) })
-
-    expect(screen.getByTestId('pr-deliveries')).toHaveTextContent('generation-a:superseded,generation-b:building')
-    expect(screen.getByTestId('pr-deliveries')).not.toHaveTextContent('generation-a:pr_failed')
-
-    // Even a later-arriving payload cannot revive A: generation creation time
-    // is immutable and B has already made A terminal in this view.
-    await act(async () => { wsHandler!({
-      type: 'agent_pr_decision', conversationId: 'c1',
-      ...prEnvelope({
-        prDeliveryId: 'generation-a', decision: 'pr_ready',
-        createdAt: '2026-07-10 12:00:01', updatedAt: '2026-07-10 12:00:03',
-      }),
-    }) })
-    expect(screen.getByTestId('pr-deliveries')).toHaveTextContent('generation-a:superseded,generation-b:building')
-  })
-
-  it('accepts persisted A-from-B rollback evidence, terminalizes B, and rejects stale lineage replays', async () => {
-    vi.mocked(agentApi.getAgentConversation).mockResolvedValue({
-      conversation: api.conv1,
-      messages: [prMessage('c1', prEnvelope({
-        prDeliveryId: 'generation-a', decision: 'on_review',
-        createdAt: '2026-07-10T12:00:01.000Z', updatedAt: '2026-07-10T12:00:01.000Z',
-      }), 'msg-a')],
-    })
-    render(<AgentChatProvider><Harness /></AgentChatProvider>)
-    await act(async () => { fireEvent.click(screen.getByText('open')) })
-    await waitFor(() => expect(screen.getByTestId('pr-deliveries')).toHaveTextContent('generation-a:on_review'))
-
-    await act(async () => { wsHandler!({
-      type: 'agent_pr_decision', conversationId: 'c1',
-      ...prEnvelope({
-        prDeliveryId: 'generation-b', decision: 'building', supersedesDeliveryId: 'generation-a',
-        createdAt: '2026-07-10T12:00:02.000Z', updatedAt: '2026-07-10T12:00:02.000Z',
-      }),
-    }) })
-    await act(async () => { wsHandler!({
-      type: 'agent_pr_decision', conversationId: 'c1',
-      ...prEnvelope({
-        prDeliveryId: 'generation-b', decision: 'discarded', supersedesDeliveryId: 'generation-a',
-        createdAt: '2026-07-10T12:00:02.000Z', updatedAt: '2026-07-10T12:00:03.000Z',
-      }),
-    }) })
-    expect(screen.getByTestId('pr-deliveries')).toHaveTextContent('generation-a:superseded,generation-b:discarded')
-
-    await act(async () => { wsHandler!({
-      type: 'agent_pr_decision', conversationId: 'c1',
-      ...prEnvelope({
-        prDeliveryId: 'generation-a', decision: 'on_review', restoredFromDeliveryId: 'generation-b',
-        createdAt: '2026-07-10T12:00:01.000Z', updatedAt: '2026-07-10T12:00:04.000Z',
-      }),
-    }) })
-    expect(screen.getByTestId('pr-deliveries')).toHaveTextContent('generation-a:on_review,generation-b:discarded')
-
-    await act(async () => { wsHandler!({
-      type: 'agent_pr_decision', conversationId: 'c1',
-      ...prEnvelope({
-        prDeliveryId: 'generation-c', decision: 'building', supersedesDeliveryId: 'generation-a',
-        createdAt: '2026-07-10T12:00:06.000Z', updatedAt: '2026-07-10T12:00:06.000Z',
-      }),
-    }) })
-    await act(async () => { wsHandler!({
-      type: 'agent_pr_decision', conversationId: 'c1',
-      ...prEnvelope({
-        prDeliveryId: 'generation-a', decision: 'on_review', restoredFromDeliveryId: 'generation-b',
-        createdAt: '2026-07-10T12:00:01.000Z', updatedAt: '2026-07-10T12:00:07.000Z',
-      }),
-    }) })
-    expect(screen.getByTestId('pr-deliveries')).toHaveTextContent(
-      'generation-a:superseded,generation-b:discarded,generation-c:building',
-    )
-  })
-
-  it('focus hydration can restore A from persisted B rollback lineage', async () => {
-    const supersededA = prMessage('c1', prEnvelope({
-      prDeliveryId: 'generation-a', decision: 'superseded',
-      createdAt: '2026-07-10T12:00:01.000Z', updatedAt: '2026-07-10T12:00:02.000Z',
-    }), 'msg-a')
-    const failedB = prMessage('c1', prEnvelope({
-      prDeliveryId: 'generation-b', decision: 'discarded', supersedesDeliveryId: 'generation-a',
-      createdAt: '2026-07-10T12:00:02.000Z', updatedAt: '2026-07-10T12:00:03.000Z',
-    }), 'msg-b')
-    const restoredA = prMessage('c1', prEnvelope({
-      prDeliveryId: 'generation-a', decision: 'on_review', restoredFromDeliveryId: 'generation-b',
-      createdAt: '2026-07-10T12:00:01.000Z', updatedAt: '2026-07-10T12:00:04.000Z',
-    }), 'msg-a')
-    vi.mocked(agentApi.getAgentConversation)
-      .mockResolvedValueOnce({ conversation: api.conv1, messages: [supersededA, failedB] })
-      .mockResolvedValueOnce({ conversation: api.conv1, messages: [restoredA, failedB] })
-
-    render(<AgentChatProvider><Harness /></AgentChatProvider>)
-    await act(async () => { fireEvent.click(screen.getByText('open')) })
-    await waitFor(() => expect(screen.getByTestId('pr-deliveries')).toHaveTextContent(
-      'generation-a:superseded,generation-b:discarded',
-    ))
-
-    await act(async () => { window.dispatchEvent(new Event('focus')) })
-    await waitFor(() => expect(screen.getByTestId('pr-deliveries')).toHaveTextContent(
-      'generation-a:on_review,generation-b:discarded',
-    ))
-  })
-
-  it('consumes an explicit A-from-B rollback only once after restored A terminalizes', async () => {
-    vi.mocked(agentApi.getAgentConversation).mockResolvedValue({
-      conversation: api.conv1,
-      messages: [prMessage('c1', prEnvelope({
-        prDeliveryId: 'generation-a', decision: 'superseded',
-        createdAt: '2026-07-10T12:00:01.000Z', updatedAt: '2026-07-10T12:00:02.000Z',
-      }), 'msg-a')],
-    })
-    render(<AgentChatProvider><Harness /></AgentChatProvider>)
-    await act(async () => { fireEvent.click(screen.getByText('open')) })
-
-    await act(async () => { wsHandler!({
-      type: 'agent_pr_decision', conversationId: 'c1',
-      ...prEnvelope({
-        prDeliveryId: 'generation-b', decision: 'discarded', supersedesDeliveryId: 'generation-a',
-        createdAt: '2026-07-10T12:00:02.000Z', updatedAt: '2026-07-10T12:00:03.000Z',
-      }),
-    }) })
-    await act(async () => { wsHandler!({
-      type: 'agent_pr_decision', conversationId: 'c1',
-      ...prEnvelope({
-        prDeliveryId: 'generation-a', decision: 'on_review', restoredFromDeliveryId: 'generation-b',
-        createdAt: '2026-07-10T12:00:01.000Z', updatedAt: '2026-07-10T12:00:04.000Z',
-      }),
-    }) })
-    await act(async () => { wsHandler!({
-      type: 'agent_pr_decision', conversationId: 'c1',
-      ...prEnvelope({
-        prDeliveryId: 'generation-a', decision: 'completed', restoredFromDeliveryId: 'generation-b',
-        createdAt: '2026-07-10T12:00:01.000Z', updatedAt: '2026-07-10T12:00:05.000Z',
-      }),
-    }) })
-
-    await act(async () => { wsHandler!({
-      type: 'agent_pr_decision', conversationId: 'c1',
-      ...prEnvelope({
-        prDeliveryId: 'generation-a', decision: 'on_review', restoredFromDeliveryId: 'generation-b',
-        createdAt: '2026-07-10T12:00:01.000Z', updatedAt: '2026-07-10T12:00:06.000Z',
-      }),
-    }) })
-
-    expect(screen.getByTestId('pr-deliveries')).toHaveTextContent(
-      'generation-a:completed,generation-b:discarded',
-    )
-  })
-
-  it('rejects a delayed HTTP snapshot for A after B superseded it', async () => {
-    const messages = [
-      prMessage('c1', prEnvelope({
-        prDeliveryId: 'generation-c', decision: 'building', supersedesDeliveryId: 'generation-b',
-      }), 'msg-c'),
-      // Deliberately out of order and still actionable in persisted history:
-      // lineage, not row position or A's own decision, makes A stale.
-      prMessage('c1', prEnvelope({ prDeliveryId: 'generation-a', decision: 'pr_failed' }), 'msg-a'),
-      prMessage('c1', prEnvelope({
-        prDeliveryId: 'generation-b', decision: 'superseded', supersedesDeliveryId: 'generation-a',
-      }), 'msg-b'),
-    ]
-    vi.mocked(agentApi.getAgentConversation).mockResolvedValue({ conversation: api.conv1, messages })
-    render(<AgentChatProvider><Harness /></AgentChatProvider>)
-    await act(async () => { fireEvent.click(screen.getByText('open')) })
-    await waitFor(() => expect(screen.getByTestId('pr-deliveries')).toHaveTextContent(
-      'generation-c:building,generation-a:pr_failed,generation-b:superseded',
-    ))
-
-    await act(async () => { fireEvent.click(screen.getByText('apply-a-late')) })
-
-    expect(screen.getByTestId('apply-result')).toHaveTextContent('stale')
-    expect(screen.getByTestId('pr-deliveries')).toHaveTextContent(
-      'generation-c:building,generation-a:pr_failed,generation-b:superseded',
-    )
-  })
-
-  it('keeps the fresh C1 card when an older focus hydration resolves after C1→C2→C1', async () => {
-    let c1Calls = 0
-    let resolveStaleHydration!: (value: { conversation: typeof api.conv1; messages: ReturnType<typeof prMessage>[] }) => void
-    const staleHydration = new Promise<{ conversation: typeof api.conv1; messages: ReturnType<typeof prMessage>[] }>(
-      (resolve) => { resolveStaleHydration = resolve },
-    )
-    const initial = prMessage('c1', prEnvelope({ decision: 'on_review' }), 'initial')
-    const stale = prMessage('c1', prEnvelope({ decision: 'pr_failed' }), 'stale')
-    const fresh = prMessage('c1', prEnvelope({
-      decision: 'pr_ready', prUrl: 'https://github.com/o/r/pull/9', prState: 'pr-created', branch: 'feat/fresh',
-    }), 'fresh')
-    vi.mocked(agentApi.getAgentConversation).mockImplementation(async (id: string) => {
-      if (id === 'c2') return { conversation: api.conv2, messages: [] }
-      c1Calls++
-      if (c1Calls === 1) return { conversation: api.conv1, messages: [initial] }
-      if (c1Calls === 2) return staleHydration
-      return { conversation: api.conv1, messages: [fresh] }
-    })
-    render(<AgentChatProvider><Harness /></AgentChatProvider>)
-    await act(async () => { fireEvent.click(screen.getByText('open')) })
-    await waitFor(() => expect(screen.getByTestId('pr-deliveries')).toHaveTextContent('d1:on_review'))
-
-    act(() => { window.dispatchEvent(new Event('focus')) })
-    await waitFor(() => expect(c1Calls).toBe(2))
-    await act(async () => { fireEvent.click(screen.getByText('select-c2')) })
-    await waitFor(() => expect(screen.getByTestId('active-id')).toHaveTextContent('c2'))
-    await act(async () => { fireEvent.click(screen.getByText('select-c1')) })
-    await waitFor(() => expect(screen.getByTestId('pr-deliveries')).toHaveTextContent('d1:pr_ready'))
-
-    await act(async () => { resolveStaleHydration({ conversation: api.conv1, messages: [stale] }) })
-
-    expect(screen.getByTestId('active-id')).toHaveTextContent('c1')
-    expect(screen.getByTestId('pr-deliveries')).toHaveTextContent('d1:pr_ready')
-    expect(screen.getByTestId('pr-deliveries')).not.toHaveTextContent('d1:pr_failed')
-  })
-
-  it('does not append conversation A delivery into B when the action resolves after a switch', async () => {
-    vi.mocked(agentApi.getAgentConversation).mockImplementation(async (id: string) => ({
-      conversation: id === 'c2' ? api.conv2 : api.conv1,
-      messages: id === 'c2' ? [] : [prMessage('c1')],
-    }))
-    render(<AgentChatProvider><Harness /></AgentChatProvider>)
-    await act(async () => { fireEvent.click(screen.getByText('open')) })
-    await waitFor(() => expect(screen.getByTestId('pr-deliveries')).toHaveTextContent('d1:on_review'))
-
-    await act(async () => { fireEvent.click(screen.getByText('select-c2')) })
-    await waitFor(() => expect(screen.getByTestId('active-id')).toHaveTextContent('c2'))
-    expect(screen.getByTestId('pr-deliveries').textContent).toBe('')
-
-    await act(async () => { fireEvent.click(screen.getByText('apply-d1')) })
-    expect(screen.getByTestId('active-id')).toHaveTextContent('c2')
-    expect(screen.getByTestId('pr-deliveries').textContent).toBe('')
-  })
-})
-
 
 describe('AgentChatContext native window ownership', () => {
   it('focuses an external mission without loading another editable copy', async () => {
@@ -1033,76 +704,41 @@ describe('AgentChatContext native window ownership', () => {
   })
 })
 
-describe('self-healing mission cards (missed broadcasts)', () => {
-  const building = prMessage('c1', prEnvelope({ decision: 'building', updatedAt: '2026-10-22T19:34:21.000Z' }), 'card')
-  const settled = prMessage('c1', prEnvelope({ decision: 'on_review', updatedAt: '2026-10-22T19:42:38.429Z' }), 'card')
-
-  it('a missed card broadcast heals on reconnect', async () => {
-    let persisted = building
+describe('self-healing mission rows (missed broadcasts)', () => {
+  it('a missed row update heals on reconnect', async () => {
+    let persisted = testsRow('c1', 'running')
     vi.mocked(agentApi.getAgentConversation).mockImplementation(async () => ({ conversation: api.conv1, messages: [persisted] }))
     wsConnectionStatus = 'disconnected'
     const view = render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
-    await waitFor(() => expect(screen.getByTestId('pr-deliveries')).toHaveTextContent('d1:building'))
-    persisted = settled // settled server-side while the socket was down: no broadcast reached us
+    await waitFor(() => expect(screen.getByTestId('system-rows')).toHaveTextContent('mobile-tests:running'))
+    persisted = testsRow('c1', 'passed') // settled server-side while the socket was down: no broadcast reached us
     wsConnectionStatus = 'connected'
     view.rerender(<AgentChatProvider><Harness /></AgentChatProvider>)
-    await waitFor(() => expect(screen.getByTestId('pr-deliveries')).toHaveTextContent('d1:on_review'))
+    await waitFor(() => expect(screen.getByTestId('system-rows')).toHaveTextContent('mobile-tests:passed'))
   })
 
-  it('a missed card broadcast heals when the window becomes visible again', async () => {
-    let persisted = building
+  it('a missed row update heals when the window becomes visible again', async () => {
+    let persisted = testsRow('c1', 'running')
     vi.mocked(agentApi.getAgentConversation).mockImplementation(async () => ({ conversation: api.conv1, messages: [persisted] }))
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
-    await waitFor(() => expect(screen.getByTestId('pr-deliveries')).toHaveTextContent('d1:building'))
-    persisted = settled
+    await waitFor(() => expect(screen.getByTestId('system-rows')).toHaveTextContent('mobile-tests:running'))
+    persisted = testsRow('c1', 'passed')
     await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
-    await waitFor(() => expect(screen.getByTestId('pr-deliveries')).toHaveTextContent('d1:on_review'))
+    await waitFor(() => expect(screen.getByTestId('system-rows')).toHaveTextContent('mobile-tests:passed'))
   })
 
-  it('a rail.pr_state that disagrees with the card re-reads the cards; a matching one does not', async () => {
-    let persisted = building
-    vi.mocked(agentApi.getAgentConversation).mockImplementation(async () => ({ conversation: api.conv1, messages: [persisted] }))
+  it('a row broadcast for the open mission shows at once, without a read', async () => {
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
-    await waitFor(() => expect(screen.getByTestId('pr-deliveries')).toHaveTextContent('d1:building'))
-    const calls = vi.mocked(agentApi.getAgentConversation).mock.calls.length
-    await act(async () => { wsHandler?.({ type: 'rail.pr_state', projectId: 'p1', prDeliveryId: 'd1', decision: 'building' }) })
-    await act(async () => { wsHandler?.({ type: 'rail.pr_state', projectId: 'other', prDeliveryId: 'd1', decision: 'on_review' }) })
-    expect(vi.mocked(agentApi.getAgentConversation).mock.calls.length).toBe(calls)
-    persisted = settled
-    await act(async () => { wsHandler?.({ type: 'rail.pr_state', projectId: 'p1', prDeliveryId: 'd1', decision: 'on_review' }) })
-    await waitFor(() => expect(screen.getByTestId('pr-deliveries')).toHaveTextContent('d1:on_review'))
-  })
-
-  it('[spec:mobile-flows/pill] re-emits mobile_flows.changed for the Flows pill', async () => {
-    render(<AgentChatProvider><Harness /></AgentChatProvider>)
-    const seen: unknown[] = []
-    const listener = (event: Event) => seen.push((event as CustomEvent).detail)
-    window.addEventListener(MOBILE_FLOWS_CHANGED_EVENT, listener)
-    await act(async () => { wsHandler?.({ type: 'mobile_flows.changed', projectId: 'p1', conversationId: 'c1' }) })
-    await act(async () => { wsHandler?.({ type: 'mobile_flows.changed' }) })
-    window.removeEventListener(MOBILE_FLOWS_CHANGED_EVENT, listener)
-    expect(seen).toEqual([{ projectId: 'p1', conversationId: 'c1' }])
-  })
-
-  it('keeps a card broadcast that lands while the conversation load is in flight', async () => {
-    let release!: () => void
-    const gate = new Promise<void>((resolve) => { release = resolve })
-    vi.mocked(agentApi.getAgentConversation).mockImplementation(async () => {
-      await gate
-      return { conversation: api.conv1, messages: [building] }
-    })
-    render(<AgentChatProvider><Harness /></AgentChatProvider>)
-    act(() => { fireEvent.click(screen.getByText('open')) })
-    await waitFor(() => expect(agentApi.getAgentConversation).toHaveBeenCalled())
+    await waitFor(() => expect(screen.getByTestId('active-id').textContent).toBe('c1'))
+    const reads = vi.mocked(agentApi.getAgentConversation).mock.calls.length
     await act(async () => {
-      wsHandler?.({ type: 'agent_pr_decision', conversationId: 'c1', ...prEnvelope({ decision: 'on_review', updatedAt: '2026-10-22T19:42:38.429Z' }) })
+      wsHandler?.({ type: 'agent_system_row', conversationId: 'c1', messageId: 'tests-row', timestamp: '2026-12-19T10:00:00.000Z', ...JSON.parse(testsRow('c1', 'running').content) })
     })
-    await act(async () => { release() })
-    await waitFor(() => expect(screen.getByTestId('pr-deliveries')).toHaveTextContent('d1:on_review'))
-    expect(screen.getByTestId('pr-deliveries')).not.toHaveTextContent('building')
+    expect(screen.getByTestId('system-rows')).toHaveTextContent('mobile-tests:running')
+    expect(vi.mocked(agentApi.getAgentConversation).mock.calls.length).toBe(reads)
   })
 })
 

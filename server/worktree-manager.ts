@@ -62,27 +62,6 @@ function spawnGit(args: string[], cwd: string): Promise<GitResult> {
   })
 }
 
-/** True when `dir` is inside a git working tree. Worktree isolation is impossible
- *  without git, so the caller falls back to the shared cwd + tells the user. */
-export async function isGitRepo(git: GitRunner, dir: string): Promise<boolean> {
-  const r = await git.run(['rev-parse', '--is-inside-work-tree'], dir)
-  return r.code === 0 && r.stdout.trim() === 'true'
-}
-
-/**
- * Whether a repo can be worktree-isolated:
- *  - `no-git`     → not a git working tree.
- *  - `no-commits` → a git repo with an UNBORN HEAD (no commits yet) — `git
- *    worktree add … HEAD` fails ("invalid reference: HEAD"), so isolation is
- *    impossible until there's an initial commit.
- *  - `ok`         → has a resolvable HEAD; safe to branch worktrees from it.
- */
-export async function repoIsolationStatus(git: GitRunner, dir: string): Promise<'ok' | 'no-git' | 'no-commits'> {
-  if (!(await isGitRepo(git, dir))) return 'no-git'
-  const head = await git.run(['rev-parse', '--verify', '--quiet', 'HEAD'], dir)
-  return head.code === 0 ? 'ok' : 'no-commits'
-}
-
 /** Legacy fallback branch name for a ticket's isolated run (used only when the
  *  caller does not pass a conventional preferred name — see pr-naming.ts). */
 export function worktreeBranch(slug: string, ticketId: number): string {
@@ -94,7 +73,7 @@ export function worktreePath(worktreesRoot: string, ticketId: number): string {
   return path.join(worktreesRoot, `ticket-${ticketId}`)
 }
 
-export interface CreateWorktreeInput {
+interface CreateWorktreeInput {
   repoDir: string
   worktreesRoot: string
   slug: string
@@ -277,7 +256,7 @@ const OVERLAY_MANIFEST_EXCLUDE = '/.sr-rail-overlay.json'
 // Build and tool caches the run's own checks write (a React delivery committed the
 // tsconfig.tsbuildinfo that `tsc -b` left behind). Ignored only while UNTRACKED: a repository
 // that tracks one of these keeps committing its changes.
-export const GENERATED_ARTIFACT_EXCLUDES = [
+const GENERATED_ARTIFACT_EXCLUDES = [
   '*.tsbuildinfo', '.DS_Store', '__pycache__/', '*.py[co]', '.pytest_cache/', '.mypy_cache/', '.ruff_cache/',
   '.swiftpm/', '/.build/', '.dart_tool/', '.gradle/', 'node_modules/', '/target/',
 ] as const
@@ -287,7 +266,7 @@ export const GENERATED_ARTIFACT_EXCLUDES = [
 // repository that installed Specrails in-repo and tracks these keeps them.
 // No trailing slash: the overlay mounts these as SYMLINKS, and a `dir/` pattern matches only real
 // directories, so a linked `.claude/skills/sr-implement` stayed visible and `git add -A` staged it.
-export const FRAMEWORK_SURFACE_EXCLUDES = [
+const FRAMEWORK_SURFACE_EXCLUDES = [
   '/.claude/commands/specrails', '/.claude/skills/sr-*', '/.claude/agents/sr-*',
   '/.codex/skills/sr-*', '/.agents/skills/sr-*', '/.gemini/commands/specrails', '/.kimi-code/skills/sr-*',
 ] as const
@@ -296,7 +275,7 @@ export const FRAMEWORK_SURFACE_EXCLUDES = [
 // and a delivery once carried seventeen such files into a pull request. Ignored only while UNTRACKED:
 // a repository that tracks files under `.specrails` keeps committing their changes. No trailing
 // slash: a relocated workspace mounts it as a symlink, which a `dir/` pattern does not match.
-export const WORKTREE_SCRATCH_EXCLUDES = ['/.specrails'] as const
+const WORKTREE_SCRATCH_EXCLUDES = ['/.specrails'] as const
 const PR_NEVER_STAGE_EXCLUDE_BLOCK = [
   PR_NEVER_STAGE_EXCLUDE_MARKER_BEGIN,
   ...PR_NEVER_STAGE_PATHS,
@@ -538,7 +517,7 @@ async function initializeSubmodulesIn(git: GitRunner, repoDir: string, dir: stri
   }
 }
 
-export interface CommitWorktreeResult {
+interface CommitWorktreeResult {
   /** `git add` accepted the deliverable pathspecs. */
   staged: boolean
   /** `git commit` created a commit. False is valid when there was nothing new. */
@@ -731,14 +710,6 @@ async function deliveryHygieneError(git: GitRunner, worktreePath: string, baseRe
   }
 }
 
-/** Active (non-archived) OpenSpec change names at a commit-ish; empty when the ref has none or cannot be read. */
-export async function activeOpenSpecChangesAt(git: GitRunner, cwd: string, ref: string): Promise<string[]> {
-  const listed = await gitRun(git, ['ls-tree', '-d', '--name-only', '-z', `${ref}:openspec/changes`], cwd)
-  if (listed.code !== 0) return []
-  const parsed = parseNulTerminatedPaths(listed, 'OpenSpec change listing')
-  return parsed.error ? [] : parsed.paths.filter(name => name !== 'archive' && !/[\\/]/.test(name))
-}
-
 function forbiddenResetPathspecs(excludePaths: string[]): string[] {
   return [
     '--',
@@ -868,17 +839,7 @@ export async function commitWorktreeAndVerify(
   }
 }
 
-/**
- * Commit the worktree's current changes to its branch so the work is durable in
- * git — it survives worktree removal, is mergeable by the merge-back, and lets a
- * re-launched rail resume it. Retained as a best-effort compatibility wrapper;
- * new delivery code should use `commitWorktreeAndVerify`.
- */
-export async function commitWorktree(git: GitRunner, worktreePath: string, message: string, excludePaths: string[] = []): Promise<void> {
-  await commitWorktreeAndVerify(git, worktreePath, message, excludePaths)
-}
-
-export interface RemoveWorktreeInput {
+interface RemoveWorktreeInput {
   repoDir: string
   worktreePath: string
   branch: string

@@ -1,11 +1,10 @@
 import type { DbInstance } from './types'
 import { applyNumberedMigrations } from '../util/sqlite-migrations'
-import { migrateMultiRepoExecution } from '../modules/delivery/runtime/multi-repo-execution-store'
+import { attributeProgrammaticUsage, migrateMultiRepoExecution } from './migration-helpers'
 import { migrateRepositoryProvenance } from '../project-repository-provenance'
 import { migrateFileStoryMetadata } from '../modules/code/runtime/file-story'
 import { createJobSearchSchema, rebuildJobSearchIndex } from './job-search'
 import { estimateCostUsd } from '../modules/accounting/runtime/pricing'
-import { attributeProgrammaticUsage } from '../modules/agent-runtime/runtime/agent-runtime-accounting'
 import { distributeIntByWeight, distributeIntEvenly } from '../util/distribute-int'
 
 // ─── Migrations ──────────────────────────────────────────────────────────────

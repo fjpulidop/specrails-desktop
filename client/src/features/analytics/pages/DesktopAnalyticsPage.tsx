@@ -47,15 +47,13 @@ function DesktopKpiCards({ kpi }: { kpi: EstimatedKpi }) {
   const hasCoverage =
     typeof kpi.pricedRuns === 'number' || typeof kpi.unpricedRuns === 'number'
   const unpricedRuns = kpi.unpricedRuns ?? 0
-  const pricedRuns = kpi.pricedRuns
-    ?? (hasCoverage ? Math.max(0, kpi.totalJobs - unpricedRuns) : kpi.totalJobs)
+  const pricedRuns = kpi.pricedRuns ?? 0
   const costUnavailable =
     hasCoverage && kpi.totalCostUsd === 0 && unpricedRuns > 0 && pricedRuns === 0
   const costPartiallyUnavailable =
     unpricedRuns > 0 && (pricedRuns > 0 || kpi.totalCostUsd > 0)
   const todayUnpricedRuns = kpi.unpricedTodayRuns ?? 0
-  const todayPricedRuns = kpi.pricedTodayRuns
-    ?? (hasCoverage ? Math.max(0, kpi.jobsToday - todayUnpricedRuns) : kpi.jobsToday)
+  const todayPricedRuns = kpi.pricedTodayRuns ?? 0
   const todayCostUnavailable =
     hasCoverage && kpi.costToday === 0 && todayUnpricedRuns > 0 && todayPricedRuns === 0
   const cards = [
@@ -71,29 +69,6 @@ function DesktopKpiCards({ kpi }: { kpi: EstimatedKpi }) {
       // The KPI is windowed (default 7d): the window is stated once, in the
       // page header next to the title (MED-10), not repeated per card.
       estimated: totalIsEstimated,
-    },
-    {
-      key: 'totalJobs',
-      label: t('desktop.totalJobs'),
-      value: kpi.totalJobs.toLocaleString(),
-      sub: t('desktop.jobsToday', { n: kpi.jobsToday }),
-      estimated: false,
-    },
-    {
-      key: 'successRate',
-      label: t('desktop.successRate'),
-      value: `${(kpi.successRate * 100).toFixed(1)}%`,
-      sub: t('desktop.acrossAllProjects'),
-      estimated: false,
-    },
-    {
-      key: 'avgCostPerJob',
-      label: t('desktop.avgCostPerJob'),
-      value: kpi.totalJobs > 0 && unpricedRuns === 0
-        ? <CostValue usd={kpi.totalCostUsd / kpi.totalJobs} estimated={totalIsEstimated} />
-        : '—',
-      sub: unpricedRuns > 0 ? t('desktop.averageUnavailable') : t('desktop.periodAverage'),
-      estimated: totalIsEstimated && kpi.totalJobs > 0,
     },
   ]
 
@@ -313,8 +288,7 @@ function ProjectBreakdown({ projects }: { projects: EstimatedProjectStats[] }) {
           const estimated = p.estimatedCostUsd ?? 0
           const isEstimated = estimated > 0
           const unpricedRuns = p.unpricedRuns ?? 0
-          const pricedRuns = p.pricedRuns
-            ?? Math.max(0, p.totalJobs - unpricedRuns)
+          const pricedRuns = p.pricedRuns ?? 0
           const costUnavailable = unpricedRuns > 0 && pricedRuns === 0
           const costPartiallyUnavailable = unpricedRuns > 0 && pricedRuns > 0
           const isApp = p.kind === 'app'
@@ -328,8 +302,6 @@ function ProjectBreakdown({ projects }: { projects: EstimatedProjectStats[] }) {
                 {isApp && <span className="sr-only"> ({t('desktop.homeAndBlueprintHint')})</span>}
               </span>
               <div className="flex items-center gap-4 text-muted-foreground">
-                {!isApp && <span>{t('desktop.jobsCount', { count: p.totalJobs })}</span>}
-                {!isApp && <span>{t('desktop.successPct', { pct: (p.successRate * 100).toFixed(0) })}</span>}
                 {(isApp || turns > 0) && <span>{t('desktop.agentTurns', { count: turns })}</span>}
                 <span
                   className="num text-foreground"
@@ -425,16 +397,12 @@ export default function DesktopAnalyticsPage({ inDialog = false }: { inDialog?: 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  // Refresh KPIs when jobs complete via WebSocket
+  // Refresh when spend is recorded (WebSocket)
   const { registerHandler, unregisterHandler } = useSharedWebSocket()
   const handleWsMessage = useCallback((raw: unknown) => {
     const msg = raw as { type?: string }
-    // Cross-project page: refetch on any spend-affecting broadcast regardless of
-    // projectId (MED-11). 'spending.invalidated' fires from every
-    // recordInvocation site; 'rail.job_completed' is the rail job-completion
-    // broadcast the server actually emits (the previous 'log'/'job_done' gate
-    // matched a message the server never sends, so totals went stale).
-    if (msg.type === 'spending.invalidated' || msg.type === 'rail.job_completed') {
+    // Cross-project page: refetch on any spend broadcast regardless of projectId (MED-11).
+    if (msg.type === 'spending.invalidated') {
       void load(period, from, to)
     }
   }, [period, from, to]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -505,7 +473,7 @@ export default function DesktopAnalyticsPage({ inDialog = false }: { inDialog?: 
         {loading && !data && (
           <div className="space-y-3">
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              {Array.from({ length: 4 }).map((_, i) => (
+              {Array.from({ length: 1 }).map((_, i) => (
                 <Skeleton key={i} className="h-20" />
               ))}
             </div>

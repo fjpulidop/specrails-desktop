@@ -1,8 +1,6 @@
 {
   "section": {
-    "title": "Jira",
-    "subtitle": "Sincroniza las specs de este proyecto con un tablero de Jira",
-    "connectCta": "Conectar con Jira"
+    "title": "Jira"
   },
   "wizard": {
     "step": "Paso {{current}} de {{total}}",
@@ -35,7 +33,6 @@
     "searchPlaceholder": "Buscar proyectos…",
     "manualLabel": "O introduce una clave de proyecto",
     "manualPlaceholder": "PROJ",
-    "selected": "{{key}} — {{name}}",
     "none": "No se encontraron proyectos",
     "loading": "Cargando proyectos…",
     "search": "Buscar"
@@ -90,17 +87,8 @@
     "opUpdate": "Edición del issue",
     "nonePending": "No hay actualizaciones de Jira pendientes"
   },
-  "authExpired": {
-    "title": "Jira desconectado",
-    "body": "Tu token de Jira expiró o fue revocado. Reconecta para sincronizar {{count}} actualización(es) pendiente(s).",
-    "reconnect": "Reconectar"
-  },
   "badge": {
-    "label": "Jira",
     "openInJira": "Abrir en Jira"
-  },
-  "addSpec": {
-    "willCreate": "Se creará en Jira · {{key}}"
   },
   "detail": {
     "saveTitle": "Actualizar ticket de Jira",
@@ -125,17 +113,16 @@
     "confirm": "Mover a {{status}}",
     "moving": "Moviendo…",
     "movedToast": "{{key}} movido a {{status}}",
-    "configLabel": "Al descartar, mover el ticket a",
+    "configLabel": "Al descartar, mover el ticket de Jira a",
     "configHelp": "Cuando descartas una spec vinculada a Jira, su ticket se mueve a este estado en lugar de borrarse.",
     "configNone": "Ninguno — borrar normalmente",
     "reviewLabel": "Descartar mueve a"
   },
   "errors": {
-    "generic": "Algo salió mal",
-    "testFirst": "Prueba la conexión primero"
+    "generic": "Algo salió mal"
   },
   "moveToStatus": {
-    "queued": "Movimiento a «{{status}}» encolado — sincronizando con Jira",
+    "queued": "Moviendo a «{{status}}»: sincronizando con Jira",
     "failed": "No se pudo mover la spec en Jira"
   }
 }

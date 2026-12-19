@@ -1,55 +1,7 @@
 {
   "page": {
     "title": "インテグレーション",
-    "subtitle": "プロジェクトごとのプラグイン。どのインテグレーションを有効にするかは各プロジェクトが独立して決定します。",
-    "selectProject": "インテグレーションを管理するプロジェクトを選択してください。",
-    "deprecated": "非推奨",
-    "loadError": "プラグインの読み込みに失敗しました。",
-    "empty": "このビルドにはプラグインが同梱されていません。"
-  },
-  "card": {
-    "statusActive": "有効",
-    "statusDeactivated": "無効",
-    "statusDegraded": "劣化",
-    "updateAvailable": "アップデートあり",
-    "requires": "必要条件: {{list}}",
-    "deactivatedHint": "インストール済みですが無効です — 次のセッションで Claude は読み込みません。再有効化するには<strong>有効</strong>に切り替えてください。",
-    "install": "インストール",
-    "uninstall": "アンインストール"
-  },
-  "toggle": {
-    "titleActive": "有効 — クリックで無効化",
-    "titleDeactivated": "無効 — クリックで有効化"
-  },
-  "cachedNotice": {
-    "body": "Claude のキャッシュにはマーケットプレイス版プラグインが<strong>インストール済みかつ無効</strong>の状態で残っています。トグルがオフでも <code>~/.claude/plugins/cache/...</code> からサーバーを解決する可能性があります。プロジェクトスコープのみに限定するには、Claude からマーケットプレイス版プラグインをアンインストールしてください:",
-    "runInstruction": "アクティブな Claude セッション内で実行し、その後このプロジェクトで Claude を再起動してください。"
-  },
-  "update": {
-    "body": "インストール後に同梱マニフェストが変更されました (おそらく上流での名前変更)。<code>.mcp.json</code> を正規のエントリで書き直します — 外科的な変更で、プラグインが所有するキーのみが対象です。",
-    "button": "<code>.mcp.json</code> エントリを更新"
-  },
-  "conflict": {
-    "body": "<strong>{{name}}</strong> は Claude のプラグインマーケットプレイス経由でグローバルにも有効になっており、このプロジェクトスコープのインストールを覆い隠しています。このカードを有効にするには、下のグローバル版を無効にしてください — Claude からいつでも再有効化できます。",
-    "disableButton": "<code>{{key}}</code> を無効化"
-  },
-  "orphan": {
-    "badge": "孤立",
-    "removeButton": "孤立エントリを削除"
-  },
-  "installDialog": {
-    "title": "{{name}} をインストール",
-    "computingChanges": "変更内容を計算中…",
-    "filesHeading": "変更されるファイル",
-    "prerequisites": "前提条件",
-    "autoInstall": "自動インストール",
-    "progress": "進行状況",
-    "installingPrereq": "{{name}} をインストール中…",
-    "prereqStartFailed": "開始に失敗しました: {{message}}"
-  },
-  "uninstallDialog": {
-    "title": "{{name}} をアンインストールしますか？",
-    "body": "<code>.mcp.json</code> 内のプラグイン管理エントリを元に戻し、プラグインが作成したファイルを削除します。コード、履歴、他のプラグインには影響しません。"
+    "subtitle": "プロジェクトごとのプラグイン。どのインテグレーションを有効にするかは各プロジェクトが独立して決定します。"
   },
   "docs": {
     "title": "ドキュメント",
@@ -70,21 +22,6 @@
     "guideCount_other": "このバージョンに同梱のガイド {{count}} 件",
     "filterPlaceholder": "ガイドを絞り込む",
     "filterNoResults": "「{{query}}」に一致するガイドはありません。"
-  },
-  "jiraCard": {
-    "title": "Jira",
-    "category": "課題トラッキング",
-    "description": "このプロジェクトのスペックを Jira ボードで裏付け — ステータスを双方向同期し、rail 完了時にコメントを投稿します。",
-    "connectedDescription": "{{key}} と同期済み。スペックは Jira ボードと双方向でミラーされます。",
-    "connect": "接続",
-    "connected": "接続済み",
-    "manage": "管理",
-    "modalTitle": "Jira に接続",
-    "manageTitle": "Jira 接続",
-    "bullet1": "Jira ボードとステータスを双方向同期。",
-    "bullet2": "rail 完了時にコメントを投稿。",
-    "bullet3": "Jira のバックログがボードにスペックとして表示されます。",
-    "requires": "Jira Cloud または Data Center のアカウントが必要です。"
   },
   "plugins": {
     "page": {
@@ -208,16 +145,11 @@
       },
       "savings": {
         "title": "Headroom トークン節約",
-        "learningOn": "出力を測定済み",
-        "waitingForOutputSamples": "出力は未測定",
-        "baseline": "{{method}}ベースライン",
         "updatedLive": "ライブ更新",
         "baselineSamples_one": "{{count}} 件のベースラインサンプル",
         "baselineSamples_other": "{{count}} 件のベースラインサンプル",
         "tokens": "tokens",
-        "learning": "データなし",
         "off": "オフ",
-        "requestDetail": "{{method}} · {{count}} 件のリクエスト",
         "requestCount": "{{count}} 件のリクエスト",
         "detected": "検出済み",
         "totals": "合計",
@@ -226,20 +158,11 @@
         "processed": "処理済み",
         "saved": "節約",
         "noData": "データなし",
-        "inputSaved": "入力の節約",
-        "outputSaved": "出力の節約",
         "inputSavingsActive": "Headroom 経由でルーティング中",
         "statusInputOutput": "入力 + 出力",
         "statusInputOnly": "入力有効",
         "statusRouting": "ルーティング中",
         "statusInactive": "非アクティブ",
-        "methods": {
-          "estimated": "推定",
-          "measured": "測定",
-          "none": "なし"
-        },
-        "waitingForShapedResponses": "出力レスポンスは未測定",
-        "outputObserved": "{{value}} の出力を確認済み",
         "routeDisabled": "ルート無効"
       },
       "issues": {
@@ -310,7 +233,6 @@
       "installSerena": "Serena をインストール",
       "description": "このプロジェクトスコープのプラグインを設定するプロジェクトを選択してください。",
       "chooseProject": "プロジェクトを選択",
-      "requiresClaudeProvider": "Claude プロバイダーが必要",
       "selectProjectToContinue": "続行するプロジェクトを選択してください。",
       "requiresSupportedProvider": "Claude または Codex が必要です"
     },

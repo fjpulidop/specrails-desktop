@@ -41,7 +41,7 @@ export function projectProviders(p: Pick<DesktopProject, 'provider' | 'providers
   return p.providers && p.providers.length > 0 ? p.providers : [p.provider]
 }
 
-export interface AddProjectResult {
+interface AddProjectResult {
   project: DesktopProject
   has_specrails: boolean
 }

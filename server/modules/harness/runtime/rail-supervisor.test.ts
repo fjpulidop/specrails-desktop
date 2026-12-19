@@ -195,6 +195,25 @@ describe('the supervisor, running over the rails', () => {
     expect(codes(id)).toEqual(['started', 'waiting-quota', 'continued'])
   })
 
+  it('holds every rail of a project while one of its spending limits is used up, says why once, and goes on when it resets', async () => {
+    const started = rail('conv-1')
+    const waiting = rail('conv-2', 'alone', '2026-12-18T11:00:00.000Z')
+    let spent: string | null = null
+    const p = { ...ports(), limitSpent: () => spent }
+    await superviseRails(p)
+    spent = "Today's spend of $20.00 has reached the project's daily limit of $20.00."
+    conversations['conv-1'] = base({ turnsEnded: 1 })
+    content = 'c2'
+    await superviseRails(p); await superviseRails(p)
+    expect(codes(started)).toEqual(['started', 'waiting-limit'])
+    expect(railLog(env, started).last).toMatchObject({ code: 'waiting-limit', detail: spent })
+    expect(said('continue')).toBe(0)
+    spent = null
+    await superviseRails(p)
+    expect(codes(started)).toEqual(['started', 'waiting-limit', 'continued'])
+    expect(codes(waiting)[0]).toBe('started')
+  })
+
   it('stops when Specrails itself keeps failing, and forgets failures after a success', async () => {
     const id = rail('conv-1')
     const p = ports()

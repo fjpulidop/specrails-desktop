@@ -13,7 +13,7 @@
  * Example: `Telemetry: turn 12m | mission $41 | context 60% of 200k over half: delegate | sub-agents 2 live`
  */
 
-export interface TurnTelemetryInput {
+interface TurnTelemetryInput {
   /** When the running turn started (a message delivered into it); omit for a new turn. */
   turnStartedAt?: string | number | Date | null
   /** Now (injected for tests). */
@@ -36,15 +36,6 @@ export const CONTEXT_DELEGATE_PERCENT = 50
 
 function epoch(value: string | number | Date): number {
   return value instanceof Date ? value.getTime() : typeof value === 'number' ? value : Date.parse(value)
-}
-
-/** `45s`, `12m 4s`, `3h 2m`. */
-export function formatElapsed(ms: number): string {
-  const seconds = Math.max(0, Math.floor(ms / 1000))
-  if (seconds < 60) return `${seconds}s`
-  const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `${minutes}m ${seconds % 60}s`
-  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`
 }
 
 /** Whole minutes: `<1m`, `12m`, `3h 2m`. */

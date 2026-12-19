@@ -51,7 +51,6 @@
       "hint": "↑ Elternelement · ↓ Kindelement"
     },
     "toast": {
-      "captured": "Seitenauswahl aufgenommen",
       "captureFailed": "Aufnahme fehlgeschlagen"
     }
   },
@@ -75,26 +74,6 @@
     "reselect": "Neu auswählen",
     "createSpec": "Spec erstellen",
     "skipContinue": "Überspringen & weiter"
-  },
-  "domPanel": {
-    "header": "Aufgenommene Seite · {{title}}",
-    "badge": {
-      "elements_one": "{{count}} Element",
-      "elements_other": "{{count}} Elemente",
-      "tokens": "Tokens",
-      "requests": "{{count}} Req.",
-      "truncated": "gekürzt"
-    },
-    "removeLabel": "Aufgenommenen Seitenkontext entfernen",
-    "noMarkup": "(kein Markup aufgenommen)",
-    "appliedCss": "Angewendetes CSS",
-    "appliedCssTruncated": "Angewendetes CSS (gekürzt)",
-    "designTokens": "Design-Tokens",
-    "fonts": "Schriften:",
-    "copyJson": "Als JSON kopieren",
-    "copied": "Kopiert!",
-    "network_one": "Netzwerk · {{count}} Request",
-    "network_other": "Netzwerk · {{count}} Requests"
   },
   "session": {
     "connectionError": "Verbindungsfehler",

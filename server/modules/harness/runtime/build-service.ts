@@ -21,9 +21,9 @@ export interface BuildEnv extends SpecRecordsEnv {
   /** The project's own checks and the commands that prepare a fresh checkout. */
   projectChecks: () => { checks: CheckCommand[]; setup: CheckCommand[] }
 }
-export interface RunOptions { signal?: AbortSignal; onProgress?: (line: string) => void }
+export interface RunOptions { onProgress?: (line: string) => void }
 
-export interface SpecState {
+interface SpecState {
   record: SpecRecord
   summary: SpecSummary
   rules: SpecRules
@@ -86,7 +86,7 @@ async function runVerification(env: BuildEnv, id: number, record: SpecRecord, wo
   return outcome.result
 }
 
-export interface ProofOutcome { change: SpecChange; result?: VerificationResult }
+interface ProofOutcome { change: SpecChange; result?: VerificationResult }
 /**
  * Registers how a criterion is shown to be met. A proof that runs something is run
  * first, on the content as it is: one that does not pass is refused and nothing is

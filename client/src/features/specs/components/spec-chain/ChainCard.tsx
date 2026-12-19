@@ -22,7 +22,7 @@ import { ChainLaunchDialog } from './ChainLaunchDialog'
 const started = (member: ChainMember): boolean => member.state === 'building' || member.state === 'stopped' || member.state === 'delivered' || member.state === 'closed'
 const QUIET = 'inline-flex h-6 shrink-0 items-center gap-1 rounded-control px-1.5 text-label text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
 
-export interface ChainCardProps {
+interface ChainCardProps {
   projectId: string
   chain: SpecChain
   /** Opens a Spec that has no conversation to open (its own document). */

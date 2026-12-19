@@ -21,7 +21,7 @@ import {
 import type { TerminalSettings } from './terminal-settings'
 
 export const TERMINAL_SCROLLBACK_BYTES = 262_144
-export const TERMINAL_KILL_GRACE_MS = 2_000
+const TERMINAL_KILL_GRACE_MS = 2_000
 
 /**
  * Windows: node-pty ends a ConPTY session by enumerating the pseudo console's
@@ -42,9 +42,9 @@ export function killTerminalTree(
   return true
 }
 export const TERMINAL_MAX_PER_PROJECT = 10
-export const TERMINAL_NAME_MAX = 64
-export const TERMINAL_DEFAULT_COLS = 80
-export const TERMINAL_DEFAULT_ROWS = 24
+const TERMINAL_NAME_MAX = 64
+const TERMINAL_DEFAULT_COLS = 80
+const TERMINAL_DEFAULT_ROWS = 24
 const WS_OPEN = 1
 
 // ─── Spawn-helper permission fix ──────────────────────────────────────────────
@@ -166,7 +166,7 @@ export class RingBuffer {
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export interface TerminalSessionMeta {
+interface TerminalSessionMeta {
   id: string
   projectId: string
   name: string
@@ -242,7 +242,7 @@ interface SessionTombstone {
 /** A session that exits within this window of being created is treated as an
  *  "early exit" (probable failed spawn — e.g. no controlling tty under fd
  *  pressure) so the client can surface a clear failure instead of a blank pane. */
-export const TERMINAL_EARLY_EXIT_MS = 1_500
+const TERMINAL_EARLY_EXIT_MS = 1_500
 const TOMBSTONE_TTL_MS = 30_000
 
 // ─── Manager ──────────────────────────────────────────────────────────────────

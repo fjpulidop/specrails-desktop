@@ -61,7 +61,7 @@ export interface TapflowDeps {
   startTimeoutMs?: number
 }
 
-export type TapflowResult = { ok: true; status: TapflowStatus } | { ok: false; status: TapflowStatus; error: string }
+type TapflowResult = { ok: true; status: TapflowStatus } | { ok: false; status: TapflowStatus; error: string }
 
 export interface TapflowPlugin {
   status(): Promise<TapflowStatus>

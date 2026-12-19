@@ -18,7 +18,7 @@ export interface SettingRow {
  * Where caps, projection and what-if live is a panel, not a settings block, but
  * people look for it with `/budget`: it is offered as a row that opens the panel.
  */
-export interface ActionRow {
+interface ActionRow {
   kind: 'action'
   actionId: 'budget.open'
   label: string
@@ -30,10 +30,10 @@ export interface ActionRow {
 
 export type SettingsSearchRow = SettingRow | ActionRow
 
-export const SETTING_LABEL_KEY = (id: string) => `palette.settings.entries.${id}.label`
-export const SETTING_KEYWORDS_KEY = (id: string) => `palette.settings.entries.${id}.keywords`
-export const BUDGET_ACTION_LABEL_KEY = 'palette.actions.openBudget'
-export const BUDGET_ACTION_KEYWORDS_KEY = 'palette.actions.openBudgetKeywords'
+const SETTING_LABEL_KEY = (id: string) => `palette.settings.entries.${id}.label`
+const SETTING_KEYWORDS_KEY = (id: string) => `palette.settings.entries.${id}.keywords`
+const BUDGET_ACTION_LABEL_KEY = 'palette.actions.openBudget'
+const BUDGET_ACTION_KEYWORDS_KEY = 'palette.actions.openBudgetKeywords'
 
 /** Scores at or below this count as a strong match for the unscoped Settings group. */
 const STRONG_SCORE = 1.5
@@ -56,7 +56,7 @@ function scoreSetting(label: string, keywords: readonly string[], query: string)
   return null
 }
 
-export interface RankSettingsOptions {
+interface RankSettingsOptions {
   hasProject: boolean
   cap: number
   /** Unscoped use: only strong matches, and only for queries of 3+ characters. */

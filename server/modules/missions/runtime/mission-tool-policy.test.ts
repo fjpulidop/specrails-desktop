@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { getAdapter } from '../../../providers'
 import type { DriverDescriptor } from '../../agent-sessions'
-import { isReadOnlySessionBoundary, missionReadOnlyGap, missionSessionBoundary, missionSpawnPolicy } from './mission-tool-policy'
+import { missionReadOnlyGap, missionSessionBoundary, missionSpawnPolicy } from './mission-tool-policy'
 
 const driver = (id: string, toolFiltering: boolean): DriverDescriptor => ({
   id, displayName: id,
@@ -49,13 +49,11 @@ describe('missionSessionBoundary', () => {
   it('maps Claude to bypass permissions plus the read-only tool set', () => {
     const boundary = missionSessionBoundary(getAdapter('claude'), driver('claude', true))
     expect(boundary).toEqual({ permissions: 'bypass', tools: { mode: 'read-only' } })
-    expect(isReadOnlySessionBoundary(boundary)).toBe(true)
   })
 
   it('maps Codex to the read-only sandbox without a tool filter', () => {
     const boundary = missionSessionBoundary(getAdapter('codex'), driver('codex', false))
     expect(boundary).toEqual({ permissions: 'read-only' })
-    expect(isReadOnlySessionBoundary(boundary)).toBe(true)
   })
 
   it('never asks a driver without tool filtering for a tool restriction', () => {
@@ -66,7 +64,6 @@ describe('missionSessionBoundary', () => {
   it('keeps the legacy mapping for providers without a verified read-only session', () => {
     const boundary = missionSessionBoundary(getAdapter('gemini'), driver('gemini', false))
     expect(boundary).toEqual({ permissions: 'workspace-write' })
-    expect(isReadOnlySessionBoundary(boundary)).toBe(false)
   })
 
   it('restores the legacy session policy behind the kill switch', () => {

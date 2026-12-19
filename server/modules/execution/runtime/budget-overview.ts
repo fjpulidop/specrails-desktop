@@ -15,9 +15,9 @@ import {
   type CapPeriod, type MonthProjection,
 } from '../domain/spend-caps'
 
-export interface SpendSource { db: DbInstance; projectId: string }
+interface SpendSource { db: DbInstance; projectId: string }
 
-export interface ProviderSpend {
+interface ProviderSpend {
   provider: string
   usd: number
   /** The part of `usd` priced from the local rate card rather than reported by the provider. */
@@ -27,7 +27,7 @@ export interface ProviderSpend {
   turns: number
 }
 
-export interface PeriodSpend {
+interface PeriodSpend {
   startsAt: string
   resetsAt: string
   usd: number
@@ -35,7 +35,7 @@ export interface PeriodSpend {
   byProvider: ProviderSpend[]
 }
 
-export interface ProjectionView {
+interface ProjectionView {
   /** Always an estimate; never mixed with billed spend. */
   estimate: true
   trailingDays: number
@@ -51,7 +51,7 @@ export interface SpendOverview {
   projection: ProjectionView | null
 }
 
-export function toProjectionView(projection: MonthProjection | null): ProjectionView | null {
+function toProjectionView(projection: MonthProjection | null): ProjectionView | null {
   if (!projection) return null
   return {
     estimate: true,
@@ -102,7 +102,7 @@ function periodSpend(sources: readonly SpendSource[], period: CapPeriod, at: Dat
 }
 
 /** Month-end projection for a set of projects: the trailing burn of all of them combined. */
-export function projectSpend(sources: readonly SpendSource[], at: Date, monthToDateCents: number, appLedger?: AppLedgerSource): MonthProjection | null {
+function projectSpend(sources: readonly SpendSource[], at: Date, monthToDateCents: number, appLedger?: AppLedgerSource): MonthProjection | null {
   const since = new Date(at.getFullYear(), at.getMonth(), at.getDate() - TRAILING_DAYS).toISOString()
   const byDay = new Map<string, number>()
   const add = (points: ReturnType<typeof dailySpendPoints>): void => { for (const point of points) byDay.set(point.day, (byDay.get(point.day) ?? 0) + point.cents) }

@@ -108,14 +108,6 @@ describe('ticket intent over HTTP (intent-mode)', () => {
     expect((await request(app).patch(`/api/projects/proj-1/tickets/${id}`).send({ intent: [] })).status).toBe(400)
   })
 
-  it('from-draft stores the intent of the draft', async () => {
-    const app = createApp(ctx)
-    const created = await request(app).post('/api/projects/proj-1/tickets/from-draft').send({ title: 'A', description: '## Problem Statement\nP', intent: INTENT })
-    expect(created.status).toBe(201)
-    expect(created.body.ticket.intent).toEqual(NORMALIZED)
-    expect((await request(app).post('/api/projects/proj-1/tickets/from-draft').send({ title: 'B', intent: 'x' })).status).toBe(400)
-  })
-
   it('a stored ticket with an unusable intent reads without it', async () => {
     const app = createApp(ctx)
     const id = (await request(app).post('/api/projects/proj-1/tickets').send({ title: 'T', intent: INTENT })).body.ticket.id

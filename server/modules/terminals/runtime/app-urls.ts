@@ -9,7 +9,7 @@ const LIVE_STATUSES = new Set<BackgroundProcess['status']>(['starting', 'running
 const SCAN_LIMIT = 2000
 const MAX_MEMO_ENTRIES = 256
 
-export interface AppUrlDeps {
+interface AppUrlDeps {
   logs(process: BackgroundProcess): BackgroundProcessLogSnapshot | null
   lanAddresses(): string[]
   /** A process announced a new address (the port scan rescans on its next read). */
@@ -17,7 +17,7 @@ export interface AppUrlDeps {
 }
 
 /** This machine's private IPv4 addresses (Wi-Fi/Ethernet and VPNs such as Tailscale). */
-export function lanIPv4Addresses(): string[] {
+function lanIPv4Addresses(): string[] {
   const addresses: string[] = []
   for (const entries of Object.values(os.networkInterfaces())) {
     for (const entry of entries ?? []) {

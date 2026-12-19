@@ -8,12 +8,12 @@ Pulsa **Cmd+J** (**Ctrl+J** en Windows y Linux) o usa el botón del extremo dere
 
 ## Confirma el directorio
 
-Comprueba el proyecto, el repositorio y el directorio actual seleccionados antes de ejecutar un comando. En un proyecto con varios repositorios, rutas relativas parecidas pueden referirse a código distinto. Una pestaña del terminal no sigue automáticamente un worktree de entrega ni otro repositorio seleccionado en otro sitio.
+Comprueba el proyecto, el repositorio y el directorio actual seleccionados antes de ejecutar un comando. En un proyecto con varios repositorios, rutas relativas parecidas pueden referirse a código distinto. Una pestaña del terminal no sigue el checkout de una Spec: para ver lo que está construyendo un agente, haz `cd` a ese checkout.
 
 Usa los comandos de desarrollo y verificación documentados del proyecto. Mantén visibles los servicios de larga duración y detén el proceso que iniciaste cuando ya no lo necesites.
 
 ## Observa los servicios de los agentes
 
-Para un servidor iniciado con las herramientas en segundo plano de la misión, abre [Procesos](4-background-processes.md). Esa vista conserva logs acotados y la identidad del proceso incluso después de que desaparezca el indicador en vivo.
+Para un servidor que inició un agente, abre [Procesos](4-background-processes.md). Esa vista conserva logs acotados y la identidad del proceso incluso después de que desaparezca el indicador en vivo.
 
 La salida del terminal y los logs de los procesos pueden contener datos de la aplicación o secretos. Revísalos antes de copiarlos o adjuntarlos a otro servicio.

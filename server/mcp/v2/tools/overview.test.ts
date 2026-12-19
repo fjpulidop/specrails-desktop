@@ -1,170 +1,186 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-vi.mock('../../../auth', () => ({ loadOrGenerateToken: () => 'v2-wp2-overview-test-token' }))
+vi.mock('../../../auth', () => ({ loadOrGenerateToken: () => 'v2-overview-test-token' }))
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import type { InboxItem } from '../../../modules/inbox'
 import { createHarness, call, type Harness } from '../__fixtures__/harness'
 import { registerV2Surface } from '../index'
-import { buildToolSpecs } from '../../tools/catalog'
 import { approxTokens } from '../core/size-guard'
-import { matchesPointer } from '../core/untrusted'
-import { createLoopRun, finishLoopRun, pauseLoopRun } from '../../../modules/loops/runtime/loop-runs-store'
-import { createPrDelivery, transitionDecision } from '../../../modules/delivery/runtime/rail-pr-store'
+import { matchesPointer } from '../__fixtures__/untrusted-pointer'
 import { dismissInboxItem } from '../../../mobile/mobile-inbox'
-import type { DbInstance } from '../../../db'
-import { cardStatus } from './overview'
-import { manyProjects, startDesktop, type FakeDesktop } from './__fixtures__/wp2-desktop'
 
-// specrails_overview over the REAL live-board and inbox routes (fake desktop with
-// in-memory project databases): one call answers "what is going on".
+// specrails_overview through the real v2 surface; the app's routes are stubbed at
+// `fetch` with the shapes they answer (the inbox read model, `/spec-rails`,
+// `/spec-chains`, the cards grouped by status): one call answers "what is going on".
 
 const HOUR = 3_600_000
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString()
-const QUESTION = { id: 'q1', nodePath: 'developer', kind: 'question', value: { kind: 'question', prompt: 'Which database?', text: 'Which database?', asker: 'build', options: [{ id: 'pg', label: 'Postgres' }, { id: 'lite', label: 'SQLite' }], recommended: 'pg' } }
 
 let h: Harness
-let desktop: FakeDesktop
 let client: Client
-let alpha: DbInstance
-let beta: DbInstance
+let requests: Array<{ method: string; path: string; body: Record<string, any> | null }>
+type Route = (body: Record<string, any> | null, path: string) => { status?: number; body: unknown }
+let routes: Array<[RegExp, Route]>
+const route = (pattern: RegExp, fn: Route | unknown) => { routes.unshift([pattern, typeof fn === 'function' ? fn as Route : () => ({ body: fn })]) }
 
-function run(db: DbInstance, projectId: string, id: string, rail: number | null = null, startedAt = ago(HOUR)) {
-  createLoopRun(db, { id, projectId, loopId: 'loop-a', loopName: 'Implement', railIndex: rail, ticketIds: [7], iterationLimit: 3, startedAt, provider: 'claude' })
-}
-function asking(db: DbInstance, projectId: string, id: string) {
-  run(db, projectId, id)
-  pauseLoopRun(db, id)
-  db.prepare('UPDATE loop_runs SET runtime_status_json=? WHERE id=?').run(JSON.stringify({ pendingInterrupts: [QUESTION] }), id)
-}
-function review(db: DbInstance, id: string, rail: number) {
-  createPrDelivery(db, { id, railIndex: rail, loopId: 'loop-a', railKey: `${rail}-loop-a`, ticketIds: [rail + 1], baseBranch: 'main', loopName: 'Implement', originSurface: 'agent', originConversationId: null })
-  expect(transitionDecision(db, id, 'building', 'on_review')).toBe(true)
-}
+const stoppedItem = (over: Partial<InboxItem> = {}): InboxItem => ({
+  id: 'p1:stopped:7', projectId: 'p1', projectName: 'Shop API', kind: 'stopped', title: 'Export orders', detail: 'No progress for three turns.', at: ago(HOUR), version: 'stopped:noProgress:x',
+  action: 'open-spec', subjectId: '7', conversationId: 'c-7', specId: 7, stop: { rule: 'noProgress', reason: 'No progress for three turns.' }, ...over,
+})
+const limitItem = (over: Partial<InboxItem> = {}): InboxItem => ({
+  id: 'p2:limit:project-day', projectId: 'p2', projectName: 'Blog', kind: 'limit', title: 'Daily limit of the project reached', detail: '1 Spec on rails waits for it.', at: ago(2 * HOUR), version: 'limit:day',
+  action: 'raise-limit', subjectId: 'project-day', conversationId: null, limit: { scope: 'project', period: 'day', limitUsd: 20, spentUsd: 21, resetsAt: ago(-3 * HOUR) }, ...over,
+})
+const rails = { rails: [
+  { id: 4, title: 'Add login', standing: 'working', criteria: { proven: 1, total: 3 }, workedMs: 12 * 60_000, spentUsd: 0.4, limit: { minutes: 60, spendUsd: 5 }, conversationId: 'c-4' },
+  { id: 5, title: 'Import', standing: 'delivered', criteria: { proven: 2, total: 2 }, prUrl: 'https://example.test/pr/5' },
+  { id: 6, title: 'Search', standing: 'stopped', criteria: { proven: 0, total: 2 }, stop: { rule: 'budget', reason: 'Out of time.' } },
+], capacity: 2 }
+
 function seed() {
-  asking(alpha, 'p1', 'r-ask')
-  review(alpha, 'd-review', 0)
-  run(beta, 'p2', 'r-live', 1)
-  run(beta, 'p2', 'r-done', 2, ago(2 * HOUR))
-  finishLoopRun(beta, 'r-done', { outcome: 'success', finishedAt: ago(60_000) })
-  run(beta, 'p2', 'r-fail', 3)
-  finishLoopRun(beta, 'r-fail', { outcome: 'failed', finishedAt: ago(120_000) })
+  route(/^\/inbox$/, { items: [stoppedItem(), limitItem()], projects: [], generatedAt: '' })
+  route(/^\/projects\/p1\/spec-rails$/, rails)
+  route(/^\/agent\/active-turns$/, { turns: [{ conversationId: 'c-1', startedAt: ago(1000) }] })
+  route(/^\/budget$/, { costToday: 1.5 })
+  route(/^\/provider-quota$/, { providers: [
+    { providerId: 'claude', level: 'warning', usedPercent: 82.4, windowId: '5h', rejectedUntil: null, rejectedIndefinitely: false, windows: [], observedAt: null },
+    { providerId: 'codex', level: 'ok', usedPercent: 10, windowId: null, rejectedUntil: null, rejectedIndefinitely: false, windows: [], observedAt: null },
+  ] })
 }
 
 async function boot(projects?: Array<{ id: string; slug: string; name: string; path: string }>) {
   h = createHarness({ projects: projects ?? [{ id: 'p1', slug: 'shop-api', name: 'Shop API', path: '/tmp/v2-shop-api' }, { id: 'p2', slug: 'blog', name: 'Blog', path: '/tmp/v2-blog' }] })
-  desktop = await startDesktop(h)
-  alpha = desktop.dbs.get('p1')!
-  beta = desktop.dbs.get('p2')!
-  registerV2Surface(h.server, h.ctx, buildToolSpecs(), { inApp: false })
+  registerV2Surface(h.server, h.ctx, { inApp: false })
   client = await h.connect()
 }
-beforeEach(async () => { await boot() })
-afterEach(async () => { await client.close(); await desktop.close() })
+
+beforeEach(async () => {
+  requests = []
+  routes = []
+  // Empty answers by default: a project with nothing in it.
+  route(/^\/inbox$/, { items: [], projects: [], generatedAt: '' })
+  route(/^\/provider-quota$/, { providers: [] })
+  route(/^\/agent\/active-turns$/, { turns: [] })
+  route(/^\/budget$/, { costToday: 0 })
+  route(/^\/projects\/[^/]+\/spec-rails$/, { rails: [], capacity: 2 })
+  route(/^\/projects\/[^/]+\/spec-chains$/, { chains: [] })
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    const path = String(url).replace(/^http:\/\/127\.0\.0\.1:\d+\/api/, '')
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : null
+    requests.push({ method: init?.method ?? 'GET', path, body })
+    const hit = routes.find(([pattern]) => pattern.test(path))
+    const answer = hit ? hit[1](body, path) : { status: 404, body: { error: 'Not Found' } }
+    const status = answer.status ?? 200
+    return { ok: status < 400, status, text: async () => typeof answer.body === 'string' ? answer.body : JSON.stringify(answer.body) }
+  }))
+  await boot()
+})
+afterEach(async () => { await client.close(); vi.unstubAllGlobals() })
 
 const overview = (args: Record<string, unknown>) => call(client, 'specrails_overview', args)
 
 describe('specrails_overview(app)', () => {
-  it('answers mood, counts, what needs the person with offers, running and delivered work, spend, quota and next calls', async () => {
+  it('answers mood, counts, what needs the person with offers, what is built and delivered, spend, quota and next calls', async () => {
     seed()
-    desktop.quota = [{ providerId: 'claude', level: 'warning', usedPercent: 82.4, windowId: '5h', rejectedUntil: null, rejectedIndefinitely: false, windows: [], observedAt: null }, { providerId: 'codex', level: 'ok', usedPercent: 10, windowId: null, rejectedUntil: null, rejectedIndefinitely: false, windows: [], observedAt: null }]
-    desktop.turns = [{ conversationId: 'c-1', startedAt: ago(1000) }]
     const { envelope, text, isError } = await overview({ action: 'app' })
     expect(isError).toBe(false)
     const data = envelope.data
     expect(data.mood).toBe('needs_you')
-    expect(data.counts).toMatchObject({ needsYou: 3, failing: 1, projects: 2, missionsRunning: 1 })
-    expect(data.counts.running).toBeGreaterThanOrEqual(1)
-    expect(data.needsYou.map((item: { kind: string }) => item.kind)).toEqual(['question', 'review', 'failed'])
-    expect(data.needsYou[0]).toMatchObject({ ref: 'inbox:p1:question:r-ask' })
-    expect(data.needsYou[0].choices[0]).toMatchObject({ id: 'answer.pg', recommended: true })
-    expect(data.running).toContainEqual(expect.objectContaining({ ref: 'run:blog/r-live', status: 'running', provider: 'claude' }))
-    expect(data.delivered).toContainEqual(expect.objectContaining({ ref: 'run:blog/r-done', status: 'succeeded' }))
-    expect(data.spend).toEqual({ todayUsd: 0 })
+    expect(data.counts).toEqual({ needsYou: 2, building: 1, delivered: 1, projects: 2, missionsRunning: 1 })
+    expect(data.needsYou.map((item: { kind: string }) => item.kind).sort()).toEqual(['limit', 'stopped'])
+    const stopped = data.needsYou.find((item: { kind: string }) => item.kind === 'stopped')
+    expect(stopped).toMatchObject({ ref: 'inbox:p1:stopped:7', project: 'shop-api', rule: 'noProgress', subject: 'spec:shop-api/7' })
+    expect(stopped.choices.map((choice: { id: string }) => choice.id)).toContain('build.alone')
+    expect(data.building).toEqual([{ ref: 'spec:shop-api/4', title: 'Add login', standing: 'working', status: 'running', proven: '1/3' }])
+    expect(data.delivered).toEqual([expect.objectContaining({ ref: 'spec:shop-api/5', standing: 'delivered', status: 'delivered' })])
+    expect(data.spend).toEqual({ todayUsd: 1.5, limitsReached: [expect.objectContaining({ item: 'inbox:p2:limit:project-day', scope: 'project', project: 'blog', period: 'day', limitUsd: 20, spentUsd: 21 })] })
     expect(data.quota).toEqual([{ provider: 'claude', level: 'warning', usedPercent: 82 }])
     expect(data.missions).toEqual(['mission:c-1'])
-    expect(data.next[0]).toMatchObject({ call: { tool: 'specrails_inbox', args: { action: 'act', ref: 'inbox:p1:question:r-ask', offerId: 'answer.pg' } } })
-    expect(envelope.summary).toMatch(/waiting for you.*1 failed or blocked.*Most urgent: “Implement · #7” in Shop API\.$/)
+    expect(data.next[0].call).toMatchObject({ tool: 'specrails_inbox', args: { action: 'act' } })
+    expect(envelope.summary).toMatch(/^1 being built, 2 waiting for you, 1 delivered; 1\.50 USD spent today\. Most urgent: “.+” in .+\.$/)
     expect(envelope.untrusted.some((pattern: string) => matchesPointer(pattern, '/data/needsYou/0/title'))).toBe(true)
-    expect(envelope.untrusted.some((pattern: string) => matchesPointer(pattern, '/data/running/0/title'))).toBe(true)
+    expect(envelope.untrusted.some((pattern: string) => matchesPointer(pattern, '/data/building/0/title'))).toBe(true)
     expect(approxTokens(text)).toBeLessThanOrEqual(1500)
   })
 
-  it('its next call runs as is (inbox act on the recommended offer)', async () => {
+  it('its next call is an offer of the item it names', async () => {
     seed()
-    desktop.on('POST', '/projects/p1/jobs/r-ask/messages', { ok: true })
     const { envelope } = await overview({ action: 'app' })
-    const next = await call(client, envelope.data.next[0].call.tool, envelope.data.next[0].call.args)
-    expect(next.envelope.ok).toBe(true)
-    expect(desktop.calls.find((c) => c.method === 'POST')?.body).toEqual({ text: 'Postgres', interruptId: 'q1', optionId: 'pg' })
+    const next = envelope.data.next[0].call.args
+    const item = envelope.data.needsYou.find((candidate: { ref: string }) => candidate.ref === next.ref)
+    expect(item).toBeDefined()
+    expect(item.choices.map((choice: { id: string }) => choice.id)).toContain(next.offerId)
   })
 
   it('is idle when nothing happens, and points at the projects', async () => {
     const { envelope } = await overview({ action: 'app', lang: 'en' })
-    expect(envelope.data).toMatchObject({ mood: 'idle', needsYou: [], running: [], next: [{ call: { tool: 'specrails_projects', args: { action: 'list' } } }] })
+    expect(envelope.data).toMatchObject({ mood: 'idle', needsYou: [], building: [], delivered: [], next: [{ call: { tool: 'specrails_projects', args: { action: 'list' } } }] })
     expect(envelope.summary).toBe('All quiet: nothing running and nothing waiting for you; 0.00 USD spent today.')
+  })
+
+  it('points at waiting for what is being built when nothing waits for the person', async () => {
+    route(/^\/projects\/p1\/spec-rails$/, rails)
+    const { envelope } = await overview({ action: 'app' })
+    expect(envelope.data.mood).toBe('working')
+    expect(envelope.data.next).toEqual([expect.objectContaining({ call: { tool: 'specrails_wait', args: { action: 'until', refs: ['spec:shop-api/4'], for: 'settled' } } })])
   })
 
   it('leaves out what the person snoozed or marked done server-side', async () => {
     seed()
-    expect((await call(client, 'specrails_inbox', { action: 'done', ref: 'inbox:p1:question:r-ask' })).envelope.ok).toBe(true)
-    dismissInboxItem(h.db, { itemId: 'p1:review:d-review', version: 'an-older-version' })
+    expect((await call(client, 'specrails_inbox', { action: 'done', ref: 'inbox:p1:stopped:7' })).envelope.ok).toBe(true)
+    dismissInboxItem(h.db, { itemId: 'p2:limit:project-day', version: 'an-older-version' })
     const { envelope } = await overview({ action: 'app' })
-    expect(envelope.data.needsYou.map((item: { ref: string }) => item.ref)).toEqual(['inbox:p1:review:d-review', 'inbox:p2:failed:r-fail'])
+    expect(envelope.data.needsYou.map((item: { ref: string }) => item.ref)).toEqual(['inbox:p2:limit:project-day'])
   })
 
   it('says which source was unavailable instead of failing', async () => {
     seed()
-    desktop.on('GET', '/provider-quota', (_req: unknown, res: { status(code: number): { json(body: unknown): void } }) => { res.status(500).json({ error: 'boom' }) })
-    desktop.on('GET', '/agent/active-turns', (_req: unknown, res: { status(code: number): { json(body: unknown): void } }) => { res.status(404).json({ error: 'Not Found' }) })
+    route(/^\/provider-quota$/, () => ({ status: 500, body: { error: 'boom' } }))
+    route(/^\/agent\/active-turns$/, () => ({ status: 404, body: { error: 'Not Found' } }))
+    route(/^\/projects\/p2\/spec-rails$/, () => ({ status: 500, body: { error: 'boom' } }))
     const { envelope } = await overview({ action: 'app' })
     expect(envelope.ok).toBe(true)
-    expect(envelope.warnings).toEqual(['partial: provider-quota unavailable (HTTP 500)'])
+    expect(envelope.warnings).toEqual(['partial: provider-quota unavailable (HTTP 500)', 'partial: rails of blog unavailable (HTTP 500)'])
   })
 
-  it('detail lists more and adds mission lanes', async () => {
+  it('detail adds time and spend against each limit', async () => {
     seed()
-    const { envelope, text } = await overview({ action: 'app', view: 'detail', fields: ['lanes'] })
-    expect(envelope.data.lanes.length).toBeGreaterThan(0)
-    expect(envelope.data.running[0]).toHaveProperty('specs')
+    const { envelope, text } = await overview({ action: 'app', view: 'detail' })
+    expect(envelope.data.building[0]).toMatchObject({ workedMin: 12, spentUsd: 0.4, limit: { minutes: 60, spendUsd: 5 }, mission: 'mission:c-4' })
+    expect(envelope.data.delivered[0]).toMatchObject({ prUrl: 'https://example.test/pr/5' })
     expect(approxTokens(text)).toBeLessThanOrEqual(6000)
     expect((await overview({ action: 'app', view: 'detail', fields: ['bogus'] })).isError).toBe(true)
   })
-})
 
-describe('specrails_overview(live)', () => {
-  it('shows the three columns, optionally for one project; detail adds lanes', async () => {
-    seed()
-    const all = await overview({ action: 'live' })
-    expect(all.envelope.data.counts).toMatchObject({ needs: 3 })
-    expect(all.envelope.data.done.map((card: { ref: string }) => card.ref)).toContain('run:blog/r-done')
-    expect(all.envelope.data.needs.find((card: { item?: string }) => card.item === 'inbox:p1:review:d-review').ref).toBe('delivery:shop-api/d-review')
-    const blog = await overview({ action: 'live', project: 'blog' })
-    expect(blog.envelope.data.needs.every((card: { ref: string }) => /:blog\//.test(card.ref) || card.ref.startsWith('inbox:p2:'))).toBe(true)
-    expect(blog.envelope.refs).toEqual({ project: 'project:blog' })
-    expect(blog.envelope.summary).toMatch(/\(blog\)\.$/)
-    const detail = await overview({ action: 'live', view: 'detail' })
-    expect(detail.envelope.data.lanes.length).toBeGreaterThan(0)
+  it('has no live board any more', async () => {
+    expect((await overview({ action: 'live' })).isError).toBe(true)
   })
 })
 
 describe('specrails_overview(project)', () => {
   beforeEach(() => {
-    desktop.on('GET', /^\/projects\/p1\/tickets\?groupBy=status/, { groups: [{ status: 'todo', count: 3, tickets: [{ id: 4, title: 'Add login', priority: 'high' }] }, { status: 'in_progress', count: 1, tickets: [] }], total: 4, matched: 4 })
-    desktop.on('GET', '/projects/p1/rails', { rails: [{ railIndex: 0, name: 'UI', availability: 'busy', ticketIds: [4] }, { railIndex: 1, name: null, availability: 'free', ticketIds: [] }], activeJobs: {}, activeLoopRuns: { 0: { loopRunId: 'r-live', loopName: 'Implement', startedAt: '2026-11-21T10:00:00.000Z' } }, prDeliveries: { 1: { id: 'd1', decision: 'on_review' } } })
-    desktop.on('GET', '/projects/p1/queue', { jobs: [{ id: 'j1', status: 'queued' }, { id: 'j2', status: 'running' }], paused: true, activeJobId: 'j2' })
-    desktop.on('GET', '/projects/p1/blueprint', { blueprint: { product: { name: 'Shop' }, milestones: [{ title: 'M1', status: 'done' }, { title: 'M2' }] } })
+    route(/^\/projects\/p1\/tickets\?groupBy=status/, { groups: [{ status: 'todo', count: 3, tickets: [{ id: 4, title: 'Add login', priority: 'high' }] }, { status: 'in_progress', count: 1, tickets: [] }], total: 4, matched: 4 })
+    route(/^\/projects\/p1\/spec-rails$/, rails)
+    route(/^\/projects\/p1\/spec-chains$/, { chains: [
+      { id: 'K1', name: 'Checkout', standing: 'held', heldReason: 'The checks of #4 failed.', done: 1, total: 3, current: 4, members: [{ id: 3, title: 'Cart', state: 'delivered' }, { id: 4, title: 'Add login', state: 'building' }, { id: 8, title: 'Pay', state: 'saved' }] },
+      { id: 'K2', name: 'Old', standing: 'done', done: 2, total: 2, members: [] },
+    ] })
   })
 
-  it('answers columns, rails with run and delivery refs, and the queue', async () => {
+  it('answers cards by status, its rails and its chains', async () => {
     const { envelope } = await overview({ action: 'project', project: 'shop' })
     expect(envelope.data).toMatchObject({
       project: 'project:shop-api',
       specs: { total: 4, columns: { todo: 3, in_progress: 1 } },
       rails: [
-        { ref: 'rail:shop-api/0', label: 'UI', specs: ['spec:shop-api/4'], running: { ref: 'run:shop-api/r-live', kind: 'loop' } },
-        { ref: 'rail:shop-api/1', label: 'Rail 2', availability: 'free', delivery: { ref: 'delivery:shop-api/d1', status: 'ready_for_review' } },
+        { ref: 'spec:shop-api/4', standing: 'working', status: 'running', proven: '1/3' },
+        { ref: 'spec:shop-api/5', standing: 'delivered', status: 'delivered' },
+        { ref: 'spec:shop-api/6', standing: 'stopped', status: 'needs_you', stopped: { rule: 'budget', reason: 'Out of time.' } },
       ],
-      queue: { queued: 1, paused: true, active: 'run:shop-api/j2' },
+      capacity: 2,
+      chains: [{ ref: 'chain:shop-api/K1', name: 'Checkout', standing: 'held', status: 'needs_you', progress: '1/3', current: 'spec:shop-api/4', heldReason: 'The checks of #4 failed.' }],
     })
-    expect(envelope.summary).toBe('Shop API: 4 specs (todo 3, in progress 1); 2 rails, 2 running, 1 awaiting review; 1 queued (queue paused).')
+    expect(envelope.untrusted).toEqual(expect.arrayContaining(['/data/rails/*/title', '/data/chains/*/name', '/data/chains/*/heldReason']))
+    expect(envelope.summary).toBe('Shop API: 4 specs (todo 3, in progress 1); 3 on rails, 1 at work, 1 stopped; 1 chains.')
   })
 
   it('words the spec columns of the summary in the call\'s language', async () => {
@@ -173,11 +189,20 @@ describe('specrails_overview(project)', () => {
     expect(envelope.summary).not.toMatch(/todo|in progress/)
   })
 
-  it('detail adds the newest specs per column and the blueprint', async () => {
-    const { envelope } = await overview({ action: 'project', project: 'p1', view: 'detail' })
+  it('detail adds the newest specs per column and each chain\'s Specs', async () => {
+    const { envelope } = await overview({ action: 'project', project: 'p1', view: 'detail', fields: ['columns'] })
     expect(envelope.data.top).toEqual({ todo: [{ ref: 'spec:shop-api/4', title: 'Add login', priority: 'high' }] })
-    expect(envelope.data.blueprint).toEqual({ product: 'Shop', milestones: [{ title: 'M1', status: 'done' }, { title: 'M2' }], total: 2 })
-    expect(envelope.untrusted).toContain('/data/blueprint')
+    expect(envelope.data.chains[0].specs).toEqual([
+      { ref: 'spec:shop-api/3', title: 'Cart', state: 'delivered' }, { ref: 'spec:shop-api/4', title: 'Add login', state: 'building' }, { ref: 'spec:shop-api/8', title: 'Pay', state: 'saved' },
+    ])
+  })
+
+  it('marks itself partial when a source fails', async () => {
+    route(/^\/projects\/p1\/spec-chains$/, () => ({ status: 500, body: { error: 'boom' } }))
+    const { envelope } = await overview({ action: 'project', project: 'shop' })
+    expect(envelope.ok).toBe(true)
+    expect(envelope.data.chains).toEqual([])
+    expect(envelope.warnings).toEqual([expect.stringMatching(/^partial: chains unavailable/)])
   })
 
   it('uses the session default project, and asks when there is none', async () => {
@@ -188,47 +213,32 @@ describe('specrails_overview(project)', () => {
 })
 
 describe('specrails_overview(context)', () => {
-  it('summarizes the briefing; detail returns every section', async () => {
-    desktop.on('GET', /^\/projects\/p1\/tickets\?limit=/, { tickets: [{ id: 4, title: 'Add login', status: 'todo' }], total: 1, statusCounts: { todo: 1 }, nextCursor: null })
-    desktop.on('GET', '/projects/p1/rails', { rails: [{ railIndex: 0, name: 'UI' }], activeJobs: {}, activeLoopRuns: {}, prDeliveries: {} })
-    desktop.on('GET', /^\/projects\/p1\/jobs\?limit=/, { jobs: [{ id: 'j1', command: '/sr:implement #4', status: 'completed' }], total: 1 })
-    desktop.on('GET', '/projects/p1/git', { git: true, branch: 'main', dirty: true, worktrees: [] })
-    desktop.on('GET', '/projects/p1/blueprint', { blueprint: { product: 'Shop', milestones: [] } })
+  it('summarizes the briefing: cards, rails, chains and git', async () => {
+    route(/^\/projects\/p1\/tickets\?limit=/, { tickets: [{ id: 4, title: 'Add login', status: 'todo' }], total: 1, statusCounts: { todo: 1 }, nextCursor: null })
+    route(/^\/projects\/p1\/tickets\?groupBy=status/, { groups: [], total: 1 })
+    route(/^\/projects\/p1\/spec-rails$/, { rails: [rails.rails[0]], capacity: 2 })
+    route(/^\/projects\/p1\/git$/, { git: true, branch: 'main', dirty: true, worktrees: [] })
     const { envelope } = await overview({ action: 'context', project: 'shop-api' })
     expect(envelope.data).toMatchObject({
-      backlog: { total: 1, recent: [{ ref: 'spec:shop-api/4', title: 'Add login', status: 'todo' }] },
-      rails: { total: 1 }, runs: { recent: [{ ref: 'run:shop-api/j1', status: 'succeeded' }] }, git: { branch: 'main', dirty: true },
+      project: 'project:shop-api',
+      backlog: { total: 1, statusCounts: { todo: 1 }, recent: [{ ref: 'spec:shop-api/4', title: 'Add login', status: 'todo' }] },
+      rails: [{ ref: 'spec:shop-api/4', standing: 'working' }], chains: [], git: { branch: 'main', dirty: true, worktrees: 0 },
     })
-    expect(envelope.summary).toBe('Shop API briefing: 1 specs, 1 rails, branch main (uncommitted changes).')
-    const detail = await overview({ action: 'context', project: 'shop-api', view: 'detail' })
-    expect(Object.keys(detail.envelope.data.sections).sort()).toEqual(['backlog', 'blueprint', 'git', 'overview', 'runs'])
-    expect(detail.envelope.untrusted).toContain('/data/sections')
-  })
-})
-
-describe('card status mapping', () => {
-  it('maps every card source through the status map', () => {
-    expect(cardStatus({ source: 'job', status: 'running' })).toBe('running')
-    expect(cardStatus({ source: 'loop-run', status: 'completed', outcome: 'failed', restartReason: null })).toBe('failed')
-    expect(cardStatus({ source: 'loop-run', status: 'paused', outcome: null, restartReason: null })).toBe('paused')
-    expect(cardStatus({ source: 'delivery', decision: 'building', statusCode: null, queued: { waitingFor: 'run_slots', position: 1 } })).toBe('queued')
-    expect(cardStatus({ source: 'delivery', decision: 'merged', statusCode: null })).toBe('integrated')
-    expect(cardStatus({ source: 'intent', state: 'needs-review' })).toBe('ready_for_review')
-    expect(cardStatus({ source: 'attention' })).toBe('needs_you')
+    expect(envelope.data.unavailable).toBeUndefined()
+    expect(envelope.summary).toBe('Shop API briefing: 1 specs, 1 on rails, branch main (uncommitted changes).')
+    route(/^\/projects\/p1\/git$/, () => ({ status: 500, body: { error: 'boom' } }))
+    expect((await overview({ action: 'context', project: 'shop-api' })).envelope.data.unavailable).toEqual(['git'])
   })
 })
 
 describe('specrails_overview at 100 projects', () => {
-  it('answers app and live within the latency and size budgets', async () => {
-    await client.close(); await desktop.close()
-    await boot(manyProjects(100))
-    for (const [id, db] of desktop.dbs) {
-      asking(db, id, `${id}-ask`)
-      review(db, `${id}-d`, 0)
-      run(db, id, `${id}-live`, 1)
-      run(db, id, `${id}-done`, 2, ago(2 * HOUR))
-      finishLoopRun(db, `${id}-done`, { outcome: 'success', finishedAt: ago(60_000) })
-    }
+  it('answers app within the latency and size budgets', async () => {
+    await client.close()
+    await boot(Array.from({ length: 100 }, (_, i) => ({ id: `p${i + 1}`, slug: `proj-${i + 1}`, name: `Project ${i + 1}`, path: `/tmp/v2-proj-${i + 1}` })))
+    route(/^\/inbox$/, { items: Array.from({ length: 200 }, (_, i) => i % 2
+      ? stoppedItem({ id: `p${(i % 100) + 1}:stopped:${i}`, projectId: `p${(i % 100) + 1}`, projectName: `Project ${(i % 100) + 1}`, subjectId: String(i), specId: i, title: `A fairly long title of the Spec number ${i} that stopped` })
+      : limitItem({ id: `p${(i % 100) + 1}:limit:l${i}`, projectId: `p${(i % 100) + 1}`, projectName: `Project ${(i % 100) + 1}` })), projects: [], generatedAt: '' })
+    route(/^\/projects\/[^/]+\/spec-rails$/, rails)
     await overview({ action: 'app' })
     const timings: number[] = []
     let last = { text: '', envelope: {} as Record<string, any> }
@@ -239,13 +249,10 @@ describe('specrails_overview at 100 projects', () => {
     }
     const p95 = [...timings].sort((a, b) => a - b)[timings.length - 1]
     expect(last.envelope.data.counts).toMatchObject({ needsYou: 200, projects: 100 })
+    // The glance reads the rails of the most recently used projects only.
+    expect(last.envelope.data.counts.building).toBe(12)
     expect(approxTokens(last.text)).toBeLessThanOrEqual(1500)
-    const live = await overview({ action: 'live' })
-    expect(approxTokens(live.text)).toBeLessThanOrEqual(1500)
-    console.info(`[wp2 perf] overview(app) 100 projects / 500 runs: max ${p95.toFixed(0)} ms over 5, ~${approxTokens(last.text)} tokens; live ~${approxTokens(live.text)} tokens`)
     expect(p95).toBeLessThan(1500)
-  // Fixture setup (100 migrated in-memory project DBs) takes ~10s alone; the latency budget is asserted
-  // on the measured calls only, so give setup headroom under full-suite load.
   }, 60_000)
 })
 

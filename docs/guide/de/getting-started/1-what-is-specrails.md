@@ -1,27 +1,21 @@
 # Was ist Specrails
 
-Specrails ist eine App, die aus einer Softwareidee eine präzise Spec, eine Umsetzung und eine Lieferung macht, die du prüfen kannst. Du beginnst in Mission, wo du im Gespräch mit einem Agenten arbeitest. Das Board zeigt dasselbe Projekt als Specs und Rails. Siehe [Mission und Board](5-the-dashboard-tour.md).
+Specrails macht aus dem, was du willst, eine Änderung, die du prüfen kannst. Du sprichst in einer **Mission** mit einem Agenten, bis klar ist, was du willst, speicherst es als **Spec**, und ein Agent baut sie in seiner eigenen Kopie deines Codes, bis sie als Pull Request geliefert ist.
 
-## Dein erster Weg
+## Der Weg einer Änderung
 
-1. Installiere die App und melde dich bei einem KI-Anbieter an.
-2. Probiere das [Beispielprojekt](3-try-the-sample-project.md) aus, [füge dein eigenes Projekt hinzu](4-adding-your-first-project.md) oder [erstelle aus einer Idee ein neues Produkt](8-create-a-new-product.md).
-3. Öffne eine Mission und beschreibe das Problem. Der Agent klärt mit dir einen [Intent](../missions/6-intent-mode.md), bevor er eine Spec schreibt.
-4. Erkunde die Änderung mit dem Agenten oder übergib die Spec an eine Rail und sieh dir ihre Nachweise an.
-5. Prüfe jedes betroffene Repository, bevor du seine Lieferung annimmst.
+1. **Reden.** Öffne eine Mission und sag, was du willst. Der Agent liest dein Projekt und fragt, was er wissen muss. Siehe [deine erste Mission](../missions/1-first-mission.md).
+2. **Festlegen.** Der Agent schreibt es als **Intent** auf: das Problem, das Ergebnis und die Akzeptanzkriterien. Du nimmst jedes Kriterium an und speicherst es als **Spec**. Siehe [vom Intent zur Spec](../missions/2-from-intent-to-spec.md).
+3. **Bauen.** Ein Agent baut die Spec auf ihrem eigenen Branch, in ihrer eigenen Arbeitskopie: **live**, mit dir im Gespräch, oder **allein, auf einem Rail**, innerhalb der Regeln, die du festlegst. Siehe [live oder allein](../building/1-live-or-alone.md).
+4. **Liefern.** Der Agent belegt jedes Kriterium, Specrails führt die Checks des Projekts aus, ein anderer Agent prüft die Änderung, und die Arbeit wird als Pull-Request-Entwurf geliefert. Siehe [Verifizierung, Review und Lieferung](../building/3-verification-review-and-delivery.md).
+5. **Entscheiden.** Du mergst den Pull Request oder schließt oder verwirfst die Spec. Was auf dich wartet, steht im [Posteingang](7-the-inbox.md).
 
-Eine Mission kann erkunden, Dateien ansehen, den Browser bedienen und Prozesse überwachen, nicht nur umsetzen. Eine Spec hält fest, was sich ändern muss; ein Loop legt fest, wie die Arbeit abläuft. Das sind zwei getrennte Entscheidungen.
+Der Agent arbeitet in seiner eigenen Arbeitskopie, nie in deinem Projektordner, und nichts erreicht deinen Hauptbranch, solange du es nicht mergst.
 
 ## Was wo läuft
 
-Specrails ist eine einzige App. Desktop bringt seine Engine mit, **Specrails Core**: Wenn du ein Projekt hinzufügst, bereitet Desktop mit Core die Workflow-Dateien vor, die dein Anbieter braucht. Der eingebaute Implement-Loop nutzt Core, um die Änderung zu planen, zu entwickeln, zu verifizieren und zu prüfen, und gibt das Ergebnis dann an Desktop zurück. Desktop kümmert sich um alles drumherum: Missionen, das Board, Worktrees, Commits, Pull Requests und den Verlauf.
+Specrails ist eine einzige App. Sie arbeitet über eine Coding-CLI, die du installierst und bei der du dich anmeldest (Claude Code, Codex, Gemini oder Kimi), oder über eine lokale Engine, die du verbindest. Ihre Engine, **Specrails Core**, ist eingebaut: Du installierst sie nie und fügst sie nie zu deinen Repositorys hinzu. **Einstellungen ▸ Updates ▸ Specrails Core** zeigt die verwendete Version. Siehe [Updates](../settings/5-updates.md).
 
-Desktop und Core arbeiten über eine Coding-CLI, die du installierst und bei der du dich anmeldest (zum Beispiel Claude Code oder Codex CLI), oder über eine lokale OpenAI-kompatible Engine, die du verbindest. Ein lokaler Projektverlauf heißt nicht, dass Modellaufrufe auf deinem Rechner bleiben: Aufrufe an Anbieter und eingerichtete Integrationen können Kontext senden und Kosten verursachen.
+Deine Projekte, Missionen und Specs bleiben auf deinem Computer. Modellaufrufe gehen an den Anbieter, den du wählst, und können Geld kosten. Siehe [wo deine Daten liegen](../settings/4-where-your-data-lives.md).
 
-## Core ist in Desktop eingebaut
-
-Core ist kein eigenes Produkt. Du installierst es nicht, startest es nicht im Terminal und fügst es nicht zu deinen Repositories hinzu. Desktop enthält eine getestete Version; **Einstellungen ▸ Updates ▸ Specrails Core** zeigt die verwendete Version und spielt Core-Updates für alle deine Projekte ein. Siehe [Updates](../settings/5-updates.md).
-
-Dieser Leitfaden beschreibt den aktuellen Arbeitsablauf des Produkts. Prüfe deine installierte Version und die [Release Notes](https://github.com/fjpulidop/specrails-desktop/releases), wenn ein Bedienelement fehlt.
-
-Weiter mit der [Installation](2-installing-and-first-run.md) oder [deiner ersten Mission](../missions/1-first-mission.md).
+Weiter mit der [Installation](2-installing-and-first-run.md).

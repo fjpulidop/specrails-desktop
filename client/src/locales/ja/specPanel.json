@@ -1,5 +1,5 @@
 {
-  "loading": "スペックを読み込み中",
+  "loading": "Spec を読み込み中",
   "untitled": "無題",
   "state": {
     "intent": "Intent",
@@ -16,6 +16,7 @@
     "delivering": "納品中",
     "paused-quota": "一時停止中：利用上限",
     "paused-network": "一時停止中：接続なし",
+    "paused-limit": "一時停止中：支出上限",
     "watching-ci": "チェックを監視中",
     "delivered": "納品済み",
     "stopped": "停止"
@@ -26,7 +27,7 @@
     "goLive": "ライブで一緒に作業する",
     "goAlone": "単独で続けさせる…",
     "explain": {
-      "live": "エージェントは、基準の改定、スペック外の修正、納品の前に、あなたに確認します。",
+      "live": "エージェントは、基準の改定、Spec 外の修正、納品の前に、あなたに確認します。",
       "alone": "エージェントが自分で判断し、決定をすべて記録して、単独で納品します。介入するには会話に書き込んでください。"
     }
   },
@@ -40,9 +41,9 @@
     "questions": "未解決の問い"
   },
   "strip": {
-    "label": "スペック",
+    "label": "Spec",
     "labelIntent": "Intent",
-    "branchLabel": "スペックのブランチ",
+    "branchLabel": "Spec のブランチ",
     "intentEmpty": "Intent を定義中",
     "intent_one": "基準 {{count}} 件の Intent",
     "intent_other": "基準 {{count}} 件の Intent",
@@ -54,7 +55,7 @@
       "amendment": "エージェントが基準の改定を求めています",
       "deliver": "納品の準備完了：あなたの承認待ち",
       "findings": "レビュー回数を使い切り、ブロックする指摘が残っています",
-      "stopped": "スペックが停止しました"
+      "stopped": "Spec が停止しました"
     }
   },
   "intent": {
@@ -81,7 +82,7 @@
     "readyRead": "不足はなく、初見の読み手も読み終えています。",
     "check": "初見の読み手に確認してもらう",
     "checking": "読み取り中…",
-    "save": "スペックとして保存",
+    "save": "Spec として保存",
     "saving": "保存中…",
     "placeholder": {
       "title": "ひとことで表す名前",
@@ -198,7 +199,7 @@
   },
   "decisions": {
     "heading": "決定と改定",
-    "outsideSpec": "スペック外の修正",
+    "outsideSpec": "Spec 外の修正",
     "by": {
       "agent": "エージェント",
       "person": "あなた"
@@ -207,7 +208,7 @@
   "rules": {
     "heading": "ルールと上限",
     "noLimit": "上限なし",
-    "changedForSpec": "このスペック用に変更済み",
+    "changedForSpec": "この Spec 用に変更済み",
     "name": {
       "budget": "上限",
       "machine": "マシン",
@@ -218,8 +219,8 @@
       "person": "あなた自身の判断"
     },
     "hint": {
-      "budget": "このスペックでエージェントが作業できる時間と使える金額の上限です。利用上限やネットワークを待つ時間は数えません。",
-      "budgetProject": "各スペックでエージェントが作業できる時間と使える金額の上限です。利用上限やネットワークを待つ時間は数えません。",
+      "budget": "この Spec でエージェントが作業できる時間と使える金額の上限です。利用上限やネットワークを待つ時間は数えません。",
+      "budgetProject": "各 Spec でエージェントが作業できる時間と使える金額の上限です。利用上限やネットワークを待つ時間は数えません。",
       "machine": "厳格：sudo、システム設定の変更、中身を確認しないダウンロード、認証情報の使用はしません。ツールは現在のユーザー用にだけインストールします。",
       "keepTheBar": "テストの削除や無効化、しきい値の引き下げで合格させることはありません。誤ったテストは修正し、その旨を伝えます。",
       "personOnly": "キー、アカウント、支払い、他人の権限。ここで事前に渡していない限り、停止して必要なものを伝えます。",
@@ -230,10 +231,10 @@
       "minutes": "分"
     },
     "field": {
-      "allow": "このスペックに限り許可",
-      "allowPlaceholder": "1 行に 1 つ：このスペックに必要なインストールやアクセス",
-      "allowProject": "このプロジェクトのすべてのスペックで許可",
-      "allowPlaceholderProject": "1 行に 1 つ：このプロジェクトのスペックに必要なインストールやアクセス",
+      "allow": "この Spec に限り許可",
+      "allowPlaceholder": "1 行に 1 つ：この Spec に必要なインストールやアクセス",
+      "allowProject": "このプロジェクトのすべての Spec で許可",
+      "allowPlaceholderProject": "1 行に 1 つ：このプロジェクトの Spec に必要なインストールやアクセス",
       "provided": "事前に渡すもの",
       "providedPlaceholder": "1 行に 1 つ：必要になるものの場所",
       "warnAt": "警告までの繰り返し回数",
@@ -265,7 +266,7 @@
     },
     "project": {
       "title": "レールのルール",
-      "description": "エージェントが単独で実装している間、このプロジェクトのすべてのスペックが従うルールです。スペックごとに変更したルールはそちらが優先されます。変更できるのはあなただけです。",
+      "description": "エージェントが単独で実装している間、このプロジェクトのすべての Spec が従うルールです。Spec ごとに変更したルールはそちらが優先されます。変更できるのはあなただけです。",
       "unreachable": "このプロジェクトのルールを読み込めませんでした。",
       "invalid": "数値が未入力か、範囲外です。",
       "restore": "Specrails の初期ルールに戻す",
@@ -275,7 +276,7 @@
   "stop": {
     "by": "停止の理由：{{rule}}",
     "why": {
-      "budget": "このスペックに設定した時間または支出を使い切りました。作業はそのまま残っています。",
+      "budget": "この Spec に設定した時間または支出を使い切りました。作業はそのまま残っています。",
       "noProgress": "同じ失敗が繰り返され、何も進みませんでした。",
       "specrailsFailure": "Specrails 自体の失敗が続きました。エージェントはそれを回避しません。"
     }
@@ -296,6 +297,7 @@
     "ended-failure": "納品後も Specrails 自体の失敗が続きました：レールは終了し、納品はそのまま残ります。",
     "waiting-quota": "プロバイダーの利用上限がリセットされるのを待っています。",
     "waiting-network": "接続が戻るのを待っています。",
+    "waiting-limit": "支出上限のリセットまたは引き上げを待っています。",
     "waiting-ci": "プルリクエストのチェックを待っています。",
     "waiting-queue": "空きを待っています：他のレールが作業中です。"
   },
@@ -348,16 +350,16 @@
   },
   "launch": {
     "moreRules": "その他のルール",
-    "forProject": "このプロジェクトの今後のスペックにもこのルールを使う",
+    "forProject": "このプロジェクトの今後の Spec にもこのルールを使う",
     "title": {
       "launch": "レールで起動",
       "relaunch": "余裕を持たせて再起動",
-      "rules": "このスペックのルール"
+      "rules": "この Spec のルール"
     },
     "description": {
       "launch": "誰も立ち会わずにエージェントが実装し、納品するか、以下のルールのいずれかで停止するまで続けます。ルールを変更できるのはあなただけです。",
       "relaunch": "停止したところから続けます。作業、決定、指摘はそのままです。足りなかったものを与えてください。",
-      "rules": "スペックを単独で実装している間、有効です。変更できるのはあなただけです。"
+      "rules": "Spec を単独で実装している間、有効です。変更できるのはあなただけです。"
     },
     "confirm": {
       "launch": "起動",
@@ -369,35 +371,36 @@
     "more": "その他の操作",
     "openConversation": "会話を開く",
     "rules": "ルールを変更",
-    "rulesHint": "このスペックに適用する、レールの上限とその他のルール。",
+    "rulesHint": "この Spec に適用する、レールの上限とその他のルール。",
     "close": "クローズする",
     "closeHint": "作業は取り込み済みです。これ以上は何も起こりません。",
     "takeBack": "納品を取り下げる",
-    "takeBackHint": "プルリクエストを閉じます。作業は残り、スペックは停止したまま待機します。",
+    "takeBackHint": "プルリクエストを閉じます。作業は残り、Spec は停止したまま待機します。",
     "restore": "復元"
   },
   "takeBack": {
     "confirmTitle": "納品を取り下げますか？",
-    "confirmBody": "プルリクエストは閉じられます。作業はそのまま残り、スペックは停止した状態で再開を待ちます。",
+    "confirmBody": "プルリクエストは閉じられます。作業はそのまま残り、Spec は停止した状態で再開を待ちます。",
     "reason": "理由",
     "reasonPlaceholder": "取り下げる理由"
   },
   "discard": {
     "action": "破棄",
-    "hint": "スペックを破棄します。作業はそのまま残り、復元できます。",
-    "confirmTitle": "このスペックを破棄しますか？",
+    "hint": "Spec を破棄します。作業はそのまま残り、復元できます。",
+    "confirmTitle": "この Spec を破棄しますか？",
     "confirmBody": "作業中のものの一覧から外れます。作業はそのまま残り、復元できます。"
   },
   "rails": {
     "title": "レール",
-    "subtitle": "エージェントが単独で実装するスペック。",
+    "subtitle": "エージェントが単独で実装する Spec。",
     "notStarted": "未開始",
     "summary_one": "レール {{count}} 本 · {{capacity}} 枠中 {{working}} 本が作業中",
     "summary_other": "レール {{count}} 本 · {{capacity}} 枠中 {{working}} 本が作業中",
     "empty": {
       "title": "レールはまだありません",
-      "description": "保存済みのスペックをレールで起動すると、エージェントが単独で実装している間、作業時間と支出とともにここに表示されます。"
-    }
+      "description": "保存済みの Spec をレールで起動すると、エージェントが単独で実装している間、作業時間と支出とともにここに表示されます。"
+    },
+    "limitSpent": "レールは待機中：{{detail}}"
   },
   "board": {
     "stoppedBy": "停止：{{rule}}",
@@ -410,8 +413,22 @@
   },
   "errors": {
     "refused": "実行できませんでした",
+    "limitSpent": "支出上限に達しました",
     "specrailsFailed": "Specrails 自体が失敗しました。あなたの操作が原因ではありません。",
-    "unreachable": "スペックを読み込めませんでした"
+    "unreachable": "Spec を読み込めませんでした",
+    "readerMarks_one": "保存されていません：新しい読み手が {{count}} 件の指摘を残しました。提案を使うか、問題なしとするか、Intent を変更してください。",
+    "readerMarks_other": "保存されていません：新しい読み手が {{count}} 件の指摘を残しました。提案を使うか、問題なしとするか、Intent を変更してください。",
+    "openLimit": "上限を変更",
+    "limitSpentDetail": "{{name}}：{{spent}} を使用済み。上限を上げるか解除するか、{{when}} までお待ちください。",
+    "limitSpentDetailNoReset": "{{name}}：{{spent}} を使用済み。上限を上げるか解除するか、リセットをお待ちください。",
+    "limitName": {
+      "project_day": "プロジェクトの1日の上限（{{amount}}）",
+      "project_week": "プロジェクトの週の上限（{{amount}}）",
+      "project_month": "プロジェクトの月の上限（{{amount}}）",
+      "app_day": "アプリ全体の1日の上限（{{amount}}）",
+      "app_week": "アプリ全体の週の上限（{{amount}}）",
+      "app_month": "アプリ全体の月の上限（{{amount}}）"
+    }
   },
   "chain": {
     "label": "チェーン",
@@ -472,7 +489,7 @@
       "existing": "チェーン",
       "newChain": "新しいチェーン",
       "name": "チェーンの名前",
-      "namePlaceholder": "マイルストーン 1",
+      "namePlaceholder": "チェーン 1",
       "confirm": "追加"
     },
     "takeOutAction": "チェーンから外す",
@@ -483,10 +500,6 @@
       "unsaved_one": "未保存 {{count}} 件",
       "unsaved_other": "未保存 {{count}} 件",
       "ready": "開始できます"
-    },
-    "notify": {
-      "held": "チェーンが一時停止しました",
-      "done": "チェーンが完了しました"
     }
   }
 }

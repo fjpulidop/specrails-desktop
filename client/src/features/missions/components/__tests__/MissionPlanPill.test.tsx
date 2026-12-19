@@ -1,7 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor, within } from '../../../../test-utils'
+import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen } from '../../../../test-utils'
 import { MissionPlanPill, latestPlan, parseMissionPlanRow } from '../MissionPlanPill'
-import { emitDelegatedStepChanged, type DelegatedStepView } from '../../lib/delegated-steps-api'
 
 const planRow = (steps: Array<[string, string]>, title: string | null = null) => ({
   role: 'system',
@@ -67,81 +66,15 @@ describe('MissionPlanPill: parallel steps and the Specrails overlay', () => {
     expect(screen.getByTestId('mission-plan-attention')).toHaveTextContent('1 step to review · 1 blocked')
     const notes = screen.getAllByTestId('mission-plan-step-note').map((note) => note.textContent)
     expect(notes).toEqual(['Its helpers finished: the agent checks it next.', "Blocked: it needs the agent's attention."])
-    // Chips: sub-agents only (delegated steps keep their own line), live first in the row order, three at most, cancelled ones hidden.
+    // Chips: sub-agents only, live first in the row order, three at most, cancelled ones hidden.
     const minecart = plan.querySelectorAll('li')[1]!
     const chips = [...minecart.querySelectorAll('[data-testid="mission-plan-helper"]')]
     expect(chips.map((chip) => chip.getAttribute('data-state'))).toEqual(['running', 'done', 'running'])
     expect(chips[0]).toHaveTextContent('Build the cart')
     expect(chips[0]).toHaveTextContent('working')
     expect(minecart).toHaveTextContent('+1')
+    // A helper of a kind from before Specs (a delegated step) shows no chip.
     expect(plan.querySelectorAll('li')[4]!.querySelector('[data-testid="mission-plan-helper"]')).toBeNull()
   })
-
-  it('places a delegated step on the plan step the server linked, even when its text differs', async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ steps: [{ id: 'd1', step: '[step 2] cart physics', state: 'running', runId: 'r1', result: { verification: null, diffstat: null, costUsd: null }, integration: null, error: null }] }), { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
-    try {
-      render(<MissionPlanPill projectId="p1" conversationId="c1" messages={[v2([{ id: 's1', content: 'Postures', status: 'pending' }, { id: 's2', content: 'Minecart', status: 'in_progress', helpers: [{ kind: 'step', id: 'd1', label: 'cart physics', state: 'running' }] }])]} />)
-      await waitFor(() => expect(fetchMock).toHaveBeenCalled())
-      fireEvent.focus(screen.getByTestId('agent-composer-plan'))
-      const line = await screen.findByText(/Delegated · running/)
-      expect(line.closest('li')).toHaveTextContent('Minecart')
-      expect(screen.queryByTestId('mission-plan-delegated-other')).toBeNull()
-    } finally {
-      vi.unstubAllGlobals()
-    }
-  })
 })
 
-describe('MissionPlanPill delegated steps', () => {
-  afterEach(() => { vi.unstubAllGlobals() })
-  const step = (overrides: Partial<DelegatedStepView>): DelegatedStepView => ({
-    id: 's1', step: 'Add the login form', state: 'running', runId: 'r1',
-    result: { verification: null, diffstat: null, costUsd: null }, integration: null, error: null, ...overrides,
-  })
-
-  it('lists the delegated steps no plan step carries once each (the latest attempt), in a region of their own that scrolls apart from the plan', async () => {
-    const attempts = [
-      step({ id: 'a1', step: '[step 1] Format and vocabulary', state: 'failed' }),
-      step({ id: 'a2', step: '[step 1]  Format and  vocabulary', state: 'integrated', integration: { outcome: 'clean', files: ['a.ts'] }, result: { verification: 'passed', diffstat: { files: 1, additions: 3, deletions: 0 }, costUsd: null } }),
-      step({ id: 'b1', step: '[step 4] Generator and a long sentence about everything it must build', state: 'failed' }),
-    ]
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ steps: attempts }), { status: 200 })))
-    render(<MissionPlanPill projectId="p1" conversationId="c1" messages={[planRow([['Read the screen', 'completed'], ['Write the guide', 'in_progress']])]} />)
-    fireEvent.focus(screen.getByTestId('agent-composer-plan'))
-    const other = await screen.findByTestId('mission-plan-delegated-other')
-    // Two steps, not three rows: the retried one shows where it ended.
-    expect(within(other).getAllByRole('listitem')).toHaveLength(2)
-    expect(other).toHaveTextContent('Delegated · integrated · 1 file')
-    expect(other).not.toHaveTextContent('Delegated · failed[step 1]')
-    // The plan and the others each scroll on their own; the head of the panel stays put.
-    expect(screen.getByTestId('mission-plan-steps').className).toContain('overflow-y-auto')
-    expect(within(other).getByRole('list').className).toContain('overflow-y-auto')
-    expect(screen.getByTestId('mission-plan').className).toContain('min-h-0')
-  })
-
-  it('shows a delegated step quietly on its plan step and follows it live', async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ steps: [step({}), step({ id: 's2', step: 'Not in the plan', state: 'conflicts', integration: { outcome: 'conflicts', files: ['a.ts'], conflicts: ['a.ts', 'b.ts'] } })] }), { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
-    render(<MissionPlanPill projectId="p1" conversationId="c1" messages={[planRow([['Read the screen', 'completed'], ['Add the login form', 'in_progress']])]} />)
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
-    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain('/api/projects/p1/delegated-steps?conversationId=c1')
-    fireEvent.focus(screen.getByTestId('agent-composer-plan'))
-    const line = await screen.findByText(/Delegated · running/)
-    expect(line).toHaveAttribute('data-state', 'running')
-    expect(screen.getByTestId('mission-plan-delegated-other')).toHaveTextContent('Not in the plan')
-    expect(screen.getByTestId('mission-plan-delegated-other')).toHaveTextContent('Delegated · conflicts · 2 files')
-    act(() => emitDelegatedStepChanged({ projectId: 'p1', conversationId: 'c1', step: step({ state: 'integrated', integration: { outcome: 'clean', files: ['a.ts'] }, result: { verification: 'passed', diffstat: { files: 1, additions: 3, deletions: 0 }, costUsd: 0.4 } }) }))
-    expect(await screen.findByText(/Delegated · integrated · 1 file$/)).toBeInTheDocument()
-    // Another mission's step never shows here.
-    act(() => emitDelegatedStepChanged({ projectId: 'p1', conversationId: 'c9', step: step({ id: 's9', step: 'Elsewhere' }) }))
-    expect(screen.queryByText('Elsewhere')).toBeNull()
-  })
-
-  it('reads nothing without a project', () => {
-    const fetchMock = vi.fn()
-    vi.stubGlobal('fetch', fetchMock)
-    render(<MissionPlanPill messages={[planRow([['A', 'pending']])]} />)
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-})

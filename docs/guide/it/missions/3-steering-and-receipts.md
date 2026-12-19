@@ -1,0 +1,29 @@
+# Mettere in coda, indirizzare e leggere le ricevute
+
+Puoi preparare il messaggio successivo mentre un agente lavora, oppure indirizzarlo subito. Inviare un messaggio non ferma mai l’agente.
+
+## Mettere in coda o indirizzare
+
+Inviare durante un turno mette il messaggio in coda per il turno successivo. I messaggi in attesa offrono **Indirizza**, l’eliminazione e **Modifica**. Con il campo di scrittura vuoto, anche **↑**/**↓** scorre la coda così puoi modificare un messaggio in coda sul posto; eliminarne uno mostra **Annulla** per qualche secondo. Una volta che la consegna è in corso, queste azioni sono disattivate per evitare di cambiare un input che l’agente potrebbe aver già ricevuto.
+
+Con Claude e Codex, l’agente riceve un messaggio indirizzato mentre lavora. Gli altri motori lo ricevono al successivo punto sicuro, o all’inizio del turno successivo. Indirizzare non annulla ciò che l’agente ha già fatto.
+
+Scrivere nella conversazione di una Spec che viene costruita da sola la riporta dal vivo: l’agente ti risponde e smette di proseguire da solo. Vedi [dal vivo o da sola](../building/1-live-or-alone.md).
+
+## Leggere le ricevute di consegna
+
+| Icona | Significato |
+| --- | --- |
+| Una spunta grigia | **Inviato all’agente**: consegna in preparazione |
+| Due spunte grigie | **Consegnato all’agente**: il messaggio è arrivato |
+| Due spunte verdi | **Letto dall’agente**: l’agente ha confermato di aver letto il messaggio |
+
+Passa il puntatore sulla ricevuta per la sua spiegazione. Una risposta successiva del modello non dimostra automaticamente che una correzione sia stata letta. **Consegna non confermata** non viene ripetuta in silenzio; esamina il messaggio prima di decidere cosa inviare di nuovo.
+
+## Tastiera e comandi
+
+**Esc** interrompe il turno in corso: un toast offre **Annulla** per un momento, e un secondo **Esc** lo ferma subito. **⌘↵** (Ctrl+Invio su Windows e Linux) invia anche con un menu aperto, e **⌘K** (Ctrl+K) rimette il cursore nel campo di scrittura.
+
+Scrivi **/** all’inizio del campo di scrittura per i comandi: `/model`, `/effort`, `/plan`, `/compact` (o `/fresh`), `/interrupt`, `/steer`, `/queue`, `/cost` e `/help`. Qualsiasi altro testo che inizia con **/** viene inviato all’agente così come l’hai scritto. Scrivi **@** per menzionare un file o una Spec: `@spec:` e `@file:` restringono l’elenco, e basta che le lettere siano in ordine (`@agcomp` trova `AgentComposer.tsx`).
+
+Mentre l’agente lavora, ogni chiamata a uno strumento compare come una riga con la sua durata; selezionala per vedere l’intero input e output. Le modifiche ai file mostrano i cambiamenti in linea.

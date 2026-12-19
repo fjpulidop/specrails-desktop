@@ -1,7 +1,8 @@
 # background
 
-This capability owns its UI, state, feature utilities and adjacent tests.
-Shared rendering primitives, API origin/auth and project cache remain outside features.
+Processes and machine resources: a mission's background processes (chip, panel, logs, history),
+the mission resources popover, the app-wide resources footer in the status bar (CPU, memory, ports
+of the Specs' checkouts, execution slots, simulator/emulator devices).
 
 <!-- audit-client-features:begin (generated: public subpaths and feature dependencies; edit outside this block) -->
 ## Public subpaths
@@ -16,15 +17,12 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/BackgroundProcessLogsModal.tsx](components/BackgroundProcessLogsModal.tsx)
 - [components/BackgroundProcessesPanel.tsx](components/BackgroundProcessesPanel.tsx)
 - [components/MissionResourcesPanel.tsx](components/MissionResourcesPanel.tsx)
-- [components/RetainedWorktreesSection.tsx](components/RetainedWorktreesSection.tsx)
-- [components/SafetyArchivesSection.tsx](components/SafetyArchivesSection.tsx)
 - [context/BackgroundProcessesContext.tsx](context/BackgroundProcessesContext.tsx)
 - [hooks/useMissionResourceHistory.ts](hooks/useMissionResourceHistory.ts)
 - [lib/background-processes-api.ts](lib/background-processes-api.ts)
 
 ## Feature dependencies
 
-- [delivery](../delivery/README.md)
 - [diagnostics](../diagnostics/README.md)
 - [missions](../missions/README.md)
 
@@ -60,27 +58,19 @@ the status bar renders and shows the work-process count when measured. It fetche
 trigger summary (skipped while the window is hidden) and every 3 s while the popover
 is open. The popover shows CPU, memory and process totals, a memory trend from the
 server's in-memory history, memory split by source and expandable rows per source.
-While the popover is open, `useRunPorts` also reads `GET /api/resources/ports` every 5 s
-and `RunPortsSection` lists the ports served from run worktrees: port, rail · ticket ·
+While the popover is open, `useSpecPorts` also reads `GET /api/resources/ports` every 5 s
+and `SpecPortsSection` lists the ports served from the Specs' checkouts: port, Spec ·
 project, process and how it was attributed (working folder or command line). A foreign
-process listening inside a run's assigned block is flagged with the warning lamp
-(AlertTriangle): that run's server would fail with "address already in use".
+process listening inside a checkout's assigned block is flagged with the warning lamp
+(AlertTriangle): that build's server would fail with "address already in use".
 
-## Retained run worktrees
+The same popover shows Core's execution slots (`ExecutionSlotsSection`, `GET /api/execution-slots`,
+the `slots.state` broadcast: a holder can be released after a confirmation, stale entries cleaned up) and, for a
+simulator or emulator holding runaway memory, `MemoryNotice` / `DeviceActions` with *Shut down*.
 
-`RetainedWorktreesSection` is the body of **Settings ▸ Storage**. The status-bar App resources popover links to it
-with `openAppSettings('storage', 'retainedWorktrees')`.
+## Spec checkouts on disk
 
-- `useRetainedWorktrees(active)` reads `GET /api/worktrees/retained` only while the pane is shown.
-- It then asks `POST /api/worktrees/retained/sizes` for every listed worktree, and polls only the ones still scanning
-  every 1.5 s.
-- The pure model `lib/retained-worktrees-model.ts` maps a worktree to the status vocabulary:
-  - `working` when a run or decision holds it;
-  - `done` for **Nothing to lose**;
-  - `review` for **Waiting for you**.
-  It also filters by label, idle days and known size, and groups rows by project.
-- Rows that cannot be removed (uncommitted changes, ignored files that exist only there, Intent-owned, recently
-  active, unknown) have a disabled checkbox that names the reason.
-- Removal posts the confirmed `head` of each selected worktree, plus `deleteBranch` only for worktrees the server
-  marked `branchDeletable` when **Also delete branches that hold nothing new** is checked. It then shows the
-  per-item outcome and warnings and refreshes the list.
+A Spec's checkout is taken off the disk by the server a day after the Spec is closed or
+discarded (`server/modules/harness/runtime/checkout-release.ts`): what nobody committed goes
+to a branch of its own first, and restoring the Spec mounts the checkout again on its branch.
+No screen lists checkouts.

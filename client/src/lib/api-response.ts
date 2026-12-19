@@ -5,8 +5,8 @@ import i18n from './i18n'
  * `MISSION_LIVE`, `budget_exceeded`) is passed through unchanged, so `code` is
  * an open string.
  */
-export type ApiClientErrorCode = 'htmlResponse' | 'invalidResponse' | 'endpointUnavailable' | 'httpError' | 'timeout'
-export type ApiErrorCode = ApiClientErrorCode | 'MISSION_LIVE' | 'NOT_ARCHIVED' | 'MISSION_ARCHIVED' | (string & {})
+type ApiClientErrorCode = 'htmlResponse' | 'invalidResponse' | 'endpointUnavailable' | 'httpError' | 'timeout'
+type ApiErrorCode = ApiClientErrorCode | 'MISSION_LIVE' | 'NOT_ARCHIVED' | 'MISSION_ARCHIVED' | (string & {})
 
 const LOCALIZED_CODES = new Set<string>(['htmlResponse', 'invalidResponse', 'endpointUnavailable', 'MISSION_LIVE', 'NOT_ARCHIVED', 'MISSION_ARCHIVED'])
 
@@ -75,7 +75,7 @@ export async function readApiJson<T>(res: Response): Promise<T> {
   return data as T
 }
 
-export interface RequestJsonInit extends RequestInit {
+interface RequestJsonInit extends RequestInit {
   /** Abort the request after this many ms with `ApiResponseError('timeout')`. */
   timeoutMs?: number
 }

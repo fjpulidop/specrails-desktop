@@ -18,7 +18,7 @@ import { superviseRail, type CiState, type RailAction, type RailFacts } from '..
 import type { BuildEnv } from './build-service'
 import { readSpecWorkspace, readStoredVerification } from './spec-workspace'
 
-export type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'ended-budget' | 'ended-failure' | 'waiting-quota' | 'waiting-network' | 'waiting-ci' | 'waiting-queue'
+type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'ended-budget' | 'ended-failure' | 'waiting-quota' | 'waiting-network' | 'waiting-limit' | 'waiting-ci' | 'waiting-queue' | 'waiting-network' | 'waiting-ci' | 'waiting-queue'
 export interface RailLogLine { at: string; code: RailLogCode; detail?: string }
 export interface RailState {
   started: boolean
@@ -59,6 +59,8 @@ export interface RailPorts {
   moved(projectId: string, record: SpecRecord): void
   /** Specrails is delivering this Spec right now: its verification, its review or its commit is running. */
   delivering(projectId: string, id: number): boolean
+  /** Why no rail of this project may work now: a spending limit of the project or of the app is used up. Null when none is. */
+  limitSpent?(projectId: string): string | null
   now(): Date
 }
 
@@ -120,7 +122,11 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
       ci = { state: checks.state, wokenForThis: head !== undefined && state.wokenFor === head, ...('detail' in checks && checks.detail ? { detail: checks.detail } : {}) }
     }
     const queued = !state.started && working >= ports.capacity()
-    const action = superviseRail({ state: record.state, mode: record.mode, rules: specRules(env, record).rules, turnLive: conversation.turnLive, started: state.started, queued, held: conversation.held, workedMs: conversation.workedMs, spentUsd: conversation.spentUsd,
+    // A spent limit of the project or the app holds the rail like a provider's usage limit: the turn that
+    // runs ends, nothing new is said, and it goes on by itself once the limit resets or is raised.
+    const limit = conversation.held === 'no' ? ports.limitSpent?.(projectId) ?? null : null
+    const held: RailFacts['held'] = limit ? 'limit' : conversation.held
+    const action = superviseRail({ state: record.state, mode: record.mode, rules: specRules(env, record).rules, turnLive: conversation.turnLive, started: state.started, queued, held, workedMs: conversation.workedMs, spentUsd: conversation.spentUsd,
       idleTurns: state.idleTurns, sameFailure: standing && standing.candidateHash === state.lastContent && !standing.deliverable ? standing.repeats : 0, harnessFailures: state.harnessFailures, told: state.told, ...(ci ? { ci } : {}) })
     const at = ports.now().toISOString()
     const log = (code: RailLogCode, detail?: string): RailLogLine[] => [...state.log, { at, code, ...(detail ? { detail } : {}) }].slice(-LOG_LIMIT)
@@ -142,7 +148,7 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
       else if (action.about === 'noProgress') state = { ...state, told: { ...state.told, noProgress: true }, waiting: undefined, log: log('warned-no-progress') }
       else state = { ...state, ...(head ? { wokenFor: head } : {}), waiting: undefined, log: log(action.about === 'ci' ? 'woken-ci' : 'woken-conflict', ci?.detail?.slice(0, 300)) }
     } else if (action.kind === 'wait') {
-      if (state.waiting !== action.why) state = { ...state, waiting: action.why, log: log(`waiting-${action.why}` as RailLogCode) }
+      if (state.waiting !== action.why) state = { ...state, waiting: action.why, log: log(`waiting-${action.why}`, action.why === 'limit' ? limit ?? undefined : undefined) }
     } else if (action.kind === 'stop') {
       if (action.interrupt) await ports.interrupt(conversationId).catch(() => undefined)
       // Only work that is still being built is stopped: a Spec that reached its delivery meanwhile keeps it.
@@ -168,7 +174,7 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
 }
 
 /** The pull requests a delivery opened, one per repository that has a remote. */
-export function deliveredPullRequests(record: Pick<SpecRecord, 'delivery'>): string[] {
+function deliveredPullRequests(record: Pick<SpecRecord, 'delivery'>): string[] {
   return [...new Set([record.delivery?.prUrl, ...(record.delivery?.pullRequests ?? []).map(item => item.prUrl)].filter((url): url is string => !!url))]
 }
 /**

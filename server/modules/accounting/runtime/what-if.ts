@@ -5,30 +5,40 @@
  * answer is an estimate on both sides (the current model is re-priced the same
  * way, so the delta compares like with like) and is never shown as billed.
  * A model with no rate-card entry is reported as `noPricing` — never guessed.
- * Recorded usage is per invocation (provider + model), not per profile role, so
- * the source is a `provider:model` bucket.
+ * Recorded usage is per invocation (provider + model), so the source is a
+ * `provider:model` bucket.
+ *
+ * Two ledgers feed it: the project's own `ai_invocations` and the agent turns
+ * pinned to the project in the desktop DB (`agent_invocations`: missions and
+ * the Specs they build, most of the spend). An agent turn without a model
+ * cannot be re-priced as any model, so it is counted apart (`unattributed`),
+ * never as zero; one without recorded tokens is a skipped invocation.
  */
 import type { DbInstance } from '../../../db'
 import { PRICING, estimateCostUsd, resolvePriceEntry } from './pricing'
 
-export const WHAT_IF_DEFAULT_DAYS = 30
-export const WHAT_IF_MAX_DAYS = 365
+const WHAT_IF_DEFAULT_DAYS = 30
+const WHAT_IF_MAX_DAYS = 365
 
-export interface ModelRef { provider: string; model: string }
+interface ModelRef { provider: string; model: string }
 
-export interface WhatIfSource extends ModelRef {
+interface WhatIfSource extends ModelRef {
   invocations: number
+  /** Of `invocations`, the agent turns (missions and their Specs) from the desktop ledger. */
+  agentInvocations: number
   /** Recorded cost (billed + estimated) of those invocations; null when none carries a cost. */
   recordedUsd: number | null
   /** Whether the rate card can price this model (so it can be the "from" side of a delta). */
   priced: boolean
 }
 
-export interface WhatIfResult {
+interface WhatIfResult {
   from: ModelRef
   to: ModelRef
   days: number
   invocations: number
+  /** Of `invocations`, the agent turns (missions and their Specs) from the desktop ledger. */
+  agentInvocations: number
   /** Invocations with recorded token usage (the ones that could be re-priced). */
   repriced: number
   /** Invocations without usable usage or price on the current model: left out of both estimates. */
@@ -44,9 +54,16 @@ export interface WhatIfResult {
   noPricing: { side: 'from' | 'to'; provider: string; model: string } | null
 }
 
-export interface WhatIfOverview {
+interface WhatIfOverview {
   days: number
   sources: WhatIfSource[]
+  /**
+   * Invocations in the window that recorded no model (from either ledger): they
+   * cannot be re-priced, so they are in no source and no estimate.
+   */
+  unattributed: { invocations: number; agentInvocations: number; recordedUsd: number | null }
+  /** Whether the agent ledger (missions and their Specs) was read; `unavailable` means only the project's own ledger counted. */
+  agentLedger: 'included' | 'unavailable'
   /** Every provider:model the rate card can price (the possible "to" sides). */
   targets: ModelRef[]
   result: WhatIfResult | null
@@ -69,25 +86,57 @@ export function hasPricing(ref: ModelRef): boolean {
 interface Row {
   provider: string; model: string | null; tokens_in: number | null; tokens_out: number | null
   tokens_cache_read: number | null; tokens_cache_create: number | null; total_cost_usd: number | null
+  /** Set on rows read from the agent ledger. */
+  agent?: true
 }
 
-const SELECT = `SELECT COALESCE(provider, 'claude') AS provider, model, tokens_in, tokens_out, tokens_cache_read, tokens_cache_create, total_cost_usd
-  FROM ai_invocations WHERE project_id = ? AND started_at >= ? AND model IS NOT NULL AND model != ''`
+const COLUMNS = `COALESCE(provider, 'claude') AS provider, NULLIF(model, '') AS model, tokens_in, tokens_out, tokens_cache_read, tokens_cache_create, total_cost_usd`
+const SELECT = `SELECT ${COLUMNS} FROM ai_invocations WHERE project_id = ? AND started_at >= ?`
+const SELECT_AGENT = `SELECT ${COLUMNS} FROM agent_invocations WHERE project_id = ? AND started_at >= ?`
+
+/** The agent turns pinned to the project; null when the desktop ledger cannot be read. */
+function agentRows(agentLedgerDb: DbInstance | undefined, projectId: string, since: string): Row[] | null {
+  if (!agentLedgerDb || typeof agentLedgerDb.prepare !== 'function') return null
+  try {
+    return (agentLedgerDb.prepare(SELECT_AGENT).all(projectId, since) as Row[]).map((row) => ({ ...row, agent: true as const }))
+  } catch (error) {
+    console.warn('[what-if] agent ledger unavailable; only the project ledger is re-priced:', error instanceof Error ? error.message : error)
+    return null
+  }
+}
+
+interface WhatIfOptions {
+  now?: Date
+  /** The desktop DB whose `agent_invocations` holds the agent turns pinned to the project. */
+  agentLedgerDb?: DbInstance
+}
 
 export function clampDays(raw: unknown): number {
   const value = typeof raw === 'string' ? parseInt(raw, 10) : typeof raw === 'number' ? Math.trunc(raw) : NaN
   return Number.isFinite(value) && value >= 1 ? Math.min(value, WHAT_IF_MAX_DAYS) : WHAT_IF_DEFAULT_DAYS
 }
 
-export function computeWhatIf(db: DbInstance, projectId: string, days: number, pair: { from: ModelRef; to: ModelRef } | null, now: Date = new Date()): WhatIfOverview {
+export function computeWhatIf(db: DbInstance, projectId: string, days: number, pair: { from: ModelRef; to: ModelRef } | null, options: WhatIfOptions = {}): WhatIfOverview {
+  const now = options.now ?? new Date()
   const since = new Date(now.getTime() - days * 86_400_000).toISOString()
-  const rows = db.prepare(SELECT).all(projectId, since) as Row[]
+  const agents = agentRows(options.agentLedgerDb, projectId, since)
+  const all = [...db.prepare(SELECT).all(projectId, since) as Row[], ...(agents ?? [])]
+  const rows = all.filter((row) => row.model !== null)
+
+  const unattributed = { invocations: 0, agentInvocations: 0, cost: 0, anyCost: false }
+  for (const row of all) {
+    if (row.model !== null) continue
+    unattributed.invocations++
+    if (row.agent) unattributed.agentInvocations++
+    if (row.total_cost_usd != null) { unattributed.cost += row.total_cost_usd; unattributed.anyCost = true }
+  }
 
   const buckets = new Map<string, WhatIfSource & { cost: number; anyCost: boolean }>()
   for (const row of rows) {
     const key = `${row.provider}:${row.model}`
-    const bucket = buckets.get(key) ?? { provider: row.provider, model: row.model as string, invocations: 0, recordedUsd: null, priced: hasPricing({ provider: row.provider, model: row.model as string }), cost: 0, anyCost: false }
+    const bucket = buckets.get(key) ?? { provider: row.provider, model: row.model as string, invocations: 0, agentInvocations: 0, recordedUsd: null, priced: hasPricing({ provider: row.provider, model: row.model as string }), cost: 0, anyCost: false }
     bucket.invocations++
+    if (row.agent) bucket.agentInvocations++
     if (row.total_cost_usd != null) { bucket.cost += row.total_cost_usd; bucket.anyCost = true }
     buckets.set(key, bucket)
   }
@@ -117,6 +166,7 @@ export function computeWhatIf(db: DbInstance, projectId: string, days: number, p
     result = {
       from, to, days,
       invocations: mine.length,
+      agentInvocations: mine.filter((row) => row.agent).length,
       repriced,
       skipped: mine.length - repriced,
       tokens,
@@ -127,5 +177,10 @@ export function computeWhatIf(db: DbInstance, projectId: string, days: number, p
       noPricing,
     }
   }
-  return { days, sources, targets: listPricedModels(), result }
+  return {
+    days, sources,
+    unattributed: { invocations: unattributed.invocations, agentInvocations: unattributed.agentInvocations, recordedUsd: unattributed.anyCost ? toUsd(unattributed.cost) : null },
+    agentLedger: agents ? 'included' : 'unavailable',
+    targets: listPricedModels(), result,
+  }
 }

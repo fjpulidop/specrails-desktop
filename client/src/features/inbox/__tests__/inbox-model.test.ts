@@ -1,34 +1,64 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
-  DISMISSALS_KEY, doneDismissal, groupByProject, inboxTarget, isDismissed, nextSnoozeExpiry, readDismissals, readInboxSnapshot,
+  attentionCategoryOf, DISMISSALS_KEY, doneDismissal, groupByProject, inboxTarget, isDismissed, nextSnoozeExpiry, primaryLabelKey, readDismissals, readInboxSnapshot,
   snoozeDismissal, tomorrowMorning, writeDismissals, type InboxItem,
 } from '../lib/inbox-model'
+import { inboxItemRunState } from '../lib/inbox-run-state'
 
 const NOW = new Date(2026, 9, 24, 15, 30, 0).getTime()
 const item = (over: Partial<InboxItem> = {}): InboxItem => ({
-  id: 'p1:review:d1', projectId: 'p1', projectName: 'Alpha', kind: 'review', title: 'Add login', detail: null, at: '2026-10-24T10:00:00.000Z',
-  version: 'on_review', action: 'open-review', subjectId: 'd1', conversationId: 'c1', diagnosis: null, ...over,
+  id: 'p1:delivery:12', projectId: 'p1', projectName: 'Alpha', kind: 'delivery', title: 'Add login', detail: null, at: '2026-10-24T10:00:00.000Z',
+  version: 'delivery:word:h1', action: 'open-spec', subjectId: '12', conversationId: 'c1', specId: 12, delivery: { waits: 'word' }, ...over,
 })
 
 beforeEach(() => { localStorage.clear() })
 
 describe('readInboxSnapshot', () => {
   it('keeps valid items and drops malformed ones without throwing', () => {
-    const snap = readInboxSnapshot({ items: [item(), { id: 'x' }, null, item({ id: 'p1:bad', kind: 'nope' as never })], projects: [{ projectId: 'p1', projectName: 'Alpha', count: 1 }, 7], generatedAt: 'now' })
-    expect(snap.items.map((i) => i.id)).toEqual(['p1:review:d1'])
+    const snap = readInboxSnapshot({ items: [item(), { id: 'x' }, null, item({ id: 'p1:bad', kind: 'nope' as never }), item({ id: 'p1:old', kind: 'review' as never, action: 'open-review' as never })], projects: [{ projectId: 'p1', projectName: 'Alpha', count: 1 }, 7], generatedAt: 'now' })
+    expect(snap.items.map((i) => i.id)).toEqual(['p1:delivery:12'])
+    expect(snap.items[0]).toMatchObject({ specId: 12, delivery: { waits: 'word' } })
     expect(snap.projects).toEqual([{ projectId: 'p1', projectName: 'Alpha', count: 1 }])
     expect(readInboxSnapshot(undefined).items).toEqual([])
   })
+
+  it('reads what each kind carries, and drops an item its action cannot reach', () => {
+    const wire = [
+      { ...item({ id: 'p1:stopped:3', kind: 'stopped', subjectId: '3', specId: 3 }), stop: { rule: 'budget', reason: 'Spent the Spec limit' } },
+      { ...item({ id: 'p1:amendment:3:a1', kind: 'amendment', subjectId: '3', specId: 3 }), amendment: { id: 'a1', change: 'edit', criterionId: 'c2', text: 'Works offline', reason: 'No network in tests' } },
+      { ...item({ id: 'p1:chain:ch1', kind: 'chain', action: 'open-chain', subjectId: 'ch1', specId: 4 }), chain: { id: 'ch1', name: 'Checkout', standing: 'held', heldReason: 'conflict', current: 4, done: 1, total: 3 } },
+      { ...item({ id: 'p1:limit:project:day', kind: 'limit', action: 'raise-limit', subjectId: 'project:day', conversationId: null, specId: undefined }), limit: { scope: 'project', period: 'day', limitUsd: 10, spentUsd: 12, resetsAt: '' } },
+      { ...item({ id: 'p1:mission:k', kind: 'mission', action: 'open-mission', subjectId: 'k', specId: undefined }), card: { id: 'k:network-wait:0', kind: 'network-wait', provider: 'claude' } },
+      // A Spec item without a Spec, a chain without its chain, a card without its mission: nothing to open.
+      item({ id: 'p1:bad-spec', subjectId: 'x', specId: undefined }),
+      item({ id: 'p1:bad-chain', kind: 'chain', action: 'open-chain' }),
+      { ...item({ id: 'p1:bad-card', kind: 'mission', action: 'open-mission', conversationId: null }), card: { id: 'k', kind: 'network-wait' } },
+    ]
+    const read = readInboxSnapshot({ items: wire }).items
+    expect(read.map((i) => i.kind)).toEqual(['stopped', 'amendment', 'chain', 'limit', 'mission'])
+    expect(read[0].stop).toEqual({ rule: 'budget', reason: 'Spent the Spec limit' })
+    expect(read[1].amendment).toMatchObject({ criterionId: 'c2', text: 'Works offline' })
+    expect(read[2].chain).toEqual({ id: 'ch1', name: 'Checkout', standing: 'held', heldReason: 'conflict', current: 4, done: 1, total: 3 })
+    expect(read[3].limit).toMatchObject({ scope: 'project', period: 'day', limitUsd: 10, spentUsd: 12 })
+    expect(read[4].card).toEqual({ id: 'k:network-wait:0', kind: 'network-wait', provider: 'claude' })
+  })
 })
 
-describe('readInboxSnapshot: failure diagnosis', () => {
-  it('reads the diagnosis of a failed run and never trusts an uncertain one as a cause', () => {
-    const wire = { ...item({ id: 'p1:blocked:r1', kind: 'blocked', action: 'open-run', subjectId: 'r1' }), diagnosis: { kind: 'provider_limit', confidence: 'high', phase: null, rounds: null, resetAt: '3am', detail: null, resumablePhase: null, blocker: null, source: 'desktop', remedies: ['resume', 'retry', 'open-logs'] } }
-    const [read] = readInboxSnapshot({ items: [wire] }).items
-    expect(read.diagnosis).toMatchObject({ kind: 'provider_limit', resetAt: '3am', remedies: ['continue', 'retry', 'open-logs'] })
-    const [uncertain] = readInboxSnapshot({ items: [{ ...wire, diagnosis: { ...wire.diagnosis, confidence: 'low' } }] }).items
-    expect(uncertain.diagnosis).toMatchObject({ kind: 'unknown', confidence: 'low' })
-    expect(readInboxSnapshot({ items: [{ ...wire, diagnosis: 'nope' }] }).items[0].diagnosis).toBeNull()
+describe('what an item says it does', () => {
+  it('labels the primary action, files the notification and picks the status', () => {
+    expect(primaryLabelKey(item())).toBe('actions.openSpec')
+    expect(primaryLabelKey(item({ kind: 'chain', action: 'open-chain' }))).toBe('actions.openChain')
+    expect(primaryLabelKey(item({ kind: 'limit', action: 'raise-limit' }))).toBe('actions.raiseCap')
+    expect(primaryLabelKey(item({ kind: 'jira', action: 'retry-jira' }))).toBe('actions.retry')
+    expect(primaryLabelKey(item({ kind: 'mission', action: 'open-mission' }))).toBe('actions.openMission')
+    expect(attentionCategoryOf(item())).toBe('review')
+    expect(attentionCategoryOf(item({ kind: 'amendment' }))).toBe('question')
+    expect(attentionCategoryOf(item({ kind: 'limit' }))).toBe('budget')
+    expect(attentionCategoryOf(item({ kind: 'stopped' }))).toBe('failed')
+    expect(inboxItemRunState(item())).toBe('review')
+    expect(inboxItemRunState(item({ kind: 'amendment' }))).toBe('needs-input')
+    expect(inboxItemRunState(item({ kind: 'chain', chain: { id: 'c', name: 'C', standing: 'held', done: 0, total: 2 } }))).toBe('paused')
+    expect(inboxItemRunState(item({ kind: 'chain', chain: { id: 'c', name: 'C', standing: 'stopped', done: 0, total: 2 } }))).toBe('blocked')
   })
 })
 
@@ -46,13 +76,13 @@ describe('Snooze / Done', () => {
     const it1 = item()
     const done = { [it1.id]: doneDismissal(it1, NOW) }
     const snoozed = { [it1.id]: snoozeDismissal(it1, 'tomorrow', NOW) }
-    const changed = item({ version: 'pr_draft' })
+    const changed = item({ version: 'delivery:word:h2' })
     expect(isDismissed(changed, done, NOW)).toBe(false)
     expect(isDismissed(changed, snoozed, NOW)).toBe(false)
   })
 
   it('is keyed per item id, so the same source id in two projects stays independent', () => {
-    const a = item(), b = item({ id: 'p2:review:d1', projectId: 'p2', projectName: 'Beta' })
+    const a = item(), b = item({ id: 'p2:delivery:12', projectId: 'p2', projectName: 'Beta' })
     const done = { [a.id]: doneDismissal(a, NOW) }
     expect(isDismissed(a, done, NOW)).toBe(true)
     expect(isDismissed(b, done, NOW)).toBe(false)
@@ -85,10 +115,14 @@ describe('groupByProject / inboxTarget', () => {
     expect(groups.map((g) => [g.projectId, g.items.map((i) => i.id)])).toEqual([['p1', ['a1', 'a2']], ['p2', ['b1']]])
   })
 
-  it('Mission mode layers the place over the mission; Board mode uses the route', () => {
-    expect(inboxTarget(item(), 'agent')).toEqual({ pathname: '/', search: '?mission=c1&review=d1', place: 'review' })
-    expect(inboxTarget(item({ action: 'open-run', subjectId: 'r1', conversationId: null }), 'agent')).toEqual({ pathname: '/', search: '?job=r1', place: 'job' })
-    expect(inboxTarget(item(), 'kanban')).toEqual({ pathname: '/review/d1', search: '', place: 'review' })
-    expect(inboxTarget(item({ action: 'open-run', subjectId: 'r1' }), 'kanban')).toEqual({ pathname: '/jobs/r1', search: '', place: 'job' })
+  it('a Spec item opens its Spec panel: over its mission in Mission mode, over the board in Board mode', () => {
+    expect(inboxTarget(item(), 'agent')).toEqual({ pathname: '/', search: '?mission=c1&spec=12', place: 'spec' })
+    expect(inboxTarget(item({ conversationId: null }), 'agent')).toEqual({ pathname: '/', search: '?spec=12', place: 'spec' })
+    expect(inboxTarget(item(), 'kanban')).toEqual({ pathname: '/', search: '?spec=12', place: 'spec' })
+    // A chain opens in its mission; without one, the Spec it waits on.
+    const chain = { id: 'ch1', name: 'Checkout', standing: 'stopped' as const, current: 4, done: 1, total: 3 }
+    expect(inboxTarget(item({ kind: 'chain', action: 'open-chain', specId: null, chain }), 'agent')).toBeNull()
+    expect(inboxTarget(item({ kind: 'chain', action: 'open-chain', specId: null, chain, conversationId: null }), 'agent')).toEqual({ pathname: '/', search: '?spec=4', place: 'spec' })
+    expect(inboxTarget(item({ kind: 'limit', action: 'raise-limit', specId: null }), 'agent')).toBeNull()
   })
 })

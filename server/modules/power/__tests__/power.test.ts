@@ -6,7 +6,7 @@ import {
   INHIBITOR_HEALTHY_MS, MAX_INHIBITOR_RESTARTS, inhibitorCommand, parseKeepAwakeMode, parsePmsetPowerSource, powerPlatformOf,
   restartDecision, wakeNote, windowsInhibitorScript, type InhibitorCommand, type KeepAwakeMode, type PowerSource,
 } from '../domain'
-import { getPowerController, holdAwake, setPowerController } from '../registry'
+import { getPowerController, setPowerController } from '../registry'
 import type { InhibitorProcess } from '../ports'
 
 type Exit = { code: number | null; signal: string | null; error?: string }
@@ -359,16 +359,12 @@ describe('process probes', () => {
 })
 
 describe('the process binding', () => {
-  it('is a no-op while unbound and holds through the bound controller', () => {
+  it('binds and unbinds the process controller', () => {
     setPowerController(null)
     expect(getPowerController()).toBeNull()
-    expect(() => holdAwake('resume:demo/r1')()).not.toThrow()
     const h = harness()
     setPowerController(h.controller)
-    const release = holdAwake('resume:demo/r1')
-    expect(h.alive()).toBe(1)
-    release()
-    expect(h.alive()).toBe(0)
+    expect(getPowerController()).toBe(h.controller)
     setPowerController(null)
   })
 })

@@ -35,7 +35,7 @@ export const AGENT_ENV_WINDOWS_ALLOWLIST: readonly string[] = [
 /** Specrails' own control-plane and bundled-runtime variables. */
 export const AGENT_ENV_SPECRAILS_ALLOWLIST: readonly string[] = ['SPECRAILS_*']
 
-export interface AgentEnvInput {
+interface AgentEnvInput {
   mode: AgentEnvMode
   /** The environment the agent would inherit today (normally process.env). */
   sourceEnv: NodeJS.ProcessEnv

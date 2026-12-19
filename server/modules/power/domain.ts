@@ -15,14 +15,14 @@
 /** `runs`: awake while work is active (default). `always`: awake while the app runs. `off`: never. */
 export type KeepAwakeMode = 'runs' | 'always' | 'off'
 export const KEEP_AWAKE_MODES: readonly KeepAwakeMode[] = ['runs', 'always', 'off']
-export const DEFAULT_KEEP_AWAKE_MODE: KeepAwakeMode = 'runs'
+const DEFAULT_KEEP_AWAKE_MODE: KeepAwakeMode = 'runs'
 
 export function parseKeepAwakeMode(value: unknown): KeepAwakeMode {
   return KEEP_AWAKE_MODES.includes(value as KeepAwakeMode) ? value as KeepAwakeMode : DEFAULT_KEEP_AWAKE_MODE
 }
 
 /** What the server process is on. Anything but the three supported systems has no mechanism. */
-export type PowerPlatform = 'darwin' | 'win32' | 'linux' | 'other'
+type PowerPlatform = 'darwin' | 'win32' | 'linux' | 'other'
 
 export function powerPlatformOf(platform: string): PowerPlatform {
   return platform === 'darwin' || platform === 'win32' || platform === 'linux' ? platform : 'other'
@@ -110,7 +110,7 @@ export type AssertionState =
  * - `idle-sleep-prevented`: the machine will not sleep by itself; closing the lid still sleeps it.
  * - `none`: nothing keeps it awake (off, unsupported, failed).
  */
-export type WakeGuarantee = 'idle-sleep-prevented' | 'none'
+type WakeGuarantee = 'idle-sleep-prevented' | 'none'
 
 export interface PowerStatus {
   mode: KeepAwakeMode

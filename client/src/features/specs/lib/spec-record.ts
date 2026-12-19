@@ -5,16 +5,16 @@ import type { RunState } from '../../../components/ui/run-state/run-state'
 
 export type SpecState = 'intent' | 'saved' | 'building' | 'stopped' | 'delivered' | 'closed' | 'discarded'
 export type SpecMode = 'live' | 'alone'
-export type SpecActor = 'agent' | 'person'
+type SpecActor = 'agent' | 'person'
 export type CriterionKind = 'checkable' | 'judgement'
 
 export interface SpecCriterion { id: string; text: string; kind: CriterionKind; accepted: boolean; proposedBy: SpecActor; retiredBy?: string }
 export interface SpecQuestion { question: string; answer?: string; delegated?: boolean }
 export interface ReaderMark { id: string; about: 'criterion' | 'coverage' | 'question'; criterionId?: string; text: string; suggestion?: string; state: 'open' | 'dismissed' | 'resolved'; at: string }
-export interface SpecDecision { id: string; text: string; reason: string; at: string; by: SpecActor; criteria?: string[]; outsideSpec?: boolean }
-export interface SpecAmendment { id: string; change: 'added' | 'changed' | 'retired'; criterionId: string; before?: string; after?: string; kind?: CriterionKind; reason: string; at: string; by: SpecActor; state: 'pending' | 'applied' | 'rejected' }
-export interface SpecProof { criterionId: string; kind: 'test' | 'evidence' | 'note'; command?: { repositoryId: string; command: string; args: string[] }; artifact?: string; note?: string; registeredAt: string; passedOn?: string; passedAt?: string }
-export interface ReviewFinding { id: string; blocking: boolean; about: string; ref?: string; text: string; file?: string; line?: number; state: 'open' | 'closed'; openedIn: number; closedIn?: number }
+interface SpecDecision { id: string; text: string; reason: string; at: string; by: SpecActor; criteria?: string[]; outsideSpec?: boolean }
+interface SpecAmendment { id: string; change: 'added' | 'changed' | 'retired'; criterionId: string; before?: string; after?: string; kind?: CriterionKind; reason: string; at: string; by: SpecActor; state: 'pending' | 'applied' | 'rejected' }
+interface SpecProof { criterionId: string; kind: 'test' | 'evidence' | 'note'; command?: { repositoryId: string; command: string; args: string[] }; artifact?: string; note?: string; registeredAt: string; passedOn?: string; passedAt?: string }
+interface ReviewFinding { id: string; blocking: boolean; about: string; ref?: string; text: string; file?: string; line?: number; state: 'open' | 'closed'; openedIn: number; closedIn?: number }
 export interface ReviewRound { round: number; kind: 'full' | 'check'; at: string; candidateHash: string; approved: boolean; summary: string; reviewer?: string }
 
 export interface SpecRules {
@@ -29,7 +29,7 @@ export type SpecRuleName = keyof SpecRules
 export const SPEC_RULE_NAMES: readonly SpecRuleName[] = ['budget', 'machine', 'keepTheBar', 'personOnly', 'noProgress', 'specrailsFailure']
 
 export interface SpecStop { rule: SpecRuleName | 'person'; reason: string; at: string }
-export interface SpecDelivery { branch?: string; prUrl?: string; deliveredAt: string; commits: string[]; withOpenFindings?: boolean; unreviewedChanges?: boolean; pullRequests?: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }> }
+interface SpecDelivery { branch?: string; prUrl?: string; deliveredAt: string; commits: string[]; withOpenFindings?: boolean; unreviewedChanges?: boolean; pullRequests?: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }> }
 
 export interface SpecRecord {
   id: number
@@ -75,16 +75,17 @@ export interface SpecSummary {
   missing?: string[]
 }
 
-export type DeliveryGapKind = 'proof' | 'amendment' | 'verification' | 'review' | 'findings'
+type DeliveryGapKind = 'proof' | 'amendment' | 'verification' | 'review' | 'findings'
 export interface DeliveryGap { kind: DeliveryGapKind; text: string; refs?: string[] }
 export type CheckClass = 'passed' | 'new' | 'preexisting' | 'flaky' | 'environment' | 'not-run'
 export interface VerificationCheck { criterion?: string; kind: 'check' | 'proposed' | 'proof'; command: string; repository: string; class: CheckClass; detail?: string; output?: string }
-export interface LastVerification { status: string; deliverable: boolean; at: string; candidateHash: string; checks: VerificationCheck[]; missing?: string; installed?: string[] }
+interface LastVerification { status: string; deliverable: boolean; at: string; candidateHash: string; checks: VerificationCheck[]; missing?: string; installed?: string[] }
 
-export type RailStanding = 'stopped' | 'working' | 'delivering' | 'paused-quota' | 'paused-network' | 'queued' | 'watching-ci' | 'delivered'
-export type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'ended-budget' | 'ended-failure' | 'waiting-quota' | 'waiting-network' | 'waiting-ci' | 'waiting-queue'
+export type RailStanding = 'stopped' | 'working' | 'delivering' | 'paused-quota' | 'paused-network' | 'paused-limit' | 'queued' | 'watching-ci' | 'delivered'
+type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'ended-budget' | 'ended-failure' | 'waiting-quota' | 'waiting-network' | 'waiting-limit' | 'waiting-ci' | 'waiting-queue'
+/** `detail`: for `waiting-limit`, the limit's own text ("Today's spend of $20.00 has reached…"). */
 export interface RailLogLine { at: string; code: RailLogCode; detail?: string }
-export interface SpecUsage { workedMs: number; spentUsd: number | null; turns: number; turnLive: boolean; held: 'no' | 'quota' | 'network' }
+interface SpecUsage { workedMs: number; spentUsd: number | null; turns: number; turnLive: boolean; held: 'no' | 'quota' | 'network' }
 
 /** Everything the panel shows of one Spec (GET …/tickets/:id/build/state). */
 export interface SpecStanding {
@@ -121,7 +122,7 @@ export interface RailRow {
 
 export const activeCriteria = (record: Pick<SpecRecord, 'criteria'>): SpecCriterion[] => record.criteria.filter((criterion) => !criterion.retiredBy)
 export const openMarks = (record: Pick<SpecRecord, 'marks'>): ReaderMark[] => record.marks.filter((mark) => mark.state === 'open')
-export const pendingAmendments = (record: Pick<SpecRecord, 'amendments'>): SpecAmendment[] => record.amendments.filter((item) => item.state === 'pending')
+const pendingAmendments = (record: Pick<SpecRecord, 'amendments'>): SpecAmendment[] => record.amendments.filter((item) => item.state === 'pending')
 
 /** What an Intent still lacks before it can be saved, as codes the screen words itself. */
 export type IntentGap =
@@ -176,7 +177,7 @@ export function railRunState(standing: RailStanding): RunState {
   switch (standing) {
     case 'stopped': return 'blocked'
     case 'working': case 'delivering': case 'watching-ci': return 'working'
-    case 'paused-quota': case 'paused-network': return 'paused'
+    case 'paused-quota': case 'paused-network': case 'paused-limit': return 'paused'
     case 'queued': return 'queued'
     case 'delivered': return 'review'
   }
@@ -189,7 +190,7 @@ export function railRunState(standing: RailStanding): RunState {
  * launched, every Spec saved. `working`: a Spec is being built or about to be. `checks`: the
  * last delivery waits for its checks. `stopped`: a Spec stopped and waits for the person.
  */
-export type ChainStanding = 'plan' | 'ready' | 'working' | 'checks' | 'stopped' | 'held' | 'done'
+type ChainStanding = 'plan' | 'ready' | 'working' | 'checks' | 'stopped' | 'held' | 'done'
 export interface ChainMember {
   id: number
   title: string

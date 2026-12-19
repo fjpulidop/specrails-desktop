@@ -72,11 +72,6 @@ export function loadOrGenerateToken(): string {
   return _token
 }
 
-/** Returns the server token (for use in tests or the CLI). */
-export function getServerToken(): string {
-  return loadOrGenerateToken()
-}
-
 /**
  * Constant-time string comparison (H-05).
  *
@@ -116,7 +111,7 @@ export function isLoopbackAddress(addr: string | undefined): boolean {
  * Express middleware that rejects any request whose peer is not on the loopback
  * interface (H-02/H-03/H-04). Applied to endpoints that must work without a
  * token for the local client/CLI/telemetry to bootstrap, but must never be
- * reachable from the network: `/api/token`, `/otlp`, `/api/docs`.
+ * reachable from the network: `/api/token`, `/api/docs`.
  */
 export function requireLoopback(req: Request, res: Response, next: NextFunction): void {
   if (isLoopbackAddress(req.socket?.remoteAddress)) {
@@ -136,7 +131,7 @@ export function requireLoopback(req: Request, res: Response, next: NextFunction)
 // tauri.localhost, telemetry on 127.0.0.1) all match. A missing Host is allowed
 // (non-browser HTTP/1.0 clients); browsers always send one, so the rebinding
 // vector is still closed.
-export const ALLOWED_HOST_PATTERN = /^(localhost|127\.0\.0\.1|\[::1\]|tauri\.localhost)(:\d+)?$/
+const ALLOWED_HOST_PATTERN = /^(localhost|127\.0\.0\.1|\[::1\]|tauri\.localhost)(:\d+)?$/
 
 /** True when a Host header value is an allowed loopback host (or absent). */
 export function isAllowedHost(host: string | undefined): boolean {

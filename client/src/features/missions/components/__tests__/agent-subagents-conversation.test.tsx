@@ -15,7 +15,7 @@ vi.mock('../../../../hooks/useDesktop', () => ({
 vi.mock('../../../browser/context/WebViewModalContext', () => ({ useWebViewModal: () => ({ openWebView: vi.fn(), canOpenWebView: false }) }))
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { info: vi.fn(), error: vi.fn(), success: vi.fn() }), Toaster: () => null }))
 
-const conv = { id: 'c1', title: null, provider: 'claude', model: null, session_id: null, pinned_project_id: 'p1', tier_level: 0 as const, reasoning_effort: null, created_at: '', updated_at: '' }
+const conv = { id: 'c1', title: null, provider: 'claude', model: null, session_id: null, pinned_project_id: 'p1', reasoning_effort: null, created_at: '', updated_at: '' }
 vi.mock('../../lib/agent-api', async (orig) => {
   const actual = await orig<typeof import('../../lib/agent-api')>()
   return {

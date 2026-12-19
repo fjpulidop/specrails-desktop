@@ -28,7 +28,7 @@ export interface CaptureRect {
   height: number
 }
 
-export interface CapturedNode {
+interface CapturedNode {
   tag: string
   role: string | null
   text: string | null
@@ -37,7 +37,7 @@ export interface CapturedNode {
   styles: Record<string, string>
 }
 
-export interface TokenSet {
+interface TokenSet {
   color?: string
   backgroundColor?: string
   fontFamily?: string
@@ -52,7 +52,7 @@ export interface TokenSet {
   boxShadow?: string
 }
 
-export interface CapturedDesignTokens {
+interface CapturedDesignTokens {
   contractVersion: number
   anchor: TokenSet
   byTag: Record<string, TokenSet>
@@ -60,7 +60,7 @@ export interface CapturedDesignTokens {
   fonts: string[]
 }
 
-export interface CapturedNetworkRequest {
+interface CapturedNetworkRequest {
   method: string
   url: string
   status: number | null
@@ -104,7 +104,7 @@ export interface ElementProbe {
   path: BreadcrumbSegment[]
 }
 
-export interface BrowserSessionMeta {
+interface BrowserSessionMeta {
   id: string
   projectId: string
   url: string | null
@@ -120,7 +120,7 @@ export type BrowserInputEvent =
   | { type: 'key'; action: 'down' | 'up'; key: string; code?: string; text?: string; modifiers?: number }
   | { type: 'resize'; width: number; height: number; deviceScaleFactor?: number }
 
-export interface BreakpointCapture {
+interface BreakpointCapture {
   attachment: Attachment
   dataUrl: string
   viewport: { width: number; height: number }
@@ -428,12 +428,12 @@ export function createPointerInputCoalescer(
 // ─── Pure geometry helpers (unit-tested; keep coordinate logic out of the canvas
 //     component so it can be verified deterministically) ────────────────────────
 
-export interface Point {
+interface Point {
   x: number
   y: number
 }
 
-export interface DisplayRect {
+interface DisplayRect {
   left: number
   top: number
   width: number
@@ -509,12 +509,3 @@ export function clampRectToViewport(rect: CaptureRect, viewport: { width: number
   return { x: Math.round(left), y: Math.round(top), width: Math.round(right - left), height: Math.round(bottom - top) }
 }
 
-/** Count populated (non-empty) facets of a captured DOM for the panel badge. */
-export function domSummary(dom: CapturedDom): { nodeCount: number; htmlBytes: number; truncated: boolean; networkCount: number } {
-  return {
-    nodeCount: dom.nodes.length,
-    htmlBytes: dom.html.length,
-    truncated: dom.htmlTruncated,
-    networkCount: dom.networkRequests?.length ?? 0,
-  }
-}

@@ -12,7 +12,7 @@ import { trackTransientChild } from '../../../transient-children'
 import { resolveProjectExecution } from '../../../workspace-resolution'
 import { finaliseInvocationResult } from '../../accounting/runtime/result-event'
 
-export const PURE_MODEL_TIMEOUT_MS = 120_000
+const PURE_MODEL_TIMEOUT_MS = 120_000
 const MAX_OUTPUT_CHARS = 32_000
 
 export interface PureModelRequest {

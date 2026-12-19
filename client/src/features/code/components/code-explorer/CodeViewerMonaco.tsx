@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useActiveTheme } from '../../../settings/context/ThemeContext'
 import { ensureMonacoEnvironment, defineMonacoThemeFor } from '../../lib/monaco-setup'
 
-export interface CodeViewerMonacoProps {
+interface CodeViewerMonacoProps {
   content: string
   language: string
   initialLine?: number

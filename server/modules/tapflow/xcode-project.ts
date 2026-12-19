@@ -11,7 +11,7 @@
 export const XCODE_PROJECT_FILES = ['project.pbxproj', 'project.xcproj'] as const
 export const isJsonProjectFile = (file: string): boolean => file.endsWith('project.xcproj')
 
-export interface XcodeJsonTarget { name: string; productType: string | null; buildSettings: Record<string, unknown> }
+interface XcodeJsonTarget { name: string; productType: string | null; buildSettings: Record<string, unknown> }
 export interface XcodeJsonProject {
   targets: XcodeJsonTarget[]
   buildSettings: Record<string, unknown>

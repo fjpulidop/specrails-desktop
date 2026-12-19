@@ -7,7 +7,6 @@ import { useSidebarPin } from '../context/SidebarPinContext'
 import { useResizableSidebar } from '../hooks/useResizableSidebar'
 import { SidebarResizeGrip } from './SidebarResizeGrip'
 import { FEATURE_CODE_EXPLORER } from '../lib/feature-flags'
-import { BuilderSidebarEntry } from '../features/builder/components/project-builder/BuilderSidebarEntry'
 import { rightSidebarMinWidth, useTitleBarToolsInset } from '../lib/titlebar-tools-inset'
 
 const FOCUS_RING = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2'
@@ -24,10 +23,6 @@ export function ProjectRightSidebar() {
   const resize = useResizableSidebar('right-project', {
     side: 'right', defaultWidth: Math.max(208, minWidth), min: minWidth, max: 460, collapsedWidth: 0, expanded, docked,
   })
-
-  // Agents is intentionally HIDDEN in board mode (user decision 2026-07-22) —
-  // profiles/catalog remain reachable via the /agents route and Agent Mode
-  // surfaces; the board sidebar stays focused on the delivery flow.
 
   const navItems = [
     { to: '/', end: true, icon: LayoutDashboard, label: t('rightSidebar.dashboard') },
@@ -70,7 +65,6 @@ export function ProjectRightSidebar() {
 
       {/* Nav items */}
       <nav aria-label={t('rightSidebar.projectTitle')} className="flex-1 py-2 px-1.5 space-y-0.5">
-        <BuilderSidebarEntry expanded={expanded} />
         {navItems.map(({ to, end, icon: Icon, label }) => (
           <NavLink
             key={to}

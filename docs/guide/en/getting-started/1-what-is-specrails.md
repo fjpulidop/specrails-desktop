@@ -1,27 +1,21 @@
 # What is Specrails
 
-Specrails is an app for turning a software idea into a precise spec, an implementation and a delivery you can review. You start in Mission, where you work by talking to an agent. The Board shows the same project as specs and rails. See [Mission and Board](5-the-dashboard-tour.md).
+Specrails turns what you want into a change you can check. You talk with an agent in a **mission** until what you want is clear, save it as a **Spec**, and one agent builds it in its own copy of your code until it is delivered as a pull request.
 
-## Your first path
+## The path of a change
 
-1. Install the app and sign in to an AI provider.
-2. Try the [sample project](3-try-the-sample-project.md), [add your own project](4-adding-your-first-project.md), or [create a new product](8-create-a-new-product.md) from an idea.
-3. Open a mission and describe the problem. The agent agrees an [intent](../missions/6-intent-mode.md) with you before it writes a spec.
-4. Explore the change with the agent, or delegate the spec to a rail and watch its evidence.
-5. Review each affected repository before accepting its delivery.
+1. **Talk.** Open a mission and say what you want. The agent reads your project and asks what it needs. See [your first mission](../missions/1-first-mission.md).
+2. **Define.** The agent writes it down as an **Intent**: the problem, the outcome and the acceptance criteria. You accept each criterion and save it as a **Spec**. See [from Intent to Spec](../missions/2-from-intent-to-spec.md).
+3. **Build.** One agent builds the Spec on its own branch, in its own checkout: **live**, with you in the conversation, or **alone, on a rail**, within the rules you set. See [live or alone](../building/1-live-or-alone.md).
+4. **Deliver.** The agent proves each criterion, Specrails runs the project's checks, another agent reviews the change, and the work is delivered as a draft pull request. See [verification, review and delivery](../building/3-verification-review-and-delivery.md).
+5. **Decide.** You merge the pull request, or close or discard the Spec. What waits for you shows in the [inbox](7-the-inbox.md).
 
-A mission can explore, inspect files, operate the browser and supervise processes as well as implement. A spec records what must change; a loop defines how the work proceeds. These are separate decisions.
+The agent works in its own checkout, never in your project folder, and nothing reaches your main branch unless you merge it.
 
 ## What runs where
 
-Specrails is one app. Desktop includes its engine, **Specrails Core**: when you add a project, Desktop uses Core to prepare the workflow files your provider needs, and the built-in Implement loop uses Core to plan, develop, verify and review the change before handing the result back to Desktop. Desktop owns everything around it: missions, the Board, worktrees, commits, pull requests and history.
+Specrails is one app. It works through a coding CLI you install and sign in to (Claude Code, Codex, Gemini or Kimi) or through a local engine you connect. Its engine, **Specrails Core**, is built in: you never install it or add it to your repositories. **Settings ▸ Updates ▸ Specrails Core** shows the version in use. See [updates](../settings/5-updates.md).
 
-Desktop and Core work through a coding CLI that you install and sign in to (such as Claude Code or Codex CLI), or through a local OpenAI-compatible engine that you connect. Local project history does not mean model calls stay on your machine: provider calls and configured integrations can send context and incur charges.
+Your projects, missions and Specs are kept on your computer. Model calls go to the provider you choose and can cost money. See [where your data lives](../settings/4-where-your-data-lives.md).
 
-## Core is built into Desktop
-
-Core is not a separate product. You don't install it, run it from a terminal or add it to your repositories. Desktop includes a tested version; **Settings ▸ Updates ▸ Specrails Core** shows the version in use and applies Core updates to all your projects. See [updates](../settings/5-updates.md).
-
-This guide describes the current product workflow. Check your installed version and [release notes](https://github.com/fjpulidop/specrails-desktop/releases) if a control is unavailable.
-
-Continue with [installation](2-installing-and-first-run.md) or [your first mission](../missions/1-first-mission.md).
+Continue with [installation](2-installing-and-first-run.md).

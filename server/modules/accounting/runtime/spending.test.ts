@@ -41,7 +41,7 @@ describe('getSpending', () => {
     expect(r.topTickets).toEqual([])
   })
 
-  it('sums totals across surfaces and only counts success rows in averages', () => {
+  it('sums totals across surfaces and statuses; spend only (no failure rate, no per-run average, no modes)', () => {
     const now = new Date().toISOString()
     seed(db, [
       { id: 'a', surface: 'job', status: 'success', total_cost_usd: 1.0, num_turns: 2, model: 'sonnet', started_at: now, duration_ms: 1000 },
@@ -51,8 +51,11 @@ describe('getSpending', () => {
     const r = getSpending(db, 'p1', { period: 'all' })
     expect(r.summary.totalRuns).toBe(3)
     expect(r.summary.totalCostUsd).toBeCloseTo(4.0)
-    expect(r.summary.failureRate).toBeCloseTo(1 / 3)
-    expect(r.summary.avgCostPerRun).toBeCloseTo(2.0)
+    expect(r.summary.pricedRuns).toBe(2)
+    expect(r.summary.unpricedRuns).toBe(1)
+    expect(r.summary).not.toHaveProperty('failureRate')
+    expect(r.summary).not.toHaveProperty('avgCostPerRun')
+    expect(r).not.toHaveProperty('byMode')
   })
 
   it('summary.totalTokens sums all four token tiers across rows', () => {
@@ -91,20 +94,6 @@ describe('getSpending', () => {
     const unatt = r.topTickets.find((t) => t.ticketId === null)
     expect(unatt?.isUnattributed).toBe(true)
     expect(unatt?.totalCostUsd).toBeCloseTo(1)
-  })
-
-  it('byMode counts only ticket-creating runs as ticketsCreated', () => {
-    const now = new Date().toISOString()
-    seed(db, [
-      { id: 'a', surface: 'quick-spec', status: 'success', ticket_id: 1, total_cost_usd: 0.1, duration_ms: 500, started_at: now },
-      { id: 'b', surface: 'quick-spec', status: 'success', ticket_id: null, total_cost_usd: 0.1, started_at: now },
-      { id: 'c', surface: 'explore-spec', status: 'success', ticket_id: 2, total_cost_usd: 0.7, started_at: now },
-    ])
-    const r = getSpending(db, 'p1', { period: 'all' })
-    const quick = r.byMode.find((m) => m.mode === 'quick')!
-    expect(quick.totalRuns).toBe(2)
-    expect(quick.ticketsCreated).toBe(1)
-    expect(r.byMode.find((m) => m.mode === 'explore')!.ticketsCreated).toBe(1)
   })
 
   it('byProvider splits authoritative vs estimated cost', () => {
@@ -167,7 +156,6 @@ describe('getSpending', () => {
       unpricedRuns: 2,
       usageReportedRuns: 0,
       usageUnavailableRuns: 2,
-      avgCostPerRun: null,
       deltaPct: null,
     })
     expect(r.byProvider).toContainEqual(expect.objectContaining({
@@ -184,10 +172,7 @@ describe('getSpending', () => {
       count: 2,
       unpricedCount: 2,
     }))
-    expect(r.byMode.find((m) => m.mode === 'quick')).toMatchObject({
-      avgCostPerSpec: null,
-      unpricedCount: 1,
-    })
+    expect(r.bySurface.find((s) => s.surface === 'quick-spec')?.unpricedCount).toBe(1)
     expect(r.bySurface.find((s) => s.surface === 'job')?.unpricedCount).toBe(1)
     expect(r.dailyTimeline.reduce((n, d) => n + (d.unpricedCount ?? 0), 0)).toBe(2)
     expect(r.topTickets.find((ticket) => ticket.ticketId === 41)).toMatchObject({
@@ -229,7 +214,6 @@ describe('getSpending', () => {
       unpricedRuns: 1,
       usageReportedRuns: 1,
       usageUnavailableRuns: 1,
-      avgCostPerRun: null,
       deltaPct: null,
     })
     expect(r.byProvider.find((p) => p.provider === 'kimi')).toMatchObject({
@@ -507,23 +491,6 @@ describe('getSpending edge cases', () => {
     const r = getSpending(db, 'p1', { period: 'all', ticketId: 7 })
     expect(r.summary.totalCostUsd).toBe(1)
   })
-
-  // M18: byMode counts DISTINCT tickets, not rows.
-  it('byMode ticketsCreated counts distinct tickets, not turn rows', () => {
-    const now = new Date().toISOString()
-    // One Explore spec, 3 turn-rows all back-filled with the same ticket_id.
-    seed(db, [
-      { id: 'e1', surface: 'explore-spec', status: 'success', ticket_id: 42, total_cost_usd: 1, conversation_id: 'c1', started_at: now },
-      { id: 'e2', surface: 'explore-spec', status: 'success', ticket_id: 42, total_cost_usd: 2, conversation_id: 'c1', started_at: now },
-      { id: 'e3', surface: 'explore-spec', status: 'success', ticket_id: 42, total_cost_usd: 3, conversation_id: 'c1', started_at: now },
-    ])
-    const r = getSpending(db, 'p1', { period: 'all' })
-    const explore = r.byMode.find((m) => m.mode === 'explore')!
-    expect(explore.totalRuns).toBe(3)        // 3 turn rows
-    expect(explore.ticketsCreated).toBe(1)   // but only ONE ticket
-    // avgCostPerSpec = total success ticket cost (6) / distinct successful tickets (1)
-    expect(explore.avgCostPerSpec).toBeCloseTo(6)
-  })
 })
 
 describe('H24 derived aggregates', () => {
@@ -542,36 +509,6 @@ describe('H24 derived aggregates', () => {
       { provider: 'claude', model: 'opus', count: 1, costUsd: 5, estimatedCostUsd: 0 },
       { provider: 'claude', model: 'sonnet', count: 2, costUsd: 3, estimatedCostUsd: 0 },
     ])
-  })
-
-  it('byMode dominantModel picks the most frequent model per surface', () => {
-    const now = new Date().toISOString()
-    seed(db, [
-      { id: 'a', surface: 'quick-spec', model: 'haiku', total_cost_usd: 0.1, started_at: now },
-      { id: 'b', surface: 'quick-spec', model: 'haiku', total_cost_usd: 0.1, started_at: now },
-      { id: 'c', surface: 'quick-spec', model: 'opus', total_cost_usd: 9, started_at: now },
-      { id: 'd', surface: 'explore-spec', model: 'sonnet', total_cost_usd: 0.5, started_at: now },
-      { id: 'e', surface: 'job', model: 'opus', total_cost_usd: 1, started_at: now },
-    ])
-    const r = getSpending(db, 'p1', { period: 'all' })
-    expect(r.byMode.find((m) => m.mode === 'quick')!.dominantModel).toBe('haiku')
-    expect(r.byMode.find((m) => m.mode === 'explore')!.dominantModel).toBe('sonnet')
-  })
-
-  it('byMode sparkline matches the dailyTimeline per-surface costs', () => {
-    const today = new Date()
-    const yesterday = new Date(today.getTime() - 86_400_000).toISOString()
-    seed(db, [
-      { id: 'a', surface: 'quick-spec', total_cost_usd: 0.4, started_at: yesterday },
-      { id: 'b', surface: 'quick-spec', total_cost_usd: 0.6, started_at: today.toISOString() },
-      { id: 'c', surface: 'explore-spec', total_cost_usd: 2, started_at: today.toISOString() },
-    ])
-    const r = getSpending(db, 'p1', { period: '7d' })
-    const quick = r.byMode.find((m) => m.mode === 'quick')!
-    expect(quick.sparkline).toHaveLength(r.dailyTimeline.length)
-    expect(quick.sparkline).toEqual(r.dailyTimeline.map((d) => d.quickCostUsd))
-    const explore = r.byMode.find((m) => m.mode === 'explore')!
-    expect(explore.sparkline).toEqual(r.dailyTimeline.map((d) => d.exploreCostUsd))
   })
 
   it('bySurface counts rows with null cost and zero-fills absent surfaces', () => {
@@ -739,37 +676,6 @@ describe('provider-aligned model filter (modelKeys)', () => {
   })
 })
 
-// BUG-ANALYTICS-33: byMode carries an estimated split so QuickVsExploreCard can
-// mark codex/gemini per-spec figures as estimates.
-describe('byMode estimated split', () => {
-  let db: DbInstance
-  beforeEach(() => { db = initDb(':memory:') })
-
-  it('splits estimatedCostUsd per mode', () => {
-    const now = new Date().toISOString()
-    seed(db, [
-      { id: 'q1', provider: 'claude', surface: 'quick-spec', status: 'success', ticket_id: 1, total_cost_usd: 0.2, total_cost_usd_estimated: false, started_at: now },
-      { id: 'e1', provider: 'codex', surface: 'explore-spec', status: 'success', ticket_id: 2, total_cost_usd: 0.5, total_cost_usd_estimated: true, started_at: now },
-    ])
-    const r = getSpending(db, 'p1', { period: 'all' })
-    const quick = r.byMode.find((m) => m.mode === 'quick')!
-    expect(quick.totalCostUsd).toBeCloseTo(0.2)
-    expect(quick.estimatedCostUsd).toBe(0)
-    const explore = r.byMode.find((m) => m.mode === 'explore')!
-    expect(explore.totalCostUsd).toBeCloseTo(0.5)
-    expect(explore.estimatedCostUsd).toBeCloseTo(0.5)
-  })
-
-  it('estimatedCostUsd is 0 for a pure-claude mode', () => {
-    const now = new Date().toISOString()
-    seed(db, [
-      { id: 'q1', surface: 'quick-spec', status: 'success', ticket_id: 1, total_cost_usd: 0.3, started_at: now },
-    ])
-    const r = getSpending(db, 'p1', { period: 'all' })
-    expect(r.byMode.find((m) => m.mode === 'quick')!.estimatedCostUsd).toBe(0)
-  })
-})
-
 // BUG-ANALYTICS-18/36: topTickets title/isDeleted enrichment via injected resolver.
 describe('topTickets title enrichment', () => {
   let db: DbInstance
@@ -898,13 +804,12 @@ describe('getInvocations cost sort (BUG-35)', () => {
   })
 })
 
-// ─── getAgentMissionSpending (agent-chat ledger, desktop.sqlite) ─────────────
+// ─── Agent-mission spending (agent-chat ledger, desktop.sqlite) ───────────────
 
-describe('getAgentMissionSpending', () => {
+describe('getSpending agentMissions', () => {
   it('sums pinned-project mission turns with estimated split, prev period, and top conversations', async () => {
     const { initDesktopDb, recordAgentInvocation } = await import('../../../desktop-db')
     const { createAgentConversation } = await import('../../agents/runtime/agent-store')
-    const { getAgentMissionSpending } = await import('./spending')
     const ddb = initDesktopDb(':memory:')
     const conv = createAgentConversation(ddb, { pinnedProjectId: 'proj-1' })
 
@@ -925,7 +830,7 @@ describe('getAgentMissionSpending', () => {
     recordAgentInvocation(ddb, { ...base, id: 'a4', project_id: 'proj-2', started_at: iso(1), total_cost_usd: 9 } as never)
     recordAgentInvocation(ddb, { ...base, id: 'a5', project_id: null, started_at: iso(1), total_cost_usd: 9 } as never)
 
-    const result = getAgentMissionSpending(ddb, 'proj-1', { period: '30d' })
+    const result = getSpending(initDb(':memory:'), 'proj-1', { period: '30d' }, undefined, ddb).agentMissions!
     expect(result.summary.totalCostUsd).toBeCloseTo(0.75)
     expect(result.summary.estimatedCostUsd).toBeCloseTo(0.25)
     expect(result.summary.prevTotalCostUsd).toBeCloseTo(1.0)
@@ -942,23 +847,21 @@ describe('getAgentMissionSpending', () => {
 
   it('splits out the Intent turns (surface=flow) inside the mission total', async () => {
     const { initDesktopDb, recordAgentInvocation } = await import('../../../desktop-db')
-    const { getAgentMissionSpending } = await import('./spending')
     const ddb = initDesktopDb(':memory:')
     const started_at = new Date(Date.now() - 3_600_000).toISOString()
     const base = { conversation_id: 'c', provider: 'claude', status: 'success' as const, project_id: 'proj-1', started_at }
     recordAgentInvocation(ddb, { ...base, id: 'm', total_cost_usd: 0.5 })
     recordAgentInvocation(ddb, { ...base, id: 'f1', surface: 'flow', total_cost_usd: 0.25 })
     recordAgentInvocation(ddb, { ...base, id: 'f2', surface: 'flow', total_cost_usd: 0.75 })
-    const result = getAgentMissionSpending(ddb, 'proj-1', { period: '7d' })
+    const result = getSpending(initDb(':memory:'), 'proj-1', { period: '7d' }, undefined, ddb).agentMissions!
     expect(result.summary).toMatchObject({ totalCostUsd: 1.5, turns: 3, flowCostUsd: 1, flowTurns: 2 })
     expect(ddb.prepare("SELECT id FROM agent_invocations WHERE surface = 'agent-chat'").all()).toEqual([{ id: 'm' }])
   })
 
   it('empty ledger yields zeroed summary', async () => {
     const { initDesktopDb } = await import('../../../desktop-db')
-    const { getAgentMissionSpending } = await import('./spending')
     const ddb = initDesktopDb(':memory:')
-    const result = getAgentMissionSpending(ddb, 'proj-1', { period: '7d' })
+    const result = getSpending(initDb(':memory:'), 'proj-1', { period: '7d' }, undefined, ddb).agentMissions!
     expect(result.summary.totalCostUsd).toBe(0)
     expect(result.summary.turns).toBe(0)
     expect(result.topConversations).toEqual([])
@@ -1007,7 +910,6 @@ describe('getSpending with the agent ledger (mission / intent virtual surfaces)'
     expect(r.summary.prevTotalCostUsd).toBeCloseTo(4)
     // An unpriced row in the window suppresses the delta (partial totals).
     expect(r.summary.deltaPct).toBeNull()
-    expect(r.summary.avgCostPerRun).toBeNull()
 
     const surface = (s: string) => r.bySurface.find((b) => b.surface === s)
     expect(surface('mission')).toMatchObject({ count: 2, costUsd: 1, unpricedCount: 1 })
@@ -1091,7 +993,6 @@ describe('getSpending with the agent ledger (mission / intent virtual surfaces)'
     expect(r.summary.totalCostUsd).toBeCloseTo(4)
     expect(r.summary.prevTotalCostUsd).toBeCloseTo(2)
     expect(r.summary.deltaPct).toBeCloseTo(100)
-    expect(r.summary.avgCostPerRun).toBeCloseTo(2)
   })
 
   it('getInvocations merges agent rows, marks them, and pages the merged order', async () => {

@@ -1,8 +1,8 @@
 /**
  * Progressive disclosure (pure): which Specrails concepts a person sees first.
  *
- * A newcomer starts as a chat, as in their CLI. Board, specs, rails, Intent and
- * loops appear when real usage says they are useful (a spec, a rail or a run
+ * A newcomer starts as a chat, as in their CLI. The Board, Specs and rails
+ * appear when real usage says they are useful (a Spec, a chain or a rail
  * exists) or the person opens them once (a first-use flag). The app setting
  * `interfaceLevel` is `auto` (this rule) or `full` (everything, as before).
  *
@@ -11,50 +11,46 @@
  * existing`), and every concept with usage or a first-use flag stays shown.
  */
 
-export const INTERFACE_LEVELS = ['auto', 'full'] as const
-export type InterfaceLevel = (typeof INTERFACE_LEVELS)[number]
+const INTERFACE_LEVELS = ['auto', 'full'] as const
+type InterfaceLevel = (typeof INTERFACE_LEVELS)[number]
 
 /** The concepts that appear progressively. Missions are always there: they are the chat. */
-export const DISCLOSURE_CONCEPTS = ['board', 'specs', 'rails', 'intent', 'loops'] as const
-export type DisclosureConcept = (typeof DISCLOSURE_CONCEPTS)[number]
+export const DISCLOSURE_CONCEPTS = ['board', 'specs', 'rails'] as const
+type DisclosureConcept = (typeof DISCLOSURE_CONCEPTS)[number]
 
 /** The "coming from Claude Code / Codex" equivalence hints, each shown once. */
-export const CONCEPT_HINTS = ['mission', 'intent', 'spec', 'rail', 'loop'] as const
-export type ConceptHint = (typeof CONCEPT_HINTS)[number]
+export const CONCEPT_HINTS = ['mission', 'spec', 'rail'] as const
+type ConceptHint = (typeof CONCEPT_HINTS)[number]
 
 /** Whether the install already had usage the first time the rule ran (written once). */
 export type InterfaceBaseline = 'new' | 'existing'
 /** What the person sees: everything, or the guided subset. */
-export type InterfaceEffective = 'guided' | 'full'
+type InterfaceEffective = 'guided' | 'full'
 /** Why a concept shows: the full interface, real usage, or the person opened it once. */
-export type RevealReason = 'full' | 'usage' | 'first-use'
+type RevealReason = 'full' | 'usage' | 'first-use'
 
 /** Real usage of one project (counts; never contents). */
 export interface ProjectUsage {
   projectId: string
   specs: number
-  /** Specs assigned to rails. */
+  /** Chains of Specs, any state. */
+  chains: number
+  /** Specs built alone on a rail (building, delivered or stopped). */
   rails: number
-  /** Intent sessions, any state. */
-  intents: number
-  jobs: number
-  loopRuns: number
 }
 
 export interface InstallUsage {
   projects: readonly ProjectUsage[]
-  /** Loops the person made (built-ins excluded). */
-  customLoops: number
+  /** Missions (conversations), across projects. */
+  missions: number
 }
 
 export interface UsageTotals {
   projects: number
+  missions: number
   specs: number
+  chains: number
   rails: number
-  intents: number
-  jobs: number
-  loopRuns: number
-  customLoops: number
 }
 
 export interface DisclosureView {
@@ -112,7 +108,7 @@ function listOf<T extends string>(allowed: readonly T[], raw: unknown): T[] {
 }
 
 /** A stored JSON list (tolerant: unreadable or unknown entries are dropped). */
-export function parseStoredList<T extends string>(allowed: readonly T[], raw: string | undefined): T[] {
+function parseStoredList<T extends string>(allowed: readonly T[], raw: string | undefined): T[] {
   if (!raw) return []
   try { return listOf(allowed, JSON.parse(raw)) } catch { return [] }
 }
@@ -169,12 +165,10 @@ export function totalsOf(usage: InstallUsage): UsageTotals {
   const sum = (key: keyof Omit<ProjectUsage, 'projectId'>) => usage.projects.reduce((total, project) => total + Math.max(0, project[key] || 0), 0)
   return {
     projects: usage.projects.length,
+    missions: Math.max(0, usage.missions || 0),
     specs: sum('specs'),
+    chains: sum('chains'),
     rails: sum('rails'),
-    intents: sum('intents'),
-    jobs: sum('jobs'),
-    loopRuns: sum('loopRuns'),
-    customLoops: Math.max(0, usage.customLoops || 0),
   }
 }
 
@@ -197,10 +191,8 @@ export function showEverything(view: DisclosureView): DisclosureView {
  * The rule, per concept, under the guided level (an OR across projects: what
  * one project uses shows everywhere, so switching project never hides it):
  *
- * - specs: a spec exists in any project;
- * - rails: a spec sits on a rail, or any run (job) exists;
- * - intent: an Intent session exists (its first offer comes from the agent, in the chat);
- * - loops: a loop of the person's own exists, or a loop has run;
+ * - specs: a Spec or a chain of Specs exists in any project;
+ * - rails: a Spec is (or was) built alone on a rail;
  * - board: specs or rails show.
  *
  * A first-use flag (the person opened the surface, or the agent offered it)
@@ -222,12 +214,10 @@ export function resolveDisclosure(input: {
     for (const concept of DISCLOSURE_CONCEPTS) reasons[concept] = 'full'
   } else {
     const used: Record<Exclude<DisclosureConcept, 'board'>, boolean> = {
-      specs: (usage?.specs ?? 0) > 0,
-      rails: (usage?.rails ?? 0) > 0 || (usage?.jobs ?? 0) > 0,
-      intent: (usage?.intents ?? 0) > 0,
-      loops: (usage?.customLoops ?? 0) > 0 || (usage?.loopRuns ?? 0) > 0,
+      specs: (usage?.specs ?? 0) > 0 || (usage?.chains ?? 0) > 0,
+      rails: (usage?.rails ?? 0) > 0,
     }
-    for (const concept of ['specs', 'rails', 'intent', 'loops'] as const) {
+    for (const concept of ['specs', 'rails'] as const) {
       reasons[concept] = used[concept] ? 'usage' : flagged.has(concept) ? 'first-use' : null
     }
     reasons.board = reasons.specs === 'usage' || reasons.rails === 'usage'

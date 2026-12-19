@@ -18,8 +18,12 @@ export interface RailFacts {
   started: boolean
   /** Other rails already fill the places there are: this one waits its turn. */
   queued?: boolean
-  /** The provider's usage limit or the network is holding the work: time that does not count. */
-  held: 'no' | 'quota' | 'network'
+  /**
+   * What holds the work, if anything: the provider's usage limit or the network (time that does not
+   * count), or a spending limit of the project or of the app that is used up for now (`limit`):
+   * nothing new is started or said until it resets or the person raises it.
+   */
+  held: 'no' | 'quota' | 'network' | 'limit'
   /** Time the agent has worked on this Spec, without the time it was held. */
   workedMs: number
   /** What it has spent; null when the provider does not say. */
@@ -38,8 +42,8 @@ export interface RailFacts {
 
 export type RailAction =
   | { kind: 'none' }
-  /** Held by the provider or the network: nothing to do but wait. */
-  | { kind: 'wait'; why: 'quota' | 'network' | 'ci' | 'queue' }
+  /** Held by the provider, the network or a spending limit, or waiting for checks or a place: nothing to do but wait. */
+  | { kind: 'wait'; why: 'quota' | 'network' | 'limit' | 'ci' | 'queue' }
   /** Say something to the agent: a new turn when it is idle, a note into the turn when one is running. */
   | { kind: 'tell'; about: 'start' | 'continue' | 'budget' | 'noProgress' | 'ci' | 'conflict'; text: string }
   /** End the work without a delivery. `interrupt`: a turn is running and has to be cut first. */
@@ -51,7 +55,7 @@ export type RailAction =
    */
   | { kind: 'finish'; why: 'passing' | 'budget' | 'specrailsFailure'; interrupt: boolean }
 
-export const BUDGET_WARNING_AT = 0.8
+const BUDGET_WARNING_AT = 0.8
 
 function budgetUsed(facts: RailFacts): { fraction: number; over: string | null } {
   const { minutes, spendUsd } = facts.rules.budget

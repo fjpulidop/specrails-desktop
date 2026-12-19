@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { probeConnection, getCachedModels, getCachedProbe, setCachedProbe, clearCachedProbe, _resetForTests, LOCAL_PROBE_TIMEOUT_MS } from './local-engine-detection'
+import { probeConnection, getCachedModels, getCachedProbe, setCachedProbe, _resetForTests, LOCAL_PROBE_TIMEOUT_MS } from './local-engine-detection'
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
@@ -67,7 +67,5 @@ describe('probe cache', () => {
     expect(getCachedProbe('x')?.models).toEqual(['m1'])
     setCachedProbe('x', { reachable: true, installed: true, executable: true, authState: 'unauthenticated', models: [], latencyMs: 1 })
     expect(getCachedModels('x')).toEqual([])
-    clearCachedProbe('x')
-    expect(getCachedProbe('x')).toBeNull()
   })
 })

@@ -91,8 +91,8 @@ describe('a conversation that builds a Spec', () => {
     expect(renewed.coreSessionId).toBe(`flow:spec-${id}:1`)
     expect(renewed.briefing).toContain('# The Spec you are building')
     expect((await turns.renewSession!('conv-1', `spec-${id}`))!.coreSessionId).toBe(`flow:spec-${id}:2`)
-    expect(await turns.handoff!('conv-1', `spec-${id}`)).toBeNull()
-    expect(await turns.offerable!('conv-1')).toBe(false)
+    // Nothing of the old Intent: no handoff note to read, no offer to make.
+    expect('handoff' in turns || 'offerable' in turns).toBe(false)
   })
 
   it('names every checkout when the Spec spans several repositories, and prepares the turn', () => {

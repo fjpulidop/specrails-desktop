@@ -5,6 +5,7 @@
 //
 // Answers: 200/201 done; 404 no such chain or Spec; 409 refused, with the reason.
 
+import { specStateEffects } from './spec-state-effects'
 import type { Request, Response } from 'express'
 import { SpecChainError, type SpecChain } from './modules/specs/domain/spec-chain'
 import { SpecRecordError } from './modules/specs/domain/spec-record'
@@ -16,7 +17,7 @@ import type { ProjectRoutesDeps } from './project-router-helpers'
 
 export function registerSpecChainRoutes(deps: ProjectRoutesDeps): void {
   const { router, ctx, ticketPath, registry } = deps
-  const envOf = (req: Request) => buildEnvOf(ctx(req).project, ticketPath(req), registry.desktopDb)
+  const envOf = (req: Request) => buildEnvOf(ctx(req).project, ticketPath(req), registry.desktopDb, specStateEffects(ctx(req)))
   const fail = (res: Response, error: unknown, what: string): void => {
     if (error instanceof SpecNotFoundError) { res.status(404).json({ error: 'spec_not_found' }); return }
     if (error instanceof SpecChainError || error instanceof SpecRecordError) { res.status(error.code.startsWith('unknown') ? 404 : 409).json({ error: error.code, detail: error.message, ...(error.details ? { details: error.details } : {}) }); return }
@@ -79,6 +80,9 @@ export function registerSpecChainRoutes(deps: ProjectRoutesDeps): void {
   // POST /:projectId/spec-chains/:chainId/launch { rules?: { <rule>: value }, engine? }: from here on each Spec starts when
   // the one before it has finished. `rules` are set on every Spec that has not started.
   router.post('/:projectId/spec-chains/:chainId/launch', (req: Request, res: Response) => {
+    // Its Specs are built with nobody present: a chain is not launched while a spending limit is used up.
+    const spent = ctx(req).dailyBudgetRejection?.()
+    if (spent) { res.status(409).json(spent); return }
     try {
       const input = body(req)
       const rules = input.rules && typeof input.rules === 'object' && !Array.isArray(input.rules) ? input.rules as Record<string, unknown> : undefined

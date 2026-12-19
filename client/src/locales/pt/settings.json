@@ -12,47 +12,14 @@
   "errors": {
     "saveFailed": "Falha ao guardar"
   },
-  "telemetry": {
-    "title": "Telemetria do pipeline",
-    "description": "Capture uso de tokens, durações de fases e atividade de subagentes para exportação de diagnóstico. Ativada por omissão.",
-    "toggleLabel": "Ativar telemetria do pipeline",
-    "toggleDescription": "Quando ativa, os dados OTEL dos jobs do pipeline são capturados localmente. Use o botão <mono>Exportar diagnóstico</mono> em qualquer cartão de job para descarregar.",
-    "enabled": "Telemetria do pipeline ativada",
-    "disabled": "Telemetria do pipeline desativada",
-    "saveFailed": "Falha ao guardar a definição de telemetria"
-  },
-  "prePrompt": {
-    "title": "Pre-prompt de rail",
-    "description": "Instruções extra específicas do projeto, acrescentadas aos jobs de rail implement depois do contexto da spec e antes da execução.",
-    "label": "Pre-prompt",
-    "placeholder": "Exemplo: Prefira alterações incrementais, mantenha as migrações retrocompatíveis e adicione testes a cada alteração de rail.",
-    "helper": "Use isto para orientações estáveis do projeto que devem acompanhar cada execução de implementação em rail.",
-    "saveButton": "Guardar pre-prompt",
-    "cleared": "Pre-prompt limpo",
-    "saved": "Pre-prompt guardado",
-    "saveFailed": "Falha ao guardar o pre-prompt"
-  },
   "budget": {
-    "title": "Orçamento",
-    "description": "Defina um limite de gasto diário para este projeto. As execuções pausam ao atingi-lo.",
+    "title": "Limites de gasto",
+    "description": "Defina um limite de gasto diário para este projeto. Os rails esperam enquanto estiver esgotado.",
     "dailyLabel": "Limite diário",
-    "dailyHelper": "O gasto é contado nas últimas 24 horas. As execuções pausam ao atingir o limite.",
-    "perJobLabel": "Alerta de custo por execução (USD)",
-    "perJobHelper": "Receba um alerta quando uma única execução deste projeto custar mais do que isto.",
-    "perJobPlaceholder": "ex.: 0.50",
+    "dailyHelper": "O gasto é contado nas últimas 24 horas. Os rails esperam enquanto o limite estiver esgotado.",
     "invalidNumber": "Introduza um número positivo ou deixe em branco para desativar",
-    "perJobAlertDisabled": "Alerta de custo por execução desativado",
-    "alertSet": "Alerta definido para execuções acima de {{amount}}",
-    "saveThresholdFailed": "Falha ao guardar o limiar",
     "dailyCurrent": "Atualmente {{amount}} por dia",
-    "dailyNone": "Sem limite diário",
-    "resumeOnDailyReset": {
-      "label": "Retomar as execuções retidas pelo limite diário quando o dia reiniciar",
-      "helper": "Quando o dia reinicia, uma execução retida apenas pelo limite diário continua sozinha assim que houver capacidade. Uma execução que pausou, ou que o próprio limite por execução ainda retém, continua à sua espera.",
-      "enabled": "As execuções retidas pelo limite diário serão retomadas quando o dia reiniciar",
-      "disabled": "As execuções retidas pelo limite diário vão esperar por si",
-      "saveFailed": "Não foi possível guardar a definição"
-    }
+    "dailyNone": "Sem limite diário"
   },
   "desktop": {
     "nav": {
@@ -76,14 +43,9 @@
     "description": "Aparência, fornecedores de IA, atualizações e preferências gerais do Desktop.",
     "registeredProjects": "Projetos registados",
     "noProjects": "Ainda não há projetos registados",
-    "techUrlDescription": "URL base para a API specrails-tech (predefinição: http://localhost:3000)",
-    "techUrlSaved": "URL do specrails-tech guardado",
-    "techUrlSaveFailed": "Falha ao guardar o URL",
-    "budgetAlertsHeading": "Orçamento e alertas",
+    "budgetAlertsHeading": "Limites de gasto",
     "dailyBudgetLabel": "Limite diário de toda a app",
-    "dailyBudgetHelper": "Um único limite de gasto diário para todos os projetos. As execuções pausam ao atingi-lo.",
-    "perJobHelper": "Receba um alerta quando uma única execução custar mais do que isto. Deixe em branco para não receber alertas.",
-    "costAlertsDisabled": "Alertas de custo desativados",
+    "dailyBudgetHelper": "Um limite de gasto diário para todos os projetos. Os rails esperam enquanto estiver esgotado.",
     "projectRemoved": "Projeto removido",
     "projectRemoveFailed": "Falha ao remover o projeto",
     "onboardingHeading": "Onboarding",
@@ -102,7 +64,6 @@
       "agents": "Agentes",
       "system": "Sistema"
     },
-    "unsavedChanges": "Alterações não guardadas",
     "dailyBudgetCurrent": "Atualmente {{amount}} por dia",
     "dailyBudgetNone": "Sem limite diário",
     "infoVersion": "Versão"
@@ -110,9 +71,6 @@
   "webhooks": {
     "heading": "Webhooks de saída",
     "description": "Notifique ferramentas externas (Slack, Zapier, CI/CD) sobre eventos do Desktop. Os pedidos são assinados via <code>X-Specrails-Signature</code> quando há um segredo definido.",
-    "eventJobCompleted": "Job concluído",
-    "eventJobFailed": "Job falhado",
-    "eventDailyBudgetExceeded": "Orçamento diário excedido",
     "disable": "Desativar",
     "enable": "Ativar",
     "sendTestPing": "Enviar ping de teste",
@@ -130,7 +88,12 @@
     "testPingFailed": "Falha ao enviar o ping de teste",
     "removeConfirmTitle": "Remover o webhook?",
     "removeConfirmBody": "{{url}} deixará de receber eventos do Desktop.",
-    "urlLabel": "URL do webhook"
+    "urlLabel": "URL do webhook",
+    "eventSpecStarted": "Spec iniciada",
+    "eventSpecDelivered": "Spec entregue",
+    "eventSpecStopped": "Spec parada",
+    "eventSpecClosed": "Spec fechada",
+    "eventSpecDiscarded": "Spec descartada"
   },
   "terminal": {
     "title": "Painel de terminal",
@@ -157,7 +120,7 @@
   "codeSection": {
     "heading": "Secção de código",
     "summaryLanguage": "Idioma dos resumos",
-    "monthlyBudget": "Orçamento mensal (USD)",
+    "monthlyBudget": "Limite mensal (USD)",
     "budgetHelper": "Limite de gasto em `surface=file-summary` por mês de calendário. Regenerações iniciadas pelo utilizador podem ignorá-lo."
   },
   "appearance": {
@@ -219,8 +182,6 @@
     "paired": "✓ Emparelhado",
     "pairedToast": "Companion web emparelhado",
     "answerRejected": "O desktop rejeitou esse código. Gere um novo e tente novamente.",
-    "copyCode": "Copiar código",
-    "codeCopied": "Código copiado",
     "cancel": "Cancelar"
   },
   "pairCode": {
@@ -312,14 +273,14 @@
   },
   "projectDialog": {
     "title": "{{name}} — Definições",
-    "description": "Configuração do projeto: prompts, branch, ambiente, orçamento, telemetria, regras e terminal.",
+    "description": "Configuração do projeto: prompts, branch, ambiente, limites, auditoria de agentes, regras e terminal.",
     "nav": {
       "general": "Geral",
       "agentInstructions": "Instruções do agente",
       "branch": "Branch",
       "environment": "Ambiente",
-      "budget": "Orçamento",
-      "telemetry": "Telemetria",
+      "budget": "Limites de gasto",
+      "audit": "Auditoria de agentes",
       "terminal": "Terminal",
       "agentRuntime": "Comandos de verificação",
       "subagents": "Subagentes",
@@ -339,7 +300,7 @@
   },
   "worktreeEnv": {
     "title": "Ambiente dos worktrees",
-    "description": "Escolha os nomes das variáveis de ambiente que este projeto passa para jobs de rail e worktrees isolados de loops. Só os nomes são guardados; os valores são lidos quando a execução começa, com recuperação a partir do login shell se faltarem no processo Desktop.",
+    "description": "Escolha os nomes de variáveis de ambiente que este projeto passa aos agentes que constroem as suas Specs, nas respetivas cópias. Só os nomes são guardados; os valores são lidos quando um agente arranca, recuperados da shell de login se faltarem ao processo do desktop.",
     "label": "Variável de ambiente",
     "placeholder": "NODE_AUTH_TOKEN",
     "helper": "Prima Enter ou Adicionar. Pode colar vários nomes separados por vírgulas ou espaços.",
@@ -362,7 +323,7 @@
     "hint": {
       "defaultShell": "o seu login shell",
       "inherited": "Disponível no ambiente com que o Specrails foi iniciado.",
-      "recovered": "Recuperada de {{shell}}. As execuções recebem-na automaticamente; o valor nunca é mostrado.",
+      "recovered": "Recuperada de {{shell}}. Os agentes recebem-na automaticamente; o valor nunca é mostrado.",
       "notDefined": "{{shell}} não exporta {{name}}. Adicione um export no perfil do shell e verifique novamente.",
       "notDefinedInherited": "{{name}} não está definida no ambiente com que o Specrails foi iniciado. Defina-a lá e reinicie o Specrails.",
       "probeTimeout": "{{shell}} levou mais de {{seconds}} s a iniciar. Acelere o perfil ou aumente SPECRAILS_LOGIN_SHELL_TIMEOUT_MS e verifique novamente.",
@@ -373,11 +334,11 @@
     "checking": "A verificar…",
     "lastChecked": "Última verificação às {{time}}",
     "statusUnavailable": "Não foi possível ler o estado do ambiente.",
-    "unresolvedTitle": "As execuções começam sem estas variáveis:"
+    "unresolvedTitle": "Os agentes arrancam sem estas variáveis:"
   },
   "agentEnv": {
     "title": "Ambiente dos agentes",
-    "description": "Escolha quais variáveis de ambiente os agentes deste projeto recebem: jobs de rail, loops, missões, chats e assistentes de specs.",
+    "description": "Escolha que variáveis de ambiente recebem os agentes deste projeto: construção de Specs, missões, conversas e ajudantes de specs.",
     "modes": {
       "inherit": {
         "label": "Herdar (predefinição)",
@@ -402,41 +363,12 @@
     "namesHelp": "Só os nomes são mostrados; os valores nunca aparecem. As alterações aplicam-se aos agentes iniciados depois; as sessões de missão abertas mantêm o ambiente até reiniciarem. Se uma ferramenta precisar de outra variável, adicione o nome dela acima.",
     "statusUnavailable": "Não foi possível ler a lista de variáveis."
   },
-  "gradleProperties": {
-    "title": "Propriedades Gradle para Test in Mobile Device",
-    "description": "O ficheiro de propriedades que um build Android deste projeto recebe como propriedades de projeto Gradle quando o Specrails executa a app num dispositivo. Para projetos que guardam a configuração de cada flavor (hosts de API, ids de SDK) num ficheiro de propriedades.",
-    "modes": {
-      "auto": {
-        "label": "Automático (predefinição)",
-        "description": "O properties/<flavor>.properties versionado do flavor que está a ser construído, quando o projeto o tem."
-      },
-      "file": {
-        "label": "Um ficheiro",
-        "description": "Um ficheiro de propriedades deste repositório, para todos os flavors."
-      },
-      "none": {
-        "label": "Nenhum",
-        "description": "Nada é passado ao build."
-      }
-    },
-    "automaticFound": "Os builds de {{flavor}} recebem agora {{file}}.",
-    "automaticNone": "Este projeto não tem um properties/<flavor>.properties versionado para o flavor que o Specrails constrói: nada é passado.",
-    "fileLabel": "Ficheiro de propriedades (caminho dentro do repositório)",
-    "fileHelp": "Um ficheiro que não está na cópia de trabalho interrompe o build com uma mensagem que o diz.",
-    "browse": "Procurar…",
-    "browseTitle": "Escolha um ficheiro de propriedades deste projeto",
-    "save": "Guardar",
-    "saved": "Definição das propriedades Gradle guardada",
-    "saveFailed": "Não foi possível guardar a definição das propriedades Gradle",
-    "outside": "Esse ficheiro está fora do repositório deste projeto. Escolha um dentro dele.",
-    "help": "O Specrails passa as chaves através de um script de inicialização Gradle fora do projeto: nenhum ficheiro do projeto muda, e uma propriedade que o build já define (-P, gradle.properties) mantém o seu valor. O registo da execução indica o ficheiro, nunca um valor."
-  },
   "effects": {
     "heading": "Efeitos",
     "description": "Detalhes visuais da app. Cada um pode ser desativado aqui.",
     "thinkingHalo": {
       "label": "Halo de raciocínio no compositor do agente",
-      "description": "Enquanto o agente pensa ou escreve, o anel orbital do Construtor brilha à volta do compositor: surge com fade ao começar o turno e desvanece quando a resposta termina."
+      "description": "Enquanto o agente pensa ou escreve, um anel em órbita brilha à volta do editor: aparece quando um turno começa e desvanece quando a resposta termina."
     },
     "reducedMotion": "Respeita a definição de movimento reduzido do sistema: o anel fica como um brilho estático.",
     "preview": "Pré-visualização",
@@ -452,9 +384,9 @@
     "disabled": "Subagentes desativados",
     "saveFailed": "Não foi possível guardar a definição de subagentes",
     "project": {
-      "description": "Permite que missões, exploração e refinamentos deste projeto usem subagentes. Ativado por omissão.",
+      "description": "Permite que os agentes deste projeto usem subagentes. Ativado por omissão.",
       "toggleLabel": "Permitir subagentes neste projeto",
-      "explainScope": "Os pipelines de Implement não são afetados. As missões com subagentes em execução aplicam a alteração quando estes terminam."
+      "explainScope": "As missões com subagentes em execução aplicam a alteração quando estes terminam."
     },
     "global": {
       "description": "Permite que missões sem projeto usem subagentes. Ativado por omissão.",
@@ -485,7 +417,7 @@
   },
   "agentAudit": {
     "title": "Registo de ações dos agentes",
-    "description": "Um registo por projeto do que os agentes leram, escreveram, executaram, chamaram via MCP ou procuraram — exportável em JSONL ou CSV a partir de cada job e do pacote de revisão.",
+    "description": "Um registo por projeto do que os agentes leram, escreveram, executaram, chamaram por MCP ou obtiveram, exportável como JSONL ou CSV.",
     "retentionLabel": "Manter entradas por",
     "daysUnit": "dias",
     "caveat": "As entradas antigas são removidas no arranque e diariamente. As leituras são tão completas quanto o stream de cada fornecedor; os conteúdos e os valores de ambiente nunca são guardados.",
@@ -495,40 +427,9 @@
     "saveFailed": "Não foi possível guardar a retenção do registo",
     "invalidDays": "Indique um número inteiro de dias entre 1 e {{max}}"
   },
-  "reviewWip": {
-    "title": "Limite de revisão",
-    "description": "Limite quantas entregas podem aguardar a sua revisão ao mesmo tempo, para que o trabalho novo não se acumule mais depressa do que consegue decidir.",
-    "label": "Entregas a aguardar revisão",
-    "help": "Sugerimos {{suggested}}: o suficiente para manter os rails ocupados enquanto revê. Contam as entregas em execução, as não decididas e os PRs abertos criados pela app. As alterações numa entrega existente são sempre permitidas. Deixe vazio para não ter limite.",
-    "placeholder": "Sem limite",
-    "useSuggested": "Usar {{suggested}}",
-    "invalid": "Introduza um número inteiro de 1 a {{max}}, ou deixe vazio para não ter limite.",
-    "saved_one": "Limite de revisão definido em {{count}}",
-    "saved_other": "Limite de revisão definido em {{count}}",
-    "removed": "Limite de revisão removido",
-    "saveFailed": "Não foi possível guardar o limite de revisão"
-  },
-  "anchoring": {
-    "title": "Ancoragem em projetos existentes",
-    "description": "Comportamentos opcionais que ajudam as execuções a respeitar o que o projeto já faz. Cada um precisa de um Core que o suporte.",
-    "coreRequired": "O Core instalado ainda não suporta isto. Atualize o Core para ativar.",
-    "saveFailed": "Não foi possível guardar a definição",
-    "jiraPostClarifications": {
-      "label": "Publicar esclarecimentos do arquiteto no Jira",
-      "description": "Quando uma execução pausa com perguntas do arquiteto, ou segue com suposições, estas são publicadas como comentário na issue do Jira associada. Uma resposta lá é registada na spec como esclarecimento.",
-      "enabled": "Os esclarecimentos serão publicados no Jira",
-      "disabled": "Os esclarecimentos ficarão no Specrails"
-    },
-    "baselineOnTouch": {
-      "label": "Baseline ao tocar",
-      "description": "Quando uma mudança alcança código que nenhuma spec descreve, primeiro são escritos testes de caracterização (comprovados no código inalterado) e uma spec as-built mínima. Adiciona custo, mostrado à parte.",
-      "enabled": "Baseline ao tocar ativado",
-      "disabled": "Baseline ao tocar desativado"
-    }
-  },
   "rules": {
     "title": "Regras do projeto",
-    "description": "As verificações que o projeto já executa e cada regra escrita, classificada como aplicada, automatizável ou apenas humana. As regras apenas humanas aparecem em cada pacote de revisão.",
+    "description": "As verificações que este projeto já executa e cada regra escrita, classificadas como garantidas, automatizáveis ou apenas humanas.",
     "rerun": "Refazer inventário",
     "running": "A inventariar…",
     "coreRequired": "O Core instalado não suporta o inventário de regras. Atualize o Core para executá-lo.",
@@ -568,23 +469,12 @@
       "setupDone": "Inventariado automaticamente após a configuração."
     }
   },
-  "editorSection": {
-    "heading": "Editor",
-    "description": "O editor que «Abrir no editor» usa no pacote de revisão. Fica guardado neste computador.",
-    "label": "Abrir ficheiros em",
-    "names": {
-      "vscode": "VS Code",
-      "cursor": "Cursor",
-      "jetbrains": "IDE da JetBrains"
-    }
-  },
-  "budgetMoved": "Os limites são editados em Análises ▸ Orçamento.",
-  "openBudget": "Abrir Orçamento",
-  "openSettings": "Abrir definições",
+  "budgetMoved": "Os limites são editados em Análises ▸ Limites de gasto.",
+  "openBudget": "Abrir Limites de gasto",
   "accessibility": {
     "density": {
       "title": "Densidade",
-      "description": "Quanto espaço ocupam os cartões e as linhas. Aplica-se ao quadro, à lista de jobs e à história do job. Uma vista guardada do quadro mantém o seu próprio layout.",
+      "description": "Quanto espaço ocupam cartões e linhas. Aplica-se ao Quadro e às suas listas. Uma vista guardada do quadro mantém o seu próprio esquema.",
       "comfortable": "Confortável",
       "comfortableHint": "Cartões e linhas arejados",
       "compact": "Compacta",
@@ -659,15 +549,15 @@
       },
       "failed": {
         "label": "Falhas",
-        "hint": "Uma execução falhou, foi bloqueada ou parou de avançar"
+        "hint": "Uma Spec construída sozinha parou"
       },
       "budget": {
         "label": "Limites de gasto",
-        "hint": "Uma execução foi pausada por um orçamento, um teto de gasto ou o limite de utilização do fornecedor"
+        "hint": "Um rail espera por um limite de gasto ou pelo limite de uso do fornecedor"
       },
       "done": {
-        "label": "Jobs concluídos",
-        "hint": "Um job foi concluído (só quando não está na app)"
+        "label": "Specs entregues",
+        "hint": "Uma Spec foi entregue (só quando não está na app)"
       }
     },
     "sound": "Tocar um som",
@@ -679,49 +569,13 @@
     "projectsDescription": "Desative um projeto para silenciar as suas notificações. Os itens dele continuam na caixa de entrada.",
     "saveFailed": "Não foi possível guardar as definições de notificação"
   },
-  "autoContinue": {
-    "title": "Continuar execuções falhadas",
-    "description": "Quando uma execução falha por uma causa que o Specrails sabe corrigir, continua-a uma vez por si e indica-o no histórico.",
-    "toggleLabel": "Continuar automaticamente, uma vez",
-    "stateOn": "Ativado: o Specrails continua uma vez uma falha que consegue corrigir.",
-    "stateOff": "Desativado: uma execução falhada espera que a continue.",
-    "explainWhen": "Tarefas por terminar, uma ferramenta em falta, um erro momentâneo do fornecedor ou um bloqueio: a tentativa seguinte mantém todo o trabalho e recebe as orientações de que precisa.",
-    "explainNever": "Nunca por credenciais ou segredos, recusas de política, limites de gasto, limites de utilização, uma paragem que escolheu ou a mesma falha duas vezes.",
-    "enabled": "O Specrails vai continuar uma vez as falhas que consegue corrigir",
-    "disabled": "As execuções falhadas vão esperar por si",
-    "saveFailed": "Não foi possível guardar a definição"
-  },
-  "mobileFlows": {
-    "title": "Flows da app fora de Explorar",
-    "description": "Onde o agente da missão pode guardar os flows da app (testes de UI do Tapflow em .tapflow/flows/).",
-    "toggleLabel": "Permitir flows da app fora de Explorar",
-    "stateOn": "Ativado: fora de um Intent o agente pode guardar e apagar flows no checkout do projeto.",
-    "stateOff": "Desativado: o agente só guarda flows dentro de um Intent (Explorar).",
-    "explainIntent": "Dentro de um Intent, os flows vão sempre para o seu worktree e seguem com a sua entrega (PR ou integração local).",
-    "explainOutside": "Fora de um Intent, o flow é escrito sem commit no branch ativo do projeto (por exemplo main): não faz parte de nenhuma entrega até alguém fazer commit dele.",
-    "enabled": "Flows da app permitidos fora de Explorar",
-    "disabled": "Flows da app só dentro de Explorar",
-    "saveFailed": "Não foi possível guardar a definição de flows da app"
-  },
-  "machineInstalls": {
-    "title": "Instalações lembradas",
-    "description": "Instalações para toda a máquina que aprovou para uma execução. O Specrails executa-as de novo sem perguntar; revogue uma para voltar a ser consultado da próxima vez.",
-    "empty": "Ainda nada lembrado. Quando uma execução precisar de instalar uma ferramenta em toda a máquina, pergunta antes.",
-    "approvedAt": "Aprovada em {{date}}",
-    "uses_one": "Usada uma vez",
-    "uses_other": "Usada {{count}} vezes",
-    "revoke": "Revogar",
-    "revoked": "Aprovação revogada. O Specrails perguntará antes de executá-la de novo.",
-    "revokeFailed": "Não foi possível revogar a aprovação",
-    "loadFailed": "Não foi possível carregar as instalações lembradas"
-  },
   "envFiles": {
-    "title": "Ficheiros de ambiente nas execuções",
-    "description": "Copia os ficheiros .env ignorados pelo Git deste projeto (.env, .env.local, .env.test e outros .env.<nome>) de cada repositório para o worktree de cada execução, para que os testes que precisam deles possam correr. Desativado por omissão.",
-    "label": "Copiar os ficheiros .env deste projeto para as execuções",
-    "consequence": "Os agentes nas execuções deste projeto podem ler esses ficheiros. Nunca são incluídos em commits nem mostrados nas revisões.",
-    "enabled": "As execuções recebem agora os ficheiros .env deste projeto",
-    "disabled": "As execuções já não recebem os ficheiros .env deste projeto",
+    "title": "Ficheiros de ambiente nas cópias das Specs",
+    "description": "Copia os ficheiros .env ignorados pelo git deste projeto (.env, .env.local, .env.test e outros .env.<nome>) de cada repositório para a cópia de cada Spec, para que os testes que precisam deles possam correr. Desativado por omissão.",
+    "label": "Copiar os ficheiros .env deste projeto para as cópias das Specs",
+    "consequence": "Os agentes que constroem as Specs deste projeto podem ler estes ficheiros. Nunca são incluídos em commits nem mostrados nas revisões.",
+    "enabled": "As cópias das Specs recebem agora os ficheiros .env deste projeto",
+    "disabled": "As cópias das Specs deixam de receber os ficheiros .env deste projeto",
     "saveFailed": "Não foi possível guardar a definição de ficheiros de ambiente"
   },
   "executionSlots": {
@@ -736,7 +590,7 @@
     "maxWaitNone": "Sem limite",
     "machine": "Partilhado por todos os projetos desta máquina",
     "commands": "Comandos",
-    "commandsHint": "Nomes de executáveis separados por vírgulas. Os agentes, rails e loops deste projeto executam cada um no seu slot automaticamente.",
+    "commandsHint": "Nomes de executáveis separados por vírgulas. Os agentes deste projeto executam-nos automaticamente através do seu slot.",
     "match": "Linhas de comando",
     "matchHint": "Um padrão por linha; * corresponde a qualquer texto. A um agente que execute uma linha correspondente sem sr-slot é pedido que a envolva.",
     "remove": "Remover {{name}}",
@@ -776,7 +630,7 @@
   },
   "projectAgentInstructions": {
     "title": "Instruções do agente",
-    "description": "Como o agente do Specrails pensa e trabalha neste projeto: nas missões e ao programar no Intent.",
+    "description": "Como o agente do Specrails pensa e trabalha neste projeto: nas missões e enquanto constrói uma Spec.",
     "effective": {
       "label": "O agente segue",
       "project": "As deste projeto",
@@ -799,7 +653,7 @@
       "hint": "Substituem as instruções globais neste projeto e somam-se às regras base do Specrails.",
       "placeholder": "Por exemplo: raciocina primeiro a partir do domínio, propõe a menor mudança e escreve os testes antes do código.",
       "startFromGlobal": "Partir das globais",
-      "empty": "Escreve as instruções ou escolhe Usar as globais.",
+      "empty": "Escreva as instruções ou escolha Usar as globais.",
       "count": "{{count}} / {{max}} caracteres"
     },
     "scope": "Aplicam-se a partir do próximo turno de missão ou de Intent. Nunca relaxam permissões, confirmações nem a etapa de spec.",
@@ -818,56 +672,11 @@
       "confirm": "Apagar e usar as globais"
     }
   },
-  "agentHelpers": {
-    "title": "Ajudantes e servidores MCP (avançado)",
-    "description": "Opcional. Quais modelos usam os ajudantes para os quais uma missão delega e quais dos seus servidores MCP as missões deste projeto carregam. Por padrão, os ajudantes usam o modelo da missão e todos os conectores ativos são carregados.",
-    "rolesLabel": "Ajudantes",
-    "rolesHint": "O seletor de modelo da missão continua a governar o agente principal. Estas escolhas valem para as missões deste projeto; a configuração de cada missão tem prioridade.",
-    "role": {
-      "builder": "Construtor",
-      "verifier": "Verificador",
-      "runner": "Executor",
-      "scribe": "Escriba"
-    },
-    "hint": {
-      "scribe": "Ligado por omissão. No pré-hand-off de um Intent, o Specrails escreve também a sua alteração OpenSpec, executa as verificações que ela propõe e diz o que lhe falta: o hand-off adota-a em vez de a derivar de todo o diff. Custa uma derivação por pré-hand-off; desligue para executar só as verificações configuradas."
-    },
-    "enabled": "{{role}} ativo",
-    "modelLabel": "Modelo de {{role}}",
-    "effortLabel": "Esforço de {{role}}",
-    "model": {
-      "default": "Padrão (app)",
-      "inherit": "O da missão",
-      "balanced": "Nível mais barato",
-      "fast": "Nível mais rápido"
-    },
-    "effort": {
-      "default": "Esforço padrão",
-      "inherit": "O da missão"
-    },
-    "mcpLabel": "Servidores MCP nas missões",
-    "mcpHint": "Carregue só os servidores de que este projeto precisa. As ferramentas do Specrails são sempre carregadas.",
-    "mcpMode": {
-      "app": "Usar a lista de conectores do app",
-      "only": "Só os servidores que eu escolher"
-    },
-    "mcpNone": "Nenhum servidor MCP ou conector de usuário encontrado.",
-    "saveFailed": "Não foi possível salvar as configurações dos ajudantes",
-    "routingTitle": "Ajudantes das missões",
-    "routingLabel": "Modelos dos ajudantes",
-    "routingHint": "Ajudantes são os agentes para os quais uma missão delega. O agente principal usa sempre o modelo escolhido na missão.",
-    "routing": {
-      "inherit": "O da missão (padrão)",
-      "tiered": "Níveis mais baratos do mesmo provedor"
-    },
-    "preReviewLabel": "Revisão antes do hand-off",
-    "preReviewHint": "Desligado por omissão. Quando o agente de um Intent executa o pré-hand-off, um revisor lê também o código e os testes e diz-lhe o que a revisão do hand-off rejeitaria. Melhora os testes; custa uma ou duas revisões a mais por hand-off e nem sempre evita uma ronda de correção."
-  },
   "sessionRenewal": {
     "title": "Novas sessões nos passos do plano",
-    "label": "Continuar o trabalho de Intent numa nova sessão",
-    "hint": "As sessões longas de Intent releem todo o contexto em cada pedido. No passo seguinte do plano, ultrapassado um dos limites, o agente escreve uma passagem de contexto e continua numa nova sessão no mesmo branch. Ativado por omissão; as missões normais não mudam.",
-    "projectHint": "Opcional. Substitui a definição da app para as sessões de Intent deste projeto.",
+    "label": "Continuar a construção de uma spec numa nova sessão",
+    "hint": "As construções longas de uma spec releem todo o contexto em cada pedido. No passo seguinte do plano, ultrapassado um dos limites, o agente escreve uma passagem de contexto e continua numa nova sessão no mesmo branch. Ativado por omissão; as missões normais não mudam.",
+    "projectHint": "Opcional. Substitui a definição da app para as construções de specs deste projeto.",
     "modeLabel": "Quando continuar numa nova sessão",
     "mode": {
       "inherit": "Igual à app",
@@ -878,18 +687,11 @@
     "atTokens": "ou tamanho do contexto",
     "thousandTokens": "milhares de tokens",
     "tokensHint": "O que acontecer primeiro. Uma janela de contexto grande custa mais por pedido, por isso o limite de tamanho aplica-se mesmo com uma percentagem baixa.",
-    "saveFailed": "Não foi possível guardar a definição de novas sessões",
-    "resumeLabel": "Quando um Intent em pausa é retomado",
-    "resumeWith": {
-      "inherit": "Igual à app",
-      "handoff": "Começar pela passagem de contexto guardada na pausa",
-      "history": "Reler a conversa"
-    },
-    "resumeHint": "A passagem de contexto reúne o plano, os ficheiros alterados, as notas do agente, as perguntas em aberto e a última troca. É criada sem chamar a IA e é muito menor do que a conversa; sem uma nota escrita, a conversa é relida."
+    "saveFailed": "Não foi possível guardar a definição de novas sessões"
   },
   "interfaceLevel": {
     "title": "Interface",
-    "description": "Uma instalação nova começa como um chat, como no Claude Code ou no Codex. O Quadro, as specs, os rails, o Intent e os loops aparecem quando passam a ser úteis e não voltam a desaparecer depois de os usar.",
+    "description": "Uma instalação nova começa como um chat, como no Claude Code ou no Codex. O Quadro, as specs e os rails aparecem quando se tornam úteis e não voltam a esconder-se depois de os usar.",
     "auto": "Adaptar ao que uso",
     "autoHint": "Os conceitos aparecem quando são úteis",
     "full": "Mostrar tudo",
@@ -911,7 +713,7 @@
     "project": "Do próprio projeto: {{items}}",
     "conflictsTitle": "O Specrails define de propósito",
     "carryLabel": "Levar minha configuração do Claude Code para as sessões do Specrails",
-    "carryHint": "Missões e sessões Intent recebem seus hooks (ao lado do hook de segurança do Specrails), plugins, skills, subagentes, comandos e CLAUDE.md. Rails e loops mantêm a configuração própria do Specrails.",
+    "carryHint": "As missões (e as Specs que constroem ao vivo) recebem os seus hooks (ao lado do hook de segurança do Specrails), plugins, skills, subagentes, comandos e CLAUDE.md. As Specs construídas sozinhas mantêm a configuração própria do Specrails.",
     "saveFailed": "Não foi possível salvar a configuração",
     "count": {
       "mcpServers_one": "{{count}} servidor MCP",
@@ -937,14 +739,14 @@
       "hooks": "Hooks"
     },
     "sessions": {
-      "carried": "Levada para missões e sessões Intent.",
+      "carried": "Levada para as missões.",
       "native": "Lida nativamente por toda sessão do Specrails.",
       "off": "Não levada: desativada."
     },
     "conflict": {
       "model": "Modelo {{yours}}: as sessões usam o modelo escolhido no Specrails.",
       "effort": "Esforço {{yours}}: as sessões usam o esforço escolhido no Specrails.",
-      "permission_mode": "Modo de permissão {{yours}}: o Specrails define o seu por superfície (missões somente leitura, acesso total nos worktrees de Intent e de execução, com seu hook de segurança por cima).",
+      "permission_mode": "Modo de permissões {{yours}}: o Specrails define o seu por superfície (missões só de leitura, acesso total dentro do Intent e das cópias das Specs, com o seu hook de segurança por cima).",
       "permission_rules": "{{yours}} regras de permissão não são levadas: uma pergunta travaria uma sessão sem supervisão.",
       "output_style": "Estilo de saída {{yours}}: as sessões usam o prompt de sistema próprio do Specrails.",
       "approval_policy": "Política de aprovação {{yours}}: as sessões rodam com never; as verificações do Specrails decidem.",

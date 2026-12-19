@@ -2,8 +2,6 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { initDb, type DbInstance } from '../../../db'
 import {
   recordInvocation,
-  updateTicketIdForConversation,
-  listInvocationsForConversation,
   getTicketSpendingSummary,
   InvalidSurfaceError,
 } from './ai-invocations'
@@ -63,29 +61,6 @@ describe('ai-invocations', () => {
     expect(row.total_cost_usd).toBeNull()
     expect(row.tokens_in).toBeNull()
     expect(row.num_turns).toBeNull()
-  })
-
-  it('back-fills ticket_id for a conversation', () => {
-    recordInvocation(db, fixedInput({ id: 'a', surface: 'explore-spec', conversation_id: 'c1', ticket_id: null }))
-    recordInvocation(db, fixedInput({ id: 'b', surface: 'explore-spec', conversation_id: 'c1', ticket_id: null }))
-    recordInvocation(db, fixedInput({ id: 'c', surface: 'explore-spec', conversation_id: 'c2', ticket_id: null }))
-    const changes = updateTicketIdForConversation(db, 'c1', 42)
-    expect(changes).toBe(2)
-    const c1Rows = listInvocationsForConversation(db, 'c1')
-    expect(c1Rows.every((r) => r.ticket_id === 42)).toBe(true)
-    const c2Rows = listInvocationsForConversation(db, 'c2')
-    expect(c2Rows[0].ticket_id).toBeNull()
-  })
-
-  it('does not overwrite an already-set ticket_id', () => {
-    recordInvocation(db, fixedInput({ id: 'a', surface: 'explore-spec', conversation_id: 'c1', ticket_id: 99 }))
-    recordInvocation(db, fixedInput({ id: 'b', surface: 'explore-spec', conversation_id: 'c1', ticket_id: null }))
-    updateTicketIdForConversation(db, 'c1', 42)
-    const rows = listInvocationsForConversation(db, 'c1')
-    const a = rows.find((r) => r.id === 'a')!
-    const b = rows.find((r) => r.id === 'b')!
-    expect(a.ticket_id).toBe(99)
-    expect(b.ticket_id).toBe(42)
   })
 
   it('aggregates ticket spending across surfaces', () => {
@@ -244,78 +219,5 @@ describe('ai-invocations', () => {
     expect(summary.bySurface.setup.count).toBe(1)
     expect(summary.bySurface.setup.costUsd).toBeCloseTo(0.7)
     expect(summary.totalCostUsd).toBeCloseTo(0.7)
-  })
-})
-
-describe('getInvocationsByProvider', () => {
-  let db: DbInstance
-  beforeEach(() => { db = initDb(':memory:') })
-
-  it('returns one row per provider with authoritative + estimated cost split', async () => {
-    const { getInvocationsByProvider } = await import('./ai-invocations')
-    const now = new Date().toISOString()
-    recordInvocation(db, fixedInput({ id: 'a', provider: 'claude', total_cost_usd: 1.0, total_cost_usd_estimated: false, started_at: now }))
-    recordInvocation(db, fixedInput({ id: 'b', provider: 'claude', total_cost_usd: 0.5, total_cost_usd_estimated: false, started_at: now }))
-    recordInvocation(db, fixedInput({ id: 'c', provider: 'codex', total_cost_usd: 0.02, total_cost_usd_estimated: true, started_at: now }))
-    recordInvocation(db, fixedInput({ id: 'd', provider: 'codex', total_cost_usd: 0.03, total_cost_usd_estimated: true, started_at: now }))
-    const result = getInvocationsByProvider(db, 'p1')
-    const claude = result.find((r) => r.provider === 'claude')!
-    expect(claude.count).toBe(2)
-    expect(claude.costUsd).toBeCloseTo(1.5)
-    expect(claude.estimatedCostUsd).toBe(0)
-    const codex = result.find((r) => r.provider === 'codex')!
-    expect(codex.count).toBe(2)
-    expect(codex.costUsd).toBe(0)
-    expect(codex.estimatedCostUsd).toBeCloseTo(0.05)
-  })
-})
-
-describe('sumInvocationCostForRuns', () => {
-  let db: DbInstance
-  beforeEach(() => { db = initDb(':memory:') })
-
-  it('sums loop_run_id, surface_ref_id, and :merge: sub-rows for the given runs', async () => {
-    const { sumInvocationCostForRuns } = await import('./ai-invocations')
-    recordInvocation(db, fixedInput({ id: 'a', surface: 'loop', loop_run_id: 'run-1', total_cost_usd: 1.25 }))
-    recordInvocation(db, fixedInput({ id: 'b', surface: 'job', surface_ref_id: 'run-2', total_cost_usd: 0.5 }))
-    recordInvocation(db, fixedInput({ id: 'c', surface: 'job', surface_ref_id: 'run-2:merge:verify', total_cost_usd: 0.25 }))
-    // Unrelated rows must not count.
-    recordInvocation(db, fixedInput({ id: 'x', surface: 'job', surface_ref_id: 'other-run', total_cost_usd: 9 }))
-    recordInvocation(db, fixedInput({ id: 'y', surface: 'loop', loop_run_id: 'other-loop', total_cost_usd: 9 }))
-    const result = sumInvocationCostForRuns(db, ['run-1', 'run-2'])
-    expect(result).not.toBeNull()
-    expect(result!.totalUsd).toBeCloseTo(2.0)
-    expect(result!.estimated).toBe(false)
-  })
-
-  it('flags estimated when any matched row is rate-card priced; counts failed rows', async () => {
-    const { sumInvocationCostForRuns } = await import('./ai-invocations')
-    recordInvocation(db, fixedInput({ id: 'a', surface: 'job', surface_ref_id: 'run-1', total_cost_usd: 0.4 }))
-    recordInvocation(db, fixedInput({ id: 'b', surface: 'job', surface_ref_id: 'run-1', status: 'failed', total_cost_usd: 0.1, total_cost_usd_estimated: true }))
-    const result = sumInvocationCostForRuns(db, ['run-1'])
-    expect(result!.totalUsd).toBeCloseTo(0.5)
-    expect(result!.estimated).toBe(true)
-  })
-
-  it('returns null for empty ids, blank ids, and runs with no priced rows', async () => {
-    const { sumInvocationCostForRuns } = await import('./ai-invocations')
-    expect(sumInvocationCostForRuns(db, [])).toBeNull()
-    expect(sumInvocationCostForRuns(db, ['', ''])).toBeNull()
-    recordInvocation(db, fixedInput({ id: 'a', surface: 'job', surface_ref_id: 'run-1', total_cost_usd: null as unknown as number }))
-    expect(sumInvocationCostForRuns(db, ['run-1'])).toBeNull()
-  })
-
-  it('escapes LIKE metacharacters in run ids so % and _ cannot over-match', async () => {
-    const { sumInvocationCostForRuns } = await import('./ai-invocations')
-    recordInvocation(db, fixedInput({ id: 'a', surface: 'job', surface_ref_id: 'runX:merge:step', total_cost_usd: 5 }))
-    expect(sumInvocationCostForRuns(db, ['run%'])).toBeNull()
-    expect(sumInvocationCostForRuns(db, ['run_'])).toBeNull()
-  })
-
-  it('dedupes repeated run ids', async () => {
-    const { sumInvocationCostForRuns } = await import('./ai-invocations')
-    recordInvocation(db, fixedInput({ id: 'a', surface: 'loop', loop_run_id: 'run-1', total_cost_usd: 1 }))
-    const result = sumInvocationCostForRuns(db, ['run-1', 'run-1'])
-    expect(result!.totalUsd).toBeCloseTo(1)
   })
 })

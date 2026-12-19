@@ -19,7 +19,8 @@ export function stopWords(t: SpecT, stop: SpecStop): { headline: string; detail:
   return { headline: t('stop.by', { rule: ruleLabel(t, stop.rule) }), detail: written ? stop.reason : t(`stop.why.${stop.rule}`) }
 }
 
-export const logLine = (t: SpecT, line: RailLogLine): string => t(`log.${line.code}`)
+/** A supervisor line in the person's words; a spent limit adds its own text ("Today's spend of $20.00 has reached…"). */
+export const logLine = (t: SpecT, line: RailLogLine): string => line.code === 'waiting-limit' && line.detail ? `${t('log.waiting-limit')} ${line.detail}` : t(`log.${line.code}`)
 
 export function intentGapText(t: SpecT, gap: IntentGap): string {
   switch (gap.kind) {

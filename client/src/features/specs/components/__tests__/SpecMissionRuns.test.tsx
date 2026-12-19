@@ -9,7 +9,7 @@ vi.mock('../../../missions/hooks/useAgentLive', () => ({ useIsStreaming: () => s
 vi.mock('../spec-panel/SpecPanel', () => ({ SpecPanel: () => null }))
 vi.mock('../spec-chain/PlanPanel', () => ({ PlanPanel: () => null }))
 
-import { composeMissionExtensions, type MissionLiveRun } from '../../../missions/context/MissionExtensionsContext'
+import { type MissionLiveRun } from '../../../missions/context/MissionExtensionsContext'
 import { useSpecChainsSync } from '../../hooks/useSpecChains'
 import { specChainsStore } from '../../lib/spec-chains-store'
 import { specStandingStore } from '../../lib/spec-standing-store'
@@ -136,21 +136,3 @@ describe('the Spec of a conversation in its run strip', () => {
   })
 })
 
-describe('two mission extensions as one', () => {
-  it('puts the first one’s runs first, joins what waits for the person, and lets the first one’s mode win', () => {
-    const run = (key: string): MissionLiveRun => ({ key, label: key, tone: 'info', headline: key })
-    const composed = composeMissionExtensions(
-      { useLiveRuns: () => [run('a')], useRunAttention: () => new Map([['c1', new Set(['a'])]]), useConversationMode: () => null, describeRun: () => ({ step: 'first', failure: null }) },
-      { useLiveRuns: () => [run('b')], useRunAttention: () => new Map([['c1', new Set(['b'])], ['c2', new Set(['b'])]]), useConversationMode: () => ({ hideGitStrip: true }), describeRun: () => ({ step: 'second', failure: null }), fenceCards: { tag: () => null } },
-    )
-    const runs = renderHook(() => composed.useLiveRuns!({ conversationId: 'c1', projectId: 'p1', inline: true }))
-    expect(runs.result.current.map((item) => item.key)).toEqual(['a', 'b'])
-    const attention = renderHook(() => composed.useRunAttention!([]))
-    expect([...attention.result.current.get('c1')!].sort()).toEqual(['a', 'b'])
-    expect([...attention.result.current.get('c2')!]).toEqual(['b'])
-    expect(renderHook(() => composed.useConversationMode!('c1', 'p1')).result.current).toEqual({ hideGitStrip: true })
-    expect(composed.describeRun!(((key: string) => key) as never, { loopId: null, stepId: null, codes: [] })).toEqual({ step: 'first', failure: null })
-    expect(Object.keys(composed.fenceCards ?? {})).toEqual(['tag'])
-    expect(SPEC_MISSION_EXTENSIONS.useLiveRuns).toBe(useSpecLiveRuns)
-  })
-})

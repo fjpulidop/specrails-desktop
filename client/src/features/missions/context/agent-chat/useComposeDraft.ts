@@ -1,13 +1,12 @@
 /**
  * The EMPTY compose screen's draft (no conversation yet): pinned project,
- * provider, model, sticky tier and effort. The first send materialises a
+ * provider, model and effort. The first send materialises a
  * conversation with these. The draft provider follows what the machine can
  * run until the person picks one.
  */
 import { useEffect, useRef, useState } from 'react'
 import { preferredProvider } from '../../../providers/lib/provider-capabilities'
-import { fetchMissionDefaultTier, type AgentConversation, type AgentTierLevel } from '../../lib/agent-api'
-import { readLastTierLevel, saveLastTierLevel } from '../../lib/agent-chat-storage'
+import type { AgentConversation } from '../../lib/agent-api'
 
 export function useComposeDraft(active: AgentConversation | null, usableProviders: string[]) {
   // True once the user picks a provider for the CURRENT draft; cleared when a
@@ -18,29 +17,15 @@ export function useComposeDraft(active: AgentConversation | null, usableProvider
   const [draftPinnedProjectId, setDraftPinnedProjectId] = useState<string | null>(null)
   const draftPinRef = useRef<string | null>(null)
   draftPinRef.current = draftPinnedProjectId
-  // Provider/model/tier chosen on the EMPTY compose screen (no conversation yet).
+  // Provider/model chosen on the EMPTY compose screen (no conversation yet).
   // The first send materialises a conversation with these — mirrors the draft pin;
   // without them the EMPTY controls would visibly snap back (patchActive no-ops).
   const [draftProvider, setDraftProvider] = useState('claude')
   const [draftModel, setDraftModel] = useState<string | null>(null)
-  // The tier ladder is sticky ACROSS missions: the last explicitly selected
-  // level is persisted and seeds every new mission (draft + created rows).
-  const [draftTierLevel, setDraftTierLevel] = useState<AgentTierLevel>(() => readLastTierLevel())
-  // The server holds the person's default for missions made anywhere (MCP, Run on a PR): adopt it,
-  // so a new mission starts at the same level here and from an MCP client.
-  useEffect(() => {
-    let cancelled = false
-    fetchMissionDefaultTier().then((level) => {
-      if (cancelled || level === readLastTierLevel()) return
-      saveLastTierLevel(level)
-      setDraftTierLevel(level)
-    }).catch(() => { /* offline: the local value stands */ })
-    return () => { cancelled = true }
-  }, [])
   // null = no provider-specific effort override.
   const [draftEffort, setDraftEffort] = useState<string | null>(null)
-  const draftConvRef = useRef({ provider: 'claude', model: null as string | null, tierLevel: 0 as AgentTierLevel, effort: null as string | null })
-  draftConvRef.current = { provider: draftProvider, model: draftModel, tierLevel: draftTierLevel, effort: draftEffort }
+  const draftConvRef = useRef({ provider: 'claude', model: null as string | null, effort: null as string | null })
+  draftConvRef.current = { provider: draftProvider, model: draftModel, effort: draftEffort }
 
   // Reconcile the DRAFT provider with what the machine can actually run: the
   // pre-fetch `claude` default (or a provider that just went away) hops to the
@@ -63,7 +48,7 @@ export function useComposeDraft(active: AgentConversation | null, usableProvider
 
   return {
     draftProviderChosenRef, draftPinnedProjectId, setDraftPinnedProjectId, draftPinRef,
-    draftProvider, setDraftProvider, draftModel, setDraftModel, draftTierLevel, setDraftTierLevel,
+    draftProvider, setDraftProvider, draftModel, setDraftModel,
     draftEffort, setDraftEffort, draftConvRef,
   }
 }

@@ -15,7 +15,7 @@ export function useSwappedLabel(): (bytes: number | undefined) => string | null 
 
 /**
  * A process of a simulator/emulator holding far more memory than it should (a leak inside the device, e.g.
- * its Spotlight): what it holds, and Shut down when the device is known (it boots again on the next test).
+ * its Spotlight): what it holds, and Shut down when the device is known.
  * Server: server/modules/terminals/domain/mission-resources.ts `runawayProcess`.
  */
 export function MemoryNotice({ runaway, deviceId, device }: { runaway: RunawayProcess; deviceId?: string; device: string }) {

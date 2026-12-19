@@ -14,7 +14,7 @@ import type { SpecMode, SpecState } from './spec-record'
 export const CHAIN_LIMITS = { name: 120, specs: 40, text: 200 } as const
 
 /** `draft`: being put together. `running`: launched. `held`: launched and paused. `done`: every Spec finished. */
-export type ChainState = 'draft' | 'running' | 'held' | 'done'
+type ChainState = 'draft' | 'running' | 'held' | 'done'
 export interface ChainEngine { provider: string; model?: string; effort?: string }
 
 export interface SpecChain {
@@ -45,7 +45,7 @@ export interface ChainMember {
   railFinished?: boolean
 }
 
-export type SpecChainErrorCode = 'unknown-chain' | 'unknown-spec' | 'missing-field' | 'too-long' | 'too-many' | 'in-another-chain' | 'not-saved' | 'already-started' | 'invalid-state'
+type SpecChainErrorCode = 'unknown-chain' | 'unknown-spec' | 'missing-field' | 'too-long' | 'too-many' | 'in-another-chain' | 'not-saved' | 'already-started' | 'invalid-state'
 export class SpecChainError extends Error {
   constructor(readonly code: SpecChainErrorCode, message: string, readonly details?: string[]) { super(message); this.name = 'SpecChainError' }
 }
@@ -178,7 +178,7 @@ export function chainStep(chain: Pick<SpecChain, 'state'>, members: readonly Cha
  * about to be. `checks`: the last delivery waits for its checks. `stopped`: a Spec stopped
  * and waits for the person.
  */
-export type ChainStanding = 'plan' | 'ready' | 'working' | 'checks' | 'stopped' | 'held' | 'done'
+type ChainStanding = 'plan' | 'ready' | 'working' | 'checks' | 'stopped' | 'held' | 'done'
 export interface ChainProgress {
   standing: ChainStanding
   /** Specs that count: every one but the discarded. */
@@ -204,7 +204,7 @@ export function chainProgress(chain: Pick<SpecChain, 'state'>, members: readonly
 }
 
 /** Where a Spec is in its chain, as its card says it. */
-export interface ChainPlace {
+interface ChainPlace {
   id: string
   name: string
   /** From 1, among the Specs that count. */

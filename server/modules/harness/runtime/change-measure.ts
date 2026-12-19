@@ -12,7 +12,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 
-export const CHANGED_FILES_LIMIT = 400
+const CHANGED_FILES_LIMIT = 400
 
 function git(cwd: string, args: string[], env: NodeJS.ProcessEnv = {}): string {
   return execFileSync('git', ['-c', 'core.quotepath=false', ...args], { cwd, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
@@ -40,7 +40,7 @@ export function snapshotTree(repoPath: string, exclude: readonly string[] = []):
 }
 const EXCLUDE_BATCH = 200
 
-export interface ChangedFile { path: string; status: 'added' | 'modified' | 'deleted' }
+interface ChangedFile { path: string; status: 'added' | 'modified' | 'deleted' }
 /** What differs between a commit or tree and another tree (default: the checkout as it is now, whole). */
 export function changesBetween(repoPath: string, from: string, to: string = snapshotTree(repoPath)): ChangedFile[] {
   return lines(git(repoPath, ['diff', '--name-status', '--no-renames', from, to])).map(line => {
@@ -53,7 +53,7 @@ export function changesBetween(repoPath: string, from: string, to: string = snap
 const TEST_PATH = /(^|\/)(tests?|__tests__|specs?|e2e|integration[-_]tests?)\/|(^|\/)test_[^/]+\.py$|[._-](test|spec|tests|e2e)\.[a-z0-9]+$|_test\.(go|py|rb|rs|dart|exs?|c|cc|cpp)$|Tests?\.(java|kt|cs|swift)$/i
 export function isTestPath(file: string): boolean { return TEST_PATH.test(file.replace(/\\/g, '/')) }
 
-export interface MeasuredChange { files: string[]; truncated: boolean; touchedTests: string[]; tree: string }
+interface MeasuredChange { files: string[]; truncated: boolean; touchedTests: string[]; tree: string }
 /** What the work in a checkout changed since `baseSha`, with the tests that existed then and were modified or removed. */
 export function measureChange(repoPath: string, baseSha: string, exclude: readonly string[] = []): MeasuredChange {
   const tree = snapshotTree(repoPath, exclude)

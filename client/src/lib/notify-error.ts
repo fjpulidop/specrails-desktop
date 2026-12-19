@@ -1,7 +1,7 @@
 import { toast } from 'sonner'
 import i18n from 'i18next'
 
-export interface NotifyErrorOptions {
+interface NotifyErrorOptions {
   /** Raw failure text (often the server's English). Shown only when it reads in the app language. */
   detail?: string | null
   /** Re-run the failed operation. Must be idempotent. Becomes the toast's "Retry" action. */

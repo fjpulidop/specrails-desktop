@@ -37,7 +37,7 @@ function shellBasename(shell: string): string {
 }
 
 /** Source of bundled shims; overridable for tests/packaging. */
-export function locateBundledShim(name: string): string | null {
+function locateBundledShim(name: string): string | null {
   const execDir = path.dirname(process.execPath)
   const candidates = [
     path.resolve(__dirname, 'shell-integration', name),

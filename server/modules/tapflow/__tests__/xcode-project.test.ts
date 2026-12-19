@@ -27,16 +27,14 @@ describe('[spec:mobile-xcode-project/project-file-check] a damaged project.pbxpr
     expect(xcodeProjectProblem('x', '{}', null)).toBeNull()
   })
 
-  it('stops the build before xcodebuild with that reason', async () => {
+  it('is found before xcodebuild runs, with that reason', async () => {
     const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'pbx-'))
     fs.mkdirSync(path.join(repo, 'Shop.xcodeproj'))
     fs.writeFileSync(path.join(repo, 'Shop.xcodeproj', 'project.pbxproj'), conflicted)
     const ran: string[][] = []
     const runner: StepRunner = { run: async (step) => { ran.push([...step]); return { code: 0, tail: '' } } }
-    const result = await createMobileBuilder({ runner, schemes: async () => ['Shop'], buildRoot: fs.mkdtempSync(path.join(os.tmpdir(), 'pbx-build-')) })(repo, ['ios'], () => {})
-    expect(result).toMatchObject({ outcome: 'failed', detail: expect.stringMatching(/unresolved merge conflict \(line 6\)/) })
-    expect(ran.some((step) => step[0] === 'xcodebuild')).toBe(false)
-    expect(await createMobileBuilder({ runner }).checkXcodeProject(repo)).toMatch(/line 6/)
+    expect(await createMobileBuilder({ runner }).checkXcodeProject(repo)).toMatch(/unresolved merge conflict \(line 6\)/)
+    expect(ran).toEqual([])
   })
 })
 
@@ -71,14 +69,13 @@ describe('[spec:xcode-json-project/json-project-build] a project stored as proje
     expect(xcodeProjectProblem('Shop.xcodeproj/project.xcproj', conflicted, null)).toBe('Shop.xcodeproj/project.xcproj has an unresolved merge conflict (line 6). Keep the entries of both sides, delete the <<<<<<< ======= >>>>>>> lines, then build again.')
   })
 
-  it('stops the build before xcodebuild when the JSON project has conflict markers', async () => {
+  it('is found before xcodebuild runs when the JSON project has conflict markers', async () => {
     const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'xcproj-'))
     fs.mkdirSync(path.join(repo, 'Shop.xcodeproj'))
     fs.writeFileSync(path.join(repo, 'Shop.xcodeproj', 'project.xcproj'), json.replace('  "targets": [\n', '<<<<<<< HEAD\n  "targets": [\n=======\n  "targets": [\n>>>>>>> feature/pay\n'))
     const ran: string[][] = []
     const runner: StepRunner = { run: async (step) => { ran.push([...step]); return { code: 0, tail: '' } } }
-    const result = await createMobileBuilder({ runner, schemes: async () => ['Shop'], buildRoot: fs.mkdtempSync(path.join(os.tmpdir(), 'xcproj-build-')) })(repo, ['ios'], () => {})
-    expect(result).toMatchObject({ outcome: 'failed', detail: expect.stringMatching(/project\.xcproj has an unresolved merge conflict \(line 4\)/) })
-    expect(ran.some((step) => step[0] === 'xcodebuild')).toBe(false)
+    expect(await createMobileBuilder({ runner }).checkXcodeProject(repo)).toMatch(/project\.xcproj has an unresolved merge conflict \(line 4\)/)
+    expect(ran).toEqual([])
   })
 })

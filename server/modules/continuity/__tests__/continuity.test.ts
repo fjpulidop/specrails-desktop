@@ -14,14 +14,14 @@ afterEach(() => fs.rmSync(dir, { recursive: true, force: true }))
 
 const live = (overrides: Partial<MissionView> = {}): MissionView => ({ exists: true, archived: false, provider: 'claude', sessionId: 'sess-1', turnActive: false, ...overrides })
 
-function boot(file: string, missions: Record<string, MissionView> = {}, runs: Array<{ projectId: string; runId: string }> = [], clock = { t: Date.parse('2026-11-18T10:00:00Z') }) {
-  return createTurnContinuity({ store: createFileContinuityStore(file), mission: (id) => missions[id] ?? null, runningRuns: () => runs, now: () => clock.t, log: () => {} })
+function boot(file: string, missions: Record<string, MissionView> = {}, clock = { t: Date.parse('2026-11-18T10:00:00Z') }) {
+  return createTurnContinuity({ store: createFileContinuityStore(file), mission: (id) => missions[id] ?? null, now: () => clock.t, log: () => {} })
 }
 
 describe('restart continuity', () => {
   it('a quit leaves a quit marker that becomes an offer on the next start', () => {
     const file = path.join(dir, 'state.json')
-    const first = boot(file, {}, [{ projectId: 'p1', runId: 'r1' }])
+    const first = boot(file)
     first.recoverAtStartup()
     first.turnStarted('c1', { provider: 'claude', sessionId: 'sess-1' })
     first.turnStarted('c2', { provider: 'claude', sessionId: null })
@@ -34,27 +34,11 @@ describe('restart continuity', () => {
     const second = boot(file, { c1: live() })
     expect(second.recoverAtStartup()).toBe(1)
     expect(second.offers()).toEqual([expect.objectContaining({ conversationId: 'c1', trigger: 'quit', sessionId: 'sess-1' })])
-    expect(second.interruptedRuns()).toEqual([{ projectId: 'p1', runId: 'r1' }])
   })
 
-  it('an interrupted run is offered while it waits paused; once resumed, finished or failed it is dropped', () => {
-    const file = path.join(dir, 'state.json')
-    const first = boot(file, {}, [{ projectId: 'p1', runId: 'r1' }, { projectId: 'p1', runId: 'r2' }])
-    first.recoverAtStartup()
-    first.recordShutdown()
-    const status: Record<string, string | null> = { r1: 'paused', r2: 'paused' }
-    const second = createTurnContinuity({ store: createFileContinuityStore(file), mission: () => null, runStatus: (run) => status[run.runId] ?? null, log: () => {} })
-    second.recoverAtStartup()
-    expect(second.interruptedRuns()).toEqual([{ projectId: 'p1', runId: 'r1' }, { projectId: 'p1', runId: 'r2' }])
-    // r2 ended (the crash a restart left settled as completed): no longer one to resume.
-    status.r2 = 'completed'
-    expect(second.interruptedRuns()).toEqual([{ projectId: 'p1', runId: 'r1' }])
-    // Dropped for good: a later read does not bring it back.
-    status.r2 = 'paused'
-    expect(second.interruptedRuns()).toEqual([{ projectId: 'p1', runId: 'r1' }])
-    // An unknown run (its project gone) is not offered either.
-    status.r1 = null
-    expect(second.interruptedRuns()).toEqual([])
+  it('reads a state an older version wrote with its runs, and keeps only the turns', () => {
+    const stored = JSON.stringify({ version: 1, markers: {}, offers: { c1: { conversationId: 'c1', startedAt: '2026-11-18T10:00:00Z', stoppedAt: '2026-11-18T10:00:00Z', provider: 'claude', sessionId: 's', trigger: 'quit' } }, runsAtShutdown: [{ projectId: 'p1', runId: 'r1' }], interruptedRuns: [{ projectId: 'p1', runId: 'r2' }] })
+    expect(parseContinuityState(stored)).toEqual({ version: 1, markers: {}, offers: { c1: expect.objectContaining({ conversationId: 'c1', trigger: 'quit' }) } })
   })
 
   it('an update restart is recorded as update; no shutdown at all is a crash', () => {
@@ -110,15 +94,16 @@ describe('restart continuity', () => {
     const app = express()
     app.use(express.json())
     const router = express.Router()
-    registerContinuityRoutes(router, { continuity, bootedAt: '2026-11-18T10:00:00Z', missionTitle: () => 'Fix login', activeWork: () => ({ missions: 1, runs: 2 }) })
+    registerContinuityRoutes(router, { continuity, bootedAt: '2026-11-18T10:00:00Z', missionTitle: () => 'Fix login', activeWork: () => ({ missions: 1 }) })
     app.use('/api', router)
     const offers = await request(app).get('/api/continuity/resume-offers')
     expect(offers.body.offers).toEqual([expect.objectContaining({ conversationId: 'c1', title: 'Fix login', trigger: 'quit' })])
-    expect((await request(app).get('/api/continuity/active-work')).body).toEqual({ missions: 1, runs: 2, total: 3 })
+    expect(offers.body).not.toHaveProperty('runs')
+    expect((await request(app).get('/api/continuity/active-work')).body).toEqual({ missions: 1, total: 1 })
     expect((await request(app).post('/api/continuity/shutdown-intent').send({ trigger: 'quit' })).status).toBe(400)
     expect((await request(app).post('/api/continuity/shutdown-intent').send({ trigger: 'update' })).status).toBe(200)
     expect((await request(app).post('/api/continuity/resume-offers/settle').send({ conversationIds: 'c1' })).status).toBe(400)
-    expect((await request(app).post('/api/continuity/resume-offers/settle').send({ conversationIds: ['c1'], runs: true })).body).toEqual({ settled: 1 })
+    expect((await request(app).post('/api/continuity/resume-offers/settle').send({ conversationIds: ['c1'] })).body).toEqual({ settled: 1 })
     expect((await request(app).get('/api/continuity/resume-offers')).body.offers).toEqual([])
   })
 })

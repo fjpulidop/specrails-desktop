@@ -27,7 +27,7 @@ export interface AttentionCopy {
   message?: string | null
 }
 
-export type AttentionActionKind = 'answer' | 'review' | 'view' | 'open'
+type AttentionActionKind = 'answer' | 'review' | 'view' | 'open'
 
 type Translate = (key: string, options?: Record<string, unknown>) => string
 
@@ -102,14 +102,14 @@ export function attentionSummary(copies: ReadonlyArray<AttentionCopy | undefined
   return t(`${NS}.breakdown`, { list: joinList(parts, language), count })
 }
 
-export interface ReturnCopyItem {
+interface ReturnCopyItem {
   copy?: AttentionCopy
   /** The event's own title, used when the item has no copy. */
   title?: string
   open?: () => void
 }
 
-export interface ReturnCopy {
+interface ReturnCopy {
   message: string
   action: string
   /** The single item's own place; absent when the action opens the inbox. */

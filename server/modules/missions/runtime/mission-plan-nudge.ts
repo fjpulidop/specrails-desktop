@@ -12,9 +12,9 @@
 import { missionPlanFacts, openPlanConversationIds } from './mission-plan'
 import { PLAN_STALE_MS, decidePlanNudge, planNudgeText, type PlanNudgeDecision, type PlanNudgeReason } from './mission-supervisor'
 
-export interface PlanNudgeSettings { planNudge: boolean; planStaleMinutes: number }
+interface PlanNudgeSettings { planNudge: boolean; planStaleMinutes: number }
 
-export interface MissionPlanNudgerDeps {
+interface MissionPlanNudgerDeps {
   now(): number
   settings(conversationId: string): PlanNudgeSettings
   /** A turn runs in the mission (Desktop's or the agent's own). */

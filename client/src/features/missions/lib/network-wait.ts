@@ -5,7 +5,7 @@
  */
 import { API_ORIGIN } from '../../../lib/origin'
 
-export type NetworkWaitStatus = 'lost' | 'resumed' | 'expired' | 'cancelled'
+type NetworkWaitStatus = 'lost' | 'resumed' | 'expired' | 'cancelled'
 
 export interface NetworkWaitRow {
   kind: 'mission-network-wait'

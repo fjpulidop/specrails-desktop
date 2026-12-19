@@ -1,6 +1,5 @@
 import { logRejection } from '../../../util/log-rejection'
 import type { DbInstance } from '../../../db'
-import { deleteConversation, getConversation } from '../../../db'
 import { readStore } from './ticket-store'
 import {
   purgeExpiredTickets,
@@ -9,19 +8,17 @@ import {
 } from './ticket-trash'
 
 /** Effects a permanent removal still owes: the pieces soft-delete deliberately kept. */
-export interface TrashFinalizeDeps {
+interface TrashFinalizeDeps {
   ticketStorePath: () => string
   db: DbInstance
   /** Delete every attachment stored for a ticket id. */
   deleteAttachments: (ticketKey: string) => Promise<unknown>
-  /** Forget in-memory state of an Explore conversation the spec was a draft of. */
-  forgetExploreConversation?: (conversationId: string) => void
 }
 
 /**
- * Run the cascade a hard delete used to run inline: attachments, and the Explore
- * conversation of a draft nothing else references. Skips a spec that is live
- * again (a crash leftover) so purge never strips a restored spec of its files.
+ * Run what a permanent removal still owes: the spec's attachments. Skips a spec
+ * that is live again (a crash leftover) so purge never strips a restored spec of
+ * its files.
  */
 export async function finalizeTrashedTicket(deps: TrashFinalizeDeps, entry: TrashedTicket): Promise<void> {
   const ticket = entry.ticket
@@ -30,19 +27,6 @@ export async function finalizeTrashedTicket(deps: TrashFinalizeDeps, entry: Tras
   await deps.deleteAttachments(String(ticket.id)).catch((e) => {
     console.error('[ticket-trash] attachment cascade delete failed:', e)
   })
-  const conversationId = ticket.status === 'draft' ? ticket.origin_conversation_id : null
-  if (!conversationId) return
-  const stillReferenced = Object.values(store.tickets).some((other) => other.origin_conversation_id === conversationId)
-  if (stillReferenced) return
-  try {
-    const conv = getConversation(deps.db, conversationId)
-    if (conv && (conv as { kind?: string }).kind === 'explore') {
-      deleteConversation(deps.db, conversationId)
-      deps.forgetExploreConversation?.(conversationId)
-    }
-  } catch (err) {
-    console.error('[ticket-trash] orphan conversation cleanup failed:', err)
-  }
 }
 
 /** Purge every expired spec of one project and run their cascades. Idempotent. */

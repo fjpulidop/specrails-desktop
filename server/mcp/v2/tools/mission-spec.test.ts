@@ -215,7 +215,7 @@ describe('specrails_mission: building a Spec', () => {
     apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ delivered: false, step: 'proofs', reason: 'C2 has no proof yet.', refs: ['C2'] })
     expect(textOf(await act('deliver'))).toContain('Use prove for each, then call deliver again.')
     apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ delivered: false, step: 'review', reason: 'The reviews are used up.', forPerson: true, findings: [] })
-    expect(textOf(await act('deliver'))).toContain("This one is the person's to decide")
+    expect(textOf(await act('deliver'))).toContain('Only the person can let it go out with findings that still block')
     apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ running: true, elapsedMs: 90_000, lastLine: 'An independent reviewer is reading the work against the Spec.' })
     expect(textOf(await act('deliver'))).toContain('The delivery is still running.')
     apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ delivered: true, pullRequests: [{ repositoryId: 'app', branch: 'spec/12', prUrl: 'https://example.test/pr/9' }], withOpenFindings: true, summary: 's' })
@@ -235,6 +235,26 @@ describe('specrails_mission: building a Spec', () => {
     apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ delivered: true, pullRequests: [{ repositoryId: 'app', branch: 'feat/12-x', prUrl: 'https://example.test/pr/3' }] })
     expect(textOf(await act('deliver', { confirmed: true }))).toContain('Delivered: https://example.test/pr/3.')
     expect(route(3)).toEqual(['POST', '/projects/p1/tickets/12/build/deliver', { personSaidYes: true }])
+  })
+
+  it('tells the agent that only the person lets findings that still block go out, and where', async () => {
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ delivered: false, step: 'review', reason: 'The reviews are used up and findings that block are still open.', findings: [{ id: 'R3' }], forPerson: true })
+    const text = textOf(await act('deliver', { confirmed: true }))
+    expect(text).toContain('Not delivered. Stopped at review')
+    expect(text).toContain('deliver it with the findings in sight from the Spec')
+    expect(text).toContain('A yes written here does not deliver it.')
+  })
+
+  it('says a pushed branch got no pull request, so the agent never claims one was opened', async () => {
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ delivered: true, pullRequests: [{ repositoryId: 'app', branch: 'feat/12-x' }] })
+    const text = textOf(await act('deliver', { confirmed: true }))
+    expect(text).toContain('Delivered.')
+    expect(text).toContain('feat/12-x was pushed, but no pull request was opened')
+    expect(text).toContain('never that one was opened')
+    apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ delivered: true, pullRequests: [{ repositoryId: 'app', branch: 'feat/12-x', local: true }] })
+    const local = textOf(await act('deliver', { confirmed: true }))
+    expect(local).toContain('No remote to publish to: the work is committed on feat/12-x.')
+    expect(local).not.toContain('was pushed')
   })
 
   it('stops, when alone, with its reason', async () => {

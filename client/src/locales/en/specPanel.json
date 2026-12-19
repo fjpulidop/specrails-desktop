@@ -16,6 +16,7 @@
     "delivering": "Delivering",
     "paused-quota": "Paused: usage limit",
     "paused-network": "Paused: no connection",
+    "paused-limit": "Paused: spending limit",
     "watching-ci": "Watching the checks",
     "delivered": "Delivered",
     "stopped": "Stopped"
@@ -296,6 +297,7 @@
     "ended-failure": "Specrails itself kept failing after the delivery: the rail is over and the delivery stands.",
     "waiting-quota": "Waiting for the provider's usage limit to reset.",
     "waiting-network": "Waiting for the connection to come back.",
+    "waiting-limit": "Waiting for a spending limit to reset or be raised.",
     "waiting-ci": "Waiting for the checks of the pull request.",
     "waiting-queue": "Waiting for a place: other rails are working."
   },
@@ -397,7 +399,8 @@
     "empty": {
       "title": "No rails yet",
       "description": "A saved Spec launched on a rail shows here while the agent builds it alone, with what it has worked and spent."
-    }
+    },
+    "limitSpent": "Rails wait: {{detail}}"
   },
   "board": {
     "stoppedBy": "Stopped: {{rule}}",
@@ -410,8 +413,22 @@
   },
   "errors": {
     "refused": "That could not be done",
+    "limitSpent": "A spending limit is used up",
     "specrailsFailed": "Specrails itself failed. Nothing you did caused it.",
-    "unreachable": "The Spec could not be read"
+    "unreachable": "The Spec could not be read",
+    "readerMarks_one": "Not saved: the fresh reader left {{count}} mark. Use its suggestion, mark it as fine, or change the Intent.",
+    "readerMarks_other": "Not saved: the fresh reader left {{count}} marks. Use their suggestions, mark them as fine, or change the Intent.",
+    "openLimit": "Change the limit",
+    "limitSpentDetail": "{{name}}: {{spent}} spent. Raise or clear it, or wait until {{when}}.",
+    "limitSpentDetailNoReset": "{{name}}: {{spent}} spent. Raise or clear it, or wait for it to reset.",
+    "limitName": {
+      "project_day": "Project daily limit ({{amount}})",
+      "project_week": "Project weekly limit ({{amount}})",
+      "project_month": "Project monthly limit ({{amount}})",
+      "app_day": "App-wide daily limit ({{amount}})",
+      "app_week": "App-wide weekly limit ({{amount}})",
+      "app_month": "App-wide monthly limit ({{amount}})"
+    }
   },
   "chain": {
     "label": "Chain",
@@ -472,7 +489,7 @@
       "existing": "Chain",
       "newChain": "New chain",
       "name": "Name of the chain",
-      "namePlaceholder": "Milestone 1",
+      "namePlaceholder": "Chain 1",
       "confirm": "Add"
     },
     "takeOutAction": "Take out of its chain",
@@ -483,10 +500,6 @@
       "unsaved_one": "{{count}} not saved yet",
       "unsaved_other": "{{count}} not saved yet",
       "ready": "Ready to launch"
-    },
-    "notify": {
-      "held": "A chain was held",
-      "done": "A chain finished"
     }
   }
 }

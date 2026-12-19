@@ -1,6 +1,6 @@
 import { getAgentConversation, listAgentMessages, type AgentMessage } from '../../agents/runtime/agent-store'
 import { readSpecAddenda } from '../../specs/runtime/spec-addenda-core'
-import { getJob, getJobEvents, listJobs, type DbInstance } from '../../../db'
+import type { DbInstance } from '../../../db'
 import { getProject, listProjects, type ProjectRow } from '../../../desktop-db'
 import type { ProjectContext, ProjectRegistry } from '../../../project-registry'
 import { resolveProjectTicketsPath } from '../../../workspace-resolution'
@@ -25,7 +25,7 @@ export interface AgentContextReference {
 
 export type AgentContextRegistry = Pick<ProjectRegistry, 'getContext' | 'getProjectRow' | 'listContexts'>
 
-export interface AgentContextResolverDeps {
+interface AgentContextResolverDeps {
   desktopDb: DbInstance
   registry?: AgentContextRegistry | null
   fallbackProjectId?: string | null
@@ -33,7 +33,6 @@ export interface AgentContextResolverDeps {
 
 const MAX_BLOCK_CHARS = 28_000
 const MAX_DESCRIPTION_CHARS = 7_000
-const MAX_EVENT_PAYLOAD_CHARS = 1_200
 
 function safe(value: unknown, max = 240): string {
   if (value === null || value === undefined) return ''
@@ -89,25 +88,6 @@ function resolveProject(
     return { project, context }
   }
   return { project: null, context: null }
-}
-
-function resolveProjectForJob(
-  ref: AgentContextReference,
-  deps: AgentContextResolverDeps,
-): { project: ProjectRow | null; context: ProjectContext | null } {
-  const direct = resolveProject(ref, deps)
-  // A project id is an address, never a hint. Missing scoped entities must not
-  // silently resolve to an identically numbered item in another repository.
-  if (projectIdFor(ref, deps.fallbackProjectId)) return direct
-  const matches: Array<{ project: ProjectRow; context: ProjectContext }> = []
-  for (const context of deps.registry?.listContexts() ?? []) {
-    try {
-      if (getJob(context.db, ref.id)) matches.push({ project: context.project, context })
-    } catch {
-      /* ignore failed project db */
-    }
-  }
-  return matches.length === 1 ? matches[0] : direct
 }
 
 function ticketFileFor(project: ProjectRow): string {
@@ -199,15 +179,6 @@ function formatProjectOverview(
   } catch {
     lines.push('specs: unavailable')
   }
-  if (context) {
-    try {
-      const recentJobs = listJobs(context.db, { limit: 8 }).jobs
-        .map((job) => `- ${job.id.slice(0, 8)} [${job.status}] ${safe(job.command, 220)}`)
-      if (recentJobs.length) lines.push(`recent.jobs:\n${recentJobs.join('\n')}`)
-    } catch {
-      lines.push('jobs: unavailable')
-    }
-  }
   return lines.join('\n')
 }
 
@@ -266,52 +237,6 @@ function formatTicket(
   return lines.join('\n')
 }
 
-function formatJob(
-  ref: AgentContextReference,
-  index: number,
-  deps: AgentContextResolverDeps,
-): string {
-  const { project, context } = resolveProjectForJob(ref, deps)
-  const lines = formatBase(ref, index)
-  if (!context) {
-    lines.push('resolution: project job database unavailable')
-    if (project) lines.push(`project.path: ${project.path}`)
-    return lines.join('\n')
-  }
-  const job = getJob(context.db, ref.id)
-  if (!job) {
-    lines.push(`resolution: job ${ref.id} not found`)
-    lines.push(`project.name: ${safe(context.project.name, 180)}`)
-    return lines.join('\n')
-  }
-  lines.push(
-    `project.id: ${context.project.id}`,
-    `project.name: ${safe(context.project.name, 180)}`,
-    `project.path: ${context.project.path}`,
-    `job.id: ${job.id}`,
-    `job.status: ${job.status}`,
-    `job.command: ${job.command}`,
-    `job.started_at: ${job.started_at}`,
-    `job.finished_at: ${job.finished_at ?? 'null'}`,
-    `job.exit_code: ${job.exit_code ?? 'null'}`,
-    `job.model: ${job.model ?? 'null'}`,
-    `job.duration_ms: ${job.duration_ms ?? 'null'}`,
-    `job.total_cost_usd: ${job.total_cost_usd ?? 'null'}`,
-    `job.tokens: in=${job.tokens_in ?? 'null'} out=${job.tokens_out ?? 'null'} cache_read=${job.tokens_cache_read ?? 'null'} cache_create=${job.tokens_cache_create ?? 'null'}`,
-  )
-  const events = getJobEvents(context.db, job.id)
-  if (events.length) {
-    lines.push(`job.events.total: ${events.length}`)
-    lines.push(`job.events.recent:\n${events.slice(-12).map((event) => {
-      const source = event.source ? ` source=${safe(event.source, 80)}` : ''
-      return `- #${event.seq} ${event.event_type}${source}: ${clipMultiline(event.payload, MAX_EVENT_PAYLOAD_CHARS)}`
-    }).join('\n')}`)
-  } else {
-    lines.push('job.events.total: 0')
-  }
-  return lines.join('\n')
-}
-
 function formatConversation(
   ref: AgentContextReference,
   index: number,
@@ -328,7 +253,6 @@ function formatConversation(
     `conversation.provider: ${conversation.provider}`,
     `conversation.model: ${conversation.model ?? 'default'}`,
     `conversation.pinned_project_id: ${conversation.pinned_project_id ?? 'Home'}`,
-    `conversation.tier_level: ${conversation.tier_level}`,
     `conversation.updated_at: ${conversation.updated_at}`,
   )
   const messages = listAgentMessages(deps.desktopDb, conversation.id).slice(-8)
@@ -348,20 +272,6 @@ function formatAction(ref: AgentContextReference, index: number): string {
     `action.command: ${safe(ref.token, 200)}`,
     'action.note: Interpret this as an explicit user-selected action. Combine it with the surrounding text and other resolved chips before using tools.',
   )
-  return lines.join('\n')
-}
-
-/** `@rail-N` (mission-rail-cards): the chip's metadata already carries the
- *  live slot state the composer fetched (railIndex, name, ticketIds,
- *  availability, mode/engine/profile); restate the naming rule so the agent
- *  never confuses the 0-based railIndex with the user-facing "Rail N". */
-function formatRail(ref: AgentContextReference, index: number): string {
-  const lines = formatBase(ref, index)
-  const railIndex = Number(ref.id)
-  if (Number.isInteger(railIndex) && railIndex >= 0) {
-    lines.push(`rail: ${railIndex} (0-based index, the API's rail argument; say "Rail ${railIndex + 1}" to the user)`)
-  }
-  lines.push('resolution: rail slot snapshot as fetched by the composer; call specrails_rails(list) for the authoritative live state before launching (specrails_runs(launch, target:{rail}))')
   return lines.join('\n')
 }
 
@@ -412,11 +322,10 @@ export function buildResolvedAgentContextBlock(
       }
       if (['repository', 'file', 'pr', 'commit', 'branch'].includes(ref.kind) || (ref.kind === 'alias' && ref.scope?.repositoryId)) return formatRepositoryReference(ref, index + 1, deps)
       if (ref.kind === 'project' || ref.kind === 'alias') return formatProjectOverview(ref, index + 1, deps)
-      if (ref.kind === 'spec') return formatTicket(ref, index + 1, deps)
-      if (ref.kind === 'job' || ref.kind === 'trace') return formatJob(ref, index + 1, deps)
+      // `#12` addresses Spec 12, like `@` does by its title.
+      if (ref.kind === 'spec' || ref.kind === 'trace') return formatTicket(ref, index + 1, deps)
       if (ref.kind === 'conversation') return formatConversation(ref, index + 1, deps)
       if (ref.kind === 'action') return formatAction(ref, index + 1)
-      if (ref.kind === 'rail') return formatRail(ref, index + 1)
       return formatFallback(ref, index + 1)
     } catch (err) {
       return [...formatBase(ref, index + 1), `resolution_error: ${safe(err instanceof Error ? err.message : err, 300)}`].join('\n')
@@ -463,7 +372,7 @@ export function buildAgentProjectContextBlock(deps: AgentContextResolverDeps): s
   return clipMultiline(lines.join('\n\n'), 6500)
 }
 
-export const PROJECT_SNAPSHOT_HEADING = '## Current Specrails project snapshot'
+const PROJECT_SNAPSHOT_HEADING = '## Current Specrails project snapshot'
 
 /** What a turn carries instead of a snapshot its provider session already holds. */
 export const PROJECT_SNAPSHOT_UNCHANGED = `${PROJECT_SNAPSHOT_HEADING}\n\nUnchanged since your previous turn; \`specrails_overview(context)\` reads it live.`

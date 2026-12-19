@@ -8,10 +8,7 @@ import type {
   AgentConversation,
   AgentContextReference,
   AgentMessage,
-  AgentPrDecisionEnvelope,
-  AgentTierLevel,
 } from '../../lib/agent-api'
-import type { BuilderSession } from '../../../builder/hooks/useBuilderSession'
 import type { MissionAttentionKind } from '../../components/mission-run-strip'
 
 export type AgentVisibility = 'hidden' | 'open' | 'minimized'
@@ -24,8 +21,6 @@ export interface AgentSendOptions {
   /** The agent runs a turn of its own: the send waits as a chip (or steers into it), never a new turn bubble. */
   agentBusy?: boolean
 }
-export type PrDecisionSnapshotApplication = 'accepted' | 'stale' | 'untracked'
-
 export interface AgentChatContextValue {
   visibility: AgentVisibility
   open: () => void
@@ -54,10 +49,10 @@ export interface AgentChatContextValue {
   streamingConversationIds?: ReadonlySet<string>
   /** Conversations with assistant/system output that arrived out of view. */
   unreadConversationIds: ReadonlySet<string>
-  /** Conversations with a delivery waiting for the person (a review decision,
-   *  an approval, a failure nobody acted on) — the mission list's attention mark. */
+  /** Conversations with something waiting for the person (their Spec stopped, an
+   *  amendment or a delivery to decide): the mission list's attention mark. */
   attentionConversationIds: ReadonlySet<string>
-  /** Why each of those missions needs the person: a decision waits (wins) or a run failed. */
+  /** Why each of those missions needs the person: a decision waits (wins) or something failed. */
   attentionKinds?: ReadonlyMap<string, MissionAttentionKind>
   /** @deprecated read `useQueuedCounts()` / `useIsConversationStreaming(id)` */
   liveByConversation?: ReadonlyMap<string, AgentConvLive>
@@ -72,7 +67,7 @@ export interface AgentChatContextValue {
   providersReady: boolean | null
 
   /** While a turn runs: `deliveryMode: 'steer'` reaches it at its next tool boundary (nothing is cut);
-   *  `'interrupt'` (IntentSession mode only, the person's explicit choice) cuts it. Without one a busy
+   *  `'interrupt'` (the person's explicit choice, in a mode that offers it) cuts it. Without one a busy
    *  send queues. `agentBusy`: the agent runs a turn of its own (the server queues or steers into it). */
   send: (text: string, opts?: AgentSendOptions) => Promise<{ accepted: boolean; conversationId?: string }>
   abort: () => Promise<void>
@@ -84,8 +79,6 @@ export interface AgentChatContextValue {
   /** True when a queued message already left the queue as a real turn
    *  (`agent_dequeued` seen) — distinguishes "dispatched" from "cleared". */
   wasQueueConsumed: (queueId: string) => boolean
-  cycleTier: () => Promise<void>
-  setTier: (level: AgentTierLevel) => Promise<void>
   setProvider: (provider: string) => Promise<void>
   setModel: (model: string) => Promise<void>
   setPinnedProject: (projectId: string | null) => Promise<void>
@@ -98,11 +91,10 @@ export interface AgentChatContextValue {
   materializeDraftConversation: () => Promise<AgentConversation>
   /** Pinned project for the EMPTY compose screen (before a conversation exists). */
   draftPinnedProjectId: string | null
-  /** Provider/model/tier/effort for the EMPTY compose screen — the first send
+  /** Provider/model/effort for the EMPTY compose screen — the first send
    *  creates the conversation with these (the setters branch on `active === null`). */
   draftProvider: string
   draftModel: string | null
-  draftTierLevel: AgentTierLevel
   draftEffort: string | null
   setEffort: (effort: string | null) => Promise<void>
   selectConversation: (id: string, options?: { windowRestore?: boolean; signal?: AbortSignal; placeRestore?: boolean }) => Promise<void>
@@ -124,28 +116,9 @@ export interface AgentChatContextValue {
   /** Refresh the conversation list WITHOUT opening the floating panel. Used on
    *  entering Agent Mode (open() would mount the now-suppressed panel). */
   refreshConversations: () => Promise<void>
-  /** Re-read the active mission's run cards now (a strip waiting on a run that
-   *  has not shown yet; normally the WS events and the resync poll do it). */
-  resyncRunCards?: () => void
-  /** An extension's live run (IntentSession) waits for the person or not: the same
-   *  sidebar attention dot a delivery feeds (keyed by the strip entry). */
+  /** A run of the strip whose extension has no app-wide source waits for the
+   *  person or not: it feeds the sidebar attention dot (keyed by the strip entry). */
   reportRunAttention?: (conversationId: string, runKey: string, needsPerson: boolean | MissionAttentionKind) => void
-  /** Apply the authoritative snapshot returned by a card action immediately;
-   *  the persisted message/WS update later becomes an idempotent no-op.
-   *  Standalone cards receive `untracked` so they can still use a local
-   *  authoritative override; `stale` means a newer generation already won. */
-  applyPrDecisionSnapshot: (envelope: AgentPrDecisionEnvelope) => PrDecisionSnapshotApplication
-
-  /** Project Builder mode (reskin-project-builder-into-agent-panel): the agent
-   *  surfaces transform into the day-0 Builder while `active`. `enter` also
-   *  opens the floating panel outside Agent Mode; `exit` aborts + resets the
-   *  builder session and restores the agent chrome. */
-  builderMode: {
-    active: boolean
-    enter: () => void
-    exit: () => void
-    session: BuilderSession
-  }
 }
 
 export const NOOP_AGENT_CHAT: AgentChatContextValue = {
@@ -161,33 +134,14 @@ export const NOOP_AGENT_CHAT: AgentChatContextValue = {
   mcpEnabled: true, enablingMcp: false, enableMcpServer: async () => {}, providersReady: true,
   send: async () => ({ accepted: false }), abort: async () => {},
   editQueuedMessage: async () => 'conflict', steerQueuedMessage: async () => 'conflict', removeQueuedMessage: async () => 'conflict', wasQueueConsumed: () => false,
-  cycleTier: async () => {}, setTier: async () => {},
   setProvider: async () => {}, setModel: async () => {}, setPinnedProject: async () => {},
   newConversation: async () => {}, startNewConversation: () => {}, materializeDraftConversation: async () => {
     throw new Error('AgentChatProvider is not mounted')
   }, draftPinnedProjectId: null,
-  draftProvider: 'claude', draftModel: null, draftTierLevel: 0,
+  draftProvider: 'claude', draftModel: null,
   draftEffort: null, setEffort: async () => {},
   archiveConversation: async () => {}, unarchiveConversation: async () => {},
   selectConversation: async () => {}, deleteConversation: async () => {}, renameConversation: async () => {},
   toggleFavoriteConversation: () => {},
   refreshConversations: async () => {},
-  applyPrDecisionSnapshot: () => 'untracked',
-  builderMode: {
-    active: false,
-    enter: () => {},
-    exit: () => {},
-    session: {
-      phase: 'chat', messages: [], streamBuffer: null, blueprint: null, busy: false,
-      commitError: null, commitErrorDetail: null, commitSteps: [], createdProjectId: null, launching: false, launched: false, submitting: false,
-      conversationReady: false, conversationId: null, dirty: false, canProposeCommit: false, specQualityDetail: null,
-      readiness: { ready: false, steps: [], issues: [] }, snapshot: { status: 'idle' },
-      generation: { generating: false, specsStarted: 0 }, recent: [], recentLoading: false,
-      resume: async () => {}, discardRecent: async () => {}, repairSnapshot: async () => {}, showSurpriseMe: true,
-      provider: 'claude', model: null, models: [], efforts: [], effort: 'medium', draft: '', setDraft: () => {},
-      setEffort: () => {}, setProvider: () => {}, setModel: () => {},
-      send: () => {}, surpriseMe: () => {}, approveBlueprint: () => {}, goToCommit: () => {}, backToChat: () => {},
-      submitCommit: () => {}, launchM1: async () => {}, openProject: () => {}, abortAndReset: () => {},
-    },
-  },
 }

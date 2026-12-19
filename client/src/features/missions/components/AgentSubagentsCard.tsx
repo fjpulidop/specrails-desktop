@@ -24,14 +24,14 @@ import { AgentToolCallRow } from './AgentToolCalls'
 import { subagentWorkTokens } from '../lib/mission-usage'
 
 /** Live elapsed time while running; the final duration once it ended. */
-export function useElapsed(node: AgentSubagent): string {
+function useElapsed(node: AgentSubagent): string {
   const live = isLiveSubagent(node)
   const now = useNow(1000, live)
   const end = node.endedAt ? Date.parse(node.endedAt) : now
   return formatElapsed(Math.max(0, end - Date.parse(node.startedAt)))
 }
 
-export function PhaseGlyph({ node }: { node: AgentSubagent }) {
+function PhaseGlyph({ node }: { node: AgentSubagent }) {
   return <RunStateGlyph state={subagentRunState(node.phase)} size="sm" />
 }
 
@@ -39,11 +39,11 @@ function lastSeqOf(events: AgentSubagentEvent[] | null): number {
   return events && events.length > 0 ? events[events.length - 1].seq : 0
 }
 
-export function formatTokens(value: number): string {
+function formatTokens(value: number): string {
   return value >= 1000 ? `${(value / 1000).toFixed(value >= 10_000 ? 0 : 1)}k` : String(value)
 }
 
-export function SubagentActivity({ conversationId, node, liveEvents }: { conversationId: string; node: AgentSubagent; liveEvents: AgentSubagentEvent[] }) {
+function SubagentActivity({ conversationId, node, liveEvents }: { conversationId: string; node: AgentSubagent; liveEvents: AgentSubagentEvent[] }) {
   const { t } = useTranslation('agent')
   const [history, setHistory] = useState<AgentSubagentEvent[] | null>(null)
   const [hasMore, setHasMore] = useState(false)

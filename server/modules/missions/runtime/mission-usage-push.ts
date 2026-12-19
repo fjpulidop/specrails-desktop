@@ -2,9 +2,9 @@ import type { DbInstance } from '../../../db'
 import { missionUsage, type MissionUsage } from '../../accounting/runtime/mission-usage'
 
 /** At most one `agent_usage` per mission per interval: a busy mission reports many sub-agent updates a second. */
-export const USAGE_PUSH_INTERVAL_MS = 1_000
+const USAGE_PUSH_INTERVAL_MS = 1_000
 
-export interface UsagePushDeps {
+interface UsagePushDeps {
   db: DbInstance
   broadcast: (message: { type: 'agent_usage'; conversationId: string; usage: MissionUsage; timestamp: string }) => void
   intervalMs?: number

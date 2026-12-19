@@ -1,10 +1,11 @@
 /**
- * The canonical 15-beat timeline for the scripted desktop-demo tour.
- *
- * openspec: desktop-demo-scripted-tour (design.md §Decision 2)
+ * The tour's timeline: a conversation defines an Intent, the person saves it as
+ * a Spec, the agent builds it alone on a rail (beside a running chain), and the
+ * spend shows in Analytics.
  */
 
 import type { TourSelectorKey } from './selectors'
+import { TOUR_INTENT_MESSAGE } from '../fixtures/tour-spec'
 
 export type Beat =
   | { id: string; kind: 'idle'; duration: number }
@@ -15,87 +16,58 @@ export type Beat =
   | { id: string; kind: 'action'; name: TourAction; duration: number }
   | { id: string; kind: 'fadeReset'; duration: number }
 
-export type TourAction =
-  | 'openProposeSpecModal'
-  | 'closeProposeSpecModal'
-  | 'showToast'
+type TourAction =
+  | 'openMission'
+  | 'sendMessage'
+  | 'agentProposesSpec'
+  | 'saveSpec'
+  | 'closeMission'
   | 'spawnNewSpecCard'
-  | 'moveSpecToRail1'
-  | 'markRail1Running'
-  | 'openRail1Log'
+  | 'moveSpecToRails'
   | 'appendLogLine'
+  | 'openAnalytics'
+  | 'closeAnalytics'
   | 'resetAll'
 
-/** The canonical spec description typed during Beat 05. */
-export const TOUR_SPEC_DESCRIPTION =
-  'Add JWT auth with refresh tokens and a rotating session cookie'
-
-/** Total expected loop duration (ms), for the 2σ-reachable upper bound. */
-export const TOUR_LOOP_DURATION_MS = 18_000
-
 export const TOUR_TIMELINE: Beat[] = [
-  // 01 — idle dashboard, cursor parked
   { id: '01-idle', kind: 'idle', duration: 1000 },
 
-  // 02 — cursor glides to the Add Spec button
+  // A new conversation in the project: the Board's "+".
   { id: '02-move-to-add', kind: 'moveTo', target: 'addSpecButton', duration: 1200 },
-
-  // 03 — click Add Spec; modal opens
   { id: '03-click-add', kind: 'click', target: 'addSpecButton', duration: 300 },
-  { id: '03b-open-modal', kind: 'action', name: 'openProposeSpecModal', duration: 300 },
+  { id: '03b-open-mission', kind: 'action', name: 'openMission', duration: 400 },
 
-  // 04 — focus the textarea (visually, the cursor hovers there)
-  { id: '04-focus-textarea', kind: 'moveTo', target: 'proposeSpecTextarea', duration: 400 },
+  // The person says what they want.
+  { id: '04-focus-composer', kind: 'moveTo', target: 'missionComposer', duration: 500 },
+  { id: '05-type-intent', kind: 'type', target: 'missionComposer', text: TOUR_INTENT_MESSAGE, duration: 2400 },
+  { id: '06a-move-to-send', kind: 'moveTo', target: 'missionSend', duration: 400 },
+  { id: '06b-click-send', kind: 'click', target: 'missionSend', duration: 300 },
+  { id: '06c-sent', kind: 'action', name: 'sendMessage', duration: 900 },
 
-  // 05 — typewriter description
-  {
-    id: '05-type-description',
-    kind: 'type',
-    target: 'proposeSpecTextarea',
-    text: TOUR_SPEC_DESCRIPTION,
-    duration: 2500,
-  },
+  // The agent writes the Intent down: problem, outcome, acceptance criteria.
+  { id: '07-agent-proposes', kind: 'action', name: 'agentProposesSpec', duration: 2600 },
 
-  // 06 — cursor to submit + click
-  { id: '06a-move-to-submit', kind: 'moveTo', target: 'generateSpecButton', duration: 500 },
-  { id: '06b-click-submit', kind: 'click', target: 'generateSpecButton', duration: 300 },
+  // Saved as a Spec, then built alone on a rail.
+  { id: '08a-move-to-save', kind: 'moveTo', target: 'saveSpecButton', duration: 600 },
+  { id: '08b-click-save', kind: 'click', target: 'saveSpecButton', duration: 300 },
+  { id: '08c-saved', kind: 'action', name: 'saveSpec', duration: 900 },
+  { id: '09a-move-to-build', kind: 'moveTo', target: 'buildAloneButton', duration: 600 },
+  { id: '09b-click-build', kind: 'click', target: 'buildAloneButton', duration: 300 },
+  { id: '09c-close-mission', kind: 'action', name: 'closeMission', duration: 400 },
 
-  // 07 — modal closes, toast appears, brief "generating" pause
-  { id: '07a-close-modal', kind: 'action', name: 'closeProposeSpecModal', duration: 400 },
-  { id: '07b-toast', kind: 'action', name: 'showToast', duration: 400 },
-  { id: '07c-generating', kind: 'wait', duration: 1800 },
+  // On the Board: the Spec appears, then takes its place on the rails.
+  { id: '10-spawn-spec', kind: 'action', name: 'spawnNewSpecCard', duration: 900 },
+  { id: '10b-cursor-to-spec', kind: 'moveTo', target: 'newSpecCard', duration: 700 },
+  { id: '11-move-to-rails', kind: 'action', name: 'moveSpecToRails', duration: 1000 },
 
-  // 08 — new spec card materialises in Specs column + toast transitions to success
-  { id: '08-spawn-spec', kind: 'action', name: 'spawnNewSpecCard', duration: 700 },
+  // The supervisor's lines: criteria proven one by one, then delivered.
+  { id: '12-tail-log', kind: 'action', name: 'appendLogLine', duration: 6000 },
+  { id: '12b-hold-delivered', kind: 'wait', duration: 2200 },
 
-  // 08b — cursor glides ONTO the new spec card before the drag
-  { id: '08b-cursor-to-spec', kind: 'moveTo', target: 'newSpecCard', duration: 700 },
+  // What it cost: Analytics.
+  { id: '13-open-analytics', kind: 'action', name: 'openAnalytics', duration: 3800 },
+  { id: '13b-close-analytics', kind: 'action', name: 'closeAnalytics', duration: 500 },
 
-  // 09 — cursor drags the spec Specs → Rail 1 (cursor + card animate together)
-  { id: '09-move-to-rail', kind: 'action', name: 'moveSpecToRail1', duration: 900 },
-
-  // 10 — cursor to Play on Rail 1 + click
-  { id: '10a-move-to-play', kind: 'moveTo', target: 'rail1PlayButton', duration: 500 },
-  { id: '10b-click-play', kind: 'click', target: 'rail1PlayButton', duration: 300 },
-
-  // 11 — status changes to running
-  { id: '11-running', kind: 'action', name: 'markRail1Running', duration: 500 },
-
-  // 12 — cursor to Logs on Rail 1 + click
-  { id: '12a-move-to-logs', kind: 'moveTo', target: 'rail1LogButton', duration: 600 },
-  { id: '12b-click-logs', kind: 'click', target: 'rail1LogButton', duration: 200 },
-
-  // 13 — log drawer opens
-  { id: '13-open-log', kind: 'action', name: 'openRail1Log', duration: 500 },
-
-  // 14 — log lines tail in slowly (one line every ~650 ms × 11 ≈ 7.2 s)
-  { id: '14-tail-log', kind: 'action', name: 'appendLogLine', duration: 7500 },
-
-  // 14b — hold the completed-job view so the viewer can read the SHIPPED
-  // summary before the loop restarts.
-  { id: '14b-hold-completed', kind: 'wait', duration: 3000 },
-
-  // 15 — fade reset, loop
-  { id: '15-reset', kind: 'fadeReset', duration: 900 },
-  { id: '15b-reset-state', kind: 'action', name: 'resetAll', duration: 100 },
+  { id: '14-reset', kind: 'fadeReset', duration: 900 },
+  { id: '14b-reset-state', kind: 'action', name: 'resetAll', duration: 100 },
 ]

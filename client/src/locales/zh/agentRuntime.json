@@ -1,6 +1,5 @@
 {
   "title": "代理运行引擎",
-  "description": "架构师、开发者和审阅者作为独立阶段运行，中间进行确定性验证。为每个角色选择提供商即可，其余都有可用的默认值。",
   "loading": "正在加载运行设置…",
   "loadFailed": "无法加载运行设置。请先重试再修改。",
   "retry": "重试",
@@ -9,25 +8,16 @@
   "saving": "正在保存…",
   "saved": "运行设置已保存",
   "saveFailed": "无法保存运行设置。",
-  "approvalBeforeArchive": "完成工作流前暂停并等待批准",
   "providers": {
-    "title": "提供商",
-    "hint": "CLI 提供商使用现有登录。API 仅接受环境变量名称，请勿输入密钥。本地端点可留空。删除提供商前，请先重新分配使用它的角色。",
-    "entry": "提供商 {{index}}",
     "id": "提供商 ID",
-    "kind": "连接类型",
-    "cli": "已安装的编程 CLI",
-    "compatible": "兼容 OpenAI 的端点",
     "command": "编程 CLI",
     "baseUrl": "API 基础 URL",
     "apiKeyEnv": "API 密钥环境变量（可选）",
     "remove": "移除提供商",
     "addCli": "添加 CLI 提供商",
     "addLocal": "添加本地 / API 提供商",
-    "show": "显示提供商连接",
-    "hide": "隐藏提供商连接",
     "globalTitle": "AI 提供商",
-    "globalHint": "每个项目由两类提供商驱动：本机检测到的编程 CLI，以及你在此注册的本地 OpenAI 兼容引擎。在项目设置 ▸ 代理引擎中将它们分配给流水线各阶段。更改适用于新的执行。",
+    "globalHint": "两类提供商为所有项目提供能力：本机检测到的编程 CLI，以及你在此注册的本地 OpenAI 兼容引擎。更改对之后启动的代理生效。",
     "label": "显示名称（可选）",
     "labelPlaceholder": "例如：局域网主机",
     "defaultModel": "默认模型",
@@ -69,11 +59,11 @@
       "unknown": "登录状态未知"
     },
     "agentLoop": "Agent 循环",
-    "agentLoopHint": "implement 流水线如何驱动此模型",
+    "agentLoopHint": "代理如何驱动此模型",
     "agentLoop_compact": "紧凑",
     "agentLoop_compactHint": "由应用驱动的微步骤与结构化输出。推荐 ~30B 以下的模型使用。",
     "agentLoop_free": "自由",
-    "agentLoop_freeHint": "每个角色一个 agent 循环，与 CLI 提供商相同。需要较强的模型。",
+    "agentLoop_freeHint": "单个代理循环，与 CLI 提供商相同。需要强大的模型。",
     "contextWindow": "上下文窗口（token）",
     "contextWindowHint": "与服务器的上下文大小保持一致（n_ctx / num_ctx）。用于在窗口填满前压缩旧的工具结果。默认 32768。",
     "maxOutput": "每轮输出预算（token）",
@@ -93,8 +83,7 @@
     "collapse": "隐藏设置",
     "overflow": "更多操作",
     "addLocalHero": "添加本地引擎",
-    "emptyLocalPitch": "尚无本地引擎。将应用指向一个 OpenAI 兼容端点，即可在自己的硬件上运行流水线：成本由你掌控，数据不离开你的网络。",
-    "defaultsGroup": "提供商默认值"
+    "emptyLocalPitch": "还没有本地引擎。将应用指向一个 OpenAI 兼容端点，即可在你自己的硬件上运行代理——成本由你掌控，数据不出你的网络。"
   },
   "cliNames": {
     "claude": "Claude",
@@ -102,43 +91,13 @@
     "gemini": "Gemini",
     "kimi": "Kimi"
   },
-  "roles": {
-    "architect": "架构师",
-    "developer": "开发者",
-    "reviewer": "审查者",
-    "fixer": "修复者",
-    "verify": "验证",
-    "archive": "完成"
-  },
-  "agents": {
-    "title": "角色分配",
-    "hint": "每个角色可以使用不同的提供商和模型。在常规设置 → AI 提供商中管理连接。默认每个代理最多{{turns}}轮。",
-    "provider": "提供商",
-    "model": "模型",
-    "modelPlaceholder": "模型 ID 或 CLI 默认值",
-    "maxTurns": "最大轮数（默认 {{turns}}）",
-    "defaultModel": "默认（{{model}}）",
-    "thinking": "隐藏思考",
-    "thinking_off": "关闭",
-    "thinking_on": "开启",
-    "thinkingHint": "默认关闭：在由主机驱动的循环中，隐藏推理会消耗输出预算和每轮的分钟数。对受益于深思的角色可开启（以 chat_template_kwargs.enable_thinking 发送；不识别该字段的端点会忽略）。"
-  },
-  "limits": {
-    "title": "工作流限制",
-    "hint": "留空则使用 Core 默认值：{{attempts}} 次修正尝试，每个角色步骤 {{minutes}} 分钟。在本地引擎上，超时按工作单元计算（一个任务组、一个工件、一次审查），默认 45 分钟，另有 20 分钟空闲看门狗；超时的步骤会阻塞运行，并可从下一个未完成的任务组恢复。token 和美元上限为可选；美元上限要求所有 AI 角色使用 Claude。",
-    "maxAttempts": "开发者最大尝试次数（默认 {{attempts}}）",
-    "timeoutMinutes": "超时（分钟；默认 {{minutes}}，本地引擎每个任务组 45）",
-    "maxTokens": "最大令牌数",
-    "maxCostUsd": "最大成本（USD）",
-    "unlimited": "无限制"
-  },
   "verification": {
     "title": "验证命令",
-    "hint": "可选。在开发者完成后运行，失败会返回给开发者。留空时，架构师会在每次运行时提出项目自身的检查；没有自动检查的仓库仍会被审阅。",
+    "hint": "可选。每次验证都会在 Spec 的检出副本中运行这些命令；由更改导致的失败会阻止交付。列表留空时，Specrails 使用在仓库中找到的检查，否则使用代理提出的检查。",
     "detect": "检测项目检查",
     "detecting": "检测中…",
     "detected": "已根据此项目已定义的检查填写。",
-    "nothingDetected": "未找到测试、类型检查或构建命令。没关系：架构师会在可能时于运行时提出检查。",
+    "nothingDetected": "未找到测试、类型检查或构建命令。没关系：代理会在可能时提出检查。",
     "detectFailed": "无法检查项目仓库。",
     "repository": "仓库",
     "command": "命令",
@@ -148,7 +107,8 @@
     "invalidLine": "验证命令为空或引号未闭合：{{line}}",
     "label": "检查名称（可选）",
     "moveUp": "上移",
-    "moveDown": "下移"
+    "moveDown": "下移",
+    "projectHint": "在每个仓库中验证 Spec 的检查，以及在其之前运行的准备命令。"
   },
   "setup": {
     "title": "环境准备命令",
@@ -163,481 +123,5 @@
     "moveDown": "下移准备命令",
     "empty": "没有准备命令。验证将直接在检出目录中运行。"
   },
-  "runs": {
-    "title": "已保存的执行",
-    "refresh": "刷新",
-    "hint": "在原始工作树中使用冻结的范围和设置继续执行，进度显示在该任务的日志中。此操作不会发布或重启 Desktop 交付。请从任务控件停止活动中的执行。",
-    "empty": "没有已保存的执行。",
-    "loadFailed": "无法加载已保存的执行。",
-    "actionFailed": "无法更新此执行。",
-    "phase": "下一阶段：{{phase}}",
-    "approve": "批准",
-    "recover": "恢复中断阶段",
-    "resume": "继续",
-    "cancel": "取消运行",
-    "status": {
-      "running": "继续中…",
-      "succeeded": "成功",
-      "failed": "失败",
-      "blocked": "已阻止",
-      "paused": "已暂停",
-      "cancelled": "已取消",
-      "interrupted": "已中断",
-      "unavailable": "不可用",
-      "expired": "已过期"
-    },
-    "question": "运行正在等待你的回答",
-    "answerLabel": "你的回答",
-    "answerPlaceholder": "回答该问题后,架构师将据此继续。",
-    "answer": "回答",
-    "viewLog": "查看任务日志",
-    "implementation": "实现",
-    "preserveProgress": "从所示阶段继续，保留已有工作和保存的设置。",
-    "reviewDelivery": "实现已完成。交付前请在任务日志中检查结果；本次继续执行未发布结果。",
-    "prepareDelivery": "准备交付",
-    "dismiss": "忽略",
-    "selectRecovery": "选择要继续的中断步骤",
-    "continue": "继续",
-    "continueConsequence": "{{step}} 步骤将从停止处继续，保留其部分更改。",
-    "continueConsequenceMany": "中断的步骤将从停止处继续，保留其部分更改。",
-    "recoveryHint": "每个步骤都从停止处继续并保留其部分更改。未选择的步骤保持中断。",
-    "recoveryBranch": "{{step}} · 分支 {{index}}"
-  },
-  "roleHints": {
-    "architect": "阅读代码并撰写提案、设计、任务和规范。只读。",
-    "developer": "带测试地实现任务。可在 CLI 沙箱内编辑文件并运行命令。",
-    "reviewer": "对照规范和验证证据检查结果。只读。"
-  },
-  "review": {
-    "title": "评审门槛",
-    "hint": "留空则使用 Core 的门槛。数值只能提高门槛:总体分数至少 {{score}},安全性至少 {{security}},其他方面至少 {{aspect}}。",
-    "minScore": "最低总体分数(默认 {{score}})",
-    "aspects": {
-      "type_correctness": "类型正确性(默认 {{score}})",
-      "pattern_adherence": "模式遵循(默认 {{score}})",
-      "test_coverage": "测试覆盖率(默认 {{score}})",
-      "security": "安全性(默认 {{score}})",
-      "architectural_alignment": "架构一致性(默认 {{score}})"
-    }
-  },
-  "architect": {
-    "title": "架构师置信度",
-    "hint": "经过一轮自主调查后,若设计的置信度仍然较低,则带着架构师的问题暂停,或基于已声明的假设继续。",
-    "onLowConfidence": "置信度低时",
-    "ask": "询问(带问题暂停)",
-    "proceed": "基于已声明的假设继续"
-  },
-  "metrics": {
-    "title": "用量与时间",
-    "hint": "包含修正和失败的调用。代理时间包含工具执行时间。缓存令牌属于输入令牌的一部分。",
-    "unknown": "不可用",
-    "duration": "执行时间",
-    "agentTime": "代理时间",
-    "cost": "已报告费用",
-    "providerCalls": "代理调用",
-    "toolCalls": "工具调用",
-    "input": "输入令牌",
-    "output": "输出令牌",
-    "uncached": "未缓存输入",
-    "cacheRead": "缓存读取",
-    "cacheWrite": "缓存写入",
-    "partial": "部分尝试没有详细测量数据。",
-    "phases": "各阶段用量",
-    "phase": "阶段",
-    "attempts": "尝试次数"
-  },
-  "efficiency": {
-    "title": "实现效率",
-    "scope": "适用于新运行。已保存的运行保留原始配置和运行时。",
-    "effort": "推理强度",
-    "providerDefault": "提供商默认值",
-    "unconfirmed": "未确认",
-    "unknownSupport": "尚未确认此模型和传输方式的支持情况。",
-    "escalation": "允许使用同一提供商的一个更高等级",
-    "baseRequired": "请先明确选择基础模型。",
-    "escalationModel": "更高等级模型",
-    "triggers": {
-      "architect": "仅现有的深入调查步骤可选择此等级。",
-      "developer": "两个候选实现失败后，下一次允许的尝试可选择此等级。",
-      "reviewer": "仅用于修复格式错误的响应；拒绝代码不会触发升级。",
-      "fixer": "只有修正轮次才能进入此层级；首次实现从不运行修复者。"
-    },
-    "contextMode": "仓库上下文",
-    "reviewMode": "修正审查",
-    "planning": "规划深度",
-    "adaptive": "自适应",
-    "full": "完整",
-    "developerChecks": "接受开发者提出的额外检查",
-    "concurrency": "最大并发检查数",
-    "concurrencyHint": "默认值为 1。只有主机声明为独立且属于不同仓库的检查才能并发运行。默认不复用检查。",
-    "checkCapabilities": "检查模型兼容性",
-    "capabilitiesFailed": "无法确认兼容性。请更新配套 Core 或保留提供商默认值。"
-  },
-  "evidence": {
-    "title": "验证证据",
-    "chip": "验证",
-    "checksCount_one": "{{count}} 项检查",
-    "checksCount_other": "{{count}} 项检查",
-    "acceptance": "技术验收",
-    "acceptanceStatus": {
-      "pending": "待处理",
-      "validated": "已验证",
-      "with-exceptions": "存在例外",
-      "blocked": "已阻止"
-    },
-    "calls": "代理调用",
-    "executed": "已执行检查",
-    "reused": "已复用检查",
-    "unknown": "不可用",
-    "unavailable": "证据不可用。已记录的结果不代表当前仍然有效。",
-    "current": "当前候选实现和计划",
-    "historical": "历史结果",
-    "moreChecks": "更多检查",
-    "output": "验证输出",
-    "empty": "无输出",
-    "truncated": "此页面有长度限制或记录已截断。",
-    "nextPage": "下一页输出",
-    "status": {
-      "passed": "通过",
-      "failed": "失败",
-      "cancelled": "已取消",
-      "interrupted": "已中断"
-    },
-    "disposition": {
-      "executed": "已执行",
-      "reused": "已复用",
-      "not-run": "未执行"
-    },
-    "origin": "来源",
-    "origins": {
-      "host": "主机",
-      "architect": "架构师",
-      "developer": "开发者",
-      "frozen-runtime-config": "已保存配置",
-      "project-role": "项目角色",
-      "default": "默认",
-      "explicit-launch-override": "本次运行选择的提供商",
-      "loop-role": "循环角色"
-    },
-    "reuseDisabled": "此检查已禁用复用。",
-    "reuseConfirmed": "确认输入和工具链一致后复用。",
-    "inputsChanged": "验证期间输入发生变化；结果已失效。",
-    "reuseUnproven": "没有输入一致且仍然有效的结果；已重新执行检查。",
-    "original": "原始执行",
-    "requested": "请求值",
-    "reported": "报告值"
-  },
-  "loopRoles": {
-    "title": "循环角色",
-    "hint": "轨道以“按角色”引擎启动时循环侧角色所用的引擎。上方的流水线角色（architect、developer、reviewer）已来自此运行时配置。",
-    "verifier": "验证者",
-    "verifierHint": "循环中所有非核心的 AI 步骤：verify、fix 和自定义 AI 步骤。",
-    "decider": "决策者",
-    "deciderHint": "读取结论并决定下一步的 Loop Decider——选择便宜快速的模型最合适。",
-    "inherit": "继承主引擎",
-    "model": "模型",
-    "effort": "推理强度",
-    "disabled": "代理运行时已禁用——在启用之前，以“按角色”引擎启动的轨道会被拒绝。",
-    "saveFailed": "无法保存循环角色。"
-  },
-  "pipeline": {
-    "title": "实现流水线",
-    "explainer": "每次实现都按此顺序执行这些阶段。当 rail 的引擎为“{{roles}}”时，每个阶段使用下方配置的引擎——每个阶段可以有不同的提供商、模型和推理强度。若在 rail 上选择具体引擎，则所有阶段都在该引擎上运行。",
-    "host": "主机",
-    "noCommand": "无命令",
-    "inherits": "继承主引擎",
-    "inheritsDeveloper": "继承开发者",
-    "open": "展开",
-    "collapse": "收起",
-    "groups": {
-      "core": {
-        "title": "核心流水线",
-        "hint": "在每次实现中运行：规划、构建、验证、修复、评审。"
-      },
-      "loop": {
-        "title": "循环步骤",
-        "hint": "包裹运行的 rail 循环（验证 → 决策 → 修复）以及自定义循环的 AI 步骤；未设置时继承主引擎。",
-        "chip": "rail 循环"
-      }
-    },
-    "phases": {
-      "architect": {
-        "name": "架构师",
-        "purpose": "阅读代码并编写提案、设计与任务。"
-      },
-      "developer": {
-        "name": "开发者",
-        "purpose": "带测试地实现任务。"
-      },
-      "verification": {
-        "name": "验证",
-        "purpose": "主机运行你的检查；失败会返回给开发者。"
-      },
-      "fixer": {
-        "name": "修复者",
-        "purpose": "修正验证或评审驳回的内容；未配置时继承开发者。"
-      },
-      "reviewer": {
-        "name": "审查者",
-        "purpose": "对照规格与证据检查结果。"
-      },
-      "verifier": {
-        "name": "校验者",
-        "purpose": "循环中的 verify、fix 与自定义 AI 步骤。"
-      },
-      "decider": {
-        "name": "决策者",
-        "purpose": "读取裁定并决定循环的下一步。"
-      }
-    }
-  },
-  "fixer": {
-    "title": "修复者引擎",
-    "inherit": "继承开发者",
-    "own": "独立引擎",
-    "hint": "仅在修正轮次运行：验证失败或评审被驳回之后；首次实现仍由开发者完成。当开发者是廉价的本地模型时，在此使用更强或云端模型更划算。"
-  },
-  "guardrails": {
-    "title": "护栏",
-    "intro": "宿主在本地模型周围施加的流程规则，防止小模型跑偏。默认全部开启；只有在需要微调流程时才关闭某一项。CLI 提供商永不受影响。",
-    "unsupported": "此 Core 安装未提供可配置的护栏。请更新 Core 以进行调整；内置规则仍然生效。",
-    "active": "{{total}} 项中 {{on}} 项已启用",
-    "reset": "恢复默认",
-    "phases": {
-      "architect": "架构师",
-      "developer": "开发者",
-      "host": "宿主"
-    },
-    "unknown": "由更新版本的 Core 新增的护栏；此应用尚无对应描述。",
-    "items": {
-      "plan-validation": {
-        "title": "经过校验的任务计划",
-        "description": "拒绝指向 openspec/、把裸文件名列为任务、任务/分组数量相对规格过少或验收标准未覆盖的计划；架构师会重试。",
-        "why": "含糊或不完整的计划是小型开发者模型写出桩代码的头号原因。"
-      },
-      "genuine-blocking-question": {
-        "title": "只允许真正的阻塞问题",
-        "description": "架构师只能用以“?”结尾的真实问题暂停运行，绝不能用复制的示例文本。",
-        "why": "小模型会照搬提示词占位符，导致每次运行都被阻塞。"
-      },
-      "plan-language-hint": {
-        "title": "按仓库语言规划",
-        "description": "告知架构师主要语言，使任务文件名带有正确的扩展名。",
-        "why": "在 TypeScript 仓库上生成 JS 计划会让任务无法勾选。"
-      },
-      "frozen-plan-writes": {
-        "title": "规划产物已冻结",
-        "description": "开发者不能写入 openspec/；计划归宿主所有。",
-        "why": "模型会通过修改计划而不是代码来“实现”功能。"
-      },
-      "primary-language": {
-        "title": "主要语言提醒",
-        "description": "每个任务组都会被告知仓库的主要语言；新文件应使用该语言。",
-        "why": "防止用另一种语言做第二套实现。"
-      },
-      "duplicate-sibling": {
-        "title": "跨语言不允许孪生模块",
-        "description": "当 board.ts 已存在时拒绝 board.js；请扩展现有模块。",
-        "why": "孪生模块都会编译，而测试会导入错误的那个。"
-      },
-      "one-test-per-module": {
-        "title": "每个模块一个测试文件",
-        "description": "当 board.test.ts 已存在时拒绝 board.tick.test.ts；请扩展它。",
-        "why": "否则每轮修正都会新增一个测试套件。"
-      },
-      "empty-write": {
-        "title": "禁止空覆盖",
-        "description": "拒绝用空内容覆盖非空文件；请写入完整内容或打补丁。",
-        "why": "一次“清理”曾把 index.ts 变成 0 行。"
-      },
-      "evidence-gated-ticking": {
-        "title": "有证据才勾选任务",
-        "description": "指明文件的任务只有在文件存在且不是桩代码时才算完成（接受同类扩展名）。",
-        "why": "否则“完成”只是一句声明，验证时无物可测。"
-      },
-      "inventory-retry": {
-        "title": "用真实清单重试",
-        "description": "当模型声称仓库为空而放弃（实际并非如此）时，带上文件列表重试一次。",
-        "why": "以低成本给第二次机会，而不是失败的步骤。"
-      },
-      "synthetic-corrections": {
-        "title": "把反馈变成任务",
-        "description": "当所有任务都已勾选但审查/验证失败时，把反馈转成具体的修正任务。",
-        "why": "否则开发者会回答“已经完成”，什么都不会改变。"
-      },
-      "silent-group-closure": {
-        "title": "关闭沉默的分组并保留其文件",
-        "description": "模型停止响应的分组会被关闭，计入其写入的文件并保留任务为未完成，而不是让整个运行失败。",
-        "why": "一个 9B 模型写了五个模块后沉默，导致整个运行失败。"
-      },
-      "environment-repair": {
-        "title": "宿主修复环境",
-        "description": "缺失的依赖或测试工具（npm install、ts-jest、@types/jest、Jest 配置模块）由宿主安装，然后重新验证一次。",
-        "why": "模型无法修复环境，只会在尝试中耗尽修正次数。"
-      },
-      "lockfile-repair": {
-        "title": "丢弃手写的锁文件",
-        "description": "模型编造的 package-lock.json（EINTEGRITY/ETARGET）会被删除，并重试安装一次。",
-        "why": "编造的哈希永远无法安装。"
-      },
-      "verify-idle-timeout": {
-        "title": "终止挂起的测试",
-        "description": "5 分钟无输出的验证命令会被终止，并报告为疑似挂起（附最后输出）。",
-        "why": "否则测试里的 while 循环会把运行拖到 15 分钟上限。"
-      },
-      "verify-per-group": {
-        "title": "每组后验证",
-        "description": "在每个任务组完成后立即运行仓库自身的测试命令；失败时趁该组上下文仍新鲜进行一轮就地修复。",
-        "why": "最后一次面对五个损坏的测试套件，比逐个修复难得多。"
-      },
-      "test-reachability": {
-        "title": "每个新测试都必须真正运行",
-        "description": "开发者写下、但仓库测试命令从未执行的测试文件（逐个列举文件的 `test` 脚本漏掉了新文件）会使验证失败并指出确切文件——先在任务组层面，再在主机验证时。",
-        "why": "一个 622 行、含六个失败用例的测试套件曾因从未被运行而“绿灯”交付。"
-      },
-      "exit-code-honesty": {
-        "title": "不信任报告失败却返回 0 的退出码",
-        "description": "验证命令以 0 退出但输出中打印了失败（`FAIL:` 行、\"3 failed\"、AssertionError）时视为失败，并交给修复者，同时指出测试框架本身是缺陷。",
-        "why": "一个从不设置非零退出码的手写测试运行器曾把三个失败测试当作通过交付。"
-      },
-      "verification-output-adoption": {
-        "title": "采纳检查自身写出的输出",
-        "description": "如果验证通过但其命令重写了受版本控制的文件（例如重新生成映射的 lint 步骤），主机会将这些文件保留在候选中并再验证一次；reviewer 和 fixer 不得撤销它们。",
-        "why": "一个会重新生成受版本控制文件的 lint 前置步骤，让每次通过的运行都看起来像候选被修改，把修正次数浪费在并非缺陷的问题上。"
-      }
-    }
-  },
-  "unsavedChanges": "未保存的更改",
-  "customRoles": {
-    "title": "自定义角色",
-    "hint": "为工作流角色定义可复用的指令和明确的权限。",
-    "unsupported": "更新 Core 后即可编辑自定义角色。",
-    "remove": "删除 {{id}}",
-    "access": "源代码访问权限",
-    "read": "只读",
-    "write": "读写",
-    "artifacts": "OpenSpec 工件访问权限",
-    "none": "无",
-    "tasks": "仅任务复选框",
-    "all": "该变更的所有工件",
-    "skill": "OpenSpec 技能",
-    "noSkill": "不绑定技能",
-    "prompt": "角色指令",
-    "id": "角色 ID",
-    "add": "添加角色",
-    "invalidId": "使用以字母开头的唯一小写 ID，最多包含64个字母、数字或连字符。内置 ID 为保留名称。",
-    "escalationHint": "仅允许的协议修复可以使用升级模型，不会增加重试次数。"
-  },
-  "steering": {
-    "title": "运行指令",
-    "hint": "将在代理的下一个兼容回合应用；不会回答问题或授予批准。",
-    "about": "关于运行指令",
-    "placeholder": "告诉代理下一步需要注意的事…",
-    "label": "补充指令",
-    "send": "发送指令",
-    "sent": "已发送的指令",
-    "queuedCount_one": "{{count}} 条排队中",
-    "queuedCount_other": "{{count}} 条排队中",
-    "appliedCount_one": "{{count}} 条已应用",
-    "appliedCount_other": "{{count}} 条已应用",
-    "accepted": "Core 已接收，等待代理使用。",
-    "pending": "等待代理的下一个回合",
-    "consumed": "已由代理应用",
-    "failed": "无法发送指令。请重试以确认同一条消息。",
-    "unavailable": "无法获取接收记录详情。",
-    "unreported": "此 Core 版本不报告使用状态。",
-    "truncated": "仅显示最近的接收记录和待处理消息。"
-  },
-  "studioRole": {
-    "title": "Core 角色默认值",
-    "hint": "这些文件默认值适用于新工作流。项目的显式设置优先；已保存的运行保留其固定配置。",
-    "invalid": "更改角色字段前，请先在编辑器中修正 YAML 头部。",
-    "escalationEffort": "更高级模型的推理强度"
-  },
-  "retention": {
-    "title": "历史保留",
-    "description": "删除已过期的执行历史和未使用的 Core 版本。已删除的历史无法恢复执行或创建分支。运行中、可恢复的执行和待交付内容仍受保护；任务日志与费用记录会保留。",
-    "forever": "永久保留历史",
-    "days": "保留天数",
-    "save": "保存保留设置",
-    "preview": "预览清理",
-    "collect": "删除过期历史",
-    "previewSummary": "可清理：{{runs}} 条历史和 {{packages}} 个未使用的 Core 版本。",
-    "collectedSummary": "已过期：{{runs}} 条历史。已删除：{{packages}} 个未使用的 Core 版本。",
-    "more": "另有 {{count}} 次执行。",
-    "failed": "无法查看或更新保留设置。",
-    "expired": "此执行历史已根据项目策略过期。任务日志和费用记录仍然可用。",
-    "loading": "正在加载保留策略…",
-    "states": {
-      "protected": "已保留",
-      "eligible": "可清理",
-      "expired": "已过期",
-      "cleanup_pending": "等待清理",
-      "busy": "使用中",
-      "error": "检查失败"
-    },
-    "reasons": {
-      "disabled": "永久保留",
-      "recoverable": "仍可恢复",
-      "active": "执行中",
-      "human_pending": "等待人工回复",
-      "interrupted_writes": "中断的写入需要检查",
-      "delivery_pending": "等待交付",
-      "fork_pending": "仍有依赖分支",
-      "unknown_terminal_time": "完成时间未知",
-      "within_retention": "仍在保留期限内"
-    }
-  },
-  "loopAgents": {
-    "title": "循环智能体",
-    "hint": "这些定义由所有使用此循环的项目共享。复制该循环即可自定义独立的工作流。",
-    "legacy": "此已保存的循环仍在使用旧版项目智能体。请先导入它们或启用循环智能体，再更改其配置。",
-    "enable": "使用循环智能体",
-    "import": "导入当前项目的智能体",
-    "restoreDefinition": "使用 Core 定义",
-    "default": "提供商默认值",
-    "effort": "推理强度",
-    "escalationModel": "升级模型",
-    "escalationEffort": "升级推理强度",
-    "policy": "工作流策略",
-    "maxAttempts": "最大修正尝试次数",
-    "maxTokens": "Token 预算",
-    "maxCostUsd": "成本预算 (USD)",
-    "timeoutMs": "运行超时 (ms)",
-    "projectHint": "在此配置仓库检查。智能体定义、模型和工作流策略在循环编辑器中配置。旧版项目智能体可以导入到复制的循环中。",
-    "showUnused": "同时显示此循环中未使用的智能体",
-    "stepTitle": "步骤智能体与选项",
-    "stepHint": "编辑此步骤的智能体定义和引擎。此循环中使用相同角色的步骤共享这些设置。",
-    "inheritProvider": "继承任务的提供商",
-    "inheritDefinition": "跟随 Core 定义：每次升级 Core 都会自动更新。",
-    "customizeDefinition": "为此循环自定义",
-    "coreDefinitionUnavailable": "安装 Core 运行时后才能预览。",
-    "turnLimits": {
-      "title": "轮数上限",
-      "hint": "智能体每调用一次工具计为一轮。如果某个步骤因 \"reached the configured limit of N turns\" 而停止，请在此提高其上限，保存并发布；新的启动将使用该值。留空则使用 Core 默认值（{{turns}}）。项目设置不会改变循环的运行。",
-      "role": "角色 {{role}}",
-      "input": "{{steps}} 的最大轮数（角色 {{role}}）",
-      "stepHint": "角色 {{role}} 在 {{turns}} 轮后停止。使用此角色的步骤共享该上限；发布后对新的启动生效。",
-      "unlimited": "无限制",
-      "stepHintUnlimited": "角色 {{role}} 没有轮数上限。输入数字即可设置上限；发布后对新的启动生效。"
-    }
-  },
-  "reviewerSuggestion": {
-    "label": "审查者模型系列建议",
-    "title": "在 {{provider}} 上运行审查者——不同的模型系列能发现不同的错误",
-    "body": "开发者和审查者目前使用同一提供商。这只是建议：除非你应用，否则不会有任何更改。",
-    "apply": "应用",
-    "dismiss": "忽略"
-  },
-  "triageEngine": {
-    "title": "规格分诊引擎",
-    "hint": "分诊会读取每个新建或编辑过的规格，并推荐用于启动它的循环。每个规格只进行一次简短的结构化调用。默认使用项目主提供方中最便宜的模型。",
-    "provider": "分诊提供方",
-    "inherit": "主提供方",
-    "model": "模型",
-    "cheapestModel": "最便宜的模型（默认）",
-    "loading": "正在加载分诊引擎…",
-    "loadFailed": "无法读取分诊引擎。分诊将继续使用主提供方；重新打开此设置即可重试。",
-    "saveFailed": "分诊引擎未保存，已保留之前的选择。"
-  }
+  "unsavedChanges": "未保存的更改"
 }

@@ -69,7 +69,7 @@ function useLiveSelect<T>(
 }
 
 /** One mission's whole live slice, text included (re-renders per flushed frame). */
-export function useConversationLive(id: string | null | undefined): AgentConvLive {
+function useConversationLive(id: string | null | undefined): AgentConvLive {
   const chat = useAgentChat()
   return useLiveSelect(
     id ?? null,

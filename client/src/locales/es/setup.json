@@ -28,7 +28,6 @@
       "existingTitle": "Proyecto existente",
       "existingDescription": "Usa un repositorio local o clona uno desde GitHub.",
       "newTitle": "Proyecto nuevo",
-      "newDescription": "Describe una idea y recibe un repo inicializado con un backlog del Hito 1.",
       "missionTitle": "Hablarlo en una misión",
       "missionDescription": "Cuéntale al agente qué quieres conseguir: busca los repositorios que encajan (o crea uno nuevo) y te prepara el proyecto."
     },
@@ -123,7 +122,6 @@
     "jiraHint": "Conecta cada proyecto a su propio tablero de Jira — las specs se sincronizan en ambos sentidos.",
     "mcpHint": "Conecta herramientas de IA externas a Specrails mediante un servidor MCP local seguro: activado por defecto, gestiónalo en Ajustes → MCP.",
     "agentChatHint": "Opera Specrails conversando — un agente integrado gestiona specs, rails y analíticas por ti a través del MCP local. Ábrelo desde la burbuja o con ⌘⇧A.",
-    "localEnginesHint": "¿Solo un modelo local? Añade un endpoint compatible con OpenAI en Ajustes → Proveedores de IA y todas las superficies — rails, chat, misiones — lo usarán por defecto.",
-    "replayTour": "Repetir tour"
+    "localEnginesHint": "¿Solo un modelo local? Añade un endpoint compatible con OpenAI en Ajustes → Proveedores de IA y todas las superficies — rails, chat, misiones — lo usarán por defecto."
   }
 }

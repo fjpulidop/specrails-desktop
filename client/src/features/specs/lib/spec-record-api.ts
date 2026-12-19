@@ -7,8 +7,18 @@ import { ApiResponseError, requestJson } from '../../../lib/api-response'
 import type { CriterionKind, RailRow, SpecChain, SpecMode, SpecQuestion, SpecRecord, SpecRuleName, SpecRules, SpecStanding, SpecState, SpecSummary } from './spec-record'
 
 /** The server refused a change (409/404), or Specrails itself failed (502). */
+/** A spending limit that is used up, as the server states it (`daily_budget_exceeded`), to word it in the person's language. */
+export interface SpentLimit { scope: 'project' | 'app'; period: 'day' | 'week' | 'month'; limitUsd: number; spentUsd: number; resetsAt: string | null }
+
+export function spentLimitOf(body: Record<string, unknown>): SpentLimit | undefined {
+  if (body.error !== 'daily_budget_exceeded' || typeof body.budgetUsd !== 'number' || typeof body.spentUsd !== 'number') return undefined
+  const period = body.period === 'week' || body.period === 'month' ? body.period : 'day'
+  return { scope: body.scope === 'app' ? 'app' : 'project', period, limitUsd: body.budgetUsd, spentUsd: body.spentUsd, resetsAt: typeof body.resetsAt === 'string' ? body.resetsAt : null }
+}
+
 export class SpecRefusal extends Error {
-  constructor(readonly code: string, readonly detail: string, readonly details: string[], readonly status: number) { super(detail || code); this.name = 'SpecRefusal' }
+  /** `action`: what the person can do about it, when the server says (a spent limit: raise it or wait). */
+  constructor(readonly code: string, readonly detail: string, readonly details: string[], readonly status: number, readonly action = '', readonly limit?: SpentLimit) { super(detail || code); this.name = 'SpecRefusal' }
   /** A failure of Specrails itself, never something the person did wrong. */
   get specrailsFailed(): boolean { return this.code === 'specrails_failure' || this.status >= 500 }
 }
@@ -18,14 +28,14 @@ async function call<T>(projectId: string, path: string, method: 'GET' | 'POST' |
     return await requestJson<T>(`${getApiBase(projectId)}${path}`, method === 'GET' ? { cache: 'no-store' } : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) })
   } catch (error) {
     if (error instanceof ApiResponseError && error.fromHttpStatus) {
-      const data = (error.body ?? {}) as { error?: unknown; detail?: unknown; details?: unknown }
-      throw new SpecRefusal(typeof data.error === 'string' ? data.error : 'httpError', typeof data.detail === 'string' ? data.detail : '', Array.isArray(data.details) ? data.details.map(String) : [], error.status)
+      const data = (error.body ?? {}) as { error?: unknown; detail?: unknown; details?: unknown; action?: unknown }
+      throw new SpecRefusal(typeof data.error === 'string' ? data.error : 'httpError', typeof data.detail === 'string' ? data.detail : '', Array.isArray(data.details) ? data.details.map(String) : [], error.status, typeof data.action === 'string' ? data.action : '', spentLimitOf(data as Record<string, unknown>))
     }
     throw error
   }
 }
 
-export interface SpecView { record: SpecRecord; persisted: boolean; summary: SpecSummary; rules: SpecRules; project: SpecRules; changed: string[] }
+interface SpecView { record: SpecRecord; persisted: boolean; summary: SpecSummary; rules: SpecRules; project: SpecRules; changed: string[] }
 export interface IntentPatch {
   title?: string
   problem?: string
@@ -36,11 +46,11 @@ export interface IntentPatch {
   outOfScope?: string[]
   openQuestions?: SpecQuestion[]
 }
-export type DeliverAnswer =
+type DeliverAnswer =
   | { running: true; elapsedMs: number; lastLine?: string }
   | { delivered: true; pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }>; withOpenFindings?: boolean }
   | { delivered: false; step: string; reason: string; refs?: string[]; forPerson?: boolean }
-export type WorkAnswer<T> = { running: true; elapsedMs: number } | ({ running?: false } & T)
+type WorkAnswer<T> = { running: true; elapsedMs: number } | ({ running?: false } & T)
 
 const ticket = (id: number): string => `/tickets/${id}`
 
@@ -54,7 +64,8 @@ export const specApi = {
   },
   standing: (projectId: string, id: number) => call<SpecStanding>(projectId, `${ticket(id)}/build/state`),
   summaries: async (projectId: string) => (await call<{ records: SpecSummary[] }>(projectId, '/spec-records')).records,
-  rails: (projectId: string) => call<{ rails: RailRow[]; capacity: number }>(projectId, '/spec-rails'),
+  /** `limitSpent`: a spending limit of the project or the app is used up, so the rails wait (its text). */
+  rails: (projectId: string) => call<{ rails: RailRow[]; capacity: number; limitSpent?: string }>(projectId, '/spec-rails'),
   // Chains: several saved Specs in order, launched at once.
   chains: async (projectId: string) => (await call<{ chains: SpecChain[] }>(projectId, '/spec-chains')).chains,
   /** The plan a conversation holds (several Intents in order), or null. */

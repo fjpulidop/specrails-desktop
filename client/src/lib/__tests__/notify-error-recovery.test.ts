@@ -1,5 +1,5 @@
 /**
- * Recovery guard (reaudit-10 #7): a failure toast in settings and loops must offer a way forward.
+ * Recovery guard (reaudit-10 #7): a failure toast in settings must offer a way forward.
  * Every `notifyError(` there carries `retry` (re-runs the operation) or `action` (another way out),
  * except input validation, where the person fixes the field and tries again.
  */
@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 const SRC = path.resolve(__dirname, '../..')
-const ROOTS = ['features/settings', 'features/loops/pages']
+const ROOTS = ['features/settings']
 
 /** Validation or copy-to-clipboard messages: nothing to retry. Match on the translation key. */
 const NO_RETRY_KEY = /(invalid|required|selectEvent|copyFailed|unsupportedFile|unavailable|notAnswer)/i
@@ -46,7 +46,7 @@ function calls(source: string): string[] {
   }
 }
 
-describe('failure toasts in settings and loops offer recovery', () => {
+describe('failure toasts in settings offer recovery', () => {
   it('every notifyError carries retry or action unless it is input validation', () => {
     const offenders: string[] = []
     for (const root of ROOTS) {

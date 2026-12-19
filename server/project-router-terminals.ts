@@ -1,4 +1,3 @@
-import fs from 'node:fs'
 // Domain routes extracted from project-router.ts (terminals).
 // Registered on the shared router by createProjectRouter — behaviour-preserving.
 import { Request, Response, NextFunction } from 'express'
@@ -6,6 +5,7 @@ import {
   resolveTerminalSettings
 } from './modules/terminals/runtime/terminal-settings'
 import { isBrowserCaptureEnabled } from './feature-flags'
+import { missionCheckout } from './modules/terminals/runtime/mission-checkout'
 import { BrowserLimitExceededError, BrowserLaunchError } from './modules/browser/runtime/browser-capture-types'
 import type { CaptureRect } from './modules/browser/runtime/browser-capture-types'
 import {
@@ -45,9 +45,9 @@ export function registerTerminalsRoutes(deps: ProjectRoutesDeps): void {
     const settings = resolveTerminalSettings(registry.desktopDb, projectCtx.db)
     try {
       const meta = getTerminalManager().create(project.id, {
-        // A command a mission's reply offers to run (its Run button) runs where the mission works: its
-        // ACTIVE Intent worktree, else the project. Never a path the client names.
-        cwd: missionWorkingCopy(projectCtx, typeof conversationId === 'string' ? conversationId : null) ?? project.path,
+        // A command a mission's reply offers to run (its Run button) runs where the mission works: the
+        // checkout of the Spec it is building, else the project. Never a path the client names.
+        cwd: missionCheckout(project, typeof conversationId === 'string' ? conversationId : null)?.path ?? project.path,
         cols: typeof cols === 'number' ? cols : undefined,
         rows: typeof rows === 'number' ? rows : undefined,
         name: typeof name === 'string' ? name : undefined,
@@ -345,13 +345,4 @@ export function registerTerminalsRoutes(deps: ProjectRoutesDeps): void {
     res.json({ ok: true })
   })
 
-}
-
-/** The mission's active Intent worktree in this project, or null (then the terminal opens in the project). */
-function missionWorkingCopy(c: { flow?: { getByConversation(id: string): { state: string; worktreePath?: string | null } | null } }, conversationId: string | null): string | null {
-  if (!conversationId) return null
-  try {
-    const flow = c.flow?.getByConversation(conversationId)
-    return flow && flow.state === 'active' && flow.worktreePath && fs.existsSync(flow.worktreePath) ? flow.worktreePath : null
-  } catch { return null }
 }

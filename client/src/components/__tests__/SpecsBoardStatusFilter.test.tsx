@@ -34,9 +34,7 @@ vi.mock('../../features/specs/components/SpecStateBadge', async (original) => ({
   cardBoardStatus: (status: LocalTicket['status']) => status,
 }))
 
-vi.mock('../../features/specs/components/ProposeSpecModal', () => ({
-  ProposeSpecModal: () => null,
-}))
+vi.mock('../../features/missions/lib/workspace-mission', () => ({ startProjectMission: vi.fn(async () => 'conv-1') }))
 
 function makeTicket(
   id: number,

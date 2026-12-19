@@ -34,7 +34,7 @@ vi.mock('../../../providers/hooks/useAvailableProviders', () => ({
 
 const api = {
   // A mission in progress (an agent session exists); an unstarted one reads as the new-mission screen.
-  conv: { id: 'c1', title: null, provider: 'claude', model: null, session_id: 'sess-1', pinned_project_id: null, tier_level: 0 as const, created_at: '', updated_at: '' },
+  conv: { id: 'c1', title: null, provider: 'claude', model: null, session_id: 'sess-1', pinned_project_id: null, created_at: '', updated_at: '' },
 }
 vi.mock('../../lib/agent-api', async (orig) => {
   const actual = await orig<typeof import('../../lib/agent-api')>()
@@ -43,7 +43,7 @@ vi.mock('../../lib/agent-api', async (orig) => {
     listAgentConversations: vi.fn(async () => []),
     createAgentConversation: vi.fn(async () => api.conv),
     getAgentConversation: vi.fn(async () => ({ conversation: api.conv, messages: [] })),
-    patchAgentConversation: vi.fn(async (_id: string, patch: Record<string, unknown>) => ({ ...api.conv, ...patch, tier_level: patch.tierLevel ?? api.conv.tier_level })),
+    patchAgentConversation: vi.fn(async (_id: string, patch: Record<string, unknown>) => ({ ...api.conv, ...patch})),
     deleteAgentConversation: vi.fn(async () => {}),
     sendAgentMessage: vi.fn(async () => ({ queued: false })),
     uploadAgentAttachment: vi.fn(async (_conversationId: string, file: File) => ({
@@ -97,13 +97,11 @@ import { AgentChatProvider, useAgentChat } from '../../context/AgentChatContext'
 import { useActiveLive, useStreamingConversationIds } from '../../hooks/useAgentLive'
 import { AgentWorkspaceProvider, useAgentWorkspace } from '../../context/AgentWorkspaceContext'
 import { AgentComposer, __clearComposerDrafts } from '../AgentComposer'
-import { AgentTierChip } from '../AgentTierChip'
 import { AgentProjectSelector } from '../AgentProjectSelector'
 import i18next from 'i18next'
 import { AgentActivityChip, toolChipLabel } from '../AgentActivityChip'
 import { AgentBubble } from '../AgentBubble'
 import { AgentMessage } from '../AgentMessage'
-import { AgentModelSelector } from '../AgentModelSelector'
 
 beforeEach(() => {
   wsHandler = null
@@ -136,19 +134,7 @@ beforeEach(() => {
   })
 })
 
-
 import { editorText, inputEditor, insertEditorText, selectEditor, visibleNodeText } from './editor-harness'
-
-// ── AgentTierChip ─────────────────────────────────────────────────────────────
-describe('AgentTierChip', () => {
-  it('renders the level name and cycles on click', () => {
-    const onCycle = vi.fn()
-    render(<AgentTierChip level={2} onCycle={onCycle} />)
-    expect(screen.getAllByText('Operate').length).toBeGreaterThan(0)
-    fireEvent.click(screen.getByRole('button'))
-    expect(onCycle).toHaveBeenCalled()
-  })
-})
 
 // ── AgentProjectSelector ──────────────────────────────────────────────────────
 describe('AgentProjectSelector', () => {
@@ -473,37 +459,6 @@ describe('AgentMessage option chips', () => {
   })
 })
 
-// ── AgentModelSelector ────────────────────────────────────────────────────────
-describe('AgentModelSelector', () => {
-  it('uses the themed listbox and reports selection', async () => {
-    const onSelect = vi.fn()
-    const user = userEvent.setup()
-    render(
-      <AgentModelSelector
-        models={[
-          { value: 'gpt-5.5', label: 'GPT-5.5', default: true },
-          { value: 'gpt-5.4', label: 'GPT-5.4' },
-        ]}
-        model={null}
-        onSelect={onSelect}
-      />,
-    )
-    const trigger = screen.getByRole('combobox', { name: 'Model' })
-    expect(trigger).toHaveTextContent('GPT-5.5')
-    expect(trigger).toHaveClass('rounded-md', 'text-sm')
-    await user.click(trigger)
-    await user.click(screen.getByRole('option', { name: 'GPT-5.4' }))
-    expect(onSelect).toHaveBeenCalledWith('gpt-5.4')
-  })
-
-  it('shows an explicit disabled loading state instead of stale options', () => {
-    render(<AgentModelSelector models={[]} model={null} status="loading" onSelect={vi.fn()} />)
-    const trigger = screen.getByRole('combobox', { name: 'Model' })
-    expect(trigger).toBeDisabled()
-    expect(trigger).toHaveTextContent('Loading models…')
-  })
-})
-
 // ── Provider behaviour via a consumer ─────────────────────────────────────────
 function Harness() {
   const a = useAgentChat()
@@ -525,7 +480,6 @@ function Harness() {
       <span data-testid="transcript-data">{JSON.stringify(a.messages)}</span>
       <span data-testid="live-ids">{[...liveIds].sort().join(',')}</span>
       <span data-testid="mcp">{String(a.mcpEnabled)}</span>
-      <span data-testid="tier">{a.active?.tier_level ?? -1}</span>
       <span data-testid="msgs">{a.messages.length}</span>
       <button onClick={a.open}>open</button>
       <button onClick={() => void a.send('hi')}>send</button>
@@ -533,7 +487,6 @@ function Harness() {
       <button onClick={() => void a.abort()}>abort</button>
       <button onClick={() => void a.selectConversation('c2')}>go-c2</button>
       <button onClick={() => void a.selectConversation('c1')}>go-c1</button>
-      <button onClick={() => void a.cycleTier()}>cycle</button>
       <button onClick={a.minimize}>min</button>
       <button onClick={a.close}>close</button>
     </div>
@@ -581,16 +534,16 @@ describe('AgentChatProvider', () => {
     await user.click(within(popup).getByRole('button', { name, exact: true }))
   }
 
-  // Mission mode has no floating panel around the composer: Shift+Tab in the editor used to fall
-  // through to reverse focus navigation there, while the panel cycled the tier.
-  it('Shift+Tab in the editor cycles the autonomy tier without a panel around it (Mission mode)', async () => {
+  // There is no permission level any more: Shift+Tab in the editor is ordinary reverse focus
+  // navigation (not swallowed) and changes nothing about the mission.
+  it('Shift+Tab in the editor is left to focus navigation and changes no mission setting', async () => {
     render(<AgentChatProvider><AgentComposer /></AgentChatProvider>)
     const editor = screen.getByRole('textbox', { name: /message to the agent/i })
-    const before = screen.getByTestId('agent-tier-status').textContent
-    let notCancelled = true
+    let notCancelled = false
     await act(async () => { notCancelled = fireEvent.keyDown(editor, { key: 'Tab', shiftKey: true }) })
-    expect(notCancelled).toBe(false)
-    await waitFor(() => expect(screen.getByTestId('agent-tier-status').textContent).not.toBe(before))
+    expect(notCancelled).toBe(true)
+    expect(screen.queryByTestId('agent-tier-status')).toBeNull()
+    expect(agentApi.patchAgentConversation).not.toHaveBeenCalled()
   })
 
   it('shows a single model/effort trigger below the editor and changes provider within its menu', async () => {
@@ -689,14 +642,6 @@ describe('AgentChatProvider', () => {
     await act(async () => { wsHandler!({ type: 'agent_done', conversationId: 'c1', fullText: 'done' }) })
     expect(screen.getByTestId('tools').textContent).toBe('0')
     expect(screen.getByTestId('turn-tools').textContent).toBe('2')
-  })
-
-  it('cycles the tier through the API', async () => {
-    render(<AgentChatProvider><Harness /></AgentChatProvider>)
-    await act(async () => { fireEvent.click(screen.getByText('open')) })
-    await waitFor(() => expect(screen.getByTestId('tier').textContent).toBe('0'))
-    await act(async () => { fireEvent.click(screen.getByText('cycle')) })
-    expect(agentApi.patchAgentConversation).toHaveBeenCalledWith('c1', { tierLevel: 1 })
   })
 
   it('minimize and close change visibility', async () => {
@@ -1388,25 +1333,14 @@ describe('AgentChatProvider', () => {
     await waitFor(() => expect(editorText(box)).toBe('/search all projects missing-x'))
   })
 
-  it('Shift+Tab inside the panel cycles the tier', async () => {
+  it('Shift+Tab inside the panel is not intercepted and patches nothing', async () => {
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
     const dialog = await screen.findByRole('dialog')
-    await act(async () => { fireEvent.keyDown(dialog, { key: 'Tab', shiftKey: true }) })
-    expect(agentApi.patchAgentConversation).toHaveBeenCalledWith('c1', { tierLevel: 1 })
-  })
-
-  it('Shift+Tab inside the composer editor cycles the tier exactly once (no focus jump, no double-cycle)', async () => {
-    render(<AgentChatProvider><Harness /></AgentChatProvider>)
-    await act(async () => { fireEvent.click(screen.getByText('open')) })
-    const box = await screen.findByRole('textbox', { name: /message to the agent/i })
-    await act(async () => { fireEvent.keyDown(box, { key: 'Tab', shiftKey: true }) })
-    // Once — the composer handler stops propagation so the view wrapper's
-    // Shift+Tab listener doesn't cycle a second time.
-    const cycleCalls = vi.mocked(agentApi.patchAgentConversation).mock.calls.filter(
-      (c) => (c[1] as { tierLevel?: number }).tierLevel !== undefined,
-    )
-    expect(cycleCalls).toEqual([['c1', { tierLevel: 1 }]])
+    let notCancelled = false
+    await act(async () => { notCancelled = fireEvent.keyDown(dialog, { key: 'Tab', shiftKey: true }) })
+    expect(notCancelled).toBe(true)
+    expect(agentApi.patchAgentConversation).not.toHaveBeenCalled()
   })
 })
 

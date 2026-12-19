@@ -26,7 +26,7 @@ import {
 /** Diff lines shown before "Show N more lines". */
 export const DIFF_COLLAPSED_LINES = 12
 /** Live rows shown before the older ones fold into "N earlier tool calls". */
-export const LIVE_VISIBLE_CALLS = 8
+const LIVE_VISIBLE_CALLS = 8
 
 const STATUS_STATE: Record<ToolCallStatus, RunState> = { running: 'working', done: 'done', error: 'failed', settled: 'stopped' }
 const STATUS_KEY: Record<ToolCallStatus, string> = { running: 'toolRow.status.running', done: 'toolRow.status.done', error: 'toolRow.status.failed', settled: 'toolRow.status.noResult' }

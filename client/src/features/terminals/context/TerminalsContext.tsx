@@ -135,7 +135,7 @@ interface XtermHandle {
   openSearchListeners: Set<() => void>
 }
 
-export interface MarkFrame {
+interface MarkFrame {
   type: 'mark'
   kind: 'prompt-start' | 'prompt-end' | 'pre-exec' | 'post-exec' | 'cwd'
   payload?: { exitCode?: number; path?: string }

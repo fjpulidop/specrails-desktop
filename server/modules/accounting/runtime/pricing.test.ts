@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { PRICING, estimateCostUsd, lastReviewedAt, providerNeedsCostEstimation, resolvePriceEntry } from './pricing'
+import { PRICING, estimateCostUsd, resolvePriceEntry } from './pricing'
 // Import the providers barrel so claude+codex are registered for the helper-
 // behind-adapter test cases below.
 import '../../../providers'
@@ -306,27 +306,6 @@ describe('estimateCostUsd — Gemini Pro long-context threshold tier (LOW-5)', (
     const cost = estimateCostUsd('gemini', 'gemini-3.5-flash', { tokens_in: 5_000_000 })
     // no longContext entry → base input 1.50 regardless of size
     expect(cost).toBeCloseTo((5_000_000 * 1.5) / 1_000_000, 6)
-  })
-})
-
-describe('lastReviewedAt', () => {
-  it('returns the oldest review date in YYYY-MM-DD format', () => {
-    const date = lastReviewedAt()
-    expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-  })
-})
-
-describe('providerNeedsCostEstimation', () => {
-  it('returns true for codex (capabilities.nativeCostUsd === false)', () => {
-    expect(providerNeedsCostEstimation('codex')).toBe(true)
-  })
-
-  it('returns false for claude (capabilities.nativeCostUsd === true)', () => {
-    expect(providerNeedsCostEstimation('claude')).toBe(false)
-  })
-
-  it('returns false for unknown providerId (defensive)', () => {
-    expect(providerNeedsCostEstimation('ghost')).toBe(false)
   })
 })
 

@@ -11,7 +11,7 @@ import { V2ToolError } from './envelope'
  *   never as new top-level fields.
  */
 
-export const VIEWS = ['summary', 'detail'] as const
+const VIEWS = ['summary', 'detail'] as const
 export type View = (typeof VIEWS)[number]
 
 export function resolveView(args: Record<string, unknown>): View {
@@ -56,7 +56,7 @@ export const CONTROL_OPTIONS = ['waitMs'] as const
 /** Shared field definitions. Tools spread the ones they take into their shape. */
 export const F = {
   project: z.string().describe('Project id, slug, name or path'),
-  ref: z.string().describe('Global ref, e.g. run:shop/8f3c'),
+  ref: z.string().describe('Global ref, e.g. spec:shop/42'),
   refs: z.array(z.string()).describe('Global refs'),
   view: z.enum(VIEWS).describe('Default summary'),
   fields: <const T extends readonly [string, ...string[]]>(sections: T) => z.array(z.enum(sections)).describe('Detail sections'),
@@ -72,6 +72,6 @@ export const F = {
 } as const
 
 /** The fields of a read/list tool. */
-export const READ_FIELDS = { project: F.project, ref: F.ref, view: F.view, cursor: F.cursor, limit: F.limit, lang: F.lang }
+const READ_FIELDS = { project: F.project, ref: F.ref, view: F.view, cursor: F.cursor, limit: F.limit, lang: F.lang }
 /** The fields of a tool with mutating actions (adds confirmation and options). */
 export const WRITE_FIELDS = { ...READ_FIELDS, confirm: F.confirm, dryRun: F.dryRun, options: F.options }

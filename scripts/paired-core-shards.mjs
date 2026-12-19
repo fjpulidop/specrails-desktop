@@ -1,11 +1,11 @@
 /**
  * Split the paired Core acceptance suites across CI runners.
  *
- * Every `*-paired.test.ts` under server/ is discovered, so a new paired suite
- * can never be silently left out of CI. Groups are balanced by the measured
- * Windows durations below (the slowest runner); unknown files get a default
- * weight and are still assigned. Each shard runs its files serially, exactly
- * like the former single job, and writes its own JUnit evidence.
+ * Every `*-paired.test.ts` under server/ is discovered, plus the suites listed in
+ * PAIRED_COMPANIONS, so a paired suite can never be silently left out of CI.
+ * Groups are balanced by measured Windows durations (the slowest runner); unknown
+ * files get a default weight and are still assigned. Each shard runs its files
+ * serially and writes its own JUnit evidence.
  */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -16,29 +16,16 @@ import { fileURLToPath } from 'node:url'
 const repository = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const portable = value => value.split(path.sep).join('/')
 
-// Fast Core contract suites that only run meaningfully against the paired checkout.
+// Suites that only run meaningfully against the paired Core checkout (they skip without it):
+// the session host it launches, host verification of a real repository, and its contract.
 export const PAIRED_COMPANIONS = [
-  'server/modules/loops/runtime/loop-definition-schema.test.ts',
-  'server/modules/loops/runtime/loop-core-factory.test.ts',
-  'server/modules/loops/runtime/loop-definition-recovery.test.ts',
+  'server/core-compat.test.ts',
+  'server/modules/agent-sessions/__tests__/adapters.test.ts',
+  'server/modules/harness/runtime/build-service.test.ts',
 ]
 
-// Seconds on windows-latest, from the per-shard JUnit of CI run 38090035612.
-export const WEIGHTS = {
-  'server/modules/loops/runtime/loop-factory-corrections-paired.test.ts': 381,
-  'server/modules/loops/runtime/loop-compat-paired.test.ts': 333,
-  'server/modules/loops/runtime/loop-factory-implement-paired.test.ts': 309,
-  'server/modules/loops/runtime/loop-factory-paired.test.ts': 208,
-  'server/modules/loops/runtime/loop-definition-crash-paired.test.ts': 172,
-  'server/modules/agent-runtime/runtime/agent-runtime-retention-paired.test.ts': 110,
-  'server/modules/delivery/runtime/definition-fork-paired.test.ts': 87,
-  'server/modules/loops/runtime/loop-definition-recovery.test.ts': 63,
-  'server/modules/agent-runtime/runtime/agent-runtime-steering-paired.test.ts': 17,
-  'server/modules/loops/runtime/loop-core-factory.test.ts': 11,
-  'server/modules/agent-runtime/runtime/agent-studio-paired.test.ts': 9,
-  'server/modules/loops/runtime/loop-legacy-engine-paired.test.ts': 1,
-  'server/modules/loops/runtime/loop-definition-schema.test.ts': 1,
-}
+// Seconds on windows-latest; a suite without a measurement gets DEFAULT_WEIGHT.
+export const WEIGHTS = {}
 const DEFAULT_WEIGHT = 120
 
 export function discoverPairedSuites(root = repository) {

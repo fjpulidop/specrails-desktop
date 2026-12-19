@@ -24,7 +24,7 @@ import {
  * `onClose`.
  */
 
-export interface NativeSurfaceOptions {
+interface NativeSurfaceOptions {
   id: NativeSurfaceId
   open: boolean
   /** Serializable window inputs (the surface window's query string). Empty values are dropped. */
@@ -45,7 +45,7 @@ function cleanParams(params: NativeSurfaceOptions['params']): SurfaceParams {
  * native window is presenting it; when false the caller renders its modal.
  * A failed open (an older host, a refused caller) falls back to the modal.
  */
-export function useNativeSurface({ id, open, params, onClose, onResult }: NativeSurfaceOptions): boolean {
+function useNativeSurface({ id, open, params, onClose, onResult }: NativeSurfaceOptions): boolean {
   const [enabled] = React.useState(() => nativeSurfaceEnabled(id))
   const [failed, setFailed] = React.useState(false)
   const native = enabled && !failed
@@ -102,7 +102,7 @@ export function useNativeSurface({ id, open, params, onClose, onResult }: Native
   return native
 }
 
-export interface SurfaceProps extends NativeSurfaceOptions {
+interface SurfaceProps extends NativeSurfaceOptions {
   /** The in-page modal: rendered in the web build or when the native window is unavailable. */
   children: React.ReactNode
 }
@@ -113,7 +113,7 @@ export function Surface({ children, ...options }: SurfaceProps) {
   return native ? null : <>{children}</>
 }
 
-export interface NativeWindowHandoffOptions {
+interface NativeWindowHandoffOptions {
   open: boolean
   /** Opens (or focuses) the surface's own native window. Rejects when it cannot. */
   openWindow: () => Promise<void>
@@ -123,7 +123,7 @@ export interface NativeWindowHandoffOptions {
 
 /**
  * For surfaces that already have a dedicated native window with its own
- * lifecycle (Loops, Plugins: `loop_windows.rs`). While `open`, hand off to that
+ * lifecycle (Plugins: `plugin_windows.rs`). While `open`, hand off to that
  * window instead of the modal. Returns true while the modal must stay hidden;
  * false in the browser, when switched off, or after the window failed to open.
  */

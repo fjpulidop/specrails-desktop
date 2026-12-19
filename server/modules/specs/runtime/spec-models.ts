@@ -1,12 +1,12 @@
 import type { ProviderId } from '../../../providers/types'
-import { getAdapter, hasAdapter, isModelAvailableForAdapter } from '../../../providers'
+import { getAdapter, hasAdapter } from '../../../providers'
 
 // Open provider id (see desktop-db `CliProvider`). The per-provider model
 // catalog below is a data-driven lookup, not a closed union — a new provider
 // adds one entry to `PROVIDER_MODELS` + `PROVIDER_DEFAULT_MODEL`, no branching.
-export type SpecProvider = ProviderId
+type SpecProvider = ProviderId
 
-export interface SpecModelOption {
+interface SpecModelOption {
   value: string
   label: string
 }
@@ -69,16 +69,4 @@ export function getModelsForProvider(provider: SpecProvider): SpecModelOption[] 
   // live catalog — the discovered `GET /v1/models` ids, or the stored default.
   if (hasAdapter(provider)) return getAdapter(provider).modelCatalog().map(({ value, label }) => ({ value, label }))
   return []
-}
-
-export function isValidModelForProvider(model: unknown, provider: SpecProvider): model is string {
-  if (!hasAdapter(provider)) return false
-  return isModelAvailableForAdapter(getAdapter(provider), model)
-}
-
-export function getProviderDefault(provider: SpecProvider): string {
-  const fixed = PROVIDER_DEFAULT_MODEL[provider]
-  if (fixed) return fixed
-  if (hasAdapter(provider)) return getAdapter(provider).defaultModel()
-  return ''
 }

@@ -4,24 +4,10 @@ import { errorEnvelope, type EnvelopeError, type ErrorCode, type NextCall } from
 import type { DecisionState } from './decision-state'
 import type { Ref } from './refs'
 
-/**
- * Envelope v2: the single result shape of every v2 tool (docs/internals/mcp-v2.md §Envelope).
- *
- * - `structuredContent` IS the envelope; `content[0]` carries the same JSON
- *   minified (no pretty printing, no second payload). Clients on a protocol
- *   without structured results get the summary line plus the compact JSON.
- * - Machine fields (codes, statuses, ids) stay English; `summary`, labels and
- *   messages are already localized by the producer.
- *
- * Pure module apart from the zod output shape.
- */
-
-export const ENVELOPE_VERSION = 2 as const
-
 /** v1 stable codes plus the v2 additions. */
-export type V2ErrorCode = ErrorCode | 'stale' | 'held' | 'budget_exceeded' | 'not_implemented'
+type V2ErrorCode = ErrorCode | 'stale' | 'held' | 'budget_exceeded' | 'not_implemented'
 
-export interface Page {
+interface Page {
   /** Opaque continuation; null when this is the last page. */
   cursor: string | null
   total?: number
@@ -50,7 +36,7 @@ export interface V2Success<D = unknown> {
   menuOther?: string
 }
 
-export interface V2ErrorBody extends Omit<EnvelopeError, 'code'> {
+interface V2ErrorBody extends Omit<EnvelopeError, 'code'> {
   code: V2ErrorCode
   /** `confirmation_required` / `stale`: what the call would do. */
   preview?: unknown
@@ -60,17 +46,19 @@ export interface V2ErrorBody extends Omit<EnvelopeError, 'code'> {
   state?: DecisionState
   /** `stale`: why the token no longer applies. */
   reason?: string
-  /** `budget_exceeded`: the spend cap that refused it (a per-run cap is `period: run`). */
+  /** `budget_exceeded`: the spend limit that refused it. */
   budget?: BudgetRefusal
 }
 
 /** A reached spend cap, as the app's 409 `daily_budget_exceeded` body states it. */
-export interface BudgetRefusal {
+interface BudgetRefusal {
   scope: 'project' | 'desktop'
-  period: 'day' | 'week' | 'month' | 'run'
+  period: 'day' | 'week' | 'month'
   budgetUsd: number
   spentUsd: number
   resetsAt: string | null
+  /** What the person can do about it (raise or clear the limit, or wait for the reset), in the app's words. */
+  action?: string
 }
 
 /** The cap a backend `daily_budget_exceeded` refusal names, or null for any other error. */
@@ -80,11 +68,11 @@ export function budgetRefusalOf(err: unknown): BudgetRefusal | null {
   if (!body || typeof body !== 'object') return null
   const b = body as Record<string, unknown>
   if (b.error !== 'daily_budget_exceeded' || typeof b.budgetUsd !== 'number' || typeof b.spentUsd !== 'number') return null
-  const period = b.period === 'week' || b.period === 'month' || b.period === 'run' ? b.period : 'day'
-  return { scope: b.scope === 'desktop' ? 'desktop' : 'project', period, budgetUsd: b.budgetUsd, spentUsd: b.spentUsd, resetsAt: typeof b.resetsAt === 'string' ? b.resetsAt : null }
+  const period = b.period === 'week' || b.period === 'month' ? b.period : 'day'
+  return { scope: b.scope === 'desktop' ? 'desktop' : 'project', period, budgetUsd: b.budgetUsd, spentUsd: b.spentUsd, resetsAt: typeof b.resetsAt === 'string' ? b.resetsAt : null, ...(typeof b.action === 'string' && b.action ? { action: b.action } : {}) }
 }
 
-export interface V2Failure {
+interface V2Failure {
   v: 2
   ok: false
   summary: string
@@ -109,7 +97,7 @@ export type ResultMeta = Partial<Pick<V2Success, 'summary' | 'refs' | 'state' | 
  * yields an absolute cursor (`offset + kept`, stamped with the query key) that
  * the tool's own `decodeCursor(cursor, key)` resumes from. Not part of the envelope.
  */
-export interface PageBase {
+interface PageBase {
   /** Offset of the first returned item in the full list. */
   offset: number
   /** Query key the tool's cursors carry. */
@@ -118,7 +106,7 @@ export interface PageBase {
   path?: string
 }
 
-export interface V2Result<D = unknown> extends ResultMeta {
+interface V2Result<D = unknown> extends ResultMeta {
   [RESULT]: true
   data: D
   pageBase?: PageBase

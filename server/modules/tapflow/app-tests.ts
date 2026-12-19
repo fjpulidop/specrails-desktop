@@ -5,13 +5,12 @@
  */
 import type { MobileApp, MobilePlatform } from './mobile-project'
 
-export type TestSuiteKind = 'xctest' | 'gradle-unit' | 'gradle-device' | 'flutter' | 'flutter-device' | 'jest'
+type TestSuiteKind = 'xctest' | 'gradle-unit' | 'gradle-device' | 'flutter' | 'flutter-device' | 'jest'
   | 'swiftlint' | 'android-lint' | 'detekt' | 'ktlint' | 'spotless' | 'dart-analyze' | 'eslint'
 /** `unit`: runs on this Mac; `device`: needs the simulator or emulator; `lint`: the project's linters and analyzers. */
 export type TestScope = 'unit' | 'device' | 'lint'
-export const LINT_KINDS: readonly TestSuiteKind[] = ['swiftlint', 'android-lint', 'detekt', 'ktlint', 'spotless', 'dart-analyze', 'eslint']
 
-export interface TestFailure {
+interface TestFailure {
   /** The test, as the framework names it (`CartTests/testTotal()`, `com.shop.CartTest.total`). */
   name: string
   message: string
@@ -311,7 +310,7 @@ const relativeTo = (root: string, file: string | null | undefined): string | nul
 }
 
 /** The issues of a linter as a suite: errors fail it, warnings are listed after them (at most `limit`). */
-export function lintResult(plan: Pick<TestSuitePlan, 'kind' | 'platform' | 'label' | 'argv'>, issues: TestFailure[], limit = 500): TestSuiteResult {
+function lintResult(plan: Pick<TestSuitePlan, 'kind' | 'platform' | 'label' | 'argv'>, issues: TestFailure[], limit = 500): TestSuiteResult {
   const errors = issues.filter((issue) => issue.severity === 'error')
   const warnings = issues.filter((issue) => issue.severity !== 'error')
   return {

@@ -10,7 +10,7 @@ import type { PresetProviderCandidate } from '../domain'
  * from the app-level detection snapshot, models and their rate-card price from
  * the provider catalog. Local engines carry their discovered models and no price.
  */
-export function presetCandidates(snapshot: DetectionSnapshot): PresetProviderCandidate[] {
+function presetCandidates(snapshot: DetectionSnapshot): PresetProviderCandidate[] {
   const candidates: PresetProviderCandidate[] = []
   for (const adapter of listAdapters()) {
     const row = snapshot.providers[adapter.id]

@@ -7,7 +7,7 @@ mod backend_health;
 mod host_profile;
 mod mission_windows;
 mod device_windows;
-mod loop_windows;
+mod plugin_windows;
 mod surface_windows;
 mod sidecar_supervisor;
 
@@ -526,9 +526,9 @@ fn sidecar_command(app: &tauri::AppHandle) -> Result<tauri_plugin_shell::process
     };
 
     // Resolve the bundled specrails-core path from Tauri's resource directory
-    // (mirrors the runtimes resolution above: lib.rs:181-215). The bundled
-    // core lets the setup wizard materialize + assemble the framework OFFLINE
-    // (no `npx specrails-core` network round-trip).
+    // (mirrors the runtimes resolution above). The bundled Core is the one
+    // Desktop starts for agent sessions and verification, offline (no
+    // `npx specrails-core` network round-trip).
     //   On macOS:   <app>.app/Contents/Resources/core
     //   On Windows: <install-dir>/resources/core
     let core_path = app
@@ -541,52 +541,18 @@ fn sidecar_command(app: &tauri::AppHandle) -> Result<tauri_plugin_shell::process
     // EXISTENCE-GATE the bundled core exactly like the runtimes: only export
     // SPECRAILS_BUNDLED_CORE_PATH when the compiled CLI actually exists on disk
     // (not just a `.gitkeep` placeholder). When absent, the env is never set so
-    // server/bundled-core.ts returns null and setup-manager falls back to the
-    // legacy `npx specrails-core init` path — never dead-ending.
+    // server/bundled-core.ts returns null and Desktop uses a managed or
+    // installed Core instead — never dead-ending.
+    // The dispatcher is `dist/cli.js` since Core 7 and `dist/installer/cli.js` before.
     let core_root = std::path::Path::new(&core_path);
-    let has_core = core_root
-        .join("dist")
-        .join("installer")
-        .join("cli.js")
-        .exists();
+    let has_core = core_root.join("dist").join("cli.js").exists()
+        || core_root
+            .join("dist")
+            .join("installer")
+            .join("cli.js")
+            .exists();
     let sidecar = if has_core {
         sidecar.env("SPECRAILS_BUNDLED_CORE_PATH", &core_path)
-    } else {
-        sidecar
-    };
-
-    // Resolve the bundled @fission-ai/openspec path from Tauri's resource
-    // directory (mirrors the bundled-core block above). The bundled openspec
-    // is the LAST network step of project-add: when present, the bundled-core
-    // init runs `openspec init` from this tree instead of `npx`, making
-    // project-add FULLY OFFLINE.
-    //   On macOS:   <app>.app/Contents/Resources/openspec
-    //   On Windows: <install-dir>/resources/openspec
-    // openspec ships as an `npm install`ed tree (it has runtime deps), so the
-    // CLI entry lives at openspec/node_modules/@fission-ai/openspec/bin/openspec.js.
-    let openspec_path = app
-        .path()
-        .resource_dir()
-        .ok()
-        .map(|p| p.join("openspec").to_string_lossy().into_owned())
-        .unwrap_or_default();
-
-    // EXISTENCE-GATE on the CLI entry exactly like the bundled core: only
-    // export SPECRAILS_BUNDLED_OPENSPEC_PATH when the openspec CLI node entry
-    // actually exists on disk (not just a `.gitkeep` placeholder). When absent
-    // the env is never set so server/bundled-openspec.ts returns null and the
-    // bundled-core init falls back to `npx @fission-ai/openspec` — never
-    // dead-ending.
-    let openspec_root = std::path::Path::new(&openspec_path);
-    let has_openspec = openspec_root
-        .join("node_modules")
-        .join("@fission-ai")
-        .join("openspec")
-        .join("bin")
-        .join("openspec.js")
-        .exists();
-    let sidecar = if has_openspec {
-        sidecar.env("SPECRAILS_BUNDLED_OPENSPEC_PATH", &openspec_path)
     } else {
         sidecar
     };
@@ -640,7 +606,7 @@ fn sidecar_command(app: &tauri::AppHandle) -> Result<tauri_plugin_shell::process
         })
         .unwrap_or_default();
 
-    // EXISTENCE-GATE exactly like the bundled core/openspec: only export the
+    // EXISTENCE-GATE exactly like the bundled core: only export the
     // env when the bridge JS actually exists on disk, so a build that somehow
     // shipped without it falls back to the relative climb rather than pointing
     // the server at a non-existent file.
@@ -979,12 +945,9 @@ pub fn run() {
             desktop_actions::desktop_focus_state,
             desktop_status::desktop_system_status,
             desktop_status::desktop_set_awake,
-            loop_windows::loop_window_open,
-            loop_windows::plugin_window_open,
+            plugin_windows::plugin_window_open,
             device_windows::device_window_open,
             device_windows::device_window_close,
-            loop_windows::loop_window_open_mission,
-            loop_windows::loop_window_open_device,
             surface_windows::surface_window_open,
             surface_windows::surface_window_prewarm,
             surface_windows::surface_window_spare_ready,
@@ -1124,7 +1087,7 @@ pub fn run() {
         // browser popup windows actually close and release their owner slot.
         .on_window_event(|window, event| {
             mission_windows::handle_window_event(window, event);
-            loop_windows::handle_window_event(window, event);
+            plugin_windows::handle_window_event(window, event);
             surface_windows::handle_window_event(window, event);
         })
         .build(tauri::generate_context!())

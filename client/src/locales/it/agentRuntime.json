@@ -1,6 +1,5 @@
 {
   "title": "Motore degli agenti",
-  "description": "Architetto, sviluppatore e revisore girano come fasi separate con verifica deterministica in mezzo. Scegli un fornitore per ruolo; tutto il resto ha un valore predefinito funzionante.",
   "loading": "Caricamento delle impostazioni…",
   "loadFailed": "Impossibile caricare le impostazioni. Riprova prima di modificarle.",
   "retry": "Riprova",
@@ -9,25 +8,16 @@
   "saving": "Salvataggio…",
   "saved": "Impostazioni salvate",
   "saveFailed": "Impossibile salvare le impostazioni.",
-  "approvalBeforeArchive": "Richiedi approvazione prima di completare il flusso",
   "providers": {
-    "title": "Fornitori",
-    "hint": "I CLI usano l’accesso esistente. Le API accettano solo il nome di una variabile d’ambiente, mai la chiave. Per servizi locali può restare vuoto. Riassegna i ruoli prima di rimuovere il fornitore.",
-    "entry": "Fornitore {{index}}",
     "id": "ID del fornitore",
-    "kind": "Tipo di connessione",
-    "cli": "CLI di programmazione installato",
-    "compatible": "Endpoint compatibile con OpenAI",
     "command": "CLI di programmazione",
     "baseUrl": "URL base dell’API",
     "apiKeyEnv": "Variabile d’ambiente della chiave (facoltativa)",
     "remove": "Rimuovi fornitore",
     "addCli": "Aggiungi fornitore CLI",
     "addLocal": "Aggiungi fornitore locale / API",
-    "show": "Mostra connessioni dei fornitori",
-    "hide": "Nascondi connessioni dei fornitori",
     "globalTitle": "Provider di IA",
-    "globalHint": "Due tipi di provider alimentano ogni progetto: le CLI di programmazione rilevate su questa macchina e i motori locali compatibili con OpenAI che registri qui. Assegnali alle fasi della pipeline in Impostazioni del progetto ▸ Motore degli agenti. Le modifiche si applicano alle nuove esecuzioni.",
+    "globalHint": "Due tipi di provider servono ogni progetto: le CLI di programmazione rilevate su questo computer e i motori locali compatibili con OpenAI che registri qui. Le modifiche valgono per gli agenti avviati dopo.",
     "label": "Nome visualizzato (facoltativo)",
     "labelPlaceholder": "es. Macchina LAN",
     "defaultModel": "Modello predefinito",
@@ -69,11 +59,11 @@
       "unknown": "Accesso sconosciuto"
     },
     "agentLoop": "Loop dell'agente",
-    "agentLoopHint": "come la pipeline implement guida questo modello",
+    "agentLoopHint": "come l’agente guida questo modello",
     "agentLoop_compact": "Compatto",
     "agentLoop_compactHint": "Micro-passi guidati dall'app con output strutturato. Consigliato per modelli sotto ~30B.",
     "agentLoop_free": "Libero",
-    "agentLoop_freeHint": "Un loop agentico per ruolo, come un provider CLI. Richiede un modello potente.",
+    "agentLoop_freeHint": "Un unico ciclo agentico, come un provider CLI. Richiede un modello potente.",
     "contextWindow": "Finestra di contesto (token)",
     "contextWindowHint": "Allineala alla dimensione di contesto del server (n_ctx / num_ctx). Serve a compattare i vecchi risultati degli strumenti prima di riempire la finestra. Predefinito 32768.",
     "maxOutput": "Budget di output per turno (token)",
@@ -93,8 +83,7 @@
     "collapse": "Nascondi impostazioni",
     "overflow": "Altre azioni",
     "addLocalHero": "Aggiungi motore locale",
-    "emptyLocalPitch": "Nessun motore locale per ora. Punta l’app a un endpoint compatibile con OpenAI per eseguire la pipeline sul tuo hardware: il costo resta sotto il tuo controllo e nulla esce dalla tua rete.",
-    "defaultsGroup": "Valori predefiniti del provider"
+    "emptyLocalPitch": "Nessun motore locale per ora. Punta l’app su un endpoint compatibile con OpenAI per eseguire l’agente sul tuo hardware: il costo resta sotto il tuo controllo e nulla esce dalla tua rete."
   },
   "cliNames": {
     "claude": "Claude",
@@ -102,43 +91,13 @@
     "gemini": "Gemini",
     "kimi": "Kimi"
   },
-  "roles": {
-    "architect": "Architetto",
-    "developer": "Sviluppatore",
-    "reviewer": "Revisore",
-    "fixer": "Correttore",
-    "verify": "Verifica",
-    "archive": "Completamento"
-  },
-  "agents": {
-    "title": "Assegnazione dei ruoli",
-    "hint": "Ogni ruolo può usare un provider e un modello diversi. Connessioni: Impostazioni generali → Provider di IA. Limite predefinito: {{turns}} turni per agente.",
-    "provider": "Fornitore",
-    "model": "Modello",
-    "modelPlaceholder": "ID del modello o predefinito del CLI",
-    "maxTurns": "Numero massimo di turni (predefinito {{turns}})",
-    "defaultModel": "Predefinito ({{model}})",
-    "thinking": "Ragionamento nascosto",
-    "thinking_off": "Disattivato",
-    "thinking_on": "Attivato",
-    "thinkingHint": "Disattivato per impostazione predefinita: il ragionamento nascosto consuma il budget di output e minuti per turno in un ciclo guidato dall'host. Attivalo per un ruolo che trae vantaggio dalla deliberazione (inviato come chat_template_kwargs.enable_thinking; gli endpoint che non lo conoscono lo ignorano)."
-  },
-  "limits": {
-    "title": "Limiti del flusso",
-    "hint": "I campi vuoti usano i valori di Core: {{attempts}} tentativi di correzione e {{minutes}} minuti per passo di ruolo. Sui motori locali il timeout si applica a ogni unità di lavoro (un gruppo di attività, un artefatto, una revisione) — 45 minuti per impostazione predefinita — più un watchdog di inattività di 20 minuti; un passo che esaurisce il tempo blocca l'esecuzione e può riprendere dal gruppo aperto successivo. I limiti di token e USD sono facoltativi; quelli in USD richiedono Claude per ogni ruolo.",
-    "maxAttempts": "Tentativi massimi dello sviluppatore (predefinito {{attempts}})",
-    "timeoutMinutes": "Timeout in minuti (predefinito {{minutes}}; motori locali 45 per gruppo di attività)",
-    "maxTokens": "Token massimi",
-    "maxCostUsd": "Costo massimo (USD)",
-    "unlimited": "Nessun limite"
-  },
   "verification": {
     "title": "Comandi di verifica",
-    "hint": "Facoltativo. Vengono eseguiti quando lo sviluppatore termina e i fallimenti tornano allo sviluppatore. Lista vuota: l’architetto propone i controlli propri del progetto a ogni esecuzione; i repository senza controllo automatico vengono comunque revisionati.",
+    "hint": "Facoltativo. Ogni verifica li esegue nella copia della Spec; un errore causato dalla modifica trattiene la consegna. Lascia l’elenco vuoto e Specrails usa i controlli che trova nel repository, altrimenti quelli proposti dall’agente.",
     "detect": "Rileva i controlli del progetto",
     "detecting": "Rilevamento…",
     "detected": "Compilato con i controlli che questo progetto già definisce.",
-    "nothingDetected": "Nessun comando di test, controllo tipi o build trovato. Va bene: l’architetto propone controlli a ogni esecuzione quando possibile.",
+    "nothingDetected": "Nessun comando di test, controllo dei tipi o build trovato. Va bene: l’agente propone controlli quando possibile.",
     "detectFailed": "Impossibile ispezionare i repository del progetto.",
     "repository": "Repository",
     "command": "Comando",
@@ -148,7 +107,8 @@
     "invalidLine": "Comando di verifica vuoto o con virgolette non chiuse: {{line}}",
     "label": "Nome del controllo (facoltativo)",
     "moveUp": "Sposta su",
-    "moveDown": "Sposta giù"
+    "moveDown": "Sposta giù",
+    "projectHint": "I controlli che verificano una Spec in ogni repository e i comandi di preparazione eseguiti prima."
   },
   "setup": {
     "title": "Comandi di preparazione",
@@ -163,481 +123,5 @@
     "moveDown": "Sposta giù il comando di preparazione",
     "empty": "Nessun comando di preparazione. La verifica viene eseguita direttamente nel checkout."
   },
-  "runs": {
-    "title": "Esecuzioni salvate",
-    "refresh": "Aggiorna",
-    "hint": "Continua nel worktree originale con ambito e impostazioni salvati; l’avanzamento compare nel log di quel job. Non pubblica né riavvia la consegna Desktop. Le esecuzioni attive si fermano dai controlli del job.",
-    "empty": "Nessuna esecuzione salvata.",
-    "loadFailed": "Impossibile caricare le esecuzioni.",
-    "actionFailed": "Impossibile aggiornare questa esecuzione.",
-    "phase": "Prossima fase: {{phase}}",
-    "approve": "Approva",
-    "recover": "Recupera fase interrotta",
-    "resume": "Riprendi",
-    "cancel": "Annulla esecuzione",
-    "status": {
-      "running": "Continuazione in corso…",
-      "succeeded": "Riuscito",
-      "failed": "Fallito",
-      "blocked": "Bloccato",
-      "paused": "In pausa",
-      "cancelled": "Annullato",
-      "interrupted": "Interrotto",
-      "unavailable": "Non disponibile",
-      "expired": "Scaduto"
-    },
-    "question": "L’esecuzione aspetta la tua risposta",
-    "answerLabel": "La tua risposta",
-    "answerPlaceholder": "Rispondi alla domanda; l'architetto prosegue con essa.",
-    "answer": "Rispondi",
-    "viewLog": "Visualizza log del job",
-    "implementation": "Implementazione",
-    "preserveProgress": "Riprendi dalla fase indicata, conservando il lavoro e le impostazioni salvate.",
-    "reviewDelivery": "Implementazione completata. Controlla il risultato nel log prima della consegna; questa ripresa non lo ha pubblicato.",
-    "prepareDelivery": "Prepara consegna",
-    "dismiss": "Ignora",
-    "selectRecovery": "Scegli quali passi interrotti continuare",
-    "continue": "Continua",
-    "continueConsequence": "Il passo {{step}} riprende da dove si è fermato; le sue modifiche parziali vengono mantenute.",
-    "continueConsequenceMany": "I passi interrotti riprendono da dove si sono fermati; le loro modifiche parziali vengono mantenute.",
-    "recoveryHint": "Ognuno riprende da dove si è fermato e mantiene le sue modifiche parziali. Un passo escluso resta interrotto.",
-    "recoveryBranch": "{{step}} · ramo {{index}}"
-  },
-  "roleHints": {
-    "architect": "Legge il codice e scrive proposta, design, attività e spec. Sola lettura.",
-    "developer": "Implementa le attività con i test. Può modificare file ed eseguire comandi nella sandbox del CLI.",
-    "reviewer": "Controlla il risultato rispetto alla spec e alle prove di verifica. Sola lettura."
-  },
-  "review": {
-    "title": "Soglia di revisione",
-    "hint": "I campi vuoti usano la soglia di Core. I valori possono solo alzarla: punteggio complessivo almeno {{score}}, sicurezza almeno {{security}}, altri aspetti almeno {{aspect}}.",
-    "minScore": "Punteggio complessivo minimo (predefinito {{score}})",
-    "aspects": {
-      "type_correctness": "Correttezza dei tipi (predefinito {{score}})",
-      "pattern_adherence": "Aderenza ai pattern (predefinito {{score}})",
-      "test_coverage": "Copertura dei test (predefinito {{score}})",
-      "security": "Sicurezza (predefinito {{score}})",
-      "architectural_alignment": "Allineamento architetturale (predefinito {{score}})"
-    }
-  },
-  "architect": {
-    "title": "Confidenza dell'architetto",
-    "hint": "Dopo un passaggio di indagine autonoma, un progetto ancora poco sicuro si mette in pausa con la domanda dell'architetto oppure procede su ipotesi dichiarate.",
-    "onLowConfidence": "Con bassa confidenza",
-    "ask": "Chiedere (pausa con la domanda)",
-    "proceed": "Procedere su ipotesi dichiarate"
-  },
-  "metrics": {
-    "title": "Consumo e tempo",
-    "hint": "Include correzioni e chiamate non riuscite. Il tempo degli agenti include gli strumenti. I token della cache fanno parte dei token di input.",
-    "unknown": "Non disponibile",
-    "duration": "Tempo di esecuzione",
-    "agentTime": "Tempo degli agenti",
-    "cost": "Costo dichiarato",
-    "providerCalls": "Chiamate agli agenti",
-    "toolCalls": "Chiamate agli strumenti",
-    "input": "Token di input",
-    "output": "Token di output",
-    "uncached": "Input senza cache",
-    "cacheRead": "Letture della cache",
-    "cacheWrite": "Scritture della cache",
-    "partial": "Alcuni tentativi non hanno misurazioni dettagliate.",
-    "phases": "Consumo per fase",
-    "phase": "Fase",
-    "attempts": "Tentativi"
-  },
-  "efficiency": {
-    "title": "Efficienza dell’implementazione",
-    "scope": "Si applica alle nuove esecuzioni. Quelle salvate mantengono configurazione e motore originali.",
-    "effort": "Sforzo di ragionamento",
-    "providerDefault": "Predefinito del fornitore",
-    "unconfirmed": "Non confermato",
-    "unknownSupport": "Il supporto per questo modello e trasporto non è confermato.",
-    "escalation": "Consenti un livello superiore con lo stesso fornitore",
-    "baseRequired": "Seleziona prima un modello base esplicito.",
-    "escalationModel": "Modello di livello superiore",
-    "triggers": {
-      "architect": "Solo l’approfondimento già previsto può selezionare questo livello.",
-      "developer": "Dopo due candidati falliti, il tentativo successivo consentito può selezionare questo livello.",
-      "reviewer": "Solo per correggere risposte malformate; il rifiuto del codice non lo attiva.",
-      "fixer": "Solo un giro di correzione può raggiungere questo livello; i primi passaggi non eseguono mai il correttore."
-    },
-    "contextMode": "Contesto del repository",
-    "reviewMode": "Revisione delle correzioni",
-    "planning": "Profondità della pianificazione",
-    "adaptive": "Adattivo",
-    "full": "Completo",
-    "developerChecks": "Accetta controlli aggiuntivi proposti dallo sviluppatore",
-    "concurrency": "Controlli simultanei massimi",
-    "concurrencyHint": "Predefinito: 1. Solo controlli indipendenti dichiarati dall’host in repository diversi possono essere simultanei. Nessun riutilizzo predefinito.",
-    "checkCapabilities": "Verifica compatibilità dei modelli",
-    "capabilitiesFailed": "Compatibilità non confermata. Aggiorna Core o mantieni i valori del fornitore."
-  },
-  "evidence": {
-    "title": "Evidenze di verifica",
-    "chip": "Verifica",
-    "checksCount_one": "{{count}} controllo",
-    "checksCount_other": "{{count}} controlli",
-    "acceptance": "Accettazione tecnica",
-    "acceptanceStatus": {
-      "pending": "In attesa",
-      "validated": "Validato",
-      "with-exceptions": "Con eccezioni",
-      "blocked": "Bloccato"
-    },
-    "calls": "Chiamate agli agenti",
-    "executed": "Controlli eseguiti",
-    "reused": "Controlli riutilizzati",
-    "unknown": "Non disponibile",
-    "unavailable": "Evidenza non disponibile. Il risultato registrato non prova la validità attuale.",
-    "current": "Candidato e piano attuali",
-    "historical": "Risultato storico",
-    "moreChecks": "Altri controlli",
-    "output": "Output della verifica",
-    "empty": "Nessun output",
-    "truncated": "Pagina limitata o acquisizione troncata.",
-    "nextPage": "Pagina successiva",
-    "status": {
-      "passed": "Superato",
-      "failed": "Fallito",
-      "cancelled": "Annullato",
-      "interrupted": "Interrotto"
-    },
-    "disposition": {
-      "executed": "Eseguito",
-      "reused": "Riutilizzato",
-      "not-run": "Non eseguito"
-    },
-    "origin": "Origine",
-    "origins": {
-      "host": "Host",
-      "architect": "Architetto",
-      "developer": "Sviluppatore",
-      "frozen-runtime-config": "Configurazione salvata",
-      "project-role": "Ruolo del progetto",
-      "default": "Predefinito",
-      "explicit-launch-override": "Provider scelto per questo avvio",
-      "loop-role": "Ruolo del loop"
-    },
-    "reuseDisabled": "Riutilizzo disabilitato per questo controllo.",
-    "reuseConfirmed": "Riutilizzato dopo la conferma di input e strumenti identici.",
-    "inputsChanged": "Input cambiati durante la verifica; risultato invalidato.",
-    "reuseUnproven": "Nessun risultato attuale con input identici comprovati; controllo rieseguito.",
-    "original": "Esecuzione originale",
-    "requested": "Richiesto",
-    "reported": "Segnalato"
-  },
-  "loopRoles": {
-    "title": "Ruoli del loop",
-    "hint": "Motori dei ruoli del loop quando un rail viene lanciato con il motore «Ruoli». I ruoli della pipeline qui sopra (architect, developer, reviewer) provengono già da questa configurazione del runtime.",
-    "verifier": "Verificatore",
-    "verifierHint": "Ogni passo IA del loop esterno al core: verify, fix e passi IA personalizzati.",
-    "decider": "Decisore",
-    "deciderHint": "Il Loop Decider che legge il verdetto e sceglie il passo successivo: un modello economico e veloce è la scelta naturale.",
-    "inherit": "Eredita il principale",
-    "model": "Modello",
-    "effort": "Sforzo di ragionamento",
-    "disabled": "Il runtime degli agenti è disattivato: i rail lanciati con il motore «Ruoli» vengono rifiutati finché non viene attivato.",
-    "saveFailed": "Impossibile salvare i ruoli del loop."
-  },
-  "pipeline": {
-    "title": "Pipeline di implementazione",
-    "explainer": "Queste fasi vengono eseguite in quest'ordine a ogni implementazione. Quando il motore del rail è \"{{roles}}\", ogni fase usa il motore configurato qui sotto: provider, modello ed effort diversi per fase. Scegliendo un motore specifico sul rail, tutte le fasi girano su quel motore.",
-    "host": "Host",
-    "noCommand": "nessun comando",
-    "inherits": "Eredita il principale",
-    "inheritsDeveloper": "Eredita dallo sviluppatore",
-    "open": "Apri",
-    "collapse": "Comprimi",
-    "groups": {
-      "core": {
-        "title": "Pipeline principale",
-        "hint": "Viene eseguita in ogni implementazione: pianificare, costruire, verificare, correggere, revisionare."
-      },
-      "loop": {
-        "title": "Passi del loop",
-        "hint": "Passi IA del loop del rail che avvolge l'esecuzione (verificare → decidere → correggere) e dei loop personalizzati; ereditano il motore principale se non impostati.",
-        "chip": "loop del rail"
-      }
-    },
-    "phases": {
-      "architect": {
-        "name": "Architetto",
-        "purpose": "Legge il codice e scrive proposta, design e task."
-      },
-      "developer": {
-        "name": "Sviluppatore",
-        "purpose": "Implementa i task con i test."
-      },
-      "verification": {
-        "name": "Verifica",
-        "purpose": "L'host esegue i tuoi controlli; i fallimenti tornano allo sviluppatore."
-      },
-      "fixer": {
-        "name": "Correttore",
-        "purpose": "Corregge ciò che la verifica o la revisione respingono; eredita dallo sviluppatore se non configurato."
-      },
-      "reviewer": {
-        "name": "Revisore",
-        "purpose": "Confronta il risultato con la spec e le evidenze."
-      },
-      "verifier": {
-        "name": "Verificatore",
-        "purpose": "Passi IA verify, fix e personalizzati del loop."
-      },
-      "decider": {
-        "name": "Decisore",
-        "purpose": "Legge il verdetto e sceglie il prossimo passo del loop."
-      }
-    }
-  },
-  "fixer": {
-    "title": "Motore del correttore",
-    "inherit": "Eredita sviluppatore",
-    "own": "Motore proprio",
-    "hint": "Viene eseguito solo nei giri di correzione: dopo una verifica fallita o una revisione respinta; i primi passaggi restano sullo sviluppatore. Un modello più potente o cloud qui conviene quando lo sviluppatore è un modello locale economico."
-  },
-  "guardrails": {
-    "title": "Guardrail",
-    "intro": "Regole di processo che l'host applica intorno ai modelli locali perché un modello piccolo non deragli. Tutte attive per impostazione predefinita; disattivane una solo per regolare il processo. I provider CLI non sono mai coinvolti.",
-    "unsupported": "Questa installazione di Core non espone guardrail configurabili. Aggiorna Core per regolarli; le regole integrate continuano ad applicarsi.",
-    "active": "{{on}} di {{total}} attivi",
-    "reset": "Ripristina predefiniti",
-    "phases": {
-      "architect": "Architetto",
-      "developer": "Sviluppatore",
-      "host": "Host"
-    },
-    "unknown": "Un guardrail aggiunto da un Core più recente; questa app non ha ancora una descrizione.",
-    "items": {
-      "plan-validation": {
-        "title": "Piano di attività validato",
-        "description": "Rifiuta piani che puntano a openspec/, elencano semplici nomi di file come attività, hanno troppo poche attività/gruppi per la spec o lasciano criteri di accettazione scoperti; l'architetto riprova.",
-        "why": "Un piano vago o incompleto è la causa n. 1 per cui un piccolo modello sviluppatore scrive stub."
-      },
-      "genuine-blocking-question": {
-        "title": "Solo vere domande bloccanti",
-        "description": "L'architetto può mettere in pausa l'esecuzione solo con una vera domanda che termina con '?', mai con testo d'esempio copiato.",
-        "why": "I modelli piccoli ripetono i segnaposto del prompt e bloccherebbero ogni esecuzione."
-      },
-      "plan-language-hint": {
-        "title": "Pianificare nel linguaggio del repository",
-        "description": "Indica all'architetto il linguaggio principale così i nomi dei file delle attività hanno l'estensione giusta.",
-        "why": "Un piano JS su un repo TypeScript rende impossibile spuntare le attività."
-      },
-      "frozen-plan-writes": {
-        "title": "Gli artefatti di pianificazione sono congelati",
-        "description": "Lo sviluppatore non può scrivere sotto openspec/; il piano appartiene all'host.",
-        "why": "I modelli 'implementano' modificando il piano invece del codice."
-      },
-      "primary-language": {
-        "title": "Promemoria del linguaggio principale",
-        "description": "A ogni gruppo di attività viene indicato il linguaggio principale del repository; i nuovi file dovrebbero usarlo.",
-        "why": "Evita una seconda implementazione in un altro linguaggio."
-      },
-      "duplicate-sibling": {
-        "title": "Nessun modulo gemello tra linguaggi",
-        "description": "Rifiuta board.js quando board.ts esiste già; estendi invece il modulo esistente.",
-        "why": "I gemelli compilano entrambi e i test importano quello sbagliato."
-      },
-      "one-test-per-module": {
-        "title": "Un file di test per modulo",
-        "description": "Rifiuta board.tick.test.ts quando esiste board.test.ts; estendilo invece.",
-        "why": "Altrimenti ogni passata di correzione aggiunge una nuova suite."
-      },
-      "empty-write": {
-        "title": "Nessuna sovrascrittura vuota",
-        "description": "Una scrittura vuota su un file con contenuto viene rifiutata; scrivi il contenuto completo o applica una patch.",
-        "why": "Una passata di 'pulizia' una volta lasciò index.ts a 0 righe."
-      },
-      "evidence-gated-ticking": {
-        "title": "Prove prima di spuntare un'attività",
-        "description": "Un'attività che nomina file è completata solo se esistono e non sono stub (estensioni sorelle accettate).",
-        "why": "Senza, 'fatto' è solo un'affermazione e la verifica gira contro il nulla."
-      },
-      "inventory-retry": {
-        "title": "Riprova con l'inventario reale",
-        "description": "Quando il modello rinuncia sostenendo che il repo è vuoto mentre non lo è, riprova una volta con l'elenco dei file.",
-        "why": "Seconda possibilità economica invece di un passo fallito."
-      },
-      "synthetic-corrections": {
-        "title": "Trasformare il feedback in attività",
-        "description": "Quando tutte le attività sono spuntate ma review/verify sono falliti, il feedback diventa attività di correzione concrete.",
-        "why": "Altrimenti lo sviluppatore risponde 'già fatto' e nulla cambia."
-      },
-      "silent-group-closure": {
-        "title": "Chiudere i gruppi silenziosi, conservare i loro file",
-        "description": "Un gruppo il cui modello smette di rispondere viene chiuso accreditando i file scritti e lasciando aperte le sue attività, invece di far fallire l'esecuzione.",
-        "why": "Un modello 9B scrisse cinque moduli, tacque e l'intera esecuzione fallì."
-      },
-      "environment-repair": {
-        "title": "L'host ripara l'ambiente",
-        "description": "Dipendenze o strumenti di test mancanti (npm install, ts-jest, @types/jest, moduli di config Jest) vengono installati dall'host, poi la verifica viene rieseguita una volta.",
-        "why": "Il modello non può sistemare l'ambiente e brucia correzioni provandoci."
-      },
-      "lockfile-repair": {
-        "title": "Scartare i lockfile scritti a mano",
-        "description": "Un package-lock.json inventato dal modello (EINTEGRITY/ETARGET) viene rimosso e l'installazione ritentata una volta.",
-        "why": "Gli hash inventati non si installano mai."
-      },
-      "verify-idle-timeout": {
-        "title": "Fermare i test bloccati",
-        "description": "Un comando di verifica senza output per 5 minuti viene fermato e segnalato come probabile blocco (ultimo output incluso).",
-        "why": "Altrimenti un ciclo while in un test trattiene l'esecuzione fino al limite di 15 minuti."
-      },
-      "verify-per-group": {
-        "title": "Verifica dopo ogni gruppo",
-        "description": "Esegue il comando di test del repository subito dopo ogni gruppo di attività; un errore riceve un giro di correzione immediato finché il contesto del gruppo è fresco.",
-        "why": "Cinque suite rotte alla fine sono molto più difficili da sistemare di una alla volta."
-      },
-      "test-reachability": {
-        "title": "Ogni nuovo test deve essere eseguito davvero",
-        "description": "Un file di test scritto dal developer che il comando di test del repository non esegue mai (uno script `test` che enumera e salta il file nuovo) fa fallire la verifica indicando il file esatto, prima a livello di gruppo e poi di nuovo nella verifica dell'host.",
-        "why": "Una suite di 622 righe con sei casi falliti è passata in verde perché nessuno l'aveva mai eseguita."
-      },
-      "exit-code-honesty": {
-        "title": "Diffidare di un exit 0 che segnala fallimenti",
-        "description": "Un comando di verifica che esce con 0 mentre l'output stampa fallimenti (righe `FAIL:`, \"3 failed\", un AssertionError) è trattato come FALLITO e passato al correttore con l'harness indicato come difetto.",
-        "why": "Un runner di test artigianale che non impostava mai un exit code diverso da zero ha consegnato tre test rossi come verdi."
-      },
-      "verification-output-adoption": {
-        "title": "Adottare l'output scritto dai controlli stessi",
-        "description": "Se la verifica passa ma i suoi comandi riscrivono file tracciati (un passaggio di lint che rigenera una mappatura), l'host mantiene quei file nel candidato e verifica ancora una volta; reviewer e fixer non devono annullarli.",
-        "why": "Un passaggio di lint che rigenerava un file tracciato faceva sembrare ogni esecuzione verde un candidato modificato e consumava correzioni su un non-difetto."
-      }
-    }
-  },
-  "unsavedChanges": "Modifiche non salvate",
-  "customRoles": {
-    "title": "Ruoli personalizzati",
-    "hint": "Definisci istruzioni riutilizzabili e autorizzazioni esplicite per i ruoli del flusso.",
-    "unsupported": "Aggiorna Core per modificare i ruoli personalizzati.",
-    "remove": "Rimuovi {{id}}",
-    "access": "Accesso al codice",
-    "read": "Sola lettura",
-    "write": "Lettura e scrittura",
-    "artifacts": "Accesso agli artefatti OpenSpec",
-    "none": "Nessuno",
-    "tasks": "Solo caselle delle attività",
-    "all": "Tutti gli artefatti della modifica",
-    "skill": "Skill OpenSpec",
-    "noSkill": "Nessuno skill associato",
-    "prompt": "Istruzioni del ruolo",
-    "id": "ID del ruolo",
-    "add": "Aggiungi ruolo",
-    "invalidId": "Usa un ID univoco in minuscolo che inizi con una lettera, con un massimo di 64 lettere, numeri o trattini. Gli ID integrati sono riservati.",
-    "escalationHint": "Solo una correzione consentita del protocollo può usare il modello superiore. Non viene aggiunto alcun tentativo."
-  },
-  "steering": {
-    "title": "Istruzioni di esecuzione",
-    "hint": "Applicate al prossimo turno compatibile dell'agente; non rispondono alle domande né concedono approvazioni.",
-    "about": "Informazioni sulle istruzioni di esecuzione",
-    "placeholder": "Di' qualcosa all'agente per il suo prossimo passo…",
-    "label": "Istruzioni aggiuntive",
-    "send": "Invia istruzioni",
-    "sent": "Istruzioni inviate",
-    "queuedCount_one": "{{count}} in coda",
-    "queuedCount_other": "{{count}} in coda",
-    "appliedCount_one": "{{count}} applicata",
-    "appliedCount_other": "{{count}} applicate",
-    "accepted": "Ricevute da Core; in attesa di utilizzo.",
-    "pending": "In coda per il prossimo turno dell'agente",
-    "consumed": "Applicata dall'agente",
-    "failed": "Impossibile inviare le istruzioni. Riprova per confermare lo stesso messaggio.",
-    "unavailable": "I dettagli delle ricevute non sono disponibili.",
-    "unreported": "Questa versione di Core non segnala l’utilizzo.",
-    "truncated": "Sono mostrate solo le ricevute recenti e i messaggi in attesa."
-  },
-  "studioRole": {
-    "title": "Valori predefiniti del ruolo Core",
-    "hint": "Questi valori del file si applicano ai nuovi workflow. Le impostazioni esplicite del progetto hanno la precedenza; le esecuzioni salvate mantengono le impostazioni fissate.",
-    "invalid": "Correggi l’intestazione YAML nell’editor prima di modificare i campi del ruolo.",
-    "escalationEffort": "Sforzo di ragionamento del modello superiore"
-  },
-  "retention": {
-    "title": "Conservazione della cronologia",
-    "description": "Elimina le cronologie scadute e le versioni di Core inutilizzate. Le cronologie eliminate non possono essere riprese o biforcate. Le esecuzioni attive o recuperabili e le consegne in sospeso restano protette; i log e i costi vengono conservati.",
-    "forever": "Conserva la cronologia indefinitamente",
-    "days": "Giorni di conservazione",
-    "save": "Salva conservazione",
-    "preview": "Anteprima pulizia",
-    "collect": "Elimina cronologia scaduta",
-    "previewSummary": "Idonei: {{runs}} cronologie e {{packages}} versioni di Core inutilizzate.",
-    "collectedSummary": "Scadute: {{runs}} cronologie. Rimosse: {{packages}} versioni di Core inutilizzate.",
-    "more": "{{count}} esecuzioni aggiuntive.",
-    "failed": "Impossibile consultare o aggiornare la conservazione.",
-    "expired": "Questa cronologia è scaduta secondo la politica del progetto. Il log e la contabilità restano disponibili.",
-    "loading": "Caricamento della politica…",
-    "states": {
-      "protected": "Conservato",
-      "eligible": "Idoneo",
-      "expired": "Scaduto",
-      "cleanup_pending": "Pulizia in sospeso",
-      "busy": "In uso",
-      "error": "Verifica non riuscita"
-    },
-    "reasons": {
-      "disabled": "Conservazione indefinita",
-      "recoverable": "Recupero ancora disponibile",
-      "active": "Esecuzione attiva",
-      "human_pending": "In attesa di risposta umana",
-      "interrupted_writes": "Scritture interrotte da verificare",
-      "delivery_pending": "Consegna in sospeso",
-      "fork_pending": "Resta una biforcazione dipendente",
-      "unknown_terminal_time": "Data di completamento sconosciuta",
-      "within_retention": "Periodo di conservazione non scaduto"
-    }
-  },
-  "loopAgents": {
-    "title": "Agenti del loop",
-    "hint": "Queste definizioni sono condivise da tutti i progetti che usano questo loop. Duplica il loop per personalizzare un workflow separato.",
-    "legacy": "Questo loop salvato usa ancora gli agenti storici del progetto. Importali o attiva gli agenti del loop prima di modificarne la configurazione.",
-    "enable": "Usa gli agenti del loop",
-    "import": "Importa gli agenti del progetto corrente",
-    "restoreDefinition": "Usa la definizione di Core",
-    "default": "Predefinito del provider",
-    "effort": "Sforzo di ragionamento",
-    "escalationModel": "Modello di escalation",
-    "escalationEffort": "Sforzo di escalation",
-    "policy": "Policy del workflow",
-    "maxAttempts": "Tentativi di correzione massimi",
-    "maxTokens": "Budget di token",
-    "maxCostUsd": "Budget di costo (USD)",
-    "timeoutMs": "Timeout di esecuzione (ms)",
-    "projectHint": "Configura qui i controlli del repository. Definizioni degli agenti, modelli e policy del workflow si configurano nell'editor dei loop. Gli agenti storici del progetto possono essere importati in un loop duplicato.",
-    "showUnused": "Mostra anche gli agenti non usati in questo loop",
-    "stepTitle": "Agente e opzioni del passo",
-    "stepHint": "Modifica la definizione dell’agente e il motore di questo passo. I passi di questo loop che usano lo stesso ruolo condividono queste impostazioni.",
-    "inheritProvider": "Eredita il provider della missione",
-    "inheritDefinition": "Segue la definizione di Core: ogni aggiornamento di Core la rinnova automaticamente.",
-    "customizeDefinition": "Personalizza per questo loop",
-    "coreDefinitionUnavailable": "Anteprima non disponibile finché non è installato un runtime Core.",
-    "turnLimits": {
-      "title": "Limiti di turni",
-      "hint": "Ogni chiamata a uno strumento dell'agente conta come un turno. Se un passo si ferma con \"reached the configured limit of N turns\", aumenta qui il suo limite, salva e pubblica; i nuovi avvii lo useranno. Vuoto usa il valore predefinito di Core ({{turns}}). Le impostazioni del progetto non modificano le esecuzioni dei loop.",
-      "role": "Ruolo {{role}}",
-      "input": "Numero massimo di turni per {{steps}} (ruolo {{role}})",
-      "stepHint": "Il ruolo {{role}} si ferma dopo {{turns}} turni. I passi che condividono questo ruolo condividono il limite; vale per i nuovi avvii dopo la pubblicazione.",
-      "unlimited": "nessun limite",
-      "stepHintUnlimited": "Il ruolo {{role}} non ha limiti di turni. Inserisci un numero per limitarlo; vale per i nuovi avvii dopo la pubblicazione."
-    }
-  },
-  "reviewerSuggestion": {
-    "label": "Suggerimento sulla famiglia di modelli del revisore",
-    "title": "Esegui il revisore con {{provider}}: una famiglia di modelli diversa individua errori diversi",
-    "body": "Lo sviluppatore e il revisore usano attualmente lo stesso provider. È solo un suggerimento: non cambia nulla finché non lo applichi.",
-    "apply": "Applica",
-    "dismiss": "Ignora"
-  },
-  "triageEngine": {
-    "title": "Motore del triage delle spec",
-    "hint": "Il triage legge ogni spec nuova o modificata e consiglia il loop con cui avviarla. È una chiamata breve e strutturata per spec. Per impostazione predefinita usa il provider principale del progetto con il suo modello più economico.",
-    "provider": "Provider del triage",
-    "inherit": "Provider principale",
-    "model": "Modello",
-    "cheapestModel": "Modello più economico (predefinito)",
-    "loading": "Caricamento del motore di triage…",
-    "loadFailed": "Impossibile leggere il motore di triage. Il triage continua a usare il provider principale; riapri queste impostazioni per riprovare.",
-    "saveFailed": "Il motore di triage non è stato salvato. Resta la scelta precedente."
-  }
+  "unsavedChanges": "Modifiche non salvate"
 }

@@ -6,7 +6,7 @@ import { API_ORIGIN } from '../../../lib/origin'
  * of it. Counts and names only. Parsing is tolerant: a partial or older
  * response reads as "nothing found", never as an error.
  */
-export interface NamedCount { count: number; names: string[] }
+interface NamedCount { count: number; names: string[] }
 
 export interface ScopeInventory {
   instructions: boolean
@@ -18,9 +18,9 @@ export interface ScopeInventory {
   hooks: { count: number; events: string[] }
 }
 
-export type SessionCarry = 'native' | 'carried' | 'off'
+type SessionCarry = 'native' | 'carried' | 'off'
 
-export interface EnvironmentConflict { code: string; yours: string | null }
+interface EnvironmentConflict { code: string; yours: string | null }
 
 export interface ProviderEnvironment {
   provider: string
@@ -40,7 +40,6 @@ export interface UserEnvironment {
 }
 
 export const SCOPE_KINDS = ['mcpServers', 'skills', 'commands', 'agents', 'plugins'] as const
-export type ScopeKind = (typeof SCOPE_KINDS)[number]
 
 const ENDPOINT = `${API_ORIGIN}/api/user-environment`
 

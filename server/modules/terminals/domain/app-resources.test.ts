@@ -129,23 +129,17 @@ describe('measureAppResources', () => {
     expect(out.categories.find((c) => c.id === 'server')).not.toHaveProperty('swappedBytes')
   })
 
-  it('puts rails right after missions and before background processes in the claimed-set priority', () => {
-    const result = measureAppResources(table, [
-      { category: 'missions', label: 'Fix login', pid: 200, chatId: 'c1' },
-      // The Core definition runtime of a rail run: its provider CLI children come with it.
-      { category: 'rails', label: 'Rail 1 · Implement · #12', pid: 502, projectId: 'p1', projectName: 'Web', runId: 'r1' },
-      { category: 'rails', label: '/specrails:implement #12', pid: 501, projectId: 'p1', runId: 'j1' },
-      // A background root inside the rail's tree is already claimed.
-      { category: 'background', label: 'codex child', pid: 502, projectId: 'p1' },
-    ], SERVER)
-    expect(result.categories.map((c) => c.id)).toEqual(['missions', 'rails', 'mcp', 'other', 'server'])
-    expect(result.categories.find((c) => c.id === 'other')!.items.map((i) => i.label)).toEqual(['npm run dev', 'zsh', 'sleep'])
-    const rails = result.categories.find((c) => c.id === 'rails')!
-    expect(rails.items).toEqual([
-      { label: 'Rail 1 · Implement · #12', projectId: 'p1', projectName: 'Web', runId: 'r1', cpuPercent: 1, memoryBytes: 90 * MB, processCount: 1 },
-      { label: '/specrails:implement #12', projectId: 'p1', runId: 'j1', cpuPercent: 1, memoryBytes: 15 * MB, processCount: 1 },
-    ])
-    expect(result.categories.some((c) => c.id === 'agent-cli' || c.id === 'git')).toBe(false)
+  it('keeps two devices of the same name apart, each with its own id', () => {
+    const devices: ProcessSample[] = [
+      p(1, 0, 'node server', 100),
+      p(60, 0, 'launchd_sim /CoreSimulator/Devices/AAAA/data/var/run/launchd_bootstrap.plist', 30),
+      p(70, 0, 'launchd_sim /CoreSimulator/Devices/BBBB/data/var/run/launchd_bootstrap.plist', 40),
+    ]
+    const out = measureAppResources(devices, [
+      { category: 'tapflow', label: 'iPhone 17 (iOS Simulator)', pid: 60, deviceId: 'AAAA' },
+      { category: 'tapflow', label: 'iPhone 17 (iOS Simulator)', pid: 70, deviceId: 'BBBB' },
+    ], 1)
+    expect(out.categories.find((c) => c.id === 'tapflow')!.items.map((item) => [item.deviceId, item.memoryBytes])).toEqual([['BBBB', 40 * MB], ['AAAA', 30 * MB]])
   })
 
   it('omits empty categories and tolerates a table without the server', () => {

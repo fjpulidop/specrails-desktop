@@ -13,6 +13,7 @@ const deliverMock = vi.fn(), stopMock = vi.fn(), takeBackMock = vi.fn()
 vi.mock('./modules/harness/runtime/deliver-service', () => ({ deliver: (...args: unknown[]) => deliverMock(...args), stop: (...args: unknown[]) => stopMock(...args), takeBackDelivery: (...args: unknown[]) => takeBackMock(...args) }))
 
 import { createProjectRouter } from './project-router'
+import { getAgentConversation } from './modules/agents/runtime/agent-store'
 import { initDb } from './db'
 import { initDesktopDb } from './desktop-db'
 import type { ProjectRegistry, ProjectContext } from './project-registry'
@@ -28,16 +29,20 @@ import { projectHomeDir } from './install-config-path'
 
 let tmpDir: string, home: string, previousHome: string | undefined
 let app: express.Express
+let desktopDb: ReturnType<typeof initDesktopDb>
 let broadcast: ReturnType<typeof vi.fn>
+const onSpecMoved = vi.fn()
+const SPENT_LIMIT = { error: 'daily_budget_exceeded', scope: 'project', budgetUsd: 20, spentUsd: 20, resetsAt: '2026-12-19T00:00:00.000Z', detail: "Today's spend of $20.00 has reached the project's daily limit of $20.00.", action: 'Raise it.' }
+let spentLimit: typeof SPENT_LIMIT | null = null
 const api = '/api/projects/proj-1'
 const NOW = '2026-12-18T10:00:00.000Z'
 
 function createApp(): express.Express {
   broadcast = vi.fn()
-  const ctx = { project: { id: 'proj-1', slug: 'proj', name: 'Test', path: tmpDir, db_path: ':memory:', added_at: '', last_seen_at: '' }, db: initDb(':memory:'), queueManager: { getJobs: vi.fn(() => []) } as any,
-    chatManager: { forgetSpecDraft: vi.fn(), forgetExploreLifecycle: vi.fn() } as any, setupManager: {} as any, proposalManager: {} as any, specLauncherManager: {} as any,
-    ticketWatcher: { notifyDesktopWrite: vi.fn(), start: vi.fn(), close: vi.fn() } as any, jiraSyncManager: { onSpecEdited: vi.fn() } as any, broadcast } as unknown as ProjectContext
-  const registry = { desktopDb: initDesktopDb(':memory:'), getContext: vi.fn(() => ctx), getContextByPath: vi.fn(() => undefined), touchProject: vi.fn(), listContexts: vi.fn(() => [ctx]) } as unknown as ProjectRegistry
+  const ctx = { project: { id: 'proj-1', slug: 'proj', name: 'Test', path: tmpDir, db_path: ':memory:', added_at: '', last_seen_at: '' }, db: initDb(':memory:'), queueManager: { getJobs: vi.fn(() => []) } as any, setupManager: {} as any, proposalManager: {} as any, specLauncherManager: {} as any,
+    ticketWatcher: { notifyDesktopWrite: vi.fn(), start: vi.fn(), close: vi.fn() } as any, jiraSyncManager: { onSpecEdited: vi.fn(), onSpecMoved } as any, broadcast, dailyBudgetRejection: () => spentLimit } as unknown as ProjectContext
+  desktopDb = initDesktopDb(':memory:')
+  const registry = { desktopDb, getContext: vi.fn(() => ctx), getContextByPath: vi.fn(() => undefined), touchProject: vi.fn(), listContexts: vi.fn(() => [ctx]) } as unknown as ProjectRegistry
   const server = express()
   server.use(express.json())
   server.use('/api/projects', createProjectRouter(registry))
@@ -58,6 +63,7 @@ async function savedSpec(): Promise<number> {
 }
 
 beforeEach(() => {
+  spentLimit = null
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-build-routes-'))
   // The project is a Git repository: only those can hold a Spec's work.
   execFileSync('git', ['init', '-q', tmpDir])
@@ -84,6 +90,12 @@ describe('building a Spec', () => {
     // Saved and not started yet: the conversation still knows which Spec is its own.
     expect((await request(app).get(`${api}/conversations/conv-1/spec`)).body).toMatchObject({ id, state: 'saved', summary: { title: 'Export' } })
     expect((await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'sometimes' })).status).toBe(400)
+    // Nobody watches the spend of a rail: none is launched while a spending limit is used up. A live build is.
+    spentLimit = SPENT_LIMIT
+    const refused = await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone', conversationId: 'conv-1' })
+    expect([refused.status, refused.body.detail]).toEqual([409, SPENT_LIMIT.detail])
+    expect(loadSpec({ projectHome: projectHomeDir('proj'), ticketStorePath: path.join(tmpDir, '.specrails', 'local-tickets.json') }, id).record.state).toBe('saved')
+    spentLimit = null
     const started = await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone', conversationId: 'conv-1' })
     expect(started.status).toBe(200)
     expect(started.body).toMatchObject({ created: true, record: { state: 'building', mode: 'alone' }, workspace: { repositories: [{ branch: 'spec/1-export', baseBranch: 'main' }] } })
@@ -96,6 +108,20 @@ describe('building a Spec', () => {
     // An Intent is not built.
     const intent = (await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-2', title: 'T' })).body.record.id
     expect((await request(app).post(`${api}/tickets/${intent}/build/start`).send({ mode: 'live' })).body.error).toBe('not-saved')
+  })
+
+  it('gives a Spec no conversation defined a conversation of its own when it is started, so its rail has an agent', async () => {
+    const id = await savedSpec()
+    const home = projectHomeDir('proj')
+    const { conversationId: _origin, ...withoutConversation } = readSpecRecord(home, id)!
+    writeSpecRecord(home, withoutConversation)
+    const started = await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone' })
+    expect(started.status).toBe(200)
+    const conversationId = started.body.record.conversationId as string
+    expect(conversationId).toMatch(/^[0-9a-f-]{36}$/)
+    expect(getAgentConversation(desktopDb, conversationId)).toMatchObject({ pinned_project_id: 'proj-1', title: 'Export' })
+    // Started again, it goes on with the same one.
+    expect((await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone' })).body.record.conversationId).toBe(conversationId)
   })
 
   it('takes the agent’s decisions, amendments and proofs, and says what is left', async () => {

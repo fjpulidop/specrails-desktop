@@ -19,7 +19,7 @@ import {
 } from '../lib/spec-status-filter'
 
 /** Layout tier, chosen from the measured row width (never the viewport). */
-export type StatusTier = 'full' | 'compact' | 'menu'
+type StatusTier = 'full' | 'compact' | 'menu'
 
 interface SpecStatusFilterProps {
   /** Current selection. */

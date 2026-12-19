@@ -16,6 +16,7 @@
     "delivering": "Livraison en cours",
     "paused-quota": "En pause : limite d’utilisation",
     "paused-network": "En pause : pas de connexion",
+    "paused-limit": "En pause : limite de dépenses",
     "watching-ci": "Surveillance des checks",
     "delivered": "Livrée",
     "stopped": "Arrêtée"
@@ -296,6 +297,7 @@
     "ended-failure": "Specrails lui-même continuait d’échouer après la livraison : le rail est terminé et la livraison reste en place.",
     "waiting-quota": "En attente de la réinitialisation de la limite d’utilisation du fournisseur.",
     "waiting-network": "En attente du retour de la connexion.",
+    "waiting-limit": "En attente de la réinitialisation ou du relèvement d’une limite de dépenses.",
     "waiting-ci": "En attente des checks de la pull request.",
     "waiting-queue": "En attente d’une place : d’autres rails travaillent."
   },
@@ -397,7 +399,8 @@
     "empty": {
       "title": "Pas encore de rails",
       "description": "Une Spec enregistrée et lancée sur un rail apparaît ici pendant que l’agent la construit seul, avec le temps travaillé et la dépense."
-    }
+    },
+    "limitSpent": "Les rails attendent : {{detail}}"
   },
   "board": {
     "stoppedBy": "Arrêtée : {{rule}}",
@@ -410,8 +413,22 @@
   },
   "errors": {
     "refused": "Cela n’a pas pu être fait",
+    "limitSpent": "Une limite de dépenses est atteinte",
     "specrailsFailed": "Specrails lui-même a échoué. Rien de ce que vous avez fait n’en est la cause.",
-    "unreachable": "Impossible de lire la Spec"
+    "unreachable": "Impossible de lire la Spec",
+    "readerMarks_one": "Non enregistrée : le nouveau lecteur a laissé {{count}} remarque. Utilisez sa suggestion, indiquez qu’elle convient, ou modifiez l’Intent.",
+    "readerMarks_other": "Non enregistrée : le nouveau lecteur a laissé {{count}} remarques. Utilisez leurs suggestions, indiquez qu’elles conviennent, ou modifiez l’Intent.",
+    "openLimit": "Modifier le plafond",
+    "limitSpentDetail": "{{name}} : {{spent}} dépensés. Relevez-le ou supprimez-le, ou attendez {{when}}.",
+    "limitSpentDetailNoReset": "{{name}} : {{spent}} dépensés. Relevez-le ou supprimez-le, ou attendez sa réinitialisation.",
+    "limitName": {
+      "project_day": "Plafond quotidien du projet ({{amount}})",
+      "project_week": "Plafond hebdomadaire du projet ({{amount}})",
+      "project_month": "Plafond mensuel du projet ({{amount}})",
+      "app_day": "Plafond quotidien de l’app ({{amount}})",
+      "app_week": "Plafond hebdomadaire de l’app ({{amount}})",
+      "app_month": "Plafond mensuel de l’app ({{amount}})"
+    }
   },
   "chain": {
     "label": "Chaîne",
@@ -472,7 +489,7 @@
       "existing": "Chaîne",
       "newChain": "Nouvelle chaîne",
       "name": "Nom de la chaîne",
-      "namePlaceholder": "Jalon 1",
+      "namePlaceholder": "Chaîne 1",
       "confirm": "Ajouter"
     },
     "takeOutAction": "Retirer de sa chaîne",
@@ -483,10 +500,6 @@
       "unsaved_one": "{{count}} non enregistrée",
       "unsaved_other": "{{count}} non enregistrées",
       "ready": "Prête à lancer"
-    },
-    "notify": {
-      "held": "Une chaîne a été mise en pause",
-      "done": "Une chaîne est terminée"
     }
   }
 }

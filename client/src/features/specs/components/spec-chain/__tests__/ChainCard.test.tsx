@@ -142,6 +142,39 @@ describe('a chain, as it is shown', () => {
   })
 })
 
+describe('a chain launched while a spending limit is used up', () => {
+  it('says the limit and what to do about it, and keeps the dialog open', async () => {
+    const detail = "Today's spend of $20.00 has reached the project's daily limit of $20.00."
+    const action = 'Raise or clear the project daily limit (in Analytics), or wait for the daily reset.'
+    chains = [chainOf()]
+    fakeChainServer(() => chains, (call) => call.path === '/spec-chains/K1/launch' ? { status: 409, body: { error: 'daily_budget_exceeded', detail, action, scope: 'project', budgetUsd: 20, spentUsd: 20, resetsAt: null } } : undefined)
+    render(<ChainCard projectId="p1" chain={chains[0]!} />)
+    fireEvent.click(screen.getByTestId('chain-launch'))
+    await screen.findByTestId('chain-launch-dialog')
+    await within(screen.getByTestId('chain-launch-dialog')).findByTestId('spec-rule-minutes')
+    fireEvent.click(screen.getByTestId('chain-launch-confirm'))
+    // Worded from the limit's own figures (so it reads in the person's language), with a way to change it.
+    await waitFor(() => expect(notifyError).toHaveBeenCalledWith('A spending limit is used up', expect.objectContaining({
+      detail: 'Project daily limit ($20.00): $20.00 spent. Raise or clear it, or wait for it to reset.',
+      action: expect.objectContaining({ label: 'Change the limit' }),
+    })))
+    expect(screen.getByTestId('chain-launch-dialog')).toBeInTheDocument()
+  })
+
+  it('names an app-wide weekly limit, and when it resets', async () => {
+    chains = [chainOf()]
+    fakeChainServer(() => chains, (call) => call.path === '/spec-chains/K1/launch' ? { status: 409, body: { error: 'daily_budget_exceeded', scope: 'app', period: 'week', budgetUsd: 50, spentUsd: 51.2, resetsAt: '2026-12-21T00:00:00.000Z', detail: 'x', action: 'y' } } : undefined)
+    render(<ChainCard projectId="p1" chain={chains[0]!} />)
+    fireEvent.click(screen.getByTestId('chain-launch'))
+    await screen.findByTestId('chain-launch-dialog')
+    await within(screen.getByTestId('chain-launch-dialog')).findByTestId('spec-rule-minutes')
+    fireEvent.click(screen.getByTestId('chain-launch-confirm'))
+    await waitFor(() => expect(notifyError).toHaveBeenCalled())
+    const detail = String((notifyError.mock.calls.at(-1)![1] as { detail: string }).detail)
+    expect(detail).toMatch(/^App-wide weekly limit \(\$50\.00\): \$51\.20 spent\. Raise or clear it, or wait until .+\.$/)
+  })
+})
+
 describe('a Spec and its chain', () => {
   it('shows its place wherever the Spec is shown at a glance, and nothing when it is in no chain', async () => {
     chains = [chainOf({ state: 'running', standing: 'working', members: [member(11, 'building'), member(12, 'saved', { waitsFor: 11 })] })]

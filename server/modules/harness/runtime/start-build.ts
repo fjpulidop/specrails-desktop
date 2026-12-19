@@ -9,7 +9,7 @@ import { buildOfConversation, changeSpec, loadSpec, type SpecChange, type SpecRe
 import { measureBaseline, type BuildEnv } from './build-service'
 import { readSpecWorkspace, writeSpecWorkspace, type SpecWorkspace } from './spec-workspace'
 
-export interface PreparedCheckout { worktreePath: string; branch: string; baseSha: string | null; initialSha: string | null; integrationBranch?: string; /** Paths the preparation itself wrote into the checkout. */ excludes?: string[] }
+interface PreparedCheckout { worktreePath: string; branch: string; baseSha: string | null; initialSha: string | null; integrationBranch?: string; /** Paths the preparation itself wrote into the checkout. */ excludes?: string[] }
 export interface BuildStartDeps {
   /** The project's repositories that can hold work. */
   repositories: () => Array<{ id: string; name: string; isPrimary: boolean }>
@@ -17,6 +17,38 @@ export interface BuildStartDeps {
   prepare: (input: { repositoryId: string; primary: boolean; branch?: string }) => Promise<PreparedCheckout>
   /** Undoes a checkout this call created, when a later one fails. */
   release?: (checkout: PreparedCheckout & { repositoryId: string; primary: boolean }) => Promise<void>
+  /** Mounts a checkout again on the branch it had, after it was taken off the disk. */
+  remount?: (input: { repositoryId: string; primary: boolean; branch: string }) => Promise<PreparedCheckout>
+}
+
+/**
+ * A Spec whose checkouts were taken off the disk once it was over (see checkout-release) is
+ * built again where its work was: each checkout is mounted on the branch it had. What it
+ * started from stays what it started from, so its diff, its review and its comparisons still
+ * read only what the Spec changed. Answers the workspace as it is now, written back.
+ */
+export async function mountAgain(env: BuildEnv, id: number, workspace: SpecWorkspace, deps: Pick<BuildStartDeps, 'repositories' | 'remount' | 'release'>): Promise<SpecWorkspace> {
+  if (!workspace.released) return workspace
+  if (!deps.remount) throw new SpecRecordError('invalid-state', 'The checkout of this Spec was taken off the disk, and it cannot be mounted again here.')
+  const primaryOf = new Map(deps.repositories().map(repository => [repository.id, repository.isPrimary]))
+  const mounted: Array<PreparedCheckout & { repositoryId: string; primary: boolean }> = []
+  const repositories: SpecWorkspace['repositories'] = []
+  try {
+    for (const repository of workspace.repositories) {
+      const primary = primaryOf.get(repository.id)
+      if (primary === undefined) throw new SpecRecordError('invalid-state', `The Spec was built in a repository this project no longer has: ${repository.name}.`)
+      const prepared = await deps.remount({ repositoryId: repository.id, primary, branch: repository.branch })
+      mounted.push({ ...prepared, repositoryId: repository.id, primary })
+      repositories.push({ ...repository, path: prepared.worktreePath, ...(prepared.excludes?.length ? { excludes: prepared.excludes } : {}) })
+    }
+  } catch (error) {
+    for (const checkout of mounted.reverse()) await deps.release?.(checkout).catch(() => undefined)
+    throw error
+  }
+  const { released: _released, ...rest } = workspace
+  const again: SpecWorkspace = { ...rest, repositories }
+  writeSpecWorkspace(env.projectHome, id, again)
+  return again
 }
 
 /** `branch`: the name the fresh checkouts get, when it is not the Spec's own (a chain names the branch its Specs share). */
@@ -26,6 +58,7 @@ export async function startBuild(env: BuildEnv, id: number, mode: SpecMode, deps
   if (record.state === 'closed' || record.state === 'discarded') throw new SpecRecordError('invalid-state', `The Spec is ${record.state}.`)
   let workspace = readSpecWorkspace(env.projectHome, id)
   const created = !workspace
+  if (workspace?.released) workspace = await mountAgain(env, id, workspace, deps)
   if (!workspace) {
     const all = deps.repositories()
     const wanted = record.repositoryIds?.length ? record.repositoryIds.map(repositoryId => {

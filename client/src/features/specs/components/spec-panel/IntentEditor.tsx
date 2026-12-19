@@ -38,6 +38,21 @@ function EditableText({ value, onCommit, label, placeholder, disabled, multiline
     node.style.height = 'auto'
     node.style.height = `${node.scrollHeight}px`
   }, [draft])
+  // Measured while hidden or collapsed (a plan strip opening, a narrow pane) the height stays a sliver
+  // and the text looks empty: measure again whenever the field's width changes.
+  useEffect(() => {
+    const node = ref.current
+    if (!node || typeof ResizeObserver === 'undefined') return
+    let width = node.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (node.clientWidth === width) return
+      width = node.clientWidth
+      node.style.height = 'auto'
+      node.style.height = `${node.scrollHeight}px`
+    })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
   const commit = (): void => {
     editing.current = false
     const next = draft.trim()

@@ -1,44 +1,57 @@
 /**
  * "Needs you" inbox: client-side model. The server projects the items
- * (GET /api/inbox, a read-model over deliveries, runs and the Jira outbox);
+ * (GET /api/inbox, a read-model over the Specs and their chains, the Jira
+ * outbox, the spend limits and the missions; server/modules/inbox/domain.ts);
  * this module is everything pure on the client: the item shape, per-viewer
  * Snooze / Done, grouping and where an item leads.
  */
-import { readRunQuestion, type RunQuestion } from '../../../components/run-question/run-question'
-import { JOB_PARAM, MISSION_PARAM, REVIEW_PARAM } from '../../../lib/places'
-import { readFailureDiagnosis, type FailureDiagnosis } from '../../recovery/lib/failure-diagnosis'
+import { MISSION_PARAM, SPEC_PARAM } from '../../../lib/places'
 
-export type InboxKind = 'review' | 'question' | 'failed' | 'blocked' | 'budget' | 'jira' | 'chain' | 'mission'
-export type InboxAction = 'open-review' | 'open-run' | 'resume-run' | 'retry-jira' | 'raise-cap' | 'resume-chain' | 'open-mission'
+/**
+ * What waits for the person: a Spec that `stopped`, an `amendment` the agent asked for, a `delivery` that waits
+ * for the person's word, a `chain` that waits, a reached spend `limit`, a failed `jira` write, a `mission` that
+ * stopped waiting for its provider's network.
+ */
+export type InboxKind = 'amendment' | 'chain' | 'delivery' | 'jira' | 'limit' | 'mission' | 'stopped'
+type InboxAction = 'open-chain' | 'open-mission' | 'open-spec' | 'raise-limit' | 'retry-jira'
 
-/** A milestone chain that stopped for the person (`resume-chain` items). */
-export interface InboxChain {
-  milestoneN: number
-  /** `paused` (a failure, a limit, a conflict, a pause) or `awaiting_approval` (a checkpoint between rails). */
-  status: 'paused' | 'awaiting_approval'
-  /** The pause reason code (`chunk_failed`, `integration_failed:conflict`…); null at a checkpoint. */
-  pauseReason: string | null
-  autoAdvance: boolean
-  nextChunk: number
-  totalChunks: number
-  retryChunk: number | null
+/** `amendment`: a change to a criterion the agent asked for. */
+interface InboxAmendment {
+  id: string
+  change: string
+  criterionId: string
+  /** The criterion as it would read (absent when it is retired). */
+  text?: string
+  reason: string
 }
 
-export type InboxCardKind = 'rail-launch' | 'flow-offer' | 'pr-ci-offer' | 'network-wait'
+/** `chain`: a chain of Specs that waits (one of its Specs stopped, or Specrails held it). */
+interface InboxChain {
+  id: string
+  name: string
+  standing: 'stopped' | 'held'
+  heldReason?: string
+  /** The Spec the chain waits on. */
+  current?: number
+  done: number
+  total: number
+}
 
-/** A mission card that waits for the person (`open-mission` items). */
-export interface InboxMissionCard {
+type InboxCardKind = 'network-wait'
+
+/** `mission`: the mission card that waits for the person's decision. */
+interface InboxMissionCard {
   id: string
   kind: InboxCardKind
-  ticketIds?: number[]
-  prNumber?: number
+  /** The provider that could not be reached. */
+  provider?: string
 }
 
-/** A spend cap that is reached right now (`raise-cap` items). */
-export interface InboxCap {
+/** `limit`: a spend limit reached right now. */
+interface InboxLimit {
   scope: 'project' | 'desktop'
   period: 'day' | 'week' | 'month'
-  budgetUsd: number
+  limitUsd: number
   spentUsd: number
   resetsAt: string
 }
@@ -53,19 +66,17 @@ export interface InboxItem {
   at: string
   version: string
   action: InboxAction
+  /** What the action addresses: a Spec id, a chain id, an outbox id, a limit, a mission card. */
   subjectId: string
+  /** The mission that defines or builds the Spec (or the chain), when known. */
   conversationId: string | null
-  /** Why a failed / blocked run stopped (recovery cockpit); null for every other item. */
-  diagnosis: FailureDiagnosis | null
-  /** Which cap and where it stands; set only on a `raise-cap` item. */
-  cap: InboxCap | null
-  /** A continued run's attempt ("attempt 3"): the chain is one item, its latest attempt. */
-  attempt?: { number: number; of: number } | null
-  /** A question item's card (who asks, the question, its choices): answered inline. */
-  question?: RunQuestion | null
-  /** A `chain` item's chain. */
+  /** The Spec the item is about (`stopped`, `amendment`, `delivery`; the Spec a `chain` waits on). */
+  specId?: number | null
+  stop?: { rule: string; reason: string } | null
+  amendment?: InboxAmendment | null
+  delivery?: { waits: 'word' | 'findings'; findings?: string[] } | null
   chain?: InboxChain | null
-  /** A `mission` item's card. */
+  limit?: InboxLimit | null
   card?: InboxMissionCard | null
 }
 
@@ -75,78 +86,98 @@ export interface InboxSnapshot {
   generatedAt: string
 }
 
-const KINDS: readonly string[] = ['review', 'question', 'failed', 'blocked', 'budget', 'jira', 'chain', 'mission']
-const ACTIONS: readonly string[] = ['open-review', 'open-run', 'resume-run', 'retry-jira', 'raise-cap', 'resume-chain', 'open-mission']
-const CARD_KINDS: readonly string[] = ['rail-launch', 'flow-offer', 'pr-ci-offer', 'network-wait']
+const KINDS: readonly string[] = ['amendment', 'chain', 'delivery', 'jira', 'limit', 'mission', 'stopped']
+const ACTIONS: readonly string[] = ['open-chain', 'open-mission', 'open-spec', 'raise-limit', 'retry-jira']
+const CARD_KINDS: readonly string[] = ['network-wait']
 
+type Raw = Record<string, unknown>
+const obj = (raw: unknown): Raw | null => (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Raw : null)
 const int = (value: unknown, min = 0): number | null => (typeof value === 'number' && Number.isInteger(value) && value >= min ? value : null)
+const text = (value: unknown): string | null => (typeof value === 'string' && value ? value : null)
+
+function readStop(raw: unknown): InboxItem['stop'] {
+  const s = obj(raw)
+  const rule = text(s?.rule), reason = typeof s?.reason === 'string' ? s.reason : null
+  return rule && reason !== null ? { rule, reason } : null
+}
+
+function readAmendment(raw: unknown): InboxAmendment | null {
+  const a = obj(raw)
+  const id = text(a?.id), change = text(a?.change), criterionId = text(a?.criterionId)
+  if (!a || !id || !change || !criterionId) return null
+  return { id, change, criterionId, ...(text(a.text) ? { text: a.text as string } : {}), reason: typeof a.reason === 'string' ? a.reason : '' }
+}
+
+function readDelivery(raw: unknown): InboxItem['delivery'] {
+  const d = obj(raw)
+  if (!d || (d.waits !== 'word' && d.waits !== 'findings')) return null
+  const findings = Array.isArray(d.findings) ? d.findings.filter((f): f is string => typeof f === 'string') : []
+  return { waits: d.waits, ...(findings.length ? { findings } : {}) }
+}
 
 function readChain(raw: unknown): InboxChain | null {
-  const c = raw as Record<string, unknown> | null
-  if (!c || typeof c !== 'object' || (c.status !== 'paused' && c.status !== 'awaiting_approval')) return null
-  const milestoneN = int(c.milestoneN, 1)
-  if (milestoneN === null) return null
+  const c = obj(raw)
+  const id = text(c?.id)
+  if (!c || !id || (c.standing !== 'stopped' && c.standing !== 'held')) return null
+  const current = int(c.current, 1)
   return {
-    milestoneN, status: c.status, pauseReason: typeof c.pauseReason === 'string' && c.pauseReason ? c.pauseReason : null,
-    autoAdvance: c.autoAdvance === true, nextChunk: int(c.nextChunk) ?? 0, totalChunks: int(c.totalChunks) ?? 0, retryChunk: int(c.retryChunk),
+    id, name: text(c.name) ?? id, standing: c.standing,
+    ...(text(c.heldReason) ? { heldReason: c.heldReason as string } : {}),
+    ...(current !== null ? { current } : {}),
+    done: int(c.done) ?? 0, total: int(c.total) ?? 0,
   }
 }
 
 function readCard(raw: unknown): InboxMissionCard | null {
-  const c = raw as Record<string, unknown> | null
-  if (!c || typeof c !== 'object' || typeof c.id !== 'string' || !c.id || !CARD_KINDS.includes(String(c.kind))) return null
-  const ticketIds = Array.isArray(c.ticketIds) ? c.ticketIds.filter((id): id is number => int(id, 1) !== null) : []
-  const prNumber = int(c.prNumber, 1)
-  return { id: c.id, kind: c.kind as InboxCardKind, ...(ticketIds.length ? { ticketIds } : {}), ...(prNumber ? { prNumber } : {}) }
+  const c = obj(raw)
+  const id = text(c?.id)
+  if (!c || !id || !CARD_KINDS.includes(String(c.kind))) return null
+  return { id, kind: c.kind as InboxCardKind, ...(text(c.provider) ? { provider: c.provider as string } : {}) }
 }
 
-function readAttempt(raw: unknown): { number: number; of: number } | null {
-  const a = raw as Record<string, unknown> | null
-  if (!a || typeof a !== 'object' || !Number.isInteger(a.number) || !Number.isInteger(a.of)) return null
-  const number = a.number as number, of = a.of as number
-  return number >= 1 && of >= 2 && number <= of ? { number, of } : null
-}
-
-function readCap(raw: unknown): InboxCap | null {
-  const c = raw as Record<string, unknown> | null
-  if (!c || typeof c !== 'object') return null
+function readLimit(raw: unknown): InboxLimit | null {
+  const c = obj(raw)
+  if (!c) return null
   if ((c.scope !== 'project' && c.scope !== 'desktop') || (c.period !== 'day' && c.period !== 'week' && c.period !== 'month')) return null
-  if (typeof c.budgetUsd !== 'number' || typeof c.spentUsd !== 'number' || !Number.isFinite(c.budgetUsd) || !Number.isFinite(c.spentUsd)) return null
-  return { scope: c.scope, period: c.period, budgetUsd: c.budgetUsd, spentUsd: c.spentUsd, resetsAt: typeof c.resetsAt === 'string' ? c.resetsAt : '' }
+  if (typeof c.limitUsd !== 'number' || typeof c.spentUsd !== 'number' || !Number.isFinite(c.limitUsd) || !Number.isFinite(c.spentUsd)) return null
+  return { scope: c.scope, period: c.period, limitUsd: c.limitUsd, spentUsd: c.spentUsd, resetsAt: typeof c.resetsAt === 'string' ? c.resetsAt : '' }
 }
 
 /** Defensive read of the wire body: anything malformed is dropped, never thrown. */
 export function readInboxSnapshot(raw: unknown): InboxSnapshot {
-  const body = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const body = obj(raw) ?? {}
   const items = (Array.isArray(body.items) ? body.items : []).flatMap((value): InboxItem[] => {
-    if (!value || typeof value !== 'object') return []
-    const v = value as Record<string, unknown>
-    const str = (k: string): string | null => (typeof v[k] === 'string' && v[k] ? (v[k] as string) : null)
-    const id = str('id'), projectId = str('projectId'), title = str('title'), at = str('at'), subjectId = str('subjectId')
+    const v = obj(value)
+    if (!v) return []
+    const id = text(v.id), projectId = text(v.projectId), title = text(v.title), at = text(v.at), subjectId = text(v.subjectId)
     if (!id || !projectId || !title || !at || !subjectId) return []
     if (!KINDS.includes(String(v.kind)) || !ACTIONS.includes(String(v.action))) return []
-    const chain = v.kind === 'chain' ? readChain(v.chain) : null
-    const card = v.kind === 'mission' ? readCard(v.card) : null
-    // A chain or mission item is only actionable with its chain / card (and a mission to open).
-    if ((v.kind === 'chain' && !chain) || (v.kind === 'mission' && (!card || !str('conversationId')))) return []
+    const kind = v.kind as InboxKind
+    const action = v.action as InboxAction
+    const conversationId = text(v.conversationId)
+    const specId = int(v.specId, 1) ?? (action === 'open-spec' && /^\d+$/.test(subjectId) ? Number(subjectId) : null)
+    const chain = kind === 'chain' ? readChain(v.chain) : null
+    const card = kind === 'mission' ? readCard(v.card) : null
+    // Only actionable with what the action needs: a Spec to open, a chain (or a mission) to show, a mission card.
+    if (action === 'open-spec' && specId === null) return []
+    if (kind === 'chain' && !chain) return []
+    if (action === 'open-chain' && !conversationId && specId === null) return []
+    if (kind === 'mission' && (!card || !conversationId)) return []
     return [{
-      id, projectId, title, at, subjectId,
-      projectName: str('projectName') ?? projectId,
-      kind: v.kind as InboxKind,
-      detail: str('detail'),
-      version: str('version') ?? '',
-      action: v.action as InboxAction,
-      conversationId: str('conversationId'),
-      diagnosis: readFailureDiagnosis(v.diagnosis),
-      cap: readCap(v.cap),
-      attempt: readAttempt(v.attempt),
-      question: v.kind === 'question' ? readRunQuestion(v.question) : null,
+      id, projectId, title, at, subjectId, kind, action, conversationId, specId,
+      projectName: text(v.projectName) ?? projectId,
+      detail: text(v.detail),
+      version: text(v.version) ?? '',
+      stop: kind === 'stopped' ? readStop(v.stop) : null,
+      amendment: kind === 'amendment' ? readAmendment(v.amendment) : null,
+      delivery: kind === 'delivery' ? readDelivery(v.delivery) : null,
+      limit: kind === 'limit' ? readLimit(v.limit) : null,
       ...(chain ? { chain } : {}),
       ...(card ? { card } : {}),
     }]
   })
   const projects = (Array.isArray(body.projects) ? body.projects : []).flatMap((value) => {
-    const v = value as Record<string, unknown> | null
+    const v = obj(value)
     return v && typeof v.projectId === 'string' ? [{ projectId: v.projectId, projectName: typeof v.projectName === 'string' ? v.projectName : v.projectId, count: typeof v.count === 'number' ? v.count : 0 }] : []
   })
   return { items, projects, generatedAt: typeof body.generatedAt === 'string' ? body.generatedAt : new Date(0).toISOString() }
@@ -158,7 +189,7 @@ export function readInboxSnapshot(raw: unknown): InboxSnapshot {
  * `until`: snoozed until this epoch ms. `done`: dismissed. Both remember the
  * item's `version`: when the underlying state changes the item is new again.
  */
-export interface Dismissal {
+interface Dismissal {
   version: string
   until: number | null
   /** When the person dismissed it (epoch ms), for pruning. */
@@ -168,7 +199,7 @@ export type Dismissals = Record<string, Dismissal>
 
 export const DISMISSALS_KEY = 'specrails-desktop:inbox:dismissals'
 const PRUNE_AFTER_MS = 30 * 24 * 60 * 60 * 1000
-export const SNOOZE_HOUR_MS = 60 * 60 * 1000
+const SNOOZE_HOUR_MS = 60 * 60 * 1000
 export type SnoozeChoice = 'hour' | 'tomorrow'
 
 export function readDismissals(now: number = Date.now()): Dismissals {
@@ -248,40 +279,39 @@ export function groupByProject(items: readonly InboxItem[]): InboxGroup[] {
 // ── Where an item leads ──────────────────────────────────────────────────────
 
 /** i18n key (inbox namespace) of the primary action's label. */
-export function primaryLabelKey(item: Pick<InboxItem, 'kind' | 'action'> & { chain?: InboxChain | null }): string {
-  if (item.action === 'raise-cap') return 'actions.raiseCap'
-  if (item.action === 'resume-run') return 'actions.resume'
+export function primaryLabelKey(item: Pick<InboxItem, 'kind' | 'action'>): string {
+  if (item.action === 'raise-limit') return 'actions.raiseCap'
   if (item.action === 'retry-jira') return 'actions.retry'
-  if (item.action === 'resume-chain') return item.chain?.status === 'awaiting_approval' ? 'actions.continueChain' : 'actions.resumeChain'
   if (item.action === 'open-mission') return 'actions.openMission'
-  if (item.kind === 'question') return 'actions.answer'
-  if (item.kind === 'review') return 'actions.openReview'
-  return 'actions.open'
+  if (item.action === 'open-chain') return 'actions.openChain'
+  return 'actions.openSpec'
 }
 
-export interface InboxTarget {
+/** The Spec an item opens: its own, or the one its chain waits on. */
+export function inboxSpecId(item: Pick<InboxItem, 'specId' | 'chain'>): number | null {
+  return item.specId ?? item.chain?.current ?? null
+}
+
+interface InboxTarget {
   pathname: string
   search: string
   /** The place param this entry opens (for the router's place-push marker). */
-  place: 'review' | 'job'
+  place: typeof SPEC_PARAM
 }
 
 /**
- * The place an "open" action lands on, per UI mode (see `places.ts`): Mission
- * mode keeps the mission and layers `?review=` / `?job=` over it; Board mode
- * uses the routed `/review/:id` and `/jobs/:id`.
+ * The place a Spec item lands on, per UI mode (see `places.ts`): the Spec panel (`?spec=`). Mission mode keeps
+ * the mission that defines or builds the Spec under it; Board mode opens it over the board. Null when the item
+ * opens no Spec (a chain or a card shown in its mission, a limit, a Jira write).
  */
-export function inboxTarget(item: Pick<InboxItem, 'action' | 'subjectId' | 'conversationId'>, mode: 'kanban' | 'agent'): InboxTarget {
-  const review = item.action === 'open-review'
-  if (mode === 'kanban') {
-    return review
-      ? { pathname: `/review/${encodeURIComponent(item.subjectId)}`, search: '', place: 'review' }
-      : { pathname: `/jobs/${encodeURIComponent(item.subjectId)}`, search: '', place: 'job' }
-  }
+export function inboxTarget(item: Pick<InboxItem, 'action' | 'specId' | 'chain' | 'conversationId'>, mode: 'kanban' | 'agent'): InboxTarget | null {
+  const opensSpec = item.action === 'open-spec' || (item.action === 'open-chain' && !item.conversationId)
+  const specId = opensSpec ? inboxSpecId(item) : null
+  if (specId === null) return null
   const params = new URLSearchParams()
-  if (item.conversationId) params.set(MISSION_PARAM, item.conversationId)
-  params.set(review ? REVIEW_PARAM : JOB_PARAM, item.subjectId)
-  return { pathname: '/', search: `?${params.toString()}`, place: review ? 'review' : 'job' }
+  if (mode === 'agent' && item.conversationId) params.set(MISSION_PARAM, item.conversationId)
+  params.set(SPEC_PARAM, String(specId))
+  return { pathname: '/', search: `?${params.toString()}`, place: SPEC_PARAM }
 }
 
 // ── Item versions: what the person has seen, what was announced ─────────────
@@ -292,7 +322,7 @@ export function inboxItemKey(item: Pick<InboxItem, 'id' | 'version'>): string {
 }
 
 /** A version the person has seen (displayed in the open inbox, or opened). */
-export interface SeenMark {
+interface SeenMark {
   version: string
   /** When it was seen (epoch ms), for pruning. */
   at: number
@@ -371,7 +401,7 @@ export function unseenCount(items: readonly InboxItem[], marks: SeenMarks, muted
  * The item versions already announced (or present when the app started),
  * per viewer: key {@link inboxItemKey} → epoch ms. Pruned after 30 days.
  */
-export type AnnouncedLedger = Record<string, number>
+type AnnouncedLedger = Record<string, number>
 
 export const ANNOUNCED_KEY = 'specrails-desktop:inbox:announced'
 
@@ -417,13 +447,10 @@ export function planAnnouncements(
 }
 
 /** The notification category of an item (Settings ▸ Notifications). */
-export function attentionCategoryOf(item: Pick<InboxItem, 'kind' | 'diagnosis' | 'chain'>): 'question' | 'review' | 'failed' | 'budget' {
-  // A mission card waits on the person's decision, like a question; a chain checkpoint is a go-ahead to review.
-  if (item.kind === 'question' || item.kind === 'mission') return 'question'
-  if (item.kind === 'chain') return item.chain?.status === 'awaiting_approval' ? 'review' : item.diagnosis?.kind === 'provider_limit' ? 'budget' : 'failed'
-  if (item.kind === 'review') return 'review'
-  if (item.kind === 'budget') return 'budget'
-  // A run blocked by the provider's usage limit is a spending signal, like the live provider-limit alert.
-  if (item.kind === 'blocked' && item.diagnosis?.kind === 'provider_limit') return 'budget'
+export function attentionCategoryOf(item: Pick<InboxItem, 'kind'>): 'question' | 'review' | 'failed' | 'budget' {
+  // An amendment and a mission card wait on the person's answer, like a question; a delivery waits for their word.
+  if (item.kind === 'amendment' || item.kind === 'mission') return 'question'
+  if (item.kind === 'delivery') return 'review'
+  if (item.kind === 'limit') return 'budget'
   return 'failed'
 }

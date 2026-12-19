@@ -4,10 +4,6 @@ import { inboxTool } from './inbox'
 import { waitTool } from './wait'
 import { projectsTool } from './projects'
 import { specsTool } from './specs'
-import { blueprintTool } from './blueprint'
-import { railsTool } from './rails'
-import { runsTool } from './runs'
-import { deliveriesTool } from './deliveries'
 import { missionsTool } from './missions'
 import { insightsTool } from './insights'
 import { settingsTool } from './settings'
@@ -16,10 +12,11 @@ import { integrationsTool } from './integrations'
 import { systemTool } from './system'
 
 /**
- * The 15 v2 tools in catalog order. Frozen by WP0: each work package edits only
- * its own tool file; adding a 16th tool is a design change (budget test).
+ * The catalog, in the order a client lists it. Each tool owns its own file;
+ * adding one is a design change (the size test counts them). A mission agent
+ * also gets `specrails_mission`, registered apart for in-app sessions only.
  */
 export const V2_TOOLS: readonly V2ToolDef[] = [
-  overviewTool, inboxTool, waitTool, projectsTool, specsTool, blueprintTool, railsTool, runsTool,
-  deliveriesTool, missionsTool, insightsTool, settingsTool, providersTool, integrationsTool, systemTool,
+  overviewTool, inboxTool, waitTool, projectsTool, specsTool,
+  missionsTool, insightsTool, settingsTool, providersTool, integrationsTool, systemTool,
 ]

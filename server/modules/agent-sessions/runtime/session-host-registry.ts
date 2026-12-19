@@ -52,7 +52,7 @@ const FATAL_CODES: ReadonlySet<string> = new Set(['journal_locked', 'protocol_mi
 const PROBE_CODES: ReadonlySet<string | null> = new Set([null, 'journal_locked'])
 
 /** Least time between two on-demand probes of a degraded scope. */
-export const DEFAULT_RECOVERY_PROBE_MS = 15_000
+const DEFAULT_RECOVERY_PROBE_MS = 15_000
 
 export interface HostStatusView {
   scope: string
@@ -61,7 +61,7 @@ export interface HostStatusView {
   code: string | null
 }
 
-export interface SessionHostRegistryOptions {
+interface SessionHostRegistryOptions {
   launcher: HostProcessLauncher
   clock: Clock
   policy?: HostSupervisionPolicy

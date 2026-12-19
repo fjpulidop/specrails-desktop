@@ -4,7 +4,7 @@ import os from 'os'
 import path from 'path'
 import { execFileSync } from 'child_process'
 import { initDesktopDb, addProject, getProject, addProjectRepository, updateProjectRepository, removeProjectRepository, listProjectRepositories, removeProject } from './desktop-db'
-import { assertDistinctRepositories, getProjectRepositories, inspectRepositoryPath, resolveProjectRepository, resolveRepositoryProject, validateTicketRepositoryIds, validateWorkspaceSelection, type RepositoryProject } from './project-repositories'
+import { assertDistinctRepositories, getProjectRepositories, inspectRepositoryPath, resolveProjectRepository, resolveRepositoryProject, validateTicketRepositoryIds, type RepositoryProject } from './project-repositories'
 import type { DbInstance } from './db'
 
 let temp: string
@@ -175,11 +175,4 @@ describe('strict scope and path resolution', () => {
     expect(() => inspectRepositoryPath({ path: temp, integrationBranch: 'bad\nbranch' })).toThrow('integrationBranch')
     expect(() => assertDistinctRepositories([inspectRepositoryPath({ path: temp }), inspectRepositoryPath({ path: mkdir('nested') })])).toThrow('distinct')
   })
-})
-
-it('validates launch selections against registered workspace paths and selected memberships', () => {
-  const parent = mkdir('selection'); mkdir('selection/studio'); mkdir('selection/service')
-  const project = addProject(db, { id: 'selection', slug: 'selection', name: 'Selection', path: parent, workspacePaths: ['studio', 'service'] })
-  expect(validateWorkspaceSelection(project, { 'primary-selection': ['studio'] }, ['primary-selection'])).toEqual({ 'primary-selection': [fs.realpathSync(path.join(parent, 'studio'))] })
-  for (const selection of [{ 'primary-selection': [] }, { 'primary-selection': ['.'] }, { other: ['studio'] }, { 'primary-selection': ['studio', 'studio'] }]) expect(() => validateWorkspaceSelection(project, selection, ['primary-selection'])).toThrow()
 })

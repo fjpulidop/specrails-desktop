@@ -11,10 +11,7 @@ vi.mock('../../hooks/useDesktop', () => ({
     activeProjectId: 'proj-1',
     projects: [{ id: 'proj-1', slug: 'p', name: 'P', path: '/p', db_path: ':memory:', provider: 'claude', providers: ['claude', 'codex', 'lan-box'], added_at: '', last_seen_at: '' }],
     isLoading: false,
-    setupProjectIds: new Set(),
     setActiveProjectId: vi.fn(),
-    startSetupWizard: vi.fn(),
-    completeSetupWizard: vi.fn(),
     addProject: vi.fn(),
     removeProject: vi.fn(),
   }),
@@ -31,7 +28,6 @@ const stub = (testid: string) => ({ default: () => <div data-testid={testid}>{te
 vi.mock('../../features/analytics/components/SpendingHero', () => ({ SpendingHero: ({ data }: { data: unknown }) => <div data-testid="hero">{data ? 'hero-loaded' : 'hero-loading'}</div> }))
 vi.mock('../../features/analytics/components/ProviderBreakdownCard', () => ({ ProviderBreakdownCard: () => <div data-testid="provider-breakdown">pb</div> }))
 vi.mock('../../features/analytics/components/SpendingTimeline', () => ({ SpendingTimeline: () => <div data-testid="timeline">t</div> }))
-vi.mock('../../features/analytics/components/QuickVsExploreCard', () => ({ QuickVsExploreCard: () => <div data-testid="qvse">q</div> }))
 vi.mock('../../features/analytics/components/ModelBreakdown', () => ({ ModelBreakdown: () => <div data-testid="models">m</div> }))
 vi.mock('../../features/analytics/components/CostScatter', () => ({ CostScatter: () => <div data-testid="scatter">s</div> }))
 vi.mock('../../features/analytics/components/TopTicketsCrossSurface', () => ({ TopTicketsCrossSurface: () => <div data-testid="top">x</div> }))
@@ -42,7 +38,7 @@ void stub
 // Three engines did work in the period, so the engine select renders.
 const emptySpending = {
   summary: { totalCostUsd: 0, totalEstimatedCostUsd: 0, totalRuns: 0, failureRate: 0, prevTotalCostUsd: 0, deltaPct: null, avgCostPerRun: null },
-  bySurface: [], byCategory: [], byModel: [], byMode: [],
+  bySurface: [], byCategory: [], byModel: [],
   byProvider: ['claude', 'codex', 'lan-box'].map((provider) => ({ provider, count: 2, costUsd: 0, estimatedCostUsd: 0 })),
   dailyTimeline: [], scatter: [], topTickets: [],
   trackingStartedAt: null, rangeFrom: '', rangeTo: '',

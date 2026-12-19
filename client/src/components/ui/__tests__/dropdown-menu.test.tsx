@@ -7,7 +7,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../dropdown-menu'
-import { LAYERS, LAYER_CLASS } from '../../../lib/layers'
+import { LAYER_CLASS } from '../../../lib/layers'
 
 function Harness({ onDelete = vi.fn() }: { onDelete?: () => void }) {
   return (
@@ -29,9 +29,11 @@ describe('DropdownMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More' }))
     const menu = screen.getByRole('menu')
     expect(menu.className).toContain(LAYER_CLASS.popover)
-    expect(LAYERS.popover).toBeGreaterThan(LAYERS.floatingChat)
-    expect(LAYERS.popover).toBeGreaterThan(LAYERS.capture)
-    expect(LAYERS.popover).toBeLessThan(LAYERS.toast)
+    // The documented scale: popover (105) above the floating panel (60) and capture (80), below toasts (110).
+    const z = (cls: string) => Number(/\d+/.exec(cls)![0])
+    expect(z(LAYER_CLASS.popover)).toBeGreaterThan(z(LAYER_CLASS.floatingChat))
+    expect(z(LAYER_CLASS.popover)).toBeGreaterThan(z(LAYER_CLASS.capture))
+    expect(z(LAYER_CLASS.popover)).toBeLessThan(z(LAYER_CLASS.toast))
   })
 
   it('exposes the menu-button pattern and toggles on click', () => {

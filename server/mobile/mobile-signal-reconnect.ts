@@ -22,7 +22,7 @@ export interface SignalFetchResult {
   text: () => Promise<string>
 }
 
-export interface SignalReconnectDeps {
+interface SignalReconnectDeps {
   /** e.g. https://specrails.dev/companion-signal.php */
   signalBase: string
   doFetch: (url: string, init?: { method?: string; body?: string; signal?: AbortSignal }) => Promise<SignalFetchResult>

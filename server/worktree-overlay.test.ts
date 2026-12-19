@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { applyWorktreeOverlay, OVERLAY_MANIFEST, revalidateOverlayCleanupEvidence } from './worktree-overlay'
+import { applyWorktreeOverlay, OVERLAY_MANIFEST } from './worktree-overlay'
 
 let source: string
 let wt: string
@@ -50,10 +50,7 @@ describe('applyWorktreeOverlay — relocated workspace source', () => {
     expect(fs.readFileSync(path.join(wt, 'openspec/config.yaml'), 'utf8')).toBe('schema: spec-driven\n')
     expect(fs.existsSync(path.join(wt, 'openspec/changes'))).toBe(false)
     expect(result.createdPaths).toContain('openspec/config.yaml')
-    expect(result.cleanupEvidence.map(entry => entry.path)).toContain('openspec/config.yaml')
     expect(applyWorktreeOverlay(input).createdPaths).toContain('openspec/config.yaml')
-    write(wt, 'openspec/config.yaml', 'schema: custom\n')
-    expect(revalidateOverlayCleanupEvidence(input, result.cleanupEvidence).map(entry => entry.path)).not.toContain('openspec/config.yaml')
   })
 
   it('[spec:rail-parallel-isolation/worktrees-retain-a-local-openspec-configuration] preserves a checkout OpenSpec config and does not write through an OpenSpec directory symlink', () => {
@@ -78,8 +75,6 @@ describe('applyWorktreeOverlay — relocated workspace source', () => {
     const claude = apply()
     for (const rel of ['.codex/config.toml', '.codex/skills', 'AGENTS.md']) expect(claude.createdPaths).toContain(rel)
     expect(claude.createdPaths).toContain('.claude/commands')
-    write(wt, 'AGENTS.md', '# user edits')
-    expect(revalidateOverlayCleanupEvidence({ worktreePath: wt, sourceRoot: source, providerDir: '.claude', instructionsFilename: 'CLAUDE.md' }, codex.cleanupEvidence).map(entry => entry.path)).not.toContain('AGENTS.md')
   })
   it('refreshes only overlay-owned legacy instructions and preserves project text', () => {
     const old = 'User guidance before\n<!-- specrails-managed:start -->Use .codex/skills/sr-* for implement<!-- specrails-managed:end -->\nUser guidance after'
@@ -153,7 +148,6 @@ describe('applyWorktreeOverlay — relocated workspace source', () => {
     const rel = `.claude/rules/${name}`
 
     expect(res.createdPaths).toContain(rel)
-    expect(res.cleanupEvidence.some((entry) => entry.path === rel)).toBe(true)
     expect(fs.readFileSync(path.join(wt, rel), 'utf8')).toBe('literal filename')
   })
 
@@ -246,7 +240,7 @@ describe('applyWorktreeOverlay — legacy repo source (untracked on-disk entries
 
   it('a source with no providerDir / no root files at all is a silent no-op', () => {
     const res = apply()
-    expect(res).toEqual({ createdPaths: [], cleanupEvidence: [], warnings: [] })
+    expect(res).toEqual({ createdPaths: [], warnings: [] })
   })
 })
 
@@ -285,23 +279,7 @@ describe('applyWorktreeOverlay — idempotency + resume', () => {
 
     expect(resumed.createdPaths).toContain('.mcp.json')
     expect(resumed.createdPaths).not.toContain('user-cache/valuable.bin')
-    expect(resumed.cleanupEvidence.some((entry) => entry.path === 'user-cache/valuable.bin')).toBe(false)
     expect(fs.readFileSync(path.join(wt, 'user-cache/valuable.bin'), 'utf8')).toBe('keep me')
-  })
-
-  it('revokes cleanup authority when the writable manifest changes after allocation', () => {
-    seedWorkspaceSource()
-    const allocated = apply()
-    fs.writeFileSync(path.join(wt, OVERLAY_MANIFEST), JSON.stringify({ paths: ['valuable.txt'] }))
-
-    const settled = revalidateOverlayCleanupEvidence({
-      worktreePath: wt,
-      sourceRoot: source,
-      providerDir: '.claude',
-      instructionsFilename: 'CLAUDE.md',
-    }, allocated.cleanupEvidence)
-
-    expect(settled.some((entry) => entry.path === OVERLAY_MANIFEST)).toBe(false)
   })
 
   it('stops claiming a copied overlay file once the worktree copy is modified', () => {
@@ -372,8 +350,6 @@ describe('applyWorktreeOverlay — fallback source roots (relocated: workspace +
     expect(res.createdPaths).not.toContain('.claude/commands')
     expect(res.createdPaths).toContain('.claude/commands/specrails')
     expect(res.createdPaths).toContain('.claude/commands/opsx')
-    // Cleanup evidence covers the repo-sourced link too.
-    expect(res.cleanupEvidence.some((e) => e.path === '.claude/commands/opsx' && e.kind === 'symlink')).toBe(true)
   })
 
   it('earlier roots win when both provide the same file', () => {
@@ -565,22 +541,6 @@ describe('applyWorktreeOverlay — fallback source roots (relocated: workspace +
     expect(fs.lstatSync(path.join(wt, '.claude', 'commands')).isSymbolicLink()).toBe(true)
   })
 
-  it('revalidation keeps authority over repo-sourced links after settle', () => {
-    seedOpsxShape()
-    const allocated = applyWithRepoFallback()
-
-    const settled = revalidateOverlayCleanupEvidence({
-      worktreePath: wt,
-      sourceRoot: source,
-      fallbackSourceRoots: [repoRoot],
-      providerDir: '.claude',
-      instructionsFilename: 'CLAUDE.md',
-    }, allocated.cleanupEvidence)
-
-    expect(settled.some((e) => e.path === '.claude/commands/opsx')).toBe(true)
-    expect(settled.some((e) => e.path === '.claude/commands/specrails')).toBe(true)
-  })
-
   it('a second pass with the fallback is idempotent', () => {
     seedOpsxShape()
     const first = applyWithRepoFallback()
@@ -600,7 +560,6 @@ describe('applyWorktreeOverlay — degradation (never throws)', () => {
       instructionsFilename: 'CLAUDE.md',
     })
     expect(res.createdPaths).toEqual([])
-    expect(res.cleanupEvidence).toEqual([])
     expect(res.warnings.some((w) => w.includes('worktree dir missing'))).toBe(true)
   })
 
@@ -621,7 +580,7 @@ describe('applyWorktreeOverlay — degradation (never throws)', () => {
       providerDir: '.claude',
       instructionsFilename: 'CLAUDE.md',
     })
-    expect(res).toEqual({ createdPaths: [], cleanupEvidence: [], warnings: [] })
+    expect(res).toEqual({ createdPaths: [], warnings: [] })
   })
 })
 
@@ -641,12 +600,8 @@ describe('applyWorktreeOverlay — managed Claude local settings (agent policy h
     // The source file is untouched (never written through a link).
     expect(JSON.parse(fs.readFileSync(path.join(source, '.claude/settings.local.json'), 'utf8')).hooks).toBeUndefined()
     expect(result.createdPaths).toContain('.claude/settings.local.json')
-    expect(result.cleanupEvidence.map((entry) => entry.path)).toContain('.claude/settings.local.json')
     // Resume: idempotent, still owned.
     expect(applyWorktreeOverlay(input()).createdPaths).toContain('.claude/settings.local.json')
-    // An agent edit revokes the cleanup authority.
-    fs.writeFileSync(local(), JSON.stringify({ hooks: {} }))
-    expect(revalidateOverlayCleanupEvidence(input(), result.cleanupEvidence).map((entry) => entry.path)).not.toContain('.claude/settings.local.json')
   })
 
   it('creates the file when no source has one, and replaces an older pass link', () => {

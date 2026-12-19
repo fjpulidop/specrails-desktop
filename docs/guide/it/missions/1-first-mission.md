@@ -1,44 +1,34 @@
 # La tua prima missione
 
-Una missione è una conversazione con un agente sul tuo progetto. Di’ cosa vuoi ottenere; l’agente guarda il progetto, concorda con te cosa costruire e lo fa costruire.
+Una missione è una conversazione con un agente sul tuo progetto. Dici cosa vuoi; l’agente legge il progetto, lo definisce con te come Spec e lo costruisce.
 
-## Dai all’agente un brief utile
+## Avviarne una
 
-Scegli prima il progetto, poi descrivi il risultato. Per esempio: “Aggiungi il recupero della password. Controlla l’API e il frontend, e concorda con me cosa significa finito prima di costruire qualsiasi cosa.” Indica i limiti, il comportamento esistente e come giudicherai il risultato.
+Scegli **Nuova missione**, oppure **Nuova spec** sul Board: entrambe aprono una conversazione nel progetto. Prima di inviare, controlla:
 
-L’agente chiede prima degli utenti, dei limiti e di come saprai che ha funzionato. Poi ti mostra una scheda [Intent](6-intent-mode.md) da concordare. Il chip **Parti da un problema** nella home della missione avvia quell’intervista.
+- **Il progetto** su cui lavora l’agente.
+- **L’agente**: Claude, Codex, Gemini, Kimi o un [motore locale](../integrations/1-ai-providers.md), con il suo modello e il suo effort. Ogni missione mantiene i propri; puoi cambiarli in qualsiasi momento, e `/model` e `/effort` lo fanno dalla casella del messaggio.
 
-Nel campo del messaggio:
+## Dare all’agente indicazioni utili
 
-- **@** richiama un progetto, una spec o una missione. Se il tuo progetto ha più repository, controlla il nome del repository quando i file hanno lo stesso nome.
-- **#** richiama un job, un’esecuzione o un ID, e anche le spec.
-- **/** mostra le azioni per il punto in cui ti trovi.
+Descrivi il risultato, non la soluzione. Per esempio: “Gli utenti che dimenticano la password non riescono a rientrare. Concorda con me cosa conta come fatto prima di costruire qualsiasi cosa.” Indica i limiti, il comportamento esistente e come giudicherai il risultato.
+
+Nella casella del messaggio:
+
+- **@** fa riferimento a un file o a una Spec; `@spec:` e `@file:` restringono l’elenco. Se il progetto ha più repository, controlla il nome del repository quando dei file hanno lo stesso nome.
+- **/** mostra i comandi: `/model`, `/effort`, `/plan`, `/compact` (o `/fresh`), `/interrupt`, `/steer`, `/queue`, `/cost` e `/help`.
 - **+** allega file o una cattura del browser. Non allegare mai password o chiavi.
 
-## Scegliere cosa può fare l’agente {#permission-levels}
+## Dalla conversazione alla Spec
 
-Il campo del messaggio mostra il livello di permesso della missione. **Le nuove missioni partono da Autonomo**, il livello più alto, finché non ne scegli un altro.
+Mentre definite cosa costruire, l’agente si limita a leggere: può guardare il tuo codice ma non modificarlo. Quando ne sa abbastanza, scrive una scheda **Intent**. La correggi, accetti i suoi criteri e la salvi come Spec. Vedi [dall’Intent alla Spec](2-from-intent-to-spec.md).
 
-| Livello | Cosa può fare l’agente da solo |
-| --- | --- |
-| **Osserva** | Solo leggere. Nulla cambia |
-| **Modifica** | Anche creare e modificare cose che puoi annullare, come le spec |
-| **Opera** | Anche lanciare lavoro di IA, che costa |
-| **Autonomo** | Anche eliminare cose e fermare processi, che non puoi annullare |
+Una volta salvata, la Spec viene costruita in questa stessa conversazione, con te (**Costruiscila dal vivo**), oppure dall’agente da solo (**Lancia su un rail…**). Vedi [dal vivo o da sola](../building/1-live-or-alone.md).
 
-Clicca sul livello, oppure premi **Shift+Tab** nel campo del messaggio, per passare al successivo. Salire ad Autonomo ti chiede di confermare con **Passa ad Autonomo**; premi di nuovo **Shift+Tab** per tornare invece a **Osserva**. Puoi cambiarlo in qualsiasi momento, e il livello che scegli diventa il livello iniziale delle tue prossime missioni.
+## Mentre l’agente lavora
 
-Se l’agente ha bisogno di più di quanto il livello consente, ti chiede di alzarlo. Qualunque sia il livello, l’agente scrive codice solo in una [sessione Intent](6-intent-mode.md) o su un rail, mai direttamente nella cartella del tuo progetto.
+Inviare un messaggio mentre l’agente lavora lo mette in coda per il turno successivo. Per correggere l’agente subito, usa **Indirizza** sul messaggio in attesa. **Esc** interrompe il turno. Vedi [coda e indirizzamento](3-steering-and-receipts.md).
 
-## Dalla conversazione al lavoro
+**Piano** mostra l’elenco delle attività dell’agente man mano che avanza, e ogni chiamata a uno strumento compare come una riga che puoi aprire.
 
-Una volta concordato l’intent, scegli come proseguire:
-
-- **Esplora** lo costruisce con l’agente in una sessione Intent isolata.
-- **Delega** fa scrivere la spec all’agente perché tu la riveda, e un rail la costruisce. L’agente ti consegna una scheda di lancio con rail, motore, modello e loop già compilati; regolala e premi **Play**.
-
-Segui i passaggi sopra il campo del messaggio. Quando il lavoro è pronto, compare una scheda di consegna. Che l’agente dica “fatto” non è la fine: guarda cosa è stato controllato e decidi.
-
-Mentre l’agente lavora, un messaggio inviato viene messo in coda per il turno successivo. Per correggere l’agente subito, usa **Indirizza** sul messaggio in attesa. **Ferma** termina il turno.
-
-Poi: [dirigere un agente in esecuzione](2-steering-and-receipts.md), poi [rivedere la consegna](3-review-and-delivery.md).
+Poi: [dall’Intent alla Spec](2-from-intent-to-spec.md).

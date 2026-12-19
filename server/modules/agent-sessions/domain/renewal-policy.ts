@@ -12,7 +12,7 @@
  */
 import type { SessionRenewalSettings } from '../../../shared/session-renewal-settings'
 
-export interface RenewalContext {
+interface RenewalContext {
   /** Tokens in the context at the last request; null when unknown. */
   usedTokens: number | null
   /** The model's context window; null when unknown. */
@@ -36,7 +36,7 @@ export interface RenewalLiveWork {
 /** What a pending renewal waits for, in the order they usually clear. */
 export type RenewalWait = 'turn' | 'background-turn' | 'queued-input' | 'sub-agents'
 
-export type RenewalTrigger =
+type RenewalTrigger =
   /** A plan step moved to completed. */
   | 'step-boundary'
   /** Live work settled (a turn, the session going idle, a delegated step): re-check a pending renewal. */

@@ -3,24 +3,7 @@ import { execFileSync } from 'child_process'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
-import {
-  worktreeBranch,
-  worktreePath,
-  createWorktree,
-  removeWorktree,
-  listWorktrees,
-  listLocalBranches,
-  commitWorktree,
-  commitWorktreeAndVerify,
-  defaultGitRunner,
-  ensurePrNeverStageExcludes,
-  isGitRepo,
-  repoIsolationStatus,
-  PR_NEVER_STAGE_PATHS,
-  PR_NEVER_STAGE_PATHSPEC_ROOTS,
-  type GitRunner,
-  type GitResult,
-} from './worktree-manager'
+import { worktreeBranch, worktreePath, createWorktree, removeWorktree, listWorktrees, listLocalBranches, commitWorktreeAndVerify, defaultGitRunner, ensurePrNeverStageExcludes, PR_NEVER_STAGE_PATHS, PR_NEVER_STAGE_PATHSPEC_ROOTS, type GitRunner, type GitResult } from './worktree-manager'
 
 function fakeGit(opts: { worktrees?: string[]; branchExists?: boolean; addFails?: boolean; removeFails?: boolean; insideWorktree?: boolean; hasCommits?: boolean; mountedBranch?: string; headFails?: boolean; ancestor?: boolean; dirtyStatus?: string } = {}) {
   const calls: string[][] = []
@@ -202,7 +185,7 @@ describe('listLocalBranches', () => {
   })
 })
 
-describe('commitWorktree', () => {
+describe('commitWorktreeAndVerify', () => {
   // The add is PLAIN (no exclude pathspecs): `git add` exits 1 when any
   // pathspec item — exclude items included — names a git-ignored path, and the
   // never-stage roots ARE git-ignored via our own info/exclude block. The
@@ -210,30 +193,9 @@ describe('commitWorktree', () => {
   const plainAddArgs = ['add', '-A', '--', '.']
   const basePathspecs = ['--', '.', ...PR_NEVER_STAGE_PATHSPEC_ROOTS.map((p) => `:(exclude)${p}`)]
 
-  it('stages plainly + commits the worktree excluding private agent artifacts at commit time', async () => {
-    const { git, calls } = fakeGit()
-    await commitWorktree(git, '/wt/ticket-1', 'wip')
-    expect(calls).toContainEqual(plainAddArgs)
-    expect(calls).toContainEqual(['commit', '--no-verify', '--only', '-m', 'wip', ...basePathspecs])
-  })
-  it('never throws even if git fails', async () => {
-    const git: GitRunner = { run: async () => { throw new Error('git gone') } }
-    await expect(commitWorktree(git, '/wt/1', 'x')).resolves.toBeUndefined()
-  })
-  it('excludes overlay-owned paths from the commit via literal pathspecs, never from the add', async () => {
-    const { git, calls } = fakeGit()
-    await commitWorktree(git, '/wt/ticket-1', 'wip', ['.claude/commands/specrails', '.sr-rail-overlay.json'])
-    expect(calls).toContainEqual(plainAddArgs)
-    expect(calls).toContainEqual([
-      'commit', '--no-verify', '--only', '-m', 'wip',
-      ...basePathspecs,
-      ':(top,exclude,literal).claude/commands/specrails',
-      ':(top,exclude,literal).sr-rail-overlay.json',
-    ])
-  })
   it('excludes each agent-memory root from PR commits without descending into the overlay symlink', async () => {
     const { git, calls } = fakeGit()
-    await commitWorktree(git, '/wt/ticket-1', 'wip', [])
+    await commitWorktreeAndVerify(git, '/wt/ticket-1', 'wip', [])
     const commitCall = calls.find((c) => c[0] === 'commit')!
     // Symlink-root pathspecs only — a dir-level exclude already covers all
     // contents, and any subpath (`/**`, `/explanations`) would descend INTO the
@@ -251,6 +213,26 @@ describe('commitWorktree', () => {
     // path in any add pathspec aborts with "The following paths are ignored".
     expect(calls.find((c) => c[0] === 'add')).toEqual(plainAddArgs)
   })
+
+  it('excludes overlay-owned paths from the commit via literal pathspecs, never from the add', async () => {
+    const { git, calls } = fakeGit()
+    await commitWorktreeAndVerify(git, '/wt/ticket-1', 'wip', ['.claude/commands/specrails', '.sr-rail-overlay.json'])
+    expect(calls).toContainEqual(plainAddArgs)
+    expect(calls).toContainEqual([
+      'commit', '--no-verify', '--only', '-m', 'wip',
+      ...basePathspecs,
+      ':(top,exclude,literal).claude/commands/specrails',
+      ':(top,exclude,literal).sr-rail-overlay.json',
+    ])
+  })
+
+  it('stages plainly + commits the worktree excluding private agent artifacts at commit time', async () => {
+    const { git, calls } = fakeGit()
+    await commitWorktreeAndVerify(git, '/wt/ticket-1', 'wip')
+    expect(calls).toContainEqual(plainAddArgs)
+    expect(calls).toContainEqual(['commit', '--no-verify', '--only', '-m', 'wip', ...basePathspecs])
+  })
+
   it('reports a dirty deliverable worktree after the commit attempt', async () => {
     const { git } = fakeGit({ dirtyStatus: ' M src/app.ts\n?? src/new.ts\n' })
     const result = await commitWorktreeAndVerify(git, '/wt/ticket-1', 'wip', [])
@@ -274,7 +256,7 @@ describe('commitWorktree', () => {
   })
   it('treats glob metacharacters in an overlay filename literally', async () => {
     const { git, calls } = fakeGit()
-    await commitWorktree(git, '/wt/ticket-1', 'wip', ['.claude/rules/user[1]*.md'])
+    await commitWorktreeAndVerify(git, '/wt/ticket-1', 'wip', ['.claude/rules/user[1]*.md'])
     expect(calls.find((call) => call[0] === 'commit')).toContain(
       ':(top,exclude,literal).claude/rules/user[1]*.md',
     )
@@ -673,32 +655,6 @@ describe('ensurePrNeverStageExcludes', () => {
     expect(text).toContain('.codex/agent-memory/**')
     expect(text).toContain('.gemini/agent-memory/**')
     expect(text).toContain('.kimi-code/agent-memory/**')
-  })
-})
-
-describe('isGitRepo', () => {
-  it('true inside a git work tree', async () => {
-    const { git } = fakeGit({ insideWorktree: true })
-    expect(await isGitRepo(git, '/repo')).toBe(true)
-  })
-  it('false when not a git repo', async () => {
-    const { git } = fakeGit({ insideWorktree: false })
-    expect(await isGitRepo(git, '/tmp/plain')).toBe(false)
-  })
-})
-
-describe('repoIsolationStatus', () => {
-  it('ok for a git repo with commits', async () => {
-    const { git } = fakeGit({ insideWorktree: true, hasCommits: true })
-    expect(await repoIsolationStatus(git, '/repo')).toBe('ok')
-  })
-  it('no-git when not a git repo', async () => {
-    const { git } = fakeGit({ insideWorktree: false })
-    expect(await repoIsolationStatus(git, '/tmp/plain')).toBe('no-git')
-  })
-  it('no-commits when HEAD is unborn (git init, no commit)', async () => {
-    const { git } = fakeGit({ insideWorktree: true, hasCommits: false })
-    expect(await repoIsolationStatus(git, '/repo')).toBe('no-commits')
   })
 })
 

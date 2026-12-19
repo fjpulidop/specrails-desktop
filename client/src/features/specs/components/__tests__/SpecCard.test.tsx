@@ -87,14 +87,8 @@ describe('SpecCard', () => {
     expect(screen.getByText('low')).toBeInTheDocument()
   })
 
-  it('renders a Review badge when needs_review is set', () => {
+  it('shows no Review badge, even on a spec that still carries the old needs_review flag', () => {
     render(<SpecCard ticket={makeTicket({ status: 'done', needs_review: true })} onClick={onClickMock} />)
-    expect(screen.getByTestId('needs-review-badge-42')).toBeInTheDocument()
-    expect(screen.getByText('Review')).toBeInTheDocument()
-  })
-
-  it('does not render a Review badge when needs_review is unset', () => {
-    render(<SpecCard ticket={makeTicket({ status: 'done' })} onClick={onClickMock} />)
     expect(screen.queryByTestId('needs-review-badge-42')).not.toBeInTheDocument()
   })
 
@@ -134,18 +128,7 @@ describe('SpecCard', () => {
     expect(card).toHaveAttribute('tabIndex', '0')
   })
 
-  it('shows a static Contract ring + badge while Contract Layer is being refined', () => {
-    render(<SpecCard ticket={makeTicket()} onClick={onClickMock} contractRefining />)
-    expect(screen.getByText('Contract')).toBeInTheDocument()
-    const card = screen.getByText('Build the feature').closest('[role="button"]')!
-    expect(card).toHaveAttribute('data-contract-refining', 'true')
-    expect(card).toHaveClass('ring-1')
-    expect(card.className).not.toMatch(/animate-pulse/)
-    expect(screen.queryByText('medium')).not.toBeInTheDocument()
-  })
-
   describe('draft variant', () => {
-
     it('marks the card with data-draft attribute', () => {
       render(
         <SpecCard
@@ -185,7 +168,6 @@ describe('SpecCard', () => {
   })
 
   describe('on_review variant', () => {
-
     it('disables drag (frozen awaiting the PR decision) and drops the grab cursor', () => {
       render(
         <SpecCard
@@ -196,19 +178,6 @@ describe('SpecCard', () => {
       expect(lastSortableOpts?.disabled).toBe(true)
       const card = screen.getByText('Build the feature').closest('[role="button"]')!
       expect(card.className).not.toContain('cursor-grab')
-    })
-
-    it('allows drag for an on_review spec with an open PR continuation', () => {
-      render(
-        <SpecCard
-          ticket={makeTicket({ status: 'on_review' })}
-          onClick={onClickMock}
-          allowOnReviewDrag
-        />,
-      )
-      expect(lastSortableOpts?.disabled).toBe(false)
-      const card = screen.getByText('Build the feature').closest('[role="button"]')!
-      expect(card).toHaveClass('cursor-grab')
     })
 
     it('keeps drag enabled for a plain todo spec (regression pin)', () => {
@@ -348,50 +317,6 @@ describe('SpecCard', () => {
   })
 })
 
-describe('SpecCard spec addenda badge', () => {
-  const addendum = (status: 'open' | 'applied') => ({
-    id: `a-${status}`, version: 1 as const, kind: 'change-request' as const, title: 'T', body: 'b', status, hash: 'h',
-    created_at: 'x', updated_at: 'x', created_by: 'user', origin_conversation_id: null, run_id: null, applied_at: null,
-  })
-  it('shows the OPEN addenda count and nothing when every addendum is applied', () => {
-    const { rerender } = render(<SpecCard ticket={makeTicket({ addenda: [addendum('open'), addendum('applied')] })} onClick={vi.fn()} />)
-    const badge = screen.getByTestId('addenda-badge-42')
-    expect(badge).toHaveTextContent('1')
-    expect(badge).toHaveAttribute('title', '1 open addendum — rides into the next launch')
-    rerender(<SpecCard ticket={makeTicket({ addenda: [addendum('applied')] })} onClick={vi.fn()} />)
-    expect(screen.queryByTestId('addenda-badge-42')).toBeNull()
-  })
-
-  describe('In Intent label (flow-mode)', () => {
-    const onClickMock = vi.fn()
-    it('labels an active or paused Intent spec, links to its mission and keeps it off the rails', () => {
-      const onOpenFlow = vi.fn()
-      const { rerender } = render(<SpecCard ticket={makeTicket({ status: 'in_progress', source: 'flow', metadata: { flow: { state: 'active', conversationId: 'c1', flowId: 'f1' } } })} onClick={onClickMock} onOpenFlow={onOpenFlow} />)
-      const badge = screen.getByTestId('flow-badge-42')
-      expect(badge).toHaveTextContent('In Intent')
-      expect(badge).toHaveAttribute('data-flow-label', 'active')
-      expect(lastSortableOpts?.disabled).toBe(true)
-      fireEvent.click(badge)
-      expect(onOpenFlow).toHaveBeenCalledWith('c1')
-      expect(onClickMock).not.toHaveBeenCalled()
-      rerender(<SpecCard ticket={makeTicket({ status: 'in_progress', source: 'flow', metadata: { flow: { state: 'paused', conversationId: 'c1' } } })} onClick={onClickMock} onOpenFlow={onOpenFlow} />)
-      expect(screen.getByTestId('flow-badge-42')).toHaveTextContent('Intent paused')
-    })
-
-    it('hides the label once delivered or closed, without metadata, or on a rail (handed off)', () => {
-      const { rerender } = render(<SpecCard ticket={makeTicket({ metadata: { flow: { state: 'delivered', conversationId: 'c1' } } })} onClick={onClickMock} />)
-      expect(screen.queryByTestId('flow-badge-42')).toBeNull()
-      // A needs-review Intent closed with its branch kept releases the spec too.
-      rerender(<SpecCard ticket={makeTicket({ metadata: { flow: { state: 'closed', conversationId: 'c1' } } })} onClick={onClickMock} />)
-      expect(screen.queryByTestId('flow-badge-42')).toBeNull()
-      rerender(<SpecCard ticket={makeTicket()} onClick={onClickMock} />)
-      expect(screen.queryByTestId('flow-badge-42')).toBeNull()
-      rerender(<SpecCard ticket={makeTicket({ metadata: { flow: { state: 'paused', conversationId: 'c1' } } })} onClick={onClickMock} onRail />)
-      expect(screen.queryByTestId('flow-badge-42')).toBeNull()
-    })
-  })
-})
-
 describe('SpecCard selection (CD4)', () => {
   const sel = (selected: boolean, active = false) => ({ selected, active, onSelect: vi.fn() })
 
@@ -442,24 +367,5 @@ describe('SpecCard selection (CD4)', () => {
     fireEvent.keyDown(screen.getByRole('checkbox'), { key: ' ' })
     expect(selection.onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 42 }), 'toggle')
     expect(onClick).not.toHaveBeenCalled()
-  })
-})
-
-
-describe('SpecCard intent open-questions badge (intent-mode)', () => {
-  const intent = (answers: Array<string | undefined>) => ({
-    problem: 'P', outcome: 'O', successSignals: [], affects: [], constraints: [],
-    openQuestions: answers.map((answer, i) => (answer ? { question: `Q${i}`, answer } : { question: `Q${i}` })),
-  })
-  it('counts the unanswered questions and hides the badge once all are answered', () => {
-    const { rerender } = render(<SpecCard ticket={makeTicket({ intent: intent([undefined, 'yes', undefined]) })} onClick={vi.fn()} />)
-    const badge = screen.getByTestId('intent-open-badge-42')
-    expect(badge).toHaveTextContent('2')
-    expect(badge).toHaveAttribute('title', '2 open questions in the intent')
-    expect(badge.className).toContain('text-accent-intent')
-    rerender(<SpecCard ticket={makeTicket({ intent: intent(['yes']) })} onClick={vi.fn()} />)
-    expect(screen.queryByTestId('intent-open-badge-42')).toBeNull()
-    rerender(<SpecCard ticket={makeTicket({})} onClick={vi.fn()} />)
-    expect(screen.queryByTestId('intent-open-badge-42')).toBeNull()
   })
 })

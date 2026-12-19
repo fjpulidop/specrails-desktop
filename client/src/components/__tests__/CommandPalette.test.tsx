@@ -42,37 +42,7 @@ vi.mock('sonner', () => ({
 }))
 
 function mockFetchResponses() {
-  global.fetch = vi.fn().mockImplementation((url: string) => {
-    if (typeof url === 'string' && url.includes('/config')) {
-      return Promise.resolve({
-        ok: true,
-        json: async () => ({
-          commands: [
-            { id: 'c1', name: 'Implement', slug: 'implement', description: 'Build features' },
-            { id: 'c2', name: 'Health Check', slug: 'health-check', description: 'Check health' },
-          ],
-        }),
-      })
-    }
-    if (typeof url === 'string' && url.includes('/jobs')) {
-      return Promise.resolve({
-        ok: true,
-        json: async () => ({
-          jobs: [
-            { id: 'j1', command: '/specrails:implement', status: 'completed', started_at: '2026-03-20T10:00:00Z' },
-            { id: 'j2', command: '/specrails:health-check', status: 'failed', started_at: '2026-03-20T11:00:00Z' },
-          ],
-        }),
-      })
-    }
-    if (typeof url === 'string' && url.includes('/spawn')) {
-      return Promise.resolve({
-        ok: true,
-        json: async () => ({ jobId: 'new-job-1' }),
-      })
-    }
-    return Promise.resolve({ ok: false, json: async () => ({}) })
-  })
+  global.fetch = vi.fn().mockImplementation(() => Promise.resolve({ ok: false, json: async () => ({}) }))
 }
 
 describe('CommandPalette', () => {
@@ -153,30 +123,6 @@ describe('CommandPalette', () => {
     expect(groups.at(-1)).toBe('Projects')
   })
 
-  it('shows commands after data loads', async () => {
-    const user = userEvent.setup()
-    render(<CommandPalette />)
-
-    await user.keyboard('{Meta>}k{/Meta}')
-
-    await waitFor(() => {
-      expect(screen.getByText('Implement')).toBeInTheDocument()
-      expect(screen.getByText('Health Check')).toBeInTheDocument()
-    })
-  })
-
-  it('shows recent jobs after data loads', async () => {
-    const user = userEvent.setup()
-    render(<CommandPalette />)
-
-    await user.keyboard('{Meta>}k{/Meta}')
-
-    await waitFor(() => {
-      expect(screen.getByText('/specrails:implement')).toBeInTheDocument()
-      expect(screen.getByText('/specrails:health-check')).toBeInTheDocument()
-    })
-  })
-
   it('shows navigation items', async () => {
     const user = userEvent.setup()
     render(<CommandPalette />)
@@ -186,7 +132,6 @@ describe('CommandPalette', () => {
     await waitFor(() => {
       expect(screen.getByText('Dashboard')).toBeInTheDocument()
       expect(screen.getByText('Project analytics')).toBeInTheDocument()
-      expect(screen.getByText('Activity feed')).toBeInTheDocument()
       expect(screen.getByText('Settings', { selector: '[cmdk-item] *' })).toBeInTheDocument()
       expect(screen.getByText('Docs')).toBeInTheDocument()
     })
@@ -264,49 +209,12 @@ describe('CommandPalette', () => {
 
     await user.keyboard('{Meta>}k{/Meta}')
     await waitFor(() => {
-      expect(screen.getByText('Activity feed')).toBeInTheDocument()
+      expect(screen.getByText('Project analytics')).toBeInTheDocument()
     })
 
-    await user.click(screen.getByText('Activity feed'))
+    await user.click(screen.getByText('Project analytics'))
 
-    expect(mockNavigate).toHaveBeenCalledWith('/activity')
-  })
-
-  it('navigates to job detail on job select', async () => {
-    const user = userEvent.setup()
-    render(<CommandPalette />)
-
-    await user.keyboard('{Meta>}k{/Meta}')
-    await waitFor(() => {
-      expect(screen.getByText('/specrails:implement')).toBeInTheDocument()
-    })
-
-    await user.click(screen.getByText('/specrails:implement'))
-
-    expect(mockNavigate).toHaveBeenCalledWith('/jobs/j1')
-  })
-
-  it('spawns command and navigates to job on command select', async () => {
-    const user = userEvent.setup()
-    render(<CommandPalette />)
-
-    await user.keyboard('{Meta>}k{/Meta}')
-    await waitFor(() => {
-      expect(screen.getByText('Health Check')).toBeInTheDocument()
-    })
-
-    await user.click(screen.getByText('Health Check'))
-
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith(
-        '/api/projects/p1/spawn',
-        expect.objectContaining({
-          method: 'POST',
-          body: JSON.stringify({ command: '/specrails:health-check' }),
-        })
-      )
-      expect(mockNavigate).toHaveBeenCalledWith('/jobs/new-job-1')
-    })
+    expect(mockNavigate).toHaveBeenCalledWith('/analytics')
   })
 
   // ─── Super mode callbacks ────────────────────────────────────────────────────
@@ -369,46 +277,6 @@ describe('CommandPalette', () => {
     await user.click(screen.getByText('Replay tour'))
     expect(onReplay).toHaveBeenCalledTimes(1)
     window.removeEventListener('specrails:replay-tour', onReplay)
-  })
-
-  // ─── Error handling ───────────────────────────────────────────────────────
-
-  it('shows error toast when command spawn fails', async () => {
-    const { toast } = await import('sonner')
-    global.fetch = vi.fn().mockImplementation((url: string) => {
-      if (typeof url === 'string' && url.includes('/config')) {
-        return Promise.resolve({
-          ok: true,
-          json: async () => ({
-            commands: [{ id: 'c1', name: 'Implement', slug: 'implement', description: 'Build' }],
-          }),
-        })
-      }
-      if (typeof url === 'string' && url.includes('/jobs')) {
-        return Promise.resolve({ ok: true, json: async () => ({ jobs: [] }) })
-      }
-      if (typeof url === 'string' && url.includes('/spawn')) {
-        return Promise.resolve({
-          ok: false,
-          json: async () => ({ error: 'Budget exceeded' }),
-        })
-      }
-      return Promise.resolve({ ok: false, json: async () => ({}) })
-    })
-
-    const user = userEvent.setup()
-    render(<CommandPalette />)
-
-    await user.keyboard('{Meta>}k{/Meta}')
-    await waitFor(() => {
-      expect(screen.getByText('Implement')).toBeInTheDocument()
-    })
-
-    await user.click(screen.getByText('Implement'))
-
-    await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith(expect.any(String), { description: 'Budget exceeded' })
-    })
   })
 
   it('handles fetch errors gracefully when palette opens', async () => {

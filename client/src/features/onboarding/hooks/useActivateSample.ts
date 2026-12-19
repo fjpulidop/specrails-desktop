@@ -9,7 +9,7 @@ import { clearGuideState } from '../lib/sample-guide-state'
 
 /**
  * After the sample exists: make it the active project and land on the Board,
- * where the specs, the rails and the Review packet are all visible. A re-used
+ * where the specs and the rails (and a delivered Spec's pull request) are visible. A re-used
  * sample (already created) is simply opened again.
  */
 export function useActivateSample(): (outcome: CreateSampleOutcome) => Promise<void> {

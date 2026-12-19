@@ -1,21 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { initDesktopDb } from '../desktop-db'
 import type { DbInstance } from '../db'
-import {
-  hashToken,
-  createDevice,
-  getActiveDeviceByTokenHash,
-  listDevices,
-  revokeDevice,
-  revokeAllDevices,
-  touchDevice,
-  sweepExpiredDevices,
-  getAllowedProjects,
-  setAllowedProjects,
-  intersectAllowedProjects,
-  isProjectAllowed,
-  _resetAclColumnCacheForTests,
-} from './mobile-devices'
+import { hashToken, createDevice, getActiveDeviceByTokenHash, listDevices, revokeDevice, revokeAllDevices, touchDevice, sweepExpiredDevices, getAllowedProjects, setAllowedProjects, isProjectAllowed, _resetAclColumnCacheForTests } from './mobile-devices'
 
 describe('mobile-devices', () => {
   let db: DbInstance
@@ -95,12 +81,6 @@ describe('mobile-devices', () => {
       expect(getAllowedProjects(db, row.id)).not.toBeNull()
       setAllowedProjects(db, row.id, [])
       expect(getAllowedProjects(db, row.id)).toBeNull()
-    })
-
-    it('intersectAllowedProjects filters a requested list (unrestricted passes through)', () => {
-      expect(intersectAllowedProjects(null, ['p1', 'p2'])).toEqual(['p1', 'p2'])
-      expect(intersectAllowedProjects(new Set(['p1']), ['p1', 'p2', 'p3'])).toEqual(['p1'])
-      expect(intersectAllowedProjects(new Set(['x']), ['p1'])).toEqual([])
     })
   })
 

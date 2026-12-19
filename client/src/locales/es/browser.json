@@ -51,7 +51,6 @@
       "hint": "↑ padre · ↓ hijo"
     },
     "toast": {
-      "captured": "Selección de página capturada",
       "captureFailed": "Error en la captura"
     }
   },
@@ -75,26 +74,6 @@
     "reselect": "Volver a seleccionar",
     "createSpec": "Crear spec",
     "skipContinue": "Omitir y continuar"
-  },
-  "domPanel": {
-    "header": "Página capturada · {{title}}",
-    "badge": {
-      "elements_one": "{{count}} elemento",
-      "elements_other": "{{count}} elementos",
-      "tokens": "tokens",
-      "requests": "{{count}} pet.",
-      "truncated": "truncado"
-    },
-    "removeLabel": "Quitar el contexto de la página capturada",
-    "noMarkup": "(sin marcado capturado)",
-    "appliedCss": "CSS aplicado",
-    "appliedCssTruncated": "CSS aplicado (truncado)",
-    "designTokens": "Design tokens",
-    "fonts": "Fuentes:",
-    "copyJson": "Copiar como JSON",
-    "copied": "¡Copiado!",
-    "network_one": "Red · {{count}} petición",
-    "network_other": "Red · {{count}} peticiones"
   },
   "session": {
     "connectionError": "Error de conexión",

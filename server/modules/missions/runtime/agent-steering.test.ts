@@ -8,7 +8,7 @@ import {
 import { _resetAgentCapabilitiesForTest, mintAgentCapability, revokeAgentCapability } from '../../../mcp/agent-capability'
 
 const db = () => ({}) as DbInstance
-const capability = () => mintAgentCapability({ conversationId: 'mission-1', projectId: 'project-1', tierLevel: 3 })
+const capability = () => mintAgentCapability({ conversationId: 'mission-1', projectId: 'project-1', mode: 'live' })
 const result = (text = 'executed'): CallToolResult => ({ content: [{ type: 'text', text }] })
 const blocks = (value: CallToolResult) => value.content.filter(block => block.type === 'text').flatMap(block => {
   try { return [JSON.parse(block.text)] } catch { return [] }

@@ -20,13 +20,12 @@
   },
   "tiers": {
     "heading": "Niveles de permiso",
-    "description": "Cada nivel que un cliente puede usar. Lectura siempre está activa y el resto viene activado por defecto. Desactiva cualquiera para restringir a los clientes.",
     "read": "Lectura",
     "readHelp": "Explorar proyectos, specs y analíticas. Siempre permitido.",
     "write": "Escritura",
     "writeHelp": "Crear y editar specs.",
     "aiSpawn": "Lanzar IA",
-    "aiSpawnHelp": "Lanzar rails y ejecuciones con tus CLI de IA.",
+    "aiSpawnHelp": "Construir Specs con tus CLI de IA, en directo o en un raíl.",
     "destructive": "Destructivo",
     "destructiveHelp": "Eliminar specs y otros datos del proyecto.",
     "updateFailed": "No se pudieron actualizar los permisos"
@@ -52,9 +51,7 @@
   },
   "tray": {
     "open": "Abrir",
-    "exit": "Salir",
-    "statusOn": "Servidor MCP: activado",
-    "statusOff": "Servidor MCP: desactivado"
+    "exit": "Salir"
   },
   "external": {
     "heading": "Servidores MCP externos",
@@ -73,7 +70,6 @@
       "name": "Nombre (p. ej. jira-tools)",
       "command": "Comando (p. ej. npx)",
       "args": "Argumentos (separados por espacios)",
-      "env": "Entorno (KEY=VALUE por línea)",
       "cancel": "Cancelar",
       "save": "Guardar",
       "nameLabel": "Nombre",
@@ -134,7 +130,7 @@
   },
   "preferences": {
     "threshold": "Preguntar antes de gastar",
-    "thresholdHelp": "Una IA conectada te pregunta antes cuando el trabajo que inicia podría costar más que esto o lanza más de una ejecución. Las PR, las fusiones y los borrados siempre preguntan.",
+    "thresholdHelp": "Una IA conectada te pregunta antes cuando el trabajo que inicia podría costar más que esto, o inicia más de un raíl. Los PR, merges y borrados siempre preguntan.",
     "thresholdInvalid": "Escribe un importe de 0 a {{max}}",
     "v2": "Herramientas MCP simplificadas",
     "v2Help": "15 herramientas con los siguientes pasos ya preparados, espera sin sondeos y respuestas en tu idioma. Activadas por defecto; desactívalas para dar a los clientes el conjunto de herramientas anterior. Se aplica a las sesiones nuevas del cliente.",

@@ -8,7 +8,6 @@ import { useDesktop } from '../../../hooks/useDesktop'
 import type { ProjectConfig } from '../../../types'
 import { PROJECT_SETTINGS_SECTIONS, ProjectSettingsPane } from '../components/project-settings-sections'
 import { SETTING_PARAM, focusSettingAnchor } from '../lib/setting-anchor'
-import { ProjectTelemetrySection } from '../components/ProjectSettingsSections'
 import { notifyError } from '../../../lib/notify-error'
 import { PROJECT_SETTINGS_SECTION_PARAM } from '../../../lib/app-settings-events'
 import { cn } from '../../../lib/utils'
@@ -61,8 +60,6 @@ export default function SettingsPage({ target }: { target?: SettingsTarget } = {
   const requestedSection = target ? target.section : new URLSearchParams(location.search).get(PROJECT_SETTINGS_SECTION_PARAM)
   const locationKey = target ? undefined : location.key
   const contentRef = useRef<HTMLDivElement>(null)
-  // SettingsPage is only mounted in Super mode; telemetry toggle is Super-mode-only
-  const isSuperMode = activeProjectId !== null
 
   // Scroll-to-hash + brief highlight when the page is opened with a hash anchor
   // (e.g. /settings#terminal-browser-shortcut-url from the topbar context menu).
@@ -134,10 +131,8 @@ export default function SettingsPage({ target }: { target?: SettingsTarget } = {
     return focusSettingAnchor(settingId, contentRef.current)
   }, [isLoading, settingId, locationKey])
 
-  // Sections that render at least one pane (telemetry is Super-mode only).
-  const sections = useMemo(() => PROJECT_SETTINGS_SECTIONS
-    .map((section) => ({ ...section, panes: section.panes.filter((Pane) => isSuperMode || Pane !== ProjectTelemetrySection) }))
-    .filter((section) => section.panes.length > 0), [isSuperMode])
+  // Sections that render at least one pane.
+  const sections = useMemo(() => PROJECT_SETTINGS_SECTIONS.filter((section) => section.panes.length > 0), [])
 
   const [currentSection, setCurrentSection] = useState<string>(sections[0]?.id ?? 'general')
   const sectionEls = useRef<Map<string, HTMLElement>>(new Map())

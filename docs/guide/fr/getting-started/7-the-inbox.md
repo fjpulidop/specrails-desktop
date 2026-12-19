@@ -1,0 +1,32 @@
+# À traiter {#inbox}
+
+Le bouton **À traiter** de la barre de titre (**Cmd+Shift+I**, **Ctrl+Alt+I** sous Windows et Linux) ouvre **À traiter** : tout ce qui vous attend, dans tous les projets. Rien n'y bouge tant que vous ne répondez pas.
+
+## Ce qu'elle liste
+
+| Élément | Ce qui vous attend |
+| --- | --- |
+| **Spec arrêté** | Une Spec construite seule s'est arrêtée et indique quelle règle l'a arrêtée. Reprenez-la en direct, relancez-la avec plus de marge ou abandonnez-la |
+| **Modification d'un critère demandée** | L'agent demande d'ajouter, de modifier ou de retirer un critère. Acceptez ou refusez |
+| **Prêt : attend votre accord** | Une Spec construite en direct a passé toutes les vérifications et attend votre feu vert pour être livrée |
+| **Des remarques de revue bloquent encore** | Les revues sont épuisées et des remarques bloquent toujours. Livrez avec les remarques sous les yeux, ou continuez à travailler |
+| **Chaîne en attente d'un Spec arrêté**, **Chaîne retenue** | Une [chaîne](../building/4-chains.md) ne peut pas continuer tant que vous n'agissez pas |
+| Une limite de dépenses atteinte | Les rails attendent que la limite se réinitialise ou que vous la releviez. Voir [les limites de dépenses](../insights/1-spend-and-limits.md#daily-budget) |
+| **Échec de la synchronisation Jira** | Le déplacement d'une Spec n'a pas pu atteindre son ticket Jira. Voir [Jira](../integrations/3-jira-integration.md) |
+| **Attend votre réponse** | Une mission vous pose une question, ou attend le retour de sa connexion |
+
+Les éléments sont regroupés par projet. Chaque ligne a un bouton principal, comme **Ouvrir le Spec**, **Ouvrir la chaîne**, **Ouvrir la mission**, **Réessayer** ou **Relever le plafond**. **Plus d'actions** propose **Reporter d'1 heure**, **Reporter à demain**, **Terminé**, **Marquer comme lu** ou **Marquer comme non lu**, ainsi que la mise en sourdine du projet. Un élément reporté ou terminé revient tout seul si son état change.
+
+Les mêmes éléments arrivent sur votre téléphone dans [Companion](../integrations/4-mobile-companion.md) et dans tout assistant connecté via [MCP](../integrations/5-mcp-server.md).
+
+## Choisir vos notifications {#attention}
+
+Specrails vous prévient quand quelque chose a besoin de vous. La façon dont il vous prévient dépend de l'endroit où vous êtes :
+
+- **Hors de l'application** : une notification système.
+- **Dans l'application, ailleurs** : un petit toast.
+- **Déjà en train de le regarder** : rien.
+
+Dans **Paramètres ▸ Notifications**, **M'avertir** active ou désactive tout. Sous **M'avertir pour**, choisissez ce dont vous voulez être informé : questions et réponses, revues prêtes (une livraison qui vous attend), échecs (une Spec qui s'est arrêtée), limites de dépenses, et travail terminé pendant votre absence.
+
+Vous pouvez aussi ajouter un son, masquer le **Badge du Dock** (le nombre d'éléments À traiter que vous n'avez pas vus) ou désactiver un projet. Les éléments d'un projet mis en sourdine s'affichent toujours dans À traiter.

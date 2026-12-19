@@ -1,12 +1,11 @@
 /**
  * Settings of the active mission (or of the EMPTY compose draft when none is
- * active): tier, provider, model, effort and pinned project, plus the
+ * active): provider, model, effort and pinned project, plus the
  * backward binding that lets the sidebar's active project move an UNSTARTED
  * mission.
  */
 import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
-import { patchAgentConversation, saveMissionDefaultTier, type AgentConversation, type AgentTierLevel } from '../../lib/agent-api'
-import { saveLastTierLevel } from '../../lib/agent-chat-storage'
+import { patchAgentConversation, type AgentConversation } from '../../lib/agent-api'
 import type { UiMode } from '../../../../context/UiModeContext'
 import type { useDesktop } from '../../../../hooks/useDesktop'
 import type { AgentChatCore } from './useAgentChatCore'
@@ -22,7 +21,7 @@ export function useConversationSettings(core: AgentChatCore, opts: {
 }) {
   const { secondaryWindow, editable, active, setActive, messagesRef, metadataVersion } = core
   const { fixedConversationId, uiMode, activeProjectId, setActiveProjectId, setConversations, draft } = opts
-  const { draftTierLevel, setDraftTierLevel, draftProviderChosenRef, setDraftProvider, setDraftModel, setDraftEffort, setDraftPinnedProjectId } = draft
+  const { draftProviderChosenRef, setDraftProvider, setDraftModel, setDraftEffort, setDraftPinnedProjectId } = draft
 
   const patchActive = useCallback(async (patch: Parameters<typeof patchAgentConversation>[1]) => {
     if (!active || !editable(active.id)) return
@@ -34,18 +33,6 @@ export function useConversationSettings(core: AgentChatCore, opts: {
     setConversations((c) => c.map((x) => (x.id === updated.id ? updated : x)))
   }, [active])
 
-  const setTier = useCallback(async (level: AgentTierLevel) => {
-    if (!editable(active?.id)) return
-    saveLastTierLevel(level) // sticky across missions
-    // …and the default of missions created outside the app (MCP clients, Run on a PR).
-    void saveMissionDefaultTier(level).catch(() => {})
-    if (active) await patchActive({ tierLevel: level })
-    else setDraftTierLevel(level)
-  }, [active, patchActive])
-  const cycleTier = useCallback(async () => {
-    const next = (((active?.tier_level ?? draftTierLevel) + 1) % 4) as AgentTierLevel
-    await setTier(next)
-  }, [active, draftTierLevel, setTier])
   const setProvider = useCallback(async (provider: string) => {
     if (active) await patchActive({ provider })
     // Model + effort reset on provider switch (mirrors the server's stale reset).
@@ -113,5 +100,5 @@ export function useConversationSettings(core: AgentChatCore, opts: {
 
   const beginMissionSelection = useCallback(() => { pendingSelectionRef.current = true }, [])
 
-  return { setTier, cycleTier, setProvider, setModel, setEffort, setPinnedProject, beginMissionSelection, pendingSelectionRef }
+  return { setProvider, setModel, setEffort, setPinnedProject, beginMissionSelection, pendingSelectionRef }
 }

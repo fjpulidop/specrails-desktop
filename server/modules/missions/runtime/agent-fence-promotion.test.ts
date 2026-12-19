@@ -3,16 +3,24 @@ import fs from 'fs'
 import path from 'path'
 import { promoteAgentProtocolFences } from './agent-fence-promotion'
 
-describe('generic-fence promotion for rail-launch', () => {
-  it('re-tags a ```json launch-shaped object and leaves spec drafts alone', () => {
-    const body = JSON.stringify({ ticketIds: [1], railIndex: 0 })
-    expect(promoteAgentProtocolFences('```json\n' + body + '\n```')).toContain('```rail-launch\n')
-    const draft = JSON.stringify({ title: 'T', description: 'D', labels: [], ticketIds: [1], mode: 'implement' })
-    expect(promoteAgentProtocolFences('```json\n' + draft + '\n```')).toContain('```spec-draft\n')
-    // flow-mode: the Intent-or-Implement offer is promoted by the same mirror.
-    const offer = JSON.stringify({ idea: 'Prototype the onboarding', reason: 'Shape is uncertain', recommended: 'flow' })
-    expect(promoteAgentProtocolFences('```json\n' + offer + '\n```')).toContain('```flow-offer\n')
-    expect(promoteAgentProtocolFences('```json\n{"idea":"x","recommended":"maybe"}\n```')).not.toContain('```flow-offer')
+describe('generic-fence promotion', () => {
+  it('re-tags a ```json workspace plan and a choices array, and leaves every other shape alone', () => {
+    const plan = JSON.stringify({ project: { name: 'Shop' }, repositories: [{ name: 'api' }] })
+    expect(promoteAgentProtocolFences('```json\n' + plan + '\n```')).toContain('```workspace-plan\n')
+    expect(promoteAgentProtocolFences('```json\n["Yes", "No"]\n```')).toContain('```options\n')
+    // Shapes of cards that no longer exist stay generic fences.
+    for (const old of [
+      { ticketIds: [1], railIndex: 0 },
+      { title: 'T', description: 'D', labels: [], ticketIds: [1], mode: 'implement' },
+      { idea: 'Prototype the onboarding', reason: 'Shape is uncertain', recommended: 'flow' },
+      { problem: 'p', outcome: 'o', readings: {} },
+    ]) {
+      const text = '```json\n' + JSON.stringify(old) + '\n```'
+      expect(promoteAgentProtocolFences(text)).toBe(text)
+    }
+    // A plan that names tickets is not a workspace plan.
+    const withTickets = '```json\n' + JSON.stringify({ project: {}, repositories: [], ticketIds: [1] }) + '\n```'
+    expect(promoteAgentProtocolFences(withTickets)).toBe(withTickets)
   })
 })
 

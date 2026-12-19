@@ -48,7 +48,7 @@ function answer(text: string): void {
   process.stdout.write(text, () => process.exit(0))
 }
 
-export function main(): void {
+function main(): void {
   const timer = setTimeout(() => answer(NO_DECISION), WATCHDOG_MS)
   timer.unref?.()
   const chunks: Buffer[] = []

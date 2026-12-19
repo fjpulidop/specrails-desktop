@@ -134,18 +134,17 @@ describe('linkNodeModulesIntoWorktree', () => {
   it('a repo with no package.json anywhere is a clean no-op', () => {
     mkRepo(['src/main.rs'])
     const res = linkNodeModulesIntoWorktree(baseRepo, worktree)
-    expect(res).toEqual({ linked: [], authenticated: [], evidence: [], warnings: [] })
+    expect(res).toEqual({ linked: [], authenticated: [], warnings: [] })
   })
 
-  it('authenticates and fingerprints the links it creates', () => {
+  it('authenticates the links it creates', () => {
     mkRepo(['package.json', 'node_modules/a.js', 'client/package.json', 'client/node_modules/b.js'])
     const res = linkNodeModulesIntoWorktree(baseRepo, worktree)
     // Authentication is per package ENTRY: the links, never the worktree-owned directory around them.
     expect(res.authenticated.sort()).toEqual(['client/node_modules/b.js', 'node_modules/a.js'])
-    expect(res.evidence.map((e) => e.path).sort()).toEqual(['client/node_modules/b.js', 'node_modules/a.js'])
-    for (const entry of res.evidence) {
-      expect(entry.kind).toBe('symlink')
-      expect(entry.digest).toMatch(/^[0-9a-f]{64}$/)
+    for (const rel of res.authenticated) {
+      expect(fs.lstatSync(path.join(worktree, rel)).isSymbolicLink()).toBe(true)
+      expect(fs.realpathSync(path.join(worktree, rel))).toBe(fs.realpathSync(path.join(baseRepo, rel)))
     }
   })
 
@@ -157,7 +156,7 @@ describe('linkNodeModulesIntoWorktree', () => {
     // Nothing new is created, but the pre-existing link stays authorized.
     expect(second.linked).toEqual([])
     expect(second.authenticated).toEqual(['node_modules/a.js'])
-    expect(second.evidence).toEqual(first.evidence)
+    expect(second.authenticated).toEqual(first.authenticated)
   })
 
   it('does not authenticate a destination that is a real directory', () => {
@@ -165,7 +164,6 @@ describe('linkNodeModulesIntoWorktree', () => {
     fs.mkdirSync(path.join(worktree, 'node_modules'))
     const res = linkNodeModulesIntoWorktree(baseRepo, worktree)
     expect(res.authenticated).toEqual([])
-    expect(res.evidence).toEqual([])
   })
 })
 
@@ -173,8 +171,7 @@ describe('authenticateWarmNodeModulesLinks', () => {
   it('authenticates root and nested links pointing at the base checkout', () => {
     mkRepo(['package.json', 'node_modules/a.js', 'client/package.json', 'client/node_modules/b.js'])
     linkNodeModulesIntoWorktree(baseRepo, worktree)
-    const evidence = authenticateWarmNodeModulesLinks(baseRepo, worktree)
-    expect(evidence.map((e) => e.path).sort()).toEqual(['client/node_modules/b.js', 'node_modules/a.js'])
+    expect(authenticateWarmNodeModulesLinks(baseRepo, worktree).sort()).toEqual(['client/node_modules/b.js', 'node_modules/a.js'])
   })
 
   it('refuses a real directory, a copy, and a foreign link target', () => {
@@ -266,7 +263,7 @@ describe('warm dependencies for a registered Git subdirectory', () => {
     expect(result.authenticated.sort()).toEqual([
       `${registration}/node_modules/.bin`, `${registration}/node_modules/.yarn-state.yml`, `${registration}/node_modules/react-markdown`,
     ])
-    expect(authenticateWarmNodeModulesLinks(selected, worktree)).toEqual(result.evidence)
+    expect(authenticateWarmNodeModulesLinks(selected, worktree)).toEqual(result.authenticated)
     const child = spawnSync(process.execPath, ['-e', "const fs=require('node:fs');console.log(JSON.stringify({value:require('react-markdown'),state:fs.readFileSync('node_modules/.yarn-state.yml','utf8')}))"], {
       cwd: projected, encoding: 'utf8', timeout: 10_000,
     })
@@ -283,7 +280,7 @@ describe('warm dependencies for a registered Git subdirectory', () => {
     expect(fs.existsSync(path.join(worktree, 'apps/sibling/node_modules'))).toBe(false)
     if (linkedSource) expect(fs.readFileSync(path.join(worktree, 'node_modules/already-installed'), 'utf8')).toBe('preserve root install')
     else expect(fs.existsSync(path.join(worktree, 'node_modules'))).toBe(false)
-    expect(linkNodeModulesIntoWorktree(selected, worktree)).toMatchObject({ linked: [], evidence: result.evidence })
+    expect(linkNodeModulesIntoWorktree(selected, worktree)).toMatchObject({ linked: [], authenticated: result.authenticated })
   })
 
   it('keeps child discovery and restart authentication bounded relative to the registered source', () => {
@@ -295,7 +292,7 @@ describe('warm dependencies for a registered Git subdirectory', () => {
     expect(result.authenticated.sort()).toEqual([
       `${registration}/packages/tool/node_modules/.yarn-state.yml`, `${registration}/packages/tool/node_modules/child-package`,
     ])
-    expect(authenticateWarmNodeModulesLinks(selected, worktree)).toEqual(result.evidence)
+    expect(authenticateWarmNodeModulesLinks(selected, worktree)).toEqual(result.authenticated)
     expect(fs.existsSync(path.join(worktree, registration, 'a/b/c/node_modules'))).toBe(false)
   })
 
@@ -316,7 +313,7 @@ describe('warm dependencies for a registered Git subdirectory', () => {
     expect(result.authenticated).toContain(layout === 'directory' ? 'node_modules' : 'node_modules/react-markdown')
     expect(result.authenticated).toContain(`${registration}/node_modules/react-markdown`)
     expect(new Set(result.authenticated).size).toBe(result.authenticated.length)
-    expect(authenticateWarmNodeModulesLinks(selected, worktree)).toEqual(result.evidence)
+    expect(authenticateWarmNodeModulesLinks(selected, worktree)).toEqual(result.authenticated)
   })
 
   it('leaves a foreign projected dependency directory untouched and refuses a replaced package link', () => {
@@ -334,7 +331,7 @@ describe('warm dependencies for a registered Git subdirectory', () => {
     linkNodeModulesIntoWorktree(selected, worktree)
     fs.unlinkSync(path.join(destination, 'react-markdown'))
     link(path.join(foreign, 'node_modules/foreign-package'), path.join(destination, 'react-markdown'))
-    expect(authenticateWarmNodeModulesLinks(selected, worktree).map(entry => entry.path)).not.toContain(`${registration}/node_modules/react-markdown`)
+    expect(authenticateWarmNodeModulesLinks(selected, worktree)).not.toContain(`${registration}/node_modules/react-markdown`)
   })
 
   it.each(['apps', registration, `${registration}/packages`])('refuses preparation and cleanup through the symlinked ancestor %s', ancestor => {
@@ -458,7 +455,7 @@ describe('linkNodeModulesIntoWorktree freshness guard', () => {
     const before = tree(baseRepo)
     const res = linkNodeModulesIntoWorktree(baseRepo, worktree)
     expect(res).toEqual({
-      linked: [], authenticated: [], evidence: [],
+      linked: [], authenticated: [],
       warnings: ['.: yarn.lock differs from the base checkout; dependencies will be installed in the worktree'],
     })
     expect(fs.existsSync(path.join(worktree, 'node_modules'))).toBe(false)
@@ -493,7 +490,6 @@ describe('linkNodeModulesIntoWorktree freshness guard', () => {
     put(baseRepo, 'yarn.lock', 'v2')
     const resumed = linkNodeModulesIntoWorktree(baseRepo, worktree)
     expect(resumed).toMatchObject({ linked: [], authenticated: ['node_modules/a.js'], warnings: [] })
-    expect(resumed.evidence).toEqual(first.evidence)
   })
 
   it('skips a monorepo subdirectory project whose root yarn.lock differs', () => {
@@ -508,7 +504,7 @@ describe('linkNodeModulesIntoWorktree freshness guard', () => {
     const before = tree(selected)
     const res = linkNodeModulesIntoWorktree(selected, worktree)
     expect(res).toEqual({
-      linked: [], authenticated: [], evidence: [],
+      linked: [], authenticated: [],
       warnings: [`${registration}: yarn.lock differs from the base checkout; dependencies will be installed in the worktree`],
     })
     expect(fs.existsSync(path.join(worktree, registration, 'node_modules'))).toBe(false)

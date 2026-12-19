@@ -1,6 +1,6 @@
 // Result-event normalisation and finalisation for AI CLI invocations.
 //
-// Two coexisting APIs during the multi-provider migration window:
+// The API:
 //
 //   - finaliseInvocationResult(adapter, events, opts) — new contract used by
 //     post-adapter managers. Walks an AdapterEvent stream, calls
@@ -11,21 +11,16 @@
 //     both the NormalisedResult and an `estimated` flag for the
 //     `total_cost_usd_estimated` DB column.
 //
-//   - normaliseResultEvent(event, provider) — legacy single-event shape kept
-//     so non-migrated managers (queue-manager, chat-manager,
-//     agent-refine-manager pre-refactor) keep working. Will be removed after
-//     all callsites migrate (tasks §7–10).
-//
 // Spec: openspec/specs/multi-provider-architecture/spec.md
 // Spec: openspec/changes/add-multi-provider-support/specs/project-spending/spec.md
 
-import type { AdapterEvent, NormalisedResult, ProviderAdapter, ProviderId } from '../../../providers/types'
+import type { AdapterEvent, NormalisedResult, ProviderAdapter } from '../../../providers/types'
 import { estimateCostUsd, estimateLocalCostUsd } from './pricing'
 import { isLocalAdapter } from '../../../providers/local-adapter'
 
 export type { NormalisedResult } from '../../../providers/types'
 
-export interface FinaliseOptions {
+interface FinaliseOptions {
   /** Fallback model when the adapter's extractResult cannot determine it (e.g.
    *  codex does not surface the model in its stream events; the manager-level
    *  caller already knows it from the spawn args). */
@@ -38,7 +33,7 @@ export interface FinaliseOptions {
   durationMs?: number
 }
 
-export interface FinalisedInvocation {
+interface FinalisedInvocation {
   result: NormalisedResult
   /** True when `total_cost_usd` was filled in from the local pricing table
    *  rather than from a provider's native cost field. Drives the DB
@@ -162,44 +157,3 @@ export function finaliseNormalisedResult(
 // before; provider-specific branches preserved. Once all callsites migrate to
 // `finaliseInvocationResult`, delete this and remove the import.
 
-export function normaliseResultEvent(
-  event: Record<string, unknown> | null | undefined,
-  provider: ProviderId = 'claude',
-): NormalisedResult {
-  if (!event) return {}
-  if (provider === 'claude') {
-    const usage = event.usage as Record<string, number> | undefined
-    return {
-      tokens_in: usage?.input_tokens,
-      tokens_out: usage?.output_tokens,
-      tokens_cache_read: usage?.cache_read_input_tokens,
-      tokens_cache_create: usage?.cache_creation_input_tokens,
-      total_cost_usd: event.total_cost_usd as number | undefined,
-      num_turns: event.num_turns as number | undefined,
-      model: event.model as string | undefined,
-      duration_ms: event.duration_ms as number | undefined,
-      // CLI emits `duration_api_ms`; keep the legacy alias as a fallback.
-      duration_api_ms: (event.duration_api_ms ?? event.api_duration_ms) as number | undefined,
-      session_id: event.session_id as string | undefined,
-    }
-  }
-  // Codex path: callers may pass either a `turn.completed` event (with a
-  // nested `usage` block) or a synthesised result-like object with
-  // pre-flattened fields. Read whichever shape is present.
-  const usage = event.usage as Record<string, number> | undefined
-  // Codex folds reasoning_output_tokens into the billed output token count
-  // (OpenAI bills reasoning tokens at output-token rates), so we collapse
-  // them here to keep cost estimation consistent with the adapter.
-  const outputTokens = usage
-    ? (usage.output_tokens ?? 0) + (usage.reasoning_output_tokens ?? 0)
-    : undefined
-  return {
-    tokens_in: usage?.input_tokens,
-    tokens_out: outputTokens,
-    tokens_cache_read: usage?.cached_input_tokens,
-    total_cost_usd: typeof event.total_cost_usd === 'number' ? event.total_cost_usd : undefined,
-    num_turns: typeof event.num_turns === 'number' ? event.num_turns : undefined,
-    model: typeof event.model === 'string' ? event.model : undefined,
-    duration_ms: typeof event.duration_ms === 'number' ? event.duration_ms : undefined,
-  }
-}

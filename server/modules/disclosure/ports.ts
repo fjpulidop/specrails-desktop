@@ -1,7 +1,7 @@
 import type { InstallUsage } from './domain'
 
 /** App-level key/value settings (`desktop_settings`). */
-export interface DisclosureSettingsStore {
+interface DisclosureSettingsStore {
   get(key: string): string | undefined
   set(key: string, value: string): void
 }
@@ -10,7 +10,7 @@ export interface DisclosureSettingsStore {
 export interface DisclosureUsageSource {
   /** Cheap: registered projects and missions, for the one-time baseline. */
   install(): { projects: number; missions: number }
-  /** Per-project counts and the person's own loops. */
+  /** Per-project counts (Specs, chains, rails) and missions. */
   usage(): InstallUsage
 }
 

@@ -30,7 +30,7 @@ export interface SimpleCommand {
   viaXargs: boolean
 }
 
-export interface ShellContext {
+interface ShellContext {
   cwd: string
   home: string
 }

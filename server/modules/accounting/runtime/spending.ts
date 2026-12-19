@@ -5,9 +5,9 @@ import {
   type CategoryBreakdownEntry, type SpendCategory, type SurfaceSpendAggregate,
 } from './spend-categories'
 
-export type Period = '7d' | '30d' | '90d' | 'all' | 'custom'
+type Period = '7d' | '30d' | '90d' | 'all' | 'custom'
 
-export interface SpendingFilters {
+interface SpendingFilters {
   period?: Period
   from?: string
   to?: string
@@ -40,7 +40,7 @@ export interface SpendingFilters {
   tzOffsetMinutes?: number
 }
 
-export interface InvocationsFilters extends SpendingFilters {
+interface InvocationsFilters extends SpendingFilters {
   limit?: number
   offset?: number
   cap?: number
@@ -52,14 +52,14 @@ export interface InvocationsFilters extends SpendingFilters {
   sortBy?: 'recency' | 'cost'
 }
 
-export interface BySurfaceCount {
+interface BySurfaceCount {
   surface: SpendSurface
   count: number
   costUsd: number
   /** Invocations omitted from costUsd because no cost telemetry was available. */
   unpricedCount?: number
 }
-export interface ByModelEntry {
+interface ByModelEntry {
   model: string
   /**
    * Provider that produced this model's rows (COALESCE'd, legacy NULL →
@@ -79,7 +79,7 @@ export interface ByModelEntry {
   /** Invocations for which the provider exposed no native/estimable cost. */
   unpricedCount?: number
 }
-export interface DailyEntry {
+interface DailyEntry {
   date: string
   jobsCostUsd: number
   quickCostUsd: number
@@ -96,7 +96,7 @@ export interface DailyEntry {
   /** Invocations on this day whose provider did not expose cost telemetry. */
   unpricedCount?: number
 }
-export interface ScatterPoint {
+interface ScatterPoint {
   id: string
   surface: SpendSurface
   costUsd: number
@@ -105,7 +105,7 @@ export interface ScatterPoint {
   ticketId: number | null
   startedAt: string
 }
-export interface TopTicketEntry {
+interface TopTicketEntry {
   ticketId: number | null
   ticketTitle: string | null
   totalCostUsd: number
@@ -116,26 +116,7 @@ export interface TopTicketEntry {
   isUnattributed?: boolean
   isDeleted?: boolean
 }
-export interface ByModeEntry {
-  mode: 'quick' | 'explore'
-  totalRuns: number
-  ticketsCreated: number
-  totalCostUsd: number
-  /**
-   * Portion of `totalCostUsd` from estimated rows (codex/gemini). Lets
-   * QuickVsExploreCard render a `~` on the per-spec figure (BUG-ANALYTICS-33).
-   * 0 for a pure-claude mode.
-   */
-  estimatedCostUsd: number
-  /** Runs excluded from cost averages because their cost is unavailable. */
-  unpricedCount?: number
-  avgCostPerSpec: number | null
-  avgDurationMs: number | null
-  dominantModel: string | null
-  sparkline: number[] // last N days, total cost per day
-}
-
-export interface ByProviderEntry {
+interface ByProviderEntry {
   provider: string
   count: number
   /** Authoritative (provider-reported) cost, in USD. */
@@ -152,7 +133,7 @@ export interface ByProviderEntry {
   usageUnavailableCount?: number
 }
 
-export interface SpendingResponse {
+interface SpendingResponse {
   summary: {
     totalCostUsd: number
     /** Of `totalCostUsd`, the portion contributed by rows where
@@ -170,16 +151,13 @@ export interface SpendingResponse {
     usageReportedRuns?: number
     usageUnavailableRuns?: number
     prevUnpricedRuns?: number
-    failureRate: number
     prevTotalCostUsd: number
     deltaPct: number | null
-    avgCostPerRun: number | null
   }
   bySurface: BySurfaceCount[]
   /** The "why": spend folded into the five categories, costliest first. */
   byCategory: CategoryBreakdownEntry[]
   byModel: ByModelEntry[]
-  byMode: ByModeEntry[]
   byProvider: ByProviderEntry[]
   dailyTimeline: DailyEntry[]
   scatter: ScatterPoint[]
@@ -199,14 +177,14 @@ export interface SpendingResponse {
   agentMissions?: AgentMissionSpending
 }
 
-export interface InvocationsResponse {
+interface InvocationsResponse {
   rows: InvocationWithTicket[]
   total: number
   truncated: boolean
   totalAvailable: number
 }
 
-export interface InvocationWithTicket extends Omit<InvocationRow, 'surface'> {
+interface InvocationWithTicket extends Omit<InvocationRow, 'surface'> {
   surface: SpendSurface
   ticket_title: string | null
   /** 'agent' for a row read from the app-level agent ledger (mission / Intent turn);
@@ -244,7 +222,7 @@ function emptyBySurface(): Record<SpendSurface, { count: number; costUsd: number
  * category/surface combination with no overlap). An empty `surface` array alone
  * keeps the legacy "no constraint" meaning.
  */
-export function effectiveSurfaces(filters: SpendingFilters): SpendSurface[] | undefined {
+function effectiveSurfaces(filters: SpendingFilters): SpendSurface[] | undefined {
   let surfaces = filters.surface && filters.surface.length > 0 ? filters.surface : undefined
   if (filters.category && filters.category.length > 0) {
     const fromCategory = surfacesForCategories(filters.category)
@@ -253,7 +231,7 @@ export function effectiveSurfaces(filters: SpendingFilters): SpendSurface[] | un
   return surfaces
 }
 
-export interface ResolvedRange {
+interface ResolvedRange {
   from: string
   to: string
   prevFrom: string
@@ -283,7 +261,7 @@ function normalizeCustomBound(raw: string, edge: 'start' | 'end', tzOffsetMinute
   return new Date(localStartUtc + 86_400_000 - 1).toISOString()
 }
 
-export function resolveRange(filters: SpendingFilters, now: Date = new Date()): ResolvedRange {
+function resolveRange(filters: SpendingFilters, now: Date = new Date()): ResolvedRange {
   const period = filters.period ?? '30d'
   const tzOffset = filters.tzOffsetMinutes ?? 0
   // Only take the custom branch when BOTH dates parse — otherwise
@@ -451,7 +429,7 @@ interface RowAggTicket {
  * by the YAML ticket store; when omitted, topTickets keeps the legacy
  * `ticketTitle: null` / no `isDeleted` shape so existing callers are unchanged.
  */
-export type TicketTitleResolver = (ticketId: number) => { title: string | null; deleted: boolean }
+type TicketTitleResolver = (ticketId: number) => { title: string | null; deleted: boolean }
 
 // ─── Agent ledger (desktop.sqlite) as virtual surfaces ───────────────────────
 //
@@ -462,7 +440,7 @@ export type TicketTitleResolver = (ticketId: number) => { title: string | null; 
 // and are excluded.
 
 /** One agent-ledger row projected onto the spending read model. */
-export interface AgentLedgerRow {
+interface AgentLedgerRow {
   id: string
   conversation_id: string | null
   conversation_title: string | null
@@ -495,7 +473,7 @@ export function agentLedgerSurface(ledgerSurface: string | null): VirtualSurface
  * filter excludes every row (agent turns carry no ticket); the surface/category
  * filter is applied on the virtual surface.
  */
-export function readAgentLedgerRows(
+function readAgentLedgerRows(
   agentDb: DbInstance | undefined,
   projectId: string,
   filters: SpendingFilters,
@@ -572,11 +550,7 @@ export function getSpending(
                THEN 1 ELSE 0 END) AS usageReportedRuns,
       SUM(CASE WHEN tokens_in IS NULL AND tokens_out IS NULL
                     AND tokens_cache_read IS NULL AND tokens_cache_create IS NULL
-               THEN 1 ELSE 0 END) AS usageUnavailableRuns,
-      SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed,
-      SUM(CASE WHEN status = 'success' AND total_cost_usd IS NULL THEN 1 ELSE 0 END) AS successfulUnpriced,
-      COALESCE(SUM(CASE WHEN status = 'success' THEN total_cost_usd END), 0) AS successCostSum,
-      COUNT(CASE WHEN status = 'success' THEN total_cost_usd END) AS successPriced
+               THEN 1 ELSE 0 END) AS usageUnavailableRuns
     FROM ai_invocations WHERE ${where.sql}
   `).get(...where.params) as {
     totalCost: number
@@ -587,10 +561,6 @@ export function getSpending(
     unpricedRuns: number | null
     usageReportedRuns: number | null
     usageUnavailableRuns: number | null
-    failed: number | null
-    successfulUnpriced: number | null
-    successCostSum: number
-    successPriced: number
   }
   // Fold the agent-ledger rows into the same summary counters.
   for (const r of agentRows) {
@@ -606,13 +576,7 @@ export function getSpending(
     } else {
       summaryRow.usageUnavailableRuns = (summaryRow.usageUnavailableRuns ?? 0) + 1
     }
-    if (r.status === 'failed') summaryRow.failed = (summaryRow.failed ?? 0) + 1
-    if (r.status === 'success') {
-      if (cost == null) summaryRow.successfulUnpriced = (summaryRow.successfulUnpriced ?? 0) + 1
-      else { summaryRow.successCostSum += cost; summaryRow.successPriced += 1 }
-    }
   }
-  const avgCost = summaryRow.successPriced > 0 ? summaryRow.successCostSum / summaryRow.successPriced : null
 
   // prev period
   const prevWhere = buildWhere(projectId, filters, { from: range.prevFrom, to: range.prevTo })
@@ -633,26 +597,22 @@ export function getSpending(
     ? ((summaryRow.totalCost - prevRow.totalCost) / prevRow.totalCost) * 100
     : null
 
-  // byModel (top 10) + per-mode dominant models — one GROUP BY model, surface
-  // query serves both (H24: previously byModel plus two per-mode dominant-model
-  // queries re-scanned the same rows).
   // byModel is keyed on (provider, model) — BUG-ANALYTICS-29/30/31: a codex
   // `gpt-*` estimated bar must never merge into a claude bar of the same id, and
   // the per-model cost carries an authoritative-vs-estimated split (BUG-08).
   const modelRows = db.prepare(`
     SELECT
       COALESCE(provider, 'claude') AS provider,
-      model, surface,
+      model,
       COUNT(*) AS cnt,
       COALESCE(SUM(total_cost_usd), 0) AS cost,
       COALESCE(SUM(CASE WHEN total_cost_usd_estimated = 1 THEN total_cost_usd ELSE 0 END), 0) AS estCost,
       SUM(CASE WHEN total_cost_usd IS NULL THEN 1 ELSE 0 END) AS unpriced
     FROM ai_invocations WHERE ${where.sql} AND model IS NOT NULL
-    GROUP BY provider, model, surface
+    GROUP BY provider, model
   `).all(...where.params) as Array<{
     provider: string
     model: string
-    surface: Surface
     cnt: number
     cost: number | null
     estCost: number | null
@@ -703,22 +663,6 @@ export function getSpending(
     }))
     .sort((a, b) => b.costUsd - a.costUsd)
     .slice(0, 10)
-  // dominantModel is the most-frequent model per surface (provider-agnostic —
-  // the label only needs the model id). Fold provider+model rows back per model.
-  const dominantBySurface = new Map<Surface, { model: string; cnt: number }>()
-  const dominantTally = new Map<string, number>()
-  for (const r of modelRows) {
-    const k = `${r.surface}\0${r.model}`
-    dominantTally.set(k, (dominantTally.get(k) ?? 0) + r.cnt)
-  }
-  for (const [k, cnt] of dominantTally.entries()) {
-    const sep = k.indexOf('\0')
-    const surface = k.slice(0, sep) as Surface
-    const model = k.slice(sep + 1)
-    const cur = dominantBySurface.get(surface)
-    if (!cur || cnt > cur.cnt) dominantBySurface.set(surface, { model, cnt })
-  }
-
   // dailyTimeline (zero-filled, stacked by surface). Bucketed by tz-shifted
   // calendar day (BUG-ANALYTICS-21): the client passes its local offset so
   // "today" lines up with the user's wall clock; offset 0 ⇒ legacy UTC days.
@@ -778,70 +722,6 @@ export function getSpending(
   for (const day of dailyTimeline) {
     if ((day.unpricedCount ?? 0) === 0) delete day.unpricedCount
   }
-
-  // byMode (Quick vs Explore) — one GROUP BY surface query for both modes;
-  // dominant models come from modelRows and sparklines from dayRows, which
-  // already carry exactly these aggregates (H24: previously 3 extra queries
-  // per mode re-scanned the same rows).
-  // M18: count DISTINCT tickets, not rows. An Explore session writes one
-  // ai_invocations row per turn (and contract-refine adds another), all
-  // back-filled with the same ticket_id — so SUM(ticket_id IS NOT NULL) counted
-  // turns and inflated "N created". avgCostPerSpec is likewise per-spec:
-  // total success cost of ticket-bearing rows / distinct successful tickets.
-  const modeAggRows = db.prepare(`
-    SELECT
-      surface,
-      COUNT(*) AS totalRuns,
-      COUNT(DISTINCT ticket_id) AS ticketsCreated,
-      COALESCE(SUM(total_cost_usd), 0) AS totalCost,
-      COALESCE(SUM(CASE WHEN total_cost_usd_estimated = 1 THEN total_cost_usd ELSE 0 END), 0) AS estCost,
-      SUM(CASE WHEN total_cost_usd IS NULL THEN 1 ELSE 0 END) AS unpricedRuns,
-      COALESCE(SUM(CASE WHEN status = 'success' AND ticket_id IS NOT NULL THEN total_cost_usd ELSE 0 END), 0) AS specCostSum,
-      COUNT(DISTINCT CASE WHEN status = 'success' AND ticket_id IS NOT NULL THEN ticket_id END) AS specCount,
-      COUNT(DISTINCT CASE WHEN status = 'success' AND ticket_id IS NOT NULL
-                               AND total_cost_usd IS NULL THEN ticket_id END) AS unpricedSpecCount,
-      AVG(CASE WHEN status = 'success' THEN duration_ms END) AS avgDur
-    FROM ai_invocations WHERE ${where.sql} AND surface IN ('quick-spec', 'explore-spec')
-    GROUP BY surface
-  `).all(...where.params) as Array<{
-    surface: Surface
-    totalRuns: number
-    ticketsCreated: number | null
-    totalCost: number
-    estCost: number
-    unpricedRuns: number | null
-    specCostSum: number
-    specCount: number
-    unpricedSpecCount: number
-    avgDur: number | null
-  }>
-  const modeAggBySurface = new Map(modeAggRows.map((r) => [r.surface, r]))
-  const costByDaySurface = new Map<string, number>()
-  for (const r of dayRows) costByDaySurface.set(`${r.day}|${r.surface}`, r.cost ?? 0)
-  const byMode: ByModeEntry[] = (['quick-spec', 'explore-spec'] as const).map((surface) => {
-    const modeKey: 'quick' | 'explore' = surface === 'quick-spec' ? 'quick' : 'explore'
-    const r = modeAggBySurface.get(surface)
-    // A partial average over only providers that report cost is worse than no
-    // average: it looks authoritative while silently excluding Kimi. Preserve
-    // unavailable until every successful ticket in the denominator is priced.
-    const avgCostPerSpec =
-      r && r.specCount > 0 && r.unpricedSpecCount === 0
-        ? r.specCostSum / r.specCount
-        : null
-    const sparkline = days.map((d) => costByDaySurface.get(`${d}|${surface}`) ?? 0)
-    return {
-      mode: modeKey,
-      totalRuns: r?.totalRuns ?? 0,
-      ticketsCreated: r?.ticketsCreated ?? 0,
-      totalCostUsd: r?.totalCost ?? 0,
-      estimatedCostUsd: r?.estCost ?? 0,
-      ...((r?.unpricedRuns ?? 0) > 0 ? { unpricedCount: r?.unpricedRuns ?? 0 } : {}),
-      avgCostPerSpec,
-      avgDurationMs: r?.avgDur ?? null,
-      dominantModel: dominantBySurface.get(surface)?.model ?? null,
-      sparkline,
-    }
-  })
 
   // scatter (capped at 500 most-recent points to avoid heavy payloads).
   // BUG-ANALYTICS-34: the whole point of the chart is to surface cost outliers,
@@ -1117,18 +997,12 @@ export function getSpending(
       usageReportedRuns: summaryRow.usageReportedRuns ?? 0,
       usageUnavailableRuns: summaryRow.usageUnavailableRuns ?? 0,
       prevUnpricedRuns: prevRow.unpricedRuns ?? 0,
-      failureRate: summaryRow.totalRuns > 0 ? (summaryRow.failed ?? 0) / summaryRow.totalRuns : 0,
       prevTotalCostUsd: prevRow.totalCost,
       deltaPct,
-      avgCostPerRun:
-        (summaryRow.successfulUnpriced ?? 0) > 0
-          ? null
-          : avgCost,
     },
     bySurface,
     byCategory,
     byModel,
-    byMode,
     byProvider,
     dailyTimeline,
     scatter,
@@ -1148,7 +1022,7 @@ export function getSpending(
  * frontmatter, takes the first non-empty line, and truncates to a few
  * words so the analytics TICKET column stays readable.
  */
-export function summariseExplorePrompt(raw: string): string | null {
+function summariseExplorePrompt(raw: string): string | null {
   if (!raw) return null
   let text = raw
   // Strip the slash-command head (`/specrails:explore-spec ...` plus any
@@ -1331,7 +1205,7 @@ export function parseSpendingFilters(query: Record<string, unknown>): SpendingFi
 // so the Analytics page can surface it next to the pipeline surfaces. Home
 // (unpinned) turns belong to no project and are deliberately excluded here.
 
-export interface AgentMissionConversationRow {
+interface AgentMissionConversationRow {
   conversationId: string | null
   title: string | null
   costUsd: number
@@ -1340,7 +1214,7 @@ export interface AgentMissionConversationRow {
   lastAt: string | null
 }
 
-export interface AgentMissionSpending {
+interface AgentMissionSpending {
   summary: {
     totalCostUsd: number
     estimatedCostUsd: number
@@ -1355,20 +1229,8 @@ export interface AgentMissionSpending {
   topConversations: AgentMissionConversationRow[]
 }
 
-export function getAgentMissionSpending(
-  desktopDb: DbInstance,
-  projectId: string,
-  filters: SpendingFilters,
-): AgentMissionSpending {
-  const range = resolveRange(filters)
-  return summariseAgentMissions(
-    readAgentLedgerRows(desktopDb, projectId, filters, { from: range.from, to: range.to }),
-    readAgentLedgerRows(desktopDb, projectId, filters, { from: range.prevFrom, to: range.prevTo }),
-  )
-}
-
 /** Ledger summary + the five costliest conversations, from already-filtered rows. */
-export function summariseAgentMissions(rows: readonly AgentLedgerRow[], prevRows: readonly AgentLedgerRow[]): AgentMissionSpending {
+function summariseAgentMissions(rows: readonly AgentLedgerRow[], prevRows: readonly AgentLedgerRow[]): AgentMissionSpending {
   const summary: AgentMissionSpending['summary'] = {
     totalCostUsd: 0, estimatedCostUsd: 0, prevTotalCostUsd: 0, turns: 0, tokensIn: 0, tokensOut: 0, flowCostUsd: 0, flowTurns: 0,
   }

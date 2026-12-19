@@ -16,16 +16,10 @@ import type { SpecChain } from '../domain/spec-chain'
 
 const RECORD_FILE = 'spec.json', DOCUMENT_FILE = 'spec.md', RULES_FILE = 'spec-rules.json'
 
-export function specRecordsRoot(projectHome: string): string { return path.join(projectHome, 'specs') }
+function specRecordsRoot(projectHome: string): string { return path.join(projectHome, 'specs') }
 export function specRecordDir(projectHome: string, id: number): string {
   if (!Number.isSafeInteger(id) || id < 0) throw new Error('Invalid spec id')
   return path.join(specRecordsRoot(projectHome), String(id))
-}
-/** Where a Spec's captured evidence goes. Created on demand. */
-export function specEvidenceDir(projectHome: string, id: number): string {
-  const directory = path.join(specRecordDir(projectHome, id), 'evidence')
-  fs.mkdirSync(directory, { recursive: true, mode: 0o700 })
-  return directory
 }
 /** Where verification keeps its receipts and scratch files for a Spec. Outside every repository by construction. */
 export function specVerificationDir(projectHome: string, id: number): string {
@@ -85,17 +79,6 @@ export function writeSpecRecord(projectHome: string, record: SpecRecord): SpecRe
   writeAtomic(path.join(directory, DOCUMENT_FILE), renderSpecMarkdown(record, readProjectSpecRules(projectHome)))
   return record
 }
-/**
- * Reads, changes and writes a record in one synchronous step, so two changes in this
- * process never interleave. `change` returns the new record, or throws to leave it as it is.
- */
-export function mutateSpecRecord<T extends SpecRecord | { record: SpecRecord }>(projectHome: string, id: number, change: (record: SpecRecord) => T): T {
-  const current = readSpecRecord(projectHome, id)
-  if (!current) throw new Error(`Spec ${id} has no record`)
-  const outcome = change(current)
-  writeSpecRecord(projectHome, 'record' in outcome ? outcome.record : outcome)
-  return outcome
-}
 export function listSpecRecords(projectHome: string): SpecRecord[] {
   let entries: string[]
   try { entries = fs.readdirSync(specRecordsRoot(projectHome)) } catch { return [] }
@@ -105,14 +88,13 @@ export function listSpecRecords(projectHome: string): SpecRecord[] {
 export function readSpecDocument(projectHome: string, id: number): string | undefined {
   try { return fs.readFileSync(path.join(specRecordDir(projectHome, id), DOCUMENT_FILE), 'utf8') } catch { return undefined }
 }
-export function specDocumentPath(projectHome: string, id: number): string { return path.join(specRecordDir(projectHome, id), DOCUMENT_FILE) }
 
 // ── Chains: several Specs built one after another ──────────────────────────────────────────
 // One file per chain under `<home>/chains/`, named by its id (K1, K2…). The Specs stay
 // where they are: a chain only names them, in order.
 
 const CHAIN_ID = /^K[1-9]\d{0,5}$/
-export function specChainsRoot(projectHome: string): string { return path.join(projectHome, 'chains') }
+function specChainsRoot(projectHome: string): string { return path.join(projectHome, 'chains') }
 function chainFile(projectHome: string, id: string): string {
   if (!CHAIN_ID.test(id)) throw new Error('Invalid chain id')
   return path.join(specChainsRoot(projectHome), `${id}.json`)

@@ -1,5 +1,5 @@
 import { API_ORIGIN } from '../../../lib/origin'
-import { readSampleStatus, type SamplePreset, type SampleRecordView, type SampleStatus } from './sample-model'
+import { readSampleStatus, type SampleRecordView, type SampleStatus } from './sample-model'
 
 const base = `${API_ORIGIN}/api/onboarding/sample`
 
@@ -24,7 +24,7 @@ export async function fetchSampleStatus(opts: { refresh?: boolean; signal?: Abor
   return readSampleStatus(await res.json())
 }
 
-export interface CreateSampleArgs {
+interface CreateSampleArgs {
   locale: string
   /** Exact folder; omit to use the default parent folder (the server picks a free name). */
   path?: string
@@ -52,49 +52,26 @@ export async function removeSampleProject(deleteFolder: boolean): Promise<void> 
   if (!res.ok) throw await failure(res)
 }
 
-export type LaunchOutcome =
+type LaunchOutcome =
   | { ok: true }
-  | { ok: false; code: 'over_budget' | 'rail_busy' | 'failed'; detail?: string }
+  | { ok: false; code: 'over_budget' | 'failed'; detail?: string }
 
 /**
- * Run the first spec: assign it to a free rail, then launch through the ordinary
- * rail route with the sample preset (Quick SDD, cheapest model or local engine,
- * per-run soft cap). Only the active project's own routes are used.
+ * Run the first spec: build it alone, on a rail, through the ordinary Spec
+ * route (`POST /tickets/:id/build/start { mode: 'alone' }`). The project's own
+ * provider builds it; a spent limit answers 409 `daily_budget_exceeded`.
  */
-export async function launchFirstSpec(projectId: string, specId: number, preset: SamplePreset): Promise<LaunchOutcome> {
-  const root = `${API_ORIGIN}/api/projects/${encodeURIComponent(projectId)}/rails`
-  const json = { 'Content-Type': 'application/json' }
+export async function launchFirstSpec(projectId: string, specId: number): Promise<LaunchOutcome> {
   try {
-    const listRes = await fetch(root)
-    if (!listRes.ok) return { ok: false, code: 'failed' }
-    const list = await listRes.json() as { rails?: Array<{ railIndex: number; availability?: string; ticketIds?: number[] }> }
-    let rail = (list.rails ?? []).find((r) => r.availability === 'free' && (r.ticketIds ?? []).length === 0) ?? null
-    if (!rail) rail = (list.rails ?? []).find((r) => r.availability === 'free') ?? null
-    let railIndex = rail?.railIndex
-    if (railIndex === undefined) {
-      const created = await fetch(root, { method: 'POST', headers: json, body: JSON.stringify({}) })
-      if (!created.ok) return { ok: false, code: 'rail_busy' }
-      const body = await created.json() as { rail?: { railIndex?: number } }
-      railIndex = body.rail?.railIndex
-      if (typeof railIndex !== 'number') return { ok: false, code: 'failed' }
-    }
-    const assign = await fetch(`${root}/${railIndex}/tickets`, { method: 'PUT', headers: json, body: JSON.stringify({ ticketIds: [specId] }) })
-    if (!assign.ok) return { ok: false, code: 'failed' }
-    const launch = await fetch(`${root}/${railIndex}/launch`, {
+    const res = await fetch(`${API_ORIGIN}/api/projects/${encodeURIComponent(projectId)}/tickets/${specId}/build/start`, {
       method: 'POST',
-      headers: json,
-      body: JSON.stringify({
-        loopId: preset.loopId,
-        aiEngine: preset.provider,
-        model: preset.model,
-        // A cloud run is capped (pause and ask); a local engine has no marginal cost, so no cap.
-        ...(preset.runCapUsd !== null ? { runCapUsd: preset.runCapUsd } : {}),
-      }),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'alone' }),
     })
-    if (launch.ok) return { ok: true }
+    if (res.ok) return { ok: true }
     let body: Record<string, unknown> = {}
-    try { body = await launch.json() as Record<string, unknown> } catch { /* no body */ }
-    if (body.error === 'daily_budget_exceeded') return { ok: false, code: 'over_budget' }
+    try { body = await res.json() as Record<string, unknown> } catch { /* no body */ }
+    if (body.error === 'daily_budget_exceeded') return { ok: false, code: 'over_budget', detail: typeof body.detail === 'string' ? body.detail : undefined }
     return { ok: false, code: 'failed', detail: typeof body.detail === 'string' ? body.detail : typeof body.error === 'string' ? body.error : undefined }
   } catch {
     return { ok: false, code: 'failed' }

@@ -1,7 +1,8 @@
 # continuity
 
-This capability owns its UI, state, feature utilities and adjacent tests.
-Shared rendering primitives, API origin/auth and project cache remain outside features.
+The "Pick up where you left off" dialog shown after a restart
+([ResumeAfterRestartDialog](components/ResumeAfterRestartDialog.tsx)) and its pure model
+([continuity-model](lib/continuity-model.ts)).
 
 <!-- audit-client-features:begin (generated: public subpaths and feature dependencies; edit outside this block) -->
 ## Public subpaths
@@ -14,7 +15,6 @@ load every UI component. Changes to this surface require updating the boundary m
 
 ## Feature dependencies
 
-- [inbox](../inbox/README.md)
 - [missions](../missions/README.md)
 
 Dependencies record existing collaboration; they do not claim every feature is
@@ -32,13 +32,13 @@ unexpectedly), `ResumeAfterRestartDialog` lists, once per launch:
   ([server module](../../../../server/modules/continuity/README.md)). Resuming
   sends a short continuation message (in the person's language) through the
   normal send path, so the mission continues its own provider session. The
-  queue id is derived from the interrupted turn, so a retry never sends twice.
-- **Rail and loop runs the restart paused.** The runs that were running at a
-  graceful shutdown, matched to their Inbox items; Resume is the Inbox's own
-  action (the run card's Resume route), so restart-pause semantics stay as they are.
+  message's `queueId` is derived from the interrupted turn (`resumeQueueId`), so a
+  retry never sends twice.
 
-Nothing resumes without a click. "Not now" dismisses the mission offers; paused
-runs stay in the Inbox. The API lives in [lib/continuity-api.ts](../../lib/continuity-api.ts)
+A Spec the agent builds alone on a rail needs no offer: its supervisor takes it
+up again by itself.
+
+Nothing resumes without a click. "Not now" dismisses the offers. The API lives in [lib/continuity-api.ts](../../lib/continuity-api.ts)
 because the update card also uses it ("Install when nothing is running").
 
 The dialog is the only modal allowed at launch ([startup queue](../../lib/startup-queue.ts)):

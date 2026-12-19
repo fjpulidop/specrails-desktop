@@ -26,9 +26,10 @@ describe('intentTurnNote', () => {
     expect(after).toBeLessThan(before * 0.75)
   })
 
-  it('lists every worktree and the launch order of a multi-repository Intent', () => {
-    const note = intentTurnNote({ cwd: '/wt/a', branch: 'feat/1', worktrees: [{ name: 'api', path: '/wt/a' }, { name: 'web', path: '/wt/b' }], launchOrder: 'api → web' })
-    expect(note).toContain('worktrees=api:"/wt/a", web:"/wt/b" branch=feat/1 (all) (write only inside these; cwd is the first) | Launch order: api → web')
+  it('lists every worktree of a multi-repository build', () => {
+    const note = intentTurnNote({ cwd: '/wt/a', branch: 'feat/1', worktrees: [{ name: 'api', path: '/wt/a' }, { name: 'web', path: '/wt/b' }] })
+    expect(note).toContain('worktrees=api:"/wt/a", web:"/wt/b" branch=feat/1 (all) (write only inside these; cwd is the first)')
+    expect(note).not.toContain('Launch order')
   })
 
   it('lists the execution slot classes when the project declares some (zero characters otherwise)', () => {

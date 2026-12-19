@@ -21,7 +21,7 @@ export interface GithubTarget {
   repo: string
 }
 
-export type CloneAccessDenial = 'invalid_repository' | 'public_repository_blocked' | 'repository_access_unknown'
+type CloneAccessDenial = 'invalid_repository' | 'public_repository_blocked' | 'repository_access_unknown'
 
 export type CloneAccess =
   | { allowed: true; target: GithubTarget; basis: 'setting' | 'owner' | 'not_public' }
@@ -49,7 +49,7 @@ export function githubTarget(value: unknown): GithubTarget | null {
   return { owner, repo }
 }
 
-export function sameLogin(a: string, b: string): boolean {
+function sameLogin(a: string, b: string): boolean {
   return a.toLowerCase() === b.toLowerCase()
 }
 
@@ -59,7 +59,7 @@ export function ownedBy(identity: GithubIdentity | null, owner: string): boolean
   return sameLogin(identity.login, owner) || identity.organizations.some((org) => sameLogin(org, owner))
 }
 
-export const ACCESS_MESSAGES: Record<Exclude<CloneAccessDenial, 'invalid_repository'>, string> = {
+const ACCESS_MESSAGES: Record<Exclude<CloneAccessDenial, 'invalid_repository'>, string> = {
   public_repository_blocked:
     'This is a public repository of another owner. Agents may only clone repositories of your GitHub account and organizations, or private ones, unless you turn on Settings → AI providers → Mission agent → Public GitHub repositories.',
   repository_access_unknown:
@@ -105,7 +105,7 @@ export function allowedSearchResults(results: readonly GithubSearchResult[], ide
   })
 }
 
-export const SEARCH_LIMIT_MAX = 30
+const SEARCH_LIMIT_MAX = 30
 
 export function clampSearchLimit(value: unknown): number {
   const n = typeof value === 'number' && Number.isFinite(value) ? Math.floor(value) : 10

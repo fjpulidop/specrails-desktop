@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '../../../../test-utils'
 import userEvent from '@testing-library/user-event'
-import { resetLaunchForecastCache } from '../../../../lib/launch-forecast'
+import { resetProviderBillingCache } from '../../../../lib/provider-billing'
 import { SpendBreakdownCard } from '../SpendBreakdownCard'
 import type { CategoryBreakdownEntry, SpendingResponse } from '../../types/spending'
 
@@ -28,7 +28,7 @@ const baseData: SpendingResponse = {
     category({ category: 'code' }),
     category({ category: 'support' }),
   ],
-  byModel: [], byMode: [], byProvider: [{ provider: 'claude', count: 9, costUsd: 8, estimatedCostUsd: 2 }],
+  byModel: [], byProvider: [{ provider: 'claude', count: 9, costUsd: 8, estimatedCostUsd: 2 }],
   dailyTimeline: [], scatter: [], scatterTotal: 0, scatterTruncated: false, topTickets: [],
   trackingStartedAt: null, rangeFrom: '', rangeTo: '',
   agentMissions: {
@@ -42,7 +42,7 @@ const baseData: SpendingResponse = {
 
 describe('SpendBreakdownCard', () => {
   beforeEach(() => {
-    resetLaunchForecastCache()
+    resetProviderBillingCache()
     global.fetch = vi.fn(async () => ({ ok: false, json: async () => ({}) })) as never
   })
 
@@ -78,7 +78,7 @@ describe('SpendBreakdownCard', () => {
     // Estimated part is marked like the hero (~ + sr-only "estimated").
     expect(screen.getByTestId('breakdown-cost-missions')).toHaveTextContent('~')
     expect(screen.getByTestId('breakdown-cost-implementation')).not.toHaveTextContent('~')
-    expect(screen.getByTestId('breakdown-row-implementation')).toHaveTextContent('Building specs with rails, loops and jobs')
+    expect(screen.getByTestId('breakdown-row-implementation')).toHaveTextContent('Building Specs, and earlier jobs and loops')
     // Categories without activity are summarised, not rendered as rows.
     expect(screen.queryByTestId('breakdown-row-code')).not.toBeInTheDocument()
     expect(screen.getByTestId('breakdown-idle')).toHaveTextContent('No activity: Specs · Code · Support')

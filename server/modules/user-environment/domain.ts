@@ -6,19 +6,19 @@
  * part of a Claude session's local settings (merge and strip, exact entries).
  */
 
-export type EnvironmentFormat = 'claude-code' | 'codex'
+type EnvironmentFormat = 'claude-code' | 'codex'
 /** How Specrails sessions get the user scope: read natively, carried by Desktop, or not at all (carrying turned off). */
 export type SessionCarry = 'native' | 'carried' | 'off'
 
 /** Names are listed up to this many per kind; `count` is always the full number. */
 export const NAME_LIMIT = 50
 
-export interface NamedCount {
+interface NamedCount {
   count: number
   names: string[]
 }
 
-export interface HookSummary {
+interface HookSummary {
   /** Hook commands (every entry of every group). */
   count: number
   /** Events with at least one hook, sorted. */
@@ -49,7 +49,7 @@ export interface ScopeInventory {
   hooks: HookSummary
 }
 
-export type ConflictCode =
+type ConflictCode =
   /** Specrails sessions use the model picked in Specrails. */
   | 'model'
   /** Specrails sessions use the effort picked in Specrails. */
@@ -128,7 +128,7 @@ export function emptyScope(): ScopeInventory {
 }
 
 /** Canonical JSON (sorted keys): exact-entry comparison for carried settings. */
-export function stableJson(value: unknown): string {
+function stableJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`
   if (isRecord(value)) {
     return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stableJson(value[key])}`).join(',')}}`
@@ -193,7 +193,7 @@ export function enabledClaudePlugins(settings: unknown): string[] {
   return Object.entries(settings.enabledPlugins).filter(([, on]) => on === true).map(([id]) => id)
 }
 
-export interface ClaudeSettingsSummary {
+interface ClaudeSettingsSummary {
   hooks: HookSummary
   /** Enabled plugin ids (installed or not). */
   enabledPlugins: string[]
@@ -287,7 +287,7 @@ function tableName(header: string, prefix: string): string | null {
   return /^[A-Za-z0-9_-]+$/.test(rest) ? rest : null
 }
 
-export interface CodexConfigSummary {
+interface CodexConfigSummary {
   mcpServers: string[]
   disabledMcpServers: string[]
   plugins: string[]
@@ -480,7 +480,7 @@ export interface UserEnvironmentSetting {
   carry: boolean
 }
 
-export const USER_ENVIRONMENT_DEFAULTS: UserEnvironmentSetting = Object.freeze({ carry: true })
+const USER_ENVIRONMENT_DEFAULTS: UserEnvironmentSetting = Object.freeze({ carry: true })
 
 export class UserEnvironmentSettingError extends Error {
   constructor(message: string) {

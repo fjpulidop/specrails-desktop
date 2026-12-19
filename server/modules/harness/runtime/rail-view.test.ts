@@ -45,6 +45,10 @@ describe('where a rail stands', () => {
     expect(railStanding({ state: 'building' }, { started: true }, working, true)).toBe('delivering')
     expect(railStanding({ state: 'building' }, { started: true }, { turnLive: false, held: 'quota' }, false)).toBe('paused-quota')
     expect(railStanding({ state: 'building' }, { started: true }, { turnLive: false, held: 'network' }, false)).toBe('paused-network')
+    // A spending limit used up: the rail waits, but a turn that is running still shows as working.
+    expect(railStanding({ state: 'building' }, { started: true }, idle, false, true)).toBe('paused-limit')
+    expect(railStanding({ state: 'building' }, undefined, idle, false, true)).toBe('paused-limit')
+    expect(railStanding({ state: 'building' }, { started: true }, working, false, true)).toBe('working')
     expect(railStanding({ state: 'delivered' }, { started: true }, idle, false)).toBe('watching-ci')
     // Its pull request's checks failed and the agent is putting it right.
     expect(railStanding({ state: 'delivered' }, { started: true }, working, false)).toBe('working')

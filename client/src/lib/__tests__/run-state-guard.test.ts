@@ -35,8 +35,6 @@ const PRIMITIVES = new Set([
 /** `animate-pulse` on a lamp colour that is not a state, with the reason. */
 const PULSE_ALLOWED = new Map([
   ['App.tsx', 'project-switching progress bar (a loading bar, not a lamp)'],
-  ['features/code/components/ai-edit/AiEditShell.tsx', 'the streaming text caret'],
-  ['features/builder/components/project-builder/MilestoneGenerateShell.tsx', 'the streaming text caret'],
 ])
 
 function walk(dir: string, out: string[] = []): string[] {

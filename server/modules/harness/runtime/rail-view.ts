@@ -10,13 +10,13 @@ import type { BuildEnv } from './build-service'
 import { readRailState, type ConversationFacts, type RailLogLine, type RailState } from './rail-supervisor'
 
 /** Where a rail stands, in the order a person cares: what needs them first, what is over last. */
-export type RailStanding = 'stopped' | 'working' | 'delivering' | 'paused-quota' | 'paused-network' | 'queued' | 'watching-ci' | 'delivered'
-export const RAIL_STANDINGS: readonly RailStanding[] = ['stopped', 'working', 'delivering', 'paused-quota', 'paused-network', 'queued', 'watching-ci', 'delivered']
+type RailStanding = 'stopped' | 'working' | 'delivering' | 'paused-quota' | 'paused-network' | 'paused-limit' | 'queued' | 'watching-ci' | 'delivered'
+const RAIL_STANDINGS: readonly RailStanding[] = ['stopped', 'working', 'delivering', 'paused-quota', 'paused-network', 'paused-limit', 'queued', 'watching-ci', 'delivered']
 
 export type ConversationFactsReader = (conversationId: string, since: string) => ConversationFacts | undefined
 
 /** What a Spec has used since it was saved: the agent's own time and turns, and everything spent for it. */
-export interface SpecUsage { workedMs: number; spentUsd: number | null; turns: number; turnLive: boolean; held: ConversationFacts['held'] }
+interface SpecUsage { workedMs: number; spentUsd: number | null; turns: number; turnLive: boolean; held: ConversationFacts['held'] }
 export function specUsage(record: Pick<SpecRecord, 'conversationId' | 'savedAt' | 'createdAt'>, facts: ConversationFactsReader | null): SpecUsage | undefined {
   if (!record.conversationId || !facts) return undefined
   const read = facts(record.conversationId, record.savedAt ?? record.createdAt)
@@ -25,17 +25,21 @@ export function specUsage(record: Pick<SpecRecord, 'conversationId' | 'savedAt' 
 
 export const onRail = (record: Pick<SpecRecord, 'mode' | 'state'>): boolean => record.mode === 'alone' && (record.state === 'building' || record.state === 'delivered' || record.state === 'stopped')
 
-/** Where a rail stands. `delivering`: its delivery is running right now. */
-export function railStanding(record: Pick<SpecRecord, 'state'>, rail: Pick<RailState, 'started' | 'finished'> | undefined, usage: Pick<SpecUsage, 'turnLive' | 'held'> | undefined, delivering: boolean): RailStanding {
+/**
+ * Where a rail stands. `delivering`: its delivery is running right now. `limitSpent`: a spending limit of
+ * the project or the app is used up, so the supervisor gives the rail nothing new until it resets.
+ */
+export function railStanding(record: Pick<SpecRecord, 'state'>, rail: Pick<RailState, 'started' | 'finished'> | undefined, usage: Pick<SpecUsage, 'turnLive' | 'held'> | undefined, delivering: boolean, limitSpent = false): RailStanding {
   if (record.state === 'stopped') return 'stopped'
   if (delivering) return 'delivering'
   if (usage?.held === 'quota') return 'paused-quota'
   if (usage?.held === 'network') return 'paused-network'
+  if (limitSpent && !usage?.turnLive && !rail?.finished) return 'paused-limit'
   if (record.state === 'delivered') return rail?.finished ? 'delivered' : usage?.turnLive ? 'working' : 'watching-ci'
   return rail?.started ? 'working' : 'queued'
 }
 
-export interface RailRow {
+interface RailRow {
   id: number
   title: string
   standing: RailStanding
@@ -54,14 +58,14 @@ export interface RailRow {
   updatedAt: string
 }
 
-export interface RailViewDeps { facts: ConversationFactsReader | null; delivering: (id: number) => boolean }
+interface RailViewDeps { facts: ConversationFactsReader | null; delivering: (id: number) => boolean; /** Why rails of this project wait: a spending limit is used up. */ limitSpent?: () => string | null }
 
-export function railRow(env: BuildEnv, record: SpecRecord, deps: RailViewDeps): RailRow {
+function railRow(env: BuildEnv, record: SpecRecord, deps: RailViewDeps): RailRow {
   const rail = readRailState(env, record.id), usage = specUsage(record, deps.facts)
   const criteria = activeCriteria(record), last = rail?.log[rail.log.length - 1]
   const { budget } = specRules(env, record).rules
   return {
-    id: record.id, title: record.title, standing: railStanding(record, rail, usage, deps.delivering(record.id)), ...(record.conversationId ? { conversationId: record.conversationId } : {}),
+    id: record.id, title: record.title, standing: railStanding(record, rail, usage, deps.delivering(record.id), !!deps.limitSpent?.()), ...(record.conversationId ? { conversationId: record.conversationId } : {}),
     ...(record.state === 'stopped' && record.stop ? { stop: record.stop } : {}), workedMs: usage?.workedMs ?? 0, spentUsd: usage?.spentUsd ?? null, limit: { minutes: budget.minutes, spendUsd: budget.spendUsd },
     criteria: { total: criteria.length, proven: criteria.filter(criterion => record.proofs.some(proof => proof.criterionId === criterion.id)).length },
     ...(last ? { last } : {}), ...(record.delivery?.prUrl ? { prUrl: record.delivery.prUrl } : {}), updatedAt: record.updatedAt,

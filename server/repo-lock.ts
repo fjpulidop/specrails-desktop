@@ -46,12 +46,4 @@ export function withRepoLock<T>(repositoryPath: string, fn: () => Promise<T> | T
   return withKeyLock(repositoryLockKey(repositoryPath), fn)
 }
 
-/** Acquire each physical repository exactly once, in stable order. Callers must
- * not re-enter withRepoLock from fn; compose effects under this one admission. */
-export function withRepoLocks<T>(repositoryPaths: readonly string[], fn: () => Promise<T> | T): Promise<T> {
-  const keys = [...new Set(repositoryPaths.map(repositoryLockKey))].sort()
-  const enter = (index: number): Promise<T> => index === keys.length ? Promise.resolve().then(fn) : withKeyLock(keys[index], () => enter(index + 1))
-  return enter(0)
-}
-
 export function __resetRepoLocks(): void { chains.clear() }

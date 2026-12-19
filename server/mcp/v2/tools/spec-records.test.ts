@@ -74,6 +74,14 @@ describe('specrails_specs(record)', () => {
     }
   })
 
+  it('says which spending limit holds the rails while one is used up', async () => {
+    const spent = "Today's spend of $20.00 has reached the project's daily limit of $20.00."
+    api.mockResolvedValue({ rails: [{ id: 7, title: 'Export', standing: 'paused-limit' }], capacity: 2, limitSpent: spent })
+    const listed = await action.handler(ctx(), { options: { op: 'rails' } }) as { data: Record<string, unknown>; warnings?: string[] }
+    expect(listed.data).toMatchObject({ rails: [{ id: 7, standing: 'paused-limit', ref: 'spec:proj/7' }], limitSpent: spent })
+    expect(listed.warnings).toEqual([spent])
+  })
+
   it('changes one part of an Intent without sending the rest back', async () => {
     expect(action.tier({ ref: 'spec:proj/7', options: { op: 'item' } })).toBe('write')
     await action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'item', criterion: 'C2', text: 'The CSV has every column.' } })

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, ArrowRight, ChevronRight, ExternalLink, FileMinus2, FilePlus2, FileText, Files, Filter, FolderSearch, History, PanelLeftClose, PanelLeftOpen, RotateCw, Search, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronRight, FileMinus2, FilePlus2, FileText, Files, Filter, FolderSearch, History, PanelLeftClose, PanelLeftOpen, RotateCw, Search, X } from 'lucide-react'
 import { FileTree } from '../components/code-explorer/FileTree'
 import { FileViewer, type CopyPathAction, type SummaryAction } from '../components/code-explorer/FileViewer'
 import { CodeSearch } from '../components/code-explorer/CodeSearch'
@@ -27,7 +27,7 @@ function saveTreeWidth(projectId: string | null, width: number) {
 }
 function clampTreeWidth(width: number, containerWidth: number) { return Math.min(Math.max(width, MIN_TREE_WIDTH), Math.max(MIN_TREE_WIDTH, containerWidth - MIN_MAIN_WIDTH)) }
 
-export interface CodePageProps {
+interface CodePageProps {
   embedded?: boolean
   initialPath?: string | null
   initialRepositoryId?: string | null
@@ -359,17 +359,6 @@ function ProvenanceResultPanel({
             <ResultGroup label={t('action.changed')} rows={grouped.modified} icon="modified" onOpenFile={onOpenFile} />
             <ResultGroup label={t('action.deleted')} rows={grouped.deleted} icon="deleted" onOpenFile={onOpenFile} />
           </div>
-        </div>
-        <div className="flex items-center gap-1 shrink-0">
-          {jobId && (
-            <a
-              href={`/jobs/${encodeURIComponent(jobId)}`}
-              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-              {t('provenancePanel.log')}
-            </a>
-          )}
         </div>
       </div>
     </section>

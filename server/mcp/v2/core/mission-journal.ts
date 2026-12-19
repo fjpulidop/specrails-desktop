@@ -51,7 +51,7 @@ function missionOf(ctx: V2CallContext, value: unknown): ReturnType<typeof live> 
 }
 
 /** The project a call concerns: its `project`, the project of its `ref`, else the session's. */
-export function journalProjectId(ctx: V2CallContext, args: Args): string | null {
+function journalProjectId(ctx: V2CallContext, args: Args): string | null {
   const session = ctx.sessionState as Session
   try {
     if (args.project !== undefined && args.project !== null && args.project !== HOME) return ctx.v2.project(args).id
@@ -61,7 +61,7 @@ export function journalProjectId(ctx: V2CallContext, args: Args): string | null 
   return session.activeProjectId ?? null
 }
 
-export function bindJournalMission(session: Session, conversationId: string, projectId: string | null): void {
+function bindJournalMission(session: Session, conversationId: string, projectId: string | null): void {
   session.journalMissions ??= {}
   session.journalMissions[projectId ?? HOME] = conversationId
 }

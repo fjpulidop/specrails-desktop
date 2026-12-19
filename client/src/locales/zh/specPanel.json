@@ -16,6 +16,7 @@
     "delivering": "交付中",
     "paused-quota": "已暂停：用量上限",
     "paused-network": "已暂停：无连接",
+    "paused-limit": "已暂停：支出上限",
     "watching-ci": "正在监控检查",
     "delivered": "已交付",
     "stopped": "已停止"
@@ -23,11 +24,11 @@
   "mode": {
     "live": "与你一起",
     "alone": "在 Rail 上",
-    "goLive": "与智能体实时协作",
+    "goLive": "与代理实时协作",
     "goAlone": "让它独自继续…",
     "explain": {
-      "live": "智能体在修订标准、修复 Spec 之外的问题或交付之前，都会先问你。",
-      "alone": "智能体自行决定、记录每项决定并独自交付。在对话中输入即可介入。"
+      "live": "代理在修订标准、修复 Spec 之外的问题或交付之前，都会先问你。",
+      "alone": "代理自行决定、记录每项决定并独自交付。在对话中输入即可介入。"
     }
   },
   "fields": {
@@ -51,7 +52,7 @@
     "intentReady": "可以保存",
     "building": "正在与你一起构建",
     "task": {
-      "amendment": "智能体请求修订一条标准",
+      "amendment": "代理请求修订一条标准",
       "deliver": "可以交付：等待你同意",
       "findings": "评审次数已用完，仍有阻塞性发现",
       "stopped": "Spec 已停止"
@@ -66,14 +67,14 @@
     "accepted": "已接受",
     "acceptAll_one": "接受待处理的 {{count}} 条",
     "acceptAll_other": "接受待处理的 {{count}} 条",
-    "wordedByAgent": "由智能体撰写",
+    "wordedByAgent": "由代理撰写",
     "addCriterion": "添加一条标准",
     "removeCriterion": "移除 {{id}}",
     "onePerLine": "每行一项",
-    "questionsHint": "逐一回答，或交给智能体。",
+    "questionsHint": "逐一回答，或交给代理。",
     "answerLabel": "回答：{{question}}",
-    "delegate": "交给智能体",
-    "delegated": "已交给智能体：它会做出决定并记录原因。",
+    "delegate": "交给代理",
+    "delegated": "已交给代理：它会做出决定并记录原因。",
     "readerHeading": "新读者标出的内容",
     "gapsHeading": "保存前还需处理",
     "readyUnread": "什么都不缺。保存时会先交给一位没看过这段对话的新读者阅读。",
@@ -104,10 +105,10 @@
       "problem": "没有说明它解决什么问题。",
       "outcome": "没有说明完成后什么会成立。",
       "criteria": "至少需要一条标准。",
-      "acceptance_one": "{{ids}} 由智能体撰写，等待你接受。",
-      "acceptance_other": "{{ids}} 由智能体撰写，等待你接受。",
-      "questions_one": "{{count}} 个待解决的问题既未回答，也未交给智能体。",
-      "questions_other": "{{count}} 个待解决的问题既未回答，也未交给智能体。",
+      "acceptance_one": "{{ids}} 由代理撰写，等待你接受。",
+      "acceptance_other": "{{ids}} 由代理撰写，等待你接受。",
+      "questions_one": "{{count}} 个待解决的问题既未回答，也未交给代理。",
+      "questions_other": "{{count}} 个待解决的问题既未回答，也未交给代理。",
       "marks_one": "{{count}} 条读者的标记既未解决，也未忽略。",
       "marks_other": "{{count}} 条读者的标记既未解决，也未忽略。"
     }
@@ -200,7 +201,7 @@
     "heading": "决定与修订",
     "outsideSpec": "Spec 之外的修复",
     "by": {
-      "agent": "智能体",
+      "agent": "代理",
       "person": "你"
     }
   },
@@ -218,8 +219,8 @@
       "person": "你自己的决定"
     },
     "hint": {
-      "budget": "智能体在这个 Spec 上最多可以工作多久、花费多少。等待用量上限或网络的时间不计入。",
-      "budgetProject": "智能体在每个 Spec 上最多可以工作多久、花费多少。等待用量上限或网络的时间不计入。",
+      "budget": "代理在这个 Spec 上最多可以工作多久、花费多少。等待用量上限或网络的时间不计入。",
+      "budgetProject": "代理在每个 Spec 上最多可以工作多久、花费多少。等待用量上限或网络的时间不计入。",
       "machine": "严格：不用 sudo，不改系统配置，不盲目下载，不碰凭据。只为当前用户安装工具。",
       "keepTheBar": "绝不靠删除或停用测试、降低阈值来过关。测试本身有错就改正，并说明。",
       "personOnly": "密钥、账号、付款、他人的权限。它会停下来说明需要什么，除非你已在这里交给它。",
@@ -265,7 +266,7 @@
     },
     "project": {
       "title": "Rail 的规则",
-      "description": "智能体独自构建此项目的每个 Spec 时都遵循这些规则，除非你为该 Spec 单独更改了某条规则。只有你能更改。",
+      "description": "代理独自构建此项目的每个 Spec 时都遵循这些规则，除非你为该 Spec 单独更改了某条规则。只有你能更改。",
       "unreachable": "无法读取此项目的规则。",
       "invalid": "有数值缺失或超出范围。",
       "restore": "恢复为 Specrails 的初始规则",
@@ -277,25 +278,26 @@
     "why": {
       "budget": "为此 Spec 设定的时间或花费已用完。它的工作保持原样。",
       "noProgress": "同一个失败反复出现，毫无进展。",
-      "specrailsFailure": "Specrails 自身持续出故障。智能体不会绕过它。"
+      "specrailsFailure": "Specrails 自身持续出故障。代理不会绕过它。"
     }
   },
   "log": {
     "heading": "监督者做了什么",
     "earlier_one": "更早的 {{count}} 行",
     "earlier_other": "更早的 {{count}} 行",
-    "started": "它让智能体开始了第一轮。",
-    "continued": "一轮结束但未交付：它让智能体继续。",
-    "warned-budget": "上限已用掉大半：它让智能体尽快交付。",
-    "warned-no-progress": "同一个失败反复出现：它让智能体换个思路。",
-    "woken-ci": "拉取请求的检查未通过：它唤醒智能体来修复。",
-    "woken-conflict": "拉取请求已无法干净合并：它唤醒智能体来解决。",
+    "started": "它让代理开始了第一轮。",
+    "continued": "一轮结束但未交付：它让代理继续。",
+    "warned-budget": "上限已用掉大半：它让代理尽快交付。",
+    "warned-no-progress": "同一个失败反复出现：它让代理换个思路。",
+    "woken-ci": "拉取请求的检查未通过：它唤醒代理来修复。",
+    "woken-conflict": "拉取请求已无法干净合并：它唤醒代理来解决。",
     "stopped": "它停止了工作。",
     "finished": "已交付且检查通过：这条 Rail 结束了。",
     "ended-budget": "交付后上限用完：这条 Rail 结束，交付保留。",
     "ended-failure": "交付后 Specrails 自身持续出故障：这条 Rail 结束，交付保留。",
     "waiting-quota": "正在等待提供商的用量上限重置。",
     "waiting-network": "正在等待连接恢复。",
+    "waiting-limit": "正在等待支出上限重置或提高。",
     "waiting-ci": "正在等待拉取请求的检查。",
     "waiting-queue": "正在等待名额：其他 Rail 正在工作。"
   },
@@ -305,9 +307,9 @@
       "accept": "接受",
       "reject": "拒绝",
       "asks": {
-        "added": "智能体请求添加一条标准",
-        "changed": "智能体请求修改 {{id}}",
-        "retired": "智能体请求撤回 {{id}}"
+        "added": "代理请求添加一条标准",
+        "changed": "代理请求修改 {{id}}",
+        "retired": "代理请求撤回 {{id}}"
       }
     },
     "deliver": {
@@ -318,7 +320,7 @@
     "findings": {
       "title_one": "评审次数已用完，{{ids}} 仍在阻塞。",
       "title_other": "评审次数已用完，{{ids}} 仍在阻塞。",
-      "detail": "已没有评审可以解决它们。你可以带着这些发现交付，或继续与智能体一起工作。",
+      "detail": "已没有评审可以解决它们。你可以带着这些发现交付，或继续与代理一起工作。",
       "action": "带着这些发现交付",
       "confirmTitle": "带着仍在阻塞的发现交付？",
       "confirmBody": "拉取请求会在顶部说明这一点，并列出每项发现。"
@@ -342,7 +344,7 @@
     "unreviewedChanges": "上次评审之后又做了一些更改。"
   },
   "build": {
-    "prompt": "已保存。与智能体一起构建，或让智能体独自构建。",
+    "prompt": "已保存。与代理一起构建，或让代理独自构建。",
     "live": "实时构建",
     "alone": "在 Rail 上启动…"
   },
@@ -355,7 +357,7 @@
       "rules": "此 Spec 的规则"
     },
     "description": {
-      "launch": "智能体在无人在场的情况下构建它，直到交付，或被其中一条规则停止。只有你能更改这些规则。",
+      "launch": "代理在无人在场的情况下构建它，直到交付，或被其中一条规则停止。只有你能更改这些规则。",
       "relaunch": "从停止的地方继续：工作、决定和发现都保持不变。把它缺的东西补给它。",
       "rules": "Spec 被独自构建期间，这些规则一直有效。只有你能更改。"
     },
@@ -390,14 +392,15 @@
   },
   "rails": {
     "title": "Rails",
-    "subtitle": "由智能体独自构建的 Spec。",
+    "subtitle": "由代理独自构建的 Spec。",
     "notStarted": "尚未开始",
     "summary_one": "{{count}} 条 Rail · {{working}} 条在工作，共 {{capacity}} 个名额",
     "summary_other": "{{count}} 条 Rail · {{working}} 条在工作，共 {{capacity}} 个名额",
     "empty": {
       "title": "还没有 Rail",
-      "description": "已保存的 Spec 在 Rail 上启动后会显示在这里，智能体独自构建期间可以看到它已工作的时间和花费。"
-    }
+      "description": "已保存的 Spec 在 Rail 上启动后会显示在这里，代理独自构建期间可以看到它已工作的时间和花费。"
+    },
+    "limitSpent": "轨道正在等待：{{detail}}"
   },
   "board": {
     "stoppedBy": "已停止：{{rule}}",
@@ -410,8 +413,22 @@
   },
   "errors": {
     "refused": "无法完成此操作",
+    "limitSpent": "已用完一项支出上限",
     "specrailsFailed": "Specrails 自身出了故障。与你的操作无关。",
-    "unreachable": "无法读取 Spec"
+    "unreachable": "无法读取 Spec",
+    "readerMarks_one": "未保存：新读者留下了 {{count}} 条标记。采用建议、标记为没问题，或修改 Intent。",
+    "readerMarks_other": "未保存：新读者留下了 {{count}} 条标记。采用建议、标记为没问题，或修改 Intent。",
+    "openLimit": "更改上限",
+    "limitSpentDetail": "{{name}}：已花费 {{spent}}。可提高或取消上限，或等到 {{when}}。",
+    "limitSpentDetailNoReset": "{{name}}：已花费 {{spent}}。可提高或取消上限，或等待重置。",
+    "limitName": {
+      "project_day": "项目每日上限（{{amount}}）",
+      "project_week": "项目每周上限（{{amount}}）",
+      "project_month": "项目每月上限（{{amount}}）",
+      "app_day": "全应用每日上限（{{amount}}）",
+      "app_week": "全应用每周上限（{{amount}}）",
+      "app_month": "全应用每月上限（{{amount}}）"
+    }
   },
   "chain": {
     "label": "链",
@@ -472,7 +489,7 @@
       "existing": "链",
       "newChain": "新建链",
       "name": "链的名称",
-      "namePlaceholder": "里程碑 1",
+      "namePlaceholder": "链 1",
       "confirm": "加入"
     },
     "takeOutAction": "移出所在的链",
@@ -483,10 +500,6 @@
       "unsaved_one": "{{count}} 个未保存",
       "unsaved_other": "{{count}} 个未保存",
       "ready": "可以启动"
-    },
-    "notify": {
-      "held": "一条链已暂停",
-      "done": "一条链已完成"
     }
   }
 }

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { GEMINI_PLAN_MCP_POLICY_FILE, resolveBridgeScript, buildSpecrailsMcpEntry, buildAgentMcpArgs, prepareAgentMcp, prepareAgentMcpSpec, rotateAgentSessionCapability, removeAgentCapabilityFile, syncExternalServersIntoJsonFile } from './agent-mcp-config'
+import { GEMINI_PLAN_MCP_POLICY_FILE, resolveBridgeScript, buildSpecrailsMcpEntry, buildAgentMcpArgs, prepareAgentMcp, prepareAgentMcpSpec, removeAgentCapabilityFile, syncExternalServersIntoJsonFile } from './agent-mcp-config'
 import { syncLocalAdapters } from './providers/local-adapter-registry'
 import { unregisterAdapter } from './providers/registry'
 
@@ -130,9 +130,6 @@ describe('agent MCP capability transport', () => {
     const file = specs[0]!.env!.SPECRAILS_AGENT_CAPABILITY_FILE!
     expect(fs.readFileSync(file, 'utf8')).toBe(capability)
     if (process.platform !== 'win32') expect(fs.statSync(file).mode & 0o777).toBe(0o600)
-    // A new turn rotates the same file the long-lived bridge reads per request.
-    rotateAgentSessionCapability('conv-core', 4200, 'd'.repeat(43))
-    expect(fs.readFileSync(file, 'utf8')).toBe('d'.repeat(43))
     removeAgentCapabilityFile('conv-core')
     expect(fs.existsSync(file)).toBe(false)
   })

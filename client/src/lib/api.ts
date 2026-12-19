@@ -21,9 +21,6 @@ export function getActiveProjectId(): string | null {
   return _activeProjectId
 }
 
-/** @deprecated alias kept for tests; prefer `setActiveProjectId`. */
-export const setApiContext = (projectId: string | null): void => setActiveProjectId(projectId)
-
 export function getApiBase(projectId: string | null = _activeProjectId): string {
   if (!projectId) {
     throw new Error('getApiBase called with no active project — call setActiveProjectId first')

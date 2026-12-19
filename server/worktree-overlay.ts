@@ -60,7 +60,7 @@ import { cloneCopySync } from './util/clone-copy'
 
 const OPENSPEC_CONFIG_FILES = ['openspec/config.yaml', 'openspec/config.yml'] as const
 
-export interface WorktreeOverlayInput {
+interface WorktreeOverlayInput {
   /** The isolated rail worktree (spawn cwd). */
   worktreePath: string
   /** Effective artifact root: the WORKSPACE for relocated projects, the repo
@@ -102,24 +102,15 @@ export interface OverlayUserScope {
   children: readonly string[]
 }
 
-export interface WorktreeOverlayResult {
+interface WorktreeOverlayResult {
   /** Worktree-relative POSIX paths of every overlay-owned entry (links, copies,
    *  the manifest) — cumulative across passes on a resumed worktree. The caller
-   *  MUST enforce them as commit exclusions so they never reach the branch. */
+   *  MUST enforce them as commit exclusions so they never reach the branch.
+   *  Only paths authenticated against the overlay sources are listed. */
   createdPaths: string[]
-  /** Immutable cleanup proof for each returned path. Automatic worktree
-   * removal must re-check these fingerprints before excluding overlay files
-   * from its cleanliness inspection. */
-  cleanupEvidence: OverlayCleanupEvidence[]
   /** Non-fatal, human-readable problems (entry-level failures). Non-empty means
    *  the run may be missing commands/agents — surface it to the user. */
   warnings: string[]
-}
-
-export interface OverlayCleanupEvidence {
-  path: string
-  kind: 'symlink' | 'file' | 'directory'
-  digest: string
 }
 
 /** Overlay manifest filename (worktree root). Overlay-owned + git-excluded. */
@@ -130,10 +121,10 @@ export const OVERLAY_MANIFEST = '.sr-rail-overlay.json'
  * can tell Specrails's own kit (regenerable, removed) from something a person
  * or an agent changed (kept in the safety archive). v1 manifests carry paths only.
  */
-export const OVERLAY_MANIFEST_VERSION = 2
+const OVERLAY_MANIFEST_VERSION = 2
 
 /** What the overlay wrote at one manifest path. */
-export type OverlayManifestRecord =
+type OverlayManifestRecord =
   /** A link; `target` is the absolute resolved target. */
   | { kind: 'symlink'; target: string }
   /** A copied file. `json` is the parsed body of the managed local settings,
@@ -142,7 +133,7 @@ export type OverlayManifestRecord =
   /** A dereferencing directory copy (link fallback): its dereferenced digest. */
   | { kind: 'directory'; digest: string }
 
-export interface OverlayManifest {
+interface OverlayManifest {
   version: number
   paths: string[]
   records: Record<string, OverlayManifestRecord>
@@ -161,11 +152,11 @@ export const MANAGED_LOCAL_SETTINGS = '.claude/settings.local.json'
  * commit-excluded across every later overlay pass, whatever their content.
  */
 const GENERATED_PATH = /^\.(?:claude|codex|gemini|kimi-code)\/agents\/custom-sr-[a-z0-9-]+\.(?:md|toml)$/
-export const GENERATED_HANDOFF_PATH = '.specrails/intent-handoff.md'
+const GENERATED_HANDOFF_PATH = '.specrails/intent-handoff.md'
 /** The person's own CLAUDE.md, carried into an interactive session as a project rule. */
 export const USER_INSTRUCTIONS_RULE_PATH = `.claude/rules/${USER_INSTRUCTIONS_RULE}`
 
-export function isDesktopGeneratedPath(rel: string): boolean {
+function isDesktopGeneratedPath(rel: string): boolean {
   return GENERATED_PATH.test(rel) || rel === GENERATED_HANDOFF_PATH || rel === USER_INSTRUCTIONS_RULE_PATH
 }
 
@@ -263,7 +254,7 @@ export function readOverlayManifest(manifestPath: string): OverlayManifest | nul
 }
 
 /** Parse manifest text (see {@link readOverlayManifest}). */
-export function parseOverlayManifest(text: string): OverlayManifest | null {
+function parseOverlayManifest(text: string): OverlayManifest | null {
   try {
     const raw = JSON.parse(text) as unknown
     const paths = Array.isArray(raw) ? raw : (raw as { paths?: unknown })?.paths
@@ -287,7 +278,7 @@ export function parseOverlayManifest(text: string): OverlayManifest | null {
 }
 
 /** Describe what is at `target` now, for the manifest. Null for anything else. */
-export function overlayManifestRecordFor(target: string, rel: string): OverlayManifestRecord | null {
+function overlayManifestRecordFor(target: string, rel: string): OverlayManifestRecord | null {
   try {
     const stat = fs.lstatSync(target)
     if (stat.isSymbolicLink()) {
@@ -343,7 +334,7 @@ function withoutSpecrailsSettings(settings: Record<string, unknown>, baseline: R
  * Specrails-owned entries; copied directories their dereferenced digest.
  * Anything unreadable or of another kind is unproven (false).
  */
-export function matchesOverlayManifestRecord(target: string, rel: string, record: OverlayManifestRecord): boolean {
+function matchesOverlayManifestRecord(target: string, rel: string, record: OverlayManifestRecord): boolean {
   const live = overlayManifestRecordFor(target, rel)
   if (!live || live.kind !== record.kind) return false
   if (live.kind === 'symlink' && record.kind === 'symlink') return live.target === record.target
@@ -352,15 +343,6 @@ export function matchesOverlayManifestRecord(target: string, rel: string, record
   if (live.sha256 === record.sha256 && live.size === record.size) return true
   if (rel !== MANAGED_LOCAL_SETTINGS || !live.json || !record.json) return false
   return withoutSpecrailsSettings(live.json, record.json) === withoutSpecrailsSettings(record.json, record.json)
-}
-
-/** v1 manifests have no records: the managed local settings are provably
- *  Specrails's own only when nothing but Specrails-owned entries remain. */
-export function isSpecrailsOnlyLocalSettings(target: string): boolean {
-  const stat = lstatSafe(target)
-  if (!stat?.isFile() || stat.isSymbolicLink()) return false
-  const parsed = readJsonObject(target)
-  return !!parsed && withoutSpecrailsSettings(parsed, null) === '{}'
 }
 
 function safeRelativePath(value: string): string | null {
@@ -459,35 +441,34 @@ function dereferencedDigest(target: string, ancestors = new Set<string>()): stri
   }
 }
 
-export function fingerprintOverlayCleanupPath(
-  target: string,
-): Omit<OverlayCleanupEvidence, 'path'> | null {
+/** Whether an entry is still readable as what the overlay writes: a link, a
+ * regular file, or a directory whose whole tree reads (no link cycle). */
+function isReadableOverlayEntry(target: string): boolean {
   try {
     const stat = fs.lstatSync(target)
     if (stat.isSymbolicLink()) {
-      const resolved = path.resolve(path.dirname(target), fs.readlinkSync(target))
-      return { kind: 'symlink', digest: sha256(['symlink\0', resolved]) }
+      fs.readlinkSync(target)
+      return true
     }
-    if (stat.isFile()) return { kind: 'file', digest: sha256(['file\0', fs.readFileSync(target)]) }
-    if (stat.isDirectory()) {
-      const digest = dereferencedDigest(target)
-      return digest ? { kind: 'directory', digest } : null
+    if (stat.isFile()) {
+      fs.accessSync(target, fs.constants.R_OK)
+      return true
     }
-    return null
+    return stat.isDirectory() && dereferencedDigest(target) !== null
   } catch {
-    return null
+    return false
   }
 }
 
 /** Authenticate candidate manifest entries against the configured overlay
- * source and capture immutable cleanup evidence. The writable manifest alone
- * never grants ownership of an arbitrary worktree path. */
-export function captureOverlayCleanupEvidence(
+ * source. The writable manifest alone never grants ownership of an arbitrary
+ * worktree path. */
+function authenticatedOverlayPaths(
   input: WorktreeOverlayInput,
   candidates: readonly string[],
   includeManifest = false,
-): OverlayCleanupEvidence[] {
-  const evidence: OverlayCleanupEvidence[] = []
+): string[] {
+  const owned: string[] = []
   const seen = new Set<string>()
   // What the last user-scope pass merged into the managed local settings.
   const carried = input.userScope ? readOverlayManifest(path.join(input.worktreePath, OVERLAY_MANIFEST))?.carried ?? null : null
@@ -498,9 +479,8 @@ export function captureOverlayCleanupEvidence(
     const destination = path.join(input.worktreePath, ...rel.split('/'))
     if (rel === OVERLAY_MANIFEST) {
       if (!includeManifest) continue
-      const fingerprint = fingerprintOverlayCleanupPath(destination)
-      if (fingerprint) {
-        evidence.push({ path: rel, ...fingerprint })
+      if (isReadableOverlayEntry(destination)) {
+        owned.push(rel)
         seen.add(rel)
       }
       continue
@@ -508,18 +488,16 @@ export function captureOverlayCleanupEvidence(
     if (isDesktopGeneratedPath(rel)) {
       // A regular file only: never a link a checkout or an agent put there.
       const stat = lstatSafe(destination)
-      const fingerprint = stat?.isFile() && !stat.isSymbolicLink() ? fingerprintOverlayCleanupPath(destination) : null
-      if (fingerprint) {
-        evidence.push({ path: rel, ...fingerprint })
+      if (stat?.isFile() && !stat.isSymbolicLink() && isReadableOverlayEntry(destination)) {
+        owned.push(rel)
         seen.add(rel)
       }
       continue
     }
     const sources = sourceCandidatesForOverlayEntry(input, rel)
     if (rel === MANAGED_LOCAL_SETTINGS && input.providerDir === '.claude' && isManagedSettingsCopy(destination, sources, carried)) {
-      const fingerprint = fingerprintOverlayCleanupPath(destination)
-      if (fingerprint) {
-        evidence.push({ path: rel, ...fingerprint })
+      if (isReadableOverlayEntry(destination)) {
+        owned.push(rel)
         seen.add(rel)
       }
       continue
@@ -545,51 +523,11 @@ export function captureOverlayCleanupEvidence(
         try { return fs.readFileSync(destination, 'utf8') === refreshLegacyInstructions(fs.readFileSync(source, 'utf8')) } catch { return false }
       })) continue
     }
-    const fingerprint = fingerprintOverlayCleanupPath(destination)
-    if (!fingerprint) continue
-    evidence.push({ path: rel, ...fingerprint })
+    if (!isReadableOverlayEntry(destination)) continue
+    owned.push(rel)
     seen.add(rel)
   }
-  return evidence
-}
-
-/** Revalidate one persisted overlay proof against the live worktree. */
-export function matchesOverlayCleanupEvidence(
-  worktreePath: string,
-  evidence: OverlayCleanupEvidence,
-): boolean {
-  const rel = safeRelativePath(evidence.path)
-  if (!rel || !/^[0-9a-f]{64}$/.test(evidence.digest)) return false
-  return matchesOverlayCleanupEvidenceAtPath(
-    path.join(worktreePath, ...rel.split('/')),
-    evidence,
-  )
-}
-
-/** Revalidate persisted evidence against an explicit path. Cleanup uses this
- * for leaf-by-leaf deletion inside an authenticated copied directory. */
-export function matchesOverlayCleanupEvidenceAtPath(
-  target: string,
-  evidence: Pick<OverlayCleanupEvidence, 'kind' | 'digest'>,
-): boolean {
-  if (!/^[0-9a-f]{64}$/.test(evidence.digest)) return false
-  const live = fingerprintOverlayCleanupPath(target)
-  return live?.kind === evidence.kind && live.digest === evidence.digest
-}
-
-/** Narrow allocation-time authority after a run. Revalidation may revoke an
- * entry but can never replace its original fingerprint with a newly modified
- * value (especially important for the source-less writable manifest). */
-export function revalidateOverlayCleanupEvidence(
-  input: WorktreeOverlayInput,
-  original: readonly OverlayCleanupEvidence[],
-): OverlayCleanupEvidence[] {
-  const originalByPath = new Map(original.map((entry) => [entry.path, entry]))
-  return captureOverlayCleanupEvidence(input, original.map((entry) => entry.path), true)
-    .filter((live) => {
-      const prior = originalByPath.get(live.path)
-      return prior?.kind === live.kind && prior.digest === live.digest
-    })
+  return owned
 }
 
 /**
@@ -709,7 +647,7 @@ function mergeLink(
       return
     }
     // The merged real dir itself is NOT recorded (precedent: the providerDir
-    // root); only its leaf links carry manifest entries + cleanup evidence.
+    // root); only its leaf links carry manifest entries.
     mergeChildren(dirSrcs, dest, rel, created, warnings, priorOwned, converted)
     return
   }
@@ -923,7 +861,7 @@ export function applyWorktreeOverlay(input: WorktreeOverlayInput): WorktreeOverl
   const warnings: string[] = []
   const created: string[] = []
   const manifestPath = path.join(worktreePath, OVERLAY_MANIFEST)
-  let prior = captureOverlayCleanupEvidence(input, readManifest(manifestPath)).map((entry) => entry.path)
+  let prior = authenticatedOverlayPaths(input, readManifest(manifestPath))
   // A full pass is Specrails' baseline: what an interactive session carried
   // from the person's user scope (links, the instructions rule) goes here,
   // and the managed local settings below are rendered without it.
@@ -937,11 +875,11 @@ export function applyWorktreeOverlay(input: WorktreeOverlayInput): WorktreeOverl
   try {
     if (!isDir(worktreePath)) {
       warnings.push(`worktree dir missing: ${worktreePath}`)
-      return { createdPaths: [], cleanupEvidence: [], warnings }
+      return { createdPaths: [], warnings }
     }
     if (path.resolve(sourceRoot) === path.resolve(worktreePath)) {
       // Paranoia: never overlay a worktree onto itself.
-      return { createdPaths: [], cleanupEvidence: [], warnings }
+      return { createdPaths: [], warnings }
     }
     const roots = overlayRootsOf(input)
     const managesLocalSettings = providerDir === '.claude' && input.policyHookCommand !== undefined
@@ -1065,9 +1003,9 @@ export function applyWorktreeOverlay(input: WorktreeOverlayInput): WorktreeOverl
       // still source-identical entry). Anything unauthenticated gets no
       // record, so release can never take it for regenerable kit.
       const records: Record<string, OverlayManifestRecord> = {}
-      for (const entry of captureOverlayCleanupEvidence(input, all)) {
-        const record = overlayManifestRecordFor(path.join(worktreePath, ...entry.path.split('/')), entry.path)
-        if (record) records[entry.path] = record
+      for (const rel of authenticatedOverlayPaths(input, all)) {
+        const record = overlayManifestRecordFor(path.join(worktreePath, ...rel.split('/')), rel)
+        if (record) records[rel] = record
       }
       const manifest: OverlayManifest = { version: OVERLAY_MANIFEST_VERSION, paths: all, records }
       fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2))
@@ -1076,11 +1014,10 @@ export function applyWorktreeOverlay(input: WorktreeOverlayInput): WorktreeOverl
       warnings.push(`failed to write overlay manifest: ${errMsg(err)}`)
     }
   }
-  const cleanupEvidence = captureOverlayCleanupEvidence(input, all, true)
-  return { createdPaths: cleanupEvidence.map((entry) => entry.path), cleanupEvidence, warnings }
+  return { createdPaths: authenticatedOverlayPaths(input, all, true), warnings }
 }
 
-export interface GeneratedOverlayFile {
+interface GeneratedOverlayFile {
   /** Worktree-relative POSIX path; must be a Desktop-generated path. */
   rel: string
   content: string
@@ -1088,7 +1025,7 @@ export interface GeneratedOverlayFile {
   mode?: 'replace' | 'create'
 }
 
-export interface GeneratedOverlayResult {
+interface GeneratedOverlayResult {
   written: string[]
   removed: string[]
   warnings: string[]
@@ -1154,25 +1091,6 @@ function ensureLocalDirectory(worktreePath: string, relDir: string, manifest: Ov
   return true
 }
 
-/**
- * Write Desktop-generated files into a worktree as overlay-owned entries
- * (recorded in the overlay manifest: excluded from every commit and from the
- * Intent diff) and remove the ones no longer wanted. A path the checkout owns
- * is never overwritten; a removed file the agent changed is left (still
- * excluded). Idempotent; never throws.
- */
-export function writeGeneratedOverlayFiles(worktreePath: string, files: readonly GeneratedOverlayFile[], remove: readonly string[] = []): GeneratedOverlayResult {
-  const result: GeneratedOverlayResult = { written: [], removed: [], warnings: [] }
-  if (!isDir(worktreePath)) {
-    result.warnings.push(`worktree dir missing: ${worktreePath}`)
-    return result
-  }
-  const manifestPath = path.join(worktreePath, OVERLAY_MANIFEST)
-  const manifest: OverlayManifest = readOverlayManifest(manifestPath) ?? { version: OVERLAY_MANIFEST_VERSION, paths: [], records: {} }
-  if (applyGeneratedFiles(worktreePath, manifest, files, remove, result)) writeManifest(manifestPath, manifest, result.warnings)
-  return result
-}
-
 /** Persist a manifest edited in place (paths deduped, the carried settings kept). */
 function writeManifest(manifestPath: string, manifest: OverlayManifest, warnings: string[]): void {
   try {
@@ -1233,7 +1151,7 @@ function applyGeneratedFiles(worktreePath: string, manifest: OverlayManifest, fi
   return changed
 }
 
-export interface UserScopeOverlayInput {
+interface UserScopeOverlayInput {
   /** Provider dir the entries are linked under (`.claude`). */
   providerDir: string
   /** The person's own provider config dir and the children linked from it. */

@@ -1,10 +1,10 @@
 /**
- * App-level tools the title bar opens: the live board, all-projects analytics,
- * the docs, the mobile companion and settings. The title bar sits outside the
- * desktop shell that owns them, so it asks through a window event (same idea as
- * `live-board-events` and `inbox-events`); the shell listens and opens the tool.
+ * App-level tools the title bar opens: all-projects analytics, the docs, the
+ * mobile companion and settings. The title bar sits outside the desktop shell
+ * that owns them, so it asks through a window event (same idea as
+ * `inbox-events`); the shell listens and opens the tool.
  */
-export const SHELL_TOOLS = ['live-board', 'analytics', 'docs', 'companion', 'settings'] as const
+const SHELL_TOOLS = ['analytics', 'docs', 'companion', 'settings'] as const
 export type ShellTool = (typeof SHELL_TOOLS)[number]
 
 export const OPEN_SHELL_TOOL_EVENT = 'specrails:open-shell-tool'

@@ -1,8 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { cn } from '../../../lib/utils'
-import { useProviderBilling } from '../../../hooks/useLaunchForecast'
-import { formatUsdBand } from '../../../lib/launch-forecast'
-import { formatUsd } from '../../../lib/format-usd'
+import { useProviderBilling } from '../../../hooks/useProviderBilling'
+import { formatUsdBand } from '../../../lib/provider-billing'
 import { sampleBilling, type SampleEstimate, type SamplePreset } from '../lib/sample-model'
 
 interface SampleCostStatementProps {
@@ -16,7 +15,7 @@ interface SampleCostStatementProps {
  * a dollar figure only when the provider is positively known to be billed per
  * use; a plan-billed provider gets "no extra charge", a local engine "no API
  * cost", and anything unknown shows the figure as conditional. It is always an
- * estimate, never a quote, and a cloud run states its soft cap.
+ * estimate, never a quote; the project's spending limits still apply.
  */
 export function SampleCostStatement({ preset, estimate, className }: SampleCostStatementProps) {
   const { t, i18n } = useTranslation('onboarding')
@@ -29,7 +28,6 @@ export function SampleCostStatement({ preset, estimate, className }: SampleCostS
     <div className={cn('space-y-0.5 text-caption text-muted-foreground', className)} data-testid="sample-cost" data-billing={kind}>
       <p className="text-label text-foreground">{t(`cost.${kind}`, { usd, time })}</p>
       <p>{t('cost.using', { model: preset.model, provider: preset.provider })}</p>
-      {preset.runCapUsd !== null && <p>{t('cost.cap', { cap: formatUsd(preset.runCapUsd, lang) })}</p>}
     </div>
   )
 }

@@ -48,7 +48,7 @@ export function deviceViewerUrl(port: number, target: DeviceTarget): string {
   return url.toString()
 }
 
-export interface DeviceWindowDeps {
+interface DeviceWindowDeps {
   secretsDir: string
   /** Tapflow's relay port when Specrails runs it, else null. */
   port: () => number | null

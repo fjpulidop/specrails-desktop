@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  clampRatio, equalizeAt, equalizeTree, findPanePath, fitTree, fitsIn, leaf, minimumSize, movePane, movePaneInDirection,
-  neighborPane, nodeAt, paneRects, paneWeight, parseSplitTree, pruneTree, ratioBounds, removePane, replacePane, sameShape,
-  setRatioAt, snapRatio, splitDividers, splitLeaves, splitPane, swapPanes, PRIMARY_PANE,
-  type SplitBranch, type SplitNode,
-} from '../mission-split-tree'
+import { clampRatio, equalizeAt, equalizeTree, findPanePath, fitTree, fitsIn, leaf, minimumSize, movePane, movePaneInDirection, neighborPane, nodeAt, paneRects, paneWeight, parseSplitTree, ratioBounds, removePane, replacePane, sameShape, setRatioAt, snapRatio, splitDividers, splitLeaves, splitPane, swapPanes, PRIMARY_PANE, type SplitBranch, type SplitNode } from '../mission-split-tree'
 
 const row = (first: SplitNode, second: SplitNode, ratio = 0.5): SplitNode => ({ type: 'split', direction: 'row', first, second, ratio })
 const column = (first: SplitNode, second: SplitNode, ratio = 0.5): SplitNode => ({ type: 'split', direction: 'column', first, second, ratio })
@@ -143,10 +138,6 @@ describe('geometry', () => {
 })
 
 describe('persistence helpers', () => {
-  it('prunes panes and collapses their splits', () => {
-    expect(pruneTree(row(A, column(B, C)), (id) => id !== 'b')).toEqual(row(A, C))
-    expect(pruneTree(A, () => false)).toBeNull()
-  })
   it('parses a stored tree, repairing ratios and dropping duplicates and junk', () => {
     expect(parseSplitTree(JSON.parse(JSON.stringify(row(leaf(PRIMARY_PANE), column(B, C, 0.3)))))).toEqual(row(leaf(PRIMARY_PANE), column(B, C, 0.3)))
     expect(parseSplitTree({ type: 'split', direction: 'row', first: A, second: A, ratio: 0.5 })).toEqual(A)

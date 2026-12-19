@@ -24,8 +24,6 @@ import type { DbInstance } from '../db'
 
 export type McpTier = 'read' | 'write' | 'ai-spawn' | 'destructive'
 
-export const MCP_TIERS: readonly McpTier[] = ['read', 'write', 'ai-spawn', 'destructive'] as const
-
 /** desktop_settings keys for the opt-out tiers (all on by default; read is implicit). */
 export const TIER_SETTING_KEY: Record<Exclude<McpTier, 'read'>, string> = {
   write: 'mcp_tier_write',

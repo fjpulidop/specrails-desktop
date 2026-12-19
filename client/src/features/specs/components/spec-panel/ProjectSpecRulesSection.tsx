@@ -25,7 +25,7 @@ const tidied = (rules: SpecRules): SpecRules => ({ ...rules, machine: { ...rules
  * Writes what moved, one rule at a time: a rule that now says what Specrails starts with
  * loses the project's own value; any other that moved is set for the project.
  */
-export async function saveProjectRules(projectId: string, before: SpecRules, after: SpecRules, defaults: SpecRules): Promise<ProjectRules | null> {
+async function saveProjectRules(projectId: string, before: SpecRules, after: SpecRules, defaults: SpecRules): Promise<ProjectRules | null> {
   let last: ProjectRules | null = null
   for (const rule of SPEC_RULE_NAMES) {
     if (same(before[rule], after[rule])) continue

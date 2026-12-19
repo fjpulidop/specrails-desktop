@@ -19,7 +19,6 @@ import { runStateLook } from '../../../components/ui/run-state/run-state'
 import { useInboxItemText } from '../hooks/useInboxItemText'
 import { useAttentionPrefs } from '../../../hooks/useAttentionPrefs'
 import { notifyError } from '../../../lib/notify-error'
-import { RunQuestionCard } from '../../../components/run-question/RunQuestionCard'
 
 export { primaryLabelKey } from '../lib/inbox-model'
 
@@ -48,13 +47,13 @@ function InboxRow({ item, inbox }: { item: InboxItem; inbox: InboxValue }) {
   const state = inboxItemRunState(item)
   const working = inbox.busy.has(item.id)
   const age = compactRelativeTime(item.at)
-  // A failed or blocked run says WHY in plain words; an unknown cause says so, the raw outcome (often English) stays on hover.
-  const { title, kindLabel, detail: detailText, rawDetail } = useInboxItemText(item)
+  // Why it waits, in plain words (the server's one line, a limit's figures, a chain's progress).
+  const { title, kindLabel, detail: detailText } = useInboxItemText(item)
   const unseen = inbox.showsUnseen(item)
   const mute = useProjectMute(item.projectId, item.projectName)
   const moreLabel = t('more', { title })
   return (
-    <li className="flex items-start gap-2.5 rounded-card border border-border/50 bg-card/40 px-3 py-2.5" data-testid="inbox-row" data-kind={item.kind} data-item-id={item.id} data-cause={item.diagnosis?.kind} data-unseen={unseen || undefined}>
+    <li className="flex items-start gap-2.5 rounded-card border border-border/50 bg-card/40 px-3 py-2.5" data-testid="inbox-row" data-kind={item.kind} data-item-id={item.id} data-unseen={unseen || undefined}>
       {/* The kind's state in the status vocabulary (its words are the kind label). */}
       <RunStateGlyph state={state} size="md" className="mt-0.5" />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -69,19 +68,10 @@ function InboxRow({ item, inbox }: { item: InboxItem; inbox: InboxValue }) {
           </p>
           <p className="truncate text-caption text-muted-foreground">
             <span className={runStateLook(state).text}>{kindLabel}</span>
-            {detailText && !item.question && <span title={rawDetail ?? undefined}>{` · ${detailText}`}</span>}
+            {detailText && <span>{` · ${detailText}`}</span>}
             {age ? ` · ${age === 'now' ? t('age.now') : t('age.ago', { age: localizedRelativeTime(item.at) })}` : ''}
           </p>
         </div>
-        {item.kind === 'question' && item.question ? (
-          // The question itself, answerable right here; the run stays one click away.
-          <div className="space-y-1.5">
-            <RunQuestionCard question={item.question} projectId={item.projectId} runId={item.subjectId} density="compact" />
-            <Button size="sm" variant="ghost" className="h-7 px-2 text-caption text-muted-foreground" data-testid="inbox-open-run" onClick={() => { void inbox.runPrimary(item) }}>
-              {t('actions.open')}
-            </Button>
-          </div>
-        ) : (
         <div>
           <Button
             size="sm"
@@ -96,7 +86,6 @@ function InboxRow({ item, inbox }: { item: InboxItem; inbox: InboxValue }) {
             {working ? t('working') : t(primaryLabelKey(item))}
           </Button>
         </div>
-        )}
       </div>
       <DropdownMenu>
         <DropdownMenuTrigger

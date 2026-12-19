@@ -36,10 +36,7 @@ vi.mock('../../../../hooks/useDesktop', () => ({
     projects: mockProjects,
     activeProjectId: null,
     isLoading: false,
-    setupProjectIds: new Set(),
     setActiveProjectId: vi.fn(),
-    startSetupWizard: vi.fn(),
-    completeSetupWizard: vi.fn(),
     addProject: vi.fn(),
     removeProject: mockRemoveProject,
   }),
@@ -50,7 +47,6 @@ const desktopSettings = {
   version: '2.3.4',
   runningPort: 4395,
   databasePath: '~/.specrails-dev/.specrails/desktop.sqlite',
-  specrailsTechUrl: 'http://localhost:3000',
 }
 
 const budgetResponse = { desktopDailyBudgetUsd: null, costToday: 0, budgetUtilizationPct: null }
@@ -304,11 +300,6 @@ describe('GlobalSettingsPage (Settings dialog)', () => {
     })
   })
 
-
-
-
-
-
   it('About shows the port and project count', async () => {
     render(<GlobalSettingsPage open={true} onClose={vi.fn()} />)
     await waitFor(() => {
@@ -352,70 +343,14 @@ describe('GlobalSettingsPage (Settings dialog)', () => {
     })
   })
 
-
-  it('renders Spend limits & alerts section', async () => {
+  it('renders Spend limits section', async () => {
     render(<GlobalSettingsPage open={true} onClose={vi.fn()} />)
     await waitFor(() => {
-      expect(screen.getByText('Spend limits & alerts')).toBeInTheDocument()
-      expect(screen.getByPlaceholderText(/e\.g\. 0\.50/i)).toBeInTheDocument()
+      expect(screen.getByText('Spend limits')).toBeInTheDocument()
     })
-  })
-
-  it('saves cost alert threshold successfully', async () => {
-    const user = userEvent.setup()
-    const { toast } = await import('sonner')
-    global.fetch = vi.fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => desktopSettings })          // GET settings
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ webhooks: [] }) })   // GET webhooks
-      .mockResolvedValueOnce({ ok: true, json: async () => budgetResponse })       // GET budget
-      .mockResolvedValue({ ok: true, json: async () => defaultTerminalSettings })  // catch-all
-    render(<GlobalSettingsPage open={true} onClose={vi.fn()} />)
-    await waitFor(() => {
-      expect(screen.getByPlaceholderText(/e\.g\. 0\.50/i)).toBeInTheDocument()
-    })
-    const input = screen.getByPlaceholderText(/e\.g\. 0\.50/i) as HTMLInputElement
-    await user.type(input, '0.50')
-    expect(screen.getByTestId('advanced-save-bar')).toHaveAttribute('data-sticky', 'true')
-    await user.click(within(screen.getByTestId('advanced-save-bar')).getByRole('button', { name: /save/i }))
-    await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith('Alert set for runs over $0.50')
-    })
-  })
-
-  it('disables cost alert when threshold is blank', async () => {
-    const user = userEvent.setup()
-    const { toast } = await import('sonner')
-    global.fetch = vi.fn().mockImplementation((url: string) => {
-      if (typeof url === 'string' && url.includes('/api/settings')) {
-        return Promise.resolve({ ok: true, json: async () => ({ ...desktopSettings, costAlertThresholdUsd: 2 }) })
-      }
-      return defaultFetchMock(url)
-    })
-    render(<GlobalSettingsPage open={true} onClose={vi.fn()} />)
-    const input = await screen.findByPlaceholderText(/e\.g\. 0\.50/i) as HTMLInputElement
-    await waitFor(() => expect(input.value).toBe('2'))
-    expect(within(screen.getByTestId('advanced-save-bar')).getByRole('button', { name: /save/i })).toBeDisabled()
-    await user.clear(input)
-    await user.click(within(screen.getByTestId('advanced-save-bar')).getByRole('button', { name: /save/i }))
-    await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith('Cost alerts off')
-    })
-  })
-
-  it('shows error when cost alert threshold is invalid', async () => {
-    const user = userEvent.setup()
-    const { toast } = await import('sonner')
-    global.fetch = vi.fn().mockImplementation(defaultFetchMock)
-    render(<GlobalSettingsPage open={true} onClose={vi.fn()} />)
-    await waitFor(() => {
-      expect(screen.getByPlaceholderText(/e\.g\. 0\.50/i)).toBeInTheDocument()
-    })
-    const input = screen.getByPlaceholderText(/e\.g\. 0\.50/i) as HTMLInputElement
-    await user.type(input, '-1')
-    await user.click(within(screen.getByTestId('advanced-save-bar')).getByRole('button', { name: /save/i }))
-    await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith('Enter a positive number or leave blank to disable')
-    })
+    // No per-run cost alert any more: nothing reads it since runs are gone.
+    expect(screen.queryByPlaceholderText(/e\.g\. 0\.50/i)).not.toBeInTheDocument()
+    expect(screen.queryByTestId('advanced-save-bar')).not.toBeInTheDocument()
   })
 
   it('shows the app-wide daily limit read-only and links to Analytics ▸ Spend limits instead of editing it', async () => {
@@ -540,6 +475,9 @@ describe('GlobalSettingsPage — Outbound webhooks', () => {
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith('Webhook added')
     })
+    // A new webhook is told the Spec moves that need a person by default.
+    const post = vi.mocked(global.fetch).mock.calls.find(([u, o]) => u === '/api/webhooks' && (o as { method?: string } | undefined)?.method === 'POST')!
+    expect(JSON.parse(String((post[1] as RequestInit).body)).events).toEqual(['spec.delivered', 'spec.stopped', 'spec.discarded'])
   })
 
   it('shows error when adding webhook fails with server message', async () => {
@@ -578,6 +516,13 @@ describe('GlobalSettingsPage — Outbound webhooks', () => {
     await waitFor(() => {
       expect(screen.getByText('https://example.com/hook')).toBeInTheDocument()
     })
+  })
+
+  it('shows a saved legacy event name as the Spec move that replaced it, and drops the gone ones', async () => {
+    global.fetch = makeFetchWithWebhooks([{ ...mockWebhook, events: JSON.stringify(['job.failed', 'job.completed', 'daily_budget_exceeded', 'spec.started']) }])
+    render(<GlobalSettingsPage open={true} onClose={vi.fn()} />)
+    expect(await screen.findByText('Spec started, Spec delivered, Spec stopped')).toBeInTheDocument()
+    expect(screen.queryByText(/job\.|daily_budget/)).not.toBeInTheDocument()
   })
 
   it('toggles a webhook on/off', async () => {
@@ -657,9 +602,10 @@ describe('GlobalSettingsPage — Outbound webhooks', () => {
     await waitFor(() => {
       expect(screen.getByText('Outbound webhooks')).toBeInTheDocument()
     })
-    // Find the "Daily limit exceeded" checkbox and toggle it
-    const checkbox = screen.getByRole('checkbox', { name: /daily limit exceeded/i })
-    expect((checkbox as HTMLInputElement).checked).toBe(false)
+    // The five Spec moves; delivered, stopped and discarded are on by default.
+    const names = ['Spec started', 'Spec delivered', 'Spec stopped', 'Spec closed', 'Spec discarded']
+    expect(names.map((name) => (screen.getByRole('checkbox', { name }) as HTMLInputElement).checked)).toEqual([false, true, true, false, true])
+    const checkbox = screen.getByRole('checkbox', { name: 'Spec started' })
     await user.click(checkbox)
     expect((checkbox as HTMLInputElement).checked).toBe(true)
   })
@@ -696,7 +642,7 @@ describe('GlobalSettingsPage — Notifications', () => {
     render(<GlobalSettingsPage open={true} onClose={vi.fn()} initialSection="notifications" />)
     const card = await screen.findByTestId('attention-settings')
     expect(within(card).getByRole('switch', { name: 'Notify me' })).toHaveAttribute('aria-checked', 'true')
-    for (const label of ['Questions and replies', 'Reviews ready', 'Failures', 'Spending limits', 'Finished jobs']) {
+    for (const label of ['Questions and replies', 'Reviews ready', 'Failures', 'Spending limits', 'Delivered Specs']) {
       expect(within(card).getByRole('switch', { name: label })).toHaveAttribute('aria-checked', 'true')
     }
     expect(within(card).getByRole('switch', { name: 'Play a sound' })).toHaveAttribute('aria-checked', 'false')
@@ -707,7 +653,7 @@ describe('GlobalSettingsPage — Notifications', () => {
   it('saves a category on the server and keeps the switch in step', async () => {
     const user = userEvent.setup()
     render(<GlobalSettingsPage open={true} onClose={vi.fn()} initialSection="notifications" />)
-    const done = await screen.findByRole('switch', { name: 'Finished jobs' })
+    const done = await screen.findByRole('switch', { name: 'Delivered Specs' })
     await user.click(done)
     await waitFor(() => expect(patches).toEqual([{ categories: { done: false } }]))
     expect(done).toHaveAttribute('aria-checked', 'false')
@@ -735,7 +681,7 @@ describe('GlobalSettingsPage — Notifications', () => {
     render(<GlobalSettingsPage open={true} onClose={vi.fn()} initialSection="notifications" />)
     await waitFor(() => expect(patches).toEqual([{ categories: { done: false } }]))
     await waitFor(() => expect(localStorage.getItem('specrails-os-notifications')).toBeNull())
-    expect(await screen.findByRole('switch', { name: 'Finished jobs' })).toHaveAttribute('aria-checked', 'false')
+    expect(await screen.findByRole('switch', { name: 'Delivered Specs' })).toHaveAttribute('aria-checked', 'false')
   })
 })
 

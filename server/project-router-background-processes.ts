@@ -2,23 +2,13 @@ import type { Request, Response } from 'express'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import { getBackgroundProcessLogs, listBackgroundProcesses, startBackgroundProcess } from './transient-children'
 import { getProjectRepositories, resolveProjectRepository, RepositoryValidationError } from './project-repositories'
-import { BackgroundProcessOwnershipLostError, backgroundProcessHooks, backgroundStartBusyReason, resolveBackgroundCwd, stopOwnedBackgroundProcess } from './modules/terminals/runtime/background-process-service'
+import { BackgroundProcessOwnershipLostError, backgroundProcessHooks, resolveBackgroundCwd, stopOwnedBackgroundProcess } from './modules/terminals/runtime/background-process-service'
 import { withAppUrls } from './modules/terminals/runtime/app-urls'
-
-/** The chat's ACTIVE Intent with a worktree (null when none or the lookup fails). */
-function activeFlow(c: { flow?: { getByConversation(id: string): { id: string; state: string; step: string | null; worktreePath: string | null; repositoryId?: string | null } | null } }, chatId: string): { flowId: string; worktreePath: string; repositoryId?: string } | null {
-  try {
-    const flow = c.flow?.getByConversation(chatId)
-    if (!flow || flow.state !== 'active' || flow.step !== null || !flow.worktreePath) return null
-    return { flowId: flow.id, worktreePath: flow.worktreePath, ...(flow.repositoryId ? { repositoryId: flow.repositoryId } : {}) }
-  } catch {
-    return null
-  }
-}
+import { missionCheckout } from './modules/terminals/runtime/mission-checkout'
 
 function processQuery(req: Request, res: Response): { pid: number; chatId: string; processId?: string } | null {
   const pid = Number(req.params.pid)
-  // PID 0 names an observed entry (a mobile test between steps), always with its processId.
+  // PID 0 names an observed entry, always with its processId.
   if (!Number.isSafeInteger(pid) || pid < 0 || (pid === 0 && typeof req.query.processId !== 'string')) { res.status(400).json({ error: 'pid must be a positive integer (0 only with processId)' }); return null }
   const chatId = typeof req.query.chatId === 'string' ? req.query.chatId.trim() : ''
   if (!chatId) { res.status(400).json({ error: 'chatId is required' }); return null }
@@ -50,25 +40,20 @@ export function registerBackgroundProcessRoutes({ router, ctx }: ProjectRoutesDe
   })
 
   router.post('/:projectId/background-processes', (req, res) => {
-    const { command, cwd, chatId, repositoryId, confirmed, allowWhileBusy } = req.body ?? {}
+    const { command, cwd, chatId, repositoryId, confirmed } = req.body ?? {}
     const c = ctx(req)
     if (typeof command !== 'string' || !command.trim()) { res.status(400).json({ error: 'command is required' }); return }
     if (typeof chatId !== 'string' || !chatId.trim()) { res.status(400).json({ error: 'chatId is required' }); return }
     if (confirmed !== true) { res.status(400).json({ error: 'confirmed must be true after explicit user confirmation' }); return }
     try {
-      const busyReason = backgroundStartBusyReason(c)
-      if (busyReason && allowWhileBusy !== true) {
-        res.status(409).json({ error: 'project is busy', reason: busyReason, hint: 'Wait for the running job/loop to finish, or pass allowWhileBusy:true only after explicit user confirmation.' }); return
-      }
       if (repositoryId !== undefined && (typeof repositoryId !== 'string' || !repositoryId.trim())) throw new RepositoryValidationError('repositoryId must be a nonempty string')
       const multiRepository = getProjectRepositories(c.project).length > 1
-      // Inside an ACTIVE Intent of a multi-repository project the repository is
-      // the Intent's own: the process runs in the Intent worktree, tagged with the
-      // Intent so it stops with it (as the in-app agent's specrails_background(start) does).
-      const flow = multiRepository && repositoryId === undefined ? activeFlow(c, chatId.trim()) : null
+      // A mission that is building a Spec in a multi-repository project runs its processes in that
+      // Spec's checkout, tagged with the build so they stop with it (as the in-app agent's own start does).
+      const flow = multiRepository && repositoryId === undefined ? missionCheckout(c.project, chatId.trim()) : null
       if (flow) {
         const repository = resolveProjectRepository(c.project, flow.repositoryId)
-        const process = startBackgroundProcess(command.trim(), resolveBackgroundCwd(flow.worktreePath, cwd, 'the Intent worktree'), chatId.trim(), c.project.id,
+        const process = startBackgroundProcess(command.trim(), resolveBackgroundCwd(flow.path, cwd, "the Spec's checkout"), chatId.trim(), c.project.id,
           backgroundProcessHooks(c.broadcast), { repositoryId: repository.id, repositoryName: repository.name, flowId: flow.flowId })
         res.status(202).json({ ok: true, repositoryId: repository.id, flowId: flow.flowId, process }); return
       }

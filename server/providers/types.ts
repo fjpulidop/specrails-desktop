@@ -1,6 +1,6 @@
 // Provider adapter contract.
 //
-// Managers (chat, queue, agent-refine, setup, profile, plugin, explore-cwd,
+// Managers (chat, spec generation, setup, profile, plugin, explore-cwd,
 // result-event, project-router) consume this contract exclusively for
 // spawn-time decisions. Branching on `adapter.capabilities.*` is fine;
 // branching on `provider === 'claude'` is forbidden.
@@ -15,9 +15,6 @@ export type SpawnAction =
   | 'chat-stream'
   | 'rail-job'
   | 'spec-gen'
-  | 'agent-refine'
-  | 'setup-enrich'
-  | 'setup-enrich-resume'
   | 'auto-title'
 
 /** Reasoning-effort tiers, shared by the spawn layer and the UI selectors.
@@ -145,26 +142,11 @@ export interface DetectionResult {
   error?: string
 }
 
-export interface ProviderCapabilities {
+interface ProviderCapabilities {
   /** CLI supports resuming a session by id natively (no synthetic id workaround). */
   nativeResume: boolean
-  /** CLI emits JSONL events natively (e.g. `--json` or stream-json). */
-  nativeStreamJson: boolean
   /** CLI reports `total_cost_usd` in its terminal event. */
   nativeCostUsd: boolean
-  /**
-   * CLI emits enough usage telemetry for Desktop to report aggregate token and
-   * cost totals. Optional/absent means yes for backwards compatibility.
-   *
-   * This is distinct from `nativeCostUsd`: Codex and Gemini report tokens that
-   * Desktop can price locally. A provider that reports neither sets this false
-   * so callers preserve "unavailable" instead of manufacturing zeroes.
-   */
-  reportsUsage?: boolean
-  /** CLI honours environment variables for OTLP export. */
-  nativeOtelEnv: boolean
-  /** Provider runtime reads `SPECRAILS_PROFILE_PATH` env var. */
-  profileEnvSupport: boolean
   /** CLI accepts a `--system-prompt`-style flag. When false, the adapter folds
    *  the system prompt into the user prompt before spawning. */
   systemPromptArg: boolean
@@ -179,19 +161,6 @@ export interface ProviderCapabilities {
    * mission keeps the legacy session policy and the limitation is documented.
    */
   missionReadOnlySession?: { permissions: 'bypass' | 'workspace-write' | 'read-only'; tools: 'default' | 'read-only' }
-  /**
-   * Project sidebar chat must fold its dynamic app system prompt into the user
-   * turn. Explore remains grounded by the provider instruction file in its
-   * isolated cwd, avoiding duplicate long-form framing.
-   */
-  foldProjectChatSystemPrompt?: boolean
-  /**
-   * CLI supports a persistent multi-turn stdin transport (claude
-   * `--input-format stream-json` keeping one child alive across turns). When
-   * true, the Explore fast-path may reuse a single long-lived child instead of
-   * respawning per turn. Optional — absent/false means spawn-per-turn only.
-   */
-  persistentStdin?: boolean
   /** Native mission input transport. The provider accepts updates during an
    * active invocation; MCP-boundary delivery remains the fallback elsewhere. */
   liveInputTransport?: 'claude-stream-json' | 'codex-app-server'
@@ -217,44 +186,28 @@ export interface ProviderCapabilities {
    * Optional — absent ⇒ false.
    */
   supportsImageInput?: boolean
-  /** Provider can execute Specrails-owned structured transforms. */
-  structuredActions?: boolean
   /**
    * Non-default tool boundaries that the CLI enforces natively in headless
    * mode. Absence/empty means output-only and read-only actions MUST fail
    * closed; prompt wording is never a permission boundary.
    */
   toolPolicies?: readonly Exclude<NonNullable<SpawnOptions['toolPolicy']>, 'default'>[]
-  /** Desktop may expose provider-aware execution profiles. */
-  profiles?: boolean
   /**
    * Provider accepts user-configured model aliases beyond Desktop's static
    * discovery catalog. Profile validation still requires a non-empty model
    * string through the JSON schema and preserves it byte-for-byte.
    */
   customModelAliases?: boolean
-  /** Desktop may discover and invoke provider-native Specrails role skills. */
-  customRoles?: boolean
-  /**
-   * Provider headless mode does not intercept its interactive slash-skill
-   * syntax, so Desktop must materialize the installed skill prompt before any
-   * generic Claude command-file fallback runs.
-   */
-  materializeHeadlessSkills?: boolean
-  /** Provider can run the provider-owned Freestyle workflow. */
-  freestyle?: boolean
-  /** Desktop can safely opt into user-scoped MCP configuration. */
-  userMcp?: boolean
 }
 
 /** A cheaper tier of a provider's catalog: `model` null = the mission's own model (only the effort is lowered). */
-export interface ProviderRoleTier {
+interface ProviderRoleTier {
   model: string | null
   effort?: ReasoningEffort
 }
 
 /** See `ProviderAdapter.sessionRoles`. */
-export interface ProviderSessionRoles {
+interface ProviderSessionRoles {
   /** Directory, relative to the session cwd, the provider reads agent definitions from. */
   readonly dir: string
   /** Definition format (rendered by the agent-roles module). */
@@ -341,21 +294,11 @@ export interface ProviderAdapter {
    */
   apiOrigin?(env: Readonly<Record<string, string | undefined>>): string | null
 
-  /**
-   * Translate a Core workflow invocation into provider-native syntax/prompt.
-   * `cwd` is the provider artifact root; adapters that materialize a headless
-   * skill locally (Kimi) require it and fail closed when it is absent.
-   */
-  formatCoreCommand?(command: string, cwd?: string, sessionId?: string): string
-
   /** Native argv granting access to extra source roots in relocated projects. */
   buildRepoAccessArgs?(paths: readonly string[]): string[]
 
   /** Provider-native project MCP file, when the provider uses one. */
   projectMcpPath?(root: string): string
-
-  /** Canonical materialized path for a project custom role definition. */
-  customRolePath?(root: string, roleId: string): string
 
   /**
    * Session helper roles (`server/modules/agent-roles`): where and how this

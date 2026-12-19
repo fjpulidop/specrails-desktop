@@ -9,10 +9,11 @@ import { createInterface } from 'node:readline'
 import { findCoreAgentRuntimeCli } from '../../../core-runtime-entry'
 import { resolveCoreNodeRuntime } from '../../../core-node-runtime'
 import { windowsSpawnEnv } from '../../../util/win-spawn'
+import { runPortLeases, withRunPortEnv } from '../../terminals/runtime/run-port-leases'
 import type { BaselineOutcome, VerificationOutcome, VerificationRequest } from '../domain/verification'
 import { HarnessFailure } from './harness-failure'
 
-export interface CoreVerificationOptions { signal?: AbortSignal; onProgress?: (line: string) => void }
+interface CoreVerificationOptions { onProgress?: (line: string) => void }
 export interface CoreVerification {
   verify(request: VerificationRequest, options?: CoreVerificationOptions): Promise<VerificationOutcome>
   baseline(request: VerificationRequest, options?: CoreVerificationOptions): Promise<BaselineOutcome>
@@ -23,20 +24,20 @@ export interface CoreVerification {
 function run<T>(kind: 'verification-result' | 'verification-baseline' | 'verification-candidate', request: VerificationRequest, options: CoreVerificationOptions = {}): Promise<T> {
   const cli = findCoreAgentRuntimeCli()
   if (!cli) return Promise.reject(new HarnessFailure('The Core package Desktop is paired with was not found, so nothing can be verified.'))
-  return new Promise<T>((resolve, reject) => {
-    const child = spawn(resolveCoreNodeRuntime(), [cli, 'verify', '--stdin', ...(kind === 'verification-baseline' ? ['--baseline'] : kind === 'verification-candidate' ? ['--identify'] : [])], { cwd: dirname(cli), env: windowsSpawnEnv(process.env), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
+  // The checks run with the checkout's own port block (`PORT`, `SPECRAILS_RUN_PORT_*`), as its build
+  // session and its background processes do: two Specs verified at once never fight over one port.
+  const checkout = request.workspace.repositories[0]?.path
+  return runPortLeases.ensure(checkout).catch(() => null).then(() => new Promise<T>((resolve, reject) => {
+    const child = spawn(resolveCoreNodeRuntime(), [cli, 'verify', '--stdin', ...(kind === 'verification-baseline' ? ['--baseline'] : kind === 'verification-candidate' ? ['--identify'] : [])], { cwd: dirname(cli), env: withRunPortEnv(windowsSpawnEnv(process.env), checkout), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
     let outcome: T | undefined
     let stderr = ''
     let settled = false
-    const cancel = (): void => { try { child.kill('SIGTERM') } catch { /* already gone */ } }
     const finish = (error?: Error): void => {
       if (settled) return
       settled = true
-      options.signal?.removeEventListener('abort', cancel)
       if (error) reject(error)
       else resolve(outcome as T)
     }
-    options.signal?.addEventListener('abort', cancel, { once: true })
     child.stderr.on('data', chunk => { stderr = (stderr + String(chunk)).slice(-4000) })
     createInterface({ input: child.stdout, crlfDelay: Infinity }).on('line', line => {
       if (!line.trim()) return
@@ -53,8 +54,7 @@ function run<T>(kind: 'verification-result' | 'verification-baseline' | 'verific
     })
     child.stdin.on('error', () => { /* the process ended before reading: `close` reports it */ })
     child.stdin.end(JSON.stringify(request))
-    if (options.signal?.aborted) cancel()
-  })
+  }))
 }
 
 export const coreVerification: CoreVerification = {

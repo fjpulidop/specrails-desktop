@@ -14,7 +14,7 @@ import { createExecutionSlotsService, type ExecutionSlotsService, type SlotProje
 import type { ExecutionSlotClassSetting } from '../domain'
 
 /** The selected Core's `runtime api` advertises `slots: 1` (contract 5.23); any failure reads as no. */
-export async function coreAdvertisesSlots(): Promise<boolean> {
+async function coreAdvertisesSlots(): Promise<boolean> {
   try {
     const { loadCoreAgentRuntime } = await import('../../agent-runtime/runtime/agent-runtime-loader')
     return (await loadCoreAgentRuntime()).api?.capabilities?.slots === 1
@@ -24,7 +24,7 @@ export async function coreAdvertisesSlots(): Promise<boolean> {
 }
 
 /** Node plus Core's CLI entry (`<package>/bin/specrails-core.mjs`) of the selected runtime. */
-export function selectedCoreSlotCommand(): CoreSlotCommand | null {
+function selectedCoreSlotCommand(): CoreSlotCommand | null {
   const entry = findCoreAgentRuntimeEntry()
   if (!entry) return null
   const coreBin = join(dirname(entry), '..', '..', 'bin', 'specrails-core.mjs')

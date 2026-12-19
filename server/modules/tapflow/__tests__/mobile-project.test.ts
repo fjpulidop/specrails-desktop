@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildPlan, explainNoIosApp, choosePlatforms, detectMobileApps, jsInstallCommand, pickArtifact, pickDebugApk, podsNeedInstall, type ProjectFiles } from '../mobile-project'
+import { explainNoIosApp, detectMobileApps, jsInstallCommand, podsNeedInstall, type ProjectFiles } from '../mobile-project'
 
 /** An in-memory repository: file path → content ('' for an empty file); directories are implied. */
 function repo(tree: Record<string, string>): ProjectFiles {
@@ -135,78 +135,6 @@ describe('detectMobileApps', () => {
 
   it('reports nothing for a web project', () => {
     expect(detectMobileApps(repo({ 'package.json': JSON.stringify({ dependencies: { react: '19' } }), 'src/index.tsx': '' }))).toEqual([])
-  })
-})
-
-describe('choosePlatforms', () => {
-  const both = [{ platform: 'ios' as const, stack: 'flutter' as const, root: '' }, { platform: 'android' as const, stack: 'flutter' as const, root: '' }]
-
-  it('uses the only platform there is, without asking', () => {
-    expect(choosePlatforms([both[0]!], ['lib/main.dart'])).toEqual({ kind: 'single', platform: 'ios' })
-    expect(choosePlatforms([], ['x'])).toEqual({ kind: 'none' })
-  })
-
-  it('asks for a multiplatform project, recommending the platform the change touched', () => {
-    expect(choosePlatforms(both, ['ios/Runner/AppDelegate.swift'])).toEqual({ kind: 'ask', recommended: 'ios' })
-    expect(choosePlatforms(both, ['android/app/src/main/kotlin/Main.kt'])).toEqual({ kind: 'ask', recommended: 'android' })
-    expect(choosePlatforms(both, ['lib/main.dart'])).toEqual({ kind: 'ask', recommended: 'both' })
-    expect(choosePlatforms(both, ['ios/a.swift', 'android/b.kt'])).toEqual({ kind: 'ask', recommended: 'both' })
-  })
-
-  it('recommends the person\'s last choice for the project', () => {
-    expect(choosePlatforms(both, ['ios/a.swift'], 'android')).toEqual({ kind: 'ask', recommended: 'android' })
-  })
-})
-
-describe('buildPlan', () => {
-  const DD = '/Users/me/.specrails/mobile-build/0123456789abcdef/ios'
-  it('builds a native iOS app for the simulator, unsigned, into Specrails\' build folder outside the repository', () => {
-    const plan = buildPlan({ platform: 'ios', stack: 'xcode', root: '', xcodeContainer: 'Shop.xcworkspace' }, { scheme: 'Shop', derivedDataPath: DD })
-    expect(plan.steps).toEqual([['xcodebuild', '-workspace', 'Shop.xcworkspace', '-scheme', 'Shop', '-configuration', 'Debug', '-sdk', 'iphonesimulator',
-      '-destination', 'generic/platform=iOS Simulator', '-derivedDataPath', DD, '-skipPackagePluginValidation', '-skipMacroValidation',
-      'ARCHS=arm64', 'ONLY_ACTIVE_ARCH=YES', 'COMPILER_INDEX_STORE_ENABLE=NO', 'CODE_SIGNING_ALLOWED=NO', 'build']])
-    expect(plan).toMatchObject({ cwd: '', artifactDir: `${DD}/Build/Products/Debug-iphonesimulator`, artifactExtension: '.app' })
-    // Never a path inside the working copy (it would join a loop's or an Intent's change set).
-    expect(() => buildPlan({ platform: 'ios', stack: 'xcode', root: '', xcodeContainer: 'Shop.xcodeproj' }, { scheme: 'Shop', derivedDataPath: '.specrails/mobile-build/ios' })).toThrow(/outside the working copy/)
-  })
-
-  it('uses the same derived data when the build runs in a subfolder', () => {
-    const plan = buildPlan({ platform: 'ios', stack: 'react-native', root: 'ios', xcodeContainer: 'App.xcworkspace' }, { scheme: 'App', derivedDataPath: DD })
-    // Pods are installed by the builder only when they are missing or stale (podsNeedInstall), never on every build.
-    expect(plan.steps).toHaveLength(1)
-    expect(plan.steps[0]).toContain(DD)
-    expect(plan.cwd).toBe('ios')
-  })
-
-  it('builds Android debug APKs with the module\'s Gradle wrapper, and Flutter with its own CLI', () => {
-    expect(buildPlan({ platform: 'android', stack: 'gradle', root: '', gradleModule: 'app' })).toMatchObject({ steps: [['./gradlew', ':app:assembleDebug']], artifactDir: 'app/build/outputs/apk', artifactExtension: '.apk' })
-    // A known flavor: only that variant.
-    expect(buildPlan({ platform: 'android', stack: 'gradle', root: '', gradleModule: 'app' }, { flavor: 'demo' }).steps[0]).toEqual(['./gradlew', ':app:assembleDemoDebug'])
-    expect(buildPlan({ platform: 'android', stack: 'flutter', root: '' }).steps[0]).toEqual(['flutter', 'build', 'apk', '--debug', '--target-platform', 'android-arm64'])
-    expect(buildPlan({ platform: 'ios', stack: 'flutter', root: '' }).steps[0]).toEqual(['flutter', 'build', 'ios', '--simulator', '--debug'])
-  })
-
-  it('refuses an Xcode build without its scheme', () => {
-    expect(() => buildPlan({ platform: 'ios', stack: 'xcode', root: '', xcodeContainer: 'A.xcodeproj' })).toThrow('scheme')
-  })
-})
-
-describe('pickDebugApk', () => {
-  it('finds the debug APK of a plain app and of a flavored one, the remembered flavor first', () => {
-    expect(pickDebugApk(['debug/app-debug.apk', 'debug/output-metadata.json'])).toEqual({ path: 'debug/app-debug.apk', flavor: null })
-    const flavored = ['prod/debug/app-prod-debug.apk', 'demo/debug/app-demo-debug.apk', 'demo/debug/app-demo-debug-androidTest.apk']
-    expect(pickDebugApk(flavored)).toEqual({ path: 'demo/debug/app-demo-debug.apk', flavor: 'demo' })
-    expect(pickDebugApk(flavored, 'prod')).toEqual({ path: 'prod/debug/app-prod-debug.apk', flavor: 'prod' })
-    expect(pickDebugApk(['release/app-release.apk'])).toBeNull()
-  })
-})
-
-describe('pickArtifact', () => {
-  it('prefers an arm64 or universal APK and never a test build', () => {
-    expect(pickArtifact(['app-x86_64-debug.apk', 'app-arm64-v8a-debug.apk', 'app-universal-debug.apk'], '.apk')).toBe('app-arm64-v8a-debug.apk')
-    expect(pickArtifact(['app-debug-androidTest.apk', 'app-debug.apk'], '.apk')).toBe('app-debug.apk')
-    expect(pickArtifact(['ShopUITests-Runner.app', 'Shop.app'], '.app')).toBe('Shop.app')
-    expect(pickArtifact(['readme.txt'], '.apk')).toBeNull()
   })
 })
 

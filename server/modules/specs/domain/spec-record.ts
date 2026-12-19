@@ -12,7 +12,7 @@
 
 export const SPEC_RECORD_SCHEMA_VERSION = 1
 
-export const SPEC_LIMITS = { title: 200, text: 4000, criterion: 600, line: 600, reason: 1000, criteria: 40, list: 30, questions: 20, findings: 200, decisions: 500 } as const
+const SPEC_LIMITS = { title: 200, text: 4000, criterion: 600, line: 600, reason: 1000, criteria: 40, list: 30, questions: 20, findings: 200, decisions: 500 } as const
 
 export type SpecState = 'intent' | 'saved' | 'building' | 'stopped' | 'delivered' | 'closed' | 'discarded'
 export type SpecMode = 'live' | 'alone'
@@ -20,7 +20,7 @@ export type SpecActor = 'agent' | 'person'
 
 /** `checkable`: a test or an evidence can show it. `judgement`: only the person can say whether it is met. */
 export type CriterionKind = 'checkable' | 'judgement'
-export interface SpecCriterion {
+interface SpecCriterion {
   id: string
   text: string
   kind: CriterionKind
@@ -30,7 +30,7 @@ export interface SpecCriterion {
   /** Set by the amendment that retired it. A retired criterion keeps its id. */
   retiredBy?: string
 }
-export interface SpecQuestion { question: string; answer?: string; /** "You decide": the agent will settle it and record the decision. */ delegated?: boolean }
+interface SpecQuestion { question: string; answer?: string; /** "You decide": the agent will settle it and record the decision. */ delegated?: boolean }
 
 /** What a fresh reader found insufficient in an Intent before it is saved. */
 export interface ReaderMark {
@@ -65,7 +65,7 @@ export interface SpecAmendment {
 export interface ProofCommand { repositoryId: string; command: string; args: string[]; cwd?: string }
 /** `test`: a command that must pass. `evidence`: a command whose output shows it, or a captured file. `note`: where the person should look. */
 export type ProofKind = 'test' | 'evidence' | 'note'
-export interface SpecProof {
+interface SpecProof {
   criterionId: string
   kind: ProofKind
   command?: ProofCommand
@@ -121,7 +121,7 @@ export const DEFAULT_SPEC_RULES: SpecRules = {
 }
 export const SPEC_RULE_NAMES: readonly SpecRuleName[] = ['machine', 'keepTheBar', 'budget', 'personOnly', 'noProgress', 'specrailsFailure']
 
-export interface SpecDelivery { branch?: string; prUrl?: string; prNumber?: number; deliveredAt: string; commits: string[]; candidateHash?: string; /** Delivered with review findings that still block: the reviews ran out. */ withOpenFindings?: boolean;
+interface SpecDelivery { branch?: string; prUrl?: string; prNumber?: number; deliveredAt: string; commits: string[]; candidateHash?: string; /** Delivered with review findings that still block: the reviews ran out. */ withOpenFindings?: boolean;
   /** Delivered with changes made after the last review, when no review was left to look at them. */ unreviewedChanges?: boolean;
   /** One per repository of the Spec. `local`: the repository has no remote, so the work stays committed on its branch. */ pullRequests?: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }> }
 export interface SpecStop { rule: SpecRuleName | 'person'; reason: string; at: string }
@@ -160,7 +160,7 @@ export interface SpecRecord {
   savedAt?: string
 }
 
-export type SpecRecordErrorCode =
+type SpecRecordErrorCode =
   | 'not-an-intent' | 'not-saved' | 'not-building' | 'invalid-state'
   | 'missing-field' | 'too-long' | 'too-many' | 'unknown-criterion' | 'unknown-amendment' | 'unknown-mark' | 'unknown-finding' | 'unknown-rule'
   | 'reason-required' | 'last-criterion' | 'proof-mismatch' | 'not-sufficient' | 'invalid-rule'
@@ -199,7 +199,7 @@ export function newIntent(id: number, now: string, seed: { title?: string; conve
 }
 
 export function activeCriteria(record: Pick<SpecRecord, 'criteria'>): SpecCriterion[] { return record.criteria.filter(criterion => !criterion.retiredBy) }
-export function criterionOf(record: Pick<SpecRecord, 'criteria'>, id: string): SpecCriterion | undefined { return record.criteria.find(criterion => criterion.id === id) }
+function criterionOf(record: Pick<SpecRecord, 'criteria'>, id: string): SpecCriterion | undefined { return record.criteria.find(criterion => criterion.id === id) }
 
 export interface IntentInput {
   title?: string
@@ -490,7 +490,7 @@ export function markProofsPassed(record: SpecRecord, criterionIds: readonly stri
   return touch(record, now, { proofs: record.proofs.map(proof => criterionIds.includes(proof.criterionId) ? { ...proof, passedOn: candidateHash, passedAt: now } : proof) })
 }
 
-export const REVIEW_CHECK_ROUNDS = 2
+const REVIEW_CHECK_ROUNDS = 2
 /** What review comes next: one full review, then at most two that only check. */
 export function nextReview(record: Pick<SpecRecord, 'reviews'>): 'full' | 'check' | 'exhausted' {
   const lastFull = record.reviews.map(round => round.kind).lastIndexOf('full')
@@ -626,7 +626,7 @@ export function followCardMove(record: SpecRecord, status: BoardStatus, now: str
   refuse('invalid-state', `This card follows its Spec, which is ${record.state}: it is not moved to another column by hand.`)
 }
 
-export interface VerificationStanding { candidateHash: string; deliverable: boolean; status: string }
+interface VerificationStanding { candidateHash: string; deliverable: boolean; status: string }
 export interface DeliveryGap { kind: 'proof' | 'amendment' | 'verification' | 'review' | 'findings'; text: string; refs?: string[] }
 /**
  * What stands between this Spec and a delivery, in the order the gate checks it.

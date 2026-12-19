@@ -1,40 +1,40 @@
 # Aggiungere un progetto e i suoi repository
 
-Un progetto è un prodotto con un unico backlog condiviso. Può contenere un repository, più repository o cartelle aggiuntive usate solo come contesto.
+Un progetto è un prodotto con un unico insieme condiviso di Spec. Può contenere un repository, più repository, oppure cartelle aggiuntive usate solo come contesto.
 
-## Scegli come iniziare
+## Scegliere come iniziare
 
 Scegli **Aggiungi progetto** nella barra laterale. Specrails ti chiede come vuoi cominciare:
 
 | Scelta | Usala quando |
 | --- | --- |
 | **Progetto esistente** | Il codice è già sul tuo computer o su GitHub |
-| **Nuovo progetto** | Hai solo un’idea. Vedi [creare un nuovo prodotto](8-create-a-new-product.md) |
-| **Parlarne in una missione** | Non sei sicuro di quali repository ti servano. Racconta all’agente il tuo obiettivo: trova i repository adatti, oppure ne crea uno, e configura il progetto insieme a te |
+| **Nuovo progetto** | Hai solo un’idea |
+| **Parlarne in una missione** | Non sei sicuro di quali repository ti servano. Di’ all’agente il tuo obiettivo: trova i repository adatti, o ne crea uno, e configura il progetto con te |
 
 ## Aggiungere un progetto esistente
 
-1. In **Percorso del progetto**, scegli la cartella con il tuo codice. Per prenderlo da GitHub, scegli **Clona da GitHub**, poi indica il repository e una nuova cartella per ospitarlo. La clonazione usa le credenziali Git del tuo computer.
-2. Se vuoi, dagli un **Nome visualizzato**. Altrimenti Specrails usa il nome della cartella.
+1. In **Percorso del progetto**, scegli la cartella con il tuo codice. Per prenderlo da GitHub, scegli **Clona da GitHub**, poi indica il repository e una nuova cartella per lui. La clonazione usa le credenziali Git del tuo computer.
+2. Dagli un **Nome visualizzato** se ne vuoi uno. Altrimenti Specrails usa il nome della cartella.
 3. Se il prodotto ha più di una cartella, apri **Configurazione multi-repository** e aggiungi le altre.
 4. Scegli **Aggiungi progetto**.
 
 Specrails controlla prima gli strumenti necessari. Se manca qualcosa di essenziale, il pulsante resta disattivato e **Maggiori informazioni** mostra come installarlo.
 
-Il progetto compare subito nella barra laterale, e missioni, Intent e spec funzionano da subito. In background Specrails prepara i propri file per il progetto. Se non riesce, la riga del progetto dice **Preparazione del workspace non riuscita — clicca per riprovare**.
+Il progetto compare subito nella barra laterale, e le missioni funzionano da subito. Se la preparazione del progetto non riesce, la sua riga dice **Preparazione del workspace non riuscita — clicca per riprovare**.
 
-Aggiungere un progetto non modifica il tuo repository. Specrails tiene i propri file nella sua cartella; vedi [dove si trovano i tuoi dati](../settings/4-where-your-data-lives.md).
+Aggiungere un progetto non modifica il tuo repository. Specrails tiene i propri file fuori da esso; vedi [dove vivono i tuoi dati](../settings/4-where-your-data-lives.md).
 
-## Cambiarlo più tardi
+## Avviare un nuovo progetto
 
-Apri **Impostazioni del progetto ▸ Generale ▸ Repository e cartelle** per aggiungere, modificare o scollegare cartelle e scegliere il branch di integrazione di ogni repository. Una cartella senza Git è **Solo contesto**: gli agenti possono leggerla, ma un’esecuzione non può consegnare modifiche al suo interno.
+Scegli **Nuovo progetto**, dagli un **Nome**, scegli **Dove crearlo** e, se vuoi, scrivi **Cosa vuoi costruire?**. **Crea progetto** crea un repository Git vuoto, lo aggiunge come progetto e vi apre una missione con la tua idea come primo messaggio. Da lì definisci con l’agente cosa costruire. Se l’agente pianifica più passi, il piano può diventare una [catena](../building/4-chains.md) di Spec.
 
-## Scegliere cosa può cambiare una spec
+## Cambiarlo in seguito
 
-Una spec senza una selezione modifica il repository principale. Seleziona ogni repository necessario a una modifica prima di lanciarla. Vedi [più repository](6-multiple-repositories.md).
+Apri **Impostazioni progetto ▸ Generale ▸ Repository e cartelle** per aggiungere, modificare o scollegare cartelle e scegliere il branch di integrazione di ogni repository. Una cartella senza Git è **Solo contesto**: gli agenti possono leggerla, ma nessuna Spec può modificarla.
 
 ## Più progetti sullo stesso repository
 
-Puoi aggiungere un repository che un altro progetto usa già. I progetti sono indipendenti: ognuno ha le proprie spec, esecuzioni e impostazioni. Si condivide solo il codice. Rimuovere un progetto lascia intatti gli altri.
+Puoi aggiungere un repository che un altro progetto usa già. I progetti sono indipendenti: ognuno ha le proprie Spec, missioni e impostazioni. Solo il codice è condiviso. Rimuovere un progetto lascia intatti gli altri.
 
-Poi: [orientati](5-the-dashboard-tour.md) e [la tua prima missione](../missions/1-first-mission.md).
+Poi: [orientarsi](5-the-dashboard-tour.md) e [la tua prima missione](../missions/1-first-mission.md).

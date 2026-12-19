@@ -1,15 +1,13 @@
 /**
- * Which mobile apps a repository builds, how to build each one for a simulator/emulator, and which platform
- * to test first. Pure: the file system is a port (`ProjectFiles`), so the rules are testable with fixtures.
- *
- * Tapflow installs only simulator builds: an iOS `.app` built for the simulator (zipped on upload) and an
- * arm64 `.apk`; never `.ipa` or `.aab`. It never builds; Specrails does, with the project's own tools.
+ * Which mobile apps a repository has (platform, stack, where each lives), what installs their dependencies
+ * before anything runs, and which Tapflow device to pick. Pure: the file system is a port (`ProjectFiles`),
+ * so the rules are testable with fixtures.
  */
 
 import { conflictFirstSide, pbxprojConflictLines, readXcodeJsonProject, xcodeProjectProblem, type XcodeJsonProject } from './xcode-project'
 
 export type MobilePlatform = 'ios' | 'android'
-export type MobileStack = 'xcode' | 'gradle' | 'flutter' | 'react-native' | 'expo'
+type MobileStack = 'xcode' | 'gradle' | 'flutter' | 'react-native' | 'expo'
 
 export interface MobileApp {
   platform: MobilePlatform
@@ -197,33 +195,9 @@ export function detectMobileApps(files: ProjectFiles): MobileApp[] {
   return apps
 }
 
-const IOS_SOURCE = /\.(swift|m|mm|h|xib|storyboard|plist|xcassets|entitlements)$|\.xcodeproj\/|(^|\/)ios\/|Podfile/
-const ANDROID_SOURCE = /\.(kt|kts|java|gradle)$|(^|\/)android\/|AndroidManifest\.xml|(^|\/)res\//
-
-export type PlatformChoice =
-  | { kind: 'none' }
-  | { kind: 'single'; platform: MobilePlatform }
-  /** Both platforms exist: ask, recommending the one the change touched (or the remembered one). */
-  | { kind: 'ask'; recommended: MobilePlatform | 'both' }
-
-/**
- * What to test: the only platform there is; otherwise the platform the change touched; shared code
- * (Dart, JS/TS, Kotlin Multiplatform common) touches both. The person's last choice for the project wins.
- */
-export function choosePlatforms(apps: readonly MobileApp[], changedFiles: readonly string[], remembered?: MobilePlatform | 'both' | null): PlatformChoice {
-  const platforms = [...new Set(apps.map((app) => app.platform))]
-  if (platforms.length === 0) return { kind: 'none' }
-  if (platforms.length === 1) return { kind: 'single', platform: platforms[0]! }
-  if (remembered) return { kind: 'ask', recommended: remembered }
-  const ios = changedFiles.some((file) => IOS_SOURCE.test(file))
-  const android = changedFiles.some((file) => ANDROID_SOURCE.test(file))
-  return { kind: 'ask', recommended: ios && !android ? 'ios' : android && !ios ? 'android' : 'both' }
-}
-
-/** One build, as argv run in `cwd` (relative to the repository root), and where its artifact appears. */
 /**
  * The command that installs a JavaScript app's dependencies, from its lockfile (the package manager the project
- * uses): a clean install when `node_modules` is absent (a fresh clone or an Intent worktree), an incremental one
+ * uses): a clean install when `node_modules` is absent (a fresh clone or a new checkout), an incremental one
  * otherwise. No lockfile: npm.
  */
 export function jsInstallCommand(files: Pick<ProjectFiles, 'exists'>, fresh: boolean): string[] {
@@ -246,111 +220,12 @@ export function podsNeedInstall(read: (relative: string) => string | null, dir: 
   return manifest === null || lock === null || manifest !== lock
 }
 
-export interface MobileBuildPlan {
-  platform: MobilePlatform
-  cwd: string
-  steps: string[][]
-  /** Directory (relative to the repository root) searched for the artifact after the build. */
-  artifactDir: string
-  /** `.app` (zipped on upload) or `.apk`. */
-  artifactExtension: '.app' | '.apk'
-}
-
 /**
- * Where earlier builds wrote Xcode's DerivedData INSIDE the working copy. Not every repository ignores
- * `.specrails/`, and DerivedData holds Swift package checkouts with their own `.git`: a loop's change set
- * (or an Intent's hand-off) then picked them up. Builds now write outside (`derivedDataPath`); this leftover
- * is removed from a working copy before a build.
+ * Where earlier versions wrote Xcode's DerivedData INSIDE the working copy. Not every repository ignores
+ * `.specrails/`, and DerivedData holds Swift package checkouts with their own `.git`, so a delivery could pick
+ * them up. Xcode's output now goes outside the repository; this leftover is removed from a working copy.
  */
 export const LEGACY_MOBILE_BUILD_DIR = '.specrails/mobile-build'
-
-/**
- * The simulator/emulator build of one app. `scheme` comes from `xcodebuild -list` (an effect, resolved by
- * the caller). Debug builds, no code signing, arm64 (Apple Silicon simulators and emulators).
- */
-/**
- * Xcode settings of every simulator build. Only the Mac's own architecture (arm64): the generic simulator
- * destination otherwise builds x86_64 too (twice the work), and a Kotlin Multiplatform framework without
- * an x86_64 target fails outright. No code index (Xcode's editor uses it, a build does not).
- */
-export const SIMULATOR_BUILD_SETTINGS = ['ARCHS=arm64', 'ONLY_ACTIVE_ARCH=YES', 'COMPILER_INDEX_STORE_ENABLE=NO', 'CODE_SIGNING_ALLOWED=NO']
-
-/** The Gradle task that assembles one Android variant (`demo` + debug → `assembleDemoDebug`). */
-export function assembleTask(module: string, flavor?: string | null): string {
-  return `:${module}:assemble${flavor ? flavor.charAt(0).toUpperCase() + flavor.slice(1) : ''}Debug`
-}
-
-/**
- * A Gradle init script for React Native apps: their debug variant bundles the JavaScript like a release one, so the
- * app runs on the emulator without a Metro server (React Native's debug app falls back to the bundled script).
- * The project's own files stay untouched.
- */
-export const REACT_NATIVE_BUNDLE_INIT = `allprojects { project ->
-  project.plugins.withId('com.facebook.react') {
-    project.extensions.getByName('react').debuggableVariants.set([])
-  }
-}
-`
-
-export function buildPlan(app: MobileApp, opts: { scheme?: string; derivedDataPath?: string; flavor?: string | null; gradleInit?: string | readonly string[] } = {}): MobileBuildPlan {
-  if (app.platform === 'ios') {
-    if (app.stack === 'flutter') {
-      return { platform: 'ios', cwd: app.root, steps: [['flutter', 'build', 'ios', '--simulator', '--debug']], artifactDir: join(app.root, 'build/ios/iphonesimulator'), artifactExtension: '.app' }
-    }
-    if (app.stack === 'expo') throw new Error('Run `expo prebuild` first: a managed Expo app is built as React Native.')
-    const steps: string[][] = []
-    const cwd = app.root
-    const container = app.xcodeContainer
-    if (!opts.scheme) throw new Error('An Xcode build needs its scheme (xcodebuild -list).')
-    // Absolute and outside the working copy: Xcode's output never becomes part of a change.
-    const derivedData = opts.derivedDataPath
-    if (!derivedData || !derivedData.startsWith('/')) throw new Error('An Xcode build needs an absolute DerivedData path outside the working copy.')
-    const target = container ? [container.endsWith('.xcworkspace') ? '-workspace' : '-project', container] : []
-    // Package plugins and macros run without the interactive trust prompt a person gives in Xcode.
-    steps.push(['xcodebuild', ...target, '-scheme', opts.scheme, '-configuration', 'Debug', '-sdk', 'iphonesimulator',
-      '-destination', 'generic/platform=iOS Simulator', '-derivedDataPath', derivedData, '-skipPackagePluginValidation', '-skipMacroValidation',
-      ...SIMULATOR_BUILD_SETTINGS, 'build'])
-    return { platform: 'ios', cwd, steps, artifactDir: join(derivedData, 'Build/Products/Debug-iphonesimulator'), artifactExtension: '.app' }
-  }
-  if (app.stack === 'flutter') {
-    return { platform: 'android', cwd: app.root, steps: [['flutter', 'build', 'apk', '--debug', '--target-platform', 'android-arm64']], artifactDir: join(app.root, 'build/app/outputs/flutter-apk'), artifactExtension: '.apk' }
-  }
-  if (app.stack === 'expo') throw new Error('Run `expo prebuild` first: a managed Expo app is built as React Native.')
-  const cwd = app.root
-  const module = app.gradleModule ?? 'app'
-  // One variant when it is known (an app with product flavors otherwise builds them all); the APK is searched
-  // under outputs/apk. (Android Studio's `android.injected.build.abi` would put it under intermediates/.)
-  const inits = typeof opts.gradleInit === 'string' ? [opts.gradleInit] : opts.gradleInit ?? []
-  const steps: string[][] = [['./gradlew', ...inits.flatMap((init) => ['-I', init]), assembleTask(module, opts.flavor)]]
-  return { platform: 'android', cwd, steps, artifactDir: join(cwd, module, 'build/outputs/apk'), artifactExtension: '.apk' }
-}
-
-/**
- * The debug APK under `outputs/apk` (relative paths: `debug/app-debug.apk`, `demo/debug/app-demo-debug.apk`)
- * and its flavor (null without flavors): the given flavor's when present, else the first flavor by name.
- */
-export function pickDebugApk(relativePaths: readonly string[], flavor?: string | null): { path: string; flavor: string | null } | null {
-  const debug = relativePaths
-    .map((rel) => rel.split('/'))
-    .filter((parts) => parts.length >= 2 && parts.at(-2) === 'debug' && parts.at(-1)!.endsWith('.apk') && !/androidTest|test/i.test(parts.at(-1)!))
-    .map((parts) => ({ path: parts.join('/'), flavor: parts.length >= 3 ? parts.at(-3)! : null }))
-    .sort((a, b) => a.path.localeCompare(b.path))
-  if (!debug.length) return null
-  const byFlavor = flavor ? debug.filter((apk) => apk.flavor === flavor) : []
-  const pool = byFlavor.length ? byFlavor : debug.filter((apk) => apk.flavor === debug[0]!.flavor)
-  const names = pool.map((apk) => apk.path.split('/').pop()!)
-  const best = pickArtifact(names, '.apk')
-  return pool.find((apk) => apk.path.endsWith(`/${best}`) || apk.path === best) ?? pool[0]!
-}
-
-/** The artifact to install among the build outputs: arm64 or universal APKs first, never a test build. */
-export function pickArtifact(entries: readonly string[], extension: '.app' | '.apk'): string | null {
-  const candidates = entries.filter((name) => name.endsWith(extension) && !/test|androidTest|UITests/i.test(name))
-  if (extension === '.apk') {
-    return candidates.find((name) => /arm64/.test(name)) ?? candidates.find((name) => /universal/.test(name)) ?? candidates.find((name) => !/x86|armeabi-v7a/.test(name)) ?? null
-  }
-  return candidates[0] ?? null
-}
 
 /** A device as Tapflow's `list_devices` reports it (the fields Specrails uses). */
 export interface TapflowDevice {
@@ -383,38 +258,4 @@ export function pickDevice(devices: readonly TapflowDevice[], platform: MobilePl
     ?? phones[0]
     ?? ofPlatform[0]
     ?? null
-}
-
-/**
- * `ditto` arguments that zip a simulator `.app` for Tapflow: the layout Tapflow (and Xcode) expect
- * (`--keepParent`), and no macOS metadata. Without `--norsrc --noextattr` every extended attribute (a
- * fresh build's files carry `com.apple.provenance`) becomes a `._name` entry: the simulator then saw
- * `PlugIns/._Action Extension.appex` as a second, broken extension and refused to install the app (Blear).
- */
-export function simulatorAppZipArgs(appDir: string, zipFile: string, level = 0): string[] {
-  // Stored (level 0) unless asked: the zip only travels to Tapflow on this Mac, and compressing a large app took
-  // seconds. An app too large for Tapflow's upload limit is compressed (`zipLevelFor`).
-  return ['-c', '-k', '--norsrc', '--noextattr', '--noqtn', '--noacl', '--zlibCompressionLevel', String(level), '--keepParent', appDir, zipFile]
-}
-
-/**
- * An app this large is compressed for the upload: stored, its zip is as large as the app, and Tapflow refuses a
- * build over 500 MiB by default. 400 MiB leaves room for the zip's own overhead whatever limit the service has.
- */
-export const STORED_ZIP_MAX_BYTES = 400 * 1024 * 1024
-/** Level 1: on a 525 MB Debug app, 259 MB in 6 s (level 6: 247 MB in 13 s). */
-export const zipLevelFor = (appBytes: number, storedMax = STORED_ZIP_MAX_BYTES): number => (appBytes >= storedMax ? 1 : 0)
-
-/** A size for a person: whole MB under 1 GB, else GB with one decimal. */
-export function formatBytes(bytes: number): string {
-  const mb = bytes / (1024 * 1024)
-  return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.max(1, Math.round(mb))} MB`
-}
-
-/** What to say when Tapflow refuses a build: for its size, the file's size and how to raise the limit. */
-export function buildRefusalMessage(fileName: string, bytes: number | null, status: number, error: string | null): string {
-  if (error && /size limit/i.test(error)) {
-    return `Tapflow refused the build: ${fileName} is ${bytes === null ? 'too large' : formatBytes(bytes)}, over Tapflow's upload limit. Turn Tapflow off and on in Plugins ▸ Tapflow (Specrails starts it with a 2 GB limit), or set TAPFLOW_MAX_BUILD_BYTES for a larger one.`
-  }
-  return `Tapflow refused the build (HTTP ${status}${error ? `: ${error}` : ''}).`
 }
