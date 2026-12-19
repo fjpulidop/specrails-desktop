@@ -50,7 +50,7 @@ const FAILED_CONCLUSIONS = new Set(['FAILURE', 'TIMED_OUT', 'CANCELLED', 'ACTION
 const PENDING_STATES = new Set(['QUEUED', 'IN_PROGRESS', 'PENDING', 'WAITING', 'REQUESTED', 'EXPECTED'])
 
 /** Classify `statusCheckRollup` (CheckRun and StatusContext entries) without trusting its text. */
-function summarizeChecks(rollup: unknown): { total: number; pending: number; failures: CheckFailure[] } {
+export function summarizeChecks(rollup: unknown): { total: number; pending: number; failures: CheckFailure[] } {
   const items = Array.isArray(rollup) ? rollup.filter((item): item is Record<string, unknown> => !!item && typeof item === 'object') : []
   let pending = 0
   const failures: CheckFailure[] = []

@@ -501,5 +501,31 @@
       "unsaved_other": "{{count}} noch nicht gespeichert",
       "ready": "Startbereit"
     }
+  },
+  "merge": {
+    "action": "Mergen",
+    "merging": "Wird gemergt…",
+    "ready": "{{prs}} kann in {{base}} gemergt werden",
+    "readyDetail": "Die Prüfungen bestehen und GitHub lässt ihn zu. Specrails mergt ihn genau so, wie sie bestanden haben; ein Entwurf wird vorher als bereit markiert.",
+    "waiting": "{{prs}} kann noch nicht gemergt werden",
+    "reason": {
+      "checks-pending": "Die Prüfungen laufen noch.",
+      "checks-failing": "Eine der Prüfungen schlägt fehl.",
+      "conflict": "Er hat Konflikte mit {{base}}.",
+      "needs-review": "Das Repository verlangt vor dem Mergen eine Freigabe.",
+      "behind": "Das Repository verlangt, ihn vor dem Mergen mit {{base}} zu aktualisieren.",
+      "blocked": "Eine Regel des Repositorys lässt das Mergen noch nicht zu.",
+      "checking": "GitHub prüft noch, ob er gemergt werden kann.",
+      "closed": "Der Pull-Request ist geschlossen.",
+      "unknown": "GitHub war nicht erreichbar. Gleich wird erneut nachgesehen.",
+      "not-delivered": "Er wurde noch nicht geliefert.",
+      "no-pull-request": "Er hat keinen Pull-Request.",
+      "in-chain": "Er wird mit seiner Kette gemergt.",
+      "chain-not-done": "Die Kette ist noch nicht fertig."
+    },
+    "confirmTitle": "{{prs}} in {{base}} mergen?",
+    "confirmBody": "Specrails mergt {{prs}} in {{base}} genau so, wie die Prüfungen bestanden haben. Von hier aus lässt sich das nicht rückgängig machen.",
+    "done": "{{prs}} in {{base}} gemergt.",
+    "queued": "GitHub hat {{prs}} angenommen: er wird gemergt, sobald die Warteschlange es zulässt."
   }
 }

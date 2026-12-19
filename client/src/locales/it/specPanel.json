@@ -501,5 +501,31 @@
       "unsaved_other": "{{count}} non salvate",
       "ready": "Pronta al lancio"
     }
+  },
+  "merge": {
+    "action": "Unisci",
+    "merging": "Unione…",
+    "ready": "{{prs}} può essere unita in {{base}}",
+    "readyDetail": "I controlli passano e GitHub la accetta. Specrails la unisce così come sono passati; una bozza viene prima segnata come pronta.",
+    "waiting": "{{prs}} non si può ancora unire",
+    "reason": {
+      "checks-pending": "I suoi controlli sono ancora in corso.",
+      "checks-failing": "Uno dei suoi controlli fallisce.",
+      "conflict": "Ha conflitti con {{base}}.",
+      "needs-review": "Il repository chiede un'approvazione prima dell'unione.",
+      "behind": "Il repository chiede di aggiornarla con {{base}} prima dell'unione.",
+      "blocked": "Una regola del repository non ne permette ancora l'unione.",
+      "checking": "GitHub sta ancora verificando se si può unire.",
+      "closed": "La pull request è chiusa.",
+      "unknown": "Non è stato possibile chiedere a GitHub. Si riprova tra un momento.",
+      "not-delivered": "Non è ancora stata consegnata.",
+      "no-pull-request": "Non ha una pull request.",
+      "in-chain": "Viene unita con la sua catena.",
+      "chain-not-done": "La catena non è ancora finita."
+    },
+    "confirmTitle": "Unire {{prs}} in {{base}}?",
+    "confirmBody": "Specrails unisce {{prs}} in {{base}} così come i suoi controlli sono passati. Da qui non si può annullare.",
+    "done": "{{prs}} unita in {{base}}.",
+    "queued": "GitHub ha accettato {{prs}}: verrà unita appena la sua coda lo consente."
   }
 }

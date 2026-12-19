@@ -50,5 +50,8 @@
   "choice.close": "Die ausgelieferte Spec ist abgeschlossen.",
   "choice.restore": "Die verworfene Spec kommt unverändert zurück.",
   "refused.reader_marks_one": "Nicht gespeichert: Der neue Leser hat {{count}} Markierung hinterlassen. Übernimm den Vorschlag, markiere sie als passend oder ändere den Intent.",
-  "refused.reader_marks_other": "Nicht gespeichert: Der neue Leser hat {{count}} Markierungen hinterlassen. Übernimm die Vorschläge, markiere sie als passend oder ändere den Intent."
+  "refused.reader_marks_other": "Nicht gespeichert: Der neue Leser hat {{count}} Markierungen hinterlassen. Übernimm die Vorschläge, markiere sie als passend oder ändere den Intent.",
+  "summary.merge_state": "Merge von {{target}}: {{state}}.",
+  "summary.merged": "{{target}}: {{merged}} Pull-Request(s) gemergt, {{closed}} Spec(s) geschlossen.",
+  "confirm.merge_delivery": "Merged {{prs}} in {{base}} für {{target}}, auf den Ständen, deren Prüfungen bestanden haben (ein Entwurf wird vorher als bereit markiert)."
 }

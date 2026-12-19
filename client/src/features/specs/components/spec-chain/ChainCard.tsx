@@ -18,6 +18,7 @@ import { useSpecAction } from '../spec-panel/spec-actions'
 import { RailFacts } from '../spec-panel/RailFacts'
 import { stateLabel, standingLabel, stopWords } from '../spec-panel/spec-words'
 import { ChainLaunchDialog } from './ChainLaunchDialog'
+import { MergeRow } from '../spec-merge/MergeRow'
 
 /** Work on it began at some point: it keeps its place in the chain. */
 const started = (member: ChainMember): boolean => member.state === 'building' || member.state === 'stopped' || member.state === 'delivered' || member.state === 'closed'
@@ -97,6 +98,8 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
           {chain.branch && <span className="inline-flex min-w-0 items-center gap-1 font-mono"><GitBranch className="h-3 w-3 shrink-0" aria-hidden /><span className="truncate">{chain.branch}</span></span>}
         </p>
       )}
+      {/* Every Spec finished: the pull request they share is the person's to merge, once GitHub lets it in. */}
+      {chain.standing === 'done' && chain.prUrl && <MergeRow projectId={projectId} target={{ chain: chain.id }} refreshKey={`${chain.updatedAt}:${chain.members.map((member) => member.state).join()}`} className="mx-3 mb-2" />}
       {chain.members.length === 0 ? <p className="px-3 pb-2 text-caption text-muted-foreground">{t('chain.empty')}</p> : (
         <ol className="divide-y divide-border/50 border-y border-border/50">
           {chain.members.map((member, index) => {

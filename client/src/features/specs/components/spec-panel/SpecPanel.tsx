@@ -33,6 +33,7 @@ import { ChainChip } from '../spec-chain/ChainChip'
 import { IntentEditor } from './IntentEditor'
 import { SpecLaunchDialog } from './SpecLaunchDialog'
 import { SpecPersonTasks } from './SpecPersonTasks'
+import { MergeRow } from '../spec-merge/MergeRow'
 import { CriteriaSection, DecisionsSection, DeliveryGapsSection, ReviewSection, RulesSection, SpecTextSection, SupervisorSection, VerificationSection } from './SpecSections'
 import { conversationForSpec, openConversation } from './spec-conversation'
 import { useSpecAction } from './spec-actions'
@@ -127,6 +128,8 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
       </header>
 
       <SpecPersonTasks projectId={projectId} standing={standing} conversationId={conversationId} onChanged={refresh} onRelaunch={() => setLaunch('relaunch')} onStarted={started} />
+      {/* Delivered to pull requests of its own: the person merges them here once GitHub lets them in. A Spec of a chain is merged with its chain. */}
+      {record.state === 'delivered' && links.pullRequests.length > 0 && !inChain && <MergeRow projectId={projectId} target={{ spec: record.id }} refreshKey={record.updatedAt} onMerged={refresh} />}
 
       {record.state === 'intent' ? <IntentEditor projectId={projectId} record={record} unread={standing.unread} onChanged={refresh} /> : (
         <>

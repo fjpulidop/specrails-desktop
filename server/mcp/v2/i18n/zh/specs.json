@@ -50,5 +50,8 @@
   "choice.close": "已交付的 Spec 结束。",
   "choice.restore": "被丢弃的 Spec 原样恢复。",
   "refused.reader_marks_one": "未保存：新读者留下了 {{count}} 条标记。采用建议、标记为没问题，或修改 Intent。",
-  "refused.reader_marks_other": "未保存：新读者留下了 {{count}} 条标记。采用建议、标记为没问题，或修改 Intent。"
+  "refused.reader_marks_other": "未保存：新读者留下了 {{count}} 条标记。采用建议、标记为没问题，或修改 Intent。",
+  "summary.merge_state": "{{target}} 的合并:{{state}}。",
+  "summary.merged": "{{target}}:已合并 {{merged}} 个拉取请求,已关闭 {{closed}} 个 Spec。",
+  "confirm.merge_delivery": "为 {{target}} 将 {{prs}} 合并到 {{base}},使用检查已通过的提交(草稿会先标记为就绪)。"
 }

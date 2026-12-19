@@ -501,5 +501,31 @@
       "unsaved_other": "{{count}} 个未保存",
       "ready": "可以启动"
     }
+  },
+  "merge": {
+    "action": "合并",
+    "merging": "正在合并…",
+    "ready": "{{prs}} 可以合并到 {{base}}",
+    "readyDetail": "检查已通过,GitHub 允许合并。Specrails 会按检查通过时的状态合并;草稿会先标记为就绪。",
+    "waiting": "{{prs}} 暂时还不能合并",
+    "reason": {
+      "checks-pending": "检查仍在进行中。",
+      "checks-failing": "有一项检查失败。",
+      "conflict": "它与 {{base}} 有冲突。",
+      "needs-review": "该仓库要求合并前先获得批准。",
+      "behind": "该仓库要求合并前先与 {{base}} 同步。",
+      "blocked": "仓库的规则暂时不允许合并。",
+      "checking": "GitHub 仍在判断是否可以合并。",
+      "closed": "该拉取请求已关闭。",
+      "unknown": "无法访问 GitHub,稍后会再次读取。",
+      "not-delivered": "尚未交付。",
+      "no-pull-request": "没有拉取请求。",
+      "in-chain": "它会随所在的链一起合并。",
+      "chain-not-done": "该链尚未完成。"
+    },
+    "confirmTitle": "将 {{prs}} 合并到 {{base}}?",
+    "confirmBody": "Specrails 会按检查通过时的状态将 {{prs}} 合并到 {{base}}。此处无法撤销。",
+    "done": "已将 {{prs}} 合并到 {{base}}。",
+    "queued": "GitHub 已接受 {{prs}}:队列允许后即会合并。"
   }
 }

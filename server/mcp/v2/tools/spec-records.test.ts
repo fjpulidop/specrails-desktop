@@ -144,6 +144,41 @@ describe('specrails_specs(record)', () => {
     expect(api.mock.calls.length).toBe(calls)
   })
 
+  it('says to anyone whether a delivery can be merged, and lets only the person merge it, always confirmed', async () => {
+    expect(action.tier({ ref: 'spec:proj/7', options: { op: 'merge_state' } })).toBe('read')
+    expect(action.tier({ ref: 'spec:proj/7', options: { op: 'merge' } })).toBe('destructive')
+    const confirm = (action as unknown as { confirm: (args: Record<string, unknown>) => unknown }).confirm
+    expect(confirm({ options: { op: 'merge' } })).toBe('irreversible')
+    expect(confirm({ options: { op: 'save' } })).toBeNull()
+    const ready = { state: 'ready', pullRequests: [{ url: 'https://github.com/acme/app/pull/28', state: 'ready', headSha: 'a'.repeat(40), base: 'main' }] }
+    api.mockResolvedValue({ merge: ready })
+    for (const caller of [ctx(), ctx({ firstPartyAgent: true })]) {
+      const read = await action.handler(caller, { ref: 'spec:proj/7', options: { op: 'merge_state' } }) as { data: unknown }
+      expect(read.data).toEqual({ ref: 'spec:proj/7', merge: ready })
+      expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/tickets/7/build/merge')
+    }
+    await action.handler(ctx(), { options: { op: 'merge_state', chain: 'K1' } })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/spec-chains/K1/merge')
+    // The confirmation names the pull requests and the branch they go into, and goes stale when a head moves.
+    const preview = (action as unknown as { preview: (c: V2CallContext, args: Record<string, unknown>) => Promise<{ effect?: string; version: string }> }).preview
+    const first = await preview(ctx({ v2: { t: (key: string, values: Record<string, string>) => `${key} ${JSON.stringify(values)}`, project: () => row } }), { ref: 'spec:proj/7', options: { op: 'merge' } })
+    expect(first.effect).toContain('specs.confirm.merge_delivery')
+    expect(first.effect).toContain('https://github.com/acme/app/pull/28')
+    expect(first.effect).toContain('"base":"main"')
+    api.mockResolvedValue({ merge: { ...ready, pullRequests: [{ ...ready.pullRequests[0], headSha: 'b'.repeat(40) }] } })
+    expect((await preview(ctx(), { ref: 'spec:proj/7', options: { op: 'merge' } })).version).not.toBe(first.version)
+    // Merging: the person's; never the agent of a mission.
+    api.mockResolvedValue({ merge: { state: 'merged', pullRequests: [] }, merged: ['https://github.com/acme/app/pull/28'], queued: [], closed: [7] })
+    const merged = await action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'merge' } }) as { data: unknown }
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'POST', '/projects/p1/tickets/7/build/merge', {})
+    expect(merged.data).toMatchObject({ ref: 'spec:proj/7', merged: ['https://github.com/acme/app/pull/28'], closed: [7] })
+    await action.handler(ctx(), { options: { op: 'merge', chain: 'K1' } })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'POST', '/projects/p1/spec-chains/K1/merge', {})
+    const calls = api.mock.calls.length
+    await expect(action.handler(ctx({ firstPartyAgent: true }), { ref: 'spec:proj/7', options: { op: 'merge' } })).rejects.toMatchObject({ code: 'unauthorized' })
+    expect(api.mock.calls.length).toBe(calls)
+  })
+
   it('gives one summary per Spec of the project, or only the Spec a mission is about, to anyone who asks', async () => {
     expect(action.tier({ options: { op: 'summaries' } })).toBe('read')
     api.mockResolvedValue({ records: [{ id: 7, state: 'building', mode: 'alone', conversationId: 'conv-1' }, { id: 9, state: 'intent' }] })

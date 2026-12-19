@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1336 source/build files. Nearby tests are linked where names
+Includes 1339 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -724,6 +724,10 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [ChainLaunchDialog.tsx](../../client/src/features/specs/components/spec-chain/ChainLaunchDialog.tsx)
 - [PlanPanel.tsx](../../client/src/features/specs/components/spec-chain/PlanPanel.tsx)
 
+## client/src/features/specs/components/spec-merge
+
+- [MergeRow.tsx](../../client/src/features/specs/components/spec-merge/MergeRow.tsx)
+
 ## client/src/features/specs/components/spec-panel
 
 - [IntentEditor.tsx](../../client/src/features/specs/components/spec-panel/IntentEditor.tsx)
@@ -1426,6 +1430,10 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [pr-ci-status.ts](../../server/modules/delivery/runtime/pr-ci/pr-ci-status.ts) · [test](../../server/modules/delivery/runtime/pr-ci/pr-ci-status.test.ts)
 
+## server/modules/delivery/runtime/pr-merge
+
+- [pr-merge.ts](../../server/modules/delivery/runtime/pr-merge/pr-merge.ts) · [test](../../server/modules/delivery/runtime/pr-merge/pr-merge.test.ts)
+
 ## server/modules/diagnostics
 
 - [application.ts](../../server/modules/diagnostics/application.ts) · [test](../../server/modules/diagnostics/application.test.ts)
@@ -1539,6 +1547,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [rail-view.ts](../../server/modules/harness/runtime/rail-view.ts) · [test](../../server/modules/harness/runtime/rail-view.test.ts)
 - [review-service.ts](../../server/modules/harness/runtime/review-service.ts) · [test](../../server/modules/harness/runtime/review-service.test.ts)
 - [running-jobs.ts](../../server/modules/harness/runtime/running-jobs.ts)
+- [spec-merge.ts](../../server/modules/harness/runtime/spec-merge.ts) · [test](../../server/modules/harness/runtime/spec-merge.test.ts)
 - [spec-workspace.ts](../../server/modules/harness/runtime/spec-workspace.ts) · [test](../../server/modules/harness/runtime/spec-workspace.test.ts)
 - [start-build.ts](../../server/modules/harness/runtime/start-build.ts) · [test](../../server/modules/harness/runtime/start-build.test.ts)
 

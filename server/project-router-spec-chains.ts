@@ -1,6 +1,6 @@
 // Chains of Specs: several saved Specs in order, launched at once and built one after
 // another in one checkout, ending in one pull request. These routes are the person's:
-// putting a chain together, launching it, holding it and dissolving it. Starting each
+// putting a chain together, launching it, holding it, dissolving it and merging what it delivered. Starting each
 // Spec when its turn comes is the supervisor's (modules/harness/runtime/chain-build.ts).
 //
 // Answers: 200/201 done; 404 no such chain or Spec; 409 refused, with the reason.
@@ -11,7 +11,11 @@ import { SpecChainError, type SpecChain } from './modules/specs/domain/spec-chai
 import { SpecRecordError } from './modules/specs/domain/spec-record'
 import { SpecNotFoundError, summarizeSpec, type SpecChange } from './modules/specs/runtime/spec-records'
 import { chainOfConversation, chainView, chainViews, createChain, dissolveChain, holdChainByPerson, launchChainByPerson, loadChain, updateChain } from './modules/harness/runtime/chain-service'
-import { buildEnvOf } from './project-router-tickets-build'
+import { answerMerge, buildEnvOf } from './project-router-tickets-build'
+import { defaultExec } from './modules/delivery/runtime/pr-publisher'
+import { prMergePorts } from './modules/delivery/runtime/pr-merge/pr-merge'
+import { chainMergeView, mergeChain } from './modules/harness/runtime/spec-merge'
+import { DEFAULT_WAIT_MS, startOrJoin } from './modules/harness/runtime/running-jobs'
 import type { LocalTicket, SpecChainUpdatedMessage, SpecRecordUpdatedMessage, TicketUpdatedMessage } from './types'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 
@@ -93,6 +97,21 @@ export function registerSpecChainRoutes(deps: ProjectRoutesDeps): void {
     } catch (error) { fail(res, error, 'launch') }
   })
   // POST /:projectId/spec-chains/:chainId/hold: no further Spec starts until it is launched again.
+  // GET /:projectId/spec-chains/:chainId/merge: once every Spec of it finished, whether its pull request can be merged now.
+  router.get('/:projectId/spec-chains/:chainId/merge', async (req: Request, res: Response) => {
+    try { res.json({ merge: await chainMergeView(envOf(req), chainId(req), prMergePorts(defaultExec, ctx(req).project.path)) }) } catch (error) { fail(res, error, 'read the merge of') }
+  })
+  // POST /:projectId/spec-chains/:chainId/merge: the person merges it; its Specs are closed.
+  router.post('/:projectId/spec-chains/:chainId/merge', async (req: Request, res: Response) => {
+    try {
+      const env = envOf(req), id = chainId(req), ports = prMergePorts(defaultExec, ctx(req).project.path)
+      const wait = body(req).waitMs
+      const answer = await startOrJoin(`${ctx(req).project.id}:chain:${id}:merge`, () => mergeChain(env, id, ports), typeof wait === 'number' && Number.isFinite(wait) && wait >= 0 ? wait : DEFAULT_WAIT_MS)
+      if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs }); return }
+      answerMerge(res, answer.value, change => announceSpec(req, change))
+      announce(req, loadChain(env, id))
+    } catch (error) { fail(res, error, 'merge') }
+  })
   router.post('/:projectId/spec-chains/:chainId/hold', (req: Request, res: Response) => {
     try { const chain = holdChainByPerson(envOf(req), chainId(req)); announce(req, chain); res.json({ chain: chainView(envOf(req), chain) }) } catch (error) { fail(res, error, 'hold') }
   })

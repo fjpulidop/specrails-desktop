@@ -50,5 +50,8 @@
   "choice.close": "納品済みの Spec を完了にします。",
   "choice.restore": "破棄した Spec を元の状態で戻します。",
   "refused.reader_marks_one": "保存されていません：新しい読み手が {{count}} 件の指摘を残しました。提案を使うか、問題なしとするか、Intent を変更してください。",
-  "refused.reader_marks_other": "保存されていません：新しい読み手が {{count}} 件の指摘を残しました。提案を使うか、問題なしとするか、Intent を変更してください。"
+  "refused.reader_marks_other": "保存されていません：新しい読み手が {{count}} 件の指摘を残しました。提案を使うか、問題なしとするか、Intent を変更してください。",
+  "summary.merge_state": "{{target}} のマージ: {{state}}。",
+  "summary.merged": "{{target}}: プルリクエスト {{merged}} 件をマージし、Spec {{closed}} 件を閉じました。",
+  "confirm.merge_delivery": "{{target}} の {{prs}} を {{base}} にマージします。チェックが通ったコミットのままで(下書きは先に準備完了にします)。"
 }

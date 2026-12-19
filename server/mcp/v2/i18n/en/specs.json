@@ -50,5 +50,8 @@
   "choice.close": "The delivered Spec is over.",
   "choice.restore": "The discarded Spec comes back as it was.",
   "refused.reader_marks_one": "Not saved: the fresh reader left {{count}} mark. Use its suggestion, mark it as fine, or change the Intent.",
-  "refused.reader_marks_other": "Not saved: the fresh reader left {{count}} marks. Use their suggestions, mark them as fine, or change the Intent."
+  "refused.reader_marks_other": "Not saved: the fresh reader left {{count}} marks. Use their suggestions, mark them as fine, or change the Intent.",
+  "summary.merge_state": "Merge of {{target}}: {{state}}.",
+  "summary.merged": "{{target}}: {{merged}} pull request(s) merged, {{closed}} Spec(s) closed.",
+  "confirm.merge_delivery": "Merges {{prs}} into {{base}} for {{target}}, exactly as their checks passed (a draft is made ready first)."
 }

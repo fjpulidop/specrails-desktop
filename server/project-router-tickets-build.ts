@@ -30,6 +30,8 @@ import { noteHarnessOutcome, railLog, resetRailState } from './modules/harness/r
 import { loadSpec } from './modules/specs/runtime/spec-records'
 import { commitWorktreeAndVerify, defaultGitRunner } from './worktree-manager'
 import { defaultExec, publishDraftPr, pushBranch } from './modules/delivery/runtime/pr-publisher'
+import { prMergePorts } from './modules/delivery/runtime/pr-merge/pr-merge'
+import { mergeSpec, specMergeView, type MergeResult } from './modules/harness/runtime/spec-merge'
 import { PROVIDER_DEFAULT_MODEL } from './modules/specs/runtime/spec-models'
 import { verificationForAgent, type CheckCommand } from './modules/harness/domain/verification'
 import { LIVE_START_TEXT } from './modules/harness/domain/instructions'
@@ -78,6 +80,18 @@ export function buildStartDeps(context: Parameters<typeof prepareIsolatedWorktre
       return { worktreePath: prepared.worktreePath, branch: prepared.branch, baseSha: prepared.baseSha, initialSha: prepared.initialSha, integrationBranch: prepared.integrationBranch, excludes: prepared.overlayExcludes }
     },
   }
+}
+
+/**
+ * The answer to a merge the person asked for: the Specs it closed are announced first. 409 when GitHub
+ * refused one of the pull requests (the ones before it stay merged, and are listed).
+ */
+export function answerMerge(res: Response, result: MergeResult, announce: (change: SpecChange) => void): void {
+  for (const change of result.changes) announce(change)
+  const body = { merged: result.merged, queued: result.queued, closed: result.changes.map(change => change.record.id), merge: result.view }
+  if (!result.refused) { res.json(body); return }
+  const { url, reason, detail } = result.refused
+  res.status(409).json({ error: reason === 'failed' ? 'merge-refused' : 'not-mergeable', detail: detail ? `${url}: ${detail}` : `${url}: ${reason}`, details: [reason], ...body })
 }
 
 export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
@@ -318,6 +332,25 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       announce(req, answer.value.change)
       res.json({ round: answer.value.round, findings: answer.value.change.record.findings.filter(finding => finding.state === 'open') })
     } catch (error) { fail(res, error, 'review') }
+  })
+
+  // GET /:projectId/tickets/:id/build/merge: whether what the Spec delivered can be merged now, read from GitHub.
+  router.get('/:projectId/tickets/:id/build/merge', async (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    try { res.json({ merge: await specMergeView(envOf(req), id, prMergePorts(defaultExec, ctx(req).project.path)) }) } catch (error) { fail(res, error, 'merge state') }
+  })
+
+  // POST /:projectId/tickets/:id/build/merge: the person merges what the Spec delivered, once it can be merged.
+  router.post('/:projectId/tickets/:id/build/merge', async (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    try {
+      const env = envOf(req), ports = prMergePorts(defaultExec, ctx(req).project.path)
+      const answer = await startOrJoin(jobKey(req, id, 'merge'), () => mergeSpec(env, id, ports), waitOf((req.body as { waitMs?: unknown } | undefined)?.waitMs))
+      if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs }); return }
+      answerMerge(res, answer.value, change => announce(req, change))
+    } catch (error) { fail(res, error, 'merge') }
   })
 
   // POST /:projectId/tickets/:id/build/take-back { reason }: the person takes a delivery back; its pull requests are closed.

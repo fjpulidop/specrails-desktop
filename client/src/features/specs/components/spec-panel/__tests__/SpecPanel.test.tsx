@@ -337,6 +337,62 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
     expect(screen.getByTestId('spec-panel-open-conversation')).toBeInTheDocument()
   })
 
+  describe('merging what it delivered', () => {
+    const URL_ = 'https://github.com/acme/app/pull/28'
+    const pr = (state: string) => ({ url: URL_, number: 28, state, draft: true, headSha: 'a'.repeat(40), base: 'main' })
+    const delivered = (over: Partial<SpecRecord> = {}) => standingOf(specRecord({ state: 'delivered', mode: 'alone', delivery: { deliveredAt: '', commits: ['c'], prUrl: URL_, pullRequests: [{ repositoryId: 'app', branch: 'spec/7-export', prUrl: URL_ }] }, ...over }))
+
+    it('says why it cannot be merged yet, and keeps the button off', async () => {
+      const { calls } = await panel(delivered(), (call) => call.method === 'GET' && call.path === '/tickets/7/build/merge' ? { body: { merge: { state: 'waiting', reason: 'checks-pending', pullRequests: [pr('checks-pending')] } } } : undefined)
+      const row = await screen.findByTestId('spec-merge')
+      expect(row).toHaveTextContent('#28 cannot be merged yet')
+      expect(within(row).getByTestId('spec-merge-detail')).toHaveTextContent('Its checks are still running.')
+      expect(within(row).getByTestId('spec-merge-action')).toBeDisabled()
+      expect(calls).toEqual([])
+    })
+
+    it('merges it once GitHub lets it in, after the person confirms, and says so', async () => {
+      const { calls } = await panel(delivered(), (call, now) => {
+        if (call.path !== '/tickets/7/build/merge') return undefined
+        if (call.method === 'GET') return { body: { merge: { state: 'ready', pullRequests: [pr('ready')] } } }
+        now.current = standingOf(specRecord({ ...now.current.record, state: 'closed' }))
+        return { body: { merged: [URL_], queued: [], closed: [7], merge: { state: 'merged', pullRequests: [pr('merged')] } } }
+      })
+      const row = await screen.findByTestId('spec-merge')
+      expect(row).toHaveTextContent('#28 can be merged into main')
+      fireEvent.click(within(row).getByTestId('spec-merge-action'))
+      const confirm = await screen.findByTestId('spec-merge-confirm')
+      expect(confirm).toHaveTextContent('Merge #28 into main?')
+      expect(confirm).toHaveTextContent('It cannot be undone from here.')
+      fireEvent.click(within(confirm).getByRole('button', { name: 'Merge' }))
+      await waitFor(() => expect(calls).toEqual([{ method: 'POST', path: '/tickets/7/build/merge', body: {} }]))
+      await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('#28 merged into main.'))
+    })
+
+    it('says what GitHub answered when it refuses the merge', async () => {
+      await panel(delivered(), (call) => {
+        if (call.path !== '/tickets/7/build/merge') return undefined
+        if (call.method === 'GET') return { body: { merge: { state: 'ready', pullRequests: [pr('ready')] } } }
+        return { status: 409, body: { error: 'merge-refused', detail: `${URL_}: the base branch policy prohibits the merge`, details: ['failed'], merged: [], queued: [], closed: [] } }
+      })
+      fireEvent.click(within(await screen.findByTestId('spec-merge')).getByTestId('spec-merge-action'))
+      fireEvent.click(within(await screen.findByTestId('spec-merge-confirm')).getByRole('button', { name: 'Merge' }))
+      await waitFor(() => expect(notifyError).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ detail: expect.stringContaining('the base branch policy prohibits the merge') })))
+      expect(toastSuccess).not.toHaveBeenCalled()
+    })
+
+    it('offers nothing for a Spec of a chain: it is merged with its chain', async () => {
+      const { calls } = await panel(delivered(), (call) => {
+        if (call.path.endsWith('/spec-chains')) return { body: { chains: [{ id: 'K1', name: 'M', state: 'running', standing: 'checks', total: 2, done: 0, createdAt: '', updatedAt: '', members: [{ id: 7, title: 'x', state: 'delivered', criteria: { total: 1, proven: 1 }, finished: false }, { id: 8, title: 'y', state: 'saved', criteria: { total: 1, proven: 0 }, finished: false }] }] } }
+        if (call.path === '/tickets/7/build/merge') return { body: { merge: { state: 'ready', pullRequests: [pr('ready')] } } }
+        return undefined
+      })
+      await screen.findByTestId('spec-chain-chip')
+      expect(screen.queryByTestId('spec-merge')).not.toBeInTheDocument()
+      expect(calls).toEqual([])
+    })
+  })
+
   it('restores a discarded Spec', async () => {
     const { calls } = await panel(standingOf(specRecord({ state: 'discarded' })))
     fireEvent.click(screen.getByTestId('spec-restore'))

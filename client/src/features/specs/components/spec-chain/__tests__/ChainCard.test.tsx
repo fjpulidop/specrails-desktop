@@ -62,6 +62,36 @@ describe('a chain, as it is shown', () => {
     expect(first).not.toHaveTextContent('Delivered')
   })
 
+  it('offers to merge the pull request its Specs share once every one finished, and says why not yet', async () => {
+    const URL_ = 'https://github.com/acme/app/pull/9'
+    const pr = (state: string) => ({ url: URL_, number: 9, state, draft: true, headSha: 'a'.repeat(40), base: 'main' })
+    let merge: unknown = { state: 'waiting', reason: 'conflict', chain: 'K1', pullRequests: [pr('conflict')] }
+    const done = chainOf({ state: 'running', standing: 'done', done: 2, prUrl: URL_, members: [member(11, 'delivered', { finished: true }), member(12, 'delivered', { finished: true })] })
+    chains = [done]
+    const { calls } = fakeChainServer(() => chains, (call) => {
+      if (call.path !== '/spec-chains/K1/merge') return undefined
+      if (call.method === 'GET') return { body: { merge } }
+      return { body: { merged: [URL_], queued: [], closed: [11, 12], merge: { state: 'merged', pullRequests: [pr('merged')] } } }
+    })
+    const { unmount } = render(<ChainCard projectId="p1" chain={done} />)
+    const row = await screen.findByTestId('spec-merge')
+    expect(row).toHaveTextContent('#9 cannot be merged yet')
+    expect(row).toHaveTextContent('It conflicts with main.')
+    expect(within(row).getByTestId('spec-merge-action')).toBeDisabled()
+    unmount()
+    merge = { state: 'ready', chain: 'K1', pullRequests: [pr('ready')] }
+    render(<ChainCard projectId="p1" chain={done} />)
+    fireEvent.click(within(await screen.findByTestId('spec-merge')).getByTestId('spec-merge-action'))
+    fireEvent.click(within(await screen.findByTestId('spec-merge-confirm')).getByRole('button', { name: 'Merge' }))
+    await waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/spec-chains/K1/merge', body: {} }))
+  })
+
+  it('offers no merge while a Spec of it is still being built or watched', () => {
+    fakeChainServer(() => [])
+    render(<ChainCard projectId="p1" chain={chainOf({ state: 'running', standing: 'checks', current: 11, prUrl: 'https://github.com/acme/app/pull/9', members: [member(11, 'delivered', { standing: 'watching-ci' }), member(12, 'saved', { waitsFor: 11 })] })} />)
+    expect(screen.queryByTestId('spec-merge')).not.toBeInTheDocument()
+  })
+
   it('offers nothing once every Spec finished, even before Specrails closes the chain', () => {
     render(<ChainCard projectId="p1" chain={chainOf({ state: 'running', standing: 'done', done: 2, members: [member(11, 'delivered', { finished: true }), member(12, 'delivered', { finished: true })] })} />)
     expect(screen.queryByTestId('chain-hold')).not.toBeInTheDocument()

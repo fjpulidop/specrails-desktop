@@ -501,5 +501,31 @@
       "unsaved_other": "{{count}} not saved yet",
       "ready": "Ready to launch"
     }
+  },
+  "merge": {
+    "action": "Merge",
+    "merging": "Merging…",
+    "ready": "{{prs}} can be merged into {{base}}",
+    "readyDetail": "Its checks pass and GitHub lets it in. Specrails merges it exactly as they passed; a draft is marked ready first.",
+    "waiting": "{{prs}} cannot be merged yet",
+    "reason": {
+      "checks-pending": "Its checks are still running.",
+      "checks-failing": "One of its checks fails.",
+      "conflict": "It conflicts with {{base}}.",
+      "needs-review": "The repository asks for an approval before merging.",
+      "behind": "The repository asks for it to be brought up to date with {{base}} before merging.",
+      "blocked": "A rule of the repository does not let it be merged yet.",
+      "checking": "GitHub is still working out whether it can be merged.",
+      "closed": "The pull request is closed.",
+      "unknown": "GitHub could not be asked. It is read again in a moment.",
+      "not-delivered": "It has not been delivered yet.",
+      "no-pull-request": "It has no pull request.",
+      "in-chain": "It is merged with its chain.",
+      "chain-not-done": "The chain has not finished yet."
+    },
+    "confirmTitle": "Merge {{prs}} into {{base}}?",
+    "confirmBody": "Specrails merges {{prs}} into {{base}} exactly as its checks passed. It cannot be undone from here.",
+    "done": "{{prs}} merged into {{base}}.",
+    "queued": "GitHub took {{prs}}: it is merged as soon as its queue allows."
   }
 }

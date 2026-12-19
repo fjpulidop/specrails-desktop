@@ -501,5 +501,31 @@
       "unsaved_other": "{{count}} non enregistrées",
       "ready": "Prête à lancer"
     }
+  },
+  "merge": {
+    "action": "Fusionner",
+    "merging": "Fusion…",
+    "ready": "{{prs}} peut être fusionnée dans {{base}}",
+    "readyDetail": "Ses vérifications passent et GitHub l’accepte. Specrails la fusionne telle qu’elles sont passées ; un brouillon est d’abord marqué prêt.",
+    "waiting": "{{prs}} ne peut pas encore être fusionnée",
+    "reason": {
+      "checks-pending": "Ses vérifications sont encore en cours.",
+      "checks-failing": "Une de ses vérifications échoue.",
+      "conflict": "Elle est en conflit avec {{base}}.",
+      "needs-review": "Le dépôt demande une approbation avant la fusion.",
+      "behind": "Le dépôt demande de la mettre à jour avec {{base}} avant la fusion.",
+      "blocked": "Une règle du dépôt ne permet pas encore de la fusionner.",
+      "checking": "GitHub vérifie encore si elle peut être fusionnée.",
+      "closed": "La pull request est fermée.",
+      "unknown": "GitHub n’a pas pu être interrogé. Nouvelle lecture dans un instant.",
+      "not-delivered": "Elle n’a pas encore été livrée.",
+      "no-pull-request": "Elle n’a pas de pull request.",
+      "in-chain": "Elle est fusionnée avec sa chaîne.",
+      "chain-not-done": "La chaîne n’est pas encore terminée."
+    },
+    "confirmTitle": "Fusionner {{prs}} dans {{base}} ?",
+    "confirmBody": "Specrails fusionne {{prs}} dans {{base}} telle que ses vérifications sont passées. Impossible d’annuler d’ici.",
+    "done": "{{prs}} fusionnée dans {{base}}.",
+    "queued": "GitHub a accepté {{prs}} : elle sera fusionnée dès que sa file le permettra."
   }
 }

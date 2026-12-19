@@ -183,7 +183,7 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
 }
 
 /** The pull requests a delivery opened, one per repository that has a remote. */
-function deliveredPullRequests(record: Pick<SpecRecord, 'delivery'>): string[] {
+export function deliveredPullRequests(record: Pick<SpecRecord, 'delivery'>): string[] {
   return [...new Set([record.delivery?.prUrl, ...(record.delivery?.pullRequests ?? []).map(item => item.prUrl)].filter((url): url is string => !!url))]
 }
 /**

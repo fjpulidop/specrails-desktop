@@ -1,0 +1,153 @@
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { acceptCriteria, applyReaderPass, markDelivered, saveSpec, SpecRecordError } from '../../specs/domain/spec-record'
+import { specRecordDir } from '../../specs/runtime/spec-record-store'
+import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
+import type { PrMergeability, PrMergeOutcome, PrMergeState } from '../../delivery/runtime/pr-merge/pr-merge'
+import type { BuildEnv } from './build-service'
+import { createChain, launchChainByPerson } from './chain-service'
+import { presentIntent } from './intent-service'
+import { chainMergeView, closeMergedBy, combineMerge, mergeChain, mergeSpec, specMergeView, type MergePorts } from './spec-merge'
+
+let root: string, env: BuildEnv
+const PR = (n: number) => `https://github.com/acme/app/pull/${n}`
+const HEAD = (n: number) => String(n).repeat(40).slice(0, 40)
+
+function spec(title: string): number {
+  const id = presentIntent(env, {}, { title, problem: 'P', outcome: 'O', criteria: [{ text: 'C' }] }, 'person').record.id
+  changeSpec(env, id, (record, at) => saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), at))
+  return id
+}
+const deliver = (id: number, ...urls: string[]): void => {
+  changeSpec(env, id, (record, at) => markDelivered(record, { branch: `feat/${id}`, ...(urls[0] ? { prUrl: urls[0] } : {}), pullRequests: urls.map((prUrl, index) => ({ repositoryId: `repo-${index}`, branch: `feat/${id}`, prUrl })), commit: `sha-${id}` }, at))
+}
+/** Its rail ended: delivered, and its checks pass. */
+const finishRail = (id: number): void => { fs.writeFileSync(path.join(specRecordDir(env.projectHome, id), 'supervisor.json'), JSON.stringify({ started: true, finished: true, turnsSeen: 1, idleTurns: 0, told: {}, harnessFailures: 0, log: [] })) }
+
+/** GitHub as the test says it stands: one state per pull request; merging moves a ready one to merged, unless told to refuse. */
+function github(states: Record<string, PrMergeState>, refuse: Record<string, PrMergeOutcome> = {}) {
+  const asked: string[] = []
+  const ports: MergePorts = {
+    read: async url => ({ url, number: Number(url.split('/').pop()), state: states[url] ?? 'unknown', draft: true, headSha: HEAD(Number(url.split('/').pop())), base: 'main' } satisfies PrMergeability),
+    merge: async (url, head) => {
+      asked.push(`${url}@${head}`)
+      if (refuse[url]) return refuse[url]!
+      states[url] = 'merged'
+      return { merged: true }
+    },
+  }
+  return { ports, asked, states }
+}
+
+beforeEach(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-merge-'))
+  fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
+  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }),
+    verification: { verify: async () => { throw new Error('none') }, baseline: async () => { throw new Error('none') }, identify: async () => 'c1' } } as unknown as BuildEnv
+})
+afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
+
+describe('whether a Spec can be merged', () => {
+  it('names the one reason that holds it the most, and is ready only when every pull request is', () => {
+    const pr = (state: PrMergeState): PrMergeability => ({ url: state, number: 1, state, draft: false, headSha: null, base: 'main' })
+    expect(combineMerge([pr('ready'), pr('ready')]).state).toBe('ready')
+    expect(combineMerge([pr('merged'), pr('ready')]).state).toBe('ready')
+    expect(combineMerge([pr('merged'), pr('merged')]).state).toBe('merged')
+    expect(combineMerge([pr('checks-pending'), pr('conflict')])).toMatchObject({ state: 'waiting', reason: 'conflict' })
+    expect(combineMerge([pr('ready'), pr('needs-review')])).toMatchObject({ state: 'waiting', reason: 'needs-review' })
+  })
+
+  it('offers nothing before delivery, without a pull request, or for a Spec of a chain', async () => {
+    const { ports } = github({})
+    const saved = spec('Saved')
+    expect(await specMergeView(env, saved, ports)).toMatchObject({ state: 'none', reason: 'not-delivered' })
+    const local = spec('Local only'); deliver(local)
+    expect(await specMergeView(env, local, ports)).toMatchObject({ state: 'none', reason: 'no-pull-request' })
+    const first = spec('First'), second = spec('Second')
+    createChain(env, { name: 'M', specs: [first, second] })
+    deliver(first, PR(7))
+    expect(await specMergeView(env, first, ports)).toMatchObject({ state: 'none', reason: 'in-chain', chain: 'K1' })
+    await expect(mergeSpec(env, first, ports)).rejects.toMatchObject({ code: 'not-mergeable' })
+  })
+
+  it('reads every pull request of the Spec from GitHub', async () => {
+    const id = spec('Two repositories'); deliver(id, PR(1), PR(2))
+    const { ports } = github({ [PR(1)]: 'ready', [PR(2)]: 'checks-pending' })
+    expect(await specMergeView(env, id, ports)).toMatchObject({ state: 'waiting', reason: 'checks-pending', pullRequests: [{ url: PR(1), state: 'ready' }, { url: PR(2), state: 'checks-pending' }] })
+  })
+})
+
+describe('merging a Spec', () => {
+  it('merges each pull request at the head it read, and closes the Spec at once', async () => {
+    const id = spec('Ready'); deliver(id, PR(1), PR(2))
+    const gh = github({ [PR(1)]: 'ready', [PR(2)]: 'ready' })
+    const result = await mergeSpec(env, id, gh.ports)
+    expect(gh.asked).toEqual([`${PR(1)}@${HEAD(1)}`, `${PR(2)}@${HEAD(2)}`])
+    expect(result).toMatchObject({ merged: [PR(1), PR(2)], queued: [], view: { state: 'merged' } })
+    expect(result.refused).toBeUndefined()
+    expect(result.changes.map(change => change.record.id)).toEqual([id])
+    expect(loadSpec(env, id).record.state).toBe('closed')
+  })
+
+  it('refuses while one cannot be merged yet, and touches none', async () => {
+    const id = spec('Waiting'); deliver(id, PR(1), PR(2))
+    const gh = github({ [PR(1)]: 'ready', [PR(2)]: 'conflict' })
+    const refusal = await mergeSpec(env, id, gh.ports).catch((error: SpecRecordError) => error)
+    expect(refusal).toBeInstanceOf(SpecRecordError)
+    expect(refusal).toMatchObject({ code: 'not-mergeable', details: ['conflict'] })
+    expect(gh.asked).toEqual([])
+    expect(loadSpec(env, id).record.state).toBe('delivered')
+  })
+
+  it('stops at the one GitHub refuses: what went in stays in, and the Spec stays delivered until all are', async () => {
+    const id = spec('Half'); deliver(id, PR(1), PR(2), PR(3))
+    const gh = github({ [PR(1)]: 'ready', [PR(2)]: 'ready', [PR(3)]: 'ready' }, { [PR(2)]: { merged: false, reason: 'failed', detail: 'base branch policy prohibits the merge' } })
+    const result = await mergeSpec(env, id, gh.ports)
+    expect(result).toMatchObject({ merged: [PR(1)], refused: { url: PR(2), reason: 'failed', detail: 'base branch policy prohibits the merge' }, view: { state: 'waiting', reason: 'blocked' } })
+    expect(gh.asked).toHaveLength(2)
+    expect(result.changes).toEqual([])
+    expect(loadSpec(env, id).record.state).toBe('delivered')
+    // Asked again once the repository lets it in: the merged one is not merged twice.
+    gh.states[PR(2)] = 'ready'
+    const again = await mergeSpec(env, id, github(gh.states).ports)
+    expect(again.merged).toEqual([PR(2), PR(3)])
+    expect(loadSpec(env, id).record.state).toBe('closed')
+  })
+
+  it('leaves to the supervisor a pull request a merge queue took', async () => {
+    const id = spec('Queued'); deliver(id, PR(1))
+    const result = await mergeSpec(env, id, github({ [PR(1)]: 'ready' }, { [PR(1)]: { merged: false, queued: true } }).ports)
+    expect(result).toMatchObject({ merged: [], queued: [PR(1)], view: { state: 'waiting', reason: 'checking' } })
+    expect(loadSpec(env, id).record.state).toBe('delivered')
+  })
+})
+
+describe('merging a chain', () => {
+  it('is offered once every Spec finished, merges the pull request they share and closes all of them', async () => {
+    const first = spec('First'), second = spec('Second')
+    createChain(env, { name: 'M', specs: [first, second] })
+    launchChainByPerson(env, 'K1')
+    deliver(first, PR(9)); finishRail(first)
+    const gh = github({ [PR(9)]: 'ready' })
+    expect(await chainMergeView(env, 'K1', gh.ports)).toMatchObject({ state: 'none', reason: 'chain-not-done', chain: 'K1' })
+    await expect(mergeChain(env, 'K1', gh.ports)).rejects.toMatchObject({ code: 'not-mergeable' })
+    deliver(second, PR(9)); finishRail(second)
+    expect(await chainMergeView(env, 'K1', gh.ports)).toMatchObject({ state: 'ready', chain: 'K1', pullRequests: [{ url: PR(9) }] })
+    const result = await mergeChain(env, 'K1', gh.ports)
+    expect(gh.asked).toEqual([`${PR(9)}@${HEAD(9)}`])
+    expect(result.changes.map(change => change.record.id).sort()).toEqual([first, second].sort())
+    expect([loadSpec(env, first).record.state, loadSpec(env, second).record.state]).toEqual(['closed', 'closed'])
+  })
+})
+
+describe('closeMergedBy', () => {
+  it('closes only the delivered Specs whose every pull request went in', () => {
+    const all = spec('All in'), part = spec('Part in'), other = spec('Other')
+    deliver(all, PR(1)); deliver(part, PR(1), PR(2)); deliver(other, PR(3))
+    expect(closeMergedBy(env, new Set([PR(1)])).map(change => change.record.id)).toEqual([all])
+    expect(closeMergedBy(env, new Set())).toEqual([])
+    expect([loadSpec(env, part).record.state, loadSpec(env, other).record.state]).toEqual(['delivered', 'delivered'])
+  })
+})

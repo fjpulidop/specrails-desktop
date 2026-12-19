@@ -50,5 +50,8 @@
   "choice.close": "La Spec livrée est terminée.",
   "choice.restore": "La Spec écartée revient telle quelle.",
   "refused.reader_marks_one": "Non enregistrée : le nouveau lecteur a laissé {{count}} remarque. Utilisez sa suggestion, indiquez qu’elle convient, ou modifiez l’Intent.",
-  "refused.reader_marks_other": "Non enregistrée : le nouveau lecteur a laissé {{count}} remarques. Utilisez leurs suggestions, indiquez qu’elles conviennent, ou modifiez l’Intent."
+  "refused.reader_marks_other": "Non enregistrée : le nouveau lecteur a laissé {{count}} remarques. Utilisez leurs suggestions, indiquez qu’elles conviennent, ou modifiez l’Intent.",
+  "summary.merge_state": "Fusion de {{target}} : {{state}}.",
+  "summary.merged": "{{target}} : {{merged}} pull request(s) fusionnée(s), {{closed}} Spec(s) fermée(s).",
+  "confirm.merge_delivery": "Fusionne {{prs}} dans {{base}} pour {{target}}, telles que leurs vérifications sont passées (un brouillon est d’abord marqué prêt)."
 }

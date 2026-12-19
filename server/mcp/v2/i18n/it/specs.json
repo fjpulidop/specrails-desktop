@@ -50,5 +50,8 @@
   "choice.close": "La Spec consegnata è conclusa.",
   "choice.restore": "La Spec scartata torna com’era.",
   "refused.reader_marks_one": "Non salvata: il nuovo lettore ha lasciato {{count}} segnalazione. Usa il suggerimento, segnala che va bene o modifica l’Intent.",
-  "refused.reader_marks_other": "Non salvata: il nuovo lettore ha lasciato {{count}} segnalazioni. Usa i suggerimenti, segnala che vanno bene o modifica l’Intent."
+  "refused.reader_marks_other": "Non salvata: il nuovo lettore ha lasciato {{count}} segnalazioni. Usa i suggerimenti, segnala che vanno bene o modifica l’Intent.",
+  "summary.merge_state": "Merge di {{target}}: {{state}}.",
+  "summary.merged": "{{target}}: {{merged}} pull request unite, {{closed}} Spec chiuse.",
+  "confirm.merge_delivery": "Unisce {{prs}} in {{base}} per {{target}}, così come i loro controlli sono passati (una bozza viene prima segnata come pronta)."
 }

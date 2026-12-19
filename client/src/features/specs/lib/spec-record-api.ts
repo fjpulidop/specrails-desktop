@@ -4,7 +4,7 @@
 
 import { getApiBase } from '../../../lib/api'
 import { ApiResponseError, requestJson } from '../../../lib/api-response'
-import type { CriterionKind, RailRow, SpecChain, SpecMode, SpecQuestion, SpecRecord, SpecRuleName, SpecRules, SpecStanding, SpecState, SpecSummary } from './spec-record'
+import type { CriterionKind, MergeAnswer, MergeView, RailRow, SpecChain, SpecMode, SpecQuestion, SpecRecord, SpecRuleName, SpecRules, SpecStanding, SpecState, SpecSummary } from './spec-record'
 
 /** The server refused a change (409/404), or Specrails itself failed (502). */
 /** A spending limit that is used up, as the server states it (`daily_budget_exceeded`), to word it in the person's language. */
@@ -102,6 +102,12 @@ export const specApi = {
   verify: (projectId: string, id: number, waitMs?: number) => call<WorkAnswer<{ verification: unknown }>>(projectId, `${ticket(id)}/build/verify`, 'POST', waitMs === undefined ? {} : { waitMs }),
   review: (projectId: string, id: number, waitMs?: number) => call<WorkAnswer<{ round: unknown }>>(projectId, `${ticket(id)}/build/review`, 'POST', waitMs === undefined ? {} : { waitMs }),
   takeBack: (projectId: string, id: number, reason: string) => call<{ record: SpecRecord; summary: SpecSummary }>(projectId, `${ticket(id)}/build/take-back`, 'POST', { reason }),
+  /** Whether what the Spec delivered can be merged now (read from GitHub). */
+  mergeState: async (projectId: string, id: number) => (await call<{ merge: MergeView }>(projectId, `${ticket(id)}/build/merge`)).merge,
+  /** The person merges it: Specrails merges every pull request of the Spec, as its checks passed. */
+  merge: (projectId: string, id: number) => call<WorkAnswer<MergeAnswer>>(projectId, `${ticket(id)}/build/merge`, 'POST', {}),
+  chainMergeState: async (projectId: string, chainId: string) => (await call<{ merge: MergeView }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/merge`)).merge,
+  mergeChain: (projectId: string, chainId: string) => call<WorkAnswer<MergeAnswer>>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/merge`, 'POST', {}),
 }
 
 /**

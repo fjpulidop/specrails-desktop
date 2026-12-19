@@ -501,5 +501,31 @@
       "unsaved_other": "未保存 {{count}} 件",
       "ready": "開始できます"
     }
+  },
+  "merge": {
+    "action": "マージ",
+    "merging": "マージ中…",
+    "ready": "{{prs}} を {{base}} にマージできます",
+    "readyDetail": "チェックが通り、GitHub がマージを受け付けています。Specrails はチェックが通った状態のままマージします(下書きは先に準備完了にします)。",
+    "waiting": "{{prs}} はまだマージできません",
+    "reason": {
+      "checks-pending": "チェックがまだ実行中です。",
+      "checks-failing": "チェックのひとつが失敗しています。",
+      "conflict": "{{base}} とコンフリクトしています。",
+      "needs-review": "マージ前に承認が必要なリポジトリです。",
+      "behind": "マージ前に {{base}} に追従させる必要があるリポジトリです。",
+      "blocked": "リポジトリのルールにより、まだマージできません。",
+      "checking": "GitHub がマージできるかどうかを確認中です。",
+      "closed": "プルリクエストは閉じられています。",
+      "unknown": "GitHub に問い合わせできませんでした。少ししてから再確認します。",
+      "not-delivered": "まだ納品されていません。",
+      "no-pull-request": "プルリクエストがありません。",
+      "in-chain": "チェーンと一緒にマージされます。",
+      "chain-not-done": "チェーンはまだ終わっていません。"
+    },
+    "confirmTitle": "{{prs}} を {{base}} にマージしますか?",
+    "confirmBody": "Specrails は {{prs}} をチェックが通った状態のまま {{base}} にマージします。ここからは元に戻せません。",
+    "done": "{{prs}} を {{base}} にマージしました。",
+    "queued": "GitHub が {{prs}} を受け付けました。キューが進み次第マージされます。"
   }
 }

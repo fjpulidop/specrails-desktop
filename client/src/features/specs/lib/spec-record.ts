@@ -294,3 +294,17 @@ export function deliveryLinks(delivery: SpecDelivery | undefined): { pullRequest
   const pullRequests = [...new Set([delivery.prUrl, ...(delivery.pullRequests ?? []).map((item) => item.prUrl)].filter((url): url is string => !!url))]
   return { pullRequests, localBranches: (delivery.pullRequests ?? []).filter((item) => item.local).map((item) => item.branch) }
 }
+
+/** Whether a pull request Specrails opened can be merged now, as GitHub says. */
+export type PrMergeState = 'ready' | 'checks-pending' | 'checks-failing' | 'conflict' | 'needs-review' | 'behind' | 'blocked' | 'checking' | 'merged' | 'closed' | 'unknown'
+/** Why a delivery cannot be merged yet, or why there is nothing to merge here. */
+export type MergeReason = PrMergeState | 'not-delivered' | 'no-pull-request' | 'in-chain' | 'chain-not-done'
+/** What a Spec, or a chain, delivered, and whether the person can merge it now. */
+export interface MergeView {
+  /** ready: every open pull request can be merged now. waiting: one cannot yet. merged: all are in. none: nothing to merge here. */
+  state: 'ready' | 'waiting' | 'merged' | 'none'
+  reason?: MergeReason
+  pullRequests: Array<{ url: string; number: number | null; state: PrMergeState; draft: boolean; headSha: string | null; base: string | null }>
+  chain?: string
+}
+export interface MergeAnswer { merged: string[]; queued: string[]; closed: number[]; merge: MergeView }

@@ -501,5 +501,31 @@
       "unsaved_other": "{{count}} por guardar",
       "ready": "Pronta a lançar"
     }
+  },
+  "merge": {
+    "action": "Integrar",
+    "merging": "A integrar…",
+    "ready": "{{prs}} pode ser integrado em {{base}}",
+    "readyDetail": "As verificações passam e o GitHub aceita-o. O Specrails integra-o tal como passaram; um rascunho é marcado como pronto antes.",
+    "waiting": "{{prs}} ainda não pode ser integrado",
+    "reason": {
+      "checks-pending": "As verificações ainda estão a decorrer.",
+      "checks-failing": "Uma das verificações falha.",
+      "conflict": "Tem conflitos com {{base}}.",
+      "needs-review": "O repositório pede uma aprovação antes de integrar.",
+      "behind": "O repositório pede que seja atualizado com {{base}} antes de integrar.",
+      "blocked": "Uma regra do repositório ainda não deixa integrá-lo.",
+      "checking": "O GitHub ainda está a ver se pode ser integrado.",
+      "closed": "O pull request está fechado.",
+      "unknown": "Não foi possível perguntar ao GitHub. Volta a ser lido daqui a pouco.",
+      "not-delivered": "Ainda não foi entregue.",
+      "no-pull-request": "Não tem pull request.",
+      "in-chain": "É integrado com a sua cadeia.",
+      "chain-not-done": "A cadeia ainda não terminou."
+    },
+    "confirmTitle": "Integrar {{prs}} em {{base}}?",
+    "confirmBody": "O Specrails integra {{prs}} em {{base}} tal como as verificações passaram. Não se pode desfazer a partir daqui.",
+    "done": "{{prs}} integrado em {{base}}.",
+    "queued": "O GitHub aceitou {{prs}}: é integrado assim que a fila o permitir."
   }
 }

@@ -50,5 +50,8 @@
   "choice.close": "La Spec entregada queda cerrada.",
   "choice.restore": "La Spec descartada vuelve tal como estaba.",
   "refused.reader_marks_one": "Sin guardar: el lector nuevo dejó {{count}} marca. Usa su sugerencia, márcala como «Así está bien» o cambia el Intent.",
-  "refused.reader_marks_other": "Sin guardar: el lector nuevo dejó {{count}} marcas. Usa sus sugerencias, márcalas como «Así está bien» o cambia el Intent."
+  "refused.reader_marks_other": "Sin guardar: el lector nuevo dejó {{count}} marcas. Usa sus sugerencias, márcalas como «Así está bien» o cambia el Intent.",
+  "summary.merge_state": "Fusión de {{target}}: {{state}}.",
+  "summary.merged": "{{target}}: {{merged}} pull request(s) fusionadas, {{closed}} Spec(s) cerradas.",
+  "confirm.merge_delivery": "Fusiona {{prs}} en {{base}} para {{target}}, tal como pasaron sus comprobaciones (si es un borrador, antes lo marca como lista)."
 }
