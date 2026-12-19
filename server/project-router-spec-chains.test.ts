@@ -1,0 +1,112 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
+import express from 'express'
+import request from 'supertest'
+import { createProjectRouter } from './project-router'
+import { initDb } from './db'
+import { initDesktopDb } from './desktop-db'
+import type { ProjectRegistry, ProjectContext } from './project-registry'
+import { applyReaderPass, saveSpec } from './modules/specs/domain/spec-record'
+import { readSpecRecord, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
+import { projectHomeDir } from './install-config-path'
+
+// Chains of Specs over HTTP: the person's routes.
+
+let tmpDir: string, home: string, previousHome: string | undefined, app: express.Express, broadcast: ReturnType<typeof vi.fn>
+const api = '/api/projects/proj-1'
+
+function createApp(): express.Express {
+  broadcast = vi.fn()
+  const ctx = {
+    project: { id: 'proj-1', slug: 'proj', name: 'Test', path: tmpDir, db_path: ':memory:', added_at: '', last_seen_at: '' },
+    db: initDb(':memory:'),
+    queueManager: { getJobs: vi.fn(() => []) } as any,
+    chatManager: { forgetSpecDraft: vi.fn(), forgetExploreLifecycle: vi.fn() } as any,
+    setupManager: {} as any, proposalManager: {} as any, specLauncherManager: {} as any,
+    ticketWatcher: { notifyDesktopWrite: vi.fn(), start: vi.fn(), close: vi.fn() } as any,
+    jiraSyncManager: { onSpecEdited: vi.fn() } as any,
+    broadcast,
+  } as unknown as ProjectContext
+  const registry = { desktopDb: initDesktopDb(':memory:'), getContext: vi.fn(() => ctx), getContextByPath: vi.fn(() => undefined), touchProject: vi.fn(), listContexts: vi.fn(() => [ctx]) } as unknown as ProjectRegistry
+  const server = express()
+  server.use(express.json())
+  server.use('/api/projects', createProjectRouter(registry))
+  return server
+}
+/** A Spec with one accepted criterion: an Intent, or saved as the reader and the person would leave it. */
+async function spec(title: string, saved = true): Promise<number> {
+  const presented = await request(app).post(`${api}/spec-intents`).send({ by: 'person', title, problem: 'P', outcome: 'O', criteria: [{ text: 'It is there.' }] })
+  const id = presented.body.record.id as number
+  if (saved) { const record = readSpecRecord(projectHomeDir('proj'), id)!; writeSpecRecord(projectHomeDir('proj'), saveSpec(applyReaderPass(record, [], text => text, '2026-12-19T10:00:00.000Z'), '2026-12-19T10:00:00.000Z')) }
+  return id
+}
+const frames = (type: string): Array<Record<string, any>> => broadcast.mock.calls.map(call => call[0] as Record<string, any>).filter(frame => frame.type === type)
+
+beforeEach(() => {
+  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-chain-routes-'))
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-chain-home-'))
+  previousHome = process.env.SPECRAILS_REGISTRY_HOME
+  process.env.SPECRAILS_REGISTRY_HOME = home
+  app = createApp()
+})
+afterEach(() => {
+  if (previousHome === undefined) delete process.env.SPECRAILS_REGISTRY_HOME
+  else process.env.SPECRAILS_REGISTRY_HOME = previousHome
+  fs.rmSync(tmpDir, { recursive: true, force: true })
+  fs.rmSync(home, { recursive: true, force: true })
+})
+
+describe('chains of Specs', () => {
+  it('are put together, read, renamed and reordered, and every change is announced', async () => {
+    const first = await spec('Export customers'), second = await spec('Import customers', false)
+    expect((await request(app).get(`${api}/spec-chains`)).body).toEqual({ chains: [] })
+    const created = await request(app).post(`${api}/spec-chains`).send({ name: 'Milestone 1', specs: [first, second], conversationId: 'conv-plan' })
+    expect(created.status).toBe(201)
+    expect(created.body.chain).toMatchObject({ id: 'K1', name: 'Milestone 1', state: 'draft', standing: 'plan', total: 2, done: 0, conversationId: 'conv-plan', members: [{ id: first, state: 'saved' }, { id: second, state: 'intent' }] })
+    expect(frames('spec_chain_updated').at(-1)).toMatchObject({ projectId: 'proj-1', chainId: 'K1', chain: { id: 'K1', standing: 'plan' } })
+    expect((await request(app).get(`${api}/spec-chains`)).body.chains).toHaveLength(1)
+    expect((await request(app).get(`${api}/spec-chains/K1`)).body.chain.name).toBe('Milestone 1')
+    expect((await request(app).get(`${api}/conversations/conv-plan/plan`)).body.chain.id).toBe('K1')
+    expect((await request(app).get(`${api}/conversations/conv-other/plan`)).body).toEqual({ chain: null })
+    const changed = await request(app).put(`${api}/spec-chains/K1`).send({ name: 'First milestone', specs: [second, first] })
+    expect(changed.body.chain).toMatchObject({ name: 'First milestone', members: [{ id: second }, { id: first }] })
+    expect(frames('spec_chain_updated')).toHaveLength(2)
+  })
+
+  it('refuse with the reason: no such chain, no such Spec, a Spec already in a chain, an Intent at launch', async () => {
+    const first = await spec('First'), draft = await spec('Draft', false)
+    await request(app).post(`${api}/spec-chains`).send({ name: 'A', specs: [first, draft] })
+    expect((await request(app).get(`${api}/spec-chains/K9`)).status).toBe(404)
+    const twice = await request(app).post(`${api}/spec-chains`).send({ name: 'B', specs: [first] })
+    expect([twice.status, twice.body.error]).toEqual([409, 'in-another-chain'])
+    const missing = await request(app).post(`${api}/spec-chains`).send({ name: 'B', specs: [404] })
+    expect([missing.status, missing.body.error]).toEqual([404, 'unknown-spec'])
+    const unnamed = await request(app).post(`${api}/spec-chains`).send({ specs: [] })
+    expect([unnamed.status, unnamed.body.error]).toEqual([409, 'missing-field'])
+    const launch = await request(app).post(`${api}/spec-chains/K1/launch`).send({})
+    expect([launch.status, launch.body.error, launch.body.details]).toEqual([409, 'not-saved', [`#${draft} Draft is still an Intent.`]])
+  })
+
+  it('are launched with the same rules for every Spec, held, and dissolved', async () => {
+    const first = await spec('First'), second = await spec('Second')
+    await request(app).post(`${api}/spec-chains`).send({ name: 'A', specs: [first, second] })
+    const invalid = await request(app).post(`${api}/spec-chains/K1/launch`).send({ rules: { budget: { minutes: -1, spendUsd: null } } })
+    expect([invalid.status, invalid.body.error]).toEqual([409, 'invalid-rule'])
+    broadcast.mockClear()
+    const launched = await request(app).post(`${api}/spec-chains/K1/launch`).send({ rules: { budget: { minutes: 20, spendUsd: 3 } }, engine: { provider: 'claude', model: 'sonnet' } })
+    expect(launched.body.chain).toMatchObject({ state: 'running', standing: 'working', current: first, engine: { provider: 'claude', model: 'sonnet' }, members: [{ id: first }, { id: second, waitsFor: first }] })
+    // Each Spec says its rules changed, and the chain says it was launched.
+    expect(frames('spec_record_updated').map(frame => frame.ticketId)).toEqual([first, second])
+    expect(frames('spec_chain_updated')).toHaveLength(1)
+    for (const id of [first, second]) expect((await request(app).get(`${api}/tickets/${id}/record`)).body.rules.budget).toEqual({ minutes: 20, spendUsd: 3 })
+    const running = await request(app).delete(`${api}/spec-chains/K1`)
+    expect([running.status, running.body.error]).toEqual([409, 'invalid-state'])
+    expect((await request(app).post(`${api}/spec-chains/K1/hold`)).body.chain).toMatchObject({ state: 'held', standing: 'held' })
+    expect((await request(app).delete(`${api}/spec-chains/K1`)).body).toEqual({ dissolved: true })
+    expect(frames('spec_chain_updated').at(-1)).toMatchObject({ chainId: 'K1', chain: null })
+    expect((await request(app).get(`${api}/spec-chains`)).body.chains).toEqual([])
+    expect((await request(app).get(`${api}/tickets/${first}/record`)).body.record.state).toBe('saved')
+  })
+})

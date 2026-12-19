@@ -52,6 +52,9 @@ describe('MobileWsBridge', () => {
     // Another project's Spec is not this phone's to hear.
     bridge.dispatch({ ...(changed as unknown as Record<string, unknown>), projectId: 'p2' } as unknown as WsMessage)
     expect(s.sent).toHaveLength(1)
+    // A chain of Specs rides on the same topic as the Specs it is made of.
+    bridge.dispatch({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: { id: 'K1', name: 'Milestone 1', standing: 'working', total: 2, done: 1 }, timestamp: '' } as unknown as WsMessage)
+    expect(s.sent.at(-1)).toMatchObject({ type: 'spec_chain_updated', chainId: 'K1', chain: { name: 'Milestone 1', done: 1 } })
   })
 
   it('always forwards app-level messages, redacted and translated to the legacy wire type', () => {

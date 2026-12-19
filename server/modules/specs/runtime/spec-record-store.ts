@@ -12,6 +12,7 @@ import path from 'path'
 import { randomUUID } from 'crypto'
 import { DEFAULT_SPEC_RULES, SPEC_RECORD_SCHEMA_VERSION, SPEC_RULE_NAMES, effectiveRules, validateRule, type SpecRecord, type SpecRuleOverrides, type SpecRules } from '../domain/spec-record'
 import { renderSpecMarkdown } from '../domain/spec-markdown'
+import type { SpecChain } from '../domain/spec-chain'
 
 const RECORD_FILE = 'spec.json', DOCUMENT_FILE = 'spec.md', RULES_FILE = 'spec-rules.json'
 
@@ -105,3 +106,42 @@ export function readSpecDocument(projectHome: string, id: number): string | unde
   try { return fs.readFileSync(path.join(specRecordDir(projectHome, id), DOCUMENT_FILE), 'utf8') } catch { return undefined }
 }
 export function specDocumentPath(projectHome: string, id: number): string { return path.join(specRecordDir(projectHome, id), DOCUMENT_FILE) }
+
+// ── Chains: several Specs built one after another ──────────────────────────────────────────
+// One file per chain under `<home>/chains/`, named by its id (K1, K2…). The Specs stay
+// where they are: a chain only names them, in order.
+
+const CHAIN_ID = /^K[1-9]\d{0,5}$/
+export function specChainsRoot(projectHome: string): string { return path.join(projectHome, 'chains') }
+function chainFile(projectHome: string, id: string): string {
+  if (!CHAIN_ID.test(id)) throw new Error('Invalid chain id')
+  return path.join(specChainsRoot(projectHome), `${id}.json`)
+}
+function isChain(value: unknown): value is SpecChain {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const chain = value as Partial<SpecChain>
+  return typeof chain.id === 'string' && CHAIN_ID.test(chain.id) && typeof chain.name === 'string' && Array.isArray(chain.specs) && chain.specs.every(id => Number.isSafeInteger(id) && id > 0)
+    && (chain.state === 'draft' || chain.state === 'running' || chain.state === 'held' || chain.state === 'done') && typeof chain.createdAt === 'string' && typeof chain.updatedAt === 'string'
+}
+export function readSpecChain(projectHome: string, id: string): SpecChain | undefined {
+  if (!CHAIN_ID.test(id)) return undefined
+  const value = readJson(chainFile(projectHome, id))
+  return isChain(value) && value.id === id ? value : undefined
+}
+export function writeSpecChain(projectHome: string, chain: SpecChain): SpecChain {
+  writeAtomic(chainFile(projectHome, chain.id), JSON.stringify(chain, null, 2) + '\n')
+  return chain
+}
+/** Every chain of the project, in the order they were created. */
+export function listSpecChains(projectHome: string): SpecChain[] {
+  let entries: string[]
+  try { entries = fs.readdirSync(specChainsRoot(projectHome)) } catch { return [] }
+  return entries.filter(entry => entry.endsWith('.json')).map(entry => readSpecChain(projectHome, entry.slice(0, -5))).filter((chain): chain is SpecChain => !!chain)
+    .sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)))
+}
+/** Forgets a chain. Its Specs are untouched. */
+export function deleteSpecChain(projectHome: string, id: string): void { fs.rmSync(chainFile(projectHome, id), { force: true }) }
+/** The id a new chain gets: one more than any that was ever written and is still there. */
+export function nextSpecChainId(projectHome: string): string {
+  return `K${listSpecChains(projectHome).reduce((highest, chain) => Math.max(highest, Number(chain.id.slice(1))), 0) + 1}`
+}

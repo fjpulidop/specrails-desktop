@@ -91,5 +91,8 @@
   "summary.rules": "Die Regeln von {{project}}.",
   "summary.rails": "{{count}} Specs von {{project}} laufen auf einem Rail.",
   "summary.records": "{{count}} Specs von {{project}} haben einen Eintrag.",
+  "summary.chains": "{{count}} Ketten in {{project}}.",
+  "summary.chain": "Kette {{chain}}: {{done}} von {{total}} Specs fertig.",
+  "summary.chain_dissolved": "Die Kette {{chain}} wurde aufgelöst; ihre Specs bleiben.",
   "error.person_only": "Das kann nur die Person ändern."
 }

@@ -33,6 +33,19 @@ export interface DeliverDeps {
   push: (checkout: Checkout) => Promise<{ state: 'pushed' | 'local-only'; reason?: string }>
   /** Best effort: bring the description of an open pull request up to date. */
   describe?: (checkout: Checkout, prUrl: string, body: string) => Promise<void>
+  /** A Spec that shares its pull request with others (a chain): how that one is named, written and found. */
+  shared?: (record: SpecRecord) => SharedDelivery | undefined
+  /** What this delivery says of its Spec, for whoever writes a shared pull request again later. */
+  keepSummary?: (summary: string) => void
+}
+/** One pull request for several Specs: each delivery adds its part to it. */
+export interface SharedDelivery {
+  /** The title of the shared pull request. */
+  title: string
+  /** Its whole text, given the part of the Spec being delivered. */
+  body: (own: string) => string
+  /** The pull requests the others already opened, by repository. */
+  pullRequests: Array<{ repositoryId: string; prUrl: string }>
 }
 
 export type DeliverStep = 'amendments' | 'proofs' | 'verification' | 'review' | 'confirmation' | 'delivery'
@@ -105,7 +118,10 @@ export async function deliver(env: BuildEnv, id: number, deps: DeliverDeps, opti
   // The delivery itself. Specrails commits and pushes; the agent never does.
   options.onProgress?.('Committing and publishing.')
   const title = deliveryTitle(record)
-  const body = renderDeliverySummary(record, factsOf(record, verification, { withOpenFindings, unreviewedChanges }))
+  const summary = renderDeliverySummary(record, factsOf(record, verification, { withOpenFindings, unreviewedChanges }))
+  // In a chain the pull request is the chain's: it keeps its name, and this Spec adds its part. The commit is always the Spec's own.
+  const shared = deps.shared?.(record)
+  const body = shared ? shared.body(summary) : summary
   const pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }> = []
   const commits: string[] = []
   for (const checkout of workspace.repositories) {
@@ -115,14 +131,15 @@ export async function deliver(env: BuildEnv, id: number, deps: DeliverDeps, opti
     if (head) commits.push(head)
     // A repository with no remote has nowhere to publish: its delivery is the commit on its branch.
     if (deps.hasRemote && !(await deps.hasRemote(checkout))) { pullRequests.push({ repositoryId: checkout.id, branch: checkout.branch, local: true }); continue }
-    const known = record.delivery?.pullRequests?.find(item => item.repositoryId === checkout.id)
+    const theirs = shared?.pullRequests.find(item => item.repositoryId === checkout.id)
+    const known = record.delivery?.pullRequests?.find(item => item.repositoryId === checkout.id && item.prUrl) ?? (theirs ? { repositoryId: checkout.id, branch: checkout.branch, prUrl: theirs.prUrl } : undefined)
     if (known?.prUrl) {
       const pushed = await deps.push(checkout)
       if (pushed.state !== 'pushed') throw new HarnessFailure(`The new commits of ${checkout.name} could not be pushed: ${pushed.reason ?? 'unknown reason'}`)
       await deps.describe?.(checkout, known.prUrl, body).catch(() => undefined)
       pullRequests.push(known)
     } else {
-      const published = await deps.publish(checkout, title, body)
+      const published = await deps.publish(checkout, shared?.title ?? title, body)
       if (published.state === 'local-only') throw new HarnessFailure(`The branch of ${checkout.name} could not be pushed: ${published.reason ?? 'unknown reason'}`)
       pullRequests.push({ repositoryId: checkout.id, branch: checkout.branch, ...(published.prUrl ? { prUrl: published.prUrl } : {}) })
     }
@@ -130,7 +147,8 @@ export async function deliver(env: BuildEnv, id: number, deps: DeliverDeps, opti
   const primary = pullRequests[0]!
   const delivery = { branch: primary.branch, ...(primary.prUrl ? { prUrl: primary.prUrl } : {}), candidateHash: verification.candidateHash, pullRequests, withOpenFindings, unreviewedChanges }
   const change = changeSpec(env, id, (current, at) => commits.length ? commits.reduce((next, commit) => markDelivered(next, { ...delivery, commit }, at), current) : markDelivered(current, delivery, at))
-  return { delivered: true, change, pullRequests, summary: body, withOpenFindings, unreviewedChanges }
+  deps.keepSummary?.(summary)
+  return { delivered: true, change, pullRequests, summary, withOpenFindings, unreviewedChanges }
 }
 
 /** A rail ends without a delivery, saying which rule stopped it and why. The work stays in its checkout. */
@@ -139,11 +157,16 @@ export function stop(env: BuildEnv, id: number, input: { rule: SpecStop['rule'];
 }
 
 /** The person takes a delivery back: its pull requests are closed by `close`, and the Spec waits, stopped. */
-export async function takeBackDelivery(env: BuildEnv, id: number, reason: string, close: (prUrl: string) => Promise<void>): Promise<SpecChange> {
+/**
+ * `chain` is what the Spec's chain says, when it is in one: a delivery others were built on
+ * stays, and a pull request that still holds another Spec's delivery is not closed.
+ */
+export async function takeBackDelivery(env: BuildEnv, id: number, reason: string, close: (prUrl: string) => Promise<void>, chain: { allowed: boolean; keepPullRequests: ReadonlySet<string> } = { allowed: true, keepPullRequests: new Set() }): Promise<SpecChange> {
   const { record } = loadSpec(env, id)
   if (record.state !== 'delivered' || !record.delivery) throw new SpecRecordError('invalid-state', 'This Spec has no delivery to take back.')
+  if (!chain.allowed) throw new SpecRecordError('invalid-state', 'Later Specs of its chain were built on top of this delivery: only the last one delivered can be taken back.')
   for (const pullRequest of record.delivery.pullRequests ?? (record.delivery.prUrl ? [{ repositoryId: '', branch: record.delivery.branch ?? '', prUrl: record.delivery.prUrl }] : [])) {
-    if (pullRequest.prUrl) await close(pullRequest.prUrl).catch(error => { throw new HarnessFailure(`The pull request ${pullRequest.prUrl} could not be closed: ${error instanceof Error ? error.message : String(error)}`, error) })
+    if (pullRequest.prUrl && !chain.keepPullRequests.has(pullRequest.prUrl)) await close(pullRequest.prUrl).catch(error => { throw new HarnessFailure(`The pull request ${pullRequest.prUrl} could not be closed: ${error instanceof Error ? error.message : String(error)}`, error) })
   }
   return changeSpec(env, id, (current, at) => undoDelivery(current, reason, at))
 }

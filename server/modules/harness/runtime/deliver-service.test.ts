@@ -120,6 +120,43 @@ describe('delivering a Spec', () => {
     expect(loadSpec(env, id).record.reviews.map(round => round.kind)).toEqual(['full', 'check'])
   })
 
+  it('delivers a Spec of a chain to the chain\'s pull request: its name, a text with every part, and the commit still the Spec\'s own', async () => {
+    // The first Spec of the chain: no pull request yet, so it is opened under the chain's name.
+    const first = building()
+    const kept: string[] = []
+    const opening = deps({ shared: () => ({ title: 'Milestone 1', body: own => `## #1 Export customers\n\n${own}`, pullRequests: [] }), keepSummary: summary => { kept.push(summary) } })
+    const opened = await deliver(env, first, opening)
+    expect(opened).toMatchObject({ delivered: true, pullRequests: [{ repositoryId: 'app', prUrl: 'https://example.test/pr/1' }] })
+    expect(opening.commit).toHaveBeenCalledWith(expect.objectContaining({ id: 'app' }), `Export customers\n\nSpec ${first}`)
+    const [, title, body] = (opening.publish as ReturnType<typeof vi.fn>).mock.calls[0] as [unknown, string, string]
+    expect(title).toBe('Milestone 1')
+    expect(body).toMatch(/^## #1 Export customers\n\n/)
+    // What the delivery answers, and what is kept for later, is the Spec's own part.
+    expect(opened.delivered && opened.summary).toBe(kept[0])
+    expect(kept[0]).not.toContain('## #1')
+    // A later Spec of the chain: the pull request exists, so it is pushed to and its text written again whole.
+    const second = building()
+    content = 'h2'
+    const joining = deps({ shared: () => ({ title: 'Milestone 1', body: own => `EARLIER PART\n\n---\n\n${own}`, pullRequests: [{ repositoryId: 'app', prUrl: 'https://example.test/pr/1' }] }) })
+    const joined = await deliver(env, second, joining)
+    expect(joining.publish).not.toHaveBeenCalled()
+    expect(joining.push).toHaveBeenCalledTimes(1)
+    expect(joining.describe).toHaveBeenCalledWith(expect.objectContaining({ id: 'app' }), 'https://example.test/pr/1', expect.stringMatching(/^EARLIER PART\n\n---\n\n/))
+    expect(joined).toMatchObject({ delivered: true, pullRequests: [{ repositoryId: 'app', branch: 'spec/1-export', prUrl: 'https://example.test/pr/1' }] })
+    expect(loadSpec(env, second).record.delivery).toMatchObject({ prUrl: 'https://example.test/pr/1' })
+  })
+
+  it('inside a chain, undoes only the last delivery and leaves a pull request others are still in', async () => {
+    const id = building()
+    await deliver(env, id, deps())
+    const close = vi.fn(async () => undefined)
+    await expect(takeBackDelivery(env, id, 'Wrong.', close, { allowed: false, keepPullRequests: new Set() })).rejects.toMatchObject({ code: 'invalid-state' })
+    expect(loadSpec(env, id).record.state).toBe('delivered')
+    const change = await takeBackDelivery(env, id, 'Wrong.', close, { allowed: true, keepPullRequests: new Set(['https://example.test/pr/1']) })
+    expect(close).not.toHaveBeenCalled()
+    expect(change.record).toMatchObject({ state: 'stopped', stop: { rule: 'person' } })
+  })
+
   it('when the reviews run out: alone it goes out as a draft with the findings in sight; with the person present it is theirs to decide', async () => {
     const run = async (mode: SpecMode, accept = false) => {
       const id = building(mode)

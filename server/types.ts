@@ -664,6 +664,15 @@ export interface SpecRecordUpdatedMessage {
   timestamp: string
 }
 
+/** A chain of Specs changed: it was put together, launched, held, finished or dissolved (`chain` null). */
+export interface SpecChainUpdatedMessage {
+  type: 'spec_chain_updated'
+  projectId: string
+  chainId: string
+  chain: import('./modules/harness/runtime/chain-service').ChainView | null
+  timestamp: string
+}
+
 export interface TicketDeletedMessage {
   type: 'ticket_deleted'
   projectId: string
@@ -1453,6 +1462,7 @@ export type WsMessage =
   | CostAlertMessage | DailyBudgetExceededMessage | DesktopDailyBudgetExceededMessage
   | PipelineStatusMessage
   | TicketCreatedMessage | TicketUpdatedMessage | TicketDeletedMessage | SpecRecordUpdatedMessage
+  | SpecChainUpdatedMessage
   | TicketAiEditStreamMessage | TicketAiEditDoneMessage | TicketAiEditErrorMessage
   | SpecGenStreamMessage | SpecGenDoneMessage | SpecGenErrorMessage
   | RailJobStartedMessage | RailJobStoppedMessage | RailJobCompletedMessage | RailUpdatedMessage | RailRemovedMessage | RailWorktreeProgressMessage | RailOverlayDegradedMessage | RailFetchDegradedMessage | RailMergePreviewMessage | RailPrStateMessage | DeliveryBaseRefreshMessage

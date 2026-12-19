@@ -117,6 +117,8 @@ function topicFor(type: string): TopicName | 'jobtail' | 'hub' | null {
     // the rails list and the mission's pill follow, and a phone tells the person a rail delivered or
     // stopped in any project (it follows `rails` for every project). An older phone ignores the type.
     case 'spec_record_updated':
+    // A chain of Specs changed: it rides with the Specs it is made of.
+    case 'spec_chain_updated':
     case 'rail.pr_state': return 'rails'
     case 'spending.invalidated': return 'spending'
     case 'chat_stream':

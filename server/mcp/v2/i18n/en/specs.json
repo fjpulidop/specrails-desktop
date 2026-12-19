@@ -91,5 +91,8 @@
   "summary.rules": "The rules of {{project}}.",
   "summary.rails": "{{count}} Specs of {{project}} are on a rail.",
   "summary.records": "{{count}} Specs of {{project}} have a record.",
+  "summary.chains": "{{count}} chains in {{project}}.",
+  "summary.chain": "Chain {{chain}}: {{done}} of {{total}} Specs finished.",
+  "summary.chain_dissolved": "Chain {{chain}} was dissolved; its Specs stay.",
   "error.person_only": "Only the person can change this."
 }

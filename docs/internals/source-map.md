@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2280 source/build files. Nearby tests are linked where names
+Includes 2285 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1703,6 +1703,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [semver-lite.ts](../../server/semver-lite.ts) · [test](../../server/semver-lite.test.ts)
 - [setup-manager.ts](../../server/setup-manager.ts) · [test](../../server/setup-manager.test.ts)
 - [setup-prerequisites.ts](../../server/setup-prerequisites.ts) · [test](../../server/setup-prerequisites.test.ts)
+- [spec-chain-host.ts](../../server/spec-chain-host.ts) · [test](../../server/spec-chain-host.test.ts)
 - [spec-model-calls.ts](../../server/spec-model-calls.ts) · [test](../../server/spec-model-calls.test.ts)
 - [specrails-tech-client.ts](../../server/specrails-tech-client.ts) · [test](../../server/specrails-tech-client.test.ts)
 - [ssrf-guard.ts](../../server/ssrf-guard.ts) · [test](../../server/ssrf-guard.test.ts)
@@ -1759,6 +1760,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [project-router-search.ts](../../server/project-router-search.ts)
 - [project-router-settings.ts](../../server/project-router-settings.ts)
 - [project-router-setup.ts](../../server/project-router-setup.ts)
+- [project-router-spec-chains.ts](../../server/project-router-spec-chains.ts) · [test](../../server/project-router-spec-chains.test.ts)
 - [project-router-spending.ts](../../server/project-router-spending.ts) · [test](../../server/project-router-spending.test.ts)
 - [project-router-terminals.ts](../../server/project-router-terminals.ts)
 - [project-router-tickets-addenda.ts](../../server/project-router-tickets-addenda.ts)
@@ -2515,6 +2517,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [agent-run.ts](../../server/modules/harness/runtime/agent-run.ts) · [test](../../server/modules/harness/runtime/agent-run.test.ts)
 - [build-service.ts](../../server/modules/harness/runtime/build-service.ts) · [test](../../server/modules/harness/runtime/build-service.test.ts)
 - [build-turns.ts](../../server/modules/harness/runtime/build-turns.ts) · [test](../../server/modules/harness/runtime/build-turns.test.ts)
+- [chain-build.ts](../../server/modules/harness/runtime/chain-build.ts) · [test](../../server/modules/harness/runtime/chain-build.test.ts)
+- [chain-service.ts](../../server/modules/harness/runtime/chain-service.ts)
 - [change-measure.ts](../../server/modules/harness/runtime/change-measure.ts) · [test](../../server/modules/harness/runtime/change-measure.test.ts)
 - [core-verification.ts](../../server/modules/harness/runtime/core-verification.ts)
 - [deliver-service.ts](../../server/modules/harness/runtime/deliver-service.ts) · [test](../../server/modules/harness/runtime/deliver-service.test.ts)
@@ -2828,6 +2832,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [handoff.ts](../../server/modules/specs/domain/handoff.ts)
 - [intent.ts](../../server/modules/specs/domain/intent.ts) · [test](../../server/modules/specs/domain/intent.test.ts)
 - [non-goals.ts](../../server/modules/specs/domain/non-goals.ts) · [test](../../server/modules/specs/domain/non-goals.test.ts)
+- [spec-chain.ts](../../server/modules/specs/domain/spec-chain.ts) · [test](../../server/modules/specs/domain/spec-chain.test.ts)
 - [spec-delivery.ts](../../server/modules/specs/domain/spec-delivery.ts)
 - [spec-markdown.ts](../../server/modules/specs/domain/spec-markdown.ts)
 - [spec-record.ts](../../server/modules/specs/domain/spec-record.ts) · [test](../../server/modules/specs/domain/spec-record.test.ts)

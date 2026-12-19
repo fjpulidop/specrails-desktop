@@ -91,12 +91,52 @@ export function specRecordActions(target: Target) {
     }
     return result({ records: rows.map(item => ({ ...item, ref: formatRef('spec', item.id as number, row.slug) })) }, { summary: ctx.v2.t('specs.summary.records', { project: row.name, count: String(rows.length) }) })
   }
+  // Chains: several saved Specs in order, launched at once and built one after another on one branch.
+  /** `options.specs` as numbers: a spec ref (`spec:proj/7`, `#7`) or the number itself. */
+  const specNumbers = (ctx: V2CallContext, args: Row): number[] | undefined => {
+    const listed = optionsOf(args).specs
+    if (listed === undefined) return undefined
+    if (!Array.isArray(listed)) throw new V2ToolError('invalid_input', 'options.specs is the list of Specs, in the order they are built.')
+    return listed.map(item => typeof item === 'number' ? item : target(ctx, { ...args, ref: item }).id)
+  }
+  const chainRow = (row: ProjectRow, chain: Row): Row => ({ ...chain, members: (Array.isArray(chain.members) ? chain.members as Row[] : []).map(member => ({ ...member, ref: formatRef('spec', member.id as number, row.slug) })) })
+  /** Every chain of the project, or with options.conversation the one that mission planned. Anyone may ask. */
+  const chains = async (ctx: V2CallContext, args: Row): Promise<unknown> => {
+    const row = ctx.v2.project(args)
+    const conversation = optionsOf(args).conversation
+    const rows = typeof conversation === 'string' && conversation
+      ? [(await api(ctx, 'GET', `${base(row)}/conversations/${encodeURIComponent(conversation)}/plan`)).chain].filter(Boolean) as Row[]
+      : ((await api(ctx, 'GET', `${base(row)}/spec-chains`)).chains as Row[] | undefined) ?? []
+    return result({ chains: rows.map(chain => chainRow(row, chain)) }, { summary: ctx.v2.t('specs.summary.chains', { project: row.name, count: String(rows.length) }) })
+  }
+  /** What the person does to a chain: put one together or change it, launch it, hold it, dissolve it. */
+  const chainChange = async (ctx: V2CallContext, args: Row, name: string): Promise<unknown> => {
+    personOnly(ctx)
+    const row = ctx.v2.project(args), options = optionsOf(args)
+    const id = typeof options.chain === 'string' && options.chain ? encodeURIComponent(options.chain) : undefined
+    if (name !== 'chain' && !id) throw new V2ToolError('invalid_input', 'Pass options.chain: the id of the chain (K1…).')
+    const specs = specNumbers(ctx, args)
+    const sent = { ...(options.name !== undefined ? { name: options.name } : {}), ...(specs ? { specs } : {}), ...(options.engine !== undefined ? { engine: options.engine } : {}) }
+    if (name === 'dissolve_chain') {
+      await api(ctx, 'DELETE', `${base(row)}/spec-chains/${id}`)
+      return result({ dissolved: true, chain: options.chain }, { summary: ctx.v2.t('specs.summary.chain_dissolved', { chain: String(options.chain) }) })
+    }
+    const body = name === 'launch_chain' ? await api(ctx, 'POST', `${base(row)}/spec-chains/${id}/launch`, { ...(options.rules !== undefined ? { rules: options.rules } : {}), ...(options.engine !== undefined ? { engine: options.engine } : {}) })
+      : name === 'hold_chain' ? await api(ctx, 'POST', `${base(row)}/spec-chains/${id}/hold`)
+      : id ? await api(ctx, 'PUT', `${base(row)}/spec-chains/${id}`, sent)
+      : await api(ctx, 'POST', `${base(row)}/spec-chains`, { ...sent, ...(typeof options.conversation === 'string' && options.conversation ? { conversationId: options.conversation } : {}) })
+    const chain = chainRow(row, asRecord(body.chain))
+    return result({ chain }, { summary: ctx.v2.t('specs.summary.chain', { chain: String(chain.name ?? chain.id), done: String(chain.done ?? 0), total: String(chain.total ?? 0) }) })
+  }
+  const CHAIN_OPS = ['chain', 'launch_chain', 'hold_chain', 'dissolve_chain']
   const change = async (ctx: V2CallContext, args: Row): Promise<unknown> => {
     const name = String(optionsOf(args).op ?? '')
     if (name === 'rails') return rails(ctx, args)
     if (name === 'summaries') return summaries(ctx, args)
+    if (name === 'chains') return chains(ctx, args)
+    if (CHAIN_OPS.includes(name)) return chainChange(ctx, args, name)
     const operation = operations[name]
-    if (!operation) throw new V2ToolError('invalid_input', `options.op is one of ${[...Object.keys(operations), 'rails', 'summaries'].join(', ')}.`)
+    if (!operation) throw new V2ToolError('invalid_input', `options.op is one of ${[...Object.keys(operations), 'rails', 'summaries', 'chains', ...CHAIN_OPS].join(', ')}.`)
     if (!operation.open) personOnly(ctx)
     if (args.ref === undefined) {
       if (name !== 'rule') throw new V2ToolError('invalid_input', 'Without a spec ref only op rule applies: it changes the project\'s own rule.')
@@ -111,11 +151,11 @@ export function specRecordActions(target: Target) {
   }
   return {
     record: {
-      tier: (args: Row) => optionsOf(args).op === undefined || ['state', 'rails', 'summaries'].includes(String(optionsOf(args).op)) ? 'read' as const : optionsOf(args).op === 'rule' || optionsOf(args).op === 'take_back' ? 'destructive' as const
-        : ['start', 'verify', 'deliver', 'review', 'check', 'save'].includes(String(optionsOf(args).op)) ? 'ai-spawn' as const : 'write' as const,
+      tier: (args: Row) => optionsOf(args).op === undefined || ['state', 'rails', 'summaries', 'chains'].includes(String(optionsOf(args).op)) ? 'read' as const : optionsOf(args).op === 'rule' || optionsOf(args).op === 'take_back' ? 'destructive' as const
+        : ['start', 'verify', 'deliver', 'review', 'check', 'save', 'launch_chain'].includes(String(optionsOf(args).op)) ? 'ai-spawn' as const : 'write' as const,
       handler: (ctx: V2CallContext, args: Row): Promise<unknown> => optionsOf(args).op === undefined ? read(ctx, args) : change(ctx, args),
       doc: 'The Spec of a card (ref): state (intent|saved|building|stopped|delivered|closed|discarded), criteria (C1…, checkable or for the person to judge), open questions, reader marks (M1…), decisions (D1…), amendments (A1…), proofs, review findings (R1…), the rules in force, and summary.missing (what an Intent lacks before it can be saved). persisted false: a card from before criteria, read as an Intent. Without ref: the rules every Spec of the project starts with. '
-        + 'To change it pass options.op; changes are the person\'s, and the agent of a mission cannot make them. edit (an Intent before it is saved; patch: title, problem, outcome, criteria [{id?, text, kind: checkable|judgement}] as the whole list, constraints, outOfScope, repositoryIds, openQuestions [{question, answer?, delegated?}]); item (one part of an Intent, the rest untouched: options.criterion C1 with text and/or kind, or remove true; options.text alone adds a criterion; options.question <position from 0> with answer, or delegated true); accept (options.criteria [C1…], or all); dismiss (options.mark M1: "it is fine as it is"); check (a fresh reader, who sees only the Intent, marks what cannot be observed, what no criterion covers and what it would have to guess; after the first time it reads only what changed); save (the Intent becomes a Spec: it needs nothing missing and no mark left open, and reads first what was not read); decide (options.text, options.reason, options.criteria); amend a saved Spec (options.change added|changed|retired, options.criterion, options.text, options.kind, options.reason); answer an amendment an agent asked for (options.amendment A1, options.accept); rule (options.rule machine|keepTheBar|budget|personOnly|noProgress|specrailsFailure, options.value, omit it for the default; without ref it changes the project\'s rule). Building and delivering: state (anyone: the Spec, its checkout, the last verification and what stands between it and a delivery); start (options.mode live|alone, options.conversation: the Spec gets its checkout and is built, with the person present or alone); verify (options.only [criterion or check key]; a long one answers running: ask again); deliver (the gate: every criterion proved, verification, an independent review, then the commit, the push and a draft pull request written from the Spec; it answers delivered, or the step it stopped at and why; options.accept true is the person saying it goes out with findings that still block, when the reviews ran out); review (a new full review); take_back (options.reason: closes the pull request and leaves the Spec stopped); discard (the Spec is dropped, its work stays where it is), restore (a discarded Spec is taken up again) and close (a delivered Spec is over; one whose pull requests are merged closes by itself). Without ref, op summaries (anyone): one summary per Spec (state, mode, its mission, criteria counts, amendments pending, the stop, the delivery; options.conversation: only that mission\'s Spec); op rails (anyone): the Specs being built alone, one row each with standing (stopped|working|delivering|paused-quota|paused-network|queued|watching-ci|delivered), the rule that stopped it, time worked, spend, its limits and the last thing the supervisor did. Writing in the conversation of a Spec that is built alone makes it live; start with mode alone hands it back. Values: budget {minutes, spendUsd} with null for no limit; noProgress {warnAt, stopAt} or null; machine {strict, allow[]}; personOnly {provided[]}; specrailsFailure {retries}; keepTheBar boolean.',
+        + 'To change it pass options.op; changes are the person\'s, and the agent of a mission cannot make them. edit (an Intent before it is saved; patch: title, problem, outcome, criteria [{id?, text, kind: checkable|judgement}] as the whole list, constraints, outOfScope, repositoryIds, openQuestions [{question, answer?, delegated?}]); item (one part of an Intent, the rest untouched: options.criterion C1 with text and/or kind, or remove true; options.text alone adds a criterion; options.question <position from 0> with answer, or delegated true); accept (options.criteria [C1…], or all); dismiss (options.mark M1: "it is fine as it is"); check (a fresh reader, who sees only the Intent, marks what cannot be observed, what no criterion covers and what it would have to guess; after the first time it reads only what changed); save (the Intent becomes a Spec: it needs nothing missing and no mark left open, and reads first what was not read); decide (options.text, options.reason, options.criteria); amend a saved Spec (options.change added|changed|retired, options.criterion, options.text, options.kind, options.reason); answer an amendment an agent asked for (options.amendment A1, options.accept); rule (options.rule machine|keepTheBar|budget|personOnly|noProgress|specrailsFailure, options.value, omit it for the default; without ref it changes the project\'s rule). Building and delivering: state (anyone: the Spec, its checkout, the last verification and what stands between it and a delivery); start (options.mode live|alone, options.conversation: the Spec gets its checkout and is built, with the person present or alone); verify (options.only [criterion or check key]; a long one answers running: ask again); deliver (the gate: every criterion proved, verification, an independent review, then the commit, the push and a draft pull request written from the Spec; it answers delivered, or the step it stopped at and why; options.accept true is the person saying it goes out with findings that still block, when the reviews ran out); review (a new full review); take_back (options.reason: closes the pull request and leaves the Spec stopped); discard (the Spec is dropped, its work stays where it is), restore (a discarded Spec is taken up again) and close (a delivered Spec is over; one whose pull requests are merged closes by itself). Without ref, op summaries (anyone): one summary per Spec (state, mode, its mission, criteria counts, amendments pending, the stop, the delivery; options.conversation: only that mission\'s Spec); op rails (anyone): the Specs being built alone, one row each with standing (stopped|working|delivering|paused-quota|paused-network|queued|watching-ci|delivered), the rule that stopped it, time worked, spend, its limits and the last thing the supervisor did. Writing in the conversation of a Spec that is built alone makes it live; start with mode alone hands it back. Chains (several saved Specs built one after another on one branch, ending in one pull request; each starts when the one before it is delivered and its checks pass; one that stops holds the rest), all without ref: op chains (anyone: every chain with its Specs, how far it is and its standing plan|ready|working|checks|stopped|held|done; options.conversation: the chain that mission planned); chain (options.name, options.specs [refs in order], options.engine {provider, model?, effort?}; with options.chain K1 it changes that one, and specs is its whole order); launch_chain (options.chain, options.rules {rule: value} set on every Spec not started); hold_chain (no further Spec starts); dissolve_chain (the Specs stay). Values: budget {minutes, spendUsd} with null for no limit; noProgress {warnAt, stopAt} or null; machine {strict, allow[]}; personOnly {provided[]}; specrailsFailure {retries}; keepTheBar boolean.',
     },
   }
 }

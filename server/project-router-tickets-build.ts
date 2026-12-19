@@ -15,7 +15,8 @@ import { coreVerification } from './modules/harness/runtime/core-verification'
 import { HarnessFailure } from './modules/harness/runtime/harness-failure'
 import { intentUnread } from './modules/harness/runtime/intent-service'
 import { DEFAULT_WAIT_MS, runningJob, startOrJoin } from './modules/harness/runtime/running-jobs'
-import { measureBaselineInBackground, startBuild } from './modules/harness/runtime/start-build'
+import { measureBaselineInBackground, startBuild, type BuildStartDeps } from './modules/harness/runtime/start-build'
+import { sharedDelivery, storeDeliverySummary, takeBackInChain } from './modules/harness/runtime/chain-build'
 import { deliver, stop, takeBackDelivery, type DeliverDeps } from './modules/harness/runtime/deliver-service'
 import { reviewSpec, type ReviewDeps, type ReviewerChoice } from './modules/harness/runtime/review-service'
 import { getHarnessConversationFacts, getHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
@@ -59,12 +60,25 @@ export function readProjectChecks(project: { slug: string; path: string }): { ch
   } catch { return { checks: [], setup: [] } }
 }
 
+/** What building a Spec of this project needs: where it is kept, and how its checks are run. */
+export function buildEnvOf(project: { id: string; slug: string; path: string }, ticketStorePath: string, desktopDb: Parameters<typeof specModelCallRecorder>[0]): BuildEnv {
+  return { projectHome: projectHomeDir(project.slug), ticketStorePath, verification: coreVerification, projectChecks: () => readProjectChecks(project), noteModelCall: specModelCallRecorder(desktopDb, project.id) }
+}
+
+/** How the checkouts of a Spec are cut in this project. */
+export function buildStartDeps(context: Parameters<typeof prepareIsolatedWorktree>[0]['ctx'], id: number, provider: string): BuildStartDeps {
+  return {
+    repositories: () => getProjectRepositories(context.project).filter(repository => repository.kind === 'git').map(repository => ({ id: repository.id, name: repository.name, isPrimary: repository.isPrimary })),
+    prepare: async input => {
+      const prepared = await prepareIsolatedWorktree({ ctx: context, ticketId: id, provider, runId: `spec-${id}`, surface: 'none', ...(input.primary ? {} : { repositoryId: input.repositoryId }), ...(input.branch ? { branch: input.branch } : {}) })
+      return { worktreePath: prepared.worktreePath, branch: prepared.branch, baseSha: prepared.baseSha, initialSha: prepared.initialSha, integrationBranch: prepared.integrationBranch, excludes: prepared.overlayExcludes }
+    },
+  }
+}
+
 export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
   const { router, ctx, ticketPath, registry } = deps
-  const envOf = (req: Request): BuildEnv => {
-    const { project } = ctx(req)
-    return { projectHome: projectHomeDir(project.slug), ticketStorePath: ticketPath(req), verification: coreVerification, projectChecks: () => readProjectChecks(project), noteModelCall: specModelCallRecorder(registry.desktopDb, project.id) }
-  }
+  const envOf = (req: Request): BuildEnv => buildEnvOf(ctx(req).project, ticketPath(req), registry.desktopDb)
   /** The supervisor counts failures of Specrails itself in a row; anything that works clears the count. */
   const outcome = (req: Request, id: number, failed: boolean): void => { try { noteHarnessOutcome(envOf(req), id, failed) } catch { /* the count is a convenience, never a reason to fail */ } }
   const fail = (res: Response, error: unknown, what: string, about?: { req: Request; id: number }): void => {
@@ -110,6 +124,9 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     publish: (checkout, title, body) => publishDraftPr(defaultExec, { repoDir: checkout.path, branch: checkout.branch, baseBranch: checkout.baseBranch ?? 'main', title, body }),
     push: async checkout => { const pushed = await pushBranch(defaultExec, { repoDir: checkout.path, branch: checkout.branch, baseBranch: checkout.baseBranch ?? 'main' }); return pushed.state === 'pushed' ? { state: 'pushed' } : { state: 'local-only', reason: pushed.reason } },
     describe: async (checkout, prUrl, body) => { await defaultExec.run('gh', ['pr', 'edit', prUrl, '--body', body], checkout.path) },
+    // A Spec of a chain goes to the chain's pull request, and leaves its part written for the next one.
+    shared: record => sharedDelivery(envOf(req), record),
+    keepSummary: summary => storeDeliverySummary(envOf(req), id, summary),
   })
 
   // GET /:projectId/conversations/:conversationId/spec: the Spec a conversation is defining, has saved or is building.
@@ -130,13 +147,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       const context = ctx(req), env = envOf(req)
       const conversationId = typeof body.conversationId === 'string' && body.conversationId ? body.conversationId : undefined
       const provider = (conversationId ? getAgentConversation(registry.desktopDb, conversationId)?.provider : undefined) ?? (context.project as { provider?: string }).provider ?? 'claude'
-      const started = await startBuild(env, id, body.mode, {
-        repositories: () => getProjectRepositories(context.project).filter(repository => repository.kind === 'git').map(repository => ({ id: repository.id, name: repository.name, isPrimary: repository.isPrimary })),
-        prepare: async input => {
-          const prepared = await prepareIsolatedWorktree({ ctx: context, ticketId: id, provider, runId: `spec-${id}`, surface: 'none', ...(input.primary ? {} : { repositoryId: input.repositoryId }), ...(input.branch ? { branch: input.branch } : {}) })
-          return { worktreePath: prepared.worktreePath, branch: prepared.branch, baseSha: prepared.baseSha, initialSha: prepared.initialSha, integrationBranch: prepared.integrationBranch, excludes: prepared.overlayExcludes }
-        },
-      }, conversationId)
+      const started = await startBuild(env, id, body.mode, buildStartDeps(context, id, provider), conversationId)
       // A launch, or a relaunch after a stop: the supervisor starts over with this Spec.
       resetRailState(env, id)
       announce(req, started.change)
@@ -286,7 +297,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       const change = await takeBackDelivery(envOf(req), id, text((req.body as { reason?: unknown } | undefined)?.reason), async prUrl => {
         const closed = await defaultExec.run('gh', ['pr', 'close', prUrl], ctx(req).project.path)
         if (closed.code !== 0) throw new Error((closed.stderr || closed.stdout).trim().split('\n')[0] || `gh exited ${closed.code}`)
-      })
+      }, takeBackInChain(envOf(req), id))
       announce(req, change)
       res.json({ record: change.record, summary: summarizeSpec(change.record) })
     } catch (error) { fail(res, error, 'take back') }

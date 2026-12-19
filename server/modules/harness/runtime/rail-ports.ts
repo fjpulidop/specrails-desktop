@@ -9,6 +9,7 @@ import type { SpecChange } from '../../specs/runtime/spec-records'
 import type { CiState } from '../domain/supervisor'
 import type { BuildEnv } from './build-service'
 import { closeMergedSpecs, superviseRails, type ConversationFacts, type RailPorts } from './rail-supervisor'
+import { superviseChains, type ChainPorts } from './chain-build'
 
 export interface ConversationTotals { turns: number; workedMs: number; spentUsd: number | null }
 export interface CiReading { state: 'unknown' | 'closed' | 'conflict' | 'red' | 'pending' | 'none' | 'green'; failing: string[]; headSha: string | null }
@@ -80,13 +81,15 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
  * Runs a pass every `intervalMs`, never two at once. Every `mergedEvery` passes it also looks
  * whether the pull requests of delivered Specs were merged. Returns how to stop it.
  */
-export function startRailSupervisor(ports: RailPorts, intervalMs = 15_000, onError: (error: unknown) => void = error => console.error('[harness] supervisor pass failed:', error), mergedEvery = 20): () => void {
+export function startRailSupervisor(ports: RailPorts, intervalMs = 15_000, onError: (error: unknown) => void = error => console.error('[harness] supervisor pass failed:', error), mergedEvery = 20, chains?: ChainPorts): () => void {
   let running = false, passes = 0
   const timer = setInterval(() => {
     if (running) return
     running = true
     const lookAtMerges = ++passes % mergedEvery === 0
-    superviseRails(ports).then(() => lookAtMerges ? closeMergedSpecs(ports) : undefined).catch(onError).finally(() => { running = false })
+    // Chains first: the Spec a chain starts in this pass is a rail the same pass gives its first turn.
+    const startNext = chains ? superviseChains(chains).catch(onError) : Promise.resolve()
+    startNext.then(() => superviseRails(ports)).then(() => lookAtMerges ? closeMergedSpecs(ports) : undefined).catch(onError).finally(() => { running = false })
   }, intervalMs)
   if (typeof timer.unref === 'function') timer.unref()
   return () => clearInterval(timer)

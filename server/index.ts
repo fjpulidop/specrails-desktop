@@ -1,8 +1,12 @@
 import { createBuildTurnContext } from './modules/harness/runtime/build-turns'
 import { createRailPorts, startRailSupervisor } from './modules/harness/runtime/rail-ports'
+import { startChainMember, type ChainPorts } from './modules/harness/runtime/chain-build'
+import { chainView } from './modules/harness/runtime/chain-service'
+import { chainBranchName, freeBranchName, headOf, setAsideUncommitted } from './spec-chain-host'
+import { defaultGitRunner } from './worktree-manager'
 import { coreVerification } from './modules/harness/runtime/core-verification'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
-import { readProjectChecks } from './project-router-tickets-build'
+import { buildStartDeps, readProjectChecks } from './project-router-tickets-build'
 import { summarizeSpec, type SpecChange } from './modules/specs/runtime/spec-records'
 import { specModelCallRecorder } from './spec-model-calls'
 import { projectHomeDir } from './install-config-path'
@@ -82,7 +86,7 @@ import { createFileContinuityStore } from './modules/continuity/adapters/file-st
 import { registerContinuityRoutes } from './modules/continuity/adapters/http'
 import { registerPowerRoutes } from './modules/power/adapters/http'
 import { startPowerManagement, type PowerManagement } from './power-wiring'
-import { getAgentConversation, getAgentMessage, setAgentConversationRoleRouting, setAgentMessageIntent } from './modules/agents/runtime/agent-store'
+import { createAgentConversation, getAgentConversation, getAgentMessage, setAgentConversationRoleRouting, setAgentMessageIntent } from './modules/agents/runtime/agent-store'
 import { createInternalApi } from './internal-api'
 import { promoteAgentProtocolFences } from './modules/missions/runtime/agent-fence-promotion'
 import { agentRepositoryAccess } from './modules/repository-access/adapters/runtime'
@@ -1139,7 +1143,36 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   })
   // What a Spec has worked and spent is read the same way by whoever shows it.
   setHarnessConversationFacts(railPorts.conversation)
-  startRailSupervisor(railPorts)
+  // Chains: the Specs of one are started one after another, each when the one before it has finished.
+  // Each gets a conversation of its own: a fresh agent that is given that Spec and nothing else.
+  const chainPorts: ChainPorts = {
+    projects: railPorts.projects,
+    start: async (projectId, env, chain, record) => {
+      const context = registry.getContext(projectId)
+      if (!context) throw new Error('The project is not loaded.')
+      const provider = chain.engine?.provider ?? (context.project as { provider?: string }).provider ?? 'claude'
+      const started = await startChainMember(env, chain, record, {
+        ...buildStartDeps(context, record.id, provider),
+        head: (checkoutPath) => headOf(defaultGitRunner, checkoutPath),
+        setAside: (checkout, label) => setAsideUncommitted(defaultGitRunner, checkout, label),
+        branchFor: (named) => freeBranchName(defaultGitRunner, context.project.path, chainBranchName(named)),
+        openConversation: (spec, engine) => {
+          const conversation = createAgentConversation(registry.desktopDb, { provider, model: engine?.model ?? null, reasoningEffort: engine?.effort ?? null, pinnedProjectId: projectId, title: spec.title.slice(0, 200) || null })
+          agentChatManager.notifyConversationCreated(conversation.id)
+          return conversation.id
+        },
+      })
+      for (const branch of started.setAside) console.info(`[harness] chain ${chain.id}: work nobody delivered was set aside in ${branch} before spec ${record.id} started`)
+      return started.change
+    },
+    changed: announceSpecChange,
+    moved: (projectId, chain) => {
+      const env = harnessEnv(projectId)
+      if (env) broadcast({ type: 'spec_chain_updated', projectId, chainId: chain.id, chain: chainView(env, chain), timestamp: new Date().toISOString() })
+    },
+    now: () => new Date(),
+  }
+  startRailSupervisor(railPorts, undefined, undefined, undefined, chainPorts)
   // Automatic session renewal at plan-step boundaries: an Intent session past its context
   // threshold continues in a fresh session (same worktree and branch) from a handoff. Plain
   // missions stay off. App value `sessionRenewal`, a project's override over it.

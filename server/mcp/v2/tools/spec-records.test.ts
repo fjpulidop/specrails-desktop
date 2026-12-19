@@ -83,6 +83,43 @@ describe('specrails_specs(record)', () => {
     await expect(action.handler(ctx({ firstPartyAgent: true }), { ref: 'spec:proj/7', options: { op: 'item', criterion: 'C1', remove: true } })).rejects.toMatchObject({ code: 'unauthorized' })
   })
 
+  it('shows the chains of a project to anyone, and lets only the person put one together, launch it, hold it and dissolve it', async () => {
+    const chain = { id: 'K1', name: 'Milestone 1', standing: 'working', total: 2, done: 1, members: [{ id: 7, state: 'closed' }, { id: 9, state: 'saved', waitsFor: 7 }] }
+    expect(action.tier({ options: { op: 'chains' } })).toBe('read')
+    expect(action.tier({ options: { op: 'chain' } })).toBe('write')
+    expect(action.tier({ options: { op: 'launch_chain' } })).toBe('ai-spawn')
+    api.mockResolvedValue({ chains: [chain] })
+    for (const caller of [ctx(), ctx({ firstPartyAgent: true })]) {
+      const listed = await action.handler(caller, { options: { op: 'chains' } }) as { data: { chains: Array<{ members: unknown[] }> } }
+      expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/spec-chains')
+      expect(listed.data.chains[0].members).toEqual([{ id: 7, state: 'closed', ref: 'spec:proj/7' }, { id: 9, state: 'saved', waitsFor: 7, ref: 'spec:proj/9' }])
+    }
+    // The plan of one mission; a mission with none answers an empty list.
+    api.mockResolvedValue({ chain })
+    expect(((await action.handler(ctx(), { options: { op: 'chains', conversation: 'conv 1' } })) as { data: { chains: unknown[] } }).data.chains).toHaveLength(1)
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/conversations/conv%201/plan')
+    api.mockResolvedValue({ chain: null })
+    expect(((await action.handler(ctx(), { options: { op: 'chains', conversation: 'c' } })) as { data: { chains: unknown[] } }).data.chains).toEqual([])
+    // Putting one together: Specs by ref or by number, in order.
+    api.mockResolvedValue({ chain })
+    await action.handler(ctx(), { options: { op: 'chain', name: 'Milestone 1', specs: ['spec:proj/7', 9], conversation: 'conv-1', engine: { provider: 'claude' } } })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'POST', '/projects/p1/spec-chains', { name: 'Milestone 1', specs: [7, 9], engine: { provider: 'claude' }, conversationId: 'conv-1' })
+    await action.handler(ctx(), { options: { op: 'chain', chain: 'K1', specs: [9, 7] } })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'PUT', '/projects/p1/spec-chains/K1', { specs: [9, 7] })
+    await action.handler(ctx(), { options: { op: 'launch_chain', chain: 'K1', rules: { budget: { minutes: 20, spendUsd: null } } } })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'POST', '/projects/p1/spec-chains/K1/launch', { rules: { budget: { minutes: 20, spendUsd: null } } })
+    await action.handler(ctx(), { options: { op: 'hold_chain', chain: 'K1' } })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'POST', '/projects/p1/spec-chains/K1/hold')
+    expect(((await action.handler(ctx(), { options: { op: 'dissolve_chain', chain: 'K1' } })) as { data: unknown }).data).toEqual({ dissolved: true, chain: 'K1' })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'DELETE', '/projects/p1/spec-chains/K1')
+    // The agent of a mission changes no chain, and a change says which chain it is about.
+    const calls = api.mock.calls.length
+    for (const op of ['chain', 'launch_chain', 'hold_chain', 'dissolve_chain']) await expect(action.handler(ctx({ firstPartyAgent: true }), { options: { op, chain: 'K1', name: 'x' } })).rejects.toMatchObject({ code: 'unauthorized' })
+    await expect(action.handler(ctx(), { options: { op: 'launch_chain' } })).rejects.toMatchObject({ code: 'invalid_input' })
+    await expect(action.handler(ctx(), { options: { op: 'chain', name: 'x', specs: '7,9' } })).rejects.toMatchObject({ code: 'invalid_input' })
+    expect(api.mock.calls.length).toBe(calls)
+  })
+
   it('gives one summary per Spec of the project, or only the Spec a mission is about, to anyone who asks', async () => {
     expect(action.tier({ options: { op: 'summaries' } })).toBe('read')
     api.mockResolvedValue({ records: [{ id: 7, state: 'building', mode: 'alone', conversationId: 'conv-1' }, { id: 9, state: 'intent' }] })

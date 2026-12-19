@@ -91,5 +91,8 @@
   "summary.rules": "{{project}} のルール。",
   "summary.rails": "{{project}} の Spec {{count}} 件が rail 上にあります。",
   "summary.records": "{{project}} の Spec {{count}} 件に記録があります。",
+  "summary.chains": "{{project}} のチェーンは {{count}} 件です。",
+  "summary.chain": "チェーン {{chain}}：{{total}} 件中 {{done}} 件の Spec が完了。",
+  "summary.chain_dissolved": "チェーン {{chain}} を解散しました。Spec は残ります。",
   "error.person_only": "これを変更できるのは本人だけです。"
 }

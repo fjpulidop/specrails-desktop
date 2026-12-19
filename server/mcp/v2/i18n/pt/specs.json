@@ -91,5 +91,8 @@
   "summary.rules": "As regras de {{project}}.",
   "summary.rails": "{{count}} Specs de {{project}} estão num rail.",
   "summary.records": "{{count}} Specs de {{project}} têm registo.",
+  "summary.chains": "{{count}} cadeias em {{project}}.",
+  "summary.chain": "Cadeia {{chain}}: {{done}} de {{total}} Specs terminadas.",
+  "summary.chain_dissolved": "A cadeia {{chain}} foi desfeita; as suas Specs ficam.",
   "error.person_only": "Só a pessoa pode alterar isto."
 }

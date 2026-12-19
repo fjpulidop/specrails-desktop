@@ -19,7 +19,8 @@ export interface BuildStartDeps {
   release?: (checkout: PreparedCheckout & { repositoryId: string; primary: boolean }) => Promise<void>
 }
 
-export async function startBuild(env: BuildEnv, id: number, mode: SpecMode, deps: BuildStartDeps, conversationId?: string): Promise<{ change: SpecChange; workspace: SpecWorkspace; created: boolean }> {
+/** `branch`: the name the fresh checkouts get, when it is not the Spec's own (a chain names the branch its Specs share). */
+export async function startBuild(env: BuildEnv, id: number, mode: SpecMode, deps: BuildStartDeps, conversationId?: string, options: { branch?: string } = {}): Promise<{ change: SpecChange; workspace: SpecWorkspace; created: boolean }> {
   const { record } = loadSpec(env, id)
   if (record.state === 'intent') throw new SpecRecordError('not-saved', 'An Intent has to be saved as a Spec before it is built.')
   if (record.state === 'closed' || record.state === 'discarded') throw new SpecRecordError('invalid-state', `The Spec is ${record.state}.`)
@@ -36,7 +37,8 @@ export async function startBuild(env: BuildEnv, id: number, mode: SpecMode, deps
     const done: Array<PreparedCheckout & { repositoryId: string; primary: boolean; name: string }> = []
     try {
       for (const repository of wanted) {
-        const prepared = await deps.prepare({ repositoryId: repository.id, primary: repository.isPrimary, ...(done[0] ? { branch: done[0].branch } : {}) })
+        const branch = done[0]?.branch ?? options.branch
+        const prepared = await deps.prepare({ repositoryId: repository.id, primary: repository.isPrimary, ...(branch ? { branch } : {}) })
         const baseSha = prepared.baseSha ?? prepared.initialSha
         if (!baseSha) throw new Error(`The commit ${repository.name} starts from could not be read.`)
         done.push({ ...prepared, baseSha, repositoryId: repository.id, primary: repository.isPrimary, name: repository.name })

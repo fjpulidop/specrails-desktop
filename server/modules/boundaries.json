@@ -3052,6 +3052,8 @@
       "domain/verification.ts",
       "runtime/build-service.ts",
       "runtime/build-turns.ts",
+      "runtime/chain-build.ts",
+      "runtime/chain-service.ts",
       "runtime/core-verification.ts",
       "runtime/deliver-service.ts",
       "runtime/harness-failure.ts",
@@ -3105,6 +3107,30 @@
         "./spec-workspace",
         "fs",
         "path"
+      ],
+      "runtime/chain-build.ts": [
+        "../../specs/domain/spec-chain",
+        "../../specs/domain/spec-delivery",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-record-store",
+        "../../specs/runtime/spec-records",
+        "./build-service",
+        "./chain-service",
+        "./deliver-service",
+        "./rail-supervisor",
+        "./spec-workspace",
+        "./start-build",
+        "fs",
+        "path"
+      ],
+      "runtime/chain-service.ts": [
+        "../../specs/domain/spec-chain",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-record-store",
+        "../../specs/runtime/spec-records",
+        "./build-service",
+        "./rail-supervisor",
+        "./spec-workspace"
       ],
       "runtime/change-measure.ts": [
         "child_process",
@@ -3161,6 +3187,7 @@
         "../../specs/runtime/spec-records",
         "../domain/supervisor",
         "./build-service",
+        "./chain-build",
         "./rail-supervisor"
       ],
       "runtime/rail-supervisor.ts": [
@@ -4747,6 +4774,7 @@
       "adapters/timeline-http.ts",
       "domain/intent.ts",
       "domain/non-goals.ts",
+      "domain/spec-chain.ts",
       "domain/spec-delivery.ts",
       "domain/spec-record.ts",
       "domain/triage.ts",
@@ -4789,6 +4817,9 @@
       ],
       "domain/intent.ts": [],
       "domain/non-goals.ts": [],
+      "domain/spec-chain.ts": [
+        "./spec-record"
+      ],
       "domain/spec-delivery.ts": [
         "./spec-record"
       ],
@@ -4935,6 +4966,7 @@
         "../../../providers/types"
       ],
       "runtime/spec-record-store.ts": [
+        "../domain/spec-chain",
         "../domain/spec-markdown",
         "../domain/spec-record",
         "crypto",
