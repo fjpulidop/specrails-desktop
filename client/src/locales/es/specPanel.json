@@ -187,9 +187,9 @@
     }
   },
   "review": {
-    "heading": "Review",
-    "rounds_one": "{{count}} review",
-    "rounds_other": "{{count}} reviews",
+    "heading": "Revisión",
+    "rounds_one": "{{count}} revisión",
+    "rounds_other": "{{count}} revisiones",
     "approved": "Aprobada.",
     "notApproved": "Sin aprobar.",
     "blocking": "Bloquea",
