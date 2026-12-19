@@ -41,6 +41,8 @@ describe('specrails_specs(record)', () => {
   it('sends each change to its route', async () => {
     const call = async (options: Record<string, unknown>, extra: Record<string, unknown> = {}) => { await action.handler(ctx(), { ref: 'spec:proj/7', options, ...extra }); return api.mock.calls[api.mock.calls.length - 1]!.slice(1) }
     expect(await call({ op: 'edit' }, { patch: { title: 'T' } })).toEqual(['PUT', '/projects/p1/tickets/7/record/intent', { title: 'T' }])
+    // Inside options too, as every other op takes its input; and an edit with nothing in it is refused, never "updated".
+    expect(await call({ op: 'edit', patch: { openQuestions: [{ question: 'Q?', delegated: true }] } })).toEqual(['PUT', '/projects/p1/tickets/7/record/intent', { openQuestions: [{ question: 'Q?', delegated: true }] }])
     expect(await call({ op: 'accept', criteria: ['C1'] })).toEqual(['POST', '/projects/p1/tickets/7/record/accept', { ids: ['C1'] }])
     expect(await call({ op: 'accept' })).toEqual(['POST', '/projects/p1/tickets/7/record/accept', {}])
     expect(await call({ op: 'dismiss', mark: 'M2' })).toEqual(['POST', '/projects/p1/tickets/7/record/marks/M2/dismiss', {}])
@@ -151,6 +153,7 @@ describe('specrails_specs(record)', () => {
     await expect(action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'explode' } })).rejects.toMatchObject({ code: 'invalid_input' })
     await expect(action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'dismiss' } })).rejects.toMatchObject({ code: 'invalid_input' })
     await expect(action.handler(ctx(), { options: { op: 'edit' } })).rejects.toMatchObject({ code: 'invalid_input' })
+    await expect(action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'edit' } })).rejects.toMatchObject({ code: 'invalid_input', message: expect.stringContaining('without patch') })
     expect(api).not.toHaveBeenCalled()
   })
 

@@ -44,7 +44,7 @@ const MODE_TEXT: Record<SpecMode, string> = {
 - Do not ask: decide, record it with decide, and go on.
 - Everything that stands between you and the delivery is yours to solve.
 - If a criterion cannot be met, amend it with its reason and go on.
-- Use stop only when you need something that only a person has.
+- Use stop only when you need something that only a person has: a key or an account, or their leave to go past the machine rule or the bar (then say which rule).
 - Do not end a turn without having delivered or stopped.`,
 }
 /** A Spec that a rule or the person stopped: its builder still answers, and builds nothing. */

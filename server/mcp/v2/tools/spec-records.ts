@@ -37,7 +37,16 @@ export function specRecordActions(target: Target) {
   }
   const value = (args: Row): unknown => 'value' in optionsOf(args) ? { value: optionsOf(args).value } : {}
   const operations: Record<string, Operation> = {
-    edit: { path: () => 'intent', method: 'PUT', body: args => asRecord(args.patch) },
+    edit: {
+      path: () => 'intent', method: 'PUT',
+      // `patch` beside options (like specs update) or inside them (like every other op): an edit with nothing in it
+      // used to answer "updated" while nothing changed.
+      body: args => {
+        const patch = asRecord(args.patch ?? optionsOf(args).patch)
+        if (!Object.keys(patch).length) throw new V2ToolError('invalid_input', 'edit changes nothing without patch: { title?, problem?, outcome?, criteria?, constraints?, outOfScope?, openQuestions? }.')
+        return patch
+      },
+    },
     item: { path: () => 'intent/item', method: 'PUT', body: args => { const { op: _op, ...item } = optionsOf(args); return item } },
     accept: { path: () => 'accept', method: 'POST', body: args => Array.isArray(optionsOf(args).criteria) ? { ids: optionsOf(args).criteria } : {} },
     dismiss: { path: args => `marks/${option(args, 'mark')}/dismiss`, method: 'POST', body: () => ({}) },

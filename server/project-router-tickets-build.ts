@@ -284,14 +284,17 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     } catch (error) { fail(res, error, 'deliver', { req, id }) }
   })
 
-  // POST /:projectId/tickets/:id/build/stop { reason }: a rail ends without a delivery because it needs what only a person has.
+  // POST /:projectId/tickets/:id/build/stop { reason, rule? }: a rail ends without a delivery because it needs what only a person has:
+  // a key or an account (`personOnly`), or the person's leave to go past the machine rule (`machine`) or the bar (`keepTheBar`).
   router.post('/:projectId/tickets/:id/build/stop', (req: Request, res: Response) => {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
     try {
       const env = envOf(req)
       if ((loadSpec(env, id).record.mode ?? 'live') !== 'alone') throw new SpecRecordError('invalid-state', 'The person is here: ask them instead of stopping.')
-      const change = stop(env, id, { rule: 'personOnly', reason: text((req.body as { reason?: unknown } | undefined)?.reason) })
+      const asked = (req.body as { rule?: unknown } | undefined)?.rule
+      const rule = asked === 'machine' || asked === 'keepTheBar' ? asked : 'personOnly'
+      const change = stop(env, id, { rule, reason: text((req.body as { reason?: unknown } | undefined)?.reason) })
       announce(req, change)
       res.json({ stopped: true, stop: change.record.stop })
     } catch (error) { fail(res, error, 'stop') }

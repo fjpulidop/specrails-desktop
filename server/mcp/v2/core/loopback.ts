@@ -26,7 +26,11 @@ export function typedApiError(err: McpApiError): V2ToolError {
   // A spent limit refused it: the app's own sentence, and the limit itself so the caller can offer to raise it.
   const budget = budgetRefusalOf(err)
   if (budget) return new V2ToolError('budget_exceeded', typeof data.detail === 'string' && data.detail ? data.detail : err.message, { retryable: false, budget })
-  const text = [data.error, data.detail].filter((part): part is string => typeof part === 'string' && part.length > 0).join(': ') || err.message
+  // The reasons (`details`) and what to do (`action`) are the part a caller can act on: never dropped.
+  const head = [data.error, data.detail].filter((part): part is string => typeof part === 'string' && part.length > 0).join(': ')
+  const reasons = Array.isArray(data.details) ? data.details.filter((item): item is string => typeof item === 'string' && item.length > 0).slice(0, 10) : []
+  const action = typeof data.action === 'string' && data.action ? [data.action] : []
+  const text = [head, ...reasons, ...action].filter(Boolean).join(' ').slice(0, 2000) || err.message
   return new V2ToolError(codeForStatus(err.status, err.code), text, err.status >= 500 ? { retryable: true } : {})
 }
 

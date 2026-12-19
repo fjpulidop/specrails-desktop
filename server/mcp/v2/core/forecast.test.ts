@@ -18,4 +18,9 @@ describe('core loopback', () => {
     expect(err).toMatchObject({ code: 'conflict', message: 'rail_busy: The rail has a run.' })
     expect(typedApiError(new McpApiError('HTTP 503', 503, null))).toMatchObject({ code: 'provider_unavailable', extra: { retryable: true } })
   })
+
+  it('keeps the reasons and the next step of a refusal (a save refused for open questions said nothing of them)', () => {
+    const err = typedApiError(new McpApiError('HTTP 409', 409, { error: 'not-sufficient', detail: 'The Intent cannot be saved yet.', details: ['3 open questions are neither answered nor delegated.'], action: 'Answer or delegate them.' }))
+    expect(err).toMatchObject({ code: 'conflict', message: 'not-sufficient: The Intent cannot be saved yet. 3 open questions are neither answered nor delegated. Answer or delegate them.' })
+  })
 })

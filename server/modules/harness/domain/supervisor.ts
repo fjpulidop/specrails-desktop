@@ -61,7 +61,7 @@ function budgetUsed(facts: RailFacts): { fraction: number; over: string | null }
   const { minutes, spendUsd } = facts.rules.budget
   const time = minutes === null ? 0 : facts.workedMs / (minutes * 60_000)
   const spend = spendUsd === null || facts.spentUsd === null ? 0 : facts.spentUsd / spendUsd
-  const over = time >= 1 ? `The ${minutes} minutes of work set for this Spec are used up.` : spend >= 1 ? `The ${spendUsd} USD set for this Spec are spent.` : null
+  const over = time >= 1 ? `The ${minutes} ${minutes === 1 ? 'minute' : 'minutes'} of work set for this Spec ${minutes === 1 ? 'is' : 'are'} used up.` : spend >= 1 ? `The ${spendUsd} USD set for this Spec are spent.` : null
   return { fraction: Math.max(time, spend), over }
 }
 

@@ -242,6 +242,16 @@ describe('building a Spec', () => {
     expect(loadSpec({ projectHome: projectHomeDir('proj'), ticketStorePath: path.join(tmpDir, '.specrails', 'local-tickets.json') }, id).record.state).toBe('stopped')
   })
 
+  it('records the rule a rail stops by: the machine or the bar when the agent names it, else what only a person has', async () => {
+    for (const [sent, recorded] of [['machine', 'machine'], ['keepTheBar', 'keepTheBar'], ['budget', 'personOnly'], [undefined, 'personOnly']] as const) {
+      const id = await savedSpec()
+      await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone' })
+      stopMock.mockImplementationOnce((env: Parameters<typeof changeSpec>[0], specId: number, input: { rule: 'personOnly'; reason: string }) => changeSpec(env, specId, (record, at) => stopBuilding(record, input, at)))
+      const stopped = await request(app).post(`${api}/tickets/${id}/build/stop`).send({ reason: 'Port 80 needs root.', ...(sent ? { rule: sent } : {}) })
+      expect(stopped.body.stop).toMatchObject({ rule: recorded, reason: 'Port 80 needs root.' })
+    }
+  })
+
   it('picks the reviewer the project set, else the conversation’s, else the project’s provider', () => {
     const projectHome = projectHomeDir('proj')
     expect(readReviewer(projectHome, undefined, undefined)).toEqual({ driver: 'claude', model: 'sonnet' })
