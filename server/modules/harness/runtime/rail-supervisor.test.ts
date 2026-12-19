@@ -16,12 +16,13 @@ let conversations: Record<string, ConversationFacts>
 let ciAnswer: { state: CiState; head?: string; detail?: string }
 let capacity: number
 let mergedUrls: Set<string>
+let deliveringNow: Set<number>
 const base = (over: Partial<ConversationFacts> = {}): ConversationFacts => ({ turnLive: false, held: 'no', workedMs: 60_000, spentUsd: 0.5, turnsEnded: 0, ...over })
 
 function ports(): RailPorts {
   return { projects: () => [{ projectId: 'p1', env }], conversation: id => conversations[id], capacity: () => capacity, now: () => new Date(clock += 1000),
     say: (to, text, key) => { if (!talks.some(talk => talk.key === key)) talks.push({ kind: 'say', to, text, key }) }, note: (to, text) => { talks.push({ kind: 'note', to, text }) },
-    interrupt: vi.fn(async to => { talks.push({ kind: 'interrupt', to }) }), ci: vi.fn(async () => ciAnswer), merged: vi.fn(async (_project: string, url: string) => mergedUrls.has(url)), changed: vi.fn(), moved: vi.fn() }
+    interrupt: vi.fn(async to => { talks.push({ kind: 'interrupt', to }) }), ci: vi.fn(async () => ciAnswer), merged: vi.fn(async (_project: string, url: string) => mergedUrls.has(url)), changed: vi.fn(), moved: vi.fn(), delivering: (_project: string, id: number) => deliveringNow.has(id) }
 }
 function rail(conversationId: string, mode: SpecMode = 'alone', savedAt = '2026-12-18T10:00:00.000Z'): number {
   const id = presentIntent(env, { conversationId }, { title: `Spec of ${conversationId}`, problem: 'P', outcome: 'O', criteria: [{ text: 'C' }] }, 'person').record.id
@@ -36,7 +37,7 @@ const codes = (id: number): string[] => railLog(env, id).log.map(line => line.co
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'rail-supervisor-'))
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
-  content = 'c1'; clock = Date.parse('2026-12-18T12:00:00.000Z'); talks = []; conversations = {}; ciAnswer = { state: 'none' }; capacity = 3; mergedUrls = new Set()
+  content = 'c1'; clock = Date.parse('2026-12-18T12:00:00.000Z'); talks = []; conversations = {}; ciAnswer = { state: 'none' }; capacity = 3; mergedUrls = new Set(); deliveringNow = new Set()
   env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }),
     verification: { verify: vi.fn(), baseline: vi.fn(), identify: vi.fn(async () => content) } }
 })
@@ -119,6 +120,42 @@ describe('the supervisor, running over the rails', () => {
     const before = talks.length
     await superviseRails(p)
     expect(talks).toHaveLength(before)
+  })
+
+  it('stops nothing while Specrails is delivering it: the delivery is not the agent\'s work, and may be about to succeed', async () => {
+    const id = rail('conv-1')
+    changeSpec(env, id, (record, at) => setRule(record, 'budget', { minutes: 10, spendUsd: null }, at))
+    const p = ports()
+    await superviseRails(p)
+    // The limit is gone, and the gate is running (verification, review, commit).
+    conversations['conv-1'] = base({ turnLive: true, workedMs: 11 * 60_000 })
+    deliveringNow.add(id)
+    expect((await superviseRails(p)).map(item => item.action.kind)).toEqual(['none'])
+    expect(talks.some(talk => talk.kind === 'interrupt')).toBe(false)
+    expect(loadSpec(env, id).record.state).toBe('building')
+    expect(codes(id)).toEqual(['started'])
+    // The gate refused it and the work goes on past its limit: now it is stopped.
+    deliveringNow.delete(id)
+    await superviseRails(p)
+    expect(loadSpec(env, id).record).toMatchObject({ state: 'stopped', stop: { rule: 'budget' } })
+    expect(codes(id)).toEqual(['started', 'stopped'])
+  })
+
+  it('leaves a delivery that succeeded as delivered: the limit then only ends the rail', async () => {
+    const id = rail('conv-1')
+    changeSpec(env, id, (record, at) => setRule(record, 'budget', { minutes: 10, spendUsd: null }, at))
+    const p = ports()
+    await superviseRails(p)
+    conversations['conv-1'] = base({ turnLive: true, workedMs: 11 * 60_000 })
+    deliveringNow.add(id)
+    await superviseRails(p)
+    changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/x', commit: 'sha1' }, at))
+    deliveringNow.delete(id)
+    conversations['conv-1'] = base({ turnsEnded: 1, workedMs: 11 * 60_000 })
+    await superviseRails(p)
+    expect(loadSpec(env, id).record.state).toBe('delivered')
+    expect(loadSpec(env, id).record.stop).toBeUndefined()
+    expect(codes(id)).not.toContain('stopped')
   })
 
   it('says to change approach when turns end with nothing changed, and then stops', async () => {

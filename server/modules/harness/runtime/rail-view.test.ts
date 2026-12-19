@@ -23,7 +23,7 @@ function spec(conversationId: string, mode: SpecMode | null = 'alone'): number {
 }
 function ports(capacity = 3): RailPorts {
   let clock = Date.parse('2026-12-18T12:00:00.000Z')
-  return { projects: () => [{ projectId: 'p1', env }], conversation: facts, capacity: () => capacity, now: () => new Date(clock += 1000), say: vi.fn(), note: vi.fn(), interrupt: vi.fn(async () => undefined), ci: vi.fn(async () => ({ state: 'pending' as const })), merged: vi.fn(async () => false), changed: vi.fn(), moved: vi.fn() }
+  return { projects: () => [{ projectId: 'p1', env }], conversation: facts, capacity: () => capacity, now: () => new Date(clock += 1000), say: vi.fn(), note: vi.fn(), interrupt: vi.fn(async () => undefined), ci: vi.fn(async () => ({ state: 'pending' as const })), merged: vi.fn(async () => false), changed: vi.fn(), moved: vi.fn(), delivering: () => false }
 }
 
 beforeEach(() => {

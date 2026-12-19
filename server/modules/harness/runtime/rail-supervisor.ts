@@ -57,6 +57,8 @@ export interface RailPorts {
    * woken, finished) while the Spec itself stays as written: whoever shows that rail reads it again.
    */
   moved(projectId: string, record: SpecRecord): void
+  /** Specrails is delivering this Spec right now: its verification, its review or its commit is running. */
+  delivering(projectId: string, id: number): boolean
   now(): Date
 }
 
@@ -123,6 +125,14 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
     const at = ports.now().toISOString()
     const log = (code: RailLogCode, detail?: string): RailLogLine[] => [...state.log, { at, code, ...(detail ? { detail } : {}) }].slice(-LOG_LIMIT)
     const conversationId = record.conversationId!
+    // A delivery in flight is Specrails' own work (verification, review, commit), not the agent's, and it may be
+    // about to succeed: nothing is stopped or cut under it. The next pass decides, on what the delivery left.
+    if ((action.kind === 'stop' || (action.kind === 'finish' && action.interrupt)) && ports.delivering(projectId, record.id)) {
+      states.set(rail, state)
+      writeRailState(env, record.id, state)
+      done.push({ projectId, id: record.id, action: { kind: 'none' } })
+      continue
+    }
     if (action.kind === 'tell') {
       if (conversation.turnLive) ports.note(conversationId, action.text)
       else ports.say(conversationId, action.text, `rail:${projectId}:${record.id}:${action.about}:${state.turnsSeen}:${head ?? ''}`)

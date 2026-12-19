@@ -32,6 +32,8 @@ export interface RailPortDeps {
   changed: (projectId: string, change: SpecChange) => void
   /** A rail stands somewhere else and its Spec did not change: tell whoever shows it. */
   moved: (projectId: string, record: SpecRecord) => void
+  /** Whether a delivery of this Spec is running. */
+  delivering: (projectId: string, id: number) => boolean
   now?: () => Date
 }
 
@@ -73,6 +75,7 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
     },
     changed: deps.changed,
     moved: deps.moved,
+    delivering: deps.delivering,
     now,
   }
 }
