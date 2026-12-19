@@ -92,7 +92,7 @@ export const PLAN_REVIEW_OVERDUE_MS = 5 * 60_000
 /** A helper runs this long on a step the agent still has as pending. */
 export const PLAN_HELPER_GRACE_MS = 2 * 60_000
 /** Tool calls without the plan changing that make it behind the work (about one step of a build). */
-export const PLAN_BUSY_CALLS = 10
+export const PLAN_BUSY_CALLS = 6
 
 export interface PlanNudgeStepFacts {
   id: string
