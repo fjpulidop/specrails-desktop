@@ -6,7 +6,7 @@
 import type { Request, Response } from 'express'
 import { specModelCallRecorder } from './spec-model-calls'
 import type { Ticket } from './modules/specs/runtime/ticket-store'
-import { SpecRecordError, acceptCriteria, amend, decideAmendment, dismissMark, proposeIntent, recordDecision, setRule, type SpecRecord } from './modules/specs/domain/spec-record'
+import { SpecRecordError, acceptCriteria, amend, closeSpec, decideAmendment, discardSpec, dismissMark, proposeIntent, recordDecision, restoreSpec, setRule, type SpecRecord } from './modules/specs/domain/spec-record'
 import { SpecNotFoundError, changeSpec, loadSpec, specRules, summarizeSpec, type SpecRecordsEnv } from './modules/specs/runtime/spec-records'
 import { listSpecRecords, readProjectSpecRuleOverrides, readProjectSpecRules, readSpecDocument, writeProjectSpecRule } from './modules/specs/runtime/spec-record-store'
 import { DEFAULT_SPEC_RULES } from './modules/specs/domain/spec-record'
@@ -177,6 +177,12 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
     if (typeof accept !== 'boolean') { res.status(400).json({ error: 'accept must be true or false' }); return }
     change(req, res, 'decide an amendment of', (record, at) => decideAmendment(record, String(req.params.amendmentId), accept, at))
   })
+  // POST /:projectId/tickets/:id/record/discard: the person discards the Spec. Its work stays where it is.
+  router.post('/:projectId/tickets/:id/record/discard', (req: Request, res: Response) => { change(req, res, 'discard', (record, at) => discardSpec(record, at)) })
+  // POST /:projectId/tickets/:id/record/restore: a discarded Spec is taken up again.
+  router.post('/:projectId/tickets/:id/record/restore', (req: Request, res: Response) => { change(req, res, 'restore', (record, at) => restoreSpec(record, at)) })
+  // POST /:projectId/tickets/:id/record/close: a delivered Spec is over (its work was merged, or the person says it is in).
+  router.post('/:projectId/tickets/:id/record/close', (req: Request, res: Response) => { change(req, res, 'close', (record, at) => closeSpec(record, at)) })
   // PUT /:projectId/tickets/:id/record/rules/:rule { value }: change a rule for this Spec (no value: back to the project's).
   router.put('/:projectId/tickets/:id/record/rules/:rule', (req: Request, res: Response) => {
     change(req, res, 'change a rule of', (record, at) => setRule(record, String(req.params.rule), (req.body as { value?: unknown } | undefined)?.value, at))

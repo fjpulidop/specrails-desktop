@@ -7,7 +7,7 @@
 import type { SpecChange } from '../../specs/runtime/spec-records'
 import type { CiState } from '../domain/supervisor'
 import type { BuildEnv } from './build-service'
-import { superviseRails, type ConversationFacts, type RailPorts } from './rail-supervisor'
+import { closeMergedSpecs, superviseRails, type ConversationFacts, type RailPorts } from './rail-supervisor'
 
 export interface ConversationTotals { turns: number; workedMs: number; spentUsd: number | null }
 export interface CiReading { state: 'unknown' | 'closed' | 'conflict' | 'red' | 'pending' | 'none' | 'green'; failing: string[]; headSha: string | null }
@@ -24,6 +24,8 @@ export interface RailPortDeps {
   startTurn: (conversationId: string, text: string, key: string) => void
   abort: (conversationId: string) => void
   readCi: (cwd: string, prUrl: string) => Promise<CiReading>
+  /** Whether a pull request was merged. */
+  readMerged: (cwd: string, prUrl: string) => Promise<boolean>
   capacity: () => number
   changed: (projectId: string, change: SpecChange) => void
   now?: () => Date
@@ -61,18 +63,26 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
       return { state: CI[reading.state], ...(reading.headSha ? { head: reading.headSha } : {}), ...(reading.failing.length ? { detail: `Failing: ${reading.failing.join(', ')}` } : {}) }
     },
     capacity: deps.capacity,
+    async merged(projectId, prUrl) {
+      const project = deps.projects().find(item => item.projectId === projectId)
+      return project ? deps.readMerged(project.path, prUrl) : false
+    },
     changed: deps.changed,
     now,
   }
 }
 
-/** Runs a pass every `intervalMs`, never two at once. Returns how to stop it. */
-export function startRailSupervisor(ports: RailPorts, intervalMs = 15_000, onError: (error: unknown) => void = error => console.error('[harness] supervisor pass failed:', error)): () => void {
-  let running = false
+/**
+ * Runs a pass every `intervalMs`, never two at once. Every `mergedEvery` passes it also looks
+ * whether the pull requests of delivered Specs were merged. Returns how to stop it.
+ */
+export function startRailSupervisor(ports: RailPorts, intervalMs = 15_000, onError: (error: unknown) => void = error => console.error('[harness] supervisor pass failed:', error), mergedEvery = 20): () => void {
+  let running = false, passes = 0
   const timer = setInterval(() => {
     if (running) return
     running = true
-    superviseRails(ports).catch(onError).finally(() => { running = false })
+    const lookAtMerges = ++passes % mergedEvery === 0
+    superviseRails(ports).then(() => lookAtMerges ? closeMergedSpecs(ports) : undefined).catch(onError).finally(() => { running = false })
   }, intervalMs)
   if (typeof timer.unref === 'function') timer.unref()
   return () => clearInterval(timer)

@@ -539,6 +539,30 @@ export function discardSpec(record: SpecRecord, now: string): SpecRecord {
   if (record.state === 'closed') refuse('invalid-state', 'A closed Spec cannot be discarded.')
   return touch(record, now, { state: 'discarded' })
 }
+/** A discarded Spec is taken up again: saved if it had been, an Intent otherwise. Building it again goes on where its work was. */
+export function restoreSpec(record: SpecRecord, now: string): SpecRecord {
+  if (record.state !== 'discarded') refuse('invalid-state', 'Only a discarded Spec can be restored.')
+  const { stop: _stop, ...rest } = record
+  return touch(rest, now, { state: record.savedAt ? 'saved' : 'intent' })
+}
+
+export type BoardStatus = 'draft' | 'todo' | 'in_progress' | 'on_review' | 'done' | 'cancelled'
+/**
+ * A card is moved on the board by hand. A Spec's column follows what happens to it, so
+ * only three moves mean something: to cancelled (discard it), to done once it is
+ * delivered (close it), and out of cancelled (restore it). Returns the Spec after the
+ * move, the same record when the card is already where its Spec says, or refuses.
+ */
+export function followCardMove(record: SpecRecord, status: BoardStatus, now: string): SpecRecord {
+  if (status === boardStatus(record.state)) return record
+  if (status === 'cancelled') return discardSpec(record, now)
+  if (record.state === 'discarded') return restoreSpec(record, now)
+  if (status === 'done') {
+    if (record.state !== 'delivered') refuse('invalid-state', 'A Spec is closed once it has been delivered.')
+    return closeSpec(record, now)
+  }
+  refuse('invalid-state', `This card follows its Spec, which is ${record.state}: it is not moved to another column by hand.`)
+}
 
 export interface VerificationStanding { candidateHash: string; deliverable: boolean; status: string }
 export interface DeliveryGap { kind: 'proof' | 'amendment' | 'verification' | 'review' | 'findings'; text: string; refs?: string[] }
@@ -562,7 +586,7 @@ export function deliveryGaps(record: SpecRecord, candidateHash: string | undefin
 }
 
 /** The board status that shows a Spec's state. */
-export function boardStatus(state: SpecState): 'draft' | 'todo' | 'in_progress' | 'on_review' | 'done' | 'cancelled' {
+export function boardStatus(state: SpecState): BoardStatus {
   return state === 'intent' ? 'draft' : state === 'saved' ? 'todo' : state === 'building' || state === 'stopped' ? 'in_progress' : state === 'delivered' ? 'on_review' : state === 'closed' ? 'done' : 'cancelled'
 }
 

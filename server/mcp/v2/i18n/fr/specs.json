@@ -89,5 +89,6 @@
   "summary.record": "{{ref}} a {{criteria}} critères.",
   "summary.record_changed": "{{ref}} a été mise à jour.",
   "summary.rules": "Les règles de {{project}}.",
+  "summary.rails": "{{count}} Specs de {{project}} sont sur un rail.",
   "error.person_only": "Seule la personne peut modifier cela."
 }

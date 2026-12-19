@@ -5,7 +5,7 @@
  * changes who is present: the work continues where it was.
  */
 import { SpecRecordError, startBuilding, type SpecMode } from '../../specs/domain/spec-record'
-import { changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
+import { buildOfConversation, changeSpec, loadSpec, type SpecChange, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { measureBaseline, type BuildEnv } from './build-service'
 import { readSpecWorkspace, writeSpecWorkspace, type SpecWorkspace } from './spec-workspace'
 
@@ -55,4 +55,14 @@ export async function startBuild(env: BuildEnv, id: number, mode: SpecMode, deps
 /** Measures the baseline of a fresh checkout without making anybody wait for it. A failure costs only the comparison. */
 export function measureBaselineInBackground(env: BuildEnv, id: number, onError: (error: unknown) => void = () => {}): Promise<void> {
   return measureBaseline(env, id).catch(onError)
+}
+
+/**
+ * The person writes in a conversation whose Spec is being built alone: from now on they are
+ * present, and the supervisor stops pushing. Starting it alone again hands it back.
+ */
+export function personJoined(env: SpecRecordsEnv, conversationId: string): SpecChange | undefined {
+  const record = buildOfConversation(env, conversationId)
+  if (!record || record.mode !== 'alone' || (record.state !== 'building' && record.state !== 'delivered')) return undefined
+  return changeSpec(env, record.id, (current, at) => startBuilding(current, 'live', at))
 }

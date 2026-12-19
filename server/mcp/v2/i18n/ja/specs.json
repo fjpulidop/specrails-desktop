@@ -89,5 +89,6 @@
   "summary.record": "{{ref}} の基準は {{criteria}} 件です。",
   "summary.record_changed": "{{ref}} を更新しました。",
   "summary.rules": "{{project}} のルール。",
+  "summary.rails": "{{project}} の Spec {{count}} 件が rail 上にあります。",
   "error.person_only": "これを変更できるのは本人だけです。"
 }

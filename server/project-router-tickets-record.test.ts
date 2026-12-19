@@ -127,6 +127,48 @@ describe('the Spec of a card', () => {
     expect((await request(app).put(`${api}/tickets/${id}/record/rules/budget`).send({})).body).toMatchObject({ rules: { budget: { minutes: 240, spendUsd: null } }, changed: [] })
   })
 
+  it('is discarded, restored and closed by the person, and its card follows', async () => {
+    const id = await card()
+    await request(app).put(`${api}/tickets/${id}/record/intent`).send({ outcome: 'The list can be exported.', criteria: [{ text: 'There is an Export button.' }] })
+    saveAsSpec(id)
+    const discarded = await request(app).post(`${api}/tickets/${id}/record/discard`).send()
+    expect(discarded.body).toMatchObject({ record: { state: 'discarded' }, summary: { state: 'discarded' } })
+    expect((await ticket(id)).status).toBe('cancelled')
+    expect(broadcast).toHaveBeenCalledWith(expect.objectContaining({ type: 'spec_record_updated', ticketId: id, summary: expect.objectContaining({ state: 'discarded' }) }))
+    expect((await request(app).post(`${api}/tickets/${id}/record/restore`).send()).body.record.state).toBe('saved')
+    expect((await ticket(id)).status).toBe('todo')
+    // Only a delivered Spec is closed, and only a discarded one restored.
+    expect((await request(app).post(`${api}/tickets/${id}/record/close`).send()).body).toMatchObject({ error: 'invalid-state' })
+    expect((await request(app).post(`${api}/tickets/${id}/record/restore`).send()).status).toBe(409)
+  })
+
+  it('follows a card moved by hand where the move means something, and refuses the rest', async () => {
+    const id = await card()
+    await request(app).put(`${api}/tickets/${id}/record/intent`).send({ outcome: 'The list can be exported.', criteria: [{ text: 'There is an Export button.' }] })
+    saveAsSpec(id)
+    // Its column is not chosen by hand: the card stays where it was.
+    const before = (await ticket(id)).status
+    const refused = await request(app).patch(`${api}/tickets/${id}`).send({ status: 'in_progress' })
+    expect(refused.status).toBe(409)
+    expect(refused.body).toMatchObject({ error: 'invalid-state', detail: expect.stringContaining('follows its Spec') })
+    expect((await request(app).patch(`${api}/tickets/${id}`).send({ status: 'done' })).body.detail).toContain('once it has been delivered')
+    expect((await ticket(id)).status).toBe(before)
+    // To the discarded column: the Spec is discarded. Out of it: restored.
+    broadcast.mockClear()
+    const moved = await request(app).patch(`${api}/tickets/${id}`).send({ status: 'cancelled', labels: ['later'] })
+    expect(moved.body.ticket).toMatchObject({ status: 'cancelled', labels: ['later'] })
+    expect(readSpecRecord(projectHome(), id)!.state).toBe('discarded')
+    expect(broadcast.mock.calls.map(call => call[0].type)).toEqual(['spec_record_updated', 'ticket_updated'])
+    expect((await request(app).patch(`${api}/tickets/${id}`).send({ status: 'in_progress' })).body.ticket.status).toBe('todo')
+    expect(readSpecRecord(projectHome(), id)!.state).toBe('saved')
+    // The same column again, and any other field, go through as before.
+    expect((await request(app).patch(`${api}/tickets/${id}`).send({ status: 'todo', priority: 'high' })).body.ticket).toMatchObject({ status: 'todo', priority: 'high' })
+    // A card that has no record is only a card: it moves freely.
+    const plain = await card()
+    expect((await request(app).patch(`${api}/tickets/${plain}`).send({ status: 'in_progress' })).body.ticket.status).toBe('in_progress')
+    expect(readSpecRecord(projectHome(), plain)).toBeUndefined()
+  })
+
   it('holds the rules every Spec of the project starts with', async () => {
     expect((await request(app).get(`${api}/spec-rules`)).body).toMatchObject({ rules: { budget: { minutes: 240, spendUsd: null }, keepTheBar: true }, changed: [] })
     const changed = await request(app).put(`${api}/spec-rules/noProgress`).send({ value: { warnAt: 2, stopAt: 5 } })

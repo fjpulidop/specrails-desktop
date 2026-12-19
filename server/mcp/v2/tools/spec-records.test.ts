@@ -24,6 +24,8 @@ describe('specrails_specs(record)', () => {
     expect(action.tier({ ref: 'spec:proj/7', options: { op: 'state' } })).toBe('read')
     expect(action.tier({ ref: 'spec:proj/7', options: { op: 'deliver' } })).toBe('ai-spawn')
     expect(action.tier({ ref: 'spec:proj/7', options: { op: 'take_back' } })).toBe('destructive')
+    expect(action.tier({ options: { op: 'rails' } })).toBe('read')
+    expect(action.tier({ ref: 'spec:proj/7', options: { op: 'discard' } })).toBe('write')
   })
 
   it('reads the Spec of a card, or the project rules when no card is named', async () => {
@@ -55,8 +57,20 @@ describe('specrails_specs(record)', () => {
     expect(await call({ op: 'review' })).toEqual(['POST', '/projects/p1/tickets/7/build/review', { waitMs: undefined }])
     expect(await call({ op: 'take_back', reason: 'Wrong branch.' })).toEqual(['POST', '/projects/p1/tickets/7/build/take-back', { reason: 'Wrong branch.' }])
     expect(await call({ op: 'state' })).toEqual(['GET', '/projects/p1/tickets/7/build/state', undefined])
+    expect(await call({ op: 'discard' })).toEqual(['POST', '/projects/p1/tickets/7/record/discard', {}])
+    expect(await call({ op: 'restore' })).toEqual(['POST', '/projects/p1/tickets/7/record/restore', {}])
+    expect(await call({ op: 'close' })).toEqual(['POST', '/projects/p1/tickets/7/record/close', {}])
     await action.handler(ctx(), { options: { op: 'rule', rule: 'noProgress', value: null } })
     expect(api).toHaveBeenLastCalledWith(expect.anything(), 'PUT', '/projects/p1/spec-rules/noProgress', { value: null })
+  })
+
+  it('lists the rails of the project for anyone who asks, each with the ref of its Spec', async () => {
+    api.mockResolvedValue({ rails: [{ id: 7, title: 'Export', standing: 'stopped', stop: { rule: 'budget', reason: 'Out of time.' } }], capacity: 2 })
+    for (const caller of [ctx(), ctx({ firstPartyAgent: true })]) {
+      const listed = await action.handler(caller, { options: { op: 'rails' } }) as { data: Record<string, unknown> }
+      expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/spec-rails')
+      expect(listed.data).toEqual({ rails: [{ id: 7, title: 'Export', standing: 'stopped', stop: { rule: 'budget', reason: 'Out of time.' }, ref: 'spec:proj/7' }], capacity: 2 })
+    }
   })
 
   it('refuses what it does not know before calling anything', async () => {
@@ -68,7 +82,7 @@ describe('specrails_specs(record)', () => {
 
   it('never lets the agent of a mission change a Spec or its rules, while it can still read it', async () => {
     const agent = ctx({ firstPartyAgent: true, originConversationId: 'conv-1' })
-    for (const options of [{ op: 'rule', rule: 'budget', value: { minutes: null, spendUsd: null } }, { op: 'edit' }, { op: 'accept' }, { op: 'amend', change: 'retired', criterion: 'C1', reason: 'r' }, { op: 'answer', amendment: 'A1', accept: true }]) {
+    for (const options of [{ op: 'rule', rule: 'budget', value: { minutes: null, spendUsd: null } }, { op: 'edit' }, { op: 'accept' }, { op: 'amend', change: 'retired', criterion: 'C1', reason: 'r' }, { op: 'answer', amendment: 'A1', accept: true }, { op: 'discard' }, { op: 'restore' }, { op: 'close' }]) {
       await expect(action.handler(agent, { ref: 'spec:proj/7', options })).rejects.toMatchObject({ code: 'unauthorized' })
     }
     await expect(action.handler(agent, { options: { op: 'rule', rule: 'budget' } })).rejects.toMatchObject({ code: 'unauthorized' })

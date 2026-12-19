@@ -9,7 +9,7 @@ import type { BuildEnv } from './build-service'
 import { presentIntent } from './intent-service'
 import { DEFAULT_WAIT_MS, cancelJob, runningJob, startOrJoin } from './running-jobs'
 import { readSpecWorkspace, readStoredVerification } from './spec-workspace'
-import { measureBaselineInBackground, startBuild, type BuildStartDeps } from './start-build'
+import { measureBaselineInBackground, personJoined, startBuild, type BuildStartDeps } from './start-build'
 
 let root: string
 let env: BuildEnv
@@ -91,6 +91,20 @@ describe('starting to build a Spec', () => {
     const seen: unknown[] = []
     await measureBaselineInBackground(env, other, error => seen.push(error))
     expect(seen).toHaveLength(1)
+  })
+})
+
+describe('the person writes in a conversation whose Spec is built alone', () => {
+  it('makes them present from then on, and changes nothing when they already were or nothing is being built', async () => {
+    const id = savedSpec()
+    expect(personJoined(env, 'conv-1')).toBeUndefined()
+    await startBuild(env, id, 'alone', deps(), 'conv-1')
+    expect(personJoined(env, 'another-conversation')).toBeUndefined()
+    expect(personJoined(env, 'conv-1')).toMatchObject({ record: { id, state: 'building', mode: 'live', conversationId: 'conv-1' } })
+    expect(loadSpec(env, id).record.mode).toBe('live')
+    expect(personJoined(env, 'conv-1')).toBeUndefined()
+    // Alone again hands it back, in the same checkouts.
+    expect((await startBuild(env, id, 'alone', deps())).change.record).toMatchObject({ mode: 'alone', conversationId: 'conv-1' })
   })
 })
 

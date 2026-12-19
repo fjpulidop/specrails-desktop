@@ -8,7 +8,7 @@
 import fs from 'fs'
 import path from 'path'
 import { mutateStore, readStore, type Ticket } from './ticket-store'
-import { activeCriteria, boardStatus, effectiveRules, intentFromLegacy, mechanicalProblems, newIntent, openFindings, openMarks, pendingAmendments, type SpecRecord, type SpecRules } from '../domain/spec-record'
+import { activeCriteria, boardStatus, effectiveRules, followCardMove, intentFromLegacy, mechanicalProblems, newIntent, openFindings, openMarks, pendingAmendments, type BoardStatus, type SpecRecord, type SpecRules } from '../domain/spec-record'
 import { listSpecRecords, readProjectSpecRules, readSpecRecord, specRecordDir, writeSpecRecord } from './spec-record-store'
 
 /** A model Specrails itself called for a Spec: the fresh reader of its Intent, or the reviewer of its work. */
@@ -48,6 +48,15 @@ export function intentOfConversation(env: SpecRecordsEnv, conversationId: string
 /** The Spec a conversation is building (or has built), if any. The latest wins. */
 export function buildOfConversation(env: SpecRecordsEnv, conversationId: string): SpecRecord | undefined {
   return listSpecRecords(env.projectHome).filter(record => record.conversationId === conversationId && (record.state === 'building' || record.state === 'stopped' || record.state === 'delivered')).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+}
+
+/**
+ * The Spec a conversation is about, for whoever shows it: the one it builds, else the Intent
+ * it is defining, else the one it saved and has not started yet. Closed and discarded ones are over.
+ */
+export function specOfConversation(env: SpecRecordsEnv, conversationId: string): SpecRecord | undefined {
+  return buildOfConversation(env, conversationId) ?? intentOfConversation(env, conversationId)
+    ?? listSpecRecords(env.projectHome).filter(record => record.conversationId === conversationId && record.state === 'saved').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
 }
 
 /**
@@ -112,6 +121,20 @@ export function changeSpec<T>(env: SpecRecordsEnv, id: number, change: (record: 
   const ticket = store.tickets[String(id)]
   if (!ticket) throw new SpecNotFoundError(id)
   return { record: after, ticket, revision: store.revision, cardChanged, ...(value !== undefined ? { value } : {}) }
+}
+
+/**
+ * A card is about to be moved on the board by hand. A card without a record is only a card: nothing
+ * follows (`false`). With one, the move either means something for its Spec (`true`: call `followCard`
+ * once the card's own change is accepted) or is refused with a `SpecRecordError`.
+ */
+export function cardMoveFollows(env: SpecRecordsEnv, id: number, status: BoardStatus): boolean {
+  const stored = readSpecRecord(env.projectHome, id)
+  return !!stored && followCardMove(stored, status, now(env)) !== stored
+}
+/** The Spec follows a move of its card: discarded, closed or restored. The card ends where the Spec says. */
+export function followCard(env: SpecRecordsEnv, id: number, status: BoardStatus): SpecChange {
+  return changeSpec(env, id, (record, at) => followCardMove(record, status, at))
 }
 
 export interface SpecSummary {

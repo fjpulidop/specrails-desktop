@@ -73,6 +73,8 @@ export interface AgentRouterDeps {
   sessionSummary?: Pick<SessionSummaryDeps, 'createGenerator' | 'cwd'>
   /** Test seam for `@file` (defaults to the code explorer's bounded listing). */
   fileSearch?: ReturnType<typeof createMissionFileSearch>
+  /** Somebody wrote in a conversation (the app, the phone or their own MCP client), as opposed to a turn Specrails started itself. Never a reason to fail the send. */
+  onPersonMessage?: (conversationId: string) => void
 }
 
 /** Where `@file` looks: the Intent's worktrees while one is active, else the pinned project's repositories. */
@@ -988,6 +990,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     }
     try {
       const previous = queueId ? getAgentInput(desktopDb, conversation.id, queueId) : undefined
+      try { deps.onPersonMessage?.(conversation.id) } catch (error) { console.warn('[agent-chat] onPersonMessage failed:', error instanceof Error ? error.message : error) }
       void manager.sendMessage(conversation.id, text, { tierLevel, model, attachmentIds, queueId, contextRefs, deliveryMode, ...(interrupt ? { interrupt: true } : {}), ...(surface ? { surface } : {}), ...(language ? { language } : {}) }).catch((e) =>
         console.error('[agent-chat] send failed:', e),
       )

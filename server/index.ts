@@ -3,14 +3,15 @@ import { createRailPorts, startRailSupervisor } from './modules/harness/runtime/
 import { coreVerification } from './modules/harness/runtime/core-verification'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { readProjectChecks } from './project-router-tickets-build'
-import { summarizeSpec } from './modules/specs/runtime/spec-records'
+import { summarizeSpec, type SpecChange } from './modules/specs/runtime/spec-records'
 import { specModelCallRecorder } from './spec-model-calls'
 import { projectHomeDir } from './install-config-path'
 import { resolveProjectTicketsPath } from './workspace-resolution'
 import { quotaResumeAt } from './modules/provider-quota/runtime/quota-reports'
-import { readPrCiStatus } from './modules/delivery/runtime/pr-ci/pr-ci-status'
+import { readPrCiStatus, readPrMerged } from './modules/delivery/runtime/pr-ci/pr-ci-status'
 import { defaultExec } from './modules/delivery/runtime/pr-publisher'
-import { setHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
+import { setHarnessConversationFacts, setHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
+import { personJoined } from './modules/harness/runtime/start-build'
 import { installAppWorktreeProcessReaper, sweepSettledRunWorktrees } from './worktree-process-reaper'
 import { configureCoreChildRegistry, reapOrphanedCoreChildren } from './util/core-child-process'
 import { createDesktopUsageService } from './modules/subscription-usage/runtime/composition'
@@ -1110,7 +1111,13 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // going and makes the rules of each Spec hold. A restart loses nothing: its next pass carries on.
   // Turns and time worked are the agent's own; the spend also counts what Specrails called for the Spec (its reviewer).
   const railTotals = registry.desktopDb.prepare("SELECT COALESCE(SUM(CASE WHEN surface IN ('agent-chat', 'flow') THEN 1 ELSE 0 END), 0) AS turns, COALESCE(SUM(CASE WHEN surface IN ('agent-chat', 'flow') THEN duration_ms ELSE 0 END), 0) AS worked, SUM(total_cost_usd) AS spent FROM agent_invocations WHERE conversation_id = ? AND started_at >= ? AND finished_at IS NOT NULL")
-  startRailSupervisor(createRailPorts({
+  const announceSpecChange = (projectId: string, change: SpecChange): void => {
+    if (!registry.getContext(projectId)) return
+    const timestamp = new Date().toISOString()
+    if (change.cardChanged) broadcast({ type: 'ticket_updated', ticket: change.ticket, projectId, timestamp } as unknown as WsMessage)
+    broadcast({ type: 'spec_record_updated', projectId, ticketId: change.record.id, summary: summarizeSpec(change.record), timestamp } as unknown as WsMessage)
+  }
+  const railPorts = createRailPorts({
     projects: () => registry.listContexts().flatMap((context) => { const env = harnessEnv(context.project.id); return env ? [{ projectId: context.project.id, path: context.project.path, env }] : [] }),
     conversationProvider: (conversationId) => getAgentConversation(registry.desktopDb, conversationId)?.provider ?? null,
     totals: (conversationId, since) => {
@@ -1124,14 +1131,12 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     abort: (conversationId) => { agentChatManager.abort(conversationId) },
     readCi: async (cwd, prUrl) => { const status = await readPrCiStatus(defaultExec, cwd, prUrl); return { state: status.state, failing: status.failing, headSha: status.headSha } },
     capacity: () => { const value = Number(getDesktopSetting(registry.desktopDb, 'harness_rail_capacity')); return Number.isInteger(value) && value > 0 ? value : 2 },
-    changed: (projectId, change) => {
-      const context = registry.getContext(projectId)
-      if (!context) return
-      const timestamp = new Date().toISOString()
-      if (change.cardChanged) broadcast({ type: 'ticket_updated', ticket: change.ticket, projectId, timestamp } as unknown as WsMessage)
-      broadcast({ type: 'spec_record_updated', projectId, ticketId: change.record.id, summary: summarizeSpec(change.record), timestamp } as unknown as WsMessage)
-    },
-  }))
+    readMerged: (cwd, prUrl) => readPrMerged(defaultExec, cwd, prUrl),
+    changed: announceSpecChange,
+  })
+  // What a Spec has worked and spent is read the same way by whoever shows it.
+  setHarnessConversationFacts(railPorts.conversation)
+  startRailSupervisor(railPorts)
   // Automatic session renewal at plan-step boundaries: an Intent session past its context
   // threshold continues in a fresh session (same worktree and branch) from a handoff. Plain
   // missions stay off. App value `sessionRenewal`, a project's override over it.
@@ -1183,6 +1188,13 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   }))
   app.use('/api/agent', createAgentChatRouter({
     manager: agentChatManager, desktopDb: registry.desktopDb,
+    // Somebody writes in a conversation whose Spec is on a rail: they are present now, and the supervisor stops pushing.
+    onPersonMessage: (conversationId) => {
+      const projectId = getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id
+      const env = projectId ? harnessEnv(projectId) : null
+      const change = projectId && env ? personJoined(env, conversationId) : undefined
+      if (projectId && change) announceSpecChange(projectId, change)
+    },
     onPermanentlyDeleted: (id) => {
       for (const context of registry.listContexts()) {
         try { deleteMissionResourceHistory(context, id) } catch (error) {

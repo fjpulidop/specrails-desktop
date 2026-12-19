@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SPEC_RULES, SpecRecordError, acceptCriteria, activeCriteria, amend, applyReaderPass, applyReview, boardStatus, closeSpec, decideAmendment, deliveryGaps, dismissMark, effectiveRules,
+import { DEFAULT_SPEC_RULES, SpecRecordError, acceptCriteria, activeCriteria, amend, applyReaderPass, applyReview, boardStatus, closeSpec, decideAmendment, deliveryGaps, discardSpec, dismissMark, effectiveRules, followCardMove, restoreSpec,
   intentFromLegacy, markDelivered, markProofsPassed, mechanicalProblems, newIntent, nextReview, openFindings, proposeIntent, readerScope, recordDecision, registerProof, saveSpec, setRule, startBuilding, stopBuilding,
   type SpecRecord } from './spec-record'
 import { renderSpecMarkdown } from './spec-markdown'
@@ -195,6 +195,29 @@ describe('a saved Spec', () => {
     expect(closeSpec(record, T1).state).toBe('closed')
     expect(code(() => closeSpec(saved(), T1))).toBe('invalid-state')
     expect(code(() => stopBuilding(saved(), { rule: 'person', reason: 'x' }, T1))).toBe('not-building')
+  })
+
+  it('is discarded and taken up again where it was: saved if it had been, an Intent otherwise', () => {
+    const stopped = stopBuilding(startBuilding(saved(), 'alone', T1), { rule: 'budget', reason: 'Out of time.' }, T1)
+    const restored = restoreSpec(discardSpec(stopped, T1), T1)
+    expect(restored).toMatchObject({ state: 'saved', criteria: stopped.criteria, mode: 'alone' })
+    expect(restored.stop).toBeUndefined()
+    expect(restoreSpec(discardSpec(intent(), T1), T1).state).toBe('intent')
+    expect(code(() => restoreSpec(saved(), T1))).toBe('invalid-state')
+    expect(code(() => discardSpec(closeSpec(markDelivered(startBuilding(saved(), 'live', T1), { prUrl: 'https://example.test/pr/1' }, T1), T1), T1))).toBe('invalid-state')
+  })
+
+  it('follows its card only where a move by hand means something for it', () => {
+    const building = startBuilding(saved(), 'live', T1), delivered = markDelivered(building, { prUrl: 'https://example.test/pr/1' }, T1)
+    // Where the Spec already is: nothing to do.
+    expect(followCardMove(building, 'in_progress', T1)).toBe(building)
+    expect(followCardMove(building, 'cancelled', T1).state).toBe('discarded')
+    expect(followCardMove(delivered, 'done', T1).state).toBe('closed')
+    expect(followCardMove(discardSpec(building, T1), 'todo', T1).state).toBe('saved')
+    // A Spec is not closed before it is delivered, and its column is not chosen by hand.
+    expect(code(() => followCardMove(building, 'done', T1))).toBe('invalid-state')
+    expect(code(() => followCardMove(building, 'todo', T1))).toBe('invalid-state')
+    expect(code(() => followCardMove(saved(), 'in_progress', T1))).toBe('invalid-state')
   })
 
   it('reads as a document', () => {

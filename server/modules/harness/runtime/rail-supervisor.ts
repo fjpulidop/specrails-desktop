@@ -11,14 +11,14 @@
 import fs from 'fs'
 import path from 'path'
 import { randomUUID } from 'crypto'
-import { stopBuilding, type SpecRecord } from '../../specs/domain/spec-record'
+import { closeSpec, stopBuilding, type SpecRecord } from '../../specs/domain/spec-record'
 import { changeSpec, specRules, type SpecChange } from '../../specs/runtime/spec-records'
 import { listSpecRecords, specRecordDir } from '../../specs/runtime/spec-record-store'
 import { superviseRail, type CiState, type RailAction, type RailFacts } from '../domain/supervisor'
 import type { BuildEnv } from './build-service'
 import { readSpecWorkspace, readStoredVerification } from './spec-workspace'
 
-export type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'waiting-quota' | 'waiting-network' | 'waiting-ci' | 'waiting-queue'
+export type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'ended-budget' | 'ended-failure' | 'waiting-quota' | 'waiting-network' | 'waiting-ci' | 'waiting-queue'
 export interface RailLogLine { at: string; code: RailLogCode; detail?: string }
 export interface RailState {
   started: boolean
@@ -49,6 +49,8 @@ export interface RailPorts {
   ci(projectId: string, record: SpecRecord): Promise<{ state: CiState; head?: string; detail?: string }>
   /** How many rails may work at once. */
   capacity(): number
+  /** Whether a pull request was merged. A reading that fails is a no. */
+  merged(projectId: string, prUrl: string): Promise<boolean>
   changed(projectId: string, change: SpecChange): void
   now(): Date
 }
@@ -128,19 +130,51 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
       if (state.waiting !== action.why) state = { ...state, waiting: action.why, log: log(`waiting-${action.why}` as RailLogCode) }
     } else if (action.kind === 'stop') {
       if (action.interrupt) await ports.interrupt(conversationId).catch(() => undefined)
-      const change = changeSpec(env, record.id, (current, when) => stopBuilding(current, { rule: action.rule, reason: action.reason }, when))
-      ports.changed(projectId, change)
-      state = { ...state, waiting: undefined, log: log('stopped', `${action.rule}: ${action.reason}`) }
-      // A clean stop: one last short turn to leave written where the work is.
-      ports.say(conversationId, `The work on this Spec has been stopped: ${action.reason} In one short turn, record with decide where you are leaving it: what is done and what would come next. Change nothing else.`, `rail:${projectId}:${record.id}:stopped:${at}`)
+      // Only work that is still being built is stopped: a Spec that reached its delivery meanwhile keeps it.
+      const change = changeSpec(env, record.id, (current, when) => current.state === 'building' ? stopBuilding(current, { rule: action.rule, reason: action.reason }, when) : current)
+      if (change.record.state === 'stopped') {
+        ports.changed(projectId, change)
+        state = { ...state, waiting: undefined, log: log('stopped', `${action.rule}: ${action.reason}`) }
+        // A clean stop: one last short turn to leave written where the work is. Said once per stop.
+        ports.say(conversationId, `The work on this Spec has been stopped: ${action.reason} In one short turn, record with decide where you are leaving it: what is done and what would come next. Change nothing else.`, `rail:${projectId}:${record.id}:stopped:${state.turnsSeen}`)
+      }
     } else if (action.kind === 'finish') {
-      state = { ...state, finished: true, waiting: undefined, log: log('finished') }
+      if (action.interrupt) await ports.interrupt(conversationId).catch(() => undefined)
+      state = { ...state, finished: true, waiting: undefined, log: log(action.why === 'passing' ? 'finished' : action.why === 'budget' ? 'ended-budget' : 'ended-failure') }
     }
     states.set(rail, state)
     writeRailState(env, record.id, state)
     done.push({ projectId, id: record.id, action })
   }
   return done
+}
+
+/** The pull requests a delivery opened, one per repository that has a remote. */
+export function deliveredPullRequests(record: Pick<SpecRecord, 'delivery'>): string[] {
+  return [...new Set([record.delivery?.prUrl, ...(record.delivery?.pullRequests ?? []).map(item => item.prUrl)].filter((url): url is string => !!url))]
+}
+/**
+ * A delivered Spec whose pull requests were all merged is closed: its work is in.
+ * Every delivered Spec is looked at, whoever built it, and far less often than the rails.
+ */
+export async function closeMergedSpecs(ports: Pick<RailPorts, 'projects' | 'merged' | 'changed'>): Promise<Array<{ projectId: string; id: number }>> {
+  const closed: Array<{ projectId: string; id: number }> = []
+  for (const { projectId, env } of ports.projects()) {
+    for (const record of listSpecRecords(env.projectHome)) {
+      if (record.state !== 'delivered') continue
+      const urls = deliveredPullRequests(record)
+      if (!urls.length) continue
+      let merged = true
+      for (const url of urls) if (!(await ports.merged(projectId, url).catch(() => false))) { merged = false; break }
+      if (!merged) continue
+      // It may have moved while GitHub was asked: only a Spec that is still delivered is closed.
+      const change = changeSpec(env, record.id, (current, at) => current.state === 'delivered' ? closeSpec(current, at) : current)
+      if (change.record.state !== 'closed') continue
+      ports.changed(projectId, change)
+      closed.push({ projectId, id: record.id })
+    }
+  }
+  return closed
 }
 
 /** The last thing the supervisor did for a Spec, and its whole log. */

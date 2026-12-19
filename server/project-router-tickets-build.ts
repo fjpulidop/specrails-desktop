@@ -9,16 +9,19 @@ import fs from 'fs'
 import path from 'path'
 import type { Request, Response } from 'express'
 import { SpecRecordError, type AmendmentChange, type ProofKind } from './modules/specs/domain/spec-record'
-import { SpecNotFoundError, buildOfConversation, intentOfConversation, summarizeSpec } from './modules/specs/runtime/spec-records'
+import { SpecNotFoundError, specOfConversation, summarizeSpec } from './modules/specs/runtime/spec-records'
 import { amendByAgent, decide, prove, specState, verify, type BuildEnv } from './modules/harness/runtime/build-service'
 import { coreVerification } from './modules/harness/runtime/core-verification'
 import { HarnessFailure } from './modules/harness/runtime/harness-failure'
-import { DEFAULT_WAIT_MS, startOrJoin } from './modules/harness/runtime/running-jobs'
+import { DEFAULT_WAIT_MS, runningJob, startOrJoin } from './modules/harness/runtime/running-jobs'
 import { measureBaselineInBackground, startBuild } from './modules/harness/runtime/start-build'
 import { deliver, stop, takeBackDelivery, type DeliverDeps } from './modules/harness/runtime/deliver-service'
 import { reviewSpec, type ReviewDeps, type ReviewerChoice } from './modules/harness/runtime/review-service'
-import { getHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
-import { checkoutExclusions } from './modules/harness/runtime/spec-workspace'
+import { getHarnessConversationFacts, getHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
+import { checkoutExclusions, readStoredVerification } from './modules/harness/runtime/spec-workspace'
+import { onRail, railRows, railStanding, specUsage } from './modules/harness/runtime/rail-view'
+import { readRailState } from './modules/harness/runtime/rail-supervisor'
+import { getDesktopSetting } from './desktop-db'
 import { specModelCallRecorder } from './spec-model-calls'
 import { noteHarnessOutcome, railLog, resetRailState } from './modules/harness/runtime/rail-supervisor'
 import { loadSpec } from './modules/specs/runtime/spec-records'
@@ -90,6 +93,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
   }
   const waitOf = (value: unknown): number => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : DEFAULT_WAIT_MS
   const jobKey = (req: Request, id: number, kind: string): string => `${ctx(req).project.id}:${id}:${kind}`
+  const delivering = (req: Request, id: number): boolean => runningJob(jobKey(req, id, 'deliver')) !== undefined
   const reviewDeps = (req: Request, id: number): ReviewDeps => {
     const host = getHarnessSessionHost()
     if (!host) throw new HarnessFailure('Agent sessions are not available, so the work cannot be reviewed.')
@@ -107,10 +111,10 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     describe: async (checkout, prUrl, body) => { await defaultExec.run('gh', ['pr', 'edit', prUrl, '--body', body], checkout.path) },
   })
 
-  // GET /:projectId/conversations/:conversationId/spec: the Spec a conversation is defining or building.
+  // GET /:projectId/conversations/:conversationId/spec: the Spec a conversation is defining, has saved or is building.
   router.get('/:projectId/conversations/:conversationId/spec', (req: Request, res: Response) => {
     const env = envOf(req), conversationId = String(req.params.conversationId)
-    const record = buildOfConversation(env, conversationId) ?? intentOfConversation(env, conversationId)
+    const record = specOfConversation(env, conversationId)
     if (!record) { res.status(404).json({ error: 'spec_not_found' }); return }
     res.json({ id: record.id, state: record.state, summary: summarizeSpec(record) })
   })
@@ -145,7 +149,20 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
   router.get('/:projectId/tickets/:id/build/state', async (req: Request, res: Response) => {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
-    try { const env = envOf(req); res.json({ ...(await specState(env, id)), supervisor: railLog(env, id) }) } catch (error) { fail(res, error, 'read') }
+    try {
+      const env = envOf(req), state = await specState(env, id)
+      const usage = specUsage(state.record, getHarnessConversationFacts()), last = readStoredVerification(env.projectHome, id).last
+      res.json({ ...state, supervisor: railLog(env, id), ...(usage ? { usage } : {}), ...(last ? { lastVerification: { ...verificationForAgent(last), at: last.completedAt, candidateHash: last.candidateHash } } : {}),
+        ...(onRail(state.record) ? { standing: railStanding(state.record, readRailState(env, id), usage, delivering(req, id)) } : {}), delivering: delivering(req, id) })
+    } catch (error) { fail(res, error, 'read') }
+  })
+
+  // GET /:projectId/spec-rails: the Specs being built with nobody present, one row each.
+  router.get('/:projectId/spec-rails', (req: Request, res: Response) => {
+    try {
+      const capacity = Number(getDesktopSetting(registry.desktopDb, 'harness_rail_capacity'))
+      res.json({ rails: railRows(envOf(req), { facts: getHarnessConversationFacts(), delivering: id => delivering(req, id) }), capacity: Number.isInteger(capacity) && capacity > 0 ? capacity : 2 })
+    } catch (error) { fail(res, error, 'list the rails of') }
   })
 
   // POST /:projectId/tickets/:id/build/decisions { text, reason, criteria?, outsideSpec? }

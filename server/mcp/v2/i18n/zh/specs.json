@@ -89,5 +89,6 @@
   "summary.record": "{{ref}} 有 {{criteria}} 条标准。",
   "summary.record_changed": "{{ref}} 已更新。",
   "summary.rules": "{{project}} 的规则。",
+  "summary.rails": "{{project}} 有 {{count}} 个 Spec 在 rail 上。",
   "error.person_only": "只有本人可以更改此项。"
 }

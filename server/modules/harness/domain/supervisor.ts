@@ -44,8 +44,12 @@ export type RailAction =
   | { kind: 'tell'; about: 'start' | 'continue' | 'budget' | 'noProgress' | 'ci' | 'conflict'; text: string }
   /** End the work without a delivery. `interrupt`: a turn is running and has to be cut first. */
   | { kind: 'stop'; rule: SpecRuleName; reason: string; interrupt: boolean }
-  /** The delivery stands and its checks pass: the rail is over. */
-  | { kind: 'finish' }
+  /**
+   * The rail is over and its delivery stands. `passing`: the checks of its pull request pass.
+   * `budget`, `specrailsFailure`: a rule ran out after the delivery; nothing is undone, the
+   * supervisor only stops looking after it. `interrupt`: a turn is running and has to be cut first.
+   */
+  | { kind: 'finish'; why: 'passing' | 'budget' | 'specrailsFailure'; interrupt: boolean }
 
 export const BUDGET_WARNING_AT = 0.8
 
@@ -70,6 +74,9 @@ export function superviseRail(facts: RailFacts): RailAction {
   const building = facts.state === 'building', delivered = facts.state === 'delivered'
   if (facts.mode !== 'alone' || !(building || delivered)) return { kind: 'none' }
   const budget = budgetUsed(facts)
+  // Once delivered, a rail never "stops": the delivery stands. When a rule runs out it just ends,
+  // and it ends once, so nothing is said to the agent again and again.
+  if (delivered && (budget.over || facts.harnessFailures > facts.rules.specrailsFailure.retries)) return { kind: 'finish', why: budget.over ? 'budget' : 'specrailsFailure', interrupt: facts.turnLive }
   if (facts.turnLive) {
     // A turn is running: only the limits speak. The rest waits until it ends.
     if (budget.over) return { kind: 'stop', rule: 'budget', reason: budget.over, interrupt: true }
@@ -82,7 +89,7 @@ export function superviseRail(facts: RailFacts): RailAction {
   if (budget.over) return { kind: 'stop', rule: 'budget', reason: budget.over, interrupt: false }
   if (delivered) {
     const ci = facts.ci
-    if (!ci || ci.state === 'none' || ci.state === 'passing') return { kind: 'finish' }
+    if (!ci || ci.state === 'none' || ci.state === 'passing') return { kind: 'finish', why: 'passing', interrupt: false }
     if (ci.state === 'pending' || ci.wokenForThis) return { kind: 'wait', why: 'ci' }
     return ci.state === 'conflict' ? { kind: 'tell', about: 'conflict', text: RAIL_TEXTS.conflict(ci.detail ?? '') } : { kind: 'tell', about: 'ci', text: RAIL_TEXTS.ci(ci.detail ?? '') }
   }

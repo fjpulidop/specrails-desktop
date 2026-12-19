@@ -65,11 +65,20 @@ describe('the supervisor of a rail', () => {
     expect(superviseRail(delivered({ state: 'failing', wokenForThis: false, detail: 'test: 2 failed' }))).toEqual({ kind: 'tell', about: 'ci', text: RAIL_TEXTS.ci('test: 2 failed') })
     expect(superviseRail(delivered({ state: 'failing', wokenForThis: true }))).toEqual({ kind: 'wait', why: 'ci' })
     expect(superviseRail(delivered({ state: 'conflict', wokenForThis: false }))).toMatchObject({ kind: 'tell', about: 'conflict' })
-    expect(superviseRail(delivered({ state: 'passing', wokenForThis: false }))).toEqual({ kind: 'finish' })
-    expect(superviseRail(delivered({ state: 'none', wokenForThis: false }))).toEqual({ kind: 'finish' })
-    expect(superviseRail(delivered())).toEqual({ kind: 'finish' })
-    // Fixing the checks still counts against the same budget.
-    expect(superviseRail(facts({ state: 'delivered', workedMs: 241 * 60_000, ci: { state: 'failing', wokenForThis: false } }))).toMatchObject({ kind: 'stop', rule: 'budget' })
+    expect(superviseRail(delivered({ state: 'passing', wokenForThis: false }))).toEqual({ kind: 'finish', why: 'passing', interrupt: false })
+    expect(superviseRail(delivered({ state: 'none', wokenForThis: false }))).toEqual({ kind: 'finish', why: 'passing', interrupt: false })
+    expect(superviseRail(delivered())).toEqual({ kind: 'finish', why: 'passing', interrupt: false })
     expect(superviseRail(facts({ state: 'delivered', turnLive: true, ci: { state: 'failing', wokenForThis: true } }))).toEqual({ kind: 'none' })
+  })
+
+  it('never stops what was delivered: when a rule runs out afterwards the rail ends, and the delivery stands', () => {
+    // Fixing the checks counts against the same limit; once it is used up the rail is over, whatever the checks say.
+    expect(superviseRail(facts({ state: 'delivered', workedMs: 241 * 60_000, ci: { state: 'failing', wokenForThis: false } }))).toEqual({ kind: 'finish', why: 'budget', interrupt: false })
+    expect(superviseRail(facts({ state: 'delivered', workedMs: 241 * 60_000 }))).toEqual({ kind: 'finish', why: 'budget', interrupt: false })
+    // A turn that is putting the checks right is cut: it has no limit left to work with.
+    expect(superviseRail(facts({ state: 'delivered', turnLive: true, workedMs: 241 * 60_000 }))).toEqual({ kind: 'finish', why: 'budget', interrupt: true })
+    expect(superviseRail(facts({ state: 'delivered', harnessFailures: 2, ci: { state: 'pending', wokenForThis: false } }))).toEqual({ kind: 'finish', why: 'specrailsFailure', interrupt: false })
+    // While it is still being built the same rules stop it, with the rule named.
+    expect(superviseRail(facts({ workedMs: 241 * 60_000 }))).toMatchObject({ kind: 'stop', rule: 'budget' })
   })
 })

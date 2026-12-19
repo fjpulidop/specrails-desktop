@@ -19,7 +19,7 @@ import type { ProjectRegistry, ProjectContext } from './project-registry'
 import { acceptCriteria, applyReaderPass, saveSpec } from './modules/specs/domain/spec-record'
 import { readSpecRecord, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
 import { readProjectChecks, readReviewer } from './project-router-tickets-build'
-import { setHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
+import { setHarnessConversationFacts, setHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
 import { loadSpec, changeSpec } from './modules/specs/runtime/spec-records'
 import { stopBuilding } from './modules/specs/domain/spec-record'
 import { projectHomeDir } from './install-config-path'
@@ -81,6 +81,8 @@ afterEach(() => {
 describe('building a Spec', () => {
   it('starts when the person says so: a checkout, the Spec marked as being built, and the baseline measured behind', async () => {
     const id = await savedSpec()
+    // Saved and not started yet: the conversation still knows which Spec is its own.
+    expect((await request(app).get(`${api}/conversations/conv-1/spec`)).body).toMatchObject({ id, state: 'saved', summary: { title: 'Export' } })
     expect((await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'sometimes' })).status).toBe(400)
     const started = await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone', conversationId: 'conv-1' })
     expect(started.status).toBe(200)
@@ -176,6 +178,28 @@ describe('building a Spec', () => {
     expect(deliverMock.mock.calls[1]![3].acceptOpenFindings).toBe(true)
     setHarnessSessionHost(null)
     expect((await request(app).post(`${api}/tickets/${id}/build/deliver`).send({})).body).toMatchObject({ error: 'specrails_failure' })
+  })
+
+  it('lists the Specs that are built alone, and tells what each has worked and spent', async () => {
+    const id = await savedSpec()
+    expect((await request(app).get(`${api}/spec-rails`)).body).toEqual({ rails: [], capacity: 2 })
+    await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone', conversationId: 'conv-1' })
+    const facts = vi.fn(() => ({ turnLive: true, held: 'no' as const, workedMs: 90_000, spentUsd: 0.75, turnsEnded: 3 }))
+    setHarnessConversationFacts(facts)
+    try {
+      const rails = await request(app).get(`${api}/spec-rails`)
+      expect(rails.body.rails).toMatchObject([{ id, title: 'Export', standing: 'queued', conversationId: 'conv-1', workedMs: 90_000, spentUsd: 0.75, limit: { minutes: 240, spendUsd: null }, criteria: { total: 2, proven: 0 } }])
+      expect(facts).toHaveBeenCalledWith('conv-1', NOW)
+      const state = await request(app).get(`${api}/tickets/${id}/build/state`)
+      expect(state.body).toMatchObject({ standing: 'queued', delivering: false, usage: { workedMs: 90_000, spentUsd: 0.75, turns: 3, turnLive: true, held: 'no' } })
+      expect(state.body.lastVerification).toBeUndefined()
+      await request(app).post(`${api}/tickets/${id}/build/verify`).send({})
+      expect((await request(app).get(`${api}/tickets/${id}/build/state`)).body.lastVerification).toMatchObject({ status: 'passed', deliverable: true, at: NOW, candidateHash: 'hash-1', checks: [{ criterion: 'C1', class: 'passed' }, { kind: 'check', class: 'passed' }] })
+      // With the person present it is no rail: no row, no standing.
+      await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'live' })
+      expect((await request(app).get(`${api}/spec-rails`)).body.rails).toEqual([])
+      expect((await request(app).get(`${api}/tickets/${id}/build/state`)).body.standing).toBeUndefined()
+    } finally { setHarnessConversationFacts(null) }
   })
 
   it('lets a rail stop only when nobody is there to ask', async () => {

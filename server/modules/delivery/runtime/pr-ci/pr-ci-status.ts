@@ -37,6 +37,14 @@ export async function readPrCiStatus(exec: Exec, cwd: string, prUrl: string): Pr
   return { ...base, state: summary.total === 0 ? 'none' : 'green' }
 }
 
+/** Whether a pull request was merged. False when it was not, and when GitHub cannot be asked. */
+export async function readPrMerged(exec: Exec, cwd: string, prUrl: string): Promise<boolean> {
+  try {
+    const result = await exec.run('gh', ['pr', 'view', prUrl, '--json', 'state'], cwd)
+    return result.code === 0 && String((JSON.parse(result.stdout) as { state?: unknown }).state ?? '').toUpperCase() === 'MERGED'
+  } catch { return false }
+}
+
 /**
  * Per-project cache (callers key it by their project context), so opening a
  * mission with several PR cards never fans out into a burst of `gh` calls.

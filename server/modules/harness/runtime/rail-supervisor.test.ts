@@ -6,7 +6,7 @@ import { acceptCriteria, applyReaderPass, markDelivered, saveSpec, setRule, star
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
 import type { BuildEnv } from './build-service'
 import { presentIntent } from './intent-service'
-import { noteHarnessOutcome, railLog, readRailState, resetRailState, superviseRails, type ConversationFacts, type RailPorts } from './rail-supervisor'
+import { closeMergedSpecs, noteHarnessOutcome, railLog, readRailState, resetRailState, superviseRails, type ConversationFacts, type RailPorts } from './rail-supervisor'
 import { storeVerification, writeSpecWorkspace } from './spec-workspace'
 import type { CiState } from '../domain/supervisor'
 
@@ -15,12 +15,13 @@ let talks: Array<{ kind: 'say' | 'note' | 'interrupt'; to: string; text?: string
 let conversations: Record<string, ConversationFacts>
 let ciAnswer: { state: CiState; head?: string; detail?: string }
 let capacity: number
+let mergedUrls: Set<string>
 const base = (over: Partial<ConversationFacts> = {}): ConversationFacts => ({ turnLive: false, held: 'no', workedMs: 60_000, spentUsd: 0.5, turnsEnded: 0, ...over })
 
 function ports(): RailPorts {
   return { projects: () => [{ projectId: 'p1', env }], conversation: id => conversations[id], capacity: () => capacity, now: () => new Date(clock += 1000),
     say: (to, text, key) => { if (!talks.some(talk => talk.key === key)) talks.push({ kind: 'say', to, text, key }) }, note: (to, text) => { talks.push({ kind: 'note', to, text }) },
-    interrupt: vi.fn(async to => { talks.push({ kind: 'interrupt', to }) }), ci: vi.fn(async () => ciAnswer), changed: vi.fn() }
+    interrupt: vi.fn(async to => { talks.push({ kind: 'interrupt', to }) }), ci: vi.fn(async () => ciAnswer), merged: vi.fn(async (_project: string, url: string) => mergedUrls.has(url)), changed: vi.fn() }
 }
 function rail(conversationId: string, mode: SpecMode = 'alone', savedAt = '2026-12-18T10:00:00.000Z'): number {
   const id = presentIntent(env, { conversationId }, { title: `Spec of ${conversationId}`, problem: 'P', outcome: 'O', criteria: [{ text: 'C' }] }, 'person').record.id
@@ -35,7 +36,7 @@ const codes = (id: number): string[] => railLog(env, id).log.map(line => line.co
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'rail-supervisor-'))
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
-  content = 'c1'; clock = Date.parse('2026-12-18T12:00:00.000Z'); talks = []; conversations = {}; ciAnswer = { state: 'none' }; capacity = 3
+  content = 'c1'; clock = Date.parse('2026-12-18T12:00:00.000Z'); talks = []; conversations = {}; ciAnswer = { state: 'none' }; capacity = 3; mergedUrls = new Set()
   env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }),
     verification: { verify: vi.fn(), baseline: vi.fn(), identify: vi.fn(async () => content) } }
 })
@@ -172,6 +173,54 @@ describe('the supervisor, running over the rails', () => {
     expect(railLog(env, id).last).toMatchObject({ code: 'finished' })
   })
 
+  it('ends a delivered rail once when its limit runs out, without stopping it or speaking to the agent again', async () => {
+    const id = rail('conv-1')
+    changeSpec(env, id, (record, at) => setRule(record, 'budget', { minutes: 3, spendUsd: null }, at))
+    const p = ports()
+    await superviseRails(p)
+    // It delivered just inside its limit; the next pass finds the limit used up.
+    changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/x', prUrl: 'https://example.test/pr/1', commit: 'sha1' }, at))
+    conversations['conv-1'] = base({ turnsEnded: 1, workedMs: 3 * 60_000 + 9_000 })
+    ciAnswer = { state: 'failing', head: 'sha1', detail: 'test: 2 failed' }
+    const said0 = talks.length
+    for (let pass = 0; pass < 4; pass++) await superviseRails(p)
+    expect(talks).toHaveLength(said0)
+    expect(codes(id)).toEqual(['started', 'ended-budget'])
+    const record = loadSpec(env, id).record
+    expect(record.state).toBe('delivered')
+    expect(record.stop).toBeUndefined()
+    expect(readRailState(env, id)).toMatchObject({ finished: true })
+    expect(p.interrupt).not.toHaveBeenCalled()
+  })
+
+  it('cuts the turn of a delivered rail that is still working when its limit runs out', async () => {
+    const id = rail('conv-1')
+    const p = ports()
+    await superviseRails(p)
+    changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/x', prUrl: 'https://example.test/pr/1', commit: 'sha1' }, at))
+    conversations['conv-1'] = base({ turnLive: true, workedMs: 241 * 60_000 })
+    await superviseRails(p); await superviseRails(p)
+    expect(p.interrupt).toHaveBeenCalledTimes(1)
+    expect(codes(id)).toEqual(['started', 'ended-budget'])
+    expect(loadSpec(env, id).record.state).toBe('delivered')
+  })
+
+  it('does not stop work that reached its delivery while the stop was being decided', async () => {
+    const id = rail('conv-1')
+    changeSpec(env, id, (record, at) => setRule(record, 'budget', { minutes: 3, spendUsd: null }, at))
+    const p = ports()
+    await superviseRails(p)
+    conversations['conv-1'] = base({ turnLive: true, workedMs: 4 * 60_000 })
+    // The gate delivers between the supervisor's look and its stop.
+    p.interrupt = vi.fn(async () => { changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/x', commit: 'sha1' }, at)) })
+    await superviseRails(p)
+    const record = loadSpec(env, id).record
+    expect(record.state).toBe('delivered')
+    expect(record.stop).toBeUndefined()
+    expect(talks.filter(talk => talk.text?.includes('has been stopped'))).toHaveLength(0)
+    expect(codes(id)).toEqual(['started'])
+  })
+
   it('starts over when a Spec is relaunched, keeping what it wrote before', async () => {
     const id = rail('conv-1')
     const p = ports()
@@ -183,5 +232,40 @@ describe('the supervisor, running over the rails', () => {
     await superviseRails(p)
     expect(codes(id)).toEqual(['started', 'started'])
     expect(said('start')).toBe(2)
+  })
+})
+
+describe('closing what was merged', () => {
+  const deliver = (id: number, pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }>): void => {
+    changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/x', ...(pullRequests[0]?.prUrl ? { prUrl: pullRequests[0].prUrl } : {}), pullRequests, commit: 'c'.repeat(40) }, at))
+  }
+
+  it('closes a delivered Spec once every one of its pull requests is merged, whoever built it', async () => {
+    const alone = rail('conv-1'), live = rail('conv-2', 'live'), building = rail('conv-3')
+    deliver(alone, [{ repositoryId: 'app', branch: 'spec/x', prUrl: 'https://example.test/pr/1' }, { repositoryId: 'api', branch: 'spec/x', prUrl: 'https://example.test/pr/2' }])
+    deliver(live, [{ repositoryId: 'app', branch: 'spec/y', prUrl: 'https://example.test/pr/3' }])
+    const p = ports()
+    mergedUrls = new Set(['https://example.test/pr/1', 'https://example.test/pr/3'])
+    expect(await closeMergedSpecs(p)).toEqual([{ projectId: 'p1', id: live }])
+    expect(loadSpec(env, alone).record.state).toBe('delivered')
+    expect(loadSpec(env, live).record.state).toBe('closed')
+    expect(loadSpec(env, building).record.state).toBe('building')
+    mergedUrls.add('https://example.test/pr/2')
+    expect(await closeMergedSpecs(p)).toEqual([{ projectId: 'p1', id: alone }])
+    expect(loadSpec(env, alone).record.state).toBe('closed')
+    expect(p.changed).toHaveBeenCalledTimes(2)
+    // A closed Spec is no rail any more: the supervisor has nothing to say to it.
+    expect(await superviseRails(p)).toEqual([expect.objectContaining({ id: building })])
+  })
+
+  it('leaves alone a delivery that has no pull request, and one GitHub cannot be asked about', async () => {
+    const local = rail('conv-1'), unknown = rail('conv-2')
+    deliver(local, [{ repositoryId: 'app', branch: 'spec/x', local: true }])
+    deliver(unknown, [{ repositoryId: 'app', branch: 'spec/y', prUrl: 'https://example.test/pr/9' }])
+    const p = { ...ports(), merged: vi.fn(async () => { throw new Error('gh is not signed in') }) }
+    expect(await closeMergedSpecs(p)).toEqual([])
+    expect(p.merged).toHaveBeenCalledTimes(1)
+    expect(loadSpec(env, local).record.state).toBe('delivered')
+    expect(loadSpec(env, unknown).record.state).toBe('delivered')
   })
 })
