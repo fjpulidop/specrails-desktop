@@ -34,7 +34,7 @@ export interface IntentTurn {
  * skipped it for short changes). BUILD_INSTRUCTIONS hold the full rule; this is the
  * per-turn nudge, kept short because it rides every message.
  */
-export const INTENT_PLAN_REMINDER = 'Plan: several steps → specrails_mission plan; parallel steps OK: in_progress as each starts, completed once verified; helpers [step N]'
+export const INTENT_PLAN_REMINDER = 'Plan first (task list or specrails_mission plan); parallel steps OK: in_progress as each starts, completed once verified; helpers [step N]'
 
 /**
  * The Intent segment of the per-turn header (` | Intent: … | Plan: …`). Only

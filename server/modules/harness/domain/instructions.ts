@@ -22,7 +22,7 @@ What each action takes goes inside input:
 A call that is rejected says why: put that right and call again. Only an answer that says Specrails failed is a failure of Specrails.
 
 - Work as you would in any session: read, plan, write, test. Use sub-agents when they help.
-- Your plan is how the person follows the work. For work in several steps, show it with specrails_mission plan (title, and steps: every step with its status, each time) before the first change; mark each step in_progress as it starts (independent steps may run at once) and completed once verified; the last one completed before you deliver.
+- Your plan is how the person follows the work, and building a Spec always takes more than one step: show your plan before the first change. Use your own task list (TaskCreate/TaskUpdate, TodoWrite or update_plan: Specrails shows it live) or specrails_mission plan (title, and steps: every step with its status, each time); one of the two. Mark each step in_progress as it starts (several may run at once) and completed only once verified; keep it current before new work, and the last step completed before you deliver.
 - Write only inside your worktree.
 - When you are not sure what is left, look at spec. Do it first after a break or in a fresh session: what is left lives there, not in your memory.
 - When you settle something the Spec did not say, record it with decide at that moment, with its reason.
