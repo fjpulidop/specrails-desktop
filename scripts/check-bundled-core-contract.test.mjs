@@ -36,7 +36,8 @@ test('it asks of Core what Desktop expects of it', () => {
 })
 
 test('every release build checks its bundled Core right after assembling it, strictly unless it only validates', () => {
-  const workflow = fs.readFileSync(path.join(root, '.github', 'workflows', 'desktop-release.yml'), 'utf8')
+  // A Windows checkout ends lines with CRLF.
+  const workflow = fs.readFileSync(path.join(root, '.github', 'workflows', 'desktop-release.yml'), 'utf8').replace(/\r\n/g, '\n')
   const assemblies = workflow.match(/run: node scripts\/assemble-bundled-core\.mjs "\$\{CORE_BUNDLE_VERSION\}"\n/g) ?? []
   const checks = workflow.match(/run: node scripts\/assemble-bundled-core\.mjs "\$\{CORE_BUNDLE_VERSION\}"\n\n {6}- name: Check the bundled Core builds Specs with this Desktop[^\n]*\n(?: {8}shell: bash\n)? {8}run: node scripts\/check-bundled-core-contract\.mjs src-tauri\/core \$\{\{ inputs\.validation_only == true && '--warn' \|\| '' \}\}\n/g) ?? []
   assert.equal(assemblies.length, 3)
