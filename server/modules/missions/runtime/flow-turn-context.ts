@@ -30,11 +30,11 @@ export interface IntentTurn {
 }
 
 /**
- * The plan reminder every Intent turn carries (in the persona alone, agents
- * skipped it for short changes). The persona holds the full rule; this is the
+ * The plan reminder every build turn carries (in the instructions alone, agents
+ * skipped it for short changes). BUILD_INSTRUCTIONS hold the full rule; this is the
  * per-turn nudge, kept short because it rides every message.
  */
-export const INTENT_PLAN_REMINDER = 'Plan: several steps → show it first; parallel steps OK: in_progress as each starts, completed once verified; helpers start with [step N]'
+export const INTENT_PLAN_REMINDER = 'Plan: several steps → specrails_mission plan; parallel steps OK: in_progress as each starts, completed once verified; helpers [step N]'
 
 /**
  * The Intent segment of the per-turn header (` | Intent: … | Plan: …`). Only
