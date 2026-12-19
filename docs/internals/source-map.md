@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2258 source/build files. Nearby tests are linked where names
+Includes 2280 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -744,6 +744,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [AgentModeAnalyticsPane.tsx](../../client/src/features/missions/components/AgentModeAnalyticsPane.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentModeAnalyticsPane.test.tsx)
 - [AgentModeCodePane.tsx](../../client/src/features/missions/components/AgentModeCodePane.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentModeCodePane.test.tsx)
 - [AgentModeJobsPane.tsx](../../client/src/features/missions/components/AgentModeJobsPane.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentModeJobsPane.test.tsx)
+- [AgentModeRailsPane.tsx](../../client/src/features/missions/components/AgentModeRailsPane.tsx)
 - [AgentModeSpecsPane.tsx](../../client/src/features/missions/components/AgentModeSpecsPane.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentModeSpecsPane.test.tsx)
 - [AgentModeSurface.tsx](../../client/src/features/missions/components/AgentModeSurface.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentModeSurface.test.tsx)
 - [AgentModelSelector.tsx](../../client/src/features/missions/components/AgentModelSelector.tsx)
@@ -1053,10 +1054,15 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [RailTargetPrSelector.tsx](../../client/src/features/rails/components/RailTargetPrSelector.tsx) · [test](../../client/src/features/rails/components/__tests__/RailTargetPrSelector.test.tsx)
 - [RailsBoard.tsx](../../client/src/features/rails/components/RailsBoard.tsx) · [test](../../client/src/features/rails/components/__tests__/RailsBoard.test.tsx)
 - [ReviewWipBadge.tsx](../../client/src/features/rails/components/ReviewWipBadge.tsx)
+- [SpecRailsList.tsx](../../client/src/features/rails/components/SpecRailsList.tsx) · [test](../../client/src/features/rails/components/__tests__/SpecRailsList.test.tsx)
 
 ## client/src/features/rails/context
 
 - [RailMetricsContext.tsx](../../client/src/features/rails/context/RailMetricsContext.tsx) · [test](../../client/src/features/rails/context/__tests__/RailMetricsContext.test.tsx)
+
+## client/src/features/rails/hooks
+
+- [useSpecRails.ts](../../client/src/features/rails/hooks/useSpecRails.ts)
 
 ## client/src/features/rails/lib
 
@@ -1211,11 +1217,13 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [SpecJiraStatusFilterOptions.tsx](../../client/src/features/specs/components/SpecJiraStatusFilterOptions.tsx) · [test](../../client/src/features/specs/components/__tests__/SpecJiraStatusFilterOptions.test.tsx)
 - [SpecLabelFilterOptions.tsx](../../client/src/features/specs/components/SpecLabelFilterOptions.tsx)
 - [SpecLabelFilterStrip.tsx](../../client/src/features/specs/components/SpecLabelFilterStrip.tsx) · [test](../../client/src/features/specs/components/__tests__/SpecLabelFilterStrip.test.tsx)
+- [SpecMissionRuns.tsx](../../client/src/features/specs/components/SpecMissionRuns.tsx) · [test](../../client/src/features/specs/components/__tests__/SpecMissionRuns.test.tsx)
 - [SpecMovePicker.tsx](../../client/src/features/specs/components/SpecMovePicker.tsx) · [test](../../client/src/features/specs/components/__tests__/SpecMovePicker.test.tsx)
 - [SpecSearchField.tsx](../../client/src/features/specs/components/SpecSearchField.tsx)
 - [SpecSelectCheckbox.tsx](../../client/src/features/specs/components/SpecSelectCheckbox.tsx)
 - [SpecSortControl.tsx](../../client/src/features/specs/components/SpecSortControl.tsx) · [test](../../client/src/features/specs/components/__tests__/SpecSortControl.test.tsx)
 - [SpecSprintFilterOptions.tsx](../../client/src/features/specs/components/SpecSprintFilterOptions.tsx)
+- [SpecStateBadge.tsx](../../client/src/features/specs/components/SpecStateBadge.tsx) · [test](../../client/src/features/specs/components/__tests__/SpecStateBadge.test.tsx)
 - [SpecStatusFilter.tsx](../../client/src/features/specs/components/SpecStatusFilter.tsx) · [test](../../client/src/features/specs/components/__tests__/SpecStatusFilter.test.tsx)
 - [SpecTimeline.tsx](../../client/src/features/specs/components/SpecTimeline.tsx) · [test](../../client/src/features/specs/components/__tests__/SpecTimeline.test.tsx)
 - [SpecTriageChip.tsx](../../client/src/features/specs/components/SpecTriageChip.tsx) · [test](../../client/src/features/specs/components/__tests__/SpecTriageChip.test.tsx)
@@ -1240,6 +1248,18 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [diff-utils.ts](../../client/src/features/specs/components/explore-spec/diff-utils.ts) · [test](../../client/src/features/specs/components/explore-spec/__tests__/diff-utils.test.ts)
 - [useSmoothStream.ts](../../client/src/features/specs/components/explore-spec/useSmoothStream.ts)
 
+## client/src/features/specs/components/spec-panel
+
+- [IntentEditor.tsx](../../client/src/features/specs/components/spec-panel/IntentEditor.tsx)
+- [SpecLaunchDialog.tsx](../../client/src/features/specs/components/spec-panel/SpecLaunchDialog.tsx)
+- [SpecPanel.tsx](../../client/src/features/specs/components/spec-panel/SpecPanel.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/SpecPanel.test.tsx)
+- [SpecPersonTasks.tsx](../../client/src/features/specs/components/spec-panel/SpecPersonTasks.tsx)
+- [SpecRulesEditor.tsx](../../client/src/features/specs/components/spec-panel/SpecRulesEditor.tsx)
+- [SpecSections.tsx](../../client/src/features/specs/components/spec-panel/SpecSections.tsx)
+- [spec-actions.ts](../../client/src/features/specs/components/spec-panel/spec-actions.ts)
+- [spec-conversation.ts](../../client/src/features/specs/components/spec-panel/spec-conversation.ts)
+- [spec-words.ts](../../client/src/features/specs/components/spec-panel/spec-words.ts)
+
 ## client/src/features/specs/components/specs-smash
 
 - [EpicChildrenSection.tsx](../../client/src/features/specs/components/specs-smash/EpicChildrenSection.tsx) · [test](../../client/src/features/specs/components/specs-smash/__tests__/EpicChildrenSection.test.tsx)
@@ -1260,6 +1280,9 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [useQuickContractRefineLast.ts](../../client/src/features/specs/hooks/useQuickContractRefineLast.ts)
 - [useSpecDraftStream.ts](../../client/src/features/specs/hooks/useSpecDraftStream.ts)
 - [useSpecGenTracker.tsx](../../client/src/features/specs/hooks/useSpecGenTracker.tsx) · [test](../../client/src/features/specs/hooks/__tests__/useSpecGenTracker.test.tsx)
+- [useSpecNotifications.ts](../../client/src/features/specs/hooks/useSpecNotifications.ts) · [test](../../client/src/features/specs/hooks/__tests__/useSpecNotifications.test.ts)
+- [useSpecStanding.ts](../../client/src/features/specs/hooks/useSpecStanding.ts)
+- [useSpecSummaries.ts](../../client/src/features/specs/hooks/useSpecSummaries.ts)
 - [useTickets.ts](../../client/src/features/specs/hooks/useTickets.ts) · [test](../../client/src/features/specs/hooks/__tests__/useTickets.test.ts)
 
 ## client/src/features/specs/lib
@@ -1278,9 +1301,13 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [spec-gen-suppression.ts](../../client/src/features/specs/lib/spec-gen-suppression.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-gen-suppression.test.ts)
 - [spec-handoff-actions.ts](../../client/src/features/specs/lib/spec-handoff-actions.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-handoff-actions.test.ts)
 - [spec-intent.ts](../../client/src/features/specs/lib/spec-intent.ts)
+- [spec-record-api.ts](../../client/src/features/specs/lib/spec-record-api.ts)
+- [spec-record.ts](../../client/src/features/specs/lib/spec-record.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-record.test.ts)
 - [spec-search.ts](../../client/src/features/specs/lib/spec-search.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-search.test.ts)
 - [spec-sort.ts](../../client/src/features/specs/lib/spec-sort.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-sort.test.ts)
+- [spec-standing-store.ts](../../client/src/features/specs/lib/spec-standing-store.ts)
 - [spec-status-filter.ts](../../client/src/features/specs/lib/spec-status-filter.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-status-filter.test.ts)
+- [spec-summaries-store.ts](../../client/src/features/specs/lib/spec-summaries-store.ts)
 - [spec-timeline.ts](../../client/src/features/specs/lib/spec-timeline.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-timeline.test.ts)
 - [spec-triage.ts](../../client/src/features/specs/lib/spec-triage.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-triage.test.ts)
 - [spec-views.ts](../../client/src/features/specs/lib/spec-views.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-views.test.ts)
@@ -2497,6 +2524,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [pure-model.ts](../../server/modules/harness/runtime/pure-model.ts) · [test](../../server/modules/harness/runtime/pure-model.test.ts)
 - [rail-ports.ts](../../server/modules/harness/runtime/rail-ports.ts) · [test](../../server/modules/harness/runtime/rail-ports.test.ts)
 - [rail-supervisor.ts](../../server/modules/harness/runtime/rail-supervisor.ts) · [test](../../server/modules/harness/runtime/rail-supervisor.test.ts)
+- [rail-view.ts](../../server/modules/harness/runtime/rail-view.ts) · [test](../../server/modules/harness/runtime/rail-view.test.ts)
 - [review-service.ts](../../server/modules/harness/runtime/review-service.ts) · [test](../../server/modules/harness/runtime/review-service.test.ts)
 - [running-jobs.ts](../../server/modules/harness/runtime/running-jobs.ts)
 - [spec-workspace.ts](../../server/modules/harness/runtime/spec-workspace.ts) · [test](../../server/modules/harness/runtime/spec-workspace.test.ts)

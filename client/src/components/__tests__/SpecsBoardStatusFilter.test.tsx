@@ -27,6 +27,13 @@ vi.mock('@dnd-kit/utilities', () => ({
   CSS: { Transform: { toString: () => '' }, Translate: { toString: () => '' } },
 }))
 
+// A card stands where its Spec does (SpecStateBadge.test covers that mapping). These tests are about
+// the selector itself, so here every card stands where its own status says.
+vi.mock('../../features/specs/components/SpecStateBadge', async (original) => ({
+  ...(await original<typeof import('../../features/specs/components/SpecStateBadge')>()),
+  cardBoardStatus: (status: LocalTicket['status']) => status,
+}))
+
 vi.mock('../../features/specs/components/ProposeSpecModal', () => ({
   ProposeSpecModal: () => null,
 }))
@@ -195,7 +202,7 @@ describe('SpecsBoard premium status selector', () => {
     // Default Active view: the on_review spec renders alongside active specs,
     // visually distinct via the accent-warning On Review pill.
     expect(screen.getByText('Reviewing one')).toBeInTheDocument()
-    expect(screen.getByTestId('on-review-badge-2')).toBeInTheDocument()
+    expect(screen.getByTestId('spec-state-badge-2')).toBeInTheDocument()
     expect(screen.getByTestId('specs-status-count-active')).toHaveTextContent('2')
     expect(screen.getByTestId('specs-status-count-on_review')).toHaveTextContent('1')
     // Done view: it must NOT appear there.
@@ -395,7 +402,7 @@ describe('SpecStatusFilter collapse ladder', () => {
   it('compact tier keeps a menu-held selection visible on the More trigger', () => {
     render(<SpecStatusFilter value="cancelled" onChange={() => {}} counts={counts} forceTier="compact" />)
     const more = screen.getByTestId('specs-status-more')
-    expect(more).toHaveTextContent('Cancelled')
+    expect(more).toHaveTextContent('Discarded')
     expect(more).toHaveTextContent('4')
     expect(screen.queryByTestId('specs-status-chip-cancelled')).toBeNull()
   })

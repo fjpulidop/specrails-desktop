@@ -108,9 +108,10 @@ import { AgentBrowserCaptureHost } from './features/missions/components/AgentBro
 import { RailMetricsProvider } from './features/rails/context/RailMetricsContext'
 import { RailPrDecisionProvider } from './features/delivery/context/RailPrDecisionContext'
 import { MinimizedChatsProvider, } from './features/missions/context/MinimizedChatsContext'
-import { IntentMissionsBridge } from './features/intent/components/IntentMissionsBridge'
-import { FLOW_SPEC_EXTENSIONS } from './features/intent/components/StartInIntent'
-import { SpecExtensionsProvider } from './features/specs/context/SpecExtensionsContext'
+import { FLOW_MISSION_EXTENSIONS, IntentMissionsBridge } from './features/intent/components/IntentMissionsBridge'
+import { MissionExtensionsProvider, composeMissionExtensions } from './features/missions/context/MissionExtensionsContext'
+import { SPEC_MISSION_EXTENSIONS } from './features/specs/components/SpecMissionRuns'
+import { useSpecNotifications } from './features/specs/hooks/useSpecNotifications'
 import { AgentChatProvider, useAgentChat } from './features/missions/context/AgentChatContext'
 import { BackgroundProcessesProvider } from './features/background/context/BackgroundProcessesContext'
 import { TicketDetailModalProvider } from './features/specs/context/TicketDetailModalContext'
@@ -135,6 +136,9 @@ import { JOB_PARAM, MISSION_PARAM, OVERLAY_PARAM, PLACE_PUSH_STATE, PROJECT_PARA
 import { SPECRAILS_TOAST_CLASS_NAMES } from './lib/toast-class-names'
 import { onOpenShellTool, type ShellTool } from './lib/shell-tool-events'
 import { ProviderQuotaBridge } from './features/provider-quota/components/ProviderQuotaBridge'
+
+/** The Spec of a conversation first, then Intent's own runs: one stable value for the app's lifetime. */
+const MISSION_EXTENSIONS = composeMissionExtensions(SPEC_MISSION_EXTENSIONS, FLOW_MISSION_EXTENSIONS)
 
 const STATUSBAR_HEIGHT_PX = 36
 
@@ -551,6 +555,8 @@ function DesktopApp() {
     [projects]
   )
   useOsNotifications({ setActiveProjectId, projectsById })
+  // Specs: a rail that delivered or stopped, an amendment that waits for an answer.
+  useSpecNotifications({ projectsById })
   // Attention (lib/attention): mission replies the person is not watching, and the
   // "N things need you" toast when the window comes back after notifications.
   useMissionReplyNotifications({ pathname: location.pathname })
@@ -1154,8 +1160,8 @@ function AppRoutes() {
                       <MissionWindowsProvider secondary={secondary}>
                       {/* Intent mode plugs into missions through their extension seam. */}
                       <IntentMissionsBridge>
-                      {/* Intent also plugs into specs ("Start in Intent") through their seam. */}
-                      <SpecExtensionsProvider value={FLOW_SPEC_EXTENSIONS}>
+                      {/* The Spec a conversation defines and builds leads the mission's run strip. */}
+                      <MissionExtensionsProvider value={MISSION_EXTENSIONS}>
                       <AgentChatProvider>
                         <BackgroundProcessesProvider>
                         <TicketDetailModalProvider>
@@ -1171,7 +1177,7 @@ function AppRoutes() {
                         </TicketDetailModalProvider>
                         </BackgroundProcessesProvider>
                       </AgentChatProvider>
-                      </SpecExtensionsProvider>
+                      </MissionExtensionsProvider>
                       </IntentMissionsBridge>
                       </MissionWindowsProvider>
                       </AgentWorkspaceProvider>

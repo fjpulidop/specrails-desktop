@@ -15,6 +15,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/RailControls.tsx](components/RailControls.tsx)
 - [components/RailTargetPrSelector.tsx](components/RailTargetPrSelector.tsx)
 - [components/RailsBoard.tsx](components/RailsBoard.tsx)
+- [components/SpecRailsList.tsx](components/SpecRailsList.tsx)
 - [context/RailMetricsContext.tsx](context/RailMetricsContext.tsx)
 - [lib/rail-id.ts](lib/rail-id.ts)
 - [lib/rail-launch-draft.ts](lib/rail-launch-draft.ts)
@@ -25,6 +26,7 @@ load every UI component. Changes to this surface require updating the boundary m
 ## Feature dependencies
 
 - [agents](../agents/README.md)
+- [analytics](../analytics/README.md)
 - [browser](../browser/README.md)
 - [delivery](../delivery/README.md)
 - [jobs](../jobs/README.md)

@@ -186,7 +186,8 @@ export function SpecsBulkBar({ selected, handlers, rails, onClear }: SpecsBulkBa
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <DropdownMenu>
+      {/* Lanes of the old board: shown only where the caller still has some. */}
+      {rails.length > 0 && <DropdownMenu>
         <DropdownMenuTrigger className={barButton} data-testid="specs-bulk-rail">
           {t('bulk.addToRail')}
           <ChevronUp className="h-3 w-3 text-muted-foreground" aria-hidden />
@@ -207,7 +208,7 @@ export function SpecsBulkBar({ selected, handlers, rails, onClear }: SpecsBulkBa
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>
-      </DropdownMenu>
+      </DropdownMenu>}
 
       {/* Narrow board: Label and Priority fold into one menu. */}
       <DropdownMenu>
@@ -227,10 +228,10 @@ export function SpecsBulkBar({ selected, handlers, rails, onClear }: SpecsBulkBa
 
       <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-border" />
       {/* Launch is a plain action, not a status: it takes the foreground colour (green is the "done" lamp). */}
-      <button type="button" className={cn(barButton, 'text-foreground')} onClick={() => handlers.onLaunch(ids)} data-testid="specs-bulk-launch">
+      {rails.length > 0 && <button type="button" className={cn(barButton, 'text-foreground')} onClick={() => handlers.onLaunch(ids)} data-testid="specs-bulk-launch">
         <Rocket className="h-3.5 w-3.5" aria-hidden />
         {t('bulk.launchAll')}
-      </button>
+      </button>}
       <button type="button" className={cn(barButton, 'text-destructive hover:text-destructive')} onClick={() => { void handlers.onDelete(ids) }} data-testid="specs-bulk-delete">
         <Trash2 className="h-3.5 w-3.5" aria-hidden />
         {t('bulk.delete')}

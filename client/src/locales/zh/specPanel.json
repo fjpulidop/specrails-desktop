@@ -1,0 +1,404 @@
+{
+  "loading": "正在加载 Spec",
+  "untitled": "未命名",
+  "state": {
+    "intent": "Intent",
+    "saved": "已保存",
+    "building": "构建中",
+    "stopped": "已停止",
+    "delivered": "已交付",
+    "closed": "已关闭",
+    "discarded": "已丢弃"
+  },
+  "standing": {
+    "queued": "等待开始",
+    "working": "独自工作中",
+    "delivering": "交付中",
+    "paused-quota": "已暂停：用量上限",
+    "paused-network": "已暂停：无连接",
+    "watching-ci": "正在监控检查",
+    "delivered": "已交付",
+    "stopped": "已停止"
+  },
+  "mode": {
+    "live": "与你一起",
+    "alone": "在 Rail 上",
+    "goLive": "与智能体实时协作",
+    "goAlone": "让它独自继续…",
+    "explain": {
+      "live": "智能体在修订标准、修复 Spec 之外的问题或交付之前，都会先问你。",
+      "alone": "智能体自行决定、记录每项决定并独自交付。在对话中输入即可介入。"
+    }
+  },
+  "fields": {
+    "title": "标题",
+    "problem": "问题",
+    "outcome": "结果",
+    "criteria": "标准",
+    "constraints": "约束",
+    "outOfScope": "不在范围内",
+    "questions": "待解决的问题"
+  },
+  "strip": {
+    "label": "Spec",
+    "labelIntent": "Intent",
+    "branchLabel": "Spec 分支",
+    "intentEmpty": "正在定义 Intent",
+    "intent_one": "含 {{count}} 条标准的 Intent",
+    "intent_other": "含 {{count}} 条标准的 Intent",
+    "intentPending_one": "保存前还差 {{count}} 项",
+    "intentPending_other": "保存前还差 {{count}} 项",
+    "intentReady": "可以保存",
+    "building": "正在与你一起构建",
+    "task": {
+      "amendment": "智能体请求修订一条标准",
+      "deliver": "可以交付：等待你同意",
+      "findings": "评审次数已用完，仍有阻塞性发现",
+      "stopped": "Spec 已停止"
+    }
+  },
+  "intent": {
+    "heading": "Intent",
+    "criteriaHint": "每一条都应是任何人看了都能回答“是”或“否”的事。",
+    "criterionLabel": "标准 {{id}}",
+    "kindLabel": "谁能判定 {{id}} 已满足",
+    "accept": "接受",
+    "accepted": "已接受",
+    "acceptAll_one": "接受待处理的 {{count}} 条",
+    "acceptAll_other": "接受待处理的 {{count}} 条",
+    "wordedByAgent": "由智能体撰写",
+    "addCriterion": "添加一条标准",
+    "removeCriterion": "移除 {{id}}",
+    "onePerLine": "每行一项",
+    "questionsHint": "逐一回答，或交给智能体。",
+    "answerLabel": "回答：{{question}}",
+    "delegate": "交给智能体",
+    "delegated": "已交给智能体：它会做出决定并记录原因。",
+    "readerHeading": "新读者标出的内容",
+    "gapsHeading": "保存前还需处理",
+    "readyUnread": "什么都不缺。保存时会先交给一位没看过这段对话的新读者阅读。",
+    "readyRead": "什么都不缺，并且已有新读者读过。",
+    "check": "让新读者检查",
+    "checking": "阅读中…",
+    "save": "保存为 Spec",
+    "saving": "保存中…",
+    "placeholder": {
+      "title": "用一行为它命名",
+      "problem": "为什么值得做",
+      "outcome": "完成后什么会成立",
+      "criterion": "完成后可以观察到的事",
+      "answer": "你的回答",
+      "constraints": "必须遵守的：技术、兼容性、风格",
+      "outOfScope": "不能碰的东西"
+    },
+    "mark": {
+      "label": "读者的标记",
+      "suggestion": "建议：",
+      "useSuggestion": "采用建议",
+      "addAsCriterion": "添加为标准",
+      "dismiss": "这样就好"
+    },
+    "gap": {
+      "title": "没有标题。",
+      "problem": "没有说明它解决什么问题。",
+      "outcome": "没有说明完成后什么会成立。",
+      "criteria": "至少需要一条标准。",
+      "acceptance_one": "{{ids}} 由智能体撰写，等待你接受。",
+      "acceptance_other": "{{ids}} 由智能体撰写，等待你接受。",
+      "questions_one": "{{count}} 个待解决的问题既未回答，也未交给智能体。",
+      "questions_other": "{{count}} 个待解决的问题既未回答，也未交给智能体。",
+      "marks_one": "{{count}} 条读者的标记既未解决，也未忽略。",
+      "marks_other": "{{count}} 条读者的标记既未解决，也未忽略。"
+    }
+  },
+  "criteria": {
+    "progress": "{{proven}}/{{total}} 已有证明",
+    "kind": {
+      "checkable": "可检查",
+      "judgement": "由你判断"
+    },
+    "standing": {
+      "unproven": "尚无证明",
+      "proven": "已有证明",
+      "verified": "已在当前内容上验证",
+      "judgement": "由你判断",
+      "retired": "已由 {{amendment}} 撤回"
+    }
+  },
+  "amend": {
+    "add": "添加一条标准",
+    "change": "修改 {{id}}",
+    "retire": "撤回 {{id}}",
+    "text": "标准内容",
+    "textPlaceholder": "完成后可以观察到的事",
+    "kind": "谁能判定它已满足",
+    "reason": "原因",
+    "reasonPlaceholder": "为什么要改",
+    "rejected": "已拒绝",
+    "title": {
+      "added": "新标准",
+      "changed": "修改 {{id}}",
+      "retired": "撤回 {{id}}"
+    },
+    "submit": {
+      "added": "添加",
+      "changed": "修改",
+      "retired": "撤回"
+    },
+    "did": {
+      "added": "已添加 {{id}}：{{after}}",
+      "changed": "已修改 {{id}}：“{{before}}” → “{{after}}”",
+      "retired": "已撤回 {{id}}：“{{before}}”"
+    }
+  },
+  "gaps": {
+    "heading": "交付前还差",
+    "none": "没有：每条标准都已有证明、已验证并已评审。",
+    "proof_one": "{{refs}} 尚无证明。",
+    "proof_other": "{{refs}} 尚无证明。",
+    "amendment_one": "{{refs}} 等待你的答复。",
+    "amendment_other": "{{refs}} 等待你的答复。",
+    "findings_one": "{{refs}} 是阻塞性的评审发现。",
+    "findings_other": "{{refs}} 是阻塞性的评审发现。",
+    "reviewNone": "尚未评审。",
+    "reviewStale": "上次评审之后内容有变化。",
+    "verificationNone": "当前内容尚未验证。",
+    "verificationFailed": "这份内容的上次验证未通过。"
+  },
+  "verification": {
+    "heading": "上次验证",
+    "never": "尚未验证任何内容。",
+    "passed": "已通过，且反映的是当前内容。",
+    "failed": "未通过。",
+    "stale": "此后内容有变化：它已不能反映当前内容。",
+    "counts": "{{passed}}/{{total}} 通过",
+    "output": "输出",
+    "class": {
+      "new_one": "{{count}} 个本次更改导致的失败",
+      "new_other": "{{count}} 个本次更改导致的失败",
+      "preexisting_one": "{{count}} 个此前就已失败",
+      "preexisting_other": "{{count}} 个此前就已失败",
+      "flaky_one": "{{count}} 个第二次尝试时通过",
+      "flaky_other": "{{count}} 个第二次尝试时通过",
+      "environment_one": "{{count}} 个无法在本机启动",
+      "environment_other": "{{count}} 个无法在本机启动"
+    }
+  },
+  "review": {
+    "heading": "评审",
+    "rounds_one": "{{count}} 次评审",
+    "rounds_other": "{{count}} 次评审",
+    "approved": "已批准。",
+    "notApproved": "未批准。",
+    "blocking": "阻塞",
+    "note": "备注",
+    "closed_one": "{{count}} 项发现已解决",
+    "closed_other": "{{count}} 项发现已解决"
+  },
+  "decisions": {
+    "heading": "决定与修订",
+    "outsideSpec": "Spec 之外的修复",
+    "by": {
+      "agent": "智能体",
+      "person": "你"
+    }
+  },
+  "rules": {
+    "heading": "规则与上限",
+    "noLimit": "无上限",
+    "changedForSpec": "已为此 Spec 修改",
+    "name": {
+      "budget": "上限",
+      "machine": "本机",
+      "keepTheBar": "守住底线",
+      "personOnly": "只有人才有的东西",
+      "noProgress": "没有进展",
+      "specrailsFailure": "Specrails 故障",
+      "person": "你自己的决定"
+    },
+    "hint": {
+      "budget": "智能体在这个 Spec 上最多可以工作多久、花费多少。等待用量上限或网络的时间不计入。",
+      "machine": "严格：不用 sudo，不改系统配置，不盲目下载，不碰凭据。只为当前用户安装工具。",
+      "keepTheBar": "绝不靠删除或停用测试、降低阈值来过关。测试本身有错就改正，并说明。",
+      "personOnly": "密钥、账号、付款、他人的权限。它会停下来说明需要什么，除非你已在这里交给它。",
+      "noProgress": "同一个失败反复出现：先提醒它换个思路，然后停止。",
+      "specrailsFailure": "Specrails 自身出故障时会重试，然后停止。绝不绕过。"
+    },
+    "unit": {
+      "minutes": "分钟"
+    },
+    "field": {
+      "allow": "仅对此 Spec 允许",
+      "allowPlaceholder": "每行一项：此 Spec 需要的一项安装或访问权限",
+      "provided": "提前交给它的",
+      "providedPlaceholder": "每行一项：它需要的东西在哪里",
+      "warnAt": "重复几次后提醒",
+      "stopAt": "重复几次后停止",
+      "retries": "重试次数"
+    },
+    "usage": {
+      "time": "时间",
+      "spend": "花费",
+      "of": "{{used}} / {{limit}}",
+      "unknown": "未报告"
+    },
+    "summary": {
+      "budgetBoth": "上限：工作 {{time}}，花费 {{spend}}。",
+      "budgetTime": "上限：工作 {{time}}。花费无上限。",
+      "budgetSpend": "上限：{{spend}}。时间无上限。",
+      "budgetNone": "时间和花费均无上限。",
+      "machineStrict": "本机：严格。",
+      "machineRelaxed": "本机：宽松。",
+      "machineAllow": "本机：严格，但允许 {{allowed}}。",
+      "keepTheBarOn": "守住底线：绝不为了过关而删除或放宽测试。",
+      "keepTheBarOff": "守住底线：已关闭，可以删除测试。",
+      "personOnlyStop": "只有人才有的东西：停下来并说明。",
+      "personOnlyProvided": "只有人才有的东西：已交给它（{{provided}}）。",
+      "noProgress": "没有进展：重复 {{warnAt}} 次时提醒，{{stopAt}} 次时停止。",
+      "noProgressOff": "没有进展：已关闭。",
+      "specrailsFailure_one": "Specrails 故障：重试 {{count}} 次，然后停止。",
+      "specrailsFailure_other": "Specrails 故障：重试 {{count}} 次，然后停止。"
+    }
+  },
+  "stop": {
+    "by": "停止原因：{{rule}}",
+    "why": {
+      "budget": "为此 Spec 设定的时间或花费已用完。它的工作保持原样。",
+      "noProgress": "同一个失败反复出现，毫无进展。",
+      "specrailsFailure": "Specrails 自身持续出故障。智能体不会绕过它。"
+    }
+  },
+  "log": {
+    "heading": "监督者做了什么",
+    "earlier_one": "更早的 {{count}} 行",
+    "earlier_other": "更早的 {{count}} 行",
+    "started": "它让智能体开始了第一轮。",
+    "continued": "一轮结束但未交付：它让智能体继续。",
+    "warned-budget": "上限已用掉大半：它让智能体尽快交付。",
+    "warned-no-progress": "同一个失败反复出现：它让智能体换个思路。",
+    "woken-ci": "拉取请求的检查未通过：它唤醒智能体来修复。",
+    "woken-conflict": "拉取请求已无法干净合并：它唤醒智能体来解决。",
+    "stopped": "它停止了工作。",
+    "finished": "已交付且检查通过：这条 Rail 结束了。",
+    "ended-budget": "交付后上限用完：这条 Rail 结束，交付保留。",
+    "ended-failure": "交付后 Specrails 自身持续出故障：这条 Rail 结束，交付保留。",
+    "waiting-quota": "正在等待提供商的用量上限重置。",
+    "waiting-network": "正在等待连接恢复。",
+    "waiting-ci": "正在等待拉取请求的检查。",
+    "waiting-queue": "正在等待名额：其他 Rail 正在工作。"
+  },
+  "tasks": {
+    "heading": "等待你处理",
+    "amendment": {
+      "accept": "接受",
+      "reject": "拒绝",
+      "asks": {
+        "added": "智能体请求添加一条标准",
+        "changed": "智能体请求修改 {{id}}",
+        "retired": "智能体请求撤回 {{id}}"
+      }
+    },
+    "deliver": {
+      "ready": "全部通过。要交付吗？",
+      "detail": "每条标准都已有证明，检查通过，评审也已批准。交付会提交这份工作，并开启一个草稿拉取请求。",
+      "action": "交付"
+    },
+    "findings": {
+      "title_one": "评审次数已用完，{{ids}} 仍在阻塞。",
+      "title_other": "评审次数已用完，{{ids}} 仍在阻塞。",
+      "detail": "已没有评审可以解决它们。你可以带着这些发现交付，或继续与智能体一起工作。",
+      "action": "带着这些发现交付",
+      "confirmTitle": "带着仍在阻塞的发现交付？",
+      "confirmBody": "拉取请求会在顶部说明这一点，并列出每项发现。"
+    },
+    "stopped": {
+      "resume": "实时接手",
+      "relaunch": "放宽后重新启动…",
+      "discard": "丢弃"
+    }
+  },
+  "deliver": {
+    "delivering": "交付中… {{elapsed}}",
+    "done": "已交付。",
+    "notDelivered": "未交付"
+  },
+  "delivery": {
+    "pullRequest": "拉取请求",
+    "pullRequestN": "拉取请求 {{number}}",
+    "local": "此仓库没有远程仓库：工作已提交到分支 {{branch}}。",
+    "withOpenFindings": "交付时仍有阻塞性的评审发现。",
+    "unreviewedChanges": "上次评审之后又做了一些更改。"
+  },
+  "build": {
+    "prompt": "已保存。与智能体一起构建，或让智能体独自构建。",
+    "live": "实时构建",
+    "alone": "在 Rail 上启动…"
+  },
+  "launch": {
+    "moreRules": "更多规则",
+    "forProject": "此项目之后的 Spec 也使用这些规则",
+    "title": {
+      "launch": "在 Rail 上启动",
+      "relaunch": "放宽后重新启动",
+      "rules": "此 Spec 的规则"
+    },
+    "description": {
+      "launch": "智能体在无人在场的情况下构建它，直到交付，或被其中一条规则停止。只有你能更改这些规则。",
+      "relaunch": "从停止的地方继续：工作、决定和发现都保持不变。把它缺的东西补给它。",
+      "rules": "Spec 被独自构建期间，这些规则一直有效。只有你能更改。"
+    },
+    "confirm": {
+      "launch": "启动",
+      "relaunch": "重新启动",
+      "rules": "保存规则"
+    }
+  },
+  "actions": {
+    "more": "更多操作",
+    "openConversation": "打开它的对话",
+    "rules": "更改它的规则",
+    "rulesHint": "此 Spec 在 Rail 上的上限和其他规则。",
+    "close": "关闭它",
+    "closeHint": "它的工作已集成：之后不会再有任何变化。",
+    "takeBack": "撤回交付",
+    "takeBackHint": "关闭它的拉取请求。工作保留，Spec 停止并等待。",
+    "restore": "恢复"
+  },
+  "takeBack": {
+    "confirmTitle": "撤回交付？",
+    "confirmBody": "它的拉取请求会被关闭。工作保持原样，Spec 停止并等待你重新接手。",
+    "reason": "原因",
+    "reasonPlaceholder": "为什么撤回"
+  },
+  "discard": {
+    "action": "丢弃",
+    "hint": "这个 Spec 会被搁置。它的工作保持原样，并且可以恢复。",
+    "confirmTitle": "丢弃这个 Spec？",
+    "confirmBody": "它会从正在进行的工作列表中移除。它的工作保持原样，你可以恢复它。"
+  },
+  "rails": {
+    "title": "Rails",
+    "subtitle": "由智能体独自构建的 Spec。",
+    "notStarted": "尚未开始",
+    "summary_one": "{{count}} 条 Rail · {{working}} 条在工作，共 {{capacity}} 个名额",
+    "summary_other": "{{count}} 条 Rail · {{working}} 条在工作，共 {{capacity}} 个名额",
+    "empty": {
+      "title": "还没有 Rail",
+      "description": "已保存的 Spec 在 Rail 上启动后会显示在这里，智能体独自构建期间可以看到它已工作的时间和花费。"
+    }
+  },
+  "board": {
+    "stoppedBy": "已停止：{{rule}}",
+    "onRail": "在 Rail 上",
+    "originalText": "卡片的原始文本"
+  },
+  "notify": {
+    "delivered": "已交付",
+    "stopped": "停止原因：{{rule}}"
+  },
+  "errors": {
+    "refused": "无法完成此操作",
+    "specrailsFailed": "Specrails 自身出了故障。与你的操作无关。",
+    "unreachable": "无法读取 Spec"
+  }
+}

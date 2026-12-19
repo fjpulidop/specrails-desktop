@@ -275,6 +275,9 @@
     "jobs": "Jobs",
     "closeJobs": "Fermer les jobs",
     "resizeJobs": "Redimensionner le panneau des jobs",
+    "rails": "Rails",
+    "closeRails": "Fermer les rails",
+    "resizeRails": "Redimensionner le panneau des rails",
     "noJobs": "Aucun job pour l'instant — demandez à l'agent d'en lancer un",
     "analytics": "Analytique",
     "closeAnalytics": "Fermer l'analytique",
@@ -1478,6 +1481,7 @@
     "automaticTurn": "Tour automatique · Retour à l’Intent",
     "openingTurn": "Tour automatique · Entrée en Intent",
     "networkTurn": "Tour automatique · Reprise après la coupure",
+    "railTurn": "Tour automatique · Superviseur du rail",
     "titleFailure": "Pourquoi la remise s’est arrêtée"
   },
   "turnErrors": {

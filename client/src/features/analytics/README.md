@@ -12,7 +12,6 @@ load every UI component. Changes to this surface require updating the boundary m
 
 - [components/CostValue.tsx](components/CostValue.tsx)
 - [components/ExportDropdown.tsx](components/ExportDropdown.tsx)
-- [components/TicketSpendingLine.tsx](components/TicketSpendingLine.tsx)
 - [hooks/useActivity.ts](hooks/useActivity.ts)
 - [lib/format.ts](lib/format.ts)
 - [pages/ActivityFeedPage.tsx](pages/ActivityFeedPage.tsx)

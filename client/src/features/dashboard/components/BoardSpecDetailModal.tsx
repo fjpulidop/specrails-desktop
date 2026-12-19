@@ -3,12 +3,11 @@
  * and remounted per spec when navigating the SMASH family.
  */
 import { TicketDetailModal } from '../../specs/components/TicketDetailModal'
-import type { RailState } from '../../rails/components/RailsBoard'
 import type { LocalTicket } from '../../../types'
 import type { useTickets } from '../../specs/hooks/useTickets'
 
 export function BoardSpecDetailModal({
-  detailTicket, setDetailTicket, tickets, allTicketLabels, updateTicket, deleteTicket, rails, handleMoveTicketToRail, handleRemoveTicketFromRail,
+  detailTicket, setDetailTicket, tickets, allTicketLabels, updateTicket, deleteTicket,
 }: {
   detailTicket: LocalTicket
   setDetailTicket: (ticket: LocalTicket | null) => void
@@ -16,9 +15,6 @@ export function BoardSpecDetailModal({
   allTicketLabels: string[]
   updateTicket: ReturnType<typeof useTickets>['updateTicket']
   deleteTicket: ReturnType<typeof useTickets>['deleteTicket']
-  rails: RailState[]
-  handleMoveTicketToRail: (ticketId: number, railId: string, opts?: { quiet?: boolean }) => boolean
-  handleRemoveTicketFromRail: (ticketId: number) => void
 }) {
   // Keep the modal's ticket in sync with the latest version from the
   // tickets list (so WS updates — e.g. is_epic=true after SMASH —
@@ -40,9 +36,6 @@ export function BoardSpecDetailModal({
       }}
       onSave={updateTicket}
       onDelete={deleteTicket}
-      rails={rails}
-      onMoveToRail={handleMoveTicketToRail}
-      onRemoveFromRail={handleRemoveTicketFromRail}
     />
   )
 }

@@ -275,6 +275,9 @@
     "jobs": "Jobs",
     "closeJobs": "Jobs schließen",
     "resizeJobs": "Jobs-Bereich anpassen",
+    "rails": "Rails",
+    "closeRails": "Rails schließen",
+    "resizeRails": "Rails-Bereich anpassen",
     "noJobs": "Noch keine Jobs — bitte den Agenten, einen zu starten",
     "analytics": "Analytics",
     "closeAnalytics": "Analytics schließen",
@@ -1478,6 +1481,7 @@
     "automaticTurn": "Automatischer Zug · Zurück zum Intent",
     "openingTurn": "Automatischer Zug · Intent betreten",
     "networkTurn": "Automatischer Zug · Weiter nach dem Ausfall",
+    "railTurn": "Automatischer Zug · Aufsicht des Rails",
     "titleFailure": "Warum die Übergabe angehalten hat"
   },
   "turnErrors": {

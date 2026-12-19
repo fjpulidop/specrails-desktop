@@ -275,6 +275,9 @@
     "jobs": "Jobs",
     "closeJobs": "Chiudi jobs",
     "resizeJobs": "Ridimensiona pannello jobs",
+    "rails": "Rails",
+    "closeRails": "Chiudi rail",
+    "resizeRails": "Ridimensiona pannello rail",
     "noJobs": "Ancora nessun job — chiedi all'agente di lanciarne uno",
     "analytics": "Analytics",
     "closeAnalytics": "Chiudi analytics",
@@ -1478,6 +1481,7 @@
     "automaticTurn": "Turno automatico · Di nuovo in Intent",
     "openingTurn": "Turno automatico · Ingresso in Intent",
     "networkTurn": "Turno automatico · Riprende dopo l'interruzione",
+    "railTurn": "Turno automatico · Supervisore del rail",
     "titleFailure": "Perché l’affidamento si è fermato"
   },
   "turnErrors": {

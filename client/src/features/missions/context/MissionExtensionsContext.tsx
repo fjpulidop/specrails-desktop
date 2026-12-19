@@ -40,7 +40,7 @@
 // called as a hook). Without a provider every slot is inert and missions
 // behave exactly as before.
 
-import { createContext, useContext, type ComponentType, type ReactNode } from 'react'
+import { createContext, useContext, useMemo, type ComponentType, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import type { AgentMessageIntent } from '../lib/agent-api'
 import type { SpecIntent } from '../../specs/lib/spec-intent'
@@ -275,6 +275,53 @@ export interface MissionExtensions {
    * surfaces (the live board) draw it without depending on the extension.
    */
   runStateOf?: (state: string) => RunState | null
+}
+
+/**
+ * Two extensions as one, for a composition root that mounts both. Where both answer, `first`
+ * goes first: its runs lead the strip, and its mode, marks and single-owner slots win. Every
+ * hook slot calls both hooks on every render, in the same order. Call it once, at module
+ * level: the value given to the provider has to be stable for the app's lifetime.
+ */
+export function composeMissionExtensions(first: MissionExtensions, second: MissionExtensions): MissionExtensions {
+  const firstRuns = first.useLiveRuns, secondRuns = second.useLiveRuns
+  const firstAttention = first.useRunAttention, secondAttention = second.useRunAttention
+  const firstMarks = first.useConversationMarks, secondMarks = second.useConversationMarks
+  const firstMode = first.useConversationMode, secondMode = second.useConversationMode
+  return Object.freeze({
+    ...second, ...first,
+    fenceCards: Object.freeze({ ...second.fenceCards, ...first.fenceCards }),
+    ...(firstRuns && secondRuns ? {
+      useLiveRuns: function useComposedLiveRuns(props: MissionConversationSlotProps): readonly MissionLiveRun[] {
+        const a = firstRuns(props), b = secondRuns(props)
+        return useMemo(() => !b.length ? a : !a.length ? b : [...a, ...b], [a, b])
+      },
+    } : {}),
+    ...(firstAttention && secondAttention ? {
+      useRunAttention: function useComposedRunAttention(conversations: readonly MissionConversationRef[]): ReadonlyMap<string, ReadonlySet<string>> {
+        const a = firstAttention(conversations), b = secondAttention(conversations)
+        return useMemo(() => {
+          if (!b.size) return a
+          if (!a.size) return b
+          const merged = new Map<string, ReadonlySet<string>>(b)
+          for (const [id, keys] of a) merged.set(id, new Set([...(merged.get(id) ?? []), ...keys]))
+          return merged
+        }, [a, b])
+      },
+    } : {}),
+    ...(firstMarks && secondMarks ? {
+      useConversationMarks: function useComposedMarks(conversations: readonly MissionConversationRef[]): ReadonlyMap<string, MissionModeBadge> {
+        const a = firstMarks(conversations), b = secondMarks(conversations)
+        return useMemo(() => !b.size ? a : !a.size ? b : new Map([...b, ...a]), [a, b])
+      },
+    } : {}),
+    ...(firstMode && secondMode ? {
+      useConversationMode: function useComposedMode(conversationId: string | null, projectId: string | null): MissionConversationMode | null {
+        const a = firstMode(conversationId, projectId), b = secondMode(conversationId, projectId)
+        return a ?? b
+      },
+    } : {}),
+  })
 }
 
 const NONE: MissionExtensions = Object.freeze({})

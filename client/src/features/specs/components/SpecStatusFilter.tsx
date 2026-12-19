@@ -45,12 +45,13 @@ const MIN_COMPACT_WIDTH = 300
 const LABEL_KEYS: Record<SpecStatusFilterValue, string> = {
   active: 'statusFilter.active',
   all: 'statusFilter.all',
-  draft: 'common:status.draft',
-  todo: 'status.todo',
-  in_progress: 'status.inProgress',
-  on_review: 'status.onReview',
-  done: 'status.done',
-  cancelled: 'status.cancelled',
+  // A card stands where its Spec does: the filter speaks the Spec's states.
+  draft: 'specPanel:state.intent',
+  todo: 'specPanel:state.saved',
+  in_progress: 'specPanel:state.building',
+  on_review: 'specPanel:state.delivered',
+  done: 'specPanel:state.closed',
+  cancelled: 'specPanel:state.discarded',
 }
 
 const isStatus = (v: SpecStatusFilterValue): v is TicketStatus => v !== 'active' && v !== 'all'

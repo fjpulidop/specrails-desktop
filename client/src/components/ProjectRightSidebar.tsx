@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { LayoutDashboard, Briefcase, BarChart3, Code2, Settings } from 'lucide-react'
+import { LayoutDashboard, BarChart3, Code2, Settings } from 'lucide-react'
 import { openProjectSettings } from '../lib/app-settings-events'
 import { cn } from '../lib/utils'
 import { useSidebarPin } from '../context/SidebarPinContext'
@@ -31,7 +31,6 @@ export function ProjectRightSidebar() {
 
   const navItems = [
     { to: '/', end: true, icon: LayoutDashboard, label: t('rightSidebar.dashboard') },
-    { to: '/jobs', end: false, icon: Briefcase, label: t('rightSidebar.jobs') },
     { to: '/analytics', end: false, icon: BarChart3, label: t('rightSidebar.analytics') },
     ...(FEATURE_CODE_EXPLORER
       ? [{ to: '/code', end: false, icon: Code2, label: t('rightSidebar.code') }]

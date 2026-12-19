@@ -11,7 +11,6 @@ features. Keep imports focused on a subpath so importing a model does not eagerl
 load every UI component. Changes to this surface require updating the boundary manifest.
 
 - [components/IntentMissionsBridge.tsx](components/IntentMissionsBridge.tsx)
-- [components/StartInIntent.tsx](components/StartInIntent.tsx)
 
 ## Feature dependencies
 

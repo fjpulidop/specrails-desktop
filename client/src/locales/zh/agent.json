@@ -275,6 +275,9 @@
     "jobs": "作业",
     "closeJobs": "关闭作业",
     "resizeJobs": "调整作业面板大小",
+    "rails": "Rails",
+    "closeRails": "关闭 Rails",
+    "resizeRails": "调整 Rails 面板大小",
     "noJobs": "还没有作业——让智能体启动一个吧",
     "analytics": "分析",
     "closeAnalytics": "关闭分析",
@@ -1478,6 +1481,7 @@
     "automaticTurn": "自动轮次 · 回到 Intent",
     "openingTurn": "自动回合 · 已进入 Intent",
     "networkTurn": "自动轮次 · 断线后继续",
+    "railTurn": "自动轮次 · Rail 的监督者",
     "titleFailure": "移交停止的原因"
   },
   "turnErrors": {

@@ -1,4 +1,7 @@
 import type { AddSpecMode } from './ProposeSpecModal'
+import { useSpecSummaries } from '../hooks/useSpecSummaries'
+import { cardBoardStatus } from './SpecStateBadge'
+import { getActiveProjectId } from '../../../lib/api'
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -447,14 +450,15 @@ export function SpecsBoard({
   // status dimensions themselves (a chip must keep announcing what selecting
   // it would reveal). Recomputes on every ticket prop change, so WS
   // `ticket_updated` events keep the counts live.
+  const specSummaries = useSpecSummaries(getActiveProjectId())
   const statusCounts = useMemo(() => {
     const c: Record<TicketStatus, number> = {
       draft: 0, todo: 0, in_progress: 0, on_review: 0, done: 0, cancelled: 0,
     }
-    for (const t of filteredTickets) c[t.status] += 1
+    for (const t of filteredTickets) c[cardBoardStatus(t.status, specSummaries.get(t.id))] += 1
     for (const t of filteredDoneTickets) c[t.status] += 1
     return c
-  }, [filteredTickets, filteredDoneTickets])
+  }, [filteredTickets, filteredDoneTickets, specSummaries])
 
   const matchesJiraStatus = useCallback(
     (t: LocalTicket): boolean => activeJiraStatus === null || t.jira_status === activeJiraStatus,
@@ -464,8 +468,9 @@ export function SpecsBoard({
   // The active (non-done) bucket after BOTH status dimensions. Order comes
   // from the parent (drag order / sort) — filtering preserves it.
   const visibleActiveTickets = useMemo(
-    () => filteredTickets.filter((t) => statusMatchesFilter(t.status, statusFilter) && matchesJiraStatus(t)),
-    [filteredTickets, statusFilter, matchesJiraStatus],
+    // A card stands where its Spec does (one from before Specs had criteria reads as an Intent).
+    () => filteredTickets.filter((t) => statusMatchesFilter(cardBoardStatus(t.status, specSummaries.get(t.id)), statusFilter) && matchesJiraStatus(t)),
+    [filteredTickets, statusFilter, matchesJiraStatus, specSummaries],
   )
 
   // Done specs follow the SAME general sort as the active board (the Done

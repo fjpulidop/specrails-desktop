@@ -14,6 +14,7 @@ import { canRefineTicket } from '../lib/ticket-refine'
 import { genPendingSpecId } from '../lib/pending-spec-id'
 import type { LocalTicket } from '../../../types'
 import { PriorityBadge } from './PriorityBadge'
+import { SpecStateBadge } from './SpecStateBadge'
 import { SpecSelectCheckbox, SELECTED_CARD_CLASS, type CardSelection } from './SpecSelectCheckbox'
 import { gestureOfClick } from '../lib/board-selection'
 import type { RailState } from '../../rails/components/RailsBoard'
@@ -319,21 +320,8 @@ export function TicketPostitCard({
             {ticket.priority && !isDraft && !isOnReview && (
               <PriorityBadge priority={ticket.priority} />
             )}
-            {isDraft && (
-              <Badge variant="outline" className="h-5 px-1.5 text-caption border-accent-secondary/50 text-accent-secondary">
-                {t('common:status.draft')}
-              </Badge>
-            )}
-            {isOnReview && (
-              <Badge
-                variant="review"
-                className="h-5 px-1.5 text-caption"
-                title={t('status.onReviewHint')}
-                data-testid={`on-review-badge-postit-${ticket.id}`}
-              >
-                {t('common:status.onReview')}
-              <span className="sr-only"> ({t('status.onReviewHint')})</span></Badge>
-            )}
+            {/* Where its Spec stands (Intent, saved, being built, stopped and by which rule, delivered…). */}
+            <SpecStateBadge ticketId={ticket.id} status={ticket.status} className="h-5" />
           </div>
         </div>
 

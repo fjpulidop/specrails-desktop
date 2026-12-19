@@ -104,36 +104,7 @@ describe('TicketPostitCard', () => {
     expect(screen.queryByTestId('postit-short-summary')).not.toBeInTheDocument()
   })
 
-  it('renders a Draft pill when status is draft and hides priority', () => {
-    render(
-      wrap(
-        <TicketPostitCard
-          ticket={makeTicket({ status: 'draft', priority: null })}
-          rails={makeRails()}
-          onClick={() => {}}
-          onMoveToRail={() => {}}
-        />,
-      ),
-    )
-    expect(screen.getByText(/draft/i)).toBeInTheDocument()
-  })
-
   describe('on_review variant', () => {
-    it('renders an On review badge and hides the priority badge', () => {
-      render(
-        wrap(
-          <TicketPostitCard
-            ticket={makeTicket({ status: 'on_review' })}
-            rails={makeRails()}
-            onClick={() => {}}
-            onMoveToRail={() => {}}
-          />,
-        ),
-      )
-      expect(screen.getByTestId('on-review-badge-postit-42')).toBeInTheDocument()
-      expect(screen.getByText('On review')).toBeInTheDocument()
-      expect(screen.queryByText(/high/i)).not.toBeInTheDocument()
-    })
 
     it('hides the Move-to-Rail button (not launchable while the PR decision is pending)', () => {
       render(
@@ -168,21 +139,6 @@ describe('TicketPostitCard', () => {
       expect(onMove).toHaveBeenCalledWith(42, 'rail-1')
     })
 
-    it('uses semantic accent-review tokens (no brand-named colours)', () => {
-      render(
-        wrap(
-          <TicketPostitCard
-            ticket={makeTicket({ status: 'on_review' })}
-            rails={makeRails()}
-            onClick={() => {}}
-            onMoveToRail={() => {}}
-          />,
-        ),
-      )
-      const badge = screen.getByTestId('on-review-badge-postit-42')
-      expect(badge.className).toContain('text-accent-review')
-      expect(badge.className).not.toMatch(/dracula-/)
-    })
   })
 
   it('opens the Move-to-Rail popover and calls onMoveToRail when a rail is picked', () => {

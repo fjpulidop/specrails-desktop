@@ -275,6 +275,9 @@
     "jobs": "Jobs",
     "closeJobs": "Fechar jobs",
     "resizeJobs": "Redimensionar painel de jobs",
+    "rails": "Rails",
+    "closeRails": "Fechar rails",
+    "resizeRails": "Redimensionar painel de rails",
     "noJobs": "Ainda não há jobs — peça ao agente para lançar um",
     "analytics": "Analítica",
     "closeAnalytics": "Fechar analítica",
@@ -1478,6 +1481,7 @@
     "automaticTurn": "Turno automático · De volta ao Intent",
     "openingTurn": "Turno automático · Entrou em Intent",
     "networkTurn": "Turno automático · Retoma após a queda",
+    "railTurn": "Turno automático · Supervisor do rail",
     "titleFailure": "Porque é que a passagem a um rail parou"
   },
   "turnErrors": {

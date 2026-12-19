@@ -1,0 +1,96 @@
+// The Spec of a card over HTTP: reading it, what the person changes in it, and
+// building it. Three answers, as the server gives them: done; refused, with the
+// reason (`SpecRefusal`); or a failure of Specrails itself.
+
+import { getApiBase } from '../../../lib/api'
+import { ApiResponseError, requestJson } from '../../../lib/api-response'
+import type { CriterionKind, RailRow, SpecMode, SpecQuestion, SpecRecord, SpecRuleName, SpecRules, SpecStanding, SpecState, SpecSummary } from './spec-record'
+
+/** The server refused a change (409/404), or Specrails itself failed (502). */
+export class SpecRefusal extends Error {
+  constructor(readonly code: string, readonly detail: string, readonly details: string[], readonly status: number) { super(detail || code); this.name = 'SpecRefusal' }
+  /** A failure of Specrails itself, never something the person did wrong. */
+  get specrailsFailed(): boolean { return this.code === 'specrails_failure' || this.status >= 500 }
+}
+
+async function call<T>(projectId: string, path: string, method: 'GET' | 'POST' | 'PUT' = 'GET', body?: unknown): Promise<T> {
+  try {
+    return await requestJson<T>(`${getApiBase(projectId)}${path}`, method === 'GET' ? { cache: 'no-store' } : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) })
+  } catch (error) {
+    if (error instanceof ApiResponseError && error.fromHttpStatus) {
+      const data = (error.body ?? {}) as { error?: unknown; detail?: unknown; details?: unknown }
+      throw new SpecRefusal(typeof data.error === 'string' ? data.error : 'httpError', typeof data.detail === 'string' ? data.detail : '', Array.isArray(data.details) ? data.details.map(String) : [], error.status)
+    }
+    throw error
+  }
+}
+
+export interface SpecView { record: SpecRecord; persisted: boolean; summary: SpecSummary; rules: SpecRules; project: SpecRules; changed: string[] }
+export interface IntentPatch {
+  title?: string
+  problem?: string
+  outcome?: string
+  /** The whole list as it should stand: an entry with an id keeps that criterion. */
+  criteria?: Array<{ id?: string; text: string; kind?: CriterionKind }>
+  constraints?: string[]
+  outOfScope?: string[]
+  openQuestions?: SpecQuestion[]
+}
+export type DeliverAnswer =
+  | { running: true; elapsedMs: number; lastLine?: string }
+  | { delivered: true; pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }>; withOpenFindings?: boolean }
+  | { delivered: false; step: string; reason: string; refs?: string[]; forPerson?: boolean }
+export type WorkAnswer<T> = { running: true; elapsedMs: number } | ({ running?: false } & T)
+
+const ticket = (id: number): string => `/tickets/${id}`
+
+export const specApi = {
+  /** The Spec a conversation is defining, has saved or is building; null when it has none. */
+  async ofConversation(projectId: string, conversationId: string): Promise<{ id: number; state: SpecState; summary: SpecSummary } | null> {
+    try { return await call(projectId, `/conversations/${encodeURIComponent(conversationId)}/spec`) } catch (error) {
+      if (error instanceof SpecRefusal && error.status === 404) return null
+      throw error
+    }
+  },
+  standing: (projectId: string, id: number) => call<SpecStanding>(projectId, `${ticket(id)}/build/state`),
+  summaries: async (projectId: string) => (await call<{ records: SpecSummary[] }>(projectId, '/spec-records')).records,
+  rails: (projectId: string) => call<{ rails: RailRow[]; capacity: number }>(projectId, '/spec-rails'),
+  projectRules: (projectId: string) => call<{ rules: SpecRules; changed: string[]; defaults: SpecRules }>(projectId, '/spec-rules'),
+  setProjectRule: (projectId: string, rule: SpecRuleName, value?: unknown) => call<{ rules: SpecRules; changed: string[]; defaults: SpecRules }>(projectId, `/spec-rules/${rule}`, 'PUT', value === undefined ? {} : { value }),
+
+  // While it is an Intent.
+  editIntent: (projectId: string, id: number, patch: IntentPatch) => call<SpecView>(projectId, `${ticket(id)}/record/intent`, 'PUT', patch),
+  accept: (projectId: string, id: number, ids?: string[]) => call<SpecView>(projectId, `${ticket(id)}/record/accept`, 'POST', ids ? { ids } : {}),
+  dismissMark: (projectId: string, id: number, markId: string) => call<SpecView>(projectId, `${ticket(id)}/record/marks/${encodeURIComponent(markId)}/dismiss`, 'POST'),
+  check: (projectId: string, id: number) => call<SpecView>(projectId, `${ticket(id)}/record/check`, 'POST'),
+  save: (projectId: string, id: number) => call<SpecView & { saved: true }>(projectId, `${ticket(id)}/record/save`, 'POST'),
+
+  // Once it is a Spec.
+  amend: (projectId: string, id: number, input: { change: 'added' | 'changed' | 'retired'; criterionId?: string; text?: string; kind?: CriterionKind; reason: string }) => call<SpecView>(projectId, `${ticket(id)}/record/amendments`, 'POST', input),
+  answerAmendment: (projectId: string, id: number, amendmentId: string, accept: boolean) => call<SpecView>(projectId, `${ticket(id)}/record/amendments/${encodeURIComponent(amendmentId)}/decide`, 'POST', { accept }),
+  setRule: (projectId: string, id: number, rule: SpecRuleName, value?: unknown) => call<SpecView>(projectId, `${ticket(id)}/record/rules/${rule}`, 'PUT', value === undefined ? {} : { value }),
+  discard: (projectId: string, id: number) => call<SpecView>(projectId, `${ticket(id)}/record/discard`, 'POST'),
+  restore: (projectId: string, id: number) => call<SpecView>(projectId, `${ticket(id)}/record/restore`, 'POST'),
+  close: (projectId: string, id: number) => call<SpecView>(projectId, `${ticket(id)}/record/close`, 'POST'),
+
+  // Building and delivering.
+  start: (projectId: string, id: number, mode: SpecMode, conversationId?: string) => call<{ record: SpecRecord; summary: SpecSummary; created: boolean }>(projectId, `${ticket(id)}/build/start`, 'POST', { mode, ...(conversationId ? { conversationId } : {}) }),
+  /** The person's own word: it goes out. `acceptOpenFindings`: with review findings that still block. */
+  deliver: (projectId: string, id: number, options: { acceptOpenFindings?: boolean; waitMs?: number } = {}) => call<DeliverAnswer>(projectId, `${ticket(id)}/build/deliver`, 'POST', { byPerson: true, ...options }),
+  verify: (projectId: string, id: number, waitMs?: number) => call<WorkAnswer<{ verification: unknown }>>(projectId, `${ticket(id)}/build/verify`, 'POST', waitMs === undefined ? {} : { waitMs }),
+  review: (projectId: string, id: number, waitMs?: number) => call<WorkAnswer<{ round: unknown }>>(projectId, `${ticket(id)}/build/review`, 'POST', waitMs === undefined ? {} : { waitMs }),
+  takeBack: (projectId: string, id: number, reason: string) => call<{ record: SpecRecord; summary: SpecSummary }>(projectId, `${ticket(id)}/build/take-back`, 'POST', { reason }),
+}
+
+/**
+ * Work that can take minutes (a delivery, a verification, a review) behind calls that answer
+ * soon: asks again while the server says it is still running. `onProgress` gets the elapsed time.
+ */
+export async function untilDone<T extends object>(ask: () => Promise<T>, onProgress?: (elapsedMs: number) => void, signal?: AbortSignal): Promise<Exclude<T, { running: true }>> {
+  for (;;) {
+    const answer = await ask()
+    if (!('running' in answer) || answer.running !== true) return answer as Exclude<T, { running: true }>
+    onProgress?.((answer as { elapsedMs?: number }).elapsedMs ?? 0)
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+  }
+}

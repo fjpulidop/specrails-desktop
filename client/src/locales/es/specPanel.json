@@ -1,0 +1,404 @@
+{
+  "loading": "Cargando la Spec",
+  "untitled": "Sin título",
+  "state": {
+    "intent": "Intent",
+    "saved": "Guardada",
+    "building": "En construcción",
+    "stopped": "Parada",
+    "delivered": "Entregada",
+    "closed": "Cerrada",
+    "discarded": "Descartada"
+  },
+  "standing": {
+    "queued": "Esperando para empezar",
+    "working": "Trabajando sola",
+    "delivering": "Entregando",
+    "paused-quota": "En pausa: límite de uso",
+    "paused-network": "En pausa: sin conexión",
+    "watching-ci": "Vigilando las comprobaciones",
+    "delivered": "Entregada",
+    "stopped": "Parada"
+  },
+  "mode": {
+    "live": "Contigo",
+    "alone": "En un rail",
+    "goLive": "Trabajar con él en vivo",
+    "goAlone": "Que siga solo…",
+    "explain": {
+      "live": "El agente te pregunta antes de enmendar un criterio, de arreglar algo ajeno a la Spec y de entregar.",
+      "alone": "El agente decide, anota cada decisión y entrega él solo. Escribe en la conversación para intervenir."
+    }
+  },
+  "fields": {
+    "title": "Título",
+    "problem": "Problema",
+    "outcome": "Resultado",
+    "criteria": "Criterios",
+    "constraints": "Restricciones",
+    "outOfScope": "Fuera de alcance",
+    "questions": "Preguntas abiertas"
+  },
+  "strip": {
+    "label": "Spec",
+    "labelIntent": "Intent",
+    "branchLabel": "Rama de la Spec",
+    "intentEmpty": "Definiendo el Intent",
+    "intent_one": "Intent con {{count}} criterio",
+    "intent_other": "Intent con {{count}} criterios",
+    "intentPending_one": "Falta {{count}} cosa para guardarlo",
+    "intentPending_other": "Faltan {{count}} cosas para guardarlo",
+    "intentReady": "Listo para guardar",
+    "building": "Construyéndola contigo",
+    "task": {
+      "amendment": "El agente pide enmendar un criterio",
+      "deliver": "Lista para entregar: espera tu visto bueno",
+      "findings": "Las reviews se agotaron con hallazgos que bloquean",
+      "stopped": "La Spec se ha parado"
+    }
+  },
+  "intent": {
+    "heading": "Intent",
+    "criteriaHint": "Cada uno, algo que cualquiera pueda mirar y contestar sí o no.",
+    "criterionLabel": "Criterio {{id}}",
+    "kindLabel": "Quién puede decir que {{id}} se cumple",
+    "accept": "Aceptar",
+    "accepted": "Aceptado",
+    "acceptAll_one": "Aceptar el {{count}} pendiente",
+    "acceptAll_other": "Aceptar los {{count}} pendientes",
+    "wordedByAgent": "Redactado por el agente",
+    "addCriterion": "Añadir un criterio",
+    "removeCriterion": "Quitar {{id}}",
+    "onePerLine": "Uno por línea",
+    "questionsHint": "Responde cada una, o déjasela al agente.",
+    "answerLabel": "Respuesta a: {{question}}",
+    "delegate": "Decide tú",
+    "delegated": "Se deja al agente: decidirá y anotará por qué.",
+    "readerHeading": "Lo que marcó un lector nuevo",
+    "gapsHeading": "Antes de poder guardarlo",
+    "readyUnread": "No falta nada. Al guardarlo, primero lo lee un lector nuevo, que no ha visto esta conversación.",
+    "readyRead": "No falta nada y un lector nuevo ya lo ha leído.",
+    "check": "Comprobar con un lector nuevo",
+    "checking": "Leyendo…",
+    "save": "Guardar como Spec",
+    "saving": "Guardando…",
+    "placeholder": {
+      "title": "Una línea que lo nombre",
+      "problem": "Por qué merece la pena hacerlo",
+      "outcome": "Qué será verdad cuando esté hecho",
+      "criterion": "Algo que se podrá observar cuando esté hecho",
+      "answer": "Tu respuesta",
+      "constraints": "Lo que hay que respetar: técnica, compatibilidad, estilo",
+      "outOfScope": "Lo que no se toca"
+    },
+    "mark": {
+      "label": "Marca del lector",
+      "suggestion": "Sugerencia:",
+      "useSuggestion": "Usar la sugerencia",
+      "addAsCriterion": "Añadir como criterio",
+      "dismiss": "Así está bien"
+    },
+    "gap": {
+      "title": "No tiene título.",
+      "problem": "No dice qué problema resuelve.",
+      "outcome": "No dice qué será verdad cuando esté hecho.",
+      "criteria": "Necesita al menos un criterio.",
+      "acceptance_one": "{{ids}} lo redactó el agente y espera a que lo aceptes.",
+      "acceptance_other": "{{ids}} los redactó el agente y esperan a que los aceptes.",
+      "questions_one": "{{count}} pregunta abierta no está respondida ni se ha dejado al agente.",
+      "questions_other": "{{count}} preguntas abiertas no están respondidas ni se han dejado al agente.",
+      "marks_one": "{{count}} marca del lector no está resuelta ni descartada.",
+      "marks_other": "{{count}} marcas del lector no están resueltas ni descartadas."
+    }
+  },
+  "criteria": {
+    "progress": "{{proven}}/{{total}} con prueba",
+    "kind": {
+      "checkable": "Comprobable",
+      "judgement": "A tu juicio"
+    },
+    "standing": {
+      "unproven": "Sin prueba",
+      "proven": "Con prueba",
+      "verified": "Verificado sobre el contenido actual",
+      "judgement": "A tu juicio",
+      "retired": "Retirado por {{amendment}}"
+    }
+  },
+  "amend": {
+    "add": "Añadir un criterio",
+    "change": "Cambiar {{id}}",
+    "retire": "Retirar {{id}}",
+    "text": "El criterio",
+    "textPlaceholder": "Algo que se podrá observar cuando esté hecho",
+    "kind": "Quién puede decir que se cumple",
+    "reason": "Por qué",
+    "reasonPlaceholder": "Por qué cambia",
+    "rejected": "rechazada",
+    "title": {
+      "added": "Un criterio nuevo",
+      "changed": "Cambiar {{id}}",
+      "retired": "Retirar {{id}}"
+    },
+    "submit": {
+      "added": "Añadirlo",
+      "changed": "Cambiarlo",
+      "retired": "Retirarlo"
+    },
+    "did": {
+      "added": "Añadido {{id}}: {{after}}",
+      "changed": "Cambiado {{id}}: «{{before}}» → «{{after}}»",
+      "retired": "Retirado {{id}}: «{{before}}»"
+    }
+  },
+  "gaps": {
+    "heading": "Qué falta para entregar",
+    "none": "Nada: cada criterio tiene su prueba, está verificado y revisado.",
+    "proof_one": "{{refs}} no tiene prueba todavía.",
+    "proof_other": "{{refs}} no tienen prueba todavía.",
+    "amendment_one": "{{refs}} espera tu respuesta.",
+    "amendment_other": "{{refs}} esperan tu respuesta.",
+    "findings_one": "{{refs}} es un hallazgo de la review que bloquea.",
+    "findings_other": "{{refs}} son hallazgos de la review que bloquean.",
+    "reviewNone": "Todavía no se ha revisado.",
+    "reviewStale": "El contenido cambió después de la última review.",
+    "verificationNone": "El contenido actual no está verificado.",
+    "verificationFailed": "La última verificación de este contenido no pasó."
+  },
+  "verification": {
+    "heading": "Última verificación",
+    "never": "Todavía no se ha verificado nada.",
+    "passed": "Pasó, y describe el contenido tal como está ahora.",
+    "failed": "No pasó.",
+    "stale": "El contenido cambió después: ya no lo describe.",
+    "counts": "{{passed}}/{{total}} pasaron",
+    "output": "Salida",
+    "class": {
+      "new_one": "{{count}} fallo de este cambio",
+      "new_other": "{{count}} fallos de este cambio",
+      "preexisting_one": "{{count}} ya fallaba antes",
+      "preexisting_other": "{{count}} ya fallaban antes",
+      "flaky_one": "{{count}} pasó al segundo intento",
+      "flaky_other": "{{count}} pasaron al segundo intento",
+      "environment_one": "{{count}} no pudo arrancar en esta máquina",
+      "environment_other": "{{count}} no pudieron arrancar en esta máquina"
+    }
+  },
+  "review": {
+    "heading": "Review",
+    "rounds_one": "{{count}} review",
+    "rounds_other": "{{count}} reviews",
+    "approved": "Aprobada.",
+    "notApproved": "Sin aprobar.",
+    "blocking": "Bloquea",
+    "note": "Nota",
+    "closed_one": "{{count}} hallazgo resuelto",
+    "closed_other": "{{count}} hallazgos resueltos"
+  },
+  "decisions": {
+    "heading": "Decisiones y enmiendas",
+    "outsideSpec": "arreglo ajeno a la Spec",
+    "by": {
+      "agent": "el agente",
+      "person": "tú"
+    }
+  },
+  "rules": {
+    "heading": "Reglas y límite",
+    "noLimit": "Sin límite",
+    "changedForSpec": "cambiada para esta Spec",
+    "name": {
+      "budget": "Límite",
+      "machine": "La máquina",
+      "keepTheBar": "No bajar el listón",
+      "personOnly": "Lo que solo tiene una persona",
+      "noProgress": "Sin avance",
+      "specrailsFailure": "Fallo de Specrails",
+      "person": "tu propia decisión"
+    },
+    "hint": {
+      "budget": "Lo máximo que el agente puede trabajar y gastar en esta Spec. El tiempo esperando un límite de uso o la red no cuenta.",
+      "machine": "Estricta: sin sudo, sin tocar la configuración del sistema, sin descargas a ciegas, sin credenciales. Solo instala herramientas para el usuario actual.",
+      "keepTheBar": "Nunca aprueba borrando o desactivando pruebas ni rebajando un umbral. Una prueba que está mal se corrige, y lo dice.",
+      "personOnly": "Claves, cuentas, pagos, permisos de terceros. Para y dice qué necesita, salvo que se lo des aquí.",
+      "noProgress": "El mismo fallo una y otra vez: primero un aviso para cambiar de enfoque, después para.",
+      "specrailsFailure": "Si falla el propio Specrails, reintenta y después para. Nunca lo rodea."
+    },
+    "unit": {
+      "minutes": "minutos"
+    },
+    "field": {
+      "allow": "Permitido solo para esta Spec",
+      "allowPlaceholder": "Uno por línea: una instalación o un acceso que esta Spec necesita",
+      "provided": "Entregado de antemano",
+      "providedPlaceholder": "Uno por línea: dónde está lo que va a necesitar",
+      "warnAt": "Avisar a las",
+      "stopAt": "Parar a las",
+      "retries": "Reintentos"
+    },
+    "usage": {
+      "time": "Tiempo",
+      "spend": "Gasto",
+      "of": "{{used}} de {{limit}}",
+      "unknown": "No informado"
+    },
+    "summary": {
+      "budgetBoth": "Límite: {{time}} de trabajo y {{spend}}.",
+      "budgetTime": "Límite: {{time}} de trabajo. Sin límite de gasto.",
+      "budgetSpend": "Límite: {{spend}}. Sin límite de tiempo.",
+      "budgetNone": "Sin límite de tiempo ni de gasto.",
+      "machineStrict": "La máquina: estricta.",
+      "machineRelaxed": "La máquina: relajada.",
+      "machineAllow": "La máquina: estricta, permitiendo {{allowed}}.",
+      "keepTheBarOn": "No bajar el listón: nunca se quitan ni se relajan pruebas para aprobar.",
+      "keepTheBarOff": "No bajar el listón: desactivada, se pueden quitar pruebas.",
+      "personOnlyStop": "Lo que solo tiene una persona: para y lo dice.",
+      "personOnlyProvided": "Lo que solo tiene una persona: entregado ({{provided}}).",
+      "noProgress": "Sin avance: aviso a las {{warnAt}} repeticiones, parada a las {{stopAt}}.",
+      "noProgressOff": "Sin avance: desactivada.",
+      "specrailsFailure_one": "Fallo de Specrails: {{count}} reintento y después para.",
+      "specrailsFailure_other": "Fallo de Specrails: {{count}} reintentos y después para."
+    }
+  },
+  "stop": {
+    "by": "Parada por: {{rule}}",
+    "why": {
+      "budget": "Se agotó el tiempo o el gasto fijado para esta Spec. Su trabajo sigue donde estaba.",
+      "noProgress": "El mismo fallo volvía una y otra vez y nada avanzaba.",
+      "specrailsFailure": "El propio Specrails seguía fallando. El agente no lo rodea."
+    }
+  },
+  "log": {
+    "heading": "Lo que hizo el supervisor",
+    "earlier_one": "{{count}} línea anterior",
+    "earlier_other": "{{count}} líneas anteriores",
+    "started": "Le dio al agente su primer turno.",
+    "continued": "Un turno acabó sin entrega: le dijo al agente que siguiera.",
+    "warned-budget": "Queda poco límite: le dijo al agente que fuera a la entrega.",
+    "warned-no-progress": "El mismo fallo vuelve: le dijo al agente que cambiara de enfoque.",
+    "woken-ci": "Las comprobaciones de la pull request fallaron: despertó al agente para arreglarlas.",
+    "woken-conflict": "La pull request ya no se fusiona limpia: despertó al agente para resolverlo.",
+    "stopped": "Paró el trabajo.",
+    "finished": "Entregada y sus comprobaciones pasan: el rail ha terminado.",
+    "ended-budget": "Su límite se agotó después de entregar: el rail termina y la entrega se queda como está.",
+    "ended-failure": "El propio Specrails seguía fallando después de entregar: el rail termina y la entrega se queda como está.",
+    "waiting-quota": "Esperando a que se renueve el límite de uso del proveedor.",
+    "waiting-network": "Esperando a que vuelva la conexión.",
+    "waiting-ci": "Esperando las comprobaciones de la pull request.",
+    "waiting-queue": "Esperando plaza: otros rails están trabajando."
+  },
+  "tasks": {
+    "heading": "Te toca a ti",
+    "amendment": {
+      "accept": "Aceptar",
+      "reject": "Rechazar",
+      "asks": {
+        "added": "El agente pide añadir un criterio",
+        "changed": "El agente pide cambiar {{id}}",
+        "retired": "El agente pide retirar {{id}}"
+      }
+    },
+    "deliver": {
+      "ready": "Todo pasa. ¿La entrego?",
+      "detail": "Cada criterio tiene su prueba, las comprobaciones pasan y la review aprueba. Entregar hace el commit y abre una pull request en borrador.",
+      "action": "Entregar"
+    },
+    "findings": {
+      "title_one": "Las reviews se agotaron y {{ids}} sigue bloqueando.",
+      "title_other": "Las reviews se agotaron y {{ids}} siguen bloqueando.",
+      "detail": "No queda ninguna review para resolverlos. Puedes entregar con los hallazgos a la vista, o seguir trabajando con el agente.",
+      "action": "Entregar con los hallazgos a la vista",
+      "confirmTitle": "¿Entregar con hallazgos que todavía bloquean?",
+      "confirmBody": "La pull request lo dirá arriba del todo y listará cada hallazgo."
+    },
+    "stopped": {
+      "resume": "Retomarla en vivo",
+      "relaunch": "Relanzar con más margen…",
+      "discard": "Descartar"
+    }
+  },
+  "deliver": {
+    "delivering": "Entregando… {{elapsed}}",
+    "done": "Entregada.",
+    "notDelivered": "No se ha entregado"
+  },
+  "delivery": {
+    "pullRequest": "Pull request",
+    "pullRequestN": "Pull request {{number}}",
+    "local": "Este repositorio no tiene remoto: el trabajo queda en un commit de la rama {{branch}}.",
+    "withOpenFindings": "Entregada con hallazgos de la review que todavía bloquean.",
+    "unreviewedChanges": "Hubo cambios después de la última review."
+  },
+  "build": {
+    "prompt": "Guardada. Constrúyela con el agente, o deja que el agente la construya solo.",
+    "live": "Construirla en vivo",
+    "alone": "Lanzar en un rail…"
+  },
+  "launch": {
+    "moreRules": "Más reglas",
+    "forProject": "Usar también estas reglas en las próximas Specs de este proyecto",
+    "title": {
+      "launch": "Lanzar en un rail",
+      "relaunch": "Relanzar con más margen",
+      "rules": "Las reglas de esta Spec"
+    },
+    "description": {
+      "launch": "El agente la construye sin nadie delante, hasta entregarla o hasta que una de estas reglas lo pare. Solo tú las cambias.",
+      "relaunch": "Sigue desde donde se paró: el mismo trabajo, las mismas decisiones y hallazgos. Dale lo que le faltó.",
+      "rules": "Valen mientras la Spec se construye sola. Solo tú las cambias."
+    },
+    "confirm": {
+      "launch": "Lanzar",
+      "relaunch": "Relanzar",
+      "rules": "Guardar las reglas"
+    }
+  },
+  "actions": {
+    "more": "Más acciones",
+    "openConversation": "Abrir su conversación",
+    "rules": "Cambiar sus reglas",
+    "rulesHint": "El límite y las demás reglas de un rail, para esta Spec.",
+    "close": "Cerrarla",
+    "closeHint": "Su trabajo ya está dentro: no le pasará nada más.",
+    "takeBack": "Retirar la entrega",
+    "takeBackHint": "Cierra su pull request. El trabajo se queda y la Spec espera, parada.",
+    "restore": "Restaurar"
+  },
+  "takeBack": {
+    "confirmTitle": "¿Retirar la entrega?",
+    "confirmBody": "Se cierra su pull request. El trabajo sigue donde está y la Spec espera, parada, a que la retomes.",
+    "reason": "Por qué",
+    "reasonPlaceholder": "Por qué se retira"
+  },
+  "discard": {
+    "action": "Descartar",
+    "hint": "La Spec se aparta. Su trabajo sigue donde está y se puede restaurar.",
+    "confirmTitle": "¿Descartar esta Spec?",
+    "confirmBody": "Sale de la lista de lo que se está trabajando. Su trabajo sigue donde está y puedes restaurarla."
+  },
+  "rails": {
+    "title": "Rails",
+    "subtitle": "Specs que el agente construye solo.",
+    "notStarted": "Sin empezar",
+    "summary_one": "{{count}} rail · {{working}} trabajando de {{capacity}} plazas",
+    "summary_other": "{{count}} rails · {{working}} trabajando de {{capacity}} plazas",
+    "empty": {
+      "title": "Todavía no hay rails",
+      "description": "Una Spec guardada que lances en un rail aparece aquí mientras el agente la construye solo, con lo que lleva trabajado y gastado."
+    }
+  },
+  "board": {
+    "stoppedBy": "Parada: {{rule}}",
+    "onRail": "En un rail",
+    "originalText": "Texto original de la tarjeta"
+  },
+  "notify": {
+    "delivered": "Entregada",
+    "stopped": "Parada por: {{rule}}"
+  },
+  "errors": {
+    "refused": "No se ha podido hacer",
+    "specrailsFailed": "Ha fallado el propio Specrails. No es por nada que hayas hecho.",
+    "unreachable": "No se ha podido leer la Spec"
+  }
+}

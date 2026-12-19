@@ -275,6 +275,9 @@
     "jobs": "ジョブ",
     "closeJobs": "ジョブを閉じる",
     "resizeJobs": "ジョブパネルのサイズ変更",
+    "rails": "レール",
+    "closeRails": "レールを閉じる",
+    "resizeRails": "レールパネルのサイズ変更",
     "noJobs": "まだジョブがありません — エージェントに実行を頼んでみましょう",
     "analytics": "アナリティクス",
     "closeAnalytics": "アナリティクスを閉じる",
@@ -1478,6 +1481,7 @@
     "automaticTurn": "自動ターン · Intent に戻る",
     "openingTurn": "自動ターン · Intent に入りました",
     "networkTurn": "自動ターン · 切断後に再開",
+    "railTurn": "自動ターン · レールのスーパーバイザー",
     "titleFailure": "引き渡しが停止した理由"
   },
   "turnErrors": {

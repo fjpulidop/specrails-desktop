@@ -312,7 +312,8 @@ describe('SpecsBoard — filtered-empty Clear filters', () => {
     const onTicketClick = vi.fn()
     render(
       <SpecsBoard tickets={[makeTicket({ id: 7, title: 'Hidden spec' })]} isLoading={false} onTicketClick={onTicketClick} />,
-      { route: '/?status=draft' },
+      // A card from before Specs had criteria reads as an Intent: it is not among the delivered ones.
+      { route: '/?status=on_review' },
     )
     expect(screen.queryByText('Hidden spec')).toBeNull()
     fireEvent.click(screen.getByTestId('specs-board-clear-filters'))

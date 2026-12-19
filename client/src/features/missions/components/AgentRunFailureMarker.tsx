@@ -73,6 +73,8 @@ export function AgentSystemBriefing({ content, contextRefs }: { content: string;
   const opening = automatic && typeof ref?.id === 'string' && ref.id.startsWith('flow-opening:')
   // The turn a mission continues with once its provider is reachable again (mission-network-wait.ts).
   const network = automatic && typeof ref?.id === 'string' && ref.id.startsWith('network:')
+  // What the supervisor of a rail tells the agent while nobody is there (server/modules/harness).
+  const rail = automatic && typeof ref?.id === 'string' && ref.id.startsWith('rail')
   return (
     <div data-testid="agent-system-briefing" className="flex flex-col items-end gap-1">
       <button
@@ -85,7 +87,7 @@ export function AgentSystemBriefing({ content, contextRefs }: { content: string;
         )}
       >
         <Sparkles className="h-3 w-3 text-accent-primary" aria-hidden />
-        {opening ? t('flowReturn.openingTurn') : network ? t('flowReturn.networkTurn') : automatic ? t('flowReturn.automaticTurn') : t('runFailure.briefing.title')}
+        {opening ? t('flowReturn.openingTurn') : network ? t('flowReturn.networkTurn') : rail ? t('flowReturn.railTurn') : automatic ? t('flowReturn.automaticTurn') : t('runFailure.briefing.title')}
         {open ? <ChevronDown className="h-3 w-3 opacity-60" aria-hidden /> : <ChevronRight className="h-3 w-3 opacity-60" aria-hidden />}
       </button>
       {open && (

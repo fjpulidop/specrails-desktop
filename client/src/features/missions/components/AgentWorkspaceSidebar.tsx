@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { motion, AnimatePresence } from 'motion/react'
-import { Globe, TerminalSquare, FileCode2, Briefcase, BarChart3, ListChecks } from 'lucide-react'
+import { Globe, TerminalSquare, FileCode2, TrainTrack, BarChart3, ListChecks } from 'lucide-react'
 import { BlueprintPanel } from '../../builder/components/project-builder/BlueprintPanel'
 import { BlueprintReadiness } from '../../builder/components/project-builder/BlueprintReadiness'
 import { cn } from '../../../lib/utils'
@@ -49,10 +49,10 @@ export function AgentWorkspaceSidebar({ missionOnly = false }: { missionOnly?: b
   const showJobs = isVisible('rails') || workspace.jobsPaneOpen
   const showSpecs = isVisible('specs') || workspace.specsPaneOpen
   const tools: Array<{ key: string; icon: typeof Globe; label: string; onClick: () => void; disabled: boolean; disabledTitle: string; active: boolean }> = [
-    // Jobs sits ABOVE Browser: the executions the agent launches are the first
-    // thing the user reaches for from Agent Mode.
+    // Rails sit ABOVE Browser: the Specs the agent builds alone are the first
+    // thing the person reaches for from Mission mode.
     ...(showJobs ? [{
-      key: 'jobs', icon: Briefcase, label: t('workspace.jobs'),
+      key: 'jobs', icon: TrainTrack, label: t('workspace.rails'),
       onClick: () => workspace.toggleJobsPane(),
       disabled: noProject, disabledTitle: t('workspace.requiresProject'),
       active: workspace.jobsPaneOpen,

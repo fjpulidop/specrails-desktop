@@ -20,8 +20,8 @@ import { BuilderConversation } from '../../builder/components/project-builder/Bu
 const AgentModeCodePane = lazy(() =>
   import('./AgentModeCodePane').then((m) => ({ default: m.AgentModeCodePane })),
 )
-const AgentModeJobsPane = lazy(() =>
-  import('./AgentModeJobsPane').then((m) => ({ default: m.AgentModeJobsPane })),
+const AgentModeRailsPane = lazy(() =>
+  import('./AgentModeRailsPane').then((m) => ({ default: m.AgentModeRailsPane })),
 )
 const AgentModeSpecsPane = lazy(() =>
   import('./AgentModeSpecsPane').then((m) => ({ default: m.AgentModeSpecsPane })),
@@ -126,8 +126,8 @@ export function AgentModeSurface({ splitPane = false }: { splitPane?: boolean } 
       </div>
 
       {showJobs && (
-        <Suspense fallback={<div className={`w-[480px] border-l border-border ${SIDE_PANE_FIT}`} />}>
-          <AgentModeJobsPane projectId={activeProjectId!} />
+        <Suspense fallback={<div className={`w-[440px] border-l border-border ${SIDE_PANE_FIT}`} />}>
+          <AgentModeRailsPane projectId={activeProjectId!} />
         </Suspense>
       )}
 

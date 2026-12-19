@@ -1,0 +1,404 @@
+{
+  "loading": "Loading the Spec",
+  "untitled": "Untitled",
+  "state": {
+    "intent": "Intent",
+    "saved": "Saved",
+    "building": "Being built",
+    "stopped": "Stopped",
+    "delivered": "Delivered",
+    "closed": "Closed",
+    "discarded": "Discarded"
+  },
+  "standing": {
+    "queued": "Waiting to start",
+    "working": "Working alone",
+    "delivering": "Delivering",
+    "paused-quota": "Paused: usage limit",
+    "paused-network": "Paused: no connection",
+    "watching-ci": "Watching the checks",
+    "delivered": "Delivered",
+    "stopped": "Stopped"
+  },
+  "mode": {
+    "live": "With you",
+    "alone": "On a rail",
+    "goLive": "Work with it live",
+    "goAlone": "Let it go on alone…",
+    "explain": {
+      "live": "The agent asks you before it amends a criterion, fixes something outside the Spec or delivers.",
+      "alone": "The agent decides, records each decision and delivers by itself. Write in the conversation to step in."
+    }
+  },
+  "fields": {
+    "title": "Title",
+    "problem": "Problem",
+    "outcome": "Outcome",
+    "criteria": "Criteria",
+    "constraints": "Constraints",
+    "outOfScope": "Out of scope",
+    "questions": "Open questions"
+  },
+  "strip": {
+    "label": "Spec",
+    "labelIntent": "Intent",
+    "branchLabel": "Spec branch",
+    "intentEmpty": "Defining the Intent",
+    "intent_one": "Intent with {{count}} criterion",
+    "intent_other": "Intent with {{count}} criteria",
+    "intentPending_one": "{{count}} thing left before saving",
+    "intentPending_other": "{{count}} things left before saving",
+    "intentReady": "Ready to save",
+    "building": "Building it with you",
+    "task": {
+      "amendment": "The agent asks to amend a criterion",
+      "deliver": "Ready to deliver: it waits for your go-ahead",
+      "findings": "The reviews ran out with findings that block",
+      "stopped": "The Spec stopped"
+    }
+  },
+  "intent": {
+    "heading": "Intent",
+    "criteriaHint": "Each one, something anyone can look at and answer yes or no.",
+    "criterionLabel": "Criterion {{id}}",
+    "kindLabel": "Who can tell that {{id}} is met",
+    "accept": "Accept",
+    "accepted": "Accepted",
+    "acceptAll_one": "Accept the {{count}} pending",
+    "acceptAll_other": "Accept the {{count}} pending",
+    "wordedByAgent": "Worded by the agent",
+    "addCriterion": "Add a criterion",
+    "removeCriterion": "Remove {{id}}",
+    "onePerLine": "One per line",
+    "questionsHint": "Answer each one, or leave it to the agent.",
+    "answerLabel": "Answer to: {{question}}",
+    "delegate": "You decide",
+    "delegated": "Left to the agent: it will decide and record why.",
+    "readerHeading": "What a fresh reader marked",
+    "gapsHeading": "Before it can be saved",
+    "readyUnread": "Nothing is missing. Saving it first shows it to a fresh reader, who has not seen this conversation.",
+    "readyRead": "Nothing is missing and a fresh reader has read it.",
+    "check": "Check with a fresh reader",
+    "checking": "Reading…",
+    "save": "Save as Spec",
+    "saving": "Saving…",
+    "placeholder": {
+      "title": "One line that names it",
+      "problem": "Why this is worth doing",
+      "outcome": "What will be true when it is done",
+      "criterion": "Something that can be observed when it is done",
+      "answer": "Your answer",
+      "constraints": "What has to be respected: technique, compatibility, style",
+      "outOfScope": "What is not to be touched"
+    },
+    "mark": {
+      "label": "Reader's mark",
+      "suggestion": "Suggested:",
+      "useSuggestion": "Use the suggestion",
+      "addAsCriterion": "Add as a criterion",
+      "dismiss": "It is fine as it is"
+    },
+    "gap": {
+      "title": "It has no title.",
+      "problem": "It does not say what problem it solves.",
+      "outcome": "It does not say what will be true when it is done.",
+      "criteria": "It needs at least one criterion.",
+      "acceptance_one": "{{ids}} is worded by the agent and waits for you to accept it.",
+      "acceptance_other": "{{ids}} are worded by the agent and wait for you to accept them.",
+      "questions_one": "{{count}} open question is neither answered nor left to the agent.",
+      "questions_other": "{{count}} open questions are neither answered nor left to the agent.",
+      "marks_one": "{{count}} mark of the reader is neither settled nor dismissed.",
+      "marks_other": "{{count}} marks of the reader are neither settled nor dismissed."
+    }
+  },
+  "criteria": {
+    "progress": "{{proven}}/{{total}} shown",
+    "kind": {
+      "checkable": "Can be checked",
+      "judgement": "For you to judge"
+    },
+    "standing": {
+      "unproven": "Nothing shows it yet",
+      "proven": "Has a proof",
+      "verified": "Verified on the current content",
+      "judgement": "For you to judge",
+      "retired": "Retired by {{amendment}}"
+    }
+  },
+  "amend": {
+    "add": "Add a criterion",
+    "change": "Change {{id}}",
+    "retire": "Retire {{id}}",
+    "text": "The criterion",
+    "textPlaceholder": "Something that can be observed when it is done",
+    "kind": "Who can tell that it is met",
+    "reason": "Why",
+    "reasonPlaceholder": "Why this changes",
+    "rejected": "rejected",
+    "title": {
+      "added": "A new criterion",
+      "changed": "Change {{id}}",
+      "retired": "Retire {{id}}"
+    },
+    "submit": {
+      "added": "Add it",
+      "changed": "Change it",
+      "retired": "Retire it"
+    },
+    "did": {
+      "added": "Added {{id}}: {{after}}",
+      "changed": "Changed {{id}}: “{{before}}” → “{{after}}”",
+      "retired": "Retired {{id}}: “{{before}}”"
+    }
+  },
+  "gaps": {
+    "heading": "Left before it can be delivered",
+    "none": "Nothing: every criterion is shown, verified and reviewed.",
+    "proof_one": "{{refs}} has no proof yet.",
+    "proof_other": "{{refs}} have no proof yet.",
+    "amendment_one": "{{refs}} waits for your answer.",
+    "amendment_other": "{{refs}} wait for your answer.",
+    "findings_one": "{{refs}} is a review finding that blocks.",
+    "findings_other": "{{refs}} are review findings that block.",
+    "reviewNone": "It has not been reviewed yet.",
+    "reviewStale": "The content changed after the last review.",
+    "verificationNone": "The current content has not been verified.",
+    "verificationFailed": "The last verification of this content did not pass."
+  },
+  "verification": {
+    "heading": "Last verification",
+    "never": "Nothing has been verified yet.",
+    "passed": "Passed, and it describes the content as it is now.",
+    "failed": "Did not pass.",
+    "stale": "The content changed since: it no longer describes it.",
+    "counts": "{{passed}}/{{total}} passed",
+    "output": "Output",
+    "class": {
+      "new_one": "{{count}} failure of this change",
+      "new_other": "{{count}} failures of this change",
+      "preexisting_one": "{{count}} was already failing before",
+      "preexisting_other": "{{count}} were already failing before",
+      "flaky_one": "{{count}} passed on a second try",
+      "flaky_other": "{{count}} passed on a second try",
+      "environment_one": "{{count}} could not start on this machine",
+      "environment_other": "{{count}} could not start on this machine"
+    }
+  },
+  "review": {
+    "heading": "Review",
+    "rounds_one": "{{count}} review",
+    "rounds_other": "{{count}} reviews",
+    "approved": "Approved.",
+    "notApproved": "Not approved.",
+    "blocking": "Blocks",
+    "note": "Note",
+    "closed_one": "{{count}} finding settled",
+    "closed_other": "{{count}} findings settled"
+  },
+  "decisions": {
+    "heading": "Decisions and amendments",
+    "outsideSpec": "repair outside the Spec",
+    "by": {
+      "agent": "the agent",
+      "person": "you"
+    }
+  },
+  "rules": {
+    "heading": "Rules and limit",
+    "noLimit": "No limit",
+    "changedForSpec": "changed for this Spec",
+    "name": {
+      "budget": "Limit",
+      "machine": "The machine",
+      "keepTheBar": "Keep the bar",
+      "personOnly": "What only a person has",
+      "noProgress": "No progress",
+      "specrailsFailure": "Failure of Specrails",
+      "person": "your own decision"
+    },
+    "hint": {
+      "budget": "The most time the agent may work and the most it may spend on this Spec. Time waiting for a usage limit or the network does not count.",
+      "machine": "Strict: no sudo, no system configuration, no blind downloads, no credentials. It installs tools for the current user only.",
+      "keepTheBar": "It never passes by deleting or disabling tests or lowering a threshold. A wrong test is corrected, and it says so.",
+      "personOnly": "Keys, accounts, payments, permissions of others. It stops and says what it needs, unless you hand it over here.",
+      "noProgress": "The same failure again and again: first a warning to change approach, then it stops.",
+      "specrailsFailure": "When Specrails itself fails it retries, then stops. It never works around it."
+    },
+    "unit": {
+      "minutes": "minutes"
+    },
+    "field": {
+      "allow": "Allowed for this Spec only",
+      "allowPlaceholder": "One per line: an install or an access this Spec needs",
+      "provided": "Handed over in advance",
+      "providedPlaceholder": "One per line: where to find what it will need",
+      "warnAt": "Warn at",
+      "stopAt": "Stop at",
+      "retries": "Retries"
+    },
+    "usage": {
+      "time": "Time",
+      "spend": "Spend",
+      "of": "{{used}} of {{limit}}",
+      "unknown": "Not reported"
+    },
+    "summary": {
+      "budgetBoth": "Limit: {{time}} of work and {{spend}}.",
+      "budgetTime": "Limit: {{time}} of work. No limit on spend.",
+      "budgetSpend": "Limit: {{spend}}. No limit on time.",
+      "budgetNone": "No limit on time or spend.",
+      "machineStrict": "The machine: strict.",
+      "machineRelaxed": "The machine: relaxed.",
+      "machineAllow": "The machine: strict, allowing {{allowed}}.",
+      "keepTheBarOn": "Keep the bar: tests are never removed or relaxed to pass.",
+      "keepTheBarOff": "Keep the bar: off, tests may be removed.",
+      "personOnlyStop": "What only a person has: it stops and says so.",
+      "personOnlyProvided": "What only a person has: handed over ({{provided}}).",
+      "noProgress": "No progress: a warning at {{warnAt}} repeats, a stop at {{stopAt}}.",
+      "noProgressOff": "No progress: off.",
+      "specrailsFailure_one": "Failure of Specrails: {{count}} retry, then it stops.",
+      "specrailsFailure_other": "Failure of Specrails: {{count}} retries, then it stops."
+    }
+  },
+  "stop": {
+    "by": "Stopped by: {{rule}}",
+    "why": {
+      "budget": "The time or the spend set for this Spec is used up. Its work is where it was.",
+      "noProgress": "The same failure kept coming back and nothing moved.",
+      "specrailsFailure": "Specrails itself kept failing. The agent does not work around that."
+    }
+  },
+  "log": {
+    "heading": "What the supervisor did",
+    "earlier_one": "{{count}} earlier line",
+    "earlier_other": "{{count}} earlier lines",
+    "started": "It gave the agent its first turn.",
+    "continued": "A turn ended without a delivery: it told the agent to go on.",
+    "warned-budget": "Most of the limit is used: it told the agent to get to a delivery.",
+    "warned-no-progress": "The same failure keeps coming back: it told the agent to change approach.",
+    "woken-ci": "The checks of the pull request failed: it woke the agent to fix them.",
+    "woken-conflict": "The pull request no longer merges cleanly: it woke the agent to resolve it.",
+    "stopped": "It stopped the work.",
+    "finished": "Delivered and its checks pass: the rail is over.",
+    "ended-budget": "Its limit ran out after the delivery: the rail is over and the delivery stands.",
+    "ended-failure": "Specrails itself kept failing after the delivery: the rail is over and the delivery stands.",
+    "waiting-quota": "Waiting for the provider's usage limit to reset.",
+    "waiting-network": "Waiting for the connection to come back.",
+    "waiting-ci": "Waiting for the checks of the pull request.",
+    "waiting-queue": "Waiting for a place: other rails are working."
+  },
+  "tasks": {
+    "heading": "Waiting for you",
+    "amendment": {
+      "accept": "Accept",
+      "reject": "Reject",
+      "asks": {
+        "added": "The agent asks to add a criterion",
+        "changed": "The agent asks to change {{id}}",
+        "retired": "The agent asks to retire {{id}}"
+      }
+    },
+    "deliver": {
+      "ready": "Everything passes. Deliver it?",
+      "detail": "Every criterion is shown, the checks pass and the review approves. Delivering commits the work and opens a draft pull request.",
+      "action": "Deliver"
+    },
+    "findings": {
+      "title_one": "The reviews ran out and {{ids}} still blocks.",
+      "title_other": "The reviews ran out and {{ids}} still block.",
+      "detail": "No review is left to settle them. You can deliver with the findings in sight, or go on working with the agent.",
+      "action": "Deliver with the findings in sight",
+      "confirmTitle": "Deliver with findings that still block?",
+      "confirmBody": "The pull request will say so at the top, and list each finding."
+    },
+    "stopped": {
+      "resume": "Take it up live",
+      "relaunch": "Relaunch with more margin…",
+      "discard": "Discard"
+    }
+  },
+  "deliver": {
+    "delivering": "Delivering… {{elapsed}}",
+    "done": "Delivered.",
+    "notDelivered": "It was not delivered"
+  },
+  "delivery": {
+    "pullRequest": "Pull request",
+    "pullRequestN": "Pull request {{number}}",
+    "local": "This repository has no remote: the work is committed on the branch {{branch}}.",
+    "withOpenFindings": "Delivered with review findings that still block.",
+    "unreviewedChanges": "Some changes were made after the last review."
+  },
+  "build": {
+    "prompt": "Saved. Build it with the agent, or let the agent build it alone.",
+    "live": "Build it live",
+    "alone": "Launch on a rail…"
+  },
+  "launch": {
+    "moreRules": "More rules",
+    "forProject": "Also use these rules for the next Specs of this project",
+    "title": {
+      "launch": "Launch on a rail",
+      "relaunch": "Relaunch with more margin",
+      "rules": "The rules of this Spec"
+    },
+    "description": {
+      "launch": "The agent builds it with nobody present, until it is delivered or one of these rules stops it. Only you change them.",
+      "relaunch": "It goes on where it stopped: the same work, decisions and findings. Give it what it lacked.",
+      "rules": "They hold while the Spec is built alone. Only you change them."
+    },
+    "confirm": {
+      "launch": "Launch",
+      "relaunch": "Relaunch",
+      "rules": "Save the rules"
+    }
+  },
+  "actions": {
+    "more": "More actions",
+    "openConversation": "Open its conversation",
+    "rules": "Change its rules",
+    "rulesHint": "The limit and the other rules of a rail, for this Spec.",
+    "close": "Close it",
+    "closeHint": "Its work is in: nothing more will happen to it.",
+    "takeBack": "Take the delivery back",
+    "takeBackHint": "Closes its pull request. The work stays and the Spec waits, stopped.",
+    "restore": "Restore"
+  },
+  "takeBack": {
+    "confirmTitle": "Take the delivery back?",
+    "confirmBody": "Its pull request is closed. The work stays where it is and the Spec waits, stopped, to be taken up again.",
+    "reason": "Why",
+    "reasonPlaceholder": "Why it is taken back"
+  },
+  "discard": {
+    "action": "Discard",
+    "hint": "The Spec is dropped. Its work stays where it is, and it can be restored.",
+    "confirmTitle": "Discard this Spec?",
+    "confirmBody": "It leaves the list of what is being worked on. Its work stays where it is, and you can restore it."
+  },
+  "rails": {
+    "title": "Rails",
+    "subtitle": "Specs the agent builds alone.",
+    "notStarted": "Not started yet",
+    "summary_one": "{{count}} rail · {{working}} working of {{capacity}} places",
+    "summary_other": "{{count}} rails · {{working}} working of {{capacity}} places",
+    "empty": {
+      "title": "No rails yet",
+      "description": "A saved Spec launched on a rail shows here while the agent builds it alone, with what it has worked and spent."
+    }
+  },
+  "board": {
+    "stoppedBy": "Stopped: {{rule}}",
+    "onRail": "On a rail",
+    "originalText": "The card’s original text"
+  },
+  "notify": {
+    "delivered": "Delivered",
+    "stopped": "Stopped by: {{rule}}"
+  },
+  "errors": {
+    "refused": "That could not be done",
+    "specrailsFailed": "Specrails itself failed. Nothing you did caused it.",
+    "unreachable": "The Spec could not be read"
+  }
+}

@@ -6,10 +6,10 @@ import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Trash2, AlertTriangle, ArrowUp, Layers } from 'lucide-react'
 import { Badge } from '../../../components/ui/badge'
-import { SpecTriageChip } from './SpecTriageChip'
 import { InIntentBadge, IntentOpenBadge } from './SpecIntentBadges'
 import type { LocalTicket } from '../../../types'
 import { PriorityBadge } from './PriorityBadge'
+import { SpecStateBadge } from './SpecStateBadge'
 import { SpecSelectCheckbox, SELECTED_CARD_CLASS, type CardSelection } from './SpecSelectCheckbox'
 import { gestureOfClick } from '../lib/board-selection'
 
@@ -273,21 +273,9 @@ export function SpecCard({
         <span className="sr-only"> ({t('badges.addendaTitle', { count: openAddendaCount })})</span></Badge>
       ) : null}
       <IntentOpenBadge ticket={ticket} />
-      {!jiggleMode && <SpecTriageChip ticket={ticket} />}
-      {isDraft ? (
-        <Badge variant="outline" className="text-caption shrink-0 border-accent-secondary/60 text-accent-secondary">
-          {t('common:status.draft')}
-        </Badge>
-      ) : isOnReview ? (
-        <Badge
-          variant="review"
-          className="text-caption shrink-0"
-          title={t('status.onReviewHint')}
-          data-testid={`on-review-badge-${ticket.id}`}
-        >
-          {t('common:status.onReview')}
-        <span className="sr-only"> ({t('status.onReviewHint')})</span></Badge>
-      ) : contractRefining ? (
+      {/* Where its Spec stands: Intent, saved, being built, stopped (and by which rule), delivered, closed, discarded. */}
+      <SpecStateBadge ticketId={ticket.id} status={ticket.status} />
+      {contractRefining ? (
         <Badge
           variant="outline"
           className="text-caption shrink-0 border-accent-highlight/70 text-accent-highlight bg-accent-highlight/10"

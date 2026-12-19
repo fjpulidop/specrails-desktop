@@ -145,17 +145,6 @@ describe('SpecCard', () => {
   })
 
   describe('draft variant', () => {
-    it('renders a Draft pill in place of the priority pill when status=draft', () => {
-      render(
-        <SpecCard
-          ticket={makeTicket({ status: 'draft', priority: null })}
-          onClick={onClickMock}
-        />,
-      )
-      expect(screen.getByText('Draft')).toBeInTheDocument()
-      expect(screen.queryByText('medium')).not.toBeInTheDocument()
-      expect(screen.queryByText('high')).not.toBeInTheDocument()
-    })
 
     it('marks the card with data-draft attribute', () => {
       render(
@@ -196,30 +185,6 @@ describe('SpecCard', () => {
   })
 
   describe('on_review variant', () => {
-    it('renders an On review pill in place of the priority pill', () => {
-      render(
-        <SpecCard
-          ticket={makeTicket({ status: 'on_review', priority: 'high' })}
-          onClick={onClickMock}
-        />,
-      )
-      expect(screen.getByTestId('on-review-badge-42')).toBeInTheDocument()
-      expect(screen.getByText('On review')).toBeInTheDocument()
-      expect(screen.queryByText('high')).not.toBeInTheDocument()
-    })
-
-    it('marks the card with data-on-review and uses the accent-review token', () => {
-      render(
-        <SpecCard
-          ticket={makeTicket({ status: 'on_review' })}
-          onClick={onClickMock}
-        />,
-      )
-      const card = screen.getByText('Build the feature').closest('[role="button"]')!
-      expect(card).toHaveAttribute('data-on-review', 'true')
-      expect(card.outerHTML).toMatch(/accent-review/)
-      expect(card.outerHTML).not.toMatch(/dracula-/)
-    })
 
     it('disables drag (frozen awaiting the PR decision) and drops the grab cursor', () => {
       render(

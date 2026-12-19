@@ -1,0 +1,224 @@
+// The Spec of a card as the server holds it (server/modules/specs/domain/spec-record.ts)
+// and what the screen derives from it. Pure: no React, no network.
+
+import type { RunState } from '../../../components/ui/run-state/run-state'
+
+export type SpecState = 'intent' | 'saved' | 'building' | 'stopped' | 'delivered' | 'closed' | 'discarded'
+export type SpecMode = 'live' | 'alone'
+export type SpecActor = 'agent' | 'person'
+export type CriterionKind = 'checkable' | 'judgement'
+
+export interface SpecCriterion { id: string; text: string; kind: CriterionKind; accepted: boolean; proposedBy: SpecActor; retiredBy?: string }
+export interface SpecQuestion { question: string; answer?: string; delegated?: boolean }
+export interface ReaderMark { id: string; about: 'criterion' | 'coverage' | 'question'; criterionId?: string; text: string; suggestion?: string; state: 'open' | 'dismissed' | 'resolved'; at: string }
+export interface SpecDecision { id: string; text: string; reason: string; at: string; by: SpecActor; criteria?: string[]; outsideSpec?: boolean }
+export interface SpecAmendment { id: string; change: 'added' | 'changed' | 'retired'; criterionId: string; before?: string; after?: string; kind?: CriterionKind; reason: string; at: string; by: SpecActor; state: 'pending' | 'applied' | 'rejected' }
+export interface SpecProof { criterionId: string; kind: 'test' | 'evidence' | 'note'; command?: { repositoryId: string; command: string; args: string[] }; artifact?: string; note?: string; registeredAt: string; passedOn?: string; passedAt?: string }
+export interface ReviewFinding { id: string; blocking: boolean; about: string; ref?: string; text: string; file?: string; line?: number; state: 'open' | 'closed'; openedIn: number; closedIn?: number }
+export interface ReviewRound { round: number; kind: 'full' | 'check'; at: string; candidateHash: string; approved: boolean; summary: string; reviewer?: string }
+
+export interface SpecRules {
+  machine: { strict: boolean; allow: string[] }
+  keepTheBar: boolean
+  budget: { minutes: number | null; spendUsd: number | null }
+  personOnly: { provided: string[] }
+  noProgress: { warnAt: number; stopAt: number } | null
+  specrailsFailure: { retries: number }
+}
+export type SpecRuleName = keyof SpecRules
+export const SPEC_RULE_NAMES: readonly SpecRuleName[] = ['budget', 'machine', 'keepTheBar', 'personOnly', 'noProgress', 'specrailsFailure']
+
+export interface SpecStop { rule: SpecRuleName | 'person'; reason: string; at: string }
+export interface SpecDelivery { branch?: string; prUrl?: string; deliveredAt: string; commits: string[]; withOpenFindings?: boolean; unreviewedChanges?: boolean; pullRequests?: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }> }
+
+export interface SpecRecord {
+  id: number
+  state: SpecState
+  title: string
+  problem: string
+  outcome: string
+  criteria: SpecCriterion[]
+  constraints: string[]
+  outOfScope: string[]
+  repositoryIds?: string[]
+  openQuestions: SpecQuestion[]
+  marks: ReaderMark[]
+  readerSeen?: unknown
+  decisions: SpecDecision[]
+  amendments: SpecAmendment[]
+  proofs: SpecProof[]
+  findings: ReviewFinding[]
+  reviews: ReviewRound[]
+  rules: Partial<SpecRules>
+  mode?: SpecMode
+  conversationId?: string
+  delivery?: SpecDelivery
+  stop?: SpecStop
+  createdAt: string
+  updatedAt: string
+  savedAt?: string
+}
+
+export interface SpecSummary {
+  id: number
+  state: SpecState
+  mode?: SpecMode
+  conversationId?: string
+  title: string
+  criteria: { total: number; accepted: number; proven: number; judgement: number }
+  decisions: number
+  amendments: { applied: number; pending: number }
+  marks: number
+  findings: { open: number; blocking: number }
+  stop?: SpecStop
+  delivery?: { prUrl?: string; withOpenFindings?: boolean }
+  missing?: string[]
+}
+
+export type DeliveryGapKind = 'proof' | 'amendment' | 'verification' | 'review' | 'findings'
+export interface DeliveryGap { kind: DeliveryGapKind; text: string; refs?: string[] }
+export type CheckClass = 'passed' | 'new' | 'preexisting' | 'flaky' | 'environment' | 'not-run'
+export interface VerificationCheck { criterion?: string; kind: 'check' | 'proposed' | 'proof'; command: string; repository: string; class: CheckClass; detail?: string; output?: string }
+export interface LastVerification { status: string; deliverable: boolean; at: string; candidateHash: string; checks: VerificationCheck[]; missing?: string; installed?: string[] }
+
+export type RailStanding = 'stopped' | 'working' | 'delivering' | 'paused-quota' | 'paused-network' | 'queued' | 'watching-ci' | 'delivered'
+export type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'ended-budget' | 'ended-failure' | 'waiting-quota' | 'waiting-network' | 'waiting-ci' | 'waiting-queue'
+export interface RailLogLine { at: string; code: RailLogCode; detail?: string }
+export interface SpecUsage { workedMs: number; spentUsd: number | null; turns: number; turnLive: boolean; held: 'no' | 'quota' | 'network' }
+
+/** Everything the panel shows of one Spec (GET …/tickets/:id/build/state). */
+export interface SpecStanding {
+  record: SpecRecord
+  summary: SpecSummary
+  rules: SpecRules
+  workspace?: { repositories: Array<{ id: string; name: string; path: string; branch: string; baseBranch?: string }> }
+  candidateHash?: string
+  verification?: { candidateHash: string; deliverable: boolean; status: string; at: string }
+  gaps: DeliveryGap[]
+  supervisor: { last?: RailLogLine; log: RailLogLine[] }
+  usage?: SpecUsage
+  lastVerification?: LastVerification
+  standing?: RailStanding
+  delivering: boolean
+}
+
+export interface RailRow {
+  id: number
+  title: string
+  standing: RailStanding
+  conversationId?: string
+  stop?: SpecStop
+  workedMs: number
+  spentUsd: number | null
+  limit: { minutes: number | null; spendUsd: number | null }
+  criteria: { total: number; proven: number }
+  last?: RailLogLine
+  prUrl?: string
+  updatedAt: string
+}
+
+export const activeCriteria = (record: Pick<SpecRecord, 'criteria'>): SpecCriterion[] => record.criteria.filter((criterion) => !criterion.retiredBy)
+export const openMarks = (record: Pick<SpecRecord, 'marks'>): ReaderMark[] => record.marks.filter((mark) => mark.state === 'open')
+export const pendingAmendments = (record: Pick<SpecRecord, 'amendments'>): SpecAmendment[] => record.amendments.filter((item) => item.state === 'pending')
+
+/** What an Intent still lacks before it can be saved, as codes the screen words itself. */
+export type IntentGap =
+  | { kind: 'title' } | { kind: 'problem' } | { kind: 'outcome' } | { kind: 'criteria' }
+  | { kind: 'acceptance'; ids: string[] } | { kind: 'questions'; count: number } | { kind: 'marks'; count: number }
+export function intentGaps(record: Pick<SpecRecord, 'title' | 'problem' | 'outcome' | 'criteria' | 'openQuestions' | 'marks'>): IntentGap[] {
+  const gaps: IntentGap[] = []
+  if (!record.title.trim()) gaps.push({ kind: 'title' })
+  if (!record.problem.trim()) gaps.push({ kind: 'problem' })
+  if (!record.outcome.trim()) gaps.push({ kind: 'outcome' })
+  const criteria = activeCriteria(record)
+  if (!criteria.length) gaps.push({ kind: 'criteria' })
+  const pending = criteria.filter((criterion) => !criterion.accepted).map((criterion) => criterion.id)
+  if (pending.length) gaps.push({ kind: 'acceptance', ids: pending })
+  const unanswered = record.openQuestions.filter((item) => !item.answer && !item.delegated).length
+  if (unanswered) gaps.push({ kind: 'questions', count: unanswered })
+  const marks = openMarks(record).length
+  if (marks) gaps.push({ kind: 'marks', count: marks })
+  return gaps
+}
+
+/** How a criterion stands: nothing shows it yet, something does, it passed on the content as it is now, or it is the person's to judge. */
+export type CriterionStanding = 'unproven' | 'proven' | 'verified' | 'judgement' | 'retired'
+export function criterionStanding(record: Pick<SpecRecord, 'proofs'>, criterion: SpecCriterion, candidateHash?: string): CriterionStanding {
+  if (criterion.retiredBy) return 'retired'
+  if (criterion.kind === 'judgement') return 'judgement'
+  const proof = record.proofs.find((item) => item.criterionId === criterion.id)
+  if (!proof) return 'unproven'
+  return candidateHash && proof.passedOn === candidateHash ? 'verified' : 'proven'
+}
+export const proofOf = (record: Pick<SpecRecord, 'proofs'>, criterionId: string): SpecProof | undefined => record.proofs.find((item) => item.criterionId === criterionId)
+export const proofCommandLine = (proof: SpecProof): string => proof.command ? [proof.command.command, ...proof.command.args].join(' ') : ''
+
+/** Whether the last verification describes the content as it is now. */
+export function verificationIsCurrent(standing: Pick<SpecStanding, 'candidateHash' | 'lastVerification'>): boolean {
+  return !!standing.lastVerification && !!standing.candidateHash && standing.lastVerification.candidateHash === standing.candidateHash
+}
+
+/** A Spec's state in the app's status vocabulary. A rail speaks through its own standing. */
+export function specRunState(state: SpecState, standing?: RailStanding): RunState {
+  if (standing) return railRunState(standing)
+  switch (state) {
+    case 'intent': case 'saved': return 'queued'
+    case 'building': return 'working'
+    case 'stopped': return 'blocked'
+    case 'delivered': return 'review'
+    case 'closed': return 'done'
+    case 'discarded': return 'stopped'
+  }
+}
+export function railRunState(standing: RailStanding): RunState {
+  switch (standing) {
+    case 'stopped': return 'blocked'
+    case 'working': case 'delivering': case 'watching-ci': return 'working'
+    case 'paused-quota': case 'paused-network': return 'paused'
+    case 'queued': return 'queued'
+    case 'delivered': return 'review'
+  }
+}
+
+/** What waits for the person on a Spec. The order is the order it is shown in. */
+export type PersonTask =
+  | { kind: 'amendment'; amendment: SpecAmendment }
+  | { kind: 'deliver' }
+  | { kind: 'stopped'; stop: SpecStop }
+  | { kind: 'findings'; ids: string[] }
+export function personTasks(standing: Pick<SpecStanding, 'record' | 'gaps'>): PersonTask[] {
+  const { record, gaps } = standing
+  const tasks: PersonTask[] = pendingAmendments(record).map((amendment) => ({ kind: 'amendment', amendment }))
+  if (record.state === 'stopped' && record.stop) tasks.push({ kind: 'stopped', stop: record.stop })
+  if (record.state === 'building' && (record.mode ?? 'live') === 'live') {
+    // With the person present the gate checks everything and then waits for their word.
+    if (gaps.length === 0) tasks.push({ kind: 'deliver' })
+    // The reviews ran out and findings still block: only the person can say it goes out as it is.
+    else if (reviewsExhausted(record) && gaps.every((gap) => gap.kind === 'findings')) tasks.push({ kind: 'findings', ids: gaps.flatMap((gap) => gap.refs ?? []) })
+  }
+  return tasks
+}
+/** One full review and at most two that only check: after that no review is left. */
+export function reviewsExhausted(record: Pick<SpecRecord, 'reviews'>): boolean {
+  const lastFull = record.reviews.map((round) => round.kind).lastIndexOf('full')
+  return lastFull !== -1 && record.reviews.length - 1 - lastFull >= 2
+}
+/** What a summary alone says waits for the person (the mission list's attention dot). */
+export function summaryNeedsPerson(summary: Pick<SpecSummary, 'state' | 'amendments'>): boolean {
+  return summary.state === 'stopped' || summary.amendments.pending > 0
+}
+
+/** How much of each limit is used, 0 to 1; null where there is no limit or the figure is unknown. */
+export function limitUsed(usage: Pick<SpecUsage, 'workedMs' | 'spentUsd'> | undefined, limit: SpecRules['budget']): { time: number | null; spend: number | null } {
+  return {
+    time: usage && limit.minutes !== null ? Math.min(1, usage.workedMs / (limit.minutes * 60_000)) : null,
+    spend: usage && limit.spendUsd !== null && usage.spentUsd !== null ? Math.min(1, usage.spentUsd / limit.spendUsd) : null,
+  }
+}
+
+/** The pull requests of a delivery, and whether any repository kept its work local (no remote). */
+export function deliveryLinks(delivery: SpecDelivery | undefined): { pullRequests: string[]; localBranches: string[] } {
+  if (!delivery) return { pullRequests: [], localBranches: [] }
+  const pullRequests = [...new Set([delivery.prUrl, ...(delivery.pullRequests ?? []).map((item) => item.prUrl)].filter((url): url is string => !!url))]
+  return { pullRequests, localBranches: (delivery.pullRequests ?? []).filter((item) => item.local).map((item) => item.branch) }
+}

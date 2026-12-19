@@ -1,0 +1,404 @@
+{
+  "loading": "スペックを読み込み中",
+  "untitled": "無題",
+  "state": {
+    "intent": "Intent",
+    "saved": "保存済み",
+    "building": "実装中",
+    "stopped": "停止",
+    "delivered": "納品済み",
+    "closed": "クローズ済み",
+    "discarded": "破棄済み"
+  },
+  "standing": {
+    "queued": "開始待ち",
+    "working": "単独で作業中",
+    "delivering": "納品中",
+    "paused-quota": "一時停止中：利用上限",
+    "paused-network": "一時停止中：接続なし",
+    "watching-ci": "チェックを監視中",
+    "delivered": "納品済み",
+    "stopped": "停止"
+  },
+  "mode": {
+    "live": "あなたと一緒",
+    "alone": "レール上",
+    "goLive": "ライブで一緒に作業する",
+    "goAlone": "単独で続けさせる…",
+    "explain": {
+      "live": "エージェントは、基準の改定、スペック外の修正、納品の前に、あなたに確認します。",
+      "alone": "エージェントが自分で判断し、決定をすべて記録して、単独で納品します。介入するには会話に書き込んでください。"
+    }
+  },
+  "fields": {
+    "title": "タイトル",
+    "problem": "課題",
+    "outcome": "結果",
+    "criteria": "基準",
+    "constraints": "制約",
+    "outOfScope": "対象外",
+    "questions": "未解決の問い"
+  },
+  "strip": {
+    "label": "スペック",
+    "labelIntent": "Intent",
+    "branchLabel": "スペックのブランチ",
+    "intentEmpty": "Intent を定義中",
+    "intent_one": "基準 {{count}} 件の Intent",
+    "intent_other": "基準 {{count}} 件の Intent",
+    "intentPending_one": "保存まであと {{count}} 件",
+    "intentPending_other": "保存まであと {{count}} 件",
+    "intentReady": "保存できます",
+    "building": "あなたと一緒に実装中",
+    "task": {
+      "amendment": "エージェントが基準の改定を求めています",
+      "deliver": "納品の準備完了：あなたの承認待ち",
+      "findings": "レビュー回数を使い切り、ブロックする指摘が残っています",
+      "stopped": "スペックが停止しました"
+    }
+  },
+  "intent": {
+    "heading": "Intent",
+    "criteriaHint": "どれも、誰が見ても「はい」か「いいえ」で答えられるものにします。",
+    "criterionLabel": "基準 {{id}}",
+    "kindLabel": "{{id}} を満たしたと判断できるのは誰か",
+    "accept": "受け入れる",
+    "accepted": "受け入れ済み",
+    "acceptAll_one": "保留中の {{count}} 件を受け入れる",
+    "acceptAll_other": "保留中の {{count}} 件を受け入れる",
+    "wordedByAgent": "エージェントが文面を作成",
+    "addCriterion": "基準を追加",
+    "removeCriterion": "{{id}} を削除",
+    "onePerLine": "1 行に 1 つ",
+    "questionsHint": "それぞれに答えるか、エージェントに任せます。",
+    "answerLabel": "回答：{{question}}",
+    "delegate": "エージェントに任せる",
+    "delegated": "エージェントに任せました。エージェントが判断し、理由を記録します。",
+    "readerHeading": "初見の読み手がマークした点",
+    "gapsHeading": "保存する前に",
+    "readyUnread": "不足はありません。保存すると、まずこの会話を見ていない初見の読み手が読みます。",
+    "readyRead": "不足はなく、初見の読み手も読み終えています。",
+    "check": "初見の読み手に確認してもらう",
+    "checking": "読み取り中…",
+    "save": "スペックとして保存",
+    "saving": "保存中…",
+    "placeholder": {
+      "title": "ひとことで表す名前",
+      "problem": "なぜやる価値があるのか",
+      "outcome": "完了したときに成り立っていること",
+      "criterion": "完了したときに確認できること",
+      "answer": "あなたの回答",
+      "constraints": "守るべきこと：技術、互換性、スタイル",
+      "outOfScope": "手を付けないもの"
+    },
+    "mark": {
+      "label": "読み手のマーク",
+      "suggestion": "提案：",
+      "useSuggestion": "提案を使う",
+      "addAsCriterion": "基準として追加",
+      "dismiss": "このままでよい"
+    },
+    "gap": {
+      "title": "タイトルがありません。",
+      "problem": "どの課題を解決するのかが書かれていません。",
+      "outcome": "完了したときに何が成り立つのかが書かれていません。",
+      "criteria": "基準が少なくとも 1 件必要です。",
+      "acceptance_one": "{{ids}} はエージェントが文面を作成したもので、あなたの受け入れを待っています。",
+      "acceptance_other": "{{ids}} はエージェントが文面を作成したもので、あなたの受け入れを待っています。",
+      "questions_one": "未解決の問い {{count}} 件が、回答もエージェントへの一任もされていません。",
+      "questions_other": "未解決の問い {{count}} 件が、回答もエージェントへの一任もされていません。",
+      "marks_one": "読み手のマーク {{count}} 件が、解決も見送りもされていません。",
+      "marks_other": "読み手のマーク {{count}} 件が、解決も見送りもされていません。"
+    }
+  },
+  "criteria": {
+    "progress": "{{proven}}/{{total}} 証明あり",
+    "kind": {
+      "checkable": "チェック可能",
+      "judgement": "あなたが判断"
+    },
+    "standing": {
+      "unproven": "証明なし",
+      "proven": "証明あり",
+      "verified": "現在の内容で検証済み",
+      "judgement": "あなたが判断",
+      "retired": "{{amendment}} により取り下げ"
+    }
+  },
+  "amend": {
+    "add": "基準を追加",
+    "change": "{{id}} を変更",
+    "retire": "{{id}} を取り下げる",
+    "text": "基準",
+    "textPlaceholder": "完了したときに確認できること",
+    "kind": "満たしたと判断できるのは誰か",
+    "reason": "理由",
+    "reasonPlaceholder": "変更する理由",
+    "rejected": "却下",
+    "title": {
+      "added": "新しい基準",
+      "changed": "{{id}} を変更",
+      "retired": "{{id}} を取り下げる"
+    },
+    "submit": {
+      "added": "追加する",
+      "changed": "変更する",
+      "retired": "取り下げる"
+    },
+    "did": {
+      "added": "{{id}} を追加：{{after}}",
+      "changed": "{{id}} を変更：「{{before}}」→「{{after}}」",
+      "retired": "{{id}} を取り下げ：「{{before}}」"
+    }
+  },
+  "gaps": {
+    "heading": "納品までに残っていること",
+    "none": "ありません。すべての基準に証明があり、検証とレビューも済んでいます。",
+    "proof_one": "{{refs}} にはまだ証明がありません。",
+    "proof_other": "{{refs}} にはまだ証明がありません。",
+    "amendment_one": "{{refs}} はあなたの回答を待っています。",
+    "amendment_other": "{{refs}} はあなたの回答を待っています。",
+    "findings_one": "{{refs}} はブロックするレビューの指摘です。",
+    "findings_other": "{{refs}} はブロックするレビューの指摘です。",
+    "reviewNone": "まだレビューされていません。",
+    "reviewStale": "最後のレビューの後に内容が変わりました。",
+    "verificationNone": "現在の内容は検証されていません。",
+    "verificationFailed": "この内容の最後の検証は合格しませんでした。"
+  },
+  "verification": {
+    "heading": "最後の検証",
+    "never": "まだ何も検証されていません。",
+    "passed": "合格。現在の内容をそのまま反映しています。",
+    "failed": "不合格。",
+    "stale": "その後に内容が変わったため、現在の内容を反映していません。",
+    "counts": "{{passed}}/{{total}} 合格",
+    "output": "出力",
+    "class": {
+      "new_one": "この変更による失敗 {{count}} 件",
+      "new_other": "この変更による失敗 {{count}} 件",
+      "preexisting_one": "以前から失敗していたもの {{count}} 件",
+      "preexisting_other": "以前から失敗していたもの {{count}} 件",
+      "flaky_one": "2 回目で合格したもの {{count}} 件",
+      "flaky_other": "2 回目で合格したもの {{count}} 件",
+      "environment_one": "このマシンで開始できなかったもの {{count}} 件",
+      "environment_other": "このマシンで開始できなかったもの {{count}} 件"
+    }
+  },
+  "review": {
+    "heading": "レビュー",
+    "rounds_one": "レビュー {{count}} 回",
+    "rounds_other": "レビュー {{count}} 回",
+    "approved": "承認されました。",
+    "notApproved": "承認されていません。",
+    "blocking": "ブロック",
+    "note": "メモ",
+    "closed_one": "解決済みの指摘 {{count}} 件",
+    "closed_other": "解決済みの指摘 {{count}} 件"
+  },
+  "decisions": {
+    "heading": "決定と改定",
+    "outsideSpec": "スペック外の修正",
+    "by": {
+      "agent": "エージェント",
+      "person": "あなた"
+    }
+  },
+  "rules": {
+    "heading": "ルールと上限",
+    "noLimit": "上限なし",
+    "changedForSpec": "このスペック用に変更済み",
+    "name": {
+      "budget": "上限",
+      "machine": "マシン",
+      "keepTheBar": "ハードルを下げない",
+      "personOnly": "人だけが持つもの",
+      "noProgress": "進展なし",
+      "specrailsFailure": "Specrails の障害",
+      "person": "あなた自身の判断"
+    },
+    "hint": {
+      "budget": "このスペックでエージェントが作業できる時間と使える金額の上限です。利用上限やネットワークを待つ時間は数えません。",
+      "machine": "厳格：sudo、システム設定の変更、中身を確認しないダウンロード、認証情報の使用はしません。ツールは現在のユーザー用にだけインストールします。",
+      "keepTheBar": "テストの削除や無効化、しきい値の引き下げで合格させることはありません。誤ったテストは修正し、その旨を伝えます。",
+      "personOnly": "キー、アカウント、支払い、他人の権限。ここで事前に渡していない限り、停止して必要なものを伝えます。",
+      "noProgress": "同じ失敗が何度も続く場合：まずやり方を変えるよう警告し、その後停止します。",
+      "specrailsFailure": "Specrails 自体が失敗した場合は再試行し、その後停止します。回避することはありません。"
+    },
+    "unit": {
+      "minutes": "分"
+    },
+    "field": {
+      "allow": "このスペックに限り許可",
+      "allowPlaceholder": "1 行に 1 つ：このスペックに必要なインストールやアクセス",
+      "provided": "事前に渡すもの",
+      "providedPlaceholder": "1 行に 1 つ：必要になるものの場所",
+      "warnAt": "警告までの繰り返し回数",
+      "stopAt": "停止までの繰り返し回数",
+      "retries": "再試行回数"
+    },
+    "usage": {
+      "time": "時間",
+      "spend": "支出",
+      "of": "{{used}} / {{limit}}",
+      "unknown": "未報告"
+    },
+    "summary": {
+      "budgetBoth": "上限：作業 {{time}}、支出 {{spend}}。",
+      "budgetTime": "上限：作業 {{time}}。支出の上限なし。",
+      "budgetSpend": "上限：{{spend}}。時間の上限なし。",
+      "budgetNone": "時間にも支出にも上限なし。",
+      "machineStrict": "マシン：厳格。",
+      "machineRelaxed": "マシン：緩和。",
+      "machineAllow": "マシン：厳格（{{allowed}} は許可）。",
+      "keepTheBarOn": "ハードルを下げない：合格のためにテストを削除したり緩めたりしません。",
+      "keepTheBarOff": "ハードルを下げない：オフ。テストを削除できます。",
+      "personOnlyStop": "人だけが持つもの：停止して伝えます。",
+      "personOnlyProvided": "人だけが持つもの：事前に渡し済み（{{provided}}）。",
+      "noProgress": "進展なし：{{warnAt}} 回繰り返すと警告、{{stopAt}} 回で停止。",
+      "noProgressOff": "進展なし：オフ。",
+      "specrailsFailure_one": "Specrails の障害：{{count}} 回再試行し、その後停止。",
+      "specrailsFailure_other": "Specrails の障害：{{count}} 回再試行し、その後停止。"
+    }
+  },
+  "stop": {
+    "by": "停止の理由：{{rule}}",
+    "why": {
+      "budget": "このスペックに設定した時間または支出を使い切りました。作業はそのまま残っています。",
+      "noProgress": "同じ失敗が繰り返され、何も進みませんでした。",
+      "specrailsFailure": "Specrails 自体の失敗が続きました。エージェントはそれを回避しません。"
+    }
+  },
+  "log": {
+    "heading": "スーパーバイザーが行ったこと",
+    "earlier_one": "以前の {{count}} 行",
+    "earlier_other": "以前の {{count}} 行",
+    "started": "エージェントに最初のターンを渡しました。",
+    "continued": "納品のないままターンが終わったため、エージェントに続行を指示しました。",
+    "warned-budget": "上限の大半を使ったため、エージェントに納品へ進むよう指示しました。",
+    "warned-no-progress": "同じ失敗が繰り返されているため、エージェントにやり方を変えるよう指示しました。",
+    "woken-ci": "プルリクエストのチェックが失敗したため、エージェントを起こして修正させました。",
+    "woken-conflict": "プルリクエストをそのままマージできなくなったため、エージェントを起こして解決させました。",
+    "stopped": "作業を停止しました。",
+    "finished": "納品済みでチェックも通りました：レールは終了です。",
+    "ended-budget": "納品後に上限を使い切りました：レールは終了し、納品はそのまま残ります。",
+    "ended-failure": "納品後も Specrails 自体の失敗が続きました：レールは終了し、納品はそのまま残ります。",
+    "waiting-quota": "プロバイダーの利用上限がリセットされるのを待っています。",
+    "waiting-network": "接続が戻るのを待っています。",
+    "waiting-ci": "プルリクエストのチェックを待っています。",
+    "waiting-queue": "空きを待っています：他のレールが作業中です。"
+  },
+  "tasks": {
+    "heading": "あなたの対応待ち",
+    "amendment": {
+      "accept": "受け入れる",
+      "reject": "却下",
+      "asks": {
+        "added": "エージェントが基準の追加を求めています",
+        "changed": "エージェントが {{id}} の変更を求めています",
+        "retired": "エージェントが {{id}} の取り下げを求めています"
+      }
+    },
+    "deliver": {
+      "ready": "すべて通りました。納品しますか？",
+      "detail": "すべての基準に証明があり、チェックは通り、レビューも承認しています。納品すると作業がコミットされ、ドラフトのプルリクエストが開きます。",
+      "action": "納品する"
+    },
+    "findings": {
+      "title_one": "レビュー回数を使い切りましたが、{{ids}} がまだブロックしています。",
+      "title_other": "レビュー回数を使い切りましたが、{{ids}} がまだブロックしています。",
+      "detail": "解決のためのレビューは残っていません。指摘を明示したまま納品するか、エージェントとの作業を続けられます。",
+      "action": "指摘を明示して納品",
+      "confirmTitle": "ブロックする指摘が残ったまま納品しますか？",
+      "confirmBody": "プルリクエストの冒頭にその旨を記載し、各指摘を一覧にします。"
+    },
+    "stopped": {
+      "resume": "ライブで引き継ぐ",
+      "relaunch": "余裕を持たせて再起動…",
+      "discard": "破棄"
+    }
+  },
+  "deliver": {
+    "delivering": "納品中… {{elapsed}}",
+    "done": "納品しました。",
+    "notDelivered": "納品されませんでした"
+  },
+  "delivery": {
+    "pullRequest": "プルリクエスト",
+    "pullRequestN": "プルリクエスト {{number}}",
+    "local": "このリポジトリにはリモートがありません。作業はブランチ {{branch}} にコミットされています。",
+    "withOpenFindings": "ブロックするレビューの指摘が残ったまま納品されました。",
+    "unreviewedChanges": "最後のレビューの後に加えられた変更があります。"
+  },
+  "build": {
+    "prompt": "保存しました。エージェントと一緒に実装するか、エージェントに単独で実装させます。",
+    "live": "ライブで実装",
+    "alone": "レールで起動…"
+  },
+  "launch": {
+    "moreRules": "その他のルール",
+    "forProject": "このプロジェクトの今後のスペックにもこのルールを使う",
+    "title": {
+      "launch": "レールで起動",
+      "relaunch": "余裕を持たせて再起動",
+      "rules": "このスペックのルール"
+    },
+    "description": {
+      "launch": "誰も立ち会わずにエージェントが実装し、納品するか、以下のルールのいずれかで停止するまで続けます。ルールを変更できるのはあなただけです。",
+      "relaunch": "停止したところから続けます。作業、決定、指摘はそのままです。足りなかったものを与えてください。",
+      "rules": "スペックを単独で実装している間、有効です。変更できるのはあなただけです。"
+    },
+    "confirm": {
+      "launch": "起動",
+      "relaunch": "再起動",
+      "rules": "ルールを保存"
+    }
+  },
+  "actions": {
+    "more": "その他の操作",
+    "openConversation": "会話を開く",
+    "rules": "ルールを変更",
+    "rulesHint": "このスペックに適用する、レールの上限とその他のルール。",
+    "close": "クローズする",
+    "closeHint": "作業は取り込み済みです。これ以上は何も起こりません。",
+    "takeBack": "納品を取り下げる",
+    "takeBackHint": "プルリクエストを閉じます。作業は残り、スペックは停止したまま待機します。",
+    "restore": "復元"
+  },
+  "takeBack": {
+    "confirmTitle": "納品を取り下げますか？",
+    "confirmBody": "プルリクエストは閉じられます。作業はそのまま残り、スペックは停止した状態で再開を待ちます。",
+    "reason": "理由",
+    "reasonPlaceholder": "取り下げる理由"
+  },
+  "discard": {
+    "action": "破棄",
+    "hint": "スペックを破棄します。作業はそのまま残り、復元できます。",
+    "confirmTitle": "このスペックを破棄しますか？",
+    "confirmBody": "作業中のものの一覧から外れます。作業はそのまま残り、復元できます。"
+  },
+  "rails": {
+    "title": "レール",
+    "subtitle": "エージェントが単独で実装するスペック。",
+    "notStarted": "未開始",
+    "summary_one": "レール {{count}} 本 · {{capacity}} 枠中 {{working}} 本が作業中",
+    "summary_other": "レール {{count}} 本 · {{capacity}} 枠中 {{working}} 本が作業中",
+    "empty": {
+      "title": "レールはまだありません",
+      "description": "保存済みのスペックをレールで起動すると、エージェントが単独で実装している間、作業時間と支出とともにここに表示されます。"
+    }
+  },
+  "board": {
+    "stoppedBy": "停止：{{rule}}",
+    "onRail": "レール上",
+    "originalText": "カードの元のテキスト"
+  },
+  "notify": {
+    "delivered": "納品済み",
+    "stopped": "停止の理由：{{rule}}"
+  },
+  "errors": {
+    "refused": "実行できませんでした",
+    "specrailsFailed": "Specrails 自体が失敗しました。あなたの操作が原因ではありません。",
+    "unreachable": "スペックを読み込めませんでした"
+  }
+}

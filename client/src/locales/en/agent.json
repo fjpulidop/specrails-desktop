@@ -275,6 +275,9 @@
     "jobs": "Jobs",
     "closeJobs": "Close jobs",
     "resizeJobs": "Resize jobs pane",
+    "rails": "Rails",
+    "closeRails": "Close rails",
+    "resizeRails": "Resize rails pane",
     "noJobs": "No jobs yet — ask the agent to launch one",
     "analytics": "Analytics",
     "closeAnalytics": "Close analytics",
@@ -1478,6 +1481,7 @@
     "automaticTurn": "Automatic turn · Back to Intent",
     "openingTurn": "Automatic turn · Entered Intent",
     "networkTurn": "Automatic turn · Resumes after the outage",
+    "railTurn": "Automatic turn · The rail's supervisor",
     "titleFailure": "Why the hand-off stopped"
   },
   "turnErrors": {
