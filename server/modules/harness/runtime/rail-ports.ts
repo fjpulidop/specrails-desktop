@@ -8,7 +8,7 @@ import type { SpecRecord } from '../../specs/domain/spec-record'
 import type { SpecChange } from '../../specs/runtime/spec-records'
 import type { CiState } from '../domain/supervisor'
 import type { BuildEnv } from './build-service'
-import { closeMergedSpecs, superviseRails, type ConversationFacts, type RailPorts } from './rail-supervisor'
+import { closeMergedSpecs, superviseRails, wakeConflictedDeliveries, type ConversationFacts, type RailPorts } from './rail-supervisor'
 import { superviseChains, type ChainPorts } from './chain-build'
 
 interface ConversationTotals { turns: number; workedMs: number; spentUsd: number | null }
@@ -95,7 +95,7 @@ export function startRailSupervisor(ports: RailPorts, intervalMs = 15_000, onErr
     const lookAtMerges = ++passes % mergedEvery === 0
     // Chains first: the Spec a chain starts in this pass is a rail the same pass gives its first turn.
     const startNext = chains ? superviseChains(chains).catch(onError) : Promise.resolve()
-    startNext.then(() => superviseRails(ports)).then(() => lookAtMerges ? closeMergedSpecs(ports) : undefined).catch(onError).finally(() => { running = false })
+    startNext.then(() => superviseRails(ports)).then(async () => { if (lookAtMerges) { await closeMergedSpecs(ports); await wakeConflictedDeliveries(ports) } }).catch(onError).finally(() => { running = false })
   }, intervalMs)
   if (typeof timer.unref === 'function') timer.unref()
   return () => clearInterval(timer)

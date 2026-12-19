@@ -14,7 +14,7 @@ import { randomUUID } from 'crypto'
 import { closeSpec, stopBuilding, type SpecRecord } from '../../specs/domain/spec-record'
 import { changeSpec, specRules, type SpecChange } from '../../specs/runtime/spec-records'
 import { listSpecRecords, specRecordDir } from '../../specs/runtime/spec-record-store'
-import { superviseRail, type CiState, type RailAction, type RailFacts } from '../domain/supervisor'
+import { RAIL_TEXTS, superviseRail, type CiState, type RailAction, type RailFacts } from '../domain/supervisor'
 import type { BuildEnv } from './build-service'
 import { readSpecWorkspace, readStoredVerification } from './spec-workspace'
 
@@ -28,6 +28,8 @@ export interface RailState {
   told: { budget?: boolean; noProgress?: boolean }
   /** The delivered commit whose failing checks the agent was already woken for. */
   wokenFor?: string
+  /** The head whose merge conflict the agent was already woken for, after its rail had finished. */
+  conflictFor?: string
   harnessFailures: number
   finished?: boolean
   /** Why it is waiting, so the same wait is written once. */
@@ -206,6 +208,46 @@ export async function closeMergedSpecs(ports: Pick<RailPorts, 'projects' | 'merg
     }
   }
   return closed
+}
+
+/** How long after its delivery a pull request that stops merging cleanly still wakes its agent. */
+const CONFLICT_WATCH_MS = 7 * 24 * 60 * 60 * 1000
+/**
+ * A delivered pull request that no longer merges cleanly (another one went in first) wakes the agent that
+ * delivered it, once per head: on a rail it brings its branch up to date and delivers again; with the person
+ * present it tells them first. The CI of what it then delivers is watched again. Specs that share a pull
+ * request (a chain) wake only the one that delivered last. Looked at with the merges, far less often than the rails.
+ */
+export async function wakeConflictedDeliveries(ports: Pick<RailPorts, 'projects' | 'ci' | 'say' | 'moved' | 'now'>): Promise<Array<{ projectId: string; id: number }>> {
+  const woken: Array<{ projectId: string; id: number }> = []
+  const now = ports.now().getTime()
+  for (const { projectId, env } of ports.projects()) {
+    const latest = new Map<string, SpecRecord>()
+    for (const record of listSpecRecords(env.projectHome)) {
+      if (record.state !== 'delivered' || !record.conversationId) continue
+      if (!(now - Date.parse(record.delivery?.deliveredAt ?? '') < CONFLICT_WATCH_MS)) continue
+      for (const url of deliveredPullRequests(record)) {
+        const seen = latest.get(url)
+        if (!seen || (seen.delivery?.deliveredAt ?? '') < (record.delivery?.deliveredAt ?? '')) latest.set(url, record)
+      }
+    }
+    for (const record of new Set(latest.values())) {
+      const checks = await ports.ci(projectId, record).catch(() => null)
+      if (checks?.state !== 'conflict') continue
+      const head = checks.head ?? record.delivery?.commits.at(-1) ?? ''
+      const state = readRailState(env, record.id) ?? fresh()
+      if (state.conflictFor === head) continue
+      const live = (record.mode ?? 'live') === 'live'
+      ports.say(record.conversationId!, live ? RAIL_TEXTS.conflictLive(checks.detail ?? '') : RAIL_TEXTS.conflict(checks.detail ?? ''), `delivered:${projectId}:${record.id}:conflict:${head}`)
+      const at = ports.now().toISOString()
+      // Watched again: what the agent delivers next has its checks read like any delivery's.
+      writeRailState(env, record.id, { ...state, conflictFor: head, wokenFor: head, finished: false, started: true, waiting: undefined,
+        log: [...state.log, { at, code: 'woken-conflict' as const, ...(checks.detail ? { detail: checks.detail.slice(0, 300) } : {}) }].slice(-LOG_LIMIT) })
+      ports.moved(projectId, record)
+      woken.push({ projectId, id: record.id })
+    }
+  }
+  return woken
 }
 
 /** The last thing the supervisor did for a Spec, and its whole log. */

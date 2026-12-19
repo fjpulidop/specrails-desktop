@@ -6,7 +6,7 @@ import { acceptCriteria, applyReaderPass, markDelivered, saveSpec, setRule, star
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
 import type { BuildEnv } from './build-service'
 import { presentIntent } from './intent-service'
-import { closeMergedSpecs, noteHarnessOutcome, railLog, readRailState, resetRailState, superviseRails, type ConversationFacts, type RailPorts } from './rail-supervisor'
+import { closeMergedSpecs, noteHarnessOutcome, railLog, readRailState, resetRailState, superviseRails, wakeConflictedDeliveries, type ConversationFacts, type RailPorts } from './rail-supervisor'
 import { storeVerification, writeSpecWorkspace } from './spec-workspace'
 import type { CiState } from '../domain/supervisor'
 
@@ -351,6 +351,50 @@ describe('watching a delivery made with the person present', () => {
     const before = (p.ci as ReturnType<typeof vi.fn>).mock.calls.length
     await superviseRails(p)
     expect((p.ci as ReturnType<typeof vi.fn>).mock.calls.slice(before).some(([, record]) => (record as { id: number }).id === old)).toBe(false)
+  })
+})
+
+describe('a delivery another merge left in conflict', () => {
+  const deliverTo = (id: number, url: string, commit: string): void => { changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/x', prUrl: url, commit }, at)) }
+
+  it('wakes the agent that delivered last, once per head, and watches its next delivery again', async () => {
+    const finished = rail('conv-1')
+    const p = ports()
+    await superviseRails(p)
+    deliverTo(finished, 'https://example.test/pr/1', 'sha1')
+    conversations['conv-1'] = base({ turnsEnded: 1 })
+    ciAnswer = { state: 'passing', head: 'sha1' }
+    await superviseRails(p)
+    expect(codes(finished)).toContain('finished')
+    // Another pull request went in first: this one no longer merges.
+    clock = Date.now()
+    ciAnswer = { state: 'conflict', head: 'sha1', detail: 'CHANGELOG.md' }
+    expect(await wakeConflictedDeliveries(p)).toEqual([{ projectId: 'p1', id: finished }])
+    expect(talks.at(-1)).toMatchObject({ to: 'conv-1', text: expect.stringContaining('no longer merges cleanly') })
+    expect(await wakeConflictedDeliveries(p)).toEqual([])
+    expect(readRailState(env, finished)).toMatchObject({ finished: false, conflictFor: 'sha1' })
+    // It brought its branch up to date and delivered again: its checks are read like any delivery's.
+    deliverTo(finished, 'https://example.test/pr/1', 'sha2')
+    ciAnswer = { state: 'passing', head: 'sha2' }
+    await superviseRails(p)
+    expect(codes(finished).slice(-2)).toEqual(['woken-conflict', 'finished'])
+  })
+
+  it('wakes only the last Spec of a shared pull request, and nothing delivered more than a week ago', async () => {
+    const first = rail('conv-a'), second = rail('conv-b')
+    deliverTo(first, 'https://example.test/pr/7', 'sha1')
+    deliverTo(second, 'https://example.test/pr/7', 'sha2')
+    const live = rail('conv-live', 'live')
+    deliverTo(live, 'https://example.test/pr/8', 'sha3')
+    ciAnswer = { state: 'conflict', head: 'sha9' }
+    clock = Date.now()
+    const woken = await wakeConflictedDeliveries(ports())
+    expect(woken.map(item => item.id).sort()).toEqual([second, live].sort())
+    expect(talks.find(talk => talk.to === 'conv-live')!.text).toContain('The person is here')
+    talks = []
+    clock = Date.now() + 8 * 24 * 60 * 60 * 1000
+    ciAnswer = { state: 'conflict', head: 'sha10' }
+    expect(await wakeConflictedDeliveries(ports())).toEqual([])
   })
 })
 
