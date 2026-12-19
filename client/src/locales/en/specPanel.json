@@ -431,6 +431,7 @@
     "place": "{{name}} · {{position}}/{{total}}",
     "waitsFor": "Waits for #{{id}}",
     "heldBySpecrails": "Specrails held it: {{reason}}",
+    "heldHint": "Nothing new starts until it is launched again. A Spec already at work goes on.",
     "stoppedAt": "#{{id}} stopped. The Specs behind it wait until it goes on.",
     "planHint_one": "{{count}} Intent is not saved yet.",
     "planHint_other": "{{count}} Intents are not saved yet.",

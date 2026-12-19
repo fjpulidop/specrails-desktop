@@ -431,6 +431,7 @@
     "place": "{{name}} · {{position}}/{{total}}",
     "waitsFor": "#{{id}} を待機中",
     "heldBySpecrails": "Specrails が一時停止しました：{{reason}}",
+    "heldHint": "再開するまで新しい Spec は始まりません。作業中の Spec はそのまま続きます。",
     "stoppedAt": "#{{id}} が停止しました。後ろの Spec は再開されるまで待ちます。",
     "planHint_one": "保存されていない Intent が {{count}} 件あります。",
     "planHint_other": "保存されていない Intent が {{count}} 件あります。",

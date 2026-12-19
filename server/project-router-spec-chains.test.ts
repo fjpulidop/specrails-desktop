@@ -97,6 +97,21 @@ describe('chains of Specs', () => {
     expect([homeless.status, homeless.body.error]).toEqual([409, 'missing-field'])
   })
 
+  it('are listed with what is still to do first, and a Spec says why it stopped only while it is stopped', async () => {
+    const [a, b, c] = [await spec('First'), await spec('Second'), await spec('Third')]
+    const finished = (await request(app).post(`${api}/spec-chains`).send({ name: 'Finished', specs: [a] })).body.chain.id as string
+    const waiting = (await request(app).post(`${api}/spec-chains`).send({ name: 'Waiting', specs: [b, c] })).body.chain.id as string
+    const projectHome = projectHomeDir('proj')
+    const stop = { rule: 'budget' as const, reason: 'Its limit ran out.', at: '2026-12-19T10:05:00.000Z' }
+    // The first chain's only Spec was discarded with its last stop still on file; the second's first Spec is stopped now.
+    writeSpecRecord(projectHome, { ...readSpecRecord(projectHome, a)!, state: 'discarded', stop })
+    writeSpecRecord(projectHome, { ...readSpecRecord(projectHome, b)!, state: 'stopped', mode: 'alone', stop })
+    const listed = (await request(app).get(`${api}/spec-chains`)).body.chains as Array<Record<string, any>>
+    expect(listed.map(chain => chain.id)).toEqual([waiting, finished])
+    expect(listed[0]!.members[0].stop).toMatchObject({ rule: 'budget' })
+    expect(listed[1]!.members[0]).not.toHaveProperty('stop')
+  })
+
   it('refuse with the reason: no such chain, no such Spec, a Spec already in a chain, an Intent at launch', async () => {
     const first = await spec('First'), draft = await spec('Draft', false)
     await request(app).post(`${api}/spec-chains`).send({ name: 'A', specs: [first, draft] })

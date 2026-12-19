@@ -238,3 +238,15 @@ export function mayTakeBackInChain(members: readonly ChainMember[], specId: numb
   if (index === -1) return true
   return !members.slice(index + 1).some(member => started(member))
 }
+
+const LIST_RANK: Record<ChainProgress['standing'], number> = { stopped: 0, held: 2, working: 1, checks: 1, ready: 3, plan: 3, done: 4 }
+/**
+ * The order the chains of a project are listed in, for every client: what
+ * waits for the person first (a Spec stopped, or Specrails held the chain and
+ * says why), then what is at work, then what the person holds, then what has
+ * not been launched, and what finished last. The newest change first within each.
+ */
+export function chainListOrder(a: Pick<ChainProgress, 'standing'> & Pick<SpecChain, 'heldReason' | 'updatedAt'>, b: Pick<ChainProgress, 'standing'> & Pick<SpecChain, 'heldReason' | 'updatedAt'>): number {
+  const rank = (chain: typeof a): number => chain.standing === 'held' && chain.heldReason ? 0 : LIST_RANK[chain.standing]
+  return rank(a) - rank(b) || b.updatedAt.localeCompare(a.updatedAt)
+}

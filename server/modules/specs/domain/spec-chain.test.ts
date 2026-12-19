@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHAIN_LIMITS, SpecChainError, chainOfSpec, chainPlace, chainProgress, chainStep, changeChain, finishChain, holdChain, launchChain, mayTakeBackInChain, memberFinished, newChain, type ChainMember, type SpecChain } from './spec-chain'
+import { CHAIN_LIMITS, SpecChainError, chainListOrder, chainOfSpec, chainPlace, chainProgress, chainStep, changeChain, finishChain, holdChain, launchChain, mayTakeBackInChain, memberFinished, newChain, type ChainMember, type SpecChain } from './spec-chain'
 
 const T0 = '2026-12-19T10:00:00.000Z', T1 = '2026-12-19T11:00:00.000Z'
 const member = (id: number, state: ChainMember['state'], over: Partial<ChainMember> = {}): ChainMember => ({ id, title: `Spec ${id}`, state, ...over })
@@ -142,6 +142,20 @@ describe('a chain of Specs', () => {
     expect(again.heldReason).toBeUndefined()
     expect(holdChain(running, T1).heldReason).toBeUndefined()
     expect(finishChain(running, T1)).toMatchObject({ state: 'done', doneAt: T1 })
+  })
+
+  it('is listed with what waits for the person first, what finished last, and the newest change first within each', () => {
+    const listed = [
+      { id: 'done', standing: 'done' as const, updatedAt: '2026-12-19T12:00:00.000Z' },
+      { id: 'plan', standing: 'plan' as const, updatedAt: '2026-12-19T09:00:00.000Z' },
+      { id: 'ready', standing: 'ready' as const, updatedAt: '2026-12-19T10:00:00.000Z' },
+      { id: 'held-by-person', standing: 'held' as const, updatedAt: '2026-12-19T11:00:00.000Z' },
+      { id: 'working', standing: 'working' as const, updatedAt: '2026-12-19T08:00:00.000Z' },
+      { id: 'checks', standing: 'checks' as const, updatedAt: '2026-12-19T08:30:00.000Z' },
+      { id: 'held-by-specrails', standing: 'held' as const, heldReason: 'No checkout.', updatedAt: '2026-12-19T07:00:00.000Z' },
+      { id: 'stopped', standing: 'stopped' as const, updatedAt: '2026-12-19T07:30:00.000Z' },
+    ]
+    expect(listed.sort(chainListOrder).map(chain => chain.id)).toEqual(['stopped', 'held-by-specrails', 'checks', 'working', 'held-by-person', 'ready', 'plan', 'done'])
   })
 
   it('lets a delivery be undone only while nothing was built on top of it', () => {

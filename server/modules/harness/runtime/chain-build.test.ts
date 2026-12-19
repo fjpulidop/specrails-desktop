@@ -63,7 +63,7 @@ describe('a chain, as the person puts it together', () => {
     // A second chain gets its own number, and a Spec is in one chain at most.
     const third = spec('Third')
     expect(createChain(env, { name: 'Milestone 2', specs: [third] }).id).toBe('K2')
-    expect(chainViews(env).map(view => view.id)).toEqual(['K1', 'K2'])
+    expect(chainViews(env).map(view => view.id).sort()).toEqual(['K1', 'K2'])
   })
 
   it('takes a Spec in one chain at most, and changes only what is sent', async () => {

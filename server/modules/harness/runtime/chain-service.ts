@@ -4,7 +4,7 @@
  *
  * Building the Specs of a chain one after another is `chain-build.ts`.
  */
-import { SpecChainError, chainOfSpec, chainPlace, chainProgress, changeChain, holdChain, launchChain, memberFinished, newChain, type ChainInput, type ChainMember, type ChainProgress, type SpecChain } from '../../specs/domain/spec-chain'
+import { SpecChainError, chainListOrder, chainOfSpec, chainPlace, chainProgress, changeChain, holdChain, launchChain, memberFinished, newChain, type ChainInput, type ChainMember, type ChainProgress, type SpecChain } from '../../specs/domain/spec-chain'
 import { activeCriteria, setRule, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
 import { deleteSpecChain, listSpecChains, nextSpecChainId, readSpecChain, writeSpecChain } from '../../specs/runtime/spec-record-store'
 import { SpecNotFoundError, changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
@@ -83,12 +83,14 @@ export function chainView(env: BuildEnv, chain: SpecChain): ChainView {
       return {
         id: record.id, title: record.title, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(record.conversationId ? { conversationId: record.conversationId } : {}),
         criteria: { total: criteria.length, proven: criteria.filter(criterion => record.proofs.some(proof => proof.criterionId === criterion.id)).length },
-        ...(record.stop ? { stop: record.stop } : {}), finished: memberFinished(member), ...(place?.waitsFor ? { waitsFor: place.waitsFor } : {}),
+        // Why it is stopped, while it is: a Spec that went on or was discarded keeps its last stop on file, and that is not where it stands.
+        ...(record.state === 'stopped' && record.stop ? { stop: record.stop } : {}), finished: memberFinished(member), ...(place?.waitsFor ? { waitsFor: place.waitsFor } : {}),
       }
     }),
   }
 }
-export function chainViews(env: BuildEnv): ChainView[] { return listSpecChains(env.projectHome).map(chain => chainView(env, chain)) }
+/** The chains of a project, in the order every client lists them (see `chainListOrder`). */
+export function chainViews(env: BuildEnv): ChainView[] { return listSpecChains(env.projectHome).map(chain => chainView(env, chain)).sort(chainListOrder) }
 
 /** The chain a Spec is in, if any. */
 export function chainOf(env: BuildEnv, specId: number): SpecChain | undefined { return chainOfSpec(listSpecChains(env.projectHome), specId) }

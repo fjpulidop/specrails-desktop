@@ -84,10 +84,11 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
         )}
         {chain.state !== 'done' && <OverflowActions label={t('chain.more')} items={more} disabled={busy !== null} testId="chain-more" />}
       </header>
-      {(chain.heldReason || stopped || (chain.state === 'draft' && unsaved > 0) || chain.branch) && (
+      {(chain.state === 'held' || stopped || (chain.state === 'draft' && unsaved > 0) || chain.branch) && (
         <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 pb-1.5 text-caption text-muted-foreground" data-testid="chain-note">
           {chain.heldReason ? <span className="min-w-0 text-foreground">{t('chain.heldBySpecrails', { reason: chain.heldReason })}</span>
             : stopped ? <span className="min-w-0 text-foreground">{t('chain.stoppedAt', { id: stopped.id })}</span>
+            : chain.state === 'held' ? <span className="min-w-0">{t('chain.heldHint')}</span>
             : chain.state === 'draft' && unsaved > 0 ? <span className="min-w-0">{t('chain.planHint', { count: unsaved })}</span> : null}
           {chain.branch && <span className="inline-flex min-w-0 items-center gap-1 font-mono"><GitBranch className="h-3 w-3 shrink-0" aria-hidden /><span className="truncate">{chain.branch}</span></span>}
         </p>
@@ -117,7 +118,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
                   </span>
                   <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 pl-6 text-caption text-muted-foreground">
                     <RunStatePill state={specRunState(member.state)} label={stateLabel(t, member.state)} quiet />
-                    {member.criteria.total > 0 && member.state !== 'intent' && member.state !== 'saved' && <span className="num shrink-0">{t('criteria.progress', { proven: member.criteria.proven, total: member.criteria.total })}</span>}
+                    {member.criteria.total > 0 && member.state !== 'intent' && member.state !== 'saved' && member.state !== 'discarded' && <span className="num shrink-0">{t('criteria.progress', { proven: member.criteria.proven, total: member.criteria.total })}</span>}
                     {(stop || member.waitsFor !== undefined) && <span className="min-w-0 flex-1 truncate" data-testid="chain-member-line">{stop ? `${stop.headline}. ${stop.detail}` : t('chain.waitsFor', { id: member.waitsFor })}</span>}
                   </span>
                 </button>

@@ -431,6 +431,7 @@
     "place": "{{name}} · {{position}}/{{total}}",
     "waitsFor": "等待 #{{id}}",
     "heldBySpecrails": "Specrails 已将其暂停：{{reason}}",
+    "heldHint": "重新启动之前不会开始新的 Spec。已在进行的 Spec 会继续。",
     "stoppedAt": "#{{id}} 已停止。后面的 Spec 会等到它继续。",
     "planHint_one": "还有 {{count}} 个 Intent 未保存。",
     "planHint_other": "还有 {{count}} 个 Intent 未保存。",

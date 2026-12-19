@@ -431,6 +431,7 @@
     "place": "{{name}} · {{position}}/{{total}}",
     "waitsFor": "Attend #{{id}}",
     "heldBySpecrails": "Specrails l’a mise en pause : {{reason}}",
+    "heldHint": "Rien de nouveau ne démarre tant qu’elle n’est pas relancée. Une Spec déjà en cours continue.",
     "stoppedAt": "#{{id}} s’est arrêtée. Les Specs suivantes attendent qu’elle reprenne.",
     "planHint_one": "{{count}} Intent n’est pas encore enregistré.",
     "planHint_other": "{{count}} Intents ne sont pas encore enregistrés.",

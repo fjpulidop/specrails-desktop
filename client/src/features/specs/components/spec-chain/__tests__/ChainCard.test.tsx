@@ -55,6 +55,14 @@ describe('a chain, as it is shown', () => {
     expect(screen.getByTestId('chain-launch-again')).toBeInTheDocument()
   })
 
+  it('says what holding does, and keeps a discarded Spec quiet', () => {
+    render(<ChainCard projectId="p1" chain={chainOf({ state: 'held', standing: 'held', current: 12, members: [member(11, 'discarded', { criteria: { total: 2, proven: 0 } }), member(12, 'building', { mode: 'alone', criteria: { total: 2, proven: 1 } })] })} />)
+    expect(screen.getByTestId('chain-note')).toHaveTextContent('Nothing new starts until it is launched again. A Spec already at work goes on.')
+    const [discarded, working] = screen.getAllByTestId('chain-member')
+    expect(discarded).not.toHaveTextContent('0/2')
+    expect(working).toHaveTextContent('1/2')
+  })
+
   it('is launched only once every Spec is saved, with the same rules for all of them', async () => {
     const plan = card(chainOf({ standing: 'plan', total: 2, members: [member(11, 'saved'), member(12, 'intent')] }))
     expect(screen.getByTestId('chain-launch')).toBeDisabled()
