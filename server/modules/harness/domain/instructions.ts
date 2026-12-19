@@ -47,7 +47,14 @@ const MODE_TEXT: Record<SpecMode, string> = {
 - Use stop only when you need something that only a person has.
 - Do not end a turn without having delivered or stopped.`,
 }
-export function modeInstructions(mode: SpecMode): string { return MODE_TEXT[mode] }
+/** A Spec that a rule or the person stopped: its builder still answers, and builds nothing. */
+const STOPPED_TEXT = `This Spec is stopped. Nobody is building it now.
+- Answer what you are asked from what you know of the work and from spec.
+- Change nothing in the checkout, and do not call prove, verify or deliver: they are refused until the person starts the build again.
+- When the build starts again you will be told, and you go on from where it was left.`
+/** How the builder stands: with the person, alone, or stopped. */
+export type BuilderStanding = SpecMode | 'stopped'
+export function modeInstructions(mode: BuilderStanding): string { return mode === 'stopped' ? STOPPED_TEXT : MODE_TEXT[mode] }
 
 function rulesText(rules: SpecRules): string {
   const lines = [

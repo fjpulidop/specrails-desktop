@@ -88,6 +88,10 @@ describe('the Spec of a conversation in its run strip', () => {
     const mode = renderHook(() => useSpecConversationMode('conv-1', 'p1'))
     await waitFor(() => expect(mode.result.current).not.toBeNull())
     expect(mode.result.current).toMatchObject({ gitBranch: { branch: 'spec/7-export', label: 'Spec branch' }, interruptWhileBusy: true })
+    // Stopped, the conversation still talks to its builder in that checkout.
+    current = standingOf(specRecord({ state: 'stopped', mode: 'alone', stop: { rule: 'budget', reason: 'r', at: '' } }), { workspace: { repositories: [{ id: 'app', name: 'App', path: '/wt', branch: 'spec/7-export' }] } })
+    act(changed)
+    await waitFor(() => expect(mode.result.current).toMatchObject({ gitBranch: { branch: 'spec/7-export' } }))
     current = standingOf(specRecord({ state: 'saved' }))
     act(changed)
     await waitFor(() => expect(mode.result.current).toBeNull())

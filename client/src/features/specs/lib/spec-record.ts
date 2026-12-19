@@ -100,6 +100,8 @@ export interface SpecStanding {
   lastVerification?: LastVerification
   standing?: RailStanding
   delivering: boolean
+  /** An Intent: something in it has not been read by the fresh reader (all of it, or what changed since). */
+  unread?: boolean
 }
 
 export interface RailRow {

@@ -6,7 +6,7 @@ import { SpecRecordError } from '../../specs/domain/spec-record'
 import { type SpecModelCall, changeSpec, loadSpec, type SpecRecordsEnv } from '../../specs/runtime/spec-records'
 import { acceptCriteria, dismissMark, proposeIntent } from '../../specs/domain/spec-record'
 import { readStore } from '../../specs/runtime/ticket-store'
-import { HarnessFailure, checkIntent, presentIntent, saveIntent, type ReaderDeps } from './intent-service'
+import { HarnessFailure, checkIntent, intentUnread, presentIntent, saveIntent, type ReaderDeps } from './intent-service'
 import type { PureModelRequest, PureModelResult } from './pure-model'
 
 let root: string
@@ -56,8 +56,12 @@ describe('defining a Spec', () => {
     expect(asked[0]!.userPrompt).not.toContain('read before')
     expect((await checkIntent(env, record.id, deps())).read).toBe(false)
     expect(asked).toHaveLength(1)
+    // What the screen tells the person: nothing is left unread, until something changes.
+    expect(intentUnread(record)).toBe(true)
+    expect(intentUnread(first.record)).toBe(false)
     // The person takes the suggestion: only that criterion goes back to the reader.
-    changeSpec(env, record.id, (current, at) => proposeIntent(current, { criteria: [{ id: 'C1', text: current.criteria[0]!.text }, { id: 'C2', text: 'It exports 10,000 customers in under 5 seconds.' }] }, 'person', at))
+    const reworded = changeSpec(env, record.id, (current, at) => proposeIntent(current, { criteria: [{ id: 'C1', text: current.criteria[0]!.text }, { id: 'C2', text: 'It exports 10,000 customers in under 5 seconds.' }] }, 'person', at))
+    expect(intentUnread(reworded.record)).toBe(true)
     const second = await checkIntent(env, record.id, deps())
     expect(second).toMatchObject({ read: true, marks: [] })
     expect(asked[1]!.userPrompt).toMatch(/Judge only the criteria C2\./)

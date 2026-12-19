@@ -178,8 +178,10 @@ function clean(value: unknown, limit: number, what: string): string {
 }
 function cleanList(value: unknown, what: string, limit: number = SPEC_LIMITS.list): string[] {
   if (value === undefined) return []
-  if (!Array.isArray(value)) refuse('missing-field', `${what} must be a list`)
-  const items = value.map(item => clean(item, SPEC_LIMITS.line, what)).filter(Boolean)
+  // One line alone is a list of one.
+  const list = typeof value === 'string' ? [value] : value
+  if (!Array.isArray(list)) refuse('missing-field', `${what} must be a list of lines`)
+  const items = list.map(item => clean(item, SPEC_LIMITS.line, what)).filter(Boolean)
   if (items.length > limit) refuse('too-many', `${what} has more than ${limit} entries`)
   return [...new Set(items)]
 }
@@ -211,6 +213,28 @@ export interface IntentInput {
   openQuestions?: SpecQuestion[]
 }
 
+// Whoever writes an Intent (the agent of a mission, another agent over MCP, the screen)
+// never has to fight the form: a criterion or an open question is read as a sentence or
+// as an object that carries it, and a refusal for the form says how to send it.
+const QUESTION_FORM = 'An open question is sent as a sentence, or as { question, answer?, delegated? }.'
+const CRITERION_FORM = 'A criterion is sent as a sentence, or as { id?, text, kind?: checkable | judgement }.'
+const fields = (value: unknown): Record<string, unknown> | null => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null
+function readQuestion(written: unknown): SpecQuestion {
+  if (typeof written === 'string') return { question: clean(written, SPEC_LIMITS.line, 'An open question') }
+  const item = fields(written)
+  const asked = item ? item.question ?? item.text : undefined
+  if (!item || typeof asked !== 'string') refuse('missing-field', QUESTION_FORM)
+  const question = clean(asked, SPEC_LIMITS.line, 'An open question')
+  const answer = item.answer === undefined || item.answer === null ? '' : clean(item.answer, SPEC_LIMITS.text, 'An answer')
+  return { question, ...(answer ? { answer } : {}), ...(item.delegated === true && !answer ? { delegated: true } : {}) }
+}
+function readCriterion(written: unknown): { id?: string; text: string; kind?: unknown } {
+  if (typeof written === 'string') return { text: written }
+  const item = fields(written)
+  if (!item || typeof item.text !== 'string') refuse('missing-field', CRITERION_FORM)
+  return { ...(typeof item.id === 'string' && item.id ? { id: item.id } : {}), text: item.text, kind: item.kind }
+}
+
 /**
  * Presents or corrects an Intent. Only what `input` names changes. A criterion the
  * agent words is not accepted until the person accepts it; one whose text changes
@@ -226,24 +250,30 @@ export function proposeIntent(record: SpecRecord, input: IntentInput, by: SpecAc
   if (input.outOfScope !== undefined) next.outOfScope = cleanList(input.outOfScope, 'What is out of scope')
   if (input.repositoryIds !== undefined) next.repositoryIds = cleanList(input.repositoryIds, 'The repositories')
   if (input.openQuestions !== undefined) {
-    if (!Array.isArray(input.openQuestions) || input.openQuestions.length > SPEC_LIMITS.questions) refuse('too-many', `There can be at most ${SPEC_LIMITS.questions} open questions`)
-    next.openQuestions = input.openQuestions.map(item => {
-      const question = clean(item.question, SPEC_LIMITS.line, 'An open question')
-      const answer = item.answer === undefined ? '' : clean(item.answer, SPEC_LIMITS.text, 'An answer')
-      return { question, ...(answer ? { answer } : {}), ...(item.delegated === true && !answer ? { delegated: true } : {}) }
-    }).filter(item => item.question)
+    const asked: unknown = typeof input.openQuestions === 'string' ? [input.openQuestions] : input.openQuestions
+    if (!Array.isArray(asked)) refuse('missing-field', `The open questions must be a list. ${QUESTION_FORM}`)
+    if (asked.length > SPEC_LIMITS.questions) refuse('too-many', `There can be at most ${SPEC_LIMITS.questions} open questions`)
+    next.openQuestions = asked.map(readQuestion).filter(item => item.question)
   }
   if (input.criteria !== undefined) {
-    if (!Array.isArray(input.criteria) || input.criteria.length > SPEC_LIMITS.criteria) refuse('too-many', `A Spec can have at most ${SPEC_LIMITS.criteria} criteria`)
+    const list: unknown = typeof input.criteria === 'string' ? [input.criteria] : input.criteria
+    if (!Array.isArray(list)) refuse('missing-field', `The criteria must be a list. ${CRITERION_FORM}`)
+    if (list.length > SPEC_LIMITS.criteria) refuse('too-many', `A Spec can have at most ${SPEC_LIMITS.criteria} criteria`)
     const criteria: SpecCriterion[] = []
     let marks = next.marks
-    for (const entry of input.criteria) {
+    const entries = list.map(readCriterion)
+    // The criteria some entry already stands for: named by its id, or taken below by its wording.
+    const taken = new Set(entries.flatMap(entry => entry.id ? [entry.id] : []))
+    for (const entry of entries) {
       const text = clean(entry.text, SPEC_LIMITS.criterion, 'A criterion')
       if (!text) continue
       const kind: CriterionKind = entry.kind === 'judgement' ? 'judgement' : 'checkable'
-      const existing = entry.id ? next.criteria.find(criterion => criterion.id === entry.id) : undefined
+      // An entry without an id that repeats a criterion word for word is that criterion:
+      // sending the whole list again never costs it its id or the person's acceptance.
+      const existing = entry.id ? next.criteria.find(criterion => criterion.id === entry.id) : next.criteria.find(criterion => criterion.text === text && !taken.has(criterion.id))
       if (entry.id && !existing) refuse('unknown-criterion', `There is no criterion ${entry.id}`)
       if (existing) {
+        taken.add(existing.id)
         const changed = existing.text !== text || (entry.kind !== undefined && existing.kind !== kind)
         criteria.push(changed ? { ...existing, text, kind: entry.kind === undefined ? existing.kind : kind, accepted: by === 'person', proposedBy: by } : existing)
         if (existing.text !== text) marks = marks.map(mark => mark.criterionId === existing.id && mark.state === 'open' ? { ...mark, state: 'resolved' as const } : mark)

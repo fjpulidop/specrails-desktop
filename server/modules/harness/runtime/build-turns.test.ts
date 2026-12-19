@@ -4,7 +4,7 @@ import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { acceptCriteria, applyReaderPass, markDelivered, saveSpec, setRule, startBuilding, stopBuilding, type SpecMode } from '../../specs/domain/spec-record'
 import { changeSpec } from '../../specs/runtime/spec-records'
-import { BUILD_INSTRUCTIONS } from '../domain/instructions'
+import { BUILD_INSTRUCTIONS, modeInstructions } from '../domain/instructions'
 import { DEFINE_INSTRUCTIONS } from '../../missions/runtime/agent-operator-prompt'
 import type { BuildEnv } from './build-service'
 import { createBuildTurnContext } from './build-turns'
@@ -39,11 +39,27 @@ describe('a conversation that builds a Spec', () => {
     expect(turns.forConversation('other')).toBeNull()
     const id = spec('conv-1', 'live')
     expect(turns.forConversation('conv-1')).toMatchObject({ flowId: `spec-${id}`, cwd: path.join(root, 'wt0'), branch: 'spec/7-export', coreSessionId: `flow:spec-${id}`, systemPrompt: BUILD_INSTRUCTIONS, policy: { permissions: 'bypass', tools: { mode: 'default' } } })
-    // A stopped Spec goes back to a conversation that only reads; a delivered one can still be worked on (its checks may fail).
-    changeSpec(env, id, (record, at) => stopBuilding(record, { rule: 'person', reason: 'Pause.' }, at))
-    expect(turns.forConversation('conv-1')).toBeNull()
-    changeSpec(env, id, (record, at) => markDelivered(startBuilding(record, 'alone', at), { branch: 'spec/7-export', commit: 'sha' }, at))
+    // A delivered Spec can still be worked on (its checks may fail).
+    changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/7-export', commit: 'sha' }, at))
     expect(turns.forConversation('conv-1')).not.toBeNull()
+  })
+
+  it('keeps a stopped Spec with its builder, told to change nothing until the build starts again', async () => {
+    const turns = context()
+    const id = spec('conv-1', 'alone')
+    const first = turns.forConversation('conv-1')!
+    await turns.briefingDelivered!('conv-1')
+    // The rail stops: the turn that leaves written where the work is goes to the session that did it.
+    changeSpec(env, id, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'The limit ran out.' }, at))
+    const stopped = turns.forConversation('conv-1')!
+    expect(stopped).toMatchObject({ flowId: first.flowId, cwd: first.cwd, coreSessionId: first.coreSessionId })
+    expect(stopped.briefing).toBe(modeInstructions('stopped'))
+    expect(stopped.briefing).toContain('Change nothing in the checkout')
+    await turns.briefingDelivered!('conv-1')
+    expect(turns.forConversation('conv-1')!.briefing).toBeUndefined()
+    // Relaunched, the same session goes on and is told it is alone again.
+    changeSpec(env, id, (record, at) => startBuilding(record, 'alone', at))
+    expect(turns.forConversation('conv-1')).toMatchObject({ coreSessionId: first.coreSessionId, briefing: modeInstructions('alone') })
   })
 
   it('is told the Spec once, on its first turn, and how to behave whenever who is present changes', async () => {

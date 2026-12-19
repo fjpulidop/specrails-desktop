@@ -13,6 +13,7 @@ import { SpecNotFoundError, specOfConversation, summarizeSpec } from './modules/
 import { amendByAgent, decide, prove, specState, verify, type BuildEnv } from './modules/harness/runtime/build-service'
 import { coreVerification } from './modules/harness/runtime/core-verification'
 import { HarnessFailure } from './modules/harness/runtime/harness-failure'
+import { intentUnread } from './modules/harness/runtime/intent-service'
 import { DEFAULT_WAIT_MS, runningJob, startOrJoin } from './modules/harness/runtime/running-jobs'
 import { measureBaselineInBackground, startBuild } from './modules/harness/runtime/start-build'
 import { deliver, stop, takeBackDelivery, type DeliverDeps } from './modules/harness/runtime/deliver-service'
@@ -153,7 +154,9 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       const env = envOf(req), state = await specState(env, id)
       const usage = specUsage(state.record, getHarnessConversationFacts()), last = readStoredVerification(env.projectHome, id).last
       res.json({ ...state, supervisor: railLog(env, id), ...(usage ? { usage } : {}), ...(last ? { lastVerification: { ...verificationForAgent(last), at: last.completedAt, candidateHash: last.candidateHash } } : {}),
-        ...(onRail(state.record) ? { standing: railStanding(state.record, readRailState(env, id), usage, delivering(req, id)) } : {}), delivering: delivering(req, id) })
+        ...(onRail(state.record) ? { standing: railStanding(state.record, readRailState(env, id), usage, delivering(req, id)) } : {}), delivering: delivering(req, id),
+        // An Intent: whether saving it will first put something in front of the fresh reader.
+        ...(state.record.state === 'intent' ? { unread: intentUnread(state.record) } : {}) })
     } catch (error) { fail(res, error, 'read') }
   })
 

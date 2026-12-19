@@ -23,6 +23,7 @@ Rules:
 - Do not propose a solution and do not rewrite the specification. For a criterion you may suggest one observable wording.
 - What is fine gets no mark. An empty list is a good answer.
 - At most ${READER_MARK_LIMIT} marks, the most important first.
+- Write every mark and suggestion in the language the specification is written in: the person reads them beside their own text.
 
 Answer with JSON only, in this shape:
 {"marks":[{"about":"criterion","criterion":"C2","text":"why it cannot be observed","suggestion":"an observable wording"},{"about":"coverage","text":"what no criterion covers"},{"about":"question","text":"what you would have to guess"}]}`

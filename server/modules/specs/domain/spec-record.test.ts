@@ -35,10 +35,42 @@ describe('an Intent', () => {
     expect(code(() => proposeIntent(accepted, { criteria: [{ id: 'C9', text: 'Nope.' }] }, 'agent', T1))).toBe('unknown-criterion')
   })
 
+  it('keeps a criterion that comes back word for word without its id, with the person’s acceptance', () => {
+    // What a real agent did to add two criteria: it sent the whole list again, same wording, no ids.
+    const accepted = acceptCriteria(intent(), undefined, T0)
+    const resent = proposeIntent(accepted, { criteria: [{ text: 'There is an Export button in the list.' }, { text: 'The CSV has the visible columns and respects the filters.' }, { text: 'It looks tidy.', kind: 'judgement' }, { text: 'An empty list exports only the header.' }] }, 'agent', T1)
+    expect(resent.criteria.map(criterion => [criterion.id, criterion.accepted])).toEqual([['C1', true], ['C2', true], ['C3', true], ['C4', false]])
+    // A reworded one without an id is a new criterion; the one it replaced is dropped.
+    const reworded = proposeIntent(accepted, { criteria: [{ text: 'There is an Export button in the list.' }, { text: 'The CSV has every visible column.' }, { text: 'It looks tidy.' }] }, 'agent', T1)
+    expect(reworded.criteria.map(criterion => [criterion.id, criterion.accepted])).toEqual([['C1', true], ['C4', false], ['C3', true]])
+    // The same wording twice is two criteria only once: the second is new, and an id named elsewhere is not taken twice.
+    const twice = proposeIntent(accepted, { criteria: [{ id: 'C1', text: 'There is an Export button in the list.' }, { text: 'There is an Export button in the list.' }] }, 'agent', T1)
+    expect(twice.criteria.map(criterion => criterion.id)).toEqual(['C1', 'C4'])
+  })
+
   it('says what is missing', () => {
     expect(mechanicalProblems(newIntent(1, T0))).toEqual(['It has no title.', 'It does not say what problem it solves.', 'It does not say what will be true when it is done.', 'It has no acceptance criterion: at least one is needed.'])
     const asked = proposeIntent(acceptCriteria(intent(), undefined, T0), { openQuestions: [{ question: 'Comma or semicolon?' }, { question: 'Which encoding?', delegated: true }, { question: 'All columns?', answer: 'Only the visible ones.' }] }, 'agent', T0)
     expect(mechanicalProblems(asked)).toEqual(['1 open question is neither answered nor delegated.'])
+  })
+
+  it('reads a criterion or an open question as a sentence or as an object, and says how to send what it cannot read', () => {
+    // What a real agent sent the first time it defined an Intent: questions as plain sentences, then as { text }.
+    const loose = (input: unknown): SpecRecord => proposeIntent(newIntent(1, T0), input as Parameters<typeof proposeIntent>[1], 'agent', T0)
+    expect(loose({ openQuestions: ['Comma or semicolon?', { text: 'Which encoding?' }, { question: 'All columns?', answer: 'Only the visible ones.' }, { question: 'Header row?', answer: null, delegated: true }] }).openQuestions)
+      .toEqual([{ question: 'Comma or semicolon?' }, { question: 'Which encoding?' }, { question: 'All columns?', answer: 'Only the visible ones.' }, { question: 'Header row?', delegated: true }])
+    expect(loose({ openQuestions: 'Only one question?' }).openQuestions).toEqual([{ question: 'Only one question?' }])
+    expect(loose({ criteria: ['There is an Export button.', { text: 'It looks tidy.', kind: 'judgement' }, { text: 'It is fast.', kind: 'observable' }] }).criteria.map(criterion => [criterion.id, criterion.text, criterion.kind]))
+      .toEqual([['C1', 'There is an Export button.', 'checkable'], ['C2', 'It looks tidy.', 'judgement'], ['C3', 'It is fast.', 'checkable']])
+    expect(loose({ constraints: 'No new dependency.', outOfScope: ['Excel format.'] })).toMatchObject({ constraints: ['No new dependency.'], outOfScope: ['Excel format.'] })
+    // A form nobody can read is refused with the way to send it.
+    const refusal = (input: unknown): string => { try { loose(input) } catch (error) { return (error as Error).message } return 'no error' }
+    expect(refusal({ openQuestions: [{ ask: 'What?' }] })).toBe('An open question is sent as a sentence, or as { question, answer?, delegated? }.')
+    expect(refusal({ openQuestions: [42] })).toBe('An open question is sent as a sentence, or as { question, answer?, delegated? }.')
+    expect(refusal({ openQuestions: { question: 'Not a list' } })).toBe('The open questions must be a list. An open question is sent as a sentence, or as { question, answer?, delegated? }.')
+    expect(refusal({ criteria: [{ wording: 'A button.' }] })).toBe('A criterion is sent as a sentence, or as { id?, text, kind?: checkable | judgement }.')
+    expect(refusal({ criteria: { text: 'Not a list' } })).toBe('The criteria must be a list. A criterion is sent as a sentence, or as { id?, text, kind?: checkable | judgement }.')
+    expect(refusal({ constraints: 7 })).toBe('The constraints must be a list of lines')
   })
 
   it('is read once in full, and afterwards only where it changed', () => {

@@ -17,6 +17,8 @@ describe('the fresh reader', () => {
     expect(text).toContain('Comma or semicolon? Left for the builder to decide.')
     expect(readerUserPrompt(record, FULL)).toBe(text)
     expect(READER_SYSTEM_PROMPT).toContain('An empty list is a good answer.')
+    // The person reads the marks beside what they wrote: same language.
+    expect(READER_SYSTEM_PROMPT).toContain('in the language the specification is written in')
   })
 
   it('is told what to judge when only part changed', () => {

@@ -43,6 +43,7 @@ describe('the reviewer', () => {
     expect(reviewSystemPrompt('check')).toContain('You may open a new finding only about a file that changed since the last review')
     expect(reviewSystemPrompt('full')).toContain('This is the full review.')
     expect(reviewSystemPrompt('full')).toContain('an amendment is never a blocking finding')
+    for (const kind of ['full', 'check'] as const) expect(reviewSystemPrompt(kind)).toContain('in the language the specification is written in')
   })
 
   it('has its answer read as findings, and an amendment never blocks', () => {

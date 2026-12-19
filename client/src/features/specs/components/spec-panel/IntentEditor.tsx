@@ -172,7 +172,7 @@ function LineList({ label, hint, items, empty, placeholder, disabled, onChange, 
   )
 }
 
-export function IntentEditor({ projectId, record, onChanged }: { projectId: string; record: SpecRecord; onChanged: () => void }) {
+export function IntentEditor({ projectId, record, unread, onChanged }: { projectId: string; record: SpecRecord; /** Something in it changed since the fresh reader read it. */ unread?: boolean; onChanged: () => void }) {
   const { t } = useTranslation('specPanel')
   const { busy, run } = useSpecAction(onChanged)
   const working = busy !== null
@@ -296,7 +296,7 @@ export function IntentEditor({ projectId, record, onChanged }: { projectId: stri
             </ul>
           </div>
         ) : (
-          <p className="text-body text-muted-foreground" data-testid="spec-intent-ready">{record.readerSeen ? t('intent.readyRead') : t('intent.readyUnread')}</p>
+          <p className="text-body text-muted-foreground" data-testid="spec-intent-ready">{!record.readerSeen ? t('intent.readyUnread') : unread ? t('intent.readyChanged') : t('intent.readyRead')}</p>
         )}
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Button type="button" variant="outline" size="sm" disabled={working || !criteria.length} data-testid="spec-intent-check" onClick={() => void run('check', () => specApi.check(projectId, record.id))}>

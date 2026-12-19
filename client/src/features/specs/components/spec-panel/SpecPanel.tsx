@@ -117,7 +117,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
 
       <SpecPersonTasks projectId={projectId} standing={standing} conversationId={conversationId} onChanged={refresh} onRelaunch={() => setLaunch('relaunch')} onStarted={started} />
 
-      {record.state === 'intent' ? <IntentEditor projectId={projectId} record={record} onChanged={refresh} /> : (
+      {record.state === 'intent' ? <IntentEditor projectId={projectId} record={record} unread={standing.unread} onChanged={refresh} /> : (
         <>
           {record.delivery && (links.localBranches.length > 0 || record.delivery.withOpenFindings || record.delivery.unreviewedChanges) && (
             <ul className="list-disc space-y-0.5 pl-4 text-body text-foreground" data-testid="spec-delivery-notes">

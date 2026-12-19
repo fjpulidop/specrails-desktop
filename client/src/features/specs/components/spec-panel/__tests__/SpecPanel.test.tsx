@@ -36,6 +36,18 @@ async function panel(initial: SpecStanding, answer?: (call: Call, now: { current
 const intent = (over: Partial<SpecRecord> = {}): SpecRecord => specRecord({ state: 'intent', savedAt: undefined, criteria: [{ id: 'C1', text: 'The export is fast.', kind: 'checkable', accepted: false, proposedBy: 'agent' }, { id: 'C2', text: 'It looks tidy.', kind: 'judgement', accepted: true, proposedBy: 'person' }], ...over })
 
 describe('an Intent in the panel', () => {
+  it('says whether saving will first show a fresh reader all of it, what changed, or nothing', async () => {
+    const settled = intent({ criteria: [{ id: 'C1', text: 'The export is fast.', kind: 'checkable', accepted: true, proposedBy: 'person' }] })
+    const view = await panel(standingOf(settled, { unread: true }))
+    expect(screen.getByTestId('spec-intent-ready')).toHaveTextContent('Saving it first shows it to a fresh reader, who has not seen this conversation.')
+    view.now.current = standingOf({ ...settled, readerSeen: { body: 'h', criteria: {} } }, { unread: true })
+    fireEvent.click(screen.getByTestId('spec-intent-check'))
+    await waitFor(() => expect(screen.getByTestId('spec-intent-ready')).toHaveTextContent('Saving it first shows a fresh reader what changed since it was read.'))
+    view.now.current = standingOf({ ...settled, readerSeen: { body: 'h', criteria: {} } }, { unread: false })
+    fireEvent.click(screen.getByTestId('spec-intent-check'))
+    await waitFor(() => expect(screen.getByTestId('spec-intent-ready')).toHaveTextContent('Nothing is missing and a fresh reader has read it.'))
+  })
+
   it('shows what is missing and keeps Save off until nothing is', async () => {
     await panel(standingOf(intent({ openQuestions: [{ question: 'Comma or semicolon?' }] })))
     expect(screen.getByTestId('spec-panel')).toHaveAttribute('data-spec-state', 'intent')

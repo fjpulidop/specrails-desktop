@@ -203,6 +203,20 @@ describe('the Spec of a card', () => {
     expect(runPureModel).toHaveBeenCalledTimes(1)
   })
 
+  it('takes the open questions an agent writes as plain sentences, and says how to send a form it cannot read', async () => {
+    // What an agent sent the first time it defined an Intent over its own tool: both forms used to be refused.
+    const base = { conversationId: 'conv-2', by: 'agent', title: 'Slugs', problem: 'Accents stay.', outcome: 'They go.', criteria: [{ text: "slugify('Año') returns 'ano'.", kind: 'observable' }] }
+    const sentences = await request(app).post(`${api}/spec-intents`).send({ ...base, openQuestions: ['What about other symbols?', 'What does an empty result return?'] })
+    expect(sentences.status).toBe(201)
+    expect(sentences.body.record.openQuestions).toEqual([{ question: 'What about other symbols?' }, { question: 'What does an empty result return?' }])
+    expect(sentences.body.missing).toEqual(['The person has not accepted C1.', '2 open questions are neither answered nor delegated.'])
+    const objects = await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-2', by: 'agent', openQuestions: [{ text: 'What about other symbols?' }] })
+    expect(objects.body).toMatchObject({ created: false, record: { openQuestions: [{ question: 'What about other symbols?' }] } })
+    const refused = await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-2', by: 'agent', openQuestions: [{ ask: 'What?' }] })
+    expect(refused.status).toBe(409)
+    expect(refused.body).toMatchObject({ error: 'missing-field', detail: 'An open question is sent as a sentence, or as { question, answer?, delegated? }.' })
+  })
+
   it('answers a reader that keeps failing as a failure of Specrails', async () => {
     const id = (await request(app).post(`${api}/spec-intents`).send({ title: 'T', problem: 'P', outcome: 'O', criteria: [{ text: 'C' }] })).body.record.id as number
     runPureModel.mockReset()

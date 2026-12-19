@@ -23,7 +23,7 @@ import type { MissionConversationMode, MissionConversationRef, MissionConversati
 import type { RunState } from '../../../components/ui/run-state/run-state'
 import { useConversationSpec, useSpecStanding } from '../hooks/useSpecStanding'
 import { specSummariesStore } from '../lib/spec-summaries-store'
-import { intentGaps, personTasks, specRunState, summaryNeedsPerson, type PersonTask, type SpecStanding, type SpecSummary } from '../lib/spec-record'
+import { intentGaps, personTasks, specRunState, summaryNeedsPerson, type PersonTask, type SpecStanding, type SpecState, type SpecSummary } from '../lib/spec-record'
 import { SpecPanel } from './spec-panel/SpecPanel'
 import { standingLabel, stateLabel, type SpecT } from './spec-panel/spec-words'
 
@@ -84,11 +84,13 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
 }
 
 /** A conversation that builds a Spec works in the Spec's own checkout: the git strip shows that branch, and a message sent mid-turn reaches the agent at its next step. */
+/** States in which the conversation talks to the Spec's builder, in the Spec's checkout (server: build-turns). */
+const withBuilder = (state: SpecState): boolean => state === 'building' || state === 'delivered' || state === 'stopped'
 export function useSpecConversationMode(conversationId: string | null, projectId: string | null): MissionConversationMode | null {
   const { t } = useTranslation('specPanel')
   const { spec } = useConversationSpec(projectId, conversationId)
-  const { standing } = useSpecStanding(spec && (spec.state === 'building' || spec.state === 'delivered') ? projectId : null, spec?.id ?? null)
-  const branch = standing && standing.record.id === spec?.id && (standing.record.state === 'building' || standing.record.state === 'delivered') ? standing.workspace?.repositories[0]?.branch : undefined
+  const { standing } = useSpecStanding(spec && withBuilder(spec.state) ? projectId : null, spec?.id ?? null)
+  const branch = standing && standing.record.id === spec?.id && withBuilder(standing.record.state) ? standing.workspace?.repositories[0]?.branch : undefined
   return useMemo(() => branch ? { attributes: { 'data-spec-build': 'true' }, gitBranch: { branch, label: t('strip.branchLabel') }, interruptWhileBusy: true } : null, [branch, t])
 }
 

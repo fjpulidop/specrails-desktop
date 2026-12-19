@@ -40,6 +40,12 @@ const hash = (text: string): string => createHash('sha256').update(text).digest(
 function unreadable(record: SpecRecord): boolean {
   return !record.title || !record.problem || !record.outcome || !record.criteria.some(criterion => !criterion.retiredBy) || record.openQuestions.some(item => !item.answer && !item.delegated)
 }
+/** Whether an Intent holds something the fresh reader has not read: all of it, or what changed since it last read. */
+export function intentUnread(record: SpecRecord): boolean {
+  if (record.state !== 'intent') return false
+  const scope = readerScope(record, hash)
+  return scope.full || scope.body || scope.criteria.length > 0
+}
 function standing(record: SpecRecord, extra: Partial<IntentStanding> = {}): IntentStanding {
   return { record, missing: mechanicalProblems(record), marks: openMarks(record), read: false, ...extra }
 }
