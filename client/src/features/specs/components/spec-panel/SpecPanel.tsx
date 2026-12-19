@@ -14,7 +14,7 @@
 
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ExternalLink, GitBranch, Loader2, MessageSquare, Play, SlidersHorizontal, TrainTrack, UserRound } from 'lucide-react'
+import { ExternalLink, GitBranch, Link2, Loader2, MessageSquare, Play, SlidersHorizontal, TrainTrack, Unlink, UserRound } from 'lucide-react'
 import { RailTrack } from '../../../../components/brand/RailTrack'
 import { Button } from '../../../../components/ui/button'
 import { ConfirmDialog } from '../../../../components/ui/confirm-dialog'
@@ -24,9 +24,12 @@ import { RunStatePill } from '../../../../components/ui/run-state/run-state-pill
 import { openExternalUrl } from '../../../../lib/tauri-shell'
 import { cn } from '../../../../lib/utils'
 import { PRIMARY_ACTION, RunPrimaryButton } from '../../../missions/components/run-primary'
+import { useChainOfSpec } from '../../hooks/useSpecChains'
 import { useSpecStanding } from '../../hooks/useSpecStanding'
 import { specApi } from '../../lib/spec-record-api'
 import { deliveryLinks, specRunState, type SpecStanding } from '../../lib/spec-record'
+import { AddToChainDialog } from '../spec-chain/AddToChainDialog'
+import { ChainChip } from '../spec-chain/ChainChip'
 import { IntentEditor } from './IntentEditor'
 import { SpecLaunchDialog } from './SpecLaunchDialog'
 import { SpecPersonTasks } from './SpecPersonTasks'
@@ -67,6 +70,10 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
   const [launch, setLaunch] = useState<'launch' | 'relaunch' | 'rules' | null>(null)
   const [confirm, setConfirm] = useState<'discard' | 'take-back' | null>(null)
   const [reason, setReason] = useState('')
+  const [chaining, setChaining] = useState(false)
+  const inChain = useChainOfSpec(projectId, record.id)
+  // A Spec joins a chain, and leaves it, before any work on it: afterwards its work is part of the chain's branch.
+  const untouched = record.state === 'intent' || record.state === 'saved'
   const inConversation = !!conversationId && record.conversationId === conversationId
   const mode = record.mode ?? 'live'
   const links = deliveryLinks(record.delivery)
@@ -83,6 +90,9 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
   }
   const more: OverflowActionItem[] = [
     ...(record.state === 'building' || record.state === 'saved' || record.state === 'stopped' ? [{ id: 'rules', label: t('actions.rules'), hint: t('actions.rulesHint'), icon: <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />, onSelect: () => setLaunch('rules'), testId: 'spec-action-rules' }] : []),
+    ...(untouched && !inChain ? [{ id: 'chain', label: t('chain.add.action'), hint: t('chain.add.hint'), icon: <Link2 className="h-3.5 w-3.5" aria-hidden />, onSelect: () => setChaining(true), testId: 'spec-action-chain' }] : []),
+    ...(untouched && inChain && inChain.chain.state !== 'done' ? [{ id: 'unchain', label: t('chain.takeOutAction'), hint: t('chain.takeOutHint'), icon: <Unlink className="h-3.5 w-3.5" aria-hidden />,
+      onSelect: () => void run('unchain', () => specApi.changeChain(projectId, inChain.chain.id, { specs: inChain.chain.members.map((member) => member.id).filter((id) => id !== record.id) })), testId: 'spec-action-unchain' }] : []),
     ...(record.state === 'delivered' && !links.pullRequests.length ? [{ id: 'close', label: t('actions.close'), hint: t('actions.closeHint'), onSelect: () => void run('close', () => specApi.close(projectId, record.id)), testId: 'spec-action-close' }] : []),
     ...(record.state === 'delivered' ? [{ id: 'take-back', label: t('actions.takeBack'), hint: t('actions.takeBackHint'), destructive: true, onSelect: () => { setReason(''); setConfirm('take-back') }, testId: 'spec-action-take-back' }] : []),
     ...(record.state === 'intent' || record.state === 'saved' || record.state === 'building' ? [{ id: 'discard', label: t('discard.action'), hint: t('discard.hint'), destructive: true, onSelect: () => setConfirm('discard'), testId: 'spec-action-discard' }] : []),
@@ -100,6 +110,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
               <span className="inline-flex items-center gap-1" data-testid="spec-panel-mode">{mode === 'alone' ? <TrainTrack className="h-3 w-3" aria-hidden /> : <UserRound className="h-3 w-3" aria-hidden />}{t(`mode.${mode}`)}</span>
             )}
             {branches.map((branch) => <span key={branch} className="inline-flex min-w-0 items-center gap-1 font-mono"><GitBranch className="h-3 w-3 shrink-0" aria-hidden /><span className="truncate">{branch}</span></span>)}
+            <ChainChip projectId={projectId} specId={record.id} />
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -161,6 +172,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
       )}
 
       <SpecLaunchDialog open={launch !== null} onOpenChange={(open) => { if (!open) { setLaunch(null); refresh() } }} projectId={projectId} standing={standing} conversationId={conversationId} purpose={launch ?? 'launch'} onStarted={started} />
+      <AddToChainDialog open={chaining} onOpenChange={setChaining} projectId={projectId} specId={record.id} specState={record.state} conversationId={record.conversationId ?? null} />
       <ConfirmDialog open={confirm === 'discard'} onOpenChange={(open) => { if (!open) setConfirm(null) }} title={t('discard.confirmTitle')} description={t('discard.confirmBody')} confirmLabel={t('discard.action')}
         onConfirm={() => { setConfirm(null); void run('discard', () => specApi.discard(projectId, record.id)) }} testId="spec-discard-confirm" />
       <ConfirmDialog open={confirm === 'take-back'} onOpenChange={(open) => { if (!open) setConfirm(null) }} title={t('takeBack.confirmTitle')} description={t('takeBack.confirmBody')} confirmLabel={t('actions.takeBack')}

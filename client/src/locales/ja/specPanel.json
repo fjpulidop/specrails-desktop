@@ -412,5 +412,78 @@
     "refused": "実行できませんでした",
     "specrailsFailed": "Specrails 自体が失敗しました。あなたの操作が原因ではありません。",
     "unreachable": "スペックを読み込めませんでした"
+  },
+  "chain": {
+    "label": "チェーン",
+    "heading": "チェーン",
+    "standing": {
+      "plan": "プラン",
+      "ready": "開始できます",
+      "working": "作業中",
+      "checks": "チェックの完了待ち",
+      "stopped": "Spec が停止しました",
+      "held": "一時停止中",
+      "done": "完了"
+    },
+    "progress": "{{done}}/{{total}} 完了",
+    "place": "{{name}} · {{position}}/{{total}}",
+    "waitsFor": "#{{id}} を待機中",
+    "heldBySpecrails": "Specrails が一時停止しました：{{reason}}",
+    "stoppedAt": "#{{id}} が停止しました。後ろの Spec は再開されるまで待ちます。",
+    "planHint_one": "保存されていない Intent が {{count}} 件あります。",
+    "planHint_other": "保存されていない Intent が {{count}} 件あります。",
+    "empty": "このチェーンにはまだ Spec がありません。",
+    "launch": "開始…",
+    "launchAgain": "もう一度開始",
+    "hold": "一時停止",
+    "more": "このチェーンのその他の操作",
+    "rename": "名前を変更",
+    "dissolve": "解散",
+    "dissolveHint": "Spec はそのまま残ります",
+    "dissolveRunningHint": "先に一時停止してください",
+    "memberActions": "#{{id}} の操作",
+    "moveUp": "上へ",
+    "moveDown": "下へ",
+    "takeOut": "チェーンから外す",
+    "open": "#{{id}} を開く",
+    "pullRequest": "プルリクエスト",
+    "launchDialog": {
+      "title": "チェーンを開始",
+      "description": "エージェントが各 Spec を順番に単独で構築します。前の Spec が納品され、チェックに合格すると次が始まります。1 つのブランチを共有し、1 つのプルリクエストにまとまります。これらのルールはすべての Spec に適用されます。",
+      "confirm": "開始"
+    },
+    "renameDialog": {
+      "title": "チェーンの名前を変更",
+      "label": "名前",
+      "confirm": "変更"
+    },
+    "dissolveDialog": {
+      "title": "このチェーンを解散しますか？",
+      "body": "チェーンはなくなります。Spec はそのまま残り、以後はそれぞれ独立します。"
+    },
+    "add": {
+      "action": "チェーンに追加…",
+      "hint": "ほかの Spec の後に、同じブランチで構築します",
+      "title": "チェーンに追加",
+      "description": "チェーンの Spec は 1 つのブランチで順番に構築され、1 つのプルリクエストにまとまります。",
+      "existing": "チェーン",
+      "newChain": "新しいチェーン",
+      "name": "チェーンの名前",
+      "namePlaceholder": "マイルストーン 1",
+      "confirm": "追加"
+    },
+    "takeOutAction": "チェーンから外す",
+    "takeOutHint": "単独の Spec に戻ります",
+    "strip": {
+      "headline_one": "{{count}} 件の Spec のプラン",
+      "headline_other": "{{count}} 件の Spec のプラン",
+      "unsaved_one": "未保存 {{count}} 件",
+      "unsaved_other": "未保存 {{count}} 件",
+      "ready": "開始できます"
+    },
+    "notify": {
+      "held": "チェーンが一時停止しました",
+      "done": "チェーンが完了しました"
+    }
   }
 }

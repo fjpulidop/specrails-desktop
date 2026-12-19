@@ -412,5 +412,78 @@
     "refused": "Das ließ sich nicht ausführen",
     "specrailsFailed": "Specrails selbst hat versagt. Es lag an nichts, was du getan hast.",
     "unreachable": "Die Spec konnte nicht gelesen werden"
+  },
+  "chain": {
+    "label": "Kette",
+    "heading": "Ketten",
+    "standing": {
+      "plan": "Plan",
+      "ready": "Startbereit",
+      "working": "In Arbeit",
+      "checks": "Wartet auf ihre Prüfungen",
+      "stopped": "Eine Spec hat angehalten",
+      "held": "Angehalten",
+      "done": "Fertig"
+    },
+    "progress": "{{done}}/{{total}} fertig",
+    "place": "{{name}} · {{position}}/{{total}}",
+    "waitsFor": "Wartet auf #{{id}}",
+    "heldBySpecrails": "Specrails hat sie angehalten: {{reason}}",
+    "stoppedAt": "#{{id}} hat angehalten. Die Specs dahinter warten, bis sie weitergeht.",
+    "planHint_one": "{{count}} Intent ist noch nicht gespeichert.",
+    "planHint_other": "{{count}} Intents sind noch nicht gespeichert.",
+    "empty": "Diese Kette hat noch keine Spec.",
+    "launch": "Starten…",
+    "launchAgain": "Erneut starten",
+    "hold": "Anhalten",
+    "more": "Weitere Aktionen für diese Kette",
+    "rename": "Umbenennen",
+    "dissolve": "Auflösen",
+    "dissolveHint": "Die Specs bleiben, wie sie sind",
+    "dissolveRunningHint": "Zuerst anhalten",
+    "memberActions": "Aktionen für #{{id}}",
+    "moveUp": "Nach oben",
+    "moveDown": "Nach unten",
+    "takeOut": "Aus der Kette nehmen",
+    "open": "#{{id}} öffnen",
+    "pullRequest": "Pull Request",
+    "launchDialog": {
+      "title": "Kette starten",
+      "description": "Der Agent baut jede Spec allein, eine nach der anderen: Die nächste beginnt, wenn die vorige geliefert ist und ihre Prüfungen bestehen. Sie teilen sich einen Branch und enden in einem einzigen Pull Request. Diese Regeln gelten für jede Spec.",
+      "confirm": "Starten"
+    },
+    "renameDialog": {
+      "title": "Kette umbenennen",
+      "label": "Name",
+      "confirm": "Umbenennen"
+    },
+    "dissolveDialog": {
+      "title": "Diese Kette auflösen?",
+      "body": "Die Kette wird vergessen. Ihre Specs bleiben, wie sie sind, ab jetzt jede für sich."
+    },
+    "add": {
+      "action": "Zu einer Kette hinzufügen…",
+      "hint": "Nach anderen bauen, auf demselben Branch",
+      "title": "Zu einer Kette hinzufügen",
+      "description": "Die Specs einer Kette werden nacheinander auf einem Branch gebaut und enden in einem einzigen Pull Request.",
+      "existing": "Kette",
+      "newChain": "Neue Kette",
+      "name": "Name der Kette",
+      "namePlaceholder": "Meilenstein 1",
+      "confirm": "Hinzufügen"
+    },
+    "takeOutAction": "Aus ihrer Kette nehmen",
+    "takeOutHint": "Sie ist wieder eine Spec für sich",
+    "strip": {
+      "headline_one": "Plan mit {{count}} Spec",
+      "headline_other": "Plan mit {{count}} Specs",
+      "unsaved_one": "{{count}} noch nicht gespeichert",
+      "unsaved_other": "{{count}} noch nicht gespeichert",
+      "ready": "Startbereit"
+    },
+    "notify": {
+      "held": "Eine Kette wurde angehalten",
+      "done": "Eine Kette ist fertig"
+    }
   }
 }

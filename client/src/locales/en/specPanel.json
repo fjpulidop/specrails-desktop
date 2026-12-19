@@ -412,5 +412,78 @@
     "refused": "That could not be done",
     "specrailsFailed": "Specrails itself failed. Nothing you did caused it.",
     "unreachable": "The Spec could not be read"
+  },
+  "chain": {
+    "label": "Chain",
+    "heading": "Chains",
+    "standing": {
+      "plan": "Plan",
+      "ready": "Ready to launch",
+      "working": "Working",
+      "checks": "Waiting for its checks",
+      "stopped": "A Spec stopped",
+      "held": "Held",
+      "done": "Done"
+    },
+    "progress": "{{done}}/{{total}} finished",
+    "place": "{{name}} · {{position}}/{{total}}",
+    "waitsFor": "Waits for #{{id}}",
+    "heldBySpecrails": "Specrails held it: {{reason}}",
+    "stoppedAt": "#{{id}} stopped. The Specs behind it wait until it goes on.",
+    "planHint_one": "{{count}} Intent is not saved yet.",
+    "planHint_other": "{{count}} Intents are not saved yet.",
+    "empty": "No Spec in this chain yet.",
+    "launch": "Launch…",
+    "launchAgain": "Launch again",
+    "hold": "Hold",
+    "more": "More actions for this chain",
+    "rename": "Rename",
+    "dissolve": "Dissolve",
+    "dissolveHint": "The Specs stay as they are",
+    "dissolveRunningHint": "Hold it first",
+    "memberActions": "Actions for #{{id}}",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "takeOut": "Take out of the chain",
+    "open": "Open #{{id}}",
+    "pullRequest": "Pull request",
+    "launchDialog": {
+      "title": "Launch the chain",
+      "description": "The agent builds each Spec alone, one after another: the next one starts when the one before it is delivered and its checks pass. They share one branch and end in one pull request. These rules go for every Spec.",
+      "confirm": "Launch"
+    },
+    "renameDialog": {
+      "title": "Rename the chain",
+      "label": "Name",
+      "confirm": "Rename"
+    },
+    "dissolveDialog": {
+      "title": "Dissolve this chain?",
+      "body": "The chain is forgotten. Its Specs stay as they are, each on its own from here on."
+    },
+    "add": {
+      "action": "Add to a chain…",
+      "hint": "Build it after others, on the same branch",
+      "title": "Add to a chain",
+      "description": "The Specs of a chain are built one after another, on one branch, and end in one pull request.",
+      "existing": "Chain",
+      "newChain": "New chain",
+      "name": "Name of the chain",
+      "namePlaceholder": "Milestone 1",
+      "confirm": "Add"
+    },
+    "takeOutAction": "Take out of its chain",
+    "takeOutHint": "It goes back to being a Spec on its own",
+    "strip": {
+      "headline_one": "Plan of {{count}} Spec",
+      "headline_other": "Plan of {{count}} Specs",
+      "unsaved_one": "{{count}} not saved yet",
+      "unsaved_other": "{{count}} not saved yet",
+      "ready": "Ready to launch"
+    },
+    "notify": {
+      "held": "A chain was held",
+      "done": "A chain finished"
+    }
   }
 }

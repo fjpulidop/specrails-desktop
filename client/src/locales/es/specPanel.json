@@ -412,5 +412,78 @@
     "refused": "No se ha podido hacer",
     "specrailsFailed": "Ha fallado el propio Specrails. No es por nada que hayas hecho.",
     "unreachable": "No se ha podido leer la Spec"
+  },
+  "chain": {
+    "label": "Cadena",
+    "heading": "Cadenas",
+    "standing": {
+      "plan": "Plan",
+      "ready": "Lista para lanzar",
+      "working": "Trabajando",
+      "checks": "Esperando sus comprobaciones",
+      "stopped": "Una Spec se ha parado",
+      "held": "En pausa",
+      "done": "Terminada"
+    },
+    "progress": "{{done}}/{{total}} terminadas",
+    "place": "{{name}} · {{position}}/{{total}}",
+    "waitsFor": "Espera a #{{id}}",
+    "heldBySpecrails": "Specrails la ha pausado: {{reason}}",
+    "stoppedAt": "#{{id}} se ha parado. Las Specs de detrás esperan hasta que siga.",
+    "planHint_one": "{{count}} Intent sin guardar todavía.",
+    "planHint_other": "{{count}} Intents sin guardar todavía.",
+    "empty": "Esta cadena no tiene ninguna Spec todavía.",
+    "launch": "Lanzar…",
+    "launchAgain": "Lanzar de nuevo",
+    "hold": "Pausar",
+    "more": "Más acciones de esta cadena",
+    "rename": "Renombrar",
+    "dissolve": "Deshacer",
+    "dissolveHint": "Las Specs se quedan como están",
+    "dissolveRunningHint": "Páusala antes",
+    "memberActions": "Acciones de #{{id}}",
+    "moveUp": "Subir",
+    "moveDown": "Bajar",
+    "takeOut": "Sacar de la cadena",
+    "open": "Abrir #{{id}}",
+    "pullRequest": "Pull request",
+    "launchDialog": {
+      "title": "Lanzar la cadena",
+      "description": "El agente construye cada Spec solo, una tras otra: la siguiente arranca cuando la anterior está entregada y sus comprobaciones pasan. Comparten una rama y acaban en una sola pull request. Estas reglas valen para todas las Specs.",
+      "confirm": "Lanzar"
+    },
+    "renameDialog": {
+      "title": "Renombrar la cadena",
+      "label": "Nombre",
+      "confirm": "Renombrar"
+    },
+    "dissolveDialog": {
+      "title": "¿Deshacer esta cadena?",
+      "body": "La cadena se olvida. Sus Specs se quedan como están, cada una por su cuenta a partir de ahora."
+    },
+    "add": {
+      "action": "Añadir a una cadena…",
+      "hint": "Construirla después de otras, en la misma rama",
+      "title": "Añadir a una cadena",
+      "description": "Las Specs de una cadena se construyen una tras otra, en una rama, y acaban en una sola pull request.",
+      "existing": "Cadena",
+      "newChain": "Cadena nueva",
+      "name": "Nombre de la cadena",
+      "namePlaceholder": "Hito 1",
+      "confirm": "Añadir"
+    },
+    "takeOutAction": "Sacar de su cadena",
+    "takeOutHint": "Vuelve a ser una Spec por su cuenta",
+    "strip": {
+      "headline_one": "Plan de {{count}} Spec",
+      "headline_other": "Plan de {{count}} Specs",
+      "unsaved_one": "{{count}} sin guardar",
+      "unsaved_other": "{{count}} sin guardar",
+      "ready": "Lista para lanzar"
+    },
+    "notify": {
+      "held": "Una cadena se ha pausado",
+      "done": "Una cadena ha terminado"
+    }
   }
 }

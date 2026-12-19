@@ -132,7 +132,13 @@ export function launchChainByPerson(env: BuildEnv, id: string, options: { rules?
   const waiting = entries.filter(entry => entry.record.state === 'saved')
   // Tried on every Spec before any is written: a rule that one of them refuses changes none.
   for (const { record } of waiting) rules.reduce((current, [rule, value]) => setRule(current, rule, value ?? undefined, at), record)
-  const changes = rules.length ? waiting.map(({ record }) => changeSpec(env, record.id, (current, when) => rules.reduce((next, [rule, value]) => setRule(next, rule, value ?? undefined, when), current))) : []
+  // Only what moves is written: a rule a Spec already has as asked, or a default it never left, is not a change.
+  const moves = (record: SpecRecord): Array<[string, unknown]> => rules.filter(([rule, value]) => {
+    const held = (record.rules as Record<string, unknown>)[rule]
+    return value === null || value === undefined ? held !== undefined : JSON.stringify(held) !== JSON.stringify(value)
+  })
+  const changes = waiting.filter(({ record }) => moves(record).length > 0)
+    .map(({ record }) => changeSpec(env, record.id, (current, when) => moves(current).reduce((next, [rule, value]) => setRule(next, rule, value ?? undefined, when), current)))
   return { chain: writeSpecChain(env.projectHome, launched), changes }
 }
 

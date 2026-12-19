@@ -7,6 +7,7 @@ import { requestOpenMission } from '../../../lib/mission-events'
 import { specSummariesStore } from '../lib/spec-summaries-store'
 import type { SpecSummary } from '../lib/spec-record'
 import { useSpecSummariesSync, type SpecRecordUpdatedMessage } from './useSpecSummaries'
+import { useSpecChainsSync } from './useSpecChains'
 
 const t = (key: string, options?: Record<string, unknown>): string => String(i18n.t(`specPanel:${key}`, options))
 
@@ -43,6 +44,8 @@ export function useSpecNotifications({ projectsById }: { projectsById: ReadonlyM
   names.current = projectsById
   // A change is news only against how the Spec stood before: hold every project's summaries from the start.
   useEffect(() => { for (const projectId of projectsById.keys()) void specSummariesStore.ensure(projectId) }, [projectsById])
+  // The chains ride with the Specs they are made of: the same window keeps both current.
+  useSpecChainsSync()
   useSpecSummariesSync((message: SpecRecordUpdatedMessage, previous) => {
     const event = specAttention(previous, message.summary, message.projectId, names.current.get(message.projectId) ?? '')
     if (!event) return

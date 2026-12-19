@@ -94,6 +94,11 @@ describe('a chain, as the person puts it together', () => {
     expect(chainView(env, launched.chain)).toMatchObject({ standing: 'working', current: first, members: [{ id: first }, { id: second, waitsFor: first }] })
     // Launched again with nothing to change: nothing is written to the Specs.
     expect(launchChainByPerson(env, 'K1').changes).toEqual([])
+    // The same rules again are not a change; a rule sent as null goes back to the project's, only where it had left it.
+    holdChainByPerson(env, 'K1')
+    expect(launchChainByPerson(env, 'K1', { rules: { budget: { minutes: 20, spendUsd: 3 }, keepTheBar: null } }).changes).toEqual([])
+    holdChainByPerson(env, 'K1')
+    expect(launchChainByPerson(env, 'K1', { rules: { budget: null } }).changes.map(change => change.record.rules)).toEqual([{}, {}])
   })
 
   it('is held, launched again and dissolved, and its Specs stay as they are', async () => {

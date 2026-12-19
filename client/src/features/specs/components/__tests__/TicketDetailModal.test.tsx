@@ -599,7 +599,3 @@ describe('TicketDetailModal — status primary action', () => {
     expect(screen.queryByTestId('modal-primary-action')).toBeNull()
   })
 })
-
-describe('TicketDetailModal — single filled primary', () => {
-
-})

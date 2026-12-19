@@ -182,6 +182,73 @@ export function railRunState(standing: RailStanding): RunState {
   }
 }
 
+// ── Chains: several saved Specs in order, launched at once and built one after another ──
+
+/**
+ * Where a chain stands. `plan`: not launched and something is still an Intent. `ready`: not
+ * launched, every Spec saved. `working`: a Spec is being built or about to be. `checks`: the
+ * last delivery waits for its checks. `stopped`: a Spec stopped and waits for the person.
+ */
+export type ChainStanding = 'plan' | 'ready' | 'working' | 'checks' | 'stopped' | 'held' | 'done'
+export interface ChainMember {
+  id: number
+  title: string
+  state: SpecState
+  mode?: SpecMode
+  /** The conversation that builds it, once it has one. */
+  conversationId?: string
+  criteria: { total: number; proven: number }
+  stop?: SpecStop
+  /** Nothing is left to do on it before the next one starts. */
+  finished: boolean
+  /** The chain was launched and this Spec waits for that one. */
+  waitsFor?: number
+}
+export interface SpecChain {
+  id: string
+  name: string
+  state: 'draft' | 'running' | 'held' | 'done'
+  standing: ChainStanding
+  /** Specs that count: every one but the discarded. */
+  total: number
+  done: number
+  /** The Spec being built, waited for or next to start. */
+  current?: number
+  /** The conversation whose plan it is. */
+  conversationId?: string
+  engine?: { provider: string; model?: string; effort?: string }
+  /** Why Specrails itself held it. */
+  heldReason?: string
+  createdAt: string
+  updatedAt: string
+  launchedAt?: string
+  doneAt?: string
+  branch?: string
+  prUrl?: string
+  members: ChainMember[]
+}
+export function chainRunState(standing: ChainStanding): RunState {
+  switch (standing) {
+    case 'plan': case 'ready': return 'queued'
+    case 'working': case 'checks': return 'working'
+    case 'stopped': return 'blocked'
+    case 'held': return 'paused'
+    case 'done': return 'done'
+  }
+}
+/** Something on the chain waits for the person: a Spec stopped, or Specrails held it and says why. */
+export function chainNeedsPerson(chain: Pick<SpecChain, 'standing' | 'heldReason'>): boolean {
+  return chain.standing === 'stopped' || (chain.standing === 'held' && !!chain.heldReason)
+}
+/** The chain a Spec is in, with its place in it (from 1). */
+export function chainOfSpec(chains: readonly SpecChain[], specId: number): { chain: SpecChain; position: number; member: ChainMember } | undefined {
+  for (const chain of chains) {
+    const index = chain.members.findIndex((member) => member.id === specId)
+    if (index !== -1) return { chain, position: index + 1, member: chain.members[index]! }
+  }
+  return undefined
+}
+
 /** What waits for the person on a Spec. The order is the order it is shown in. */
 export type PersonTask =
   | { kind: 'amendment'; amendment: SpecAmendment }

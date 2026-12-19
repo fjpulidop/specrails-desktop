@@ -412,5 +412,78 @@
     "refused": "无法完成此操作",
     "specrailsFailed": "Specrails 自身出了故障。与你的操作无关。",
     "unreachable": "无法读取 Spec"
+  },
+  "chain": {
+    "label": "链",
+    "heading": "链",
+    "standing": {
+      "plan": "计划",
+      "ready": "可以启动",
+      "working": "进行中",
+      "checks": "等待检查通过",
+      "stopped": "有 Spec 已停止",
+      "held": "已暂停",
+      "done": "已完成"
+    },
+    "progress": "已完成 {{done}}/{{total}}",
+    "place": "{{name}} · {{position}}/{{total}}",
+    "waitsFor": "等待 #{{id}}",
+    "heldBySpecrails": "Specrails 已将其暂停：{{reason}}",
+    "stoppedAt": "#{{id}} 已停止。后面的 Spec 会等到它继续。",
+    "planHint_one": "还有 {{count}} 个 Intent 未保存。",
+    "planHint_other": "还有 {{count}} 个 Intent 未保存。",
+    "empty": "这条链还没有 Spec。",
+    "launch": "启动…",
+    "launchAgain": "再次启动",
+    "hold": "暂停",
+    "more": "这条链的更多操作",
+    "rename": "重命名",
+    "dissolve": "解散",
+    "dissolveHint": "Spec 保持原样",
+    "dissolveRunningHint": "请先暂停",
+    "memberActions": "#{{id}} 的操作",
+    "moveUp": "上移",
+    "moveDown": "下移",
+    "takeOut": "移出这条链",
+    "open": "打开 #{{id}}",
+    "pullRequest": "Pull request",
+    "launchDialog": {
+      "title": "启动这条链",
+      "description": "代理独自依次构建每个 Spec：前一个已交付且检查通过后，下一个才开始。它们共用一个分支，最终合为一个 pull request。这些规则适用于每个 Spec。",
+      "confirm": "启动"
+    },
+    "renameDialog": {
+      "title": "重命名这条链",
+      "label": "名称",
+      "confirm": "重命名"
+    },
+    "dissolveDialog": {
+      "title": "解散这条链？",
+      "body": "这条链将被遗忘。其中的 Spec 保持原样，此后各自独立。"
+    },
+    "add": {
+      "action": "加入一条链…",
+      "hint": "排在其他 Spec 之后，在同一分支上构建",
+      "title": "加入一条链",
+      "description": "一条链中的 Spec 在同一分支上依次构建，最终合为一个 pull request。",
+      "existing": "链",
+      "newChain": "新建链",
+      "name": "链的名称",
+      "namePlaceholder": "里程碑 1",
+      "confirm": "加入"
+    },
+    "takeOutAction": "移出所在的链",
+    "takeOutHint": "它重新成为独立的 Spec",
+    "strip": {
+      "headline_one": "{{count}} 个 Spec 的计划",
+      "headline_other": "{{count}} 个 Spec 的计划",
+      "unsaved_one": "{{count}} 个未保存",
+      "unsaved_other": "{{count}} 个未保存",
+      "ready": "可以启动"
+    },
+    "notify": {
+      "held": "一条链已暂停",
+      "done": "一条链已完成"
+    }
   }
 }

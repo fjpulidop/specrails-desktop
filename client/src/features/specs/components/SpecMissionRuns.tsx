@@ -15,19 +15,48 @@
 
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
-import { FileCheck2 } from 'lucide-react'
+import { FileCheck2, Link2 } from 'lucide-react'
 import { formatElapsed } from '../../../lib/format-duration'
 import { useAgentChat } from '../../missions/context/AgentChatContext'
 import { useIsStreaming } from '../../missions/hooks/useAgentLive'
 import type { MissionConversationMode, MissionConversationRef, MissionConversationSlotProps, MissionExtensions, MissionLiveRun, MissionLiveRunTone } from '../../missions/context/MissionExtensionsContext'
 import type { RunState } from '../../../components/ui/run-state/run-state'
+import { useConversationPlan } from '../hooks/useSpecChains'
 import { useConversationSpec, useSpecStanding } from '../hooks/useSpecStanding'
 import { specSummariesStore } from '../lib/spec-summaries-store'
-import { intentGaps, personTasks, specRunState, summaryNeedsPerson, type PersonTask, type SpecStanding, type SpecState, type SpecSummary } from '../lib/spec-record'
+import { chainNeedsPerson, chainRunState, intentGaps, personTasks, specRunState, summaryNeedsPerson, type PersonTask, type SpecChain, type SpecStanding, type SpecState, type SpecSummary } from '../lib/spec-record'
+import { PlanPanel } from './spec-chain/PlanPanel'
 import { SpecPanel } from './spec-panel/SpecPanel'
 import { standingLabel, stateLabel, type SpecT } from './spec-panel/spec-words'
 
 export const specRunKey = (specId: number): string => `spec:${specId}`
+export const planRunKey = (chainId: string): string => `chain:${chainId}`
+
+/**
+ * The plan of a conversation as ONE entry of the strip: several Intents in order, held
+ * together by a chain. While it is a plan the panel is where each step is corrected and
+ * saved; once launched it says how far the chain is.
+ */
+function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: string): MissionLiveRun {
+  const unsaved = chain.members.filter((member) => member.state === 'intent').length
+  const draft = chain.state === 'draft'
+  const waits = chainNeedsPerson(chain)
+  const tone: MissionLiveRunTone = waits ? 'decision' : chain.standing === 'working' || chain.standing === 'checks' ? 'running' : chain.standing === 'held' ? 'paused' : 'info'
+  return {
+    key: planRunKey(chain.id),
+    label: t('chain.label'),
+    tone,
+    state: draft && unsaved > 0 ? 'review' : chainRunState(chain.standing),
+    working: chain.standing === 'working',
+    headline: <span data-testid="spec-plan-headline">{draft ? t('chain.strip.headline', { count: chain.total }) : `${chain.name} · ${t(`chain.standing.${chain.standing}`)}`}</span>,
+    meta: draft ? (unsaved > 0 ? t('chain.strip.unsaved', { count: unsaved }) : t('chain.strip.ready')) : t('chain.progress', { done: chain.done, total: chain.total }),
+    panel: <PlanPanel projectId={projectId} chain={chain} conversationId={conversationId} />,
+    // It opens by itself when the agent adds a step, and whenever the chain waits for the person.
+    autoOpenToken: waits ? `chain:${chain.id}:${chain.standing}:${chain.current ?? ''}` : draft && chain.total > 0 ? `plan:${chain.id}:${chain.total}` : null,
+    mode: { label: t('chain.label'), icon: Link2 },
+    attributes: { 'data-chain-id': chain.id, 'data-chain-standing': chain.standing },
+  }
+}
 
 const TASK_STATE: Record<PersonTask['kind'], RunState> = { amendment: 'needs-input', deliver: 'review', findings: 'blocked', stopped: 'blocked' }
 
@@ -52,9 +81,12 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
   const { t } = useTranslation('specPanel')
   const { spec } = useConversationSpec(projectId, conversationId)
   const { standing } = useSpecStanding(spec ? projectId : null, spec?.id ?? null)
+  const plan = useConversationPlan(projectId, conversationId)
   const { active } = useAgentChat()
   const streaming = useIsStreaming() && active?.id === conversationId
   return useMemo((): readonly MissionLiveRun[] => {
+    // A conversation that holds a plan shows the plan: its first step is the conversation's own Spec, and it is in there.
+    if (plan && plan.state !== 'done' && projectId && conversationId) return [planRun(t, plan, projectId, conversationId)]
     if (!spec || !projectId) return []
     // The standing follows the Spec a moment after its summary: until it is the same Spec, only the summary speaks.
     const known = standing && standing.record.id === spec.id ? standing : null
@@ -80,7 +112,7 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
       mode: { label: t('strip.label'), icon: FileCheck2 },
       attributes: { 'data-spec-id': String(spec.id), 'data-spec-state': summary.state },
     }]
-  }, [spec, standing, projectId, conversationId, streaming, t])
+  }, [spec, standing, plan, projectId, conversationId, streaming, t])
 }
 
 /** A conversation that builds a Spec works in the Spec's own checkout: the git strip shows that branch, and a message sent mid-turn reaches the agent at its next step. */

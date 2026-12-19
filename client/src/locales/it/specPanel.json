@@ -412,5 +412,78 @@
     "refused": "Non è stato possibile farlo",
     "specrailsFailed": "È stato Specrails stesso a fallire. Non dipende da nulla che tu abbia fatto.",
     "unreachable": "Impossibile leggere la Spec"
+  },
+  "chain": {
+    "label": "Catena",
+    "heading": "Catene",
+    "standing": {
+      "plan": "Piano",
+      "ready": "Pronta al lancio",
+      "working": "Al lavoro",
+      "checks": "In attesa dei suoi controlli",
+      "stopped": "Una Spec si è fermata",
+      "held": "In pausa",
+      "done": "Finita"
+    },
+    "progress": "{{done}}/{{total}} finite",
+    "place": "{{name}} · {{position}}/{{total}}",
+    "waitsFor": "Aspetta #{{id}}",
+    "heldBySpecrails": "Specrails l’ha messa in pausa: {{reason}}",
+    "stoppedAt": "#{{id}} si è fermata. Le Specs dietro aspettano che riprenda.",
+    "planHint_one": "{{count}} Intent non ancora salvato.",
+    "planHint_other": "{{count}} Intents non ancora salvati.",
+    "empty": "Questa catena non ha ancora nessuna Spec.",
+    "launch": "Lancia…",
+    "launchAgain": "Lancia di nuovo",
+    "hold": "Metti in pausa",
+    "more": "Altre azioni per questa catena",
+    "rename": "Rinomina",
+    "dissolve": "Sciogli",
+    "dissolveHint": "Le Specs restano come sono",
+    "dissolveRunningHint": "Prima mettila in pausa",
+    "memberActions": "Azioni per #{{id}}",
+    "moveUp": "Sposta su",
+    "moveDown": "Sposta giù",
+    "takeOut": "Togli dalla catena",
+    "open": "Apri #{{id}}",
+    "pullRequest": "Pull request",
+    "launchDialog": {
+      "title": "Lancia la catena",
+      "description": "L’agente costruisce ogni Spec da solo, una dopo l’altra: la successiva parte quando la precedente è consegnata e i suoi controlli passano. Condividono un ramo e finiscono in un’unica pull request. Queste regole valgono per tutte le Specs.",
+      "confirm": "Lancia"
+    },
+    "renameDialog": {
+      "title": "Rinomina la catena",
+      "label": "Nome",
+      "confirm": "Rinomina"
+    },
+    "dissolveDialog": {
+      "title": "Sciogliere questa catena?",
+      "body": "La catena viene dimenticata. Le sue Specs restano come sono, ognuna per conto suo da ora in poi."
+    },
+    "add": {
+      "action": "Aggiungi a una catena…",
+      "hint": "Costruirla dopo altre, sullo stesso ramo",
+      "title": "Aggiungi a una catena",
+      "description": "Le Specs di una catena si costruiscono una dopo l’altra, su un ramo, e finiscono in un’unica pull request.",
+      "existing": "Catena",
+      "newChain": "Nuova catena",
+      "name": "Nome della catena",
+      "namePlaceholder": "Traguardo 1",
+      "confirm": "Aggiungi"
+    },
+    "takeOutAction": "Togli dalla sua catena",
+    "takeOutHint": "Torna a essere una Spec a sé",
+    "strip": {
+      "headline_one": "Piano di {{count}} Spec",
+      "headline_other": "Piano di {{count}} Specs",
+      "unsaved_one": "{{count}} non salvata",
+      "unsaved_other": "{{count}} non salvate",
+      "ready": "Pronta al lancio"
+    },
+    "notify": {
+      "held": "Una catena è in pausa",
+      "done": "Una catena è finita"
+    }
   }
 }

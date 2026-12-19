@@ -10,6 +10,7 @@ import { InIntentBadge, IntentOpenBadge } from './SpecIntentBadges'
 import type { LocalTicket } from '../../../types'
 import { PriorityBadge } from './PriorityBadge'
 import { SpecStateBadge } from './SpecStateBadge'
+import { ChainChip } from './spec-chain/ChainChip'
 import { SpecSelectCheckbox, SELECTED_CARD_CLASS, type CardSelection } from './SpecSelectCheckbox'
 import { gestureOfClick } from '../lib/board-selection'
 
@@ -275,6 +276,8 @@ export function SpecCard({
       <IntentOpenBadge ticket={ticket} />
       {/* Where its Spec stands: Intent, saved, being built, stopped (and by which rule), delivered, closed, discarded. */}
       <SpecStateBadge ticketId={ticket.id} status={ticket.status} />
+      {/* Its place in a chain, when it is in one: the chain's name and "2/3". */}
+      <ChainChip specId={ticket.id} className="shrink-0" />
       {contractRefining ? (
         <Badge
           variant="outline"

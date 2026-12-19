@@ -4,7 +4,7 @@
 
 import { getApiBase } from '../../../lib/api'
 import { ApiResponseError, requestJson } from '../../../lib/api-response'
-import type { CriterionKind, RailRow, SpecMode, SpecQuestion, SpecRecord, SpecRuleName, SpecRules, SpecStanding, SpecState, SpecSummary } from './spec-record'
+import type { CriterionKind, RailRow, SpecChain, SpecMode, SpecQuestion, SpecRecord, SpecRuleName, SpecRules, SpecStanding, SpecState, SpecSummary } from './spec-record'
 
 /** The server refused a change (409/404), or Specrails itself failed (502). */
 export class SpecRefusal extends Error {
@@ -13,7 +13,7 @@ export class SpecRefusal extends Error {
   get specrailsFailed(): boolean { return this.code === 'specrails_failure' || this.status >= 500 }
 }
 
-async function call<T>(projectId: string, path: string, method: 'GET' | 'POST' | 'PUT' = 'GET', body?: unknown): Promise<T> {
+async function call<T>(projectId: string, path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET', body?: unknown): Promise<T> {
   try {
     return await requestJson<T>(`${getApiBase(projectId)}${path}`, method === 'GET' ? { cache: 'no-store' } : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) })
   } catch (error) {
@@ -55,6 +55,17 @@ export const specApi = {
   standing: (projectId: string, id: number) => call<SpecStanding>(projectId, `${ticket(id)}/build/state`),
   summaries: async (projectId: string) => (await call<{ records: SpecSummary[] }>(projectId, '/spec-records')).records,
   rails: (projectId: string) => call<{ rails: RailRow[]; capacity: number }>(projectId, '/spec-rails'),
+  // Chains: several saved Specs in order, launched at once.
+  chains: async (projectId: string) => (await call<{ chains: SpecChain[] }>(projectId, '/spec-chains')).chains,
+  /** The plan a conversation holds (several Intents in order), or null. */
+  planOfConversation: async (projectId: string, conversationId: string) => (await call<{ chain: SpecChain | null }>(projectId, `/conversations/${encodeURIComponent(conversationId)}/plan`)).chain,
+  createChain: async (projectId: string, input: { name: string; specs: number[]; conversationId?: string }) => (await call<{ chain: SpecChain }>(projectId, '/spec-chains', 'POST', input)).chain,
+  /** Only what is sent changes; `specs` is the whole order. */
+  changeChain: async (projectId: string, chainId: string, input: { name?: string; specs?: number[] }) => (await call<{ chain: SpecChain }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}`, 'PUT', input)).chain,
+  /** `rules`: set on every Spec of the chain that has not started. */
+  launchChain: async (projectId: string, chainId: string, rules?: Partial<Record<SpecRuleName, unknown>>) => (await call<{ chain: SpecChain }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/launch`, 'POST', rules ? { rules } : {})).chain,
+  holdChain: async (projectId: string, chainId: string) => (await call<{ chain: SpecChain }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/hold`, 'POST')).chain,
+  dissolveChain: (projectId: string, chainId: string) => call<{ dissolved: true }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}`, 'DELETE'),
   projectRules: (projectId: string) => call<{ rules: SpecRules; changed: string[]; defaults: SpecRules }>(projectId, '/spec-rules'),
   setProjectRule: (projectId: string, rule: SpecRuleName, value?: unknown) => call<{ rules: SpecRules; changed: string[]; defaults: SpecRules }>(projectId, `/spec-rules/${rule}`, 'PUT', value === undefined ? {} : { value }),
 

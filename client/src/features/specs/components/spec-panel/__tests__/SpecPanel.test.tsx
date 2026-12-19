@@ -10,6 +10,7 @@ const toastSuccess = vi.fn()
 vi.mock('sonner', () => ({ toast: { success: (...args: unknown[]) => toastSuccess(...args) } }))
 
 import { OPEN_MISSION_EVENT } from '../../../../../lib/mission-events'
+import { specChainsStore } from '../../../lib/spec-chains-store'
 import { specStandingStore } from '../../../lib/spec-standing-store'
 import type { SpecRecord, SpecStanding } from '../../../lib/spec-record'
 import { SpecPanel } from '../SpecPanel'
@@ -18,7 +19,7 @@ import { fakeServer, specRecord, standingOf, type Call } from './spec-panel-fixt
 let opened: string[]
 const hearOpen = ((event: CustomEvent<{ conversationId: string }>) => { opened.push(event.detail.conversationId) }) as EventListener
 beforeEach(() => {
-  specStandingStore.reset()
+  specStandingStore.reset(); specChainsStore.reset()
   notifyError.mockReset(); createAgentConversation.mockReset(); toastSuccess.mockReset()
   opened = []
   window.addEventListener(OPEN_MISSION_EVENT, hearOpen)
@@ -155,6 +156,36 @@ describe('a saved Spec in the panel', () => {
     ])
     // The panel is already in that conversation: nothing to open.
     expect(opened).toEqual([])
+  })
+
+  it('joins a chain while nobody has worked on it, says its place in it, and can be taken out again', async () => {
+    const lone = await panel(standingOf(specRecord({ state: 'saved' })))
+    expect(screen.queryByTestId('spec-chain-chip')).toBeNull()
+    fireEvent.click(screen.getByTestId('spec-panel-more'))
+    fireEvent.click(await screen.findByTestId('spec-action-chain'))
+    fireEvent.change(await screen.findByTestId('chain-add-name'), { target: { value: 'Milestone 1' } })
+    fireEvent.click(screen.getByTestId('chain-add-confirm'))
+    await waitFor(() => expect(lone.calls.at(-1)).toMatchObject({ method: 'POST', path: '/spec-chains', body: { name: 'Milestone 1', specs: [7] } }))
+  })
+
+  it('shows its place in its chain, and leaves it through the same menu', async () => {
+    const chain = { id: 'K1', name: 'Milestone 1', state: 'draft', standing: 'ready', total: 2, done: 0, createdAt: '', updatedAt: '', members: [{ id: 5, title: 'First', state: 'saved', criteria: { total: 1, proven: 0 }, finished: false }, { id: 7, title: 'Export', state: 'saved', criteria: { total: 2, proven: 0 }, finished: false }] }
+    const { calls } = await panel(standingOf(specRecord({ state: 'saved' })), (call) => call.method === 'GET' && call.path === '/spec-chains' ? { body: { chains: [chain] } } : undefined)
+    const chip = await screen.findByTestId('spec-chain-chip')
+    expect(chip).toHaveTextContent('Milestone 1')
+    expect(chip).toHaveTextContent('2/2')
+    fireEvent.click(screen.getByTestId('spec-panel-more'))
+    expect(screen.queryByTestId('spec-action-chain')).toBeNull()
+    fireEvent.click(await screen.findByTestId('spec-action-unchain'))
+    await waitFor(() => expect(calls.at(-1)).toEqual({ method: 'PUT', path: '/spec-chains/K1', body: { specs: [5] } }))
+  })
+
+  it('offers neither once work on it has begun: its work is part of the chain\'s branch', async () => {
+    await panel(standingOf(specRecord({ state: 'building', mode: 'alone' })))
+    fireEvent.click(screen.getByTestId('spec-panel-more'))
+    await screen.findByTestId('spec-action-rules')
+    expect(screen.queryByTestId('spec-action-chain')).toBeNull()
+    expect(screen.queryByTestId('spec-action-unchain')).toBeNull()
   })
 
   it('can make the rules the project’s own, for every Spec that starts from then on', async () => {
