@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1334 source/build files. Nearby tests are linked where names
+Includes 1335 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -728,6 +728,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [IntentEditor.tsx](../../client/src/features/specs/components/spec-panel/IntentEditor.tsx)
 - [ProjectSpecRulesSection.tsx](../../client/src/features/specs/components/spec-panel/ProjectSpecRulesSection.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/ProjectSpecRulesSection.test.tsx)
+- [RailFacts.tsx](../../client/src/features/specs/components/spec-panel/RailFacts.tsx)
 - [SpecLaunchDialog.tsx](../../client/src/features/specs/components/spec-panel/SpecLaunchDialog.tsx)
 - [SpecPanel.tsx](../../client/src/features/specs/components/spec-panel/SpecPanel.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/SpecPanel.test.tsx)
 - [SpecPersonTasks.tsx](../../client/src/features/specs/components/spec-panel/SpecPersonTasks.tsx)

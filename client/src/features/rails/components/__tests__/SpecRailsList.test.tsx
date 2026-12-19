@@ -34,14 +34,21 @@ describe('the rails of a project', () => {
     const member = (id: number, state: SpecChain['members'][number]['state'], over: Partial<SpecChain['members'][number]> = {}) => ({ id, title: `Spec ${id}`, state, criteria: { total: 2, proven: 0 }, finished: state === 'closed', ...over })
     const chain = (over: Partial<SpecChain>): SpecChain => ({ id: 'K1', name: 'Milestone 1', state: 'running', standing: 'working', total: 2, done: 0, current: 7, createdAt: '', updatedAt: '', members: [member(7, 'building', { conversationId: 'conv-7' }), member(8, 'saved', { waitsFor: 7 })], ...over })
     chains = [chain({}), chain({ id: 'K2', name: 'Delivered, not merged', state: 'done', standing: 'done', done: 1, total: 1, members: [member(3, 'delivered', { finished: true })] }), chain({ id: 'K3', name: 'Merged long ago', state: 'done', standing: 'done', members: [member(1, 'closed')] })]
-    rails = [row()]
+    rails = [row(), row({ id: 9, title: 'Built alone', conversationId: 'conv-9' })]
     render(<SpecRailsList projectId="p1" />)
     const shown = await screen.findAllByTestId('spec-chain')
     expect(shown.map((item) => item.getAttribute('data-chain-id'))).toEqual(['K1', 'K2'])
     expect(shown[0]).toHaveTextContent('Milestone 1')
     expect(shown[0]).toHaveTextContent('Waits for #7')
-    // The rails stay under them: the Spec of the chain that is on a rail now is one of those rows.
-    expect(await screen.findAllByTestId('spec-rail-row')).toHaveLength(1)
+    // Each Spec once: the one of the chain on a rail now says in its chain's row what its rail has done...
+    const first = (await screen.findAllByTestId('chain-member'))[0]!
+    await waitFor(() => expect(first).toHaveTextContent('1/4 shown'))
+    expect(first).toHaveTextContent('2m 5s')
+    expect(first.querySelector('[data-testid="spec-rail-line"]')).not.toBeNull()
+    // ...and is not listed again under it: the rails below are the Specs built alone.
+    const rows = await screen.findAllByTestId('spec-rail-row')
+    expect(rows.map((item) => item.getAttribute('data-spec-id'))).toEqual(['9'])
+    expect(screen.getByTestId('spec-rails-summary')).toHaveTextContent('2 rails')
     expect(screen.getByTestId('spec-chains').compareDocumentPosition(screen.getByTestId('spec-rails-summary')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
@@ -113,5 +120,17 @@ describe('the rails of a project', () => {
     expect(reads()).toBe(before)
     act(() => { wsHandler?.({ type: 'spec_record_updated', projectId: 'p1', ticketId: 7, summary: {} }) })
     await waitFor(() => expect(screen.getByTestId('spec-rail-row')).toHaveAttribute('data-standing', 'delivering'))
+  })
+})
+
+describe('a project whose rails are all in chains', () => {
+  it('says how many rails there are and lists no Spec twice', async () => {
+    chains = [{ id: 'K1', name: 'Milestone 1', state: 'running', standing: 'checks', total: 1, done: 0, current: 7, createdAt: '', updatedAt: '', members: [{ id: 7, title: 'Export customers', state: 'delivered', standing: 'watching-ci', criteria: { total: 4, proven: 4 }, finished: false }] }]
+    rails = [row({ standing: 'watching-ci', criteria: { total: 4, proven: 4 } })]
+    render(<SpecRailsList projectId="p1" />)
+    expect(await screen.findByTestId('spec-rails-summary')).toHaveTextContent('1 rail')
+    expect(screen.queryAllByTestId('spec-rail-row')).toHaveLength(0)
+    expect(screen.getAllByTestId('chain-member')).toHaveLength(1)
+    expect(screen.getByTestId('chain-member')).toHaveTextContent('Watching the checks')
   })
 })

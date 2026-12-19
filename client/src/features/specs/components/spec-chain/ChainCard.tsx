@@ -13,8 +13,9 @@ import { requestOpenMission } from '../../../../lib/mission-events'
 import { openExternalUrl } from '../../../../lib/tauri-shell'
 import { cn } from '../../../../lib/utils'
 import { specApi } from '../../lib/spec-record-api'
-import { chainRunState, specRunState, type ChainMember, type SpecChain } from '../../lib/spec-record'
+import { chainRunState, specRunState, type ChainMember, type RailRow, type SpecChain } from '../../lib/spec-record'
 import { useSpecAction } from '../spec-panel/spec-actions'
+import { RailFacts } from '../spec-panel/RailFacts'
 import { stateLabel, standingLabel, stopWords } from '../spec-panel/spec-words'
 import { ChainLaunchDialog } from './ChainLaunchDialog'
 
@@ -31,10 +32,12 @@ interface ChainCardProps {
   conversationId?: string | null
   /** The Spec shown beside the card, when the surface shows one (the plan of a conversation). */
   selectedSpecId?: number | null
+  /** The project's rails, when the surface has them: a Spec on one says here what its rail has done, and is not listed again. */
+  rails?: ReadonlyMap<number, RailRow>
   className?: string
 }
 
-export function ChainCard({ projectId, chain, onOpenSpec, conversationId, selectedSpecId, className }: ChainCardProps) {
+export function ChainCard({ projectId, chain, onOpenSpec, conversationId, selectedSpecId, rails, className }: ChainCardProps) {
   const { t } = useTranslation('specPanel')
   const { busy, run } = useSpecAction()
   const [launching, setLaunching] = useState(false)
@@ -98,6 +101,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
         <ol className="divide-y divide-border/50 border-y border-border/50">
           {chain.members.map((member, index) => {
             const stop = member.stop ? stopWords(t, member.stop) : null
+            const rail = rails?.get(member.id)
             const fixed = started(member) || chain.state === 'done'
             // Only what has not started moves, and never above what has.
             const canUp = !fixed && index > 0 && !started(chain.members[index - 1]!)
@@ -120,8 +124,11 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
                   <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 pl-6 text-caption text-muted-foreground">
                     {/* How its rail stands says more than its state: "Delivered" while its checks are still watched would read as done. */}
                     <RunStatePill state={specRunState(member.state, member.standing)} label={member.standing ? standingLabel(t, member.standing) : stateLabel(t, member.state)} quiet />
-                    {member.criteria.total > 0 && member.state !== 'intent' && member.state !== 'saved' && member.state !== 'discarded' && <span className="num shrink-0">{t('criteria.progress', { proven: member.criteria.proven, total: member.criteria.total })}</span>}
-                    {(stop || member.waitsFor !== undefined) && <span className="min-w-0 flex-1 truncate" data-testid="chain-member-line">{stop ? `${stop.headline}. ${stop.detail}` : t('chain.waitsFor', { id: member.waitsFor })}</span>}
+                    {/* On a rail: what it has done, as the rails list said it, so each Spec is said once. */}
+                    {rail && member.waitsFor === undefined ? <RailFacts rail={rail} /> : <>
+                      {member.criteria.total > 0 && member.state !== 'intent' && member.state !== 'saved' && member.state !== 'discarded' && <span className="num shrink-0">{t('criteria.progress', { proven: member.criteria.proven, total: member.criteria.total })}</span>}
+                      {(stop || member.waitsFor !== undefined) && <span className="min-w-0 flex-1 truncate" data-testid="chain-member-line">{stop ? `${stop.headline}. ${stop.detail}` : t('chain.waitsFor', { id: member.waitsFor })}</span>}
+                    </>}
                   </span>
                 </button>
                 {actions.length > 0 && <OverflowActions label={t('chain.memberActions', { id: member.id })} items={actions} disabled={busy !== null} testId={`chain-member-more-${member.id}`} />}
