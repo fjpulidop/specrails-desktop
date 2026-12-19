@@ -358,6 +358,10 @@
           "label": "Existing-project anchoring",
           "keywords": "anchoring, existing project, conventions, baseline, scan"
         },
+        "specRules": {
+          "label": "Rules of a rail",
+          "keywords": "rail, rules, limit, time, spend, alone, unattended, machine, defaults"
+        },
         "projectRules": {
           "label": "Project rules",
           "keywords": "rules, conventions, gates, checks, agents.md, guardrails"

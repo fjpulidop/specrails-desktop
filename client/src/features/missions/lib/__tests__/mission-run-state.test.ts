@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { RUN_STATES } from '../../../../components/ui/run-state/run-state'
 import {
-  MISSION_RUN_STATUS_STATE, MISSION_TONE_RUN_STATE, SPEC_ACTIVITY_RUN_STATE, SUBAGENT_PHASE_RUN_STATE,
-  deliveryStripRunState, missionRowRunState, missionRunStatusState, missionToneRunState, specActivityRunState, subagentRunState,
+  MISSION_RUN_STATUS_STATE, MISSION_TONE_RUN_STATE, SUBAGENT_PHASE_RUN_STATE,
+  deliveryStripRunState, missionRowRunState, missionRunStatusState, missionToneRunState, subagentRunState,
 } from '../mission-run-state'
 import type { AgentPrDecisionEnvelope } from '../agent-api'
 
@@ -11,7 +11,7 @@ const env = (over: Partial<Env>): Env => ({ decision: 'on_review', runtime: null
 
 describe('mission run states', () => {
   it('maps every value to a known RunState', () => {
-    for (const table of [MISSION_TONE_RUN_STATE, MISSION_RUN_STATUS_STATE, SPEC_ACTIVITY_RUN_STATE, SUBAGENT_PHASE_RUN_STATE]) {
+    for (const table of [MISSION_TONE_RUN_STATE, MISSION_RUN_STATUS_STATE, SUBAGENT_PHASE_RUN_STATE]) {
       for (const state of Object.values(table)) expect(RUN_STATES).toContain(state)
     }
   })
@@ -34,9 +34,7 @@ describe('mission run states', () => {
     expect(missionRunStatusState('returned')).toBe('stopped')
   })
 
-  it('maps spec activity and subagent phases', () => {
-    expect(specActivityRunState('running')).toBe('working')
-    expect(specActivityRunState('waiting')).toBe('review')
+  it('maps subagent phases', () => {
     expect(subagentRunState('running')).toBe('working')
     expect(subagentRunState('idle')).toBe('done')
     expect(subagentRunState('failed')).toBe('failed')

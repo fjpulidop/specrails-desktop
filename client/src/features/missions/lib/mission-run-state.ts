@@ -1,13 +1,12 @@
 // ─── Mission runs in the run-state vocabulary ─────────────────────────────────
-// The strip tone, the PR card's run-phase status and a spec's live activity,
-// each mapped to the one RunState table (components/ui/run-state).
+// The strip tone and the PR card's run-phase status, each mapped to the one
+// RunState table (components/ui/run-state).
 
 import type { RunState } from '../../../components/ui/run-state/run-state'
 import { deliveryLook, deliveryOverrideOf } from '../../delivery/lib/delivery-run-state'
 import type { AgentPrDecisionEnvelope, AgentSubagentPhase } from './agent-api'
 import type { MissionAttentionKind, MissionRunCardSummary, MissionRunTone } from '../components/mission-run-strip'
 import type { MissionRunStatus } from '../components/pr-decision-card/run-status'
-import type { SpecActivityPhase } from './spec-activity'
 
 /**
  * A strip tone's state when nothing more precise is known. A `decision` waits
@@ -66,18 +65,6 @@ export const MISSION_RUN_STATUS_STATE = {
 
 export function missionRunStatusState(status: MissionRunStatus): RunState {
   return MISSION_RUN_STATUS_STATE[status]
-}
-
-/** A spec's live activity (the mission's specs pane). */
-export const SPEC_ACTIVITY_RUN_STATE = {
-  running: 'working',
-  waiting: 'review',
-  failed: 'failed',
-  paused: 'paused',
-} as const satisfies Record<SpecActivityPhase, RunState>
-
-export function specActivityRunState(phase: SpecActivityPhase): RunState {
-  return SPEC_ACTIVITY_RUN_STATE[phase]
 }
 
 /**

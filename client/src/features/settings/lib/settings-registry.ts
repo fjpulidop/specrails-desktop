@@ -75,6 +75,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
   project('reviewLimit', 'budget'),
   project('telemetry', 'telemetry'),
   project('agentAudit', 'telemetry'),
+  project('specRules', 'rules'),
   project('anchoring', 'rules'),
   project('projectRules', 'rules'),
   project('terminalProject', 'terminal'),

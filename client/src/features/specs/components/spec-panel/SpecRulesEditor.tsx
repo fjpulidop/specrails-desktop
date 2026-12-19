@@ -81,18 +81,21 @@ function Limit({ label, unit, value, fallback, step, onChange, testId }: { label
   )
 }
 
-export function SpecRulesEditor({ rules, onChange, show = SPEC_RULE_NAMES, className }: {
+export function SpecRulesEditor({ rules, onChange, show = SPEC_RULE_NAMES, scope = 'spec', className }: {
   rules: SpecRules
   onChange: (rules: SpecRules) => void
+  /** `project`: the rules every Spec of the project starts with, so the words speak of all of them. */
+  scope?: 'spec' | 'project'
   /** Which rules to show, in order. The limit comes first: it is the one a launch most often changes. */
   show?: readonly SpecRuleName[]
   className?: string
 }) {
   const { t } = useTranslation('specPanel')
   const set = <K extends SpecRuleName>(rule: K, value: SpecRules[K]): void => onChange({ ...rules, [rule]: value })
+  const forProject = scope === 'project'
   const blocks: Record<SpecRuleName, ReactNode> = {
     budget: (
-      <Rule name={ruleLabel(t, 'budget')} hint={t('rules.hint.budget')}>
+      <Rule name={ruleLabel(t, 'budget')} hint={t(forProject ? 'rules.hint.budgetProject' : 'rules.hint.budget')}>
         <div className="flex flex-col gap-2">
           <Limit label={t('rules.usage.time')} unit={t('rules.unit.minutes')} value={rules.budget.minutes} fallback={240} step={1} onChange={(minutes) => set('budget', { ...rules.budget, minutes })} testId="spec-rule-minutes" />
           <Limit label={t('rules.usage.spend')} unit="USD" value={rules.budget.spendUsd} fallback={10} step={0.5} onChange={(spendUsd) => set('budget', { ...rules.budget, spendUsd })} testId="spec-rule-spend" />
@@ -101,7 +104,7 @@ export function SpecRulesEditor({ rules, onChange, show = SPEC_RULE_NAMES, class
     ),
     machine: (
       <Rule name={ruleLabel(t, 'machine')} hint={t('rules.hint.machine')} control={<Switch checked={rules.machine.strict} aria-label={ruleLabel(t, 'machine')} data-testid="spec-rule-machine" onCheckedChange={(strict) => set('machine', { ...rules.machine, strict })} />}>
-        <textarea rows={2} value={rules.machine.allow.join('\n')} aria-label={t('rules.field.allow')} placeholder={t('rules.field.allowPlaceholder')} data-testid="spec-rule-machine-allow"
+        <textarea rows={2} value={rules.machine.allow.join('\n')} aria-label={t(forProject ? 'rules.field.allowProject' : 'rules.field.allow')} placeholder={t(forProject ? 'rules.field.allowPlaceholderProject' : 'rules.field.allowPlaceholder')} data-testid="spec-rule-machine-allow"
           onChange={(event) => set('machine', { ...rules.machine, allow: event.target.value.split('\n') })} onBlur={(event) => set('machine', { ...rules.machine, allow: lines(event.target.value) })} className={AREA} />
       </Rule>
     ),

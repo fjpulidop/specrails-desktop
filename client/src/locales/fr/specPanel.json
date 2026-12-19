@@ -77,6 +77,7 @@
     "readerHeading": "Ce qu’un lecteur neuf a relevé",
     "gapsHeading": "Avant de pouvoir l’enregistrer",
     "readyUnread": "Il ne manque rien. L’enregistrer le fait d’abord lire par un lecteur neuf, qui n’a pas vu cette conversation.",
+    "readyChanged": "Il ne manque rien. L’enregistrer fait d’abord lire à un lecteur neuf ce qui a changé depuis la dernière lecture.",
     "readyRead": "Il ne manque rien et un lecteur neuf l’a lu.",
     "check": "Vérifier avec un lecteur neuf",
     "checking": "Lecture…",
@@ -218,6 +219,7 @@
     },
     "hint": {
       "budget": "Le temps maximal que l’agent peut travailler et le montant maximal qu’il peut dépenser pour cette Spec. Le temps passé à attendre une limite d’utilisation ou le réseau ne compte pas.",
+      "budgetProject": "Le temps maximal que l’agent peut travailler et le montant maximal qu’il peut dépenser pour chaque Spec. Le temps passé à attendre une limite d’utilisation ou le réseau ne compte pas.",
       "machine": "Stricte : pas de sudo, pas de configuration système, pas de téléchargements à l’aveugle, pas d’identifiants. Il n’installe des outils que pour l’utilisateur actuel.",
       "keepTheBar": "Il ne réussit jamais en supprimant ou en désactivant des tests, ni en abaissant un seuil. Un test erroné est corrigé, et il le dit.",
       "personOnly": "Clés, comptes, paiements, autorisations de tiers. Il s’arrête et dit ce dont il a besoin, sauf si vous le lui fournissez ici.",
@@ -230,6 +232,8 @@
     "field": {
       "allow": "Autorisé pour cette Spec uniquement",
       "allowPlaceholder": "Un par ligne : une installation ou un accès dont cette Spec a besoin",
+      "allowProject": "Autorisé pour toutes les Specs de ce projet",
+      "allowPlaceholderProject": "Un par ligne : une installation ou un accès dont les Specs de ce projet ont besoin",
       "provided": "Fourni à l’avance",
       "providedPlaceholder": "Un par ligne : où trouver ce dont il aura besoin",
       "warnAt": "Avertir à",
@@ -258,6 +262,14 @@
       "noProgressOff": "Aucun progrès : désactivée.",
       "specrailsFailure_one": "Échec de Specrails : {{count}} nouvelle tentative, puis il s’arrête.",
       "specrailsFailure_other": "Échec de Specrails : {{count}} nouvelles tentatives, puis il s’arrête."
+    },
+    "project": {
+      "title": "Règles d’un rail",
+      "description": "Ce que suit chaque Spec de ce projet tant que l’agent la construit seul, sauf si vous avez modifié une règle pour cette Spec. Il n’y a que vous pour les modifier.",
+      "unreachable": "Impossible de lire les règles de ce projet.",
+      "invalid": "Un chiffre manque ou est hors limites.",
+      "restore": "Revenir à celles de Specrails",
+      "saved": "Règles enregistrées."
     }
   },
   "stop": {

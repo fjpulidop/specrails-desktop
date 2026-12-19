@@ -358,6 +358,10 @@
           "label": "现有项目锚定",
           "keywords": "锚定, 现有项目, 约定, 基线, 扫描, anchoring"
         },
+        "specRules": {
+          "label": "Rail 的规则",
+          "keywords": "rail, 规则, 上限, 时间, 花费, 独自, 无人值守, 机器, rules"
+        },
         "projectRules": {
           "label": "项目规则",
           "keywords": "规则, 约定, 关卡, 检查, agents.md, rules"

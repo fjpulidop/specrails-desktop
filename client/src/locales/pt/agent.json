@@ -287,15 +287,7 @@
     "resizeSpecs": "Redimensionar painel de specs",
     "noSpecs": "Ainda não há specs — peça ao agente para criar uma",
     "specsClosed": "Fechadas",
-    "specActivity": {
-      "running": "No Rail {{rail}}: em curso",
-      "waiting": "No Rail {{rail}}: à sua espera",
-      "failed": "No Rail {{rail}}: falhou",
-      "intentRunning": "Em Intent",
-      "intentPaused": "Intent pausado",
-      "openMission": "Abrir missão",
-      "openRun": "Ver execução"
-    }
+    "openSpecMission": "Abrir a missão da Spec #{{id}}"
   },
   "attachFile": "Anexar ficheiro",
   "deleteConversation": "Eliminar \"{{title}}\"",

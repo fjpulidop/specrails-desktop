@@ -14,6 +14,7 @@ import { ProjectExecutionSlotsSection } from './ExecutionSlotsSettingsSection'
 import { ProjectEnvFilesSection } from './EnvFilesSection'
 import { ProjectMobileGradlePropertiesSection } from './MobileGradlePropertiesSection'
 import { ProjectAnchoringSection, ProjectRulesSection } from './ProjectAnchoringSections'
+import { ProjectSpecRulesSection } from '../../specs/components/spec-panel/ProjectSpecRulesSection'
 import {
   ProjectTelemetrySection,
   ProjectPrePromptsSection,
@@ -52,7 +53,7 @@ export const PROJECT_SETTINGS_SECTIONS = [
   { id: 'environment', icon: KeyRound, labelKey: 'projectDialog.nav.environment', panes: [ProjectWorktreeEnvSection, ProjectEnvFilesSection, ProjectAgentEnvModeSection, ProjectExecutionSlotsSection, ProjectMobileGradlePropertiesSection] },
   { id: 'budget', icon: Wallet, labelKey: 'projectDialog.nav.budget', panes: [ProjectBudgetSection, ProjectReviewWipSection] },
   { id: 'telemetry', icon: Activity, labelKey: 'projectDialog.nav.telemetry', panes: [ProjectTelemetrySection, ProjectAgentAuditSection] },
-  { id: 'rules', icon: ShieldCheck, labelKey: 'projectDialog.nav.rules', panes: [ProjectAnchoringSection, ProjectRulesSection] },
+  { id: 'rules', icon: ShieldCheck, labelKey: 'projectDialog.nav.rules', panes: [ProjectSpecRulesSection, ProjectAnchoringSection, ProjectRulesSection] },
   { id: 'terminal', icon: TerminalSquare, labelKey: 'projectDialog.nav.terminal', panes: [ProjectTerminalSection] },
   { id: 'recentlyDeleted', icon: Trash2, labelKey: 'projectDialog.nav.recentlyDeleted', panes: [RecentlyDeletedSection] },
 ] as const satisfies readonly ProjectSettingsSection[]
@@ -81,6 +82,7 @@ export const PROJECT_PANE_ANCHORS: ReadonlyMap<ComponentType, string> = new Map<
   [ProjectReviewWipSection, 'reviewLimit'],
   [ProjectTelemetrySection, 'telemetry'],
   [ProjectAgentAuditSection, 'agentAudit'],
+  [ProjectSpecRulesSection, 'specRules'],
   [ProjectAnchoringSection, 'anchoring'],
   [ProjectRulesSection, 'projectRules'],
   [ProjectTerminalSection, 'terminalProject'],

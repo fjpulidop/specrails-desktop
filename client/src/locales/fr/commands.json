@@ -358,6 +358,10 @@
           "label": "Ancrage du projet existant",
           "keywords": "ancrage, projet existant, conventions, référence, analyse, anchoring"
         },
+        "specRules": {
+          "label": "Règles d’un rail",
+          "keywords": "rail, règles, limite, temps, dépense, seul, sans surveillance, machine, rules"
+        },
         "projectRules": {
           "label": "Règles du projet",
           "keywords": "règles, conventions, portes, contrôles, agents.md, rules"

@@ -77,6 +77,7 @@
     "readerHeading": "新读者标出的内容",
     "gapsHeading": "保存前还需处理",
     "readyUnread": "什么都不缺。保存时会先交给一位没看过这段对话的新读者阅读。",
+    "readyChanged": "什么都不缺。保存时会先让新读者阅读上次阅读之后的改动。",
     "readyRead": "什么都不缺，并且已有新读者读过。",
     "check": "让新读者检查",
     "checking": "阅读中…",
@@ -218,6 +219,7 @@
     },
     "hint": {
       "budget": "智能体在这个 Spec 上最多可以工作多久、花费多少。等待用量上限或网络的时间不计入。",
+      "budgetProject": "智能体在每个 Spec 上最多可以工作多久、花费多少。等待用量上限或网络的时间不计入。",
       "machine": "严格：不用 sudo，不改系统配置，不盲目下载，不碰凭据。只为当前用户安装工具。",
       "keepTheBar": "绝不靠删除或停用测试、降低阈值来过关。测试本身有错就改正，并说明。",
       "personOnly": "密钥、账号、付款、他人的权限。它会停下来说明需要什么，除非你已在这里交给它。",
@@ -230,6 +232,8 @@
     "field": {
       "allow": "仅对此 Spec 允许",
       "allowPlaceholder": "每行一项：此 Spec 需要的一项安装或访问权限",
+      "allowProject": "对此项目的所有 Spec 允许",
+      "allowPlaceholderProject": "每行一项：此项目的 Spec 需要的一项安装或访问权限",
       "provided": "提前交给它的",
       "providedPlaceholder": "每行一项：它需要的东西在哪里",
       "warnAt": "重复几次后提醒",
@@ -258,6 +262,14 @@
       "noProgressOff": "没有进展：已关闭。",
       "specrailsFailure_one": "Specrails 故障：重试 {{count}} 次，然后停止。",
       "specrailsFailure_other": "Specrails 故障：重试 {{count}} 次，然后停止。"
+    },
+    "project": {
+      "title": "Rail 的规则",
+      "description": "智能体独自构建此项目的每个 Spec 时都遵循这些规则，除非你为该 Spec 单独更改了某条规则。只有你能更改。",
+      "unreachable": "无法读取此项目的规则。",
+      "invalid": "有数值缺失或超出范围。",
+      "restore": "恢复为 Specrails 的初始规则",
+      "saved": "规则已保存。"
     }
   },
   "stop": {

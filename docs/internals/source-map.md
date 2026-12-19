@@ -939,7 +939,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [resolve-mission-project-switch.ts](../../client/src/features/missions/lib/resolve-mission-project-switch.ts) · [test](../../client/src/features/missions/lib/resolve-mission-project-switch.test.ts)
 - [run-command.ts](../../client/src/features/missions/lib/run-command.ts) · [test](../../client/src/features/missions/lib/__tests__/run-command.test.ts)
 - [slash-commands.ts](../../client/src/features/missions/lib/slash-commands.ts) · [test](../../client/src/features/missions/lib/__tests__/slash-commands.test.ts)
-- [spec-activity.ts](../../client/src/features/missions/lib/spec-activity.ts) · [test](../../client/src/features/missions/lib/__tests__/spec-activity.test.ts)
 - [stream-markdown-blocks.ts](../../client/src/features/missions/lib/stream-markdown-blocks.ts) · [test](../../client/src/features/missions/lib/__tests__/stream-markdown-blocks.test.ts)
 - [subagent-result.ts](../../client/src/features/missions/lib/subagent-result.ts) · [test](../../client/src/features/missions/lib/__tests__/subagent-result.test.ts)
 - [tool-activity.ts](../../client/src/features/missions/lib/tool-activity.ts) · [test](../../client/src/features/missions/lib/__tests__/tool-activity.test.ts)
@@ -1251,6 +1250,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## client/src/features/specs/components/spec-panel
 
 - [IntentEditor.tsx](../../client/src/features/specs/components/spec-panel/IntentEditor.tsx)
+- [ProjectSpecRulesSection.tsx](../../client/src/features/specs/components/spec-panel/ProjectSpecRulesSection.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/ProjectSpecRulesSection.test.tsx)
 - [SpecLaunchDialog.tsx](../../client/src/features/specs/components/spec-panel/SpecLaunchDialog.tsx)
 - [SpecPanel.tsx](../../client/src/features/specs/components/spec-panel/SpecPanel.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/SpecPanel.test.tsx)
 - [SpecPersonTasks.tsx](../../client/src/features/specs/components/spec-panel/SpecPersonTasks.tsx)

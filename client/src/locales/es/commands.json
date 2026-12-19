@@ -358,6 +358,10 @@
           "label": "Anclaje de proyecto existente",
           "keywords": "anclaje, proyecto existente, convenciones, línea base, escaneo, anchoring"
         },
+        "specRules": {
+          "label": "Reglas de un rail",
+          "keywords": "rail, reglas, límite, tiempo, gasto, solo, desatendido, máquina, rules"
+        },
         "projectRules": {
           "label": "Reglas del proyecto",
           "keywords": "reglas, convenciones, puertas, comprobaciones, agents.md, rules"

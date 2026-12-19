@@ -77,6 +77,7 @@
     "readerHeading": "O que um leitor novo assinalou",
     "gapsHeading": "Antes de o poder guardar",
     "readyUnread": "Não falta nada. Ao guardar, primeiro lê-o um leitor novo, que não viu esta conversa.",
+    "readyChanged": "Não falta nada. Ao guardar, um leitor novo lê primeiro o que mudou desde a última leitura.",
     "readyRead": "Não falta nada e um leitor novo já o leu.",
     "check": "Verificar com um leitor novo",
     "checking": "A ler…",
@@ -218,6 +219,7 @@
     },
     "hint": {
       "budget": "O máximo de tempo que o agente pode trabalhar e o máximo que pode gastar nesta Spec. O tempo à espera de um limite de utilização ou da rede não conta.",
+      "budgetProject": "O máximo de tempo que o agente pode trabalhar e o máximo que pode gastar em cada Spec. O tempo à espera de um limite de utilização ou da rede não conta.",
       "machine": "Estrita: sem sudo, sem configuração do sistema, sem transferências às cegas, sem credenciais. Só instala ferramentas para o utilizador atual.",
       "keepTheBar": "Nunca passa à custa de apagar ou desativar testes, nem de baixar um limiar. Um teste errado é corrigido, e o agente di-lo.",
       "personOnly": "Chaves, contas, pagamentos, permissões de terceiros. O agente para e diz do que precisa, a menos que lho entregue aqui.",
@@ -230,6 +232,8 @@
     "field": {
       "allow": "Permitido só para esta Spec",
       "allowPlaceholder": "Um por linha: uma instalação ou um acesso de que esta Spec precisa",
+      "allowProject": "Permitido em todas as Specs deste projeto",
+      "allowPlaceholderProject": "Um por linha: uma instalação ou um acesso de que as Specs deste projeto precisam",
       "provided": "Entregue de antemão",
       "providedPlaceholder": "Um por linha: onde encontrar o que vai ser preciso",
       "warnAt": "Avisar às",
@@ -258,6 +262,14 @@
       "noProgressOff": "Sem progresso: desativada.",
       "specrailsFailure_one": "Falha do Specrails: {{count}} nova tentativa e depois a paragem.",
       "specrailsFailure_other": "Falha do Specrails: {{count}} novas tentativas e depois a paragem."
+    },
+    "project": {
+      "title": "Regras de um rail",
+      "description": "O que cada Spec deste projeto segue enquanto o agente a constrói sozinho, salvo se tiver alterado uma regra para essa Spec. Só podem ser alteradas por si.",
+      "unreachable": "Não foi possível ler as regras deste projeto.",
+      "invalid": "Falta um valor ou está fora do intervalo.",
+      "restore": "Voltar às do Specrails",
+      "saved": "Regras guardadas."
     }
   },
   "stop": {

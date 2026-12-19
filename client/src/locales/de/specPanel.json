@@ -77,6 +77,7 @@
     "readerHeading": "Was ein neuer Leser angemerkt hat",
     "gapsHeading": "Vor dem Speichern noch offen",
     "readyUnread": "Es fehlt nichts. Beim Speichern liest ihn zuerst ein neuer Leser, der diese Unterhaltung nicht gesehen hat.",
+    "readyChanged": "Es fehlt nichts. Beim Speichern liest ein neuer Leser zuerst, was sich seit dem letzten Lesen geändert hat.",
     "readyRead": "Es fehlt nichts und ein neuer Leser hat ihn gelesen.",
     "check": "Mit neuem Leser prüfen",
     "checking": "Liest…",
@@ -218,6 +219,7 @@
     },
     "hint": {
       "budget": "Wie lange der Agent höchstens an dieser Spec arbeiten und wie viel er höchstens ausgeben darf. Wartezeit wegen eines Nutzungslimits oder des Netzes zählt nicht.",
+      "budgetProject": "Wie lange der Agent höchstens an jeder Spec arbeiten und wie viel er höchstens ausgeben darf. Wartezeit wegen eines Nutzungslimits oder des Netzes zählt nicht.",
       "machine": "Streng: kein sudo, keine Systemkonfiguration, keine blinden Downloads, keine Zugangsdaten. Tools installiert er nur für den aktuellen Benutzer.",
       "keepTheBar": "Er besteht nie dadurch, dass er Tests löscht oder abschaltet oder eine Schwelle senkt. Ein falscher Test wird korrigiert, und er sagt es.",
       "personOnly": "Schlüssel, Konten, Zahlungen, Berechtigungen anderer. Er stoppt und sagt, was er braucht, es sei denn, du gibst es ihm hier mit.",
@@ -230,6 +232,8 @@
     "field": {
       "allow": "Nur für diese Spec erlaubt",
       "allowPlaceholder": "Eins pro Zeile: eine Installation oder ein Zugriff, den diese Spec braucht",
+      "allowProject": "Für alle Specs dieses Projekts erlaubt",
+      "allowPlaceholderProject": "Eins pro Zeile: eine Installation oder ein Zugriff, den die Specs dieses Projekts brauchen",
       "provided": "Vorab mitgegeben",
       "providedPlaceholder": "Eins pro Zeile: wo er findet, was er brauchen wird",
       "warnAt": "Warnen bei",
@@ -258,6 +262,14 @@
       "noProgressOff": "Kein Fortschritt: aus.",
       "specrailsFailure_one": "Specrails-Fehler: {{count}} neuer Versuch, dann stoppt er.",
       "specrailsFailure_other": "Specrails-Fehler: {{count}} neue Versuche, dann stoppt er."
+    },
+    "project": {
+      "title": "Regeln eines Rails",
+      "description": "Woran sich jede Spec dieses Projekts hält, solange der Agent sie allein baut, es sei denn, du hast eine Regel für diese Spec geändert. Nur du änderst sie.",
+      "unreachable": "Die Regeln dieses Projekts konnten nicht gelesen werden.",
+      "invalid": "Eine Zahl fehlt oder liegt außerhalb des Bereichs.",
+      "restore": "Zurück zu denen von Specrails",
+      "saved": "Regeln gespeichert."
     }
   },
   "stop": {

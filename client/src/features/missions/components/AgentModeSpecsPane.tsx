@@ -4,91 +4,77 @@ import { useReducedMotion } from '../../../hooks/useReducedMotion'
 import { composerReferenceDrafts, useComposerDraftRevision } from '../lib/agent-composer-drafts'
 import { ticketChip } from '../lib/agent-context-palette'
 import { SPEC_DRAG_TYPE } from '../lib/agent-spec-drag'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { TFunction } from 'i18next'
 import { ArrowUpRight, ChevronRight, ListChecks, Maximize2, Minimize2, X } from 'lucide-react'
-import { useRailPrDecisions } from '../../delivery/context/RailPrDecisionContext'
-import { deriveSpecActivity, type SpecActivity, type MissionFacts, type SpecActivityEntry } from '../lib/spec-activity'
-import { specActivityRunState } from '../lib/mission-run-state'
-import { RunStateDot } from '../../../components/ui/run-state/run-state-dot'
-import { runStateLook } from '../../../components/ui/run-state/run-state'
-import { focusPrCard, requestMissionOpenRun } from './agent-run-failure'
+import { runStateLook, type RunState } from '../../../components/ui/run-state/run-state'
 import { useAgentChat } from '../context/AgentChatContext'
 import { useOpenMission } from '../hooks/useOpenMission'
 import { RailTrack } from '../../../components/brand/RailTrack'
 import { cn } from '../../../lib/utils'
 import type { LocalTicket, TicketStatus } from '../../../types'
-import { TicketStatusBadge } from '../../specs/components/TicketStatusIndicator'
+import { cardBoardStatus, cardSpecState, SpecStateBadge } from '../../specs/components/SpecStateBadge'
 import { useTicketDetailModal } from '../../specs/context/TicketDetailModalContext'
+import { useSpecSummaries } from '../../specs/hooks/useSpecSummaries'
 import { useTickets } from '../../specs/hooks/useTickets'
+import { specRunState, summaryNeedsPerson, type SpecState, type SpecSummary } from '../../specs/lib/spec-record'
 import { useAgentWorkspace } from '../context/AgentWorkspaceContext'
 import { ConceptHint } from '../../../components/ConceptHint'
 
 const MIN_PANE = 320
 const DEFAULT_PANE = 420
 
-/** Open work first, most advanced on top; closed specs fold away below. */
+/** Open work first, most advanced on top; closed Specs fold away below. */
 const OPEN_ORDER: TicketStatus[] = ['in_progress', 'on_review', 'todo', 'draft']
 const CLOSED: ReadonlySet<TicketStatus> = new Set<TicketStatus>(['done', 'cancelled'])
+const NO_SUMMARIES: ReadonlyMap<number, Pick<SpecSummary, 'state'>> = new Map()
 
-export function groupSpecs(tickets: readonly LocalTicket[]): { open: LocalTicket[]; closed: LocalTicket[] } {
-  const rank = (status: TicketStatus): number => {
-    const index = OPEN_ORDER.indexOf(status)
+/** Groups by where each card's Spec stands (its board column), not by the card's stored status. */
+export function groupSpecs(tickets: readonly LocalTicket[], summaries: ReadonlyMap<number, Pick<SpecSummary, 'state'>> = NO_SUMMARIES): { open: LocalTicket[]; closed: LocalTicket[] } {
+  const column = (ticket: LocalTicket): TicketStatus => cardBoardStatus(ticket.status, summaries.get(ticket.id))
+  const rank = (ticket: LocalTicket): number => {
+    const index = OPEN_ORDER.indexOf(column(ticket))
     return index === -1 ? OPEN_ORDER.length : index
   }
-  const open = tickets
-    .filter((ticket) => !CLOSED.has(ticket.status))
-    .sort((a, b) => rank(a.status) - rank(b.status) || b.id - a.id)
-  const closed = tickets.filter((ticket) => CLOSED.has(ticket.status)).sort((a, b) => b.id - a.id)
+  const open = tickets.filter((ticket) => !CLOSED.has(column(ticket))).sort((a, b) => rank(a) - rank(b) || b.id - a.id)
+  const closed = tickets.filter((ticket) => CLOSED.has(column(ticket))).sort((a, b) => b.id - a.id)
   return { open, closed }
 }
 
-function activityLabel(t: TFunction<'agent'>, activity: SpecActivity): string {
-  const rail = activity.railIndex === null ? null : activity.railIndex + 1
-  if (rail === null) return t(activity.phase === 'paused' ? 'workspace.specActivity.intentPaused' : 'workspace.specActivity.intentRunning')
-  return t(`workspace.specActivity.${activity.phase === 'paused' ? 'running' : activity.phase}`, { rail })
+/** States whose Spec still has work in its conversation: the row offers the way there. */
+const HAS_WORK: ReadonlySet<SpecState> = new Set<SpecState>(['intent', 'saved', 'building', 'stopped', 'delivered'])
+
+/**
+ * The tone a row is outlined in, when its Spec is being built or waits for the person;
+ * null for one at rest (its badge already says where it stands).
+ */
+export function specRowTone(state: SpecState, summary: Pick<SpecSummary, 'state' | 'amendments'> | undefined): RunState | null {
+  if (summary && summaryNeedsPerson(summary)) return state === 'stopped' ? 'blocked' : 'needs-input'
+  return state === 'building' ? specRunState(state) : null
 }
 
-/** The row's shortcut target: another mission, this mission's run card, or (dashboard launch) the run log. */
-type ActivityTarget = 'mission' | 'run-card' | 'run-log'
-
-function activityTarget(activity: SpecActivity, currentConversationId: string | null): ActivityTarget | null {
-  if (activity.conversationId && activity.conversationId !== currentConversationId) return 'mission'
-  if (activity.conversationId && activity.prDeliveryId) return 'run-card'
-  if (!activity.conversationId && activity.runIds.length > 0) return 'run-log'
-  return null
-}
-
-function SpecRow({ ticket, onOpen, projectId, draftKey, fresh, entry, currentConversationId, onOpenMission, onPrefetchMission }: {
-  ticket: LocalTicket; onOpen: (id: number) => void; projectId: string; draftKey: string; fresh: boolean
-  entry?: SpecActivityEntry; currentConversationId: string | null
+function SpecRow({ ticket, summary, onOpen, projectId, draftKey, fresh, currentConversationId, onOpenMission, onPrefetchMission }: {
+  ticket: LocalTicket; summary?: SpecSummary; onOpen: (id: number) => void; projectId: string; draftKey: string; fresh: boolean
+  currentConversationId: string | null
   onOpenMission: (conversationId: string) => void; onPrefetchMission?: (conversationId: string) => void
 }) {
   const { t } = useTranslation('agent')
   const reduceMotion = useReducedMotion()
   const dragged = useRef(false)
-  const activity = entry?.shown
-  const link = entry?.link
-  const label = activity ? activityLabel(t, activity) : null
-  const linkLabel = link ? activityLabel(t, link) : null
-  const target = link ? activityTarget(link, currentConversationId) : null
-  const goTo = () => {
-    if (!link || !target) return
-    if (target === 'mission' && link.conversationId) onOpenMission(link.conversationId)
-    else if (target === 'run-card') focusPrCard({ prDeliveryId: link.prDeliveryId, runIds: link.runIds, conversationId: link.conversationId })
-    else if (target === 'run-log') requestMissionOpenRun({ projectId, jobId: link.runIds[0] })
-  }
-  const goToLabel = target === 'mission' ? t('workspace.specActivity.openMission') : t('workspace.specActivity.openRun')
+  const state = cardSpecState(ticket.status, summary)
+  const tone = specRowTone(state, summary)
+  // Its conversation, when that is another one than the one being looked at.
+  const elsewhere = summary?.conversationId && summary.conversationId !== currentConversationId && HAS_WORK.has(state) ? summary.conversationId : null
   return (
     <motion.li
       initial={false}
       data-spec-arriving={fresh || undefined}
-      data-spec-activity={activity?.phase}
+      data-spec-state={state}
+      data-spec-lit={tone ?? undefined}
       className={cn(
         'relative flex items-center overflow-hidden rounded-lg border transition-colors',
-        // A spec with live activity is outlined in its state's tone (status vocabulary).
-        activity ? cn(runStateLook(specActivityRunState(activity.phase)).border, 'bg-surface/30') : 'border-border/50 bg-surface/30',
+        // A Spec being built, or one that waits for the person, is outlined in its state's tone (status vocabulary).
+        tone ? cn(runStateLook(tone).border, 'bg-surface/30') : 'border-border/50 bg-surface/30',
         'hover:border-accent-primary/40 hover:bg-surface/60',
       )}
       animate={fresh && !reduceMotion ? {
@@ -107,42 +93,36 @@ function SpecRow({ ticket, onOpen, projectId, draftKey, fresh, entry, currentCon
         }}
         onPointerDown={() => { dragged.current = false }}
         onClick={(event) => { if (!dragged.current || event.detail === 0) onOpen(ticket.id) }}
-        className="flex min-w-0 flex-1 cursor-grab items-center gap-2 px-2.5 py-2 text-left active:cursor-grabbing"
+        className="flex min-w-0 flex-1 cursor-grab items-center gap-2 px-2.5 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-primary active:cursor-grabbing"
       >
-        {activity && label && (
-          <RunStateDot state={specActivityRunState(activity.phase)} title={label} />
-        )}
         <span className="shrink-0 font-mono text-caption text-muted-foreground">#{ticket.id}</span>
         <span className="min-w-0 flex-1 truncate text-xs text-foreground" title={ticket.title}>{ticket.title}</span>
-        {label && <span className="sr-only">{label}</span>}
-        <TicketStatusBadge status={ticket.status} className="shrink-0" />
+        <SpecStateBadge ticketId={ticket.id} status={ticket.status} className="shrink-0" />
       </button>
-      {link && target && (
+      {elsewhere && (
         <button
           type="button"
-          onClick={goTo}
-          onPointerEnter={() => { if (target === 'mission' && link.conversationId) onPrefetchMission?.(link.conversationId) }}
-          aria-label={`${goToLabel} — ${linkLabel}`}
-          title={`${goToLabel} · ${linkLabel}`}
-          data-spec-activity-link={target}
+          onClick={() => onOpenMission(elsewhere)}
+          onPointerEnter={() => onPrefetchMission?.(elsewhere)}
+          aria-label={t('workspace.openSpecMission', { id: ticket.id })}
+          title={t('workspace.openSpecMission', { id: ticket.id })}
+          data-spec-mission-link
           className="mr-1.5 shrink-0 rounded-md p-1 text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
         >
           <ArrowUpRight className="h-3.5 w-3.5" />
         </button>
-      )}
-      {activity?.phase === 'running' && (
-        <RailTrack running className="pointer-events-none absolute inset-x-2 bottom-0 h-1.5 w-auto min-w-0" />
       )}
     </motion.li>
   )
 }
 
 /**
- * Agent-Mode inline Specs pane (same split chrome as `AgentModeJobsPane`): the
- * whole backlog of the mission's project with each spec's status, live beside
- * the conversation. Clicking opens its detail; dragging references it in the draft.
- * `useTickets` is bound to the active project (which follows the mission) and
- * applies ticket WS events, so the list never shows another project's specs.
+ * Agent-Mode inline Specs pane (same split chrome as the other side panes): every
+ * Spec of the mission's project with where it stands, live beside the conversation.
+ * Clicking opens its document; dragging references it in the draft. `useTickets`
+ * is bound to the active project (which follows the mission) and applies ticket
+ * WS events, so the list never shows another project's Specs; each one's state
+ * comes from the shared Spec summaries.
  */
 export function AgentModeSpecsPane({ projectId, draftKey }: { projectId: string; draftKey: string }) {
   const { t } = useTranslation('agent')
@@ -157,29 +137,17 @@ export function AgentModeSpecsPane({ projectId, draftKey }: { projectId: string;
   useComposerDraftRevision(draftKey)
   const attachedIds = new Set((composerReferenceDrafts.get(draftKey) ?? [])
     .filter(ref => ref.chip.kind === 'spec' && ref.chip.projectId === projectId).map(ref => ref.chip.id))
-  const grouped = groupSpecs(tickets)
+  const summaries = useSpecSummaries(projectId)
+  const grouped = groupSpecs(tickets, summaries)
   const open = grouped.open.filter(ticket => !attachedIds.has(String(ticket.id)))
   const closed = grouped.closed.filter(ticket => !attachedIds.has(String(ticket.id)))
-  const { decisions } = useRailPrDecisions()
-  const { active, prefetchConversation, conversations, archiveScope } = useAgentChat()
-  const activity = useMemo(() => {
-    const known = new Map<string, MissionFacts>()
-    for (const mission of [...(conversations ?? []), ...(active ? [active] : [])]) {
-      const at = Date.parse(mission.created_at)
-      known.set(mission.id, { createdAt: Number.isFinite(at) ? at : null, archived: Boolean(mission.archivedAt) })
-    }
-    // The list holds only the scope the person picked: a mission missing from
-    // the "active" list is archived; one missing from the "archived" list is not.
-    const unlisted: MissionFacts = { createdAt: null, archived: archiveScope === 'active' }
-    return deriveSpecActivity(tickets, decisions.values(), (id) => known.get(id) ?? unlisted)
-  }, [tickets, decisions, conversations, active, archiveScope])
+  const { active, prefetchConversation } = useAgentChat()
   const openMission = useOpenMission()
   const rowProps = (ticket: LocalTicket) => ({
-    ticket, onOpen: openTicketDetail, projectId, draftKey, fresh: newTicketIds.has(ticket.id),
-    entry: activity.get(ticket.id), currentConversationId: active?.id ?? null,
+    ticket, summary: summaries.get(ticket.id), onOpen: openTicketDetail, projectId, draftKey, fresh: newTicketIds.has(ticket.id),
+    currentConversationId: active?.id ?? null,
     onOpenMission: openMission, onPrefetchMission: prefetchConversation,
   })
-
 
   const beginResize = useCallback((e: React.PointerEvent) => {
     if (e.button !== 0) return

@@ -358,6 +358,10 @@
           "label": "Ancoraggio del progetto esistente",
           "keywords": "ancoraggio, progetto esistente, convenzioni, baseline, scansione, anchoring"
         },
+        "specRules": {
+          "label": "Regole di un rail",
+          "keywords": "rail, regole, limite, tempo, spesa, da solo, non presidiato, macchina, rules"
+        },
         "projectRules": {
           "label": "Regole del progetto",
           "keywords": "regole, convenzioni, gate, controlli, agents.md, rules"

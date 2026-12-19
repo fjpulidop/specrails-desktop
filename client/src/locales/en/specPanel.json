@@ -77,6 +77,7 @@
     "readerHeading": "What a fresh reader marked",
     "gapsHeading": "Before it can be saved",
     "readyUnread": "Nothing is missing. Saving it first shows it to a fresh reader, who has not seen this conversation.",
+    "readyChanged": "Nothing is missing. Saving it first shows a fresh reader what changed since it was read.",
     "readyRead": "Nothing is missing and a fresh reader has read it.",
     "check": "Check with a fresh reader",
     "checking": "Reading…",
@@ -218,6 +219,7 @@
     },
     "hint": {
       "budget": "The most time the agent may work and the most it may spend on this Spec. Time waiting for a usage limit or the network does not count.",
+      "budgetProject": "The most time the agent may work and the most it may spend on each Spec. Time waiting for a usage limit or the network does not count.",
       "machine": "Strict: no sudo, no system configuration, no blind downloads, no credentials. It installs tools for the current user only.",
       "keepTheBar": "It never passes by deleting or disabling tests or lowering a threshold. A wrong test is corrected, and it says so.",
       "personOnly": "Keys, accounts, payments, permissions of others. It stops and says what it needs, unless you hand it over here.",
@@ -230,6 +232,8 @@
     "field": {
       "allow": "Allowed for this Spec only",
       "allowPlaceholder": "One per line: an install or an access this Spec needs",
+      "allowProject": "Allowed in every Spec of this project",
+      "allowPlaceholderProject": "One per line: an install or an access the Specs of this project need",
       "provided": "Handed over in advance",
       "providedPlaceholder": "One per line: where to find what it will need",
       "warnAt": "Warn at",
@@ -258,6 +262,14 @@
       "noProgressOff": "No progress: off.",
       "specrailsFailure_one": "Failure of Specrails: {{count}} retry, then it stops.",
       "specrailsFailure_other": "Failure of Specrails: {{count}} retries, then it stops."
+    },
+    "project": {
+      "title": "Rules of a rail",
+      "description": "What every Spec of this project follows while the agent builds it alone, unless you changed a rule for that Spec. Only you change them.",
+      "unreachable": "The rules of this project could not be read.",
+      "invalid": "A figure is missing or out of range.",
+      "restore": "Back to the ones Specrails starts with",
+      "saved": "Rules saved."
     }
   },
   "stop": {

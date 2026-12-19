@@ -358,6 +358,10 @@
           "label": "既存プロジェクトのアンカリング",
           "keywords": "アンカリング, 既存プロジェクト, 規約, ベースライン, スキャン, anchoring"
         },
+        "specRules": {
+          "label": "レールのルール",
+          "keywords": "レール, ルール, 上限, 時間, 金額, 単独, 無人, マシン, rules, rail"
+        },
         "projectRules": {
           "label": "プロジェクトルール",
           "keywords": "ルール, 規約, ゲート, チェック, agents.md, rules"

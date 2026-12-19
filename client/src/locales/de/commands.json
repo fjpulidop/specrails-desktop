@@ -358,6 +358,10 @@
           "label": "Verankerung bestehender Projekte",
           "keywords": "verankerung, bestehendes projekt, konventionen, baseline, scan, anchoring"
         },
+        "specRules": {
+          "label": "Regeln eines Rails",
+          "keywords": "rail, regeln, limit, zeit, ausgaben, allein, unbeaufsichtigt, maschine, rules"
+        },
         "projectRules": {
           "label": "Projektregeln",
           "keywords": "regeln, konventionen, gates, prüfungen, agents.md, rules"
