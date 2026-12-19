@@ -61,6 +61,15 @@ const OP_KEYS = new Set(['trash', 'restore', 'mergeInto', 'reorder', 'order'])
 const base = (row: ProjectRow) => `/projects/${encodeURIComponent(row.id)}`
 const specRef = (row: ProjectRow, id: number | string) => formatRef('spec', id, row.slug)
 
+
+/**
+ * Where a Spec came from, in words an agent can use. `hub` is the stored value of anything made in
+ * Specrails itself (a persisted wire value shared with Core): a mission's Intent, or the app.
+ */
+export function sourceName(ticket: Record<string, unknown>): unknown {
+  if (ticket.source !== 'hub') return ticket.source
+  return typeof ticket.origin_conversation_id === 'string' && ticket.origin_conversation_id ? 'mission' : 'app'
+}
 function specIdOf(raw: string): number {
   const id = Number(raw)
   if (!Number.isInteger(id) || id <= 0) throw new V2ToolError('invalid_input', `"${raw}" is not a spec id. Spec refs look like spec:<project>/42.`)
@@ -142,7 +151,7 @@ function listItem(row: ProjectRow, ticket: Row, detail = false): Row {
     status: ticket.status,
     ...(ticket.priority ? { priority: ticket.priority } : {}),
     ...(asArray(ticket.repositoryIds).length ? { repositories: ticket.repositoryIds } : {}),
-    ...(typeof ticket.source === 'string' && ticket.source !== 'local' ? { source: ticket.source } : {}),
+    ...(typeof ticket.source === 'string' && ticket.source !== 'local' ? { source: sourceName(ticket) } : {}),
     ...(labels.length ? { labels } : {}),
     updated: minute(ticket.updated_at),
     ...(detail ? {
@@ -323,7 +332,7 @@ async function getSpec(ctx: V2CallContext, args: Row): Promise<unknown> {
     ...(asArray(ticket.prerequisites).length ? { prerequisites: asArray(ticket.prerequisites).map((p) => specRef(row, p as number)) } : {}),
     ...(ticket.intent ? { intent: ticket.intent } : {}),
     ...(asArray(ticket.nonGoals).length ? { nonGoals: ticket.nonGoals } : {}),
-    source: ticket.source,
+    source: sourceName(ticket),
     created: minute(ticket.created_at),
   }
   const untrustedPaths = ['/data/title', '/data/summary', '/data/excerpt', '/data/body', '/data/criteria', '/data/intent', '/data/nonGoals', '/data/spec/title', '/data/spec/stop/reason']

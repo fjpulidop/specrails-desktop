@@ -17,7 +17,7 @@ import { registerV2Tool } from '../core/registry'
 import { approxTokens } from '../core/size-guard'
 import { matchesPointer } from '../__fixtures__/untrusted-pointer'
 import { v2Catalog } from '../index'
-import { criteriaOf, projectSpecState, specsTool } from './specs'
+import { criteriaOf, projectSpecState, sourceName, specsTool } from './specs'
 
 // End to end: the MCP tool → loopback HTTP → the real project router (ticket,
 // trash, attachment, search, record and bulk routes) on a temp project.
@@ -121,6 +121,14 @@ describe('specrails_specs list and search', () => {
     const first = await specs({ action: 'list', limit: 1 })
     const other = await specs({ action: 'list', limit: 1, filter: { priority: 'high' }, cursor: first.envelope.page.cursor })
     expect(other.envelope.error.code).toBe('invalid_input')
+  })
+
+  it('names where a Spec came from in words, never the stored hub', async () => {
+    await seed(1)
+    const listed = await specs({ action: 'list' })
+    expect(listed.envelope.data.items[0].source).toBe('app')
+    expect(sourceName({ source: 'hub', origin_conversation_id: 'conv-1' })).toBe('mission')
+    expect(sourceName({ source: 'mcp' })).toBe('mcp')
   })
 
   it('filters by status, priority and label', async () => {
