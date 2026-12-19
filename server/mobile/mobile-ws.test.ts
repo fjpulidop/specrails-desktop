@@ -41,6 +41,19 @@ describe('MobileWsBridge', () => {
     expect(s.sent).toHaveLength(1)
   })
 
+  it('tells a phone that follows a project\'s rails when the Spec of a card changes', () => {
+    const bridge = new MobileWsBridge()
+    const s = new StubSocket()
+    bridge.attach(s, 'dev-1')
+    sub(s, ['p1'], ['rails'])
+    const changed = { type: 'spec_record_updated', projectId: 'p1', ticketId: 7, summary: { id: 7, state: 'stopped', mode: 'alone', conversationId: 'conv-1', title: 'Export', stop: { rule: 'budget', reason: 'The limit ran out.', at: '' } }, timestamp: '' } as unknown as WsMessage
+    bridge.dispatch(changed)
+    expect(s.sent).toEqual([{ type: 'spec_record_updated', projectId: 'p1', ticketId: 7, summary: { id: 7, state: 'stopped', mode: 'alone', conversationId: 'conv-1', title: 'Export', stop: { rule: 'budget', reason: 'The limit ran out.', at: '' } }, timestamp: '' }])
+    // Another project's Spec is not this phone's to hear.
+    bridge.dispatch({ ...(changed as unknown as Record<string, unknown>), projectId: 'p2' } as unknown as WsMessage)
+    expect(s.sent).toHaveLength(1)
+  })
+
   it('always forwards app-level messages, redacted and translated to the legacy wire type', () => {
     const bridge = new MobileWsBridge()
     const s = new StubSocket()

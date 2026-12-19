@@ -90,5 +90,6 @@
   "summary.record_changed": "{{ref}} を更新しました。",
   "summary.rules": "{{project}} のルール。",
   "summary.rails": "{{project}} の Spec {{count}} 件が rail 上にあります。",
+  "summary.records": "{{project}} の Spec {{count}} 件に記録があります。",
   "error.person_only": "これを変更できるのは本人だけです。"
 }

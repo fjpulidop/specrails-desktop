@@ -291,6 +291,38 @@ export function proposeIntent(record: SpecRecord, input: IntentInput, by: SpecAc
   return touch(next, now, {})
 }
 
+const ITEM_FORM = 'One part of an Intent is sent as { criterion: "C1", text?, kind? } or { criterion: "C1", remove: true } to change or drop a criterion, { text, kind? } to add one, or { question: <its position, from 0>, answer } or { question, delegated: true } to settle an open question.'
+/**
+ * Changes one part of an Intent and leaves every other part exactly as it is written.
+ * For a caller that holds only a rendering of the rest (a phone reads the texts with the
+ * machine's paths taken out): sending the whole list back would write that rendering.
+ */
+export function changeIntentItem(record: SpecRecord, change: unknown, by: SpecActor, now: string): SpecRecord {
+  if (record.state !== 'intent') refuse('not-an-intent', 'This Spec is already saved: its criteria change only through an amendment.')
+  const item = fields(change)
+  if (!item) refuse('missing-field', ITEM_FORM)
+  if (item.question !== undefined) {
+    const index = item.question
+    if (typeof index !== 'number' || !Number.isInteger(index) || !record.openQuestions[index]) refuse('missing-field', `There is no open question at position ${String(index)}. ${ITEM_FORM}`)
+    const openQuestions = record.openQuestions.map((question, position) => position !== index ? question
+      : { question: question.question, ...(typeof item.answer === 'string' && item.answer.trim() ? { answer: item.answer } : item.delegated === true ? { delegated: true } : {}) })
+    return proposeIntent(record, { openQuestions }, by, now)
+  }
+  const kept = activeCriteria(record).map(criterion => ({ id: criterion.id, text: criterion.text }))
+  if (typeof item.criterion === 'string' && item.criterion) {
+    const id = item.criterion
+    if (!kept.some(criterion => criterion.id === id)) refuse('unknown-criterion', `There is no criterion ${id}`)
+    if (item.remove === true) return proposeIntent(record, { criteria: kept.filter(criterion => criterion.id !== id) }, by, now)
+    if (item.text === undefined && item.kind === undefined) refuse('missing-field', ITEM_FORM)
+    const kind = item.kind === 'judgement' || item.kind === 'checkable' ? item.kind : undefined
+    return proposeIntent(record, { criteria: kept.map(criterion => criterion.id !== id ? criterion : { id, text: typeof item.text === 'string' ? item.text : criterion.text, ...(kind ? { kind } : {}) }) }, by, now)
+  }
+  if (typeof item.text === 'string' && item.text.trim()) {
+    return proposeIntent(record, { criteria: [...kept, { text: item.text, ...(item.kind === 'judgement' ? { kind: 'judgement' as const } : {}) }] }, by, now)
+  }
+  refuse('missing-field', ITEM_FORM)
+}
+
 /** The person accepts the wording of some criteria (all of them when `ids` is omitted). */
 export function acceptCriteria(record: SpecRecord, ids: readonly string[] | undefined, now: string): SpecRecord {
   if (record.state !== 'intent') refuse('not-an-intent', 'Criteria are accepted while the Spec is still an Intent.')

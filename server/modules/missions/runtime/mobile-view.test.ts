@@ -47,8 +47,11 @@ describe('mobile mission view', () => {
       { id: 'b', role: 'user', content: 'Back to Intent…', context_refs: ref('flow-return:f1', { automatic: true }) },
       { id: 'c', role: 'user', content: 'The run failed…', context_refs: ref('run-1', { railIndex: 0, code: 'x' }) },
       { id: 'd', role: 'user', content: 'hello', context_refs: [] },
+      // What the supervisor of a rail tells the agent is not a return to the Intent.
+      { id: 'e', role: 'user', content: 'Build this Spec alone…', context_refs: ref('rail:p1:7:start:0:', { automatic: true }) },
+      { id: 'f', role: 'user', content: 'A note for the builder…', context_refs: ref('rail-note:c1:20:A note', { automatic: true }) },
     ] })
-    expect(result.messages.map(m => m.automatic)).toEqual(['opening', 'automatic', 'briefing', undefined])
+    expect(result.messages.map(m => m.automatic)).toEqual(['opening', 'automatic', 'briefing', undefined, 'rail', 'rail'])
     expect(JSON.stringify(result)).not.toContain('railIndex')
   })
 

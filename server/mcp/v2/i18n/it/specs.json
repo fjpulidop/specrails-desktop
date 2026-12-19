@@ -90,5 +90,6 @@
   "summary.record_changed": "{{ref}} è stata aggiornata.",
   "summary.rules": "Le regole di {{project}}.",
   "summary.rails": "{{count}} Spec di {{project}} sono su un rail.",
+  "summary.records": "{{count}} Spec di {{project}} hanno una scheda.",
   "error.person_only": "Solo la persona può modificarlo."
 }

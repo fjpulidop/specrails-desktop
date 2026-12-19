@@ -6,7 +6,7 @@
 import type { Request, Response } from 'express'
 import { specModelCallRecorder } from './spec-model-calls'
 import type { Ticket } from './modules/specs/runtime/ticket-store'
-import { SpecRecordError, acceptCriteria, amend, closeSpec, decideAmendment, discardSpec, dismissMark, proposeIntent, recordDecision, restoreSpec, setRule, type SpecRecord } from './modules/specs/domain/spec-record'
+import { SpecRecordError, acceptCriteria, amend, changeIntentItem, closeSpec, decideAmendment, discardSpec, dismissMark, proposeIntent, recordDecision, restoreSpec, setRule, type SpecRecord } from './modules/specs/domain/spec-record'
 import { SpecNotFoundError, changeSpec, loadSpec, specRules, summarizeSpec, type SpecRecordsEnv } from './modules/specs/runtime/spec-records'
 import { listSpecRecords, readProjectSpecRuleOverrides, readProjectSpecRules, readSpecDocument, writeProjectSpecRule } from './modules/specs/runtime/spec-record-store'
 import { DEFAULT_SPEC_RULES } from './modules/specs/domain/spec-record'
@@ -102,6 +102,12 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
   router.put('/:projectId/tickets/:id/record/intent', (req: Request, res: Response) => {
     const { by, ...input } = (req.body ?? {}) as Parameters<typeof proposeIntent>[1] & { by?: unknown }
     change(req, res, 'edit', (record, at) => proposeIntent(record, input, actor(by), at))
+  })
+  // PUT /:projectId/tickets/:id/record/intent/item { criterion?, text?, kind?, remove?, question?, answer?, delegated?, by? }:
+  // one part of an Intent, the rest untouched (for a caller that only holds a rendering of the rest, like a phone).
+  router.put('/:projectId/tickets/:id/record/intent/item', (req: Request, res: Response) => {
+    const { by, ...item } = (req.body ?? {}) as Record<string, unknown>
+    change(req, res, 'edit', (record, at) => changeIntentItem(record, item, actor(by), at))
   })
   // POST /:projectId/spec-intents { conversationId?, by?, spec?, ...the Intent }: present the Intent a conversation is defining.
   // The first call opens its card on the board; later ones correct the same Intent.

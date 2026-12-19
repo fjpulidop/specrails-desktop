@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { acceptCriteria, newIntent, proposeIntent } from '../../specs/domain/spec-record'
-import { READER_MARK_LIMIT, READER_SYSTEM_PROMPT, intentText, parseReaderAnswer, readerUserPrompt } from './intent-reader'
+import { acceptCriteria, applyReaderPass, dismissMark, newIntent, proposeIntent } from '../../specs/domain/spec-record'
+import { READER_MARK_LIMIT, READER_MEMORY_LIMIT, READER_SYSTEM_PROMPT, intentText, parseReaderAnswer, readerUserPrompt } from './intent-reader'
 
 const NOW = '2026-12-18T10:00:00.000Z'
 const record = acceptCriteria(proposeIntent(newIntent(1, NOW), { title: 'Export customers', problem: 'People copy the list by hand.', outcome: 'The list can be exported as CSV.',
@@ -24,6 +24,22 @@ describe('the fresh reader', () => {
   it('is told what to judge when only part changed', () => {
     expect(readerUserPrompt(record, { full: false, body: false, criteria: ['C2'] })).toMatch(/Judge only the criteria C2\. Do not mark anything else/)
     expect(readerUserPrompt(record, { full: false, body: true, criteria: [] })).toMatch(/Judge only whether the criteria as a whole cover the outcome/)
+  })
+
+  it('is told what the author already set aside, and what is still in front of them, so it does not say it again', () => {
+    // A fresh reader remembers nothing: without this, "it is fine as it is" would have to be said at every reading.
+    const read = applyReaderPass(record, [{ about: 'coverage', text: 'Nothing covers an empty list.' }, { about: 'question', text: 'Which encoding?' }, { about: 'criterion', criterionId: 'C2', text: '"works well" cannot be observed.' }], text => text, NOW)
+    const aside = dismissMark(dismissMark(read, 'M1', NOW), 'M3', NOW)
+    const again = readerUserPrompt(aside, { full: false, body: true, criteria: [] })
+    expect(again).toMatch(/decided the specification is fine as it is on each of them\. Do not raise them again, in these words or in others:\n- Nothing covers an empty list\.\n\nThese remarks are already in front of the author\. Do not repeat them:\n- Which encoding\?$/)
+    // A remark about one criterion goes with that criterion's wording, which is judged again only when it changes.
+    expect(again).not.toContain('"works well" cannot be observed.')
+    expect(readerUserPrompt(aside, FULL)).toContain('- Nothing covers an empty list.')
+    // Only the latest ones: the prompt does not grow with every reading.
+    const many = Array.from({ length: READER_MEMORY_LIMIT + 5 }, (_, index) => ({ about: 'coverage' as const, text: `Remark ${index + 1}.` }))
+    const long = readerUserPrompt(applyReaderPass(record, many, text => text, NOW), { full: false, body: true, criteria: [] })
+    expect(long).not.toContain('- Remark 5.')
+    expect(long).toContain(`- Remark ${READER_MEMORY_LIMIT + 5}.`)
   })
 
   it('has its answer read as marks, whatever surrounds the JSON', () => {

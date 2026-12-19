@@ -52,6 +52,11 @@ export interface RailPorts {
   /** Whether a pull request was merged. A reading that fails is a no. */
   merged(projectId: string, prUrl: string): Promise<boolean>
   changed(projectId: string, change: SpecChange): void
+  /**
+   * The supervisor did something on a rail that changes where it stands (it started, waits, was
+   * woken, finished) while the Spec itself stays as written: whoever shows that rail reads it again.
+   */
+  moved(projectId: string, record: SpecRecord): void
   now(): Date
 }
 
@@ -142,8 +147,11 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
       if (action.interrupt) await ports.interrupt(conversationId).catch(() => undefined)
       state = { ...state, finished: true, waiting: undefined, log: log(action.why === 'passing' ? 'finished' : action.why === 'budget' ? 'ended-budget' : 'ended-failure') }
     }
+    const said = state.log.at(-1)
     states.set(rail, state)
     writeRailState(env, record.id, state)
+    // A stop already went out with the Spec it changed; anything else the supervisor noted is only known here.
+    if (said && said.at === at && said.code !== 'stopped') ports.moved(projectId, record)
     done.push({ projectId, id: record.id, action })
   }
   return done

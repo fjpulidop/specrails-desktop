@@ -46,16 +46,17 @@ export function conversationView(value: unknown) {
 /** A user turn the SERVER wrote (Desktop shows it as a muted chip, never a
  *  bubble): the Intent's opening turn, a Back-to-Intent turn, the turn a mission
  *  continues with after its provider's network came back (`network`) or after a
- *  limit (`continued`), or a run-failure briefing. Only that kind crosses; the
+ *  limit (`continued`), what the supervisor of a rail tells the agent while nobody
+ *  is there (`rail`), or a run-failure briefing. Only that kind crosses; the
  *  reference's metadata does not. */
-export function automaticTurnOf(message: unknown): 'opening' | 'automatic' | 'network' | 'continued' | 'briefing' | undefined {
+export function automaticTurnOf(message: unknown): 'opening' | 'automatic' | 'network' | 'continued' | 'rail' | 'briefing' | undefined {
   if (record(message).role !== 'user') return undefined
   const refs = Array.isArray(record(message).context_refs) ? record(message).context_refs as unknown[] : []
   const ref = refs.map(record).find(value => value.kind === 'system-briefing')
   if (!ref) return undefined
   if (record(ref.metadata).automatic !== true) return 'briefing'
   const id = typeof ref.id === 'string' ? ref.id : ''
-  return id.startsWith('flow-opening:') ? 'opening' : id.startsWith('network:') ? 'network' : id.startsWith('auto-continue:') ? 'continued' : 'automatic'
+  return id.startsWith('flow-opening:') ? 'opening' : id.startsWith('network:') ? 'network' : id.startsWith('auto-continue:') ? 'continued' : id.startsWith('rail') ? 'rail' : 'automatic'
 }
 
 const CARD_TEXT = 600

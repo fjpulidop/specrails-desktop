@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SPEC_RULES, SpecRecordError, acceptCriteria, activeCriteria, amend, applyReaderPass, applyReview, boardStatus, closeSpec, decideAmendment, deliveryGaps, discardSpec, dismissMark, effectiveRules, followCardMove, restoreSpec,
+import { DEFAULT_SPEC_RULES, SpecRecordError, acceptCriteria, activeCriteria, amend, changeIntentItem, applyReaderPass, applyReview, boardStatus, closeSpec, decideAmendment, deliveryGaps, discardSpec, dismissMark, effectiveRules, followCardMove, restoreSpec,
   intentFromLegacy, markDelivered, markProofsPassed, mechanicalProblems, newIntent, nextReview, openFindings, proposeIntent, readerScope, recordDecision, registerProof, saveSpec, setRule, startBuilding, stopBuilding,
   type SpecRecord } from './spec-record'
 import { renderSpecMarkdown } from './spec-markdown'
@@ -46,6 +46,28 @@ describe('an Intent', () => {
     // The same wording twice is two criteria only once: the second is new, and an id named elsewhere is not taken twice.
     const twice = proposeIntent(accepted, { criteria: [{ id: 'C1', text: 'There is an Export button in the list.' }, { text: 'There is an Export button in the list.' }] }, 'agent', T1)
     expect(twice.criteria.map(criterion => criterion.id)).toEqual(['C1', 'C4'])
+  })
+
+  it('changes one part of an Intent and leaves every other part as it is written', () => {
+    // A phone reads the texts with the machine's paths taken out: it sends only what the person changed there.
+    const written = proposeIntent(acceptCriteria(intent(), undefined, T0), { criteria: [{ id: 'C1', text: 'The file /Users/ana/exports/customers.csv is written.' }, { id: 'C2', text: 'The CSV has the visible columns and respects the filters.' }, { id: 'C3', text: 'It looks tidy.' }], openQuestions: [{ question: 'Is /var/tmp fine for the draft?' }, { question: 'Comma or semicolon?' }] }, 'person', T0)
+    const answered = changeIntentItem(written, { question: 1, answer: 'Semicolon.' }, 'person', T1)
+    expect(answered.openQuestions).toEqual([{ question: 'Is /var/tmp fine for the draft?' }, { question: 'Comma or semicolon?', answer: 'Semicolon.' }])
+    expect(changeIntentItem(written, { question: 0, delegated: true }, 'person', T1).openQuestions[0]).toEqual({ question: 'Is /var/tmp fine for the draft?', delegated: true })
+    const reworded = changeIntentItem(written, { criterion: 'C2', text: 'The CSV has every column.', kind: 'judgement' }, 'person', T1)
+    expect(reworded.criteria.map(criterion => [criterion.id, criterion.text, criterion.kind])).toEqual([['C1', 'The file /Users/ana/exports/customers.csv is written.', 'checkable'], ['C2', 'The CSV has every column.', 'judgement'], ['C3', 'It looks tidy.', 'judgement']])
+    // Only its kind, only its text, one more, one less: the others never move.
+    expect(changeIntentItem(written, { criterion: 'C3', kind: 'checkable' }, 'person', T1).criteria[2]).toMatchObject({ id: 'C3', text: 'It looks tidy.', kind: 'checkable' })
+    expect(changeIntentItem(written, { text: 'An empty list exports only the header.' }, 'agent', T1).criteria.map(criterion => [criterion.id, criterion.accepted])).toEqual([['C1', true], ['C2', true], ['C3', true], ['C4', false]])
+    expect(changeIntentItem(written, { criterion: 'C1', remove: true }, 'person', T1).criteria.map(criterion => criterion.id)).toEqual(['C2', 'C3'])
+    expect(changeIntentItem(written, { criterion: 'C1', remove: true }, 'person', T1).openQuestions).toEqual(written.openQuestions)
+    // What cannot be read says how to send it; a saved Spec changes through amendments.
+    expect(code(() => changeIntentItem(written, { criterion: 'C9', text: 'x' }, 'person', T1))).toBe('unknown-criterion')
+    expect(code(() => changeIntentItem(written, { question: 5, answer: 'x' }, 'person', T1))).toBe('missing-field')
+    expect(code(() => changeIntentItem(written, { criterion: 'C1' }, 'person', T1))).toBe('missing-field')
+    expect(code(() => changeIntentItem(written, {}, 'person', T1))).toBe('missing-field')
+    expect(code(() => changeIntentItem(written, 'C1', 'person', T1))).toBe('missing-field')
+    expect(code(() => changeIntentItem(saved(), { criterion: 'C1', text: 'x' }, 'person', T1))).toBe('not-an-intent')
   })
 
   it('says what is missing', () => {

@@ -39,10 +39,27 @@ export function intentText(record: SpecRecord): string {
   ].join('\n\n')
 }
 
+/** How many earlier remarks of each kind the reader is reminded of: the latest ones. */
+export const READER_MEMORY_LIMIT = 12
+/**
+ * What an earlier reading already said about the specification as a whole. A fresh reader
+ * does not remember it, so without this it raises again what the author set aside, and
+ * "it is fine as it is" would have to be said at every reading.
+ */
+function earlierRemarks(record: SpecRecord): string {
+  const about = (state: 'dismissed' | 'open'): string[] => record.marks.filter(mark => mark.state === state && mark.about !== 'criterion').slice(-READER_MEMORY_LIMIT).map(mark => `- ${mark.text}`)
+  const aside = about('dismissed'), waiting = about('open')
+  return [
+    ...(aside.length ? [`The author already read these remarks and decided the specification is fine as it is on each of them. Do not raise them again, in these words or in others:\n${aside.join('\n')}`] : []),
+    ...(waiting.length ? [`These remarks are already in front of the author. Do not repeat them:\n${waiting.join('\n')}`] : []),
+  ].join('\n\n')
+}
+
 export function readerUserPrompt(record: SpecRecord, scope: ReaderScope): string {
-  if (scope.full) return intentText(record)
+  const earlier = earlierRemarks(record)
+  if (scope.full) return [intentText(record), earlier].filter(Boolean).join('\n\n')
   const parts = [scope.criteria.length ? `the criteria ${scope.criteria.join(', ')}` : '', scope.body ? 'whether the criteria as a whole cover the outcome, and what would have to be guessed' : ''].filter(Boolean)
-  return `${intentText(record)}\n\nThis specification was read before and only part of it changed. Judge only ${parts.join('; and ')}. Do not mark anything else: it was already accepted.`
+  return [`${intentText(record)}\n\nThis specification was read before and only part of it changed. Judge only ${parts.join('; and ')}. Do not mark anything else: it was already accepted.`, earlier].filter(Boolean).join('\n\n')
 }
 
 function jsonIn(text: string): unknown {

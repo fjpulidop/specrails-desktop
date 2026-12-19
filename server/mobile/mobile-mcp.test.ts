@@ -144,7 +144,7 @@ describe('/v1/mcp/:tool — the phone through the MCP v2 surface', () => {
     // A chain from the inbox: read, resume, auto-advance, cancel; never launch a milestone from the phone.
     expect([...MOBILE_MCP_ACTIONS.specrails_blueprint].sort()).toEqual(['chain_auto_advance', 'chain_cancel', 'chain_get', 'chain_resume'])
     // The backlog, the rails and the runs as the phone drives them; no purge, no rail removal, no loop editing.
-    expect([...MOBILE_MCP_ACTIONS.specrails_specs].sort()).toEqual(['addendum_add', 'addendum_dismiss', 'addendum_reopen', 'addendum_update', 'attach', 'create', 'delete', 'get', 'list', 'restore', 'search', 'trash', 'update'])
+    expect([...MOBILE_MCP_ACTIONS.specrails_specs].sort()).toEqual(['addendum_add', 'addendum_dismiss', 'addendum_reopen', 'addendum_update', 'attach', 'create', 'delete', 'get', 'list', 'record', 'restore', 'search', 'trash', 'update'])
     expect([...MOBILE_MCP_ACTIONS.specrails_runs].sort()).toEqual(['diagnose', 'dismiss', 'get', 'launch', 'launch_all', 'limit', 'list', 'pause', 'queue', 'remedy', 'resume', 'settle', 'steer', 'stop'])
     expect([...MOBILE_MCP_ACTIONS.specrails_rails].sort()).toEqual(['configure', 'create', 'list', 'rename'])
     expect([...MOBILE_MCP_ACTIONS.specrails_integrations].sort()).toEqual(['code_find', 'code_read', 'code_tree', 'loops_list'])

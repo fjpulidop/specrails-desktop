@@ -7,7 +7,7 @@ const env = {} as BuildEnv
 let clock = Date.parse('2026-12-19T10:00:00.000Z')
 const deps = (over: Partial<RailPortDeps> = {}): RailPortDeps => ({ projects: () => [{ projectId: 'p1', path: '/repo', env }], conversationProvider: id => id === 'gone' ? null : 'claude',
   totals: () => ({ turns: 3, workedMs: 60_000, spentUsd: 1.5 }), busy: () => false, networkWaiting: () => false, quotaResumeAt: () => null, startTurn: vi.fn(), abort: vi.fn(),
-  readCi: vi.fn(async () => ({ state: 'green' as const, failing: [], headSha: 'abc' })), readMerged: vi.fn(async (_cwd: string, prUrl: string) => prUrl.endsWith('/merged')), capacity: () => 2, changed: vi.fn(), now: () => new Date(clock), ...over })
+  readCi: vi.fn(async () => ({ state: 'green' as const, failing: [], headSha: 'abc' })), readMerged: vi.fn(async (_cwd: string, prUrl: string) => prUrl.endsWith('/merged')), capacity: () => 2, changed: vi.fn(), moved: vi.fn(), now: () => new Date(clock), ...over })
 const delivered = (prUrl?: string): SpecRecord => ({ ...newIntent(1, '2026-12-19T09:00:00.000Z'), state: 'delivered', ...(prUrl ? { delivery: { prUrl, deliveredAt: '', commits: ['abc'] } } : {}) })
 
 describe('the supervisor’s eyes and hands', () => {

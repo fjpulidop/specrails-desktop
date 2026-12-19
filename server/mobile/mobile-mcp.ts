@@ -70,7 +70,10 @@ export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> =
   // Explore draft), editing it, moving it to the trash (restorable on
   // Desktop) and attaching a photo to it; notes for its next launch
   // (addenda: add, rewrite, dismiss, reopen). Never purge or delete a note.
-  specrails_specs: new Set(['list', 'get', 'search', 'create', 'update', 'delete', 'restore', 'attach', 'trash', 'addendum_add', 'addendum_update', 'addendum_dismiss', 'addendum_reopen']),
+  // `record`: the Spec of a card, as the person handles it on Desktop (its
+  // Intent, saving it, building it live or on a rail with its rules, what waits
+  // for them, delivering) and the project's Specs and rails at a glance.
+  specrails_specs: new Set(['list', 'get', 'search', 'create', 'update', 'delete', 'restore', 'attach', 'trash', 'addendum_add', 'addendum_update', 'addendum_dismiss', 'addendum_reopen', 'record']),
   // The projects this device may see (a limited device gets its own only) and a project's repositories.
   specrails_projects: new Set(['list', 'get', 'repositories']),
   // A project's rails: read them, add one, rename it, assign specs, engine, profile.

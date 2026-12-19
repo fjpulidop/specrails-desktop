@@ -1133,6 +1133,9 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     capacity: () => { const value = Number(getDesktopSetting(registry.desktopDb, 'harness_rail_capacity')); return Number.isInteger(value) && value > 0 ? value : 2 },
     readMerged: (cwd, prUrl) => readPrMerged(defaultExec, cwd, prUrl),
     changed: announceSpecChange,
+    moved: (projectId, record) => {
+      if (registry.getContext(projectId)) broadcast({ type: 'spec_record_updated', projectId, ticketId: record.id, summary: summarizeSpec(record), timestamp: new Date().toISOString() } as unknown as WsMessage)
+    },
   })
   // What a Spec has worked and spent is read the same way by whoever shows it.
   setHarnessConversationFacts(railPorts.conversation)

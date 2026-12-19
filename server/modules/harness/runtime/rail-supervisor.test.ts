@@ -21,7 +21,7 @@ const base = (over: Partial<ConversationFacts> = {}): ConversationFacts => ({ tu
 function ports(): RailPorts {
   return { projects: () => [{ projectId: 'p1', env }], conversation: id => conversations[id], capacity: () => capacity, now: () => new Date(clock += 1000),
     say: (to, text, key) => { if (!talks.some(talk => talk.key === key)) talks.push({ kind: 'say', to, text, key }) }, note: (to, text) => { talks.push({ kind: 'note', to, text }) },
-    interrupt: vi.fn(async to => { talks.push({ kind: 'interrupt', to }) }), ci: vi.fn(async () => ciAnswer), merged: vi.fn(async (_project: string, url: string) => mergedUrls.has(url)), changed: vi.fn() }
+    interrupt: vi.fn(async to => { talks.push({ kind: 'interrupt', to }) }), ci: vi.fn(async () => ciAnswer), merged: vi.fn(async (_project: string, url: string) => mergedUrls.has(url)), changed: vi.fn(), moved: vi.fn() }
 }
 function rail(conversationId: string, mode: SpecMode = 'alone', savedAt = '2026-12-18T10:00:00.000Z'): number {
   const id = presentIntent(env, { conversationId }, { title: `Spec of ${conversationId}`, problem: 'P', outcome: 'O', criteria: [{ text: 'C' }] }, 'person').record.id
@@ -63,6 +63,27 @@ describe('the supervisor, running over the rails', () => {
     expect(readRailState(env, id)).toMatchObject({ started: true, turnsSeen: 1, idleTurns: 0, lastContent: 'c2' })
   })
 
+  it('tells whoever shows a rail each time it stands somewhere else, and only then', async () => {
+    // Where a rail stands is the supervisor's to know: the Spec does not change when it starts, waits or finishes.
+    const id = rail('conv-1')
+    const p = ports()
+    await superviseRails(p)
+    expect(p.moved).toHaveBeenCalledTimes(1)
+    expect(p.moved).toHaveBeenLastCalledWith('p1', expect.objectContaining({ id }))
+    // A pass that does nothing, and one that only repeats a wait already written, say nothing.
+    conversations['conv-1'] = base({ turnLive: true })
+    await superviseRails(p)
+    expect(p.moved).toHaveBeenCalledTimes(1)
+    conversations['conv-1'] = base({ held: 'quota', turnsEnded: 1 })
+    content = 'c2'
+    await superviseRails(p); await superviseRails(p)
+    expect(p.moved).toHaveBeenCalledTimes(2)
+    conversations['conv-1'] = base({ turnsEnded: 1 })
+    await superviseRails(p)
+    expect(codes(id)).toEqual(['started', 'waiting-quota', 'continued'])
+    expect(p.moved).toHaveBeenCalledTimes(3)
+  })
+
   it('lets only as many rails work as there are places, in the order they were saved', async () => {
     capacity = 1
     const second = rail('conv-b', 'alone', '2026-12-18T11:00:00.000Z'), first = rail('conv-a', 'alone', '2026-12-18T10:00:00.000Z')
@@ -92,6 +113,8 @@ describe('the supervisor, running over the rails', () => {
     expect(talks.at(-1)).toMatchObject({ kind: 'say', text: expect.stringContaining('record with decide where you are leaving it') })
     expect(p.changed).toHaveBeenCalledTimes(1)
     expect(codes(id)).toEqual(['started', 'warned-budget', 'stopped'])
+    // The stop went out with the Spec it changed: it is not told a second time.
+    expect(p.moved).toHaveBeenCalledTimes(2)
     // A stopped Spec is no longer a rail.
     const before = talks.length
     await superviseRails(p)
@@ -167,9 +190,12 @@ describe('the supervisor, running over the rails', () => {
     ciAnswer = { state: 'passing', head: 'sha2' }
     await superviseRails(p)
     expect(codes(id)).toEqual(['started', 'waiting-ci', 'woken-ci', 'waiting-ci', 'finished'])
+    // Each of those is a place the rail stood: whoever shows it was told five times, the last when it finished.
+    expect(p.moved).toHaveBeenCalledTimes(5)
     const before = talks.length
     await superviseRails(p)
     expect(talks).toHaveLength(before)
+    expect(p.moved).toHaveBeenCalledTimes(5)
     expect(railLog(env, id).last).toMatchObject({ code: 'finished' })
   })
 

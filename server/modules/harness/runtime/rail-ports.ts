@@ -4,6 +4,7 @@
  * arrives injected, so the supervisor itself knows nothing about the rest of the
  * server.
  */
+import type { SpecRecord } from '../../specs/domain/spec-record'
 import type { SpecChange } from '../../specs/runtime/spec-records'
 import type { CiState } from '../domain/supervisor'
 import type { BuildEnv } from './build-service'
@@ -28,6 +29,8 @@ export interface RailPortDeps {
   readMerged: (cwd: string, prUrl: string) => Promise<boolean>
   capacity: () => number
   changed: (projectId: string, change: SpecChange) => void
+  /** A rail stands somewhere else and its Spec did not change: tell whoever shows it. */
+  moved: (projectId: string, record: SpecRecord) => void
   now?: () => Date
 }
 
@@ -68,6 +71,7 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
       return project ? deps.readMerged(project.path, prUrl) : false
     },
     changed: deps.changed,
+    moved: deps.moved,
     now,
   }
 }

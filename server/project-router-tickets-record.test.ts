@@ -203,6 +203,20 @@ describe('the Spec of a card', () => {
     expect(runPureModel).toHaveBeenCalledTimes(1)
   })
 
+  it('changes one part of an Intent over its own route, leaving the rest as it is written', async () => {
+    const presented = await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-3', by: 'agent', title: 'Export', problem: 'P', outcome: 'O', criteria: [{ text: 'The file /Users/ana/out.csv is written.' }, { text: 'It is fast.' }], openQuestions: ['Is /var/tmp fine?', 'Comma or semicolon?'] })
+    const id = presented.body.record.id as number
+    const answered = await request(app).put(`${api}/tickets/${id}/record/intent/item`).send({ question: 1, answer: 'Semicolon.' })
+    expect(answered.status).toBe(200)
+    expect(answered.body.record.openQuestions).toEqual([{ question: 'Is /var/tmp fine?' }, { question: 'Comma or semicolon?', answer: 'Semicolon.' }])
+    const reworded = await request(app).put(`${api}/tickets/${id}/record/intent/item`).send({ criterion: 'C2', text: 'It exports 10,000 customers in under 5 seconds.' })
+    expect(reworded.body.record.criteria.map((criterion: { id: string; text: string; accepted: boolean }) => [criterion.id, criterion.text, criterion.accepted])).toEqual([['C1', 'The file /Users/ana/out.csv is written.', false], ['C2', 'It exports 10,000 customers in under 5 seconds.', true]])
+    const refused = await request(app).put(`${api}/tickets/${id}/record/intent/item`).send({ criterion: 'C7', text: 'x' })
+    expect(refused.status).toBe(404)
+    expect(refused.body.error).toBe('unknown-criterion')
+    expect((await request(app).put(`${api}/tickets/${id}/record/intent/item`).send({})).status).toBe(409)
+  })
+
   it('takes the open questions an agent writes as plain sentences, and says how to send a form it cannot read', async () => {
     // What an agent sent the first time it defined an Intent over its own tool: both forms used to be refused.
     const base = { conversationId: 'conv-2', by: 'agent', title: 'Slugs', problem: 'Accents stay.', outcome: 'They go.', criteria: [{ text: "slugify('Año') returns 'ano'.", kind: 'observable' }] }

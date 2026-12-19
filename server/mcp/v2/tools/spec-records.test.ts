@@ -4,6 +4,7 @@ const api = vi.fn()
 vi.mock('../core/loopback', () => ({ api: (...args: unknown[]) => api(...args) }))
 
 import { specRecordActions } from './spec-records'
+import { V2ToolError } from '../core/envelope'
 import type { V2CallContext } from '../core/registry'
 import type { ProjectRow } from '../../../desktop-db'
 
@@ -71,6 +72,34 @@ describe('specrails_specs(record)', () => {
       expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/spec-rails')
       expect(listed.data).toEqual({ rails: [{ id: 7, title: 'Export', standing: 'stopped', stop: { rule: 'budget', reason: 'Out of time.' }, ref: 'spec:proj/7' }], capacity: 2 })
     }
+  })
+
+  it('changes one part of an Intent without sending the rest back', async () => {
+    expect(action.tier({ ref: 'spec:proj/7', options: { op: 'item' } })).toBe('write')
+    await action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'item', criterion: 'C2', text: 'The CSV has every column.' } })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'PUT', '/projects/p1/tickets/7/record/intent/item', { criterion: 'C2', text: 'The CSV has every column.' })
+    await action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'item', question: 0, delegated: true } })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'PUT', '/projects/p1/tickets/7/record/intent/item', { question: 0, delegated: true })
+    await expect(action.handler(ctx({ firstPartyAgent: true }), { ref: 'spec:proj/7', options: { op: 'item', criterion: 'C1', remove: true } })).rejects.toMatchObject({ code: 'unauthorized' })
+  })
+
+  it('gives one summary per Spec of the project, or only the Spec a mission is about, to anyone who asks', async () => {
+    expect(action.tier({ options: { op: 'summaries' } })).toBe('read')
+    api.mockResolvedValue({ records: [{ id: 7, state: 'building', mode: 'alone', conversationId: 'conv-1' }, { id: 9, state: 'intent' }] })
+    for (const caller of [ctx(), ctx({ firstPartyAgent: true })]) {
+      const listed = await action.handler(caller, { options: { op: 'summaries' } }) as { data: { records: unknown[] } }
+      expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/spec-records')
+      expect(listed.data.records).toEqual([{ id: 7, state: 'building', mode: 'alone', conversationId: 'conv-1', ref: 'spec:proj/7' }, { id: 9, state: 'intent', ref: 'spec:proj/9' }])
+    }
+    api.mockResolvedValue({ id: 7, state: 'building', summary: { id: 7, state: 'building', conversationId: 'conv 1' } })
+    const one = await action.handler(ctx(), { options: { op: 'summaries', conversation: 'conv 1' } }) as { data: { records: unknown[] } }
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/conversations/conv%201/spec')
+    expect(one.data.records).toEqual([{ id: 7, state: 'building', conversationId: 'conv 1', ref: 'spec:proj/7' }])
+    // A mission that has no Spec is an answer, not a failure; anything else still fails.
+    api.mockRejectedValueOnce(new V2ToolError('not_found', 'spec_not_found'))
+    expect((await action.handler(ctx(), { options: { op: 'summaries', conversation: 'conv-2' } }) as { data: { records: unknown[] } }).data.records).toEqual([])
+    api.mockRejectedValueOnce(new V2ToolError('provider_unavailable', 'down'))
+    await expect(action.handler(ctx(), { options: { op: 'summaries', conversation: 'conv-2' } })).rejects.toMatchObject({ code: 'provider_unavailable' })
   })
 
   it('refuses what it does not know before calling anything', async () => {
