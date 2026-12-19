@@ -10,7 +10,7 @@ import type { BuildEnv } from './build-service'
 import { readRailState, type ConversationFacts, type RailLogLine, type RailState } from './rail-supervisor'
 
 /** Where a rail stands, in the order a person cares: what needs them first, what is over last. */
-type RailStanding = 'stopped' | 'working' | 'delivering' | 'paused-quota' | 'paused-network' | 'paused-limit' | 'queued' | 'watching-ci' | 'delivered'
+export type RailStanding = 'stopped' | 'working' | 'delivering' | 'paused-quota' | 'paused-network' | 'paused-limit' | 'queued' | 'watching-ci' | 'delivered'
 const RAIL_STANDINGS: readonly RailStanding[] = ['stopped', 'working', 'delivering', 'paused-quota', 'paused-network', 'paused-limit', 'queued', 'watching-ci', 'delivered']
 
 export type ConversationFactsReader = (conversationId: string, since: string) => ConversationFacts | undefined

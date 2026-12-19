@@ -204,6 +204,8 @@ export interface ChainMember {
   finished: boolean
   /** The chain was launched and this Spec waits for that one. */
   waitsFor?: number
+  /** How its rail stands, while it is on one: a delivered Spec still watching its checks is not done. */
+  standing?: RailStanding
 }
 export interface SpecChain {
   id: string

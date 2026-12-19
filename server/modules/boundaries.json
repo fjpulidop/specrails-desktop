@@ -963,6 +963,7 @@
         "../../specs/runtime/spec-records",
         "./build-service",
         "./rail-supervisor",
+        "./rail-view",
         "./spec-workspace"
       ],
       "runtime/change-measure.ts": [

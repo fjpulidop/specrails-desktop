@@ -15,7 +15,7 @@ import { cn } from '../../../../lib/utils'
 import { specApi } from '../../lib/spec-record-api'
 import { chainRunState, specRunState, type ChainMember, type SpecChain } from '../../lib/spec-record'
 import { useSpecAction } from '../spec-panel/spec-actions'
-import { stateLabel, stopWords } from '../spec-panel/spec-words'
+import { stateLabel, standingLabel, stopWords } from '../spec-panel/spec-words'
 import { ChainLaunchDialog } from './ChainLaunchDialog'
 
 /** Work on it began at some point: it keeps its place in the chain. */
@@ -118,7 +118,8 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
                     <span className="num shrink-0 font-mono text-caption text-muted-foreground">#{member.id}</span>
                   </span>
                   <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 pl-6 text-caption text-muted-foreground">
-                    <RunStatePill state={specRunState(member.state)} label={stateLabel(t, member.state)} quiet />
+                    {/* How its rail stands says more than its state: "Delivered" while its checks are still watched would read as done. */}
+                    <RunStatePill state={specRunState(member.state, member.standing)} label={member.standing ? standingLabel(t, member.standing) : stateLabel(t, member.state)} quiet />
                     {member.criteria.total > 0 && member.state !== 'intent' && member.state !== 'saved' && member.state !== 'discarded' && <span className="num shrink-0">{t('criteria.progress', { proven: member.criteria.proven, total: member.criteria.total })}</span>}
                     {(stop || member.waitsFor !== undefined) && <span className="min-w-0 flex-1 truncate" data-testid="chain-member-line">{stop ? `${stop.headline}. ${stop.detail}` : t('chain.waitsFor', { id: member.waitsFor })}</span>}
                   </span>

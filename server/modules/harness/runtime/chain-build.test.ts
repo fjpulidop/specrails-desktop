@@ -206,7 +206,10 @@ describe('the supervisor, running over the chains', () => {
     // Delivered is not finished: its rail still watches its checks.
     deliverSpec(first)
     expect((await superviseChains(p)).map(item => item.step)).toEqual([{ kind: 'wait', id: first, why: 'checks' }])
+    // And it says so: the chain shows how its rail stands, not a "delivered" that reads as done.
+    expect(chainView(env, loadChain(env, 'K1')).members[0]).toMatchObject({ id: first, state: 'delivered', standing: 'watching-ci' })
     finishRail(first)
+    expect(chainView(env, loadChain(env, 'K1')).members[0]).toMatchObject({ id: first, standing: 'delivered' })
     expect((await superviseChains(p)).map(item => item.step)).toEqual([{ kind: 'start', id: second }])
     expect(started).toEqual([first, second])
     deliverSpec(second); finishRail(second)

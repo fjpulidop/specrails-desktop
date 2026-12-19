@@ -55,6 +55,13 @@ describe('a chain, as it is shown', () => {
     expect(screen.getByTestId('chain-launch-again')).toBeInTheDocument()
   })
 
+  it('shows a delivered Spec as its rail stands: still watching its checks is not done', () => {
+    render(<ChainCard projectId="p1" chain={chainOf({ state: 'running', standing: 'checks', current: 11, members: [member(11, 'delivered', { mode: 'alone', standing: 'watching-ci' }), member(12, 'saved', { waitsFor: 11 })] })} />)
+    const first = screen.getAllByTestId('chain-member')[0]!
+    expect(first).toHaveTextContent('Watching the checks')
+    expect(first).not.toHaveTextContent('Delivered')
+  })
+
   it('offers nothing once every Spec finished, even before Specrails closes the chain', () => {
     render(<ChainCard projectId="p1" chain={chainOf({ state: 'running', standing: 'done', done: 2, members: [member(11, 'delivered', { finished: true }), member(12, 'delivered', { finished: true })] })} />)
     expect(screen.queryByTestId('chain-hold')).not.toBeInTheDocument()

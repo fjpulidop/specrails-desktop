@@ -10,6 +10,7 @@ import { deleteSpecChain, listSpecChains, nextSpecChainId, readSpecChain, writeS
 import { SpecNotFoundError, changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
 import type { BuildEnv } from './build-service'
 import { readRailState } from './rail-supervisor'
+import { onRail, railStanding, type RailStanding } from './rail-view'
 import { readSpecWorkspace } from './spec-workspace'
 
 const now = (env: BuildEnv): string => env.now?.() ?? new Date().toISOString()
@@ -46,6 +47,11 @@ interface ChainMemberView {
   finished: boolean
   /** The chain was launched and this Spec waits for that one. */
   waitsFor?: number
+  /**
+   * How its rail stands, while it is on one: says more than its state. A delivered Spec whose pull
+   * request's checks are still watched is not done, and the chain does not go on until it is.
+   */
+  standing?: RailStanding
 }
 /** A chain as it is shown: itself, how far it is, and each of its Specs. */
 export interface ChainView extends ChainProgress {
@@ -84,6 +90,8 @@ export function chainView(env: BuildEnv, chain: SpecChain): ChainView {
         criteria: { total: criteria.length, proven: criteria.filter(criterion => record.proofs.some(proof => proof.criterionId === criterion.id)).length },
         // Why it is stopped, while it is: a Spec that went on or was discarded keeps its last stop on file, and that is not where it stands.
         ...(record.state === 'stopped' && record.stop ? { stop: record.stop } : {}), finished: memberFinished(member), ...(place?.waitsFor ? { waitsFor: place.waitsFor } : {}),
+        // From the rail's own record: what live facts add (a turn running, a delivery in course) only refines it.
+        ...(onRail(record) ? { standing: railStanding(record, readRailState(env, record.id), undefined, false) } : {}),
       }
     }),
   }
