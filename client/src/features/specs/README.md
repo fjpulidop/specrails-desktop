@@ -18,6 +18,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/spec-chain/ChainCard.tsx](components/spec-chain/ChainCard.tsx)
 - [components/spec-chain/ChainChip.tsx](components/spec-chain/ChainChip.tsx)
 - [components/spec-panel/ProjectSpecRulesSection.tsx](components/spec-panel/ProjectSpecRulesSection.tsx)
+- [components/spec-panel/RailFacts.tsx](components/spec-panel/RailFacts.tsx)
 - [components/spec-panel/spec-words.ts](components/spec-panel/spec-words.ts)
 - [context/TicketDetailModalContext.tsx](context/TicketDetailModalContext.tsx)
 - [hooks/useSpecChains.ts](hooks/useSpecChains.ts)

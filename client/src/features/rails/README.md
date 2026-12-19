@@ -14,7 +14,6 @@ load every UI component. Changes to this surface require updating the boundary m
 
 ## Feature dependencies
 
-- [analytics](../analytics/README.md)
 - [specs](../specs/README.md)
 
 Dependencies record existing collaboration; they do not claim every feature is

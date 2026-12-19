@@ -213,7 +213,6 @@
       "components/SpecRailsList.tsx"
     ],
     "dependencies": [
-      "analytics",
       "specs"
     ]
   },
@@ -254,6 +253,7 @@
       "components/spec-chain/ChainCard.tsx",
       "components/spec-chain/ChainChip.tsx",
       "components/spec-panel/ProjectSpecRulesSection.tsx",
+      "components/spec-panel/RailFacts.tsx",
       "components/spec-panel/spec-words.ts",
       "context/TicketDetailModalContext.tsx",
       "hooks/useSpecChains.ts",
