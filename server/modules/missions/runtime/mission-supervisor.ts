@@ -78,6 +78,10 @@ export function superviseMission(facts: SupervisorFacts): SupervisorDecision {
 // works (tool calls, live helpers) with unfinished steps, the supervisor
 // reminds it, at the next tool boundary of a running turn (never an interrupt),
 // to update the steps that drifted: at most once per PLAN_NUDGE_EVERY_MS.
+// Work moves faster than any clock: an agent can finish a whole build in the
+// minutes a stale plan takes to count. So the reminder also follows the work
+// itself (`busy`): after PLAN_BUSY_CALLS tool calls without the plan changing,
+// once for each version of the plan, checked the moment a tool call starts.
 
 /** The plan has not changed for this long while work went on (default; a mission may tune it). */
 export const PLAN_STALE_MS = 10 * 60_000
@@ -87,6 +91,8 @@ export const PLAN_NUDGE_EVERY_MS = 15 * 60_000
 export const PLAN_REVIEW_OVERDUE_MS = 5 * 60_000
 /** A helper runs this long on a step the agent still has as pending. */
 export const PLAN_HELPER_GRACE_MS = 2 * 60_000
+/** Tool calls without the plan changing that make it behind the work (about one step of a build). */
+export const PLAN_BUSY_CALLS = 10
 
 export interface PlanNudgeStepFacts {
   id: string
@@ -113,7 +119,7 @@ export interface PlanNudgeFacts {
   turnRunning: boolean
 }
 
-export type PlanNudgeReason = 'stale' | 'helper-on-pending' | 'review-overdue'
+export type PlanNudgeReason = 'stale' | 'busy' | 'helper-on-pending' | 'review-overdue'
 interface PlanNudgeStep { id: string; position: number; content: string; ask: 'in_progress' | 'verify' | 'update' }
 
 export type PlanNudgeDecision =
@@ -143,8 +149,11 @@ export function decidePlanNudge(facts: PlanNudgeFacts): PlanNudgeDecision {
   if (helperOnPending.length) { reasons.push('helper-on-pending'); helperOnPending.forEach((step) => name(step, 'in_progress')) }
   const overdue = plan.steps.filter((step) => step.status === 'review' && step.doneAt !== null && facts.now - step.doneAt >= PLAN_REVIEW_OVERDUE_MS)
   if (overdue.length) { reasons.push('review-overdue'); overdue.forEach((step) => name(step, 'verify')) }
-  if (stale) {
-    reasons.unshift('stale')
+  // Behind the work: many tool calls since the plan last changed, said once for each version of the plan.
+  const busy = plan.toolCalls >= PLAN_BUSY_CALLS && plan.steps.some((step) => step.status !== 'completed') && !(facts.lastNudgeAt !== null && facts.lastNudgeAt >= plan.agentAt)
+  if (busy) reasons.unshift('busy')
+  if (stale) reasons.unshift('stale')
+  if (stale || busy) {
     for (const step of plan.steps) {
       if (step.status === 'review') name(step, 'verify')
       else if (step.status === 'in_progress' || step.agentStatus === 'in_progress') name(step, 'update')
@@ -152,7 +161,9 @@ export function decidePlanNudge(facts: PlanNudgeFacts): PlanNudgeDecision {
   }
   if (!reasons.length) return { kind: 'none', stale }
   steps.sort((a, b) => a.position - b.position)
-  if (facts.lastNudgeAt !== null && facts.now - facts.lastNudgeAt < PLAN_NUDGE_EVERY_MS) {
+  // The time cap holds what the clock found; behind-the-work is already once per version of the plan.
+  const onlyBusy = reasons.every((reason) => reason === 'busy')
+  if (!onlyBusy && facts.lastNudgeAt !== null && facts.now - facts.lastNudgeAt < PLAN_NUDGE_EVERY_MS) {
     return { kind: 'hold', stale, reasons, steps, waitsOn: 'cap', until: facts.lastNudgeAt + PLAN_NUDGE_EVERY_MS }
   }
   if (!facts.turnRunning) return { kind: 'hold', stale, reasons, steps, waitsOn: 'turn', until: null }
@@ -166,8 +177,10 @@ const ASK: Record<PlanNudgeStep['ask'], string> = {
 }
 
 /** The short reminder steered into the running turn (agent-facing; the person never reads it). */
-export function planNudgeText(decision: Extract<PlanNudgeDecision, { kind: 'nudge' }>, minutesSinceChange: number): string {
+export function planNudgeText(decision: Extract<PlanNudgeDecision, { kind: 'nudge' }>, minutesSinceChange: number, callsSinceChange = 0): string {
   const steps = decision.steps.slice(0, 6).map((step) => `step ${step.position} "${step.content.length > 60 ? `${step.content.slice(0, 59)}…` : step.content}" ${ASK[step.ask]}`)
-  const why = decision.stale ? `your plan has not changed for ${minutesSinceChange} min while work went on` : 'your plan does not match the work in progress'
+  const why = decision.stale ? `your plan has not changed for ${minutesSinceChange} min while work went on`
+    : decision.reasons.includes('busy') ? `your plan has not changed for your last ${callsSinceChange} tool calls`
+    : 'your plan does not match the work in progress'
   return `[Specrails plan reminder] ${why}. Update it with your plan tool at this point, then continue${steps.length ? `: ${steps.join('; ')}` : ''}. Not a new task; keep your current work.`
 }

@@ -6,7 +6,7 @@ vi.mock('./agent-chat-registry', () => ({
 
 import { forgetMissionPlan, notePlanActivity, publishMissionPlan, subagentChanged } from './mission-plan'
 import { MissionPlanNudger } from './mission-plan-nudge'
-import { PLAN_NUDGE_EVERY_MS } from './mission-supervisor'
+import { PLAN_BUSY_CALLS, PLAN_NUDGE_EVERY_MS } from './mission-supervisor'
 
 afterEach(() => { forgetMissionPlan(); vi.useRealTimers() })
 
@@ -25,6 +25,29 @@ function setup(over: { turn?: boolean; delivered?: boolean; planNudge?: boolean 
 }
 
 describe('MissionPlanNudger', () => {
+  it('steers the reminder as soon as the agent has worked past its plan, without waiting for the clock, once per version', async () => {
+    const { nudger, steer, advance } = setup()
+    publishMissionPlan('busy', { title: 'Shake', steps: [{ content: 'Read the HUD', status: 'in_progress' }, { content: 'Shake the screen', status: 'pending' }] }, 'agent')
+    for (let call = 1; call < PLAN_BUSY_CALLS; call++) notePlanActivity('busy')
+    await nudger.check('busy')
+    expect(steer).not.toHaveBeenCalled()
+    notePlanActivity('busy')
+    await nudger.check('busy')
+    expect(steer).toHaveBeenCalledTimes(1)
+    expect(steer.mock.calls[0]![1]).toContain(`your plan has not changed for your last ${PLAN_BUSY_CALLS} tool calls`)
+    expect(steer.mock.calls[0]![1]).toContain('step 1 "Read the HUD" still in progress? update its status')
+    // The agent goes on without touching it: not again for this version.
+    for (let call = 0; call < PLAN_BUSY_CALLS; call++) notePlanActivity('busy')
+    await nudger.check('busy')
+    expect(steer).toHaveBeenCalledTimes(1)
+    // It updates the plan a moment later, then falls behind again: one more.
+    advance(1_000)
+    publishMissionPlan('busy', { title: 'Shake', steps: [{ content: 'Read the HUD', status: 'completed' }, { content: 'Shake the screen', status: 'in_progress' }] }, 'agent')
+    for (let call = 0; call < PLAN_BUSY_CALLS; call++) notePlanActivity('busy')
+    await nudger.check('busy')
+    expect(steer).toHaveBeenCalledTimes(2)
+  })
+
   it('steers one reminder into the running turn once the plan is stale, then holds for the cap', async () => {
     const { nudger, steer, advance } = setup()
     publishMissionPlan('m1', { title: 'Cart', steps: [{ content: 'Postures', status: 'in_progress' }, { content: 'Minecart', status: 'pending' }] }, 'todo-tool')

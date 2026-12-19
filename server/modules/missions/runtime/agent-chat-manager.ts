@@ -102,9 +102,9 @@ import { observeQuotaLine } from '../../provider-quota/runtime/stream-observer'
 import { backgroundTurnOf, onBackgroundTurnEnded } from './mission-live'
 import { MISSION_NETWORK_WAIT_KIND, NETWORK_BLIND_RETRY_MS, NETWORK_WAIT_WINDOW_MS, listNetworkWaits, networkResumeNote, networkWaitMode, networkWaitView, nextProbeDelay, openNetworkWait, probeProviderApi, writeNetworkWait, type NetworkWaitState, type NetworkWaitView, type ProbeResult } from './mission-network-wait'
 import { createUsagePush, type UsagePush } from './mission-usage-push'
-import { forgetMissionPlan, isTodoTool, missionPlanNote, parseMissionPlanRow, planFromTodoCall, publishMissionPlan, type MissionPlanRow } from './mission-plan'
+import { forgetMissionPlan, isTodoTool, missionPlanNote, onPlanActivity, parseMissionPlanRow, planFromTodoCall, publishMissionPlan, type MissionPlanRow } from './mission-plan'
 import { MissionPlanNudger, type PlanNudgeState } from './mission-plan-nudge'
-import { STUCK_AFTER_MS, SUPERVISOR_INTERVAL_MS, superviseMission, type SupervisorAction } from './mission-supervisor'
+import { PLAN_BUSY_CALLS, STUCK_AFTER_MS, SUPERVISOR_INTERVAL_MS, superviseMission, type SupervisorAction } from './mission-supervisor'
 import { forgetMissionPlanReminder, readMissionPlanReminder, writeMissionPlanReminder, type MissionPlanReminderSettings, type MissionPlanReminderView } from './mission-plan-reminder'
 
 export type { AgentContextReference } from './agent-context-resolver'
@@ -265,6 +265,8 @@ export class AgentChatManager {
   /** Reachability probe of a provider API (a test seam). */
   private _probeNetwork: (origin: string | null) => Promise<ProbeResult> = probeProviderApi
   private readonly _unsubscribeAgentTurns: () => void
+  /** The plan reminder follows the work: checked the moment a tool call leaves the plan behind. */
+  private readonly _unsubscribePlanActivity: () => void
   /** The supervisor's clock (a test seam). */
   private _now: () => number = () => Date.now()
   /** Stale-plan reminder (mission-plan-nudge.ts): checked on each supervisor pass, steered at a tool boundary. */
@@ -286,6 +288,9 @@ export class AgentChatManager {
     // No Core host outlives the server that supervised it: a session still
     // projected as running is stale and would block archiving its mission.
     settleOrphanedSessionCursors(db)
+    this._unsubscribePlanActivity = onPlanActivity(({ conversationId, toolCalls }) => {
+      if (toolCalls >= PLAN_BUSY_CALLS) void this._planNudge.check(conversationId)
+    })
     // A turn the agent ran on its own ended: input it held can move (after the projection commits).
     this._unsubscribeAgentTurns = onBackgroundTurnEnded((conversationId, outcome) => {
       if (this._disposed) return
@@ -2721,6 +2726,7 @@ export class AgentChatManager {
     if (this._supervisorTimer) clearInterval(this._supervisorTimer)
     this._supervisorTimer = null
     this._unsubscribeAgentTurns()
+    this._unsubscribePlanActivity()
     this._renewal?.dispose()
     this._renewal = null
     // Stored waits resume at the next start; only their timers end here.

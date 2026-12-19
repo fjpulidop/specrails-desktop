@@ -16,7 +16,7 @@ vi.mock('./agent-chat-registry', () => ({
 
 import {
   currentMissionPlan, flushPlanOverlay, forgetMissionPlan, isTodoTool, latestMissionPlan, missionPlanFacts, missionPlanNote, missionPlanView, normalizePlan,
-  notePlanActivity, onStepCompleted, openPlanConversationIds, parseMissionPlanRow, planFromTodoCall, planFromTodoWrite, publishMissionPlan, subagentChanged, type PlanStepCompleted,
+  notePlanActivity, onPlanActivity, onStepCompleted, openPlanConversationIds, parseMissionPlanRow, planFromTodoCall, planFromTodoWrite, publishMissionPlan, subagentChanged, type PlanStepCompleted,
 } from './mission-plan'
 
 beforeEach(() => { rows.clear(); forgetMissionPlan() })
@@ -219,6 +219,23 @@ describe('mission plan v2: parallel steps, stable ids and the Specrails overlay'
     publishMissionPlan('restart', { title: null, steps: [step('Minecart work', 'in_progress'), step('Postures', 'in_progress')] }, 'agent')
     expect([...rows.keys()]).toEqual([key])
     expect(statuses('restart')).toEqual(['s1:in_progress', 's2:review(in_progress)'])
+  })
+
+  it('tells its listeners of each tool call on an open plan, with the count since the plan last changed', () => {
+    const heard: Array<[string, number]> = []
+    const stop = onPlanActivity(({ conversationId, toolCalls }) => heard.push([conversationId, toolCalls]))
+    try {
+      publishMissionPlan('busy', { title: null, steps: [step('A', 'in_progress'), step('B', 'pending')] }, 'agent')
+      notePlanActivity('busy'); notePlanActivity('busy')
+      // No open plan: nothing to tell.
+      notePlanActivity('no-plan')
+      // The plan changed: the count starts over.
+      publishMissionPlan('busy', { title: null, steps: [step('A', 'completed'), step('B', 'in_progress')] }, 'agent')
+      notePlanActivity('busy')
+      expect(heard).toEqual([['busy', 1], ['busy', 2], ['busy', 1]])
+    } finally { stop() }
+    notePlanActivity('busy')
+    expect(heard).toHaveLength(3)
   })
 
   it('counts the agent\'s activity since its last plan change and exposes the live facts and view', () => {

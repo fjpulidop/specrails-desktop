@@ -453,7 +453,21 @@ export function subagentChanged(conversationId: string, subagent: { id: string; 
 /** The agent made a tool call (not a plan update): activity the stale-plan nudge weighs. */
 export function notePlanActivity(conversationId: string): void {
   const state = states.get(conversationId)
-  if (state?.key && state.steps.length) state.toolCalls += 1
+  if (!state?.key || !state.steps.length) return
+  state.toolCalls += 1
+  for (const listener of [...activityListeners]) {
+    try { listener({ conversationId, toolCalls: state.toolCalls }) } catch (err) { console.warn('[mission-plan] activity listener failed:', err) }
+  }
+}
+
+/** A tool call started while a plan is open: how many since the plan last changed. */
+export interface PlanActivity { conversationId: string; toolCalls: number }
+const activityListeners = new Set<(event: PlanActivity) => void>()
+
+/** Called (synchronously) on each tool call that counts as work on the open plan. Returns the unsubscribe. */
+export function onPlanActivity(listener: (event: PlanActivity) => void): () => void {
+  activityListeners.add(listener)
+  return () => { activityListeners.delete(listener) }
 }
 
 // ─── Reading ─────────────────────────────────────────────────────────────────
