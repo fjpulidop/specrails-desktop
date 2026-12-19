@@ -158,7 +158,24 @@ export function specRecordActions(target: Target) {
       const body = await api(ctx, operation.method, `${base(row)}/tickets/${id}/build/${operation.path(args)}`, operation.body(args))
       return result({ ref, ...body }, { summary: ctx.v2.t(operation.method === 'GET' ? 'specs.summary.record' : 'specs.summary.record_changed', { ref, criteria: String(asRecord(asRecord(body.summary).criteria).total ?? asRecord(asRecord(asRecord(body.record).criteria)).length ?? 0) }), refs: { spec: ref } })
     }
+    if (name === 'save') return save(ctx, row, id, ref)
     return view(ctx, ref, await api(ctx, operation.method, `${base(row)}/tickets/${id}/record/${operation.path(args)}`, operation.body(args)), 'specs.summary.record_changed')
+  }
+  /**
+   * Saving runs the fresh reader first. When it leaves marks, the refusal says so in the person's words
+   * and names them, as the app does (a phone shows this text as it is).
+   */
+  const save = async (ctx: V2CallContext, row: ProjectRow, id: number, ref: Ref): Promise<unknown> => {
+    try {
+      return view(ctx, ref, await api(ctx, 'POST', `${base(row)}/tickets/${id}/record/save`, {}), 'specs.summary.record_changed')
+    } catch (error) {
+      if (!(error instanceof V2ToolError)) throw error
+      const state = await api(ctx, 'GET', `${base(row)}/tickets/${id}/build/state`).catch(() => null)
+      const marks = (Array.isArray(asRecord(state?.record).marks) ? asRecord(state?.record).marks as unknown[] : []).map(asRecord).filter(mark => mark.state === 'open').map(mark => String(mark.id))
+      if (!marks.length) throw error
+      const words = ctx.v2.t(marks.length === 1 ? 'specs.refused.reader_marks_one' : 'specs.refused.reader_marks_other', { count: String(marks.length) })
+      throw new V2ToolError(error.code, `${words} (${marks.join(', ')})`, error.extra)
+    }
   }
   return {
     record: {

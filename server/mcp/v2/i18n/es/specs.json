@@ -48,5 +48,7 @@
   "choice.save": "El Intent pasa a ser una Spec lista para construirse.",
   "choice.state": "Muestra la copia, la última verificación y lo que falta para entregar.",
   "choice.close": "La Spec entregada queda cerrada.",
-  "choice.restore": "La Spec descartada vuelve tal como estaba."
+  "choice.restore": "La Spec descartada vuelve tal como estaba.",
+  "refused.reader_marks_one": "Sin guardar: el lector nuevo dejó {{count}} marca. Usa su sugerencia, márcala como «Así está bien» o cambia el Intent.",
+  "refused.reader_marks_other": "Sin guardar: el lector nuevo dejó {{count}} marcas. Usa sus sugerencias, márcalas como «Así está bien» o cambia el Intent."
 }

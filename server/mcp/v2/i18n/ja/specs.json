@@ -48,5 +48,7 @@
   "choice.save": "Intent が構築できる Spec になります。",
   "choice.state": "作業コピー、最新の検証、納品までに残ることを表示します。何も変えません。",
   "choice.close": "納品済みの Spec を完了にします。",
-  "choice.restore": "破棄した Spec を元の状態で戻します。"
+  "choice.restore": "破棄した Spec を元の状態で戻します。",
+  "refused.reader_marks_one": "保存されていません：新しい読み手が {{count}} 件の指摘を残しました。提案を使うか、問題なしとするか、Intent を変更してください。",
+  "refused.reader_marks_other": "保存されていません：新しい読み手が {{count}} 件の指摘を残しました。提案を使うか、問題なしとするか、Intent を変更してください。"
 }

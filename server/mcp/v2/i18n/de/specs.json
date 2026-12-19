@@ -48,5 +48,7 @@
   "choice.save": "Der Intent wird zu einer Spec, bereit zum Bauen.",
   "choice.state": "Zeigt Checkout, letzte Prüfung und was vor der Auslieferung fehlt.",
   "choice.close": "Die ausgelieferte Spec ist abgeschlossen.",
-  "choice.restore": "Die verworfene Spec kommt unverändert zurück."
+  "choice.restore": "Die verworfene Spec kommt unverändert zurück.",
+  "refused.reader_marks_one": "Nicht gespeichert: Der neue Leser hat {{count}} Markierung hinterlassen. Übernimm den Vorschlag, markiere sie als passend oder ändere den Intent.",
+  "refused.reader_marks_other": "Nicht gespeichert: Der neue Leser hat {{count}} Markierungen hinterlassen. Übernimm die Vorschläge, markiere sie als passend oder ändere den Intent."
 }

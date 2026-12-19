@@ -48,5 +48,7 @@
   "choice.save": "L’Intent devient une Spec prête à être construite.",
   "choice.state": "Montre la copie, la dernière vérification et ce qui manque pour livrer.",
   "choice.close": "La Spec livrée est terminée.",
-  "choice.restore": "La Spec écartée revient telle quelle."
+  "choice.restore": "La Spec écartée revient telle quelle.",
+  "refused.reader_marks_one": "Non enregistrée : le nouveau lecteur a laissé {{count}} remarque. Utilisez sa suggestion, indiquez qu’elle convient, ou modifiez l’Intent.",
+  "refused.reader_marks_other": "Non enregistrée : le nouveau lecteur a laissé {{count}} remarques. Utilisez leurs suggestions, indiquez qu’elles conviennent, ou modifiez l’Intent."
 }

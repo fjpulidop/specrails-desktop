@@ -84,6 +84,20 @@ describe('specrails_specs(record)', () => {
     expect(listed.warnings).toEqual([spent])
   })
 
+  it('says in the person\'s words why a save was refused by the reader\'s marks, and names them', async () => {
+    const refusal = new V2ToolError('conflict', 'not-sufficient: The reader left marks that are neither resolved nor dismissed. M1: "Scores more" sets no value.')
+    const marks = [{ id: 'M1', state: 'open' }, { id: 'M2', state: 'dismissed' }, { id: 'M3', state: 'open' }]
+    api.mockImplementation(async (_ctx: unknown, method: string) => { if (method === 'POST') throw refusal; return { record: { id: 7, state: 'intent', marks } } })
+    const said = await action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'save' } }).catch((error: unknown) => error) as V2ToolError
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/tickets/7/build/state')
+    expect(said).toBeInstanceOf(V2ToolError)
+    expect(said.code).toBe('conflict')
+    expect(said.message).toBe('specs.refused.reader_marks_other (M1, M3)')
+    // Refused for anything else, the refusal stands as it came.
+    api.mockImplementation(async (_ctx: unknown, method: string) => { if (method === 'POST') throw refusal; return { record: { id: 7, state: 'intent', marks: [] } } })
+    expect(await action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'save' } }).catch((error: unknown) => error)).toBe(refusal)
+  })
+
   it('changes one part of an Intent without sending the rest back', async () => {
     expect(action.tier({ ref: 'spec:proj/7', options: { op: 'item' } })).toBe('write')
     await action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'item', criterion: 'C2', text: 'The CSV has every column.' } })

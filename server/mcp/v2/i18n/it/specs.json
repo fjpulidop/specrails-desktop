@@ -48,5 +48,7 @@
   "choice.save": "L’Intent diventa una Spec pronta da costruire.",
   "choice.state": "Mostra la copia di lavoro, l’ultima verifica e cosa manca alla consegna; non cambia nulla.",
   "choice.close": "La Spec consegnata è conclusa.",
-  "choice.restore": "La Spec scartata torna com’era."
+  "choice.restore": "La Spec scartata torna com’era.",
+  "refused.reader_marks_one": "Non salvata: il nuovo lettore ha lasciato {{count}} segnalazione. Usa il suggerimento, segnala che va bene o modifica l’Intent.",
+  "refused.reader_marks_other": "Non salvata: il nuovo lettore ha lasciato {{count}} segnalazioni. Usa i suggerimenti, segnala che vanno bene o modifica l’Intent."
 }
