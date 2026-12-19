@@ -162,6 +162,20 @@ describe('missions extension seam (a conversation mode)', () => {
     expect(vi.mocked(agentApi.sendAgentMessage).mock.calls[1][2]).not.toHaveProperty('deliveryMode')
   })
 
+  it('clips its columns instead of hiding their overflow, so nothing focused inside can scroll them', async () => {
+    const { container } = renderPanel()
+    await startBusyTurn()
+    const surface = container.ownerDocument.querySelector('[data-mission-surface]') as HTMLElement
+    // A hidden overflow is still a scroll container: focusing something in the Spec panel scrolled the
+    // whole column up and left a blank band under the composer.
+    const columns = [surface, ...surface.querySelectorAll<HTMLElement>('*')].filter(node => node.className.includes?.('flex-col') && node.className.includes?.('min-h-0')).slice(0, 2)
+    expect(columns).toHaveLength(2)
+    for (const element of columns) {
+      expect(element.className.split(' ')).toContain('overflow-clip')
+      expect(element.className.split(' ')).not.toContain('overflow-hidden')
+    }
+  })
+
   describe('extension runs and the attention mark', () => {
     const message = (id: string, role: 'user' | 'assistant' | 'system', content: string) => ({ id, conversation_id: 'c1', role, content, created_at: '2026-10-22T10:00:00.000Z' })
 

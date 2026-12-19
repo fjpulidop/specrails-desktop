@@ -433,6 +433,25 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
     scrollRef.current?.scrollTo?.({ top: scrollRef.current.scrollHeight, behavior: 'auto' })
   }, [])
   useEffect(onContentGrew, [onContentGrew, messages.length, queuedMessages.length, liveSubagentCards.length, session?.notices.length])
+  // The person's own new message (sent, or queued behind a running turn) always brings the thread
+  // to the bottom, even when they had scrolled up to read: they must see what they just said.
+  const ownRef = useRef<{ conversation?: string; last?: string | null; queued: number }>({ queued: 0 })
+  useEffect(() => {
+    const last = messages[messages.length - 1]
+    const own = last?.role === 'user' ? last.id : null
+    const seen = ownRef.current
+    const sameConversation = seen.conversation === active?.id
+    ownRef.current = { conversation: active?.id, last: own ?? (sameConversation ? seen.last : null), queued: queuedMessages.length }
+    if (!sameConversation) return
+    if (!((own && own !== seen.last) || queuedMessages.length > seen.queued)) return
+    const el = scrollRef.current
+    if (!el) return
+    pinnedRef.current = true
+    setDetached(false)
+    setUnseen(false)
+    el.scrollTo?.({ top: el.scrollHeight, behavior: 'auto' })
+    if (!el.scrollTo) el.scrollTop = el.scrollHeight
+  }, [messages, queuedMessages.length, active?.id])
   const jumpToLatest = () => {
     const el = scrollRef.current
     if (!el) return
@@ -590,14 +609,17 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
   }
 
   const inline = variant === 'inline'
-  // The inline surface caps the conversation column so it reads like Cursor's
-  // centered thread on wide screens; the floating panel fills its own frame.
+  // The inline surface caps the conversation column so it reads as a centered
+  // thread on wide screens; the floating panel fills its own frame.
+  // `overflow-clip`, not `overflow-hidden`: a hidden overflow is still a scroll
+  // container, so focusing or revealing something inside the Spec panel scrolled
+  // the whole column up and left a blank band under the composer.
   const threadClass = inline
-    ? 'mx-auto flex w-full max-w-[992px] min-h-0 flex-1 flex-col overflow-hidden'
-    : 'flex min-h-0 flex-1 flex-col overflow-hidden'
+    ? 'mx-auto flex w-full max-w-[992px] min-h-0 flex-1 flex-col overflow-clip'
+    : 'flex min-h-0 flex-1 flex-col overflow-clip'
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden" onKeyDown={onKeyDown} data-mission-surface {...conversationMode?.attributes}>
+    <div className="flex h-full min-h-0 flex-col overflow-clip" onKeyDown={onKeyDown} data-mission-surface {...conversationMode?.attributes}>
       {providersReady === false && (
         <div className="flex items-start gap-2 border-b border-border/50 bg-accent-warning/10 px-3 py-2 text-xs text-foreground">
           <PackageOpen className="mt-0.5 h-4 w-4 shrink-0 text-accent-warning" />

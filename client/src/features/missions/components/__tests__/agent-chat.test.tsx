@@ -1670,18 +1670,34 @@ describe('Mission conversation accessibility and navigation', () => {
     const log = screen.getByRole('log', { name: 'Mission conversation' })
     Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 1000 })
     Object.defineProperty(log, 'clientHeight', { configurable: true, value: 200 })
-    log.scrollTop = 0
     const scrollTo = vi.fn()
     log.scrollTo = scrollTo as unknown as typeof log.scrollTo
-    fireEvent.scroll(log)
-    expect(screen.queryByTestId('agent-jump-to-latest')).toBeNull() // nothing new yet
     await act(async () => { fireEvent.click(screen.getByText('send')) })
+    // The person scrolls up to read while the agent works.
+    log.scrollTop = 0
+    fireEvent.scroll(log)
+    scrollTo.mockClear()
     await act(async () => { wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'Working' }) })
     const pill = await screen.findByTestId('agent-jump-to-latest')
     expect(pill).toHaveTextContent('New messages')
     await act(async () => { fireEvent.click(pill) })
     expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 1000 }))
     await waitFor(() => expect(screen.queryByTestId('agent-jump-to-latest')).toBeNull())
+  })
+
+  it('brings the thread to the bottom when the person sends, even scrolled up to read', async () => {
+    await openPanel()
+    const log = screen.getByRole('log', { name: 'Mission conversation' })
+    Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 1000 })
+    Object.defineProperty(log, 'clientHeight', { configurable: true, value: 200 })
+    const scrollTo = vi.fn()
+    log.scrollTo = scrollTo as unknown as typeof log.scrollTo
+    log.scrollTop = 0
+    fireEvent.scroll(log)
+    await act(async () => { fireEvent.click(screen.getByText('send')) })
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 1000 })))
+    await act(async () => { wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'Working' }) })
+    expect(screen.queryByTestId('agent-jump-to-latest')).toBeNull()
   })
 
   it('accepts a spec drop as an inline reference and sends its scoped context', async () => {
