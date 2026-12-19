@@ -55,6 +55,25 @@ export function isTestPath(file: string): boolean { return TEST_PATH.test(file.r
 
 interface MeasuredChange { files: string[]; truncated: boolean; touchedTests: string[]; tree: string }
 /** What the work in a checkout changed since `baseSha`, with the tests that existed then and were modified or removed. */
+/**
+ * The commit a Spec's work is measured from: the one its checkout started from, unless the branch has
+ * since taken in its base branch (a merge or a rebase, to clear a conflict another delivery left): then
+ * the newest commit the branch shares with that base, as the pull request's own diff reads it. What came
+ * in from the base is never counted, reviewed or verified as this Spec's work.
+ */
+export function effectiveBase(checkout: { path: string; baseSha: string; baseBranch?: string }): string {
+  if (!checkout.baseBranch) return checkout.baseSha
+  let base = checkout.baseSha
+  for (const ref of [`refs/remotes/origin/${checkout.baseBranch}`, `refs/heads/${checkout.baseBranch}`]) {
+    try {
+      const shared = git(checkout.path, ['merge-base', 'HEAD', ref]).trim()
+      // Only ever forward: from where the work started, and from the newest base found so far.
+      if (shared && shared !== base) { git(checkout.path, ['merge-base', '--is-ancestor', base, shared]); base = shared }
+    } catch { /* no such ref, nothing shared, or not ahead of the base so far */ }
+  }
+  return base
+}
+
 export function measureChange(repoPath: string, baseSha: string, exclude: readonly string[] = []): MeasuredChange {
   const tree = snapshotTree(repoPath, exclude)
   const changed = changesBetween(repoPath, baseSha, tree)

@@ -925,6 +925,7 @@
         "../../specs/runtime/spec-record-store",
         "../../specs/runtime/spec-records",
         "../domain/verification",
+        "./change-measure",
         "./core-verification",
         "./harness-failure",
         "./spec-workspace"

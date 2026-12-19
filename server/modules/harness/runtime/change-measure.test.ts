@@ -3,7 +3,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { changesBetween, isTestPath, measureChange, snapshotTree } from './change-measure'
+import { changesBetween, effectiveBase, isTestPath, measureChange, snapshotTree } from './change-measure'
 
 let repo: string
 let base: string
@@ -73,5 +73,29 @@ describe('measuring what the work changed', () => {
     expect(measureChange(repo, base, [...exclude, 'src/list.ts']).files).toEqual([])
     // Nothing of this touched the real index.
     expect(git('diff', '--cached', '--name-only')).toBe('')
+  })
+})
+
+describe('the base a Spec is measured from', () => {
+  it('moves to what the branch shares with its base once it took the base in, and only forward', () => {
+    git('branch', '-M', 'main')
+    git('checkout', '-q', '-b', 'spec/1')
+    write('src/sprint.ts', 'export const sprint = 1\n'); git('add', '-A'); git('commit', '-q', '-m', 'sprint')
+    const checkout = { path: repo, baseSha: base, baseBranch: 'main' }
+    // Nothing taken in yet: the commit it started from.
+    expect(effectiveBase(checkout)).toBe(base)
+    // Another delivery lands on main and touches a test; the Spec's branch merges main to clear a conflict.
+    git('checkout', '-q', 'main')
+    write('src/combo.ts', 'export const combo = 1\n'); write('src/list.test.ts', '// combo test\n'); git('add', '-A'); git('commit', '-q', '-m', 'combos')
+    const landed = git('rev-parse', 'HEAD').trim()
+    git('checkout', '-q', 'spec/1'); git('merge', '-q', '--no-edit', 'main')
+    expect(effectiveBase(checkout)).toBe(landed)
+    const change = measureChange(repo, effectiveBase(checkout))
+    expect(change.files).toEqual(['src/sprint.ts (added)'])
+    // What main changed is not a test the work touched.
+    expect(change.touchedTests).toEqual([])
+    // A base branch it never took in, or none at all, leaves the start where it was.
+    expect(effectiveBase({ ...checkout, baseBranch: 'nowhere' })).toBe(base)
+    expect(effectiveBase({ path: repo, baseSha: base })).toBe(base)
   })
 })

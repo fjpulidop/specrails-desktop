@@ -13,6 +13,7 @@ import { changeSpec, loadSpec, specRules, summarizeSpec, type SpecChange, type S
 import { standingOf, type CheckCommand, type VerificationRequest, type VerificationResult, type VerificationStanding } from '../domain/verification'
 import type { CoreVerification } from './core-verification'
 import { HarnessFailure } from './harness-failure'
+import { effectiveBase } from './change-measure'
 import { checkoutExclusions, mergeFlakeHistory, readFlakeHistory, readSpecWorkspace, readStoredVerification, storeVerification, type SpecWorkspace } from './spec-workspace'
 import { specVerificationDir } from '../../specs/runtime/spec-record-store'
 
@@ -41,7 +42,7 @@ function requireWorkspace(env: BuildEnv, id: number): SpecWorkspace {
 }
 /** A Spec's checkouts as verification is told of them: what Specrails put in each is named, so it is never content. */
 export function coreWorkspace(env: BuildEnv, id: number, workspace: SpecWorkspace, stateRoot: string = specVerificationDir(env.projectHome, id)): VerificationRequest['workspace'] {
-  return { id: `spec-${id}`, stateRoot, repositories: workspace.repositories.map(repository => { const exclude = checkoutExclusions(repository); return { id: repository.id, name: repository.name, path: repository.path, baseSha: repository.baseSha, ...(exclude.length ? { exclude } : {}) } }) }
+  return { id: `spec-${id}`, stateRoot, repositories: workspace.repositories.map(repository => { const exclude = checkoutExclusions(repository); return { id: repository.id, name: repository.name, path: repository.path, baseSha: effectiveBase(repository), ...(exclude.length ? { exclude } : {}) } }) }
 }
 function proofCommands(record: SpecRecord): CheckCommand[] {
   const active = new Set(activeCriteria(record).map(criterion => criterion.id))

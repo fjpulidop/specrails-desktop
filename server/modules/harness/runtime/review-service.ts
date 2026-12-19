@@ -14,7 +14,7 @@ import type { DriverDescriptor, ProjectionOp } from '../../agent-sessions'
 import { parseReview, reviewSystemPrompt, reviewUserPrompt, type ReviewMaterial } from '../domain/reviewer'
 import { readOnlyPolicy, runAgentOnce, type AgentSessionHost } from './agent-run'
 import { coreWorkspace, type BuildEnv } from './build-service'
-import { changesBetween, measureChange } from './change-measure'
+import { changesBetween, effectiveBase, measureChange } from './change-measure'
 import { HarnessFailure } from './harness-failure'
 import { checkoutExclusions, readSpecWorkspace, readStoredVerification } from './spec-workspace'
 
@@ -61,16 +61,20 @@ export async function reviewSpec(env: BuildEnv, id: number, deps: ReviewDeps, op
   const repositories: ReviewMaterial['repositories'] = []
   const touchedTests: string[] = []
   for (const repository of workspace.repositories) {
-    const measured = measureChange(repository.path, repository.baseSha, checkoutExclusions(repository))
+    const base = effectiveBase(repository)
+    const measured = measureChange(repository.path, base, checkoutExclusions(repository))
     trees[repository.id] = measured.tree
     const prefix = workspace.repositories.length > 1 ? `${repository.id}/` : ''
     touchedTests.push(...measured.touchedTests.map(file => prefix + file))
     const earlier = previous?.trees[repository.id]
-    if (next === 'check') changedSince.push(...(earlier ? changesBetween(repository.path, earlier, measured.tree).map(file => prefix + file.path) : measured.files.map(file => prefix + file.replace(/ \((added|deleted)\)$/, ''))))
-    const text = (deps.diff ?? defaultDiff)(repository.path, repository.baseSha, measured.tree)
+    const own = measured.files.map(file => file.replace(/ \((added|deleted)\)$/, ''))
+    // What the branch took in from its base since the work started is not what the work changed since the last round.
+    const fromBase = base === repository.baseSha ? new Set<string>() : new Set(changesBetween(repository.path, repository.baseSha, base).map(file => file.path))
+    if (next === 'check') changedSince.push(...(earlier ? changesBetween(repository.path, earlier, measured.tree).map(file => file.path).filter(file => own.includes(file) || !fromBase.has(file)).map(file => prefix + file) : own.map(file => prefix + file)))
+    const text = (deps.diff ?? defaultDiff)(repository.path, base, measured.tree)
     const diffFile = path.join(directory, `${repository.id}.diff`)
     fs.writeFileSync(diffFile, text.length > DIFF_FILE_LIMIT ? text.slice(0, DIFF_FILE_LIMIT) + '\n[The diff is longer than this file shows: read the changed files in the checkout for the rest.]\n' : text, { mode: 0o600 })
-    repositories.push({ id: repository.id, name: repository.name, path: repository.path, baseSha: repository.baseSha, changedFiles: measured.files, ...(measured.truncated ? { truncated: true } : {}), diffFile })
+    repositories.push({ id: repository.id, name: repository.name, path: repository.path, baseSha: base, changedFiles: measured.files, ...(measured.truncated ? { truncated: true } : {}), diffFile })
   }
   const stored = readStoredVerification(env.projectHome, id)
   const material: ReviewMaterial = { record, rules: specRules(env, record).rules, kind: next, repositories, touchedTests, ...(stored.last ? { verification: stored.last } : {}),

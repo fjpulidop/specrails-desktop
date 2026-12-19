@@ -105,6 +105,25 @@ describe('reviewing a Spec’s work', () => {
     expect((await reviewSpec(env, id, deps(), { full: true })).round).toMatchObject({ round: 4, kind: 'full' })
   })
 
+  it('after the branch took its base in, reviews only the Spec’s own work, as the pull request reads it', async () => {
+    git('branch', '-M', 'main'); git('checkout', '-q', '-b', 'spec/1')
+    const id = building()
+    writeSpecWorkspace(env.projectHome, id, { repositories: [{ id: 'app', name: 'App', path: repo, baseSha: git('rev-parse', 'HEAD').trim(), branch: 'spec/1', baseBranch: 'main' }], createdAt: '2026-12-18T10:00:00.000Z' })
+    write('src/export.ts', 'one\n'); git('add', '-A'); git('commit', '-q', '-m', 'export')
+    answers = ['{"summary":"s","findings":[{"blocking":true,"about":"defect","text":"Wrong separator.","file":"src/export.ts"}]}']
+    await reviewSpec(env, id, deps())
+    // Another delivery lands on main; this branch merges it to clear a conflict, then fixes its finding.
+    git('checkout', '-q', 'main'); write('src/combo.ts', 'combo\n'); write('src/list.test.ts', '// combo test\n'); git('add', '-A'); git('commit', '-q', '-m', 'combos')
+    git('checkout', '-q', 'spec/1'); git('merge', '-q', '--no-edit', 'main'); write('src/export.ts', 'two\n')
+    answers = ['{"summary":"Fixed.","resolved":["R1"],"findings":[]}']
+    expect((await reviewSpec(env, id, deps())).round).toMatchObject({ round: 2, kind: 'check', approved: true })
+    const sent = prompts[1]!
+    expect(sent.prompt).toContain('Files that changed since the last review:\n- src/export.ts')
+    expect(sent.prompt).not.toContain('src/combo.ts')
+    expect(sent.prompt).toContain('Tests that existed before and were modified or removed: none')
+    expect(fs.readFileSync(path.join(env.projectHome, 'specs', String(id), 'reviews', '2', 'app.diff'), 'utf8')).not.toContain('combo')
+  })
+
   it('asks again when the reviewer does not answer as asked, and then says it is Specrails that failed', async () => {
     const id = building()
     write('src/export.ts', 'one\n')
