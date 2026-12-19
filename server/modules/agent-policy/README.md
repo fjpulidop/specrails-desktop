@@ -11,6 +11,7 @@ credential-touching tool calls inside agent turns (Claude runs with
 | --- | --- |
 | Deny rules (non-git) and run-directory reasoning | [domain/rules.ts](domain/rules.ts) |
 | Busy-wait steering (agent-facing, interactive sessions only) | [domain/busy-wait.ts](domain/busy-wait.ts), `evaluateGuidance` in [domain/rules.ts](domain/rules.ts) |
+| Detached-process steering (agent-facing, builds only) | [domain/detached.ts](domain/detached.ts), `evaluateGuidance` in [domain/rules.ts](domain/rules.ts) |
 | Execution-slot steering (agent-facing, any session whose project declares classes) | [domain/slots.ts](domain/slots.ts); the ledger the hook reads is written by [execution-slots](../execution-slots/README.md) |
 | The interactive run profile the hook reads | [domain/run-profile.ts](domain/run-profile.ts); `markInteractiveRunDirectory` in [adapters/install.ts](adapters/install.ts) |
 | Git rules (shared with the app's push path) | [../../git-guardrails.ts](../../git-guardrails.ts) |
@@ -41,6 +42,19 @@ sleep of 60 s or more) is turned back with advice to run it in the background
 and loops bounded by `timeout ≤ 60s` pass. The answer has no `systemMessage`
 and no policy marker: no mission row, no audit entry. Unmarked directories are
 never steered. Stack-neutral: no tool or engine name is special.
+
+## Detached-process steering
+
+In the same interactive directories (a Spec's build), a Bash call that leaves a
+process running after it ends is turned back, background option or not: `nohup`,
+`setsid` or `disown` anywhere, or a command ending in `&` with no `wait`, `kill`,
+`pkill` or `killall` after it and no `trap` in the command line. Only the agent
+would know it is there; the advice points to `specrails_system` background
+start, which runs it in the build's checkout and shows it in the mission's
+Processes with its log and a stop. Parallel work the command waits for, a server
+started and stopped by the same command, and a backgrounded `timeout …` pass.
+Same channel as busy-wait steering: no `systemMessage`, no marker, no audit entry.
+Stack-neutral.
 
 ## Execution-slot steering
 

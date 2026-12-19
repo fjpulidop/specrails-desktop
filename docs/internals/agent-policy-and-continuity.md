@@ -55,6 +55,20 @@ parentheses, follows `cd`/`pushd`, strips wrappers (`sudo`, `env`, `command`,
 an agent determined to evade it (writing a script then running it, an
 interpreter one-liner) is out of scope.
 
+## Detached-process steering
+
+Also agent-facing guidance on the busy-wait channel, in a Spec's build only (the
+directories its turns run in are marked interactive). A Bash call that leaves a
+process running after it ends is turned back, with or without the shell tool's
+background option: `nohup`, `setsid` or `disown` anywhere, or a command ending in
+`&` with no `wait`, `kill`, `pkill` or `killall` after it and no `trap` in the
+command line. The answer points to `specrails_system` background start, which
+runs the process in the build's checkout and shows it in the mission's Processes
+(Desktop and the phone) with its log and a stop. Parallel work the command waits
+for, a server started and stopped by the same command, and a backgrounded
+`timeout …` pass. Codex has no hook: it has the same line in its build
+instructions.
+
 ## Execution-slot steering
 
 Not a deny-list rule: agent-facing guidance on the same channel as busy-wait

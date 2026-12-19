@@ -369,6 +369,8 @@ export function readScript(script: string, ctx: ShellContext, depth = 0): Simple
 export interface CommandWords {
   words: ShellWord[]
   inner: string[]
+  /** It ends with `&`: the shell goes on without waiting for it. */
+  background: boolean
 }
 
 /**
@@ -379,15 +381,16 @@ export interface CommandWords {
 export function readCommandWords(script: string, home: string): CommandWords[] {
   const { tokens } = lex(script, home)
   const commands: CommandWords[] = []
-  let current: CommandWords = { words: [], inner: [] }
+  let current: CommandWords = { words: [], inner: [], background: false }
   let pendingRedirect = false
   const flush = () => {
     if (current.words.length || current.inner.length) commands.push(current)
-    current = { words: [], inner: [] }
+    current = { words: [], inner: [], background: false }
   }
   for (const token of tokens) {
     if (token.kind === 'op') {
       pendingRedirect = false
+      if (token.op === '&') current.background = true
       if (SEPARATORS.has(token.op)) flush()
       continue
     }

@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1335 source/build files. Nearby tests are linked where names
+Includes 1336 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1301,6 +1301,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [busy-wait.ts](../../server/modules/agent-policy/domain/busy-wait.ts)
 - [denial.ts](../../server/modules/agent-policy/domain/denial.ts)
+- [detached.ts](../../server/modules/agent-policy/domain/detached.ts)
 - [report.ts](../../server/modules/agent-policy/domain/report.ts)
 - [rules.ts](../../server/modules/agent-policy/domain/rules.ts)
 - [run-profile.ts](../../server/modules/agent-policy/domain/run-profile.ts)

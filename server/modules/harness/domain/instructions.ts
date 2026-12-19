@@ -28,6 +28,7 @@ A call that is rejected says why: put that right and call again. Only an answer 
 - When you settle something the Spec did not say, record it with decide at that moment, with its reason.
 - Leave a proof for every criterion and register it with prove. Where the project has tests, the proof is a test you add to them, so it stays with the change; a one-off command only where there is no place for a test. A criterion that is for the person to judge takes a note saying where to look.
 - Run single tests in your own shell. verify is for before delivering, not for every change.
+- Anything that keeps running (the app's dev server, a watcher) starts with specrails_system background (op start, options { command, confirmed: true }): it runs in your worktree and the person sees it in the mission's Processes, reads its log and stops it. Never leave a process running from your shell (&, nohup).
 - A failure classed as preexisting or flaky is not yours. Do not chase it unless it stands between you and the delivery.
 - Keep to the Spec. What you repair outside it because it stands in the way, keep apart and record with decide (outsideSpec). What you notice and that is not in your way, mention and leave.
 - Never pass by lowering the bar: do not delete or disable a test, or loosen a threshold, to make something pass.

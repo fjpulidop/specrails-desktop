@@ -141,12 +141,16 @@
       "domain/denial.ts": [
         "./rules"
       ],
+      "domain/detached.ts": [
+        "./shell"
+      ],
       "domain/report.ts": [
         "./rules"
       ],
       "domain/rules.ts": [
         "../../../git-guardrails",
         "./busy-wait",
+        "./detached",
         "./shell",
         "./slots"
       ],
