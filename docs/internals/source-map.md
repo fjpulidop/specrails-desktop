@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1332 source/build files. Nearby tests are linked where names
+Includes 1333 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1224,6 +1224,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mission.ts](../../server/mcp/v2/tools/mission.ts) · [test](../../server/mcp/v2/tools/mission.test.ts)
 - [missions.ts](../../server/mcp/v2/tools/missions.ts) · [test](../../server/mcp/v2/tools/missions.test.ts)
 - [overview.ts](../../server/mcp/v2/tools/overview.ts) · [test](../../server/mcp/v2/tools/overview.test.ts)
+- [plan-nudge.ts](../../server/mcp/v2/tools/plan-nudge.ts) · [test](../../server/mcp/v2/tools/plan-nudge.test.ts)
 - [projects.ts](../../server/mcp/v2/tools/projects.ts) · [test](../../server/mcp/v2/tools/projects.test.ts)
 - [providers.ts](../../server/mcp/v2/tools/providers.ts) · [test](../../server/mcp/v2/tools/providers.test.ts)
 - [settings.ts](../../server/mcp/v2/tools/settings.ts) · [test](../../server/mcp/v2/tools/settings.test.ts)
@@ -1508,7 +1509,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## server/modules/harness/domain
 
-- [instructions.ts](../../server/modules/harness/domain/instructions.ts)
+- [instructions.ts](../../server/modules/harness/domain/instructions.ts) · [test](../../server/modules/harness/domain/instructions.test.ts)
 - [intent-reader.ts](../../server/modules/harness/domain/intent-reader.ts) · [test](../../server/modules/harness/domain/intent-reader.test.ts)
 - [reviewer.ts](../../server/modules/harness/domain/reviewer.ts) · [test](../../server/modules/harness/domain/reviewer.test.ts)
 - [supervisor.ts](../../server/modules/harness/domain/supervisor.ts) · [test](../../server/modules/harness/domain/supervisor.test.ts)
