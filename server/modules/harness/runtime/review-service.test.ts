@@ -10,7 +10,7 @@ import type { AgentSessionHost } from './agent-run'
 import type { BuildEnv } from './build-service'
 import { HarnessFailure } from './harness-failure'
 import { presentIntent } from './intent-service'
-import { reviewSpec, type ReviewDeps } from './review-service'
+import { baseMovedSinceReview, reviewSpec, type ReviewDeps } from './review-service'
 import { writeSpecWorkspace } from './spec-workspace'
 
 let root: string, repo: string, env: BuildEnv
@@ -122,6 +122,24 @@ describe('reviewing a Spec’s work', () => {
     expect(sent.prompt).not.toContain('src/combo.ts')
     expect(sent.prompt).toContain('Tests that existed before and were modified or removed: none')
     expect(fs.readFileSync(path.join(env.projectHome, 'specs', String(id), 'reviews', '2', 'app.diff'), 'utf8')).not.toContain('combo')
+  })
+
+  it('gives one more check to work whose branch took its base in after the reviews were used up', async () => {
+    git('branch', '-M', 'main'); git('checkout', '-q', '-b', 'spec/1')
+    const id = building()
+    writeSpecWorkspace(env.projectHome, id, { repositories: [{ id: 'app', name: 'App', path: repo, baseSha: git('rev-parse', 'HEAD').trim(), branch: 'spec/1', baseBranch: 'main' }], createdAt: '2026-12-18T10:00:00.000Z' })
+    for (const content of ['one', 'two', 'three']) { write('src/export.ts', `${content}\n`); answers = ['{"summary":"s","findings":[]}']; await reviewSpec(env, id, deps()) }
+    await expect(reviewSpec(env, id, deps())).rejects.toMatchObject({ code: 'invalid-state' })
+    expect(baseMovedSinceReview(env, id)).toBe(false)
+    git('add', '-A'); git('commit', '-q', '-m', 'export')
+    git('checkout', '-q', 'main'); write('src/combo.ts', 'combo\n'); git('add', '-A'); git('commit', '-q', '-m', 'combos')
+    git('checkout', '-q', 'spec/1'); git('merge', '-q', '--no-edit', 'main')
+    // The last round read the work from where it started: what it read is not this.
+    expect(baseMovedSinceReview(env, id)).toBe(true)
+    answers = ['{"summary":"Fine.","findings":[]}']
+    expect((await reviewSpec(env, id, deps())).round).toMatchObject({ round: 4, kind: 'check', approved: true })
+    expect(baseMovedSinceReview(env, id)).toBe(false)
+    await expect(reviewSpec(env, id, deps())).rejects.toMatchObject({ code: 'invalid-state' })
   })
 
   it('asks again when the reviewer does not answer as asked, and then says it is Specrails that failed', async () => {

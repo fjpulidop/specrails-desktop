@@ -16,7 +16,7 @@ import { changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-
 import type { VerificationResult } from '../domain/verification'
 import { verify, type BuildEnv, type RunOptions } from './build-service'
 import { HarnessFailure } from './harness-failure'
-import { reviewSpec, type ReviewDeps } from './review-service'
+import { baseMovedSinceReview, reviewSpec, type ReviewDeps } from './review-service'
 import { readSpecWorkspace, type SpecWorkspace } from './spec-workspace'
 
 type Checkout = SpecWorkspace['repositories'][number]
@@ -92,10 +92,12 @@ export async function deliver(env: BuildEnv, id: number, deps: DeliverDeps, opti
   let withOpenFindings = false, unreviewedChanges = false
   const last = record.reviews[record.reviews.length - 1]
   const blocking = (): ReviewFinding[] => openFindings(loadSpec(env, id).record, true)
-  if (last && last.candidateHash === verification.candidateHash) {
+  // A review made before the branch took its base in read other work: this content was not reviewed.
+  const moved = baseMovedSinceReview(env, id, record.reviews.length)
+  if (last && last.candidateHash === verification.candidateHash && !moved) {
     if (blocking().length && !options.acceptOpenFindings) return refused('review', 'The review of this same content left findings that block. Nothing changed since.', { findings: blocking() })
     withOpenFindings = blocking().length > 0
-  } else if (nextReview(record) === 'exhausted') {
+  } else if (nextReview(record) === 'exhausted' && !moved) {
     // One full review and two checks were made. What is still open is not argued further.
     if (blocking().length) {
       if (mode === 'live' && !options.acceptOpenFindings) return refused('review', 'The reviews are used up and findings that block are still open. It is the person\'s to decide whether this goes out as it is.', { findings: blocking(), forPerson: true })

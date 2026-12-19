@@ -4,7 +4,8 @@ import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const reviewMock = vi.fn()
-vi.mock('./review-service', () => ({ reviewSpec: (...args: unknown[]) => reviewMock(...args) }))
+let baseMoved = false
+vi.mock('./review-service', () => ({ reviewSpec: (...args: unknown[]) => reviewMock(...args), baseMovedSinceReview: () => baseMoved }))
 
 import { acceptCriteria, amend, applyReaderPass, applyReview, registerProof, saveSpec, startBuilding, type ReviewInput, type SpecMode } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
@@ -43,6 +44,7 @@ function building(mode: SpecMode = 'alone', proofs = true): number {
 }
 
 beforeEach(() => {
+  baseMoved = false
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'deliver-service-'))
   fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
   content = 'h1'; failing = false; reviews = []
@@ -86,6 +88,15 @@ describe('delivering a Spec', () => {
     await deliver(env, id, deps())
     expect(await deliver(env, id, deps())).toMatchObject({ delivered: false, step: 'review', reason: expect.stringContaining('Nothing changed since') })
     expect(reviewMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('reviews again the same content once the branch took its base in: the last review read other work', async () => {
+    const id = building()
+    reviews = [{ findings: [blocking] }, { findings: [], closed: ['R1'] }]
+    await deliver(env, id, deps())
+    baseMoved = true
+    expect(await deliver(env, id, deps())).toMatchObject({ delivered: true, withOpenFindings: false })
+    expect(reviewMock).toHaveBeenCalledTimes(2)
   })
 
   it('delivers once everything passes: a clean commit, a draft pull request and a description written from the Spec', async () => {

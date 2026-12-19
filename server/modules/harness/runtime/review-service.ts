@@ -32,11 +32,24 @@ export interface ReviewDeps {
 }
 interface ReviewOutcome { change: SpecChange; round: ReviewRound; /** New findings of a check round that were left out: not about what changed. */ dropped: number; usage?: unknown }
 
-interface RoundFile { round: number; trees: Record<string, string> }
+/** `bases`: the commit each repository's work was measured from (see effectiveBase); a round without them used the checkout's start. */
+interface RoundFile { round: number; trees: Record<string, string>; bases?: Record<string, string> }
 const roundsDir = (env: BuildEnv, id: number): string => path.join(specRecordDir(env.projectHome, id), 'reviews')
 function readRound(env: BuildEnv, id: number, round: number): RoundFile | undefined {
   try { return JSON.parse(fs.readFileSync(path.join(roundsDir(env, id), String(round), 'round.json'), 'utf8')) as RoundFile } catch { return undefined }
 }
+/**
+ * Whether the work is now measured from another base than the last review read it from: the branch took
+ * its base branch in since (to clear a conflict). That review read other work, whatever the content.
+ */
+export function baseMovedSinceReview(env: BuildEnv, id: number, reviews: number = loadSpec(env, id).record.reviews.length): boolean {
+  const workspace = readSpecWorkspace(env.projectHome, id)
+  if (!workspace || reviews === 0) return false
+  const last = readRound(env, id, reviews)
+  if (!last) return false
+  return workspace.repositories.some(repository => (last.bases?.[repository.id] ?? repository.baseSha) !== effectiveBase(repository))
+}
+
 function defaultDiff(repoPath: string, baseSha: string, tree: string): string {
   return execFileSync('git', ['-c', 'core.quotepath=false', 'diff', '--no-color', baseSha, tree], { cwd: repoPath, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] })
 }
@@ -44,24 +57,28 @@ function defaultDiff(repoPath: string, baseSha: string, tree: string): string {
 /**
  * Runs the review that comes next: the full one first, then at most two that only
  * check. Refused when no review is left; the person can ask for a new full one
- * (`full: true`).
+ * (`full: true`). When the branch took its base in since the last round, that round
+ * read other work: one more check reads this one, used up or not.
  */
 export async function reviewSpec(env: BuildEnv, id: number, deps: ReviewDeps, options: { full?: boolean } = {}): Promise<ReviewOutcome> {
   const { record } = loadSpec(env, id)
   const workspace = readSpecWorkspace(env.projectHome, id)
   if (!workspace) throw new SpecRecordError('not-building', 'This Spec is not being built yet: it has no checkout.')
-  const next = options.full ? 'full' : nextReview(record)
+  const planned = options.full ? 'full' : nextReview(record)
+  const next = planned === 'exhausted' && baseMovedSinceReview(env, id, record.reviews.length) ? 'check' : planned
   if (next === 'exhausted') throw new SpecRecordError('invalid-state', 'The reviews of this Spec are used up: one full and two checks. Only the person can ask for a new full review.')
   const round = record.reviews.length + 1
   const directory = path.join(roundsDir(env, id), String(round))
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 })
   const previous = next === 'check' ? readRound(env, id, record.reviews.length) : undefined
   const trees: Record<string, string> = {}
+  const bases: Record<string, string> = {}
   const changedSince: string[] = []
   const repositories: ReviewMaterial['repositories'] = []
   const touchedTests: string[] = []
   for (const repository of workspace.repositories) {
     const base = effectiveBase(repository)
+    bases[repository.id] = base
     const measured = measureChange(repository.path, base, checkoutExclusions(repository))
     trees[repository.id] = measured.tree
     const prefix = workspace.repositories.length > 1 ? `${repository.id}/` : ''
@@ -96,7 +113,7 @@ export async function reviewSpec(env: BuildEnv, id: number, deps: ReviewDeps, op
       } catch { /* the accounts never stop a review */ }
       if (!parsed) { failure = new Error('The reviewer did not answer in the form it was asked for.'); continue }
       const change = changeSpec<ReviewRound>(env, id, (current, at) => { const applied = applyReview(current, { kind: next, candidateHash, summary: parsed.summary, findings: parsed.findings, closed: parsed.closed, reviewer: `${deps.reviewer.driver}/${deps.reviewer.model}` }, at); return { record: applied.record, value: applied.round } })
-      fs.writeFileSync(path.join(directory, 'round.json'), JSON.stringify({ round, trees } satisfies RoundFile, null, 2) + '\n', { mode: 0o600 })
+      fs.writeFileSync(path.join(directory, 'round.json'), JSON.stringify({ round, trees, bases } satisfies RoundFile, null, 2) + '\n', { mode: 0o600 })
       return { change, round: change.value!, dropped: parsed.dropped, usage: answer.usage }
     } catch (error) {
       if (error instanceof SpecRecordError) throw error
