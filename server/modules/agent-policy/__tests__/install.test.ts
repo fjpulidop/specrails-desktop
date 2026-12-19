@@ -9,7 +9,7 @@ import { writeClaudeConnectorDenyFile } from '../../missions/runtime/mission-con
 import { parsePolicyDenial } from '../domain/denial'
 import { hasAnyPolicyHook, mergePolicyHook, policyHookCommand, stripPolicyHook } from '../domain/settings'
 import { parseDenialReport } from '../domain/report'
-import { ensurePolicyHookScript, installPolicyHookIn, updateClaudeLocalSettings } from '../adapters/install'
+import { ensurePolicyHookScript, installPolicyHookIn, refreshPolicyHookIn, updateClaudeLocalSettings } from '../adapters/install'
 import { drainDenialSpool, DENIAL_SPOOL_GRACE_MS, DENIAL_SPOOL_MAX_AGE_MS } from '../adapters/spool'
 import { createDenialIngest } from '../adapters/ingest'
 import { POLICY_HOOK_VERSION } from '../hook/policy-hook-bundle.generated'
@@ -80,6 +80,47 @@ describe('local settings file in the mission cwd', () => {
     expect(fs.readFileSync(outside, 'utf8')).toBe('{"a":1}')
     expect(fs.lstatSync(settingsFile(path.join(tmp, 'cwd'))).isSymbolicLink()).toBe(false)
     expect(read(path.join(tmp, 'cwd'))).toEqual({ a: 1, b: 2 })
+  })
+})
+
+describe('the hook a checkout already carries, after an update', () => {
+  const checkout = () => path.join(tmp, 'checkout')
+  const write = (body: unknown) => { fs.mkdirSync(path.join(checkout(), '.claude'), { recursive: true }); fs.writeFileSync(settingsFile(checkout()), JSON.stringify(body)) }
+  const OLD = policyHookCommand({ node: '/opt/node', script: '/h/.specrails/agent-policy/specrails-policy-hook-old.cjs', specrailsHome: '/h', platform: 'darwin' })
+  const OWN = { matcher: 'Bash', hooks: [{ type: 'command', command: '/x/rewrite.sh' }] }
+
+  it('points it at the current script, keeping everything else', () => {
+    write({ deniedMcpServers: [{ serverName: 'x' }], hooks: { PreToolUse: [mergePolicyHook({}, OLD).hooks && (mergePolicyHook({}, OLD).hooks as { PreToolUse: unknown[] }).PreToolUse[0], OWN] } })
+    expect(refreshPolicyHookIn(checkout(), tmp)).toBe(true)
+    const text = JSON.stringify(read(checkout()))
+    expect(text).toContain(`specrails-policy-hook-${POLICY_HOOK_VERSION}.cjs`)
+    expect(text).not.toContain('specrails-policy-hook-old.cjs')
+    expect(read(checkout()).deniedMcpServers).toEqual([{ serverName: 'x' }])
+    expect(text).toContain('/x/rewrite.sh')
+    // Already current: nothing is written again.
+    const before = fs.statSync(settingsFile(checkout())).mtimeMs
+    expect(refreshPolicyHookIn(checkout(), tmp)).toBe(true)
+    expect(fs.statSync(settingsFile(checkout())).mtimeMs).toBe(before)
+  })
+
+  it('leaves a checkout alone when the hook is not ours to keep there', () => {
+    // Its own settings, without our hook: the overlay did not install it, and neither does this.
+    write({ hooks: { PreToolUse: [OWN] } })
+    const own = fs.readFileSync(settingsFile(checkout()), 'utf8')
+    expect(refreshPolicyHookIn(checkout(), tmp)).toBe(false)
+    expect(fs.readFileSync(settingsFile(checkout()), 'utf8')).toBe(own)
+    // No settings, unreadable settings, or a link: nothing written.
+    expect(refreshPolicyHookIn(path.join(tmp, 'none'), tmp)).toBe(false)
+    expect(fs.existsSync(path.join(tmp, 'none'))).toBe(false)
+    fs.writeFileSync(settingsFile(checkout()), 'not json')
+    expect(refreshPolicyHookIn(checkout(), tmp)).toBe(false)
+    expect(fs.readFileSync(settingsFile(checkout()), 'utf8')).toBe('not json')
+    const outside = path.join(tmp, 'outside.json')
+    fs.writeFileSync(outside, JSON.stringify(mergePolicyHook({}, OLD)))
+    fs.rmSync(settingsFile(checkout()))
+    fs.symlinkSync(outside, settingsFile(checkout()))
+    expect(refreshPolicyHookIn(checkout(), tmp)).toBe(false)
+    expect(fs.readFileSync(outside, 'utf8')).toContain('specrails-policy-hook-old.cjs')
   })
 })
 

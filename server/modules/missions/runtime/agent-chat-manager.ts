@@ -37,7 +37,7 @@ import { resolveProjectExecution } from '../../../workspace-resolution'
 import { resolveExternalEntries } from '../../../external-mcp'
 import type { MissionConnectors } from './mission-connectors-discovery'
 import { writeClaudeConnectorDenyFile, writeGeminiExcluded } from './mission-connectors-discovery'
-import { installPolicyHookIn, parsePolicyDenial } from '../../agent-policy'
+import { installPolicyHookIn, parsePolicyDenial, refreshPolicyHookIn } from '../../agent-policy'
 import { codexDisableOverrides } from './mission-connectors'
 import { mintAgentCapability, revokeAgentCapability } from '../../../mcp/agent-capability'
 import { attachmentManager, USER_ATTACHMENT_SYSTEM_NOTE } from '../../../attachment-manager'
@@ -1630,8 +1630,12 @@ export class AgentChatManager {
         const reservedMcp = ['specrails', ...external.map((server) => server.name), ...plugins.map((server) => server.name)]
         // In-turn policy hook (agent-policy): Claude reads it from the app-owned
         // cwd's local settings at process start, next to the connector deny-list.
-        // Intent turns run in their worktree, which the worktree overlay covers.
-        if (adapter.id === 'claude' && !flowTurn) installPolicyHookIn(cwd)
+        // Intent turns run in their worktree, which the worktree overlay covers when it is laid out;
+        // the hook it put there is brought up to the current script, so an update reaches older checkouts.
+        if (adapter.id === 'claude') {
+          if (flowTurn) refreshPolicyHookIn(cwd)
+          else installPolicyHookIn(cwd)
+        }
         // The person's own setup (hooks beside the policy hook, plugins, skills,
         // sub-agents, commands, CLAUDE.md), for providers that do not read it natively.
         if (!flowTurn) this._userEnvironment?.(adapter.id, cwd)

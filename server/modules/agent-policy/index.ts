@@ -21,6 +21,7 @@ export {
   ensurePolicyHookScript,
   installPolicyHookIn,
   markInteractiveRunDirectory,
+  refreshPolicyHookIn,
   policyHookDir,
   updateClaudeLocalSettings,
 } from './adapters/install'
