@@ -1,3 +1,5 @@
+import os from 'node:os'
+
 /**
  * What kind of network path each ICE candidate of an SDP offers, without its address: enough to
  * tell why a phone and this Mac could not reach each other (another network, no Tailscale, a
@@ -45,4 +47,28 @@ export function describeCandidates(sdp: string): string {
   for (const kind of kinds) counts.set(kind, (counts.get(kind) ?? 0) + 1)
   const parts = [...counts.entries()].map(([kind, count]) => `${kind} ${count}`)
   return `${kinds.length} ICE candidates${parts.length ? ` (${parts.join(', ')})` : ''}`
+}
+
+/** Interfaces the WebRTC library leaves out as costly: VPN tunnels, Tailscale's own on macOS (`utun`). */
+const TUNNEL_INTERFACES = ['utun', 'tun', 'ipsec', 'tap']
+
+/**
+ * The addresses of this Mac's tunnels (Tailscale and other VPNs), to offer as host candidates the
+ * library would leave out. A phone off the home network reaches this Mac only through one: its
+ * browser hides its own addresses behind mDNS names, so the Mac's tunnel address is the one path
+ * left (the phone's checks to it come back as a peer-reflexive candidate). Link-local and loopback
+ * addresses lead nowhere and are left out.
+ */
+export function tunnelHostAddresses(interfaces: NodeJS.Dict<os.NetworkInterfaceInfo[]> = os.networkInterfaces()): string[] {
+  const addresses: string[] = []
+  for (const [name, infos] of Object.entries(interfaces)) {
+    if (!TUNNEL_INTERFACES.some(prefix => name.startsWith(prefix))) continue
+    for (const info of infos ?? []) {
+      if (info.internal) continue
+      const kind = candidateKind(`a=candidate:1 1 udp 1 ${info.address} 9 typ host`)
+      if (kind === 'link-local' || kind === 'loopback') continue
+      addresses.push(info.address)
+    }
+  }
+  return [...new Set(addresses)]
 }

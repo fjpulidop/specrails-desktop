@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { candidateKind, describeCandidates } from './ice-candidates'
+import { candidateKind, describeCandidates, tunnelHostAddresses } from './ice-candidates'
 
 const line = (address: string, type = 'host') => `a=candidate:1 1 udp 2130706431 ${address} 50000 typ ${type}`
 
@@ -25,5 +25,22 @@ describe('the kind of path an ICE candidate offers', () => {
     expect(said).toBe('3 ICE candidates (lan 1, tailscale 1, link-local 1)')
     expect(said).not.toMatch(/\d+\.\d+\.\d+\.\d+/)
     expect(describeCandidates('')).toBe('0 ICE candidates')
+  })
+})
+
+describe('the tunnel addresses this Mac offers besides what the library gathers', () => {
+  const info = (address: string, family: 'IPv4' | 'IPv6' = address.includes(':') ? 'IPv6' : 'IPv4', internal = false) =>
+    ({ address, family, internal, netmask: '', mac: '00:00:00:00:00:00', cidr: null }) as never
+
+  it('offers the Tailscale tunnel (IPv4 and its IPv6), never link-local tunnels, loopback or the regular network', () => {
+    expect(tunnelHostAddresses({
+      lo0: [info('127.0.0.1', 'IPv4', true)],
+      en0: [info('192.168.68.71')],
+      utun0: [info('fe80::1')],
+      utun3: [info('fe80::2')],
+      utun10: [info('fe80::3'), info('100.104.66.86'), info('fd7a:115c:a1e0::1')],
+      tun1: [info('10.8.0.2')],
+    })).toEqual(['100.104.66.86', 'fd7a:115c:a1e0::1', '10.8.0.2'])
+    expect(tunnelHostAddresses({ en0: [info('192.168.68.71')] })).toEqual([])
   })
 })

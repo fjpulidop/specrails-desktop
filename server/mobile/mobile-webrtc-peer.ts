@@ -2,7 +2,7 @@ import { RTCPeerConnection, type RTCDataChannel } from 'werift'
 import { safeEqual } from '../auth'
 import { DataChannelPeer, PROBE_EVERY_MS, VERIFY_ON_RECONNECT_MS, settleReplacedChannels, type ChannelLivenessOptions, type DataChannelLike, type DataChannelPeerDeps, type WelcomeResult } from './mobile-datachannel'
 import { logRejection } from '../util/log-rejection'
-import { describeCandidates } from './ice-candidates'
+import { describeCandidates, tunnelHostAddresses } from './ice-candidates'
 
 /** How long a connection may try to connect before the log says it found no path. */
 const STUCK_CONNECTING_MS = 20_000
@@ -151,7 +151,8 @@ export class MobileWebrtcGateway {
     const isCode = key === CODE_KEY
     const isReconnect = key !== QR_KEY && !isCode
     let offerSdp = ''
-    const pc = new RTCPeerConnection({ iceServers: [] })
+    // The Mac's tunnel addresses too (Tailscale): the library leaves them out, and off the home network they are the phone's only way in.
+    const pc = new RTCPeerConnection({ iceServers: [], iceAdditionalHostAddresses: tunnelHostAddresses() })
     this._open.set(pc, Date.now())
     this._startSweep()
     const dc = pc.createDataChannel('mobile')
