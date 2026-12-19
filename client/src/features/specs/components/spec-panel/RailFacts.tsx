@@ -3,19 +3,21 @@
 // spent. The rails list and a chain's rows say it the same way, each once per Spec.
 
 import { useTranslation } from 'react-i18next'
+import { cn } from '../../../../lib/utils'
 import { formatElapsed } from '../../../../lib/format-duration'
 import { localizedRelativeTime } from '../../../../lib/relative-time'
 import { CostValue } from '../../../analytics/components/CostValue'
 import type { RailRow } from '../../lib/spec-record'
 import { limitWords, logLine, stopWords } from './spec-words'
 
-export function RailFacts({ rail }: { rail: RailRow }) {
+/** `lineBelow`: the supervisor's line takes a row of its own, under the numbers, where the row already holds a pill and would cut it short. */
+export function RailFacts({ rail, lineBelow = false }: { rail: RailRow; lineBelow?: boolean }) {
   const { t } = useTranslation('specPanel')
   const stop = rail.stop ? stopWords(t, rail.stop) : null
   const limit = limitWords(t, rail.limit)
   return (
     <>
-      <span className="min-w-0 flex-1 truncate" data-testid="spec-rail-line">
+      <span className={cn('min-w-0 flex-1 truncate', lineBelow && 'order-last basis-full')} data-testid="spec-rail-line">
         {stop ? `${stop.headline}. ${stop.detail}` : rail.last ? `${logLine(t, rail.last)} · ${localizedRelativeTime(rail.last.at)}` : t('rails.notStarted')}
       </span>
       <span className="num shrink-0">{t('criteria.progress', { proven: rail.criteria.proven, total: rail.criteria.total })}</span>

@@ -125,7 +125,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
                     {/* How its rail stands says more than its state: "Delivered" while its checks are still watched would read as done. */}
                     <RunStatePill state={specRunState(member.state, member.standing)} label={member.standing ? standingLabel(t, member.standing) : stateLabel(t, member.state)} quiet />
                     {/* On a rail: what it has done, as the rails list said it, so each Spec is said once. */}
-                    {rail && member.waitsFor === undefined ? <RailFacts rail={rail} /> : <>
+                    {rail && member.waitsFor === undefined ? <RailFacts rail={rail} lineBelow /> : <>
                       {member.criteria.total > 0 && member.state !== 'intent' && member.state !== 'saved' && member.state !== 'discarded' && <span className="num shrink-0">{t('criteria.progress', { proven: member.criteria.proven, total: member.criteria.total })}</span>}
                       {(stop || member.waitsFor !== undefined) && <span className="min-w-0 flex-1 truncate" data-testid="chain-member-line">{stop ? `${stop.headline}. ${stop.detail}` : t('chain.waitsFor', { id: member.waitsFor })}</span>}
                     </>}
