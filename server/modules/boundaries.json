@@ -3059,6 +3059,7 @@
       "runtime/harness-failure.ts",
       "runtime/harness-hosts.ts",
       "runtime/intent-service.ts",
+      "runtime/plan-service.ts",
       "runtime/pure-model.ts",
       "runtime/rail-ports.ts",
       "runtime/rail-supervisor.ts",
@@ -3170,6 +3171,15 @@
         "./harness-failure",
         "./pure-model",
         "crypto"
+      ],
+      "runtime/plan-service.ts": [
+        "../../specs/domain/spec-chain",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-record-store",
+        "../../specs/runtime/spec-records",
+        "./build-service",
+        "./chain-service",
+        "./intent-service"
       ],
       "runtime/pure-model.ts": [
         "../../../providers",

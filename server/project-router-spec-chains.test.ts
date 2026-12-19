@@ -75,6 +75,28 @@ describe('chains of Specs', () => {
     expect(frames('spec_chain_updated')).toHaveLength(2)
   })
 
+  it('are born as the plan of a conversation: each step an Intent of its own, presented in order', async () => {
+    const step = (body: Record<string, unknown>) => request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-1', by: 'agent', problem: 'P', outcome: 'O', criteria: [{ text: 'It is there.' }], ...body })
+    const first = await step({ title: 'Export', step: 1 })
+    expect([first.status, first.body.plan]).toEqual([201, undefined])
+    const second = await step({ title: 'Import', step: 2, plan: 'Customers in and out' })
+    expect(second.status).toBe(201)
+    expect(second.body.plan).toMatchObject({ id: 'K1', name: 'Customers in and out', standing: 'plan', conversationId: 'conv-1', members: [{ id: first.body.record.id, title: 'Export' }, { id: second.body.record.id, title: 'Import' }] })
+    expect(frames('spec_chain_updated').at(-1)).toMatchObject({ chainId: 'K1', chain: { name: 'Customers in and out' } })
+    expect(frames('ticket_created')).toHaveLength(2)
+    // Correcting a step changes its Intent and leaves the plan as it is: nothing new to announce about it.
+    const corrected = await step({ title: 'Import customers', step: 2 })
+    expect([corrected.status, corrected.body.record.id, corrected.body.plan.members[1].title]).toEqual([200, second.body.record.id, 'Import customers'])
+    expect(frames('spec_chain_updated')).toHaveLength(1)
+    expect((await request(app).get(`${api}/conversations/conv-1/plan`)).body.chain.members).toHaveLength(2)
+    // The conversation's own Spec is still step 1; a step out of order, or without a conversation, is refused.
+    expect((await request(app).get(`${api}/conversations/conv-1/spec`)).body.id).toBe(first.body.record.id)
+    const skipped = await step({ title: 'Fifth', step: 5 })
+    expect([skipped.status, skipped.body.error]).toEqual([409, 'missing-field'])
+    const homeless = await request(app).post(`${api}/spec-intents`).send({ by: 'agent', title: 'x', step: 2 })
+    expect([homeless.status, homeless.body.error]).toEqual([409, 'missing-field'])
+  })
+
   it('refuse with the reason: no such chain, no such Spec, a Spec already in a chain, an Intent at launch', async () => {
     const first = await spec('First'), draft = await spec('Draft', false)
     await request(app).post(`${api}/spec-chains`).send({ name: 'A', specs: [first, draft] })

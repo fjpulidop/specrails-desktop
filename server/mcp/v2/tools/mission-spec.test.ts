@@ -28,6 +28,25 @@ describe('specrails_mission(intent)', () => {
     expect(textOf(result)).not.toContain('Old.')
   })
 
+  it('presents a step of a plan, and is told the whole plan back', async () => {
+    const plan = { id: 'K1', name: 'Customers in and out', members: [{ id: 11, title: 'Export', state: 'saved' }, { id: 12, title: 'Import', state: 'intent' }] }
+    apiCall.mockResolvedValue({ record, created: true, missing: [], marks: [], plan })
+    const result = await answer({ title: 'Import', step: 2, plan: 'Customers in and out' })
+    expect(apiCall.mock.calls[0]!.slice(1, 4)).toEqual(['POST', '/projects/p1/spec-intents', { title: 'Import', step: 2, plan: 'Customers in and out', conversationId: 'conv-1', by: 'agent' }])
+    expect(result.data.plan).toEqual({ name: 'Customers in and out', steps: [{ step: 1, spec: 11, title: 'Export', state: 'saved' }, { step: 2, spec: 12, title: 'Import', state: 'intent' }] })
+    expect(textOf(result)).toContain('It is step 2 of 2 of the plan \\"Customers in and out\\"')
+    expect(textOf(result)).toContain('launching the plan is the person')
+    // The reader's answer does not know the plan: it is carried over from the presentation.
+    apiCall.mockReset()
+    apiCall.mockResolvedValueOnce({ record, created: false, missing: [], marks: [], plan })
+    apiCall.mockResolvedValueOnce({ record, missing: [], read: true, marks: [] })
+    expect((await answer({ step: 2, check: true })).data.plan).toMatchObject({ name: 'Customers in and out' })
+    // An Intent that is no step of anything says nothing about plans.
+    apiCall.mockReset()
+    apiCall.mockResolvedValue({ record, created: true, missing: [], marks: [] })
+    expect(textOf(await answer({ title: 'Export' }))).not.toContain('plan')
+  })
+
   it('has it read by a fresh reader when asked, and passes the marks on', async () => {
     apiCall.mockResolvedValueOnce({ record, created: false, missing: [], marks: [] })
     apiCall.mockResolvedValueOnce({ record, missing: [], read: true, marks: [{ id: 'M1', about: 'criterion', criterionId: 'C1', text: 'Cannot be observed.', suggestion: 'The button is in the toolbar.' }] })

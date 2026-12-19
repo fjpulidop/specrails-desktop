@@ -18,6 +18,11 @@ import { PROVIDER_DEFAULT_MODEL } from './modules/specs/runtime/spec-models'
 import { requireParsedTicketIdParam } from './project-router-tickets-shared'
 import type { LocalTicket, SpecRecordUpdatedMessage, TicketCreatedMessage, TicketUpdatedMessage } from './types'
 import type { ProjectRoutesDeps } from './project-router-helpers'
+import { SpecChainError, type SpecChain } from './modules/specs/domain/spec-chain'
+import { chainView } from './modules/harness/runtime/chain-service'
+import { presentPlanStep } from './modules/harness/runtime/plan-service'
+import { buildEnvOf } from './project-router-tickets-build'
+import type { SpecChainUpdatedMessage } from './types'
 
 export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
   const { router, ctx, ticketPath, registry } = deps
@@ -25,7 +30,7 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
   const fail = (res: Response, error: unknown, what: string): void => {
     if (error instanceof SpecNotFoundError) { res.status(404).json({ error: 'spec_not_found' }); return }
     if (error instanceof HarnessFailure) { res.status(502).json({ error: 'specrails_failure', detail: error.message }); return }
-    if (error instanceof SpecRecordError) { res.status(error.code.startsWith('unknown') ? 404 : 409).json({ error: error.code, detail: error.message, ...(error.details ? { details: error.details } : {}) }); return }
+    if (error instanceof SpecRecordError || error instanceof SpecChainError) { res.status(error.code.startsWith('unknown') ? 404 : 409).json({ error: error.code, detail: error.message, ...(error.details ? { details: error.details } : {}) }); return }
     console.error(`[project-router] spec record ${what} error:`, error)
     res.status(500).json({ error: `Failed to ${what} the spec record` })
   }
@@ -109,14 +114,20 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
     const { by, ...item } = (req.body ?? {}) as Record<string, unknown>
     change(req, res, 'edit', (record, at) => changeIntentItem(record, item, actor(by), at))
   })
-  // POST /:projectId/spec-intents { conversationId?, by?, spec?, ...the Intent }: present the Intent a conversation is defining.
-  // The first call opens its card on the board; later ones correct the same Intent.
+  // POST /:projectId/spec-intents { conversationId?, by?, spec?, step?, plan?, ...the Intent }: present the Intent a conversation is defining.
+  // The first call opens its card on the board; later ones correct the same Intent. `step` (from 1) makes it one step of the
+  // conversation's plan: several Intents built in order, each a card of its own; `plan` names that plan.
   router.post('/:projectId/spec-intents', (req: Request, res: Response) => {
-    const { conversationId, by, spec, ...input } = (req.body ?? {}) as Parameters<typeof proposeIntent>[1] & { conversationId?: unknown; by?: unknown; spec?: unknown }
+    const { conversationId, by, spec, step, plan, ...input } = (req.body ?? {}) as Parameters<typeof proposeIntent>[1] & { conversationId?: unknown; by?: unknown; spec?: unknown; step?: unknown; plan?: unknown }
     try {
-      // `spec`: an existing card taken up as the Intent of this conversation.
-      const outcome = presentIntent(envOf(req), { ...(typeof conversationId === 'string' && conversationId ? { conversationId } : {}), ...(Number.isSafeInteger(spec) ? { id: spec as number } : {}) }, input, actor(by))
       const { broadcast, ticketWatcher, project } = ctx(req)
+      const planned = step !== undefined || plan !== undefined
+      if (planned && !(typeof conversationId === 'string' && conversationId)) { res.status(409).json({ error: 'missing-field', detail: 'A plan belongs to a conversation: step and plan need conversationId.' }); return }
+      const buildEnv = buildEnvOf(project, ticketPath(req), registry.desktopDb)
+      // `spec`: an existing card taken up as the Intent of this conversation.
+      const outcome: IntentStanding & { created: boolean; chain?: SpecChain; chainChanged?: boolean } = planned
+        ? presentPlanStep(buildEnv, conversationId as string, step ?? 1, input, actor(by), plan)
+        : presentIntent(envOf(req), { ...(typeof conversationId === 'string' && conversationId ? { conversationId } : {}), ...(Number.isSafeInteger(spec) ? { id: spec as number } : {}) }, input, actor(by))
       const change = outcome.change!
       if (outcome.created) {
         ticketWatcher.notifyDesktopWrite(change.revision)
@@ -124,7 +135,9 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
         broadcast(created)
       }
       announce(req, change.record, change.ticket, change.revision, !outcome.created && change.cardChanged)
-      res.status(outcome.created ? 201 : 200).json({ ...standing(req, outcome), created: outcome.created })
+      const planView = outcome.chain ? chainView(buildEnv, outcome.chain) : undefined
+      if (planView && outcome.chainChanged) broadcast({ type: 'spec_chain_updated', projectId: project.id, chainId: planView.id, chain: planView, timestamp: new Date().toISOString() } satisfies SpecChainUpdatedMessage)
+      res.status(outcome.created ? 201 : 200).json({ ...standing(req, outcome), created: outcome.created, ...(planView ? { plan: planView } : {}) })
     } catch (error) { fail(res, error, 'present') }
   })
   // POST /:projectId/tickets/:id/record/check: put what changed in front of the fresh reader.

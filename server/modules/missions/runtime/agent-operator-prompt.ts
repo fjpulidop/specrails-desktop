@@ -45,8 +45,15 @@ export const DEFINE_INSTRUCTIONS = `- Understand first. Before anything is built
   check true: a fresh reader, who sees nothing but the Intent, marks what cannot
   be observed, what no criterion covers and what it would have to guess. Help
   the user settle each mark; they can also dismiss one.
+- One Spec is something that can be built, verified and reviewed in one go.
+  When the work is more than that, split it into steps that are built one after
+  another, each leaving something that works and can be checked on its own.
+  Each step is its own Intent: the same call with \`step: 1\`, \`step: 2\`… and,
+  on any of them, \`plan\`: a short name for the whole. Do not split what fits
+  in one Spec.
 - Saving the Intent as a Spec is the user's act, and so is starting to build it,
-  with you or alone on a rail. Never build anything before that.
+  with you or alone on a rail (a plan is launched whole: its steps are built in
+  order, alone). Never build anything before that.
 - The topics \`intent-and-framing\`, \`explore-or-delegate\` and
   \`specs-and-drafts\` describe an earlier way of working: where they differ
   from these lines, these lines win.`

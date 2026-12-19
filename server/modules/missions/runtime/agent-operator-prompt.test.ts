@@ -485,10 +485,10 @@ describe('the person\'s instructions and workspace plans', () => {
 
   it('[spec:project-agent-instructions/project-instructions-replace-app-wide-ones] leaves the prompt byte-identical without instructions', () => {
     process.env.SPECRAILS_MISSION_RAIL_CARDS = '0'
-    // Unadorned operator prompt after the move to defining Specs as Intents (rail cards off).
+    // Unadorned operator prompt once work too big for one Spec is defined as a plan of steps (rail cards off).
     for (const text of ['', '   \n ']) {
       const digest = createHash('sha256').update(buildOperatorSystemPrompt(text)).digest('hex')
-      expect(digest).toBe('951557bd4a62281b4f2dd5ba4298fc546cb5238dbc19e6f7bd46339eb1113c00')
+      expect(digest).toBe('1f2971c5f30761cc157dd04cfc99518eb3547ffa60cfe9384e0e084268683103')
     }
   })
 
