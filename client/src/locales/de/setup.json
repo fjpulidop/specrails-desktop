@@ -31,6 +31,28 @@
       "newDescription": "Beschreibe eine Idee und erhalte ein aufgesetztes Repo mit einem Meilenstein-1-Backlog.",
       "missionTitle": "In einer Mission besprechen",
       "missionDescription": "Sagen Sie dem Agenten, was Sie erreichen wollen: Er findet die passenden Repositorys (oder legt ein neues an) und richtet das Projekt für Sie ein."
+    },
+    "newProject": {
+      "chooserDescription": "Beginne mit einem leeren Repository und sag dem Agenten, was du bauen willst.",
+      "title": "Neues Projekt",
+      "description": "Specrails legt ein leeres Git-Repository an, fügt es als Projekt hinzu und öffnet darin eine Mission. Von dort aus legst du mit dem Agenten fest, was gebaut wird.",
+      "nameLabel": "Name",
+      "namePlaceholder": "Meine App",
+      "locationLabel": "Wo es angelegt wird",
+      "locationPlaceholder": "/Users/du/projekte",
+      "locationHint": "Es wird unter {{path}} angelegt",
+      "ideaLabel": "Was willst du bauen?",
+      "ideaPlaceholder": "Optional. Der Agent beginnt damit.",
+      "create": "Projekt anlegen",
+      "back": "Zurück",
+      "errors": {
+        "nameRequired": "Gib dem Projekt einen Namen.",
+        "locationRequired": "Wähle den Ordner, in dem es angelegt wird: einen absoluten Pfad.",
+        "createFailed": "Das Projekt konnte nicht angelegt werden"
+      },
+      "toasts": {
+        "created": "{{name}} wurde angelegt"
+      }
     }
   },
   "prerequisites": {

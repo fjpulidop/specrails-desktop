@@ -31,6 +31,28 @@
       "newDescription": "Describe una idea y recibe un repo inicializado con un backlog del Hito 1.",
       "missionTitle": "Hablarlo en una misión",
       "missionDescription": "Cuéntale al agente qué quieres conseguir: busca los repositorios que encajan (o crea uno nuevo) y te prepara el proyecto."
+    },
+    "newProject": {
+      "chooserDescription": "Empieza con un repositorio vacío y cuéntale al agente qué quieres construir.",
+      "title": "Proyecto nuevo",
+      "description": "Specrails crea un repositorio Git vacío, lo añade como proyecto y abre una misión en él. A partir de ahí defines con el agente qué construir.",
+      "nameLabel": "Nombre",
+      "namePlaceholder": "Mi app",
+      "locationLabel": "Dónde crearlo",
+      "locationPlaceholder": "/Users/tú/proyectos",
+      "locationHint": "Se creará en {{path}}",
+      "ideaLabel": "¿Qué quieres construir?",
+      "ideaPlaceholder": "Opcional. El agente parte de esto.",
+      "create": "Crear proyecto",
+      "back": "Atrás",
+      "errors": {
+        "nameRequired": "Ponle un nombre al proyecto.",
+        "locationRequired": "Elige la carpeta donde crearlo: una ruta absoluta.",
+        "createFailed": "No se ha podido crear el proyecto"
+      },
+      "toasts": {
+        "created": "{{name}} se ha creado"
+      }
     }
   },
   "prerequisites": {

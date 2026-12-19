@@ -31,6 +31,28 @@
       "newDescription": "描述一个想法，获得已初始化的仓库和里程碑 1 待办清单。",
       "missionTitle": "在任务中聊聊",
       "missionDescription": "告诉代理你想实现什么：它会找到合适的仓库（或新建一个），并为你准备好项目。"
+    },
+    "newProject": {
+      "chooserDescription": "从一个空仓库开始，告诉代理你想构建什么。",
+      "title": "新项目",
+      "description": "Specrails 会创建一个空的 Git 仓库，将其添加为项目，并在其中打开一个任务。之后你与代理一起确定要构建什么。",
+      "nameLabel": "名称",
+      "namePlaceholder": "我的应用",
+      "locationLabel": "创建位置",
+      "locationPlaceholder": "/Users/you/projects",
+      "locationHint": "将创建于 {{path}}",
+      "ideaLabel": "你想构建什么？",
+      "ideaPlaceholder": "可选。代理会从这里开始。",
+      "create": "创建项目",
+      "back": "返回",
+      "errors": {
+        "nameRequired": "请为项目命名。",
+        "locationRequired": "请选择创建它的文件夹：需为绝对路径。",
+        "createFailed": "无法创建项目"
+      },
+      "toasts": {
+        "created": "已创建 {{name}}"
+      }
     }
   },
   "prerequisites": {

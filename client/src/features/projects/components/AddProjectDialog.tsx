@@ -23,6 +23,7 @@ import { FolderGit2, MessagesSquare, Sparkles } from 'lucide-react'
 import { usePrerequisites } from '../hooks/usePrerequisites'
 import { PrerequisitesPanel } from './PrerequisitesPanel'
 import { InstallInstructionsModal } from './InstallInstructionsModal'
+import { NewProjectForm } from './NewProjectForm'
 
 import { notifyError } from '../../../lib/notify-error'
 interface AddProjectDialogProps {
@@ -34,15 +35,20 @@ interface AddProjectDialogProps {
   /** Opens a mission with no project whose agent asks for the goal and sets
    *  the project up from the conversation (workspace plan). */
   onTalkInMission?: () => void
+  /** A new, empty project was created from the dialog: the mission in it opens from here.
+   *  When wired, "New project" is this short form and not the Project Builder. */
+  onProjectCreated?: (projectId: string, idea: string) => void | Promise<void>
 }
 
-export function AddProjectDialog({ open, onClose, onOpenBuilder, onTalkInMission }: AddProjectDialogProps) {
+export function AddProjectDialog({ open, onClose, onOpenBuilder, onTalkInMission, onProjectCreated }: AddProjectDialogProps) {
   // Existing|New chooser pre-screen (add-project-builder). Only when the
   // Project Builder is enabled AND the parent wired the Builder open callback;
   // otherwise the dialog is byte-identical to the pre-Builder behaviour.
   const builderEnabled = FEATURE_PROJECT_BUILDER && !!onOpenBuilder
-  const chooserEnabled = builderEnabled || !!onTalkInMission
-  const [step, setStep] = useState<'choose' | 'existing'>(chooserEnabled ? 'choose' : 'existing')
+  // "New project" is offered when there is a way to make one: the short form, or the Builder.
+  const newEnabled = !!onProjectCreated || builderEnabled
+  const chooserEnabled = newEnabled || !!onTalkInMission
+  const [step, setStep] = useState<'choose' | 'existing' | 'new'>(chooserEnabled ? 'choose' : 'existing')
   const [projectPath, setProjectPath] = useState('')
   const [projectName, setProjectName] = useState('')
   const [additionalPaths, setAdditionalPaths] = useState<string[]>([])
@@ -156,23 +162,37 @@ export function AddProjectDialog({ open, onClose, onOpenBuilder, onTalkInMission
               type="button"
               data-testid="chooser-existing"
               onClick={() => setStep('existing')}
-              className={`${builderEnabled ? '' : 'col-span-2 '}group flex flex-col items-start gap-2 rounded-lg border border-border p-4 text-left transition-colors hover:border-foreground/20 hover:bg-foreground/[0.03] focus:outline-none focus-visible:ring-1 focus-visible:ring-ring`}
+              className={`${newEnabled ? '' : 'col-span-2 '}group flex flex-col items-start gap-2 rounded-lg border border-border p-4 text-left transition-colors hover:border-foreground/20 hover:bg-foreground/[0.03] focus:outline-none focus-visible:ring-1 focus-visible:ring-ring`}
             >
               <FolderGit2 className="h-5 w-5 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden />
               <span className="text-sm font-medium">{t('addProject.chooser.existingTitle')}</span>
               <span className="text-xs text-muted-foreground">{t('addProject.chooser.existingDescription')}</span>
             </button>
-            {builderEnabled && <button
+            {newEnabled && <button
               type="button"
               data-testid="chooser-new"
-              onClick={() => { resetAndClose(); onOpenBuilder?.() }}
+              onClick={() => { if (onProjectCreated) setStep('new'); else { resetAndClose(); onOpenBuilder?.() } }}
               className="group flex flex-col items-start gap-2 rounded-lg border border-border p-4 text-left transition-colors hover:border-foreground/20 hover:bg-foreground/[0.03] focus:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               <Sparkles className="h-5 w-5 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden />
               <span className="text-sm font-medium">{t('addProject.chooser.newTitle')}</span>
-              <span className="text-xs text-muted-foreground">{t('addProject.chooser.newDescription')}</span>
+              <span className="text-xs text-muted-foreground">{t(onProjectCreated ? 'addProject.newProject.chooserDescription' : 'addProject.chooser.newDescription')}</span>
             </button>}
           </DialogBody>
+        </DialogContent>
+      </Dialog>
+    )
+  }
+
+  if (step === 'new' && onProjectCreated) {
+    return (
+      <Dialog open={open} onOpenChange={handleOpenChange}>
+        <DialogContent size="form" data-testid="new-project-dialog">
+          <DialogHeader icon={<Sparkles />}>
+            <DialogTitle>{t('addProject.newProject.title')}</DialogTitle>
+            <DialogDescription>{t('addProject.newProject.description')}</DialogDescription>
+          </DialogHeader>
+          <NewProjectForm onBack={() => setStep('choose')} onCreated={async (projectId, idea) => { resetAndClose(); await onProjectCreated(projectId, idea) }} />
         </DialogContent>
       </Dialog>
     )

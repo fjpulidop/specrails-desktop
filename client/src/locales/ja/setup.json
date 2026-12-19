@@ -31,6 +31,28 @@
       "newDescription": "アイデアを伝えると、マイルストーン1のバックログ付きでリポジトリが用意されます。",
       "missionTitle": "ミッションで相談する",
       "missionDescription": "達成したいことをエージェントに伝えてください。合うリポジトリを探して (または新しく作成して) プロジェクトを用意します。"
+    },
+    "newProject": {
+      "chooserDescription": "空のリポジトリから始めて、作りたいものをエージェントに伝えます。",
+      "title": "新しいプロジェクト",
+      "description": "Specrails が空の Git リポジトリを作成してプロジェクトとして追加し、その中でミッションを開きます。そこからエージェントと一緒に作るものを決めます。",
+      "nameLabel": "名前",
+      "namePlaceholder": "マイアプリ",
+      "locationLabel": "作成する場所",
+      "locationPlaceholder": "/Users/you/projects",
+      "locationHint": "{{path}} に作成されます",
+      "ideaLabel": "何を作りたいですか？",
+      "ideaPlaceholder": "任意。エージェントはここから始めます。",
+      "create": "プロジェクトを作成",
+      "back": "戻る",
+      "errors": {
+        "nameRequired": "プロジェクトに名前を付けてください。",
+        "locationRequired": "作成先のフォルダーを絶対パスで選んでください。",
+        "createFailed": "プロジェクトを作成できませんでした"
+      },
+      "toasts": {
+        "created": "{{name}} を作成しました"
+      }
     }
   },
   "prerequisites": {

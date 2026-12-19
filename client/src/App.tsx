@@ -1,5 +1,5 @@
 import { isPluginWindowRoute, openPluginWindow } from './features/plugins/lib/plugin-windows'
-import { startWorkspaceMission } from './features/missions/lib/workspace-mission'
+import { startProjectMission, startWorkspaceMission } from './features/missions/lib/workspace-mission'
 import { notifyError } from './lib/notify-error'
 import { isLoopWindowRoute, openLoopWindow } from './features/loops/lib/loop-windows'
 import { MotionConfig } from 'motion/react'
@@ -804,7 +804,9 @@ function DesktopApp() {
         }}
       />
       <SampleGuide onAddProject={() => setAddDialogOpen(true)} />
-      <AddProjectDialog open={addDialogOpen} onClose={() => setAddDialogOpen(false)} onOpenBuilder={() => agentChat.builderMode.enter()} onTalkInMission={() => { void startWorkspaceMission().catch((err) => notifyError(t('agent:workspaceMission.startFailed'), { detail: (err as Error).message, retry: () => void startWorkspaceMission() })) }} />
+      <AddProjectDialog open={addDialogOpen} onClose={() => setAddDialogOpen(false)} onOpenBuilder={() => agentChat.builderMode.enter()}
+        onProjectCreated={async (projectId, idea) => { try { await startProjectMission(projectId, idea) } catch (err) { notifyError(t('agent:workspaceMission.startFailed'), { detail: (err as Error).message }) } }}
+        onTalkInMission={() => { void startWorkspaceMission().catch((err) => notifyError(t('agent:workspaceMission.startFailed'), { detail: (err as Error).message, retry: () => void startWorkspaceMission() })) }} />
       {/* App settings: a native window in the desktop app, this modal in the browser. */}
       <Surface
         id="app-settings"
