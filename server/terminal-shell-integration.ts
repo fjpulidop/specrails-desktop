@@ -36,8 +36,8 @@ function shellBasename(shell: string): string {
   return path.posix.basename(normalized).toLowerCase().replace(/\.exe$/, '')
 }
 
-/** Source of bundled shims; overridable for tests/packaging. */
-function locateBundledShim(name: string): string | null {
+/** Source of bundled shims; overridable for tests/packaging. Exported for `scripts/check-package.mjs`, which checks the packed server finds them. */
+export function locateBundledShim(name: string): string | null {
   const execDir = path.dirname(process.execPath)
   const candidates = [
     path.resolve(__dirname, 'shell-integration', name),

@@ -19,6 +19,8 @@ beforeEach(() => {
   repo = path.join(root, 'repo')
   fs.mkdirSync(repo)
   git(repo, 'init', '-q', '-b', 'main')
+  // The person's repository has an author, as any repository Specrails delivers from (a CI machine has none of its own).
+  git(repo, 'config', 'user.email', 'test@example.test'); git(repo, 'config', 'user.name', 'Test'); git(repo, 'config', 'commit.gpgsign', 'false')
   fs.writeFileSync(path.join(repo, 'app.txt'), 'one\n')
   git(repo, 'add', '.')
   git(repo, 'commit', '-q', '-m', 'first')

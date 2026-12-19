@@ -150,7 +150,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: fjpulidop/specrails-core
-          ref: f37af753933435f314661615c3c62810e0413a29  # Core 6.15.0 release commit (contract 5.22)
+          ref: 5b807889b8532c0da4d544cfc0ba7c416731fcf5  # Core 7.0.0 staging commit (contract 6.0): Core's feat/agent-harness head, before its release
           path: .paired/core
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1

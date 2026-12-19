@@ -382,8 +382,10 @@ describe('a delivery another merge left in conflict', () => {
 
   it('wakes only the last Spec of a shared pull request, and nothing delivered more than a week ago', async () => {
     const first = rail('conv-a'), second = rail('conv-b')
-    deliverTo(first, 'https://example.test/pr/7', 'sha1')
-    deliverTo(second, 'https://example.test/pr/7', 'sha2')
+    // Both in the same millisecond, as a fast machine delivers them: the later Spec still counts as the last.
+    const at = new Date().toISOString()
+    changeSpec(env, first, record => markDelivered(record, { branch: 'spec/x', prUrl: 'https://example.test/pr/7', commit: 'sha1' }, at))
+    changeSpec(env, second, record => markDelivered(record, { branch: 'spec/x', prUrl: 'https://example.test/pr/7', commit: 'sha2' }, at))
     const live = rail('conv-live', 'live')
     deliverTo(live, 'https://example.test/pr/8', 'sha3')
     ciAnswer = { state: 'conflict', head: 'sha9' }

@@ -56,8 +56,9 @@ dependency leaks into its tarball to `<dir>/_pnpm/<entry>`, rewriting the
 relative imports that cross it, so every staged path stays inside the MSI limit
 (`MAX_STAGED_RELATIVE_PATH`, 120 characters).
 
-The paired CI checkout uses the immutable Core 6.15.0 release commit
-`f37af753933435f314661615c3c62810e0413a29`. Bundle smoke checks use Node 22.22.3,
+The paired CI checkout uses the immutable Core 7.0.0 staging commit
+`5b807889b8532c0da4d544cfc0ba7c416731fcf5` (Core's branch for the harness, ahead of
+the 7.0.0 release; `node scripts/bump-bundled-core.mjs 7.0.0` moves it to the release commit). Bundle smoke checks use Node 22.22.3,
 matching Core's minimum supported Node version and the Desktop release runtime.
 
 ## Updates

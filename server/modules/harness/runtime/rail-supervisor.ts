@@ -218,6 +218,12 @@ const CONFLICT_WATCH_MS = 7 * 24 * 60 * 60 * 1000
  * present it tells them first. The CI of what it then delivers is watched again. Specs that share a pull
  * request (a chain) wake only the one that delivered last. Looked at with the merges, far less often than the rails.
  */
+/** Whether `record` was delivered after `other`; within the same millisecond the later Spec (a chain's next one) is. */
+function deliveredLater(record: SpecRecord, other: SpecRecord): boolean {
+  const at = record.delivery?.deliveredAt ?? '', otherAt = other.delivery?.deliveredAt ?? ''
+  return at === otherAt ? record.id > other.id : at > otherAt
+}
+
 export async function wakeConflictedDeliveries(ports: Pick<RailPorts, 'projects' | 'ci' | 'say' | 'moved' | 'now'>): Promise<Array<{ projectId: string; id: number }>> {
   const woken: Array<{ projectId: string; id: number }> = []
   const now = ports.now().getTime()
@@ -228,7 +234,7 @@ export async function wakeConflictedDeliveries(ports: Pick<RailPorts, 'projects'
       if (!(now - Date.parse(record.delivery?.deliveredAt ?? '') < CONFLICT_WATCH_MS)) continue
       for (const url of deliveredPullRequests(record)) {
         const seen = latest.get(url)
-        if (!seen || (seen.delivery?.deliveredAt ?? '') < (record.delivery?.deliveredAt ?? '')) latest.set(url, record)
+        if (!seen || deliveredLater(record, seen)) latest.set(url, record)
       }
     }
     for (const record of new Set(latest.values())) {
