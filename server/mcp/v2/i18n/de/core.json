@@ -120,5 +120,8 @@
   "choice.spec.raise_limit": "Setzt ein größeres Zeit- oder Ausgabenlimit für diese Spec, bevor es weitergeht.",
   "choice.amendment.accept": "Das Kriterium ändert sich, wie der Agent es wollte.",
   "choice.amendment.reject": "Das Kriterium bleibt; der Agent arbeitet damit weiter.",
-  "choice.chain.dissolve": "Die Kette verschwindet; ihre Specs bleiben."
+  "choice.chain.dissolve": "Die Kette verschwindet; ihre Specs bleiben.",
+  "hold.stopped_why.budget": "Die für diese Spec festgelegte Zeit oder die Ausgaben sind aufgebraucht. Die Arbeit liegt dort, wo sie war.",
+  "hold.stopped_why.noProgress": "Derselbe Fehlschlag kam immer wieder und nichts ging voran.",
+  "hold.stopped_why.specrailsFailure": "Specrails selbst hat immer wieder versagt. Der Agent umgeht das nicht."
 }

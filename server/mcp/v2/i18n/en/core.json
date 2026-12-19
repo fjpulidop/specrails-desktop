@@ -120,5 +120,8 @@
   "choice.spec.raise_limit": "Sets a larger time or spend limit for this Spec before it goes on.",
   "choice.amendment.accept": "The criterion changes as the agent asked.",
   "choice.amendment.reject": "The criterion stays as it is; the agent goes on with it.",
-  "choice.chain.dissolve": "The chain goes away; its Specs stay."
+  "choice.chain.dissolve": "The chain goes away; its Specs stay.",
+  "hold.stopped_why.budget": "The time or the spend set for this Spec is used up. Its work is where it was.",
+  "hold.stopped_why.noProgress": "The same failure kept coming back and nothing moved.",
+  "hold.stopped_why.specrailsFailure": "Specrails itself kept failing. The agent does not work around that."
 }

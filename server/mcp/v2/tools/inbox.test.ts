@@ -295,6 +295,8 @@ describe('inbox projection against the domain', () => {
     for (const entry of items) expect(() => buildDecisionState(inboxStateInput(entry, 'shop', t), env)).not.toThrow()
     const state = (index: number, lang = 'en') => buildDecisionState(inboxStateInput(items[index]!, 'shop', translator(lang)), { ...env, translate: translator(lang) })
     expect(state(0).offers.map((offer) => offer.id)).toEqual(['build.alone', 'build.live', 'limit.raise', 'discard', 'open'])
+    // A stop the supervisor wrote reads in the person's language, not as its English reason.
+    expect(state(0, 'es').hold?.reason).toBe('Se agotó el tiempo o el gasto fijado para esta Spec. Su trabajo sigue donde estaba.')
     expect(state(2).recommended).toBe('deliver')
     expect(state(3).offers.map((offer) => offer.id)).toEqual(['deliver.with_findings', 'open'])
     expect(state(6).hold?.reason).toBe('The app-wide daily spend limit is reached: 5.50 of 5.00 USD; it resets 2026-11-22T00:00:00.000Z.')

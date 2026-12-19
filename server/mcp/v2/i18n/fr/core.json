@@ -120,5 +120,8 @@
   "choice.spec.raise_limit": "Fixe une limite de temps ou de dépense plus large pour cette Spec avant de continuer.",
   "choice.amendment.accept": "Le critère change comme l’agent l’a demandé.",
   "choice.amendment.reject": "Le critère reste tel quel ; l’agent continue avec.",
-  "choice.chain.dissolve": "La chaîne disparaît ; ses Specs restent."
+  "choice.chain.dissolve": "La chaîne disparaît ; ses Specs restent.",
+  "hold.stopped_why.budget": "Le temps ou la dépense fixés pour cette Spec sont épuisés. Son travail est là où il en était.",
+  "hold.stopped_why.noProgress": "Le même échec revenait sans cesse et rien n’avançait.",
+  "hold.stopped_why.specrailsFailure": "Specrails lui-même continuait d’échouer. L’agent ne contourne pas cela."
 }

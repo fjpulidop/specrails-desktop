@@ -219,7 +219,7 @@ describe('AnalyticsPage', () => {
     const labels = Array.from(chips.querySelectorAll('button')).map((b) => b.firstChild?.textContent)
     expect(labels).toEqual(['All', 'Implementation', 'Missions', 'Specs', 'Code', 'Support'])
     // The one-line why is exposed to assistive tech on each chip.
-    expect(screen.getByRole('button', { name: /Missions/ })).toHaveAccessibleDescription('Talking to the agent and Intent mode')
+    expect(screen.getByRole('button', { name: /Missions/ })).toHaveAccessibleDescription('Talking to the agent: defining Intents and saving Specs')
     expect(screen.queryByRole('button', { name: 'Jobs' })).not.toBeInTheDocument()
   })
 

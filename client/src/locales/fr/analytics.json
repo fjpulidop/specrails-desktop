@@ -16,7 +16,7 @@
     "flow": "Spec Intent",
     "failureAnalysis": "Analyse des échecs",
     "mission": "Missions",
-    "intent": "Tours Intent"
+    "intent": "Construire les Specs"
   },
   "periods": {
     "d7": "7j",
@@ -198,7 +198,7 @@
     },
     "missions": {
       "label": "Missions",
-      "why": "Discuter avec l’agent et le mode Intent"
+      "why": "Parler à l’agent : définir des Intents et enregistrer des Specs"
     },
     "specs": {
       "label": "Specs",

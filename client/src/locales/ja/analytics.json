@@ -16,7 +16,7 @@
     "flow": "Intent Spec",
     "failureAnalysis": "失敗分析",
     "mission": "ミッション",
-    "intent": "Intent ターン"
+    "intent": "Spec の構築"
   },
   "periods": {
     "d7": "7日",
@@ -198,7 +198,7 @@
     },
     "missions": {
       "label": "ミッション",
-      "why": "エージェントとの対話と Intent モード"
+      "why": "エージェントとの会話：Intent を定義し Spec を保存"
     },
     "specs": {
       "label": "Spec",

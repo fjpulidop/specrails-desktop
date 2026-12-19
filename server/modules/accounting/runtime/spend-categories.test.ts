@@ -17,7 +17,7 @@ describe('spend categories', () => {
     expect(isSpendCategory('missions')).toBe(true)
     expect(isSpendCategory('nope')).toBe(false)
     expect(isSpendCategory(3)).toBe(false)
-    expect(surfacesForCategories(['code', 'implementation'])).toEqual(['job', 'loop', 'file-summary'])
+    expect(surfacesForCategories(['code', 'implementation'])).toEqual(['intent', 'job', 'loop', 'file-summary'])
     expect(surfacesForCategories([])).toEqual([])
   })
 

@@ -120,5 +120,8 @@
   "choice.spec.raise_limit": "在继续之前为此 Spec 设置更大的时间或支出上限。",
   "choice.amendment.accept": "标准按智能体的请求修改。",
   "choice.amendment.reject": "标准保持不变;智能体继续使用它。",
-  "choice.chain.dissolve": "链被移除;其 Spec 保留。"
+  "choice.chain.dissolve": "链被移除;其 Spec 保留。",
+  "hold.stopped_why.budget": "为此 Spec 设定的时间或花费已用完。它的工作保持原样。",
+  "hold.stopped_why.noProgress": "同一个失败反复出现，毫无进展。",
+  "hold.stopped_why.specrailsFailure": "Specrails 自身持续出故障。代理不会绕过它。"
 }

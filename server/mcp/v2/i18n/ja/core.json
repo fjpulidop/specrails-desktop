@@ -120,5 +120,8 @@
   "choice.spec.raise_limit": "続行する前にこの Spec の時間または支出の上限を広げます。",
   "choice.amendment.accept": "エージェントの求めどおりに基準が変わります。",
   "choice.amendment.reject": "基準はそのままで、エージェントは続行します。",
-  "choice.chain.dissolve": "チェーンはなくなり、Spec は残ります。"
+  "choice.chain.dissolve": "チェーンはなくなり、Spec は残ります。",
+  "hold.stopped_why.budget": "この Spec に設定した時間または支出を使い切りました。作業はそのまま残っています。",
+  "hold.stopped_why.noProgress": "同じ失敗が繰り返され、何も進みませんでした。",
+  "hold.stopped_why.specrailsFailure": "Specrails 自体の失敗が続きました。エージェントはそれを回避しません。"
 }

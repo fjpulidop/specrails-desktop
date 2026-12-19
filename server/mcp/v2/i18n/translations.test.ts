@@ -120,7 +120,7 @@ describe('lang: es end to end', () => {
     expect(envelope.ok).toBe(true)
     expect(envelope.state.status).toBe('needs_you')
     expect(envelope.summary).toContain(CATALOGS.es.core!['status.needs_you'])
-    expect(envelope.state.hold.reason).toBe('Parada: No progress in 40 minutes.')
+    expect(envelope.state.hold.reason).toBe('El mismo fallo volvía una y otra vez y nada avanzaba.')
     expect(envelope.state.offers.map((offer: { id: string }) => offer.id)).toContain('build.alone')
     expect(envelope.state.offers.find((offer: { id: string }) => offer.id === 'build.alone').label).toBe('Construirla sola')
     expect(envelope.state.offers[0].call.args.ref).toBe('spec:shop-api/7')

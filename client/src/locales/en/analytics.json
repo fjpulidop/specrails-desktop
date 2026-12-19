@@ -16,7 +16,7 @@
     "flow": "Intent spec",
     "failureAnalysis": "Failure analysis",
     "mission": "Missions",
-    "intent": "Intent turns"
+    "intent": "Building Specs"
   },
   "periods": {
     "d7": "7d",
@@ -198,7 +198,7 @@
     },
     "missions": {
       "label": "Missions",
-      "why": "Talking to the agent and Intent mode"
+      "why": "Talking to the agent: defining Intents and saving Specs"
     },
     "specs": {
       "label": "Specs",

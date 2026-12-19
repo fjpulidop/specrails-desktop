@@ -65,7 +65,7 @@ describe('SpendBreakdownCard', () => {
     render(<SpendBreakdownCard data={baseData} loading={false} />)
     const missions = screen.getByTestId('breakdown-row-missions')
     expect(missions).toHaveTextContent('Missions')
-    expect(missions).toHaveTextContent('Talking to the agent and Intent mode')
+    expect(missions).toHaveTextContent('Talking to the agent: defining Intents and saving Specs')
     // Share right-aligned beside a bar in the category colour.
     expect(screen.getByTestId('breakdown-share-missions')).toHaveTextContent('60%')
     expect(screen.getByTestId('breakdown-bar-missions').firstElementChild).toHaveAttribute('style', expect.stringContaining('background'))

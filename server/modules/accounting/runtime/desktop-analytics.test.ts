@@ -533,7 +533,7 @@ describe('getDesktopAnalytics — app ledger rows', () => {
     expect(result.costTimeline[0].estimatedCostUsd).toBeCloseTo(0.05, 6)
   })
 
-  it('splits the window by spend category, missions included', () => {
+  it('splits the window by spend category: the mission is talking, building a Spec is implementation', () => {
     const today = new Date().toISOString().slice(0, 10)
     const db = makeProjectDb([{ costUsd: 0.10, status: 'completed', startedAt: `${today}T10:00:00.000Z` }], [{ costUsd: 0.04, surface: 'explore-spec' }])
     const ddb = initDesktopDb(':memory:')
@@ -541,10 +541,12 @@ describe('getDesktopAnalytics — app ledger rows', () => {
     turn(ddb, 'p1', `${today}T12:00:00.000Z`, 0.02, { surface: 'flow' })
     const result = getDesktopAnalytics(makeRegistry([{ id: 'p1', name: 'Proj', db }], ddb), { period: '7d' })
     const byCategory = Object.fromEntries(result.byCategory.map((entry) => [entry.category, entry]))
-    expect(byCategory.missions.costUsd).toBeCloseTo(0.32, 6)
-    expect(byCategory.missions.count).toBe(2)
-    expect(byCategory.missions.surfaces.map((s) => s.surface).sort()).toEqual(['intent', 'mission'])
-    expect(byCategory.implementation.costUsd).toBeCloseTo(0.10, 6)
+    expect(byCategory.missions.costUsd).toBeCloseTo(0.30, 6)
+    expect(byCategory.missions.count).toBe(1)
+    expect(byCategory.missions.surfaces.map((s) => s.surface)).toEqual(['mission'])
+    // The Spec's build turn (ledger surface `flow`) is implementation, beside the jobs of earlier versions.
+    expect(byCategory.implementation.costUsd).toBeCloseTo(0.12, 6)
+    expect(byCategory.implementation.surfaces.map((s) => s.surface).sort()).toEqual(['intent', 'job'])
     expect(byCategory.specs.costUsd).toBeCloseTo(0.04, 6)
     expect(result.byCategory.reduce((sum, entry) => sum + entry.costUsd, 0)).toBeCloseTo(result.kpi.totalCostUsd, 6)
   })

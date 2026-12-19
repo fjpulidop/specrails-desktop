@@ -16,7 +16,7 @@
     "flow": "Intent Spec",
     "failureAnalysis": "失败分析",
     "mission": "任务",
-    "intent": "Intent 轮次"
+    "intent": "构建 Spec"
   },
   "periods": {
     "d7": "7天",
@@ -198,7 +198,7 @@
     },
     "missions": {
       "label": "任务",
-      "why": "与代理对话及 Intent 模式"
+      "why": "与代理对话：定义 Intent 并保存 Spec"
     },
     "specs": {
       "label": "Spec",

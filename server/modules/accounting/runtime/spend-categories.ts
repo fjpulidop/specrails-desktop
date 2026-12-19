@@ -11,10 +11,10 @@ export type SpendCategory = 'implementation' | 'missions' | 'specs' | 'code' | '
 export const SPEND_CATEGORIES: readonly SpendCategory[] = ['implementation', 'missions', 'specs', 'code', 'support']
 
 const CATEGORY_SURFACES: Readonly<Record<SpendCategory, readonly SpendSurface[]>> = {
-  // Building specs with rails, loops and jobs.
-  implementation: ['job', 'loop'],
-  // Talking to the agent and Intent mode (agent ledger turns + the Intent spec rewrite).
-  missions: ['mission', 'intent', 'flow'],
+  // Building Specs (their build turns and reviews), and the jobs and loops of earlier versions.
+  implementation: ['intent', 'job', 'loop'],
+  // Talking to the agent: defining Intents and saving Specs (and the Intent spec rewrite of earlier versions).
+  missions: ['mission', 'flow'],
   // Writing and refining specs.
   specs: ['quick-spec', 'explore-spec', 'ai-edit', 'smash', 'spec-launcher', 'proposal', 'triage'],
   // Explaining the code.

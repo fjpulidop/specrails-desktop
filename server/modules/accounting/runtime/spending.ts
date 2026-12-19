@@ -445,7 +445,7 @@ interface AgentLedgerRow {
   conversation_id: string | null
   conversation_title: string | null
   provider: string
-  /** Virtual surface: 'intent' for ledger surface 'flow', 'mission' otherwise. */
+  /** Virtual surface: 'intent' (building a Spec: its build turns and its review), 'mission' otherwise. */
   surface: VirtualSurface
   model: string | null
   status: string
@@ -465,7 +465,9 @@ interface AgentLedgerRow {
 }
 
 export function agentLedgerSurface(ledgerSurface: string | null): VirtualSurface {
-  return ledgerSurface === 'flow' ? 'intent' : 'mission'
+  // A Spec's build turns run in its own session (`flow`), and its independent review is part of building it;
+  // the rest (the conversation, the fresh reader of an Intent, titles) is the mission.
+  return ledgerSurface === 'flow' || ledgerSurface === 'spec-review' ? 'intent' : 'mission'
 }
 
 /**

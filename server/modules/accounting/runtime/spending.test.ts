@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { initDb, type DbInstance } from '../../../db'
 import { recordInvocation } from './ai-invocations'
-import { getSpending, getInvocations, parseSpendingFilters } from './spending'
+import { agentLedgerSurface, getSpending, getInvocations, parseSpendingFilters } from './spending'
 
 function seed(db: DbInstance, rows: Array<Partial<Parameters<typeof recordInvocation>[1]>>) {
   let i = 0
@@ -918,13 +918,17 @@ describe('getSpending with the agent ledger (mission / intent virtual surfaces)'
     const bySurfaceTotal = r.bySurface.reduce((sum, b) => sum + b.costUsd, 0)
     expect(bySurfaceTotal).toBeCloseTo(r.summary.totalCostUsd)
 
+    // The mission is the talking; a Spec's build turn (`intent`) is implementation, beside the jobs of earlier versions.
     const missions = r.byCategory.find((c) => c.category === 'missions')!
-    expect(missions).toMatchObject({ count: 4, unpricedCount: 1, tokens: 15 })
-    expect(missions.costUsd).toBeCloseTo(4.5)
-    expect(missions.estimatedCostUsd).toBeCloseTo(3)
-    expect(missions.surfaces.map((s) => s.surface)).toEqual(['intent', 'mission', 'flow'])
-    expect(r.byCategory[0].category).toBe('missions')
-    expect(r.byCategory.find((c) => c.category === 'implementation')).toMatchObject({ costUsd: 2, count: 1, tokens: 150 })
+    expect(missions).toMatchObject({ count: 3, unpricedCount: 1 })
+    expect(missions.costUsd).toBeCloseTo(1.5)
+    expect(missions.surfaces.map((s) => s.surface)).toEqual(['mission', 'flow'])
+    const implementation = r.byCategory.find((c) => c.category === 'implementation')!
+    expect(implementation).toMatchObject({ count: 2 })
+    expect(implementation.costUsd).toBeCloseTo(5)
+    expect(implementation.estimatedCostUsd).toBeCloseTo(3)
+    expect(implementation.surfaces.map((s) => s.surface).sort()).toEqual(['intent', 'job'])
+    expect(r.byCategory[0].category).toBe('implementation')
     expect(r.byCategory.reduce((sum, c) => sum + c.costUsd, 0)).toBeCloseTo(r.summary.totalCostUsd)
 
     expect(r.byProvider.find((p) => p.provider === 'codex')).toMatchObject({ count: 1, costUsd: 0, estimatedCostUsd: 3, pricedCount: 1 })
@@ -958,12 +962,13 @@ describe('getSpending with the agent ledger (mission / intent virtual surfaces)'
   it('respects category, surface, provider and ticket filters on agent rows', async () => {
     const { db, ddb } = await setupLedgers()
     const missionsOnly = getSpending(db, 'p1', { period: '30d', category: ['missions'] }, undefined, ddb)
-    expect(missionsOnly.summary.totalCostUsd).toBeCloseTo(4.5)
-    expect(missionsOnly.summary.totalRuns).toBe(4)
+    expect(missionsOnly.summary.totalCostUsd).toBeCloseTo(1.5)
+    expect(missionsOnly.summary.totalRuns).toBe(3)
 
+    // Building a Spec (its build turn) counts as implementation, beside the earlier job.
     const implementation = getSpending(db, 'p1', { period: '30d', category: ['implementation'] }, undefined, ddb)
-    expect(implementation.summary.totalCostUsd).toBeCloseTo(2)
-    expect(implementation.agentMissions?.summary.turns).toBe(0)
+    expect(implementation.summary.totalCostUsd).toBeCloseTo(5)
+    expect(implementation.agentMissions?.summary.turns).toBe(1)
 
     const intent = getSpending(db, 'p1', { period: '30d', surface: ['intent'] }, undefined, ddb)
     expect(intent.summary.totalCostUsd).toBeCloseTo(3)
@@ -1018,7 +1023,14 @@ describe('getSpending with the agent ledger (mission / intent virtual surfaces)'
     const ticket = getInvocations(db, 'p1', { period: '30d', ticketId: 7 }, ddb)
     expect(ticket.rows.map((r) => r.id)).toEqual(['job-1'])
     const missions = getInvocations(db, 'p1', { period: '30d', category: ['missions'] }, ddb)
-    expect(missions.rows.map((r) => r.surface).sort()).toEqual(['flow', 'intent', 'mission', 'mission'])
+    expect(missions.rows.map((r) => r.surface).sort()).toEqual(['flow', 'mission', 'mission'])
+  })
+
+  it('counts a Spec\'s build turns and its review as building it; the reader of an Intent is the mission', () => {
+    expect(agentLedgerSurface('flow')).toBe('intent')
+    expect(agentLedgerSurface('spec-review')).toBe('intent')
+    expect(agentLedgerSurface('spec-reader')).toBe('mission')
+    expect(agentLedgerSurface('agent-chat')).toBe('mission')
   })
 
   it('parseSpendingFilters accepts virtual surfaces and categories, dropping unknown ones', () => {

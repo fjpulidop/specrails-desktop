@@ -37,7 +37,10 @@ export function projectStopped(ref: Ref, stop: { rule: string; reason: string },
     { id: 'discard', labelKey: 'core.offer.spec.discard', call: record(ref, { op: 'discard' }) },
     open(ref),
   ]
-  return { status: 'needs_you', hold: { kind: 'stopped', code: stop.rule, reasonKey: 'core.hold.stopped', params: { reason: stop.reason }, since }, offers }
+  // A stop the supervisor wrote (a limit, no progress, Specrails failing) is said in the person's language; a reason the
+  // agent or the person wrote is theirs, word for word.
+  const worded = stop.rule === 'budget' || stop.rule === 'noProgress' || stop.rule === 'specrailsFailure'
+  return { status: 'needs_you', hold: { kind: 'stopped', code: stop.rule, reasonKey: worded ? `core.hold.stopped_why.${stop.rule}` : 'core.hold.stopped', params: { reason: stop.reason }, since }, offers }
 }
 
 /** An amendment that waits: the person accepts it or says no. */

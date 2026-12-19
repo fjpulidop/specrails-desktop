@@ -16,7 +16,7 @@
     "flow": "Spec de Intent",
     "failureAnalysis": "Análise de falhas",
     "mission": "Missões",
-    "intent": "Turnos de Intent"
+    "intent": "Construir Specs"
   },
   "periods": {
     "d7": "7d",
@@ -198,7 +198,7 @@
     },
     "missions": {
       "label": "Missões",
-      "why": "Conversar com o agente e modo Intent"
+      "why": "Falar com o agente: definir Intents e guardar Specs"
     },
     "specs": {
       "label": "Specs",
