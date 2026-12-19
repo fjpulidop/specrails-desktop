@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+const planFacts = vi.fn((_conversationId: string): unknown => null)
+vi.mock('../../../modules/missions/runtime/mission-plan', async (importOriginal) => ({ ...await importOriginal<typeof import('../../../modules/missions/runtime/mission-plan')>(), missionPlanFacts: (id: string) => planFacts(id) }))
 
 const apiCall = vi.fn()
 vi.mock('../../tools/types', async (original) => ({ ...(await original<typeof import('../../tools/types')>()), apiCall: (...args: unknown[]) => apiCall(...args), requireProject: () => ({ project: { id: 'p1' } }) }))
@@ -6,6 +8,7 @@ vi.mock('../../tools/types', async (original) => ({ ...(await original<typeof im
 import { McpApiError, type McpToolContext } from '../../tools/types'
 import { commandWords, proofCommand, specAction } from './mission-spec'
 import { missionTools } from './mission'
+import { forgetPlanNudges } from './plan-nudge'
 
 // `specrails_mission(intent)`: how the agent of a mission presents the Intent it is defining.
 
@@ -98,6 +101,15 @@ describe('specrails_mission: building a Spec', () => {
     expect(text).toContain('export.test.ts:12')
     expect(text).not.toContain('Gone.')
     expect(text).toContain('"onThisContent":false')
+  })
+
+  it('tells the agent, in the answer it reads, to change its open plan first when it decides something', async () => {
+    forgetPlanNudges()
+    planFacts.mockImplementation((id: string) => id === 'conv-1' ? { agentAt: 1, toolCalls: 0, steps: [{ agentStatus: 'in_progress' }, { agentStatus: 'pending' }] } : null)
+    try {
+      apiCall.mockResolvedValueOnce(own).mockResolvedValueOnce({ decision: { id: 'D3' } })
+      expect(textOf(await act('decide', { text: 'Semicolons.', reason: 'Excel in Spain.' }))).toContain('Recorded as D3. Plan: if this changes the work, change your plan first')
+    } finally { planFacts.mockImplementation(() => null); forgetPlanNudges() }
   })
 
   it('records a decision, an amendment and a proof through the agent’s own routes', async () => {

@@ -12,6 +12,8 @@ describe('what the agent building a Spec is told', () => {
     expect(BUILD_INSTRUCTIONS).toMatch(/your own task list \(TaskCreate\/TaskUpdate, TodoWrite or update_plan.*\) or specrails_mission plan/)
     expect(BUILD_INSTRUCTIONS).toContain('in_progress as it starts')
     expect(BUILD_INSTRUCTIONS).toContain('completed only once verified')
+    // A plan that no longer fits the work is changed first, not followed.
+    expect(BUILD_INSTRUCTIONS).toContain('when something you learn changes the work, change the plan first')
     // Every turn reminds it with the same tool.
     expect(INTENT_PLAN_REMINDER).toContain('specrails_mission plan')
     // And the go-ahead, live or alone, asks for it first: agents follow the message that starts them.

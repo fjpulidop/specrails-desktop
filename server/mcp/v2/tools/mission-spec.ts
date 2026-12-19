@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { McpApiError, apiCall, requireProject, type McpToolContext } from '../../tools/types'
 import { McpToolError, toolResponse } from '../../tools/envelope'
+import { withPlanNudge } from './plan-nudge'
 
 /**
  * The harness tools of the first-party `specrails_mission`: what the agent of a
@@ -211,7 +212,7 @@ export async function specAction(ctx: McpToolContext, args: Record<string, unkno
       if (!text || !reason) badForm('decide', !text ? 'A decision needs its text.' : 'A decision needs its reason.', input)
       const criteria = Array.isArray(input.criteria) ? input.criteria.map(item => String(item)) : str(input.criteria) ? [str(input.criteria)] : undefined
       const body = await ask(ctx, 'POST', `${build}/decisions`, { text, reason, ...(criteria ? { criteria } : {}), outsideSpec: input.outsideSpec === true }) as { decision: { id: string } }
-      return toolResponse({ decision: body.decision.id }, { summary: `Recorded as ${body.decision.id}.` })
+      return toolResponse({ decision: body.decision.id }, { summary: withPlanNudge(conversationId, 'discovery', `Recorded as ${body.decision.id}.`) })
     }
     case 'amend': {
       const change = str(input.change).toLowerCase()
@@ -221,7 +222,7 @@ export async function specAction(ctx: McpToolContext, args: Record<string, unkno
       const body = await ask(ctx, 'POST', `${build}/amendments`, { change, criterionId: first(input, ['criterion', 'criterionId']) || undefined, text: input.text, kind: input.kind, reason }) as { amendment: { id: string; state: string; criterionId: string }; criteria: unknown }
       const pending = body.amendment.state === 'pending'
       return toolResponse({ amendment: body.amendment.id, state: body.amendment.state, criterion: body.amendment.criterionId, criteria: body.criteria },
-        { summary: pending ? `${body.amendment.id} waits for the person's answer; the criteria stand as they were until then. Go on with what does not depend on it.` : `${body.amendment.id} is applied and written in the Spec with its reason.` })
+        { summary: withPlanNudge(conversationId, 'discovery', pending ? `${body.amendment.id} waits for the person's answer; the criteria stand as they were until then. Go on with what does not depend on it.` : `${body.amendment.id} is applied and written in the Spec with its reason.`) })
     }
     case 'prove': {
       const criterion = first(input, ['criterion', 'criterionId', 'id'])
@@ -240,7 +241,7 @@ export async function specAction(ctx: McpToolContext, args: Record<string, unkno
       if (kind === 'test' && !command) badForm('prove', 'A test proof needs the command that runs it.', input)
       const body = await ask(ctx, 'POST', `${build}/proofs`, { criterionId: criterion, kind, ...(command ? { command } : {}), ...(artifact ? { artifact } : {}), ...(note ? { note } : {}) }, { timeoutMs: 120_000 })
       if (body.running === true) return STILL_RUNNING('The proof', body)
-      return toolResponse({ criterion, proof: body.proof, ...(body.verification ? { verification: body.verification } : {}) }, { summary: `${criterion} has its proof.` })
+      return toolResponse({ criterion, proof: body.proof, ...(body.verification ? { verification: body.verification } : {}) }, { summary: withPlanNudge(conversationId, 'progress', `${criterion} has its proof.`) })
     }
     case 'verify': {
       const only = Array.isArray(input.only) ? input.only.map(item => String(item)) : str(input.only) ? [str(input.only)] : undefined
@@ -252,7 +253,8 @@ export async function specAction(ctx: McpToolContext, args: Record<string, unkno
         : verification.status === 'environment' ? 'Something is missing on this machine and Specrails could not install it: yours to put right, within your rules.'
         : verification.reason ?? 'It did not complete.'
       const others = [verification.counts.preexisting ? `${verification.counts.preexisting} already failed before your change` : '', verification.counts.flaky ? `${verification.counts.flaky} passed on a re-run` : ''].filter(Boolean)
-      return toolResponse(verification, { summary: `Verification ${verification.status}. ${tail}${others.length ? ` Not yours: ${others.join('; ')}.` : ''}` })
+      const said = `Verification ${verification.status}. ${tail}${others.length ? ` Not yours: ${others.join('; ')}.` : ''}`
+      return toolResponse(verification, { summary: verification.status === 'passed' ? withPlanNudge(conversationId, 'progress', said) : verification.status === 'failed' ? withPlanNudge(conversationId, 'discovery', said) : said })
     }
     case 'deliver': {
       const body = await ask(ctx, 'POST', `${build}/deliver`, input.confirmed === true ? { personSaidYes: true } : {}, { timeoutMs: 120_000 })
@@ -274,7 +276,7 @@ export async function specAction(ctx: McpToolContext, args: Record<string, unkno
         : step === 'proofs' ? 'Use prove for each, then call deliver again.'
         : 'Put it right and call deliver again.'
       return toolResponse({ delivered: false, step, reason: body.reason, ...(body.refs ? { refs: body.refs } : {}), ...(body.verification ? { verification: body.verification } : {}), ...(body.findings ? { findings: body.findings } : {}) },
-        { summary: `Not delivered. Stopped at ${step}: ${String(body.reason)} ${next}` })
+        { summary: step === 'review' || step === 'verification' ? withPlanNudge(conversationId, 'discovery', `Not delivered. Stopped at ${step}: ${String(body.reason)} ${next}`) : `Not delivered. Stopped at ${step}: ${String(body.reason)} ${next}` })
     }
     case 'stop': {
       const reason = first(input, ['reason', 'why', 'text'])
