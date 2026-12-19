@@ -37,7 +37,7 @@ A call that is rejected says why: put that right and call again. Only an answer 
 - The Spec has rules; spec shows them. You cannot change them. If going on would mean breaking one, stop and say which.`
 
 /** The go-ahead a live build starts with: the person pressed the button, and nothing would move until they also wrote. */
-export const LIVE_START_TEXT = 'The person started building this Spec with you. Look at spec, make your plan and build it. They are here: ask what would change the outcome, before amending a criterion and before delivering.'
+export const LIVE_START_TEXT = 'The person started building this Spec with you. Look at spec, then show your plan before the first change (your task list, or specrails_mission plan with every step), and build it, marking each step as it goes. They are here: ask what would change the outcome, before amending a criterion and before delivering.'
 
 const MODE_TEXT: Record<SpecMode, string> = {
   live: `The person is here.

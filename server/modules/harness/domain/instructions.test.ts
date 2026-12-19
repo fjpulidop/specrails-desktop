@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { BUILD_INSTRUCTIONS } from './instructions'
+import { BUILD_INSTRUCTIONS, LIVE_START_TEXT } from './instructions'
+import { RAIL_TEXTS } from './supervisor'
 import { INTENT_PLAN_REMINDER } from '../../missions/runtime/flow-turn-context'
 
 describe('what the agent building a Spec is told', () => {
@@ -13,5 +14,7 @@ describe('what the agent building a Spec is told', () => {
     expect(BUILD_INSTRUCTIONS).toContain('completed only once verified')
     // Every turn reminds it with the same tool.
     expect(INTENT_PLAN_REMINDER).toContain('specrails_mission plan')
+    // And the go-ahead, live or alone, asks for it first: agents follow the message that starts them.
+    for (const start of [LIVE_START_TEXT, RAIL_TEXTS.start]) expect(start).toContain('show your plan before the first change (your task list, or specrails_mission plan')
   })
 })

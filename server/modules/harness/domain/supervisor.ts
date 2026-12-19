@@ -66,7 +66,7 @@ function budgetUsed(facts: RailFacts): { fraction: number; over: string | null }
 }
 
 export const RAIL_TEXTS = {
-  start: 'You are alone on this Spec, from now until it is delivered. Look at spec, make your plan and build it. Nobody will answer a question: decide, record the decision and go on.',
+  start: 'You are alone on this Spec, from now until it is delivered. Look at spec, then show your plan before the first change (your task list, or specrails_mission plan with every step), and build it, marking each step as it goes. Nobody will answer a question: decide, record the decision and go on.',
   continue: 'Nobody is here to answer. If you were waiting for an answer, decide it yourself and record it with decide. You have neither delivered nor stopped: look at spec to see what is left and go on. Use stop only if you need something that only a person has.',
   budget: 'Most of the time or spend set for this Spec is used. Put what matters first: get to a delivery.',
   noProgress: 'The same failure keeps coming back and nothing is moving. Stop repeating it: look at it another way, or take a different approach.',
