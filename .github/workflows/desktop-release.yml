@@ -411,6 +411,9 @@ jobs:
       - name: Assemble bundled specrails-core (macOS arm64)
         run: node scripts/assemble-bundled-core.mjs "${CORE_BUNDLE_VERSION}"
 
+      - name: Check the bundled Core builds Specs with this Desktop (macOS arm64)
+        run: node scripts/check-bundled-core-contract.mjs src-tauri/core ${{ inputs.validation_only == true && '--warn' || '' }}
+
       - name: Smoke test bundled runtimes — staging (macOS arm64)
         env:
           SPECRAILS_REQUIRE_CHROMIUM_SIGNATURE: "1"
@@ -681,6 +684,10 @@ jobs:
       - name: Assemble bundled specrails-core (Windows x64)
         shell: bash
         run: node scripts/assemble-bundled-core.mjs "${CORE_BUNDLE_VERSION}"
+
+      - name: Check the bundled Core builds Specs with this Desktop (Windows x64)
+        shell: bash
+        run: node scripts/check-bundled-core-contract.mjs src-tauri/core ${{ inputs.validation_only == true && '--warn' || '' }}
 
       - name: Build desktop app
         shell: bash
@@ -979,6 +986,10 @@ jobs:
       - name: Assemble bundled specrails-core (Windows arm64)
         shell: bash
         run: node scripts/assemble-bundled-core.mjs "${CORE_BUNDLE_VERSION}"
+
+      - name: Check the bundled Core builds Specs with this Desktop (Windows arm64)
+        shell: bash
+        run: node scripts/check-bundled-core-contract.mjs src-tauri/core ${{ inputs.validation_only == true && '--warn' || '' }}
 
       - name: Build desktop app
         shell: bash

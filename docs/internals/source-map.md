@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1331 source/build files. Nearby tests are linked where names
+Includes 1332 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -954,6 +954,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [build-sidecar.mjs](../../scripts/build-sidecar.mjs)
 - [build-updater-manifest.mjs](../../scripts/build-updater-manifest.mjs) · [test](../../scripts/build-updater-manifest.test.mjs)
 - [bump-bundled-core.mjs](../../scripts/bump-bundled-core.mjs) · [test](../../scripts/bump-bundled-core.test.mjs)
+- [check-bundled-core-contract.mjs](../../scripts/check-bundled-core-contract.mjs) · [test](../../scripts/check-bundled-core-contract.test.mjs)
 - [check-core-compat.ts](../../scripts/check-core-compat.ts)
 - [check-package.mjs](../../scripts/check-package.mjs) · [test](../../scripts/check-package.test.mjs)
 - [ci-capacity-retry.mjs](../../scripts/ci-capacity-retry.mjs) · [test](../../scripts/ci-capacity-retry.test.mjs)

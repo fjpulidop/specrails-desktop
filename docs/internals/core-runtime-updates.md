@@ -58,7 +58,16 @@ relative imports that cross it, so every staged path stays inside the MSI limit
 
 The paired CI checkout uses the immutable Core 7.0.0 staging commit
 `5b807889b8532c0da4d544cfc0ba7c416731fcf5` (Core's branch for the harness, ahead of
-the 7.0.0 release; `node scripts/bump-bundled-core.mjs 7.0.0` moves it to the release commit). Bundle smoke checks use Node 22.22.3,
+the 7.0.0 release; `node scripts/bump-bundled-core.mjs 7.0.0` moves it to the release commit).
+
+Every release build checks the Core it just staged before packing it
+(`scripts/check-bundled-core-contract.mjs`): its integration contract must be the
+one this Desktop expects (`EXPECTED_CORE_CONTRACT_SCHEMA_VERSION`), with a session
+protocol Desktop speaks and host verification. Desktop's runtime accepts any Core
+whose session protocol it speaks, so without this check a Desktop released before
+its Core was published and pinned would start, then fail the first Spec it
+verified. A validation build (`validation_only`) reports the mismatch as a warning;
+a publication stops on it. Bundle smoke checks use Node 22.22.3,
 matching Core's minimum supported Node version and the Desktop release runtime.
 
 ## Updates
