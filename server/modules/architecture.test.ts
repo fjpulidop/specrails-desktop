@@ -139,6 +139,7 @@ const coreDependencies: Record<string, string[]> = {
   'specs/domain/spec-record.ts': [],
   'specs/domain/spec-markdown.ts': ['./spec-record'],
   'specs/domain/spec-delivery.ts': ['./spec-record'],
+  'specs/domain/spec-chain.ts': ['./spec-record'],
   // The harness decides over the Spec alone: what a reader, a reviewer, the gate and the supervisor are given and say.
   'harness/domain/verification.ts': [],
   'harness/domain/instructions.ts': ['../../specs/domain/spec-record'],

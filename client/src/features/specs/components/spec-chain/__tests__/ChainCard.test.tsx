@@ -164,14 +164,18 @@ describe('a Spec and its chain', () => {
     const { calls } = fakeChainServer(() => chains)
     const onOpenChange = vi.fn()
     const { rerender } = render(<AddToChainDialog open onOpenChange={onOpenChange} projectId="p1" specId={20} specState="saved" />)
-    const target = await screen.findByTestId('chain-add-target') as HTMLSelectElement
-    // A chain that finished takes nothing more.
-    await waitFor(() => expect([...target.options].map((option) => option.value)).toEqual(['K1', 'new']))
+    const target = await screen.findByTestId('chain-add-target')
+    // It opens on the first chain there is. A chain that finished takes nothing more.
+    await waitFor(() => expect(target).toHaveTextContent('Milestone 1'))
+    fireEvent.keyDown(target, { key: 'ArrowDown' })
+    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual(['Milestone 1', 'New chain'])
+    fireEvent.click(screen.getByRole('option', { name: 'Milestone 1' }))
     fireEvent.click(screen.getByTestId('chain-add-confirm'))
     await waitFor(() => expect(last(calls)).toEqual({ method: 'PUT', path: '/spec-chains/K1', body: { specs: [11, 12, 20] } }))
     expect(onOpenChange).toHaveBeenCalledWith(false)
     rerender(<AddToChainDialog open onOpenChange={onOpenChange} projectId="p1" specId={21} specState="intent" conversationId="conv-21" />)
-    fireEvent.change(screen.getByTestId('chain-add-target'), { target: { value: 'new' } })
+    fireEvent.keyDown(screen.getByTestId('chain-add-target'), { key: 'ArrowDown' })
+    fireEvent.click(await screen.findByRole('option', { name: 'New chain' }))
     expect(screen.getByTestId('chain-add-confirm')).toBeDisabled()
     fireEvent.change(await screen.findByTestId('chain-add-name'), { target: { value: ' Milestone 2 ' } })
     fireEvent.click(screen.getByTestId('chain-add-confirm'))

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Loader2 } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../../components/ui/dialog'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select'
 import { useSpecChains } from '../../hooks/useSpecChains'
 import { specApi } from '../../lib/spec-record-api'
 import type { SpecState } from '../../lib/spec-record'
@@ -52,13 +53,16 @@ export function AddToChainDialog({ open, onOpenChange, projectId, specId, specSt
         </DialogHeader>
         <DialogBody className="flex flex-col gap-3 py-1">
           {chains.length > 0 && (
-            <label className="flex flex-col gap-1 text-label text-muted-foreground">
-              {t('chain.add.existing')}
-              <select value={target} onChange={(event) => setTarget(event.target.value)} data-testid="chain-add-target" className={FIELD}>
-                {chains.map((chain) => <option key={chain.id} value={chain.id}>{chain.name}</option>)}
-                <option value={NEW}>{t('chain.add.newChain')}</option>
-              </select>
-            </label>
+            <div className="flex flex-col gap-1 text-label text-muted-foreground">
+              <span id="chain-add-target-label">{t('chain.add.existing')}</span>
+              <Select value={target} onValueChange={setTarget}>
+                <SelectTrigger className="h-8 text-body text-foreground" aria-labelledby="chain-add-target-label" data-testid="chain-add-target"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {chains.map((chain) => <SelectItem key={chain.id} value={chain.id}>{chain.name}</SelectItem>)}
+                  <SelectItem value={NEW}>{t('chain.add.newChain')}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           )}
           {!chosen && (
             <label className="flex flex-col gap-1 text-label text-muted-foreground">
