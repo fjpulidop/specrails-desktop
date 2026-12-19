@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CORE_RUNTIME_ENTRY, DEV_CLIENT_PORT, DEV_SERVER_PORT, devDesktopConfig, devDesktopCore, devPlaywrightEnv, devDesktopMode, devDesktopPorts, installedAppRunning, stagedResources } from './dev-desktop.mjs'
+import { forwardStop, CORE_RUNTIME_ENTRY, DEV_CLIENT_PORT, DEV_SERVER_PORT, devDesktopConfig, devDesktopCore, devPlaywrightEnv, devDesktopMode, devDesktopPorts, installedAppRunning, stagedResources } from './dev-desktop.mjs'
 import http from 'node:http'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -102,4 +102,17 @@ test('the dev server gets this checkout\'s Playwright for the run browser tool',
   assert.deepEqual(devPlaywrightEnv(root, {}, installed), { SPECRAILS_PLAYWRIGHT_DIR: path.join(root, 'node_modules', 'playwright') })
   assert.deepEqual(devPlaywrightEnv(root, { SPECRAILS_PLAYWRIGHT_DIR: '/custom' }, installed), {})
   assert.deepEqual(devPlaywrightEnv(root, {}, () => false), {})
+})
+
+test('a stop reaches the whole tauri dev group (the app and its server too), else the CLI alone', () => {
+  const sent = []
+  const child = { pid: 4321, kill: (signal) => sent.push(['child', signal]) }
+  forwardStop(child, 'SIGTERM', { kill: (pid, signal) => sent.push(['kill', pid, signal]), platform: 'darwin' })
+  assert.deepEqual(sent, [['kill', -4321, 'SIGTERM']])
+  sent.length = 0
+  forwardStop(child, 'SIGINT', { kill: () => { throw new Error('ESRCH') }, platform: 'linux' })
+  assert.deepEqual(sent, [['child', 'SIGINT']])
+  sent.length = 0
+  forwardStop(child, 'SIGTERM', { kill: () => sent.push(['kill']), platform: 'win32' })
+  assert.deepEqual(sent, [['child', 'SIGTERM']])
 })
