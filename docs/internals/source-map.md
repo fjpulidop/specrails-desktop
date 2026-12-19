@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1333 source/build files. Nearby tests are linked where names
+Includes 1334 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1235,6 +1235,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## server/mobile
 
+- [ice-candidates.ts](../../server/mobile/ice-candidates.ts) · [test](../../server/mobile/ice-candidates.test.ts)
 - [index.ts](../../server/mobile/index.ts)
 - [mobile-admin-router.ts](../../server/mobile/mobile-admin-router.ts) · [test](../../server/mobile/mobile-admin-router.test.ts)
 - [mobile-auth.ts](../../server/mobile/mobile-auth.ts) · [test](../../server/mobile/mobile-auth.test.ts)

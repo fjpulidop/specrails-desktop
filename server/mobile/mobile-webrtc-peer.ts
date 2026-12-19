@@ -2,6 +2,10 @@ import { RTCPeerConnection, type RTCDataChannel } from 'werift'
 import { safeEqual } from '../auth'
 import { DataChannelPeer, PROBE_EVERY_MS, VERIFY_ON_RECONNECT_MS, settleReplacedChannels, type ChannelLivenessOptions, type DataChannelLike, type DataChannelPeerDeps, type WelcomeResult } from './mobile-datachannel'
 import { logRejection } from '../util/log-rejection'
+import { describeCandidates } from './ice-candidates'
+
+/** How long a connection may try to connect before the log says it found no path. */
+const STUCK_CONNECTING_MS = 20_000
 import { CODE_KEY, proveReconnect, verifiedPairCheck } from './mobile-pair-code'
 
 // werift runtime glue: the desktop is the WebRTC *offerer*. It creates a peer +
@@ -196,8 +200,19 @@ export class MobileWebrtcGateway {
       bridge: this._deps.bridge,
     }, this._deps.liveness)
 
+    let stuck: NodeJS.Timeout | null = null
     pc.connectionStateChange.subscribe((s) => {
       console.log('[webrtc] pc connectionState:', s)
+      if (stuck) { clearTimeout(stuck); stuck = null }
+      // No candidate pair answers: the phone and this Mac share no address both can reach (another
+      // network without Tailscale, or addresses the browser hides). Said once, with what each offered.
+      if (s === 'connecting') {
+        stuck = setTimeout(() => {
+          if (pc.connectionState !== 'connecting') return
+          console.log(`[webrtc] still connecting after ${STUCK_CONNECTING_MS / 1000} s: no network path between them. This Mac offered ${describeCandidates(offerSdp)}; the phone ${describeCandidates(peer.answerSdp ?? '')}. On another network the phone reaches this Mac only through Tailscale.`)
+        }, STUCK_CONNECTING_MS)
+        stuck.unref?.()
+      }
       if (s === 'disconnected') {
         // Not the end: a lost packet or a Wi-Fi hiccup looks like this. The
         // channel keeps working once the path is back, so ask again instead of
@@ -230,7 +245,7 @@ export class MobileWebrtcGateway {
       throw new OfferSuperseded()
     }
     offerSdp = sdp
-    console.log(`[webrtc] offer ready: ${(sdp.match(/a=candidate/g) ?? []).length} ICE candidates`)
+    console.log(`[webrtc] offer ready: ${describeCandidates(sdp)}`)
     if (isCode) this._codePc = pc
     this._pending.set(key, { pc, secret, peer, at: Date.now() })
     return { sdp }
@@ -242,7 +257,7 @@ export class MobileWebrtcGateway {
     const p = this._pending.get(key)
     if (!p) return { ok: false }
     try {
-      console.log(`[webrtc] applying answer: ${(sdp.match(/a=candidate/g) ?? []).length} ICE candidates`)
+      console.log(`[webrtc] applying answer: ${describeCandidates(sdp)}`)
       p.peer.answerSdp = sdp
       await p.pc.setRemoteDescription({ type: 'answer', sdp })
       this._active.set(p.pc, p.peer)
