@@ -55,6 +55,12 @@ describe('a chain, as it is shown', () => {
     expect(screen.getByTestId('chain-launch-again')).toBeInTheDocument()
   })
 
+  it('offers nothing once every Spec finished, even before Specrails closes the chain', () => {
+    render(<ChainCard projectId="p1" chain={chainOf({ state: 'running', standing: 'done', done: 2, members: [member(11, 'delivered', { finished: true }), member(12, 'delivered', { finished: true })] })} />)
+    expect(screen.queryByTestId('chain-hold')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('chain-more')).not.toBeInTheDocument()
+  })
+
   it('says what holding does, and keeps a discarded Spec quiet', () => {
     render(<ChainCard projectId="p1" chain={chainOf({ state: 'held', standing: 'held', current: 12, members: [member(11, 'discarded', { criteria: { total: 2, proven: 0 } }), member(12, 'building', { mode: 'alone', criteria: { total: 2, proven: 1 } })] })} />)
     expect(screen.getByTestId('chain-note')).toHaveTextContent('Nothing new starts until it is launched again. A Spec already at work goes on.')

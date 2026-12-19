@@ -72,7 +72,8 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
         {chain.state === 'draft' && (
           <Button type="button" size="sm" disabled={busy !== null || chain.standing !== 'ready'} data-testid="chain-launch" onClick={() => setLaunching(true)}><Play className="mr-1.5 h-3.5 w-3.5" aria-hidden />{t('chain.launch')}</Button>
         )}
-        {chain.state === 'running' && (
+        {/* Every Spec finished and Specrails has not closed the chain yet: there is nothing left to hold. */}
+        {chain.state === 'running' && chain.standing !== 'done' && (
           <Button type="button" variant="outline" size="sm" disabled={busy !== null} data-testid="chain-hold" onClick={() => void run('hold', () => specApi.holdChain(projectId, chain.id))}>
             {busy === 'hold' ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <Pause className="mr-1.5 h-3.5 w-3.5" aria-hidden />}{t('chain.hold')}
           </Button>
@@ -82,7 +83,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
             {busy === 'launch-again' ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <Play className="mr-1.5 h-3.5 w-3.5" aria-hidden />}{t('chain.launchAgain')}
           </Button>
         )}
-        {chain.state !== 'done' && <OverflowActions label={t('chain.more')} items={more} disabled={busy !== null} testId="chain-more" />}
+        {chain.state !== 'done' && chain.standing !== 'done' && <OverflowActions label={t('chain.more')} items={more} disabled={busy !== null} testId="chain-more" />}
       </header>
       {(chain.state === 'held' || stopped || (chain.state === 'draft' && unsaved > 0) || chain.branch) && (
         <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 pb-1.5 text-caption text-muted-foreground" data-testid="chain-note">

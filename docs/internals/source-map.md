@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2286 source/build files. Nearby tests are linked where names
+Includes 2294 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -942,7 +942,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [stream-markdown-blocks.ts](../../client/src/features/missions/lib/stream-markdown-blocks.ts) · [test](../../client/src/features/missions/lib/__tests__/stream-markdown-blocks.test.ts)
 - [subagent-result.ts](../../client/src/features/missions/lib/subagent-result.ts) · [test](../../client/src/features/missions/lib/__tests__/subagent-result.test.ts)
 - [tool-activity.ts](../../client/src/features/missions/lib/tool-activity.ts) · [test](../../client/src/features/missions/lib/__tests__/tool-activity.test.ts)
-- [workspace-mission.ts](../../client/src/features/missions/lib/workspace-mission.ts)
+- [workspace-mission.ts](../../client/src/features/missions/lib/workspace-mission.ts) · [test](../../client/src/features/missions/lib/__tests__/workspace-mission.test.ts)
 - [workspace-plan.ts](../../client/src/features/missions/lib/workspace-plan.ts)
 
 ## client/src/features/onboarding/components
@@ -987,6 +987,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [AddProjectDialog.tsx](../../client/src/features/projects/components/AddProjectDialog.tsx) · [test](../../client/src/features/projects/components/__tests__/AddProjectDialog.test.tsx)
 - [CloneRepositoryDialog.tsx](../../client/src/features/projects/components/CloneRepositoryDialog.tsx) · [test](../../client/src/features/projects/components/__tests__/CloneRepositoryDialog.test.tsx)
 - [InstallInstructionsModal.tsx](../../client/src/features/projects/components/InstallInstructionsModal.tsx) · [test](../../client/src/features/projects/components/__tests__/InstallInstructionsModal.test.tsx)
+- [NewProjectForm.tsx](../../client/src/features/projects/components/NewProjectForm.tsx) · [test](../../client/src/features/projects/components/__tests__/NewProjectForm.test.tsx)
 - [PrerequisitesPanel.tsx](../../client/src/features/projects/components/PrerequisitesPanel.tsx) · [test](../../client/src/features/projects/components/__tests__/PrerequisitesPanel.test.tsx)
 - [ProjectErrorBoundary.tsx](../../client/src/features/projects/components/ProjectErrorBoundary.tsx) · [test](../../client/src/features/projects/components/__tests__/ProjectErrorBoundary.test.tsx)
 - [RepositoryScopeSelector.tsx](../../client/src/features/projects/components/RepositoryScopeSelector.tsx) · [test](../../client/src/features/projects/components/__tests__/RepositoryScopeSelector.test.tsx)
@@ -1247,6 +1248,14 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [diff-utils.ts](../../client/src/features/specs/components/explore-spec/diff-utils.ts) · [test](../../client/src/features/specs/components/explore-spec/__tests__/diff-utils.test.ts)
 - [useSmoothStream.ts](../../client/src/features/specs/components/explore-spec/useSmoothStream.ts)
 
+## client/src/features/specs/components/spec-chain
+
+- [AddToChainDialog.tsx](../../client/src/features/specs/components/spec-chain/AddToChainDialog.tsx)
+- [ChainCard.tsx](../../client/src/features/specs/components/spec-chain/ChainCard.tsx) · [test](../../client/src/features/specs/components/spec-chain/__tests__/ChainCard.test.tsx)
+- [ChainChip.tsx](../../client/src/features/specs/components/spec-chain/ChainChip.tsx)
+- [ChainLaunchDialog.tsx](../../client/src/features/specs/components/spec-chain/ChainLaunchDialog.tsx)
+- [PlanPanel.tsx](../../client/src/features/specs/components/spec-chain/PlanPanel.tsx)
+
 ## client/src/features/specs/components/spec-panel
 
 - [IntentEditor.tsx](../../client/src/features/specs/components/spec-panel/IntentEditor.tsx)
@@ -1278,6 +1287,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [useContractRefineTracker.tsx](../../client/src/features/specs/hooks/useContractRefineTracker.tsx) · [test](../../client/src/features/specs/hooks/__tests__/useContractRefineTracker.test.tsx)
 - [useQuickContractRefineLast.ts](../../client/src/features/specs/hooks/useQuickContractRefineLast.ts)
+- [useSpecChains.ts](../../client/src/features/specs/hooks/useSpecChains.ts)
 - [useSpecDraftStream.ts](../../client/src/features/specs/hooks/useSpecDraftStream.ts)
 - [useSpecGenTracker.tsx](../../client/src/features/specs/hooks/useSpecGenTracker.tsx) · [test](../../client/src/features/specs/hooks/__tests__/useSpecGenTracker.test.tsx)
 - [useSpecNotifications.ts](../../client/src/features/specs/hooks/useSpecNotifications.ts) · [test](../../client/src/features/specs/hooks/__tests__/useSpecNotifications.test.ts)
@@ -1295,6 +1305,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [pending-spec-id.ts](../../client/src/features/specs/lib/pending-spec-id.ts) · [test](../../client/src/features/specs/lib/__tests__/pending-spec-id.test.ts)
 - [pending-specs.ts](../../client/src/features/specs/lib/pending-specs.ts) · [test](../../client/src/features/specs/lib/__tests__/pending-specs.test.ts)
 - [spec-addenda-core.ts](../../client/src/features/specs/lib/spec-addenda-core.ts)
+- [spec-chains-store.ts](../../client/src/features/specs/lib/spec-chains-store.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-chains-store.test.ts)
 - [spec-draft.ts](../../client/src/features/specs/lib/spec-draft.ts)
 - [spec-filters.ts](../../client/src/features/specs/lib/spec-filters.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-filters.test.ts)
 - [spec-flow.ts](../../client/src/features/specs/lib/spec-flow.ts)
