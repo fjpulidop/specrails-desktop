@@ -426,6 +426,8 @@
       "done": "完了"
     },
     "progress": "{{done}}/{{total}} 完了",
+    "count_one": "Spec {{count}} 件",
+    "count_other": "Spec {{count}} 件",
     "place": "{{name}} · {{position}}/{{total}}",
     "waitsFor": "#{{id}} を待機中",
     "heldBySpecrails": "Specrails が一時停止しました：{{reason}}",

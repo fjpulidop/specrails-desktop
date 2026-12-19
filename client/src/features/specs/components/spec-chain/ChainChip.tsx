@@ -7,8 +7,11 @@ import { getActiveProjectId } from '../../../../lib/api'
 import { cn } from '../../../../lib/utils'
 import { useChainOfSpec } from '../../hooks/useSpecChains'
 
-/** `projectId` omitted: the project the app is showing (a card of the board). */
-export function ChainChip({ projectId, specId, className }: { projectId?: string | null; specId: number; className?: string }) {
+/**
+ * `projectId` omitted: the project the app is showing (a card of the board). `compact`: only
+ * the place ("2/3"), for rows that have no room for the chain's name; the name is in the tooltip.
+ */
+export function ChainChip({ projectId, specId, compact = false, className }: { projectId?: string | null; specId: number; compact?: boolean; className?: string }) {
   const { t } = useTranslation('specPanel')
   const found = useChainOfSpec(projectId === undefined ? getActiveProjectId() : projectId, specId)
   if (!found) return null
@@ -18,7 +21,7 @@ export function ChainChip({ projectId, specId, className }: { projectId?: string
     <span data-testid="spec-chain-chip" data-chain-id={chain.id} title={member.waitsFor ? `${place} · ${t('chain.waitsFor', { id: member.waitsFor })}` : place}
       className={cn('inline-flex min-w-0 max-w-[16rem] items-center gap-1 text-caption text-muted-foreground', className)}>
       <Link2 className="h-3 w-3 shrink-0" aria-hidden />
-      <span className="min-w-0 truncate">{chain.name}</span>
+      {compact ? <span className="sr-only">{chain.name}</span> : <span className="min-w-0 truncate">{chain.name}</span>}
       <span className="num shrink-0">{position}/{chain.members.length}</span>
     </span>
   )

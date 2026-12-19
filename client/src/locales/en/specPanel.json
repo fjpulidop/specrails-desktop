@@ -426,6 +426,8 @@
       "done": "Done"
     },
     "progress": "{{done}}/{{total}} finished",
+    "count_one": "{{count}} Spec",
+    "count_other": "{{count}} Specs",
     "place": "{{name}} · {{position}}/{{total}}",
     "waitsFor": "Waits for #{{id}}",
     "heldBySpecrails": "Specrails held it: {{reason}}",

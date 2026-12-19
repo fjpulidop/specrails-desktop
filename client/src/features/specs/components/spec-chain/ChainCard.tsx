@@ -64,8 +64,10 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
     <section data-testid="spec-chain" data-chain-id={chain.id} data-chain-standing={chain.standing} className={cn('flex min-w-0 flex-col', className)}>
       <header className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-3 py-(--density-row-y)">
         <RunStatePill state={chainRunState(chain.standing)} label={t(`chain.standing.${chain.standing}`)} quiet={chain.standing === 'checks'} data-testid="chain-standing" />
-        <h3 className="min-w-0 flex-1 truncate text-strong text-foreground" data-testid="chain-name">{chain.name}</h3>
-        <span className="num shrink-0 text-caption text-muted-foreground" data-testid="chain-progress">{t('chain.progress', { done: chain.done, total: chain.total })}</span>
+        {/* The name keeps room of its own: in a narrow column what follows it wraps under it. */}
+        <h3 className="min-w-[7rem] flex-1 truncate text-strong text-foreground" title={chain.name} data-testid="chain-name">{chain.name}</h3>
+        {/* A plan has nothing finished to count yet: it says how many Specs it holds. */}
+        <span className="num shrink-0 text-caption text-muted-foreground" data-testid="chain-progress">{chain.state === 'draft' ? t('chain.count', { count: chain.total }) : t('chain.progress', { done: chain.done, total: chain.total })}</span>
         {chain.prUrl && <button type="button" onClick={() => void openExternalUrl(chain.prUrl!)} data-testid="chain-pr" className={cn(QUIET, 'text-foreground')}><ExternalLink className="h-3 w-3" aria-hidden />{t('chain.pullRequest')}</button>}
         {chain.state === 'draft' && (
           <Button type="button" size="sm" disabled={busy !== null || chain.standing !== 'ready'} data-testid="chain-launch" onClick={() => setLaunching(true)}><Play className="mr-1.5 h-3.5 w-3.5" aria-hidden />{t('chain.launch')}</Button>
@@ -105,20 +107,19 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
             ]
             return (
               <li key={member.id} className="flex min-w-0 items-center gap-1 pr-2" data-testid="chain-member" data-spec-id={member.id} data-spec-state={member.state}>
+                {/* Two lines at any width: what it is, then how it stands. */}
                 <button type="button" onClick={() => open(member)} aria-label={t('chain.open', { id: member.id })} aria-current={selectedSpecId === member.id ? 'true' : undefined}
-                  className={cn('flex min-w-0 flex-1 items-center gap-2 px-3 py-(--density-row-y) text-left transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50', selectedSpecId === member.id && 'bg-muted/60')}>
-                  <span className="num w-4 shrink-0 text-right text-caption text-muted-foreground">{index + 1}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex min-w-0 items-baseline gap-2">
-                      <span className="min-w-0 truncate text-body text-foreground">{member.title || t('untitled')}</span>
-                      <span className="num shrink-0 font-mono text-caption text-muted-foreground">#{member.id}</span>
-                    </span>
-                    {(stop || member.waitsFor !== undefined) && (
-                      <span className="block truncate text-caption text-muted-foreground" data-testid="chain-member-line">{stop ? `${stop.headline}. ${stop.detail}` : t('chain.waitsFor', { id: member.waitsFor })}</span>
-                    )}
+                  className={cn('flex min-w-0 flex-1 flex-col gap-1 px-3 py-(--density-row-y) text-left transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50', selectedSpecId === member.id && 'bg-muted/60')}>
+                  <span className="flex min-w-0 items-baseline gap-2">
+                    <span className="num w-4 shrink-0 text-right text-caption text-muted-foreground">{index + 1}</span>
+                    <span className="min-w-0 flex-1 truncate text-body text-foreground">{member.title || t('untitled')}</span>
+                    <span className="num shrink-0 font-mono text-caption text-muted-foreground">#{member.id}</span>
                   </span>
-                  {member.criteria.total > 0 && member.state !== 'intent' && member.state !== 'saved' && <span className="num shrink-0 text-caption text-muted-foreground">{t('criteria.progress', { proven: member.criteria.proven, total: member.criteria.total })}</span>}
-                  <RunStatePill state={specRunState(member.state)} label={stateLabel(t, member.state)} quiet />
+                  <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 pl-6 text-caption text-muted-foreground">
+                    <RunStatePill state={specRunState(member.state)} label={stateLabel(t, member.state)} quiet />
+                    {member.criteria.total > 0 && member.state !== 'intent' && member.state !== 'saved' && <span className="num shrink-0">{t('criteria.progress', { proven: member.criteria.proven, total: member.criteria.total })}</span>}
+                    {(stop || member.waitsFor !== undefined) && <span className="min-w-0 flex-1 truncate" data-testid="chain-member-line">{stop ? `${stop.headline}. ${stop.detail}` : t('chain.waitsFor', { id: member.waitsFor })}</span>}
+                  </span>
                 </button>
                 {actions.length > 0 && <OverflowActions label={t('chain.memberActions', { id: member.id })} items={actions} disabled={busy !== null} testId={`chain-member-more-${member.id}`} />}
               </li>

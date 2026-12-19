@@ -426,6 +426,8 @@
       "done": "Terminada"
     },
     "progress": "{{done}}/{{total}} terminadas",
+    "count_one": "{{count}} Spec",
+    "count_other": "{{count}} Specs",
     "place": "{{name}} · {{position}}/{{total}}",
     "waitsFor": "Espera a #{{id}}",
     "heldBySpecrails": "Specrails la ha pausado: {{reason}}",

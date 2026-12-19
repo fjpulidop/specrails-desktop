@@ -51,7 +51,8 @@ export function ChainLaunchDialog({ open, onOpenChange, projectId, chain, onLaun
         <DialogBody className="py-1">
           {rules && (
             <>
-              <SpecRulesEditor rules={rules} onChange={setRules} show={['budget']} />
+              {/* The limit is each Spec's own, not the chain's: worded as the project's rule is, "on each Spec". */}
+              <SpecRulesEditor rules={rules} onChange={setRules} show={['budget']} scope="project" />
               <details className="border-t border-border/50" data-testid="chain-launch-more">
                 <summary className="cursor-pointer rounded-control py-2.5 text-label text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">{t('launch.moreRules')}</summary>
                 <SpecRulesEditor rules={rules} onChange={setRules} show={REST} className="border-t border-border/50" />

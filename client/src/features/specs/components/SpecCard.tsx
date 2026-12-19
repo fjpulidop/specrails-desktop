@@ -154,7 +154,8 @@ export function SpecCard({
         ? 'border-accent-highlight/70 bg-card/70 ring-1 ring-accent-highlight/50'
         : 'border-border/40 bg-card/60 hover:bg-card/80 hover:border-border/60'
   const jiggleClass = jiggleMode ? 'motion-safe:animate-jiggle' : ''
-  const cardClass = `${baseClass} ${cursorClass} ${selection?.selected ? SELECTED_CARD_CLASS : variantClass} ${jiggleClass}`
+  // The card is its own container: what is least needed (its place in a chain) leaves first when the column is narrow.
+  const cardClass = `@container/card ${baseClass} ${cursorClass} ${selection?.selected ? SELECTED_CARD_CLASS : variantClass} ${jiggleClass}`
 
   return (
     <div
@@ -277,7 +278,7 @@ export function SpecCard({
       {/* Where its Spec stands: Intent, saved, being built, stopped (and by which rule), delivered, closed, discarded. */}
       <SpecStateBadge ticketId={ticket.id} status={ticket.status} />
       {/* Its place in a chain, when it is in one: the chain's name and "2/3". */}
-      <ChainChip specId={ticket.id} className="shrink-0" />
+      <ChainChip specId={ticket.id} compact className="hidden shrink-0 @[22rem]/card:inline-flex" />
       {contractRefining ? (
         <Badge
           variant="outline"

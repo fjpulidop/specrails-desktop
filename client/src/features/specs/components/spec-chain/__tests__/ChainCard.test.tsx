@@ -56,9 +56,11 @@ describe('a chain, as it is shown', () => {
   })
 
   it('is launched only once every Spec is saved, with the same rules for all of them', async () => {
-    const plan = card(chainOf({ standing: 'plan', members: [member(11, 'saved'), member(12, 'intent')] }))
+    const plan = card(chainOf({ standing: 'plan', total: 2, members: [member(11, 'saved'), member(12, 'intent')] }))
     expect(screen.getByTestId('chain-launch')).toBeDisabled()
     expect(screen.getByTestId('chain-note')).toHaveTextContent('1 Intent is not saved yet.')
+    // A plan has nothing finished to count: it says how many Specs it holds.
+    expect(screen.getByTestId('chain-progress')).toHaveTextContent('2 Specs')
     expect(plan.calls).toEqual([])
   })
 
@@ -136,6 +138,11 @@ describe('a Spec and its chain', () => {
     expect(chip).toHaveTextContent('2/2')
     expect(chip).toHaveAttribute('title', 'Milestone 1 · 2/2 · Waits for #11')
     expect(screen.getAllByTestId('spec-chain-chip')).toHaveLength(1)
+    // Where there is no room for the name, the place alone is shown and the name is still read out.
+    render(<ChainChip projectId="p1" specId={11} compact />)
+    const compact = screen.getAllByTestId('spec-chain-chip')[1]!
+    expect(compact).toHaveTextContent('1/2')
+    expect(compact.querySelector('.sr-only')).toHaveTextContent('Milestone 1')
   })
 
   it('joins the end of a chain that exists, or starts a new one named by the person', async () => {
