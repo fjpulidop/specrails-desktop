@@ -32,6 +32,7 @@ import { commitWorktreeAndVerify, defaultGitRunner } from './worktree-manager'
 import { defaultExec, publishDraftPr, pushBranch } from './modules/delivery/runtime/pr-publisher'
 import { PROVIDER_DEFAULT_MODEL } from './modules/specs/runtime/spec-models'
 import { verificationForAgent, type CheckCommand } from './modules/harness/domain/verification'
+import { LIVE_START_TEXT } from './modules/harness/domain/instructions'
 import { prepareIsolatedWorktree } from './modules/delivery/runtime/isolated-worktree'
 import { createAgentConversation, getAgentConversation } from './modules/agents/runtime/agent-store'
 import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
@@ -173,6 +174,12 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       announce(req, started.change)
       // What the checks say on the unchanged code, measured while the checkout is still fresh.
       if (started.created) void measureBaselineInBackground(env, id, error => console.warn(`[harness] baseline of spec ${id} was not measured:`, error instanceof Error ? error.message : error))
+      // A live build starts with the agent at work: pressing "build it live" is the go-ahead, and nothing
+      // else would tell the agent (a rail gets its start from the supervisor). Once per start.
+      const builder = started.change.record.conversationId ?? conversationId
+      if (body.mode === 'live' && record.state !== 'building' && started.change.record.state === 'building' && builder) {
+        void getAgentChatManager()?.startAutomaticTurn(builder, LIVE_START_TEXT, { turnKey: `spec-live-start:${context.project.id}:${id}:${started.change.record.updatedAt}`, label: 'Specrails' })
+      }
       res.json({ record: started.change.record, summary: summarizeSpec(started.change.record), workspace: started.workspace, created: started.created })
     } catch (error) { fail(res, error, 'start') }
   })

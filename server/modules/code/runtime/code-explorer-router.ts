@@ -705,7 +705,9 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
   })
 
   router.get('/tree', async (req: Request, res: Response) => {
-    const filter = req.query.filter ?? 'touched-by-ai'
+    // Every file by default: what AI runs touched is history (nothing records it any more), and an agent that
+    // asked for "the tree" of a project nobody touched yet was told it was empty.
+    const filter = req.query.filter ?? 'all'
     if (filter !== 'all' && filter !== 'touched-by-ai') {
       res.status(400).json({ error: 'invalid_tree_filter' }); return
     }

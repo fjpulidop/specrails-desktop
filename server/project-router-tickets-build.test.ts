@@ -14,6 +14,9 @@ vi.mock('./modules/harness/runtime/deliver-service', () => ({ deliver: (...args:
 
 import { createProjectRouter } from './project-router'
 import { getAgentConversation } from './modules/agents/runtime/agent-store'
+import { setAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
+import { LIVE_START_TEXT } from './modules/harness/domain/instructions'
+import type { AgentChatManager } from './modules/missions/runtime/agent-chat-manager'
 import { initDb } from './db'
 import { initDesktopDb } from './desktop-db'
 import type { ProjectRegistry, ProjectContext } from './project-registry'
@@ -122,6 +125,23 @@ describe('building a Spec', () => {
     expect(getAgentConversation(desktopDb, conversationId)).toMatchObject({ pinned_project_id: 'proj-1', title: 'Export' })
     // Started again, it goes on with the same one.
     expect((await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone' })).body.record.conversationId).toBe(conversationId)
+  })
+
+  it('gives a live build its go-ahead: the agent starts once, and a rail is left to its supervisor', async () => {
+    const startAutomaticTurn = vi.fn(async () => 'started' as const)
+    setAgentChatManager({ startAutomaticTurn, notifyConversationCreated: vi.fn() } as unknown as AgentChatManager)
+    try {
+      const id = await savedSpec()
+      expect((await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'live', conversationId: 'conv-1' })).status).toBe(200)
+      expect(startAutomaticTurn).toHaveBeenCalledTimes(1)
+      expect(startAutomaticTurn).toHaveBeenCalledWith('conv-1', LIVE_START_TEXT, expect.objectContaining({ label: 'Specrails' }))
+      // Pressed again while it builds: no second go-ahead.
+      await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'live', conversationId: 'conv-1' })
+      expect(startAutomaticTurn).toHaveBeenCalledTimes(1)
+      const alone = await savedSpec()
+      await request(app).post(`${api}/tickets/${alone}/build/start`).send({ mode: 'alone', conversationId: 'conv-2' })
+      expect(startAutomaticTurn).toHaveBeenCalledTimes(1)
+    } finally { setAgentChatManager(null) }
   })
 
   it('takes the agent’s decisions, amendments and proofs, and says what is left', async () => {

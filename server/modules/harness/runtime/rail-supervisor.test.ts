@@ -317,6 +317,43 @@ describe('the supervisor, running over the rails', () => {
   })
 })
 
+describe('watching a delivery made with the person present', () => {
+  const deliverLive = (id: number): void => { changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/y', prUrl: 'https://example.test/pr/9', commit: 'sha1' }, at)) }
+
+  it('tells its agent once when the checks fail, so the person hears of it, and stops watching once they pass', async () => {
+    const id = rail('conv-live', 'live')
+    deliverLive(id)
+    const p = ports()
+    ciAnswer = { state: 'failing', head: 'sha1', detail: 'CHANGELOG.md: add a line' }
+    await superviseRails(p); await superviseRails(p)
+    expect(said('ci')).toBe(1)
+    expect(talks.at(-1)).toMatchObject({ to: 'conv-live', text: expect.stringContaining('The person is here') })
+    expect(talks.at(-1)!.text).toContain('CHANGELOG.md: add a line')
+    changeSpec(env, id, (record, at) => markDelivered(record, { commit: 'sha2' }, at))
+    ciAnswer = { state: 'passing', head: 'sha2' }
+    await superviseRails(p)
+    expect(codes(id)).toEqual(['woken-ci', 'waiting-ci', 'finished'])
+    // Nothing about limits, progress or starting is ever said to a live build.
+    expect(talks.filter(talk => talk.kind === 'say')).toHaveLength(1)
+  })
+
+  it('takes no place from the rails, and leaves alone a delivery older than a day', async () => {
+    capacity = 1
+    const working = rail('conv-rail'), live = rail('conv-live', 'live')
+    deliverLive(live)
+    ciAnswer = { state: 'failing', head: 'sha1' }
+    const p = ports()
+    await superviseRails(p)
+    expect(codes(working)).toEqual(['started'])
+    const old = rail('conv-old', 'live')
+    deliverLive(old)
+    clock = Date.now() + 25 * 60 * 60 * 1000
+    const before = (p.ci as ReturnType<typeof vi.fn>).mock.calls.length
+    await superviseRails(p)
+    expect((p.ci as ReturnType<typeof vi.fn>).mock.calls.slice(before).some(([, record]) => (record as { id: number }).id === old)).toBe(false)
+  })
+})
+
 describe('closing what was merged', () => {
   const deliver = (id: number, pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }>): void => {
     changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/x', ...(pullRequests[0]?.prUrl ? { prUrl: pullRequests[0].prUrl } : {}), pullRequests, commit: 'c'.repeat(40) }, at))

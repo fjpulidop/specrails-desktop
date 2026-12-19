@@ -297,7 +297,7 @@ jira_* sync, plugins_* (incl. Headroom), code_* exploration, git_* (info, status
 | `plugins_deactivate` | write | — | Requires `id`. Turns a plugin off without uninstalling (Headroom: options.provider). |
 | `plugins_update` | write | — | Requires `id`. Applies manifest drift (Headroom: options.port changes the relay port). |
 | `plugins_health` | read | — | On-demand verify of one installed plugin (id), or Headroom diagnostics (id: headroom). |
-| `code_tree` | read | — | The file tree, AI-touched files by default. options: filter (touched-by-ai\|all), dir (one folder's own children, folders first; "." the root), withProvenance, ticketId, jobId. Pages with cursor. |
+| `code_tree` | read | — | The file tree, every file by default. options: filter (all\|touched-by-ai: files earlier AI runs touched, history), dir (one folder's own children, folders first; "." the root), withProvenance, ticketId, jobId. Pages with cursor. |
 | `code_find` | read | — | Requires `query`. Locates files by name, path suffix or fragment (ranked project-relative paths). Searches every repository when repository is omitted. |
 | `code_search` | read | — | Requires `query`. Literal source search (not regex). path narrows to a folder; options.caseSensitive. Searches every repository when repository is omitted. |
 | `code_read` | read | — | Requires `path`. A bounded page of a file with its content hash. options: startLine (default 1), endLine (default start+199, ≤ 500 lines), startColumn (resume a split line), expectedHash (refuse a changed file). Next page: nextLine. |

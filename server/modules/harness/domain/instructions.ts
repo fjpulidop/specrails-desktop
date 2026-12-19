@@ -35,6 +35,9 @@ A call that is rejected says why: put that right and call again. Only an answer 
 - When you believe you are done, call deliver. If it stops at a step, put that right and call deliver again. Never commit in order to deliver, push or open a pull request yourself: deliver does it.
 - The Spec has rules; spec shows them. You cannot change them. If going on would mean breaking one, stop and say which.`
 
+/** The go-ahead a live build starts with: the person pressed the button, and nothing would move until they also wrote. */
+export const LIVE_START_TEXT = 'The person started building this Spec with you. Look at spec, make your plan and build it. They are here: ask what would change the outcome, before amending a criterion and before delivering.'
+
 const MODE_TEXT: Record<SpecMode, string> = {
   live: `The person is here.
 - Ask what would change the outcome. Do not ask what you can find out.

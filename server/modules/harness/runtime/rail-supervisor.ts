@@ -93,11 +93,17 @@ export function noteHarnessOutcome(env: BuildEnv, id: number, failed: boolean): 
 }
 
 const isRail = (record: SpecRecord): boolean => record.mode === 'alone' && (record.state === 'building' || record.state === 'delivered') && !!record.conversationId
+/** How long the checks of a live delivery are watched: long enough for any CI, short enough that an old delivery never wakes an agent. */
+const LIVE_CI_WATCH_MS = 24 * 60 * 60 * 1000
+/** A Spec delivered with the person present whose pull request may still fail its checks. */
+const isLiveDelivery = (record: SpecRecord, now: number): boolean => (record.mode ?? 'live') === 'live' && record.state === 'delivered' && !!record.conversationId
+  && deliveredPullRequests(record).length > 0 && now - Date.parse(record.delivery?.deliveredAt ?? '') < LIVE_CI_WATCH_MS
 
 /** One pass over every rail. Returns what it did, for whoever wants to show or test it. */
 export async function superviseRails(ports: RailPorts): Promise<Array<{ projectId: string; id: number; action: RailAction }>> {
   const done: Array<{ projectId: string; id: number; action: RailAction }> = []
-  const rails = ports.projects().flatMap(project => listSpecRecords(project.env.projectHome).filter(isRail).map(record => ({ ...project, record })))
+  const now = ports.now().getTime()
+  const rails = ports.projects().flatMap(project => listSpecRecords(project.env.projectHome).filter(record => isRail(record) || isLiveDelivery(record, now)).map(record => ({ ...project, record })))
   // The places there are go to the rails that already started; the rest wait in the order they were saved.
   const states = new Map(rails.map(rail => [rail, readRailState(rail.env, rail.record.id) ?? fresh()] as const))
   let working = [...states.values()].filter(state => state.started && !state.finished).length
@@ -121,7 +127,8 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
       head = (checks as { head?: string }).head ?? record.delivery?.commits.at(-1)
       ci = { state: checks.state, wokenForThis: head !== undefined && state.wokenFor === head, ...('detail' in checks && checks.detail ? { detail: checks.detail } : {}) }
     }
-    const queued = !state.started && working >= ports.capacity()
+    // Only a rail takes one of the places: a live delivery is watched beside them.
+    const queued = record.mode === 'alone' && !state.started && working >= ports.capacity()
     // A spent limit of the project or the app holds the rail like a provider's usage limit: the turn that
     // runs ends, nothing new is said, and it goes on by itself once the limit resets or is raised.
     const limit = conversation.held === 'no' ? ports.limitSpent?.(projectId) ?? null : null

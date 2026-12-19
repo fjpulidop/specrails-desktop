@@ -5,6 +5,19 @@ import { RAIL_TEXTS, superviseRail, type RailFacts } from './supervisor'
 const facts = (over: Partial<RailFacts> = {}): RailFacts => ({ state: 'building', mode: 'alone', rules: DEFAULT_SPEC_RULES, turnLive: false, started: true, held: 'no', workedMs: 10 * 60_000, spentUsd: 1, idleTurns: 0, sameFailure: 0, harnessFailures: 0, told: {}, ...over })
 
 describe('the supervisor of a rail', () => {
+  it('watches only the checks of a delivery built with the person present, and tells its agent to bring the person in', () => {
+    const live = (over: Partial<RailFacts>): RailFacts => facts({ mode: 'live', state: 'delivered', ...over })
+    expect(superviseRail(facts({ mode: 'live', state: 'building' }))).toEqual({ kind: 'none' })
+    expect(superviseRail(live({ ci: { state: 'pending', wokenForThis: false } }))).toEqual({ kind: 'wait', why: 'ci' })
+    expect(superviseRail(live({ ci: { state: 'failing', wokenForThis: false, detail: 'lint' } }))).toEqual({ kind: 'tell', about: 'ci', text: RAIL_TEXTS.ciLive('lint') })
+    expect(superviseRail(live({ ci: { state: 'failing', wokenForThis: true } }))).toEqual({ kind: 'wait', why: 'ci' })
+    expect(superviseRail(live({ ci: { state: 'conflict', wokenForThis: false } }))).toMatchObject({ kind: 'tell', about: 'conflict' })
+    expect(superviseRail(live({ ci: { state: 'passing', wokenForThis: false } }))).toEqual({ kind: 'finish', why: 'passing', interrupt: false })
+    expect(superviseRail(live({ turnLive: true, ci: { state: 'failing', wokenForThis: false } }))).toEqual({ kind: 'none' })
+    // No limit speaks to a live build, however much work went into it.
+    expect(superviseRail(live({ workedMs: 10_000 * 60_000, ci: { state: 'pending', wokenForThis: false } }))).toEqual({ kind: 'wait', why: 'ci' })
+  })
+
   it('leaves alone what is not a rail: a Spec built with the person present, or one that is not being built', () => {
     expect(superviseRail(facts({ mode: 'live' }))).toEqual({ kind: 'none' })
     for (const state of ['intent', 'saved', 'stopped', 'closed', 'discarded'] as const) expect(superviseRail(facts({ state }))).toEqual({ kind: 'none' })

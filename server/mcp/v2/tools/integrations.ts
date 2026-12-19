@@ -629,7 +629,7 @@ export const integrationsTool = defineTool({
     // ── Code Explorer (read; summary regeneration is costly) ──
     code_tree: {
       tier: 'read',
-      doc: 'The file tree, AI-touched files by default. options: filter (touched-by-ai|all), dir (one folder\'s own children, folders first; "." the root), withProvenance, ticketId, jobId. Pages with cursor.',
+      doc: 'The file tree, every file by default. options: filter (all|touched-by-ai: files earlier AI runs touched, history), dir (one folder\'s own children, folders first; "." the root), withProvenance, ticketId, jobId. Pages with cursor.',
       handler: async (ctx, args) => {
         const scope = codeScope(ctx, args)
         const options = optionsOf(args)

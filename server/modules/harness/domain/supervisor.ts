@@ -72,10 +72,22 @@ export const RAIL_TEXTS = {
   noProgress: 'The same failure keeps coming back and nothing is moving. Stop repeating it: look at it another way, or take a different approach.',
   ci: (detail: string): string => `The checks of your pull request failed.${detail ? `\n\n${detail}` : ''}\n\nPut it right and call deliver again: the new commits go to the same pull request.`,
   conflict: (detail: string): string => `The branch your work started from moved on and your pull request no longer merges cleanly.${detail ? `\n\n${detail}` : ''}\n\nBring your branch up to date with it, resolve the conflicts, and call deliver again.`,
+  /** A live delivery: the person is here, so the fix is told and their yes asked before it goes out. */
+  ciLive: (detail: string): string => `The checks of the pull request you delivered failed.${detail ? `\n\n${detail}` : ''}\n\nPut it right. The person is here: tell them what failed and what you changed, and ask before you deliver again; the new commits go to the same pull request.`,
+  conflictLive: (detail: string): string => `The branch your work started from moved on and the pull request you delivered no longer merges cleanly.${detail ? `\n\n${detail}` : ''}\n\nBring your branch up to date and resolve the conflicts. The person is here: tell them, and ask before you deliver again.`,
 } as const
 
 export function superviseRail(facts: RailFacts): RailAction {
   const building = facts.state === 'building', delivered = facts.state === 'delivered'
+  // Built with the person: only its delivery is watched. Its checks speak to the agent, which tells the person;
+  // no limit, queue or progress rule applies (the person is there).
+  if (facts.mode === 'live') {
+    if (!delivered || facts.turnLive) return { kind: 'none' }
+    const ci = facts.ci
+    if (!ci || ci.state === 'none' || ci.state === 'passing') return { kind: 'finish', why: 'passing', interrupt: false }
+    if (ci.state === 'pending' || ci.wokenForThis) return { kind: 'wait', why: 'ci' }
+    return ci.state === 'conflict' ? { kind: 'tell', about: 'conflict', text: RAIL_TEXTS.conflictLive(ci.detail ?? '') } : { kind: 'tell', about: 'ci', text: RAIL_TEXTS.ciLive(ci.detail ?? '') }
+  }
   if (facts.mode !== 'alone' || !(building || delivered)) return { kind: 'none' }
   const budget = budgetUsed(facts)
   // Once delivered, a rail never "stops": the delivery stands. When a rule runs out it just ends,

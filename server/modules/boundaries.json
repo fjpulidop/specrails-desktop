@@ -878,6 +878,7 @@
   },
   "harness": {
     "publicEntries": [
+      "domain/instructions.ts",
       "domain/verification.ts",
       "runtime/build-service.ts",
       "runtime/build-turns.ts",
