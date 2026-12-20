@@ -381,15 +381,27 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
       expect(toastSuccess).not.toHaveBeenCalled()
     })
 
-    it('offers nothing for a Spec of a chain: it is merged with its chain', async () => {
-      const { calls } = await panel(delivered(), (call) => {
-        if (call.path.endsWith('/spec-chains')) return { body: { chains: [{ id: 'K1', name: 'M', state: 'running', standing: 'checks', total: 2, done: 0, createdAt: '', updatedAt: '', members: [{ id: 7, title: 'x', state: 'delivered', criteria: { total: 1, proven: 1 }, finished: false }, { id: 8, title: 'y', state: 'saved', criteria: { total: 1, proven: 0 }, finished: false }] }] } }
-        if (call.path === '/tickets/7/build/merge') return { body: { merge: { state: 'ready', pullRequests: [pr('ready')] } } }
-        return undefined
-      })
-      await screen.findByTestId('spec-chain-chip')
+    const chainWith = (over: Record<string, unknown>) => ({ id: 'K1', name: 'Synthwave', state: 'running', standing: 'checks', total: 2, done: 1, createdAt: '', updatedAt: '', members: [{ id: 6, title: 'x', state: 'delivered', criteria: { total: 1, proven: 1 }, finished: true }, { id: 7, title: 'y', state: 'delivered', criteria: { total: 1, proven: 1 }, finished: false }], ...over })
+
+    it('on a Spec of a chain, says it is merged with its chain until every Spec of it finished', async () => {
+      const { calls } = await panel(delivered(), (call) => call.path.endsWith('/spec-chains') ? { body: { chains: [chainWith({})] } } : undefined)
+      expect(await screen.findByTestId('spec-merge-with-chain')).toHaveTextContent('It is merged with its chain «Synthwave» once every Spec of it has finished.')
       expect(screen.queryByTestId('spec-merge')).not.toBeInTheDocument()
       expect(calls).toEqual([])
+    })
+
+    it('on a Spec of a finished chain, merges the chain\'s pull request from there', async () => {
+      const { calls } = await panel(delivered(), (call) => {
+        if (call.path.endsWith('/spec-chains')) return { body: { chains: [chainWith({ state: 'done', standing: 'done', done: 2, prUrl: URL_ })] } }
+        if (call.path === '/spec-chains/K1/merge') return call.method === 'GET' ? { body: { merge: { state: 'ready', chain: 'K1', pullRequests: [pr('ready')] } } } : { body: { merged: [URL_], queued: [], closed: [6, 7], merge: { state: 'merged', pullRequests: [pr('merged')] } } }
+        return undefined
+      })
+      const row = await screen.findByTestId('spec-merge')
+      expect(within(row).getByTestId('spec-merge-chain')).toHaveTextContent('With its chain «Synthwave»: one pull request for all its Specs.')
+      expect(row).toHaveTextContent('#28 can be merged into main')
+      fireEvent.click(within(row).getByTestId('spec-merge-action'))
+      fireEvent.click(within(await screen.findByTestId('spec-merge-confirm')).getByRole('button', { name: 'Merge' }))
+      await waitFor(() => expect(calls).toEqual([{ method: 'POST', path: '/spec-chains/K1/merge', body: {} }]))
     })
   })
 

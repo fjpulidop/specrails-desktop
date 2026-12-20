@@ -526,6 +526,8 @@
     "confirmTitle": "{{prs}} in {{base}} mergen?",
     "confirmBody": "Specrails mergt {{prs}} in {{base}} genau so, wie die Prüfungen bestanden haben. Von hier aus lässt sich das nicht rückgängig machen.",
     "done": "{{prs}} in {{base}} gemergt.",
-    "queued": "GitHub hat {{prs}} angenommen: er wird gemergt, sobald die Warteschlange es zulässt."
+    "queued": "GitHub hat {{prs}} angenommen: er wird gemergt, sobald die Warteschlange es zulässt.",
+    "withChain": "Mit ihrer Kette «{{name}}»: ein Pull-Request für alle ihre Specs.",
+    "chainNotDone": "Sie wird mit ihrer Kette «{{name}}» gemergt, sobald alle ihre Specs fertig sind."
   }
 }

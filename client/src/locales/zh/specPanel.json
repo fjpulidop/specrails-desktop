@@ -526,6 +526,8 @@
     "confirmTitle": "将 {{prs}} 合并到 {{base}}?",
     "confirmBody": "Specrails 会按检查通过时的状态将 {{prs}} 合并到 {{base}}。此处无法撤销。",
     "done": "已将 {{prs}} 合并到 {{base}}。",
-    "queued": "GitHub 已接受 {{prs}}:队列允许后即会合并。"
+    "queued": "GitHub 已接受 {{prs}}:队列允许后即会合并。",
+    "withChain": "随所在的链「{{name}}」一起:所有 Spec 共用一个拉取请求。",
+    "chainNotDone": "待链「{{name}}」的所有 Spec 完成后,会随链一起合并。"
   }
 }

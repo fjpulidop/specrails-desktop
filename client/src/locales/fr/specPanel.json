@@ -526,6 +526,8 @@
     "confirmTitle": "Fusionner {{prs}} dans {{base}} ?",
     "confirmBody": "Specrails fusionne {{prs}} dans {{base}} telle que ses vérifications sont passées. Impossible d’annuler d’ici.",
     "done": "{{prs}} fusionnée dans {{base}}.",
-    "queued": "GitHub a accepté {{prs}} : elle sera fusionnée dès que sa file le permettra."
+    "queued": "GitHub a accepté {{prs}} : elle sera fusionnée dès que sa file le permettra.",
+    "withChain": "Avec sa chaîne « {{name}} » : une seule pull request pour toutes ses Specs.",
+    "chainNotDone": "Elle est fusionnée avec sa chaîne « {{name}} » une fois toutes ses Specs terminées."
   }
 }

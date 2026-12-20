@@ -526,6 +526,8 @@
     "confirmTitle": "Merge {{prs}} into {{base}}?",
     "confirmBody": "Specrails merges {{prs}} into {{base}} exactly as its checks passed. It cannot be undone from here.",
     "done": "{{prs}} merged into {{base}}.",
-    "queued": "GitHub took {{prs}}: it is merged as soon as its queue allows."
+    "queued": "GitHub took {{prs}}: it is merged as soon as its queue allows.",
+    "withChain": "With its chain «{{name}}»: one pull request for all its Specs.",
+    "chainNotDone": "It is merged with its chain «{{name}}» once every Spec of it has finished."
   }
 }

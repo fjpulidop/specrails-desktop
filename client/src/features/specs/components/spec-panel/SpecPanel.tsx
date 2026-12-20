@@ -130,6 +130,10 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
       <SpecPersonTasks projectId={projectId} standing={standing} conversationId={conversationId} onChanged={refresh} onRelaunch={() => setLaunch('relaunch')} onStarted={started} />
       {/* Delivered to pull requests of its own: the person merges them here once GitHub lets them in. A Spec of a chain is merged with its chain. */}
       {record.state === 'delivered' && links.pullRequests.length > 0 && !inChain && <MergeRow projectId={projectId} target={{ spec: record.id }} refreshKey={record.updatedAt} onMerged={refresh} />}
+      {/* A Spec of a chain: the chain's pull request is merged from any of its Specs once all finished; until then, it says so. */}
+      {record.state === 'delivered' && inChain && (inChain.chain.standing === 'done' && inChain.chain.prUrl
+        ? <MergeRow projectId={projectId} target={{ chain: inChain.chain.id }} chainName={inChain.chain.name} refreshKey={`${record.updatedAt}:${inChain.chain.members.map((member) => member.state).join()}`} onMerged={refresh} />
+        : <p className="text-caption text-muted-foreground" data-testid="spec-merge-with-chain">{t('merge.chainNotDone', { name: inChain.chain.name })}</p>)}
 
       {record.state === 'intent' ? <IntentEditor projectId={projectId} record={record} unread={standing.unread} onChanged={refresh} /> : (
         <>

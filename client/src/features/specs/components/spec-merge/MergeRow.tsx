@@ -39,12 +39,14 @@ export function useMergeState(projectId: string, target: Target, refreshKey?: st
 
 const prName = (pr: MergeView['pullRequests'][number]): string => pr.number ? `#${pr.number}` : pr.url
 
-export function MergeRow({ projectId, target, refreshKey, onMerged, className }: {
+export function MergeRow({ projectId, target, refreshKey, onMerged, chainName, className }: {
   projectId: string
   target: Target
   /** Read GitHub again when this changes (the Spec or chain moved). */
   refreshKey?: string
   onMerged?: () => void
+  /** Shown on a Spec of a chain: what is merged is the chain's pull request, for all its Specs. */
+  chainName?: string
   className?: string
 }) {
   const { t } = useTranslation('specPanel')
@@ -70,6 +72,7 @@ export function MergeRow({ projectId, target, refreshKey, onMerged, className }:
       className={cn('flex flex-wrap items-start gap-x-3 gap-y-2 rounded-card border border-border bg-muted/40 px-3 py-2.5', className)}>
       <RunStateGlyph state={ready ? 'review' : view.reason === 'checks-pending' || view.reason === 'checking' ? 'queued' : 'blocked'} size="sm" className="mt-0.5" />
       <div className="min-w-[12rem] flex-1 text-body text-foreground">
+        {chainName && <p className="mb-0.5 text-caption text-muted-foreground" data-testid="spec-merge-chain">{t('merge.withChain', { name: chainName })}</p>}
         <p className="font-medium">{ready ? t('merge.ready', { prs: names, base }) : t('merge.waiting', { prs: names })}</p>
         <p className="mt-0.5 text-muted-foreground" data-testid="spec-merge-detail">{ready ? t('merge.readyDetail') : t(`merge.reason.${view.reason ?? 'unknown'}`, { base })}</p>
       </div>

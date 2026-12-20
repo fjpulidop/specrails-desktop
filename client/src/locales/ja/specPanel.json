@@ -526,6 +526,8 @@
     "confirmTitle": "{{prs}} を {{base}} にマージしますか?",
     "confirmBody": "Specrails は {{prs}} をチェックが通った状態のまま {{base}} にマージします。ここからは元に戻せません。",
     "done": "{{prs}} を {{base}} にマージしました。",
-    "queued": "GitHub が {{prs}} を受け付けました。キューが進み次第マージされます。"
+    "queued": "GitHub が {{prs}} を受け付けました。キューが進み次第マージされます。",
+    "withChain": "チェーン「{{name}}」と一緒に:すべての Spec でひとつのプルリクエストです。",
+    "chainNotDone": "チェーン「{{name}}」のすべての Spec が終わったら、チェーンと一緒にマージされます。"
   }
 }

@@ -526,6 +526,8 @@
     "confirmTitle": "Unire {{prs}} in {{base}}?",
     "confirmBody": "Specrails unisce {{prs}} in {{base}} così come i suoi controlli sono passati. Da qui non si può annullare.",
     "done": "{{prs}} unita in {{base}}.",
-    "queued": "GitHub ha accettato {{prs}}: verrà unita appena la sua coda lo consente."
+    "queued": "GitHub ha accettato {{prs}}: verrà unita appena la sua coda lo consente.",
+    "withChain": "Con la sua catena «{{name}}»: una sola pull request per tutte le sue Spec.",
+    "chainNotDone": "Viene unita con la sua catena «{{name}}» quando tutte le sue Spec sono finite."
   }
 }

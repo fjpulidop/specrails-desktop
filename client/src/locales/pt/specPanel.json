@@ -526,6 +526,8 @@
     "confirmTitle": "Integrar {{prs}} em {{base}}?",
     "confirmBody": "O Specrails integra {{prs}} em {{base}} tal como as verificações passaram. Não se pode desfazer a partir daqui.",
     "done": "{{prs}} integrado em {{base}}.",
-    "queued": "O GitHub aceitou {{prs}}: é integrado assim que a fila o permitir."
+    "queued": "O GitHub aceitou {{prs}}: é integrado assim que a fila o permitir.",
+    "withChain": "Com a sua cadeia «{{name}}»: um só pull request para todas as suas Specs.",
+    "chainNotDone": "É integrada com a sua cadeia «{{name}}» quando todas as suas Specs terminarem."
   }
 }
