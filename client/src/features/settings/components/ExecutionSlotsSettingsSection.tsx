@@ -18,7 +18,7 @@ import { notifyError } from '../../../lib/notify-error'
 // The app offers one generic preset (`heavy`: one machine-wide slot); the
 // server validates the same rules (server/shared/execution-slots.ts).
 
-export interface SlotClassSetting {
+interface SlotClassSetting {
   name: string
   capacity: number
   scope: 'project' | 'machine'
@@ -36,7 +36,7 @@ interface DraftClass {
   maxWaitSec: string
 }
 
-export const HEAVY_PRESET: SlotClassSetting = { name: 'heavy', capacity: 1, scope: 'machine' }
+const HEAVY_PRESET: SlotClassSetting = { name: 'heavy', capacity: 1, scope: 'machine' }
 const NAME_RE = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/
 
 function toDraft(entry: SlotClassSetting): DraftClass {

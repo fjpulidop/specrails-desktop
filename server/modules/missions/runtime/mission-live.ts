@@ -8,7 +8,7 @@
  * never started as a parallel turn.
  * In memory: a turn does not outlive the server that runs it.
  */
-export interface BackgroundTurnLive {
+interface BackgroundTurnLive {
   turnId: string
   startedAt: string
   /** What the agent has said so far (its last {@link MAX_TEXT} characters). */
@@ -37,7 +37,7 @@ export function backgroundTurnUsed(conversationId: string, turnId: string, tool:
 }
 
 /** How a background turn ended, when its session said (a gone session says nothing). */
-export interface BackgroundTurnOutcome {
+interface BackgroundTurnOutcome {
   status: string
   error: string | null
   /** Core's typed cause (contract 5.25): the provider's service or network failed. */

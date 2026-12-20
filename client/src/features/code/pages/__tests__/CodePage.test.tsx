@@ -183,7 +183,7 @@ describe('CodePage', () => {
       expect(screen.getByTestId('file-tree')).toHaveAttribute('data-job', 'job-1')
     })
     expect(screen.queryByPlaceholderText('job id')).not.toBeInTheDocument()
-    expect(screen.getByText('Job context')).toBeInTheDocument()
+    expect(screen.getByText('Earlier job')).toBeInTheDocument()
   })
 
   it('persists tree width when the splitter is double-clicked', () => {
@@ -234,5 +234,4 @@ describe('CodePage', () => {
     expect(screen.getByTestId('file-viewer')).toBeVisible()
     expect(screen.getByTestId('file-tree')).not.toBeVisible()
   })
-
 })

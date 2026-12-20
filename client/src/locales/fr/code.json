@@ -1,7 +1,6 @@
 {
   "page": {
-    "resizeFileTree": "Redimensionner l'arborescence de fichiers",
-    "selectFile": "Sélectionnez un fichier pour l'afficher."
+    "resizeFileTree": "Redimensionner l'arborescence de fichiers"
   },
   "resizer": {
     "hint": "Glissez pour redimensionner. Double-cliquez pour réinitialiser."
@@ -17,15 +16,14 @@
     "generating": "Génération…",
     "regenerating": "Régénération…",
     "summaryUnavailable": "Résumé indisponible : {{reason}}",
-    "jobContext": "Contexte du job",
+    "jobContext": "Ancien job",
     "clear": "Effacer"
   },
   "provenancePanel": {
-    "jobTitle": "Job {{jobId}}",
+    "jobTitle": "Ancien job {{jobId}}",
     "specTitle": "Spec #{{ticketId}}",
     "touchedFiles_one": "{{count}} fichier touché",
-    "touchedFiles_other": "{{count}} fichiers touchés",
-    "log": "Log"
+    "touchedFiles_other": "{{count}} fichiers touchés"
   },
   "kind": {
     "created": "créé",
@@ -43,19 +41,14 @@
     "markdownViewMode": "Mode d'affichage Markdown",
     "preview": "Aperçu",
     "raw": "Brut",
-    "missingFile": "Ce fichier a été touché par un job IA mais n'existe plus dans l'arbre de travail.",
+    "missingFile": "Ce fichier a été modifié par l’IA mais n’existe plus dans l’arbre de travail.",
     "binaryFile": "Fichier binaire.",
     "tooLarge": "Fichier trop volumineux pour l'aperçu ({{size}} MB).",
     "noContent": "Aucun contenu disponible.",
     "pathCopied": "Chemin copié",
     "copyPathFailed": "Impossible de copier le chemin",
-    "budgetPrompt": "Outrepasser le plafond de budget ?",
-    "edit": "Modifier",
-    "save": "Enregistrer",
-    "saving": "Enregistrement…",
-    "saved": "Fichier enregistré",
-    "saveFailed": "Échec de l'enregistrement",
-    "budgetPromptBody": "Le plafond du budget IA pour les résumés de fichiers est atteint. Régénérer quand même lance un résumé supplémentaire au-delà du plafond.",
+    "budgetPrompt": "Outrepasser le plafond de dépense ?",
+    "budgetPromptBody": "Le plafond de dépense IA pour les résumés de fichiers est atteint. Régénérer quand même produit un résumé de plus au-delà du plafond.",
     "budgetPromptConfirm": "Régénérer quand même"
   },
   "summary": {
@@ -93,15 +86,15 @@
       "created": "Ce fichier a été créé lors de l'implémentation de cette spec.",
       "modified": "Ce fichier a été modifié lors de l'implémentation de cette spec.",
       "deleted": "Ce fichier a été supprimé lors de l'implémentation de cette spec.",
-      "createdNoSpec": "Ce fichier a été créé par un job d'IA.",
-      "modifiedNoSpec": "Ce fichier a été modifié par un job d'IA.",
-      "deletedNoSpec": "Ce fichier a été supprimé par un job d'IA."
+      "createdNoSpec": "Ce fichier a été créé par un ancien job d’IA.",
+      "modifiedNoSpec": "Ce fichier a été modifié par un ancien job d’IA.",
+      "deletedNoSpec": "Ce fichier a été supprimé par un ancien job d’IA."
     },
     "explain": "Expliquer ce changement",
     "explaining": "Explication en cours…",
     "explainFailed": "Impossible de générer l'explication",
     "explainUnavailable": "L'explication par IA est indisponible, car le fournisseur sélectionné ne peut pas imposer un mode de sortie seule sécurisé.",
-    "budgetReached": "Budget IA mensuel atteint.",
+    "budgetReached": "Plafond mensuel de dépense IA atteint.",
     "generateAnyway": "Générer quand même",
     "explainedBy": "Expliqué par {{model}}",
     "linesAdded": "Lignes ajoutées",
@@ -113,17 +106,16 @@
     "title_other": "Historique des modifications IA · {{count}} changements",
     "show": "Afficher",
     "hide": "Masquer",
-    "unknownJob": "job inconnu",
-    "filterByJob": "Filtrer Code par le job {{jobId}}",
+    "unknownJob": "ancien job inconnu",
+    "filterByJob": "Filtrer Code par l’ancien job {{jobId}}",
     "diff": "Diff",
     "openSpec": "Ouvrir la spec #{{ticketId}}",
     "specChip": "spec #{{ticketId}}",
     "loadingDiff": "Chargement du diff...",
-    "diffUnavailable": "Diff indisponible pour cette modification historique. Les nouveaux jobs enregistreront les patchs automatiquement.",
-    "diffTruncated": "[diff tronqué]"
+    "diffUnavailable": "Diff indisponible pour ce changement ancien : il a été enregistré avant que Specrails ne stocke les patchs."
   },
   "tree": {
-    "jobFiles": "Fichiers du job",
+    "jobFiles": "Fichiers de l’ancien job",
     "specFiles": "Fichiers de la spec",
     "touchedByAi": "Touchés par l'IA",
     "allFiles": "Tous les fichiers",
@@ -132,28 +124,26 @@
     "touchedCount_one": "{{count}} fichier touché par l'IA",
     "touchedCount_other": "{{count}} fichiers touchés par l'IA",
     "loadingFiles": "Chargement des fichiers…",
-    "emptyTouched": "Aucun fichier touché par l'IA pour l'instant. Lancez un job ou passez à Tous les fichiers.",
+    "emptyTouched": "Aucun fichier touché par l’IA enregistré. Passez à Tous les fichiers.",
     "showAllFiles": "Afficher tous les fichiers",
     "noFiles": "Aucun fichier.",
     "folderTouched_one": "{{count}} fichier touché par l'IA sous ce dossier",
     "folderTouched_other": "{{count}} fichiers touchés par l'IA sous ce dossier",
-    "jobTitle": "Job {{jobId}}",
+    "jobTitle": "Ancien job {{jobId}}",
     "createdBySpec": "Créé lors de l'implémentation de la spec #{{id}}",
     "modifiedBySpec": "Modifié lors de l'implémentation de la spec #{{id}}",
-    "latestTitleCreated": "Le dernier job IA a ajouté ce fichier",
-    "latestTitleModified": "Le dernier job IA a modifié ce fichier",
-    "latestTitleDeleted": "Le dernier job IA a supprimé ce fichier",
+    "latestTitleCreated": "Le dernier changement IA enregistré a ajouté ce fichier",
+    "latestTitleModified": "Le dernier changement IA enregistré a modifié ce fichier",
+    "latestTitleDeleted": "Le dernier changement IA enregistré a supprimé ce fichier",
     "loadFailed": "Impossible de charger l’arborescence. Les fichiers visibles proviennent du dernier chargement réussi.",
     "partial": "Arborescence partielle. Affinez le dossier ou le nom avec Rechercher, ou actualisez."
   },
   "monaco": {
-    "loadFailed": "Échec du chargement de l'afficheur de code.",
-    "reload": "Recharger",
-    "loadingEditor": "Chargement de l'éditeur…"
+    "loadFailed": "Échec du chargement de l'afficheur de code."
   },
   "ticketFiles": {
     "title": "Fichiers touchés par cette spec",
-    "jobTitle": "Job {{jobId}}",
+    "jobTitle": "Ancien job {{jobId}}",
     "loading": "Chargement des fichiers enregistrés…",
     "loadFailed": "Impossible de charger les fichiers enregistrés.",
     "retry": "Réessayer",
@@ -177,7 +167,7 @@
     "description": "Explorez vos dépôts, trouvez le code recherché et suivez les changements de Specrails.",
     "findCode": "Trouver du code",
     "viewActivity": "Explorer les changements",
-    "sourceHint": "Fichiers affiche le contenu actuel du dépôt enregistré. Activité conserve les changements des exécutions, y compris le travail non intégré."
+    "sourceHint": "Fichiers montre la copie enregistrée actuelle. Activité conserve les changements enregistrés par Specrails, y compris le travail jamais intégré."
   },
   "search": {
     "find": "Noms de fichiers",
@@ -201,11 +191,11 @@
     "noMatchesPartial": "Aucun résultat dans la partie examinée. Des fichiers ou dépôts restent à parcourir."
   },
   "activity": {
-    "description": "Changements enregistrés par Specrails, regroupés par dépôt et exécution.",
+    "description": "Changements enregistrés par Specrails, regroupés par dépôt et par le travail qui les a faits.",
     "scope": "Portée de l’activité",
     "failed": "Impossible de charger l’activité enregistrée.",
     "partial": "Cet historique est incomplet. Actualisez ou choisissez un dépôt pour voir plus d’entrées.",
-    "empty": "Aucun changement enregistré dans ce périmètre. Les exécutions terminées apparaîtront ici.",
+    "empty": "Aucun changement enregistré dans ce périmètre.",
     "patch": "Patch disponible",
     "partialPatch": "Patch partiel",
     "noPatch": "Aucun patch enregistré",
@@ -215,7 +205,7 @@
   "reader": {
     "currentFile": "Fichier actuel",
     "recordedChange": "Changement enregistré",
-    "recordedNotice": "Ce patch décrit une exécution passée. Il peut différer du contenu actuel du dépôt enregistré.",
+    "recordedNotice": "Ce patch enregistre un changement antérieur. Il peut différer de la copie enregistrée actuelle.",
     "diffFailed": "Impossible de charger le changement enregistré.",
     "retry": "Réessayer",
     "patchIncomplete": "Le patch enregistré est incomplet. Le contenu manquant ne peut pas être reconstitué à partir de cet enregistrement.",

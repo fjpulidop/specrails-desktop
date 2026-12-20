@@ -80,7 +80,7 @@ export function loadDesktopToken(): string | null {
 }
 
 
-export function requestTimeoutError(url: string, timeoutMs: number): Error {
+function requestTimeoutError(url: string, timeoutMs: number): Error {
   return new Error(`Request to ${url} timed out after ${timeoutMs}ms`)
 }
 

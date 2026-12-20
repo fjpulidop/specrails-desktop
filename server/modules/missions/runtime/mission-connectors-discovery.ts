@@ -35,21 +35,21 @@ import {
   type ProviderConnectors,
 } from './mission-connectors'
 
-export const MISSION_CONNECTOR_SIZES_SETTING_KEY = 'mission_connector_sizes'
+const MISSION_CONNECTOR_SIZES_SETTING_KEY = 'mission_connector_sizes'
 
 /** How long a discovery stays fresh before the next read refreshes it in the background. */
 const INVENTORY_TTL_MS = 10 * 60_000
 const CLAUDE_LIST_TIMEOUT_MS = 30_000
 const SIZE_PROBE_TIMEOUT_MS = 20_000
 
-export interface ConnectorInventory {
+interface ConnectorInventory {
   detectedAt: string
   byProvider: Record<ConnectorProvider, { detected: boolean; connectors: DetectedConnector[] }>
   /** The claude.ai list came from Claude Code's memory, not a live probe. */
   claudeAccountListStale: boolean
 }
 
-export interface MissionConnectorsOptions {
+interface MissionConnectorsOptions {
   db: DbInstance
   env?: NodeJS.ProcessEnv
   /** Home directory (tests). */
@@ -84,7 +84,7 @@ async function readJson(file: string): Promise<unknown> {
 }
 
 /** `claude mcp list` in a neutral cwd, killed (with its children) after a timeout. */
-export function runClaudeMcpList(options: { binary?: string; cwd: string; timeoutMs?: number; env?: NodeJS.ProcessEnv }): Promise<string | null> {
+function runClaudeMcpList(options: { binary?: string; cwd: string; timeoutMs?: number; env?: NodeJS.ProcessEnv }): Promise<string | null> {
   return new Promise((resolve) => {
     let out = ''
     let settled = false
@@ -117,7 +117,7 @@ export function runClaudeMcpList(options: { binary?: string; cwd: string; timeou
  * The command is the user's own config entry, the same one the provider
  * starts at every mission turn; only run on an explicit "Measure".
  */
-export function probeStdioTools(command: string, args: string[], env: Record<string, string>, timeoutMs = SIZE_PROBE_TIMEOUT_MS): Promise<{ tools: number; chars: number } | null> {
+function probeStdioTools(command: string, args: string[], env: Record<string, string>, timeoutMs = SIZE_PROBE_TIMEOUT_MS): Promise<{ tools: number; chars: number } | null> {
   return new Promise((resolve) => {
     let settled = false
     let buffer = ''

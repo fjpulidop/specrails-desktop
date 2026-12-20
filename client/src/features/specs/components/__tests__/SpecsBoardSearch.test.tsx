@@ -14,9 +14,6 @@ vi.mock('../../../../hooks/useDesktop', () => ({
     removeProject: async () => {},
     isLoading: false,
     isSwitchingProject: false,
-    setupProjectIds: new Set(),
-    startSetupWizard: () => {},
-    completeSetupWizard: () => {},
   }),
 }))
 vi.mock('@dnd-kit/core', () => ({ useDroppable: () => ({ isOver: false, setNodeRef: vi.fn() }) }))
@@ -26,7 +23,8 @@ vi.mock('@dnd-kit/sortable', () => ({
   useSortable: () => ({ attributes: {}, listeners: {}, setNodeRef: vi.fn(), transform: null, transition: undefined, isDragging: false }),
 }))
 vi.mock('@dnd-kit/utilities', () => ({ CSS: { Transform: { toString: () => '' }, Translate: { toString: () => '' } } }))
-vi.mock('../ProposeSpecModal', () => ({ ProposeSpecModal: () => null }))
+
+vi.mock('../../../missions/lib/workspace-mission', () => ({ startProjectMission: vi.fn(async () => 'conv-1') }))
 
 import { SpecsBoard } from '../SpecsBoard'
 

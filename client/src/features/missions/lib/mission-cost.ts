@@ -9,7 +9,7 @@ import { requestJson } from '../../../lib/api-response'
  * an estimate carved out of them (`estimated: true`), and the agent's own share
  * plus the sub-agents' always sums to the billed turns.
  */
-export interface CostSubagent {
+interface CostSubagent {
   subagentId: string
   parentId: string | null
   description: string
@@ -23,7 +23,7 @@ export interface CostSubagent {
   delegated: { provider: string; model: string | null } | null
 }
 
-export interface CostPlanStep {
+interface CostPlanStep {
   title: string | null
   step: string | null
   costUsd: number
@@ -37,7 +37,7 @@ export interface CostPlanStep {
  * attribution are being split from their session history, `partial` when some
  * billed cost has no split. Absent from older servers.
  */
-export interface CostAttribution {
+interface CostAttribution {
   status: 'complete' | 'partial' | 'rebuilding'
   billedUsd: number
   attributedUsd: number
@@ -64,7 +64,7 @@ export interface CostMetrics {
   replyLatency: { samples: number; medianMs: number | null; p90Ms: number | null }
 }
 
-export interface MissionCost {
+interface MissionCost {
   conversationId: string
   costUsd: number
   turns: number
@@ -73,14 +73,8 @@ export interface MissionCost {
   metrics: CostMetrics
 }
 
-export async function getMissionCost(conversationId: string): Promise<MissionCost> {
+async function getMissionCost(conversationId: string): Promise<MissionCost> {
   return requestJson(`${API_ORIGIN}/api/agent/conversations/${encodeURIComponent(conversationId)}/cost`)
-}
-
-/** A breakdown only once it has something to say (attributed turns or measured metrics). */
-export function hasCostDetails(breakdown: CostBreakdown | null | undefined, metrics: CostMetrics | null | undefined): boolean {
-  return (!!breakdown && (breakdown.attributed.turns > 0 || breakdown.subagents.length > 0))
-    || (!!metrics && (metrics.apiCalls !== null || metrics.replyLatency.samples > 0 || metrics.completedPlanSteps > 0))
 }
 
 const FRESH_MS = 15_000

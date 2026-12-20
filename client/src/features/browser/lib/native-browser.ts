@@ -91,7 +91,7 @@ export function rectToBounds(rect: { left: number; top: number; width: number; h
 }
 
 export type InvokeFn = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>
-export type ListenFn = (
+type ListenFn = (
   event: string,
   cb: (e: { payload: NativeBrowserEvent }) => void,
 ) => Promise<() => void>

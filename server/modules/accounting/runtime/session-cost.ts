@@ -12,7 +12,7 @@ export interface ConversationModel {
 }
 
 /** Runs one attribution write; live projection wraps it in a savepoint (`attributeSafely`). */
-export type AttributionGuard = (label: string, write: () => void) => void
+type AttributionGuard = (label: string, write: () => void) => void
 
 const direct: AttributionGuard = (_label, write) => write()
 

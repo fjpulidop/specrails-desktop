@@ -10,8 +10,7 @@ import { notifyError } from '../../../../lib/notify-error'
  * onboarding wizard. One card per built-in theme — rendered from the
  * `THEME_IDS` registry so adding a theme requires zero changes here. Click
  * to apply optimistically and persist to the server. Failure reverts to the
- * previously active theme. No live preview on hover (intentional v1
- * decision — see openspec/changes/add-hub-theme-system/design.md D7).
+ * previously active theme. No live preview on hover (intentional).
  */
 export function ThemePickerGrid() {
   const { t: tr } = useTranslation('settings')

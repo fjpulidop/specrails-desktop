@@ -33,7 +33,7 @@
     },
     "select": {
       "active": "要素をクリックするかドラッグ…",
-      "start": "選択してスペックを作成",
+      "start": "選択して Spec を作成",
       "hint": "ハイライトされた要素をクリックしてキャプチャするか、任意の矩形をドラッグしてください。パンくず (または ↑/↓) で調整できます。Esc でキャンセル。"
     },
     "closeBrowser": "ブラウザを閉じる",
@@ -51,7 +51,6 @@
       "hint": "↑ 親 · ↓ 子"
     },
     "toast": {
-      "captured": "ページの選択範囲をキャプチャしました",
       "captureFailed": "キャプチャに失敗しました"
     }
   },
@@ -73,28 +72,8 @@
     "capturedAlt": "キャプチャした選択範囲",
     "discardConfirm": "注釈を破棄しますか？",
     "reselect": "再選択",
-    "createSpec": "スペックを作成",
+    "createSpec": "Spec を作成",
     "skipContinue": "スキップして続行"
-  },
-  "domPanel": {
-    "header": "キャプチャしたページ · {{title}}",
-    "badge": {
-      "elements_one": "{{count}} 要素",
-      "elements_other": "{{count}} 要素",
-      "tokens": "トークン",
-      "requests": "{{count}} req",
-      "truncated": "切り捨て"
-    },
-    "removeLabel": "キャプチャしたページコンテキストを削除",
-    "noMarkup": "(マークアップは取得されていません)",
-    "appliedCss": "適用された CSS",
-    "appliedCssTruncated": "適用された CSS (切り捨て)",
-    "designTokens": "デザイントークン",
-    "fonts": "フォント:",
-    "copyJson": "JSON としてコピー",
-    "copied": "コピーしました！",
-    "network_one": "ネットワーク · {{count}} 件のリクエスト",
-    "network_other": "ネットワーク · {{count}} 件のリクエスト"
   },
   "session": {
     "connectionError": "接続エラー",

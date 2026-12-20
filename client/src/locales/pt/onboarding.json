@@ -2,41 +2,40 @@
   "entry": {
     "try": "Experimente num projeto de exemplo",
     "cost": "Olhar é grátis. Executar uma spec custa cerca de {{usd}} (≈ estimativa).",
-    "local": "Olhar é grátis. Corre no teu motor local, sem custo de API.",
-    "recordedOnly": "Ainda não há nenhum fornecedor de IA pronto, por isso podes ver uma execução gravada."
+    "local": "Olhar é grátis. Corre no seu motor local, sem custo de API.",
+    "recordedOnly": "Ainda não há nenhum fornecedor de IA pronto, por isso pode ver uma execução gravada."
   },
   "dialog": {
-    "title": "Experimenta o Specrails num projeto de exemplo",
-    "description": "Um jogo pequeno e três specs já escritas. Vais ver uma spec percorrer um rail até um pacote de revisão, sem tocar no teu próprio código.",
+    "title": "Experimente o Specrails num projeto de exemplo",
+    "description": "Um jogo pequeno e três specs já escritas. Vai ver uma spec ser construída num rail e entregue, sem tocar no seu próprio código.",
     "gets": {
       "repo": "Um pequeno jogo web ({{name}}) no seu próprio repositório git",
-      "specs": "Três specs já escritas no teu quadro",
+      "specs": "Três specs já escritas no seu quadro",
       "nothingRuns": "Nada corre até carregares em Executar"
     },
     "folder": "Pasta",
-    "folderHint": "Criada aqui, dentro da tua pasta pessoal. Uma pasta existente nunca é substituída.",
+    "folderHint": "Criada aqui, dentro da sua pasta pessoal. Uma pasta existente nunca é substituída.",
     "choose": "Escolher pasta",
-    "chooseTitle": "Escolhe onde criar o exemplo",
+    "chooseTitle": "Escolha onde criar o exemplo",
     "runLater": "Quando executares uma spec mais tarde",
-    "localAlso": "O teu motor local ({{engine}}) também está disponível, sem custo de API.",
-    "noProvider": "Ainda não há nenhum fornecedor de IA pronto. Podes criar o exemplo e ver uma execução gravada na mesma.",
-    "notSignedIn": "O teu fornecedor de IA está instalado mas sem sessão iniciada. Podes criar o exemplo e ver uma execução gravada na mesma.",
+    "localAlso": "O seu motor local ({{engine}}) também está disponível, sem custo de API.",
+    "noProvider": "Ainda não há nenhum fornecedor de IA pronto. Pode criar o exemplo e ver uma execução gravada na mesma.",
+    "notSignedIn": "O seu fornecedor de IA está instalado mas sem sessão iniciada. Pode criar o exemplo e ver uma execução gravada na mesma.",
     "create": "Criar projeto de exemplo",
     "creating": "A criar…",
     "errors": {
-      "path_exists": "Essa pasta já existe. Escolhe outra.",
-      "outside_home": "O exemplo tem de ficar dentro da tua pasta pessoal.",
-      "generic": "Não foi possível criar o projeto de exemplo. Tenta novamente."
+      "path_exists": "Essa pasta já existe. Escolha outra.",
+      "outside_home": "O exemplo tem de ficar dentro da sua pasta pessoal.",
+      "generic": "Não foi possível criar o projeto de exemplo. Tente novamente."
     }
   },
   "cost": {
     "minutes": "cerca de {{low}}–{{high}} min",
-    "local": "Sem custo de API: corre no teu motor local · {{time}} (estimativa)",
-    "plan": "Usa o teu plano, sem custo extra · {{time}} (estimativa)",
+    "local": "Sem custo de API: corre no seu motor local · {{time}} (estimativa)",
+    "plan": "Usa o seu plano, sem custo extra · {{time}} (estimativa)",
     "metered": "≈ {{usd}} · {{time}} (estimativa)",
     "unknown": "≈ {{usd}} se faturado por utilização · {{time}} (estimativa)",
-    "using": "{{model}} em {{provider}}",
-    "cap": "Para e pergunta antes de ultrapassar {{cap}}."
+    "using": "{{model}} em {{provider}}"
   },
   "guide": {
     "label": "Guia do projeto de exemplo",
@@ -45,8 +44,8 @@
     "back": "Anterior",
     "next": "Seguinte",
     "done": "Concluído",
-    "ending": "Esse é o ciclo completo. Agora aplica-o ao teu próprio código.",
-    "addOwn": "Agora adiciona o teu próprio projeto",
+    "ending": "Esse é o percurso completo. Agora aplique-o ao seu próprio código.",
+    "addOwn": "Agora adicione o seu próprio projeto",
     "remove": "Remover exemplo"
   },
   "steps": {
@@ -56,31 +55,25 @@
     },
     "rail": {
       "title": "O rail",
-      "body": "Um rail leva uma spec até uma alteração concluída: escreve-a, testa-a e fica à tua espera. Inicia a primeira."
+      "body": "Um rail constrói uma Spec sozinho até uma alteração terminada: prova cada critério de aceitação e depois entrega-a. Lança a primeira."
     },
     "review": {
       "title": "A revisão",
-      "body": "Nada é integrado sozinho. Quando a execução termina, um pacote de revisão mostra o que mudou e deixa-te aceitar ou descartar."
+      "body": "Nada é integrado sozinho. Quando o rail entrega, o pull request da Spec fica à sua espera: é você quem decide o que lhe acontece."
     }
   },
   "run": {
     "noProvider": "Não há nenhum fornecedor de IA pronto neste computador, por isso ainda não é possível uma execução real. Uma execução gravada mostra o mesmo percurso.",
-    "notSignedIn": "O teu fornecedor de IA não tem sessão iniciada, por isso ainda não é possível uma execução real. Uma execução gravada mostra o mesmo percurso.",
+    "notSignedIn": "O seu fornecedor de IA não tem sessão iniciada, por isso ainda não é possível uma execução real. Uma execução gravada mostra o mesmo percurso.",
     "watchRecording": "Ver uma execução gravada",
     "recheck": "Verificar novamente",
     "recordingNote": "É uma gravação: nada corre e nada é cobrado.",
     "started": "Iniciada. Demora cerca de {{low}}–{{high}} min; acompanha-a no rail.",
-    "engine": "Executar em",
-    "engineLocal": "Motor local ({{provider}})",
-    "engineCloud": "{{provider}}",
     "cta": "Executar a primeira spec",
     "launching": "A iniciar…",
-    "preparing": "A preparar o espaço de trabalho do projeto. Demora só um momento.",
-    "workspaceFailed": "Não foi possível preparar o espaço de trabalho.",
-    "retryWorkspace": "Tentar novamente",
-    "overBudget": "O orçamento de hoje já foi atingido. Aumenta-o em Análises ▸ Orçamento e tenta novamente.",
-    "failed": "Não foi possível iniciar a execução. Tenta novamente.",
-    "failedDetail": "Não foi possível iniciar a execução: {{detail}}"
+    "overBudget": "O limite de hoje já foi atingido. Aumente-o em Análises ▸ Limites de gasto e tente novamente.",
+    "failed": "Não foi possível lançar a spec. Tente novamente.",
+    "failedDetail": "Não foi possível lançar a spec: {{detail}}"
   },
   "pill": {
     "label": "Projeto de exemplo",
@@ -88,7 +81,7 @@
   },
   "remove": {
     "title": "Remover o projeto de exemplo?",
-    "description": "Sai dos teus projetos. A pasta fica no disco, a menos que a elimines abaixo.",
+    "description": "Sai dos seus projetos. A pasta fica no disco, a menos que a elimine abaixo.",
     "deleteFolder": "Eliminar também a pasta do exemplo",
     "irreversible": "Eliminar ficheiros não pode ser desfeito.",
     "confirm": "Remover exemplo",
@@ -103,24 +96,24 @@
   },
   "recording": {
     "title": "Uma execução gravada",
-    "description": "Como é uma primeira execução concluída, da spec ao pacote de revisão.",
+    "description": "Como se constrói a primeira spec, desde a spec até à entrega.",
     "badge": "Gravação: nada está a correr e nada é cobrado",
     "logLabel": "Registo da execução gravada",
     "lines": {
-      "setup": "Preparação do ambiente",
-      "specPhase": "Fase: escrever a alteração",
-      "specDone": "Alteração escrita para «Adicionar um botão Reiniciar»",
-      "implementPhase": "Fase: implementar",
+      "setup": "Cópia pronta no seu próprio branch",
+      "specPhase": "O agente lê a spec e planeia a alteração",
+      "specDone": "Plano pronto para “Adicionar um botão Recomeçar”",
+      "implementPhase": "A construir a alteração",
       "implementDone": "A compilação passa · 4 ficheiros modificados",
-      "testPhase": "Fase: testes",
+      "testPhase": "A provar cada critério de aceitação",
       "testDone": "5 testes a passar",
-      "reviewPhase": "Fase: revisão",
-      "shipped": "PRONTO PARA REVISÃO · confiança 91/100"
+      "reviewPhase": "Revisão independente da alteração",
+      "shipped": "Entregue · o pull request aguarda a sua revisão"
     },
-    "packet": {
-      "title": "Pacote de revisão (gravado)",
-      "summary": "{{tests}} testes a passar · confiança {{confidence}}/100. A alteração está pronta para a tua decisão.",
-      "decision": "Numa execução real decides aqui: aceitar a alteração ou descartá-la. Nada é integrado sem ti."
+    "delivery": {
+      "title": "Pull request (gravado)",
+      "summary": "{{tests}} testes a passar · todos os critérios de aceitação provados. A alteração está pronta para a sua decisão.",
+      "decision": "A sério, o pull request da spec aguarda-o aqui: é você quem decide o que lhe acontece. Nada é integrado sem si."
     },
     "replay": "Repetir",
     "close": "Fechar"
@@ -154,10 +147,10 @@
         "items": {
           "parallel": {
             "title": "Trabalho isolado e em paralelo",
-            "body": "Cada alteração avança no seu próprio worktree: várias ao mesmo tempo, com o seu ramo intacto."
+            "body": "Cada Spec é construída na sua própria cópia, por isso várias podem avançar ao mesmo tempo e o seu branch fica limpo."
           },
           "overnight": {
-            "title": "Autonomia durante a noite",
+            "title": "Constrói sozinho durante a noite",
             "body": "Os rails continuam a construir e a verificar enquanto dorme, dentro dos limites que definir."
           },
           "phone": {
@@ -174,17 +167,13 @@
         "title": "Comece por pedir",
         "body": "Isto é a Missão, onde se trabalha a conversar. Escreva o que quer por palavras suas: o agente lê o seu projeto e faz o trabalho nesta conversa."
       },
-      "level": {
-        "title": "Os limites são seus",
-        "body": "Observa só lê. Edita cria e altera coisas reversíveis. Opera também lança execuções de IA, que têm custo. Autónomo pode ainda eliminar e terminar. Clique para mudar."
-      },
       "engine": {
         "title": "Onde e com que IA",
         "body": "Escolha o projeto em que o agente trabalha, o modelo de IA e o quanto raciocina."
       },
       "start": {
         "title": "Não sabe por onde começar?",
-        "body": "Comece por um problema e o agente acorda consigo o que construir. Depois escolhe: Explorar, para o fazerem juntos, ou Delegar, para o entregar e rever no fim."
+        "body": "Comece por um problema: o agente combina consigo o que construir e escreve-o como um Intent. Guardado, torna-se uma Spec, construída consigo ou sozinha num rail."
       },
       "projects": {
         "title": "Os seus projetos e missões",
@@ -192,12 +181,8 @@
       },
       "panel": {
         "title": "O trabalho, de perto",
-        "body": "Este painel lateral mostra os jobs, as specs, os custos, o navegador, o terminal e os ficheiros do projeto sem sair da missão.",
-        "bodyGuided": "Este painel lateral mostra os custos, o navegador, o terminal e os ficheiros do projeto sem sair da missão. As specs e os jobs juntam-se quando os tiver."
-      },
-      "loops": {
-        "title": "Loops e plugins",
-        "body": "Um loop é a receita que uma execução segue: por exemplo planear, construir, verificar e rever. Use os incluídos ou crie os seus. Os plugins acrescentam outras ferramentas."
+        "body": "Este painel lateral mostra os rails, specs, custos, navegador, terminal e ficheiros do projeto sem sair da missão.",
+        "bodyGuided": "Este painel lateral mostra os custos, navegador, terminal e ficheiros do projeto sem sair da missão. As specs e os rails juntam-se quando os tiver."
       },
       "topbar": {
         "title": "O resto, aqui em cima",
@@ -223,19 +208,15 @@
       },
       "rail": {
         "title": "Os rails fazem o trabalho",
-        "body": "Arraste uma spec para um rail. O rail constrói-a numa cópia separada do seu código, por isso vários podem trabalhar ao mesmo tempo."
-      },
-      "launch": {
-        "title": "Carregue em iniciar",
-        "body": "Cada rail tem a sua IA e o seu loop, que pode mudar. Inicie um, ou use Lançar todos para lançar os que estiverem prontos."
+        "body": "Aqui aparecem as Specs construídas sozinhas, em rails: cada uma com o seu estado, o tempo e o gasto face ao limite e a última linha do supervisor."
       },
       "review": {
         "title": "A última palavra é sua",
-        "body": "No fim, o rail pede a sua revisão: o que mudou e como foi verificado. Aceite, peça alterações ou descarte."
+        "body": "Quando um rail entrega, o pull request da Spec aguarda-o. Quando um para, a caixa de entrada diz porquê e o que pode fazer."
       },
       "pages": {
         "title": "O resto do projeto",
-        "body": "Jobs, análises, código e as definições deste projeto."
+        "body": "Análises, código e as definições deste projeto."
       },
       "chat": {
         "title": "O agente também está aqui",
@@ -250,10 +231,8 @@
     "dismiss": "Ocultar esta dica",
     "hint": {
       "mission": "Uma missão é o seu chat: a mesma conversa que no seu CLI, com o seu repositório e todo o histórico.",
-      "intent": "Um Intent é uma sessão do Claude Code ou do Codex no seu próprio worktree, que o Specrails pode verificar e entregar.",
       "spec": "Uma spec é o prompt que colaria, por escrito e com critérios de aceitação que um rail constrói e verifica.",
-      "rail": "Um rail é um pipeline reutilizável que constrói e entrega uma spec, no seu próprio worktree e em paralelo com outros.",
-      "loop": "Um loop é a receita que um rail segue, passo a passo: planear, construir, verificar, rever. Como uma sessão com guião que reutiliza."
+      "rail": "Um rail é uma sessão que deixa a correr: o agente constrói uma spec sozinho, dentro das suas regras, até a entregar."
     }
   }
 }

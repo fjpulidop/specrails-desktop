@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { Exec } from '../pr-publisher'
-import { createPrCiStatusCache, readPrCiStatus } from './pr-ci-status'
+import { readPrCiStatus } from './pr-ci-status'
 
 const view = (over: Record<string, unknown>) => JSON.stringify({ state: 'OPEN', mergeable: 'MERGEABLE', mergeStateStatus: 'UNSTABLE', headRefOid: 'a'.repeat(40), statusCheckRollup: [], ...over })
 const exec = (stdout: string, code = 0): Exec => ({ run: async () => ({ code, stdout, stderr: '' }) })
@@ -20,18 +20,5 @@ describe('readPrCiStatus', () => {
     expect(await readPrCiStatus(exec(view({ state: 'MERGED' })), '/repo', 'u')).toMatchObject({ state: 'closed' })
     expect(await readPrCiStatus(exec('', 1), '/repo', 'u')).toMatchObject({ state: 'unknown' })
     expect(await readPrCiStatus(exec('not json'), '/repo', 'u')).toMatchObject({ state: 'unknown' })
-  })
-})
-
-describe('createPrCiStatusCache', () => {
-  it('reads GitHub once per PR within the window, then again', async () => {
-    let now = 0
-    const read = vi.fn(async () => ({ state: 'green' as const, total: 1, pending: 0, failing: [], headSha: null }))
-    const cached = createPrCiStatusCache(read, 60_000, () => now)
-    await cached('/repo', 'u'); await cached('/repo', 'u')
-    expect(read).toHaveBeenCalledTimes(1)
-    now = 61_000
-    await cached('/repo', 'u')
-    expect(read).toHaveBeenCalledTimes(2)
   })
 })

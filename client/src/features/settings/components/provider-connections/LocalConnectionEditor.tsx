@@ -5,14 +5,14 @@ import { cn } from '../../../../lib/utils'
 import { Input } from '../../../../components/ui/input'
 import { Button } from '../../../../components/ui/button'
 import type { RuntimeLocalProvider, RuntimeProviderStatus, RuntimeProviderTestResult } from '../../lib/agent-runtime'
-import { registerDynamicModelCatalog } from '../../../loops/lib/loop-run-models'
+import { registerDynamicModelCatalog } from '../../../providers/lib/provider-models'
 import { ConnectionStatusPill, pillStateFor } from './ConnectionStatusPill'
 import { TestConnectionButton } from './TestConnectionButton'
 import { SettingsSelect } from '../SettingsSelect'
 
 /** Recommended settings for 7–14B local models: compact loop, effort forwarded, a 32k window. */
 export const SMALL_MODEL_CONTEXT = 32768
-export function isSmallModelPreset(provider: RuntimeLocalProvider): boolean {
+function isSmallModelPreset(provider: RuntimeLocalProvider): boolean {
   return (provider.agentLoop ?? 'compact') === 'compact' && provider.supportsReasoningEffort === true && (provider.contextWindowTokens ?? 0) >= SMALL_MODEL_CONTEXT
 }
 

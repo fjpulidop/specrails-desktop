@@ -11,16 +11,14 @@ import { Skeleton } from '../../../components/ui/skeleton'
 import { notifyError } from '../../../lib/notify-error'
 
 // ─── Automatic session renewal (advanced, optional) ────────────────────────────
-// Zero-config: an Intent session whose context passes 60% of the window (or
+// Zero-config: a Spec's build session whose context passes 60% of the window (or
 // 200k tokens) continues in a fresh session at the next plan-step boundary,
-// from a handoff, in the same worktree; a paused Intent resumes from the
-// handoff posted when it paused (`resumeWith`). These controls only tune it;
+// from a handoff, in the same worktree. These controls only tune it;
 // the app value applies to every project unless a project overrides it.
 
-export type SessionRenewalMode = 'off' | 'step-boundary'
-export type SessionResumeWith = 'handoff' | 'history'
-export interface SessionRenewalOverride { mode?: SessionRenewalMode; atPercent?: number; atTokens?: number; resumeWith?: SessionResumeWith }
-export const SESSION_RENEWAL_DEFAULTS = { mode: 'step-boundary' as SessionRenewalMode, atPercent: 60, atTokens: 200_000, resumeWith: 'handoff' as SessionResumeWith }
+type SessionRenewalMode = 'off' | 'step-boundary'
+interface SessionRenewalOverride { mode?: SessionRenewalMode; atPercent?: number; atTokens?: number }
+const SESSION_RENEWAL_DEFAULTS = { mode: 'step-boundary' as SessionRenewalMode, atPercent: 60, atTokens: 200_000 }
 const PERCENT = { min: 10, max: 95 }
 const TOKENS_K = { min: 20, max: 2000 }
 const INHERIT = '__inherit__'
@@ -51,7 +49,6 @@ interface RenewalFieldsProps {
 function RenewalFields({ value, base, inherit, disabled, onChange }: RenewalFieldsProps) {
   const { t } = useTranslation('settings')
   const mode = value?.mode ?? (inherit ? INHERIT : base.mode)
-  const resumeWith = value?.resumeWith ?? (inherit ? INHERIT : base.resumeWith)
   const [percent, setPercent] = useState(String(value?.atPercent ?? base.atPercent))
   const [tokens, setTokens] = useState(String(Math.round((value?.atTokens ?? base.atTokens) / 1000)))
   useEffect(() => { setPercent(String(value?.atPercent ?? base.atPercent)) }, [value?.atPercent, base.atPercent])
@@ -110,21 +107,6 @@ function RenewalFields({ value, base, inherit, disabled, onChange }: RenewalFiel
         </label>
       </div>
       <p className="text-xs text-muted-foreground">{t('sessionRenewal.tokensHint')}</p>
-      <Select
-        value={resumeWith}
-        onValueChange={(next) => onChange(withRenewal(value, { resumeWith: next === INHERIT || (next === base.resumeWith && !inherit) ? undefined : next as SessionResumeWith }))}
-        disabled={disabled}
-      >
-        <SelectTrigger className="h-8 w-[320px] text-xs" aria-label={t('sessionRenewal.resumeLabel')} data-testid="session-renewal-resume">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {inherit && <SelectItem value={INHERIT} className="text-xs">{t('sessionRenewal.resumeWith.inherit')}</SelectItem>}
-          <SelectItem value="handoff" className="text-xs">{t('sessionRenewal.resumeWith.handoff')}</SelectItem>
-          <SelectItem value="history" className="text-xs">{t('sessionRenewal.resumeWith.history')}</SelectItem>
-        </SelectContent>
-      </Select>
-      <p className="text-xs text-muted-foreground">{t('sessionRenewal.resumeHint')}</p>
     </div>
   )
 }
@@ -134,7 +116,7 @@ async function save(url: string, method: 'PUT' | 'PATCH', value: SessionRenewalO
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
 }
 
-/** App settings ▸ Advanced: when Intent sessions continue in a fresh session. */
+/** App settings ▸ Advanced: when Spec builds continue in a fresh session. */
 export function GlobalSessionRenewalSection() {
   const { t } = useTranslation('settings')
   const [value, setValue] = useState<SessionRenewalOverride | null | undefined>(undefined)

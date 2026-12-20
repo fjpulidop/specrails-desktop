@@ -26,7 +26,7 @@ const STATE_LABEL: Record<SpecLogicalState, string> = {
   cancelled: 'cancelled',
 }
 
-export interface JiraConnectWizardProps {
+interface JiraConnectWizardProps {
   /** Called after a successful connect. */
   onConnected: () => void
   /** When provided, a "do it later" affordance is shown. */

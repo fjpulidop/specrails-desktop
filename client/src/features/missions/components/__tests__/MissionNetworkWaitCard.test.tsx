@@ -13,7 +13,7 @@ vi.mock('../../../../hooks/useSharedWebSocket', () => ({
 import { MissionNetworkWaitCard } from '../MissionNetworkWaitCard'
 import { AgentMissionHealthLine, parseMissionHealthRow } from '../AgentMissionHealthLine'
 import { latestLostRowIds, parseNetworkWaitRow } from '../../lib/network-wait'
-import { AgentSystemBriefing } from '../AgentRunFailureMarker'
+import { AgentAutomaticTurn } from '../AgentAutomaticTurn'
 
 const ROW = parseNetworkWaitRow(JSON.stringify({ kind: 'mission-network-wait', status: 'lost', key: 'network:c1:1', provider: 'claude', reason: "API Error: Can't reach the API server", since: '2026-12-13T07:28:21.000Z', at: '2026-12-13T07:28:21.000Z' }))!
 const WAIT = { key: 'network:c1:1', since: '2026-12-13T07:28:21.000Z', deadline: '2026-12-13T07:58:21.000Z', provider: 'claude', reason: "API Error: Can't reach the API server", mode: 'auto', paused: false, nextProbeAt: '2026-12-13T07:29:01.000Z', probes: 2, resumes: 0, queued: 2 }
@@ -81,7 +81,7 @@ describe('MissionNetworkWaitCard', () => {
     expect(parseMissionHealthRow(JSON.stringify({ kind: 'mission-network-wait', status: 'lost', key: 'k' }))).toBeNull()
   })
   it('names the turn it continues with as resuming after the outage (true whoever continued it)', () => {
-    render(<AgentSystemBriefing content="[Specrails] Your turn stopped…" contextRefs={[{ kind: 'failure-briefing', id: 'network:c1:1:resume:1', label: 'Continued after the connection came back', token: '', metadata: { automatic: true } } as never]} />)
+    render(<AgentAutomaticTurn content="[Specrails] Your turn stopped…" contextRefs={[{ kind: 'failure-briefing', id: 'network:c1:1:resume:1', label: 'Continued after the connection came back', token: '', metadata: { automatic: true } } as never]} />)
     expect(screen.getByText('Automatic turn · Resumes after the outage')).toBeTruthy()
   })
 })

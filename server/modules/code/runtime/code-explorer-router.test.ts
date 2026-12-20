@@ -346,6 +346,15 @@ describe('PUT /file (in-app editing)', () => {
   })
 })
 
+describe('GET /tree default', () => {
+  it('lists every file when no filter is asked: a project no AI touched yet is not empty', async () => {
+    for (const name of ['game.ts', 'board.ts']) fs.writeFileSync(path.join(projectPath, name), name)
+    const res = await request(app).get('/api/projects/proj-test/code/tree')
+    expect(res.status).toBe(200)
+    expect(res.body.entries.map((entry: { path: string }) => entry.path)).toEqual(expect.arrayContaining(['game.ts', 'board.ts']))
+  })
+})
+
 describe('GET /tree pagination', () => {
   it('pins continuation to its original paths after cache expiry and a changed checkout', async () => {
     let now = 10_000

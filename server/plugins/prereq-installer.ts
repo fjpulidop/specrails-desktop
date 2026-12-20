@@ -2,7 +2,7 @@ import { spawn } from 'child_process'
 import type { WsMessage } from '../types'
 import { windowsSpawnEnv } from '../util/win-spawn'
 
-export type PrereqBroadcast = (msg: WsMessage) => void
+type PrereqBroadcast = (msg: WsMessage) => void
 
 interface InstallerCommand {
   /** Pretty label for logs. */
@@ -36,7 +36,7 @@ function resolveInstallerCommand(name: string): InstallerCommand | null {
   return null
 }
 
-export interface InstallPrereqResult {
+interface InstallPrereqResult {
   ok: boolean
   exitCode: number | null
   reason?: string

@@ -44,7 +44,7 @@ function buildUserPrompt(
   return `${systemPromptFor(input.language)}\n\n${body}`
 }
 
-export interface GeneratorOpts {
+interface GeneratorOpts {
   adapter: ProviderAdapter
   cwd: string
   /** Override the model. Defaults to env `SPECRAILS_FILE_SUMMARY_MODEL`, then

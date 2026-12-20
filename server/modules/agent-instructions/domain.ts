@@ -9,9 +9,9 @@
 export const AGENT_INSTRUCTIONS_MAX = 8000
 
 /** Where the effective instructions of a project come from. */
-export type AgentInstructionsSource = 'project' | 'app' | 'none'
+type AgentInstructionsSource = 'project' | 'app' | 'none'
 
-export interface EffectiveAgentInstructions {
+interface EffectiveAgentInstructions {
   text: string
   source: AgentInstructionsSource
 }

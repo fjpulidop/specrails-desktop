@@ -19,15 +19,11 @@ import { SegmentedControl } from '../../../components/ui/segmented-control'
 import { SpendingHero } from '../components/SpendingHero'
 import { ProviderBreakdownCard } from '../components/ProviderBreakdownCard'
 import { SpendingTimeline } from '../components/SpendingTimeline'
-import { QuickVsExploreCard } from '../components/QuickVsExploreCard'
 import { SpendBreakdownCard } from '../components/SpendBreakdownCard'
 import { ModelBreakdown } from '../components/ModelBreakdown'
 import { CostScatter } from '../components/CostScatter'
 import { TopTicketsCrossSurface } from '../components/TopTicketsCrossSurface'
 import { InvocationsTable } from '../components/InvocationsTable'
-import { LegacyWorkflowUsage } from '../components/LegacyWorkflowUsage'
-import { DecisionTimesCard } from '../components/DecisionTimesCard'
-import { LoopEconomicsCard } from '../components/LoopEconomicsCard'
 import { BudgetCard } from '../components/BudgetCard'
 import { BUDGET_PANEL_PARAM } from '../../../lib/app-settings-events'
 
@@ -497,8 +493,6 @@ export default function AnalyticsPage() {
       <SpendingHero data={data} loading={loading} period={filters.period} />
       {/* On what and why */}
       <SpendBreakdownCard data={data} loading={loading} activeSurfaces={surfaceFilter} onSelectSurface={toggleSurface} />
-      {/* Internal telemetry: development builds only. */}
-      {import.meta.env.DEV && activeProjectId && <LegacyWorkflowUsage projectId={activeProjectId} />}
 
       {/* When */}
       <SpendingTimeline data={data} loading={loading} />
@@ -568,14 +562,6 @@ export default function AnalyticsPage() {
           {t('page.moreBreakdowns')}
         </summary>
         <div className="flex flex-col gap-6 px-4 pb-4 pt-2">
-          {/* Time to decision / merge per delivery (period-scoped only) */}
-          {activeProjectId && (
-            <DecisionTimesCard projectId={activeProjectId} period={filters.period} from={filters.from} to={filters.to} />
-          )}
-          {/* Loop economics — per-loop delivery, cost, rework and escaped defects */}
-          {activeProjectId && (
-            <LoopEconomicsCard projectId={activeProjectId} period={filters.period} from={filters.from} to={filters.to} />
-          )}
           <CostScatter
             data={data}
             loading={loading}
@@ -584,7 +570,6 @@ export default function AnalyticsPage() {
               setFilters((f) => ({ ...f, ticketId: point.ticketId ?? undefined }))
             }}
           />
-          <QuickVsExploreCard data={data} loading={loading} />
         </div>
       </details>
     </div>

@@ -5,7 +5,6 @@ import { toast } from 'sonner'
 import { SendHorizontal, History, Square, X, Check, Pencil, ListTree, Activity, Zap, Paperclip } from 'lucide-react'
 import { useAgentChat } from '../context/AgentChatContext'
 import { useActiveQueued, useIsStreaming } from '../hooks/useAgentLive'
-import { useGuardedTierCycle } from '../hooks/useGuardedTierCycle'
 import { useAgentWorkspace } from '../context/AgentWorkspaceContext'
 import { useBackgroundProcesses } from '../../background/context/BackgroundProcessesContext'
 import { useDesktop } from '../../../hooks/useDesktop'
@@ -59,19 +58,14 @@ import {
   parseMentionScope,
   scopeReferenceItems,
   toContextReference,
-  railsFromResponse,
-  type PaletteRail,
   type AgentPaletteItem,
   type AgentPaletteMode,
   type AgentPaletteTrigger,
 } from '../lib/agent-context-palette'
-import type { BackgroundProcess, JobSummary, LocalTicket } from '../../../types'
+import type { BackgroundProcess, LocalTicket } from '../../../types'
 import { AgentProjectSelector } from './AgentProjectSelector'
-import { AgentTierChip } from './AgentTierChip'
-import { MissionModeBadge } from './MissionModeBadge'
 import { AgentThinkingHalo } from './AgentThinkingHalo'
 import { AgentRuntimeSelector } from './AgentRuntimeSelector'
-import { AgentHelpersChip } from './AgentHelpersChip'
 import { AgentUsagePill } from './AgentUsagePill'
 import { LiveDot } from '../../../components/ui/live-dot'
 import { useAgentProviderCatalog } from './useAgentProviderCatalog'
@@ -87,7 +81,6 @@ import { useMissionResourceHistory } from '../../background/hooks/useMissionReso
 import { BackgroundProcessesPanel } from '../../background/components/BackgroundProcessesPanel'
 import { HoverPopover } from '../../../components/ui/hover-popover'
 import { MissionPlanPill } from './MissionPlanPill'
-import { MissionFlowsPill } from './MissionFlowsPill'
 import { backgroundProcessKey } from '../../background/lib/background-processes-api'
 import { useAvailableProviders } from '../../providers/hooks/useAvailableProviders'
 import { isPublicProvider, reasoningEffortsForProvider, defaultReasoningEffortForProvider } from '../../providers/lib/provider-capabilities'
@@ -140,7 +133,6 @@ const EMPTY_ATTACHMENTS: AgentAttachment[] = []
 export function AgentComposer({
   autoFocus = false,
   hideProjectSelector = false,
-  showModeBadge = true,
   queueEditRequest,
   focusShortcut = false,
 }: {
@@ -149,10 +141,6 @@ export function AgentComposer({
    *  (next to the Agent title), so the composer's own copy is hidden. Agent
    *  Mode keeps the composer selector on the EMPTY compose screen. */
   hideProjectSelector?: boolean
-  /** The inline Agent-Mode dock passes false: its mission header already names
-   *  the conversation mode (IntentSession), so the control row stays light. The EMPTY
-   *  composer and the floating panel (no header) keep the badge. */
-  showModeBadge?: boolean
   queueEditRequest?: { conversationId: string; queueId: string; revision: number }
   /** The Mission-mode dock: ⌘K (Ctrl+K) from elsewhere in its pane focuses this editor. */
   focusShortcut?: boolean
@@ -160,7 +148,7 @@ export function AgentComposer({
   const { t } = useTranslation('agent')
   const {
     active, messages, conversations, providersReady, draftPinnedProjectId,
-    draftProvider, draftModel, draftTierLevel, draftEffort, setEffort,
+    draftProvider, draftModel, draftEffort, setEffort,
     send, abort, setProvider, setModel, setPinnedProject, materializeDraftConversation,
     editQueuedMessage, wasQueueConsumed,
   } = useAgentChat()
@@ -168,7 +156,6 @@ export function AgentComposer({
   const [resourcesOpen, setResourcesOpen] = useState(false)
   const allQueuedMessages = useActiveQueued()
   const queuedMessages = useMemo(() => allQueuedMessages.filter((item) => item.deliveryMode !== 'steer'), [allQueuedMessages])
-  const cycleTier = useGuardedTierCycle()
   const paletteId = useId()
   const [dragOver, setDragOver] = useState(false)
   const [specDragOver, setSpecDragOver] = useState(false)
@@ -228,8 +215,6 @@ export function AgentComposer({
   const [activePaletteIndex, setActivePaletteIndex] = useState(0)
   const [plusOpen, setPlusOpen] = useState(false)
   const [scopedTickets, setScopedTickets] = useState<LocalTicket[]>([])
-  const [scopedJobs, setScopedJobs] = useState<JobSummary[]>([])
-  const [scopedRails, setScopedRails] = useState<PaletteRail[]>([])
   const inHistory = histIndex !== null
   const history = useMemo(
     () => messages.filter((m) => m.role === 'user').map((m) => m.content),
@@ -268,16 +253,15 @@ export function AgentComposer({
   // EMPTY compose screen) — never the app's active project.
   const gitProjectId = active ? active.pinned_project_id : draftPinnedProjectId
   const pinnedProjectId = gitProjectId
-  // Extension mode (IntentSession): a busy send reaches the running turn at its next tool
-  // boundary (steer, nothing is cut); Interrupt stays available as a secondary action. The
-  // git strip shows the worktree branch.
+  // The mission extension's mode (a Spec being built): a busy send reaches the running turn at
+  // its next tool boundary (steer, nothing is cut); Interrupt stays available as a secondary
+  // action. The git strip shows the Spec's branch.
   const conversationMode = useMissionConversationMode(active?.id ?? null, active?.pinned_project_id ?? null)
   // A turn the agent runs on its own (after a sub-agent finished): the mission is working too.
   const agentSession = useMissionSession(active?.id ?? null)
   const agentTurn = !isStreaming && !!agentSession?.backgroundTurn
   const busy = isStreaming || agentTurn
   const steering = busy && !!conversationMode?.interruptWhileBusy
-  const composerMode = conversationMode?.composer ?? null
 
   // A single provider-tagged request owns models, effort tiers and image
   // capability. Tagging prevents one render of stale options after a switch.
@@ -363,7 +347,7 @@ export function AgentComposer({
         }).catch(() => { /* Local palette entries remain available. */ })
     }
     const timer = setTimeout(() => {
-      // A mission searches its own working copy, fuzzily: its Intent worktrees while one is active.
+      // A mission searches its own working copy, fuzzily: its Spec's checkout while one is built.
       if (!active?.id) { discover(); return }
       void findMissionFiles(active.id, fileQuery, 20, request.signal)
         .then((found) => done(found.matches))
@@ -379,10 +363,8 @@ export function AgentComposer({
     pinnedProjectId,
     activeProjectId,
     tickets: scopedTickets,
-    jobs: scopedJobs,
-    rails: scopedRails,
     chips: contextChips,
-  }), [projects, conversations, active, pinnedProjectId, activeProjectId, scopedTickets, scopedJobs, scopedRails, contextChips])
+  }), [projects, conversations, active, pinnedProjectId, activeProjectId, scopedTickets, contextChips])
   // A `/` at the very start of the draft offers the slash commands first.
   const commandTrigger = paletteTrigger?.mode === 'action' && input.slice(0, paletteTrigger.start).trim() === ''
   const paletteItems = useMemo(() => {
@@ -456,39 +438,15 @@ export function AgentComposer({
   useEffect(() => {
     if (!pinnedProjectId) {
       setScopedTickets([])
-      setScopedJobs([])
-      setScopedRails([])
       return
     }
     let alive = true
-    const loadScopedContext = async (): Promise<void> => {
-      try {
-        const [ticketsRes, jobsRes] = await Promise.all([
-          fetch(`${API_ORIGIN}/api/projects/${encodeURIComponent(pinnedProjectId)}/tickets`),
-          fetch(`${API_ORIGIN}/api/projects/${encodeURIComponent(pinnedProjectId)}/jobs?limit=25`),
-        ])
-        const ticketsJson = await ticketsRes.json() as { tickets?: LocalTicket[] }
-        const jobsJson = await jobsRes.json() as { jobs?: JobSummary[] }
-        if (!alive) return
-        setScopedTickets(Array.isArray(ticketsJson.tickets) ? ticketsJson.tickets : [])
-        setScopedJobs(Array.isArray(jobsJson.jobs) ? jobsJson.jobs : [])
-      } catch {
-        if (!alive) return
-        setScopedTickets([])
-        setScopedJobs([])
-      }
-      // Rails ride a separate, best-effort request (mission-rail-cards
-      // `@rail-N`): a failure here must never blank the spec/job references.
-      try {
-        const railsRes = await fetch(`${API_ORIGIN}/api/projects/${encodeURIComponent(pinnedProjectId)}/rails`)
-        const railsJson: unknown = railsRes.ok ? await railsRes.json() : null
-        if (!alive) return
-        setScopedRails(railsFromResponse(railsJson))
-      } catch {
-        if (alive) setScopedRails([])
-      }
-    }
-    void loadScopedContext()
+    void fetch(`${API_ORIGIN}/api/projects/${encodeURIComponent(pinnedProjectId)}/tickets`)
+      .then(async (res) => {
+        const body = await res.json() as { tickets?: LocalTicket[] }
+        if (alive) setScopedTickets(Array.isArray(body.tickets) ? body.tickets : [])
+      })
+      .catch(() => { if (alive) setScopedTickets([]) })
     return () => { alive = false }
   }, [pinnedProjectId])
 
@@ -814,12 +772,12 @@ export function AgentComposer({
     const slash = parseSlashCommand(input)
     if (slash && !isMessageCommand(slash)) { await runSlashCommand(slash); return }
     if (slash?.command.id === 'interrupt' && busy && !steering) {
-      // Outside Intent an interrupt is a stop; the message then opens the next turn.
+      // Where a send does not steer, an interrupt is a stop; the message then opens the next turn.
       cancelInterrupt()
       await abort()
     }
     const textForTurn = (slash ? slash.args : input.trim()) || contextChips.map((chip) => chip.token).join(' ')
-    // `/steer` and `/queue` pick the delivery of a busy send; `/interrupt` cuts an Intent turn.
+    // `/steer` and `/queue` pick the delivery of a busy send; `/interrupt` cuts the running turn.
     const deliveryMode: 'steer' | 'interrupt' | undefined = slash
       ? (slash.command.id === 'steer' && busy ? 'steer' : slash.command.id === 'interrupt' && busy && steering ? 'interrupt' : undefined)
       : steering ? (mode === 'interrupt' ? 'interrupt' : 'steer') : undefined
@@ -891,17 +849,6 @@ export function AgentComposer({
       e.preventDefault()
       if (inQueueEdit) void saveQueueEdit()
       else void submit()
-      return
-    }
-    // Shift+Tab in the message editor cycles the autonomy tier, as it does
-    // everywhere else in a mission (and in the floating panel, where it used to
-    // reach the panel's own handler while Mission mode moved focus instead). The
-    // editor is not a keyboard trap: Tab still leaves it. Stopped here so the
-    // view and panel handlers never cycle a second time.
-    if (e.shiftKey && (e.key === 'Tab' || e.code === 'Tab') && !paletteOpen) {
-      e.preventDefault()
-      e.stopPropagation()
-      cycleTier()
       return
     }
     if (paletteOpen) {
@@ -1089,7 +1036,6 @@ export function AgentComposer({
       <div
         data-testid="agent-composer-box"
         data-mission-composer
-        data-composer-mode={composerMode ? 'extension' : undefined}
         data-drag-over={dragOver || undefined}
         className={`relative flex flex-col gap-2 rounded-panel border bg-surface px-3 py-3 shadow-2 transition-colors ${
           dragOver
@@ -1208,10 +1154,9 @@ export function AgentComposer({
                 : blocked ? t('composer.blockedByWindow')
                 : steering ? t('steerSend.placeholder')
                   : busy ? t('queue.placeholder')
-                    : composerMode?.placeholder
-                      // A mission in progress asks for a reply; only the EMPTY
-                      // compose screen invites a new mission.
-                      ?? (active && !unstarted ? t('composerReplyPlaceholder') : t(`missionPlaceholders.${welcomeIndex}`, { defaultValue: t('composerPlaceholder') }))
+                    // A mission in progress asks for a reply; only the EMPTY
+                    // compose screen invites a new mission.
+                    : active && !unstarted ? t('composerReplyPlaceholder') : t(`missionPlaceholders.${welcomeIndex}`, { defaultValue: t('composerPlaceholder') })
             }
             title={inQueueEdit ? t('queueEdit.hint') : inHistory ? t('history.hint') : undefined}
             className={`min-h-[2.5rem] max-h-64 min-w-0 w-full resize-none overflow-y-auto bg-transparent text-sm outline-none ${
@@ -1244,10 +1189,7 @@ export function AgentComposer({
             openBrowser()
           }}
         />}
-          <AgentTierChip compact level={active?.tier_level ?? draftTierLevel} onCycle={cycleTier} />
-          {composerMode && (unstarted || showModeBadge) && <MissionModeBadge badge={composerMode.badge} variant="composer" testId="agent-composer-mode-chip" />}
-          {activeId && !unstarted && <MissionPlanPill messages={messages} projectId={backgroundProjectId} conversationId={activeId} />}
-          {activeId && !unstarted && backgroundProjectId && <MissionFlowsPill projectId={backgroundProjectId} conversationId={activeId} workingCopy={conversationMode?.attributes?.['data-flow'] ?? ''} />}
+          {activeId && !unstarted && <MissionPlanPill messages={messages} />}
           {activeId && !unstarted && backgroundProjectId && (
             <HoverPopover
               label={t('backgroundProcess.history.title')}
@@ -1308,7 +1250,6 @@ export function AgentComposer({
 
           <div className="ml-auto flex min-w-0 max-w-[60%] items-center gap-1">
             {active && <AgentUsagePill conversationId={active.id} usage={active.usage} contextUsage={active.contextUsage} busy={isStreaming} modeBlocked={!!conversationMode} />}
-            {active && <AgentHelpersChip conversationId={active.id} provider={provider} model={effectiveModel} effort={effort} />}
             <AgentRuntimeSelector provider={provider} providers={selectableProviders.map(value => ({ value, label: providerOptionLabel(value) }))}
               models={models} model={effectiveModel} efforts={efforts} effort={effort}
               defaultEffort={defaultReasoningEffortForProvider(provider, effectiveModel) ?? ''}
@@ -1388,9 +1329,9 @@ export function AgentComposer({
         </div>
       </div>
       {/* Git strip: current branch (switchable) + last commit of the mission's
-          pinned project. Hidden without a project, outside a git repo, or when
-          the conversation's extension shows its own branch (the Intent bar). */}
-      {gitProjectId && !conversationMode?.hideGitStrip
+          pinned project, or the branch of the Spec the mission builds. Hidden
+          without a project or outside a git repo. */}
+      {gitProjectId
         ? <AgentGitBar projectId={gitProjectId} branchOverride={conversationMode?.gitBranch ?? null} />
         // Split view: reserve the git bar's row so side-by-side composers line up
         // (a mission without a project has none). Single view keeps its height.

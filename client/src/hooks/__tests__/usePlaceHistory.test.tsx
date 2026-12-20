@@ -92,13 +92,13 @@ describe('PlaceHistoryProvider', () => {
 
   it('Back / Forward walk through routes', async () => {
     mount()
-    act(() => nav('/jobs'))
+    act(() => nav('/code'))
     act(() => nav('/analytics'))
     expect(places?.canBack).toBe(true)
-    expect(places?.backTarget?.label).toBe('Jobs')
+    expect(places?.backTarget?.label).toBe('Code')
     act(() => places?.back())
     await settle()
-    expect(url()).toBe('/jobs')
+    expect(url()).toBe('/code')
     expect(places?.forwardTarget?.label).toBe('Analytics')
     act(() => places?.forward())
     await settle()
@@ -107,7 +107,7 @@ describe('PlaceHistoryProvider', () => {
 
   it('Back across a project switch restores the previous project and its route', async () => {
     mount()
-    act(() => nav('/jobs'))
+    act(() => nav('/code'))
     // A user switch pushes an entry carrying the ?p= marker.
     act(() => h.desktop.setActiveProjectId('b'))
     await settle()
@@ -119,7 +119,7 @@ describe('PlaceHistoryProvider', () => {
     await settle()
     // The project came back AND the route memory did not bounce the URL to b's route.
     expect(h.desktop.activeProjectId).toBe('a')
-    expect(url()).toBe('/jobs')
+    expect(url()).toBe('/code')
 
     act(() => places?.forward())
     await settle()
@@ -172,17 +172,17 @@ describe('PlaceHistoryProvider', () => {
 
   it('labels a target in another project with that project name', async () => {
     mount()
-    act(() => nav('/jobs'))
+    act(() => nav('/code'))
     act(() => h.desktop.setActiveProjectId('b'))
     await settle()
-    expect(places?.backTarget?.label).toBe('Jobs — Alpha')
+    expect(places?.backTarget?.label).toBe('Code — Alpha')
   })
 
   it('does not record filters / sort / search as places', async () => {
     mount()
-    act(() => nav('/jobs'))
+    act(() => nav('/code'))
     for (const q of ['?status=done', '?status=failed&sort=cost', '?q=login']) {
-      act(() => nav(`/jobs${q}`, { replace: true }))
+      act(() => nav(`/code${q}`, { replace: true }))
     }
     expect(places?.list('back')).toHaveLength(1)
     act(() => places?.back())
@@ -193,9 +193,9 @@ describe('PlaceHistoryProvider', () => {
 
   it('collapses consecutive identical places even when something pushed them', async () => {
     mount()
-    act(() => nav('/jobs'))
-    act(() => nav('/jobs?status=done'))
-    act(() => nav('/jobs?status=failed'))
+    act(() => nav('/code'))
+    act(() => nav('/code?status=done'))
+    act(() => nav('/code?status=failed'))
     expect(places?.list('back').map((t) => t.label)).toEqual(['Dashboard'])
     act(() => places?.back())
     await settle()
@@ -206,10 +206,10 @@ describe('PlaceHistoryProvider', () => {
     // Entries created in Mission mode, then the person switched to Board mode.
     mount('/?mission=m1')
     act(() => nav('/?mission=m2'))
-    act(() => nav('/?mission=m2&review=r1'))
+    act(() => nav('/?mission=m2&overlay=analytics'))
     h.ui.mode = 'kanban'
     act(() => { for (const l of h.desktop.listeners) l() })
-    // In Board mode the missions are the same Dashboard place; the review is the /review route.
+    // In Board mode the missions are the same Dashboard place; Analytics over it is its own place.
     expect(places?.list('back').map((t) => t.label)).toEqual(['Dashboard'])
     act(() => places?.back())
     await settle()
@@ -221,7 +221,7 @@ describe('PlaceHistoryProvider', () => {
     h.ui.mode = 'agent'
     mount('/?mission=m1')
     act(() => nav('/'))            // compose screen: not restorable
-    act(() => nav('/jobs'))        // Board-only route: collapses onto the compose screen
+    act(() => nav('/code'))        // Board-only route: collapses onto the compose screen
     act(() => nav('/?mission=m2'))
     expect(places?.list('back').map((t) => t.label)).toEqual(['Mission'])
     act(() => places?.back())
@@ -275,11 +275,11 @@ describe('PlaceHistoryProvider', () => {
 
   it('goTo jumps to an entry listed in the history menu', async () => {
     mount()
-    act(() => nav('/jobs'))
+    act(() => nav('/code'))
     act(() => nav('/analytics'))
     act(() => nav('/activity'))
     const items = places!.list('back')
-    expect(items.map((i) => i.label)).toEqual(['Analytics', 'Jobs', 'Dashboard'])
+    expect(items.map((i) => i.label)).toEqual(['Analytics', 'Code', 'Dashboard'])
     act(() => places?.goTo(items[2].idx))
     await settle()
     expect(url()).toBe('/')
@@ -313,7 +313,7 @@ describe('mouse buttons 4 / 5', () => {
 
   it('button 4 (index 3) goes back and button 5 (index 4) goes forward, preventing the native navigation', async () => {
     mount()
-    act(() => nav('/jobs'))
+    act(() => nav('/code'))
     let event!: MouseEvent
     act(() => { event = click(3) })
     await settle()
@@ -322,7 +322,7 @@ describe('mouse buttons 4 / 5', () => {
     act(() => { event = click(4) })
     await settle()
     expect(event.defaultPrevented).toBe(true)
-    expect(url()).toBe('/jobs')
+    expect(url()).toBe('/code')
   })
 
   it('swallows the press / aux events too, so WebView2 cannot navigate a second time', () => {
@@ -333,11 +333,11 @@ describe('mouse buttons 4 / 5', () => {
 
   it('leaves the other buttons alone', async () => {
     mount()
-    act(() => nav('/jobs'))
+    act(() => nav('/code'))
     expect(click(0).defaultPrevented).toBe(false)
     expect(click(1).defaultPrevented).toBe(false)
     expect(click(2).defaultPrevented).toBe(false)
-    expect(url()).toBe('/jobs')
+    expect(url()).toBe('/code')
   })
 
   it('does nothing (but still blocks the native jump) when there is nowhere to go', () => {

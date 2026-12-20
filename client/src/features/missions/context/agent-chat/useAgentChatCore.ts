@@ -9,10 +9,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createLiveStore, type AgentConvLive, type AgentQueuedItem } from '../../lib/live-store'
 import { useMissionWindows } from '../MissionWindowsContext'
 import { isMissionWindowRoute } from '../../lib/mission-windows'
-import { parsePrDecisionEnvelope, type AgentConversation, type AgentMessage, type AgentDeliveryReceipt, type AgentPrDecisionEnvelope } from '../../lib/agent-api'
-import { isStalePrDecisionEnvelope, upsertPrDecisionMessage } from '../../lib/agent-chat-pr-envelopes'
+import type { AgentConversation, AgentMessage, AgentDeliveryReceipt } from '../../lib/agent-api'
 import { latestReceipt, type ConversationSnapshot, type InflightSnapshot } from '../../lib/agent-chat-transcript'
-import type { PrDecisionSnapshotApplication } from './types'
 
 export function useAgentChatCore() {
   const missionWindows = useMissionWindows()
@@ -62,48 +60,11 @@ export function useAgentChatCore() {
   const queueClearVersionRef = useRef(new Map<string, number>())
   const transcriptEventsRef = useRef(new Map<string, AgentMessage[]>())
   const draftMaterializeRef = useRef<Promise<AgentConversation> | null>(null)
-  const prSnapshotVersionRef = useRef(0)
-  // Latest `agent_pr_decision` envelope per conversation/delivery: replayed
-  // over a conversation load so a broadcast that lands while the load's fetch
-  // is in flight is not overwritten by the older snapshot (stale-guarded).
-  const prEnvelopeEventsRef = useRef(new Map<string, Map<string, AgentPrDecisionEnvelope>>())
-  // Bound after the resync hook below; WS handlers call through this ref.
-  const requestCardResyncRef = useRef<() => void>(() => {})
+  // Bumped whenever the open mission's view is replaced (a load, a switch): a
+  // resync that started for the previous view must not write over the new one.
+  const viewVersionRef = useRef(0)
   const conversationLoadEpochRef = useRef(0)
   const localTurnStartedAtRef = useRef(new Map<string, string>())
-
-  const applyPrDecisionSnapshot = useCallback((
-    envelope: AgentPrDecisionEnvelope,
-  ): PrDecisionSnapshotApplication => {
-    const conversationId = activeIdRef.current
-    if (!conversationId) return 'untracked'
-    if (isStalePrDecisionEnvelope(messagesRef.current, envelope)) return 'stale'
-    const belongsToActiveThread = messagesRef.current.some(
-      (message) => message.role === 'system' && parsePrDecisionEnvelope(message.content)?.prDeliveryId === envelope.prDeliveryId,
-    )
-    if (!belongsToActiveThread) return 'untracked'
-    // Advance before scheduling React state so an already-resolving focus GET
-    // cannot enqueue a stale overwrite in the same batch.
-    prSnapshotVersionRef.current++
-    const projected = upsertPrDecisionMessage(messagesRef.current, conversationId, envelope)
-    messagesRef.current = projected
-    setMessages((current) => {
-      // An action can resolve after the user switches conversations. HTTP card
-      // snapshots are update-only: the delivery must still exist in the active
-      // thread, otherwise appending would leak conversation A's card into B.
-      const stillBelongsToActiveThread = current.some(
-        (message) => message.role === 'system' && parsePrDecisionEnvelope(message.content)?.prDeliveryId === envelope.prDeliveryId,
-      )
-      if (!stillBelongsToActiveThread) {
-        messagesRef.current = current
-        return current
-      }
-      const next = upsertPrDecisionMessage(current, conversationId, envelope)
-      messagesRef.current = next
-      return next
-    })
-    return 'accepted'
-  }, [])
 
   /** Update one conversation's live slice; a fully-idle slice drops its entry. */
   const patchLive = useCallback((id: string, fn: (prev: AgentConvLive) => AgentConvLive | null) => {
@@ -111,8 +72,6 @@ export function useAgentChatCore() {
   }, [liveStore])
   const activeRef = useRef(active)
   activeRef.current = active
-  const selectConversationRef = useRef<((id: string) => Promise<void>) | null>(null)
-  const builderActiveRef = useRef(false)
 
   return {
     windowsRef, secondaryWindow, editable,
@@ -120,10 +79,8 @@ export function useAgentChatCore() {
     liveStore, patchLive,
     consumedQueueIdsRef, removedQueueIdsRef, inputReceiptsRef, inputMessageIdsRef, withReceipt, withPendingReceipt,
     deliveredMessageIdsRef, conversationEventVersionRef, archiveVersionsRef, conversationCacheRef, inflightConversationRef,
-    queueClearVersionRef, transcriptEventsRef, draftMaterializeRef, prSnapshotVersionRef, prEnvelopeEventsRef,
-    requestCardResyncRef, conversationLoadEpochRef, localTurnStartedAtRef,
-    selectConversationRef, builderActiveRef,
-    applyPrDecisionSnapshot,
+    queueClearVersionRef, transcriptEventsRef, draftMaterializeRef, viewVersionRef,
+    conversationLoadEpochRef, localTurnStartedAtRef,
   }
 }
 

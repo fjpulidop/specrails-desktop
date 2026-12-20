@@ -13,7 +13,7 @@ import 'highlight.js/styles/atom-one-dark.css'
 
 // ─── Shared types ───────────────────────────────────────────────────────────────
 
-export interface DocEntry {
+interface DocEntry {
   title: string
   slug: string
 }

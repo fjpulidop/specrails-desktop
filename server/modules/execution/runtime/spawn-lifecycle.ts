@@ -1,7 +1,7 @@
 // Shared AI-CLI spawn lifecycle.
 //
-// Every AI-CLI invocation in the app (agent-refine, contract-refine, quick-spec,
-// setup-enrich, explore chat, rail jobs) shares the same boilerplate: spawn the
+// Every one-shot AI-CLI invocation in the app (spec generation, titles,
+// summaries) shares the same boilerplate: spawn the
 // provider binary, read stdout line-by-line through `adapter.parseStreamLine`
 // into an AdapterEvent[] accumulator, capture the session id, drain stderr, and
 // settle once on `close` (or a wall-clock timeout / spawn error). This module

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { initDb, type DbInstance } from '../../../db'
 import { createProjectSettingsService } from '..'
-import { createSqliteProjectSettingsRepository, getAgentAuditRetentionDays } from '../adapters/sqlite'
+import { createSqliteProjectSettingsRepository } from '../adapters/sqlite'
 
 const databases: DbInstance[] = []
 function setup() {
@@ -14,21 +14,22 @@ afterEach(() => { for (const db of databases.splice(0)) db.close() })
 describe('SQLite settings repository contract', () => {
   it('returns normalized persisted values and keeps projects isolated', () => {
     const first = setup(), second = setup()
-    const updated = first.service.updateSettings({ integrationBranch: ' develop ', orchestratorModel: 'opus' })
+    const updated = first.service.updateSettings({ integrationBranch: ' develop ', agentAuditRetentionDays: 7 })
     expect(updated.integrationBranch).toBe('develop')
-    expect(updated.orchestratorModelExplicit).toBe(true)
+    expect(updated.agentAuditRetentionDays).toBe(7)
     expect(first.service.getSettings()).toEqual(updated)
     expect(second.service.getSettings().integrationBranch).toBe('')
-    expect(second.service.getSettings().orchestratorModel).toBe('sonnet')
+    expect(second.service.getSettings().agentAuditRetentionDays).toBe(30)
   })
 
   it('rolls back the entire patch if a later write fails', () => {
     const { db, service } = setup()
     const before = service.getSettings()
-    db.exec(`CREATE TRIGGER reject_model BEFORE INSERT ON queue_state
-      WHEN NEW.key = 'config.orchestrator_model'
+    // integrationBranch and allowSubagents are written before the retention row.
+    db.exec(`CREATE TRIGGER reject_retention BEFORE INSERT ON queue_state
+      WHEN NEW.key = 'config.agent_audit_retention_days'
       BEGIN SELECT RAISE(ABORT, 'simulated storage failure'); END`)
-    expect(() => service.updateSettings({ pipelineTelemetryEnabled: false, orchestratorModel: 'opus' }))
+    expect(() => service.updateSettings({ integrationBranch: 'develop', allowSubagents: false, agentAuditRetentionDays: 7 }))
       .toThrow('simulated storage failure')
     expect(service.getSettings()).toEqual(before)
   })
@@ -57,33 +58,6 @@ describe('subagentRuntime persistence', () => {
   })
 })
 
-
-describe('reviewerFamilySuggestionDismissed persistence', () => {
-  it('defaults to shown, persists the dismissal per project and clears its row when reset', () => {
-    const first = setup(), second = setup()
-    expect(first.service.getSettings().reviewerFamilySuggestionDismissed).toBe(false)
-    expect(first.service.updateSettings({ reviewerFamilySuggestionDismissed: true }).reviewerFamilySuggestionDismissed).toBe(true)
-    expect(first.service.getSettings().reviewerFamilySuggestionDismissed).toBe(true)
-    expect(second.service.getSettings().reviewerFamilySuggestionDismissed).toBe(false)
-    first.service.updateSettings({ reviewerFamilySuggestionDismissed: false })
-    expect(first.db.prepare("SELECT 1 FROM queue_state WHERE key = 'config.reviewer_family_suggestion_dismissed'").get()).toBeUndefined()
-  })
-})
-
-describe('reviewWipLimit persistence', () => {
-  it('defaults to no limit, persists per project, clears with null and reads a corrupt value as no limit', () => {
-    const first = setup(), second = setup()
-    expect(first.service.getSettings().reviewWipLimit).toBeNull()
-    expect(first.service.updateSettings({ reviewWipLimit: 5 }).reviewWipLimit).toBe(5)
-    expect(first.service.getSettings().reviewWipLimit).toBe(5)
-    expect(second.service.getSettings().reviewWipLimit).toBeNull()
-    first.service.updateSettings({ reviewWipLimit: null })
-    expect(first.db.prepare("SELECT 1 FROM queue_state WHERE key = 'config.review_wip_limit'").get()).toBeUndefined()
-    first.db.prepare("INSERT INTO queue_state (key, value) VALUES ('config.review_wip_limit', '0')").run()
-    expect(first.service.getSettings().reviewWipLimit).toBeNull()
-  })
-})
-
 describe('agentEnvMode persistence', () => {
   it('defaults to inherit, stores only the minimal opt-in and reads unknown values as inherit', () => {
     const { db, service } = setup()
@@ -101,7 +75,7 @@ describe('agentAuditRetentionDays persistence', () => {
     const first = setup(), second = setup()
     expect(first.service.getSettings().agentAuditRetentionDays).toBe(30)
     expect(first.service.updateSettings({ agentAuditRetentionDays: 7 }).agentAuditRetentionDays).toBe(7)
-    expect(getAgentAuditRetentionDays(first.db)).toBe(7)
+    expect(first.db.prepare("SELECT value FROM queue_state WHERE key = 'config.agent_audit_retention_days'").get()).toEqual({ value: '7' })
     expect(second.service.getSettings().agentAuditRetentionDays).toBe(30)
     first.service.updateSettings({ agentAuditRetentionDays: 30 })
     expect(first.db.prepare("SELECT 1 FROM queue_state WHERE key = 'config.agent_audit_retention_days'").get()).toBeUndefined()
@@ -111,20 +85,6 @@ describe('agentAuditRetentionDays persistence', () => {
     const { db, service } = setup()
     db.prepare("INSERT INTO queue_state (key, value) VALUES ('config.agent_audit_retention_days', 'forever')").run()
     expect(service.getSettings().agentAuditRetentionDays).toBe(30)
-  })
-})
-
-describe('phase-3 switch persistence', () => {
-  let db: DbInstance | undefined
-  afterEach(() => { db?.close(); db = undefined })
-  it('stores each switch only while it is on, default off', () => {
-    db = initDb(':memory:')
-    const service = createProjectSettingsService(createSqliteProjectSettingsRepository(db))
-    expect(service.getSettings()).toMatchObject({ jiraPostClarifications: false, baselineOnTouch: false })
-    expect(service.updateSettings({ jiraPostClarifications: true, baselineOnTouch: true })).toMatchObject({ jiraPostClarifications: true, baselineOnTouch: true })
-    expect(db.prepare(`SELECT COUNT(*) AS n FROM queue_state WHERE key IN ('config.jira_post_clarifications','config.baseline_on_touch')`).get()).toEqual({ n: 2 })
-    service.updateSettings({ jiraPostClarifications: false, baselineOnTouch: false })
-    expect(db.prepare(`SELECT COUNT(*) AS n FROM queue_state WHERE key IN ('config.jira_post_clarifications','config.baseline_on_touch')`).get()).toEqual({ n: 0 })
   })
 })
 
@@ -140,41 +100,7 @@ describe('environment files in runs (worktreeEnvFiles)', () => {
   })
 })
 
-describe('mobileGradleProperties persistence', () => {
-  it('[spec:mobile-device-testing/gradle-properties-setting] defaults to automatic, stores a file or none, and refuses a path outside the repository', () => {
-    const { db, service } = setup()
-    expect(service.getSettings().mobileGradleProperties).toEqual({ mode: 'auto' })
-    expect(service.updateSettings({ mobileGradleProperties: { mode: 'file', file: ' ./properties/store.properties ' } }).mobileGradleProperties).toEqual({ mode: 'file', file: 'properties/store.properties' })
-    expect(service.getSettings().mobileGradleProperties).toEqual({ mode: 'file', file: 'properties/store.properties' })
-    expect(service.updateSettings({ mobileGradleProperties: { mode: 'none' } }).mobileGradleProperties).toEqual({ mode: 'none' })
-    // Automatic has no row; an unreadable stored value reads as automatic.
-    service.updateSettings({ mobileGradleProperties: { mode: 'auto' } })
-    expect(db.prepare("SELECT 1 FROM queue_state WHERE key = 'config.mobile_gradle_properties'").get()).toBeUndefined()
-    db.prepare("INSERT INTO queue_state (key, value) VALUES ('config.mobile_gradle_properties', '{\"mode\":\"file\",\"file\":\"../x.properties\"}')").run()
-    expect(service.getSettings().mobileGradleProperties).toEqual({ mode: 'auto' })
-    for (const bad of [{ mode: 'file', file: '/etc/x.properties' }, { mode: 'file', file: '../x.properties' }, { mode: 'file', file: 'a/../../x.properties' }, { mode: 'file', file: '~/x.properties' }, { mode: 'file', file: 'notes.txt' }, { mode: 'file', file: '' }, { mode: 'file' }, { mode: 'other' }, 'auto', null]) {
-      expect(() => service.updateSettings({ mobileGradleProperties: bad as never })).toThrow(/mobileGradleProperties/)
-    }
-  })
-})
-
-describe('session helper roles and MCP servers persistence (agent intelligence)', () => {
-  it('agentRoles: no row by default, stores per-role choices, clears with null, rejects bad shapes', () => {
-    const { db, service } = setup()
-    expect(service.getSettings().agentRoles).toBeNull()
-    const saved = service.updateSettings({ agentRoles: { verifier: { model: 'balanced', effort: 'medium' }, runner: { enabled: false } } } as never)
-    expect(saved.agentRoles).toEqual({ verifier: { model: 'balanced', effort: 'medium' }, runner: { enabled: false } })
-    expect(service.getSettings().agentRoles).toEqual(saved.agentRoles)
-    service.updateSettings({ agentRoles: null } as never)
-    expect(db.prepare("SELECT 1 FROM queue_state WHERE key = 'config.agent_roles'").get()).toBeUndefined()
-    for (const bad of [{ reviewer: {} }, { builder: { provider: 'codex' } }, { builder: { model: 'x y' } }, 'tiered', []]) {
-      expect(() => service.updateSettings({ agentRoles: bad } as never)).toThrow(/agentRoles/)
-    }
-    // An unreadable stored value reads as "the app decides".
-    db.prepare("INSERT INTO queue_state (key, value) VALUES ('config.agent_roles', '{\"nope\":1}')").run()
-    expect(service.getSettings().agentRoles).toBeNull()
-  })
-
+describe('MCP servers persistence (agent intelligence)', () => {
   it('agentMcpServers: the app list by default (no row), an explicit allow-list otherwise', () => {
     const { db, service } = setup()
     expect(service.getSettings().agentMcpServers).toEqual({ mode: 'app' })

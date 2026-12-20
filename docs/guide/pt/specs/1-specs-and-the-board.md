@@ -1,0 +1,41 @@
+# As Specs e o Quadro {#specs-backlog}
+
+Uma Spec é o acordo para uma alteração: o problema, o resultado e os critérios de aceitação. As Specs do seu projeto formam uma só lista, partilhada pelas missões e pelo Quadro.
+
+## De onde vem uma Spec
+
+Cada Spec nasce de uma conversa. **Nova spec** no Quadro (**⌘↵**) abre uma missão nova no projeto; o agente define consigo o [Intent](../missions/2-from-intent-to-spec.md) e você guarda-o. Um Intent que ainda está a ser definido já aparece no Quadro.
+
+## O seu estado
+
+Cada cartão mostra o estado da sua Spec:
+
+| Estado | O que significa |
+| --- | --- |
+| **Intent** | Ainda está a ser definida |
+| **Guardada** | Pronta para construir |
+| **Em construção** | Um agente constrói-a, consigo ou **Num rail** |
+| **Parada** | Construída sozinha, parou; o cartão diz que regra a parou |
+| **Entregue** | O seu pull request está aberto |
+| **Fechada** | O seu trabalho está integrado: o pull request foi integrado, ou fechou-a |
+| **Descartada** | Posta de lado; pode ser restaurada |
+
+Uma Spec numa [cadeia](../building/4-chains.md) mostra o seu lugar nela, como **2/3**. Escolha um estado por cima do quadro para ver só essas Specs.
+
+Um cartão segue a sua Spec. Mover um cartão à mão só move a Spec quando isso faz sentido: para descartada, ou para fechada quando está entregue. As outras mudanças são recusadas, porque uma Spec muda de estado à medida que é construída.
+
+## Abrir uma Spec
+
+Clique num cartão para ler a Spec como um documento: o problema, o resultado e os critérios, as decisões e as emendas, a prova de cada critério, as constatações da revisão, as regras que teve, o seu pull request e uma ligação para a sua conversa. Veja [por dentro de uma Spec](2-inside-a-spec.md).
+
+## Organizar o quadro
+
+Pesquise por título, número, etiqueta ou chave do Jira, restrinja a lista com **Filtros** (etiquetas, épico, sprint, estado no Jira) e guarde a disposição com **Vistas**.
+
+Para agir sobre várias Specs de uma vez, selecione-as com `x`, Ctrl/Cmd+clique ou Shift+clique. Uma barra permite etiquetá-las, definir-lhes a prioridade ou apagá-las.
+
+## Eliminados recentemente {#recently-deleted}
+
+Apagar ou mudar a etiqueta de uma Spec acontece de imediato, sem confirmação. Aparece uma mensagem **Desfazer** durante alguns segundos, e **Cmd/Ctrl+Z** faz o mesmo.
+
+Uma Spec ou missão apagada fica em **Definições do projeto ▸ Eliminados recentemente** durante 30 dias. Aí pode restaurá-la ou apagá-la de vez. Apagar não é descartar: uma Spec descartada continua no Quadro, com o seu trabalho.

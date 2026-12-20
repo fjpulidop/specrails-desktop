@@ -5,9 +5,7 @@ import { useAgentChat } from '../context/AgentChatContext'
 import { useIsStreaming } from '../hooks/useAgentLive'
 import { RailMark } from '../../../components/brand/RailMark'
 import { keyboardLabel } from '../../../lib/keyboard-label'
-import { BuilderHalo } from '../../builder/components/project-builder/BuilderHalo'
 import { LiveDot } from '../../../components/ui/live-dot'
-import { avoidTop, bubbleAvoidRects, subscribeBubbleAvoid } from '../../../lib/bubble-avoid'
 
 // Persisted bubble position, stored as the distance from the bottom-right
 // corner so a shrinking window keeps it anchored to the corner it was dropped
@@ -16,14 +14,14 @@ const POS_KEY = 'specrails-desktop:agent-bubble-pos'
 const BUBBLE = 56 // approx square footprint used for clamping
 const MARGIN = 12
 // Keyboard nudge step (px); Shift multiplies it so a corner is a few presses away.
-export const NUDGE_STEP = 24
+const NUDGE_STEP = 24
 // Chrome-safe insets: the collapsed sidebar rail (44px) and the title bar (28px)
 // plus a gap, so the bubble never lands on the unpin button or the page H1.
 export const CHROME_LEFT = 44 + 8
 export const CHROME_TOP = 28 + 8 + 28
 
 /** Offsets from the bottom-right corner of the viewport (px). */
-export interface Corner { right: number; bottom: number }
+interface Corner { right: number; bottom: number }
 /** Top-left coordinates derived from a Corner for the current viewport. */
 interface Pos { left: number; top: number }
 
@@ -70,34 +68,17 @@ function readStored(): Corner | null {
  */
 export function AgentBubble() {
   const { t } = useTranslation('agent')
-  const { t: tBuilder } = useTranslation('builder')
-  const { open, active, builderMode } = useAgentChat()
+  const { open, active } = useAgentChat()
   const isStreaming = useIsStreaming()
   const [hovered, setHovered] = useState(false)
   const [corner, setCorner] = useState<Corner>(() => clampCorner(readStored() ?? DEFAULT_CORNER))
-  // A surface docked at the bottom of the page (a run's pause card, question or composer) lifts the
-  // bubble just above it while it is on screen; the remembered corner does not change.
-  const [liftedTop, setLiftedTop] = useState<number | null>(null)
-  const draggingRef = useRef(false)
-  useEffect(() => {
-    const update = () => {
-      if (draggingRef.current) return
-      const base = toPos(corner)
-      const top = avoidTop({ left: base.left, top: base.top, size: BUBBLE }, bubbleAvoidRects(), CHROME_TOP)
-      setLiftedTop(top === base.top ? null : top)
-    }
-    update()
-    const unsubscribe = subscribeBubbleAvoid(update)
-    window.addEventListener('resize', update)
-    return () => { unsubscribe(); window.removeEventListener('resize', update) }
-  }, [corner])
-  const pos = liftedTop === null ? toPos(corner) : { ...toPos(corner), top: liftedTop }
+  const pos = toPos(corner)
 
   // motion transform offset applied ON TOP of left/top; rebased to 0 after each drag.
   const x = useMotionValue(0)
   const y = useMotionValue(0)
   const draggedRef = useRef(false)
-  const showingActivity = builderMode.active ? builderMode.session.busy : isStreaming
+  const showingActivity = isStreaming
 
   // Keep the bubble on-screen when the window shrinks.
   useEffect(() => {
@@ -163,13 +144,12 @@ export function AgentBubble() {
       dragMomentum={false}
       dragElastic={0}
       style={{ position: 'fixed', ...anchorStyle, x, y }}
-      onDragStart={() => { draggedRef.current = true; draggingRef.current = true }}
+      onDragStart={() => { draggedRef.current = true }}
       onDragEnd={() => {
         const next = clampCorner(toCorner({ left: pos.left + x.get(), top: pos.top + y.get() }))
         // Rebase: commit to left/top and reset the transform so nothing jumps.
         x.set(0)
         y.set(0)
-        draggingRef.current = false
         setCorner(next)
         persist(next)
         // Let the click that fires right after the drag be swallowed, then re-arm.
@@ -185,10 +165,6 @@ export function AgentBubble() {
       className={`z-[60] flex h-14 items-center motion-safe:transition-[top] motion-safe:duration-200 gap-2 rounded-full${anchorRight ? ' flex-row-reverse' : ''} border border-border/60 bg-card px-3 shadow-2xl cursor-grab`}
     >
       <span className="relative flex h-9 w-9 items-center justify-center rounded-full bg-accent-primary/15">
-        <BuilderHalo
-          active={builderMode.active && builderMode.session.messages.length === 0 && builderMode.session.phase === 'chat'}
-          inset={-4}
-        />
         <RailMark size={20} state={showingActivity ? 'travel' : 'idle'} />
         {showingActivity && (
           // One lamp vocabulary: the running lamp (info) via LiveDot, which
@@ -205,7 +181,7 @@ export function AgentBubble() {
             transition={{ duration: 0.18, ease: 'easeOut' }}
             className="overflow-hidden whitespace-nowrap text-sm font-medium text-foreground"
           >
-            {showingActivity ? t('thinking') : builderMode.active ? tBuilder('mode.title') : active?.title || t('trigger')}
+            {showingActivity ? t('thinking') : active?.title || t('trigger')}
           </motion.span>
         )}
       </AnimatePresence>

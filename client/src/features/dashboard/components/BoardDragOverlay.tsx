@@ -1,14 +1,13 @@
 /**
- * The board's drag overlay: a floating ghost of the dragged spec (matching the
- * active view tier) or of the rail being reordered.
+ * The board's drag overlay: a floating ghost of the dragged Spec, matching the
+ * active view tier.
  */
 import { DragOverlay } from '@dnd-kit/core'
 import type { LocalTicket } from '../../../types'
 import type { SpecsViewTier } from '../../specs/lib/specs-view-tier'
 
-export function BoardDragOverlay({ activeTicket, activeRailDragLabel, viewTier }: {
+export function BoardDragOverlay({ activeTicket, viewTier }: {
   activeTicket: LocalTicket | undefined
-  activeRailDragLabel: string | null
   viewTier: SpecsViewTier
 }) {
   // Drag overlay — renders a floating ghost while dragging. Matches the
@@ -42,10 +41,6 @@ export function BoardDragOverlay({ activeTicket, activeRailDragLabel, viewTier }
             <span className="flex-1 text-sm truncate max-w-[240px]">{activeTicket.title}</span>
           </div>
         )
-      ) : activeRailDragLabel ? (
-        <div className="flex items-center gap-2 px-3 py-2 rounded-xl border border-primary/40 bg-card shadow-xl shadow-black/20 rotate-[0.5deg] scale-[1.02] pointer-events-none">
-          <span className="text-label">{activeRailDragLabel}</span>
-        </div>
       ) : null}
     </DragOverlay>
   )

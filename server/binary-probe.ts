@@ -1,6 +1,5 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { execSync } from 'child_process'
 import { windowsSpawnEnv } from './util/win-spawn'
 import { execBounded } from './util/bounded-exec'
 
@@ -17,31 +16,6 @@ const whichCmd = (): 'where' | 'which' => (process.platform === 'win32' ? 'where
 const PROBE_TTL_MS = 30_000
 const _cache = new Map<string, { at: number; onPath: boolean }>()
 
-export function binaryOnPath(binary: string): boolean {
-  const now = Date.now()
-  const hit = _cache.get(binary)
-  if (hit && now - hit.at < PROBE_TTL_MS) return hit.onPath
-  let onPath: boolean
-  // An absolute binary (the bundled Node that runs the local AI runner) is
-  // probed by existence: `where C:\\…\\node.exe` does not resolve a path.
-  if (path.isAbsolute(binary)) {
-    onPath = fs.existsSync(binary)
-    _cache.set(binary, { at: now, onPath })
-    return onPath
-  }
-  try {
-    // `where` runs via cmd.exe; pass a SystemRoot-backfilled env so the probe
-    // (a HARD gate before job/chat spawns) can't be falsely cached as missing
-    // when a packaged sidecar inherited a stripped env.
-    execSync(`${whichCmd()} ${binary}`, { stdio: 'ignore', env: windowsSpawnEnv(), timeout: WHICH_TIMEOUT_MS })
-    onPath = true
-  } catch {
-    onPath = false
-  }
-  _cache.set(binary, { at: now, onPath })
-  return onPath
-}
-
 // ─── Async probes (event-loop safe) ─────────────────────────────────────────
 // Provider detection, CLI status and /available-providers used to run
 // `which <cli>` + `<cli> --version` through execSync: ~1 s per Node-based CLI,
@@ -52,7 +26,7 @@ export function binaryOnPath(binary: string): boolean {
 /** `which`/`where` lookups are local and fast; never let a hung PATH entry stall a probe. */
 export const WHICH_TIMEOUT_MS = 3_000
 
-export interface ProbeCommandOptions {
+interface ProbeCommandOptions {
   /** Hard ceiling in ms. */
   timeout: number
   env?: NodeJS.ProcessEnv
@@ -86,12 +60,12 @@ async function lookUp(binary: string, env: NodeJS.ProcessEnv | undefined): Promi
   return 'unknown'
 }
 
-export type CliProbeResult =
+type CliProbeResult =
   | { installed: false; executable: false }
   | { installed: true; executable: false }
   | { installed: true; executable: true; versionOutput: string }
 
-export interface CliProbeOptions {
+interface CliProbeOptions {
   /** Budget for `<binary> --version` (Node CLIs cold-start slowly on Windows). */
   versionTimeoutMs: number
   env?: NodeJS.ProcessEnv

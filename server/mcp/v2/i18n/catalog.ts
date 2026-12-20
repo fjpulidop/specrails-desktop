@@ -13,10 +13,6 @@ import en_inbox from './en/inbox.json'
 import en_wait from './en/wait.json'
 import en_projects from './en/projects.json'
 import en_specs from './en/specs.json'
-import en_blueprint from './en/blueprint.json'
-import en_rails from './en/rails.json'
-import en_runs from './en/runs.json'
-import en_deliveries from './en/deliveries.json'
 import en_missions from './en/missions.json'
 import en_insights from './en/insights.json'
 import en_settings from './en/settings.json'
@@ -29,10 +25,6 @@ import es_inbox from './es/inbox.json'
 import es_wait from './es/wait.json'
 import es_projects from './es/projects.json'
 import es_specs from './es/specs.json'
-import es_blueprint from './es/blueprint.json'
-import es_rails from './es/rails.json'
-import es_runs from './es/runs.json'
-import es_deliveries from './es/deliveries.json'
 import es_missions from './es/missions.json'
 import es_insights from './es/insights.json'
 import es_settings from './es/settings.json'
@@ -45,10 +37,6 @@ import fr_inbox from './fr/inbox.json'
 import fr_wait from './fr/wait.json'
 import fr_projects from './fr/projects.json'
 import fr_specs from './fr/specs.json'
-import fr_blueprint from './fr/blueprint.json'
-import fr_rails from './fr/rails.json'
-import fr_runs from './fr/runs.json'
-import fr_deliveries from './fr/deliveries.json'
 import fr_missions from './fr/missions.json'
 import fr_insights from './fr/insights.json'
 import fr_settings from './fr/settings.json'
@@ -61,10 +49,6 @@ import de_inbox from './de/inbox.json'
 import de_wait from './de/wait.json'
 import de_projects from './de/projects.json'
 import de_specs from './de/specs.json'
-import de_blueprint from './de/blueprint.json'
-import de_rails from './de/rails.json'
-import de_runs from './de/runs.json'
-import de_deliveries from './de/deliveries.json'
 import de_missions from './de/missions.json'
 import de_insights from './de/insights.json'
 import de_settings from './de/settings.json'
@@ -77,10 +61,6 @@ import pt_inbox from './pt/inbox.json'
 import pt_wait from './pt/wait.json'
 import pt_projects from './pt/projects.json'
 import pt_specs from './pt/specs.json'
-import pt_blueprint from './pt/blueprint.json'
-import pt_rails from './pt/rails.json'
-import pt_runs from './pt/runs.json'
-import pt_deliveries from './pt/deliveries.json'
 import pt_missions from './pt/missions.json'
 import pt_insights from './pt/insights.json'
 import pt_settings from './pt/settings.json'
@@ -93,10 +73,6 @@ import it_inbox from './it/inbox.json'
 import it_wait from './it/wait.json'
 import it_projects from './it/projects.json'
 import it_specs from './it/specs.json'
-import it_blueprint from './it/blueprint.json'
-import it_rails from './it/rails.json'
-import it_runs from './it/runs.json'
-import it_deliveries from './it/deliveries.json'
 import it_missions from './it/missions.json'
 import it_insights from './it/insights.json'
 import it_settings from './it/settings.json'
@@ -109,10 +85,6 @@ import zh_inbox from './zh/inbox.json'
 import zh_wait from './zh/wait.json'
 import zh_projects from './zh/projects.json'
 import zh_specs from './zh/specs.json'
-import zh_blueprint from './zh/blueprint.json'
-import zh_rails from './zh/rails.json'
-import zh_runs from './zh/runs.json'
-import zh_deliveries from './zh/deliveries.json'
 import zh_missions from './zh/missions.json'
 import zh_insights from './zh/insights.json'
 import zh_settings from './zh/settings.json'
@@ -125,10 +97,6 @@ import ja_inbox from './ja/inbox.json'
 import ja_wait from './ja/wait.json'
 import ja_projects from './ja/projects.json'
 import ja_specs from './ja/specs.json'
-import ja_blueprint from './ja/blueprint.json'
-import ja_rails from './ja/rails.json'
-import ja_runs from './ja/runs.json'
-import ja_deliveries from './ja/deliveries.json'
 import ja_missions from './ja/missions.json'
 import ja_insights from './ja/insights.json'
 import ja_settings from './ja/settings.json'
@@ -136,18 +104,18 @@ import ja_providers from './ja/providers.json'
 import ja_integrations from './ja/integrations.json'
 import ja_system from './ja/system.json'
 
-export const I18N_AREAS = ['core', 'overview', 'inbox', 'wait', 'projects', 'specs', 'blueprint', 'rails', 'runs', 'deliveries', 'missions', 'insights', 'settings', 'providers', 'integrations', 'system'] as const
-export type I18nArea = (typeof I18N_AREAS)[number]
+export const I18N_AREAS = ['core', 'overview', 'inbox', 'wait', 'projects', 'specs', 'missions', 'insights', 'settings', 'providers', 'integrations', 'system'] as const
+type I18nArea = (typeof I18N_AREAS)[number]
 
 type Messages = Record<string, string>
 
 export const CATALOGS: Record<string, Partial<Record<I18nArea, Messages>>> = {
-  en: { core: en_core, overview: en_overview, inbox: en_inbox, wait: en_wait, projects: en_projects, specs: en_specs, blueprint: en_blueprint, rails: en_rails, runs: en_runs, deliveries: en_deliveries, missions: en_missions, insights: en_insights, settings: en_settings, providers: en_providers, integrations: en_integrations, system: en_system },
-  es: { core: es_core, overview: es_overview, inbox: es_inbox, wait: es_wait, projects: es_projects, specs: es_specs, blueprint: es_blueprint, rails: es_rails, runs: es_runs, deliveries: es_deliveries, missions: es_missions, insights: es_insights, settings: es_settings, providers: es_providers, integrations: es_integrations, system: es_system },
-  fr: { core: fr_core, overview: fr_overview, inbox: fr_inbox, wait: fr_wait, projects: fr_projects, specs: fr_specs, blueprint: fr_blueprint, rails: fr_rails, runs: fr_runs, deliveries: fr_deliveries, missions: fr_missions, insights: fr_insights, settings: fr_settings, providers: fr_providers, integrations: fr_integrations, system: fr_system },
-  de: { core: de_core, overview: de_overview, inbox: de_inbox, wait: de_wait, projects: de_projects, specs: de_specs, blueprint: de_blueprint, rails: de_rails, runs: de_runs, deliveries: de_deliveries, missions: de_missions, insights: de_insights, settings: de_settings, providers: de_providers, integrations: de_integrations, system: de_system },
-  pt: { core: pt_core, overview: pt_overview, inbox: pt_inbox, wait: pt_wait, projects: pt_projects, specs: pt_specs, blueprint: pt_blueprint, rails: pt_rails, runs: pt_runs, deliveries: pt_deliveries, missions: pt_missions, insights: pt_insights, settings: pt_settings, providers: pt_providers, integrations: pt_integrations, system: pt_system },
-  it: { core: it_core, overview: it_overview, inbox: it_inbox, wait: it_wait, projects: it_projects, specs: it_specs, blueprint: it_blueprint, rails: it_rails, runs: it_runs, deliveries: it_deliveries, missions: it_missions, insights: it_insights, settings: it_settings, providers: it_providers, integrations: it_integrations, system: it_system },
-  zh: { core: zh_core, overview: zh_overview, inbox: zh_inbox, wait: zh_wait, projects: zh_projects, specs: zh_specs, blueprint: zh_blueprint, rails: zh_rails, runs: zh_runs, deliveries: zh_deliveries, missions: zh_missions, insights: zh_insights, settings: zh_settings, providers: zh_providers, integrations: zh_integrations, system: zh_system },
-  ja: { core: ja_core, overview: ja_overview, inbox: ja_inbox, wait: ja_wait, projects: ja_projects, specs: ja_specs, blueprint: ja_blueprint, rails: ja_rails, runs: ja_runs, deliveries: ja_deliveries, missions: ja_missions, insights: ja_insights, settings: ja_settings, providers: ja_providers, integrations: ja_integrations, system: ja_system },
+  en: { core: en_core, overview: en_overview, inbox: en_inbox, wait: en_wait, projects: en_projects, specs: en_specs, missions: en_missions, insights: en_insights, settings: en_settings, providers: en_providers, integrations: en_integrations, system: en_system },
+  es: { core: es_core, overview: es_overview, inbox: es_inbox, wait: es_wait, projects: es_projects, specs: es_specs, missions: es_missions, insights: es_insights, settings: es_settings, providers: es_providers, integrations: es_integrations, system: es_system },
+  fr: { core: fr_core, overview: fr_overview, inbox: fr_inbox, wait: fr_wait, projects: fr_projects, specs: fr_specs, missions: fr_missions, insights: fr_insights, settings: fr_settings, providers: fr_providers, integrations: fr_integrations, system: fr_system },
+  de: { core: de_core, overview: de_overview, inbox: de_inbox, wait: de_wait, projects: de_projects, specs: de_specs, missions: de_missions, insights: de_insights, settings: de_settings, providers: de_providers, integrations: de_integrations, system: de_system },
+  pt: { core: pt_core, overview: pt_overview, inbox: pt_inbox, wait: pt_wait, projects: pt_projects, specs: pt_specs, missions: pt_missions, insights: pt_insights, settings: pt_settings, providers: pt_providers, integrations: pt_integrations, system: pt_system },
+  it: { core: it_core, overview: it_overview, inbox: it_inbox, wait: it_wait, projects: it_projects, specs: it_specs, missions: it_missions, insights: it_insights, settings: it_settings, providers: it_providers, integrations: it_integrations, system: it_system },
+  zh: { core: zh_core, overview: zh_overview, inbox: zh_inbox, wait: zh_wait, projects: zh_projects, specs: zh_specs, missions: zh_missions, insights: zh_insights, settings: zh_settings, providers: zh_providers, integrations: zh_integrations, system: zh_system },
+  ja: { core: ja_core, overview: ja_overview, inbox: ja_inbox, wait: ja_wait, projects: ja_projects, specs: ja_specs, missions: ja_missions, insights: ja_insights, settings: ja_settings, providers: ja_providers, integrations: ja_integrations, system: ja_system },
 }

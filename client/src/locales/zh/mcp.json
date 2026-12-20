@@ -20,15 +20,14 @@
   },
   "tiers": {
     "heading": "权限层级",
-    "description": "客户端可使用的每个层级。读取始终开启，其余默认开启。关闭任意层级即可限制客户端。",
     "read": "读取",
-    "readHelp": "浏览项目、规格和分析。始终允许。",
+    "readHelp": "浏览项目、Spec 和分析。始终允许。",
     "write": "写入",
-    "writeHelp": "创建和编辑规格。",
+    "writeHelp": "创建和编辑 Spec。",
     "aiSpawn": "启动 AI",
-    "aiSpawnHelp": "通过你的 AI CLI 启动 rails 和运行。",
+    "aiSpawnHelp": "用你的 AI CLI 构建 Spec，实时或在 Rail 上。",
     "destructive": "破坏性操作",
-    "destructiveHelp": "删除规格和其他项目数据。",
+    "destructiveHelp": "删除 Spec 和其他项目数据。",
     "updateFailed": "无法更新权限"
   },
   "config": {
@@ -52,9 +51,7 @@
   },
   "tray": {
     "open": "打开",
-    "exit": "退出",
-    "statusOn": "MCP 服务器：开启",
-    "statusOff": "MCP 服务器：关闭"
+    "exit": "退出"
   },
   "external": {
     "heading": "外部 MCP 服务器",
@@ -73,7 +70,6 @@
       "name": "名称（如 jira-tools）",
       "command": "命令（如 npx）",
       "args": "参数（空格分隔）",
-      "env": "环境变量（每行 KEY=VALUE）",
       "cancel": "取消",
       "save": "保存",
       "nameLabel": "名称",
@@ -134,7 +130,7 @@
   },
   "preferences": {
     "threshold": "花费前先询问",
-    "thresholdHelp": "当已连接的 AI 启动的工作可能超过此金额，或会启动多个运行时，会先询问你。PR、合并和删除始终会询问。",
+    "thresholdHelp": "当已连接的 AI 启动的工作可能超过此金额，或启动不止一个 Rail 时，会先询问你。PR、合并和删除总会询问。",
     "thresholdInvalid": "请输入 0 到 {{max}} 之间的金额",
     "v2": "精简版 MCP 工具",
     "v2Help": "15 个工具，附带现成的下一步，无需轮询即可等待，并用你的语言回答。默认开启；关闭后客户端将使用之前的工具集。对新的客户端会话生效。",

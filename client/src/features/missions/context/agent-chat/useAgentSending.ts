@@ -16,7 +16,6 @@ import {
   steerQueuedAgentMessage,
   removeQueuedAgentMessage,
   type AgentConversation,
-  type AgentTierLevel,
 } from '../../lib/agent-api'
 import { migrateNewMissionComposerDrafts } from '../../lib/agent-composer-drafts'
 import { latestReceipt, mergeTranscriptRows } from '../../lib/agent-chat-transcript'
@@ -27,16 +26,16 @@ import type { AgentSendOptions } from './types'
 export function useAgentSending(core: AgentChatCore, opts: {
   setConversations: Dispatch<SetStateAction<AgentConversation[]>>
   draftPinRef: MutableRefObject<string | null>
-  draftConvRef: MutableRefObject<{ provider: string; model: string | null; tierLevel: AgentTierLevel; effort: string | null }>
+  draftConvRef: MutableRefObject<{ provider: string; model: string | null; effort: string | null }>
   reconcileActiveTurns: () => Promise<void>
-  hydrateActivePrCards: () => Promise<boolean>
+  resyncActiveConversation: () => Promise<boolean>
 }) {
   const {
     editable, active, setActive, setMessages, activeIdRef, liveStore, patchLive,
     consumedQueueIdsRef, removedQueueIdsRef, inputReceiptsRef, inputMessageIdsRef, withReceipt,
     conversationEventVersionRef, queueClearVersionRef, transcriptEventsRef, draftMaterializeRef, localTurnStartedAtRef,
   } = core
-  const { setConversations, draftPinRef, draftConvRef, reconcileActiveTurns, hydrateActivePrCards } = opts
+  const { setConversations, draftPinRef, draftConvRef, reconcileActiveTurns, resyncActiveConversation } = opts
 
   const materializeDraftConversation = useCallback(async (): Promise<AgentConversation> => {
     if (!editable(active?.id)) throw new Error('This mission is active in another window.')
@@ -47,7 +46,6 @@ export function useAgentSending(core: AgentChatCore, opts: {
       pinnedProjectId: draftPinRef.current,
       provider: draftConvRef.current.provider,
       model: draftConvRef.current.model,
-      tierLevel: draftConvRef.current.tierLevel,
       reasoningEffort: draftConvRef.current.effort,
     })
       .then((created) => {
@@ -120,7 +118,7 @@ export function useAgentSending(core: AgentChatCore, opts: {
     const attachments = opts?.attachmentIds && opts.attachmentIds.length ? { ids: opts.attachmentIds } : undefined
     try {
       const contextRefs = opts?.contextRefs && opts.contextRefs.length ? opts.contextRefs : undefined
-      const res = await sendAgentMessage(conv.id, trimmed, { tierLevel: conv.tier_level, attachments, queueId, contextRefs, ...(steer && opts?.deliveryMode ? { deliveryMode: opts.deliveryMode } : {}) })
+      const res = await sendAgentMessage(conv.id, trimmed, { attachments, queueId, contextRefs, ...(steer && opts?.deliveryMode ? { deliveryMode: opts.deliveryMode } : {}) })
       if (res.duplicateOf && res.duplicateOf !== queueId) {
         // The same text was sent moments ago (a double tap, the same option twice):
         // the server kept that message. Drop this send's optimistic bubble or chip.
@@ -249,9 +247,9 @@ export function useAgentSending(core: AgentChatCore, opts: {
     if (result === 'saved') {
       conversationEventVersionRef.current.set(conv.id, (conversationEventVersionRef.current.get(conv.id) ?? 0) + 1)
       patchLive(conv.id, (previous) => ({ ...previous, queued: previous.queued.map((entry) => entry.queueId === queueId ? { ...entry, deliveryMode: 'steer' } : entry) }))
-    } else if (activeIdRef.current === conv.id) void hydrateActivePrCards()
+    } else if (activeIdRef.current === conv.id) void resyncActiveConversation()
     return result
-  }, [active, patchLive, liveStore, hydrateActivePrCards])
+  }, [active, patchLive, liveStore, resyncActiveConversation])
 
   const removeQueuedMessage = useCallback(async (queueId: string): Promise<'saved' | 'conflict'> => {
     const conv = active
@@ -263,9 +261,9 @@ export function useAgentSending(core: AgentChatCore, opts: {
       removedQueueIdsRef.current.add(queueId)
       conversationEventVersionRef.current.set(conv.id, (conversationEventVersionRef.current.get(conv.id) ?? 0) + 1)
       patchLive(conv.id, (previous) => ({ ...previous, queued: previous.queued.filter((entry) => entry.queueId !== queueId) }))
-    } else if (activeIdRef.current === conv.id) void hydrateActivePrCards()
+    } else if (activeIdRef.current === conv.id) void resyncActiveConversation()
     return result
-  }, [active, patchLive, liveStore, hydrateActivePrCards])
+  }, [active, patchLive, liveStore, resyncActiveConversation])
 
   const wasQueueConsumed = useCallback((queueId: string): boolean => consumedQueueIdsRef.current.has(queueId) && !removedQueueIdsRef.current.has(queueId), [])
 

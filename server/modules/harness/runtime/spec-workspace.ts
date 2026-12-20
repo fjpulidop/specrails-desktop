@@ -1,0 +1,73 @@
+/**
+ * Where a Spec is being built, and what its verifications left: files in the
+ * Spec's own folder under the project's home. Nothing of this is ever inside a
+ * checkout.
+ */
+import fs from 'fs'
+import path from 'path'
+import { randomUUID } from 'crypto'
+import { specRecordDir, specVerificationDir } from '../../specs/runtime/spec-record-store'
+import { OVERLAY_MANIFEST, readOverlayManifest } from '../../../worktree-overlay'
+import type { VerificationResult, VerificationStanding } from '../domain/verification'
+
+/** One checkout per repository of the Spec: the worktree, the commit it started from and its branch. */
+export interface SpecWorkspace { /** The checkouts were taken off the disk once the Spec was over; its branches stay, and building it again mounts them where its work was. */ released?: { at: string; setAside?: string[] }; repositories: Array<{ id: string; name: string; path: string; baseSha: string; branch: string; baseBranch?: string; /** Paths Specrails itself put in the checkout: never part of a delivery. */ excludes?: string[] }>; createdAt: string }
+
+/**
+ * The paths of a checkout that are not the work: what Specrails put there for the work to run (linked
+ * dependencies, copied environment files, an agent's local settings and what it carries of the person's
+ * own setup). The list kept when the checkout was made, plus what the checkout's own record names now:
+ * a turn may have carried more since. They are never delivered, never reviewed and never counted as content.
+ */
+export function checkoutExclusions(checkout: { path: string; excludes?: string[] }): string[] {
+  const live = readOverlayManifest(path.join(checkout.path, OVERLAY_MANIFEST))?.paths ?? []
+  const paths = new Set<string>()
+  for (const entry of [...(checkout.excludes ?? []), ...live, OVERLAY_MANIFEST]) {
+    if (typeof entry !== 'string') continue
+    const normal = path.posix.normalize(entry.trim().replace(/\\/g, '/')).replace(/\/+$/, '')
+    if (normal && normal !== '.' && normal !== '..' && !normal.startsWith('../') && !path.posix.isAbsolute(normal)) paths.add(normal)
+  }
+  return [...paths].sort()
+}
+
+function writeJson(file: string, value: unknown): void {
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
+  const temp = `${file}.${randomUUID()}.tmp`
+  try { fs.writeFileSync(temp, JSON.stringify(value, null, 2) + '\n', { flag: 'wx', mode: 0o600 }); fs.renameSync(temp, file) }
+  finally { fs.rmSync(temp, { force: true }) }
+}
+function readJson<T>(file: string): T | undefined {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')) as T } catch { return undefined }
+}
+
+const workspaceFile = (projectHome: string, id: number): string => path.join(specRecordDir(projectHome, id), 'workspace.json')
+export function readSpecWorkspace(projectHome: string, id: number): SpecWorkspace | undefined {
+  const value = readJson<SpecWorkspace>(workspaceFile(projectHome, id))
+  return value && Array.isArray(value.repositories) && value.repositories.length ? value : undefined
+}
+export function writeSpecWorkspace(projectHome: string, id: number, workspace: SpecWorkspace): void { writeJson(workspaceFile(projectHome, id), workspace) }
+
+interface StoredVerification {
+  /** Core's own state between calls: passed back as it came. */
+  state?: unknown
+  /** What the checks said on the unchanged code. */
+  baseline?: unknown
+  /** The last complete result, for the person and the agent to read again. */
+  last?: VerificationResult
+  standing?: VerificationStanding
+}
+export function readStoredVerification(projectHome: string, id: number): StoredVerification {
+  const directory = specVerificationDir(projectHome, id)
+  return { state: readJson(path.join(directory, 'state.json')), baseline: readJson(path.join(directory, 'baseline.json')), last: readJson(path.join(directory, 'last.json')), standing: readJson(path.join(directory, 'standing.json')) }
+}
+export function storeVerification(projectHome: string, id: number, stored: Partial<StoredVerification>): void {
+  const directory = specVerificationDir(projectHome, id)
+  for (const key of ['state', 'baseline', 'last', 'standing'] as const) if (stored[key] !== undefined) writeJson(path.join(directory, `${key}.json`), stored[key])
+}
+
+const flakeFile = (projectHome: string): string => path.join(projectHome, 'verification-flaky-checks.json')
+/** The project's record of checks that passed on a re-run: Core decides with it, Desktop keeps it. */
+export function readFlakeHistory(projectHome: string): Record<string, unknown> { return readJson<Record<string, unknown>>(flakeFile(projectHome)) ?? {} }
+export function mergeFlakeHistory(projectHome: string, changed: Record<string, unknown> | undefined): void {
+  if (changed && Object.keys(changed).length) writeJson(flakeFile(projectHome), { ...readFlakeHistory(projectHome), ...changed })
+}

@@ -8,9 +8,9 @@ import type { DbInstance } from '../../../db'
  * `agent_turn_cost_rebuilds`, the turns whose attribution was rebuilt after the
  * fact (the read model flags their request counts as estimates).
  */
-export type BackfillState = 'done' | 'no-journal' | 'failed'
+type BackfillState = 'done' | 'no-journal' | 'failed'
 
-export interface BackfillMarker {
+interface BackfillMarker {
   conversationId: string
   coreSessionId: string
   state: BackfillState

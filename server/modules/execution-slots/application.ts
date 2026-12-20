@@ -9,7 +9,7 @@ import {
 } from './domain'
 import type { RemovedSlotEntry, SlotStore, StaleSlotReleaser } from './ports'
 
-export interface ExecutionSlotsUseCaseDeps {
+interface ExecutionSlotsUseCaseDeps {
   /** The active Core advertises `slots`. */
   available(): boolean
   /** Classes the loaded projects declare, with the ids of the projects declaring each. */
@@ -80,4 +80,3 @@ export function createExecutionSlotsUseCases(deps: ExecutionSlotsUseCaseDeps) {
   return { snapshot, preview, release }
 }
 
-export type ExecutionSlotsUseCases = ReturnType<typeof createExecutionSlotsUseCases>

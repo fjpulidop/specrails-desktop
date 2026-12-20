@@ -1,11 +1,11 @@
 # If the local server stops {#server-recovery}
 
-Specrails runs a small server on your computer that keeps your projects, rails, missions and terminals going. The desktop app watches it and brings it back if it stops.
+Specrails runs a small server on your computer that keeps your projects, missions, Specs and terminals going. The desktop app watches it and brings it back if it stops.
 
 ## What happens when the server stops
 
 - **Specrails restarts it for you.** The server comes back on the same address and the open windows reconnect on their own; the status bar shows **Reconnecting…** for a few seconds.
-- **A banner explains what happened**: when the server stopped and why (an exit code or a signal). Work that was running at that moment may have been interrupted: check its status and retry it if needed.
+- **A banner explains what happened**: when the server stopped and why (an exit code or a signal). A mission turn running at that moment may have been interrupted: check it and send again if needed. Specs being built alone resume by themselves.
 - **At most three restarts a minute.** If the server keeps stopping, Specrails stops restarting it so it does not hide a problem, and shows a dialog. Choose **Try again** to start it now, or quit and reopen Specrails. Your saved projects stay on disk.
 - **The next start explains it too.** If Specrails was closed while the server was stopped, the banner appears the next time you open it.
 

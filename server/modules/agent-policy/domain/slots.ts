@@ -15,7 +15,7 @@ import { slotGlobMatches, type SlotLedgerClass } from '../../../shared/execution
 
 export type SlotPolicyClass = Pick<SlotLedgerClass, 'name' | 'commands' | 'match'>
 
-export interface SlotPolicyHit {
+interface SlotPolicyHit {
   /** The classes the command takes, in declaration order. */
   classes: string[]
   /** The command as read (words re-quoted for a shell). */

@@ -34,7 +34,7 @@ export function approxTokens(text: string): number {
   return Math.ceil(Buffer.byteLength(text, 'utf8') / 2.9)
 }
 
-export interface GuardOptions {
+interface GuardOptions {
   capTokens: number
   /** Offset of the first item of the paged array in the full list (absolute cursors; `result(..., { pageBase })`). */
   baseOffset?: number

@@ -6,29 +6,17 @@ import os from 'os'
 import {
   readStore,
   mutateStore,
-  withLock,
   filterTickets,
   resolveTicketStoragePath,
   isValidStatus,
   isValidPriority,
   validatePriorityForStatus,
-  validateEpicChildIntegrity,
   normalizeRegressionOfMetadata,
-  listRegressionLinks,
   REGRESSION_OF_MAX_LEN,
-  extractTicketIdsFromCommand,
   CURRENT_SCHEMA_VERSION,
   type Ticket,
   type TicketStore,
 } from './ticket-store'
-
-describe('extractTicketIdsFromCommand', () => {
-  it('returns unique positive safe ids and rejects zero or numeric overflow', () => {
-    expect(extractTicketIdsFromCommand(
-      '/implement #12 #0 #99999999999999999999999999999 #12 #9007199254740991',
-    )).toEqual([12, Number.MAX_SAFE_INTEGER])
-  })
-})
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -254,42 +242,12 @@ describe('mutateStore', () => {
   })
 })
 
-// ─── withLock ─────────────────────────────────────────────────────────────────
+// ─── Advisory locking — release ──────────────────────────────────────────────
 
-describe('withLock', () => {
-  it('passes current store to the function', () => {
-    const filePath = path.join(tmpDir, '.claude', 'tickets.json')
-    const dir = path.dirname(filePath)
-    fs.mkdirSync(dir, { recursive: true })
-    writeStore(filePath, makeStore({ revision: 7 }))
-
-    const result = withLock(filePath, (store) => store.revision)
-    expect(result).toBe(7)
-  })
-
-  it('returns the function result', () => {
-    const filePath = path.join(tmpDir, '.claude', 'tickets.json')
-    const result = withLock(filePath, () => 'hello')
-    expect(result).toBe('hello')
-  })
-
-  it('does NOT persist mutations (read-only helper)', () => {
-    const filePath = path.join(tmpDir, '.claude', 'tickets.json')
-    const dir = path.dirname(filePath)
-    fs.mkdirSync(dir, { recursive: true })
-    writeStore(filePath, makeStore({ revision: 2 }))
-
-    withLock(filePath, (store) => {
-      store.revision = 999 // mutate in-memory but not written
-    })
-
-    const raw = JSON.parse(fs.readFileSync(filePath, 'utf-8'))
-    expect(raw.revision).toBe(2) // unchanged on disk
-  })
-
+describe('mutateStore lock release', () => {
   it('cleans up lock after fn throws', () => {
     const filePath = path.join(tmpDir, '.claude', 'tickets.json')
-    expect(() => withLock(filePath, () => { throw new Error('oops') })).toThrow('oops')
+    expect(() => mutateStore(filePath, () => { throw new Error('oops') })).toThrow('oops')
     expect(fs.existsSync(filePath + '.lock')).toBe(false)
   })
 })
@@ -808,52 +766,6 @@ describe('clampShortSummary', () => {
   })
 })
 
-// ─── validateEpicChildIntegrity ──────────────────────────────────────────────
-
-describe('validateEpicChildIntegrity', () => {
-  it('returns no errors when store has no épicas or children', () => {
-const store: TicketStore = makeStore({
-      tickets: {
-        '1': makeTicket({ id: 1 }),
-      },
-    })
-    expect(validateEpicChildIntegrity(store)).toEqual([])
-  })
-
-  it('returns no errors when a child correctly references an épica', () => {
-const store: TicketStore = makeStore({
-      tickets: {
-        '1': makeTicket({ id: 1, is_epic: true }),
-        '2': makeTicket({ id: 2, parent_epic_id: 1, execution_order: 1 }),
-      },
-    })
-    expect(validateEpicChildIntegrity(store)).toEqual([])
-  })
-
-  it('flags a child referencing a missing parent', () => {
-const store: TicketStore = makeStore({
-      tickets: {
-        '2': makeTicket({ id: 2, parent_epic_id: 999, execution_order: 1 }),
-      },
-    })
-    const errs = validateEpicChildIntegrity(store)
-    expect(errs).toHaveLength(1)
-    expect(errs[0]).toMatch(/missing parent_epic_id=999/)
-  })
-
-  it('flags a child whose parent is not an épica', () => {
-const store: TicketStore = makeStore({
-      tickets: {
-        '1': makeTicket({ id: 1, is_epic: false }),
-        '2': makeTicket({ id: 2, parent_epic_id: 1, execution_order: 1 }),
-      },
-    })
-    const errs = validateEpicChildIntegrity(store)
-    expect(errs).toHaveLength(1)
-    expect(errs[0]).toMatch(/parent 1 is not an epic/)
-  })
-})
-
 describe('regressionOf metadata', () => {
   it('normalizes, clears and rejects', () => {
     expect(normalizeRegressionOfMetadata({ area: 'x' })).toEqual({ ok: true, metadata: { area: 'x' }, clear: false })
@@ -862,15 +774,5 @@ describe('regressionOf metadata', () => {
     expect(normalizeRegressionOfMetadata({ regressionOf: '  ' })).toMatchObject({ ok: true, clear: true })
     expect(normalizeRegressionOfMetadata({ regressionOf: 7 }).ok).toBe(false)
     expect(normalizeRegressionOfMetadata({ regressionOf: 'x'.repeat(REGRESSION_OF_MAX_LEN + 1) }).ok).toBe(false)
-  })
-
-  it('lists every ticket link', () => {
-    const base = { title: '', description: '', status: 'todo', priority: null, labels: [], assignee: null, prerequisites: [], origin_conversation_id: null, is_epic: false, parent_epic_id: null, execution_order: null, short_summary: null, created_at: '', updated_at: '', created_by: '', source: 'manual' }
-    const store = { schema_version: '1.4', revision: 1, last_updated: '', next_id: 4, tickets: {
-      '1': { ...base, id: 1, metadata: { regressionOf: 'd-1' } },
-      '2': { ...base, id: 2, metadata: {} },
-      '3': { ...base, id: 3, metadata: { regressionOf: 'd-1' } },
-    } } as unknown as Parameters<typeof listRegressionLinks>[0]
-    expect(listRegressionLinks(store)).toEqual([{ ticketId: 1, deliveryId: 'd-1' }, { ticketId: 3, deliveryId: 'd-1' }])
   })
 })

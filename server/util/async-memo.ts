@@ -10,7 +10,7 @@
  * Callers own the key space: key per project/run (never a bare global key for
  * project data) so one project's value cannot be served to another.
  */
-export interface AsyncMemo<K, V> {
+interface AsyncMemo<K, V> {
   get(key: K, load: () => Promise<V>): Promise<V>
   /** Drop one key (or every key when omitted), including a pending load's future result. */
   invalidate(key?: K): void

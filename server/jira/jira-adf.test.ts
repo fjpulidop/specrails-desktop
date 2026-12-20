@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest'
 import {
   textToAdf,
   bodyForDeployment,
-  commentMarker,
   railReviewCommentMarker,
   bodyContainsMarker,
   adfToText,
@@ -103,20 +102,6 @@ describe('bodyForDeployment', () => {
       version: 1,
       content: [{ type: 'paragraph' }],
     })
-  })
-})
-
-describe('commentMarker', () => {
-  it('formats the marker with job id and ticket id', () => {
-    expect(commentMarker('job-123', 42)).toBe('[specrails:job=job-123:ticket=42]')
-  })
-
-  it('embeds the numeric ticket id literally', () => {
-    expect(commentMarker('abc', 0)).toBe('[specrails:job=abc:ticket=0]')
-  })
-
-  it('handles empty job ids', () => {
-    expect(commentMarker('', 7)).toBe('[specrails:job=:ticket=7]')
   })
 })
 

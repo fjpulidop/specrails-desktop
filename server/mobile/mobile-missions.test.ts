@@ -67,8 +67,8 @@ describe('mobile mission routes', () => {
     setAllowedProjects(db, deviceId, ['p1'])
     const limited = (await request(app).get('/v1/capabilities')).body
     expect(limited).toMatchObject({ features: { missions: false }, missionsUnavailableReason: expect.stringContaining('all-projects') })
-    // Specs, rails, runs, the inbox… on its own projects; nothing that reaches past them.
-    expect(limited.features.mcp).toMatchObject({ specrails_specs: expect.arrayContaining(['list', 'get']), specrails_runs: expect.arrayContaining(['list']), specrails_inbox: expect.arrayContaining(['list']) })
+    // Specs (their record: rails and chains included) and the inbox on its own projects; nothing that reaches past them.
+    expect(limited.features.mcp).toMatchObject({ specrails_specs: expect.arrayContaining(['list', 'get', 'record']), specrails_inbox: expect.arrayContaining(['list']) })
     expect(limited.features.mcp.specrails_missions).toBeUndefined()
     expect(limited.features.mcp.specrails_system).toBeUndefined()
     expect((await request(app).get(`${base()}/${cid}/attachments/img`)).status).toBe(403)

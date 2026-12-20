@@ -1,0 +1,58 @@
+import { useEffect, useRef } from 'react'
+import i18n from '../../../lib/i18n'
+import { appAttention } from '../../../lib/attention/app-attention'
+import { isMissionOnScreen } from '../../../lib/attention/mission-screen'
+import type { AttentionEvent } from '../../../lib/attention/attention-center'
+import { requestOpenMission } from '../../../lib/mission-events'
+import { specSummariesStore } from '../lib/spec-summaries-store'
+import type { SpecSummary } from '../lib/spec-record'
+import { useSpecSummariesSync, type SpecRecordUpdatedMessage } from './useSpecSummaries'
+import { useSpecChainsSync } from './useSpecChains'
+
+const t = (key: string, options?: Record<string, unknown>): string => String(i18n.t(`specPanel:${key}`, options))
+
+/**
+ * What a change of a Spec is worth telling the person, given how it stood before: a rail
+ * that delivered, a Spec that stopped (with the rule that stopped it), or an amendment that
+ * now waits for their answer. Null: nothing to tell. Pure, so the wording is tested alone.
+ */
+export function specAttention(previous: SpecSummary | undefined, summary: SpecSummary, projectId: string, projectName: string): Omit<AttentionEvent, 'open' | 'isOnScreen'> | null {
+  // The first time a Spec is seen says nothing about what just happened to it.
+  if (!previous) return null
+  const subject = summary.title || `#${summary.id}`
+  const body = projectName ? `[${projectName}] ${subject}` : subject
+  if (summary.state === 'stopped' && previous.state !== 'stopped' && summary.stop) {
+    const category = summary.stop.rule === 'budget' ? 'budget' : summary.stop.rule === 'personOnly' ? 'question' : 'failed'
+    return { key: `spec:${projectId}:${summary.id}:stopped:${summary.stop.at}`, subjectKey: `stopped:spec:${projectId}:${summary.id}`, category, projectId, title: t('notify.stopped', { rule: t(`rules.name.${summary.stop.rule}`) }), body, copy: { kind: 'stopped', project: projectName, subject } }
+  }
+  // Delivered by a rail: with the person present they are the one who said "deliver".
+  if (summary.state === 'delivered' && previous.state !== 'delivered' && summary.mode === 'alone') {
+    return { key: `spec:${projectId}:${summary.id}:delivered`, subjectKey: `review:spec:${projectId}:${summary.id}`, category: 'done', projectId, title: t('notify.delivered'), body, copy: { kind: 'review', project: projectName, subject } }
+  }
+  if (summary.amendments.pending > previous.amendments.pending) {
+    return { key: `spec:${projectId}:${summary.id}:amendment:${summary.amendments.pending + summary.amendments.applied}`, subjectKey: `question:spec:${projectId}:${summary.id}`, category: 'question', projectId, title: t('strip.task.amendment'), body, copy: { kind: 'approval', project: projectName, subject } }
+  }
+  return null
+}
+
+/**
+ * Keeps every project's Spec summaries current and tells the person what happened to a Spec
+ * while they were not looking at it. Mount it once, in the main window.
+ */
+export function useSpecNotifications({ projectsById }: { projectsById: ReadonlyMap<string, string> }): void {
+  const names = useRef(projectsById)
+  names.current = projectsById
+  // A change is news only against how the Spec stood before: hold every project's summaries from the start.
+  useEffect(() => { for (const projectId of projectsById.keys()) void specSummariesStore.ensure(projectId) }, [projectsById])
+  // The chains ride with the Specs they are made of: the same window keeps both current.
+  useSpecChainsSync()
+  useSpecSummariesSync((message: SpecRecordUpdatedMessage, previous) => {
+    const event = specAttention(previous, message.summary, message.projectId, names.current.get(message.projectId) ?? '')
+    if (!event) return
+    const conversationId = message.summary.conversationId
+    void appAttention.dispatch({
+      ...event,
+      ...(conversationId ? { open: () => requestOpenMission(conversationId), isOnScreen: (focus) => isMissionOnScreen(conversationId, focus) } : {}),
+    })
+  })
+}

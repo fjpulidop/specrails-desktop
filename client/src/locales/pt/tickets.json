@@ -18,7 +18,10 @@
     "productBacklog": "Do product backlog",
     "proposeSpec": "De proposta de spec",
     "getBacklogSpecs": "De specs do backlog",
-    "freePrompt": "De prompt Raw"
+    "freePrompt": "De prompt Raw",
+    "mission": "De uma missão",
+    "mcp": "De um cliente MCP",
+    "jira": "Do Jira"
   },
   "fields": {
     "title": "Título",
@@ -37,8 +40,6 @@
   "untitled": "Sem título",
   "detailModal": {
     "moreActions": "Mais ações",
-    "openReview": "Abrir revisão",
-    "viewJob": "Ver job",
     "toast": {
       "updated": "Spec atualizada",
       "updateFailed": "Falha ao atualizar a spec",
@@ -52,21 +53,11 @@
     "addLabel": "Adicionar etiqueta",
     "addLabelPlaceholder": "Adicionar etiqueta...",
     "effort": "Esforço",
-    "assignee": "Responsável",
-    "continueEditing": "Continuar a editar",
-    "ticketFallbackLabel": "Spec #{{id}}",
-    "spendingLineHint": "Tudo o que foi gasto nesta spec até agora: custo total · turnos do agente (um + no final indica que algumas execuções não informaram turnos) · tempo ativo · execuções por tipo (ex.: “1 quick, 3 loops” = uma geração Quick da spec e três execuções de loop). Clique para abrir em Analytics."
+    "assignee": "Responsável"
   },
   "contractLayer": {
     "title": "Contract Layer",
     "populated": "{{n}}/5 preenchidas"
-  },
-  "rail": {
-    "moveToRail": "Mover para um rail",
-    "removeFromRail": "Remover do rail",
-    "currentlyOn": "Atualmente em {{rail}}",
-    "popoverTitle": "Mover para um rail",
-    "noRails": "Nenhum rail disponível."
   },
   "contextMenu": {
     "ariaLabel": "Ações da spec",
@@ -75,11 +66,6 @@
     "statusOptions": "Opções de estado",
     "setPriority": "Definir prioridade",
     "priorityOptions": "Opções de prioridade"
-  },
-  "viewMode": {
-    "list": "Vista de lista",
-    "grid": "Vista de grelha (Kanban)",
-    "postit": "Vista de post-its"
   },
   "comparePicker": {
     "title": "Comparar com…",
@@ -106,84 +92,6 @@
     "newTicket": "Nova spec: {{title}}",
     "newTicketsAdded_one": "{{count}} nova spec adicionada a partir da descoberta de produto",
     "newTicketsAdded_other": "{{count}} novas specs adicionadas a partir da descoberta de produto"
-  },
-  "addenda": {
-    "lint": {
-      "edits_planning_artifacts": "Pede a uma execução que edite specs principais ou artefactos de planeamento, o que nenhum papel pode fazer. Descreva o resultado em vez disso.",
-      "workflow_gate": "Adiciona uma barreira que nenhuma etapa do fluxo executa. Indique o resultado ou o critério de aceitação, ou configure-a como comando de verificação.",
-      "host_access": "Pede a uma execução que obtenha acesso ao host (como o Docker). Disponibilize-o antes de lançar ou configure um comando de verificação que o use."
-    },
-    "title": "Adendos",
-    "hint": "Notas de iteração sobre a spec. Seguem com o próximo lançamento sem editar a descrição.",
-    "add": "Adicionar adendo",
-    "emptyCta": "Adicione um adendo para iterar sobre esta spec: o próximo lançamento (Implement ou qualquer loop) recebe-o como briefing e a descrição fica intacta.",
-    "openCount_one": "{{count}} aberto",
-    "openCount_other": "{{count}} abertos",
-    "kind": {
-      "change-request": "Pedido de alteração",
-      "review-feedback": "Feedback de revisão",
-      "clarification": "Esclarecimento",
-      "constraint": "Restrição"
-    },
-    "status": {
-      "open": "Aberto",
-      "in_flight": "Em curso",
-      "applied": "Aplicado",
-      "dismissed": "Descartado"
-    },
-    "statusHint": {
-      "open": "Segue com o próximo lançamento desta spec",
-      "in_flight": "Reclamado por um job em execução — congelado até terminar",
-      "applied": "Entregue por uma execução concluída",
-      "dismissed": "Retirado — não é injetado"
-    },
-    "form": {
-      "kind": "Tipo",
-      "titlePlaceholder": "Título (opcional — derivado da primeira linha)",
-      "bodyPlaceholder": "Descreva a alteração com as suas palavras. Markdown é aceite; cite literalmente os comentários do revisor se os tiver.",
-      "hint": "⌘/Ctrl+Enter guarda · a descrição nunca é editada",
-      "save": "Guardar adendo",
-      "cancel": "Cancelar",
-      "saving": "A guardar…"
-    },
-    "actions": {
-      "edit": "Editar",
-      "dismiss": "Descartar",
-      "reopen": "Reabrir",
-      "delete": "Eliminar",
-      "confirmDelete": "Confirmar eliminação",
-      "release": "Libertar",
-      "releaseHint": "Liberta o adendo se a execução que o reclamou já não existe"
-    },
-    "meta": {
-      "by": "por {{who}}",
-      "run": "execução {{id}}",
-      "hash": "hash {{hash}}",
-      "applied": "aplicado {{when}}"
-    },
-    "who": {
-      "user": "si",
-      "agent": "o agente",
-      "mcp": "um cliente MCP"
-    },
-    "toast": {
-      "added": "Adendo adicionado — seguirá com o próximo lançamento",
-      "updated": "Adendo atualizado",
-      "removed": "Adendo eliminado",
-      "failed": "Não foi possível guardar o adendo",
-      "inFlight": "Este adendo está em curso — aguarde o fim da execução"
-    }
-  },
-  "regressionOf": {
-    "label": "Regressão de",
-    "hint": "Entrega que introduziu este bug (conta como defeito escapado do seu loop)",
-    "none": "Não associado",
-    "loading": "A carregar entregas…",
-    "unavailable": "Não foi possível carregar as entregas.",
-    "empty": "Ainda não há alterações entregues.",
-    "option": "{{loop}} · {{date}}",
-    "tickets": "#{{ids}}",
-    "missing": "Entrega desconhecida ({{id}})"
   },
   "intent": {
     "title": "Intent",
@@ -219,136 +127,8 @@
     "openCount_one": "{{count}} pergunta em aberto",
     "openCount_other": "{{count}} perguntas em aberto"
   },
-  "nonGoals": {
-    "title": "Fora do âmbito",
-    "ariaLabel": "Fora do âmbito, um item por linha",
-    "placeholder": "O que esta spec deliberadamente não muda nem entrega. Um item por linha",
-    "onePerLine": "Um item por linha",
-    "add": "Adicione o que esta spec deixa de fora"
-  },
   "split": {
     "label": "Comparar specs",
     "resize": "Redimensionar painéis"
-  },
-  "timeline": {
-    "tabs": {
-      "aria": "Secções da spec",
-      "details": "Detalhes",
-      "timeline": "Cronologia"
-    },
-    "filters": {
-      "aria": "Filtrar por tipo"
-    },
-    "kinds": {
-      "spec_edit": "Spec",
-      "addendum": "Adendas",
-      "mission_turn": "Missões",
-      "job": "Execuções",
-      "phase": "Fases",
-      "audit": "Ações",
-      "pr_event": "PR",
-      "review": "Revisão"
-    },
-    "loading": "A carregar a cronologia…",
-    "error": "Não foi possível carregar a cronologia.",
-    "retry": "Tentar de novo",
-    "loadMore": "Mostrar anteriores",
-    "empty": {
-      "title": "Ainda não aconteceu nada com esta spec",
-      "description": "Edições, adendas, missões, execuções, eventos de PR e vereditos de revisão aparecem aqui à medida que acontecem.",
-      "filtered": "Não há entradas deste tipo.",
-      "refresh": "Atualizar"
-    },
-    "today": "Hoje",
-    "yesterday": "Ontem",
-    "expand": "Mostrar detalhes",
-    "collapse": "Ocultar detalhes",
-    "actors": {
-      "user": "Tu",
-      "mcp": "Cliente externo",
-      "system": "Sistema",
-      "agent": "Agente"
-    },
-    "tone": {
-      "failure": "Falhou",
-      "review": "Requer revisão",
-      "ok": "Concluído"
-    },
-    "events": {
-      "spec_created": "Spec criada",
-      "spec_updated": "Spec editada",
-      "spec_comment": "Comentário adicionado",
-      "spec_ai_ai-edit": "Editada com IA",
-      "spec_ai_quick-spec": "Gerada com Quick",
-      "spec_ai_smash": "Dividida em sub-specs",
-      "spec_ai_triage": "Triada",
-      "spec_ai_spec-launcher": "Lançada com IA",
-      "addendum_created": "Adenda adicionada",
-      "addendum_applied": "Adenda aplicada",
-      "addendum_in_flight": "Adenda em curso",
-      "addendum_dismissed": "Adenda descartada",
-      "job_run": "Execução",
-      "pr_delivery_started": "Entrega iniciada",
-      "pr_ready_for_review": "Pronta para revisão",
-      "pr_published": "Pull request publicado",
-      "pr_merged": "Integrada",
-      "pr_failed": "Entrega falhou",
-      "pr_discarded": "Entrega descartada",
-      "pr_superseded": "Entrega substituída",
-      "review_approved": "O revisor aprovou",
-      "review_changes_requested": "O revisor pediu alterações",
-      "review_failed": "A verificação falhou",
-      "review_recorded": "Revisão registada",
-      "mission_turns_one": "{{count}} turno de missão",
-      "mission_turns_other": "{{count}} turnos de missão",
-      "phase_group_one": "{{count}} fase",
-      "phase_group_other": "{{count}} fases",
-      "audit_group_one": "{{count}} ação do agente",
-      "audit_group_other": "{{count}} ações do agente"
-    },
-    "phaseFailed": "{{count}} com falha",
-    "findings_one": "{{count}} achado",
-    "findings_other": "{{count}} achados",
-    "cost": {
-      "billed": "{{amount}}",
-      "estimated": "~{{amount}} est.",
-      "billedTitle": "Reportado pelo fornecedor",
-      "estimatedTitle": "Estimado pela tabela de preços local, não faturado",
-      "turns_one": "{{count}} turno",
-      "turns_other": "{{count}} turnos"
-    },
-    "links": {
-      "mission": "Abrir missão",
-      "job": "Abrir execução",
-      "review": "Abrir revisão",
-      "pr": "Abrir pull request",
-      "spec": "Esta spec"
-    },
-    "export": {
-      "menu": "Exportar passagem",
-      "markdown": "Passagem em Markdown",
-      "html": "Passagem em HTML",
-      "copyPr": "Copiar como descrição de PR",
-      "saved": "Passagem de #{{id}} guardada",
-      "copied": "Descrição de PR de #{{id}} copiada",
-      "failed": "Não foi possível gerar a passagem.",
-      "copyFailed": "Não foi possível copiar para a área de transferência.",
-      "redacted_one": "{{count}} valor semelhante a um segredo foi ocultado.",
-      "redacted_other": "{{count}} valores semelhantes a segredos foram ocultados."
-    },
-    "agentRoles": {
-      "reviewer": "Revisor",
-      "loop": "Rail",
-      "triage": "Triagem",
-      "quick-spec": "Spec rápida",
-      "explore-spec": "Explorar",
-      "mission": "Missão",
-      "job": "Tarefa",
-      "ai-edit": "Edição com IA",
-      "smash": "Divisão",
-      "spec-launcher": "Lançador de specs",
-      "chat-sidebar": "Chat",
-      "flow": "Intent"
-    }
   }
 }

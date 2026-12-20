@@ -1,15 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
-import {
-  THEMES,
-  THEME_IDS,
-  DEFAULT_THEME,
-  LEGACY_THEME_ID_MAP,
-  THEME_LOCAL_STORAGE_KEY,
-  isThemeId,
-  getTheme,
-  type ThemeId,
-} from '../themes'
+import { THEMES, THEME_IDS, DEFAULT_THEME, LEGACY_THEME_ID_MAP, THEME_LOCAL_STORAGE_KEY, isThemeId, type ThemeId } from '../themes'
 
 describe('themes', () => {
   function indexHtml(): string {
@@ -168,12 +159,6 @@ describe('themes', () => {
         const palette = THEMES[id].chart
         expect(new Set(palette).size).toBe(palette.length)
       }
-    })
-  })
-
-  describe('getTheme', () => {
-    it.each(THEME_IDS as readonly ThemeId[])('returns the descriptor for %s', (id) => {
-      expect(getTheme(id)).toBe(THEMES[id])
     })
   })
 

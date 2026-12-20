@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
  * Stage specrails-core into `src-tauri/core/` so Tauri bundles it as a resource
- * (`bundle.resources` glob `core/**\/*`). This is the offline source the desktop
- * FrameworkManager materializes from — eliminating the per-project
- * `npx specrails-core init` network round-trip.
+ * (`bundle.resources` glob `core/**\/*`). This is the Core Desktop starts
+ * offline for agent sessions and verification — no `npx specrails-core`
+ * network round-trip.
  *
- * This MIRRORS `assemble-bundled-openspec.mjs` (and the runtimes-assembly steps
- * in `.github/workflows/desktop-release.yml`): CI stages a self-contained tree
+ * This MIRRORS the runtimes-assembly steps in
+ * `.github/workflows/desktop-release.yml`: CI stages a self-contained tree
  * under `src-tauri/<name>/` BEFORE `tauri build` runs.
  *
  * WHY install (not `npm pack`): the published specrails-core tarball does
@@ -33,7 +33,7 @@
  * version the lockfile pins, or this script fails fast rather than silently
  * bundling a different version than was reviewed.
  *
- * Like the runtimes/openspec, this tree is PLAIN TEXT/JS — no Mach-O, no exec
+ * Like the runtimes, this tree is PLAIN TEXT/JS — no Mach-O, no exec
  * bits, no codesigning (it is loaded with the bundled/system node via
  * `node <cli>`, not run as a standalone binary). Tauri's symlink-dereference
  * caveat (#13219) is a non-issue: a fresh `npm install` of a package free of
@@ -414,9 +414,10 @@ async function main() {
     // not from node_modules). Leave it for npm-resolution completeness.
 
     // Sanity-check the staged CLI exists where bundled-core.ts expects it.
-    const cliPath = path.join(dest, 'dist', 'installer', 'cli.js')
-    if (!existsSync(cliPath)) {
-      throw new Error(`bundled-core: staged tree is missing dist/installer/cli.js at ${cliPath}`)
+    // The dispatcher is dist/cli.js since Core 7, dist/installer/cli.js before.
+    const cliPath = [path.join(dest, 'dist', 'cli.js'), path.join(dest, 'dist', 'installer', 'cli.js')].find((candidate) => existsSync(candidate))
+    if (!cliPath) {
+      throw new Error(`bundled-core: staged tree has no Core dispatcher (dist/cli.js or dist/installer/cli.js) in ${dest}`)
     }
 
     // ─── SMOKE CHECK ──────────────────────────────────────────────────────────

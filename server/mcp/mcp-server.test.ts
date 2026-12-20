@@ -46,9 +46,8 @@ async function connectClient(url: URL): Promise<Client> {
   return client
 }
 
-// These cases pin the v1 catalog for external clients through the escape hatch
-// (`SPECRAILS_MCP_V2=false`); v2 is the default since the cut-over and has its
-// own suites under ./v2. In-app turns get the v1 catalog either way.
+// The embedded server: one catalog (./v2) for external clients and in-app turns, the
+// latter with their own `specrails_mission` too.
 describe('McpServerManager (embedded MCP server)', () => {
   let db: DbInstance
   let manager: McpServerManager
@@ -56,7 +55,6 @@ describe('McpServerManager (embedded MCP server)', () => {
   let url: URL
 
   beforeEach(async () => {
-    vi.stubEnv('SPECRAILS_MCP_V2', 'false')
     _resetAgentCapabilitiesForTest()
     db = initDesktopDb(':memory:')
     manager = new McpServerManager({ registry: makeRegistry(db), broadcast: () => {}, desktopPort: 4200 })
@@ -66,7 +64,6 @@ describe('McpServerManager (embedded MCP server)', () => {
   })
 
   afterEach(async () => {
-    vi.unstubAllEnvs()
     await manager.stop()
     await new Promise<void>((resolve) => server.close(() => resolve()))
   })
@@ -100,7 +97,7 @@ describe('McpServerManager (embedded MCP server)', () => {
 
   it('serves a server-minted first-party capability when the toggle is disabled', async () => {
     setDesktopSetting(db, 'mcp_enabled', 'false')
-    const capability = mintAgentCapability({ conversationId: 'conv-server', projectId: null, tierLevel: 0 })
+    const capability = mintAgentCapability({ conversationId: 'conv-server', projectId: null, mode: 'live' })
     const res = await fetch(url, {
       method: 'POST',
       headers: {
@@ -124,10 +121,10 @@ describe('McpServerManager (embedded MCP server)', () => {
     expect(manager.status().activeSessions).toBe(0)
   })
 
-  it('serves the v2 catalog to in-app agents, loaded up front, whatever the external setting', async () => {
-    for (const flag of ['', 'false']) {
-      vi.stubEnv('SPECRAILS_MCP_V2', flag)
-      const capability = mintAgentCapability({ conversationId: `conv-meta-${flag || 'on'}`, tierLevel: 3 })
+  it('serves the catalog to in-app agents, loaded up front, whatever the external setting', async () => {
+    for (const enabled of ['true', 'false']) {
+      setDesktopSetting(db, 'mcp_enabled', enabled)
+      const capability = mintAgentCapability({ conversationId: `conv-meta-${enabled}`, mode: 'live' })
       const inApp = new Client({ name: 'in-app', version: '1' })
       await inApp.connect(new StreamableHTTPClientTransport(url, { requestInit: { headers: { [AGENT_CAPABILITY_HEADER]: capability } } }))
       const tools = (await inApp.listTools()).tools as Array<{ name: string; _meta?: Record<string, unknown> }>
@@ -139,25 +136,19 @@ describe('McpServerManager (embedded MCP server)', () => {
       expect(inApp.getInstructions()).toBe(V2_IN_APP_INSTRUCTIONS)
       await inApp.close()
     }
-    // External clients: v2 by default, exactly v1 (nothing loaded up front) with the setting off.
-    vi.stubEnv('SPECRAILS_MCP_V2', '')
+    // External clients: the same catalog without the mission's own tool, with the external instructions.
+    setDesktopSetting(db, 'mcp_enabled', 'true')
     const external = await connectClient(url)
     const externalNames = (await external.listTools()).tools.map((tool) => tool.name)
-    expect(externalNames).toContain('specrails_overview')
+    expect(externalNames).toEqual(v2Catalog().tools.map((tool) => tool.name))
     expect(externalNames).not.toContain('specrails_mission')
     expect(external.getInstructions()).toBe(V2_INSTRUCTIONS)
     await external.close()
-    vi.stubEnv('SPECRAILS_MCP_V2', 'false')
-    const externalV1 = await connectClient(url)
-    const v1Tools = (await externalV1.listTools()).tools as Array<{ name: string; _meta?: Record<string, unknown> }>
-    expect(v1Tools.map((tool) => tool.name)).toContain('specrails_guide')
-    expect(v1Tools.filter((tool) => tool._meta?.['anthropic/alwaysLoad'] === true)).toEqual([])
-    await externalV1.close()
   })
 
   it('binds sessions to their owning turn and closes them when that capability is revoked', async () => {
-    const capability = mintAgentCapability({ conversationId: 'owner', tierLevel: 0 })
-    const other = mintAgentCapability({ conversationId: 'other', tierLevel: 3 })
+    const capability = mintAgentCapability({ conversationId: 'owner', mode: 'live' })
+    const other = mintAgentCapability({ conversationId: 'other', mode: 'live' })
     const transport = new StreamableHTTPClientTransport(url, { requestInit: { headers: { [AGENT_CAPABILITY_HEADER]: capability } } })
     const client = new Client({ name: 'owner', version: '1' })
     await client.connect(transport)
@@ -207,12 +198,12 @@ describe('McpServerManager (embedded MCP server)', () => {
     }
 
     it('keeps working when the next turn writes a new capability and then revokes the old one', async () => {
-      const turn1 = mintAgentCapability({ conversationId: 'resident', tierLevel: 3 })
+      const turn1 = mintAgentCapability({ conversationId: 'resident', mode: 'live' })
       const bridge = residentBridge(turn1)
       await bridge.client.connect(bridge.transport)
       expect((await bridge.client.listTools()).tools.length).toBeGreaterThan(1)
       // prepareTurn order: rewrite the file, then revoke the previous capability.
-      const turn2 = mintAgentCapability({ conversationId: 'resident', tierLevel: 3 })
+      const turn2 = mintAgentCapability({ conversationId: 'resident', mode: 'live' })
       bridge.file.capability = turn2
       revokeAgentCapability(turn1)
       expect((await bridge.client.listTools()).tools.length).toBeGreaterThan(1)
@@ -221,7 +212,7 @@ describe('McpServerManager (embedded MCP server)', () => {
     })
 
     it('survives the old session\'s stream ending when the next turn revokes its capability (whole bridge)', async () => {
-      const turn1 = mintAgentCapability({ conversationId: 'resident', tierLevel: 3 })
+      const turn1 = mintAgentCapability({ conversationId: 'resident', mode: 'live' })
       const file = { capability: turn1 }
       const appFacing = new RecoveringHttpTransport(() => new StreamableHTTPClientTransport(url, {
         fetch: authenticatedFetch(() => ({ [AGENT_CAPABILITY_HEADER]: file.capability })),
@@ -240,7 +231,7 @@ describe('McpServerManager (embedded MCP server)', () => {
       // Let the SDK open its standalone SSE stream for the session.
       await new Promise((resolve) => setTimeout(resolve, 100))
       // Turn 2: rotate the capability file, revoke turn 1 (its session and SSE stream end).
-      file.capability = mintAgentCapability({ conversationId: 'resident', tierLevel: 3 })
+      file.capability = mintAgentCapability({ conversationId: 'resident', mode: 'live' })
       revokeAgentCapability(turn1)
       // The SDK retries the dead stream and gives up; the bridge must stay open.
       await new Promise((resolve) => setTimeout(resolve, 400))
@@ -250,11 +241,11 @@ describe('McpServerManager (embedded MCP server)', () => {
     })
 
     it('keeps working when the file changes before the old session is gone', async () => {
-      const turn1 = mintAgentCapability({ conversationId: 'resident', tierLevel: 3 })
+      const turn1 = mintAgentCapability({ conversationId: 'resident', mode: 'live' })
       const bridge = residentBridge(turn1)
       await bridge.client.connect(bridge.transport)
       await bridge.client.listTools()
-      bridge.file.capability = mintAgentCapability({ conversationId: 'resident', tierLevel: 3 })
+      bridge.file.capability = mintAgentCapability({ conversationId: 'resident', mode: 'live' })
       // The old session still exists, bound to turn 1: the server answers 403.
       expect((await bridge.client.listTools()).tools.length).toBeGreaterThan(1)
       expect(bridge.closed()).toBe(false)
@@ -266,11 +257,11 @@ describe('McpServerManager (embedded MCP server)', () => {
     addProject(db, { id: 'project-a', slug: 'a', name: 'A', path: '/tmp/a' })
     const first = await connectClient(url)
     const second = await connectClient(url)
-    const selected = await first.callTool({ name: 'specrails_select_project', arguments: { projectId: 'project-a' } })
+    const selected = await first.callTool({ name: 'specrails_projects', arguments: { action: 'select', project: 'a' } })
     expect(selected.isError).toBeFalsy()
-    const result = await second.callTool({ name: 'specrails_specs', arguments: { action: 'list' } })
+    const result = await second.callTool({ name: 'specrails_specs', arguments: { action: 'list' } }) as { isError?: boolean; structuredContent: Record<string, any> }
     expect(result.isError).toBe(true)
-    expect(JSON.stringify(result.content)).toContain('No project specified')
+    expect(result.structuredContent.error.code).toBe('ambiguous')
     await first.close()
     await second.close()
   })
@@ -290,37 +281,31 @@ describe('McpServerManager (embedded MCP server)', () => {
     const client = await connectClient(url)
     const { tools } = await client.listTools()
     const names = tools.map((t) => t.name)
-    expect(names).toContain('specrails_guide')
-    expect(names).toContain('specrails_projects')
-    expect(names).toContain('specrails_watch')
-    expect(names).toContain('specrails_search')
-    expect(names).toContain('specrails_select_project')
-    expect(tools.find((tool) => tool.name === 'specrails_projects')?.annotations).toMatchObject({
-      readOnlyHint: false, destructiveHint: true, openWorldHint: true,
-    })
-    expect(tools.find((tool) => tool.name === 'specrails_guide')?.annotations).toMatchObject({ readOnlyHint: true })
+    for (const name of ['specrails_overview', 'specrails_projects', 'specrails_wait', 'specrails_specs', 'specrails_system']) expect(names).toContain(name)
+    for (const name of ['specrails_guide', 'specrails_watch', 'specrails_search', 'specrails_select_project', 'specrails_runs']) expect(names).not.toContain(name)
+    expect(tools.find((tool) => tool.name === 'specrails_projects')?.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true })
+    expect(tools.find((tool) => tool.name === 'specrails_overview')?.annotations).toMatchObject({ readOnlyHint: true })
     await client.close()
   })
 
-  it('returns the platform guide (read tier, always available)', async () => {
+  it('returns the platform guide through specrails_system(help) (read tier, always available)', async () => {
     setDesktopSetting(db, 'mcp_enabled', 'true')
     const client = await connectClient(url)
-    const result = await client.callTool({ name: 'specrails_guide', arguments: {} })
-    const text = (result.content as Array<{ type: string; text: string }>)[0].text
-    expect(text).toContain('Specrails')
-    expect(text).toContain('rails-and-launch')
-    expect(result.isError).toBeFalsy()
-    const topic = await client.callTool({ name: 'specrails_guide', arguments: { topic: 'rails-and-launch' } })
+    const index = await client.callTool({ name: 'specrails_system', arguments: { action: 'help' } }) as { isError?: boolean; structuredContent: Record<string, any> }
+    expect(index.isError).toBeFalsy()
+    const topics = (index.structuredContent.data.topics as Array<{ topic: string }>).map((entry) => entry.topic)
+    expect(topics).toContain('chains')
+    const topic = await client.callTool({ name: 'specrails_system', arguments: { action: 'help', topic: 'chains' } }) as { isError?: boolean; structuredContent: Record<string, any> }
     expect(topic.isError).toBeFalsy()
-    expect(JSON.stringify(topic)).toContain('Launch, then release the turn')
-    const unknown = await client.callTool({ name: 'specrails_guide', arguments: { topic: 'nope' } })
+    expect(String(topic.structuredContent.data.text)).toMatch(/Spec/)
+    const unknown = await client.callTool({ name: 'specrails_system', arguments: { action: 'help', topic: 'rails-and-launch' } }) as { isError?: boolean; structuredContent: Record<string, any> }
     expect(unknown.isError).toBe(true)
-    expect(JSON.stringify(unknown)).toContain('invalid_input')
+    expect(unknown.structuredContent.error.code).toBe('not_found')
     await client.close()
   })
 
   it('delivers and acknowledges mission updates across authenticated transport sessions without leaking to external clients', async () => {
-    const capability = mintAgentCapability({ conversationId: 'steered-mission', tierLevel: 0 })
+    const capability = mintAgentCapability({ conversationId: 'steered-mission', mode: 'live' })
     let consumed = 0
     const image = { type: 'image' as const, data: 'aW1hZ2U=', mimeType: 'image/png' }
     const dispose = registerAgentSteering(db, capability, async () => {
@@ -334,7 +319,7 @@ describe('McpServerManager (embedded MCP server)', () => {
         requestInit: { headers: { [AGENT_CAPABILITY_HEADER]: capability } },
       }))))
       notifyAgentSteering(db, capability)
-      const replies = await Promise.all(clients.map(client => client.callTool({ name: 'specrails_guide', arguments: {} })))
+      const replies = await Promise.all(clients.map(client => client.callTool({ name: 'specrails_system', arguments: { action: 'help' } })))
       for (const reply of replies) {
         expect(reply.isError).toBe(true)
         expect(JSON.stringify(reply)).toContain('tool_not_executed')
@@ -343,12 +328,12 @@ describe('McpServerManager (embedded MCP server)', () => {
         expect(JSON.stringify(reply)).not.toContain(capability)
       }
       expect(consumed).toBe(1)
-      const outsider = await external.callTool({ name: 'specrails_guide', arguments: {} })
+      const outsider = await external.callTool({ name: 'specrails_system', arguments: { action: 'help' } })
       expect(JSON.stringify(outsider)).not.toContain('Follow-up from the mission user.')
       expect((await external.callTool({ name: 'specrails_mission', arguments: { action: 'acknowledge_updates', revision: 1 } })).isError).toBe(true)
       const acknowledged = await clients[1].callTool({ name: 'specrails_mission', arguments: { action: 'acknowledge_updates', revision: 1 } })
       expect(acknowledged.isError).toBeUndefined()
-      const resumed = await clients[0].callTool({ name: 'specrails_guide', arguments: {} })
+      const resumed = await clients[0].callTool({ name: 'specrails_system', arguments: { action: 'help' } })
       expect(resumed.isError).toBeUndefined()
       expect(JSON.stringify(resumed)).not.toContain('Follow-up from the mission user.')
     } finally {
@@ -371,7 +356,7 @@ describe('McpServerManager (embedded MCP server)', () => {
     setDesktopSetting(db, 'mcp_enabled', 'true')
     setDesktopSetting(db, 'mcp_tier_destructive', 'false') // user opted the destructive tier out
     const client = await connectClient(url)
-    const result = await client.callTool({ name: 'specrails_projects', arguments: { action: 'unregister', projectId: 'x' } })
+    const result = await client.callTool({ name: 'specrails_projects', arguments: { action: 'unregister', project: 'x' } })
     expect(result.isError).toBe(true)
     const text = (result.content as Array<{ type: string; text: string }>)[0].text
     expect(text).toContain('Destructive')
@@ -383,9 +368,7 @@ describe('McpServerManager (embedded MCP server)', () => {
     const client = await connectClient(url)
     const result = await client.callTool({ name: 'specrails_projects', arguments: { action: 'list' } })
     expect(result.isError).toBeFalsy()
-    const envelope = JSON.parse((result.content as Array<{ type: string; text: string }>)[0].text)
-    expect(envelope).toMatchObject({ ok: true, data: [], summary: expect.stringContaining('No projects') })
-    expect(result.structuredContent).toEqual(envelope)
+    expect(result.structuredContent).toMatchObject({ v: 2, ok: true, summary: expect.any(String) })
     await client.close()
   })
 
@@ -395,51 +378,56 @@ describe('McpServerManager (embedded MCP server)', () => {
     try {
       const { tools } = await client.listTools()
       const byName = new Map(tools.map((tool) => [tool.name, tool]))
-      for (const name of ['specrails_status', 'specrails_inbox', 'specrails_missions']) expect(byName.has(name)).toBe(true)
+      for (const name of ['specrails_overview', 'specrails_inbox', 'specrails_missions']) expect(byName.has(name)).toBe(true)
       for (const tool of tools) expect(tool.outputSchema?.properties).toHaveProperty('summary')
       expect(byName.get('specrails_projects')?.inputSchema.properties).toHaveProperty('confirm')
       expect(byName.get('specrails_missions')?.inputSchema.properties).toHaveProperty('dryRun')
-      expect(byName.get('specrails_status')?.inputSchema.properties).not.toHaveProperty('confirm')
-      expect(byName.get('specrails_guide')?.inputSchema.properties ?? {}).not.toHaveProperty('confirm')
+      expect(byName.get('specrails_overview')?.inputSchema.properties).not.toHaveProperty('confirm')
+      expect(byName.get('specrails_wait')?.inputSchema.properties ?? {}).not.toHaveProperty('confirm')
     } finally {
       await client.close()
     }
   })
 
-  it('requires confirm:true for an external destructive call and previews it with dryRun', async () => {
+  it('asks for a confirmation on an external destructive call and previews it with dryRun', async () => {
     setDesktopSetting(db, 'mcp_enabled', 'true')
+    addProject(db, { id: 'project-x', slug: 'x', name: 'X', path: '/tmp/x' })
     const client = await connectClient(url)
     try {
-      const refused = await client.callTool({ name: 'specrails_projects', arguments: { action: 'unregister', projectId: 'x' } })
+      const refused = await client.callTool({ name: 'specrails_projects', arguments: { action: 'unregister', project: 'x' } }) as { isError?: boolean; structuredContent: Record<string, any> }
       expect(refused.isError).toBe(true)
-      expect(refused.structuredContent).toMatchObject({
-        ok: false,
-        error: { code: 'confirmation_required', retryable: false, resend: { tool: 'specrails_projects', args: { action: 'unregister', projectId: 'x', confirm: true } } },
-      })
-      const preview = await client.callTool({ name: 'specrails_projects', arguments: { action: 'unregister', projectId: 'x', dryRun: true } })
-      expect(preview.isError).toBeFalsy()
-      expect(preview.structuredContent).toMatchObject({ ok: true, status: 'dry_run', data: { wouldExecute: false, tier: 'destructive', requiresConfirm: true } })
-      const confirmed = await client.callTool({ name: 'specrails_projects', arguments: { action: 'unregister', projectId: 'x', confirm: true } })
-      expect(confirmed.structuredContent).toMatchObject({ ok: false, error: { code: 'not_found', message: 'Unknown projectId "x".' } })
+      expect(refused.structuredContent).toMatchObject({ v: 2, ok: false, error: { code: 'confirmation_required', confirmToken: expect.any(String) } })
+      expect(refused.structuredContent.error.resend).toMatchObject({ tool: 'specrails_projects', args: { action: 'unregister', project: 'x', confirm: refused.structuredContent.error.confirmToken } })
+      const preview = await client.callTool({ name: 'specrails_projects', arguments: { action: 'unregister', project: 'x', dryRun: true } }) as { structuredContent: Record<string, any> }
+      expect(JSON.stringify(preview.structuredContent)).toContain('confirmToken')
     } finally {
       await client.close()
     }
   })
 
-  it('authorizes facade actions individually for a first-party read-only mission', async () => {
-    const capability = mintAgentCapability({ conversationId: 'readonly-facade', tierLevel: 0 })
-    const client = new Client({ name: 'mission', version: '1' })
-    await client.connect(new StreamableHTTPClientTransport(url, {
-      requestInit: { headers: { [AGENT_CAPABILITY_HEADER]: capability } },
-    }))
-    try {
-      const read = await client.callTool({ name: 'specrails_projects', arguments: { action: 'list' } })
-      expect(read.isError).toBeFalsy()
-      const mutation = await client.callTool({ name: 'specrails_projects', arguments: { action: 'unregister', projectId: 'x' } })
-      expect(mutation.isError).toBe(true)
-      expect(JSON.stringify(mutation.content)).toContain('Destructive')
-    } finally {
-      await client.close()
+  it('authorizes facade actions individually for a first-party mission: live asks the person, alone refuses', async () => {
+    addProject(db, { id: 'project-x', slug: 'x', name: 'X', path: '/tmp/x' })
+    for (const mode of ['live', 'alone'] as const) {
+      const capability = mintAgentCapability({ conversationId: `facade-${mode}`, mode })
+      const client = new Client({ name: 'mission', version: '1' })
+      await client.connect(new StreamableHTTPClientTransport(url, {
+        requestInit: { headers: { [AGENT_CAPABILITY_HEADER]: capability } },
+      }))
+      try {
+        const read = await client.callTool({ name: 'specrails_projects', arguments: { action: 'list' } })
+        expect(read.isError).toBeFalsy()
+        const mutation = await client.callTool({ name: 'specrails_projects', arguments: { action: 'unregister', project: 'x' } }) as { isError?: boolean; structuredContent: Record<string, any> }
+        expect(mutation.isError).toBe(true)
+        if (mode === 'live') {
+          expect(mutation.structuredContent.error.code).toBe('confirmation_required')
+          expect(mutation.structuredContent.error.confirmToken).toEqual(expect.any(String))
+        } else {
+          expect(mutation.structuredContent.error.code).toBe('unauthorized')
+          expect(mutation.structuredContent.error.message).toContain('built alone')
+        }
+      } finally {
+        await client.close()
+      }
     }
   })
 
@@ -457,7 +445,7 @@ describe('McpServerManager (embedded MCP server)', () => {
   })
 
   it('disabling external MCP preserves an independently authorized mission session', async () => {
-    const capability = mintAgentCapability({ conversationId: 'in-progress', tierLevel: 0 })
+    const capability = mintAgentCapability({ conversationId: 'in-progress', mode: 'live' })
     const mission = new Client({ name: 'mission', version: '1' })
     await mission.connect(new StreamableHTTPClientTransport(url, { requestInit: { headers: { [AGENT_CAPABILITY_HEADER]: capability } } }))
     const external = await connectClient(url)
@@ -474,11 +462,11 @@ describe('McpServerManager.callForDevice (the paired phone)', () => {
   it('runs the v2 pipeline in process and keeps one session per device', async () => {
     const db = initDesktopDb(':memory:')
     const manager = new McpServerManager({ registry: makeRegistry(db), broadcast: () => {}, desktopPort: 4200 })
-    const listed = await manager.callForDevice('phone-a', 'specrails_deliveries', { action: 'list', lang: 'es' })
-    expect(listed.structuredContent).toMatchObject({ v: 2, ok: true, data: { items: [] } })
+    const listed = await manager.callForDevice('phone-a', 'specrails_projects', { action: 'list', lang: 'es' })
+    expect(listed.structuredContent).toMatchObject({ v: 2, ok: true })
     // A tier the person turned off applies to the phone exactly as to an MCP client.
     setDesktopSetting(db, 'mcp_tier_write', 'false')
-    const refused = await manager.callForDevice('phone-a', 'specrails_inbox', { action: 'reject', ref: 'inbox:x' })
+    const refused = await manager.callForDevice('phone-a', 'specrails_inbox', { action: 'snooze', ref: 'inbox:x', until: '2030-01-01T00:00:00Z' })
     expect(refused.structuredContent).toMatchObject({ v: 2, ok: false })
     expect(JSON.stringify(refused.structuredContent)).toMatch(/tier|permission|mcp_tier_write/i)
     manager.forgetDevice('phone-a')

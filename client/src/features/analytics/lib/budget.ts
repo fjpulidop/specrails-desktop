@@ -13,11 +13,11 @@ import { API_ORIGIN } from '../../../lib/origin'
 export type CapPeriod = 'day' | 'week' | 'month'
 export const CAP_PERIODS: readonly CapPeriod[] = ['day', 'week', 'month']
 
-export interface CapConfig { day: number | null; week: number | null; month: number | null; run: number | null }
-export interface CapStatus { scope: 'project' | 'desktop'; period: CapPeriod; budgetUsd: number; spentUsd: number; exhausted: boolean; resetsAt: string }
-export interface ProviderSpend { provider: string; usd: number; estimatedUsd: number; invocations: number; turns: number }
+export interface CapConfig { day: number | null; week: number | null; month: number | null }
+interface CapStatus { scope: 'project' | 'desktop'; period: CapPeriod; budgetUsd: number; spentUsd: number; exhausted: boolean; resetsAt: string }
+interface ProviderSpend { provider: string; usd: number; estimatedUsd: number; invocations: number; turns: number }
 export interface PeriodSpend { startsAt: string; resetsAt: string; usd: number; estimatedUsd: number; byProvider: ProviderSpend[] }
-export interface Projection { trailingDays: number; avgDailyUsd: number; monthToDateUsd: number; remainingDays: number; projectedUsd: number }
+interface Projection { trailingDays: number; avgDailyUsd: number; monthToDateUsd: number; remainingDays: number; projectedUsd: number }
 
 export interface BudgetOverview {
   spend: Record<CapPeriod, PeriodSpend>
@@ -36,7 +36,7 @@ const positive = (value: unknown): number | null => { const n = num(value); retu
 function parseConfig(raw: unknown): CapConfig | null {
   const body = record(raw)
   if (!body) return null
-  return { day: positive(body.day), week: positive(body.week), month: positive(body.month), run: positive(body.run) }
+  return { day: positive(body.day), week: positive(body.week), month: positive(body.month) }
 }
 
 function parsePeriodSpend(raw: unknown): PeriodSpend | null {
@@ -118,7 +118,7 @@ export function periodSpentUsd(overview: BudgetOverview, period: CapPeriod, scop
 // ─── What-if ─────────────────────────────────────────────────────────────────
 
 export interface ModelRef { provider: string; model: string }
-export interface WhatIfSource extends ModelRef { invocations: number; recordedUsd: number | null; priced: boolean }
+interface WhatIfSource extends ModelRef { invocations: number; recordedUsd: number | null; priced: boolean }
 export interface WhatIfResult {
   from: ModelRef
   to: ModelRef

@@ -4,7 +4,7 @@ import type { BackgroundProcess, BackgroundProcessStatus } from '../../../types'
 
 export const BACKGROUND_PROCESS_REQUEST_TIMEOUT_MS = 10_000
 
-export interface BackgroundProcessLogLine {
+interface BackgroundProcessLogLine {
   at: number
   source: 'stdout' | 'stderr'
   line: string

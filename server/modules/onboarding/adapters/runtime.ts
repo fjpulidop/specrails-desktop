@@ -2,9 +2,9 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { defaultGitRunner, type GitRunner } from '../../../worktree-manager'
-import { mutateStore, resolveTicketStoragePath, type Ticket } from '../../specs/runtime/ticket-store'
+import { mutateStore, type Ticket } from '../../specs/runtime/ticket-store'
 import { SAMPLE_SETTING_KEY, type SampleDefinition, type SampleLocale, type SampleRecord } from '../domain'
-import type { SampleFilesPort, SampleGitPort, SampleSpecsPort, SampleStatePort } from '../ports'
+import type { SampleFilesPort, SampleGitPort, SampleProjectRef, SampleSpecsPort, SampleStatePort } from '../ports'
 
 /** Filesystem adapter (real disk; `home` is injectable for tests). */
 export function createSampleFiles(home: () => string = os.homedir): SampleFilesPort {
@@ -52,13 +52,16 @@ export function createSampleGit(git: GitRunner = defaultGitRunner): SampleGitPor
   }
 }
 
-/** Specs adapter: writes the project's own ticket store (the board reads it). */
-export function createSampleSpecs(now: () => Date = () => new Date()): SampleSpecsPort {
+/**
+ * Specs adapter: writes the registered project's own spec store (the board
+ * reads it). `storePath` resolves that store the way every project route does.
+ */
+export function createSampleSpecs(storePath: (project: SampleProjectRef) => string, now: () => Date = () => new Date()): SampleSpecsPort {
   return {
-    install(dir, sample: SampleDefinition, locale: SampleLocale) {
+    install(project, sample: SampleDefinition, locale: SampleLocale) {
       const ids: number[] = []
       const stamp = now().toISOString()
-      mutateStore(resolveTicketStoragePath(dir), (store) => {
+      mutateStore(storePath(project), (store) => {
         for (const spec of sample.specs) {
           const text = spec.text[locale] ?? spec.text.en
           const id = store.next_id++

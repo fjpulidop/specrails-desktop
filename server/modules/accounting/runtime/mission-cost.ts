@@ -1,7 +1,6 @@
 import type { DbInstance } from '../../../db'
 import { attributeTurnCost, countCompactions, fromMicros, replyLatencies, toMicros, type MeteredWindow } from '../domain/cost-attribution'
 import { rebuildProgress, type CostRebuildProgress } from './cost-backfill-store'
-import { quantile } from './decision-times'
 import { estimateCostUsd } from './pricing'
 
 /**
@@ -16,7 +15,7 @@ import { estimateCostUsd } from './pricing'
  */
 
 /** Core's usage block (agent-sessions `Usage`), structurally. */
-export interface SessionUsage {
+interface SessionUsage {
   inputTokens: number | null
   outputTokens: number | null
   cacheReadTokens: number | null
@@ -173,16 +172,7 @@ export function meterUsage(ledger: CostLedger, report: { subagentId: string; usa
   ledger.meter(report.subagentId, Math.max(0, Math.round(usageSize(report.usage))), report.seq)
 }
 
-export function meterSubagentUsage(db: DbInstance, ref: SessionRef, report: { subagentId: string; usage: SessionUsage; seq: number }): void {
-  meterUsage(sqliteCostLedger(db, ref), report)
-}
-
-/** The plan step in progress when a sub-agent was launched (first launch only). */
-export function recordSubagentPlanStep(db: DbInstance, ref: SessionRef, subagentId: string, step: PlanStepRef | null): void {
-  if (step) sqliteCostLedger(db, ref).setPlanStep(subagentId, step)
-}
-
-export interface ClosedTurn {
+interface ClosedTurn {
   turnId: string
   seq: number
   origin: string
@@ -199,15 +189,6 @@ export interface ClosedTurn {
   completedAt: string
   /** Ledger row of the turn when its id is known (background turns). */
   invocationId: string | null
-}
-
-/**
- * Record a closed Core turn and split its reported cost with the sub-agents
- * metered since the session's previous priced turn. Idempotent per turn: a
- * replayed turn only advances the meters again (they are rebuilt with it).
- */
-export function recordTurnCost(db: DbInstance, ref: SessionRef, turn: ClosedTurn): void {
-  recordTurnCostIn(sqliteCostLedger(db, ref), turn)
 }
 
 export function recordTurnCostIn(ledger: CostLedger, turn: ClosedTurn): void {
@@ -245,13 +226,9 @@ export function recordTurnCostIn(ledger: CostLedger, turn: ClosedTurn): void {
   if (attribution.settlesWindow) ledger.settleWindows()
 }
 
-export interface BilledSubagentUsage { subagentId: string; seq: number; provider: string; model: string | null; costUsd: number | null; estimated: boolean; tokens: number | null; at: string }
+interface BilledSubagentUsage { subagentId: string; seq: number; provider: string; model: string | null; costUsd: number | null; estimated: boolean; tokens: number | null; at: string }
 
 /** A delegated sub-agent's own provider-billed usage (billed on top of its parent's turns). */
-export function recordBilledSubagentUsage(db: DbInstance, ref: SessionRef, billed: BilledSubagentUsage): void {
-  recordBilledIn(sqliteCostLedger(db, ref), billed)
-}
-
 export function recordBilledIn(ledger: CostLedger, billed: BilledSubagentUsage): void {
   ledger.insertShare({
     subagentId: billed.subagentId, source: `billed:${billed.seq}`, micros: billed.costUsd === null ? null : toMicros(billed.costUsd), estimated: billed.estimated ? 1 : 0,
@@ -283,7 +260,7 @@ export interface CostScope {
   to?: string | null
 }
 
-export interface SubagentCost {
+interface SubagentCost {
   subagentId: string
   coreSessionId: string
   parentId: string | null
@@ -302,7 +279,7 @@ export interface SubagentCost {
   delegated: { provider: string; model: string | null } | null
 }
 
-export interface PlanStepCost {
+interface PlanStepCost {
   title: string | null
   /** null: sub-agents launched while no plan step was in progress. */
   step: string | null
@@ -311,7 +288,7 @@ export interface PlanStepCost {
   subagents: number
 }
 
-export interface TurnCost {
+interface TurnCost {
   turnId: string
   coreSessionId: string
   origin: string
@@ -331,7 +308,7 @@ export interface TurnCost {
   rebuilt?: true
 }
 
-export interface CostMetrics {
+interface CostMetrics {
   /** Main-thread provider requests counted (turns observed from their start). */
   apiCalls: number | null
   /** (input + cache read + cache write) / requests over those turns; null when no request was counted. */
@@ -355,9 +332,9 @@ export interface CostMetrics {
  * running; `partial`: they do not (turns of a Desktop older than attribution
  * not rebuilt yet, or turns with no Core journal to rebuild from).
  */
-export type AttributionStatus = 'complete' | 'partial' | 'rebuilding'
+type AttributionStatus = 'complete' | 'partial' | 'rebuilding'
 
-export interface CostAttribution {
+interface CostAttribution {
   status: AttributionStatus
   /** Provider-billed cost of the scope's Core turns (the ledger). */
   billedUsd: number
@@ -375,7 +352,7 @@ export interface CostAttribution {
   rebuild: CostRebuildProgress | null
 }
 
-export interface CostBreakdown {
+interface CostBreakdown {
   breakdown: {
     /** Totals of the attributed turns (Core session turns recorded live, or rebuilt from the journal). */
     attributed: { turns: number; reportedUsd: number; ownUsd: number; subagentsUsd: number; billedSubagentsUsd: number; estimated: boolean }
@@ -637,4 +614,13 @@ export function missionBilled(db: DbInstance, conversationId: string): { costUsd
 export function missionCost(db: DbInstance, conversationId: string): { conversationId: string; costUsd: number; turns: number; unpricedTurns: number } & CostBreakdown {
   const billed = missionBilled(db, conversationId)
   return { conversationId, ...billed, ...costBreakdown(db, { conversationId }, billed.costUsd) }
+}
+
+/** Linear-interpolated quantile (R type 7) of an ascending array; null when empty. */
+function quantile(sorted: readonly number[], q: number): number | null {
+  if (sorted.length === 0) return null
+  const position = (sorted.length - 1) * Math.min(1, Math.max(0, q))
+  const lower = Math.floor(position)
+  const upper = Math.ceil(position)
+  return Math.round(sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower))
 }

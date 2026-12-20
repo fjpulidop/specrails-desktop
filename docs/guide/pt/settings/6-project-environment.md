@@ -1,60 +1,49 @@
-# Dar às execuções o ambiente de que precisam {#project-environment}
+# Dar aos agentes o ambiente de que precisam {#project-environment}
 
-Alguns projetos precisam de credenciais ou de ficheiros locais para compilar e testar, por exemplo um token para um registo privado de pacotes. As execuções trabalham em cópias separadas do seu código, por isso diga ao Specrails o que transmitir. Nunca faça commit de segredos para isto.
+Alguns projetos precisam de credenciais ou de ficheiros locais para compilar e testar, por exemplo um token para um registo de pacotes privado. Uma Spec é construída num checkout separado do seu código, por isso diga ao Specrails o que deve passar. Nunca faça commit de segredos para isto.
 
 Tudo nesta página está em **Definições do projeto**.
 
-## Indicar as variáveis
+## Indicar os nomes das variáveis
 
-Em **Ambiente ▸ Ambiente dos worktrees**, acrescente os **nomes** das variáveis de que as suas execuções precisam e escolha **Guardar ambiente**. O Specrails guarda apenas os nomes. Quando uma execução começa, lê cada valor do seu computador. Uma app aberta a partir do Dock ou do Finder não vê as variáveis da sua shell, por isso o Specrails também procura no seu login shell. Guarde o valor real no perfil da sua shell.
+Em **Ambiente ▸ Ambiente dos worktrees**, adicione os **nomes** das variáveis de que os agentes precisam e escolha **Guardar ambiente**. O Specrails guarda apenas os nomes. Quando um agente arranca, lê cada valor do seu computador. Uma app aberta a partir do Dock ou do Finder não vê as variáveis da sua shell, por isso o Specrails procura também na sua shell de login. Mantenha o valor real no perfil da sua shell.
 
 | Estado | O que fazer |
 | --- | --- |
 | **Herdada** | Nada: a app foi iniciada com ela |
-| **Do login shell** | Nada: o Specrails leu-a do seu login shell |
-| **Não definida** | Acrescente um `export` para ela ao perfil da sua shell |
+| **Do login shell** | Nada: o Specrails leu-a da sua shell de login |
+| **Não definida** | Adicione um `export` para ela no perfil da sua shell |
 | **Tempo do shell esgotado**, **Falha ao ler o shell** | Acelere ou corrija o perfil, ou inicie o Specrails a partir de um terminal |
 
-Depois de corrigir o perfil, escolha **Verificar novamente**. Uma execução com um nome em falta ainda assim começa, e o seu log diz qual. Os valores nunca são mostrados. No Windows, o Specrails usa apenas o ambiente com que foi iniciado.
+Depois de corrigir o perfil, escolha **Verificar novamente**. Os valores nunca são mostrados. No Windows, o Specrails usa apenas o ambiente com que foi iniciado.
 
-## Copiar ficheiros .env para as execuções
+## Copiar ficheiros .env para os checkouts
 
-Em **Ambiente ▸ Ficheiros de ambiente nas execuções**, **Copiar os ficheiros .env deste projeto para as execuções** copia os ficheiros `.env` ignorados de cada repositório para todas as execuções. Os agentes dessas execuções podem lê-los; nunca são enviados em commits nem mostrados nas revisões. Vem desligado por omissão.
+Em **Ambiente ▸ Ficheiros de ambiente nas cópias das Specs**, **Copiar os ficheiros .env deste projeto para as cópias das Specs** copia os ficheiros `.env` ignorados de cada repositório para o checkout de cada Spec. Os agentes aí podem lê-los; nunca entram num commit nem aparecem numa revisão. Vem desativado por predefinição.
 
 ## Escolher o que os agentes podem ver
 
-**Ambiente ▸ Ambiente dos agentes** decide que variáveis os agentes do projeto recebem:
+**Ambiente ▸ Ambiente dos agentes** decide que variáveis recebem os agentes do projeto:
 
-- **Herdar (predefinição)**: tudo com que o Specrails foi iniciado, mais os nomes que acrescentou.
-- **Mínimo**: só o essencial, a sessão do fornecedor e os nomes que acrescentou. As credenciais de cloud ou de bases de dados, por exemplo, ficam de fora.
+- **Herdar (predefinição)**: tudo aquilo com que o Specrails foi iniciado, mais os nomes que adicionou.
+- **Mínimo**: só o básico, a sessão do fornecedor e os nomes que adicionou. As credenciais de cloud ou de bases de dados, por exemplo, ficam retidas.
 
-Uma alteração aplica-se aos agentes iniciados depois. Se uma ferramenta deixar de funcionar em Mínimo, acrescente o nome da sua variável.
+Uma alteração aplica-se aos agentes iniciados depois. Se uma ferramenta deixar de funcionar em Mínimo, adicione o nome da sua variável.
 
-## Fazer o trabalho pesado revezar {#work-slots}
+## Deixar o trabalho pesado revezar-se {#work-slots}
 
-Quando vários agentes compilam ou correm conjuntos de testes completos ao mesmo tempo, a máquina fica lenta para todos. **Ambiente ▸ Slots de execução** faz esse trabalho revezar. Está desativado até adicionar uma classe; **Adicionar a predefinição heavy** adiciona um slot partilhado por todos os projetos desta máquina.
+Quando vários agentes compilam ou correm baterias de testes completas ao mesmo tempo, a máquina fica mais lenta para todos. **Ambiente ▸ Slots de execução** deixa esse trabalho revezar-se. Está desativado até adicionar uma classe; **Adicionar a predefinição heavy** adiciona um slot partilhado por todos os projetos nesta máquina.
 
-Em cada classe, indique os **comandos** que a usam sempre (pelo nome do executável) e, se quiser, **linhas de comando** (`*` corresponde a qualquer texto). Os agentes, rails e loops do projeto iniciam-nos então com `sr-slot run <classe> -- <comando>`: espera enquanto todos os slots estiverem ocupados e mostra a sua posição na fila. O painel **Recursos da app** mostra quem ocupa cada slot e quem espera, e pode libertar um slot preso. É preciso um Core que suporte os slots; até lá nada muda.
+Para cada classe, liste os **Comandos** que a ocupam sempre (pelo nome do executável) e, se quiser, **Linhas de comando** (`*` corresponde a qualquer texto). Os agentes do projeto executam-nos então como `sr-slot run <class> -- <command>`: espera enquanto todos os slots estão ocupados e mostra o seu lugar na fila. O painel **Recursos da app** mostra quem ocupa cada slot e quem espera, e pode libertar um slot que fique preso.
 
-## Propriedades Gradle para Android
+## Escolher o ramo
 
-Se testa uma app Android num dispositivo, **Ambiente ▸ Propriedades Gradle para Test in Mobile Device** passa um ficheiro de propriedades à compilação:
-
-- **Automático (predefinição)** usa `properties/<flavor>.properties` quando o projeto o tem.
-- **Um ficheiro** usa sempre o ficheiro que escolher.
-- **Nenhum** não passa nada.
-
-## Escolher o branch
-
-**Branch ▸ Ramo de integração** é de onde os rails partem e para onde vão os seus pull requests. Deixe-o vazio para usar o branch predefinido do repositório. Com vários repositórios, defina o de cada um em **Geral ▸ Repositórios e pastas**.
-
-## Definir as verificações
-
-**Comandos de verificação** lista os comandos que têm de passar depois de o agente terminar, como os seus testes; o que falha volta ao agente. **Detetar verificações do projeto** preenche-os. Com a lista vazia, o arquiteto propõe verificações em cada execução. Veja também as [regras do projeto](7-existing-projects.md).
+**Branch ▸ Ramo de integração** é onde o ramo de uma Spec começa e para onde vai a sua pull request. Deixe-o vazio para usar o ramo predefinido do repositório. Com vários repositórios, defina o de cada um em **Geral ▸ Repositórios e pastas**.
 
 ## Orientar o agente
 
-- **Instruções do agente**: como o agente deve pensar e trabalhar neste projeto. Substituem as globais, escritas em **Definições ▸ Fornecedores de IA ▸ Agente de missão**.
-- **Geral ▸ Pre-prompt de rail**: instruções adicionais só para as execuções do Implement.
-- **Subagentes**: se as missões podem iniciar auxiliares que trabalham em paralelo. Cada um usa os seus próprios tokens.
-- **Orçamento ▸ Limite de revisão**: quantas entregas podem esperar pela sua revisão antes de as novas execuções serem recusadas.
+- **Instruções do agente**: como o agente deve pensar e trabalhar neste projeto. Substituem as globais, escritas em **Definições ▸ Fornecedores de IA ▸ Agente de missão**. O `CLAUDE.md` ou `AGENTS.md` do próprio projeto também é respeitado.
+- **Comandos de verificação**: as verificações que validam uma Spec. Veja [as verificações e regras do seu projeto](7-existing-projects.md).
+- **Subagentes**: se os agentes podem iniciar ajudantes que trabalham em paralelo. Cada um usa os seus próprios tokens.
+- **Limites de gasto**: os limites diários, semanais e mensais do projeto. Veja [limites de gasto](../insights/1-spend-and-limits.md#daily-budget).
+- **Regras ▸ Regras de um rail**: as regras com que começa cada Spec nova do projeto. Veja [regras e limites](../building/2-rules-and-limits.md).

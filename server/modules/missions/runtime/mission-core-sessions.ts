@@ -2,20 +2,19 @@ import type { DbInstance } from '../../../db'
 import { prepareAgentMcpSpec, removeAgentCapabilityFile, type AgentMcpServerSpec } from '../../../agent-mcp-config'
 import type { ResolvedExternalServer } from '../../../external-mcp'
 import type { ProviderAdapter } from '../../../providers/types'
-import { hostSupportsBackgroundLimits, hostSupportsFlowSessions, hostSupportsFreshProvider, resolveSubagentRuntime, type CoreSessionsAvailability, type DriverDescriptor, type SessionPolicyInput, type SubagentRuntimeChoice } from '../../agent-sessions'
+import { hostSupportsFlowSessions, hostSupportsSessionEnv, hostSupportsFreshProvider, resolveSubagentRuntime, type CoreSessionsAvailability, type DriverDescriptor, type SessionPolicyInput, type SubagentRuntimeChoice } from '../../agent-sessions'
 import type { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-registry'
 import type { AgentAuditRecorder } from '../../audit'
 import { getAgentConversation, type AgentConversation } from '../../agents/runtime/agent-store'
 import { conversationSessionState, ensureSessionCursor, getMissionCoreSession, getSessionCursor, isMissionCoreSessionId, listSessionCursors, listSubagents, missionCoreSessionId, renewMissionCoreSession, resetSessionProjection, setMissionCoreSessionProvider, setSessionContextUsage } from './agent-session-store'
-import { FLOW_PRE_HAND_OFF_ADDENDUM, FLOW_PRE_HAND_OFF_REVIEW_ADDENDUM, FLOW_SCRIBE_ADDENDUM, FLOW_SUBAGENTS_ADDENDUM } from './agent-flow-prompt'
 import { sessionPolicyFor, type CoreSessionTurnContext, type TurnHandle } from './core-session-runner'
-import { MissionSessionProjector, type MissionSessionProjectorDeps, type ProcessRetirement } from './mission-session-projector'
+import { MissionSessionProjector, type MissionSessionProjectorDeps } from './mission-session-projector'
 import { missionSessionBoundary } from './mission-tool-policy'
 import { connectorsMarker, type ConnectorTurnPlan } from './mission-connectors'
 import type { IntentTurn } from './flow-turn-context'
 
 /** Why an Intent session turn cannot run on Core sessions (there is no legacy Intent path). */
-export class IntentSessionUnavailableError extends Error {
+class IntentSessionUnavailableError extends Error {
   readonly code = 'flow_sessions_unavailable'
   constructor(message: string) {
     super(message)
@@ -23,7 +22,7 @@ export class IntentSessionUnavailableError extends Error {
   }
 }
 
-export interface MissionCoreSessionsDeps {
+interface MissionCoreSessionsDeps {
   db: DbInstance
   registry: SessionHostRegistry
   port: number
@@ -35,12 +34,6 @@ export interface MissionCoreSessionsDeps {
   revokeCapability: (capability: string) => void
   /** Sub-agent policy for a conversation (project / app "Allow sub-agents"). */
   subagentPolicy?: (conversation: AgentConversation) => SessionPolicyInput['subagents']
-  /** Whether the living spec is on for the conversation (the opt-in scribe role): its Intent sessions then get the living-spec rules. */
-  scribe?: (conversation: AgentConversation) => boolean
-  /** Whether the session runs the pre-hand-off before it calls its work ready (the app setting, and delegated steps available). */
-  preHandOff?: (conversation: AgentConversation) => boolean
-  /** Whether that pre-hand-off ends with a review (the app setting, off by default; it needs the living spec). */
-  preHandOffReview?: (conversation: AgentConversation) => boolean
   /** "Run sub-agents with" for a conversation; null = the mission agent's own provider. */
   subagentRuntime?: (conversation: AgentConversation) => SubagentRuntimeChoice | null
   /** Agent actions audit sink of a project (tool calls of its missions). */
@@ -52,19 +45,13 @@ export interface MissionCoreSessionsDeps {
    * and account connectors this turn loads. Absent = inherit them all.
    */
   connectors?: (providerId: string, options: { reserved: readonly string[]; deferredMcpTools: boolean; projectId: string | null }) => Promise<ConnectorTurnPlan>
-  /**
-   * Autonomy of a conversation's Intent session: how long Core may keep it
-   * working in the background after the last user turn. Null = Core's default.
-   */
-  backgroundMaxMs?: (conversation: AgentConversation) => number | null
   /** How long a turn's input waits for a deferred system prompt before it is sent anyway (default: the runner's). */
   promptGraceMs?: number
 }
 
 /** What the mission manager hears from its sessions' projections (after commit). */
-export interface MissionSessionObserver {
+interface MissionSessionObserver {
   onInputState?(conversationId: string, coreSessionId: string, input: { inputId: string; state: string; turnId: string | null }): void
-  onProcessRetired?(conversationId: string, retirement: ProcessRetirement): void
   /** A session of the conversation reported idle with no live sub-agents. */
   onSessionIdle?(conversationId: string, coreSessionId: string): void
   /** Core settled a fresh provider session request of one of its sessions (renewal in place, contract 5.24). */
@@ -75,9 +62,9 @@ export interface MissionSessionObserver {
   onUsageChanged?(conversationId: string): void
 }
 
-export const GLOBAL_SCOPE = 'global'
+const GLOBAL_SCOPE = 'global'
 /** The longest `freshSeed` Core accepts (contract 5.24); a handoff seed is far shorter. */
-export const FRESH_SEED_MAX_CHARS = 1_048_576
+const FRESH_SEED_MAX_CHARS = 1_048_576
 
 type SessionContext = Pick<CoreSessionTurnContext, 'policy' | 'mcpServers'> & { conversationId: string; projectId: string | null; scope: string; provider: string; drivers: DriverDescriptor[]; delegation: boolean; flow: boolean }
 
@@ -314,29 +301,17 @@ export class MissionCoreSessions {
     const subagents = this.subagentPolicy(conversation)
     // The project's own MCP server choice (agentMcpServers) applies to its Intent sessions too.
     const inheritUserScope = await this.applyConnectors(adapter.id, drivers, mcpServers, conversation.pinned_project_id ?? null)
-    // An autonomous mission keeps its Intent working longer after the last user turn (Core's default is 2 h).
-    const backgroundMaxMs = this.backgroundMaxMs(conversation)
     const policy: SessionPolicyInput = {
       subagents,
       ...turn.flow.policy,
       mcp: { inheritUserScope },
       ...(subagents === 'enabled' ? { subagentRuntime: this.subagentRuntime(conversation, adapter.id, drivers, delegation) } : {}),
-      ...(backgroundMaxMs ? { limits: supportedLimits({ backgroundMaxMs }, client.initialize) } : {}),
     }
     this.contexts.set(sessionId, { conversationId, policy, mcpServers, projectId: conversation.pinned_project_id ?? null, scope, provider: adapter.id, drivers, delegation, flow: true })
-    const helpers = subagents !== 'enabled'
-      ? null
-      : policy.subagentRuntime?.mode === 'delegated'
-        ? `${FLOW_SUBAGENTS_ADDENDUM}\n\n${delegationGuidance(policy.subagentRuntime)}`
-        : FLOW_SUBAGENTS_ADDENDUM
-    // Specrails runs the pre-hand-off itself (its own run), so its rules ride with or without sub-agents;
-    // the living-spec rules ride only with it, since the pre-hand-off is what writes the change.
-    let preHandOff = false, scribe = false
-    try { preHandOff = this.deps.preHandOff?.(conversation) === true } catch { preHandOff = false }
-    try { scribe = preHandOff && this.deps.scribe?.(conversation) === true } catch { scribe = false }
-    let review = false
-    try { review = scribe && this.deps.preHandOffReview?.(conversation) === true } catch { review = false }
-    const addendum = [helpers, preHandOff ? FLOW_PRE_HAND_OFF_ADDENDUM : null, scribe ? FLOW_SCRIBE_ADDENDUM : null, review ? FLOW_PRE_HAND_OFF_REVIEW_ADDENDUM : null].filter(Boolean).join('\n\n') || null
+    // The agent builds by itself and uses its provider's sub-agents as it sees fit: nothing tells it to
+    // orchestrate or to hand work over. Only when Specrails launches the sub-agents (they run on another
+    // provider) does it need to know how to ask for one.
+    const addendum = subagents === 'enabled' && policy.subagentRuntime?.mode === 'delegated' ? delegationGuidance(policy.subagentRuntime) : null
     return {
       sessionId,
       client,
@@ -347,6 +322,8 @@ export class MissionCoreSessions {
       // Mid-turn input reaches the running Intent turn at its next tool boundary;
       // only an input the person marked Interrupt cuts it.
       inputDelivery: 'steer',
+      // The Spec's checkout has its own ports; a Core that takes them passes them to the agent.
+      ...(hostSupportsSessionEnv(client.initialize) ? { sessionEnv: true } : {}),
       metadata: { conversationId, surface: 'flow', flowId: turn.flow.flowId },
       ...(this.deps.promptGraceMs !== undefined ? { promptGraceMs: this.deps.promptGraceMs } : {}),
       onReleased: (inputId) => this.detachInput(sessionId, inputId),
@@ -592,14 +569,6 @@ export class MissionCoreSessions {
     return resolution.runtime
   }
 
-  /** The autonomy window of a conversation's Intent session (ms), or null for Core's default. Never throws. */
-  private backgroundMaxMs(conversation: AgentConversation): number | null {
-    try {
-      const value = this.deps.backgroundMaxMs?.(conversation) ?? null
-      return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : null
-    } catch { return null }
-  }
-
   /**
    * "Allow sub-agents" for this conversation: the single source for Core's
    * `policy.subagents` and for the legacy transports' `nativeSubagents`.
@@ -752,7 +721,6 @@ export class MissionCoreSessions {
       ...(this.deps.onPolicyDenial ? { onPolicyDenial: this.deps.onPolicyDenial } : {}),
       detachedInput: (coreSessionId, inputId) => this.detachedInput(coreSessionId, inputId),
       onInputState: (owner, coreSessionId, input) => this.observer?.onInputState?.(owner, coreSessionId, input),
-      onProcessRetired: (owner, retirement) => this.observer?.onProcessRetired?.(owner, retirement),
       onSessionIdle: (owner, coreSessionId) => this.observer?.onSessionIdle?.(owner, coreSessionId),
       onFreshProvider: (owner, coreSessionId, outcome) => this.observer?.onFreshProvider?.(owner, coreSessionId, outcome),
       onSeedDelivered: (owner, coreSessionId, seed) => this.observer?.onSeedDelivered?.(owner, coreSessionId, seed),
@@ -815,17 +783,6 @@ export class MissionCoreSessions {
     this.detached.clear()
     this.pumps.clear()
   }
-}
-
-/**
- * The policy limits this host accepts: `limitGraceMs` and `backgroundBudgetUsd`
- * only when it advertises `sessionBackgroundLimits` (Core contract 5.23); an
- * older Core rejects a policy that carries them.
- */
-export function supportedLimits(limits: NonNullable<SessionPolicyInput['limits']>, initialize: Parameters<typeof hostSupportsBackgroundLimits>[0]): NonNullable<SessionPolicyInput['limits']> {
-  if (hostSupportsBackgroundLimits(initialize)) return limits
-  const { limitGraceMs: _grace, backgroundBudgetUsd: _budget, ...rest } = limits
-  return rest
 }
 
 /** What the mission agent needs to know when Core launches its sub-agents. */

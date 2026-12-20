@@ -1,0 +1,49 @@
+# Construir uma Spec em direto ou sozinha
+
+Um agente constrói uma Spec, do início à entrega, na própria conversa da Spec. Trabalha num checkout só seu, no seu próprio ramo, nunca na pasta do seu projeto. Pode ler, planear, escrever código, executar o projeto e os seus testes, e usar subagentes. O que muda é se você está presente.
+
+## Em direto
+
+Escolha **Construí-la em direto** numa Spec guardada. Fica na conversa (o painel diz **Consigo**) e o agente pergunta-lhe antes de:
+
+- emendar um critério,
+- corrigir algo fora da Spec,
+- abrir o pull request: quando tudo passa, **Tudo passa. Entregar?** espera pelo seu **Entregar**.
+
+Pergunta sobre as dúvidas que mudariam o resultado. Por omissão não há limite de tempo nem de gastos: está a acompanhar.
+
+## Sozinha, num rail
+
+Escolha **Lançar num rail…**. A janela mostra primeiro o **limite** da Spec (o máximo de tempo que o agente pode trabalhar e o máximo que pode gastar) e as outras regras em **Mais regras**. **Lançar** inicia-a (o painel diz **Num rail**).
+
+Não está ninguém presente, por isso o agente não pergunta: decide e regista porquê, corrige o que estiver entre ele e a entrega, e entrega sozinho. Um **supervisor** mantém-no em andamento dentro das [regras](2-rules-and-limits.md) da Spec:
+
+- Um turno que acaba sem entrega: diz ao agente que continue.
+- A maior parte do limite já usada: diz ao agente que avance para uma entrega.
+- A mesma falha uma e outra vez: primeiro um aviso para mudar de abordagem, depois uma paragem.
+- O limite de utilização do fornecedor, uma ligação perdida ou um [limite de gastos](../insights/1-spend-and-limits.md#daily-budget) esgotado: espera e retoma. O tempo de espera não conta.
+- A app reinicia: o rail retoma.
+- Depois da entrega, as verificações do pull request falham ou ele deixa de integrar sem conflitos: acorda o agente para as corrigir.
+
+**O que o supervisor fez**, no painel da Spec, lista cada uma destas situações, uma linha cada.
+
+Só um número limitado de rails trabalha ao mesmo tempo; os restantes mostram **A aguardar para começar** até haver uma vaga.
+
+## Alternar entre os dois
+
+- **De em direto para sozinha**: **Deixá-lo continuar sozinho…**. A mesma conversa, o mesmo checkout; o agente continua sem perguntar.
+- **De sozinha para em direto**: escreva na sua conversa, ou escolha **Trabalhar com ele em direto**. O supervisor deixa de o empurrar e o agente responde-lhe.
+
+## Quando um rail para
+
+Uma Spec construída sozinha só para quando uma regra a para, ou quando precisa de algo que só uma pessoa tem (uma chave, uma conta, uma permissão). Para de forma limpa: o agente regista onde está, o trabalho fica no seu checkout e a Spec diz **Parada por** e a regra. As Pendências mostram-na, com três opções:
+
+- **Retomá-la em direto**: continuar com o agente na conversa.
+- **Relançar com mais margem…**: dar-lhe o que lhe faltou, como um limite mais alto, e lançá-la de novo. Continua de onde parou: o mesmo trabalho, as mesmas decisões e constatações.
+- **Descartar**: pôr a Spec de lado. O seu trabalho fica e pode ser restaurada.
+
+## A lista de rails {#rails-list}
+
+**Rails** lista todas as Specs que o agente constrói sozinho: na metade direita do Quadro e no painel lateral de uma missão. Cada linha mostra o seu estado (**A aguardar para começar**, **A trabalhar sozinho**, **A entregar**, **A vigiar os checks**, em pausa por um limite de utilização, pela ligação ou por um limite de gastos, **Entregue** ou **Parada**), o tempo e o gasto face ao seu limite, e a última linha do supervisor. Clique numa linha para abrir a sua conversa. Uma Spec de uma cadeia aparece, em vez disso, no cartão da sua cadeia, com os mesmos dados.
+
+Quando um rail entrega ou para, ou pede para emendar um critério, recebe uma notificação no computador e no telemóvel.

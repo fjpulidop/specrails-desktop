@@ -1,7 +1,7 @@
 /**
  * Resync of the mission chat after the world moved without us: window focus
- * refreshes the list, a recovered project re-reads list and cards, and a WS
- * reconnect refreshes everything and reconciles active turns.
+ * refreshes the list, a recovered project re-reads the list and the open
+ * mission, and a WS reconnect refreshes everything and reconciles active turns.
  */
 import { useEffect, useRef } from 'react'
 
@@ -11,12 +11,12 @@ export function useAgentChatResync(opts: {
   refreshConversations: () => Promise<void>
   refreshMcp: () => Promise<void>
   refreshProviders: () => Promise<void>
-  hydrateActivePrCards: () => Promise<boolean>
+  resyncActiveConversation: () => Promise<boolean>
   reconcileActiveTurns: () => Promise<void>
 }) {
-  const { connectionStatus, projectRecoveryRevision, refreshConversations, refreshMcp, refreshProviders, hydrateActivePrCards, reconcileActiveTurns } = opts
+  const { connectionStatus, projectRecoveryRevision, refreshConversations, refreshMcp, refreshProviders, resyncActiveConversation, reconcileActiveTurns } = opts
   useEffect(() => {
-    // Card hydration on focus runs through usePrCardResync (deduplicated).
+    // The open mission's own resync on focus runs through useConversationResync (deduplicated).
     const onFocus = () => { void refreshConversations() }
     window.addEventListener('focus', onFocus)
     return () => window.removeEventListener('focus', onFocus)
@@ -25,8 +25,8 @@ export function useAgentChatResync(opts: {
   useEffect(() => {
     if (!projectRecoveryRevision) return
     void refreshConversations()
-    void hydrateActivePrCards()
-  }, [projectRecoveryRevision, refreshConversations, hydrateActivePrCards])
+    void resyncActiveConversation()
+  }, [projectRecoveryRevision, refreshConversations, resyncActiveConversation])
 
   const previousConnectionRef = useRef(connectionStatus)
   useEffect(() => {
@@ -36,8 +36,8 @@ export function useAgentChatResync(opts: {
       void refreshConversations()
       void refreshMcp()
       void refreshProviders()
-      void hydrateActivePrCards()
+      void resyncActiveConversation()
       void reconcileActiveTurns()
     }
-  }, [connectionStatus, refreshConversations, refreshMcp, refreshProviders, hydrateActivePrCards, reconcileActiveTurns])
+  }, [connectionStatus, refreshConversations, refreshMcp, refreshProviders, resyncActiveConversation, reconcileActiveTurns])
 }

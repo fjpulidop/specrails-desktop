@@ -1,0 +1,32 @@
+# The inbox {#inbox}
+
+The **Inbox** button in the title bar (**Cmd+Shift+I**, **Ctrl+Alt+I** on Windows and Linux) opens **Needs attention**: everything, in every project, that waits for you. Nothing in it moves until you answer.
+
+## What it lists
+
+| Item | What waits for you |
+| --- | --- |
+| **Spec stopped** | A Spec built alone stopped, and says which rule stopped it. Take it up live, relaunch it with more margin or discard it |
+| **Change to a criterion asked** | The agent asks to add, change or retire a criterion. Accept or reject it |
+| **Ready: waits for your word** | A Spec built live passed every check and waits for your go-ahead to deliver |
+| **Review findings still block it** | The reviews ran out with findings that block. Deliver with the findings in sight, or go on working |
+| **Chain waiting on a stopped Spec**, **Chain held** | A [chain](../building/4-chains.md) cannot go on until you act |
+| A spending limit reached | Rails wait until the limit resets or you raise it. See [spending limits](../insights/1-spend-and-limits.md#daily-budget) |
+| **Jira sync failed** | A Spec's move could not reach its Jira issue. See [Jira](../integrations/3-jira-integration.md) |
+| **Awaiting your response** | A mission asks you something, or waits for its connection to come back |
+
+Items are grouped by project. Each row has one main button, such as **Open Spec**, **Open chain**, **Open mission**, **Retry** or **Raise limit**. **More actions** offers **Snooze 1 hour**, **Snooze until tomorrow**, **Done**, **Mark as read** or **Mark as unread**, and muting the project. A snoozed or done item comes back by itself if its state changes.
+
+The same items reach your phone in [Companion](../integrations/4-mobile-companion.md) and any assistant connected through [MCP](../integrations/5-mcp-server.md).
+
+## Choose your notifications {#attention}
+
+Specrails tells you when something needs you. How it tells you depends on where you are:
+
+- **Away from the app**: a system notification.
+- **In the app, somewhere else**: a small toast.
+- **Already looking at it**: nothing.
+
+In **Settings ▸ Notifications**, **Notify me** turns everything on or off. Under **Tell me about**, choose what you hear about: questions and replies, reviews ready (a delivery that waits for you), failures (a Spec that stopped), spending limits, and finished work while you are away.
+
+You can also add a sound, hide the **Dock badge** (how many inbox items you have not seen) or turn a project off. Items of a muted project still show in the inbox.

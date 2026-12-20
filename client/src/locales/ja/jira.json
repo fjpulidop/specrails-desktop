@@ -1,8 +1,6 @@
 {
   "section": {
-    "title": "Jira",
-    "subtitle": "このプロジェクトのスペックを Jira ボードと同期します",
-    "connectCta": "Jira に接続"
+    "title": "Jira"
   },
   "wizard": {
     "step": "ステップ {{current}} / {{total}}",
@@ -35,7 +33,6 @@
     "searchPlaceholder": "プロジェクトを検索…",
     "manualLabel": "またはプロジェクトキーを入力",
     "manualPlaceholder": "PROJ",
-    "selected": "{{key}} — {{name}}",
     "none": "プロジェクトが見つかりません",
     "loading": "プロジェクトを読み込み中…",
     "search": "検索"
@@ -63,13 +60,13 @@
   "status": {
     "connected": "{{key}} に接続済み",
     "enabledLabel": "同期を有効化",
-    "enabledHelp": "有効にすると、スペックが Jira と同期し、rail の結果がリンクされた課題を更新します。",
-    "pausedHelp": "同期は一時停止中です。スペックはボードに残りますが、Jira は更新されなくなります。",
+    "enabledHelp": "有効にすると、Spec が Jira と同期し、rail の結果がリンクされた課題を更新します。",
+    "pausedHelp": "同期は一時停止中です。Spec はボードに残りますが、Jira は更新されなくなります。",
     "syncNow": "今すぐ同期",
     "syncing": "同期中…",
     "syncedToast": "Jira から {{count}} 件の課題を同期しました",
     "disconnect": "切断",
-    "disconnectConfirm": "このプロジェクトを Jira から切断しますか？既存のスペックはボードに残り、同期は停止します。",
+    "disconnectConfirm": "このプロジェクトを Jira から切断しますか？既存の Spec はボードに残り、同期は停止します。",
     "disconnectedToast": "Jira から切断しました",
     "disconnectConfirmTitle": "Jira との接続を解除しますか？"
   },
@@ -90,17 +87,8 @@
     "opUpdate": "課題の編集",
     "nonePending": "保留中のJira更新はありません"
   },
-  "authExpired": {
-    "title": "Jira が切断されました",
-    "body": "Jira トークンが失効または取り消されました。再接続して保留中の {{count}} 件の更新を同期してください。",
-    "reconnect": "再接続"
-  },
   "badge": {
-    "label": "Jira",
     "openInJira": "Jira で開く"
-  },
-  "addSpec": {
-    "willCreate": "Jira に作成されます · {{key}}"
   },
   "detail": {
     "saveTitle": "Jira 課題を更新",
@@ -131,11 +119,10 @@
     "reviewLabel": "破棄時の移動先"
   },
   "errors": {
-    "generic": "問題が発生しました",
-    "testFirst": "先に接続をテストしてください"
+    "generic": "問題が発生しました"
   },
   "moveToStatus": {
-    "queued": "「{{status}}」への移動をキューに追加 — Jira と同期中",
-    "failed": "Jira でのスペック移動に失敗しました"
+    "queued": "「{{status}}」へ移動中 — Jira と同期しています",
+    "failed": "Jira での Spec 移動に失敗しました"
   }
 }

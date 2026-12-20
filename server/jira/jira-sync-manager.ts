@@ -16,11 +16,8 @@ import type { WsMessage } from '../types'
 import { JiraClient, detectDeployment, type FetchImpl } from './jira-client'
 import { writeJiraBacklogConfig, writeLocalBacklogConfig } from './jira-backlog-config'
 import {
-  commentMarker,
   discardCommentMarker,
   prMergedCommentMarker,
-  railCompletedCommentMarker,
-  railRefinedCommentMarker,
   railReviewCommentMarker,
   commentHasMarker,
   bodyForDeployment,
@@ -68,22 +65,6 @@ import {
   type EnqueueOutboxInput,
 } from './jira-db'
 import { resolveProjectExecution } from '../workspace-resolution'
-import { getProjectSettings } from '../db'
-import { appendSpecAddendum, buildSpecAddendum, parseSpecAddendumInput } from '../modules/specs/runtime/spec-addenda'
-import { hasClarificationContent, type RunClarificationsRecord } from '../modules/delivery/runtime/run-records'
-import {
-  buildClarificationsComment,
-  clarificationAddendumInput,
-  clarificationsCommentMarker,
-  clarificationsDigest,
-  clarificationThreadKind,
-  importedCommentIds,
-  insertClarificationThread,
-  listOpenClarificationThreads,
-  recordImportedReplies,
-  selectClarificationReplies,
-  type JiraCommentLike,
-} from './jira-clarifications'
 import type { DevStatusDataType, JiraClient as JiraClientT } from './jira-client'
 import type {
   JiraConnection,
@@ -131,8 +112,6 @@ export interface JiraSyncManagerOpts {
    */
   notifyLocalWrite?: (revision: number) => void
 }
-
-export type JobOutcomeStatus = 'completed' | 'failed' | 'canceled' | 'zombie_terminated'
 
 export class JiraSyncManager {
   private db: DbInstance
@@ -741,160 +720,63 @@ export class JiraSyncManager {
 
     if (maxUpdated > (conn.highWaterMs ?? 0)) setHighWater(this.db, this.projectId, maxUpdated)
     if (totalUpserted > 0) this.broadcast({ type: 'jira.synced', projectId: this.projectId, upserted: totalUpserted, at: Date.now() })
-    await this.importClarificationReplies(client).catch((err) => console.error('[jira-sync] clarification replies failed:', err))
     return { upserted: totalUpserted }
-  }
-
-  // ─── Architect clarifications (feedback-2026-10 task 3.2) ─────────────────
-
-  /**
-   * A run's architect clarifications (Core `clarifications.json`): when the
-   * project enabled `jiraPostClarifications`, enqueue ONE comment per linked
-   * ticket with the questions the run paused on, or the assumptions it
-   * proceeded with. Idempotent per run, ticket and record content (a second
-   * pause with different questions posts again). Never throws.
-   */
-  onRunClarifications(runId: string, ticketIds: readonly number[], record: RunClarificationsRecord): number {
-    try {
-      if (!this.isActive() || !hasClarificationContent(record)) return 0
-      if (!getProjectSettings(this.db).jiraPostClarifications) return 0
-      const digest = clarificationsDigest(record)
-      const kind = clarificationThreadKind(record)
-      const text = buildClarificationsComment(record)
-      const now = new Date().toISOString()
-      const ops: EnqueueOutboxInput[] = []
-      for (const localId of new Set(ticketIds)) {
-        const link = getLinkByLocalId(this.db, localId)
-        if (!link || link.tombstoned) continue
-        const marker = clarificationsCommentMarker(runId, localId, digest)
-        const fresh = insertClarificationThread(this.db, { id: `${runId}:${localId}:${digest}`, run_id: runId, ticket_id: localId, jira_issue_id: link.jiraIssueId, kind, marker, created_at: now })
-        if (!fresh) continue
-        ops.push({
-          jiraIssueId: link.jiraIssueId,
-          opType: 'comment',
-          idempotencyKey: `${runId}:${localId}:comment:clarifications:${digest}`,
-          payload: { jiraIssueId: link.jiraIssueId, text, marker },
-        })
-      }
-      if (ops.length === 0) return 0
-      enqueueMany(this.db, ops)
-      this.broadcastOutboxState()
-      void this.drainOnce().catch(() => undefined)
-      return ops.length
-    } catch (err) {
-      console.error('[jira-sync] onRunClarifications failed:', err)
-      return 0
-    }
-  }
-
-  /** Import human replies to posted clarifications as `clarification` addenda. */
-  async importClarificationReplies(client: Pick<JiraClient, 'getComments'>): Promise<number> {
-    let threads
-    try { threads = listOpenClarificationThreads(this.db) } catch { return 0 }
-    let imported = 0
-    for (const thread of threads) {
-      const res = await client.getComments(thread.jira_issue_id)
-      if (!res.ok) continue
-      const replies = selectClarificationReplies(res.data.comments as JiraCommentLike[], thread.marker, importedCommentIds(thread))
-      if (replies.length === 0) continue
-      const jiraKey = getLinkByLocalId(this.db, thread.ticket_id)?.jiraKey ?? null
-      try {
-        const file = resolveTicketStoragePath(this._artifactRoot())
-        let touched = false
-        const store = mutateStore(file, (s) => {
-          const ticket = s.tickets[String(thread.ticket_id)]
-          if (!ticket) return
-          for (const reply of replies) {
-            const input = parseSpecAddendumInput(clarificationAddendumInput(reply, jiraKey, thread.kind))
-            appendSpecAddendum(ticket, buildSpecAddendum(input, { createdBy: 'jira' }))
-            touched = true
-          }
-        })
-        // Recorded even when the ticket is gone, so a deleted spec is not retried forever.
-        recordImportedReplies(this.db, thread.id, replies.map((reply) => reply.commentId))
-        if (!touched) continue
-        imported += replies.length
-        this.notifyLocalWrite(store.revision)
-        const ticket = store.tickets[String(thread.ticket_id)]
-        if (ticket) this.broadcast({ type: 'ticket_updated', ticket: ticket as unknown as never, projectId: this.projectId, timestamp: ticket.updated_at } as WsMessage)
-      } catch (err) {
-        // A full addenda list (or a validation error) keeps the thread for a later poll.
-        console.error('[jira-sync] clarification reply import failed:', err)
-      }
-    }
-    return imported
   }
 
   // ─── Outbound write-back hooks ─────────────────────────────────────────────
 
   /**
-   * Called from the rail-launch handler. For each Jira-linked ticket, enqueue an
-   * In Progress transition AND write in_progress into the local cache (because
-   * backlog-config write_access:false stops core from writing it). No-op for
-   * non-Jira projects / unlinked tickets.
+   * A Spec moved to another state: its linked issue follows. Being built moves it to
+   * In Progress; delivered, to review with a comment; closed, to Done (with the pull
+   * request when there is one); discarded, to the connection's discard status when one
+   * is set, else back to the backlog; saved again (restored, or a delivery taken back),
+   * to the backlog. A stopped Spec is still in progress and an Intent is not in Jira's
+   * workflow yet: nothing moves for them.
+   *
+   * Outbox only: the card was already written by whoever moved the Spec. `ref` names
+   * this move, so a retry of the same move enqueues nothing twice. Never throws.
    */
-  onRailLaunch(ticketIds: number[], jobId: string): void {
-    if (!this.isActive()) return
-    const ops: EnqueueOutboxInput[] = []
-    const linkedIds: number[] = []
-    for (const localId of ticketIds) {
-      const link = getLinkByLocalId(this.db, localId)
-      if (!link || link.tombstoned) continue
-      linkedIds.push(localId)
-      ops.push({
-        jiraIssueId: link.jiraIssueId,
-        opType: 'transition',
-        idempotencyKey: `${jobId}:${localId}:transition:in_progress`,
-        payload: { localId, jiraIssueId: link.jiraIssueId, logicalState: 'in_progress' as SpecLogicalState },
-      })
-    }
-    if (ops.length === 0) return
-    enqueueMany(this.db, ops)
-    this.writeLocalStatus(linkedIds, 'in_progress')
-    this.broadcastOutboxState()
-  }
-
-  /**
-   * Called at build-settle of an ask-first PR delivery (the on_review divert in
-   * project-registry's onLoopRunFinished). Enqueues an on_review transition per
-   * Jira-linked ticket. Unlike onRailLaunch there is NO local-cache write — the
-   * ticket store already parked the tickets at on_review before this hook fires.
-   * Never throws (wrapped so a Jira/db failure can never break run settle).
-   */
-  onRailReview(ticketIds: number[], refId: string): void {
+  onSpecMoved(localId: number, to: 'intent' | 'saved' | 'building' | 'stopped' | 'delivered' | 'closed' | 'discarded', ref: string, facts: { prUrl?: string | null; from?: string } = {}): void {
     try {
-      if (!this.isActive()) return
+      if (!this.isActive() || to === 'intent' || to === 'stopped') return
+      const link = getLinkByLocalId(this.db, localId)
+      // An Intent saved as a Spec in a project whose backlog is Jira becomes an issue there (durably, once).
+      if ((!link || link.tombstoned) && to === 'saved' && facts.from === 'intent') { this.enqueuePromote(localId, `spec:${localId}:promote`); return }
+      if (!link || link.tombstoned) return
+      const transition = (suffix: string, payload: Record<string, unknown>): EnqueueOutboxInput => ({
+        jiraIssueId: link.jiraIssueId, opType: 'transition', idempotencyKey: `${ref}:${localId}:transition:${suffix}`,
+        payload: { localId, jiraIssueId: link.jiraIssueId, ...payload },
+      })
       const ops: EnqueueOutboxInput[] = []
-      for (const localId of ticketIds) {
-        const link = getLinkByLocalId(this.db, localId)
-        if (!link || link.tombstoned) continue
+      if (to === 'building') ops.push(transition('in_progress', { logicalState: 'in_progress' as SpecLogicalState }))
+      else if (to === 'saved') ops.push(transition('todo', { logicalState: 'todo' as SpecLogicalState }))
+      else if (to === 'delivered') {
         ops.push({
-          jiraIssueId: link.jiraIssueId,
-          opType: 'comment',
-          idempotencyKey: `${refId}:${localId}:comment:on-review`,
-          payload: {
-            jiraIssueId: link.jiraIssueId,
-            text: buildRailReviewComment(link.jiraKey),
-            marker: railReviewCommentMarker(refId, localId),
-          },
+          jiraIssueId: link.jiraIssueId, opType: 'comment', idempotencyKey: `${ref}:${localId}:comment:on-review`,
+          payload: { jiraIssueId: link.jiraIssueId, text: buildSpecDeliveredComment(link.jiraKey, facts.prUrl ?? null), marker: railReviewCommentMarker(ref, localId) },
         })
+        ops.push(transition('on_review', { logicalState: 'on_review' as SpecLogicalState }))
+      } else if (to === 'closed') {
         ops.push({
-          jiraIssueId: link.jiraIssueId,
-          opType: 'transition',
-          idempotencyKey: `${refId}:${localId}:transition:on_review`,
-          payload: { localId, jiraIssueId: link.jiraIssueId, logicalState: 'on_review' as SpecLogicalState },
+          jiraIssueId: link.jiraIssueId, opType: 'comment', idempotencyKey: `${ref}:${localId}:comment:closed`,
+          payload: { jiraIssueId: link.jiraIssueId, text: buildSpecClosedComment(facts.prUrl ?? null), marker: prMergedCommentMarker(ref, localId) },
         })
+        ops.push(transition('done', { logicalState: 'done' as SpecLogicalState }))
+      } else {
+        const target = getConnection(this.db, this.projectId)?.discardStatus ?? null
+        // Suffix `discard` (not the logical state): the key is the same whether or not a discard status is configured.
+        ops.push(transition('discard', target ? { logicalState: 'cancelled' as SpecLogicalState, targetStatus: target } : { logicalState: 'todo' as SpecLogicalState }))
       }
-      if (ops.length === 0) return
       enqueueMany(this.db, ops)
       this.broadcastOutboxState()
-      // Drain promptly (best-effort) so the review status is visible in Jira
-      // without waiting a tick — mirrors onJobOutcome.
+      // Drain promptly (best-effort) so Jira shows it without waiting a tick.
       void this.drainOnce().catch(() => undefined)
     } catch (err) {
-      console.error('[jira-sync] onRailReview failed:', err)
+      console.error('[jira-sync] onSpecMoved failed:', err)
     }
   }
+
+
 
   /**
    * Called after a Jira-backed spec is edited + saved locally. Pushes the changed
@@ -996,52 +878,6 @@ export class JiraSyncManager {
     }
   }
 
-  /**
-   * Called from project-registry's onJobFinished AFTER the local cache mutation.
-   * Enqueues the Jira status transition + completion comment per linked ticket.
-   */
-  onJobOutcome(args: {
-    ticketIds: number[]
-    status: JobOutcomeStatus
-    jobId: string
-    costUsd: number | null
-    durationMs: number | null
-    needsReviewIds?: number[]
-  }): void {
-    if (!this.isActive()) return
-    const needsReview = new Set(args.needsReviewIds ?? [])
-    const ops: EnqueueOutboxInput[] = []
-    for (const localId of args.ticketIds) {
-      const link = getLinkByLocalId(this.db, localId)
-      if (!link || link.tombstoned) continue
-
-      const reviewing = needsReview.has(localId)
-      // Completion comment (always safe/additive). Marker makes it idempotent.
-      const commentText = buildCompletionComment(args, link.jiraKey, reviewing)
-      ops.push({
-        jiraIssueId: link.jiraIssueId,
-        opType: 'comment',
-        idempotencyKey: `${args.jobId}:${localId}:comment`,
-        payload: { jiraIssueId: link.jiraIssueId, text: commentText, marker: commentMarker(args.jobId, localId) },
-      })
-
-      // Status transition: success → done (unless needs_review); else revert → todo.
-      // needs_review keeps status unchanged in Jira (no equivalent) — comment only.
-      if (reviewing) continue
-      const logicalState: SpecLogicalState = args.status === 'completed' ? 'done' : 'todo'
-      ops.push({
-        jiraIssueId: link.jiraIssueId,
-        opType: 'transition',
-        idempotencyKey: `${args.jobId}:${localId}:transition:${logicalState}`,
-        payload: { localId, jiraIssueId: link.jiraIssueId, logicalState },
-      })
-    }
-    if (ops.length === 0) return
-    enqueueMany(this.db, ops)
-    this.broadcastOutboxState()
-    // Drain promptly (best-effort) so PMs see the update without waiting a tick.
-    void this.drainOnce().catch(() => undefined)
-  }
 
   /**
    * "Discard" a Jira-backed spec: instead of a destructive local delete, move the
@@ -1133,202 +969,10 @@ export class JiraSyncManager {
     return { ok: true }
   }
 
-  /**
-   * Called when a delivered draft PR is observed MERGED (the PR-decision flow).
-   * Enqueues a Done transition + a "PR merged" comment (with the PR URL when
-   * known) per Jira-linked ticket. Outbox-only: the local on_review→done cache
-   * write is the caller's job (the decision endpoint mutates the ticket store
-   * itself). NOT onJobOutcome — its completion comment assumes job cost/duration
-   * that a merge poll does not have. Never throws. Returns false only when the
-   * durable Jira-outbox handoff itself failed; callers that do not need the
-   * acknowledgement may continue to ignore the return value.
-   */
-  onRailMerged(ticketIds: number[], refId: string, prUrl: string | null): boolean {
-    try {
-      if (!this.isActive()) return true
-      const text = buildPrMergedComment(prUrl)
-      const ops: EnqueueOutboxInput[] = []
-      for (const localId of ticketIds) {
-        const link = getLinkByLocalId(this.db, localId)
-        if (!link || link.tombstoned) continue
-        // "PR merged" comment (always safe/additive). Marker makes it idempotent.
-        ops.push({
-          jiraIssueId: link.jiraIssueId,
-          opType: 'comment',
-          idempotencyKey: `${refId}:${localId}:comment:pr-merged`,
-          payload: { jiraIssueId: link.jiraIssueId, text, marker: prMergedCommentMarker(refId, localId) },
-        })
-        ops.push({
-          jiraIssueId: link.jiraIssueId,
-          opType: 'transition',
-          idempotencyKey: `${refId}:${localId}:transition:done`,
-          payload: { localId, jiraIssueId: link.jiraIssueId, logicalState: 'done' as SpecLogicalState },
-        })
-      }
-      if (ops.length === 0) return true
-      enqueueMany(this.db, ops)
-      this.broadcastOutboxState()
-      void this.drainOnce().catch(() => undefined)
-      return true
-    } catch (err) {
-      console.error('[jira-sync] onRailMerged failed:', err)
-      return false
-    }
-  }
 
-  /**
-   * Called when a fresh no-change result is explicitly accepted as complete.
-   * This is not a merge: enqueue a truthful no-PR comment plus Done transition,
-   * with action-specific keys so crash replay cannot duplicate either effect.
-   */
-  onRailCompleted(ticketIds: number[], refId: string): boolean {
-    try {
-      if (!this.isActive()) return true
-      const text = buildRailCompletedComment()
-      const ops: EnqueueOutboxInput[] = []
-      for (const localId of ticketIds) {
-        const link = getLinkByLocalId(this.db, localId)
-        if (!link || link.tombstoned) continue
-        ops.push({
-          jiraIssueId: link.jiraIssueId,
-          opType: 'comment',
-          idempotencyKey: `${refId}:${localId}:comment:completed`,
-          payload: {
-            jiraIssueId: link.jiraIssueId,
-            text,
-            marker: railCompletedCommentMarker(refId, localId),
-          },
-        })
-        ops.push({
-          jiraIssueId: link.jiraIssueId,
-          opType: 'transition',
-          idempotencyKey: `${refId}:${localId}:transition:completed`,
-          payload: { localId, jiraIssueId: link.jiraIssueId, logicalState: 'done' as SpecLogicalState },
-        })
-      }
-      if (ops.length === 0) return true
-      enqueueMany(this.db, ops)
-      this.broadcastOutboxState()
-      void this.drainOnce().catch(() => undefined)
-      return true
-    } catch (err) {
-      console.error('[jira-sync] onRailCompleted failed:', err)
-      return false
-    }
-  }
 
-  /**
-   * Called when a fresh no-change result is returned for refinement. Refine is
-   * deliberately distinct from discard: it always goes to logical todo and
-   * never consults the configured discard/cancelled status.
-   */
-  onRailRefined(ticketIds: number[], refId: string): boolean {
-    try {
-      if (!this.isActive()) return true
-      const text = buildRailRefinedComment()
-      const ops: EnqueueOutboxInput[] = []
-      for (const localId of ticketIds) {
-        const link = getLinkByLocalId(this.db, localId)
-        if (!link || link.tombstoned) continue
-        ops.push({
-          jiraIssueId: link.jiraIssueId,
-          opType: 'comment',
-          idempotencyKey: `${refId}:${localId}:comment:refine`,
-          payload: {
-            jiraIssueId: link.jiraIssueId,
-            text,
-            marker: railRefinedCommentMarker(refId, localId),
-          },
-        })
-        ops.push({
-          jiraIssueId: link.jiraIssueId,
-          opType: 'transition',
-          idempotencyKey: `${refId}:${localId}:transition:refine`,
-          payload: { localId, jiraIssueId: link.jiraIssueId, logicalState: 'todo' as SpecLogicalState },
-        })
-      }
-      if (ops.length === 0) return true
-      enqueueMany(this.db, ops)
-      this.broadcastOutboxState()
-      void this.drainOnce().catch(() => undefined)
-      return true
-    } catch (err) {
-      console.error('[jira-sync] onRailRefined failed:', err)
-      return false
-    }
-  }
 
-  /**
-   * Migration-only recovery for an ambiguous historical fresh discard. The
-   * only safe fact is that its local tickets must leave on_review for todo.
-   * Enqueue that transition without a causal comment and without consulting
-   * discardStatus, because v49 did not retain whether the user chose Refine or
-   * discarded a real delivery.
-   */
-  onRailBacklog(ticketIds: number[], refId: string): boolean {
-    try {
-      if (!this.isActive()) return true
-      const ops: EnqueueOutboxInput[] = []
-      for (const localId of ticketIds) {
-        const link = getLinkByLocalId(this.db, localId)
-        if (!link || link.tombstoned) continue
-        ops.push({
-          jiraIssueId: link.jiraIssueId,
-          opType: 'transition',
-          idempotencyKey: `${refId}:${localId}:transition:backlog`,
-          payload: { localId, jiraIssueId: link.jiraIssueId, logicalState: 'todo' as SpecLogicalState },
-        })
-      }
-      if (ops.length === 0) return true
-      enqueueMany(this.db, ops)
-      this.broadcastOutboxState()
-      void this.drainOnce().catch(() => undefined)
-      return true
-    } catch (err) {
-      console.error('[jira-sync] onRailBacklog failed:', err)
-      return false
-    }
-  }
 
-  /**
-   * Called when a PR delivery is DISCARDED (the PR-decision flow). Moves each
-   * linked issue to the connection's configured discard status when set
-   * (mirroring discardSpec's transition payload), else reverts it to the backlog
-   * via a plain `todo` transition — a missing configuration is never an error.
-   * Outbox-only like onRailMerged: local cache writes belong to the caller.
-   * Never throws. Returns false only when the durable Jira-outbox handoff
-   * failed; existing fire-and-forget callers may ignore the acknowledgement.
-   */
-  onRailDiscard(ticketIds: number[], refId: string): boolean {
-    try {
-      if (!this.isActive()) return true
-      const conn = getConnection(this.db, this.projectId)
-      const target = conn?.discardStatus ?? null
-      const ops: EnqueueOutboxInput[] = []
-      for (const localId of ticketIds) {
-        const link = getLinkByLocalId(this.db, localId)
-        if (!link || link.tombstoned) continue
-        ops.push({
-          jiraIssueId: link.jiraIssueId,
-          opType: 'transition',
-          // Suffix `discard` (not the logical state) so the key is stable per
-          // (delivery, ticket) whether or not a discard status is configured.
-          idempotencyKey: `${refId}:${localId}:transition:discard`,
-          payload: target
-            ? { localId, jiraIssueId: link.jiraIssueId, logicalState: 'cancelled' as SpecLogicalState, targetStatus: target }
-            : { localId, jiraIssueId: link.jiraIssueId, logicalState: 'todo' as SpecLogicalState },
-        })
-      }
-      if (ops.length === 0) return true
-      enqueueMany(this.db, ops)
-      this.broadcastOutboxState()
-      void this.drainOnce().catch(() => undefined)
-      return true
-    } catch (err) {
-      console.error('[jira-sync] onRailDiscard failed:', err)
-      return false
-    }
-  }
 
   // ─── Outbox drain ──────────────────────────────────────────────────────────
 
@@ -1790,96 +1434,23 @@ export function backoffMs(attempts: number): number {
   return base + jitter
 }
 
-/** Format an epoch-ms as Jira JQL date `"yyyy-MM-dd HH:mm"` (UTC). */
-export function formatJqlDate(ms: number): string {
-  const d = new Date(Math.max(0, ms))
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`
-}
-
-export function buildCompletionComment(
-  args: { status: JobOutcomeStatus; jobId: string; costUsd: number | null; durationMs: number | null },
-  jiraKey: string | null,
-  needsReview: boolean
-): string {
+/** Comment posted when a Spec is delivered and waits for its review. */
+function buildSpecDeliveredComment(jiraKey: string | null, prUrl: string | null): string {
   const issue = jiraKey?.trim() ? jiraKey.trim() : 'the linked Jira issue'
-  if (needsReview) {
-    return [
-      `Specrails rail finished for ${issue}.`,
-      'Result: needs human review.',
-      'The implementation reached its Ship phase, but the rail terminated abnormally before Specrails could fully close the run.',
-      `Run: ${args.jobId}`,
-      'Jira status: left unchanged for review.',
-    ].join('\n')
-  }
-  const parts: string[] = []
-  if (args.status === 'completed') {
-    parts.push(`Specrails rail finished for ${issue}.`)
-    parts.push('Result: completed successfully.')
-    parts.push('Jira status: moving to Done.')
-  } else if (args.status === 'canceled') {
-    parts.push(`Specrails rail finished for ${issue}.`)
-    parts.push('Result: cancelled before completion.')
-    parts.push('Jira status: returning to the backlog.')
-  } else {
-    parts.push(`Specrails rail finished for ${issue}.`)
-    parts.push('Result: failed before completion.')
-    parts.push('Jira status: returning to the backlog.')
-  }
-  parts.push(`Run: ${args.jobId}`)
-  if (args.durationMs != null) parts.push(`Duration: ${formatDuration(args.durationMs)}`)
-  if (args.costUsd != null) parts.push(`Cost: $${args.costUsd.toFixed(2)}`)
-  return parts.join('\n')
-}
-
-/** Comment posted when an isolated rail has produced reviewable work. */
-export function buildRailReviewComment(jiraKey: string | null): string {
-  const issue = jiraKey?.trim() ? jiraKey.trim() : 'the linked Jira issue'
-  return [
-    `Specrails rail finished for ${issue}.`,
-    'Result: implementation ready for PR review.',
-    'Jira status: moving to review while the PR decision remains open in Specrails.',
-    'Next step: review the Specrails PR card, then publish/merge or discard the delivery.',
-  ].join('\n')
-}
-
-/** Comment posted on a linked issue when its delivery PR is merged. */
-export function buildPrMergedComment(prUrl: string | null): string {
   const parts = [
-    'Specrails delivery accepted.',
-    'Result: PR merged into the integration branch.',
-    'Jira status: moving to Done.',
+    `Specrails delivered the Spec of ${issue}.`,
+    'Result: every acceptance criterion is shown, the checks pass and the review approved it.',
+    'Jira status: moving to review.',
   ]
   if (prUrl) parts.push(`PR: ${prUrl}`)
   return parts.join('\n')
 }
 
-/** Comment posted when the user accepts a fresh no-change result as complete. */
-export function buildRailCompletedComment(): string {
-  return [
-    'Specrails delivery accepted.',
-    'Result: no code changes were required.',
-    'No pull request was created.',
-    'Jira status: moving to Done.',
-  ].join('\n')
-}
-
-/** Comment posted when the user returns a fresh no-change result to refinement. */
-export function buildRailRefinedComment(): string {
-  return [
-    'Specrails delivery returned for refinement.',
-    'Result: no code changes were accepted as complete.',
-    'No pull request was created.',
-    'Jira status: returning to the backlog.',
-  ].join('\n')
-}
-
-function formatDuration(ms: number): string {
-  const s = Math.round(ms / 1000)
-  if (s < 60) return `${s}s`
-  const m = Math.floor(s / 60)
-  const rem = s % 60
-  return rem ? `${m}m ${rem}s` : `${m}m`
+/** Comment posted when a delivered Spec is closed: its pull request was merged, or the person closed it. */
+function buildSpecClosedComment(prUrl: string | null): string {
+  const parts = ['Specrails closed the Spec.', prUrl ? 'Result: its pull request was merged.' : 'Result: the delivery was accepted.', 'Jira status: moving to Done.']
+  if (prUrl) parts.push(`PR: ${prUrl}`)
+  return parts.join('\n')
 }
 
 // Read a single ticket back from the store for a ticket_updated broadcast.

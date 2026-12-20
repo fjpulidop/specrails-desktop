@@ -50,7 +50,7 @@ const PROJECT_TREE_RE =
 
 /** A path inside a project's workspace or ticket worktree, read from that root
  *  (`propuestas/calido.html`); the root itself reads `.`. */
-export function relativizeProjectPaths(s: string): string {
+function relativizeProjectPaths(s: string): string {
   return s.replace(PROJECT_TREE_RE, (match, lead: string) => (/[\\/]$/.test(match) ? lead : `${lead}.`))
 }
 
@@ -102,7 +102,7 @@ function scrubString(s: string): string {
   return scrubAbsolutePaths(relativizeProjectPaths(stripHome(s)))
 }
 
-export interface RedactOptions {
+interface RedactOptions {
   /**
    * Keep `path` / `filePath` values that are repository-relative (a changed
    * file in a delivery diff); absolute and `~` paths are still dropped.

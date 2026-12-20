@@ -1,12 +1,12 @@
 {
   "surfaces": {
-    "job": "Jobs",
+    "job": "Jobs (früher)",
     "quickSpec": "Quick",
     "exploreSpec": "Explore",
     "aiEdit": "Verfeinern",
     "smash": "Aufteilen",
     "fileSummary": "Dateizusammenfassungen",
-    "loop": "Loops",
+    "loop": "Loops (früher)",
     "chatSidebar": "Chat",
     "specLauncher": "Spec-Starter",
     "proposal": "Vorschlag",
@@ -16,7 +16,7 @@
     "flow": "Intent-Spec",
     "failureAnalysis": "Fehleranalyse",
     "mission": "Missionen",
-    "intent": "Intent-Runden"
+    "intent": "Specs bauen"
   },
   "periods": {
     "d7": "7d",
@@ -28,14 +28,13 @@
     "endDate": "Enddatum",
     "to": "bis"
   },
-  "runs_one": "{{count}} Lauf",
-  "runs_other": "{{count}} Läufe",
+  "runs_one": "{{count}} Aufruf",
+  "runs_other": "{{count}} Aufrufe",
   "page": {
     "title": "Analytics",
-    "subtitle": "Wohin das Budget fließt: Kosten, Tokens und Aktivität nach Modell, Spec und Engine.",
+    "subtitle": "Wohin die Ausgaben fließen: Kosten, Tokens und Aktivität nach Modell, Spec und Engine.",
     "all": "Alle",
     "engine": "Engine",
-    "ticketChip": "Spec #{{id}} ·  ✕",
     "failedToLoad": "Analysen konnten nicht geladen werden. Versuche es erneut.",
     "modelChip": "Modell: {{model}}",
     "clearModelFilter": "Modellfilter zurücksetzen",
@@ -51,37 +50,22 @@
   "hero": {
     "spending": "Ausgaben",
     "vsPrev": "{{pct}} % ggü. Vorperiode",
-    "invocations_one": "{{count}} Aufruf",
-    "invocations_other": "{{count}} Aufrufe",
-    "tokens": "· {{tokens}} Tokens",
-    "tokensTooltip": "Tokens gesamt = neue Eingabe + Ausgabe + Cache-Read + Cache-Create über alle Aufrufe in diesem Zeitraum.",
-    "usageUnavailable": "· Token-Nutzung nicht verfügbar",
     "usageUnavailableTooltip": "Der Anbieter hat diese Aufrufe abgeschlossen, aber keine Token-Telemetrie bereitgestellt.",
-    "usagePartiallyUnavailable_one": "· {{tokens}} bekannte Tokens; ohne Daten: {{count}}",
-    "usagePartiallyUnavailable_other": "· {{tokens}} bekannte Tokens; ohne Daten: {{count}}",
-    "usagePartiallyUnavailableTooltip": "Nur bekannte Token-Zwischensumme; einige Aufrufe haben keine Token-Telemetrie bereitgestellt.",
     "costUnavailable": "Kosten nicht verfügbar",
     "costUnavailableTooltip": "Der Anbieter hat diese Aufrufe abgeschlossen, aber nicht genügend Telemetrie zur Kostenermittlung bereitgestellt.",
-    "costPartiallyUnavailable_one": "· bekannte Zwischensumme; ohne Kosten: {{count}}",
-    "costPartiallyUnavailable_other": "· bekannte Zwischensumme; ohne Kosten: {{count}}",
-    "costPartiallyUnavailableTooltip": "Nur bekannte Kosten-Zwischensumme; einige Aufrufe haben nicht genügend Telemetrie zur Kostenermittlung bereitgestellt.",
-    "includesEstimated": "· enthält ~{{amount}} geschätzt",
-    "includesEstimatedTooltip": "Enthält {{amount}} geschätzte Kosten von Providern ohne natives Kostenfeld (z. B. codex über die lokale Preistabelle).",
     "trackingStarted": "Tracking gestartet am {{date}}",
     "trackingStartedFallback": "Tracking beginnt mit dem ersten Aufruf",
     "emptyState": "Noch keine Aufrufe für diesen Filterzeitraum.",
     "segmentTitle": "{{label}}: {{value}}",
-    "legendBilled": "Abgerechnet",
-    "legendEstimated": "Geschätzt",
     "apiEquivalent": "Schätzung als API-Äquivalent",
     "statInvocations": "Aufrufe",
     "statTokens": "Tokens",
     "statBilledEstimated": "Abgerechnet · Gesch.",
     "statEstimated": "Geschätzt",
-    "withoutCost_one": "{{count}} von {{total}} Läufen ohne Kostendaten.",
-    "withoutCost_other": "{{count}} von {{total}} Läufen ohne Kostendaten.",
-    "withoutUsage_one": "{{count}} von {{total}} Läufen ohne Token-Nutzung.",
-    "withoutUsage_other": "{{count}} von {{total}} Läufen ohne Token-Nutzung."
+    "withoutCost_one": "{{count}} von {{total}} Aufrufen ohne Kostendaten.",
+    "withoutCost_other": "{{count}} von {{total}} Aufrufen ohne Kostendaten.",
+    "withoutUsage_one": "{{count}} von {{total}} Aufrufen ohne Token-Nutzung.",
+    "withoutUsage_other": "{{count}} von {{total}} Aufrufen ohne Token-Nutzung."
   },
   "providerCard": {
     "title": "Nach Provider",
@@ -95,26 +79,9 @@
   },
   "timeline": {
     "title": "Täglicher Verlauf",
-    "subtitle": "gestapelt nach Surface",
     "empty": "Keine Ausgaben in diesem Zeitraum.",
     "costUnavailable": "Aufrufe wurden erfasst, aber die Kostentelemetrie ist nicht verfügbar.",
     "costPartiallyUnavailable": "bekannte Kosten · nicht verfügbar: {{count}}"
-  },
-  "quickVsExplore": {
-    "title": "Quick vs. Explore",
-    "quick": "Quick",
-    "explore": "Explore",
-    "sparseCta": "Probiere Explore für reichhaltigere Specs",
-    "runsSoFar_one": "bisher {{count}} Lauf",
-    "runsSoFar_other": "bisher {{count}} Läufe",
-    "perSpec": "pro Spec",
-    "createdRuns": "<strong>{{created}}</strong> erstellt · {{runs}} Läufe",
-    "avgDuration": "Ø {{duration}}",
-    "ratio": "{{ratio}}× mehr pro Spec",
-    "estimatedTooltip": "Geschätzte Kosten (Rückgriff auf Preistabelle für codex/gemini, nicht vom Anbieter abgerechnet)",
-    "estimatedFootnote": "~ Enthält geschätzte Kosten (codex/gemini)",
-    "costUnavailable": "Kosten pro Spec nicht verfügbar",
-    "costUnavailableTooltip": "Ein Durchschnitt pro Spec kann nicht berechnet werden, da für mindestens einen Aufruf die Kostentelemetrie fehlt."
   },
   "models": {
     "title": "Modelle",
@@ -122,9 +89,9 @@
     "estimatedTooltip": "Geschätzt aus der lokalen Preistabelle — dieser Anbieter meldet die Kosten nicht nativ.",
     "others": "Andere",
     "costUnavailableWithRuns": "— · {{count}}",
-    "costUnavailableTooltip": "Für alle Aufrufe dieses Modells fehlt die Kostentelemetrie.",
+    "costUnavailableTooltip": "Für keinen Aufruf dieses Modells sind Kostendaten verfügbar.",
     "costPartiallyUnavailable": "· nicht verfügbar: {{count}}",
-    "costPartiallyUnavailableTooltip": "Nur bekannte Zwischensumme; für einige Aufrufe dieses Modells fehlen Kostendaten."
+    "costPartiallyUnavailableTooltip": "Nur bekannte Zwischensumme; einige Aufrufe dieses Modells haben keine Kostendaten."
   },
   "scatter": {
     "title": "Kosten vs. Turns",
@@ -133,17 +100,16 @@
     "costLabel": "Kosten",
     "truncated": "Zeige {{shown}} von {{total}} — der teuerste Punkt bleibt erhalten, frühere Punkte werden ausgeblendet",
     "costUnavailable": "Aufrufe wurden erfasst, aber es sind keine Kostendaten zum Darstellen verfügbar.",
-    "costPartiallyUnavailable_one": "Das Diagramm enthält nur Aufrufe mit Kosten; Kosten nicht verfügbar: {{count}}.",
-    "costPartiallyUnavailable_other": "Das Diagramm enthält nur Aufrufe mit Kosten; Kosten nicht verfügbar: {{count}}."
+    "costPartiallyUnavailable_one": "Das Diagramm enthält nur Aufrufe mit Preis; für {{count}} Aufruf sind keine Kosten verfügbar.",
+    "costPartiallyUnavailable_other": "Das Diagramm enthält nur Aufrufe mit Preis; für {{count}} Aufrufe sind keine Kosten verfügbar."
   },
   "topTickets": {
     "title": "Top-Specs",
     "empty": "Keine Spec-Aktivität in diesem Zeitraum.",
-    "breakdownItem": "{{n}} {{label}}",
     "unattributed": "Nicht zugeordnet",
     "deletedTicket": "gelöschte Spec #{{id}}",
     "costUnavailable": "Kosten nicht verfügbar",
-    "costUnavailableTooltip": "Keiner der Aufrufe dieser Spec hat Kostentelemetrie bereitgestellt.",
+    "costUnavailableTooltip": "Keiner der Aufrufe dieser Spec lieferte Kostendaten.",
     "costPartiallyUnavailable": "nicht verfügbar: {{count}}",
     "costPartiallyUnavailableTooltip": "Nur bekannte Zwischensumme; für einige Aufrufe dieser Spec sind keine Kosten verfügbar."
   },
@@ -157,7 +123,6 @@
     "failed": "Fehlgeschlagen",
     "aborted": "Abgebrochen",
     "empty": "Keine Aufrufe entsprechen den aktuellen Filtern.",
-    "colSurface": "Oberfläche",
     "colTicket": "Spec",
     "colCost": "Kosten",
     "colTurns": "Turns",
@@ -201,32 +166,21 @@
     "totalCost": "Gesamtkosten",
     "costToday": "{{value}} heute",
     "costTodayUnavailable": "Kosten heute nicht verfügbar",
-    "totalJobs": "Jobs gesamt",
-    "jobsToday": "{{n}} heute",
-    "successRate": "Erfolgsquote",
-    "acrossAllProjects": "über alle Projekte",
-    "avgCostPerJob": "Ø Kosten / Job",
-    "periodAverage": "Durchschnitt im Zeitraum",
-    "averageUnavailable": "Durchschnitt bei unvollständiger Kostentelemetrie nicht verfügbar",
     "costOverTime": "Projektübergreifende Kosten im Zeitverlauf",
     "noCostData": "Keine Kostendaten für diesen Zeitraum",
     "projectComparison": "Projektvergleich",
     "noProjects": "Keine Projekte registriert.",
-    "jobsCount_one": "{{count}} Job",
-    "jobsCount_other": "{{count}} Jobs",
-    "successPct": "{{pct}} % Erfolg",
     "costByProject": "Kosten nach Projekt",
     "includesEstimated": "~{{amount}} geschätzt",
     "includesEstimatedTooltip": "Enthält {{amount}} geschätzte Kosten aus der Preistabelle (codex/gemini), nicht vom Anbieter abgerechnet.",
     "includesEstimatedShort": "inkl. geschätzt",
     "timelineEstimatedTooltip": "Einige Tage enthalten geschätzte Kosten aus der Preistabelle (codex/gemini), markiert mit ~.",
-    "statusBarEstimatedTooltip": "Enthält geschätzte Kosten aus der Preistabelle (codex/gemini), nicht vom Anbieter abgerechnet.",
     "costUnavailable": "Aufrufe wurden erfasst, aber die Kostentelemetrie ist nicht verfügbar.",
     "costUnavailableShort": "nicht verfügbar",
     "costPartiallyUnavailable_one": "Bekannte Kosten-Zwischensumme; Aufrufe ohne Kosten: {{count}}.",
     "costPartiallyUnavailable_other": "Bekannte Kosten-Zwischensumme; Aufrufe ohne Kosten: {{count}}.",
-    "homeAndBlueprint": "Start & Blueprint",
-    "homeAndBlueprintHint": "Agenten-Turns ohne geladenes Projekt: Start-Missionen und Blueprint-/Builder-Chats.",
+    "homeAndBlueprint": "Ohne Projekt",
+    "homeAndBlueprintHint": "Agenten-Züge ohne geladenes Projekt: Missionen ohne Projekt sowie frühere Blueprint- und Builder-Chats.",
     "agentTurns_one": "{{count}} Agenten-Turn",
     "agentTurns_other": "{{count}} Agenten-Turns"
   },
@@ -240,11 +194,11 @@
   "categories": {
     "implementation": {
       "label": "Umsetzung",
-      "why": "Specs mit Rails, Loops und Jobs umsetzen"
+      "why": "Specs bauen, dazu frühere Jobs und Loops"
     },
     "missions": {
       "label": "Missionen",
-      "why": "Gespräche mit dem Agenten und Intent-Modus"
+      "why": "Mit dem Agenten sprechen: Intents festlegen und Specs speichern"
     },
     "specs": {
       "label": "Specs",
@@ -262,7 +216,6 @@
   "breakdown": {
     "title": "Wofür das Geld ausgegeben wurde",
     "empty": "Keine KI-Aktivität in diesem Zeitraum.",
-    "share": "{{pct}} % der Ausgaben",
     "invocations_one": "{{count}} Aufruf",
     "invocations_other": "{{count}} Aufrufe",
     "tokens": "{{tokens}} Tokens",
@@ -274,79 +227,11 @@
     "untitled": "Unbenannte Mission",
     "turns_one": "{{count}} Runde",
     "turns_other": "{{count}} Runden",
-    "noActivity": "Keine Aktivität: {{categories}}",
-    "filterCategory": "Nur {{category}} anzeigen"
-  },
-  "legacyUsage": {
-    "title": "Nutzung älterer Workflows",
-    "refresh": "Zähler aktualisieren",
-    "scope": "Alle erfassten Ereignisse dieses Projekts, unabhängig von Kostenfiltern.",
-    "unavailable": "Diese Zähler konnten nicht aktualisiert werden.",
-    "loading": "Erfasste Nutzung wird geladen…",
-    "total": "Erfasste Ereignisse: {{count}}",
-    "last": "Letztes Ereignis:",
-    "kinds": {
-      "legacy_loop_traversal": "Klassische Loops",
-      "queue_manager_slash": "Befehle in der Warteschlange",
-      "merge_back": "Lokale Integrationen"
-    }
-  },
-  "decisionTimes": {
-    "title": "Zeit bis zur Entscheidung",
-    "subtitle": "Von der Review-Bereitschaft bis zur ersten menschlichen Entscheidung und bis zum Merge",
-    "toDecision": "Zeit bis zur Entscheidung",
-    "toMerge": "Zeit bis zum Merge",
-    "median": "Median",
-    "p90": "p90",
-    "counts": "{{measured}} gemessen · {{pending}} ausstehend · {{unknown}} unbekannt",
-    "unknownValue": "Unbekannt",
-    "loading": "Entscheidungszeiten werden geladen…",
-    "unavailable": "Entscheidungszeiten konnten nicht geladen werden.",
-    "empty": "Keine Lieferung hat in diesem Zeitraum das Review erreicht.",
-    "byLoop": "Entscheidungszeiten nach Loop",
-    "loop": "Loop",
-    "deliveries": "Lieferungen",
-    "decisionMedianP90": "Entscheidung (Median · p90)",
-    "mergeMedianP90": "Merge (Median · p90)",
-    "unnamedLoop": "Unbenannter Loop",
-    "note": "Unbekannt zählt Lieferungen ohne erfasste Zeitpunkte (zum Beispiel vor Einführung dieser Metrik erstellte). Sie werden nie als null gezählt.",
-    "units": {
-      "minutes": "{{value}} Min.",
-      "hours": "{{value}} Std.",
-      "days": "{{value}} T."
-    }
-  },
-  "loopEconomics": {
-    "title": "Loop-Ökonomie",
-    "subtitle": "Lieferungen, Kosten, Nacharbeit und entgangene Fehler pro Loop",
-    "loading": "Loop-Ökonomie wird geladen…",
-    "unavailable": "Loop-Ökonomie konnte nicht geladen werden.",
-    "empty": "In diesem Zeitraum hat kein Loop etwas geliefert.",
-    "noData": "Keine Daten",
-    "unknownValue": "—",
-    "unnamedLoop": "Unbenannter Loop",
-    "estimatedShare": "{{share}} geschätzt",
-    "unpriced": "{{count}} ohne Kosten",
-    "note": "Geliefert = hat das Review erreicht oder mehr. Die Durchschnittskosten nutzen Lieferungen mit erfassten Kosten (vom Anbieter gemeldet, sofern nicht als geschätzt markiert); Lieferungen ohne Kosten werden ausgeschlossen, nie als 0 $ gezählt. Runden stammen aus Reviewer-/Fixer-Schritten. — bedeutet unbekannt.",
-    "escapedUntracked": "Entgangene Fehler werden noch nicht erfasst: Verknüpfe eine Bug-Spec mit der Lieferung, die ihn eingeführt hat („Regression von“ in der Spec), um sie zu zählen.",
-    "columns": {
-      "loop": "Loop",
-      "delivered": "Geliefert",
-      "merged": "Gemergt",
-      "discarded": "Verworfen",
-      "avgCost": "Kosten / Lieferung",
-      "toDecision": "Entscheidung (Median · p90)",
-      "toMerge": "Merge (Median · p90)",
-      "reviewRounds": "Reviews / Lieferung",
-      "fixerRounds": "Fixer-Runden / Lieferung",
-      "escapedDefects": "Entgangene Fehler",
-      "requirementsDemonstrated": "Nachgewiesene Anforderungen",
-      "triageAccuracy": "Triage-Treffer"
-    }
+    "noActivity": "Keine Aktivität: {{categories}}"
   },
   "budget": {
-    "title": "Budget",
-    "loadFailed": "Das Budget konnte nicht geladen werden.",
+    "title": "Ausgabenlimits",
+    "loadFailed": "Die Ausgabenlimits konnten nicht geladen werden.",
     "estimate": "Schätzung",
     "scope": {
       "project": "Dieses Projekt",
@@ -355,21 +240,18 @@
     "period": {
       "day": "Heute",
       "week": "Diese Woche",
-      "month": "Dieser Monat",
-      "run": "Pro Lauf"
+      "month": "Dieser Monat"
     },
     "capLabel": {
       "project": {
         "day": "Tageslimit des Projekts (USD)",
         "week": "Wochenlimit des Projekts (USD)",
-        "month": "Monatslimit des Projekts (USD)",
-        "run": "Limit pro Lauf des Projekts (USD)"
+        "month": "Monatslimit des Projekts (USD)"
       },
       "desktop": {
         "day": "Globales Tageslimit (USD)",
         "week": "Globales Wochenlimit (USD)",
-        "month": "Globales Monatslimit (USD)",
-        "run": "Globales Limit pro Lauf (USD)"
+        "month": "Globales Monatslimit (USD)"
       }
     },
     "noCap": "Kein Limit",
@@ -381,9 +263,8 @@
     "planNote": "Abrechnung über ein Abo: keine Dollarkosten pro Nutzung, deshalb werden Turns und Limits angezeigt",
     "estimatedPart": "davon etwa {{amount}} anhand der Preisliste der App berechnet, nicht gemeldet",
     "resets": "wird {{time}} zurückgesetzt",
-    "runHint": "Ein Lauf pausiert und fragt nach, wenn seine eigenen Kosten diesen Betrag erreichen. Es gilt das niedrigere von Projekt- und App-weitem Limit.",
-    "saved": "Budget gespeichert",
-    "saveFailed": "Das Budget konnte nicht gespeichert werden",
+    "saved": "Ausgabenlimits gespeichert",
+    "saveFailed": "Die Ausgabenlimits konnten nicht gespeichert werden",
     "invalidNumber": "Gib einen Betrag über null ein oder lass das Feld leer für kein Limit.",
     "projection": {
       "title": "Prognose zum Monatsende",
@@ -398,7 +279,7 @@
       "from": "Bisher gelaufen auf",
       "to": "Stattdessen",
       "choose": "Modell wählen",
-      "runs": "{{n}} Läufe",
+      "runs": "{{n}} Aufrufe",
       "noPricing": "Kein Preis für {{model}}",
       "empty": "In diesem Zeitraum wurde keine Modellnutzung erfasst.",
       "planNote": "Diese Arbeit läuft über ein Abo, es gibt also keine Dollarkosten pro Nutzung zum Vergleichen. Stattdessen werden Tokens angezeigt.",
@@ -407,11 +288,10 @@
       "saves": "≈ {{amount}} weniger",
       "costs": "≈ {{amount}} mehr",
       "same": "Ungefähr gleich",
-      "skipped": "{{n}} Läufe ohne Token-Nutzung oder Preis bleiben unberücksichtigt.",
-      "recorded": "Erfasste Kosten dieser Läufe: {{amount}}.",
-      "roleNote": "Die Nutzung wird pro Modell erfasst, nicht pro Rolle: Wähle das Modell, auf dem deine Rolle läuft."
+      "skipped": "{{n}} Aufrufe ohne Token-Nutzung oder Preis bleiben außen vor.",
+      "recorded": "Erfasste Kosten dieser Aufrufe: {{amount}}.",
+      "roleNote": "Die Nutzung wird pro Modell erfasst: Wähle das Modell, auf dem die Arbeit lief."
     },
-    "providerWindow": "{{provider}}: {{windows}}",
     "windowLabel": {
       "session": "Sitzung",
       "weekly": "wöchentlich"

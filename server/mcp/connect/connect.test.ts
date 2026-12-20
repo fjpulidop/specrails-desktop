@@ -9,7 +9,6 @@ import { Tiktoken } from 'js-tiktoken/lite'
 import o200k from 'js-tiktoken/ranks/o200k_base'
 import { createHarness } from '../v2/__fixtures__/harness'
 import { registerV2Surface } from '../v2'
-import { buildToolSpecs } from '../tools/catalog'
 
 const ENTRY: BridgeEntry = {
   command: '/Applications/Specrails.app/Contents/Resources/runtimes/node/bin/node',
@@ -286,7 +285,7 @@ rl.on('line', (line) => { const msg = JSON.parse(line); ${body} })
 describe('catalogTokens', () => {
   it('stays within 15% of the real o200k count of the v2 catalog', async () => {
     const harness = createHarness()
-    registerV2Surface(harness.server, harness.ctx, buildToolSpecs(), { inApp: false })
+    registerV2Surface(harness.server, harness.ctx, { inApp: false })
     const client = await harness.connect()
     const tools = (await client.listTools()).tools
     const enc = new Tiktoken(o200k)

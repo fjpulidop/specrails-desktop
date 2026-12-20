@@ -25,7 +25,7 @@
 import { DENY_LIST_HINT, evaluateGuidance, evaluateToolCall, type GitFacts, type PolicyDecision, type PolicyFacts, type PolicyGuidance } from '../domain/rules'
 import { formatDenialReason } from '../domain/denial'
 import type { DenialReport } from '../domain/report'
-import { parseRunProfile, runDirsFile, runProfileFile } from '../domain/run-dirs'
+import { parseRunProfile, runProfileFile } from '../domain/run-profile'
 import { isSlotScopeKey, parseSlotLedger, slotLedgerPath } from '../../../shared/execution-slots'
 
 export interface HookFs {
@@ -107,25 +107,13 @@ function makeGit(fs: HookFs): (dir: string) => GitFacts {
   }
 }
 
-function readRunDirs(fs: HookFs, specrailsHome: string, projectDir: string): string[] {
-  const raw = fs.readFile(runDirsFile(specrailsHome, projectDir))
-  if (!raw) return []
-  try {
-    const value = JSON.parse(raw) as unknown
-    return Array.isArray(value) ? value.filter((dir): dir is string => typeof dir === 'string' && dir.startsWith('/') && dir !== '/') : []
-  } catch {
-    return []
-  }
-}
-
-export function policyFacts(input: { cwd?: unknown }, environment: HookEnvironment): PolicyFacts {
+function policyFacts(input: { cwd?: unknown }, environment: HookEnvironment): PolicyFacts {
   const specrailsHome = argValue(environment.argv, '--specrails-home') ?? environment.env.SPECRAILS_REGISTRY_HOME ?? environment.home
   const cwd = typeof input.cwd === 'string' && input.cwd.startsWith('/') ? input.cwd : null
   const projectDir = environment.env.CLAUDE_PROJECT_DIR && environment.env.CLAUDE_PROJECT_DIR.startsWith('/')
     ? environment.env.CLAUDE_PROJECT_DIR
     : cwd ?? '/'
   const realpath = makeRealpath(environment.fs)
-  const runDirs = readRunDirs(environment.fs, specrailsHome, projectDir)
   const interactive = parseRunProfile(environment.fs.readFile(runProfileFile(specrailsHome, projectDir))).interactive
   // Execution slots: the agent's environment names its project scope; the host's ledger lists the classes.
   const slotScope = environment.env.SPECRAILS_SLOT_SCOPE?.trim()
@@ -136,7 +124,6 @@ export function policyFacts(input: { cwd?: unknown }, environment: HookEnvironme
     home: environment.home,
     specrailsHome,
     projectDir,
-    ...(runDirs.length ? { runDirs } : {}),
     ...(interactive ? { interactive } : {}),
     ...(slotClasses.length ? { slotClasses } : {}),
     cwd: cwd ?? projectDir,
@@ -146,7 +133,7 @@ export function policyFacts(input: { cwd?: unknown }, environment: HookEnvironme
   }
 }
 
-export function denyOutput(decision: PolicyDecision, toolName: string): string {
+function denyOutput(decision: PolicyDecision, toolName: string): string {
   return JSON.stringify({
     systemMessage: `Specrails policy blocked ${toolName}: ${decision.reason}`,
     hookSpecificOutput: {
@@ -162,7 +149,7 @@ export function denyOutput(decision: PolicyDecision, toolName: string): string {
  * No `systemMessage` (nothing for the person) and no policy marker, so no
  * mission row and no audit entry come from it.
  */
-export function guidanceOutput(guidance: PolicyGuidance): string {
+function guidanceOutput(guidance: PolicyGuidance): string {
   return JSON.stringify({
     hookSpecificOutput: {
       hookEventName: 'PreToolUse',
@@ -174,7 +161,7 @@ export function guidanceOutput(guidance: PolicyGuidance): string {
 
 export const NO_DECISION = '{}'
 
-export interface HookResult {
+interface HookResult {
   /** What the hook prints. */
   output: string
   /** A denial to spool for the audit (see `spoolDenial`), or null. */

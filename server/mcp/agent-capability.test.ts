@@ -19,44 +19,45 @@ describe('agent MCP capabilities', () => {
     vi.useRealTimers()
   })
 
-  it('binds conversation, project and tier server-side', () => {
+  it('binds conversation, project and mode server-side', () => {
     const token = mintAgentCapability({
       conversationId: 'conv-42',
       projectId: 'project-a',
-      tierLevel: 2,
+      mode: 'alone',
     })
 
     expect(token).toHaveLength(43)
     expect(verifyAgentCapability(token)).toMatchObject({
       conversationId: 'conv-42',
       projectId: 'project-a',
-      tierLevel: 2,
+      mode: 'alone',
     })
     expect(verifyAgentCapability('x'.repeat(43))).toBeNull()
   })
 
   it('expires and revokes capabilities', () => {
-    const expiring = mintAgentCapability({ conversationId: 'conv-exp', tierLevel: 1, ttlMs: 1_000 })
+    const expiring = mintAgentCapability({ conversationId: 'conv-exp', mode: 'live', ttlMs: 1_000 })
     vi.advanceTimersByTime(1_001)
     expect(verifyAgentCapability(expiring)).toBeNull()
 
-    const revoked = mintAgentCapability({ conversationId: 'conv-revoked', tierLevel: 3 })
+    const revoked = mintAgentCapability({ conversationId: 'conv-revoked', mode: 'live' })
     revokeAgentCapability(revoked)
     expect(verifyAgentCapability(revoked)).toBeNull()
   })
 
   it('rejects unsafe conversation ids before minting', () => {
-    expect(() => mintAgentCapability({ conversationId: '../escape', tierLevel: 3 })).toThrow(/unsafe/)
+    expect(() => mintAgentCapability({ conversationId: '../escape', mode: 'live' })).toThrow(/unsafe/)
   })
 
-  it('rejects invalid permission levels and ambiguous duplicate headers', () => {
-    expect(() => mintAgentCapability({ conversationId: 'bad-level', tierLevel: 5 as never })).toThrow('permission level')
-    const token = mintAgentCapability({ conversationId: 'valid', tierLevel: 0 })
+  it('rejects an unknown turn mode and ambiguous duplicate headers', () => {
+    expect(() => mintAgentCapability({ conversationId: 'bad-mode', mode: 'autonomous' as never })).toThrow('turn mode')
+    expect(() => mintAgentCapability({ conversationId: 'bad-mode', tierLevel: 3 } as never)).toThrow('turn mode')
+    const token = mintAgentCapability({ conversationId: 'valid', mode: 'live' })
     expect(verifyAgentCapability([token, 'other'])).toBeNull()
   })
 
   it('notifies session owners once on revoke or expiration and supports unsubscribing', () => {
-    const token = mintAgentCapability({ conversationId: 'owner', tierLevel: 0, ttlMs: 1000 })
+    const token = mintAgentCapability({ conversationId: 'owner', mode: 'live', ttlMs: 1000 })
     const close = vi.fn()
     const detached = vi.fn()
     onAgentCapabilityRevoked(token, close)

@@ -4,7 +4,7 @@ import { render, screen, waitFor } from '../../../../test-utils'
 import GlobalSettingsPage from '../../pages/GlobalSettingsPage'
 import SettingsPage from '../../pages/SettingsPage'
 import { PROJECT_PANE_ANCHORS, PROJECT_SETTINGS_SECTIONS } from '../../components/project-settings-sections'
-import { SETTINGS_REGISTRY, isAppSettingsSection } from '../settings-registry'
+import { SETTINGS_REGISTRY } from '../settings-registry'
 import { PROJECT_SETTINGS_SECTION_IDS } from '../project-settings-section-ids'
 import { findSettingAnchor, focusSettingAnchor } from '../setting-anchor'
 
@@ -22,7 +22,6 @@ vi.mock('../../../../hooks/useDesktop', () => ({
     projects: [{ id: 'p1', name: 'acme-api', slug: 'acme-api', path: '/acme', provider: 'claude' }],
     activeProjectId: 'p1',
     isLoading: false,
-    setupProjectIds: new Set(),
     setActiveProjectId: vi.fn(),
     removeProject: vi.fn(),
   }),
@@ -45,8 +44,7 @@ describe('settings registry', () => {
     const ids = SETTINGS_REGISTRY.map((e) => e.id)
     expect(new Set(ids).size).toBe(ids.length)
     for (const entry of SETTINGS_REGISTRY) {
-      if (entry.scope === 'app') expect(isAppSettingsSection(entry.section), `${entry.id} -> ${entry.section}`).toBe(true)
-      else expect((PROJECT_SETTINGS_SECTION_IDS as readonly string[]).includes(entry.section), `${entry.id} -> ${entry.section}`).toBe(true)
+      if (entry.scope === 'project') expect((PROJECT_SETTINGS_SECTION_IDS as readonly string[]).includes(entry.section), `${entry.id} -> ${entry.section}`).toBe(true)
     }
   })
 

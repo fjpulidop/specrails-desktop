@@ -4,12 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const state = vi.hoisted(() => ({
   repositoryId: 'frontend', repositoryPath: '/fixture/frontend',
-  handlers: new Map<string, (message: unknown) => void>(),
-  registerHandler: vi.fn(), unregisterHandler: vi.fn(),
 }))
 vi.mock('../CodeRepositoryContext', () => ({ useCodeRepository: () => ({ repositoryId: state.repositoryId, repositoryPath: state.repositoryPath }) }))
 vi.mock('../../../../projects/lib/project-repositories', () => ({ repositoryApiBase: (projectId: string) => `/api/projects/${projectId}` }))
-vi.mock('../../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => ({ registerHandler: state.registerHandler, unregisterHandler: state.unregisterHandler }) }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: Record<string, unknown>) => options?.ticketId ? `${key} ${options.ticketId}` : key, i18n: { language: 'en' } }) }))
 import { CodeActivity } from '../CodeActivity'
 
@@ -29,9 +26,6 @@ function view(overrides: Partial<Props> = {}) {
 }
 beforeEach(() => {
   state.repositoryId = 'frontend'; state.repositoryPath = '/fixture/frontend'
-  state.handlers.clear(); state.registerHandler.mockReset(); state.unregisterHandler.mockReset()
-  state.registerHandler.mockImplementation((id: string, handler: (message: unknown) => void) => state.handlers.set(id, handler))
-  state.unregisterHandler.mockImplementation((id: string) => state.handlers.delete(id))
 })
 afterEach(() => { vi.useRealTimers() })
 
@@ -159,30 +153,5 @@ describe('recorded code activity', () => {
     await screen.findByRole('alert')
     expect(screen.getByRole('button', { name: /src\/file-2.ts/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /src\/file-1.ts/ })).not.toBeInTheDocument()
-  })
-
-  it('keeps simultaneous explorers subscribed independently and coalesces matching updates', async () => {
-    global.fetch = vi.fn().mockResolvedValue(page([entry(1)]))
-    const first = view()
-    const second = view()
-    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(screen.queryByText('activity.loading')).not.toBeInTheDocument())
-    expect(state.handlers.size).toBe(2)
-    first.unmount()
-    expect(state.handlers.size).toBe(1)
-    vi.useFakeTimers()
-    const receive = [...state.handlers.values()][0]
-    await act(async () => {
-      receive({ type: 'file.provenance_updated', projectId: 'different-project' })
-      await vi.advanceTimersByTimeAsync(300)
-    })
-    expect(global.fetch).toHaveBeenCalledTimes(2)
-    await act(async () => {
-      for (let i = 0; i < 5; i++) receive({ type: 'file.provenance_updated', projectId: 'project-one' })
-      await vi.advanceTimersByTimeAsync(250)
-    })
-    expect(global.fetch).toHaveBeenCalledTimes(3)
-    second.unmount()
-    expect(state.handlers.size).toBe(0)
   })
 })

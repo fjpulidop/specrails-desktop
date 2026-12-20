@@ -144,7 +144,7 @@ export interface ToolDiffLine {
   marks?: Array<[number, number]>
 }
 
-export interface ToolDiffHunk {
+interface ToolDiffHunk {
   header: string
   lines: ToolDiffLine[]
 }
@@ -164,11 +164,6 @@ const EDIT_TOOLS = new Set(['Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'str_r
 const MAX_DIFF_INPUT = 200_000
 /** Word marks only for lines a person reads; long lines would cost more than they say. */
 const MARK_LINE_MAX = 400
-
-/** True for tools whose calls change files (the row shows a diff). */
-export function isFileEditTool(tool: string): boolean {
-  return EDIT_TOOLS.has(toolDisplayName(tool).name)
-}
 
 function str(input: Record<string, unknown>, ...keys: string[]): string | null {
   for (const key of keys) if (typeof input[key] === 'string') return input[key] as string
@@ -242,7 +237,7 @@ function addedOnly(content: string): ToolDiffHunk[] {
 const CLIPPED_MARK = /\n… \[\d+ more characters\]$/
 
 /** Files named by a Codex-style `*** Begin Patch` envelope or a unified diff. */
-export function patchFiles(text: string): string[] {
+function patchFiles(text: string): string[] {
   const files: string[] = []
   for (const line of text.split('\n')) {
     const codex = /^\*\*\* (?:Add|Update|Delete) File: (.+)$/.exec(line)

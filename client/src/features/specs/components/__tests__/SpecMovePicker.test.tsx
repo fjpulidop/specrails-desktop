@@ -12,7 +12,7 @@ vi.mock('sonner', () => ({ toast: toasts.fn }))
 vi.mock('../../../../hooks/useDesktop', () => ({
   useDesktop: () => ({
     projects: [], activeProjectId: h.activeId, setActiveProjectId: () => {}, addProject: async () => null, removeProject: async () => {},
-    isLoading: false, isSwitchingProject: false, setupProjectIds: new Set(), startSetupWizard: () => {}, completeSetupWizard: () => {},
+    isLoading: false, isSwitchingProject: false, 
   }),
 }))
 vi.mock('@dnd-kit/core', () => ({ useDroppable: () => ({ isOver: false, setNodeRef: vi.fn() }) }))
@@ -22,7 +22,8 @@ vi.mock('@dnd-kit/sortable', () => ({
   useSortable: () => ({ attributes: {}, listeners: {}, setNodeRef: vi.fn(), transform: null, transition: undefined, isDragging: false }),
 }))
 vi.mock('@dnd-kit/utilities', () => ({ CSS: { Transform: { toString: () => '' }, Translate: { toString: () => '' } } }))
-vi.mock('../ProposeSpecModal', () => ({ ProposeSpecModal: () => null }))
+
+vi.mock('../../../missions/lib/workspace-mission', () => ({ startProjectMission: vi.fn(async () => 'conv-1') }))
 
 import { SpecsBoard } from '../SpecsBoard'
 
@@ -41,17 +42,10 @@ function handlers(overrides: Partial<SpecBulkHandlers> = {}): SpecBulkHandlers {
     onStatus: vi.fn(async () => {}),
     onLabel: vi.fn(async () => {}),
     onPriority: vi.fn(async () => {}),
-    onMoveToRail: vi.fn(),
-    onLaunch: vi.fn(),
     onDelete: vi.fn(async () => {}),
     ...overrides,
   }
 }
-
-const RAILS = [
-  { id: 'rail-1', label: 'Rail 1', ticketIds: [], mode: 'implement' as const, status: 'idle' as const },
-  { id: 'rail-2', label: 'Rail 2', ticketIds: [9], mode: 'implement' as const, status: 'running' as const },
-]
 
 function Probe() {
   const loc = useLocation()
@@ -74,7 +68,6 @@ function renderBoard(opts: { bulk?: SpecBulkHandlers; tickets?: LocalTicket[]; d
         viewTier={opts.viewTier ?? 'row'}
         onViewTierChange={opts.onViewTierChange}
         onSortChange={opts.onSortChange}
-        rails={RAILS}
         bulk={bulk}
       />
       <Probe />
@@ -88,7 +81,6 @@ const card = (id: number) => document.querySelector<HTMLElement>(`[data-ticket-i
 const bar = () => screen.queryByTestId('specs-bulk-bar')
 const selectedIds = () => [...document.querySelectorAll<HTMLElement>('[data-ticket-id][aria-selected="true"]')].map((el) => Number(el.dataset.ticketId))
 
-
 describe('SpecsBoard keyboard move picker (BB4)', () => {
   beforeEach(() => {
     localStorage.clear()
@@ -98,14 +90,13 @@ describe('SpecsBoard keyboard move picker (BB4)', () => {
 
   const picker = () => screen.queryByTestId('spec-move-picker')
 
-  it('m on a focused card opens a picker with the status targets and the rails', () => {
+  it('m on a focused card opens a picker with the status targets, and nothing about rails', () => {
     renderBoard()
     fireEvent.keyDown(card(2), { key: 'm' })
     const dialog = screen.getByTestId('spec-move-picker')
     expect(within(dialog).getByText('Move spec #2')).toBeInTheDocument()
     for (const st of ['todo', 'in_progress', 'done', 'cancelled']) expect(within(dialog).getByTestId(`move-picker-status-${st}`)).toBeInTheDocument()
-    expect(within(dialog).getByTestId('move-picker-rail-rail-1')).toBeInTheDocument()
-    expect(within(dialog).getByTestId('move-picker-rail-rail-2')).toHaveTextContent('Running')
+    expect(dialog.querySelector('[data-testid^="move-picker-rail-"]')).toBeNull()
   })
 
   it('focuses the first usable option on open and moves with the arrow keys across the whole dialog', () => {
@@ -121,7 +112,7 @@ describe('SpecsBoard keyboard move picker (BB4)', () => {
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' })
     expect(document.activeElement).toBe(within(dialog).getByTestId('move-picker-status-in_progress'))
     fireEvent.keyDown(document.activeElement!, { key: 'End' })
-    expect(document.activeElement).toBe(within(dialog).getByTestId('move-picker-rail-rail-2'))
+    expect(document.activeElement).toBe(within(dialog).getByTestId('move-picker-status-cancelled'))
     // Arrows also work when focus sits outside the list (e.g. on the close button).
     ;(within(dialog).getByRole('button', { name: /close/i }) as HTMLElement).focus()
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })
@@ -131,7 +122,7 @@ describe('SpecsBoard keyboard move picker (BB4)', () => {
   it('names the spec in the description when moving a single one', () => {
     renderBoard()
     fireEvent.keyDown(card(2), { key: 'm' })
-    expect(within(screen.getByTestId('spec-move-picker')).getByText(/Spec 2.*Pick a status or a rail/)).toBeInTheDocument()
+    expect(within(screen.getByTestId('spec-move-picker')).getByText(/Spec 2.*Pick a status\./)).toBeInTheDocument()
   })
 
   it('picking a status runs the same handler as the bulk bar and closes the picker', () => {
@@ -142,22 +133,14 @@ describe('SpecsBoard keyboard move picker (BB4)', () => {
     expect(picker()).toBeNull()
   })
 
-  it('picking a rail hands the spec to the board rail handler', () => {
-    const { bulk } = renderBoard()
-    fireEvent.keyDown(card(3), { key: 'm' })
-    fireEvent.click(screen.getByTestId('move-picker-rail-rail-1'))
-    expect(bulk.onMoveToRail).toHaveBeenCalledWith([3], 'rail-1')
-    expect(picker()).toBeNull()
-  })
-
   it('moves the whole multi-selection when the focused card belongs to it', () => {
     const { bulk } = renderBoard()
     fireEvent.keyDown(card(1), { key: 'x' })
     fireEvent.keyDown(card(2), { key: 'x' })
     fireEvent.keyDown(card(2), { key: 'm' })
     expect(within(screen.getByTestId('spec-move-picker')).getByText('Move 2 specs')).toBeInTheDocument()
-    fireEvent.click(screen.getByTestId('move-picker-rail-rail-1'))
-    expect(bulk.onMoveToRail).toHaveBeenCalledWith([1, 2], 'rail-1')
+    fireEvent.click(screen.getByTestId('move-picker-status-done'))
+    expect(bulk.onStatus).toHaveBeenCalledWith([1, 2], { kind: 'local', status: 'done' })
   })
 
   it('moves only the focused card when it is outside the selection', () => {

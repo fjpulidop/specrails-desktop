@@ -1,8 +1,6 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { SurfaceWindowFrame } from './components/ui/dialog'
 import { useDesktop } from './hooks/useDesktop'
-import { MissionExtensionsProvider } from './features/missions/context/MissionExtensionsContext'
-import { FLOW_MISSION_EXTENSIONS } from './features/intent/components/IntentMissionsBridge'
 import { APP_SETTINGS_SECTIONS, type AppSettingsSection } from './lib/app-settings-events'
 import { forwardSurfaceShellRequests } from './lib/surface-shell-requests'
 import {
@@ -27,14 +25,10 @@ import { handOffSurfaceToasts } from './lib/surface-toasts'
 interface SurfaceModules {
   'app-settings': typeof import('./features/settings/pages/GlobalSettingsPage').default
   'project-settings': typeof import('./features/settings/pages/SettingsPage').ProjectSettingsDialog
-  'job-detail': typeof import('./features/jobs/components/JobDetailModal').JobDetailModal
-  'live-board': typeof import('./features/live-board/components/LiveBoardWindow').default
 }
 const loaders: { [Id in NativeSurfaceId]: () => Promise<SurfaceModules[Id]> } = {
   'app-settings': () => import('./features/settings/pages/GlobalSettingsPage').then(module => module.default),
   'project-settings': () => import('./features/settings/pages/SettingsPage').then(module => module.ProjectSettingsDialog),
-  'job-detail': () => import('./features/jobs/components/JobDetailModal').then(module => module.JobDetailModal),
-  'live-board': () => import('./features/live-board/components/LiveBoardWindow').then(module => module.default),
 }
 /** Loaded surface components. Code, not data: nothing here is per project. */
 const modules: Partial<SurfaceModules> = {}
@@ -60,7 +54,7 @@ function useSurfaceModule(id: NativeSurfaceId): boolean {
  * requests ("Open budget", another settings place) travel as
  * `{ action: 'shell' }` results instead (lib/surface-shell-requests).
  */
-export type AppSettingsSurfaceResult = { action: 'openOnboarding' }
+type AppSettingsSurfaceResult = { action: 'openOnboarding' }
 
 export function isAppSettingsSurfaceResult(value: unknown): value is AppSettingsSurfaceResult {
   return (value as { action?: unknown } | null)?.action === 'openOnboarding'
@@ -86,12 +80,11 @@ function useSurfaceWindowLifecycle(id: NativeSurfaceId, projectId?: string) {
   }), [])
   // This window has no app shell: "Open budget", "Configure" (project settings)
   // and settings links run in the opener. Forward them, then close, so the
-  // opener (focused by the host on close) shows the place in front. The live
-  // board stays open on its screen (the host brings the opener forward).
+  // opener (focused by the host on close) shows the place in front.
   useEffect(() => forwardSurfaceShellRequests((result) => {
     surface.report(result)
-    if (id !== 'live-board') surface.close()
-  }, { projectId }), [surface, projectId, id])
+    surface.close()
+  }, { projectId }), [surface, projectId])
   return surface
 }
 
@@ -136,26 +129,6 @@ function ProjectSettingsWindow({ params }: { params: SurfaceParams }) {
   if (!showable && !shown.current) return null
   const ProjectSettingsDialog = modules['project-settings']!
   return <ProjectSettingsDialog target={params} onClose={surface.close} />
-}
-
-function JobDetailWindow({ params }: { params: SurfaceParams }) {
-  const surface = useSurfaceWindowLifecycle('job-detail', params.projectId)
-  const ready = useSurfaceProject(params.projectId)
-  if (!params.jobId || !ready) return null
-  const JobDetailModal = modules['job-detail']!
-  return <JobDetailModal jobId={params.jobId} projectId={params.projectId} onClose={surface.close} />
-}
-
-/** The live board on a second screen: card actions run in the main window (the host brings it forward). */
-function LiveBoardSurfaceWindow() {
-  const LiveBoardWindow = modules['live-board']!
-  const surface = useSurfaceWindowLifecycle('live-board')
-  // Intent sessions read through the missions seam, as in the main window (no Intent state is mounted here).
-  return (
-    <MissionExtensionsProvider value={FLOW_MISSION_EXTENSIONS}>
-      <LiveBoardWindow report={surface.report} onClose={surface.close} />
-    </MissionExtensionsProvider>
-  )
 }
 
 /**
@@ -204,8 +177,6 @@ export function SurfaceWindowContent({ id, params }: { id: NativeSurfaceId; para
   const content = {
     'app-settings': <AppSettingsWindow params={params} />,
     'project-settings': <ProjectSettingsWindow params={params} />,
-    'live-board': <LiveBoardSurfaceWindow />,
-    'job-detail': <JobDetailWindow params={params} />,
   }[id]
   return (
     <Suspense fallback={null}>

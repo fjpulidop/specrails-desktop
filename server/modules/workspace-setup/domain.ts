@@ -6,8 +6,7 @@
 
 import { githubTarget, type CloneAccess, type GithubTarget } from '../repository-access/domain'
 
-export const WORKSPACE_PLAN_TAG = 'workspace-plan'
-export const MAX_PLAN_REPOSITORIES = 10
+const MAX_PLAN_REPOSITORIES = 10
 const MAX_TEXT = 400
 const MAX_PROJECT_NAME = 80
 
@@ -25,7 +24,7 @@ export interface PlanRepository {
   why: string | null
 }
 
-export type PlanProject = { mode: 'create'; name: string } | { mode: 'extend'; projectId: string }
+type PlanProject = { mode: 'create'; name: string } | { mode: 'extend'; projectId: string }
 
 export interface WorkspacePlan {
   version: 1
@@ -36,7 +35,7 @@ export interface WorkspacePlan {
   specId: number | null
 }
 
-export type PlanParse = { ok: true; plan: WorkspacePlan } | { ok: false; error: string }
+type PlanParse = { ok: true; plan: WorkspacePlan } | { ok: false; error: string }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
@@ -49,7 +48,7 @@ function text(value: unknown, max = MAX_TEXT): string | null {
 }
 
 /** An absolute folder path on POSIX or Windows. */
-export function isAbsoluteFolder(value: string): boolean {
+function isAbsoluteFolder(value: string): boolean {
   return value.startsWith('/') || /^[A-Za-z]:[\\/]/.test(value) || value.startsWith('\\\\')
 }
 
@@ -135,11 +134,11 @@ export function defaultDestination(cloneRoot: string, name: string): string {
   return `${cloneRoot.replace(/[\\/]+$/, '')}${separator}${name}`
 }
 
-export function sameTarget(a: GithubTarget | null, b: GithubTarget | null): boolean {
+function sameTarget(a: GithubTarget | null, b: GithubTarget | null): boolean {
   return !!a && !!b && a.owner.toLowerCase() === b.owner.toLowerCase() && a.repo.toLowerCase() === b.repo.toLowerCase()
 }
 
-export type BlockedReason =
+type BlockedReason =
   | 'destination_exists'
   | 'folder_missing'
   | 'invalid_destination'

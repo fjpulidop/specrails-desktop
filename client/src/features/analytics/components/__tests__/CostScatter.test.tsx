@@ -24,7 +24,7 @@ function emptyData(
       totalCostUsd: 0, totalEstimatedCostUsd: 0, totalTokens: 0, totalRuns: 0,
       failureRate: 0, prevTotalCostUsd: 0, deltaPct: null, avgCostPerRun: null,
     },
-    bySurface: [], byModel: [], byMode: [], byProvider: [], dailyTimeline: [],
+    bySurface: [], byModel: [], byProvider: [], dailyTimeline: [],
     scatter, scatterTotal: scatter.length, scatterTruncated: false, topTickets: [],
     trackingStartedAt: null, rangeFrom: '', rangeTo: '',
     ...over,

@@ -1,44 +1,34 @@
 # Deine erste Mission
 
-Eine Mission ist ein Gespräch mit einem Agenten über dein Projekt. Sag, was du erreichen willst; der Agent sieht sich das Projekt an, klärt mit dir, was gebaut werden soll, und sorgt dafür, dass es gebaut wird.
+Eine Mission ist ein Gespräch mit einem Agenten über dein Projekt. Du sagst, was du willst; der Agent liest das Projekt, legt es mit dir als Spec fest und baut es.
+
+## Eine starten
+
+Wähle **Neue Mission** oder auf dem Board **Neue Spec**: Beides öffnet ein Gespräch im Projekt. Prüfe vor dem Senden:
+
+- **Das Projekt**, an dem der Agent arbeitet.
+- **Den Agenten**: Claude, Codex, Gemini, Kimi oder eine [lokale Engine](../integrations/1-ai-providers.md), mit Modell und Aufwand. Jede Mission behält ihre eigenen; du kannst sie jederzeit ändern, und `/model` und `/effort` tun das direkt im Nachrichtenfeld.
 
 ## Dem Agenten einen brauchbaren Auftrag geben
 
-Wähle zuerst das Projekt und beschreibe dann das Ergebnis. Zum Beispiel: „Füge die Passwort-Wiederherstellung hinzu. Sieh dir die API und das Frontend an und klär mit mir, was als fertig gilt, bevor du etwas baust.“ Nenne Grenzen, bestehendes Verhalten und woran du das Ergebnis messen wirst.
-
-Der Agent fragt zuerst nach den Nutzern, den Grenzen und danach, woran du erkennst, dass es funktioniert. Dann zeigt er dir eine [Intent](6-intent-mode.md)-Karte zur Zustimmung. Der Chip **Mit einem Problem beginnen** auf der Startseite der Mission startet dieses Interview.
+Beschreibe das Ergebnis, nicht die Lösung. Zum Beispiel: „Wer sein Passwort vergisst, kommt nicht mehr hinein. Klär mit mir, was als fertig gilt, bevor du etwas baust.“ Nenne Grenzen, bestehendes Verhalten und woran du das Ergebnis messen wirst.
 
 Im Nachrichtenfeld:
 
-- **@** verweist auf ein Projekt, eine Spec oder eine Mission. Hat dein Projekt mehrere Repositorys, achte auf den Repository-Namen, wenn Dateien gleich heißen.
-- **#** verweist auf einen Job, einen Lauf oder eine ID, auch auf Specs.
-- **/** zeigt die Aktionen für die Stelle, an der du bist.
+- **@** verweist auf eine Datei oder eine Spec; `@spec:` und `@file:` grenzen die Liste ein. Hat dein Projekt mehrere Repositorys, achte auf den Repository-Namen, wenn Dateien gleich heißen.
+- **/** zeigt die Befehle: `/model`, `/effort`, `/plan`, `/compact` (oder `/fresh`), `/interrupt`, `/steer`, `/queue`, `/cost` und `/help`.
 - **+** hängt Dateien oder eine Browser-Aufnahme an. Hänge nie Passwörter oder Schlüssel an.
 
-## Wählen, was der Agent darf {#permission-levels}
+## Vom Gespräch zur Spec
 
-Das Nachrichtenfeld zeigt die Berechtigungsstufe der Mission. **Neue Missionen starten bei Autonom**, der höchsten Stufe, bis du eine andere wählst.
+Solange ihr festlegt, was gebaut werden soll, liest der Agent nur: Er kann deinen Code ansehen, aber nicht ändern. Weiß er genug, schreibt er eine **Intent**-Karte. Du korrigierst sie, nimmst ihre Kriterien an und speicherst sie als Spec. Siehe [vom Intent zur Spec](2-from-intent-to-spec.md).
 
-| Stufe | Was der Agent allein tun kann |
-| --- | --- |
-| **Beobachten** | Nur lesen. Nichts ändert sich |
-| **Bearbeiten** | Auch Dinge anlegen und bearbeiten, die du rückgängig machen kannst, etwa Specs |
-| **Ausführen** | Auch KI-Arbeit starten, die Geld kostet |
-| **Autonom** | Auch Dinge löschen und Prozesse stoppen, was du nicht rückgängig machen kannst |
+Ist die Spec gespeichert, wird sie in genau diesem Gespräch gebaut, mit dir (**Live bauen**), oder vom Agenten allein (**Auf einem Rail starten…**). Siehe [live oder allein](../building/1-live-or-alone.md).
 
-Klicke die Stufe an oder drücke im Nachrichtenfeld **Shift+Tab**, um zur nächsten zu wechseln. Das Hochstufen auf Autonom verlangt eine Bestätigung mit **Zu Autonom wechseln**; drücke noch einmal **Shift+Tab**, um stattdessen zu **Beobachten** zurückzukehren. Du kannst sie jederzeit ändern, und die Stufe, die du wählst, wird zur Startstufe deiner nächsten Missionen.
+## Während der Agent arbeitet
 
-Braucht der Agent mehr, als die Stufe erlaubt, bittet er dich, sie anzuheben. Egal welche Stufe: Der Agent schreibt Code nur in einer [Intent-Sitzung](6-intent-mode.md) oder auf einer Rail, nie direkt in deinem Projektordner.
+Eine Nachricht, die du sendest, während der Agent arbeitet, wird für den nächsten Zug eingereiht. Um den Agenten jetzt zu korrigieren, nutze **Steuern** an der wartenden Nachricht. **Esc** unterbricht den Zug. Siehe [einreihen und steuern](3-steering-and-receipts.md).
 
-## Vom Gespräch zur Arbeit
+**Plan** zeigt die Aufgabenliste des Agenten, während er vorankommt, und jeder Tool-Aufruf erscheint als Zeile, die du öffnen kannst.
 
-Ist der Intent abgestimmt, wähle, wie es weitergeht:
-
-- **Erkunden** baut ihn gemeinsam mit dem Agenten in einer isolierten Intent-Sitzung.
-- **Delegieren** lässt den Agenten die Spec zum Prüfen schreiben, und eine Rail baut sie. Der Agent übergibt dir eine Startkarte mit Rail, Engine, Modell und Loop schon ausgefüllt; passe sie an und drücke **Starten**.
-
-Folge den Schritten über dem Nachrichtenfeld. Ist die Arbeit fertig, erscheint eine Lieferungskarte. Dass der Agent „fertig“ sagt, ist nicht das Ende: Sieh dir an, was geprüft wurde, und entscheide.
-
-Solange der Agent arbeitet, wird eine gesendete Nachricht für den nächsten Turn eingereiht. Um den Agenten jetzt zu korrigieren, nutze **Steuern** an der wartenden Nachricht. **Stopp** beendet den Turn.
-
-Weiter: [einen laufenden Agenten lenken](2-steering-and-receipts.md), dann [die Lieferung prüfen](3-review-and-delivery.md).
+Weiter: [vom Intent zur Spec](2-from-intent-to-spec.md).

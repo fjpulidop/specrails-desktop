@@ -1,7 +1,7 @@
 import { createHmac } from 'crypto'
 import type { DbInstance } from './db'
 import { listWebhooksForProject } from './desktop-db'
-import type { WebhookRow, WebhookEvent } from './desktop-db'
+import { LEGACY_WEBHOOK_EVENTS, type WebhookRow, type WebhookEvent } from './desktop-db'
 import { isUrlSafeForDelivery } from './ssrf-guard'
 
 const WEBHOOK_TIMEOUT_MS = 10_000
@@ -11,7 +11,7 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-export interface WebhookPayload {
+interface WebhookPayload {
   event: WebhookEvent
   timestamp: string
   projectId: string
@@ -32,7 +32,7 @@ export class WebhookManager {
    */
   deliverTest(webhook: WebhookRow): void {
     const payload: WebhookPayload = {
-      event: 'job.completed',
+      event: 'spec.delivered',
       timestamp: new Date().toISOString(),
       projectId: webhook.project_id ?? '*',
       data: { test: true, message: 'specrails-desktop webhook test ping' },
@@ -50,7 +50,8 @@ export class WebhookManager {
     const webhooks = listWebhooksForProject(this._desktopDb, projectId)
     const matching = webhooks.filter((w) => {
       try {
-        const events = JSON.parse(w.events) as string[]
+        // A webhook saved by an earlier version names the events of then: each is read as the one that took its place.
+        const events = (JSON.parse(w.events) as string[]).map((name) => LEGACY_WEBHOOK_EVENTS[name] ?? name)
         return events.includes(event)
       } catch {
         return false

@@ -27,7 +27,7 @@ export interface Viewport {
   height: number
 }
 
-export interface SizeBounds {
+interface SizeBounds {
   minWidth: number
   minHeight: number
 }
@@ -49,10 +49,6 @@ const GRIP_EDGES: Record<GripPosition, { left?: boolean; right?: boolean; top?: 
   s: { bottom: true },
   sw: { left: true, bottom: true },
   w: { left: true },
-}
-
-export function gripEdges(position: GripPosition) {
-  return GRIP_EDGES[position]
 }
 
 /** ARIA orientation for a grip: corners + horizontal edges resize width

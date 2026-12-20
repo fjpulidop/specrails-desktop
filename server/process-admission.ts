@@ -24,7 +24,7 @@ let appGeneration = 0
 const projectGenerations = new Map<string, number>()
 const closedProjects = new Set<string>()
 
-export interface ProcessAdmissionLease {
+interface ProcessAdmissionLease {
   readonly projectId?: string
   isCurrent(): boolean
   assertCurrent(): void

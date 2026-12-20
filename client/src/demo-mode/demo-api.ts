@@ -5,18 +5,16 @@
  * data instead of hitting a real backend.  Installed once from demo-entry.tsx
  * before the React tree mounts.
  *
- * Runs the app in **Super mode** with a single fake project so the real
- * useTickets / useRails / useDesktop hooks produce the full dashboard instead
- * of the empty "No specs yet" state. Both legacy `/api/tickets` and the
- * Super-mode `/api/projects/<id>/tickets` variants are matched by the same
- * route patterns.
+ * Runs the app on the Board with a single fake project so the real hooks
+ * (tickets, Spec records, rails, chains, spend) produce the full product
+ * instead of the empty "No specs yet" state. Both `/api/<thing>` and
+ * `/api/projects/<id>/<thing>` variants are matched by the same patterns.
  */
 
 import { demoTickets } from './fixtures/tickets'
-import { demoJobs } from './fixtures/jobs'
-import { demoAnalytics } from './fixtures/analytics'
-import { demoActivity } from './fixtures/activity'
 import { demoConfig } from './fixtures/config'
+import { demoChains, demoRails, demoSpecRules, demoSpecSummaries } from './fixtures/specs'
+import { demoDesktopAnalytics, demoInvocations, demoSpending } from './fixtures/spending'
 import type { DesktopProject } from '../hooks/useDesktop'
 
 export const DEMO_PROJECT: DesktopProject = {
@@ -36,8 +34,8 @@ const demoBudgetCaps = {
   generatedAt: '2026-10-25T12:00:00.000Z',
   spend: { day: demoPeriod(1.4), week: demoPeriod(9.2), month: demoPeriod(31) },
   projection: { estimate: true, trailingDays: 14, avgDailyUsd: 1.2, monthToDateUsd: 31, remainingDays: 6, projectedUsd: 38.2 },
-  config: { day: null, week: 20, month: 60, run: 3 },
-  appConfig: { day: null, week: null, month: null, run: null },
+  config: { day: null, week: 20, month: 60 },
+  appConfig: { day: null, week: null, month: null },
   caps: [
     { scope: 'project', period: 'week', budgetUsd: 20, spentUsd: 9.2, exhausted: false, resetsAt: '2026-10-26T00:00:00.000Z' },
     { scope: 'project', period: 'month', budgetUsd: 60, spentUsd: 31, exhausted: false, resetsAt: '2026-11-01T00:00:00.000Z' },
@@ -58,34 +56,26 @@ const projectScoped = (suffix: string) =>
 const routes: Array<[RegExp, () => Response]> = [
   // ── Desktop-level endpoints ───────────────────────────────────────────────
   [/\/api\/token$/, () => json({ token: 'demo-token' })],
-  [
-    /\/api\/state$/,
-    () =>
-      json({
-        mode: 'super',
-        activeProjectId: DEMO_PROJECT.id,
-        desktopDailyBudget: null,
-        desktopDailySpend: 0,
-      }),
-  ],
+  [/\/api\/analytics(\?|$)/, () => json(demoDesktopAnalytics)],
   [
     /\/api\/projects\/?$/,
-    () => json({ projects: [DEMO_PROJECT], setupProjectIds: [] }),
+    () => json({ projects: [DEMO_PROJECT] }),
   ],
   [/\/api\/cli-status/, () => json({ provider: 'claude', version: '1.0.0' })],
   [/\/api\/settings/, () => json({})],
 
   // ── Per-project endpoints (also match the legacy un-scoped variants) ──
   [projectScoped('tickets(\\/|\\?|$)'), () => json({ tickets: demoTickets })],
-  [projectScoped('jobs(\\/|\\?|$)'), () => json({ jobs: demoJobs })],
-  [projectScoped('propose'), () => json({ proposals: [] })],
-  [projectScoped('analytics'), () => json(demoAnalytics)],
-  [projectScoped('trends'), () => json({ period: '7d', points: [] })],
-  [projectScoped('activity'), () => json(demoActivity)],
+  [projectScoped('spec-records(\\?|$)'), () => json({ records: demoSpecSummaries })],
+  [projectScoped('spec-rails(\\?|$)'), () => json({ rails: demoRails, capacity: 2 })],
+  [projectScoped('spec-chains(\\?|$)'), () => json({ chains: demoChains })],
+  [projectScoped('spec-rules(\\?|$)'), () => json({ rules: demoSpecRules, changed: [], defaults: demoSpecRules })],
+  [projectScoped('spending(\\?|$)'), () => json(demoSpending)],
+  [projectScoped('invocations(\\?|$)'), () => json(demoInvocations)],
   [projectScoped('config$'), () => json(demoConfig)],
-  [projectScoped('rails(\\/|\\?|$)'), () => json({ rails: [], activeJobs: {} })],
-  [projectScoped('chat'), () => json({ conversations: [] })],
   [projectScoped('budget\\/caps'), () => json(demoBudgetCaps)],
+  [projectScoped('budget(\\?|$)'), () => json({ dailyBudgetUsd: null, weeklyBudgetUsd: 20, monthlyBudgetUsd: 60, costToday: 1.4, pricedRuns: 9, unpricedRuns: 0, budgetUtilizationPct: null })],
+  [/\/api\/agent\/conversations(\?|$)/, () => json({ conversations: [] })],
 
   // Catch-all for any other /api call
   [/\/api\//, () => json({})],

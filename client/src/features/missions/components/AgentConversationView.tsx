@@ -10,18 +10,17 @@ import { MissionUsageLimitCard } from '../../provider-quota/components/MissionUs
 import { parseUsageLimitRow } from '../../provider-quota/lib/usage-limit-row'
 import { readMissionScroll, saveMissionScroll, useMissionViewRevision } from '../lib/mission-view-state'
 import { ArrowDown, ExternalLink } from 'lucide-react'
-import { Suspense, lazy, memo, startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { latestSettledIntentMessageId } from './agent-intent-draft'
+import { memo, startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { motion, AnimatePresence } from 'motion/react'
 import { useReducedMotion } from '../../../hooks/useReducedMotion'
-import { MessagesSquare, ShieldAlert, PackageOpen, Rocket } from 'lucide-react'
+import { MessagesSquare, ShieldAlert, PackageOpen } from 'lucide-react'
 import { useAgentChat } from '../context/AgentChatContext'
 import { useActiveLive, useActiveQueued, useIsStreaming, useLiveStore, useSettledTools, useSettledToolsRevision } from '../hooks/useAgentLive'
 import { AgentToolCallList, AgentTurnToolsSummary } from './AgentToolCalls'
 import { MissionVirtualTranscript, VIRTUALIZE_AFTER_ROWS } from './MissionVirtualTranscript'
 import { useActiveTheme } from '../../settings/context/ThemeContext'
-import { useSmoothStream } from '../../specs/components/explore-spec/useSmoothStream'
+import { useSmoothStream } from '../../../hooks/useSmoothStream'
 import { useAgentRefActions } from '../hooks/useAgentRefActions'
 import { getAvailableProviders, listAgentAttachments, type AgentAttachment } from '../lib/agent-api'
 import type { AgentRefTarget } from '../lib/agent-refs'
@@ -31,56 +30,28 @@ import { AgentMessage } from './AgentMessage'
 import { MissionOpeningCard, isMissionOpening } from './MissionOpeningCard'
 import { AgentQueuedMessage } from './AgentQueuedMessage'
 import { AgentComposer } from './AgentComposer'
-import { AgentPrDecisionCard } from './AgentPrDecisionCard'
 import { AgentRunStrip } from './AgentRunStrip'
-import { AgentRunEventLine } from './AgentRunEventLine'
-import { AgentRunLaunchedLine, AgentSettledRunLine } from './AgentRunHistoryLines'
-import { proposalRunKey } from './mission-run-strip'
-import { FLOW_SPEC_LOOP_ID } from '../../delivery/components/LoopChip'
 import { AgentConversationHeader } from './AgentConversationHeader'
-import { derivePrCards, isPrEnvelopePinned } from './agent-pr-pinning'
-import { openRunStrip, parseRunFailureRow, systemBriefingRunId } from './agent-run-failure'
-import { AgentFlowReturnCard, parseFlowReturnBriefingRow } from './AgentFlowReturnCard'
-import { AgentFlowDeliveredCard, parseFlowDeliveredRow } from './AgentFlowDeliveredCard'
 import { AgentSessionSummaryCard, parseSessionSummaryRow } from './AgentSessionSummaryCard'
-import { AgentFlowBoundaryLine, flowTurnMessageIds, parseFlowBoundaryRow } from './AgentFlowBoundaryLine'
 import { AgentMissionHealthLine, parseMissionHealthRow } from './AgentMissionHealthLine'
 import { MissionNetworkWaitCard } from './MissionNetworkWaitCard'
 import { latestLostRowIds, parseNetworkWaitRow } from '../lib/network-wait'
 import { AgentSessionHandoffLine, parseSessionHandoffRow } from './AgentSessionHandoffLine'
-import { AgentRunFailureMarker, AgentSystemBriefing } from './AgentRunFailureMarker'
-import { AgentPrCiOfferCard, parsePrCiOfferRow } from './AgentPrCiOfferCard'
-import { AgentMobileTestOfferCard, parseMobileTestOfferRow } from './AgentMobileTestOfferCard'
+import { AgentAutomaticTurn, automaticTurnKey } from './AgentAutomaticTurn'
 import { AgentMobileTestsCard, parseMobileTestsRow } from './AgentMobileTestsCard'
-import { PR_CI_LOOP_ID } from '../../delivery/lib/pr-ci'
-import { FEATURE_MISSION_RAIL_CARDS, FEATURE_PR_CI_CARD } from '../../../lib/feature-flags'
-import { useRailLaunchProposals } from './useRailLaunchProposals'
 import { AgentSubagentsCard } from './AgentSubagentsCard'
 import { AgentBackgroundTurn, AgentDeferredChangeNotice, AgentSessionNotices, AgentTurnOriginLabel } from './AgentSessionIndicators'
 import { useMissionSession, useMissionSessions } from '../context/MissionSessionsContext'
 import { placeUnanchoredSubagents, subagentsForTurn, unanchoredSubagents } from '../lib/mission-sessions'
 import { composerDrafts, writeComposerDraft } from '../lib/agent-composer-drafts'
-import { useGuardedTierCycle } from '../hooks/useGuardedTierCycle'
 import { extractAgentOptions } from './agent-options'
 import { promoteAgentProtocolFences } from './agent-fence-promotion'
 import type { AgentSubagent } from '../lib/agent-api'
-import { useMissionConversationMode, useMissionTurnMark, type MissionModeBadge } from '../context/MissionExtensionsContext'
+import { useMissionConversationMode } from '../context/MissionExtensionsContext'
 import { useNewSinceAway } from '../hooks/useNewSinceAway'
 import { NewSinceAwayDivider } from './NewSinceAwayDivider'
 import { isUnstartedMission } from '../lib/mission-unstarted'
 import { MissionHome } from './MissionHome'
-
-// Only loads when a job-ref chip is actually clicked — keeps the conversation
-// chunk free of the log-explorer stack.
-const JobDetailModal = lazy(() =>
-  import('../../jobs/components/JobDetailModal').then((m) => ({ default: m.JobDetailModal })),
-)
-
-// Only loads when a loop-ref chip resolves — keeps the loops stack out of the
-// conversation chunk.
-const LoopPreviewModal = lazy(() =>
-  import('../../loops/components/LoopPreviewModal').then((m) => ({ default: m.LoopPreviewModal })),
-)
 
 // Foreign/unparseable system rows are skipped (never render raw JSON); warn
 // once per row id so a corrupt row doesn't spam on every re-render.
@@ -250,15 +221,12 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
   const home = variant === 'inline' && !!active && isUnstartedMission(active, committedMessages.length, isStreaming)
   // Where the agent started writing while the person was away: the "New" line.
   const newSinceAway = useNewSinceAway(active?.id, messages, showsAsRow)
-  // See latestSettledIntentMessageId: the newest agreed intent card keeps its
-  // Explore/Delegate paths across the user's own follow-ups.
   const latestAssistantId = useMemo(() => {
     for (let i = committedMessages.length - 1; i >= 0; i--) {
       if (committedMessages[i].role === 'assistant') return committedMessages[i].id
     }
     return null
   }, [committedMessages])
-  const latestSettledIntentId = useMemo(() => latestSettledIntentMessageId(messages), [messages])
   // The network card is live on its outage's last `lost` row only.
   const latestLostIds = useMemo(() => latestLostRowIds(messages), [messages])
   // provider-quota: only the newest usage-limit card, with nothing the person sent after it, offers actions.
@@ -282,7 +250,6 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
     await setProvider(provider)
     await send(prompt)
   }, [setProvider, send])
-  const cycleTier = useGuardedTierCycle()
   // Execution-log modal (opened from the activity chip). While streaming it
   // shows the LIVE turn's tools; after settle it keeps showing the finished
   // turn's activity (turnTools) so an open modal never blanks at agent_done.
@@ -290,11 +257,11 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
   const [queueEditRequest, setQueueEditRequest] = useState<{ conversationId: string; queueId: string; revision: number }>()
   const scrollRef = useRef<HTMLDivElement>(null)
 
-  // Ticket/job reference chips resolve against the CONVERSATION's pinned
-  // project (it may differ from the active one). Home/app-global missions have
-  // no pin, so refs stay plain text there (v1 choice — a bare `#N` / uuid is
-  // only resolvable against a concrete project).
-  const { openRef, jobRef, closeJobRef, loopRef, closeLoopRef } = useAgentRefActions()
+  // Spec reference chips resolve against the CONVERSATION's pinned project (it
+  // may differ from the active one). Home/app-global missions have no pin, so
+  // refs stay plain text there (a bare `#N` is only resolvable against a
+  // concrete project).
+  const { openRef } = useAgentRefActions()
   const refsProjectId = active?.pinned_project_id ?? null
   const [attachmentById, setAttachmentById] = useState<Map<string, AgentAttachment>>(new Map())
   const messageAttachmentIds = useMemo(() => {
@@ -336,24 +303,6 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
   // Code Rain gets a themed empty-state title.
   const emptyTitle = useActiveTheme().id === 'code-rain' ? t('emptyTitleCodeRain') : t('emptyTitle')
 
-  // PR-decision envelopes parsed ONCE per message-state change (`messages`
-  // identity is stable across streaming frames — no per-frame reparse). Live
-  // deliveries show in the run strip above the composer; their history slot
-  // renders a one-line "launched" event instead.
-  const prCards = useMemo(() => derivePrCards(messages), [messages])
-  // pr-ci-loop: a generation replaced by a CI loop is told by the CI card and the
-  // CI generation's own PR card; its "superseded" card would only repeat the PR.
-  const supersededByCi = useMemo(() => new Set([...prCards.byDeliveryId.values()]
-    .filter((envelope) => envelope.loopId === PR_CI_LOOP_ID && envelope.supersedesDeliveryId)
-    .map((envelope) => envelope.supersedesDeliveryId!)), [prCards])
-  // Agent turns produced while the conversation was in Intent (between boundaries).
-  const flowTurns = useMemo(() => flowTurnMessageIds(messages), [messages])
-  const extensionTurnMark = useMissionTurnMark()
-  const turnMark = useMemo<MissionModeBadge>(() => extensionTurnMark ?? { label: t('flowBoundary.turnMark') }, [extensionTurnMark, t])
-  // Undecided agent launch proposals (mission-rail-cards) pin next to the PR cards.
-  const currentMessages = useMemo(() => messages.filter(message => !message.source_message_id), [messages])
-  const currentPrCards = useMemo(() => derivePrCards(currentMessages), [currentMessages])
-  const railProposals = useRailLaunchProposals(currentMessages)
   // Core sessions: sub-agents anchor under the message of the turn that launched
   // them; the rest (turn still in flight) render in the live area.
   const session = useMissionSession(active?.id)
@@ -363,7 +312,7 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
   // Anchors are messages rendered as bubbles (system rows and briefings render elsewhere).
   const placement = useMemo(() => placeUnanchoredSubagents(
     unanchoredSubagents(session, anchoredTurnIds),
-    messages.filter((m) => m.role !== 'system' && !(FEATURE_MISSION_RAIL_CARDS && systemBriefingRunId(m))),
+    messages.filter((m) => m.role !== 'system' && !automaticTurnKey(m)),
     isStreaming,
   ), [session, anchoredTurnIds, messages, isStreaming])
   const liveSubagentCards = placement.live
@@ -484,6 +433,25 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
     scrollRef.current?.scrollTo?.({ top: scrollRef.current.scrollHeight, behavior: 'auto' })
   }, [])
   useEffect(onContentGrew, [onContentGrew, messages.length, queuedMessages.length, liveSubagentCards.length, session?.notices.length])
+  // The person's own new message (sent, or queued behind a running turn) always brings the thread
+  // to the bottom, even when they had scrolled up to read: they must see what they just said.
+  const ownRef = useRef<{ conversation?: string; last?: string | null; queued: number }>({ queued: 0 })
+  useEffect(() => {
+    const last = messages[messages.length - 1]
+    const own = last?.role === 'user' ? last.id : null
+    const seen = ownRef.current
+    const sameConversation = seen.conversation === active?.id
+    ownRef.current = { conversation: active?.id, last: own ?? (sameConversation ? seen.last : null), queued: queuedMessages.length }
+    if (!sameConversation) return
+    if (!((own && own !== seen.last) || queuedMessages.length > seen.queued)) return
+    const el = scrollRef.current
+    if (!el) return
+    pinnedRef.current = true
+    setDetached(false)
+    setUnseen(false)
+    el.scrollTo?.({ top: el.scrollHeight, behavior: 'auto' })
+    if (!el.scrollTo) el.scrollTop = el.scrollHeight
+  }, [messages, queuedMessages.length, active?.id])
   const jumpToLatest = () => {
     const el = scrollRef.current
     if (!el) return
@@ -514,18 +482,8 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
     return extractAgentOptions(content).options ?? null
   }, [lastMessage, active?.provider])
 
-  // Shift+Tab on the view's controls cycles the tier ladder. The message editor
-  // handles it itself (AgentComposer); other text fields (an answer, a search)
-  // keep reverse focus navigation.
+  // ⌥1–9 picks one of the agent's reply options when the composer is empty.
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.shiftKey && (e.key === 'Tab' || e.code === 'Tab')) {
-      const target = e.target as HTMLElement | null
-      if (target && (target.isContentEditable || target.closest('[role="textbox"], textarea, input'))) return
-      e.preventDefault()
-      e.stopPropagation()
-      cycleTier()
-      return
-    }
     if (e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey && /^Digit[1-9]$/.test(e.code)) {
       const options = pickableOptions
       const canPick = !!options && (!isStreaming || !!conversationMode?.interruptWhileBusy)
@@ -538,7 +496,7 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
     }
   }
 
-  // Mission extensions (IntentSession mode): surface attributes + a dock above the composer.
+  // The mission extension's mode of this conversation (its Spec being built): surface attributes, steering while busy.
   const conversationMode = useMissionConversationMode(active?.id ?? null, refsProjectId)
   // One stable handler for every row (rows are memoised): reads the latest state.
   const pickRef = useRef<(option: string) => void>(() => {})
@@ -549,7 +507,7 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
     const last = lastPickRef.current
     if (last && last.option === option && last.conversationId === (active?.id ?? null) && now - last.at < REPEATED_PICK_MS) return
     lastPickRef.current = { conversationId: active?.id ?? null, option, at: now }
-    // Busy in Intent: the answer reaches the running turn at its next step (nothing is cut).
+    // Busy in a mode that steers: the answer reaches the running turn at its next step (nothing is cut).
     void send(option, isStreaming && conversationMode?.interruptWhileBusy ? { deliveryMode: 'steer' } : undefined)
   }
   const onPickOption = useCallback((option: string) => pickRef.current(option), [])
@@ -558,48 +516,23 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
   // `i` is the row's index in `messages`.
   const renderRow = (m: AgentMessageRow, i: number) => {
     const row = (() => {
-      // `system` rows are app-authored records, not chat bubbles. Some
-      // render as inline cards (the PR-decision card, safe-pr-review-flow);
-      // others are pure bookkeeping and render as nothing at all — the
-      // spec-framing marker that spends an answered frame is one of those.
-      // Anything unrecognised is defensively skipped instead of leaking
+      // `system` rows are app-authored records, not chat bubbles. Some render
+      // as an inline card or line; others are pure bookkeeping and render as
+      // nothing at all. Anything unrecognised (a new kind, or a card of a
+      // mission from before Specs) is defensively skipped instead of leaking
       // raw JSON, with a one-shot warn so a NEW kind is noticed.
       if (m.role === 'system') {
         if (isSilentSystemRow(m.content)) return null
-        // mission-rail-cards: the moment a run failed, as a slim trace
-        // (the run card itself carries the recovery actions).
-        if (FEATURE_MISSION_RAIL_CARDS) {
-          const failure = parseRunFailureRow(m.content)
-          if (failure) {
-            const failedEnvelope = failure.prDeliveryId ? prCards.byDeliveryId.get(failure.prDeliveryId) ?? null : null
-            return <AgentRunFailureMarker key={m.id} row={failure} conversationId={m.conversation_id} envelope={failedEnvelope} />
-          }
-        }
-        // pr-ci-loop: the optional "Watch and fix the PR's CI" offer (never attention).
-        const prCiOffer = parsePrCiOfferRow(m.content)
-        if (prCiOffer) return FEATURE_PR_CI_CARD ? <AgentPrCiOfferCard key={m.id} row={prCiOffer} conversationId={m.conversation_id} /> : null
-        // tapflow: "Test in Mobile Device" after a delivery of a mobile app (optional, never attention).
-        const mobileTestOffer = parseMobileTestOfferRow(m.content)
-        if (mobileTestOffer) return <AgentMobileTestOfferCard key={m.id} row={mobileTestOffer} />
         // tapflow: a run of the app's own tests (XCTest, Gradle, Flutter, Jest).
         const mobileTests = parseMobileTestsRow(m.content)
         if (mobileTests) return <AgentMobileTestsCard key={m.id} row={mobileTests} />
-        // Back to Intent: what the reviewer asked for (server-authored, once per delivery).
-        const flowReturn = parseFlowReturnBriefingRow(m.content)
-        if (flowReturn) return <AgentFlowReturnCard key={m.id} row={flowReturn} conversationId={m.conversation_id} />
-        // Intent delivered: the closing summary (server-authored, once per Intent).
-        const flowDelivered = parseFlowDeliveredRow(m.content)
-        if (flowDelivered) return <AgentFlowDeliveredCard key={m.id} row={flowDelivered} projectId={refsProjectId} conversationId={m.conversation_id} />
         // An external MCP client's change (mission-journal): one event line.
         const mcpAction = parseMcpActionRow(m.content)
         if (mcpAction) return <AgentMcpActionLine key={m.id} row={mcpAction} />
-        // Entered / left Intent: one event line at the boundary.
-        const flowBoundary = parseFlowBoundaryRow(m.content)
-        if (flowBoundary) return <AgentFlowBoundaryLine key={m.id} row={flowBoundary} />
         // The provider could not be reached: the card while the mission waits for the network.
         const networkLost = parseNetworkWaitRow(m.content)
         if (networkLost?.status === 'lost') return <MissionNetworkWaitCard key={m.id} row={networkLost} conversationId={m.conversation_id} latest={latestLostIds.has(m.id)} />
-        // Delivery healed / continued on its own: one quiet line, only when it happened.
+        // The mission healed or continued on its own: one quiet line, only when it happened.
         const health = parseMissionHealthRow(m.content)
         if (health) return <AgentMissionHealthLine key={m.id} row={health} />
         // A tool call the in-turn agent policy blocked.
@@ -614,36 +547,17 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
         // provider-quota: the turn stopped at the provider's usage limit.
         const usageLimit = parseUsageLimitRow(m.content)
         if (usageLimit) return <MissionUsageLimitCard key={m.id} row={usageLimit} conversationId={m.conversation_id} latest={m.id === latestUsageLimitId} installedProviders={installedProviders} onContinueWith={continueWithProvider} />
-        const envelope = prCards.byMessageId.get(m.id)
-        if (!envelope) {
-          if (prCards.duplicateMessageIds.has(m.id)) return null
-          if (!warnedSystemRows.has(m.id)) {
-            warnedSystemRows.add(m.id)
-            console.warn(`[agent-chat] skipping unrenderable system message ${m.id}`)
-          }
-          return null
+        if (!warnedSystemRows.has(m.id)) {
+          warnedSystemRows.add(m.id)
+          console.warn(`[agent-chat] skipping unrenderable system message ${m.id}`)
         }
-        // While the run is live, the strip above the composer shows it:
-        // its history slot only says it was launched (and opens it).
-        if (isPrEnvelopePinned(envelope)) {
-          return <AgentRunLaunchedLine key={m.id} envelope={envelope} conversationId={m.conversation_id} />
-        }
-        // A settled Intent → Spec run: its outcome line (the Intent's closing
-        // summary is the full card of that story); expands in place.
-        if (envelope.loopId === FLOW_SPEC_LOOP_ID) {
-          return <AgentSettledRunLine key={m.id} envelope={envelope} conversationId={m.conversation_id} />
-        }
-        if (envelope.decision === 'superseded' && supersededByCi.has(envelope.prDeliveryId)) return null
-        return <AgentPrDecisionCard key={m.id} envelope={envelope} conversationId={m.conversation_id} />
+        return null
       }
-      // mission-rail-cards: the automatic failure briefing is a server-
-      // authored user turn — a muted collapsible chip, never a bubble.
-      if (FEATURE_MISSION_RAIL_CARDS && systemBriefingRunId(m)) {
-        return <AgentSystemBriefing key={m.id} content={m.content} contextRefs={m.context_refs} />
-      }
+      // A turn Specrails sent on its own (the supervisor of a rail, a mission continuing
+      // after an outage): a muted collapsible chip, never a bubble.
+      if (automaticTurnKey(m)) return <AgentAutomaticTurn key={m.id} content={m.content} contextRefs={m.context_refs} />
       // Add project ▸ Talk it through in a mission: the app-written invitation is a welcome card.
       if (isMissionOpening(m)) return <MissionOpeningCard key={m.id} waiting={i === messages.length - 1} />
-      const railPinned = railProposals.pinnedMessageIds.has(m.id)
       const turnSubagents = m.role === 'assistant' ? subagentsForTurn(session, m.core_turn_id) : []
       const continuation = m.role === 'assistant' && (m.turn_origin === 'subagent' || m.turn_origin === 'system') ? m.turn_origin : null
       return (
@@ -655,22 +569,15 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
           content={m.content}
           messageId={m.id}
           intents={m.intents ?? null}
-          railProposalsPinned={railPinned}
           tolerantFences={isLocalEngineId(active?.provider)}
           createdAt={m.created_at}
-          modeMark={flowTurns.has(m.id) ? turnMark : null}
-          // Option chips are clickable only on the newest settled message —
-          // a streaming turn suppresses them everywhere, except in a mode
-          // that interrupts while busy (IntentSession): there a pick cuts the turn.
+          // Option chips are clickable only on the newest settled message: a
+          // streaming turn suppresses them everywhere, except in a mode that
+          // steers while busy, where a pick reaches the running turn.
           isLast={(!isStreaming || !!conversationMode?.interruptWhileBusy) && i === messages.length - 1}
-          // Problem-frame readings stay affordable (but disabled) while a
-          // turn streams, so the card doesn't silently go static mid-turn.
           isLatest={i === messages.length - 1}
-          isLatestSettledIntent={m.id === latestSettledIntentId}
-          isLatestSpecDraft={m.id === latestAssistantId && !m.source_message_id && !active?.archivedAt}
-          missionRailCardsEnabled={active?.missionRailCardsEnabled}
-          // Only the newest rows act on "a turn is in flight" (frame readings, extension
-          // cards): older rows keep a constant prop so a turn starting or ending does not
+          // Only the newest rows act on "a turn is in flight" (the cards of a message):
+          // older rows keep a constant prop so a turn starting or ending does not
           // re-render (re-parse) the whole transcript.
           isStreaming={isStreaming && (i >= messages.length - RECENT_STREAMING_AWARE_ROWS || m.id === latestAssistantId)}
           onPickOption={onPickOption}
@@ -683,19 +590,6 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
           conversationId={m.conversation_id}
           attachments={(m.attachment_ids ?? []).map((id) => attachmentById.get(id)).filter((att): att is AgentAttachment => !!att)}
         />
-        {railPinned && railProposals.pinned.filter((p) => p.messageId === m.id).map((p) => (
-          // The proposal waits in the run strip for Play / Dismiss — its
-          // chronological slot says it was proposed (and opens it).
-          <AgentRunEventLine
-            key={`proposal:${p.proposalIndex}`}
-            icon={Rocket}
-            testId="agent-rail-launch-proposed-line"
-            actionLabel={t('runStrip.event.openRun')}
-            onActivate={() => openRunStrip({ conversationId: m.conversation_id, key: proposalRunKey(p.messageId, p.proposalIndex) })}
-          >
-            {t('runStrip.event.proposed')}
-          </AgentRunEventLine>
-        ))}
         {subagentCard(turnSubagents, `subagents:${m.id}`)}
         {(placement.afterMessage.get(m.id) ?? []).map((group, index) => subagentCard(group, `subagents:${m.id}:${index}`))}
         </div>
@@ -715,14 +609,17 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
   }
 
   const inline = variant === 'inline'
-  // The inline surface caps the conversation column so it reads like Cursor's
-  // centered thread on wide screens; the floating panel fills its own frame.
+  // The inline surface caps the conversation column so it reads as a centered
+  // thread on wide screens; the floating panel fills its own frame.
+  // `overflow-clip`, not `overflow-hidden`: a hidden overflow is still a scroll
+  // container, so focusing or revealing something inside the Spec panel scrolled
+  // the whole column up and left a blank band under the composer.
   const threadClass = inline
-    ? 'mx-auto flex w-full max-w-[992px] min-h-0 flex-1 flex-col overflow-hidden'
-    : 'flex min-h-0 flex-1 flex-col overflow-hidden'
+    ? 'mx-auto flex w-full max-w-[992px] min-h-0 flex-1 flex-col overflow-clip'
+    : 'flex min-h-0 flex-1 flex-col overflow-clip'
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden" onKeyDown={onKeyDown} data-mission-surface {...conversationMode?.attributes}>
+    <div className="flex h-full min-h-0 flex-col overflow-clip" onKeyDown={onKeyDown} data-mission-surface {...conversationMode?.attributes}>
       {providersReady === false && (
         <div className="flex items-start gap-2 border-b border-border/50 bg-accent-warning/10 px-3 py-2 text-xs text-foreground">
           <PackageOpen className="mt-0.5 h-4 w-4 shrink-0 text-accent-warning" />
@@ -844,9 +741,9 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
         </AnimatePresence>
         </div>
 
-        {/* The run strip: the ONE live view of this mission's runs (launch
-            proposals, deliveries, the extension's Intent). Its panel opens the
-            run's full card above it, over the conversation. */}
+        {/* The run strip: the ONE live view of what this mission builds (its
+            Spec, its plan). Its panel opens the run's full card above it, over
+            the conversation. */}
         <AnimatePresence initial={false}>
           {active && (
             <motion.div
@@ -857,13 +754,7 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
               transition={{ duration: 0.2, ease: 'easeOut' }}
               className="shrink-0"
             >
-              <AgentRunStrip
-                conversationId={active.id}
-                projectId={refsProjectId}
-                inline={inline}
-                deliveries={currentPrCards.pinned}
-                proposals={railProposals.pinned}
-              />
+              <AgentRunStrip conversationId={active.id} projectId={refsProjectId} inline={inline} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -879,7 +770,7 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
               className="relative mx-auto w-full max-w-[960px]"
               data-testid="agent-composer-dock"
             >
-              <AgentComposer autoFocus={split.composerFocusId === active?.id} showModeBadge={false} queueEditRequest={queueEditRequest} focusShortcut />
+              <AgentComposer autoFocus={split.composerFocusId === active?.id} queueEditRequest={queueEditRequest} focusShortcut />
             </motion.div>
           </div>
         ) : (
@@ -891,22 +782,6 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
         )}
         </>}
       </div>
-
-      {/* Job/loop-run ref chip clicked: the mission-mode job detail modal,
-          scoped to the mission's PINNED project (never the active one). */}
-      {jobRef && (
-        <Suspense fallback={null}>
-          <JobDetailModal jobId={jobRef.jobId} projectId={jobRef.projectId} onClose={closeJobRef} />
-        </Suspense>
-      )}
-
-      {/* Loop ref chip resolved (factory id, or a uuid that turned out to be a
-          loop definition): the read-only loop preview — loops are app-global. */}
-      {loopRef && (
-        <Suspense fallback={null}>
-          <LoopPreviewModal loop={loopRef} onClose={closeLoopRef} />
-        </Suspense>
-      )}
 
       {/* Activity chip clicked: the turn's execution log (tool calls with
           input/output previews + copy affordances). Same z-[65] portal tier. */}

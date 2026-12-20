@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 2227 source/build files. Nearby tests are linked where names
+Includes 1339 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -13,11 +13,9 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [args.ts](../../cli/args.ts)
 - [desktop-client.ts](../../cli/desktop-client.ts)
 - [desktop-control.ts](../../cli/desktop-control.ts)
-- [format.ts](../../cli/format.ts)
 - [help.ts](../../cli/help.ts)
 - [mcp-connect.ts](../../cli/mcp-connect.ts) · [test](../../cli/mcp-connect.test.ts)
 - [output.ts](../../cli/output.ts)
-- [run-command.ts](../../cli/run-command.ts)
 - [specrails-desktop.ts](../../cli/specrails-desktop.ts) · [test](../../cli/specrails-desktop.test.ts)
 - [status.ts](../../cli/status.ts)
 - [win-spawn.ts](../../cli/win-spawn.ts) · [test](../../cli/win-spawn.test.ts)
@@ -34,21 +32,19 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## client/src/components
 
 - [ArcSidebar.tsx](../../client/src/components/ArcSidebar.tsx) · [test](../../client/src/components/__tests__/ArcSidebar.test.tsx)
+- [AttachmentPreviewLightbox.tsx](../../client/src/components/AttachmentPreviewLightbox.tsx) · [test](../../client/src/components/__tests__/AttachmentPreviewLightbox.test.tsx)
 - [CommandPalette.tsx](../../client/src/components/CommandPalette.tsx) · [test](../../client/src/components/__tests__/CommandPalette.test.tsx)
 - [ConceptHint.tsx](../../client/src/components/ConceptHint.tsx)
 - [DesktopUpdateChip.tsx](../../client/src/components/DesktopUpdateChip.tsx)
+- [Halo.tsx](../../client/src/components/Halo.tsx)
 - [HelpHint.tsx](../../client/src/components/HelpHint.tsx) · [test](../../client/src/components/__tests__/HelpHint.test.tsx)
-- [InitialCommitButton.tsx](../../client/src/components/InitialCommitButton.tsx)
 - [KeepAwakeControl.tsx](../../client/src/components/KeepAwakeControl.tsx) · [test](../../client/src/components/__tests__/KeepAwakeControl.test.tsx)
 - [KeyboardShortcutsCheatsheet.tsx](../../client/src/components/KeyboardShortcutsCheatsheet.tsx) · [test](../../client/src/components/__tests__/KeyboardShortcutsCheatsheet.test.tsx)
-- [LaunchForecast.tsx](../../client/src/components/LaunchForecast.tsx) · [test](../../client/src/components/__tests__/LaunchForecast.test.tsx)
 - [LiveAnnouncer.tsx](../../client/src/components/LiveAnnouncer.tsx) · [test](../../client/src/components/__tests__/LiveAnnouncer.test.tsx)
 - [MissionFilterMenu.tsx](../../client/src/components/MissionFilterMenu.tsx)
 - [PlaceNavButtons.tsx](../../client/src/components/PlaceNavButtons.tsx) · [test](../../client/src/components/__tests__/PlaceNavButtons.test.tsx)
-- [ProjectLayout.tsx](../../client/src/components/ProjectLayout.tsx) · [test](../../client/src/components/__tests__/ProjectLayout.test.tsx)
+- [ProjectLayout.tsx](../../client/src/components/ProjectLayout.tsx)
 - [ProjectRightSidebar.tsx](../../client/src/components/ProjectRightSidebar.tsx) · [test](../../client/src/components/__tests__/ProjectRightSidebar.test.tsx)
-- [RunCapChoiceDialog.tsx](../../client/src/components/RunCapChoiceDialog.tsx)
-- [ShellErrorBoundary.tsx](../../client/src/components/ShellErrorBoundary.tsx) · [test](../../client/src/components/__tests__/ShellErrorBoundary.test.tsx)
 - [SidebarResizeGrip.tsx](../../client/src/components/SidebarResizeGrip.tsx)
 - [SplitViewShell.tsx](../../client/src/components/SplitViewShell.tsx) · [test](../../client/src/components/__tests__/SplitViewShell.test.tsx)
 - [StatusBar.tsx](../../client/src/components/StatusBar.tsx) · [test](../../client/src/components/__tests__/StatusBar.test.tsx)
@@ -63,7 +59,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## client/src/components/brand
 
-- [DeliveryArrival.tsx](../../client/src/components/brand/DeliveryArrival.tsx)
 - [RailMark.tsx](../../client/src/components/brand/RailMark.tsx)
 - [RailTrack.tsx](../../client/src/components/brand/RailTrack.tsx)
 
@@ -77,12 +72,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [settings-search.ts](../../client/src/components/command-palette/settings-search.ts)
 - [snippet.ts](../../client/src/components/command-palette/snippet.ts)
 - [useScopedSearch.ts](../../client/src/components/command-palette/useScopedSearch.ts)
-
-## client/src/components/run-question
-
-- [RunQuestionCard.tsx](../../client/src/components/run-question/RunQuestionCard.tsx) · [test](../../client/src/components/run-question/__tests__/RunQuestionCard.test.tsx)
-- [RunQuestionOption.tsx](../../client/src/components/run-question/RunQuestionOption.tsx)
-- [run-question.ts](../../client/src/components/run-question/run-question.ts)
 
 ## client/src/components/ui
 
@@ -103,7 +92,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [load-error.tsx](../../client/src/components/ui/load-error.tsx)
 - [overflow-actions.tsx](../../client/src/components/ui/overflow-actions.tsx)
 - [page-header.tsx](../../client/src/components/ui/page-header.tsx)
-- [popover.tsx](../../client/src/components/ui/popover.tsx) · [test](../../client/src/components/ui/__tests__/popover.test.tsx)
 - [segmented-control.tsx](../../client/src/components/ui/segmented-control.tsx)
 - [select.tsx](../../client/src/components/ui/select.tsx) · [test](../../client/src/components/ui/__tests__/select.test.tsx)
 - [skeleton.tsx](../../client/src/components/ui/skeleton.tsx)
@@ -127,7 +115,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## client/src/demo-mode
 
-- [demo-api.ts](../../client/src/demo-mode/demo-api.ts)
+- [demo-api.ts](../../client/src/demo-mode/demo-api.ts) · [test](../../client/src/demo-mode/__tests__/demo-api.test.ts)
 - [demo-entry.tsx](../../client/src/demo-mode/demo-entry.tsx)
 
 ## client/src/demo-mode/tour
@@ -140,64 +128,24 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [timeline.ts](../../client/src/demo-mode/tour/timeline.ts)
 - [tour-store.ts](../../client/src/demo-mode/tour/tour-store.ts)
 
-## client/src/features/agents/components
-
-- [AgentRoleFields.tsx](../../client/src/features/agents/components/AgentRoleFields.tsx) · [test](../../client/src/features/agents/components/__tests__/AgentRoleFields.test.tsx)
-- [AgentStudio.tsx](../../client/src/features/agents/components/AgentStudio.tsx)
-- [AgentsCatalogTab.tsx](../../client/src/features/agents/components/AgentsCatalogTab.tsx) · [test](../../client/src/features/agents/components/__tests__/AgentsCatalogTab.test.tsx)
-- [AiRefineOverlay.tsx](../../client/src/features/agents/components/AiRefineOverlay.tsx)
-- [ProfileAnalyticsCard.tsx](../../client/src/features/agents/components/ProfileAnalyticsCard.tsx)
-- [ProfileEditor.tsx](../../client/src/features/agents/components/ProfileEditor.tsx) · [test](../../client/src/features/agents/components/__tests__/ProfileEditor.test.tsx)
-- [ProfilesTab.tsx](../../client/src/features/agents/components/ProfilesTab.tsx)
-- [PromptDialog.tsx](../../client/src/features/agents/components/PromptDialog.tsx)
-- [RailEffortSelector.tsx](../../client/src/features/agents/components/RailEffortSelector.tsx) · [test](../../client/src/features/agents/components/__tests__/RailEffortSelector.test.tsx)
-- [RailEngineSelector.tsx](../../client/src/features/agents/components/RailEngineSelector.tsx) · [test](../../client/src/features/agents/components/__tests__/RailEngineSelector.test.tsx)
-- [RailLoopSelector.tsx](../../client/src/features/agents/components/RailLoopSelector.tsx) · [test](../../client/src/features/agents/components/__tests__/RailLoopSelector.test.tsx)
-- [RailModelSelector.tsx](../../client/src/features/agents/components/RailModelSelector.tsx) · [test](../../client/src/features/agents/components/__tests__/RailModelSelector.test.tsx)
-- [RailProfileSelector.tsx](../../client/src/features/agents/components/RailProfileSelector.tsx) · [test](../../client/src/features/agents/components/__tests__/RailProfileSelector.test.tsx)
-- [RoutingRuleDialog.tsx](../../client/src/features/agents/components/RoutingRuleDialog.tsx) · [test](../../client/src/features/agents/components/__tests__/RoutingRuleDialog.test.tsx)
-- [agentTemplates.ts](../../client/src/features/agents/components/agentTemplates.ts)
-- [types.ts](../../client/src/features/agents/components/types.ts)
-
-## client/src/features/agents/hooks
-
-- [useAgentRefine.ts](../../client/src/features/agents/hooks/useAgentRefine.ts)
-
-## client/src/features/agents/lib
-
-- [agent-role-metadata.ts](../../client/src/features/agents/lib/agent-role-metadata.ts)
-
-## client/src/features/agents/pages
-
-- [AgentsPage.tsx](../../client/src/features/agents/pages/AgentsPage.tsx) · [test](../../client/src/features/agents/pages/__tests__/AgentsPage.test.tsx)
-
 ## client/src/features/analytics/components
 
 - [BudgetCard.tsx](../../client/src/features/analytics/components/BudgetCard.tsx) · [test](../../client/src/features/analytics/components/__tests__/BudgetCard.test.tsx)
 - [ChartTooltip.tsx](../../client/src/features/analytics/components/ChartTooltip.tsx)
 - [CostScatter.tsx](../../client/src/features/analytics/components/CostScatter.tsx) · [test](../../client/src/features/analytics/components/__tests__/CostScatter.test.tsx)
 - [CostValue.tsx](../../client/src/features/analytics/components/CostValue.tsx) · [test](../../client/src/features/analytics/components/__tests__/CostValue.test.tsx)
-- [DecisionTimesCard.tsx](../../client/src/features/analytics/components/DecisionTimesCard.tsx) · [test](../../client/src/features/analytics/components/__tests__/DecisionTimesCard.test.tsx)
 - [ExportDropdown.tsx](../../client/src/features/analytics/components/ExportDropdown.tsx) · [test](../../client/src/features/analytics/components/__tests__/ExportDropdown.test.tsx)
 - [InfoHint.tsx](../../client/src/features/analytics/components/InfoHint.tsx)
 - [InvocationsTable.tsx](../../client/src/features/analytics/components/InvocationsTable.tsx) · [test](../../client/src/features/analytics/components/__tests__/InvocationsTable.test.tsx)
-- [LegacyWorkflowUsage.tsx](../../client/src/features/analytics/components/LegacyWorkflowUsage.tsx) · [test](../../client/src/features/analytics/components/__tests__/LegacyWorkflowUsage.test.tsx)
-- [LoopEconomicsCard.tsx](../../client/src/features/analytics/components/LoopEconomicsCard.tsx) · [test](../../client/src/features/analytics/components/__tests__/LoopEconomicsCard.test.tsx)
 - [ModelBreakdown.tsx](../../client/src/features/analytics/components/ModelBreakdown.tsx) · [test](../../client/src/features/analytics/components/__tests__/ModelBreakdown.test.tsx)
 - [ModelName.tsx](../../client/src/features/analytics/components/ModelName.tsx)
 - [PeriodSelector.tsx](../../client/src/features/analytics/components/PeriodSelector.tsx) · [test](../../client/src/features/analytics/components/__tests__/PeriodSelector.test.tsx)
 - [ProviderBreakdownCard.tsx](../../client/src/features/analytics/components/ProviderBreakdownCard.tsx) · [test](../../client/src/features/analytics/components/__tests__/ProviderBreakdownCard.test.tsx)
-- [QuickVsExploreCard.tsx](../../client/src/features/analytics/components/QuickVsExploreCard.tsx) · [test](../../client/src/features/analytics/components/__tests__/QuickVsExploreCard.test.tsx)
 - [SpendBreakdownCard.tsx](../../client/src/features/analytics/components/SpendBreakdownCard.tsx) · [test](../../client/src/features/analytics/components/__tests__/SpendBreakdownCard.test.tsx)
 - [SpendingHero.tsx](../../client/src/features/analytics/components/SpendingHero.tsx) · [test](../../client/src/features/analytics/components/__tests__/SpendingHero.test.tsx)
 - [SpendingTimeline.tsx](../../client/src/features/analytics/components/SpendingTimeline.tsx) · [test](../../client/src/features/analytics/components/__tests__/SpendingTimeline.test.tsx)
-- [TicketSpendingLine.tsx](../../client/src/features/analytics/components/TicketSpendingLine.tsx) · [test](../../client/src/features/analytics/components/__tests__/TicketSpendingLine.test.tsx)
 - [TopTicketsCrossSurface.tsx](../../client/src/features/analytics/components/TopTicketsCrossSurface.tsx) · [test](../../client/src/features/analytics/components/__tests__/TopTicketsCrossSurface.test.tsx)
 - [WhatIfPanel.tsx](../../client/src/features/analytics/components/WhatIfPanel.tsx)
-
-## client/src/features/analytics/hooks
-
-- [useActivity.ts](../../client/src/features/analytics/hooks/useActivity.ts) · [test](../../client/src/features/analytics/hooks/__tests__/useActivity.test.ts)
 
 ## client/src/features/analytics/lib
 
@@ -208,7 +156,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## client/src/features/analytics/pages
 
-- [ActivityFeedPage.tsx](../../client/src/features/analytics/pages/ActivityFeedPage.tsx) · [test](../../client/src/features/analytics/pages/__tests__/ActivityFeedPage.test.tsx)
 - [AnalyticsPage.tsx](../../client/src/features/analytics/pages/AnalyticsPage.tsx) · [test](../../client/src/features/analytics/pages/__tests__/AnalyticsPage.test.tsx)
 - [DesktopAnalyticsPage.tsx](../../client/src/features/analytics/pages/DesktopAnalyticsPage.tsx) · [test](../../client/src/features/analytics/pages/__tests__/DesktopAnalyticsPage.test.tsx)
 
@@ -228,9 +175,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [ExecutionSlotsSection.tsx](../../client/src/features/background/components/ExecutionSlotsSection.tsx) · [test](../../client/src/features/background/components/__tests__/ExecutionSlotsSection.test.tsx)
 - [MemoryNotice.tsx](../../client/src/features/background/components/MemoryNotice.tsx)
 - [MissionResourcesPanel.tsx](../../client/src/features/background/components/MissionResourcesPanel.tsx) · [test](../../client/src/features/background/components/__tests__/MissionResourcesPanel.test.tsx)
-- [RetainedWorktreesSection.tsx](../../client/src/features/background/components/RetainedWorktreesSection.tsx) · [test](../../client/src/features/background/components/__tests__/RetainedWorktreesSection.test.tsx)
-- [RunPortsSection.tsx](../../client/src/features/background/components/RunPortsSection.tsx) · [test](../../client/src/features/background/components/__tests__/RunPortsSection.test.tsx)
-- [SafetyArchivesSection.tsx](../../client/src/features/background/components/SafetyArchivesSection.tsx) · [test](../../client/src/features/background/components/__tests__/SafetyArchivesSection.test.tsx)
+- [SpecPortsSection.tsx](../../client/src/features/background/components/SpecPortsSection.tsx) · [test](../../client/src/features/background/components/__tests__/SpecPortsSection.test.tsx)
 
 ## client/src/features/background/context
 
@@ -241,8 +186,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [useAppResources.ts](../../client/src/features/background/hooks/useAppResources.ts)
 - [useExecutionSlots.ts](../../client/src/features/background/hooks/useExecutionSlots.ts)
 - [useMissionResourceHistory.ts](../../client/src/features/background/hooks/useMissionResourceHistory.ts) · [test](../../client/src/features/background/hooks/__tests__/useMissionResourceHistory.test.ts)
-- [useRetainedWorktrees.ts](../../client/src/features/background/hooks/useRetainedWorktrees.ts)
-- [useRunPorts.ts](../../client/src/features/background/hooks/useRunPorts.ts)
+- [useSpecPorts.ts](../../client/src/features/background/hooks/useSpecPorts.ts)
 
 ## client/src/features/background/lib
 
@@ -252,15 +196,12 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [format-bytes.ts](../../client/src/features/background/lib/format-bytes.ts)
 - [mission-resource-history.ts](../../client/src/features/background/lib/mission-resource-history.ts) · [test](../../client/src/features/background/lib/__tests__/mission-resource-history.test.ts)
 - [mission-resources-api.ts](../../client/src/features/background/lib/mission-resources-api.ts)
-- [retained-worktrees-api.ts](../../client/src/features/background/lib/retained-worktrees-api.ts)
-- [retained-worktrees-model.ts](../../client/src/features/background/lib/retained-worktrees-model.ts)
-- [run-ports-api.ts](../../client/src/features/background/lib/run-ports-api.ts)
+- [spec-ports-api.ts](../../client/src/features/background/lib/spec-ports-api.ts)
 
 ## client/src/features/browser/components/browser-capture
 
 - [AnnotationEditor.tsx](../../client/src/features/browser/components/browser-capture/AnnotationEditor.tsx) · [test](../../client/src/features/browser/components/browser-capture/AnnotationEditor.test.tsx)
 - [BrowserCaptureModal.tsx](../../client/src/features/browser/components/browser-capture/BrowserCaptureModal.tsx) · [test](../../client/src/features/browser/components/browser-capture/BrowserCaptureModal.test.tsx)
-- [CapturedDomPanel.tsx](../../client/src/features/browser/components/browser-capture/CapturedDomPanel.tsx) · [test](../../client/src/features/browser/components/browser-capture/CapturedDomPanel.test.tsx)
 - [NativeBrowserPane.tsx](../../client/src/features/browser/components/browser-capture/NativeBrowserPane.tsx) · [test](../../client/src/features/browser/components/browser-capture/NativeBrowserPane.test.tsx)
 - [WebViewModal.tsx](../../client/src/features/browser/components/browser-capture/WebViewModal.tsx) · [test](../../client/src/features/browser/components/browser-capture/WebViewModal.test.tsx)
 - [useBrowserCaptureSession.ts](../../client/src/features/browser/components/browser-capture/useBrowserCaptureSession.ts)
@@ -275,78 +216,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [annotations.ts](../../client/src/features/browser/lib/annotations.ts) · [test](../../client/src/features/browser/lib/annotations.test.ts)
 - [browser-capture.ts](../../client/src/features/browser/lib/browser-capture.ts) · [test](../../client/src/features/browser/lib/browser-capture.test.ts)
 - [browser-frame-pipeline.ts](../../client/src/features/browser/lib/browser-frame-pipeline.ts) · [test](../../client/src/features/browser/lib/browser-frame-pipeline.test.ts)
-- [frame-activity.ts](../../client/src/features/browser/lib/frame-activity.ts) · [test](../../client/src/features/browser/lib/__tests__/frame-activity.test.ts)
 - [native-browser.ts](../../client/src/features/browser/lib/native-browser.ts) · [test](../../client/src/features/browser/lib/__tests__/native-browser.test.ts)
-
-## client/src/features/builder/components/project-builder
-
-- [BlueprintCommitForm.tsx](../../client/src/features/builder/components/project-builder/BlueprintCommitForm.tsx)
-- [BlueprintPanel.tsx](../../client/src/features/builder/components/project-builder/BlueprintPanel.tsx)
-- [BlueprintReadiness.tsx](../../client/src/features/builder/components/project-builder/BlueprintReadiness.tsx)
-- [BlueprintSpecModal.tsx](../../client/src/features/builder/components/project-builder/BlueprintSpecModal.tsx)
-- [BuilderComposer.tsx](../../client/src/features/builder/components/project-builder/BuilderComposer.tsx)
-- [BuilderConversation.tsx](../../client/src/features/builder/components/project-builder/BuilderConversation.tsx)
-- [BuilderDecisionCard.tsx](../../client/src/features/builder/components/project-builder/BuilderDecisionCard.tsx)
-- [BuilderDoneMilestone.tsx](../../client/src/features/builder/components/project-builder/BuilderDoneMilestone.tsx)
-- [BuilderGenerationProgress.tsx](../../client/src/features/builder/components/project-builder/BuilderGenerationProgress.tsx)
-- [BuilderHalo.tsx](../../client/src/features/builder/components/project-builder/BuilderHalo.tsx)
-- [BuilderRecentBlueprints.tsx](../../client/src/features/builder/components/project-builder/BuilderRecentBlueprints.tsx)
-- [BuilderSidebarEntry.tsx](../../client/src/features/builder/components/project-builder/BuilderSidebarEntry.tsx)
-- [MilestoneGenerateShell.tsx](../../client/src/features/builder/components/project-builder/MilestoneGenerateShell.tsx)
-- [MilestoneGenerationControls.tsx](../../client/src/features/builder/components/project-builder/MilestoneGenerationControls.tsx)
-- [MilestoneLaunchControls.tsx](../../client/src/features/builder/components/project-builder/MilestoneLaunchControls.tsx)
-- [MilestoneProgressCard.tsx](../../client/src/features/builder/components/project-builder/MilestoneProgressCard.tsx)
-
-## client/src/features/builder/hooks
-
-- [useBuilderSession.ts](../../client/src/features/builder/hooks/useBuilderSession.ts)
-- [useMilestoneNotifications.ts](../../client/src/features/builder/hooks/useMilestoneNotifications.ts)
-- [useMilestoneProgress.ts](../../client/src/features/builder/hooks/useMilestoneProgress.ts)
-- [useOpenMilestoneRail.ts](../../client/src/features/builder/hooks/useOpenMilestoneRail.ts)
-- [useResumeRailRun.ts](../../client/src/features/builder/hooks/useResumeRailRun.ts)
-
-## client/src/features/builder/lib
-
-- [blueprint-draft.ts](../../client/src/features/builder/lib/blueprint-draft.ts) · [test](../../client/src/features/builder/lib/__tests__/blueprint-draft.test.ts)
-- [blueprint-readiness.ts](../../client/src/features/builder/lib/blueprint-readiness.ts) · [test](../../client/src/features/builder/lib/__tests__/blueprint-readiness.test.ts)
-- [blueprint-spec-quality.ts](../../client/src/features/builder/lib/blueprint-spec-quality.ts) · [test](../../client/src/features/builder/lib/__tests__/blueprint-spec-quality.test.ts)
-- [format-duration.ts](../../client/src/features/builder/lib/format-duration.ts) · [test](../../client/src/features/builder/lib/format-duration.test.ts)
-- [milestone-launch.ts](../../client/src/features/builder/lib/milestone-launch.ts) · [test](../../client/src/features/builder/lib/__tests__/milestone-launch.test.ts)
-- [milestone-progress.ts](../../client/src/features/builder/lib/milestone-progress.ts) · [test](../../client/src/features/builder/lib/__tests__/milestone-progress.test.ts)
-- [milestone-toast.ts](../../client/src/features/builder/lib/milestone-toast.ts) · [test](../../client/src/features/builder/lib/milestone-toast.test.ts)
-
-## client/src/features/chat/components
-
-- [AttachmentChip.tsx](../../client/src/features/chat/components/AttachmentChip.tsx) · [test](../../client/src/features/chat/components/__tests__/AttachmentChip.test.tsx)
-- [AttachmentPreviewLightbox.tsx](../../client/src/features/chat/components/AttachmentPreviewLightbox.tsx) · [test](../../client/src/features/chat/components/__tests__/AttachmentPreviewLightbox.test.tsx)
-- [AttachmentsSection.tsx](../../client/src/features/chat/components/AttachmentsSection.tsx) · [test](../../client/src/features/chat/components/__tests__/AttachmentsSection.test.tsx)
-- [ChatHeader.tsx](../../client/src/features/chat/components/ChatHeader.tsx) · [test](../../client/src/features/chat/components/__tests__/ChatHeader.test.tsx)
-- [ChatInput.tsx](../../client/src/features/chat/components/ChatInput.tsx) · [test](../../client/src/features/chat/components/__tests__/ChatInput.test.tsx)
-- [ChatPanel.tsx](../../client/src/features/chat/components/ChatPanel.tsx) · [test](../../client/src/features/chat/components/__tests__/ChatPanel.test.tsx)
-- [CommandProposal.tsx](../../client/src/features/chat/components/CommandProposal.tsx) · [test](../../client/src/features/chat/components/__tests__/CommandProposal.test.tsx)
-- [ContextScopeChecks.tsx](../../client/src/features/chat/components/ContextScopeChecks.tsx) · [test](../../client/src/features/chat/components/__tests__/ContextScopeChecks.test.tsx)
-- [ContextScopeSlider.tsx](../../client/src/features/chat/components/ContextScopeSlider.tsx) · [test](../../client/src/features/chat/components/__tests__/ContextScopeSlider.test.tsx)
-- [MessageBubble.tsx](../../client/src/features/chat/components/MessageBubble.tsx) · [test](../../client/src/features/chat/components/__tests__/MessageBubble.test.tsx)
-- [MessageList.tsx](../../client/src/features/chat/components/MessageList.tsx) · [test](../../client/src/features/chat/components/__tests__/MessageList.test.tsx)
-- [RichAttachmentEditor.tsx](../../client/src/features/chat/components/RichAttachmentEditor.tsx) · [test](../../client/src/features/chat/components/__tests__/RichAttachmentEditor.test.tsx)
-
-## client/src/features/chat/hooks
-
-- [useChat.ts](../../client/src/features/chat/hooks/useChat.ts) · [test](../../client/src/features/chat/hooks/__tests__/useChat.test.ts)
-- [useContextBudget.ts](../../client/src/features/chat/hooks/useContextBudget.ts)
-- [useContextScope.ts](../../client/src/features/chat/hooks/useContextScope.ts)
-
-## client/src/features/chat/lib
-
-- [attachments.ts](../../client/src/features/chat/lib/attachments.ts) · [test](../../client/src/features/chat/lib/__tests__/attachments.test.ts)
-
-## client/src/features/chat/types
-
-- [context-scope.ts](../../client/src/features/chat/types/context-scope.ts) · [test](../../client/src/features/chat/types/__tests__/context-scope.test.ts)
-
-## client/src/features/code/components/ai-edit
-
-- [AiEditShell.tsx](../../client/src/features/code/components/ai-edit/AiEditShell.tsx) · [test](../../client/src/features/code/components/ai-edit/__tests__/AiEditShell.test.tsx)
 
 ## client/src/features/code/components/code-explorer
 
@@ -365,7 +235,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## client/src/features/code/lib
 
-- [git-refresh.ts](../../client/src/features/code/lib/git-refresh.ts) · [test](../../client/src/features/code/lib/__tests__/git-refresh.test.ts)
 - [monaco-setup.ts](../../client/src/features/code/lib/monaco-setup.ts)
 
 ## client/src/features/code/pages
@@ -385,91 +254,26 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [BoardDragOverlay.tsx](../../client/src/features/dashboard/components/BoardDragOverlay.tsx)
 - [BoardSpecDetailModal.tsx](../../client/src/features/dashboard/components/BoardSpecDetailModal.tsx)
 - [DashboardSplitter.tsx](../../client/src/features/dashboard/components/DashboardSplitter.tsx) · [test](../../client/src/features/dashboard/components/__tests__/DashboardSplitter.test.tsx)
-- [RailLaunchDialogs.tsx](../../client/src/features/dashboard/components/RailLaunchDialogs.tsx)
 
 ## client/src/features/dashboard/hooks
 
 - [useBoardDnd.ts](../../client/src/features/dashboard/hooks/useBoardDnd.ts)
 - [useBoardPalette.ts](../../client/src/features/dashboard/hooks/useBoardPalette.ts)
-- [useBoardRails.ts](../../client/src/features/dashboard/hooks/useBoardRails.ts)
 - [useBoardSpecColumns.ts](../../client/src/features/dashboard/hooks/useBoardSpecColumns.ts) · [test](../../client/src/features/dashboard/hooks/__tests__/useBoardSpecColumns.test.ts)
 - [useBoardViewPrefs.ts](../../client/src/features/dashboard/hooks/useBoardViewPrefs.ts)
 - [useDashboardSplit.ts](../../client/src/features/dashboard/hooks/useDashboardSplit.ts)
-- [useRailConfigHandlers.ts](../../client/src/features/dashboard/hooks/useRailConfigHandlers.ts)
-- [useRailCrud.ts](../../client/src/features/dashboard/hooks/useRailCrud.ts)
-- [useRailLaunch.ts](../../client/src/features/dashboard/hooks/useRailLaunch.ts)
-- [useRailServerSync.ts](../../client/src/features/dashboard/hooks/useRailServerSync.ts)
-- [useRailTicketMoves.ts](../../client/src/features/dashboard/hooks/useRailTicketMoves.ts)
-- [useRailWsEvents.ts](../../client/src/features/dashboard/hooks/useRailWsEvents.ts)
 - [useSpecBulkActions.tsx](../../client/src/features/dashboard/hooks/useSpecBulkActions.tsx) · [test](../../client/src/features/dashboard/hooks/__tests__/useSpecBulkActions.test.tsx)
 - [useSpecDetailPlace.ts](../../client/src/features/dashboard/hooks/useSpecDetailPlace.ts)
+- [useSpecOrder.ts](../../client/src/features/dashboard/hooks/useSpecOrder.ts)
 
 ## client/src/features/dashboard/lib
 
-- [board-rails.ts](../../client/src/features/dashboard/lib/board-rails.ts)
 - [dashboard-dnd.ts](../../client/src/features/dashboard/lib/dashboard-dnd.ts) · [test](../../client/src/features/dashboard/lib/__tests__/dashboard-dnd.test.ts)
+- [spec-order.ts](../../client/src/features/dashboard/lib/spec-order.ts)
 
 ## client/src/features/dashboard/pages
 
 - [DashboardPage.tsx](../../client/src/features/dashboard/pages/DashboardPage.tsx) · [test](../../client/src/features/dashboard/pages/__tests__/DashboardPage.test.tsx)
-
-## client/src/features/delivery/components
-
-- [LocalStashNotice.tsx](../../client/src/features/delivery/components/LocalStashNotice.tsx)
-- [LoopChip.tsx](../../client/src/features/delivery/components/LoopChip.tsx) · [test](../../client/src/features/delivery/components/__tests__/LoopChip.test.tsx)
-- [MergePreviewLine.tsx](../../client/src/features/delivery/components/MergePreviewLine.tsx) · [test](../../client/src/features/delivery/components/__tests__/MergePreviewLine.test.tsx)
-- [RailPrDecisionStrip.tsx](../../client/src/features/delivery/components/RailPrDecisionStrip.tsx) · [test](../../client/src/features/delivery/components/__tests__/RailPrDecisionStrip.test.tsx)
-- [RepositoryDeliveries.tsx](../../client/src/features/delivery/components/RepositoryDeliveries.tsx) · [test](../../client/src/features/delivery/components/__tests__/RepositoryDeliveries.test.tsx)
-- [SafetyArchiveNotice.tsx](../../client/src/features/delivery/components/SafetyArchiveNotice.tsx) · [test](../../client/src/features/delivery/components/__tests__/SafetyArchiveNotice.test.tsx)
-- [TargetPrLaunchDialog.tsx](../../client/src/features/delivery/components/TargetPrLaunchDialog.tsx)
-- [TopRiskLine.tsx](../../client/src/features/delivery/components/TopRiskLine.tsx) · [test](../../client/src/features/delivery/components/__tests__/TopRiskLine.test.tsx)
-
-## client/src/features/delivery/components/review-packet
-
-- [AgentActionsSummary.tsx](../../client/src/features/delivery/components/review-packet/AgentActionsSummary.tsx)
-- [ChangesTab.tsx](../../client/src/features/delivery/components/review-packet/ChangesTab.tsx) · [test](../../client/src/features/delivery/components/review-packet/__tests__/ChangesTab.test.tsx)
-- [NeedsHumanEyes.tsx](../../client/src/features/delivery/components/review-packet/NeedsHumanEyes.tsx)
-- [PacketBaseline.tsx](../../client/src/features/delivery/components/review-packet/PacketBaseline.tsx)
-- [PacketDerivation.tsx](../../client/src/features/delivery/components/review-packet/PacketDerivation.tsx) · [test](../../client/src/features/delivery/components/review-packet/PacketDerivation.test.tsx)
-- [PacketMarkdown.tsx](../../client/src/features/delivery/components/review-packet/PacketMarkdown.tsx)
-- [PacketMergePreview.tsx](../../client/src/features/delivery/components/review-packet/PacketMergePreview.tsx)
-- [RequirementsDemonstrated.tsx](../../client/src/features/delivery/components/review-packet/RequirementsDemonstrated.tsx)
-- [WhatToLookAt.tsx](../../client/src/features/delivery/components/review-packet/WhatToLookAt.tsx)
-
-## client/src/features/delivery/components/review-packet/changes
-
-- [AnnotationCard.tsx](../../client/src/features/delivery/components/review-packet/changes/AnnotationCard.tsx)
-- [AskAgentForm.tsx](../../client/src/features/delivery/components/review-packet/changes/AskAgentForm.tsx)
-- [ChangesFileTree.tsx](../../client/src/features/delivery/components/review-packet/changes/ChangesFileTree.tsx)
-- [DiffView.tsx](../../client/src/features/delivery/components/review-packet/changes/DiffView.tsx)
-
-## client/src/features/delivery/context
-
-- [RailPrDecisionContext.tsx](../../client/src/features/delivery/context/RailPrDecisionContext.tsx) · [test](../../client/src/features/delivery/context/__tests__/RailPrDecisionContext.test.tsx)
-
-## client/src/features/delivery/hooks
-
-- [useDeliveryRecovery.ts](../../client/src/features/delivery/hooks/useDeliveryRecovery.ts)
-- [useMergePreview.ts](../../client/src/features/delivery/hooks/useMergePreview.ts)
-- [useRowVirtualizer.ts](../../client/src/features/delivery/hooks/useRowVirtualizer.ts)
-
-## client/src/features/delivery/lib
-
-- [base-moved.ts](../../client/src/features/delivery/lib/base-moved.ts)
-- [changes-model.ts](../../client/src/features/delivery/lib/changes-model.ts) · [test](../../client/src/features/delivery/lib/__tests__/changes-model.test.ts)
-- [delivery-run-state.ts](../../client/src/features/delivery/lib/delivery-run-state.ts) · [test](../../client/src/features/delivery/lib/__tests__/delivery-run-state.test.ts)
-- [merge-preview-store.ts](../../client/src/features/delivery/lib/merge-preview-store.ts)
-- [merge-preview.ts](../../client/src/features/delivery/lib/merge-preview.ts)
-- [packet-verbs.ts](../../client/src/features/delivery/lib/packet-verbs.ts) · [test](../../client/src/features/delivery/lib/__tests__/packet-verbs.test.ts)
-- [pr-ci.ts](../../client/src/features/delivery/lib/pr-ci.ts)
-- [pr-delivery.ts](../../client/src/features/delivery/lib/pr-delivery.ts) · [test](../../client/src/features/delivery/lib/__tests__/pr-delivery.test.ts)
-- [pr-follow-up-scope.ts](../../client/src/features/delivery/lib/pr-follow-up-scope.ts)
-- [safety-archives-api.ts](../../client/src/features/delivery/lib/safety-archives-api.ts)
-- [viewed-files.ts](../../client/src/features/delivery/lib/viewed-files.ts) · [test](../../client/src/features/delivery/lib/__tests__/viewed-files.test.ts)
-
-## client/src/features/delivery/pages
-
-- [ReviewPacketPage.tsx](../../client/src/features/delivery/pages/ReviewPacketPage.tsx) · [test](../../client/src/features/delivery/pages/__tests__/ReviewPacketPage.test.tsx)
 
 ## client/src/features/diagnostics/components
 
@@ -547,176 +351,11 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [IntegrationsPage.tsx](../../client/src/features/integrations/pages/IntegrationsPage.tsx) · [test](../../client/src/features/integrations/pages/__tests__/IntegrationsPage.test.tsx)
 
-## client/src/features/intent/components
-
-- [IntentAppPreview.tsx](../../client/src/features/intent/components/IntentAppPreview.tsx)
-- [IntentChangesDialog.tsx](../../client/src/features/intent/components/IntentChangesDialog.tsx)
-- [IntentCloseDialog.tsx](../../client/src/features/intent/components/IntentCloseDialog.tsx)
-- [IntentConversationMarks.tsx](../../client/src/features/intent/components/IntentConversationMarks.tsx)
-- [IntentDiscardDialog.tsx](../../client/src/features/intent/components/IntentDiscardDialog.tsx)
-- [IntentDock.tsx](../../client/src/features/intent/components/IntentDock.tsx)
-- [IntentEntryCard.tsx](../../client/src/features/intent/components/IntentEntryCard.tsx)
-- [IntentExploreAction.tsx](../../client/src/features/intent/components/IntentExploreAction.tsx)
-- [IntentHandOffCard.tsx](../../client/src/features/intent/components/IntentHandOffCard.tsx)
-- [IntentLiveRuns.tsx](../../client/src/features/intent/components/IntentLiveRuns.tsx)
-- [IntentMissionsBridge.tsx](../../client/src/features/intent/components/IntentMissionsBridge.tsx)
-- [IntentOfferCard.tsx](../../client/src/features/intent/components/IntentOfferCard.tsx)
-- [IntentRepositoryPicker.tsx](../../client/src/features/intent/components/IntentRepositoryPicker.tsx)
-- [IntentRepositoryPrompt.tsx](../../client/src/features/intent/components/IntentRepositoryPrompt.tsx)
-- [IntentRunCardActions.tsx](../../client/src/features/intent/components/IntentRunCardActions.tsx)
-- [IntentRunFailure.tsx](../../client/src/features/intent/components/IntentRunFailure.tsx)
-- [IntentSpecLine.tsx](../../client/src/features/intent/components/IntentSpecLine.tsx)
-- [IntentSpecPill.tsx](../../client/src/features/intent/components/IntentSpecPill.tsx)
-- [IntentStripControls.tsx](../../client/src/features/intent/components/IntentStripControls.tsx)
-- [StartInIntent.tsx](../../client/src/features/intent/components/StartInIntent.tsx)
-
-## client/src/features/intent/context
-
-- [IntentContext.tsx](../../client/src/features/intent/context/IntentContext.tsx)
-
-## client/src/features/intent/lib
-
-- [intent-accent.ts](../../client/src/features/intent/lib/intent-accent.ts)
-- [intent-api.ts](../../client/src/features/intent/lib/intent-api.ts)
-- [intent-engine.ts](../../client/src/features/intent/lib/intent-engine.ts)
-- [intent-failure.ts](../../client/src/features/intent/lib/intent-failure.ts)
-- [intent-offer.ts](../../client/src/features/intent/lib/intent-offer.ts)
-- [intent-run-tone.ts](../../client/src/features/intent/lib/intent-run-tone.ts)
-- [use-intent-spec.ts](../../client/src/features/intent/lib/use-intent-spec.ts)
-
-## client/src/features/jobs/components
-
-- [InteractiveJobComposer.tsx](../../client/src/features/jobs/components/InteractiveJobComposer.tsx) · [test](../../client/src/features/jobs/components/__tests__/InteractiveJobComposer.test.tsx)
-- [JobComparisonModal.tsx](../../client/src/features/jobs/components/JobComparisonModal.tsx) · [test](../../client/src/features/jobs/components/__tests__/JobComparisonModal.test.tsx)
-- [JobDetailModal.tsx](../../client/src/features/jobs/components/JobDetailModal.tsx) · [test](../../client/src/features/jobs/components/__tests__/JobDetailModal.test.tsx)
-- [JobTicketHeader.tsx](../../client/src/features/jobs/components/JobTicketHeader.tsx)
-- [LogViewer.tsx](../../client/src/features/jobs/components/LogViewer.tsx) · [test](../../client/src/features/jobs/components/__tests__/LogViewer.test.tsx)
-- [PipelineProgress.tsx](../../client/src/features/jobs/components/PipelineProgress.tsx) · [test](../../client/src/features/jobs/components/__tests__/PipelineProgress.test.tsx)
-- [RecentJobs.tsx](../../client/src/features/jobs/components/RecentJobs.tsx) · [test](../../client/src/features/jobs/components/__tests__/RecentJobs.test.tsx)
-- [log-ticket-refs.tsx](../../client/src/features/jobs/components/log-ticket-refs.tsx) · [test](../../client/src/features/jobs/components/__tests__/log-ticket-refs.test.tsx)
-
-## client/src/features/jobs/components/job-run
-
-- [JobRunHeader.tsx](../../client/src/features/jobs/components/job-run/JobRunHeader.tsx) · [test](../../client/src/features/jobs/components/job-run/__tests__/JobRunHeader.test.tsx)
-- [LoopRunDetail.tsx](../../client/src/features/jobs/components/job-run/LoopRunDetail.tsx)
-- [RunBudgetPause.tsx](../../client/src/features/jobs/components/job-run/RunBudgetPause.tsx) · [test](../../client/src/features/jobs/components/job-run/__tests__/RunBudgetPause.test.tsx)
-- [RunDetailTabs.tsx](../../client/src/features/jobs/components/job-run/RunDetailTabs.tsx) · [test](../../client/src/features/jobs/components/job-run/RunDetailTabs.test.tsx)
-- [RunPauseControl.tsx](../../client/src/features/jobs/components/job-run/RunPauseControl.tsx)
-- [RunQuestionDock.tsx](../../client/src/features/jobs/components/job-run/RunQuestionDock.tsx)
-- [job-run-model.ts](../../client/src/features/jobs/components/job-run/job-run-model.ts) · [test](../../client/src/features/jobs/components/job-run/__tests__/job-run-model.test.ts)
-- [useRuntimeRuns.ts](../../client/src/features/jobs/components/job-run/useRuntimeRuns.ts)
-
-## client/src/features/jobs/hooks
-
-- [useAssembleProgress.ts](../../client/src/features/jobs/hooks/useAssembleProgress.ts)
-- [useCompareUrlSync.ts](../../client/src/features/jobs/hooks/useCompareUrlSync.ts)
-- [useLogTicketActions.ts](../../client/src/features/jobs/hooks/useLogTicketActions.ts)
-- [usePipeline.ts](../../client/src/features/jobs/hooks/usePipeline.ts) · [test](../../client/src/features/jobs/hooks/__tests__/usePipeline.test.ts)
-- [useRunPause.ts](../../client/src/features/jobs/hooks/useRunPause.ts)
-- [useRunVitals.ts](../../client/src/features/jobs/hooks/useRunVitals.ts)
-
-## client/src/features/jobs/lib
-
-- [cancel-job.ts](../../client/src/features/jobs/lib/cancel-job.ts) · [test](../../client/src/features/jobs/lib/__tests__/cancel-job.test.ts)
-- [humanise-command.ts](../../client/src/features/jobs/lib/humanise-command.ts) · [test](../../client/src/features/jobs/lib/__tests__/humanise-command.test.ts)
-- [job-event-buffer.ts](../../client/src/features/jobs/lib/job-event-buffer.ts) · [test](../../client/src/features/jobs/lib/__tests__/job-event-buffer.test.ts)
-- [job-log-mode.ts](../../client/src/features/jobs/lib/job-log-mode.ts)
-- [job-run-state.ts](../../client/src/features/jobs/lib/job-run-state.ts) · [test](../../client/src/features/jobs/lib/__tests__/job-run-state.test.ts)
-- [job-time.ts](../../client/src/features/jobs/lib/job-time.ts)
-- [log-lines.ts](../../client/src/features/jobs/lib/log-lines.ts)
-- [pause-run.ts](../../client/src/features/jobs/lib/pause-run.ts)
-
-## client/src/features/jobs/pages
-
-- [JobDetailPage.tsx](../../client/src/features/jobs/pages/JobDetailPage.tsx) · [test](../../client/src/features/jobs/pages/__tests__/JobDetailPage.test.tsx)
-- [JobsPage.tsx](../../client/src/features/jobs/pages/JobsPage.tsx)
-
-## client/src/features/live-board/components
-
-- [LiveBoardCard.tsx](../../client/src/features/live-board/components/LiveBoardCard.tsx)
-- [LiveBoardDialog.tsx](../../client/src/features/live-board/components/LiveBoardDialog.tsx)
-- [LiveBoardPanel.tsx](../../client/src/features/live-board/components/LiveBoardPanel.tsx)
-- [LiveBoardWindow.tsx](../../client/src/features/live-board/components/LiveBoardWindow.tsx)
-
-## client/src/features/live-board/context
-
-- [LiveBoardContext.tsx](../../client/src/features/live-board/context/LiveBoardContext.tsx)
-
-## client/src/features/live-board/hooks
-
-- [useLiveBoardData.ts](../../client/src/features/live-board/hooks/useLiveBoardData.ts)
-
-## client/src/features/live-board/lib
-
-- [live-board-api.ts](../../client/src/features/live-board/lib/live-board-api.ts)
-- [live-board-model.ts](../../client/src/features/live-board/lib/live-board-model.ts)
-- [live-board-run-state.ts](../../client/src/features/live-board/lib/live-board-run-state.ts)
-
-## client/src/features/loops/components
-
-- [CoreParameterForm.tsx](../../client/src/features/loops/components/CoreParameterForm.tsx) · [test](../../client/src/features/loops/components/__tests__/CoreParameterForm.test.tsx)
-- [CoreWorkflowInspector.tsx](../../client/src/features/loops/components/CoreWorkflowInspector.tsx) · [test](../../client/src/features/loops/components/__tests__/CoreWorkflowInspector.test.tsx)
-- [LegacyConversionModal.tsx](../../client/src/features/loops/components/LegacyConversionModal.tsx) · [test](../../client/src/features/loops/components/__tests__/LegacyConversionModal.test.tsx)
-- [LoopAgentsEditor.tsx](../../client/src/features/loops/components/LoopAgentsEditor.tsx) · [test](../../client/src/features/loops/components/LoopAgentsEditor.test.tsx)
-- [LoopMigrationPanel.tsx](../../client/src/features/loops/components/LoopMigrationPanel.tsx) · [test](../../client/src/features/loops/components/__tests__/LoopMigrationPanel.test.tsx)
-- [LoopPreviewModal.tsx](../../client/src/features/loops/components/LoopPreviewModal.tsx)
-- [LoopRunModal.tsx](../../client/src/features/loops/components/LoopRunModal.tsx) · [test](../../client/src/features/loops/components/__tests__/LoopRunModal.test.tsx)
-- [LoopTurnLimits.tsx](../../client/src/features/loops/components/LoopTurnLimits.tsx) · [test](../../client/src/features/loops/components/LoopTurnLimits.test.tsx)
-- [LoopWindowSurface.tsx](../../client/src/features/loops/components/LoopWindowSurface.tsx) · [test](../../client/src/features/loops/components/__tests__/LoopWindowSurface.test.tsx)
-- [ReviewerFamilySuggestion.tsx](../../client/src/features/loops/components/ReviewerFamilySuggestion.tsx) · [test](../../client/src/features/loops/components/ReviewerFamilySuggestion.test.tsx)
-- [RunOnDeviceDialog.tsx](../../client/src/features/loops/components/RunOnDeviceDialog.tsx) · [test](../../client/src/features/loops/components/__tests__/RunOnDeviceDialog.test.tsx)
-- [RunOnPrDialog.tsx](../../client/src/features/loops/components/RunOnPrDialog.tsx)
-- [TemplatePreviewModal.tsx](../../client/src/features/loops/components/TemplatePreviewModal.tsx) · [test](../../client/src/features/loops/components/__tests__/TemplatePreviewModal.test.tsx)
-
-## client/src/features/loops/components/loop-log
-
-- [LoopCompletionSummary.tsx](../../client/src/features/loops/components/loop-log/LoopCompletionSummary.tsx) · [test](../../client/src/features/loops/components/loop-log/__tests__/LoopCompletionSummary.test.tsx)
-- [LoopOverviewStrip.tsx](../../client/src/features/loops/components/loop-log/LoopOverviewStrip.tsx)
-- [LoopStepExplorer.tsx](../../client/src/features/loops/components/loop-log/LoopStepExplorer.tsx) · [test](../../client/src/features/loops/components/loop-log/__tests__/LoopStepExplorer.test.tsx)
-- [LoopStepSection.tsx](../../client/src/features/loops/components/loop-log/LoopStepSection.tsx) · [test](../../client/src/features/loops/components/loop-log/__tests__/LoopStepSection.test.tsx)
-- [NarratedProgress.tsx](../../client/src/features/loops/components/loop-log/NarratedProgress.tsx) · [test](../../client/src/features/loops/components/loop-log/__tests__/NarratedProgress.test.tsx)
-- [RuntimeGraphExplorer.tsx](../../client/src/features/loops/components/loop-log/RuntimeGraphExplorer.tsx) · [test](../../client/src/features/loops/components/loop-log/__tests__/RuntimeGraphExplorer.test.tsx)
-- [completion-model.ts](../../client/src/features/loops/components/loop-log/completion-model.ts)
-- [loop-log-model.ts](../../client/src/features/loops/components/loop-log/loop-log-model.ts) · [test](../../client/src/features/loops/components/loop-log/__tests__/loop-log-model.test.ts)
-- [loop-node-visuals.ts](../../client/src/features/loops/components/loop-log/loop-node-visuals.ts)
-- [narration-commands.ts](../../client/src/features/loops/components/loop-log/narration-commands.ts) · [test](../../client/src/features/loops/components/loop-log/__tests__/narration-commands.test.ts)
-- [narration-model.ts](../../client/src/features/loops/components/loop-log/narration-model.ts) · [test](../../client/src/features/loops/components/loop-log/__tests__/narration-model.test.ts)
-- [runtime-topology.ts](../../client/src/features/loops/components/loop-log/runtime-topology.ts) · [test](../../client/src/features/loops/components/loop-log/__tests__/runtime-topology.test.ts)
-
-## client/src/features/loops/hooks
-
-- [useDefinitionFork.ts](../../client/src/features/loops/hooks/useDefinitionFork.ts) · [test](../../client/src/features/loops/hooks/__tests__/useDefinitionFork.test.ts)
-
-## client/src/features/loops/lib
-
-- [core-authoring.ts](../../client/src/features/loops/lib/core-authoring.ts) · [test](../../client/src/features/loops/lib/__tests__/core-authoring.test.ts)
-- [failed-step.ts](../../client/src/features/loops/lib/failed-step.ts) · [test](../../client/src/features/loops/lib/__tests__/failed-step.test.ts)
-- [loop-clipboard.ts](../../client/src/features/loops/lib/loop-clipboard.ts) · [test](../../client/src/features/loops/lib/__tests__/loop-clipboard.test.ts)
-- [loop-export.ts](../../client/src/features/loops/lib/loop-export.ts) · [test](../../client/src/features/loops/lib/__tests__/loop-export.test.ts)
-- [loop-graph-rf.ts](../../client/src/features/loops/lib/loop-graph-rf.ts) · [test](../../client/src/features/loops/lib/__tests__/loop-graph-rf.test.ts)
-- [loop-layout.ts](../../client/src/features/loops/lib/loop-layout.ts) · [test](../../client/src/features/loops/lib/__tests__/loop-layout.test.ts)
-- [loop-role-agents.ts](../../client/src/features/loops/lib/loop-role-agents.ts)
-- [loop-run-models.ts](../../client/src/features/loops/lib/loop-run-models.ts) · [test](../../client/src/features/loops/lib/__tests__/loop-run-models.test.ts)
-- [loop-run-state.ts](../../client/src/features/loops/lib/loop-run-state.ts) · [test](../../client/src/features/loops/lib/__tests__/loop-run-state.test.ts)
-- [loop-template-filter.ts](../../client/src/features/loops/lib/loop-template-filter.ts) · [test](../../client/src/features/loops/lib/__tests__/loop-template-filter.test.ts)
-- [loop-ticket-need.ts](../../client/src/features/loops/lib/loop-ticket-need.ts) · [test](../../client/src/features/loops/lib/__tests__/loop-ticket-need.test.ts)
-- [loop-validate.ts](../../client/src/features/loops/lib/loop-validate.ts) · [test](../../client/src/features/loops/lib/__tests__/loop-validate.test.ts)
-- [loop-windows.ts](../../client/src/features/loops/lib/loop-windows.ts) · [test](../../client/src/features/loops/lib/__tests__/loop-windows.test.ts)
-- [loops-api.ts](../../client/src/features/loops/lib/loops-api.ts) · [test](../../client/src/features/loops/lib/__tests__/loops-api.test.ts)
-- [mobile-test-run.ts](../../client/src/features/loops/lib/mobile-test-run.ts)
-- [pr-ci-run.ts](../../client/src/features/loops/lib/pr-ci-run.ts)
-- [reviewer-family-suggestion.ts](../../client/src/features/loops/lib/reviewer-family-suggestion.ts) · [test](../../client/src/features/loops/lib/reviewer-family-suggestion.test.ts)
-- [runtime-graph-edges.ts](../../client/src/features/loops/lib/runtime-graph-edges.ts) · [test](../../client/src/features/loops/lib/__tests__/runtime-graph-edges.test.ts)
-
-## client/src/features/loops/pages
-
-- [LoopBuilderPage.tsx](../../client/src/features/loops/pages/LoopBuilderPage.tsx)
-- [LoopsPage.tsx](../../client/src/features/loops/pages/LoopsPage.tsx) · [test](../../client/src/features/loops/pages/__tests__/LoopsPage.test.tsx)
-
 ## client/src/features/missions/components
 
 - [AgentActivityChip.tsx](../../client/src/features/missions/components/AgentActivityChip.tsx)
 - [AgentActivityLogModal.tsx](../../client/src/features/missions/components/AgentActivityLogModal.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentActivityLogModal.test.tsx)
+- [AgentAutomaticTurn.tsx](../../client/src/features/missions/components/AgentAutomaticTurn.tsx)
 - [AgentBrowserCapture.tsx](../../client/src/features/missions/components/AgentBrowserCapture.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentBrowserCapture.test.tsx)
 - [AgentBrowserCaptureHost.tsx](../../client/src/features/missions/components/AgentBrowserCaptureHost.tsx)
 - [AgentBubble.tsx](../../client/src/features/missions/components/AgentBubble.tsx)
@@ -728,47 +367,29 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [AgentConversationHeader.tsx](../../client/src/features/missions/components/AgentConversationHeader.tsx)
 - [AgentConversationView.tsx](../../client/src/features/missions/components/AgentConversationView.tsx)
 - [AgentDeliveryReceipt.tsx](../../client/src/features/missions/components/AgentDeliveryReceipt.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentDeliveryReceipt.test.tsx)
-- [AgentFlowBoundaryLine.tsx](../../client/src/features/missions/components/AgentFlowBoundaryLine.tsx)
-- [AgentFlowDeliveredCard.tsx](../../client/src/features/missions/components/AgentFlowDeliveredCard.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentFlowDeliveredCard.test.tsx)
-- [AgentFlowReturnCard.tsx](../../client/src/features/missions/components/AgentFlowReturnCard.tsx)
-- [AgentFlowReviewBlock.tsx](../../client/src/features/missions/components/AgentFlowReviewBlock.tsx)
 - [AgentGitBar.tsx](../../client/src/features/missions/components/AgentGitBar.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentGitBar.test.tsx)
-- [AgentHelpersChip.tsx](../../client/src/features/missions/components/AgentHelpersChip.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentHelpersChip.test.tsx)
-- [AgentIntentDraftCard.tsx](../../client/src/features/missions/components/AgentIntentDraftCard.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentIntentDraftCard.test.tsx)
 - [AgentMcpActionLine.tsx](../../client/src/features/missions/components/AgentMcpActionLine.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentMcpActionLine.test.tsx)
 - [AgentMessage.tsx](../../client/src/features/missions/components/AgentMessage.tsx)
 - [AgentMissionHealthLine.tsx](../../client/src/features/missions/components/AgentMissionHealthLine.tsx)
 - [AgentMissionSelector.tsx](../../client/src/features/missions/components/AgentMissionSelector.tsx)
-- [AgentMobileTestOfferCard.tsx](../../client/src/features/missions/components/AgentMobileTestOfferCard.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentMobileTestOfferCard.test.tsx)
 - [AgentMobileTestsCard.tsx](../../client/src/features/missions/components/AgentMobileTestsCard.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentMobileTestsCard.test.tsx)
 - [AgentModeAnalyticsPane.tsx](../../client/src/features/missions/components/AgentModeAnalyticsPane.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentModeAnalyticsPane.test.tsx)
 - [AgentModeCodePane.tsx](../../client/src/features/missions/components/AgentModeCodePane.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentModeCodePane.test.tsx)
-- [AgentModeJobsPane.tsx](../../client/src/features/missions/components/AgentModeJobsPane.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentModeJobsPane.test.tsx)
+- [AgentModeRailsPane.tsx](../../client/src/features/missions/components/AgentModeRailsPane.tsx)
 - [AgentModeSpecsPane.tsx](../../client/src/features/missions/components/AgentModeSpecsPane.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentModeSpecsPane.test.tsx)
 - [AgentModeSurface.tsx](../../client/src/features/missions/components/AgentModeSurface.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentModeSurface.test.tsx)
-- [AgentModelSelector.tsx](../../client/src/features/missions/components/AgentModelSelector.tsx)
-- [AgentPrCiOfferCard.tsx](../../client/src/features/missions/components/AgentPrCiOfferCard.tsx)
-- [AgentPrDecisionCard.tsx](../../client/src/features/missions/components/AgentPrDecisionCard.tsx)
-- [AgentPrDecisionPill.tsx](../../client/src/features/missions/components/AgentPrDecisionPill.tsx)
-- [AgentProblemFrameCard.tsx](../../client/src/features/missions/components/AgentProblemFrameCard.tsx)
 - [AgentProjectSelector.tsx](../../client/src/features/missions/components/AgentProjectSelector.tsx)
 - [AgentQueuedMessage.tsx](../../client/src/features/missions/components/AgentQueuedMessage.tsx)
-- [AgentRailLaunchCard.tsx](../../client/src/features/missions/components/AgentRailLaunchCard.tsx)
 - [AgentRefChip.tsx](../../client/src/features/missions/components/AgentRefChip.tsx)
 - [AgentRunEventLine.tsx](../../client/src/features/missions/components/AgentRunEventLine.tsx)
-- [AgentRunFailureMarker.tsx](../../client/src/features/missions/components/AgentRunFailureMarker.tsx)
-- [AgentRunHistoryLines.tsx](../../client/src/features/missions/components/AgentRunHistoryLines.tsx)
 - [AgentRunStrip.tsx](../../client/src/features/missions/components/AgentRunStrip.tsx)
 - [AgentRuntimeSelector.tsx](../../client/src/features/missions/components/AgentRuntimeSelector.tsx)
 - [AgentSessionHandoffLine.tsx](../../client/src/features/missions/components/AgentSessionHandoffLine.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentSessionHandoffLine.test.tsx)
 - [AgentSessionIndicators.tsx](../../client/src/features/missions/components/AgentSessionIndicators.tsx)
 - [AgentSessionRenewAction.tsx](../../client/src/features/missions/components/AgentSessionRenewAction.tsx)
 - [AgentSessionSummaryCard.tsx](../../client/src/features/missions/components/AgentSessionSummaryCard.tsx)
-- [AgentSpecCreatedCard.tsx](../../client/src/features/missions/components/AgentSpecCreatedCard.tsx)
-- [AgentSpecDraftCard.tsx](../../client/src/features/missions/components/AgentSpecDraftCard.tsx)
 - [AgentSubagentsCard.tsx](../../client/src/features/missions/components/AgentSubagentsCard.tsx)
 - [AgentThinkingHalo.tsx](../../client/src/features/missions/components/AgentThinkingHalo.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentThinkingHalo.test.tsx)
-- [AgentTierChip.tsx](../../client/src/features/missions/components/AgentTierChip.tsx)
 - [AgentToolCalls.tsx](../../client/src/features/missions/components/AgentToolCalls.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentToolCalls.test.tsx)
 - [AgentToolbarSelector.tsx](../../client/src/features/missions/components/AgentToolbarSelector.tsx)
 - [AgentUsagePill.tsx](../../client/src/features/missions/components/AgentUsagePill.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentUsagePill.test.tsx)
@@ -777,17 +398,16 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [ComposerCommandPanel.tsx](../../client/src/features/missions/components/ComposerCommandPanel.tsx)
 - [CostBreakdownDetails.tsx](../../client/src/features/missions/components/CostBreakdownDetails.tsx)
 - [MissionAskDialog.tsx](../../client/src/features/missions/components/MissionAskDialog.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionAskDialog.test.tsx)
-- [MissionAutonomyPanel.tsx](../../client/src/features/missions/components/MissionAutonomyPanel.tsx)
+- [MissionAttentionMark.tsx](../../client/src/features/missions/components/MissionAttentionMark.tsx)
 - [MissionConversationMenu.tsx](../../client/src/features/missions/components/MissionConversationMenu.tsx)
-- [MissionFlowsPill.tsx](../../client/src/features/missions/components/MissionFlowsPill.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionFlowsPill.test.tsx)
 - [MissionHome.tsx](../../client/src/features/missions/components/MissionHome.tsx)
 - [MissionHomeHeader.tsx](../../client/src/features/missions/components/MissionHomeHeader.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionHomeHeader.test.tsx)
-- [MissionModeBadge.tsx](../../client/src/features/missions/components/MissionModeBadge.tsx)
 - [MissionNetworkWaitCard.tsx](../../client/src/features/missions/components/MissionNetworkWaitCard.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionNetworkWaitCard.test.tsx)
 - [MissionOpenRequests.tsx](../../client/src/features/missions/components/MissionOpenRequests.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionOpenRequests.test.tsx)
 - [MissionOpeningCard.tsx](../../client/src/features/missions/components/MissionOpeningCard.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionOpeningCard.test.tsx)
 - [MissionPaneLayoutMenu.tsx](../../client/src/features/missions/components/MissionPaneLayoutMenu.tsx)
 - [MissionPlanPill.tsx](../../client/src/features/missions/components/MissionPlanPill.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionPlanPill.test.tsx)
+- [MissionPlanReminderPanel.tsx](../../client/src/features/missions/components/MissionPlanReminderPanel.tsx)
 - [MissionSelectionMenu.tsx](../../client/src/features/missions/components/MissionSelectionMenu.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionSelectionMenu.test.tsx)
 - [MissionSplitDivider.tsx](../../client/src/features/missions/components/MissionSplitDivider.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionSplitDivider.test.tsx)
 - [MissionSplitLayout.tsx](../../client/src/features/missions/components/MissionSplitLayout.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionSplitLayout.test.tsx)
@@ -796,74 +416,28 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [MissionWindowAction.tsx](../../client/src/features/missions/components/MissionWindowAction.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionWindowAction.test.tsx)
 - [MissionWindowBindings.tsx](../../client/src/features/missions/components/MissionWindowBindings.tsx) · [test](../../client/src/features/missions/components/MissionWindowBindings.test.tsx)
 - [MissionWindowSurface.tsx](../../client/src/features/missions/components/MissionWindowSurface.tsx)
-- [MobileAppDebugDialog.tsx](../../client/src/features/missions/components/MobileAppDebugDialog.tsx) · [test](../../client/src/features/missions/components/__tests__/MobileAppDebugDialog.test.tsx)
-- [MobileAppLogsDialog.tsx](../../client/src/features/missions/components/MobileAppLogsDialog.tsx) · [test](../../client/src/features/missions/components/__tests__/MobileAppLogsDialog.test.tsx)
-- [MobileDeviceControlsDialog.tsx](../../client/src/features/missions/components/MobileDeviceControlsDialog.tsx) · [test](../../client/src/features/missions/components/__tests__/MobileDeviceControlsDialog.test.tsx)
-- [MobileInstallConflictHelp.tsx](../../client/src/features/missions/components/MobileInstallConflictHelp.tsx) · [test](../../client/src/features/missions/components/__tests__/MobileInstallConflictHelp.test.tsx)
-- [MobileLiveReloadRows.tsx](../../client/src/features/missions/components/MobileLiveReloadRows.tsx) · [test](../../client/src/features/missions/components/__tests__/MobileLiveReloadRows.test.tsx)
-- [MobileLockedDeviceHelp.tsx](../../client/src/features/missions/components/MobileLockedDeviceHelp.tsx) · [test](../../client/src/features/missions/components/__tests__/MobileLockedDeviceHelp.test.tsx)
-- [MobileSigningHelp.tsx](../../client/src/features/missions/components/MobileSigningHelp.tsx) · [test](../../client/src/features/missions/components/__tests__/MobileSigningHelp.test.tsx)
 - [NewMissionButton.tsx](../../client/src/features/missions/components/NewMissionButton.tsx) · [test](../../client/src/features/missions/components/__tests__/NewMissionButton.test.tsx)
 - [NewSinceAwayDivider.tsx](../../client/src/features/missions/components/NewSinceAwayDivider.tsx)
 - [SplitDropDrag.tsx](../../client/src/features/missions/components/SplitDropDrag.tsx)
 - [agent-extension-fences.ts](../../client/src/features/missions/components/agent-extension-fences.ts) · [test](../../client/src/features/missions/components/__tests__/agent-extension-fences.test.ts)
 - [agent-fence-promotion.ts](../../client/src/features/missions/components/agent-fence-promotion.ts) · [test](../../client/src/features/missions/components/__tests__/agent-fence-promotion.test.ts)
-- [agent-intent-draft.ts](../../client/src/features/missions/components/agent-intent-draft.ts)
 - [agent-options.ts](../../client/src/features/missions/components/agent-options.ts)
-- [agent-pr-pinning.ts](../../client/src/features/missions/components/agent-pr-pinning.ts)
-- [agent-problem-frame.ts](../../client/src/features/missions/components/agent-problem-frame.ts)
-- [agent-run-failure.ts](../../client/src/features/missions/components/agent-run-failure.ts) · [test](../../client/src/features/missions/components/__tests__/agent-run-failure.test.ts)
-- [agent-spec-draft.ts](../../client/src/features/missions/components/agent-spec-draft.ts)
 - [mission-run-strip.ts](../../client/src/features/missions/components/mission-run-strip.ts) · [test](../../client/src/features/missions/components/__tests__/mission-run-strip.test.ts)
 - [run-primary.tsx](../../client/src/features/missions/components/run-primary.tsx)
 - [run-strip-keys.ts](../../client/src/features/missions/components/run-strip-keys.ts) · [test](../../client/src/features/missions/components/__tests__/run-strip-keys.test.ts)
 - [useAgentProviderCatalog.ts](../../client/src/features/missions/components/useAgentProviderCatalog.ts)
-- [useRailLaunchProposals.ts](../../client/src/features/missions/components/useRailLaunchProposals.ts)
-
-## client/src/features/missions/components/minimized-chats
-
-- [MinimizedChatChip.tsx](../../client/src/features/missions/components/minimized-chats/MinimizedChatChip.tsx)
-- [MinimizedChatsDock.tsx](../../client/src/features/missions/components/minimized-chats/MinimizedChatsDock.tsx)
-
-## client/src/features/missions/components/pr-decision-card
-
-- [BuildingRunBody.tsx](../../client/src/features/missions/components/pr-decision-card/BuildingRunBody.tsx)
-- [MissionRunStatusPill.tsx](../../client/src/features/missions/components/pr-decision-card/MissionRunStatusPill.tsx)
-- [OutcomeEvidence.tsx](../../client/src/features/missions/components/pr-decision-card/OutcomeEvidence.tsx)
-- [PrCardCiStatus.tsx](../../client/src/features/missions/components/pr-decision-card/PrCardCiStatus.tsx)
-- [PrCardConfirmDialogs.tsx](../../client/src/features/missions/components/pr-decision-card/PrCardConfirmDialogs.tsx)
-- [PrCardHeader.tsx](../../client/src/features/missions/components/pr-decision-card/PrCardHeader.tsx)
-- [PrCardSafetyNotices.tsx](../../client/src/features/missions/components/pr-decision-card/PrCardSafetyNotices.tsx)
-- [ReviewPacketEntry.tsx](../../client/src/features/missions/components/pr-decision-card/ReviewPacketEntry.tsx)
-- [RunFailureBlock.tsx](../../client/src/features/missions/components/pr-decision-card/RunFailureBlock.tsx)
-- [RunLogChip.tsx](../../client/src/features/missions/components/pr-decision-card/RunLogChip.tsx)
-- [RunOnlyBody.tsx](../../client/src/features/missions/components/pr-decision-card/RunOnlyBody.tsx)
-- [SettledActionRows.tsx](../../client/src/features/missions/components/pr-decision-card/SettledActionRows.tsx)
-- [SettledPrBody.tsx](../../client/src/features/missions/components/pr-decision-card/SettledPrBody.tsx)
-- [run-status.ts](../../client/src/features/missions/components/pr-decision-card/run-status.ts)
-- [useCardConfirms.ts](../../client/src/features/missions/components/pr-decision-card/useCardConfirms.ts)
-- [useCardFocusBus.ts](../../client/src/features/missions/components/pr-decision-card/useCardFocusBus.ts)
-- [usePausedRuns.ts](../../client/src/features/missions/components/pr-decision-card/usePausedRuns.ts)
-- [usePrCiFix.ts](../../client/src/features/missions/components/pr-decision-card/usePrCiFix.ts)
-- [usePrDecisionActions.ts](../../client/src/features/missions/components/pr-decision-card/usePrDecisionActions.ts)
-- [usePrDecisionCardModel.tsx](../../client/src/features/missions/components/pr-decision-card/usePrDecisionCardModel.tsx)
-- [useRunActionButtons.tsx](../../client/src/features/missions/components/pr-decision-card/useRunActionButtons.tsx)
-- [useRunControls.ts](../../client/src/features/missions/components/pr-decision-card/useRunControls.ts)
-- [useRunDiagnosisSection.tsx](../../client/src/features/missions/components/pr-decision-card/useRunDiagnosisSection.tsx)
-- [useSettledActionElements.tsx](../../client/src/features/missions/components/pr-decision-card/useSettledActionElements.tsx)
 
 ## client/src/features/missions/context
 
 - [AgentChatContext.tsx](../../client/src/features/missions/context/AgentChatContext.tsx) · [test](../../client/src/features/missions/context/AgentChatContext.test.tsx)
 - [AgentWorkspaceContext.tsx](../../client/src/features/missions/context/AgentWorkspaceContext.tsx) · [test](../../client/src/features/missions/context/__tests__/AgentWorkspaceContext.test.tsx)
 - [LiveStoreContext.ts](../../client/src/features/missions/context/LiveStoreContext.ts)
-- [MinimizedChatsContext.tsx](../../client/src/features/missions/context/MinimizedChatsContext.tsx) · [test](../../client/src/features/missions/context/__tests__/MinimizedChatsContext.test.tsx)
 - [MissionCommandContext.tsx](../../client/src/features/missions/context/MissionCommandContext.tsx)
 - [MissionExtensionsContext.tsx](../../client/src/features/missions/context/MissionExtensionsContext.tsx)
 - [MissionSessionsContext.tsx](../../client/src/features/missions/context/MissionSessionsContext.tsx) · [test](../../client/src/features/missions/context/__tests__/MissionSessionsContext.test.tsx)
 - [MissionSplitViewsContext.tsx](../../client/src/features/missions/context/MissionSplitViewsContext.tsx) · [test](../../client/src/features/missions/context/__tests__/MissionSplitViewsContext.test.tsx)
 - [MissionWindowsContext.tsx](../../client/src/features/missions/context/MissionWindowsContext.tsx) · [test](../../client/src/features/missions/context/__tests__/MissionWindowsContext.test.tsx)
-- [usePrCardResync.ts](../../client/src/features/missions/context/usePrCardResync.ts)
+- [useConversationResync.ts](../../client/src/features/missions/context/useConversationResync.ts)
 
 ## client/src/features/missions/context/agent-chat
 
@@ -873,7 +447,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [useAgentEnvironment.ts](../../client/src/features/missions/context/agent-chat/useAgentEnvironment.ts)
 - [useAgentSending.ts](../../client/src/features/missions/context/agent-chat/useAgentSending.ts)
 - [useAgentWsEvents.ts](../../client/src/features/missions/context/agent-chat/useAgentWsEvents.ts)
-- [useBuilderMode.ts](../../client/src/features/missions/context/agent-chat/useBuilderMode.ts)
 - [useChatPanelVisibility.ts](../../client/src/features/missions/context/agent-chat/useChatPanelVisibility.ts)
 - [useComposeDraft.ts](../../client/src/features/missions/context/agent-chat/useComposeDraft.ts)
 - [useConversationActions.ts](../../client/src/features/missions/context/agent-chat/useConversationActions.ts)
@@ -888,7 +461,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [useAgentLive.ts](../../client/src/features/missions/hooks/useAgentLive.ts)
 - [useAgentRefActions.ts](../../client/src/features/missions/hooks/useAgentRefActions.ts)
-- [useGuardedTierCycle.ts](../../client/src/features/missions/hooks/useGuardedTierCycle.ts)
 - [useMissionPlaceSync.ts](../../client/src/features/missions/hooks/useMissionPlaceSync.ts)
 - [useMissionReplyNotifications.ts](../../client/src/features/missions/hooks/useMissionReplyNotifications.ts)
 - [useNewSinceAway.ts](../../client/src/features/missions/hooks/useNewSinceAway.ts) · [test](../../client/src/features/missions/hooks/__tests__/useNewSinceAway.test.ts)
@@ -897,7 +469,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## client/src/features/missions/lib
 
 - [agent-api.ts](../../client/src/features/missions/lib/agent-api.ts) · [test](../../client/src/features/missions/lib/__tests__/agent-api.test.ts)
-- [agent-chat-pr-envelopes.ts](../../client/src/features/missions/lib/agent-chat-pr-envelopes.ts)
 - [agent-chat-storage.ts](../../client/src/features/missions/lib/agent-chat-storage.ts)
 - [agent-chat-transcript.ts](../../client/src/features/missions/lib/agent-chat-transcript.ts)
 - [agent-chat-ws.ts](../../client/src/features/missions/lib/agent-chat-ws.ts)
@@ -907,11 +478,10 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [agent-spec-drag.ts](../../client/src/features/missions/lib/agent-spec-drag.ts) · [test](../../client/src/features/missions/lib/__tests__/agent-spec-drag.test.ts)
 - [attachment-display.ts](../../client/src/features/missions/lib/attachment-display.ts)
 - [composer-keys.ts](../../client/src/features/missions/lib/composer-keys.ts)
-- [delegated-steps-api.ts](../../client/src/features/missions/lib/delegated-steps-api.ts)
-- [device-windows.ts](../../client/src/features/missions/lib/device-windows.ts)
 - [format-tokens.ts](../../client/src/features/missions/lib/format-tokens.ts)
 - [fuzzy-match.ts](../../client/src/features/missions/lib/fuzzy-match.ts)
 - [live-store.ts](../../client/src/features/missions/lib/live-store.ts) · [test](../../client/src/features/missions/lib/__tests__/live-store.test.ts)
+- [message-intents.ts](../../client/src/features/missions/lib/message-intents.ts)
 - [mission-cost.ts](../../client/src/features/missions/lib/mission-cost.ts)
 - [mission-run-state.ts](../../client/src/features/missions/lib/mission-run-state.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-run-state.test.ts)
 - [mission-search.ts](../../client/src/features/missions/lib/mission-search.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-search.test.ts)
@@ -926,23 +496,14 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mission-view-state.ts](../../client/src/features/missions/lib/mission-view-state.ts)
 - [mission-window-controller.ts](../../client/src/features/missions/lib/mission-window-controller.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-window-controller.test.ts)
 - [mission-windows.ts](../../client/src/features/missions/lib/mission-windows.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-windows.test.ts)
-- [mobile-app-debug.ts](../../client/src/features/missions/lib/mobile-app-debug.ts)
-- [mobile-app-logs.ts](../../client/src/features/missions/lib/mobile-app-logs.ts) · [test](../../client/src/features/missions/lib/__tests__/mobile-app-logs.test.ts)
-- [mobile-app-tests.ts](../../client/src/features/missions/lib/mobile-app-tests.ts)
-- [mobile-device-controls.ts](../../client/src/features/missions/lib/mobile-device-controls.ts)
-- [mobile-flows-api.ts](../../client/src/features/missions/lib/mobile-flows-api.ts)
-- [mobile-live-reload.ts](../../client/src/features/missions/lib/mobile-live-reload.ts)
-- [mobile-signing.ts](../../client/src/features/missions/lib/mobile-signing.ts)
 - [network-wait.ts](../../client/src/features/missions/lib/network-wait.ts)
-- [pr-ci-steps.ts](../../client/src/features/missions/lib/pr-ci-steps.ts)
 - [resolve-mission-project-switch.ts](../../client/src/features/missions/lib/resolve-mission-project-switch.ts) · [test](../../client/src/features/missions/lib/resolve-mission-project-switch.test.ts)
 - [run-command.ts](../../client/src/features/missions/lib/run-command.ts) · [test](../../client/src/features/missions/lib/__tests__/run-command.test.ts)
 - [slash-commands.ts](../../client/src/features/missions/lib/slash-commands.ts) · [test](../../client/src/features/missions/lib/__tests__/slash-commands.test.ts)
-- [spec-activity.ts](../../client/src/features/missions/lib/spec-activity.ts) · [test](../../client/src/features/missions/lib/__tests__/spec-activity.test.ts)
 - [stream-markdown-blocks.ts](../../client/src/features/missions/lib/stream-markdown-blocks.ts) · [test](../../client/src/features/missions/lib/__tests__/stream-markdown-blocks.test.ts)
 - [subagent-result.ts](../../client/src/features/missions/lib/subagent-result.ts) · [test](../../client/src/features/missions/lib/__tests__/subagent-result.test.ts)
 - [tool-activity.ts](../../client/src/features/missions/lib/tool-activity.ts) · [test](../../client/src/features/missions/lib/__tests__/tool-activity.test.ts)
-- [workspace-mission.ts](../../client/src/features/missions/lib/workspace-mission.ts)
+- [workspace-mission.ts](../../client/src/features/missions/lib/workspace-mission.ts) · [test](../../client/src/features/missions/lib/__tests__/workspace-mission.test.ts)
 - [workspace-plan.ts](../../client/src/features/missions/lib/workspace-plan.ts)
 
 ## client/src/features/onboarding/components
@@ -987,6 +548,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [AddProjectDialog.tsx](../../client/src/features/projects/components/AddProjectDialog.tsx) · [test](../../client/src/features/projects/components/__tests__/AddProjectDialog.test.tsx)
 - [CloneRepositoryDialog.tsx](../../client/src/features/projects/components/CloneRepositoryDialog.tsx) · [test](../../client/src/features/projects/components/__tests__/CloneRepositoryDialog.test.tsx)
 - [InstallInstructionsModal.tsx](../../client/src/features/projects/components/InstallInstructionsModal.tsx) · [test](../../client/src/features/projects/components/__tests__/InstallInstructionsModal.test.tsx)
+- [NewProjectForm.tsx](../../client/src/features/projects/components/NewProjectForm.tsx) · [test](../../client/src/features/projects/components/__tests__/NewProjectForm.test.tsx)
 - [PrerequisitesPanel.tsx](../../client/src/features/projects/components/PrerequisitesPanel.tsx) · [test](../../client/src/features/projects/components/__tests__/PrerequisitesPanel.test.tsx)
 - [ProjectErrorBoundary.tsx](../../client/src/features/projects/components/ProjectErrorBoundary.tsx) · [test](../../client/src/features/projects/components/__tests__/ProjectErrorBoundary.test.tsx)
 - [RepositoryScopeSelector.tsx](../../client/src/features/projects/components/RepositoryScopeSelector.tsx) · [test](../../client/src/features/projects/components/__tests__/RepositoryScopeSelector.test.tsx)
@@ -999,37 +561,23 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [project-repositories.ts](../../client/src/features/projects/lib/project-repositories.ts)
 
-## client/src/features/projects/types
-
-- [multi-repo.ts](../../client/src/features/projects/types/multi-repo.ts)
-
 ## client/src/features/provider-quota/components
 
-- [LaunchPreflightChips.tsx](../../client/src/features/provider-quota/components/LaunchPreflightChips.tsx)
-- [LimitPauseCard.tsx](../../client/src/features/provider-quota/components/LimitPauseCard.tsx)
 - [MissionUsageLimitCard.tsx](../../client/src/features/provider-quota/components/MissionUsageLimitCard.tsx)
 - [ProviderQuotaBridge.tsx](../../client/src/features/provider-quota/components/ProviderQuotaBridge.tsx)
-- [ProviderSwitchSection.tsx](../../client/src/features/provider-quota/components/ProviderSwitchSection.tsx)
-- [RunLimitPause.tsx](../../client/src/features/provider-quota/components/RunLimitPause.tsx)
 
 ## client/src/features/provider-quota/lib
 
 - [format-reset.ts](../../client/src/features/provider-quota/lib/format-reset.ts)
 - [labels.ts](../../client/src/features/provider-quota/lib/labels.ts)
-- [launch-preflight.ts](../../client/src/features/provider-quota/lib/launch-preflight.ts)
-- [limit-pause.ts](../../client/src/features/provider-quota/lib/limit-pause.ts)
 - [quota-attention.ts](../../client/src/features/provider-quota/lib/quota-attention.ts)
 - [quota-store.ts](../../client/src/features/provider-quota/lib/quota-store.ts)
 - [types.ts](../../client/src/features/provider-quota/lib/types.ts)
 - [usage-limit-row.ts](../../client/src/features/provider-quota/lib/usage-limit-row.ts)
-- [useCountdownNow.ts](../../client/src/features/provider-quota/lib/useCountdownNow.ts)
-- [useLaunchPreflight.ts](../../client/src/features/provider-quota/lib/useLaunchPreflight.ts)
 - [useProviderQuota.ts](../../client/src/features/provider-quota/lib/useProviderQuota.ts)
-- [useRunLimitPause.ts](../../client/src/features/provider-quota/lib/useRunLimitPause.ts)
 
 ## client/src/features/providers/components
 
-- [AiEngineSelector.tsx](../../client/src/features/providers/components/AiEngineSelector.tsx) · [test](../../client/src/features/providers/components/__tests__/AiEngineSelector.test.tsx)
 - [CustomModelAliasInput.tsx](../../client/src/features/providers/components/CustomModelAliasInput.tsx) · [test](../../client/src/features/providers/components/__tests__/CustomModelAliasInput.test.tsx)
 
 ## client/src/features/providers/hooks
@@ -1039,81 +587,34 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## client/src/features/providers/lib
 
-- [last-engine.ts](../../client/src/features/providers/lib/last-engine.ts) · [test](../../client/src/features/providers/lib/__tests__/last-engine.test.ts)
 - [model-alias.ts](../../client/src/features/providers/lib/model-alias.ts) · [test](../../client/src/features/providers/lib/__tests__/model-alias.test.ts)
 - [provider-capabilities.ts](../../client/src/features/providers/lib/provider-capabilities.ts) · [test](../../client/src/features/providers/lib/__tests__/provider-capabilities.test.ts)
+- [provider-models.ts](../../client/src/features/providers/lib/provider-models.ts) · [test](../../client/src/features/providers/lib/__tests__/provider-models.test.ts)
 
 ## client/src/features/rails/components
 
-- [LaunchAllDialog.tsx](../../client/src/features/rails/components/LaunchAllDialog.tsx)
-- [MoveToRailPopover.tsx](../../client/src/features/rails/components/MoveToRailPopover.tsx)
-- [RailControls.tsx](../../client/src/features/rails/components/RailControls.tsx) · [test](../../client/src/features/rails/components/__tests__/RailControls.test.tsx)
-- [RailExecutionInfo.tsx](../../client/src/features/rails/components/RailExecutionInfo.tsx)
-- [RailRow.tsx](../../client/src/features/rails/components/RailRow.tsx) · [test](../../client/src/features/rails/components/__tests__/RailRow.test.tsx)
-- [RailTargetPrSelector.tsx](../../client/src/features/rails/components/RailTargetPrSelector.tsx) · [test](../../client/src/features/rails/components/__tests__/RailTargetPrSelector.test.tsx)
-- [RailsBoard.tsx](../../client/src/features/rails/components/RailsBoard.tsx) · [test](../../client/src/features/rails/components/__tests__/RailsBoard.test.tsx)
-- [ReviewWipBadge.tsx](../../client/src/features/rails/components/ReviewWipBadge.tsx)
+- [SpecRailsList.tsx](../../client/src/features/rails/components/SpecRailsList.tsx) · [test](../../client/src/features/rails/components/__tests__/SpecRailsList.test.tsx)
 
-## client/src/features/rails/context
+## client/src/features/rails/hooks
 
-- [RailMetricsContext.tsx](../../client/src/features/rails/context/RailMetricsContext.tsx) · [test](../../client/src/features/rails/context/__tests__/RailMetricsContext.test.tsx)
-
-## client/src/features/rails/lib
-
-- [rail-id.ts](../../client/src/features/rails/lib/rail-id.ts) · [test](../../client/src/features/rails/lib/__tests__/rail-id.test.ts)
-- [rail-launch-draft.ts](../../client/src/features/rails/lib/rail-launch-draft.ts) · [test](../../client/src/features/rails/lib/__tests__/rail-launch-draft.test.ts)
-- [rail-launch-intents.ts](../../client/src/features/rails/lib/rail-launch-intents.ts)
-- [rail-loops.ts](../../client/src/features/rails/lib/rail-loops.ts) · [test](../../client/src/features/rails/lib/__tests__/rail-loops.test.ts)
-- [rail-run-state.ts](../../client/src/features/rails/lib/rail-run-state.ts) · [test](../../client/src/features/rails/lib/__tests__/rail-run-state.test.ts)
-- [worktree-preparation.ts](../../client/src/features/rails/lib/worktree-preparation.ts)
-- [worktree-progress.ts](../../client/src/features/rails/lib/worktree-progress.ts) · [test](../../client/src/features/rails/lib/__tests__/worktree-progress.test.ts)
-
-## client/src/features/recovery/components
-
-- [EnvironmentPlanOffer.tsx](../../client/src/features/recovery/components/EnvironmentPlanOffer.tsx)
-- [FailureAnalysisPanel.tsx](../../client/src/features/recovery/components/FailureAnalysisPanel.tsx)
-- [FailureDiagnosisCard.tsx](../../client/src/features/recovery/components/FailureDiagnosisCard.tsx)
-- [ResolutionOptions.tsx](../../client/src/features/recovery/components/ResolutionOptions.tsx)
-- [RunLineage.tsx](../../client/src/features/recovery/components/RunLineage.tsx)
-- [StoppedRunCard.tsx](../../client/src/features/recovery/components/StoppedRunCard.tsx)
-
-## client/src/features/recovery/hooks
-
-- [useAttemptChain.ts](../../client/src/features/recovery/hooks/useAttemptChain.ts)
-- [useContinueRemedies.ts](../../client/src/features/recovery/hooks/useContinueRemedies.ts)
-- [useFailureAnalysis.ts](../../client/src/features/recovery/hooks/useFailureAnalysis.ts)
-- [useRunDiagnosis.ts](../../client/src/features/recovery/hooks/useRunDiagnosis.ts)
-
-## client/src/features/recovery/lib
-
-- [attempt-chain.ts](../../client/src/features/recovery/lib/attempt-chain.ts)
-- [failure-diagnosis.ts](../../client/src/features/recovery/lib/failure-diagnosis.ts)
-- [resolution.ts](../../client/src/features/recovery/lib/resolution.ts)
+- [useSpecRails.ts](../../client/src/features/rails/hooks/useSpecRails.ts)
 
 ## client/src/features/settings/components
 
 - [AccessibilitySection.tsx](../../client/src/features/settings/components/AccessibilitySection.tsx) · [test](../../client/src/features/settings/components/__tests__/AccessibilitySection.test.tsx)
 - [AgentEnvModeSection.tsx](../../client/src/features/settings/components/AgentEnvModeSection.tsx) · [test](../../client/src/features/settings/components/__tests__/AgentEnvModeSection.test.tsx)
-- [AgentHelpersSettingsSection.tsx](../../client/src/features/settings/components/AgentHelpersSettingsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/AgentHelpersSettingsSection.test.tsx)
-- [AgentRuntimeMetrics.tsx](../../client/src/features/settings/components/AgentRuntimeMetrics.tsx) · [test](../../client/src/features/settings/components/__tests__/AgentRuntimeMetrics.test.tsx)
-- [AgentRuntimeRuns.tsx](../../client/src/features/settings/components/AgentRuntimeRuns.tsx) · [test](../../client/src/features/settings/components/__tests__/AgentRuntimeRuns.test.tsx)
 - [AgentRuntimeSettingsSection.tsx](../../client/src/features/settings/components/AgentRuntimeSettingsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/AgentRuntimeSettingsSection.test.tsx)
 - [AppUpdateSection.tsx](../../client/src/features/settings/components/AppUpdateSection.tsx) · [test](../../client/src/features/settings/components/__tests__/AppUpdateSection.test.tsx)
 - [AppearanceSection.tsx](../../client/src/features/settings/components/AppearanceSection.tsx) · [test](../../client/src/features/settings/components/__tests__/AppearanceSection.test.tsx)
 - [AttentionSettingsSection.tsx](../../client/src/features/settings/components/AttentionSettingsSection.tsx)
-- [AutoContinueSection.tsx](../../client/src/features/settings/components/AutoContinueSection.tsx) · [test](../../client/src/features/settings/components/__tests__/AutoContinueSection.test.tsx)
 - [CodeSectionSettings.tsx](../../client/src/features/settings/components/CodeSectionSettings.tsx) · [test](../../client/src/features/settings/components/__tests__/CodeSectionSettings.test.tsx)
 - [CoreUpdateSection.tsx](../../client/src/features/settings/components/CoreUpdateSection.tsx) · [test](../../client/src/features/settings/components/__tests__/CoreUpdateSection.test.tsx)
-- [CustomRuntimeRoles.tsx](../../client/src/features/settings/components/CustomRuntimeRoles.tsx) · [test](../../client/src/features/settings/components/__tests__/CustomRuntimeRoles.test.tsx)
-- [DailyResetResumeSetting.tsx](../../client/src/features/settings/components/DailyResetResumeSetting.tsx) · [test](../../client/src/features/settings/components/__tests__/DailyResetResumeSetting.test.tsx)
-- [EditorSection.tsx](../../client/src/features/settings/components/EditorSection.tsx) · [test](../../client/src/features/settings/components/__tests__/EditorSection.test.tsx)
 - [EffectsSection.tsx](../../client/src/features/settings/components/EffectsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/EffectsSection.test.tsx)
 - [EnvFilesSection.tsx](../../client/src/features/settings/components/EnvFilesSection.tsx) · [test](../../client/src/features/settings/components/__tests__/EnvFilesSection.test.tsx)
 - [ExecutionSlotsSettingsSection.tsx](../../client/src/features/settings/components/ExecutionSlotsSettingsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/ExecutionSlotsSettingsSection.test.tsx)
 - [ExternalMcpServersCard.tsx](../../client/src/features/settings/components/ExternalMcpServersCard.tsx) · [test](../../client/src/features/settings/components/__tests__/ExternalMcpServersCard.test.tsx)
 - [InterfaceLevelSection.tsx](../../client/src/features/settings/components/InterfaceLevelSection.tsx)
 - [LanguageSection.tsx](../../client/src/features/settings/components/LanguageSection.tsx) · [test](../../client/src/features/settings/components/__tests__/LanguageSection.test.tsx)
-- [MachineInstallsSection.tsx](../../client/src/features/settings/components/MachineInstallsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MachineInstallsSection.test.tsx)
 - [McpConnectCard.tsx](../../client/src/features/settings/components/McpConnectCard.tsx) · [test](../../client/src/features/settings/components/__tests__/McpConnectCard.test.tsx)
 - [McpPreferencesCard.tsx](../../client/src/features/settings/components/McpPreferencesCard.tsx)
 - [McpSettingsSection.tsx](../../client/src/features/settings/components/McpSettingsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/McpSettingsSection.test.tsx)
@@ -1121,29 +622,19 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [MissionConnectorsSection.tsx](../../client/src/features/settings/components/MissionConnectorsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MissionConnectorsSection.test.tsx)
 - [MobileAccessSection.tsx](../../client/src/features/settings/components/MobileAccessSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MobileAccessSection.test.tsx)
 - [MobileDeviceProjects.tsx](../../client/src/features/settings/components/MobileDeviceProjects.tsx)
-- [MobileFlowsSection.tsx](../../client/src/features/settings/components/MobileFlowsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MobileFlowsSection.test.tsx)
-- [MobileGradlePropertiesSection.tsx](../../client/src/features/settings/components/MobileGradlePropertiesSection.tsx) · [test](../../client/src/features/settings/components/__tests__/MobileGradlePropertiesSection.test.tsx)
 - [PairWebCompanionModal.tsx](../../client/src/features/settings/components/PairWebCompanionModal.tsx)
 - [PairWithCode.tsx](../../client/src/features/settings/components/PairWithCode.tsx) · [test](../../client/src/features/settings/components/__tests__/PairWithCode.test.tsx)
 - [ProjectAgentInstructionsSection.tsx](../../client/src/features/settings/components/ProjectAgentInstructionsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/ProjectAgentInstructionsSection.test.tsx)
-- [ProjectAnchoringSections.tsx](../../client/src/features/settings/components/ProjectAnchoringSections.tsx) · [test](../../client/src/features/settings/components/__tests__/ProjectAnchoringSections.test.tsx)
 - [ProjectRepositoriesSection.tsx](../../client/src/features/settings/components/ProjectRepositoriesSection.tsx) · [test](../../client/src/features/settings/components/__tests__/ProjectRepositoriesSection.test.tsx)
+- [ProjectRulesSection.tsx](../../client/src/features/settings/components/ProjectRulesSection.tsx) · [test](../../client/src/features/settings/components/__tests__/ProjectRulesSection.test.tsx)
 - [ProjectSettingsSections.tsx](../../client/src/features/settings/components/ProjectSettingsSections.tsx)
-- [ProviderTabs.tsx](../../client/src/features/settings/components/ProviderTabs.tsx)
 - [RecentlyDeletedSection.tsx](../../client/src/features/settings/components/RecentlyDeletedSection.tsx) · [test](../../client/src/features/settings/components/__tests__/RecentlyDeletedSection.test.tsx)
-- [RuntimeEfficiencyControls.tsx](../../client/src/features/settings/components/RuntimeEfficiencyControls.tsx)
-- [RuntimeExecutionEvidence.tsx](../../client/src/features/settings/components/RuntimeExecutionEvidence.tsx) · [test](../../client/src/features/settings/components/__tests__/RuntimeExecutionEvidence.test.tsx)
-- [RuntimeGuardrails.tsx](../../client/src/features/settings/components/RuntimeGuardrails.tsx) · [test](../../client/src/features/settings/components/__tests__/RuntimeGuardrails.test.tsx)
-- [RuntimeRecovery.tsx](../../client/src/features/settings/components/RuntimeRecovery.tsx) · [test](../../client/src/features/settings/components/__tests__/RuntimeRecovery.test.tsx)
-- [RuntimeRetention.tsx](../../client/src/features/settings/components/RuntimeRetention.tsx) · [test](../../client/src/features/settings/components/__tests__/RuntimeRetention.test.tsx)
-- [RuntimeSteering.tsx](../../client/src/features/settings/components/RuntimeSteering.tsx) · [test](../../client/src/features/settings/components/__tests__/RuntimeSteering.test.tsx)
 - [SessionRenewalSettingsSection.tsx](../../client/src/features/settings/components/SessionRenewalSettingsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/SessionRenewalSettingsSection.test.tsx)
 - [SettingAnchor.tsx](../../client/src/features/settings/components/SettingAnchor.tsx)
 - [SettingsCard.tsx](../../client/src/features/settings/components/SettingsCard.tsx)
 - [SettingsSelect.tsx](../../client/src/features/settings/components/SettingsSelect.tsx)
 - [SubagentsSettingsSection.tsx](../../client/src/features/settings/components/SubagentsSettingsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/SubagentsSettingsSection.test.tsx)
 - [TerminalSettingsSection.tsx](../../client/src/features/settings/components/TerminalSettingsSection.tsx)
-- [TriageEngineSection.tsx](../../client/src/features/settings/components/TriageEngineSection.tsx) · [test](../../client/src/features/settings/components/__tests__/TriageEngineSection.test.tsx)
 - [UpdateChannelSection.tsx](../../client/src/features/settings/components/UpdateChannelSection.tsx) · [test](../../client/src/features/settings/components/__tests__/UpdateChannelSection.test.tsx)
 - [project-settings-sections.tsx](../../client/src/features/settings/components/project-settings-sections.tsx)
 
@@ -1181,7 +672,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [agent-runtime.ts](../../client/src/features/settings/lib/agent-runtime.ts)
 - [effects-prefs.ts](../../client/src/features/settings/lib/effects-prefs.ts) · [test](../../client/src/features/settings/lib/__tests__/effects-prefs.test.ts)
 - [project-settings-section-ids.ts](../../client/src/features/settings/lib/project-settings-section-ids.ts)
-- [runtime-efficiency.ts](../../client/src/features/settings/lib/runtime-efficiency.ts)
 - [setting-anchor.ts](../../client/src/features/settings/lib/setting-anchor.ts)
 - [settings-registry.ts](../../client/src/features/settings/lib/settings-registry.ts)
 - [terminal-settings-events.ts](../../client/src/features/settings/lib/terminal-settings-events.ts) · [test](../../client/src/features/settings/lib/__tests__/terminal-settings-events.test.ts)
@@ -1196,29 +686,26 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## client/src/features/specs/components
 
-- [IntentSection.tsx](../../client/src/features/specs/components/IntentSection.tsx) · [test](../../client/src/features/specs/components/__tests__/IntentSection.test.tsx)
-- [NonGoalsSection.tsx](../../client/src/features/specs/components/NonGoalsSection.tsx) · [test](../../client/src/features/specs/components/__tests__/NonGoalsSection.test.tsx)
+- [AttachmentsSection.tsx](../../client/src/features/specs/components/AttachmentsSection.tsx) · [test](../../client/src/features/specs/components/__tests__/AttachmentsSection.test.tsx)
+- [EpicBreadcrumb.tsx](../../client/src/features/specs/components/EpicBreadcrumb.tsx) · [test](../../client/src/features/specs/components/__tests__/EpicBreadcrumb.test.tsx)
+- [EpicFamilySidebar.tsx](../../client/src/features/specs/components/EpicFamilySidebar.tsx) · [test](../../client/src/features/specs/components/__tests__/EpicFamilySidebar.test.tsx)
 - [PriorityBadge.tsx](../../client/src/features/specs/components/PriorityBadge.tsx)
-- [ProposeSpecModal.tsx](../../client/src/features/specs/components/ProposeSpecModal.tsx) · [test](../../client/src/features/specs/components/__tests__/ProposeSpecModal.test.tsx)
-- [RegressionOfPicker.tsx](../../client/src/features/specs/components/RegressionOfPicker.tsx) · [test](../../client/src/features/specs/components/__tests__/RegressionOfPicker.test.tsx)
 - [SpecActiveFilters.tsx](../../client/src/features/specs/components/SpecActiveFilters.tsx) · [test](../../client/src/features/specs/components/__tests__/SpecActiveFilters.test.tsx)
-- [SpecAddendaSection.tsx](../../client/src/features/specs/components/SpecAddendaSection.tsx) · [test](../../client/src/features/specs/components/__tests__/SpecAddendaSection.test.tsx)
 - [SpecCard.tsx](../../client/src/features/specs/components/SpecCard.tsx) · [test](../../client/src/features/specs/components/__tests__/SpecCard.test.tsx)
 - [SpecComparePicker.tsx](../../client/src/features/specs/components/SpecComparePicker.tsx) · [test](../../client/src/features/specs/components/__tests__/SpecComparePicker.test.tsx)
 - [SpecEpicFilterOptions.tsx](../../client/src/features/specs/components/SpecEpicFilterOptions.tsx)
 - [SpecFiltersPopover.tsx](../../client/src/features/specs/components/SpecFiltersPopover.tsx) · [test](../../client/src/features/specs/components/__tests__/SpecFiltersPopover.test.tsx)
-- [SpecIntentBadges.tsx](../../client/src/features/specs/components/SpecIntentBadges.tsx)
 - [SpecJiraStatusFilterOptions.tsx](../../client/src/features/specs/components/SpecJiraStatusFilterOptions.tsx) · [test](../../client/src/features/specs/components/__tests__/SpecJiraStatusFilterOptions.test.tsx)
 - [SpecLabelFilterOptions.tsx](../../client/src/features/specs/components/SpecLabelFilterOptions.tsx)
 - [SpecLabelFilterStrip.tsx](../../client/src/features/specs/components/SpecLabelFilterStrip.tsx) · [test](../../client/src/features/specs/components/__tests__/SpecLabelFilterStrip.test.tsx)
+- [SpecMissionRuns.tsx](../../client/src/features/specs/components/SpecMissionRuns.tsx) · [test](../../client/src/features/specs/components/__tests__/SpecMissionRuns.test.tsx)
 - [SpecMovePicker.tsx](../../client/src/features/specs/components/SpecMovePicker.tsx) · [test](../../client/src/features/specs/components/__tests__/SpecMovePicker.test.tsx)
 - [SpecSearchField.tsx](../../client/src/features/specs/components/SpecSearchField.tsx)
 - [SpecSelectCheckbox.tsx](../../client/src/features/specs/components/SpecSelectCheckbox.tsx)
 - [SpecSortControl.tsx](../../client/src/features/specs/components/SpecSortControl.tsx) · [test](../../client/src/features/specs/components/__tests__/SpecSortControl.test.tsx)
 - [SpecSprintFilterOptions.tsx](../../client/src/features/specs/components/SpecSprintFilterOptions.tsx)
+- [SpecStateBadge.tsx](../../client/src/features/specs/components/SpecStateBadge.tsx) · [test](../../client/src/features/specs/components/__tests__/SpecStateBadge.test.tsx)
 - [SpecStatusFilter.tsx](../../client/src/features/specs/components/SpecStatusFilter.tsx) · [test](../../client/src/features/specs/components/__tests__/SpecStatusFilter.test.tsx)
-- [SpecTimeline.tsx](../../client/src/features/specs/components/SpecTimeline.tsx) · [test](../../client/src/features/specs/components/__tests__/SpecTimeline.test.tsx)
-- [SpecTriageChip.tsx](../../client/src/features/specs/components/SpecTriageChip.tsx) · [test](../../client/src/features/specs/components/__tests__/SpecTriageChip.test.tsx)
 - [SpecsBoard.tsx](../../client/src/features/specs/components/SpecsBoard.tsx) · [test](../../client/src/features/specs/components/__tests__/SpecsBoard.test.tsx)
 - [SpecsBulkBar.tsx](../../client/src/features/specs/components/SpecsBulkBar.tsx)
 - [SpecsDisplayControls.tsx](../../client/src/features/specs/components/SpecsDisplayControls.tsx)
@@ -1229,63 +716,61 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [TicketPostitCard.tsx](../../client/src/features/specs/components/TicketPostitCard.tsx) · [test](../../client/src/features/specs/components/__tests__/TicketPostitCard.test.tsx)
 - [TicketStatusIndicator.tsx](../../client/src/features/specs/components/TicketStatusIndicator.tsx) · [test](../../client/src/features/specs/components/__tests__/TicketStatusIndicator.test.tsx)
 
-## client/src/features/specs/components/explore-spec
+## client/src/features/specs/components/spec-chain
 
-- [ExploreReviewOverlay.tsx](../../client/src/features/specs/components/explore-spec/ExploreReviewOverlay.tsx) · [test](../../client/src/features/specs/components/explore-spec/__tests__/ExploreReviewOverlay.test.tsx)
-- [ExploreSpecShell.tsx](../../client/src/features/specs/components/explore-spec/ExploreSpecShell.tsx) · [test](../../client/src/features/specs/components/explore-spec/__tests__/ExploreSpecShell.test.tsx)
-- [ExploreStatusPills.tsx](../../client/src/features/specs/components/explore-spec/ExploreStatusPills.tsx) · [test](../../client/src/features/specs/components/explore-spec/__tests__/ExploreStatusPills.test.tsx)
-- [SpecDraftPanel.tsx](../../client/src/features/specs/components/explore-spec/SpecDraftPanel.tsx) · [test](../../client/src/features/specs/components/explore-spec/__tests__/SpecDraftPanel.test.tsx)
-- [SpecModelPicker.tsx](../../client/src/features/specs/components/explore-spec/SpecModelPicker.tsx) · [test](../../client/src/features/specs/components/explore-spec/__tests__/SpecModelPicker.test.tsx)
-- [acceptance-criteria.ts](../../client/src/features/specs/components/explore-spec/acceptance-criteria.ts) · [test](../../client/src/features/specs/components/explore-spec/__tests__/acceptance-criteria.test.ts)
-- [diff-utils.ts](../../client/src/features/specs/components/explore-spec/diff-utils.ts) · [test](../../client/src/features/specs/components/explore-spec/__tests__/diff-utils.test.ts)
-- [useSmoothStream.ts](../../client/src/features/specs/components/explore-spec/useSmoothStream.ts)
+- [AddToChainDialog.tsx](../../client/src/features/specs/components/spec-chain/AddToChainDialog.tsx)
+- [ChainCard.tsx](../../client/src/features/specs/components/spec-chain/ChainCard.tsx) · [test](../../client/src/features/specs/components/spec-chain/__tests__/ChainCard.test.tsx)
+- [ChainChip.tsx](../../client/src/features/specs/components/spec-chain/ChainChip.tsx)
+- [ChainLaunchDialog.tsx](../../client/src/features/specs/components/spec-chain/ChainLaunchDialog.tsx)
+- [PlanPanel.tsx](../../client/src/features/specs/components/spec-chain/PlanPanel.tsx)
 
-## client/src/features/specs/components/specs-smash
+## client/src/features/specs/components/spec-merge
 
-- [EpicChildrenSection.tsx](../../client/src/features/specs/components/specs-smash/EpicChildrenSection.tsx) · [test](../../client/src/features/specs/components/specs-smash/__tests__/EpicChildrenSection.test.tsx)
-- [EpicFamilySidebar.tsx](../../client/src/features/specs/components/specs-smash/EpicFamilySidebar.tsx) · [test](../../client/src/features/specs/components/specs-smash/__tests__/EpicFamilySidebar.test.tsx)
-- [SmashActions.tsx](../../client/src/features/specs/components/specs-smash/SmashActions.tsx) · [test](../../client/src/features/specs/components/specs-smash/__tests__/SmashActions.test.tsx)
-- [SmashConfirmModal.tsx](../../client/src/features/specs/components/specs-smash/SmashConfirmModal.tsx)
-- [SmashStatusPills.tsx](../../client/src/features/specs/components/specs-smash/SmashStatusPills.tsx) · [test](../../client/src/features/specs/components/specs-smash/__tests__/SmashStatusPills.test.tsx)
+- [MergeRow.tsx](../../client/src/features/specs/components/spec-merge/MergeRow.tsx)
+
+## client/src/features/specs/components/spec-panel
+
+- [IntentEditor.tsx](../../client/src/features/specs/components/spec-panel/IntentEditor.tsx)
+- [ProjectSpecRulesSection.tsx](../../client/src/features/specs/components/spec-panel/ProjectSpecRulesSection.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/ProjectSpecRulesSection.test.tsx)
+- [RailFacts.tsx](../../client/src/features/specs/components/spec-panel/RailFacts.tsx)
+- [SpecLaunchDialog.tsx](../../client/src/features/specs/components/spec-panel/SpecLaunchDialog.tsx)
+- [SpecPanel.tsx](../../client/src/features/specs/components/spec-panel/SpecPanel.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/SpecPanel.test.tsx)
+- [SpecPersonTasks.tsx](../../client/src/features/specs/components/spec-panel/SpecPersonTasks.tsx)
+- [SpecRulesEditor.tsx](../../client/src/features/specs/components/spec-panel/SpecRulesEditor.tsx)
+- [SpecSections.tsx](../../client/src/features/specs/components/spec-panel/SpecSections.tsx)
+- [spec-actions.ts](../../client/src/features/specs/components/spec-panel/spec-actions.ts)
+- [spec-conversation.ts](../../client/src/features/specs/components/spec-panel/spec-conversation.ts)
+- [spec-words.ts](../../client/src/features/specs/components/spec-panel/spec-words.ts)
 
 ## client/src/features/specs/context
 
-- [SmashTrackerContext.tsx](../../client/src/features/specs/context/SmashTrackerContext.tsx) · [test](../../client/src/features/specs/context/__tests__/SmashTrackerContext.test.tsx)
-- [SpecExtensionsContext.tsx](../../client/src/features/specs/context/SpecExtensionsContext.tsx)
 - [TicketDetailModalContext.tsx](../../client/src/features/specs/context/TicketDetailModalContext.tsx) · [test](../../client/src/features/specs/context/__tests__/TicketDetailModalContext.test.tsx)
 
 ## client/src/features/specs/hooks
 
-- [useContractRefineTracker.tsx](../../client/src/features/specs/hooks/useContractRefineTracker.tsx) · [test](../../client/src/features/specs/hooks/__tests__/useContractRefineTracker.test.tsx)
-- [useQuickContractRefineLast.ts](../../client/src/features/specs/hooks/useQuickContractRefineLast.ts)
-- [useSpecDraftStream.ts](../../client/src/features/specs/hooks/useSpecDraftStream.ts)
-- [useSpecGenTracker.tsx](../../client/src/features/specs/hooks/useSpecGenTracker.tsx) · [test](../../client/src/features/specs/hooks/__tests__/useSpecGenTracker.test.tsx)
+- [useSpecChains.ts](../../client/src/features/specs/hooks/useSpecChains.ts)
+- [useSpecNotifications.ts](../../client/src/features/specs/hooks/useSpecNotifications.ts) · [test](../../client/src/features/specs/hooks/__tests__/useSpecNotifications.test.ts)
+- [useSpecStanding.ts](../../client/src/features/specs/hooks/useSpecStanding.ts)
+- [useSpecSummaries.ts](../../client/src/features/specs/hooks/useSpecSummaries.ts)
 - [useTickets.ts](../../client/src/features/specs/hooks/useTickets.ts) · [test](../../client/src/features/specs/hooks/__tests__/useTickets.test.ts)
 
 ## client/src/features/specs/lib
 
-- [active-explore-spec.ts](../../client/src/features/specs/lib/active-explore-spec.ts)
 - [board-selection.ts](../../client/src/features/specs/lib/board-selection.ts) · [test](../../client/src/features/specs/lib/__tests__/board-selection.test.ts)
 - [bulk-actions.ts](../../client/src/features/specs/lib/bulk-actions.ts)
-- [bulk-launch.ts](../../client/src/features/specs/lib/bulk-launch.ts) · [test](../../client/src/features/specs/lib/__tests__/bulk-launch.test.ts)
 - [bulk-report.ts](../../client/src/features/specs/lib/bulk-report.ts) · [test](../../client/src/features/specs/lib/__tests__/bulk-report.test.ts)
-- [pending-spec-id.ts](../../client/src/features/specs/lib/pending-spec-id.ts) · [test](../../client/src/features/specs/lib/__tests__/pending-spec-id.test.ts)
-- [pending-specs.ts](../../client/src/features/specs/lib/pending-specs.ts) · [test](../../client/src/features/specs/lib/__tests__/pending-specs.test.ts)
-- [spec-addenda-core.ts](../../client/src/features/specs/lib/spec-addenda-core.ts)
-- [spec-draft.ts](../../client/src/features/specs/lib/spec-draft.ts)
+- [spec-chains-store.ts](../../client/src/features/specs/lib/spec-chains-store.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-chains-store.test.ts)
 - [spec-filters.ts](../../client/src/features/specs/lib/spec-filters.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-filters.test.ts)
-- [spec-flow.ts](../../client/src/features/specs/lib/spec-flow.ts)
-- [spec-gen-suppression.ts](../../client/src/features/specs/lib/spec-gen-suppression.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-gen-suppression.test.ts)
-- [spec-handoff-actions.ts](../../client/src/features/specs/lib/spec-handoff-actions.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-handoff-actions.test.ts)
 - [spec-intent.ts](../../client/src/features/specs/lib/spec-intent.ts)
+- [spec-record-api.ts](../../client/src/features/specs/lib/spec-record-api.ts)
+- [spec-record.ts](../../client/src/features/specs/lib/spec-record.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-record.test.ts)
 - [spec-search.ts](../../client/src/features/specs/lib/spec-search.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-search.test.ts)
 - [spec-sort.ts](../../client/src/features/specs/lib/spec-sort.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-sort.test.ts)
+- [spec-standing-store.ts](../../client/src/features/specs/lib/spec-standing-store.ts)
 - [spec-status-filter.ts](../../client/src/features/specs/lib/spec-status-filter.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-status-filter.test.ts)
-- [spec-timeline.ts](../../client/src/features/specs/lib/spec-timeline.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-timeline.test.ts)
-- [spec-triage.ts](../../client/src/features/specs/lib/spec-triage.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-triage.test.ts)
+- [spec-summaries-store.ts](../../client/src/features/specs/lib/spec-summaries-store.ts)
 - [spec-views.ts](../../client/src/features/specs/lib/spec-views.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-views.test.ts)
 - [specs-view-tier.ts](../../client/src/features/specs/lib/specs-view-tier.ts) · [test](../../client/src/features/specs/lib/__tests__/specs-view-tier.test.ts)
-- [ticket-refine.ts](../../client/src/features/specs/lib/ticket-refine.ts) · [test](../../client/src/features/specs/lib/__tests__/ticket-refine.test.ts)
 - [ticket-status-moves.ts](../../client/src/features/specs/lib/ticket-status-moves.ts)
 - [trash-api.ts](../../client/src/features/specs/lib/trash-api.ts)
 
@@ -1352,20 +837,17 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [useDesktopUpdateRemote.ts](../../client/src/hooks/useDesktopUpdateRemote.ts) · [test](../../client/src/hooks/__tests__/useDesktopUpdateRemote.test.ts)
 - [useElementWidth.ts](../../client/src/hooks/useElementWidth.ts)
 - [useKeyboardShortcuts.ts](../../client/src/hooks/useKeyboardShortcuts.ts)
-- [useLaunchBudgetGuard.tsx](../../client/src/hooks/useLaunchBudgetGuard.tsx)
-- [useLaunchForecast.ts](../../client/src/hooks/useLaunchForecast.ts)
-- [useMediaQuery.ts](../../client/src/hooks/useMediaQuery.ts)
 - [useMountOnOpen.ts](../../client/src/hooks/useMountOnOpen.ts)
 - [useMovableResizableModal.tsx](../../client/src/hooks/useMovableResizableModal.tsx) · [test](../../client/src/hooks/__tests__/useMovableResizableModal.test.tsx)
 - [useNow.ts](../../client/src/hooks/useNow.ts)
-- [useOsNotifications.ts](../../client/src/hooks/useOsNotifications.ts) · [test](../../client/src/hooks/__tests__/useOsNotifications.test.ts)
 - [usePlaceHistory.tsx](../../client/src/hooks/usePlaceHistory.tsx) · [test](../../client/src/hooks/__tests__/usePlaceHistory.test.tsx)
 - [usePlaceParam.ts](../../client/src/hooks/usePlaceParam.ts)
 - [useProjectCache.ts](../../client/src/hooks/useProjectCache.ts) · [test](../../client/src/hooks/__tests__/useProjectCache.test.ts)
+- [useProviderBilling.ts](../../client/src/hooks/useProviderBilling.ts)
 - [useReducedMotion.ts](../../client/src/hooks/useReducedMotion.ts)
 - [useResizableSidebar.ts](../../client/src/hooks/useResizableSidebar.ts)
 - [useSharedWebSocket.tsx](../../client/src/hooks/useSharedWebSocket.tsx) · [test](../../client/src/hooks/__tests__/useSharedWebSocket.test.tsx)
-- [useSidebarHoverIntent.ts](../../client/src/hooks/useSidebarHoverIntent.ts)
+- [useSmoothStream.ts](../../client/src/hooks/useSmoothStream.ts)
 - [useStartupQueue.ts](../../client/src/hooks/useStartupQueue.ts)
 - [useSuppressNativeContextMenu.ts](../../client/src/hooks/useSuppressNativeContextMenu.ts) · [test](../../client/src/hooks/__tests__/useSuppressNativeContextMenu.test.ts)
 - [useTrayLabels.tsx](../../client/src/hooks/useTrayLabels.tsx) · [test](../../client/src/hooks/__tests__/useTrayLabels.test.tsx)
@@ -1379,34 +861,25 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [api.ts](../../client/src/lib/api.ts) · [test](../../client/src/lib/__tests__/api.test.ts)
 - [app-settings-events.ts](../../client/src/lib/app-settings-events.ts)
 - [app-updater.ts](../../client/src/lib/app-updater.ts) · [test](../../client/src/lib/__tests__/app-updater.test.ts)
+- [attachments.ts](../../client/src/lib/attachments.ts) · [test](../../client/src/lib/__tests__/attachments.test.ts)
 - [auth.ts](../../client/src/lib/auth.ts) · [test](../../client/src/lib/__tests__/auth.test.ts)
-- [bubble-avoid.ts](../../client/src/lib/bubble-avoid.ts) · [test](../../client/src/lib/__tests__/bubble-avoid.test.ts)
-- [builtin-loop-ids.ts](../../client/src/lib/builtin-loop-ids.ts)
 - [command-mark-store.ts](../../client/src/lib/command-mark-store.ts) · [test](../../client/src/lib/__tests__/command-mark-store.test.ts)
 - [continuity-api.ts](../../client/src/lib/continuity-api.ts)
-- [daily-budget.ts](../../client/src/lib/daily-budget.ts) · [test](../../client/src/lib/__tests__/daily-budget.test.ts)
 - [data-url.ts](../../client/src/lib/data-url.ts) · [test](../../client/src/lib/__tests__/data-url.test.ts)
 - [docs-events.ts](../../client/src/lib/docs-events.ts)
 - [feature-flags.ts](../../client/src/lib/feature-flags.ts)
 - [filterActiveConversations.ts](../../client/src/lib/filterActiveConversations.ts) · [test](../../client/src/lib/filterActiveConversations.test.ts)
-- [format-command.ts](../../client/src/lib/format-command.ts) · [test](../../client/src/lib/__tests__/format-command.test.ts)
 - [format-duration.ts](../../client/src/lib/format-duration.ts) · [test](../../client/src/lib/__tests__/format-duration.test.ts)
 - [format-tokens.ts](../../client/src/lib/format-tokens.ts) · [test](../../client/src/lib/__tests__/format-tokens.test.ts)
 - [format-usd.ts](../../client/src/lib/format-usd.ts) · [test](../../client/src/lib/__tests__/format-usd.test.ts)
 - [global-route-mode-transition.ts](../../client/src/lib/global-route-mode-transition.ts) · [test](../../client/src/lib/__tests__/global-route-mode-transition.test.ts)
 - [help-topics.ts](../../client/src/lib/help-topics.ts) · [test](../../client/src/lib/__tests__/help-topics.test.ts)
-- [html-highlight.ts](../../client/src/lib/html-highlight.ts) · [test](../../client/src/lib/html-highlight.test.ts)
 - [i18n.ts](../../client/src/lib/i18n.ts) · [test](../../client/src/lib/__tests__/i18n.test.ts)
 - [inbox-events.ts](../../client/src/lib/inbox-events.ts)
-- [initial-commit.ts](../../client/src/lib/initial-commit.ts)
 - [interface-level.ts](../../client/src/lib/interface-level.ts)
-- [json-tolerant.ts](../../client/src/lib/json-tolerant.ts) · [test](../../client/src/lib/__tests__/json-tolerant.test.ts)
 - [keyboard-label.ts](../../client/src/lib/keyboard-label.ts) · [test](../../client/src/lib/__tests__/keyboard-label.test.ts)
-- [launch-forecast.ts](../../client/src/lib/launch-forecast.ts) · [test](../../client/src/lib/__tests__/launch-forecast.test.ts)
 - [layers.ts](../../client/src/lib/layers.ts)
-- [live-board-events.ts](../../client/src/lib/live-board-events.ts)
 - [mac-overlay.ts](../../client/src/lib/mac-overlay.ts)
-- [markdown-detect.ts](../../client/src/lib/markdown-detect.ts) · [test](../../client/src/lib/__tests__/markdown-detect.test.ts)
 - [mission-events.ts](../../client/src/lib/mission-events.ts)
 - [modal-geometry.ts](../../client/src/lib/modal-geometry.ts) · [test](../../client/src/lib/__tests__/modal-geometry.test.ts)
 - [modal-safe-area.ts](../../client/src/lib/modal-safe-area.ts) · [test](../../client/src/lib/__tests__/modal-safe-area.test.ts)
@@ -1414,20 +887,14 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [native-surfaces.ts](../../client/src/lib/native-surfaces.ts)
 - [notify-error.ts](../../client/src/lib/notify-error.ts) · [test](../../client/src/lib/__tests__/notify-error.test.ts)
 - [onboarding-events.ts](../../client/src/lib/onboarding-events.ts)
-- [open-in-editor.ts](../../client/src/lib/open-in-editor.ts) · [test](../../client/src/lib/__tests__/open-in-editor.test.ts)
 - [origin.ts](../../client/src/lib/origin.ts)
 - [palette-bridge.ts](../../client/src/lib/palette-bridge.ts)
 - [places.ts](../../client/src/lib/places.ts) · [test](../../client/src/lib/__tests__/places.test.ts)
-- [pr-status-detail.ts](../../client/src/lib/pr-status-detail.ts) · [test](../../client/src/lib/__tests__/pr-status-detail.test.ts)
 - [project-monogram.ts](../../client/src/lib/project-monogram.ts)
+- [provider-billing.ts](../../client/src/lib/provider-billing.ts) · [test](../../client/src/lib/__tests__/provider-billing.test.ts)
 - [reconnect-backoff.ts](../../client/src/lib/reconnect-backoff.ts) · [test](../../client/src/lib/__tests__/reconnect-backoff.test.ts)
 - [relative-time.ts](../../client/src/lib/relative-time.ts) · [test](../../client/src/lib/__tests__/relative-time.test.ts)
-- [review-wip.ts](../../client/src/lib/review-wip.ts) · [test](../../client/src/lib/__tests__/review-wip.test.ts)
-- [route-memory.ts](../../client/src/lib/route-memory.ts) · [test](../../client/src/lib/__tests__/route-memory.test.ts)
-- [run-announcements.ts](../../client/src/lib/run-announcements.ts) · [test](../../client/src/lib/__tests__/run-announcements.test.ts)
-- [run-cap.ts](../../client/src/lib/run-cap.ts) · [test](../../client/src/lib/__tests__/run-cap.test.ts)
 - [save-text-file.ts](../../client/src/lib/save-text-file.ts) · [test](../../client/src/lib/__tests__/save-text-file.test.ts)
-- [shared-fetch.ts](../../client/src/lib/shared-fetch.ts) · [test](../../client/src/lib/__tests__/shared-fetch.test.ts)
 - [shell-quote.ts](../../client/src/lib/shell-quote.ts) · [test](../../client/src/lib/shell-quote.test.ts)
 - [shell-tool-events.ts](../../client/src/lib/shell-tool-events.ts)
 - [sidebar-layout.ts](../../client/src/lib/sidebar-layout.ts) · [test](../../client/src/lib/__tests__/sidebar-layout.test.ts)
@@ -1479,7 +946,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## scripts
 
 - [assemble-bundled-core.mjs](../../scripts/assemble-bundled-core.mjs) · [test](../../scripts/assemble-bundled-core.test.mjs)
-- [assemble-bundled-openspec.mjs](../../scripts/assemble-bundled-openspec.mjs)
 - [assemble-chromium.mjs](../../scripts/assemble-chromium.mjs) · [test](../../scripts/assemble-chromium.test.mjs)
 - [assemble-core-source.mjs](../../scripts/assemble-core-source.mjs)
 - [assemble-runtimes-local.mjs](../../scripts/assemble-runtimes-local.mjs)
@@ -1493,6 +959,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [build-sidecar.mjs](../../scripts/build-sidecar.mjs)
 - [build-updater-manifest.mjs](../../scripts/build-updater-manifest.mjs) · [test](../../scripts/build-updater-manifest.test.mjs)
 - [bump-bundled-core.mjs](../../scripts/bump-bundled-core.mjs) · [test](../../scripts/bump-bundled-core.test.mjs)
+- [check-bundled-core-contract.mjs](../../scripts/check-bundled-core-contract.mjs) · [test](../../scripts/check-bundled-core-contract.test.mjs)
 - [check-core-compat.ts](../../scripts/check-core-compat.ts)
 - [check-package.mjs](../../scripts/check-package.mjs) · [test](../../scripts/check-package.test.mjs)
 - [ci-capacity-retry.mjs](../../scripts/ci-capacity-retry.mjs) · [test](../../scripts/ci-capacity-retry.test.mjs)
@@ -1501,11 +968,9 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [coverage-shards.mjs](../../scripts/coverage-shards.mjs) · [test](../../scripts/coverage-shards.test.mjs)
 - [dev-desktop.mjs](../../scripts/dev-desktop.mjs) · [test](../../scripts/dev-desktop.test.mjs)
 - [fix-desktop-bundle.mjs](../../scripts/fix-desktop-bundle.mjs)
-- [generate-core-event-fixture.mjs](../../scripts/generate-core-event-fixture.mjs)
 - [generate-icons.mjs](../../scripts/generate-icons.mjs)
 - [generate-mobile-types.mjs](../../scripts/generate-mobile-types.mjs)
 - [generate-source-map.mjs](../../scripts/generate-source-map.mjs) · [test](../../scripts/generate-source-map.test.mjs)
-- [metrics-baseline.mjs](../../scripts/metrics-baseline.mjs) · [test](../../scripts/metrics-baseline.test.mjs)
 - [module-references.mjs](../../scripts/module-references.mjs) · [test](../../scripts/module-references.test.mjs)
 - [obfuscate-chromium.mjs](../../scripts/obfuscate-chromium.mjs)
 - [paired-core-shards.mjs](../../scripts/paired-core-shards.mjs) · [test](../../scripts/paired-core-shards.test.mjs)
@@ -1516,73 +981,18 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [run-native-smoke.ps1](../../scripts/run-native-smoke.ps1)
 - [sign-chromium-macos.mjs](../../scripts/sign-chromium-macos.mjs) · [test](../../scripts/sign-chromium-macos.test.mjs)
 - [smoke-agent-inline-references.mjs](../../scripts/smoke-agent-inline-references.mjs)
-- [smoke-agent-runtime-pair.mjs](../../scripts/smoke-agent-runtime-pair.mjs)
 - [smoke-browser-annotations.mjs](../../scripts/smoke-browser-annotations.mjs)
 - [smoke-browser-popups.mjs](../../scripts/smoke-browser-popups.mjs)
 - [smoke-browser-rendering.mjs](../../scripts/smoke-browser-rendering.mjs)
-- [smoke-bundled-core-windows.ps1](../../scripts/smoke-bundled-core-windows.ps1)
 - [smoke-bundled-runtimes.sh](../../scripts/smoke-bundled-runtimes.sh)
 - [smoke-installed-windows.mjs](../../scripts/smoke-installed-windows.mjs)
-- [smoke-runtime-evidence.mjs](../../scripts/smoke-runtime-evidence.mjs)
 - [smoke-startup-recovery.mjs](../../scripts/smoke-startup-recovery.mjs)
 - [smoke-windows-installers.ps1](../../scripts/smoke-windows-installers.ps1)
-- [snapshot-core-generation.mjs](../../scripts/snapshot-core-generation.mjs) · [test](../../scripts/snapshot-core-generation.test.mjs)
 - [stage-windows-pty.mjs](../../scripts/stage-windows-pty.mjs) · [test](../../scripts/stage-windows-pty.test.mjs)
 - [staging-promotion.mjs](../../scripts/staging-promotion.mjs) · [test](../../scripts/staging-promotion.test.mjs)
 - [test-scripts.mjs](../../scripts/test-scripts.mjs)
 - [verified-client.mjs](../../scripts/verified-client.mjs) · [test](../../scripts/verified-client.test.mjs)
 - [verify-chromium-bundle.mjs](../../scripts/verify-chromium-bundle.mjs) · [test](../../scripts/verify-chromium-bundle.test.mjs)
-
-## scripts/benchmark
-
-- [index.mjs](../../scripts/benchmark/index.mjs)
-- [mobile.mjs](../../scripts/benchmark/mobile.mjs)
-- [quality-score.mjs](../../scripts/benchmark/quality-score.mjs)
-- [review-corpus.mjs](../../scripts/benchmark/review-corpus.mjs)
-- [speed-compare.mjs](../../scripts/benchmark/speed-compare.mjs)
-
-## scripts/benchmark/lib
-
-- [acceptance.mjs](../../scripts/benchmark/lib/acceptance.mjs)
-- [api.mjs](../../scripts/benchmark/lib/api.mjs)
-- [args.mjs](../../scripts/benchmark/lib/args.mjs)
-- [big-repos.mjs](../../scripts/benchmark/lib/big-repos.mjs)
-- [driver.mjs](../../scripts/benchmark/lib/driver.mjs)
-- [fault-fixtures.mjs](../../scripts/benchmark/lib/fault-fixtures.mjs)
-- [git-fixture.mjs](../../scripts/benchmark/lib/git-fixture.mjs)
-- [isolation.mjs](../../scripts/benchmark/lib/isolation.mjs)
-- [merge.mjs](../../scripts/benchmark/lib/merge.mjs)
-- [metrics.mjs](../../scripts/benchmark/lib/metrics.mjs)
-- [parallel-report.mjs](../../scripts/benchmark/lib/parallel-report.mjs)
-- [ports.mjs](../../scripts/benchmark/lib/ports.mjs)
-- [quality-score.mjs](../../scripts/benchmark/lib/quality-score.mjs)
-- [quota.mjs](../../scripts/benchmark/lib/quota.mjs)
-- [real-suite.mjs](../../scripts/benchmark/lib/real-suite.mjs)
-- [report.mjs](../../scripts/benchmark/lib/report.mjs)
-- [repos.mjs](../../scripts/benchmark/lib/repos.mjs)
-- [review-run.mjs](../../scripts/benchmark/lib/review-run.mjs)
-- [scenarios.mjs](../../scripts/benchmark/lib/scenarios.mjs)
-- [seeded-defects.mjs](../../scripts/benchmark/lib/seeded-defects.mjs)
-- [server.mjs](../../scripts/benchmark/lib/server.mjs)
-- [soak-main.mjs](../../scripts/benchmark/lib/soak-main.mjs)
-- [soak-report.mjs](../../scripts/benchmark/lib/soak-report.mjs)
-- [soak.mjs](../../scripts/benchmark/lib/soak.mjs)
-- [speed-stats.mjs](../../scripts/benchmark/lib/speed-stats.mjs)
-- [speed-suite.mjs](../../scripts/benchmark/lib/speed-suite.mjs)
-- [timings.mjs](../../scripts/benchmark/lib/timings.mjs)
-
-## scripts/benchmark/scenarios
-
-- [make-quality.mjs](../../scripts/benchmark/scenarios/make-quality.mjs)
-- [make-soak.mjs](../../scripts/benchmark/scenarios/make-soak.mjs)
-- [make-soak2.mjs](../../scripts/benchmark/scenarios/make-soak2.mjs)
-- [make-speed.mjs](../../scripts/benchmark/scenarios/make-speed.mjs)
-
-## scripts/benchmarks
-
-- [build-paths.mjs](../../scripts/benchmarks/build-paths.mjs)
-- [intent-to-spec-matrix.mjs](../../scripts/benchmarks/intent-to-spec-matrix.mjs)
-- [intent-to-spec.mjs](../../scripts/benchmarks/intent-to-spec.mjs)
 
 ## server / agent
 
@@ -1591,10 +1001,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server / desktop
 
 - [desktop-db.ts](../../server/desktop-db.ts) · [test](../../server/desktop-db.test.ts)
-- [desktop-router-agents.ts](../../server/desktop-router-agents.ts)
 - [desktop-router-analytics.ts](../../server/desktop-router-analytics.ts)
 - [desktop-router-core-update.ts](../../server/desktop-router-core-update.ts)
-- [desktop-router-pr-ci.ts](../../server/desktop-router-pr-ci.ts)
 - [desktop-router-projects.ts](../../server/desktop-router-projects.ts)
 - [desktop-router-providers.ts](../../server/desktop-router-providers.ts)
 - [desktop-router-runtime-providers.ts](../../server/desktop-router-runtime-providers.ts)
@@ -1615,54 +1023,40 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [binary-probe.ts](../../server/binary-probe.ts) · [test](../../server/binary-probe.test.ts)
 - [build-dirs.ts](../../server/build-dirs.ts) · [test](../../server/build-dirs.test.ts)
 - [bundled-core.ts](../../server/bundled-core.ts) · [test](../../server/bundled-core.test.ts)
-- [bundled-openspec.ts](../../server/bundled-openspec.ts) · [test](../../server/bundled-openspec.test.ts)
 - [chromium-resolver.ts](../../server/chromium-resolver.ts) · [test](../../server/chromium-resolver.test.ts)
-- [claude-trust.ts](../../server/claude-trust.ts) · [test](../../server/claude-trust.test.ts)
-- [command-resolver.ts](../../server/command-resolver.ts) · [test](../../server/command-resolver.test.ts)
 - [config.ts](../../server/config.ts) · [test](../../server/config.test.ts)
 - [core-compat.ts](../../server/core-compat.ts) · [test](../../server/core-compat.test.ts)
-- [core-completion.ts](../../server/core-completion.ts) · [test](../../server/core-completion.test.ts)
-- [core-execution.ts](../../server/core-execution.ts) · [test](../../server/core-execution.test.ts)
 - [core-node-runtime.ts](../../server/core-node-runtime.ts) · [test](../../server/core-node-runtime.test.ts)
 - [core-package.ts](../../server/core-package.ts) · [test](../../server/core-package.test.ts)
+- [core-runtime-entry.ts](../../server/core-runtime-entry.ts)
 - [core-runtime.ts](../../server/core-runtime.ts) · [test](../../server/core-runtime.test.ts)
 - [core-update-manager.ts](../../server/core-update-manager.ts) · [test](../../server/core-update-manager.test.ts)
-- [core-update-state.ts](../../server/core-update-state.ts)
 - [data-home-lock.ts](../../server/data-home-lock.ts) · [test](../../server/data-home-lock.test.ts)
 - [db.ts](../../server/db.ts) · [test](../../server/db.test.ts)
 - [dev-ports.ts](../../server/dev-ports.ts) · [test](../../server/dev-ports.test.ts)
 - [docs-router.ts](../../server/docs-router.ts) · [test](../../server/docs-router.test.ts)
 - [external-mcp.ts](../../server/external-mcp.ts) · [test](../../server/external-mcp.test.ts)
 - [feature-flags.ts](../../server/feature-flags.ts) · [test](../../server/feature-flags.test.ts)
-- [framework-manager.ts](../../server/framework-manager.ts) · [test](../../server/framework-manager.test.ts)
-- [framework-migration.ts](../../server/framework-migration.ts) · [test](../../server/framework-migration.test.ts)
-- [framework-reseed.ts](../../server/framework-reseed.ts) · [test](../../server/framework-reseed.test.ts)
 - [git-diagnostics.ts](../../server/git-diagnostics.ts) · [test](../../server/git-diagnostics.test.ts)
 - [git-guardrails.ts](../../server/git-guardrails.ts) · [test](../../server/git-guardrails.test.ts)
 - [github-clone.ts](../../server/github-clone.ts) · [test](../../server/github-clone.test.ts)
 - [global-plugins-router.ts](../../server/global-plugins-router.ts)
 - [headroom-manager.ts](../../server/headroom-manager.ts) · [test](../../server/headroom-manager.test.ts)
 - [headroom-routing.ts](../../server/headroom-routing.ts) · [test](../../server/headroom-routing.test.ts)
-- [hooks.ts](../../server/hooks.ts) · [test](../../server/hooks.test.ts)
 - [host-control.ts](../../server/host-control.ts) · [test](../../server/host-control.test.ts)
 - [ids.ts](../../server/ids.ts)
-- [index.ts](../../server/index.ts) · [test](../../server/index.test.ts)
+- [index.ts](../../server/index.ts)
 - [install-config-path.ts](../../server/install-config-path.ts) · [test](../../server/install-config-path.test.ts)
 - [integration-branch.ts](../../server/integration-branch.ts) · [test](../../server/integration-branch.test.ts)
 - [internal-api.ts](../../server/internal-api.ts) · [test](../../server/internal-api.test.ts)
 - [jira-router.ts](../../server/jira-router.ts) · [test](../../server/jira-router.test.ts)
-- [json-tolerant.ts](../../server/json-tolerant.ts) · [test](../../server/json-tolerant.test.ts)
 - [legacy-migration.ts](../../server/legacy-migration.ts) · [test](../../server/legacy-migration.test.ts)
 - [local-engine-detection.ts](../../server/local-engine-detection.ts) · [test](../../server/local-engine-detection.test.ts)
 - [local-repository.ts](../../server/local-repository.ts) · [test](../../server/local-repository.test.ts)
-- [offline-assemble.ts](../../server/offline-assemble.ts) · [test](../../server/offline-assemble.test.ts)
-- [openspec-runtime-plugin.ts](../../server/openspec-runtime-plugin.ts) · [test](../../server/openspec-runtime-plugin.test.ts)
-- [openspec-shim.ts](../../server/openspec-shim.ts) · [test](../../server/openspec-shim.test.ts)
 - [path-resolver.ts](../../server/path-resolver.ts) · [test](../../server/path-resolver.test.ts)
 - [plugin-manager.ts](../../server/plugin-manager.ts) · [test](../../server/plugin-manager.test.ts)
 - [plugins-router.ts](../../server/plugins-router.ts) · [test](../../server/plugins-router.test.ts)
 - [power-wiring.ts](../../server/power-wiring.ts) · [test](../../server/power-wiring.test.ts)
-- [pre-assembly-specs.ts](../../server/pre-assembly-specs.ts) · [test](../../server/pre-assembly-specs.test.ts)
 - [process-admission.ts](../../server/process-admission.ts) · [test](../../server/process-admission.test.ts)
 - [process-fault-handlers.ts](../../server/process-fault-handlers.ts) · [test](../../server/process-fault-handlers.test.ts)
 - [provider-detection.ts](../../server/provider-detection.ts) · [test](../../server/provider-detection.test.ts)
@@ -1670,18 +1064,17 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [provider-outage.ts](../../server/provider-outage.ts) · [test](../../server/provider-outage.test.ts)
 - [provider-selection.ts](../../server/provider-selection.ts) · [test](../../server/provider-selection.test.ts)
 - [repo-lock.ts](../../server/repo-lock.ts) · [test](../../server/repo-lock.test.ts)
-- [repo-map.ts](../../server/repo-map.ts) · [test](../../server/repo-map.test.ts)
-- [runtime-role-prompts-router.ts](../../server/runtime-role-prompts-router.ts) · [test](../../server/runtime-role-prompts-router.test.ts)
 - [semver-lite.ts](../../server/semver-lite.ts) · [test](../../server/semver-lite.test.ts)
-- [setup-manager.ts](../../server/setup-manager.ts) · [test](../../server/setup-manager.test.ts)
 - [setup-prerequisites.ts](../../server/setup-prerequisites.ts) · [test](../../server/setup-prerequisites.test.ts)
-- [specrails-tech-client.ts](../../server/specrails-tech-client.ts) · [test](../../server/specrails-tech-client.test.ts)
+- [spec-chain-host.ts](../../server/spec-chain-host.ts) · [test](../../server/spec-chain-host.test.ts)
+- [spec-checkout-release.ts](../../server/spec-checkout-release.ts) · [test](../../server/spec-checkout-release.test.ts)
+- [spec-model-calls.ts](../../server/spec-model-calls.ts) · [test](../../server/spec-model-calls.test.ts)
+- [spec-state-effects.ts](../../server/spec-state-effects.ts) · [test](../../server/spec-state-effects.test.ts)
 - [ssrf-guard.ts](../../server/ssrf-guard.ts) · [test](../../server/ssrf-guard.test.ts)
 - [terminal-shell-integration.ts](../../server/terminal-shell-integration.ts) · [test](../../server/terminal-shell-integration.test.ts)
 - [transient-children.ts](../../server/transient-children.ts) · [test](../../server/transient-children.test.ts)
 - [types.ts](../../server/types.ts)
 - [update-channel.ts](../../server/update-channel.ts) · [test](../../server/update-channel.test.ts)
-- [user-mcp-config.ts](../../server/user-mcp-config.ts) · [test](../../server/user-mcp-config.test.ts)
 - [vitest-setup.ts](../../server/vitest-setup.ts)
 - [webhook-manager.ts](../../server/webhook-manager.ts) · [test](../../server/webhook-manager.test.ts)
 - [windows-job-supervisor.ts](../../server/windows-job-supervisor.ts)
@@ -1697,76 +1090,50 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## server / project
 
-- [project-context-auto-continue.ts](../../server/project-context-auto-continue.ts) · [test](../../server/project-context-auto-continue.test.ts)
 - [project-context-broadcast.ts](../../server/project-context-broadcast.ts)
 - [project-context-budget.ts](../../server/project-context-budget.ts)
-- [project-context-delegation.ts](../../server/project-context-delegation.ts) · [test](../../server/project-context-delegation.test.ts)
-- [project-context-intent.ts](../../server/project-context-intent.ts)
-- [project-context-job-outcome.ts](../../server/project-context-job-outcome.ts)
-- [project-context-loop-outcome.ts](../../server/project-context-loop-outcome.ts)
-- [project-context-loops.ts](../../server/project-context-loops.ts)
 - [project-context-managers.ts](../../server/project-context-managers.ts)
-- [project-context-milestones.ts](../../server/project-context-milestones.ts) · [test](../../server/project-context-milestones.test.ts)
-- [project-context-queue.ts](../../server/project-context-queue.ts)
-- [project-context-recovery.ts](../../server/project-context-recovery.ts)
 - [project-context-services.ts](../../server/project-context-services.ts)
 - [project-context-tickets.ts](../../server/project-context-tickets.ts)
-- [project-delivery-base-refresh.ts](../../server/project-delivery-base-refresh.ts) · [test](../../server/project-delivery-base-refresh.test.ts)
-- [project-delivery-recovery.ts](../../server/project-delivery-recovery.ts) · [test](../../server/project-delivery-recovery.test.ts)
 - [project-env.ts](../../server/project-env.ts) · [test](../../server/project-env.test.ts)
 - [project-git.ts](../../server/project-git.ts) · [test](../../server/project-git.test.ts)
-- [project-profile-support.ts](../../server/project-profile-support.ts)
 - [project-registry.ts](../../server/project-registry.ts) · [test](../../server/project-registry.test.ts)
 - [project-repositories.ts](../../server/project-repositories.ts) · [test](../../server/project-repositories.test.ts)
 - [project-repository-provenance.ts](../../server/project-repository-provenance.ts)
 - [project-router-background-processes.ts](../../server/project-router-background-processes.ts) · [test](../../server/project-router-background-processes.test.ts)
-- [project-router-chat.ts](../../server/project-router-chat.ts)
 - [project-router-git.ts](../../server/project-router-git.ts)
 - [project-router-helpers.ts](../../server/project-router-helpers.ts)
-- [project-router-jobs.ts](../../server/project-router-jobs.ts)
-- [project-router-loop-runs.ts](../../server/project-router-loop-runs.ts) · [test](../../server/project-router-loop-runs.test.ts)
 - [project-router-mission-resources.ts](../../server/project-router-mission-resources.ts) · [test](../../server/project-router-mission-resources.test.ts)
 - [project-router-rules.ts](../../server/project-router-rules.ts) · [test](../../server/project-router-rules.test.ts)
 - [project-router-search.ts](../../server/project-router-search.ts)
 - [project-router-settings.ts](../../server/project-router-settings.ts)
-- [project-router-setup.ts](../../server/project-router-setup.ts)
+- [project-router-spec-chains.ts](../../server/project-router-spec-chains.ts) · [test](../../server/project-router-spec-chains.test.ts)
 - [project-router-spending.ts](../../server/project-router-spending.ts) · [test](../../server/project-router-spending.test.ts)
 - [project-router-terminals.ts](../../server/project-router-terminals.ts)
-- [project-router-tickets-addenda.ts](../../server/project-router-tickets-addenda.ts)
-- [project-router-tickets-ai-actions.ts](../../server/project-router-tickets-ai-actions.ts)
-- [project-router-tickets-ai-edit.ts](../../server/project-router-tickets-ai-edit.ts)
 - [project-router-tickets-attachments.ts](../../server/project-router-tickets-attachments.ts)
-- [project-router-tickets-authoring.ts](../../server/project-router-tickets-authoring.ts)
+- [project-router-tickets-build.ts](../../server/project-router-tickets-build.ts) · [test](../../server/project-router-tickets-build.test.ts)
 - [project-router-tickets-bulk.ts](../../server/project-router-tickets-bulk.ts) · [test](../../server/project-router-tickets-bulk.test.ts)
 - [project-router-tickets-crud.ts](../../server/project-router-tickets-crud.ts)
-- [project-router-tickets-drafts.ts](../../server/project-router-tickets-drafts.ts)
+- [project-router-tickets-record.ts](../../server/project-router-tickets-record.ts) · [test](../../server/project-router-tickets-record.test.ts)
 - [project-router-tickets-shared.ts](../../server/project-router-tickets-shared.ts)
 - [project-router-tickets-trash.ts](../../server/project-router-tickets-trash.ts)
 - [project-router-tickets.ts](../../server/project-router-tickets.ts)
 - [project-router.ts](../../server/project-router.ts) · [test](../../server/project-router.test.ts)
-- [project-spec-sync-http.ts](../../server/project-spec-sync-http.ts) · [test](../../server/project-spec-sync-http.test.ts)
 
 ## server/db
 
-- [activity.ts](../../server/db/activity.ts)
 - [connection.ts](../../server/db/connection.ts)
-- [conversations.ts](../../server/db/conversations.ts)
 - [job-search.ts](../../server/db/job-search.ts)
-- [jobs.ts](../../server/db/jobs.ts)
+- [migration-helpers.ts](../../server/db/migration-helpers.ts)
 - [migrations.ts](../../server/db/migrations.ts)
-- [proposals.ts](../../server/db/proposals.ts)
 - [settings.ts](../../server/db/settings.ts)
 - [statement-cache.ts](../../server/db/statement-cache.ts) · [test](../../server/db/statement-cache.test.ts)
-- [stats.ts](../../server/db/stats.ts)
-- [telemetry.ts](../../server/db/telemetry.ts)
-- [templates.ts](../../server/db/templates.ts)
 - [types.ts](../../server/db/types.ts)
 
 ## server/jira
 
 - [jira-adf.ts](../../server/jira/jira-adf.ts) · [test](../../server/jira/jira-adf.test.ts)
 - [jira-backlog-config.ts](../../server/jira/jira-backlog-config.ts) · [test](../../server/jira/jira-backlog-config.test.ts)
-- [jira-clarifications.ts](../../server/jira/jira-clarifications.ts) · [test](../../server/jira/jira-clarifications.test.ts)
 - [jira-client.ts](../../server/jira/jira-client.ts) · [test](../../server/jira/jira-client.test.ts)
 - [jira-credential-store.ts](../../server/jira/jira-credential-store.ts) · [test](../../server/jira/jira-credential-store.test.ts)
 - [jira-db.ts](../../server/jira/jira-db.ts) · [test](../../server/jira/jira-db.test.ts)
@@ -1785,7 +1152,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mcp-server.ts](../../server/mcp/mcp-server.ts) · [test](../../server/mcp/mcp-server.test.ts)
 - [mcp-tiers.ts](../../server/mcp/mcp-tiers.ts)
 - [mcp-token.ts](../../server/mcp/mcp-token.ts)
-- [prompts.ts](../../server/mcp/prompts.ts)
 - [resources.ts](../../server/mcp/resources.ts)
 
 ## server/mcp/connect
@@ -1799,69 +1165,36 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server/mcp/operator-guide
 
 - [core.ts](../../server/mcp/operator-guide/core.ts)
-- [delivery.ts](../../server/mcp/operator-guide/delivery.ts)
+- [operations.ts](../../server/mcp/operator-guide/operations.ts)
 - [specs.ts](../../server/mcp/operator-guide/specs.ts)
 
 ## server/mcp/tools
 
 - [actions.ts](../../server/mcp/tools/actions.ts)
-- [agents.ts](../../server/mcp/tools/agents.ts) · [test](../../server/mcp/tools/agents.test.ts)
-- [analytics.ts](../../server/mcp/tools/analytics.ts) · [test](../../server/mcp/tools/analytics.test.ts)
-- [app-settings.ts](../../server/mcp/tools/app-settings.ts)
 - [background.ts](../../server/mcp/tools/background.ts)
-- [board.ts](../../server/mcp/tools/board.ts)
-- [catalog.ts](../../server/mcp/tools/catalog.ts) · [test](../../server/mcp/tools/catalog.test.ts)
-- [chat.ts](../../server/mcp/tools/chat.ts)
-- [code.ts](../../server/mcp/tools/code.ts) · [test](../../server/mcp/tools/code.test.ts)
-- [context.ts](../../server/mcp/tools/context.ts) · [test](../../server/mcp/tools/context.test.ts)
-- [env.ts](../../server/mcp/tools/env.ts)
 - [envelope.ts](../../server/mcp/tools/envelope.ts) · [test](../../server/mcp/tools/envelope.test.ts)
-- [git.ts](../../server/mcp/tools/git.ts)
-- [inbox.ts](../../server/mcp/tools/inbox.ts) · [test](../../server/mcp/tools/inbox.test.ts)
-- [jira.ts](../../server/mcp/tools/jira.ts)
-- [job-logs.ts](../../server/mcp/tools/job-logs.ts)
-- [jobs.ts](../../server/mcp/tools/jobs.ts)
-- [loops.ts](../../server/mcp/tools/loops.ts)
-- [meta.ts](../../server/mcp/tools/meta.ts)
-- [missions.ts](../../server/mcp/tools/missions.ts) · [test](../../server/mcp/tools/missions.test.ts)
-- [plugins.ts](../../server/mcp/tools/plugins.ts) · [test](../../server/mcp/tools/plugins.test.ts)
-- [projects.ts](../../server/mcp/tools/projects.ts)
-- [rails.ts](../../server/mcp/tools/rails.ts)
-- [recovery.ts](../../server/mcp/tools/recovery.ts) · [test](../../server/mcp/tools/recovery.test.ts)
-- [resources.ts](../../server/mcp/tools/resources.ts)
-- [runs.ts](../../server/mcp/tools/runs.ts)
-- [setup.ts](../../server/mcp/tools/setup.ts) · [test](../../server/mcp/tools/setup.test.ts)
-- [specs.ts](../../server/mcp/tools/specs.ts) · [test](../../server/mcp/tools/specs.test.ts)
-- [spend.ts](../../server/mcp/tools/spend.ts)
-- [status.ts](../../server/mcp/tools/status.ts) · [test](../../server/mcp/tools/status.test.ts)
-- [summaries-catalog.ts](../../server/mcp/tools/summaries-catalog.ts) · [test](../../server/mcp/tools/summaries-catalog.test.ts)
-- [summaries.ts](../../server/mcp/tools/summaries.ts) · [test](../../server/mcp/tools/summaries.test.ts)
 - [support.ts](../../server/mcp/tools/support.ts)
 - [types.ts](../../server/mcp/tools/types.ts)
-- [watch.ts](../../server/mcp/tools/watch.ts) · [test](../../server/mcp/tools/watch.test.ts)
-- [wire-briefs.ts](../../server/mcp/tools/wire-briefs.ts)
-- [wire-schema.ts](../../server/mcp/tools/wire-schema.ts) · [test](../../server/mcp/tools/wire-schema.test.ts)
+- [wire-schema.ts](../../server/mcp/tools/wire-schema.ts)
 
 ## server/mcp/v2
 
 - [docs-reference.ts](../../server/mcp/v2/docs-reference.ts) · [test](../../server/mcp/v2/docs-reference.test.ts)
-- [flag.ts](../../server/mcp/v2/flag.ts)
 - [guide.ts](../../server/mcp/v2/guide.ts)
 - [index.ts](../../server/mcp/v2/index.ts)
 - [instructions.ts](../../server/mcp/v2/instructions.ts)
-- [legacy.ts](../../server/mcp/v2/legacy.ts)
 - [prompts.ts](../../server/mcp/v2/prompts.ts) · [test](../../server/mcp/v2/prompts.test.ts)
 
 ## server/mcp/v2/core
 
+- [board.ts](../../server/mcp/v2/core/board.ts)
 - [bus.ts](../../server/mcp/v2/core/bus.ts)
 - [canonical.ts](../../server/mcp/v2/core/canonical.ts)
 - [choices.ts](../../server/mcp/v2/core/choices.ts) · [test](../../server/mcp/v2/core/choices.test.ts)
 - [clone-jobs.ts](../../server/mcp/v2/core/clone-jobs.ts)
-- [commit-tracker.ts](../../server/mcp/v2/core/commit-tracker.ts)
 - [confirm.ts](../../server/mcp/v2/core/confirm.ts) · [test](../../server/mcp/v2/core/confirm.test.ts)
 - [cursor.ts](../../server/mcp/v2/core/cursor.ts) · [test](../../server/mcp/v2/core/cursor.test.ts)
-- [decision-sources.ts](../../server/mcp/v2/core/decision-sources.ts) · [test](../../server/mcp/v2/core/decision-sources.test.ts)
+- [decision-sources.ts](../../server/mcp/v2/core/decision-sources.ts)
 - [decision-state.ts](../../server/mcp/v2/core/decision-state.ts) · [test](../../server/mcp/v2/core/decision-state.test.ts)
 - [envelope.ts](../../server/mcp/v2/core/envelope.ts) · [test](../../server/mcp/v2/core/envelope.test.ts)
 - [forecast.ts](../../server/mcp/v2/core/forecast.ts) · [test](../../server/mcp/v2/core/forecast.test.ts)
@@ -1869,10 +1202,10 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [loopback.ts](../../server/mcp/v2/core/loopback.ts)
 - [mission-journal.ts](../../server/mcp/v2/core/mission-journal.ts) · [test](../../server/mcp/v2/core/mission-journal.test.ts)
 - [named-refs.ts](../../server/mcp/v2/core/named-refs.ts)
-- [question-binding.ts](../../server/mcp/v2/core/question-binding.ts)
 - [refs.ts](../../server/mcp/v2/core/refs.ts) · [test](../../server/mcp/v2/core/refs.test.ts)
 - [registry.ts](../../server/mcp/v2/core/registry.ts) · [test](../../server/mcp/v2/core/registry.test.ts)
 - [size-guard.ts](../../server/mcp/v2/core/size-guard.ts) · [test](../../server/mcp/v2/core/size-guard.test.ts)
+- [spec-events.ts](../../server/mcp/v2/core/spec-events.ts)
 - [status-map.ts](../../server/mcp/v2/core/status-map.ts) · [test](../../server/mcp/v2/core/status-map.test.ts)
 - [text.ts](../../server/mcp/v2/core/text.ts)
 - [untrusted.ts](../../server/mcp/v2/core/untrusted.ts)
@@ -1884,35 +1217,30 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## server/mcp/v2/projectors
 
-- [chain-state.ts](../../server/mcp/v2/projectors/chain-state.ts) · [test](../../server/mcp/v2/projectors/chain-state.test.ts)
-- [delivery-state.ts](../../server/mcp/v2/projectors/delivery-state.ts) · [test](../../server/mcp/v2/projectors/delivery-state.test.ts)
 - [mission-state.ts](../../server/mcp/v2/projectors/mission-state.ts) · [test](../../server/mcp/v2/projectors/mission-state.test.ts)
-- [run-state.ts](../../server/mcp/v2/projectors/run-state.ts) · [test](../../server/mcp/v2/projectors/run-state.test.ts)
 
 ## server/mcp/v2/tools
 
-- [blueprint.ts](../../server/mcp/v2/tools/blueprint.ts) · [test](../../server/mcp/v2/tools/blueprint.test.ts)
-- [deliveries.ts](../../server/mcp/v2/tools/deliveries.ts) · [test](../../server/mcp/v2/tools/deliveries.test.ts)
 - [inbox.ts](../../server/mcp/v2/tools/inbox.ts) · [test](../../server/mcp/v2/tools/inbox.test.ts)
 - [index.ts](../../server/mcp/v2/tools/index.ts)
 - [insights.ts](../../server/mcp/v2/tools/insights.ts) · [test](../../server/mcp/v2/tools/insights.test.ts)
 - [integrations.ts](../../server/mcp/v2/tools/integrations.ts) · [test](../../server/mcp/v2/tools/integrations.test.ts)
-- [mission-phone-spec.ts](../../server/mcp/v2/tools/mission-phone-spec.ts) · [test](../../server/mcp/v2/tools/mission-phone-spec.test.ts)
-- [mission-steps.ts](../../server/mcp/v2/tools/mission-steps.ts) · [test](../../server/mcp/v2/tools/mission-steps.test.ts)
+- [mission-spec.ts](../../server/mcp/v2/tools/mission-spec.ts) · [test](../../server/mcp/v2/tools/mission-spec.test.ts)
 - [mission.ts](../../server/mcp/v2/tools/mission.ts) · [test](../../server/mcp/v2/tools/mission.test.ts)
 - [missions.ts](../../server/mcp/v2/tools/missions.ts) · [test](../../server/mcp/v2/tools/missions.test.ts)
 - [overview.ts](../../server/mcp/v2/tools/overview.ts) · [test](../../server/mcp/v2/tools/overview.test.ts)
+- [plan-nudge.ts](../../server/mcp/v2/tools/plan-nudge.ts) · [test](../../server/mcp/v2/tools/plan-nudge.test.ts)
 - [projects.ts](../../server/mcp/v2/tools/projects.ts) · [test](../../server/mcp/v2/tools/projects.test.ts)
 - [providers.ts](../../server/mcp/v2/tools/providers.ts) · [test](../../server/mcp/v2/tools/providers.test.ts)
-- [rails.ts](../../server/mcp/v2/tools/rails.ts) · [test](../../server/mcp/v2/tools/rails.test.ts)
-- [runs.ts](../../server/mcp/v2/tools/runs.ts) · [test](../../server/mcp/v2/tools/runs.test.ts)
 - [settings.ts](../../server/mcp/v2/tools/settings.ts) · [test](../../server/mcp/v2/tools/settings.test.ts)
+- [spec-records.ts](../../server/mcp/v2/tools/spec-records.ts) · [test](../../server/mcp/v2/tools/spec-records.test.ts)
 - [specs.ts](../../server/mcp/v2/tools/specs.ts) · [test](../../server/mcp/v2/tools/specs.test.ts)
 - [system.ts](../../server/mcp/v2/tools/system.ts) · [test](../../server/mcp/v2/tools/system.test.ts)
 - [wait.ts](../../server/mcp/v2/tools/wait.ts) · [test](../../server/mcp/v2/tools/wait.test.ts)
 
 ## server/mobile
 
+- [ice-candidates.ts](../../server/mobile/ice-candidates.ts) · [test](../../server/mobile/ice-candidates.test.ts)
 - [index.ts](../../server/mobile/index.ts)
 - [mobile-admin-router.ts](../../server/mobile/mobile-admin-router.ts) · [test](../../server/mobile/mobile-admin-router.test.ts)
 - [mobile-auth.ts](../../server/mobile/mobile-auth.ts) · [test](../../server/mobile/mobile-auth.test.ts)
@@ -1941,13 +1269,9 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server/modules/accounting/runtime
 
 - [ai-invocations.ts](../../server/modules/accounting/runtime/ai-invocations.ts) · [test](../../server/modules/accounting/runtime/ai-invocations.test.ts)
-- [codex-otel-bridge.ts](../../server/modules/accounting/runtime/codex-otel-bridge.ts) · [test](../../server/modules/accounting/runtime/codex-otel-bridge.test.ts)
 - [cost-backfill-store.ts](../../server/modules/accounting/runtime/cost-backfill-store.ts)
 - [cost-backfill.ts](../../server/modules/accounting/runtime/cost-backfill.ts) · [test](../../server/modules/accounting/runtime/cost-backfill.test.ts)
-- [decision-times.ts](../../server/modules/accounting/runtime/decision-times.ts) · [test](../../server/modules/accounting/runtime/decision-times.test.ts)
 - [desktop-analytics.ts](../../server/modules/accounting/runtime/desktop-analytics.ts) · [test](../../server/modules/accounting/runtime/desktop-analytics.test.ts)
-- [loop-economics.ts](../../server/modules/accounting/runtime/loop-economics.ts) · [test](../../server/modules/accounting/runtime/loop-economics.test.ts)
-- [metrics.ts](../../server/modules/accounting/runtime/metrics.ts) · [test](../../server/modules/accounting/runtime/metrics.test.ts)
 - [mission-cost.ts](../../server/modules/accounting/runtime/mission-cost.ts) · [test](../../server/modules/accounting/runtime/mission-cost.test.ts)
 - [mission-usage.ts](../../server/modules/accounting/runtime/mission-usage.ts) · [test](../../server/modules/accounting/runtime/mission-usage.test.ts)
 - [pricing.ts](../../server/modules/accounting/runtime/pricing.ts) · [test](../../server/modules/accounting/runtime/pricing.test.ts)
@@ -1955,9 +1279,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [session-cost.ts](../../server/modules/accounting/runtime/session-cost.ts)
 - [spend-categories.ts](../../server/modules/accounting/runtime/spend-categories.ts) · [test](../../server/modules/accounting/runtime/spend-categories.test.ts)
 - [spending.ts](../../server/modules/accounting/runtime/spending.ts) · [test](../../server/modules/accounting/runtime/spending.test.ts)
-- [telemetry-compactor.ts](../../server/modules/accounting/runtime/telemetry-compactor.ts)
-- [telemetry-export.ts](../../server/modules/accounting/runtime/telemetry-export.ts) · [test](../../server/modules/accounting/runtime/telemetry-export.test.ts)
-- [telemetry-receiver.ts](../../server/modules/accounting/runtime/telemetry-receiver.ts) · [test](../../server/modules/accounting/runtime/telemetry-receiver.test.ts)
 - [what-if.ts](../../server/modules/accounting/runtime/what-if.ts) · [test](../../server/modules/accounting/runtime/what-if.test.ts)
 
 ## server/modules/agent-instructions
@@ -1984,9 +1305,10 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [busy-wait.ts](../../server/modules/agent-policy/domain/busy-wait.ts)
 - [denial.ts](../../server/modules/agent-policy/domain/denial.ts)
+- [detached.ts](../../server/modules/agent-policy/domain/detached.ts)
 - [report.ts](../../server/modules/agent-policy/domain/report.ts)
 - [rules.ts](../../server/modules/agent-policy/domain/rules.ts)
-- [run-dirs.ts](../../server/modules/agent-policy/domain/run-dirs.ts)
+- [run-profile.ts](../../server/modules/agent-policy/domain/run-profile.ts)
 - [settings.ts](../../server/modules/agent-policy/domain/settings.ts)
 - [shell.ts](../../server/modules/agent-policy/domain/shell.ts)
 - [slots.ts](../../server/modules/agent-policy/domain/slots.ts)
@@ -1997,51 +1319,17 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [policy-hook-bundle.generated.ts](../../server/modules/agent-policy/hook/policy-hook-bundle.generated.ts)
 - [policy-hook.ts](../../server/modules/agent-policy/hook/policy-hook.ts)
 
-## server/modules/agent-roles
-
-- [domain.ts](../../server/modules/agent-roles/domain.ts) · [test](../../server/modules/agent-roles/__tests__/domain.test.ts)
-- [index.ts](../../server/modules/agent-roles/index.ts)
-
-## server/modules/agent-roles/adapters
-
-- [http.ts](../../server/modules/agent-roles/adapters/http.ts)
-- [materialize.ts](../../server/modules/agent-roles/adapters/materialize.ts)
-- [runtime.ts](../../server/modules/agent-roles/adapters/runtime.ts)
-
 ## server/modules/agent-runtime/runtime
 
-- [agent-runtime-accounting.ts](../../server/modules/agent-runtime/runtime/agent-runtime-accounting.ts) · [test](../../server/modules/agent-runtime/runtime/agent-runtime-accounting.test.ts)
-- [agent-runtime-bridge.ts](../../server/modules/agent-runtime/runtime/agent-runtime-bridge.ts) · [test](../../server/modules/agent-runtime/runtime/agent-runtime-bridge.test.ts)
-- [agent-runtime-controls-router.ts](../../server/modules/agent-runtime/runtime/agent-runtime-controls-router.ts)
-- [agent-runtime-controls.ts](../../server/modules/agent-runtime/runtime/agent-runtime-controls.ts) · [test](../../server/modules/agent-runtime/runtime/agent-runtime-controls.test.ts)
-- [agent-runtime-effective-config.ts](../../server/modules/agent-runtime/runtime/agent-runtime-effective-config.ts) · [test](../../server/modules/agent-runtime/runtime/agent-runtime-effective-config.test.ts)
-- [agent-runtime-engines.ts](../../server/modules/agent-runtime/runtime/agent-runtime-engines.ts)
-- [agent-runtime-events.ts](../../server/modules/agent-runtime/runtime/agent-runtime-events.ts) · [test](../../server/modules/agent-runtime/runtime/agent-runtime-events.test.ts)
-- [agent-runtime-headless-guard.ts](../../server/modules/agent-runtime/runtime/agent-runtime-headless-guard.ts) · [test](../../server/modules/agent-runtime/runtime/agent-runtime-headless-guard.test.ts)
-- [agent-runtime-history.ts](../../server/modules/agent-runtime/runtime/agent-runtime-history.ts) · [test](../../server/modules/agent-runtime/runtime/agent-runtime-history.test.ts)
 - [agent-runtime-loader.ts](../../server/modules/agent-runtime/runtime/agent-runtime-loader.ts) · [test](../../server/modules/agent-runtime/runtime/agent-runtime-loader.test.ts)
-- [agent-runtime-metrics.ts](../../server/modules/agent-runtime/runtime/agent-runtime-metrics.ts) · [test](../../server/modules/agent-runtime/runtime/agent-runtime-metrics.test.ts)
 - [agent-runtime-package-gc.ts](../../server/modules/agent-runtime/runtime/agent-runtime-package-gc.ts) · [test](../../server/modules/agent-runtime/runtime/agent-runtime-package-gc.test.ts)
 - [agent-runtime-package-lock.ts](../../server/modules/agent-runtime/runtime/agent-runtime-package-lock.ts) · [test](../../server/modules/agent-runtime/runtime/agent-runtime-package-lock.test.ts)
-- [agent-runtime-package-refs.ts](../../server/modules/agent-runtime/runtime/agent-runtime-package-refs.ts)
 - [agent-runtime-package-schedule.ts](../../server/modules/agent-runtime/runtime/agent-runtime-package-schedule.ts)
 - [agent-runtime-package.ts](../../server/modules/agent-runtime/runtime/agent-runtime-package.ts) · [test](../../server/modules/agent-runtime/runtime/agent-runtime-package.test.ts)
-- [agent-runtime-paths.ts](../../server/modules/agent-runtime/runtime/agent-runtime-paths.ts) · [test](../../server/modules/agent-runtime/runtime/agent-runtime-paths.test.ts)
-- [agent-runtime-recovery.ts](../../server/modules/agent-runtime/runtime/agent-runtime-recovery.ts) · [test](../../server/modules/agent-runtime/runtime/agent-runtime-recovery.test.ts)
-- [agent-runtime-repositories.ts](../../server/modules/agent-runtime/runtime/agent-runtime-repositories.ts) · [test](../../server/modules/agent-runtime/runtime/agent-runtime-repositories.test.ts)
-- [agent-runtime-retention-host.ts](../../server/modules/agent-runtime/runtime/agent-runtime-retention-host.ts)
-- [agent-runtime-retention-quarantine.ts](../../server/modules/agent-runtime/runtime/agent-runtime-retention-quarantine.ts) · [test](../../server/modules/agent-runtime/runtime/agent-runtime-retention-quarantine.test.ts)
-- [agent-runtime-retention-records.ts](../../server/modules/agent-runtime/runtime/agent-runtime-retention-records.ts) · [test](../../server/modules/agent-runtime/runtime/agent-runtime-retention-records.test.ts)
-- [agent-runtime-retention.ts](../../server/modules/agent-runtime/runtime/agent-runtime-retention.ts) · [test](../../server/modules/agent-runtime/runtime/agent-runtime-retention.test.ts)
-- [agent-runtime-route-overrides.ts](../../server/modules/agent-runtime/runtime/agent-runtime-route-overrides.ts)
 - [agent-runtime-settings-router.ts](../../server/modules/agent-runtime/runtime/agent-runtime-settings-router.ts)
 - [agent-runtime-settings.ts](../../server/modules/agent-runtime/runtime/agent-runtime-settings.ts) · [test](../../server/modules/agent-runtime/runtime/agent-runtime-settings.test.ts)
-- [agent-runtime-settlement.ts](../../server/modules/agent-runtime/runtime/agent-runtime-settlement.ts) · [test](../../server/modules/agent-runtime/runtime/agent-runtime-settlement.test.ts)
-- [agent-runtime-status-cache.ts](../../server/modules/agent-runtime/runtime/agent-runtime-status-cache.ts) · [test](../../server/modules/agent-runtime/runtime/agent-runtime-status-cache.test.ts)
-- [agent-runtime-verification-log.ts](../../server/modules/agent-runtime/runtime/agent-runtime-verification-log.ts)
 - [agent-runtime-verification-suggestions.ts](../../server/modules/agent-runtime/runtime/agent-runtime-verification-suggestions.ts) · [test](../../server/modules/agent-runtime/runtime/agent-runtime-verification-suggestions.test.ts)
-- [core-capabilities.ts](../../server/modules/agent-runtime/runtime/core-capabilities.ts)
-- [host-task-dispatcher.ts](../../server/modules/agent-runtime/runtime/host-task-dispatcher.ts) · [test](../../server/modules/agent-runtime/runtime/host-task-dispatcher.test.ts)
+- [core-capabilities.ts](../../server/modules/agent-runtime/runtime/core-capabilities.ts) · [test](../../server/modules/agent-runtime/runtime/core-capabilities.test.ts)
 
 ## server/modules/agent-sessions
 
@@ -2076,16 +1364,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## server/modules/agents/runtime
 
-- [agent-catalog.ts](../../server/modules/agents/runtime/agent-catalog.ts)
-- [agent-defaults.ts](../../server/modules/agents/runtime/agent-defaults.ts) · [test](../../server/modules/agents/runtime/agent-defaults.test.ts)
-- [agent-generator.ts](../../server/modules/agents/runtime/agent-generator.ts) · [test](../../server/modules/agents/runtime/agent-generator.test.ts)
-- [agent-refine-db.ts](../../server/modules/agents/runtime/agent-refine-db.ts) · [test](../../server/modules/agents/runtime/agent-refine-db.test.ts)
-- [agent-refine-manager.ts](../../server/modules/agents/runtime/agent-refine-manager.ts) · [test](../../server/modules/agents/runtime/agent-refine-manager.test.ts)
-- [agent-role-descriptor.ts](../../server/modules/agents/runtime/agent-role-descriptor.ts) · [test](../../server/modules/agents/runtime/agent-role-descriptor.test.ts)
 - [agent-store.ts](../../server/modules/agents/runtime/agent-store.ts)
 - [conversation-context-usage.ts](../../server/modules/agents/runtime/conversation-context-usage.ts)
-- [profile-manager.ts](../../server/modules/agents/runtime/profile-manager.ts) · [test](../../server/modules/agents/runtime/profile-manager.test.ts)
-- [profiles-router.ts](../../server/modules/agents/runtime/profiles-router.ts) · [test](../../server/modules/agents/runtime/profiles-router.test.ts)
 
 ## server/modules/audit
 
@@ -2116,45 +1396,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [browse-tool-bundle.generated.ts](../../server/modules/browser/tool/browse-tool-bundle.generated.ts)
 - [main.ts](../../server/modules/browser/tool/main.ts)
 
-## server/modules/builder/runtime
-
-- [blueprint-chat-manager.ts](../../server/modules/builder/runtime/blueprint-chat-manager.ts) · [test](../../server/modules/builder/runtime/blueprint-chat-manager.test.ts)
-- [blueprint-commit.ts](../../server/modules/builder/runtime/blueprint-commit.ts) · [test](../../server/modules/builder/runtime/blueprint-commit.test.ts)
-- [blueprint-draft-parser.ts](../../server/modules/builder/runtime/blueprint-draft-parser.ts) · [test](../../server/modules/builder/runtime/blueprint-draft-parser.test.ts)
-- [blueprint-generation.ts](../../server/modules/builder/runtime/blueprint-generation.ts) · [test](../../server/modules/builder/runtime/blueprint-generation.test.ts)
-- [blueprint-operator-prompt.ts](../../server/modules/builder/runtime/blueprint-operator-prompt.ts) · [test](../../server/modules/builder/runtime/blueprint-operator-prompt.test.ts)
-- [blueprint-render.ts](../../server/modules/builder/runtime/blueprint-render.ts) · [test](../../server/modules/builder/runtime/blueprint-render.test.ts)
-- [blueprint-router.ts](../../server/modules/builder/runtime/blueprint-router.ts) · [test](../../server/modules/builder/runtime/blueprint-router.test.ts)
-- [blueprint-spec-quality.ts](../../server/modules/builder/runtime/blueprint-spec-quality.ts) · [test](../../server/modules/builder/runtime/blueprint-spec-quality.test.ts)
-- [blueprint-store.ts](../../server/modules/builder/runtime/blueprint-store.ts) · [test](../../server/modules/builder/runtime/blueprint-store.test.ts)
-- [blueprint-types.ts](../../server/modules/builder/runtime/blueprint-types.ts)
-- [builder-cwd-manager.ts](../../server/modules/builder/runtime/builder-cwd-manager.ts)
-- [milestone-chain-reconcile.ts](../../server/modules/builder/runtime/milestone-chain-reconcile.ts) · [test](../../server/modules/builder/runtime/milestone-chain-reconcile.test.ts)
-- [milestone-chain-store.ts](../../server/modules/builder/runtime/milestone-chain-store.ts) · [test](../../server/modules/builder/runtime/milestone-chain-store.test.ts)
-- [milestone-chain.ts](../../server/modules/builder/runtime/milestone-chain.ts) · [test](../../server/modules/builder/runtime/milestone-chain.test.ts)
-- [milestone-engine-preference.ts](../../server/modules/builder/runtime/milestone-engine-preference.ts) · [test](../../server/modules/builder/runtime/milestone-engine-preference.test.ts)
-- [milestone-generation-settings.ts](../../server/modules/builder/runtime/milestone-generation-settings.ts)
-- [milestone-progress.ts](../../server/modules/builder/runtime/milestone-progress.ts) · [test](../../server/modules/builder/runtime/milestone-progress.test.ts)
-- [mission-placeholder.ts](../../server/modules/builder/runtime/mission-placeholder.ts) · [test](../../server/modules/builder/runtime/mission-placeholder.test.ts)
-
-## server/modules/capacity
-
-- [admission.ts](../../server/modules/capacity/admission.ts)
-- [domain.ts](../../server/modules/capacity/domain.ts)
-- [index.ts](../../server/modules/capacity/index.ts)
-
-## server/modules/capacity/adapters
-
-- [http.ts](../../server/modules/capacity/adapters/http.ts)
-
-## server/modules/capacity/runtime
-
-- [composition.ts](../../server/modules/capacity/runtime/composition.ts)
-- [machine.ts](../../server/modules/capacity/runtime/machine.ts)
-
 ## server/modules/code/runtime
 
-- [changes-reader.ts](../../server/modules/code/runtime/changes-reader.ts) · [test](../../server/modules/code/runtime/changes-reader.test.ts)
 - [code-activity.ts](../../server/modules/code/runtime/code-activity.ts) · [test](../../server/modules/code/runtime/code-activity.test.ts)
 - [code-explorer-router.ts](../../server/modules/code/runtime/code-explorer-router.ts) · [test](../../server/modules/code/runtime/code-explorer-router.test.ts)
 - [file-provenance.ts](../../server/modules/code/runtime/file-provenance.ts) · [test](../../server/modules/code/runtime/file-provenance.test.ts)
@@ -2176,183 +1419,20 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [file-store.ts](../../server/modules/continuity/adapters/file-store.ts)
 - [http.ts](../../server/modules/continuity/adapters/http.ts)
 
-## server/modules/conversations
-
-- [index.ts](../../server/modules/conversations/index.ts)
-
-## server/modules/conversations/domain
-
-- [draft-stream.ts](../../server/modules/conversations/domain/draft-stream.ts)
-- [recovery-context.ts](../../server/modules/conversations/domain/recovery-context.ts)
-
-## server/modules/conversations/runtime
-
-- [chat-manager.ts](../../server/modules/conversations/runtime/chat-manager.ts) · [test](../../server/modules/conversations/runtime/chat-manager.test.ts)
-- [context-budget.ts](../../server/modules/conversations/runtime/context-budget.ts) · [test](../../server/modules/conversations/runtime/context-budget.test.ts)
-- [context-scope.ts](../../server/modules/conversations/runtime/context-scope.ts) · [test](../../server/modules/conversations/runtime/context-scope.test.ts)
-- [explore-contract-refine.ts](../../server/modules/conversations/runtime/explore-contract-refine.ts) · [test](../../server/modules/conversations/runtime/explore-contract-refine.test.ts)
-- [explore-cwd-manager.ts](../../server/modules/conversations/runtime/explore-cwd-manager.ts) · [test](../../server/modules/conversations/runtime/explore-cwd-manager.test.ts)
-- [explore-draft-title.ts](../../server/modules/conversations/runtime/explore-draft-title.ts) · [test](../../server/modules/conversations/runtime/explore-draft-title.test.ts)
-- [explore-smash.ts](../../server/modules/conversations/runtime/explore-smash.ts) · [test](../../server/modules/conversations/runtime/explore-smash.test.ts)
-- [explore-stdin-session.ts](../../server/modules/conversations/runtime/explore-stdin-session.ts) · [test](../../server/modules/conversations/runtime/explore-stdin-session.test.ts)
-
-## server/modules/delegation
-
-- [application.ts](../../server/modules/delegation/application.ts) · [test](../../server/modules/delegation/__tests__/application.test.ts)
-- [domain.ts](../../server/modules/delegation/domain.ts) · [test](../../server/modules/delegation/__tests__/domain.test.ts)
-- [index.ts](../../server/modules/delegation/index.ts)
-- [ports.ts](../../server/modules/delegation/ports.ts)
-
-## server/modules/delegation/adapters
-
-- [git.ts](../../server/modules/delegation/adapters/git.ts)
-- [http.ts](../../server/modules/delegation/adapters/http.ts)
-- [orchestrator-waits.ts](../../server/modules/delegation/adapters/orchestrator-waits.ts)
-- [run-status.ts](../../server/modules/delegation/adapters/run-status.ts)
-- [settings.ts](../../server/modules/delegation/adapters/settings.ts)
-- [sqlite.ts](../../server/modules/delegation/adapters/sqlite.ts)
-
-## server/modules/delivery
-
-- [index.ts](../../server/modules/delivery/index.ts)
-
-## server/modules/delivery/adapters
-
-- [retained-worktrees-http.ts](../../server/modules/delivery/adapters/retained-worktrees-http.ts) · [test](../../server/modules/delivery/adapters/retained-worktrees-http.test.ts)
-- [review-wip-store.ts](../../server/modules/delivery/adapters/review-wip-store.ts)
-
-## server/modules/delivery/adapters/decisions
-
-- [chains.ts](../../server/modules/delivery/adapters/decisions/chains.ts)
-- [contracts.ts](../../server/modules/delivery/adapters/decisions/contracts.ts)
-- [create.ts](../../server/modules/delivery/adapters/decisions/create.ts)
-- [discard.ts](../../server/modules/delivery/adapters/decisions/discard.ts)
-- [dispatch.ts](../../server/modules/delivery/adapters/decisions/dispatch.ts)
-- [evidence.ts](../../server/modules/delivery/adapters/decisions/evidence.ts)
-- [local-changes.ts](../../server/modules/delivery/adapters/decisions/local-changes.ts)
-- [merge-local.ts](../../server/modules/delivery/adapters/decisions/merge-local.ts)
-- [metadata.ts](../../server/modules/delivery/adapters/decisions/metadata.ts)
-- [observations.ts](../../server/modules/delivery/adapters/decisions/observations.ts)
-- [ownership.ts](../../server/modules/delivery/adapters/decisions/ownership.ts)
-- [publish.ts](../../server/modules/delivery/adapters/decisions/publish.ts)
-- [recovery.ts](../../server/modules/delivery/adapters/decisions/recovery.ts)
-- [retry.ts](../../server/modules/delivery/adapters/decisions/retry.ts)
-- [transitions.ts](../../server/modules/delivery/adapters/decisions/transitions.ts)
-
-## server/modules/delivery/domain
-
-- [decision-policy.ts](../../server/modules/delivery/domain/decision-policy.ts)
-- [launch-overlap.ts](../../server/modules/delivery/domain/launch-overlap.ts) · [test](../../server/modules/delivery/domain/launch-overlap.test.ts)
-- [merge-preview.ts](../../server/modules/delivery/domain/merge-preview.ts)
-- [retained-worktrees.ts](../../server/modules/delivery/domain/retained-worktrees.ts)
-- [review-wip.ts](../../server/modules/delivery/domain/review-wip.ts)
-- [state.ts](../../server/modules/delivery/domain/state.ts)
-- [static-check.ts](../../server/modules/delivery/domain/static-check.ts) · [test](../../server/modules/delivery/domain/static-check.test.ts)
-
 ## server/modules/delivery/runtime
 
-- [active-pr-continuation.ts](../../server/modules/delivery/runtime/active-pr-continuation.ts) · [test](../../server/modules/delivery/runtime/active-pr-continuation.test.ts)
-- [base-drift.ts](../../server/modules/delivery/runtime/base-drift.ts)
-- [companion-openspec-archive.ts](../../server/modules/delivery/runtime/companion-openspec-archive.ts) · [test](../../server/modules/delivery/runtime/companion-openspec-archive.test.ts)
-- [definition-fork.ts](../../server/modules/delivery/runtime/definition-fork.ts) · [test](../../server/modules/delivery/runtime/definition-fork.test.ts)
-- [delivery-base-drift.ts](../../server/modules/delivery/runtime/delivery-base-drift.ts)
-- [delivery-base-refresh.ts](../../server/modules/delivery/runtime/delivery-base-refresh.ts) · [test](../../server/modules/delivery/runtime/delivery-base-refresh.test.ts)
-- [delivery-changes.ts](../../server/modules/delivery/runtime/delivery-changes.ts) · [test](../../server/modules/delivery/runtime/delivery-changes.test.ts)
-- [delivery-evidence.ts](../../server/modules/delivery/runtime/delivery-evidence.ts) · [test](../../server/modules/delivery/runtime/delivery-evidence.test.ts)
-- [delivery-observers.ts](../../server/modules/delivery/runtime/delivery-observers.ts)
-- [delivery-verification-cut.ts](../../server/modules/delivery/runtime/delivery-verification-cut.ts) · [test](../../server/modules/delivery/runtime/delivery-verification-cut.test.ts)
-- [flow-review-legacy.ts](../../server/modules/delivery/runtime/flow-review-legacy.ts) · [test](../../server/modules/delivery/runtime/flow-review-legacy.test.ts)
-- [flow-review-outcome.ts](../../server/modules/delivery/runtime/flow-review-outcome.ts)
-- [flow-worktree-handoff.ts](../../server/modules/delivery/runtime/flow-worktree-handoff.ts)
-- [flow-worktree-return.ts](../../server/modules/delivery/runtime/flow-worktree-return.ts) · [test](../../server/modules/delivery/runtime/flow-worktree-return.test.ts)
-- [fork-change-supersession.ts](../../server/modules/delivery/runtime/fork-change-supersession.ts) · [test](../../server/modules/delivery/runtime/fork-change-supersession.test.ts)
-- [ignored-copy-identity.ts](../../server/modules/delivery/runtime/ignored-copy-identity.ts)
-- [incomplete-tasks-remedy.ts](../../server/modules/delivery/runtime/incomplete-tasks-remedy.ts) · [test](../../server/modules/delivery/runtime/incomplete-tasks-remedy.test.ts)
-- [intent-materialization.ts](../../server/modules/delivery/runtime/intent-materialization.ts) · [test](../../server/modules/delivery/runtime/intent-materialization.test.ts)
-- [isolated-settlement-reconstruction.ts](../../server/modules/delivery/runtime/isolated-settlement-reconstruction.ts) · [test](../../server/modules/delivery/runtime/isolated-settlement-reconstruction.test.ts)
-- [isolated-settlement-store.ts](../../server/modules/delivery/runtime/isolated-settlement-store.ts)
 - [isolated-worktree.ts](../../server/modules/delivery/runtime/isolated-worktree.ts) · [test](../../server/modules/delivery/runtime/isolated-worktree.test.ts)
-- [launch-overlap.ts](../../server/modules/delivery/runtime/launch-overlap.ts) · [test](../../server/modules/delivery/runtime/launch-overlap.test.ts)
-- [local-restore-branch.ts](../../server/modules/delivery/runtime/local-restore-branch.ts)
-- [local-restore-resolver.ts](../../server/modules/delivery/runtime/local-restore-resolver.ts)
-- [local-stash.ts](../../server/modules/delivery/runtime/local-stash.ts) · [test](../../server/modules/delivery/runtime/local-stash.test.ts)
-- [merge-manager.ts](../../server/modules/delivery/runtime/merge-manager.ts) · [test](../../server/modules/delivery/runtime/merge-manager.test.ts)
-- [merge-preview-git.ts](../../server/modules/delivery/runtime/merge-preview-git.ts)
-- [merge-preview.ts](../../server/modules/delivery/runtime/merge-preview.ts) · [test](../../server/modules/delivery/runtime/merge-preview.test.ts)
-- [multi-repo-bases.ts](../../server/modules/delivery/runtime/multi-repo-bases.ts) · [test](../../server/modules/delivery/runtime/multi-repo-bases.test.ts)
-- [multi-repo-checkout.ts](../../server/modules/delivery/runtime/multi-repo-checkout.ts)
-- [multi-repo-delivery.ts](../../server/modules/delivery/runtime/multi-repo-delivery.ts)
-- [multi-repo-execution-store.ts](../../server/modules/delivery/runtime/multi-repo-execution-store.ts)
-- [multi-repo-execution.ts](../../server/modules/delivery/runtime/multi-repo-execution.ts) · [test](../../server/modules/delivery/runtime/multi-repo-execution.test.ts)
-- [overlay-quarantines.ts](../../server/modules/delivery/runtime/overlay-quarantines.ts) · [test](../../server/modules/delivery/runtime/overlay-quarantines.test.ts)
-- [phase3-harvest.ts](../../server/modules/delivery/runtime/phase3-harvest.ts) · [test](../../server/modules/delivery/runtime/phase3-harvest.test.ts)
-- [pr-body.ts](../../server/modules/delivery/runtime/pr-body.ts) · [test](../../server/modules/delivery/runtime/pr-body.test.ts)
-- [pr-follow-up-scope.ts](../../server/modules/delivery/runtime/pr-follow-up-scope.ts)
-- [pr-follow-up.ts](../../server/modules/delivery/runtime/pr-follow-up.ts) · [test](../../server/modules/delivery/runtime/pr-follow-up.test.ts)
-- [pr-lifecycle.ts](../../server/modules/delivery/runtime/pr-lifecycle.ts) · [test](../../server/modules/delivery/runtime/pr-lifecycle.test.ts)
-- [pr-merge-watch.ts](../../server/modules/delivery/runtime/pr-merge-watch.ts) · [test](../../server/modules/delivery/runtime/pr-merge-watch.test.ts)
 - [pr-naming.ts](../../server/modules/delivery/runtime/pr-naming.ts) · [test](../../server/modules/delivery/runtime/pr-naming.test.ts)
 - [pr-publisher.ts](../../server/modules/delivery/runtime/pr-publisher.ts) · [test](../../server/modules/delivery/runtime/pr-publisher.test.ts)
-- [rail-delivery-revision.ts](../../server/modules/delivery/runtime/rail-delivery-revision.ts)
-- [rail-isolated-launch-allocation.ts](../../server/modules/delivery/runtime/rail-isolated-launch-allocation.ts)
-- [rail-isolated-launch-contracts.ts](../../server/modules/delivery/runtime/rail-isolated-launch-contracts.ts)
-- [rail-isolated-launch-delivery-state.ts](../../server/modules/delivery/runtime/rail-isolated-launch-delivery-state.ts)
-- [rail-isolated-launch-pr-decision.ts](../../server/modules/delivery/runtime/rail-isolated-launch-pr-decision.ts)
-- [rail-isolated-launch-runs.ts](../../server/modules/delivery/runtime/rail-isolated-launch-runs.ts)
-- [rail-isolated-launch-scope.ts](../../server/modules/delivery/runtime/rail-isolated-launch-scope.ts)
-- [rail-isolated-launch-settlement.ts](../../server/modules/delivery/runtime/rail-isolated-launch-settlement.ts)
-- [rail-isolated-launch-support.ts](../../server/modules/delivery/runtime/rail-isolated-launch-support.ts)
-- [rail-isolated-launch.ts](../../server/modules/delivery/runtime/rail-isolated-launch.ts) · [test](../../server/modules/delivery/runtime/rail-isolated-launch.test.ts)
-- [rail-isolated-recovery.ts](../../server/modules/delivery/runtime/rail-isolated-recovery.ts)
-- [rail-isolated-run-settlement.ts](../../server/modules/delivery/runtime/rail-isolated-run-settlement.ts)
-- [rail-isolation.ts](../../server/modules/delivery/runtime/rail-isolation.ts) · [test](../../server/modules/delivery/runtime/rail-isolation.test.ts)
-- [rail-launch-admission.ts](../../server/modules/delivery/runtime/rail-launch-admission.ts)
-- [rail-launch-loop-plan.ts](../../server/modules/delivery/runtime/rail-launch-loop-plan.ts)
-- [rail-launch-preflight.ts](../../server/modules/delivery/runtime/rail-launch-preflight.ts) · [test](../../server/modules/delivery/runtime/rail-launch-preflight.test.ts)
-- [rail-launch-request.ts](../../server/modules/delivery/runtime/rail-launch-request.ts)
-- [rail-launch-run.ts](../../server/modules/delivery/runtime/rail-launch-run.ts)
-- [rail-merge-orchestrator.ts](../../server/modules/delivery/runtime/rail-merge-orchestrator.ts) · [test](../../server/modules/delivery/runtime/rail-merge-orchestrator.test.ts)
-- [rail-pr-decision.ts](../../server/modules/delivery/runtime/rail-pr-decision.ts) · [test](../../server/modules/delivery/runtime/rail-pr-decision.test.ts)
-- [rail-pr-delivery.ts](../../server/modules/delivery/runtime/rail-pr-delivery.ts) · [test](../../server/modules/delivery/runtime/rail-pr-delivery.test.ts)
-- [rail-pr-recovery-git.ts](../../server/modules/delivery/runtime/rail-pr-recovery-git.ts) · [test](../../server/modules/delivery/runtime/rail-pr-recovery-git.test.ts)
-- [rail-pr-store.ts](../../server/modules/delivery/runtime/rail-pr-store.ts) · [test](../../server/modules/delivery/runtime/rail-pr-store.test.ts)
-- [rail-pr-ticket-effects.ts](../../server/modules/delivery/runtime/rail-pr-ticket-effects.ts) · [test](../../server/modules/delivery/runtime/rail-pr-ticket-effects.test.ts)
-- [rail-relaunch.ts](../../server/modules/delivery/runtime/rail-relaunch.ts) · [test](../../server/modules/delivery/runtime/rail-relaunch.test.ts)
-- [rail-worktree-release.ts](../../server/modules/delivery/runtime/rail-worktree-release.ts) · [test](../../server/modules/delivery/runtime/rail-worktree-release.test.ts)
-- [rail-worktrees-store.ts](../../server/modules/delivery/runtime/rail-worktrees-store.ts) · [test](../../server/modules/delivery/runtime/rail-worktrees-store.test.ts)
-- [rails-http-shared.ts](../../server/modules/delivery/runtime/rails-http-shared.ts)
-- [rails-launch-http.ts](../../server/modules/delivery/runtime/rails-launch-http.ts)
-- [rails-merge-preview-http.ts](../../server/modules/delivery/runtime/rails-merge-preview-http.ts)
-- [rails-pr-ci-http.ts](../../server/modules/delivery/runtime/rails-pr-ci-http.ts)
-- [rails-preparation-http.ts](../../server/modules/delivery/runtime/rails-preparation-http.ts)
-- [rails-review-http.ts](../../server/modules/delivery/runtime/rails-review-http.ts)
-- [rails-router.ts](../../server/modules/delivery/runtime/rails-router.ts) · [test](../../server/modules/delivery/runtime/rails-router.test.ts)
-- [rails-settings-http.ts](../../server/modules/delivery/runtime/rails-settings-http.ts)
-- [rails-state-http.ts](../../server/modules/delivery/runtime/rails-state-http.ts)
-- [rails-store.ts](../../server/modules/delivery/runtime/rails-store.ts) · [test](../../server/modules/delivery/runtime/rails-store.test.ts)
-- [retained-worktrees.ts](../../server/modules/delivery/runtime/retained-worktrees.ts) · [test](../../server/modules/delivery/runtime/retained-worktrees.test.ts)
-- [review-brief.ts](../../server/modules/delivery/runtime/review-brief.ts) · [test](../../server/modules/delivery/runtime/review-brief.test.ts)
-- [review-packet.ts](../../server/modules/delivery/runtime/review-packet.ts) · [test](../../server/modules/delivery/runtime/review-packet.test.ts)
-- [review-wip-gate.ts](../../server/modules/delivery/runtime/review-wip-gate.ts)
-- [run-continuation.ts](../../server/modules/delivery/runtime/run-continuation.ts) · [test](../../server/modules/delivery/runtime/run-continuation.test.ts)
-- [run-env-files.ts](../../server/modules/delivery/runtime/run-env-files.ts) · [test](../../server/modules/delivery/runtime/run-env-files.test.ts)
-- [run-records.ts](../../server/modules/delivery/runtime/run-records.ts) · [test](../../server/modules/delivery/runtime/run-records.test.ts)
-- [run-review-diagnosis.ts](../../server/modules/delivery/runtime/run-review-diagnosis.ts) · [test](../../server/modules/delivery/runtime/run-review-diagnosis.test.ts)
 - [worktree-preparation-pool.ts](../../server/modules/delivery/runtime/worktree-preparation-pool.ts) · [test](../../server/modules/delivery/runtime/worktree-preparation-pool.test.ts)
 
 ## server/modules/delivery/runtime/pr-ci
 
-- [pr-ci-admission-runtime.ts](../../server/modules/delivery/runtime/pr-ci/pr-ci-admission-runtime.ts)
-- [pr-ci-admission-start.ts](../../server/modules/delivery/runtime/pr-ci/pr-ci-admission-start.ts) · [test](../../server/modules/delivery/runtime/pr-ci/pr-ci-admission-start.test.ts)
-- [pr-ci-admission.ts](../../server/modules/delivery/runtime/pr-ci/pr-ci-admission.ts) · [test](../../server/modules/delivery/runtime/pr-ci/pr-ci-admission.test.ts)
-- [pr-ci-handlers.ts](../../server/modules/delivery/runtime/pr-ci/pr-ci-handlers.ts) · [test](../../server/modules/delivery/runtime/pr-ci/pr-ci-handlers.test.ts)
-- [pr-ci-offer.ts](../../server/modules/delivery/runtime/pr-ci/pr-ci-offer.ts) · [test](../../server/modules/delivery/runtime/pr-ci/pr-ci-offer.test.ts)
-- [pr-ci-on-demand.ts](../../server/modules/delivery/runtime/pr-ci/pr-ci-on-demand.ts) · [test](../../server/modules/delivery/runtime/pr-ci/pr-ci-on-demand.test.ts)
-- [pr-ci-projection.ts](../../server/modules/delivery/runtime/pr-ci/pr-ci-projection.ts)
-- [pr-ci-resolver.ts](../../server/modules/delivery/runtime/pr-ci/pr-ci-resolver.ts) · [test](../../server/modules/delivery/runtime/pr-ci/pr-ci-resolver.test.ts)
-- [pr-ci-settlement.ts](../../server/modules/delivery/runtime/pr-ci/pr-ci-settlement.ts) · [test](../../server/modules/delivery/runtime/pr-ci/pr-ci-settlement.test.ts)
 - [pr-ci-status.ts](../../server/modules/delivery/runtime/pr-ci/pr-ci-status.ts) · [test](../../server/modules/delivery/runtime/pr-ci/pr-ci-status.test.ts)
-- [pr-ci-target.ts](../../server/modules/delivery/runtime/pr-ci/pr-ci-target.ts) · [test](../../server/modules/delivery/runtime/pr-ci/pr-ci-target.test.ts)
+
+## server/modules/delivery/runtime/pr-merge
+
+- [pr-merge.ts](../../server/modules/delivery/runtime/pr-merge/pr-merge.ts) · [test](../../server/modules/delivery/runtime/pr-merge/pr-merge.test.ts)
 
 ## server/modules/diagnostics
 
@@ -2401,7 +1481,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server/modules/execution
 
 - [index.ts](../../server/modules/execution/index.ts)
-- [ports.ts](../../server/modules/execution/ports.ts)
 
 ## server/modules/execution-slots
 
@@ -2426,49 +1505,51 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server/modules/execution/adapters
 
 - [budget-storage.ts](../../server/modules/execution/adapters/budget-storage.ts)
-- [usage-reader.ts](../../server/modules/execution/adapters/usage-reader.ts)
-
-## server/modules/execution/application
-
-- [enforce-budget.ts](../../server/modules/execution/application/enforce-budget.ts)
-- [record-job-invocations.ts](../../server/modules/execution/application/record-job-invocations.ts)
-- [recover-job-usage.ts](../../server/modules/execution/application/recover-job-usage.ts)
 
 ## server/modules/execution/domain
 
 - [agent-env.ts](../../server/modules/execution/domain/agent-env.ts)
 - [daily-budget.ts](../../server/modules/execution/domain/daily-budget.ts)
-- [job-accounting.ts](../../server/modules/execution/domain/job-accounting.ts)
-- [scheduling.ts](../../server/modules/execution/domain/scheduling.ts)
 - [spend-caps.ts](../../server/modules/execution/domain/spend-caps.ts)
-- [usage.ts](../../server/modules/execution/domain/usage.ts)
 
 ## server/modules/execution/runtime
 
-- [accept-ladder.ts](../../server/modules/execution/runtime/accept-ladder.ts) · [test](../../server/modules/execution/runtime/accept-ladder.test.ts)
 - [budget-overview.ts](../../server/modules/execution/runtime/budget-overview.ts)
 - [daily-budget-gate.ts](../../server/modules/execution/runtime/daily-budget-gate.ts)
-- [interactive-job-session.ts](../../server/modules/execution/runtime/interactive-job-session.ts) · [test](../../server/modules/execution/runtime/interactive-job-session.test.ts)
-- [job-listing.ts](../../server/modules/execution/runtime/job-listing.ts) · [test](../../server/modules/execution/runtime/job-listing.test.ts)
-- [job-output-stream.ts](../../server/modules/execution/runtime/job-output-stream.ts)
-- [job-phase-breakdown.ts](../../server/modules/execution/runtime/job-phase-breakdown.ts) · [test](../../server/modules/execution/runtime/job-phase-breakdown.test.ts)
-- [job-prompt.ts](../../server/modules/execution/runtime/job-prompt.ts)
-- [job-provenance.ts](../../server/modules/execution/runtime/job-provenance.ts)
-- [job-spawn-env.ts](../../server/modules/execution/runtime/job-spawn-env.ts)
-- [job-spawn-idempotency.ts](../../server/modules/execution/runtime/job-spawn-idempotency.ts)
-- [job-spawn-profile.ts](../../server/modules/execution/runtime/job-spawn-profile.ts)
-- [job-terminal-outcome.ts](../../server/modules/execution/runtime/job-terminal-outcome.ts)
-- [launch-forecast.ts](../../server/modules/execution/runtime/launch-forecast.ts) · [test](../../server/modules/execution/runtime/launch-forecast.test.ts)
-- [orphan-recovery-payload.ts](../../server/modules/execution/runtime/orphan-recovery-payload.ts)
-- [queue-budget-enforcement.ts](../../server/modules/execution/runtime/queue-budget-enforcement.ts)
-- [queue-execution-context.ts](../../server/modules/execution/runtime/queue-execution-context.ts)
-- [queue-manager.ts](../../server/modules/execution/runtime/queue-manager.ts) · [test](../../server/modules/execution/runtime/queue-manager.test.ts)
-- [queued-job-store.ts](../../server/modules/execution/runtime/queued-job-store.ts)
-- [revision-seed.ts](../../server/modules/execution/runtime/revision-seed.ts) · [test](../../server/modules/execution/runtime/revision-seed.test.ts)
-- [run-duration-stats.ts](../../server/modules/execution/runtime/run-duration-stats.ts) · [test](../../server/modules/execution/runtime/run-duration-stats.test.ts)
 - [spawn-lifecycle.ts](../../server/modules/execution/runtime/spawn-lifecycle.ts) · [test](../../server/modules/execution/runtime/spawn-lifecycle.test.ts)
-- [stuck-run-detector.ts](../../server/modules/execution/runtime/stuck-run-detector.ts) · [test](../../server/modules/execution/runtime/stuck-run-detector.test.ts)
-- [verification-sentinel.ts](../../server/modules/execution/runtime/verification-sentinel.ts)
+
+## server/modules/harness/domain
+
+- [instructions.ts](../../server/modules/harness/domain/instructions.ts) · [test](../../server/modules/harness/domain/instructions.test.ts)
+- [intent-reader.ts](../../server/modules/harness/domain/intent-reader.ts) · [test](../../server/modules/harness/domain/intent-reader.test.ts)
+- [reviewer.ts](../../server/modules/harness/domain/reviewer.ts) · [test](../../server/modules/harness/domain/reviewer.test.ts)
+- [supervisor.ts](../../server/modules/harness/domain/supervisor.ts) · [test](../../server/modules/harness/domain/supervisor.test.ts)
+- [verification.ts](../../server/modules/harness/domain/verification.ts)
+
+## server/modules/harness/runtime
+
+- [agent-run.ts](../../server/modules/harness/runtime/agent-run.ts) · [test](../../server/modules/harness/runtime/agent-run.test.ts)
+- [build-service.ts](../../server/modules/harness/runtime/build-service.ts) · [test](../../server/modules/harness/runtime/build-service.test.ts)
+- [build-turns.ts](../../server/modules/harness/runtime/build-turns.ts) · [test](../../server/modules/harness/runtime/build-turns.test.ts)
+- [chain-build.ts](../../server/modules/harness/runtime/chain-build.ts) · [test](../../server/modules/harness/runtime/chain-build.test.ts)
+- [chain-service.ts](../../server/modules/harness/runtime/chain-service.ts)
+- [change-measure.ts](../../server/modules/harness/runtime/change-measure.ts) · [test](../../server/modules/harness/runtime/change-measure.test.ts)
+- [checkout-release.ts](../../server/modules/harness/runtime/checkout-release.ts) · [test](../../server/modules/harness/runtime/checkout-release.test.ts)
+- [core-verification.ts](../../server/modules/harness/runtime/core-verification.ts)
+- [deliver-service.ts](../../server/modules/harness/runtime/deliver-service.ts) · [test](../../server/modules/harness/runtime/deliver-service.test.ts)
+- [harness-failure.ts](../../server/modules/harness/runtime/harness-failure.ts)
+- [harness-hosts.ts](../../server/modules/harness/runtime/harness-hosts.ts)
+- [intent-service.ts](../../server/modules/harness/runtime/intent-service.ts) · [test](../../server/modules/harness/runtime/intent-service.test.ts)
+- [plan-service.ts](../../server/modules/harness/runtime/plan-service.ts) · [test](../../server/modules/harness/runtime/plan-service.test.ts)
+- [pure-model.ts](../../server/modules/harness/runtime/pure-model.ts) · [test](../../server/modules/harness/runtime/pure-model.test.ts)
+- [rail-ports.ts](../../server/modules/harness/runtime/rail-ports.ts) · [test](../../server/modules/harness/runtime/rail-ports.test.ts)
+- [rail-supervisor.ts](../../server/modules/harness/runtime/rail-supervisor.ts) · [test](../../server/modules/harness/runtime/rail-supervisor.test.ts)
+- [rail-view.ts](../../server/modules/harness/runtime/rail-view.ts) · [test](../../server/modules/harness/runtime/rail-view.test.ts)
+- [review-service.ts](../../server/modules/harness/runtime/review-service.ts) · [test](../../server/modules/harness/runtime/review-service.test.ts)
+- [running-jobs.ts](../../server/modules/harness/runtime/running-jobs.ts)
+- [spec-merge.ts](../../server/modules/harness/runtime/spec-merge.ts) · [test](../../server/modules/harness/runtime/spec-merge.test.ts)
+- [spec-workspace.ts](../../server/modules/harness/runtime/spec-workspace.ts) · [test](../../server/modules/harness/runtime/spec-workspace.test.ts)
+- [start-build.ts](../../server/modules/harness/runtime/start-build.ts) · [test](../../server/modules/harness/runtime/start-build.test.ts)
 
 ## server/modules/inbox
 
@@ -2483,133 +1564,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [http.ts](../../server/modules/inbox/adapters/http.ts)
 - [mission-source.ts](../../server/modules/inbox/adapters/mission-source.ts)
 - [project-source.ts](../../server/modules/inbox/adapters/project-source.ts)
-
-## server/modules/intent
-
-- [application.ts](../../server/modules/intent/application.ts) · [test](../../server/modules/intent/__tests__/application.test.ts)
-- [domain.ts](../../server/modules/intent/domain.ts) · [test](../../server/modules/intent/__tests__/domain.test.ts)
-- [index.ts](../../server/modules/intent/index.ts)
-- [ports.ts](../../server/modules/intent/ports.ts)
-
-## server/modules/intent/adapters
-
-- [bindings.ts](../../server/modules/intent/adapters/bindings.ts)
-- [http.ts](../../server/modules/intent/adapters/http.ts)
-- [sqlite.ts](../../server/modules/intent/adapters/sqlite.ts)
-
-## server/modules/launch-preflight
-
-- [domain.ts](../../server/modules/launch-preflight/domain.ts)
-
-## server/modules/launch-preflight/adapters
-
-- [http.ts](../../server/modules/launch-preflight/adapters/http.ts)
-
-## server/modules/launch-preflight/runtime
-
-- [composition.ts](../../server/modules/launch-preflight/runtime/composition.ts)
-- [desktop-gui-probe.ts](../../server/modules/launch-preflight/runtime/desktop-gui-probe.ts)
-- [preflight.ts](../../server/modules/launch-preflight/runtime/preflight.ts)
-
-## server/modules/live-board
-
-- [application.ts](../../server/modules/live-board/application.ts)
-- [domain.ts](../../server/modules/live-board/domain.ts)
-- [index.ts](../../server/modules/live-board/index.ts)
-- [ports.ts](../../server/modules/live-board/ports.ts)
-
-## server/modules/live-board/adapters
-
-- [http.ts](../../server/modules/live-board/adapters/http.ts)
-- [missions.ts](../../server/modules/live-board/adapters/missions.ts)
-- [project-source.ts](../../server/modules/live-board/adapters/project-source.ts)
-- [settled-project-cache.ts](../../server/modules/live-board/adapters/settled-project-cache.ts)
-
-## server/modules/loops/runtime
-
-- [builtin-loops.ts](../../server/modules/loops/runtime/builtin-loops.ts) · [test](../../server/modules/loops/runtime/builtin-loops.test.ts)
-- [continuation-intents.ts](../../server/modules/loops/runtime/continuation-intents.ts) · [test](../../server/modules/loops/runtime/continuation-intents.test.ts)
-- [definition-cancellation.ts](../../server/modules/loops/runtime/definition-cancellation.ts) · [test](../../server/modules/loops/runtime/definition-cancellation.test.ts)
-- [launch-effort.ts](../../server/modules/loops/runtime/launch-effort.ts) · [test](../../server/modules/loops/runtime/launch-effort.test.ts)
-- [legacy-launch-telemetry.ts](../../server/modules/loops/runtime/legacy-launch-telemetry.ts) · [test](../../server/modules/loops/runtime/legacy-launch-telemetry.test.ts)
-- [lineage-budget.ts](../../server/modules/loops/runtime/lineage-budget.ts) · [test](../../server/modules/loops/runtime/lineage-budget.test.ts)
-- [loop-agents.ts](../../server/modules/loops/runtime/loop-agents.ts) · [test](../../server/modules/loops/runtime/loop-agents.test.ts)
-- [loop-ai-step-signals.ts](../../server/modules/loops/runtime/loop-ai-step-signals.ts)
-- [loop-budget-pauses.ts](../../server/modules/loops/runtime/loop-budget-pauses.ts)
-- [loop-budget-reset-resume.ts](../../server/modules/loops/runtime/loop-budget-reset-resume.ts)
-- [loop-budget-resume.ts](../../server/modules/loops/runtime/loop-budget-resume.ts)
-- [loop-command-catalog.ts](../../server/modules/loops/runtime/loop-command-catalog.ts) · [test](../../server/modules/loops/runtime/loop-command-catalog.test.ts)
-- [loop-compat.ts](../../server/modules/loops/runtime/loop-compat.ts) · [test](../../server/modules/loops/runtime/loop-compat.test.ts)
-- [loop-constants.ts](../../server/modules/loops/runtime/loop-constants.ts) · [test](../../server/modules/loops/runtime/loop-constants.test.ts)
-- [loop-core-factory.ts](../../server/modules/loops/runtime/loop-core-factory.ts) · [test](../../server/modules/loops/runtime/loop-core-factory.test.ts)
-- [loop-decider.ts](../../server/modules/loops/runtime/loop-decider.ts) · [test](../../server/modules/loops/runtime/loop-decider.test.ts)
-- [loop-definition-controls.ts](../../server/modules/loops/runtime/loop-definition-controls.ts) · [test](../../server/modules/loops/runtime/loop-definition-controls.test.ts)
-- [loop-definition-events.ts](../../server/modules/loops/runtime/loop-definition-events.ts) · [test](../../server/modules/loops/runtime/loop-definition-events.test.ts)
-- [loop-definition-execution.ts](../../server/modules/loops/runtime/loop-definition-execution.ts)
-- [loop-definition-recovery.ts](../../server/modules/loops/runtime/loop-definition-recovery.ts) · [test](../../server/modules/loops/runtime/loop-definition-recovery.test.ts)
-- [loop-definition-run.ts](../../server/modules/loops/runtime/loop-definition-run.ts) · [test](../../server/modules/loops/runtime/loop-definition-run.test.ts)
-- [loop-definition.ts](../../server/modules/loops/runtime/loop-definition.ts) · [test](../../server/modules/loops/runtime/loop-definition.test.ts)
-- [loop-delegated-step-recipe.ts](../../server/modules/loops/runtime/loop-delegated-step-recipe.ts) · [test](../../server/modules/loops/runtime/loop-delegated-step-recipe.test.ts)
-- [loop-effect.ts](../../server/modules/loops/runtime/loop-effect.ts) · [test](../../server/modules/loops/runtime/loop-effect.test.ts)
-- [loop-executors.ts](../../server/modules/loops/runtime/loop-executors.ts) · [test](../../server/modules/loops/runtime/loop-executors.test.ts)
-- [loop-experiments.ts](../../server/modules/loops/runtime/loop-experiments.ts) · [test](../../server/modules/loops/runtime/loop-experiments.test.ts)
-- [loop-factory.ts](../../server/modules/loops/runtime/loop-factory.ts) · [test](../../server/modules/loops/runtime/loop-factory.test.ts)
-- [loop-flow-spec-recipe.ts](../../server/modules/loops/runtime/loop-flow-spec-recipe.ts) · [test](../../server/modules/loops/runtime/loop-flow-spec-recipe.test.ts)
-- [loop-graph.ts](../../server/modules/loops/runtime/loop-graph.ts) · [test](../../server/modules/loops/runtime/loop-graph.test.ts)
-- [loop-host-facts.ts](../../server/modules/loops/runtime/loop-host-facts.ts) · [test](../../server/modules/loops/runtime/loop-host-facts.test.ts)
-- [loop-implement-recipe.ts](../../server/modules/loops/runtime/loop-implement-recipe.ts) · [test](../../server/modules/loops/runtime/loop-implement-recipe.test.ts)
-- [loop-interactive-ai-step.ts](../../server/modules/loops/runtime/loop-interactive-ai-step.ts)
-- [loop-legacy-traversal.ts](../../server/modules/loops/runtime/loop-legacy-traversal.ts)
-- [loop-limit-pauses.ts](../../server/modules/loops/runtime/loop-limit-pauses.ts)
-- [loop-migration.ts](../../server/modules/loops/runtime/loop-migration.ts)
-- [loop-mobile-test-recipe.ts](../../server/modules/loops/runtime/loop-mobile-test-recipe.ts) · [test](../../server/modules/loops/runtime/loop-mobile-test-recipe.test.ts)
-- [loop-node-ai-step.ts](../../server/modules/loops/runtime/loop-node-ai-step.ts)
-- [loop-node-decider.ts](../../server/modules/loops/runtime/loop-node-decider.ts)
-- [loop-node-shell.ts](../../server/modules/loops/runtime/loop-node-shell.ts)
-- [loop-phase-recovery.ts](../../server/modules/loops/runtime/loop-phase-recovery.ts)
-- [loop-pr-ci-recipe.ts](../../server/modules/loops/runtime/loop-pr-ci-recipe.ts) · [test](../../server/modules/loops/runtime/loop-pr-ci-recipe.test.ts)
-- [loop-preview.ts](../../server/modules/loops/runtime/loop-preview.ts) · [test](../../server/modules/loops/runtime/loop-preview.test.ts)
-- [loop-provider-switch-settled.ts](../../server/modules/loops/runtime/loop-provider-switch-settled.ts) · [test](../../server/modules/loops/runtime/loop-provider-switch-settled.test.ts)
-- [loop-provider-switch.ts](../../server/modules/loops/runtime/loop-provider-switch.ts) · [test](../../server/modules/loops/runtime/loop-provider-switch.test.ts)
-- [loop-recipe-core-compat.ts](../../server/modules/loops/runtime/loop-recipe-core-compat.ts) · [test](../../server/modules/loops/runtime/loop-recipe-core-compat.test.ts)
-- [loop-restart-resume.ts](../../server/modules/loops/runtime/loop-restart-resume.ts) · [test](../../server/modules/loops/runtime/loop-restart-resume.test.ts)
-- [loop-role-engines.ts](../../server/modules/loops/runtime/loop-role-engines.ts) · [test](../../server/modules/loops/runtime/loop-role-engines.test.ts)
-- [loop-run-context.ts](../../server/modules/loops/runtime/loop-run-context.ts)
-- [loop-run-contract.ts](../../server/modules/loops/runtime/loop-run-contract.ts)
-- [loop-run-events.ts](../../server/modules/loops/runtime/loop-run-events.ts)
-- [loop-run-evidence.ts](../../server/modules/loops/runtime/loop-run-evidence.ts) · [test](../../server/modules/loops/runtime/loop-run-evidence.test.ts)
-- [loop-run-hold.ts](../../server/modules/loops/runtime/loop-run-hold.ts) · [test](../../server/modules/loops/runtime/loop-run-hold.test.ts)
-- [loop-run-launch.ts](../../server/modules/loops/runtime/loop-run-launch.ts)
-- [loop-run-ledger.ts](../../server/modules/loops/runtime/loop-run-ledger.ts)
-- [loop-run-manager.ts](../../server/modules/loops/runtime/loop-run-manager.ts) · [test](../../server/modules/loops/runtime/loop-run-manager.test.ts)
-- [loop-run-pauses.ts](../../server/modules/loops/runtime/loop-run-pauses.ts)
-- [loop-run-settlement.ts](../../server/modules/loops/runtime/loop-run-settlement.ts)
-- [loop-run-turn-estimates.ts](../../server/modules/loops/runtime/loop-run-turn-estimates.ts) · [test](../../server/modules/loops/runtime/loop-run-turn-estimates.test.ts)
-- [loop-run-vars.ts](../../server/modules/loops/runtime/loop-run-vars.ts)
-- [loop-runs-store.ts](../../server/modules/loops/runtime/loop-runs-store.ts) · [test](../../server/modules/loops/runtime/loop-runs-store.test.ts)
-- [loop-shell-invocation.ts](../../server/modules/loops/runtime/loop-shell-invocation.ts)
-- [loop-spec-sync-recipe.ts](../../server/modules/loops/runtime/loop-spec-sync-recipe.ts) · [test](../../server/modules/loops/runtime/loop-spec-sync-recipe.test.ts)
-- [loop-step-accounting.ts](../../server/modules/loops/runtime/loop-step-accounting.ts)
-- [loop-step-idle.ts](../../server/modules/loops/runtime/loop-step-idle.ts) · [test](../../server/modules/loops/runtime/loop-step-idle.test.ts)
-- [loop-templates.ts](../../server/modules/loops/runtime/loop-templates.ts) · [test](../../server/modules/loops/runtime/loop-templates.test.ts)
-- [loop-turn-limits.ts](../../server/modules/loops/runtime/loop-turn-limits.ts) · [test](../../server/modules/loops/runtime/loop-turn-limits.test.ts)
-- [loop-user-pauses.ts](../../server/modules/loops/runtime/loop-user-pauses.ts)
-- [loops-router.ts](../../server/modules/loops/runtime/loops-router.ts) · [test](../../server/modules/loops/runtime/loops-router.test.ts)
-- [loops-store.ts](../../server/modules/loops/runtime/loops-store.ts) · [test](../../server/modules/loops/runtime/loops-store.test.ts)
-- [receipt-carry-policy.ts](../../server/modules/loops/runtime/receipt-carry-policy.ts) · [test](../../server/modules/loops/runtime/receipt-carry-policy.test.ts)
-- [run-attempts.ts](../../server/modules/loops/runtime/run-attempts.ts) · [test](../../server/modules/loops/runtime/run-attempts.test.ts)
-
-## server/modules/machine-installs
-
-- [application.ts](../../server/modules/machine-installs/application.ts)
-- [domain.ts](../../server/modules/machine-installs/domain.ts)
-- [index.ts](../../server/modules/machine-installs/index.ts)
-
-## server/modules/machine-installs/adapters
-
-- [http.ts](../../server/modules/machine-installs/adapters/http.ts)
-- [process.ts](../../server/modules/machine-installs/adapters/process.ts)
-- [sqlite.ts](../../server/modules/machine-installs/adapters/sqlite.ts)
+- [spec-source.ts](../../server/modules/inbox/adapters/spec-source.ts)
 
 ## server/modules/missions/runtime
 
@@ -2618,20 +1573,17 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [agent-chat-router.ts](../../server/modules/missions/runtime/agent-chat-router.ts)
 - [agent-context-resolver.ts](../../server/modules/missions/runtime/agent-context-resolver.ts) · [test](../../server/modules/missions/runtime/agent-context-resolver.test.ts)
 - [agent-cwd-manager.ts](../../server/modules/missions/runtime/agent-cwd-manager.ts) · [test](../../server/modules/missions/runtime/agent-cwd-manager.test.ts)
-- [agent-failure-briefing.ts](../../server/modules/missions/runtime/agent-failure-briefing.ts) · [test](../../server/modules/missions/runtime/agent-failure-briefing.test.ts)
 - [agent-fence-promotion.ts](../../server/modules/missions/runtime/agent-fence-promotion.ts) · [test](../../server/modules/missions/runtime/agent-fence-promotion.test.ts)
-- [agent-flow-prompt.ts](../../server/modules/missions/runtime/agent-flow-prompt.ts) · [test](../../server/modules/missions/runtime/agent-flow-prompt.test.ts)
 - [agent-input-store.ts](../../server/modules/missions/runtime/agent-input-store.ts) · [test](../../server/modules/missions/runtime/agent-input-store.test.ts)
 - [agent-operator-prompt.ts](../../server/modules/missions/runtime/agent-operator-prompt.ts) · [test](../../server/modules/missions/runtime/agent-operator-prompt.test.ts)
 - [agent-session-store.ts](../../server/modules/missions/runtime/agent-session-store.ts) · [test](../../server/modules/missions/runtime/agent-session-store.test.ts)
-- [agent-spec-framing.ts](../../server/modules/missions/runtime/agent-spec-framing.ts) · [test](../../server/modules/missions/runtime/agent-spec-framing.test.ts)
 - [agent-steering.ts](../../server/modules/missions/runtime/agent-steering.ts) · [test](../../server/modules/missions/runtime/agent-steering.test.ts)
 - [agent-tier.ts](../../server/modules/missions/runtime/agent-tier.ts)
+- [auto-title.ts](../../server/modules/missions/runtime/auto-title.ts) · [test](../../server/modules/missions/runtime/auto-title.test.ts)
 - [claude-transcript-reader.ts](../../server/modules/missions/runtime/claude-transcript-reader.ts)
 - [codex-rollout-reader.ts](../../server/modules/missions/runtime/codex-rollout-reader.ts)
 - [core-session-runner.ts](../../server/modules/missions/runtime/core-session-runner.ts) · [test](../../server/modules/missions/runtime/core-session-runner.test.ts)
 - [flow-turn-context.ts](../../server/modules/missions/runtime/flow-turn-context.ts) · [test](../../server/modules/missions/runtime/flow-turn-context.test.ts)
-- [mission-autonomy.ts](../../server/modules/missions/runtime/mission-autonomy.ts) · [test](../../server/modules/missions/runtime/mission-autonomy.test.ts)
 - [mission-connectors-discovery.ts](../../server/modules/missions/runtime/mission-connectors-discovery.ts) · [test](../../server/modules/missions/runtime/mission-connectors-discovery.test.ts)
 - [mission-connectors.ts](../../server/modules/missions/runtime/mission-connectors.ts) · [test](../../server/modules/missions/runtime/mission-connectors.test.ts)
 - [mission-context-usage.ts](../../server/modules/missions/runtime/mission-context-usage.ts) · [test](../../server/modules/missions/runtime/mission-context-usage.test.ts)
@@ -2641,8 +1593,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mission-network-wait.ts](../../server/modules/missions/runtime/mission-network-wait.ts)
 - [mission-plan-model.ts](../../server/modules/missions/runtime/mission-plan-model.ts) · [test](../../server/modules/missions/runtime/mission-plan-model.test.ts)
 - [mission-plan-nudge.ts](../../server/modules/missions/runtime/mission-plan-nudge.ts) · [test](../../server/modules/missions/runtime/mission-plan-nudge.test.ts)
+- [mission-plan-reminder.ts](../../server/modules/missions/runtime/mission-plan-reminder.ts) · [test](../../server/modules/missions/runtime/mission-plan-reminder.test.ts)
 - [mission-plan.ts](../../server/modules/missions/runtime/mission-plan.ts) · [test](../../server/modules/missions/runtime/mission-plan.test.ts)
-- [mission-run-notify.ts](../../server/modules/missions/runtime/mission-run-notify.ts) · [test](../../server/modules/missions/runtime/mission-run-notify.test.ts)
 - [mission-session-projector.ts](../../server/modules/missions/runtime/mission-session-projector.ts) · [test](../../server/modules/missions/runtime/mission-session-projector.test.ts)
 - [mission-session-summary.ts](../../server/modules/missions/runtime/mission-session-summary.ts) · [test](../../server/modules/missions/runtime/mission-session-summary.test.ts)
 - [mission-side-question.ts](../../server/modules/missions/runtime/mission-side-question.ts) · [test](../../server/modules/missions/runtime/mission-side-question.test.ts)
@@ -2651,6 +1603,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mission-tool-policy.ts](../../server/modules/missions/runtime/mission-tool-policy.ts) · [test](../../server/modules/missions/runtime/mission-tool-policy.test.ts)
 - [mission-usage-push.ts](../../server/modules/missions/runtime/mission-usage-push.ts) · [test](../../server/modules/missions/runtime/mission-usage-push.test.ts)
 - [mobile-view.ts](../../server/modules/missions/runtime/mobile-view.ts) · [test](../../server/modules/missions/runtime/mobile-view.test.ts)
+- [person-messages.ts](../../server/modules/missions/runtime/person-messages.ts)
 - [session-renewal.ts](../../server/modules/missions/runtime/session-renewal.ts) · [test](../../server/modules/missions/runtime/session-renewal.test.ts)
 
 ## server/modules/onboarding
@@ -2724,18 +1677,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [resume-clock.ts](../../server/modules/provider-quota/runtime/resume-clock.ts)
 - [stream-observer.ts](../../server/modules/provider-quota/runtime/stream-observer.ts)
 
-## server/modules/recovery
-
-- [analysis.ts](../../server/modules/recovery/analysis.ts) · [test](../../server/modules/recovery/__tests__/analysis.test.ts)
-- [continuation.ts](../../server/modules/recovery/continuation.ts) · [test](../../server/modules/recovery/__tests__/continuation.test.ts)
-- [domain.ts](../../server/modules/recovery/domain.ts)
-- [index.ts](../../server/modules/recovery/index.ts)
-- [verification-tests.ts](../../server/modules/recovery/verification-tests.ts) · [test](../../server/modules/recovery/__tests__/verification-tests.test.ts)
-
-## server/modules/recovery/adapters
-
-- [sqlite.ts](../../server/modules/recovery/adapters/sqlite.ts)
-
 ## server/modules/repository-access
 
 - [application.ts](../../server/modules/repository-access/application.ts) · [test](../../server/modules/repository-access/__tests__/application.test.ts)
@@ -2748,52 +1689,27 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [github-cli.ts](../../server/modules/repository-access/adapters/github-cli.ts)
 - [runtime.ts](../../server/modules/repository-access/adapters/runtime.ts)
 
-## server/modules/scorecard
-
-- [domain.ts](../../server/modules/scorecard/domain.ts) · [test](../../server/modules/scorecard/domain.test.ts)
-- [index.ts](../../server/modules/scorecard/index.ts)
-
-## server/modules/scorecard/adapters
-
-- [http.ts](../../server/modules/scorecard/adapters/http.ts)
-- [sqlite.ts](../../server/modules/scorecard/adapters/sqlite.ts) · [test](../../server/modules/scorecard/adapters/sqlite.test.ts)
-
-## server/modules/specs/adapters
-
-- [timeline-http.ts](../../server/modules/specs/adapters/timeline-http.ts)
-
 ## server/modules/specs/domain
 
-- [handoff-labels.ts](../../server/modules/specs/domain/handoff-labels.ts)
-- [handoff.ts](../../server/modules/specs/domain/handoff.ts)
 - [intent.ts](../../server/modules/specs/domain/intent.ts) · [test](../../server/modules/specs/domain/intent.test.ts)
 - [non-goals.ts](../../server/modules/specs/domain/non-goals.ts) · [test](../../server/modules/specs/domain/non-goals.test.ts)
-- [timeline.ts](../../server/modules/specs/domain/timeline.ts)
-- [triage.ts](../../server/modules/specs/domain/triage.ts) · [test](../../server/modules/specs/domain/triage.test.ts)
+- [spec-chain.ts](../../server/modules/specs/domain/spec-chain.ts) · [test](../../server/modules/specs/domain/spec-chain.test.ts)
+- [spec-delivery.ts](../../server/modules/specs/domain/spec-delivery.ts)
+- [spec-markdown.ts](../../server/modules/specs/domain/spec-markdown.ts)
+- [spec-record.ts](../../server/modules/specs/domain/spec-record.ts) · [test](../../server/modules/specs/domain/spec-record.test.ts)
 
 ## server/modules/specs/runtime
 
-- [contract-refine-runner.ts](../../server/modules/specs/runtime/contract-refine-runner.ts) · [test](../../server/modules/specs/runtime/contract-refine-runner.test.ts)
-- [generated-spec-parser.ts](../../server/modules/specs/runtime/generated-spec-parser.ts)
-- [proposal-manager.ts](../../server/modules/specs/runtime/proposal-manager.ts) · [test](../../server/modules/specs/runtime/proposal-manager.test.ts)
-- [smash-runner.ts](../../server/modules/specs/runtime/smash-runner.ts) · [test](../../server/modules/specs/runtime/smash-runner.test.ts)
 - [spec-addenda-core.ts](../../server/modules/specs/runtime/spec-addenda-core.ts)
-- [spec-addenda.ts](../../server/modules/specs/runtime/spec-addenda.ts) · [test](../../server/modules/specs/runtime/spec-addenda.test.ts)
-- [spec-contract-prompt.ts](../../server/modules/specs/runtime/spec-contract-prompt.ts)
-- [spec-draft-parser.ts](../../server/modules/specs/runtime/spec-draft-parser.ts) · [test](../../server/modules/specs/runtime/spec-draft-parser.test.ts)
-- [spec-generation.ts](../../server/modules/specs/runtime/spec-generation.ts) · [test](../../server/modules/specs/runtime/spec-generation.test.ts)
-- [spec-handoff.ts](../../server/modules/specs/runtime/spec-handoff.ts)
-- [spec-history.ts](../../server/modules/specs/runtime/spec-history.ts)
-- [spec-launcher-manager.ts](../../server/modules/specs/runtime/spec-launcher-manager.ts) · [test](../../server/modules/specs/runtime/spec-launcher-manager.test.ts)
 - [spec-models.ts](../../server/modules/specs/runtime/spec-models.ts) · [test](../../server/modules/specs/runtime/spec-models.test.ts)
+- [spec-record-store.ts](../../server/modules/specs/runtime/spec-record-store.ts) · [test](../../server/modules/specs/runtime/spec-record-store.test.ts)
+- [spec-records.ts](../../server/modules/specs/runtime/spec-records.ts)
 - [spec-search.ts](../../server/modules/specs/runtime/spec-search.ts) · [test](../../server/modules/specs/runtime/spec-search.test.ts)
 - [spec-title.ts](../../server/modules/specs/runtime/spec-title.ts) · [test](../../server/modules/specs/runtime/spec-title.test.ts)
 - [ticket-store.ts](../../server/modules/specs/runtime/ticket-store.ts) · [test](../../server/modules/specs/runtime/ticket-store.test.ts)
 - [ticket-trash-service.ts](../../server/modules/specs/runtime/ticket-trash-service.ts)
 - [ticket-trash.ts](../../server/modules/specs/runtime/ticket-trash.ts) · [test](../../server/modules/specs/runtime/ticket-trash.test.ts)
 - [ticket-watcher.ts](../../server/modules/specs/runtime/ticket-watcher.ts) · [test](../../server/modules/specs/runtime/ticket-watcher.test.ts)
-- [triage-runner.ts](../../server/modules/specs/runtime/triage-runner.ts) · [test](../../server/modules/specs/runtime/triage-runner.test.ts)
-- [triage.ts](../../server/modules/specs/runtime/triage.ts) · [test](../../server/modules/specs/runtime/triage.test.ts)
 
 ## server/modules/subscription-usage
 
@@ -2817,46 +1733,22 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server/modules/tapflow
 
 - [android-flavors.ts](../../server/modules/tapflow/android-flavors.ts) · [test](../../server/modules/tapflow/__tests__/android-flavors.test.ts)
-- [android-install.ts](../../server/modules/tapflow/android-install.ts) · [test](../../server/modules/tapflow/__tests__/android-install.test.ts)
-- [android-signing.ts](../../server/modules/tapflow/android-signing.ts) · [test](../../server/modules/tapflow/__tests__/android-signing.test.ts)
-- [app-debug.ts](../../server/modules/tapflow/app-debug.ts) · [test](../../server/modules/tapflow/__tests__/app-debug.test.ts)
-- [app-logs.ts](../../server/modules/tapflow/app-logs.ts) · [test](../../server/modules/tapflow/__tests__/app-logs.test.ts)
 - [app-tests.ts](../../server/modules/tapflow/app-tests.ts) · [test](../../server/modules/tapflow/__tests__/app-tests.test.ts)
 - [application.ts](../../server/modules/tapflow/application.ts) · [test](../../server/modules/tapflow/__tests__/application.test.ts)
-- [device-controls.ts](../../server/modules/tapflow/device-controls.ts) · [test](../../server/modules/tapflow/__tests__/device-controls.test.ts)
 - [domain.ts](../../server/modules/tapflow/domain.ts) · [test](../../server/modules/tapflow/__tests__/domain.test.ts)
-- [flows.ts](../../server/modules/tapflow/flows.ts) · [test](../../server/modules/tapflow/__tests__/flows.test.ts)
 - [index.ts](../../server/modules/tapflow/index.ts)
-- [live-reload.ts](../../server/modules/tapflow/live-reload.ts) · [test](../../server/modules/tapflow/__tests__/live-reload.test.ts)
 - [mobile-project.ts](../../server/modules/tapflow/mobile-project.ts) · [test](../../server/modules/tapflow/__tests__/mobile-project.test.ts)
 - [runtime.ts](../../server/modules/tapflow/runtime.ts)
 - [xcode-project.ts](../../server/modules/tapflow/xcode-project.ts) · [test](../../server/modules/tapflow/__tests__/xcode-project.test.ts)
 
 ## server/modules/tapflow/adapters
 
-- [android-signing-service.ts](../../server/modules/tapflow/adapters/android-signing-service.ts)
 - [android-toolchain.ts](../../server/modules/tapflow/adapters/android-toolchain.ts)
-- [app-debug-service.ts](../../server/modules/tapflow/adapters/app-debug-service.ts)
-- [app-log-capture.ts](../../server/modules/tapflow/adapters/app-log-capture.ts)
-- [app-logs-service.ts](../../server/modules/tapflow/adapters/app-logs-service.ts)
-- [app-perf.ts](../../server/modules/tapflow/adapters/app-perf.ts)
-- [delivery.ts](../../server/modules/tapflow/adapters/delivery.ts)
-- [device-controls-service.ts](../../server/modules/tapflow/adapters/device-controls-service.ts)
-- [device-controls.ts](../../server/modules/tapflow/adapters/device-controls.ts)
-- [device-identity.ts](../../server/modules/tapflow/adapters/device-identity.ts)
 - [device-window.ts](../../server/modules/tapflow/adapters/device-window.ts)
-- [flows-service.ts](../../server/modules/tapflow/adapters/flows-service.ts)
-- [flows.ts](../../server/modules/tapflow/adapters/flows.ts)
+- [devices.ts](../../server/modules/tapflow/adapters/devices.ts)
 - [footprint.ts](../../server/modules/tapflow/adapters/footprint.ts)
 - [http.ts](../../server/modules/tapflow/adapters/http.ts)
-- [js-dev-server.ts](../../server/modules/tapflow/adapters/js-dev-server.ts)
-- [live-reload-service.ts](../../server/modules/tapflow/adapters/live-reload-service.ts)
-- [live-reload.ts](../../server/modules/tapflow/adapters/live-reload.ts)
 - [mobile-build.ts](../../server/modules/tapflow/adapters/mobile-build.ts)
-- [mobile-handlers.ts](../../server/modules/tapflow/adapters/mobile-handlers.ts)
-- [mobile-offer.ts](../../server/modules/tapflow/adapters/mobile-offer.ts)
-- [mobile-run-process.ts](../../server/modules/tapflow/adapters/mobile-run-process.ts)
-- [mobile-runs-store.ts](../../server/modules/tapflow/adapters/mobile-runs-store.ts)
 - [mobile-tests-service.ts](../../server/modules/tapflow/adapters/mobile-tests-service.ts)
 - [mobile-tests.ts](../../server/modules/tapflow/adapters/mobile-tests.ts)
 - [pinned.ts](../../server/modules/tapflow/adapters/pinned.ts)
@@ -2883,6 +1775,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [background-process-store.ts](../../server/modules/terminals/runtime/background-process-store.ts) · [test](../../server/modules/terminals/runtime/background-process-store.test.ts)
 - [background-windows-bootstrap.ts](../../server/modules/terminals/runtime/background-windows-bootstrap.ts) · [test](../../server/modules/terminals/runtime/background-windows-bootstrap.test.ts)
 - [listening-ports.ts](../../server/modules/terminals/runtime/listening-ports.ts)
+- [mission-checkout.ts](../../server/modules/terminals/runtime/mission-checkout.ts)
 - [mission-resource-history.ts](../../server/modules/terminals/runtime/mission-resource-history.ts) · [test](../../server/modules/terminals/runtime/mission-resource-history.test.ts)
 - [resource-sampler.ts](../../server/modules/terminals/runtime/resource-sampler.ts) · [test](../../server/modules/terminals/runtime/resource-sampler.test.ts)
 - [run-port-leases.ts](../../server/modules/terminals/runtime/run-port-leases.ts) · [test](../../server/modules/terminals/runtime/run-port-leases.test.ts)
@@ -2922,7 +1815,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [claude-approval.ts](../../server/plugins/claude-approval.ts) · [test](../../server/plugins/claude-approval.test.ts)
 - [claude-md-mutation.ts](../../server/plugins/claude-md-mutation.ts) · [test](../../server/plugins/claude-md-mutation.test.ts)
 - [codex-mcp.ts](../../server/plugins/codex-mcp.ts) · [test](../../server/plugins/codex-mcp.test.ts)
-- [codex-spawn.ts](../../server/plugins/codex-spawn.ts) · [test](../../server/plugins/codex-spawn.test.ts)
+- [codex-spawn.ts](../../server/plugins/codex-spawn.ts)
 - [contributors.ts](../../server/plugins/contributors.ts) · [test](../../server/plugins/contributors.test.ts)
 - [drift.ts](../../server/plugins/drift.ts) · [test](../../server/plugins/drift.test.ts)
 - [index.ts](../../server/plugins/index.ts)
@@ -2931,7 +1824,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [ownership.ts](../../server/plugins/ownership.ts) · [test](../../server/plugins/ownership.test.ts)
 - [paths.ts](../../server/plugins/paths.ts)
 - [prereq-installer.ts](../../server/plugins/prereq-installer.ts) · [test](../../server/plugins/prereq-installer.test.ts)
-- [rail-integration.ts](../../server/plugins/rail-integration.ts) · [test](../../server/plugins/rail-integration.test.ts)
 
 ## server/plugins/serena
 
@@ -2944,7 +1836,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## server/providers
 
 - [claude-adapter.ts](../../server/providers/claude-adapter.ts) · [test](../../server/providers/claude-adapter.test.ts)
-- [claude-background-tasks.ts](../../server/providers/claude-background-tasks.ts)
 - [claude-live-session.ts](../../server/providers/claude-live-session.ts) · [test](../../server/providers/claude-live-session.test.ts)
 - [codex-adapter.ts](../../server/providers/codex-adapter.ts) · [test](../../server/providers/codex-adapter.test.ts)
 - [codex-live-session.ts](../../server/providers/codex-live-session.ts) · [test](../../server/providers/codex-live-session.test.ts)
@@ -2952,24 +1843,20 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [gemini-agent-ack.ts](../../server/providers/gemini-agent-ack.ts) · [test](../../server/providers/gemini-agent-ack.test.ts)
 - [index.ts](../../server/providers/index.ts)
 - [kimi-adapter.ts](../../server/providers/kimi-adapter.ts) · [test](../../server/providers/kimi-adapter.test.ts)
-- [kimi-skill-prompt.ts](../../server/providers/kimi-skill-prompt.ts) · [test](../../server/providers/kimi-skill-prompt.test.ts)
 - [live-session-types.ts](../../server/providers/live-session-types.ts)
 - [live-session.ts](../../server/providers/live-session.ts)
 - [local-adapter-registry.ts](../../server/providers/local-adapter-registry.ts) · [test](../../server/providers/local-adapter-registry.test.ts)
 - [local-adapter.ts](../../server/providers/local-adapter.ts) · [test](../../server/providers/local-adapter.test.ts)
+- [model-catalog.ts](../../server/providers/model-catalog.ts) · [test](../../server/providers/model-catalog.test.ts)
 - [registry.ts](../../server/providers/registry.ts) · [test](../../server/providers/registry.test.ts)
 - [runtime.ts](../../server/providers/runtime.ts) · [test](../../server/providers/runtime.test.ts)
 - [session-id.ts](../../server/providers/session-id.ts) · [test](../../server/providers/session-id.test.ts)
-- [telemetry-env.ts](../../server/providers/telemetry-env.ts)
-- [terminal-result.ts](../../server/providers/terminal-result.ts) · [test](../../server/providers/terminal-result.test.ts)
 - [types.ts](../../server/providers/types.ts)
 
 ## server/shared
 
-- [agent-role-settings.ts](../../server/shared/agent-role-settings.ts)
 - [execution-slots.ts](../../server/shared/execution-slots.ts)
 - [git-branch-name.ts](../../server/shared/git-branch-name.ts)
-- [run-question.ts](../../server/shared/run-question.ts) · [test](../../server/shared/run-question.test.ts)
 - [session-renewal-settings.ts](../../server/shared/session-renewal-settings.ts)
 
 ## server/shell-integration
@@ -2990,7 +1877,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [event-loop-slices.ts](../../server/util/event-loop-slices.ts) · [test](../../server/util/event-loop-slices.test.ts)
 - [git-index-lock.ts](../../server/util/git-index-lock.ts) · [test](../../server/util/git-index-lock.test.ts)
 - [git-invocation.ts](../../server/util/git-invocation.ts) · [test](../../server/util/git-invocation.test.ts)
-- [headless-env.ts](../../server/util/headless-env.ts) · [test](../../server/util/headless-env.test.ts)
 - [local-day.ts](../../server/util/local-day.ts)
 - [log-rejection.ts](../../server/util/log-rejection.ts)
 - [page-cursor.ts](../../server/util/page-cursor.ts) · [test](../../server/util/page-cursor.test.ts)
@@ -3000,9 +1886,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [secure-token-file.ts](../../server/util/secure-token-file.ts) · [test](../../server/util/secure-token-file.test.ts)
 - [specrails-home.ts](../../server/util/specrails-home.ts) · [test](../../server/util/specrails-home.test.ts)
 - [sqlite-migrations.ts](../../server/util/sqlite-migrations.ts) · [test](../../server/util/sqlite-migrations.test.ts)
-- [stream-display.ts](../../server/util/stream-display.ts) · [test](../../server/util/stream-display.test.ts)
 - [sync-timing.ts](../../server/util/sync-timing.ts) · [test](../../server/util/sync-timing.test.ts)
-- [test-file-path.ts](../../server/util/test-file-path.ts)
 - [win-spawn.ts](../../server/util/win-spawn.ts) · [test](../../server/util/win-spawn.test.ts)
 - [windows-provider-shell.ts](../../server/util/windows-provider-shell.ts) · [test](../../server/util/windows-provider-shell.test.ts)
 - [zip.ts](../../server/util/zip.ts)
@@ -3024,8 +1908,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [host_profile.rs](../../src-tauri/src/host_profile.rs)
 - [invoke_guard.rs](../../src-tauri/src/invoke_guard.rs)
 - [lib.rs](../../src-tauri/src/lib.rs)
-- [loop_windows.rs](../../src-tauri/src/loop_windows.rs)
 - [main.rs](../../src-tauri/src/main.rs)
 - [mission_windows.rs](../../src-tauri/src/mission_windows.rs)
+- [plugin_windows.rs](../../src-tauri/src/plugin_windows.rs)
 - [sidecar_supervisor.rs](../../src-tauri/src/sidecar_supervisor.rs)
 - [surface_windows.rs](../../src-tauri/src/surface_windows.rs)

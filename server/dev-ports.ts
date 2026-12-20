@@ -1,7 +1,7 @@
 export const DEFAULT_DEV_SERVER_PORT = 4200
 export const DEFAULT_DEV_CLIENT_PORT = 4201
 
-export type EnvLike = Record<string, string | undefined>
+type EnvLike = Record<string, string | undefined>
 
 export function parseDevPort(value: string | undefined, fallback: number): number {
   if (value == null || value.trim() === '') return fallback

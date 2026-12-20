@@ -12,10 +12,8 @@ export const REQUIRED_FILES = [
   'server/dist/index.js', 'client/dist/index.html',
   'mcp-bridge/dist/specrails-mcp.js',
   'server/dist/schemas/profile.v1.json', 'server/dist/schemas/file-summary.v1.json',
-  'server/dist/schemas/agent-runtime.schema.json',
-  'server/dist/modules/agent-runtime/runtime/agent-runtime-loader.js', 'server/dist/modules/agent-runtime/runtime/agent-runtime-bridge.js', 'server/dist/modules/agent-runtime/runtime/agent-runtime-controls.js',
+  'server/dist/modules/agent-runtime/runtime/agent-runtime-loader.js',
   'server/dist/core-node-runtime.js',
-  'server/dist/openspec-runtime-plugin-commands.json',
   'server/dist/chromium-archive.cjs',
   'server/dist/plugins/serena/templates/instructions.md',
   ...['bash-shim.bash', 'zsh-shim.zsh', 'fish-shim.fish', 'powershell-shim.ps1'].map(name => `server/dist/shell-integration/${name}`),
@@ -102,22 +100,20 @@ export function checkPackage(root, output) {
     fs.mkdirSync(coreFixture)
     fs.writeFileSync(path.join(coreFixture, 'index.js'), '')
     fs.writeFileSync(path.join(coreFixture, 'cli.js'), `
-      if(process.argv[2] === 'api') console.log(JSON.stringify({type:'runtime-api',apiVersion:1,coreVersion:'fixture'}));
-      else if(process.argv[2] === 'validate' && process.argv.includes('--stdin')) {
-        const value=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
-        if(value.schemaVersion!==1)process.exit(2);
-        console.log(JSON.stringify({type:'runtime-config-valid',schemaVersion:1}));
-      } else process.exit(3);
+      if(process.argv[2] === 'api') console.log(JSON.stringify({type:'runtime-api',apiVersion:1,coreVersion:'fixture',capabilities:{sessions:1}}));
+      else process.exit(3);
     `)
     run(process.execPath, ['-e', `
-      const path=require('node:path');
+      const assert=require('node:assert/strict'); const path=require('node:path');
       process.env.SPECRAILS_CORE_RUNTIME_PATH=process.argv[2];
       const loader=require(path.join(process.argv[1],'server/dist/modules/agent-runtime/runtime/agent-runtime-loader.js'));
-      loader.loadCoreAgentRuntime().then(async api=>{
-        api.validateRuntimeConfig({schemaVersion:1});
+      loader.loadCoreAgentRuntime().then(async ({api})=>{
+        assert.equal(api.coreVersion,'fixture');
+        assert.deepEqual(api.capabilities,{sessions:1});
         process.pkg={entrypoint:'/snapshot/server/index.js'};
+        loader.resetCoreAgentRuntimeApiCache();
         const packaged=await loader.loadCoreAgentRuntime();
-        packaged.validateRuntimeConfig({schemaVersion:1});
+        assert.equal(packaged.api.type,'runtime-api');
       }).catch(error=>{console.error(error);process.exitCode=1});
     `, installed, path.join(coreFixture, 'index.js')], consumer, env)
     const report = { name: info.name, version: info.version, filename: info.filename, integrity: info.integrity, sha256: createHash('sha256').update(bytes).digest('hex') }

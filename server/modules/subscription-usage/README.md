@@ -1,6 +1,6 @@
 # Subscription usage
 
-Machine-scoped, ephemeral read-only observations for the active host Claude/Codex subscription. No project DB, cost accounting or queue policy dependency. `domain.ts` normalizes missing values and provider windows; `application.ts` owns freshness/backoff policy. Fixed architecture rules protect these cores.
+Machine-scoped, ephemeral read-only observations for the active host Claude/Codex subscription. No project DB or cost-accounting dependency. `domain.ts` normalizes missing values and provider windows; `application.ts` owns freshness (`withFreshness`) and backoff (`backoff`). Fixed architecture rules protect these cores.
 
 ## Public subpaths
 
@@ -12,7 +12,7 @@ Machine-scoped, ephemeral read-only observations for the active host Claude/Code
 
 Credentials remain inside bounded adapters. Claude checks the active macOS Keychain scope and same-context credential file; other platforms use file-backed OAuth. Codex starts an owned app-server probe with account/read (refreshToken false) and account/rateLimits/read only, then closes it. No PTY fallback, prompt, login or credentials write. Probe stderr and provider error bodies are never returned or logged. Before/after auth fingerprints and response identity invalidate previous accounts. Tokens/fingerprints/identities are not in HTTP snapshots.
 
-Compatibility evidence: Codex generated protocol from the installed CLI and [official app-server documentation](https://learn.chatgpt.com/docs/app-server); synthetic transport fixtures cover unknown methods and multibucket responses. macOS Keychain/config lookup and Claude OAuth shape match the referenced Orca approach; Windows/Linux credential paths are fixture-covered but still need platform smoke validation. macOS may enforce its own Keychain access policy; denied reads become a descriptive state. No subscription visibility is inferred from detection auth heuristics alone.
+Compatibility evidence: Codex generated protocol from the installed CLI and [official app-server documentation](https://learn.chatgpt.com/docs/app-server); synthetic transport fixtures cover unknown methods and multibucket responses. macOS Keychain/config lookup and the Claude OAuth shape follow what Claude Code itself stores; Windows/Linux credential paths are fixture-covered but still need platform smoke validation. macOS may enforce its own Keychain access policy; denied reads become a descriptive state. No subscription visibility is inferred from detection auth heuristics alone.
 
 Refresh floor is 30s; errors back off up to 5m (429 honors Retry-After); successful figures expire after 5m or a passed known reset. No permanent background server timer or persistence. Service disposal aborts and awaits owned probes. UI visibility drives collection.
 
@@ -20,6 +20,6 @@ Claude snapshots expose the detected OAuth subscription `plan` and a nullable `s
 
 Spend amounts are normalized from currency minor units to display amounts, retaining fractional values, measured zero and missing spend. A numeric `monthly_limit` (including zero) is limited; an explicit null with enabled extra usage is unlimited; an absent or unavailable limit remains unknown. Percentages above 100 are retained; only UI bars are clamped. Provider reset timestamps take precedence; otherwise Enterprise monthly limits reset at the first calendar day at 00:00 UTC, as documented in the [Enterprise consumption guide](https://support.claude.com/en/articles/14782391-claude-enterprise-consumption-guide). A passed reset expires the observation without zeroing money. Account changes and sign-out clear financial data under the same lifecycle rules as windows.
 
-Compatibility evidence: the installed Claude Code 2.1.285 schema identifies `extra_usage` amounts as minor currency units and resolves the plan from `organization.organization_type` in OAuth profiles. [CodexBar's OAuth mapping](https://github.com/steipete/CodexBar/blob/main/Sources/CodexBarCore/Providers/Claude/ClaudeUsageFetcher.swift) also supports monetary-only Enterprise. The endpoint remains internal; tests use synthetic fixtures, including the supplied US$20.78 / US$1,000 example. A live Enterprise response still requires a smoke check on that account.
+Compatibility evidence: the installed Claude Code 2.1.285 schema identifies `extra_usage` amounts as minor currency units and resolves the plan from `organization.organization_type` in OAuth profiles. Independent open-source usage readers that map the same OAuth endpoint handle monetary-only Enterprise the same way. The endpoint remains internal; tests use synthetic fixtures, including the supplied US$20.78 / US$1,000 example. A live Enterprise response still requires a smoke check on that account.
 
 Validate with `npx vitest run server/modules/subscription-usage`, affected desktop route tests, typecheck and architecture audit. Never use live credentials in fixtures or print raw responses during a smoke check.

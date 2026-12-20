@@ -26,7 +26,7 @@ export function useTitleBarToolsInset(): number | null {
 }
 
 /** Where a right sidebar's row icons sit from its left edge (row inset + icon padding). */
-export const RIGHT_SIDEBAR_ICON_INSET = 15
+const RIGHT_SIDEBAR_ICON_INSET = 15
 
 /** The narrowest a right sidebar may be so its row icons line up under the title bar's first tool. */
 export function rightSidebarMinWidth(base: number, toolsInset: number | null): number {

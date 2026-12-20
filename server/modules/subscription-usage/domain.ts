@@ -37,8 +37,8 @@ export interface ProviderUsage {
 }
 export interface UsageSnapshot { scope: 'machine'; instanceId: string; revision: number; providers: ProviderUsage[] }
 export const record = (value: unknown): Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
-export const percentage = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100 ? value : null
-export const duration = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null
+const percentage = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100 ? value : null
+const duration = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null
 export function timestamp(value: unknown, seconds = false): string | null {
   const time = typeof value === 'number' && Number.isFinite(value) ? value * (seconds ? 1000 : 1) : typeof value === 'string' ? Date.parse(value) : NaN
   return Number.isFinite(time) && time > 0 && time <= 8.64e15 ? new Date(time).toISOString() : null
@@ -77,7 +77,7 @@ export function claudePlan(value: unknown): string | null {
   const words = value.trim().toLowerCase().split(/[^a-z0-9]+/)
   return ['enterprise', 'team', 'ultra', 'max', 'pro', 'free'].find(plan => words.includes(plan)) ?? null
 }
-export function hasClaudeWindows(windows: UsageWindow[]): boolean {
+function hasClaudeWindows(windows: UsageWindow[]): boolean {
   return windows.some(window => window.usedPercent !== null || window.resetsAt !== null)
 }
 export function normalizeClaudeSpend(payload: unknown, plan: string | null, now: number): EnterpriseSpend | null {

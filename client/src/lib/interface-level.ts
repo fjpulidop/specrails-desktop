@@ -12,11 +12,11 @@ import { API_ORIGIN } from './origin'
  * failed.
  */
 
-export const DISCLOSURE_CONCEPTS = ['board', 'specs', 'rails', 'intent', 'loops'] as const
+const DISCLOSURE_CONCEPTS = ['board', 'specs', 'rails'] as const
 export type DisclosureConcept = (typeof DISCLOSURE_CONCEPTS)[number]
 
 /** The "coming from Claude Code / Codex" hints, each shown once. */
-export const CONCEPT_HINT_IDS = ['mission', 'intent', 'spec', 'rail', 'loop'] as const
+const CONCEPT_HINT_IDS = ['mission', 'spec', 'rail'] as const
 export type ConceptHintId = (typeof CONCEPT_HINT_IDS)[number]
 
 export type InterfaceLevel = 'auto' | 'full'
@@ -60,12 +60,9 @@ export function readInterfaceState(raw: unknown): InterfaceState | null {
   }
 }
 
-/** Concepts the sidebars hide while guided (Intent has no chrome of its own: the agent offers it in the chat). */
-export const GATED_CONCEPTS: readonly DisclosureConcept[] = ['board', 'specs', 'rails', 'loops']
-
 /** Something is still hidden: the quiet "Show everything" link has a reason to be there. */
 export function hasHiddenConcepts(state: InterfaceState | null): boolean {
-  return !!state && state.effective === 'guided' && GATED_CONCEPTS.some((concept) => !state.concepts[concept])
+  return !!state && state.effective === 'guided' && DISCLOSURE_CONCEPTS.some((concept) => !state.concepts[concept])
 }
 
 export function isConceptVisible(state: InterfaceState | null, concept: DisclosureConcept): boolean {

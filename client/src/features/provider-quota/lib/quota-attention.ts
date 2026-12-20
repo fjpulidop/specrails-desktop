@@ -15,10 +15,10 @@ import type { ProviderQuota, QuotaLevel } from './types'
 const RANK: Record<QuotaLevel, number> = { unknown: 0, ok: 0, warning: 1, critical: 2, rejected: 3 }
 const HOUR_MS = 3_600_000
 
-export interface QuotaEscalation { providerId: string; level: Exclude<QuotaLevel, 'unknown' | 'ok'>; key: string; episode: string; until: number | null; quota: ProviderQuota }
+interface QuotaEscalation { providerId: string; level: Exclude<QuotaLevel, 'unknown' | 'ok'>; key: string; episode: string; until: number | null; quota: ProviderQuota }
 
 /** The highest level already announced per `<provider>|<episode>`. */
-export type AnnouncedQuotaLevels = ReadonlyMap<string, number>
+type AnnouncedQuotaLevels = ReadonlyMap<string, number>
 
 /** A reset timestamp to the start of its hour (UTC), or `open` when unknown. */
 function resetHour(iso: string | null | undefined): { label: string; until: number | null } {
@@ -29,7 +29,7 @@ function resetHour(iso: string | null | undefined): { label: string; until: numb
 }
 
 /** The usage period a level belongs to (refusals: until the refusal lifts). */
-export function quotaEpisode(quota: ProviderQuota): { episode: string; until: number | null } {
+function quotaEpisode(quota: ProviderQuota): { episode: string; until: number | null } {
   if (quota.level === 'rejected') {
     const reset = resetHour(quota.rejectedUntil)
     return { episode: `rejected:${reset.label}`, until: reset.until }
@@ -39,7 +39,7 @@ export function quotaEpisode(quota: ProviderQuota): { episode: string; until: nu
   return { episode: `${quota.windowId ?? 'window'}:${reset.label}`, until: reset.until }
 }
 
-export const announcementKey = (providerId: string, episode: string): string => `${providerId}|${episode}`
+const announcementKey = (providerId: string, episode: string): string => `${providerId}|${episode}`
 
 export function quotaEscalations(previous: readonly ProviderQuota[], current: readonly ProviderQuota[], announced: AnnouncedQuotaLevels = new Map()): QuotaEscalation[] {
   return current.flatMap((quota) => {

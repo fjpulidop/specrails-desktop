@@ -20,7 +20,7 @@ import { distributeIntByWeight } from '../../../util/distribute-int'
  * the provider (COST-ACCOUNTING-AUDIT ground truth: sub-agent usage gaps).
  */
 
-export const MICROS_PER_USD = 1_000_000
+const MICROS_PER_USD = 1_000_000
 
 export function toMicros(usd: number): number {
   return Math.round(usd * MICROS_PER_USD)
@@ -39,7 +39,7 @@ export interface MeteredWindow {
   calls: number
 }
 
-export interface TurnCostInput {
+interface TurnCostInput {
   /** Turn cost as Core reported it (USD); null when the provider reported none. */
   reportedCostUsd: number | null
   /** Core estimated that figure itself (no billed cost to carve from). */
@@ -52,7 +52,7 @@ export interface TurnCostInput {
   windows: readonly MeteredWindow[]
 }
 
-export type AttributionOutcome =
+type AttributionOutcome =
   /** Residual carved out to the sub-agents of the window. */
   | 'carved'
   /** No cost reported: the window stays open for the next priced turn. */
@@ -66,11 +66,11 @@ export type AttributionOutcome =
   /** The main thread alone can explain the reported cost. */
   | 'no-residual'
 
-export interface SubagentShare extends MeteredWindow {
+interface SubagentShare extends MeteredWindow {
   micros: number
 }
 
-export interface TurnCostAttribution {
+interface TurnCostAttribution {
   outcome: AttributionOutcome
   reportedMicros: number | null
   /** The turn's own share (reported − Σ shares); null when unreported. */
@@ -102,7 +102,7 @@ export function attributeTurnCost(input: TurnCostInput): TurnCostAttribution {
 
 // ─── Efficiency metrics (pure) ────────────────────────────────────────────────
 
-export interface ConversationMessage {
+interface ConversationMessage {
   role: string
   /** Who started the turn that wrote an assistant message (null: a user turn of an older row). */
   origin: string | null
@@ -129,7 +129,7 @@ export function replyLatencies(messages: readonly ConversationMessage[]): number
   return out
 }
 
-export interface TurnContextSample {
+interface TurnContextSample {
   coreSessionId: string
   /** Prompt size of the turn's newest main-agent request; null when not measured. */
   contextTokens: number | null
@@ -138,7 +138,7 @@ export interface TurnContextSample {
 }
 
 /** A context this much smaller than the previous turn's, with no flag, was compacted. */
-export const COMPACTION_DROP_RATIO = 0.6
+const COMPACTION_DROP_RATIO = 0.6
 
 /**
  * Compactions over a session's turns, in order. Core's flag is authoritative;

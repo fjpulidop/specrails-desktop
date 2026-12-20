@@ -2,13 +2,13 @@ import type { ProjectRoutesDeps } from './project-router-helpers'
 import type { ProjectContext } from './project-registry'
 import { listBackgroundProcesses } from './transient-children'
 import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
-import { missionTapflowRoots, missionsWithRunningMobileTests, withDeviceFootprints } from './modules/tapflow'
 import {
   findWorktreeRoots, measureRoots, totalEntries, withMachineCpu,
   type MissionResourceEntry, type MissionResourceRoot, type MissionResourceTotals, type ProcessSample,
 } from './modules/terminals/domain/mission-resources'
 import { createDiskScanner, createProcessTableReader, readDiskUsage } from './modules/terminals/runtime/resource-sampler'
 import { logicalCores } from './modules/terminals/runtime/app-resources'
+import { missionCheckout } from './modules/terminals/runtime/mission-checkout'
 import {
   createMissionResourceHistoryStore, createMissionResourceRecorder,
   type MissionResourceHistoryStore,
@@ -37,25 +37,26 @@ function ownsMission(c: ProjectContext, chatId: string): boolean {
   return !mission || mission.pinned_project_id === c.project.id
 }
 
+/** The checkout of the Spec the mission is building, where its sub-agents and tools run; null when it builds none. */
 function worktreeOf(c: ProjectContext, chatId: string): string | null {
-  if (!ownsMission(c, chatId)) return null
-  try { return c.flow?.getByConversation(chatId)?.worktreePath ?? null } catch { return null }
+  return ownsMission(c, chatId) ? missionCheckout(c.project, chatId)?.path ?? null : null
 }
 
+/** How long the recorder remembers a mission's checkout: it samples every few seconds, and finding it reads the project's Specs. */
+const CHECKOUT_TTL_MS = 10_000
+
 /** Everything the mission owns in `table`: its agent session, registered background processes and anything
- * launched in its worktree (sub-agents, jobs, tools). */
-function measureMission(c: ProjectContext, chatId: string, table: ProcessSample[]): { entries: MissionResourceEntry[]; totals: MissionResourceTotals; worktreePath: string | null } {
+ * launched in its checkout (sub-agents, tools). */
+function measureMission(c: ProjectContext, chatId: string, table: ProcessSample[], checkoutOf: (chatId: string) => string | null = (id) => worktreeOf(c, id)): { entries: MissionResourceEntry[]; totals: MissionResourceTotals; worktreePath: string | null } {
   if (!ownsMission(c, chatId)) return { entries: [], totals: totalEntries([]), worktreePath: null }
-  // Its mobile tests first (the device it launched, the build in progress, the Tapflow service): the first
-  // root that reaches a process claims it, and a build in an Intent worktree would read as mission activity.
-  const roots: MissionResourceRoot[] = [...missionTapflowRoots(c.db, chatId, table)]
-  const agentPids = new Set([...c.chatManager.getProcessPids(chatId), ...(getAgentChatManager()?.getProcessPids(chatId, table) ?? [])])
-  for (const pid of agentPids) roots.push({ id: `agent-session:${pid}`, kind: 'agent-session', label: 'Agent session', pid })
+  const roots: MissionResourceRoot[] = []
+  for (const pid of new Set(getAgentChatManager()?.getProcessPids(chatId, table) ?? [])) roots.push({ id: `agent-session:${pid}`, kind: 'agent-session', label: 'Agent session', pid })
   for (const p of listBackgroundProcesses({ projectId: c.project.id, chatId })) {
-    if (p.observed) continue // a mobile test: measured above as such
+    // Work Specrails runs and reports itself (the app's own tests) has a process only while a step of it runs.
+    if (p.observed && !p.pid) continue
     roots.push({ id: `background-process:${p.processId}`, kind: 'background-process', label: p.command, pid: p.pid })
   }
-  const worktreePath = worktreeOf(c, chatId)
+  const worktreePath = checkoutOf(chatId)
   if (worktreePath) roots.push(...findWorktreeRoots(table, worktreePath, { windows: process.platform === 'win32' }))
   const entries = measureRoots(table, roots)
   return { entries, totals: totalEntries(entries), worktreePath }
@@ -69,20 +70,28 @@ function measureMission(c: ProjectContext, chatId: string, table: ProcessSample[
 export function startMissionResourceRecording(c: ProjectContext): { stop(): void } {
   const readProcessTable = createProcessTableReader()
   const store = historyStore(c.db)
+  // The project's own conversations of earlier versions keep the history they recorded.
   const localConversation = c.db.prepare('SELECT 1 FROM chat_conversations WHERE id = ?')
   const desktopConversation = c.desktopDb.prepare('SELECT 1 FROM agent_conversations WHERE id = ?')
   // Do not filter by pin or deleted_at: moved missions and restorable trash keep history.
   const conversationExists = (id: string) => !!localConversation.get(id) || !!desktopConversation.get(id)
   store.prune(conversationExists)
+  const checkouts = new Map<string, { at: number; path: string | null }>()
+  const checkoutOf = (chatId: string): string | null => {
+    const known = checkouts.get(chatId)
+    if (known && Date.now() - known.at < CHECKOUT_TTL_MS) return known.path
+    const path = worktreeOf(c, chatId)
+    checkouts.set(chatId, { at: Date.now(), path })
+    return path
+  }
   const recorder = createMissionResourceRecorder({
     store,
     conversationExists,
     // The agent chat manager is shared by every project: keep only this project's conversations.
-    listActiveConversations: () => [...new Set([...c.chatManager.activeConversationIds(), ...(getAgentChatManager()?.activeConversationIds(c.project.id) ?? []), ...missionsWithRunningMobileTests(c.db)])],
+    listActiveConversations: () => [...new Set(getAgentChatManager()?.activeConversationIds(c.project.id) ?? [])],
     measure: async (conversationId) => {
-      const raw = await readProcessTable()
-      const table = raw ? withDeviceFootprints(raw) : null
-      return table && ownsMission(c, conversationId) ? measureMission(c, conversationId, table).totals : null
+      const table = await readProcessTable()
+      return table && ownsMission(c, conversationId) ? measureMission(c, conversationId, table, checkoutOf).totals : null
     },
   })
   recorder.start()
@@ -90,7 +99,7 @@ export function startMissionResourceRecording(c: ProjectContext): { stop(): void
 }
 
 /** Read-only per-mission resource view: live CPU/memory by owned process tree, its recorded history,
- * worktree disk on demand. */
+ * the disk its checkout takes on demand. */
 export function registerMissionResourceRoutes({ router, ctx }: ProjectRoutesDeps): void {
   const disk = createDiskScanner((dir) => readDiskUsage(dir))
   const readProcessTable = createProcessTableReader()
@@ -101,9 +110,7 @@ export function registerMissionResourceRoutes({ router, ctx }: ProjectRoutesDeps
     const c = ctx(req)
     const chatId = chatIdOf(req.params.chatId)
     if (!chatId) { res.status(400).json({ error: 'chatId is required' }); return }
-    // Simulators by physical footprint, as the app-wide view (RSS counts their shared memory per process).
-    const raw = await readProcessTable()
-    const table = raw ? withDeviceFootprints(raw) : null
+    const table = await readProcessTable()
     const measured = table ? measureMission(c, chatId, table) : null
     const worktreePath = measured?.worktreePath ?? worktreeOf(c, chatId)
     const entries = measured?.entries ?? []

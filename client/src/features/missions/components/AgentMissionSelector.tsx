@@ -211,7 +211,7 @@ export function AgentMissionSelector() {
         aria-expanded={open}
         aria-controls="agent-mission-listbox"
         title={t('mission.label')}
-        className="flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-sm font-medium text-foreground hover:bg-surface/70"
+        className="flex min-w-0 max-w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-sm font-medium text-foreground hover:bg-surface/70"
       >
         <MessagesSquare className="h-3.5 w-3.5 shrink-0 text-accent-primary" />
         <span className="min-w-0 max-w-[150px] truncate">{triggerLabel}</span>

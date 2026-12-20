@@ -4,7 +4,7 @@ import os from 'os'
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js'
 import type { JSONRPCMessage } from '@modelcontextprotocol/sdk/types.js'
 
-export const DEFAULT_PORT = 4200
+const DEFAULT_PORT = 4200
 
 /** Reads the MCP-scoped token written by the app (~/.specrails/mcp.token). */
 export function readMcpToken(): string | null {

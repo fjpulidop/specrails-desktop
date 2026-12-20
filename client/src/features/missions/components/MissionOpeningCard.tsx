@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { ArrowDown, FolderGit2, Rocket, Search, Sparkles } from 'lucide-react'
 import { useReducedMotion } from '../../../hooks/useReducedMotion'
 import { cn } from '../../../lib/utils'
-import { BuilderHalo } from '../../builder/components/project-builder/BuilderHalo'
+import { Halo } from '../../../components/Halo'
 import { useEffectsPrefs } from '../../settings/lib/effects-prefs'
 
 interface MissionOpeningCardProps {
@@ -39,7 +39,7 @@ export function MissionOpeningCard({ waiting }: MissionOpeningCardProps) {
       {...(reduced ? {} : { initial: { opacity: 0, scale: 0.985 }, animate: { opacity: 1, scale: 1 }, transition: { duration: 0.4, ease: 'easeOut' as const } })}
       className="relative my-2 rounded-panel"
     >
-      {agentThinkingHalo && <BuilderHalo active={waiting} radius="var(--radius-panel)" inset={-1} fadeInMs={600} fadeOutMs={900} />}
+      {agentThinkingHalo && <Halo active={waiting} radius="var(--radius-panel)" inset={-1} fadeInMs={600} fadeOutMs={900} />}
       <div
         className={cn(
           'relative overflow-hidden rounded-panel border bg-card/85 px-5 py-5 shadow-2 transition-colors duration-700',

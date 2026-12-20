@@ -7,9 +7,9 @@
 
 import { loadOrGenerateToken } from './auth'
 
-export type InternalApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+type InternalApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
-export interface InternalApiResponse {
+interface InternalApiResponse {
   ok: boolean
   status: number
   /** Parsed JSON body (or the raw text when not JSON; null when empty). */
@@ -21,7 +21,7 @@ export interface InternalApi {
   call(method: InternalApiMethod, path: string, body?: unknown): Promise<InternalApiResponse>
 }
 
-export interface InternalApiDeps {
+interface InternalApiDeps {
   port: number
   fetchImpl?: typeof fetch
   token?: () => string
@@ -50,18 +50,4 @@ export function createInternalApi(deps: InternalApiDeps): InternalApi {
       return { ok: res.ok, status: res.status, body: data }
     },
   }
-}
-
-/** Extract the router's `{ error, detail }` from a failed response body. */
-export function internalApiError(res: InternalApiResponse): { error: string; detail?: string; reason?: string } {
-  const body = res.body
-  if (body && typeof body === 'object') {
-    const obj = body as { error?: unknown; detail?: unknown; reason?: unknown }
-    return {
-      error: typeof obj.error === 'string' ? obj.error : `http_${res.status}`,
-      ...(typeof obj.detail === 'string' ? { detail: obj.detail } : {}),
-      ...(typeof obj.reason === 'string' ? { reason: obj.reason } : {}),
-    }
-  }
-  return { error: `http_${res.status}`, ...(typeof body === 'string' && body ? { detail: body.slice(0, 200) } : {}) }
 }

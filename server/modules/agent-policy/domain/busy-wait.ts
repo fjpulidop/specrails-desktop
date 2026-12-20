@@ -21,16 +21,16 @@ import { readCommandWords, type CommandWords, type ShellWord } from './shell'
 
 export type BusyWaitKind = 'loop' | 'process-poll' | 'long-sleep'
 
-export interface BusyWait {
+interface BusyWait {
   kind: BusyWaitKind
 }
 
 /** A loop bounded by `timeout` at or under this many seconds is a bounded wait. */
-export const BOUNDED_WAIT_SECONDS = 60
+const BOUNDED_WAIT_SECONDS = 60
 /** A `for` loop sleeping this long per pass is a poll, not a retry. */
-export const FOR_LOOP_SLEEP_SECONDS = 5
+const FOR_LOOP_SLEEP_SECONDS = 5
 /** A single foreground sleep this long is a wait, not a pause. */
-export const LONG_SLEEP_SECONDS = 60
+const LONG_SLEEP_SECONDS = 60
 
 const PROCESS_PROBES = new Set(['ps', 'pgrep', 'pidof', 'jobs', 'lsof', 'pstree', 'tasklist', 'fuser'])
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish'])

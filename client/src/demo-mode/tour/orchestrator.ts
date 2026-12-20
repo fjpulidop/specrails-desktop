@@ -1,8 +1,6 @@
 /**
- * Async beat runner. Iterates the canonical timeline, mutates tourStore, and
- * loops forever unless prefers-reduced-motion is set.
- *
- * openspec: desktop-demo-scripted-tour (design.md §Decision 8)
+ * Async beat runner. Iterates the timeline, mutates tourStore, and loops
+ * forever unless prefers-reduced-motion is set.
  */
 
 import { tourStore } from './tour-store'
@@ -10,9 +8,10 @@ import { findTourElement, type TourSelectorKey } from './selectors'
 import { TOUR_TIMELINE, type Beat } from './timeline'
 import { TOUR_LOG_LINES, TOUR_LOG_LINE_INTERVAL_MS } from '../fixtures/tour-log'
 import { prefersReducedMotion } from '../../lib/a11y-prefs'
+import { RAIL_ROW_OFFSET } from './selectors'
 
 /** Stable sonner toast id — one per page, so loops replace instead of stack. */
-const TOUR_TOAST_ID = 'tour-spec-generation'
+const TOUR_TOAST_ID = 'tour-spec-saved'
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
@@ -103,100 +102,71 @@ async function runBeat(beat: Beat) {
   }
 }
 
+/** The Board's route and Analytics: the tour moves the real router through the hash. */
+function goTo(route: string): void {
+  if (typeof window !== 'undefined') window.location.hash = route
+}
+
 async function runAction(name: string, durationMs: number) {
   switch (name) {
-    case 'openProposeSpecModal':
-      tourStore.update({ modalOpen: true, typedText: '' })
+    case 'openMission':
+      tourStore.update({ missionOpen: true, typedText: '', messageSent: false, specProposed: false, specSaved: false })
       await wait(durationMs)
       return
 
-    case 'closeProposeSpecModal':
-      tourStore.update({ modalOpen: false })
+    case 'sendMessage':
+      tourStore.update({ messageSent: true })
       await wait(durationMs)
       return
 
-    case 'showToast':
-      // Use the real sonner toast system so it looks identical to a real user
-      // action. Stable id so each loop iteration REPLACES the previous toast
-      // instead of stacking.
+    case 'agentProposesSpec':
+      tourStore.update({ specProposed: true })
+      await wait(durationMs)
+      return
+
+    case 'saveSpec':
+      tourStore.update({ specSaved: true })
+      // The real toast system, so it looks like a real save. Stable id: each loop replaces it.
       try {
         const sonner = await import('sonner')
-        sonner.toast.loading('specrails-desktop · Add JWT auth with refresh…', {
-          id: TOUR_TOAST_ID,
-          description: 'Generating spec...',
-          duration: 2800,
-        })
+        sonner.toast.success('Saved as a Spec', { id: TOUR_TOAST_ID, description: 'Add JWT auth with refresh tokens', duration: 2200 })
       } catch {
-        // no-op — toast is decorative
+        // no-op — the toast is decorative
       }
+      await wait(durationMs)
+      return
+
+    case 'closeMission':
+      tourStore.update({ missionOpen: false })
       await wait(durationMs)
       return
 
     case 'spawnNewSpecCard':
-      // Reveal the real "new spec" card (id 9999) inside the Specs column
-      // so existing tickets shift DOWN to make room. NO overlay yet — the
-      // viewer sees the real card slot open and the card appear there.
+      // Reveal the real "new spec" card (id 9999) inside the Specs column so
+      // existing cards shift down to make room.
       document.body.classList.add('tour-new-spec-visible')
-      // Transition toast from "loading" to "success" with the same stable
-      // id so it doesn't pile up across loops. Auto-dismisses shortly after.
-      try {
-        const sonner = await import('sonner')
-        sonner.toast.success('specrails-desktop · Spec created', {
-          id: TOUR_TOAST_ID,
-          description: 'Add JWT auth with refresh tokens',
-          duration: 2200,
-        })
-      } catch {
-        // no-op
-      }
       await wait(durationMs)
       return
 
-    case 'moveSpecToRail1': {
-      // Step 1: pop the drag overlay in AT the real 9999 card position,
-      // while the real card is still visible. Two paints later we flip to
-      // the rail-bound stage — CSS transitions the top/left/width smoothly
-      // to Rail 1. Using requestAnimationFrame ensures the first render
-      // has the overlay at the Specs position before the transition starts.
+    case 'moveSpecToRails': {
+      // Pop the overlay in AT the real 9999 card, then (two paints later) let
+      // CSS carry it to the rails while the cursor travels with it.
       tourStore.update({ dragOverlayStage: 'at-specs' })
       await new Promise<void>((resolve) => {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
       })
-
-      // Cursor should drag the card — compute rail 1 body center and move
-      // cursor there in the same update, so the cursor transition (800 ms)
-      // and the card transition (900 ms) play in parallel rather than the
-      // cursor standing still while the card magically teleports.
-      const railEl = document.querySelector('[data-tour="rail-1"]') as HTMLElement | null
-      if (railEl) {
-        const rect = railEl.getBoundingClientRect()
-        tourStore.update({
-          dragOverlayStage: 'at-rail',
-          cursorX: rect.left + rect.width * 0.25,
-          cursorY: rect.top + 54,
-        })
+      const rails = document.querySelector('[data-tour="spec-rails"]') as HTMLElement | null
+      if (rails) {
+        const rect = rails.getBoundingClientRect()
+        tourStore.update({ dragOverlayStage: 'at-rails', cursorX: rect.left + rect.width * 0.3, cursorY: rect.top + RAIL_ROW_OFFSET + 20 })
       } else {
-        tourStore.update({ dragOverlayStage: 'at-rail' })
+        tourStore.update({ dragOverlayStage: 'at-rails' })
       }
-      // The real 9999 ticket disappears from Specs at the same moment (same
-      // as a real drag-drop would). The CSS has `transition: max-height`
-      // applied from the `.tour-new-spec-visible` class, which APPLIES to
-      // the collapse too → the card smoothly shrinks and the existing
-      // tickets glide up naturally into the freed space.
+      // The card leaves Specs as a real move would; tour.css animates the collapse.
       document.body.classList.remove('tour-new-spec-visible')
       await wait(durationMs)
       return
     }
-
-    case 'markRail1Running':
-      tourStore.update({ rail1Running: true })
-      await wait(durationMs)
-      return
-
-    case 'openRail1Log':
-      tourStore.update({ logDrawerOpen: true, logLines: [] })
-      await wait(durationMs)
-      return
 
     case 'appendLogLine': {
       // Tail every TOUR_LOG_LINE_INTERVAL_MS until the canonical set is exhausted.
@@ -213,14 +183,21 @@ async function runAction(name: string, durationMs: number) {
       return
     }
 
+    case 'openAnalytics':
+      tourStore.update({ dragOverlayStage: 'hidden' })
+      goTo('/analytics')
+      await wait(durationMs)
+      return
+
+    case 'closeAnalytics':
+      goTo('/')
+      await wait(durationMs)
+      return
+
     case 'resetAll':
       tourStore.softReset()
-      // Ensure the body class is cleared in case a loop aborted mid-beat
-      // and left it on.
+      // Clear the body class in case a loop aborted mid-beat and left it on.
       document.body.classList.remove('tour-new-spec-visible')
-      // Dismiss the previous loop's toast so it doesn't bleed into the next
-      // loop's toast (which uses the same stable id, but dismiss is cheap
-      // insurance against any lingering state).
       try {
         const sonner = await import('sonner')
         sonner.toast.dismiss(TOUR_TOAST_ID)
@@ -242,14 +219,13 @@ function fallbackCoord(key: TourSelectorKey): { x: number; y: number } {
   switch (key) {
     case 'addSpecButton':
       return { x: w * 0.14, y: h * 0.18 }
-    case 'proposeSpecTextarea':
-      return { x: w * 0.5, y: h * 0.4 }
-    case 'generateSpecButton':
-      return { x: w * 0.6, y: h * 0.55 }
-    case 'rail1PlayButton':
-      return { x: w * 0.52, y: h * 0.55 }
-    case 'rail1LogButton':
-      return { x: w * 0.48, y: h * 0.55 }
+    case 'missionComposer':
+      return { x: w * 0.35, y: h * 0.75 }
+    case 'missionSend':
+      return { x: w * 0.55, y: h * 0.75 }
+    case 'saveSpecButton':
+    case 'buildAloneButton':
+      return { x: w * 0.78, y: h * 0.7 }
     default:
       return { x: w / 2, y: h / 2 }
   }

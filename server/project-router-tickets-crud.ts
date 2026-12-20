@@ -3,6 +3,7 @@
 // persistence stay in the ticket store; these handlers map them onto HTTP and
 // the ticket_created / ticket_updated / ticket_deleted WebSocket contract.
 
+import { specStateEffects } from './spec-state-effects'
 import { PageCursorError, pageOf, parsePageQuery } from './util/page-cursor'
 import type { Request, Response } from 'express'
 import { validateNonGoals } from './modules/specs/domain/non-goals'
@@ -10,7 +11,10 @@ import { validateSpecIntent } from './modules/specs/domain/intent'
 import { softDeleteTicket } from './modules/specs/runtime/ticket-trash'
 import { normalizeSpecTitle, specDescriptionError } from './modules/specs/runtime/spec-title'
 import { readStore, mutateStore, filterTickets, isValidStatus, isValidPriority, validatePriorityForStatus, clampShortSummary, normalizeRegressionOfMetadata, type Ticket } from './modules/specs/runtime/ticket-store'
-import type { TicketCreatedMessage, TicketUpdatedMessage, TicketDeletedMessage, LocalTicket } from './types'
+import type { TicketCreatedMessage, TicketUpdatedMessage, TicketDeletedMessage, LocalTicket, SpecRecordUpdatedMessage } from './types'
+import { SpecRecordError } from './modules/specs/domain/spec-record'
+import { cardMoveFollows, followCard, summarizeSpec, type SpecRecordsEnv } from './modules/specs/runtime/spec-records'
+import { projectHomeDir } from './install-config-path'
 import { formatDescriptionWithCriteria } from './project-router-helpers'
 import { createRepositoryScope, requireTicketIdParam } from './project-router-tickets-shared'
 import type { ProjectRoutesDeps } from './project-router-helpers'
@@ -219,9 +223,19 @@ export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
     }
     try {
       const filePath = ticketPath(req)
+      // A card whose Spec has a record follows that Spec. A move by hand either means something for
+      // the Spec (discard, close, restore), and then the Spec moves the card, or it is refused.
+      const specEnv: SpecRecordsEnv = { projectHome: projectHomeDir(ctx(req).project.slug), ticketStorePath: filePath, onStateMoved: specStateEffects(ctx(req)) }
+      let specFollows = false
+      if (status !== undefined) {
+        try { specFollows = cardMoveFollows(specEnv, Number(ticketId), status) } catch (error) {
+          if (error instanceof SpecRecordError) { res.status(409).json({ error: error.code, detail: error.message }); return }
+          throw error
+        }
+      }
       let updated: Ticket | undefined
       let validationError: string | null = null
-      const store = mutateStore(filePath, (s) => {
+      let store = mutateStore(filePath, (s) => {
         const ticket = s.tickets[ticketId]
         if (!ticket) return
         const nextStatus = (status ?? ticket.status) as import('./modules/specs/runtime/ticket-store').TicketStatus
@@ -237,7 +251,7 @@ export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
           // present, otherwise the ticket's current description.
           ticket.description = formatDescriptionWithCriteria(ticket.description ?? '', acceptanceCriteria as string[])
         }
-        if (status !== undefined) ticket.status = status
+        if (status !== undefined && !specFollows) ticket.status = status
         // Non-goals (3.2): local-only (never a Jira write-back); [] / null clear.
         if (patchNonGoals?.ok) {
           if (patchNonGoals.nonGoals.length) ticket.nonGoals = patchNonGoals.nonGoals
@@ -274,6 +288,13 @@ export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
         res.status(404).json({ error: 'Ticket not found' }); return
       }
       const { broadcast, ticketWatcher, jiraSyncManager } = ctx(req)
+      if (specFollows) {
+        const followed = followCard(specEnv, Number(ticketId), status)
+        updated = followed.ticket
+        store = { ...store, revision: followed.revision }
+        const record: SpecRecordUpdatedMessage = { type: 'spec_record_updated', projectId: ctx(req).project.id, ticketId: followed.record.id, summary: summarizeSpec(followed.record), timestamp: new Date().toISOString() }
+        broadcast(record)
+      }
       ticketWatcher.notifyDesktopWrite(store.revision)
       const msg: TicketUpdatedMessage = { type: 'ticket_updated', ticket: updated as unknown as LocalTicket, projectId: ctx(req).project.id, timestamp: new Date().toISOString() }
       broadcast(msg)

@@ -82,7 +82,7 @@ describe('GuidedTour', () => {
     expect(step()).toBe('beyond')
     expect(screen.getByRole('heading', { name: 'What Specrails adds to your CLI' })).toBeInTheDocument()
     const items = screen.getByTestId('tour-differentiators')
-    for (const name of ['Isolated, parallel work', 'Overnight autonomy', 'On your phone', 'Delivered as a PR']) expect(items).toHaveTextContent(name)
+    for (const name of ['Isolated, parallel work', 'Builds alone overnight', 'On your phone', 'Delivered as a PR']) expect(items).toHaveTextContent(name)
     // Nothing to do here: Next moves on, Back returns, and Skip ends the tour.
     expect(screen.getByTestId('tour-back')).toBeInTheDocument()
     await user.click(screen.getByTestId('tour-skip'))
@@ -101,7 +101,7 @@ describe('GuidedTour', () => {
     await user.click(screen.getByTestId('tour-next'))
     expect(step()).toBe('panel')
     // Guided: the panel's jobs and specs come later, and the copy says so.
-    expect(screen.getByTestId('guided-tour')).toHaveTextContent('Specs and jobs join it once you have them.')
+    expect(screen.getByTestId('guided-tour')).toHaveTextContent('Specs and rails join it once you have them.')
     expect(screen.queryByTestId('tour-open-board')).not.toBeInTheDocument()
     await user.click(screen.getByTestId('tour-done'))
     expect(props.onOpenBoard).not.toHaveBeenCalled()

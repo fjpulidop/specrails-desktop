@@ -1,8 +1,12 @@
 /**
  * App-level project catalog routes: list/register/unregister projects, clone a
- * GitHub repository, edit a project's repository membership, retry the silent
- * workspace assembly, resolve a project from a path, and the bundled sample
- * project (modules/onboarding), which shares the registration side effects.
+ * GitHub repository, edit a project's repository membership, resolve a project
+ * from a path, and the bundled sample project (modules/onboarding), which
+ * shares the registration side effects.
+ *
+ * Registering a project validates it, records it and refreshes provider
+ * detection. Nothing is installed: neither in the repository nor in the
+ * project's workspace.
  *
  * Owns registration-time path safety (system-directory deny-lists, canonical
  * paths) and deterministic slug allocation.
@@ -22,12 +26,10 @@ import type { WsMessage } from './types'
 import type { ProjectRegistry } from './project-registry'
 import { RepositoryValidationError, inspectRepositoryPath, assertDistinctRepositories, getProjectRepositories, resolveRepositoryProject, type ProjectRepositoryInput } from './project-repositories'
 import { getDesktopSetting, setDesktopSetting, listProjects, setProjectOrder } from './desktop-db'
-import { checkCoreCompat, coreCompatSupportsProvider } from './core-compat'
 import { getAdapter, hasAdapter, listAdapters } from './providers'
-import { getDetectionSnapshot, getDetectedIdsSync, refreshDetection, isCodexBetaDisabled, isGeminiBetaDisabled } from './provider-detection'
-import { workspacePathFor } from './workspace-manager'
-import { isWorkspacePopulated } from './workspace-resolution'
+import { getDetectedIdsSync, refreshDetection, isCodexBetaDisabled, isGeminiBetaDisabled } from './provider-detection'
 import { detectProviderReadiness } from './desktop-router-providers'
+import { resolveProjectTicketsPath } from './workspace-resolution'
 
 function slugify(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
@@ -58,36 +60,6 @@ function deriveProjectName(projectPath: string): string {
   return path.basename(projectPath)
 }
 
-function hasCommandFiles(dir: string): boolean {
-  try {
-    return fs.readdirSync(dir).some((f) => f.endsWith('.md'))
-  } catch {
-    return false
-  }
-}
-
-function hasProviderSkillFiles(dir: string): boolean {
-  try {
-    for (const entry of fs.readdirSync(dir)) {
-      if (fs.existsSync(path.join(dir, entry, 'SKILL.md'))) return true
-      if (entry === 'rails') {
-        for (const role of fs.readdirSync(path.join(dir, entry))) {
-          if (fs.existsSync(path.join(dir, entry, role, 'SKILL.md'))) return true
-        }
-      }
-    }
-  } catch {
-    return false
-  }
-  return false
-}
-
-function hasSpecrails(projectPath: string): boolean {
-  return hasCommandFiles(path.join(projectPath, '.claude', 'commands', 'sr'))
-    || hasCommandFiles(path.join(projectPath, '.claude', 'commands', 'specrails'))
-    || hasProviderSkillFiles(path.join(projectPath, '.kimi-code', 'skills'))
-}
-
 function canonicalizePath(resolvedPath: string): string {
   try {
     return fs.realpathSync(resolvedPath)
@@ -107,7 +79,8 @@ export function registerSampleProjectRoutes(router: Router, deps: { registry: Pr
     samples: SAMPLE_CATALOG,
     files: createSampleFiles(),
     git: createSampleGit(),
-    specs: createSampleSpecs(),
+    // The store every project route resolves for this project (its workspace store for a new project).
+    specs: createSampleSpecs((project) => resolveProjectTicketsPath({ slug: registry.getProjectRow(project.id)?.slug, path: project.path })),
     state: createSampleState({
       get: (key) => getDesktopSetting(registry.desktopDb, key),
       set: (key, value) => setDesktopSetting(registry.desktopDb, key, value),
@@ -122,12 +95,6 @@ export function registerSampleProjectRoutes(router: Router, deps: { registry: Pr
         const id = randomUUID()
         const ctx = registry.addProject({ id, slug, name, path: canonicalPath, provider: providers[0], providers, repositories: [], workspacePaths: undefined })
         broadcast({ type: 'desktop.project_added', project: ctx.project, timestamp: new Date().toISOString() })
-        // Same silent, non-blocking workspace assembly as POST /projects.
-        try {
-          if (!isWorkspacePopulated(workspacePathFor(slug))) ctx.setupManager.startSilentAssemble(id, canonicalPath, slug, providers)
-        } catch (err) {
-          console.warn('[desktop] sample silent assemble launch failed (non-fatal):', err)
-        }
         return { id, name: ctx.project.name, path: canonicalPath }
       },
       unregister: (projectId) => {
@@ -146,9 +113,8 @@ export function registerSampleProjectRoutes(router: Router, deps: { registry: Pr
 export function registerProjectRoutes(router: Router, deps: {
   registry: ProjectRegistry
   broadcast: (msg: WsMessage) => void
-  assembleNewlyDetected: (detected: string[]) => void
 }): void {
-  const { registry, broadcast, assembleNewlyDetected } = deps
+  const { registry, broadcast } = deps
   // GET /api/projects — list all registered projects. The old wizard-restore
   // `setupProjectIds` field is retired (silent-project-add): kept as an empty
   // array for wire compat with clients that still destructure it.
@@ -228,7 +194,6 @@ export function registerProjectRoutes(router: Router, deps: {
           providers: snapshot.providers,
           timestamp: new Date().toISOString(),
         } as unknown as WsMessage)
-        assembleNewlyDetected(snapshot.detected)
       })
       .catch(() => { /* detection failure never blocks registration */ })
     const detectedNow: string[] = getDetectedIdsSync() ?? []
@@ -292,21 +257,6 @@ export function registerProjectRoutes(router: Router, deps: {
         return
       }
     }
-    if (providers.includes('kimi')) {
-      const core = await checkCoreCompat()
-      if (!coreCompatSupportsProvider(core, 'kimi') && !providersExplicit) {
-        providers = providers.filter((p) => p !== 'kimi')
-        if (providers.length === 0) providers = ['claude']
-      } else if (!coreCompatSupportsProvider(core, 'kimi')) {
-        res.status(409).json({
-          code: 'core_provider_unsupported',
-          provider: 'kimi',
-          error:
-            'This Specrails Core build cannot render Kimi skills. Update or reinstall Specrails, then retry.',
-        })
-        return
-      }
-    }
 
     const resolvedPath = path.resolve(projectPath)
 
@@ -344,7 +294,6 @@ export function registerProjectRoutes(router: Router, deps: {
     const existingSlugs = new Set(listProjects(registry.desktopDb).map((p) => p.slug))
     const slug = allocateSlug(derivedName, existingSlugs)
     const id = randomUUID()
-    const specrailsInstalled = hasSpecrails(canonicalPath)
 
     try {
       const ctx = registry.addProject({
@@ -362,20 +311,7 @@ export function registerProjectRoutes(router: Router, deps: {
         project: ctx.project,
         timestamp: new Date().toISOString(),
       })
-      // Silent add (global-core-zero-friction): registration is already done —
-      // assemble the relocated workspace in the BACKGROUND for every detected
-      // provider. Never blocks or rolls back registration. Skipped when the
-      // workspace is already populated (re-register of a relocated repo).
-      try {
-        const workspace = workspacePathFor(slug)
-        const effectiveProviders = detectedNow.length > 0 ? detectedNow : providers
-        if (!isWorkspacePopulated(workspace)) {
-          ctx.setupManager.startSilentAssemble(id, canonicalPath, slug, effectiveProviders)
-        }
-      } catch (err) {
-        console.warn('[desktop] silent assemble launch failed (non-fatal):', err)
-      }
-      res.status(201).json({ project: ctx.project, has_specrails: specrailsInstalled })
+      res.status(201).json({ project: ctx.project })
     } catch (err) {
       const message = (err as Error).message ?? ''
       // SQLite UNIQUE constraint violation: the slug is taken (several projects may share a path)
@@ -388,36 +324,6 @@ export function registerProjectRoutes(router: Router, deps: {
         res.status(500).json({ error: 'Failed to register project' })
       }
     }
-  })
-
-  // POST /api/projects/:id/assemble-retry — re-run the silent workspace
-  // assemble for the providers that failed (or every detected provider when
-  // nothing is recorded as failed). 202; progress rides project.assemble_progress.
-  router.post('/projects/:id/assemble-retry', async (req, res) => {
-    const ctx = registry.getContext(req.params.id)
-    if (!ctx) {
-      res.status(404).json({ error: 'unknown project' })
-      return
-    }
-    const state = ctx.setupManager.silentAssembleState(ctx.project.id)
-    if (state.running) {
-      res.status(202).json({ alreadyRunning: true })
-      return
-    }
-    let providers = state.failed
-    if (providers.length === 0) {
-      try {
-        providers = (await getDetectionSnapshot()).detected
-      } catch {
-        providers = []
-      }
-    }
-    if (providers.length === 0) {
-      res.status(409).json({ error: 'no providers detected to assemble' })
-      return
-    }
-    ctx.setupManager.startSilentAssemble(ctx.project.id, ctx.project.path, ctx.project.slug, providers)
-    res.status(202).json({ retrying: providers })
   })
 
   // DELETE /api/projects/:id — unregister a project

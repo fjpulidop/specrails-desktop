@@ -28,7 +28,7 @@ export function keepsOwnCommandK(target: EventTarget | null): boolean {
   return !!el.closest('[role="dialog"], .xterm, .specrails-xterm-container, .monaco-editor, .cm-editor, [data-code-editor]')
 }
 
-export interface ComposerShortcut {
+interface ComposerShortcut {
   keys: string
   /** i18n key in the `agent` namespace. */
   labelKey: string
@@ -42,6 +42,5 @@ export const COMPOSER_SHORTCUTS: readonly ComposerShortcut[] = [
   { keys: 'Esc', labelKey: 'keys.interrupt' },
   { keys: '↑', labelKey: 'keys.editQueued' },
   { keys: '⌘K', labelKey: 'keys.focusComposer' },
-  { keys: '⇧⇥', labelKey: 'keys.cycleTier' },
   { keys: '⌥1–9', labelKey: 'keys.pickReply' },
 ]

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_SUPERVISION, INITIAL_HOST_STATE, acceptsSessions, canTransition, onDemand, onFailure, onReady, onRestartDue, onRetry, onStop } from '../domain/host-state'
-import { PROJECTION_SNAPSHOT_VERSION, initialProjection, liveSubagentCount, reduceEnvelope, restorableProjection, type ProjectionOp, type ProjectionState } from '../domain/projection'
+import { PROJECTION_SNAPSHOT_VERSION, initialProjection, reduceEnvelope, restorableProjection, type ProjectionOp, type ProjectionState } from '../domain/projection'
 import { KNOWN_EVENT_TYPES, OPTIONAL_EVENT_TYPES, checkSessionContract, hostSupportsFlowSessions, hostSupportsFreshProvider, type SessionEvent, type Usage } from '../domain/protocol'
 import { resolveSubagentPolicy, resolveSubagentRuntime } from '../domain/subagent-policy'
 
@@ -100,7 +100,6 @@ describe('surface-neutral projection', () => {
     expect(state.subagents.a1).toMatchObject({ phase: 'idle', restarts: 1, resultSummary: 'SUBDONE', launchedInTurnId: 't1' })
     expect(ops.filter((op) => op.kind === 'input.state').map((op) => op.kind === 'input.state' && op.state)).toEqual(['accepted', 'started', 'completed'])
     expect(state).toMatchObject({ phase: 'idle', liveSubagents: 0, processAlive: true, openTurn: null })
-    expect(liveSubagentCount(state)).toBe(0)
   })
 
   it('ignores duplicates, reports gaps and skips unknown event types from newer Cores', () => {
@@ -257,17 +256,6 @@ describe('Core sessions availability', () => {
     expect(resolveCoreSessionsAvailability('on', null).enabled).toBe(false)
     expect(resolveCoreSessionsAvailability('auto', { sessions: 1 }, false)).toMatchObject({ enabled: false, reason: expect.stringContaining('not compatible') })
     expect(resolveCoreSessionsAvailability('auto', { sessions: 1 })).toEqual({ enabled: true, flag: 'auto', reason: 'Core sessions available' })
-  })
-
-  it('offers Intent only with sessions, flowSessions and deriveChange', async () => {
-    const { resolveCoreSessionsAvailability, resolveFlowAvailability } = await import('../domain/availability')
-    const on = resolveCoreSessionsAvailability('auto', { sessions: 1 })
-    expect(resolveFlowAvailability(on, { sessions: 1, flowSessions: 1, deriveChange: 1 })).toEqual({ available: true, reason: 'Intent is available', missing: [] })
-    expect(resolveFlowAvailability(on, { sessions: 1, flowSessions: 1 })).toMatchObject({ available: false, missing: ['deriveChange'], reason: expect.stringContaining('deriveChange') })
-    expect(resolveFlowAvailability(on, { sessions: 1 })).toMatchObject({ missing: ['flowSessions', 'deriveChange'] })
-    const off = resolveCoreSessionsAvailability('off', { sessions: 1 })
-    expect(resolveFlowAvailability(off, { flowSessions: 1, deriveChange: 1 })).toMatchObject({ available: false, missing: ['sessions'], reason: expect.stringContaining('Core agent sessions') })
-    expect(resolveFlowAvailability(on, null).available).toBe(false)
   })
 })
 

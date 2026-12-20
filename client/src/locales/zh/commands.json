@@ -1,6 +1,5 @@
 {
   "palette": {
-    "label": "命令面板",
     "searchPlaceholder": "搜索，或输入 # @ / ? 缩小范围…",
     "searchPlaceholderAgent": "搜索，或输入 # @ / ? 缩小范围…",
     "noResults": "未找到结果。",
@@ -9,8 +8,6 @@
       "jumpBackIn": "继续",
       "projects": "项目",
       "missions": "任务",
-      "spec": "Spec",
-      "jobs": "任务",
       "navigation": "导航",
       "actions": "操作",
       "recentActions": "最近的操作",
@@ -18,14 +15,12 @@
       "settings": "设置",
       "specs": "Spec",
       "files": "文件",
-      "logs": "作业日志",
       "docs": "指南"
     },
     "nav": {
       "dashboard": "仪表盘",
       "desktopAnalytics": "Desktop 分析",
       "projectAnalytics": "项目分析",
-      "activityFeed": "活动流",
       "desktopSettings": "设置",
       "docs": "文档",
       "replayTour": "重新播放导览"
@@ -53,16 +48,8 @@
       "verbs": "新建,创建,添加,启动,运行,移动,打开,切换,转到,交接,暂停,继续,撤销,显示,开始,恢复,new,launch,move,open,switch,run,toggle,go,undo,选择,保存,取消选择,删除,select,save,clear,delete",
       "back": "返回",
       "newSpec": "新建 Spec",
-      "newSpecExplore": "新建 Spec（探索）",
-      "launchSpec": "在 Rail 上启动 Spec",
-      "launchSpecN": "在 Rail 上启动 #{{id}}",
       "moveSpec": "将 Spec 移动到",
       "moveSpecN": "将 #{{id}} 移动到",
-      "openReview": "打开评审",
-      "openReviewN": "打开 #{{id}} 的评审",
-      "handOffFlow": "交接 Intent",
-      "pauseFlow": "暂停 Intent",
-      "resumeFlow": "继续 Intent",
       "newMission": "新建任务",
       "switchTheme": "切换主题",
       "switchToMission": "切换到任务模式",
@@ -70,7 +57,6 @@
       "openAppSettings": "打开设置",
       "openProjectSettings": "打开项目设置",
       "switchProject": "切换项目",
-      "runLoop": "运行 Loop",
       "toggleLeftSidebar": "切换左侧边栏",
       "toggleRightSidebar": "切换右侧边栏",
       "goBack": "后退",
@@ -78,11 +64,6 @@
       "undoLast": "撤销：{{label}}",
       "recentlyDeleted": "最近删除",
       "pages": {
-        "railTitle": "#{{id}} 的 Rail",
-        "railPlaceholder": "选择 Rail...",
-        "railRunning": "运行中",
-        "railHasSpec": "已在此处",
-        "noRails": "没有可用的 Rail。",
         "statusTitle": "将 #{{id}} 移动到",
         "statusPlaceholder": "选择状态...",
         "noStatuses": "没有可用的状态。",
@@ -100,9 +81,6 @@
         "projectTitle": "项目",
         "projectPlaceholder": "选择项目...",
         "noProjects": "没有其他项目。",
-        "loopTitle": "现在可运行的 Loop",
-        "loopPlaceholder": "选择 Loop...",
-        "noLoops": "没有无需 Spec 即可运行的 Loop。",
         "loading": "加载中...",
         "loadFailed": "无法加载选项。",
         "statusSelectedTitle": "将所选内容移至",
@@ -112,7 +90,6 @@
         "prioritySelectedTitle": "所选内容的优先级",
         "priorityPlaceholder": "选择优先级...",
         "noPriorities": "没有可用的优先级。",
-        "railSelectedTitle": "所选内容使用的轨道",
         "viewTitle": "已保存的视图",
         "viewPlaceholder": "选择视图...",
         "noViews": "没有已保存的视图。"
@@ -122,35 +99,23 @@
       "opensOptions": "打开选项",
       "selectAll": "选择该列全部",
       "clearSelection": "取消选择",
-      "moveSelected": "将所选规格移至",
-      "moveSelectedN_one": "将所选的 {{count}} 个规格移至",
-      "moveSelectedN_other": "将所选的 {{count}} 个规格移至",
-      "labelSelected": "为所选规格添加标签",
-      "labelSelectedN_one": "为所选的 {{count}} 个规格添加标签",
-      "labelSelectedN_other": "为所选的 {{count}} 个规格添加标签",
-      "prioritySelected": "设置所选规格的优先级",
-      "prioritySelectedN_one": "设置所选 {{count}} 个规格的优先级",
-      "prioritySelectedN_other": "设置所选 {{count}} 个规格的优先级",
-      "railSelected": "将所选规格加入轨道",
-      "railSelectedN_one": "将所选的 {{count}} 个规格加入轨道",
-      "railSelectedN_other": "将所选的 {{count}} 个规格加入轨道",
-      "launchSelected": "启动所选规格",
-      "launchSelectedN_one": "启动所选的 {{count}} 个规格",
-      "launchSelectedN_other": "启动所选的 {{count}} 个规格",
-      "deleteSelected": "删除所选规格",
-      "deleteSelectedN_one": "删除所选的 {{count}} 个规格",
-      "deleteSelectedN_other": "删除所选的 {{count}} 个规格",
+      "moveSelected": "将所选 Spec 移至",
+      "moveSelectedN_one": "将所选的 {{count}} 个 Spec 移至",
+      "moveSelectedN_other": "将所选的 {{count}} 个 Spec 移至",
+      "labelSelected": "为所选 Spec 添加标签",
+      "labelSelectedN_one": "为所选的 {{count}} 个 Spec 添加标签",
+      "labelSelectedN_other": "为所选的 {{count}} 个 Spec 添加标签",
+      "prioritySelected": "设置所选 Spec 的优先级",
+      "prioritySelectedN_one": "设置所选 {{count}} 个 Spec 的优先级",
+      "prioritySelectedN_other": "设置所选 {{count}} 个 Spec 的优先级",
+      "deleteSelected": "删除所选 Spec",
+      "deleteSelectedN_one": "删除所选的 {{count}} 个 Spec",
+      "deleteSelectedN_other": "删除所选的 {{count}} 个 Spec",
       "saveView": "保存当前视图",
       "switchView": "切换视图",
-      "openBudget": "打开预算（上限、预测、假设分析）",
+      "openBudget": "打开支出上限（上限、预测、假设分析）",
       "openBudgetKeywords": "预算, 上限, 限额, 每周, 每月, 支出, 成本, budget",
-      "exportHandoffN": "导出 #{{id}} 的交接",
-      "copyPrDescriptionN": "复制 #{{id}} 的 PR 描述",
-      "exportHandoff": "导出交接",
-      "copyPrDescription": "复制 PR 描述",
-      "moveFocusedSpec": "移动聚焦的规格…",
-      "openLiveBoard": "打开实时看板",
-      "openLiveBoardKeywords": "看板, 实时, 运行, 进行中, 所有项目, 任务, 状态",
+      "moveFocusedSpec": "移动聚焦的 Spec…",
       "toggleKeepAwake": "保持电脑唤醒（开 / 关）",
       "toggleKeepAwakeKeywords": "保持唤醒, 防止睡眠, 睡眠"
     },
@@ -181,11 +146,6 @@
         "placeholder": "按名称或路径查找文件…",
         "prompt": "输入文件名或路径。"
       },
-      "logs": {
-        "label": "作业日志",
-        "placeholder": "搜索作业命令、阶段和失败原因…",
-        "prompt": "输入以搜索运行做了什么以及为何失败。"
-      },
       "docs": {
         "label": "指南",
         "placeholder": "搜索指南…",
@@ -205,15 +165,6 @@
         "comment": "评论"
       }
     },
-    "logs": {
-      "fields": {
-        "command": "命令",
-        "loop": "循环",
-        "phase": "阶段",
-        "failure": "失败",
-        "detail": "详情"
-      }
-    },
     "settings": {
       "appScope": "设置",
       "projectScope": "项目设置",
@@ -230,10 +181,6 @@
           "label": "视觉效果",
           "keywords": "效果, 动画, 动态, 星空, 背景, effects"
         },
-        "editor": {
-          "label": "编辑器",
-          "keywords": "编辑器, vscode, 在编辑器中打开, ide, cursor"
-        },
         "codeSection": {
           "label": "代码浏览器",
           "keywords": "代码, 浏览器, 文件, 语法, 高亮, code"
@@ -243,7 +190,7 @@
           "keywords": "终端, 控制台, shell, 字体, 选中即复制"
         },
         "providers": {
-          "label": "AI 提供方与连接",
+          "label": "AI 提供商与连接",
           "keywords": "提供方, 供应商, claude, codex, gemini, api 密钥, 登录, 引擎, 本地, provider"
         },
         "subagentsApp": {
@@ -263,12 +210,8 @@
           "keywords": "项目, 移除项目, 仓库, 已注册, projects"
         },
         "budgetAlerts": {
-          "label": "每日预算与成本提醒",
+          "label": "全局每日上限",
           "keywords": "预算, 每日, 成本, 花费, 限额, 提醒, 金额, budget"
-        },
-        "resumeOnDailyReset": {
-          "label": "每日重置时恢复运行",
-          "keywords": "预算, 每日, 重置, 午夜, 恢复, 暂停, 运行, 自动"
         },
         "notifications": {
           "label": "系统通知",
@@ -334,29 +277,17 @@
           "label": "执行槽位",
           "keywords": "执行槽位, 重任务, 构建, 测试, 队列, 轮流, sr-slot, 容量"
         },
-        "gradleProperties": {
-          "label": "Gradle 属性（移动测试）",
-          "keywords": "gradle, 属性, android, flavor, 移动测试, tapflow, 构建"
-        },
         "projectBudget": {
-          "label": "项目每日预算",
+          "label": "项目每日上限",
           "keywords": "预算, 每日, 成本, 花费, 限额, 暂停, budget"
-        },
-        "reviewLimit": {
-          "label": "评审上限",
-          "keywords": "评审上限, wip, 待评审, pull request, 队列"
-        },
-        "telemetry": {
-          "label": "流水线遥测",
-          "keywords": "遥测, 追踪, 日志, 诊断, 指标, telemetry"
         },
         "agentAudit": {
           "label": "代理操作审计",
           "keywords": "审计, 代理操作, 日志, 工具调用, 历史, audit"
         },
-        "anchoring": {
-          "label": "现有项目锚定",
-          "keywords": "锚定, 现有项目, 约定, 基线, 扫描, anchoring"
+        "specRules": {
+          "label": "Rail 的规则",
+          "keywords": "rail, 规则, 上限, 时间, 花费, 独自, 无人值守, 机器, rules"
         },
         "projectRules": {
           "label": "项目规则",
@@ -382,41 +313,13 @@
           "label": "界面",
           "keywords": "界面, 显示全部, 简单, 新手, 渐进, 概念, 提示, Claude Code, Codex, 术语表"
         },
-        "retainedWorktrees": {
-          "label": "磁盘上保留的运行工作树",
-          "keywords": "存储, 磁盘, 工作树, worktree, 清理, 空间, 分支, 移除"
-        },
-        "safetyArchives": {
-          "label": "保留在 PR 之外的文件",
-          "keywords": "存储, 磁盘, 安全存档, 保留的文件, 隔离, 清理, 删除"
-        },
         "missionAgent": {
           "label": "任务代理",
           "keywords": "代理, 指令, 提示词, 规则, github, 公开, 仓库, 克隆, 文件夹, 知识库"
         },
-        "autoContinue": {
-          "label": "自动继续失败的运行",
-          "keywords": "继续, 重试, 失败的运行, 自动, 恢复"
-        },
-        "mobileFlowsOutsideIntent": {
-          "label": "探索模式之外的应用流程",
-          "keywords": "tapflow, 流程, 移动, UI 测试, intent, 探索, 检出"
-        },
-        "machineInstalls": {
-          "label": "已记住的安装",
-          "keywords": "安装, brew, 全机, 工具, 批准, 撤销"
-        },
         "envFiles": {
-          "label": "运行中的环境文件",
+          "label": "Spec 检出副本中的环境文件",
           "keywords": "env 文件, .env, dotenv, APP_KEY, 密钥, 环境, 工作树"
-        },
-        "agentHelpers": {
-          "label": "助手与 MCP 服务器（项目）",
-          "keywords": "助手, 角色, 构建者, 验证者, 执行者, 模型, 档位, mcp, 服务器, 连接器, 高级, 项目"
-        },
-        "helperRouting": {
-          "label": "任务助手的模型",
-          "keywords": "助手, 角色, 模型, 档位, 更便宜, 子代理, 高级"
         },
         "sessionRenewal": {
           "label": "在计划步骤时开启新会话",
@@ -427,38 +330,10 @@
           "keywords": "会话, 更新, 新, 上下文, 交接, token, intent, 高级, 项目, 暂停, 恢复"
         }
       }
-    },
-    "jumpAttempt": "第 {{number}} 次尝试"
-  },
-  "toasts": {
-    "queued": "{{name}} 已加入队列",
-    "queuing": "正在将 {{name}} 加入队列..."
+    }
   },
   "errors": {
     "spawnFailed": "启动命令失败"
-  },
-  "grid": {
-    "sections": {
-      "discovery": "探索",
-      "discoverySubtitle": "探索并定义你的产品",
-      "delivery": "交付",
-      "deliverySubtitle": "构建并交付功能",
-      "others": "其他"
-    },
-    "displayNames": {
-      "proposeSpec": "自定义提案",
-      "updateBacklog": "自动提案",
-      "productBacklog": "自动选择 Spec"
-    },
-    "emptyState": {
-      "title": "未安装命令",
-      "hint": "在 Claude Code 中运行 <1>/setup</1> 以安装 specrails 命令"
-    },
-    "runs_one": "{{count}} 次运行",
-    "runs_other": "{{count}} 次运行",
-    "tooltip": {
-      "opensWizard": "打开引导向导"
-    }
   },
   "shortcuts": {
     "title": "键盘快捷键",
@@ -475,34 +350,26 @@
       "toggleRightSidebar": "切换右侧边栏",
       "toggleLeftSidebar": "切换左侧边栏",
       "toggleTerminal": "切换终端面板",
-      "toggleAgent": "切换智能体聊天",
-      "navigateProjectPageWithAgents": "导航到项目页面（仪表盘/任务/分析/Agent/设置）",
-      "navigateProjectPage": "导航到项目页面（仪表盘/任务/分析/设置）",
+      "toggleAgent": "切换代理聊天",
+      "navigateProjectPage": "导航到项目页面（看板/分析/设置）",
       "switchProject": "按位置切换项目",
       "paletteJumpBackIn": "在 ⌘K 面板打开时打开“继续”中的一行",
       "goDashboard": "前往仪表盘",
-      "goActivity": "前往活动 / 任务",
       "goAnalytics": "前往分析",
       "goSettings": "前往设置",
       "nextItem": "列表中的下一项",
       "prevItem": "列表中的上一项",
-      "runStripFocus": "跳到任务的运行条（再按一次显示或隐藏详情）",
-      "runStripCycle": "运行条中的上一个 / 下一个运行（在文本框之外）",
-      "runStripBack": "离开运行条，回到原来的位置",
-      "flowPause": "暂停或继续 Intent（运行条获得焦点时）",
-      "flowHandOff": "将 Intent 交给 Rail（运行条获得焦点时）",
+      "runStripFocus": "跳到任务的工作条（再按一次显示或隐藏详情）",
+      "runStripCycle": "工作条中的上一项 / 下一项（在文本框外）",
+      "runStripBack": "离开工作条，回到原来的位置",
       "historyBackForward": "后退 / 前进到上一个或下一个位置",
       "undoLast": "撤销上一次更改",
       "openInbox": "打开待处理",
-      "reviewFiles": "评审：下一个 / 上一个变更文件",
-      "reviewAnnotations": "评审：下一条 / 上一条批注",
-      "reviewViewed": "评审：将文件标记为已查看",
-      "boardSelect": "看板:选择 / 取消选择当前聚焦的规格",
-      "boardSelectClick": "看板:点击切换规格,Shift+点击选择范围",
-      "boardSelectColumn": "看板:选择该列中的所有规格",
+      "boardSelect": "看板:选择 / 取消选择当前聚焦的 Spec",
+      "boardSelectClick": "看板:点击切换 Spec,Shift+点击选择范围",
+      "boardSelectColumn": "看板:选择该列中的所有 Spec",
       "boardClearSelection": "看板:取消选择",
-      "boardMove": "看板:移动当前聚焦的规格(状态或 Rail)",
-      "openLiveBoard": "打开实时看板（所有项目的每次运行）",
+      "boardMove": "看板:移动当前聚焦的 Spec(状态或 Rail)",
       "splitFocusPane": "切换到下一个 / 上一个任务窗格",
       "splitMaximize": "最大化或恢复当前任务窗格",
       "splitEqualize": "平分任务窗格",
@@ -512,15 +379,14 @@
       "composerEditQueued": "任务输入框:编辑最后一条排队消息(光标在开头时)",
       "composerFocus": "聚焦任务输入框(再按:命令面板)",
       "composerCommands": "任务输入框:命令(/model、/effort、/plan、/compact、/cost、/help…)",
-      "composerMentions": "任务输入框:提及文件、spec 或运行(@spec: @run: @file: 缩小范围)"
+      "composerMentions": "任务输入框:提及文件、spec 或项目(@spec: @file: 缩小范围)"
     },
     "searchLabel": "搜索快捷键和指南",
     "searchPlaceholder": "搜索快捷键和指南…",
     "noShortcuts": "没有与“{{query}}”匹配的快捷键。",
     "guidesHeading": "来自指南",
     "openGuide": "打开指南：{{title}}",
-    "noGuides": "没有与“{{query}}”匹配的指南。",
-    "searching": "正在搜索指南…"
+    "noGuides": "没有与“{{query}}”匹配的指南。"
   },
   "update": {
     "title": {
@@ -570,8 +436,8 @@
     "work": {
       "missions_one": "{{count}} 个任务轮次",
       "missions_other": "{{count}} 个任务轮次",
-      "runs_one": "{{count}} 个运行",
-      "runs_other": "{{count}} 个运行",
+      "runs_one": "{{count}} 个正在构建的 Spec",
+      "runs_other": "{{count}} 个正在构建的 Spec",
       "something": "正在进行的工作"
     },
     "chip": {
@@ -580,20 +446,7 @@
     }
   },
   "notifications": {
-    "jobCompleted": "任务已完成",
-    "jobFailed": "任务失败",
-    "jobStuck": "运行似乎卡住了",
-    "jobStuckBody_one": "已有 {{count}} 分钟没有活动 — 打开查看",
-    "jobStuckBody_other": "已有 {{count}} 分钟没有活动 — 打开查看",
-    "unknownCommand": "未知命令",
-    "jobStuckStop": "停止运行",
-    "jobStuckStopped": "已停止运行",
-    "jobStuckStopFailed": "无法停止运行",
-    "providerLimit": "已达到提供商用量限额",
-    "providerLimitBody": "{{provider}} 拒绝了请求：已达到用量限额 — {{resetsAt}} 重置。运行已暂停，重置后会自动恢复；也可以现在改用其他提供商继续。",
-    "providerLimitBodyNoReset": "{{provider}} 拒绝了请求：已达到用量限额。运行已暂停；限额重置后恢复，或现在改用其他提供商继续。",
     "attention": {
-      "open": "打开",
       "openInbox": "打开收件箱",
       "actions": {
         "answer": "回答",
@@ -606,7 +459,7 @@
         "approval": "{{subject}} 需要你的批准",
         "review": "{{subject}} 已可评审",
         "stopped": "{{subject}} 已停止",
-        "stuck": "{{subject}}：运行没有进展",
+        "stuck": "{{subject}} 已停滞",
         "paused": "{{subject}} 因达到限额已暂停",
         "pausedByYou": "{{subject}} 已暂停（由你暂停）",
         "held": "{{subject}} 已暂停",
@@ -626,59 +479,6 @@
       },
       "missionReplied": "{{title}} 已回复",
       "untitledMission": "你的任务"
-    }
-  },
-  "templates": {
-    "emptyState": {
-      "title": "暂无模板。",
-      "hint": "保存命令序列，一键运行。"
-    },
-    "createButton": "创建模板",
-    "newButton": "新建模板",
-    "steps_one": "{{count}} 个步骤",
-    "steps_other": "{{count}} 个步骤",
-    "moreCommands_one": "+{{count}} 更多",
-    "moreCommands_other": "+{{count}} 更多",
-    "run": "运行",
-    "queuing": "加入队列中…",
-    "aria": {
-      "edit": "编辑模板",
-      "delete": "删除模板"
-    },
-    "confirmDelete": "删除模板“{{name}}”？",
-    "toasts": {
-      "queuedJobs_one": "已从“{{name}}”将 {{count}} 个任务加入队列",
-      "queuedJobs_other": "已从“{{name}}”将 {{count}} 个任务加入队列",
-      "deleted": "模板“{{name}}”已删除"
-    },
-    "errors": {
-      "runFailed": "运行模板失败",
-      "deleteFailed": "删除模板失败"
-    }
-  },
-  "templateDialog": {
-    "editTitle": "编辑模板",
-    "newTitle": "新建模板",
-    "nameLabel": "名称",
-    "namePlaceholder": "例如：完整流水线",
-    "descriptionLabel": "描述（可选）",
-    "descriptionPlaceholder": "这个 Rail 做什么？",
-    "stepsLabel": "步骤（命令或自由提示词）",
-    "stepPlaceholder": "选择命令或输入自由提示词...",
-    "aria": {
-      "moveUp": "上移",
-      "removeStep": "移除步骤"
-    },
-    "update": "更新",
-    "create": "创建",
-    "errors": {
-      "nameRequired": "名称为必填项",
-      "stepRequired": "至少需要一个步骤",
-      "saveFailed": "保存模板失败"
-    },
-    "toasts": {
-      "updated": "模板已更新",
-      "created": "模板已创建"
     }
   }
 }

@@ -28,9 +28,30 @@
       "existingTitle": "Bestehendes Projekt",
       "existingDescription": "Nutze ein lokales Repository oder klone eines von GitHub.",
       "newTitle": "Neues Projekt",
-      "newDescription": "Beschreibe eine Idee und erhalte ein aufgesetztes Repo mit einem Meilenstein-1-Backlog.",
       "missionTitle": "In einer Mission besprechen",
       "missionDescription": "Sagen Sie dem Agenten, was Sie erreichen wollen: Er findet die passenden Repositorys (oder legt ein neues an) und richtet das Projekt für Sie ein."
+    },
+    "newProject": {
+      "chooserDescription": "Beginne mit einem leeren Repository und sag dem Agenten, was du bauen willst.",
+      "title": "Neues Projekt",
+      "description": "Specrails legt ein leeres Git-Repository an, fügt es als Projekt hinzu und öffnet darin eine Mission. Von dort aus legst du mit dem Agenten fest, was gebaut wird.",
+      "nameLabel": "Name",
+      "namePlaceholder": "Meine App",
+      "locationLabel": "Wo es angelegt wird",
+      "locationPlaceholder": "/Users/du/projekte",
+      "locationHint": "Es wird unter {{path}} angelegt",
+      "ideaLabel": "Was willst du bauen?",
+      "ideaPlaceholder": "Optional. Der Agent beginnt damit.",
+      "create": "Projekt anlegen",
+      "back": "Zurück",
+      "errors": {
+        "nameRequired": "Gib dem Projekt einen Namen.",
+        "locationRequired": "Wähle den Ordner, in dem es angelegt wird: einen absoluten Pfad.",
+        "createFailed": "Das Projekt konnte nicht angelegt werden"
+      },
+      "toasts": {
+        "created": "{{name}} wurde angelegt"
+      }
     }
   },
   "prerequisites": {
@@ -101,7 +122,6 @@
     "jiraHint": "Verbinde jedes Projekt mit seinem eigenen Jira-Board — Specs bleiben in beide Richtungen synchron.",
     "mcpHint": "Verbinde externe KI-Tools über einen sicheren lokalen MCP-Server mit Specrails: standardmäßig an, verwalte ihn unter Einstellungen → MCP.",
     "agentChatHint": "Steuere Specrails per Chat — ein integrierter Agent verwaltet Specs, Rails und Analysen für dich über den lokalen MCP. Öffne ihn über die Blase oder mit ⌘⇧A.",
-    "localEnginesHint": "Nur ein lokales Modell? Füge unter Einstellungen → KI-Anbieter einen OpenAI-kompatiblen Endpoint hinzu — Rails, Chat und Missionen laufen dann standardmäßig darauf.",
-    "replayTour": "Tour erneut abspielen"
+    "localEnginesHint": "Nur ein lokales Modell? Füge unter Einstellungen → KI-Anbieter einen OpenAI-kompatiblen Endpoint hinzu — Rails, Chat und Missionen laufen dann standardmäßig darauf."
   }
 }

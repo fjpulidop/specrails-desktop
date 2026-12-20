@@ -2,7 +2,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 
-export type ApprovalState = 'enabled' | 'disabled' | 'pending'
+type ApprovalState = 'enabled' | 'disabled' | 'pending'
 
 interface ClaudeProjectEntry {
   enabledMcpjsonServers?: string[]

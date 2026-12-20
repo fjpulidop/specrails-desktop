@@ -6,7 +6,7 @@
 // what was skipped and why, plus what an undo needs.
 //
 //   POST /:projectId/tickets/bulk
-//     { op: 'update',  ids, patch }         status, priority, labels, addLabels, removeLabels, assignee, milestone
+//     { op: 'update',  ids, patch }         status, priority, labels, addLabels, removeLabels, assignee
 //     { op: 'update',  items: [{id,patch}] } a different patch per spec (undo of an earlier update)
 //     { op: 'trash',   ids }                soft delete (restorable, Recently deleted)
 //     { op: 'restore', ids }                back from Recently deleted
@@ -20,31 +20,27 @@ import type { Request, Response } from 'express'
 import { readStore, mutateStore, isValidStatus, isValidPriority, validatePriorityForStatus, type Ticket, type TicketStatus } from './modules/specs/runtime/ticket-store'
 import { softDeleteTicket, restoreTicket, purgeTrashedTicket, listTrashedTickets } from './modules/specs/runtime/ticket-trash'
 import { finalizeTrashedTicket } from './modules/specs/runtime/ticket-trash-service'
-import { milestoneLabelFor } from './modules/builder/runtime/milestone-progress'
 import { attachmentManager } from './attachment-manager'
 import type { LocalTicket, TicketCreatedMessage, TicketDeletedMessage, TicketUpdatedMessage } from './types'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 
-export const BULK_MAX_IDS = 200
-export const BULK_OPS = ['update', 'trash', 'restore', 'purge', 'merge', 'reorder'] as const
-export type BulkOp = (typeof BULK_OPS)[number]
+const BULK_MAX_IDS = 200
+const BULK_OPS = ['update', 'trash', 'restore', 'purge', 'merge', 'reorder'] as const
+type BulkOp = (typeof BULK_OPS)[number]
 
 /** Same hold as a single label-only PATCH: the client's Undo window plus margin. */
 const LABEL_UNDO_HOLD_MS = 10_000
-const MILESTONE_LABEL = /^M\d{1,3}$/
 
-export interface BulkPatch {
+interface BulkPatch {
   status?: TicketStatus
   priority?: Ticket['priority']
   labels?: string[]
   addLabels?: string[]
   removeLabels?: string[]
   assignee?: string | null
-  /** Milestone number (label `M<n>`); null removes the milestone label. */
-  milestone?: number | null
 }
 
-export interface BulkSkip { id: number; reason: string }
+interface BulkSkip { id: number; reason: string }
 
 class BulkInputError extends Error {
   constructor(readonly code: string, message: string, readonly status = 400, readonly extra: Record<string, unknown> = {}) { super(message) }
@@ -59,9 +55,9 @@ const labelList = (value: unknown, field: string): string[] => {
 export function parseBulkPatch(raw: unknown): BulkPatch {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new BulkInputError('invalid_patch', 'patch must be an object')
   const body = raw as Record<string, unknown>
-  const known = new Set(['status', 'priority', 'labels', 'addLabels', 'removeLabels', 'assignee', 'milestone'])
+  const known = new Set(['status', 'priority', 'labels', 'addLabels', 'removeLabels', 'assignee'])
   const unknown = Object.keys(body).filter((key) => !known.has(key))
-  if (unknown.length) throw new BulkInputError('invalid_patch', `unsupported patch fields: ${unknown.join(', ')} (bulk edits status, priority, labels, addLabels, removeLabels, assignee, milestone)`)
+  if (unknown.length) throw new BulkInputError('invalid_patch', `unsupported patch fields: ${unknown.join(', ')} (bulk edits status, priority, labels, addLabels, removeLabels, assignee)`)
   const patch: BulkPatch = {}
   if (body.status !== undefined) {
     if (!isValidStatus(body.status)) throw new BulkInputError('invalid_patch', 'status must be one of: draft, todo, in_progress, on_review, done, cancelled')
@@ -78,10 +74,6 @@ export function parseBulkPatch(raw: unknown): BulkPatch {
     if (body.assignee !== null && typeof body.assignee !== 'string') throw new BulkInputError('invalid_patch', 'assignee must be a string or null')
     patch.assignee = body.assignee as string | null
   }
-  if (body.milestone !== undefined) {
-    if (body.milestone !== null && !(Number.isInteger(body.milestone) && (body.milestone as number) >= 1 && (body.milestone as number) <= 999)) throw new BulkInputError('invalid_patch', 'milestone must be a positive integer or null')
-    patch.milestone = body.milestone as number | null
-  }
   if (!Object.keys(patch).length) throw new BulkInputError('invalid_patch', 'patch changes nothing')
   return patch
 }
@@ -96,10 +88,6 @@ function parseIds(raw: unknown, field = 'ids'): number[] {
 /** The labels a patch leaves on a spec. */
 export function patchedLabels(current: readonly string[], patch: BulkPatch): string[] {
   let labels = patch.labels ? [...patch.labels] : [...current]
-  if (patch.milestone !== undefined) {
-    labels = labels.filter((label) => !MILESTONE_LABEL.test(label))
-    if (patch.milestone !== null) labels.push(milestoneLabelFor(patch.milestone))
-  }
   if (patch.addLabels) for (const label of patch.addLabels) if (!labels.some((own) => own.toLowerCase() === label.toLowerCase())) labels.push(label)
   if (patch.removeLabels) {
     const drop = new Set(patch.removeLabels.map((label) => label.toLowerCase()))
@@ -115,7 +103,7 @@ function previousOf(ticket: Ticket, patch: BulkPatch): Record<string, unknown> {
   const previous: Record<string, unknown> = {}
   if (patch.status !== undefined) previous.status = ticket.status
   if (patch.priority !== undefined) previous.priority = ticket.priority
-  if (patch.labels !== undefined || patch.addLabels !== undefined || patch.removeLabels !== undefined || patch.milestone !== undefined) previous.labels = [...ticket.labels]
+  if (patch.labels !== undefined || patch.addLabels !== undefined || patch.removeLabels !== undefined) previous.labels = [...ticket.labels]
   if (patch.assignee !== undefined) previous.assignee = ticket.assignee
   return previous
 }
@@ -243,10 +231,6 @@ export function registerTicketBulkRoutes(deps: ProjectRoutesDeps): void {
       ticketStorePath: () => filePath,
       db: c.db,
       deleteAttachments: (key: string) => attachmentManager.deleteAll(c.project.slug, key),
-      forgetExploreConversation: (conversationId: string) => {
-        c.chatManager?.forgetSpecDraft(conversationId)
-        c.chatManager?.forgetExploreLifecycle(conversationId)
-      },
     }
     const trashed = new Set(listTrashedTickets(filePath).map((entry) => entry.ticket.id))
     const changed: number[] = []

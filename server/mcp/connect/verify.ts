@@ -36,7 +36,7 @@ const PROTOCOL = VERIFY_PROTOCOL
  * connect.test.ts keeps this within 15% of the real tokenizer (a dev
  * dependency the packaged app does not ship).
  */
-export const SCHEMA_BYTES_PER_TOKEN = 4.2
+const SCHEMA_BYTES_PER_TOKEN = 4.2
 
 export function catalogTokens(tools: ReadonlyArray<{ name: string; description?: string; inputSchema?: unknown }>): number {
   return Math.round(tools.reduce((sum, tool) => sum + Buffer.byteLength(JSON.stringify({ type: 'function', name: `mcp__specrails__${tool.name}`, description: tool.description, parameters: tool.inputSchema }), 'utf8'), 0) / SCHEMA_BYTES_PER_TOKEN)

@@ -20,9 +20,7 @@
 // Spec: openspec/changes/add-multi-provider-support/specs/project-spending/spec.md
 //   - "Pricing-table fallback for non-native-cost providers"
 
-import { getAdapter, hasAdapter } from '../../../providers/registry'
-
-export interface PriceEntry {
+interface PriceEntry {
   /** USD per 1 000 000 input tokens. */
   inputPer1M: number
   /** USD per 1 000 000 output tokens. Reasoning tokens are billed at this rate
@@ -69,7 +67,7 @@ export interface PriceEntry {
   lastReviewedAt: string
 }
 
-export interface TokenUsage {
+interface TokenUsage {
   tokens_in?: number
   tokens_out?: number
   tokens_cache_read?: number
@@ -232,9 +230,9 @@ export function resolvePriceEntry(providerId: string, model: string): PriceEntry
 }
 
 /** Anthropic's 1-hour cache-write multiplier over the base input rate. */
-export const ANTHROPIC_LONG_TTL_WRITE_MULTIPLIER = 2
+const ANTHROPIC_LONG_TTL_WRITE_MULTIPLIER = 2
 
-export interface EstimateOptions {
+interface EstimateOptions {
   /**
    * `longest-ttl`: price Anthropic cache writes at the 1-hour tier (2x input)
    * instead of the modelled 5-minute tier — an upper bound. Claude Code sessions
@@ -342,29 +340,4 @@ export function estimateLocalCostUsd(
   const tokensOut = usage.tokens_out ?? 0
   if (tokensIn <= 0 && tokensOut <= 0) return null
   return tokensIn / 1_000_000 * rates.inputPer1M + tokensOut / 1_000_000 * rates.outputPer1M
-}
-
-/**
- * Returns the oldest `lastReviewedAt` date across the table. Surfaced by an
- * optional diagnostic endpoint so the maintainer can spot staleness quickly.
- */
-export function lastReviewedAt(): string {
-  let oldest: string | null = null
-  for (const entry of Object.values(PRICING)) {
-    if (oldest === null || entry.lastReviewedAt < oldest) oldest = entry.lastReviewedAt
-  }
-  return oldest ?? '0000-00-00'
-}
-
-/**
- * Returns true when the resolved adapter for the given provider id declares
- * `capabilities.nativeCostUsd === false`. Used by callsites to decide whether
- * to fall back to estimation vs trust the provider's terminal event.
- *
- * Returns false for unknown ids (defensive: do not call the estimator for an
- * unrecognised provider).
- */
-export function providerNeedsCostEstimation(providerId: string): boolean {
-  if (!hasAdapter(providerId)) return false
-  return getAdapter(providerId).capabilities.nativeCostUsd === false
 }

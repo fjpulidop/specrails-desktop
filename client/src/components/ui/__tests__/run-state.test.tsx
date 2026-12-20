@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { render, screen } from '@testing-library/react'
 import { AlertTriangle, CheckCircle2, Circle, CircleSlash, Eye, GitPullRequest, MessageCircleQuestion, PauseCircle, XCircle } from 'lucide-react'
-import { RUN_STATES, RUN_STATE_LOOK, isRunState, runStateLook, type RunState } from '../run-state/run-state'
+import { RUN_STATES, RUN_STATE_LOOK, runStateLook, type RunState } from '../run-state/run-state'
 import { RunStateGlyph } from '../run-state/run-state-glyph'
 import { RunStateDot } from '../run-state/run-state-dot'
 import { RunStatePill } from '../run-state/run-state-pill'
@@ -51,12 +51,6 @@ describe('run-state table', () => {
         expect(typeof common.runState?.hint?.[state], `${locale} runState.hint.${state}`).toBe('string')
       }
     }
-  })
-
-  it('recognises states', () => {
-    expect(isRunState('needs-input')).toBe(true)
-    expect(isRunState('running')).toBe(false)
-    expect(isRunState(undefined)).toBe(false)
   })
 })
 

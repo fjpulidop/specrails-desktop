@@ -4,7 +4,6 @@ import { toast } from 'sonner'
 import { motion, AnimatePresence } from 'motion/react'
 import { GitBranch, ChevronDown, Check, Search, Loader2, FolderGit2, Copy } from 'lucide-react'
 import { useIsStreaming } from '../hooks/useAgentLive'
-import { subscribeGitChanged } from '../../code/lib/git-refresh'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { projectRepositories, repositoryApiBase } from '../../projects/lib/project-repositories'
 import { LiveDot } from '../../../components/ui/live-dot'
@@ -129,15 +128,6 @@ function AgentProjectGitBar({ projectId }: { projectId: string }) {
     if (prevStreamingRef.current && !isStreaming) void refresh()
     prevStreamingRef.current = isStreaming
   }, [isStreaming, refresh])
-
-  // Client-side repo mutations (PR-card Checkout / Integrate locally / Discard)
-  // notify through the git-refresh bus — reflect them here IMMEDIATELY instead
-  // of waiting for the next turn settle.
-  useEffect(() => {
-    return subscribeGitChanged((changedProjectId) => {
-      if (changedProjectId === projectId) void refresh()
-    })
-  }, [projectId, refresh])
 
   // Click-away closes the dropdown (same pattern as AgentProjectSelector).
   useEffect(() => {

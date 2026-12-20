@@ -1,54 +1,34 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { launchFirstSpec, createSampleProject, removeSampleProject, SampleApiError } from '../lib/sample-api'
-import type { SamplePreset } from '../lib/sample-model'
-
-const cloud: SamplePreset = { provider: 'claude', model: 'haiku', local: false, loopId: 'factory:implement', runCapUsd: 2 }
-const local: SamplePreset = { provider: 'local-lan', model: 'qwen3-coder', local: true, loopId: 'factory:implement', runCapUsd: null }
 
 type Call = { url: string; method: string; body: unknown }
-function mockRails(opts: { rails?: unknown[]; launch?: { ok: boolean; status?: number; body?: unknown } } = {}) {
+function mockBuild(response: { ok: boolean; status?: number; body?: unknown } = { ok: true }) {
   const calls: Call[] = []
   global.fetch = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
-    const method = init?.method ?? 'GET'
-    calls.push({ url, method, body: init?.body ? JSON.parse(init.body as string) : undefined })
-    if (method === 'GET') return { ok: true, json: async () => ({ rails: opts.rails ?? [{ railIndex: 0, availability: 'free', ticketIds: [] }] }) }
-    if (url.endsWith('/launch')) return { ok: opts.launch?.ok ?? true, status: opts.launch?.status ?? 202, json: async () => opts.launch?.body ?? { loopRunIds: ['r1'] } }
-    return { ok: true, json: async () => ({ rail: { railIndex: 3 } }) }
+    calls.push({ url, method: init?.method ?? 'GET', body: init?.body ? JSON.parse(init.body as string) : undefined })
+    return { ok: response.ok, status: response.status ?? 202, json: async () => response.body ?? {} }
   })
   return calls
 }
 
-describe('launchFirstSpec (the cost-bounded preset)', () => {
+describe('launchFirstSpec (built alone, on a rail)', () => {
   beforeEach(() => { vi.restoreAllMocks() })
 
-  it('assigns the first spec to a free rail, then launches Quick SDD on the cheapest model with the per-run cap', async () => {
-    const calls = mockRails()
-    await expect(launchFirstSpec('p1', 11, cloud)).resolves.toEqual({ ok: true })
-    expect(calls.map((c) => `${c.method} ${c.url.replace(/^.*\/api\/projects\/p1/, '')}`)).toEqual(['GET /rails', 'PUT /rails/0/tickets', 'POST /rails/0/launch'])
-    expect(calls[1].body).toEqual({ ticketIds: [11] })
-    expect(calls[2].body).toEqual({ loopId: 'factory:implement', aiEngine: 'claude', model: 'haiku', runCapUsd: 2 })
+  it('starts building the first spec alone through the Spec route', async () => {
+    const calls = mockBuild()
+    await expect(launchFirstSpec('p1', 11)).resolves.toEqual({ ok: true })
+    expect(calls).toHaveLength(1)
+    expect(`${calls[0].method} ${calls[0].url.replace(/^.*\/api\/projects\/p1/, '')}`).toBe('POST /tickets/11/build/start')
+    expect(calls[0].body).toEqual({ mode: 'alone' })
   })
 
-  it('sends no cap for a local engine (no marginal cost)', async () => {
-    const calls = mockRails()
-    await launchFirstSpec('p1', 11, local)
-    expect(calls[2].body).toEqual({ loopId: 'factory:implement', aiEngine: 'local-lan', model: 'qwen3-coder' })
-  })
-
-  it('creates a rail when none is free', async () => {
-    const calls = mockRails({ rails: [{ railIndex: 0, availability: 'busy', ticketIds: [5] }] })
-    await expect(launchFirstSpec('p1', 11, cloud)).resolves.toEqual({ ok: true })
-    expect(calls.map((c) => c.method)).toEqual(['GET', 'POST', 'PUT', 'POST'])
-    expect(calls[2].url).toContain('/rails/3/tickets')
-  })
-
-  it('maps a daily-budget rejection and any other failure', async () => {
-    mockRails({ launch: { ok: false, status: 409, body: { error: 'daily_budget_exceeded', period: 'day', budgetUsd: 5, spentUsd: 5, resetsAt: null } } })
-    expect(await launchFirstSpec('p1', 11, cloud)).toEqual({ ok: false, code: 'over_budget' })
-    mockRails({ launch: { ok: false, status: 409, body: { error: 'pr_decision_pending', detail: 'Decide the pending PR first' } } })
-    expect(await launchFirstSpec('p1', 11, cloud)).toEqual({ ok: false, code: 'failed', detail: 'Decide the pending PR first' })
+  it('maps a spent limit and any other failure', async () => {
+    mockBuild({ ok: false, status: 409, body: { error: 'daily_budget_exceeded', detail: "Today's spend has reached the limit.", budgetUsd: 5, spentUsd: 5, resetsAt: null } })
+    expect(await launchFirstSpec('p1', 11)).toEqual({ ok: false, code: 'over_budget', detail: "Today's spend has reached the limit." })
+    mockBuild({ ok: false, status: 409, body: { error: 'spec_not_ready', detail: 'Save the Spec first' } })
+    expect(await launchFirstSpec('p1', 11)).toEqual({ ok: false, code: 'failed', detail: 'Save the Spec first' })
     global.fetch = vi.fn().mockRejectedValue(new Error('offline'))
-    expect(await launchFirstSpec('p1', 11, cloud)).toEqual({ ok: false, code: 'failed' })
+    expect(await launchFirstSpec('p1', 11)).toEqual({ ok: false, code: 'failed' })
   })
 })
 

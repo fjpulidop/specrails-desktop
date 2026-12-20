@@ -23,7 +23,7 @@ export interface BridgeEntry {
 
 /** Codex's default per-call timeout is 60 s; `specrails_wait` blocks up to 45 s, plus transport time. */
 export const CODEX_TOOL_TIMEOUT_SEC = 90
-export const SERVER_NAME = 'specrails'
+const SERVER_NAME = 'specrails'
 
 export type EditOutcome =
   /** Absent before, written now. */

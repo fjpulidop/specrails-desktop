@@ -1,6 +1,6 @@
 # Terminal panel
 
-specrails-desktop ships a full-featured terminal at the bottom of the window. Toggle it with `Cmd+J` (macOS) or `Ctrl+J` (other). It's a real xterm.js with WebGL rendering, shell integration, scrollback search, file drag-and-drop, inline images, and a few quality-of-life touches you won't find in a plain terminal app.
+Specrails has a terminal at the bottom of the window. Toggle it with `Cmd+J` (macOS) or `Ctrl+J` (other). It's a real xterm.js with WebGL rendering, shell integration, scrollback search, file drag-and-drop, inline images, and a few quality-of-life touches you won't find in a plain terminal app.
 
 The panel opens your usual shell. On macOS/Linux it honours `$SHELL` (falling back to `/bin/zsh` when `$SHELL` is unset); on Windows it picks PowerShell (`pwsh`, then the built-in `powershell.exe`) and only falls back to `cmd.exe` as a last resort.
 
@@ -8,7 +8,7 @@ The panel opens your usual shell. On macOS/Linux it honours `$SHELL` (falling ba
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│   Dashboard content                                         │
+│   App content                                               │
 │                                                              │
 ├─────────────────────────────── Cmd+J ────────────────────────┤
 │ ▶ specrails-desktop  /Users/you/repos/my-app                │
@@ -30,9 +30,10 @@ You don't have to. You can keep using iTerm/Windows Terminal/Alacritty/whatever 
 
 ### Toolbar shortcuts
 
-The panel header carries three one-click shortcuts:
+The panel header carries one-click shortcuts:
 
 - **Open in browser** (🌐 Globe) — opens the URL from the `browserShortcutUrl` setting (default `https://specrails.dev`). Right-click it to jump to the setting and change the URL.
+- **Open AI CLI** — starts Claude Code or Codex (or another detected CLI) in a new session of this project.
 - **Paste quick script** (`</>`) — writes the snippet from the `quickScript` setting (which defaults to a personalised `echo "Wake up, <username> …"` reminder, editable in Settings) into the active session. Right-click it to edit the snippet in Settings. Disabled when there's no active terminal or the snippet is empty.
 
 ## Keyboard shortcuts
@@ -62,7 +63,7 @@ Menu position flips when near the bottom-right corner of the viewport.
 
 ## Shell integration
 
-Shell integration is **on by default** (toggle in Settings → Terminal panel). The app auto-injects a small shim per shell that emits OSC 133 prompt marks plus OSC 1337 `CurrentDir=…`. The shim runs only in the app's spawned shell — your normal terminal apps elsewhere are untouched.
+Shell integration is **on by default** (toggle in Settings → Terminal). The app auto-injects a small shim per shell that emits OSC 133 prompt marks plus OSC 1337 `CurrentDir=…`. The shim runs only in the app's spawned shell — your normal terminal apps elsewhere are untouched.
 
 Per shell:
 
@@ -90,14 +91,14 @@ In a plain browser context this is a silent no-op — the browser doesn't expose
 
 The panel decodes Sixel and iTerm2 inline-image protocols via `@xterm/addon-image`. Try `imgcat foo.png` or any tool that emits Sixel.
 
-Disable in Settings → Terminal panel → Image rendering if you hit memory pressure on heavy image streams. The per-frame cap is 8 megapixels.
+Disable in Settings → Terminal → Image rendering if you hit memory pressure on heavy image streams. The per-frame cap is 8 megapixels.
 
 ## Settings
 
 Two layers:
 
-- **App-wide defaults** — Settings (gear icon on the sidebar) → Terminal panel.
-- **Per-project overrides** — Project Settings (gear in the project navbar) → Terminal panel.
+- **App-wide defaults**: Settings → Terminal.
+- **Per-project overrides**: Project settings → Terminal.
 
 Project wins per-field; absent fields fall back to app-wide defaults.
 
@@ -129,7 +130,7 @@ Render mode `auto` picks WebGL when the WebView exposes WebGL2; on `webglcontext
 
 If something looks broken:
 
-1. Open Settings → Terminal panel and confirm shell integration is enabled.
+1. Open Settings → Terminal and confirm shell integration is enabled.
 2. Check that `printenv SPECRAILS_SHELL_INTEGRATION_LOADED` outputs `1` inside a freshly opened terminal.
 3. Open a session, then `printf '\x1b]133;A\x07'` manually and watch the gutter — a marker should appear.
 4. As a last resort, disable shell integration in Settings and re-enable; new sessions receive a fresh shim.
@@ -139,4 +140,4 @@ For deeper inspection of how the panel resolves PATH at startup (relevant for Vo
 ## Where to go next
 
 - [Customising the app](customizing.md) — terminal settings, themes.
-- [Getting started](getting-started.md) — registering a project.
+- [Getting started](getting-started.md)

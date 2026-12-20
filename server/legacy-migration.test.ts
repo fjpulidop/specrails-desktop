@@ -5,8 +5,6 @@ import path from 'path'
 import {
   isLegacyProject,
   isLegacyMigrationEnabled,
-  isProtectedPath,
-  buildCleanupManifest,
   migrateProject,
   runLegacyMigrationSweep,
   journalPathFor,
@@ -54,13 +52,6 @@ function seedLegacyRepo(): void {
   }))
 }
 
-function populateWorkspaceOnAssemble(): (p: MigrationProject, provs: string[]) => Promise<void> {
-  return async (p) => {
-    fs.mkdirSync(path.join(workspacePathFor(p.slug), '.specrails'), { recursive: true })
-    fs.writeFileSync(path.join(workspacePathFor(p.slug), '.specrails', 'specrails-version'), '5.0.0')
-  }
-}
-
 beforeEach(() => {
   priorHome = process.env.SPECRAILS_REGISTRY_HOME
   homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lm-home-'))
@@ -96,33 +87,6 @@ describe('isLegacyProject / kill switch', () => {
   })
 })
 
-describe('isProtectedPath', () => {
-  it('protects carve-outs and user files', () => {
-    expect(isProtectedPath(repoDir, path.join(repoDir, 'openspec', 'specs'))).toBe(true)
-    expect(isProtectedPath(repoDir, path.join(repoDir, '.claude', 'worktrees', 'wt-1'))).toBe(true)
-    expect(isProtectedPath(repoDir, path.join(repoDir, '.claude', 'agents', 'custom-mine.md'))).toBe(true)
-    expect(isProtectedPath(repoDir, path.join(repoDir, 'CLAUDE.md'))).toBe(true)
-    expect(isProtectedPath(repoDir, path.join(repoDir, '.mcp.json'))).toBe(true)
-    expect(isProtectedPath(repoDir, path.join(repoDir, '..', 'outside'))).toBe(true)
-    expect(isProtectedPath(repoDir, path.join(repoDir, '.claude', 'agents', 'sr-architect.md'))).toBe(false)
-  })
-})
-
-describe('buildCleanupManifest', () => {
-  it('targets framework files and historical namespaces, never user files', () => {
-    seedLegacyRepo()
-    const manifest = buildCleanupManifest(repoDir, homeDir).map((m) => m.path)
-    expect(manifest).toContain(path.join(repoDir, '.claude', 'agents', 'sr-architect.md'))
-    expect(manifest).toContain(path.join(repoDir, '.claude', 'agents', 'sr-merge-resolver.md'))
-    expect(manifest).toContain(path.join(repoDir, '.claude', 'commands', 'sr'))
-    expect(manifest).toContain(path.join(repoDir, '.claude', 'commands', 'specrails'))
-    expect(manifest).not.toContain(path.join(repoDir, '.claude', 'agents', 'custom-mine.md'))
-    expect(manifest).not.toContain(path.join(repoDir, '.claude', 'commands', 'openspec'))
-    expect(manifest.some((p) => p.includes('openspec'))).toBe(false)
-    expect(manifest.some((p) => p.includes('worktrees'))).toBe(false)
-  })
-})
-
 describe('migrateProject', () => {
   it('preserves nested Unicode state across a cross-device move before removing its source', async () => {
     const unicodeHome = path.join(homeDir, 'José User Home')
@@ -139,9 +103,7 @@ describe('migrateProject', () => {
       return renameSync(src, dest)
     })
     try {
-      const result = await migrateProject(project(), {
-        assemble: populateWorkspaceOnAssemble(), providers: ['claude'], removeMcpKeys: async () => {},
-      })
+      const result = await migrateProject(project(), { removeMcpKeys: async () => {} })
       expect(result.migrated).toBe(true)
       expect(fs.readFileSync(path.join(workspacePathFor('my-app'), '.claude', 'agent-memory', nested), 'utf8'))
         .toBe('User-authored memory survives migration')
@@ -151,7 +113,7 @@ describe('migrateProject', () => {
     }
   })
 
-  it('moves state, cleans framework files, preserves user files and carve-outs', async () => {
+  it('moves state into the workspace and leaves every other file of the repository in place', async () => {
     seedLegacyRepo()
     const removeMcpKeys = vi.fn(async (repoPath: string, keys: string[]) => {
       const p = path.join(repoPath, '.mcp.json')
@@ -160,11 +122,7 @@ describe('migrateProject', () => {
       fs.writeFileSync(p, JSON.stringify(data))
     })
 
-    const result = await migrateProject(project(), {
-      assemble: populateWorkspaceOnAssemble(),
-      providers: ['claude'],
-      removeMcpKeys,
-    })
+    const result = await migrateProject(project(), { removeMcpKeys })
     expect(result.migrated).toBe(true)
 
     const ws = workspacePathFor('my-app')
@@ -174,10 +132,16 @@ describe('migrateProject', () => {
     expect(fs.existsSync(path.join(ws, '.specrails', 'profiles', 'default.json'))).toBe(true)
     expect(fs.existsSync(path.join(ws, '.claude', 'agent-memory', 'notes.md'))).toBe(true)
 
-    // Repo cleaned of framework artifacts and .specrails residue.
-    expect(fs.existsSync(path.join(repoDir, '.specrails'))).toBe(false)
-    expect(fs.existsSync(path.join(repoDir, '.claude', 'agents', 'sr-architect.md'))).toBe(false)
-    expect(fs.existsSync(path.join(repoDir, '.claude', 'commands', 'sr'))).toBe(false)
+    // The project now reads its workspace: nothing is installed there, it is only marked.
+    expect(isLegacyProject(project())).toBe(false)
+    expect(fs.existsSync(path.join(ws, '.claude', 'agents'))).toBe(false)
+
+    // What an older Specrails installed in the repository stays there, unused.
+    expect(fs.readFileSync(path.join(repoDir, '.specrails', 'specrails-version'), 'utf-8')).toBe('4.2.0')
+    expect(fs.existsSync(path.join(repoDir, '.claude', 'agents', 'sr-architect.md'))).toBe(true)
+    expect(fs.existsSync(path.join(repoDir, '.claude', 'commands', 'sr', 'implement.md'))).toBe(true)
+    // Moved state is gone from the repository (it lives in the workspace now).
+    expect(fs.existsSync(path.join(repoDir, '.specrails', 'local-tickets.json'))).toBe(false)
 
     // User files + carve-outs untouched.
     expect(fs.existsSync(path.join(repoDir, '.claude', 'agents', 'custom-mine.md'))).toBe(true)
@@ -198,21 +162,30 @@ describe('migrateProject', () => {
   })
 
   it('skips non-legacy projects', async () => {
-    const result = await migrateProject(project(), { assemble: populateWorkspaceOnAssemble(), providers: ['claude'] })
+    const result = await migrateProject(project())
     expect(result.migrated).toBe(false)
     expect(result.skippedReason).toBe('not-legacy')
   })
 
-  it('assemble failure aborts before any journal or deletion (fail-open)', async () => {
+  it('skips, never executes, the deletions a journal from an older version still lists', async () => {
     seedLegacyRepo()
-    const result = await migrateProject(project(), {
-      assemble: async () => { throw new Error('no bundle') },
-      providers: ['claude'],
-    })
-    expect(result.migrated).toBe(false)
-    expect(result.error).toMatch(/no bundle/)
+    const framework = path.join(repoDir, '.claude', 'agents', 'sr-architect.md')
+    fs.mkdirSync(path.dirname(journalPathFor('my-app')), { recursive: true })
+    fs.writeFileSync(journalPathFor('my-app'), JSON.stringify({
+      schemaVersion: 1, projectId: 'proj-1', repoPath: repoDir, startedAt: new Date().toISOString(),
+      entries: [
+        { action: 'move', src: path.join(repoDir, '.specrails', 'local-tickets.json'), dest: path.join(workspacePathFor('my-app'), '.specrails', 'local-tickets.json'), reason: 'state', executed: false },
+        { action: 'delete', src: framework, reason: 'framework agent (sr-*)', executed: false },
+        { action: 'delete', src: path.join(repoDir, '.specrails'), reason: 'app-owned .specrails residue', executed: false },
+      ],
+    }))
+    const result = await migrateProject(project(), { removeMcpKeys: async () => {} })
+    expect(result.migrated).toBe(true)
+    expect(fs.existsSync(framework)).toBe(true)
     expect(fs.existsSync(path.join(repoDir, '.specrails', 'specrails-version'))).toBe(true)
-    expect(readJournal(journalPathFor('my-app'))).toBeNull()
+    expect(fs.existsSync(path.join(workspacePathFor('my-app'), '.specrails', 'local-tickets.json'))).toBe(true)
+    const journal = readJournal(journalPathFor('my-app'))
+    expect(journal?.entries.filter((e) => e.action === 'delete').every((e) => !e.executed && e.skipped)).toBe(true)
   })
 
   it('crash mid-cleanup is auditable and resumable (unexecuted entries only)', async () => {
@@ -221,11 +194,7 @@ describe('migrateProject', () => {
       .mockRejectedValueOnce(new Error('EACCES'))
       .mockResolvedValue(undefined)
 
-    const first = await migrateProject(project(), {
-      assemble: populateWorkspaceOnAssemble(),
-      providers: ['claude'],
-      removeMcpKeys,
-    })
+    const first = await migrateProject(project(), { removeMcpKeys })
     expect(first.migrated).toBe(false)
     const journalAfterFail = readJournal(journalPathFor('my-app'))
     expect(journalAfterFail?.finishedAt).toBeUndefined()
@@ -234,11 +203,7 @@ describe('migrateProject', () => {
     const executedBefore = journalAfterFail?.entries.filter((e) => e.executed).length ?? 0
 
     // Second startup: resumes ONLY the unexecuted remainder.
-    const second = await migrateProject(project(), {
-      assemble: populateWorkspaceOnAssemble(),
-      providers: ['claude'],
-      removeMcpKeys,
-    })
+    const second = await migrateProject(project(), { removeMcpKeys })
     expect(second.migrated).toBe(true)
     const journalDone = readJournal(journalPathFor('my-app'))
     expect(journalDone?.finishedAt).toBeTruthy()

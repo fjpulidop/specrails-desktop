@@ -1,4 +1,6 @@
-import type { AddSpecMode } from './ProposeSpecModal'
+import { useSpecSummaries } from '../hooks/useSpecSummaries'
+import { cardBoardStatus } from './SpecStateBadge'
+import { getActiveProjectId } from '../../../lib/api'
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -11,8 +13,6 @@ import { SpecCard } from './SpecCard'
 import { TicketPostitCard } from './TicketPostitCard'
 import { TicketContextMenu } from './TicketContextMenu'
 import type { TicketStatus, TicketPriority } from '../../../types'
-import type { RailState } from '../../rails/components/RailsBoard'
-import { useSpecExtensions } from '../context/SpecExtensionsContext'
 import { SpecStatusFilter } from './SpecStatusFilter'
 import { SpecSearchField } from './SpecSearchField'
 import { SpecFiltersPopover, countActiveSpecFilters, type SpecFiltersPopoverHandle } from './SpecFiltersPopover'
@@ -70,19 +70,8 @@ import { BULK_PRIORITIES, type SpecBulkHandlers } from '../lib/bulk-actions'
 import { PROJECT_PARAM } from '../../../lib/places'
 import type { SpecSortMode, SpecSortDir } from '../types/spec-sort'
 import { useRegisterPaletteSurface, type PaletteStatusOption } from '../../../lib/palette-bridge'
-import { ProposeSpecModal, type ExploreLaunchPayload } from './ProposeSpecModal'
-import { ExploreSpecShell } from './explore-spec/ExploreSpecShell'
-import { ShellErrorBoundary } from '../../../components/ShellErrorBoundary'
-import { useMinimizedChats, usePendingRestore } from '../../missions/context/MinimizedChatsContext'
-import { useAgentChat } from '../../missions/context/AgentChatContext'
+import { startProjectMission } from '../../missions/lib/workspace-mission'
 import { useDesktop } from '../../../hooks/useDesktop'
-import i18n from '../../../lib/i18n'
-import { deleteAllAttachments } from '../../chat/lib/attachments'
-import {
-  loadActiveExploreSpec,
-  saveActiveExploreSpec,
-  clearActiveExploreSpec,
-} from '../lib/active-explore-spec'
 import type { LocalTicket } from '../../../types'
 import { HelpHint } from '../../../components/HelpHint'
 
@@ -90,7 +79,7 @@ import { notifyError } from '../../../lib/notify-error'
 interface SpecsBoardProps {
   /** Pre-ordered, pre-filtered active tickets (ordering + filtering owned by parent). */
   tickets: LocalTicket[]
-  /** Full unfiltered ticket list (for new-ticket detection in ProposeSpec modal). */
+  /** Full unfiltered ticket list (the families of epics are resolved from it). */
   allTickets?: LocalTicket[]
   /** Tickets that have been implemented (status=done). */
   doneTickets?: LocalTicket[]
@@ -98,11 +87,9 @@ interface SpecsBoardProps {
   error?: string | null
   onRetry?: () => void
   onTicketClick: (ticket: LocalTicket) => void
-  onTicketCreated?: (ticket: LocalTicket) => void
   /** Delete handler — when provided, long-press on cards enters jiggle mode
    *  and reveals a per-card delete button. */
   onTicketDelete?: (ticketId: number) => void
-  contractRefiningIds?: Set<number>
   sortMode?: SpecSortMode
   sortDir?: SpecSortDir
   onSortChange?: (mode: SpecSortMode, dir: SpecSortDir) => void
@@ -114,12 +101,6 @@ interface SpecsBoardProps {
   viewTier?: SpecsViewTier
   /** Called when the user clicks the row/post-it toggle in the toolbar. */
   onViewTierChange?: (tier: SpecsViewTier) => void
-  /** Rails available in the project — required for the postit Move-to-Rail popover. */
-  rails?: RailState[]
-  /** Handler invoked when the user picks a rail from the Move-to-Rail popover. */
-  onMoveToRail?: (ticketId: number, railId: string) => void
-  /** on_review specs that have an open PR branch and can be re-launched on a rail. */
-  continuableReviewTicketIds?: ReadonlySet<number>
   /** Right-click context menu — status change. */
   onTicketStatusChange?: (ticketId: number, status: TicketStatus) => void
   /** Right-click context menu — priority change. */
@@ -130,85 +111,6 @@ interface SpecsBoardProps {
 
 const NO_VIEWS: SpecView[] = []
 
-interface DraftOverrides {
-  title?: string
-  description?: string
-  priority?: 'low' | 'medium' | 'high' | 'critical'
-  labels?: string[]
-  acceptanceCriteria?: string[]
-  repositoryIds?: string[]
-}
-
-interface ExploreState {
-  /** Project this session belongs to. Captured at open/restore time so that
-   *  parking it (e.g. when the user switches to another minimized session in a
-   *  different project) always tags the chip with the CORRECT project, never
-   *  the live `activeProjectId` which may already have switched. */
-  projectId: string
-  idea: string
-  pendingSpecId: string
-  initialAttachmentIds: string[]
-  /** Model picked at Add Spec — only carried for fresh sessions. Restored
-   *  sessions read the model off the persisted conversation row. */
-  initialModel?: string
-  /** AI engine picked at Add Spec — only carried for fresh sessions. */
-  initialProvider?: string
-  resumeConversationId?: string
-  /** Last-known draft title, surfaced as the shell's initial header label
-   *  on restore so the title doesn't blank out across minimize/maximize
-   *  cycles before WS catches up with a fresh `spec_draft.update`. */
-  seedDraftTitle?: string
-  /** Composer text the user was mid-typing before minimize. */
-  seedComposerText?: string
-  /** Manual draft field overrides (title/description/labels/etc) the user
-   *  applied before minimize — replayed on remount so edits survive. */
-  seedDraftOverrides?: DraftOverrides
-  /** Edit-existing-ticket payload. When present the shell runs in edit mode
-   *  (PATCH commit, ticket as Review baseline, edit-mode header). */
-  editTicket?: {
-    id: number
-    title: string
-    description: string
-    labels: string[]
-    priority: 'low' | 'medium' | 'high' | 'critical' | null
-    acceptanceCriteria: string[]
-    repositoryIds?: string[]
-    /** Current ticket status. `'draft'` makes the shell PUBLISH on commit
-     *  (flip draft → real spec) instead of PATCHing in place. Optional for
-     *  backward-compat; absent ⇒ treated as a real-spec edit. */
-    status?: 'draft' | 'todo' | 'in_progress' | 'on_review' | 'done' | 'cancelled'
-  }
-  contextScope?: import('../../chat/types/context-scope').ContextScope
-}
-
-/** Returns true when at least one draft field carries a meaningful value. */
-function hasOverrides(o: DraftOverrides): boolean {
-  if (o.title?.trim()) return true
-  if (o.description?.trim()) return true
-  if (o.priority && o.priority !== 'medium') return true
-  if (o.labels && o.labels.length > 0) return true
-  if (o.repositoryIds?.length) return true
-  if (o.acceptanceCriteria && o.acceptanceCriteria.some((c) => c.trim())) return true
-  return false
-}
-
-/** Compose a stable, human-readable label for the chip from the most
- *  meaningful source available. The `Untitled spec` fallback is reserved
- *  for true empty cases (no idea, no draft yet). */
-function deriveExploreLabel(
-  draftTitle: string | undefined | null,
-  seedDraftTitle: string | undefined | null,
-  ideaText: string,
-): string {
-  const live = draftTitle?.trim()
-  if (live) return live
-  const seed = seedDraftTitle?.trim()
-  if (seed) return seed
-  const idea = ideaText.trim()
-  if (idea) return idea.length > 60 ? idea.slice(0, 57) + '…' : idea
-  return i18n.t('specs:board.untitledSpec')
-}
-
 export function SpecsBoard({
   tickets,
   allTickets,
@@ -217,28 +119,18 @@ export function SpecsBoard({
   error,
   onRetry,
   onTicketClick,
-  onTicketCreated,
   onTicketDelete,
-  contractRefiningIds = new Set(),
   sortMode = 'default',
   sortDir = 'desc',
   onSortChange = () => {},
   viewTier = 'postit',
   onViewTierChange,
-  rails = [],
-  onMoveToRail,
-  continuableReviewTicketIds,
   onTicketStatusChange,
   onTicketPriorityChange,
   bulk,
 }: SpecsBoardProps) {
   const { t } = useTranslation('specs')
   const { t: tTickets } = useTranslation('tickets')
-  // "In Intent" label → the Intent's mission conversation.
-  const { selectConversation, open: openAgentPanel } = useAgentChat()
-  const openFlowConversation = useCallback((conversationId: string) => {
-    void selectConversation(conversationId).then(() => openAgentPanel(), () => undefined)
-  }, [selectConversation, openAgentPanel])
   const [jiggleMode, setJiggleMode] = useState(false)
   // Exit jiggle mode when clicking outside any card or pressing Escape.
   useEffect(() => {
@@ -256,10 +148,16 @@ export function SpecsBoard({
   const handleCardDelete = useCallback((ticket: LocalTicket) => {
     onTicketDelete?.(ticket.id)
   }, [onTicketDelete])
-  const [proposeOpen, setProposeOpen] = useState(false)
-  const [proposeMode, setProposeMode] = useState<AddSpecMode>('intent')
-  const [explore, setExplore] = useState<ExploreState | null>(null)
   const { activeProjectId, projects, setActiveProjectId } = useDesktop()
+  // "New spec": every Spec is born from a conversation, so it opens a mission in this project.
+  const startingMissionRef = useRef(false)
+  const startMission = useCallback(() => {
+    if (!activeProjectId || startingMissionRef.current) return
+    startingMissionRef.current = true
+    void startProjectMission(activeProjectId, '')
+      .catch((err: unknown) => { notifyError(t('agent:workspaceMission.startFailed'), { detail: (err as Error).message }) })
+      .finally(() => { startingMissionRef.current = false })
+  }, [activeProjectId, t])
   const [searchParams, setSearchParams] = useSearchParams()
   // Filters persist per-project (and across app restarts) — restored from
   // localStorage on mount and on every project switch (see the effect below).
@@ -306,9 +204,8 @@ export function SpecsBoard({
       return next.toString() === prev.toString() ? prev : next
     }, { replace: true })
   }, [statusFilter, activeJiraStatus, setSearchParams])
-  const { minimize } = useMinimizedChats()
-  // SMASH: build lookup maps so each SpecCard renders the épica badge / child
-  // pill without re-scanning the full ticket list per render.
+  // Lookup maps so each card renders its epic badge or child pill without
+  // re-scanning the full ticket list per render.
   const epicChildCounts = useMemo(() => {
     const m = new Map<number, number>()
     for (const t of allTickets ?? []) {
@@ -447,14 +344,15 @@ export function SpecsBoard({
   // status dimensions themselves (a chip must keep announcing what selecting
   // it would reveal). Recomputes on every ticket prop change, so WS
   // `ticket_updated` events keep the counts live.
+  const specSummaries = useSpecSummaries(getActiveProjectId())
   const statusCounts = useMemo(() => {
     const c: Record<TicketStatus, number> = {
       draft: 0, todo: 0, in_progress: 0, on_review: 0, done: 0, cancelled: 0,
     }
-    for (const t of filteredTickets) c[t.status] += 1
+    for (const t of filteredTickets) c[cardBoardStatus(t.status, specSummaries.get(t.id))] += 1
     for (const t of filteredDoneTickets) c[t.status] += 1
     return c
-  }, [filteredTickets, filteredDoneTickets])
+  }, [filteredTickets, filteredDoneTickets, specSummaries])
 
   const matchesJiraStatus = useCallback(
     (t: LocalTicket): boolean => activeJiraStatus === null || t.jira_status === activeJiraStatus,
@@ -464,8 +362,9 @@ export function SpecsBoard({
   // The active (non-done) bucket after BOTH status dimensions. Order comes
   // from the parent (drag order / sort) — filtering preserves it.
   const visibleActiveTickets = useMemo(
-    () => filteredTickets.filter((t) => statusMatchesFilter(t.status, statusFilter) && matchesJiraStatus(t)),
-    [filteredTickets, statusFilter, matchesJiraStatus],
+    // A card stands where its Spec does (one from before Specs had criteria reads as an Intent).
+    () => filteredTickets.filter((t) => statusMatchesFilter(cardBoardStatus(t.status, specSummaries.get(t.id)), statusFilter) && matchesJiraStatus(t)),
+    [filteredTickets, statusFilter, matchesJiraStatus, specSummaries],
   )
 
   // Done specs follow the SAME general sort as the active board (the Done
@@ -475,153 +374,9 @@ export function SpecsBoard({
     return sortMode === 'default' ? base : applySpecSort(base, sortMode, sortDir)
   }, [filteredDoneTickets, matchesJiraStatus, sortMode, sortDir])
 
-  // Snapshot of the live shell so we can auto-minimize the current session
-  // before restoring another (mutual-exclusion: only one shell visible at
-  // a time per project). ExploreSpecShell calls onStateChange to keep this
-  // up to date with its conversationId, draft title, in-progress composer
-  // text, and manual draft overrides. We mirror it as state too (not just
-  // a ref) so the persistence effect can re-fire when these change.
-  interface LiveShellSnapshot {
-    conversationId: string | null
-    draftTitle: string
-    composerText: string
-    draftOverrides: DraftOverrides
-  }
-  const [liveShell, setLiveShell] = useState<LiveShellSnapshot>({
-    conversationId: null,
-    draftTitle: '',
-    composerText: '',
-    draftOverrides: {},
-  })
-  const liveShellRef = useRef(liveShell)
-  liveShellRef.current = liveShell
-  const exploreRef = useRef(explore)
-  exploreRef.current = explore
-
-  const parkCurrentExplore = useCallback(() => {
-    const cur = exploreRef.current
-    if (!cur || !cur.projectId) return
-    minimize({
-      kind: 'explore-spec',
-      projectId: cur.projectId,
-      label: deriveExploreLabel(
-        liveShellRef.current.draftTitle,
-        cur.seedDraftTitle,
-        cur.idea,
-      ),
-      restoreRoute: '/',
-      params: {
-        initialIdea: cur.idea,
-        pendingSpecId: cur.pendingSpecId,
-        initialAttachmentIds: cur.initialAttachmentIds,
-        resumeConversationId:
-          liveShellRef.current.conversationId ?? cur.resumeConversationId,
-        composerText: liveShellRef.current.composerText || undefined,
-        draftOverrides: hasOverrides(liveShellRef.current.draftOverrides)
-          ? liveShellRef.current.draftOverrides
-          : undefined,
-        editTicket: cur.editTicket,
-      },
-    })
-    // The chip's persistence takes over from here.
-    clearActiveExploreSpec()
-  }, [minimize])
-
-  // Restore live session on mount if one was open at refresh time. Scoped
-  // to the active project so refreshing while on a different project
-  // doesn't bring back the wrong session.
-  useEffect(() => {
-    if (!activeProjectId) return
-    const persisted = loadActiveExploreSpec()
-    if (!persisted || persisted.projectId !== activeProjectId) return
-    setLiveShell({
-      conversationId: persisted.resumeConversationId ?? null,
-      draftTitle: persisted.seedDraftTitle ?? '',
-      composerText: persisted.composerText ?? '',
-      draftOverrides: persisted.draftOverrides ?? {},
-    })
-    setExplore({
-      projectId: persisted.projectId,
-      idea: persisted.idea,
-      pendingSpecId: persisted.pendingSpecId,
-      initialAttachmentIds: persisted.initialAttachmentIds,
-      resumeConversationId: persisted.resumeConversationId,
-      seedDraftTitle: persisted.seedDraftTitle,
-      seedComposerText: persisted.composerText,
-      seedDraftOverrides: persisted.draftOverrides,
-    })
-    // Eslint: only run on activeProjectId change. We deliberately don't
-    // depend on `explore` — this is a one-shot restore on (re)mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeProjectId])
-
-  // Mirror the live session to localStorage so a refresh-while-open lands
-  // the user back in the same conversation, with composer + draft edits.
-  useEffect(() => {
-    if (!explore || !activeProjectId) return
-    saveActiveExploreSpec({
-      projectId: activeProjectId,
-      idea: explore.idea,
-      pendingSpecId: explore.pendingSpecId,
-      initialAttachmentIds: explore.initialAttachmentIds,
-      resumeConversationId:
-        liveShell.conversationId ?? explore.resumeConversationId,
-      seedDraftTitle:
-        liveShell.draftTitle || explore.seedDraftTitle,
-      composerText: liveShell.composerText || undefined,
-      draftOverrides: hasOverrides(liveShell.draftOverrides)
-        ? liveShell.draftOverrides
-        : undefined,
-    })
-  }, [explore, activeProjectId, liveShell])
-
-  const handleExploreLaunch = useCallback((payload: ExploreLaunchPayload) => {
-    // Mutual exclusion — opening a new explore session parks any current one.
-    parkCurrentExplore()
-    setLiveShell({ conversationId: null, draftTitle: '', composerText: '', draftOverrides: {} })
-    if (!activeProjectId) return
-    setExplore({
-      projectId: activeProjectId,
-      idea: payload.idea,
-      seedDraftOverrides: payload.repositoryIds ? { repositoryIds: payload.repositoryIds } : undefined,
-      pendingSpecId: payload.pendingSpecId,
-      initialAttachmentIds: payload.initialAttachmentIds,
-      initialModel: payload.model,
-      initialProvider: payload.provider,
-      contextScope: payload.contextScope,
-    })
-  }, [parkCurrentExplore, activeProjectId])
-
-  // Restore from a chip click → re-open the shell with the resumed
-  // conversation. Carry forward the chip's label as `seedDraftTitle` so the
-  // shell renders a meaningful header immediately, even before the
-  // `spec_draft.update` WS event refreshes the draft. If a different
-  // session is currently visible, park it as a chip first.
-  usePendingRestore('explore-spec', activeProjectId, (chat) => {
-    if (chat.kind !== 'explore-spec') return
-    parkCurrentExplore()
-    setLiveShell({
-      conversationId: chat.params.resumeConversationId ?? null,
-      draftTitle: chat.label,
-      composerText: chat.params.composerText ?? '',
-      draftOverrides: chat.params.draftOverrides ?? {},
-    })
-    setExplore({
-      projectId: chat.projectId,
-      idea: chat.params.initialIdea,
-      pendingSpecId: chat.params.pendingSpecId,
-      initialAttachmentIds: chat.params.initialAttachmentIds,
-      resumeConversationId: chat.params.resumeConversationId,
-      seedDraftTitle: chat.label,
-      seedComposerText: chat.params.composerText,
-      seedDraftOverrides: chat.params.draftOverrides,
-      editTicket: chat.params.editTicket,
-    })
-  })
-
-  // ⌘K "New spec" / "New spec (Explore)" open the same modal the button opens.
+  // ⌘K "New spec" does what the button does.
   useRegisterPaletteSurface('specs', {
-    openNewSpec: (mode) => { setProposeMode(mode); setProposeOpen(true) },
+    openNewSpec: () => startMission(),
     canMoveFocused: () => !!bulk && lastFocusedCardRef.current !== null && moveTargetsFor(lastFocusedCardRef.current).length > 0,
     openMovePicker: () => {
       const id = lastFocusedCardRef.current
@@ -636,17 +391,15 @@ export function SpecsBoard({
       const tag = (e.target as HTMLElement)?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement)?.isContentEditable) return
       e.preventDefault()
-      setProposeOpen(true)
+      startMission()
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [])
+  }, [startMission])
 
   // `/` focuses the spec search — never while typing elsewhere, with a
-  // modifier held, while a dialog is open, or while the explore shell covers
-  // the board.
+  // modifier held or while a dialog is open.
   useEffect(() => {
-    if (explore) return
     function handleSlash(e: KeyboardEvent) {
       if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return
       const el = e.target as HTMLElement | null
@@ -657,7 +410,7 @@ export function SpecsBoard({
     }
     window.addEventListener('keydown', handleSlash)
     return () => window.removeEventListener('keydown', handleSlash)
-  }, [explore])
+  }, [])
 
   // Width tiers for the command row (measured on the row, not the viewport).
   const [row1Ref, row1W] = useElementWidth<HTMLDivElement>()
@@ -678,10 +431,7 @@ export function SpecsBoard({
   // Whether either status dimension is narrowing the view (drives the empty
   // states + header count pill).
   const statusNarrowed = statusFilter !== 'active' || activeJiraStatus !== null
-  // Specs on a rail leave this column: an empty column with specs on the rails says where they are.
-  const railSpecCount = useMemo(() => new Set(rails.flatMap((rail) => rail.ticketIds)).size, [rails])
   const boardEmpty = tickets.length + doneTickets.length === 0
-  const allOnRails = boardEmpty && railSpecCount > 0
   const hasLastGoodData = tickets.length + doneTickets.length > 0
   const totalSpecs = tickets.length + doneTickets.length
   const shownCount = visibleActiveTickets.length + (showDoneBucket ? visibleDoneTickets.length : 0)
@@ -924,9 +674,6 @@ export function SpecsBoard({
     setPriority: (priority) => { void bulk?.onPriority(selectedIds(), priority as TicketPriority) },
     labelOptions: () => (bulk ? bulk.allLabels.filter((l) => !selectedTickets.every((tk) => (tk.labels ?? []).includes(l))) : []),
     addLabel: (label) => { void bulk?.onLabel(selectedIds(), label, 'add') },
-    railOptions: () => rails.map((r) => ({ id: r.id, label: r.label, running: r.status === 'running' })),
-    addToRail: (railId) => bulk?.onMoveToRail(selectedIds(), railId),
-    launch: () => bulk?.onLaunch(selectedIds()),
     remove: () => { void bulk?.onDelete(selectedIds()) },
     views: () => views.map((v) => ({ id: v.id, name: v.name })),
     switchView: (id) => { const v = views.find((x) => x.id === id); if (v) applyView(v) },
@@ -972,7 +719,7 @@ export function SpecsBoard({
         if (Number.isFinite(id)) lastFocusedCardRef.current = id
       }}
     >
-      {/* Toolbar — rows 1 and 2 line up with the Rails toolbar across the
+      {/* Toolbar — rows 1 and 2 line up with the rails header across the
           splitter. Row 1: title, search, Filters, display, New spec. Row 2:
           the status selector. Row 3 (only while narrowed): active chips. */}
       <BoardToolbar data-testid="specs-toolbar">
@@ -1024,7 +771,7 @@ export function SpecsBoard({
           <Button
             size="sm"
             variant="default"
-            onClick={(e) => { e.stopPropagation(); setProposeOpen(true) }}
+            onClick={(e) => { e.stopPropagation(); startMission() }}
             data-tour="add-spec-btn"
             data-testid="specs-new-spec"
             aria-label={iconOnlyNew ? t('toolbar.newSpec') : undefined}
@@ -1093,8 +840,6 @@ export function SpecsBoard({
                 <p className="text-sm">
                   {isOver
                     ? t('board.dropHere')
-                    : allOnRails
-                      ? t('board.emptyAllOnRails')
                     : boardEmpty
                       ? t('board.emptyNoSpecs')
                       : q !== ''
@@ -1105,10 +850,7 @@ export function SpecsBoard({
                           ? t('board.emptyNoStatusMatch')
                           : t('board.emptyNoActiveSpecs')}
                 </p>
-                {!isOver && allOnRails && (
-                  <p className="text-xs mt-1" data-testid="specs-board-all-on-rails">{t('board.emptyAllOnRailsHint', { count: railSpecCount })}</p>
-                )}
-                {!isOver && boardEmpty && !allOnRails && (
+                {!isOver && boardEmpty && (
                   <>
                     <p className="text-xs mt-1">{t('board.emptyHint')}</p>
                     <HelpHint topic="specsBoard" variant="link" className="mt-2" />
@@ -1126,7 +868,7 @@ export function SpecsBoard({
                   </Button>
                 )}
               </div>
-            ) : viewTier === 'postit' && onMoveToRail ? (
+            ) : viewTier === 'postit' ? (
               <SortableContext items={visibleActiveTickets.map((t) => t.id)} strategy={verticalListSortingStrategy}>
                 <div
                   data-testid="specs-board-postit-grid"
@@ -1141,23 +883,17 @@ export function SpecsBoard({
                       onTicketDelete={onTicketDelete}
                       onTicketStatusChange={onTicketStatusChange}
                       onTicketPriorityChange={onTicketPriorityChange}
-                      rails={rails}
                     >
                       <TicketPostitCard
                         ticket={ticket}
                         selection={cardSelection(ticket)}
-                        rails={rails}
                         onClick={onTicketClick}
-                        onMoveToRail={onMoveToRail}
-                        onOpenFlow={openFlowConversation}
-                        contractRefining={contractRefiningIds.has(ticket.id)}
                         epicChildrenCount={ticket.is_epic ? epicChildCounts.get(ticket.id) ?? 0 : undefined}
                         parentEpicTitle={ticket.parent_epic_id != null ? (epicTitles.get(ticket.parent_epic_id) ?? null) : null}
                         onOpenParentEpic={handleOpenParentEpic}
                         jiggleMode={jiggleMode}
                         onLongPress={onTicketDelete ? enterJiggle : undefined}
                         onDelete={onTicketDelete ? handleCardDelete : undefined}
-                        allowOnReviewRailMove={continuableReviewTicketIds?.has(ticket.id) ?? false}
                       />
                     </MaybeContextMenu>
                   ))}
@@ -1178,21 +914,17 @@ export function SpecsBoard({
                       onTicketDelete={onTicketDelete}
                       onTicketStatusChange={onTicketStatusChange}
                       onTicketPriorityChange={onTicketPriorityChange}
-                      rails={rails}
                     >
                       <SpecCard
                         ticket={ticket}
                         selection={cardSelection(ticket)}
                         onClick={onTicketClick}
-                        contractRefining={contractRefiningIds.has(ticket.id)}
                         epicChildrenCount={ticket.is_epic ? epicChildCounts.get(ticket.id) ?? 0 : undefined}
                         parentEpicTitle={ticket.parent_epic_id != null ? (epicTitles.get(ticket.parent_epic_id) ?? null) : null}
                         onOpenParentEpic={handleOpenParentEpic}
                         jiggleMode={jiggleMode}
                         onLongPress={onTicketDelete ? enterJiggle : undefined}
                         onDelete={onTicketDelete ? handleCardDelete : undefined}
-                        allowOnReviewDrag={continuableReviewTicketIds?.has(ticket.id) ?? false}
-                        onOpenFlow={openFlowConversation}
                       />
                     </MaybeContextMenu>
                   ))}
@@ -1233,7 +965,7 @@ export function SpecsBoard({
                         : t('board.emptyNoCompleted')}
                 </p>
               </div>
-            ) : viewTier === 'postit' && onMoveToRail ? (
+            ) : viewTier === 'postit' ? (
               <SortableContext items={visibleDoneTickets.map((t) => t.id)} strategy={verticalListSortingStrategy}>
                 <div
                   data-testid="specs-board-done-postit-grid"
@@ -1248,16 +980,11 @@ export function SpecsBoard({
                       onTicketDelete={onTicketDelete}
                       onTicketStatusChange={onTicketStatusChange}
                       onTicketPriorityChange={onTicketPriorityChange}
-                      rails={rails}
                     >
                       <TicketPostitCard
                         ticket={ticket}
                         selection={cardSelection(ticket)}
-                        rails={rails}
                         onClick={onTicketClick}
-                        onMoveToRail={onMoveToRail}
-                        onOpenFlow={openFlowConversation}
-                        contractRefining={contractRefiningIds.has(ticket.id)}
                         epicChildrenCount={ticket.is_epic ? epicChildCounts.get(ticket.id) ?? 0 : undefined}
                         parentEpicTitle={ticket.parent_epic_id != null ? (epicTitles.get(ticket.parent_epic_id) ?? null) : null}
                         onOpenParentEpic={handleOpenParentEpic}
@@ -1279,20 +1006,17 @@ export function SpecsBoard({
                     onTicketDelete={onTicketDelete}
                     onTicketStatusChange={onTicketStatusChange}
                     onTicketPriorityChange={onTicketPriorityChange}
-                    rails={rails}
                   >
                     <SpecCard
                       ticket={ticket}
                       selection={cardSelection(ticket)}
                       onClick={onTicketClick}
-                      contractRefining={contractRefiningIds.has(ticket.id)}
                       epicChildrenCount={ticket.is_epic ? epicChildCounts.get(ticket.id) ?? 0 : undefined}
                       parentEpicTitle={ticket.parent_epic_id != null ? (epicTitles.get(ticket.parent_epic_id) ?? null) : null}
                       onOpenParentEpic={handleOpenParentEpic}
                       jiggleMode={jiggleMode}
                       onLongPress={onTicketDelete ? enterJiggle : undefined}
                       onDelete={onTicketDelete ? handleCardDelete : undefined}
-                      onOpenFlow={openFlowConversation}
                     />
                   </MaybeContextMenu>
                 ))}
@@ -1304,76 +1028,13 @@ export function SpecsBoard({
       </div>
 
       {bulk && (
-        <SpecMovePicker tickets={movePickerTickets} rails={rails} handlers={bulk} onClose={() => setMovePickerIds([])} />
+        <SpecMovePicker tickets={movePickerTickets} handlers={bulk} onClose={() => setMovePickerIds([])} />
       )}
 
       {bulk && selectedTickets.length > 0 && (
-        <SpecsBulkBar selected={selectedTickets} handlers={bulk} rails={rails} onClear={clearSelection} />
+        <SpecsBulkBar selected={selectedTickets} handlers={bulk} onClear={clearSelection} />
       )}
 
-      <ProposeSpecModal
-        open={proposeOpen}
-        initialMode={proposeMode}
-        onClose={() => { setProposeOpen(false); setProposeMode('intent') }}
-        tickets={allTickets ?? tickets}
-        onExploreLaunch={handleExploreLaunch}
-      />
-
-      {explore && activeProjectId && (
-        <ShellErrorBoundary onClose={() => setExplore(null)}>
-        <ExploreSpecShell
-          // Bind component identity to the session so restoring a different
-          // chip remounts the shell from scratch — without this, internal
-          // state (conversationId, useSpecDraftStream subscription, composer
-          // refs) leaks across sessions.
-          key={`${explore.pendingSpecId}:${explore.resumeConversationId ?? 'fresh'}`}
-          initialIdea={explore.idea}
-          pendingSpecId={explore.pendingSpecId}
-          initialAttachmentIds={explore.initialAttachmentIds}
-          initialModel={explore.initialModel}
-          initialProvider={explore.initialProvider}
-          resumeConversationId={explore.resumeConversationId}
-          seedDraftTitle={explore.seedDraftTitle}
-          seedComposerText={explore.seedComposerText}
-          seedDraftOverrides={explore.seedDraftOverrides}
-          editTicket={explore.editTicket}
-          contextScope={explore.contextScope}
-          onStateChange={(s) => setLiveShell(s)}
-          onClose={() => {
-            // Discarding the overlay → wipe any attachments uploaded during
-            // the session (matches Quick path's close-without-submit behaviour).
-            deleteAllAttachments(explore.pendingSpecId).catch(() => {})
-            setExplore(null)
-            clearActiveExploreSpec()
-          }}
-          onMinimize={(conversationId, draftTitle) => {
-            const live = liveShellRef.current
-            minimize({
-              kind: 'explore-spec',
-              projectId: explore.projectId,
-              label: deriveExploreLabel(draftTitle, explore.seedDraftTitle, explore.idea),
-              restoreRoute: '/',
-              params: {
-                initialIdea: explore.idea,
-                pendingSpecId: explore.pendingSpecId,
-                initialAttachmentIds: explore.initialAttachmentIds,
-                resumeConversationId: conversationId ?? undefined,
-                composerText: live.composerText || undefined,
-                draftOverrides: hasOverrides(live.draftOverrides) ? live.draftOverrides : undefined,
-              },
-            })
-            setExplore(null)
-            // Chip persistence takes over from here.
-            clearActiveExploreSpec()
-          }}
-          onTicketCreated={(ticket) => {
-            setExplore(null)
-            clearActiveExploreSpec()
-            onTicketCreated?.(ticket)
-          }}
-        />
-        </ShellErrorBoundary>
-      )}
     </section>
   )
 }
@@ -1383,8 +1044,6 @@ interface MaybeContextMenuProps {
   onTicketDelete?: (ticketId: number) => void
   onTicketStatusChange?: (ticketId: number, status: TicketStatus) => void
   onTicketPriorityChange?: (ticketId: number, priority: TicketPriority) => void
-  /** The project's rails: a spec on one cannot start in Intent (the item says why). */
-  rails?: RailState[]
   children: React.ReactNode
 }
 
@@ -1393,10 +1052,8 @@ function MaybeContextMenu({
   onTicketDelete,
   onTicketStatusChange,
   onTicketPriorityChange,
-  rails = [],
   children,
 }: MaybeContextMenuProps) {
-  const { StartAlternative } = useSpecExtensions()
   if (!onTicketDelete || !onTicketStatusChange || !onTicketPriorityChange) {
     return <>{children}</>
   }
@@ -1406,12 +1063,6 @@ function MaybeContextMenu({
       onDelete={onTicketDelete}
       onStatusChange={onTicketStatusChange}
       onPriorityChange={onTicketPriorityChange}
-      // Another way to work on the spec (Intent: "Start in Intent"), equal to the
-      // rails (drag / Move to Rail); provided by the composition root.
-      extraItems={StartAlternative ? (close) => {
-        const rail = rails.find((candidate) => candidate.ticketIds.includes(ticket.id))
-        return <StartAlternative variant="menu" spec={ticket} rail={rail ? { running: rail.status === 'running' } : null} onDone={close} />
-      } : undefined}
     >
       {children}
     </TicketContextMenu>

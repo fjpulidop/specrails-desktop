@@ -10,13 +10,9 @@
     "emptyNoDoneLabelMatch": "Nessuna spec completata corrisponde alle etichette attive",
     "emptyNoCompleted": "Ancora nessuna spec completata",
     "emptyNoStatusMatch": "Nessuna spec corrisponde allo stato selezionato",
-    "untitledSpec": "Spec senza titolo",
     "doneHeading": "Completate · {{count}}",
     "clearFilters": "Cancella filtri",
-    "emptyNoSearchMatch": "Nessuna spec corrisponde a \"{{query}}\"",
-    "emptyAllOnRails": "Tutte le spec sono su un rail",
-    "emptyAllOnRailsHint_one": "{{count}} spec è nella colonna Rails.",
-    "emptyAllOnRailsHint_other": "{{count}} spec sono nella colonna Rails."
+    "emptyNoSearchMatch": "Nessuna spec corrisponde a \"{{query}}\""
   },
   "status": {
     "todo": "Da fare",
@@ -35,67 +31,16 @@
   "badges": {
     "epic": "Epic",
     "epicWithCount": "Epic · {{count}}",
-    "subSpec": "↑ Sub-Spec",
-    "review": "Revisione",
-    "needsReviewTitle": "Questa spec è stata contrassegnata come completata ma il suo job è terminato con un errore — rivedila",
     "raw": "Raw",
     "rawTitle": "Spec Raw — nessuna generazione AI alla creazione",
-    "contract": "Contract",
-    "openParentEpicTitle": "Apri l'Epic padre #{{id}} · {{title}}",
-    "addendaTitle_one": "{{count}} addendum aperto — viaggia con il prossimo lancio",
-    "addendaTitle_other": "{{count}} addenda aperti — viaggiano con il prossimo lancio",
-    "intentOpenTitle_one": "{{count}} domanda aperta nell’intent",
-    "intentOpenTitle_other": "{{count}} domande aperte nell’intent",
-    "inFlow": "In Intent",
-    "inFlowPaused": "Intent in pausa",
-    "inFlowTitle": "In costruzione con Intent — apri la missione",
-    "inFlowPausedTitle": "Intent in pausa — apri la missione per riprendere"
+    "openParentEpicTitle": "Apri l'Epic padre #{{id}} · {{title}}"
   },
   "card": {
     "deleteSpec": "Elimina spec #{{id}}",
-    "ticketFallbackLabel": "Spec #{{id}}",
-    "dependsOn": "Dipende da {{count}}",
-    "continueEditing": "Continua a modificare",
-    "continueEditingTitle": "Continua a modificare questa spec",
-    "moveToRail": "Sposta su un rail"
-  },
-  "emptyState": {
-    "noTickets": "Ancora nessuna spec",
-    "noTicketsHint": "Crea la tua prima spec o esegui un comando di product backlog per popolare le spec",
-    "createFirst": "Crea la tua prima spec"
+    "dependsOn": "Dipende da {{count}}"
   },
   "errors": {
     "loadFailed": "Impossibile caricare le spec"
-  },
-  "listView": {
-    "status": {
-      "draft": "bozza",
-      "todo": "da fare",
-      "inProgress": "in corso",
-      "onReview": "in revisione",
-      "done": "completato",
-      "cancelled": "annullato"
-    },
-    "filterAll": "Tutti ({{count}})",
-    "statusWithCount": "{{status}} ({{count}})",
-    "allLabels": "Tutte le etichette",
-    "searchPlaceholder": "Cerca...",
-    "columns": {
-      "status": "Stato",
-      "title": "Titolo",
-      "priority": "Priorità",
-      "labels": "Etichette",
-      "updated": "Aggiornato"
-    },
-    "noMatch": "Nessuna spec corrisponde ai filtri",
-    "clearFilters": "Cancella filtri",
-    "loadMore": "Carica altri ({{count}} rimanenti)"
-  },
-  "gridView": {
-    "emptyTodo": "Nessuna spec da fare",
-    "emptyInProgress": "Niente in corso",
-    "emptyDone": "Nessuna spec completata",
-    "cancelledSection": "Annullati ({{count}})"
   },
   "statusFilter": {
     "ariaLabel": "Filtra per stato",
@@ -106,7 +51,6 @@
   },
   "jiraStatusFilter": {
     "ariaLabel": "Filtra per stato Jira",
-    "triggerLabel": "Stato Jira",
     "all": "Tutti gli stati Jira",
     "other": "Altri"
   },
@@ -132,8 +76,6 @@
     "ariaLabel": "Filtra per etichette",
     "all": "Tutte le etichette",
     "empty": "Nessuna etichetta in questo progetto.",
-    "selected_one": "{{count}} etichetta",
-    "selected_other": "{{count}} etichette",
     "clear": "cancella"
   },
   "epicFilter": {
@@ -144,35 +86,6 @@
     "current": "Attuale",
     "all": "Tutti gli sprint",
     "ariaLabel": "Filtra per sprint"
-  },
-  "triage": {
-    "compute": "Triage",
-    "computeTitle": "Stima la dimensione e consiglia un loop per questa spec",
-    "recalculate": "Ricalcola",
-    "recalculating": "Ricalcolo…",
-    "recalculateFailed": "Ricalcolo non riuscito — riprova",
-    "ariaLabel": "Triage della spec #{{id}}",
-    "recommends": "Consiglia {{loop}}",
-    "confidence": {
-      "high": "alta",
-      "medium": "media",
-      "low": "bassa"
-    },
-    "flags": {
-      "publicInterfaces": "API pubblica",
-      "dataModel": "Modello dati",
-      "securitySurface": "Sicurezza",
-      "none": "Nessun impatto su API pubblica, dati o sicurezza"
-    },
-    "filesLikely": "File probabili",
-    "moreFiles_one": "+{{count}} altro file",
-    "moreFiles_other": "+{{count}} altri file",
-    "modelCost": "{{model}} · {{cost}}",
-    "modelOnly": "{{model}} · costo non riportato",
-    "unavailable": "Triage n/d",
-    "unavailableDetail": "Nessun modello disponibile per il triage ({{reason}}).",
-    "failed": "Triage non riuscito",
-    "failedDetail": "Impossibile completare il triage: {{error}}"
   },
   "toolbar": {
     "newSpec": "Nuova spec",
@@ -226,8 +139,6 @@
     "moveTo": "Sposta in",
     "label": "Etichetta",
     "priority": "Priorità",
-    "addToRail": "Aggiungi a un rail",
-    "launchAll": "Avvia selezione",
     "delete": "Elimina",
     "clear": "Deseleziona",
     "clearTitle": "Deseleziona tutto (Esc)",
@@ -241,10 +152,6 @@
     "labelAdd": "Aggiungi etichetta",
     "labelRemove": "Rimuovi etichetta",
     "noLabels": "Questo progetto non ha ancora etichette",
-    "noRails": "Nessun rail disponibile",
-    "railRunning": "in esecuzione",
-    "railSpecs_one": "{{count}} spec",
-    "railSpecs_other": "{{count}} spec",
     "result": {
       "moved_one": "{{count}} spec spostata",
       "moved_other": "{{count}} spec spostate",
@@ -260,15 +167,6 @@
     "partial": "{{ok}} su {{total}} completate · {{failed}} non riuscite",
     "failedAll_one": "Impossibile aggiornare {{count}} spec",
     "failedAll_other": "Impossibile aggiornare {{count}} spec",
-    "launch": {
-      "none": "Nessuna delle spec selezionate può essere avviata ora",
-      "skipBlocked_one": "{{count}} non può ancora essere avviata",
-      "skipBlocked_other": "{{count}} non possono ancora essere avviate",
-      "skipNoRail_one": "{{count}} senza rail libero",
-      "skipNoRail_other": "{{count}} senza rail libero",
-      "skipReviewLimit_one": "{{count}} trattenuta dal limite di revisione",
-      "skipReviewLimit_other": "{{count}} trattenute dal limite di revisione"
-    },
     "more": "Altro"
   },
   "views": {
@@ -303,18 +201,15 @@
   "movePicker": {
     "titleOne": "Sposta la spec #{{id}}",
     "titleMany": "Sposta {{count}} spec",
-    "description": "Scegli uno stato o un rail. Equivale a trascinarvi la scheda.",
+    "description": "Scegli uno stato. Equivale a trascinarvi la scheda.",
     "statusHeading": "Stato",
-    "railHeading": "Rail",
     "jiraLoading": "Caricamento degli stati Jira…",
     "jiraFailed": "Impossibile caricare gli stati Jira.",
     "jiraStatus": "{{status}} (Jira)",
-    "noRails": "Ancora nessun rail.",
-    "running": "In corso",
     "hintNavigate": "spostarsi",
     "hintChoose": "scegliere",
     "hintClose": "chiudere",
     "current": "Attuale",
-    "descriptionOne": "«{{title}}». Scegli uno stato o un rail."
+    "descriptionOne": "«{{title}}». Scegli uno stato."
   }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  assignStepIds, effectiveStatus, effectiveSteps, helperLabel, normalizePlan, parseStepMarker, planNote, planStatus, resolveMarker, resolveStepRef,
+  assignStepIds, effectiveStatus, effectiveSteps, helperLabel, normalizePlan, parseStepMarker, planNote, planStatus, resolveMarker,
   stepSimilarity, type HelperLink, type PlanStep,
 } from './mission-plan-model'
 
@@ -76,16 +76,6 @@ describe('plan model v2: markers and references', () => {
     expect(resolveMarker(plan, parseStepMarker('[step 9] nothing')!)).toBeNull()
     expect(helperLabel('[paso 2] Construye las posturas')).toBe('Construye las posturas')
   })
-
-  it('resolves a delegated step\'s free reference: marker, number, id, text or a close rewording', () => {
-    expect(resolveStepRef(plan, '[step 3] sfx')?.id).toBe('cart-sfx')
-    expect(resolveStepRef(plan, '2')?.id).toBe('s2')
-    expect(resolveStepRef(plan, 'step 2')?.id).toBe('s2')
-    expect(resolveStepRef(plan, 'cart-sfx')?.id).toBe('cart-sfx')
-    expect(resolveStepRef(plan, 'postures')?.id).toBe('s2')
-    expect(resolveStepRef(plan, 'The minecart')?.id).toBe('s1')
-    expect(resolveStepRef(plan, 'Unrelated database migration')).toBeNull()
-  })
 })
 
 describe('plan model v2: the Specrails overlay', () => {
@@ -93,20 +83,17 @@ describe('plan model v2: the Specrails overlay', () => {
     expect(effectiveStatus('completed', [helper({ state: 'running' })])).toBe('completed')
   })
 
-  it('a live helper or running delegated step moves a step to in_progress, whatever the agent said', () => {
+  it('a live helper moves a step to in_progress, whatever the agent said', () => {
     expect(effectiveStatus('pending', [helper({ state: 'running' })])).toBe('in_progress')
-    expect(effectiveStatus('blocked', [helper({ kind: 'step', state: 'running' })])).toBe('in_progress')
+    expect(effectiveStatus('blocked', [helper({ state: 'running' })])).toBe('in_progress')
   })
 
   it('every helper finished and the step not completed: review (the agent verifies)', () => {
     expect(effectiveStatus('in_progress', [helper({ state: 'done', endedAt: 't' }), helper({ id: 'h2', state: 'failed', endedAt: 't' })])).toBe('review')
-    expect(effectiveStatus('pending', [helper({ kind: 'step', state: 'done', endedAt: 't' })])).toBe('review')
+    expect(effectiveStatus('pending', [helper({ state: 'done', endedAt: 't' })])).toBe('review')
   })
 
-  it('the latest delegated attempt stuck: blocked; the agent\'s own blocked stays; cancelled helpers do not count', () => {
-    expect(effectiveStatus('in_progress', [helper({ kind: 'step', state: 'blocked', endedAt: 't' })])).toBe('blocked')
-    // A newer attempt that integrated clears the older failure.
-    expect(effectiveStatus('in_progress', [helper({ kind: 'step', state: 'blocked', startedAt: '1' }), helper({ kind: 'step', id: 'h2', state: 'done', startedAt: '2' })])).toBe('review')
+  it('the agent\'s own blocked stays; cancelled helpers do not count', () => {
     expect(effectiveStatus('blocked', [helper({ state: 'done' })])).toBe('blocked')
     expect(effectiveStatus('pending', [helper({ state: 'cancelled' })])).toBe('pending')
     expect(effectiveStatus('in_progress', [])).toBe('in_progress')
@@ -127,11 +114,11 @@ describe('plan model v2: the Specrails overlay', () => {
     const note = planNote([
       { id: 's1', content: 'Minecart', status: 'in_progress', helpers: [{ kind: 'subagent', id: 'a', label: 'x', state: 'running' }, { kind: 'subagent', id: 'b', label: 'y', state: 'running' }] },
       { id: 's2', content: 'Postures', status: 'review', agentStatus: 'in_progress' },
-      { id: 's3', content: 'Sounds', status: 'blocked', helpers: [{ kind: 'step', id: 'd', label: 'z', state: 'blocked' }] },
+      { id: 's3', content: 'Sounds', status: 'blocked' },
       { id: 's4', content: 'Score', status: 'pending' },
       { id: 's5', content: 'Intro', status: 'completed' },
     ])
-    expect(note).toContain('1. [>] Minecart · 2 helpers live\n2. [?] Postures · helpers done: verify\n3. [!] Sounds · delegated step stuck\n4. [ ] Score\n5. [x] Intro')
+    expect(note).toContain('1. [>] Minecart · 2 helpers live\n2. [?] Postures · helpers done: verify\n3. [!] Sounds\n4. [ ] Score\n5. [x] Intro')
     expect(note).toContain('[step N]')
   })
 })

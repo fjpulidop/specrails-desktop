@@ -8,7 +8,7 @@ const execFileAsync = promisify(execFile)
 export type GhRunner = (args: string[]) => Promise<string>
 
 /** `gh <args>` → stdout. Never prompts; GitHub output never reaches logs. */
-export const runGh: GhRunner = async (args) => {
+const runGh: GhRunner = async (args) => {
   const { stdout } = await execFileAsync('gh', args, {
     env: { ...process.env, GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1', NO_COLOR: '1' },
     timeout: 15_000,
@@ -32,7 +32,7 @@ function isNotFound(error: unknown): boolean {
   return /HTTP 404|Not Found/i.test(text)
 }
 
-export interface GithubCliPortDeps {
+interface GithubCliPortDeps {
   run?: GhRunner
   fetchImpl?: typeof fetch
   now?: () => number

@@ -6,7 +6,7 @@
   "loading": "正在检查你的项目…",
   "empty": {
     "title": "暂无待处理事项",
-    "description": "所有项目的评审、提问和失败都会在发生时出现在这里。"
+    "description": "所有项目中停止或等待你确认的 Spec、等待中的链以及已达到的限额都会显示在这里。"
   },
   "error": {
     "title": "无法加载待处理列表",
@@ -14,27 +14,22 @@
     "retry": "重试"
   },
   "kinds": {
-    "review": "评审就绪",
-    "question": "等待你的回答",
-    "failed": "失败",
-    "blocked": "已阻塞",
-    "budget": "因预算暂停",
     "jira": "Jira 同步失败",
-    "failedNoCause": "在交付前停止",
     "capReached": "工作已暂停",
-    "chain": "里程碑已暂停",
-    "chainCheckpoint": "里程碑等待你确认"
+    "stopped": "Spec 已停止",
+    "amendment": "请求修改一条标准",
+    "deliveryWord": "就绪：等待你的确认",
+    "deliveryFindings": "审查发现仍在阻止它",
+    "chainStopped": "链在等待一个已停止的 Spec",
+    "chainHeld": "链已暂缓"
   },
   "actions": {
     "open": "打开",
-    "openReview": "打开评审",
-    "answer": "回答",
-    "resume": "继续",
     "retry": "重试",
     "raiseCap": "调高上限",
-    "resumeChain": "继续",
-    "continueChain": "继续下一步",
-    "openMission": "打开任务"
+    "openMission": "打开任务",
+    "openSpec": "打开 Spec",
+    "openChain": "打开链"
   },
   "working": "处理中…",
   "rowLabel": "{{action}}：{{title}}",
@@ -55,33 +50,26 @@
     "title": "{{label}}（{{shortcut}}）"
   },
   "toast": {
-    "resumed": "运行已继续",
-    "retried": "已加入重试队列",
-    "resumeFailed": "无法继续该运行",
+    "retried": "正在重试 Jira 更新",
     "retryFailed": "无法重试 Jira 更新",
-    "stillOverBudget": "仍超出每日预算",
     "done": "已标记为完成",
     "snoozed": "已推迟到 {{when}}",
     "undo": "撤销",
-    "stillOverBudget_week": "仍超出每周预算",
-    "stillOverBudget_month": "仍超出每月预算",
     "muted": "已将 {{project}} 的通知静音",
     "unmuted": "已重新开启 {{project}} 的通知",
-    "muteFailed": "无法更改该项目的通知",
-    "chainResumed": "里程碑已继续",
-    "chainResumeFailed": "无法继续该里程碑"
+    "muteFailed": "无法更改该项目的通知"
   },
   "cap": {
     "title": {
       "project": {
-        "day": "已达到项目每日预算",
-        "week": "已达到项目每周预算",
-        "month": "已达到项目每月预算"
+        "day": "已达到项目每日上限",
+        "week": "已达到项目每周上限",
+        "month": "已达到项目每月上限"
       },
       "desktop": {
-        "day": "已达到全局每日预算",
-        "week": "已达到全局每周预算",
-        "month": "已达到全局每月预算"
+        "day": "已达到全局每日上限",
+        "week": "已达到全局每周上限",
+        "month": "已达到全局每月上限"
       }
     },
     "detail": "已花费 {{spent}} / {{budget}}"
@@ -96,29 +84,10 @@
   },
   "attempt": "第 {{number}} 次尝试",
   "chain": {
-    "title": "里程碑 {{n}}",
     "progress": "已完成 {{done}}/{{total}} 个轨道",
-    "reason": {
-      "chunk_failed": "有轨道失败了",
-      "chunk_stalled": "有轨道卡住了",
-      "chunk_stopped": "有轨道被停止了",
-      "provider_limit": "已达到提供商的使用上限",
-      "head_missing": "缺少作为基础的分支",
-      "head_discarded": "作为基础的分支已被丢弃",
-      "run_lost": "某个轨道的执行丢失了",
-      "rail_limit_reached": "没有空闲的轨道",
-      "launch_rejected": "有轨道无法启动",
-      "integration_failed": "集成最后一个轨道需要你处理",
-      "paused": "已暂停"
-    }
+    "specs": "已完成 {{done}}/{{total}} 个 Spec"
   },
   "missionCard": {
-    "railLaunch": "启动提议",
-    "flowOffer": "Intent 还是直接实现？",
-    "prCiOffer": "修复失败的 CI？",
     "networkWait": "连接已断开 · 等你处理"
-  },
-  "card": {
-    "pr": "PR #{{number}}"
   }
 }

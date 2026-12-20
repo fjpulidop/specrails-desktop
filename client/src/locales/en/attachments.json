@@ -2,23 +2,12 @@
   "removeFile": "Remove {{name}}",
   "errors": {
     "uploadFailed": "Upload failed ({{status}})",
-    "uploadFailedFile": "Upload failed: {{name}}",
     "deleteFailed": "Delete failed ({{status}})",
     "bulkDeleteFailed": "Bulk delete failed ({{status}})",
     "listFailed": "List failed ({{status}})",
     "fetchFailed": "Fetch failed ({{status}})",
     "removeFailed": "Failed to remove attachment",
     "loadFailed": "Failed to load attachment"
-  },
-  "chip": {
-    "uploading": "Uploading…",
-    "genericFile": "file"
-  },
-  "editor": {
-    "attachFiles": "Attach files",
-    "uploadingFiles_one": "Uploading {{count}} file…",
-    "uploadingFiles_other": "Uploading {{count}} files…",
-    "dropToAddContext": "Drop to add context"
   },
   "section": {
     "ariaLabel": "Attachments",
@@ -34,8 +23,5 @@
     "loading": "Loading attachment...",
     "loadError": "Could not load attachment: {{error}}",
     "previewUnavailable": "Preview not available for this file type."
-  },
-  "sessionBar": {
-    "empty": "No pinned resources — drop files or click Add"
   }
 }

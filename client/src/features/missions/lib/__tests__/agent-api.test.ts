@@ -14,7 +14,7 @@ function mockFetch(body: unknown, ok = true, status = 200) {
 
 const conv = {
   id: 'c1', title: null, provider: 'claude', model: null, session_id: null,
-  pinned_project_id: null, tier_level: 0 as const, archivedAt: null, created_at: '', updated_at: '',
+  pinned_project_id: null, archivedAt: null, created_at: '', updated_at: '',
 }
 
 describe('agent-api', () => {
@@ -29,6 +29,11 @@ describe('agent-api', () => {
     const fetch = mockFetch({ conversations: [conv] })
     expect(await api.listAgentConversations({ archiveScope })).toEqual([conv])
     expect(fetch).toHaveBeenCalledWith(expect.stringContaining(`/api/agent/conversations?archiveScope=${archiveScope}`))
+  })
+
+  it('reads a body without the list as no conversations, never undefined (the demo crashed on it)', async () => {
+    mockFetch({})
+    expect(await api.listAgentConversations()).toEqual([])
   })
 
   it('defaults list scope to Active', async () => {
@@ -59,7 +64,7 @@ describe('agent-api', () => {
 
   it('creates a conversation (POST body)', async () => {
     const f = mockFetch({ conversation: conv })
-    const out = await api.createAgentConversation({ provider: 'claude', tierLevel: 1 })
+    const out = await api.createAgentConversation({ provider: 'claude' })
     expect(out).toEqual(conv)
     expect(f).toHaveBeenCalledWith(expect.stringContaining('/api/agent/conversations'), expect.objectContaining({ method: 'POST' }))
   })
@@ -71,7 +76,7 @@ describe('agent-api', () => {
   })
 
   it('starts from scratch through the existing API, preserving source settings without copying history', async () => {
-    const source = { ...conv, provider: 'codex', model: 'selected-model', pinned_project_id: 'project', tier_level: 3, reasoning_effort: 'high' }
+    const source = { ...conv, provider: 'codex', model: 'selected-model', pinned_project_id: 'project', reasoning_effort: 'high' }
     const f = mockFetch({ conversation: source, messages: [{ id: 'selected' }] })
     f.mockResolvedValueOnce({ ok: true, status: 200, text: async () => JSON.stringify({ conversation: source, messages: [{ id: 'selected' }] }) })
     f.mockResolvedValueOnce({ ok: true, status: 201, text: async () => JSON.stringify({ conversation: { ...source, id: 'new' } }) })
@@ -80,7 +85,7 @@ describe('agent-api', () => {
       [expect.stringContaining('/conversations/source%2Fa')],
       [expect.stringMatching(/\/conversations$/), {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ provider: 'codex', model: 'selected-model', pinnedProjectId: 'project', tierLevel: 3, reasoningEffort: 'high' }),
+        body: JSON.stringify({ provider: 'codex', model: 'selected-model', pinnedProjectId: 'project', reasoningEffort: 'high' }),
       }],
     ])
   })
@@ -106,7 +111,7 @@ describe('agent-api', () => {
     await api.deleteAgentConversation('c1')
     expect(del).toHaveBeenCalledWith(expect.stringContaining('/c1'), expect.objectContaining({ method: 'DELETE' }))
     const send = mockFetch({ accepted: true, queued: false })
-    expect(await api.sendAgentMessage('c1', 'hi', { tierLevel: 2 })).toEqual({ queued: false })
+    expect(await api.sendAgentMessage('c1', 'hi')).toEqual({ queued: false })
     expect(send).toHaveBeenCalledWith(expect.stringContaining('/c1/send'), expect.objectContaining({ method: 'POST' }))
     const sendQueued = mockFetch({ accepted: true, queued: true })
     expect(await api.sendAgentMessage('c1', 'later', { queueId: 'q-1' })).toEqual({ queued: true })
@@ -120,7 +125,7 @@ describe('agent-api', () => {
     expect(ab).toHaveBeenCalledWith(expect.stringContaining('/c1/abort'), expect.objectContaining({ method: 'POST' }))
   })
 
-  it('sends an Intent session interrupt and falls back to a normal send when the Intent already ended', async () => {
+  it('sends an explicit interrupt and falls back to a normal send when the server no longer takes one', async () => {
     const ok = mockFetch({ accepted: true, queued: true, deliveryMode: 'interrupt' })
     expect(await api.sendAgentMessage('c1', 'make it blue', { queueId: 'q-9', deliveryMode: 'interrupt' })).toEqual({ queued: true, deliveryMode: 'interrupt' })
     expect(JSON.parse(String((ok.mock.calls[0] as [string, RequestInit])[1].body))).toMatchObject({ deliveryMode: 'interrupt', queueId: 'q-9' })
@@ -190,12 +195,6 @@ describe('agent-api', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
   })
 
-  it('does not claim delivery decisions or checkout succeeded when another frontend returns HTML200', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('<!DOCTYPE html><h1>Frontend</h1>', { status: 200 })))
-    expect(await api.postRailPrDecision('p1', { prDeliveryId: 'd1', action: 'merge-local', expectedDecision: 'on_review' })).toMatchObject({ kind: 'failed', detail: expect.stringContaining('web page instead of JSON') })
-    expect(await api.postRailPrCheckout('p1', 'd1')).toMatchObject({ kind: 'failed', error: 'invalid_api_response' })
-  })
-
   it.each([
     () => api.deleteAgentConversation('c1'),
     () => api.deleteAgentAttachment('c1', 'attachment-1'),
@@ -206,17 +205,23 @@ describe('agent-api', () => {
     await expect(mutate()).rejects.toThrow('mutation refused')
   })
 
-  it('preserves an unknown delivery conflict as a failure instead of saying it was resolved', async () => {
-    mockFetch({ error: 'delivery_not_verified', detail: 'The implementation commit is missing.' }, false, 409)
-    expect(await api.postRailPrDecision('p1', { prDeliveryId: 'd1', action: 'merge-local', expectedDecision: 'on_review' })).toEqual({
-      kind: 'failed', detail: 'The implementation commit is missing.', snapshot: null,
-    })
-  })
-
-  it('returns the checked out branch and preserved-worktree warnings', async () => {
-    mockFetch({ ok: true, branch: 'feat/local', cleanupWarnings: ['preserved modified worktree', null, 3] })
-    expect(await api.postRailPrCheckout('p1', 'd1')).toEqual({
-      kind: 'ok', branch: 'feat/local', cleanupWarnings: ['preserved modified worktree'],
+  it('saves a card decision on its message and reports a refusal instead of claiming it was saved', async () => {
+    const stored = { kind: 'workspace-plan', proposalIndex: 0, status: 'accepted', at: '2026-12-19T10:00:00.000Z' }
+    const respond = (ok: boolean, status: number, body: unknown) => {
+      const fn = vi.fn(async () => ({ ok, status, json: async () => body, text: async () => JSON.stringify(body) }))
+      vi.stubGlobal('fetch', fn)
+      return fn
+    }
+    const saved = respond(true, 200, { message: { intents: [stored] } })
+    expect(await api.patchAgentMessageIntent('c1', 'm1', { kind: 'workspace-plan', proposalIndex: 0, status: 'accepted' })).toEqual({ ok: true, intent: stored })
+    const [url, init] = saved.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toContain('/c1/messages/m1/intent')
+    expect(init.method).toBe('PATCH')
+    expect(JSON.parse(String(init.body))).toEqual({ kind: 'workspace-plan', proposalIndex: 0, status: 'accepted' })
+    // Decided elsewhere first: the refusal carries the decision that stands.
+    respond(false, 409, { error: 'intent_already_set', message: { intents: [{ ...stored, status: 'dismissed' }] } })
+    expect(await api.patchAgentMessageIntent('c1', 'm1', { kind: 'workspace-plan', proposalIndex: 0, status: 'accepted' })).toEqual({
+      ok: false, status: 409, error: 'intent_already_set', intent: { ...stored, status: 'dismissed' },
     })
   })
 })

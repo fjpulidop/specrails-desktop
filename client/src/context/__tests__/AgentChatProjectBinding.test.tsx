@@ -37,7 +37,6 @@ const conv = {
   model: null,
   session_id: null,
   pinned_project_id: null as string | null,
-  tier_level: 0 as const,
   created_at: '',
   updated_at: '',
 }

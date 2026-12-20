@@ -8,7 +8,7 @@ import type { SocketLike } from './mobile-ws'
 // mobile semantics so nothing downstream changes:
 //   - push frames + per-subscription filtering + redaction + log batching  →
 //     reused verbatim by presenting the channel to MobileWsBridge as a SocketLike.
-//   - control frames (subscribe / watch_job / unwatch_job)                  →
+//   - control frames (subscribe / watch_missions)                             →
 //     delivered straight to that same bridge.
 //   - hello → welcome (device registration + token)                        → new.
 //   - rpc → rpc_result (the /v1 allow-list)                                → new.
@@ -49,9 +49,9 @@ export const PROBE_EVERY_MS = 15_000
  * it comes back. Only applied where a sign of life can be observed without the
  * phone's app (transport acknowledgements) or the phone said it answers pings.
  */
-export const SILENT_AFTER_MS = 60_000
+const SILENT_AFTER_MS = 60_000
 /** Data waiting for a channel that acknowledges none of it for this long: the peer is gone. */
-export const DRAIN_STALL_MS = 30_000
+const DRAIN_STALL_MS = 30_000
 /**
  * When a device says hello on a new channel, each of its older channels must
  * show life within this long or be closed: a phone back from the background
@@ -334,10 +334,10 @@ export interface DataChannelPeerDeps {
 }
 
 /** How long a phone has to answer that it is still there, once the person confirmed a pairing by code. */
-export const PAIR_ACK_WAIT_MS = 5000
+const PAIR_ACK_WAIT_MS = 5000
 
 /** What a same-device hello did to an older channel: kept, asked to show life, or closed. */
-export type ReplacementOutcome = 'kept' | 'verifying' | 'closed'
+type ReplacementOutcome = 'kept' | 'verifying' | 'closed'
 
 /** One paired companion over one DataChannel. Demultiplexes hello / rpc / control
  *  frames; everything else (push) flows out via the bridge.
@@ -712,7 +712,7 @@ export class DataChannelPeer {
       }
 
       default:
-        // subscribe / watch_job / unwatch_job — reuse the bridge's inbound logic.
+        // subscribe / watch_missions — reuse the bridge's inbound logic.
         if (this._authed) this._sock.deliver(data)
     }
   }

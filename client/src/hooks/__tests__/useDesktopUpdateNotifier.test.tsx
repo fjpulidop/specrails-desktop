@@ -318,7 +318,7 @@ describe('DesktopUpdateToast', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Update' }))
       fireEvent.click(await screen.findByRole('button', { name: 'Restart' }))
       expect(await screen.findByText('Work is still running')).toBeInTheDocument()
-      expect(screen.getByText('Restarting now stops 2 mission turns · 1 run.')).toBeInTheDocument()
+      expect(screen.getByText('Restarting now stops 2 mission turns · 1 Spec being built.')).toBeInTheDocument()
       expect(invokeMock).not.toHaveBeenCalled()
 
       fireEvent.click(screen.getByRole('button', { name: 'Install when nothing is running' }))

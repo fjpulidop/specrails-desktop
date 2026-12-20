@@ -37,16 +37,16 @@ import { getAdapter } from '../../../providers/registry'
 import { _resetAgentCapabilitiesForTest, revokeAgentCapability } from '../../../mcp/agent-capability'
 import { SessionRequestError, type InitializeResult, type SessionEvent, type SessionEventEnvelope, type SessionHostClient } from '../../agent-sessions'
 import { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-registry'
-import { createAgentConversation, findAgentSystemMessages, updateAgentConversation } from '../../agents/runtime/agent-store'
-import { AgentChatManager, MISSION_AUTO_CONTINUE_KIND, MISSION_HEALED_KIND } from './agent-chat-manager'
-import { MISSION_NETWORK_WAIT_KIND, listNetworkWaits } from './mission-network-wait'
+import { createAgentConversation, findAgentSystemMessages } from '../../agents/runtime/agent-store'
+import { AgentChatManager, MISSION_HEALED_KIND } from './agent-chat-manager'
+import { MISSION_NETWORK_WAIT_KIND, listNetworkWaits, writeNetworkWait } from './mission-network-wait'
 import { projectMissionState } from '../../../mcp/v2/projectors/mission-state'
 import { getAgentInput } from './agent-input-store'
-import { FLOW_SYSTEM_PROMPT } from './agent-flow-prompt'
+// The build turn's instructions (harness/runtime/build-turns.ts), the persona every build session opens with.
+import { BUILD_INSTRUCTIONS as FLOW_SYSTEM_PROMPT } from '../../harness/domain/instructions'
 import { FLOW_SESSION_BOUNDARY, type IntentTurn } from './flow-turn-context'
 import { MissionCoreSessions } from './mission-core-sessions'
 import { backgroundTurnOf } from './mission-live'
-import { readMissionAutonomy } from './mission-autonomy'
 import { STUCK_AFTER_MS } from './mission-supervisor'
 import { setAgentChatManager } from './agent-chat-registry'
 
@@ -231,7 +231,6 @@ describe('mission input delivery', () => {
       db, registry, port: 4200, broadcast: (message) => broadcasts.push(message), adapterFor: getAdapter,
       availability: async () => ({ enabled: true, flag: 'auto', reason: 'test' }), projectKey: () => null, revokeCapability: revokeAgentCapability,
       subagentPolicy: () => 'enabled',
-      backgroundMaxMs: (conversation) => manager.autonomyBackgroundMaxMs(conversation),
       promptGraceMs: 30,
     })
     manager.setCoreSessions(coreSessions)
@@ -406,54 +405,33 @@ describe('mission input delivery', () => {
     })
   })
 
-  describe('autonomy that survives limits', () => {
+  describe('a mission never continues on its own (only a rail does)', () => {
     const plan = (conversationId: string) => manager.upsertSystemRow(conversationId, {
       kind: 'mission-plan', title: 'Overnight', source: 'specrails', at: '2026-12-12T22:00:00.000Z',
       steps: [{ content: 'Build the importer', status: 'completed' }, { content: 'Run the e2e suite', status: 'in_progress' }, { content: 'Open the PR', status: 'pending' }],
     }, `mission-plan:${conversationId}:1`)
     const flowTurn = (): IntentTurn => ({ flowId: 'f1', cwd: '/wt/f1', branch: 'feat/x', coreSessionId: 'flow:f1', systemPrompt: FLOW_SYSTEM_PROMPT, policy: FLOW_SESSION_BOUNDARY })
 
-    it('an autonomous Intent continues on its own after Core retires it for its limit, with a quiet row and a capped budget', async () => {
-      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku', tierLevel: 3 })
+    it('starts no turn when Core retires a session for its limit, even with plan work left, and asks Core for no longer window', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
       flow = flowTurn()
       await manager.sendMessage(conversation.id, 'finish the plan overnight')
       await waitFor(() => done().length === 1)
-      // The autonomous Intent session gets the longer background window.
-      expect(host.requests.find((request) => request.method === 'session.open' && request.params.sessionId === 'flow:f1')!.params.policy).toMatchObject({ limits: { backgroundMaxMs: 8 * 60 * 60 * 1000 } })
+      // Core's own background limit applies to the Intent session.
+      expect(host.requests.find((request) => request.method === 'session.open' && request.params.sessionId === 'flow:f1')!.params.policy).not.toHaveProperty('limits')
       plan(conversation.id)
-      host.emit('flow:f1', [{ type: 'session.process', state: 'retired', generation: 1, reason: 'limit' }])
-      await waitFor(() => sends().length === 2)
-      expect((sends()[1]!.params.input as { text: string }).text).toMatch(/background time limit[\s\S]*Continue the open plan/)
-      await waitFor(() => done().length === 2)
-      const row = findAgentSystemMessages(db, conversation.id, (content) => content.includes(MISSION_AUTO_CONTINUE_KIND))
-      expect(JSON.parse(row[0]!.content)).toMatchObject({ status: 'continued', reason: 'limit', attempt: 1, max: 6 })
-      expect(readMissionAutonomy(db, conversation.id).continues).toHaveLength(1)
-      // The same retirement again is a no-op; the daily cap stops further continuations.
-      host.emit('flow:f1', [{ type: 'session.process', state: 'retired', generation: 1, reason: 'limit' }])
-      manager.setMissionAutonomy(conversation.id, { maxAutoContinuesPerDay: 1 })
-      host.emit('flow:f1', [{ type: 'session.process', state: 'retired', generation: 2, reason: 'stalled' }])
-      await new Promise((resolve) => setTimeout(resolve, 30))
-      expect(sends()).toHaveLength(2)
-      expect(findAgentSystemMessages(db, conversation.id, (content) => content.includes('"status":"capped"'))).toHaveLength(1)
-    })
-
-    it('never continues on its own when the mission is not autonomous, the setting is off, the plan is done or the retirement is normal', async () => {
-      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku', tierLevel: 2 })
-      await manager.sendMessage(conversation.id, 'work')
-      await waitFor(() => done().length === 1)
-      plan(conversation.id)
+      for (const [generation, reason] of [[1, 'limit'], [2, 'stalled']] as const) host.emit('flow:f1', [{ type: 'session.process', state: 'retired', generation, reason }])
+      flow = null
       host.emit(conversation.id, [{ type: 'session.process', state: 'retired', generation: 1, reason: 'limit' }])
-      updateAgentConversation(db, conversation.id, { tier_level: 3 })
-      host.emit(conversation.id, [{ type: 'session.process', state: 'retired', generation: 2, reason: 'idle' }])
-      manager.setMissionAutonomy(conversation.id, { autoContinue: false })
-      host.emit(conversation.id, [{ type: 'session.process', state: 'retired', generation: 3, reason: 'limit' }])
       await new Promise((resolve) => setTimeout(resolve, 30))
+      await manager.superviseNow()
       expect(sends()).toHaveLength(1)
-      expect(manager.missionAutonomy(conversation.id)).toMatchObject({ applies: true, settings: { autoContinue: false }, overrides: { autoContinue: false } })
+      expect(findAgentSystemMessages(db, conversation.id, (content) => content.includes('mission-auto-continue'))).toEqual([])
+      expect(manager.supervisorState(conversation.id)).not.toHaveProperty('autoContinue')
     })
 
-    it('keeps the machine awake while the agent works on its own, and for an autonomous mission with plan work left', async () => {
-      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku', tierLevel: 3 })
+    it('keeps the machine awake only while work runs, never for plan work left', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
       await firstTurn(conversation.id)
       // The projection settles to idle once Core's last events are applied.
       await waitFor(() => !manager.keepAwakeMissions().working.includes(conversation.id))
@@ -462,11 +440,8 @@ describe('mission input delivery', () => {
       host.endAgentTurn(conversation.id)
       host.emit(conversation.id, [{ type: 'subagents.settled', settled: true, live: 0 }, { type: 'session.phase', phase: 'idle' }])
       await waitFor(() => !manager.keepAwakeMissions().working.includes(conversation.id))
-      expect(manager.keepAwakeMissions().waiting).not.toContain(conversation.id)
       plan(conversation.id)
-      expect(manager.keepAwakeMissions().waiting).toContain(conversation.id)
-      manager.setMissionAutonomy(conversation.id, { autoContinue: false })
-      expect(manager.keepAwakeMissions().waiting).not.toContain(conversation.id)
+      expect(manager.keepAwakeMissions()).toEqual({ working: [] })
     })
   })
   describe('waiting for the provider\'s network', () => {
@@ -481,12 +456,12 @@ describe('mission input delivery', () => {
       manager.setNetworkProbe(async () => reachable)
     })
 
-    it('waits instead of failing, holds the queue, and an autonomous mission continues by itself when the API answers', async () => {
-      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku', tierLevel: 3 })
+    it('waits instead of failing, holds the queue, and retries the interrupted turn once when the API answers', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
       host.failWith = { text: UNREACHABLE, failure: network }
       await manager.sendMessage(conversation.id, 'build the importer', { queueId: 'q-build' })
       await waitFor(() => manager.networkWait(conversation.id) !== null)
-      expect(manager.networkWait(conversation.id)).toMatchObject({ mode: 'auto', paused: false, provider: 'claude', reason: UNREACHABLE, queued: 0 })
+      expect(manager.networkWait(conversation.id)).toMatchObject({ mode: 'retry_once', paused: false, provider: 'claude', reason: UNREACHABLE, queued: 0 })
       expect(rows(conversation.id, 'lost')).toHaveLength(1)
       expect(broadcasts.some((message) => message.type === 'agent_network_wait' && message.conversationId === conversation.id)).toBe(true)
       expect(listNetworkWaits(db).map((wait) => wait.conversationId)).toEqual([conversation.id])
@@ -500,7 +475,7 @@ describe('mission input delivery', () => {
 
       // MCP: the mission waits (hold network) and offers continue now, pause and stop waiting.
       const supervisor = manager.supervisorState(conversation.id)
-      expect(supervisor.networkWait).toMatchObject({ mode: 'auto', queued: 1 })
+      expect(supervisor.networkWait).toMatchObject({ mode: 'retry_once', queued: 1 })
       const state = projectMissionState({
         ref: { kind: 'mission', id: conversation.id } as never, conversationId: conversation.id, updatedAt: '', archived: false, busy: false, queued: 1, cards: [], limitContinueAt: null, limit: null, projectSlug: null,
         networkWait: { ...supervisor.networkWait!, nextProbeAt: supervisor.networkWait!.nextProbeAt },
@@ -523,12 +498,10 @@ describe('mission input delivery', () => {
       expect(manager.networkWait(conversation.id)).toBeNull()
       expect(rows(conversation.id, 'resumed')).toHaveLength(1)
       expect(listNetworkWaits(db)).toEqual([])
-      // A resume is not an automatic continuation: the daily cap is untouched.
-      expect(readMissionAutonomy(db, conversation.id).continues).toHaveLength(0)
     })
 
-    it('a mission that is not autonomous retries once when the network is back; a second loss is the person\'s', async () => {
-      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku', tierLevel: 2 })
+    it('every mission retries once when the network is back; a second loss is the person\'s', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
       host.failWith = { text: UNREACHABLE, failure: network }
       await manager.sendMessage(conversation.id, 'refactor the parser')
       await waitFor(() => manager.networkWait(conversation.id) !== null)
@@ -555,7 +528,7 @@ describe('mission input delivery', () => {
     })
 
     it('reads an older Core\'s untyped failure by the CLI\'s words, and pauses or waits again on request', async () => {
-      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku', tierLevel: 3 })
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
       host.failWith = { text: 'API Error: Connection error.' }
       await manager.sendMessage(conversation.id, 'continue')
       await waitFor(() => manager.networkWait(conversation.id) !== null)
@@ -569,7 +542,7 @@ describe('mission input delivery', () => {
     })
 
     it('never waits for a failure that is not the provider\'s network: the queue moves as before', async () => {
-      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku', tierLevel: 3 })
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
       host.failWith = { text: 'Error: connect ECONNREFUSED 127.0.0.1:4173' }
       await manager.sendMessage(conversation.id, 'run the e2e suite', { queueId: 'q-e2e' })
       await manager.sendMessage(conversation.id, 'and then report', { queueId: 'q-report' })
@@ -579,7 +552,7 @@ describe('mission input delivery', () => {
     })
 
     it('a wait outlives the app: a new manager restores it and continues when the API answers', async () => {
-      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku', tierLevel: 3 })
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
       host.failWith = { text: UNREACHABLE, failure: network }
       await manager.sendMessage(conversation.id, 'ship it')
       await waitFor(() => manager.networkWait(conversation.id) !== null)
@@ -588,9 +561,13 @@ describe('mission input delivery', () => {
       // a network wait holds: it never reached the provider. Quitting keeps it too.
       await manager.shutdown()
       expect(getAgentInput(db, conversation.id, 'q-held')).toMatchObject({ status: 'pending' })
+      // A wait an older version stored in `auto` comes back with the one retry every mission has.
+      const stored = listNetworkWaits(db).find((wait) => wait.conversationId === conversation.id)!.state
+      expect(stored.mode).toBe('retry_once')
+      writeNetworkWait(db, conversation.id, { ...stored, mode: 'auto' })
       const restarted = new AgentChatManager(() => {}, db, 4200, null)
       try {
-        expect(restarted.networkWait(conversation.id)).toMatchObject({ mode: 'auto', provider: 'claude', queued: 1 })
+        expect(restarted.networkWait(conversation.id)).toMatchObject({ mode: 'retry_once', provider: 'claude', queued: 1 })
         expect(restarted.pendingMessages(conversation.id)).toMatchObject([{ queueId: 'q-held', text: 'and add a test' }])
         expect(getAgentInput(db, conversation.id, 'q-held')).toMatchObject({ status: 'pending' })
       } finally { await restarted.shutdown() }

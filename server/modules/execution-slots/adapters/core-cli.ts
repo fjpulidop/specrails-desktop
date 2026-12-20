@@ -14,7 +14,7 @@ export interface CoreSlotCommand {
 
 type ExecFile = (file: string, args: string[], options: { env: NodeJS.ProcessEnv; timeout: number; windowsHide: boolean; maxBuffer: number }, callback: (error: Error | null, stdout: string, stderr: string) => void) => void
 
-export function parseStaleRelease(stdout: string): { removed: RemovedSlotEntry[] } {
+function parseStaleRelease(stdout: string): { removed: RemovedSlotEntry[] } {
   const line = stdout.trim().split(/\r?\n/).reverse().find((entry) => entry.startsWith('{'))
   if (!line) throw new Error('Core printed no release report')
   const value = JSON.parse(line) as { type?: unknown; removed?: unknown }

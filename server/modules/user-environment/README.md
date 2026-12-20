@@ -19,11 +19,11 @@ Nothing here branches on a provider id; readers and writers are keyed by format.
 | --- | --- |
 | Parsing settings / config.toml / hooks, counts and names, conflict codes, carried-settings merge and strip, the app setting | [domain.ts](domain.ts) (pure) |
 | Reading config homes (fixture-testable `home` / `env`), the per-provider view | [adapters/detect.ts](adapters/detect.ts) |
-| Carrying into the app-owned mission cwd (sidecar) and Intent worktrees (overlay), CLAUDE.md import inlining | [adapters/carry.ts](adapters/carry.ts) |
+| Carrying into the app-owned mission cwd (sidecar) and the checkout of a Spec a conversation is building (overlay), CLAUDE.md import inlining | [adapters/carry.ts](adapters/carry.ts) |
 | Worktree mechanics: links, the managed local settings, the instructions rule, removal by every full pass | `applyUserScopeOverlay`, `userScope` in [worktree-overlay.ts](../../worktree-overlay.ts); `resolveOverlaySources` ([isolated-worktree.ts](../delivery/runtime/isolated-worktree.ts)) always passes the user scope root |
 | `desktop_settings.user_environment` (`{ carry }`, absent = on) | [adapters/settings.ts](adapters/settings.ts) |
 | `GET/PATCH /api/user-environment` | [adapters/http.ts](adapters/http.ts) |
-| Composition (carrier on mission and Intent turns, detector, router) | [server/index.ts](../../index.ts); `AgentChatManager.setUserEnvironment` |
+| Composition (carrier on every mission turn and every turn that builds a Spec, detector, router) | [server/index.ts](../../index.ts): `AgentChatManager.setUserEnvironment` and the build turn's `prepareTurn` |
 | MCP v2 | `specrails_system(action: "environment")` (inventory, `project` adds that project's scope); `specrails_settings` section `user_environment` (`carry`) |
 | Client | [client/src/features/user-environment](../../../client/src/features/user-environment/README.md): one line on the Welcome screen and in Project settings ▸ Agent instructions |
 
@@ -36,9 +36,9 @@ Nothing here branches on a provider id; readers and writers are keyed by format.
 - Carrying never replaces the policy hook or the connectors' deny-list, never
   replaces an entry it did not make, and is recognised exactly (sidecar,
   overlay manifest), never by guessing.
-- In worktrees, every full overlay pass returns to Specrails' baseline: rails,
-  loops and hand-off never inherit what an Intent session carried, and nothing
-  carried reaches a commit or the Intent diff.
+- In worktrees, every full overlay pass (`prepareIsolatedWorktree`) returns to
+  Specrails' baseline, removing what a conversation carried; nothing carried
+  reaches a commit.
 - `env` and permission rules are never carried (values may be secrets; an
   `ask` would stall an unattended session).
 

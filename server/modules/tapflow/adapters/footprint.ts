@@ -7,13 +7,13 @@
 import { execFile } from 'node:child_process'
 import { parseTopMemory, type ProcessMemory } from '../domain'
 
-export type RunTop = () => Promise<string>
+type RunTop = () => Promise<string>
 
 const defaultRunTop: RunTop = () => new Promise((resolve, reject) => {
   execFile('top', ['-l', '1', '-stats', 'pid,mem,cmprs', '-n', '5000'], { timeout: 5_000, maxBuffer: 8 * 1024 * 1024 }, (err, stdout) => (err ? reject(err) : resolve(stdout)))
 })
 
-export interface FootprintReader {
+interface FootprintReader {
   /** Footprints known for these pids now (possibly up to `ttlMs` old); starts a refresh when stale. */
   current(pids: readonly number[]): Map<number, ProcessMemory>
 }

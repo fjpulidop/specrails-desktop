@@ -56,27 +56,24 @@ Nested calls pass through in Core (`SPECRAILS_SLOT_HELD`).
 ## Agent environment
 
 Only while the selected Core advertises `slots: 1` and the project declares a
-class: `resolveProjectAgentEnv` (rails, loops, missions, every project agent
-spawn) puts `~/.specrails/bin/projects/<slug>` and `~/.specrails/bin` first on
-PATH (after the login-shell PATH) and sets `SPECRAILS_SLOT` (the wrapper),
-`SPECRAILS_SLOT_SCOPE=<slug>` and `SPECRAILS_SLOT_LABEL` (`<project> · <job
-command>` for rails; the project name otherwise). A Core session host gets it
-whenever the Core supports slots (`always`, label `<project> · missions`),
-because the host outlives settings changes: a class declared later applies to
-its open sessions through the shims, the hook ledger and the turn note.
+class: `resolveProjectAgentEnv` (every project agent spawn) puts
+`~/.specrails/bin/projects/<slug>` and `~/.specrails/bin` first on PATH (after the
+login-shell PATH) and sets `SPECRAILS_SLOT` (the wrapper), `SPECRAILS_SLOT_SCOPE=<slug>`
+and `SPECRAILS_SLOT_LABEL` (`slotLabel`: the project name, plus a detail when the
+caller gives one). A Core session host gets it whenever the Core supports slots
+(`always`, label `<project> · missions`), because the host outlives settings changes:
+a class declared later applies to its open sessions through the shims, the hook
+ledger and the turn note.
 
 ## What agents read
 
-- Missions and Intent: one line per turn, ` | Slots: heavy=any heavy command;
-  e2e=suite-runner,"run e2e *"` (an Intent turn carries it in `intentTurnNote`'s
-  optional `slots` input, a mission turn in its prefix), and one persona line
+- Missions: one line per turn, ` | Slots: heavy=any heavy command;
+  e2e=suite-runner,"run e2e *"` (`slotTurnNote`), and one persona line
   (`SLOT_PERSONA_LINE`) while the pinned project declares classes
-  (`AgentChatManager.setSlotTurnContext`, wired in `server/index.ts`). Codex
-  missions outside Intent read the operator core from their cwd file, so they
-  get the turn line but not the persona line.
-- Rails and loops: one self-contained line appended to every role definition of
-  a new run (`appendRoleContextNote` in the runtime bridge, via
-  `projectRuntime.slotNote`); resumes keep the frozen config.
+  (`AgentChatManager.setSlotTurnContext`, wired in `server/index.ts`). A turn that
+  builds a Spec carries the line in `intentTurnNote`'s optional `slots` input; any
+  other turn in its prefix. Codex missions that build no Spec read the operator core
+  from their cwd file, so they get the turn line but not the persona line.
 - Claude: the policy hook turns back a Bash call that runs a declared command or
   matching command line outside `sr-slot` with the wrapped form (agent-facing
   guidance, never audited). Codex has no hook: shims and notes.

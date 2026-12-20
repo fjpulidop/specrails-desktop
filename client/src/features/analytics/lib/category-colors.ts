@@ -16,12 +16,7 @@ export function useCategoryColors(): Record<SpendCategory, string> {
   return useMemo(() => categoryColors(theme.chart), [theme.chart])
 }
 
-/** A surface draws in its category's colour. */
-export function surfaceColor(colors: Record<SpendCategory, string>, surface: string): string {
-  return colors[categoryForSurface(surface)]
-}
-
-export interface CategorySpend { category: SpendCategory; costUsd: number; count: number }
+interface CategorySpend { category: SpendCategory; costUsd: number; count: number }
 
 /**
  * Spend per category in canonical order, from `byCategory` when the server

@@ -6,17 +6,12 @@ const toastMock = vi.hoisted(() => Object.assign(vi.fn(), { warning: vi.fn(), di
 vi.mock('sonner', () => ({ toast: toastMock }))
 
 const chat = vi.hoisted(() => ({
-  active: null as null | { tier_level: number },
-  draftTierLevel: 0,
-  cycleTier: vi.fn(async () => {}),
-  setTier: vi.fn(async () => {}),
+  active: null as null | { id: string },
 }))
 vi.mock('../../context/AgentChatContext', () => ({ useAgentChat: () => chat }))
 
-import { renderHook } from '@testing-library/react'
 import { AgentContextPalette, AgentPlusMenu } from '../AgentContextPalette'
 import { AgentMessage } from '../AgentMessage'
-import { useGuardedTierCycle } from '../../hooks/useGuardedTierCycle'
 
 const item = (id: string, title: string, group = 'Specs'): AgentPaletteItem => ({ id, title, group, icon: 'spec', insertText: `#${id} ` } as unknown as AgentPaletteItem)
 
@@ -33,7 +28,6 @@ function mountPalette(anchorTop: number, anchorBottom = anchorTop + 120) {
 beforeEach(() => {
   vi.clearAllMocks()
   chat.active = null
-  chat.draftTierLevel = 0
 })
 
 describe('AgentContextPalette placement', () => {
@@ -171,46 +165,5 @@ describe('AgentMessage reading and copying', () => {
     expect(yes).toHaveAttribute('aria-keyshortcuts', 'Alt+1')
     expect(no).toHaveAttribute('aria-keyshortcuts', 'Alt+2')
     expect(yes.className).toContain('focus-visible:ring-2')
-  })
-})
-
-describe('useGuardedTierCycle', () => {
-  it('raises immediately below Autonomous', () => {
-    chat.draftTierLevel = 1
-    const { result } = renderHook(() => useGuardedTierCycle())
-    act(() => result.current())
-    expect(chat.cycleTier).toHaveBeenCalledTimes(1)
-    expect(toastMock.warning).not.toHaveBeenCalled()
-  })
-
-  it('never enters Autonomous on ⇧⇥ alone: it asks, and the confirm action switches', () => {
-    chat.draftTierLevel = 2
-    const { result } = renderHook(() => useGuardedTierCycle())
-    act(() => result.current())
-    expect(chat.cycleTier).not.toHaveBeenCalled()
-    expect(chat.setTier).not.toHaveBeenCalled()
-    expect(toastMock.warning).toHaveBeenCalledWith('Autonomous can delete and kill processes.', expect.objectContaining({
-      action: expect.objectContaining({ label: 'Switch to Autonomous' }),
-    }))
-    const options = toastMock.warning.mock.calls[0][1] as { action: { onClick: () => void } }
-    act(() => options.action.onClick())
-    expect(chat.setTier).toHaveBeenCalledWith(3)
-  })
-
-  it('a second ⇧⇥ while the confirm is pending skips Autonomous back to Observe', () => {
-    chat.draftTierLevel = 2
-    const { result } = renderHook(() => useGuardedTierCycle())
-    act(() => result.current())
-    act(() => result.current())
-    expect(chat.setTier).toHaveBeenCalledWith(0)
-    expect(toastMock.dismiss).toHaveBeenCalled()
-  })
-
-  it('lowers from Autonomous without asking', () => {
-    chat.active = { tier_level: 3 }
-    const { result } = renderHook(() => useGuardedTierCycle())
-    act(() => result.current())
-    expect(chat.cycleTier).toHaveBeenCalledTimes(1)
-    expect(toastMock.warning).not.toHaveBeenCalled()
   })
 })

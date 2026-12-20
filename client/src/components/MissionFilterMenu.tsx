@@ -5,7 +5,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 
 /** Which missions the sidebar lists: every current one, only those working now, or the archived. */
 export type MissionFilter = 'all' | 'active' | 'archived'
-export const MISSION_FILTERS: readonly MissionFilter[] = ['all', 'active', 'archived']
+const MISSION_FILTERS: readonly MissionFilter[] = ['all', 'active', 'archived']
 
 /**
  * The sidebar's one mission filter: an icon that opens the three choices. "All"

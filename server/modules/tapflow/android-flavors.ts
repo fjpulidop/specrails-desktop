@@ -1,13 +1,13 @@
 /**
- * The product flavors an Android module's build script declares, the pure part (OpenSpec change
- * `build-one-android-variant-first`): the first build of an app assembles one variant instead of all of them.
+ * The product flavors an Android module's build script declares, the pure part: the app's own tests run on
+ * one variant instead of all of them.
  *
  * Build scripts are code, read here with patterns: what is not read plainly (several flavor dimensions, flavors
- * made in a loop or a convention plugin) is null, and the build assembles every variant as before.
+ * made in a loop or a convention plugin) is null, and the tests run without naming a flavor.
  */
 import type { ProjectFiles } from './mobile-project'
 
-export interface AndroidFlavors {
+interface AndroidFlavors {
   /** Every flavor the script declares, in its order. */
   flavors: string[]
   /** The one a first build assembles: the default one, else the first by name. */
@@ -95,46 +95,4 @@ export function readProductFlavors(files: ProjectFiles, appRoot: string, module:
     if (text !== null) return productFlavors(text)
   }
   return null
-}
-
-/** Which properties file a build passes to Gradle (the project's setting): the flavor's tracked one, a named one, or none. */
-export type GradlePropertiesChoice = { mode: 'auto' } | { mode: 'none' } | { mode: 'file'; file: string }
-
-/** Where a project keeps the configuration of a flavor by convention (`properties/store.properties`). */
-export function flavorPropertiesFile(appRoot: string, flavor: string): string {
-  return join(appRoot, 'properties', `${flavor}.properties`)
-}
-
-/** How many keys a `.properties` text defines (its values are never read here). */
-export function propertiesKeyCount(text: string): number {
-  let count = 0
-  let continued = false
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.replace(/^\s+/, '')
-    const wasContinued = continued
-    continued = /(^|[^\\])(\\\\)*\\$/.test(line)
-    if (wasContinued || !line || line.startsWith('#') || line.startsWith('!')) continue
-    count++
-  }
-  return count
-}
-
-/**
- * A Gradle init script that gives every project the keys of one properties file as project properties
- * (`findProperty`), unless the build already defines them (`-P`, `gradle.properties`). Gradle reads the file
- * itself: no value is copied here.
- */
-export function gradlePropertiesInitScript(file: string): string {
-  const quote = (text: string) => `'${text.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
-  return `// Specrails: the keys of a properties file of this project, passed to the build as project properties.
-allprojects { project ->
-  def file = new File(${quote(file)})
-  if (file.isFile()) {
-    def props = new Properties()
-    def input = new FileInputStream(file)
-    try { props.load(input) } finally { input.close() }
-    props.each { key, value -> if (!project.hasProperty(key as String)) project.ext.set(key as String, value) }
-  }
-}
-`
 }

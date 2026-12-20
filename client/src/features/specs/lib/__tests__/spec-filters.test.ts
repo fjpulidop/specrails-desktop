@@ -1,11 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import {
-  loadSpecFilters,
-  saveSpecFilters,
-  isEmptySpecFilters,
-  EMPTY_SPEC_FILTERS,
-  type SpecFilters,
-} from '../spec-filters'
+import { loadSpecFilters, saveSpecFilters, isEmptySpecFilters, type SpecFilters } from '../spec-filters'
 
 const KEY = (p: string) => `specrails-desktop:spec-filters:${p}`
 
@@ -63,7 +57,7 @@ describe('spec-filters', () => {
   it('removes the key (and reads as empty) when all filters cleared', () => {
     saveSpecFilters('p1', mk({ epic: 'A', labels: new Set(['l']) }))
     expect(localStorage.getItem(KEY('p1'))).not.toBeNull()
-    saveSpecFilters('p1', EMPTY_SPEC_FILTERS)
+    saveSpecFilters('p1', mk())
     expect(localStorage.getItem(KEY('p1'))).toBeNull()
     expect(isEmptySpecFilters(loadSpecFilters('p1'))).toBe(true)
   })

@@ -24,7 +24,7 @@ export interface AgentInstructionsView {
   effective: 'project' | 'app' | 'none'
 }
 
-export function agentInstructionsView(ports: AgentInstructionsHttpPorts): AgentInstructionsView {
+function agentInstructionsView(ports: AgentInstructionsHttpPorts): AgentInstructionsView {
   const stored = ports.store.read()
   const global = ports.readGlobal()
   return {

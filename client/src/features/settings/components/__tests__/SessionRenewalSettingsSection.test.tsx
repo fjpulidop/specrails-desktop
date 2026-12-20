@@ -65,29 +65,6 @@ describe('session renewal settings', () => {
     await waitFor(() => expect(writes()).toEqual([{ method: 'PATCH', body: { sessionRenewal: { atPercent: 70, atTokens: 300_000 } } }]), { timeout: 10_000 })
   })
 
-  it('how a paused Intent resumes: from the handoff by default, the conversation on request (app), or as the app (project)', async () => {
-    respond({ sessionRenewal: null, sessionRenewalEffective: { mode: 'step-boundary', atPercent: 60, atTokens: 200_000, resumeWith: 'handoff' } }, {})
-    const { unmount } = render(<GlobalSessionRenewalSection />)
-    const resume = await screen.findByTestId('session-renewal-resume', {}, { timeout: 10_000 })
-    expect(resume).toHaveTextContent('Start from the handoff saved at pause')
-    fireEvent.keyDown(resume, { key: 'ArrowDown' })
-    fireEvent.click(await screen.findByRole('option', { name: 'Re-read the conversation' }))
-    await waitFor(() => expect(writes()).toEqual([{ method: 'PUT', body: { sessionRenewal: { resumeWith: 'history' } } }]), { timeout: 10_000 })
-    // Back to the default: the override is cleared.
-    fireEvent.keyDown(screen.getByTestId('session-renewal-resume'), { key: 'ArrowDown' })
-    fireEvent.click(await screen.findByRole('option', { name: 'Start from the handoff saved at pause' }))
-    await waitFor(() => expect(writes().at(-1)).toEqual({ method: 'PUT', body: { sessionRenewal: null } }), { timeout: 10_000 })
-    unmount()
-
-    respond({ sessionRenewal: { resumeWith: 'history' }, sessionRenewalEffective: { mode: 'step-boundary', atPercent: 60, atTokens: 200_000, resumeWith: 'history' } }, { sessionRenewal: { resumeWith: 'handoff' } })
-    render(<ProjectSessionRenewalSection />)
-    const project = await screen.findByTestId('session-renewal-resume', {}, { timeout: 10_000 })
-    expect(project).toHaveTextContent('Start from the handoff saved at pause')
-    fireEvent.keyDown(project, { key: 'ArrowDown' })
-    fireEvent.click(await screen.findByRole('option', { name: 'Same as the app' }))
-    await waitFor(() => expect(writes()).toEqual([{ method: 'PATCH', body: { sessionRenewal: null } }]), { timeout: 10_000 })
-  })
-
   it('reverts and reports when saving fails', async () => {
     respond({ sessionRenewal: null }, {}, false)
     render(<GlobalSessionRenewalSection />)

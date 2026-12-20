@@ -30,10 +30,7 @@ vi.mock('../../hooks/useDesktop', () => ({
     activeProjectId: 'proj-1',
     projects: [],
     isLoading: false,
-    setupProjectIds: new Set(),
     setActiveProjectId: vi.fn(),
-    startSetupWizard: vi.fn(),
-    completeSetupWizard: vi.fn(),
     addProject: vi.fn(),
     removeProject: vi.fn(),
   }),
@@ -98,7 +95,7 @@ describe('SettingsPage - extended coverage', () => {
   it('handles fetch failure gracefully (config remains null)', async () => {
     global.fetch = vi.fn()
       .mockResolvedValueOnce({ ok: false })                                                                // GET /config fails
-      .mockResolvedValue({ ok: true, json: async () => ({ agents: [], pipelineTelemetryEnabled: false, orchestratorModel: 'sonnet' }) }) // all others succeed
+      .mockResolvedValue({ ok: true, json: async () => ({ agents: [] }) }) // all others succeed
     render(<SettingsPage />)
 
     await waitFor(() => {
@@ -117,78 +114,6 @@ describe('SettingsPage - extended coverage', () => {
     expect(screen.queryByPlaceholderText(/e\.g\. 5\.00/i)).toBeNull()
   })
 
-  it('loads prePrompt from project settings', async () => {
-    global.fetch = vi.fn().mockImplementation((url: string) => {
-      if (String(url).endsWith('/settings')) {
-        return Promise.resolve({
-          ok: true,
-          json: async () => ({ pipelineTelemetryEnabled: false, orchestratorModel: 'sonnet', prePrompt: 'Always add release notes.' }),
-        })
-      }
-      if (String(url).endsWith('/budget')) {
-        return Promise.resolve({ ok: true, json: async () => ({ dailyBudgetUsd: null, jobCostThresholdUsd: null }) })
-      }
-      if (String(url).includes('/terminal-settings')) {
-        return Promise.resolve({ ok: true, json: async () => ({ resolved: { fontFamily: 'mono', fontSize: 12, renderMode: 'auto', copyOnSelect: false, shellIntegrationEnabled: true, notifyOnCompletion: true, imageRendering: true, longCommandThresholdMs: 60000 }, override: {}, desktopDefaults: { fontFamily: 'mono', fontSize: 12, renderMode: 'auto', copyOnSelect: false, shellIntegrationEnabled: true, notifyOnCompletion: true, imageRendering: true, longCommandThresholdMs: 60000 } }) })
-      }
-      return Promise.resolve({ ok: true, json: async () => mockConfig })
-    })
-
-    render(<SettingsPage />)
-    await waitFor(() => {
-      expect(screen.getByLabelText('Pre-prompt')).toHaveValue('Always add release notes.')
-    })
-  })
-
-  it('saves prePrompt successfully', async () => {
-    const user = userEvent.setup()
-    const { toast } = await import('sonner')
-    const fetchMock = vi.fn().mockImplementation((url: string, opts?: RequestInit) => {
-      if (String(url).endsWith('/settings') && opts?.method === 'PATCH') {
-        return Promise.resolve({
-          ok: true,
-          json: async () => ({
-            ok: true,
-            settings: {
-              pipelineTelemetryEnabled: false,
-              orchestratorModel: 'sonnet',
-              prePrompt: 'Always write migration notes.',
-            },
-          }),
-        })
-      }
-      if (String(url).endsWith('/settings')) {
-        return Promise.resolve({
-          ok: true,
-          json: async () => ({ pipelineTelemetryEnabled: false, orchestratorModel: 'sonnet', prePrompt: '' }),
-        })
-      }
-      if (String(url).endsWith('/budget')) {
-        return Promise.resolve({ ok: true, json: async () => ({ dailyBudgetUsd: null, jobCostThresholdUsd: null }) })
-      }
-      return Promise.resolve({ ok: true, json: async () => mockConfig })
-    })
-    global.fetch = fetchMock
-
-    render(<SettingsPage />)
-    await waitFor(() => {
-      expect(screen.getByLabelText('Pre-prompt')).toBeInTheDocument()
-    })
-
-    await user.type(screen.getByLabelText('Pre-prompt'), 'Always write migration notes.')
-    await user.click(screen.getByRole('button', { name: /save pre-prompt/i }))
-
-    await waitFor(() => {
-      const patchCall = fetchMock.mock.calls.find(
-        ([url, opts]: [string, RequestInit]) =>
-          String(url).endsWith('/settings') && opts?.method === 'PATCH'
-      )
-      expect(patchCall).toBeDefined()
-      expect(JSON.parse(patchCall![1].body as string)).toEqual({ prePrompt: 'Always write migration notes.' })
-      expect(toast.success).toHaveBeenCalledWith('Pre-prompt saved')
-    })
-  })
-
   it('does not write the daily limit from Settings any more: it only links to the Budget panel', async () => {
     const user = userEvent.setup()
     const requests: Array<{ url: string; method: string }> = []
@@ -198,7 +123,7 @@ describe('SettingsPage - extended coverage', () => {
       requests.push({ url: u, method })
       if (u.endsWith('/config')) return Promise.resolve({ ok: true, json: async () => ({ ...mockConfig, dailyBudgetUsd: 5.0 }) })
       if (u.endsWith('/budget')) return Promise.resolve({ ok: true, json: async () => ({ dailyBudgetUsd: 5.0 }) })
-      if (u.endsWith('/settings')) return Promise.resolve({ ok: true, json: async () => ({ pipelineTelemetryEnabled: false, orchestratorModel: 'sonnet' }) })
+      if (u.endsWith('/settings')) return Promise.resolve({ ok: true, json: async () => ({}) })
       return Promise.resolve({ ok: true, json: async () => ({ agents: [] }), text: async () => '{}' })
     })
     render(<SettingsPage />)

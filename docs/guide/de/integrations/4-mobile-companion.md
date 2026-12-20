@@ -1,6 +1,6 @@
 # Der mobile Companion {#mobile-companion}
 
-Specrails Companion ist die Smartphone- und Tablet-App zu deinem Specrails Desktop. Damit entscheidest du über Lieferungen, beantwortest, was dich braucht, verfolgst und steuerst Missionen, während der Agent schreibt, rettest Läufe und startest die nächste Arbeit. Sie ist eine Fernbedienung für deinen eigenen Desktop: Die Arbeit läuft weiter auf deinem Computer.
+Specrails Companion ist die Smartphone- und Tablet-App zu deinem Specrails Desktop. Damit verfolgst und steuerst du Missionen, legst Specs fest und speicherst sie, baust sie live oder startest sie auf einem Rail, beantwortest, was dich braucht, und behältst deine Ausgaben im Blick. Sie ist eine Fernbedienung für deinen eigenen Desktop: Die Arbeit läuft weiter auf deinem Computer.
 
 ## Bevor du anfängst
 
@@ -23,63 +23,51 @@ Du kannst ein Smartphone mit mehreren Desktops koppeln, etwa dem Mac im Büro un
 ## Dich in der App zurechtfinden
 
 - **Das Menü.** Tippe auf den runden Knopf oben links oder wische auf dem ersten Bildschirm nach rechts. Es enthält **Braucht dich**, deine **Projekte**, deine Missionen unter **Zuletzt** und **Alle anzeigen**. Unten liegen **Einstellungen**, **Suchen** und **Neue Mission**.
-- **Suchen.** **Suchen** im Menü findet Missionen (Titel und Nachrichten), Specs, Läufe, Dateien und Projekte, nach Art gruppiert.
+- **Suchen.** **Suchen** im Menü findet Missionen (Titel und Nachrichten), Specs, Dateien und Projekte, nach Art gruppiert.
 - **Zurück und Vorwärts.** Wische nach rechts, um zurückzugehen, und nach links, um vorwärtszugehen, wie in einem Browser. Während du wischst, erscheint darunter der Bildschirm, zu dem du wechselst.
-- **Startseite.** **Woran arbeiten wir?** Wähle darunter ein Projekt und ein Modell, beschreibe die Mission und sende sie ab. Darüber listet die Karte **Braucht dich** offene Entscheidungen: Fragen von Agenten und fertige Reviews.
+- **Startseite.** **Woran arbeiten wir?** Wähle darunter ein Projekt und ein Modell, beschreibe die Mission und sende sie ab. Darüber listet die Karte **Braucht dich**, was auf dich wartet.
 
 ## Was du vom Smartphone aus tun kannst
-
-### Startseite
-
-**Nach einem Neustart von Desktop.** Hat Desktop neu gestartet, während Arbeit lief, sagt eine Karte, was unterbrochen wurde. **Missionen fortsetzen** zeigt zuerst die Kosten; **Schließen** lässt sie, wie sie sind. Ein unterbrochener Lauf öffnet sich auf seinem eigenen Bildschirm.
 
 ### Missionen
 
 In einer Mission kannst du:
 
-- die Antwort lesen, während der Agent sie schreibt, und sehen, was er gerade tut: Über dem Nachrichtenfeld nennt eine Pille seinen aktuellen Schritt, andere öffnen seinen Plan und seine Agenten, falls es sie gibt;
+- die Antwort lesen, während der Agent sie schreibt, und sehen, was er gerade tut: Über dem Nachrichtenfeld ist die erste Pille die Spec der Mission (wo sie steht und was noch fehlt), andere öffnen ihren Plan und ihre Agenten;
 - eine Nachricht schicken, während er arbeitet: Sie wartet unter **Für den nächsten Zug eingereiht**, wo du sie bearbeiten, **Jetzt steuern** oder entfernen kannst. Ohne Verbindung geht sie von selbst raus, sobald die Verbindung wieder da ist;
 - mit **+** ein Foto oder eine Datei anhängen;
-- über ihre Karten entscheiden: die Spec erstellen, zuweisen, in Intent oder auf einer Rail bauen, die CI des PR reparieren, einen fehlgeschlagenen Lauf neu starten oder gleich dort über die Lieferung entscheiden (zusammenführen, den PR veröffentlichen, Änderungen anfordern oder verwerfen);
-- die Apps sehen, die der Agent gestartet hat, mit der Adresse, unter der du sie in deinem Netz öffnest;
-- nach einem Nutzungslimit weitermachen oder ihren Intent pausieren oder übergeben.
+- die Apps sehen, die der Agent gestartet hat, mit der Adresse, unter der du sie in deinem Netz öffnest.
 
-Unter jeder Antwort des Agenten stehen **Kopieren** und **Ab hier abzweigen**. Eine Abzweigung ist eine neue Mission mit dem Gespräch bis zu dieser Stelle. Sie öffnet sich sofort, und dort, wo der kopierte Verlauf endet, verweist eine Zeile **Erstellt aus** auf die ursprüngliche Mission. Das Menü **…** der Mission bietet **In eine neue Mission abzweigen**, **Umbenennen**, **Zu Favoriten hinzufügen**, **Archivieren** und **In den Papierkorb** (mit **Rückgängig**). Die Favoriten sind dieselben wie in Desktop.
+Unter jeder Antwort des Agenten stehen **Kopieren** und **Ab hier abzweigen**. Eine Abzweigung ist eine neue Mission mit dem Gespräch bis zu dieser Stelle. Das Menü **…** der Mission bietet **In eine neue Mission abzweigen**, **Umbenennen**, **Zu Favoriten hinzufügen**, **Archivieren** und **In den Papierkorb** (mit **Rückgängig**). Die Favoriten sind dieselben wie in Desktop.
 
-### Board und Rails
+### Eine Spec
 
-Die Leiste unten in einer Mission wechselt zwischen Chat, **Board** und **Analysen**. **Board** hat zwei Tabs, **Specs** und **Rails**.
+Der Spec-Bildschirm öffnet sich über die Pille im Chat, vom Board oder von den Rails aus. Er kann, was das Spec-Panel in Desktop kann:
 
-- **Specs.** Erstelle Specs (schnell, erkundend oder geschrieben), bearbeite sie, hänge ein Foto an, verschiebe sie auf eine Rail oder lösche sie. Eine Spec zeigt ihren vollständigen Text und ihre Akzeptanzkriterien.
-- **Notizen für den nächsten Start.** Mit **Notiz hinzufügen** sagst du dem Agenten in einer Spec, was er beim nächsten Lauf dieser Spec ändern soll. Du kannst eine Notiz zurückstellen und später **Wieder verwenden**.
-- **Rails.** Jede Rail zeigt ihren Loop, ihre Engine und ihre Specs, mit **Starten** und Abbrechen. Sind zwei oder mehr bereit, startet **Alle Rails starten** sie gemeinsam. Zuerst siehst du die Kostenprognose von Desktop.
+- **Solange sie ein Intent ist**: ihn korrigieren, seine Kriterien annehmen, seine Fragen beantworten oder dem Agenten überlassen, ihn mit einem neuen Leser prüfen und als Spec speichern. Text, der einen Pfad deines Computers enthält, lässt sich auf dem Smartphone nicht bearbeiten: Ändere ihn in Desktop.
+- **Gespeichert**: sie live bauen oder mit ihrem Limit auf einem Rail starten.
+- **Wird gebaut**: jedes Kriterium mit seinem Nachweis, was vor der Lieferung noch fehlt, die letzte Verifizierung, das Review, Entscheidungen, Regeln und was die Aufsicht getan hat. Alles, was auf dich wartet, ist eine Karte mit ihrer Entscheidung.
+- **Geliefert**: ob GitHub ihren Pull Request jetzt hineinlässt, unten am Bildschirm fixiert, während die Spec darüber scrollt, mit **Mergen**; wenn ihr Agent es in Ordnung bringen kann, **Konflikte lösen**, **Prüfungen beheben** oder **Aktualisieren**. Siehe [Mergen](../building/3-verification-review-and-delivery.md#merging).
 
-### Läufe
+Die Regeln unter **Der Rechner** und **Was nur ein Mensch hat** werden auf dem Smartphone angezeigt, aber in Desktop geändert.
 
-Ein Lauf öffnet sich mit seinem Ergebnis: wo er anhielt und warum. Darunter stehen die Wege zur Rettung, die Desktop selbst anbietet; der empfohlene steht oben, mit dem, was er tun wird. Zum Beispiel:
+### Board, Rails und Ketten
 
-- **Fortsetzen** macht beim fehlgeschlagenen Schritt mit derselben Spec weiter.
-- **Mit einer Anweisung fortsetzen** tut dasselbe, mit deinen Worten für den Agenten.
-- **Weiter zum Review** schickt die Arbeit sofort zur Prüfung.
-- **Neu beginnen** führt sie noch einmal von vorn aus.
-- Hat der Anbieter sein Nutzungslimit erreicht, kannst du mit einem anderen Anbieter weitermachen.
+Die Leiste unten in einer Mission wechselt zwischen Chat, **Board** und **Analytics**. Auf dem **Board** zeigt jede Karte den Zustand ihrer Spec. **Rails** listet die Specs, die der Agent allein baut, mit Zeit und Ausgaben gemessen an ihrem Limit. Darüber erscheinen die Ketten: Starte eine und lege dabei fest, wer ihre Specs baut und welches Limit für alle gilt, halte sie mit **Anhalten** an, starte sie mit **Erneut starten** neu und merge sie mit **Mergen**, sobald sie fertig ist. Ordnen, Umbenennen und Auflösen einer Kette geschieht in Desktop.
 
-Solange ein Lauf läuft, schickt ihm **Dem Agenten sagen** eine Notiz. Er liest sie in seinem nächsten Zug, ohne den Lauf anzuhalten. Du kannst ihn auch pausieren und fortsetzen. Darunter stehen Kosten, Dauer, Modell und Schritte, mit einer **Übersicht** und dem vollständigen **Protokoll**.
+### Braucht dich
 
-### Was dich braucht und Lieferungen
-
-- **Braucht dich** gruppiert nach Projekt alles, was auf dich wartet. In einer Zeile kannst du eine Frage beantworten, Änderungen prüfen, einen Entwurfs-Pull-Request erstellen, genehmigen oder ablehnen. Du kannst eine Zeile zurückstellen oder als erledigt markieren; Desktop sieht dasselbe. **Optionen ansehen** listet alles, was Desktop für diese Zeile anbietet.
-- **Das Review einer Lieferung** zeigt, was sich geändert hat, wie es geprüft wurde, worauf du achten solltest, die Merge-Vorschau, die CI und den Diff jeder geänderten Datei. Dann erstellst du den Pull Request, mergst, forderst mit einer Notiz Änderungen an, reparierst die CI oder verwirfst sie.
+**Braucht dich** gruppiert nach Projekt alles, was auf dich wartet, wie die [Liste „Offen“](../getting-started/7-the-inbox.md) in Desktop. Du kannst eine Zeile zurückstellen oder als erledigt markieren; Desktop sieht dasselbe.
 
 ### Projektoptionen
 
-Das Menü **…** eines Projekts öffnet **Lieferungen**, **Jobs** (den Verlauf seiner Läufe), die Projekteinstellungen, **Code** (die Dateien des Projekts) und **Papierkorb**. Der **Papierkorb** bewahrt gelöschte Missionen und Specs auf; **Wiederherstellen** holt eine zurück. Endgültig löschen geht nur in Desktop. Im selben Menü pausierst du die Warteschlange des Projekts oder setzt sie fort.
+Das Menü **…** eines Projekts öffnet seine Einstellungen, **Code** (die Dateien des Projekts) und **Papierkorb**. Der **Papierkorb** bewahrt gelöschte Missionen und Specs auf; **Wiederherstellen** holt eine zurück. Endgültig löschen geht nur in Desktop.
 
-**Analysen** zeigt die KI-Ausgaben und ihren Trend, Läufe, Tokens, den Durchschnitt pro Lauf und die Fehlerquote, für 7, 30 oder 90 Tage und pro Anbieter.
+**Analytics** zeigt die KI-Ausgaben, ihren Trend und die Tokens, für 7, 30 oder 90 Tage und pro Anbieter.
 
 ### Tablets
 
-Auf einem breiten Bildschirm zeigen Missionen die Liste neben dem Gespräch, und zwei Missionen nebeneinander. Lieferungen zeigen die Dateien neben dem geöffneten Diff. Mit Tastatur sendet **⌘↵**, **Esc** geht zurück und **⌘1–3** wechselt den Bereich.
+Auf einem breiten Bildschirm zeigen Missionen die Liste neben dem Gespräch, und zwei Missionen nebeneinander. Mit Tastatur sendet **⌘↵**, **Esc** geht zurück und **⌘1–3** wechselt den Bereich.
 
 ### Hell oder dunkel
 
@@ -87,11 +75,11 @@ Auf einem breiten Bildschirm zeigen Missionen die Liste neben dem Gespräch, und
 
 ## Berechtigungen
 
-Das Smartphone folgt denselben Regeln wie der [MCP-Server](5-mcp-server.md) von Desktop. **Einstellungen ▸ MCP** in Desktop legt fest, was es darf: Änderungen vornehmen, Geld für KI-Läufe ausgeben oder Schritte ausführen, die sich nicht rückgängig machen lassen. Eine abgeschaltete Aktion sagt das auf dem Smartphone.
+Das Smartphone folgt denselben Regeln wie der [MCP-Server](5-mcp-server.md) von Desktop. **Einstellungen ▸ MCP** in Desktop legt fest, was es darf: Änderungen vornehmen, Geld für KI-Arbeit ausgeben oder Schritte ausführen, die sich nicht rückgängig machen lassen. Eine abgeschaltete Aktion sagt das auf dem Smartphone.
 
 Ein Schritt, der Geld kostet, zeigt zuerst die Kosten. Ein Schritt, der sich nicht rückgängig machen lässt, zeigt genau, was er tun wird, und wartet auf dein **Ja**.
 
-In **Einstellungen ▸ Mobil** in Desktop kannst du ein gekoppeltes Gerät auf einige Projekte beschränken. Dieses Gerät behält Specs, Rails, Läufe, „Braucht dich“ und Lieferungen dieser Projekte. Missionen brauchen Zugriff auf alle Projekte.
+In **Einstellungen ▸ Mobil** in Desktop kannst du ein gekoppeltes Gerät auf einige Projekte beschränken. Dieses Gerät behält Specs, Rails und „Braucht dich“ dieser Projekte. Missionen brauchen Zugriff auf alle Projekte.
 
 ## Unterwegs, außerhalb deines WLANs
 
@@ -110,6 +98,6 @@ Im selben WLAN funktioniert es einfach. Unterwegs bringst du beide Geräte ins s
 
 ## Gut zu wissen
 
-- **Nur lokale Benachrichtigungen.** Solange die App offen ist, meldet das Smartphone, wenn eine Rail oder ein Loop fertig ist und wenn dich etwas braucht. Geschlossen empfängt es nichts.
+- **Nur lokale Benachrichtigungen.** Solange die App offen ist, meldet das Smartphone in jedem Projekt, wenn ein Rail liefert, stoppt (mit der Regel, die es gestoppt hat) oder eine Änderung an einem Kriterium beantragt, und wenn dich etwas braucht. Geschlossen empfängt es nichts.
 - **Lass Desktop laufen.** Die App spricht mit einem laufenden Desktop. Schläft dein Computer oder wird Desktop beendet, pausieren die Live-Updates, bis er wieder da ist. [Computer wach halten](../insights/4-background-processes.md) verhindert das.
-- **Auf dem Smartphone läuft nichts.** Repositorys, Anbieter-Sitzungen und Läufe bleiben auf deinem Computer.
+- **Auf dem Smartphone läuft nichts.** Repositorys, Anbieter-Sitzungen und die Arbeit der Agenten bleiben auf deinem Computer.

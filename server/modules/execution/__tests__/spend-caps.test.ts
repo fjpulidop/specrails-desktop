@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { initDb } from '../../../db'
 import { recordInvocation } from '../../accounting/runtime/ai-invocations'
 import {
-  capRejection, dailyBudgetRejection, effectiveRunCap, firstExhaustedCap, isRunCapCrossed, isRunCapReached, localDayKey, periodEnd, periodStart,
-  projectMonthEnd, runCapAheadUsd, runCapRejection, tightestCap, type CapStatus,
-} from '..'
+  capRejection, firstExhaustedCap, localDayKey, periodEnd, periodStart, projectMonthEnd, tightestCap, type CapStatus,
+} from '../domain/spend-caps'
 import { createDailyBudgetGate, createDailyBudgetHeadroom, readCapStatuses } from '../runtime/daily-budget-gate'
 import { readSpendOverview } from '../runtime/budget-overview'
 import { appWideSpendSince, createQueueBudgetStorage, pinnedAppLedger, readProjectCaps, writeProjectCap } from '../adapters/budget-storage'
@@ -47,73 +46,22 @@ describe('cap selection', () => {
     expect(tightestCap([])).toBeNull()
   })
   it('keeps the historical daily rejection byte-identical and tags longer caps with their period', () => {
-    const at = new Date(2026, 9, 21, 12)
     const day = cap({ budgetUsd: 10, spentUsd: 12.4, exhausted: true, resetsAt: new Date(2026, 9, 22).toISOString() })
-    expect(capRejection(day)).toEqual(dailyBudgetRejection({ scope: 'project', budget: 10, totalSpend: 12.4 }, at))
+    expect(capRejection(day)).toEqual({
+      error: 'daily_budget_exceeded', scope: 'project', budgetUsd: 10, spentUsd: 12.4, resetsAt: new Date(2026, 9, 22).toISOString(),
+      detail: "Today's spend of $12.40 has reached the project's daily limit of $10.00.",
+      action: "Raise or clear the project's daily limit (in Analytics ▸ Spend limits), or wait for the daily reset.",
+    })
     const desktopDay = cap({ scope: 'desktop', budgetUsd: 3, spentUsd: 4, exhausted: true, resetsAt: new Date(Date.UTC(2026, 9, 22)).toISOString() })
-    expect(capRejection(desktopDay)).toEqual(dailyBudgetRejection({ scope: 'desktop', budget: 3, totalSpend: 4 }, at))
+    expect(capRejection(desktopDay)).toEqual({
+      error: 'daily_budget_exceeded', scope: 'desktop', budgetUsd: 3, spentUsd: 4, resetsAt: new Date(Date.UTC(2026, 9, 22)).toISOString(),
+      detail: "Today's spend of $4.00 has reached the app-wide daily limit of $3.00.",
+      action: 'Raise or clear the app-wide daily limit (in Analytics ▸ Spend limits), or wait for the daily reset.',
+    })
     const week = capRejection(cap({ period: 'week', budgetUsd: 50, spentUsd: 50, exhausted: true }))
     expect(week).toMatchObject({ error: 'daily_budget_exceeded', period: 'week', scope: 'project' })
     expect(week.detail).toContain('weekly')
     expect(capRejection(cap({ period: 'month', scope: 'desktop', exhausted: true })).action).toContain('app-wide monthly')
-  })
-})
-
-describe('per-run soft cap', () => {
-  it('crosses at the exact cent and ignores unset/zero caps', () => {
-    expect(isRunCapCrossed(5, 4.99)).toBe(false)
-    expect(isRunCapCrossed(5, 5)).toBe(true)
-    expect(isRunCapCrossed(0.3, 0.1 + 0.2)).toBe(true) // float drift: 0.30000000000000004
-    expect(isRunCapCrossed(null, 99)).toBe(false)
-    expect(isRunCapCrossed(0, 99)).toBe(false)
-  })
-  it('takes the tighter of the project and app caps', () => {
-    expect(effectiveRunCap(5, 3)).toBe(3)
-    expect(effectiveRunCap(null, 3)).toBe(3)
-    expect(effectiveRunCap(null, undefined, 0)).toBeNull()
-  })
-  it('describes the rejection without a reset window', () => {
-    expect(runCapRejection(5, 5.2)).toMatchObject({ period: 'run', budgetUsd: 5, spentUsd: 5.2, resetsAt: null })
-  })
-  it('enforces the cap before a turn whose expected cost would cross it', () => {
-    // The gpt-6-astra run: a $1.96 plan turn against a $2.00 cap.
-    expect(isRunCapReached(2, 1.96, 1.96)).toBe(true)
-    expect(isRunCapReached(2, 0.5, 0.5)).toBe(false)
-    expect(isRunCapReached(2, 1, 1)).toBe(false) // exactly at the cap still fits
-    expect(isRunCapReached(2, 0.8, runCapAheadUsd({ largestUsd: 0.8, lastUsd: 0.8 }, 2))).toBe(true) // this turn and the next
-    expect(isRunCapReached(2, 0.1, null)).toBe(false) // no turn yet: nothing projected
-    expect(isRunCapReached(null, 10, 10)).toBe(false)
-    expect(isRunCapReached(2, 2, null)).toBe(true)
-  })
-  it('reports the overshoot precisely, and what a raise must cover', () => {
-    expect(runCapRejection(2, 4.89, { largestUsd: 2.3, lastUsd: 0.63 })).toMatchObject({ overshootUsd: 2.89,
-      detail: "This run's cost $4.89 is $2.89 over its per-run cap of $2.00: its last turn cost $0.63, more than the cap had left." })
-    expect(runCapRejection(2, 1.96, { largestUsd: 1.96, lastUsd: 1.96 })).toMatchObject({ nextTurnUsd: 1.96,
-      detail: 'This run has spent $1.96 of its $2.00 per-run cap, and its next turn is expected to cost about $1.96 (its largest turn so far), which would take it to $3.92.',
-      action: 'Continue without the cap, or raise the per-run cap to at least $3.92, and the run resumes from the next step.' })
-    expect(runCapRejection(2, 2, { largestUsd: 1, lastUsd: 1 })).toMatchObject({ detail: "This run's cost $2.00 has reached the per-run cap of $2.00." })
-    // A small model's sub-cent spend is shown as it is, not rounded up to the cap (live haiku run: $0.0356 of $0.04).
-    expect(runCapRejection(0.04, 0.03561898, { largestUsd: 0.02, lastUsd: 0.02 }).detail).toBe('This run has spent $0.036 of its $0.04 per-run cap, and its next turn is expected to cost about $0.02 (its largest turn so far), which would take it to $0.056.')
-  })
-  // The soak runs: a $0.40 cap reached $0.52 / $0.61 because the first heavy step (a $0.49
-  // Developer) had no earlier turn of the run to predict it.
-  const developer = { nodePath: 'developer', label: 'Developer', usd: 0.45, basis: 'history' as const, samples: 6 }
-  it('projects the next AI step by its own estimate, not the largest turn so far', () => {
-    const turns = { largestUsd: 0.05, lastUsd: 0.05, next: developer, inFlight: null }
-    expect(runCapAheadUsd(turns)).toBe(0.45)
-    expect(isRunCapReached(0.4, 0.05, runCapAheadUsd(turns))).toBe(true)
-    // While a step runs, its own estimate counts too.
-    expect(runCapAheadUsd({ ...turns, inFlight: { ...developer, nodePath: 'architect', label: 'Architect', usd: 0.1 } }, 2)).toBeCloseTo(0.55, 9)
-    // No AI step follows: nothing ahead, whatever the largest turn was.
-    expect(runCapAheadUsd({ largestUsd: 0.3, lastUsd: 0.3, next: null })).toBeNull()
-    expect(isRunCapReached(0.4, 0.3, runCapAheadUsd({ largestUsd: 0.3, lastUsd: 0.3, next: null }))).toBe(false)
-  })
-  it('says which step it paused before, what it usually costs and what is left', () => {
-    expect(runCapRejection(0.4, 0.28, { largestUsd: 0.28, lastUsd: 0.28, next: { ...developer, usd: 0.45 } })).toMatchObject({
-      nextTurnUsd: 0.45, remainingUsd: 0.12, nextStep: { nodePath: 'developer', label: 'Developer', basis: 'history', samples: 6 },
-      detail: "The next step (Developer) usually costs about $0.45 (the median of its last 6 turns in this project), and $0.12 of this run's $0.40 per-run cap is left ($0.28 spent), so it has not started.",
-      action: 'Run this step once, continue without the cap, or raise the per-run cap to at least $0.73, and the run resumes from the next step.' })
-    expect(runCapRejection(0.4, 0, { largestUsd: null, lastUsd: null, next: { ...developer, basis: 'default', samples: 0 } }).detail).toContain('(a rate-card estimate of a typical turn of its kind on its model)')
   })
 })
 
@@ -197,7 +145,7 @@ describe('cap gating on a project database', () => {
       writeProjectCap(db, 'month', 10)
       expect(createDailyBudgetGate({ db, projectId: 'p1', now: () => local(2026, 10, 22) })()).toBeNull()
       expect(readCapStatuses({ db, projectId: 'p1' }, local(2026, 10, 22))).toEqual([expect.objectContaining({ period: 'month', spentUsd: 0, exhausted: false })])
-      expect(readProjectCaps(db)).toEqual({ day: null, week: null, month: 10, run: null })
+      expect(readProjectCaps(db)).toEqual({ day: null, week: null, month: 10 })
       writeProjectCap(db, 'month', null)
       expect(readProjectCaps(db).month).toBeNull()
     } finally { db.close() }

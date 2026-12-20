@@ -1,7 +1,7 @@
 /**
  * The mission plan's pure model (v2): steps with stable ids, several steps in
- * progress at once, `blocked` and `review`, the helpers (sub-agents and
- * delegated steps) linked to each step and the Specrails overlay that combines
+ * progress at once, `blocked` and `review`, the helpers (sub-agents) linked
+ * to each step and the Specrails overlay that combines
  * the agent's statuses with those live facts. No I/O: mission-plan.ts keeps
  * the state per mission and publishes it.
  *
@@ -12,7 +12,7 @@
  */
 
 /** What the agent itself may say about a step. */
-export type AgentStepStatus = 'pending' | 'in_progress' | 'completed' | 'blocked'
+type AgentStepStatus = 'pending' | 'in_progress' | 'completed' | 'blocked'
 /** The effective status: the agent's, or what Specrails sees (`review`: its helpers finished, the agent has not verified it yet). */
 export type PlanStepStatus = AgentStepStatus | 'review'
 export const PLAN_STEP_STATUSES: readonly PlanStepStatus[] = ['pending', 'in_progress', 'review', 'blocked', 'completed']
@@ -21,27 +21,25 @@ export const PLAN_STEP_STATUSES: readonly PlanStepStatus[] = ['pending', 'in_pro
 export interface PlanStep { id?: string; content: string; status: PlanStepStatus }
 export interface MissionPlan { title: string | null; steps: PlanStep[] }
 
-/** A helper as the plan sees it: a sub-agent or a delegated step, linked to one step. */
-export type HelperKind = 'subagent' | 'step'
-export type HelperState = 'running' | 'done' | 'failed' | 'blocked' | 'cancelled'
+/** A helper as the plan sees it: a sub-agent, linked to one step. */
+type HelperKind = 'subagent'
+export type HelperState = 'running' | 'done' | 'failed' | 'cancelled'
 export interface HelperLink {
   kind: HelperKind
   id: string
   /** The plan step it works on (a step id). */
   stepId: string
-  /** Short label: the sub-agent's description without its marker, or the delegated step's text. */
+  /** Short label: the sub-agent's description without its marker. */
   label: string
   state: HelperState
-  /** How it was linked: a marker in its description, the delegated step's `step`, or the single step in progress at launch. */
-  via: 'marker' | 'step' | 'in-progress'
+  /** How it was linked: a marker in its description, or the single step in progress at launch. */
+  via: 'marker' | 'in-progress'
   startedAt: string
   endedAt: string | null
-  /** The delegated step's ref (`step:<project>/<id>`), when known. */
-  ref?: string
 }
 
 /** A helper on a published step (the row and MCP carry it; the Plan pill shows it as a chip). */
-export interface StepHelper { kind: HelperKind; id: string; label: string; state: HelperState; at?: string; ref?: string }
+export interface StepHelper { kind: HelperKind; id: string; label: string; state: HelperState; at?: string }
 /** A step as published: the effective status, the agent's own when it differs, its helpers. */
 export interface EffectiveStep { id: string; content: string; status: PlanStepStatus; agentStatus?: PlanStepStatus; helpers?: StepHelper[] }
 
@@ -61,7 +59,7 @@ const STATUS: Record<string, PlanStepStatus> = {
   review: 'review',
 }
 
-export const clipText = (text: string, max: number) => {
+const clipText = (text: string, max: number) => {
   const clean = text.replace(/\s+/g, ' ').trim()
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean
 }
@@ -95,7 +93,7 @@ export function normalizePlan(input: { title?: unknown; steps?: unknown }): Miss
 // ─── Stable ids ──────────────────────────────────────────────────────────────
 
 /** Text as compared: lower case, accents and punctuation gone, spaces collapsed. */
-export function normalizeStepText(text: string): string {
+function normalizeStepText(text: string): string {
   return text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 }
 
@@ -197,7 +195,7 @@ export function assignStepIds(previous: ReadonlyArray<{ id?: string; content: st
 const MARKER = /^\s*\[\s*([^[\]\n]{1,64}?)\s*\]\s*[:\-–—]?\s*/u
 const NUMBERED = /^(?:\p{L}[\p{L}\p{M}.]{0,15}[\s_-]*)?(?:n[º°o]\s*)?#?\s*(\d{1,3})(?:\s*[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+)?$/u
 
-export interface StepMarker {
+interface StepMarker {
   /** The text inside the brackets (an id candidate). */
   raw: string
   /** The 1-based position it names, when it is a number. */
@@ -224,34 +222,6 @@ export function resolveMarker(steps: ReadonlyArray<PlanStep>, marker: StepMarker
   return /^\d+$/.test(marker.raw) ? at ?? byId(steps, marker.raw) : byId(steps, marker.raw) ?? at
 }
 
-/**
- * The step a free reference names (a delegated step's `step`): a marker, an
- * id, a number (`3`, `step 3`), the same text, or the most similar text.
- */
-export function resolveStepRef(steps: ReadonlyArray<PlanStep>, ref: string): PlanStep | null {
-  const text = ref.trim()
-  if (!text || !steps.length) return null
-  const marker = parseStepMarker(text)
-  if (marker) {
-    const found = resolveMarker(steps, marker)
-    if (found) return found
-  }
-  if (/^\d+$/.test(text)) return steps[Number(text) - 1] ?? byId(steps, text)
-  const direct = byId(steps, text)
-  if (direct) return direct
-  const key = normalizeStepText(marker?.rest || text)
-  const same = steps.find((step) => normalizeStepText(step.content) === key)
-  if (same) return same
-  const numbered = NUMBERED.exec(text)
-  if (numbered) return steps[Number(numbered[1]) - 1] ?? null
-  let best: PlanStep | null = null; let score = 0.5
-  for (const step of steps) {
-    const similarity = stepSimilarity(marker?.rest || text, step.content)
-    if (similarity > score) { best = step; score = similarity }
-  }
-  return best
-}
-
 /** A helper's short label: its description without the marker. */
 export function helperLabel(description: string): string {
   const marker = parseStepMarker(description)
@@ -261,22 +231,18 @@ export function helperLabel(description: string): string {
 // ─── The overlay ─────────────────────────────────────────────────────────────
 
 const live = (helper: Pick<HelperLink, 'state'>) => helper.state === 'running'
-// A stuck delegated attempt is over too: a newer attempt that finished supersedes it.
-const ended = (helper: Pick<HelperLink, 'state'>) => helper.state === 'done' || helper.state === 'failed' || helper.state === 'blocked'
+const ended = (helper: Pick<HelperLink, 'state'>) => helper.state === 'done' || helper.state === 'failed'
 
 /**
  * A step's effective status: the agent's `completed` always wins; a live helper
- * makes it `in_progress`; the latest delegated attempt stuck (conflicts,
- * failed, spend limit) makes it `blocked`; the agent's own `blocked` stays;
- * every helper finished makes it `review` (the agent verifies, then completes);
- * otherwise the agent's status. Cancelled helpers do not count.
+ * makes it `in_progress`; the agent's own `blocked` stays; every helper
+ * finished makes it `review` (the agent verifies, then completes); otherwise
+ * the agent's status. Cancelled helpers do not count.
  */
 export function effectiveStatus(agentStatus: PlanStepStatus, helpers: ReadonlyArray<Pick<HelperLink, 'kind' | 'state' | 'startedAt'>>): PlanStepStatus {
   if (agentStatus === 'completed') return 'completed'
   const counted = helpers.filter((helper) => helper.state !== 'cancelled')
   if (counted.some(live)) return 'in_progress'
-  const delegated = counted.filter((helper) => helper.kind === 'step').sort((a, b) => a.startedAt.localeCompare(b.startedAt))
-  if (delegated.at(-1)?.state === 'blocked') return 'blocked'
   if (agentStatus === 'blocked') return 'blocked'
   if (counted.length && counted.every(ended)) return 'review'
   return agentStatus === 'review' ? 'in_progress' : agentStatus
@@ -288,7 +254,7 @@ function stepHelpers(helpers: ReadonlyArray<HelperLink>): StepHelper[] {
     .sort((a, b) => Number(live(b)) - Number(live(a)) || (b.endedAt ?? b.startedAt).localeCompare(a.endedAt ?? a.startedAt))
   return sorted.slice(0, MAX_HELPERS_PER_STEP).map((helper) => ({
     kind: helper.kind, id: helper.id, label: helper.label, state: helper.state,
-    ...(helper.endedAt ? { at: helper.endedAt } : {}), ...(helper.ref ? { ref: helper.ref } : {}),
+    ...(helper.endedAt ? { at: helper.endedAt } : {}),
   }))
 }
 
@@ -351,8 +317,7 @@ export function planNote(steps: ReadonlyArray<EffectiveStep>): string {
   const lines = steps.map((step, index) => {
     const running = step.helpers?.filter((helper) => helper.state === 'running').length ?? 0
     const extra = running ? ` · ${running} helper${running > 1 ? 's' : ''} live`
-      : step.status === 'review' ? ' · helpers done: verify'
-        : step.status === 'blocked' && step.helpers?.some((helper) => helper.kind === 'step' && helper.state === 'blocked') ? ' · delegated step stuck' : ''
+      : step.status === 'review' ? ' · helpers done: verify' : ''
     return `${index + 1}. [${MARK[step.status]}] ${step.content}${extra}`
   })
   return `Open plan (the person sees it; > in progress, ? verify, ! blocked; helper descriptions start with [step N]):\n${lines.join('\n')}`

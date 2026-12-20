@@ -5,22 +5,19 @@
 // applies the beta-flag vetoes at the source, and caches the result for 60s.
 // Consumers (provider-selection, routers, setup) read the same snapshot, so the
 // whole app agrees on which providers exist at any moment.
-//
-// Spec: openspec/changes/global-core-zero-friction/specs/provider-auto-detection/spec.md
 
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import { listAdapters } from './providers'
 import type { ProviderAdapter } from './providers/types'
-import { checkCoreCompat, coreCompatSupportsProvider } from './core-compat'
 import { isLocalAdapter } from './providers/local-adapter'
 import { isLocalEnginesEnabled } from './providers/local-adapter-registry'
 import { probeConnection, setCachedProbe, type LocalProbeResult } from './local-engine-detection'
 
-export type ProviderAuthState = 'authenticated' | 'unauthenticated' | 'unknown'
+type ProviderAuthState = 'authenticated' | 'unauthenticated' | 'unknown'
 
-export interface DetectedProvider {
+interface DetectedProvider {
   id: string
   displayName: string
   installed: boolean
@@ -53,8 +50,6 @@ export interface DetectionSnapshot {
 }
 
 const CACHE_TTL_MS = 60_000
-/** Auth probes are offline file checks today, but keep the contract bounded. */
-export const AUTH_PROBE_TIMEOUT_MS = 1500
 
 // Emergency rollback for the codex provider: SPECRAILS_CODEX_BETA=0 forces
 // codex unavailable without redeploying. The pre-rebrand SPECRAILS_HUB_CODEX_BETA
@@ -174,17 +169,7 @@ async function probeAdapter(adapter: ProviderAdapter, home: string): Promise<Det
     }
   }
   const error = usabilityError(adapter, detection)
-  let usable = !vetoed && error === undefined
-  // Kimi selection additionally requires a Core build that can render its
-  // skills — same gate /available-providers applies.
-  if (usable && adapter.id === 'kimi') {
-    try {
-      const core = await checkCoreCompat()
-      if (!coreCompatSupportsProvider(core, 'kimi')) usable = false
-    } catch {
-      usable = false
-    }
-  }
+  const usable = !vetoed && error === undefined
   return {
     id: adapter.id,
     displayName: adapter.displayName,

@@ -8,7 +8,6 @@ export const SERVER_ASSETS = [
   'shell-integration',
   'schemas',
   'plugins/serena/templates',
-  'openspec-runtime-plugin-commands.json',
   'chromium-archive.cjs',
 ]
 

@@ -1,8 +1,6 @@
 {
   "section": {
-    "title": "Jira",
-    "subtitle": "将此项目的规格与 Jira 看板同步",
-    "connectCta": "连接到 Jira"
+    "title": "Jira"
   },
   "wizard": {
     "step": "第 {{current}} 步，共 {{total}} 步",
@@ -35,7 +33,6 @@
     "searchPlaceholder": "搜索项目…",
     "manualLabel": "或输入项目键",
     "manualPlaceholder": "PROJ",
-    "selected": "{{key}} — {{name}}",
     "none": "未找到项目",
     "loading": "正在加载项目…",
     "search": "搜索"
@@ -63,13 +60,13 @@
   "status": {
     "connected": "已连接到 {{key}}",
     "enabledLabel": "已启用同步",
-    "enabledHelp": "启用后，规格会与 Jira 同步，rail 的结果会更新关联的事务。",
-    "pausedHelp": "同步已暂停。规格仍在看板上，但不再更新 Jira。",
+    "enabledHelp": "启用后，Spec 会与 Jira 同步，rail 的结果会更新关联的事务。",
+    "pausedHelp": "同步已暂停。Spec 仍在看板上，但不再更新 Jira。",
     "syncNow": "立即同步",
     "syncing": "正在同步…",
     "syncedToast": "已从 Jira 同步 {{count}} 个事务",
     "disconnect": "断开连接",
-    "disconnectConfirm": "要断开此项目与 Jira 的连接吗？现有规格仍保留在看板上；同步将停止。",
+    "disconnectConfirm": "要断开此项目与 Jira 的连接吗？现有 Spec 仍保留在看板上；同步将停止。",
     "disconnectedToast": "已断开与 Jira 的连接",
     "disconnectConfirmTitle": "断开与 Jira 的连接？"
   },
@@ -90,17 +87,8 @@
     "opUpdate": "编辑事项",
     "nonePending": "没有待处理的 Jira 更新"
   },
-  "authExpired": {
-    "title": "Jira 已断开",
-    "body": "你的 Jira 令牌已过期或被吊销。请重新连接以同步 {{count}} 个待处理更新。",
-    "reconnect": "重新连接"
-  },
   "badge": {
-    "label": "Jira",
     "openInJira": "在 Jira 中打开"
-  },
-  "addSpec": {
-    "willCreate": "将在 Jira 中创建 · {{key}}"
   },
   "detail": {
     "saveTitle": "更新 Jira 工单",
@@ -118,24 +106,23 @@
   },
   "discard": {
     "moveButton": "移动到 {{status}}",
-    "title": "将规格移动到 {{status}}？",
-    "body": "此规格的 Jira 工单 {{key}} 将被移动到“{{status}}”，而不是被删除。可选择填写原因。",
+    "title": "将 Spec 移动到 {{status}}？",
+    "body": "此 Spec 的 Jira 工单 {{key}} 将被移动到“{{status}}”，而不是被删除。可选择填写原因。",
     "commentLabel": "原因（可选）",
-    "commentPlaceholder": "为什么要移动此规格？",
+    "commentPlaceholder": "为什么要移动此 Spec？",
     "confirm": "移动到 {{status}}",
     "moving": "正在移动…",
     "movedToast": "已将 {{key}} 移动到 {{status}}",
     "configLabel": "丢弃时将工单移动到",
-    "configHelp": "当你丢弃一个关联 Jira 的规格时，其工单将被移动到此状态，而不是被删除。",
+    "configHelp": "当你丢弃一个关联 Jira 的 Spec 时，其工单将被移动到此状态，而不是被删除。",
     "configNone": "无 — 正常删除",
     "reviewLabel": "丢弃时移动到"
   },
   "errors": {
-    "generic": "出了点问题",
-    "testFirst": "请先测试连接"
+    "generic": "出了点问题"
   },
   "moveToStatus": {
-    "queued": "移动到\"{{status}}\"已排队 — 正在与 Jira 同步",
+    "queued": "正在移动到“{{status}}”——正在与 Jira 同步",
     "failed": "在 Jira 中移动该 spec 失败"
   }
 }

@@ -15,22 +15,21 @@ describe('fuzzy matching', () => {
 })
 
 describe('@ mentions', () => {
-  it('reads the @spec: / @run: / @file: scopes', () => {
+  it('reads the @spec: / @file: scopes', () => {
     expect(parseMentionScope('spec:auth')).toEqual({ scope: 'spec', query: 'auth' })
-    expect(parseMentionScope('runs:fail')).toEqual({ scope: 'run', query: 'fail' })
     expect(parseMentionScope('file:')).toEqual({ scope: 'file', query: '' })
-    expect(parseMentionScope('ejecución:fallo')).toEqual({ scope: 'run', query: 'fallo' })
     expect(parseMentionScope('archivo:rate')).toEqual({ scope: 'file', query: 'rate' })
+    // A word that is no scope stays part of the query.
+    expect(parseMentionScope('runs:fail')).toEqual({ scope: null, query: 'runs:fail' })
     expect(parseMentionScope('rail-2')).toEqual({ scope: null, query: 'rail-2' })
     expect(parseMentionScope('http://x')).toEqual({ scope: null, query: 'http://x' })
   })
 
   it('narrows the items to one kind', () => {
-    const items = [item('s', 'Login flow', 'spec'), item('j', '1a2b3c4d', 'job'), item('t', '#12', 'trace'), item('f', 'src/a.ts', 'file'), item('p', 'acme', 'project')]
+    const items = [item('s', 'Login flow', 'spec'), item('t', '#12', 'trace'), item('f', 'src/a.ts', 'file'), item('p', 'acme', 'project')]
     expect(scopeReferenceItems(items, 'spec').map((entry) => entry.id)).toEqual(['s'])
-    expect(scopeReferenceItems(items, 'run').map((entry) => entry.id)).toEqual(['j', 't'])
     expect(scopeReferenceItems(items, 'file').map((entry) => entry.id)).toEqual(['f'])
-    expect(scopeReferenceItems(items, null)).toHaveLength(5)
+    expect(scopeReferenceItems(items, null)).toHaveLength(4)
   })
 
   it('keeps direct matches first and adds fuzzy ones after them', () => {

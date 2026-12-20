@@ -1,30 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { setActiveProjectId } from '../../../lib/api'
-import {
-  isBrowserCaptureEnabled,
-  mapPointToViewport,
-  rectFromPoints,
-  isUsableSelection,
-  clampRectToViewport,
-  mapRectToDisplay,
-  domSummary,
-  browserWsUrl,
-  createBrowserSession,
-  navigateBrowser,
-  captureBrowserRegion,
-  captureBrowserBreakpoints,
-  browserClipboard,
-  navigateBrowserElement,
-  uploadCaptureImage,
-  killBrowserSession,
-  setBrowserPopupView,
-  popupOriginLabel,
-  createPointerInputCoalescer,
-  BrowserSessionLimitError,
-  BrowserLaunchFailedError,
-  type BrowserInputEvent,
-  type CapturedDom,
-} from './browser-capture'
+import { isBrowserCaptureEnabled, mapPointToViewport, rectFromPoints, isUsableSelection, clampRectToViewport, mapRectToDisplay, browserWsUrl, createBrowserSession, navigateBrowser, captureBrowserRegion, captureBrowserBreakpoints, browserClipboard, navigateBrowserElement, uploadCaptureImage, killBrowserSession, setBrowserPopupView, popupOriginLabel, createPointerInputCoalescer, BrowserSessionLimitError, BrowserLaunchFailedError, type BrowserInputEvent, type CapturedDom } from './browser-capture'
 
 function mockFetch(impl: (url: string, init?: RequestInit) => { status?: number; ok?: boolean; body?: unknown }) {
   return vi.fn(async (url: string, init?: RequestInit) => {
@@ -124,18 +100,6 @@ describe('browser-capture lib', () => {
     it('mapRectToDisplay is safe with a zero-size viewport', () => {
       expect(mapRectToDisplay({ x: 1, y: 1, width: 1, height: 1 }, { left: 0, top: 0, width: 10, height: 10 }, { width: 0, height: 0 }))
         .toEqual({ left: 0, top: 0, width: 0, height: 0 })
-    })
-
-    it('summarises a captured DOM', () => {
-      expect(domSummary(dom)).toEqual({ nodeCount: 1, htmlBytes: dom.html.length, truncated: true, networkCount: 0 })
-    })
-
-    it('counts captured network requests', () => {
-      const withNet = { ...dom, networkRequests: [
-        { method: 'GET', url: 'https://api.x/a', status: 200, resourceType: 'Fetch', mimeType: 'application/json', durationMs: 1, startedAt: 0 },
-        { method: 'POST', url: 'https://api.x/b', status: 201, resourceType: 'Fetch', mimeType: 'application/json', durationMs: 2, startedAt: 1 },
-      ] }
-      expect(domSummary(withNet).networkCount).toBe(2)
     })
   })
 

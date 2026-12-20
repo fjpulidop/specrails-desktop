@@ -2,7 +2,7 @@
 // instance (the 100-project mode), and `wait` wake-up latency after an event.
 // It uses the programmatic client, so it costs no model tokens.
 import { percentile } from './metrics.mjs'
-import { seedProject, seedSpec } from './seed.mjs'
+import { seedProject, seedSavedSpec } from './seed.mjs'
 
 /** The read mix a person's agent makes all day (each call is timed client-side). */
 export function readMix(projects) {
@@ -12,13 +12,12 @@ export function readMix(projects) {
     ['specrails_overview', { action: 'app' }],
     ['specrails_inbox', { action: 'list' }],
     ['specrails_projects', { action: 'list' }],
-    ['specrails_deliveries', { action: 'list' }],
-    ['specrails_runs', { action: 'list' }],
+    ['specrails_insights', { action: 'spend' }],
   ]
   for (let i = 0; i < Math.min(10, slugs.length); i++) {
     calls.push(['specrails_overview', { action: 'project', project: pick(i * 7) }])
     calls.push(['specrails_specs', { action: 'list', project: pick(i * 7 + 3) }])
-    calls.push(['specrails_runs', { action: 'list', project: pick(i * 7 + 5) }])
+    calls.push(['specrails_specs', { action: 'record', project: pick(i * 7 + 5), options: { op: 'rails' } }])
   }
   return calls
 }
@@ -34,9 +33,9 @@ export async function runProbe({ mcp, api, workDir, projects, rounds = 2, tag = 
       if (res.isError) errors.push(`${tool}.${args.action}: ${res.envelope?.error?.code ?? 'error'}`)
     }
   }
-  // wait wake-up: block on a spec, then move it over HTTP.
+  // wait wake-up: block on a Spec, then move it over HTTP (the journal records a Spec's state transitions).
   const project = await seedProject(api, workDir, `${tag}-wake`)
-  const specId = await seedSpec(api, project, { title: 'Wake probe', description: 'Changes once.' })
+  const specId = await seedSavedSpec(api, project, 'Wake probe')
   const wakes = []
   for (let i = 0; i < 3; i++) {
     let changedAt
@@ -44,8 +43,8 @@ export async function runProbe({ mcp, api, workDir, projects, rounds = 2, tag = 
     await new Promise(r => setTimeout(r, 800))
     // Measured from the moment the change is sent: includes the HTTP write (conservative).
     changedAt = performance.now()
-    // The journal records state transitions, not edits: change the spec's status.
-    await api.patch(`/projects/${project.id}/tickets/${specId}`, { status: i % 2 === 0 ? 'in_progress' : 'todo' })
+    // Discarded, then taken up again: one transition each time.
+    await api.post(`/projects/${project.id}/tickets/${specId}/record/${i % 2 === 0 ? 'discard' : 'restore'}`, {})
     const { res, at } = await waiting
     if (!res.envelope?.data?.timedOut && res.envelope?.ok !== false) wakes.push(at - changedAt)
     else errors.push(`wait: ${res.envelope?.error?.code ?? (res.envelope?.data?.timedOut ? 'timed out' : 'error')}`)

@@ -1,25 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
-  GRIP_POSITIONS,
-  VIEWPORT_MARGIN,
-  HEADER_MIN_VISIBLE_H,
-  HEADER_MIN_VISIBLE_W,
-  GRIP_CORNER,
-  GRIP_EDGE,
-  GRIP_INSET,
-  gripEdges,
-  gripAriaOrientation,
-  gripStyle,
-  clampSize,
-  clampPosition,
-  computeMove,
-  computeResize,
-  computeResizeExtreme,
-  seedFromRect,
-  centerGeom,
-  arrowDelta,
-  type ModalGeometry,
-} from '../modal-geometry'
+import { GRIP_POSITIONS, VIEWPORT_MARGIN, HEADER_MIN_VISIBLE_H, HEADER_MIN_VISIBLE_W, GRIP_CORNER, GRIP_EDGE, GRIP_INSET, gripAriaOrientation, gripStyle, clampSize, clampPosition, computeMove, computeResize, computeResizeExtreme, seedFromRect, centerGeom, arrowDelta, type ModalGeometry } from '../modal-geometry'
 
 const VP = { width: 1000, height: 800 }
 const BOUNDS = { minWidth: 320, minHeight: 200 }
@@ -42,15 +22,6 @@ describe('modal-geometry', () => {
   it('exposes all eight grips', () => {
     expect(GRIP_POSITIONS).toHaveLength(8)
     expect(new Set(GRIP_POSITIONS).size).toBe(8)
-  })
-
-  describe('gripEdges', () => {
-    it('maps corners to two edges and edges to one', () => {
-      expect(gripEdges('nw')).toEqual({ left: true, top: true })
-      expect(gripEdges('se')).toEqual({ right: true, bottom: true })
-      expect(gripEdges('e')).toEqual({ right: true })
-      expect(gripEdges('n')).toEqual({ top: true })
-    })
   })
 
   describe('gripAriaOrientation', () => {

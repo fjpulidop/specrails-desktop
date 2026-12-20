@@ -1,7 +1,6 @@
 import fs from 'fs'
 import path from 'path'
 import { readSpecAddenda, type SpecAddendum } from './spec-addenda-core'
-import type { TicketTriage } from '../domain/triage'
 import { normalizeNonGoals } from '../domain/non-goals'
 import { normalizeSpecIntent, type SpecIntent } from '../domain/intent'
 
@@ -37,14 +36,6 @@ export interface Ticket {
     effort_level?: string
     user_story?: string
     area?: string
-    openspecChangeName?: string
-    /** Desktop-only O(1) causal guard for at-least-once terminal callbacks.
-     * Core ignores unknown metadata. owner_id is never cleared by completion;
-     * only a later launch may replace it. */
-    specrails_outcome?: {
-      owner_id?: string
-      applied_effect_id?: string
-    }
     /** Escaped-defect link (loop-economics-analytics): the delivery
      * (`rail_pr_deliveries.id`) that introduced the bug this ticket tracks.
      * Desktop-owned optional metadata — Core ignores unknown metadata, so no
@@ -54,10 +45,6 @@ export interface Ticket {
      * the "In Intent" label while `active` or `paused`; Jira never receives a
      * ticket in those states. Desktop-only; Core ignores it. */
     flow?: IntentTicketMetadata
-    /** Spec triage (schema 1.5, annex D.2): size, likely files, recommended
-     * loop… keyed by `inputsHash`. Desktop-only; Core ignores it. See
-     * server/modules/specs/domain/triage.ts. */
-    triage?: TicketTriage
   }
   comments?: Array<{
     id: number
@@ -139,7 +126,7 @@ export interface Ticket {
 }
 
 /** `metadata.flow` of an Intent session placeholder spec (feedback-2026-10 annex D.7). */
-export interface IntentTicketMetadata {
+interface IntentTicketMetadata {
   conversationId: string
   flowId: string
   /** The Intent-owned worktree reservation (the Intent id). */
@@ -200,16 +187,6 @@ export function normalizeRegressionOfMetadata(
     return { ok: false, error: `metadata.regressionOf must be a delivery id string (max ${REGRESSION_OF_MAX_LEN} chars) or null` }
   }
   return { ok: true, metadata: { ...rest, regressionOf: regressionOf.trim() }, clear: false }
-}
-
-/** Every ticket's escaped-defect link (`metadata.regressionOf`). */
-export function listRegressionLinks(store: TicketStore): Array<{ ticketId: number; deliveryId: string }> {
-  const links: Array<{ ticketId: number; deliveryId: string }> = []
-  for (const ticket of Object.values(store.tickets)) {
-    const deliveryId = ticket?.metadata?.regressionOf
-    if (typeof deliveryId === 'string' && deliveryId.length > 0) links.push({ ticketId: ticket.id, deliveryId })
-  }
-  return links
 }
 
 /**
@@ -429,28 +406,6 @@ function normalizeTicket(t: Ticket): Ticket {
   return t
 }
 
-/**
- * Defensive integrity check used after Ã©pica/child mutations: every ticket
- * with parent_epic_id must reference an existing ticket whose is_epic === true.
- * Returns an array of violation messages (empty when the store is consistent).
- */
-export function validateEpicChildIntegrity(store: TicketStore): string[] {
-  const errors: string[] = []
-  for (const id of Object.keys(store.tickets)) {
-    const t = store.tickets[id]
-    if (t.parent_epic_id === null || t.parent_epic_id === undefined) continue
-    const parent = store.tickets[String(t.parent_epic_id)]
-    if (!parent) {
-      errors.push(`ticket ${t.id} references missing parent_epic_id=${t.parent_epic_id}`)
-      continue
-    }
-    if (!parent.is_epic) {
-      errors.push(`ticket ${t.id} parent ${t.parent_epic_id} is not an epic`)
-    }
-  }
-  return errors
-}
-
 export function readStore(filePath: string): TicketStore {
   // BUG-SQLITE-03: distinguish a genuinely-absent file (-> emptyStore, the first
   // write creates it) from a PRESENT-but-unreadable/unparseable/foreign-shaped
@@ -526,94 +481,11 @@ function writeStore(filePath: string, store: TicketStore): void {
   // Atomic write: serialise to a sibling temp file then rename over the target.
   // A crash mid-write can only leave the (ignored) temp file truncated â the
   // real store is replaced in one atomic rename, never left half-written. Always
-  // runs under the advisory lock (mutateStore/withLock), so the fixed temp name
+  // runs under the advisory lock (mutateStore), so the fixed temp name
   // cannot collide with a concurrent writer in this process.
   const tmp = filePath + '.tmp'
   fs.writeFileSync(tmp, JSON.stringify(store, null, 2), 'utf-8')
   fs.renameSync(tmp, filePath)
-}
-
-export type JobOutcome = 'completed' | 'failed' | 'canceled' | 'zombie_terminated'
-
-/**
- * Apply a finished job's outcome to the referenced tickets, in place, and return
- * the ids that actually changed (so the caller can broadcast just those).
- *
- * - `completed`: promote `todo`/`in_progress` â `done` (never resurrect a `draft`
- *   or a `cancelled` spec into Done); clear any stale `needs_review` flag.
- *   When `opts.completedStatus` is `'on_review'` (the ask-first PR-delivery
- *   path), the same promotable set moves to `on_review` instead of `done` —
- *   the spec only reaches Done once the delivered PR merges. The default
- *   `'done'` is byte-identical to the legacy behaviour.
- * - `failed`/`canceled`/`zombie_terminated`: revert an `in_progress` spec â `todo`
- *   (back to the Specs column). If the agent had already marked it `done` (its
- *   Ship phase ran, then the process died), keep it `done` but set `needs_review`
- *   so the board flags it for review.
- */
-export function applyJobOutcomeToTickets(
-  store: TicketStore,
-  ticketIds: readonly number[],
-  outcome: JobOutcome,
-  now: string,
-  opts?: {
-    completedStatus?: 'done' | 'on_review'
-    /** Stable job/run id. When present, mutation is causally idempotent. */
-    effectId?: string
-    /** Caller verified this effect against SQLite's current ticket generation. */
-    causalOwnerConfirmed?: boolean
-  },
-): number[] {
-  const changed: number[] = []
-  for (const tid of ticketIds) {
-    const ticket = store.tickets[String(tid)]
-    if (!ticket) continue
-    let effectState = ticket.metadata.specrails_outcome
-    if (opts?.effectId) {
-      if (!effectState) {
-        effectState = {}
-        ticket.metadata.specrails_outcome = effectState
-      }
-      // An exact replay is a no-op even if the user changed status afterwards.
-      if (effectState.applied_effect_id === opts.effectId) continue
-      // A newer launch owns the ticket. Never mutate that run's status. Keeping
-      // owner_id permanently (until the next launch replaces it) is O(1) and
-      // remains safe after arbitrarily many intervening executions.
-      if (!opts.causalOwnerConfirmed && effectState.owner_id && effectState.owner_id !== opts.effectId) {
-        continue
-      }
-      // Legacy tickets have no owner; the first durable effect adopts them.
-      effectState.owner_id = opts.effectId
-      effectState.applied_effect_id = opts.effectId
-    }
-    if (outcome === 'completed') {
-      const promotable = ticket.status === 'todo' || ticket.status === 'in_progress'
-      const clearWarning = ticket.needs_review === true
-      if (!promotable && !clearWarning) continue
-      if (promotable) ticket.status = opts?.completedStatus ?? 'done'
-      if (clearWarning) delete ticket.needs_review
-      ticket.updated_at = now
-      changed.push(tid)
-    } else if (ticket.status === 'in_progress') {
-      ticket.status = 'todo'
-      ticket.updated_at = now
-      changed.push(tid)
-    } else if (ticket.status === 'done' && ticket.needs_review !== true) {
-      ticket.needs_review = true
-      ticket.updated_at = now
-      changed.push(tid)
-    }
-  }
-  return changed
-}
-
-/** Execute a read-modify-write cycle with advisory locking */
-export function withLock<T>(filePath: string, fn: (store: TicketStore) => T): T {
-  acquireLock(filePath)
-  try {
-    return fn(readStore(filePath))
-  } finally {
-    releaseLock(filePath)
-  }
 }
 
 /** Execute a read-modify-write cycle, writing changes back */
@@ -631,49 +503,7 @@ export function mutateStore(filePath: string, fn: (store: TicketStore) => void):
 
 // âââ Query helpers âââââââââââââââââââââââââââââââââââââââââââââââââââââââââââ
 
-/**
- * Extract unique ticket ids referenced via `#<digits>` tokens in a command
- * string, preserving first-occurrence order.
- */
-export function extractTicketIdsFromCommand(command: string): number[] {
-  const ids: number[] = []
-  const seen = new Set<number>()
-  for (const match of command.matchAll(/#(\d+)/g)) {
-    const id = Number.parseInt(match[1], 10)
-    // Ticket ids are positive safe integers everywhere they cross the durable
-    // queue/recovery boundary. Reject 0 and overflow here so producers and
-    // replay validators can never disagree on the same command.
-    if (!Number.isSafeInteger(id) || id <= 0 || seen.has(id)) continue
-    seen.add(id)
-    ids.push(id)
-  }
-  return ids
-}
-
-/**
- * Resolve `#<digits>` ticket references in a command to `{ id, title }` pairs
- * by reading the project's local ticket store. Tickets that no longer exist
- * resolve to `title: null`. Returns `[]` when the command has no ticket
- * references.
- */
-export function resolveTicketsFromCommand(
-  projectPath: string,
-  command: string,
-  /** Relocate-artifacts: when provided, read the store from this absolute path
-   *  (the workspace ticket store) instead of `resolveTicketStoragePath(
-   *  projectPath)`. Legacy callers omit it and behave byte-identically. */
-  ticketsPathOverride?: string,
-): Array<{ id: number; title: string | null }> {
-  const ids = extractTicketIdsFromCommand(command)
-  if (ids.length === 0) return []
-  const store = readStore(ticketsPathOverride ?? resolveTicketStoragePath(projectPath))
-  return ids.map((id) => ({
-    id,
-    title: store.tickets[String(id)]?.title ?? null,
-  }))
-}
-
-export interface TicketFilters {
+interface TicketFilters {
   status?: string
   /** CSV; a ticket matches when it carries any of them (case-insensitive). */
   label?: string

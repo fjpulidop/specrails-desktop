@@ -17,7 +17,7 @@ function isDir(v: unknown): v is SpecSortDir {
   return v === 'asc' || v === 'desc'
 }
 
-export interface SpecSortState {
+interface SpecSortState {
   mode: SpecSortMode
   dir: SpecSortDir
 }

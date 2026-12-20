@@ -7,7 +7,6 @@ import { cn } from '../../../lib/utils'
 import { LAYER_CLASS } from '../../../lib/layers'
 import { useUiMode } from '../../../context/UiModeContext'
 import { useDesktop } from '../../../hooks/useDesktop'
-import { useAssembleProgress } from '../../jobs/hooks/useAssembleProgress'
 import { useAnchorRect } from '../hooks/useAnchorRect'
 import { useSampleStatus } from '../hooks/useSampleStatus'
 import { removeSampleProject, SampleApiError } from '../lib/sample-api'
@@ -18,11 +17,11 @@ import { RecordedRunDialog } from './RecordedRunDialog'
 import { RemoveSampleDialog } from './RemoveSampleDialog'
 import { RunFirstSpec } from './RunFirstSpec'
 
-/** What each step points at on the Board. The review step shares the rail: the decision strip appears there. */
+/** What each step points at on the Board. The review step shares the rails: a delivered Spec waits there. */
 const ANCHORS: Record<GuideStep, string> = {
   spec: '[data-tour="specs-list"]',
-  rail: '[data-tour="rail-1"]',
-  review: '[data-tour="rail-1"]',
+  rail: '[data-tour="spec-rails"]',
+  review: '[data-tour="spec-rails"]',
 }
 
 interface SampleGuideProps {
@@ -42,7 +41,6 @@ export function SampleGuide({ onAddProject }: SampleGuideProps) {
   const { activeProjectId, refreshProjects } = useDesktop()
   const { uiMode } = useUiMode()
   const { status, refresh } = useSampleStatus({ refreshKey: activeProjectId })
-  const assemble = useAssembleProgress()
   const sample = status?.sample ?? null
   const active = sample !== null && sample.projectId === activeProjectId
   const [guide, setGuide] = useState<SampleGuideState | null>(null)
@@ -156,9 +154,7 @@ export function SampleGuide({ onAddProject }: SampleGuideProps) {
             specId={specId}
             launch={status.launch}
             launched={guide.launched}
-            workspace={assemble.statusFor(sample.projectId)}
             onLaunched={() => update({ launched: true })}
-            onRetryWorkspace={() => { void assemble.retry(sample.projectId) }}
             onWatchRecording={() => setRecordingOpen(true)}
             onRecheck={() => refresh({ providers: true })}
           />

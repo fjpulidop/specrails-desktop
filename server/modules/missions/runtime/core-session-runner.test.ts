@@ -146,6 +146,18 @@ describe('CoreSessionTurnRunner', () => {
     expect(handles.map((handle) => handle === null ? 'cleared' : 'set')).toEqual(['set', 'cleared'])
   })
 
+  it("gives the session its checkout's ports when the host takes them, and nothing else of the turn's environment", async () => {
+    const env = { PORT: '4310', SPECRAILS_RUN_PORT: '4310', SPECRAILS_RUN_PORT_RANGE_START: '4310', SPECRAILS_RUN_PORT_RANGE_END: '4319', HOME: '/Users/someone', ANTHROPIC_API_KEY: 'never-forwarded', SPECRAILS_BROWSE: 'line\nbreak' }
+    const taken = new FakeCore()
+    await createCoreSessionRunner(context(taken, { sessionEnv: true }))(hooks({ env } as Partial<LiveSessionHooks>).value)
+    const open = taken.requests.find((request) => request.method === 'session.open' && !request.params.resume)!
+    expect(open.params.env).toEqual({ PORT: '4310', SPECRAILS_RUN_PORT: '4310', SPECRAILS_RUN_PORT_RANGE_START: '4310', SPECRAILS_RUN_PORT_RANGE_END: '4319' })
+    // An older Core refuses an unknown field: it gets none.
+    const older = new FakeCore()
+    await createCoreSessionRunner(context(older))(hooks({ env } as Partial<LiveSessionHooks>).value)
+    expect(older.requests.find((request) => request.method === 'session.open' && !request.params.resume)!.params).not.toHaveProperty('env')
+  })
+
   it("passes Core's context measurement on to the mission", async () => {
     const core = new FakeCore()
     core.onInput = (inputId) => [

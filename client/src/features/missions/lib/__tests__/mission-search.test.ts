@@ -18,7 +18,6 @@ function conv(id: string, title: string | null, updatedAt: string, pinned: strin
     model: null,
     session_id: null,
     pinned_project_id: pinned,
-    tier_level: 0,
     reasoning_effort: null,
     created_at: updatedAt,
     updated_at: updatedAt,

@@ -11,10 +11,10 @@ export type SpendCategory = 'implementation' | 'missions' | 'specs' | 'code' | '
 export const SPEND_CATEGORIES: readonly SpendCategory[] = ['implementation', 'missions', 'specs', 'code', 'support']
 
 const CATEGORY_SURFACES: Readonly<Record<SpendCategory, readonly SpendSurface[]>> = {
-  // Building specs with rails, loops and jobs.
-  implementation: ['job', 'loop'],
-  // Talking to the agent and Intent mode (agent ledger turns + the Intent spec rewrite).
-  missions: ['mission', 'intent', 'flow'],
+  // Building Specs (their build turns and reviews), and the jobs and loops of earlier versions.
+  implementation: ['intent', 'job', 'loop'],
+  // Talking to the agent: defining Intents and saving Specs (and the Intent spec rewrite of earlier versions).
+  missions: ['mission', 'flow'],
   // Writing and refining specs.
   specs: ['quick-spec', 'explore-spec', 'ai-edit', 'smash', 'spec-launcher', 'proposal', 'triage'],
   // Explaining the code.
@@ -34,11 +34,6 @@ export function isSpendCategory(value: unknown): value is SpendCategory {
 /** Category of a surface. An unknown surface (written by a newer build) lands in 'support' so it is never dropped. */
 export function categoryForSurface(surface: string): SpendCategory {
   return CATEGORY_BY_SURFACE.get(surface) ?? 'support'
-}
-
-/** Surfaces of a category, in canonical order. */
-export function surfacesForCategory(category: SpendCategory): readonly SpendSurface[] {
-  return CATEGORY_SURFACES[category]
 }
 
 /** Union of the surfaces of several categories (deduplicated, canonical order). */
@@ -62,7 +57,7 @@ export interface SurfaceSpendAggregate {
   unpricedCount: number
 }
 
-export interface CategorySurfaceEntry {
+interface CategorySurfaceEntry {
   surface: SpendSurface
   costUsd: number
   count: number

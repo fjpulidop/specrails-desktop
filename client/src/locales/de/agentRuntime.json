@@ -1,6 +1,5 @@
 {
   "title": "Agenten-Laufzeit",
-  "description": "Architekt, Entwickler und Reviewer laufen als getrennte Phasen mit deterministischer Verifikation dazwischen. Wähle pro Rolle einen Anbieter; alles andere hat funktionierende Standardwerte.",
   "loading": "Einstellungen werden geladen…",
   "loadFailed": "Einstellungen konnten nicht geladen werden. Vor Änderungen erneut versuchen.",
   "retry": "Erneut versuchen",
@@ -9,25 +8,16 @@
   "saving": "Wird gespeichert…",
   "saved": "Einstellungen gespeichert",
   "saveFailed": "Einstellungen konnten nicht gespeichert werden.",
-  "approvalBeforeArchive": "Vor Abschluss des Workflows auf Freigabe warten",
   "providers": {
-    "title": "Anbieter",
-    "hint": "CLI-Anbieter nutzen die bestehende Anmeldung. APIs akzeptieren nur den Namen einer Umgebungsvariablen, niemals den Schlüssel selbst. Lokal kann er leer bleiben. Rollen vor dem Entfernen ihres Anbieters neu zuweisen.",
-    "entry": "Anbieter {{index}}",
     "id": "Anbieter-ID",
-    "kind": "Verbindungstyp",
-    "cli": "Installierte Programmier-CLI",
-    "compatible": "OpenAI-kompatibler Endpunkt",
     "command": "Programmier-CLI",
     "baseUrl": "API-Basis-URL",
     "apiKeyEnv": "Umgebungsvariable für API-Schlüssel (optional)",
     "remove": "Anbieter entfernen",
     "addCli": "CLI-Anbieter hinzufügen",
     "addLocal": "Lokalen / API-Anbieter hinzufügen",
-    "show": "Anbieterverbindungen anzeigen",
-    "hide": "Anbieterverbindungen ausblenden",
     "globalTitle": "KI-Anbieter",
-    "globalHint": "Zwei Arten von Anbietern treiben jedes Projekt an: auf diesem Rechner erkannte Coding-CLIs und lokale OpenAI-kompatible Engines, die du hier registrierst. Weise sie den Pipeline-Phasen in Projekteinstellungen ▸ Agenten-Engine zu. Änderungen gelten für neue Ausführungen.",
+    "globalHint": "Zwei Arten von Anbietern stehen jedem Projekt zur Verfügung: auf diesem Rechner erkannte Coding-CLIs und lokale OpenAI-kompatible Engines, die du hier registrierst. Änderungen gelten für danach gestartete Agenten.",
     "label": "Anzeigename (optional)",
     "labelPlaceholder": "z. B. LAN-Rechner",
     "defaultModel": "Standardmodell",
@@ -69,11 +59,11 @@
       "unknown": "Anmeldung unbekannt"
     },
     "agentLoop": "Agenten-Schleife",
-    "agentLoopHint": "wie die Implement-Pipeline dieses Modell steuert",
+    "agentLoopHint": "wie der Agent dieses Modell steuert",
     "agentLoop_compact": "Kompakt",
     "agentLoop_compactHint": "App-gesteuerte Mikroschritte mit strukturierter Ausgabe. Empfohlen für Modelle unter ~30B.",
     "agentLoop_free": "Frei",
-    "agentLoop_freeHint": "Eine agentische Schleife pro Rolle, wie bei einem CLI-Provider. Braucht ein starkes Modell.",
+    "agentLoop_freeHint": "Eine einzige agentische Schleife wie bei einem CLI-Anbieter. Braucht ein starkes Modell.",
     "contextWindow": "Kontextfenster (Tokens)",
     "contextWindowHint": "An die Kontextgröße des Servers anpassen (n_ctx / num_ctx). Dient zum Komprimieren alter Tool-Ergebnisse, bevor das Fenster voll ist. Standard 32768.",
     "maxOutput": "Ausgabebudget pro Zug (Tokens)",
@@ -93,8 +83,7 @@
     "collapse": "Einstellungen ausblenden",
     "overflow": "Weitere Aktionen",
     "addLocalHero": "Lokale Engine hinzufügen",
-    "emptyLocalPitch": "Noch keine lokale Engine. Richte die App auf einen OpenAI-kompatiblen Endpunkt, um die Pipeline auf eigener Hardware auszuführen – die Kosten bleiben unter deiner Kontrolle und nichts verlässt dein Netzwerk.",
-    "defaultsGroup": "Anbieter-Standardwerte"
+    "emptyLocalPitch": "Noch keine lokale Engine. Richte die App auf einen OpenAI-kompatiblen Endpunkt, um den Agenten auf deiner eigenen Hardware laufen zu lassen – die Kosten bleiben unter deiner Kontrolle und nichts verlässt dein Netzwerk."
   },
   "cliNames": {
     "claude": "Claude",
@@ -102,43 +91,13 @@
     "gemini": "Gemini",
     "kimi": "Kimi"
   },
-  "roles": {
-    "architect": "Architekt",
-    "developer": "Entwickler",
-    "reviewer": "Prüfer",
-    "fixer": "Korrektor",
-    "verify": "Prüfung",
-    "archive": "Abschluss"
-  },
-  "agents": {
-    "title": "Rollenzuweisungen",
-    "hint": "Jede Rolle kann einen anderen Anbieter und ein anderes Modell verwenden. Verbindungen: Allgemeine Einstellungen → KI-Anbieter. Standard: {{turns}} Runden pro Agent.",
-    "provider": "Anbieter",
-    "model": "Modell",
-    "modelPlaceholder": "Modell-ID oder CLI-Standard",
-    "maxTurns": "Maximale Runden (Standard {{turns}})",
-    "defaultModel": "Standard ({{model}})",
-    "thinking": "Verdecktes Nachdenken",
-    "thinking_off": "Aus",
-    "thinking_on": "An",
-    "thinkingHint": "Standardmäßig aus: verdecktes Nachdenken verbraucht das Ausgabebudget und Minuten pro Zug in einer host-gesteuerten Schleife. Für eine Rolle einschalten, die von Abwägen profitiert (gesendet als chat_template_kwargs.enable_thinking; Endpunkte, die es nicht kennen, ignorieren es)."
-  },
-  "limits": {
-    "title": "Workflow-Limits",
-    "hint": "Leere Felder nutzen die Core-Standards: {{attempts}} Korrekturversuche und {{minutes}} Minuten pro Rollenschritt. Bei lokalen Engines gilt das Zeitlimit je Arbeitseinheit (eine Aufgabengruppe, ein Artefakt, ein Review) – standardmäßig 45 Minuten – plus ein 20-minütiger Leerlauf-Wächter; ein Schritt, dem die Zeit ausgeht, blockiert den Lauf und kann ab der nächsten offenen Aufgabengruppe fortgesetzt werden. Token- und USD-Limits sind optional; USD-Limits erfordern Claude für jede KI-Rolle.",
-    "maxAttempts": "Maximale Entwicklerversuche (Standard {{attempts}})",
-    "timeoutMinutes": "Zeitlimit in Minuten (Standard {{minutes}}; lokale Engines 45 je Aufgabengruppe)",
-    "maxTokens": "Maximale Tokens",
-    "maxCostUsd": "Maximale Kosten (USD)",
-    "unlimited": "Kein Limit"
-  },
   "verification": {
     "title": "Verifikationsbefehle",
-    "hint": "Optional. Sie laufen, nachdem der Entwickler fertig ist; Fehler gehen an den Entwickler zurück. Bleibt die Liste leer, schlägt der Architekt bei jedem Lauf die projekteigenen Prüfungen vor; Repositories ohne automatische Prüfung werden trotzdem reviewt.",
+    "hint": "Optional. Jede Prüfung führt sie in der Arbeitskopie der Spec aus; ein Fehler, den die Änderung verursacht, hält die Lieferung zurück. Bleibt die Liste leer, nutzt Specrails die Prüfungen aus dem Repository, sonst die vom Agenten vorgeschlagenen.",
     "detect": "Projektprüfungen erkennen",
     "detecting": "Erkenne…",
     "detected": "Ausgefüllt mit den Prüfungen, die dieses Projekt bereits definiert.",
-    "nothingDetected": "Kein Test-, Typprüfungs- oder Build-Befehl gefunden. Kein Problem: der Architekt schlägt bei jedem Lauf Prüfungen vor, wenn möglich.",
+    "nothingDetected": "Kein Test-, Typprüfungs- oder Build-Befehl gefunden. Das ist in Ordnung: Der Agent schlägt nach Möglichkeit Prüfungen vor.",
     "detectFailed": "Die Projekt-Repositories konnten nicht untersucht werden.",
     "repository": "Repository",
     "command": "Befehl",
@@ -148,7 +107,8 @@
     "invalidLine": "Verifikationsbefehl ist leer oder hat ein nicht geschlossenes Anführungszeichen: {{line}}",
     "label": "Prüfbezeichnung (optional)",
     "moveUp": "Nach oben",
-    "moveDown": "Nach unten"
+    "moveDown": "Nach unten",
+    "projectHint": "Die Prüfungen, die eine Spec in jedem Repository verifizieren, und die Vorbereitungsbefehle, die davor laufen."
   },
   "setup": {
     "title": "Setup-Befehle",
@@ -163,481 +123,5 @@
     "moveDown": "Setup-Befehl nach unten",
     "empty": "Keine Setup-Befehle. Die Verifikation läuft direkt im Checkout."
   },
-  "runs": {
-    "title": "Gespeicherte Ausführungen",
-    "refresh": "Aktualisieren",
-    "hint": "Setzt im ursprünglichen Worktree mit gespeichertem Umfang und Einstellungen fort; der Fortschritt erscheint im Protokoll dieses Jobs. Es wird nichts veröffentlicht und keine Desktop-Auslieferung neu gestartet. Aktive Rail-Ausführungen werden über ihre Job-Steuerung gestoppt.",
-    "empty": "Keine gespeicherten Ausführungen.",
-    "loadFailed": "Ausführungen konnten nicht geladen werden.",
-    "actionFailed": "Ausführung konnte nicht aktualisiert werden.",
-    "phase": "Nächste Phase: {{phase}}",
-    "approve": "Freigeben",
-    "recover": "Unterbrochene Phase wiederherstellen",
-    "resume": "Fortsetzen",
-    "cancel": "Lauf abbrechen",
-    "status": {
-      "running": "Wird fortgesetzt…",
-      "succeeded": "Erfolgreich",
-      "failed": "Fehlgeschlagen",
-      "blocked": "Blockiert",
-      "paused": "Pausiert",
-      "cancelled": "Abgebrochen",
-      "interrupted": "Unterbrochen",
-      "unavailable": "Nicht verfügbar",
-      "expired": "Abgelaufen"
-    },
-    "question": "Der Lauf braucht deine Antwort",
-    "answerLabel": "Ihre Antwort",
-    "answerPlaceholder": "Beantworten Sie die Frage; der Architekt macht damit weiter.",
-    "answer": "Antworten",
-    "viewLog": "Job-Protokoll anzeigen",
-    "implementation": "Implementierung",
-    "preserveProgress": "Ab der angezeigten Phase fortsetzen; bisherige Arbeit und gespeicherte Einstellungen bleiben erhalten.",
-    "reviewDelivery": "Implementierung abgeschlossen. Prüfe das Ergebnis im Job-Protokoll vor der Auslieferung; diese Fortsetzung hat es nicht veröffentlicht.",
-    "prepareDelivery": "Auslieferung vorbereiten",
-    "dismiss": "Verwerfen",
-    "selectRecovery": "Wähle, welche unterbrochenen Schritte fortgesetzt werden",
-    "continue": "Fortsetzen",
-    "continueConsequence": "Der Schritt {{step}} macht dort weiter, wo er aufgehört hat; seine bisherigen Änderungen bleiben erhalten.",
-    "continueConsequenceMany": "Die unterbrochenen Schritte machen dort weiter, wo sie aufgehört haben; ihre bisherigen Änderungen bleiben erhalten.",
-    "recoveryHint": "Jeder macht dort weiter, wo er aufgehört hat, und behält seine bisherigen Änderungen. Ein ausgelassener Schritt bleibt unterbrochen.",
-    "recoveryBranch": "{{step}} · Zweig {{index}}"
-  },
-  "roleHints": {
-    "architect": "Liest den Code und schreibt Vorschlag, Design, Aufgaben und Spezifikation. Nur lesend.",
-    "developer": "Setzt die Aufgaben mit Tests um. Darf Dateien bearbeiten und Befehle in der CLI-Sandbox ausführen.",
-    "reviewer": "Prüft das Ergebnis gegen Spezifikation und Verifikationsnachweise. Nur lesend."
-  },
-  "review": {
-    "title": "Review-Schwelle",
-    "hint": "Leere Felder verwenden Cores Schwelle. Werte können sie nur anheben: Gesamtwert mindestens {{score}}, Sicherheit mindestens {{security}}, andere Aspekte mindestens {{aspect}}.",
-    "minScore": "Mindestgesamtwert (Standard {{score}})",
-    "aspects": {
-      "type_correctness": "Typkorrektheit (Standard {{score}})",
-      "pattern_adherence": "Mustertreue (Standard {{score}})",
-      "test_coverage": "Testabdeckung (Standard {{score}})",
-      "security": "Sicherheit (Standard {{score}})",
-      "architectural_alignment": "Architekturkonformität (Standard {{score}})"
-    }
-  },
-  "architect": {
-    "title": "Zuversicht des Architekten",
-    "hint": "Nach einem autonomen Untersuchungsdurchlauf pausiert ein weiterhin unsicherer Entwurf mit der Frage des Architekten oder fährt mit benannten Annahmen fort.",
-    "onLowConfidence": "Bei geringer Zuversicht",
-    "ask": "Fragen (mit der Frage pausieren)",
-    "proceed": "Mit benannten Annahmen fortfahren"
-  },
-  "metrics": {
-    "title": "Verbrauch und Zeit",
-    "hint": "Enthält Korrekturen und fehlgeschlagene Aufrufe. Die Agentenzeit umfasst Werkzeuge. Cache-Tokens sind Teil der Eingabe-Tokens.",
-    "unknown": "Nicht verfügbar",
-    "duration": "Ausführungszeit",
-    "agentTime": "Agentenzeit",
-    "cost": "Gemeldete Kosten",
-    "providerCalls": "Agentenaufrufe",
-    "toolCalls": "Werkzeugaufrufe",
-    "input": "Eingabe-Tokens",
-    "output": "Ausgabe-Tokens",
-    "uncached": "Eingabe ohne Cache",
-    "cacheRead": "Cache-Lesezugriffe",
-    "cacheWrite": "Cache-Schreibzugriffe",
-    "partial": "Für einige Versuche fehlen detaillierte Messungen.",
-    "phases": "Verbrauch nach Phase",
-    "phase": "Phase",
-    "attempts": "Versuche"
-  },
-  "efficiency": {
-    "title": "Effizienz der Implementierung",
-    "scope": "Gilt für neue Ausführungen. Gespeicherte Ausführungen behalten ihre Konfiguration und Laufzeit.",
-    "effort": "Denkaufwand",
-    "providerDefault": "Anbietervorgabe",
-    "unconfirmed": "Unbestätigt",
-    "unknownSupport": "Unterstützung für dieses Modell und diesen Transport ist nicht bestätigt.",
-    "escalation": "Eine höhere Stufe beim gleichen Anbieter erlauben",
-    "baseRequired": "Zuerst ein konkretes Basismodell auswählen.",
-    "escalationModel": "Modell der höheren Stufe",
-    "triggers": {
-      "architect": "Nur die bestehende vertiefte Untersuchung kann diese Stufe wählen.",
-      "developer": "Nach zwei fehlgeschlagenen Kandidaten kann der nächste erlaubte Versuch diese Stufe wählen.",
-      "reviewer": "Nur zur Reparatur ungültiger Antworten, nicht bei Ablehnung des Codes.",
-      "fixer": "Nur eine Korrekturrunde kann diese Stufe erreichen; erste Durchläufe führen den Korrektor nie aus."
-    },
-    "contextMode": "Repository-Kontext",
-    "reviewMode": "Korrekturprüfung",
-    "planning": "Planungstiefe",
-    "adaptive": "Adaptiv",
-    "full": "Vollständig",
-    "developerChecks": "Zusätzliche Prüfungen des Entwicklers akzeptieren",
-    "concurrency": "Maximale gleichzeitige Prüfungen",
-    "concurrencyHint": "Standard: 1. Nur vom Host als unabhängig deklarierte Prüfungen verschiedener Repositories laufen gleichzeitig. Standardmäßig keine Wiederverwendung.",
-    "checkCapabilities": "Modellkompatibilität prüfen",
-    "capabilitiesFailed": "Kompatibilität nicht bestätigt. Core aktualisieren oder Anbietervorgaben beibehalten."
-  },
-  "evidence": {
-    "title": "Prüfnachweise",
-    "chip": "Verifizierung",
-    "checksCount_one": "{{count}} Prüfung",
-    "checksCount_other": "{{count}} Prüfungen",
-    "acceptance": "Technische Abnahme",
-    "acceptanceStatus": {
-      "pending": "Ausstehend",
-      "validated": "Validiert",
-      "with-exceptions": "Mit Ausnahmen",
-      "blocked": "Blockiert"
-    },
-    "calls": "Agentenaufrufe",
-    "executed": "Ausgeführte Prüfungen",
-    "reused": "Wiederverwendete Prüfungen",
-    "unknown": "Nicht verfügbar",
-    "unavailable": "Nachweise nicht verfügbar. Das gespeicherte Ergebnis beweist keine aktuelle Gültigkeit.",
-    "current": "Aktueller Kandidat und Plan",
-    "historical": "Historisches Ergebnis",
-    "moreChecks": "Weitere Prüfungen",
-    "output": "Prüfausgabe",
-    "empty": "Keine Ausgabe",
-    "truncated": "Begrenzte Seite oder gekürzte Erfassung.",
-    "nextPage": "Nächste Ausgabeseite",
-    "status": {
-      "passed": "Bestanden",
-      "failed": "Fehlgeschlagen",
-      "cancelled": "Abgebrochen",
-      "interrupted": "Unterbrochen"
-    },
-    "disposition": {
-      "executed": "Ausgeführt",
-      "reused": "Wiederverwendet",
-      "not-run": "Nicht ausgeführt"
-    },
-    "origin": "Herkunft",
-    "origins": {
-      "host": "Host",
-      "architect": "Architekt",
-      "developer": "Entwickler",
-      "frozen-runtime-config": "Gespeicherte Konfiguration",
-      "project-role": "Projektrolle",
-      "default": "Standard",
-      "explicit-launch-override": "Für diesen Start gewählter Anbieter",
-      "loop-role": "Loop-Rolle"
-    },
-    "reuseDisabled": "Wiederverwendung für diese Prüfung deaktiviert.",
-    "reuseConfirmed": "Nach Prüfung identischer Eingaben und Werkzeuge wiederverwendet.",
-    "inputsChanged": "Eingaben während der Prüfung geändert; Ergebnis ungültig.",
-    "reuseUnproven": "Kein aktuelles Ergebnis mit nachweislich identischen Eingaben; erneut ausgeführt.",
-    "original": "Ursprüngliche Ausführung",
-    "requested": "Angefordert",
-    "reported": "Gemeldet"
-  },
-  "loopRoles": {
-    "title": "Loop-Rollen",
-    "hint": "Engines für die Loop-Rollen, wenn ein Rail mit der Engine „Rollen“ gestartet wird. Die Pipeline-Rollen oben (Architect, Developer, Reviewer) stammen bereits aus dieser Runtime-Konfiguration.",
-    "verifier": "Prüfer",
-    "verifierHint": "Jeder KI-Schritt des Loops außerhalb des Cores: verify, fix und eigene KI-Schritte.",
-    "decider": "Entscheider",
-    "deciderHint": "Der Loop Decider, der das Urteil liest und den nächsten Schritt bestimmt – ein günstiges, schnelles Modell ist die natürliche Wahl.",
-    "inherit": "Primären übernehmen",
-    "model": "Modell",
-    "effort": "Denkaufwand",
-    "disabled": "Die Agenten-Runtime ist deaktiviert – Rails mit der Engine „Rollen“ werden abgelehnt, bis sie aktiviert ist.",
-    "saveFailed": "Die Loop-Rollen konnten nicht gespeichert werden."
-  },
-  "pipeline": {
-    "title": "Implementierungs-Pipeline",
-    "explainer": "Diese Phasen laufen bei jeder Implementierung in dieser Reihenfolge. Ist die Engine des Rails „{{roles}}“, nutzt jede Phase die unten konfigurierte Engine – Anbieter, Modell und Aufwand je Phase. Wählst du im Rail eine konkrete Engine, laufen alle Phasen mit dieser Engine.",
-    "host": "Host",
-    "noCommand": "kein Befehl",
-    "inherits": "Erbt die primäre",
-    "inheritsDeveloper": "Erbt vom Entwickler",
-    "open": "Öffnen",
-    "collapse": "Einklappen",
-    "groups": {
-      "core": {
-        "title": "Kern-Pipeline",
-        "hint": "Läuft in jeder Implementierung: planen, bauen, prüfen, korrigieren, reviewen."
-      },
-      "loop": {
-        "title": "Loop-Schritte",
-        "hint": "KI-Schritte des Rail-Loops um den Lauf (prüfen → entscheiden → korrigieren) und eigener Loops; sie erben die primäre Engine, sofern nicht gesetzt.",
-        "chip": "Rail-Loop"
-      }
-    },
-    "phases": {
-      "architect": {
-        "name": "Architekt",
-        "purpose": "Liest den Code und schreibt Vorschlag, Design und Aufgaben."
-      },
-      "developer": {
-        "name": "Entwickler",
-        "purpose": "Setzt die Aufgaben mit Tests um."
-      },
-      "verification": {
-        "name": "Verifikation",
-        "purpose": "Der Host führt deine Prüfungen aus; Fehler gehen zurück an den Entwickler."
-      },
-      "fixer": {
-        "name": "Korrektor",
-        "purpose": "Behebt, was Verifizierung oder Review ablehnen; erbt vom Entwickler, wenn nicht konfiguriert."
-      },
-      "reviewer": {
-        "name": "Reviewer",
-        "purpose": "Prüft das Ergebnis gegen Spec und Nachweise."
-      },
-      "verifier": {
-        "name": "Prüfer",
-        "purpose": "Verify-, Fix- und eigene KI-Schritte des Loops."
-      },
-      "decider": {
-        "name": "Entscheider",
-        "purpose": "Liest das Urteil und wählt den nächsten Loop-Schritt."
-      }
-    }
-  },
-  "fixer": {
-    "title": "Korrektor-Engine",
-    "inherit": "Vom Entwickler erben",
-    "own": "Eigene Engine",
-    "hint": "Läuft nur in Korrekturrunden – nach einer fehlgeschlagenen Verifizierung oder einem abgelehnten Review; erste Durchläufe bleiben beim Entwickler. Ein stärkeres oder Cloud-Modell lohnt sich hier, wenn der Entwickler ein günstiges lokales Modell ist."
-  },
-  "guardrails": {
-    "title": "Leitplanken",
-    "intro": "Prozessregeln, die der Host um lokale Modelle herum anwendet, damit ein kleines Modell nicht entgleist. Standardmäßig alle aktiv; schalte eine nur ab, um den Prozess zu justieren. CLI-Anbieter sind nie betroffen.",
-    "unsupported": "Diese Core-Installation stellt keine konfigurierbaren Leitplanken bereit. Aktualisiere Core, um sie zu justieren; die eingebauten Regeln gelten weiterhin.",
-    "active": "{{on}} von {{total}} aktiv",
-    "reset": "Auf Standard zurücksetzen",
-    "phases": {
-      "architect": "Architekt",
-      "developer": "Entwickler",
-      "host": "Host"
-    },
-    "unknown": "Eine Leitplanke aus einem neueren Core; diese App hat noch keine Beschreibung dafür.",
-    "items": {
-      "plan-validation": {
-        "title": "Validierter Aufgabenplan",
-        "description": "Lehnt Pläne ab, die auf openspec/ zielen, bloße Dateinamen als Aufgaben listen, zu wenige Aufgaben/Gruppen für die Spec haben oder Akzeptanzkriterien unabgedeckt lassen; der Architekt versucht es erneut.",
-        "why": "Ein vager oder unvollständiger Plan ist Grund Nr. 1, warum ein kleines Entwicklermodell Stubs schreibt."
-      },
-      "genuine-blocking-question": {
-        "title": "Nur echte blockierende Fragen",
-        "description": "Der Architekt kann den Lauf nur mit einer echten Frage anhalten, die auf „?“ endet, nie mit kopiertem Beispieltext.",
-        "why": "Kleine Modelle wiederholen Prompt-Platzhalter und würden jeden Lauf blockieren."
-      },
-      "plan-language-hint": {
-        "title": "In der Sprache des Repositorys planen",
-        "description": "Nennt dem Architekten die Hauptsprache, damit Aufgaben-Dateinamen die richtige Endung tragen.",
-        "why": "Ein JS-Plan auf einem TypeScript-Repo macht Aufgaben unabhakbar."
-      },
-      "frozen-plan-writes": {
-        "title": "Planungsartefakte sind eingefroren",
-        "description": "Der Entwickler darf nicht unter openspec/ schreiben; der Plan gehört dem Host.",
-        "why": "Modelle „implementieren“, indem sie den Plan statt den Code bearbeiten."
-      },
-      "primary-language": {
-        "title": "Erinnerung an die Hauptsprache",
-        "description": "Jeder Aufgabengruppe wird die Hauptsprache des Repositorys mitgeteilt; neue Dateien sollen sie verwenden.",
-        "why": "Verhindert eine zweite Implementierung in einer anderen Sprache."
-      },
-      "duplicate-sibling": {
-        "title": "Keine Zwillingsmodule über Sprachen hinweg",
-        "description": "Lehnt board.js ab, wenn board.ts bereits existiert; erweitere stattdessen das vorhandene Modul.",
-        "why": "Zwillinge kompilieren beide und die Tests importieren den falschen."
-      },
-      "one-test-per-module": {
-        "title": "Eine Testdatei pro Modul",
-        "description": "Lehnt board.tick.test.ts ab, wenn board.test.ts existiert; erweitere diese stattdessen.",
-        "why": "Sonst fügt jeder Korrekturdurchlauf eine neue Suite hinzu."
-      },
-      "empty-write": {
-        "title": "Keine leeren Überschreibungen",
-        "description": "Ein leerer Schreibvorgang über eine gefüllte Datei wird abgelehnt; schreibe den vollständigen Inhalt oder patche sie.",
-        "why": "Ein „Aufräum“-Durchlauf ließ index.ts einmal mit 0 Zeilen zurück."
-      },
-      "evidence-gated-ticking": {
-        "title": "Belege vor dem Abhaken einer Aufgabe",
-        "description": "Eine Aufgabe, die Dateien nennt, ist nur erledigt, wenn diese existieren und keine Stubs sind (Geschwister-Endungen akzeptiert).",
-        "why": "Ohne das ist „erledigt“ nur eine Behauptung und die Verifikation läuft gegen nichts."
-      },
-      "inventory-retry": {
-        "title": "Mit dem echten Inventar erneut versuchen",
-        "description": "Wenn das Modell aufgibt und behauptet, das Repo sei leer, obwohl es das nicht ist, wird einmal mit der Dateiliste erneut versucht.",
-        "why": "Günstige zweite Chance statt eines fehlgeschlagenen Schritts."
-      },
-      "synthetic-corrections": {
-        "title": "Feedback in Aufgaben verwandeln",
-        "description": "Wenn alle Aufgaben abgehakt sind, aber Review/Verifikation fehlschlug, wird das Feedback zu konkreten Korrekturaufgaben.",
-        "why": "Sonst meldet der Entwickler „schon erledigt“ und nichts ändert sich."
-      },
-      "silent-group-closure": {
-        "title": "Stille Gruppen schließen, ihre Dateien behalten",
-        "description": "Eine Gruppe, deren Modell nicht mehr antwortet, wird geschlossen; die geschriebenen Dateien werden gutgeschrieben und ihre Aufgaben bleiben offen, statt den Lauf scheitern zu lassen.",
-        "why": "Ein 9B-Modell schrieb fünf Module, verstummte, und der ganze Lauf scheiterte."
-      },
-      "environment-repair": {
-        "title": "Der Host repariert die Umgebung",
-        "description": "Fehlende Abhängigkeiten oder Test-Tooling (npm install, ts-jest, @types/jest, Jest-Konfigurationsmodule) installiert der Host, dann läuft die Verifikation einmal erneut.",
-        "why": "Das Modell kann die Umgebung nicht reparieren und verbrennt Korrekturen beim Versuch."
-      },
-      "lockfile-repair": {
-        "title": "Handgeschriebene Lockfiles verwerfen",
-        "description": "Eine vom Modell erfundene package-lock.json (EINTEGRITY/ETARGET) wird entfernt und die Installation einmal wiederholt.",
-        "why": "Erfundene Hashes lassen sich nie installieren."
-      },
-      "verify-idle-timeout": {
-        "title": "Hängende Tests stoppen",
-        "description": "Ein Verifikationsbefehl ohne Ausgabe für 5 Minuten wird gestoppt und als wahrscheinlicher Hänger gemeldet (letzte Ausgabe inklusive).",
-        "why": "Sonst hält eine while-Schleife in einem Test den Lauf bis zur 15-Minuten-Grenze."
-      },
-      "verify-per-group": {
-        "title": "Nach jeder Gruppe prüfen",
-        "description": "Führt den Testbefehl des Repositorys direkt nach jeder Aufgabengruppe aus; ein Fehler bekommt sofort eine Korrekturrunde, solange der Kontext der Gruppe frisch ist.",
-        "why": "Fünf kaputte Suites am Ende sind viel schwerer zu beheben als eine nach der anderen."
-      },
-      "test-reachability": {
-        "title": "Jeder neue Test muss wirklich laufen",
-        "description": "Eine vom Developer geschriebene Testdatei, die der Testbefehl des Repositorys nie ausführt (ein aufzählendes `test`-Skript, das die neue Datei auslässt), lässt die Prüfung mit der genauen Datei fehlschlagen – zuerst auf Gruppenebene, dann erneut in der Host-Prüfung.",
-        "why": "Eine 622-zeilige Suite mit sechs fehlschlagenden Fällen wurde einmal grün ausgeliefert, weil sie nie lief."
-      },
-      "exit-code-honesty": {
-        "title": "Grünem Exit-Code mit gemeldeten Fehlern misstrauen",
-        "description": "Ein Prüfbefehl, der mit 0 endet, während seine Ausgabe Fehler meldet (`FAIL:`-Zeilen, „3 failed“, ein AssertionError), gilt als FEHLGESCHLAGEN und geht an den Korrektor, wobei der Test-Harness als Defekt benannt wird.",
-        "why": "Ein selbstgebauter Test-Runner ohne Nicht-Null-Exit-Code lieferte einmal drei rote Tests als grün aus."
-      },
-      "verification-output-adoption": {
-        "title": "Von den Prüfungen selbst geschriebene Ausgabe übernehmen",
-        "description": "Besteht die Verifikation, schreiben ihre Befehle aber versionierte Dateien neu (ein Lint-Schritt, der ein Mapping regeneriert), behält der Host diese Dateien im Kandidaten und verifiziert noch einmal; Reviewer und Fixer dürfen sie nicht zurücksetzen.",
-        "why": "Ein Lint-Vorschritt, der eine versionierte Datei neu erzeugte, ließ jeden grünen Lauf wie einen geänderten Kandidaten aussehen und verbrauchte Korrekturen für einen Nicht-Fehler."
-      }
-    }
-  },
-  "unsavedChanges": "Ungespeicherte Änderungen",
-  "customRoles": {
-    "title": "Benutzerdefinierte Rollen",
-    "hint": "Definieren Sie wiederverwendbare Anweisungen und ausdrückliche Berechtigungen für Workflow-Rollen.",
-    "unsupported": "Aktualisieren Sie Core, um benutzerdefinierte Rollen zu bearbeiten.",
-    "remove": "{{id}} entfernen",
-    "access": "Quellcodezugriff",
-    "read": "Nur lesen",
-    "write": "Lesen und schreiben",
-    "artifacts": "Zugriff auf OpenSpec-Artefakte",
-    "none": "Keiner",
-    "tasks": "Nur Aufgaben-Kontrollkästchen",
-    "all": "Alle Änderungsartefakte",
-    "skill": "OpenSpec-Skill",
-    "noSkill": "Keine Skill-Zuordnung",
-    "prompt": "Rollenanweisungen",
-    "id": "Rollen-ID",
-    "add": "Rolle hinzufügen",
-    "invalidId": "Verwenden Sie eine eindeutige ID in Kleinbuchstaben, die mit einem Buchstaben beginnt und höchstens 64 Buchstaben, Ziffern oder Bindestriche enthält. Integrierte IDs sind reserviert.",
-    "escalationHint": "Nur eine zulässige Protokollkorrektur darf das Eskalationsmodell verwenden. Es wird kein weiterer Versuch hinzugefügt."
-  },
-  "steering": {
-    "title": "Ausführungsanweisungen",
-    "hint": "Wird beim nächsten passenden Zug des Agenten angewendet; beantwortet keine Fragen und erteilt keine Freigaben.",
-    "about": "Über Ausführungsanweisungen",
-    "placeholder": "Sag dem Agenten etwas für seinen nächsten Schritt…",
-    "label": "Zusätzliche Anweisungen",
-    "send": "Anweisungen senden",
-    "sent": "Gesendete Anweisungen",
-    "queuedCount_one": "{{count}} wartend",
-    "queuedCount_other": "{{count}} wartend",
-    "appliedCount_one": "{{count}} angewendet",
-    "appliedCount_other": "{{count}} angewendet",
-    "accepted": "Von Core angenommen; noch nicht übernommen.",
-    "pending": "Wartet auf den nächsten Zug des Agenten",
-    "consumed": "Vom Agenten angewendet",
-    "failed": "Anweisungen konnten nicht gesendet werden. Erneut versuchen, um dieselbe Nachricht zu bestätigen.",
-    "unavailable": "Empfangsdetails sind nicht verfügbar.",
-    "unreported": "Diese Core-Version meldet die Übernahme nicht.",
-    "truncated": "Nur aktuelle Empfangsbestätigungen und ausstehende Nachrichten werden angezeigt."
-  },
-  "studioRole": {
-    "title": "Standardwerte der Core-Rolle",
-    "hint": "Diese Dateivorgaben gelten für neue Workflows. Explizite Projekteinstellungen haben Vorrang; gespeicherte Ausführungen behalten ihre festgelegten Einstellungen.",
-    "invalid": "Korrigieren Sie den YAML-Kopf im Editor, bevor Sie Rollenfelder ändern.",
-    "escalationEffort": "Denkaufwand des höherwertigen Modells"
-  },
-  "retention": {
-    "title": "Aufbewahrung des Verlaufs",
-    "description": "Lösche abgelaufene Ausführungsverläufe und ungenutzte Core-Versionen. Gelöschte Verläufe können nicht fortgesetzt oder verzweigt werden. Aktive oder wiederherstellbare Ausführungen und offene Auslieferungen bleiben geschützt; Jobprotokolle und Kosten bleiben erhalten.",
-    "forever": "Verlauf unbegrenzt aufbewahren",
-    "days": "Aufbewahrungstage",
-    "save": "Aufbewahrung speichern",
-    "preview": "Bereinigung prüfen",
-    "collect": "Abgelaufenen Verlauf löschen",
-    "previewSummary": "Geeignet: {{runs}} Verläufe und {{packages}} ungenutzte Core-Versionen.",
-    "collectedSummary": "Abgelaufen: {{runs}} Verläufe. Entfernt: {{packages}} ungenutzte Core-Versionen.",
-    "more": "{{count}} weitere Ausführungen.",
-    "failed": "Aufbewahrung konnte nicht geprüft oder aktualisiert werden.",
-    "expired": "Dieser Verlauf ist gemäß der Projektrichtlinie abgelaufen. Jobprotokoll und Kosten bleiben verfügbar.",
-    "loading": "Aufbewahrungsrichtlinie wird geladen…",
-    "states": {
-      "protected": "Aufbewahrt",
-      "eligible": "Geeignet",
-      "expired": "Abgelaufen",
-      "cleanup_pending": "Bereinigung ausstehend",
-      "busy": "In Verwendung",
-      "error": "Prüfung fehlgeschlagen"
-    },
-    "reasons": {
-      "disabled": "Unbegrenzte Aufbewahrung",
-      "recoverable": "Wiederherstellung noch möglich",
-      "active": "Aktive Ausführung",
-      "human_pending": "Wartet auf menschliche Antwort",
-      "interrupted_writes": "Unterbrochene Schreibvorgänge prüfen",
-      "delivery_pending": "Auslieferung ausstehend",
-      "fork_pending": "Abhängige Verzweigung vorhanden",
-      "unknown_terminal_time": "Abschlusszeit unbekannt",
-      "within_retention": "Aufbewahrungsfrist noch nicht abgelaufen"
-    }
-  },
-  "loopAgents": {
-    "title": "Loop-Agenten",
-    "hint": "Diese Definitionen gelten für alle Projekte, die diesen Loop verwenden. Dupliziere den Loop, um einen eigenen Workflow anzupassen.",
-    "legacy": "Dieser gespeicherte Loop verwendet noch historische Projektagenten. Importiere sie oder aktiviere Loop-Agenten, bevor du seine Konfiguration änderst.",
-    "enable": "Loop-Agenten verwenden",
-    "import": "Agenten des aktuellen Projekts importieren",
-    "restoreDefinition": "Core-Definition verwenden",
-    "default": "Standard des Anbieters",
-    "effort": "Reasoning-Aufwand",
-    "escalationModel": "Eskalationsmodell",
-    "escalationEffort": "Eskalationsaufwand",
-    "policy": "Workflow-Richtlinie",
-    "maxAttempts": "Maximale Korrekturversuche",
-    "maxTokens": "Token-Budget",
-    "maxCostUsd": "Kostenbudget (USD)",
-    "timeoutMs": "Laufzeitlimit (ms)",
-    "projectHint": "Konfiguriere hier die Repository-Prüfungen. Agentendefinitionen, Modelle und Workflow-Richtlinie werden im Loop-Editor konfiguriert. Historische Projektagenten lassen sich in einen duplizierten Loop importieren.",
-    "showUnused": "Auch Agenten anzeigen, die in diesem Loop nicht verwendet werden",
-    "stepTitle": "Agent und Optionen des Schritts",
-    "stepHint": "Bearbeite Agentendefinition und Engine dieses Schritts. Schritte mit derselben Rolle in diesem Loop teilen diese Einstellungen.",
-    "inheritProvider": "Anbieter der Mission übernehmen",
-    "inheritDefinition": "Folgt der Core-Definition: jedes Core-Upgrade aktualisiert sie automatisch.",
-    "customizeDefinition": "Für diesen Loop anpassen",
-    "coreDefinitionUnavailable": "Vorschau erst verfügbar, wenn eine Core-Laufzeit installiert ist.",
-    "turnLimits": {
-      "title": "Rundenlimits",
-      "hint": "Jeder Werkzeugaufruf eines Agenten zählt als Runde. Stoppt ein Schritt mit \"reached the configured limit of N turns\", erhöhe hier sein Limit, speichere und veröffentliche; neue Starts verwenden es. Leer nutzt den Core-Standard ({{turns}}). Projekteinstellungen ändern Loop-Läufe nicht.",
-      "role": "Rolle {{role}}",
-      "input": "Maximale Runden für {{steps}} (Rolle {{role}})",
-      "stepHint": "Die Rolle {{role}} stoppt nach {{turns}} Runden. Schritte mit dieser Rolle teilen das Limit; es gilt nach dem Veröffentlichen für neue Starts.",
-      "unlimited": "kein Limit",
-      "stepHintUnlimited": "Rolle {{role}} hat kein Rundenlimit. Gib eine Zahl ein, um es zu begrenzen; es gilt nach dem Veröffentlichen für neue Starts."
-    }
-  },
-  "reviewerSuggestion": {
-    "label": "Vorschlag zur Modellfamilie des Reviewers",
-    "title": "Reviewer mit {{provider}} ausführen – eine andere Modellfamilie findet andere Fehler",
-    "body": "Entwickler und Reviewer laufen derzeit auf demselben Anbieter. Dies ist nur ein Vorschlag: Nichts ändert sich, solange du ihn nicht anwendest.",
-    "apply": "Anwenden",
-    "dismiss": "Verwerfen"
-  },
-  "triageEngine": {
-    "title": "Engine für die Spec-Triage",
-    "hint": "Die Triage liest jede neue oder bearbeitete Spec und empfiehlt den Loop, mit dem sie gestartet wird. Pro Spec ist es ein kurzer, strukturierter Aufruf. Standardmäßig läuft sie auf dem primären Provider des Projekts mit dessen günstigstem Modell.",
-    "provider": "Provider der Triage",
-    "inherit": "Primärer Provider",
-    "model": "Modell",
-    "cheapestModel": "Günstigstes Modell (Standard)",
-    "loading": "Triage-Engine wird geladen…",
-    "loadFailed": "Die Triage-Engine konnte nicht gelesen werden. Die Triage nutzt weiter den primären Provider; öffne diese Einstellungen erneut, um es noch einmal zu versuchen.",
-    "saveFailed": "Die Triage-Engine wurde nicht gespeichert. Die vorherige Auswahl bleibt."
-  }
+  "unsavedChanges": "Ungespeicherte Änderungen"
 }

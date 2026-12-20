@@ -14,7 +14,7 @@
 
 // ─── Crash markers ───────────────────────────────────────────────────────────
 
-export type CrashOutcome = 'restarted' | 'stopped'
+type CrashOutcome = 'restarted' | 'stopped'
 
 /** One unexpected sidecar exit, as written by the desktop host (schema version 1). */
 export interface CrashMarker {
@@ -84,11 +84,11 @@ export function parseCrashMarker(raw: unknown): CrashMarker | null {
 }
 
 /** Oldest first. */
-export function sortCrashMarkers(markers: CrashMarker[]): CrashMarker[] {
+function sortCrashMarkers(markers: CrashMarker[]): CrashMarker[] {
   return [...markers].sort((a, b) => a.atMs - b.atMs || a.id.localeCompare(b.id))
 }
 
-export function toCrashNotice(marker: CrashMarker): CrashNotice {
+function toCrashNotice(marker: CrashMarker): CrashNotice {
   const { id, atMs, outcome, exitCode, signal, uptimeMs, wasReady, recentRestarts, maxRestarts } = marker
   return { id, atMs, outcome, exitCode, signal, uptimeMs, wasReady, recentRestarts, maxRestarts }
 }
@@ -186,7 +186,7 @@ export function topOperations(buckets: Iterable<ReadonlyMap<string, OperationSta
 }
 
 export const DEFAULT_STALL_THRESHOLD_MS = 200
-export const MAX_RECENT_STALLS = 50
+const MAX_RECENT_STALLS = 50
 
 /** Append a stall, keeping the newest `max` (oldest dropped). */
 export function appendStall(stalls: StallRecord[], stall: StallRecord, max = MAX_RECENT_STALLS): StallRecord[] {
@@ -237,7 +237,7 @@ export function redactQuotedSecretFields(text: string): string {
  * Deep copy of a JSON-like value with secret-named entries replaced and every
  * other string passed through `redact`. Depth is bounded.
  */
-export function redactStructured(value: unknown, redact: TextRedactor, depth = 0): unknown {
+function redactStructured(value: unknown, redact: TextRedactor, depth = 0): unknown {
   if (typeof value === 'string') return redact(value)
   if (value === null || typeof value !== 'object') return value
   if (depth >= 16) return REDACTED
@@ -285,7 +285,7 @@ export interface ReportVersions {
   contractSchema: number | string | null
 }
 
-export interface ReportSystem {
+interface ReportSystem {
   platform: string
   release: string
   arch: string
@@ -319,7 +319,7 @@ export interface ReportFile {
 }
 
 /** Per-file cap: a report stays small enough to read in the preview. */
-export const MAX_REPORT_FILE_CHARS = 512 * 1024
+const MAX_REPORT_FILE_CHARS = 512 * 1024
 
 export function reportFileName(createdAtMs: number): string {
   const stamp = new Date(createdAtMs).toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)

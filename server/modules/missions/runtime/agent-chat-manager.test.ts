@@ -65,7 +65,6 @@ import {
   updateAgentConversation,
   addAgentMessage,
   listAgentMessages,
-  setMissionDefaultTierLevel,
   setAgentConversationContextUsage,
 } from '../../agents/runtime/agent-store'
 import type { DbInstance } from '../../../db'
@@ -153,8 +152,6 @@ describe('AgentChatManager cost accounting (HIGH-3)', () => {
     vi.clearAllMocks()
     _resetAgentCapabilitiesForTest()
     db = initDesktopDb(':memory:')
-    // These tests were written for missions that start in Observe (the old default).
-    setMissionDefaultTierLevel(db, 0)
     broadcast = vi.fn()
     mgr = new AgentChatManager(broadcast, db, 4200)
   })
@@ -398,7 +395,7 @@ describe('AgentChatManager cost accounting (HIGH-3)', () => {
       expect(verifyAgentCapability(capability)).toMatchObject({
         conversationId: conv.id,
         projectId: 'proj-cap',
-        tierLevel: 0,
+        mode: 'live',
       })
       return { extraArgs: [] as string[], env: {} }
     })
@@ -480,8 +477,6 @@ describe('AgentChatManager Gemini MCP isolation', () => {
     vi.clearAllMocks()
     _resetAgentCapabilitiesForTest()
     db = initDesktopDb(':memory:')
-    // These tests were written for missions that start in Observe (the old default).
-    setMissionDefaultTierLevel(db, 0)
     mgr = new AgentChatManager(vi.fn(), db, 4200)
   })
 
@@ -489,12 +484,10 @@ describe('AgentChatManager Gemini MCP isolation', () => {
     const first = createAgentConversation(db, {
       provider: 'gemini',
       pinnedProjectId: 'project-alpha',
-      tierLevel: 1,
     })
     const second = createAgentConversation(db, {
       provider: 'gemini',
       pinnedProjectId: 'project-beta',
-      tierLevel: 3,
     })
     const children: ReturnType<typeof createMockChildProcess>[] = []
     ;(mockSpawn as unknown as ReturnType<typeof vi.fn>).mockImplementation(() => {
@@ -524,12 +517,12 @@ describe('AgentChatManager Gemini MCP isolation', () => {
     expect(verifyAgentCapability(firstPrepared.capability)).toMatchObject({
       conversationId: first.id,
       projectId: 'project-alpha',
-      tierLevel: 1,
+      mode: 'live',
     })
     expect(verifyAgentCapability(secondPrepared.capability)).toMatchObject({
       conversationId: second.id,
       projectId: 'project-beta',
-      tierLevel: 3,
+      mode: 'live',
     })
     expect(agentCwdMocks.ensureGlobal).not.toHaveBeenCalled()
 
@@ -559,8 +552,6 @@ describe('AgentChatManager read-only mission policy (mission-read-only-policy)',
     vi.clearAllMocks()
     _resetAgentCapabilitiesForTest()
     db = initDesktopDb(':memory:')
-    // These tests were written for missions that start in Observe (the old default).
-    setMissionDefaultTierLevel(db, 0)
     mgr = new AgentChatManager(vi.fn(), db, 4200)
   })
 
@@ -741,8 +732,6 @@ describe('AgentChatManager AI title', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     db = initDesktopDb(':memory:')
-    // These tests were written for missions that start in Observe (the old default).
-    setMissionDefaultTierLevel(db, 0)
     broadcast = vi.fn()
     mgr = new AgentChatManager(broadcast, db, 4200)
   })
@@ -889,8 +878,6 @@ describe('AgentChatManager lifecycle shutdown', () => {
     vi.clearAllMocks()
     _resetAgentCapabilitiesForTest()
     db = initDesktopDb(':memory:')
-    // These tests were written for missions that start in Observe (the old default).
-    setMissionDefaultTierLevel(db, 0)
     broadcast = vi.fn()
     mgr = new AgentChatManager(broadcast, db, 4200)
   })
@@ -965,8 +952,6 @@ describe('sanitizeAgentTitle', () => {
 describe('AgentChatManager startup reconciliation', () => {
   it('[spec:mission-archive/stale-session-state-after-a-restart] settles Core session state a previous run left live, so the mission can be archived', () => {
     const db = initDesktopDb(':memory:')
-    // These tests were written for missions that start in Observe (the old default).
-    setMissionDefaultTierLevel(db, 0)
     const conv = createAgentConversation(db)
     ensureSessionCursor(db, conv.id, `flow:${conv.id}`, 'global')
     setResidentState(db, conv.id, 'turn', true, 2, `flow:${conv.id}`)

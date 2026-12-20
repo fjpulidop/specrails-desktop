@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import { notifyError } from '../../../lib/notify-error'
 type T = (key: string, options?: Record<string, unknown>) => string
 
-export type BulkKind = 'moved' | 'labeled' | 'prioritized' | 'railed' | 'deleted'
+type BulkKind = 'moved' | 'labeled' | 'prioritized' | 'railed' | 'deleted'
 
 /**
  * One toast for a whole bulk operation.

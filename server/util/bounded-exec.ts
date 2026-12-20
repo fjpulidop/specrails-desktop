@@ -12,7 +12,7 @@ import { spawn } from 'child_process'
 import { treeKillSafe } from './win-spawn'
 import { gitInvocationEnv, isGitCommand } from './git-invocation'
 
-export interface BoundedExecOptions {
+interface BoundedExecOptions {
   /** Hard ceiling in ms; the process tree is killed when it elapses. */
   timeoutMs: number
   cwd?: string
@@ -27,7 +27,7 @@ export interface BoundedExecOptions {
   killGraceMs?: number
 }
 
-export interface BoundedExecResult {
+interface BoundedExecResult {
   stdout: string
   stderr: string
   /** Exit code; null when killed by a signal or when the spawn failed. */

@@ -33,7 +33,7 @@ export function registerProjectSettingsHttp(
 
 /** Value-free resolution status of the configured environment names. The
  * composition binds it to the project's runtime environment cache. */
-export interface EnvPassthroughStatusHttpPort {
+interface EnvPassthroughStatusHttpPort {
   /** Current statuses; probes first only when a name has no valid record. */
   read(request: Request): Promise<unknown>
   /** Probe immediately, then return the updated statuses. */
@@ -64,7 +64,7 @@ export function registerEnvPassthroughStatusHttp(router: Router, port: EnvPassth
 
 /** Value-free report of the minimal agent environment (allowlist patterns and
  * the variable names each provider would receive). Bound by the composition. */
-export interface AgentEnvStatusHttpPort {
+interface AgentEnvStatusHttpPort {
   read(request: Request): unknown
 }
 

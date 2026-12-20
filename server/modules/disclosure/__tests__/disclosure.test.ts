@@ -4,7 +4,6 @@ import path from 'path'
 import express from 'express'
 import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { initDb } from '../../../db/connection'
 import { initDesktopDb, getDesktopSetting, setDesktopSetting } from '../../../desktop-db'
 import type { DbInstance } from '../../../db'
 import {
@@ -15,22 +14,25 @@ import { DISCLOSURE_KEYS, readDisclosure, updateDisclosure } from '../applicatio
 import type { DisclosureDeps } from '../ports'
 import { registerDisclosureRoutes } from '../adapters/http'
 import { createRegistryUsageSource } from '../adapters/usage'
+import { newIntent, type SpecRecord } from '../../specs/domain/spec-record'
+import type { SpecChain } from '../../specs/domain/spec-chain'
+import { writeSpecChain, writeSpecRecord } from '../../specs/runtime/spec-record-store'
 
 // ─── Fixtures: the three people the rule is written for ──────────────────────
 
-const project = (over: Partial<ProjectUsage> = {}): ProjectUsage => ({ projectId: 'p1', specs: 0, rails: 0, intents: 0, jobs: 0, loopRuns: 0, ...over })
+const project = (over: Partial<ProjectUsage> = {}): ProjectUsage => ({ projectId: 'p1', specs: 0, chains: 0, rails: 0, ...over })
 
 /** A newcomer: no projects, no missions at the first read; later one fresh repository. */
 const NEW_USER: { install: { projects: number; missions: number }; usage: InstallUsage } = {
   install: { projects: 0, missions: 0 },
-  usage: { projects: [project()], customLoops: 0 },
+  usage: { projects: [project()], missions: 0 },
 }
 /** A newcomer who has written specs (or registered a repository that has them). */
-const USER_WITH_SPECS: InstallUsage = { projects: [project({ specs: 3 }), project({ projectId: 'p2' })], customLoops: 0 }
+const USER_WITH_SPECS: InstallUsage = { projects: [project({ specs: 3 }), project({ projectId: 'p2' })], missions: 2 }
 /** An install that was in use before this rule shipped. */
 const HEAVY_USER: { install: { projects: number; missions: number }; usage: InstallUsage } = {
   install: { projects: 4, missions: 37 },
-  usage: { projects: [project({ specs: 120, rails: 6, jobs: 400, loopRuns: 380, intents: 22 })], customLoops: 3 },
+  usage: { projects: [project({ specs: 120, chains: 4, rails: 6 })], missions: 37 },
 }
 
 function memoryDeps(install: { projects: number; missions: number }, usage: () => InstallUsage, store = new Map<string, string>()): DisclosureDeps & { store: Map<string, string> } {
@@ -41,36 +43,34 @@ function memoryDeps(install: { projects: number; missions: number }, usage: () =
   }
 }
 
-const totals = (over: Partial<UsageTotals> = {}): UsageTotals => ({ projects: 1, specs: 0, rails: 0, intents: 0, jobs: 0, loopRuns: 0, customLoops: 0, ...over })
+const totals = (over: Partial<UsageTotals> = {}): UsageTotals => ({ projects: 1, missions: 0, specs: 0, chains: 0, rails: 0, ...over })
 const guided = (usage: UsageTotals, revealed: Parameters<typeof resolveDisclosure>[0]['revealed'] = []) =>
   resolveDisclosure({ level: 'auto', levelSource: 'default', baseline: 'new', revealed, hintsSeen: [], usage })
 
 describe('visibility rules (pure)', () => {
-  it('a new user starts as a chat: no board, specs, rails, Intent or loops', () => {
-    const view = guided(totals())
+  it('a new user starts as a chat: no board, specs or rails, whatever the missions', () => {
+    const view = guided(totals({ missions: 12 }))
     expect(view.effective).toBe('guided')
-    expect(view.concepts).toEqual({ board: false, specs: false, rails: false, intent: false, loops: false })
-    expect(view.reasons).toEqual({ board: null, specs: null, rails: null, intent: null, loops: null })
+    expect(view.concepts).toEqual({ board: false, specs: false, rails: false })
+    expect(view.reasons).toEqual({ board: null, specs: null, rails: null })
   })
 
-  it('a spec shows specs and the Board; rails wait for a rail or a run', () => {
+  it('a spec shows specs and the Board; rails wait for a Spec built alone', () => {
     const view = guided(totalsOf(USER_WITH_SPECS))
-    expect(view.concepts).toEqual({ board: true, specs: true, rails: false, intent: false, loops: false })
+    expect(view.concepts).toEqual({ board: true, specs: true, rails: false })
     expect(view.reasons.board).toBe('usage')
   })
 
   it('each concept shows from its own usage, across projects', () => {
     expect(guided(totals({ rails: 1 })).concepts).toMatchObject({ rails: true, board: true })
-    expect(guided(totals({ jobs: 1 })).concepts).toMatchObject({ rails: true, board: true })
-    expect(guided(totals({ intents: 1 })).concepts).toMatchObject({ intent: true, board: false })
-    expect(guided(totals({ customLoops: 1 })).concepts).toMatchObject({ loops: true, board: false })
-    expect(guided(totals({ loopRuns: 2 })).concepts).toMatchObject({ loops: true })
+    expect(guided(totals({ chains: 1 })).concepts).toMatchObject({ specs: true, rails: false, board: true })
+    expect(guided(totals({ specs: 1 })).concepts).toMatchObject({ specs: true, rails: false })
   })
 
   it('a first use (opened, or offered by the agent) shows a concept with no usage yet', () => {
-    const view = guided(totals(), ['loops', 'intent'])
-    expect(view.concepts).toMatchObject({ loops: true, intent: true, board: false })
-    expect(view.reasons).toMatchObject({ loops: 'first-use', intent: 'first-use' })
+    const view = guided(totals(), ['rails'])
+    expect(view.concepts).toMatchObject({ rails: true, specs: false, board: true })
+    expect(view.reasons).toMatchObject({ rails: 'first-use', board: 'first-use' })
     expect(guided(totals(), ['board']).concepts.board).toBe(true)
     // Opening the specs pane shows the Board too: specs live there.
     expect(guided(totals(), ['specs']).reasons.board).toBe('first-use')
@@ -95,8 +95,8 @@ describe('visibility rules (pure)', () => {
   })
 
   it('totals never go negative and add across projects', () => {
-    expect(totalsOf({ projects: [project({ specs: 2, jobs: -1 }), project({ specs: 1, jobs: 4 })], customLoops: -3 })).toEqual({
-      projects: 2, specs: 3, rails: 0, intents: 0, jobs: 4, loopRuns: 0, customLoops: 0,
+    expect(totalsOf({ projects: [project({ specs: 2, rails: -1 }), project({ specs: 1, rails: 4, chains: 1 })], missions: -3 })).toEqual({
+      projects: 2, missions: 0, specs: 3, chains: 1, rails: 4,
     })
   })
 })
@@ -104,19 +104,20 @@ describe('visibility rules (pure)', () => {
 describe('patches', () => {
   it('parses strictly: unknown fields or values are refused', () => {
     expect(parseDisclosurePatch({ level: 'full' })).toEqual({ level: 'full' })
-    expect(parseDisclosurePatch({ reveal: ['loops', 'board', 'loops'] })).toEqual({ reveal: ['board', 'loops'] })
+    expect(parseDisclosurePatch({ reveal: ['rails', 'board', 'rails'] })).toEqual({ reveal: ['board', 'rails'] })
     expect(() => parseDisclosurePatch({ level: 'expert' })).toThrow(DisclosureValidationError)
-    expect(() => parseDisclosurePatch({ reveal: ['plugins'] })).toThrow(/reveal must be a list/)
-    expect(() => parseDisclosurePatch({ seeHints: 'intent' })).toThrow(/seeHints/)
+    expect(() => parseDisclosurePatch({ reveal: ['loops'] })).toThrow(/reveal must be a list/)
+    expect(() => parseDisclosurePatch({ seeHints: ['intent'] })).toThrow(/seeHints/)
+    expect(() => parseDisclosurePatch({ seeHints: 'spec' })).toThrow(/seeHints/)
     expect(() => parseDisclosurePatch({ theme: 'x' })).toThrow(/unknown field theme/)
     expect(() => parseDisclosurePatch(null)).toThrow(DisclosureValidationError)
   })
 
   it('replaces lists first, then adds', () => {
     const current = { level: null, revealed: ['board' as const], hintsSeen: ['mission' as const] }
-    expect(applyDisclosurePatch(current, { reveal: ['loops'] })).toEqual({ level: null, revealed: ['board', 'loops'], hintsSeen: ['mission'] })
+    expect(applyDisclosurePatch(current, { reveal: ['rails'] })).toEqual({ level: null, revealed: ['board', 'rails'], hintsSeen: ['mission'] })
     expect(applyDisclosurePatch(current, { revealed: [], hintsSeen: [] })).toEqual({ level: null, revealed: [], hintsSeen: [] })
-    expect(applyDisclosurePatch(current, { seeHints: ['intent'], level: 'full' })).toEqual({ level: 'full', revealed: ['board'], hintsSeen: ['mission', 'intent'] })
+    expect(applyDisclosurePatch(current, { seeHints: ['spec'], level: 'full' })).toEqual({ level: 'full', revealed: ['board'], hintsSeen: ['mission', 'spec'] })
   })
 })
 
@@ -135,7 +136,7 @@ describe('use cases', () => {
 
   it('user with specs: the Board and specs show, nothing else', () => {
     const deps = memoryDeps({ projects: 0, missions: 0 }, () => USER_WITH_SPECS)
-    expect(readDisclosure(deps).concepts).toEqual({ board: true, specs: true, rails: false, intent: false, loops: false })
+    expect(readDisclosure(deps).concepts).toEqual({ board: true, specs: true, rails: false })
   })
 
   it('existing heavy user: full, without reading usage, and every hint counts as seen', () => {
@@ -147,7 +148,7 @@ describe('use cases', () => {
     expect(view.hintsSeen).toEqual([...CONCEPT_HINTS])
     expect(usage).not.toHaveBeenCalled()
     // Asked for (MCP, Settings): the usage is read and reported, the level stays full.
-    expect(readDisclosure(deps, { withUsage: true }).usage).toMatchObject({ specs: 120, customLoops: 3 })
+    expect(readDisclosure(deps, { withUsage: true }).usage).toMatchObject({ specs: 120, chains: 4, rails: 6, missions: 37 })
   })
 
   it('setting full shows everything; back to auto restores the guided rule', () => {
@@ -159,10 +160,16 @@ describe('use cases', () => {
 
   it('first-use flags and seen hints persist; [] shows every hint again', () => {
     const deps = memoryDeps(NEW_USER.install, () => NEW_USER.usage)
-    expect(updateDisclosure(deps, { reveal: ['loops'], seeHints: ['mission'] })).toMatchObject({ revealed: ['loops'], hintsSeen: ['mission'], concepts: { loops: true } })
-    expect(updateDisclosure(deps, { seeHints: ['mission', 'intent'] }).hintsSeen).toEqual(['mission', 'intent'])
+    expect(updateDisclosure(deps, { reveal: ['rails'], seeHints: ['mission'] })).toMatchObject({ revealed: ['rails'], hintsSeen: ['mission'], concepts: { rails: true } })
+    expect(updateDisclosure(deps, { seeHints: ['mission', 'rail'] }).hintsSeen).toEqual(['mission', 'rail'])
     expect(updateDisclosure(deps, { hintsSeen: [] }).hintsSeen).toEqual([])
-    expect(JSON.parse(deps.store.get(DISCLOSURE_KEYS.revealed)!)).toEqual(['loops'])
+    expect(JSON.parse(deps.store.get(DISCLOSURE_KEYS.revealed)!)).toEqual(['rails'])
+  })
+
+  it('stored flags and hints of concepts that no longer exist are dropped', () => {
+    const store = new Map([[DISCLOSURE_KEYS.baseline, 'new'], [DISCLOSURE_KEYS.revealed, '["loops","intent","specs"]'], [DISCLOSURE_KEYS.hintsSeen, '["loop","intent","rail"]']])
+    const view = readDisclosure(memoryDeps(NEW_USER.install, () => NEW_USER.usage, store))
+    expect(view).toMatchObject({ revealed: ['specs'], hintsSeen: ['rail'], concepts: { specs: true, board: true, rails: false } })
   })
 
   it('never hides on a failed usage read', () => {
@@ -180,45 +187,50 @@ describe('use cases', () => {
   })
 })
 
-// ─── Real databases: the usage adapter and the routes ─────────────────────────
+// ─── Real stores: the usage adapter and the routes ────────────────────────────
 
 describe('registry usage source and routes', () => {
   let dir: string
   let desktopDb: DbInstance
-  let projectDb: DbInstance
-  let projectPath: string
+  let ticketsPath: string
+  let home: string
 
   beforeEach(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'disclosure-'))
     desktopDb = initDesktopDb(path.join(dir, 'desktop.sqlite'))
-    projectDb = initDb(path.join(dir, 'project.sqlite'))
-    projectPath = path.join(dir, 'repo')
-    fs.mkdirSync(projectPath)
+    ticketsPath = path.join(dir, 'repo', '.specrails', 'local-tickets.json')
+    home = path.join(dir, 'home')
   })
   afterEach(() => {
     desktopDb.close()
-    projectDb.close()
     fs.rmSync(dir, { recursive: true, force: true })
   })
 
   function source() {
-    return createRegistryUsageSource({ desktopDb, contexts: () => [{ project: { id: 'p1', path: projectPath }, db: projectDb }] })
+    return createRegistryUsageSource({ desktopDb, projects: () => [{ id: 'p1', ticketsPath, home }] })
   }
 
-  it('counts specs from the spec store, rails, Intents, runs and the person\'s own loops', () => {
+  it('counts Specs from the spec store, chains and rails from the project home, and missions', () => {
     expect(source().install()).toEqual({ projects: 0, missions: 0 })
-    expect(source().usage()).toEqual({ projects: [{ projectId: 'p1', specs: 0, rails: 0, intents: 0, jobs: 0, loopRuns: 0 }], customLoops: 0 })
+    expect(source().usage()).toEqual({ projects: [{ projectId: 'p1', specs: 0, chains: 0, rails: 0 }], missions: 0 })
 
-    fs.mkdirSync(path.join(projectPath, '.specrails'))
-    fs.writeFileSync(path.join(projectPath, '.specrails', 'local-tickets.json'), JSON.stringify({
+    fs.mkdirSync(path.dirname(ticketsPath), { recursive: true })
+    fs.writeFileSync(ticketsPath, JSON.stringify({
       schema_version: '1.5', revision: 1, last_updated: '2026-12-12T00:00:00.000Z', next_id: 3,
       tickets: { 1: { id: 1, title: 'a', status: 'todo' }, 2: { id: 2, title: 'b', status: 'draft' } },
     }))
-    projectDb.prepare('INSERT INTO rails (rail_index, ticket_id, position, mode) VALUES (1, 1, 0, ?)').run('implement')
-    desktopDb.prepare("INSERT INTO loops (id, name, status, graph) VALUES ('mine', 'Mine', 'draft', '{}')").run()
-    desktopDb.prepare("INSERT INTO loops (id, name, status, graph, builtin_id) VALUES ('factory:implement', 'Implement', 'published', '{}', 'implement')").run()
+    const now = '2026-12-19T00:00:00.000Z'
+    writeSpecRecord(home, { ...newIntent(1, now), mode: 'alone', state: 'building' } as SpecRecord)
+    writeSpecRecord(home, { ...newIntent(2, now), mode: 'live', state: 'building' } as SpecRecord)
+    writeSpecChain(home, { id: 'K1', name: 'Two', specs: [1, 2], state: 'draft', createdAt: now, updatedAt: now } as SpecChain)
 
-    expect(source().usage()).toEqual({ projects: [{ projectId: 'p1', specs: 2, rails: 1, intents: 0, jobs: 0, loopRuns: 0 }], customLoops: 1 })
+    expect(source().usage()).toEqual({ projects: [{ projectId: 'p1', specs: 2, chains: 1, rails: 1 }], missions: 0 })
+  })
+
+  it('an unreadable store counts as nothing', () => {
+    fs.mkdirSync(path.dirname(ticketsPath), { recursive: true })
+    fs.writeFileSync(ticketsPath, '{not json')
+    expect(source().usage().projects[0]).toMatchObject({ specs: 0 })
   })
 
   it('serves GET/PATCH /api/interface, validates and broadcasts', async () => {
@@ -235,7 +247,7 @@ describe('registry usage source and routes', () => {
 
     const first = await request(app).get('/api/interface')
     expect(first.status).toBe(200)
-    expect(first.body).toMatchObject({ level: 'auto', baseline: 'new', effective: 'guided', concepts: { board: false, loops: false } })
+    expect(first.body).toMatchObject({ level: 'auto', baseline: 'new', effective: 'guided', concepts: { board: false, rails: false } })
     expect(getDesktopSetting(desktopDb, DISCLOSURE_KEYS.baseline)).toBe('new')
 
     const bad = await request(app).patch('/api/interface').send({ level: 'everything' })
@@ -244,7 +256,7 @@ describe('registry usage source and routes', () => {
     expect(broadcast).not.toHaveBeenCalled()
 
     const reveal = await request(app).patch('/api/interface').send({ reveal: ['board'], seeHints: ['mission'] })
-    expect(reveal.body).toMatchObject({ concepts: { board: true, loops: false }, hintsSeen: ['mission'] })
+    expect(reveal.body).toMatchObject({ concepts: { board: true, rails: false }, hintsSeen: ['mission'] })
     expect(broadcast).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'desktop.interface', state: expect.objectContaining({ revealed: ['board'] }) }))
 
     const full = await request(app).patch('/api/interface?usage=1').send({ level: 'full' })

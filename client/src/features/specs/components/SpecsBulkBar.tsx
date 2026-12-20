@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowRight, ArrowUp, AlertCircle, ChevronUp, MoreHorizontal, Rocket, Tag, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUp, AlertCircle, ChevronUp, MoreHorizontal, Tag, Trash2, X } from 'lucide-react'
 import { cn } from '../../../lib/utils'
 import {
   DropdownMenu,
@@ -10,14 +10,12 @@ import {
   DropdownMenuTrigger,
 } from '../../../components/ui/dropdown-menu'
 import type { LocalTicket, TicketPriority } from '../../../types'
-import type { RailState } from '../../rails/components/RailsBoard'
 import { MANUAL_STATUS_TARGETS, STATUS_LABEL_KEY, isJiraBackedTicket } from '../lib/ticket-status-moves'
 import { BULK_PRIORITIES, labelsOf, type SpecBulkHandlers } from '../lib/bulk-actions'
 
 interface SpecsBulkBarProps {
   selected: LocalTicket[]
   handlers: SpecBulkHandlers
-  rails: RailState[]
   onClear: () => void
 }
 
@@ -39,7 +37,7 @@ function Heading({ children }: { children: React.ReactNode }) {
  * selected. Every action is a menu or button that hands the selected ids to the
  * host's handlers (see SpecBulkHandlers) — nothing here talks to the server.
  */
-export function SpecsBulkBar({ selected, handlers, rails, onClear }: SpecsBulkBarProps) {
+export function SpecsBulkBar({ selected, handlers, onClear }: SpecsBulkBarProps) {
   const { t } = useTranslation('specs')
   const { t: tTickets } = useTranslation('tickets')
   const ids = selected.map((s) => s.id)
@@ -186,29 +184,6 @@ export function SpecsBulkBar({ selected, handlers, rails, onClear }: SpecsBulkBa
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <DropdownMenu>
-        <DropdownMenuTrigger className={barButton} data-testid="specs-bulk-rail">
-          {t('bulk.addToRail')}
-          <ChevronUp className="h-3 w-3 text-muted-foreground" aria-hidden />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" side="top" aria-label={t('bulk.addToRail')} className="max-h-72 min-w-[12rem] overflow-y-auto">
-          {rails.length === 0 && <p className="px-2 py-1.5 text-caption text-muted-foreground">{t('bulk.noRails')}</p>}
-          {rails.map((rail) => (
-            <DropdownMenuItem
-              key={rail.id}
-              disabled={rail.status === 'running'}
-              data-testid={`specs-bulk-rail-${rail.id}`}
-              onSelect={() => handlers.onMoveToRail(ids, rail.id)}
-            >
-              <span className="flex-1 truncate">{rail.label}</span>
-              <span className="text-caption text-muted-foreground">
-                {rail.status === 'running' ? t('bulk.railRunning') : t('bulk.railSpecs', { count: rail.ticketIds.length })}
-              </span>
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-
       {/* Narrow board: Label and Priority fold into one menu. */}
       <DropdownMenu>
         <DropdownMenuTrigger className={cn(barButton, '@[36rem]:hidden')} data-testid="specs-bulk-more">
@@ -226,11 +201,6 @@ export function SpecsBulkBar({ selected, handlers, rails, onClear }: SpecsBulkBa
       </DropdownMenu>
 
       <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-border" />
-      {/* Launch is a plain action, not a status: it takes the foreground colour (green is the "done" lamp). */}
-      <button type="button" className={cn(barButton, 'text-foreground')} onClick={() => handlers.onLaunch(ids)} data-testid="specs-bulk-launch">
-        <Rocket className="h-3.5 w-3.5" aria-hidden />
-        {t('bulk.launchAll')}
-      </button>
       <button type="button" className={cn(barButton, 'text-destructive hover:text-destructive')} onClick={() => { void handlers.onDelete(ids) }} data-testid="specs-bulk-delete">
         <Trash2 className="h-3.5 w-3.5" aria-hidden />
         {t('bulk.delete')}

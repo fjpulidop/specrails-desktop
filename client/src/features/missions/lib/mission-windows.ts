@@ -49,8 +49,8 @@ export interface MissionWindowBridge {
   listen(callback: (event: MissionWindowEvent) => void): Promise<() => void>
 }
 
-export const MISSION_WINDOW_EVENT = 'mission-window:event'
-export const MAX_MISSION_SNAPSHOT_BYTES = 2 * 1024 * 1024
+const MISSION_WINDOW_EVENT = 'mission-window:event'
+const MAX_MISSION_SNAPSHOT_BYTES = 2 * 1024 * 1024
 
 export function isMissionWindowRoute(): boolean {
   return isTauri() && new URLSearchParams(window.location.search).get('missionWindow') === '1'

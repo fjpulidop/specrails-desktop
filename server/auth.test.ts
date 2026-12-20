@@ -8,7 +8,7 @@ import path from 'path'
 // Mock fs so we don't touch the real ~/.specrails/desktop.token during tests
 vi.mock('fs')
 
-import { requireAuth, getServerToken, _resetTokenForTest, loadOrGenerateToken, tokenFromUpgradeRequest, safeEqual, isLoopbackAddress, requireLoopback, isAllowedHost, hostValidationMiddleware } from './auth'
+import { requireAuth, _resetTokenForTest, loadOrGenerateToken, tokenFromUpgradeRequest, safeEqual, isLoopbackAddress, requireLoopback, isAllowedHost, hostValidationMiddleware } from './auth'
 import { resolveSpecrailsHome } from './util/specrails-home'
 
 const mockFs = fs as typeof fs & {
@@ -172,7 +172,7 @@ describe('auth middleware', () => {
 
     it('passes with correct Bearer token', async () => {
       const app = createTestApp()
-      const token = getServerToken()
+      const token = loadOrGenerateToken()
       const res = await request(app)
         .get('/protected')
         .set('Authorization', `Bearer ${token}`)
@@ -182,7 +182,7 @@ describe('auth middleware', () => {
 
     it('passes with correct X-Desktop-Token header', async () => {
       const app = createTestApp()
-      const token = getServerToken()
+      const token = loadOrGenerateToken()
       const res = await request(app)
         .get('/protected')
         .set('X-Desktop-Token', token)
@@ -206,7 +206,7 @@ describe('auth middleware', () => {
 
     it('does not accept query-string tokens', async () => {
       const app = createTestApp()
-      const token = getServerToken()
+      const token = loadOrGenerateToken()
       const res = await request(app).get(`/protected?token=${token}`)
       expect(res.status).toBe(401)
     })

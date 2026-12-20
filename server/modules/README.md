@@ -5,19 +5,33 @@ Each capability owns its runtime coordination, stores and adjacent tests. The
 and its externally consumed subpaths. Explicit subpaths keep consumers from
 initializing unrelated adapters through a catch-all barrel.
 
-Use pure domain/application cores where policy changes independently of effects.
-Project settings, execution accounting/budgets/recovery, delivery policy and
-conversation recovery expose those boundaries. The architecture test has fixed
-core allowlists independent of manifest generation. Runtime code is explicitly
-effectful; placing it in a capability does not claim it is infrastructure-free.
+Modules: [accounting](accounting/README.md), [agent-instructions](agent-instructions/README.md),
+[agent-policy](agent-policy/README.md), [agent-runtime](agent-runtime/README.md),
+[agent-sessions](agent-sessions/README.md), [agents](agents/README.md), [audit](audit/README.md),
+[browser](browser/README.md), [code](code/README.md), [continuity](continuity/README.md),
+[delivery](delivery/README.md), [diagnostics](diagnostics/README.md), [disclosure](disclosure/README.md),
+[events-journal](events-journal/README.md), [execution](execution/README.md),
+[execution-slots](execution-slots/README.md), [harness](harness/README.md), [inbox](inbox/README.md),
+[missions](missions/README.md), [onboarding](onboarding/README.md), [power](power/README.md),
+[project-rules](project-rules/README.md), [project-settings](project-settings/README.md),
+[provider-quota](provider-quota/README.md), [repository-access](repository-access/README.md),
+[specs](specs/README.md), [subscription-usage](subscription-usage/README.md), [tapflow](tapflow/README.md),
+[terminals](terminals/README.md), [user-environment](user-environment/README.md),
+[workspace-setup](workspace-setup/README.md).
 
-The delivery decision workflows additionally have an acyclic dependency guard.
-Existing SQLite transactions, provider strategies, operation leases and durable
-outboxes retain their ownership and failure contracts.
+Use pure domain/application cores where policy changes independently of effects
+(for example project settings, spending caps in `execution/domain`, cost attribution
+in `accounting/domain`, agent policy, provider quota, continuity). The
+[architecture test](architecture.test.ts) has fixed core allowlists independent of
+manifest generation: every domain/application/port file needs an explicit rule. It
+also keeps missions free of delivery imports and the delivery modules acyclic.
+Runtime code is explicitly effectful; placing it in a capability does not claim it
+is infrastructure-free. Existing SQLite transactions and provider strategies retain
+their ownership and failure contracts.
 
 Server startup/project-route composition, common protocol types, database
-migrations, platform/resource-location adapters and existing providers/Jira/
-plugins/mobile/MCP modules keep their established entry points outside this tree.
+migrations, platform/resource-location adapters and the providers/Jira/plugins/
+mobile/MCP subsystems keep their established entry points outside this tree.
 Those are shared infrastructure or already cohesive subsystems, not unassigned
 feature code.
 

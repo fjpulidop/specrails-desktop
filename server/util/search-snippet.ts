@@ -16,7 +16,7 @@ export const TRIGRAM_MIN_CHARS = 3
 /** Rows the substring fallback inspects at most (newest first). */
 export const FALLBACK_SCAN_ROWS = 400
 /** Characters kept on each side of the first match in a snippet window. */
-export const FALLBACK_CONTEXT = 60
+const FALLBACK_CONTEXT = 60
 export const MARK_START = '\u0001'
 export const MARK_END = '\u0002'
 

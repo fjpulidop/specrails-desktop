@@ -3,7 +3,7 @@
  * `gpt-6.1-sol`); people read "Claude Sonnet", "Claude Opus 4.5", "GPT-6.1 Sol".
  * Unknown slugs return `known: false` so the caller can show them verbatim in monospace.
  */
-export interface ModelLabel {
+interface ModelLabel {
   text: string
   /** True when `text` is a mapped, human name; false when it is the raw slug. */
   known: boolean

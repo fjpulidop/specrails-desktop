@@ -206,7 +206,7 @@ function languageForExt(ext: string): string {
  * that holds no file at any depth (its content is all ignored) is left out
  * when the scan saw everything; a partial scan cannot tell.
  */
-export function folderChildren<T extends { rel: string; isDir: boolean }>(entries: readonly T[], dir: string, complete: boolean): T[] {
+function folderChildren<T extends { rel: string; isDir: boolean }>(entries: readonly T[], dir: string, complete: boolean): T[] {
   const prefix = dir === '' ? '' : `${dir}/`
   const holding = new Set<string>()
   for (const entry of entries) {
@@ -377,9 +377,9 @@ const DEFAULT_FIND_LIMIT = 20
 const MAX_FIND_LIMIT = 50
 const MAX_FIND_QUERY_LENGTH = 256
 
-export type FindMatchKind = 'exact' | 'suffix' | 'basename' | 'substring'
+type FindMatchKind = 'exact' | 'suffix' | 'basename' | 'substring'
 
-export interface FindMatch {
+interface FindMatch {
   rel: string
   size: number | null
   match: FindMatchKind
@@ -558,7 +558,7 @@ function readSummaryHashSet(projectPath: string): Set<string> {
   return set
 }
 
-export interface CodeExplorerDeps {
+interface CodeExplorerDeps {
   db: DbInstance
   /** The user's repo. Source files + the file tree are ALWAYS read from here. */
   projectPath: string
@@ -705,7 +705,9 @@ export function createCodeExplorerRouter(deps: CodeExplorerDeps): Router {
   })
 
   router.get('/tree', async (req: Request, res: Response) => {
-    const filter = req.query.filter ?? 'touched-by-ai'
+    // Every file by default: what AI runs touched is history (nothing records it any more), and an agent that
+    // asked for "the tree" of a project nobody touched yet was told it was empty.
+    const filter = req.query.filter ?? 'all'
     if (filter !== 'all' && filter !== 'touched-by-ai') {
       res.status(400).json({ error: 'invalid_tree_filter' }); return
     }

@@ -1,33 +1,25 @@
 /**
  * "Needs you" inbox: pure vocabulary. The inbox is a read-model projected from
- * state other capabilities already own (deliveries, loop runs, the Jira
- * outbox); it has no store of its own. Dismissal (Snooze / Done) is a
- * per-viewer concern of the client and never reaches the server.
+ * state other capabilities already own (the Specs and their chains, the Jira
+ * outbox, the spend limits, missions); it has no store of its own. Dismissal
+ * (Snooze / Done) is kept apart, per viewer.
  */
 
 /**
- * Why a failed/blocked run stopped, as the recovery module presents it. Declared
- * structurally so the inbox vocabulary stays dependency-free.
+ * What waits for the person:
+ * - `stopped`: a Spec stopped (a rule stopped it on a rail, or its delivery was taken back);
+ * - `amendment`: the agent asked to change a criterion and waits for the answer;
+ * - `delivery`: everything passes and publishing waits for the person's word, or review findings still block and only the person can let it out;
+ * - `chain`: a chain that Specrails held, or that waits because one of its Specs stopped;
+ * - `limit`: a spend limit of the project or the app is reached;
+ * - `jira`: a write to Jira that failed for good;
+ * - `mission`: a mission that stopped waiting for its provider's network.
  */
-import type { RunQuestion } from '../../shared/run-question'
-
-export interface InboxDiagnosis {
-  kind: string
-  confidence: 'high' | 'low'
-  phase: string | null
-  rounds: number | null
-  resetAt: string | null
-  detail: string | null
-  resumablePhase: string | null
-  source: string
-  remedies: string[]
-}
-
-export const INBOX_KINDS = ['review', 'question', 'failed', 'blocked', 'budget', 'jira', 'chain', 'mission'] as const
+const INBOX_KINDS = ['stopped', 'amendment', 'delivery', 'chain', 'limit', 'jira', 'mission'] as const
 export type InboxKind = (typeof INBOX_KINDS)[number]
 
-/** What the primary inline action does (the client maps each to the existing handler/route). */
-export const INBOX_ACTIONS = ['open-review', 'open-run', 'resume-run', 'retry-jira', 'raise-cap', 'resume-chain', 'open-mission'] as const
+/** Where the item's primary action leads (each surface maps it to its own screen or call). */
+export const INBOX_ACTIONS = ['open-spec', 'open-chain', 'raise-limit', 'retry-jira', 'open-mission'] as const
 export type InboxAction = (typeof INBOX_ACTIONS)[number]
 
 export interface InboxItem {
@@ -37,7 +29,7 @@ export interface InboxItem {
   projectName: string
   kind: InboxKind
   title: string
-  /** One short plain-language line (outcome, failure code, dead reason), never a log tail. */
+  /** One short plain-language line (the reason it stopped, what is asked), never a log tail. */
   detail: string | null
   /** When the item started waiting (ISO). */
   at: string
@@ -47,74 +39,76 @@ export interface InboxItem {
    */
   version: string
   action: InboxAction
-  /** Source row the action addresses (delivery id, loop-run id, outbox id). */
+  /** What the action addresses: a Spec id, a chain id, an outbox id, a limit, a mission card. */
   subjectId: string
-  /** Mission that launched the work, when known (deep link target). */
+  /** The mission that defines or builds the Spec, when known (deep link target). */
   conversationId: string | null
-  /** Why a failed/blocked run stopped, with ranked remedies; null for every other item. */
-  diagnosis: InboxDiagnosis | null
-  /** Present only on a "spend cap reached" item (`raise-cap`): which cap and where it stands. */
-  cap?: InboxCap
-  /** The specs the work is about (a delivery or a run), when known: the title names the first. */
-  ticketIds?: number[]
-  /** Rail the work ran on, when the item addresses one (a delivery or a run); lets a remote surface retry it. */
-  railIndex?: number
-  /** Where the run stands in its attempt chain, when it continued an earlier attempt ("attempt 3 of #14"). */
-  attempt?: { number: number; of: number }
-  /** A question item (a run paused on the person): the question card every surface renders. */
-  question?: RunQuestion
-  /** A delivery item's decision state (`on_review`, `pr_failed`, ...): the optimistic-concurrency token of a PR decision. */
-  decision?: string
-  /** A `chain` item: the milestone chain that stopped for the person (paused, or at a checkpoint). */
+  /** The Spec the item is about (`stopped`, `amendment`, `delivery`; the Spec that stopped a `chain`). */
+  specId?: number
+  /** `stopped`: the rule that stopped it (`person` when someone did) and why. */
+  stop?: { rule: string; reason: string }
+  /** `amendment`: what the agent asks to change. */
+  amendment?: InboxAmendment
+  /** `delivery`: what publishing waits for. */
+  delivery?: { waits: 'word' | 'findings'; findings?: string[] }
+  /** `chain`: the chain that waits. */
   chain?: InboxChain
-  /** A `mission` item: the mission card that waits for the person's decision. */
+  /** `limit`: which limit and where it stands. */
+  limit?: InboxLimit
+  /** `mission`: the mission card that waits for the person's decision. */
   card?: InboxMissionCard
 }
 
-/** A milestone launch chain that waits for the person (`resume-chain`). */
-export interface InboxChain {
-  milestoneN: number
-  /** `paused` (a failure, a limit, a conflict, or the person's pause) or `awaiting_approval` (a checkpoint between rails). */
-  status: 'paused' | 'awaiting_approval'
-  /** The chain's pause reason code (`chunk_failed`, `provider_limit`, `integration_failed:conflict`, ...); null at a checkpoint. */
-  pauseReason: string | null
-  autoAdvance: boolean
-  /** Rails launched so far, and the plan's total. */
-  nextChunk: number
-  totalChunks: number
-  /** 0-based rail that failed (Resume can continue it from the failed step), else null. */
-  retryChunk: number | null
+/** A change to a criterion that the agent asked for and that waits for the person's answer. */
+export interface InboxAmendment {
+  id: string
+  change: string
+  criterionId: string
+  /** The criterion as it would read (absent when it is retired). */
+  text?: string
+  reason: string
 }
 
-export const INBOX_CARD_KINDS = ['rail-launch', 'flow-offer', 'pr-ci-offer', 'network-wait'] as const
-export type InboxCardKind = (typeof INBOX_CARD_KINDS)[number]
+/** A chain of Specs that waits for the person. */
+export interface InboxChain {
+  id: string
+  name: string
+  /** `stopped`: one of its Specs stopped and the ones behind it wait; `held`: Specrails held it and says why. */
+  standing: 'stopped' | 'held'
+  heldReason?: string
+  /** The Spec the chain waits on. */
+  current?: number
+  done: number
+  total: number
+}
+
+export const INBOX_CARD_KINDS = ['network-wait'] as const
+type InboxCardKind = (typeof INBOX_CARD_KINDS)[number]
 
 /**
- * A mission card that waits for the person (`open-mission`): a launch proposal, an Intent offer, a CI-fix
- * offer, or a mission whose provider could not be reached and that stopped waiting for the network
- * (`network-wait`: the window ran out or its one retry was spent; mission-network-wait.ts).
+ * A mission card that waits for the person (`open-mission`): a mission whose provider could not be reached
+ * and that stopped waiting for the network (the window ran out or its one retry was spent; mission-network-wait.ts).
  */
 export interface InboxMissionCard {
-  /** `<messageId>:<kind>:<index>`, the id `specrails_missions(card_decide)` takes. */
+  /** `<key>:<kind>:<index>`, the id `specrails_missions(card_decide)` takes. */
   id: string
   kind: InboxCardKind
-  /** rail-launch: the specs it would launch. */
-  ticketIds?: number[]
-  /** pr-ci-offer: the PR whose CI failed. */
-  prNumber?: number
-  prDeliveryId?: string
-  /** network-wait: the provider that could not be reached. */
+  /** The provider that could not be reached. */
   provider?: string
 }
 
-/** A spend cap that is reached right now (CD5). */
-export interface InboxCap {
+/** A spend limit that is reached right now. */
+export interface InboxLimit {
   scope: 'project' | 'desktop'
   period: 'day' | 'week' | 'month'
-  budgetUsd: number
+  limitUsd: number
   spentUsd: number
   resetsAt: string
+  /** What waits behind it: Specs on rails that get nothing new until it resets, and the chains waiting on them. */
+  waiting?: LimitWaiting
 }
+
+export interface LimitWaiting { rails: number; chains: number }
 
 export interface ProjectInbox {
   projectId: string

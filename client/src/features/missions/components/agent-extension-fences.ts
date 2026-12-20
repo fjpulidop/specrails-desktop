@@ -1,19 +1,19 @@
-// ─── Extension fence extraction ───────────────────────────────────────────────
-// Strips fenced blocks whose tag is registered by a mission extension (see
-// MissionExtensionsContext) and returns their parsed JSON bodies in order.
-// Same tolerance as the sibling protocol extractors: a complete block is always
-// stripped (an invalid body yields payload null); while streaming an unclosed
-// block is cut so raw JSON never flashes in the bubble; a settled unclosed
-// block whose tail is valid JSON is accepted.
+// ─── Card fence extraction ────────────────────────────────────────────────────
+// Strips the fenced blocks of an assistant message whose tag belongs to a card
+// (see MISSION_FENCE_CARDS in AgentMessage) and returns their parsed JSON
+// bodies in order. Same tolerance as the options extractor: a complete block is
+// always stripped (an invalid body yields payload null); while streaming an
+// unclosed block is cut so raw JSON never flashes in the bubble; a settled
+// unclosed block whose tail is valid JSON is accepted.
 
-export interface ExtensionFenceBlock {
+interface ExtensionFenceBlock {
   tag: string
   /** 0-based order among blocks with the same tag. */
   index: number
   payload: unknown
 }
 
-export interface ParsedExtensionFences {
+interface ParsedExtensionFences {
   body: string
   blocks: ExtensionFenceBlock[]
   /** Tags whose block is still streaming in. */

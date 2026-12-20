@@ -42,7 +42,7 @@ export interface EnvironmentLocation {
   home?: () => string
 }
 
-export interface UserEnvironmentDetectorOptions extends EnvironmentLocation {
+interface UserEnvironmentDetectorOptions extends EnvironmentLocation {
   providers: () => readonly EnvironmentProvider[]
   /** App setting: carry the person's setup into Specrails sessions. */
   carry: () => boolean

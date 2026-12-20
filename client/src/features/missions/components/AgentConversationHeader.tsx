@@ -1,5 +1,3 @@
-import { useMissionConversationMode } from '../context/MissionExtensionsContext'
-import { MissionModeBadge } from './MissionModeBadge'
 import { PRIMARY_PANE, useMissionPaneClose, useMissionPaneId } from '../context/MissionSplitViewsContext'
 import { MissionWindowAction } from './MissionWindowAction'
 import { MissionPaneLayoutMenu } from './MissionPaneLayoutMenu'
@@ -7,7 +5,7 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { motion, AnimatePresence } from 'motion/react'
 import { MoreVertical, Pencil, Copy, Check, ChevronRight, Trash2, Heart, Download, X, SlidersHorizontal } from 'lucide-react'
-import { MissionAutonomyPanel } from './MissionAutonomyPanel'
+import { MissionPlanReminderPanel } from './MissionPlanReminderPanel'
 import { toast } from 'sonner'
 import { useAgentChat } from '../context/AgentChatContext'
 import { useStreamingConversationIds } from '../hooks/useAgentLive'
@@ -94,7 +92,7 @@ export function AgentConversationHeader() {
   const [draft, setDraft] = useState('')
   const [copied, setCopied] = useState<string | null>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
-  /** The menu shows the mission's Advanced settings (autonomy) in place. */
+  /** The menu shows the mission's Advanced settings (the plan reminder) in place. */
   const [advanced, setAdvanced] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   /** The controls ride the pane's tab while the panes show as tabs (MissionTabControls). */
@@ -107,7 +105,6 @@ export function AgentConversationHeader() {
   const projectId = active ? active.pinned_project_id : draftPinnedProjectId
   const project = projectId ? projects.find((p) => p.id === projectId) ?? null : null
   const title = active ? active.title?.trim() || t('header.untitled') : t('mission.new')
-  const headerBadge = useMissionConversationMode(active?.id ?? null, active?.pinned_project_id ?? null)?.headerBadge ?? null
   const isFavorite = active ? favoriteConversationIds.has(active.id) : false
 
   // Close the menu on outside-click / Esc.
@@ -306,7 +303,6 @@ export function AgentConversationHeader() {
             {title}
           </button>
         )}
-        {!editing && headerBadge && <MissionModeBadge badge={headerBadge} variant="header" />}
         <span className="flex-1" aria-hidden />
       </div>
 
@@ -346,7 +342,7 @@ export function AgentConversationHeader() {
             className="absolute -right-1 top-full z-50 mt-1.5 min-w-[220px] overflow-hidden rounded-xl border border-border/50 bg-popover p-1 shadow-2xl"
           >
             {advanced && active ? (
-              <MissionAutonomyPanel conversationId={active.id} onBack={() => setAdvanced(false)} />
+              <MissionPlanReminderPanel conversationId={active.id} onBack={() => setAdvanced(false)} />
             ) : confirmingDelete ? (
               // Inline confirm — stays in the menu; confirm deletes + returns to
               // the "+ New Mission" screen, cancel drops back to the menu.

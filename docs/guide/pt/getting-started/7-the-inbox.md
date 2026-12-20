@@ -1,0 +1,32 @@
+# As Pendências {#inbox}
+
+O botão **Pendências** na barra de título (**Cmd+Shift+I**, **Ctrl+Alt+I** no Windows e no Linux) abre a lista **Pendências**: tudo, em todos os projetos, o que espera por si. Nada nela avança até responder.
+
+## O que lista
+
+| Item | O que espera por si |
+| --- | --- |
+| **Spec parado** | Uma Spec construída sozinha parou e diz que regra a parou. Retome-a em direto, relance-a com mais margem ou descarte-a |
+| **Pedida alteração de um critério** | O agente pede para acrescentar, alterar ou retirar um critério. Aceite ou rejeite |
+| **Pronto: aguarda a tua palavra** | Uma Spec construída em direto passou todas as verificações e espera pela sua luz verde para entregar |
+| **Achados da revisão ainda o bloqueiam** | As revisões esgotaram-se com constatações que bloqueiam. Entregue com as constatações à vista, ou continue a trabalhar |
+| **Cadeia à espera de um Spec parado**, **Cadeia retida** | Uma [cadeia](../building/4-chains.md) não pode continuar até agir |
+| Um limite de gastos atingido | Os rails aguardam até o limite ser reposto ou o aumentar. Veja [os limites de gastos](../insights/1-spend-and-limits.md#daily-budget) |
+| **Falha na sincronização com o Jira** | A mudança de uma Spec não chegou ao respetivo ticket do Jira. Veja [Jira](../integrations/3-jira-integration.md) |
+| **Aguarda a sua resposta** | Uma missão pergunta-lhe algo, ou espera que a ligação volte |
+
+Os itens estão agrupados por projeto. Cada linha tem um botão principal, como **Abrir Spec**, **Abrir cadeia**, **Abrir missão**, **Tentar novamente** ou **Aumentar limite**. **Mais ações** oferece **Adiar 1 hora**, **Adiar até amanhã**, **Concluído**, **Marcar como lido** ou **Marcar como não lido**, e silenciar o projeto. Um item adiado ou concluído volta sozinho se o seu estado mudar.
+
+Os mesmos itens chegam ao seu telemóvel no [Companion](../integrations/4-mobile-companion.md) e a qualquer assistente ligado através de [MCP](../integrations/5-mcp-server.md).
+
+## Escolher as notificações {#attention}
+
+O Specrails avisa-o quando algo precisa de si. A forma depende de onde está:
+
+- **Fora da app**: uma notificação do sistema.
+- **Na app, noutro sítio**: um aviso pequeno.
+- **Já a ver o assunto**: nada.
+
+Em **Definições ▸ Notificações**, **Avisar-me** liga ou desliga tudo. Em **Avisar-me sobre**, escolha aquilo de que quer ser avisado: perguntas e respostas, revisões prontas (uma entrega que espera por si), falhas (uma Spec que parou), limites de gastos e trabalho terminado enquanto está fora.
+
+Também pode acrescentar um som, ocultar o **Selo do Dock** (quantos itens das Pendências ainda não viu) ou desligar um projeto. Os itens de um projeto silenciado continuam a aparecer nas Pendências.

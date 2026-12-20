@@ -17,7 +17,7 @@ export interface MissionFileRoot {
   worktree: boolean
 }
 
-export interface MissionFileMatch {
+interface MissionFileMatch {
   repositoryId: string
   repositoryName: string
   path: string

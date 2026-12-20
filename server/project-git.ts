@@ -5,7 +5,6 @@ import path from 'node:path'
 import { gitExecEnv } from './modules/code/runtime/file-provenance'
 import { gitInvocationEnv, gitSubcommand } from './util/git-invocation'
 import { describeIndexLockFailure, inspectIndexLock, waitForIndexLockRelease } from './util/git-index-lock'
-import { isValidBranchName } from './integration-branch'
 
 // ─── Project git info + branch switch (Agent-Mode git bar) ────────────────────
 //
@@ -17,7 +16,6 @@ import { isValidBranchName } from './integration-branch'
 
 const GIT_TIMEOUT_MS = 10_000
 const GIT_MAX_BUFFER = 4 * 1024 * 1024
-const COMMIT_SHA_RE = /^[0-9a-f]{40,64}$/i
 
 async function git(repoDir: string, args: string[]): Promise<string> {
   // A status read waits (bounded) for a live index.lock so the git bar and the
@@ -50,7 +48,7 @@ function spawnGit(repoDir: string, args: string[]): Promise<string> {
   })
 }
 
-export interface ProjectWorktree {
+interface ProjectWorktree {
   path: string
   /** Branch checked out there; null when detached. */
   branch: string | null
@@ -59,7 +57,7 @@ export interface ProjectWorktree {
   isMain: boolean
 }
 
-export interface ProjectGitInfo {
+interface ProjectGitInfo {
   /** False when the project path is not inside a git work tree. */
   git: boolean
   /** Current branch name; null while detached or on an unborn/empty repo state. */
@@ -99,29 +97,6 @@ export function parseWorktreePorcelain(out: string): ProjectWorktree[] {
 async function listLocalBranches(repoDir: string): Promise<string[]> {
   const out = await git(repoDir, ['branch', '--format=%(refname:lstrip=2)'])
   return out.split('\n').map((b) => b.trim()).filter(Boolean)
-}
-
-export type ProjectCheckoutCleanliness =
-  | { ok: true; clean: boolean }
-  | { ok: false; detail: string }
-
-/** Lossless checkout preflight. Unlike the dashboard-oriented aggregate info,
- * this result is tri-state: an unreadable status is never interpreted as a
- * clean checkout. */
-export async function inspectProjectCheckoutCleanliness(repoDir: string): Promise<ProjectCheckoutCleanliness> {
-  try {
-    // Tracked modifications only. `git checkout` never loses untracked files —
-    // app-owned state (`.specrails/local-tickets.json`) or editor droppings
-    // must not permanently block Checkout; a genuine untracked collision still
-    // aborts inside git itself and surfaces as a failed checkout.
-    const status = await git(repoDir, ['status', '--porcelain', '--untracked-files=no'])
-    return { ok: true, clean: status === '' }
-  } catch (err) {
-    return {
-      ok: false,
-      detail: `Working tree cleanliness could not be verified: ${err instanceof Error ? err.message : String(err)}`,
-    }
-  }
 }
 
 export async function getProjectGitInfo(repoDir: string): Promise<ProjectGitInfo> {
@@ -168,7 +143,7 @@ export async function getProjectGitInfo(repoDir: string): Promise<ProjectGitInfo
   return { git: true, branch, detached, dirty, branches, lastCommit, worktrees }
 }
 
-export type CheckoutResult = { ok: true } | { ok: false; error: string }
+type CheckoutResult = { ok: true } | { ok: false; error: string }
 
 /** Compact git's overwrite refusal: the raw message lists EVERY dirty file
  *  (dozens on a busy tree) — unreadable in a toast. Keep the count + a taste. */
@@ -210,108 +185,6 @@ export async function checkoutProjectBranch(repoDir: string, branch: string): Pr
   }
 }
 
-async function remoteBranchExists(repoDir: string, branch: string): Promise<boolean> {
-  try {
-    await git(repoDir, ['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`])
-    return true
-  } catch {
-    return false
-  }
-}
-
-/** Checkout a PR/review branch into the user's main repo. Unlike the small
- *  AgentGitBar switcher, this path may materialize a local tracking branch from
- *  `origin/<branch>` because a PR delivery can be remote-only after worktree
- *  cleanup or a fresh clone. When supplied, `expectedSha` is an immutable
- *  delivery lease: a divergent local/remote branch is preserved and checkout
- *  succeeds only when the final branch HEAD equals that exact object. It never
- *  overwrites dirty local work. */
-export async function checkoutProjectReviewBranch(
-  repoDir: string,
-  branch: string,
-  expectedSha?: string | null,
-): Promise<CheckoutResult> {
-  const target = branch.trim()
-  if (!isValidBranchName(target)) return { ok: false, error: `Invalid branch name: ${branch}` }
-  const expected = expectedSha?.trim().toLowerCase() ?? null
-  if (expected !== null && !COMMIT_SHA_RE.test(expected)) {
-    return { ok: false, error: 'The verified delivery commit is invalid; checkout was not attempted.' }
-  }
-
-  // Git's checkout transaction preserves compatible staged/unstaged changes
-  // and refuses only paths it would overwrite. A blanket dirty guard prevented
-  // reviewing any delivery while unrelated local edits existed. Include
-  // ignored files in that protection (Git otherwise overwrites them by default).
-  const cleanliness = await inspectProjectCheckoutCleanliness(repoDir)
-  if (!cleanliness.ok) return { ok: false, error: cleanliness.detail }
-
-  let branches: string[]
-  try {
-    branches = await listLocalBranches(repoDir)
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : 'git failed' }
-  }
-
-  try {
-    // A verified local branch needs no network. Refresh only when it must be
-    // materialized from origin, avoiding a fetch timeout on every local handoff.
-    if (!branches.includes(target)) await git(repoDir, ['fetch', 'origin']).catch(() => {})
-    if (branches.includes(target)) {
-      if (expected) {
-        const localSha = (await git(repoDir, ['rev-parse', '--verify', `refs/heads/${target}`])).toLowerCase()
-        if (localSha !== expected) {
-          return {
-            ok: false,
-            error: `Local branch '${target}' points to ${localSha.slice(0, 8)}, not verified delivery ${expected.slice(0, 8)}. It was preserved and not checked out.`,
-          }
-        }
-      }
-      await git(repoDir, ['checkout', '--no-overwrite-ignore', target])
-    } else if (await remoteBranchExists(repoDir, target)) {
-      if (expected) {
-        const remoteSha = (await git(
-          repoDir,
-          ['rev-parse', '--verify', `refs/remotes/origin/${target}`],
-        )).toLowerCase()
-        if (remoteSha !== expected) {
-          return {
-            ok: false,
-            error: `Remote branch 'origin/${target}' points to ${remoteSha.slice(0, 8)}, not verified delivery ${expected.slice(0, 8)}. Checkout was not attempted.`,
-          }
-        }
-      }
-      await git(repoDir, ['checkout', '--no-overwrite-ignore', '-b', target, '--track', `origin/${target}`])
-    } else {
-      return { ok: false, error: `Unknown branch: ${target}` }
-    }
-  } catch (err) {
-    return { ok: false, error: compactCheckoutError(err instanceof Error ? err.message : 'git checkout failed') }
-  }
-
-  if (expected) {
-    try {
-      const [currentBranch, currentSha] = await Promise.all([
-        git(repoDir, ['symbolic-ref', '--quiet', 'HEAD']),
-        git(repoDir, ['rev-parse', '--verify', 'HEAD']),
-      ])
-      if (currentBranch !== `refs/heads/${target}` || currentSha.toLowerCase() !== expected) {
-        return {
-          ok: false,
-          error: `Checkout changed concurrently and did not land on verified delivery ${expected.slice(0, 8)}. No reset or cleanup was performed.`,
-        }
-      }
-      return { ok: true }
-    } catch (err) {
-      return { ok: false, error: compactCheckoutError(err instanceof Error ? err.message : 'git checkout verification failed') }
-    }
-  }
-
-  // A failed ff-only pull should not undo a successful checkout; the branch is
-  // already where the user can inspect/fix it. Surface only hard checkout errors.
-  await git(repoDir, ['pull', '--ff-only']).catch(() => {})
-  return { ok: true }
-}
-
 // ─── Initial commit for an unborn repository ─────────────────────────────────
 //
 // Backs "Create initial commit" next to `repository_has_no_commits`. Runs only
@@ -320,7 +193,7 @@ export async function checkoutProjectReviewBranch(
 // the working tree) is added or touched. Refuses a repository that already has
 // commits and never invents an author identity.
 
-export type InitialCommitResult =
+type InitialCommitResult =
   | { ok: true; sha: string }
   | { ok: false; code: 'not_a_git_repository' | 'repository_has_commits' | 'git_identity_missing' | 'initial_commit_failed'; detail: string }
 

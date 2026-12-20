@@ -1,0 +1,126 @@
+// What waits for the person on a Spec: one row for each thing, with what they can do
+// about it. Nothing here is decided by the agent.
+
+import { useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { Loader2 } from 'lucide-react'
+import { Button } from '../../../../components/ui/button'
+import { ConfirmDialog } from '../../../../components/ui/confirm-dialog'
+import { RunStateGlyph } from '../../../../components/ui/run-state/run-state-glyph'
+import { formatElapsed } from '../../../../lib/format-duration'
+import { notifyError } from '../../../../lib/notify-error'
+import { cn } from '../../../../lib/utils'
+import { PRIMARY_ACTION, RunPrimaryButton } from '../../../missions/components/run-primary'
+import { specApi, untilDone } from '../../lib/spec-record-api'
+import { personTasks, type PersonTask, type SpecStanding } from '../../lib/spec-record'
+import { stopWords } from './spec-words'
+import { conversationForSpec } from './spec-conversation'
+import { useSpecAction } from './spec-actions'
+
+function Task({ state, children, actions, testId }: { state: 'review' | 'blocked' | 'needs-input'; children: ReactNode; actions: ReactNode; testId: string }) {
+  return (
+    <li data-testid={testId} className="flex flex-wrap items-start gap-x-3 gap-y-2 py-2.5">
+      <RunStateGlyph state={state} size="sm" className="mt-0.5" />
+      <div className="min-w-[12rem] flex-1 text-body text-foreground">{children}</div>
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">{actions}</div>
+    </li>
+  )
+}
+
+export function SpecPersonTasks({ projectId, standing, conversationId, onChanged, onRelaunch, onStarted }: {
+  projectId: string
+  standing: SpecStanding
+  conversationId?: string | null
+  onChanged: () => void
+  /** Opens the launch dialog to send a stopped Spec out again with other rules. */
+  onRelaunch: () => void
+  onStarted?: (conversationId: string) => void
+}) {
+  const { t } = useTranslation('specPanel')
+  const { busy, run } = useSpecAction(onChanged)
+  const [elapsed, setElapsed] = useState(0)
+  const [confirm, setConfirm] = useState<'findings' | 'discard' | null>(null)
+  const { record } = standing
+  const tasks = personTasks(standing)
+  if (!tasks.length) return null
+
+  const deliver = (acceptOpenFindings: boolean): void => {
+    setElapsed(0)
+    void run('deliver', async () => {
+      const answer = await untilDone(() => specApi.deliver(projectId, record.id, acceptOpenFindings ? { acceptOpenFindings: true } : {}), setElapsed)
+      if (answer.delivered) toast.success(t('deliver.done'))
+      else notifyError(t('deliver.notDelivered'), { detail: answer.reason, id: `spec-deliver:${record.id}` })
+    })
+  }
+  const resumeLive = (): void => {
+    void run('resume', async () => {
+      const conversation = await conversationForSpec(projectId, record, conversationId)
+      await specApi.start(projectId, record.id, 'live', conversation)
+      onStarted?.(conversation)
+    })
+  }
+  const spinner = (name: string): ReactNode => busy === name ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : null
+
+  const row = (task: PersonTask): ReactNode => {
+    if (task.kind === 'amendment') {
+      const { amendment } = task
+      return (
+        <Task key={amendment.id} state="needs-input" testId="spec-task-amendment" actions={<>
+          <Button type="button" variant="ghost" size="sm" disabled={busy !== null} data-testid="spec-amendment-reject" onClick={() => void run(`reject:${amendment.id}`, () => specApi.answerAmendment(projectId, record.id, amendment.id, false))}>{t('tasks.amendment.reject')}</Button>
+          <Button type="button" size="sm" disabled={busy !== null} data-testid="spec-amendment-accept" onClick={() => void run(`accept:${amendment.id}`, () => specApi.answerAmendment(projectId, record.id, amendment.id, true))}>{spinner(`accept:${amendment.id}`)}{t('tasks.amendment.accept')}</Button>
+        </>}>
+          <p className="font-medium">{t(`tasks.amendment.asks.${amendment.change}`, { id: amendment.criterionId })}</p>
+          {amendment.before && <p className="mt-0.5 break-words text-muted-foreground line-through">{amendment.before}</p>}
+          {amendment.after && <p className="mt-0.5 break-words">{amendment.after}</p>}
+          <p className="mt-0.5 break-words text-caption text-muted-foreground">{amendment.reason}</p>
+        </Task>
+      )
+    }
+    if (task.kind === 'deliver') {
+      return (
+        <Task key="deliver" state="review" testId="spec-task-deliver" actions={
+          <RunPrimaryButton primary={{ id: 'deliver', label: t('tasks.deliver.action'), kind: 'outward' }} disabled={busy !== null} data-testid="spec-deliver" onClick={() => deliver(false)} className={PRIMARY_ACTION}>
+            {spinner('deliver')}{busy === 'deliver' ? t('deliver.delivering', { elapsed: formatElapsed(elapsed) }) : t('tasks.deliver.action')}
+          </RunPrimaryButton>
+        }>
+          <p className="font-medium">{t('tasks.deliver.ready')}</p>
+          <p className="mt-0.5 text-muted-foreground">{t('tasks.deliver.detail')}</p>
+        </Task>
+      )
+    }
+    if (task.kind === 'findings') {
+      return (
+        <Task key="findings" state="blocked" testId="spec-task-findings" actions={
+          <Button type="button" variant="outline" size="sm" disabled={busy !== null} data-testid="spec-deliver-with-findings" onClick={() => setConfirm('findings')}>
+            {spinner('deliver')}{busy === 'deliver' ? t('deliver.delivering', { elapsed: formatElapsed(elapsed) }) : t('tasks.findings.action')}
+          </Button>
+        }>
+          <p className="font-medium">{t('tasks.findings.title', { count: task.ids.length, ids: task.ids.join(', ') })}</p>
+          <p className="mt-0.5 text-muted-foreground">{t('tasks.findings.detail')}</p>
+        </Task>
+      )
+    }
+    const words = stopWords(t, task.stop)
+    return (
+      <Task key="stopped" state="blocked" testId="spec-task-stopped" actions={<>
+        <Button type="button" variant="ghost" size="sm" disabled={busy !== null} data-testid="spec-stopped-discard" onClick={() => setConfirm('discard')}>{t('tasks.stopped.discard')}</Button>
+        <Button type="button" variant="outline" size="sm" disabled={busy !== null} data-testid="spec-stopped-relaunch" onClick={onRelaunch}>{t('tasks.stopped.relaunch')}</Button>
+        <Button type="button" size="sm" disabled={busy !== null} data-testid="spec-stopped-resume" onClick={resumeLive}>{spinner('resume')}{t('tasks.stopped.resume')}</Button>
+      </>}>
+        <p className="font-medium">{words.headline}</p>
+        <p className="mt-0.5 break-words text-muted-foreground">{words.detail}</p>
+      </Task>
+    )
+  }
+
+  return (
+    <>
+      <ul data-testid="spec-person-tasks" aria-label={t('tasks.heading')} className={cn('divide-y divide-border/50 rounded-card border border-border bg-muted/40 px-3')}>{tasks.map(row)}</ul>
+      <ConfirmDialog open={confirm === 'findings'} onOpenChange={(open) => { if (!open) setConfirm(null) }} tone="default" title={t('tasks.findings.confirmTitle')} description={t('tasks.findings.confirmBody')}
+        confirmLabel={t('tasks.findings.action')} onConfirm={() => { setConfirm(null); deliver(true) }} testId="spec-findings-confirm" />
+      <ConfirmDialog open={confirm === 'discard'} onOpenChange={(open) => { if (!open) setConfirm(null) }} title={t('discard.confirmTitle')} description={t('discard.confirmBody')}
+        confirmLabel={t('discard.action')} onConfirm={() => { setConfirm(null); void run('discard', () => specApi.discard(projectId, record.id)) }} testId="spec-discard-confirm" />
+    </>
+  )
+}

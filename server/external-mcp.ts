@@ -4,7 +4,7 @@
  * per-provider activation matrix.
  *
  * Storage is one JSON blob under `desktop_settings['external_mcp_servers']`
- * (no migration — plain k/v, precedent: `specrails_agent_defaults`).
+ * (no migration — plain k/v).
  *
  * Two entry kinds:
  *   - `discovered` (`d:<sourceProvider>:<name>`): the app persists SELECTION
@@ -24,7 +24,7 @@
  * Consent-first: discovery only lists; every entry starts fully unticked and
  * the per-provider tick in Settings is the consent act (mission spawns run
  * with --dangerously-skip-permissions and external tools live OUTSIDE the
- * Shift+Tab tier ladder).
+ * in-app agent's live-or-alone rules).
  *
  * Kill switch: SPECRAILS_EXTERNAL_MCP=false|0|off (case-insensitive) bypasses
  * all resolution — mission wiring stays byte-identical to the pre-change app.
@@ -39,23 +39,23 @@ import { listAdapters } from './providers'
 export const EXTERNAL_MCP_SETTING_KEY = 'external_mcp_servers'
 
 /** Server name the embedded Specrails bridge always owns — never injectable. */
-export const RESERVED_SERVER_NAME = 'specrails'
+const RESERVED_SERVER_NAME = 'specrails'
 
 /** Providers whose native config is parsed as a full JSON mcpServers map. */
-export const DISCOVERY_SOURCE_PROVIDERS = ['claude', 'gemini', 'kimi'] as const
-export type DiscoverySourceProvider = (typeof DISCOVERY_SOURCE_PROVIDERS)[number]
+const DISCOVERY_SOURCE_PROVIDERS = ['claude', 'gemini', 'kimi'] as const
+type DiscoverySourceProvider = (typeof DISCOVERY_SOURCE_PROVIDERS)[number]
 
 const SERVER_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
 /** TOML/`-c` override keys tolerate a narrower charset than JSON keys. */
 const CODEX_SAFE_NAME_PATTERN = /^[A-Za-z0-9_-]+$/
 
-export interface ExternalMcpTransport {
+interface ExternalMcpTransport {
   command: string
   args: string[]
   env: Record<string, string>
 }
 
-export interface ExternalMcpServerEntry {
+interface ExternalMcpServerEntry {
   source: 'discovered' | 'custom'
   /** Present iff source === 'discovered'. */
   sourceProvider?: DiscoverySourceProvider
@@ -67,18 +67,18 @@ export interface ExternalMcpServerEntry {
   transport?: ExternalMcpTransport
 }
 
-export interface ExternalMcpSettings {
+interface ExternalMcpSettings {
   version: 1
   servers: Record<string, ExternalMcpServerEntry>
 }
 
-export interface DiscoveredServer {
+interface DiscoveredServer {
   /** Stable registry id (`d:<provider>:<name>`). */
   id: string
   name: string
 }
 
-export interface ExternalMcpDiscovery {
+interface ExternalMcpDiscovery {
   claude: DiscoveredServer[]
   gemini: DiscoveredServer[]
   kimi: DiscoveredServer[]
@@ -182,10 +182,6 @@ export function readCodexNativeServerNames(): string[] {
 
 export function discoveredId(provider: DiscoverySourceProvider, name: string): string {
   return `d:${provider}:${name}`
-}
-
-export function customId(name: string): string {
-  return `c:${name}`
 }
 
 /** Discovery snapshot + orphan flags against the stored selections. */
@@ -408,7 +404,7 @@ export function resolveExternalEntries(adapterId: string, db: DbInstance): Resol
 }
 
 /** A first-party MCP server a running plugin contributes to mission agents, or null while it is off. */
-export type ManagedMcpServerSource = (adapterId: string) => ResolvedExternalServer | null
+type ManagedMcpServerSource = (adapterId: string) => ResolvedExternalServer | null
 const managedSources = new Set<ManagedMcpServerSource>()
 
 /** Registered by a first-party plugin at composition time (server/modules/tapflow). Returns the unregister. */

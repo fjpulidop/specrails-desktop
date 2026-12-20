@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { durationSeconds, findBusyWait } from '../domain/busy-wait'
 import { evaluateGuidance } from '../domain/rules'
 import { parsePolicyDenial } from '../domain/denial'
-import { parseRunProfile, runProfileFile } from '../domain/run-dirs'
+import { parseRunProfile, runProfileFile } from '../domain/run-profile'
 import { POLICY_HOOK_SOURCE } from '../hook/policy-hook-bundle.generated'
 import { markInteractiveRunDirectory } from '../adapters/install'
 

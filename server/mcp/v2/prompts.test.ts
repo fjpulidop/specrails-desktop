@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createHarness } from './__fixtures__/harness'
 import { V2_INSTRUCTIONS } from './instructions'
 import { V2_PROMPTS, registerV2Prompts } from './prompts'
-import { GUIDE_TOPICS, GUIDE_TOPIC_IDS, findGuideTopic, registerV2GuideResources } from './guide'
+import { GUIDE_TOPICS, findGuideTopic, fullGuide, guideIndex, registerV2GuideResources } from './guide'
 import { approxTokens } from './core/size-guard'
 import { v2Catalog } from './index'
 import { Tiktoken } from 'js-tiktoken/lite'
@@ -48,12 +48,12 @@ describe('v2 prompts', () => {
   it('cover the common flows with unique names', () => {
     const names = V2_PROMPTS.map((prompt) => prompt.name)
     expect(new Set(names).size).toBe(names.length)
-    expect(names).toEqual(expect.arrayContaining(['start-my-day', 'review-waiting', 'ship-milestone', 'why-stuck', 'implement', 'spend']))
+    expect(names).toEqual(expect.arrayContaining(['start-my-day', 'review-waiting', 'why-stopped', 'build-alone', 'launch-chain', 'spend']))
   })
 
   it('name only catalog calls, keep confirmations with the person and stay small', () => {
     for (const prompt of V2_PROMPTS) {
-      for (const args of [{}, Object.fromEntries(Object.keys(prompt.args).map((key) => [key, key === 'run' ? 'run:shop-api/42' : 'x']))]) {
+      for (const args of [{}, Object.fromEntries(Object.keys(prompt.args).map((key) => [key, key === 'spec' ? 'spec:shop-api/42' : 'x']))]) {
         const text = (prompt.render(args).messages[0]!.content as { text: string }).text
         expect(unknownCalls(text), prompt.name).toEqual([])
         expect(namedCalls(text).length, prompt.name).toBeGreaterThan(0)
@@ -79,8 +79,8 @@ describe('v2 prompts', () => {
     const client = await harness.connect()
     const listed = await client.listPrompts()
     expect(listed.prompts.map((prompt) => prompt.name)).toEqual(V2_PROMPTS.map((prompt) => prompt.name))
-    const why = await client.getPrompt({ name: 'why-stuck', arguments: { run: 'run:shop-api/42' } })
-    expect((why.messages[0]!.content as { text: string }).text).toContain('specrails_runs(action:"get", ref:"run:shop-api/42")')
+    const why = await client.getPrompt({ name: 'why-stopped', arguments: { spec: 'spec:shop-api/42' } })
+    expect((why.messages[0]!.content as { text: string }).text).toContain('specrails_specs(action:"record", ref:"spec:shop-api/42")')
     const resources = await client.listResources()
     expect(resources.resources.map((resource) => resource.uri)).toContain('specrails://guide/platform-model')
     const read = await client.readResource({ uri: 'specrails://guide/waiting-and-events' })
@@ -90,22 +90,28 @@ describe('v2 prompts', () => {
 })
 
 describe('v2 guide topics', () => {
-  it('[spec:agent-spec-framing/offer-spec-creation-and-assignment-in-external-mcp-chat] serves the chat flow through the v2 guide resource', async () => {
-    const harness = createHarness()
-    registerV2GuideResources(harness.server)
-    const client = await harness.connect()
-    const read = await client.readResource({ uri: 'specrails://guide/specs-and-drafts' })
-    const body = (read.contents[0] as { text: string }).text
-    expect(body).toContain('**Create spec** or **Keep editing**')
-    expect(body).toContain('Wait for the person to approve this draft before calling `specrails_specs(create, mode:"draft")`')
-    expect(body).toContain('After a successful save, give the new spec ref and offer **Assign** or **Discard**')
-    expect(body).toContain('the new spec ref and saved repository scope')
-    expect(body).toContain('wait for separate launch confirmation before changing the rail or calling `specrails_runs(launch)`')
-    expect(body).toContain('Discard closes the offer and leaves the spec in Backlog')
+  it('serve the whole guide as specrails://guide: the index, then every topic', () => {
+    const full = fullGuide()
+    expect(full.startsWith(guideIndex())).toBe(true)
+    for (const topic of GUIDE_TOPICS) {
+      expect(guideIndex()).toContain(`- \`${topic.id}\` — ${topic.when}`)
+      expect(full).toContain(topic.body())
+    }
+    expect(fullGuide()).toBe(fullGuide())
+    expect(full).not.toMatch(/\$\{|undefined|\[object /)
+  })
+
+  it('describe the flow: Intent, Spec, building live or alone, the gate, chains', () => {
+    const full = fullGuide()
+    for (const phrase of ['op:"save"', 'op:"check"', 'op:"start"', 'mode:"live"|"alone"', 'op:"deliver"', 'independent review', 'op:"launch_chain"', 'op:"rails"', 'op:"answer"']) expect(full, phrase).toContain(phrase)
+    expect(full).not.toMatch(/OpenSpec|blueprint|milestone_|intent_start|hand_off|addend|smash|loop/i)
+    // Prose says limit; code spans (a rule's key, an action name) keep their names.
+    expect(full.replace(/`[^`]*`/g, '')).not.toMatch(/\bbudget\b/i)
   })
 
   it('are unique, short and found by normalized id', () => {
-    expect(new Set(GUIDE_TOPIC_IDS).size).toBe(GUIDE_TOPIC_IDS.length)
+    const ids = GUIDE_TOPICS.map((entry) => entry.id)
+    expect(new Set(ids).size).toBe(ids.length)
     for (const topic of GUIDE_TOPICS) expect(approxTokens(topic.body()), topic.id).toBeLessThanOrEqual(2000)
     expect(findGuideTopic('Waiting_and Events')?.id).toBe('waiting-and-events')
     expect(findGuideTopic('nope')).toBeNull()
@@ -115,7 +121,7 @@ describe('v2 guide topics', () => {
     for (const topic of GUIDE_TOPICS) {
       const body = topic.body()
       expect(unknownCalls(body), topic.id).toEqual([])
-      expect(body, topic.id).not.toMatch(/specrails_(jobs|status|board|guide|watch|spend|resources|context|code)\b/)
+      expect(body, topic.id).not.toMatch(/specrails_(jobs|status|board|guide|watch|spend|resources|context|code|runs|rails|blueprint|deliveries)\b/)
     }
   })
 })

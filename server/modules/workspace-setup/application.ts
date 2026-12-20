@@ -12,7 +12,7 @@ import {
 } from './domain'
 import { WorkspaceSetupError, type RegisteredRepository, type WorkspaceSetupPort } from './ports'
 
-export interface PreviewRepository {
+interface PreviewRepository {
   index: number
   name: string
   url: string | null
@@ -35,7 +35,7 @@ export interface WorkspacePreview {
   canApply: boolean
 }
 
-export interface AppliedRepository {
+interface AppliedRepository {
   index: number
   name: string
   path: string

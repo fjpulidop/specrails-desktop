@@ -4,8 +4,8 @@ import type { InterfaceState } from '../../lib/interface-level'
  * The three people progressive disclosure is written for, as the server
  * answers `GET /api/interface` (server/modules/disclosure).
  */
-const none = { board: false, specs: false, rails: false, intent: false, loops: false }
-const all = { board: true, specs: true, rails: true, intent: true, loops: true }
+const none = { board: false, specs: false, rails: false }
+const all = { board: true, specs: true, rails: true }
 
 /** A newcomer: a chat, nothing else yet, every hint still to show. */
 export const NEW_USER: InterfaceState = {
@@ -20,7 +20,7 @@ export const USER_WITH_SPECS: InterfaceState = {
 /** An install that was in use before the rule: everything, as before, and no hints. */
 export const HEAVY_USER: InterfaceState = {
   level: 'auto', levelSource: 'default', baseline: 'existing', effective: 'full', concepts: all, revealed: [],
-  hintsSeen: ['mission', 'intent', 'spec', 'rail', 'loop'],
+  hintsSeen: ['mission', 'spec', 'rail'],
 }
 
 /** The same newcomer after "Show everything". */

@@ -21,13 +21,13 @@ const DEFAULT_INTERVAL_MS = 15_000
 /** `done`: recorded or deliberately skipped; `retry`: no run found yet. */
 export type DenialIngestResult = 'done' | 'retry'
 
-export interface DenialSpoolOptions {
+interface DenialSpoolOptions {
   dir?: string
   ingest: (report: DenialReport) => DenialIngestResult
   now?: () => number
 }
 
-export function denialSpoolDir(specrailsHome: string = resolveSpecrailsHome()): string {
+function denialSpoolDir(specrailsHome: string = resolveSpecrailsHome()): string {
   return path.join(policyHookDir(specrailsHome), DENIAL_SPOOL_DIR)
 }
 

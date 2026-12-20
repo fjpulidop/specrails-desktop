@@ -1,22 +1,18 @@
 {
   "board": {
-    "title": "スペック",
+    "title": "Spec",
     "dropHere": "ここにドロップ",
-    "emptyNoSpecs": "スペックはまだありません",
-    "emptyNoLabelMatch": "アクティブなラベルに一致するスペックはありません",
-    "emptyNoActiveSpecs": "アクティブなスペックはありません",
-    "emptyHint": "「新規スペック」をクリックして開始",
+    "emptyNoSpecs": "Spec はまだありません",
+    "emptyNoLabelMatch": "アクティブなラベルに一致する Spec はありません",
+    "emptyNoActiveSpecs": "アクティブな Spec はありません",
+    "emptyHint": "「新規 Spec」をクリックして開始",
     "dropToMarkDone": "ドロップして完了にする",
-    "emptyNoDoneLabelMatch": "アクティブなラベルに一致する完了スペックはありません",
-    "emptyNoCompleted": "完了したスペックはまだありません",
-    "emptyNoStatusMatch": "選択したステータスに一致するスペックはありません",
-    "untitledSpec": "無題のスペック",
+    "emptyNoDoneLabelMatch": "アクティブなラベルに一致する完了 Spec はありません",
+    "emptyNoCompleted": "完了した Spec はまだありません",
+    "emptyNoStatusMatch": "選択したステータスに一致する Spec はありません",
     "doneHeading": "完了 · {{count}}",
     "clearFilters": "フィルターをクリア",
-    "emptyNoSearchMatch": "「{{query}}」に一致するスペックはありません",
-    "emptyAllOnRails": "すべてのスペックがレールにあります",
-    "emptyAllOnRailsHint_one": "{{count}} 件のスペックがレール列にあります。",
-    "emptyAllOnRailsHint_other": "{{count}} 件のスペックがレール列にあります。"
+    "emptyNoSearchMatch": "「{{query}}」に一致する Spec はありません"
   },
   "status": {
     "todo": "未着手",
@@ -35,67 +31,16 @@
   "badges": {
     "epic": "エピック",
     "epicWithCount": "エピック · {{count}}",
-    "subSpec": "↑ Sub-Spec",
-    "review": "レビュー",
-    "needsReviewTitle": "このスペックは完了とマークされましたが、ジョブが失敗で終了しました — 確認してください",
     "raw": "Raw",
-    "rawTitle": "Raw スペック — 取り込み時に AI 生成なし",
-    "contract": "Contract",
-    "openParentEpicTitle": "親エピック #{{id}} を開く · {{title}}",
-    "addendaTitle_one": "{{count}} 件の未処理補足 — 次回の起動に同行",
-    "addendaTitle_other": "{{count}} 件の未処理補足 — 次回の起動に同行",
-    "intentOpenTitle_one": "Intent に未解決の問いが {{count}} 件",
-    "intentOpenTitle_other": "Intent に未解決の問いが {{count}} 件",
-    "inFlow": "Intent 中",
-    "inFlowPaused": "Intent 一時停止中",
-    "inFlowTitle": "Intent で作成中 — ミッションを開く",
-    "inFlowPausedTitle": "Intent 一時停止中 — ミッションを開いて再開"
+    "rawTitle": "Raw Spec — 取り込み時に AI 生成なし",
+    "openParentEpicTitle": "親エピック #{{id}} を開く · {{title}}"
   },
   "card": {
-    "deleteSpec": "スペック #{{id}} を削除",
-    "ticketFallbackLabel": "スペック #{{id}}",
-    "dependsOn": "{{count}} 件に依存",
-    "continueEditing": "編集を続ける",
-    "continueEditingTitle": "このスペックの編集を続ける",
-    "moveToRail": "レールに移動"
-  },
-  "emptyState": {
-    "noTickets": "スペックはまだありません",
-    "noTicketsHint": "最初のスペックを作成するか、プロダクトバックログコマンドを実行してスペックを生成してください",
-    "createFirst": "最初のスペックを作成"
+    "deleteSpec": "Spec #{{id}} を削除",
+    "dependsOn": "{{count}} 件に依存"
   },
   "errors": {
-    "loadFailed": "スペックの読み込みに失敗しました"
-  },
-  "listView": {
-    "status": {
-      "draft": "下書き",
-      "todo": "未着手",
-      "inProgress": "進行中",
-      "onReview": "レビュー中",
-      "done": "完了",
-      "cancelled": "キャンセル"
-    },
-    "filterAll": "すべて ({{count}})",
-    "statusWithCount": "{{status}} ({{count}})",
-    "allLabels": "すべてのラベル",
-    "searchPlaceholder": "検索...",
-    "columns": {
-      "status": "ステータス",
-      "title": "タイトル",
-      "priority": "優先度",
-      "labels": "ラベル",
-      "updated": "更新"
-    },
-    "noMatch": "フィルターに一致するスペックはありません",
-    "clearFilters": "フィルターをクリア",
-    "loadMore": "さらに読み込む（残り {{count}} 件）"
-  },
-  "gridView": {
-    "emptyTodo": "未着手のスペックはありません",
-    "emptyInProgress": "進行中のものはありません",
-    "emptyDone": "完了したスペックはありません",
-    "cancelledSection": "キャンセル ({{count}})"
+    "loadFailed": "Spec の読み込みに失敗しました"
   },
   "statusFilter": {
     "ariaLabel": "ステータスで絞り込み",
@@ -106,7 +51,6 @@
   },
   "jiraStatusFilter": {
     "ariaLabel": "Jira ステータスで絞り込み",
-    "triggerLabel": "Jira ステータス",
     "all": "すべての Jira ステータス",
     "other": "その他"
   },
@@ -118,13 +62,13 @@
     "descending": "降順",
     "modes": {
       "default": "デフォルト",
-      "ticketId": "スペック #",
+      "ticketId": "Spec #",
       "priority": "優先度",
       "jiraKey": "Jira チケット #"
     }
   },
   "viewTier": {
-    "ariaLabel": "スペック表示",
+    "ariaLabel": "Spec 表示",
     "listView": "リスト表示",
     "postitView": "付箋表示"
   },
@@ -132,8 +76,6 @@
     "ariaLabel": "ラベルで絞り込み",
     "all": "すべてのラベル",
     "empty": "このプロジェクトにラベルはありません。",
-    "selected_one": "{{count}} 件のラベル",
-    "selected_other": "{{count}} 件のラベル",
     "clear": "クリア"
   },
   "epicFilter": {
@@ -145,42 +87,13 @@
     "all": "すべてのスプリント",
     "ariaLabel": "スプリントで絞り込み"
   },
-  "triage": {
-    "compute": "トリアージ",
-    "computeTitle": "このスペックの規模を見積もり、ループを推奨します",
-    "recalculate": "再計算",
-    "recalculating": "再計算中…",
-    "recalculateFailed": "再計算に失敗しました — もう一度お試しください",
-    "ariaLabel": "スペック #{{id}} のトリアージ",
-    "recommends": "推奨: {{loop}}",
-    "confidence": {
-      "high": "高",
-      "medium": "中",
-      "low": "低"
-    },
-    "flags": {
-      "publicInterfaces": "公開 API",
-      "dataModel": "データモデル",
-      "securitySurface": "セキュリティ",
-      "none": "公開 API・データ・セキュリティへの影響なし"
-    },
-    "filesLikely": "関係しそうなファイル",
-    "moreFiles_one": "他 {{count}} 件",
-    "moreFiles_other": "他 {{count}} 件",
-    "modelCost": "{{model}} · {{cost}}",
-    "modelOnly": "{{model}} · コスト未報告",
-    "unavailable": "トリアージ不可",
-    "unavailableDetail": "トリアージに使えるモデルがありません ({{reason}})。",
-    "failed": "トリアージ失敗",
-    "failedDetail": "トリアージを完了できませんでした: {{error}}"
-  },
   "toolbar": {
-    "newSpec": "新規スペック",
-    "newSpecTooltip": "新規スペック (⌘↵)"
+    "newSpec": "新規 Spec",
+    "newSpecTooltip": "新規 Spec (⌘↵)"
   },
   "search": {
-    "placeholder": "スペックを検索",
-    "ariaLabel": "タイトル・番号・ラベル・Jiraキーでスペックを検索",
+    "placeholder": "Spec を検索",
+    "ariaLabel": "タイトル・番号・ラベル・Jiraキーで Spec を検索",
     "clear": "検索をクリア"
   },
   "filters": {
@@ -217,17 +130,15 @@
     "view": "表示"
   },
   "bulk": {
-    "toolbarLabel_one": "一括操作、{{count}}件のスペックを選択中",
-    "toolbarLabel_other": "一括操作、{{count}}件のスペックを選択中",
+    "toolbarLabel_one": "一括操作、{{count}}件の Spec を選択中",
+    "toolbarLabel_other": "一括操作、{{count}}件の Spec を選択中",
     "count_one": "{{count}}件を選択",
     "count_other": "{{count}}件を選択",
-    "listLabel": "スペック(複数選択)",
-    "selectSpec": "スペック #{{id}} を選択",
+    "listLabel": "Spec(複数選択)",
+    "selectSpec": "Spec #{{id}} を選択",
     "moveTo": "移動先",
     "label": "ラベル",
     "priority": "優先度",
-    "addToRail": "レールに追加",
-    "launchAll": "選択を起動",
     "delete": "削除",
     "clear": "選択解除",
     "clearTitle": "選択を解除(Esc)",
@@ -241,34 +152,21 @@
     "labelAdd": "ラベルを追加",
     "labelRemove": "ラベルを外す",
     "noLabels": "このプロジェクトにはまだラベルがありません",
-    "noRails": "利用できるレールがありません",
-    "railRunning": "実行中",
-    "railSpecs_one": "{{count}}件",
-    "railSpecs_other": "{{count}}件",
     "result": {
-      "moved_one": "スペック{{count}}件を移動しました",
-      "moved_other": "スペック{{count}}件を移動しました",
-      "labeled_one": "スペック{{count}}件のラベルを更新しました",
-      "labeled_other": "スペック{{count}}件のラベルを更新しました",
-      "prioritized_one": "スペック{{count}}件の優先度を変更しました",
-      "prioritized_other": "スペック{{count}}件の優先度を変更しました",
-      "railed_one": "スペック{{count}}件をレールに追加しました",
-      "railed_other": "スペック{{count}}件をレールに追加しました",
-      "deleted_one": "スペック{{count}}件を削除しました",
-      "deleted_other": "スペック{{count}}件を削除しました"
+      "moved_one": "Spec{{count}}件を移動しました",
+      "moved_other": "Spec{{count}}件を移動しました",
+      "labeled_one": "Spec{{count}}件のラベルを更新しました",
+      "labeled_other": "Spec{{count}}件のラベルを更新しました",
+      "prioritized_one": "Spec{{count}}件の優先度を変更しました",
+      "prioritized_other": "Spec{{count}}件の優先度を変更しました",
+      "railed_one": "Spec{{count}}件をレールに追加しました",
+      "railed_other": "Spec{{count}}件をレールに追加しました",
+      "deleted_one": "Spec{{count}}件を削除しました",
+      "deleted_other": "Spec{{count}}件を削除しました"
     },
     "partial": "{{total}}件中{{ok}}件が完了 · {{failed}}件が失敗",
-    "failedAll_one": "スペック{{count}}件を更新できませんでした",
-    "failedAll_other": "スペック{{count}}件を更新できませんでした",
-    "launch": {
-      "none": "選択したスペックは、今は起動できません",
-      "skipBlocked_one": "{{count}}件はまだ起動できません",
-      "skipBlocked_other": "{{count}}件はまだ起動できません",
-      "skipNoRail_one": "{{count}}件は空きレールなし",
-      "skipNoRail_other": "{{count}}件は空きレールなし",
-      "skipReviewLimit_one": "{{count}}件はレビュー上限で保留",
-      "skipReviewLimit_other": "{{count}}件はレビュー上限で保留"
-    },
+    "failedAll_one": "Spec{{count}}件を更新できませんでした",
+    "failedAll_other": "Spec{{count}}件を更新できませんでした",
     "more": "その他"
   },
   "views": {
@@ -301,20 +199,17 @@
     "openInProject": "{{project}} で開く"
   },
   "movePicker": {
-    "titleOne": "スペック #{{id}} を移動",
-    "titleMany": "{{count}} 件のスペックを移動",
-    "description": "ステータスまたはレールを選びます。カードをドラッグするのと同じ操作です。",
+    "titleOne": "Spec #{{id}} を移動",
+    "titleMany": "{{count}} 件の Spec を移動",
+    "description": "ステータスを選びます。カードをドラッグするのと同じ操作です。",
     "statusHeading": "ステータス",
-    "railHeading": "レール",
     "jiraLoading": "Jiraのステータスを読み込み中…",
     "jiraFailed": "Jiraのステータスを読み込めませんでした。",
     "jiraStatus": "{{status}}(Jira)",
-    "noRails": "レールはまだありません。",
-    "running": "実行中",
     "hintNavigate": "移動",
     "hintChoose": "選択",
     "hintClose": "閉じる",
     "current": "現在",
-    "descriptionOne": "「{{title}}」。ステータスまたはレールを選んでください。"
+    "descriptionOne": "「{{title}}」。ステータスを選んでください。"
   }
 }

@@ -8,7 +8,7 @@ import { parseContextUsageSnapshot, type ContextUsageSnapshot } from '../../agen
  * while in Intent, the Intent's session (`flow:<flowId>`): every projection row is
  * keyed by (conversation, Core session) so their usage never mixes.
  */
-export interface SessionCursorRow {
+interface SessionCursorRow {
   conversationId: string
   coreSessionId: string
   scope: string
@@ -18,13 +18,13 @@ export interface SessionCursorRow {
   liveSubagents: number
 }
 
-export interface SubagentRow extends SubagentView {
+interface SubagentRow extends SubagentView {
   conversationId: string
   /** The Core session that launched it (the conversation id for the mission's own). */
   coreSessionId: string
 }
 
-export interface SubagentEventRow {
+interface SubagentEventRow {
   seq: number
   channel: 'text' | 'tool'
   delta: string | null
@@ -226,7 +226,7 @@ export function listSubagents(db: DbInstance, conversationId: string, coreSessio
 }
 
 /** Finished sub-agents a session snapshot lists by default (the newest ones). */
-export const RECENT_FINISHED_SUBAGENTS = 50
+const RECENT_FINISHED_SUBAGENTS = 50
 
 /**
  * The sub-agents a mission's snapshot shows: every running one and the newest
@@ -263,7 +263,7 @@ export function pageSubagentEvents(db: DbInstance, conversationId: string, subag
 // keeps the historical id (the conversation id, compatible with existing
 // journals), gen n is `<conversationId>:g<n>`.
 
-export interface MissionCoreSessionRow {
+interface MissionCoreSessionRow {
   generation: number
   /** Driver the current generation was opened with; null = unknown (pre-generation sessions). */
   provider: string | null
@@ -304,7 +304,7 @@ export function renewMissionCoreSession(db: DbInstance, conversationId: string, 
 // journal: a missing or unusable row only costs the full replay (desktop
 // migration 49).
 
-export interface SessionSnapshotRow {
+interface SessionSnapshotRow {
   version: number
   lastSeq: number
   stateJson: string
@@ -323,6 +323,6 @@ export function putSessionSnapshot(db: DbInstance, conversationId: string, coreS
     .run(conversationId, coreSessionId, snapshot.version, snapshot.lastSeq, snapshot.stateJson)
 }
 
-export function deleteSessionSnapshot(db: DbInstance, conversationId: string, coreSessionId: string = conversationId): void {
+function deleteSessionSnapshot(db: DbInstance, conversationId: string, coreSessionId: string = conversationId): void {
   db.prepare('DELETE FROM agent_session_snapshots WHERE conversation_id = ? AND core_session_id = ?').run(conversationId, coreSessionId)
 }

@@ -1,53 +1,53 @@
 # Orientar-se na app
 
-O Specrails tem dois modos para o mesmo projeto. A Missão, onde começa, é uma conversa com um agente. O Quadro mostra as suas specs e as execuções que as constroem.
+O Specrails tem dois modos para o mesmo projeto. A Missão, onde começa, é uma conversa com um agente. O Quadro mostra as suas Specs e os rails que as constroem.
 
 ## Missão ou Quadro
 
-Mude com **Missão** e **Quadro**, no topo da barra lateral esquerda. Nada se perde: uma spec criada numa missão está no Quadro e uma execução iniciada no Quadro está no painel lateral da missão. Numa instalação nova, o seletor aparece com a sua primeira spec ou o seu primeiro rail; veja [o que aparece, e quando](9-glossary.md#interface-level).
+Mude com **Missão** e **Quadro**, no topo da barra lateral esquerda. Nada se perde: uma Spec guardada numa missão está no Quadro, e uma Spec lançada a partir do Quadro abre a sua própria conversa. Numa instalação nova, o seletor aparece com a sua primeira Spec; veja [o que aparece, e quando](8-glossary.md#interface-level).
 
 | | Missão | Quadro |
 | --- | --- | --- |
-| **O que vê** | Uma conversa | Listas de specs e os rails que as executam |
-| **Como trabalha** | Diz o que quer; o agente faz ou propõe | Escolhe as specs, põe-nas em rails e lança-as |
-| **Ideal para** | Explorar, decidir, alterações pequenas, não saber por onde começar | Planear muitas specs, executar várias ao mesmo tempo |
-| **Quem lança as execuções** | O agente, dentro do nível que permitir, ou você | Você |
+| **O que vê** | Uma conversa | As suas Specs e os rails que as constroem |
+| **Como trabalha** | Diz o que quer; o agente define-o consigo e constrói-o | Vê todas as Specs de uma vez, lança-as, encadeia-as e acompanha-as |
+| **Ideal para** | Explorar, decidir, construir com o agente | Ver tudo, deixar várias Specs a ser construídas ao mesmo tempo |
 
-Uma boa regra: comece pela Missão. Vá para o Quadro quando souber o que construir e quiser organizar ou executar várias specs. Também pode falar com o agente a partir do Quadro: **Cmd+Shift+A** (**Ctrl+Shift+A**) abre aí o chat do agente.
+Uma boa regra: comece pela Missão. Vá para o Quadro para ver em que ponto está cada Spec.
 
 ## Missão
 
-Escolha **Nova missão** e escreva o que quer no compositor. Antes de enviar, verifique três coisas:
+Escolha **Nova missão**, escolha o projeto, o modelo de IA e o esforço, e escreva o que quer. Veja [a sua primeira missão](../missions/1-first-mission.md).
 
-- **O projeto** em que o agente vai trabalhar, o modelo de IA e o esforço.
-- **O nível**: o que o agente pode fazer. Clique nele ou prima **Shift+Tab** para o mudar. Uma instalação nova começa em **Autónomo**.
-
-| Nível | O agente pode |
-| --- | --- |
-| **Observa** | Apenas ler |
-| **Edita** | Criar e alterar coisas que pode desfazer |
-| **Opera** | Também lançar execuções de IA, que custam dinheiro |
-| **Autónomo** | Também apagar e parar coisas |
-
-- **Começar por um problema**, se não tiver a certeza do que pedir: o agente acorda primeiro consigo o [intent](../missions/6-intent-mode.md).
-
-O **painel lateral** à direita abre o trabalho sem sair da conversa: **Jobs**, **Specs**, **Análises**, **Browser**, **Terminal** e **Ficheiros**. Começa oculto; mostre-o com o botão na extremidade direita da barra de título.
-
-A seguir: [a sua primeira missão](../missions/1-first-mission.md).
+O **painel lateral** à direita abre o trabalho sem sair da conversa: **Rails**, **Specs**, **Analítica**, **Browser**, **Terminal** e **Ficheiros**. Começa oculto; mostre-o com o botão na extremidade direita da barra de título.
 
 ## Quadro
 
-O Quadro mostra as [specs](../specs/1-specs-and-the-backlog.md) do projeto e os seus [rails](../pipeline/1-rails-and-jobs.md). Adicione uma spec, arraste-a para um rail e prima executar. O rail constrói-a numa cópia separada do seu código, por isso vários rails podem correr ao mesmo tempo. Quando uma execução termina, o rail pede a sua revisão.
+O Quadro mostra as [Specs](../specs/1-specs-and-the-board.md) do projeto, cada cartão com o estado da sua Spec. Ao lado, os [rails](../building/1-live-or-alone.md#rails-list) listam as Specs que o agente está a construir sozinho, com as [cadeias](../building/4-chains.md) por cima. **Nova spec** abre uma missão nova: cada Spec nasce de uma conversa.
 
-No Quadro, a barra lateral direita tem as páginas do projeto: **Dashboard**, **Jobs**, **Análises**, **Código** e **Definições do projeto**.
+A barra lateral direita tem as páginas do projeto: **Dashboard**, **Análises**, **Código** e **Definições do projeto**.
 
 ## O que os dois modos partilham
 
-- **Barra lateral esquerda**: o seletor de modo, **Loops**, **Plugins** e os seus projetos com as respetivas missões. Cada barra lateral está visível ou oculta. Use os botões nas extremidades da barra de título; arraste o limite de uma barra lateral para a redimensionar.
-- **Barra de título**: **Quadro ao vivo**, **Análises de todos os projetos**, **Companion**, **Docs**, **Definições** e as **Pendências**. Com um tema Graphite, um sol ou uma lua alterna entre claro e escuro. Veja [pesquisa, pendências e quadro ao vivo](7-search-inbox-and-live-board.md).
+- **Barra lateral esquerda**: o seletor de modo, **Plugins** e os seus projetos com as respetivas missões. Cada barra lateral está visível ou oculta. Use os botões nas extremidades da barra de título; arraste o limite de uma barra lateral para a redimensionar.
+- **Barra de título**: **Análises de todos os projetos**, **Companion**, **Docs**, **Definições** e as [Pendências](7-the-inbox.md). Com um tema Graphite, um sol ou uma lua alterna entre claro e escuro.
 - Os botões **Anterior** e **Avançar** na barra de título levam-no de volta aos sítios por onde passou. Clique com o botão direito num deles para ver uma lista.
 
-Na app nativa, as Definições abrem numa janela própria, e uma [missão](../missions/5-mission-windows.md) também pode abrir. Na Missão, os Loops, os Plugins e os detalhes de um job também.
+Na app nativa, as Definições abrem numa janela própria, e uma [missão](../missions/5-mission-windows.md) também pode abrir.
+
+## Pesquisar e agir com ⌘K
+
+Prima **Cmd+K** (**Ctrl+K** no Windows e no Linux). Com a caixa vazia, **Retomar** lista as suas missões mais recentes; **Cmd/Ctrl+1** a **6** abre uma diretamente. Escreva para pesquisar missões, projetos e Specs, ou comece por um prefixo para pesquisar uma só origem:
+
+| Prefixo | Pesquisa |
+| --- | --- |
+| `#` | Specs do projeto aberto; `#12` encontra a Spec 12 |
+| `@` | Missões, pelo título e pelo conteúdo da conversa |
+| `/` | Definições do Desktop e do projeto, abertas no bloco certo |
+| `f:` | Ficheiros do projeto aberto |
+| `?` | Páginas e títulos deste guia |
+| `>` | Ações |
+
+A correspondência ignora maiúsculas e acentos. As ações só aparecem onde funcionam e cada uma mostra o seu atalho de teclado.
 
 ## A barra de estado
 
@@ -69,7 +69,6 @@ Prima **?** para ver a lista completa; a sua caixa de pesquisa também pesquisa 
 | **Cmd+B**, **Option+Cmd+B** | Mostrar ou ocultar a barra lateral esquerda ou direita |
 | **Cmd+J** | Mostrar ou ocultar o terminal |
 | **Cmd+Shift+I** (**Ctrl+Alt+I**) | Pendências |
-| **Cmd+Shift+B** | Quadro ao vivo |
 | **Option+Cmd+1** a **9** | Mudar de projeto |
 | **Cmd+[**, **Cmd+]** (também **Alt+←**, **Alt+→**) | Anterior, seguinte |
 | **Cmd+Z** | Desfazer a última alteração |
@@ -78,10 +77,9 @@ Numa missão:
 
 | Teclas | O que faz |
 | --- | --- |
-| **Shift+Tab** | Mudar o nível do agente |
-| **↑** | Repetir o último pedido, a partir de um compositor vazio |
-| **Option+R** | Ir para a faixa de execução da missão |
-| **P**, **H** | Pausar o Intent ou passá-lo a um rail, com a faixa de execução em foco |
+| **↑** | Editar uma mensagem em fila, a partir de um compositor vazio |
+| **/**, **@** | Comandos, menções |
+| **Esc** | Interromper o turno do agente |
 | **Option+Cmd+[**, **Option+Cmd+]** | Mudar entre painéis divididos |
 | **Cmd+Shift+Enter** | Maximizar ou restaurar um painel |
 
@@ -89,8 +87,7 @@ No Quadro:
 
 | Teclas | O que faz |
 | --- | --- |
-| **Cmd+1** a **5** | Dashboard, Jobs, Análises, Agentes, Código |
-| **Cmd+Shift+A** | Chat do agente |
-| **X** | Selecionar a spec em foco |
-| **M** | Mover a spec em foco para um estado ou um rail |
-| **Cmd+A** | Selecionar todas as specs da coluna |
+| **J**, **K** | Spec seguinte, anterior |
+| **X** | Selecionar a Spec em foco |
+| **M** | Mover a Spec em foco |
+| **Cmd+A** | Selecionar todas as Specs da coluna |

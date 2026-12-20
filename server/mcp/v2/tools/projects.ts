@@ -19,9 +19,9 @@ import { GithubUnavailableError } from '../../../modules/repository-access'
 
 /**
  * WP2 `specrails_projects` (app level): the registered projects, the session
- * default, adding / cloning / provisioning, repositories and the sample
- * project. Every write goes through the app's own route (loopback), so the
- * validation, broadcasts and background assembly are the GUI's.
+ * default, adding / cloning / creating, repositories and the sample project.
+ * Every write goes through the app's own route (loopback), so the validation
+ * and broadcasts are the GUI's.
  */
 
 type Row = Record<string, unknown>
@@ -29,14 +29,13 @@ const record = asRecord
 const str = (value: unknown): string | null => typeof value === 'string' && value.trim() ? value.trim() : null
 const strings = (value: unknown): string[] | undefined => Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && !!item.trim()) : undefined
 
-const PROJECTS = 'specrails_projects'
 /** A clone answers inline when it finishes within options.waitMs (default 20 s, max 45 s: under every client's call timeout). */
 const CLONE_WAIT_DEFAULT_MS = 20_000
 const CLONE_WAIT_MAX_MS = 45_000
 
-/** The project of a call; v1's `projectId` keeps working. */
+/** The project of a call (explicit, else the session default). */
 function projectOf(ctx: V2CallContext, args: Row): ProjectRow {
-  return ctx.v2.project({ ...args, project: args.project ?? args.projectId })
+  return ctx.v2.project(args)
 }
 
 const base = (row: ProjectRow) => `/projects/${encodeURIComponent(row.id)}`
@@ -85,44 +84,13 @@ function projectView(ctx: V2CallContext, row: ProjectRow): Row {
   }
 }
 
-const SETTINGS_GLANCE = ['integrationBranch', 'orchestratorModel', 'allowSubagents', 'reviewWipLimit', 'pipelineTelemetryEnabled', 'worktreeEnvPassthrough'] as const
+const SETTINGS_GLANCE = ['integrationBranch', 'allowSubagents', 'worktreeEnvPassthrough'] as const
 
 async function readOptional(ctx: V2CallContext, path: string): Promise<{ ok: true; value: Row } | { ok: false; error: string }> {
   try { return { ok: true, value: record(await apiCall(ctx, 'GET', path, undefined, { timeoutMs: 5_000 })) } } catch (err) {
     if (ctx.signal?.aborted) throw err
     return { ok: false, error: (err instanceof Error ? err.message : String(err)).slice(0, 200) }
   }
-}
-
-/** The setup state of a project (checkpoints), compact. */
-function setupView(value: Row): Row {
-  const checkpoints = Array.isArray(value.checkpoints) ? value.checkpoints.map(record) : []
-  const log = Array.isArray(value.logLines) ? value.logLines.filter((line): line is string => typeof line === 'string') : []
-  return {
-    installing: value.isInstalling === true,
-    settingUp: value.isSettingUp === true,
-    tier: value.tier ?? null,
-    checkpoints: checkpoints.map((checkpoint) => ({ key: checkpoint.key ?? null, name: checkpoint.name ?? null, status: checkpoint.status ?? null })),
-    done: checkpoints.filter((checkpoint) => checkpoint.status === 'done').length,
-    total: checkpoints.length,
-    ...(log.length ? { logTail: log.slice(-8) } : {}),
-    ...(value.summary !== undefined && value.summary !== null ? { summary: value.summary } : {}),
-  }
-}
-
-function setupState(ctx: V2CallContext, row: ProjectRow, setup: Row) {
-  const ref = projectRef(row)
-  const installing = setup.installing === true
-  return ctx.v2.state({
-    status: installing ? 'running' : setup.total && setup.done === setup.total ? 'succeeded' : 'waiting',
-    offers: installing
-      ? [{ id: 'abort_install', labelKey: 'projects.offer.abort_install', call: { tool: PROJECTS, args: { action: 'abort_install', project: ref } } }]
-      : [
-          { id: 'provision', labelKey: 'projects.offer.provision', call: { tool: PROJECTS, args: { action: 'provision', project: ref } } },
-          { id: 'assemble', labelKey: 'projects.offer.assemble', call: { tool: PROJECTS, args: { action: 'provision', project: ref, options: { assemble: true } } } },
-        ],
-    versionFacts: { installing, done: setup.done, total: setup.total },
-  })
 }
 
 function repositoryOf(ctx: V2CallContext, row: ProjectRow, args: Row): ProjectRepository {
@@ -186,7 +154,7 @@ function cloneRow(ctx: V2CallContext, id: string): JournalEvent {
 export const projectsTool = defineTool({
   name: 'specrails_projects',
   title: 'Projects',
-  description: 'Projects and setup: list, select the session default, add or clone, provision, repositories, sample project.',
+  description: 'Projects: list, select the session default, add, clone or create, repositories, sample project, machine prerequisites.',
   owner: 'WP2',
   fields: {
     ...WRITE_FIELDS,
@@ -224,27 +192,23 @@ export const projectsTool = defineTool({
     },
     get: {
       tier: 'read',
-      doc: 'project defaults to the session default. view detail adds settings, setup and integration branch. ref clone:<id>: that clone (progress, the new project, or why it failed).',
+      doc: 'project defaults to the session default. view detail adds a glance at its settings. ref clone:<id>: that clone (progress, the new project, or why it failed).',
       handler: async (ctx, args) => {
         const clone = parseRef(args.ref)
         if (clone?.kind === 'clone') return cloneView(ctx, clone.id, cloneRow(ctx, clone.id))
         const row = projectOf(ctx, args)
         const data: Row = projectView(ctx, row)
         const warnings: string[] = []
-        let state
         if (ctx.v2.view === 'detail') {
-          const [settings, setup] = await Promise.all([readOptional(ctx, `${base(row)}/settings`), readOptional(ctx, `${base(row)}/setup/checkpoints`)])
+          const settings = await readOptional(ctx, `${base(row)}/settings`)
           if (settings.ok) data.settings = Object.fromEntries(SETTINGS_GLANCE.filter((key) => settings.value[key] !== undefined).map((key) => [key, settings.value[key]]))
           else warnings.push(`settings unavailable: ${settings.error}`)
-          if (setup.ok) { data.setup = setupView(setup.value); state = setupState(ctx, row, data.setup as Row) } else warnings.push(`setup unavailable: ${setup.error}`)
         }
         const t = ctx.v2.t
         return result(data, {
           summary: t('projects.summary.get', { name: row.name, slug: row.slug, providers: row.providers.join(', '), repositories: getProjectRepositories(row).length, default: data.default ? t('projects.summary.is_default') : '' }),
           refs: { project: projectRef(row) },
-          ...(state ? { state } : {}),
           ...(warnings.length ? { warnings } : {}),
-          untrusted: untrusted('/data/setup/logTail', '/data/setup/summary'),
         })
       },
     },
@@ -258,7 +222,7 @@ export const projectsTool = defineTool({
           ctx.sessionState.activeProjectId = null
           return result({ default: null }, { summary: ctx.v2.t('projects.summary.cleared') })
         }
-        const row = ctx.v2.project({ project: args.project ?? args.projectId })
+        const row = ctx.v2.project({ project: args.project })
         ctx.sessionState.activeProjectId = row.id
         return result({ ...projectView(ctx, row), default: true, ...(lang ? { lang } : {}) }, { summary: ctx.v2.t('projects.summary.selected', { name: row.name }), refs: { project: projectRef(row) } })
       },
@@ -303,8 +267,8 @@ export const projectsTool = defineTool({
           const value = options[key] ?? args[key]
           if (value !== undefined) body[key] = value
         }
-        // Repositories another project already uses: allowed (each project keeps its own specs,
-        // runs and worktrees), but the person should know.
+        // Repositories another project already uses: allowed (each project keeps its own Specs
+        // and checkouts), but the person should know.
         const wanted = [str(args.path), ...(Array.isArray(body.repositories) ? (body.repositories as Row[]).map((repo) => str(record(repo).path)) : [])].filter((value): value is string => !!value)
         const before = record(await apiCall(ctx, 'GET', '/projects').catch(() => ({})))
         const key = (value: string) => value.replace(/[\\/]+$/, '').toLowerCase()
@@ -317,7 +281,7 @@ export const projectsTool = defineTool({
           return shared.length && other.id !== project.id ? [{ project: formatRef('project', String(other.slug ?? '')), name: other.name ?? other.slug, paths: shared }] : []
         })
         if (options.select === true && typeof project.id === 'string') ctx.sessionState.activeProjectId = project.id
-        return result({ project: { ref: formatRef('project', slug), id: project.id, slug, name: project.name, path: project.path, providers: project.providers }, hasSpecrails: response.has_specrails === true, ...(sharedWith.length ? { sharedWith } : {}) }, {
+        return result({ project: { ref: formatRef('project', slug), id: project.id, slug, name: project.name, path: project.path, providers: project.providers }, ...(sharedWith.length ? { sharedWith } : {}) }, {
           summary: ctx.v2.t('projects.summary.added', { name: String(project.name ?? slug), slug }) + (sharedWith.length ? ` ${ctx.v2.t('projects.summary.added_shared', { projects: sharedWith.map((entry) => String(entry.name)).join(', ') })}` : ''),
           refs: { project: formatRef('project', slug) },
         })
@@ -379,57 +343,6 @@ export const projectsTool = defineTool({
           summary: ctx.v2.t('projects.summary.repository_created_added', { path, slug }),
           refs: { project: formatRef('project', slug) },
         })
-      },
-    },
-    provision: {
-      tier: 'ai-spawn',
-      confirm: 'costly',
-      doc: 'Quick (offline) setup of every registered provider; options.providers narrows it, options.config writes install-config first (tier forced quick), options.assemble retries the background workspace assembly instead.',
-      preview: (ctx, args) => {
-        const row = projectOf(ctx, args)
-        const providers = strings(optionsOf(args).providers) ?? row.providers
-        // The quick tier is offline: no provider is spawned, so it costs nothing.
-        return { effect: ctx.v2.t('projects.effect.provision', { providers: providers.join(', '), name: row.name }), refs: [projectRef(row)], version: `p${shortHash({ id: row.id, providers })}`, cost: { forecastUsd: [0, 0], runs: 1 } }
-      },
-      handler: async (ctx, args) => {
-        const row = projectOf(ctx, args)
-        const options = optionsOf(args)
-        if (options.assemble === true) {
-          const response = record(await apiCall(ctx, 'POST', `${base(row)}/assemble-retry`, {}))
-          return result({ project: projectRef(row), assembling: response.retrying ?? null, alreadyRunning: response.alreadyRunning === true }, { summary: ctx.v2.t('projects.summary.assembling', { name: row.name }), refs: { project: projectRef(row) } })
-        }
-        const providers = strings(options.providers)
-        const config = record(options.config)
-        if (Object.keys(config).length) {
-          for (const provider of providers ?? row.providers) await apiCall(ctx, 'POST', `${base(row)}/setup/install-config`, { ...config, provider, tier: 'quick' })
-        }
-        await apiCall(ctx, 'POST', `${base(row)}/setup/install`, providers?.length ? { providers } : { all: true })
-        return result({ project: projectRef(row), installing: true, providers: providers ?? row.providers }, {
-          summary: ctx.v2.t('projects.summary.provisioning', { name: row.name, providers: (providers ?? row.providers).join(', ') }),
-          refs: { project: projectRef(row) },
-        })
-      },
-    },
-    install_status: {
-      tier: 'read',
-      handler: async (ctx, args) => {
-        const row = projectOf(ctx, args)
-        const setup = setupView(record(await apiCall(ctx, 'GET', `${base(row)}/setup/checkpoints`)))
-        const state = setupState(ctx, row, setup)
-        if (ctx.v2.view !== 'detail') delete setup.logTail
-        return result(setup, {
-          summary: setup.installing ? ctx.v2.t('projects.summary.install_running', { name: row.name }) : ctx.v2.t('projects.summary.install_idle', { name: row.name, done: Number(setup.done), total: Number(setup.total) }),
-          state, refs: { project: projectRef(row) },
-          untrusted: untrusted('/data/logTail', '/data/summary'),
-        })
-      },
-    },
-    abort_install: {
-      tier: 'write',
-      handler: async (ctx, args) => {
-        const row = projectOf(ctx, args)
-        await apiCall(ctx, 'POST', `${base(row)}/setup/abort`, {})
-        return result({ project: projectRef(row), aborted: true }, { summary: ctx.v2.t('projects.summary.aborted', { name: row.name }), refs: { project: projectRef(row) } })
       },
     },
     checkout: {

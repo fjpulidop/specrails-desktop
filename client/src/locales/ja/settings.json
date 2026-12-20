@@ -12,47 +12,14 @@
   "errors": {
     "saveFailed": "保存に失敗しました"
   },
-  "telemetry": {
-    "title": "パイプラインテレメトリ",
-    "description": "診断エクスポート用にトークン使用量、フェーズ時間、サブエージェントの活動を記録します。デフォルトはオンです。",
-    "toggleLabel": "パイプラインテレメトリを有効化",
-    "toggleDescription": "オンにすると、パイプラインジョブの OTEL データがローカルに記録されます。ジョブカードの <mono>診断をエクスポート</mono> ボタンからダウンロードできます。",
-    "enabled": "パイプラインテレメトリを有効にしました",
-    "disabled": "パイプラインテレメトリを無効にしました",
-    "saveFailed": "テレメトリ設定の保存に失敗しました"
-  },
-  "prePrompt": {
-    "title": "レールのプレプロンプト",
-    "description": "implement のレールジョブで、スペックコンテキストの後・実行前に追加されるプロジェクト固有の指示です。",
-    "label": "プレプロンプト",
-    "placeholder": "例: 段階的な変更を優先し、マイグレーションの後方互換性を保ち、レールの変更ごとにテストを追加すること。",
-    "helper": "すべてのレール実装の実行に常に添えたい、安定したプロジェクト指針に使用してください。",
-    "saveButton": "プレプロンプトを保存",
-    "cleared": "プレプロンプトをクリアしました",
-    "saved": "プレプロンプトを保存しました",
-    "saveFailed": "プレプロンプトの保存に失敗しました"
-  },
   "budget": {
-    "title": "予算",
-    "description": "このプロジェクトの1日の支出上限を設定します。上限に達すると実行は一時停止します。",
+    "title": "支出上限",
+    "description": "このプロジェクトの 1 日の支出上限を設定します。使い切っている間、レールは待機します。",
     "dailyLabel": "日次上限",
-    "dailyHelper": "支出は直近24時間で計算されます。上限に達すると実行は一時停止します。",
-    "perJobLabel": "実行ごとのコストアラート (USD)",
-    "perJobHelper": "このプロジェクトの1回の実行がこの金額を超えたときに通知します。",
-    "perJobPlaceholder": "例: 0.50",
+    "dailyHelper": "支出は直近 24 時間で計算します。上限を使い切っている間、レールは待機します。",
     "invalidNumber": "正の数値を入力するか、無効にするには空欄のままにしてください",
-    "perJobAlertDisabled": "実行ごとのコストアラートはオフです",
-    "alertSet": "{{amount}} を超える実行にアラートを設定しました",
-    "saveThresholdFailed": "しきい値の保存に失敗しました",
     "dailyCurrent": "現在 1 日 {{amount}}",
-    "dailyNone": "1 日の上限は未設定",
-    "resumeOnDailyReset": {
-      "label": "日次上限で保留された実行を日付のリセット時に再開する",
-      "helper": "日次リセット時、日次上限だけが保留していた実行は、空きができ次第自動で続行します。あなたが一時停止した実行や、実行ごとの上限でまだ保留されている実行は、引き続きあなたを待ちます。",
-      "enabled": "日次上限で保留された実行は日付のリセット時に再開されます",
-      "disabled": "日次上限で保留された実行はあなたを待ちます",
-      "saveFailed": "設定を保存できませんでした"
-    }
+    "dailyNone": "1 日の上限は未設定"
   },
   "desktop": {
     "nav": {
@@ -76,14 +43,9 @@
     "description": "外観、AI プロバイダー、アップデート、Desktop 全体の設定。",
     "registeredProjects": "登録済みプロジェクト",
     "noProjects": "登録されたプロジェクトはまだありません",
-    "techUrlDescription": "specrails-tech API のベース URL（デフォルト: http://localhost:3000）",
-    "techUrlSaved": "specrails-tech の URL を保存しました",
-    "techUrlSaveFailed": "URL の保存に失敗しました",
-    "budgetAlertsHeading": "予算とアラート",
+    "budgetAlertsHeading": "支出上限",
     "dailyBudgetLabel": "アプリ全体の1日の上限",
-    "dailyBudgetHelper": "すべてのプロジェクトに共通する1日の支出上限です。上限に達すると実行は一時停止します。",
-    "perJobHelper": "1回の実行がこの金額を超えたときに通知します。空欄にするとアラートは出ません。",
-    "costAlertsDisabled": "コストアラートはオフです",
+    "dailyBudgetHelper": "すべてのプロジェクトに共通の 1 日の支出上限です。使い切っている間、レールは待機します。",
     "projectRemoved": "プロジェクトを削除しました",
     "projectRemoveFailed": "プロジェクトの削除に失敗しました",
     "onboardingHeading": "オンボーディング",
@@ -102,7 +64,6 @@
       "agents": "エージェント",
       "system": "システム"
     },
-    "unsavedChanges": "未保存の変更",
     "dailyBudgetCurrent": "現在 1 日 {{amount}}",
     "dailyBudgetNone": "1 日の上限は未設定",
     "infoVersion": "バージョン"
@@ -110,9 +71,6 @@
   "webhooks": {
     "heading": "アウトバウンド Webhook",
     "description": "Desktop のイベントを外部ツール（Slack、Zapier、CI/CD）に通知します。シークレットが設定されている場合、リクエストは <code>X-Specrails-Signature</code> で署名されます。",
-    "eventJobCompleted": "ジョブ完了",
-    "eventJobFailed": "ジョブ失敗",
-    "eventDailyBudgetExceeded": "日次予算超過",
     "disable": "無効化",
     "enable": "有効化",
     "sendTestPing": "テスト ping を送信",
@@ -130,7 +88,12 @@
     "testPingFailed": "テスト ping の送信に失敗しました",
     "removeConfirmTitle": "Webhook を削除しますか？",
     "removeConfirmBody": "{{url}} は Desktop のイベントを受信しなくなります。",
-    "urlLabel": "Webhook URL"
+    "urlLabel": "Webhook URL",
+    "eventSpecStarted": "Spec を開始",
+    "eventSpecDelivered": "Spec を納品",
+    "eventSpecStopped": "Spec が停止",
+    "eventSpecClosed": "Spec をクローズ",
+    "eventSpecDiscarded": "Spec を破棄"
   },
   "terminal": {
     "title": "ターミナルパネル",
@@ -157,7 +120,7 @@
   "codeSection": {
     "heading": "Code セクション",
     "summaryLanguage": "要約の言語",
-    "monthlyBudget": "月次予算（USD）",
+    "monthlyBudget": "月間上限（USD）",
     "budgetHelper": "暦月ごとの `surface=file-summary` 支出の上限。ユーザーが開始した再生成は上限を超えられます。"
   },
   "appearance": {
@@ -180,7 +143,7 @@
   },
   "mobile": {
     "heading": "モバイルコンパニオン",
-    "description": "スマートフォンの Specrails Companion アプリから Specrails を操作します。通信は 100% ローカルネットワーク経由です。デフォルトはオフです。ペアリング済みのスマートフォンは、MCP の権限レベルが許す範囲で、受信トレイから質問への回答、再開、再試行、ドラフト PR の作成ができます。マージ、破棄、設定はこのコンピューターでのみ行えます。",
+    "description": "スマートフォンの Specrails Companion アプリから Specrails を操作します。通信は 100% ローカルネットワーク経由です。デフォルトはオフです。ペアリング済みのスマートフォンは、MCP の権限レベルが許す範囲で、ミッションと Spec の確認、質問への回答、修正の判断、納品ができます。マージ、破棄、設定はこのコンピューターでのみ行えます。",
     "accessOn": "モバイルアクセス オン",
     "accessOff": "モバイルアクセス オフ",
     "listeningOnPort": "ポート {{port}} で待機中",
@@ -219,8 +182,6 @@
     "paired": "✓ ペアリング済み",
     "pairedToast": "Web コンパニオンをペアリングしました",
     "answerRejected": "デスクトップがそのコードを拒否しました。新しいコードを生成して再試行してください。",
-    "copyCode": "コードをコピー",
-    "codeCopied": "コードをコピーしました",
     "cancel": "キャンセル"
   },
   "pairCode": {
@@ -312,14 +273,14 @@
   },
   "projectDialog": {
     "title": "{{name}} — 設定",
-    "description": "プロジェクト設定：プロンプト、ブランチ、環境、予算、テレメトリ、ルール、ターミナル。",
+    "description": "プロジェクト設定：プロンプト、ブランチ、環境、上限、エージェント監査、ルール、ターミナル。",
     "nav": {
       "general": "一般",
       "agentInstructions": "エージェントの指示",
       "branch": "ブランチ",
       "environment": "環境",
-      "budget": "予算",
-      "telemetry": "テレメトリ",
+      "budget": "支出上限",
+      "audit": "エージェント監査",
       "terminal": "ターミナル",
       "agentRuntime": "検証コマンド",
       "subagents": "サブエージェント",
@@ -339,7 +300,7 @@
   },
   "worktreeEnv": {
     "title": "Worktree 環境",
-    "description": "このプロジェクトが rail ジョブと分離された loop worktree に渡す環境変数名を選びます。保存されるのは名前だけで、値は実行開始時に読み取られ、Desktop プロセスにない場合は login shell から復元を試みます。",
+    "description": "このプロジェクトが、自身の Spec をそれぞれのチェックアウトで実装するエージェントに渡す環境変数名を選びます。保存されるのは名前だけで、値はエージェントの起動時に読み取られます。デスクトッププロセスにない場合はログインシェルから復元します。",
     "label": "環境変数",
     "placeholder": "NODE_AUTH_TOKEN",
     "helper": "Enter または追加を押します。カンマやスペース区切りで複数の名前を貼り付けられます。",
@@ -362,7 +323,7 @@
     "hint": {
       "defaultShell": "ログインシェル",
       "inherited": "Specrails の起動時の環境で利用できます。",
-      "recovered": "{{shell}} から取得しました。実行には自動的に渡され、値が表示されることはありません。",
+      "recovered": "{{shell}} から復元しました。エージェントは自動的に受け取ります。値は表示されません。",
       "notDefined": "{{shell}} は {{name}} を export していません。シェルのプロファイルに export を追加してから、再確認してください。",
       "notDefinedInherited": "{{name}} は Specrails の起動時の環境に設定されていません。そこで設定してから Specrails を再起動してください。",
       "probeTimeout": "{{shell}} の起動に {{seconds}} 秒以上かかりました。プロファイルを軽くするか SPECRAILS_LOGIN_SHELL_TIMEOUT_MS を増やしてから、再確認してください。",
@@ -373,11 +334,11 @@
     "checking": "確認中…",
     "lastChecked": "最終確認: {{time}}",
     "statusUnavailable": "環境のステータスを読み取れませんでした。",
-    "unresolvedTitle": "次の変数なしで実行が開始されます:"
+    "unresolvedTitle": "エージェントは次の変数なしで起動します:"
   },
   "agentEnv": {
     "title": "エージェント環境",
-    "description": "このプロジェクトのエージェント（レールジョブ、ループ、ミッション、チャット、スペック補助）が受け取る環境変数を選択します。",
+    "description": "このプロジェクトのエージェント（Spec の実装、ミッション、チャット、spec ヘルパー）が受け取る環境変数を選びます。",
     "modes": {
       "inherit": {
         "label": "継承（既定）",
@@ -402,41 +363,12 @@
     "namesHelp": "表示されるのは名前だけで、値は表示されません。変更はこの後に起動するエージェントに適用されます。開いているミッションのセッションは再起動するまで環境を保持します。ツールに別の変数が必要な場合は、上でその名前を追加してください。",
     "statusUnavailable": "変数の一覧を読み込めませんでした。"
   },
-  "gradleProperties": {
-    "title": "Test in Mobile Device 用の Gradle プロパティ",
-    "description": "Specrails がアプリをデバイスで実行するとき、このプロジェクトの Android ビルドに Gradle のプロジェクトプロパティとして渡すプロパティファイルです。フレーバーごとの設定（API ホスト、SDK の ID）をプロパティファイルで管理するプロジェクト向けです。",
-    "modes": {
-      "auto": {
-        "label": "自動（既定）",
-        "description": "ビルドするフレーバーの、git で管理されている properties/<flavor>.properties（プロジェクトにある場合）。"
-      },
-      "file": {
-        "label": "ファイルを指定",
-        "description": "このリポジトリ内のプロパティファイル 1 つを、すべてのフレーバーに使います。"
-      },
-      "none": {
-        "label": "なし",
-        "description": "ビルドには何も渡しません。"
-      }
-    },
-    "automaticFound": "{{flavor}} のビルドには現在 {{file}} が渡されます。",
-    "automaticNone": "Specrails がビルドするフレーバーに対応する、git 管理下の properties/<flavor>.properties がこのプロジェクトにありません。何も渡されません。",
-    "fileLabel": "プロパティファイル（リポジトリ内のパス）",
-    "fileHelp": "作業コピーにないファイルを指定すると、その旨のメッセージを出してビルドを止めます。",
-    "browse": "参照…",
-    "browseTitle": "このプロジェクトのプロパティファイルを選択",
-    "save": "保存",
-    "saved": "Gradle プロパティの設定を保存しました",
-    "saveFailed": "Gradle プロパティの設定を保存できませんでした",
-    "outside": "そのファイルはこのプロジェクトのリポジトリの外にあります。リポジトリ内のファイルを選んでください。",
-    "help": "Specrails はプロジェクト外の Gradle 初期化スクリプトでキーを渡します。プロジェクトのファイルは変更されず、ビルドがすでに定義しているプロパティ（-P、gradle.properties）はその値のままです。実行ログにはファイル名だけが出て、値は出ません。"
-  },
   "effects": {
     "heading": "エフェクト",
     "description": "アプリ内の視覚的な演出。それぞれここでオフにできます。",
     "thinkingHalo": {
       "label": "エージェントコンポーザーの思考ハロー",
-      "description": "エージェントが考えたり書いたりしている間、ビルダーの回転リングがコンポーザーの周りで光ります。ターン開始時にフェードイン、返答完了時にフェードアウトします。"
+      "description": "エージェントが考えたり書いたりしている間、入力欄の周りに周回するリングが光ります。ターンの開始でフェードインし、返信が落ち着くとフェードアウトします。"
     },
     "reducedMotion": "システムの「視差効果を減らす」設定に従い、リングは静的な光のままになります。",
     "preview": "プレビュー",
@@ -452,9 +384,9 @@
     "disabled": "サブエージェントを無効にしました",
     "saveFailed": "サブエージェントの設定を保存できませんでした",
     "project": {
-      "description": "このプロジェクトのミッション、探索、リファインのエージェントにサブエージェントの使用を許可します。既定ではオンです。",
+      "description": "このプロジェクトのエージェントにサブエージェントの使用を許可します。既定ではオンです。",
       "toggleLabel": "このプロジェクトでサブエージェントを許可",
-      "explainScope": "Implement パイプラインには影響しません。サブエージェントが動作中のミッションは、それらの完了後に変更を適用します。"
+      "explainScope": "サブエージェントが動作中のミッションは、それらの完了後に変更を適用します。"
     },
     "global": {
       "description": "プロジェクトに属さないミッションにサブエージェントの使用を許可します。既定ではオンです。",
@@ -485,7 +417,7 @@
   },
   "agentAudit": {
     "title": "エージェント操作の監査ログ",
-    "description": "エージェントが読み取り・書き込み・実行・MCP 呼び出し・取得した内容をプロジェクトごとに記録します。各ジョブとレビューパケットから JSONL または CSV でエクスポートできます。",
+    "description": "エージェントが読み取り、書き込み、実行、MCP 経由で呼び出し、取得したもののプロジェクト別ログ。JSONL または CSV でエクスポートできます。",
     "retentionLabel": "保持期間",
     "daysUnit": "日",
     "caveat": "古いエントリは起動時と毎日削除されます。読み取りの網羅性は各プロバイダーのストリームに依存します。内容や環境変数の値は保存されません。",
@@ -495,40 +427,9 @@
     "saveFailed": "監査ログの保持期間を保存できませんでした",
     "invalidDays": "1 から {{max}} までの整数の日数を入力してください"
   },
-  "reviewWip": {
-    "title": "レビュー上限",
-    "description": "同時にレビュー待ちにできる納品の数を制限し、決定できる速さ以上に新しい作業が溜まらないようにします。",
-    "label": "レビュー待ちの納品数",
-    "help": "推奨は {{suggested}} です。レビュー中もレールを動かし続けるのに十分な数です。実行中の納品、未決定の納品、アプリが作成したオープンな PR がカウントされます。既存の納品への変更は常に可能です。空欄にすると上限なしになります。",
-    "placeholder": "上限なし",
-    "useSuggested": "{{suggested}} を使う",
-    "invalid": "1〜{{max}} の整数を入力するか、上限なしの場合は空欄にしてください。",
-    "saved_one": "レビュー上限を {{count}} に設定しました",
-    "saved_other": "レビュー上限を {{count}} に設定しました",
-    "removed": "レビュー上限を解除しました",
-    "saveFailed": "レビュー上限を保存できませんでした"
-  },
-  "anchoring": {
-    "title": "既存プロジェクトへの定着",
-    "description": "プロジェクトの既存の振る舞いを実行が尊重するためのオプション機能です。各機能には対応する Core が必要です。",
-    "coreRequired": "インストール済みの Core はまだ対応していません。有効にするには Core を更新してください。",
-    "saveFailed": "設定を保存できませんでした",
-    "jiraPostClarifications": {
-      "label": "アーキテクトの確認事項を Jira に投稿",
-      "description": "アーキテクトの質問で実行が一時停止したとき、または前提を置いて続行したときに、リンクされた Jira 課題にコメントとして投稿します。そこへの返信は確認事項としてスペックに記録されます。",
-      "enabled": "確認事項を Jira に投稿します",
-      "disabled": "確認事項は Specrails 内にとどめます"
-    },
-    "baselineOnTouch": {
-      "label": "変更時のベースライン",
-      "description": "どのスペックにも記述されていないコードに変更が及ぶ場合、まず特性テスト（変更前のコードで実証）と最小限の現状スペックを作成します。コストが追加され、別途表示されます。",
-      "enabled": "変更時のベースラインを有効にしました",
-      "disabled": "変更時のベースラインを無効にしました"
-    }
-  },
   "rules": {
     "title": "プロジェクトルール",
-    "description": "プロジェクトが既に実行しているチェックと文書化された各ルールを、「適用済み」「自動化可能」「人による確認のみ」に分類します。「人による確認のみ」のルールは各レビューパケットに表示されます。",
+    "description": "このプロジェクトがすでに実行しているチェックと、書かれたすべてのルール。強制済み、自動化可能、人のみに分類されます。",
     "rerun": "インベントリを再実行",
     "running": "インベントリ実行中…",
     "coreRequired": "インストール済みの Core はルールインベントリに対応していません。実行するには Core を更新してください。",
@@ -536,8 +437,8 @@
     "invalid": "ルールファイルを読み込めませんでした：{{message}}",
     "inventoryDone": "ルールインベントリを更新しました",
     "inventoryFailed": "ルールインベントリに失敗しました",
-    "specCreated": "スペック #{{id}} を作成しました",
-    "specFailed": "スペックを作成できませんでした",
+    "specCreated": "Spec #{{id}} を作成しました",
+    "specFailed": "Spec を作成できませんでした",
     "status": {
       "automatable": "自動化可能",
       "humanOnly": "人による確認のみ",
@@ -549,7 +450,7 @@
     "gatesHint": "検証チェックが未設定の場合、単純なゲートコマンドがエージェントランタイム設定で最初に提案されます。",
     "enforcedBy": "{{check}} により適用",
     "proposedCheck": "提案されたチェック：{{check}}",
-    "createSpec": "スペックを作成",
+    "createSpec": "Spec を作成",
     "dropped_other": "形式に合わない {{count}} 件の項目をスキップしました",
     "classification": {
       "offline": "ルールはオフラインで収集され、まだ分類されていません。プロバイダーを設定してインベントリを再実行してください。",
@@ -568,27 +469,16 @@
       "setupDone": "セットアップ後に自動でインベントリを作成しました。"
     }
   },
-  "editorSection": {
-    "heading": "エディター",
-    "description": "レビューパケットの「エディターで開く」で使うエディターです。このコンピューターに保存されます。",
-    "label": "ファイルを開くエディター",
-    "names": {
-      "vscode": "VS Code",
-      "cursor": "Cursor",
-      "jetbrains": "JetBrains IDE"
-    }
-  },
-  "budgetMoved": "上限は 分析 ▸ 予算 で編集します。",
-  "openBudget": "予算を開く",
-  "openSettings": "設定を開く",
+  "budgetMoved": "上限は 分析 ▸ 支出上限 で編集します。",
+  "openBudget": "支出上限を開く",
   "accessibility": {
     "density": {
       "title": "表示密度",
-      "description": "カードや行が占める余白の大きさです。ボード、ジョブ一覧、ジョブのストーリーに適用されます。保存したボードビューは独自のレイアウトを保ちます。",
+      "description": "カードや行が占めるスペース。ボードとその一覧に適用されます。保存したボードビューは独自のレイアウトを保ちます。",
       "comfortable": "ゆったり",
       "comfortableHint": "余裕のあるカードと行",
       "compact": "コンパクト",
-      "compactHint": "画面に多くのスペックと行を表示",
+      "compactHint": "画面に多くの Spec と行を表示",
       "resetBoard": "ボードにも適用する",
       "resetBoardDone": "このプロジェクトのボードもこの設定に従います。"
     },
@@ -659,15 +549,15 @@
       },
       "failed": {
         "label": "失敗",
-        "hint": "実行が失敗した、ブロックされた、または止まった"
+        "hint": "単独で実装中の Spec が停止しました"
       },
       "budget": {
         "label": "支出の上限",
-        "hint": "実行が予算、支出上限、またはプロバイダーの使用上限で一時停止した"
+        "hint": "レールが支出上限またはプロバイダーの利用上限で待機しています"
       },
       "done": {
-        "label": "完了したジョブ",
-        "hint": "ジョブが完了した（アプリを離れているときのみ）"
+        "label": "納品された Spec",
+        "hint": "Spec が納品されました（アプリを離れているときのみ）"
       }
     },
     "sound": "サウンドを鳴らす",
@@ -679,49 +569,13 @@
     "projectsDescription": "プロジェクトをオフにすると、その通知をミュートします。項目は受信トレイに残ります。",
     "saveFailed": "通知の設定を保存できませんでした"
   },
-  "autoContinue": {
-    "title": "失敗した実行の続行",
-    "description": "Specrails が直し方を知っている原因で実行が失敗した場合、一度だけ自動で続行し、その旨を履歴に残します。",
-    "toggleLabel": "一度だけ自動で続行",
-    "stateOn": "オン: 修正できる失敗を一度だけ続行します。",
-    "stateOff": "オフ: 失敗した実行はあなたが続行するまで待ちます。",
-    "explainWhen": "未完了のタスク、足りないツール、プロバイダーの一時的なエラー、停滞のいずれかなら、次の試行は作業をすべて残し、必要な指示を受け取ります。",
-    "explainNever": "認証情報やシークレット、ポリシーによる拒否、支出上限、利用上限、あなたが選んだ停止、同じ失敗の繰り返しでは決して続行しません。",
-    "enabled": "修正できる失敗を一度だけ自動で続行します",
-    "disabled": "失敗した実行はあなたを待ちます",
-    "saveFailed": "設定を保存できませんでした"
-  },
-  "mobileFlows": {
-    "title": "探索モード外のアプリのフロー",
-    "description": "ミッションのエージェントがアプリのフロー(.tapflow/flows/ の Tapflow UI テスト)を保存できる場所。",
-    "toggleLabel": "探索モード外でのアプリのフローを許可",
-    "stateOn": "オン: Intent の外でも、エージェントはプロジェクトのチェックアウトでフローを保存・削除できます。",
-    "stateOff": "オフ: エージェントは Intent(探索)の中でのみフローを保存します。",
-    "explainIntent": "Intent の中では、フローは常にその worktree に置かれ、その納品(PR またはローカルマージ)と一緒に届きます。",
-    "explainOutside": "Intent の外では、フローはプロジェクトでチェックアウト中のブランチ(例: main)に未コミットのまま書き込まれ、誰かがコミットするまでどの納品にも含まれません。",
-    "enabled": "探索モード外でのアプリのフローを許可しました",
-    "disabled": "アプリのフローは探索モード内のみ",
-    "saveFailed": "アプリのフローの設定を保存できませんでした"
-  },
-  "machineInstalls": {
-    "title": "記憶したインストール",
-    "description": "実行のために承認したマシン全体へのインストールです。Specrails は確認なしで再実行します。取り消すと次回また確認します。",
-    "empty": "まだ何も記憶していません。実行でマシン全体へのツールのインストールが必要になると、先に確認します。",
-    "approvedAt": "{{date}} に承認",
-    "uses_one": "1 回使用",
-    "uses_other": "{{count}} 回使用",
-    "revoke": "取り消す",
-    "revoked": "承認を取り消しました。再実行の前に Specrails が確認します。",
-    "revokeFailed": "承認を取り消せませんでした",
-    "loadFailed": "記憶したインストールを読み込めませんでした"
-  },
   "envFiles": {
-    "title": "実行での環境ファイル",
-    "description": "このプロジェクトの Git で無視されている .env ファイル（.env、.env.local、.env.test などの .env.<名前>）を各リポジトリから各実行のワークツリーにコピーし、それらが必要なテストを実行できるようにします。既定ではオフです。",
-    "label": "このプロジェクトの .env ファイルを実行にコピーする",
-    "consequence": "このプロジェクトの実行のエージェントはこれらのファイルを読み取れます。コミットされることも、レビューに表示されることもありません。",
-    "enabled": "実行にこのプロジェクトの .env ファイルが渡されるようになりました",
-    "disabled": "実行にこのプロジェクトの .env ファイルは渡されなくなりました",
+    "title": "Spec のチェックアウト内の環境ファイル",
+    "description": "このプロジェクトの git で無視された .env ファイル（.env、.env.local、.env.test、その他の .env.<name>）を各リポジトリから各 Spec のチェックアウトにコピーし、それを必要とするテストを実行できるようにします。既定はオフです。",
+    "label": "このプロジェクトの .env ファイルを Spec のチェックアウトにコピー",
+    "consequence": "このプロジェクトの Spec を実装するエージェントはこれらのファイルを読めます。コミットされたりレビューに表示されたりすることはありません。",
+    "enabled": "Spec のチェックアウトにこのプロジェクトの .env ファイルが入るようになりました",
+    "disabled": "Spec のチェックアウトにこのプロジェクトの .env ファイルは入らなくなりました",
     "saveFailed": "環境ファイルの設定を保存できませんでした"
   },
   "executionSlots": {
@@ -736,7 +590,7 @@
     "maxWaitNone": "制限なし",
     "machine": "このマシンのすべてのプロジェクトで共有",
     "commands": "コマンド",
-    "commandsHint": "実行ファイル名をカンマ区切りで指定します。このプロジェクトのエージェント、レール、ループは自動的にそれぞれのスロットで実行します。",
+    "commandsHint": "カンマ区切りの実行ファイル名。このプロジェクトのエージェントは、それぞれをスロット経由で自動的に実行します。",
     "match": "コマンドライン",
     "matchHint": "1 行に 1 つのパターン。* は任意のテキストに一致します。一致する行を sr-slot なしで実行したエージェントには、ラップするよう求めます。",
     "remove": "{{name}} を削除",
@@ -776,7 +630,7 @@
   },
   "projectAgentInstructions": {
     "title": "エージェントの指示",
-    "description": "このプロジェクトで Specrails エージェントがどう考え、どう作業するか：ミッションでも、Intent でのコーディングでも。",
+    "description": "このプロジェクトで Specrails エージェントがどう考え、どう作業するか：ミッションでも、Spec の構築中でも。",
     "effective": {
       "label": "エージェントが従う指示",
       "project": "このプロジェクトの指示",
@@ -802,7 +656,7 @@
       "empty": "指示を書くか、「グローバルを使う」を選んでください。",
       "count": "{{count}} / {{max}} 文字"
     },
-    "scope": "次のミッションまたは Intent のターンから適用されます。権限、確認、スペックの関門を緩めることはありません。",
+    "scope": "次のミッションまたは Intent のターンから適用されます。権限、確認、Spec の関門を緩めることはありません。",
     "storage": "リポジトリの外に保存：",
     "updated": "{{when}} に更新",
     "save": "保存",
@@ -818,56 +672,11 @@
       "confirm": "削除してグローバルを使う"
     }
   },
-  "agentHelpers": {
-    "title": "ヘルパーと MCP サーバー（詳細）",
-    "description": "任意。ミッションが委任するヘルパーが使うモデルと、このプロジェクトのミッションが読み込む MCP サーバーを選びます。既定ではヘルパーはミッションのモデルを使い、有効なコネクタはすべて読み込まれます。",
-    "rolesLabel": "ヘルパー",
-    "rolesHint": "メインのエージェントは引き続きミッションのモデル選択に従います。ここでの選択はこのプロジェクトのミッションに適用され、ミッション個別の設定が優先されます。",
-    "role": {
-      "builder": "ビルダー",
-      "verifier": "検証役",
-      "runner": "実行役",
-      "scribe": "書記役"
-    },
-    "hint": {
-      "scribe": "既定でオン。Intent の pre-hand-off で、Specrails はその OpenSpec 変更も書き、変更が提案するチェックを実行し、不足を示します。hand-off は差分全体から導出し直さずにそれを採用します。pre-hand-off ごとに導出 1 回分のコストがかかります。設定済みのチェックだけを実行するにはオフにします。"
-    },
-    "enabled": "{{role}} を有効化",
-    "modelLabel": "{{role}} のモデル",
-    "effortLabel": "{{role}} の推論レベル",
-    "model": {
-      "default": "既定（アプリ）",
-      "inherit": "ミッションと同じ",
-      "balanced": "安価なティア",
-      "fast": "最速のティア"
-    },
-    "effort": {
-      "default": "既定の推論レベル",
-      "inherit": "ミッションと同じ"
-    },
-    "mcpLabel": "ミッションの MCP サーバー",
-    "mcpHint": "このプロジェクトに必要なサーバーだけを読み込みます。Specrails 自身のツールは常に読み込まれます。",
-    "mcpMode": {
-      "app": "アプリのコネクタ一覧を使う",
-      "only": "選んだサーバーのみ"
-    },
-    "mcpNone": "ユーザーレベルの MCP サーバーやコネクタは見つかりませんでした。",
-    "saveFailed": "ヘルパー設定を保存できませんでした",
-    "routingTitle": "ミッションのヘルパー",
-    "routingLabel": "ヘルパーのモデル",
-    "routingHint": "ヘルパーはミッションが委任するエージェントです。メインのエージェントは常にミッションで選んだモデルを使います。",
-    "routing": {
-      "inherit": "ミッションと同じ（既定）",
-      "tiered": "同じプロバイダーの安価なティア"
-    },
-    "preReviewLabel": "hand-off 前のレビュー",
-    "preReviewHint": "既定ではオフ。Intent のエージェントが pre-hand-off を実行すると、レビュアーがコードとテストも読み、hand-off のレビューが却下する点を伝えます。テストは良くなりますが、hand-off ごとにレビューが 1〜2 回増え、修正ラウンドを必ず省けるわけではありません。"
-  },
   "sessionRenewal": {
     "title": "計画ステップで新しいセッション",
-    "label": "Intent の作業を新しいセッションで続ける",
-    "hint": "長い Intent セッションは毎回のリクエストでコンテキスト全体を読み直します。いずれかのしきい値を超えた次の計画ステップで、エージェントは引き継ぎを書き、同じブランチの新しいセッションで続行します。既定でオン。通常のミッションは変わりません。",
-    "projectHint": "任意。このプロジェクトの Intent セッションについてアプリの設定を上書きします。",
+    "label": "spec のビルドを新しいセッションで続ける",
+    "hint": "長い spec のビルドは毎回のリクエストでコンテキスト全体を読み直します。いずれかのしきい値を超えた次の計画ステップで、エージェントは引き継ぎを書き、同じブランチの新しいセッションで続行します。既定でオン。通常のミッションは変わりません。",
+    "projectHint": "任意。このプロジェクトの spec のビルドについてアプリの設定を上書きします。",
     "modeLabel": "新しいセッションで続けるタイミング",
     "mode": {
       "inherit": "アプリと同じ",
@@ -878,18 +687,11 @@
     "atTokens": "またはコンテキストのサイズ",
     "thousandTokens": "千トークン",
     "tokensHint": "先に達した方。コンテキストウィンドウが大きいほどリクエストごとのコストが上がるため、割合が低くてもサイズの上限が適用されます。",
-    "saveFailed": "新しいセッションの設定を保存できませんでした",
-    "resumeLabel": "一時停止した Intent を再開するとき",
-    "resumeWith": {
-      "inherit": "アプリと同じ",
-      "handoff": "一時停止時に保存した引き継ぎから始める",
-      "history": "会話を読み直す"
-    },
-    "resumeHint": "引き継ぎには計画、変更されたファイル、エージェントのメモ、未解決の質問、最後のやり取りが含まれます。AI を呼び出さずに作成され、会話よりずっと小さくなります。メモが書かれていない場合は会話を読み直します。"
+    "saveFailed": "新しいセッションの設定を保存できませんでした"
   },
   "interfaceLevel": {
     "title": "インターフェース",
-    "description": "新しいインストールは、Claude Code や Codex と同じくチャットから始まります。ボード、スペック、レール、Intent、ループは役に立つときに表示され、一度使えば隠れません。",
+    "description": "新しいインストールは Claude Code や Codex と同じくチャットから始まります。ボード、spec、レールは役立つときに現れ、一度使うと隠れません。",
     "auto": "使い方に合わせる",
     "autoHint": "概念は役に立つときに表示されます",
     "full": "すべて表示",
@@ -911,7 +713,7 @@
     "project": "このプロジェクト独自:{{items}}",
     "conflictsTitle": "Specrails が意図的に設定するもの",
     "carryLabel": "Claude Code の設定を Specrails のセッションに引き継ぐ",
-    "carryHint": "ミッションと Intent セッションには、あなたのフック(Specrails の安全フックと並行)、プラグイン、スキル、サブエージェント、コマンド、CLAUDE.md が引き継がれます。レールとループは Specrails 独自の設定のままです。",
+    "carryHint": "ミッション（とそこでライブ実装される Spec）には、あなたのフック（Specrails の安全フックと併用）、プラグイン、スキル、サブエージェント、コマンド、CLAUDE.md が渡されます。単独で実装される Spec は Specrails 独自の設定を使います。",
     "saveFailed": "設定を保存できませんでした",
     "count": {
       "mcpServers_one": "MCP サーバー {{count}} 件",
@@ -937,14 +739,14 @@
       "hooks": "フック"
     },
     "sessions": {
-      "carried": "ミッションと Intent セッションに引き継がれます。",
+      "carried": "ミッションに引き継がれます。",
       "native": "すべての Specrails セッションがそのまま読み込みます。",
       "off": "引き継がれません:オフです。"
     },
     "conflict": {
       "model": "モデル {{yours}}:セッションは Specrails で選んだモデルを使います。",
       "effort": "推論の強さ {{yours}}:セッションは Specrails で選んだ強さを使います。",
-      "permission_mode": "権限モード {{yours}}:Specrails が場面ごとに独自に設定します(ミッションは読み取り専用、Intent と実行のワークツリー内はフルアクセス、その上に安全フック)。",
+      "permission_mode": "権限モード {{yours}}: Specrails は画面ごとに独自のモードを設定します（ミッションは読み取り専用、Intent と Spec のチェックアウト内はフルアクセス、その上に安全フック）。",
       "permission_rules": "権限ルール {{yours}} 件は引き継がれません:確認が入ると無人のセッションが止まるためです。",
       "output_style": "出力スタイル {{yours}}:セッションは Specrails 独自のシステムプロンプトを使います。",
       "approval_policy": "承認ポリシー {{yours}}:セッションは never で動き、Specrails のチェックが判断します。",

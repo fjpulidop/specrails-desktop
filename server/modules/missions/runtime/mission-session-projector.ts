@@ -5,7 +5,7 @@ import type { ProviderAdapter } from '../../../providers/types'
 import { attributeSafely, sqliteCostLedger } from '../../accounting/runtime/mission-cost'
 import { SessionCostProjection } from '../../accounting/runtime/session-cost'
 import { finaliseNormalisedResult } from '../../accounting/runtime/result-event'
-import type { LimitRetirement, ProjectionOp, ProjectionSink, ProjectionSnapshot, SessionPhase, ToolActivity, TurnOrigin, Usage } from '../../agent-sessions'
+import type { ProjectionOp, ProjectionSink, ProjectionSnapshot, SessionPhase, ToolActivity, TurnOrigin, Usage } from '../../agent-sessions'
 import { addAgentMessage, getAgentConversation } from '../../agents/runtime/agent-store'
 import { recordPolicyDenial, recordToolCall, type AgentAuditRecorder } from '../../audit'
 import { parsePolicyDenial, type PolicyDenial } from '../../agent-policy'
@@ -38,7 +38,6 @@ export interface MissionSessionProjectorDeps {
   /** Core reported a user input's state (after commit); the manager keeps receipts of detached inputs. */
   onInputState?: (conversationId: string, coreSessionId: string, input: { inputId: string; state: string; turnId: string | null }) => void
   /** Core retired (or lost) the session's provider process (after commit), with its reason. */
-  onProcessRetired?: (conversationId: string, retirement: ProcessRetirement) => void
   /** The session reported idle with no live sub-agents (after commit): a pending renewal may run now. */
   onSessionIdle?: (conversationId: string, coreSessionId: string) => void
   /**
@@ -61,19 +60,7 @@ function isFreshProviderChange(changes: Record<string, unknown> | null | undefin
   return !!changes && typeof changes === 'object' && changes.providerSession === 'fresh'
 }
 
-export interface ProcessRetirement {
-  coreSessionId: string
-  state: 'retired' | 'exited'
-  /** Core's reason (`limit`, `stalled`, `idle`, `config_change`…); null when it gave none. */
-  reason: string | null
-  at: string
-  /** The mission's own session (not an Intent session). */
-  mission: boolean
-  /** Which background cap was reached, when Core says (contract 5.23; absent on older Cores). */
-  limit?: LimitRetirement
-}
-
-export interface ProjectedPolicyDenial extends PolicyDenial {
+interface ProjectedPolicyDenial extends PolicyDenial {
   tool: string
   toolUseId: string
 }
@@ -110,7 +97,7 @@ function stepInProgress(plan: MissionPlan | null): { title: string | null; step:
  * else the first step in progress. Before the session's first plan call there
  * is no step (live projection asks the mission's current plan instead).
  */
-export function sessionPlanSteps(conversationId: string): { observe(tool: ToolActivity): void; step(subagent: { description: string }): { title: string | null; step: string } | null } {
+function sessionPlanSteps(conversationId: string): { observe(tool: ToolActivity): void; step(subagent: { description: string }): { title: string | null; step: string } | null } {
   const lists = newTaskLists()
   let plan: MissionPlan | null = null
   let ids: { steps: Array<PlanStep & { id: string }>; counter: number } = { steps: [], counter: 0 }
@@ -136,7 +123,7 @@ export function sessionPlanSteps(conversationId: string): { observe(tool: ToolAc
 export const missionCostRebuildHooks = { planSteps: sessionPlanSteps, turnInvocationId: coreTurnInvocationId }
 
 /** Which Core session of the conversation this projector follows. */
-export interface MissionSessionProjection {
+interface MissionSessionProjection {
   /** Core session id (default: the conversation id, the mission's own session). */
   coreSessionId?: string
   /** Accounting surface of its invocations: the Intent session bills `flow`. */
@@ -240,7 +227,6 @@ export class MissionSessionProjector implements ProjectionSink {
     const audited: Array<{ name: string; input: unknown; role: string }> = []
     const denials: Array<ProjectedPolicyDenial & { role: string }> = []
     const inputStates: Array<{ inputId: string; state: string; turnId: string | null }> = []
-    const retirements: ProcessRetirement[] = []
     let freshProvider: 'applied' | 'superseded' | 'dropped' | null = null
     const seeds: Array<{ inputId: string; chars: number; at: string }> = []
     const usageChanged = ops.some((op) => USAGE_OPS.has(op.kind))
@@ -390,7 +376,7 @@ export class MissionSessionProjector implements ProjectionSink {
             inputStates.push({ inputId: op.inputId, state: op.state, turnId: op.turnId })
             break
           case 'process.ended':
-            retirements.push({ coreSessionId: this.coreSessionId, state: op.state, reason: op.reason, at: op.at, mission: this.missionSession, ...(op.limit ? { limit: op.limit } : {}) })
+            // The process is gone; what it ran was settled by the ops above.
             break
           case 'provider.ref':
             // Provider refs are settled by the mission manager.
@@ -410,9 +396,6 @@ export class MissionSessionProjector implements ProjectionSink {
     if (processEnded && this.missionSession) this.deps.onProcessEnded?.(conversationId)
     for (const input of inputStates) {
       try { this.deps.onInputState?.(conversationId, this.coreSessionId, input) } catch { /* receipts are best-effort */ }
-    }
-    for (const retirement of retirements) {
-      try { this.deps.onProcessRetired?.(conversationId, retirement) } catch { /* observers never break the projection */ }
     }
     if (freshProvider) {
       try { this.deps.onFreshProvider?.(conversationId, this.coreSessionId, freshProvider) } catch { /* observers never break the projection */ }

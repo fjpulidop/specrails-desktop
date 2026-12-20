@@ -19,7 +19,6 @@ interface CoreUpdateStatus {
   lastCheckedAt: number | null
   runtimeVersion?: string | null
   runtimeSource?: 'override' | 'managed' | 'bundled' | 'local' | 'global' | null
-  frameworkVersion?: string | null
   runtimeError?: string | null
   pendingVersion?: string | null
   migrationError?: string | null
@@ -42,8 +41,7 @@ type ProgressPhase = 'downloading' | 'materializing' | 'done' | 'error' | null
 /**
  * App-global specrails-core update channel. Detects the newest published Core
  * this Desktop can run (npm, capped by the channel, filtered by the Desktop level)
- * and applies it WITHOUT restarting the app — the swap re-points every project
- * workspace at the new framework. In the installed app Core updates itself by
+ * and applies it WITHOUT restarting the app. In the installed app Core updates itself by
  * default when nothing is running; the switch turns that off.
  * Mirrors the other GlobalSettings sections; progress streams over the shared
  * WebSocket (`core_update.progress`, no projectId).
@@ -96,7 +94,6 @@ export function CoreUpdateSection() {
   useEffect(() => {
     const handler = (raw: unknown): void => {
       const msg = raw as Record<string, unknown>
-      if (msg.type === 'framework.updated') { void refreshRef.current(); return }
       if (msg.type !== 'core_update.progress') return
       const p = msg.phase as ProgressPhase
       setPhase(p)

@@ -6,7 +6,7 @@
   "loading": "Revisando tus proyectos…",
   "empty": {
     "title": "No tienes nada pendiente",
-    "description": "Las revisiones, preguntas y fallos de todos los proyectos aparecen aquí en cuanto ocurren."
+    "description": "Aquí aparecen, de todos los proyectos, las Specs que se detienen o esperan tu palabra, las cadenas que esperan y los límites alcanzados."
   },
   "error": {
     "title": "No se pudieron cargar los pendientes",
@@ -14,27 +14,22 @@
     "retry": "Reintentar"
   },
   "kinds": {
-    "review": "Revisión lista",
-    "question": "Espera tu respuesta",
-    "failed": "Falló",
-    "blocked": "Bloqueado",
-    "budget": "Pausado por un límite",
     "jira": "Falló la sincronización con Jira",
-    "failedNoCause": "Se detuvo antes de entregar",
     "capReached": "Trabajo en pausa",
-    "chain": "Hito en pausa",
-    "chainCheckpoint": "Hito esperando tu visto bueno"
+    "stopped": "Spec detenida",
+    "amendment": "Piden cambiar un criterio",
+    "deliveryWord": "Listo: espera tu palabra",
+    "deliveryFindings": "Hallazgos de la revisión aún lo bloquean",
+    "chainStopped": "Cadena a la espera de una Spec detenida",
+    "chainHeld": "Cadena retenida"
   },
   "actions": {
     "open": "Abrir",
-    "openReview": "Abrir revisión",
-    "answer": "Responder",
-    "resume": "Reanudar",
     "retry": "Reintentar",
     "raiseCap": "Subir límite",
-    "resumeChain": "Reanudar",
-    "continueChain": "Continuar",
-    "openMission": "Abrir misión"
+    "openMission": "Abrir misión",
+    "openSpec": "Abrir Spec",
+    "openChain": "Abrir cadena"
   },
   "working": "Procesando…",
   "rowLabel": "{{action}}: {{title}}",
@@ -55,21 +50,14 @@
     "title": "{{label}} ({{shortcut}})"
   },
   "toast": {
-    "resumed": "Ejecución reanudada",
-    "retried": "Reintento en cola",
-    "resumeFailed": "No se pudo reanudar la ejecución",
+    "retried": "Reintentando la actualización de Jira",
     "retryFailed": "No se pudo reintentar la actualización de Jira",
-    "stillOverBudget": "Sigues por encima del límite diario",
     "done": "Marcado como hecho",
     "snoozed": "Pospuesto hasta {{when}}",
     "undo": "Deshacer",
-    "stillOverBudget_week": "Sigue superado el límite semanal",
-    "stillOverBudget_month": "Sigue superado el límite mensual",
     "muted": "Notificaciones de {{project}} silenciadas",
     "unmuted": "Notificaciones de {{project}} activadas",
-    "muteFailed": "No se pudieron cambiar las notificaciones del proyecto",
-    "chainResumed": "Hito reanudado",
-    "chainResumeFailed": "No se pudo reanudar el hito"
+    "muteFailed": "No se pudieron cambiar las notificaciones del proyecto"
   },
   "cap": {
     "title": {
@@ -96,29 +84,10 @@
   },
   "attempt": "intento {{number}}",
   "chain": {
-    "title": "Hito {{n}}",
     "progress": "Rail {{done}} de {{total}} terminado",
-    "reason": {
-      "chunk_failed": "Falló un rail",
-      "chunk_stalled": "Un rail se atascó",
-      "chunk_stopped": "Se detuvo un rail",
-      "provider_limit": "Se alcanzó el límite de uso del proveedor",
-      "head_missing": "Falta la rama sobre la que construir",
-      "head_discarded": "Se descartó la rama sobre la que construir",
-      "run_lost": "Se perdió la ejecución de un rail",
-      "rail_limit_reached": "No hay ningún rail libre",
-      "launch_rejected": "Un rail no pudo arrancar",
-      "integration_failed": "Integrar el último rail necesita tu ayuda",
-      "paused": "En pausa"
-    }
+    "specs": "{{done}} de {{total}} Specs hechos"
   },
   "missionCard": {
-    "railLaunch": "Propuesta de lanzamiento",
-    "flowOffer": "¿Intent o implementar?",
-    "prCiOffer": "¿Arreglar la CI que falla?",
     "networkWait": "Conexión perdida · te espera"
-  },
-  "card": {
-    "pr": "PR #{{number}}"
   }
 }

@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { addProject, initDesktopDb, type ProjectRow } from '../../../desktop-db'
-import { createJob, initDb, type DbInstance } from '../../../db'
+import { initDb, type DbInstance } from '../../../db'
 import type { ProjectContext } from '../../../project-registry'
 import type { AgentMessage } from '../../agents/runtime/agent-store'
 import { resolveTicketStoragePath } from '../../specs/runtime/ticket-store'
@@ -103,12 +103,12 @@ describe('agent project context isolation', () => {
     expect(buildAgentProjectContextBlock({ desktopDb, registry, fallbackProjectId: 'a' })).toContain('Historical specs without repositoryIds target only the primary')
   })
 
-  it('does not cross project boundaries for jobs or parse malformed spec ids as valid numbers', () => {
-    createJob(contexts[1].db, { id: 'job-1', command: 'B-only command', started_at: '2026-01-01' })
-    const job = buildResolvedAgentContextBlock([{ ...ref('a'), kind: 'job', id: 'job-1' }], { desktopDb, registry })
-    expect(job).toContain('job job-1 not found')
-    expect(job).not.toContain('B-only command')
+  it('reads `#12` as Spec 12 of its own project only, and never parses a malformed id as a number', () => {
+    writeTicket(projects[1], 'B-only spec')
+    const other = buildResolvedAgentContextBlock([{ ...ref('a'), kind: 'trace', token: '#1' }], { desktopDb, registry })
+    expect(other).not.toContain('B-only spec')
     writeTicket(projects[0], 'Valid spec')
+    expect(buildResolvedAgentContextBlock([{ ...ref('a'), kind: 'trace', token: '#1' }], { desktopDb, registry })).toContain('Valid spec')
     const invalid = buildResolvedAgentContextBlock([{ ...ref('a'), id: '1junk' }], { desktopDb, registry })
     expect(invalid).toContain('unresolved spec id')
     expect(invalid).not.toContain('Valid spec')

@@ -19,15 +19,15 @@ export interface SampleGitPort {
   initWithCommit(dir: string, message: string): Promise<void>
 }
 
-/** Installs the sample's specs in the project's own ticket store. */
-export interface SampleSpecsPort {
-  install(dir: string, sample: SampleDefinition, locale: SampleLocale): number[]
-}
-
 export interface SampleProjectRef {
   id: string
   name: string
   path: string
+}
+
+/** Installs the sample's specs in the registered project's own spec store. */
+export interface SampleSpecsPort {
+  install(project: SampleProjectRef, sample: SampleDefinition, locale: SampleLocale): number[]
 }
 
 /** The project registry, narrowed to what the sample flow needs. */

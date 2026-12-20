@@ -2,9 +2,9 @@ import { API_ORIGIN } from '../../../lib/origin'
 import { requestJson } from '../../../lib/api-response'
 import type { RunawayProcess } from './app-resources-api'
 
-export type MissionResourceKind = 'agent-session' | 'background-process' | 'mission-activity' | 'mobile-device' | 'mobile-build' | 'tapflow-service'
+type MissionResourceKind = 'agent-session' | 'background-process' | 'mission-activity'
 
-export interface MissionResourceEntry {
+interface MissionResourceEntry {
   id: string
   kind: MissionResourceKind
   label: string
@@ -13,17 +13,14 @@ export interface MissionResourceEntry {
   cpuPercent: number
   /** Memory in RAM. */
   memoryBytes: number
-  /** Memory compressed or swapped out (simulators/emulators only; absent when none). */
+  /** Memory compressed or swapped out (absent when none). */
   swappedBytes?: number
+  /** One process of the tree holding far more memory than it should (a leak). */
   runaway?: RunawayProcess
-  /** A simulator/emulator (`mobile-device`): its Tapflow id, for Shut down. */
-  deviceId?: string
-  /** The mission's run that launched an app on this device: Open shows it again. */
-  openRunId?: string
   processCount: number
 }
 
-export type WorktreeDiskState =
+type WorktreeDiskState =
   | { status: 'not-scanned' }
   | { status: 'scanning'; startedAt: number }
   | { status: 'done'; bytes: number; scannedAt: number }

@@ -1,27 +1,21 @@
 /**
  * Derived ticket columns of the board: the spec column (user drag order or a
- * sorted mode), the Done column, labels for filters, the ticket lookup map and
- * the on-review specs whose open PR head a relaunch can continue.
+ * sorted mode), the Done column, labels for filters and the ticket lookup map.
  */
 import { useEffect, useMemo } from 'react'
-import type { RailState } from '../../rails/components/RailsBoard'
-import type { LocalTicket, RailPrStateSnapshot } from '../../../types'
+import type { LocalTicket } from '../../../types'
 import type { SpecSortMode, SpecSortDir } from '../../specs/types/spec-sort'
 import { applySpecSort } from '../../specs/lib/spec-sort'
-import { ticketHasContinuablePr } from '../lib/board-rails'
 
 export function useBoardSpecColumns(opts: {
   tickets: LocalTicket[]
   isLoading: boolean
-  rails: RailState[]
   specOrderIds: number[] | null
   sortMode: SpecSortMode
   sortDir: SpecSortDir
   handleSortChange: (mode: SpecSortMode, dir: SpecSortDir) => void
-  railPrDecisions: ReadonlyMap<number, RailPrStateSnapshot>
-  railPrDecisionsHydrated: boolean
 }) {
-  const { tickets, isLoading, rails, specOrderIds, sortMode, sortDir, handleSortChange, railPrDecisions, railPrDecisionsHydrated } = opts
+  const { tickets, isLoading, specOrderIds, sortMode, sortDir, handleSortChange } = opts
 
   const ticketMap = useMemo(() => new Map(tickets.map((t) => [t.id, t])), [tickets])
 
@@ -31,16 +25,8 @@ export function useBoardSpecColumns(opts: {
     return Array.from(set).sort()
   }, [tickets])
 
-  const railTicketIds = useMemo(() => {
-    const ids = new Set<number>()
-    for (const r of rails) for (const id of r.ticketIds) ids.add(id)
-    return ids
-  }, [rails])
-
-  // All spec-source tickets not in rails. `explore-draft` is the source of
-  // tickets persisted via "Save as Draft" in ExploreSpecShell; they live on
-  // the spec board until the user commits or discards them. `free-prompt` is
-  // the source of Raw-mode specs (verbatim prompt, no AI at intake).
+  // Every card that is a Spec, whatever made it. The older sources stay listed so the
+  // cards of a project from before the Spec was defined in a conversation still show.
   const allSpecTickets = useMemo(() => {
     return tickets.filter(
       (t) =>
@@ -53,8 +39,7 @@ export function useBoardSpecColumns(opts: {
           // Specs created by an external LLM through the MCP server.
           t.source === 'mcp' ||
           // A spec created through the HTTP API without a named source (the
-          // legacy 'hub' wire value, shared with specrails-core's tickets.json):
-          // the rails and the live board show it, so the board must too.
+          // legacy 'hub' wire value, shared with specrails-core's tickets.json).
           t.source === 'hub' ||
           // Day-0 specs committed by the Project Builder. The created_by
           // fallback keeps projects created before `project-builder` became a
@@ -67,10 +52,9 @@ export function useBoardSpecColumns(opts: {
           // source:'jira' — they must show on the board like any other spec.
           t.source === 'jira' ||
           // Intent mode placeholder specs (labelled "In Intent" while open).
-          t.source === 'flow') &&
-        !railTicketIds.has(t.id),
+          t.source === 'flow'),
     )
-  }, [tickets, railTicketIds])
+  }, [tickets])
 
   // If a persisted "jira-key" sort survives into a project that has no
   // Jira-linked specs (disconnected, or never synced), the option is hidden in
@@ -107,16 +91,5 @@ export function useBoardSpecColumns(opts: {
     return allSpecTickets.filter((t) => t.status === 'done')
   }, [allSpecTickets])
 
-  const continuableReviewTicketIds = useMemo(() => {
-    const ids = new Set<number>()
-    if (!railPrDecisionsHydrated) return ids
-    for (const ticket of tickets) {
-      if (ticket.status === 'on_review' && ticketHasContinuablePr(ticket.id, railPrDecisions, tickets)) {
-        ids.add(ticket.id)
-      }
-    }
-    return ids
-  }, [tickets, railPrDecisions, railPrDecisionsHydrated])
-
-  return { ticketMap, allTicketLabels, specTickets, doneSpecTickets, continuableReviewTicketIds }
+  return { ticketMap, allTicketLabels, specTickets, doneSpecTickets }
 }

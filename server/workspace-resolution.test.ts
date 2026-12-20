@@ -1,13 +1,15 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync, symlinkSync, lstatSync } from 'fs'
+import { existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync, symlinkSync, lstatSync } from 'fs'
 import os from 'os'
 import path from 'path'
-import { mirrorProjectEntry, workspaceLayout, resolveHome } from './artifact-registry'
+import { mirrorProjectEntryWithPrevious, workspaceLayout, resolveHome, type MirrorProjectInput } from './artifact-registry'
 import {
   resolveProjectExecution,
-  resolveLoopBaseEnv,
   isWorkspacePopulated,
 } from './workspace-resolution'
+
+/** The mirrored entry (what earlier tests read from the old one-value wrapper). */
+const mirrorProjectEntry = (input: MirrorProjectInput, home?: string) => mirrorProjectEntryWithPrevious(input, home).entry
 
 let home: string
 let repo: string
@@ -87,16 +89,44 @@ describe('resolveProjectExecution — LEGACY (the gate stays closed)', () => {
     expect(exec.stateDir).toBe(path.join(repo, '.claude'))
   })
 
-  it('registry entry exists but workspace NOT populated ⇒ STILL legacy', () => {
-    // Mirror an entry but do NOT write the core version marker into the workspace.
+  it('registry entry, unmarked workspace, and already files under <repo>/.specrails ⇒ they stay there; only the spec store is in the workspace', () => {
     mirrorProjectEntry({ repoPath: repo, slug: 'acme', providers: ['claude'] }, home)
+    mkdirSync(path.join(repo, '.specrails', 'profiles'), { recursive: true })
     const exec = resolveProjectExecution({ slug: 'acme', path: repo }, home)
     expect(exec.relocated).toBe(false)
     expect(exec.cwd).toBe(repo)
-    // Only the spec store already points at the workspace the project is being
-    // assembled into, so specs never split across the mid-assembly flip.
+    expect(exec.profilesDir).toBe(path.join(repo, '.specrails', 'profiles'))
     expect(exec.env).toEqual({ SPECRAILS_TICKETS_PATH: exec.ticketsPath })
     expect(exec.ticketsPath).toBe(path.join(home, '.specrails', 'projects', 'acme', 'workspace', '.specrails', 'local-tickets.json'))
+    expect(isWorkspacePopulated(path.join(home, '.specrails', 'projects', 'acme', 'workspace'))).toBe(false)
+  })
+
+  it('registry entry and an in-repo spec store or installation ⇒ everything stays in the repository', () => {
+    mirrorProjectEntry({ repoPath: repo, slug: 'acme', providers: ['claude'] }, home)
+    mkdirSync(path.join(repo, '.specrails'), { recursive: true })
+    writeFileSync(path.join(repo, '.specrails', 'specrails-version'), '4.8.0\n')
+    const exec = resolveProjectExecution({ slug: 'acme', path: repo }, home)
+    expect(exec.relocated).toBe(false)
+    expect(exec.env).toEqual({})
+    expect(exec.ticketsPath).toBe(path.join(repo, '.specrails', 'local-tickets.json'))
+  })
+})
+
+describe('resolveProjectExecution — a project registered now (nothing of Specrails in the repository)', () => {
+  it('uses its workspace from the start, marks it, and writes nothing into the repository', () => {
+    mirrorProjectEntry({ repoPath: repo, slug: 'acme', providers: ['claude'] }, home)
+    const ws = path.join(home, '.specrails', 'projects', 'acme', 'workspace')
+    const exec = resolveProjectExecution({ slug: 'acme', path: repo }, home)
+    expect(exec.relocated).toBe(true)
+    expect(exec.cwd).toBe(ws)
+    // The same spec store a not-yet-installed project always used.
+    expect(exec.ticketsPath).toBe(path.join(ws, '.specrails', 'local-tickets.json'))
+    expect(isWorkspacePopulated(ws)).toBe(true)
+    expect(existsSync(path.join(repo, '.specrails'))).toBe(false)
+    // The answer stays the same whatever appears in the repository later.
+    mkdirSync(path.join(repo, '.specrails'), { recursive: true })
+    writeFileSync(path.join(repo, '.specrails', 'local-tickets.json'), '{}')
+    expect(resolveProjectExecution({ slug: 'acme', path: repo }, home).ticketsPath).toBe(exec.ticketsPath)
   })
 })
 
@@ -146,42 +176,6 @@ describe('resolveProjectExecution — RELOCATED (entry + populated workspace)', 
     expect(exec.relocated).toBe(true)
     expect(exec.cwd).toBe(ws)
     expect(exec.workspaceDir).toBe(ws)
-  })
-})
-
-describe('resolveLoopBaseEnv (loop-executor base env)', () => {
-  it('legacy ⇒ EXACTLY process.env (byte-identical, same object)', () => {
-    expect(resolveLoopBaseEnv({ slug: 'acme', path: repo }, home)).toBe(process.env)
-  })
-
-  it('relocated ⇒ workspace artifact indirection injected, SPECRAILS_REPO_DIR OMITTED (per-run)', () => {
-    delete process.env.SPECRAILS_REPO_DIR // ambient leak would shadow the assertion
-    const ws = seedRelocated('acme')
-    const env = resolveLoopBaseEnv({ slug: 'acme', path: repo }, home)
-    expect(env.SPECRAILS_TICKETS_PATH).toBe(path.join(ws, '.specrails', 'local-tickets.json'))
-    expect(env.SPECRAILS_BACKLOG_CONFIG_PATH).toBe(path.join(ws, '.specrails', 'backlog-config.json'))
-    expect(env.SPECRAILS_PROFILES_DIR).toBe(path.join(ws, '.specrails', 'profiles'))
-    expect(env.SPECRAILS_WORKSPACE_DIR).toBe(ws)
-    expect(env.SPECRAILS_STATE_DIR).toBeDefined()
-    // The repo dir is PER-RUN (the worktree for isolated rails; injected by the
-    // executors from each run's repoDir) — the base env must never carry the
-    // live repo path or an isolated shell step could escape its worktree.
-    expect('SPECRAILS_REPO_DIR' in env).toBe(false)
-    // process.env still rides underneath.
-    expect(env.PATH).toBe(process.env.PATH)
-  })
-
-  it('relocated ⇒ overlays workspace internals on top of a caller-provided base env', () => {
-    const ws = seedRelocated('acme')
-    const env = resolveLoopBaseEnv(
-      { slug: 'acme', path: repo },
-      home,
-      { PATH: '/bin', NODE_AUTH_TOKEN: 'npm-secret', SPECRAILS_WORKSPACE_DIR: '/wrong' },
-    )
-
-    expect(env.NODE_AUTH_TOKEN).toBe('npm-secret')
-    expect(env.PATH).toBe('/bin')
-    expect(env.SPECRAILS_WORKSPACE_DIR).toBe(ws)
   })
 })
 

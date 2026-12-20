@@ -3,13 +3,12 @@ import { initDb, type DbInstance } from '../../../../db'
 import { getProject, listProjects } from '../../../../desktop-db'
 import type { ProjectRegistry } from '../../../../project-registry'
 import { registerInboxRoutes } from '../../../../modules/inbox/adapters/http'
-import { registerLiveBoardRoutes } from '../../../../modules/live-board/adapters/http'
 import type { CapStatus } from '../../../../modules/execution'
 import { listenOnLoopback } from '../../../../__fixtures__/loopback-test-server'
 import type { Harness } from '../../__fixtures__/harness'
 
 /**
- * WP2 test desktop: the REAL inbox and live-board routes over real in-memory
+ * WP2 test desktop: the REAL inbox route over real in-memory
  * project databases (one per harness project), on a loopback port the
  * harness context points at. Everything else is a recorded stub that a test
  * can answer with `on(method, path, handler)`.
@@ -34,7 +33,7 @@ export async function startDesktop(h: Harness): Promise<FakeDesktop> {
   const contexts = new Map(listProjects(h.db).map((row) => {
     const db = initDb(':memory:')
     dbs.set(row.id, db)
-    return [row.id, { project: row, db, railLoopRuns: new Map(), restartPendingRunIds: new Set<string>(), budgetCaps: () => desktop.caps } as never]
+    return [row.id, { project: row, db, budgetCaps: () => desktop.caps } as never]
   }))
   const registry = {
     desktopDb: h.db,
@@ -57,7 +56,6 @@ export async function startDesktop(h: Harness): Promise<FakeDesktop> {
   })
   const router = express.Router()
   registerInboxRoutes(router, registry)
-  registerLiveBoardRoutes(router, registry)
   router.get('/provider-quota', (_req, res) => { res.json({ providers: desktop.quota }) })
   router.get('/agent/active-turns', (_req, res) => { res.json({ turns: desktop.turns, sessions: [] }) })
   app.use('/api', router)

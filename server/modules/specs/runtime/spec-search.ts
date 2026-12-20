@@ -8,9 +8,9 @@
 import { isFlowHeldTicket, type Ticket } from './ticket-store'
 import type { SearchSnippet } from '../../../util/search-snippet'
 
-export type SpecSearchField = 'id' | 'title' | 'summary' | 'description' | 'label' | 'nonGoal' | 'intent' | 'addendum' | 'comment'
+type SpecSearchField = 'id' | 'title' | 'summary' | 'description' | 'label' | 'nonGoal' | 'intent' | 'addendum' | 'comment'
 
-export interface SpecSearchHit {
+interface SpecSearchHit {
   id: number
   title: string
   status: string

@@ -66,8 +66,13 @@ describe('a request to a project that is still being registered', () => {
   it('does not run against a project that was removed while it waited', async () => {
     const { app, registry } = setup(dir)
     beginProjectProcessQuiescence('proj-1')
-    setTimeout(() => { vi.mocked(registry.getContext).mockReturnValue(undefined); openProjectProcessAdmission('proj-1') }, 30)
-    const res = await request(app).post('/api/projects/proj-1/tickets').send({ title: 'Removed meanwhile' })
+    const pending = request(app).post('/api/projects/proj-1/tickets').send({ title: 'Removed meanwhile' }).then((res) => res)
+    // The request found the project and is parked on its admission: only now is the project removed.
+    await vi.waitFor(() => expect(registry.getContext).toHaveBeenCalledWith('proj-1'))
+    vi.mocked(registry.getContext).mockReturnValue(undefined)
+    openProjectProcessAdmission('proj-1')
+    const res = await pending
     expect(res.status).toBe(404)
+    expect(res.body).toEqual({ error: 'Project not found' })
   })
 })

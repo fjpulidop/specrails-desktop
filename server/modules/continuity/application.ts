@@ -1,24 +1,17 @@
 import {
   offerStillValid, promoteMarkers, stampShutdown,
   emptyContinuityState,
-  type ContinuityState, type InterruptTrigger, type MissionView, type RunRef, type TurnMarker,
+  type ContinuityState, type InterruptTrigger, type MissionView, type TurnMarker,
 } from './domain'
 import type { ContinuityStore } from './ports'
 
 /** How long an "update" shutdown intent stays valid (the restart follows it within seconds). */
-export const SHUTDOWN_INTENT_TTL_MS = 5 * 60_000
+const SHUTDOWN_INTENT_TTL_MS = 5 * 60_000
 
-export interface TurnContinuityDeps {
+interface TurnContinuityDeps {
   store: ContinuityStore
   /** The mission as it is now (null: unknown). */
   mission: (conversationId: string) => MissionView | null
-  /** Rail/loop runs running right now (read at a graceful shutdown). */
-  runningRuns?: () => RunRef[]
-  /**
-   * A run's `loop_runs.status` now (null: unknown). An interrupted run waits
-   * as `paused`; once resumed, finished or failed it is no longer one to offer.
-   */
-  runStatus?: (run: RunRef) => string | null
   now?: () => number
   log?: (message: string) => void
 }
@@ -47,7 +40,7 @@ export function createTurnContinuity(deps: TurnContinuityDeps) {
     /** Startup, before any turn runs: what the previous process left in flight becomes offers. */
     recoverAtStartup(): number {
       const count = Object.keys(state.markers).length
-      if (count > 0 || state.runsAtShutdown.length > 0) {
+      if (count > 0) {
         state = promoteMarkers(state)
         save()
       }
@@ -89,10 +82,8 @@ export function createTurnContinuity(deps: TurnContinuityDeps) {
       if (stopping) return
       const trigger: Exclude<InterruptTrigger, 'crash'> = intent && now() - intent.at < SHUTDOWN_INTENT_TTL_MS ? 'update' : 'quit'
       stopping = true
-      let runs: RunRef[] = []
-      try { runs = deps.runningRuns?.() ?? [] } catch (error) { log(`[continuity] running runs unknown: ${(error as Error).message}`) }
-      if (Object.keys(state.markers).length === 0 && runs.length === 0 && state.runsAtShutdown.length === 0) return
-      state = stampShutdown(state, trigger, new Date(now()).toISOString(), runs)
+      if (Object.keys(state.markers).length === 0) return
+      state = stampShutdown(state, trigger, new Date(now()).toISOString())
       save()
     },
 
@@ -118,29 +109,6 @@ export function createTurnContinuity(deps: TurnContinuityDeps) {
       for (const id of conversationIds) if (offers[id]) { delete offers[id]; removed++ }
       if (removed > 0) { state = { ...state, offers }; save() }
       return removed
-    },
-
-    /**
-     * Runs the last restart interrupted and still waiting (the client matches
-     * them to their Resume actions); one resumed, finished or failed since is
-     * dropped, as a stale mission offer is.
-     */
-    interruptedRuns(): RunRef[] {
-      if (!deps.runStatus) return [...state.interruptedRuns]
-      const waiting = state.interruptedRuns.filter((run) => {
-        let status: string | null = null
-        try { status = deps.runStatus!(run) } catch { status = null }
-        return status === 'paused'
-      })
-      if (waiting.length !== state.interruptedRuns.length) { state = { ...state, interruptedRuns: waiting }; save() }
-      return [...waiting]
-    },
-
-    /** The person decided about the interrupted runs (resumed or left them in the Inbox). */
-    clearInterruptedRuns(): void {
-      if (state.interruptedRuns.length === 0) return
-      state = { ...state, interruptedRuns: [] }
-      save()
     },
 
     /** Turns in flight right now (for diagnostics/tests). */

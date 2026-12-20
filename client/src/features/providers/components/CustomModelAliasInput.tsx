@@ -5,7 +5,7 @@ import {
 } from '../lib/model-alias'
 import { cn } from '../../../lib/utils'
 
-export interface CustomModelAliasOption {
+interface CustomModelAliasOption {
   value: string
   label: string
 }

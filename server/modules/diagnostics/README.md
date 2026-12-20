@@ -33,7 +33,7 @@ Guide: [server recovery and problem reports](../../../docs/internals/server-reco
   `crashes/acknowledged.json`. A malformed marker is skipped.
 - The probe costs one unref'd 1 s timer while idle; `monitorEventLoopDelay` is
   armed only while event-loop utilization is above 5 % (or a stall was seen).
-- A stall is attributed only to a measured run that explains at least half of
-  it; the rest is reported as unattributed time, never guessed.
+- A stall is attributed only to a measured synchronous operation that explains
+  at least half of it; the rest is reported as unattributed time, never guessed.
 
 Run `npx vitest run server/modules/diagnostics server/modules/architecture.test.ts`.

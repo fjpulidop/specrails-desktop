@@ -28,11 +28,11 @@ describe('language resolution', () => {
 
   it('falls back to English, then to the key, and interpolates {{params}}', () => {
     expect(t('es', 'core.status.running')).toBe('En curso')
-    expect(t('es', 'core.hold.budget')).toBe('En pausa al llegar a su límite de gasto; elige cómo continuar.')
+    expect(t('es', 'core.hold.limit')).toBe('Se alcanzó un límite de gasto; las Specs que se construyen solas y las cadenas esperan.')
     // A language without the key (none is missing today) falls back to English.
-    expect(t('xx' as never, 'core.hold.budget')).toBe(t('en', 'core.hold.budget'))
+    expect(t('xx' as never, 'core.hold.limit')).toBe(t('en', 'core.hold.limit'))
     expect(t('en', 'core.nope.missing')).toBe('core.nope.missing')
-    expect(t('en', 'core.summary.done', { label: 'specrails_runs(get)' })).toBe('specrails_runs(get) done.')
+    expect(t('en', 'core.summary.done', { label: 'specrails_specs(get)' })).toBe('specrails_specs(get) done.')
     expect(interpolate('{{a}} and {{ b }} and {{c}}', { a: 1, b: 'two' })).toBe('1 and two and {{c}}')
   })
 })

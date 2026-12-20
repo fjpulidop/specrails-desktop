@@ -1,0 +1,33 @@
+# Chains
+
+A chain is several saved Specs, in order, launched at once. They are built one after another on one branch and end in one pull request, with a section for each Spec.
+
+## Make a chain
+
+- **From a plan.** In a mission, the agent can present several Intents in order. Once they are all saved, the plan is ready to launch as a chain.
+- **By hand.** On a saved Spec, choose **Add to a chain…**, then pick a **Chain** or a **New chain** with its name.
+
+Chains show above the [rails](1-live-or-alone.md#rails-list), each as a card: its Specs in order, how many are finished and where it stands (**Ready to launch**, **Working**, **Waiting for its checks**, **A Spec stopped**, **Held** or **Done**). Each Spec shows its place, such as **2/3**, and the one waiting says **Waits for #12**. A Spec on a rail shows in its row what the rails list shows (how its rail stands, the supervisor's last line, time and spend), and is not listed again below.
+
+On the card you can **Rename** it, **Move up** or **Move down** a Spec, **Take out of the chain** a Spec, or **Dissolve** the chain: its Specs stay as they are, each on its own.
+
+## Launch it
+
+**Launch…** opens one sheet with who builds its Specs and the rules for every Spec that has not started yet. **Who builds its Specs** starts from the agent of the mission that planned the chain (its provider, model and effort), or the project's for a chain made by hand; change it as you would a mission's. There is no limit for the whole chain: each Spec has its own. Then:
+
+- Each Spec is built alone by a new agent that receives only that Spec, in its own conversation.
+- The next one starts when the one before it is delivered and its checks pass (or it has none). It does not wait for you to merge.
+- All of them share the same checkout and branch, so nothing is reinstalled between them. Anything a Spec left uncommitted is set aside on a branch of its own before the next one starts.
+- Each Spec passes its own gate: its proofs, a verification of everything, and a review of what it changed.
+
+A chain keeps its order. Starting its first Spec by itself, live or on a rail, sets the chain going too: the next Specs follow on the same branch. A later Spec says which one it comes after instead of offering to start, and once the chain runs it starts each Spec itself.
+
+## When something gets in the way
+
+- **A Spec stops**: the ones behind it wait; a chain never skips one. Take it up or relaunch it; once it is delivered, the chain goes on by itself. Discard it and its work is set aside on its own branch; the chain goes on from where it was.
+- **Hold** stops new Specs from starting. The one already at work goes on. **Launch again** resumes the chain.
+- Writing in the conversation of the Spec being built takes it live, as always; the chain waits for it.
+
+## Merge it
+
+Once every Spec has finished, the card offers **Merge** for the pull request they share, and so does the panel of each of its Specs: see [merging](3-verification-review-and-delivery.md#merging). Until then, a delivered Spec of the chain says it is merged with its chain. When the pull request is in, all its Specs close.

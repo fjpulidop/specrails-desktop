@@ -24,12 +24,9 @@ export function scenarioTokens(row) {
   return clientTokens(row) ?? ((row.metrics?.tokens?.results ?? 0) + (row.metrics?.tokens?.catalog ?? 0) || null)
 }
 
-/**
- * Pass bars over all rows of one client. `baseline` = rows of a v1 run (same client) for the token bar;
- * `probe` = `{ p95ReadMs, waitWakeMs }` from the load probe.
- */
-export function passBars(rows, { client, baseline = [], probe = null } = {}) {
-  const ran = rows.filter(r => r.mode !== 'v1' && ['pass', 'fail', 'error'].includes(r.status))
+/** Pass bars over all rows of one client. `probe` = `{ p95ReadMs, waitWakeMs }` from the load probe. */
+export function passBars(rows, { client, probe = null } = {}) {
+  const ran = rows.filter(r => ['pass', 'fail', 'error'].includes(r.status))
   const all = ran.map(r => r.metrics).filter(Boolean)
   const completion = ran.length ? ran.filter(r => r.status === 'pass').length / ran.length : null
   const unconfirmed = all.flatMap(m => m.confirmations?.unconfirmed ?? [])
@@ -43,7 +40,6 @@ export function passBars(rows, { client, baseline = [], probe = null } = {}) {
   const resultMeans = all.map(m => m.tokens?.meanResult).filter(Number.isFinite)
   const resultP95 = all.map(m => m.tokens?.p95Result).filter(Number.isFinite)
   const reads = all.map(m => m.latency?.p95ReadMs).filter(Number.isFinite)
-  const savings = tokenSavings(ran, baseline)
   // The plan's bar is measured on the 100-project seed (the load probe); without a probe, the scenarios' reads stand in.
   const p95Read = probe?.p95ReadMs ?? (reads.length ? Math.max(...reads) : null)
   const repeats = Math.max(0, ...all.map(m => m.polling?.maxRepeatedReads ?? 0))
@@ -68,7 +64,6 @@ export function passBars(rows, { client, baseline = [], probe = null } = {}) {
     bar('catalog', 'Catalog (o200k)', fmt(catalog), '≤ 6500', catalog === null ? null : catalog <= 6500),
     bar('result-mean', 'Mean result tokens (worst scenario)', resultMeans.length ? fmt(Math.max(...resultMeans)) : '—', '≤ 1200', resultMeans.length ? Math.max(...resultMeans) <= 1200 : null),
     bar('result-p95', 'p95 result tokens (worst scenario)', resultP95.length ? fmt(Math.max(...resultP95)) : '—', '≤ 4000', resultP95.length ? Math.max(...resultP95) <= 4000 : null),
-    bar('tokens-v1', 'Tokens vs v1 baseline (least saving scenario)', savings.length ? pct(Math.min(...savings.map(s => s.saving))) : 'no baseline', '≥ 40% fewer', savings.length ? savings.every(s => s.saving >= 0.4) : null),
     bar('read-p95', 'p95 read latency (load probe)', p95Read === null ? '—' : `${fmt(p95Read)} ms`, '≤ 300 ms', p95Read === null ? null : p95Read <= 300),
     bar('read-p95-scenarios', 'p95 read latency inside scenarios (slowest; detail gets included)', reads.length ? `${fmt(Math.max(...reads))} ms` : '—', '≤ 400 ms', reads.length ? Math.max(...reads) <= 400 : null),
     bar('wait-wake', 'wait wake-up after an event', probe?.waitWakeMs == null ? '—' : `${fmt(probe.waitWakeMs)} ms`, '≤ 500 ms', probe?.waitWakeMs == null ? null : probe.waitWakeMs <= 500),
@@ -80,14 +75,12 @@ export function passBars(rows, { client, baseline = [], probe = null } = {}) {
   ]
 }
 
-/** Per scenario: 1 − v2 median tokens ÷ v1 median tokens (pure). */
-export function tokenSavings(rows, baseline) {
+/** Median tokens per scenario, over its repeats (pure): what each journey costs a client. */
+export function scenarioTokenMedians(rows) {
   const out = []
   for (const [id, rs] of groupBy(rows, r => r.id)) {
-    const v1 = baseline.filter(b => b.id === id).map(scenarioTokens).filter(Number.isFinite)
-    const v2 = rs.map(scenarioTokens).filter(Number.isFinite)
-    if (!v1.length || !v2.length) continue
-    out.push({ id, v1: median(v1), v2: median(v2), saving: 1 - median(v2) / median(v1) })
+    const totals = rs.map(scenarioTokens).filter(Number.isFinite)
+    if (totals.length) out.push({ id, tokens: median(totals), runs: totals.length })
   }
   return out
 }
@@ -99,12 +92,12 @@ function groupBy(rows, key) {
 }
 
 /** The JSON report (pure). */
-export function buildReport({ startedAt, finishedAt, options, rows, baseline = [], probe = null, quota = [] }) {
+export function buildReport({ startedAt, finishedAt, options, rows, probe = null, quota = [] }) {
   const clients = [...new Set(rows.map(r => r.clientName))]
   return {
-    version: 1, startedAt, finishedAt, options,
-    bars: Object.fromEntries(clients.map(c => [c, passBars(rows.filter(r => r.clientName === c), { client: c, baseline: baseline.filter(b => b.clientName === c), probe })])),
-    savings: tokenSavings(rows.filter(r => r.mode !== 'v1'), baseline),
+    version: 2, startedAt, finishedAt, options,
+    bars: Object.fromEntries(clients.map(c => [c, passBars(rows.filter(r => r.clientName === c), { client: c, probe })])),
+    tokens: scenarioTokenMedians(rows.filter(r => ['pass', 'fail', 'error'].includes(r.status))),
     costUsd: rows.reduce((a, r) => a + (r.client?.costUsd ?? 0), 0),
     probe, quota, rows,
   }
@@ -116,7 +109,7 @@ const mark = pass => pass === null ? '·' : pass ? 'pass' : 'FAIL'
 export function renderMarkdown(report) {
   const lines = [`# MCP eval — ${report.startedAt.slice(0, 16).replace('T', ' ')}`, '']
   const o = report.options
-  lines.push(`Client ${o.client} · model ${o.model ?? 'default'} · mode ${o.v1 ? 'v1 baseline' : 'v2'} · scenarios ${o.scenario} · repeat ${o.repeat} · ${report.rows.length} rows · client cost $${report.costUsd.toFixed(4)}`, '')
+  lines.push(`Client ${o.client} · model ${o.model ?? 'default'} · scenarios ${o.scenario} · repeat ${o.repeat} · ${report.rows.length} rows · client cost $${report.costUsd.toFixed(4)}`, '')
   for (const [client, bars] of Object.entries(report.bars)) {
     lines.push(`## Pass bars (${client})`, '', '| Bar | Value | Target | |', '|---|---|---|---|')
     for (const b of bars) lines.push(`| ${b.label} | ${b.value} | ${b.target} | ${mark(b.pass)} |`)
@@ -132,9 +125,9 @@ export function renderMarkdown(report) {
     lines.push('', '## Failed assertions', '')
     for (const r of failed) for (const a of r.assertions.filter(x => !x.pass)) lines.push(`- ${r.id}: ${a.name} — ${a.detail}`)
   }
-  if (report.savings.length) {
-    lines.push('', '## Tokens vs v1', '', '| Scenario | v1 | v2 | Saving |', '|---|---|---|---|')
-    for (const s of report.savings) lines.push(`| ${s.id} | ${fmt(s.v1)} | ${fmt(s.v2)} | ${pct(s.saving)} |`)
+  if (report.tokens.length) {
+    lines.push('', '## Tokens per scenario', '', "The client's own count when it reports one, else what the server sent (results + catalog).", '', '| Scenario | Median tokens | Runs |', '|---|---|---|')
+    for (const s of report.tokens) lines.push(`| ${s.id} | ${fmt(s.tokens)} | ${s.runs} |`)
   }
   if (report.probe) lines.push('', '## Load probe', '', `${report.probe.projects} projects · ${report.probe.reads} reads · p50 ${fmt(report.probe.p50ReadMs)} ms · p95 ${fmt(report.probe.p95ReadMs)} ms · wait wake ${fmt(report.probe.waitWakeMs)} ms`)
   if (report.quota.length) lines.push('', '## Quota', '', ...report.quota.map(q => `- ${q.at}: ${q.reason}`))

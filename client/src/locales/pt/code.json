@@ -1,7 +1,6 @@
 {
   "page": {
-    "resizeFileTree": "Redimensionar árvore de ficheiros",
-    "selectFile": "Selecione um ficheiro para pré-visualizar."
+    "resizeFileTree": "Redimensionar árvore de ficheiros"
   },
   "resizer": {
     "hint": "Arraste para redimensionar. Duplo clique para repor."
@@ -17,15 +16,14 @@
     "generating": "A gerar…",
     "regenerating": "A regenerar…",
     "summaryUnavailable": "Resumo indisponível: {{reason}}",
-    "jobContext": "Contexto do job",
+    "jobContext": "Job anterior",
     "clear": "Limpar"
   },
   "provenancePanel": {
-    "jobTitle": "Job {{jobId}}",
+    "jobTitle": "Job anterior {{jobId}}",
     "specTitle": "Spec #{{ticketId}}",
     "touchedFiles_one": "{{count}} ficheiro alterado",
-    "touchedFiles_other": "{{count}} ficheiros alterados",
-    "log": "Log"
+    "touchedFiles_other": "{{count}} ficheiros alterados"
   },
   "kind": {
     "created": "criado",
@@ -43,19 +41,14 @@
     "markdownViewMode": "Modo de visualização de Markdown",
     "preview": "Pré-visualização",
     "raw": "Original",
-    "missingFile": "Este ficheiro foi alterado por um job de IA mas já não existe na árvore de trabalho.",
+    "missingFile": "Este ficheiro foi alterado pela IA, mas já não existe na árvore de trabalho.",
     "binaryFile": "Ficheiro binário.",
     "tooLarge": "Ficheiro demasiado grande para pré-visualizar ({{size}} MB).",
     "noContent": "Sem conteúdo disponível.",
     "pathCopied": "Caminho copiado",
     "copyPathFailed": "Não foi possível copiar o caminho",
-    "budgetPrompt": "Ultrapassar o limite de orçamento?",
-    "edit": "Editar",
-    "save": "Guardar",
-    "saving": "A guardar…",
-    "saved": "Ficheiro guardado",
-    "saveFailed": "Falha ao guardar",
-    "budgetPromptBody": "O limite de orçamento de IA para resumos de ficheiros foi atingido. Regenerar mesmo assim executa mais um resumo além do limite.",
+    "budgetPrompt": "Ultrapassar o limite de gasto?",
+    "budgetPromptBody": "O limite de gasto de IA para resumos de ficheiros foi atingido. Regenerar mesmo assim faz mais um resumo além do limite.",
     "budgetPromptConfirm": "Regenerar mesmo assim"
   },
   "summary": {
@@ -93,15 +86,15 @@
       "created": "Este ficheiro foi criado ao implementar esta spec.",
       "modified": "Este ficheiro foi modificado ao implementar esta spec.",
       "deleted": "Este ficheiro foi eliminado ao implementar esta spec.",
-      "createdNoSpec": "Este ficheiro foi criado por um job de IA.",
-      "modifiedNoSpec": "Este ficheiro foi modificado por um job de IA.",
-      "deletedNoSpec": "Este ficheiro foi eliminado por um job de IA."
+      "createdNoSpec": "Este ficheiro foi criado por um job de IA anterior.",
+      "modifiedNoSpec": "Este ficheiro foi alterado por um job de IA anterior.",
+      "deletedNoSpec": "Este ficheiro foi eliminado por um job de IA anterior."
     },
     "explain": "Explicar esta alteração",
     "explaining": "A explicar…",
     "explainFailed": "Não foi possível gerar a explicação",
     "explainUnavailable": "A explicação por IA não está disponível porque o fornecedor selecionado não consegue impor um modo seguro apenas de saída.",
-    "budgetReached": "Orçamento mensal de IA atingido.",
+    "budgetReached": "Limite mensal de gasto de IA atingido.",
     "generateAnyway": "Gerar mesmo assim",
     "explainedBy": "Explicado por {{model}}",
     "linesAdded": "Linhas adicionadas",
@@ -113,17 +106,16 @@
     "title_other": "Histórico de alterações por IA · {{count}} alterações",
     "show": "Mostrar",
     "hide": "Ocultar",
-    "unknownJob": "job desconhecido",
-    "filterByJob": "Filtrar Código pelo job {{jobId}}",
+    "unknownJob": "job anterior desconhecido",
+    "filterByJob": "Filtrar Código pelo job anterior {{jobId}}",
     "diff": "Diff",
     "openSpec": "Abrir spec #{{ticketId}}",
     "specChip": "spec #{{ticketId}}",
     "loadingDiff": "A carregar diff...",
-    "diffUnavailable": "Diff indisponível para esta alteração histórica. Os novos jobs guardarão patches automaticamente.",
-    "diffTruncated": "[diff truncado]"
+    "diffUnavailable": "Diff indisponível para esta alteração anterior: foi registada antes de o Specrails guardar os patches."
   },
   "tree": {
-    "jobFiles": "Ficheiros do job",
+    "jobFiles": "Ficheiros do job anterior",
     "specFiles": "Ficheiros da spec",
     "touchedByAi": "Alterados por IA",
     "allFiles": "Todos os ficheiros",
@@ -132,28 +124,26 @@
     "touchedCount_one": "{{count}} ficheiro alterado por IA",
     "touchedCount_other": "{{count}} ficheiros alterados por IA",
     "loadingFiles": "A carregar ficheiros…",
-    "emptyTouched": "Ainda não há ficheiros alterados por IA. Execute um job ou mude para Todos os ficheiros.",
+    "emptyTouched": "Não há ficheiros tocados pela IA registados. Mude para Todos os ficheiros.",
     "showAllFiles": "Mostrar todos os ficheiros",
     "noFiles": "Sem ficheiros.",
     "folderTouched_one": "{{count}} ficheiro alterado por IA nesta pasta",
     "folderTouched_other": "{{count}} ficheiros alterados por IA nesta pasta",
-    "jobTitle": "Job {{jobId}}",
+    "jobTitle": "Job anterior {{jobId}}",
     "createdBySpec": "Criado durante a implementação da spec #{{id}}",
     "modifiedBySpec": "Modificado durante a implementação da spec #{{id}}",
-    "latestTitleCreated": "O último job de IA adicionou este ficheiro",
-    "latestTitleModified": "O último job de IA alterou este ficheiro",
-    "latestTitleDeleted": "O último job de IA eliminou este ficheiro",
+    "latestTitleCreated": "A última alteração de IA registada adicionou este ficheiro",
+    "latestTitleModified": "A última alteração de IA registada modificou este ficheiro",
+    "latestTitleDeleted": "A última alteração de IA registada eliminou este ficheiro",
     "loadFailed": "Não foi possível carregar a árvore. Os ficheiros visíveis são do último carregamento bem-sucedido.",
     "partial": "Árvore parcial. Use Pesquisar para restringir a pasta ou o nome, ou atualize novamente."
   },
   "monaco": {
-    "loadFailed": "Falha ao carregar o visualizador de código.",
-    "reload": "Recarregar",
-    "loadingEditor": "A carregar editor…"
+    "loadFailed": "Falha ao carregar o visualizador de código."
   },
   "ticketFiles": {
     "title": "Ficheiros alterados por esta spec",
-    "jobTitle": "Job {{jobId}}",
+    "jobTitle": "Job anterior {{jobId}}",
     "loading": "A carregar ficheiros registados…",
     "loadFailed": "Não foi possível carregar os ficheiros registados.",
     "retry": "Tentar novamente",
@@ -177,7 +167,7 @@
     "description": "Explore os seus repositórios, encontre o código de que precisa e acompanhe as alterações do Specrails.",
     "findCode": "Encontrar código",
     "viewActivity": "Explorar alterações",
-    "sourceHint": "Ficheiros mostra o conteúdo atual do repositório registado. Atividade preserva as alterações das execuções, incluindo trabalho ainda não integrado."
+    "sourceHint": "Ficheiros mostra a cópia registada atual. Atividade guarda as alterações que o Specrails registou, incluindo trabalho nunca integrado."
   },
   "search": {
     "find": "Nomes de ficheiros",
@@ -201,11 +191,11 @@
     "noMatchesPartial": "Nenhum resultado na parte examinada. Alguns ficheiros ou repositórios não foram pesquisados."
   },
   "activity": {
-    "description": "Alterações registadas pelo Specrails, agrupadas por repositório e execução.",
+    "description": "Alterações que o Specrails registou, agrupadas por repositório e pelo trabalho que as fez.",
     "scope": "Âmbito da atividade",
     "failed": "Não foi possível carregar a atividade registada.",
     "partial": "Este histórico está incompleto. Atualize ou escolha um repositório para ver mais registos.",
-    "empty": "Ainda não há alterações registadas neste âmbito. As execuções concluídas aparecerão aqui.",
+    "empty": "Não há alterações registadas neste âmbito.",
     "patch": "Patch disponível",
     "partialPatch": "Patch parcial",
     "noPatch": "Sem patch guardado",
@@ -215,7 +205,7 @@
   "reader": {
     "currentFile": "Ficheiro atual",
     "recordedChange": "Alteração registada",
-    "recordedNotice": "Este patch regista uma execução anterior. Pode diferir do conteúdo atual do repositório registado.",
+    "recordedNotice": "Este patch regista uma alteração anterior. Pode diferir da cópia registada atual.",
     "diffFailed": "Não foi possível carregar a alteração registada.",
     "retry": "Tentar novamente",
     "patchIncomplete": "O patch guardado está incompleto. Não é possível reconstruir o conteúdo em falta a partir deste registo.",

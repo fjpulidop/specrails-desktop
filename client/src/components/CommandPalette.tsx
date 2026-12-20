@@ -3,16 +3,12 @@ import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Command } from 'cmdk'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
-import { toast } from 'sonner'
 import {
   Search,
   FolderOpen,
-  Zap,
   Gauge,
-  Briefcase,
   LayoutDashboard,
   BarChart3,
-  Activity,
   Settings,
   FileText,
   PieChart,
@@ -24,7 +20,6 @@ import {
   AtSign,
   SlidersHorizontal,
   FileCode2,
-  ScrollText,
   BookOpen,
   GraduationCap,
   X,
@@ -35,18 +30,15 @@ import {
 import { useDesktop } from '../hooks/useDesktop'
 import { usePlaceHistory } from '../hooks/usePlaceHistory'
 import { useInbox } from '../features/inbox/context/InboxContext'
-import { useLiveBoard } from '../features/live-board/context/LiveBoardContext'
 import { useUndo } from '../hooks/useUndo'
 import { useThemeOptional } from '../features/settings/context/ThemeContext'
-import { loopsApi } from '../features/loops/lib/loops-api'
-import { loopNeedsTicket } from '../features/loops/lib/loop-ticket-need'
 import { openAppSettings, openBudgetPanel, openProjectSettings, type AppSettingsSection } from '../lib/app-settings-events'
 import { openDocs } from '../lib/docs-events'
 import { useTicketDetailModal } from '../features/specs/context/TicketDetailModalContext'
 import { usePaletteSurfaces } from '../lib/palette-bridge'
 import { isGlobalRoute } from '../lib/sidebar-layout'
 import { isMacKeyboard, keyboardLabel } from '../lib/keyboard-label'
-import { FEATURE_AGENT_MODE, FEATURE_LOOPS_SECTION } from '../lib/feature-flags'
+import { FEATURE_AGENT_MODE } from '../lib/feature-flags'
 import { SPEC_PARAM } from '../lib/places'
 import {
   MAX_ARG_ROWS,
@@ -74,10 +66,8 @@ import {
   type SearchScope,
 } from './command-palette/search-scopes'
 import { rankSettings, type SettingsSearchRow } from './command-palette/settings-search'
-import { buildJumpBackIn, jobLabel, refreshJumpEntries, type JumpEntry, type JumpSources } from './command-palette/jump-back-in'
-import { isRemoteScope, useScopedSearch, type DocRow, type FileRow, type LogRow, type SpecRow } from './command-palette/useScopedSearch'
-import { getApiBase } from '../lib/api'
-import type { CommandInfo, JobSummary } from '../types'
+import { buildJumpBackIn, refreshJumpEntries, type JumpEntry, type JumpSources } from './command-palette/jump-back-in'
+import { isRemoteScope, useScopedSearch, type DocRow, type FileRow, type SpecRow } from './command-palette/useScopedSearch'
 import { cn } from '../lib/utils'
 import { DIALOG_PANEL_CLASS, DIALOG_SCRIM_CLASS, DIALOG_SIZE_CLASS } from './ui/dialog'
 import { DIALOG_LAYER_CLASS } from '../lib/layers'
@@ -102,12 +92,10 @@ import { absoluteTime, localizedRelativeTime } from '../lib/relative-time'
 import { RunStateDot } from './ui/run-state/run-state-dot'
 import { RunStateGlyph } from './ui/run-state/run-state-glyph'
 import { runStateLook } from './ui/run-state/run-state'
-import { jobStatusLook } from '../features/jobs/lib/job-run-state'
 import { Kbd } from './ui/kbd'
 import { replayTour } from '../lib/onboarding-events'
 import { RailTrack } from './brand/RailTrack'
 
-import { notifyError } from '../lib/notify-error'
 interface PageFrame {
   actionId: string
   page: ArgPage
@@ -134,7 +122,7 @@ const NO_JUMP_ROWS: JumpEntry[] = []
 function jumpChord(n: number): { label: string; aria: string } {
   return { label: keyboardLabel(`⌘${n}`), aria: isMacKeyboard() ? `Meta+${n}` : `Control+${n}` }
 }
-/** Rows per group (missions, jobs) while nothing is typed: the empty palette stays scannable. */
+/** Mission rows while nothing is typed: the empty palette stays scannable. */
 const EMPTY_LIST_MAX = 5
 
 const SCOPE_ICON: Record<SearchScope, LucideIcon> = {
@@ -142,7 +130,6 @@ const SCOPE_ICON: Record<SearchScope, LucideIcon> = {
   missions: AtSign,
   settings: SlidersHorizontal,
   files: FileCode2,
-  logs: ScrollText,
   docs: BookOpen,
 }
 
@@ -209,15 +196,10 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
   const { t, i18n } = useTranslation('commands')
   const { t: tAgent } = useTranslation('agent')
   const { t: tSpecs } = useTranslation('specs')
-  const { t: tLoops } = useTranslation('loops')
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
-  // CD6: a scope prefix (`#`, `@`, `/`, `f:`, `log:`, `?`) turns into a chip; `search` then holds only the query.
+  // CD6: a scope prefix (`#`, `@`, `/`, `f:`, `?`) turns into a chip; `search` then holds only the query.
   const [scope, setScope] = useState<SearchScope | null>(null)
-  const [commands, setCommands] = useState<CommandInfo[]>([])
-  const [recentJobs, setRecentJobs] = useState<JobSummary[]>([])
-  // The jobs list of this opening has answered (or failed): "Jump back in" may settle its order.
-  const [jobsLoaded, setJobsLoaded] = useState(false)
   const [serverHits, setServerHits] = useState<ServerHits>({ query: '', hits: EMPTY_HITS })
   const { projects, activeProjectId, setActiveProjectId } = useDesktop()
   const { leftMode, rightMode, cycleLeftMode, cycleRightMode } = useSidebarPin()
@@ -235,18 +217,16 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
   const [searchParams] = useSearchParams()
   const places = usePlaceHistory()
   const inbox = useInbox()
-  const liveBoard = useLiveBoard()
   const { undoLast, peekUndo } = useUndo()
   const { openTicketDetail } = useTicketDetailModal()
   const theme = useThemeOptional()
   const surfaces = usePaletteSurfaces()
   // Argument pages (cmdk pages): a stack so multi-step actions (pick a spec,
-  // then a rail) return one step per Backspace/Back.
+  // then a status) return one step per Backspace/Back.
   const [pages, setPages] = useState<PageFrame[]>([])
   const [loadedOptions, setLoadedOptions] = useState<{ frame: PageFrame; options: ArgOption[] | null; failed: boolean } | null>(null)
   const [recentIds, setRecentIds] = useState<string[]>(() => readRecentActionIds())
   const inputRef = useRef<HTMLInputElement>(null)
-  const fetchedRef = useRef(false)
   const searchSeq = useRef(0)
 
   // Global Cmd+K / Ctrl+K listener
@@ -261,43 +241,16 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
 
-  // Fetch commands and recent jobs when palette opens
+  // A closed palette forgets its query, scope and pages.
   useEffect(() => {
     if (!open) {
-      fetchedRef.current = false
       setSearch('')
       setScope(null)
       setPages([])
       setLoadedOptions(null)
-      setJobsLoaded(false)
       return
     }
     setRecentIds(readRecentActionIds())
-    if (fetchedRef.current) return
-    fetchedRef.current = true
-
-    async function fetchData() {
-      try {
-        const [configRes, jobsRes] = await Promise.all([
-          fetch(`${getApiBase()}/config`),
-          fetch(`${getApiBase()}/jobs?limit=10`),
-        ])
-        if (configRes.ok) {
-          const configData = await configRes.json() as { commands: CommandInfo[] }
-          setCommands(configData.commands)
-        }
-        if (jobsRes.ok) {
-          const jobsData = await jobsRes.json() as { jobs?: JobSummary[] }
-          // A malformed body must not take the palette down (every list here iterates the jobs).
-          setRecentJobs(Array.isArray(jobsData.jobs) ? jobsData.jobs : [])
-        }
-      } catch {
-        // Silently fail — palette still works with projects and navigation
-      } finally {
-        setJobsLoaded(true)
-      }
-    }
-    fetchData()
   }, [open])
 
   // Inside a scope the input holds the bare query (no `>` actions there).
@@ -336,12 +289,10 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
     attentionKinds,
     streaming: streamingConversationIds,
     unread: unreadConversationIds ?? EMPTY_IDS,
-    jobs: recentJobs,
-    jobsProjectId: activeProjectId,
     activeProjectId,
-  }), [conversations, attentionConversationIds, attentionKinds, streamingConversationIds, unreadConversationIds, recentJobs, activeProjectId])
-  // Every source has answered once for this opening (an error counts: nothing more is coming).
-  const jumpReady = jobsLoaded && !conversationsLoading
+  }), [conversations, attentionConversationIds, attentionKinds, streamingConversationIds, unreadConversationIds, activeProjectId])
+  // The missions list has answered once for this opening (an error counts: nothing more is coming).
+  const jumpReady = !conversationsLoading
   // The order is chosen when the palette opens and once more when the data first becomes ready,
   // then frozen for the rest of the opening (a row must not move under the person's ⌘N).
   const [jumpFrozen, setJumpFrozen] = useState<{ entries: JumpEntry[]; complete: boolean } | null>(null)
@@ -388,33 +339,8 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
     else openMission(conversationId)
   }, [selectConversation, openAgentPanel, openMission, uiMode])
 
-  const handleSelectCommand = useCallback(async (slug: string) => {
-    setOpen(false)
-    try {
-      const res = await fetch(`${getApiBase()}/spawn`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ command: `/specrails:${slug}` }),
-      })
-      const data = await res.json() as { jobId?: string; error?: string }
-      if (!res.ok) throw new Error(data.error ?? t('errors.spawnFailed'))
-      toast.success(t('toasts.queued', { name: slug }))
-      navigate(`/jobs/${data.jobId}`)
-    } catch (err) {
-      notifyError(t('errors.spawnFailed'), { detail: err instanceof Error ? err.message : undefined })
-    }
-  }, [navigate, t])
-
-  const handleSelectJob = useCallback((jobId: string) => {
-    setOpen(false)
-    navigate(`/jobs/${jobId}`)
-  }, [navigate])
-
-  // "Jump back in": each row opens exactly like its own kind does elsewhere.
-  const handleSelectJump = useCallback((entry: JumpEntry) => {
-    if (entry.kind === 'mission') handleSelectMission(entry.id)
-    else handleSelectJob(entry.id)
-  }, [handleSelectMission, handleSelectJob])
+  // "Jump back in": a row opens its mission exactly like the missions list does.
+  const handleSelectJump = useCallback((entry: JumpEntry) => handleSelectMission(entry.id), [handleSelectMission])
   // The one row about what needs the person: it opens the inbox, the list where those things live.
   const inboxCount = inbox?.count ?? 0
   const showInboxRow = showJump && !!inbox && inboxCount > 0
@@ -492,12 +418,6 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
   // With nothing typed, the project switcher lists the OTHER projects: switching to the open one is a no-op,
   // and it must not be what Enter does on open. A typed name still finds it.
   const visibleProjects = commandMode || !unscoped ? [] : projects.filter((p) => matchesPaletteQuery(textQuery, p.name, [p.slug]) && (textQuery !== '' || p.id !== activeProjectId))
-  const visibleCommands = commandMode || !unscoped ? [] : commands.filter((cmd) => matchesPaletteQuery(textQuery, cmd.name, [cmd.slug, cmd.description ?? '']))
-  const visibleJobs = commandMode || !unscoped
-    ? []
-    : recentJobs
-      .filter((job) => matchesPaletteQuery(textQuery, `${jobLabel(job)} ${job.command} ${job.id}`, [job.status]) && !jumpKeys.has(`job:${job.id}`))
-      .slice(0, textQuery ? undefined : EMPTY_LIST_MAX)
 
   interface NavEntry {
     key: string
@@ -512,7 +432,6 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
       ? [{ key: 'desktopAnalytics', label: t('palette.nav.desktopAnalytics'), keywords: ['cross-project', 'desktop'], icon: <PieChart className="w-4 h-4 text-muted-foreground shrink-0" />, onSelect: () => handleDesktopAction(onOpenAnalytics) }]
       : []),
     { key: 'projectAnalytics', label: t('palette.nav.projectAnalytics'), keywords: ['metrics'], icon: <BarChart3 className="w-4 h-4 text-muted-foreground shrink-0" />, onSelect: () => handleNavigate('/analytics') },
-    { key: 'activityFeed', label: t('palette.nav.activityFeed'), keywords: ['log'], icon: <Activity className="w-4 h-4 text-muted-foreground shrink-0" />, onSelect: () => handleNavigate('/activity') },
     { key: 'desktopSettings', label: t('palette.nav.desktopSettings'), keywords: ['configuration'], icon: <Settings className="w-4 h-4 text-muted-foreground shrink-0" />, onSelect: () => (onOpenSettings ? handleDesktopAction(onOpenSettings) : handleNavigate('/settings')) },
     { key: 'docs', label: t('palette.nav.docs'), keywords: ['documentation'], icon: <FileText className="w-4 h-4 text-muted-foreground shrink-0" />, onSelect: () => (onOpenDocs ? handleDesktopAction(onOpenDocs) : handleNavigate('/docs')) },
     // Help ▸ Replay tour: the platform tour lives behind Help now, not on the Welcome screen.
@@ -529,15 +448,13 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
     projects: projects.map((p) => ({ id: p.id, name: p.name })),
     focusedSpecId: Number.isInteger(focusedSpecParam) && focusedSpecParam > 0 ? focusedSpecParam : null,
     surfaces,
-    flags: { agentMode: FEATURE_AGENT_MODE, loops: FEATURE_LOOPS_SECTION },
+    flags: { agentMode: FEATURE_AGENT_MODE },
     theme: theme ? { id: theme.themeId, set: theme.setTheme } : null,
     history: places ? { canBack: places.canBack, canForward: places.canForward, back: places.back, forward: places.forward } : null,
     inbox: inbox ? { count: inbox.count, open: inbox.openInbox } : null,
-    liveBoard: liveBoard ? { open: liveBoard.openBoard } : null,
     undoLabel: open ? peekUndo() : null,
     sidebarLabels: { left: leftLabel, right: rightLabel },
     go: {
-      navigate,
       setUiMode,
       openAppSettings,
       openProjectSettings,
@@ -549,16 +466,6 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
       toggleLeftSidebar: cycleLeftMode,
       toggleRightSidebar: cycleRightMode,
       undoLast: () => { void undoLast() },
-      listRunnableLoops: async () => (await loopsApi.list()).filter((l) => !loopNeedsTicket(l.graph)).map((l) => ({ id: l.id, name: l.name })),
-      runLoop: (loopId, name) => {
-        if (!activeProjectId) return
-        loopsApi.runStandalone(activeProjectId, loopId)
-          .then(({ loopRunId }) => {
-            navigate(`/jobs/${loopRunId}`)
-            toast.success(tLoops('run.launched', { name }))
-          })
-          .catch(() => { notifyError(tLoops('errors.save')) })
-      },
     },
   }
   const actionRows = open && unscoped ? rankActions(paletteCtx, search) : { leading: false, rows: [] }
@@ -574,11 +481,6 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
     if (scope === null) return rankSettings(t as PaletteContext['t'], textQuery, { hasProject, cap: UNSCOPED_SETTINGS_CAP, strongOnly: true })
     return []
   }, [open, commandMode, scope, t, textQuery, hasProject])
-  // `/implement` is a slash command, not a setting: in the settings scope the commands that match the
-  // text are listed under the settings, so the `/` prefix never hides them.
-  const slashCommandRows = scope === 'settings' && textQuery
-    ? commands.filter((cmd) => matchesPaletteQuery(textQuery, cmd.name, [cmd.slug, cmd.description ?? '']))
-    : []
   const remote = useScopedSearch({ scope, text: textQuery, open, projectId: activeProjectId, lang: i18n.language || 'en' })
 
   const handleSearchChange = (value: string) => {
@@ -634,7 +536,7 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
   // A page change keeps typing (and Backspace-to-go-back) working after a mouse pick.
   useEffect(() => { if (open) inputRef.current?.focus() }, [open, pages.length])
 
-  // Options that load when the page opens (loops, Jira workflow statuses).
+  // Options that load when the page opens (Jira workflow statuses).
   useEffect(() => {
     if (!topPage?.page.load) { setLoadedOptions(null); return }
     let alive = true
@@ -713,8 +615,7 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
         </Command.Item>
       )}
       {jumpRows.map((entry, index) => {
-        const title = entry.kind === 'mission' ? entry.title?.trim() || untitledMission : entry.title
-        const attemptLabel = entry.kind === 'job' && entry.attempt ? t('palette.jumpAttempt', { number: entry.attempt }) : null
+        const title = entry.title?.trim() || untitledMission
         const stateLabel = entry.state ? t(runStateLook(entry.state).labelKey) : null
         const projectName = entry.projectId && entry.projectId !== activeProjectId
           ? projectNameById.get(entry.projectId) ?? null
@@ -726,7 +627,7 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
             value={`jump:${entry.key}`}
             onSelect={() => handleSelectJump(entry)}
             className={navItemClass}
-            aria-label={[title, attemptLabel, stateLabel, projectName, chord.label].filter(Boolean).join(', ')}
+            aria-label={[title, stateLabel, projectName, chord.label].filter(Boolean).join(', ')}
             aria-keyshortcuts={chord.aria}
             data-testid={`palette-jump-${entry.kind}-${entry.id}`}
             data-run-state={entry.state ?? undefined}
@@ -735,9 +636,9 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
               ? <RunStateGlyph state={entry.state} size="md" />
               : <MessagesSquare className="w-4 h-4 shrink-0 text-muted-foreground" aria-hidden />}
             <span className="min-w-0 flex-1 truncate">{title}</span>
-            {(attemptLabel || stateLabel || projectName) && (
+            {(stateLabel || projectName) && (
               <span className="min-w-0 shrink truncate text-caption text-muted-foreground" aria-hidden>
-                {[attemptLabel, stateLabel, projectName].filter(Boolean).join(' · ')}
+                {[stateLabel, projectName].filter(Boolean).join(' · ')}
               </span>
             )}
             <Kbd className="shrink-0" aria-hidden>{chord.label}</Kbd>
@@ -770,30 +671,8 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
   // Scores below 1 are label-prefix matches (see `scoreSetting`).
   const settingsLeads = scope === null && textQuery !== '' && (settingRows[0]?.score ?? Infinity) < 1
 
-  const slashCommandsGroup = slashCommandRows.length > 0 && (
-    <Command.Group key="slash-commands" heading={t('palette.scopes.settings.commandsFallback', { query: textQuery })} data-testid="palette-group-slash-commands">
-      {slashCommandRows.map((cmd) => (
-        <Command.Item
-          key={cmd.id}
-          value={`slash:${cmd.slug}`}
-          onSelect={() => handleSelectCommand(cmd.slug)}
-          className={navItemClass}
-          data-testid={`palette-slash-command-${cmd.slug}`}
-        >
-          <Zap className="w-4 h-4 text-accent-info shrink-0" />
-          <div className="flex-1 min-w-0">
-            <span className="truncate">{cmd.name}</span>
-            {cmd.description && (
-              <span className="text-caption text-muted-foreground ml-2 truncate">{cmd.description}</span>
-            )}
-          </div>
-        </Command.Item>
-      ))}
-    </Command.Group>
-  )
-
   const specStatusLabel = (status: string) => tSpecs(`status.${status.replace(/_([a-z])/g, (_m, c: string) => c.toUpperCase())}`, { defaultValue: status.replace(/_/g, ' ') })
-  const fieldLabel = (kind: 'specs' | 'logs', field: string) => t(`palette.${kind}.fields.${field}`, { defaultValue: '' })
+  const specFieldLabel = (field: string) => t(`palette.specs.fields.${field}`, { defaultValue: '' })
 
   const remoteGroup = (() => {
     if (!isRemoteScope(scope) || remote.rows.length === 0) return null
@@ -803,7 +682,7 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
         {remote.rows.map((row) => {
           if (row.kind === 'spec') {
             const spec: SpecRow = row
-            const label = fieldLabel('specs', spec.field)
+            const label = specFieldLabel(spec.field)
             return (
               <Command.Item key={`spec-${spec.id}`} value={`spec:${spec.id}`} onSelect={() => handleSelectSpec(spec.id)} className={cn(navItemClass, 'items-start')} data-testid={`palette-spec-${spec.id}`}>
                 <Hash className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
@@ -819,25 +698,6 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
                       <SnippetText text={spec.snippet.text} ranges={spec.snippet.ranges} />
                     </div>
                   )}
-                </div>
-              </Command.Item>
-            )
-          }
-          if (row.kind === 'log') {
-            const log: LogRow = row
-            const label = fieldLabel('logs', log.field)
-            return (
-              <Command.Item key={`log-${log.jobId}`} value={`log:${log.jobId}`} onSelect={() => handleSelectJob(log.jobId)} className={cn(navItemClass, 'items-start')} data-testid={`palette-log-${log.jobId}`}>
-                <ScrollText className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="truncate">{log.command}</span>
-                    <span className="ml-auto shrink-0 text-caption text-muted-foreground">{t(`common:status.${log.status}`, { defaultValue: log.status })}</span>
-                  </div>
-                  <div className="truncate text-caption text-muted-foreground" data-testid={`palette-log-snippet-${log.jobId}`}>
-                    {label && <span>{label} · </span>}
-                    <SnippetText text={log.snippet.text} ranges={log.snippet.ranges} />
-                  </div>
                 </div>
               </Command.Item>
             )
@@ -873,7 +733,7 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
   const scopeMessage = ((): { text: string; busy?: boolean; testId: string } | null => {
     if (scope === null) return null
     if (scopeNeedsProject(scope) && !hasProject) return { text: t('palette.scopes.needsProject'), testId: 'palette-scope-needs-project' }
-    const visible = scope === 'settings' ? settingRows.length + slashCommandRows.length : scope === 'missions' ? missionRows.length : remote.rows.length
+    const visible = scope === 'settings' ? settingRows.length : scope === 'missions' ? missionRows.length : remote.rows.length
     if (visible > 0) return null
     if (!textQuery) return scope === 'settings' || scope === 'missions'
       ? { text: t('palette.noResults'), testId: 'palette-scope-empty' }
@@ -883,7 +743,8 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
     return { text: t('palette.scopes.empty', { query: textQuery }), testId: 'palette-scope-empty' }
   })()
 
-  const groups: Record<PaletteGroup, ReactNode> = {
+  // Only the groups the palette still has: the order list may name others.
+  const groups: Partial<Record<PaletteGroup, ReactNode>> = {
     missions: missionRows.length > 0 && (
       <Command.Group key="missions" heading={t('palette.groups.missions')} data-testid="palette-group-missions">
         {missionRows.map((row) => {
@@ -950,52 +811,6 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
             {project.id === activeProjectId && (
               <span className="text-caption text-accent-primary font-medium">{t('palette.activeBadge')}</span>
             )}
-          </Command.Item>
-        ))}
-      </Command.Group>
-    ),
-    spec: visibleCommands.length > 0 && (
-      <Command.Group key="spec" heading={t('palette.groups.spec')}>
-        {visibleCommands.map((cmd) => (
-          <Command.Item
-            key={cmd.id}
-            value={cmd.name}
-            keywords={[cmd.slug, cmd.description ?? '']}
-            onSelect={() => handleSelectCommand(cmd.slug)}
-            className={navItemClass}
-          >
-            <Zap className="w-4 h-4 text-accent-info shrink-0" />
-            <div className="flex-1 min-w-0">
-              <span className="truncate">{cmd.name}</span>
-              {cmd.description && (
-                <span className="text-caption text-muted-foreground ml-2 truncate">{cmd.description}</span>
-              )}
-            </div>
-          </Command.Item>
-        ))}
-      </Command.Group>
-    ),
-    jobs: visibleJobs.length > 0 && (
-      <Command.Group key="jobs" heading={t('palette.groups.jobs')}>
-        {visibleJobs.map((job) => (
-          <Command.Item
-            key={job.id}
-            value={`${job.command} ${job.id}`}
-            keywords={[job.status, jobLabel(job)]}
-            onSelect={() => handleSelectJob(job.id)}
-            className={navItemClass}
-          >
-            <Briefcase className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden />
-            <span className="flex-1 truncate">{jobLabel(job)}</span>
-            {(() => {
-              const look = jobStatusLook(job)
-              return (
-                <span data-run-state={look.state} className={cn('inline-flex items-center gap-1.5 text-caption font-medium', runStateLook(look.state).text)}>
-                  <RunStateDot state={look.state} />
-                  {t(`jobs:${look.labelKey}`)}
-                </span>
-              )
-            })()}
           </Command.Item>
         ))}
       </Command.Group>
@@ -1106,7 +921,6 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
                 </div>
               )}
               {scope === 'settings' && settingsGroup}
-              {scope === 'settings' && slashCommandsGroup}
               {scope === 'missions' && groups.missions}
               {remoteGroup}
             </>

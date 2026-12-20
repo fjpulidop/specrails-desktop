@@ -1,10 +1,10 @@
 /**
  * The mission chat provider (`useAgentChat()`): conversations, the active
- * mission and its transcript, sending and the queue, PR-decision cards,
- * attention/unread marks, the compose draft and Builder mode. Live turn state
- * (tokens, tool chips) lives in the external live store, never in this
- * context. The provider composes focused hooks from `./agent-chat/`; the value
- * keeps one memoized object so consumers re-render only when a field changes.
+ * mission and its transcript, sending and the queue, attention/unread marks
+ * and the compose draft. Live turn state (tokens, tool chips) lives in the
+ * external live store, never in this context. The provider composes focused
+ * hooks from `./agent-chat/`; the value keeps one memoized object so consumers
+ * re-render only when a field changes.
  */
 import { MissionSplitViewsProvider } from './MissionSplitViewsContext'
 import { MissionSessionsProvider } from './MissionSessionsContext'
@@ -29,12 +29,11 @@ import { useAgentWsEvents } from './agent-chat/useAgentWsEvents'
 import { useConversationLoader } from './agent-chat/useConversationLoader'
 import { useAgentChatResync } from './agent-chat/useAgentChatResync'
 import { useChatPanelVisibility } from './agent-chat/useChatPanelVisibility'
-import { useBuilderMode } from './agent-chat/useBuilderMode'
 import { useAgentSending } from './agent-chat/useAgentSending'
 import { useConversationSettings } from './agent-chat/useConversationSettings'
 import { useConversationActions } from './agent-chat/useConversationActions'
 
-export type { AgentVisibility, PrDecisionSnapshotApplication, AgentChatContextValue } from './agent-chat/types'
+export type { AgentVisibility, AgentChatContextValue } from './agent-chat/types'
 export type { AgentLiveTool, AgentQueuedItem, AgentConvLive } from '../lib/live-store'
 export { describeAgentError, describeAgentErrorToast } from '../lib/agent-chat-ws'
 export { retainOptimisticRows, placeOptimisticRows } from '../lib/agent-chat-transcript'
@@ -51,43 +50,41 @@ export function AgentChatProvider({ children, fixedConversationId }: { children:
 
   // ── State: the open mission + shared bookkeeping, the list, marks, environment, draft ──
   const core = useAgentChatCore()
-  const { secondaryWindow, active, messages, liveStore, builderActiveRef, selectConversationRef, applyPrDecisionSnapshot } = core
+  const { secondaryWindow, active, messages, liveStore } = core
   const list = useConversationList()
   const { archiveScope, setArchiveScope, conversations, setConversations, conversationsLoading, conversationsError, refreshConversations } = list
   const { favoriteConversationIds, setFavoriteConversationIds, toggleFavoriteConversation } = useFavoriteConversations()
   const { unreadConversationIds, markUnread, clearUnread } = useUnreadConversations(core.activeIdRef)
   const { mcpEnabled, enablingMcp, providersReady, usableProviders, usableProvidersRef, refreshMcp, refreshProviders, enableMcpServer } = useAgentEnvironment()
   const draft = useComposeDraft(active, usableProviders)
-  const { draftPinnedProjectId, draftProvider, draftModel, draftTierLevel, draftEffort } = draft
-  const { recordAttention, reportRunAttention, attentionKinds, attentionConversationIds } = useMissionAttention(conversations, active?.id ?? null, messages)
+  const { draftPinnedProjectId, draftProvider, draftModel, draftEffort } = draft
+  const { reportRunAttention, attentionKinds, attentionConversationIds } = useMissionAttention(conversations)
 
   // ── Live events, loading and resync of the open mission ──
-  const { projectRecoveryRevision } = useAgentWsEvents(core, { handlerId, fixedConversationId, refreshConversations, setConversations, markUnread, recordAttention })
-  const { prefetchConversation, loadConversation, hydrateActivePrCards, resyncRunCards, reconcileActiveTurns } = useConversationLoader(core, { fixedConversationId, clearUnread, setConversations })
-  useAgentChatResync({ connectionStatus, projectRecoveryRevision, refreshConversations, refreshMcp, refreshProviders, hydrateActivePrCards, reconcileActiveTurns })
+  const { projectRecoveryRevision } = useAgentWsEvents(core, { handlerId, fixedConversationId, refreshConversations, setConversations, markUnread })
+  const { prefetchConversation, loadConversation, resyncActiveConversation, reconcileActiveTurns } = useConversationLoader(core, { fixedConversationId, clearUnread, setConversations })
+  useAgentChatResync({ connectionStatus, projectRecoveryRevision, refreshConversations, refreshMcp, refreshProviders, resyncActiveConversation, reconcileActiveTurns })
 
   // ── Surfaces and actions ──
   const { visibility, setVisibility, open, close, minimize, toggle } = useChatPanelVisibility(core, {
     fixedConversationId, archiveScopeRef: list.archiveScopeRef, listGenerationRef: list.listGenerationRef, scopeCacheRef: list.scopeCacheRef,
     setConversations, loadConversation, refreshConversations, refreshMcp, refreshProviders,
   })
-  const { builderActive, builderSession, enterBuilderMode, exitBuilderMode } = useBuilderMode({ builderActiveRef, secondaryWindow, fixedConversationId, uiMode, open })
   const { materializeDraftConversation, send, abort, editQueuedMessage, steerQueuedMessage, removeQueuedMessage, wasQueueConsumed } = useAgentSending(core, {
-    setConversations, draftPinRef: draft.draftPinRef, draftConvRef: draft.draftConvRef, reconcileActiveTurns, hydrateActivePrCards,
+    setConversations, draftPinRef: draft.draftPinRef, draftConvRef: draft.draftConvRef, reconcileActiveTurns, resyncActiveConversation,
   })
-  const { setTier, cycleTier, setProvider, setModel, setEffort, setPinnedProject, beginMissionSelection, pendingSelectionRef } = useConversationSettings(core, {
+  const { setProvider, setModel, setEffort, setPinnedProject, beginMissionSelection, pendingSelectionRef } = useConversationSettings(core, {
     fixedConversationId, uiMode, activeProjectId, setActiveProjectId, setConversations, draft,
   })
   const {
     startNewConversation, newConversation, selectConversation,
     archiveConversation, unarchiveConversation, deleteConversation, renameConversation,
   } = useConversationActions(core, {
-    fixedConversationId, uiMode, activeProjectId, pushUndo, draft, usableProvidersRef, exitBuilderMode, loadConversation,
+    fixedConversationId, uiMode, activeProjectId, pushUndo, draft, usableProvidersRef, loadConversation,
     pendingSelectionRef, setVisibility, archiveScopeRef: list.archiveScopeRef, listGenerationRef: list.listGenerationRef,
     scopeCacheRef: list.scopeCacheRef, conversationsRef: list.conversationsRef, setConversations,
     setConversationsError: list.setConversationsError, refreshConversations, setFavoriteConversationIds,
   })
-  selectConversationRef.current = selectConversation
 
   const value = useMemo<AgentChatContextValue>(() => ({
     visibility, open, close, minimize, toggle,
@@ -95,23 +92,21 @@ export function AgentChatProvider({ children, fixedConversationId }: { children:
     unreadConversationIds, attentionConversationIds, attentionKinds, favoriteConversationIds,
     mcpEnabled, enablingMcp, enableMcpServer, providersReady,
     send, abort, editQueuedMessage, steerQueuedMessage, removeQueuedMessage, wasQueueConsumed,
-    cycleTier, setTier, setProvider, setModel, setPinnedProject,
+    setProvider, setModel, setPinnedProject,
     newConversation, startNewConversation, materializeDraftConversation, draftPinnedProjectId,
-    draftProvider, draftModel, draftTierLevel, draftEffort, setEffort,
+    draftProvider, draftModel, draftEffort, setEffort,
     selectConversation, prefetchConversation, beginMissionSelection, archiveConversation, unarchiveConversation, deleteConversation, renameConversation, toggleFavoriteConversation, refreshConversations,
-    resyncRunCards, reportRunAttention, applyPrDecisionSnapshot,
-    builderMode: { active: builderActive, enter: enterBuilderMode, exit: exitBuilderMode, session: builderSession },
+    reportRunAttention,
   }), [
     visibility, open, close, minimize, toggle,
-    builderActive, enterBuilderMode, exitBuilderMode, builderSession,
     conversations, active, messages, archiveScope, setArchiveScope, conversationsLoading, conversationsError, unreadConversationIds, attentionConversationIds, attentionKinds, favoriteConversationIds,
     mcpEnabled, enablingMcp, enableMcpServer, providersReady,
     send, abort, editQueuedMessage, steerQueuedMessage, removeQueuedMessage, wasQueueConsumed,
-    cycleTier, setTier, setProvider, setModel, setPinnedProject,
+    setProvider, setModel, setPinnedProject,
     newConversation, startNewConversation, materializeDraftConversation, draftPinnedProjectId,
-    draftProvider, draftModel, draftTierLevel, draftEffort, setEffort,
+    draftProvider, draftModel, draftEffort, setEffort,
     selectConversation, prefetchConversation, beginMissionSelection, archiveConversation, unarchiveConversation, deleteConversation, renameConversation, toggleFavoriteConversation, refreshConversations,
-    resyncRunCards, reportRunAttention, applyPrDecisionSnapshot,
+    reportRunAttention,
   ])
 
   // The split layout drops panes of archived or deleted missions; only the main window keeps it across reloads.
@@ -141,8 +136,7 @@ export function AgentChatProvider({ children, fixedConversationId }: { children:
 
 /**
  * Returns the agent chat API, or a safe no-op when rendered outside the provider
- * (mirrors useMinimizedChats — keeps components like ArcSidebar mountable in
- * isolation / tests without a provider).
+ * (keeps components like ArcSidebar mountable in isolation / tests without a provider).
  */
 export function useAgentChat(): AgentChatContextValue {
   return useContext(AgentChatContext) ?? NOOP_AGENT_CHAT

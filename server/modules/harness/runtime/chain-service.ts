@@ -1,0 +1,185 @@
+/**
+ * Chains as the person sees and changes them: what a chain looks like to whoever shows
+ * it, and putting one together, launching it, holding it and dissolving it.
+ *
+ * Building the Specs of a chain one after another is `chain-build.ts`.
+ */
+import { SpecChainError, adoptChain, chainListOrder, personStartRefusal, chainOfSpec, chainPlace, chainProgress, changeChain, holdChain, launchChain, memberFinished, newChain, type ChainInput, type ChainMember, type ChainProgress, type SpecChain } from '../../specs/domain/spec-chain'
+import { activeCriteria, setRule, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
+import { deleteSpecChain, listSpecChains, nextSpecChainId, readSpecChain, writeSpecChain } from '../../specs/runtime/spec-record-store'
+import { SpecNotFoundError, changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
+import type { BuildEnv } from './build-service'
+import { readRailState } from './rail-supervisor'
+import { onRail, railStanding, type RailStanding } from './rail-view'
+import { readSpecWorkspace } from './spec-workspace'
+
+const now = (env: BuildEnv): string => env.now?.() ?? new Date().toISOString()
+
+/** The Spec of a card, or nothing when the card is gone. */
+function recordOf(env: BuildEnv, id: number): SpecRecord | undefined {
+  try { return loadSpec(env, id).record } catch (error) { if (error instanceof SpecNotFoundError) return undefined; throw error }
+}
+function memberOf(env: BuildEnv, record: SpecRecord): ChainMember {
+  return { id: record.id, title: record.title, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(readRailState(env, record.id)?.finished ? { railFinished: true } : {}) }
+}
+
+/** The Specs of a chain that still exist, in its order, with what the chain needs to know of each. */
+export function chainRecords(env: BuildEnv, chain: Pick<SpecChain, 'specs'>): Array<{ record: SpecRecord; member: ChainMember }> {
+  return chain.specs.flatMap(id => { const record = recordOf(env, id); return record ? [{ record, member: memberOf(env, record) }] : [] })
+}
+
+export function loadChain(env: BuildEnv, id: string): SpecChain {
+  const chain = readSpecChain(env.projectHome, id)
+  if (!chain) throw new SpecChainError('unknown-chain', `There is no chain ${id}`)
+  return chain
+}
+
+interface ChainMemberView {
+  id: number
+  title: string
+  state: SpecRecord['state']
+  mode?: SpecRecord['mode']
+  /** The conversation that builds it, once it has one. */
+  conversationId?: string
+  criteria: { total: number; proven: number }
+  stop?: SpecStop
+  /** Nothing is left to do on it before the next one starts. */
+  finished: boolean
+  /** The chain was launched and this Spec waits for that one. */
+  waitsFor?: number
+  /**
+   * How its rail stands, while it is on one: says more than its state. A delivered Spec whose pull
+   * request's checks are still watched is not done, and the chain does not go on until it is.
+   */
+  standing?: RailStanding
+}
+/** A chain as it is shown: itself, how far it is, and each of its Specs. */
+export interface ChainView extends ChainProgress {
+  id: string
+  name: string
+  state: SpecChain['state']
+  conversationId?: string
+  engine?: SpecChain['engine']
+  heldReason?: string
+  createdAt: string
+  updatedAt: string
+  launchedAt?: string
+  doneAt?: string
+  /** The branch its Specs share, once the first one started. */
+  branch?: string
+  /** Its pull request, once the first one was delivered to a remote. */
+  prUrl?: string
+  /** Who builds its Specs: the agent the person chose, else the one of the mission that planned it, else the project's. */
+  builtBy?: SpecChain['engine']
+  members: ChainMemberView[]
+}
+
+export function chainView(env: BuildEnv, chain: SpecChain): ChainView {
+  const entries = chainRecords(env, chain)
+  const members = entries.map(entry => entry.member)
+  const branch = entries.map(entry => readSpecWorkspace(env.projectHome, entry.record.id)?.repositories[0]?.branch).find(Boolean)
+  const prUrl = entries.map(entry => entry.record.delivery?.prUrl).filter(Boolean).at(-1)
+  const builtBy = chainEngineOf(env, chain)
+  return {
+    id: chain.id, name: chain.name, state: chain.state, ...chainProgress(chain, members),
+    ...(chain.conversationId ? { conversationId: chain.conversationId } : {}), ...(chain.engine ? { engine: chain.engine } : {}), ...(chain.heldReason ? { heldReason: chain.heldReason } : {}),
+    createdAt: chain.createdAt, updatedAt: chain.updatedAt, ...(chain.launchedAt ? { launchedAt: chain.launchedAt } : {}), ...(chain.doneAt ? { doneAt: chain.doneAt } : {}),
+    ...(branch ? { branch } : {}), ...(prUrl ? { prUrl } : {}), ...(builtBy ? { builtBy } : {}),
+    members: entries.map(({ record, member }) => {
+      const criteria = activeCriteria(record)
+      const place = chainPlace(chain, members, record.id)
+      return {
+        id: record.id, title: record.title, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(record.conversationId ? { conversationId: record.conversationId } : {}),
+        criteria: { total: criteria.length, proven: criteria.filter(criterion => record.proofs.some(proof => proof.criterionId === criterion.id)).length },
+        // Why it is stopped, while it is: a Spec that went on or was discarded keeps its last stop on file, and that is not where it stands.
+        ...(record.state === 'stopped' && record.stop ? { stop: record.stop } : {}), finished: memberFinished(member), ...(place?.waitsFor ? { waitsFor: place.waitsFor } : {}),
+        // From the rail's own record: what live facts add (a turn running, a delivery in course) only refines it.
+        ...(onRail(record) ? { standing: railStanding(record, readRailState(env, record.id), undefined, false) } : {}),
+      }
+    }),
+  }
+}
+/** Who builds the Specs of a chain: the agent the person chose for it, else the mission's that planned it, else the project's. */
+export function chainEngineOf(env: BuildEnv, chain: Pick<SpecChain, 'engine' | 'conversationId'>): SpecChain['engine'] {
+  return chain.engine ?? env.chainEngine?.(chain.conversationId)
+}
+
+/** The chains of a project, in the order every client lists them (see `chainListOrder`). */
+export function chainViews(env: BuildEnv): ChainView[] { return listSpecChains(env.projectHome).map(chain => chainView(env, chain)).sort(chainListOrder) }
+
+/** The chain a Spec is in, if any. */
+export function chainOf(env: BuildEnv, specId: number): SpecChain | undefined { return chainOfSpec(listSpecChains(env.projectHome), specId) }
+
+/** The plan a conversation holds: its newest chain that is not finished, else its newest one. */
+export function chainOfConversation(env: BuildEnv, conversationId: string): SpecChain | undefined {
+  const own = listSpecChains(env.projectHome).filter(chain => chain.conversationId === conversationId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  return own.find(chain => chain.state !== 'done') ?? own[0]
+}
+
+function world(env: BuildEnv): { find: (id: number) => ChainMember | undefined; taken: (id: number) => string | undefined } {
+  const chains = listSpecChains(env.projectHome)
+  return {
+    find: id => { const record = recordOf(env, id); return record ? memberOf(env, record) : undefined },
+    taken: id => chainOfSpec(chains, id)?.id,
+  }
+}
+
+export function createChain(env: BuildEnv, input: ChainInput): SpecChain {
+  const { find, taken } = world(env)
+  return writeSpecChain(env.projectHome, newChain(nextSpecChainId(env.projectHome), input, find, taken, now(env)))
+}
+
+export function updateChain(env: BuildEnv, id: string, input: ChainInput): SpecChain {
+  const { find, taken } = world(env)
+  return writeSpecChain(env.projectHome, changeChain(loadChain(env, id), input, find, taken, now(env)))
+}
+
+/**
+ * The person launches a chain. `rules` are theirs: each one is set on every Spec of the chain
+ * that has not been started, so the whole chain runs under the same ones. Nothing is written
+ * unless every rule is valid and the chain can be launched.
+ */
+export function launchChainByPerson(env: BuildEnv, id: string, options: { rules?: Record<string, unknown>; engine?: unknown } = {}): { chain: SpecChain; changes: SpecChange[] } {
+  const at = now(env)
+  let chain = loadChain(env, id)
+  if (options.engine !== undefined) { const { find, taken } = world(env); chain = changeChain(chain, { engine: options.engine }, find, taken, at) }
+  const entries = chainRecords(env, chain)
+  const launched = launchChain(chain, entries.map(entry => entry.member), at)
+  const rules = Object.entries(options.rules ?? {})
+  const waiting = entries.filter(entry => entry.record.state === 'saved')
+  // Tried on every Spec before any is written: a rule that one of them refuses changes none.
+  for (const { record } of waiting) rules.reduce((current, [rule, value]) => setRule(current, rule, value ?? undefined, at), record)
+  // Only what moves is written: a rule a Spec already has as asked, or a default it never left, is not a change.
+  const moves = (record: SpecRecord): Array<[string, unknown]> => rules.filter(([rule, value]) => {
+    const held = (record.rules as Record<string, unknown>)[rule]
+    return value === null || value === undefined ? held !== undefined : JSON.stringify(held) !== JSON.stringify(value)
+  })
+  const changes = waiting.filter(({ record }) => moves(record).length > 0)
+    .map(({ record }) => changeSpec(env, record.id, (current, when) => moves(current).reduce((next, [rule, value]) => setRule(next, rule, value ?? undefined, when), current)))
+  return { chain: writeSpecChain(env.projectHome, launched), changes }
+}
+
+/** Why the person may not start this saved Spec by itself, when it is part of a chain that keeps another order; null when it may. */
+export function chainStartRefusal(env: BuildEnv, specId: number): string | null {
+  const chain = chainOf(env, specId)
+  return chain ? personStartRefusal(chain, chainRecords(env, chain).map(entry => entry.member), specId) : null
+}
+
+/** The chain of a Spec that was just started runs, when the Spec was its first to be build: its plan is under way. The chain, if it moved. */
+export function adoptChainOf(env: BuildEnv, specId: number): SpecChain | undefined {
+  const chain = chainOf(env, specId)
+  const adopted = chain ? adoptChain(chain, chainRecords(env, chain).map(entry => entry.member), now(env)) : null
+  return adopted ? writeSpecChain(env.projectHome, adopted) : undefined
+}
+
+export function holdChainByPerson(env: BuildEnv, id: string): SpecChain {
+  return writeSpecChain(env.projectHome, holdChain(loadChain(env, id), now(env)))
+}
+
+/** Forgets the chain. Its Specs stay as they are, each on its own from here on. */
+export function dissolveChain(env: BuildEnv, id: string): SpecChain {
+  const chain = loadChain(env, id)
+  if (chain.state === 'running') throw new SpecChainError('invalid-state', 'This chain is running: hold it before dissolving it')
+  deleteSpecChain(env.projectHome, id)
+  return chain
+}

@@ -1,0 +1,66 @@
+// The chains of a project, shared by every surface that shows one (the rails list, a
+// card's place in its chain, the plan of a conversation). Loaded once per project on
+// first use and kept current by `spec_chain_updated` frames; a change to any Spec of the
+// project reads them again, because a chain says how each of its Specs stands
+// (see hooks/useSpecChains.ts). No React here.
+
+import { specApi } from './spec-record-api'
+import type { SpecChain } from './spec-record'
+
+interface Entry { chains: readonly SpecChain[]; loaded: boolean; loading: Promise<void> | null; again: boolean; listeners: Set<() => void> }
+
+const EMPTY: readonly SpecChain[] = []
+const entries = new Map<string, Entry>()
+
+function entry(projectId: string): Entry {
+  let found = entries.get(projectId)
+  if (!found) { found = { chains: EMPTY, loaded: false, loading: null, again: false, listeners: new Set() }; entries.set(projectId, found) }
+  return found
+}
+function publish(target: Entry, chains: readonly SpecChain[]): void {
+  target.chains = chains
+  for (const listener of target.listeners) listener()
+}
+
+export const specChainsStore = {
+  read(projectId: string | null): readonly SpecChain[] { return projectId ? entry(projectId).chains : EMPTY },
+  subscribe(projectId: string | null, listener: () => void): () => void {
+    if (!projectId) return () => undefined
+    const target = entry(projectId)
+    target.listeners.add(listener)
+    return () => { target.listeners.delete(listener) }
+  },
+  /** Loads a project's chains unless they are loaded or loading. A failure leaves them as they were and is retried by the next call. */
+  ensure(projectId: string | null): Promise<void> {
+    if (!projectId) return Promise.resolve()
+    const target = entry(projectId)
+    if (target.loaded) return Promise.resolve()
+    return target.loading ?? specChainsStore.reload(projectId)
+  },
+  /** Reads them again. Asked while a read is running, it runs once more when that one ends: many Specs changing at once cost two reads, not one each. */
+  reload(projectId: string): Promise<void> {
+    const target = entry(projectId)
+    if (target.loading) { target.again = true; return target.loading }
+    // An answer that is not a list (a server from before chains) reads as no chains.
+    const run: Promise<void> = specApi.chains(projectId).then((chains) => { target.loaded = true; publish(target, Array.isArray(chains) ? chains : EMPTY) }, () => undefined).finally(() => {
+      target.loading = null
+      if (target.again) { target.again = false; void specChainsStore.reload(projectId) }
+    })
+    target.loading = run
+    return run
+  },
+  /** A chain changed, or was dissolved (`chain` null). */
+  apply(projectId: string, chainId: string, chain: SpecChain | null): void {
+    const target = entry(projectId)
+    if (!target.loaded) return
+    const rest = target.chains.filter((item) => item.id !== chainId)
+    if (!chain) { publish(target, rest); return }
+    const at = target.chains.findIndex((item) => item.id === chainId)
+    publish(target, at === -1 ? [...target.chains, chain] : target.chains.map((item) => (item.id === chainId ? chain : item)))
+  },
+  /** Whether a project has any chain: a project with none is not asked again for every Spec that changes. */
+  any(projectId: string): boolean { return entry(projectId).chains.length > 0 },
+  loadedProjects(): string[] { return [...entries].filter(([, value]) => value.loaded).map(([projectId]) => projectId) },
+  /** Tests start from nothing. */
+  reset(): void { entries.clear() },
+}

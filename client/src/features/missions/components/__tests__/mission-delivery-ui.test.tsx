@@ -21,7 +21,7 @@ vi.mock('../../../providers/hooks/useAvailableProviders', () => ({
 
 const conversation = (id: string) => ({
   id, title: null, provider: 'claude', model: null, session_id: null,
-  pinned_project_id: null, tier_level: 3 as const, created_at: '', updated_at: '',
+  pinned_project_id: null, created_at: '', updated_at: '',
 })
 
 vi.mock('../../lib/agent-api', async (orig) => {
@@ -38,8 +38,8 @@ vi.mock('../../lib/agent-api', async (orig) => {
     getMcpStatus: vi.fn(async () => ({ enabled: true, running: true })),
     enableMcp: vi.fn(async () => {}),
     getAgentModels: vi.fn(async () => ({ models: [{ value: 'sonnet', label: 'Sonnet 5.5', default: true }], supportsImageInput: true, customModelAliases: false, efforts: ['low', 'medium', 'high'] })),
-    getMissionAutonomy: vi.fn(),
-    patchMissionAutonomy: vi.fn(),
+    getMissionPlanReminder: vi.fn(),
+    patchMissionPlanReminder: vi.fn(),
   }
 })
 
@@ -69,7 +69,7 @@ import { __clearComposerDrafts } from '../../lib/agent-composer-drafts'
 import { inputEditor } from './editor-harness'
 import { MissionExtensionsProvider, type MissionExtensions } from '../../context/MissionExtensionsContext'
 import { AgentMissionHealthLine, parseMissionHealthRow } from '../AgentMissionHealthLine'
-import { MissionAutonomyPanel } from '../MissionAutonomyPanel'
+import { MissionPlanReminderPanel } from '../MissionPlanReminderPanel'
 
 let chat: ReturnType<typeof useAgentChat> | null = null
 let queued: readonly { queueId: string; deliveryMode?: string }[] = []
@@ -153,7 +153,7 @@ describe('a repeated message', () => {
   })
 })
 
-describe('quiet delivery and autonomy lines', () => {
+describe('quiet delivery lines (and automatic continuations already in a history)', () => {
   const row = (content: Record<string, unknown>) => JSON.stringify(content)
 
   it('parses only real events and ignores other rows', () => {
@@ -183,60 +183,41 @@ describe('quiet delivery and autonomy lines', () => {
   })
 })
 
-describe('Advanced autonomy settings', () => {
-  const view = (patch: Partial<agentApi.MissionAutonomyView> = {}): agentApi.MissionAutonomyView => ({
-    settings: { autoContinue: true, maxAutoContinuesPerDay: 6, backgroundMaxHours: 8 },
-    overrides: {}, defaults: { autoContinue: true, maxAutoContinuesPerDay: 6, backgroundMaxHours: 8 },
-    continues: ['2026-12-12T02:00:00.000Z'], applies: true, ...patch,
+describe('Advanced plan reminder settings', () => {
+  const view = (patch: Partial<agentApi.MissionPlanReminderView> = {}): agentApi.MissionPlanReminderView => ({
+    settings: { planNudge: true, planStaleMinutes: 10 },
+    overrides: {}, defaults: { planNudge: true, planStaleMinutes: 10 }, ...patch,
   })
 
-  it('shows the defaults, saves a change and restores the defaults', async () => {
-    vi.mocked(agentApi.getMissionAutonomy).mockResolvedValue(view())
-    vi.mocked(agentApi.patchMissionAutonomy).mockResolvedValue(view({ settings: { autoContinue: false, maxAutoContinuesPerDay: 6, backgroundMaxHours: 8 }, overrides: { autoContinue: false } }))
-    render(<MissionAutonomyPanel conversationId="c1" onBack={() => {}} />)
-    const toggle = await screen.findByTestId('mission-autonomy-auto-continue')
-    await waitFor(() => expect(toggle).toBeChecked())
-    expect(screen.getByTestId('mission-autonomy-used')).toHaveTextContent('1 of 6 used in the last 24 h')
-    expect(screen.queryByTestId('mission-autonomy-reset')).toBeNull()
-    await act(async () => { fireEvent.click(toggle) })
-    expect(agentApi.patchMissionAutonomy).toHaveBeenCalledWith('c1', { autoContinue: false })
-    await waitFor(() => expect(toggle).not.toBeChecked())
-    vi.mocked(agentApi.patchMissionAutonomy).mockResolvedValue(view())
-    await act(async () => { fireEvent.click(screen.getByTestId('mission-autonomy-reset')) })
-    expect(agentApi.patchMissionAutonomy).toHaveBeenLastCalledWith('c1', null)
+  it('shows only the plan reminder: no automatic continuation, daily cap or background hours', async () => {
+    vi.mocked(agentApi.getMissionPlanReminder).mockResolvedValue(view())
+    render(<MissionPlanReminderPanel conversationId="c1" onBack={() => {}} />)
+    await waitFor(() => expect(screen.getByTestId('mission-plan-reminder-nudge')).toBeChecked())
+    expect(screen.getByTestId('mission-plan-reminder-panel')).toHaveTextContent('Keep the plan current')
+    for (const gone of ['mission-autonomy-auto-continue', 'mission-autonomy-per-day', 'mission-autonomy-hours', 'mission-autonomy-used']) {
+      expect(screen.queryByTestId(gone)).toBeNull()
+    }
+    expect(screen.queryByTestId('mission-plan-reminder-reset')).toBeNull()
   })
 
-  it('clamps a number and says when the mission is not autonomous', async () => {
-    vi.mocked(agentApi.getMissionAutonomy).mockResolvedValue(view({ applies: false }))
-    vi.mocked(agentApi.patchMissionAutonomy).mockResolvedValue(view({ applies: false, settings: { autoContinue: true, maxAutoContinuesPerDay: 24, backgroundMaxHours: 8 } }))
-    render(<MissionAutonomyPanel conversationId="c1" onBack={() => {}} />)
-    expect(await screen.findByText(/Autonomous permission level/)).toBeInTheDocument()
-    const perDay = await screen.findByTestId('mission-autonomy-per-day')
-    await waitFor(() => expect(perDay).toHaveValue(6))
-    fireEvent.change(perDay, { target: { value: '99' } })
-    await act(async () => { fireEvent.blur(perDay) })
-    expect(agentApi.patchMissionAutonomy).toHaveBeenCalledWith('c1', { maxAutoContinuesPerDay: 24 })
-  })
-
-  it('turns off or tunes the stale-plan reminder (every mission), and hides it on a server without it', async () => {
-    const withPlan = (planNudge: boolean) => view({ applies: false, settings: { autoContinue: true, maxAutoContinuesPerDay: 6, backgroundMaxHours: 8, planNudge, planStaleMinutes: 10 } })
-    vi.mocked(agentApi.getMissionAutonomy).mockResolvedValue(withPlan(true))
-    vi.mocked(agentApi.patchMissionAutonomy).mockResolvedValueOnce(withPlan(true)).mockResolvedValueOnce(withPlan(false))
-    const { unmount } = render(<MissionAutonomyPanel conversationId="c1" onBack={() => {}} />)
-    const nudge = await screen.findByTestId('mission-autonomy-plan-nudge')
-    expect(nudge).toBeChecked()
-    expect(screen.getByTestId('mission-autonomy-plan')).toHaveTextContent('Keep the plan current')
-    const stale = screen.getByTestId('mission-autonomy-plan-stale')
+  it('turns off or tunes the stale-plan reminder, clamps the minutes and restores the defaults', async () => {
+    const changed = (planNudge: boolean, planStaleMinutes = 10) => view({ settings: { planNudge, planStaleMinutes }, overrides: { ...(planNudge ? {} : { planNudge }), ...(planStaleMinutes !== 10 ? { planStaleMinutes } : {}) } })
+    vi.mocked(agentApi.getMissionPlanReminder).mockResolvedValue(view())
+    vi.mocked(agentApi.patchMissionPlanReminder).mockResolvedValueOnce(changed(true, 2)).mockResolvedValueOnce(changed(false, 2))
+    render(<MissionPlanReminderPanel conversationId="c1" onBack={() => {}} />)
+    const nudge = await screen.findByTestId('mission-plan-reminder-nudge')
+    await waitFor(() => expect(nudge).not.toBeDisabled())
+    const stale = screen.getByTestId('mission-plan-reminder-stale')
+    await waitFor(() => expect(stale).toHaveValue(10))
     fireEvent.change(stale, { target: { value: '1' } })
     await act(async () => { fireEvent.blur(stale) })
-    expect(agentApi.patchMissionAutonomy).toHaveBeenCalledWith('c1', { planStaleMinutes: 2 })
-    await act(async () => { fireEvent.click(nudge) })
-    expect(agentApi.patchMissionAutonomy).toHaveBeenLastCalledWith('c1', { planNudge: false })
-    await waitFor(() => expect(screen.getByTestId('mission-autonomy-plan-stale')).toBeDisabled())
-    unmount()
-    vi.mocked(agentApi.getMissionAutonomy).mockResolvedValue(view())
-    render(<MissionAutonomyPanel conversationId="c1" onBack={() => {}} />)
-    await screen.findByTestId('mission-autonomy-auto-continue')
-    expect(screen.queryByTestId('mission-autonomy-plan')).toBeNull()
+    expect(agentApi.patchMissionPlanReminder).toHaveBeenCalledWith('c1', { planStaleMinutes: 2 })
+    await act(async () => { fireEvent.click(screen.getByTestId('mission-plan-reminder-nudge')) })
+    expect(agentApi.patchMissionPlanReminder).toHaveBeenLastCalledWith('c1', { planNudge: false })
+    await waitFor(() => expect(screen.getByTestId('mission-plan-reminder-stale')).toBeDisabled())
+    vi.mocked(agentApi.patchMissionPlanReminder).mockResolvedValue(view())
+    await act(async () => { fireEvent.click(screen.getByTestId('mission-plan-reminder-reset')) })
+    expect(agentApi.patchMissionPlanReminder).toHaveBeenLastCalledWith('c1', null)
+    await waitFor(() => expect(screen.queryByTestId('mission-plan-reminder-reset')).toBeNull())
   })
 })

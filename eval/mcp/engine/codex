@@ -1,10 +1,9 @@
 #!/usr/bin/env node
-// Scripted stand-in for the `codex` CLI on the isolated server's PATH, so a run
-// switched to Codex (S4) never reaches OpenAI. `exec` turns stream Codex-shaped
-// JSONL: heartbeats for $EVAL_ENGINE_STALL_S seconds (default 30), then a
-// completed turn whose final message satisfies the --output-schema, if any.
+// Scripted stand-in for the `codex` CLI on the isolated server's PATH, so Specrails
+// work on Codex never reaches OpenAI. `app-server` plays mission turns
+// (engine/codex-app-server.mjs); `exec` answers one turn as Codex-shaped JSONL.
 import fs from 'node:fs'
-import { minimalInstance } from './scripted.mjs'
+import { minimalInstance, isReaderTurn, READER_ANSWER } from './scripted.mjs'
 
 const args = process.argv.slice(2)
 const log = entry => { if (process.env.EVAL_ENGINE_LOG) try { fs.appendFileSync(process.env.EVAL_ENGINE_LOG, JSON.stringify({ at: new Date().toISOString(), cwd: process.cwd(), engine: 'codex', ...entry }) + '\n') } catch { /* best effort */ } }
@@ -13,8 +12,8 @@ const HELP = 'Usage: codex exec [OPTIONS] [PROMPT]\n       codex exec resume [OP
 if (args.includes('--help') || args.includes('-h')) { process.stdout.write(HELP); process.exit(0) }
 if (args[0] === '--version' || args[0] === '-V') { console.log('codex-cli 0.171.0'); process.exit(0) }
 if (args[0] === 'login' && args[1] === 'status') { console.log('Logged in using ChatGPT'); process.exit(0) }
-// Core confirms reasoning-effort support from the client's own catalog (`codex debug models`); without it a run
-// switched to Codex with an effort fails "effort … is not confirmed for codex-cli" (seen live in S4).
+// Core confirms reasoning-effort support from the client's own catalog (`codex debug models`); without it work on
+// Codex with an effort fails "effort … is not confirmed for codex-cli".
 if (args[0] === 'debug' && args[1] === 'models') {
   const levels = ['low', 'medium', 'high', 'xhigh', 'max', 'ultra']
   const slugs = ['gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6.3-astra', 'gpt-6-sol', 'gpt-6-luna', 'gpt-6.1-sol', 'gpt-6-astra', 'gpt-6.2-astra', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna']
@@ -29,24 +28,20 @@ if (subcommand === 'app-server') { const { serveAppServer } = await import('./co
 else if (args[0] !== 'exec') { log({ refused: args.slice(0, 3) }); console.error('eval engine: only `codex exec` turns are scripted'); process.exit(2) }
 
 if (args[0] === 'exec') runExec()
+/** One `codex exec` turn: the reader of an Intent gets no marks, a schema its smallest value, the rest "Done.". */
 function runExec() {
-const schemaFile = args[args.indexOf('--output-schema') + 1]
-let schema
-try { schema = args.includes('--output-schema') ? JSON.parse(fs.readFileSync(schemaFile, 'utf8')) : undefined } catch { schema = undefined }
-const thread = args[0] === 'exec' && args[1] === 'resume' ? args.find((a, i) => i > 1 && /^[0-9a-f-]{8,}$/i.test(a)) ?? `eval-${process.pid}` : `eval-${process.pid}-${Date.now()}`
-const emit = e => process.stdout.write(JSON.stringify(e) + '\n')
-log({ mode: 'stall', schema: schema ? Object.keys(schema.properties ?? {}) : null })
-emit({ type: 'thread.started', thread_id: thread })
-emit({ type: 'turn.started' })
-let n = 0
-const beat = setInterval(() => emit({ type: 'item.completed', item: { id: `item_${n++}`, type: 'reasoning', text: `Working (${n})…` } }), 4000)
-const seconds = Number(process.env.EVAL_ENGINE_STALL_S ?? 30)
-for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => process.exit(143))
-if (seconds > 0) setTimeout(() => {
-  clearInterval(beat)
-  const text = schema ? JSON.stringify(minimalInstance(schema)) : 'Done.'
-  emit({ type: 'item.completed', item: { id: `item_${n++}`, type: 'agent_message', text } })
+  const schemaFile = args[args.indexOf('--output-schema') + 1]
+  let schema
+  try { schema = args.includes('--output-schema') ? JSON.parse(fs.readFileSync(schemaFile, 'utf8')) : undefined } catch { schema = undefined }
+  const thread = args[1] === 'resume' ? args.find((a, i) => i > 1 && /^[0-9a-f-]{8,}$/i.test(a)) ?? `eval-${process.pid}` : `eval-${process.pid}-${Date.now()}`
+  // The prompt rides in the arguments (stdin may stay open: it is never read).
+  const reader = isReaderTurn(args.join('\n'))
+  const emit = e => process.stdout.write(JSON.stringify(e) + '\n')
+  log({ mode: 'exec', role: reader ? 'reader' : schema ? 'structured' : 'text' })
+  emit({ type: 'thread.started', thread_id: thread })
+  emit({ type: 'turn.started' })
+  const text = reader ? READER_ANSWER : schema ? JSON.stringify(minimalInstance(schema)) : 'Done.'
+  emit({ type: 'item.completed', item: { id: 'item_0', type: 'agent_message', text } })
   emit({ type: 'turn.completed', usage: { input_tokens: 120, cached_input_tokens: 0, output_tokens: 30 } })
   process.exit(0)
-}, seconds * 1000)
 }

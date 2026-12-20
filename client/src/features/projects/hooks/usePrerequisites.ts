@@ -47,7 +47,7 @@ interface UsePrerequisitesResult {
   recheck: () => Promise<void>
 }
 
-export interface UsePrerequisitesOptions {
+interface UsePrerequisitesOptions {
   /**
    * Whether the surface that shows the prerequisites is open. Only an open one
    * reads them (and re-reads on window focus): each read may make the server

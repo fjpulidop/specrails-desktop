@@ -1,6 +1,5 @@
 {
   "palette": {
-    "label": "コマンドパレット",
     "searchPlaceholder": "検索、または # @ / ? を入力して絞り込み…",
     "searchPlaceholderAgent": "検索、または # @ / ? を入力して絞り込み…",
     "noResults": "結果が見つかりません。",
@@ -9,23 +8,19 @@
       "jumpBackIn": "再開する",
       "projects": "プロジェクト",
       "missions": "ミッション",
-      "spec": "スペック",
-      "jobs": "ジョブ",
       "navigation": "ナビゲーション",
       "actions": "アクション",
       "recentActions": "最近のアクション",
       "recentPlaces": "最近の場所",
       "settings": "設定",
-      "specs": "スペック",
+      "specs": "Spec",
       "files": "ファイル",
-      "logs": "ジョブログ",
       "docs": "ガイド"
     },
     "nav": {
       "dashboard": "ダッシュボード",
       "desktopAnalytics": "Desktop 分析",
       "projectAnalytics": "プロジェクト分析",
-      "activityFeed": "アクティビティフィード",
       "desktopSettings": "設定",
       "docs": "ドキュメント",
       "replayTour": "ツアーをもう一度見る"
@@ -53,16 +48,8 @@
       "verbs": "新規,作成,追加,起動,実行,移動,開く,切り替え,切替,移る,引き継ぎ,一時停止,再開,元に戻す,表示,開始,復元,new,launch,move,open,switch,run,toggle,go,undo,選択,保存,解除,削除,select,save,clear,delete",
       "back": "戻る",
       "newSpec": "新しい Spec",
-      "newSpecExplore": "新しい Spec（探索）",
-      "launchSpec": "Rail で Spec を起動",
-      "launchSpecN": "#{{id}} を Rail で起動",
       "moveSpec": "Spec の移動先",
       "moveSpecN": "#{{id}} の移動先",
-      "openReview": "レビューを開く",
-      "openReviewN": "#{{id}} のレビューを開く",
-      "handOffFlow": "Intent を引き継ぐ",
-      "pauseFlow": "Intent を一時停止",
-      "resumeFlow": "Intent を再開",
       "newMission": "新しいミッション",
       "switchTheme": "テーマを切り替え",
       "switchToMission": "ミッションモードに切り替え",
@@ -70,7 +57,6 @@
       "openAppSettings": "設定を開く",
       "openProjectSettings": "プロジェクト設定を開く",
       "switchProject": "プロジェクトを切り替え",
-      "runLoop": "ループを実行",
       "toggleLeftSidebar": "左サイドバーを切り替え",
       "toggleRightSidebar": "右サイドバーを切り替え",
       "goBack": "戻る",
@@ -78,11 +64,6 @@
       "undoLast": "元に戻す: {{label}}",
       "recentlyDeleted": "最近削除した項目",
       "pages": {
-        "railTitle": "#{{id}} の Rail",
-        "railPlaceholder": "Rail を選択...",
-        "railRunning": "実行中",
-        "railHasSpec": "すでに追加済み",
-        "noRails": "利用できる Rail がありません。",
         "statusTitle": "#{{id}} の移動先",
         "statusPlaceholder": "ステータスを選択...",
         "noStatuses": "利用できるステータスがありません。",
@@ -100,9 +81,6 @@
         "projectTitle": "プロジェクト",
         "projectPlaceholder": "プロジェクトを選択...",
         "noProjects": "他のプロジェクトはありません。",
-        "loopTitle": "今すぐ実行できるループ",
-        "loopPlaceholder": "ループを選択...",
-        "noLoops": "Spec なしで実行できるループはありません。",
         "loading": "読み込み中...",
         "loadFailed": "オプションを読み込めませんでした。",
         "statusSelectedTitle": "選択の移動先",
@@ -112,7 +90,6 @@
         "prioritySelectedTitle": "選択の優先度",
         "priorityPlaceholder": "優先度を選択...",
         "noPriorities": "利用できる優先度がありません。",
-        "railSelectedTitle": "選択用のレール",
         "viewTitle": "保存したビュー",
         "viewPlaceholder": "ビューを選択...",
         "noViews": "保存したビューはありません。"
@@ -122,35 +99,23 @@
       "opensOptions": "オプションを開く",
       "selectAll": "列内をすべて選択",
       "clearSelection": "選択を解除",
-      "moveSelected": "選択したスペックの移動先",
+      "moveSelected": "選択した Spec の移動先",
       "moveSelectedN_one": "選択中の{{count}}件の移動先",
       "moveSelectedN_other": "選択中の{{count}}件の移動先",
-      "labelSelected": "選択したスペックにラベルを追加",
+      "labelSelected": "選択した Spec にラベルを追加",
       "labelSelectedN_one": "選択中の{{count}}件にラベルを追加",
       "labelSelectedN_other": "選択中の{{count}}件にラベルを追加",
-      "prioritySelected": "選択したスペックの優先度を設定",
+      "prioritySelected": "選択した Spec の優先度を設定",
       "prioritySelectedN_one": "選択中の{{count}}件の優先度を設定",
       "prioritySelectedN_other": "選択中の{{count}}件の優先度を設定",
-      "railSelected": "選択したスペックをレールに追加",
-      "railSelectedN_one": "選択中の{{count}}件をレールに追加",
-      "railSelectedN_other": "選択中の{{count}}件をレールに追加",
-      "launchSelected": "選択したスペックを起動",
-      "launchSelectedN_one": "選択中の{{count}}件を起動",
-      "launchSelectedN_other": "選択中の{{count}}件を起動",
-      "deleteSelected": "選択したスペックを削除",
+      "deleteSelected": "選択した Spec を削除",
       "deleteSelectedN_one": "選択中の{{count}}件を削除",
       "deleteSelectedN_other": "選択中の{{count}}件を削除",
       "saveView": "現在のビューを保存",
       "switchView": "ビューを切り替え",
-      "openBudget": "予算を開く（上限・予測・もしも）",
+      "openBudget": "支出上限を開く（上限・予測・もしも）",
       "openBudgetKeywords": "予算, 上限, 週間, 月間, 支出, コスト, budget",
-      "exportHandoffN": "#{{id}} の引き継ぎをエクスポート",
-      "copyPrDescriptionN": "#{{id}} の PR 説明をコピー",
-      "exportHandoff": "引き継ぎをエクスポート",
-      "copyPrDescription": "PR 説明をコピー",
-      "moveFocusedSpec": "フォーカス中のスペックを移動…",
-      "openLiveBoard": "ライブボードを開く",
-      "openLiveBoardKeywords": "ライブ, ボード, 実行, 進行中, すべてのプロジェクト, ミッション, 状態",
+      "moveFocusedSpec": "フォーカス中の Spec を移動…",
       "toggleKeepAwake": "コンピューターをスリープさせない（オン / オフ）",
       "toggleKeepAwakeKeywords": "スリープ防止, スリープ, 起動したまま"
     },
@@ -161,9 +126,9 @@
       "failed": "現在、検索を利用できません。",
       "empty": "「{{query}}」に一致するものはありません。",
       "specs": {
-        "label": "スペック",
-        "placeholder": "タイトル、説明、ラベル、メモでスペックを検索…",
-        "prompt": "入力してスペックを検索します。"
+        "label": "Spec",
+        "placeholder": "タイトル、説明、ラベル、メモで Spec を検索…",
+        "prompt": "入力して Spec を検索します。"
       },
       "missions": {
         "label": "ミッション",
@@ -181,11 +146,6 @@
         "placeholder": "名前またはパスでファイルを探す…",
         "prompt": "ファイル名またはパスを入力します。"
       },
-      "logs": {
-        "label": "ジョブログ",
-        "placeholder": "ジョブのコマンド、フェーズ、失敗を検索…",
-        "prompt": "入力して、実行内容と失敗の理由を検索します。"
-      },
       "docs": {
         "label": "ガイド",
         "placeholder": "ガイドを検索…",
@@ -194,7 +154,7 @@
     },
     "specs": {
       "fields": {
-        "id": "スペック番号",
+        "id": "Spec 番号",
         "title": "タイトル",
         "summary": "概要",
         "description": "説明",
@@ -203,15 +163,6 @@
         "intent": "Intent",
         "addendum": "追記",
         "comment": "コメント"
-      }
-    },
-    "logs": {
-      "fields": {
-        "command": "コマンド",
-        "loop": "ループ",
-        "phase": "フェーズ",
-        "failure": "失敗",
-        "detail": "詳細"
       }
     },
     "settings": {
@@ -229,10 +180,6 @@
         "effects": {
           "label": "ビジュアルエフェクト",
           "keywords": "エフェクト, アニメーション, モーション, 星空, 背景, effects"
-        },
-        "editor": {
-          "label": "エディタ",
-          "keywords": "エディタ, vscode, エディタで開く, ide, cursor"
         },
         "codeSection": {
           "label": "コードエクスプローラー",
@@ -263,12 +210,8 @@
           "keywords": "プロジェクト, プロジェクトを削除, リポジトリ, 登録済み, projects"
         },
         "budgetAlerts": {
-          "label": "1日の予算とコスト通知",
+          "label": "アプリ全体の 1 日の上限",
           "keywords": "予算, 1日, コスト, 支出, 上限, 通知, 金額, budget"
-        },
-        "resumeOnDailyReset": {
-          "label": "日次リセット時に実行を再開",
-          "keywords": "予算, 日次, リセット, 深夜, 再開, 保留, 実行, 自動"
         },
         "notifications": {
           "label": "OS 通知",
@@ -334,29 +277,17 @@
           "label": "実行スロット",
           "keywords": "実行スロット, 重い処理, ビルド, テスト, キュー, 順番, sr-slot, 容量"
         },
-        "gradleProperties": {
-          "label": "Gradle プロパティ（モバイルテスト）",
-          "keywords": "gradle, プロパティ, android, フレーバー, モバイルテスト, tapflow, ビルド"
-        },
         "projectBudget": {
-          "label": "プロジェクトの1日の予算",
+          "label": "プロジェクトの 1 日の上限",
           "keywords": "予算, 1日, コスト, 支出, 上限, 一時停止, budget"
-        },
-        "reviewLimit": {
-          "label": "レビュー上限",
-          "keywords": "レビュー上限, wip, レビュー待ち, プルリクエスト, キュー"
-        },
-        "telemetry": {
-          "label": "パイプラインのテレメトリ",
-          "keywords": "テレメトリ, トレース, ログ, 診断, メトリクス, telemetry"
         },
         "agentAudit": {
           "label": "エージェント操作の監査",
           "keywords": "監査, エージェント操作, ログ, ツール呼び出し, 履歴, audit"
         },
-        "anchoring": {
-          "label": "既存プロジェクトのアンカリング",
-          "keywords": "アンカリング, 既存プロジェクト, 規約, ベースライン, スキャン, anchoring"
+        "specRules": {
+          "label": "レールのルール",
+          "keywords": "レール, ルール, 上限, 時間, 金額, 単独, 無人, マシン, rules, rail"
         },
         "projectRules": {
           "label": "プロジェクトルール",
@@ -382,41 +313,13 @@
           "label": "インターフェース",
           "keywords": "インターフェース, すべて表示, シンプル, 初心者, 段階的, 概念, ヒント, Claude Code, Codex, 用語集"
         },
-        "retainedWorktrees": {
-          "label": "ディスクに残っている実行用ワークツリー",
-          "keywords": "ストレージ, ディスク, ワークツリー, worktree, クリーンアップ, 容量, ブランチ, 削除"
-        },
-        "safetyArchives": {
-          "label": "PR の外に保管されたファイル",
-          "keywords": "ストレージ, ディスク, セーフティアーカイブ, 保管, 隔離, クリーンアップ, 削除"
-        },
         "missionAgent": {
           "label": "ミッションエージェント",
           "keywords": "エージェント, 指示, プロンプト, ルール, github, 公開, リポジトリ, クローン, フォルダー, ナレッジベース"
         },
-        "autoContinue": {
-          "label": "失敗した実行を自動で続行",
-          "keywords": "続行, 再試行, 失敗した実行, 自動, 復旧"
-        },
-        "mobileFlowsOutsideIntent": {
-          "label": "探索モード外のアプリのフロー",
-          "keywords": "tapflow, フロー, モバイル, UI テスト, intent, 探索, チェックアウト"
-        },
-        "machineInstalls": {
-          "label": "記憶したインストール",
-          "keywords": "インストール, brew, マシン全体, ツール, 承認, 取り消し"
-        },
         "envFiles": {
-          "label": "実行での環境ファイル",
+          "label": "Spec のチェックアウト内の環境ファイル",
           "keywords": "env ファイル, .env, dotenv, APP_KEY, シークレット, 環境, ワークツリー"
-        },
-        "agentHelpers": {
-          "label": "ヘルパーと MCP サーバー（プロジェクト）",
-          "keywords": "ヘルパー, ロール, ビルダー, 検証, 実行, モデル, ティア, mcp, サーバー, コネクタ, 詳細, プロジェクト"
-        },
-        "helperRouting": {
-          "label": "ミッションのヘルパーのモデル",
-          "keywords": "ヘルパー, ロール, モデル, ティア, 安価, サブエージェント, 詳細"
         },
         "sessionRenewal": {
           "label": "計画ステップで新しいセッション",
@@ -427,38 +330,10 @@
           "keywords": "セッション, 更新, 新しい, コンテキスト, 引き継ぎ, トークン, intent, 詳細, プロジェクト, 一時停止, 再開"
         }
       }
-    },
-    "jumpAttempt": "試行 {{number}}"
-  },
-  "toasts": {
-    "queued": "{{name}} をキューに追加しました",
-    "queuing": "{{name}} をキューに追加中..."
+    }
   },
   "errors": {
     "spawnFailed": "コマンドの起動に失敗しました"
-  },
-  "grid": {
-    "sections": {
-      "discovery": "ディスカバリー",
-      "discoverySubtitle": "プロダクトを探索して定義",
-      "delivery": "デリバリー",
-      "deliverySubtitle": "機能を構築してリリース",
-      "others": "その他"
-    },
-    "displayNames": {
-      "proposeSpec": "カスタム提案",
-      "updateBacklog": "自動提案",
-      "productBacklog": "スペック自動選択"
-    },
-    "emptyState": {
-      "title": "コマンドがインストールされていません",
-      "hint": "Claude Code で <1>/setup</1> を実行して specrails コマンドをインストールしてください"
-    },
-    "runs_one": "{{count}} 回実行",
-    "runs_other": "{{count}} 回実行",
-    "tooltip": {
-      "opensWizard": "ガイド付きウィザードを開きます"
-    }
   },
   "shortcuts": {
     "title": "キーボードショートカット",
@@ -476,33 +351,25 @@
       "toggleLeftSidebar": "左サイドバーの表示を切り替え",
       "toggleTerminal": "ターミナルパネルの表示を切り替え",
       "toggleAgent": "エージェントチャットの切り替え",
-      "navigateProjectPageWithAgents": "プロジェクトページへ移動 (ダッシュボード/ジョブ/分析/エージェント/設定)",
-      "navigateProjectPage": "プロジェクトページへ移動 (ダッシュボード/ジョブ/分析/設定)",
+      "navigateProjectPage": "プロジェクトページへ移動 (ボード/分析/設定)",
       "switchProject": "位置でプロジェクトを切り替え",
       "paletteJumpBackIn": "⌘K パレットを開いているときに「再開する」の行を開く",
       "goDashboard": "ダッシュボードへ移動",
-      "goActivity": "アクティビティ / ジョブへ移動",
       "goAnalytics": "分析へ移動",
       "goSettings": "設定へ移動",
       "nextItem": "リストの次の項目",
       "prevItem": "リストの前の項目",
-      "runStripFocus": "ミッションの実行ストリップへ移動（もう一度押すと詳細を表示 / 非表示）",
-      "runStripCycle": "実行ストリップで前 / 次の実行へ（テキスト入力欄の外で）",
-      "runStripBack": "実行ストリップを離れ、元の場所に戻る",
-      "flowPause": "Intent を一時停止 / 再開（実行ストリップにフォーカス中）",
-      "flowHandOff": "Intent を引き渡す（実行ストリップにフォーカス中）",
+      "runStripFocus": "ミッションの作業ストリップへ移動（もう一度押すと詳細を表示 / 非表示）",
+      "runStripCycle": "作業ストリップの前 / 次の項目（テキスト欄の外で）",
+      "runStripBack": "作業ストリップを離れ、元の場所に戻る",
       "historyBackForward": "前の場所 / 次の場所へ戻る・進む",
       "undoLast": "直前の変更を元に戻す",
       "openInbox": "対応待ちを開く",
-      "reviewFiles": "レビュー: 次 / 前の変更ファイル",
-      "reviewAnnotations": "レビュー: 次 / 前の注釈",
-      "reviewViewed": "レビュー: ファイルを確認済みにする",
-      "boardSelect": "ボード: フォーカス中のスペックを選択 / 選択解除",
+      "boardSelect": "ボード: フォーカス中の Spec を選択 / 選択解除",
       "boardSelectClick": "ボード: クリックで切り替え、Shift+クリックで範囲選択",
-      "boardSelectColumn": "ボード: 列内のスペックをすべて選択",
+      "boardSelectColumn": "ボード: 列内の Spec をすべて選択",
       "boardClearSelection": "ボード: 選択を解除",
-      "boardMove": "ボード:フォーカス中のスペックを移動(ステータスまたはレール)",
-      "openLiveBoard": "ライブボードを開く（すべてのプロジェクトの実行）",
+      "boardMove": "ボード:フォーカス中の Spec を移動(ステータスまたはレール)",
       "splitFocusPane": "次 / 前のミッションペインへ移動",
       "splitMaximize": "選択中のミッションペインを最大化 / 元に戻す",
       "splitEqualize": "ミッションペインを均等にする",
@@ -512,15 +379,14 @@
       "composerEditQueued": "ミッション入力欄: 最後にキューに入れたメッセージを編集(カーソルが先頭のとき)",
       "composerFocus": "ミッション入力欄へ移動(もう一度: コマンドパレット)",
       "composerCommands": "ミッション入力欄: コマンド(/model、/effort、/plan、/compact、/cost、/help…)",
-      "composerMentions": "ミッション入力欄: ファイル、spec、実行をメンション(@spec: @run: @file: で絞り込み)"
+      "composerMentions": "ミッション入力欄: ファイル、spec、プロジェクトをメンション(@spec: @file: で絞り込み)"
     },
     "searchLabel": "ショートカットとガイドを検索",
     "searchPlaceholder": "ショートカットとガイドを検索…",
     "noShortcuts": "「{{query}}」に一致するショートカットはありません。",
     "guidesHeading": "ガイドから",
     "openGuide": "ガイドを開く：{{title}}",
-    "noGuides": "「{{query}}」に一致するガイドはありません。",
-    "searching": "ガイドを検索中…"
+    "noGuides": "「{{query}}」に一致するガイドはありません。"
   },
   "update": {
     "title": {
@@ -570,8 +436,8 @@
     "work": {
       "missions_one": "ミッションのターン {{count}} 件",
       "missions_other": "ミッションのターン {{count}} 件",
-      "runs_one": "実行 {{count}} 件",
-      "runs_other": "実行 {{count}} 件",
+      "runs_one": "構築中の Spec {{count}} 件",
+      "runs_other": "構築中の Spec {{count}} 件",
       "something": "進行中の作業"
     },
     "chip": {
@@ -580,20 +446,7 @@
     }
   },
   "notifications": {
-    "jobCompleted": "ジョブが完了しました",
-    "jobFailed": "ジョブが失敗しました",
-    "jobStuck": "実行が停止しているようです",
-    "jobStuckBody_one": "{{count}} 分間 動きがありません — 開いて確認してください",
-    "jobStuckBody_other": "{{count}} 分間 動きがありません — 開いて確認してください",
-    "unknownCommand": "不明なコマンド",
-    "jobStuckStop": "実行を停止",
-    "jobStuckStopped": "実行を停止しました",
-    "jobStuckStopFailed": "実行を停止できませんでした",
-    "providerLimit": "プロバイダーの利用上限に達しました",
-    "providerLimitBody": "{{provider}} がリクエストを拒否しました：利用上限に達しています — {{resetsAt}} にリセット。実行は一時停止中で、リセット後に自動で再開します。今すぐ別のプロバイダーで続けることもできます。",
-    "providerLimitBodyNoReset": "{{provider}} がリクエストを拒否しました：利用上限に達しています。実行は一時停止中です。上限のリセット後に再開するか、今すぐ別のプロバイダーで続けてください。",
     "attention": {
-      "open": "開く",
       "openInbox": "受信トレイを開く",
       "actions": {
         "answer": "回答",
@@ -606,7 +459,7 @@
         "approval": "{{subject}} の承認が必要です",
         "review": "{{subject}} のレビュー準備ができました",
         "stopped": "{{subject}} が停止しました",
-        "stuck": "{{subject}}：実行が進んでいません",
+        "stuck": "{{subject}} が進まなくなりました",
         "paused": "{{subject}} は上限により一時停止中です",
         "pausedByYou": "{{subject}} は一時停止中です（あなたが停止）",
         "held": "{{subject}} は一時停止中です",
@@ -626,59 +479,6 @@
       },
       "missionReplied": "{{title}} が返信しました",
       "untitledMission": "あなたのミッション"
-    }
-  },
-  "templates": {
-    "emptyState": {
-      "title": "テンプレートはまだありません。",
-      "hint": "コマンドの並びを保存してワンクリックで実行できます。"
-    },
-    "createButton": "テンプレートを作成",
-    "newButton": "新しいテンプレート",
-    "steps_one": "{{count}} ステップ",
-    "steps_other": "{{count}} ステップ",
-    "moreCommands_one": "+{{count}} 件",
-    "moreCommands_other": "+{{count}} 件",
-    "run": "実行",
-    "queuing": "キューに追加中…",
-    "aria": {
-      "edit": "テンプレートを編集",
-      "delete": "テンプレートを削除"
-    },
-    "confirmDelete": "テンプレート「{{name}}」を削除しますか？",
-    "toasts": {
-      "queuedJobs_one": "「{{name}}」から {{count}} 件のジョブをキューに追加しました",
-      "queuedJobs_other": "「{{name}}」から {{count}} 件のジョブをキューに追加しました",
-      "deleted": "テンプレート「{{name}}」を削除しました"
-    },
-    "errors": {
-      "runFailed": "テンプレートの実行に失敗しました",
-      "deleteFailed": "テンプレートの削除に失敗しました"
-    }
-  },
-  "templateDialog": {
-    "editTitle": "テンプレートを編集",
-    "newTitle": "新しいテンプレート",
-    "nameLabel": "名前",
-    "namePlaceholder": "例: フルパイプライン",
-    "descriptionLabel": "説明 (任意)",
-    "descriptionPlaceholder": "このレールは何をしますか？",
-    "stepsLabel": "ステップ (コマンドまたは自由なプロンプト)",
-    "stepPlaceholder": "コマンドを選択するか、自由なプロンプトを入力...",
-    "aria": {
-      "moveUp": "上へ移動",
-      "removeStep": "ステップを削除"
-    },
-    "update": "更新",
-    "create": "作成",
-    "errors": {
-      "nameRequired": "名前は必須です",
-      "stepRequired": "少なくとも 1 つのステップが必要です",
-      "saveFailed": "テンプレートの保存に失敗しました"
-    },
-    "toasts": {
-      "updated": "テンプレートを更新しました",
-      "created": "テンプレートを作成しました"
     }
   }
 }

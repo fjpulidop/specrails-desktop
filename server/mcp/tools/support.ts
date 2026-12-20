@@ -1,8 +1,13 @@
-import { z } from 'zod'
 import { isMcpEnabled, isTierEnabled } from '../mcp-tiers'
 import { apiCall, getActiveProject, requireProject } from './types'
-import type { McpToolContext, McpToolSpec } from './types'
-import { serializeProject } from './projects'
+import type { McpToolContext } from './types'
+import { serializeProject } from '../resources'
+
+/**
+ * Support triage (`specrails_system(triage)`): read-only local diagnostics, a
+ * playbook per topic and the repair actions that exist. Never a Spec creation
+ * path: it keeps help requests in the conversation.
+ */
 
 const SUPPORT_TOPICS = [
   'installation',
@@ -10,11 +15,11 @@ const SUPPORT_TOPICS = [
   'provider_cli',
   'mcp_connection',
   'agent_chat',
-  'framework_install',
-  'specs_backlog',
-  'rails_jobs',
-  'git_pr',
-  'analytics_costs',
+  'core_update',
+  'specs',
+  'building',
+  'git',
+  'spend',
   'plugins_integrations',
   'general_usage',
 ] as const
@@ -27,114 +32,40 @@ interface DiagnosticResult {
   error?: string
 }
 
-/**
- * Support triage and repair entry point. This is intentionally NOT a spec
- * creation path: it keeps user-help requests in the conversation and routes
- * framework repairs through explicit support actions.
- */
-export function supportTools(): McpToolSpec[] {
-  return [
-    {
-      name: 'specrails_support',
-      title: 'Support & troubleshooting',
-      description:
-        'Support and troubleshooting for Specrails installation and usage problems. Use this when the user needs help setting up Specrails, adding/provisioning a project, fixing missing agents/skills/commands from the global specrails-core framework, provider CLI/MCP/agent-chat issues, rails/jobs/specs, or GitHub/PR/cost/plugin questions. ' +
-        'Actions: triage (read-only support playbook + diagnostics), core_update_status/check/apply (global specrails-core framework update; follows the app update channel latest|stable), api_meta (API/app/Core/contract versions and update channel). ' +
-        'This tool never creates specs; repair actions require the normal permission tier and explicit user confirmation.',
-      tier: (a) => (String(a.action) === 'core_update_apply' ? 'ai-spawn' : 'read'),
-      hintTier: 'read',
-      inputSchema: {
-        action: z
-          .enum([
-            'triage',
-            'core_update_status',
-            'core_update_check',
-            'core_update_apply',
-            'api_meta',
-          ])
-          .describe('Support operation to perform'),
-        question: z
-          .string()
-          .optional()
-          .describe('The user-facing problem or question to triage, in the user wording when possible'),
-        topic: z
-          .enum(SUPPORT_TOPICS)
-          .optional()
-          .describe('Optional explicit support topic; omit to infer from question'),
-        projectId: z
-          .string()
-          .optional()
-          .describe('Optional project id when the issue is project-specific; defaults to the active project when selected'),
-        version: z
-          .string()
-          .optional()
-          .describe('core_update_apply: optional target specrails-core version; omit to use the latest version found by core_update_check'),
-        includeDiagnostics: z
-          .boolean()
-          .optional()
-          .describe('When true or omitted, include read-only local diagnostics such as prerequisites, providers, settings, and projects. Project setup checkpoints are skipped for specrails-core installation triage because they are not a core health signal.'),
-      },
-      async handler(ctx, args) {
-        const action = String(args.action)
+interface SupportTriageInput {
+  question?: string
+  topic?: string
+  projectId?: string
+  includeDiagnostics?: boolean
+}
 
-        switch (action) {
-          case 'core_update_status':
-            return apiCall(ctx, 'GET', '/core-update/status')
-          case 'api_meta':
-            return apiCall(ctx, 'GET', '/meta')
-          case 'core_update_check':
-            return apiCall(ctx, 'POST', '/core-update/check', {})
-          case 'core_update_apply': {
-            const body = typeof args.version === 'string' && args.version.trim()
-              ? { version: args.version.trim() }
-              : {}
-            const r = await apiCall(ctx, 'POST', '/core-update/update', body)
-            return {
-              ...(typeof r === 'object' && r !== null ? r : { result: r }),
-              hint:
-                'Core update is async and app-global. Progress streams as core_update.progress / framework.updated. This updates the global specrails-core framework; it is not a per-project setup/install action.',
-            }
-          }
-          case 'triage':
-            break
-          default:
-            throw new Error(`Unknown action "${action}".`)
-        }
-
-        const question = typeof args.question === 'string' ? args.question.trim() : ''
-        const topic = isSupportTopic(args.topic) ? args.topic : inferTopic(question)
-        const includeDiagnostics = args.includeDiagnostics !== false
-        const diagnostics = includeDiagnostics
-          ? await collectDiagnostics(ctx, args.projectId as string | undefined, topic)
-          : { skipped: true }
-
-        return {
-          mode: 'support-triage',
-          doNotCreateSpec: true,
-          topic,
-          question: question || null,
-          supportPrompt: [
-            'Treat this as a help/support conversation, not product backlog intake.',
-            'Answer in the user language and solve the immediate setup or usage problem with concrete steps.',
-            'Do not create or propose a spec unless the user explicitly pivots from troubleshooting to new product work.',
-            'Prefer read-only diagnostics first. Ask at most two targeted questions if the next step depends on missing local context.',
-            'If a fix requires write, ai-spawn, or destructive permissions, explain the exact action and ask for confirmation before calling another tool.',
-            'For missing agents, skills, slash commands, or specrails-core framework files during a job, explain that these definitions live in the app-global specrails-core framework. Do not use project setup checkpoints as evidence of core health or as a reason to run project setup.',
-          ],
-          localDiagnostics: diagnostics,
-          recommendedNextSteps: nextSteps(topic),
-          suggestedReadTools: suggestedTools(topic),
-          availableRepairActions: repairActions(topic),
-          responseChecklist: [
-            'State what the diagnostics show, including any unknowns or failed probes.',
-            'Give the smallest next action the user can take in the app or terminal.',
-            'Name the exact Specrails surface when relevant: Add Project, Setup, Settings > MCP, Agent Chat, Rails board, Job Detail, Analytics, Integrations.',
-            'If the issue is already resolved by state, say so and explain how to verify it.',
-          ],
-        }
-      },
-    },
-  ]
+export async function supportTriage(ctx: McpToolContext, input: SupportTriageInput): Promise<Record<string, unknown>> {
+  const question = typeof input.question === 'string' ? input.question.trim() : ''
+  const topic = isSupportTopic(input.topic) ? input.topic : inferTopic(question)
+  const diagnostics = input.includeDiagnostics !== false ? await collectDiagnostics(ctx, input.projectId) : { skipped: true }
+  return {
+    mode: 'support-triage',
+    doNotCreateSpec: true,
+    topic,
+    question: question || null,
+    supportPrompt: [
+      'Treat this as a help/support conversation, not new product work.',
+      'Answer in the person\'s language and solve the immediate setup or usage problem with concrete steps.',
+      'Do not define an Intent or save a Spec unless the person explicitly pivots from troubleshooting to new work.',
+      'Prefer read-only diagnostics first. Ask at most two targeted questions if the next step depends on missing local context.',
+      'If a fix needs a write, ai-spawn or destructive permission, explain the exact action and ask for confirmation before calling another tool.',
+    ],
+    localDiagnostics: diagnostics,
+    recommendedNextSteps: nextSteps(topic),
+    suggestedReadTools: suggestedTools(topic),
+    availableRepairActions: repairActions(topic),
+    responseChecklist: [
+      'State what the diagnostics show, including any unknowns or failed probes.',
+      'Give the smallest next action the person can take in the app or terminal.',
+      'Name the exact Specrails surface when relevant: Add Project, Settings > MCP, the conversation, the Spec, the Inbox, Analytics, Integrations.',
+      'If the issue is already resolved by state, say so and explain how to verify it.',
+    ],
+  }
 }
 
 function isSupportTopic(value: unknown): value is SupportTopic {
@@ -144,23 +75,23 @@ function isSupportTopic(value: unknown): value is SupportTopic {
 function inferTopic(question: string): SupportTopic {
   const q = question.toLowerCase()
   if (/\b(mcp|claude desktop|cursor|external ai|token|settings.*mcp)\b/.test(q)) return 'mcp_connection'
-  if (/\b(agent chat|chat panel|shift\+tab|permission level|observe|operate|autonomous)\b/.test(q)) return 'agent_chat'
-  if (/\b(specrails-core|core framework|missing agents?|missing skills?|no agents?|no skills?|slash command|command not found|propose-feature|opsx|framework files?|reinstall)\b/.test(q)) return 'framework_install'
+  if (/\b(agent chat|chat panel|conversation|live or alone|build alone)\b/.test(q)) return 'agent_chat'
+  if (/\b(specrails-core|core update|core version|core framework)\b/.test(q)) return 'core_update'
   if (/\b(claude|codex|gemini|kimi|provider|engine|cli|auth|login|api key|path)\b/.test(q)) return 'provider_cli'
-  if (/\b(add project|project setup|setup wizard|provision|checkpoint|install config)\b/.test(q)) return 'project_setup'
+  if (/\b(add project|project setup|repository|repositories|clone)\b/.test(q)) return 'project_setup'
   if (/\b(install|installation|setup|prerequisite|node|npm|npx|git)\b/.test(q)) return 'installation'
-  if (/\b(rail|job|launch|run|queue|stuck|failed|logs?)\b/.test(q)) return 'rails_jobs'
-  if (/\b(github|git|pr|pull request|remote|branch|merge|integrate locally)\b/.test(q)) return 'git_pr'
-  if (/\b(cost|spend|budget|analytics|tokens?)\b/.test(q)) return 'analytics_costs'
-  if (/\b(plugin|integration|serena|marketplace)\b/.test(q)) return 'plugins_integrations'
-  if (/\b(spec|ticket|backlog|draft|todo|done|review)\b/.test(q)) return 'specs_backlog'
+  if (/\b(rail|build|building|stopped|stuck|failed|verification|verify|deliver|chain|logs?)\b/.test(q)) return 'building'
+  if (/\b(github|pr|pull request|remote|branch|merge)\b/.test(q)) return 'git'
+  if (/\b(cost|spend|limit|analytics|tokens?)\b/.test(q)) return 'spend'
+  if (/\b(plugin|integration|jira|webhook|marketplace)\b/.test(q)) return 'plugins_integrations'
+  if (/\b(spec|intent|criteri(a|on)|acceptance|amend)\b/.test(q)) return 'specs'
   return 'general_usage'
 }
 
-async function collectDiagnostics(ctx: McpToolContext, projectId: string | undefined, topic: SupportTopic): Promise<Record<string, unknown>> {
+async function collectDiagnostics(ctx: McpToolContext, projectId: string | undefined): Promise<Record<string, unknown>> {
   const projects = ctx.registry.listProjects().map((p) => ({ ...serializeProject(p), available: !!ctx.registry.getContext(p.id) }))
   const selectedProjectId = projectId ?? getActiveProject(ctx) ?? undefined
-  const out: Record<string, unknown> = {
+  return {
     mcp: {
       enabled: isMcpEnabled(ctx.desktopDb),
       tierWrite: isTierEnabled(ctx.desktopDb, 'write'),
@@ -173,30 +104,10 @@ async function collectDiagnostics(ctx: McpToolContext, projectId: string | undef
     prerequisites: await safeDiagnostic(() => apiCall(ctx, 'GET', '/setup-prerequisites?diagnostic=1')),
     availableProviders: await safeDiagnostic(() => apiCall(ctx, 'GET', '/available-providers')),
     coreUpdate: await safeDiagnostic(() => apiCall(ctx, 'GET', '/core-update/status')),
+    project: selectedProjectId
+      ? safeLocal(() => serializeProject(requireProject(ctx, selectedProjectId).project))
+      : { ok: false, error: 'No active project or projectId was provided. Project-specific diagnostics need specrails_projects(select) or a project.' },
   }
-
-  if (!selectedProjectId) {
-    out.project = {
-      ok: false,
-      error: 'No active project or projectId was provided. Project-specific diagnostics need specrails_projects(select) or a project.',
-    }
-    return out
-  }
-
-  const project = safeLocal(() => serializeProject(requireProject(ctx, selectedProjectId).project))
-  out.project = project
-  if (project.ok && topic !== 'framework_install') {
-    out.setupCheckpoints = await safeDiagnostic(() =>
-      apiCall(ctx, 'GET', `/projects/${selectedProjectId}/setup/checkpoints`),
-    )
-  } else if (topic === 'framework_install') {
-    out.setupCheckpoints = {
-      skipped: true,
-      reason:
-        'Skipped intentionally: project setup checkpoints are not a specrails-core health check. Pending checkpoints or 0 agent/command counts must not be used to diagnose global core installation.',
-    }
-  }
-  return out
 }
 
 async function safeDiagnostic(fn: () => Promise<unknown>): Promise<DiagnosticResult> {
@@ -220,78 +131,73 @@ function nextSteps(topic: SupportTopic): string[] {
     case 'installation':
       return [
         'Read prerequisites and availableProviders from localDiagnostics.',
-        'If Node/npm/npx/git are missing, tell the user to install them, restart Specrails, then recheck.',
-        'If a provider CLI is missing, install and authenticate that CLI before retrying project setup.',
+        'If Node/npm/npx/git are missing, tell the person to install them, restart Specrails, then recheck with specrails_projects(prerequisites, options.recheck:true).',
+        'If a provider CLI is missing, install and sign in to that CLI before building anything.',
       ]
     case 'project_setup':
       return [
-        'Check whether the project is registered and whether setupCheckpoints.isInstalling is still true.',
-        'If setup is running, tell the user to wait or poll checkpoints; if failed, surface the last log lines and retry only the failed setup step.',
-        'If no project is selected, ask for the repo path and provider choices before using specrails_projects(add).',
+        'Check whether the project is registered (projects in localDiagnostics) and loaded.',
+        'If no project fits, ask for the folder or Git URL and use specrails_projects(add | clone | create_repository).',
+        'For several repositories in one project, use specrails_projects(repositories | repository_add).',
       ]
     case 'provider_cli':
       return [
-        'Compare availableProviders with the providers installed on the project.',
-        'Ask the user to verify the provider CLI in a fresh terminal only when the local probe is missing or ambiguous.',
-        'For auth failures, direct them to the provider CLI login/API-key flow, then re-open or retry Specrails setup.',
+        'Compare availableProviders with the providers the project uses.',
+        'Ask the person to verify the provider CLI in a fresh terminal only when the local probe is missing or ambiguous.',
+        'For sign-in failures, point them to the provider CLI login or API-key flow, then retry specrails_providers(test).',
       ]
     case 'mcp_connection':
       return [
         'Check localDiagnostics.mcp.enabled and explain that external clients also need the Settings > MCP config and token.',
-        'If MCP is off, tell the user to enable it in Settings > MCP; do not try to mutate the MCP enable flag through this tool.',
+        'If MCP is off, tell the person to enable it in Settings > MCP; do not try to change the MCP enable flag through a tool.',
         'If a tier blocks an action, name the exact tier to enable in Settings > MCP.',
       ]
     case 'agent_chat':
       return [
-        'Explain the in-app permission ladder: observe, edit, operate, autonomous.',
-        'If a tool was refused, tell the user which level to switch to with Shift+Tab.',
-        'If Agent Chat cannot operate, check MCP enabled state and installed provider state first.',
+        'Explain live or alone: reads, writes and AI work run in both; a destructive action on Specrails needs the person\'s yes live and is not available while a Spec is built alone.',
+        'If a tool was refused, say why in plain words (the refusal says it); never work around it.',
+        'If the conversation cannot act, check the MCP enabled state and the provider state first.',
       ]
-    case 'framework_install':
+    case 'core_update':
       return [
-        'For specrails-core installation questions, evaluate only global core status and prerequisites. Do not treat project setup checkpoints as evidence of a core problem.',
-        'If global core status is current/healthy and the user has not provided an actual job error, say the core installation looks healthy and ask for the concrete failing job/error before recommending repair.',
-        'If a job explicitly reports missing agents, missing skills, unresolved slash commands, or missing /specrails:* commands, explain that those definitions come from the app-global specrails-core framework.',
-        'If an update is available, offer specrails_system(updates, op:"check") followed by op:"apply" with confirmation. If no update is available but the job still fails with missing core definitions, do not suggest a CLI command (Core 6 has no standalone `update`): read specrails_runs(diagnose, ref), build the problem report with specrails_system(report) and report it as a framework-loading bug. A human can re-check and apply Core updates from Settings → Updates in the app.',
-        'Never recommend specrails_projects(provision) or a project reinstall solely because setup/checkpoints show pending or 0 agents/commands.',
+        'Read coreUpdate from localDiagnostics: current, latest and whether automatic updates run.',
+        'If an update is available and automatic updates are off, offer specrails_system(updates, op:"check") then op:"apply" with confirmation.',
+        'If Core still misbehaves on the latest version, build specrails_system(report) and report it as a bug.',
       ]
-    case 'rails_jobs':
+    case 'specs':
       return [
-        'Read specrails_runs(diagnose, ref, options:{runtime:true}) for the failed run before recommending recovery; inspect its evidence (specrails_runs(get, ref, view:"detail", fields:["verification"])) and original-worktree scope, not just the error label.',
-        'If a step fails repeatedly, identify the prerequisite or artifact that must change and validate the smallest repair before retrying. canResume is not proof a retry will work. Relaunch is only justified by evidence that the original run cannot continue safely.',
-        'Use specrails_runs recovery_inspect/recovery_read/recovery_diff, then a hash-guarded recovery_patch and registered recovery_check for authorized small repairs in the original worktree. Read history (recovery_diff options.history) and preserve operationId on uncertain transport.',
-        'Preserve completed implementation. Use specrails_runs(settle, ref) for a succeeded run awaiting delivery; name unsupported repair capabilities instead of proposing a fresh implementation.',
-        'For a failed or stuck job, inspect the Job Detail logs and report the real failure.',
-        'Do not relaunch or stop anything without confirmation and the required permission level.',
+        'Use specrails_specs(record) to explain where a Spec stands and why.',
+        'A Spec is saved by the person from an Intent; its criteria change only through an amendment the person accepts.',
+        'Only create or change Specs when the person asks for that work, not when they ask how Specrails works.',
       ]
-    case 'git_pr':
+    case 'building':
       return [
-        'Use specrails_integrations read-only git_info (options.op remote|branch), git_status, git_gh (gh_auth, gh_repo) and git_pr for Git and PR questions.',
-        'Explain that PR creation/integration belongs to the rail PR-decision surface, not this support tool.',
-        'If there is no GitHub remote, explain local-only delivery and Integrate locally.',
+        'Read the Spec with specrails_specs(record): a stopped Spec names the rule that stopped it and why.',
+        'Read the Inbox (specrails_inbox(list)) for what waits for the person: a stop, an amendment, a delivery, a held chain.',
+        'Fix the cause the rule names (machine, limit, missing access, no progress) before building again; never build again blindly.',
       ]
-    case 'analytics_costs':
+    case 'git':
+      return [
+        'Use specrails_integrations read-only git_info (options.op remote|branch), git_status, git_gh (gh_auth, gh_repo) and git_pr for Git and pull request questions.',
+        'A Spec is delivered through its deliver gate, not through this support tool.',
+        'If there is no GitHub remote, explain that delivery stays local.',
+      ]
+    case 'spend':
       return [
         'Use specrails_insights(spend) for actual cost questions.',
-        'Distinguish app-wide budget settings from per-project analytics budget caps.',
+        'Distinguish the app-wide spend limits from a project\'s own limits (specrails_settings(get, section:"budget")).',
         'Prefix cost with ~ when the provider reports estimates.',
       ]
     case 'plugins_integrations':
       return [
         'Use specrails_integrations plugins_list/plugins_health/plugins_preview before suggesting install/uninstall.',
-        'For degraded plugins, report health details and avoid blocking rail launches.',
-        'Mutating plugin actions need explicit confirmation and the matching permission level.',
-      ]
-    case 'specs_backlog':
-      return [
-        'Use specrails_specs list/get to explain current backlog state.',
-        'Only create or edit specs if the user asks for backlog work, not when they are asking how Specrails works.',
-        'Do not patch pipeline-managed statuses unless the user explicitly asks and understands the consequence.',
+        'For Jira, read jira_connection and jira_outbox before changing anything.',
+        'Changing plugins or integrations needs explicit confirmation; uninstalling is destructive and needs the person\'s yes (not available while a Spec is built alone).',
       ]
     case 'general_usage':
       return [
-        'Use specrails_system(help) with topic or query to find the relevant domain.',
-        'Explain the UI path first, then offer to perform safe read/write actions from chat when appropriate.',
+        'Use specrails_system(help) with topic or query to find the relevant area.',
+        'Explain the app path first, then offer to do safe read/write actions from the conversation when appropriate.',
         'Keep the answer short and operational; ask one targeted question if the requested surface is unclear.',
       ]
   }
@@ -302,40 +208,34 @@ function suggestedTools(topic: SupportTopic): string[] {
     case 'installation':
       return ['specrails_system(triage)', 'specrails_projects(prerequisites)', 'specrails_providers(list)']
     case 'project_setup':
-      return ['specrails_projects(list|get)', 'specrails_projects(install_status)', 'specrails_projects(prerequisites)']
+      return ['specrails_projects(list|get|repositories)', 'specrails_projects(prerequisites)']
     case 'provider_cli':
-      return ['specrails_providers(list)', 'specrails_projects(prerequisites)', 'specrails_projects(get)']
+      return ['specrails_providers(list|test)', 'specrails_projects(prerequisites)']
     case 'mcp_connection':
       return ['specrails_settings(get)', 'specrails_system(help)']
     case 'agent_chat':
-      return ['specrails_settings(get)', 'specrails_projects(list|get)', 'specrails_system(help)']
-    case 'framework_install':
-      return ['specrails_system(triage|updates)', 'specrails_runs(get|diagnose)', 'specrails_system(report)']
-    case 'rails_jobs':
-      return ['specrails_rails(list)', 'specrails_runs(list|get|diagnose)', 'specrails_wait(until)']
-    case 'git_pr':
+      return ['specrails_settings(get)', 'specrails_missions(search)', 'specrails_system(help)']
+    case 'core_update':
+      return ['specrails_system(updates|health)', 'specrails_system(report)']
+    case 'specs':
+      return ['specrails_specs(record)', 'specrails_system(help)']
+    case 'building':
+      return ['specrails_specs(record)', 'specrails_inbox(list)', 'specrails_wait(until)']
+    case 'git':
       return ['specrails_integrations(git_info|git_status|git_gh|git_pr)']
-    case 'analytics_costs':
+    case 'spend':
       return ['specrails_insights(spend)', 'specrails_settings(get)']
     case 'plugins_integrations':
-      return ['specrails_integrations(plugins_list|plugins_health|plugins_preview)', 'specrails_projects(get)']
-    case 'specs_backlog':
-      return ['specrails_specs(list|get)', 'specrails_system(help)']
+      return ['specrails_integrations(plugins_list|plugins_health|plugins_preview|jira_connection)']
     case 'general_usage':
       return ['specrails_system(help)']
   }
 }
 
 function repairActions(topic: SupportTopic): string[] {
-  if (topic === 'framework_install') {
-    return [
-      'specrails_system(updates, op:"check") then op:"apply" - apply is destructive (Autonomous) and only makes sense when a newer global specrails-core framework is available.',
-      'When no update is available but a real job still cannot load core definitions: read specrails_runs(diagnose, ref), build specrails_system(report) and report a framework-loading bug. Humans use Settings → Updates in the app; Core 6 has no standalone `update` command.',
-    ]
+  if (topic === 'core_update' || topic === 'installation') {
+    return ['specrails_system(updates, op:"check") then op:"apply" with options.target core - apply is destructive (it needs the person\'s yes) and only makes sense when a newer Core is available.']
   }
-  if (topic !== 'project_setup' && topic !== 'installation') return []
-  return [
-    'specrails_projects(provision, project) - operate/ai-spawn: use only for actual project setup/provisioning, not for specrails-core global installation questions.',
-    'specrails_system(updates, op:"check") then op:"apply" - apply is destructive (Autonomous): updates the app-global specrails-core framework when a newer version is available.',
-  ]
+  if (topic === 'provider_cli') return ['specrails_providers(test, provider) - re-detects a CLI provider after the person installed or signed in to it.']
+  return []
 }

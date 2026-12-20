@@ -49,7 +49,6 @@
       "binaries/node_modules/**/*",
       "runtimes/**/*",
       "core/**/*",
-      "openspec/**/*",
       "../docs/guide/**/*"
     ],
     "windows": {

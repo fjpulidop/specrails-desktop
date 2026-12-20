@@ -16,14 +16,14 @@ import type { DriverDescriptor, SessionPolicyInput } from '../../agent-sessions'
  * write-capable argv and session policy without a release.
  */
 
-export interface MissionSpawnPolicy {
+interface MissionSpawnPolicy {
   toolPolicy?: 'read-only'
   retainMcpTools?: true
   nativeSubagents?: 'disabled'
 }
 
 /** Why a mission does not run read-only, for logs and the turn status line. */
-export type MissionReadOnlyGap = 'disabled' | 'unsupported'
+type MissionReadOnlyGap = 'disabled' | 'unsupported'
 
 /**
  * Spawn options for a legacy (one-shot or native live) mission turn. Providers
@@ -65,7 +65,3 @@ export function missionSessionBoundary(
   }
 }
 
-/** True when a session boundary actually prevents workspace writes. */
-export function isReadOnlySessionBoundary(boundary: Pick<SessionPolicyInput, 'permissions' | 'tools'>): boolean {
-  return boundary.permissions === 'read-only' || boundary.tools?.mode === 'read-only'
-}

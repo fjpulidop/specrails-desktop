@@ -28,7 +28,7 @@ with a message telling the person how to sign in or add the repository by hand.
 
 ## Consumers
 
-- The mission agent's `specrails_projects(github_search)`: [server/mcp/tools/projects.ts](../../mcp/tools/projects.ts).
+- The mission agent's `specrails_projects(github_search)`: [server/mcp/v2/tools/projects.ts](../../mcp/v2/tools/projects.ts).
 - The external MCP `specrails_projects(clone)`: [server/mcp/v2/tools/projects.ts](../../mcp/v2/tools/projects.ts).
 - Workspace plans: [workspace-setup](../workspace-setup/README.md).
 - The per-turn `Public GitHub repos` note: `AgentChatManager`.

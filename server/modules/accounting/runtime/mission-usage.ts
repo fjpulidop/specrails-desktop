@@ -30,10 +30,10 @@ import { resolvePriceEntry } from './pricing'
  * `others` row; `limit: null` lists every sub-agent.
  */
 
-export type AgentUsageRole = 'main' | 'intent' | 'subagent' | 'delegated' | 'unitemized' | 'others'
-export type AgentUsageState = 'running' | 'background' | 'idle' | 'done' | 'failed' | 'stopped'
+type AgentUsageRole = 'main' | 'intent' | 'subagent' | 'delegated' | 'unitemized' | 'others'
+type AgentUsageState = 'running' | 'background' | 'idle' | 'done' | 'failed' | 'stopped'
 
-export interface AgentContextView {
+interface AgentContextView {
   usedTokens: number | null
   windowTokens: number | null
   percent: number | null
@@ -73,7 +73,7 @@ export interface AgentUsageEntry {
   count?: number
 }
 
-export type UsageCoverageNote =
+type UsageCoverageNote =
   /** Turns recorded before Core 5.26 carry no all-agents total: no not-itemized remainder for them. */
   | 'legacy-turns'
   /** Sub-agents whose provider reported no consumption (an older Core, a Claude sub-agent with no streamed request). */
@@ -81,8 +81,8 @@ export type UsageCoverageNote =
   /** No Core turn was recorded: the main agent's tokens come from the provider ledger. */
   | 'ledger-only'
 
-export type ProviderBillingMode = 'plan' | 'api' | 'unknown'
-export type ProviderBillingLookup = (provider: string) => { billing: ProviderBillingMode; plan: string | null }
+type ProviderBillingMode = 'plan' | 'api' | 'unknown'
+type ProviderBillingLookup = (provider: string) => { billing: ProviderBillingMode; plan: string | null }
 
 let registeredBilling: ProviderBillingLookup | null = null
 
@@ -127,7 +127,7 @@ export interface MissionUsage {
   headline: 'cost' | 'tokens'
 }
 
-export interface MissionUsageOptions {
+interface MissionUsageOptions {
   /** Non-running sub-agents listed before folding into `others`; null lists all. Default 5. */
   limit?: number | null
   /** Intent scope: the Intent's provider-billed total (the Intent service's figure). */

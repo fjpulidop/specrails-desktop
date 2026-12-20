@@ -136,7 +136,7 @@ describe('real mission manager with native transport composition', () => {
     const model = provider === 'claude' ? 'fable' : 'gpt-6-astra'
     // The `fable` catalog alias is pinned to Fable 5.2 at spawn time.
     const spawnModel = provider === 'claude' ? 'claude-fable-5-2' : model
-    const id = createAgentConversation(db, { provider, model, tierLevel: 3, reasoningEffort: 'high' }).id
+    const id = createAgentConversation(db, { provider, model, reasoningEffort: 'high' }).id
     updateAgentConversation(db, id, { title: 'Native composition verification' })
     const running = manager.sendMessage(id, 'Implement the original spec.', { queueId: 'initial' })
     await vi.waitFor(() => expect(child?.requests()).toHaveLength(1))

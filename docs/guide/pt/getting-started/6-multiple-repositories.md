@@ -1,21 +1,19 @@
 # Um projeto, vários repositórios
 
-Use uma spec partilhada quando uma funcionalidade atravessa fronteiras entre repositórios, como um endpoint de API e o cliente que o consome.
+Use uma só Spec quando uma alteração atravessa os limites entre repositórios, como um endpoint de uma API e o cliente que o consome.
 
-## Definir as fronteiras
+## Definir os limites
 
-Adicione os repositórios ao mesmo projeto em **Definições do projeto ▸ Geral ▸ Repositórios e pastas**, dê-lhes nome e escolha o branch de integração de cada um, por exemplo `staging`. Os novos rails e missões partem dele e **Integrar localmente** integra nele. Para publicar também o resultado, edite um repositório e ative **Fazer push depois de integrar localmente**. Na spec, selecione os repositórios afetados em **Repositórios desta spec**. Uma spec sem seleção usa o repositório principal. Um lançamento pode acrescentar âmbito, mas não pode omitir um repositório exigido pelas suas specs.
+Adicione os repositórios ao mesmo projeto em **Definições do projeto ▸ Geral ▸ Repositórios e pastas**, dê-lhes nome e escolha o ramo de integração de cada um, por exemplo `staging`. Os ramos de uma Spec partem dele, e os seus pull requests vão para ele.
 
-Os worktrees Git dos repositórios selecionados são preparados antes de começar a execução coordenada. Cada referência a ficheiros e cada entrega mantêm a identidade do respetivo repositório. Nas execuções com vários repositórios, os passos shell personalizados têm de indicar um repositório de forma explícita.
+## Dizer onde vai a alteração
 
-## Aceitar a alteração completa
+Num projeto com vários repositórios, um Intent diz quais altera, e o agente pode acrescentar outro quando precisa dele. Verifique-os antes de guardar a Spec. O mesmo caminho em dois repositórios não é o mesmo ficheiro.
 
-O cartão de entrega tem uma secção por repositório. Reveja e integre cada um em separado. A spec partilhada só termina depois de todas as entregas exigidas serem aceites, incluindo um resultado explícito sem alterações. Uma integração bem-sucedida fica registada mesmo que outro repositório falhe; resolva e repita a parte pendente.
+## Construir e entregar
 
-O Git não consegue tornar repositórios separados numa única transação atómica. Não assuma que um repositório a verde significa que a funcionalidade toda está entregue.
+Quando a Spec é construída, cada repositório tem o seu próprio checkout, todos com o mesmo nome de ramo. A verificação executa as verificações próprias de cada repositório. A entrega abre um pull request por repositório. Veja [checkouts e portas](../building/5-checkouts-and-ports.md).
 
-Alterar ou desassociar um membro fica bloqueado enquanto houver specs ou trabalho ativo que o referenciem. Desassociar nunca apaga ficheiros locais. Veja as [decisões de entrega](../missions/3-review-and-delivery.md).
+O Git não consegue fazer de repositórios separados uma só alteração atómica. Integre os pull requests pela ordem em que dependem uns dos outros, e não assuma que um repositório a verde significa que a alteração inteira está integrada.
 
-## Com Intent
-
-Um [Intent](../missions/6-intent-mode.md) também pode trabalhar em vários repositórios, cada um no seu próprio worktree, no mesmo branch. Passar a um rail entrega um pull request por repositório. Cada descrição tem um bloco “Part of a multi-repository change” que lista os repositórios irmãos com as ligações aos respetivos pull requests e “Merge after: …”. Integrar ou publicar um repositório antes daqueles de que depende é recusado com **Integre primeiro os pull requests de que depende**; ainda pode forçá-lo depois de confirmar, com **Avançar mesmo assim**.
+Desligar um repositório do projeto nunca apaga os seus ficheiros locais.

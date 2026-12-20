@@ -2,33 +2,28 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { render, screen, fireEvent, act, within } from '../../../../test-utils'
 import { AgentRuntimeSettingsSection } from '../AgentRuntimeSettingsSection'
-import { formatVerificationCommand, parseVerificationCommand, type AgentRuntimeConfig } from '../../lib/agent-runtime'
+import { formatVerificationCommand, parseVerificationCommand, type ProjectChecks } from '../../lib/agent-runtime'
 import type { DesktopProject } from '../../../../hooks/useDesktop'
 
 const desktop = vi.hoisted(() => ({ activeProjectId: 'p1' as string | null, projects: [] as DesktopProject[] }))
 vi.mock('../../../../hooks/useDesktop', () => ({ useDesktop: () => desktop }))
-const defaults = (): AgentRuntimeConfig => ({
-  schemaVersion: 1, enabled: true,
-  providers: ['claude', 'codex', 'gemini', 'kimi'].map((id) => ({ id, kind: 'cli', cli: id })) as AgentRuntimeConfig['providers'],
-  agents: { architect: { provider: 'claude' }, developer: { provider: 'codex' }, reviewer: { provider: 'gemini' } },
-  verification: [],
-})
+const defaults = (): ProjectChecks => ({ verification: [], setup: [] })
 const snapshot = (config = defaults(), runtimeAvailable = true, configured = false) => ({ config, configured, runtimeAvailable })
 const response = (data: unknown, ok = true) => ({ ok, json: async () => data }) as Response
 const suggestions = { repositories: [{ id: 'primary-p1', name: 'App' }], suggestions: [{ repositoryId: 'primary-p1', command: 'npm', args: ['test'], reason: 'package.json test script "test"' }] }
-function mockServer(options: { detected?: unknown; configured?: boolean; config?: AgentRuntimeConfig; suggestions?: unknown; runtimeAvailable?: boolean; openRolesAvailable?: boolean; guardrails?: unknown; save?: (init: RequestInit) => Promise<Response> } = {}) {
+function mockServer(options: { detected?: unknown; configured?: boolean; config?: ProjectChecks; suggestions?: unknown; runtimeAvailable?: boolean; save?: (init: RequestInit) => Promise<Response> } = {}) {
   global.fetch = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
-    if (String(url).endsWith('/capabilities')) return response({ schemaVersion: 1, roles: [] })
     if (String(url).endsWith('/verification-suggestions')) return response(options.suggestions ?? suggestions)
-    if (String(url).endsWith('/agent-runtime/runs')) return response({ runs: [] })
-    if (String(url).endsWith('/agent-runtime/guardrails')) return response(options.guardrails ?? { supported: true, catalog: [{ id: 'plan-validation', phase: 'architect' }, { id: 'empty-write', phase: 'developer' }] })
     if (String(url).includes('/providers/detected')) return response(options.detected ?? { detected: [], providers: {} })
     if (init?.method === 'PUT' && options.save) return options.save(init)
-    if (init?.method === 'PUT') return response({ ...snapshot(JSON.parse(String(init.body)) as AgentRuntimeConfig, options.runtimeAvailable ?? true, true), openRolesAvailable: options.openRolesAvailable })
-    return response({ ...snapshot(options.config ?? defaults(), options.runtimeAvailable ?? true, options.configured ?? false), openRolesAvailable: options.openRolesAvailable })
+    if (init?.method === 'PUT') {
+      const body = JSON.parse(String(init.body)) as Partial<ProjectChecks>
+      return response(snapshot({ verification: body.verification ?? [], setup: body.setup ?? [] }, options.runtimeAvailable ?? true, true))
+    }
+    return response(snapshot(options.config ?? defaults(), options.runtimeAvailable ?? true, options.configured ?? false))
   })
 }
-const putBodies = () => vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'PUT').map(([, init]) => JSON.parse(String(init?.body)) as AgentRuntimeConfig)
+const putBodies = () => vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'PUT').map(([, init]) => JSON.parse(String(init?.body)) as ProjectChecks)
 beforeEach(() => {
   vi.clearAllMocks()
   desktop.activeProjectId = 'p1'
@@ -43,7 +38,6 @@ describe('AgentRuntimeSettingsSection', () => {
       { repositoryId: 'primary-p1', key: 'first', label: 'First', command: 'npm', args: ['test'], cwd: 'src', env: { CI: 'true' }, timeoutMs: 1234, policy: { reuse: 'never' } },
       { repositoryId: 'primary-p1', key: 'second', label: 'Second', command: 'npm', args: ['test'], cwd: 'other', timeoutMs: 4321 },
     ]
-    config.agents.developer = { provider: 'codex', model: 'base', effort: 'medium', escalation: { model: 'higher', effort: 'high' } }
     mockServer({ config, configured: true })
     const user = userEvent.setup()
     render(<AgentRuntimeSettingsSection />)
@@ -53,7 +47,8 @@ describe('AgentRuntimeSettingsSection', () => {
     await user.click(screen.getByRole('button', { name: 'Save runtime settings' }))
     const saved = putBodies().at(-1)!
     expect(saved.verification).toEqual([config.verification[1], { ...config.verification[0], label: 'Renamed' }])
-    expect(saved.agents).toEqual(config.agents)
+    // Only the checks travel: the server reads `verification` and `setup` and nothing else.
+    expect(Object.keys(saved).sort()).toEqual(['setup', 'verification'])
   })
 
   it('edits verification rows as command lines, detects more on request and rejects unterminated quotes', async () => {
@@ -118,8 +113,7 @@ describe('AgentRuntimeSettingsSection', () => {
     desktop.activeProjectId = 'p2'
     rerender(<AgentRuntimeSettingsSection />)
     await screen.findByRole('button', { name: 'Save runtime settings' })
-    await act(async () => finish(response(snapshot({ ...defaults(), enabled: true }, true, true))))
-    expect(screen.queryByText('Use the agent runtime for implementation')).not.toBeInTheDocument()
+    await act(async () => finish(response(snapshot(defaults(), true, true))))
     expect(screen.queryByText('Runtime settings saved')).not.toBeInTheDocument()
     expect(vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'PUT').map(([url]) => url)).toEqual(['/api/projects/p1/agent-runtime/config'])
     desktop.activeProjectId = 'p1'
@@ -135,12 +129,12 @@ describe('AgentRuntimeSettingsSection', () => {
     expect(parseVerificationCommand('echo "quote \\" inside"')).toEqual({ command: 'echo', args: ['quote " inside'] })
   })
 
-  it('keeps verification in project settings and moves all agent editing to loops', async () => {
+  it('holds only the project\'s checks: no agent, model or provider controls', async () => {
     render(<AgentRuntimeSettingsSection />)
     expect(await screen.findByDisplayValue('npm test')).toBeInTheDocument()
     expect(screen.queryByLabelText('Model')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Provider')).not.toBeInTheDocument()
-    expect(screen.getByText(/Agent definitions, models and workflow policy are configured in the loop editor/)).toBeInTheDocument()
+    expect(screen.getByText('The checks that verify a Spec in each repository, and the setup commands that run before them.')).toBeInTheDocument()
   })
 
   it('edits setup commands below verification with the same row editor, no detection, and saves them as `setup`', async () => {

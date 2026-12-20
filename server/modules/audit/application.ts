@@ -1,9 +1,5 @@
-import { claudeFrameDenials } from '../agent-policy/domain/denial'
 import {
-  createStreamAuditState,
   policyDenialDrafts,
-  rememberedToolDrafts,
-  extractStreamActions,
   classifyToolCall,
   retentionCutoff,
   toAgentActionRow,
@@ -21,7 +17,7 @@ export interface AgentAuditTimer {
   cancel(): void
 }
 
-export interface AgentAuditRecorderDeps {
+interface AgentAuditRecorderDeps {
   store: Pick<AgentActionStore, 'insertMany'>
   /** Content fingerprint for `hashSource` (sha256 in production). */
   hash?: (content: string) => string
@@ -35,7 +31,7 @@ export interface AgentAuditRecorderDeps {
   log?: (message: string) => void
 }
 
-export interface AgentAuditStats {
+interface AgentAuditStats {
   recorded: number
   written: number
   failed: number
@@ -143,33 +139,14 @@ export function createAgentAuditRecorder(deps: AgentAuditRecorderDeps): AgentAud
   }
 }
 
-// ─── Stream taps ─────────────────────────────────────────────────────────────
+// ─── Recording producers' actions ────────────────────────────────────────────
 
-export interface StreamTapContext {
+/** Who a recorded action belongs to. */
+interface StreamTapContext {
   runId: string
   jobId?: string | null
-  /** Role for actions the stream does not attribute itself. */
+  /** Role for actions the producer does not attribute itself. */
   role?: string | (() => string)
-}
-
-/**
- * A stateful observer for one run's parsed stream events. Each call extracts
- * actions and hands them to the recorder. It never throws — a classification
- * bug cannot fail the run whose stream it observes.
- */
-export function createStreamAuditTap(recorder: Pick<AgentAuditRecorder, 'record'>, context: StreamTapContext): (event: unknown) => void {
-  const state = createStreamAuditState()
-  return (event) => {
-    try {
-      const role = typeof context.role === 'function' ? context.role() : context.role ?? 'agent'
-      const drafts = extractStreamActions(event, state, role)
-      // In-turn policy denials arrive as the blocked call's hook-error result.
-      for (const denial of claudeFrameDenials(event)) {
-        drafts.push(...policyDenialDrafts(denial.rule, denial.reason, rememberedToolDrafts(state, denial.toolUseId), role))
-      }
-      if (drafts.length > 0) recorder.record(drafts.map(draft => withRun(draft, context, role)))
-    } catch { /* audit must never affect the run */ }
-  }
 }
 
 /**
@@ -210,7 +187,7 @@ export function recordToolCall(
 
 // ─── Queries and retention ───────────────────────────────────────────────────
 
-export const MAX_AGENT_AUDIT_EXPORT_ROWS = 100_000
+const MAX_AGENT_AUDIT_EXPORT_ROWS = 100_000
 
 export interface AgentAuditExport {
   body: string

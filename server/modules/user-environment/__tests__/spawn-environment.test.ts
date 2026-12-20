@@ -10,7 +10,7 @@ import { resolveOverlaySources } from '../../delivery/runtime/isolated-worktree'
 // never gets its config home relocated, and a provider whose sessions start
 // with the user scope off gets it carried into every worktree overlay it uses.
 
-const ACTIONS: SpawnAction[] = ['chat-turn', 'chat-resume', 'chat-stream', 'rail-job', 'spec-gen', 'agent-refine', 'setup-enrich', 'setup-enrich-resume', 'auto-title']
+const ACTIONS: SpawnAction[] = ['chat-turn', 'chat-resume', 'chat-stream', 'rail-job', 'spec-gen', 'auto-title']
 const opts = (overrides: Partial<SpawnOptions> = {}): SpawnOptions => ({ prompt: 'p', model: 'm', sessionId: 's1', ...overrides })
 
 let previousHook: string | undefined

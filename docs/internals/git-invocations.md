@@ -1,8 +1,8 @@
-# Git invocations: optional locks, index.lock and prompt diff budgets
+# Git invocations: optional locks, index.lock and prompt diff limits
 
 Specrails runs `git` constantly: in the person's checkouts (the git bar, checkout
-preflight, local integration) and in run worktrees while an agent is working
-there (non-convergence fingerprint, settlement, release, Changes tab). Three
+preflight) and in a Spec's checkouts while an agent is working there (measuring
+what changed, delivery, release). Three
 shared helpers in `server/util/` keep those calls from getting in the agent's or
 the person's way.
 
@@ -28,13 +28,12 @@ Every git spawn routes its env through it:
 | Bounded exec (`runBounded`/`execBounded`, whenever the command is `git`) | `server/util/bounded-exec.ts` |
 | Delivery `GitRunner` (`defaultGitRunner`) | `server/worktree-manager.ts` |
 | PR/remote exec (`createBoundedExec`) | `server/modules/delivery/runtime/pr-publisher.ts` |
-| Review packet Changes reader | `server/modules/delivery/runtime/delivery-changes.ts` |
 | Git bar and checkout | `server/project-git.ts` |
-| MCP Git diagnostics (`specrails_integrations` `git_*`, v1 `specrails_git`) | `server/git-diagnostics.ts` |
+| MCP Git diagnostics (`specrails_integrations` `git_*`) | `server/git-diagnostics.ts` |
 | Code explorer ignore probe | `server/modules/code/runtime/code-explorer-router.ts` |
-| Sync probes (repository identity, change-id probe, verification suggestions) | `project-repositories.ts`, `loops/runtime/loop-executors.ts`, `agent-runtime/runtime/agent-runtime-verification-suggestions.ts` |
+| Sync probes (repository identity, verification suggestions) | `project-repositories.ts`, `agent-runtime/runtime/agent-runtime-verification-suggestions.ts` |
 
-Write paths (clone, blueprint init, push, commit) are unaffected by design.
+Write paths (clone, push, commit) are unaffected by design.
 
 ## index.lock awareness — `git-index-lock.ts`
 
@@ -48,24 +47,21 @@ Write paths (clone, blueprint init, push, commit) are unaffected by design.
 - **Messages.** A git write that fails on the lock gets an explanation appended
   to its stderr (lock path, how long it has been unchanged, that Specrails never
   deletes it). The diagnostics result carries `indexLock` (`path`, `stale`,
-  `ageMs`, `note`). Release verification that finds dirt while a lock remains
-  says so instead of only "changes made after settlement".
+  `ageMs`, `note`).
 - The lock path is resolved from the filesystem (`.git` directory or a linked
   worktree's `gitdir:` file); no git process is spawned. Specrails never removes
   a lock.
 
-## Fair diff budgets for prompts — `diff-prompt-budget.ts`
+## Fair diff size limits for prompts — `diff-prompt-budget.ts`
 
 `truncateDiffForPrompt(diff, budget)` splits a unified diff at `diff --git`
 boundaries, gives every file an equal share, redistributes what small files do
 not need (`allocateBudgetFairly`), clips each oversized file on a line boundary
 with a `…(diff truncated, N characters omitted)` marker and ends with a summary
-(`N of M files truncated, K omitted`). The result never exceeds the budget. A
+(`N of M files truncated, K omitted`). The result never exceeds the limit. A
 lockfile can therefore no longer hide every other change.
 
-Desktop consumers: the file-story summary patch/excerpt
-(`code/runtime/file-story.ts`) and the Intent derivation diffstat
-(`intent/adapters/bindings.ts`, whole-line clip). Reviewer, merge-resolver and
-PR-body prompts in Desktop do not embed diff text today (the agents read the
-worktree themselves; the PR body uses `--shortstat`/`--name-status`); any new
-prompt that embeds a diff must use this helper rather than `slice`.
+Desktop consumer: the file-story summary patch/excerpt
+(`code/runtime/file-story.ts`). The Spec reviewer gets the diff as a file in the
+Spec's folder, not inside its prompt. Any new prompt that embeds a diff must use
+this helper rather than `slice`.

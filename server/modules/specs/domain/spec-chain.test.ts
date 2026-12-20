@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest'
+import { CHAIN_LIMITS, SpecChainError, chainListOrder, chainOfSpec, chainPlace, chainProgress, chainStep, changeChain, finishChain, holdChain, launchChain, mayTakeBackInChain, memberFinished, newChain, type ChainMember, type SpecChain } from './spec-chain'
+
+const T0 = '2026-12-19T10:00:00.000Z', T1 = '2026-12-19T11:00:00.000Z'
+const member = (id: number, state: ChainMember['state'], over: Partial<ChainMember> = {}): ChainMember => ({ id, title: `Spec ${id}`, state, ...over })
+const world = (members: ChainMember[], taken: Record<number, string> = {}) => ({ find: (id: number) => members.find(item => item.id === id), taken: (id: number) => taken[id] })
+const code = (act: () => unknown): string | undefined => { try { act(); return undefined } catch (error) { return error instanceof SpecChainError ? error.code : `not a chain error: ${String(error)}` } }
+const make = (members: ChainMember[], specs: number[] = members.map(item => item.id), over: Partial<SpecChain> = {}): SpecChain => {
+  const { find, taken } = world(members)
+  return { ...newChain('K1', { name: 'Milestone 1', specs }, find, taken, T0), ...over }
+}
+
+describe('a chain of Specs', () => {
+  it('is a name and an order, and may still hold Intents while it is a plan', () => {
+    const members = [member(1, 'saved'), member(2, 'intent'), member(3, 'saved')]
+    const { find, taken } = world(members)
+    const chain = newChain('K1', { name: '  Milestone\n 1 ', specs: [3, '1', 2], conversationId: 'conv-1', engine: { provider: 'claude', model: 'sonnet', effort: '' } }, find, taken, T0)
+    expect(chain).toEqual({ id: 'K1', name: 'Milestone 1', specs: [3, 1, 2], state: 'draft', conversationId: 'conv-1', engine: { provider: 'claude', model: 'sonnet' }, createdAt: T0, updatedAt: T0 })
+    expect(newChain('K2', { name: 'Empty' }, find, taken, T0).specs).toEqual([])
+    expect(chainProgress(chain, [members[2], members[0], members[1]])).toEqual({ standing: 'plan', total: 3, done: 0, current: 3 })
+  })
+
+  it('refuses what is not a chain: no name, a Spec that does not exist, one twice, one in another chain, one already worked on', () => {
+    const members = [member(1, 'saved'), member(2, 'building'), member(3, 'discarded'), member(4, 'saved'), member(5, 'closed')]
+    const { find, taken } = world(members, { 4: 'K9' })
+    expect(code(() => newChain('K1', { name: ' ', specs: [1] }, find, taken, T0))).toBe('missing-field')
+    expect(code(() => newChain('K1', { specs: [1] }, find, taken, T0))).toBe('missing-field')
+    expect(code(() => newChain('K1', { name: 'x'.repeat(CHAIN_LIMITS.name + 1), specs: [1] }, find, taken, T0))).toBe('too-long')
+    expect(code(() => newChain('K1', { name: 'A', specs: '1,2' }, find, taken, T0))).toBe('missing-field')
+    expect(code(() => newChain('K1', { name: 'A', specs: [1, 'two'] }, find, taken, T0))).toBe('missing-field')
+    expect(code(() => newChain('K1', { name: 'A', specs: [1, 1] }, find, taken, T0))).toBe('missing-field')
+    expect(code(() => newChain('K1', { name: 'A', specs: [1, 99] }, find, taken, T0))).toBe('unknown-spec')
+    expect(code(() => newChain('K1', { name: 'A', specs: [1, 4] }, find, taken, T0))).toBe('in-another-chain')
+    // Work that already has a branch of its own does not move into the chain's.
+    for (const id of [2, 3, 5]) expect(code(() => newChain('K1', { name: 'A', specs: [1, id] }, find, taken, T0))).toBe('invalid-state')
+    expect(code(() => newChain('K1', { name: 'A', specs: Array.from({ length: CHAIN_LIMITS.specs + 1 }, (_, index) => index + 1) }, find, taken, T0))).toBe('too-many')
+    expect(code(() => newChain('K1', { name: 'A', specs: [1], engine: { model: 'sonnet' } }, find, taken, T0))).toBe('missing-field')
+    // A Spec the chain itself holds is not "in another chain".
+    expect(newChain('K9', { name: 'A', specs: [4] }, find, taken, T0).specs).toEqual([4])
+  })
+
+  it('changes only what is sent: its name, its order, who builds it', () => {
+    const members = [member(1, 'saved'), member(2, 'saved'), member(3, 'intent')]
+    const { find, taken } = world(members)
+    const chain = make(members, [1, 2])
+    expect(changeChain(chain, { name: 'Milestone one' }, find, taken, T1)).toMatchObject({ name: 'Milestone one', specs: [1, 2], updatedAt: T1 })
+    expect(changeChain(chain, { specs: [3, 2] }, find, taken, T1)).toMatchObject({ name: 'Milestone 1', specs: [3, 2] })
+    const built = changeChain(chain, { engine: { provider: 'codex' } }, find, taken, T1)
+    expect(built.engine).toEqual({ provider: 'codex' })
+    expect(changeChain(built, { engine: null }, find, taken, T1).engine).toBeUndefined()
+    expect(code(() => changeChain(finishChain(chain, T1), { name: 'Again' }, find, taken, T1))).toBe('invalid-state')
+  })
+
+  it('is launched only when every Spec is saved, and says which ones are not', () => {
+    const members = [member(1, 'saved'), member(2, 'intent'), member(3, 'discarded')]
+    const chain = make([member(1, 'saved'), member(2, 'intent')])
+    let refusal: SpecChainError | undefined
+    try { launchChain(chain, members, T1) } catch (error) { refusal = error as SpecChainError }
+    expect(refusal).toMatchObject({ code: 'not-saved', details: ['#2 Spec 2 is still an Intent.'] })
+    expect(code(() => launchChain(make([]), [], T1))).toBe('missing-field')
+    expect(code(() => launchChain(make([member(3, 'saved')]), [member(3, 'discarded')], T1))).toBe('missing-field')
+    const saved = [member(1, 'saved'), member(2, 'saved')]
+    const running = launchChain(make(saved), saved, T1)
+    expect(running).toMatchObject({ state: 'running', launchedAt: T1, updatedAt: T1 })
+    expect(launchChain(running, saved, '2026-12-19T12:00:00.000Z')).toBe(running)
+    expect(code(() => launchChain(finishChain(running, T1), saved, T1))).toBe('invalid-state')
+  })
+
+  it('starts the next Spec when the one before it has finished, and never skips one that stopped', () => {
+    const running = { state: 'running' as const }
+    expect(chainStep({ state: 'draft' }, [member(1, 'saved')])).toEqual({ kind: 'idle' })
+    expect(chainStep({ state: 'held' }, [member(1, 'saved')])).toEqual({ kind: 'idle' })
+    expect(chainStep(running, [member(1, 'saved'), member(2, 'saved')])).toEqual({ kind: 'start', id: 1 })
+    expect(chainStep(running, [member(1, 'building', { mode: 'alone' }), member(2, 'saved')])).toEqual({ kind: 'wait', id: 1, why: 'building' })
+    // Delivered alone is not finished until its rail ends: its checks pass, or there are none.
+    expect(chainStep(running, [member(1, 'delivered', { mode: 'alone' }), member(2, 'saved')])).toEqual({ kind: 'wait', id: 1, why: 'checks' })
+    expect(chainStep(running, [member(1, 'delivered', { mode: 'alone', railFinished: true }), member(2, 'saved')])).toEqual({ kind: 'start', id: 2 })
+    // Delivered with the person present, or closed (its pull request was merged), is finished.
+    expect(chainStep(running, [member(1, 'delivered', { mode: 'live' }), member(2, 'closed'), member(3, 'saved')])).toEqual({ kind: 'start', id: 3 })
+    expect(chainStep(running, [member(1, 'closed'), member(2, 'stopped', { mode: 'alone' }), member(3, 'saved')])).toEqual({ kind: 'wait', id: 2, why: 'stopped' })
+    // A discarded Spec is out of the way; an Intent that slipped in holds the rest.
+    expect(chainStep(running, [member(1, 'discarded'), member(2, 'saved')])).toEqual({ kind: 'start', id: 2 })
+    expect(chainStep(running, [member(1, 'intent'), member(2, 'saved')])).toEqual({ kind: 'wait', id: 1, why: 'intent' })
+    expect(chainStep(running, [member(1, 'closed'), member(2, 'delivered', { mode: 'alone', railFinished: true }), member(3, 'discarded')])).toEqual({ kind: 'done' })
+    expect(memberFinished(member(1, 'delivered', { mode: 'alone' }))).toBe(false)
+  })
+
+  it('says where it stands and how far it is', () => {
+    const draft = { state: 'draft' as const }, running = { state: 'running' as const }
+    expect(chainProgress(draft, [member(1, 'saved'), member(2, 'saved')])).toEqual({ standing: 'ready', total: 2, done: 0, current: 1 })
+    expect(chainProgress(draft, [])).toEqual({ standing: 'plan', total: 0, done: 0 })
+    expect(chainProgress(running, [member(1, 'closed'), member(2, 'building', { mode: 'alone' }), member(3, 'saved'), member(4, 'discarded')])).toEqual({ standing: 'working', total: 3, done: 1, current: 2 })
+    expect(chainProgress(running, [member(1, 'closed'), member(2, 'saved')])).toEqual({ standing: 'working', total: 2, done: 1, current: 2 })
+    expect(chainProgress(running, [member(1, 'delivered', { mode: 'alone' }), member(2, 'saved')])).toEqual({ standing: 'checks', total: 2, done: 0, current: 1 })
+    expect(chainProgress(running, [member(1, 'stopped', { mode: 'alone' }), member(2, 'saved')])).toEqual({ standing: 'stopped', total: 2, done: 0, current: 1 })
+    // Held with a Spec stopped: the stop is what the person has to look at.
+    expect(chainProgress({ state: 'held' }, [member(1, 'stopped'), member(2, 'saved')]).standing).toBe('stopped')
+    expect(chainProgress({ state: 'held' }, [member(1, 'closed'), member(2, 'saved')])).toEqual({ standing: 'held', total: 2, done: 1, current: 2 })
+    expect(chainProgress(running, [member(1, 'closed')])).toEqual({ standing: 'done', total: 1, done: 1 })
+    expect(chainProgress({ state: 'done' }, [member(1, 'closed')]).standing).toBe('done')
+  })
+
+  it('tells each Spec its place, and the one it waits for once the chain is launched', () => {
+    const members = [member(1, 'closed'), member(2, 'discarded'), member(3, 'building', { mode: 'alone' }), member(4, 'saved'), member(5, 'saved')]
+    const chain = { id: 'K1', name: 'Milestone 1', state: 'running' as const }
+    expect(chainPlace(chain, members, 1)).toEqual({ id: 'K1', name: 'Milestone 1', position: 1, total: 4 })
+    expect(chainPlace(chain, members, 3)).toEqual({ id: 'K1', name: 'Milestone 1', position: 2, total: 4 })
+    expect(chainPlace(chain, members, 4)).toEqual({ id: 'K1', name: 'Milestone 1', position: 3, total: 4, waitsFor: 3 })
+    expect(chainPlace(chain, members, 5)).toMatchObject({ position: 4, waitsFor: 3 })
+    // Not launched, nothing is waiting for anything yet.
+    expect(chainPlace({ ...chain, state: 'draft' }, members, 5)).toEqual({ id: 'K1', name: 'Milestone 1', position: 4, total: 4 })
+    expect(chainPlace(chain, members, 9)).toBeUndefined()
+    // The next one to start waits for nothing.
+    expect(chainPlace(chain, [member(1, 'closed'), member(2, 'saved')], 2)).toEqual({ id: 'K1', name: 'Milestone 1', position: 2, total: 2 })
+    expect(chainOfSpec([{ specs: [1, 2] }, { specs: [3] }], 3)).toEqual({ specs: [3] })
+    expect(chainOfSpec([{ specs: [1, 2] }], 7)).toBeUndefined()
+  })
+
+  it('once launched, keeps what was built at the front and takes only saved Specs', () => {
+    const members = [member(1, 'closed'), member(2, 'building', { mode: 'alone' }), member(3, 'saved'), member(4, 'saved'), member(5, 'intent'), member(6, 'saved')]
+    const { find, taken } = world(members)
+    // It was put together and launched while all four were saved; since then two were worked on.
+    const before = [1, 2, 3, 4].map(id => member(id, 'saved'))
+    const chain = launchChain(make(before), before, T0)
+    // What is still to be built can change order, leave, and be joined by another saved Spec.
+    expect(changeChain(chain, { specs: [1, 2, 6, 4] }, find, taken, T1).specs).toEqual([1, 2, 6, 4])
+    expect(code(() => changeChain(chain, { specs: [2, 1, 3, 4] }, find, taken, T1))).toBe('already-started')
+    expect(code(() => changeChain(chain, { specs: [1, 3, 4] }, find, taken, T1))).toBe('already-started')
+    expect(code(() => changeChain(chain, { specs: [1, 2, 3, 5] }, find, taken, T1))).toBe('not-saved')
+    // A plan that was never launched may put anything anywhere.
+    expect(changeChain(make(members.slice(2)), { specs: [5, 3] }, find, taken, T1).specs).toEqual([5, 3])
+  })
+
+  it('is held and launched again, and a hold of Specrails says why', () => {
+    const members = [member(1, 'saved')]
+    const running = launchChain(make(members), members, T0)
+    const held = holdChain(running, T1, 'The checkout could not be prepared.')
+    expect(held).toMatchObject({ state: 'held', heldReason: 'The checkout could not be prepared.' })
+    expect(code(() => holdChain(held, T1))).toBe('invalid-state')
+    const again = launchChain(held, members, '2026-12-19T12:00:00.000Z')
+    expect(again).toMatchObject({ state: 'running', launchedAt: T0 })
+    expect(again.heldReason).toBeUndefined()
+    expect(holdChain(running, T1).heldReason).toBeUndefined()
+    expect(finishChain(running, T1)).toMatchObject({ state: 'done', doneAt: T1 })
+  })
+
+  it('is listed with what waits for the person first, what finished last, and the newest change first within each', () => {
+    const listed = [
+      { id: 'done', standing: 'done' as const, updatedAt: '2026-12-19T12:00:00.000Z' },
+      { id: 'plan', standing: 'plan' as const, updatedAt: '2026-12-19T09:00:00.000Z' },
+      { id: 'ready', standing: 'ready' as const, updatedAt: '2026-12-19T10:00:00.000Z' },
+      { id: 'held-by-person', standing: 'held' as const, updatedAt: '2026-12-19T11:00:00.000Z' },
+      { id: 'working', standing: 'working' as const, updatedAt: '2026-12-19T08:00:00.000Z' },
+      { id: 'checks', standing: 'checks' as const, updatedAt: '2026-12-19T08:30:00.000Z' },
+      { id: 'held-by-specrails', standing: 'held' as const, heldReason: 'No checkout.', updatedAt: '2026-12-19T07:00:00.000Z' },
+      { id: 'stopped', standing: 'stopped' as const, updatedAt: '2026-12-19T07:30:00.000Z' },
+    ]
+    expect(listed.sort(chainListOrder).map(chain => chain.id)).toEqual(['stopped', 'held-by-specrails', 'checks', 'working', 'held-by-person', 'ready', 'plan', 'done'])
+  })
+
+  it('lets a delivery be undone only while nothing was built on top of it', () => {
+    const members = [member(1, 'delivered', { mode: 'alone', railFinished: true }), member(2, 'delivered', { mode: 'alone' }), member(3, 'saved')]
+    expect(mayTakeBackInChain(members, 2)).toBe(true)
+    expect(mayTakeBackInChain(members, 1)).toBe(false)
+    expect(mayTakeBackInChain(members, 7)).toBe(true)
+  })
+})

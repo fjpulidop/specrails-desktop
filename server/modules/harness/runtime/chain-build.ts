@@ -1,0 +1,190 @@
+/**
+ * A launched chain at work. Each of its Specs is started when the one before it has
+ * finished, in the checkout and on the branch the chain shares, and from then on it is a
+ * rail like any other: its own agent, its own rules, its own gate.
+ *
+ * What makes it a chain and not N separate rails:
+ * - the next Spec is cut from where the previous one left the branch, so its own diff (what
+ *   the review reads, what verification compares against) is only what it changed;
+ * - the whole chain ends in one pull request, whose text has a part for each Spec;
+ * - a Spec that stopped holds the ones behind it.
+ */
+import fs from 'fs'
+import path from 'path'
+import { adoptChain, chainStep, finishChain, holdChain, mayTakeBackInChain, type ChainEngine, type ChainStep, type SpecChain } from '../../specs/domain/spec-chain'
+import type { SpecRecord } from '../../specs/domain/spec-record'
+import { deliveryTitle } from '../../specs/domain/spec-delivery'
+import { listSpecChains, readSpecChain, specRecordDir, writeSpecChain } from '../../specs/runtime/spec-record-store'
+import type { SpecChange } from '../../specs/runtime/spec-records'
+import type { BuildEnv } from './build-service'
+import { chainEngineOf, chainOf, chainRecords } from './chain-service'
+import type { SharedDelivery } from './deliver-service'
+import { resetRailState } from './rail-supervisor'
+import { readSpecWorkspace, writeSpecWorkspace, type SpecWorkspace } from './spec-workspace'
+import { measureBaselineInBackground, mountAgain, startBuild, type BuildStartDeps } from './start-build'
+
+type Checkout = SpecWorkspace['repositories'][number]
+
+export interface ChainStartDeps extends BuildStartDeps {
+  /** The commit a checkout stands on. */
+  head: (checkoutPath: string) => Promise<string>
+  /**
+   * Moves what nobody committed in a checkout to a branch of its own, named after `label`, and
+   * leaves the checkout clean on its branch. Answers that branch, or nothing when there was nothing to move.
+   */
+  setAside: (checkout: Checkout, label: string) => Promise<string | undefined>
+  /** A name for the branch the chain's Specs share, one that no branch has yet. */
+  branchFor: (chain: SpecChain) => Promise<string>
+  /** A new conversation for the agent that builds this Spec. */
+  openConversation: (record: SpecRecord, engine: ChainEngine | undefined) => string | Promise<string>
+}
+
+/** The checkout the chain works in so far: the one of the last Spec of it that was started before `specId`, and that Spec. */
+function sharedWorkspace(env: BuildEnv, chain: SpecChain, specId: number): { owner: number; workspace: SpecWorkspace } | undefined {
+  const before = chain.specs.slice(0, Math.max(0, chain.specs.indexOf(specId)))
+  for (const id of before.reverse()) { const workspace = readSpecWorkspace(env.projectHome, id); if (workspace) return { owner: id, workspace } }
+  return undefined
+}
+
+/**
+ * Starts a Spec of a chain, alone. The first one cuts the checkout; every later one goes on
+ * in it, from the commit the branch stands on at that moment. Anything nobody committed
+ * (a Spec that stopped and was discarded leaves its work there) is first moved to a branch
+ * of its own: it is never lost, and never becomes part of the next Spec.
+ */
+export async function startChainMember(env: BuildEnv, chain: SpecChain, record: SpecRecord, deps: ChainStartDeps): Promise<{ change: SpecChange; setAside: string[] }> {
+  const setAside: string[] = []
+  let options: { branch?: string } = {}
+  if (!readSpecWorkspace(env.projectHome, record.id)) {
+    const found = sharedWorkspace(env, chain, record.id)
+    if (found) {
+      // Taken off the disk once every Spec of an earlier run of the chain was over: mounted again where it was.
+      const shared = await mountAgain(env, found.owner, found.workspace, deps)
+      const repositories: Checkout[] = []
+      for (const repository of shared.repositories) {
+        const moved = await deps.setAside(repository, `before-${record.id}`)
+        if (moved) setAside.push(moved)
+        repositories.push({ ...repository, baseSha: await deps.head(repository.path) })
+      }
+      // A repository this Spec names and the chain has not touched yet joins the shared checkout, on the chain's branch.
+      const known = new Set(repositories.map(repository => repository.id))
+      for (const wanted of record.repositoryIds ?? []) {
+        if (known.has(wanted)) continue
+        const found = deps.repositories().find(repository => repository.id === wanted)
+        if (!found) continue
+        const prepared = await deps.prepare({ repositoryId: found.id, primary: found.isPrimary, branch: repositories[0].branch })
+        const baseSha = prepared.baseSha ?? prepared.initialSha
+        if (!baseSha) throw new Error(`The commit ${found.name} starts from could not be read.`)
+        repositories.push({ id: found.id, name: found.name, path: prepared.worktreePath, baseSha, branch: prepared.branch, ...(prepared.integrationBranch ? { baseBranch: prepared.integrationBranch } : {}), ...(prepared.excludes?.length ? { excludes: prepared.excludes } : {}) })
+      }
+      writeSpecWorkspace(env.projectHome, record.id, { createdAt: env.now?.() ?? new Date().toISOString(), repositories })
+    } else {
+      options = { branch: await deps.branchFor(chain) }
+    }
+  }
+  // Who builds it: the agent the person chose for the chain, else the mission's that planned it, else the project's.
+  const conversationId = await deps.openConversation(record, chainEngineOf(env, chain))
+  const started = await startBuild(env, record.id, 'alone', deps, conversationId, options)
+  resetRailState(env, record.id)
+  // What the checks say before this Spec changes anything: the ground it starts from.
+  void measureBaselineInBackground(env, record.id)
+  return { change: started.change, setAside }
+}
+
+export interface ChainPorts {
+  projects(): Array<{ projectId: string; env: BuildEnv }>
+  /** Starts the build of this Spec of the chain. */
+  start(projectId: string, env: BuildEnv, chain: SpecChain, record: SpecRecord): Promise<SpecChange>
+  /** A Spec changed because the chain started it. */
+  changed(projectId: string, change: SpecChange): void
+  /** The chain itself changed: it finished, or Specrails held it. */
+  moved(projectId: string, chain: SpecChain): void
+  now(): Date
+}
+
+/**
+ * One pass over every launched chain: starts the Spec whose turn it is, or finishes the
+ * chain when none is left. A Spec that cannot be started holds the chain, with the reason:
+ * launching it again tries once more.
+ */
+export async function superviseChains(ports: ChainPorts): Promise<Array<{ projectId: string; chainId: string; step: ChainStep }>> {
+  const done: Array<{ projectId: string; chainId: string; step: ChainStep }> = []
+  for (const { projectId, env } of ports.projects()) {
+    for (const found of listSpecChains(env.projectHome)) {
+      // A chain not launched whose first Spec the person started by itself runs from here on: its plan is under way.
+      const adopted = found.state === 'draft' ? adoptChain(found, chainRecords(env, found).map(entry => entry.member), ports.now().toISOString()) : null
+      if (adopted) ports.moved(projectId, writeSpecChain(env.projectHome, adopted))
+      const listed = adopted ?? found
+      if (listed.state !== 'running') continue
+      const entries = chainRecords(env, listed)
+      const step = chainStep(listed, entries.map(entry => entry.member))
+      const at = ports.now().toISOString()
+      // Written against what is on disk now: the person may have changed the chain while this pass ran.
+      const write = (change: (current: SpecChain) => SpecChain): void => {
+        const current = readSpecChain(env.projectHome, listed.id)
+        if (!current || current.state !== 'running') return
+        ports.moved(projectId, writeSpecChain(env.projectHome, change(current)))
+      }
+      if (step.kind === 'start') {
+        const record = entries.find(entry => entry.record.id === step.id)!.record
+        try { ports.changed(projectId, await ports.start(projectId, env, listed, record)) }
+        catch (error) { write(current => holdChain(current, at, `Spec #${record.id} could not be started: ${error instanceof Error ? error.message : String(error)}`)) }
+      } else if (step.kind === 'done') {
+        write(current => finishChain(current, at))
+      }
+      done.push({ projectId, chainId: listed.id, step })
+    }
+  }
+  return done
+}
+
+// ── One pull request for the whole chain ───────────────────────────────────────────────────
+
+const DELIVERY_FILE = 'delivery.md'
+/** What a delivery said of its Spec, kept so the chain's pull request can be written again whole. */
+export function storeDeliverySummary(env: BuildEnv, id: number, summary: string): void {
+  try { fs.writeFileSync(path.join(specRecordDir(env.projectHome, id), DELIVERY_FILE), summary, { mode: 0o600 }) } catch { /* the pull request then carries only the latest part */ }
+}
+function readDeliverySummary(env: BuildEnv, id: number): string | undefined {
+  try { return fs.readFileSync(path.join(specRecordDir(env.projectHome, id), DELIVERY_FILE), 'utf8') } catch { return undefined }
+}
+
+/**
+ * How a Spec of a chain is delivered: to the chain's pull request, if it has one, under the
+ * chain's name. Nothing for a Spec that is in no chain.
+ */
+export function sharedDelivery(env: BuildEnv, record: SpecRecord): SharedDelivery | undefined {
+  const chain = chainOf(env, record.id)
+  if (!chain) return undefined
+  const others = chainRecords(env, chain).map(entry => entry.record).filter(member => member.id !== record.id && member.delivery && member.state !== 'discarded')
+  const pullRequests = new Map<string, string>()
+  for (const member of others) for (const entry of member.delivery?.pullRequests ?? []) if (entry.prUrl) pullRequests.set(entry.repositoryId, entry.prUrl)
+  const part = (member: SpecRecord, text: string): string => `## #${member.id} ${deliveryTitle(member)}\n\n${text.trim()}`
+  return {
+    title: chain.name.slice(0, 72),
+    body: own => {
+      const order = new Map(chain.specs.map((id, index) => [id, index]))
+      const parts = [...others.flatMap(member => { const text = readDeliverySummary(env, member.id); return text ? [{ member, text }] : [] }), { member: record, text: own }]
+        .sort((a, b) => (order.get(a.member.id) ?? 0) - (order.get(b.member.id) ?? 0))
+      return parts.map(({ member, text }) => part(member, text)).join('\n\n---\n\n') + '\n'
+    },
+    pullRequests: [...pullRequests].map(([repositoryId, prUrl]) => ({ repositoryId, prUrl })),
+  }
+}
+
+/**
+ * Undoing the delivery of a Spec inside a chain: allowed only while nothing was built on
+ * top of it, and its pull request is closed only when no other Spec of the chain is in it.
+ */
+export function takeBackInChain(env: BuildEnv, id: number): { allowed: boolean; keepPullRequests: Set<string> } {
+  const chain = chainOf(env, id)
+  if (!chain) return { allowed: true, keepPullRequests: new Set() }
+  const entries = chainRecords(env, chain)
+  const keep = new Set<string>()
+  for (const { record } of entries) {
+    if (record.id === id || record.state === 'discarded') continue
+    for (const entry of record.delivery?.pullRequests ?? []) if (entry.prUrl) keep.add(entry.prUrl)
+    if (record.delivery?.prUrl) keep.add(record.delivery.prUrl)
+  }
+  return { allowed: mayTakeBackInChain(entries.map(entry => entry.member), id), keepPullRequests: keep }
+}

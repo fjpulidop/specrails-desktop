@@ -40,10 +40,10 @@ export function withShellGaps(base: NodeJS.ProcessEnv, shell: Record<string, str
   return out
 }
 
-export type ShellEnvReader = () => Promise<Record<string, string>>
+type ShellEnvReader = () => Promise<Record<string, string>>
 
 /** `$SHELL -l -i -c` (zsh reads `.zshrc` only when interactive), stdin closed, bounded in time. */
-export const readUserShellEnv: ShellEnvReader = () => new Promise((resolve) => {
+const readUserShellEnv: ShellEnvReader = () => new Promise((resolve) => {
   if (process.platform === 'win32') { resolve({}); return }
   const shell = process.env.SHELL && process.env.SHELL.startsWith('/') ? process.env.SHELL : '/bin/zsh'
   let stdout = ''

@@ -5,7 +5,7 @@ import express from 'express'
 import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  SAMPLE_LOOP_ID, SAMPLE_RUN_CAP_USD, SampleError, cheapestModel, chooseSamplePreset, firstFreeName, isStrictlyInside, normalizeSampleLocale,
+  SampleError, cheapestModel, chooseSamplePreset, firstFreeName, isStrictlyInside, normalizeSampleLocale,
   type PresetProviderCandidate, type SampleRecord,
 } from '../domain'
 import { createSample, currentSample, removeSample, type SampleDeps } from '../application'
@@ -28,11 +28,10 @@ const localEngine = (over: Partial<PresetProviderCandidate> = {}): PresetProvide
   id: 'local-lan', local: true, usable: true, authState: 'unknown', defaultModel: 'qwen', models: [{ value: 'qwen3-coder', priceUsdPer1M: null }], ...over,
 })
 
-describe('sample launch preset', () => {
-  it('applies Implement (the only built-in), the cheapest model and the per-run soft cap', () => {
+describe('sample provider preset', () => {
+  it('suggests the cheapest model of a ready provider, and nothing about running a workflow', () => {
     const verdict = chooseSamplePreset([claude()])
-    expect(verdict).toMatchObject({ ready: true, localPreset: null, preset: { provider: 'claude', model: 'haiku', local: false, loopId: SAMPLE_LOOP_ID, runCapUsd: SAMPLE_RUN_CAP_USD } })
-    expect(SAMPLE_LOOP_ID).toBe('factory:implement')
+    expect(verdict).toEqual({ ready: true, localPreset: null, preset: { provider: 'claude', model: 'haiku', local: false } })
   })
 
   it('picks the cheapest ready cloud provider and ignores unusable or signed-out ones', () => {
@@ -45,11 +44,11 @@ describe('sample launch preset', () => {
     expect(cheapestModel(claude({ models: [{ value: 'x', priceUsdPer1M: null }] }))).toBe('sonnet')
   })
 
-  it('offers a configured local engine without a cap, alongside or instead of the cloud preset', () => {
+  it('offers a configured local engine alongside or instead of the cloud preset', () => {
     const both = chooseSamplePreset([claude(), localEngine()])
-    expect(both).toMatchObject({ ready: true, preset: { provider: 'claude' }, localPreset: { provider: 'local-lan', model: 'qwen3-coder', local: true, runCapUsd: null } })
+    expect(both).toMatchObject({ ready: true, preset: { provider: 'claude' }, localPreset: { provider: 'local-lan', model: 'qwen3-coder', local: true } })
     const only = chooseSamplePreset([localEngine()])
-    expect(only).toMatchObject({ ready: true, preset: { provider: 'local-lan', local: true, runCapUsd: null }, localPreset: null })
+    expect(only).toMatchObject({ ready: true, preset: { provider: 'local-lan', local: true }, localPreset: null })
   })
 
   it('reports not ready, with the reason, when nothing can run', () => {
@@ -92,12 +91,17 @@ let registered: Map<string, { id: string; name: string; path: string }>
 let settings: Map<string, string>
 let deps: SampleDeps
 
+/** The registered project's spec store: outside the repository, as a project's workspace store is. */
+function storeOf(projectId: string): string {
+  return path.join(home, 'project-stores', projectId, 'local-tickets.json')
+}
+
 function makeDeps(): SampleDeps {
   return {
     samples: SAMPLE_CATALOG,
     files: createSampleFiles(() => home),
     git: createSampleGit(),
-    specs: createSampleSpecs(() => new Date('2026-10-25T10:00:00Z')),
+    specs: createSampleSpecs((project) => storeOf(project.id), () => new Date('2026-10-25T10:00:00Z')),
     state: createSampleState({ get: (k) => settings.get(k), set: (k, v) => { settings.set(k, v) } }),
     projects: {
       register: ({ path: p, name }) => { const ref = { id: `p-${registered.size + 1}`, name, path: p }; registered.set(ref.id, ref); return ref },
@@ -118,7 +122,7 @@ beforeEach(() => {
 afterEach(() => { fs.rmSync(home, { recursive: true, force: true }) })
 
 describe('createSample', () => {
-  it('copies the repo, makes one git commit, installs the localized specs and registers the project', async () => {
+  it('copies the repo, makes one git commit, registers the project and installs the localized specs in its store', async () => {
     const result = await createSample(deps, { sampleId: 'tic-tac-toe', locale: 'es' })
     expect(result.reused).toBe(false)
     expect(result.record.path).toBe(path.join(home, 'Specrails Samples', 'tic-tac-toe'))
@@ -130,7 +134,7 @@ describe('createSample', () => {
     expect(git('branch', '--show-current')).toBe('main')
     expect(git('status', '--porcelain')).toBe('')
 
-    const store = readStore(resolveTicketStoragePath(result.record.path))
+    const store = readStore(storeOf(result.project.id))
     const tickets = Object.values(store.tickets)
     expect(tickets).toHaveLength(3)
     expect(tickets.map((t) => t.title)).toContain('Añadir un botón Reiniciar')
@@ -139,8 +143,9 @@ describe('createSample', () => {
 
     expect(registered.get(result.project.id)?.path).toBe(result.record.path)
     expect(currentSample(deps)?.record.projectId).toBe(result.project.id)
-    // The spec store is ignored by git, so launching never starts from a dirty tree.
-    expect(git('check-ignore', '.specrails/local-tickets.json')).toBe('.specrails/local-tickets.json')
+    // Nothing of Specrails is written into the repository: the specs live in the project's store.
+    expect(fs.existsSync(resolveTicketStoragePath(result.record.path))).toBe(false)
+    expect(fs.existsSync(path.join(result.record.path, '.specrails'))).toBe(false)
   })
 
   it('is idempotent: a second run reuses the sample and writes nothing', async () => {
@@ -251,16 +256,16 @@ describe('HTTP routes', () => {
     return server
   }
 
-  it('GET reports the catalog, the default folder and a ready preset with the cost envelope', async () => {
+  it('GET reports the catalog, the default folder and a ready provider preset', async () => {
     const res = await request(app([claude()])).get('/api/onboarding/sample')
     expect(res.status).toBe(200)
     expect(res.body.catalog).toEqual([{ id: 'tic-tac-toe', name: 'tic-tac-toe', specCount: 3 }])
     expect(res.body.sample).toBeNull()
     expect(res.body.defaultParentDir).toBe(path.join(home, 'Specrails Samples'))
-    expect(res.body.launch).toMatchObject({ ready: true, runCapUsd: 2, estimate: { minutes: [5, 12], usd: [0.5, 2] }, preset: { provider: 'claude', model: 'haiku', loopId: SAMPLE_LOOP_ID, runCapUsd: 2 } })
+    expect(res.body.launch).toEqual({ ready: true, localPreset: null, preset: { provider: 'claude', model: 'haiku', local: false } })
   })
 
-  it('GET falls back to "not ready" (recorded run) when no provider works or detection fails', async () => {
+  it('GET falls back to "not ready" when no provider works or detection fails', async () => {
     const none = await request(app([])).get('/api/onboarding/sample')
     expect(none.body.launch).toMatchObject({ ready: false, reason: 'no_provider', preset: null })
     const broken = await request(app(new Error('probe crashed'))).get('/api/onboarding/sample')

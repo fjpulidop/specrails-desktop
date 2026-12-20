@@ -52,8 +52,11 @@ So they behave exactly like the dashboard's.
 | HTTP routes | [adapters/http.ts](adapters/http.ts), mounted at `/api/agent` by `server/index.ts` |
 | Public imports | [index.ts](index.ts) |
 
-The agent learns the protocol from the operator core's decision guide and
+The agent learns the protocol from the mission's operator prompt
+([agent-operator-prompt.ts](../missions/runtime/agent-operator-prompt.ts)) and
 the `workspace-setup` guide topic ([server/mcp/guide.ts](../../mcp/guide.ts)).
+Over MCP v2 the card is decided with `specrails_missions(action: "card_decide")`,
+which calls the same preview and apply routes.
 
 The card is `client/src/features/missions/components/AgentWorkspacePlanCard.tsx`.
 

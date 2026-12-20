@@ -1,0 +1,173 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
+import express from 'express'
+import request from 'supertest'
+import { createProjectRouter } from './project-router'
+import { initDb } from './db'
+import { initDesktopDb } from './desktop-db'
+import { createAgentConversation } from './modules/agents/runtime/agent-store'
+import type { ProjectRegistry, ProjectContext } from './project-registry'
+import { applyReaderPass, saveSpec } from './modules/specs/domain/spec-record'
+import { readSpecRecord, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
+import { projectHomeDir } from './install-config-path'
+
+// Chains of Specs over HTTP: the person's routes.
+
+let tmpDir: string, home: string, previousHome: string | undefined, app: express.Express, broadcast: ReturnType<typeof vi.fn>
+const onSpecMoved = vi.fn()
+const api = '/api/projects/proj-1'
+
+const SPENT_LIMIT = { error: 'daily_budget_exceeded', scope: 'project', budgetUsd: 20, spentUsd: 20, resetsAt: '2026-12-19T00:00:00.000Z', detail: "Today's spend of $20.00 has reached the project's daily limit of $20.00.", action: 'Raise it.' }
+let spentLimit: typeof SPENT_LIMIT | null = null
+function createApp(): express.Express {
+  broadcast = vi.fn()
+  const ctx = {
+    project: { id: 'proj-1', slug: 'proj', name: 'Test', path: tmpDir, db_path: ':memory:', added_at: '', last_seen_at: '' },
+    db: initDb(':memory:'),
+    ticketWatcher: { notifyDesktopWrite: vi.fn(), start: vi.fn(), close: vi.fn() } as any,
+    jiraSyncManager: { onSpecEdited: vi.fn(), onSpecMoved } as any,
+    broadcast,
+    dailyBudgetRejection: () => spentLimit,
+  } as unknown as ProjectContext
+  desktopDb = initDesktopDb(':memory:')
+  const registry = { desktopDb, getContext: vi.fn(() => ctx), getContextByPath: vi.fn(() => undefined), touchProject: vi.fn(), listContexts: vi.fn(() => [ctx]) } as unknown as ProjectRegistry
+  const server = express()
+  server.use(express.json())
+  server.use('/api/projects', createProjectRouter(registry))
+  return server
+}
+let desktopDb: ReturnType<typeof initDesktopDb>
+/** A Spec with one accepted criterion: an Intent, or saved as the reader and the person would leave it. */
+async function spec(title: string, saved = true): Promise<number> {
+  const presented = await request(app).post(`${api}/spec-intents`).send({ by: 'person', title, problem: 'P', outcome: 'O', criteria: [{ text: 'It is there.' }] })
+  const id = presented.body.record.id as number
+  if (saved) { const record = readSpecRecord(projectHomeDir('proj'), id)!; writeSpecRecord(projectHomeDir('proj'), saveSpec(applyReaderPass(record, [], text => text, '2026-12-19T10:00:00.000Z'), '2026-12-19T10:00:00.000Z')) }
+  return id
+}
+const frames = (type: string): Array<Record<string, any>> => broadcast.mock.calls.map(call => call[0] as Record<string, any>).filter(frame => frame.type === type)
+
+beforeEach(() => {
+  spentLimit = null
+  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-chain-routes-'))
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-chain-home-'))
+  previousHome = process.env.SPECRAILS_REGISTRY_HOME
+  process.env.SPECRAILS_REGISTRY_HOME = home
+  app = createApp()
+})
+afterEach(() => {
+  if (previousHome === undefined) delete process.env.SPECRAILS_REGISTRY_HOME
+  else process.env.SPECRAILS_REGISTRY_HOME = previousHome
+  fs.rmSync(tmpDir, { recursive: true, force: true })
+  fs.rmSync(home, { recursive: true, force: true })
+})
+
+describe('chains of Specs', () => {
+  it('are put together, read, renamed and reordered, and every change is announced', async () => {
+    const first = await spec('Export customers'), second = await spec('Import customers', false)
+    expect((await request(app).get(`${api}/spec-chains`)).body).toEqual({ chains: [] })
+    const created = await request(app).post(`${api}/spec-chains`).send({ name: 'Milestone 1', specs: [first, second], conversationId: 'conv-plan' })
+    expect(created.status).toBe(201)
+    expect(created.body.chain).toMatchObject({ id: 'K1', name: 'Milestone 1', state: 'draft', standing: 'plan', total: 2, done: 0, conversationId: 'conv-plan', members: [{ id: first, state: 'saved' }, { id: second, state: 'intent' }] })
+    expect(frames('spec_chain_updated').at(-1)).toMatchObject({ projectId: 'proj-1', chainId: 'K1', chain: { id: 'K1', standing: 'plan' } })
+    expect((await request(app).get(`${api}/spec-chains`)).body.chains).toHaveLength(1)
+    expect((await request(app).get(`${api}/spec-chains/K1`)).body.chain.name).toBe('Milestone 1')
+    expect((await request(app).get(`${api}/conversations/conv-plan/plan`)).body.chain.id).toBe('K1')
+    expect((await request(app).get(`${api}/conversations/conv-other/plan`)).body).toEqual({ chain: null })
+    const changed = await request(app).put(`${api}/spec-chains/K1`).send({ name: 'First milestone', specs: [second, first] })
+    expect(changed.body.chain).toMatchObject({ name: 'First milestone', members: [{ id: second }, { id: first }] })
+    expect(frames('spec_chain_updated')).toHaveLength(2)
+  })
+
+  it('are born as the plan of a conversation: each step an Intent of its own, presented in order', async () => {
+    const step = (body: Record<string, unknown>) => request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-1', by: 'agent', problem: 'P', outcome: 'O', criteria: [{ text: 'It is there.' }], ...body })
+    const first = await step({ title: 'Export', step: 1 })
+    expect([first.status, first.body.plan]).toEqual([201, undefined])
+    const second = await step({ title: 'Import', step: 2, plan: 'Customers in and out' })
+    expect(second.status).toBe(201)
+    expect(second.body.plan).toMatchObject({ id: 'K1', name: 'Customers in and out', standing: 'plan', conversationId: 'conv-1', members: [{ id: first.body.record.id, title: 'Export' }, { id: second.body.record.id, title: 'Import' }] })
+    expect(frames('spec_chain_updated').at(-1)).toMatchObject({ chainId: 'K1', chain: { name: 'Customers in and out' } })
+    expect(frames('ticket_created')).toHaveLength(2)
+    // Correcting a step changes its Intent and leaves the plan as it is: nothing new to announce about it.
+    const corrected = await step({ title: 'Import customers', step: 2 })
+    expect([corrected.status, corrected.body.record.id, corrected.body.plan.members[1].title]).toEqual([200, second.body.record.id, 'Import customers'])
+    expect(frames('spec_chain_updated')).toHaveLength(1)
+    expect((await request(app).get(`${api}/conversations/conv-1/plan`)).body.chain.members).toHaveLength(2)
+    // The conversation's own Spec is still step 1; a step out of order, or without a conversation, is refused.
+    expect((await request(app).get(`${api}/conversations/conv-1/spec`)).body.id).toBe(first.body.record.id)
+    const skipped = await step({ title: 'Fifth', step: 5 })
+    expect([skipped.status, skipped.body.error]).toEqual([409, 'missing-field'])
+    const homeless = await request(app).post(`${api}/spec-intents`).send({ by: 'agent', title: 'x', step: 2 })
+    expect([homeless.status, homeless.body.error]).toEqual([409, 'missing-field'])
+  })
+
+  it('say who builds their Specs: the agent of the mission that planned them, as it is set now, unless the person chose one', async () => {
+    const mission = createAgentConversation(desktopDb, { provider: 'codex', model: 'gpt-5', reasoningEffort: 'high', pinnedProjectId: 'proj-1', title: 'Tetris 3D' })
+    const step = (body: Record<string, unknown>) => request(app).post(`${api}/spec-intents`).send({ conversationId: mission.id, by: 'agent', problem: 'P', outcome: 'O', criteria: [{ text: 'It is there.' }], ...body })
+    await step({ title: 'Engine', step: 1 })
+    const plan = (await step({ title: 'Camera', step: 2, plan: 'Tetris 3D' })).body.plan
+    expect(plan.builtBy).toEqual({ provider: 'codex', model: 'gpt-5', effort: 'high' })
+    expect((await request(app).get(`${api}/spec-chains/${plan.id}`)).body.chain.builtBy).toEqual({ provider: 'codex', model: 'gpt-5', effort: 'high' })
+    // A chain no mission planned is built by the project's own provider; one the person chose for, by that one.
+    const loose = (await request(app).post(`${api}/spec-chains`).send({ name: 'Loose', specs: [await spec('A')] })).body.chain
+    expect(loose.builtBy).toBeUndefined()
+    const chosen = await request(app).put(`${api}/spec-chains/${loose.id}`).send({ engine: { provider: 'claude', model: 'opus' } })
+    expect(chosen.body.chain.builtBy).toEqual({ provider: 'claude', model: 'opus' })
+  })
+
+  it('are listed with what is still to do first, and a Spec says why it stopped only while it is stopped', async () => {
+    const [a, b, c] = [await spec('First'), await spec('Second'), await spec('Third')]
+    const finished = (await request(app).post(`${api}/spec-chains`).send({ name: 'Finished', specs: [a] })).body.chain.id as string
+    const waiting = (await request(app).post(`${api}/spec-chains`).send({ name: 'Waiting', specs: [b, c] })).body.chain.id as string
+    const projectHome = projectHomeDir('proj')
+    const stop = { rule: 'budget' as const, reason: 'Its limit ran out.', at: '2026-12-19T10:05:00.000Z' }
+    // The first chain's only Spec was discarded with its last stop still on file; the second's first Spec is stopped now.
+    writeSpecRecord(projectHome, { ...readSpecRecord(projectHome, a)!, state: 'discarded', stop })
+    writeSpecRecord(projectHome, { ...readSpecRecord(projectHome, b)!, state: 'stopped', mode: 'alone', stop })
+    const listed = (await request(app).get(`${api}/spec-chains`)).body.chains as Array<Record<string, any>>
+    expect(listed.map(chain => chain.id)).toEqual([waiting, finished])
+    expect(listed[0]!.members[0].stop).toMatchObject({ rule: 'budget' })
+    expect(listed[1]!.members[0]).not.toHaveProperty('stop')
+  })
+
+  it('refuse with the reason: no such chain, no such Spec, a Spec already in a chain, an Intent at launch', async () => {
+    const first = await spec('First'), draft = await spec('Draft', false)
+    await request(app).post(`${api}/spec-chains`).send({ name: 'A', specs: [first, draft] })
+    expect((await request(app).get(`${api}/spec-chains/K9`)).status).toBe(404)
+    const twice = await request(app).post(`${api}/spec-chains`).send({ name: 'B', specs: [first] })
+    expect([twice.status, twice.body.error]).toEqual([409, 'in-another-chain'])
+    const missing = await request(app).post(`${api}/spec-chains`).send({ name: 'B', specs: [404] })
+    expect([missing.status, missing.body.error]).toEqual([404, 'unknown-spec'])
+    const unnamed = await request(app).post(`${api}/spec-chains`).send({ specs: [] })
+    expect([unnamed.status, unnamed.body.error]).toEqual([409, 'missing-field'])
+    const launch = await request(app).post(`${api}/spec-chains/K1/launch`).send({})
+    expect([launch.status, launch.body.error, launch.body.details]).toEqual([409, 'not-saved', [`#${draft} Draft is still an Intent.`]])
+  })
+
+  it('are launched with the same rules for every Spec, held, and dissolved', async () => {
+    const first = await spec('First'), second = await spec('Second')
+    await request(app).post(`${api}/spec-chains`).send({ name: 'A', specs: [first, second] })
+    const invalid = await request(app).post(`${api}/spec-chains/K1/launch`).send({ rules: { budget: { minutes: -1, spendUsd: null } } })
+    expect([invalid.status, invalid.body.error]).toEqual([409, 'invalid-rule'])
+    // Its Specs are built with nobody present: no chain is launched while a spending limit is used up.
+    spentLimit = SPENT_LIMIT
+    const refused = await request(app).post(`${api}/spec-chains/K1/launch`).send({})
+    expect([refused.status, refused.body.error]).toEqual([409, 'daily_budget_exceeded'])
+    spentLimit = null
+    broadcast.mockClear()
+    const launched = await request(app).post(`${api}/spec-chains/K1/launch`).send({ rules: { budget: { minutes: 20, spendUsd: 3 } }, engine: { provider: 'claude', model: 'sonnet' } })
+    expect(launched.body.chain).toMatchObject({ state: 'running', standing: 'working', current: first, engine: { provider: 'claude', model: 'sonnet' }, members: [{ id: first }, { id: second, waitsFor: first }] })
+    // Each Spec says its rules changed, and the chain says it was launched.
+    expect(frames('spec_record_updated').map(frame => frame.ticketId)).toEqual([first, second])
+    expect(frames('spec_chain_updated')).toHaveLength(1)
+    for (const id of [first, second]) expect((await request(app).get(`${api}/tickets/${id}/record`)).body.rules.budget).toEqual({ minutes: 20, spendUsd: 3 })
+    const running = await request(app).delete(`${api}/spec-chains/K1`)
+    expect([running.status, running.body.error]).toEqual([409, 'invalid-state'])
+    expect((await request(app).post(`${api}/spec-chains/K1/hold`)).body.chain).toMatchObject({ state: 'held', standing: 'held' })
+    expect((await request(app).delete(`${api}/spec-chains/K1`)).body).toEqual({ dissolved: true })
+    expect(frames('spec_chain_updated').at(-1)).toMatchObject({ chainId: 'K1', chain: null })
+    expect((await request(app).get(`${api}/spec-chains`)).body.chains).toEqual([])
+    expect((await request(app).get(`${api}/tickets/${first}/record`)).body.record.state).toBe('saved')
+  })
+})

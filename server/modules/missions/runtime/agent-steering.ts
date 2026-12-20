@@ -3,7 +3,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import type { DbInstance } from '../../../db'
 import { onAgentCapabilityRevoked, verifyAgentCapability } from '../../../mcp/agent-capability'
 
-export interface SteeringDelivery {
+interface SteeringDelivery {
   content: string
   /** Manager-owned, scoped and bounded attachment bytes, never page-provided URLs. */
   images?: Array<{ type: 'image'; data: string; mimeType: string }>

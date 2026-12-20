@@ -1,0 +1,88 @@
+// The rails: one row per Spec that is being built with nobody present. Where it stands,
+// how long it has worked, what it has spent, and the last thing the supervisor did for
+// it. A row opens the Spec's conversation: writing there is how the person steps in.
+// A Spec of a chain shown above is said in its chain's row, once, and not again here.
+
+import { useTranslation } from 'react-i18next'
+import { TrainTrack } from 'lucide-react'
+import { RailTrack } from '../../../components/brand/RailTrack'
+import { EmptyState } from '../../../components/ui/empty-state'
+import { LoadError } from '../../../components/ui/load-error'
+import { RunStatePill } from '../../../components/ui/run-state/run-state-pill'
+import { requestOpenMission } from '../../../lib/mission-events'
+import { cn } from '../../../lib/utils'
+import { ChainCard } from '../../specs/components/spec-chain/ChainCard'
+import { RailFacts } from '../../specs/components/spec-panel/RailFacts'
+import { standingLabel } from '../../specs/components/spec-panel/spec-words'
+import { useSpecChains } from '../../specs/hooks/useSpecChains'
+import { railRunState, type RailRow } from '../../specs/lib/spec-record'
+import { useSpecRails } from '../hooks/useSpecRails'
+
+interface SpecRailsListProps {
+  projectId: string
+  /** Opens a row that has no conversation to open (the Spec's own document). */
+  onOpenSpec?: (specId: number) => void
+  className?: string
+}
+
+function Row({ rail, onOpen }: { rail: RailRow; onOpen: () => void }) {
+  const { t } = useTranslation('specPanel')
+  return (
+    <li>
+      <button type="button" onClick={onOpen} data-testid="spec-rail-row" data-spec-id={rail.id} data-standing={rail.standing}
+        className="flex w-full min-w-0 flex-col gap-1 px-3 py-(--density-row-y) text-left transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50">
+        <span className="flex min-w-0 items-center gap-2">
+          <RunStatePill state={railRunState(rail.standing)} label={standingLabel(t, rail.standing)} quiet={rail.standing === 'watching-ci'} />
+          <span className="min-w-0 flex-1 truncate text-strong text-foreground">{rail.title || t('untitled')}</span>
+          <span className="num shrink-0 font-mono text-caption text-muted-foreground">#{rail.id}</span>
+        </span>
+        <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 text-caption text-muted-foreground">
+          <RailFacts rail={rail} />
+        </span>
+      </button>
+    </li>
+  )
+}
+
+export function SpecRailsList({ projectId, onOpenSpec, className }: SpecRailsListProps) {
+  const { t } = useTranslation('specPanel')
+  const { rails, capacity, limitSpent, loading, error, refresh } = useSpecRails(projectId)
+  // The chains of the project come first: a chain is launched here, and says which of its Specs is on a rail now.
+  // One that finished stays in sight until its pull request is merged and its Specs close.
+  const chains = useSpecChains(projectId).filter((chain) => chain.state !== 'done' || chain.members.some((member) => member.state !== 'closed' && member.state !== 'discarded'))
+  const working = rails.filter((rail) => rail.standing === 'working' || rail.standing === 'delivering').length
+  // Each Spec once: a rail of a chain shown above is said in its chain's row, with what its own row said.
+  const byId = new Map(rails.map((rail) => [rail.id, rail]))
+  const inChains = new Set(chains.flatMap((chain) => chain.members.map((member) => member.id)))
+  const alone = rails.filter((rail) => !inChains.has(rail.id))
+  const chainList = chains.length > 0 && (
+    <div className="shrink-0" data-testid="spec-chains">
+      <h3 className="px-3 pb-1 pt-0.5 text-label text-muted-foreground">{t('chain.heading')}</h3>
+      <div className="flex flex-col gap-2 pb-2">
+        {chains.map((chain) => <ChainCard key={chain.id} projectId={projectId} chain={chain} rails={byId} onOpenSpec={onOpenSpec} />)}
+      </div>
+    </div>
+  )
+  if (chainList && !rails.length) return <div className={cn('flex min-h-0 flex-col overflow-y-auto', className)} data-testid="spec-rails-list">{chainList}</div>
+  if (loading && !rails.length) return <div className={cn('flex h-24 items-center justify-center', className)}><RailTrack running className="w-16" aria-label={t('loading')} /></div>
+  if (error && !rails.length) return <LoadError message={t('errors.unreachable')} onRetry={refresh} className={cn('m-3', className)} testId="spec-rails-error" />
+  if (!rails.length) {
+    return <EmptyState className={cn('m-3', className)} data-testid="spec-rails-empty" icon={<TrainTrack className="h-5 w-5" />} title={t('rails.empty.title')} description={t('rails.empty.description')} />
+  }
+  return (
+    <div className={cn('flex min-h-0 flex-col', chainList ? 'overflow-y-auto' : '', className)} data-testid="spec-rails-list">
+      {limitSpent && (
+        <p role="status" className="mx-3 mb-1.5 shrink-0 rounded-control border border-accent-warning/30 bg-accent-warning/10 px-2.5 py-1.5 text-caption text-accent-warning" data-testid="spec-rails-limit-spent">
+          {t('rails.limitSpent', { detail: limitSpent })}
+        </p>
+      )}
+      {chainList}
+      <p className="num shrink-0 px-3 pb-1.5 pt-0.5 text-caption text-muted-foreground" data-testid="spec-rails-summary">{t('rails.summary', { count: rails.length, working, capacity })}</p>
+      {alone.length > 0 && (
+        <ul className={cn('divide-y divide-border/50 border-y border-border/50', chainList ? 'shrink-0' : 'min-h-0 flex-1 overflow-y-auto')}>
+          {alone.map((rail) => <Row key={rail.id} rail={rail} onOpen={() => { if (rail.conversationId) requestOpenMission(rail.conversationId); else onOpenSpec?.(rail.id) }} />)}
+        </ul>
+      )}
+    </div>
+  )
+}

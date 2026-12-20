@@ -13,14 +13,14 @@
 import { isTauri } from './tauri-shell'
 
 /** Surfaces that may open natively. Must match `SURFACES` in surface_windows.rs. */
-export const NATIVE_SURFACE_IDS = ['app-settings', 'project-settings', 'job-detail', 'live-board'] as const
+export const NATIVE_SURFACE_IDS = ['app-settings', 'project-settings'] as const
 export type NativeSurfaceId = (typeof NATIVE_SURFACE_IDS)[number]
 export type SurfaceParams = Record<string, string>
 
 /** Opt-out switch (`localStorage['specrails.nativeSurfaces'] = 'off'`) for support and rollout. */
 export const NATIVE_SURFACES_PREF_KEY = 'specrails.nativeSurfaces'
-export const SURFACE_WINDOW_EVENT = 'surface-window:event'
-export const SURFACE_STORAGE_EVENT = 'surface-window:storage'
+const SURFACE_WINDOW_EVENT = 'surface-window:event'
+const SURFACE_STORAGE_EVENT = 'surface-window:storage'
 const SURFACE_QUERY = 'surfaceWindow'
 
 export interface SurfaceWindowEvent {
@@ -31,7 +31,7 @@ export interface SurfaceWindowEvent {
   result?: unknown
 }
 
-export interface OpenedSurfaceWindow {
+interface OpenedSurfaceWindow {
   windowLabel: string
   /** The live request. A reused window keeps the request id it was opened with. */
   requestId: string
@@ -43,7 +43,7 @@ export interface OpenedSurfaceWindow {
  * window is centered on the window that opened it (the host computes that from
  * the opener's current frame and monitor, `surface_windows.rs`).
  */
-export interface SurfaceGeometry { width?: number; height?: number }
+interface SurfaceGeometry { width?: number; height?: number }
 
 function isNativeSurfaceId(value: string | null): value is NativeSurfaceId {
   return value !== null && (NATIVE_SURFACE_IDS as readonly string[]).includes(value)
@@ -65,8 +65,8 @@ export function isSurfaceWindowRoute(search = typeof window === 'undefined' ? ''
 }
 
 /** The hidden, pre-loaded window the next surface opens in (`surface_windows.rs`, "spare"). */
-export const SPARE_SURFACE_ROUTE = 'spare'
-export const SURFACE_ASSIGN_EVENT = 'surface-window:assign'
+const SPARE_SURFACE_ROUTE = 'spare'
+const SURFACE_ASSIGN_EVENT = 'surface-window:assign'
 
 export function isSpareSurfaceWindow(search = typeof window === 'undefined' ? '' : window.location.search): boolean {
   return new URLSearchParams(search).get(SURFACE_QUERY) === SPARE_SURFACE_ROUTE
@@ -110,7 +110,7 @@ export function newSurfaceRequestId(): string {
 
 // ─── Geometry ────────────────────────────────────────────────────────────────
 
-export function surfaceGeometryKey(id: NativeSurfaceId): string {
+function surfaceGeometryKey(id: NativeSurfaceId): string {
   return `specrails.surface.${id}.geometry`
 }
 
@@ -141,7 +141,7 @@ export function saveSurfaceGeometry(id: NativeSurfaceId, geometry: SurfaceGeomet
  * The current theme's dialog panel color as [r, g, b]. The new window is
  * created with it, so it never flashes white or black before painting.
  */
-export function surfacePanelColor(): [number, number, number] | null {
+function surfacePanelColor(): [number, number, number] | null {
   if (typeof document === 'undefined' || !document.body) return null
   const probe = document.createElement('div')
   probe.className = 'bg-popover'

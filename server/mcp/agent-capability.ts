@@ -1,14 +1,15 @@
 import { createHash, randomBytes } from 'crypto'
-import type { AgentTierLevel } from '../modules/missions/runtime/agent-tier'
+import { isAgentTurnMode, type AgentTurnMode } from '../modules/missions/runtime/agent-tier'
 
 const DEFAULT_TTL_MS = 6 * 60 * 60 * 1000
 const MAX_TTL_MS = DEFAULT_TTL_MS
 const CONVERSATION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
 
-export interface AgentCapabilityContext {
+interface AgentCapabilityContext {
   conversationId: string
   projectId: string | null
-  tierLevel: AgentTierLevel
+  /** `alone`: a build turn of a Spec built alone (no destructive action); `live`: every other mission turn. */
+  mode: AgentTurnMode
   expiresAt: number
 }
 
@@ -50,14 +51,14 @@ function headerToken(value: string | string[] | undefined): string | null {
 export function mintAgentCapability(input: {
   conversationId: string
   projectId?: string | null
-  tierLevel: AgentTierLevel
+  mode: AgentTurnMode
   ttlMs?: number
 }): string {
   if (!CONVERSATION_ID_RE.test(input.conversationId)) {
     throw new Error(`unsafe agent conversation id: ${input.conversationId}`)
   }
-  if (!Number.isInteger(input.tierLevel) || input.tierLevel < 0 || input.tierLevel > 3) {
-    throw new Error('Invalid agent permission level')
+  if (!isAgentTurnMode(input.mode)) {
+    throw new Error('Invalid agent turn mode')
   }
   const ttl = Number.isFinite(input.ttlMs) && (input.ttlMs as number) > 0
     ? Math.min(Math.trunc(input.ttlMs as number), MAX_TTL_MS)
@@ -68,7 +69,7 @@ export function mintAgentCapability(input: {
   capabilities.set(tokenHash(token), {
     conversationId: input.conversationId,
     projectId: input.projectId?.trim() || null,
-    tierLevel: input.tierLevel,
+    mode: input.mode,
     expiresAt: now + ttl,
   })
   return token

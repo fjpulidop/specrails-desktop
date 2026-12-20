@@ -18,23 +18,11 @@ function isoOrNull(value: unknown): string | null | undefined {
 }
 
 /**
- * Inbound adapter for the audit exports:
- *  - `GET /:projectId/jobs/:runId/audit?format=jsonl|csv` — one run (job or loop run).
- *  - `GET /:projectId/agent-actions?format=jsonl|csv&from=&to=` — project-wide window.
+ * Inbound adapter for the audit export:
+ * `GET /:projectId/agent-actions?format=jsonl|csv&from=&to=`, a project-wide window.
  * Pending batched rows are flushed first so an export reflects every recorded action.
  */
 export function registerAgentAuditHttp(router: Router, serviceForRequest: (request: Request) => AgentAuditService): void {
-  router.get('/:projectId/jobs/:runId/audit', (req, res) => {
-    const format = parseAgentAuditFormat(req.query.format)
-    if (!format) { res.status(400).json({ error: 'Invalid format. Must be jsonl or csv' }); return }
-    try {
-      const runId = String(req.params.runId)
-      send(res, serviceForRequest(req).exportRun(runId, format), format, `agent-actions-${runId}`)
-    } catch (error) {
-      console.error('[agent-audit] run export failed:', error)
-      res.status(500).json({ error: 'Failed to export agent actions' })
-    }
-  })
   router.get('/:projectId/agent-actions', (req, res) => {
     const format = parseAgentAuditFormat(req.query.format)
     if (!format) { res.status(400).json({ error: 'Invalid format. Must be jsonl or csv' }); return }

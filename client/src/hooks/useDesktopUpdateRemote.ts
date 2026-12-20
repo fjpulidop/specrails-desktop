@@ -17,7 +17,7 @@ import { IDLE_POLL_MS, desktopUpdateOffer, isTauriRuntime, type DesktopUpdate } 
  * until nothing runs, `now` restarts, `never` leaves the ready card to the person.
  */
 
-export const REPORT_HEARTBEAT_MS = 5 * 60 * 1000
+const REPORT_HEARTBEAT_MS = 5 * 60 * 1000
 
 export interface UpdateCommand { op: 'apply'; version: string; restart: 'when_idle' | 'now' | 'never'; requestId: string }
 

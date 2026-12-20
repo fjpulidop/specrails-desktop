@@ -8,12 +8,12 @@ Prima **Cmd+J** (**Ctrl+J** no Windows e no Linux) ou use o botão na extremidad
 
 ## Confirmar o diretório
 
-Verifique o projeto, o repositório e o diretório atual selecionados antes de executar um comando. Num projeto com vários repositórios, caminhos relativos parecidos podem apontar para código diferente. Um separador de terminal não acompanha automaticamente um worktree de entrega nem outro repositório selecionado noutro sítio.
+Verifique o projeto, o repositório e o diretório atual selecionados antes de executar um comando. Num projeto com vários repositórios, caminhos relativos parecidos podem apontar para código diferente. Um separador de terminal não acompanha o checkout de uma Spec: para ver o que um agente está a construir, faça `cd` para esse checkout.
 
 Use os comandos de desenvolvimento e de verificação documentados no projeto. Mantenha visíveis os serviços de longa duração e pare o processo que iniciou quando já não for preciso.
 
 ## Observar os serviços do agente
 
-Para um servidor iniciado pelas ferramentas de segundo plano da missão, abra [Processos](4-background-processes.md). Essa vista guarda logs limitados e a identidade do processo, mesmo depois de o indicador ao vivo desaparecer.
+Para um servidor iniciado por um agente, abra [Processos](4-background-processes.md). Essa vista guarda logs limitados e a identidade do processo, mesmo depois de o indicador ao vivo desaparecer.
 
 A saída do terminal e os logs dos processos podem conter dados da aplicação ou segredos. Reveja-os antes de os copiar ou anexar a outro serviço.

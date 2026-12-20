@@ -9,8 +9,12 @@ const repository = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 
 test('every discovered paired suite runs in exactly one shard for every CI shard count', () => {
   const files = discoverPairedSuites()
-  assert.ok(files.length >= PAIRED_COMPANIONS.length + 1)
-  for (const count of [1, 2, 3, 4, 5]) {
+  assert.ok(files.length >= PAIRED_COMPANIONS.length)
+  // The CI matrix never asks for more shards than there are suites.
+  const ci = fs.readFileSync(path.join(repository, '.github', 'workflows', 'ci.yml'), 'utf8')
+  const counts = [...ci.matchAll(/\{ os: [\w-]+, part: \d+, count: (\d+) \}/g)].map(match => Number(match[1]))
+  assert.ok(counts.length > 0 && counts.every(count => count <= files.length), `CI shard counts ${counts} exceed ${files.length} paired suites`)
+  for (const count of [1, 2, 3].filter(count => count <= files.length)) {
     const assigned = assignShards(files, count).flat()
     assert.deepEqual([...assigned].sort(), files)
     assert.equal(new Set(assigned).size, assigned.length)

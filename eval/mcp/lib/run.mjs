@@ -16,7 +16,6 @@ import { tokenCounter } from './tokens.mjs'
 import { buildReport, renderMarkdown } from './report.mjs'
 import { runProbe } from './probe.mjs'
 import { seedManyProjects } from './seed.mjs'
-import { quotaWindows } from '../../../scripts/benchmark/lib/quota.mjs'
 
 /** Ids of the registered projects (null when the route does not answer). */
 export async function projectIds(api) {
@@ -41,14 +40,32 @@ export function clearQuotaRefusals(home) {
 
 const stamp = (d = new Date()) => d.toISOString().replace(/[:.]/g, '-').slice(0, 19)
 
-/** Which needed v2 tools answer (anything but `not_implemented`) on this instance. */
+/**
+ * The account windows of the subscription-usage payload (`GET /api/subscription-usage`) as
+ * `{ provider, label, usedPercent, resetsAt, weekly }` rows (pure). A window is weekly when it says 7 days / week.
+ */
+export function quotaWindows(usage) {
+  const rows = []
+  for (const p of usage?.providers ?? []) {
+    for (const w of p?.windows ?? []) {
+      if (w?.scope && w.scope !== 'account') continue
+      const label = String(w?.label ?? w?.id ?? '')
+      const used = Number(w?.usedPercent)
+      if (!Number.isFinite(used)) continue
+      rows.push({ provider: String(p.providerId ?? p.id ?? ''), label, usedPercent: used, resetsAt: w?.resetsAt ?? null,
+        weekly: /(7\s*d|7-day|week|seven)/i.test(`${label} ${w?.id ?? ''} ${w?.kind ?? ''}`) })
+    }
+  }
+  return rows
+}
+
+/** Which needed tools answer (anything but `not_implemented`) on this instance. */
 export async function probeTools(mcp) {
   const available = {}
   for (const [tool, args] of Object.entries(TOOL_PROBES)) {
     if (!mcp.tools.some(t => t.name === tool)) { available[tool] = false; continue }
     const res = await mcp.call(tool, args).catch(() => null)
-    // A stub answers not_implemented; a v1 action still served through the legacy bridge carries a deprecation warning.
-    available[tool] = Boolean(res) && res.envelope?.error?.code !== 'not_implemented' && !(res.envelope?.warnings ?? []).some(w => /deprecated/i.test(w))
+    available[tool] = Boolean(res) && res.envelope?.error?.code !== 'not_implemented'
   }
   available['cli:mcp-connect'] = fs.existsSync(path.join(EVAL_DIR, '..', '..', 'cli', 'mcp-connect.ts'))
   return available
@@ -70,21 +87,19 @@ export async function claudeWindow(api) {
 export async function runEval(o, { log = console.log } = {}) {
   const target = assertEvalTarget({ home: o.home, port: o.port, clientPort: o.clientPort })
   const startedAt = new Date().toISOString()
-  const runDir = path.join(o.workDir, 'runs', `${stamp()}-${o.client}${o.v1 ? '-v1' : ''}`)
+  const runDir = path.join(o.workDir, 'runs', `${stamp()}-${o.client}`)
   fs.mkdirSync(runDir, { recursive: true })
   const model = o.model ?? DEFAULT_MODELS[o.client] ?? null
   const tokens = await tokenCounter()
-  const boot = fresh => bootInstance({ home: target.home, port: target.port, clientPort: target.clientPort, workDir: o.workDir, v2: !o.v1, coreDir: o.coreDir, fresh, log })
+  const boot = fresh => bootInstance({ home: target.home, port: target.port, clientPort: target.clientPort, workDir: o.workDir, coreDir: o.coreDir, fresh, log })
   let instance = await boot(o.fresh)
   const quota = []
   const rows = []
   let probe = null
   let spent = 0
   try {
-    // Tool availability is a v2 property; the v1 baseline runs the scenarios v2 can run.
     let prober = await connectMcp(proxyCommand({ logFile: path.join(runDir, 'probe.mcp.jsonl'), home: target.home, port: target.port, label: 'probe' }))
-    const v2Instance = !o.v1
-    const available = v2Instance ? await probeTools(prober) : Object.fromEntries(Object.keys(TOOL_PROBES).map(t => [t, !['specrails_blueprint', 'specrails_missions', 'specrails_insights', 'specrails_settings', 'specrails_providers', 'specrails_integrations', 'specrails_system'].includes(t)]))
+    const available = await probeTools(prober)
     // Projects an earlier run left registered (not the reusable 100-project fleet) would crowd this run's inbox.
     if (!o.keepProjects) {
       const res = await instance.api.get('/projects').catch(() => null)
@@ -97,7 +112,7 @@ export async function runEval(o, { log = console.log } = {}) {
     const ctxBase = { api: instance.api, workDir: o.workDir, fleetSize: o.fleet, engineLog: instance.engineLog, mcp: prober, evalHome: target.home, coreDir: o.coreDir, log }
     for (const scenario of selectScenarios(o.scenario)) {
       for (let n = 1; n <= o.repeat; n++) {
-        const row = { id: scenario.id, title: scenario.title, clientName: o.client, model, mode: o.v1 ? 'v1' : 'v2', lang: scenario.lang ?? 'en', repeatIndex: o.repeat > 1 ? n : 0, referenceCalls: scenario.referenceCalls, referenceLogical: scenario.referenceLogical ?? scenario.referenceCalls, status: 'pending', reason: null }
+        const row = { id: scenario.id, title: scenario.title, clientName: o.client, model, lang: scenario.lang ?? 'en', repeatIndex: o.repeat > 1 ? n : 0, referenceCalls: scenario.referenceCalls, referenceLogical: scenario.referenceLogical ?? scenario.referenceCalls, status: 'pending', reason: null }
         rows.push(row)
         const pending = pendingReason(scenario, available, { client: o.client }) ?? (scenario.fleet && !o.fleet ? '100-project seed disabled (--fleet 0)' : null)
         if (pending) { row.reason = pending; log(`${scenario.id}: pending — ${pending}`); continue }
@@ -129,16 +144,16 @@ export async function runEval(o, { log = console.log } = {}) {
           await new Promise(r => setTimeout(r, 2000)) // let settled effects land before the HTTP check
           const records = fs.existsSync(logFile) ? parseLog(fs.readFileSync(logFile, 'utf8')) : []
           const { calls } = pairCalls(records)
-          row.metrics = scenarioMetrics(records, tokens, { v1: o.v1 })
+          row.metrics = scenarioMetrics(records, tokens)
           row.metrics.decisions = decisionMetrics(calls, conversation.person ?? {}, isKeyboardReply, { formsShown: o.client !== 'codex' })
-          row.assertions = o.v1 ? [] : await scenario.check({ api: instance.api, facts, calls, metrics: row.metrics, finalText: o.client === 'replay' ? null : conversation.finalText })
+          row.assertions = await scenario.check({ api: instance.api, facts, calls, metrics: row.metrics, finalText: o.client === 'replay' ? null : conversation.finalText })
           // The scripted engine must do every Specrails run: a real provider here spends the person's subscription.
-          const traces = realProviderTraces({ sinceMs: t0, roots: [target.home, path.join(o.workDir, 'repos'), path.join(o.workDir, 'builder-projects')], clientsDir: path.join(runDir, 'clients') })
+          const traces = realProviderTraces({ sinceMs: t0, roots: [target.home, path.join(o.workDir, 'repos')], clientsDir: path.join(runDir, 'clients') })
           if (traces.length) {
             row.assertions = [...(row.assertions ?? []), { name: 'Specrails runs used the scripted engine (no real provider)', pass: false, detail: traces.slice(0, 3).join('; ') }]
             log(`${scenario.id}: WARNING real provider runs: ${traces.slice(0, 3).join('; ')}`)
           }
-          row.status = o.v1 ? 'baseline' : passed(row.assertions) ? 'pass' : 'fail'
+          row.status = passed(row.assertions) ? 'pass' : 'fail'
           row.finalText = conversation.finalText?.slice(0, 1500) ?? null
           log(`${scenario.id}: ${row.status} (${row.metrics.calls} calls, ${row.metrics.errors} errors${row.client?.costUsd ? `, $${row.client.costUsd.toFixed(4)}` : ''})`)
         } catch (error) {
@@ -148,10 +163,10 @@ export async function runEval(o, { log = console.log } = {}) {
         } finally {
           row.wallMs = Date.now() - t0
           if (scenario.teardown && facts) await scenario.teardown(facts).catch(error => log(`${scenario.id}: teardown — ${String(error?.message ?? error).slice(0, 200)}`))
-          // A scenario's projects (and their held or failed runs) must not show up in the next one's inbox.
+          // A scenario's projects (and their stopped Specs) must not show up in the next one's inbox.
           const fleet = new Set((ctxBase.fleet ?? []).map(p => p.id))
           for (const id of (await projectIds(instance.api)) ?? []) if (!before.has(id) && !fleet.has(id)) await instance.api.call('DELETE', `/projects/${id}`).catch(() => null)
-          // A scenario must not leave the next one a refused provider (S4's scripted limit): restart without it.
+          // A scenario must not leave the next one a refused provider (a scripted limit): restart without it.
           if (!instance.reused && await quotaRefused(instance.api)) {
             log(`${scenario.id}: a provider quota refusal outlived the scenario; restarting the instance without it`)
             await prober.close().catch(() => {})
@@ -174,11 +189,10 @@ export async function runEval(o, { log = console.log } = {}) {
   } finally {
     if (!o.keepServer && !instance.reused) await instance.stop()
   }
-  const baseline = o.baseline ? JSON.parse(fs.readFileSync(o.baseline, 'utf8')).rows ?? [] : []
-  const report = buildReport({ startedAt, finishedAt: new Date().toISOString(), options: { client: o.client, model, auth: o.auth ?? 'temp', effort: o.client === 'codex' && o.auth === 'session' ? (o.effort ?? 'low') : (o.effort ?? null), scenario: o.scenario, repeat: o.repeat, v1: o.v1, fleet: o.fleet, port: target.port }, rows, baseline, probe, quota })
+  const report = buildReport({ startedAt, finishedAt: new Date().toISOString(), options: { client: o.client, model, auth: o.auth ?? 'temp', effort: o.client === 'codex' && o.auth === 'session' ? (o.effort ?? 'low') : (o.effort ?? null), scenario: o.scenario, repeat: o.repeat, fleet: o.fleet, port: target.port }, rows, probe, quota })
   const out = o.out ?? path.join(EVAL_DIR, 'results')
   fs.mkdirSync(out, { recursive: true })
-  const base = path.join(out, `${startedAt.slice(0, 10)}-${o.client}${o.v1 ? '-v1' : ''}-${stamp().slice(11)}`)
+  const base = path.join(out, `${startedAt.slice(0, 10)}-${o.client}-${stamp().slice(11)}`)
   fs.writeFileSync(`${base}.json`, JSON.stringify(report, null, 2) + '\n')
   fs.writeFileSync(`${base}.md`, renderMarkdown(report))
   log(`report: ${base}.md`)

@@ -12,9 +12,9 @@
 import { execFile } from 'node:child_process'
 import path from 'node:path'
 
-export const COMPOSE_WORKING_DIR_LABEL = 'com.docker.compose.project.working_dir'
+const COMPOSE_WORKING_DIR_LABEL = 'com.docker.compose.project.working_dir'
 
-export interface WorktreeContainer { id: string; name: string; workingDir: string }
+interface WorktreeContainer { id: string; name: string; workingDir: string }
 
 export type DockerRunner = (args: string[]) => Promise<{ ok: boolean; stdout: string }>
 

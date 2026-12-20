@@ -16,9 +16,12 @@
   "source": {
     "manual": "手動で作成",
     "productBacklog": "プロダクトバックログから",
-    "proposeSpec": "スペック提案から",
-    "getBacklogSpecs": "バックログスペックから",
-    "freePrompt": "Raw プロンプトから"
+    "proposeSpec": "Spec 提案から",
+    "getBacklogSpecs": "バックログ Spec から",
+    "freePrompt": "Raw プロンプトから",
+    "mission": "ミッションから",
+    "mcp": "MCP クライアントから",
+    "jira": "Jira から"
   },
   "fields": {
     "title": "タイトル",
@@ -37,59 +40,42 @@
   "untitled": "無題",
   "detailModal": {
     "moreActions": "その他の操作",
-    "openReview": "レビューを開く",
-    "viewJob": "ジョブを表示",
     "toast": {
-      "updated": "スペックを更新しました",
-      "updateFailed": "スペックの更新に失敗しました",
-      "deleteFailed": "スペックの削除に失敗しました"
+      "updated": "Spec を更新しました",
+      "updateFailed": "Spec の更新に失敗しました",
+      "deleteFailed": "Spec の削除に失敗しました"
     },
     "compare": "比較",
-    "compareTooltip": "別のスペックと比較",
+    "compareTooltip": "別の Spec と比較",
     "doneEditing": "編集を終了",
     "addDescription": "説明を追加...",
     "prerequisites": "前提条件",
     "addLabel": "ラベルを追加",
     "addLabelPlaceholder": "ラベルを追加...",
     "effort": "工数",
-    "assignee": "担当者",
-    "continueEditing": "編集を続ける",
-    "ticketFallbackLabel": "スペック #{{id}}",
-    "spendingLineHint": "これまでにこのスペックで使った内容: 合計コスト · エージェントのターン数（末尾の + は一部の実行がターン数を報告しなかったことを示します）· アクティブ時間 · 種類別の実行数（例:「1 quick, 3 loops」= Quick によるスペック生成 1 回とループ実行 3 回）。クリックすると Analytics で開きます。"
+    "assignee": "担当者"
   },
   "contractLayer": {
     "title": "Contract Layer",
     "populated": "{{n}}/5 件入力済み"
   },
-  "rail": {
-    "moveToRail": "レールに移動",
-    "removeFromRail": "レールから削除",
-    "currentlyOn": "現在 {{rail}} 上にあります",
-    "popoverTitle": "レールに移動",
-    "noRails": "利用可能なレールがありません。"
-  },
   "contextMenu": {
-    "ariaLabel": "スペック操作",
-    "deleteTicket": "スペックを削除",
+    "ariaLabel": "Spec 操作",
+    "deleteTicket": "Spec を削除",
     "changeStatus": "ステータスを変更",
     "statusOptions": "ステータスオプション",
     "setPriority": "優先度を設定",
     "priorityOptions": "優先度オプション"
   },
-  "viewMode": {
-    "list": "リスト表示",
-    "grid": "グリッド表示（カンバン）",
-    "postit": "付箋表示"
-  },
   "comparePicker": {
     "title": "比較対象を選択…",
-    "count": "(スペック {{n}} 件)",
-    "searchPlaceholder": "スペックを検索…",
-    "noMatches": "一致するスペックはありません",
-    "empty": "比較できる他のスペックはありません"
+    "count": "(Spec {{n}} 件)",
+    "searchPlaceholder": "Spec を検索…",
+    "noMatches": "一致する Spec はありません",
+    "empty": "比較できる他の Spec はありません"
   },
   "spendingLine": {
-    "ariaLabel": "アナリティクスでスペックの支出を表示",
+    "ariaLabel": "アナリティクスで Spec の支出を表示",
     "turns_one": "エージェント {{count}} ターン",
     "turns_other": "エージェント {{count}} ターン",
     "turnsAtLeast_one": "エージェント {{count}}+ ターン",
@@ -97,93 +83,15 @@
     "active": "アクティブ {{duration}}",
     "breakdownItem": "{{n}} {{label}}",
     "estimatedTooltip": "ローカルの料金表からの推定値 — このプロバイダーはコストをネイティブに報告しません。",
-    "costUnavailableTooltip": "このスペックの呼び出しではコストのテレメトリが提供されませんでした。",
+    "costUnavailableTooltip": "この Spec の呼び出しではコストのテレメトリが提供されませんでした。",
     "costPartiallyUnavailableTooltip": "既知のコスト小計のみです。一部の呼び出しではコストのテレメトリが提供されませんでした。",
-    "turnsUnavailableTooltip": "このスペックではターンのテレメトリを利用できません。",
+    "turnsUnavailableTooltip": "この Spec ではターンのテレメトリを利用できません。",
     "turnsPartiallyUnavailableTooltip": "既知のターン小計のみです。一部の呼び出しではターンのテレメトリが提供されませんでした。"
   },
   "toasts": {
-    "newTicket": "新しいスペック: {{title}}",
-    "newTicketsAdded_one": "プロダクトディスカバリーから {{count}} 件の新しいスペックを追加しました",
-    "newTicketsAdded_other": "プロダクトディスカバリーから {{count}} 件の新しいスペックを追加しました"
-  },
-  "addenda": {
-    "lint": {
-      "edits_planning_artifacts": "実行にメインスペックや計画成果物の編集を求めていますが、どのロールにもできません。代わりに求める結果を書いてください。",
-      "workflow_gate": "ワークフローのどのステップも実行しないゲートを追加しています。結果や受け入れ条件を書くか、検証コマンドとして設定してください。",
-      "host_access": "実行にホストへのアクセス（Docker など）の取得を求めています。起動前に利用可能にするか、それを使う検証コマンドを設定してください。"
-    },
-    "title": "補足",
-    "hint": "スペックに重ねる反復メモ。説明文を編集せずに次回の起動に同行します。",
-    "add": "補足を追加",
-    "emptyCta": "補足を追加してこのスペックを反復しましょう。次回の起動（Implement または任意のループ）にブリーフィングとして渡され、説明文はそのままです。",
-    "openCount_one": "{{count}} 件が未処理",
-    "openCount_other": "{{count}} 件が未処理",
-    "kind": {
-      "change-request": "変更依頼",
-      "review-feedback": "レビューフィードバック",
-      "clarification": "明確化",
-      "constraint": "制約"
-    },
-    "status": {
-      "open": "未処理",
-      "in_flight": "実行中",
-      "applied": "適用済み",
-      "dismissed": "取り下げ"
-    },
-    "statusHint": {
-      "open": "このスペックの次回起動に同行します",
-      "in_flight": "実行中のジョブが確保 — 終了まで凍結",
-      "applied": "完了した実行で納品されました",
-      "dismissed": "取り下げ — 注入されません"
-    },
-    "form": {
-      "kind": "種類",
-      "titlePlaceholder": "タイトル（任意 — 1行目から導出）",
-      "bodyPlaceholder": "変更内容を自分の言葉で書いてください。Markdown可。レビューコメントがあれば原文のまま引用してください。",
-      "hint": "⌘/Ctrl+Enter で保存 · 説明文は決して編集されません",
-      "save": "補足を保存",
-      "cancel": "キャンセル",
-      "saving": "保存中…"
-    },
-    "actions": {
-      "edit": "編集",
-      "dismiss": "取り下げ",
-      "reopen": "再オープン",
-      "delete": "削除",
-      "confirmDelete": "削除を確認",
-      "release": "解放",
-      "releaseHint": "確保した実行が消えている場合に補足を解放します"
-    },
-    "meta": {
-      "by": "{{who}}による",
-      "run": "実行 {{id}}",
-      "hash": "ハッシュ {{hash}}",
-      "applied": "適用 {{when}}"
-    },
-    "who": {
-      "user": "あなた",
-      "agent": "エージェント",
-      "mcp": "MCP クライアント"
-    },
-    "toast": {
-      "added": "補足を追加しました — 次回の起動に同行します",
-      "updated": "補足を更新しました",
-      "removed": "補足を削除しました",
-      "failed": "補足を保存できませんでした",
-      "inFlight": "この補足は実行中です — 実行の終了をお待ちください"
-    }
-  },
-  "regressionOf": {
-    "label": "回帰元",
-    "hint": "このバグを持ち込んだ納品（そのループの流出欠陥として集計）",
-    "none": "未リンク",
-    "loading": "納品を読み込み中…",
-    "unavailable": "納品を読み込めませんでした。",
-    "empty": "納品された変更はまだありません。",
-    "option": "{{loop}} · {{date}}",
-    "tickets": "#{{ids}}",
-    "missing": "不明な納品（{{id}}）"
+    "newTicket": "新しい Spec: {{title}}",
+    "newTicketsAdded_one": "プロダクトディスカバリーから {{count}} 件の新しい Spec を追加しました",
+    "newTicketsAdded_other": "プロダクトディスカバリーから {{count}} 件の新しい Spec を追加しました"
   },
   "intent": {
     "title": "Intent",
@@ -219,136 +127,8 @@
     "openCount_one": "未解決の問い {{count}} 件",
     "openCount_other": "未解決の問い {{count}} 件"
   },
-  "nonGoals": {
-    "title": "対象外",
-    "ariaLabel": "対象外（1行に1項目）",
-    "placeholder": "このスペックで意図的に変更・提供しないこと（1行に1項目）",
-    "onePerLine": "1行に1項目",
-    "add": "このスペックの対象外を追加"
-  },
   "split": {
-    "label": "スペックを比較",
+    "label": "Spec を比較",
     "resize": "パネルのサイズを変更"
-  },
-  "timeline": {
-    "tabs": {
-      "aria": "スペックのセクション",
-      "details": "詳細",
-      "timeline": "タイムライン"
-    },
-    "filters": {
-      "aria": "種類で絞り込み"
-    },
-    "kinds": {
-      "spec_edit": "スペック",
-      "addendum": "補足",
-      "mission_turn": "ミッション",
-      "job": "実行",
-      "phase": "フェーズ",
-      "audit": "エージェント操作",
-      "pr_event": "PR",
-      "review": "レビュー"
-    },
-    "loading": "タイムラインを読み込み中…",
-    "error": "タイムラインを読み込めませんでした。",
-    "retry": "再試行",
-    "loadMore": "古い項目を表示",
-    "empty": {
-      "title": "このスペックにはまだ何も起きていません",
-      "description": "編集、補足、ミッション、実行、PR イベント、レビューの判定が発生するたびにここに表示されます。",
-      "filtered": "この種類の項目はありません。",
-      "refresh": "更新"
-    },
-    "today": "今日",
-    "yesterday": "昨日",
-    "expand": "詳細を表示",
-    "collapse": "詳細を隠す",
-    "actors": {
-      "user": "あなた",
-      "mcp": "外部クライアント",
-      "system": "システム",
-      "agent": "エージェント"
-    },
-    "tone": {
-      "failure": "失敗",
-      "review": "要レビュー",
-      "ok": "完了"
-    },
-    "events": {
-      "spec_created": "スペックを作成",
-      "spec_updated": "スペックを編集",
-      "spec_comment": "コメントを追加",
-      "spec_ai_ai-edit": "AI で編集",
-      "spec_ai_quick-spec": "Quick で生成",
-      "spec_ai_smash": "サブスペックに分割",
-      "spec_ai_triage": "トリアージ済み",
-      "spec_ai_spec-launcher": "AI で起動",
-      "addendum_created": "補足を追加",
-      "addendum_applied": "補足を適用",
-      "addendum_in_flight": "補足を実行中",
-      "addendum_dismissed": "補足を破棄",
-      "job_run": "実行",
-      "pr_delivery_started": "デリバリー開始",
-      "pr_ready_for_review": "レビュー待ち",
-      "pr_published": "プルリクエストを公開",
-      "pr_merged": "マージ済み",
-      "pr_failed": "デリバリー失敗",
-      "pr_discarded": "デリバリーを破棄",
-      "pr_superseded": "デリバリーを置換",
-      "review_approved": "レビュアーが承認",
-      "review_changes_requested": "レビュアーが変更を依頼",
-      "review_failed": "検証失敗",
-      "review_recorded": "レビューを記録",
-      "mission_turns_one": "ミッション {{count}} ターン",
-      "mission_turns_other": "ミッション {{count}} ターン",
-      "phase_group_one": "{{count}} フェーズ",
-      "phase_group_other": "{{count}} フェーズ",
-      "audit_group_one": "エージェント操作 {{count}} 件",
-      "audit_group_other": "エージェント操作 {{count}} 件"
-    },
-    "phaseFailed": "{{count}} 件失敗",
-    "findings_one": "指摘 {{count}} 件",
-    "findings_other": "指摘 {{count}} 件",
-    "cost": {
-      "billed": "{{amount}}",
-      "estimated": "約 {{amount}}（推定）",
-      "billedTitle": "プロバイダーが報告",
-      "estimatedTitle": "ローカルの料金表からの推定で、請求額ではありません",
-      "turns_one": "{{count}} ターン",
-      "turns_other": "{{count}} ターン"
-    },
-    "links": {
-      "mission": "ミッションを開く",
-      "job": "実行を開く",
-      "review": "レビューを開く",
-      "pr": "プルリクエストを開く",
-      "spec": "このスペック"
-    },
-    "export": {
-      "menu": "引き継ぎをエクスポート",
-      "markdown": "引き継ぎ（Markdown）",
-      "html": "引き継ぎ（HTML）",
-      "copyPr": "PR の説明としてコピー",
-      "saved": "#{{id}} の引き継ぎを保存しました",
-      "copied": "#{{id}} の PR 説明をコピーしました",
-      "failed": "引き継ぎを作成できませんでした。",
-      "copyFailed": "クリップボードにコピーできませんでした。",
-      "redacted_one": "機密に見える値を {{count}} 件伏せました。",
-      "redacted_other": "機密に見える値を {{count}} 件伏せました。"
-    },
-    "agentRoles": {
-      "reviewer": "レビュアー",
-      "loop": "レール",
-      "triage": "トリアージ",
-      "quick-spec": "クイックスペック",
-      "explore-spec": "探索",
-      "mission": "ミッション",
-      "job": "ジョブ",
-      "ai-edit": "AI 編集",
-      "smash": "分割",
-      "spec-launcher": "スペック起動",
-      "chat-sidebar": "チャット",
-      "flow": "Intent"
-    }
   }
 }

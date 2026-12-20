@@ -7,14 +7,9 @@ import { helpTarget } from '../lib/help-topics'
 import { openAppSettings } from '../lib/app-settings-events'
 import { replayTour } from '../lib/onboarding-events'
 
-vi.mock('../features/loops/components/LoopWindowSurface', () => ({ LoopWindowSurface: () => <div data-testid="loop-window-surface" /> }))
-
 vi.mock('../SurfaceWindowContent', () => ({ SurfaceWindowContent: () => <div data-testid="surface-content" />, SpareSurfaceWindowContent: () => <div data-testid="spare-surface" />, preloadSurfaceWindowContent: async () => {} }))
 
 vi.mock('../features/plugins/pages/PluginsPage', () => ({ default: () => <div data-testid="plugins-window-surface" /> }))
-
-vi.mock('../features/loops/pages/LoopsPage', () => ({ default: () => <div data-testid="loops-library" /> }))
-
 
 vi.mock('sonner', () => ({
   toast: {
@@ -37,17 +32,6 @@ vi.mock('../lib/ws-url', () => ({
 }))
 
 // Mock complex child components to keep tests focused
-vi.mock('../components/SetupWizard', () => ({
-  SetupWizard: () => <div data-testid="setup-wizard">SetupWizard</div>,
-}))
-
-vi.mock('../components/TabBar', () => ({
-  TabBar: ({ onAddProject }: { onAddProject: () => void }) => (
-    <div data-testid="tab-bar">
-      <button onClick={onAddProject}>Add Project</button>
-    </div>
-  ),
-}))
 
 vi.mock('../components/WelcomeScreen', () => ({
   WelcomeScreen: ({ onAddProject }: { onAddProject: () => void }) => (
@@ -116,21 +100,9 @@ describe('App — desktop bootstrap', () => {
   })
 })
 
-
-it('boots the independent loop surface without mounting the main mission workspace', async () => {
-  window.history.replaceState({}, '', '/?loopsWindow=1')
-  try {
-    render(<App />)
-    expect(await screen.findByTestId('loop-window-surface')).toBeInTheDocument()
-    expect(screen.queryByTestId('setup-wizard')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('project-layout')).not.toBeInTheDocument()
-  } finally { window.history.replaceState({}, '', '/') }
-})
-
-
 it('a native surface window renders its own toaster, so a failure shows where the person acted', async () => {
-  // The job window's failed Continue used to be relayed to the main window, behind it, and seen by no one.
-  window.history.replaceState({}, '', '/?surfaceWindow=job-detail&requestId=r1&jobId=j1')
+  // A failure in a surface window used to be relayed to the main window, behind it, and seen by no one.
+  window.history.replaceState({}, '', '/?surfaceWindow=app-settings&requestId=r1&section=appearance')
   try {
     render(<App />)
     expect(await screen.findByTestId('surface-content')).toBeInTheDocument()
@@ -138,7 +110,6 @@ it('a native surface window renders its own toaster, so a failure shows where th
     expect(screen.queryByTestId('project-layout')).not.toBeInTheDocument()
   } finally { window.history.replaceState({}, '', '/') }
 })
-
 
 it('the spare surface window mounts the surface shell and waits, without the app shell', async () => {
   window.history.replaceState({}, '', '/?surfaceWindow=spare')
@@ -148,23 +119,19 @@ it('the spare surface window mounts the surface shell and waits, without the app
     expect(screen.getByTestId('toaster')).toBeInTheDocument()
     expect(screen.queryByTestId('surface-content')).not.toBeInTheDocument()
     expect(screen.queryByTestId('project-layout')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('setup-wizard')).not.toBeInTheDocument()
   } finally { window.history.replaceState({}, '', '/') }
 })
-
 
 it('boots Plugins in an independent window without the main mission workspace', async () => {
   window.history.replaceState({}, '', '/?pluginsWindow=1')
   try {
     render(<App />)
     expect(await screen.findByTestId('plugins-window-surface')).toBeInTheDocument()
-    expect(screen.queryByTestId('setup-wizard')).not.toBeInTheDocument()
     expect(screen.queryByTestId('project-layout')).not.toBeInTheDocument()
   } finally { window.history.replaceState({}, '', '/') }
 })
 
-
-it.each([['Loops', 'loops-modal'], ['Plugins', 'plugins-modal']])('opens %s inside a mission modal by default', async (label, modal) => {
+it.each([['Plugins', 'plugins-modal']])('opens %s inside a mission modal by default', async (label, modal) => {
   global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ projects: [] }) })
   localStorage.setItem('specrails-desktop:uiMode', 'agent')
   const popup = vi.spyOn(window, 'open').mockReturnValue(null)
@@ -175,7 +142,6 @@ it.each([['Loops', 'loops-modal'], ['Plugins', 'plugins-modal']])('opens %s insi
     expect(popup).not.toHaveBeenCalled()
   } finally { popup.mockRestore(); localStorage.removeItem('specrails-desktop:uiMode') }
 })
-
 
 it('opens the app settings modal on the section a feature page requests', async () => {
   global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ projects: [] }) })
@@ -188,15 +154,14 @@ it('opens the app settings modal on the section a feature page requests', async 
   expect(screen.getByTestId('settings-dialog')).toHaveAttribute('data-section', 'updates')
 })
 
-
 it('a Learn more hint opens the guide over the current screen at the hinted section', async () => {
   const guide = {
-    title: 'Analytics & cost tracking', category: 'insights', slug: 'analytics-and-cost-tracking',
-    content: '# Analytics & cost tracking\n\n## Daily budgets {#daily-budget}\n\nCap a day.\n',
+    title: 'See what you spend', category: 'insights', slug: 'spend-and-limits',
+    content: '# See what you spend\n\n## Set spending limits {#daily-budget}\n\nLimit a day.\n',
   }
   global.fetch = vi.fn().mockImplementation(async (url: string) => {
     const u = String(url)
-    if (u.includes('/api/docs/insights/analytics-and-cost-tracking')) return { ok: true, status: 200, json: async () => guide }
+    if (u.includes('/api/docs/insights/spend-and-limits')) return { ok: true, status: 200, json: async () => guide }
     if (u.includes('/api/docs')) return { ok: true, status: 200, json: async () => ({ categories: [{ name: 'Insights', slug: 'insights', docs: [{ title: guide.title, slug: guide.slug }] }] }) }
     return { ok: true, status: 200, json: async () => ({ projects: [] }) }
   })
@@ -205,38 +170,36 @@ it('a Learn more hint opens the guide over the current screen at the hinted sect
   expect(screen.queryByTestId('docs-modal')).not.toBeInTheDocument()
   act(() => openDocs(helpTarget('dailyBudget')))
   expect(await screen.findByTestId('docs-modal')).toBeInTheDocument()
-  const heading = await screen.findByRole('heading', { name: 'Daily budgets' })
+  const heading = await screen.findByRole('heading', { name: 'Set spending limits' })
   expect(heading.id).toBe('doc-daily-budget')
   // Closing drops the place.
   fireEvent.click(within(screen.getByTestId('docs-modal')).getByRole('button', { name: 'Close' }))
   await waitFor(() => expect(screen.queryByTestId('docs-modal')).not.toBeInTheDocument())
 })
 
-
-it('Loops over a mission: standard header with a visible close, focus returns to the sidebar trigger, toasts stay bottom-right', async () => {
+it('Plugins over a mission: standard header with a visible close, focus returns to the sidebar trigger, toasts stay bottom-right', async () => {
   global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ projects: [] }) })
   localStorage.setItem('specrails-desktop:uiMode', 'agent')
   const popup = vi.spyOn(window, 'open').mockReturnValue(null)
   try {
     render(<App />)
     expect(await screen.findByTestId('toaster')).toHaveAttribute('data-position', 'bottom-right')
-    const trigger = await screen.findByRole('button', { name: 'Loops' })
+    const trigger = await screen.findByRole('button', { name: 'Plugins' })
     trigger.focus()
     fireEvent.click(trigger)
-    const modal = await screen.findByTestId('loops-modal')
+    const modal = await screen.findByTestId('plugins-modal')
     expect(modal).toHaveAttribute('data-dialog-size', 'fullscreen')
     // The visible heading is the dialog's accessible name.
-    expect(screen.getByRole('dialog', { name: 'Loops' })).toBe(modal)
+    expect(screen.getByRole('dialog', { name: 'Plugins' })).toBe(modal)
     // Toasts stay bottom-right while a modal is open (they stay clickable over it).
     expect(screen.getByTestId('toaster')).toHaveAttribute('data-position', 'bottom-right')
     const closes = within(modal).getAllByRole('button', { name: 'Close' })
     expect(closes).toHaveLength(1)
     fireEvent.click(closes[0])
-    await waitFor(() => expect(screen.queryByTestId('loops-modal')).not.toBeInTheDocument())
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Loops' })).toHaveFocus())
+    await waitFor(() => expect(screen.queryByTestId('plugins-modal')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Plugins' })).toHaveFocus())
   } finally { popup.mockRestore(); localStorage.removeItem('specrails-desktop:uiMode') }
 })
-
 
 describe('full-page modals are places (Back / Forward)', () => {
   const pressHistory = (code: 'BracketLeft' | 'BracketRight') => {
@@ -245,18 +208,18 @@ describe('full-page modals are places (Back / Forward)', () => {
     })
   }
 
-  it('Back closes the Loops modal opened over a mission and Forward reopens it, without leaving Mission mode', async () => {
+  it('Back closes the Plugins modal opened over a mission and Forward reopens it, without leaving Mission mode', async () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ projects: [] }) })
     localStorage.setItem('specrails-desktop:uiMode', 'agent')
     try {
       render(<App />)
-      fireEvent.click(await screen.findByRole('button', { name: 'Loops' }))
-      expect(await screen.findByTestId('loops-modal')).toBeInTheDocument()
+      fireEvent.click(await screen.findByRole('button', { name: 'Plugins' }))
+      expect(await screen.findByTestId('plugins-modal')).toBeInTheDocument()
       pressHistory('BracketLeft')
-      await waitFor(() => expect(screen.queryByTestId('loops-modal')).not.toBeInTheDocument())
+      await waitFor(() => expect(screen.queryByTestId('plugins-modal')).not.toBeInTheDocument())
       expect(localStorage.getItem('specrails-desktop:uiMode')).toBe('agent')
       pressHistory('BracketRight')
-      expect(await screen.findByTestId('loops-modal')).toBeInTheDocument()
+      expect(await screen.findByTestId('plugins-modal')).toBeInTheDocument()
       expect(localStorage.getItem('specrails-desktop:uiMode')).toBe('agent')
     } finally { localStorage.removeItem('specrails-desktop:uiMode') }
   })

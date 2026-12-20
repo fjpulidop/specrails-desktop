@@ -22,10 +22,9 @@ import { runAiCliInvocation } from '../../execution/runtime/spawn-lifecycle'
 import { nativeLiveSessionRunner } from '../../../providers/live-session'
 import { LiveInputDeliveryError, type LiveInputSink } from '../../../providers/live-session-types'
 import { spawnAiCli } from '../../../util/cli-prompt'
+import { runPortLeases, withRunPortEnv } from '../../terminals/runtime/run-port-leases'
 import { finaliseInvocationResult, finaliseNormalisedResult } from '../../accounting/runtime/result-event'
 import { recordAgentInvocation, type AgentInvocationStatus, type AgentInvocationSurface } from '../../../desktop-db'
-import { isMissionFailureTurnEnabled } from '../../../feature-flags'
-import type { RunFailureRow } from '../../../types'
 import { ensureAgentConversationCwd, ensureAgentCwd, ensureAgentProjectCwd } from './agent-cwd-manager'
 import { resolveAgentInstructions } from '../../agent-instructions'
 import { readProjectAgentInstructions } from '../../agent-instructions/adapters/file-store'
@@ -38,9 +37,8 @@ import { resolveProjectExecution } from '../../../workspace-resolution'
 import { resolveExternalEntries } from '../../../external-mcp'
 import type { MissionConnectors } from './mission-connectors-discovery'
 import { writeClaudeConnectorDenyFile, writeGeminiExcluded } from './mission-connectors-discovery'
-import { installPolicyHookIn, parsePolicyDenial } from '../../agent-policy'
+import { installPolicyHookIn, parsePolicyDenial, refreshPolicyHookIn } from '../../agent-policy'
 import { codexDisableOverrides } from './mission-connectors'
-import { normalizeLevel, type AgentTierLevel } from './agent-tier'
 import { mintAgentCapability, revokeAgentCapability } from '../../../mcp/agent-capability'
 import { attachmentManager, USER_ATTACHMENT_SYSTEM_NOTE } from '../../../attachment-manager'
 import {
@@ -73,8 +71,7 @@ import { isProviderNetworkFailure } from '../../../provider-outage'
 import { resolveResetText } from '../../provider-quota/domain'
 import { quotaResumeAt, quotaView, reportProviderRefusal, scheduleLimitResume } from '../../provider-quota/runtime/quota-reports'
 import { getAgentPublicGithubRepos, getDesktopSetting, getMissionAgentInstructions, getProject, setDesktopSetting } from '../../../desktop-db'
-import type { PrDecisionCardEnvelope } from '../../../types'
-import { generateAutoTitle } from '../../conversations/runtime/explore-draft-title'
+import { generateAutoTitle } from './auto-title'
 import {
   enqueueAgentInput,
   deliverAgentInput,
@@ -98,21 +95,23 @@ import type { MissionCoreSessions } from './mission-core-sessions'
 import { intentTurnNote, type IntentTurn, type IntentTurnContext } from './flow-turn-context'
 import { buildTurnTelemetryLine, type RenewalLiveWork } from '../../agent-sessions'
 import { missionBilled } from '../../accounting/runtime/mission-cost'
-import type { RenewalSession, ResumeHandoffOutcome, SessionRenewalCoordinator, SessionRenewalRequest, SessionRenewalResult } from './session-renewal'
-import { FAILURE_BRIEFING_REF_KIND } from './agent-failure-briefing'
+import type { RenewalSession, SessionRenewalCoordinator, SessionRenewalRequest, SessionRenewalResult } from './session-renewal'
 import { buildSeedCatchUpBlock, buildSessionSeedBlock, SESSION_HANDOFF_KIND, SESSION_SUMMARY_KIND, SessionRenewalError, type SessionHandoffRow, type SessionSummaryResult, type SessionSummaryRow } from './mission-session-summary'
 import { conversationSessionState, getMissionCoreSession, missionCoreSessionId, getSessionContextUsage, getSessionCursor, listActiveSessionCursors, listRecentSubagents, listSessionCursors, listSubagents, setSessionContextUsage, settleOrphanedSessionCursors } from './agent-session-store'
 import { observeQuotaLine } from '../../provider-quota/runtime/stream-observer'
 import { backgroundTurnOf, onBackgroundTurnEnded } from './mission-live'
 import { MISSION_NETWORK_WAIT_KIND, NETWORK_BLIND_RETRY_MS, NETWORK_WAIT_WINDOW_MS, listNetworkWaits, networkResumeNote, networkWaitMode, networkWaitView, nextProbeDelay, openNetworkWait, probeProviderApi, writeNetworkWait, type NetworkWaitState, type NetworkWaitView, type ProbeResult } from './mission-network-wait'
 import { createUsagePush, type UsagePush } from './mission-usage-push'
-import { currentMissionPlan, forgetMissionPlan, isTodoTool, latestMissionPlan, missionPlanNote, parseMissionPlanRow, planFromTodoCall, publishMissionPlan, type MissionPlanRow } from './mission-plan'
+import { forgetMissionPlan, isTodoTool, missionPlanNote, onPlanActivity, parseMissionPlanRow, planFromTodoCall, publishMissionPlan, type MissionPlanRow } from './mission-plan'
 import { MissionPlanNudger, type PlanNudgeState } from './mission-plan-nudge'
-import { STUCK_AFTER_MS, SUPERVISOR_INTERVAL_MS, superviseMission, type SupervisorAction } from './mission-supervisor'
-import { autoContinueDecision, autoContinueNote, autonomyBackgroundMaxMs, forgetMissionAutonomy, readMissionAutonomy, recordAutoContinue, writeMissionAutonomy, type MissionAutonomySettings, type MissionAutonomyView } from './mission-autonomy'
-import type { ProcessRetirement } from './mission-session-projector'
+import { PLAN_BUSY_CALLS, STUCK_AFTER_MS, SUPERVISOR_INTERVAL_MS, superviseMission, type SupervisorAction } from './mission-supervisor'
+import { forgetMissionPlanReminder, readMissionPlanReminder, writeMissionPlanReminder, type MissionPlanReminderSettings, type MissionPlanReminderView } from './mission-plan-reminder'
 
 export type { AgentContextReference } from './agent-context-resolver'
+
+// The automatic-turn ref and the scheduled continue's text live with the rule of which messages the person wrote.
+import { AUTOMATIC_TURN_REF_KIND, LIMIT_CONTINUE_PROMPT } from './person-messages'
+export { AUTOMATIC_TURN_REF_KIND, LIMIT_CONTINUE_PROMPT }
 
 /**
  * Providers report an expired or foreign resume token as a normalized error.
@@ -136,8 +135,7 @@ function isStaleResumeError(message: string | null): boolean {
 // persists to the app registry DB. It reuses the shared spawn→stream→settle core
 // (runAiCliInvocation) rather than re-implementing ChatManager's loop.
 
-export interface AgentTurnOptions {
-  tierLevel?: AgentTierLevel
+interface AgentTurnOptions {
   model?: string
   attachmentIds?: string[]
   contextRefs?: AgentContextReference[]
@@ -148,6 +146,8 @@ export interface AgentTurnOptions {
   interrupt?: boolean
   /** `mcp`: the person wrote from their own MCP client (the turn says so; no app buttons to point at). */
   surface?: 'mcp'
+  /** Sent by another mission's in-app agent (`specrails_missions(send)`), not by the person: it never counts as the person's yes. */
+  byAgent?: boolean
   /** The app (or MCP session) language: the intent card is written in it. Falls back to the app's ui_language. */
   language?: string
 }
@@ -164,7 +164,7 @@ interface QueuedTurn {
 }
 
 /** Observes mission turns starting and settling (restart continuity). Must not throw or block. */
-export interface TurnLifecycleObserver {
+interface TurnLifecycleObserver {
   started(conversationId: string): void
   settled(conversationId: string, state: 'terminal' | 'aborted' | 'interrupted'): void
 }
@@ -173,7 +173,7 @@ export interface TurnLifecycleObserver {
 export class SessionRebuildBusyError extends Error {}
 
 /** Core refused the turn because the session is closed (or unknown after a restart), or another driver opened it. */
-export function isClosedFlowSessionError(error: string | null | undefined, code?: string | null): boolean {
+function isClosedFlowSessionError(error: string | null | undefined, code?: string | null): boolean {
   if (code === 'session_closed' || code === 'session_not_found' || code === 'session_driver_mismatch') return true
   return !!error && /\bsession\b[^\n]{0,200}\bis closed\b|session_closed/i.test(error)
 }
@@ -257,8 +257,6 @@ export class AgentChatManager {
   private readonly _detachedInputs = new Map<string, { conversationId: string; queueIds: string[] }>()
   private readonly _detachedDelivering = new Set<string>()
   private readonly _detachedAgain = new Set<string>()
-  /** Automatic continuations waiting for the mission to be free (a Core retirement during a turn). */
-  private readonly _pendingAutoContinue = new Map<string, ProcessRetirement>()
   /** Missions waiting for their provider's network (mission-network-wait.ts): their queue is held. */
   private readonly _networkWaits = new Map<string, NetworkWaitState>()
   private readonly _networkTimers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -267,12 +265,14 @@ export class AgentChatManager {
   /** Reachability probe of a provider API (a test seam). */
   private _probeNetwork: (origin: string | null) => Promise<ProbeResult> = probeProviderApi
   private readonly _unsubscribeAgentTurns: () => void
+  /** The plan reminder follows the work: checked the moment a tool call leaves the plan behind. */
+  private readonly _unsubscribePlanActivity: () => void
   /** The supervisor's clock (a test seam). */
   private _now: () => number = () => Date.now()
   /** Stale-plan reminder (mission-plan-nudge.ts): checked on each supervisor pass, steered at a tool boundary. */
   private readonly _planNudge = new MissionPlanNudger({
     now: () => this._now(),
-    settings: (conversationId) => readMissionAutonomy(this._db, conversationId).settings,
+    settings: (conversationId) => readMissionPlanReminder(this._db, conversationId).settings,
     turnRunning: (conversationId) => this._isTurnLive(conversationId) || this._isAgentTurnLive(conversationId),
     steer: (conversationId, text) => this._steerPlanNote(conversationId, text),
   })
@@ -288,6 +288,9 @@ export class AgentChatManager {
     // No Core host outlives the server that supervised it: a session still
     // projected as running is stale and would block archiving its mission.
     settleOrphanedSessionCursors(db)
+    this._unsubscribePlanActivity = onPlanActivity(({ conversationId, toolCalls }) => {
+      if (toolCalls >= PLAN_BUSY_CALLS) void this._planNudge.check(conversationId)
+    })
     // A turn the agent ran on its own ended: input it held can move (after the projection commits).
     this._unsubscribeAgentTurns = onBackgroundTurnEnded((conversationId, outcome) => {
       if (this._disposed) return
@@ -298,7 +301,8 @@ export class AgentChatManager {
     })
     // A wait that outlived the app resumes (its next probe runs soon), with the messages it held.
     for (const { conversationId, state } of this._storedNetworkWaits()) {
-      this._networkWaits.set(conversationId, state)
+      // A wait an older version opened in `auto` gets the one retry every mission has now (none continues on its own).
+      this._networkWaits.set(conversationId, state.mode === 'auto' ? { ...state, mode: 'retry_once' } : state)
       const held = listPendingAgentInputs(db, conversationId)
       if (held.length) this._queue.set(conversationId, held.map((input) => ({ queueId: input.queueId, text: input.text, options: { ...input.options, queueId: input.queueId }, timestamp: input.createdAt })))
       this._scheduleNetworkProbe(conversationId)
@@ -316,10 +320,6 @@ export class AgentChatManager {
     this._coreSessions = coreSessions
     coreSessions?.setObserver?.({
       onInputState: (conversationId, _coreSessionId, input) => this._onDetachedInputState(conversationId, input),
-      onProcessRetired: (conversationId, retirement) => {
-        if (this._disposed) return
-        setImmediate(() => this._onProcessRetired(conversationId, retirement))
-      },
       // The session settled (no turn, no sub-agents): a pending renewal may run now.
       onSessionIdle: (conversationId) => {
         if (this._disposed) return
@@ -549,15 +549,6 @@ export class AgentChatManager {
     try { return listAgentMessages(this._db, conversationId).at(-1)?.id ?? null } catch { return null }
   }
 
-  /**
-   * An Intent paused (or resumes without a current handoff): post the handoff its
-   * next session starts from (session-renewal `postResumeHandoff`). Never throws.
-   */
-  async postResumeHandoff(conversationId: string, input: { flowId: string; coreSessionId: string | null; when: 'pause' | 'resume' }): Promise<ResumeHandoffOutcome> {
-    if (this._disposed || !this._renewal) return { status: 'skipped', reason: 'unavailable' }
-    return this._renewal.postResumeHandoff(conversationId, input)
-  }
-
   /** Re-check a pending renewal once the mission settled (never throws). */
   private _renewalRecheck(conversationId: string, why: 'turn-settled' | 'idle' | 'supervisor'): void {
     if (this._disposed || !this._renewal) return
@@ -616,25 +607,14 @@ export class AgentChatManager {
   }
 
   /**
-   * What the mission's open Intent holds right now (repositories, branch, launch
-   * order), as one line for a side question: the agent's own Specrails actions
-   * (for example the launch order it set) are not in the transcript. Null without one.
+   * Where the mission builds its Spec right now (repositories, branch), as one
+   * line for a side question: it is not in the transcript. Null while it builds none.
    */
   intentStateNote(conversationId: string): string | null {
     const turn = this._flowTurn(conversationId)
     if (!turn) return null
     const repositories = turn.worktrees?.length ? turn.worktrees.map((worktree) => worktree.name).join(', ') : null
-    return `The mission's Intent is open${repositories ? ` in ${repositories}` : ''}${turn.branch ? ` on branch ${turn.branch}` : ''}. Launch order: ${turn.launchOrder ?? 'not set'}.`
-  }
-
-  /** Whether this turn may offer Intent (never throws into a turn). */
-  private async _flowOfferable(conversationId: string): Promise<boolean> {
-    if (!this._flowTurns?.offerable) return false
-    try {
-      return await this._flowTurns.offerable(conversationId)
-    } catch {
-      return false
-    }
+    return `The mission is building a Spec${repositories ? ` in ${repositories}` : ''}${turn.branch ? ` on branch ${turn.branch}` : ''}.`
   }
 
   /**
@@ -665,26 +645,6 @@ export class AgentChatManager {
     const turn = this._flowTurn(conversationId)
     if (!turn) return null
     return turn.worktrees?.length ? turn.worktrees.map((tree) => ({ name: tree.name, path: tree.path })) : [{ name: path.basename(turn.cwd), path: turn.cwd }]
-  }
-
-  /** Throws when this conversation's provider cannot run an Intent session now. */
-  async assertFlowSupport(conversationId: string): Promise<void> {
-    const conversation = getAgentConversation(this._db, conversationId)
-    if (!conversation) throw new Error('Unknown conversation')
-    if (!this._coreSessions) throw new Error('Intent needs Core agent sessions, which are not configured')
-    await this._coreSessions.assertFlowSupport(conversation, conversation.provider)
-  }
-
-  /** Stop a running Intent turn and close the Intent's Core session. Never throws. */
-  async closeFlowSession(conversationId: string, coreSessionId: string, reason: string): Promise<void> {
-    if (this._disposed) return
-    try {
-      if (this.isBusy(conversationId)) this.abort(conversationId)
-      const conversation = getAgentConversation(this._db, conversationId)
-      if (conversation && this._coreSessions) await this._coreSessions.closeFlowSession(conversation, coreSessionId, reason)
-    } catch (error) {
-      console.warn(`[agent-chat] closing Intent session ${coreSessionId} failed:`, error)
-    }
   }
 
   /** Conversation deleted: close its Core session (reads the row before it is dropped). */
@@ -1132,10 +1092,7 @@ export class AgentChatManager {
   private _onAgentTurnEnded(conversationId: string): void {
     if (this._disposed || this._desktopBusy(conversationId) || this._isAgentTurnLive(conversationId) || this._networkWaits.has(conversationId)) return
     if (this._queue.get(conversationId)?.length) this._resumeQueue(conversationId)
-    else {
-      this._startPendingAutoContinue(conversationId)
-      this._renewalRecheck(conversationId, 'turn-settled')
-    }
+    else this._renewalRecheck(conversationId, 'turn-settled')
   }
 
   /** Run what is queued now that nothing holds the mission (the drain a Desktop turn would have run). */
@@ -1147,7 +1104,6 @@ export class AgentChatManager {
       this._abortedTurns.delete(conversationId)
       this._streamingText.delete(conversationId)
       this._announceLive(conversationId, false)
-      if (!this._disposed) this._startPendingAutoContinue(conversationId)
       this._renewalRecheck(conversationId, 'turn-settled')
     }).catch(logRejection('mission queued turn drain'))
   }
@@ -1167,13 +1123,12 @@ export class AgentChatManager {
       this._abortedTurns.delete(conversationId)
       this._streamingText.delete(conversationId)
       this._announceLive(conversationId, false)
-      if (!this._disposed) this._startPendingAutoContinue(conversationId)
       this._renewalRecheck(conversationId, 'turn-settled')
     }
   }
 
   /** Drain messages queued while the conversation was reserved (a turn, a session renewal).
-   *  Each drained turn re-reads the conversation row so a mid-flight tier/provider/model change applies. */
+   *  Each drained turn re-reads the conversation row so a mid-flight provider/model change applies. */
   private async _drainQueuedTurns(conversationId: string): Promise<void> {
     for (;;) {
       if (this._disposed) break
@@ -1390,7 +1345,6 @@ export class AgentChatManager {
   ): Promise<void> {
     if (this._disposed) return
     const conversationId = conversation.id
-    const tierLevel = normalizeLevel(options.tierLevel ?? conversation.tier_level)
     const adapter = getAdapter(conversation.provider)
     // Intent mode: an active Intent turns this mission turn into an Intent session turn (its own
     // Core session in the worktree). There is no legacy transport for Intent.
@@ -1471,10 +1425,10 @@ export class AgentChatManager {
     const currentMessageId = options.queueId ? getAgentInput(this._db, conversationId, options.queueId)?.messageId : null
     // A fresh session is seeded with the bounded history, or after "Start fresh
     // with a summary" with that summary plus the messages that followed it.
-    // An Intent session renewed at a step boundary starts from its handoff row instead,
-    // and so does a resumed one from its pause handoff (unless `resumeWith: history`).
+    // An Intent session renewed at a step boundary starts from its handoff row instead
+    // (as does an older conversation from the pause handoff earlier versions posted).
     const historyBlock = buildSessionSeedBlock(decorateAgentInputMessages(this._db, listAgentMessages(this._db, conversationId))
-      .filter((message) => message.id !== currentMessageId && message.delivery_status !== 'cancelled' && message.delivery_status !== 'interrupted'), { handoff: !!flowTurn, resumeHandoff: !flowTurn || this._renewal?.resumeWith(conversationId) !== 'history' })
+      .filter((message) => message.id !== currentMessageId && message.delivery_status !== 'cancelled' && message.delivery_status !== 'interrupted'), { handoff: !!flowTurn })
     // Core seeded this session itself after a deferral: what the old session added after the seed.
     const catchUp = flowTurn ? this._freshCatchUp.get(flowTurn.coreSessionId) : undefined
     const catchUpBlock = catchUp
@@ -1505,23 +1459,20 @@ export class AgentChatManager {
       userWithAttachments = `${USER_ATTACHMENT_SYSTEM_NOTE}\n\n${userWithAttachments}`
     }
 
-    // Per-turn dynamic context (pinned project, permission level, provider) rides
+    // Per-turn dynamic context (pinned project, provider) rides
     // the USER turn, never the system prompt — byte-stability contract (see
     // agent-operator-prompt.ts).
     // Local (OpenAI-compatible) engines are usually small models that drop the
-    // exact fence tags and ask the user for the #noframe waiver — restate the
-    // two rules they break most, on the USER turn (system prompt stays byte-stable).
+    // exact fence tag: restate it on the USER turn (system prompt stays byte-stable).
     const localProtocolNote = isLocalAdapterId(adapter.id)
-      ? ' | Protocol: fenced protocol blocks MUST be tagged exactly intent-draft, spec-draft or options (never json); never ask the user to type #noframe'
+      ? ' | Protocol: a fenced choices block MUST be tagged exactly options (never json)'
       : ''
     // Execution slots of the pinned project (Intent and missions): one short line, absent when none are declared.
     const slotTurn = this._slotTurnContext?.(conversation.pinned_project_id ?? null) ?? null
     const flowNote = flowTurn
       // Only the Intent's own facts, the plan reminder and the slot classes (the rules live in the persona).
       ? intentTurnNote(flowTurn, { slots: slotTurn?.note ?? null })
-      // Only await when Intent is wired: an unconditional await would put a
-      // microtask before the spawn on every mission turn (no Intent port ⇒ no offer).
-      : this._flowTurns?.offerable && await this._flowOfferable(conversationId) ? ' | Intent: offerable' : ''
+      : ''
     // Outside Intent the plan comes from specrails_mission plan: agents marked the first step and then all at once.
     // Plan v2 rules (as in the tool description): independent steps may run at once, each marked as it starts and ends.
     const planNote = flowTurn ? '' : ' | Plan: for work in several steps, call specrails_mission plan before the first one; mark each step in_progress as it starts (independent steps may run at once) and completed once verified; mark the last step completed before your final reply'
@@ -1536,7 +1487,7 @@ export class AgentChatManager {
     const languageNote = appLanguageNote(normalizeAppLanguage(options.language) ?? getDesktopSetting(this._db, 'ui_language'))
     // Mission turns carry the slot classes here; an Intent turn carries them in its own note (above).
     const slotsNote = slotTurn && !flowTurn ? ` | ${slotTurn.note}` : ''
-    const turnSettings = `Permission level: ${tierLevel} (${['observe', 'edit', 'operate', 'autonomous'][tierLevel]}) | Provider: ${adapter.id} | Model: ${model}${reasoningEffort ? ` | Reasoning effort: ${reasoningEffort}` : ''}${localProtocolNote}${flowNote}${planNote}${slotsNote}${repoAccessNote}${languageNote}${surfaceNote}`
+    const turnSettings = `Provider: ${adapter.id} | Model: ${model}${reasoningEffort ? ` | Reasoning effort: ${reasoningEffort}` : ''}${localProtocolNote}${flowNote}${planNote}${slotsNote}${repoAccessNote}${languageNote}${surfaceNote}`
     // Prompt caching (docs/internals/prompt-caching.md): Desktop's part of the turn runs from
     // what holds for the whole session to what changes every turn: this header (changes only
     // with the configuration; the pin rule is the operator core's, never repeated here), the
@@ -1652,7 +1603,8 @@ export class AgentChatManager {
       const invoke = async (useResume: boolean): Promise<TurnOutcome> => {
         // A stale-session retry is another process: its capability and bearer
         // file must be new so late calls from the old bridge stay revoked.
-        const agentCapability = mintAgentCapability({ conversationId, projectId: conversation.pinned_project_id, tierLevel })
+        // Live or alone (agent-tier.ts): alone only for a build turn of a Spec built alone on a rail.
+        const agentCapability = mintAgentCapability({ conversationId, projectId: conversation.pinned_project_id, mode: flowTurn?.alone === true ? 'alone' : 'live' })
         const invocationId = randomUUID()
         currentCapability = agentCapability
         currentInvocationId = invocationId
@@ -1678,8 +1630,12 @@ export class AgentChatManager {
         const reservedMcp = ['specrails', ...external.map((server) => server.name), ...plugins.map((server) => server.name)]
         // In-turn policy hook (agent-policy): Claude reads it from the app-owned
         // cwd's local settings at process start, next to the connector deny-list.
-        // Intent turns run in their worktree, which the worktree overlay covers.
-        if (adapter.id === 'claude' && !flowTurn) installPolicyHookIn(cwd)
+        // Intent turns run in their worktree, which the worktree overlay covers when it is laid out;
+        // the hook it put there is brought up to the current script, so an update reaches older checkouts.
+        if (adapter.id === 'claude') {
+          if (flowTurn) refreshPolicyHookIn(cwd)
+          else installPolicyHookIn(cwd)
+        }
         // The person's own setup (hooks beside the policy hook, plugins, skills,
         // sub-agents, commands, CLAUDE.md), for providers that do not read it natively.
         if (!flowTurn) this._userEnvironment?.(adapter.id, cwd)
@@ -1953,13 +1909,17 @@ export class AgentChatManager {
         }
         // Tool calls of this turn by id, so a policy denial names what was blocked.
         const legacyToolCalls = new Map<string, { name: string; input: unknown }>()
+        // A Spec's checkout gets its own port block (PORT, SPECRAILS_RUN_PORT*), so two
+        // Specs built at once never collide; any other cwd keeps the env as it is.
+        if (flowTurn) await runPortLeases.ensure(cwd).catch(() => null)
+        const turnEnv = withRunPortEnv(buildProviderEnv(adapter, buildOpts, { ...this._agentBaseEnv(conversation.pinned_project_id, adapter), ...mcpEnv }), cwd)
         const invocation = this._awaitWhileLive((nativeRunner ?? runAiCliInvocation)({
           onInitialInputAccepted: initialReceipt,
           onInputReady: (sink: LiveInputSink) => { nativeSink = sink; notifyNativeInput() },
           adapter,
           action,
           cwd,
-          env: buildProviderEnv(adapter, buildOpts, { ...this._agentBaseEnv(conversation.pinned_project_id, adapter), ...mcpEnv }),
+          env: turnEnv,
           spawn: this._spawnOwned.bind(this),
           buildOpts,
           inactivityTimeoutMs: Number.parseInt(process.env.SPECRAILS_AGENT_INACTIVITY_MS ?? '', 10) || 5 * 60_000,
@@ -2121,7 +2081,7 @@ export class AgentChatManager {
         return { disposed: false, text, fullText: streamed.trim(), checkpointed, sessionId: capturedSessionId, error: capturedError, code: result.code, spawnFailed: result.spawnFailed, stderrTail: result.stderrTail, events: result.events, startedAt: coreResult.coreTurnStartedAt && Number.isFinite(Date.parse(coreResult.coreTurnStartedAt)) ? coreResult.coreTurnStartedAt : startedAt, ...(coreResult.usage ? { usage: coreResult.usage } : {}), ...(coreResult.coreTurnId ? { coreTurnId: coreResult.coreTurnId } : {}), ...(coreResult.errorCode ? { errorCode: coreResult.errorCode } : {}), ...(coreResult.failure ? { failure: coreResult.failure } : {}) }
       }
 
-      // Conversation CONFIG (provider/model/tier) is owned by the PATCH route —
+      // Conversation CONFIG (provider/model) is owned by the PATCH route —
       // never write turn-START snapshots back at settle, or a mid-turn provider
       // switch would be silently reverted and a queued turn drained onto the old
       // provider. Only the session id persists, and only while the row's provider
@@ -2530,132 +2490,6 @@ export class AgentChatManager {
   }
 
   /**
-   * Post the inline PR-decision card into the conversation that launched the
-   * rail (safe-pr-review-flow): persist a `system`-role row whose content is
-   * the JSON envelope (so the card survives refresh/cold-load), then broadcast
-   * `agent_pr_decision` so open panels render it live. No-ops when the
-   * conversation was deleted (the ledger's origin link is a soft reference).
-   * NEVER throws — it runs inside rail settle paths.
-   */
-  postPrDecisionCard(conversationId: string, envelope: PrDecisionCardEnvelope): void {
-    if (this._disposed) return
-    try {
-      if (!getAgentConversation(this._db, conversationId)) {
-        console.log(`[agent-chat] pr-decision card skipped — conversation gone (${conversationId})`)
-        return
-      }
-      const existing = this._findPrDecisionCards(conversationId, envelope.prDeliveryId)
-      if (existing.length > 0) {
-        this.updatePrDecisionCard(conversationId, envelope)
-        return
-      }
-      addAgentMessage(this._db, { conversationId, role: 'system', content: JSON.stringify(envelope) })
-      this._broadcastPrDecision(conversationId, envelope)
-    } catch (err) {
-      console.error(`[agent-chat] postPrDecisionCard failed (${conversationId}):`, err)
-    }
-  }
-
-  /**
-   * Update the SAME persisted card in place on a later decision transition
-   * (matched by `prDeliveryId`), so a cold-load renders the current/terminal
-   * state instead of a stale ask — then re-broadcast. Falls back to posting a
-   * fresh card when none exists (resilience: e.g. the original post raced a
-   * conversation delete/restore). NEVER throws — it runs inside decision paths.
-   */
-  updatePrDecisionCard(conversationId: string, envelope: PrDecisionCardEnvelope): void {
-    if (this._disposed) return
-    try {
-      const existing = this._findPrDecisionCards(conversationId, envelope.prDeliveryId)
-      if (existing.length === 0) {
-        this.postPrDecisionCard(conversationId, envelope)
-        return
-      }
-      // An Intent session → Spec run that went back to its Intent keeps the failure it
-      // stopped with (the settle-time `runtime` snapshot): the delivery's own
-      // codes now say `returned_to_flow`, and the card still explains why.
-      if (envelope.statusCode === 'returned_to_flow' && !envelope.runtime) {
-        try {
-          const previous = JSON.parse(existing[existing.length - 1].content) as PrDecisionCardEnvelope
-          if (previous.runtime?.failure) envelope = { ...envelope, runtime: previous.runtime }
-        } catch { /* a malformed stored card is simply replaced */ }
-      }
-      const serialized = JSON.stringify(envelope)
-      // Keep the newest history anchor: client cold-load dedupe uses the same
-      // newest-row rule, so a crash between hydration and this repair cannot
-      // make an older blocked envelope authoritative again.
-      const canonical = existing[existing.length - 1]
-      const duplicateIds = existing.slice(0, -1).map((message) => message.id)
-      // Startup recovery may inspect historical deliveries to heal a card that
-      // missed its terminal update. Identical projection is not new activity:
-      // avoid a redundant DB write and, crucially, do not broadcast an unread
-      // event for an old card on every app launch.
-      if (canonical.content === serialized && duplicateIds.length === 0) return
-      this._db.transaction(() => {
-        if (canonical.content !== serialized) updateAgentMessageContent(this._db, canonical.id, serialized)
-        deleteAgentMessagesByIds(this._db, duplicateIds)
-      })()
-      this._broadcastPrDecision(conversationId, envelope)
-    } catch (err) {
-      console.error(`[agent-chat] updatePrDecisionCard failed (${conversationId}):`, err)
-    }
-  }
-
-  /**
-   * mission-rail-cards: persist the compact failure marker row for a run into
-   * its origin conversation (once per run — a repeat signal only updates the
-   * card) and broadcast `agent_run_failure`. Returns the row id, or null when
-   * skipped (duplicate / conversation gone / disposed). NEVER throws.
-   */
-  postRunFailureRow(conversationId: string, row: RunFailureRow): string | null {
-    if (this._disposed) return null
-    try {
-      if (!getAgentConversation(this._db, conversationId)) return null
-      const existing = findAgentSystemMessages(this._db, conversationId, (content) => {
-        try {
-          const parsed = JSON.parse(content) as { kind?: string; runId?: string }
-          return parsed.kind === 'run-failure' && parsed.runId === row.runId
-        } catch { return false }
-      })
-      if (existing.length > 0) return null
-      const message = addAgentMessage(this._db, { conversationId, role: 'system', content: JSON.stringify(row) })
-      this._broadcast({ type: 'agent_run_failure', conversationId, messageId: message.id, ...row, timestamp: new Date().toISOString() })
-      return message.id
-    } catch (err) {
-      console.error(`[agent-chat] postRunFailureRow failed (${conversationId}):`, err)
-      return null
-    }
-  }
-
-  /**
-   * mission-rail-cards: start ONE automatic, app-authored turn (the run-failure
-   * briefing). Reuses `sendMessage` end to end — queued behind a live turn,
-   * accounted like any turn, subject to the conversation's provider/model/tier.
-   * Durable dedup: the queue id is derived from the run id, so a second signal
-   * for the same run is an idempotent no-op (`created:false`) even across a
-   * restart. Flag-gated; NEVER throws.
-   */
-  async startSystemTurn(conversationId: string, text: string, opts: { runId: string; ref?: AgentContextReference }): Promise<'started' | 'skipped'> {
-    if (this._disposed || !isMissionFailureTurnEnabled()) return 'skipped'
-    const key = `${conversationId}:${opts.runId}`
-    if (this._systemTurnRuns.has(key)) return 'skipped'
-    if (!getAgentConversation(this._db, conversationId)) return 'skipped'
-    this._systemTurnRuns.add(key)
-    try {
-      await this.sendMessage(conversationId, text, {
-        queueId: `mission-failure:${opts.runId}`,
-        ...(opts.ref ? { contextRefs: [opts.ref] } : {}),
-      })
-      return 'started'
-    } catch (err) {
-      console.error(`[agent-chat] startSystemTurn failed (${conversationId}):`, err)
-      return 'skipped'
-    }
-  }
-
-  private readonly _systemTurnRuns = new Set<string>()
-
-  /**
    * A tool call the in-turn policy hook denied: one `policy-denied` system row
    * per blocked call (keyed by its tool-use id). NEVER throws.
    */
@@ -2699,17 +2533,6 @@ export class AgentChatManager {
    * content only differs by its `at` stamp is left alone (no write, no
    * broadcast). Returns the row id, or null when skipped. NEVER throws.
    */
-  /** The current content of the system row keyed by `dedupeKey`, or null. NEVER throws. */
-  getSystemRow(conversationId: string, dedupeKey: string): Record<string, unknown> | null {
-    try {
-      const existing = findAgentSystemMessages(this._db, conversationId, (content) => {
-        try { return (JSON.parse(content) as { dedupeKey?: unknown }).dedupeKey === dedupeKey } catch { return false }
-      })
-      const canonical = existing[existing.length - 1]
-      return canonical ? JSON.parse(canonical.content) as Record<string, unknown> : null
-    } catch { return null }
-  }
-
   upsertSystemRow(conversationId: string, row: Record<string, unknown> & { kind: string }, dedupeKey: string): string | null {
     if (this._disposed) return null
     try {
@@ -2744,55 +2567,10 @@ export class AgentChatManager {
   async startAutomaticTurn(conversationId: string, text: string, opts: { turnKey: string; label: string }): Promise<'started' | 'skipped'> {
     if (this._disposed || !getAgentConversation(this._db, conversationId)) return 'skipped'
     if (getAgentInput(this._db, conversationId, opts.turnKey)) return 'skipped'
-    const ref = { kind: FAILURE_BRIEFING_REF_KIND, id: opts.turnKey, label: opts.label, token: '', metadata: { automatic: true } } as unknown as AgentContextReference
+    const ref = { kind: AUTOMATIC_TURN_REF_KIND, id: opts.turnKey, label: opts.label, token: '', metadata: { automatic: true } } as unknown as AgentContextReference
     void this.sendMessage(conversationId, text, { queueId: opts.turnKey, contextRefs: [ref] }).catch((err: unknown) =>
       console.error(`[agent-chat] automatic turn failed (${conversationId}):`, err))
     return 'started'
-  }
-
-  /**
-   * Dismiss a RUN-ONLY card (mission-rail-cards: a shared-cwd launch keyed on a
-   * synthetic `run:<runId>` id — there is no delivery row for the decision
-   * endpoint to transition). Marks the persisted envelope `discarded` (phase
-   * settled, operation dismiss) and re-broadcasts so every open panel unpins
-   * it. Returns false when no such card exists in that conversation.
-   */
-  dismissRunCard(conversationId: string, prDeliveryId: string): boolean {
-    if (this._disposed) return false
-    const existing = this._findPrDecisionCards(conversationId, prDeliveryId)
-    if (existing.length === 0) return false
-    let envelope: PrDecisionCardEnvelope
-    try { envelope = JSON.parse(existing[existing.length - 1].content) as PrDecisionCardEnvelope } catch { return false }
-    if (envelope.hasDelivery !== false) return false
-    this.updatePrDecisionCard(conversationId, {
-      ...envelope,
-      decision: 'discarded',
-      phase: 'settled',
-      operation: 'dismiss',
-      statusCode: envelope.statusCode ?? 'dismissed',
-      updatedAt: new Date().toISOString(),
-    })
-    return true
-  }
-
-  private _findPrDecisionCards(conversationId: string, prDeliveryId: string) {
-    return findAgentSystemMessages(this._db, conversationId, (content) => {
-      try {
-        const parsed = JSON.parse(content) as { kind?: string; prDeliveryId?: string }
-        return parsed.kind === 'pr_decision' && parsed.prDeliveryId === prDeliveryId
-      } catch {
-        return false
-      }
-    })
-  }
-
-  private _broadcastPrDecision(conversationId: string, envelope: PrDecisionCardEnvelope): void {
-    this._broadcast({
-      type: 'agent_pr_decision',
-      conversationId,
-      ...envelope,
-      timestamp: new Date().toISOString(),
-    })
   }
 
   /**
@@ -2866,7 +2644,6 @@ export class AgentChatManager {
   abort(conversationId: string): boolean {
     if (this._disposed) return false
     this._clearQueue(conversationId)
-    this._pendingAutoContinue.delete(conversationId)
     // Stop also ends a wait for the network (its held messages went with the queue).
     this._cancelNetworkWait(conversationId, 'stop')
     const desktopTurn = this._desktopBusy(conversationId)
@@ -2953,9 +2730,9 @@ export class AgentChatManager {
     if (this._supervisorTimer) clearInterval(this._supervisorTimer)
     this._supervisorTimer = null
     this._unsubscribeAgentTurns()
+    this._unsubscribePlanActivity()
     this._renewal?.dispose()
     this._renewal = null
-    this._pendingAutoContinue.clear()
     // Stored waits resume at the next start; only their timers end here.
     for (const timer of this._networkTimers.values()) clearTimeout(timer)
     this._networkTimers.clear()
@@ -3062,7 +2839,7 @@ export class AgentChatManager {
     if (this._disposed) return Promise.resolve()
     if (this._supervising) return this._supervising
     this._supervising = (async () => {
-      const ids = new Set<string>([...this._turnStartedAt.keys(), ...this._queue.keys(), ...this._suspects.keys(), ...this._pendingAutoContinue.keys(), ...(this._renewal?.pendingIds() ?? []), ...this._planNudge.ids()])
+      const ids = new Set<string>([...this._turnStartedAt.keys(), ...this._queue.keys(), ...this._suspects.keys(), ...(this._renewal?.pendingIds() ?? []), ...this._planNudge.ids()])
       for (const conversationId of ids) {
         if (this._disposed) return
         try { await this._superviseOne(conversationId) }
@@ -3091,10 +2868,7 @@ export class AgentChatManager {
     if (decision.suspectSince === null) this._suspects.delete(conversationId)
     else this._suspects.set(conversationId, decision.suspectSince)
     if (decision.action) await this._applySupervision(conversationId, decision.action, handle ?? null)
-    else if (!this.isBusy(conversationId)) {
-      this._startPendingAutoContinue(conversationId)
-      this._renewalRecheck(conversationId, 'supervisor')
-    }
+    else if (!this.isBusy(conversationId)) this._renewalRecheck(conversationId, 'supervisor')
     await this._planNudge.check(conversationId)
   }
 
@@ -3137,7 +2911,7 @@ export class AgentChatManager {
    * What holds the mission's input now and the last thing the supervisor healed
    * (MCP v2 mission state, the mission route). Null fields when nothing holds.
    */
-  supervisorState(conversationId: string): { hold: MissionDeliveryHold | null; lastHeal: MissionHeal | null; autoContinue: { pending: boolean; reason: string | null }; plan: PlanNudgeState | null; networkWait: NetworkWaitView | null } {
+  supervisorState(conversationId: string): { hold: MissionDeliveryHold | null; lastHeal: MissionHeal | null; plan: PlanNudgeState | null; networkWait: NetworkWaitView | null } {
     const probe = this._coreSessions?.handle(conversationId)?.probe?.() ?? null
     const pending = this._queue.get(conversationId) ?? []
     const oldest = pending.reduce<string | null>((min, item) => !min || item.timestamp < min ? item.timestamp : min, null)
@@ -3149,8 +2923,7 @@ export class AgentChatManager {
     } else if (pending.length && !this._desktopBusy(conversationId) && this._isAgentTurnLive(conversationId)) {
       hold = { kind: 'behind_agent_turn', since: oldest, queued: pending.length }
     }
-    const retirement = this._pendingAutoContinue.get(conversationId)
-    return { hold, lastHeal: this._heals.get(conversationId) ?? null, autoContinue: { pending: !!retirement, reason: retirement?.reason ?? null }, plan: this._planNudge.state(conversationId), networkWait: this.networkWait(conversationId) }
+    return { hold, lastHeal: this._heals.get(conversationId) ?? null, plan: this._planNudge.state(conversationId), networkWait: this.networkWait(conversationId) }
   }
 
   // ─── Mission plan (mission-plan.ts, mission-plan-nudge.ts) ────────────────
@@ -3178,33 +2951,23 @@ export class AgentChatManager {
     }
   }
 
-  // ─── Autonomy that survives limits (mission-autonomy.ts) ──────────────────
+  // ─── Plan reminder settings (mission-plan-reminder.ts) ─────────────────────
 
-  /** The mission's autonomy settings (defaults unless changed) and its recent automatic continuations. */
-  missionAutonomy(conversationId: string): MissionAutonomyView & { applies: boolean } {
-    const view = readMissionAutonomy(this._db, conversationId)
-    const conversation = getAgentConversation(this._db, conversationId)
-    return { ...view, applies: conversation?.tier_level === 3 }
+  /** The mission's plan reminder settings (defaults unless changed). */
+  missionPlanReminder(conversationId: string): MissionPlanReminderView {
+    return readMissionPlanReminder(this._db, conversationId)
   }
 
-  /** Change (or with `null`, reset) the mission's autonomy settings. The next Intent turn uses them. */
-  setMissionAutonomy(conversationId: string, patch: Partial<MissionAutonomySettings> | null): MissionAutonomyView & { applies: boolean } {
-    writeMissionAutonomy(this._db, conversationId, patch)
-    const view = this.missionAutonomy(conversationId)
-    if (!view.settings.autoContinue) this._pendingAutoContinue.delete(conversationId)
-    this._broadcast({ type: 'agent_autonomy', conversationId, autonomy: view, timestamp: new Date().toISOString() })
+  /** Change (or with `null`, reset) the mission's plan reminder settings; the next check uses them. */
+  setMissionPlanReminder(conversationId: string, patch: Partial<MissionPlanReminderSettings> | null): MissionPlanReminderView {
+    const view = writeMissionPlanReminder(this._db, conversationId, patch)
+    this._broadcast({ type: 'agent_plan_reminder', conversationId, planReminder: view, timestamp: new Date().toISOString() })
     return view
   }
 
-  /** Core's background window for this conversation's Intent session (autonomous missions), or null. */
-  autonomyBackgroundMaxMs(conversation: Pick<AgentConversation, 'id' | 'tier_level'>): number | null {
-    try { return autonomyBackgroundMaxMs(conversation.tier_level, readMissionAutonomy(this._db, conversation.id)) }
-    catch { return null }
-  }
-
-  /** A deleted mission forgets its autonomy rows. */
+  /** A deleted mission forgets its plan reminder rows. */
   forgetMission(conversationId: string): void {
-    forgetMissionAutonomy(this._db, conversationId)
+    forgetMissionPlanReminder(this._db, conversationId)
     const networkTimer = this._networkTimers.get(conversationId)
     if (networkTimer) clearTimeout(networkTimer)
     this._networkTimers.delete(conversationId)
@@ -3213,58 +2976,9 @@ export class AgentChatManager {
     try { writeNetworkWait(this._db, conversationId, null) } catch { /* best-effort */ }
     this._heals.delete(conversationId)
     this._suspects.delete(conversationId)
-    this._pendingAutoContinue.delete(conversationId)
     this._planNudge.forget(conversationId)
     this._projectSnapshots.delete(conversationId)
     forgetMissionPlan(conversationId)
-  }
-
-  /** Whether the latest plan of the mission still has work left. */
-  private _planPending(conversationId: string): boolean {
-    const plan = currentMissionPlan(conversationId) ?? latestMissionPlan(this._db, conversationId)
-    return !!plan && plan.steps.some((step) => step.status !== 'completed')
-  }
-
-  /** Core retired a session's provider process: an autonomous mission with plan work left continues on its own. */
-  private _onProcessRetired(conversationId: string, retirement: ProcessRetirement): void {
-    if (this._disposed) return
-    const conversation = getAgentConversation(this._db, conversationId)
-    if (!conversation || conversation.deleted_at) return
-    const autonomy = readMissionAutonomy(this._db, conversationId)
-    const decision = autoContinueDecision({ reason: retirement.reason, limit: retirement.limit ?? null, tierLevel: conversation.tier_level, archived: !!conversation.archivedAt, planPending: this._planPending(conversationId), autonomy })
-    if (!decision.go) {
-      // Said once per retirement, only when it would have continued but for the daily cap.
-      if (decision.why === 'cap') {
-        this.postSystemRow(conversationId, { kind: MISSION_AUTO_CONTINUE_KIND, status: 'capped', reason: retirement.reason, stoppedAt: retirement.at, max: autonomy.settings.maxAutoContinuesPerDay, at: new Date().toISOString() }, `${MISSION_AUTO_CONTINUE_KIND}:capped:${retirement.coreSessionId}:${retirement.at}`)
-      }
-      return
-    }
-    // A retirement already continued (a journal replay, a repeated event) is not another one.
-    if (getAgentInput(this._db, conversationId, autoContinueKey(retirement))) return
-    console.log(`[agent-chat] mission ${conversationId}: Core retired ${retirement.coreSessionId} (${retirement.reason}); it continues on its own`)
-    this._pendingAutoContinue.set(conversationId, retirement)
-    this._startPendingAutoContinue(conversationId)
-  }
-
-  /** Start the automatic continuation once nothing holds the mission (re-checked: the plan may be done by now). */
-  private _startPendingAutoContinue(conversationId: string): void {
-    const retirement = this._pendingAutoContinue.get(conversationId)
-    if (!retirement || this._disposed || this.isBusy(conversationId) || this._networkWaits.has(conversationId)) return
-    this._pendingAutoContinue.delete(conversationId)
-    const conversation = getAgentConversation(this._db, conversationId)
-    if (!conversation || conversation.deleted_at) return
-    const autonomy = readMissionAutonomy(this._db, conversationId)
-    const decision = autoContinueDecision({ reason: retirement.reason, limit: retirement.limit ?? null, tierLevel: conversation.tier_level, archived: !!conversation.archivedAt, planPending: this._planPending(conversationId), autonomy })
-    if (!decision.go || getAgentInput(this._db, conversationId, autoContinueKey(retirement))) return
-    const now = new Date().toISOString()
-    const attempt = autonomy.continues.length + 1
-    const max = autonomy.settings.maxAutoContinuesPerDay
-    recordAutoContinue(this._db, conversationId, now)
-    this.postSystemRow(conversationId, { kind: MISSION_AUTO_CONTINUE_KIND, status: 'continued', reason: retirement.reason, stoppedAt: retirement.at, attempt, max, at: now }, `${MISSION_AUTO_CONTINUE_KIND}:${retirement.coreSessionId}:${retirement.at}`)
-    void this.startAutomaticTurn(conversationId, autoContinueNote({ reason: retirement.reason ?? 'limit', at: retirement.at, attempt, max, limit: retirement.limit ?? null }), {
-      turnKey: autoContinueKey(retirement),
-      label: 'Continued on its own',
-    })
   }
 
   // ─── Waiting for the provider's network (mission-network-wait.ts) ─────────────
@@ -3278,13 +2992,12 @@ export class AgentChatManager {
     if (this._disposed || !isProviderNetworkFailure(failed.failure, failed.reason)) return false
     const conversation = getAgentConversation(this._db, conversationId)
     if (!conversation || conversation.deleted_at || conversation.archivedAt) return false
-    const autonomy = readMissionAutonomy(this._db, conversationId)
     const now = this._now()
     const resumed = this._networkResumed.get(conversationId) ?? null
     const previous = this._networkWaits.get(conversationId) ?? resumed
     const state = openNetworkWait({
       previous, now, provider: conversation.provider, reason: failed.reason || 'the provider could not be reached',
-      mode: networkWaitMode({ tierLevel: conversation.tier_level, autoContinue: autonomy.settings.autoContinue }),
+      mode: networkWaitMode(),
       message: failed.message, newKey: `network:${conversationId}:${now}`,
     })
     this._networkResumed.delete(conversationId)
@@ -3422,34 +3135,16 @@ export class AgentChatManager {
   }
 
   /**
-   * Missions that keep the machine awake (power holders). `working`: a turn in
-   * flight (Desktop's or the agent's own), Core still working in the background
-   * (sub-agents), an automatic continuation about to start. `waiting`: an
-   * autonomous mission with plan work left that may still continue on its own,
-   * bounded by its background window since its last activity and its daily cap
-   * (like a scheduled resume, the power wiring skips these on battery).
+   * Missions that keep the machine awake (power holders): a turn in flight
+   * (Desktop's or the agent's own), Core still working in the background
+   * (sub-agents), a wait for the provider's network that will resume. A mission
+   * never continues on its own, so nothing else keeps it awake.
    */
-  keepAwakeMissions(): { working: string[]; waiting: string[] } {
-    if (this._disposed) return { working: [], waiting: [] }
-    const working = new Set<string>([...this._turnStartedAt.keys(), ...this._reserved, ...this._pendingAutoContinue.keys(), ...[...this._networkWaits].filter(([, wait]) => !wait.paused && wait.mode !== 'manual').map(([id]) => id)])
+  keepAwakeMissions(): { working: string[] } {
+    if (this._disposed) return { working: [] }
+    const working = new Set<string>([...this._turnStartedAt.keys(), ...this._reserved, ...[...this._networkWaits].filter(([, wait]) => !wait.paused && wait.mode !== 'manual').map(([id]) => id)])
     try { for (const cursor of listActiveSessionCursors(this._db)) working.add(cursor.conversationId) } catch { /* no session rows */ }
-    const waiting: string[] = []
-    try {
-      const rows = this._db.prepare(`SELECT id, updated_at FROM agent_conversations WHERE tier_level = 3 AND deleted_at IS NULL AND archived_at IS NULL
-        AND updated_at >= datetime('now', '-168 hours') ORDER BY updated_at DESC LIMIT 20`).all() as Array<{ id: string; updated_at: string }>
-      const now = Date.now()
-      for (const { id, updated_at: updatedAt } of rows) {
-        if (working.has(id)) continue
-        const autonomy = readMissionAutonomy(this._db, id, now)
-        if (!autonomy.settings.autoContinue || autonomy.continues.length >= autonomy.settings.maxAutoContinuesPerDay) continue
-        // SQLite `datetime('now')` is UTC without a zone.
-        const last = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(updatedAt) ? updatedAt : `${updatedAt.replace(' ', 'T')}Z`)
-        const window = Math.max(MISSION_AUTONOMY_KEEP_AWAKE_FLOOR_HOURS, autonomy.settings.backgroundMaxHours) * 60 * 60 * 1000
-        if (!Number.isFinite(last) || now - last > window) continue
-        if (this._planPending(id)) waiting.push(id)
-      }
-    } catch { /* keep-awake is best-effort */ }
-    return { working: [...working], waiting }
+    return { working: [...working] }
   }
 
   private _emitError(conversationId: string, error: string, detail?: { code: string; provider: string }): void {
@@ -3458,35 +3153,23 @@ export class AgentChatManager {
   }
 }
 
-/** The durable queue id of the automatic continuation after one Core retirement (repeats are no-ops). */
-function autoContinueKey(retirement: Pick<ProcessRetirement, 'coreSessionId' | 'at' | 'reason'>): string {
-  return `auto-continue:${retirement.coreSessionId}:${retirement.at}:${retirement.reason ?? ''}`
-}
-
 /** A quiet system row: what the delivery supervisor healed in a mission. */
 export const MISSION_HEALED_KIND = 'mission-healed'
-/** A quiet system row: an autonomous mission continued on its own after Core retired its session (or reached its daily cap). */
-export const MISSION_AUTO_CONTINUE_KIND = 'mission-auto-continue'
-/** An autonomous mission with plan work left keeps the machine awake at least this long after its last activity. */
-const MISSION_AUTONOMY_KEEP_AWAKE_FLOOR_HOURS = 2
 
-export interface MissionHeal {
+interface MissionHeal {
   action: 'released-input' | 'settled-turn' | 'released-stranded' | 'delivered-queue'
   detail: string
   at: string
 }
 
 /** Why the mission's input is not being worked on right now (MCP v2 hold). */
-export interface MissionDeliveryHold {
+interface MissionDeliveryHold {
   /** `input_waiting`: Desktop sent (or is sending) it and Core has not started it; `behind_agent_turn`: queued while the agent runs a turn of its own; `stuck`: the supervisor is watching a turn Core does not run. */
   kind: 'input_waiting' | 'behind_agent_turn' | 'stuck'
   since: string | null
   stage?: string
   queued: number
 }
-
-/** The one turn a scheduled limit continue sends (an ordinary user-visible message). */
-export const LIMIT_CONTINUE_PROMPT = 'Your usage limit has reset. Continue where you left off: check what the last turn completed before repeating any step.'
 
 const MAX_AI_TITLE_LEN = 80
 

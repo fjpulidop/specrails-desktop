@@ -3,30 +3,10 @@ import { EventEmitter } from 'events'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import {
-  resolveStartupPath,
-  withProjectLoginPath,
-  augmentPathFromLoginShell,
-  augmentAuthEnvFromLoginShell,
-  augmentEnvFromLoginShell,
-  augmentEnvFromLoginShellSync,
-  readEnvFromLoginShellSync,
-  readEnvFromLoginShellSyncDetailed,
-  readEnvFromLoginShell,
-  resolveLoginShellProbeTimeoutMs,
-  hasCompleteLoginShellEnvBlock,
-  LOGIN_SHELL_PROBE_TIMEOUT_MS,
-  parseLoginShellOutput,
-  parseLoginShellEnv,
-  getPathDiagnostic,
-  resolveBundledRuntimePath,
-  resolveBundledNodeExe,
-  ensureWindowsBaseEnv,
-  AUTH_ENV_VARS,
-  __resetPathResolverForTest,
-} from './path-resolver'
+import { resolveStartupPath, withProjectLoginPath, augmentPathFromLoginShell, augmentAuthEnvFromLoginShell, augmentEnvFromLoginShell, readEnvFromLoginShellSyncDetailed, readEnvFromLoginShell, resolveLoginShellProbeTimeoutMs, hasCompleteLoginShellEnvBlock, LOGIN_SHELL_PROBE_TIMEOUT_MS, parseLoginShellOutput, parseLoginShellEnv, getPathDiagnostic, resolveBundledNodeExe, ensureWindowsBaseEnv, AUTH_ENV_VARS, __resetPathResolverForTest } from './path-resolver'
 
 const ORIGINAL_PATH = process.env.PATH
+const readEnvFromLoginShellSync = (...args: Parameters<typeof readEnvFromLoginShellSyncDetailed>) => readEnvFromLoginShellSyncDetailed(...args).values
 const ORIGINAL_PLATFORM = process.platform
 
 function setPlatform(value: NodeJS.Platform): void {
@@ -248,22 +228,6 @@ describe('augmentPathFromLoginShell', () => {
     await augmentPathFromLoginShell({ spawnFn: spawnFn as any })
     expect(spawnFn).not.toHaveBeenCalled()
     expect(process.env.PATH).toBe(before)
-  })
-})
-
-describe('resolveBundledRuntimePath', () => {
-  afterEach(() => {
-    delete process.env.SPECRAILS_BUNDLED_RUNTIMES_PATH
-  })
-
-  it('returns env var value when set', () => {
-    process.env.SPECRAILS_BUNDLED_RUNTIMES_PATH = '/tmp/runtimes'
-    expect(resolveBundledRuntimePath()).toBe('/tmp/runtimes')
-  })
-
-  it('throws when env var is missing', () => {
-    delete process.env.SPECRAILS_BUNDLED_RUNTIMES_PATH
-    expect(() => resolveBundledRuntimePath()).toThrow('SPECRAILS_BUNDLED_RUNTIMES_PATH is not set')
   })
 })
 
@@ -664,16 +628,6 @@ describe('readEnvFromLoginShellSync', () => {
     expect(spawnSyncFn.mock.calls[0]?.[2]).toMatchObject({ timeout: 25 })
   })
 
-  it('does not cache failed compatibility backfills forever', () => {
-    const spawnSyncFn = vi.fn().mockReturnValueOnce({ ...success(''), status: 1 }).mockReturnValue(success())
-    augmentEnvFromLoginShellSync(['NODE_AUTH_TOKEN'], { spawnSyncFn: spawnSyncFn as any })
-    expect(process.env.NODE_AUTH_TOKEN).toBeUndefined()
-    augmentEnvFromLoginShellSync(['NODE_AUTH_TOKEN'], { spawnSyncFn: spawnSyncFn as any })
-    augmentEnvFromLoginShellSync(['NODE_AUTH_TOKEN'], { spawnSyncFn: spawnSyncFn as any })
-    expect(process.env.NODE_AUTH_TOKEN).toBe('fixture-token')
-    expect(spawnSyncFn).toHaveBeenCalledTimes(2)
-  })
-
   it.each(['windows', 'test'])('skips shell recovery in %s environments', (mode) => {
     if (mode === 'windows') setPlatform('win32')
     else vi.stubEnv('VITEST', 'true')
@@ -916,24 +870,6 @@ describe('augmentAuthEnvFromLoginShell', () => {
     await augmentEnvFromLoginShell(['NODE_AUTH_TOKEN', 'NPM_TOKEN'], { spawnFn: fakeSpawn as any })
     expect(process.env.NODE_AUTH_TOKEN).toBe('npm-secret')
     expect(process.env.NPM_TOKEN).toBeUndefined()
-  })
-
-  it('sync backfill probes each missing configured name only once', () => {
-    setPlatform('darwin')
-    const spawnSyncFn = vi.fn(() => ({
-      stdout: '__SRH_ENV_BEGIN__NODE_AUTH_TOKEN=sync-secret\n__SRH_ENV_END__',
-      stderr: '',
-      status: 0,
-      signal: null,
-      pid: 123,
-      output: [],
-    }))
-
-    augmentEnvFromLoginShellSync(['NODE_AUTH_TOKEN'], { spawnSyncFn: spawnSyncFn as any })
-    augmentEnvFromLoginShellSync(['NODE_AUTH_TOKEN'], { spawnSyncFn: spawnSyncFn as any })
-
-    expect(process.env.NODE_AUTH_TOKEN).toBe('sync-secret')
-    expect(spawnSyncFn).toHaveBeenCalledTimes(1)
   })
 })
 

@@ -1,52 +1,39 @@
 # Savoir quoi sauvegarder
 
-Votre code et les enregistrements propres de Specrails vivent à des endroits différents. Git protège votre code. Il ne protège pas vos specs : sauvegardez donc les deux.
+Votre code et les relevés propres à Specrails vivent à des endroits différents. Git protège votre code. Il ne protège pas vos Specs, sauvegardez donc les deux.
 
 ## Où se trouve chaque chose
 
 | Quoi | Où | Dans Git ? |
 | --- | --- | --- |
 | Votre code | Les dossiers que vous avez ajoutés | Oui |
-| Le registre écrit de ce que chaque changement doit faire (OpenSpec) | `openspec/` dans votre dépôt | Oui, quand vous le commitez |
-| Votre backlog : chaque spec, avec son statut et ses labels | `~/.specrails/projects` | Non |
-| Profils d'agents, agents personnalisés et historique des exécutions | `~/.specrails/projects` | Non |
-| Missions et paramètres de l'application | `~/.specrails` | Non |
+| Le travail sur une Spec | Sa branche, et son checkout pendant la construction | Oui, une fois livré |
+| Vos Specs : chacune avec ses critères, décisions, preuves et revues | `~/.specrails/projects/<project>/specs` | Non |
+| Missions et paramètres de l'app | `~/.specrails` | Non |
 
 Specrails ne modifie pas votre `.gitignore` et ne laisse pas ses propres fichiers dans votre dépôt.
 
-> **Supprimer `~/.specrails/projects` supprime vos specs et vos profils.** Git n'en a aucune copie.
+> **Supprimer `~/.specrails/projects` supprime vos Specs.** Git n'en a aucune copie.
 
 ## Faire une sauvegarde
 
 1. Quittez Specrails, pour que rien ne soit en cours d'écriture.
-2. Copiez tout le dossier `~/.specrails` dans un endroit sûr. **Paramètres ▸ À propos** indique l'emplacement exact de la base de données.
+2. Copiez tout le dossier `~/.specrails` en lieu sûr. **Paramètres ▸ À propos** montre l'emplacement exact de la base de données.
 
-Pour restaurer, quittez Specrails et remettez le dossier en place. Gardez la copie d'origine jusqu'à ce que vous ayez vérifié vos projets. Ne supprimez pas le dossier pour corriger une erreur de démarrage : [signalez plutôt le problème](9-server-recovery-and-problem-reports.md).
+Pour restaurer, quittez Specrails et remettez le dossier en place. Gardez la copie d'origine jusqu'à avoir vérifié vos projets. Ne supprimez pas le dossier pour corriger une erreur de démarrage : [signalez le problème](9-server-recovery-and-problem-reports.md) à la place.
 
 ## Avant de retirer un projet
 
-Retirer un projet de Specrails ne supprime jamais votre code, mais **supprime les specs, les profils et l'historique du projet**. Ajouter de nouveau le dossier ne les ramène pas. Faites d'abord une sauvegarde si vous pouvez en avoir besoin.
+Retirer un projet de Specrails ne supprime jamais votre code, mais cela **supprime les Specs et l'historique du projet**. Ajouter de nouveau le dossier ne les fait pas revenir. Faites d'abord une sauvegarde si vous risquez d'en avoir besoin.
 
-## Récupérer de l'espace disque des worktrees conservés {#retained-worktrees}
+## Espace disque
 
-Chaque exécution de rail travaille dans son propre worktree Git, une copie séparée de votre code. Quand l'exécution est réglée, Specrails supprime cette copie si rien ne serait perdu. Sinon, il la garde.
+Les checkouts d'une Spec sont retirés du disque d'eux-mêmes un jour après sa fermeture ou son abandon, sans rien perdre. Voir [checkouts et ports](../building/5-checkouts-and-ports.md).
 
-**Paramètres ▸ Stockage ▸ Worktrees d'exécution conservés sur le disque** les liste pour tous les projets, avec leur taille, depuis combien de temps ils sont inactifs et pourquoi ils ont été conservés :
+## Trouver un réglage
 
-1. Sélectionnez ceux marqués **Rien à perdre**, ou choisissez **Sélectionner tout ce qui n'a rien à perdre**.
-2. Choisissez **Retirer**. Les branches sont conservées, sauf si vous choisissez aussi **Supprimer aussi les branches qui ne contiennent rien de nouveau**.
+Appuyez sur **Cmd+K** (**Ctrl+K**) et tapez `/` pour chercher dans tous les réglages. Voici ceux qu'aucune autre page n'explique :
 
-Vous ne pouvez pas sélectionner un worktree contenant des modifications non commitées, ou des fichiers qui n'existent que là.
-
-**Fichiers conservés hors d'une PR**, au même endroit, liste les fichiers que Specrails n'a pas pu confirmer comme siens après une exécution. Il les met de côté au lieu de les supprimer. Regardez-les, puis supprimez ceux dont vous n'avez pas besoin.
-
-## Trouver un paramètre
-
-Appuyez sur **Cmd+K** (**Ctrl+K**) et tapez `/` pour chercher dans tous les paramètres. Voici ceux qu'aucune autre page n'explique :
-
-- **Paramètres ▸ Fournisseurs d'IA ▸ Agent de mission** : vos propres instructions pour chaque mission, le droit des agents d'utiliser des dépôts GitHub publics, et l'endroit où ils les clonent.
-- **Paramètres ▸ Fournisseurs d'IA ▸ Continuer les exécutions en échec** : si Specrails réessaie une fois de lui-même après un échec qu'il sait réparer.
-- **Paramètres ▸ Fournisseurs d'IA ▸ Installations retenues** : les outils que vous laissez les exécutions installer sur votre ordinateur. Révoquez-en un pour qu'on vous le redemande.
+- **Paramètres ▸ Fournisseurs d'IA ▸ Agent de mission** : vos propres instructions pour chaque mission, si les agents peuvent utiliser des dépôts GitHub publics, et où ils les clonent.
 - **Paramètres ▸ Fournisseurs d'IA ▸ Connecteurs dans les missions** : quels connecteurs de vos fournisseurs les missions peuvent utiliser.
-- **Paramètres ▸ Code ▸ Éditeur** : l'éditeur qu'utilise **Ouvrir dans l'éditeur**.
-- **Paramètres ▸ Webhooks** : envoyer un message à un outil comme Slack ou Zapier quand un job se termine ou échoue, ou qu'une limite quotidienne est dépassée. Ajoutez l'adresse, choisissez les événements et essayez avec **Envoyer un ping de test**. Avec un secret de signature, le destinataire peut vérifier qu'un message vient de vous.
+- **Paramètres ▸ Webhooks** : prévenir d'autres outils quand une Spec change d'état. Voir [webhooks](../integrations/6-webhooks.md).

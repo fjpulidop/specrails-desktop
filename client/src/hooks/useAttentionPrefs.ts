@@ -3,7 +3,7 @@ import { SharedWebSocketContext } from './useSharedWebSocket'
 import type { AttentionPrefs } from '../lib/attention/attention-policy'
 import { attentionPrefsStore, type AttentionPrefsPatch, type AttentionPrefsStore } from '../lib/attention/attention-prefs-store'
 
-export interface UseAttentionPrefs {
+interface UseAttentionPrefs {
   prefs: AttentionPrefs
   loaded: boolean
   update: (patch: AttentionPrefsPatch) => Promise<AttentionPrefs>

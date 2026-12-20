@@ -1,14 +1,17 @@
 # CI and release execution
 
 The required `test` check waits for quality, both complete coverage reports,
-workflow and secret checks, bundled Core, provider portability and native macOS
-fixtures. Failed, cancelled or skipped prerequisites cannot authorize a release.
+workflow and secret checks, bundled Core, provider portability, the paired Core
+suites and native macOS fixtures. Failed or cancelled prerequisites cannot
+authorize a release. A prerequisite may be skipped only when the `reuse` job
+found a green run of these exact files (`scripts/reuse-green-ci.mjs`): what
+already passed is not tested again.
 Main/branch push CI remains available for exact-source release admission; pull
 request checks do not substitute for trusted push evidence.
 
 ## Coverage partitions
 
-Server coverage runs on three workers, each using one Vitest process as before.
+Server coverage runs on three workers, each using one Vitest process.
 Client coverage runs on four workers. Every worker uses the locked Vitest version
 and its public `--shard` option; no test filters or coverage exclusions are added.
 `vitest.shard.config.ts` collects partial coverage without evaluating global
@@ -31,13 +34,13 @@ node scripts/coverage-shards.mjs merge server 3 /tmp/downloaded-server-shards
 ```
 
 Merge input must contain all three `.manifest.json` and `.blob.json` pairs from
-one commit. Use `client 1/4` and `client 4` for the client. Normal local
-`test:coverage` commands retain their existing behavior.
+one commit. Use `client 1/4` and `client 4` for the client. Local
+`test:coverage` commands are not sharded.
 
 ## Verified frontend reuse
 
 The quality job builds and package-checks the application, then uploads
-`verified-desktop-client`. It contains the platform-independent production
+`verified-desktop-client` (`scripts/verified-client.mjs`). It contains the platform-independent production
 frontend plus its commit, client lock digest and complete asset inventory with
 individual checksums. Production Vite URLs are relative and contain no runner or
 platform-specific endpoint.
@@ -52,20 +55,8 @@ and Rust shell. The three native jobs reuse the same frontend; each still signs,
 notarizes where configured, and performs installed-application smoke checks.
 `build:desktop` continues to build from source for local development.
 
-## Measuring improvements
+## Measuring changes
 
-The previous completed run `36228425753` took 15m50s including queue time; client
-coverage ran for 10m53s and server coverage for 7m07s. The final check waited almost
-five minutes for a runner. Compare critical-path execution and queue time
-separately; more partitions reduce work per runner but cannot eliminate host
-queueing. Blob manifests retain start/end and test counts for subsequent tuning.
-Updated run `36230773446` passed every check. Server shards took 2m12s–2m56s
-and client shards 2m52s–3m24s; each aggregate took 37s. Including queueing,
-the run took 22m52s, so this loaded-run comparison does not demonstrate a total
-wall-time reduction. Preserve both measures when adjusting worker counts.
-
-The subsequent exact-head run `36233342790` passed all 18 checks in **4m05s**
-including queueing (09:37:32–09:41:37 UTC). Server shards took 1m43s–2m42s,
-client shards 2m18s–3m10s, and aggregation took 35s/43s. This observed run is
-74% shorter than the 15m50s baseline; the preceding queued run demonstrates why
-this is an observed result, not a guaranteed hosted-runner latency.
+Compare critical-path execution and queue time separately: more partitions
+reduce work per runner but cannot remove host queueing. Blob manifests keep
+start/end times and test counts for tuning worker counts.

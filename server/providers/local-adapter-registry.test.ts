@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { register, hasAdapter, listAdapters, getAdapter, _clearForTests, unregisterAdapter, isLocalAdapterId, adapterKind } from './registry'
-import { syncLocalAdapters, isLocalEnginesEnabled, listLocalAdapters, listLocalConnections } from './local-adapter-registry'
+import { syncLocalAdapters, isLocalEnginesEnabled, listLocalAdapters } from './local-adapter-registry'
 import { claudeAdapter } from './claude-adapter'
 
 const local = { id: 'local', kind: 'openai-compatible' as const, baseUrl: 'http://127.0.0.1:8080/v1' }
@@ -48,7 +48,7 @@ describe('syncLocalAdapters', () => {
     expect(hasAdapter('lan-box')).toBe(true)
     // The in-flight instance keeps working after removal.
     expect(instance.id).toBe('local')
-    expect(listLocalConnections()).toEqual([lan])
+    expect(listLocalAdapters().map((a) => a.localConnection)).toEqual([lan])
     expect(listLocalAdapters().map((a) => a.id)).toEqual(['lan-box'])
     // A changed connection swaps the instance (new rates take effect on the next resolve).
     const before = getAdapter('lan-box')

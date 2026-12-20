@@ -6,7 +6,7 @@ import type {
   SpawnOptions,
 } from './types'
 
-export type RestrictedToolPolicy = Exclude<NonNullable<SpawnOptions['toolPolicy']>, 'default'>
+type RestrictedToolPolicy = Exclude<NonNullable<SpawnOptions['toolPolicy']>, 'default'>
 
 /**
  * Conservative grammar for provider-configured model aliases passed as the
@@ -65,23 +65,6 @@ export function pureOutputToolPolicy(
   return null
 }
 
-/** Contract extraction also supports Codex's enforced read-only transform. */
-export function supportsContractRefine(adapter: ProviderAdapter): boolean {
-  return adapter.capabilities.structuredActions === true
-    || (adapter.id === 'codex' && pureOutputToolPolicy(adapter) !== null)
-}
-
-/** Throw a stable, provider-identifying error for an unsupported boundary. */
-export function requireToolPolicy(
-  adapter: ProviderAdapter,
-  policy: RestrictedToolPolicy,
-): RestrictedToolPolicy {
-  if (!supportsToolPolicy(adapter, policy)) {
-    throw new Error(`provider_tool_policy_unsupported:${adapter.id}:${policy}`)
-  }
-  return policy
-}
-
 /** Exact effort tiers accepted by a provider for the effective model. */
 export function reasoningEffortsForModel(
   adapter: ProviderAdapter,
@@ -107,16 +90,6 @@ export function defaultReasoningEffortForModel(
   if (efforts.includes('medium')) return 'medium'
   if (efforts.includes('high')) return 'high'
   return efforts[0]
-}
-
-/** Narrow an untrusted effort value against the model-specific catalog. */
-export function isReasoningEffortValidForModel(
-  adapter: ProviderAdapter,
-  model: string,
-  value: unknown,
-): value is ReasoningEffort {
-  return typeof value === 'string'
-    && (reasoningEffortsForModel(adapter, model) as readonly string[]).includes(value)
 }
 
 /** Merge provider runtime overrides without mutating the caller or process.env. */
@@ -147,28 +120,6 @@ export function buildProviderEnv(
 export function providerEnvAllowlist(adapters: ProviderAdapter | readonly ProviderAdapter[]): string[] {
   const list = Array.isArray(adapters) ? adapters : [adapters as ProviderAdapter]
   return [...new Set(list.flatMap(adapter => adapter.envAllowlist ?? []))]
-}
-
-/**
- * Provider-native Core command/prompt, identity when no hook is declared.
- * `cwd` points at the provider artifact root for adapters that must load the
- * headless workflow content before spawn.
- */
-export function formatProviderCommand(
-  adapter: ProviderAdapter,
-  command: string,
-  cwd?: string,
-  sessionId?: string,
-): string {
-  return adapter.formatCoreCommand?.(command, cwd, sessionId) ?? command
-}
-
-/** Flatten provider-native access flags for additional repository roots. */
-export function buildProviderRepoAccessArgs(
-  adapter: ProviderAdapter,
-  paths: readonly string[],
-): string[] {
-  return adapter.buildRepoAccessArgs?.(paths) ?? []
 }
 
 /**

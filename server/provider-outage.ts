@@ -20,10 +20,10 @@ const SERVICE_ERROR = String.raw`\bworkspace routing discovery (?:failed|timed o
 const NETWORK_ERROR = String.raw`\bCan(?:no|['’])t reach the API server\b|\bAPI ?Error\b:?[^\n]{0,200}?(?:\bCan(?:no|['’])t reach the API server\b|\bConnection error\b|\bRequest timed out\b|\bfetch failed\b|\b(?:ENOTFOUND|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|ENETDOWN|EAI_AGAIN|ETIMEDOUT|ECONNRESET)\b)|\bAPI(?:Connection|Timeout)Error\b|\bstream disconnected before completion\b|\berror sending request for url\b|\bConnection (?:reset|closed) by (?:peer|remote)\b|\b(?:ECONNRESET|ETIMEDOUT|EAI_AGAIN)\b`
 
 /** Any provider outage, in the provider CLI's own failure sentence (Core's PROVIDER_UNAVAILABLE_TEXT). */
-export const PROVIDER_UNAVAILABLE = new RegExp(`${NETWORK_ERROR}|${SERVICE_ERROR}`, 'i')
+const PROVIDER_UNAVAILABLE = new RegExp(`${NETWORK_ERROR}|${SERVICE_ERROR}`, 'i')
 const PROVIDER_NETWORK = new RegExp(NETWORK_ERROR, 'i')
 
-export interface ProviderOutage {
+interface ProviderOutage {
   /** True when the API could not be reached or the connection dropped, false when the service answered with an error. */
   network: boolean
 }
@@ -35,7 +35,7 @@ export function providerOutageOf(message: string | null | undefined): ProviderOu
 }
 
 /** Core's typed turn failure (contract 5.25, `turn.completed.failure`). */
-export interface TurnFailure {
+interface TurnFailure {
   kind: 'provider_unavailable'
   network: boolean
 }

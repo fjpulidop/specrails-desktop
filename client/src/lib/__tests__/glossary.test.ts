@@ -58,9 +58,7 @@ describe('glossary: Spanish', () => {
     const commands = JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, 'es/commands.json'), 'utf8'))
     expect(nav.places.routes.dashboard).toBe('Tablero')
     expect(nav.rightSidebar.dashboard).toBe('Tablero')
-    expect(nav.rightSidebar.jobs).toBe('Trabajos')
     expect(commands.palette.nav.dashboard).toBe('Tablero')
-    expect(commands.palette.groups.jobs).toBe('Trabajos')
   })
 })
 
@@ -87,12 +85,7 @@ describe('glossary: one word per concept (reaudit-9 #9)', () => {
 
   /** "Budget" survives only where it is a technical quantity, not the spend ceiling: each with its reason. */
   const BUDGET_TERM = new Set([
-    'addspec:featureProposal.ideaPlaceholder', // the person's own example sentence
-    'addspec:modelSelector.preset.budget.label', // the cheap model preset
     'agentRuntime:providers.maxOutput', // a token budget per turn
-    'agentRuntime:agents.thinkingHint', // explains the output-token budget
-    'agentRuntime:loopAgents.maxTokens', // a token budget
-    'narration:steps.correction-budget', // the retry budget of a verification step
   ])
   it('English calls the spend ceiling a "limit", not a "budget" (token and retry budgets excepted)', () => {
     expect(offenders('en', /\bbudgets?\b/i, (r) => BUDGET_TERM.has(r.id))).toEqual([])
@@ -111,36 +104,73 @@ describe('glossary: one word per concept (reaudit-9 #9)', () => {
   })
 })
 
+describe('glossary: the product as it is now (Specs, live or alone)', () => {
+  /** Records from before Specs (earlier jobs and loops) still show as history: these keys name them on purpose. */
+  const HISTORY = new Set([
+    'analytics:surfaces.job', 'analytics:surfaces.loop', 'analytics:categories.implementation.why', 'analytics:desktop.homeAndBlueprintHint',
+    'code:toolbar.jobContext', 'code:provenancePanel.jobTitle', 'code:story.fallback.createdNoSpec', 'code:story.fallback.modifiedNoSpec',
+    'code:story.fallback.deletedNoSpec', 'code:history.unknownJob', 'code:history.filterByJob', 'code:tree.jobFiles', 'code:tree.jobTitle',
+    'code:ticketFiles.jobTitle',
+  ])
+  /** The agentic loop of a local engine is a technical term, not the retired Loop feature. */
+  const AGENT_LOOP = (r: { id: string }) => /^agentRuntime:providers\.(agentLoop|presetSmallModelHint)/.test(r.id)
+
+  it('English no longer speaks of jobs, loops, milestones, review packets, pipelines or the Builder (history excepted)', () => {
+    const allow = (r: { id: string }) => HISTORY.has(r.id) || AGENT_LOOP(r)
+    expect(offenders('en', /\b(jobs?|loops?|milestones?|review packets?|pipelines?|Builder)\b/i, allow)).toEqual([])
+  })
+
+  /** The spend ceiling is a "limit" in every language; "budget" survives only as a token budget. */
+  const BUDGET_WORD: Record<string, RegExp> = {
+    en: /\bbudgets?\b/i, es: /\bpresupuestos?\b/i, fr: /\bbudgets?\b/i, de: /budget/i,
+    pt: /\bor[çc]amentos?\b/i, it: /\bbudget\b/i, zh: /预算/, ja: /予算/,
+  }
+  const TOKEN_BUDGET = (r: { id: string }) => r.id === 'agentRuntime:providers.maxOutput' || r.id === 'agentRuntime:providers.maxOutputHint'
+  for (const [lang, re] of Object.entries(BUDGET_WORD)) {
+    it(`${lang}: the spend ceiling is a limit, never a budget`, () => {
+      expect(offenders(lang, re, TOKEN_BUDGET)).toEqual([])
+    })
+  }
+
+  it('Spanish, French, Portuguese and Italian make the Spec feminine', () => {
+    const masculine: Record<string, RegExp> = {
+      es: /\b(el|un|del|al|este|ese|los|unos) specs?\b|\bspecs? (detenidos?|guardados?|entregados?|parados?)\b/i,
+      fr: /\b(le|un|du|au|ce) spec\b|\bspecs? (arrêtés?|enregistrés?|livrés?)(?![e\w])/i,
+      pt: /\b(o|um|do|ao|no|pelo|os|dos|aos) specs?\b|\bspecs? (parados?|guardados?)\b/i,
+      it: /\b(il|lo|uno|del|dello|allo|al|gli|degli) spec\b|\bspec (fermato|salvato|consegnato)\b/i,
+    }
+    for (const [lang, re] of Object.entries(masculine)) expect(offenders(lang, re, () => false), lang).toEqual([])
+  })
+
+  it('German makes the Spec feminine', () => {
+    expect(offenders('de', /\b(das|ein|einen|dem|des) Specs?\b(?!-)/, () => false)).toEqual([])
+  })
+
+  it('Italian keeps "Spec" invariable in the plural', () => {
+    expect(offenders('it', /\bspecs\b/i, () => false)).toEqual([])
+  })
+
+  it('Chinese says Spec, 提供商 and 代理; Japanese says Spec', () => {
+    expect(offenders('zh', /规格|提供方|智能体/, () => false)).toEqual([])
+    expect(offenders('ja', /スペック/, () => false)).toEqual([])
+  })
+
+  it('Portuguese addresses the person formally', () => {
+    expect(offenders('pt', /\b(tu|teu|tua|teus|tuas|queres|podes|tens)\b(?!\/)/i, () => false)).toEqual([])
+  })
+
+  it('Spanish names the Jira issue a "ticket de Jira" in the discard setting', () => {
+    const jira = JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, 'es/jira.json'), 'utf8'))
+    expect(jira.discard.configLabel).toMatch(/ticket de Jira/)
+  })
+})
+
 describe('glossary: other locales keep the spec noun where they translated it', () => {
   for (const lang of ['fr', 'de', 'it', 'pt', 'zh', 'ja']) {
     it(`${lang}: the spec-list empty state no longer says ticket`, () => {
       const specs = JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, lang, 'specs.json'), 'utf8'))
       const text = [...flatten(specs.emptyState), ...flatten(specs.listView), ...flatten(specs.card)].map(([, v]) => v).join(' ')
       expect(text).not.toMatch(/ticket|工单|チケット/i)
-    })
-  }
-})
-
-describe('glossary: launch preflight chips', () => {
-  // A chip names its check's state in a few words; what to do about it is its `*Hint` tooltip, a plain sentence.
-  const CHECKS = ['disk', 'provider', 'github', 'quota', 'headless']
-  for (const lang of ['en', 'es', 'fr', 'de', 'it', 'pt', 'zh', 'ja']) {
-    it(`${lang}: chips are short labels without dashes or appended advice, hints are sentences`, () => {
-      const preflight = JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, lang, 'providerQuota.json'), 'utf8')).preflight
-      const bad: string[] = []
-      for (const check of CHECKS) {
-        for (const [key, raw] of Object.entries(preflight[check] as Record<string, string>)) {
-          const text = raw.replace(/\{\{[^}]*\}\}/g, 'x')
-          if (/[—–]/.test(text)) bad.push(`${check}.${key}: dash`)
-          if (key.endsWith('Hint')) {
-            if (!/[.。]$/.test(text)) bad.push(`${check}.${key}: not a sentence`)
-          } else {
-            if (/[:：]\s|\s:/.test(text)) bad.push(`${check}.${key}: advice after a colon`)
-            if (text.length > 64) bad.push(`${check}.${key}: ${text.length} chars`)
-          }
-        }
-      }
-      expect(bad).toEqual([])
     })
   }
 })

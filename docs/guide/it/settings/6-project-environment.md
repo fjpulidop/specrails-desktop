@@ -1,12 +1,12 @@
-# Dare alle esecuzioni l’ambiente che serve {#project-environment}
+# Dare agli agenti l’ambiente che serve {#project-environment}
 
-Alcuni progetti hanno bisogno di credenziali o file locali per compilare e testare, per esempio un token per un registry di pacchetti privato. Le esecuzioni lavorano in copie separate del tuo codice, quindi di’ a Specrails cosa passare. Non fare mai il commit di segreti per questo.
+Alcuni progetti hanno bisogno di credenziali o di file locali per compilare e testare, per esempio un token per un registro di pacchetti privato. Una Spec viene costruita in un checkout separato del tuo codice, quindi di’ a Specrails cosa passare. Non fare mai il commit di segreti per questo.
 
-Tutto ciò che c’è in questa pagina si trova in **Impostazioni del progetto**.
+Tutto ciò che è in questa pagina si trova in **Impostazioni progetto**.
 
-## Nominare le variabili
+## Indicare i nomi delle variabili
 
-In **Ambiente ▸ Ambiente dei worktree**, aggiungi i **nomi** delle variabili che servono alle tue esecuzioni e scegli **Salva ambiente**. Specrails salva solo i nomi. Quando un’esecuzione parte, legge ogni valore dal tuo computer. Un’app aperta dal Dock o dal Finder non vede le variabili della tua shell, quindi Specrails cerca anche nella tua login shell. Tieni il valore reale nel profilo della tua shell.
+In **Ambiente ▸ Ambiente dei worktree**, aggiungi i **nomi** delle variabili di cui hanno bisogno gli agenti e scegli **Salva ambiente**. Specrails salva solo i nomi. Quando un agente parte, legge ogni valore dal tuo computer. Un’app aperta dal Dock o dal Finder non vede le variabili della tua shell, quindi Specrails guarda anche nella tua login shell. Tieni il valore reale nel profilo della tua shell.
 
 | Stato | Cosa fare |
 | --- | --- |
@@ -15,46 +15,35 @@ In **Ambiente ▸ Ambiente dei worktree**, aggiungi i **nomi** delle variabili c
 | **Non definita** | Aggiungi un `export` per essa al profilo della tua shell |
 | **Timeout della shell**, **Lettura della shell non riuscita** | Velocizza o correggi il profilo, oppure avvia Specrails da un terminale |
 
-Dopo aver corretto il profilo, scegli **Controlla di nuovo**. Un’esecuzione con un nome mancante parte comunque, e il suo log dice quale. I valori non vengono mai mostrati. Su Windows, Specrails usa solo l’ambiente con cui è stato avviato.
+Dopo aver corretto il profilo, scegli **Verifica di nuovo**. I valori non vengono mai mostrati. Su Windows, Specrails usa solo l’ambiente con cui è stato avviato.
 
-## Copiare i file .env nelle esecuzioni
+## Copiare i file .env nei checkout
 
-In **Ambiente ▸ File di ambiente nelle esecuzioni**, **Copia i file .env di questo progetto nelle esecuzioni** copia in ogni esecuzione i file `.env` ignorati di ogni repository. Gli agenti in quelle esecuzioni possono leggerli; non vengono mai committati né mostrati nelle revisioni. È disattivato per impostazione predefinita.
+In **Ambiente ▸ File d’ambiente nelle copie delle Spec**, **Copia i file .env di questo progetto nelle copie delle Spec** copia i file `.env` ignorati di ogni repository nel checkout di ogni Spec. Gli agenti lì possono leggerli; non vengono mai inclusi in un commit né mostrati in una revisione. È disattivato per impostazione predefinita.
 
 ## Scegliere cosa possono vedere gli agenti
 
 **Ambiente ▸ Ambiente degli agenti** decide quali variabili ricevono gli agenti del progetto:
 
-- **Eredita (predefinito)**: tutto ciò con cui è stato avviato Specrails, più i nomi che hai aggiunto.
-- **Minimo**: solo le basi, l’accesso del provider e i nomi che hai aggiunto. Per esempio, le credenziali cloud o del database vengono trattenute.
+- **Eredita (predefinito)**: tutto ciò con cui Specrails è stato avviato, più i nomi che hai aggiunto.
+- **Minimo**: solo l’essenziale, l’accesso del provider e i nomi che hai aggiunto. Le credenziali di cloud o database, per esempio, vengono trattenute.
 
 Una modifica si applica agli agenti avviati dopo. Se uno strumento smette di funzionare in Minimo, aggiungi il nome della sua variabile.
 
-## Far alternare il lavoro pesante {#work-slots}
+## Far fare i turni al lavoro pesante {#work-slots}
 
-Quando più agenti compilano o avviano suite di test complete insieme, la macchina rallenta per tutti. **Ambiente ▸ Slot di esecuzione** fa alternare quel lavoro. È disattivato finché non aggiungi una classe; **Aggiungi il preset heavy** aggiunge uno slot condiviso da tutti i progetti di questa macchina.
+Quando più agenti compilano o eseguono suite di test complete contemporaneamente, la macchina rallenta per tutti. **Ambiente ▸ Slot di esecuzione** fa fare i turni a quel lavoro. È disattivato finché non aggiungi una classe; **Aggiungi il preset heavy** aggiunge uno slot condiviso da tutti i progetti su questa macchina.
 
-Per ogni classe, indica i **comandi** che la usano sempre (per nome dell'eseguibile) e, se vuoi, delle **righe di comando** (`*` corrisponde a qualsiasi testo). Agenti, rail e loop del progetto li avviano allora con `sr-slot run <classe> -- <comando>`: attende finché tutti gli slot sono occupati e mostra il suo posto in coda. Il pannello **Risorse dell'app** mostra chi occupa ogni slot e chi attende, e può liberare uno slot bloccato. Serve un Core che supporti gli slot; fino ad allora non cambia nulla.
-
-## Proprietà Gradle per Android
-
-Se provi un’app Android su un dispositivo, **Ambiente ▸ Proprietà Gradle per Test in Mobile Device** passa un file di proprietà alla compilazione:
-
-- **Automatico (predefinito)** usa `properties/<flavor>.properties` quando il progetto ne ha uno.
-- **Un file** usa sempre il file che scegli.
-- **Nessuno** non passa nulla.
+Per ogni classe, elenca i **Comandi** che la occupano sempre (per nome dell’eseguibile) e, se vuoi, le **Righe di comando** (`*` corrisponde a qualsiasi testo). Gli agenti del progetto li eseguono allora come `sr-slot run <class> -- <command>`: aspetta mentre tutti gli slot sono occupati e mostra la sua posizione in coda. Il pannello **Risorse dell'app** mostra chi occupa ogni slot e chi aspetta, e può liberare uno slot bloccato.
 
 ## Scegliere il branch
 
-**Branch ▸ Branch di integrazione** è da dove partono i rail e dove vanno le loro pull request. Lascialo vuoto per usare il branch predefinito del repository. Con più repository, impostalo per ciascuno in **Generale ▸ Repository e cartelle**.
-
-## Impostare i controlli
-
-**Comandi di verifica** elenca i comandi che devono passare dopo che l’agente ha finito, come i tuoi test; ciò che fallisce torna all’agente. **Rileva i controlli del progetto** li compila. Con un elenco vuoto, l’architetto propone dei controlli a ogni esecuzione. Vedi anche le [regole del progetto](7-existing-projects.md).
+**Branch ▸ Ramo di integrazione** è dove parte il branch di una Spec e dove va la sua pull request. Lascialo vuoto per usare il branch predefinito del repository. Con più repository, imposta quello di ciascuno in **Generale ▸ Repository e cartelle**.
 
 ## Guidare l’agente
 
-- **Istruzioni dell'agente**: come l’agente deve ragionare e lavorare in questo progetto. Sostituiscono quelle globali, scritte in **Impostazioni ▸ Provider di IA ▸ Agente di missione**.
-- **Generale ▸ Pre-prompt dei rail**: istruzioni aggiuntive solo per le esecuzioni Implement.
-- **Sotto-agenti**: se le missioni possono avviare aiutanti che lavorano in parallelo. Ognuno usa i propri token.
-- **Budget ▸ Limite di revisione**: quante consegne possono aspettare la tua revisione prima che le nuove esecuzioni vengano rifiutate.
+- **Istruzioni dell'agente**: come l’agente deve ragionare e lavorare in questo progetto. Sostituiscono quelle globali, scritte in **Impostazioni ▸ Provider di IA ▸ Agente di missione**. Anche il `CLAUDE.md` o `AGENTS.md` del progetto viene rispettato.
+- **Comandi di verifica**: i controlli che verificano una Spec. Vedi [i controlli e le regole del tuo progetto](7-existing-projects.md).
+- **Sotto-agenti**: se gli agenti possono avviare aiutanti che lavorano in parallelo. Ognuno usa i propri token.
+- **Limiti di spesa**: i limiti giornalieri, settimanali e mensili del progetto. Vedi [limiti di spesa](../insights/1-spend-and-limits.md#daily-budget).
+- **Regole ▸ Regole di un rail**: le regole con cui parte ogni nuova Spec del progetto. Vedi [regole e limiti](../building/2-rules-and-limits.md).

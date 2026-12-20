@@ -4,7 +4,7 @@ import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } fr
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { BarChart3, BookOpen, Columns3, Copy, Minus, Moon, PanelLeft, PanelRight, Search, Settings, Smartphone, Square, Sun, X } from 'lucide-react'
+import { BarChart3, BookOpen, Copy, Minus, Moon, PanelLeft, PanelRight, Search, Settings, Smartphone, Square, Sun, X } from 'lucide-react'
 import { useDesktop } from '../hooks/useDesktop'
 import { useUiMode } from '../context/UiModeContext'
 import { hasRightSidebar } from '../lib/sidebar-layout'
@@ -183,16 +183,13 @@ export function TitleBar({ showSidebarToggles = true, overlay = false }: { showS
 }
 
 /**
- * The app-level tools, left of the inbox, in three groups: what you watch (live
- * board, all-projects analytics), where you take it (the mobile companion), and
- * help and configuration (docs, settings). Main window only: mission windows
- * have no shell to open them in.
+ * The app-level tools, left of the inbox, in three groups: what you watch
+ * (all-projects analytics), where you take it (the mobile companion), and help
+ * and configuration (docs, settings). Main window only: mission windows have no
+ * shell to open them in.
  */
-const SHELL_TOOL_GROUPS: { tool: ShellTool; label: string; Icon: typeof Columns3 }[][] = [
-  [
-    { tool: 'live-board', label: 'arcSidebar.liveBoard', Icon: Columns3 },
-    { tool: 'analytics', label: 'arcSidebar.analytics', Icon: BarChart3 },
-  ],
+const SHELL_TOOL_GROUPS: { tool: ShellTool; label: string; Icon: typeof BarChart3 }[][] = [
+  [{ tool: 'analytics', label: 'arcSidebar.analytics', Icon: BarChart3 }],
   [{ tool: 'companion', label: 'arcSidebar.companion', Icon: Smartphone }],
   [
     { tool: 'docs', label: 'arcSidebar.docs', Icon: BookOpen },
@@ -224,7 +221,7 @@ function ShellToolButtons() {
         {group.map(({ tool, label, Icon }) => (
           <button
             key={tool}
-            ref={tool === 'live-board' ? firstRef : undefined}
+            ref={tool === 'analytics' ? firstRef : undefined}
             type="button"
             aria-label={t(label)}
             title={t(label)}

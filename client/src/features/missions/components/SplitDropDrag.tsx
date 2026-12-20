@@ -10,7 +10,7 @@ export const DRAG_THRESHOLD = 6
 export const SIDE_LABEL: Record<SplitSide, string> = { right: 'split.openRight', down: 'split.openBelow', left: 'split.openLeft', up: 'split.openAbove' }
 export const SIDE_ICON: Record<SplitSide, typeof PanelRight> = { right: PanelRight, down: PanelBottom, left: PanelLeft, up: PanelTop }
 
-export interface SplitDrop { paneId: string; side: SplitSide; rect: { left: number; top: number; width: number; height: number } }
+interface SplitDrop { paneId: string; side: SplitSide; rect: { left: number; top: number; width: number; height: number } }
 
 /**
  * The pane under a point and the edge it is nearest to: dropping there opens the

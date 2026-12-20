@@ -4,7 +4,6 @@ import { render, screen, fireEvent, act } from '../../../../test-utils'
 import { useLocation, useNavigate, type Location, type NavigateFunction } from 'react-router-dom'
 import DashboardPage from '../DashboardPage'
 import type { LocalTicket } from '../../../../types'
-import { getPaletteSurface, resetPaletteSurfaces } from '../../../../lib/palette-bridge'
 
 vi.mock('../../../../lib/api', () => ({
   getApiBase: () => '/api',
@@ -78,10 +77,14 @@ vi.mock('../../../specs/components/SpecsBoard', () => ({
       >
         open ticket
       </button>
-      <button data-testid="bulk-add-to-rail" onClick={() => bulk?.onMoveToRail([tickets[0].id], 'rail-1')}>bulk rail</button>
-      <button data-testid="bulk-launch" onClick={() => bulk?.onLaunch(tickets.map((tk) => tk.id))}>bulk launch</button>
+      <span data-testid="bulk-handlers">{bulk ? Object.keys(bulk).sort().join(',') : 'none'}</span>
     </div>
   ),
+}))
+
+// The rails list reads its own data: here only that the page mounts it for the active project.
+vi.mock('../../../rails/components/SpecRailsList', () => ({
+  SpecRailsList: ({ projectId }: { projectId: string }) => <div data-testid="spec-rails-list-stub">{projectId}</div>,
 }))
 
 vi.mock('../../../specs/components/TicketDetailModal', () => ({
@@ -99,10 +102,13 @@ describe('DashboardPage', () => {
     activeThemeId = 'dracula'
   })
 
-  it('renders SpecsBoard and Rails panels', () => {
+  it('renders the Specs and, beside them, the rails: the Specs the agent builds alone', () => {
     render(<DashboardPage />)
     expect(screen.getByTestId('specs-board')).toBeInTheDocument()
-    expect(screen.getByText('Rails')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Rails' })).toBeInTheDocument()
+    expect(screen.getByText('Specs the agent builds alone.')).toBeInTheDocument()
+    // No project is active in this test: there is nothing to list yet.
+    expect(screen.queryByTestId('spec-rails-list-stub')).toBeNull()
   })
 
   it('passes tickets and loading state to SpecsBoard', () => {
@@ -167,13 +173,6 @@ describe('DashboardPage', () => {
     } finally {
       mockTickets = original
     }
-  })
-
-  it('shows Rails board with rail rows', () => {
-    render(<DashboardPage />)
-    expect(screen.getByText('Rail 1')).toBeInTheDocument()
-    expect(screen.getByText('Rail 2')).toBeInTheDocument()
-    expect(screen.getByText('Rail 3')).toBeInTheDocument()
   })
 
   it('TicketDetailModal is not shown initially', () => {
@@ -244,48 +243,6 @@ describe('DashboardPage', () => {
     })
   })
 
-  describe('⌘K board surface', () => {
-    beforeEach(() => resetPaletteSurfaces())
-
-    it('publishes specs, rails and the guards the buttons use', async () => {
-      const { unmount } = render(<DashboardPage />)
-      const board = getPaletteSurface('board')!
-      expect(board).not.toBeNull()
-      expect(board.specs()).toEqual([{ id: 1, title: 'Spec ticket', status: 'todo' }])
-      expect(board.rails(1).map((r) => r.label)).toEqual(['Rail 1', 'Rail 2', 'Rail 3'])
-      expect(board.launchBlocker(1)).toBeNull()
-      expect(board.reviewPath(1)).toBeNull()
-      // Local specs offer the manual targets, the current one flagged.
-      const options = await board.statusOptions(1)
-      expect(options.map((o) => [o.id, o.current])).toEqual([['todo', true], ['in_progress', false], ['done', false], ['cancelled', false]])
-      unmount()
-      expect(getPaletteSurface('board')).toBeNull()
-    })
-
-    it('freezes on-review specs exactly like the rail launch does', () => {
-      const original = mockTickets
-      mockTickets = [{ ...original[0], status: 'on_review' }]
-      try {
-        render(<DashboardPage />)
-        const board = getPaletteSurface('board')!
-        expect(board.launchBlocker(1)).not.toBeNull()
-        // A blocked launch neither moves the spec nor launches.
-        board.launchOnRail(1, board.rails(1)[0].id)
-        expect(board.rails(1)[0].hasSpec).toBe(false)
-      } finally {
-        mockTickets = original
-      }
-    })
-
-    it('launching a spec that is not on the rail moves it there first', async () => {
-      render(<DashboardPage />)
-      const board = getPaletteSurface('board')!
-      const railId = board.rails(1)[0].id
-      act(() => board.launchOnRail(1, railId))
-      expect(getPaletteSurface('board')!.rails(1)[0].hasSpec).toBe(true)
-    })
-  })
-
   it('gives the page its single level-1 heading, naming the project', () => {
     render(<DashboardPage />)
     const h1 = screen.getAllByRole('heading', { level: 1 })
@@ -295,28 +252,9 @@ describe('DashboardPage', () => {
   })
 
   describe('board bulk actions (CD4)', () => {
-    it('hands the board its bulk handlers', () => {
+    it('hands the board its bulk handlers, none of which launches: a Spec is launched from its own panel', () => {
       render(<DashboardPage />)
-      expect(screen.getByTestId('bulk-add-to-rail')).toBeInTheDocument()
-    })
-
-    it('Add to rail moves the spec onto the rail through the board’s own move', () => {
-      render(<DashboardPage />)
-      fireEvent.click(screen.getByTestId('bulk-add-to-rail'))
-      expect(screen.getByText('Spec ticket')).toBeInTheDocument()
-    })
-
-    it('Launch all asks for confirmation (LaunchAllDialog) before anything starts, and cancel starts nothing', () => {
-      const fetchMock = vi.mocked(global.fetch)
-      fetchMock.mockClear()
-      render(<DashboardPage />)
-      fireEvent.click(screen.getByTestId('bulk-launch'))
-      const dialog = screen.getByRole('dialog')
-      expect(dialog).toHaveTextContent('1 rail')
-      expect(dialog).toHaveTextContent('1 spec')
-      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-      expect(screen.queryByRole('dialog')).toBeNull()
-      expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/launch'))).toBe(false)
+      expect(screen.getByTestId('bulk-handlers').textContent).toBe('allLabels,jiraConnected,loadJiraStatuses,onDelete,onLabel,onPriority,onStatus')
     })
   })
 })

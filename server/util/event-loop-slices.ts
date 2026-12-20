@@ -4,10 +4,10 @@
  * a turn every few milliseconds so health checks, WebSocket frames and other
  * requests are not queued behind a read of every project.
  */
-export const DEFAULT_SLICE_MS = 6
+const DEFAULT_SLICE_MS = 6
 
 /** Yield one macrotask turn (I/O and timers run before the caller resumes). */
-export function yieldToEventLoop(): Promise<void> {
+function yieldToEventLoop(): Promise<void> {
   return new Promise((resolve) => setImmediate(resolve))
 }
 

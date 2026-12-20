@@ -21,7 +21,7 @@ import { asRecord, type Row } from './text'
 /** Long enough for the route's own 300 s Git timeout. */
 const CLONE_TIMEOUT_MS = 310_000
 
-export interface CloneRequest {
+interface CloneRequest {
   url: unknown
   destination: string
   register: boolean
@@ -31,12 +31,12 @@ export interface CloneRequest {
   select?: boolean
 }
 
-export interface CloneOutcome {
+interface CloneOutcome {
   path: string
   project?: { id: string; slug: string; name: string }
 }
 
-export interface CloneJob {
+interface CloneJob {
   id: string
   destination: string
   register: boolean
@@ -52,10 +52,6 @@ const running = new Map<string, CloneJob>()
 /** This process's running clones (oldest first). */
 export function runningClones(): CloneJob[] {
   return [...running.values()]
-}
-
-export function isCloneRunning(id: string): boolean {
-  return running.has(id)
 }
 
 const journalOf = (ctx: Pick<McpToolContext, 'desktopDb' | 'eventBus'>): EventJournal => eventJournalFor(ctx.desktopDb, ctx.eventBus)
@@ -128,7 +124,7 @@ export async function settledWithin(job: CloneJob, ms: number, signal?: AbortSig
   }
 }
 
-export const INTERRUPTED_CLONE = 'interrupted'
+const INTERRUPTED_CLONE = 'interrupted'
 
 /**
  * Clone refs whose latest row is still running but that no process task owns

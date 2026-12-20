@@ -21,7 +21,7 @@ import {
 import type { ProcessSample } from '../domain/mission-resources'
 import type { ProcessTableReader } from './resource-sampler'
 
-export interface ReapRequest {
+interface ReapRequest {
   worktreePaths: readonly string[]
   /** Why the reaper runs (`rail-run-settled`, `worktree-removed`, `startup-recovery`, …). */
   reason: string
@@ -29,7 +29,7 @@ export interface ReapRequest {
   runId?: string
 }
 
-export interface ReapResult {
+interface ReapResult {
   /** Paths actually examined (unsafe paths are skipped). */
   worktreePaths: string[]
   reaped: LeftoverProcess[]
@@ -59,7 +59,7 @@ export interface WorktreeProcessReaperDeps {
 
 export type WorktreeProcessReaper = (request: ReapRequest) => Promise<ReapResult>
 
-export const DEFAULT_REAP_GRACE_MS = 3000
+const DEFAULT_REAP_GRACE_MS = 3000
 
 function defaultKill(platform: NodeJS.Platform): (pid: number, signal: ReapSignal) => void {
   if (platform === 'win32') {

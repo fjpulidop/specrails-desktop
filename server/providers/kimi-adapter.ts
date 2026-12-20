@@ -12,7 +12,6 @@
 import { probeCliBinary } from '../binary-probe'
 import path from 'path'
 import { windowsSpawnEnv } from '../util/win-spawn'
-import { formatKimiCoreCommand } from './kimi-skill-prompt'
 import { isSafeCustomModelAlias } from './runtime'
 import type {
   AdapterEvent,
@@ -122,11 +121,11 @@ function buildKimiArgs(action: SpawnAction, opts: SpawnOptions): string[] {
     throw new Error('invalid_provider_model_alias:kimi')
   }
 
-  const requiresSession = action === 'chat-resume' || action === 'setup-enrich-resume'
+  const requiresSession = action === 'chat-resume'
   if (requiresSession && !opts.sessionId) throw new Error(`${action} requires sessionId`)
 
   const args = ['-m', normaliseKimiModel(opts.model)]
-  if (opts.sessionId && (requiresSession || action === 'agent-refine')) {
+  if (opts.sessionId && requiresSession) {
     args.push(kimiSessionOption(opts.sessionId))
   }
   args.push('-p', promptFor(action, opts), ...STREAM_JSON_FLAGS)
@@ -323,29 +322,17 @@ export const kimiAdapter = {
   mcpRegistration: 'project-json',
   capabilities: {
     nativeResume: true,
-    nativeStreamJson: true,
     nativeCostUsd: false,
-    reportsUsage: false,
-    nativeOtelEnv: false,
-    profileEnvSupport: true,
     systemPromptArg: false,
-    foldProjectChatSystemPrompt: true,
-    persistentStdin: false,
     supportsReasoningEffort: true,
     reasoningEfforts: ['low', 'high', 'max'],
     // Kimi has no image argv; validated absolute paths are inspected through
     // ReadMediaFile by provider-neutral workflow guidance.
     supportsImageInput: true,
-    structuredActions: false,
     toolPolicies: [],
-    profiles: true,
     // Kimi aliases are configured by the user; the built-in catalog is only a
     // convenient default/discovery set, not an exhaustive validation boundary.
     customModelAliases: true,
-    customRoles: true,
-    materializeHeadlessSkills: true,
-    freestyle: true,
-    userMcp: false,
   },
   modelCatalog: () => KIMI_MODELS,
   defaultModel: () => 'k3',
@@ -353,24 +340,13 @@ export const kimiAdapter = {
     isK3Model(model) ? ['low', 'high', 'max'] : [],
   buildArgs: buildKimiArgs,
   buildEnv: buildKimiEnv,
-  formatCoreCommand: formatKimiCoreCommand,
   buildRepoAccessArgs: (paths: readonly string[]) =>
     paths.flatMap((repoPath) => ['--add-dir', repoPath]),
   projectMcpPath: (root: string) => path.join(root, '.kimi-code', 'mcp.json'),
-  customRolePath: (root: string, roleId: string) =>
-    // Kimi discovers only direct children of each skills root:
-    // `.kimi-code/skills/<name>/SKILL.md`. A nested `skills/rails/<name>`
-    // catalog is not scanned by the upstream CLI.
-    path.join(root, '.kimi-code', 'skills', roleId, 'SKILL.md'),
   parseStreamLine: parseKimiStreamLine,
   extractResult: extractKimiResult,
   baselineAgents: () => ['sr-architect', 'sr-developer', 'sr-reviewer'],
   detectInstalled: detectKimiInstalled,
 } satisfies ProviderAdapter
 
-export {
-  KIMI_MIN_VERSION as _KIMI_MIN_VERSION,
-  KIMI_MODELS as _KIMI_MODELS,
-  compareSemver as _compareSemver,
-  normaliseKimiModel as _normaliseKimiModel,
-}
+export { KIMI_MIN_VERSION as _KIMI_MIN_VERSION, compareSemver as _compareSemver, normaliseKimiModel as _normaliseKimiModel }

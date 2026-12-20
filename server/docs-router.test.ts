@@ -256,6 +256,9 @@ describe('docs-router', () => {
       expect(slugs).toContain('getting-started')
       expect(slugs).not.toContain('internals')
       expect(slugs).not.toContain('platforms')
+      // Every shipped category has its place and its own label (none falls back to its slug).
+      expect(slugs).toEqual(['getting-started', 'missions', 'specs', 'building', 'insights', 'integrations', 'settings'])
+      expect(res.body.categories.find((c: { slug: string }) => c.slug === 'building').name).toBe('Building')
 
       fs.rmSync(emptyHome, { recursive: true, force: true })
     })
@@ -320,7 +323,7 @@ describe('docs-router', () => {
 
   describe('heading anchors and GET /docs/search', () => {
     beforeEach(() => {
-      writeDoc(guideRoot, 'en', 'pipeline', '1-rails.md', [
+      writeDoc(guideRoot, 'en', 'building', '1-rails.md', [
         '# Rails & jobs {#rails}',
         '',
         '## Time and cost forecast {#launch-forecast}',
@@ -331,13 +334,13 @@ describe('docs-router', () => {
         '',
         '## The job queue',
       ].join('\n'))
-      writeDoc(guideRoot, 'es', 'pipeline', '1-rails.md', '# Rails y trabajos {#rails}\n\n## Previsión de tiempo {#launch-forecast}\n')
+      writeDoc(guideRoot, 'es', 'building', '1-rails.md', '# Rails y trabajos {#rails}\n\n## Previsión de tiempo {#launch-forecast}\n')
     })
 
     it('keeps the explicit anchor out of the page title', async () => {
       const index = await request(buildApp()).get('/docs')
       expect(index.body.categories[0].docs[0].title).toBe('Rails & jobs')
-      const doc = await request(buildApp()).get('/docs/pipeline/rails')
+      const doc = await request(buildApp()).get('/docs/building/rails')
       expect(doc.body.title).toBe('Rails & jobs')
       expect(doc.body.content).toContain('{#launch-forecast}')
     })
@@ -345,10 +348,10 @@ describe('docs-router', () => {
     it('matches page titles first, then headings with their anchors', async () => {
       const res = await request(buildApp()).get('/docs/search').query({ q: 'rails' })
       expect(res.status).toBe(200)
-      expect(res.body.results[0]).toMatchObject({ category: 'pipeline', slug: 'rails', heading: null, anchor: null })
+      expect(res.body.results[0]).toMatchObject({ category: 'building', slug: 'rails', heading: null, anchor: null })
       const forecast = await request(buildApp()).get('/docs/search').query({ q: 'forecast' })
       expect(forecast.body.results).toEqual([
-        { category: 'pipeline', categoryName: 'Loops and rails', slug: 'rails', title: 'Rails & jobs', heading: 'Time and cost forecast', anchor: 'launch-forecast' },
+        { category: 'building', categoryName: 'Building', slug: 'rails', title: 'Rails & jobs', heading: 'Time and cost forecast', anchor: 'launch-forecast' },
       ])
     })
 
@@ -363,7 +366,7 @@ describe('docs-router', () => {
       const es = await request(buildApp()).get('/docs/search').query({ q: 'previsión', lang: 'es' })
       expect(es.body.results).toHaveLength(1)
       expect(es.body.results[0]).toMatchObject({ title: 'Rails y trabajos', heading: 'Previsión de tiempo', anchor: 'launch-forecast' })
-      writeDoc(guideRoot, 'en', 'pipeline', '2-only-english.md', '# Only English\n')
+      writeDoc(guideRoot, 'en', 'building', '2-only-english.md', '# Only English\n')
       const fallback = await request(buildApp()).get('/docs/search').query({ q: 'only english', lang: 'es' })
       expect(fallback.body.results[0]).toMatchObject({ slug: 'only-english', title: 'Only English' })
     })

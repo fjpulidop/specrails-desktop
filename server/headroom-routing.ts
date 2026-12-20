@@ -3,7 +3,7 @@ import { treeKillSafe } from './util/win-spawn'
 
 export type HeadroomProvider = 'codex' | 'claude'
 
-export interface HeadroomRoutingState {
+interface HeadroomRoutingState {
   port: number
   /**
    * Stable, Specrails-owned client endpoint. In production this points at the

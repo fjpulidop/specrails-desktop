@@ -7,7 +7,7 @@
   },
   "dialog": {
     "title": "Try Specrails on a sample project",
-    "description": "A tiny game and three ready-made specs. You will see a spec travel down a rail to a Review packet, without touching your own code.",
+    "description": "A tiny game and three ready-made specs. You will see a spec built on a rail and delivered, without touching your own code.",
     "gets": {
       "repo": "A small web game ({{name}}) in its own git repository",
       "specs": "Three ready-made specs on your board",
@@ -35,8 +35,7 @@
     "plan": "Uses your plan, no extra charge · {{time}} (estimate)",
     "metered": "≈ {{usd}} · {{time}} (estimate)",
     "unknown": "≈ {{usd}} if billed per use · {{time}} (estimate)",
-    "using": "{{model}} on {{provider}}",
-    "cap": "It pauses and asks before passing {{cap}}."
+    "using": "{{model}} on {{provider}}"
   },
   "guide": {
     "label": "Sample project guide",
@@ -45,7 +44,7 @@
     "back": "Back",
     "next": "Next",
     "done": "Done",
-    "ending": "That is the whole loop. Now point it at your own code.",
+    "ending": "That is the whole path. Now point it at your own code.",
     "addOwn": "Now add your own project",
     "remove": "Remove sample"
   },
@@ -56,11 +55,11 @@
     },
     "rail": {
       "title": "The rail",
-      "body": "A rail takes one spec through to a finished change: it writes it, tests it, then stops for you. Start the first one."
+      "body": "A rail builds one Spec alone, to a finished change: it proves each acceptance criterion, then delivers it. Start the first one."
     },
     "review": {
       "title": "The review",
-      "body": "Nothing is merged on its own. When the run ends, a Review packet shows what changed and lets you accept or discard it."
+      "body": "Nothing is merged on its own. When the rail delivers, the Spec’s pull request waits for you: you decide what happens to it."
     }
   },
   "run": {
@@ -70,17 +69,11 @@
     "recheck": "Check again",
     "recordingNote": "It is a recording: nothing runs and nothing is charged.",
     "started": "Started. It takes about {{low}}–{{high}} min; follow it in the rail.",
-    "engine": "Run on",
-    "engineLocal": "Local engine ({{provider}})",
-    "engineCloud": "{{provider}}",
     "cta": "Run the first spec",
     "launching": "Starting…",
-    "preparing": "Preparing the project's workspace. This only takes a moment.",
-    "workspaceFailed": "The workspace could not be prepared.",
-    "retryWorkspace": "Try again",
     "overBudget": "Today's limit is already reached. Raise it in Analytics ▸ Spend limits, then try again.",
-    "failed": "Couldn't start the run. Try again.",
-    "failedDetail": "Couldn't start the run: {{detail}}"
+    "failed": "Couldn’t launch the spec. Try again.",
+    "failedDetail": "Couldn’t launch the spec: {{detail}}"
   },
   "pill": {
     "label": "Sample project",
@@ -103,24 +96,24 @@
   },
   "recording": {
     "title": "A recorded run",
-    "description": "What a finished first run looks like, from the spec to the Review packet.",
+    "description": "What building the first spec looks like, from the spec to its delivery.",
     "badge": "Recording: nothing is running and nothing is charged",
     "logLabel": "Recorded run log",
     "lines": {
-      "setup": "Environment setup",
-      "specPhase": "Phase: write the change",
-      "specDone": "Change written for “Add a Restart button”",
-      "implementPhase": "Phase: implement",
+      "setup": "Checkout ready on its own branch",
+      "specPhase": "The agent reads the spec and plans the change",
+      "specDone": "Plan ready for “Add a Restart button”",
+      "implementPhase": "Building the change",
       "implementDone": "Build passes · 4 files modified",
-      "testPhase": "Phase: tests",
+      "testPhase": "Proving each acceptance criterion",
       "testDone": "5 tests passing",
-      "reviewPhase": "Phase: review",
-      "shipped": "READY FOR REVIEW · confidence 91/100"
+      "reviewPhase": "Fresh review of the change",
+      "shipped": "Delivered · pull request waits for your review"
     },
-    "packet": {
-      "title": "Review packet (recorded)",
-      "summary": "{{tests}} tests passing · confidence {{confidence}}/100. The change is ready for your decision.",
-      "decision": "In a real run you decide here: accept the change or discard it. Nothing is merged without you."
+    "delivery": {
+      "title": "Pull request (recorded)",
+      "summary": "{{tests}} tests passing · every acceptance criterion proven. The change is ready for your decision.",
+      "decision": "For real, the spec’s pull request waits for you here: you decide what happens to it. Nothing is merged without you."
     },
     "replay": "Replay",
     "close": "Close"
@@ -154,10 +147,10 @@
         "items": {
           "parallel": {
             "title": "Isolated, parallel work",
-            "body": "Each change runs in its own worktree, so several can go at once and your branch stays clean."
+            "body": "Each Spec is built in its own checkout, so several can go at once and your branch stays clean."
           },
           "overnight": {
-            "title": "Overnight autonomy",
+            "title": "Builds alone overnight",
             "body": "Rails keep building and checking while you sleep, within the limits you set."
           },
           "phone": {
@@ -174,17 +167,13 @@
         "title": "Start by asking",
         "body": "This is Mission, where you work by talking. Write what you want in your own words: the agent reads your project and does the work in this conversation."
       },
-      "level": {
-        "title": "You set the limits",
-        "body": "Observe only reads. Edit creates and changes things you can undo. Operate also launches AI runs, which cost money. Autonomous can delete and stop things too. Click to change it."
-      },
       "engine": {
         "title": "Where, and with which AI",
         "body": "Choose the project the agent works on, the AI model that does it and how hard it thinks."
       },
       "start": {
         "title": "Not sure how to begin?",
-        "body": "Start from a problem and the agent agrees with you on what to build. Then you choose: Explore, to build it together, or Delegate, to hand it over and review it when it is done."
+        "body": "Start from a problem: the agent agrees with you on what to build and writes it down as an Intent. Saved, it becomes a Spec, built with you or alone on a rail."
       },
       "projects": {
         "title": "Your projects and missions",
@@ -192,12 +181,8 @@
       },
       "panel": {
         "title": "The work, up close",
-        "body": "This side panel shows the project's jobs, specs, costs, browser, terminal and files without leaving the mission.",
-        "bodyGuided": "This side panel shows the project's costs, browser, terminal and files without leaving the mission. Specs and jobs join it once you have them."
-      },
-      "loops": {
-        "title": "Loops and plugins",
-        "body": "A loop is the recipe a run follows, for example plan, build, check and review. Use the built-in ones or make your own. Plugins add other tools."
+        "body": "This side panel shows the project’s rails, specs, costs, browser, terminal and files without leaving the mission.",
+        "bodyGuided": "This side panel shows the project’s costs, browser, terminal and files without leaving the mission. Specs and rails join it once you have them."
       },
       "topbar": {
         "title": "Everything else, up here",
@@ -223,19 +208,15 @@
       },
       "rail": {
         "title": "Rails do the work",
-        "body": "Drag a spec onto a rail. The rail builds it in a separate copy of your code, so several can run at once."
-      },
-      "launch": {
-        "title": "Press play",
-        "body": "Each rail has its AI and its loop, which you can change. Press play to start one, or Launch all to start every rail that is ready."
+        "body": "Specs built alone show here, on rails: each with its state, its time and spend against its limit, and the supervisor’s last line."
       },
       "review": {
         "title": "You have the last word",
-        "body": "When a run ends, the rail asks for your review: what changed and how it was checked. Accept it, ask for changes or discard it."
+        "body": "When a rail delivers, the Spec’s pull request waits for you. When one stops, the inbox says why and what you can do."
       },
       "pages": {
         "title": "The rest of the project",
-        "body": "Jobs, analytics, code and this project's settings."
+        "body": "Analytics, code and this project’s settings."
       },
       "chat": {
         "title": "The agent is here too",
@@ -250,10 +231,8 @@
     "dismiss": "Hide this tip",
     "hint": {
       "mission": "A mission is your chat: the same conversation as in your CLI, with your repository and its whole history.",
-      "intent": "An Intent is a Claude Code or Codex session in its own worktree that Specrails can verify and deliver.",
       "spec": "A spec is the prompt you would paste, written down with acceptance criteria that a rail builds and checks.",
-      "rail": "A rail is a reusable pipeline that builds and delivers a spec, in its own worktree, in parallel with others.",
-      "loop": "A loop is the recipe a rail runs, step by step: plan, build, check, review. Like a scripted session you reuse."
+      "rail": "A rail is a session you leave running: the agent builds a spec alone, within its rules, until it is delivered."
     }
   }
 }

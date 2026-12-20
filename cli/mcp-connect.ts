@@ -16,9 +16,9 @@ import { detectWebManager, httpGet, httpPost, specrailsHome } from './desktop-cl
  * `~/.specrails/mcp.token` itself.
  */
 
-export type McpClientArg = 'claude' | 'codex'
+type McpClientArg = 'claude' | 'codex'
 
-export interface McpConnectOptions {
+interface McpConnectOptions {
   sub: 'connect' | 'disconnect' | 'status' | 'doctor' | 'help'
   clients: McpClientArg[] | 'all' | null
   scope: 'user' | 'project'
@@ -30,7 +30,7 @@ export interface McpConnectOptions {
 
 const CLIENT_NAMES: Record<McpClientArg, string> = { claude: 'Claude Code', codex: 'Codex' }
 
-export const MCP_HELP = `${bold('specrails-desktop mcp')} — connect Claude Code or Codex to Specrails
+const MCP_HELP = `${bold('specrails-desktop mcp')} — connect Claude Code or Codex to Specrails
 
   specrails-desktop mcp connect --client claude|codex|all [--scope user|project]
                                 [--dry-run] [--force] [--no-verify] [--json]
@@ -136,13 +136,13 @@ interface DoctorReport {
   ok: boolean
   port: number
   checks: DoctorCheck[]
-  versions: { app: string; protocol: string; negotiatedProtocol?: string; catalog: string; advertisedTools: number; node?: string; server?: string }
+  versions: { app: string; protocol: string; negotiatedProtocol?: string; advertisedTools: number; node?: string; server?: string }
 }
 
 const MARK: Record<CheckStatus, string> = { pass: ansi('32', 'ok  '), warn: ansi('33', 'warn'), fail: red('fail'), skip: dim('skip') }
 
 /** Human lines for a doctor report. */
-export function describeDoctor(report: DoctorReport): string[] {
+function describeDoctor(report: DoctorReport): string[] {
   const lines: string[] = [bold('Specrails MCP doctor')]
   for (const check of report.checks) {
     lines.push(`${MARK[check.status]}  ${check.title}`)
@@ -154,7 +154,7 @@ export function describeDoctor(report: DoctorReport): string[] {
     v.app ? `app ${v.app}` : null,
     v.server && v.server !== v.app ? `server reached ${v.server}` : null,
     `protocol ${v.negotiatedProtocol ?? v.protocol}`,
-    v.catalog ? `catalog ${v.catalog} (${v.advertisedTools} tools)` : null,
+    v.advertisedTools ? `${v.advertisedTools} tools` : null,
     v.node ? `node ${v.node}` : null,
   ].filter(Boolean)
   lines.push(dim(`versions: ${parts.join(' · ')}`))
@@ -193,7 +193,7 @@ function offlineReport(port: number, tokenFile: string): DoctorReport {
       token,
       { id: 'clients', status: 'skip', title: 'Client entries and the connection test need the running app' },
     ],
-    versions: { app: '', protocol: '2025-06-18', catalog: '', advertisedTools: 0 },
+    versions: { app: '', protocol: '2025-06-18', advertisedTools: 0 },
   }
 }
 

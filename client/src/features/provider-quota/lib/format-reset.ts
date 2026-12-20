@@ -16,28 +16,3 @@ export function formatResetTime(iso: string, language: string, now = Date.now())
   return `${day} ${time}`
 }
 
-/** "47m", "3h 54m", "2d 5h"; null once passed. */
-export function formatResetIn(iso: string, now = Date.now()): string | null {
-  const ms = Date.parse(iso) - now
-  if (!Number.isFinite(ms) || ms <= 0) return null
-  const minutes = Math.max(1, Math.floor(ms / MINUTE))
-  if (minutes < 60) return `${minutes}m`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return minutes % 60 ? `${hours}h ${minutes % 60}m` : `${hours}h`
-  const days = Math.floor(hours / 24)
-  return hours % 24 ? `${days}d ${hours % 24}h` : `${days}d`
-}
-
-/** Delay until the countdown label of any of `resets` changes (+1 ms), or null. */
-export function nextCountdownTick(resets: readonly (string | null)[], now = Date.now()): number | null {
-  let next: number | null = null
-  for (const iso of resets) {
-    const at = iso ? Date.parse(iso) : NaN
-    if (!Number.isFinite(at) || at <= now) continue
-    const remaining = at - now
-    const unit = remaining >= DAY ? HOUR : MINUTE
-    const delay = (remaining % unit) + 1
-    next = next === null ? delay : Math.min(next, delay)
-  }
-  return next
-}

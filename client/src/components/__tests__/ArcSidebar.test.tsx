@@ -29,9 +29,6 @@ vi.mock('../../hooks/useDesktop', () => ({
     removeProject: mockRemoveProject,
     reorderProjects: mockReorderProjects,
     isLoading: false,
-    setupProjectIds: new Set(),
-    startSetupWizard: vi.fn(),
-    completeSetupWizard: vi.fn(),
     addProject: vi.fn(),
   }),
 }))

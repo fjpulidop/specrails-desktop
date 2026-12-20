@@ -27,7 +27,6 @@ let projects: Array<{ id: string; name: string }> = []
 vi.mock('../hooks/useDesktop', () => ({
   useDesktop: () => ({ projects, isLoading: false, activeProjectId: 'p-new', setActiveProjectId: vi.fn(), refreshProjects }),
 }))
-vi.mock('../features/intent/components/IntentMissionsBridge', () => ({ FLOW_MISSION_EXTENSIONS: {} }))
 function FakeSurface({ name }: { name: string }) {
   return (
     <Dialog open>
@@ -39,8 +38,6 @@ function FakeSurface({ name }: { name: string }) {
 }
 vi.mock('../features/settings/pages/GlobalSettingsPage', () => ({ default: () => <FakeSurface name="app-settings" /> }))
 vi.mock('../features/settings/pages/SettingsPage', () => ({ ProjectSettingsDialog: () => <FakeSurface name="project-settings" /> }))
-vi.mock('../features/jobs/components/JobDetailModal', () => ({ JobDetailModal: () => <FakeSurface name="job-detail" /> }))
-vi.mock('../features/live-board/components/LiveBoardWindow', () => ({ default: () => <FakeSurface name="live-board" /> }))
 
 let rafSpy: ReturnType<typeof vi.spyOn>
 beforeEach(() => {
@@ -67,25 +64,25 @@ describe('surface window routes', () => {
   it('the spare counts as a surface window; it renders no surface until it has one', () => {
     expect(isSurfaceWindowRoute('?surfaceWindow=spare')).toBe(true)
     expect(isSpareSurfaceWindow('?surfaceWindow=spare')).toBe(true)
-    expect(isSurfaceWindowRoute('?surfaceWindow=job-detail&jobId=1')).toBe(true)
-    expect(isSpareSurfaceWindow('?surfaceWindow=job-detail')).toBe(false)
+    expect(isSurfaceWindowRoute('?surfaceWindow=project-settings&projectId=1')).toBe(true)
+    expect(isSpareSurfaceWindow('?surfaceWindow=project-settings')).toBe(false)
     expect(isSurfaceWindowRoute('?live=1')).toBe(false)
   })
 
   it('accepts only a known surface with string params', () => {
-    expect(readSurfaceAssignment({ surface: 'job-detail', requestId: 'r1', params: { jobId: 'j1', bad: 3 } }))
-      .toEqual({ surface: 'job-detail', requestId: 'r1', params: { jobId: 'j1' } })
-    expect(readSurfaceAssignment({ surface: 'loops', requestId: 'r1', params: {} })).toBeNull()
-    expect(readSurfaceAssignment({ surface: 'job-detail' })).toBeNull()
+    expect(readSurfaceAssignment({ surface: 'project-settings', requestId: 'r1', params: { projectId: 'p1', bad: 3 } }))
+      .toEqual({ surface: 'project-settings', requestId: 'r1', params: { projectId: 'p1' } })
+    expect(readSurfaceAssignment({ surface: 'job-detail', requestId: 'r1', params: {} })).toBeNull()
+    expect(readSurfaceAssignment({ surface: 'project-settings' })).toBeNull()
     expect(readSurfaceAssignment(null)).toBeNull()
   })
 
   it('takes the URL of the surface it shows, so a reload reopens it', () => {
-    adoptSurfaceRoute({ surface: 'job-detail', requestId: 'r1', params: { jobId: 'j1', projectId: 'p1' } })
+    adoptSurfaceRoute({ surface: 'project-settings', requestId: 'r1', params: { section: 'rules', projectId: 'p1' } })
     expect(window.location.pathname).toBe('/index.html')
-    expect(new URLSearchParams(window.location.search).get('surfaceWindow')).toBe('job-detail')
+    expect(new URLSearchParams(window.location.search).get('surfaceWindow')).toBe('project-settings')
     expect(window.location.search).toContain('requestId=r1')
-    expect(window.location.search).toContain('jobId=j1')
+    expect(window.location.search).toContain('section=rules')
   })
 })
 
@@ -145,8 +142,8 @@ describe('SpareSurfaceWindowContent', () => {
     await waitFor(() => expect(show).toHaveBeenCalledTimes(1))
 
     // Used once: a second assignment is ignored.
-    await act(async () => { assign?.({ payload: { surface: 'job-detail', requestId: 'r10', params: { jobId: 'j1' } } }) })
-    expect(screen.queryByTestId('job-detail')).toBeNull()
+    await act(async () => { assign?.({ payload: { surface: 'project-settings', requestId: 'r10', params: { projectId: 'p1' } } }) })
+    expect(screen.queryByTestId('project-settings')).toBeNull()
   })
 
   it('learns a project added after it loaded before showing that project', async () => {

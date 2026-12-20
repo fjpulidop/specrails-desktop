@@ -20,41 +20,12 @@ vi.mock('./util/bounded-exec', () => ({
   execBounded: async (cmd: string) => String((execSync as unknown as (c: string) => unknown)(cmd) ?? ''),
 }))
 
-import {
-  checkCoreCompat,
-  coreCompatSupportsProvider,
-  findCoreContract,
-  detectCLI,
-  detectCLISync,
-  detectAvailableCLIsAsync,
-  getCLIStatus,
-  EXPECTED_CORE_CONTRACT_SCHEMA_VERSION,
-  _resetGlobalNpmRootForTests,
-} from './core-compat'
+import { checkCoreCompat, findCoreContract, detectAvailableCLIsAsync, getCLIStatus, EXPECTED_CORE_CONTRACT_SCHEMA_VERSION, _resetGlobalNpmRootForTests } from './core-compat'
 import { __resetBinaryProbeCacheForTest } from './binary-probe'
 import { execFile, execSync } from 'child_process'
 
-// Minimal valid contract matching app constants
-const COMPATIBLE_CONTRACT = {
-  schemaVersion: '1',
-  coreVersion: '1.0.0',
-  minimumHubVersion: '1.0.0', // legacy field name frozen in the specrails-core contract
-  cli: { initArgs: [], updateArgs: [] },
-  checkpoints: [
-    'base_install',
-    'agent_selection',
-    'codebase_analysis',
-    'vpc_discovery',
-    'agent_generation',
-    'persona_synthesis',
-    'command_generation',
-  ],
-  commands: [
-    'implement',
-    'batch-implement',
-    'retry',
-  ],
-}
+// The contract a Core 7 publishes, as far as Desktop reads it.
+const COMPATIBLE_CONTRACT = { schemaVersion: '6.0', coreVersion: '7.0.0' }
 
 /**
  * Write contract JSON to a temp dir as `<tmpDir>/specrails-core/integration-contract.json`
@@ -89,106 +60,14 @@ describe('checkCoreCompat', () => {
     expect(result.compatible).toBe(true)
     expect(result.contractFound).toBe(false)
     expect(result.coreVersion).toBeNull()
-    expect(result.missingCheckpoints).toEqual([])
-    expect(result.missingCommands).toEqual([])
   })
 
-  it('returns compatible=true when contract exactly matches app constants', async () => {
+  it('pairs with the 6.0 contract (Core 7) and still reads a 5.x contract, informational only', async () => {
+    expect(EXPECTED_CORE_CONTRACT_SCHEMA_VERSION).toBe('6.0')
     setupContractInTmpDir(COMPATIBLE_CONTRACT, tmpDir)
-
-    const result = await checkCoreCompat()
-
-    expect(result.compatible).toBe(true)
-    expect(result.contractFound).toBe(true)
-    expect(result.coreVersion).toBe('1.0.0')
-    expect(result.missingCheckpoints).toEqual([])
-    expect(result.extraCheckpoints).toEqual([])
-    expect(result.missingCommands).toEqual([])
-    expect(result.extraCommands).toEqual([])
-  })
-
-  it('exposes provider rendering support from the Core contract', async () => {
-    const renderedProvider = {
-      enrichCommand: '/specrails:enrich',
-      enrichArgs: ['--from-config'],
-      updateCommand: '/specrails:enrich',
-      updateArgs: ['--update'],
-      cli: {},
-    }
-    const kimiRunner = '.kimi-code/specrails/run-skill.mjs'
-    setupContractInTmpDir({
-      ...COMPATIBLE_CONTRACT,
-      providers: {
-        claude: renderedProvider,
-        codex: renderedProvider,
-        kimi: {
-          ...renderedProvider,
-          enrichCommand: '/skill:specrails-enrich',
-          cli: {
-            providerBinary: 'kimi',
-            skillRunner: kimiRunner,
-            enrichArgs: [kimiRunner, '--skill', 'specrails-enrich'],
-          },
-        },
-      },
-    }, tmpDir)
-    const result = await checkCoreCompat()
-    expect(result.supportedProviders).toEqual(['claude', 'codex', 'kimi'])
-    expect(coreCompatSupportsProvider(result, 'kimi')).toBe(true)
-    expect(coreCompatSupportsProvider(result, 'gemini')).toBe(false)
-  })
-
-  it('accepts Core 5 deterministic installation for all providers without enrich', async () => {
-    const providers = Object.fromEntries(['claude', 'codex', 'gemini', 'kimi'].map(provider => [provider, {
-      initCommand: 'init', updateCommand: 'update',
-      cli: { initArgs: ['init', '--yes', '--provider', provider], updateArgs: ['update', '--provider', provider],
-        ...(provider === 'kimi' ? { providerBinary: 'kimi', skillRunner: '.kimi-code/specrails/run-skill.mjs', workflowArgs: ['.kimi-code/specrails/run-skill.mjs', '--skill', '<id>'] } : {}) },
-      workflows: { implement: 'implement', 'batch-implement': 'batch-implement', retry: 'retry' },
-    }]))
-    setupContractInTmpDir({ schemaVersion: '4.0', coreVersion: '5.0.0', lifecycle: { mode: 'deterministic', requiresEnrich: false },
-      providers, checkpoints: { base_install: 'Installed', agent_generation: 'Placed', command_generation: 'Verified' } }, tmpDir)
-    const result = await checkCoreCompat()
-    expect(result.compatible).toBe(true)
-    expect(result.extraCheckpoints).toEqual([])
-    expect(result.supportedProviders).toEqual(['claude', 'codex', 'gemini', 'kimi'])
-  })
-
-  it('accepts the contract 5.0 shape without a standalone update command', async () => {
-    const providers = Object.fromEntries(['claude', 'codex', 'gemini', 'kimi'].map(provider => [provider, {
-      initCommand: 'init',
-      cli: { initArgs: ['init', '--yes', '--provider', provider],
-        ...(provider === 'kimi' ? { providerBinary: 'kimi', skillRunner: '.kimi-code/specrails/run-skill.mjs', workflowArgs: ['.kimi-code/specrails/run-skill.mjs', '--skill', '<id>'] } : {}) },
-      workflows: { implement: 'implement', 'batch-implement': 'batch-implement', retry: 'retry' },
-    }]))
-    setupContractInTmpDir({ schemaVersion: '5.0', coreVersion: '6.0.0', lifecycle: { mode: 'deterministic', requiresEnrich: false },
-      providers, checkpoints: { base_install: 'Installed', agent_generation: 'Placed', command_generation: 'Verified' } }, tmpDir)
-    const result = await checkCoreCompat()
-    expect(result.compatible).toBe(true)
-    expect(result.supportedProviders).toEqual(['claude', 'codex', 'gemini', 'kimi'])
-  })
-
-  it('does not require the removed batch-implement workflow or command', async () => {
-    const providers = Object.fromEntries(['claude', 'codex'].map(provider => [provider, {
-      initCommand: 'init',
-      cli: { initArgs: ['init', '--yes', '--provider', provider] },
-      workflows: { implement: 'implement', retry: 'retry' },
-    }]))
-    setupContractInTmpDir({ ...COMPATIBLE_CONTRACT, commands: ['implement', 'retry'], schemaVersion: '5.1', coreVersion: '6.1.0', providers }, tmpDir)
-    expect(await checkCoreCompat()).toMatchObject({ compatible: true, missingCommands: [], extraCommands: [], supportedProviders: ['claude', 'codex'] })
-  })
-
-  it('keeps older Cores that still ship batch-implement compatible', async () => {
-    setupContractInTmpDir(COMPATIBLE_CONTRACT, tmpDir)
-    expect(COMPATIBLE_CONTRACT.commands).toContain('batch-implement')
-    expect(await checkCoreCompat()).toMatchObject({ compatible: true, missingCommands: [], extraCommands: [] })
-  })
-
-  it('keeps schema 5.1 engine metadata informational and preserves the Desktop command surface', async () => {
-    expect(EXPECTED_CORE_CONTRACT_SCHEMA_VERSION).toBe('5.26')
-    setupContractInTmpDir({ ...COMPATIBLE_CONTRACT, schemaVersion: '5.1', coreVersion: '6.0.1',
-      agentRuntime: { engine: { version: 2, nodeKindsVersion: 0 }, nodeKinds: [], builtins: [{ id: 'specrails-implementation', version: '7', deprecated: false }] },
-    }, tmpDir)
-    expect(await checkCoreCompat()).toMatchObject({ compatible: true, contractSchemaVersion: '5.1', missingCommands: [], extraCommands: [] })
+    expect(await checkCoreCompat()).toMatchObject({ compatible: true, contractFound: true, contractSchemaVersion: '6.0', coreVersion: '7.0.0' })
+    setupContractInTmpDir({ ...COMPATIBLE_CONTRACT, schemaVersion: '5.1', coreVersion: '6.0.1' }, tmpDir)
+    expect(await checkCoreCompat()).toMatchObject({ compatible: true, contractSchemaVersion: '5.1' })
   })
 
   it('reports the agent session contract without making older or newer Cores incompatible', async () => {
@@ -218,175 +97,12 @@ describe('checkCoreCompat', () => {
     expect(await checkCoreCompat()).toMatchObject({ compatible: true, contractSchemaVersion: '5.23', sessions: { compatible: true, flowSessions: true, freshProvider: false } })
   })
 
-  it('accepts the 5.2 contract that drops the agent_generation checkpoint', async () => {
-    const providers = Object.fromEntries(['claude', 'codex', 'gemini', 'kimi'].map(provider => [provider, {
-      initCommand: 'init',
-      cli: { initArgs: ['init', '--yes', '--provider', provider],
-        ...(provider === 'kimi' ? { providerBinary: 'kimi', skillRunner: '.kimi-code/specrails/run-skill.mjs', workflowArgs: ['.kimi-code/specrails/run-skill.mjs', '--skill', '<id>'] } : {}) },
-      workflows: { implement: 'implement', retry: 'retry' },
-    }]))
-    setupContractInTmpDir({ schemaVersion: '5.2', coreVersion: '6.3.0', lifecycle: { mode: 'deterministic', requiresEnrich: false },
-      providers, checkpoints: { base_install: 'Installed', command_generation: 'Verified' } }, tmpDir)
-    expect(await checkCoreCompat()).toMatchObject({ compatible: true, contractSchemaVersion: '5.2', missingCheckpoints: [], extraCheckpoints: [], supportedProviders: ['claude', 'codex', 'gemini', 'kimi'] })
-  })
-
-  it('still accepts the 5.1 contract whose agent_generation checkpoint Desktop retired', async () => {
-    const providers = Object.fromEntries(['claude', 'codex'].map(provider => [provider, {
-      initCommand: 'init',
-      cli: { initArgs: ['init', '--yes', '--provider', provider] },
-      workflows: { implement: 'implement', retry: 'retry' },
-    }]))
-    setupContractInTmpDir({ schemaVersion: '5.1', coreVersion: '6.2.2', lifecycle: { mode: 'deterministic', requiresEnrich: false },
-      providers, checkpoints: { base_install: 'Installed', agent_generation: 'Placed', command_generation: 'Verified' } }, tmpDir)
-    expect(await checkCoreCompat()).toMatchObject({ compatible: true, contractSchemaVersion: '5.1', missingCheckpoints: [], extraCheckpoints: [] })
-  })
-
-  it('rejects empty or runner-less Kimi provider declarations', async () => {
-    setupContractInTmpDir({
-      ...COMPATIBLE_CONTRACT,
-      providers: {
-        empty: {},
-        kimi: {
-          enrichCommand: '/skill:specrails-enrich',
-          enrichArgs: ['--from-config'],
-          updateCommand: '/skill:specrails-enrich',
-          updateArgs: ['--update'],
-          cli: { providerBinary: 'kimi' },
-        },
-      },
-    }, tmpDir)
-
-    const result = await checkCoreCompat()
-    expect(result.supportedProviders).toEqual([])
-    expect(coreCompatSupportsProvider(result, 'kimi')).toBe(false)
-  })
-
-  it('does not treat a missing/legacy contract provider entry as Kimi support', () => {
-    expect(coreCompatSupportsProvider({
-      contractFound: false,
-      supportedProviders: [],
-    }, 'kimi')).toBe(false)
-    expect(coreCompatSupportsProvider({
-      contractFound: true,
-      supportedProviders: [],
-    }, 'kimi')).toBe(false)
-  })
-
-  it('detects drift when core adds a new checkpoint phase', async () => {
-    const driftedContract = {
-      ...COMPATIBLE_CONTRACT,
-      checkpoints: [...COMPATIBLE_CONTRACT.checkpoints, 'new_phase_v2'],
-    }
-    setupContractInTmpDir(driftedContract, tmpDir)
-
-    const result = await checkCoreCompat()
-
-    expect(result.compatible).toBe(false)
-    expect(result.contractFound).toBe(true)
-    expect(result.missingCheckpoints).toContain('new_phase_v2')
-    expect(result.extraCheckpoints).toEqual([])
-    expect(result.missingCommands).toEqual([])
-  })
-
-  it('detects drift when the app has a checkpoint that core dropped', async () => {
-    const driftedContract = {
-      ...COMPATIBLE_CONTRACT,
-      checkpoints: COMPATIBLE_CONTRACT.checkpoints.filter((c) => c !== 'command_generation'),
-    }
-    setupContractInTmpDir(driftedContract, tmpDir)
-
-    const result = await checkCoreCompat()
-
-    expect(result.compatible).toBe(false)
-    expect(result.extraCheckpoints).toContain('command_generation')
-    expect(result.missingCheckpoints).toEqual([])
-  })
-
-  it('detects drift when core adds a new command verb', async () => {
-    const driftedContract = {
-      ...COMPATIBLE_CONTRACT,
-      commands: [...COMPATIBLE_CONTRACT.commands, 'new-command'],
-    }
-    setupContractInTmpDir(driftedContract, tmpDir)
-
-    const result = await checkCoreCompat()
-
-    expect(result.compatible).toBe(false)
-    expect(result.missingCommands).toContain('new-command')
-    expect(result.extraCommands).toEqual([])
-  })
-
-  it('detects drift when the app has a command that core dropped', async () => {
-    const driftedContract = {
-      ...COMPATIBLE_CONTRACT,
-      commands: COMPATIBLE_CONTRACT.commands.filter((c) => c !== 'retry'),
-    }
-    setupContractInTmpDir(driftedContract, tmpDir)
-
-    const result = await checkCoreCompat()
-
-    expect(result.compatible).toBe(false)
-    expect(result.extraCommands).toContain('retry')
-    expect(result.missingCommands).toEqual([])
-  })
-
   it('reports desktopVersion from package.json', async () => {
     vi.mocked(execSync).mockImplementation(() => { throw new Error('not found') })
 
     const result = await checkCoreCompat()
 
     expect(result.desktopVersion).toMatch(/^\d+\.\d+\.\d+$/)
-  })
-})
-
-describe('detectCLISync', () => {
-  beforeEach(() => {
-    vi.restoreAllMocks()
-  })
-
-  it('returns claude when claude binary is found', () => {
-    vi.mocked(execSync).mockImplementation((cmd: any) => {
-      if (String(cmd).includes('claude')) return '' as any
-      throw new Error('not found')
-    })
-    expect(detectCLISync()).toBe('claude')
-  })
-
-  it('returns codex when only codex binary is found', () => {
-    vi.mocked(execSync).mockImplementation((cmd: any) => {
-      if (String(cmd).includes('codex')) return '' as any
-      throw new Error('not found')
-    })
-    expect(detectCLISync()).toBe('codex')
-  })
-
-  it('prefers claude over codex when both are present', () => {
-    vi.mocked(execSync).mockReturnValue('' as any)
-    expect(detectCLISync()).toBe('claude')
-  })
-
-  it('returns null when neither CLI is found', () => {
-    vi.mocked(execSync).mockImplementation(() => { throw new Error('not found') })
-    expect(detectCLISync()).toBeNull()
-  })
-})
-
-describe('detectCLI', () => {
-  beforeEach(() => {
-    vi.restoreAllMocks()
-  })
-
-  it('resolves to claude when claude binary is found', async () => {
-    vi.mocked(execSync).mockImplementation((cmd: any) => {
-      if (String(cmd).includes('claude')) return '' as any
-      throw new Error('not found')
-    })
-    await expect(detectCLI()).resolves.toBe('claude')
-  })
-
-  it('resolves to null when no CLI is found', async () => {
-    vi.mocked(execSync).mockImplementation(() => { throw new Error('not found') })
-    await expect(detectCLI()).resolves.toBeNull()
   })
 })
 

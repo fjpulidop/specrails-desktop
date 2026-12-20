@@ -33,9 +33,11 @@ import { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-r
 import { addAgentMessage, createAgentConversation, findAgentSystemMessages } from '../../agents/runtime/agent-store'
 import { SESSION_RENEWAL_DEFAULTS, type SessionRenewalSettings } from '../../../shared/session-renewal-settings'
 import { AgentChatManager } from './agent-chat-manager'
-import { FLOW_SYSTEM_PROMPT } from './agent-flow-prompt'
+// The build turn's instructions (harness/runtime/build-turns.ts), the persona every build session opens with.
+import { BUILD_INSTRUCTIONS as FLOW_SYSTEM_PROMPT } from '../../harness/domain/instructions'
 import { getSessionContextUsage } from './agent-session-store'
-import { FLOW_SESSION_BOUNDARY, type IntentHandoffFacts, type IntentTurn } from './flow-turn-context'
+import { FLOW_SESSION_BOUNDARY, type IntentTurn } from './flow-turn-context'
+import type { IntentHandoffFacts } from './session-renewal'
 import { MissionCoreSessions } from './mission-core-sessions'
 import type { MissionPlan } from './mission-plan'
 import { parseSessionHandoffRow } from './mission-session-summary'
@@ -205,7 +207,7 @@ async function waitFor(condition: () => boolean, timeout = 3000) {
 const PLAN: MissionPlan = { title: 'Board', steps: [{ content: 'Schema', status: 'completed' }, { content: 'API', status: 'in_progress' }, { content: 'Drag and drop', status: 'pending' }] }
 const NOTE = '# Intent handoff\n## Decisions\n- HANDOFF-DECISION: SQLite, fractional positions\n## Open questions\n- page size?\n'
 
-describe('Intent sessions: resume from a handoff, renew with a fresh provider session', () => {
+describe('build sessions: renew with a fresh provider session', () => {
   let db: DbInstance
   let host: FakeCoreHost
   let manager: AgentChatManager
@@ -251,7 +253,7 @@ describe('Intent sessions: resume from a handoff, renew with a fresh provider se
       duringSeed?.()
       return { note, branch: 'feat/7-board', baseSha: 'abc1234def', files: [{ path: 'src/board.ts', status: 'modified', additions: 12, deletions: 1 }], totals: { files: 1, additions: 12, deletions: 1 } }
     }
-    manager.setFlowTurnContext({ forConversation: () => flow, renewSession, handoff })
+    manager.setFlowTurnContext({ forConversation: () => flow, renewSession })
     manager.setSessionRenewal(new SessionRenewalCoordinator({ db, host: manager, settings: () => settings, plan: () => PLAN, handoff: () => handoff(), broadcast: (message) => broadcasts.push(message) }))
   })
 
@@ -266,70 +268,6 @@ describe('Intent sessions: resume from a handoff, renew with a fresh provider se
   const textOf = (request: { params: Record<string, unknown> }) => String((request.params.input as { text: string }).text)
   const freshUpdates = () => host.requests.filter((request) => request.method === 'session.update' && request.params.providerSession === 'fresh')
   const handoffRows = (conversationId: string) => findAgentSystemMessages(db, conversationId, (content) => content.includes('"kind":"session-handoff"')).map((message) => parseSessionHandoffRow(message.content)!)
-
-  /** An Intent with a few turns behind it, then paused: its session closed (as `IntentService.pauseFlow` does). */
-  async function pausedIntent(coreSessionId = 'flow:f1'): Promise<string> {
-    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
-    addAgentMessage(db, { conversationId: conversation.id, role: 'user', content: 'EARLIER-MISSION-TALK: a kanban board' })
-    flow = flowTurn(coreSessionId)
-    const base = doneCount()
-    await manager.sendMessage(conversation.id, 'EARLY-TURN build the schema')
-    await waitFor(() => doneCount() === base + 1)
-    await manager.sendMessage(conversation.id, 'LAST-TURN now the API, then pause')
-    await waitFor(() => doneCount() === base + 2)
-    flow = null
-    await manager.closeFlowSession(conversation.id, coreSessionId, 'flow_closed')
-    return conversation.id
-  }
-
-  it('pause → resume: the new session of the SAME Intent (worktree, branch) starts from the handoff posted at pause, never the history', async () => {
-    const id = await pausedIntent()
-    expect(await manager.postResumeHandoff(id, { flowId: 'f1', coreSessionId: 'flow:f1', when: 'pause' })).toMatchObject({ status: 'posted' })
-    expect(handoffRows(id)).toMatchObject([{ reason: 'pause', source: 'note', fromSession: 'flow:f1', toSession: null }])
-    // Resume: a new session id, nothing more to post (the pause handoff is current).
-    flow = flowTurn('flow:f1:r1')
-    expect(await manager.postResumeHandoff(id, { flowId: 'f1', coreSessionId: null, when: 'resume' })).toEqual({ status: 'skipped', reason: 'current' })
-    await manager.sendMessage(id, 'RESUMED continue')
-    await waitFor(() => doneCount() === 3)
-    const [first] = sends('flow:f1:r1')
-    const text = textOf(first!)
-    expect(text).toContain('## Handoff from the previous session (the Intent was paused and resumed)')
-    expect(text).toContain('HANDOFF-DECISION')
-    expect(text).toContain('LAST-TURN now the API')
-    expect(text).toContain('RESUMED continue')
-    expect(text).not.toContain('EARLIER-MISSION-TALK')
-    expect(text).not.toContain('EARLY-TURN')
-    const open = host.requests.find((request) => request.method === 'session.open' && request.params.sessionId === 'flow:f1:r1')!.params
-    expect(open).toMatchObject({ cwd: '/wt/f1/ticket-7', metadata: { flowId: 'f1' } })
-    // Only the session's first turn carries it.
-    await manager.sendMessage(id, 'second')
-    await waitFor(() => doneCount() === 4)
-    expect(textOf(sends('flow:f1:r1')[1]!)).not.toContain('Handoff from the previous session')
-  })
-
-  it('falls back to the history: no handoff note written, or `resumeWith: history`', async () => {
-    note = '# Intent handoff\n\n## Plan state\n\n<!-- kept by the agent -->\n'
-    const id = await pausedIntent()
-    expect(await manager.postResumeHandoff(id, { flowId: 'f1', coreSessionId: 'flow:f1', when: 'pause' })).toEqual({ status: 'skipped', reason: 'no-note' })
-    flow = flowTurn('flow:f1:r1')
-    await manager.sendMessage(id, 'RESUMED continue')
-    await waitFor(() => doneCount() === 3)
-    const text = textOf(sends('flow:f1:r1')[0]!)
-    expect(text).toContain('## Persisted conversation history (fresh provider session)')
-    expect(text).toContain('EARLIER-MISSION-TALK')
-
-    // The setting: a handoff posted earlier is ignored and the history is re-read.
-    note = NOTE
-    const other = await pausedIntent('flow:f1:x')
-    expect(await manager.postResumeHandoff(other, { flowId: 'f1', coreSessionId: 'flow:f1:x', when: 'pause' })).toMatchObject({ status: 'posted' })
-    settings = { ...SESSION_RENEWAL_DEFAULTS, resumeWith: 'history' }
-    flow = flowTurn('flow:f1:r2')
-    await manager.sendMessage(other, 'RESUMED again')
-    await waitFor(() => sends('flow:f1:r2').length === 1 && doneCount() === 6)
-    const history = textOf(sends('flow:f1:r2')[0]!)
-    expect(history).toContain('## Persisted conversation history (fresh provider session)')
-    expect(history).not.toContain('Handoff from the previous session')
-  })
 
   it('Core 5.24 seeds the fresh session itself (freshSeed): its first turn is a sub-agent result\'s and still starts from the handoff; Desktop\'s turns carry no seed', async () => {
     host.advertiseFreshProvider()

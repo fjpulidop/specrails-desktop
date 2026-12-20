@@ -13,7 +13,7 @@ export interface Snippet {
   ranges: readonly HighlightRange[]
 }
 
-export interface HighlightPart {
+interface HighlightPart {
   text: string
   mark: boolean
 }

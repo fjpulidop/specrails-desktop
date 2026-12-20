@@ -110,7 +110,7 @@ export function validateTicketRepositoryIds(project: RepositoryProject, value: u
   return [...value] as string[]
 }
 
-export interface InspectedRepositoryInput extends ProjectRepositoryInput {
+interface InspectedRepositoryInput extends ProjectRepositoryInput {
   canonicalKey: string
   gitIdentity: string | null
   kind: 'git' | 'folder'
@@ -183,21 +183,4 @@ export function resolveRepositoryProject<T extends RepositoryProject>(projects: 
     throw new RepositoryValidationError('This path belongs to several projects; provide projectId', 'ambiguous_project_path', 409, { projectIds: selected.map((project) => project.id) })
   }
   return selected.sort((a, b) => b.path.length - a.path.length)[0]
-}
-
-
-/** A launch may narrow registered code workspaces, never invent new targets. */
-export function validateWorkspaceSelection(project: RepositoryProject, value: unknown, repositoryIds: readonly string[]): Record<string, string[]> | undefined {
-  if (value === undefined) return undefined
-  if (!value || typeof value !== 'object' || Array.isArray(value) || !Object.keys(value).length) throw new RepositoryValidationError('workspaceSelection must map repository IDs to nonempty workspace path arrays', 'invalid_workspace_selection')
-  const entries = Object.entries(value).map(([id, paths]) => {
-    if (!repositoryIds.includes(id)) throw new RepositoryValidationError('Workspace selection refers to an unselected repository', 'invalid_workspace_selection')
-    const repository = resolveProjectRepository(project, id)
-    if (!Array.isArray(paths) || !paths.length || paths.some(item => typeof item !== 'string' || !item.trim())) throw new RepositoryValidationError('Select at least one code workspace per repository', 'invalid_workspace_selection')
-    const allowed = repository.workspacePaths ?? (repository.workspacePath ? [repository.workspacePath] : [repository.path])
-    const selected = paths.map(item => canonicalRepositoryPath(path.resolve(repository.path, item)))
-    if (new Set(selected.map(repositoryPathKey)).size !== selected.length || selected.some(item => !allowed.some(root => repositoryPathKey(root) === repositoryPathKey(item)))) throw new RepositoryValidationError('Select only registered code workspace paths', 'invalid_workspace_selection')
-    return [id, selected] as const
-  })
-  return Object.fromEntries(entries)
 }

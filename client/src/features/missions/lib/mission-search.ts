@@ -18,7 +18,7 @@ export const MISSION_SEARCH_DEBOUNCE_MS = 80
 /** Rows requested from the server per query. */
 export const MISSION_SEARCH_LIMIT = 20
 
-export type MissionMatchKind = 'title' | 'content' | 'recent'
+type MissionMatchKind = 'title' | 'content' | 'recent'
 
 export interface MissionSearchRow {
   conversation: AgentConversation

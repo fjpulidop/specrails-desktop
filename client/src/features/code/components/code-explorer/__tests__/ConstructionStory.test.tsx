@@ -127,7 +127,7 @@ describe('ConstructionStory', () => {
     global.fetch = mockStoryFetch([entry({ ticketId: null, ticket: null, kind: 'deleted' })]) as never
     render(wrap(<ConstructionStory relPath="src/a.ts" height={200} onOpenTicket={vi.fn()} />))
     await waitFor(() => expect(screen.getByTestId('story-fallback')).toBeInTheDocument())
-    expect(screen.getByTestId('story-fallback')).toHaveTextContent('This file was deleted by an AI job.')
+    expect(screen.getByTestId('story-fallback')).toHaveTextContent('This file was deleted by an earlier AI job.')
     expect(screen.getByText('AI change without a spec')).toBeInTheDocument()
   })
 
@@ -267,8 +267,7 @@ describe('ConstructionStory', () => {
     rerender(wrap(<ConstructionStory key="mission" relPath="src/a.ts" height={200} onOpenTicket={vi.fn()} />))
     expect(handlers.size).toBe(1)
     vi.mocked(fetch).mockClear()
-    act(() => { for (const handler of handlers.values()) handler({ type: 'file.provenance_updated', projectId: 'p1', path: 'src/a.ts' }) })
+    act(() => { for (const handler of handlers.values()) handler({ type: 'file.story_updated', projectId: 'p1', path: 'src/a.ts' }) })
     await waitFor(() => expect(fetch).toHaveBeenCalledOnce())
   })
-
 })

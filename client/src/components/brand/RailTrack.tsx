@@ -1,15 +1,15 @@
 import { cn } from '../../lib/utils'
 import { runStateLook, type RunState } from '../ui/run-state/run-state'
 
-export type RailStationState = 'pending' | 'active' | 'done' | 'failed'
+type RailStationState = 'pending' | 'active' | 'done' | 'failed'
 
-export interface RailStation {
+interface RailStation {
   id: string
   label: string
   state: RailStationState
 }
 
-export interface RailTrackProps {
+interface RailTrackProps {
   /** 0..1 determinate progress. Omit with `running` for an indeterminate travelling pill. */
   progress?: number
   stations?: RailStation[]
@@ -20,7 +20,7 @@ export interface RailTrackProps {
 }
 
 /** A station's state in the run-state vocabulary (components/ui/run-state). */
-export const STATION_RUN_STATE = {
+const STATION_RUN_STATE = {
   pending: 'queued',
   active: 'working',
   done: 'done',

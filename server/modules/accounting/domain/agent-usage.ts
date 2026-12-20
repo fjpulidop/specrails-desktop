@@ -15,8 +15,8 @@ export interface UsageTokens {
   outputTokens: number | null
 }
 
-export const TOKEN_KINDS = ['inputTokens', 'cacheReadTokens', 'cacheWriteTokens', 'outputTokens'] as const
-export type TokenKind = (typeof TOKEN_KINDS)[number]
+const TOKEN_KINDS = ['inputTokens', 'cacheReadTokens', 'cacheWriteTokens', 'outputTokens'] as const
+type TokenKind = (typeof TOKEN_KINDS)[number]
 
 export const NO_TOKENS: UsageTokens = Object.freeze({ inputTokens: null, cacheReadTokens: null, cacheWriteTokens: null, outputTokens: null })
 
@@ -105,8 +105,8 @@ export function unitemizedTokens(allAgents: UsageTokens, main: UsageTokens, suba
 }
 
 /** At or above this share of a window the main agent warns; at the second it is at risk. */
-export const CONTEXT_WARNING_PERCENT = 75
-export const CONTEXT_DANGER_PERCENT = 90
+const CONTEXT_WARNING_PERCENT = 75
+const CONTEXT_DANGER_PERCENT = 90
 
 export type ContextLevel = 'normal' | 'warning' | 'danger' | 'unknown'
 

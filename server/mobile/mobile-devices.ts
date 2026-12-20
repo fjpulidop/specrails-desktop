@@ -68,15 +68,6 @@ export function setAllowedProjects(db: DbInstance, deviceId: string, projectIds:
   db.prepare('UPDATE mobile_devices SET allowed_projects = ? WHERE id = ?').run(value, deviceId)
 }
 
-/** Intersect a requested project-id list against a device's allowed set. When the
- *  device is unrestricted (`allowed === null`) the request passes through verbatim. */
-export function intersectAllowedProjects(allowed: Set<string> | null, requested: Iterable<string>): string[] {
-  if (allowed === null) return [...requested]
-  const out: string[] = []
-  for (const p of requested) if (allowed.has(p)) out.push(p)
-  return out
-}
-
 /** Whether a single project id is reachable by a device given its allowed set. */
 export function isProjectAllowed(allowed: Set<string> | null, projectId: string): boolean {
   return allowed === null || allowed.has(projectId)
@@ -117,7 +108,7 @@ export function listDevices(db: DbInstance): MobileDevicePublic[] {
   return rows.map(toPublic)
 }
 
-export function toPublic(row: MobileDeviceRow): MobileDevicePublic {
+function toPublic(row: MobileDeviceRow): MobileDevicePublic {
   return {
     id: row.id,
     name: row.name,

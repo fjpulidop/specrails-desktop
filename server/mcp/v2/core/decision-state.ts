@@ -1,23 +1,31 @@
 import type { McpTier } from '../../mcp-tiers'
-import type { RunHoldKind } from '../../../modules/loops/runtime/loop-run-hold'
 import { shortHash } from './canonical'
 import type { Params, Translate } from './lang'
 import { appState, type AppRunState, type CanonicalStatus } from './status-map'
 
 /**
  * Decision-ready state: every entity answers what it is, why it waits, what
- * it can do now and which option the server recommends. One shape for runs,
- * deliveries, chains, specs and missions (docs/internals/mcp-v2.md §State).
+ * it can do now and which option the server recommends. One shape for Specs,
+ * chains, cards and missions.
  *
  * The server owns legality: offers come only from domain rules (see
  * decision-sources.ts); MCP adds no policy. `buildDecisionState` localizes the
- * labels, fills tier/confirmation facts from the v2 catalog and computes the
+ * labels, fills tier/confirmation facts from the catalog and computes the
  * `version` every confirmToken binds to.
  */
 
-/** Why an entity waits. Run kinds come from loop-run-hold.ts; `chain` carries the chain's pause reason in `code`. */
-/** `network`: a mission waits for its provider's network (mission-network-wait.ts). */
-export type HoldKind = RunHoldKind | 'chain' | 'pr_decision' | 'budget' | 'quota' | 'capacity' | 'network'
+/**
+ * Why an entity waits:
+ * - `stopped`: a rule stopped a Spec (`code` is the rule), or its delivery was taken back;
+ * - `amendment`: the agent asked to change a criterion and waits for the answer;
+ * - `delivery`: everything passes and publishing waits for the person's word (`code: findings` when review findings are still open);
+ * - `chain`: a chain was held (`code: person` or `specrails`) or one of its Specs stopped (`code: stopped`);
+ * - `limit`: a spend limit of the project or the app is reached;
+ * - `quota` / `network`: the provider's usage limit or its network; `capacity`: every place is taken;
+ * - `question`: a mission asks the person (its reply chips or a card wait for an answer);
+ * - `input`: what the person sent a mission waits behind the running turn (`code` says why).
+ */
+type HoldKind = 'stopped' | 'amendment' | 'delivery' | 'chain' | 'limit' | 'quota' | 'capacity' | 'network' | 'question' | 'input'
 
 /** How a confirmable action is classified (§6 of the design). Null: no confirmation. */
 /**
@@ -28,9 +36,9 @@ export type HoldKind = RunHoldKind | 'chain' | 'pr_decision' | 'budget' | 'quota
  */
 export type ConfirmClass = 'irreversible' | 'risky' | 'external' | 'costly'
 
-export interface Hold {
+interface Hold {
   kind: HoldKind
-  /** Finer machine reason (a chain pause reason, a backend code). */
+  /** Finer machine reason (the rule that stopped a Spec, who held a chain). */
   code?: string
   /** Localized sentence. */
   reason: string
@@ -47,7 +55,7 @@ export interface OfferCall {
 }
 
 export interface Offer {
-  /** Stable within the entity: `resume`, `limit.switch`, `decide.merge_local`, `remedy.continue`… */
+  /** Stable within the entity: `build.alone`, `amendment.accept`, `deliver`, `chain.launch`… */
   id: string
   /** Localized, at most five words: what the person picks. */
   label: string
@@ -66,7 +74,7 @@ export interface Offer {
   needsConfirm?: boolean
   /** Present (true) when its permission tier is off for this caller (Settings ▸ MCP): running it answers `unauthorized`. */
   off?: boolean
-  /** Arguments only the person can supply, to add to `call.args` (`answer|optionId`, `options.runCapUsd`). */
+  /** Arguments only the person can supply, to add to `call.args` (`options.value`). */
   needs?: string[]
   /** Localized; why the server recommends or offers it. */
   why?: string
@@ -135,7 +143,7 @@ export interface ActionPolicy {
   confirm: ConfirmClass | null
 }
 
-/** The v2 catalog's tier and confirmation class of a call (registry.ts `policyFor`). Null: unknown tool/action. */
+/** The catalog's tier and confirmation class of a call (registry.ts `policyFor`). Null: unknown tool/action. */
 export type PolicyLookup = (tool: string, action: string, args: Record<string, unknown>) => ActionPolicy | null
 
 export interface DecisionEnv {
@@ -179,7 +187,7 @@ function holdReason(hold: HoldDraft, translate: Translate): string {
 }
 
 /** The effect key an offer's label key implies (`core.offer.run.resume` → `core.choice.run.resume`). */
-export function effectKeyOf(labelKey: string): string {
+function effectKeyOf(labelKey: string): string {
   return labelKey.replace('.offer.', '.choice.')
 }
 
@@ -193,7 +201,7 @@ function offerEffect(draft: OfferDraft, translate: Translate): string | undefine
 /**
  * Builds the state. Offers come back with the recommended one first (a menu reads top-down); the
  * version hashes them in the domain's own order. Throws (a programming error, caught by tests) when an
- * offer targets a call the v2 catalog does not have, or when two offers share
+ * offer targets a call the catalog does not have, or when two offers share
  * an id. A `recommended` id that is not an offer is dropped.
  */
 export function buildDecisionState(input: DecisionStateInput, env: DecisionEnv): DecisionState {
@@ -244,9 +252,3 @@ export function buildDecisionState(input: DecisionStateInput, env: DecisionEnv):
   return state
 }
 
-/** True when the person is the next actor (inbox-worthy): needs_you/review statuses or a person-facing hold. */
-export function needsPerson(state: Pick<DecisionState, 'status' | 'hold'>): boolean {
-  if (state.status === 'needs_you' || state.status === 'ready_for_review') return true
-  const kind = state.hold?.kind
-  return kind === 'question' || kind === 'approval' || kind === 'budget' || kind === 'provider_limit' || kind === 'pr_decision' || kind === 'restart' || kind === 'interrupted'
-}

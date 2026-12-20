@@ -13,7 +13,7 @@ import {
   DialogTitle,
 } from './dialog'
 
-export interface ConfirmDialogProps {
+interface ConfirmDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   /** Names the object or decision ("Discard local changes?"). */

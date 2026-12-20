@@ -13,13 +13,13 @@ import { AgentRunEventLine } from './AgentRunEventLine'
 const HEAL_ACTIONS = ['released-input', 'settled-turn', 'released-stranded', 'delivered-queue'] as const
 type HealAction = typeof HEAL_ACTIONS[number]
 
-export interface MissionHealedRow {
+interface MissionHealedRow {
   kind: 'mission-healed'
   action: HealAction
   at: string | null
 }
 
-export interface MissionAutoContinueRow {
+interface MissionAutoContinueRow {
   kind: 'mission-auto-continue'
   status: 'continued' | 'capped'
   reason: 'limit' | 'stalled' | null
@@ -29,7 +29,7 @@ export interface MissionAutoContinueRow {
 }
 
 /** The mission waited for its provider's network and that wait ended (the `lost` row is a card). */
-export interface MissionNetworkRow {
+interface MissionNetworkRow {
   kind: 'mission-network-wait'
   status: 'resumed' | 'expired' | 'cancelled'
   /** resumed: `network` (it came back) or `person`; cancelled: `person` or `stop`. */
@@ -38,7 +38,7 @@ export interface MissionNetworkRow {
   at: string | null
 }
 
-export type MissionHealthRow = MissionHealedRow | MissionAutoContinueRow | MissionNetworkRow
+type MissionHealthRow = MissionHealedRow | MissionAutoContinueRow | MissionNetworkRow
 
 const int = (value: unknown): number | null => typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null
 const str = (value: unknown): string | null => typeof value === 'string' && value ? value : null

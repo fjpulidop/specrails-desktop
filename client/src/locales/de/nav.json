@@ -1,14 +1,6 @@
 {
   "missionArchive": {
-    "label": "Missionsarchiv filtern",
-    "active": "Aktiv",
     "archived": "Archiviert",
-    "all": "Alle",
-    "empty": {
-      "active": "Keine aktiven Missionen",
-      "archived": "Keine archivierten Missionen",
-      "all": "Keine Missionen"
-    },
     "loading": "Missionen werden geladen…",
     "loadFailed": "Missionen konnten nicht geladen werden. Erneut versuchen"
   },
@@ -34,9 +26,6 @@
     "expand": "{{name}} aufklappen",
     "collapse": "{{name}} einklappen",
     "settings": "Einstellungen für {{name}}",
-    "assembling": "Workspace wird eingerichtet…",
-    "assembleFailed": "Workspace-Einrichtung fehlgeschlagen — zum Wiederholen klicken",
-    "retrySetup": "Einrichtung wiederholen",
     "removeConfirmHint": "Noch einmal drücken, um {{project}} zu entfernen",
     "moveUp": "Nach oben",
     "moveDown": "Nach unten",
@@ -47,53 +36,30 @@
     "lightMode": "Zum hellen Modus wechseln",
     "darkMode": "Zum dunklen Modus wechseln",
     "themeFailed": "Das Theme konnte nicht geändert werden",
-    "desktopTitle": "Desktop",
-    "loops": "Loops",
     "docs": "Doku",
     "analytics": "Analytics aller Projekte",
     "companion": "Companion",
     "settings": "Einstellungen",
     "plugins": "Plugins",
-    "review": "Review",
     "landmark": "Projekte und Missionen",
     "resize": "Seitenleiste skalieren",
     "sectionTools": "Arbeitsbereich",
     "sectionProjects": "Projekte",
-    "activeFilter": {
-      "label": "Nur aktive Missionen anzeigen",
-      "tooltip": "Nur aktive Missionen anzeigen",
-      "empty": "Keine aktiven Missionen"
-    },
-    "liveBoard": "Live-Board",
     "showEverything": "Alles anzeigen",
-    "showEverythingHint": "Board, Loops, Specs und Jobs jetzt anzeigen, auch bevor du sie nutzt",
+    "showEverythingHint": "Board, Specs, Rails und Intent jetzt zeigen, auch bevor du sie nutzt",
     "showEverythingDone": "Alles wird angezeigt. Einstellungen ▸ Darstellung ▸ Oberfläche stellt die angepasste Ansicht wieder her.",
     "showEverythingFailed": "Konnte nicht alles anzeigen. Versuche es erneut."
   },
   "globalSurfaceModal": {
-    "loopsDescription": "Loops ist im Mission-Fenster geöffnet.",
-    "pluginsDescription": "Plugins ist im Mission-Fenster geöffnet.",
-    "reviewDescription": "Das Review-Paket ist im Missionsfenster geöffnet."
+    "pluginsDescription": "Plugins ist im Mission-Fenster geöffnet."
   },
   "rightSidebar": {
     "projectTitle": "Projekt",
     "dashboard": "Dashboard",
-    "jobs": "Jobs",
     "analytics": "Analytics",
-    "agents": "Agenten",
     "code": "Code",
-    "integrations": "Integrationen",
     "settings": "Projekteinstellungen",
     "landmark": "Projektnavigation"
-  },
-  "navbar": {
-    "home": "Start",
-    "analytics": "Analytics",
-    "docs": "Doku",
-    "settings": "Einstellungen",
-    "noCli": "Keine AI-CLI",
-    "noCliTooltip": "Keine AI-CLI gefunden. Installiere Claude Code, Codex CLI, Gemini CLI oder Kimi Code.",
-    "activeCli": "Aktive CLI: {{label}}"
   },
   "statusBar": {
     "syncing": "Synchronisiere…",
@@ -117,49 +83,11 @@
     "forwardMenu": "Nächste Orte",
     "searchIn": "{{project}} durchsuchen"
   },
-  "costAlerts": {
-    "costAlertTitle": "Kostenwarnung",
-    "costAlertDescription": "Job-Kosten {{cost}} – Schwellenwert ist {{threshold}}",
-    "dailyBudgetTitle": "Tagesbudget überschritten",
-    "dailyBudgetDescription": "Heute {{spent}} von {{budget}} ausgegeben. Warteschlange pausiert.",
-    "desktopBudgetTitle": "Desktop-Tagesbudget überschritten",
-    "desktopBudgetDescription": "Desktop-Gesamtausgaben {{spent}} von {{budget}}. Warteschlange pausiert.",
-    "bannerMessage": "Tagesbudget überschritten – {{spent}} von {{budget}} ausgegeben. Warteschlange ist pausiert.",
-    "dismiss": "Schließen"
-  },
   "errorBoundary": {
     "title": "Etwas ist schiefgelaufen",
     "occurredIn": "In <strong>{{name}}</strong> ist ein Fehler aufgetreten",
     "description": "Diese Ansicht funktioniert nicht mehr. Versuche es erneut, um sie neu zu laden; deine übrige Arbeit ist nicht betroffen.",
     "details": "Technische Details"
-  },
-  "healthWidget": {
-    "healthLabel": "Health",
-    "notAvailable": "n. v.",
-    "factorCoverageAvailable": "Coverage verfügbar",
-    "factorCoverageGood": "Coverage ≥ 70 %",
-    "factorPipelineGreen": "Letzte Pipeline grün",
-    "factorActiveWeek": "Diese Woche aktiv",
-    "noJobsYet": "Noch keine Jobs",
-    "recurringFailures": "Wiederkehrende Fehler erkannt",
-    "failurePattern": "<cmd>{{command}}</cmd> ist diese Woche <times>{{count}}×</times> fehlgeschlagen – mögliches Projektproblem.",
-    "coverage": "Coverage",
-    "lines": "Zeilen",
-    "functions": "Funktionen",
-    "branches": "Branches",
-    "lastPipeline": "Letzte Pipeline",
-    "recentCommits": "Letzte Commits",
-    "noGitHistory": "Keine Git-Historie gefunden",
-    "minutesAgo": "vor {{count}}m",
-    "hoursAgo": "vor {{count}}h",
-    "daysAgo": "vor {{count}}d"
-  },
-  "collapsibleSection": {
-    "dragToReorder": "Zum Neuanordnen ziehen",
-    "unpinAria": "Abschnitt lösen (wird standardmäßig eingeklappt)",
-    "pinAria": "Abschnitt anpinnen (bleibt ausgeklappt)",
-    "unpinTooltip": "Lösen (standardmäßig einklappen)",
-    "pinTooltip": "Offen anpinnen (bleibt ausgeklappt)"
   },
   "keepAwake": {
     "label": "Computer wach halten",
@@ -173,26 +101,19 @@
   "places": {
     "routes": {
       "dashboard": "Dashboard",
-      "jobs": "Jobs",
       "analytics": "Analysen",
-      "activity": "Aktivität",
-      "agents": "Agenten",
       "code": "Code",
       "integrations": "Integrationen",
       "settings": "Projekteinstellungen",
       "docs": "Dokumentation",
-      "loops": "Loops",
       "plugins": "Plugins"
     },
     "spec": "Spec #{{id}}",
     "specTitled": "#{{id}} · {{title}}",
     "mission": "Mission",
     "missionTitled": "Mission · {{title}}",
-    "job": "Job {{id}}",
-    "review": "Review-Paket",
     "inbox": "Offen",
     "overlays": {
-      "loops": "Loops",
       "plugins": "Plugins",
       "docs": "Dokumentation",
       "analytics": "Analysen aller Projekte"
@@ -200,9 +121,7 @@
     "inProject": "{{place}} — {{project}}",
     "skipped": {
       "spec": "Diese Spec existiert nicht mehr und wurde übersprungen.",
-      "mission": "Diese Mission existiert nicht mehr und wurde übersprungen.",
-      "job": "Dieser Job existiert nicht mehr und wurde übersprungen.",
-      "review": "Dieses Review-Paket existiert nicht mehr und wurde übersprungen."
+      "mission": "Diese Mission existiert nicht mehr und wurde übersprungen."
     }
   },
   "missionFilter": {

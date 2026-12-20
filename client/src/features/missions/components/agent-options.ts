@@ -15,7 +15,7 @@ const MAX_OPTION_LENGTH = 80
 
 const OPTIONS_FENCE = '```options'
 
-export interface ParsedAgentOptions {
+interface ParsedAgentOptions {
   /** Message body with the options block stripped (unchanged when invalid). */
   body: string
   /** The parsed choice labels, or null when no valid trailing block exists. */

@@ -9,7 +9,7 @@ import type { ChatMessage, ToolCall, ToolDefinition, Usage } from './types'
  * `arguments` string across many chunks), and usage is captured from the
  * final chunk when the endpoint honours `stream_options.include_usage`.
  */
-export interface CompletionRequest {
+interface CompletionRequest {
   baseUrl: string
   apiKey: string | null
   model: string
@@ -20,7 +20,7 @@ export interface CompletionRequest {
   onText: (delta: string) => void
 }
 
-export interface CompletionResponse {
+interface CompletionResponse {
   text: string
   toolCalls: ToolCall[]
   usage: Usage | null

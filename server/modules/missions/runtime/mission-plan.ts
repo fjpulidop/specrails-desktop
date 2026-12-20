@@ -4,8 +4,8 @@
  * - the agent: its own todo list when its provider has one, seen live in the turn's tool calls (Claude's
  *   task list `TaskCreate` / `TaskUpdate`, folded here per mission, or its older `TodoWrite`; Codex's
  *   `update_plan`), or Specrails' `specrails_mission(plan)` (in-app agents of any provider);
- * - Specrails itself (the overlay, source `specrails`): the helpers linked to each step (sub-agents
- *   and delegated steps) move a step to `in_progress`, `review` or `blocked` while the agent works in
+ * - Specrails itself (the overlay, source `specrails`): the helpers linked to each step (sub-agents)
+ *   move a step to `in_progress` or `review` while the agent works in
  *   parallel; the agent's `completed` always wins. Overlay changes are debounced.
  *
  * Steps keep a stable id across rewordings (mission-plan-model.ts). The model is pure; this file keeps
@@ -21,15 +21,15 @@ import { findAgentSystemMessages } from '../../agents/runtime/agent-store'
 import { getAgentChatManager } from './agent-chat-registry'
 import {
   PLAN_STEP_STATUSES, continuePlanIds, effectiveSteps, helperLabel, launchLink, normalizePlan, parseStepMarker, planDone, planNote, planStatus,
-  resolveMarker, resolveStepRef, stepId, type EffectiveStep, type HelperLink, type HelperState, type MissionPlan, type PlanStep,
+  resolveMarker, stepId, type EffectiveStep, type HelperLink, type HelperState, type MissionPlan, type PlanStep,
   type PlanStepStatus, type StepHelper,
 } from './mission-plan-model'
 
-export { normalizePlan, parseStepMarker, resolveStepRef, type EffectiveStep, type HelperLink, type MissionPlan, type PlanStep, type PlanStepStatus, type StepHelper }
+export { normalizePlan, parseStepMarker, type EffectiveStep, type HelperLink, type MissionPlan, type PlanStep, type PlanStepStatus, type StepHelper }
 
 export const MISSION_PLAN_KIND = 'mission-plan'
 /** Who wrote the latest change: the agent's todo tool, the agent through `specrails_mission plan`, or the Specrails overlay. */
-export type MissionPlanSource = 'todo-tool' | 'agent' | 'specrails'
+type MissionPlanSource = 'todo-tool' | 'agent' | 'specrails'
 export interface MissionPlanRow {
   kind: typeof MISSION_PLAN_KIND
   title: string | null
@@ -43,7 +43,7 @@ export interface MissionPlanRow {
 }
 
 /** How long overlay changes wait before they are published together. */
-export const PLAN_OVERLAY_DEBOUNCE_MS = 1_200
+const PLAN_OVERLAY_DEBOUNCE_MS = 1_200
 
 // ─── Sources ─────────────────────────────────────────────────────────────────
 
@@ -161,10 +161,11 @@ function parseHelpers(value: unknown): StepHelper[] | undefined {
   if (!Array.isArray(value)) return undefined
   const helpers = value.flatMap((raw): StepHelper[] => {
     const helper = raw && typeof raw === 'object' ? raw as Record<string, unknown> : null
-    const kind = helper?.kind === 'subagent' || helper?.kind === 'step' ? helper.kind : null
-    const state = typeof helper?.state === 'string' && ['running', 'done', 'failed', 'blocked', 'cancelled'].includes(helper.state) ? helper.state as HelperState : null
+    // A helper of a kind that no longer exists (a row of an older version) is not read back.
+    const kind = helper?.kind === 'subagent' ? helper.kind : null
+    const state = typeof helper?.state === 'string' && ['running', 'done', 'failed', 'cancelled'].includes(helper.state) ? helper.state as HelperState : null
     if (!helper || !kind || !state || typeof helper.id !== 'string') return []
-    return [{ kind, id: helper.id, label: typeof helper.label === 'string' ? helper.label : '', state, ...(typeof helper.at === 'string' ? { at: helper.at } : {}), ...(typeof helper.ref === 'string' ? { ref: helper.ref } : {}) }]
+    return [{ kind, id: helper.id, label: typeof helper.label === 'string' ? helper.label : '', state, ...(typeof helper.at === 'string' ? { at: helper.at } : {}) }]
   })
   return helpers.length ? helpers : undefined
 }
@@ -214,7 +215,7 @@ export function latestMissionPlan(db: DbInstance, conversationId: string): Missi
 type IdStep = PlanStep & { id: string }
 
 interface HelperRecord extends HelperLink {
-  /** What links it (a description with a marker, or a delegated step's `step`), kept to link it later. */
+  /** What links it (a description with a marker), kept to link it later. */
   target: string
   stepId: string
 }
@@ -269,11 +270,11 @@ function stateOf(conversationId: string): PlanState {
     state.writtenAt = row.at
     for (const step of row.steps) {
       for (const helper of step.helpers ?? []) {
-        // A sub-agent of a process that is gone is no longer running; a delegated step reports again.
-        const stale = helper.kind === 'subagent' && helper.state === 'running'
+        // A sub-agent of a process that is gone is no longer running.
+        const stale = helper.state === 'running'
         state.helpers.set(`${helper.kind}:${helper.id}`, {
-          kind: helper.kind, id: helper.id, stepId: step.id, label: helper.label, state: stale ? 'failed' : helper.state, via: 'step',
-          startedAt: helper.at ?? row.at, endedAt: helper.at ?? (stale ? row.at : null), target: '', ...(helper.ref ? { ref: helper.ref } : {}),
+          kind: helper.kind, id: helper.id, stepId: step.id, label: helper.label, state: stale ? 'failed' : helper.state, via: 'marker',
+          startedAt: helper.at ?? row.at, endedAt: helper.at ?? (stale ? row.at : null), target: '',
         })
       }
     }
@@ -295,13 +296,9 @@ function writeRow(conversationId: string, state: PlanState, steps: EffectiveStep
   return true
 }
 
-/** Link a helper's target (marker or step reference) to a step of the plan, or leave it unlinked. */
+/** Link a helper's target (its marker) to a step of the plan, or leave it unlinked. */
 function linkTarget(state: PlanState, helper: Pick<HelperRecord, 'kind' | 'target'>): { stepId: string; via: HelperLink['via'] } | null {
   if (!state.steps.length || !helper.target) return null
-  if (helper.kind === 'step') {
-    const step = resolveStepRef(state.steps, helper.target)
-    return step?.id ? { stepId: step.id, via: 'step' } : null
-  }
   const marker = parseStepMarker(helper.target)
   const step = marker ? resolveMarker(state.steps, marker) : null
   return step?.id ? { stepId: step.id, via: 'marker' } : null
@@ -327,7 +324,7 @@ export function onStepCompleted(listener: (event: PlanStepCompleted) => void): (
 }
 
 /** Steps completed in `next` that were not completed in `previous` (by id when both have one, else by text). */
-export function newlyCompletedSteps(previous: MissionPlan | null | undefined, next: MissionPlan): PlanStep[] {
+function newlyCompletedSteps(previous: MissionPlan | null | undefined, next: MissionPlan): PlanStep[] {
   const before = (previous?.steps ?? []).filter((step) => step.status === 'completed')
   const ids = new Set(before.map((step) => step.id).filter(Boolean))
   const texts = new Set(before.map((step) => step.content.toLowerCase()))
@@ -415,13 +412,9 @@ function scheduleOverlay(conversationId: string, state: PlanState): void {
   state.timer.unref?.()
 }
 
-// ─── Helpers: sub-agents and delegated steps ─────────────────────────────────
+// ─── Helpers: sub-agents ─────────────────────────────────────────────────────
 
 const SUBAGENT_STATE: Record<string, HelperState> = { running: 'running', idle: 'done', failed: 'failed', killed: 'failed', interrupted: 'failed', stopped: 'cancelled' }
-const DELEGATED_STATE: Record<string, HelperState> = {
-  queued: 'running', preparing: 'running', running: 'running', verifying: 'running', ready: 'running', integrating: 'running',
-  integrated: 'done', conflicts: 'blocked', failed: 'blocked', budget_exhausted: 'blocked', cancelled: 'cancelled',
-}
 
 /**
  * A sub-agent of the mission was launched or changed (Claude `Agent`, Codex
@@ -457,37 +450,24 @@ export function subagentChanged(conversationId: string, subagent: { id: string; 
   }
 }
 
-/**
- * A delegated step of the mission changed state (delegation module, through
- * its composition): linked to the plan step its `step` names; running moves
- * the plan step to in progress, integrated to review, conflicts / failed /
- * spend limit to blocked.
- */
-export function delegatedStepChanged(conversationId: string, step: { id: string; step: string; state: string; at?: string; ref?: string }): void {
-  try {
-    const state = stateOf(conversationId)
-    const key = `step:${step.id}`
-    const at = step.at ?? new Date().toISOString()
-    let helper = state.helpers.get(key)
-    if (!helper) {
-      helper = { kind: 'step', id: step.id, stepId: UNLINKED, label: helperLabel(step.step), state: 'running', via: 'step', startedAt: at, endedAt: null, target: step.step, ...(step.ref ? { ref: step.ref } : {}) }
-      const link = linkTarget(state, helper)
-      if (link) helper.stepId = link.stepId
-      state.helpers.set(key, helper)
-    }
-    const next = DELEGATED_STATE[step.state] ?? 'running'
-    helper.state = next
-    helper.endedAt = next === 'running' ? null : at
-    if (helper.stepId !== UNLINKED) scheduleOverlay(conversationId, state)
-  } catch (err) {
-    console.warn('[mission-plan] delegated step link failed:', err)
-  }
-}
-
 /** The agent made a tool call (not a plan update): activity the stale-plan nudge weighs. */
 export function notePlanActivity(conversationId: string): void {
   const state = states.get(conversationId)
-  if (state?.key && state.steps.length) state.toolCalls += 1
+  if (!state?.key || !state.steps.length) return
+  state.toolCalls += 1
+  for (const listener of [...activityListeners]) {
+    try { listener({ conversationId, toolCalls: state.toolCalls }) } catch (err) { console.warn('[mission-plan] activity listener failed:', err) }
+  }
+}
+
+/** A tool call started while a plan is open: how many since the plan last changed. */
+export interface PlanActivity { conversationId: string; toolCalls: number }
+const activityListeners = new Set<(event: PlanActivity) => void>()
+
+/** Called (synchronously) on each tool call that counts as work on the open plan. Returns the unsubscribe. */
+export function onPlanActivity(listener: (event: PlanActivity) => void): () => void {
+  activityListeners.add(listener)
+  return () => { activityListeners.delete(listener) }
 }
 
 // ─── Reading ─────────────────────────────────────────────────────────────────
@@ -506,7 +486,7 @@ export function missionPlanNote(conversationId: string): string {
 }
 
 /** The live facts of a mission's open plan (the stale-plan nudge decides on them), or null. */
-export interface MissionPlanFacts {
+interface MissionPlanFacts {
   /** Epoch ms of the agent's latest change. */
   agentAt: number
   toolCalls: number

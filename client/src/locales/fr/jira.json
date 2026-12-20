@@ -1,8 +1,6 @@
 {
   "section": {
-    "title": "Jira",
-    "subtitle": "Synchronisez les specs de ce projet avec un tableau Jira",
-    "connectCta": "Se connecter à Jira"
+    "title": "Jira"
   },
   "wizard": {
     "step": "Étape {{current}} sur {{total}}",
@@ -35,7 +33,6 @@
     "searchPlaceholder": "Rechercher des projets…",
     "manualLabel": "Ou saisissez une clé de projet",
     "manualPlaceholder": "PROJ",
-    "selected": "{{key}} — {{name}}",
     "none": "Aucun projet trouvé",
     "loading": "Chargement des projets…",
     "search": "Rechercher"
@@ -90,17 +87,8 @@
     "opUpdate": "Modification du ticket",
     "nonePending": "Aucune mise à jour Jira en attente"
   },
-  "authExpired": {
-    "title": "Jira déconnecté",
-    "body": "Votre jeton Jira a expiré ou a été révoqué. Reconnectez-vous pour synchroniser {{count}} mise(s) à jour en attente.",
-    "reconnect": "Se reconnecter"
-  },
   "badge": {
-    "label": "Jira",
     "openInJira": "Ouvrir dans Jira"
-  },
-  "addSpec": {
-    "willCreate": "Sera créé dans Jira · {{key}}"
   },
   "detail": {
     "saveTitle": "Mettre à jour le ticket Jira",
@@ -131,11 +119,10 @@
     "reviewLabel": "L'abandon déplace vers"
   },
   "errors": {
-    "generic": "Une erreur s'est produite",
-    "testFirst": "Testez d'abord la connexion"
+    "generic": "Une erreur s'est produite"
   },
   "moveToStatus": {
-    "queued": "Déplacement vers « {{status}} » en file — synchronisation avec Jira",
+    "queued": "Déplacement vers « {{status}} » — synchronisation avec Jira",
     "failed": "Impossible de déplacer la spec dans Jira"
   }
 }

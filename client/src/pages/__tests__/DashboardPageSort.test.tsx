@@ -12,9 +12,7 @@ vi.mock('../../hooks/useSharedWebSocket', () => ({
     connectionStatus: 'connected',
   }),
 }))
-vi.mock('../../features/specs/hooks/useSpecGenTracker', () => ({
-  useSpecGenTracker: () => ({ specToOpen: null, clearSpecToOpen: vi.fn() }),
-}))
+vi.mock('../../features/missions/lib/workspace-mission', () => ({ startProjectMission: vi.fn(async () => 'conv-1') }))
 vi.mock('../../hooks/useDesktop', () => ({
   useDesktop: () => ({
     activeProjectId: 'p-test',
@@ -24,9 +22,6 @@ vi.mock('../../hooks/useDesktop', () => ({
     removeProject: vi.fn(),
     isLoading: false,
     isSwitchingProject: false,
-    setupProjectIds: new Set(),
-    startSetupWizard: vi.fn(),
-    completeSetupWizard: vi.fn(),
   }),
 }))
 
@@ -110,9 +105,6 @@ vi.mock('../../features/specs/components/SpecsBoard', () => ({
 
 vi.mock('../../features/specs/components/TicketDetailModal', () => ({
   TicketDetailModal: () => <div />,
-}))
-vi.mock('../../features/specs/components/CreateTicketModal', () => ({
-  CreateTicketModal: () => null,
 }))
 
 describe('DashboardPage sort wiring', () => {

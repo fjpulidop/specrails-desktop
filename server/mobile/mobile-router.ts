@@ -15,7 +15,7 @@ import { isTierEnabled, type McpTier } from '../mcp/mcp-tiers'
 
 const PID_RE = /^[A-Za-z0-9_-]{1,64}$/
 
-export interface MobileRouterDeps {
+interface MobileRouterDeps {
   db: DbInstance
   currentFingerprint: () => string
   /** In-process MCP v2 calls for `/v1/mcp/:tool` (null until the MCP manager is up). */
@@ -84,8 +84,8 @@ export function createMobileRouter(deps: MobileRouterDeps): Router {
  * `mobile-router.test.ts` walks every entry.
  */
 /** `mcp`: the MCP v2 pipeline itself checks the tier of the called action. */
-export type MobileTier = McpTier | 'mcp'
-export interface MobileAllowlistEntry { method: string; path: string; tier: MobileTier }
+type MobileTier = McpTier | 'mcp'
+interface MobileAllowlistEntry { method: string; path: string; tier: MobileTier }
 
 export const MOBILE_ALLOWLIST: MobileAllowlistEntry[] = [
   { method: 'POST', path: '/v1/mcp/:tool', tier: 'mcp' },
@@ -116,7 +116,7 @@ export function matchMobileAllowlist(method: string, path: string): MobileAllowl
  * allow-list, 403 `tier_disabled` for a listed write whose MCP tier the person
  * turned off.
  */
-export function createMobileTierGate(db: DbInstance) {
+function createMobileTierGate(db: DbInstance) {
   return (req: Request, res: Response, next: () => void): void => {
     const entry = matchMobileAllowlist(req.method, req.path)
     if (!entry) {

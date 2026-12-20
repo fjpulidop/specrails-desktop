@@ -1,6 +1,6 @@
 /**
  * Mission lifecycle actions: start a new mission (draft or created), select
- * one (respecting window ownership and the Builder skin), and archive,
+ * one (respecting window ownership), and archive,
  * unarchive, delete (with Undo) and rename — keeping the per-scope list cache,
  * the revisit cache and the open view consistent.
  */
@@ -21,7 +21,6 @@ import {
   type ArchiveScope,
   type AgentConversation,
 } from '../../lib/agent-api'
-import { readLastTierLevel } from '../../lib/agent-chat-storage'
 import { patchCachedTitle } from '../../lib/agent-chat-transcript'
 import type { AgentVisibility } from './types'
 import type { AgentChatCore } from './useAgentChatCore'
@@ -34,7 +33,6 @@ export function useConversationActions(core: AgentChatCore, opts: {
   pushUndo: ReturnType<typeof useUndo>['pushUndo']
   draft: ReturnType<typeof useComposeDraft>
   usableProvidersRef: MutableRefObject<string[]>
-  exitBuilderMode: () => void
   loadConversation: (id: string, signal?: AbortSignal) => Promise<void>
   pendingSelectionRef: MutableRefObject<boolean>
   setVisibility: Dispatch<SetStateAction<AgentVisibility>>
@@ -49,45 +47,39 @@ export function useConversationActions(core: AgentChatCore, opts: {
 }) {
   const {
     windowsRef, secondaryWindow, editable, active, setActive, setMessages, metadataVersion, activeIdRef, activeRef,
-    patchLive, archiveVersionsRef, conversationCacheRef, inflightConversationRef, prSnapshotVersionRef,
-    conversationLoadEpochRef, selectConversationRef,
+    patchLive, archiveVersionsRef, conversationCacheRef, inflightConversationRef, viewVersionRef,
+    conversationLoadEpochRef,
   } = core
   const {
-    fixedConversationId, uiMode, activeProjectId, pushUndo, draft, usableProvidersRef, exitBuilderMode, loadConversation,
+    fixedConversationId, uiMode, activeProjectId, pushUndo, draft, usableProvidersRef, loadConversation,
     pendingSelectionRef, setVisibility, archiveScopeRef, listGenerationRef, scopeCacheRef, conversationsRef,
     setConversations, setConversationsError, refreshConversations, setFavoriteConversationIds,
   } = opts
-  const { setDraftPinnedProjectId, draftProviderChosenRef, setDraftProvider, setDraftModel, setDraftTierLevel, setDraftEffort } = draft
+  const { setDraftPinnedProjectId, draftProviderChosenRef, setDraftProvider, setDraftModel, setDraftEffort } = draft
 
   const startNewConversation = useCallback((projectId?: string | null) => {
     if (secondaryWindow || fixedConversationId) return
     markUserPlaceIntent()
-    // An explicit mission action while the Builder skin is up is a clear
-    // intent to leave it — exit (abort + reset) so the normal compose screen
-    // is actually visible, not hidden behind the builder branch.
-    exitBuilderMode()
     setActive(null)
     setMessages([])
     setDraftPinnedProjectId(projectId ?? null)
     draftProviderChosenRef.current = false
     setDraftProvider(preferredProvider(usableProvidersRef.current))
     setDraftModel(null)
-    setDraftTierLevel(readLastTierLevel()) // sticky tier across missions
     setDraftEffort(null)
-  }, [exitBuilderMode, secondaryWindow, fixedConversationId])
+  }, [secondaryWindow, fixedConversationId])
 
   const newConversation = useCallback(async (projectId?: string | null) => {
     if (secondaryWindow || fixedConversationId) return
     markUserPlaceIntent()
-    exitBuilderMode() // same intent-to-leave as startNewConversation
     // Explicit arg pins to that project (null ⇒ Home); arg-less preserves the
     // legacy behavior of inheriting the active conversation's pin.
     const pinnedProjectId = projectId !== undefined ? projectId : (active?.pinned_project_id ?? null)
-    const created = await createAgentConversation({ pinnedProjectId, tierLevel: readLastTierLevel() })
+    const created = await createAgentConversation({ pinnedProjectId })
     setConversations((c) => [created, ...c.filter((row) => row.id !== created.id)])
     setActive(created)
     setMessages([])
-  }, [active, exitBuilderMode, secondaryWindow, fixedConversationId])
+  }, [active, secondaryWindow, fixedConversationId])
 
   const selectConversation = useCallback(async (id: string, options?: { windowRestore?: boolean; signal?: AbortSignal; placeRestore?: boolean }) => {
     if (fixedConversationId && id !== fixedConversationId) return
@@ -96,7 +88,6 @@ export function useConversationActions(core: AgentChatCore, opts: {
     if (secondaryWindow && !fixedConversationId && !options?.windowRestore && windowsRef.current.current?.conversationId !== id) return
     if (!fixedConversationId && !secondaryWindow && !options?.windowRestore && await windowsRef.current.focus(id)) return
     if (options?.signal?.aborted) throw new DOMException('Window transfer cancelled', 'AbortError')
-    exitBuilderMode()
     pendingSelectionRef.current = true
     try {
       await loadConversation(id, options?.signal)
@@ -104,9 +95,7 @@ export function useConversationActions(core: AgentChatCore, opts: {
       pendingSelectionRef.current = false
     }
     if (options?.windowRestore && uiMode !== 'agent') setVisibility('open')
-  }, [loadConversation, exitBuilderMode, secondaryWindow, uiMode, fixedConversationId])
-
-  selectConversationRef.current = selectConversation
+  }, [loadConversation, secondaryWindow, uiMode, fixedConversationId])
 
   const applyArchiveConversation = useCallback((updated: AgentConversation) => {
     const id = updated.id
@@ -135,7 +124,7 @@ export function useConversationActions(core: AgentChatCore, opts: {
     applyArchiveConversation(updated)
     if (activeIdRef.current === id) {
       conversationLoadEpochRef.current += 1
-      prSnapshotVersionRef.current += 1
+      viewVersionRef.current += 1
       const candidates = [...ordering.slice(index + 1), ...ordering.slice(0, Math.max(0, index)).reverse()]
       // Keep neighbor order, but reject rows changed by a concurrent mutation.
       const isActiveCandidate = (row: AgentConversation) => row.id !== id && !row.archivedAt

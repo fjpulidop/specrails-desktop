@@ -22,13 +22,13 @@ import { WhatIfPanel } from './WhatIfPanel'
 
 import { notifyError } from '../../../lib/notify-error'
 type Scope = 'project' | 'desktop'
-type Field = CapPeriod | 'run'
-const FIELDS: readonly Field[] = [...CAP_PERIODS, 'run']
+type Field = CapPeriod
+const FIELDS: readonly Field[] = CAP_PERIODS
 
 /** PATCH body key of a cap, per scope (the daily keys predate caps and keep their names). */
 const BODY_KEY: Record<Scope, Record<Field, string>> = {
-  project: { day: 'dailyBudgetUsd', week: 'weeklyBudgetUsd', month: 'monthlyBudgetUsd', run: 'runCapUsd' },
-  desktop: { day: 'desktopDailyBudgetUsd', week: 'desktopWeeklyBudgetUsd', month: 'desktopMonthlyBudgetUsd', run: 'runCapUsd' },
+  project: { day: 'dailyBudgetUsd', week: 'weeklyBudgetUsd', month: 'monthlyBudgetUsd' },
+  desktop: { day: 'desktopDailyBudgetUsd', week: 'desktopWeeklyBudgetUsd', month: 'desktopMonthlyBudgetUsd' },
 }
 
 // Cost is amber (Amber Rule): "Reached" differs from "Nearing" by its label and dot, not by hue, and the
@@ -266,13 +266,6 @@ function CapGroup({ scope, overview, config, billing, plan, onSaved }: GroupProp
     setInvalid((c) => { if (!c.has(field)) return c; const next = new Set(c); next.delete(field); return next })
   }
 
-  const runRow = (
-    <div className="grid grid-cols-1 items-start gap-x-3 gap-y-1 sm:grid-cols-[5.5rem_minmax(0,1fr)_7rem]" data-testid={`budget-row-${scope}-run`}>
-      <span className="inline-flex items-center gap-1 text-label text-foreground">{t('budget.period.run')}<InfoHint>{t('budget.runHint')}</InfoHint></span>
-      <span aria-hidden />
-      <CapInput scope={scope} field="run" value={values.run} invalid={invalid.has('run')} onChange={(v) => change('run', v)} />
-    </div>
-  )
   const saveRow = (
     <div className="flex justify-end">
       <Button size="sm" variant="secondary" disabled={saving || dirty.length === 0} onClick={() => { void save() }} data-testid={`budget-save-${scope}`}>
@@ -294,7 +287,6 @@ function CapGroup({ scope, overview, config, billing, plan, onSaved }: GroupProp
               <CapInput scope={scope} field={period} value={values[period]} invalid={invalid.has(period)} onChange={(v) => change(period, v)} />
             </div>
           ))}
-          {runRow}
           {saveRow}
         </>
       ) : (
@@ -306,7 +298,6 @@ function CapGroup({ scope, overview, config, billing, plan, onSaved }: GroupProp
               onChange={(v) => change(period, v)}
             />
           ))}
-          {runRow}
           {saveRow}
         </>
       )}
@@ -359,7 +350,7 @@ interface BudgetCardProps {
 
 /**
  * Analytics ▸ Budget: spend against the daily, weekly and monthly caps (per
- * project and app-wide), the per-run soft cap, a month-end projection and a
+ * project and app-wide), a month-end projection and a
  * what-if pricer. Caps are enforced by the same gate as the daily budget.
  */
 export function BudgetCard({ projectId, refreshKey, onReady, configuredProviders }: BudgetCardProps) {

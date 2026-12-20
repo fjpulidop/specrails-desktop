@@ -10,12 +10,12 @@
 
 Desktop comprueba al arrancar y cada pocas horas. Cuando una actualización está lista, aparece un botón **Actualizar** en la barra de estado una vez que la app lleva un momento inactiva, nunca encima de una ventana abierta. Ábrelo para descargar, instalar y reiniciar, o descarta esa versión. **Buscar actualizaciones**, en Ajustes, hace lo mismo cuando quieras.
 
-Si hay misiones o ejecuciones todavía trabajando, la tarjeta de actualización lo dice y ofrece **Instalar cuando no haya nada en marcha** (espera y se reinicia sola) o **Reiniciar ahora** (el trabajo interrumpido se te ofrece de nuevo tras el reinicio).
+Si hay agentes todavía trabajando, la tarjeta de actualización lo dice y ofrece **Instalar cuando no haya nada en marcha** (espera y se reinicia sola) o **Reiniciar ahora**. Las Specs que se construyen solas se reanudan por su cuenta tras el reinicio.
 
 ## Actualiza Specrails Core
 
-La tarjeta **Specrails Core** muestra la versión instalada y de dónde viene. Core nunca se actualiza solo: pulsa **Buscar actualizaciones** y luego **Actualizar**. La versión nueva se aplica a todos tus proyectos sin reiniciar la app; las ejecuciones que ya empezaron conservan la versión de Core que las creó. Si una actualización se interrumpió, la tarjeta ofrece **Completar actualización**.
+La tarjeta **Specrails Core** muestra la versión instalada y de dónde viene. Core nunca se actualiza solo: pulsa **Buscar actualizaciones** y luego **Actualizar**. La versión nueva se aplica a todos tus proyectos sin reiniciar la app. Si una actualización se interrumpió, la tarjeta ofrece **Completar actualización**.
 
 ## Retoma donde lo dejaste
 
-Tras un reinicio por una actualización, un cierre normal con trabajo en marcha o una parada inesperada, el siguiente arranque muestra **Retoma donde lo dejaste**: las misiones que estaban a mitad de turno y las ejecuciones que estaban en pausa, cada una con una casilla. Nada se reanuda solo. **Ahora no** descarta la lista; las ejecuciones en pausa siguen en Pendientes.
+Tras un reinicio por una actualización, un cierre normal con trabajo en marcha o una parada inesperada, el siguiente arranque muestra **Retoma donde lo dejaste**: las misiones que estaban a mitad de turno, cada una con una casilla. Nada se reanuda solo, salvo las Specs que se construyen solas. **Ahora no** descarta la lista.

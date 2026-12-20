@@ -10,7 +10,6 @@ import {
   refreshProjectEnv,
   startProjectEnvWarmup,
   stopProjectEnvWarmup,
-  worktreeEnvPassthroughWarning,
   resolveProjectAgentEnv,
   projectAgentSourceEnv,
   projectAgentEnvMode,
@@ -302,26 +301,14 @@ describe('project-env status and run-log warning are value-free', () => {
     expect(getProjectEnvStatus(db).names).toEqual([{ name: 'NODE_AUTH_TOKEN', status: 'pending', shell: null, checkedAt: null, exitCode: null }])
   })
 
-  posixOnly('writes one aggregated warning naming each unresolved variable and its status, never a value', async () => {
+  posixOnly('passes the recovered names through and leaves the unresolved ones out', async () => {
     vi.mocked(spawn).mockImplementation(asyncShell(`__SRH_ENV_BEGIN__NODE_AUTH_TOKEN=\nNPM_TOKEN=\nAWS_PROFILE=${SECRET}\n__SRH_ENV_END__`))
-    const db = project(['NODE_AUTH_TOKEN'])
-    await refreshProjectEnv(db)
-    const env = applyWorktreeEnvPassthrough(db, process.env)
-    expect(worktreeEnvPassthroughWarning(db, env)).toBe('[environment] NODE_AUTH_TOKEN not available (not-defined); configure it in the login shell or launch from a terminal')
-
-    updateProjectSettings(db, { worktreeEnvPassthrough: ['NODE_AUTH_TOKEN', 'NPM_TOKEN', 'AWS_PROFILE'] })
+    const db = project(['NODE_AUTH_TOKEN', 'NPM_TOKEN', 'AWS_PROFILE'])
     await refreshProjectEnv(db)
     const merged = applyWorktreeEnvPassthrough(db, process.env)
-    const warning = worktreeEnvPassthroughWarning(db, merged)
     expect(merged.AWS_PROFILE).toBe(SECRET)
-    expect(warning).toBe('[environment] NODE_AUTH_TOKEN (not-defined), NPM_TOKEN (not-defined) not available; configure them in the login shell or launch from a terminal')
-    expect(warning).not.toContain(SECRET)
-  })
-
-  it('returns no warning when every configured name resolved or none are configured', () => {
-    const db = project(['NODE_AUTH_TOKEN'])
-    expect(worktreeEnvPassthroughWarning(db, { NODE_AUTH_TOKEN: SECRET })).toBeNull()
-    expect(worktreeEnvPassthroughWarning(project(), {})).toBeNull()
+    expect(merged.NODE_AUTH_TOKEN).toBeUndefined()
+    expect(merged.NPM_TOKEN).toBeUndefined()
   })
 })
 

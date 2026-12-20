@@ -17,7 +17,7 @@ import { Skeleton } from '../../../components/ui/skeleton'
 import { UserEnvironmentSummary } from '../../user-environment/components/UserEnvironmentSummary'
 
 /** Mirror of AGENT_INSTRUCTIONS_MAX (server/modules/agent-instructions/domain.ts). */
-export const PROJECT_AGENT_INSTRUCTIONS_MAX = 8000
+const PROJECT_AGENT_INSTRUCTIONS_MAX = 8000
 
 /** `GET|PUT /api/projects/:id/agent-instructions`. */
 export interface AgentInstructionsView {
@@ -61,7 +61,7 @@ async function putInstructions(projectId: string, instructions: string): Promise
 
 /**
  * Project settings ▸ Agent instructions. How the Specrails agent thinks and works
- * in THIS project (mission turns and Intent sessions). The project either uses the
+ * in THIS project (mission turns and the Specs they build). The project either uses the
  * app-wide instructions (Settings ▸ AI providers ▸ Mission agent) or its own, which replace
  * them here. Stored outside every repository (the server owns the file); the MCP
  * reads and writes the same route, and a change from it refreshes this card.

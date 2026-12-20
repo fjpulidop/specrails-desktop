@@ -44,21 +44,9 @@ vi.mock('../../hooks/useDesktop', () => ({
       },
     ],
     isLoading: false,
-    setupProjectIds: new Set<string>(),
     setActiveProjectId: vi.fn(),
-    startSetupWizard: vi.fn(),
-    completeSetupWizard: vi.fn(),
     addProject: vi.fn(),
     removeProject: vi.fn(),
-  }),
-}))
-
-vi.mock('../../features/analytics/hooks/useActivity', () => ({
-  useActivity: () => ({
-    items: [],
-    loading: false,
-    hasMore: false,
-    loadMore: vi.fn(),
   }),
 }))
 
@@ -75,58 +63,6 @@ vi.mock('remark-gfm', () => ({ default: () => {} }))
 vi.mock('rehype-highlight', () => ({ default: () => {} }))
 vi.mock('highlight.js/styles/atom-one-dark.css', () => ({}))
 
-// ─── ActivityFeedPage ─────────────────────────────────────────────────────────
-
-describe('ActivityFeedPage', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-  })
-
-  it('renders Activity heading', async () => {
-    const ActivityFeedPage = (await import('../../features/analytics/pages/ActivityFeedPage')).default
-    render(<ActivityFeedPage />)
-    expect(screen.getByRole('heading', { name: /activity/i })).toBeInTheDocument()
-  })
-
-  it('renders empty state when no items', async () => {
-    const ActivityFeedPage = (await import('../../features/analytics/pages/ActivityFeedPage')).default
-    render(<ActivityFeedPage />)
-    await waitFor(() => {
-      expect(screen.getByText('No activity yet')).toBeInTheDocument()
-    })
-  })
-
-  it('renders activity items when provided', async () => {
-    vi.doMock('../../features/analytics/hooks/useActivity', () => ({
-      useActivity: () => ({
-        items: [
-          {
-            id: 'item-1',
-            type: 'job_completed' as const,
-            jobId: 'job-1',
-            jobCommand: '/architect --spec SPEA-001',
-            timestamp: new Date().toISOString(),
-            summary: 'Completed',
-            costUsd: 0.05,
-          },
-        ],
-        loading: false,
-        hasMore: false,
-        loadMore: vi.fn(),
-      }),
-    }))
-
-    // Need fresh module import after mock change
-    vi.resetModules()
-    // Re-import with fresh mocks
-    const ActivityFeedPageFresh = (await import('../../features/analytics/pages/ActivityFeedPage')).default
-    render(<ActivityFeedPageFresh />)
-    await waitFor(() => {
-      expect(screen.getByText('/architect --spec SPEA-001')).toBeInTheDocument()
-    })
-  })
-})
-
 // ─── GlobalSettingsPage ───────────────────────────────────────────────────────
 
 describe('GlobalSettingsPage', () => {
@@ -141,7 +77,7 @@ describe('GlobalSettingsPage', () => {
       }
       return Promise.resolve({
         ok: true,
-        json: async () => ({ port: 4200, specrailsTechUrl: 'http://localhost:3000' }),
+        json: async () => ({ port: 4200 }),
       })
     })
   })

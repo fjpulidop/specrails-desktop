@@ -1,6 +1,6 @@
 # Controla Specrails desde otra IA {#mcp-server}
 
-El servidor MCP de Specrails permite que un asistente de IA como Claude Code o Codex trabaje con Specrails: leer tus proyectos, escribir specs, lanzar rails y seguir el trabajo. El agente de tus misiones usa las mismas herramientas.
+El servidor MCP de Specrails permite que un asistente de IA como Claude Code o Codex trabaje con Specrails: leer tus proyectos, definir y construir Specs y seguir el trabajo. El agente de tus misiones usa las mismas herramientas.
 
 ## Conecta Claude Code o Codex
 
@@ -16,9 +16,9 @@ Specrails se añade a la configuración propia del cliente, guarda una copia de 
 
 ## Decide qué puede hacer un asistente
 
-**Ajustes ▸ MCP** mantiene los asistentes conectados bajo cuatro niveles de permiso. **Lectura** está siempre activo; **Escritura**, **Lanzar IA** (lanzar rails y ejecuciones que cuestan dinero) y **Destructivo** están activos por defecto, y puedes desactivar cualquiera de ellos. Una llamada que necesita un nivel desactivado se rechaza con un mensaje que lo nombra. Estos niveles también deciden qué puede hacer [Companion](4-mobile-companion.md). El agente de tus misiones sigue su propio [nivel de permiso](6-agent-chat.md).
+**Ajustes ▸ MCP** mantiene los asistentes conectados bajo cuatro niveles de permiso. **Lectura** está siempre activo; **Escritura**, **Lanzar IA** (construir Specs y otro trabajo que cuesta dinero) y **Destructivo** están activos por defecto, y puedes desactivar cualquiera de ellos. Una llamada que necesita un nivel desactivado se rechaza con un mensaje que lo nombra. Estos niveles también deciden qué puede hacer [Companion](4-mobile-companion.md).
 
-**Preguntar antes de gastar** (en el mismo panel) es la cantidad a partir de la cual un asistente debe preguntarte antes de empezar un trabajo de pago; las fusiones, las pull requests y los borrados siempre preguntan. Con **Herramientas MCP simplificadas** activadas (lo habitual), los asistentes reciben un conjunto compacto de 15 herramientas, con siguientes pasos sugeridos y respuestas en tu idioma. Tus misiones también usan este conjunto.
+**Preguntar antes de gastar** (en el mismo panel) es la cantidad a partir de la cual un asistente debe preguntarte antes de empezar trabajo de pago; las entregas, las pull requests y los borrados siempre preguntan. Los asistentes reciben un único conjunto compacto de 11 herramientas, con siguientes pasos sugeridos y respuestas en tu idioma. Tus misiones también usan este conjunto.
 
 Cada decisión te llega como un menú corto con la opción recomendada primero. Antes de algo irreversible, o de un trabajo de pago por encima de tu límite, el asistente te muestra una vista previa y pregunta; tu sí se aplica solo a esa acción exacta. El servidor MCP vive dentro de la app y solo escucha en tu equipo, así que Specrails debe estar en marcha; cerrar la ventana lo mantiene funcionando en la bandeja.
 
@@ -34,11 +34,11 @@ Mantén Specrails en marcha. Ningún token debe ir en la configuración del clie
 
 ### Trabaja con varios repositorios
 
-Un proyecto tiene un único backlog. Una spec puede nombrar varios repositorios, y la misma ruta en dos repositorios no es el mismo archivo. Usa rails y loops para cambiar varios repositorios.
+Un proyecto tiene un único conjunto de Specs. Una Spec puede nombrar varios repositorios, y la misma ruta en dos repositorios no es el mismo archivo.
 
-### Dirige un Intent
+### Define y construye una Spec
 
-Un agente puede llevar un Intent entero. `intent_start` envía su mensaje como primer turno. `intent_add_repository` añade un repositorio al Intent e `intent_launch_order` registra el orden entre las pull requests de los repositorios. `intent_hand_off` e `intent_relaunch` aceptan `options.verifyInCi` para dejar la verificación a la CI cuando una comprobación no puede ejecutarse aquí. La vista previa de Entregar nombra los repositorios que no tienen comprobación.
+La conversación de una misión define un Intent; tú lo guardas como Spec con sus criterios de aceptación. Después un agente la construye, en vivo en esa conversación o solo en un rail con sus reglas, y entregarla pasa por la comprobación de cada criterio y una revisión independiente. Un asistente lee una Spec con `specrails_specs` (`record`) y la espera con `specrails_wait`; cambiar una Spec sigue siendo cosa tuya.
 
 ### Lee el resultado
 

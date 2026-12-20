@@ -82,7 +82,7 @@ export function resolveNodeCommand(): string {
   return resolveBundledNodeExe() ?? 'node'
 }
 
-export interface AgentMcpEntry {
+interface AgentMcpEntry {
   command: string
   args: string[]
   env: Record<string, string>
@@ -104,41 +104,6 @@ export function buildSpecrailsMcpEntry(opts: {
   if (process.env.SPECRAILS_REGISTRY_HOME) env.SPECRAILS_REGISTRY_HOME = process.env.SPECRAILS_REGISTRY_HOME
   if (opts.capabilityFile) env[AGENT_CAPABILITY_FILE_ENV] = opts.capabilityFile
   return { command: resolveNodeCommand(), args: [bridge], env }
-}
-
-/**
- * Part A (design D8): surgically merge the `specrails` MCP server into a
- * project's app-managed WORKSPACE `.mcp.json` so the project's own rails/explore/
- * chat spawns can also call the Specrails MCP. NEVER touches the pristine repo.
- * Additive + idempotent: preserves any existing (e.g. plugin) mcpServers entries,
- * writes atomically (temp + rename), inlines NO token. Returns true when written.
- */
-export function mergeSpecrailsIntoWorkspaceMcp(
-  workspaceDir: string,
-  port: number,
-  providerId: string = 'claude',
-): boolean {
-  const entry = buildSpecrailsMcpEntry({ port })
-  if (!entry) return false
-  const adapter = getAdapter(providerId)
-  const file = adapter.projectMcpPath?.(workspaceDir) ?? path.join(workspaceDir, '.mcp.json')
-  let current: { mcpServers?: Record<string, unknown>; [k: string]: unknown } = {}
-  try {
-    if (fs.existsSync(file)) {
-      const parsed = JSON.parse(fs.readFileSync(file, 'utf-8'))
-      if (parsed && typeof parsed === 'object') current = parsed
-    }
-  } catch {
-    // Corrupt file → start fresh rather than crash assembly.
-    current = {}
-  }
-  const mcpServers = { ...(current.mcpServers ?? {}), specrails: entry }
-  const next = { ...current, mcpServers }
-  const tmp = `${file}.tmp-${process.pid}`
-  fs.mkdirSync(path.dirname(file), { recursive: true })
-  fs.writeFileSync(tmp, JSON.stringify(next, null, 2))
-  fs.renameSync(tmp, file)
-  return true
 }
 
 /**
@@ -184,7 +149,7 @@ export function buildAgentMcpArgs(opts: {
 //             (+ copied auth.json so login still works)  (env: CODEX_HOME)
 //   gemini/other project-json → `.mcp.json` written in the spawn cwd
 
-export interface AgentMcpWiring {
+interface AgentMcpWiring {
   extraArgs: string[]
   env: Record<string, string>
 }
@@ -290,11 +255,6 @@ export function prepareAgentMcpSpec(opts: {
     }
   }
   return specs
-}
-
-/** Rotate the resident session's capability for a new turn (atomic rewrite). */
-export function rotateAgentSessionCapability(conversationId: string, port: number, capability: string): void {
-  if (!buildAgentTurnEntry({ conversationId, port, capability })) throw new Error('The bundled Specrails MCP bridge is unavailable.')
 }
 
 /** Delete the on-disk bearer as soon as its owning agent turn settles. */
@@ -434,7 +394,7 @@ export const GEMINI_PLAN_MCP_POLICY_FILE = 'specrails-plan-mcp-policy.toml'
  * read-only Gemini turn. Rules apply only in plan mode (`modes = ["plan"]`), at
  * user tier, so they cannot widen a default/yolo session. Returns the file path.
  */
-export function writeGeminiPlanMcpPolicy(dir: string, serverNames: readonly string[]): string {
+function writeGeminiPlanMcpPolicy(dir: string, serverNames: readonly string[]): string {
   const names = [...new Set(serverNames)].filter((name) => GEMINI_POLICY_SERVER_NAME.test(name))
   const rules = names.map((name) => [
     '[[rule]]',

@@ -15,24 +15,20 @@ import { toast } from 'sonner'
 import { useDesktop } from './useDesktop'
 import { useUiMode } from '../context/UiModeContext'
 import {
-  JOB_PARAM,
   MISSION_PARAM,
   INBOX_PARAM,
   OVERLAY_PARAM,
   PROJECT_PARAM,
-  REVIEW_PARAM,
   SPEC_PARAM,
   PlaceStack,
-  jobIdFromPath,
   parseOverlay,
   placeKey,
-  reviewIdFromPath,
   type PlaceEntry,
   type PlaceMode,
 } from '../lib/places'
 
 /** What a place target can no longer be found as. */
-export type MissingPlaceKind = 'spec' | 'mission' | 'job' | 'review'
+type MissingPlaceKind = 'spec' | 'mission'
 
 export interface PlaceTarget {
   /** Offset-free absolute index in the history stack. */
@@ -41,10 +37,10 @@ export interface PlaceTarget {
 }
 
 /** Resolves a human label for an id inside a place (e.g. a spec's title). Return null when unknown. */
-export type PlaceLabelResolver = (kind: 'spec' | 'mission', id: string, projectId: string | null) => string | null
+type PlaceLabelResolver = (kind: 'spec' | 'mission', id: string, projectId: string | null) => string | null
 
 /** A place visited earlier, as the palette lists it ("Recent places"). */
-export interface RecentPlace {
+interface RecentPlace {
   /** Router location to PUSH (project param stripped). */
   to: { pathname: string; search: string }
   label: string
@@ -94,8 +90,6 @@ export function usePlaceHistory(): PlaceHistoryValue | null {
 const MISSING_PARAMS: Record<MissingPlaceKind, string[]> = {
   spec: [SPEC_PARAM],
   mission: [MISSION_PARAM],
-  job: [JOB_PARAM],
-  review: [REVIEW_PARAM],
 }
 
 function readBrowserIdx(): number | undefined {
@@ -247,8 +241,6 @@ export function PlaceHistoryProvider({ children }: { children: ReactNode }) {
     let label: string
     let resolved = false
     const spec = params.get(SPEC_PARAM)
-    const review = params.get(REVIEW_PARAM) ?? reviewIdFromPath(entry.pathname)
-    const job = params.get(JOB_PARAM) ?? jobIdFromPath(entry.pathname)
     const overlay = parseOverlay(params.get(OVERLAY_PARAM))
     const mission = params.get(MISSION_PARAM)
     const path = entry.pathname
@@ -258,10 +250,6 @@ export function PlaceHistoryProvider({ children }: { children: ReactNode }) {
       const title = resolve('spec', spec)
       resolved = !!title
       label = title ? tt('places.specTitled', { id: spec, title }) : tt('places.spec', { id: spec })
-    } else if (review) {
-      label = tt('places.review')
-    } else if (job) {
-      label = tt('places.job', { id: job.slice(0, 8) })
     } else if (overlay) {
       label = tt(`places.overlays.${overlay}`)
     } else if (modeRef.current === 'agent' && mission && !path.startsWith('/docs')) {
@@ -269,12 +257,8 @@ export function PlaceHistoryProvider({ children }: { children: ReactNode }) {
       resolved = !!title
       label = title ? tt('places.missionTitled', { title }) : tt('places.mission')
     } else if (path.startsWith('/docs')) label = tt('places.routes.docs')
-    else if (path.startsWith('/loops')) label = tt('places.routes.loops')
     else if (path.startsWith('/plugins')) label = tt('places.routes.plugins')
-    else if (path === '/jobs') label = tt('places.routes.jobs')
     else if (path === '/analytics') label = tt('places.routes.analytics')
-    else if (path === '/activity') label = tt('places.routes.activity')
-    else if (path === '/agents') label = tt('places.routes.agents')
     else if (path === '/code') label = tt('places.routes.code')
     else if (path === '/integrations') label = tt('places.routes.integrations')
     else if (path === '/settings') label = tt('places.routes.settings')

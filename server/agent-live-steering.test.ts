@@ -122,7 +122,7 @@ describe('mission live steering across manager, durable inbox and MCP dispatch',
   })
 
   function conversation(provider = 'claude') {
-    const conv = createAgentConversation(db, { provider, tierLevel: 3 })
+    const conv = createAgentConversation(db, { provider })
     // A manually chosen title prevents the unrelated auxiliary AI title pass.
     updateAgentConversation(db, conv.id, { title: 'Live steering integration' })
     return conv.id

@@ -1,27 +1,21 @@
-# Specrails 是什么
+# 什么是 Specrails
 
-Specrails 是一款应用，能把软件想法变成精确的规格、实现，以及你可以评审的交付。你从“任务”开始，通过与智能体对话来工作。“看板”则把同一个项目显示为规格和轨道。参见[任务和看板](5-the-dashboard-tour.md)。
+Specrails 把你想要的东西变成一个你可以检查的改动。你在一个**任务**里和代理交谈，直到想要的内容清晰明确，把它保存为一份 **Spec**，然后由一个代理在你代码的独立副本中构建它，直到以拉取请求的形式交付。
 
-## 你的第一条路径
+## 一个改动的路径
 
-1. 安装应用，并登录一个 AI 提供商。
-2. 试试[示例项目](3-try-the-sample-project.md)、[添加你自己的项目](4-adding-your-first-project.md)，或从一个想法[创建新产品](8-create-a-new-product.md)。
-3. 打开一个任务，描述问题。智能体会先与你商定一个 [Intent](../missions/6-intent-mode.md)，再写规格。
-4. 与智能体一起探索这项变更，或把规格交给一条轨道，并查看它的证据。
-5. 接受交付之前，逐个评审受影响的仓库。
+1. **交谈。** 打开一个任务，说出你想要什么。代理会阅读你的项目，并询问它需要知道的内容。参见[你的第一个任务](../missions/1-first-mission.md)。
+2. **定义。** 代理把它写成一份 **Intent**：问题、结果和验收标准。你逐条接受这些标准，并把它保存为 **Spec**。参见[从 Intent 到 Spec](../missions/2-from-intent-to-spec.md)。
+3. **构建。** 一个代理在自己的分支、自己的工作副本中构建这份 Spec：**实时**进行，你就在对话里；或者**独自在 Rail 上**进行，遵守你设定的规则。参见[实时或独自](../building/1-live-or-alone.md)。
+4. **交付。** 代理证明每一条标准，Specrails 运行项目的检查，另一个代理评审这个改动，然后工作以草稿拉取请求的形式交付。参见[验证、评审和交付](../building/3-verification-review-and-delivery.md)。
+5. **决定。** 由你合并拉取请求，或者关闭、丢弃这份 Spec。等你处理的事项显示在[收件箱](7-the-inbox.md)中。
 
-任务除了实现，还可以探索、查看文件、操作浏览器和监督进程。规格记录必须改什么；循环定义工作如何推进。这是两个相互独立的决定。
+代理在自己的工作副本中工作，从不在你的项目文件夹中工作；除非你合并，否则什么都不会进入你的主分支。
 
 ## 什么在哪里运行
 
-Specrails 是一个应用。桌面版内置它的引擎 **Specrails Core**：添加项目时，桌面版用 Core 准备你的提供商所需的工作流文件；内置的 Implement 循环用 Core 规划、开发、验证和评审变更，再把结果交还桌面版。围绕它的一切由桌面版负责：任务、看板、worktree、提交、拉取请求和历史记录。
+Specrails 是一个应用。它通过你安装并登录的编码 CLI（Claude Code、Codex、Gemini 或 Kimi）或你连接的本地引擎来工作。它的引擎 **Specrails Core** 是内置的：你从不需要安装它，也不需要把它加到你的仓库中。**设置 ▸ 更新 ▸ Specrails Core** 显示正在使用的版本。参见[更新](../settings/5-updates.md)。
 
-桌面版和 Core 通过你自己安装并登录的编码命令行工具（例如 Claude Code 或 Codex CLI）工作，或通过你连接的本地 OpenAI 兼容引擎工作。项目历史保存在本地，并不意味着模型调用也留在你的电脑上：提供商调用和已配置的集成可能会发送上下文并产生费用。
+你的项目、任务和 Spec 都保存在你的电脑上。模型调用会发送到你选择的提供商，并且可能产生费用。参见[你的数据存放在哪里](../settings/4-where-your-data-lives.md)。
 
-## Core 内置于桌面版
-
-Core 不是单独的产品。你不需要安装它、在终端里运行它，也不需要把它加进你的仓库。桌面版自带经过测试的版本；**设置 ▸ 更新 ▸ Specrails Core** 显示正在使用的版本，并把 Core 更新应用到你所有的项目。参见[更新](../settings/5-updates.md)。
-
-本指南描述当前产品的工作流程。如果某个控件不可用，请查看你安装的版本和[发行说明](https://github.com/fjpulidop/specrails-desktop/releases)。
-
-继续阅读[安装](2-installing-and-first-run.md)或[你的第一个任务](../missions/1-first-mission.md)。
+接下来请看[安装](2-installing-and-first-run.md)。

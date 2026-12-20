@@ -8,7 +8,6 @@
     "status.blocked": "common:runState.blocked",
     "status.failed": "common:runState.failed",
     "status.succeeded": "common:runState.done",
-    "status.cancelled": "common:status.canceled",
     "status.ready_for_review": "common:runState.review",
     "appState.queued": "common:runState.queued",
     "appState.working": "common:runState.working",
@@ -33,6 +32,9 @@
     "specStatus.done": "tickets:ticketStatus.done",
     "specStatus.cancelled": "tickets:ticketStatus.cancelled",
     "specStatus.draft": "tickets:ticketStatus.draft",
-    "specStatus.on_review": "tickets:ticketStatus.onReview"
+    "specStatus.on_review": "tickets:ticketStatus.onReview",
+    "hold.stopped_why.budget": "specPanel:stop.why.budget",
+    "hold.stopped_why.noProgress": "specPanel:stop.why.noProgress",
+    "hold.stopped_why.specrailsFailure": "specPanel:stop.why.specrailsFailure"
   }
 }

@@ -2,8 +2,8 @@ import type { DbInstance } from '../../../db'
 import { shouldRecordSample, type MissionResourceSample, type MissionResourceTotals } from '../domain/mission-resources'
 
 /** Newest samples kept per mission: 30 minutes at the 3 s cadence is plenty for the popover chart. */
-export const MISSION_RESOURCE_HISTORY_MAX = 600
-export const MISSION_RESOURCE_SAMPLE_MS = 3000
+const MISSION_RESOURCE_HISTORY_MAX = 600
+const MISSION_RESOURCE_SAMPLE_MS = 3000
 
 interface SampleRow { at: number; cpu_percent: number; memory_bytes: number; process_count: number }
 
@@ -52,7 +52,7 @@ export function createMissionResourceHistoryStore(db: DbInstance, maxPerConversa
   }
 }
 
-export interface MissionResourceRecorderDeps {
+interface MissionResourceRecorderDeps {
   store: MissionResourceHistoryStore
   /** Conversations that may be working right now (live turn). Must only return this project's conversations. */
   listActiveConversations: () => string[]

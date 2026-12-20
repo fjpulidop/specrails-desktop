@@ -1,7 +1,7 @@
 import i18n from '../../../lib/i18n'
 
 /** Surfaces recorded in the project `ai_invocations` ledger. */
-export type RecordedSurface =
+type RecordedSurface =
   | 'job'
   | 'quick-spec'
   | 'explore-spec'
@@ -26,7 +26,6 @@ export type RecordedSurface =
  * Intent spec rewrite.
  */
 export type Surface = RecordedSurface | 'mission' | 'intent'
-export type SurfaceFilter = Surface | 'all'
 
 /** The "why" behind spend. Mirrors server/modules/accounting/runtime/spend-categories.ts. */
 export type SpendCategory = 'implementation' | 'missions' | 'specs' | 'code' | 'support'
@@ -46,14 +45,11 @@ export function categoryForSurface(surface: string): SpendCategory {
   }
   return 'support'
 }
-export function surfacesForCategory(category: SpendCategory): readonly Surface[] {
-  return CATEGORY_SURFACES[category]
-}
 export function isSpendCategory(value: unknown): value is SpendCategory {
   return typeof value === 'string' && (SPEND_CATEGORIES as readonly string[]).includes(value)
 }
 
-export interface CategorySurfaceEntry {
+interface CategorySurfaceEntry {
   surface: Surface
   costUsd: number
   count: number
@@ -107,7 +103,7 @@ export interface SpendingFilters {
   sortBy?: 'recency' | 'cost'
 }
 
-export interface BySurfaceCount {
+interface BySurfaceCount {
   surface: Surface
   count: number
   costUsd: number
@@ -159,7 +155,7 @@ export interface ScatterPoint {
   ticketId: number | null
   startedAt: string
 }
-export interface TopTicketEntry {
+interface TopTicketEntry {
   ticketId: number | null
   ticketTitle: string | null
   totalCostUsd: number
@@ -169,25 +165,6 @@ export interface TopTicketEntry {
   isUnattributed?: boolean
   isDeleted?: boolean
 }
-export interface ByModeEntry {
-  mode: 'quick' | 'explore'
-  totalRuns: number
-  ticketsCreated: number
-  totalCostUsd: number
-  /**
-   * Portion of `totalCostUsd` from estimated rows (codex/gemini). Lets
-   * QuickVsExploreCard render a `~` on the per-spec figure when > 0.
-   * 0 for a pure-claude mode.
-   */
-  estimatedCostUsd: number
-  /** Runs excluded from cost averages because their cost is unavailable. */
-  unpricedCount?: number
-  avgCostPerSpec: number | null
-  avgDurationMs: number | null
-  dominantModel: string | null
-  sparkline: number[]
-}
-
 export interface ByProviderEntry {
   provider: string
   count: number
@@ -227,7 +204,6 @@ export interface SpendingResponse {
   /** Spend per category, costliest first; absent on older servers. */
   byCategory?: CategoryBreakdownEntry[]
   byModel: ByModelEntry[]
-  byMode: ByModeEntry[]
   byProvider: ByProviderEntry[]
   dailyTimeline: DailyEntry[]
   scatter: ScatterPoint[]
@@ -250,7 +226,7 @@ export interface SpendingResponse {
   agentMissions?: AgentMissionSpending
 }
 
-export interface AgentMissionConversationRow {
+interface AgentMissionConversationRow {
   conversationId: string | null
   title: string | null
   costUsd: number
@@ -259,7 +235,7 @@ export interface AgentMissionConversationRow {
   lastAt: string | null
 }
 
-export interface AgentMissionSpending {
+interface AgentMissionSpending {
   summary: {
     totalCostUsd: number
     estimatedCostUsd: number
@@ -314,27 +290,6 @@ export interface InvocationsResponse {
   totalAvailable: number
 }
 
-export interface TicketSpendingSummary {
-  totalCostUsd: number
-  /**
-   * Portion of `totalCostUsd` from rows with `total_cost_usd_estimated=1`
-   * (codex/gemini). TicketSpendingLine / modal render a `~` when > 0.
-   * 0 for a ticket implemented entirely via claude.
-   */
-  estimatedCostUsd: number
-  totalTokens?: number | null
-  totalTurns: number | null
-  pricedRuns?: number
-  unpricedRuns?: number
-  usageReportedRuns?: number
-  usageUnavailableRuns?: number
-  turnsReportedRuns?: number
-  turnsUnavailableRuns?: number
-  activeDurationMs: number
-  bySurface: Record<RecordedSurface, { count: number; costUsd: number; unpricedCount?: number }>
-  totalRuns: number
-}
-
 const SURFACE_LABEL_KEYS: Record<Surface, string> = {
   job: 'analytics:surfaces.job',
   'quick-spec': 'analytics:surfaces.quickSpec',
@@ -355,7 +310,7 @@ const SURFACE_LABEL_KEYS: Record<Surface, string> = {
   intent: 'analytics:surfaces.intent',
 }
 
-export interface SurfaceAccent {
+interface SurfaceAccent {
   bg: string
   text: string
   ring: string
@@ -426,11 +381,3 @@ export const SURFACE_ACCENT: Record<Surface, SurfaceAccent> = tolerantSurfaceMap
   () => NEUTRAL_SURFACE_ACCENT,
 )
 
-/** Explicit tolerant accessors (equivalent to indexing the maps above, but
- *  convenient for callers that hold a raw `string` surface). */
-export function surfaceLabel(surface: string): string {
-  return SURFACE_LABEL[surface as Surface]
-}
-export function surfaceAccent(surface: string): SurfaceAccent {
-  return SURFACE_ACCENT[surface as Surface]
-}

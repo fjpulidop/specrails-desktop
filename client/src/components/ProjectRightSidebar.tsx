@@ -1,13 +1,12 @@
 import { NavLink } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { LayoutDashboard, Briefcase, BarChart3, Code2, Settings } from 'lucide-react'
+import { LayoutDashboard, BarChart3, Code2, Settings } from 'lucide-react'
 import { openProjectSettings } from '../lib/app-settings-events'
 import { cn } from '../lib/utils'
 import { useSidebarPin } from '../context/SidebarPinContext'
 import { useResizableSidebar } from '../hooks/useResizableSidebar'
 import { SidebarResizeGrip } from './SidebarResizeGrip'
 import { FEATURE_CODE_EXPLORER } from '../lib/feature-flags'
-import { BuilderSidebarEntry } from '../features/builder/components/project-builder/BuilderSidebarEntry'
 import { rightSidebarMinWidth, useTitleBarToolsInset } from '../lib/titlebar-tools-inset'
 
 const FOCUS_RING = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2'
@@ -25,13 +24,8 @@ export function ProjectRightSidebar() {
     side: 'right', defaultWidth: Math.max(208, minWidth), min: minWidth, max: 460, collapsedWidth: 0, expanded, docked,
   })
 
-  // Agents is intentionally HIDDEN in board mode (user decision 2026-07-22) —
-  // profiles/catalog remain reachable via the /agents route and Agent Mode
-  // surfaces; the board sidebar stays focused on the delivery flow.
-
   const navItems = [
     { to: '/', end: true, icon: LayoutDashboard, label: t('rightSidebar.dashboard') },
-    { to: '/jobs', end: false, icon: Briefcase, label: t('rightSidebar.jobs') },
     { to: '/analytics', end: false, icon: BarChart3, label: t('rightSidebar.analytics') },
     ...(FEATURE_CODE_EXPLORER
       ? [{ to: '/code', end: false, icon: Code2, label: t('rightSidebar.code') }]
@@ -71,7 +65,6 @@ export function ProjectRightSidebar() {
 
       {/* Nav items */}
       <nav aria-label={t('rightSidebar.projectTitle')} className="flex-1 py-2 px-1.5 space-y-0.5">
-        <BuilderSidebarEntry expanded={expanded} />
         {navItems.map(({ to, end, icon: Icon, label }) => (
           <NavLink
             key={to}

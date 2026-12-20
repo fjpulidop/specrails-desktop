@@ -31,9 +31,10 @@ import {
 } from '../../../git-guardrails'
 import { joinPath, readScript, type ShellWord, type SimpleCommand } from './shell'
 import { findBusyWait, type BusyWaitKind } from './busy-wait'
+import { findDetachedLaunch, type DetachKind } from './detached'
 import { findUnwrappedSlotCommand, slotGuidanceReason, type SlotPolicyClass } from './slots'
 
-export const POLICY_RULES = [
+const POLICY_RULES = [
   'git-force-push',
   'git-push-protected',
   'git-push-delete',
@@ -72,8 +73,6 @@ export interface PolicyFacts {
   specrailsHome: string
   /** The run directory: Claude's project dir (worktree or the app-owned mission cwd). */
   projectDir: string
-  /** Further run directories of the same run (the other worktrees of a multi-repository Intent). */
-  runDirs?: readonly string[]
   /** The session's current working directory. */
   cwd: string
   /** Temp roots where recursive deletes are always fine. */
@@ -94,7 +93,7 @@ export interface PolicyFacts {
  * spooled to the audit (no marker), and only where `facts.interactive`.
  */
 export interface PolicyGuidance {
-  guidance: 'busy-wait' | 'execution-slot'
+  guidance: 'busy-wait' | 'execution-slot' | 'detached-process'
   /** What the agent reads instead of the tool result. */
   reason: string
 }
@@ -105,6 +104,11 @@ const BUSY_WAIT_REASON: Record<BusyWaitKind, string> = {
   'long-sleep': 'This command sleeps in the foreground for a long time, which blocks your turn.',
 }
 
+const DETACHED_REASON: Record<DetachKind, string> = {
+  detacher: 'This starts a process meant to outlive the command (nohup, setsid or disown).',
+  background: 'This leaves a process running after the command ends (& with no wait or kill after it).',
+}
+const DETACHED_ADVICE = 'Nobody but you would know it is there: the person could not read its log or stop it. Start anything that keeps running (a dev server, a watcher) with specrails_system background, op start, options { command, confirmed: true }: it runs in your worktree and shows in the mission\'s Processes, with its log and a stop. For a command that only takes a while, use your shell tool\'s background option.'
 const BUSY_WAIT_ADVICE = 'Run the command that does the work in the background instead (your shell tool\'s background option, or `specrails_system(background)` for a long-lived process) and continue with other steps: you are notified when it ends. Wait for a sub-agent through its own completion notice, never by polling.'
 
 const ALWAYS_PROTECTED = ['main', 'master']
@@ -247,9 +251,9 @@ function evaluateGit(command: SimpleCommand, facts: PolicyFacts): PolicyDecision
   return null
 }
 
-/** Inside the run directory or one of the run's other directories. */
+/** Inside the run directory. */
 function withinRun(dir: string, facts: PolicyFacts): boolean {
-  return [facts.projectDir, ...(facts.runDirs ?? [])].some((root) => within(dir, root))
+  return within(dir, facts.projectDir)
 }
 
 // ─── Recursive deletion ──────────────────────────────────────────────────────
@@ -272,7 +276,7 @@ function deletionAllowed(word: ShellWord, cwd: string | null, facts: PolicyFacts
   // plain operand is the link itself, so only its parent is resolved).
   const followsLink = globbed || text.endsWith('/') || text.endsWith('/.')
   const real = followsLink ? facts.realpath(target) : joinPath(facts.realpath(joinPath(target, '..')), target.split('/').pop() ?? '')
-  const roots = [facts.projectDir, ...(facts.runDirs ?? [])].flatMap((dir) => [dir, facts.realpath(dir)])
+  const roots = [facts.projectDir, facts.realpath(facts.projectDir)]
   const temps = facts.tempDirs.flatMap((t) => [t, facts.realpath(t)])
   const ok = (p: string) => roots.some((root) => (globbed ? within(p, root) : strictlyWithin(p, root))) || temps.some((t) => (globbed ? within(p, t) && p !== t : strictlyWithin(p, t)))
   return ok(target) && ok(real)
@@ -453,6 +457,9 @@ export function evaluateGuidance(toolName: string, toolInput: unknown, facts: Pi
   const input = toolInput && typeof toolInput === 'object' && !Array.isArray(toolInput) ? toolInput as Record<string, unknown> : {}
   const command = typeof input.command === 'string' ? input.command : ''
   if (!command) return null
+  // A process left running out of everyone's sight, background option or not.
+  const detached = facts.interactive ? findDetachedLaunch(command, facts.home) : null
+  if (detached) return { guidance: 'detached-process', reason: `${DETACHED_REASON[detached]} ${DETACHED_ADVICE}` }
   if (facts.interactive && input.run_in_background !== true) {
     const wait = findBusyWait(command, facts.home)
     if (wait) return { guidance: 'busy-wait', reason: `${BUSY_WAIT_REASON[wait.kind]} ${BUSY_WAIT_ADVICE}` }

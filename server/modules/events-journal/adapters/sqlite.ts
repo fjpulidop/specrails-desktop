@@ -38,7 +38,7 @@ const SCHEMA = `
 `
 
 /** Refs per query; a wait names a handful. */
-export const MAX_FILTER_REFS = 50
+const MAX_FILTER_REFS = 50
 
 interface StoredRow {
   seq: number
@@ -78,7 +78,7 @@ function toEvent(row: StoredRow): JournalEvent {
 }
 
 /** SQL for a filter (parameterized). */
-export function filterSql(filter: JournalFilter): { where: string; params: unknown[] } {
+function filterSql(filter: JournalFilter): { where: string; params: unknown[] } {
   const params: unknown[] = []
   const clauses: string[] = []
   if (filter.projectId) { clauses.push('project_id = ?'); params.push(filter.projectId) }

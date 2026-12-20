@@ -37,7 +37,7 @@ export function quoteWindowsPowerShell(path: string): string {
  * exposes the resolved family per session, callers thread it through here so a
  * cmd.exe session quotes correctly (BUG-CLIENT-02).
  */
-export type WindowsShellHint = 'powershell' | 'cmd'
+type WindowsShellHint = 'powershell' | 'cmd'
 
 /**
  * Pick the right quoting for the host runtime. POSIX outside Windows. On Windows

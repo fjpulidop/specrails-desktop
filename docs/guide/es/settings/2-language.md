@@ -8,7 +8,7 @@ En el primer arranque, Specrails sigue el idioma de tu sistema operativo. Para e
 
 ## Separa el idioma del contenido del proyecto
 
-Cambiar la interfaz no traduce automáticamente el código fuente, las specs existentes ni lo que escribe el proveedor. Indica el idioma de respuesta que quieres cuando importe en la misión, y deja sin cambiar los identificadores técnicos.
+Cambiar la interfaz no traduce automáticamente el código fuente, las Specs existentes ni lo que escribe el proveedor. Indica el idioma de respuesta que quieres cuando importe en la misión, y deja sin cambiar los identificadores técnicos.
 
 Las explicaciones de archivos generadas guardan su idioma y sus metadatos de generación. Vuelve a generar una explicación cuando la necesites en otro idioma, en lugar de suponer que una respuesta antigua en caché cambió con la interfaz.
 

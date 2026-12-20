@@ -1,23 +1,23 @@
 # Accessibilité et personnalisation {#accessibility}
 
-Specrails s'adapte à votre façon de travailler. Tout se trouve dans **Paramètres ▸ Apparence**, s'applique immédiatement et est enregistré sur cet ordinateur.
+Specrails s'adapte à votre façon de travailler. Tout ce qui suit se trouve dans **Paramètres ▸ Apparence** et s'applique aussitôt ; c'est enregistré sur cet ordinateur.
 
 ## Densité {#density}
 
-**Confortable** garde cartes et lignes aérées. **Compacte** en affiche davantage : le tableau des specs démarre en lignes compactes, la liste des jobs resserre ses lignes et le récit du job resserre sa chronologie. Une vue enregistrée du tableau garde sa propre disposition : une vue enregistrée en cartes post-it s'ouvre toujours en cartes post-it. Si le tableau de ce projet a déjà sa propre disposition, **L’appliquer aussi au tableau**, sous le choix, lui fait suivre à nouveau la densité.
+**Confortable** garde des cartes et des lignes spacieuses. **Compacte** affiche plus de choses à l'écran : le tableau des Specs démarre en lignes compactes. Une vue de tableau enregistrée garde sa propre disposition, si bien qu'une vue enregistrée en post-it s'ouvre toujours en post-it. Si le tableau de ce projet a déjà sa propre disposition, **L'appliquer aussi au tableau**, sous le choix, lui fait de nouveau suivre la densité.
 
 ## Réduire les animations {#reduce-motion}
 
-**Suivre le système** respecte votre système d'exploitation. **Réduire** désactive animations et transitions dans Specrails quoi que dise le système : la pastille du rail reste à sa position, les points d'activité cessent de pulser et le halo du Builder ainsi que les effets de thème restent immobiles. **Animations complètes** anime même quand le système en demande moins.
+**Suivre le système** respecte votre système d'exploitation. **Réduire** désactive les animations et les transitions dans Specrails quoi que dise le système : les points en direct cessent de pulser et les effets du thème restent immobiles. **Animations complètes** anime même quand le système en demande moins.
 
-## Déplacer une spec au clavier {#keyboard-moves}
+## Déplacer une Spec au clavier {#keyboard-moves}
 
-Placez le focus sur une carte de spec dans le tableau (Tab ou flèches) et appuyez sur **M**. Un petit sélecteur liste les statuts et les rails ; choisissez avec les flèches et **Entrée**. Cela revient à y glisser la carte, y compris pour les specs liées à Jira, qui suivent votre workflow Jira. Si la carte fait partie d'une sélection multiple (**X** sélectionne la carte ciblée), le déplacement s'applique à toutes les specs sélectionnées. La palette de commandes propose la même chose sous **Déplacer la spec ciblée…**. **M** ne fait rien pendant que vous saisissez dans un champ.
+Placez le focus sur une carte de Spec du tableau (Tab ou les flèches) et appuyez sur **M**. Un petit sélecteur liste où elle peut aller ; choisissez avec les flèches et **Entrée**. Cela fait la même chose que faire glisser la carte à cet endroit : une carte suit sa Spec, donc seuls les déplacements que sa Spec permet sont pris en compte. Si la carte fait partie d'une sélection multiple (**X** sélectionne la carte qui a le focus), le déplacement s'applique à chaque Spec sélectionnée. **M** ne fait rien pendant que vous tapez dans un champ.
 
-## Annonces d'exécution pour lecteurs d'écran {#live-status}
+## Annonces pour les lecteurs d'écran {#live-status}
 
-Specrails annonce les changements des runs via une région live polie, pour le projet que vous regardez : un run démarré, en pause, qui a besoin de vous, échoué, terminé ou dont la revue est prête. Les rafales sont regroupées et les répétitions ignorées : un rail très actif ne submerge jamais le lecteur. Les notifications d'annulation s'annoncent déjà d'elles-mêmes.
+Specrails annonce les changements par une région live polie, pour le projet que vous regardez, comme une Spec qui a besoin de vous, qui s'est arrêtée ou qui a été livrée. Les rafales sont regroupées et les répétitions écartées, pour qu'un projet chargé n'inonde jamais le lecteur. Les notifications d'annulation s'annoncent déjà d'elles-mêmes.
 
 ## Focus clavier {#focus}
 
-Chaque bouton, lien, élément de menu, carte et ligne d'arbre affiche un anneau de focus visible quand vous l'atteignez au clavier. Les informations qui n'existaient que dans une infobulle, comme la référence de spec sur la bande d'un rail, sont aussi accessibles au clavier et aux lecteurs d'écran.
+Chaque bouton, lien, élément de menu, carte et ligne d'arborescence affiche un anneau de focus visible quand vous l'atteignez au clavier. Les informations qui ne se trouvaient que dans une infobulle sont aussi accessibles au clavier et aux lecteurs d'écran.

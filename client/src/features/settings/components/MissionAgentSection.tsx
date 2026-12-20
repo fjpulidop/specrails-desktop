@@ -11,7 +11,7 @@ import { Skeleton } from '../../../components/ui/skeleton'
 import { Switch } from '../../../components/ui/switch'
 
 /** Mirror of MISSION_AGENT_INSTRUCTIONS_MAX (server/desktop-db.ts). */
-export const MISSION_AGENT_INSTRUCTIONS_MAX = 8000
+const MISSION_AGENT_INSTRUCTIONS_MAX = 8000
 
 interface MissionAgentSettings {
   missionAgentInstructions?: string

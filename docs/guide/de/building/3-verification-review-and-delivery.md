@@ -1,0 +1,64 @@
+# Verifizierung, Review und Lieferung
+
+Eine Spec ist fertig, wenn Specrails ihre Lieferung annimmt, nicht wenn der Agent es sagt. Das Liefern geht durch dasselbe Tor, live oder allein, und hält beim ersten Schritt an, der fehlschlägt, und sagt genau, was fehlt.
+
+1. **Jedes Kriterium hat seinen Nachweis**, oder einen Hinweis, wenn du es beurteilst.
+2. **Eine vollständige Verifizierung** des aktuellen Inhalts besteht, ohne neue Fehler.
+3. **Ein unabhängiges Review** gegen die Spec genehmigt sie.
+4. **Eine saubere Lieferung**: Specrails committet die Arbeit, pusht den Branch und öffnet einen Pull-Request-Entwurf.
+
+## Nachweis jedes Kriteriums
+
+Für jedes Kriterium hält der Agent fest, wie es gezeigt wird:
+
+- **Ein Test**: der Befehl, der ihn ausführt. Er muss bestehen, wenn er festgehalten wird, und noch einmal auf dem endgültigen Inhalt.
+- **Ein Beleg**: ein Befehl, dessen Ausgabe es zeigt, oder eine Aufnahme. Specrails bewahrt die Ausgabe außerhalb deines Repositorys auf.
+- **Ein Hinweis**, für ein Kriterium, das du beurteilst: wo du nachsehen sollst und was du sehen solltest. Die Lieferung listet ihn für dich auf.
+
+Welcher Test welches Kriterium belegt, steht in der Spec, nicht in deinem Code: Deine Tests tragen keine Specrails-Namen.
+
+## Verifizierung
+
+Die Verifizierung führt die Checks des Projekts und den Nachweis jedes Kriteriums auf dem Inhalt aus, wie er ist. Jeder Fehler kommt eingeordnet, damit du unterscheiden kannst, was die Änderung kaputt gemacht hat und was schon kaputt war:
+
+| Klasse | Was sie bedeutet | Hält die Lieferung auf? |
+| --- | --- | --- |
+| Ein Fehler dieser Änderung | Die Änderung hat es kaputt gemacht | Ja |
+| Schlug schon vorher fehl | Es schlägt auf dem Ausgangscode genauso fehl | Nein; es wird gemeldet |
+| Beim zweiten Versuch bestanden | Es schlug fehl und bestand dann beim erneuten Ausführen | Nein; es wird gemeldet |
+| Konnte auf diesem Rechner nicht starten | Auf diesem Computer fehlt etwas | Ja; der Agent repariert den Rechner |
+
+Inhalt, der sich seit der letzten Verifizierung nicht geändert hat, wird nicht erneut verifiziert: Das letzte Ergebnis gilt. **Letzte Verifizierung** im Spec-Panel sagt, ob es den Inhalt noch so beschreibt, wie er jetzt ist.
+
+Die Checks des Projekts sind die Befehle unter **Projekteinstellungen ▸ Verifizierungsbefehle**. Sind keine festgelegt, nutzt Specrails die Checks, die es im Repository findet, und sonst die, die der Agent vorschlägt; die Lieferung sagt es dann. Siehe [die Checks und Regeln deines Projekts](../settings/7-existing-projects.md).
+
+## Review
+
+Das Review findet nur auf Inhalt statt, der seine Checks besteht. Ein anderer Agent, der nichts ändern kann, liest die Spec mit ihren Kriterienänderungen und Entscheidungen, den Diff, die Verifizierung und den Nachweis jedes Kriteriums. Er nutzt das Modell, das das Projekt für Reviews wählt; standardmäßig Anbieter und Modell des Gesprächs, das die Spec baut.
+
+Er antwortet mit Befunden (`R1`, `R2`…), jeder an ein Kriterium, eine Rahmenbedingung, etwas, worum niemand gebeten hat, oder einen Defekt gebunden, und jeder als **Blockiert** oder **Hinweis** markiert. Er prüft auch, ob jeder Nachweis sein Kriterium wirklich zeigt, ob keine Kriterienänderung das Verlangte absenkt, und was die Änderung außerhalb der Spec berührt hat, etwa bestehende Tests, die sie geändert oder entfernt hat.
+
+Es gibt ein vollständiges Review, danach bis zu zwei Review-Runden, die nur auf das Geänderte und die früheren Befunde schauen. Hinweise halten die Lieferung nie auf; sie kommen in den Pull Request. Sind die Reviews aufgebraucht und blockiert ein Befund noch:
+
+- **Live** entscheidest du: **Mit sichtbaren Befunden liefern** oder mit dem Agenten weiterarbeiten.
+- **Allein** liefert das Rail den Entwurf mit den Befunden ganz oben aufgelistet.
+
+## Lieferung
+
+Beim Liefern wird nur die Arbeit committet (keine der eigenen Dateien von Specrails), der Branch der Spec gepusht und in jedem Repository ein Pull-Request-Entwurf geöffnet. Specrails schreibt die Beschreibung aus der Spec: jedes Kriterium mit seinem Nachweis, Entscheidungen, Kriterienänderungen, Reparaturen außerhalb der Spec, was schon vorher fehlschlug, was erst beim zweiten Versuch bestand und was du dir noch ansehen solltest.
+
+- Ein Repository ohne Remote wird auf seinem lokalen Branch geliefert, und die Spec sagt, auf welchem.
+- Erneut zu liefern nach weiterer Arbeit fügt demselben Pull Request Commits hinzu. Der Verlauf wird nie umgeschrieben.
+- Nach einer allein gebauten Lieferung beobachtet das Rail die Checks des Pull Requests und behebt sie, oder einen Konflikt mit dem Basis-Branch, innerhalb desselben Limits. Wenn die Checks bestehen, ist das Rail beendet.
+
+## Mergen {#merging}
+
+Sobald sie geliefert ist, sagt das Spec-Panel, ob GitHub ihren Pull Request jetzt hineinlässt, und bietet **Mergen** an. Der Agent mergt nie: Das tust du, hier oder auf GitHub.
+
+- **Mergen** ist nur aktiv, wenn sich jeder Pull Request der Spec mergen lässt: Seine Checks bestehen, er lässt sich sauber mergen, und das Repository verlangt nichts weiter.
+- Nachdem du bestätigt hast, mergt Specrails genau den Commit, dessen Checks bestanden haben (wurde seitdem etwas gepusht, lehnt GitHub ab), hebt bei einem Entwurf vorher den Entwurfsstatus auf und nutzt einen Merge-Commit, wo das Repository einen erlaubt. Der Branch wird behalten oder gelöscht, wie es das Repository vorgibt. Die Spec schließt sich sofort.
+- Solange er sich noch nicht mergen lässt, sagt die Zeile, warum, und fragt GitHub alle dreißig Sekunden erneut ab.
+- Was ihr Agent in Ordnung bringen kann, bittet ihn der Knopf in der eigenen Mission der Spec zu erledigen: **Konflikte lösen** (der Basis-Branch hat sich weiterbewegt), **Prüfungen beheben** (ein Check schlägt fehl) oder **Aktualisieren** (das Repository verlangt es vor dem Mergen). Der Agent holt den Basis-Branch mit einem Merge herein, nie mit einem Rebase, bringt es in Ordnung und liefert erneut an denselben Pull Request; der Druck auf den Knopf ist dein Ja zu dieser Lieferung. Bis sich am Pull Request etwas tut, sagt die Zeile, dass der Agent daran arbeitet.
+- Eine Genehmigung, die das Repository verlangt, oder eine andere seiner Regeln ist Sache eines Menschen: Die Zeile sagt das, ohne Knopf.
+
+Ein auf GitHub gemergter Pull Request schließt seine Spec ebenfalls, wenige Minuten später. **Lieferung zurücknehmen** schließt den Pull Request; die Arbeit bleibt, und die Spec wartet gestoppt darauf, wieder aufgenommen zu werden.

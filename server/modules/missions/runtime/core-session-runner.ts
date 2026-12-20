@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { safeProviderSessionId } from '../../../providers/session-id'
 import {
   isSessionRequestError,
+  sessionEnvOf,
   type McpServerSpec,
   type SessionEventEnvelope,
   type SessionHostClient,
@@ -37,7 +38,7 @@ export interface TurnHandle {
  * - `running`: Core started the input's turn.
  * - `settled`: the runner finished.
  */
-export type CoreTurnStage = 'opening' | 'awaiting-prompt' | 'sending' | 'accepted' | 'running' | 'settled'
+type CoreTurnStage = 'opening' | 'awaiting-prompt' | 'sending' | 'accepted' | 'running' | 'settled'
 
 export interface CoreTurnProbe {
   stage: CoreTurnStage
@@ -59,7 +60,7 @@ export interface CoreTurnProbe {
 export type CoreTurnHeal = 'released' | 'settled' | 'running' | 'waiting' | 'stranded'
 
 /** How long a turn waits for Core to apply a deferred system prompt before it sends anyway. */
-export const DEFERRED_PROMPT_GRACE_MS = 2_500
+const DEFERRED_PROMPT_GRACE_MS = 2_500
 
 export interface CoreSessionTurnContext {
   /** Core session id; missions use the conversation id (one session per conversation). */
@@ -79,6 +80,8 @@ export interface CoreSessionTurnContext {
   operatorProjectId?: string | null
   /** Appended to the system prompt (e.g. how to delegate sub-agents in this mission). */
   systemPromptAddendum?: string
+  /** The host takes `env` on `session.open` (`sessionEnv`): the turn's ports reach the provider process. */
+  sessionEnv?: boolean
   /** How mid-turn user input reaches the running turn by default (`steer`: at the
    * next tool boundary, nothing is cut). `interrupt` (Core flowSessions) cuts the
    * turn and runs the input next; an input marked `interrupt` (the person chose
@@ -102,10 +105,10 @@ export interface CoreSessionTurnContext {
 }
 
 /** A stop that Core never confirms must not leave the mission busy forever. */
-export const DEFAULT_INTERRUPT_GRACE_MS = 10_000
+const DEFAULT_INTERRUPT_GRACE_MS = 10_000
 
 /** The Core session cannot take this turn: opened by another driver, or closed. Nothing was sent. */
-export class SessionDriverMismatchError extends Error {
+class SessionDriverMismatchError extends Error {
   readonly code: 'session_driver_mismatch' | 'session_closed'
   constructor(sessionId: string, actual: string | null, expected: string) {
     super(actual ? `Core session ${sessionId} runs on ${actual}, not ${expected}` : `Session ${sessionId} is closed`)
@@ -498,11 +501,14 @@ export function createCoreSessionRunner(context: CoreSessionTurnContext): (hooks
       } catch (error) {
         if (error instanceof SessionDriverMismatchError || error instanceof SessionCwdMismatchError) throw error
         if (!isSessionRequestError(error, 'session_not_found')) throw error
+        // A Spec's checkout has its own block of ports: the agent and what it starts there use them.
+        const env = context.sessionEnv ? sessionEnvOf(hooks.env) : undefined
         snapshot = (await client.request<{ snapshot: { lastSeq: number } }>('session.open', {
           sessionId,
           driver: context.driver,
           cwd: hooks.cwd,
           ...config,
+          ...(env ? { env } : {}),
           ...(systemPrompt ? { systemPrompt } : {}),
           ...(context.legacyProviderSessionRef ? { providerSessionRef: safeProviderSessionId(context.legacyProviderSessionRef, context.driver) } : {}),
           ...(context.metadata || context.operatorProjectId !== undefined ? {

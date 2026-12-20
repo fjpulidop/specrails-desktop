@@ -12,7 +12,7 @@
 // the binding. Off macOS, Ctrl+Alt is AltGr on many layouts, so those chords
 // are ignored while typing in a text field.
 
-export type MissionSplitCommand = 'focus-next' | 'focus-previous' | 'maximize' | 'equalize' | 'close'
+type MissionSplitCommand = 'focus-next' | 'focus-previous' | 'maximize' | 'equalize' | 'close'
 
 /** Display strings (macOS glyphs; keyboardLabel() adapts them elsewhere). */
 export const MISSION_SPLIT_KEYS = Object.freeze({

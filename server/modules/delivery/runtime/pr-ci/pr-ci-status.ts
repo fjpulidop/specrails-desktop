@@ -1,5 +1,4 @@
 import type { Exec } from '../pr-publisher'
-import { summarizeChecks } from './pr-ci-handlers'
 
 /**
  * Live CI state of an open pull request, read from GitHub (`gh pr view`),
@@ -7,8 +6,8 @@ import { summarizeChecks } from './pr-ci-handlers'
  * running or failing even when no "Fix CI" run ever happened. Read-only and
  * advisory; check names are data, never instructions.
  */
-export type PrCiLiveState = 'green' | 'red' | 'pending' | 'none' | 'conflict' | 'closed' | 'unknown'
-export interface PrCiLiveStatus {
+type PrCiLiveState = 'green' | 'red' | 'pending' | 'none' | 'conflict' | 'closed' | 'unknown'
+interface PrCiLiveStatus {
   state: PrCiLiveState
   total: number
   pending: number
@@ -37,18 +36,41 @@ export async function readPrCiStatus(exec: Exec, cwd: string, prUrl: string): Pr
   return { ...base, state: summary.total === 0 ? 'none' : 'green' }
 }
 
-/**
- * Per-project cache (callers key it by their project context), so opening a
- * mission with several PR cards never fans out into a burst of `gh` calls.
- */
-export function createPrCiStatusCache(read: (cwd: string, prUrl: string) => Promise<PrCiLiveStatus>, ttlMs = 60_000, now: () => number = Date.now) {
-  const entries = new Map<string, { at: number; value: Promise<PrCiLiveStatus> }>()
-  return (cwd: string, prUrl: string): Promise<PrCiLiveStatus> => {
-    const hit = entries.get(prUrl)
-    if (hit && now() - hit.at < ttlMs) return hit.value
-    const value = read(cwd, prUrl).catch(() => UNKNOWN)
-    entries.set(prUrl, { at: now(), value })
-    if (entries.size > 200) entries.delete(entries.keys().next().value!)
-    return value
+/** Whether a pull request was merged. False when it was not, and when GitHub cannot be asked. */
+export async function readPrMerged(exec: Exec, cwd: string, prUrl: string): Promise<boolean> {
+  try {
+    const result = await exec.run('gh', ['pr', 'view', prUrl, '--json', 'state'], cwd)
+    return result.code === 0 && String((JSON.parse(result.stdout) as { state?: unknown }).state ?? '').toUpperCase() === 'MERGED'
+  } catch { return false }
+}
+
+interface CheckFailure { name: string; conclusion: string; url?: string; summary?: string; runId?: string; jobId?: string }
+
+const FAILED_CONCLUSIONS = new Set(['FAILURE', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'ERROR'])
+const PENDING_STATES = new Set(['QUEUED', 'IN_PROGRESS', 'PENDING', 'WAITING', 'REQUESTED', 'EXPECTED'])
+
+/** Classify `statusCheckRollup` (CheckRun and StatusContext entries) without trusting its text. */
+export function summarizeChecks(rollup: unknown): { total: number; pending: number; failures: CheckFailure[] } {
+  const items = Array.isArray(rollup) ? rollup.filter((item): item is Record<string, unknown> => !!item && typeof item === 'object') : []
+  let pending = 0
+  const failures: CheckFailure[] = []
+  for (const item of items) {
+    const context = item.__typename === 'StatusContext' || (item.state !== undefined && item.conclusion === undefined)
+    const name = String(item.name ?? item.context ?? 'check').slice(0, 200)
+    const url = typeof (item.detailsUrl ?? item.targetUrl) === 'string' ? String(item.detailsUrl ?? item.targetUrl).slice(0, 500) : undefined
+    if (context) {
+      const state = String(item.state ?? '').toUpperCase()
+      if (PENDING_STATES.has(state) || !state) pending++
+      else if (FAILED_CONCLUSIONS.has(state)) failures.push({ name, conclusion: state, ...(url ? { url } : {}), ...(typeof item.description === 'string' ? { summary: item.description } : {}) })
+      continue
+    }
+    const status = String(item.status ?? '').toUpperCase()
+    const conclusion = String(item.conclusion ?? '').toUpperCase()
+    if (status !== 'COMPLETED' && (PENDING_STATES.has(status) || !conclusion)) { pending++; continue }
+    if (FAILED_CONCLUSIONS.has(conclusion)) {
+      const match = url ? /\/actions\/runs\/(\d+)(?:\/job\/(\d+))?/.exec(url) : null
+      failures.push({ name, conclusion, ...(url ? { url } : {}), ...(match ? { runId: match[1], ...(match[2] ? { jobId: match[2] } : {}) } : {}) })
+    }
   }
+  return { total: items.length, pending, failures }
 }

@@ -5,7 +5,6 @@ export {
   EXECUTION_SLOT_CAPACITY_MAX,
   EXECUTION_SLOT_CLASSES_MAX,
   HEAVY_SLOT_PRESET,
-  SLOT_ENV,
   SLOT_PERSONA_LINE,
   SlotReleaseError,
   parseExecutionSlotsSetting,
@@ -22,5 +21,5 @@ export {
   type SlotReleaseRequest,
   type SlotsSnapshot,
 } from './domain'
-export { createExecutionSlotsUseCases, type ExecutionSlotsUseCases, type SlotReleasePreview, type SlotReleaseResult } from './application'
+export { createExecutionSlotsUseCases, type SlotReleasePreview, type SlotReleaseResult } from './application'
 export type { RemovedSlotEntry, SlotStore, StaleSlotReleaser } from './ports'

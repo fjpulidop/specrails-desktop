@@ -1,155 +1,42 @@
 # CLI reference
 
-The `specrails-desktop` CLI does three things:
+The `specrails-desktop` CLI starts and stops the local server, registers projects, and connects Claude Code or Codex to Specrails over MCP. Work itself (defining a Spec, building it, delivering it) happens in the app or through MCP, not through the CLI.
 
-1. **Manages the app server** — start, stop, status.
-2. **Manages projects** — list, add, remove.
-3. **Routes commands into the running server** — implement specs, retry a failed run, pass raw prompts to your AI CLI.
-
-Everything here is grouped by what you're trying to do, not by alphabetical order of flags.
-
-### Start it
+## The server
 
 ```bash
-specrails-desktop start
-specrails-desktop start --port 5000     # custom port (default 4200)
-```
-
-`start` daemonises the server, writes its PID to `~/.specrails/manager.pid`, and streams the server's stdout/stderr to `~/.specrails/desktop.log` automatically. The command polls until the server is ready, prints `[specrails-desktop] server started on http://127.0.0.1:<port>`, and returns — it does **not** keep streaming logs to your shell.
-
-To watch the server logs:
-
-```bash
-tail -f ~/.specrails/desktop.log
-```
-
-If you're using the desktop app, it bundles the server and starts it for you. You don't need `specrails-desktop start` at all.
-
-> **Running from source (contributors):** `start` launches the compiled server at `server/dist/index.js`. On a source-only checkout where nothing is built yet, it falls back to running `server/index.ts` with `tsx`, so you can start the server without a build step.
-
-### Stop it
-
-```bash
+specrails-desktop start                 # default port 4200
+specrails-desktop start --port 5000
 specrails-desktop stop
 ```
 
-Sends `SIGTERM` to the app process. The server then shuts down cleanly and removes its own PID file.
+`start` runs the server in the background, writes its PID to `~/.specrails/manager.pid` and its output to `~/.specrails/desktop.log`, waits until it answers, prints its URL and returns. Watch the log with `tail -f ~/.specrails/desktop.log`.
 
-### See what it's doing
+The desktop app bundles the server and starts it for you; you only need `start` when you run the server without the app.
 
-```bash
-specrails-desktop status                # server status + registered projects
-specrails-desktop --status              # one-shot status, compact text output
-specrails-desktop --jobs                # see the note below
-```
+> **From source:** `start` runs `server/dist/index.js`. When nothing is built yet it falls back to `server/index.ts` with `tsx`.
 
-`--status` prints a compact status line that includes the app version and, from servers that report it, the HTTP API version (`api: v1`, from `apiVersion` in `/api/health`). Scripts can also read the `X-Specrails-Api-Version` response header or `GET /api/meta`; see the [versioning policy](internals/api-reference.md#versioning-and-deprecation-policy). The bare `status` subcommand prints whether the app is running (with its PID and URL) plus the registered project count and names — but no version. Both are plain text, handy to read or grep, not JSON.
+`stop` sends `SIGTERM`; the server shuts down and removes its PID file.
 
-> **Note on `--jobs`:** there is no app-level `/api/jobs` route, so the server returns 404 and `--jobs` prints `jobs history requires manager with SQLite persistence (#57)` and exits non-zero against a running server. Job history lives **per project** — view it on the project's **Jobs** page (right sidebar) in the dashboard instead.
-
-### List
+## Status
 
 ```bash
-specrails-desktop list
+specrails-desktop status     # running or not, PID, URL, registered projects
+specrails-desktop --status   # one line: app version and, when the server reports it, the API version
 ```
 
-Prints every registered project in three columns: **ID**, **NAME**, **PATH**.
+Both print plain text.
 
-### Add
+## Projects
 
 ```bash
-specrails-desktop add .                 # register the current directory
-specrails-desktop add /path/to/project  # or an explicit path
+specrails-desktop list                   # ID, NAME, PATH
+specrails-desktop add .                  # register the current directory
+specrails-desktop add /path/to/project   # absolute or relative path; it must exist
+specrails-desktop remove <project-id>    # unregister; the folder is not touched
 ```
 
-Registers the project with the app. The path can be **absolute or relative** (it's resolved against your current directory) and must exist. The app then assembles the project's Specrails workspace in the background (outside your repository), exactly as when you add it from the dashboard; there is no setup wizard.
-
-### Remove
-
-```bash
-specrails-desktop remove <project-id>
-```
-
-Unregisters the project (use the **ID** from `specrails-desktop list`). Does **not** delete the project directory. To re-register, just `add` it again — job history under `~/.specrails/projects/<slug>/jobs.sqlite` is preserved.
-
-## Run things in the active project
-
-`specrails-desktop` auto-detects which project you're in by matching your **exact** current directory against registered project paths. Run commands from the project's **root directory** — subdirectories are **not** auto-resolved (path matching is exact, with no parent-directory walking). From anywhere else, use `--project`.
-
-If the app is running but no project is registered for your directory, you'll see:
-
-```
-[specrails-desktop] error: server is running but no project registered for the current directory.
-  Run: specrails-desktop add <cwd>
-```
-
-> **Troubleshooting auth:** when talking to a running server, the CLI reads `~/.specrails/desktop.token` (legacy fallback: `~/.specrails/hub.token`) and attaches it as a `Bearer` token on every request. The token file must contain at least 32 characters to be used. If CLI commands fail against a server you know is running, check that this token file exists and matches the one the server is using.
-
-### Implement a spec
-
-```bash
-cd ~/repos/my-app
-specrails-desktop implement "#42"
-```
-
-This is shorthand for `specrails-desktop /specrails:implement "#42"` — the app queues a rail job that you can monitor in the Dashboard. Token usage and cost are tracked in Analytics.
-
-### Implement several specs
-
-```bash
-specrails-desktop implement "#40" "#41" "#43"
-```
-
-`implement` accepts several specs and runs them in one aggregate job. The old
-`batch-implement` verb was removed; typing it still works and runs `implement`.
-
-### Known verbs
-
-These are shorthand for `/specrails:<verb>` — the app auto-prefixes them. They are the only commands Core 6 ships:
-
-| Verb | What it does |
-|------|--------------|
-| `implement` | Queue a job for one or more specs (one aggregate run) |
-| `retry` | Resume a failed `implement` run from its last successful phase |
-
-The removed `batch-implement` verb still maps to `implement`. Commands retired from Core (for example `why`, `health-check`, `compat-check`, `refactor-recommender`, `propose-spec`, `get-backlog-specs`, `auto-propose-backlog-specs`, `enrich`) are no longer verbs: typing one is passed through as a raw prompt.
-
-### Pass a raw prompt
-
-Anything that isn't a known verb (or starts with `/`) is forwarded verbatim to your AI CLI in the project directory:
-
-```bash
-specrails-desktop "summarise the changes since main"
-specrails-desktop /opsx:ff
-specrails-desktop /any:custom:command "with arguments"
-```
-
-The app still tracks cost in Analytics under `surface=job`.
-
-### Target a specific project from anywhere
-
-```bash
-specrails-desktop --project my-app implement "#42"
-specrails-desktop --project ~/repos/api-srv implement "#5" "#6"
-```
-
-`--project` accepts a project **name** or a **path** (absolute, or relative starting with `.` / `..`). Use it when you want to launch work in a project from outside its directory (e.g. from a CI runner or your home directory). Both `--project` and `--port` may appear **anywhere** in the command, not just at the front.
-
-## OpenSpec workflow
-
-Bundled `opsx:*` commands for structured change management of the app itself. Run them from the project directory:
-
-```bash
-specrails-desktop /opsx:new          # start a new change
-specrails-desktop /opsx:ff           # fast-forward — create all artifacts in one go
-specrails-desktop /opsx:continue     # step through artifact creation one at a time
-specrails-desktop /opsx:apply        # implement the change in this conversation
-specrails-desktop /opsx:verify       # completeness / correctness / coherence review
-specrails-desktop /opsx:sync         # sync delta specs to main specs (no archive)
-specrails-desktop /opsx:archive      # archive to openspec/changes/archive/
-```
-
-`opsx:apply` and `opsx:verify` run **in the conversation** — `apply` edits code and flips tasks from `- [ ]` to `- [x]`; `verify` reads the change artifacts and writes a completeness/correctness/coherence report. They do **not** queue a server job or spawn the Architect → Developer → Reviewer pipeline (that's the separate `/specrails:implement` flow). Full lifecycle reference: [internals/openspec-workflow.md](internals/openspec-workflow.md).
+`add` does what adding a project in the app does. The project's Specrails data lives outside the repository, under `~/.specrails/projects/<slug>/`, and stays there after `remove`.
 
 ## Connect Claude Code or Codex (MCP)
 
@@ -157,40 +44,31 @@ specrails-desktop /opsx:archive      # archive to openspec/changes/archive/
 specrails-desktop mcp connect --client claude      # or codex, or all
 specrails-desktop mcp connect --client codex --scope project --dry-run
 specrails-desktop mcp status
+specrails-desktop mcp doctor                       # diagnose the connection, with fixes
 specrails-desktop mcp disconnect --client claude
 ```
 
-The running app registers its MCP bridge in the client's own configuration
-(backed up first, no token written) and verifies the connection. Details and
-options: [Connecting a client](mcp.md#connecting-a-client).
+The running app registers its MCP bridge in the client's own configuration (backed up first, no token written) and checks the connection. Options: `--scope user|project`, `--dry-run`, `--force` (replace a `specrails` entry that is not the Specrails bridge), `--no-verify`, `--json`. Details: [Connecting a client](mcp.md#connecting-a-client).
 
-## Diagnostic flags
+## Flags
 
 | Flag | What it does |
 |------|--------------|
-| `--port <n>` | Connect to (or start) the app on a non-default port |
-| `--project <name\|path>` | Target a specific project from anywhere |
-| `--status` | One-shot status print (compact text) |
-| `--jobs` | Print job history (per-project only — see the note above) |
-| `--version`, `-v` | Print the CLI version and exit |
-| `--help`, `-h` | Print usage and exit |
+| `--port <n>` | Use a server on a port other than 4200 |
+| `--version`, `-v` | Print the CLI version |
+| `--help`, `-h` | Print usage |
 
-## When the app isn't running
+`--port` may appear anywhere in the command.
 
-If you invoke a command that routes work (`implement`, a raw prompt, …) while the app is not running, the CLI falls back to spawning the **`claude`** binary directly in the current directory. You'll see:
+## Authentication
 
-```
-[specrails-desktop] manager not running — invoking claude directly
-```
+Against a running server the CLI reads `~/.specrails/desktop.token` (older installs: `~/.specrails/hub.token`) and sends it as a `Bearer` token. The file must hold at least 32 characters. If commands fail against a server you know is running, check that this file exists.
 
-This fallback has one important limitation:
+## Old run commands
 
-- **Nothing is recorded.** There's no queue, no job in the Dashboard, and nothing written to Analytics.
+`implement`, `retry`, `--jobs`, `--project` and raw prompts (`specrails-desktop "…"`) belonged to the job runner, which no longer exists. With the server running they fail, because it has no route for them. Without the server, the CLI hands the text to `claude` in the current folder, and nothing is recorded. Start work from a mission in the app or through MCP instead.
 
-Start the app first (`specrails-desktop start`) if you want the job to use the right provider and show up in the dashboard.
+## See also
 
-## Where to go next
-
-- [Getting started](getting-started.md) — install and onboard.
-- [Running pipelines](running-pipelines.md) — what happens when you `implement`.
-- [Internals: API reference](internals/api-reference.md) — what the CLI actually calls.
+- [Getting started](getting-started.md)
+- [MCP server](mcp.md)

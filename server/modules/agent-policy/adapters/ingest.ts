@@ -13,7 +13,7 @@ import { recordPolicyDenial, redactCommand, type AgentAuditRecorder, type AgentA
 import type { DenialReport } from '../domain/report'
 import type { DenialIngestResult } from './spool'
 
-export interface DenialIngestProject {
+interface DenialIngestProject {
   db: DbInstance
   audit: { recorder: Pick<AgentAuditRecorder, 'record'>; service: Pick<AgentAuditService, 'hasPolicyDenial'> } | null | undefined
 }

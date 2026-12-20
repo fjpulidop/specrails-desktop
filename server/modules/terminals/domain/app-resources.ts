@@ -1,44 +1,36 @@
 /**
  * Pure model for the app-wide Resources view: attribute one process-table snapshot to everything Specrails
  * launched. Each process is counted once (a claimed set; the first root that reaches it wins), in priority
- * order: agent sessions, rails/loops/jobs, background processes, terminals, then the server's remaining children classified by
+ * order: agent sessions, background processes, terminals, then the server's remaining children classified by
  * command line, then the server process itself. No I/O here; `runtime/app-resources.ts` feeds it.
  */
 import { memoryNotes, swappedTotal, type MissionResourceTotals, type ProcessSample, type RunawayProcess } from './mission-resources'
 
-export type AppResourceCategoryId = 'missions' | 'rails' | 'background' | 'terminals' | 'tapflow' | 'agent-cli' | 'mcp' | 'git' | 'other' | 'server'
+type AppResourceCategoryId = 'missions' | 'background' | 'terminals' | 'tapflow' | 'agent-cli' | 'mcp' | 'git' | 'other' | 'server'
 
 /** Display and attribution order. */
-export const APP_RESOURCE_CATEGORIES: readonly AppResourceCategoryId[] = ['missions', 'rails', 'background', 'terminals', 'tapflow', 'agent-cli', 'mcp', 'git', 'other', 'server']
+const APP_RESOURCE_CATEGORIES: readonly AppResourceCategoryId[] = ['missions', 'background', 'terminals', 'tapflow', 'agent-cli', 'mcp', 'git', 'other', 'server']
 
 /** A process tree Specrails knows the owner of. */
 export interface AppResourceRoot {
   /** `tapflow`: the Tapflow service and the simulators/emulators it runs (they descend from launchd, not from us). */
-  category: 'missions' | 'rails' | 'background' | 'terminals' | 'tapflow'
+  category: 'missions' | 'background' | 'terminals' | 'tapflow'
   label: string
   pid: number
   projectId?: string
   projectName?: string
   chatId?: string
-  /** Loop run or job id, for rails. */
-  runId?: string
   /** A simulator/emulator: its Tapflow id (simulator UDID or `avd:<name>`), for Shut down. */
   deviceId?: string
-  /** The Test in Mobile Device that last launched an app on it (Open), when one did. */
-  open?: { projectId: string; runId: string; platform: 'ios' | 'android' }
 }
 
-export interface AppResourceItem {
+interface AppResourceItem {
   label: string
   projectId?: string
   projectName?: string
   chatId?: string
-  /** Loop run or job id, for rails. */
-  runId?: string
   /** A simulator/emulator: its Tapflow id, for Shut down. */
   deviceId?: string
-  /** The Test in Mobile Device that last launched an app on it (Open), when one did. */
-  open?: { projectId: string; runId: string; platform: 'ios' | 'android' }
   cpuPercent: number
   /** Memory in RAM. */
   memoryBytes: number
@@ -54,7 +46,7 @@ export interface AppResourceCategory extends MissionResourceTotals {
   items: AppResourceItem[]
 }
 
-export interface AppResourceMeasurement {
+interface AppResourceMeasurement {
   totals: MissionResourceTotals
   categories: AppResourceCategory[]
 }
@@ -97,8 +89,8 @@ export function classifyCommand(command: string): { category: 'agent-cli' | 'mcp
   const lower = command.toLowerCase()
   if (/mcp-bridge/.test(lower)) return { category: 'mcp', label: 'MCP bridge' }
   if (/local-runner/.test(lower)) return { category: 'mcp', label: 'Local runner' }
-  // Core's agent runtime: the session host runs mission and Intent sessions; other
-  // runtime commands (run, status…) without a registered owner are still agents.
+  // Core's agent runtime: the session host runs the missions' sessions; other
+  // runtime commands without a registered owner are still agents.
   if (/agent-runtime[\\/]cli(\.m?js)?\b/.test(lower)) {
     return { category: 'agent-cli', label: /\shost(\s|$)/.test(lower) ? 'Core session host' : 'Core runtime' }
   }
@@ -153,7 +145,7 @@ export function measureAppResources(table: ProcessSample[], roots: AppResourceRo
     if (!tree.length) return
     let group = items.get(category)
     if (!group) { group = new Map(); items.set(category, group) }
-    const key = [item.label, item.projectId ?? '', item.chatId ?? '', item.runId ?? ''].join('\u0000')
+    const key = [item.label, item.projectId ?? '', item.chatId ?? '', item.deviceId ?? ''].join('\u0000')
     const current = group.get(key) ?? { ...item, cpuPercent: 0, memoryBytes: 0, processCount: 0 }
     for (const s of tree) {
       current.cpuPercent += s.cpuPercent

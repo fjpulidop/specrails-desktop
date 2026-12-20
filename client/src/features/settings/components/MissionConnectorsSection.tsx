@@ -14,7 +14,7 @@ import { SettingsCard } from './SettingsCard'
 // (server/modules/missions/runtime/mission-connectors.ts).
 type ConnectorLock = 'specrails-duplicate' | 'disabled-in-provider' | 'external-mcp' | 'unsupported'
 
-export interface ConnectorRow {
+interface ConnectorRow {
   name: string
   kind: 'account-connector' | 'mcp-server'
   enabled: boolean
@@ -24,7 +24,7 @@ export interface ConnectorRow {
   size?: { tools: number; tokens: number; measuredAt: string }
 }
 
-export interface ProviderConnectors {
+interface ProviderConnectors {
   provider: string
   detected: boolean
   connectors: ConnectorRow[]

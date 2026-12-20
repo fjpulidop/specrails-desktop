@@ -17,13 +17,6 @@ export interface SpecFilters {
   jiraStatus: string | null
 }
 
-export const EMPTY_SPEC_FILTERS: SpecFilters = {
-  labels: new Set<string>(),
-  epic: null,
-  sprint: null,
-  jiraStatus: null,
-}
-
 const KEY = (projectId: string) => `specrails-desktop:spec-filters:${projectId}`
 
 /** True when no filter is active (board shows every spec). */

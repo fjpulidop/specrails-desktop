@@ -3,7 +3,6 @@ vi.mock('../../../auth', () => ({ loadOrGenerateToken: () => 'v2-projects-clone-
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { createHarness, call, type Harness } from '../__fixtures__/harness'
 import { registerV2Surface } from '../index'
-import { buildToolSpecs } from '../../tools/catalog'
 import { addProject } from '../../../desktop-db'
 import { eventJournalFor, stopEventJournal } from '../../../modules/events-journal'
 import { _forgetRunningClonesForTest } from '../core/clone-jobs'
@@ -32,7 +31,7 @@ beforeEach(async () => {
   })
   h = createHarness({ projects: [{ id: 'p1', slug: 'shop-api', name: 'Shop API', path: '/tmp/v2-shop-api' }] })
   desktop = await startDesktop(h)
-  registerV2Surface(h.server, h.ctx, buildToolSpecs(), { inApp: false })
+  registerV2Surface(h.server, h.ctx, { inApp: false })
   client = await h.connect()
   desktop.on('POST', '/projects', (req: Req, res: Res) => {
     addProject(h.db, { id: 'p8', slug: 'repo', name: 'repo', path: String(req.body.path) } as never)

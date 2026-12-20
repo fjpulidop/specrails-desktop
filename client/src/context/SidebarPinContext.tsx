@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
  * never floats over it) or hidden. The ids keep their historical names so the
  * stored values of earlier versions stay readable.
  */
-export type SidebarMode = 'pinned-open' | 'pinned-collapsed'
+type SidebarMode = 'pinned-open' | 'pinned-collapsed'
 
 const STORAGE_KEY_LEFT = 'specrails-desktop:sidebar-mode:left'
 const STORAGE_KEY_RIGHT = 'specrails-desktop:sidebar-mode:right'

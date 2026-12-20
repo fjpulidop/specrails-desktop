@@ -61,7 +61,7 @@ export function ChoiceGroup<T extends string>({ name, legend, value, options, on
   )
 }
 
-export function DensitySection() {
+function DensitySection() {
   const { t } = useTranslation('settings')
   const { density } = useA11yPrefs()
   const { activeProjectId } = useDesktop()
@@ -101,7 +101,7 @@ export function DensitySection() {
   )
 }
 
-export function ReduceMotionSection() {
+function ReduceMotionSection() {
   const { t } = useTranslation('settings')
   const { motion } = useA11yPrefs()
   return (

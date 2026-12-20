@@ -21,7 +21,7 @@ import type { NextFunction, Request, Response } from 'express'
 import { appendStall, DEFAULT_STALL_THRESHOLD_MS, operationLabel, percentile, topOperations, type EventLoopWindow, type OperationStat, type StallRecord, type StallSnapshot } from '../domain'
 
 /** Synchronous runs shorter than this are neither attributed nor counted. */
-export const OPERATION_MIN_MS = 50
+const OPERATION_MIN_MS = 50
 /** The window of `snapshot().lastHour`. */
 const WINDOW_MS = 60 * 60_000
 const BUCKET_MS = 60_000
@@ -36,7 +36,7 @@ interface MinuteBucket {
   unattributedMs: number
 }
 
-export interface EventLoopProbeOptions {
+interface EventLoopProbeOptions {
   thresholdMs?: number
   tickMs?: number
   busyUtilization?: number

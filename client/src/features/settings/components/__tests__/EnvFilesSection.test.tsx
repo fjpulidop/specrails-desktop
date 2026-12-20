@@ -28,11 +28,11 @@ describe('ProjectEnvFilesSection', () => {
     render(<ProjectEnvFilesSection />)
     const toggle = await screen.findByTestId('env-files-switch')
     expect(toggle.getAttribute('aria-checked')).toBe('false')
-    expect(screen.getByTestId('env-files-consequence')).toHaveTextContent("Agents in this project's runs can read these files. They are never committed or shown in reviews.")
+    expect(screen.getByTestId('env-files-consequence')).toHaveTextContent("Agents building this project’s Specs can read these files. They are never committed or shown in reviews.")
     fireEvent.click(toggle)
     await waitFor(() => expect(patches).toEqual([{ worktreeEnvFiles: true }]))
     expect(toggle.getAttribute('aria-checked')).toBe('true')
-    expect(toast.success).toHaveBeenCalledWith("Runs now get this project's .env files")
+    expect(toast.success).toHaveBeenCalledWith('Spec checkouts now get this project’s .env files')
   })
 
   it('shows the stored value and reverts when saving fails', async () => {

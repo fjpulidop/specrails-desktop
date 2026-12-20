@@ -1,0 +1,265 @@
+/**
+ * The supervisor of the rails, running: on every pass it looks at each Spec that is
+ * being built with nobody present, decides (`superviseRail`) and acts. It talks to
+ * the agent, stops the work when a rule says so, watches the pull request's checks
+ * after a delivery, and writes one line for each thing it does, so the person sees
+ * on their return what happened while they were away.
+ *
+ * Everything it knows between passes is in the Spec's own folder: a restart of the
+ * app loses nothing, and the next pass simply carries on.
+ */
+import fs from 'fs'
+import path from 'path'
+import { randomUUID } from 'crypto'
+import { closeSpec, stopBuilding, type SpecRecord } from '../../specs/domain/spec-record'
+import { changeSpec, specRules, type SpecChange } from '../../specs/runtime/spec-records'
+import { listSpecRecords, specRecordDir } from '../../specs/runtime/spec-record-store'
+import { RAIL_TEXTS, superviseRail, type CiState, type RailAction, type RailFacts } from '../domain/supervisor'
+import type { BuildEnv } from './build-service'
+import { readSpecWorkspace, readStoredVerification } from './spec-workspace'
+
+type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'ended-budget' | 'ended-failure' | 'waiting-quota' | 'waiting-network' | 'waiting-limit' | 'waiting-ci' | 'waiting-queue' | 'waiting-network' | 'waiting-ci' | 'waiting-queue'
+export interface RailLogLine { at: string; code: RailLogCode; detail?: string }
+export interface RailState {
+  started: boolean
+  turnsSeen: number
+  idleTurns: number
+  lastContent?: string
+  told: { budget?: boolean; noProgress?: boolean }
+  /** The delivered commit whose failing checks the agent was already woken for. */
+  wokenFor?: string
+  /** The head whose merge conflict the agent was already woken for, after its rail had finished. */
+  conflictFor?: string
+  harnessFailures: number
+  finished?: boolean
+  /** Why it is waiting, so the same wait is written once. */
+  waiting?: string
+  /** The person asked its agent to put its delivered pull request right, at this head (see spec-merge). */
+  resolving?: { reason: 'conflict' | 'checks-failing' | 'behind'; head: string; at: string }
+  log: RailLogLine[]
+}
+
+export interface ConversationFacts { turnLive: boolean; held: 'no' | 'quota' | 'network'; workedMs: number; spentUsd: number | null; /** How many turns of the agent have ended so far. */ turnsEnded: number }
+export interface RailPorts {
+  /** The projects whose Specs may be on a rail. */
+  projects(): Array<{ projectId: string; env: BuildEnv }>
+  conversation(conversationId: string, since: string): ConversationFacts | undefined
+  /** A new turn for an agent that is idle. The same key is delivered once. */
+  say(conversationId: string, text: string, key: string): void
+  /** A note into the turn that is running. */
+  note(conversationId: string, text: string): void
+  interrupt(conversationId: string): Promise<void>
+  /** What the checks of the delivered pull request say. */
+  ci(projectId: string, record: SpecRecord): Promise<{ state: CiState; head?: string; detail?: string }>
+  /** How many rails may work at once. */
+  capacity(): number
+  /** Whether a pull request was merged. A reading that fails is a no. */
+  merged(projectId: string, prUrl: string): Promise<boolean>
+  changed(projectId: string, change: SpecChange): void
+  /**
+   * The supervisor did something on a rail that changes where it stands (it started, waits, was
+   * woken, finished) while the Spec itself stays as written: whoever shows that rail reads it again.
+   */
+  moved(projectId: string, record: SpecRecord): void
+  /** Specrails is delivering this Spec right now: its verification, its review or its commit is running. */
+  delivering(projectId: string, id: number): boolean
+  /** Why no rail of this project may work now: a spending limit of the project or of the app is used up. Null when none is. */
+  limitSpent?(projectId: string): string | null
+  now(): Date
+}
+
+export const LOG_LIMIT = 200
+const stateFile = (env: BuildEnv, id: number): string => path.join(specRecordDir(env.projectHome, id), 'supervisor.json')
+export const fresh = (log: RailLogLine[] = []): RailState => ({ started: false, turnsSeen: 0, idleTurns: 0, told: {}, harnessFailures: 0, log })
+
+export function readRailState(env: BuildEnv, id: number): RailState | undefined {
+  try { return JSON.parse(fs.readFileSync(stateFile(env, id), 'utf8')) as RailState } catch { return undefined }
+}
+export function writeRailState(env: BuildEnv, id: number, state: RailState): void {
+  const file = stateFile(env, id), temp = `${file}.${randomUUID()}.tmp`
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
+  try { fs.writeFileSync(temp, JSON.stringify(state, null, 2) + '\n', { flag: 'wx', mode: 0o600 }); fs.renameSync(temp, file) }
+  finally { fs.rmSync(temp, { force: true }) }
+}
+/**
+ * A Spec is launched on a rail, or relaunched after a stop: what the supervisor
+ * remembered of the earlier run no longer applies. Its log is kept.
+ */
+export function resetRailState(env: BuildEnv, id: number): void {
+  const previous = readRailState(env, id)
+  if (previous) writeRailState(env, id, fresh(previous.log))
+}
+/** A failure of Specrails itself while this Spec was being worked on; any success clears the count. */
+export function noteHarnessOutcome(env: BuildEnv, id: number, failed: boolean): void {
+  const state = readRailState(env, id)
+  if (!state || (!failed && state.harnessFailures === 0)) return
+  writeRailState(env, id, { ...state, harnessFailures: failed ? state.harnessFailures + 1 : 0 })
+}
+
+const isRail = (record: SpecRecord): boolean => record.mode === 'alone' && (record.state === 'building' || record.state === 'delivered') && !!record.conversationId
+/** How long the checks of a live delivery are watched: long enough for any CI, short enough that an old delivery never wakes an agent. */
+const LIVE_CI_WATCH_MS = 24 * 60 * 60 * 1000
+/** A Spec delivered with the person present whose pull request may still fail its checks. */
+const isLiveDelivery = (record: SpecRecord, now: number): boolean => (record.mode ?? 'live') === 'live' && record.state === 'delivered' && !!record.conversationId
+  && deliveredPullRequests(record).length > 0 && now - Date.parse(record.delivery?.deliveredAt ?? '') < LIVE_CI_WATCH_MS
+
+/** One pass over every rail. Returns what it did, for whoever wants to show or test it. */
+export async function superviseRails(ports: RailPorts): Promise<Array<{ projectId: string; id: number; action: RailAction }>> {
+  const done: Array<{ projectId: string; id: number; action: RailAction }> = []
+  const now = ports.now().getTime()
+  const rails = ports.projects().flatMap(project => listSpecRecords(project.env.projectHome).filter(record => isRail(record) || isLiveDelivery(record, now)).map(record => ({ ...project, record })))
+  // The places there are go to the rails that already started; the rest wait in the order they were saved.
+  const states = new Map(rails.map(rail => [rail, readRailState(rail.env, rail.record.id) ?? fresh()] as const))
+  let working = [...states.values()].filter(state => state.started && !state.finished).length
+  for (const rail of [...rails].sort((a, b) => (a.record.savedAt ?? '').localeCompare(b.record.savedAt ?? ''))) {
+    const { env, projectId, record } = rail
+    let state = states.get(rail)!
+    if (state.finished) continue
+    const conversation = ports.conversation(record.conversationId!, record.savedAt ?? record.createdAt)
+    if (!conversation) continue
+    // A turn ended since the last pass: did the content move?
+    if (!conversation.turnLive && conversation.turnsEnded > state.turnsSeen) {
+      const workspace = readSpecWorkspace(env.projectHome, record.id)
+      const content = workspace ? await env.verification.identify({ id: `spec-${record.id}`, stateRoot: specRecordDir(env.projectHome, record.id), repositories: workspace.repositories.map(repository => ({ id: repository.id, name: repository.name, path: repository.path, baseSha: repository.baseSha })) }).catch(() => undefined) : undefined
+      state = { ...state, turnsSeen: conversation.turnsEnded, idleTurns: content !== undefined && content === state.lastContent ? state.idleTurns + 1 : 0, ...(content !== undefined ? { lastContent: content } : {}) }
+    }
+    const standing = readStoredVerification(env.projectHome, record.id).standing
+    let ci: RailFacts['ci']
+    let head: string | undefined
+    if (record.state === 'delivered' && !conversation.turnLive) {
+      const checks = await ports.ci(projectId, record).catch(() => ({ state: 'pending' as CiState }))
+      head = (checks as { head?: string }).head ?? record.delivery?.commits.at(-1)
+      ci = { state: checks.state, wokenForThis: head !== undefined && state.wokenFor === head, ...('detail' in checks && checks.detail ? { detail: checks.detail } : {}) }
+    }
+    // Only a rail takes one of the places: a live delivery is watched beside them.
+    const queued = record.mode === 'alone' && !state.started && working >= ports.capacity()
+    // A spent limit of the project or the app holds the rail like a provider's usage limit: the turn that
+    // runs ends, nothing new is said, and it goes on by itself once the limit resets or is raised.
+    const limit = conversation.held === 'no' ? ports.limitSpent?.(projectId) ?? null : null
+    const held: RailFacts['held'] = limit ? 'limit' : conversation.held
+    const action = superviseRail({ state: record.state, mode: record.mode, rules: specRules(env, record).rules, turnLive: conversation.turnLive, started: state.started, queued, held, workedMs: conversation.workedMs, spentUsd: conversation.spentUsd,
+      idleTurns: state.idleTurns, sameFailure: standing && standing.candidateHash === state.lastContent && !standing.deliverable ? standing.repeats : 0, harnessFailures: state.harnessFailures, told: state.told, ...(ci ? { ci } : {}) })
+    const at = ports.now().toISOString()
+    const log = (code: RailLogCode, detail?: string): RailLogLine[] => [...state.log, { at, code, ...(detail ? { detail } : {}) }].slice(-LOG_LIMIT)
+    const conversationId = record.conversationId!
+    // A delivery in flight is Specrails' own work (verification, review, commit), not the agent's, and it may be
+    // about to succeed: nothing is stopped or cut under it. The next pass decides, on what the delivery left.
+    if ((action.kind === 'stop' || (action.kind === 'finish' && action.interrupt)) && ports.delivering(projectId, record.id)) {
+      states.set(rail, state)
+      writeRailState(env, record.id, state)
+      done.push({ projectId, id: record.id, action: { kind: 'none' } })
+      continue
+    }
+    if (action.kind === 'tell') {
+      if (conversation.turnLive) ports.note(conversationId, action.text)
+      else ports.say(conversationId, action.text, `rail:${projectId}:${record.id}:${action.about}:${state.turnsSeen}:${head ?? ''}`)
+      if (action.about === 'start') { working++; state = { ...state, started: true, waiting: undefined, log: log('started') } }
+      else if (action.about === 'continue') state = { ...state, waiting: undefined, log: log('continued') }
+      else if (action.about === 'budget') state = { ...state, told: { ...state.told, budget: true }, log: log('warned-budget') }
+      else if (action.about === 'noProgress') state = { ...state, told: { ...state.told, noProgress: true }, waiting: undefined, log: log('warned-no-progress') }
+      else state = { ...state, ...(head ? { wokenFor: head } : {}), waiting: undefined, log: log(action.about === 'ci' ? 'woken-ci' : 'woken-conflict', ci?.detail?.slice(0, 300)) }
+    } else if (action.kind === 'wait') {
+      if (state.waiting !== action.why) state = { ...state, waiting: action.why, log: log(`waiting-${action.why}`, action.why === 'limit' ? limit ?? undefined : undefined) }
+    } else if (action.kind === 'stop') {
+      if (action.interrupt) await ports.interrupt(conversationId).catch(() => undefined)
+      // Only work that is still being built is stopped: a Spec that reached its delivery meanwhile keeps it.
+      const change = changeSpec(env, record.id, (current, when) => current.state === 'building' ? stopBuilding(current, { rule: action.rule, reason: action.reason }, when) : current)
+      if (change.record.state === 'stopped') {
+        ports.changed(projectId, change)
+        state = { ...state, waiting: undefined, log: log('stopped', `${action.rule}: ${action.reason}`) }
+        // A clean stop: one last short turn to leave written where the work is. Said once per stop.
+        ports.say(conversationId, `The work on this Spec has been stopped: ${action.reason} In one short turn, record with decide where you are leaving it: what is done and what would come next. Change nothing else.`, `rail:${projectId}:${record.id}:stopped:${state.turnsSeen}`)
+      }
+    } else if (action.kind === 'finish') {
+      if (action.interrupt) await ports.interrupt(conversationId).catch(() => undefined)
+      state = { ...state, finished: true, waiting: undefined, log: log(action.why === 'passing' ? 'finished' : action.why === 'budget' ? 'ended-budget' : 'ended-failure') }
+    }
+    const said = state.log.at(-1)
+    states.set(rail, state)
+    writeRailState(env, record.id, state)
+    // A stop already went out with the Spec it changed; anything else the supervisor noted is only known here.
+    if (said && said.at === at && said.code !== 'stopped') ports.moved(projectId, record)
+    done.push({ projectId, id: record.id, action })
+  }
+  return done
+}
+
+/** The pull requests a delivery opened, one per repository that has a remote. */
+export function deliveredPullRequests(record: Pick<SpecRecord, 'delivery'>): string[] {
+  return [...new Set([record.delivery?.prUrl, ...(record.delivery?.pullRequests ?? []).map(item => item.prUrl)].filter((url): url is string => !!url))]
+}
+/**
+ * A delivered Spec whose pull requests were all merged is closed: its work is in.
+ * Every delivered Spec is looked at, whoever built it, and far less often than the rails.
+ */
+export async function closeMergedSpecs(ports: Pick<RailPorts, 'projects' | 'merged' | 'changed'>): Promise<Array<{ projectId: string; id: number }>> {
+  const closed: Array<{ projectId: string; id: number }> = []
+  for (const { projectId, env } of ports.projects()) {
+    for (const record of listSpecRecords(env.projectHome)) {
+      if (record.state !== 'delivered') continue
+      const urls = deliveredPullRequests(record)
+      if (!urls.length) continue
+      let merged = true
+      for (const url of urls) if (!(await ports.merged(projectId, url).catch(() => false))) { merged = false; break }
+      if (!merged) continue
+      // It may have moved while GitHub was asked: only a Spec that is still delivered is closed.
+      const change = changeSpec(env, record.id, (current, at) => current.state === 'delivered' ? closeSpec(current, at) : current)
+      if (change.record.state !== 'closed') continue
+      ports.changed(projectId, change)
+      closed.push({ projectId, id: record.id })
+    }
+  }
+  return closed
+}
+
+/** How long after its delivery a pull request that stops merging cleanly still wakes its agent. */
+const CONFLICT_WATCH_MS = 7 * 24 * 60 * 60 * 1000
+/**
+ * A delivered pull request that no longer merges cleanly (another one went in first) wakes the agent that
+ * delivered it, once per head: on a rail it brings its branch up to date and delivers again; with the person
+ * present it tells them first. The CI of what it then delivers is watched again. Specs that share a pull
+ * request (a chain) wake only the one that delivered last. Looked at with the merges, far less often than the rails.
+ */
+/** Whether `record` was delivered after `other`; within the same millisecond the later Spec (a chain's next one) is. */
+export function deliveredLater(record: SpecRecord, other: SpecRecord): boolean {
+  const at = record.delivery?.deliveredAt ?? '', otherAt = other.delivery?.deliveredAt ?? ''
+  return at === otherAt ? record.id > other.id : at > otherAt
+}
+
+export async function wakeConflictedDeliveries(ports: Pick<RailPorts, 'projects' | 'ci' | 'say' | 'moved' | 'now'>): Promise<Array<{ projectId: string; id: number }>> {
+  const woken: Array<{ projectId: string; id: number }> = []
+  const now = ports.now().getTime()
+  for (const { projectId, env } of ports.projects()) {
+    const latest = new Map<string, SpecRecord>()
+    for (const record of listSpecRecords(env.projectHome)) {
+      if (record.state !== 'delivered' || !record.conversationId) continue
+      if (!(now - Date.parse(record.delivery?.deliveredAt ?? '') < CONFLICT_WATCH_MS)) continue
+      for (const url of deliveredPullRequests(record)) {
+        const seen = latest.get(url)
+        if (!seen || deliveredLater(record, seen)) latest.set(url, record)
+      }
+    }
+    for (const record of new Set(latest.values())) {
+      const checks = await ports.ci(projectId, record).catch(() => null)
+      if (checks?.state !== 'conflict') continue
+      const head = checks.head ?? record.delivery?.commits.at(-1) ?? ''
+      const state = readRailState(env, record.id) ?? fresh()
+      if (state.conflictFor === head) continue
+      const live = (record.mode ?? 'live') === 'live'
+      ports.say(record.conversationId!, live ? RAIL_TEXTS.conflictLive(checks.detail ?? '') : RAIL_TEXTS.conflict(checks.detail ?? ''), `delivered:${projectId}:${record.id}:conflict:${head}`)
+      const at = ports.now().toISOString()
+      // Watched again: what the agent delivers next has its checks read like any delivery's.
+      writeRailState(env, record.id, { ...state, conflictFor: head, wokenFor: head, finished: false, started: true, waiting: undefined,
+        log: [...state.log, { at, code: 'woken-conflict' as const, ...(checks.detail ? { detail: checks.detail.slice(0, 300) } : {}) }].slice(-LOG_LIMIT) })
+      ports.moved(projectId, record)
+      woken.push({ projectId, id: record.id })
+    }
+  }
+  return woken
+}
+
+/** The last thing the supervisor did for a Spec, and its whole log. */
+export function railLog(env: BuildEnv, id: number): { last?: RailLogLine; log: RailLogLine[] } {
+  const log = readRailState(env, id)?.log ?? []
+  return { ...(log.length ? { last: log[log.length - 1] } : {}), log }
+}

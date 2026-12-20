@@ -50,9 +50,9 @@ vi.mock('../../../../hooks/useSharedWebSocket', () => ({
 }))
 vi.mock('../../lib/agent-api', async (orig) => ({
   ...(await orig<typeof import('../../lib/agent-api')>()),
-  getMissionAutonomy: vi.fn(async () => ({
-    settings: { autoContinue: true, maxAutoContinuesPerDay: 6, backgroundMaxHours: 8 },
-    overrides: {}, defaults: { autoContinue: true, maxAutoContinuesPerDay: 6, backgroundMaxHours: 8 }, continues: [], applies: true,
+  getMissionPlanReminder: vi.fn(async () => ({
+    settings: { planNudge: true, planStaleMinutes: 10 },
+    overrides: {}, defaults: { planNudge: true, planStaleMinutes: 10 },
   })),
 }))
 
@@ -137,20 +137,6 @@ describe('AgentConversationHeader', () => {
     expect(screen.getByText('Greeting And Friendly Introduction')).toBeInTheDocument()
   })
 
-  it('names the conversation mode next to the title ("In Intent"), with icon and words', async () => {
-    const { MissionExtensionsProvider } = await import('../../context/MissionExtensionsContext')
-    const Icon = (props: { className?: string }) => <svg data-testid="header-mode-icon" {...props} />
-    render(
-      <MissionExtensionsProvider value={{ useConversationMode: () => ({ headerBadge: { label: 'In Intent', description: 'Intent mode', icon: Icon } }) }}>
-        <AgentConversationHeader />
-      </MissionExtensionsProvider>,
-    )
-    const badge = screen.getByTestId('mission-mode-badge-header')
-    expect(badge).toHaveTextContent('In Intent')
-    expect(badge).toHaveAttribute('title', 'Intent mode')
-    expect(screen.getByTestId('header-mode-icon')).toBeInTheDocument()
-  })
-
   it('gives a new mission the same header: its project, "New mission", and only what applies in ⋮', async () => {
     active = null
     renameConversation.mockClear()
@@ -181,12 +167,12 @@ describe('AgentConversationHeader', () => {
     expect(screen.getByTestId('agent-conv-copy-path')).toBeInTheDocument()
   })
 
-  it('Advanced… opens the mission\'s autonomy settings in place; closing the menu returns to it', async () => {
+  it('Advanced… opens the mission\'s plan reminder settings in place; closing the menu returns to it', async () => {
     render(<AgentConversationHeader />)
     fireEvent.click(screen.getByTestId('agent-conv-menu-trigger'))
     fireEvent.click(screen.getByTestId('agent-conv-advanced'))
-    expect(await screen.findByTestId('mission-autonomy-panel')).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByTestId('mission-autonomy-auto-continue')).toBeChecked())
+    expect(await screen.findByTestId('mission-plan-reminder-panel')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('mission-plan-reminder-nudge')).toBeChecked())
     expect(screen.queryByTestId('agent-conv-rename')).toBeNull()
     fireEvent.click(screen.getByText('Advanced'))
     expect(screen.getByTestId('agent-conv-rename')).toBeInTheDocument()

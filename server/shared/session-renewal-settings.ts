@@ -8,16 +8,9 @@
  * Zero-config: on for Intent sessions, off for plain missions. The app value
  * and a project's override are partial objects over the defaults (absent keys
  * follow the level below them); `null` clears an override.
- *
- * `resumeWith` is how a paused Intent's next session starts: from the
- * structured handoff Specrails builds when it pauses (`handoff`, the default,
- * no AI call) or by re-reading the persisted conversation (`history`).
  */
 
-export type SessionRenewalMode = 'off' | 'step-boundary'
-
-/** How a resumed Intent session is seeded: the handoff built at pause, or the conversation history. */
-export type SessionResumeWith = 'handoff' | 'history'
+type SessionRenewalMode = 'off' | 'step-boundary'
 
 export interface SessionRenewalSettings {
   mode: SessionRenewalMode
@@ -25,8 +18,6 @@ export interface SessionRenewalSettings {
   atPercent: number
   /** ...or once the context holds at least this many tokens. */
   atTokens: number
-  /** How a paused Intent's next session starts (pause, restart, Back to Intent). */
-  resumeWith: SessionResumeWith
 }
 
 /** An app value or a project override: only what it changes. */
@@ -35,9 +26,9 @@ export type SessionRenewalOverride = Partial<SessionRenewalSettings>
 /** The Core-session surfaces that can renew (Intent first; plain missions stay off). */
 export type SessionRenewalSurface = 'intent' | 'mission'
 
-export const SESSION_RENEWAL_DEFAULTS: Readonly<SessionRenewalSettings> = Object.freeze({ mode: 'step-boundary', atPercent: 60, atTokens: 200_000, resumeWith: 'handoff' })
+export const SESSION_RENEWAL_DEFAULTS: Readonly<SessionRenewalSettings> = Object.freeze({ mode: 'step-boundary', atPercent: 60, atTokens: 200_000 })
 
-export const SESSION_RENEWAL_BOUNDS = Object.freeze({
+const SESSION_RENEWAL_BOUNDS = Object.freeze({
   percent: { min: 10, max: 95 },
   tokens: { min: 20_000, max: 2_000_000 },
 })
@@ -49,7 +40,7 @@ export class SessionRenewalSettingsError extends Error {
   }
 }
 
-const KEYS = new Set(['mode', 'atPercent', 'atTokens', 'resumeWith'])
+const KEYS = new Set(['mode', 'atPercent', 'atTokens'])
 
 /**
  * Strict parse of an app value or project override. `null` clears it (returns
@@ -59,7 +50,7 @@ export function parseSessionRenewalSetting(value: unknown): SessionRenewalOverri
   if (value === null) return null
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new SessionRenewalSettingsError('sessionRenewal must be an object or null')
   const input = value as Record<string, unknown>
-  for (const key of Object.keys(input)) if (!KEYS.has(key)) throw new SessionRenewalSettingsError(`sessionRenewal.${key} is not a setting (mode, atPercent, atTokens, resumeWith)`)
+  for (const key of Object.keys(input)) if (!KEYS.has(key)) throw new SessionRenewalSettingsError(`sessionRenewal.${key} is not a setting (mode, atPercent, atTokens)`)
   const out: SessionRenewalOverride = {}
   if (input.mode !== undefined) {
     if (input.mode !== 'off' && input.mode !== 'step-boundary') throw new SessionRenewalSettingsError("sessionRenewal.mode must be 'off' or 'step-boundary'")
@@ -79,22 +70,29 @@ export function parseSessionRenewalSetting(value: unknown): SessionRenewalOverri
     }
     out.atTokens = input.atTokens
   }
-  if (input.resumeWith !== undefined) {
-    if (input.resumeWith !== 'handoff' && input.resumeWith !== 'history') throw new SessionRenewalSettingsError("sessionRenewal.resumeWith must be 'handoff' or 'history'")
-    out.resumeWith = input.resumeWith
-  }
   return Object.keys(out).length ? out : null
 }
 
-/** A stored value (JSON text): anything unreadable reads as "no override". */
+/**
+ * A stored value (JSON text): anything unreadable reads as "no override".
+ * `resumeWith` (how a paused Intent resumed; earlier versions stored it) is
+ * dropped, so an older value keeps its other keys.
+ */
 export function readSessionRenewalSetting(raw: string | null | undefined): SessionRenewalOverride | null {
   if (!raw) return null
-  try { return parseSessionRenewalSetting(JSON.parse(raw)) } catch { return null }
+  try {
+    const value = JSON.parse(raw) as unknown
+    if (value && typeof value === 'object' && !Array.isArray(value) && 'resumeWith' in value) {
+      const { resumeWith: _earlier, ...rest } = value as Record<string, unknown>
+      return parseSessionRenewalSetting(rest)
+    }
+    return parseSessionRenewalSetting(value)
+  } catch { return null }
 }
 
-export type SessionRenewalSource = 'default' | 'app' | 'project'
+type SessionRenewalSource = 'default' | 'app' | 'project'
 
-export interface ResolvedSessionRenewal extends SessionRenewalSettings {
+interface ResolvedSessionRenewal extends SessionRenewalSettings {
   /** Where each value came from. */
   source: Record<keyof SessionRenewalSettings, SessionRenewalSource>
 }
@@ -114,13 +112,11 @@ export function resolveSessionRenewal(input: { surface: SessionRenewalSurface; a
   const [mode, modeSource] = pick('mode')
   const [atPercent, percentSource] = pick('atPercent')
   const [atTokens, tokensSource] = pick('atTokens')
-  const [resumeWith, resumeSource] = pick('resumeWith')
   const missionOff = input.surface === 'mission'
   return {
     mode: missionOff ? 'off' : mode,
     atPercent,
     atTokens,
-    resumeWith,
-    source: { mode: missionOff ? 'default' : modeSource, atPercent: percentSource, atTokens: tokensSource, resumeWith: resumeSource },
+    source: { mode: missionOff ? 'default' : modeSource, atPercent: percentSource, atTokens: tokensSource },
   }
 }

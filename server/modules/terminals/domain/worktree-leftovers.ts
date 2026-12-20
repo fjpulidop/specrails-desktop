@@ -23,7 +23,7 @@ export interface LeftoverProcess {
   worktreePath: string
 }
 
-export interface LeftoverSelectionOptions {
+interface LeftoverSelectionOptions {
   /** Live roots whose whole trees are protected (owned by something that outlives this run). */
   protectedRootPids: readonly number[]
   /** The Specrails server process: itself, its ancestors and its git/ps children are protected. */

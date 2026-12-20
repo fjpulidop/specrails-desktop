@@ -11,7 +11,7 @@ export interface SlotHolder {
   label?: string
 }
 
-export interface SlotWaiter {
+interface SlotWaiter {
   position: number | null
   state: 'waiting' | 'stale'
   pid: number

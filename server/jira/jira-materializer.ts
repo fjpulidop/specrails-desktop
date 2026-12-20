@@ -171,7 +171,7 @@ export function mapIssueToTicket(
   }
 }
 
-export interface MaterializeResult {
+interface MaterializeResult {
   changedLocalIds: number[]
   maxUpdatedMs: number
   upserted: number

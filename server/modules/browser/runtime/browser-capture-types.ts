@@ -25,7 +25,7 @@ export interface CaptureRect {
 }
 
 /** One DOM element inside (or intersecting) the selection rectangle. */
-export interface CapturedNode {
+interface CapturedNode {
   /** Lowercase tag name, e.g. "button". */
   tag: string
   /** Resolved ARIA role (explicit role attr or implicit by tag), else null. */
@@ -44,7 +44,7 @@ export interface CapturedNode {
  *  computed-style strings (e.g. "16px", "rgb(59, 130, 246)"); empty/default
  *  values (transparent colour, 0px spacing, no border, "normal" line-height) are
  *  omitted so the digest stays small. */
-export interface TokenSet {
+interface TokenSet {
   color?: string
   backgroundColor?: string
   fontFamily?: string
@@ -62,7 +62,7 @@ export interface TokenSet {
 /** Exact design tokens derived from the selection's computed styles so a
  *  "clone this UI" spec carries precise values instead of guesses. A
  *  deterministic byproduct of the styles already collected — no extra CDP work. */
-export interface CapturedDesignTokens {
+interface CapturedDesignTokens {
   /** Schema version of this digest, for forward-compatible parsing. */
   contractVersion: number
   /** Tokens of the container/anchor element covering the selection. */
@@ -137,7 +137,7 @@ export interface ScreencastFrame {
 }
 
 /** One node in the hovered element's ancestor breadcrumb. */
-export interface BreadcrumbSegment {
+interface BreadcrumbSegment {
   /** Short human label, e.g. "div.container" or "button#cta". */
   label: string
   /** Stable-ish CSS selector to re-resolve this node (for up/down navigation). */
@@ -222,7 +222,7 @@ export interface BrowserContextHandle {
   isConnected?(): boolean
 }
 
-export interface LaunchContextOptions {
+interface LaunchContextOptions {
   userDataDir: string
   executablePath?: string
   viewport: { width: number; height: number }

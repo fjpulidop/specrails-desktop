@@ -13,7 +13,7 @@ import { WS_URL } from '../../../lib/ws-url'
 import { getDesktopTokenProtocol } from '../../../lib/auth'
 import { useSharedWebSocket } from '../../../hooks/useSharedWebSocket'
 
-export type TapflowPhase = 'unsupported' | 'not-installed' | 'installing' | 'installed' | 'starting' | 'running' | 'running-external' | 'failed'
+type TapflowPhase = 'unsupported' | 'not-installed' | 'installing' | 'installed' | 'starting' | 'running' | 'running-external' | 'failed'
 
 export interface TapflowStatus {
   phase: TapflowPhase
@@ -26,7 +26,7 @@ export interface TapflowStatus {
 }
 
 /** Scope of the server's app-level terminals (`APP_TERMINAL_SCOPE`). */
-export const TAPFLOW_TERMINAL_SCOPE = '__app__'
+const TAPFLOW_TERMINAL_SCOPE = '__app__'
 
 export function tapflowIsOn(phase: TapflowPhase): boolean {
   return phase === 'running' || phase === 'running-external' || phase === 'starting'
@@ -85,7 +85,7 @@ export function useTapflow() {
 }
 
 /** An xterm attached to a server PTY by id (the installer runs Tapflow's interactive setup in it). */
-export function InstallerTerminal({ sessionId, onExit }: { sessionId: string; onExit?: (code: number | null) => void }) {
+function InstallerTerminal({ sessionId, onExit }: { sessionId: string; onExit?: (code: number | null) => void }) {
   const host = useRef<HTMLDivElement>(null)
   const onExitRef = useRef(onExit)
   onExitRef.current = onExit

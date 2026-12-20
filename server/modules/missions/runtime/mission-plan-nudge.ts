@@ -12,9 +12,9 @@
 import { missionPlanFacts, openPlanConversationIds } from './mission-plan'
 import { PLAN_STALE_MS, decidePlanNudge, planNudgeText, type PlanNudgeDecision, type PlanNudgeReason } from './mission-supervisor'
 
-export interface PlanNudgeSettings { planNudge: boolean; planStaleMinutes: number }
+interface PlanNudgeSettings { planNudge: boolean; planStaleMinutes: number }
 
-export interface MissionPlanNudgerDeps {
+interface MissionPlanNudgerDeps {
   now(): number
   settings(conversationId: string): PlanNudgeSettings
   /** A turn runs in the mission (Desktop's or the agent's own). */
@@ -67,7 +67,7 @@ export class MissionPlanNudger {
         this.sending.add(conversationId)
         const facts = missionPlanFacts(conversationId)
         const minutes = facts ? Math.max(1, Math.round((this.deps.now() - facts.agentAt) / 60_000)) : 0
-        const delivered = await this.deps.steer(conversationId, planNudgeText(decision, minutes))
+        const delivered = await this.deps.steer(conversationId, planNudgeText(decision, minutes, facts?.toolCalls ?? 0))
         // Not delivered (the turn ended meanwhile): the next pass tries again.
         if (delivered) this.last.set(conversationId, { at: this.deps.now(), reasons: decision.reasons, steps: decision.steps.map((step) => step.position) })
       }

@@ -37,7 +37,7 @@ import { SessionCostProjection, type ConversationModel } from './session-cost'
  */
 
 /** Event types the accounting side of the projection reads; the others leave its inputs unchanged. */
-export const ACCOUNTING_EVENT_TYPES = ['session.opened', 'session.closed', 'turn.started', 'turn.tool', 'turn.completed', 'subagent.started', 'subagent.usage'] as const
+const ACCOUNTING_EVENT_TYPES = ['session.opened', 'session.closed', 'turn.started', 'turn.tool', 'turn.completed', 'subagent.started', 'subagent.usage'] as const
 
 /** One scope's Core session journal, read-only. */
 export interface SessionJournal {
@@ -77,7 +77,7 @@ export function openSessionJournal(file: string): SessionJournal | null {
 }
 
 /** The plan step a sub-agent launched now works on, from the session's own plan calls (missions' plan rules). */
-export interface PlanStepTracker {
+interface PlanStepTracker {
   observe(tool: ToolActivity): void
   step(subagent: { description: string }): PlanStepRef | null
 }
@@ -542,7 +542,7 @@ interface ConversationPass {
 }
 
 /** Event-loop time the rebuild took, slice by slice. */
-export interface SliceStats {
+interface SliceStats {
   slices: number
   units: number
   totalMs: number

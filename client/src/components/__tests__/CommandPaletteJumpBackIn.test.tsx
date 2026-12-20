@@ -41,7 +41,7 @@ vi.mock('../../context/UiModeContext', () => ({
 const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString()
 function conv(id: string, title: string, ago: number, pinned: string | null = 'p1'): AgentConversation {
   const at = minutesAgo(ago)
-  return { id, title, provider: 'claude', model: null, session_id: null, pinned_project_id: pinned, tier_level: 0, reasoning_effort: null, archivedAt: null, created_at: at, updated_at: at }
+  return { id, title, provider: 'claude', model: null, session_id: null, pinned_project_id: pinned, reasoning_effort: null, archivedAt: null, created_at: at, updated_at: at }
 }
 function inboxItem(id: string, ago: number, over: Partial<InboxItem> = {}): InboxItem {
   return {
@@ -76,8 +76,6 @@ vi.mock('../../features/missions/lib/agent-api', () => ({
   searchMissions: (...args: [string, number?, AbortSignal?]) => searchMissions(...args),
 }))
 
-let jobs: Array<{ id: string; command: string; status: string; started_at: string; finished_at?: string | null }> = []
-
 const asPlatform = (platform: string) => vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue(platform)
 const headings = () => Array.from(document.querySelectorAll('[cmdk-group-heading]')).map((el) => el.textContent ?? '')
 const jumpRows = () => within(screen.getByTestId('palette-group-jump-back-in')).getAllByRole('option')
@@ -87,8 +85,7 @@ const paletteOpen = () => screen.queryByPlaceholderText(/search/i) !== null
 async function openPalette(user: ReturnType<typeof userEvent.setup>) {
   await user.keyboard('{Control>}k{/Control}')
   await waitFor(() => expect(paletteOpen()).toBe(true))
-  // Settled once the jobs list of this opening answered.
-  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/projects/p1/jobs?limit=10'))
+  await waitFor(() => expect(screen.getByTestId('palette-group-jump-back-in')).toBeInTheDocument())
 }
 
 function digit(n: number, mods: KeyboardEventInit, target: EventTarget = document.activeElement ?? document.body) {
@@ -113,47 +110,38 @@ describe('CommandPalette: Jump back in', () => {
       unreadConversationIds: new Set(),
     }
     inboxItems = [inboxItem('q1', 10), inboxItem('r1', 60, { kind: 'blocked', action: 'resume-run', projectId: 'p1', projectName: 'Alpha' })]
-    jobs = [
-      { id: 'j-run', command: '/specrails:implement', status: 'running', started_at: minutesAgo(1), finished_at: null },
-      { id: 'j-old', command: '/specrails:old', status: 'completed', started_at: minutesAgo(900), finished_at: minutesAgo(899) },
-    ]
-    global.fetch = vi.fn().mockImplementation((url: string) => {
-      if (url.includes('/jobs')) return Promise.resolve({ ok: true, json: async () => ({ jobs }) })
-      if (url.includes('/config')) return Promise.resolve({ ok: true, json: async () => ({ commands: [] }) })
-      return Promise.resolve({ ok: false, json: async () => ({}) })
-    })
+    global.fetch = vi.fn().mockImplementation(() => Promise.resolve({ ok: false, json: async () => ({}) }))
   })
   afterEach(() => vi.restoreAllMocks())
 
-  it('leads the empty palette with ONE row about what needs you (it opens the inbox), then the recent missions and jobs with ⌘1–6', async () => {
+  it('leads the empty palette with ONE row about what needs you (it opens the inbox), then the recent missions with ⌘1–6', async () => {
     asPlatform('MacIntel')
     const user = userEvent.setup()
     render(<CommandPalette />)
     await openPalette(user)
-    await waitFor(() => expect(jumpIds()).toContain('palette-jump-job-j-run'))
+    await waitFor(() => expect(jumpIds()).toContain('palette-jump-mission-m-recent'))
 
     expect(headings()[0]).toBe('Jump back in')
     // No inbox item is listed here: the inbox is the list of what needs you.
     expect(jumpIds()).toEqual([
       'palette-jump-inbox',
-      'palette-jump-job-j-run', 'palette-jump-mission-m-recent', 'palette-jump-mission-m-other',
-      'palette-jump-mission-m-decision', 'palette-jump-mission-m-old', 'palette-jump-job-j-old',
+      'palette-jump-mission-m-recent', 'palette-jump-mission-m-other',
+      'palette-jump-mission-m-decision', 'palette-jump-mission-m-old',
     ])
-    const [inboxRow, job, recent, other, decision] = jumpRows()
+    const [inboxRow, recent, other, decision] = jumpRows()
     expect(inboxRow).toHaveTextContent('2 pending items')
     expect(inboxRow).toHaveTextContent('Open inbox')
     // The inbox row has no chord: ⌘1 is the first recent.
     expect(inboxRow).not.toHaveAttribute('aria-keyshortcuts')
-    expect(within(job).getByText('⌘1')).toBeInTheDocument()
-    expect(within(recent).getByText('⌘2')).toBeInTheDocument()
-    // The shared vocabulary: mission attention and job status through their mappers.
+    expect(within(recent).getByText('⌘1')).toBeInTheDocument()
+    expect(within(other).getByText('⌘2')).toBeInTheDocument()
+    // The shared vocabulary: mission attention through its mapper.
     expect(decision).toHaveAttribute('data-run-state', 'review')
-    expect(job).toHaveAttribute('data-run-state', 'working')
     // Project name only outside the active project.
     expect(other).toHaveTextContent('Beta')
     expect(recent).not.toHaveTextContent('Alpha')
-    expect(other).toHaveAttribute('aria-label', 'Beta mission, Beta, ⌘3')
-    expect(other).toHaveAttribute('aria-keyshortcuts', 'Meta+3')
+    expect(other).toHaveAttribute('aria-label', 'Beta mission, Beta, ⌘2')
+    expect(other).toHaveAttribute('aria-keyshortcuts', 'Meta+2')
   })
 
   it('shows no inbox row when nothing needs you, and opens the inbox from it', async () => {
@@ -161,7 +149,7 @@ describe('CommandPalette: Jump back in', () => {
     inboxItems = []
     const { unmount } = render(<CommandPalette />)
     await openPalette(user)
-    await waitFor(() => expect(jumpIds()).toContain('palette-jump-job-j-run'))
+    await waitFor(() => expect(jumpIds()).toContain('palette-jump-mission-m-recent'))
     expect(screen.queryByTestId('palette-jump-inbox')).toBeNull()
     unmount()
     inboxItems = [inboxItem('q1', 10)]
@@ -190,19 +178,15 @@ describe('CommandPalette: Jump back in', () => {
     expect(screen.queryByTestId('palette-group-jump-back-in')).toBeNull()
   })
 
-  it('does not list a row twice: jump rows leave the Missions and Jobs groups', async () => {
-    chat = { ...chat, conversations: [...chat.conversations, conv('m-ancient', 'Ancient idea', 2000)] }
-    jobs = [...jobs, { id: 'j-ancient', command: '/specrails:ancient', status: 'completed', started_at: minutesAgo(3000), finished_at: minutesAgo(2999) }]
+  it('does not list a row twice: jump rows leave the Missions group', async () => {
+    // Six rows fit: two more recent missions push the ancient one out of the group.
+    chat = { ...chat, conversations: [...chat.conversations, conv('m-later', 'Later idea', 600), conv('m-later2', 'Another idea', 700), conv('m-ancient', 'Ancient idea', 2000)] }
     const user = userEvent.setup()
     render(<CommandPalette />)
     await openPalette(user)
-    await waitFor(() => expect(jumpIds()).toContain('palette-jump-job-j-run'))
+    await waitFor(() => expect(jumpIds()).toContain('palette-jump-mission-m-recent'))
     const missions = within(screen.getByTestId('palette-group-missions')).getAllByTestId(/^palette-mission-/)
     expect(missions.map((m) => m.getAttribute('data-testid'))).toEqual(['palette-mission-m-ancient'])
-    const jobGroup = screen.getByText('Jobs').closest('[cmdk-group]') as HTMLElement
-    expect(within(jobGroup).getAllByRole('option')).toHaveLength(1)
-    expect(within(jobGroup).getByText('/specrails:ancient')).toBeInTheDocument()
-    expect(within(jobGroup).queryByText('/specrails:implement')).toBeNull()
   })
 
   it('⌘N opens that row and closes the palette, with each kind\'s own handler', async () => {
@@ -210,17 +194,17 @@ describe('CommandPalette: Jump back in', () => {
     const user = userEvent.setup()
     render(<CommandPalette />)
     await openPalette(user)
-    await waitFor(() => expect(jumpIds()).toContain('palette-jump-job-j-run'))
+    await waitFor(() => expect(jumpIds()).toContain('palette-jump-mission-m-recent'))
 
     digit(1, { metaKey: true })
     await waitFor(() => expect(paletteOpen()).toBe(false))
-    expect(navigate).toHaveBeenCalledWith('/jobs/j-run')
+    expect(selectConversation).toHaveBeenCalledWith('m-recent')
 
     await openPalette(user)
-    await waitFor(() => expect(jumpIds()).toContain('palette-jump-job-j-run'))
-    digit(2, { metaKey: true })
+    await waitFor(() => expect(jumpIds()).toContain('palette-jump-mission-m-decision'))
+    digit(3, { metaKey: true })
     await waitFor(() => expect(paletteOpen()).toBe(false))
-    expect(selectConversation).toHaveBeenCalledWith('m-recent')
+    expect(selectConversation).toHaveBeenCalledWith('m-decision')
     expect(openAgentPanel).toHaveBeenCalled()
     // Never an inbox action from a digit.
     expect(runPrimary).not.toHaveBeenCalled()
@@ -241,15 +225,15 @@ describe('CommandPalette: Jump back in', () => {
     const user = userEvent.setup()
     render(<CommandPalette />)
     await openPalette(user)
-    await waitFor(() => expect(jumpIds()).toContain('palette-jump-job-j-run'))
+    await waitFor(() => expect(jumpIds()).toContain('palette-jump-mission-m-recent'))
     const first = jumpRows()[1]
     expect(within(first).getByText('Ctrl+1')).toBeInTheDocument()
     expect(first).toHaveAttribute('aria-keyshortcuts', 'Control+1')
 
-    digit(2, { metaKey: true })
+    digit(1, { metaKey: true })
     expect(paletteOpen()).toBe(true)
     expect(selectConversation).not.toHaveBeenCalled()
-    digit(2, { ctrlKey: true })
+    digit(1, { ctrlKey: true })
     await waitFor(() => expect(paletteOpen()).toBe(false))
     expect(selectConversation).toHaveBeenCalledWith('m-recent')
   })
@@ -287,7 +271,7 @@ describe('CommandPalette: Jump back in', () => {
     const user = userEvent.setup()
     const { rerender } = render(<CommandPalette />)
     await openPalette(user)
-    await waitFor(() => expect(jumpIds()).toContain('palette-jump-job-j-run'))
+    await waitFor(() => expect(jumpIds()).toContain('palette-jump-mission-m-recent'))
     const before = jumpIds()
 
     // m-decision is now the newest and failed; the inbox count changes in place.
@@ -309,5 +293,4 @@ describe('CommandPalette: Jump back in', () => {
     // Re-sorted: m-decision is the open project's newest.
     await waitFor(() => expect(jumpIds()[1]).toBe('palette-jump-mission-m-decision'))
   })
-
 })

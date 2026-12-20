@@ -8,7 +8,7 @@
 
 import { type ProviderAdapter, type ProviderId, UnknownProviderError } from './types'
 
-export type AdapterKind = 'cli' | 'local'
+type AdapterKind = 'cli' | 'local'
 
 const _registry = new Map<ProviderId, ProviderAdapter>()
 const _kinds = new Map<ProviderId, AdapterKind>()

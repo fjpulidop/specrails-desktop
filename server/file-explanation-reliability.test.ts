@@ -7,7 +7,7 @@ import { initDb, type DbInstance } from './db'
 import { FileSummaryManager, readSummary, writeSummary, summaryFilePath, CURRENT_PROMPT_VERSION, isSummaryMetadataStale, __resetDesktopSummaryStateForTests, type GenerateOutput, type SummaryLanguage } from './modules/code/runtime/file-summary-manager'
 import { FileStoryManager } from './modules/code/runtime/file-story-manager'
 import { getFileStory, getContribution, setContributionSummary, migrateFileStoryMetadata } from './modules/code/runtime/file-story'
-import { recordProvenanceForJob } from './modules/code/runtime/file-provenance'
+import { seedProvenance } from './modules/code/runtime/__fixtures__/provenance-rows'
 
 const output = (summary = 'Visible responsibility'): GenerateOutput => ({ summary, model: 'fixture', provider: 'claude', costUsd: 0.001, tokensIn: 1, tokensOut: 1, durationMs: 1 })
 const hash = (text: string) => createHash('sha256').update(text).digest('hex')
@@ -27,7 +27,7 @@ function manager(overrides: Partial<ConstructorParameters<typeof FileSummaryMana
 }
 function request(relPath = 'app.ts') { return { projectPath: root, projectId: 'p', projectSlug: 'p', repositoryId: 'api', relPath, triggeredBy: { kind: 'user' as const, id: 'fixture', ticketId: null } } }
 function intervention(index = 1, truncated = false) {
-  return recordProvenanceForJob(db, 'p', 'job-' + index, index, [{ path: 'app.ts', status: 'M' }], index,
+  return seedProvenance(db, 'job-' + index, index, [{ path: 'app.ts', status: 'M' }], index,
     new Map([['app.ts', { patch, truncated }]]), 'api')[0]!.id
 }
 const explainRequest = (provenanceId: number) => ({ projectId: 'p', repository: { repositoryId: 'api' }, relPath: 'app.ts', provenanceId })

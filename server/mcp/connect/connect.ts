@@ -73,7 +73,7 @@ export function findOnPath(bin: string, cenv: ConnectEnv): string | null {
   return null
 }
 
-export interface ClientDetection {
+interface ClientDetection {
   client: ConnectClient
   /** The CLI on PATH, or a config home exists. */
   installed: boolean
@@ -114,7 +114,7 @@ export function detectClients(entry: BridgeEntry | null, cenv: ConnectEnv = defa
   })
 }
 
-export interface ConnectRequest {
+interface ConnectRequest {
   client: ConnectClient
   scope?: ConnectScope
   projectDir?: string
@@ -124,7 +124,7 @@ export interface ConnectRequest {
   force?: boolean
 }
 
-export interface ConnectResult {
+interface ConnectResult {
   client: ConnectClient
   scope: ConnectScope
   file: string

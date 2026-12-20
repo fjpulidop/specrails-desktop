@@ -1,64 +1,63 @@
-# specrails-desktop documentation
+# Specrails Desktop documentation
 
-Welcome. These guides are written for **you, the user**: how to get specrails-desktop running, how to use each feature, and what to do when something looks off.
+These pages explain how to install Specrails Desktop, how its features work and what to do when something looks wrong. The in-app user guide lives in [`guide/`](guide/). Contributors and people building on the local API should read [`internals/`](internals/README.md).
 
-If you're contributing to the app itself or building on its API, head over to [`internals/`](internals/) for the technical deep dive.
+## How work flows
 
-## Exclusively for agents
+1. In a **mission** (a conversation), the agent helps you write an **Intent**: the problem, the outcome and how you will know it is done.
+2. A fresh reader marks what is unclear. You save the Intent as a **Spec** with acceptance criteria.
+3. One agent builds the Spec, either **live** with you present or **alone on a rail**, where a supervisor keeps it going within the Spec's rules and your spending limits.
+4. Core verifies the work on your machine, an independent review checks it, and Specrails delivers it as a pull request.
 
-When asked to connect to Specrails MCP, read [the agent runbook](agents/mcp.md). It covers Claude and Codex, preserves existing servers and requires a real read-only verification.
+Specs can be linked into **chains**. The **inbox** lists what needs you.
+
+## For agents
+
+When asked to connect to Specrails MCP, read [the agent runbook](agents/mcp.md). It covers Claude Code and Codex, keeps existing servers and requires a real read-only check.
 
 ## Start here
 
-1. [Getting started](getting-started.md) — install the app, register your first project, run your first pipeline. ~10 minutes.
+- [Getting started](getting-started.md): install the app, add a project, define and deliver your first Spec.
 
-## Doing things
+## Guides
 
-| Guide | Use it when… |
-|-------|-------------|
-| [Creating specs](creating-specs.md) | …you want to draft a spec, compare two specs, save a draft, split a big epic, or refine an existing spec |
-| [Projects with several repositories](multi-repo-projects.md) | …your product spans frontend, backend or other repos and needs one shared backlog |
-| [Messages during a mission](agent-live-steering.md) | …you want to give the agent new instructions while it is working |
-| [Mission applications and process logs](mission-processes.md) | …you want to launch an application, stop it reliably or inspect its output |
-| [Running pipelines](running-pipelines.md) | …you want to launch the AI pipeline against a spec, manage rails, pick agent profiles, or install plugins |
-| [Programmatic agent runtime](internals/programmatic-agent-runtime.md) | …you want separate phases, a provider per role, a local model, or explicit workflow recovery |
-| [Using Codex](codex.md) | …you added a project with OpenAI's Codex CLI instead of (or alongside) Claude |
-| [Tracking cost](tracking-cost.md) | …you want to see what AI is costing you and which specs are the most expensive |
-| [Customising the app](customizing.md) | …you want to change theme, configure settings, set a budget, or turn on telemetry |
-| [Terminal panel](terminal.md) | …you want to use the built-in terminal: shortcuts, shell integration, drag-and-drop |
-| [MCP server](mcp.md) | …you want to drive the app from an MCP client (Codex, Claude Desktop, Cursor, your own agent) |
-| [CLI reference](cli.md) | …you want to drive specrails-desktop from the terminal instead of (or alongside) the dashboard |
+| Guide | Use it when you want to… |
+|-------|--------------------------|
+| [Creating Specs](creating-specs.md) | define an Intent, save it as a Spec, build it live or on a rail, link Specs into chains |
+| [Projects with several repositories](multi-repo-projects.md) | work on a product that spans several repositories |
+| [Messages during a mission](agent-live-steering.md) | give the agent new instructions while it works |
+| [Mission applications and process logs](mission-processes.md) | start an application, stop it or read its output |
+| [Exploring files](code-explorer.md) | browse a project's repositories read-only |
+| [Using Codex](codex.md) | use the Codex CLI instead of, or alongside, Claude Code |
+| [Local AI engines](local-providers.md) | connect an OpenAI-compatible local endpoint |
+| [Tracking cost](tracking-cost.md) | see what AI costs you and set spending limits |
+| [Subscription usage](subscription-usage.md) | see how much of your Claude or Codex plan is left |
+| [Customising the app](customizing.md) | change the theme and settings |
+| [Terminal panel](terminal.md) | use the built-in terminal |
+| [Detachable mission windows](features/detachable-mission-windows.md) | open a mission in its own window |
+| [Jira integration](jira-integration-plan.md) | keep a Jira issue in step with each Spec |
+| [MCP server](mcp.md) | drive Specrails from an MCP client |
+| [CLI reference](cli.md) | start the app, manage projects or connect an MCP client from the terminal |
+| [CI and releases](ci-cd.md) | understand how Desktop is checked and published |
 
-## Platform-specific notes
+## Platform notes
 
-- [macOS](platforms/macos.md) — Finder/Dock launches, PATH resolution, broken-symlink diagnostics
-- [Windows](platforms/windows.md) — installer formats, SmartScreen, PowerShell, ConPTY
+- [macOS](platforms/macos.md): Finder and Dock launches, PATH resolution
+- [Windows](platforms/windows.md): installers, SmartScreen, PowerShell, ConPTY
+- [Windows feature parity](platforms/windows-parity.md): what is checked on Windows
 
-## Looking for something specific?
+## Quick answers
 
-- **"How do I install it?"** → [Getting started](getting-started.md#install)
-- **"How do I add a project?"** → [Getting started](getting-started.md#add-a-project)
-- **"Quick vs Explore mode?"** → [Creating specs › Creating a spec](creating-specs.md#creating-a-spec)
-- **"How do I compare two specs?"** → [Creating specs › Compare two specs side by side](creating-specs.md#compare-two-specs-side-by-side)
-- **"What's a draft?"** → [Creating specs › Drafts](creating-specs.md#drafts)
-- **"What's SMASH?"** → [Creating specs › SMASH a big spec](creating-specs.md#smash-a-big-spec)
-- **"What's a rail?"** → [Running pipelines › Rails](running-pipelines.md#rails)
-- **"What's an agent profile?"** → [Running pipelines › Agent profiles](running-pipelines.md#agent-profiles)
-- **"How do I install Serena?"** → [Running pipelines › Plugins](running-pipelines.md#plugins)
-- **"How much did I spend last week?"** → [Tracking cost](tracking-cost.md)
-- **"How do I change the theme?"** → [Customising the app › Themes](customizing.md#themes)
-- **"How do I set a daily budget?"** → [Customising the app › Budget](customizing.md#budget)
-- **"How do I connect Codex CLI or the desktop app?"** → [Codex MCP setup and verification](agents/mcp.md)
-- **"How do I connect an MCP client (Claude Desktop / Cursor)?"** → [MCP server](mcp.md#connecting-a-client)
+- **How do I install it?** See [Getting started](getting-started.md).
+- **What is a rail?** A Spec built by one agent with nobody present. See [Creating Specs](creating-specs.md#building-it).
+- **How do I cap spending?** See [Tracking cost](tracking-cost.md#spending-limits).
+- **How do I connect Claude Code or Codex over MCP?** See [the agent runbook](agents/mcp.md) or [MCP server](mcp.md#connecting-a-client).
 
 ## Internals
 
-If you're hacking on the app, building on its API, or just curious about how it works:
-
-- [Architecture](internals/architecture.md) — server modules, client layout, WebSocket protocol
-- [API reference](internals/api-reference.md) — REST routes catalogue
-- [Configuration](internals/configuration.md) — env vars, kill switches, advanced settings
-- [Operations runbook](internals/operations-runbook.md) — start/stop, recovery, backups
-- [OpenSpec workflow](internals/openspec-workflow.md) — `opsx:*` change lifecycle (used by the app itself)
-- [Profiles deep dive](internals/profiles.md) — agent profile internals
-- [Adding a provider](internals/adding-a-provider.md) — one-file guide to wiring a new AI CLI adapter
+- [Architecture](internals/architecture.md): server modules, client layout, WebSocket protocol
+- [API reference](internals/api-reference.md): REST routes and WebSocket events
+- [Configuration](internals/configuration.md): settings, environment variables, switches
+- [Operations runbook](internals/operations-runbook.md): start, stop, recovery
+- [Adding a provider](internals/adding-a-provider.md): wiring a new AI CLI
+- [All internals](internals/README.md)

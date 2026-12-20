@@ -9,7 +9,7 @@ const reply = (patch: string, truncated = false) => ({ ok: true, json: async () 
 describe('RecordedDiff', () => {
   it('renders stored evidence as text with old/new line numbers and an explicit historical boundary', async () => {
     global.fetch = vi.fn().mockResolvedValue(reply('@@ -7,1 +9,1 @@\n-old\n+<img src=x onerror=alert(1)>'))
-    const { container } = render(<RecordedDiff path="src/a.ts" jobId="run-a" />)
+    const { container } = render(<RecordedDiff path="src/a.ts" runId="run-a" />)
     await screen.findByText('+<img src=x onerror=alert(1)>')
     expect(container.querySelector('img')).toBeNull()
     expect(container.querySelector('[data-kind="removed"]')).toHaveTextContent('7-old')
@@ -19,7 +19,7 @@ describe('RecordedDiff', () => {
 
   it('distinguishes missing evidence from transient failure and allows retry', async () => {
     global.fetch = vi.fn().mockResolvedValueOnce({ ok: false, status: 500 }).mockResolvedValueOnce({ ok: false, status: 404 })
-    render(<RecordedDiff path="removed.ts" jobId="run-a" />)
+    render(<RecordedDiff path="removed.ts" runId="run-a" />)
     await screen.findByRole('alert')
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     await screen.findByText(/Diff unavailable/)
@@ -34,7 +34,7 @@ describe('RecordedDiff', () => {
       if (String(url).includes('/old/')) { oldSignal = opts?.signal as AbortSignal; return new Promise<Response>((resolve) => { completeOld = resolve }) }
       return Promise.resolve(reply('@@ -1 +1 @@\n+current repo'))
     })
-    const tree = (id: string) => <CodeRepositoryContext.Provider value={{ apiBase: '/api/projects/p1/repositories/' + id, repositoryId: id, isPrimary: false }}><RecordedDiff path="same.ts" jobId="same-run" /></CodeRepositoryContext.Provider>
+    const tree = (id: string) => <CodeRepositoryContext.Provider value={{ apiBase: '/api/projects/p1/repositories/' + id, repositoryId: id, isPrimary: false }}><RecordedDiff path="same.ts" runId="same-run" /></CodeRepositoryContext.Provider>
     const { rerender } = render(tree('old'))
     rerender(tree('new'))
     await screen.findByText('+current repo')
@@ -46,7 +46,7 @@ describe('RecordedDiff', () => {
 
   it('bounds rendered patch lines and explains server-side and display truncation', async () => {
     global.fetch = vi.fn().mockResolvedValue(reply('@@ -0,0 +1,2500 @@\n' + Array.from({ length: 2500 }, (_, index) => '+line-' + index).join('\n'), true))
-    const { container } = render(<RecordedDiff path="large.ts" jobId="run-a" />)
+    const { container } = render(<RecordedDiff path="large.ts" runId="run-a" />)
     await screen.findByText(/stored patch is incomplete/)
     expect(screen.getByText(/Preview limited to 2000 lines/)).toBeInTheDocument()
     expect(container.querySelectorAll('[data-kind]')).toHaveLength(2000)
@@ -54,11 +54,10 @@ describe('RecordedDiff', () => {
   })
   it('bounds a single pathological line without presenting it as complete', async () => {
     global.fetch = vi.fn().mockResolvedValue(reply('@@ -0,0 +1 @@\n+' + 'x'.repeat(300_000)))
-    const { container } = render(<RecordedDiff path="minified.js" jobId="run-a" />)
+    const { container } = render(<RecordedDiff path="minified.js" runId="run-a" />)
     await screen.findByText(/Preview limited/)
     const text = [...container.querySelectorAll('code')].map((element) => element.textContent).join('\n')
     expect(text.length).toBeLessThanOrEqual(256_000)
     expect(container.querySelectorAll('[data-kind]')).toHaveLength(2)
   })
-
 })

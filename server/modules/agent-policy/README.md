@@ -11,11 +11,12 @@ credential-touching tool calls inside agent turns (Claude runs with
 | --- | --- |
 | Deny rules (non-git) and run-directory reasoning | [domain/rules.ts](domain/rules.ts) |
 | Busy-wait steering (agent-facing, interactive sessions only) | [domain/busy-wait.ts](domain/busy-wait.ts), `evaluateGuidance` in [domain/rules.ts](domain/rules.ts) |
+| Detached-process steering (agent-facing, builds only) | [domain/detached.ts](domain/detached.ts), `evaluateGuidance` in [domain/rules.ts](domain/rules.ts) |
 | Execution-slot steering (agent-facing, any session whose project declares classes) | [domain/slots.ts](domain/slots.ts); the ledger the hook reads is written by [execution-slots](../execution-slots/README.md) |
-| Run directories and the interactive run profile the hook reads | [domain/run-dirs.ts](domain/run-dirs.ts); `shareRunDirectories`, `markInteractiveRunDirectory` in [adapters/install.ts](adapters/install.ts) |
+| The interactive run profile the hook reads | [domain/run-profile.ts](domain/run-profile.ts); `markInteractiveRunDirectory` in [adapters/install.ts](adapters/install.ts) |
 | Git rules (shared with the app's push path) | [../../git-guardrails.ts](../../git-guardrails.ts) |
 | Shell reading (separators, `cd`, wrappers, nested scripts, heredocs) | [domain/shell.ts](domain/shell.ts) |
-| Denial marker and its recognition in streams | [domain/denial.ts](domain/denial.ts) |
+| Denial marker and its recognition | [domain/denial.ts](domain/denial.ts) |
 | Merging our hook into Claude settings (owned entries only) | [domain/settings.ts](domain/settings.ts) |
 | Spooled denial format | [domain/report.ts](domain/report.ts) |
 | Hook process contract, fail-open policy, git facts from files | [hook/policy-hook.ts](hook/policy-hook.ts), [hook/main.ts](hook/main.ts) |
@@ -30,16 +31,30 @@ Worktree installation lives in [worktree-overlay.ts](../../worktree-overlay.ts)
 
 ## Busy-wait steering
 
-A run directory marked interactive (`markInteractiveRunDirectory`: Intent
-worktrees, whose sessions are notified when a background command ends) gets
+A directory marked interactive (`markInteractiveRunDirectory`: `server/index.ts`
+marks every directory a Spec's build turn works in, before the turn; those
+sessions are notified when a background command ends) gets
 `evaluateGuidance` after the deny list: a foreground Bash call that
 busy-waits (`while`/`until` loops that sleep, loops or sleeps of 5 s or more
 next to process probes, `for` loops sleeping 5 s or more per pass, a single
 sleep of 60 s or more) is turned back with advice to run it in the background
 (`run_in_background: true` passes). Short sleeps in sequences, bounded retries
 and loops bounded by `timeout ≤ 60s` pass. The answer has no `systemMessage`
-and no policy marker: no mission row, no audit entry. Headless rails and loops
-are never marked. Stack-neutral: no tool or engine name is special.
+and no policy marker: no mission row, no audit entry. Unmarked directories are
+never steered. Stack-neutral: no tool or engine name is special.
+
+## Detached-process steering
+
+In the same interactive directories (a Spec's build), a Bash call that leaves a
+process running after it ends is turned back, background option or not: `nohup`,
+`setsid` or `disown` anywhere, or a command ending in `&` with no `wait`, `kill`,
+`pkill` or `killall` after it and no `trap` in the command line. Only the agent
+would know it is there; the advice points to `specrails_system` background
+start, which runs it in the build's checkout and shows it in the mission's
+Processes with its log and a stop. Parallel work the command waits for, a server
+started and stopped by the same command, and a backgrounded `timeout …` pass.
+Same channel as busy-wait steering: no `systemMessage`, no marker, no audit entry.
+Stack-neutral.
 
 ## Execution-slot steering
 

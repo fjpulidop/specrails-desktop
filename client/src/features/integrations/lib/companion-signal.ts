@@ -61,7 +61,7 @@ export async function decodeSignal(token: string): Promise<string> {
   throw new Error(`unknown signal codec tag: ${t[0]}`)
 }
 
-export interface OfferInput {
+interface OfferInput {
   language?: string
   hubInstanceId: string
   hubName: string
@@ -74,7 +74,7 @@ export async function encodeOffer(o: OfferInput): Promise<string> {
   return encodeSignal(JSON.stringify({ k: 'offer', v: 2, hub: o.hubInstanceId, name: o.hubName, sdp: o.sdp, sec: o.secret, language: o.language }))
 }
 
-export interface AnswerParsed {
+interface AnswerParsed {
   sdp: string
   deviceName: string
   platform: string

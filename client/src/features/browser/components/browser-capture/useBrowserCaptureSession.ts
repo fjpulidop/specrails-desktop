@@ -24,10 +24,10 @@ import {
   startFrameStatsReporter,
 } from '../../lib/browser-frame-pipeline'
 
-export type SessionStatus = 'connecting' | 'ready' | 'error'
+type SessionStatus = 'connecting' | 'ready' | 'error'
 
 /** State of the session's popup stack (OAuth login windows). Null = no popups. */
-export interface PopupState {
+interface PopupState {
   count: number
   /** True while the screencast + input show the TOP popup (vs the root page). */
   active: boolean
@@ -35,7 +35,7 @@ export interface PopupState {
   url: string | null
 }
 
-export interface BrowserSessionState {
+interface BrowserSessionState {
   status: SessionStatus
   errorMsg: string | null
   url: string | null
@@ -54,7 +54,7 @@ export interface BrowserSessionState {
   popupError: string | null
 }
 
-export interface UseBrowserCaptureSession extends BrowserSessionState {
+interface UseBrowserCaptureSession extends BrowserSessionState {
   canvasRef: React.RefObject<HTMLCanvasElement | null>
   forwardInput: (e: BrowserInputEvent) => void
   navigate: (action: 'goto' | 'back' | 'forward' | 'reload', url?: string) => Promise<void>

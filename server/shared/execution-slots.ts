@@ -10,7 +10,7 @@
  * default is no class at all, and the app offers one generic preset, `heavy`.
  */
 
-export type ExecutionSlotScope = 'project' | 'machine'
+type ExecutionSlotScope = 'project' | 'machine'
 
 export interface ExecutionSlotClassSetting {
   /** Lowercase letters, digits and `-` (Core's class alphabet, at most 64). */
@@ -29,18 +29,18 @@ export interface ExecutionSlotClassSetting {
 
 export const EXECUTION_SLOT_CLASSES_MAX = 16
 export const EXECUTION_SLOT_CAPACITY_MAX = 16
-export const EXECUTION_SLOT_ENTRIES_MAX = 32
-export const EXECUTION_SLOT_GLOB_MAX = 200
-export const EXECUTION_SLOT_MAX_WAIT_SEC = 86_400
+const EXECUTION_SLOT_ENTRIES_MAX = 32
+const EXECUTION_SLOT_GLOB_MAX = 200
+const EXECUTION_SLOT_MAX_WAIT_SEC = 86_400
 /** Core's class alphabet (`execution-slots.ts` CLASS_NAME). */
 export const SLOT_CLASS_NAME_RE = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/
 /** Core's scope alphabet: a project slug (`machine` is the shared scope). */
-export const SLOT_SCOPE_KEY_RE = /^[a-z0-9](?:[a-z0-9-]{0,126}[a-z0-9])?$/
+const SLOT_SCOPE_KEY_RE = /^[a-z0-9](?:[a-z0-9-]{0,126}[a-z0-9])?$/
 export const MACHINE_SLOT_SCOPE = 'machine'
 /** An executable basename: no path, no leading dot or dash. */
 const COMMAND_RE = /^[A-Za-z0-9_+][A-Za-z0-9._+-]{0,63}$/
 /** The host's own wrapper: never shimmed. */
-export const SLOT_WRAPPER_NAME = 'sr-slot'
+const SLOT_WRAPPER_NAME = 'sr-slot'
 /** The record of a project's classes beside its shims (`~/.specrails/bin/projects/<slug>/`). */
 export const SLOT_LEDGER_FILE = '.slot-classes.json'
 

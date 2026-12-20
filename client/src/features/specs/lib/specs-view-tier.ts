@@ -12,7 +12,7 @@ export function isSpecsViewTier(v: unknown): v is SpecsViewTier {
 const isTier = isSpecsViewTier
 
 /** The app-wide Density setting as a board tier: compact rows, comfortable post-its. */
-export function defaultSpecsViewTier(): SpecsViewTier {
+function defaultSpecsViewTier(): SpecsViewTier {
   return getA11yPrefs().density === 'compact' ? 'row' : DEFAULT_SPECS_VIEW_TIER
 }
 

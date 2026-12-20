@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gateToVerificationCommand, humanOnlyRules, parseRulesInventory, specFromRule } from './domain'
+import { gateToVerificationCommand, parseRulesInventory, specFromRule } from './domain'
 
 const D5 = {
   generatedAt: '2026-11-10T09:00:00Z',
@@ -25,8 +25,6 @@ describe('project rules inventory (annex D.5)', () => {
     expect(inventory.rules[0].id).toBe('index-0')
     expect(inventory.classification).toBeNull()
     expect(inventory.dropped).toBe(2)
-    expect(humanOnlyRules(inventory)).toEqual([{ text: 'App settings are a modal; project settings are a route', source: 'AGENTS.md:101' }])
-    expect(humanOnlyRules(null)).toEqual([])
   })
 
   it('rejects documents that are not an inventory', () => {

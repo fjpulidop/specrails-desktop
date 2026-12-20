@@ -25,7 +25,7 @@ const COMMAND_TIMEOUT_MS = 5_000
 // -b: never block on stat() of an unreachable network mount; -w: hide the resulting warnings.
 const LSOF_NONBLOCKING = ['-b', '-w']
 
-export interface ListenerScan {
+interface ListenerScan {
   supported: boolean
   listeners: Listener[]
   scannedAt: number

@@ -9,12 +9,10 @@ import { tourRunning } from '../features/onboarding/lib/tour-model'
 import type { ConceptHintId } from '../lib/interface-level'
 
 /** Each hint's glossary entry. */
-export const CONCEPT_HINT_TOPICS: Record<ConceptHintId, HelpTopicId> = {
+const CONCEPT_HINT_TOPICS: Record<ConceptHintId, HelpTopicId> = {
   mission: 'glossaryMission',
-  intent: 'glossaryIntent',
   spec: 'glossarySpec',
   rail: 'glossaryRail',
-  loop: 'glossaryLoop',
 }
 
 /**

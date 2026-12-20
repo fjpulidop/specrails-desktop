@@ -1,0 +1,136 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, waitFor } from '../../../../test-utils'
+
+let wsHandler: ((msg: unknown) => void) | null = null
+vi.mock('../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => ({ registerHandler: vi.fn((_id: string, fn: (msg: unknown) => void) => { wsHandler = fn }), unregisterHandler: vi.fn(), connectionStatus: 'connected' }) }))
+
+import { OPEN_MISSION_EVENT } from '../../../../lib/mission-events'
+import { specChainsStore } from '../../../specs/lib/spec-chains-store'
+import type { RailRow, SpecChain } from '../../../specs/lib/spec-record'
+import { SpecRailsList } from '../SpecRailsList'
+
+const row = (over: Partial<RailRow> = {}): RailRow => ({ id: 7, title: 'Export customers', standing: 'working', conversationId: 'conv-7', workedMs: 125_000, spentUsd: 1.25, limit: { minutes: 240, spendUsd: null }, criteria: { total: 4, proven: 1 }, last: { at: new Date().toISOString(), code: 'continued' }, updatedAt: '', ...over })
+let rails: RailRow[]
+let limitSpent: string | undefined
+let chains: SpecChain[]
+let opened: string[]
+const hearOpen = ((event: CustomEvent<{ conversationId: string }>) => { opened.push(event.detail.conversationId) }) as EventListener
+
+beforeEach(() => {
+  rails = []; chains = []; opened = []; wsHandler = null; limitSpent = undefined
+  specChainsStore.reset()
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => new Response(JSON.stringify(String(input).endsWith('/spec-chains') ? { chains } : { rails, capacity: 2, ...(limitSpent ? { limitSpent } : {}) }), { status: 200, headers: { 'content-type': 'application/json' } })))
+  window.addEventListener(OPEN_MISSION_EVENT, hearOpen)
+})
+afterEach(() => { window.removeEventListener(OPEN_MISSION_EVENT, hearOpen) })
+
+describe('the rails of a project', () => {
+  it('says what will show there while there are none', async () => {
+    render(<SpecRailsList projectId="p1" />)
+    expect(await screen.findByTestId('spec-rails-empty')).toHaveTextContent('No rails yet')
+  })
+
+  it('shows the chains of the project first, each with its Specs in order, and keeps one in sight until its Specs close', async () => {
+    const member = (id: number, state: SpecChain['members'][number]['state'], over: Partial<SpecChain['members'][number]> = {}) => ({ id, title: `Spec ${id}`, state, criteria: { total: 2, proven: 0 }, finished: state === 'closed', ...over })
+    const chain = (over: Partial<SpecChain>): SpecChain => ({ id: 'K1', name: 'Milestone 1', state: 'running', standing: 'working', total: 2, done: 0, current: 7, createdAt: '', updatedAt: '', members: [member(7, 'building', { conversationId: 'conv-7' }), member(8, 'saved', { waitsFor: 7 })], ...over })
+    chains = [chain({}), chain({ id: 'K2', name: 'Delivered, not merged', state: 'done', standing: 'done', done: 1, total: 1, members: [member(3, 'delivered', { finished: true })] }), chain({ id: 'K3', name: 'Merged long ago', state: 'done', standing: 'done', members: [member(1, 'closed')] })]
+    rails = [row(), row({ id: 9, title: 'Built alone', conversationId: 'conv-9' })]
+    render(<SpecRailsList projectId="p1" />)
+    const shown = await screen.findAllByTestId('spec-chain')
+    expect(shown.map((item) => item.getAttribute('data-chain-id'))).toEqual(['K1', 'K2'])
+    expect(shown[0]).toHaveTextContent('Milestone 1')
+    expect(shown[0]).toHaveTextContent('Waits for #7')
+    // Each Spec once: the one of the chain on a rail now says in its chain's row what its rail has done...
+    const first = (await screen.findAllByTestId('chain-member'))[0]!
+    await waitFor(() => expect(first).toHaveTextContent('1/4 shown'))
+    expect(first).toHaveTextContent('2m 5s')
+    expect(first.querySelector('[data-testid="spec-rail-line"]')).not.toBeNull()
+    // ...and is not listed again under it: the rails below are the Specs built alone.
+    const rows = await screen.findAllByTestId('spec-rail-row')
+    expect(rows.map((item) => item.getAttribute('data-spec-id'))).toEqual(['9'])
+    expect(screen.getByTestId('spec-rails-summary')).toHaveTextContent('2 rails')
+    expect(screen.getByTestId('spec-chains').compareDocumentPosition(screen.getByTestId('spec-rails-summary')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('says at the top why the rails wait while a spending limit is used up, with the waiting row paused and its line', async () => {
+    limitSpent = "Today's spend of $20.00 has reached the project's daily limit of $20.00."
+    rails = [row({ standing: 'paused-limit', last: { at: new Date().toISOString(), code: 'waiting-limit', detail: limitSpent } })]
+    render(<SpecRailsList projectId="p1" />)
+    expect(await screen.findByTestId('spec-rails-limit-spent')).toHaveTextContent(`Rails wait: ${limitSpent}`)
+    expect(screen.getByTestId('spec-rail-row')).toHaveAttribute('data-standing', 'paused-limit')
+    expect(screen.getByTestId('spec-rail-row')).toHaveTextContent('Paused: spending limit')
+    expect(screen.getByTestId('spec-rail-line')).toHaveTextContent(`Waiting for a spending limit to reset or be raised. ${limitSpent}`)
+  })
+
+  it('says nothing about limits while none is used up', async () => {
+    rails = [row()]
+    render(<SpecRailsList projectId="p1" />)
+    await screen.findByTestId('spec-rail-row')
+    expect(screen.queryByTestId('spec-rails-limit-spent')).toBeNull()
+  })
+
+  it('shows a chain that was not launched even while nothing is on a rail', async () => {
+    chains = [{ id: 'K1', name: 'Plan', state: 'draft', standing: 'ready', total: 1, done: 0, createdAt: '', updatedAt: '', members: [{ id: 5, title: 'First', state: 'saved', criteria: { total: 1, proven: 0 }, finished: false }] }]
+    render(<SpecRailsList projectId="p1" />)
+    expect(await screen.findByTestId('chain-launch')).toBeEnabled()
+    expect(screen.queryByTestId('spec-rails-empty')).toBeNull()
+  })
+
+  it('shows one row per Spec built alone: where it stands, what it worked and spent, and the supervisor’s last line', async () => {
+    rails = [
+      row({ id: 9, title: 'Payments', standing: 'stopped', stop: { rule: 'budget', reason: 'The 240 minutes of work set for this Spec are used up.', at: '' }, last: { at: '', code: 'stopped' } }),
+      row(),
+      row({ id: 3, title: 'Slugs', standing: 'delivered', spentUsd: null, limit: { minutes: 240, spendUsd: null }, workedMs: 300_000, last: { at: new Date().toISOString(), code: 'finished' } }),
+    ]
+    render(<SpecRailsList projectId="p1" />)
+    const rows = await screen.findAllByTestId('spec-rail-row')
+    expect(rows.map((item) => [item.getAttribute('data-spec-id'), item.getAttribute('data-standing')])).toEqual([['9', 'stopped'], ['7', 'working'], ['3', 'delivered']])
+    expect(screen.getByTestId('spec-rails-summary')).toHaveTextContent('3 rails · 1 working of 2 places')
+    expect(rows[0]).toHaveTextContent('Stopped by: Limit. The time or the spend set for this Spec is used up.')
+    expect(rows[1]).toHaveTextContent('Working alone')
+    expect(rows[1]).toHaveTextContent('A turn ended without a delivery: it told the agent to go on.')
+    expect(rows[1]).toHaveTextContent('1/4 shown')
+    expect(rows[1]).toHaveTextContent('2m 5s of 4h')
+    expect(rows[1]).toHaveTextContent('$1.25')
+    // Once it is over its limit no longer matters, and a spend nobody reported is not shown as zero.
+    expect(rows[2]).toHaveTextContent('5m 0s')
+    expect(rows[2]).not.toHaveTextContent('of 4h')
+    expect(rows[2]).not.toHaveTextContent('$')
+  })
+
+  it('opens the Spec’s conversation, or the Spec itself when it has none', async () => {
+    rails = [row(), row({ id: 8, conversationId: undefined })]
+    const onOpenSpec = vi.fn()
+    render(<SpecRailsList projectId="p1" onOpenSpec={onOpenSpec} />)
+    const rows = await screen.findAllByTestId('spec-rail-row')
+    fireEvent.click(rows[0]!)
+    expect(opened).toEqual(['conv-7'])
+    fireEvent.click(rows[1]!)
+    expect(onOpenSpec).toHaveBeenCalledWith(8)
+  })
+
+  it('reads again when a Spec of the project changes, and ignores other projects', async () => {
+    rails = [row()]
+    render(<SpecRailsList projectId="p1" />)
+    await screen.findByTestId('spec-rail-row')
+    const reads = (): number => (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.length
+    const before = reads()
+    rails = [row({ standing: 'delivering' })]
+    act(() => { wsHandler?.({ type: 'spec_record_updated', projectId: 'another', ticketId: 7, summary: {} }) })
+    expect(reads()).toBe(before)
+    act(() => { wsHandler?.({ type: 'spec_record_updated', projectId: 'p1', ticketId: 7, summary: {} }) })
+    await waitFor(() => expect(screen.getByTestId('spec-rail-row')).toHaveAttribute('data-standing', 'delivering'))
+  })
+})
+
+describe('a project whose rails are all in chains', () => {
+  it('says how many rails there are and lists no Spec twice', async () => {
+    chains = [{ id: 'K1', name: 'Milestone 1', state: 'running', standing: 'checks', total: 1, done: 0, current: 7, createdAt: '', updatedAt: '', members: [{ id: 7, title: 'Export customers', state: 'delivered', standing: 'watching-ci', criteria: { total: 4, proven: 4 }, finished: false }] }]
+    rails = [row({ standing: 'watching-ci', criteria: { total: 4, proven: 4 } })]
+    render(<SpecRailsList projectId="p1" />)
+    expect(await screen.findByTestId('spec-rails-summary')).toHaveTextContent('1 rail')
+    expect(screen.queryAllByTestId('spec-rail-row')).toHaveLength(0)
+    expect(screen.getAllByTestId('chain-member')).toHaveLength(1)
+    expect(screen.getByTestId('chain-member')).toHaveTextContent('Watching the checks')
+  })
+})

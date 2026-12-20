@@ -2,8 +2,8 @@
 
 How the desktop app keeps the local Node server (the *sidecar*) alive, how a
 crash is explained afterwards, how event-loop stalls are measured, and what the
-local "Report a problem" ZIP contains. User guide:
-[If the local server stops](../guide/en/settings/9-server-recovery-and-problem-reports.md).
+local "Report a problem" ZIP contains. The in-app guide has a user-facing page
+about it under Settings.
 
 | Piece | Source |
 | --- | --- |
@@ -38,9 +38,11 @@ webview keeps working without a reload:
   (`client/src/lib/auth.ts`).
 - WebSocket: the shared socket reconnects with jittered backoff
   (`client/src/lib/reconnect-backoff.ts`) and re-reads the token.
-- Running work: the new server's normal startup recovery handles jobs, rails and
-  sessions that were running in the old process
-  ([startup recovery](startup-recovery-audit.md)).
+- Running work: the new server's normal startup recovery picks up missions and
+  agent sessions that were running in the old process (see
+  [startup recovery](startup-recovery-audit.md) and
+  [restart continuity](agent-policy-and-continuity.md#restart-continuity)); a
+  rail's supervisor picks it up on its next pass.
 
 When the breaker refuses, or a relaunch fails (port still busy, spawn error),
 the marker is rewritten with `outcome: "stopped"`, `specrails:backend-unavailable`
@@ -98,8 +100,7 @@ the App resources popover only says how long the app took to respond.
 
 `POST /api/diagnostics/report` collects, redacts and keeps the preview in
 memory (15 min, newest 3); `GET /api/diagnostics/report/:id/zip` zips those same
-strings (`server/util/zip.ts`, shared with the per-job diagnostic export, which
-is unchanged). Files: `README.txt`, `system.json` (app/Core/API versions, OS,
+strings (`server/util/zip.ts`). Files: `README.txt`, `system.json` (app/Core/API versions, OS,
 Node, memory, project count), `settings.json` (`desktop_settings`; secret-named
 keys, `env` and `headers` removed at any depth), `server.log` (in-memory output
 of this server process, 1 MB), `sidecar-stderr.log` and `desktop.log` (desktop

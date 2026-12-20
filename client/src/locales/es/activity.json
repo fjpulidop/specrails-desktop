@@ -1,98 +1,4 @@
 {
-  "feed": {
-    "title": "Actividad",
-    "emptyTitle": "Aún no hay actividad",
-    "emptyHint": "Los eventos de los trabajos aparecerán aquí cuando se ejecuten",
-    "allLoaded": "Toda la actividad cargada",
-    "typeStarted": "Iniciado",
-    "phaseCommand": "Fase: {{phase}} → {{state}}",
-    "relativeTime": {
-      "seconds": "hace {{value}}s",
-      "minutes": "hace {{value}}m",
-      "hours": "hace {{value}}h",
-      "days": "hace {{value}}d"
-    }
-  },
-  "specGen": {
-    "generating": "Generando... {{elapsed}}",
-    "generatedIn": "Generada en {{elapsed}}",
-    "specCreated": "Spec creada",
-    "view": "Ver",
-    "errorGenerating": "Error al generar la spec",
-    "couldNotFind": "No se encontró la spec generada",
-    "couldNotConfirm": "No se pudo confirmar que la spec se creara",
-    "intentMissing": "La spec se creó sin intent: añádelo desde el detalle de la spec."
-  },
-  "contractRefine": {
-    "refining": "Refinando contrato…",
-    "retryRejected": "Reintento rechazado",
-    "retryRejectedWithError": "Reintento rechazado: {{error}}",
-    "retryFailed": "Reintento fallido",
-    "skipped": "Contract Layer omitido — la spec se ha guardado sin él",
-    "reason": "Motivo: {{reason}}",
-    "added": "Contract Layer añadido · {{title}}"
-  },
-  "smash": {
-    "stage": {
-      "analyzing": "Analizando la spec…",
-      "identifying": "Identificando subtareas…",
-      "ordering": "Ordenando la ejecución…"
-    },
-    "onTitled": "SMASH sobre “{{title}}”",
-    "onThisSpec": "SMASH sobre esta spec",
-    "split_one": "Spec dividida en {{count}} Sub-Spec",
-    "split_other": "Spec dividida en {{count}} Sub-Specs",
-    "undoAction": "Deshacer",
-    "undone": "SMASH deshecho",
-    "undoFailed": "No se pudo deshacer",
-    "undoFailedWithReason": "No se pudo deshacer",
-    "retrying": "Reintentando SMASH…",
-    "couldNotRetry": "No se pudo reintentar",
-    "couldNotRetryWithReason": "No se pudo reintentar: {{reason}}",
-    "retryFailed": "Reintento fallido",
-    "couldNotComplete": "SMASH no pudo completarse",
-    "failReason": {
-      "invalidOutput": "El agente devolvió una salida no válida",
-      "timeout": "El agente tardó demasiado",
-      "modelError": "El modelo devolvió un error",
-      "crashed": "El proceso del agente se bloqueó",
-      "generic": "Motivo: {{reason}}"
-    },
-    "couldNotStart": "No se pudo iniciar SMASH",
-    "couldNotStartWithReason": "No se pudo iniciar SMASH: {{reason}}",
-    "smashFailed": "SMASH falló",
-    "couldNotDeleteChildren": "No se pudieron eliminar las Sub-Specs actuales",
-    "deleteFailed": "Error al eliminar",
-    "smashButton": "Dividir en sub-specs",
-    "reSmashButton": "Volver a dividir en sub-specs"
-  },
-  "smashModal": {
-    "title": "SMASH: dividir la spec en Sub-Specs",
-    "modePickerLabel": "Modo de descomposición",
-    "reSmashWarning_one": "⚠️ Esto eliminará la <strong>{{count}}</strong> Sub-Spec actual y creará otras nuevas.",
-    "reSmashWarning_other": "⚠️ Esto eliminará las <strong>{{count}}</strong> Sub-Specs actuales y creará otras nuevas.",
-    "modes": {
-      "simple": {
-        "title": "Simple",
-        "eta": "~10-30s",
-        "bullet1": "Descomposición en un solo paso basada únicamente en el título y la descripción de la spec.",
-        "bullet2": "Sin acceso al código — rápida y determinista.",
-        "bullet3": "Ideal para specs limpias con un Contract Layer sólido."
-      },
-      "full": {
-        "title": "Completo",
-        "eta": "~3-10 min",
-        "bullet1": "Descomposición profunda multi-turno con acceso de solo lectura al código — lee de forma agresiva.",
-        "bullet2": "Cada Sub-Spec es una super-spec: contexto, plan, archivos, casos límite, fuera de alcance, tests.",
-        "bullet3": "De 4 a 10 criterios de aceptación por Sub-Spec, anclados en rutas de archivo reales.",
-        "bullet4": "Los tokens se gastan sin reparos — calidad antes que velocidad."
-      }
-    },
-    "starting": "Iniciando…",
-    "confirmReSmash": "Confirmar Re-SMASH",
-    "smash": "SMASH",
-    "description": "SMASH divide esta spec en Sub-Specs más pequeñas que se pueden implementar y revisar de una en una. La spec original pasa a ser su épica."
-  },
   "family": {
     "subSpecsHeader": "Subspecs ({{count}})",
     "emptySubSpecs": "No hay Sub-Specs. Usa Re-SMASH para regenerarlas.",
@@ -104,8 +10,6 @@
     "priority": "Prioridad: {{p}}"
   },
   "epicChildren": {
-    "header": "Subspecs ({{count}})",
-    "empty": "No hay Sub-Specs. Este Epic se vació — usa Re-SMASH para regenerarlas.",
     "step": "· paso {{order}} de {{total}}"
   }
 }

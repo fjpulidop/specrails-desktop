@@ -1,7 +1,6 @@
 {
   "page": {
-    "resizeFileTree": "Größe des Dateibaums ändern",
-    "selectFile": "Wähle eine Datei für die Vorschau."
+    "resizeFileTree": "Größe des Dateibaums ändern"
   },
   "resizer": {
     "hint": "Zum Ändern der Größe ziehen. Doppelklick zum Zurücksetzen."
@@ -17,15 +16,14 @@
     "generating": "Wird generiert…",
     "regenerating": "Wird neu generiert…",
     "summaryUnavailable": "Zusammenfassung nicht verfügbar: {{reason}}",
-    "jobContext": "Job-Kontext",
+    "jobContext": "Früherer Job",
     "clear": "Zurücksetzen"
   },
   "provenancePanel": {
-    "jobTitle": "Job {{jobId}}",
+    "jobTitle": "Früherer Job {{jobId}}",
     "specTitle": "Spec #{{ticketId}}",
     "touchedFiles_one": "{{count}} bearbeitete Datei",
-    "touchedFiles_other": "{{count}} bearbeitete Dateien",
-    "log": "Log"
+    "touchedFiles_other": "{{count}} bearbeitete Dateien"
   },
   "kind": {
     "created": "erstellt",
@@ -43,19 +41,14 @@
     "markdownViewMode": "Markdown-Ansichtsmodus",
     "preview": "Vorschau",
     "raw": "Quelltext",
-    "missingFile": "Diese Datei wurde von einem KI-Job bearbeitet, existiert aber nicht mehr im Arbeitsverzeichnis.",
+    "missingFile": "Diese Datei wurde von KI geändert, existiert aber nicht mehr im Arbeitsverzeichnis.",
     "binaryFile": "Binärdatei.",
     "tooLarge": "Datei zu groß für die Vorschau ({{size}} MB).",
     "noContent": "Kein Inhalt verfügbar.",
     "pathCopied": "Pfad kopiert",
     "copyPathFailed": "Pfad konnte nicht kopiert werden",
-    "budgetPrompt": "Budgetgrenze außer Kraft setzen?",
-    "edit": "Bearbeiten",
-    "save": "Speichern",
-    "saving": "Speichern…",
-    "saved": "Datei gespeichert",
-    "saveFailed": "Speichern fehlgeschlagen",
-    "budgetPromptBody": "Das KI-Budgetlimit für Dateizusammenfassungen ist erreicht. Wenn du trotzdem neu erzeugst, läuft eine weitere Zusammenfassung über dem Limit.",
+    "budgetPrompt": "Ausgabenlimit außer Kraft setzen?",
+    "budgetPromptBody": "Das KI-Ausgabenlimit für Dateizusammenfassungen ist erreicht. Wenn du trotzdem neu erzeugst, entsteht eine weitere Zusammenfassung über dem Limit.",
     "budgetPromptConfirm": "Trotzdem neu erzeugen"
   },
   "summary": {
@@ -93,15 +86,15 @@
       "created": "Diese Datei wurde bei der Umsetzung dieser Spec erstellt.",
       "modified": "Diese Datei wurde bei der Umsetzung dieser Spec geändert.",
       "deleted": "Diese Datei wurde bei der Umsetzung dieser Spec gelöscht.",
-      "createdNoSpec": "Diese Datei wurde von einem KI-Job erstellt.",
-      "modifiedNoSpec": "Diese Datei wurde von einem KI-Job geändert.",
-      "deletedNoSpec": "Diese Datei wurde von einem KI-Job gelöscht."
+      "createdNoSpec": "Diese Datei wurde von einem früheren KI-Job erstellt.",
+      "modifiedNoSpec": "Diese Datei wurde von einem früheren KI-Job geändert.",
+      "deletedNoSpec": "Diese Datei wurde von einem früheren KI-Job gelöscht."
     },
     "explain": "Diese Änderung erklären",
     "explaining": "Wird erklärt…",
     "explainFailed": "Die Erklärung konnte nicht erzeugt werden",
     "explainUnavailable": "Die KI-Erklärung ist nicht verfügbar, weil der ausgewählte Anbieter keinen sicheren Nur-Ausgabe-Modus erzwingen kann.",
-    "budgetReached": "Monatliches KI-Budget erreicht.",
+    "budgetReached": "Monatliches KI-Ausgabenlimit erreicht.",
     "generateAnyway": "Trotzdem erzeugen",
     "explainedBy": "Erklärt von {{model}}",
     "linesAdded": "Hinzugefügte Zeilen",
@@ -113,17 +106,16 @@
     "title_other": "KI-Bearbeitungsverlauf · {{count}} Änderungen",
     "show": "Anzeigen",
     "hide": "Ausblenden",
-    "unknownJob": "unbekannter Job",
-    "filterByJob": "Code nach Job {{jobId}} filtern",
+    "unknownJob": "unbekannter früherer Job",
+    "filterByJob": "Code nach früherem Job {{jobId}} filtern",
     "diff": "Diff",
     "openSpec": "Spec #{{ticketId}} öffnen",
     "specChip": "Spec #{{ticketId}}",
     "loadingDiff": "Diff wird geladen...",
-    "diffUnavailable": "Für diese frühere Bearbeitung ist kein Diff verfügbar. Neue Jobs speichern Patches automatisch.",
-    "diffTruncated": "[Diff gekürzt]"
+    "diffUnavailable": "Für diese frühere Änderung ist kein Diff verfügbar: Sie wurde erfasst, bevor Specrails Patches speicherte."
   },
   "tree": {
-    "jobFiles": "Job-Dateien",
+    "jobFiles": "Dateien des früheren Jobs",
     "specFiles": "Spec-Dateien",
     "touchedByAi": "Von KI bearbeitet",
     "allFiles": "Alle Dateien",
@@ -132,28 +124,26 @@
     "touchedCount_one": "{{count}} von KI bearbeitete Datei",
     "touchedCount_other": "{{count}} von KI bearbeitete Dateien",
     "loadingFiles": "Dateien werden geladen…",
-    "emptyTouched": "Noch keine von KI bearbeiteten Dateien. Starte einen Job oder wechsle zu „Alle Dateien“.",
+    "emptyTouched": "Keine von KI berührten Dateien erfasst. Wechsle zu Alle Dateien.",
     "showAllFiles": "Alle Dateien anzeigen",
     "noFiles": "Keine Dateien.",
     "folderTouched_one": "{{count}} von KI bearbeitete Datei unterhalb dieses Ordners",
     "folderTouched_other": "{{count}} von KI bearbeitete Dateien unterhalb dieses Ordners",
-    "jobTitle": "Job {{jobId}}",
+    "jobTitle": "Früherer Job {{jobId}}",
     "createdBySpec": "Bei der Implementierung von Spec #{{id}} erstellt",
     "modifiedBySpec": "Bei der Implementierung von Spec #{{id}} geändert",
-    "latestTitleCreated": "Der letzte KI-Job hat diese Datei hinzugefügt",
-    "latestTitleModified": "Der letzte KI-Job hat diese Datei geändert",
-    "latestTitleDeleted": "Der letzte KI-Job hat diese Datei gelöscht",
+    "latestTitleCreated": "Die letzte erfasste KI-Änderung hat diese Datei hinzugefügt",
+    "latestTitleModified": "Die letzte erfasste KI-Änderung hat diese Datei geändert",
+    "latestTitleDeleted": "Die letzte erfasste KI-Änderung hat diese Datei gelöscht",
     "loadFailed": "Der Dateibaum konnte nicht geladen werden. Sichtbare Dateien stammen vom letzten erfolgreichen Laden.",
     "partial": "Unvollständiger Dateibaum. Grenze Ordner oder Namen über die Suche ein oder aktualisiere erneut."
   },
   "monaco": {
-    "loadFailed": "Code-Viewer konnte nicht geladen werden.",
-    "reload": "Neu laden",
-    "loadingEditor": "Editor wird geladen…"
+    "loadFailed": "Code-Viewer konnte nicht geladen werden."
   },
   "ticketFiles": {
     "title": "Von dieser Spec bearbeitete Dateien",
-    "jobTitle": "Job {{jobId}}",
+    "jobTitle": "Früherer Job {{jobId}}",
     "loading": "Aufgezeichnete Dateien werden geladen…",
     "loadFailed": "Aufgezeichnete Dateien konnten nicht geladen werden.",
     "retry": "Erneut versuchen",
@@ -177,7 +167,7 @@
     "description": "Erkunde deine Repositories, finde den gesuchten Code und verfolge Änderungen von Specrails.",
     "findCode": "Code finden",
     "viewActivity": "Änderungen erkunden",
-    "sourceHint": "Dateien zeigt den aktuellen registrierten Checkout. Aktivität enthält aufgezeichnete Änderungen, auch noch nicht integrierte Arbeit."
+    "sourceHint": "Dateien zeigt die aktuell registrierte Arbeitskopie. Aktivität bewahrt die von Specrails erfassten Änderungen, auch nie integrierte Arbeit."
   },
   "search": {
     "find": "Dateinamen",
@@ -201,11 +191,11 @@
     "noMatchesPartial": "Keine Treffer im untersuchten Teil. Einige Dateien oder Repositories wurden noch nicht durchsucht."
   },
   "activity": {
-    "description": "Von Specrails aufgezeichnete Änderungen, nach Repository und Ausführung gruppiert.",
+    "description": "Von Specrails erfasste Änderungen, gruppiert nach Repository und nach der Arbeit, die sie gemacht hat.",
     "scope": "Aktivitätsbereich",
     "failed": "Aufgezeichnete Aktivität konnte nicht geladen werden.",
     "partial": "Dieser Verlauf ist unvollständig. Aktualisiere oder wähle ein Repository für weitere Einträge.",
-    "empty": "In diesem Bereich gibt es noch keine Änderungen. Abgeschlossene Ausführungen erscheinen hier.",
+    "empty": "Keine erfassten Änderungen in diesem Bereich.",
     "patch": "Patch verfügbar",
     "partialPatch": "Teilweiser Patch",
     "noPatch": "Kein gespeicherter Patch",
@@ -215,7 +205,7 @@
   "reader": {
     "currentFile": "Aktuelle Datei",
     "recordedChange": "Aufgezeichnete Änderung",
-    "recordedNotice": "Dieser Patch dokumentiert eine frühere Ausführung. Er kann vom aktuellen registrierten Checkout abweichen.",
+    "recordedNotice": "Dieser Patch hält eine frühere Änderung fest. Er kann von der aktuell registrierten Arbeitskopie abweichen.",
     "diffFailed": "Die aufgezeichnete Änderung konnte nicht geladen werden.",
     "retry": "Erneut versuchen",
     "patchIncomplete": "Der gespeicherte Patch ist unvollständig. Fehlender Inhalt lässt sich aus diesem Eintrag nicht rekonstruieren.",

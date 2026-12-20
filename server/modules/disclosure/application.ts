@@ -19,7 +19,7 @@ export const DISCLOSURE_KEYS = {
  * anything. An existing install has also met every concept, so its hints start
  * as seen.
  */
-export function ensureBaseline(deps: DisclosureDeps): InterfaceBaseline {
+function ensureBaseline(deps: DisclosureDeps): InterfaceBaseline {
   const stored = deps.settings.get(DISCLOSURE_KEYS.baseline)
   if (stored === 'new' || stored === 'existing') return stored
   const baseline = baselineFor(deps.usage.install())

@@ -11,8 +11,8 @@ import type { AttentionCenter, AttentionEvent } from '../../../lib/attention/att
 
 const DAY = 24 * 60 * 60 * 1000
 const mk = (over: Partial<InboxItem> = {}): InboxItem => ({
-  id: 'p1:review:d1', projectId: 'p1', projectName: 'Alpha', kind: 'review', title: 'Add login', detail: null,
-  at: new Date().toISOString(), version: 'on_review', action: 'open-review', subjectId: 'd1', conversationId: 'c1', diagnosis: null, cap: null, ...over,
+  id: 'p1:delivery:12', projectId: 'p1', projectName: 'Alpha', kind: 'delivery', title: 'Add login', detail: null,
+  at: new Date().toISOString(), version: 'delivery:word:h1', action: 'open-spec', subjectId: '12', conversationId: 'c1', specId: 12, delivery: { waits: 'word' }, ...over,
 })
 
 beforeEach(() => localStorage.clear())
@@ -22,7 +22,7 @@ describe('unseen model', () => {
     const item = mk()
     let marks = markSeen({}, [item], 1_000)
     expect(isUnseen(item, marks)).toBe(false)
-    expect(isUnseen({ ...item, version: 'pr_ready' }, marks)).toBe(true)
+    expect(isUnseen({ ...item, version: 'delivery:word:h2' }, marks)).toBe(true)
     marks = markUnseen(marks, item)
     expect(isUnseen(item, marks)).toBe(true)
   })
@@ -65,7 +65,7 @@ describe('announcements plan', () => {
     const second = planAnnouncements(seeded, [a, b], [a, b], false, 2)
     expect(second.announce).toEqual([b])
     expect(planAnnouncements(second.ledger, [a, b], [a, b], false, 3).announce).toEqual([])
-    const bumped = { ...a, version: 'pr_ready' }
+    const bumped = { ...a, version: 'delivery:word:h2' }
     expect(planAnnouncements(second.ledger, [bumped, b], [bumped, b], false, 4).announce).toEqual([bumped])
   })
 
@@ -82,53 +82,43 @@ describe('announcements plan', () => {
 })
 
 describe('attention category of an item', () => {
-  it('maps kinds; a provider-limit block is a spending signal', () => {
-    expect(attentionCategoryOf(mk({ kind: 'question' }))).toBe('question')
-    expect(attentionCategoryOf(mk({ kind: 'review' }))).toBe('review')
-    expect(attentionCategoryOf(mk({ kind: 'budget' }))).toBe('budget')
-    expect(attentionCategoryOf(mk({ kind: 'failed' }))).toBe('failed')
+  it('maps kinds: an answer owed is a question, a delivery a review, a limit a spending signal', () => {
+    expect(attentionCategoryOf(mk({ kind: 'amendment' }))).toBe('question')
+    expect(attentionCategoryOf(mk({ kind: 'mission' }))).toBe('question')
+    expect(attentionCategoryOf(mk({ kind: 'delivery' }))).toBe('review')
+    expect(attentionCategoryOf(mk({ kind: 'limit' }))).toBe('budget')
+    expect(attentionCategoryOf(mk({ kind: 'stopped' }))).toBe('failed')
+    expect(attentionCategoryOf(mk({ kind: 'chain' }))).toBe('failed')
     expect(attentionCategoryOf(mk({ kind: 'jira' }))).toBe('failed')
-    expect(attentionCategoryOf(mk({ kind: 'blocked', diagnosis: { kind: 'environment' } as never }))).toBe('failed')
-    expect(attentionCategoryOf(mk({ kind: 'blocked', diagnosis: { kind: 'provider_limit' } as never }))).toBe('budget')
   })
 })
 
 describe('inbox item text and place', () => {
   it('names the kind, the project, the item and the plain cause', () => {
-    expect(inboxAttentionText(mk())).toEqual({ title: 'Review ready', body: 'Alpha · Add login' })
-    const blocked = mk({ kind: 'blocked', action: 'resume-run', title: 'Implement', diagnosis: { kind: 'provider_limit', confidence: 'high', phase: null, rounds: null, resetAt: null, detail: null, resumablePhase: null, blocker: null, source: 'desktop', remedies: [] } })
-    const text = inboxAttentionText(blocked)
-    expect(text.title).toBe('Blocked')
-    expect(text.body.startsWith('Alpha · Implement · ')).toBe(true)
-    expect(text.body.length).toBeGreaterThan('Alpha · Implement · '.length)
+    expect(inboxAttentionText(mk())).toEqual({ title: 'Ready: waits for your word', body: 'Alpha · Add login' })
+    expect(inboxAttentionText(mk({ kind: 'stopped', detail: 'The Spec limit was spent' }))).toEqual({ title: 'Spec stopped', body: 'Alpha · Add login · The Spec limit was spent' })
   })
 
   it('words the return toast by what the item is: kind, project and title', () => {
     expect(inboxAttentionCopy(mk())).toEqual({ kind: 'review', project: 'Alpha', subject: 'Add login' })
-    expect(inboxAttentionCopy(mk({ kind: 'question' })).kind).toBe('question')
-    expect(inboxAttentionCopy(mk({ kind: 'question', question: { kind: 'approval' } as never })).kind).toBe('approval')
-    expect(inboxAttentionCopy(mk({ kind: 'failed' })).kind).toBe('stopped')
-    expect(inboxAttentionCopy(mk({ kind: 'blocked', detail: 'held:restart:implement' })).kind).toBe('stopped')
-    // Only a provider limit or the budget reads "paused by a limit"; the person's own Pause says so.
-    expect(inboxAttentionCopy(mk({ kind: 'blocked', detail: 'held:paused' })).kind).toBe('held')
-    expect(inboxAttentionCopy(mk({ kind: 'blocked', detail: 'held:pausedByYou' })).kind).toBe('pausedByYou')
-    expect(inboxAttentionCopy(mk({ kind: 'blocked', detail: 'held:pausedByYou:developer' })).kind).toBe('pausedByYou')
-    expect(inboxAttentionCopy(mk({ kind: 'blocked', diagnosis: { kind: 'provider_limit' } as never })).kind).toBe('paused')
+    expect(inboxAttentionCopy(mk({ kind: 'amendment' })).kind).toBe('question')
+    expect(inboxAttentionCopy(mk({ kind: 'stopped' })).kind).toBe('stopped')
+    expect(inboxAttentionCopy(mk({ kind: 'chain', chain: { id: 'c', name: 'C', standing: 'stopped', done: 0, total: 2 } })).kind).toBe('stopped')
+    expect(inboxAttentionCopy(mk({ kind: 'chain', chain: { id: 'c', name: 'C', standing: 'held', done: 0, total: 2 } })).kind).toBe('held')
     expect(inboxAttentionCopy(mk({ kind: 'jira' })).kind).toBe('generic')
-    // A reached cap is about the project's spending, not one spec.
-    const cap = { scope: 'project', period: 'day', budgetUsd: 5, spentUsd: 5.1, resetsAt: '' } as const
-    expect(inboxAttentionCopy(mk({ kind: 'budget', action: 'raise-cap', cap }))).toEqual({ kind: 'paused', project: 'Alpha', subject: null })
+    expect(inboxAttentionCopy(mk({ kind: 'mission' })).kind).toBe('generic')
+    // A reached limit is about the project's spending, not one Spec.
+    const limit = { scope: 'project', period: 'day', limitUsd: 5, spentUsd: 5.1, resetsAt: '' } as const
+    expect(inboxAttentionCopy(mk({ kind: 'limit', action: 'raise-limit', limit }))).toEqual({ kind: 'paused', project: 'Alpha', subject: null })
   })
 
-  it('on screen when the inbox is open or the item\'s own place is shown', () => {
+  it('on screen when the inbox is open or the item\'s Spec panel is shown', () => {
     const item = mk()
-    expect(inboxItemOnScreen(item, { pathname: '/', search: '?inbox=1' }, 'agent')).toBe(true)
-    expect(inboxItemOnScreen(item, { pathname: '/', search: '?mission=c1&review=d1' }, 'agent')).toBe(true)
-    expect(inboxItemOnScreen(item, { pathname: '/', search: '?review=other' }, 'agent')).toBe(false)
-    expect(inboxItemOnScreen(item, { pathname: '/review/d1', search: '' }, 'kanban')).toBe(true)
-    const run = mk({ kind: 'failed', action: 'open-run', subjectId: 'r1' })
-    expect(inboxItemOnScreen(run, { pathname: '/jobs/r1', search: '' }, 'kanban')).toBe(true)
-    expect(inboxItemOnScreen(mk({ action: 'resume-run' }), { pathname: '/', search: '' }, 'agent')).toBe(false)
+    expect(inboxItemOnScreen(item, { pathname: '/', search: '?inbox=1' })).toBe(true)
+    expect(inboxItemOnScreen(item, { pathname: '/', search: '?mission=c1&spec=12' })).toBe(true)
+    expect(inboxItemOnScreen(item, { pathname: '/', search: '?spec=13' })).toBe(false)
+    expect(inboxItemOnScreen(item, { pathname: '/', search: '?mission=c1' })).toBe(false)
+    expect(inboxItemOnScreen(mk({ kind: 'jira', action: 'retry-jira' }), { pathname: '/', search: '' })).toBe(false)
   })
 })
 
@@ -140,7 +130,7 @@ describe('useInboxAttention', () => {
     const center: AttentionCenter = { dispatch: vi.fn(async (event: AttentionEvent) => { events.push(event); return 'notify' as const }), takeAway: () => [], forget: vi.fn() }
     const open = vi.fn()
     const props = (snapshot: InboxItem[], visible = snapshot, status: 'loading' | 'ready' | 'error' = 'ready') => ({
-      status, snapshot, visible, open, center, locationRef: ref({ pathname: '/', search: '' }), uiModeRef: ref<'kanban' | 'agent'>('agent'),
+      status, snapshot, visible, open, center, locationRef: ref({ pathname: '/', search: '' }),
     })
     return { events, open, props }
   }
@@ -151,11 +141,11 @@ describe('useInboxAttention', () => {
     const { rerender } = renderHook((p) => useInboxAttention(p), { initialProps: props([], [], 'loading') })
     rerender(props([first]))
     expect(events).toEqual([])
-    const second = mk({ id: 'b', kind: 'question', action: 'open-run', subjectId: 'r9', title: 'Implement · #4', projectId: 'p2', projectName: 'Beta' })
+    const second = mk({ id: 'b', kind: 'amendment', subjectId: '4', specId: 4, title: 'Checkout', detail: 'No network in the tests', projectId: 'p2', projectName: 'Beta' })
     rerender(props([first, second]))
     rerender(props([first, second]))
     expect(events).toHaveLength(1)
-    expect(events[0]).toMatchObject({ category: 'question', projectId: 'p2', subjectKey: 'question:run:r9', title: 'Awaiting your response', body: 'Beta · Implement · #4', copy: { kind: 'question', project: 'Beta', subject: 'Implement · #4' } })
+    expect(events[0]).toMatchObject({ category: 'question', projectId: 'p2', subjectKey: 'question:amendment:4', title: 'Change to a criterion asked', body: 'Beta · Checkout · No network in the tests', copy: { kind: 'question', project: 'Beta', subject: 'Checkout' } })
     events[0].open?.()
     expect(open).toHaveBeenCalledWith(second)
     expect(JSON.parse(localStorage.getItem(ANNOUNCED_KEY)!)).toHaveProperty([inboxItemKey(second)])
@@ -179,7 +169,7 @@ describe('useInboxAttention', () => {
   it('an item whose mission is in front of the person (main window or its own window) is on screen', () => {
     const { events, props } = setup()
     const { rerender } = renderHook((p) => useInboxAttention(p), { initialProps: props([]) })
-    rerender(props([mk({ id: 'q', kind: 'question', action: 'open-run', subjectId: 'r1', conversationId: 'm1' })]))
+    rerender(props([mk({ id: 'q', kind: 'amendment', conversationId: 'm1' })]))
     const event = events[0]
     publishMissionScreen({ uiMode: 'agent', pathname: '/', activeId: 'm2', primaryVisible: true, splitIds: [], chatOpen: false, detached: new Map([['m1', 'mission-m1']]) })
     expect(event.isOnScreen?.({ appFocused: true, label: 'mission-m1' })).toBe(true)

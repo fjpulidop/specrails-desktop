@@ -1,13 +1,11 @@
 import path from 'node:path'
 import type { WsMessage } from '../../../types'
-import type { ProjectContext } from '../../../project-registry'
-import { listActiveLoopRuns } from '../../loops/runtime/loop-runs-store'
 import { canonicalRepositoryPath, isRepositoryPathWithin, RepositoryValidationError } from '../../../project-repositories'
 import { getBackgroundProcess, killOwnedBackgroundProcess, type BackgroundProcess, type BackgroundProcessHooks, type BackgroundProcessOutputEvent } from '../../../transient-children'
 import { withAppUrls } from './app-urls'
 
 /** The same scope and lifecycle policy applies to REST and the mission MCP.
- * `scope` names the root in the refusal (a repository, or an Intent session worktree). */
+ * `scope` names the root in the refusal (a repository, or the checkout of the Spec a mission is building). */
 export function resolveBackgroundCwd(repositoryRoot: string, cwd: unknown, scope = 'the selected repository'): string {
   if (cwd !== undefined && typeof cwd !== 'string') throw new RepositoryValidationError('cwd must be a string')
   const resolved = path.resolve(repositoryRoot, typeof cwd === 'string' && cwd.trim() ? cwd : '.')
@@ -40,16 +38,6 @@ export function backgroundProcessHooks(
     if (JSON.stringify(resolveAppUrls(process).appUrls ?? null) !== announced) send('background_process.updated', process)
   }
   return { onStarted: publish('background_process.started'), onUpdated: publish('background_process.updated'), onOutput, onExited: publish('background_process.exited') }
-}
-
-export function backgroundStartBusyReason(c: ProjectContext): string | null {
-  const activeJobId = typeof c.queueManager?.getActiveJobId === 'function' ? c.queueManager.getActiveJobId() : null
-  if (activeJobId) return `job ${activeJobId} is still running`
-  // Context-only fixtures have no database; a real database error must not
-  // silently bypass the concurrent-run guard.
-  if (!c.db) return null
-  const activeLoops = listActiveLoopRuns(c.db, c.project.id)
-  return activeLoops.length ? `loop run ${activeLoops[0].id} is still running` : null
 }
 
 export class BackgroundProcessOwnershipLostError extends Error {

@@ -1,0 +1,32 @@
+# Der Posteingang {#inbox}
+
+Die Schaltfläche **Offen** in der Titelleiste (**Cmd+Shift+I**, **Ctrl+Alt+I** unter Windows und Linux) öffnet den Posteingang **Offen**: alles, in jedem Projekt, was auf dich wartet. Nichts darin geht weiter, bis du antwortest.
+
+## Was er auflistet
+
+| Eintrag | Was auf dich wartet |
+| --- | --- |
+| **Spec gestoppt** | Eine allein gebaute Spec hat gestoppt und sagt, welche Regel sie gestoppt hat. Nimm sie live wieder auf, starte sie mit mehr Spielraum erneut oder verwirf sie |
+| **Änderung eines Kriteriums angefragt** | Der Agent bittet darum, ein Kriterium hinzuzufügen, zu ändern oder zurückzuziehen. Nimm es an oder lehne es ab |
+| **Bereit: wartet auf dein Wort** | Eine live gebaute Spec hat jeden Check bestanden und wartet auf deine Freigabe zum Liefern |
+| **Review-Befunde blockieren noch** | Die Reviews sind aufgebraucht, und es bleiben blockierende Befunde. Liefere mit sichtbaren Befunden oder arbeite weiter |
+| **Kette wartet auf einen gestoppten Spec**, **Kette angehalten** | Eine [Kette](../building/4-chains.md) kann erst weitergehen, wenn du handelst |
+| Ein Ausgabenlimit erreicht | Rails warten, bis das Limit zurückgesetzt wird oder du es erhöhst. Siehe [Ausgabenlimits](../insights/1-spend-and-limits.md#daily-budget) |
+| **Jira-Sync fehlgeschlagen** | Die Bewegung einer Spec hat ihr Jira-Ticket nicht erreicht. Siehe [Jira](../integrations/3-jira-integration.md) |
+| **Wartet auf deine Antwort** | Eine Mission fragt dich etwas oder wartet darauf, dass ihre Verbindung zurückkommt |
+
+Die Einträge sind nach Projekt gruppiert. Jede Zeile hat eine Hauptschaltfläche, etwa **Spec öffnen**, **Kette öffnen**, **Mission öffnen**, **Erneut versuchen** oder **Limit erhöhen**. **Weitere Aktionen** bietet **1 Stunde zurückstellen**, **Bis morgen zurückstellen**, **Erledigt**, **Als gelesen markieren** oder **Als ungelesen markieren** und das Stummschalten des Projekts. Ein zurückgestellter oder erledigter Eintrag kommt von selbst zurück, wenn sich sein Zustand ändert.
+
+Dieselben Einträge erreichen dein Handy in [Companion](../integrations/4-mobile-companion.md) und jeden Assistenten, der über [MCP](../integrations/5-mcp-server.md) verbunden ist.
+
+## Deine Benachrichtigungen wählen {#attention}
+
+Specrails sagt dir Bescheid, wenn etwas dich braucht. Wie, hängt davon ab, wo du gerade bist:
+
+- **Nicht in der App**: eine Systembenachrichtigung.
+- **In der App, aber woanders**: ein kleiner Toast.
+- **Du schaust es schon an**: nichts.
+
+Unter **Einstellungen ▸ Benachrichtigungen** schaltet **Benachrichtige mich** alles ein oder aus. Unter **Benachrichtige mich bei** wählst du, worüber du hörst: Fragen und Antworten, fertige Reviews (eine Lieferung, die auf dich wartet), Fehlschläge (eine Spec, die gestoppt hat), Ausgabenlimits und fertige Arbeit, während du weg bist.
+
+Du kannst auch einen Ton hinzufügen, das **Dock-Badge** ausblenden (wie viele Einträge im Posteingang du noch nicht gesehen hast) oder ein Projekt ausschalten. Einträge eines stummgeschalteten Projekts erscheinen weiterhin im Posteingang.

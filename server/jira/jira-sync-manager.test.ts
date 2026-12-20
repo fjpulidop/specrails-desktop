@@ -23,17 +23,7 @@ import {
 } from './jira-db'
 import { readBacklogConfig } from './jira-backlog-config'
 import type { FetchImpl } from './jira-client'
-import {
-  JiraSyncManager,
-  backoffMs,
-  formatJqlDate,
-  buildCompletionComment,
-  buildRailReviewComment,
-  buildPrMergedComment,
-  buildRailCompletedComment,
-  buildRailRefinedComment,
-  type JiraSyncManagerOpts,
-} from './jira-sync-manager'
+import { JiraSyncManager, backoffMs, type JiraSyncManagerOpts } from './jira-sync-manager'
 
 // ─── Fake fetch router ────────────────────────────────────────────────────────
 //
@@ -224,114 +214,6 @@ describe('backoffMs', () => {
     // generally increases with attempts in the un-capped region
     expect(backoffMs(1)).toBeGreaterThan(backoffMs(0))
     expect(backoffMs(2)).toBeGreaterThan(backoffMs(1))
-  })
-})
-
-describe('formatJqlDate', () => {
-  it('formats epoch-ms as UTC "yyyy-MM-dd HH:mm"', () => {
-    const ms = Date.UTC(2025, 5, 1, 9, 5) // 2025-06-01 09:05 UTC
-    expect(formatJqlDate(ms)).toBe('2025-06-01 09:05')
-  })
-  it('zero-pads single-digit fields', () => {
-    const ms = Date.UTC(2024, 0, 3, 4, 7)
-    expect(formatJqlDate(ms)).toBe('2024-01-03 04:07')
-  })
-  it('clamps negative ms to epoch 0', () => {
-    expect(formatJqlDate(-1000)).toBe('1970-01-01 00:00')
-  })
-})
-
-describe('buildCompletionComment', () => {
-  const base = { jobId: 'job-9', costUsd: 1.234, durationMs: 65_000 }
-  it('needsReview short-circuits with a review message', () => {
-    const text = buildCompletionComment({ status: 'completed', ...base }, 'ACME-1', true)
-    expect(text).toContain('Specrails rail finished for ACME-1.')
-    expect(text).toContain('Result: needs human review.')
-    expect(text).toContain('Run: job-9')
-    expect(text).toContain('Jira status: left unchanged for review.')
-    expect(text).not.toMatch(/Cost:/)
-  })
-  it('completed -> explains Jira movement with run, cost, and duration', () => {
-    const text = buildCompletionComment({ status: 'completed', ...base }, 'ACME-1', false)
-    expect(text).toContain('Specrails rail finished for ACME-1.')
-    expect(text).toContain('Result: completed successfully.')
-    expect(text).toContain('Jira status: moving to Done.')
-    expect(text).toContain('Run: job-9')
-    expect(text).toContain('Cost: $1.23')
-    expect(text).toContain('Duration: 1m 5s')
-  })
-  it('canceled -> explains backlog return', () => {
-    const text = buildCompletionComment({ status: 'canceled', ...base }, 'ACME-1', false)
-    expect(text).toContain('Result: cancelled before completion.')
-    expect(text).toContain('Jira status: returning to the backlog.')
-  })
-  it('failed -> explains backlog return', () => {
-    const text = buildCompletionComment({ status: 'failed', ...base }, 'ACME-1', false)
-    expect(text).toContain('Result: failed before completion.')
-    expect(text).toContain('Jira status: returning to the backlog.')
-  })
-  it('omits cost/duration when null and formats sub-minute as seconds', () => {
-    const text = buildCompletionComment(
-      { status: 'completed', jobId: 'j', costUsd: null, durationMs: 45_000 },
-      null,
-      false,
-    )
-    expect(text).toContain('Specrails rail finished for the linked Jira issue.')
-    expect(text).not.toContain('Cost:')
-    expect(text).toContain('Duration: 45s')
-  })
-  it('omits duration entirely when null', () => {
-    const text = buildCompletionComment(
-      { status: 'completed', jobId: 'j', costUsd: null, durationMs: null },
-      null,
-      false,
-    )
-    expect(text).toContain('Run: j')
-    expect(text).not.toContain('Duration:')
-  })
-})
-
-describe('buildRailReviewComment', () => {
-  it('explains that the PR is ready for review and leaves a next action', () => {
-    const text = buildRailReviewComment('ACME-21')
-    expect(text).toContain('Specrails rail finished for ACME-21.')
-    expect(text).toContain('Result: implementation ready for PR review.')
-    expect(text).toContain('Jira status: moving to review')
-    expect(text).toContain('Next step: review the Specrails PR card')
-  })
-})
-
-describe('buildPrMergedComment', () => {
-  it('appends the PR URL on its own line when present', () => {
-    const text = buildPrMergedComment('https://github.com/acme/repo/pull/7')
-    expect(text).toContain('Specrails delivery accepted.')
-    expect(text).toContain('Result: PR merged into the integration branch.')
-    expect(text).toContain('Jira status: moving to Done.')
-    expect(text.endsWith('\nPR: https://github.com/acme/repo/pull/7')).toBe(true)
-  })
-  it('omits the URL line when prUrl is null', () => {
-    const text = buildPrMergedComment(null)
-    expect(text).toContain('Result: PR merged into the integration branch.')
-    expect(text).not.toContain('PR:')
-    expect(text).not.toContain('http')
-  })
-})
-
-describe('no-change decision comments', () => {
-  it('describes completion truthfully without claiming a PR', () => {
-    const text = buildRailCompletedComment()
-    expect(text).toContain('no code changes were required')
-    expect(text).toContain('No pull request was created')
-    expect(text).toContain('moving to Done')
-    expect(text).not.toContain('PR merged')
-  })
-
-  it('describes refinement as a backlog return without claiming discard', () => {
-    const text = buildRailRefinedComment()
-    expect(text).toContain('returned for refinement')
-    expect(text).toContain('No pull request was created')
-    expect(text).toContain('returning to the backlog')
-    expect(text).not.toMatch(/discard|cancel/i)
   })
 })
 
@@ -963,20 +845,6 @@ describe('notifyLocalWrite (watcher-echo suppression)', () => {
     expect(typesOf()).not.toContain('ticket_updated')
   })
 
-  it('onRailLaunch on a linked ticket calls notifyLocalWrite (writeLocalStatus wrote in_progress)', () => {
-    seedConnection()
-    seedLinkedTicket(71, '71007', 'todo')
-    const { fetchImpl } = makeFakeFetch()
-    const notifyLocalWrite = vi.fn()
-    const mgr = makeManager(fetchImpl, { notifyLocalWrite })
-    mgr.onRailLaunch([71], 'job-71')
-
-    const store = readStore(resolveTicketStoragePath(projectPath))
-    expect(store.tickets['71'].status).toBe('in_progress')
-    expect(notifyLocalWrite).toHaveBeenCalledTimes(1)
-    expect(typeof notifyLocalWrite.mock.calls[0][0]).toBe('number')
-  })
-
   it('setLocalWriteNotifier late-binds the notifier so a subsequent write calls it', () => {
     seedConnection()
     seedLinkedTicket(72, '72007', 'todo')
@@ -986,431 +854,10 @@ describe('notifyLocalWrite (watcher-echo suppression)', () => {
     const notifyLocalWrite = vi.fn()
     mgr.setLocalWriteNotifier(notifyLocalWrite)
 
-    mgr.onRailLaunch([72], 'job-72')
+    // A move by hand writes the local status, and that write is told to the notifier.
+    expect(mgr.moveSpecToStatus(72, 'In Progress')).toEqual({ ok: true })
     expect(notifyLocalWrite).toHaveBeenCalledTimes(1)
     expect(typeof notifyLocalWrite.mock.calls[0][0]).toBe('number')
-  })
-})
-
-// ─── onRailLaunch() ───────────────────────────────────────────────────────────
-
-describe('onRailLaunch()', () => {
-  it('no-op when not active', () => {
-    // No connection → not active.
-    const { fetchImpl } = makeFakeFetch()
-    const mgr = makeManager(fetchImpl)
-    mgr.onRailLaunch([1], 'job-1')
-    expect(listOutbox(db, {}).length).toBe(0)
-    expect(broadcasts.length).toBe(0)
-  })
-
-  it('no-op when ticket is unlinked', () => {
-    seedConnection()
-    const { fetchImpl } = makeFakeFetch()
-    const mgr = makeManager(fetchImpl)
-    mgr.onRailLaunch([999], 'job-1')
-    expect(listOutbox(db, {}).length).toBe(0)
-  })
-
-  it('enqueues a transition outbox row AND writes in_progress to the local store', () => {
-    seedConnection()
-    seedLinkedTicket(7, '70007', 'todo')
-    const { fetchImpl } = makeFakeFetch()
-    const mgr = makeManager(fetchImpl)
-    mgr.onRailLaunch([7], 'job-77')
-
-    const ops = listOutbox(db, {})
-    expect(ops.length).toBe(1)
-    expect(ops[0].opType).toBe('transition')
-    expect(ops[0].idempotencyKey).toBe('job-77:7:transition:in_progress')
-    expect(JSON.parse(ops[0].payload).logicalState).toBe('in_progress')
-
-    const store = readStore(resolveTicketStoragePath(projectPath))
-    expect(store.tickets['7'].status).toBe('in_progress')
-
-    // outbox_changed + ticket_updated broadcasts.
-    expect(typesOf()).toContain('jira.outbox_changed')
-    expect(typesOf()).toContain('ticket_updated')
-  })
-
-  it('skips tombstoned links', () => {
-    seedConnection()
-    seedLinkedTicket(8, '80008', 'todo')
-    tombstoneLink(db, '80008')
-    const { fetchImpl } = makeFakeFetch()
-    const mgr = makeManager(fetchImpl)
-    mgr.onRailLaunch([8], 'job-8')
-    expect(listOutbox(db, {}).length).toBe(0)
-  })
-})
-
-// ─── onJobOutcome() ───────────────────────────────────────────────────────────
-
-describe('onJobOutcome()', () => {
-  it('no-op when not active', () => {
-    const { fetchImpl } = makeFakeFetch()
-    const mgr = makeManager(fetchImpl)
-    mgr.onJobOutcome({ ticketIds: [1], status: 'completed', jobId: 'j', costUsd: null, durationMs: null })
-    expect(listOutbox(db, {}).length).toBe(0)
-  })
-
-  it('completed → enqueues comment + transition(done)', async () => {
-    seedConnection()
-    seedLinkedTicket(11, 'I-11', 'in_progress')
-    const fake = makeFakeFetch()
-    // onJobOutcome calls drainOnce; provide a getIssue that is already done so the
-    // transition no-ops, and getComments empty so the comment posts.
-    fake.on('GET', '/issue/I-11/comment', { status: 200, body: { comments: [] } })
-    fake.on('POST', '/issue/I-11/comment', { status: 201, body: { id: 'c1' } })
-    fake.on('GET', '/issue/I-11?', { status: 200, body: { id: 'I-11', key: 'ACME-11', fields: { status: { name: 'Done', statusCategory: { key: 'done' } } } } })
-    const mgr = makeManager(fake.fetchImpl)
-    mgr.onJobOutcome({ ticketIds: [11], status: 'completed', jobId: 'job-c', costUsd: 1, durationMs: 1000 })
-
-    const ops = listOutbox(db, {})
-    const types = ops.map((o) => o.opType).sort()
-    expect(types).toEqual(['comment', 'transition'])
-    const commentOp = ops.find((o) => o.opType === 'comment')!
-    const cPayload = JSON.parse(commentOp.payload)
-    expect(cPayload.text).toContain('Specrails rail finished for ACME-11.')
-    expect(cPayload.text).toContain('Result: completed successfully.')
-    expect(cPayload.text).toContain('Jira status: moving to Done.')
-    expect(cPayload.text).toContain('Run: job-c')
-    expect(cPayload.text).toContain('Duration: 1s')
-    expect(cPayload.text).toContain('Cost: $1.00')
-    const transitionOp = ops.find((o) => o.opType === 'transition')!
-    expect(JSON.parse(transitionOp.payload).logicalState).toBe('done')
-    // drain ran (best-effort); give microtasks a chance.
-    await Promise.resolve()
-  })
-
-  it('failed → enqueues comment + transition(todo)', () => {
-    seedConnection()
-    seedLinkedTicket(12, 'I-12', 'in_progress')
-    const fake = makeFakeFetch()
-    // Make drain a no-op by not enabling any responses except what it needs — but
-    // drain may throw on missing routes; it swallows errors. We only assert the queue.
-    fake.on('GET', '/issue/I-12/comment', { status: 200, body: { comments: [] } })
-    fake.on('POST', '/issue/I-12/comment', { status: 201, body: { id: 'c' } })
-    fake.on('GET', '/issue/I-12?', { status: 200, body: { id: 'I-12', key: 'ACME-12', fields: { status: { name: 'To Do', statusCategory: { key: 'new' } } } } })
-    const mgr = makeManager(fake.fetchImpl)
-    mgr.onJobOutcome({ ticketIds: [12], status: 'failed', jobId: 'job-f', costUsd: null, durationMs: null })
-    const commentOp = listOutbox(db, {}).find((o) => o.opType === 'comment')!
-    const cPayload = JSON.parse(commentOp.payload)
-    expect(cPayload.text).toContain('Result: failed before completion.')
-    expect(cPayload.text).toContain('Jira status: returning to the backlog.')
-    const transitionOp = listOutbox(db, {}).find((o) => o.opType === 'transition')!
-    expect(JSON.parse(transitionOp.payload).logicalState).toBe('todo')
-  })
-
-  it('needs_review id → comment only, no transition', () => {
-    seedConnection()
-    seedLinkedTicket(13, 'I-13', 'in_progress')
-    const fake = makeFakeFetch()
-    fake.on('GET', '/issue/I-13/comment', { status: 200, body: { comments: [] } })
-    fake.on('POST', '/issue/I-13/comment', { status: 201, body: { id: 'c' } })
-    const mgr = makeManager(fake.fetchImpl)
-    mgr.onJobOutcome({
-      ticketIds: [13],
-      status: 'completed',
-      jobId: 'job-r',
-      costUsd: null,
-      durationMs: null,
-      needsReviewIds: [13],
-    })
-    const ops = listOutbox(db, {})
-    expect(ops.map((o) => o.opType)).toEqual(['comment'])
-    const cPayload = JSON.parse(ops[0].payload)
-    expect(cPayload.text).toContain('Result: needs human review.')
-    expect(cPayload.text).toContain('Jira status: left unchanged for review.')
-  })
-
-  it('skips unlinked + tombstoned tickets, no enqueue', () => {
-    seedConnection()
-    seedLinkedTicket(14, 'I-14', 'in_progress')
-    tombstoneLink(db, 'I-14')
-    const { fetchImpl } = makeFakeFetch()
-    const mgr = makeManager(fetchImpl)
-    mgr.onJobOutcome({ ticketIds: [14, 999], status: 'completed', jobId: 'j', costUsd: null, durationMs: null })
-    expect(listOutbox(db, {}).length).toBe(0)
-  })
-})
-
-// ─── onRailReview() ───────────────────────────────────────────────────────────
-
-describe('onRailReview()', () => {
-  it('no-op when not active (no connection)', () => {
-    const { fetchImpl } = makeFakeFetch()
-    const mgr = makeManager(fetchImpl)
-    mgr.onRailReview([1], 'pd-1')
-    expect(listOutbox(db, {}).length).toBe(0)
-    expect(broadcasts.length).toBe(0)
-  })
-
-  it('no-op when the connection is disabled', () => {
-    seedConnection({ enabled: false })
-    seedLinkedTicket(20, 'I-20', 'todo')
-    const { fetchImpl } = makeFakeFetch()
-    const mgr = makeManager(fetchImpl)
-    mgr.onRailReview([20], 'pd-20')
-    expect(listOutbox(db, {}).length).toBe(0)
-  })
-
-  it('enqueues an on_review transition per LINKED ticket, outbox-only (no local write)', () => {
-    seedConnection()
-    seedLinkedTicket(21, 'I-21', 'todo')
-    const fake = makeFakeFetch()
-    // Best-effort drain: no statusMap.on_review configured and the issue is
-    // already indeterminate → the walk noops and the op completes cleanly.
-    fake.on('GET', '/issue/I-21?', { status: 200, body: { id: 'I-21', key: 'ACME-21', fields: { status: { name: 'In Progress', statusCategory: { key: 'indeterminate' } } } } })
-    const mgr = makeManager(fake.fetchImpl)
-    mgr.onRailReview([21, 999], 'pd-21')
-
-    const ops = listOutbox(db, {})
-    expect(ops.map((o) => o.opType).sort()).toEqual(['comment', 'transition'])
-    const comment = ops.find((o) => o.opType === 'comment')!
-    expect(comment.idempotencyKey).toBe('pd-21:21:comment:on-review')
-    const cPayload = JSON.parse(comment.payload)
-    expect(cPayload.text).toContain('Specrails rail finished for ACME-21.')
-    expect(cPayload.text).toContain('Result: implementation ready for PR review.')
-    expect(cPayload.text).toContain('Jira status: moving to review')
-    expect(cPayload.marker).toBe('[specrails:rail-review=pd-21:ticket=21]')
-    const transition = ops.find((o) => o.opType === 'transition')!
-    expect(transition.idempotencyKey).toBe('pd-21:21:transition:on_review')
-    expect(JSON.parse(transition.payload)).toMatchObject({ localId: 21, jiraIssueId: 'I-21', logicalState: 'on_review' })
-
-    // NO local-cache write: the ticket store already parked the ticket before
-    // this hook fires (unlike onRailLaunch) — status untouched, no ticket_updated.
-    const store = readStore(resolveTicketStoragePath(projectPath))
-    expect(store.tickets['21'].status).toBe('todo')
-    expect(typesOf()).toContain('jira.outbox_changed')
-    expect(typesOf()).not.toContain('ticket_updated')
-  })
-
-  it('skips tombstoned links (no enqueue, no broadcast)', () => {
-    seedConnection()
-    seedLinkedTicket(22, 'I-22', 'todo')
-    tombstoneLink(db, 'I-22')
-    const { fetchImpl } = makeFakeFetch()
-    const mgr = makeManager(fetchImpl)
-    mgr.onRailReview([22], 'pd-22')
-    expect(listOutbox(db, {}).length).toBe(0)
-    expect(broadcasts.length).toBe(0)
-  })
-})
-
-// ─── onRailMerged() ───────────────────────────────────────────────────────────
-
-describe('onRailMerged()', () => {
-  it('no-op when not active', () => {
-    const { fetchImpl } = makeFakeFetch()
-    const mgr = makeManager(fetchImpl)
-    expect(mgr.onRailMerged([1], 'pd-1', 'https://github.com/acme/repo/pull/7')).toBe(true)
-    expect(listOutbox(db, {}).length).toBe(0)
-  })
-
-  it('enqueues a "PR merged" comment (with URL + marker) and a done transition per linked ticket', () => {
-    seedConnection()
-    seedLinkedTicket(31, 'I-31', 'on_review')
-    const fake = makeFakeFetch()
-    fake.on('GET', '/issue/I-31/comment', { status: 200, body: { comments: [] } })
-    fake.on('POST', '/issue/I-31/comment', { status: 201, body: { id: 'c' } })
-    fake.on('GET', '/issue/I-31?', { status: 200, body: { id: 'I-31', key: 'ACME-31', fields: { status: { name: 'Done', statusCategory: { key: 'done' } } } } })
-    const mgr = makeManager(fake.fetchImpl)
-    expect(mgr.onRailMerged([31], 'pd-31', 'https://github.com/acme/repo/pull/7')).toBe(true)
-
-    const ops = listOutbox(db, {})
-    expect(ops.map((o) => o.opType).sort()).toEqual(['comment', 'transition'])
-    const comment = ops.find((o) => o.opType === 'comment')!
-    expect(comment.idempotencyKey).toBe('pd-31:31:comment:pr-merged')
-    const cPayload = JSON.parse(comment.payload)
-    expect(cPayload.jiraIssueId).toBe('I-31')
-    expect(cPayload.text).toContain('Specrails delivery accepted.')
-    expect(cPayload.text).toContain('Result: PR merged into the integration branch.')
-    expect(cPayload.text).toContain('Jira status: moving to Done.')
-    expect(cPayload.text).toContain('https://github.com/acme/repo/pull/7')
-    expect(cPayload.marker).toBe('[specrails:pr-merged=pd-31:ticket=31]')
-    const transition = ops.find((o) => o.opType === 'transition')!
-    expect(transition.idempotencyKey).toBe('pd-31:31:transition:done')
-    expect(JSON.parse(transition.payload)).toMatchObject({ localId: 31, jiraIssueId: 'I-31', logicalState: 'done' })
-
-    // Outbox-only: the local on_review→done write belongs to the caller.
-    expect(readStore(resolveTicketStoragePath(projectPath)).tickets['31'].status).toBe('on_review')
-    expect(typesOf()).not.toContain('ticket_updated')
-  })
-
-  it('returns false when the durable Jira-outbox handoff fails', () => {
-    seedConnection()
-    seedLinkedTicket(34, 'I-34', 'on_review')
-    db.exec(`DROP TABLE jira_outbox`)
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    try {
-      const { fetchImpl } = makeFakeFetch()
-      const mgr = makeManager(fetchImpl)
-      expect(mgr.onRailMerged([34], 'pd-34', null)).toBe(false)
-      expect(error).toHaveBeenCalled()
-    } finally {
-      error.mockRestore()
-    }
-  })
-
-  it('omits the URL from the comment when prUrl is null', () => {
-    seedConnection()
-    seedLinkedTicket(32, 'I-32', 'on_review')
-    const { fetchImpl } = makeFakeFetch()
-    const mgr = makeManager(fetchImpl)
-    mgr.onRailMerged([32], 'pd-32', null)
-    const comment = listOutbox(db, {}).find((o) => o.opType === 'comment')!
-    const cPayload = JSON.parse(comment.payload)
-    expect(cPayload.text).toContain('Result: PR merged into the integration branch.')
-    expect(cPayload.text).not.toContain('http')
-  })
-
-  it('skips unlinked + tombstoned tickets, no enqueue', () => {
-    seedConnection()
-    seedLinkedTicket(33, 'I-33', 'on_review')
-    tombstoneLink(db, 'I-33')
-    const { fetchImpl } = makeFakeFetch()
-    const mgr = makeManager(fetchImpl)
-    mgr.onRailMerged([33, 999], 'pd-33', null)
-    expect(listOutbox(db, {}).length).toBe(0)
-  })
-})
-
-// ─── no-change terminal hooks ────────────────────────────────────────────────
-
-describe('onRailCompleted()', () => {
-  it('enqueues a truthful no-PR comment and Done transition idempotently', () => {
-    seedConnection()
-    seedLinkedTicket(35, 'I-35', 'on_review')
-    const { fetchImpl } = makeFakeFetch()
-    const mgr = makeManager(fetchImpl)
-
-    expect(mgr.onRailCompleted([35], 'pd-35')).toBe(true)
-    expect(mgr.onRailCompleted([35], 'pd-35')).toBe(true)
-
-    const ops = listOutbox(db, {})
-    expect(ops).toHaveLength(2)
-    const comment = ops.find((op) => op.opType === 'comment')!
-    expect(comment.idempotencyKey).toBe('pd-35:35:comment:completed')
-    expect(JSON.parse(comment.payload)).toMatchObject({
-      jiraIssueId: 'I-35',
-      marker: '[specrails:rail-completed=pd-35:ticket=35]',
-    })
-    expect(JSON.parse(comment.payload).text).toContain('No pull request was created.')
-    expect(JSON.parse(comment.payload).text).not.toContain('PR merged')
-    const transition = ops.find((op) => op.opType === 'transition')!
-    expect(transition.idempotencyKey).toBe('pd-35:35:transition:completed')
-    expect(JSON.parse(transition.payload)).toMatchObject({
-      localId: 35, jiraIssueId: 'I-35', logicalState: 'done',
-    })
-  })
-})
-
-describe('onRailRefined()', () => {
-  it('returns to todo and never uses configured discardStatus/cancelled', () => {
-    seedConnection()
-    setDiscardStatus(db, PROJECT_ID, 'Discarded')
-    seedLinkedTicket(36, 'I-36', 'on_review')
-    const { fetchImpl } = makeFakeFetch()
-    const mgr = makeManager(fetchImpl)
-
-    expect(mgr.onRailRefined([36], 'pd-36')).toBe(true)
-    expect(mgr.onRailRefined([36], 'pd-36')).toBe(true)
-
-    const ops = listOutbox(db, {})
-    expect(ops).toHaveLength(2)
-    const comment = ops.find((op) => op.opType === 'comment')!
-    expect(comment.idempotencyKey).toBe('pd-36:36:comment:refine')
-    expect(JSON.parse(comment.payload)).toMatchObject({
-      jiraIssueId: 'I-36',
-      marker: '[specrails:rail-refined=pd-36:ticket=36]',
-    })
-    expect(JSON.parse(comment.payload).text).toContain('returned for refinement')
-    const transition = ops.find((op) => op.opType === 'transition')!
-    expect(transition.idempotencyKey).toBe('pd-36:36:transition:refine')
-    const payload = JSON.parse(transition.payload)
-    expect(payload).toMatchObject({ localId: 36, jiraIssueId: 'I-36', logicalState: 'todo' })
-    expect(payload.targetStatus).toBeUndefined()
-  })
-})
-
-describe('onRailBacklog()', () => {
-  it('recovers ambiguous historical discards with a neutral todo transition only', () => {
-    seedConnection()
-    setDiscardStatus(db, PROJECT_ID, 'Discarded')
-    seedLinkedTicket(37, 'I-37', 'on_review')
-    const { fetchImpl } = makeFakeFetch()
-    const mgr = makeManager(fetchImpl)
-
-    expect(mgr.onRailBacklog([37], 'pd-37')).toBe(true)
-    expect(mgr.onRailBacklog([37], 'pd-37')).toBe(true)
-
-    const ops = listOutbox(db, {})
-    expect(ops).toHaveLength(1)
-    expect(ops[0].opType).toBe('transition')
-    expect(ops[0].idempotencyKey).toBe('pd-37:37:transition:backlog')
-    const payload = JSON.parse(ops[0].payload)
-    expect(payload).toMatchObject({ localId: 37, jiraIssueId: 'I-37', logicalState: 'todo' })
-    expect(payload.targetStatus).toBeUndefined()
-  })
-})
-
-// ─── onRailDiscard() ──────────────────────────────────────────────────────────
-
-describe('onRailDiscard()', () => {
-  it('no-op when not active', () => {
-    const { fetchImpl } = makeFakeFetch()
-    const mgr = makeManager(fetchImpl)
-    expect(mgr.onRailDiscard([1], 'pd-1')).toBe(true)
-    expect(listOutbox(db, {}).length).toBe(0)
-  })
-
-  it('uses the configured discardStatus (cancelled transition with explicit targetStatus)', () => {
-    seedConnection()
-    setDiscardStatus(db, PROJECT_ID, 'Discarded')
-    seedLinkedTicket(41, 'I-41', 'on_review')
-    const { fetchImpl } = makeFakeFetch()
-    const mgr = makeManager(fetchImpl)
-    mgr.onRailDiscard([41], 'pd-41')
-
-    const ops = listOutbox(db, {})
-    expect(ops).toHaveLength(1)
-    expect(ops[0].opType).toBe('transition')
-    expect(ops[0].idempotencyKey).toBe('pd-41:41:transition:discard')
-    expect(JSON.parse(ops[0].payload)).toMatchObject({
-      localId: 41,
-      jiraIssueId: 'I-41',
-      logicalState: 'cancelled',
-      targetStatus: 'Discarded',
-    })
-    // Outbox-only: no local write, no ticket_updated.
-    expect(readStore(resolveTicketStoragePath(projectPath)).tickets['41'].status).toBe('on_review')
-    expect(typesOf()).not.toContain('ticket_updated')
-  })
-
-  it('falls back to a plain todo transition when no discardStatus is configured (never throws)', () => {
-    seedConnection() // discardStatus null
-    seedLinkedTicket(42, 'I-42', 'on_review')
-    const { fetchImpl } = makeFakeFetch()
-    const mgr = makeManager(fetchImpl)
-    expect(() => mgr.onRailDiscard([42], 'pd-42')).not.toThrow()
-
-    const ops = listOutbox(db, {})
-    expect(ops).toHaveLength(1)
-    expect(ops[0].idempotencyKey).toBe('pd-42:42:transition:discard')
-    const payload = JSON.parse(ops[0].payload)
-    expect(payload).toMatchObject({ localId: 42, jiraIssueId: 'I-42', logicalState: 'todo' })
-    expect(payload.targetStatus).toBeUndefined()
-  })
-
-  it('skips unlinked + tombstoned tickets, no enqueue', () => {
-    seedConnection()
-    seedLinkedTicket(43, 'I-43', 'on_review')
-    tombstoneLink(db, 'I-43')
-    const { fetchImpl } = makeFakeFetch()
-    const mgr = makeManager(fetchImpl)
-    mgr.onRailDiscard([43, 999], 'pd-43')
-    expect(listOutbox(db, {}).length).toBe(0)
   })
 })
 
@@ -1426,6 +873,99 @@ function enqueueComment(jiraIssueId: string, text: string, marker: string, key: 
     { jiraIssueId, opType: 'comment', idempotencyKey: key, payload: { jiraIssueId, text, marker } },
   ])
 }
+
+// ─── onSpecMoved() ───────────────────────────────────────────────────────────
+
+describe('onSpecMoved()', () => {
+  // The outbox lists newest first: read it in the order it was written.
+  const ops = () => listOutbox(db, {}).reverse().map((op) => ({ type: op.opType, key: op.idempotencyKey, payload: JSON.parse(op.payload) as Record<string, unknown> }))
+
+  it('does nothing without an active connection, for an unlinked or tombstoned card, and for states Jira has no step for', () => {
+    const { fetchImpl } = makeFakeFetch()
+    const mgr = makeManager(fetchImpl)
+    mgr.onSpecMoved(1, 'building', 'spec:1:t1')
+    expect(listOutbox(db, {})).toHaveLength(0)
+    seedConnection()
+    mgr.onSpecMoved(999, 'building', 'spec:999:t1')
+    seedLinkedTicket(8, '80008', 'todo')
+    tombstoneLink(db, '80008')
+    mgr.onSpecMoved(8, 'building', 'spec:8:t1')
+    seedLinkedTicket(9, '90009', 'todo')
+    // A stopped Spec is still in progress, and an Intent is not in the workflow yet.
+    mgr.onSpecMoved(9, 'stopped', 'spec:9:t1')
+    mgr.onSpecMoved(9, 'intent', 'spec:9:t2')
+    expect(listOutbox(db, {})).toHaveLength(0)
+    expect(broadcasts).toHaveLength(0)
+  })
+
+  it('makes an Intent saved as a Spec an issue, once; a Spec restored from discarded stays as it was', () => {
+    seedConnection()
+    const { fetchImpl } = makeFakeFetch()
+    const mgr = makeManager(fetchImpl)
+    mgr.onSpecMoved(5, 'saved', 'spec:5:t1', { from: 'intent' })
+    mgr.onSpecMoved(5, 'saved', 'spec:5:t2', { from: 'intent' })
+    mgr.onSpecMoved(6, 'saved', 'spec:6:t1', { from: 'discarded' })
+    expect(ops().map((op) => [op.type, op.key, op.payload.localTicketId])).toEqual([['create', 'spec:5:promote', 5]])
+  })
+
+  it('moves the issue with its Spec: in progress when it is built, to review when delivered, done when closed', () => {
+    seedConnection()
+    seedLinkedTicket(7, '70007', 'todo')
+    const { fetchImpl } = makeFakeFetch()
+    const mgr = makeManager(fetchImpl)
+    mgr.onSpecMoved(7, 'building', 'spec:7:t1')
+    mgr.onSpecMoved(7, 'delivered', 'spec:7:t2', { prUrl: 'https://example.test/pr/3' })
+    mgr.onSpecMoved(7, 'closed', 'spec:7:t3', { prUrl: 'https://example.test/pr/3' })
+    const all = ops()
+    expect(all.map((op) => `${op.type}:${op.key}`)).toEqual([
+      'transition:spec:7:t1:7:transition:in_progress',
+      'comment:spec:7:t2:7:comment:on-review',
+      'transition:spec:7:t2:7:transition:on_review',
+      'comment:spec:7:t3:7:comment:closed',
+      'transition:spec:7:t3:7:transition:done',
+    ])
+    expect(all[0]!.payload).toMatchObject({ localId: 7, jiraIssueId: '70007', logicalState: 'in_progress' })
+    expect(String(all[1]!.payload.text)).toContain('https://example.test/pr/3')
+    expect(all[2]!.payload).toMatchObject({ logicalState: 'on_review' })
+    expect(String(all[3]!.payload.text)).toContain('its pull request was merged')
+    expect(all[4]!.payload).toMatchObject({ logicalState: 'done' })
+    // Outbox only: whoever moved the Spec already wrote the card.
+    expect(readStore(resolveTicketStoragePath(projectPath)).tickets['7'].status).toBe('todo')
+    expect(typesOf()).toContain('jira.outbox_changed')
+    expect(typesOf()).not.toContain('ticket_updated')
+  })
+
+  it('the same move told twice enqueues once, and a closed Spec without a pull request says so', () => {
+    seedConnection()
+    seedLinkedTicket(11, '11011', 'on_review')
+    const { fetchImpl } = makeFakeFetch()
+    const mgr = makeManager(fetchImpl)
+    mgr.onSpecMoved(11, 'closed', 'spec:11:t1')
+    mgr.onSpecMoved(11, 'closed', 'spec:11:t1')
+    const all = ops()
+    expect(all).toHaveLength(2)
+    expect(String(all[0]!.payload.text)).toContain('the delivery was accepted')
+    expect(String(all[0]!.payload.text)).not.toContain('PR:')
+  })
+
+  it('a discarded Spec goes to the configured discard status, else back to the backlog; a restored one goes to the backlog', () => {
+    seedConnection()
+    seedLinkedTicket(41, 'I-41', 'in_progress')
+    seedLinkedTicket(42, 'I-42', 'in_progress')
+    const { fetchImpl } = makeFakeFetch()
+    const mgr = makeManager(fetchImpl)
+    mgr.onSpecMoved(41, 'discarded', 'spec:41:t1')
+    setDiscardStatus(db, PROJECT_ID, 'Discarded')
+    mgr.onSpecMoved(42, 'discarded', 'spec:42:t1')
+    mgr.onSpecMoved(42, 'saved', 'spec:42:t2')
+    const all = ops()
+    expect(all.map((op) => op.key)).toEqual(['spec:41:t1:41:transition:discard', 'spec:42:t1:42:transition:discard', 'spec:42:t2:42:transition:todo'])
+    expect(all[0]!.payload).toMatchObject({ logicalState: 'todo' })
+    expect(all[0]!.payload).not.toHaveProperty('targetStatus')
+    expect(all[1]!.payload).toMatchObject({ logicalState: 'cancelled', targetStatus: 'Discarded' })
+    expect(all[2]!.payload).toMatchObject({ logicalState: 'todo' })
+  })
+})
 
 describe('drainOnce()', () => {
   it('does not contact Jira for a legacy stale retry after a newer completed transition', async () => {
@@ -1921,86 +1461,5 @@ describe('read helpers', () => {
     expect(mgr.listOutbox('pending').length).toBe(1)
     expect(mgr.listOutbox().length).toBe(1)
     expect(mgr.outboxCounts().pending).toBe(1)
-  })
-})
-
-describe('architect clarifications on Jira (feedback-2026-10 task 3.2)', () => {
-  const PAUSED = {
-    change: 'c', policy: 'ask-on-high', status: 'awaiting-answers' as const, recordedAt: 't',
-    clarifications: [{ question: 'Include archived projects?', impact: 'high' as const, default: null }, { question: 'Page size?', impact: 'low' as const, default: '25' }],
-    blocking: [{ question: 'Include archived projects?', impact: 'high' as const, default: null }], assumptions: [],
-  }
-  const enable = () => db.prepare(`INSERT OR REPLACE INTO queue_state (key, value) VALUES ('config.jira_post_clarifications', 'true')`).run()
-
-  it('posts nothing while the project setting is off', () => {
-    seedConnection()
-    seedLinkedTicket(40, 'I-40')
-    const mgr = makeManager(makeFakeFetch().fetchImpl)
-    expect(mgr.onRunClarifications('run-40', [40], PAUSED)).toBe(0)
-    expect(listOutbox(db, {})).toHaveLength(0)
-  })
-
-  it('enqueues one comment per linked ticket, idempotent per run and record', () => {
-    seedConnection()
-    seedLinkedTicket(41, 'I-41')
-    enable()
-    const mgr = makeManager(makeFakeFetch().fetchImpl)
-    expect(mgr.onRunClarifications('run-41', [41, 41, 999], PAUSED)).toBe(1)
-    expect(mgr.onRunClarifications('run-41', [41], PAUSED)).toBe(0)
-    const [op] = listOutbox(db, {})
-    expect(listOutbox(db, {})).toHaveLength(1)
-    expect(op.opType).toBe('comment')
-    expect(op.idempotencyKey).toMatch(/^run-41:41:comment:clarifications:[a-f0-9]{16}$/)
-    const payload = JSON.parse(op.payload)
-    expect(payload.text).toContain('1. Include archived projects?')
-    expect(payload.text).toContain('Page size? → 25 (low impact)')
-    expect(payload.marker).toMatch(/^\[specrails:clarifications=run-41:ticket=41:/)
-    const proceeded = { ...PAUSED, status: 'proceeded' as const, blocking: [], assumptions: ['- Page size is 25'] }
-    expect(mgr.onRunClarifications('run-41', [41], proceeded)).toBe(1)
-    const texts = listOutbox(db, {}).map((entry) => JSON.parse(entry.payload).text as string)
-    expect(texts).toHaveLength(2)
-    expect(texts.some((text) => text.includes('- Page size is 25'))).toBe(true)
-  })
-
-  it('skips empty records and inactive connections', () => {
-    seedLinkedTicket(42, 'I-42')
-    enable()
-    const mgr = makeManager(makeFakeFetch().fetchImpl)
-    expect(mgr.onRunClarifications('run-42', [42], PAUSED)).toBe(0)
-    seedConnection()
-    expect(mgr.onRunClarifications('run-42', [42], { ...PAUSED, status: 'proceeded', clarifications: [], blocking: [], assumptions: [] })).toBe(0)
-  })
-
-  it('imports human replies after the clarifications comment as clarification addenda, once', async () => {
-    seedConnection()
-    seedLinkedTicket(43, 'I-43')
-    enable()
-    const mgr = makeManager(makeFakeFetch().fetchImpl)
-    mgr.onRunClarifications('run-43', [43], PAUSED)
-    const marker = JSON.parse(listOutbox(db, {})[0].payload).marker as string
-    const comments = [
-      { id: 'c0', body: 'Earlier discussion' },
-      { id: 'c1', body: 'question', properties: [{ key: 'sh.specrails.marker', value: { marker } }] },
-      { id: 'c2', body: 'Yes, include archived projects but greyed out.', author: { displayName: 'Ana' } },
-      { id: 'c3', body: 'Specrails is working on it [specrails:rail-review=x:ticket=43]' },
-    ]
-    const client = { getComments: vi.fn(async () => ({ ok: true as const, data: { comments } })) }
-    expect(await mgr.importClarificationReplies(client)).toBe(1)
-    expect(await mgr.importClarificationReplies(client)).toBe(0)
-    const addenda = readStore(resolveTicketStoragePath(projectPath)).tickets['43'].addenda!
-    expect(addenda).toHaveLength(1)
-    expect(addenda[0]).toMatchObject({ kind: 'clarification', status: 'open', created_by: 'jira', title: 'Answer from Jira ACME-43 (Ana)' })
-    expect(addenda[0].body).toContain('Yes, include archived projects but greyed out.')
-    expect(broadcasts.some((message) => message.type === 'ticket_updated')).toBe(true)
-  })
-
-  it('keeps polling when Jira fails and ignores threads whose marker is not posted yet', async () => {
-    seedConnection()
-    seedLinkedTicket(44, 'I-44')
-    enable()
-    const mgr = makeManager(makeFakeFetch().fetchImpl)
-    mgr.onRunClarifications('run-44', [44], PAUSED)
-    expect(await mgr.importClarificationReplies({ getComments: async () => ({ ok: false as const, code: 'network', status: 0, error: 'down' }) as never })).toBe(0)
-    expect(await mgr.importClarificationReplies({ getComments: async () => ({ ok: true as const, data: { comments: [{ id: 'x', body: 'reply without anchor' }] } }) })).toBe(0)
   })
 })

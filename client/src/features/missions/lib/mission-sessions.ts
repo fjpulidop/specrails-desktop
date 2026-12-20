@@ -26,7 +26,7 @@ export interface SessionNotice {
   provider?: string | null
 }
 
-export const MAX_NOTICES = 5
+const MAX_NOTICES = 5
 
 export interface MissionSessionView {
   residentPhase: 'idle' | 'turn' | 'background'
@@ -225,7 +225,7 @@ function timeOf(value: string): number {
   return Date.parse(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value) ? `${value.replace(' ', 'T')}Z` : value)
 }
 
-export interface SubagentPlacement {
+interface SubagentPlacement {
   /** Launches whose reply message is not known, placed after the message that preceded them. */
   afterMessage: Map<string, AgentSubagent[][]>
   /** The launch of the turn still streaming (no reply yet). */

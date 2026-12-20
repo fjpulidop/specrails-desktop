@@ -10,7 +10,7 @@ vi.mock('../util/bounded-exec', async () => {
 })
 
 import { execBounded } from '../util/bounded-exec'
-import { codexAdapter, codexModelMinCliVersion, _CODEX_MIN_VERSION, _compareSemver } from './codex-adapter'
+import { codexAdapter, _CODEX_MIN_VERSION, _compareSemver } from './codex-adapter'
 import type { AdapterEvent } from './types'
 
 const mockExec = vi.mocked(execBounded)
@@ -41,10 +41,7 @@ describe('codexAdapter — identity', () => {
   it('declares capabilities matching codex 0.128.0 behaviour', () => {
     const c = codexAdapter.capabilities
     expect(c.nativeResume).toBe(true)
-    expect(c.nativeStreamJson).toBe(true)
     expect(c.nativeCostUsd).toBe(false)
-    expect(c.nativeOtelEnv).toBe(false)
-    expect(c.profileEnvSupport).toBe(true)
     expect(c.systemPromptArg).toBe(false)
   })
 
@@ -79,8 +76,6 @@ describe('codexAdapter — identity', () => {
     expect(codexAdapter.reasoningEffortsForModel('gpt-6.1-terra')).toEqual(['low', 'medium', 'high', 'xhigh'])
     expect(codexAdapter.reasoningEffortsForModel('gpt-6-sol')).toEqual(['low', 'medium', 'high', 'xhigh'])
     expect(codexAdapter.reasoningEffortsForModel('gpt-6-luna')).toEqual(['low', 'medium', 'high', 'xhigh', 'max'])
-    expect(codexModelMinCliVersion('gpt-6.1-terra')).toBe('0.159.0')
-    expect(codexModelMinCliVersion('gpt-6.2-sol')).toBeUndefined()
     expect(_CODEX_MIN_VERSION).toBe('0.128.0')
   })
 
@@ -227,8 +222,8 @@ describe('codexAdapter.buildArgs', () => {
     )
   })
 
-  it('spec-gen, agent-refine, auto-title, setup-enrich all use the exec shape', () => {
-    for (const action of ['spec-gen', 'agent-refine', 'auto-title', 'setup-enrich'] as const) {
+  it('spec-gen and auto-title use the exec shape', () => {
+    for (const action of ['spec-gen', 'auto-title'] as const) {
       const args = codexAdapter.buildArgs(action, {
         prompt: 'p',
         model: 'gpt-5.4-mini',
@@ -237,22 +232,6 @@ describe('codexAdapter.buildArgs', () => {
       expect(args).toContain('--json')
       expect(args).toContain('--sandbox')
     }
-  })
-
-  it('setup-enrich-resume requires sessionId and uses exec resume', () => {
-    expect(() =>
-      codexAdapter.buildArgs('setup-enrich-resume', { prompt: 'x', model: 'gpt-5.4-mini' }),
-    ).toThrow(/sessionId/)
-
-    const args = codexAdapter.buildArgs('setup-enrich-resume', {
-      prompt: 'cont',
-      sessionId: 'UUID',
-      model: 'gpt-5.4-mini',
-    })
-    expect(args.slice(0, 2)).toEqual(['exec', 'resume'])
-    expect(args).toContain('UUID')
-    expect(args).not.toContain('--sandbox')
-    expect(args).toContain('sandbox_mode="workspace-write"')
   })
 
   it('extraArgs append after the model flag', () => {
@@ -515,7 +494,6 @@ describe('codexAdapter — fixture directory invariants', () => {
     expect(dirs).toContain(_CODEX_MIN_VERSION)
   })
 })
-
 
 describe('coordinated workspace scope', () => {
   it('keeps the workspace sandbox on for the first scoped rail invocation', () => {

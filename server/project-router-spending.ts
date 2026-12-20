@@ -1,21 +1,15 @@
 // Domain routes extracted from project-router.ts (spending).
 // Registered on the shared router by createProjectRouter — behaviour-preserving.
 import { Request, Response } from 'express'
-import { DEFAULT_ZOMBIE_TIMEOUT_MS } from './modules/execution/runtime/queue-manager'
-import { getConfig, fetchIssues } from './config'
-import { resolveProjectExecution } from './workspace-resolution'
+import { getConfig } from './config'
 import { getTicketSpendingSummary } from './modules/accounting/runtime/ai-invocations'
 import { getSpending, getInvocations, parseSpendingFilters } from './modules/accounting/runtime/spending'
 import type { DbInstance } from './db'
-import { getDecisionTimes } from './modules/accounting/runtime/decision-times'
 import { clampDays, computeWhatIf } from './modules/accounting/runtime/what-if'
 import { readSpendOverview } from './modules/execution/runtime/budget-overview'
-import { pinnedAppLedger, readDesktopCaps, readProjectCaps, writeProjectCap, type ProjectCapKey } from './modules/execution/adapters/budget-storage'
+import { appLedgerRowsSince, pinnedAppLedger, readDesktopCaps, readProjectCaps, writeProjectCap, type ProjectCapKey } from './modules/execution/adapters/budget-storage'
 import { getDesktopSetting } from './desktop-db'
-import { getLoopEconomics, listRecentDeliveries, type KnownLoop, type RegressionLink } from './modules/accounting/runtime/loop-economics'
-import { readStore, listRegressionLinks } from './modules/specs/runtime/ticket-store'
-import { listLoops } from './modules/loops/runtime/loops-store'
-import { readLegacyLaunchSummary } from './modules/loops/runtime/legacy-launch-telemetry'
+import { readStore } from './modules/specs/runtime/ticket-store'
 import {
   type ProjectRoutesDeps
 } from './project-router-helpers'
@@ -50,77 +44,6 @@ export function localDayBoundsUtc(tzOffsetMinutes: number, now: number = Date.no
 
 export function registerSpendingRoutes(deps: ProjectRoutesDeps): void {
   const { router, registry, ctx, ticketPath } = deps
-
-  router.get('/:projectId/analytics/legacy-launches', (req: Request, res: Response) => {
-    if (req.query.since !== undefined && typeof req.query.since !== 'string') { res.status(400).json({ error: 'invalid_since' }); return }
-    try { res.json({ ...readLegacyLaunchSummary(ctx(req).db, req.query.since as string | undefined), retirementEvidence: 'not-evaluated' }) }
-    catch (error) {
-      if (error instanceof RangeError) { res.status(400).json({ error: 'invalid_since' }); return }
-      res.status(503).json({ error: 'legacy_telemetry_unavailable' })
-    }
-  })
-
-  // Time to decision / merge per delivery (delivery-decision-times). Unknown
-  // instants stay counted as unknown — never folded into a zero duration.
-  router.get('/:projectId/analytics/decision-times', (req: Request, res: Response) => {
-    const filters = parseSpendingFilters(req.query as Record<string, unknown>)
-    if (filters.period && !['7d', '30d', '90d', 'all', 'custom'].includes(filters.period)) {
-      res.status(400).json({ error: 'invalid_period' })
-      return
-    }
-    if (filters.period === 'custom' && (!filters.from || !filters.to)) {
-      res.status(400).json({ error: 'from and to are required for custom period' })
-      return
-    }
-    try {
-      res.json(getDecisionTimes(ctx(req).db, filters))
-    } catch (err) {
-      console.error('[decision-times] query failed:', err)
-      res.status(500).json({ error: 'decision_times_unavailable' })
-    }
-  })
-
-  // Loop economics per loop (loop-economics-analytics). Unknown values stay
-  // null — no data — never a manufactured zero.
-  router.get('/:projectId/analytics/loop-economics', (req: Request, res: Response) => {
-    const filters = parseSpendingFilters(req.query as Record<string, unknown>)
-    if (filters.period && !['7d', '30d', '90d', 'all', 'custom'].includes(filters.period)) {
-      res.status(400).json({ error: 'invalid_period' })
-      return
-    }
-    if (filters.period === 'custom' && (!filters.from || !filters.to)) {
-      res.status(400).json({ error: 'from and to are required for custom period' })
-      return
-    }
-    // Escaped-defect links come from the ticket store; an unreadable store
-    // leaves the metric untracked (null) rather than zero.
-    let regressionLinks: RegressionLink[] = []
-    try { regressionLinks = listRegressionLinks(readStore(ticketPath(req))) } catch { /* untracked */ }
-    // Saved loops are global (desktop DB). Only published ones are listed as
-    // "no data" rows; an unavailable registry just omits them.
-    let knownLoops: KnownLoop[] = []
-    try {
-      const desktopDb = registry?.desktopDb
-      if (desktopDb) knownLoops = listLoops(desktopDb).filter((loop) => loop.status === 'published').map((loop) => ({ id: loop.id, name: loop.name }))
-    } catch { /* no saved loops */ }
-    try {
-      res.json(getLoopEconomics(ctx(req).db, filters, { regressionLinks, knownLoops }))
-    } catch (err) {
-      console.error('[loop-economics] query failed:', err)
-      res.status(500).json({ error: 'loop_economics_unavailable' })
-    }
-  })
-
-  // Recent delivered deliveries — source of the ticket "Regression of" picker.
-  router.get('/:projectId/analytics/loop-economics/deliveries', (req: Request, res: Response) => {
-    const limit = typeof req.query.limit === 'string' ? parseInt(req.query.limit, 10) : 50
-    try {
-      res.json({ deliveries: listRecentDeliveries(ctx(req).db, Number.isFinite(limit) ? limit : 50) })
-    } catch (err) {
-      console.error('[loop-economics] deliveries query failed:', err)
-      res.status(500).json({ error: 'deliveries_unavailable' })
-    }
-  })
 
   // App-level desktop DB holding the agent ledger (mission / Intent turns pinned
   // to this project). Unavailable (tests, early boot) = project ledger only.
@@ -271,14 +194,12 @@ export function registerSpendingRoutes(deps: ProjectRoutesDeps): void {
         // CSV summary: multi-section composite
         const lines: string[] = []
         lines.push('# Totals')
-        lines.push('totalCostUsd,totalRuns,prevTotalCostUsd,deltaPct,avgCostPerRun,failureRate')
+        lines.push('totalCostUsd,totalRuns,prevTotalCostUsd,deltaPct')
         lines.push([
           data.summary.totalCostUsd,
           data.summary.totalRuns,
           data.summary.prevTotalCostUsd,
           data.summary.deltaPct ?? '',
-          data.summary.avgCostPerRun ?? '',
-          data.summary.failureRate,
         ].join(','))
         lines.push('')
         lines.push('# Daily timeline')
@@ -386,16 +307,10 @@ export function registerSpendingRoutes(deps: ProjectRoutesDeps): void {
   router.get('/:projectId/config', async (req: Request, res: Response) => {
     const { project, db } = ctx(req)
     try {
-      // Relocate-artifacts: commands are materialized into the workspace when
-      // relocated; resolve the gate so the /config commands list is non-empty.
-      const cfgExec = resolveProjectExecution({ slug: project.slug, path: project.path })
-      const commandsRoot = cfgExec.relocated && cfgExec.workspaceDir ? cfgExec.workspaceDir : project.path
-      const config = await getConfig(project.path, db, project.name, commandsRoot)
+      const config = await getConfig(project.path, db, project.name)
       const dailyBudgetRaw = (db.prepare(`SELECT value FROM queue_state WHERE key = 'config.daily_budget_usd'`).get() as { value: string } | undefined)?.value
       const dailyBudgetUsd = dailyBudgetRaw != null ? parseFloat(dailyBudgetRaw) : null
-      const zombieTimeoutRaw = (db.prepare(`SELECT value FROM queue_state WHERE key = 'config.zombie_timeout_ms'`).get() as { value: string } | undefined)?.value
-      const zombieTimeoutMs = zombieTimeoutRaw != null ? parseInt(zombieTimeoutRaw, 10) : null
-      res.json({ ...config, dailyBudgetUsd, zombieTimeoutMs })
+      res.json({ ...config, dailyBudgetUsd })
     } catch (err) {
       console.error('[project-router] config error:', err)
       res.status(500).json({ error: 'Failed to read config' })
@@ -403,8 +318,8 @@ export function registerSpendingRoutes(deps: ProjectRoutesDeps): void {
   })
 
   router.post('/:projectId/config', (req: Request, res: Response) => {
-    const { active, labelFilter, dailyBudgetUsd, zombieTimeoutMs } = req.body ?? {}
-    const { db, queueManager } = ctx(req)
+    const { active, labelFilter, dailyBudgetUsd } = req.body ?? {}
+    const { db } = ctx(req)
     try {
       if (active !== undefined) {
         db.prepare(`INSERT OR REPLACE INTO queue_state (key, value) VALUES ('config.active_tracker', ?)`).run(active ?? '')
@@ -419,14 +334,6 @@ export function registerSpendingRoutes(deps: ProjectRoutesDeps): void {
           db.prepare(`INSERT OR REPLACE INTO queue_state (key, value) VALUES ('config.daily_budget_usd', ?)`).run(String(dailyBudgetUsd))
         }
       }
-      if (zombieTimeoutMs !== undefined) {
-        if (zombieTimeoutMs === null) {
-          db.prepare(`DELETE FROM queue_state WHERE key = 'config.zombie_timeout_ms'`).run()
-        } else if (typeof zombieTimeoutMs === 'number' && zombieTimeoutMs > 0) {
-          db.prepare(`INSERT OR REPLACE INTO queue_state (key, value) VALUES ('config.zombie_timeout_ms', ?)`).run(String(zombieTimeoutMs))
-        }
-        queueManager.setZombieTimeout(typeof zombieTimeoutMs === 'number' && zombieTimeoutMs > 0 ? zombieTimeoutMs : DEFAULT_ZOMBIE_TIMEOUT_MS)
-      }
       res.json({ ok: true })
     } catch (err) {
       console.error('[project-router] config persist error:', err)
@@ -437,31 +344,20 @@ export function registerSpendingRoutes(deps: ProjectRoutesDeps): void {
   // ─── Budget routes ────────────────────────────────────────────────────────────
 
   router.get('/:projectId/budget', (req: Request, res: Response) => {
-    const { db } = ctx(req)
+    const { db, project } = ctx(req)
     try {
       const dailyBudgetRaw = (db.prepare(`SELECT value FROM queue_state WHERE key = 'config.daily_budget_usd'`).get() as { value: string } | undefined)?.value
       const dailyBudgetUsd = dailyBudgetRaw != null ? parseFloat(dailyBudgetRaw) : null
-      const jobThresholdRaw = (db.prepare(`SELECT value FROM queue_state WHERE key = 'config.job_cost_threshold_usd'`).get() as { value: string } | undefined)?.value
-      const jobCostThresholdUsd = jobThresholdRaw != null ? parseFloat(jobThresholdRaw) : null
-      // MED-6: sum ALL billable surfaces (ai_invocations, every status) over the
-      // user's LOCAL day, not just the jobs table on a UTC `date('now')`
-      // boundary. The prior query missed Explore/quick-spec/ai-edit/etc. spend
-      // and skewed the day boundary by the tz offset, so the meter disagreed
-      // with both the /analytics dashboard and Claude's per-day accounting.
+      // The person's LOCAL day, over everything the project's limits count: its own ledger
+      // and the agent turns pinned to it (missions and the Specs they build), so the meter
+      // shows what the daily limit is held against.
       const { startIso, endIso } = localDayBoundsUtc(parseTzOffsetMinutes(req.query.tzOffsetMinutes))
-      const costRow = db.prepare(
-        `SELECT
-           COALESCE(SUM(total_cost_usd), 0) as costToday,
-           COUNT(total_cost_usd) as pricedRuns,
-           SUM(CASE WHEN total_cost_usd IS NULL THEN 1 ELSE 0 END) as unpricedRuns
-         FROM ai_invocations WHERE started_at >= ? AND started_at < ?`
-      ).get(startIso, endIso) as {
-        costToday: number
-        pricedRuns: number
-        unpricedRuns: number | null
-      }
-      const costToday = costRow.costToday
-      const unpricedRuns = costRow.unpricedRuns ?? 0
+      const own = db.prepare(`SELECT total_cost_usd FROM ai_invocations WHERE started_at >= ? AND started_at < ?`).all(startIso, endIso) as Array<{ total_cost_usd: number | null }>
+      const pinned = appLedgerRowsSince(pinnedAppLedger(agentLedger(), project.id), startIso).filter((row) => row.started_at < endIso)
+      const rows = [...own, ...pinned]
+      const costToday = rows.reduce((sum, row) => sum + (row.total_cost_usd ?? 0), 0)
+      const pricedRuns = rows.filter((row) => row.total_cost_usd != null).length
+      const unpricedRuns = rows.length - pricedRuns
       const budgetUtilizationPct = dailyBudgetUsd != null && dailyBudgetUsd > 0 && unpricedRuns === 0
         ? (costToday / dailyBudgetUsd) * 100
         : null
@@ -470,10 +366,8 @@ export function registerSpendingRoutes(deps: ProjectRoutesDeps): void {
         dailyBudgetUsd,
         weeklyBudgetUsd: caps.week,
         monthlyBudgetUsd: caps.month,
-        runCapUsd: caps.run,
-        jobCostThresholdUsd,
         costToday,
-        pricedRuns: costRow.pricedRuns,
+        pricedRuns,
         unpricedRuns,
         budgetUtilizationPct,
       })
@@ -483,12 +377,12 @@ export function registerSpendingRoutes(deps: ProjectRoutesDeps): void {
     }
   })
 
-  // Caps beyond the daily budget (CD5). `null` clears, a number > 0 sets; anything
-  // else is a 400 (the historical daily/job fields keep their silent-ignore).
-  const NEW_CAP_FIELDS: Array<[string, ProjectCapKey]> = [['weeklyBudgetUsd', 'week'], ['monthlyBudgetUsd', 'month'], ['runCapUsd', 'run']]
+  // Limits beyond the daily one (CD5). `null` clears, a number > 0 sets; anything
+  // else is a 400 (the historical daily field keeps its silent-ignore).
+  const NEW_CAP_FIELDS: Array<[string, ProjectCapKey]> = [['weeklyBudgetUsd', 'week'], ['monthlyBudgetUsd', 'month']]
 
   router.patch('/:projectId/budget', (req: Request, res: Response) => {
-    const { dailyBudgetUsd, jobCostThresholdUsd } = req.body ?? {}
+    const { dailyBudgetUsd } = req.body ?? {}
     const { db } = ctx(req)
     for (const [field] of NEW_CAP_FIELDS) {
       const value = (req.body ?? {})[field]
@@ -507,13 +401,6 @@ export function registerSpendingRoutes(deps: ProjectRoutesDeps): void {
       for (const [field, key] of NEW_CAP_FIELDS) {
         const value = (req.body ?? {})[field]
         if (value !== undefined) writeProjectCap(db, key, value as number | null)
-      }
-      if (jobCostThresholdUsd !== undefined) {
-        if (jobCostThresholdUsd === null) {
-          db.prepare(`DELETE FROM queue_state WHERE key = 'config.job_cost_threshold_usd'`).run()
-        } else if (typeof jobCostThresholdUsd === 'number' && jobCostThresholdUsd > 0) {
-          db.prepare(`INSERT OR REPLACE INTO queue_state (key, value) VALUES ('config.job_cost_threshold_usd', ?)`).run(String(jobCostThresholdUsd))
-        }
       }
       res.json({ ok: true })
     } catch (err) {
@@ -543,7 +430,7 @@ export function registerSpendingRoutes(deps: ProjectRoutesDeps): void {
   })
 
   // What-if pricing: re-price this project's recorded usage of one model as if
-  // another model had run it. Estimate only; a model without a rate card is
+  // another model had run it (its own ledger and the agent turns pinned to it). Estimate only; a model without a rate card is
   // reported (`noPricing`), never guessed.
   router.get('/:projectId/budget/what-if', (req: Request, res: Response) => {
     const c = ctx(req)
@@ -557,30 +444,11 @@ export function registerSpendingRoutes(deps: ProjectRoutesDeps): void {
     const from = ref(fromSpec), to = ref(toSpec)
     if ((fromSpec || toSpec) && (!from || !to)) { res.status(400).json({ error: 'invalid_model_ref' }); return }
     try {
-      res.json(computeWhatIf(c.db, c.project.id, clampDays(req.query.days), from && to ? { from, to } : null))
+      // The agent turns pinned to this project (missions and their Specs) count, as in its caps.
+      res.json(computeWhatIf(c.db, c.project.id, clampDays(req.query.days), from && to ? { from, to } : null, { agentLedgerDb: registry.desktopDb }))
     } catch (err) {
       console.error('[project-router] what-if error:', err)
       res.status(500).json({ error: 'what_if_unavailable' })
     }
   })
-
-  router.get('/:projectId/issues', async (req: Request, res: Response) => {
-    const { project, db } = ctx(req)
-    try {
-      const config = await getConfig(project.path, db, project.name)
-      const tracker = config.issueTracker.active
-      if (!tracker) {
-        res.status(503).json({ error: 'No issue tracker configured', trackers: config.issueTracker })
-        return
-      }
-      const search = req.query.search as string | undefined
-      const label = req.query.label as string | undefined
-      const issues = await fetchIssues(tracker, { search, label, repo: config.project.repo, cwd: project.path })
-      res.json(issues)
-    } catch (err) {
-      console.error('[project-router] issues error:', err)
-      res.status(500).json({ error: 'Failed to fetch issues' })
-    }
-  })
-
 }

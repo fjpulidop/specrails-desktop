@@ -10,13 +10,9 @@
     "emptyNoDoneLabelMatch": "没有符合所选标签的已完成 spec",
     "emptyNoCompleted": "暂无已完成的 spec",
     "emptyNoStatusMatch": "没有符合所选状态的 spec",
-    "untitledSpec": "未命名 spec",
     "doneHeading": "已完成 · {{count}}",
     "clearFilters": "清除筛选",
-    "emptyNoSearchMatch": "没有匹配\"{{query}}\"的 Spec",
-    "emptyAllOnRails": "所有 spec 都在 rail 上",
-    "emptyAllOnRailsHint_one": "{{count}} 个 spec 在 Rails 栏中。",
-    "emptyAllOnRailsHint_other": "{{count}} 个 spec 在 Rails 栏中。"
+    "emptyNoSearchMatch": "没有匹配\"{{query}}\"的 Spec"
   },
   "status": {
     "todo": "待办",
@@ -35,67 +31,16 @@
   "badges": {
     "epic": "Epic",
     "epicWithCount": "Epic · {{count}}",
-    "subSpec": "↑ 子 Spec",
-    "review": "待审查",
-    "needsReviewTitle": "此 spec 已标记为完成，但其任务以失败告终——请审查",
     "raw": "Raw",
     "rawTitle": "Raw spec——录入时不经过 AI 生成",
-    "contract": "Contract",
-    "openParentEpicTitle": "打开父级 Epic #{{id}} · {{title}}",
-    "addendaTitle_one": "{{count}} 个待处理附录 — 随下一次启动传递",
-    "addendaTitle_other": "{{count}} 个待处理附录 — 随下一次启动传递",
-    "intentOpenTitle_one": "Intent 中有 {{count}} 个待解决的问题",
-    "intentOpenTitle_other": "Intent 中有 {{count}} 个待解决的问题",
-    "inFlow": "Intent 中",
-    "inFlowPaused": "Intent 已暂停",
-    "inFlowTitle": "正在 Intent 中构建——打开任务",
-    "inFlowPausedTitle": "Intent 已暂停——打开任务以恢复"
+    "openParentEpicTitle": "打开父级 Epic #{{id}} · {{title}}"
   },
   "card": {
     "deleteSpec": "删除 spec #{{id}}",
-    "ticketFallbackLabel": "规格 #{{id}}",
-    "dependsOn": "依赖 {{count}} 项",
-    "continueEditing": "继续编辑",
-    "continueEditingTitle": "继续编辑此 spec",
-    "moveToRail": "放入 rail"
-  },
-  "emptyState": {
-    "noTickets": "暂无规格",
-    "noTicketsHint": "创建第一个规格，或运行 product backlog 命令来填充规格",
-    "createFirst": "创建第一个规格"
+    "dependsOn": "依赖 {{count}} 项"
   },
   "errors": {
-    "loadFailed": "加载规格失败"
-  },
-  "listView": {
-    "status": {
-      "draft": "草稿",
-      "todo": "待办",
-      "inProgress": "进行中",
-      "onReview": "评审中",
-      "done": "完成",
-      "cancelled": "已取消"
-    },
-    "filterAll": "全部（{{count}}）",
-    "statusWithCount": "{{status}}（{{count}}）",
-    "allLabels": "全部标签",
-    "searchPlaceholder": "搜索…",
-    "columns": {
-      "status": "状态",
-      "title": "标题",
-      "priority": "优先级",
-      "labels": "标签",
-      "updated": "更新时间"
-    },
-    "noMatch": "没有符合筛选条件的规格",
-    "clearFilters": "清除筛选",
-    "loadMore": "加载更多（剩余 {{count}} 个）"
-  },
-  "gridView": {
-    "emptyTodo": "没有待办规格",
-    "emptyInProgress": "没有进行中的规格",
-    "emptyDone": "没有已完成的规格",
-    "cancelledSection": "已取消（{{count}}）"
+    "loadFailed": "加载 Spec 失败"
   },
   "statusFilter": {
     "ariaLabel": "按状态筛选",
@@ -106,7 +51,6 @@
   },
   "jiraStatusFilter": {
     "ariaLabel": "按 Jira 状态筛选",
-    "triggerLabel": "Jira 状态",
     "all": "所有 Jira 状态",
     "other": "其他"
   },
@@ -118,7 +62,7 @@
     "descending": "降序",
     "modes": {
       "default": "默认",
-      "ticketId": "规格 #",
+      "ticketId": "Spec #",
       "priority": "优先级",
       "jiraKey": "Jira 工单 #"
     }
@@ -132,8 +76,6 @@
     "ariaLabel": "按标签筛选",
     "all": "全部标签",
     "empty": "此项目没有标签。",
-    "selected_one": "{{count}} 个标签",
-    "selected_other": "{{count}} 个标签",
     "clear": "清除"
   },
   "epicFilter": {
@@ -144,35 +86,6 @@
     "current": "当前",
     "all": "所有冲刺",
     "ariaLabel": "按冲刺筛选"
-  },
-  "triage": {
-    "compute": "分诊",
-    "computeTitle": "估算此规格的规模并推荐一个循环",
-    "recalculate": "重新计算",
-    "recalculating": "正在重新计算…",
-    "recalculateFailed": "重新计算失败 — 请重试",
-    "ariaLabel": "规格 #{{id}} 的分诊",
-    "recommends": "推荐 {{loop}}",
-    "confidence": {
-      "high": "高",
-      "medium": "中",
-      "low": "低"
-    },
-    "flags": {
-      "publicInterfaces": "公共 API",
-      "dataModel": "数据模型",
-      "securitySurface": "安全",
-      "none": "不影响公共 API、数据或安全"
-    },
-    "filesLikely": "可能涉及的文件",
-    "moreFiles_one": "另有 {{count}} 个文件",
-    "moreFiles_other": "另有 {{count}} 个文件",
-    "modelCost": "{{model}} · {{cost}}",
-    "modelOnly": "{{model}} · 未报告成本",
-    "unavailable": "无法分诊",
-    "unavailableDetail": "没有可用于分诊的模型（{{reason}}）。",
-    "failed": "分诊失败",
-    "failedDetail": "无法完成分诊：{{error}}"
   },
   "toolbar": {
     "newSpec": "新建 Spec",
@@ -217,58 +130,43 @@
     "view": "视图"
   },
   "bulk": {
-    "toolbarLabel_one": "批量操作,已选择 {{count}} 个规格",
-    "toolbarLabel_other": "批量操作,已选择 {{count}} 个规格",
+    "toolbarLabel_one": "批量操作,已选择 {{count}} 个 Spec",
+    "toolbarLabel_other": "批量操作,已选择 {{count}} 个 Spec",
     "count_one": "已选 {{count}} 个",
     "count_other": "已选 {{count}} 个",
-    "listLabel": "规格(多选)",
-    "selectSpec": "选择规格 #{{id}}",
+    "listLabel": "Spec(多选)",
+    "selectSpec": "选择 Spec #{{id}}",
     "moveTo": "移至",
     "label": "标签",
     "priority": "优先级",
-    "addToRail": "加入轨道",
-    "launchAll": "启动所选",
     "delete": "删除",
     "clear": "取消选择",
     "clearTitle": "取消选择(Esc)",
-    "statusLocal_one": "状态 · {{count}} 个规格",
-    "statusLocal_other": "状态 · {{count}} 个规格",
-    "statusJira_one": "Jira 状态 · {{count}} 个规格",
-    "statusJira_other": "Jira 状态 · {{count}} 个规格",
+    "statusLocal_one": "状态 · {{count}} 个 Spec",
+    "statusLocal_other": "状态 · {{count}} 个 Spec",
+    "statusJira_one": "Jira 状态 · {{count}} 个 Spec",
+    "statusJira_other": "Jira 状态 · {{count}} 个 Spec",
     "loadingStatuses": "正在加载 Jira 状态…",
     "statusesFailed": "无法加载 Jira 状态",
     "noStatuses": "没有可用的状态",
     "labelAdd": "添加标签",
     "labelRemove": "移除标签",
     "noLabels": "此项目还没有标签",
-    "noRails": "没有可用的轨道",
-    "railRunning": "运行中",
-    "railSpecs_one": "{{count}} 个规格",
-    "railSpecs_other": "{{count}} 个规格",
     "result": {
-      "moved_one": "已移动 {{count}} 个规格",
-      "moved_other": "已移动 {{count}} 个规格",
-      "labeled_one": "已更新 {{count}} 个规格的标签",
-      "labeled_other": "已更新 {{count}} 个规格的标签",
-      "prioritized_one": "已更改 {{count}} 个规格的优先级",
-      "prioritized_other": "已更改 {{count}} 个规格的优先级",
-      "railed_one": "已将 {{count}} 个规格加入轨道",
-      "railed_other": "已将 {{count}} 个规格加入轨道",
-      "deleted_one": "已删除 {{count}} 个规格",
-      "deleted_other": "已删除 {{count}} 个规格"
+      "moved_one": "已移动 {{count}} 个 Spec",
+      "moved_other": "已移动 {{count}} 个 Spec",
+      "labeled_one": "已更新 {{count}} 个 Spec 的标签",
+      "labeled_other": "已更新 {{count}} 个 Spec 的标签",
+      "prioritized_one": "已更改 {{count}} 个 Spec 的优先级",
+      "prioritized_other": "已更改 {{count}} 个 Spec 的优先级",
+      "railed_one": "已将 {{count}} 个 Spec 加入轨道",
+      "railed_other": "已将 {{count}} 个 Spec 加入轨道",
+      "deleted_one": "已删除 {{count}} 个 Spec",
+      "deleted_other": "已删除 {{count}} 个 Spec"
     },
     "partial": "{{total}} 个中完成 {{ok}} 个 · {{failed}} 个失败",
-    "failedAll_one": "无法更新 {{count}} 个规格",
-    "failedAll_other": "无法更新 {{count}} 个规格",
-    "launch": {
-      "none": "所选规格目前都无法启动",
-      "skipBlocked_one": "{{count}} 个暂时无法启动",
-      "skipBlocked_other": "{{count}} 个暂时无法启动",
-      "skipNoRail_one": "{{count}} 个没有空闲轨道",
-      "skipNoRail_other": "{{count}} 个没有空闲轨道",
-      "skipReviewLimit_one": "{{count}} 个因评审上限被暂缓",
-      "skipReviewLimit_other": "{{count}} 个因评审上限被暂缓"
-    },
+    "failedAll_one": "无法更新 {{count}} 个 Spec",
+    "failedAll_other": "无法更新 {{count}} 个 Spec",
     "more": "更多"
   },
   "views": {
@@ -301,20 +199,17 @@
     "openInProject": "在 {{project}} 中打开"
   },
   "movePicker": {
-    "titleOne": "移动规格 #{{id}}",
-    "titleMany": "移动 {{count}} 个规格",
-    "description": "选择一个状态或一条 Rail,效果等同于把卡片拖过去。",
+    "titleOne": "移动 Spec #{{id}}",
+    "titleMany": "移动 {{count}} 个 Spec",
+    "description": "选择一个状态,效果等同于把卡片拖过去。",
     "statusHeading": "状态",
-    "railHeading": "Rail",
     "jiraLoading": "正在加载 Jira 状态…",
     "jiraFailed": "无法加载 Jira 状态。",
     "jiraStatus": "{{status}}(Jira)",
-    "noRails": "还没有 Rail。",
-    "running": "运行中",
     "hintNavigate": "移动",
     "hintChoose": "选择",
     "hintClose": "关闭",
     "current": "当前",
-    "descriptionOne": "“{{title}}”。选择一个状态或一条 rail。"
+    "descriptionOne": "“{{title}}”。选择一个状态。"
   }
 }

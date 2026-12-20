@@ -7,7 +7,7 @@
  */
 export const RECONNECT_BACKOFF_MS = [1000, 2000, 4000, 8000, 16000] as const
 export const RECONNECT_BACKOFF_CAP_MS = 30000
-export const RECONNECT_JITTER_RATIO = 0.2
+const RECONNECT_JITTER_RATIO = 0.2
 
 /** Delay before reconnect attempt `attempt` (0-based). `random` returns [0, 1). */
 export function reconnectDelay(attempt: number, random: () => number = Math.random): number {

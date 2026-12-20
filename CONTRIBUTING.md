@@ -4,10 +4,10 @@ Thank you for your interest in contributing to specrails-desktop. This document 
 
 ## Prerequisites
 
-- **Node.js** >= 20 (declared in `package.json` engines; CI runs Node 20)
+- **Node.js** >= 20.19.0 (declared in `package.json` engines). CI runs Node 22.22.3; the Vite client needs 22.12+ on Node 22 and later.
 - **npm** 9+
-- **claude** CLI on your PATH ([Claude Code](https://claude.com/claude-code)) — needed to test job spawning
-- **codex** CLI on your PATH (optional) — second supported provider; needed only to test the multi-provider paths. See [docs/codex.md](docs/codex.md) and the internals guide [docs/internals/adding-a-provider.md](docs/internals/adding-a-provider.md).
+- **claude** CLI on your PATH ([Claude Code](https://claude.com/claude-code)) — needed to run agents against a real provider
+- **codex**, **gemini** or **kimi** CLI on your PATH (optional) — the other registered providers; needed only to test their paths. See [docs/codex.md](docs/codex.md) and [docs/internals/adding-a-provider.md](docs/internals/adding-a-provider.md).
 - **OS:** macOS, Linux, or Windows 10/11 (1809+). The app is cross-platform; the desktop build ships as `.dmg` (macOS) and `.exe` (Windows, NSIS). See [docs/platforms/windows.md](docs/platforms/windows.md) for Windows-specific notes.
 
 ## Local Setup
@@ -80,7 +80,7 @@ npm test             # Run vitest (server + CLI tests), then the core-compat con
 npm run test:watch   # Vitest in watch mode
 ```
 
-`npm test` runs `vitest run` and then `tsx scripts/check-core-compat.ts`, which validates the app's checkpoints/verbs against specrails-core (it exits 0 cleanly if core isn't installed locally).
+`npm test` runs `vitest run` and then `tsx scripts/check-core-compat.ts`, which checks the installed specrails-core's integration contract against what Desktop expects (it exits 0 if no Core is found locally).
 
 Run a single file:
 
@@ -106,22 +106,23 @@ Enforced thresholds:
 | Global | 70%   | 70%       | 70%        | —        |
 | Server | 80%   | 80%       | 80%        | 70%      |
 | Client | 80%   | 70%       | 80%        | —        |
+| Local runner | 80% | 80%     | 80%        | —        |
 
 If a change drops coverage below these, add tests until every threshold passes — never lower the thresholds.
 
 You can reproduce the full CI run with one command:
 
 ```bash
-npm run ci   # typecheck + npm test + server coverage + client coverage
+npm run ci   # typecheck, Core compatibility, script tests, both coverage gates, build, package check
 ```
 
 ## TypeScript Check
 
 ```bash
-npm run typecheck    # Checks both server and client
+npm run typecheck    # Server, CLI, MCP bridge, local runner and client
 ```
 
-Both `server/` and `client/` have separate TypeScript configurations. Typecheck runs both. CI blocks on any TypeScript error.
+The server, CLI, MCP bridge, local runner and client have separate TypeScript configurations; typecheck runs all of them. CI blocks on any TypeScript error.
 
 ## Making Changes
 
@@ -132,7 +133,7 @@ Both `server/` and `client/` have separate TypeScript configurations. Typecheck 
 5. Run `npm run test:coverage` (and `cd client && npm run test:coverage`) — every threshold must pass.
 6. Run `npm run build` — verify there are no build errors.
 
-Tip: `npm run ci` runs typecheck + tests + both coverage gates in one shot.
+Tip: `npm run ci` runs all of these in one shot.
 
 ## Conventions
 
@@ -142,7 +143,7 @@ Tip: `npm run ci` runs typecheck + tests + both coverage gates in one shot.
 - **API calls in client:** always use `getApiBase()` from `lib/api.ts`, never hardcode `/api/...`
 - **State per project:** never use module-level caches that could bleed between projects — use `useProjectCache` or per-project Maps in refs
 - **WS handlers:** always filter `msg.projectId` against active project via ref, not stale closure
-- **User guide:** a visible behaviour change updates `docs/guide/en/` and the same page in the other seven locales (same headings and `{#anchor}`s); the client `src/lib/__tests__/help-topics.test.ts` checks that in-app help anchors resolve in every locale, and that links between pages work. It is the only user guide: specrails.dev imports it (in specrails-web, `npm run docs:sync -- --desktop-source <this checkout>`), so keep it short, name files in links (`../missions/6-intent-mode.md`) and never rename a page
+- **User guide:** a visible behaviour change updates `docs/guide/en/` and the same page in the other seven locales (same headings and `{#anchor}`s); the client `src/lib/__tests__/help-topics.test.ts` checks that in-app help anchors resolve in every locale, and that links between pages work. It is the only user guide: specrails.dev imports it (in specrails-web, `npm run docs:sync -- --desktop-source <this checkout>`), so keep it short, name files in links (`../<section>/<n>-<page>.md`) and never rename a page
 
 ## API changes and deprecations
 
@@ -157,7 +158,7 @@ The local HTTP API (`/api/**`) is versioned. Every response carries `X-Specrails
 This project uses [Conventional Commits](https://www.conventionalcommits.org/):
 
 ```
-feat: add run history export
+feat: add spec history export
 fix: correct websocket reconnect timeout
 docs: update CLI reference
 chore: bump vitest to latest
@@ -176,7 +177,7 @@ feat!: change WebSocket message protocol format
 
 - Target the `staging` branch.
 - Write a clear PR description: what problem does it solve, how was it tested.
-- CI must pass before merge: a **gitleaks** secret scan, **typecheck**, **tests** (`npm test`), and the **coverage gates** (server + client). The coverage gate is the most common contributor PR failure — run it locally first.
+- CI must pass before merge: among others a **gitleaks** secret scan, **typecheck**, **tests**, the **coverage gates** (server + client) and native smoke checks. The coverage gate is the most common contributor PR failure — run it locally first.
 - One approving review required.
 - Tag your PR with the appropriate label (`feat`, `fix`, `docs`, `chore`).
 
@@ -193,7 +194,7 @@ Work lands on `staging`; `main` holds what has been released.
 
 - Write tests for all critical paths
 - Use real SQLite `:memory:` databases — do not mock the database
-- Server-side tests go in `server/*.test.ts`
+- Server-side tests sit next to the source they cover (`server/**/*.test.ts`) or in a module's `__tests__/` folder
 - Client-side tests match `client/src/**/*.test.ts` or `*.test.tsx` — colocated next to the source they cover, or under a `__tests__/` folder
 
 ```typescript

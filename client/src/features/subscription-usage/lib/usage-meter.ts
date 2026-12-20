@@ -10,7 +10,7 @@ import type { ProviderQuota } from '../../provider-quota/lib/types'
 import { QUOTA_CRITICAL_PERCENT, QUOTA_WARNING_PERCENT } from '../../provider-quota/lib/types'
 import type { ProviderUsage, UsageSnapshot } from './types'
 
-export type MeterLevel = 'ok' | 'warning' | 'critical' | 'rejected'
+type MeterLevel = 'ok' | 'warning' | 'critical' | 'rejected'
 
 export interface UsageMeter {
   providerId: ProviderUsage['providerId']
@@ -35,7 +35,7 @@ function fullestPercent(provider: ProviderUsage): number | null {
   return pool.length ? Math.max(...pool) : null
 }
 
-export function levelOf(percent: number): Exclude<MeterLevel, 'rejected'> {
+function levelOf(percent: number): Exclude<MeterLevel, 'rejected'> {
   return percent >= QUOTA_CRITICAL_PERCENT ? 'critical' : percent >= QUOTA_WARNING_PERCENT ? 'warning' : 'ok'
 }
 
@@ -53,13 +53,3 @@ export function usageMeters(snapshot: UsageSnapshot | null, quotas: readonly Pro
   })
 }
 
-const RANK: Record<MeterLevel, number> = { ok: 0, warning: 1, critical: 2, rejected: 3 }
-
-/** The most-loaded provider: a refusal first, then the highest figure. */
-export function busiestMeter(meters: readonly UsageMeter[]): UsageMeter | null {
-  let best: UsageMeter | null = null
-  for (const meter of meters) {
-    if (!best || RANK[meter.level] > RANK[best.level] || (RANK[meter.level] === RANK[best.level] && (meter.percent ?? -1) > (best.percent ?? -1))) best = meter
-  }
-  return best
-}

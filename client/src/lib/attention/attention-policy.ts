@@ -43,7 +43,7 @@ export interface AttentionSituation {
 
 export type AttentionDecision = 'notify' | 'toast' | 'skip'
 
-export function isProjectMuted(prefs: AttentionPrefs, projectId: string | null): boolean {
+function isProjectMuted(prefs: AttentionPrefs, projectId: string | null): boolean {
   return projectId !== null && prefs.mutedProjects.includes(projectId)
 }
 

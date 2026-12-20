@@ -6,7 +6,7 @@ import os from 'os'
 import path from 'path'
 import { initDb, type DbInstance } from './db'
 import { createCodeExplorerRouter } from './modules/code/runtime/code-explorer-router'
-import { recordProvenanceForJob, type StoredPatch } from './modules/code/runtime/file-provenance'
+import { seedProvenance, type StoredPatch } from './modules/code/runtime/__fixtures__/provenance-rows'
 import { setContributionSummary } from './modules/code/runtime/file-story'
 import type { ExplainResult } from './modules/code/runtime/file-story-manager'
 
@@ -55,7 +55,7 @@ function mountApp({
 
 function seedIntervention(rel = 'hello.ts', ticketId: number | null = 7): number {
   const patches = new Map<string, StoredPatch>([[rel, { patch: PATCH, truncated: false }]])
-  const rows = recordProvenanceForJob(db, 'proj-test', 'job-a', ticketId, [{ path: rel, status: 'M' }], 1000, patches)
+  const rows = seedProvenance(db, 'job-a', ticketId, [{ path: rel, status: 'M' }], 1000, patches)
   return rows[0].id
 }
 
@@ -218,7 +218,6 @@ describe('POST /file/story/explain', () => {
     expect(res.status).toBe(404)
   })
 })
-
 
 describe('story explanation outcomes', () => {
   it.each([

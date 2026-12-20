@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 
 import { CostBreakdownDetails } from '../CostBreakdownDetails'
-import { hasCostDetails, type CostBreakdown, type CostMetrics } from '../../lib/mission-cost'
+import { type CostBreakdown, type CostMetrics } from '../../lib/mission-cost'
 
 const subagent = (index: number, costUsd: number | null) => ({
   subagentId: `a${index}`, parentId: null, description: `Helper ${index}`, agentType: 'general-purpose', planTitle: 'Las dunas',
@@ -63,12 +63,5 @@ describe('CostBreakdownDetails', () => {
     rerender(<CostBreakdownDetails costUsd={600} breakdown={{ ...breakdown, attribution: { ...attribution, status: 'complete', unattributedUsd: 0, unledgeredUsd: 43.57 } }} metrics={null} />)
     expect(screen.queryByTestId('cost-details-attribution')).toBeNull()
     expect(screen.queryByTestId('cost-details-unsplit')).toBeNull()
-  })
-
-  it('has nothing to say without attributed turns or measurements', () => {
-    const empty: CostBreakdown = { attributed: { turns: 0, reportedUsd: 0, ownUsd: 0, subagentsUsd: 0, billedSubagentsUsd: 0, estimated: false }, subagents: [], planSteps: [] }
-    expect(hasCostDetails(empty, { ...metrics, apiCalls: null, completedPlanSteps: 0, replyLatency: { samples: 0, medianMs: null, p90Ms: null } })).toBe(false)
-    expect(hasCostDetails(undefined, undefined)).toBe(false)
-    expect(hasCostDetails(breakdown, undefined)).toBe(true)
   })
 })

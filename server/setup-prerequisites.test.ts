@@ -16,9 +16,7 @@ import { EventEmitter } from 'events'
 import { spawn } from 'child_process'
 import crossSpawn from 'cross-spawn'
 import {
-  cachedSetupPrerequisitesStatus,
   compareVersions,
-  formatMissingSetupPrerequisites,
   getSetupPrerequisitesStatus,
   __resetSetupPrerequisitesCacheForTest,
   parseSemver,
@@ -190,8 +188,9 @@ describe('setup prerequisites', () => {
     const status = (await getSetupPrerequisitesStatus())
 
     expect(status.ok).toBe(false)
-    // node: not installed (which failed). npm/npx: which found them, version probe failed → executable=false.
-    expect(status.missingRequired.map((item) => item.command).sort()).toEqual(['node', 'npm', 'npx'].sort())
+    // node: not installed (which failed). npm/npx: which found them, version probe failed → executable=false,
+    // but they are advisory (registering a project installs nothing), so only node is missing.
+    expect(status.missingRequired.map((item) => item.command).sort()).toEqual(['node'])
 
     const node = status.prerequisites.find((item) => item.command === 'node')
     expect(node?.installed).toBe(false)
@@ -325,37 +324,6 @@ describe('setup prerequisites', () => {
     expect(codex?.installed).toBe(true)
     expect(codex?.executable).toBe(true)
     expect(codex?.meetsMinimum).toBe(false)
-  })
-
-  it('formats missing prerequisite guidance and returns null when ready', async () => {
-    const ready: SetupPrerequisitesStatus = {
-      ok: true,
-      prerequisites: [],
-      missingRequired: [],
-    }
-    const missing: SetupPrerequisitesStatus = {
-      ok: false,
-      platform: 'darwin',
-      prerequisites: [],
-      missingRequired: [
-        {
-          key: 'git',
-          kind: 'tool',
-          label: 'Git',
-          command: 'git',
-          required: true,
-          installed: false,
-          executable: false,
-          meetsMinimum: false,
-          installUrl: 'https://git-scm.com/downloads',
-          installHint: 'Install Git and restart Specrails.',
-        },
-      ],
-    }
-
-    expect(formatMissingSetupPrerequisites(ready)).toBeNull()
-    expect(formatMissingSetupPrerequisites(missing)).toContain('Git (git) is not on PATH')
-    expect(formatMissingSetupPrerequisites(missing)).toContain('restart Specrails')
   })
 })
 
@@ -653,41 +621,26 @@ describe('getSetupPrerequisitesStatus — desktop mode', () => {
     expect(npx?.resolvedPath?.endsWith('npx-cli.js')).toBe(true)
   })
 
-  it('npm/npx are advisory (required:false) and never block when bundled core+openspec are present', async () => {
+  it('npm/npx are advisory (required:false) and never block: registering a project installs nothing', async () => {
     Object.defineProperty(process, 'platform', { value: 'linux', configurable: true })
-    // Bundled core + bundled openspec → fully offline project-add (node cli.js /
-    // node openspec.js); npm/npx are never spawned, so a broken npm must not block.
-    const coreDir = path.join(tmpRoot, 'core')
-    fs.mkdirSync(path.join(coreDir, 'dist', 'installer'), { recursive: true })
-    fs.writeFileSync(path.join(coreDir, 'dist', 'installer', 'cli.js'), '// core')
-    const osDir = path.join(tmpRoot, 'openspec')
-    fs.mkdirSync(path.join(osDir, 'node_modules', '@fission-ai', 'openspec', 'bin'), { recursive: true })
-    fs.writeFileSync(path.join(osDir, 'node_modules', '@fission-ai', 'openspec', 'bin', 'openspec.js'), '// os')
-    process.env.SPECRAILS_BUNDLED_CORE_PATH = coreDir
-    process.env.SPECRAILS_BUNDLED_OPENSPEC_PATH = osDir
     // Remove the bundled npm/npx shims so npm/npx fail to resolve entirely.
     fs.rmSync(path.join(runtimesBase, 'node', 'bin', 'npm'), { force: true })
     fs.rmSync(path.join(runtimesBase, 'node', 'bin', 'npx'), { force: true })
-    try {
-      mockSpawnSync.mockImplementation((cmd: any) => {
-        if (cmd === 'which' || cmd === 'where') return { status: 1 } as any
-        if (typeof cmd === 'string' && cmd.endsWith('/node')) return { status: 0, stdout: 'v22.0.0\n' } as any
-        if (typeof cmd === 'string' && cmd.includes('git')) return { status: 0, stdout: 'git version 2.49.0\n' } as any
-        return { status: 1, stdout: '', stderr: '' } as any
-      })
-      const status = (await getSetupPrerequisitesStatus())
-      const npm = status.prerequisites.find((p) => p.key === 'npm')
-      const npx = status.prerequisites.find((p) => p.key === 'npx')
-      expect(npm?.required).toBe(false)
-      expect(npx?.required).toBe(false)
-      expect(status.missingRequired.some((p) => p.key === 'npm' || p.key === 'npx')).toBe(false)
-      // node + git stay required.
-      expect(status.prerequisites.find((p) => p.key === 'node')?.required).toBe(true)
-      expect(status.prerequisites.find((p) => p.key === 'git')?.required).toBe(true)
-    } finally {
-      delete process.env.SPECRAILS_BUNDLED_CORE_PATH
-      delete process.env.SPECRAILS_BUNDLED_OPENSPEC_PATH
-    }
+    mockSpawnSync.mockImplementation((cmd: any) => {
+      if (cmd === 'which' || cmd === 'where') return { status: 1 } as any
+      if (typeof cmd === 'string' && cmd.endsWith('/node')) return { status: 0, stdout: 'v22.0.0\n' } as any
+      if (typeof cmd === 'string' && cmd.includes('git')) return { status: 0, stdout: 'git version 2.49.0\n' } as any
+      return { status: 1, stdout: '', stderr: '' } as any
+    })
+    const status = (await getSetupPrerequisitesStatus())
+    const npm = status.prerequisites.find((p) => p.key === 'npm')
+    const npx = status.prerequisites.find((p) => p.key === 'npx')
+    expect(npm?.required).toBe(false)
+    expect(npx?.required).toBe(false)
+    expect(status.missingRequired.some((p) => p.key === 'npm' || p.key === 'npx')).toBe(false)
+    // node + git stay required.
+    expect(status.prerequisites.find((p) => p.key === 'node')?.required).toBe(true)
+    expect(status.prerequisites.find((p) => p.key === 'git')?.required).toBe(true)
   })
 
   it('reports npm corrupted-bundle when the node-direct npm-cli.js probe fails', async () => {
@@ -909,12 +862,6 @@ describe('getSetupPrerequisitesStatus — probing off the event loop', () => {
     mockSpawnSync.mockImplementation((cmd) => healthy(cmd))
     expect((await getSetupPrerequisitesStatus()).ok).toBe(false) // the person sees the last answer at once…
     await vi.waitFor(async () => expect((await getSetupPrerequisitesStatus()).ok).toBe(true)) // …and the next one is current
-  })
-
-  it('the install gate reads the last status without probing, and starts one when there is none', async () => {
-    mockSpawnSync.mockImplementation((cmd) => healthy(cmd))
-    expect(cachedSetupPrerequisitesStatus()).toBeNull()
-    await vi.waitFor(() => expect(cachedSetupPrerequisitesStatus()?.ok).toBe(true))
   })
 
   it('a probe that never answers is cut off at its timeout instead of holding the check', async () => {

@@ -10,7 +10,7 @@ import { listDevices, revokeDevice, setAllowedProjects } from './mobile-devices'
 // touches these routes — they manage the gateway, devices, and the serverless
 // WebRTC pairing signaling from the desktop.
 
-export interface MobileAdminDeps {
+interface MobileAdminDeps {
   gateway: MobileGateway
   desktopDb: DbInstance
   broadcast: (msg: WsMessage) => void

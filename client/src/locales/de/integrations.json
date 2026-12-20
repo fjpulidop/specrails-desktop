@@ -1,55 +1,7 @@
 {
   "page": {
     "title": "Integrationen",
-    "subtitle": "Plugins pro Projekt. Jedes Projekt entscheidet unabhängig, welche Integrationen aktiviert werden.",
-    "selectProject": "Wähle ein Projekt, um Integrationen zu verwalten.",
-    "deprecated": "Veraltet",
-    "loadError": "Plugins konnten nicht geladen werden.",
-    "empty": "In diesem Build sind keine Plugins gebündelt."
-  },
-  "card": {
-    "statusActive": "Aktiv",
-    "statusDeactivated": "Deaktiviert",
-    "statusDegraded": "Beeinträchtigt",
-    "updateAvailable": "Update verfügbar",
-    "requires": "Erfordert: {{list}}",
-    "deactivatedHint": "Installiert, aber deaktiviert – Claude lädt es in der nächsten Session nicht. Schalte auf <strong>Aktiv</strong>, um es wieder zu aktivieren.",
-    "install": "Installieren",
-    "uninstall": "Deinstallieren"
-  },
-  "toggle": {
-    "titleActive": "Aktiv – zum Deaktivieren klicken",
-    "titleDeactivated": "Deaktiviert – zum Aktivieren klicken"
-  },
-  "cachedNotice": {
-    "body": "Claude hat das Marketplace-Plugin im Cache <strong>installiert, aber deaktiviert</strong>. Es kann den Server weiterhin über <code>~/.claude/plugins/cache/...</code> auflösen, obwohl der Schalter aus ist. Um ausschließlich die projektbezogene Variante zu erzwingen, deinstalliere das Marketplace-Plugin aus Claude:",
-    "runInstruction": "In einer aktiven Claude-Session ausführen, dann Claude in diesem Projekt neu starten."
-  },
-  "update": {
-    "body": "Das gebündelte Manifest hat sich seit der Installation geändert (vermutlich eine Upstream-Umbenennung). Schreibe <code>.mcp.json</code> mit dem kanonischen Eintrag neu – chirurgisch, nur die vom Plugin verwalteten Schlüssel werden angefasst.",
-    "button": "<code>.mcp.json</code>-Eintrag aktualisieren"
-  },
-  "conflict": {
-    "body": "<strong>{{name}}</strong> ist zusätzlich global über Claudes Plugin-Marketplace aktiviert, was diese projektbezogene Installation überlagert. Damit diese Karte „Aktiv“ wird, deaktiviere unten die globale Version – sie kann jederzeit wieder über Claude aktiviert werden.",
-    "disableButton": "<code>{{key}}</code> deaktivieren"
-  },
-  "orphan": {
-    "badge": "Verwaist",
-    "removeButton": "Verwaisten Eintrag entfernen"
-  },
-  "installDialog": {
-    "title": "{{name}} installieren",
-    "computingChanges": "Änderungen werden berechnet…",
-    "filesHeading": "Dateien, die geändert werden",
-    "prerequisites": "Voraussetzungen",
-    "autoInstall": "Automatisch installieren",
-    "progress": "Fortschritt",
-    "installingPrereq": "{{name}} wird installiert…",
-    "prereqStartFailed": "Start fehlgeschlagen: {{message}}"
-  },
-  "uninstallDialog": {
-    "title": "{{name}} deinstallieren?",
-    "body": "Dies setzt die vom Plugin verwalteten Einträge in <code>.mcp.json</code> zurück und entfernt alle vom Plugin erstellten Dateien. Dein Code, deine Historie und andere Plugins sind nicht betroffen."
+    "subtitle": "Plugins pro Projekt. Jedes Projekt entscheidet unabhängig, welche Integrationen aktiviert werden."
   },
   "docs": {
     "title": "Dokumentation",
@@ -70,21 +22,6 @@
     "guideCount_other": "{{count}} Anleitungen in dieser Version enthalten",
     "filterPlaceholder": "Anleitungen filtern",
     "filterNoResults": "Keine Anleitung passt zu „{{query}}“."
-  },
-  "jiraCard": {
-    "title": "Jira",
-    "category": "Vorgangsverfolgung",
-    "description": "Hinterlege die Specs dieses Projekts mit einem Jira-Board — bidirektionale Statussynchronisierung plus ein Kommentar am Ende eines Rails.",
-    "connectedDescription": "Synchronisiert mit {{key}}. Specs spiegeln dein Jira-Board in beide Richtungen.",
-    "connect": "Verbinden",
-    "connected": "Verbunden",
-    "manage": "Verwalten",
-    "modalTitle": "Mit Jira verbinden",
-    "manageTitle": "Jira-Verbindung",
-    "bullet1": "Bidirektionale Statussynchronisierung mit deinem Jira-Board.",
-    "bullet2": "Postet einen Kommentar, wenn ein Rail abschließt.",
-    "bullet3": "Dein Jira-Backlog erscheint als Specs auf dem Board.",
-    "requires": "Erfordert ein Jira-Cloud- oder Data-Center-Konto."
   },
   "plugins": {
     "page": {
@@ -208,16 +145,11 @@
       },
       "savings": {
         "title": "Headroom-Tokenersparnis",
-        "learningOn": "Ausgabe gemessen",
-        "waitingForOutputSamples": "Ausgabe nicht gemessen",
-        "baseline": "{{method}}e Basislinie",
         "updatedLive": "live aktualisiert",
         "baselineSamples_one": "{{count}} Basisbeispiel",
         "baselineSamples_other": "{{count}} Basisbeispiele",
         "tokens": "Tokens",
-        "learning": "Keine Daten",
         "off": "Aus",
-        "requestDetail": "{{method}} · {{count}} Anfragen",
         "requestCount": "{{count}} Anfragen",
         "detected": "erkannt",
         "totals": "Gesamt",
@@ -226,20 +158,11 @@
         "processed": "Verarbeitet",
         "saved": "Gespart",
         "noData": "Keine Daten",
-        "inputSaved": "Eingabe gespart",
-        "outputSaved": "Ausgabe gespart",
         "inputSavingsActive": "Routing über Headroom",
         "statusInputOutput": "Eingabe + Ausgabe",
         "statusInputOnly": "Eingabe aktiv",
         "statusRouting": "Routing aktiv",
         "statusInactive": "Inaktiv",
-        "methods": {
-          "estimated": "geschätzt",
-          "measured": "gemessen",
-          "none": "keine"
-        },
-        "waitingForShapedResponses": "Noch keine Ausgabeantworten gemessen",
-        "outputObserved": "{{value}} Ausgabe beobachtet",
         "routeDisabled": "Route deaktiviert"
       },
       "issues": {
@@ -310,7 +233,6 @@
       "installSerena": "Serena installieren",
       "description": "Wähle das Projekt aus, in dem dieses projektbezogene Plugin konfiguriert werden soll.",
       "chooseProject": "Projekt wählen",
-      "requiresClaudeProvider": "Erfordert Claude-Provider",
       "selectProjectToContinue": "Wähle ein Projekt aus, um fortzufahren.",
       "requiresSupportedProvider": "Erfordert Claude oder Codex"
     },

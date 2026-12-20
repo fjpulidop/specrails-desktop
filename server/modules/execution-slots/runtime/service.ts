@@ -61,7 +61,7 @@ export interface SlotsStateMessage {
   timestamp: string
 }
 
-export interface ExecutionSlotsServiceDeps {
+interface ExecutionSlotsServiceDeps {
   paths: SlotPaths
   /** The loaded projects. */
   projects(): SlotProject[]

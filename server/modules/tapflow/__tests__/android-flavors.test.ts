@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { flavorPropertiesFile, gradlePropertiesInitScript, productFlavors, propertiesKeyCount, readProductFlavors } from '../android-flavors'
+import { productFlavors, readProductFlavors } from '../android-flavors'
 
 const files = (map: Record<string, string>) => ({ read: (file: string) => map[file] ?? null, exists: (file: string) => file in map }) as never
 
@@ -58,18 +58,5 @@ describe('product flavors of a build script', () => {
     expect(readProductFlavors(files({ 'android/app/build.gradle': groovy }), 'android', 'app')).toEqual({ flavors: ['a', 'b'], chosen: 'a' })
     expect(readProductFlavors(files({ 'app/build.gradle.kts': 'android { }', 'app/build.gradle': groovy }), '', 'app')).toBeNull()
     expect(readProductFlavors(files({}), '', 'app')).toBeNull()
-  })
-})
-
-describe('a flavor properties file for the build', () => {
-  it('[spec:mobile-device-testing/flavor-properties-reach-the-build] names the conventional file, counts keys without reading values, and writes a script that copies none', () => {
-    expect(flavorPropertiesFile('', 'store')).toBe('properties/store.properties')
-    expect(flavorPropertiesFile('android', 'demo')).toBe('android/properties/demo.properties')
-    expect(propertiesKeyCount('# comment\n! other\n\nfacebook_app_id=123\n  api.host : https://x\nlong=a\\\n  b\nempty=\n')).toBe(4)
-    expect(propertiesKeyCount('')).toBe(0)
-    const script = gradlePropertiesInitScript("/Users/me/it's/properties/store.properties")
-    expect(script).toContain("new File('/Users/me/it\\'s/properties/store.properties')")
-    // A property the build already defines keeps its value.
-    expect(script).toContain('if (!project.hasProperty(key as String)) project.ext.set(key as String, value)')
   })
 })

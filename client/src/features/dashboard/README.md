@@ -14,11 +14,7 @@ load every UI component. Changes to this surface require updating the boundary m
 
 ## Feature dependencies
 
-- [delivery](../delivery/README.md)
 - [integrations](../integrations/README.md)
-- [loops](../loops/README.md)
-- [provider-quota](../provider-quota/README.md)
-- [providers](../providers/README.md)
 - [rails](../rails/README.md)
 - [settings](../settings/README.md)
 - [specs](../specs/README.md)
@@ -34,11 +30,23 @@ Validate navigation with `node scripts/audit-client-features.mjs --check`.
 
 ## Board structure
 
-[DashboardPage](pages/DashboardPage.tsx) composes the board from focused hooks in [hooks/](hooks/):
-rails state ([useBoardRails](hooks/useBoardRails.ts)), server sync ([useRailServerSync](hooks/useRailServerSync.ts)),
-WebSocket events ([useRailWsEvents](hooks/useRailWsEvents.ts)), rail CRUD and configuration
-([useRailCrud](hooks/useRailCrud.ts), [useRailConfigHandlers](hooks/useRailConfigHandlers.ts)), spec columns and moves
-([useBoardSpecColumns](hooks/useBoardSpecColumns.ts), [useRailTicketMoves](hooks/useRailTicketMoves.ts)), drag and drop
-([useBoardDnd](hooks/useBoardDnd.ts)), view preferences, launch ([useRailLaunch](hooks/useRailLaunch.ts)) and the command
-palette entries ([useBoardPalette](hooks/useBoardPalette.ts)). Pure rail helpers live in [lib/board-rails.ts](lib/board-rails.ts).
-Keep new board behaviour in the hook that owns that state instead of growing the page.
+[DashboardPage](pages/DashboardPage.tsx) is Board mode: the Specs board ([specs](../specs/README.md)
+`SpecsBoard`) on the left and the rails ([rails](../rails/README.md) `SpecRailsList`) on the right,
+split by [DashboardSplitter](components/DashboardSplitter.tsx) (width per project,
+[useDashboardSplit](hooks/useDashboardSplit.ts)). The page composes focused hooks in [hooks/](hooks/):
+
+- [useBoardSpecColumns](hooks/useBoardSpecColumns.ts): the Specs and Done columns, labels and the ticket map.
+- [useSpecOrder](hooks/useSpecOrder.ts) and [lib/spec-order.ts](lib/spec-order.ts): the drag order, per project in
+  `localStorage` (best-effort).
+- [useBoardViewPrefs](hooks/useBoardViewPrefs.ts): sort and view tier per project.
+- [useBoardDnd](hooks/useBoardDnd.ts), [BoardDragOverlay](components/BoardDragOverlay.tsx) and
+  [lib/dashboard-dnd.ts](lib/dashboard-dnd.ts): drag and drop between Specs and Done.
+- [useSpecBulkActions](hooks/useSpecBulkActions.tsx): the board's bulk handlers (status, Jira move, label, priority,
+  delete), each through the single-Spec handler with one grouped Undo. Nothing is launched in bulk: a Spec is
+  launched from its own panel or as part of a chain.
+- [useSpecDetailPlace](hooks/useSpecDetailPlace.ts) and [BoardSpecDetailModal](components/BoardSpecDetailModal.tsx):
+  the spec modal as the `?spec=<id>` place; the page claims the modal host (`claimSpecHost`).
+- [useBoardPalette](hooks/useBoardPalette.ts): the `board` ⌘K surface (status moves through the same handlers).
+
+A rail row opens the Spec's conversation; one without a conversation opens the spec modal. Keep new board
+behaviour in the hook that owns that state instead of growing the page.

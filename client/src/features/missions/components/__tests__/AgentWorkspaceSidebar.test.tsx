@@ -66,7 +66,7 @@ describe('AgentWorkspaceSidebar', () => {
     render(<AgentWorkspaceSidebar />)
 
     const toolLabels = screen.getAllByRole('button').map((button) => button.textContent)
-    expect(toolLabels).toEqual(expect.arrayContaining(['Jobs', 'Files']))
+    expect(toolLabels).toEqual(expect.arrayContaining(['Rails', 'Files']))
     expect(screen.queryByRole('button', { name: /integrations/i })).not.toBeInTheDocument()
   })
 
@@ -75,7 +75,7 @@ describe('AgentWorkspaceSidebar', () => {
     localStorage.setItem('specrails-desktop:sidebar-mode:right', 'pinned-open')
     render(<AgentWorkspaceSidebar />)
     expect(screen.getByRole('complementary', { name: 'On workspace' })).toBeInTheDocument()
-    const jobs = screen.getByRole('button', { name: 'Jobs' })
+    const jobs = screen.getByRole('button', { name: 'Rails' })
     expect(jobs).toHaveAttribute('aria-pressed', 'true')
     expect(jobs.className).toContain('bg-muted')
     expect(screen.getByRole('button', { name: 'Files' })).toHaveAttribute('aria-pressed', 'false')
@@ -99,7 +99,7 @@ describe('AgentWorkspaceSidebar', () => {
 
   it('hides workspace tools completely when the sidebar is closed', () => {
     render(<AgentWorkspaceSidebar />)
-    expect(screen.queryByRole('button', { name: 'Jobs' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Rails' })).not.toBeInTheDocument()
     expect(screen.getByTestId('workspace-sidebar-panel')).toHaveAttribute('inert')
   })
 
@@ -140,28 +140,28 @@ describe('AgentWorkspaceSidebar progressive disclosure', () => {
     await vi.waitFor(() => expect(localStorage.getItem('specrails-desktop:interface')).toContain(state.baseline))
   }
 
-  it('a new user sees the CLI tools only: no Jobs or Specs until there are some', async () => {
+  it('a new user sees the CLI tools only: no Rails or Specs until there are some', async () => {
     await withState(NEW_USER)
-    expect(screen.queryByRole('button', { name: 'Jobs' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Rails' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Specs' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Files' })).toBeInTheDocument()
   })
 
-  it('a user with specs gets Specs; Jobs joins with the first rail or run, or while its pane is open', async () => {
+  it('a user with specs gets Specs; Rails join with the first rail, or while its pane is open', async () => {
     await withState(USER_WITH_SPECS)
     expect(screen.getByRole('button', { name: 'Specs' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Jobs' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Rails' })).not.toBeInTheDocument()
   })
 
   it('never hides an open pane', async () => {
     workspaceState.jobsPaneOpen = true
     await withState(NEW_USER)
-    expect(screen.getByRole('button', { name: 'Jobs' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Rails' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('an existing heavy user keeps every tool', async () => {
     await withState(HEAVY_USER)
-    expect(screen.getByRole('button', { name: 'Jobs' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Rails' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Specs' })).toBeInTheDocument()
   })
 })

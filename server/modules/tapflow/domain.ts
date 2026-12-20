@@ -12,7 +12,7 @@
 export const TAPFLOW_VERSION = '0.33.0'
 
 /** Not Tapflow's 4000, so a Tapflow the person runs themselves keeps its port. */
-export const TAPFLOW_DEFAULT_PORT = 4310
+const TAPFLOW_DEFAULT_PORT = 4310
 export const TAPFLOW_MIN_NODE_MAJOR = 22
 
 export type TapflowPhase =
@@ -55,7 +55,7 @@ export interface TapflowStatus {
   installerSessionId: string | null
 }
 
-export const TAPFLOW_REQUIREMENTS = {
+const TAPFLOW_REQUIREMENTS = {
   ios: 'iOS Simulator needs macOS on Apple Silicon with Xcode 26 or 27.',
   android: 'Android emulators also need Apple Silicon in this Tapflow version (Windows is not supported yet).',
 } as const
@@ -122,7 +122,7 @@ export function tapflowConfig(port: number): Record<string, unknown> {
  * second boot was refused as host-at-capacity). The loopback preload keeps the relay off the network.
  */
 /** The upload limit of the Tapflow service Specrails runs: Tapflow's own is 500 MiB, under a large Debug app. */
-export const TAPFLOW_MAX_BUILD_BYTES = 2 * 1024 * 1024 * 1024
+const TAPFLOW_MAX_BUILD_BYTES = 2 * 1024 * 1024 * 1024
 
 export function serviceEnvironment(opts: { home: string; port: number; preloadPath: string; nodeBinDir: string; basePath: string; androidSdk?: string | null; resourceThreshold?: string; maxBuildBytes?: string }): Record<string, string> {
   // Tapflow registers its Android agent only when `which adb` finds adb (android-agent/src/index.ts): the

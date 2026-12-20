@@ -80,7 +80,7 @@ export interface XtermTheme {
 }
 
 /** Status → color map used in Recharts and other dashboards. */
-export interface StatusColors {
+interface StatusColors {
   completed: string
   failed: string
   canceled: string
@@ -613,10 +613,6 @@ export const THEMES: Record<ThemeId, ThemeDescriptor> = {
   'code-rain':        CODE_RAIN,
   'specrails':     SPECRAILS,
   'galaxy':     GALAXY,
-}
-
-export function getTheme(id: ThemeId): ThemeDescriptor {
-  return THEMES[id]
 }
 
 /** localStorage key used by the anti-FOUC boot script and ThemeContext mirror. */

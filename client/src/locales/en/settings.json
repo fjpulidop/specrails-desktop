@@ -12,47 +12,14 @@
   "errors": {
     "saveFailed": "Failed to save"
   },
-  "telemetry": {
-    "title": "Pipeline telemetry",
-    "description": "Capture token usage, phase durations, and subagent activity for diagnostic export. On by default.",
-    "toggleLabel": "Enable pipeline telemetry",
-    "toggleDescription": "When on, OTEL data from pipeline jobs is captured locally. Use the <mono>Export diagnostic</mono> button on any job card to download.",
-    "enabled": "Pipeline telemetry enabled",
-    "disabled": "Pipeline telemetry disabled",
-    "saveFailed": "Failed to save telemetry setting"
-  },
-  "prePrompt": {
-    "title": "Rail pre-prompt",
-    "description": "Extra project-specific instructions appended to implement rail jobs after the spec context and before the run.",
-    "label": "Pre-prompt",
-    "placeholder": "Example: Prefer incremental changes, keep migrations backward compatible, and add tests for every rail change.",
-    "helper": "Use this for stable project guidance that should accompany every rail implementation run.",
-    "saveButton": "Save pre-prompt",
-    "cleared": "Pre-prompt cleared",
-    "saved": "Pre-prompt saved",
-    "saveFailed": "Failed to save pre-prompt"
-  },
   "budget": {
     "title": "Spend limits",
-    "description": "Set a daily spend limit for this project. Runs pause when it is reached.",
+    "description": "Set a daily spend limit for this project. Rails wait while it is used up.",
     "dailyLabel": "Daily limit",
-    "dailyHelper": "Spend is counted over the last 24 hours. Runs pause when the limit is reached.",
-    "perJobLabel": "Per-run cost alert (USD)",
-    "perJobHelper": "Get an alert when a single run in this project costs more than this.",
-    "perJobPlaceholder": "e.g. 0.50",
+    "dailyHelper": "Spend is counted over the last 24 hours. Rails wait while the limit is used up.",
     "invalidNumber": "Enter a positive number or leave blank to disable",
-    "perJobAlertDisabled": "Per-run cost alert off",
-    "alertSet": "Alert set for runs over {{amount}}",
-    "saveThresholdFailed": "Failed to save threshold",
     "dailyCurrent": "Currently {{amount}} a day",
-    "dailyNone": "No daily limit set",
-    "resumeOnDailyReset": {
-      "label": "Resume runs held by the daily limit when the day resets",
-      "helper": "At the daily reset, a run that only the daily limit held continues by itself, once there is capacity. A run you paused, or one its own per-run limit still holds, keeps waiting for you.",
-      "enabled": "Runs held by the daily limit will resume when the day resets",
-      "disabled": "Runs held by the daily limit will wait for you",
-      "saveFailed": "Could not save the setting"
-    }
+    "dailyNone": "No daily limit set"
   },
   "desktop": {
     "nav": {
@@ -76,14 +43,9 @@
     "description": "Appearance, AI providers, updates and app-wide preferences.",
     "registeredProjects": "Registered projects",
     "noProjects": "No projects registered yet",
-    "techUrlDescription": "Base URL for the specrails-tech API (default: http://localhost:3000)",
-    "techUrlSaved": "specrails-tech URL saved",
-    "techUrlSaveFailed": "Failed to save URL",
-    "budgetAlertsHeading": "Spend limits & alerts",
+    "budgetAlertsHeading": "Spend limits",
     "dailyBudgetLabel": "App-wide daily limit",
-    "dailyBudgetHelper": "One daily spend limit across all projects. Runs pause when it is reached.",
-    "perJobHelper": "Get an alert when a single run costs more than this. Leave blank for no alert.",
-    "costAlertsDisabled": "Cost alerts off",
+    "dailyBudgetHelper": "One daily spend limit across all projects. Rails wait while it is used up.",
     "projectRemoved": "Project removed",
     "projectRemoveFailed": "Failed to remove project",
     "onboardingHeading": "Onboarding",
@@ -102,7 +64,6 @@
       "agents": "Agents",
       "system": "System"
     },
-    "unsavedChanges": "Unsaved changes",
     "dailyBudgetCurrent": "Currently {{amount}} a day",
     "dailyBudgetNone": "No daily limit set",
     "infoVersion": "Version"
@@ -110,9 +71,6 @@
   "webhooks": {
     "heading": "Outbound webhooks",
     "description": "Notify external tools (Slack, Zapier, CI/CD) on Desktop events. Requests are signed via <code>X-Specrails-Signature</code> when a secret is set.",
-    "eventJobCompleted": "Job completed",
-    "eventJobFailed": "Job failed",
-    "eventDailyBudgetExceeded": "Daily limit exceeded",
     "disable": "Disable",
     "enable": "Enable",
     "sendTestPing": "Send test ping",
@@ -130,7 +88,12 @@
     "testPingFailed": "Failed to send test ping",
     "removeConfirmTitle": "Remove webhook?",
     "removeConfirmBody": "{{url}} will stop receiving Desktop events.",
-    "urlLabel": "Webhook URL"
+    "urlLabel": "Webhook URL",
+    "eventSpecStarted": "Spec started",
+    "eventSpecDelivered": "Spec delivered",
+    "eventSpecStopped": "Spec stopped",
+    "eventSpecClosed": "Spec closed",
+    "eventSpecDiscarded": "Spec discarded"
   },
   "terminal": {
     "title": "Terminal panel",
@@ -180,7 +143,7 @@
   },
   "mobile": {
     "heading": "Mobile companion",
-    "description": "Control Specrails from the Specrails Companion app on your phone, 100% over your local network. Off by default. A paired phone can answer questions, resume, retry and create draft PRs from the inbox, as far as the MCP permission tiers allow; merging, discarding and settings stay on this computer.",
+    "description": "Control Specrails from the Specrails Companion app on your phone, 100% over your local network. Off by default. A paired phone can follow your missions and Specs, answer questions, decide amendments and deliver, as far as the MCP permission tiers allow; merging, discarding and settings stay on this computer.",
     "accessOn": "Mobile access on",
     "accessOff": "Mobile access off",
     "listeningOnPort": "Listening on port {{port}}",
@@ -219,8 +182,6 @@
     "paired": "✓ Paired",
     "pairedToast": "Web companion paired",
     "answerRejected": "The desktop rejected that code. Generate a fresh one and retry.",
-    "copyCode": "Copy code",
-    "codeCopied": "Code copied",
     "cancel": "Cancel"
   },
   "pairCode": {
@@ -312,14 +273,14 @@
   },
   "projectDialog": {
     "title": "{{name}} — Settings",
-    "description": "Project-level configuration: prompts, branch, environment, limit, telemetry, rules and terminal.",
+    "description": "Project-level configuration: prompts, branch, environment, limits, agent audit, rules and terminal.",
     "nav": {
       "general": "General",
       "agentInstructions": "Agent instructions",
       "branch": "Branch",
       "environment": "Environment",
       "budget": "Spend limits",
-      "telemetry": "Telemetry",
+      "audit": "Agent audit",
       "terminal": "Terminal",
       "agentRuntime": "Verification commands",
       "subagents": "Sub-agents",
@@ -339,7 +300,7 @@
   },
   "worktreeEnv": {
     "title": "Worktree environment",
-    "description": "Choose environment variable names this project passes to rail jobs and isolated loop worktrees. Only names are saved; values are read when a run starts, with login-shell recovery when the desktop process is missing them.",
+    "description": "Choose environment variable names this project passes to the agents that build its Specs, in their own checkouts. Only names are saved; values are read when an agent starts, with login-shell recovery when the desktop process is missing them.",
     "label": "Environment variable",
     "placeholder": "NODE_AUTH_TOKEN",
     "helper": "Press Enter or Add. You can paste several names separated by commas or spaces.",
@@ -362,7 +323,7 @@
     "hint": {
       "defaultShell": "your login shell",
       "inherited": "Available in the environment Specrails started with.",
-      "recovered": "Recovered from {{shell}}. Runs receive it automatically; the value is never shown.",
+      "recovered": "Recovered from {{shell}}. Agents receive it automatically; the value is never shown.",
       "notDefined": "{{shell}} does not export {{name}}. Add an export for it to your shell profile, then check again.",
       "notDefinedInherited": "{{name}} is not set in the environment Specrails started with. Set it there and restart Specrails.",
       "probeTimeout": "{{shell}} took longer than {{seconds}} s to start. Speed up the profile or raise SPECRAILS_LOGIN_SHELL_TIMEOUT_MS, then check again.",
@@ -373,11 +334,11 @@
     "checking": "Checking…",
     "lastChecked": "Last checked at {{time}}",
     "statusUnavailable": "Could not read the environment status.",
-    "unresolvedTitle": "Runs start without these variables:"
+    "unresolvedTitle": "Agents start without these variables:"
   },
   "agentEnv": {
     "title": "Agent environment",
-    "description": "Choose which environment variables this project's agents receive: rail jobs, loops, missions, chats and spec helpers.",
+    "description": "Choose which environment variables this project’s agents receive: Spec builds, missions, chats and spec helpers.",
     "modes": {
       "inherit": {
         "label": "Inherit (default)",
@@ -402,41 +363,12 @@
     "namesHelp": "Only names are shown; values are never displayed. Changes apply to agents started afterwards; open mission sessions keep their environment until they restart. If a tool needs another variable, add its name above.",
     "statusUnavailable": "Could not read the list of variables."
   },
-  "gradleProperties": {
-    "title": "Gradle properties for Test in Mobile Device",
-    "description": "The properties file an Android build of this project gets as Gradle project properties when Specrails runs the app on a device. For projects that keep each flavor's configuration (API hosts, SDK ids) in a properties file.",
-    "modes": {
-      "auto": {
-        "label": "Automatic (default)",
-        "description": "The tracked properties/<flavor>.properties of the flavor being built, when the project has one."
-      },
-      "file": {
-        "label": "A file",
-        "description": "One properties file of this repository, for every flavor."
-      },
-      "none": {
-        "label": "None",
-        "description": "Nothing is passed to the build."
-      }
-    },
-    "automaticFound": "Builds of {{flavor}} now get {{file}}.",
-    "automaticNone": "This project has no tracked properties/<flavor>.properties for the flavor Specrails builds: nothing is passed.",
-    "fileLabel": "Properties file (path inside the repository)",
-    "fileHelp": "A file that is not in the working copy stops the build with a message that says so.",
-    "browse": "Browse…",
-    "browseTitle": "Choose a properties file of this project",
-    "save": "Save",
-    "saved": "Gradle properties setting saved",
-    "saveFailed": "The Gradle properties setting could not be saved",
-    "outside": "That file is outside this project's repository. Choose one inside it.",
-    "help": "Specrails passes the keys through a Gradle init script outside the project: no file of the project changes, and a property the build already defines (-P, gradle.properties) keeps its value. The run's log names the file, never a value."
-  },
   "effects": {
     "heading": "Effects",
     "description": "Visual flourishes across the app. Each one can be switched off here.",
     "thinkingHalo": {
       "label": "Thinking halo on the agent composer",
-      "description": "While the agent is thinking or writing, the Builder's orbiting ring glows around the composer — it fades in when a turn starts and fades out when the reply settles."
+      "description": "While the agent is thinking or writing, an orbiting ring glows around the composer — it fades in when a turn starts and fades out when the reply settles."
     },
     "reducedMotion": "Follows your system's reduced-motion setting: the ring stays as a static glow.",
     "preview": "Preview",
@@ -452,9 +384,9 @@
     "disabled": "Sub-agents turned off",
     "saveFailed": "Could not save the sub-agent setting",
     "project": {
-      "description": "Let this project's missions, explore and refinement agents use sub-agents. On by default.",
+      "description": "Let this project's agents use sub-agents. On by default.",
       "toggleLabel": "Allow sub-agents in this project",
-      "explainScope": "Implement pipelines are not affected. Missions with sub-agents running apply a change once those finish."
+      "explainScope": "Missions with sub-agents running apply a change once those finish."
     },
     "global": {
       "description": "Let missions that are not attached to a project use sub-agents. On by default.",
@@ -485,7 +417,7 @@
   },
   "agentAudit": {
     "title": "Agent actions audit",
-    "description": "A per-project log of what agents read, wrote, executed, called over MCP or fetched — exportable as JSONL or CSV from each job and the review packet.",
+    "description": "A per-project log of what agents read, wrote, executed, called over MCP or fetched — exportable as JSONL or CSV.",
     "retentionLabel": "Keep entries for",
     "daysUnit": "days",
     "caveat": "Older entries are removed at startup and daily. Reads are only as complete as each provider's stream; contents and environment values are never stored.",
@@ -495,40 +427,9 @@
     "saveFailed": "Could not save the audit retention",
     "invalidDays": "Enter a whole number of days between 1 and {{max}}"
   },
-  "reviewWip": {
-    "title": "Review limit",
-    "description": "Limit how many deliveries can wait for your review at once, so new work does not pile up faster than you can decide it.",
-    "label": "Deliveries waiting for review",
-    "help": "We suggest {{suggested}}: enough to keep rails busy while you review. Running deliveries, undecided ones and open PRs created by the app count. Changes to an existing delivery are always allowed. Leave it empty for no limit.",
-    "placeholder": "No limit",
-    "useSuggested": "Use {{suggested}}",
-    "invalid": "Enter a whole number from 1 to {{max}}, or leave it empty for no limit.",
-    "saved_one": "Review limit set to {{count}}",
-    "saved_other": "Review limit set to {{count}}",
-    "removed": "Review limit removed",
-    "saveFailed": "Could not save the review limit"
-  },
-  "anchoring": {
-    "title": "Existing-project anchoring",
-    "description": "Optional behaviours that help runs respect what the project already does. Each one needs a Core that supports it.",
-    "coreRequired": "The installed Core does not support this yet. Update Core to enable it.",
-    "saveFailed": "Could not save the setting",
-    "jiraPostClarifications": {
-      "label": "Post architect clarifications to Jira",
-      "description": "When a run pauses with the architect's questions, or proceeds on assumptions, post them as a comment on the linked Jira issue. A reply there is recorded on the spec as a clarification.",
-      "enabled": "Clarifications will be posted to Jira",
-      "disabled": "Clarifications will stay in Specrails"
-    },
-    "baselineOnTouch": {
-      "label": "Baseline on touch",
-      "description": "When a change reaches code no spec describes, first write characterization tests (proven on the unchanged code) and a minimal as-built spec. Adds cost, reported apart.",
-      "enabled": "Baseline on touch enabled",
-      "disabled": "Baseline on touch disabled"
-    }
-  },
   "rules": {
     "title": "Project rules",
-    "description": "The checks this project already runs and every written rule, classified as enforced, automatable or human-only. Human-only rules appear in each review packet.",
+    "description": "The checks this project already runs and every written rule, classified as enforced, automatable or human-only.",
     "rerun": "Re-run inventory",
     "running": "Running inventory…",
     "coreRequired": "The installed Core does not support the rules inventory. Update Core to run it.",
@@ -568,23 +469,12 @@
       "setupDone": "Inventoried automatically after setup."
     }
   },
-  "editorSection": {
-    "heading": "Editor",
-    "description": "The editor that “Open in editor” uses in the review packet. Stored on this computer.",
-    "label": "Open files in",
-    "names": {
-      "vscode": "VS Code",
-      "cursor": "Cursor",
-      "jetbrains": "JetBrains IDE"
-    }
-  },
   "budgetMoved": "Limits are edited in Analytics ▸ Spend limits.",
   "openBudget": "Open Spend limits",
-  "openSettings": "Open settings",
   "accessibility": {
     "density": {
       "title": "Density",
-      "description": "How much room cards and rows take. Applies to the board, the jobs list and the job story. A saved board view still keeps its own layout.",
+      "description": "How much room cards and rows take. Applies to the Board and its lists. A saved board view still keeps its own layout.",
       "comfortable": "Comfortable",
       "comfortableHint": "Roomy cards and rows",
       "compact": "Compact",
@@ -659,15 +549,15 @@
       },
       "failed": {
         "label": "Failures",
-        "hint": "A run failed, got blocked or stopped moving"
+        "hint": "A Spec built alone stopped"
       },
       "budget": {
         "label": "Spending limits",
-        "hint": "A run paused at a spending limit or at the provider's usage limit"
+        "hint": "A rail waits for a spending limit or the provider’s usage limit"
       },
       "done": {
-        "label": "Finished jobs",
-        "hint": "A job completed (only while you're away from the app)"
+        "label": "Delivered Specs",
+        "hint": "A Spec was delivered (only while you’re away from the app)"
       }
     },
     "sound": "Play a sound",
@@ -679,49 +569,13 @@
     "projectsDescription": "Turn a project off to mute its notifications. Its items still show in the inbox.",
     "saveFailed": "Couldn't save the notification settings"
   },
-  "autoContinue": {
-    "title": "Continue failed runs",
-    "description": "When a run fails for a cause Specrails knows how to fix, it continues it once by itself and says so in the run’s history.",
-    "toggleLabel": "Continue automatically, once",
-    "stateOn": "On: Specrails continues a fixable failure once.",
-    "stateOff": "Off: a failed run waits for you to continue it.",
-    "explainWhen": "Unfinished tasks, a missing tool, a provider error of the moment or a stall: the next attempt keeps all the work and gets the guidance it needs.",
-    "explainNever": "Never for credentials or secrets, policy denials, spend limits, usage limits, a stop you chose or the same failure twice.",
-    "enabled": "Specrails will continue fixable failures once",
-    "disabled": "Failed runs will wait for you",
-    "saveFailed": "Could not save the setting"
-  },
-  "mobileFlows": {
-    "title": "App flows outside Explore",
-    "description": "Where the mission agent may keep app flows (Tapflow UI tests in .tapflow/flows/).",
-    "toggleLabel": "Allow app flows outside Explore",
-    "stateOn": "On: outside an Intent the agent may save and delete flows in the project's checkout.",
-    "stateOff": "Off: the agent saves flows only inside an Intent (Explore).",
-    "explainIntent": "Inside an Intent, flows always go to its worktree and travel with its delivery (PR or local merge).",
-    "explainOutside": "Outside one, a flow is written uncommitted on the branch the project has checked out (for example main): it is not part of any delivery until someone commits it.",
-    "enabled": "App flows allowed outside Explore",
-    "disabled": "App flows only inside Explore",
-    "saveFailed": "Could not save the app flows setting"
-  },
-  "machineInstalls": {
-    "title": "Remembered installs",
-    "description": "Machine-wide installs you approved for a run. Specrails runs them again without asking; revoke one to be asked next time.",
-    "empty": "Nothing remembered yet. When a run needs a tool installed machine-wide, it asks you first.",
-    "approvedAt": "Approved {{date}}",
-    "uses_one": "Used once",
-    "uses_other": "Used {{count}} times",
-    "revoke": "Revoke",
-    "revoked": "Approval revoked. Specrails will ask before running it again.",
-    "revokeFailed": "Could not revoke the approval",
-    "loadFailed": "Could not load the remembered installs"
-  },
   "envFiles": {
-    "title": "Environment files in runs",
-    "description": "Copies this project's gitignored .env files (.env, .env.local, .env.test and other .env.<name>) from each repository into every run's worktree, so tests that need them can run. Off by default.",
-    "label": "Copy this project's .env files into runs",
-    "consequence": "Agents in this project's runs can read these files. They are never committed or shown in reviews.",
-    "enabled": "Runs now get this project's .env files",
-    "disabled": "Runs no longer get this project's .env files",
+    "title": "Environment files in Spec checkouts",
+    "description": "Copies this project’s gitignored .env files (.env, .env.local, .env.test and other .env.<name>) from each repository into every Spec’s checkout, so tests that need them can run. Off by default.",
+    "label": "Copy this project’s .env files into Spec checkouts",
+    "consequence": "Agents building this project’s Specs can read these files. They are never committed or shown in reviews.",
+    "enabled": "Spec checkouts now get this project’s .env files",
+    "disabled": "Spec checkouts no longer get this project’s .env files",
     "saveFailed": "Could not save the environment files setting"
   },
   "executionSlots": {
@@ -736,7 +590,7 @@
     "maxWaitNone": "No limit",
     "machine": "Shared by every project on this machine",
     "commands": "Commands",
-    "commandsHint": "Executable names separated by commas. Agents, rails and loops of this project run each through its slot automatically.",
+    "commandsHint": "Executable names separated by commas. This project’s agents run each through its slot automatically.",
     "match": "Command lines",
     "matchHint": "One pattern per line; * matches any text. An agent that runs a matching line without sr-slot is asked to wrap it.",
     "remove": "Remove {{name}}",
@@ -776,7 +630,7 @@
   },
   "projectAgentInstructions": {
     "title": "Agent instructions",
-    "description": "How the Specrails agent thinks and works in this project: in missions and when coding in Intent.",
+    "description": "How the Specrails agent thinks and works in this project: in missions and while it builds a Spec.",
     "effective": {
       "label": "The agent follows",
       "project": "This project's instructions",
@@ -818,56 +672,11 @@
       "confirm": "Delete and use global"
     }
   },
-  "agentHelpers": {
-    "title": "Helpers and MCP servers (advanced)",
-    "description": "Optional. Which models the helpers a mission delegates to use, and which of your MCP servers this project's missions load. By default helpers run on the mission's own model and every enabled connector loads.",
-    "rolesLabel": "Helpers",
-    "rolesHint": "The mission's model picker still governs the main agent. These choices apply to this project's missions; a mission's own setting wins.",
-    "role": {
-      "builder": "Builder",
-      "verifier": "Verifier",
-      "runner": "Runner",
-      "scribe": "Scribe"
-    },
-    "hint": {
-      "scribe": "On by default. In the pre-hand-off of an Intent, Specrails also writes its OpenSpec change, runs the checks that change proposes and says what it still misses, so the hand-off adopts it instead of deriving it from the whole diff. Costs one derivation per pre-hand-off; turn it off to run the configured checks only."
-    },
-    "enabled": "{{role}} on",
-    "modelLabel": "{{role}} model",
-    "effortLabel": "{{role}} effort",
-    "model": {
-      "default": "Default (app)",
-      "inherit": "Same as the mission",
-      "balanced": "Cheaper tier",
-      "fast": "Fastest tier"
-    },
-    "effort": {
-      "default": "Default effort",
-      "inherit": "Same as the mission"
-    },
-    "mcpLabel": "MCP servers in missions",
-    "mcpHint": "Load only the servers this project needs. Specrails' own tools always load.",
-    "mcpMode": {
-      "app": "Use the app's connector list",
-      "only": "Only the servers I pick"
-    },
-    "mcpNone": "No user-level MCP servers or connectors were found.",
-    "saveFailed": "Could not save the helper settings",
-    "routingTitle": "Mission helpers",
-    "routingLabel": "Helper models",
-    "routingHint": "Helpers are the agents a mission delegates to. The main agent always uses the model you pick in the mission.",
-    "routing": {
-      "inherit": "Same as the mission (default)",
-      "tiered": "Cheaper tiers of the same provider"
-    },
-    "preReviewLabel": "Review before the hand-off",
-    "preReviewHint": "Off by default. When an Intent's agent runs its pre-hand-off, a reviewer also reads the code and its tests and tells it what the hand-off's review would reject. Makes the tests better; costs one or two extra reviews per hand-off and does not always spare a correction round."
-  },
   "sessionRenewal": {
     "title": "Fresh sessions at plan steps",
-    "label": "Continue Intent work in a fresh session",
-    "hint": "Long Intent sessions re-read their whole context on every request. At the next plan step past either threshold, the agent writes a handoff and continues in a fresh session in the same branch. On by default; plain missions are not affected.",
-    "projectHint": "Optional. Overrides the app setting for this project's Intent sessions.",
+    "label": "Continue a Spec's build in a fresh session",
+    "hint": "Long Spec builds re-read their whole context on every request. At the next plan step past either threshold, the agent writes a handoff and continues in a fresh session in the same branch. On by default; plain missions are not affected.",
+    "projectHint": "Optional. Overrides the app setting for this project's Spec builds.",
     "modeLabel": "When to continue in a fresh session",
     "mode": {
       "inherit": "Same as the app",
@@ -878,18 +687,11 @@
     "atTokens": "or context size",
     "thousandTokens": "thousand tokens",
     "tokensHint": "Whichever comes first. A large context window costs more per request, so the size limit applies even when the share is low.",
-    "saveFailed": "Could not save the fresh-session setting",
-    "resumeLabel": "When a paused Intent resumes",
-    "resumeWith": {
-      "inherit": "Same as the app",
-      "handoff": "Start from the handoff saved at pause",
-      "history": "Re-read the conversation"
-    },
-    "resumeHint": "The handoff holds the plan, the files changed, the agent’s notes, open questions and the last exchange. It is built without an AI call and is much smaller than the conversation; without a written note the conversation is re-read."
+    "saveFailed": "Could not save the fresh-session setting"
   },
   "interfaceLevel": {
     "title": "Interface",
-    "description": "A new install starts as a chat, as in Claude Code or Codex. The Board, specs, rails, Intent and loops appear when they become useful, and never hide once you use them.",
+    "description": "A new install starts as a chat, as in Claude Code or Codex. The Board, specs and rails appear when they become useful, and never hide once you use them.",
     "auto": "Adapt to what I use",
     "autoHint": "Concepts appear when they are useful",
     "full": "Show everything",
@@ -911,7 +713,7 @@
     "project": "This project's own: {{items}}",
     "conflictsTitle": "Specrails sets on purpose",
     "carryLabel": "Carry my Claude Code setup into Specrails sessions",
-    "carryHint": "Missions and Intent sessions get your hooks (beside Specrails' safety hook), plugins, skills, sub-agents, commands and CLAUDE.md. Rails and loops keep Specrails' own setup.",
+    "carryHint": "Missions (and the Specs they build live) get your hooks (beside Specrails’ safety hook), plugins, skills, sub-agents, commands and CLAUDE.md. Specs built alone keep Specrails’ own setup.",
     "saveFailed": "Could not save the setting",
     "count": {
       "mcpServers_one": "{{count}} MCP server",
@@ -937,14 +739,14 @@
       "hooks": "Hooks"
     },
     "sessions": {
-      "carried": "Carried into missions and Intent sessions.",
+      "carried": "Carried into missions.",
       "native": "Read natively by every Specrails session.",
       "off": "Not carried: turned off."
     },
     "conflict": {
       "model": "Model {{yours}}: sessions use the model picked in Specrails.",
       "effort": "Effort {{yours}}: sessions use the effort picked in Specrails.",
-      "permission_mode": "Permission mode {{yours}}: Specrails sets its own per surface (read-only missions, full access inside Intent and run worktrees, its safety hook on top).",
+      "permission_mode": "Permission mode {{yours}}: Specrails sets its own per surface (read-only missions, full access inside Intent and Spec checkouts, its safety hook on top).",
       "permission_rules": "{{yours}} permission rules are not carried: an ask would stall an unattended session.",
       "output_style": "Output style {{yours}}: sessions use Specrails' own system prompt.",
       "approval_policy": "Approval policy {{yours}}: sessions run with never; Specrails' own gates decide.",

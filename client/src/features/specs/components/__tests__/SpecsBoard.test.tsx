@@ -30,10 +30,8 @@ vi.mock('@dnd-kit/utilities', () => ({
   },
 }))
 
-vi.mock('../ProposeSpecModal', () => ({
-  ProposeSpecModal: ({ open, onClose, initialMode }: { open: boolean; onClose: () => void; initialMode?: string }) =>
-    open ? <div data-testid="propose-spec-modal" data-mode={initialMode}><button onClick={onClose}>close modal</button></div> : null,
-}))
+// "New spec" starts a mission: its own test (SpecsBoard.newSpec.test.tsx) covers it.
+vi.mock('../../../missions/lib/workspace-mission', () => ({ startProjectMission: vi.fn(async () => 'conv-1') }))
 
 function makeTicket(overrides: Partial<LocalTicket> = {}): LocalTicket {
   return {
@@ -92,7 +90,7 @@ describe('SpecsBoard', () => {
     expect(screen.getByText('Last good spec')).toBeInTheDocument()
   })
 
-  it('renders the postit grid when viewTier=postit and onMoveToRail is provided', () => {
+  it('renders the postit grid when viewTier=postit', () => {
     const tickets = [makeTicket({ id: 1, title: 'A' }), makeTicket({ id: 2, title: 'B' })]
     render(
       <SpecsBoard
@@ -100,8 +98,6 @@ describe('SpecsBoard', () => {
         isLoading={false}
         onTicketClick={onTicketClick}
         viewTier="postit"
-        rails={[]}
-        onMoveToRail={vi.fn()}
       />,
     )
     expect(screen.getByTestId('specs-board-postit-grid')).toBeInTheDocument()
@@ -116,27 +112,11 @@ describe('SpecsBoard', () => {
         isLoading={false}
         onTicketClick={onTicketClick}
         viewTier="row"
-        rails={[]}
-        onMoveToRail={vi.fn()}
       />,
     )
     const list = screen.getByTestId('specs-board-list')
     expect(list).toBeInTheDocument()
     expect(list).toHaveAttribute('data-tier', 'row')
-  })
-
-  it('uses the row list when viewTier=postit but no onMoveToRail handler is provided', () => {
-    const tickets = [makeTicket({ id: 1 })]
-    render(
-      <SpecsBoard
-        tickets={tickets}
-        isLoading={false}
-        onTicketClick={onTicketClick}
-        viewTier="postit"
-      />,
-    )
-    expect(screen.queryByTestId('specs-board-postit-grid')).not.toBeInTheDocument()
-    expect(screen.getByTestId('specs-board-list')).toBeInTheDocument()
   })
 
   it('renders the view tier toggle when onViewTierChange is provided', () => {
@@ -191,42 +171,11 @@ describe('SpecsBoard', () => {
     expect(screen.queryByTestId('specs-active-filters')).toBeNull()
   })
 
-  it('opens ProposeSpecModal when Add Spec is clicked', () => {
-    render(<SpecsBoard tickets={[]} isLoading={false} onTicketClick={onTicketClick} />)
-    expect(screen.queryByTestId('propose-spec-modal')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByTestId('specs-new-spec'))
-    expect(screen.getByTestId('propose-spec-modal')).toBeInTheDocument()
-  })
-
-  it('opens ProposeSpecModal via Cmd+Enter keyboard shortcut', () => {
-    render(<SpecsBoard tickets={[]} isLoading={false} onTicketClick={onTicketClick} />)
-    fireEvent.keyDown(window, { key: 'Enter', metaKey: true })
-    expect(screen.getByTestId('propose-spec-modal')).toBeInTheDocument()
-  })
-
-  it('⌘K New spec opens the same modal, Explore opens it in Explore, and closing resets to Quick', () => {
-    render(<SpecsBoard tickets={[]} isLoading={false} onTicketClick={onTicketClick} />)
-    const surface = getPaletteSurface('specs')!
-    act(() => surface.openNewSpec('explore'))
-    expect(screen.getByTestId('propose-spec-modal')).toHaveAttribute('data-mode', 'explore')
-    fireEvent.click(screen.getByText('close modal'))
-    act(() => getPaletteSurface('specs')!.openNewSpec('quick'))
-    expect(screen.getByTestId('propose-spec-modal')).toHaveAttribute('data-mode', 'quick')
-  })
-
   it('unregisters its ⌘K surface on unmount', () => {
     const { unmount } = render(<SpecsBoard tickets={[]} isLoading={false} onTicketClick={onTicketClick} />)
     expect(getPaletteSurface('specs')).not.toBeNull()
     unmount()
     expect(getPaletteSurface('specs')).toBeNull()
-  })
-
-  it('closes ProposeSpecModal when onClose is called', () => {
-    render(<SpecsBoard tickets={[]} isLoading={false} onTicketClick={onTicketClick} />)
-    fireEvent.click(screen.getByTestId('specs-new-spec'))
-    expect(screen.getByTestId('propose-spec-modal')).toBeInTheDocument()
-    fireEvent.click(screen.getByText('close modal'))
-    expect(screen.queryByTestId('propose-spec-modal')).not.toBeInTheDocument()
   })
 
   it('renders the sort control in the header', () => {
@@ -293,6 +242,7 @@ describe('SpecsBoard', () => {
           isLoading={false}
           onTicketClick={onTicketClick}
           onTicketDelete={onTicketDelete}
+          viewTier="row"
         />,
       )
       const card = container.querySelector('[data-ticket-id="1"]') as HTMLElement
@@ -312,7 +262,8 @@ describe('SpecsBoard — filtered-empty Clear filters', () => {
     const onTicketClick = vi.fn()
     render(
       <SpecsBoard tickets={[makeTicket({ id: 7, title: 'Hidden spec' })]} isLoading={false} onTicketClick={onTicketClick} />,
-      { route: '/?status=draft' },
+      // A card from before Specs had criteria reads as an Intent: it is not among the delivered ones.
+      { route: '/?status=on_review' },
     )
     expect(screen.queryByText('Hidden spec')).toBeNull()
     fireEvent.click(screen.getByTestId('specs-board-clear-filters'))

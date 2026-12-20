@@ -1,17 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '../../../../test-utils'
+import { describe, expect, it } from 'vitest'
+import { render, screen } from '../../../../test-utils'
 import { AgentMobileTestsCard, parseMobileTestsRow } from '../AgentMobileTestsCard'
-import { AgentMobileTestOfferCard, parseMobileTestOfferRow } from '../AgentMobileTestOfferCard'
-
-const posted: Array<{ url: string; body: unknown }> = []
-beforeEach(() => {
-  posted.length = 0
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    posted.push({ url: url.replace(/^.*\/api/, '/api'), body: JSON.parse(String(init?.body ?? '{}')) })
-    return new Response(JSON.stringify({ runId: 'tests-2' }), { status: 202 })
-  }))
-})
-afterEach(() => vi.unstubAllGlobals())
 
 const row = (over: Record<string, unknown> = {}) => JSON.stringify({
   kind: 'mobile-tests', projectId: 'p1', conversationId: 'c1', runId: 'tests-1', state: 'failed', platforms: ['ios', 'android'], detail: null,
@@ -43,18 +32,11 @@ describe('[spec:mobile-app-tests/test-results] app tests card', () => {
     expect(screen.getByText('2 more failures in the output')).toBeInTheDocument()
   })
 
-  it('says why a run did not run, and runs the tests again in the same mission', async () => {
+  it('says why a run did not run (the agent runs the tests again: the card offers no rerun)', () => {
     render(<AgentMobileTestsCard row={parseMobileTestsRow(row({ state: 'error', suites: [], detail: 'No test suite to run.' }))!} />)
     expect(screen.getByText("The app's tests could not run")).toBeInTheDocument()
     expect(screen.getByText('No test suite to run.')).toBeInTheDocument()
-    fireEvent.click(screen.getByTestId('agent-mobile-tests-rerun'))
-    await waitFor(() => expect(posted).toEqual([{ url: '/api/projects/p1/mobile-test/tests/run', body: { conversationId: 'c1', platforms: ['ios', 'android'] } }]))
-  })
-
-  it('offers the tests from a mission\'s running app', async () => {
-    render(<AgentMobileTestOfferCard row={parseMobileTestOfferRow(JSON.stringify({ kind: 'mobile-test-offer', projectId: 'p1', deliveryId: '', platforms: ['ios'], recommended: 'ios', state: 'launched', runId: 'r1', conversationId: 'c1', devices: [] }))!} />)
-    fireEvent.click(screen.getByTestId('agent-mobile-test-run-tests'))
-    await waitFor(() => expect(posted.at(-1)).toEqual({ url: '/api/projects/p1/mobile-test/tests/run', body: { conversationId: 'c1', platforms: ['ios'] } }))
+    expect(screen.queryByTestId('agent-mobile-tests-rerun')).toBeNull()
   })
 })
 

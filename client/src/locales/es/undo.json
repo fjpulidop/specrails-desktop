@@ -6,10 +6,8 @@
   "specDeleted": "Se eliminó «{{title}}»",
   "missionDeleted": "Se eliminó la misión «{{title}}»",
   "missionUntitled": "Misión sin título",
-  "removedFromRail": "#{{id}} quitado de {{rail}}",
   "statusMoved": "#{{id}} movido a {{status}}",
   "labelsUpdated": "Etiquetas actualizadas en #{{id}}",
-  "railRunning": "Ese rail está en marcha, así que #{{id}} no puede volver a él",
   "recent": {
     "title": "Eliminados recientemente",
     "description": "Las specs y misiones que eliminas se quedan aquí {{days}} días; después se borran definitivamente.",

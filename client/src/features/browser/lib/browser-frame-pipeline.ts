@@ -31,7 +31,7 @@ export interface FramePipelineStats {
   drawMsTotal: number
 }
 
-export interface FramePipeline {
+interface FramePipeline {
   /** Feed a binary frame (a complete JPEG). Never throws. */
   push(buf: ArrayBuffer): void
   /** Cumulative counters since creation (snapshot copy). */
@@ -40,7 +40,7 @@ export interface FramePipeline {
   dispose(): void
 }
 
-export interface FramePipelineOptions<TBitmap> {
+interface FramePipelineOptions<TBitmap> {
   /** Decode a frame (createImageBitmap in production). */
   decode: (buf: ArrayBuffer) => Promise<TBitmap>
   /** Paint a decoded frame (canvas drawImage in production). */
@@ -186,7 +186,7 @@ export function isBrowserPerfDebugEnabled(): boolean {
   }
 }
 
-export interface FrameStatsReport {
+interface FrameStatsReport {
   fpsReceived: number
   fpsDrawn: number
   droppedStale: number

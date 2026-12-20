@@ -15,8 +15,8 @@ vi.mock('./agent-chat-registry', () => ({
 }))
 
 import {
-  currentMissionPlan, delegatedStepChanged, flushPlanOverlay, forgetMissionPlan, isTodoTool, latestMissionPlan, missionPlanFacts, missionPlanNote, missionPlanView, normalizePlan,
-  notePlanActivity, onStepCompleted, openPlanConversationIds, parseMissionPlanRow, planFromTodoCall, planFromTodoWrite, publishMissionPlan, subagentChanged, type PlanStepCompleted,
+  currentMissionPlan, flushPlanOverlay, forgetMissionPlan, isTodoTool, latestMissionPlan, missionPlanFacts, missionPlanNote, missionPlanView, normalizePlan,
+  notePlanActivity, onPlanActivity, onStepCompleted, openPlanConversationIds, parseMissionPlanRow, planFromTodoCall, planFromTodoWrite, publishMissionPlan, subagentChanged, type PlanStepCompleted,
 } from './mission-plan'
 
 beforeEach(() => { rows.clear(); forgetMissionPlan() })
@@ -198,28 +198,15 @@ describe('mission plan v2: parallel steps, stable ids and the Specrails overlay'
     expect(statuses('two')).toEqual(['s1:in_progress', 's2:in_progress'])
   })
 
-  it('follows delegated steps: running → in progress, integrated → review, conflicts → blocked, linked by their step text, number or marker', () => {
-    publishMissionPlan('dlg', { title: null, steps: [step('Minecart', 'pending'), step('Postures', 'pending'), step('Sounds', 'pending')] }, 'agent')
-    delegatedStepChanged('dlg', { id: 'd1', step: 'Postures', state: 'running', ref: 'step:app/d1' })
-    delegatedStepChanged('dlg', { id: 'd2', step: '3', state: 'preparing' })
-    flushPlanOverlay('dlg')
-    expect(statuses('dlg')).toEqual(['s1:pending', 's2:in_progress(pending)', 's3:in_progress(pending)'])
-    expect(rowOf('dlg').steps[1]!.helpers).toEqual([{ kind: 'step', id: 'd1', label: 'Postures', state: 'running', ref: 'step:app/d1' }])
-    delegatedStepChanged('dlg', { id: 'd1', step: 'Postures', state: 'integrated', at: '2026-12-12T10:10:00Z' })
-    delegatedStepChanged('dlg', { id: 'd2', step: '3', state: 'conflicts', at: '2026-12-12T10:11:00Z' })
-    flushPlanOverlay('dlg')
-    expect(statuses('dlg')).toEqual(['s1:pending', 's2:review(pending)', 's3:blocked(pending)'])
-    expect(missionPlanNote('dlg')).toContain('3. [!] Sounds · delegated step stuck')
-    // A retry runs again: in progress.
-    delegatedStepChanged('dlg', { id: 'd2', step: '3', state: 'running' })
-    flushPlanOverlay('dlg')
-    expect(statuses('dlg')[2]).toBe('s3:in_progress(pending)')
-  })
-
-  it('a delegated step seen before the plan links once the plan names it', () => {
-    delegatedStepChanged('late', { id: 'd9', step: '[step 2] Postures', state: 'running' })
-    publishMissionPlan('late', { title: null, steps: [step('Minecart', 'in_progress'), step('Postures', 'pending')] }, 'agent')
-    expect(statuses('late')).toEqual(['s1:in_progress', 's2:in_progress(pending)'])
+  it('does not read back a helper of a kind that no longer exists (a delegated step an older version stored)', () => {
+    const row = parseMissionPlanRow(JSON.stringify({
+      kind: 'mission-plan', v: 2, title: null, source: 'specrails', at: 't',
+      steps: [{ id: 's1', content: 'Postures', status: 'in_progress', helpers: [
+        { kind: 'step', id: 'd1', label: 'Postures', state: 'blocked', ref: 'step:app/d1' },
+        { kind: 'subagent', id: 'a1', label: 'poses', state: 'running' },
+      ] }],
+    }))
+    expect(row?.steps[0]!.helpers).toEqual([{ kind: 'subagent', id: 'a1', label: 'poses', state: 'running' }])
   })
 
   it('resumes an unfinished plan after a restart: same row, same ids, helpers that died are no longer running', () => {
@@ -232,6 +219,23 @@ describe('mission plan v2: parallel steps, stable ids and the Specrails overlay'
     publishMissionPlan('restart', { title: null, steps: [step('Minecart work', 'in_progress'), step('Postures', 'in_progress')] }, 'agent')
     expect([...rows.keys()]).toEqual([key])
     expect(statuses('restart')).toEqual(['s1:in_progress', 's2:review(in_progress)'])
+  })
+
+  it('tells its listeners of each tool call on an open plan, with the count since the plan last changed', () => {
+    const heard: Array<[string, number]> = []
+    const stop = onPlanActivity(({ conversationId, toolCalls }) => heard.push([conversationId, toolCalls]))
+    try {
+      publishMissionPlan('busy', { title: null, steps: [step('A', 'in_progress'), step('B', 'pending')] }, 'agent')
+      notePlanActivity('busy'); notePlanActivity('busy')
+      // No open plan: nothing to tell.
+      notePlanActivity('no-plan')
+      // The plan changed: the count starts over.
+      publishMissionPlan('busy', { title: null, steps: [step('A', 'completed'), step('B', 'in_progress')] }, 'agent')
+      notePlanActivity('busy')
+      expect(heard).toEqual([['busy', 1], ['busy', 2], ['busy', 1]])
+    } finally { stop() }
+    notePlanActivity('busy')
+    expect(heard).toHaveLength(3)
   })
 
   it('counts the agent\'s activity since its last plan change and exposes the live facts and view', () => {

@@ -1,0 +1,99 @@
+//! The Plugins manager window. No mission ownership transfer or sidecar privileges.
+use std::{collections::HashMap, sync::{Mutex, OnceLock}};
+use tauri::{Manager, Webview, WebviewUrl, WebviewWindowBuilder};
+
+fn registry() -> &'static Mutex<HashMap<String, String>> {
+    static WINDOWS: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
+    WINDOWS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+pub fn permits_command(label: &str, command: &str) -> bool {
+    registry().lock().map(|entries| entries.values().any(|entry| entry == label)).unwrap_or(false)
+        && matches!(command, "desktop_reveal_path" | "desktop_save_text" | "desktop_save_bytes")
+}
+fn allowed_navigation(origin: &tauri::Url, target: &tauri::Url, surface: &str) -> bool {
+    target.scheme() == origin.scheme() && target.host_str() == origin.host_str()
+        && target.port_or_known_default() == origin.port_or_known_default()
+        && matches!(target.path(), "/" | "/index.html")
+        && target.query_pairs().any(|(key, value)| key == surface && value == "1")
+}
+// Async on purpose: building a window inside a synchronous command deadlocks
+// on Windows (see `surface_window_open`).
+#[tauri::command]
+pub async fn plugin_window_open(app: tauri::AppHandle, webview: Webview) -> Result<(), String> {
+    open_manager_window(app, webview, "pluginsWindow", "Plugins")
+}
+/// The manager's requested and minimum content size (logical).
+const MANAGER_SIZE: (f64, f64) = (1400.0, 900.0);
+const MANAGER_MIN: (f64, f64) = (800.0, 600.0);
+fn open_manager_window(app: tauri::AppHandle, webview: Webview, surface: &'static str, title: &str) -> Result<(), String> {
+    if webview.label() != webview.window().label() || !crate::mission_windows::is_trusted_interface(webview.label()) {
+        return Err("This action belongs to a registered Specrails interface.".into());
+    }
+    let key = surface.to_string();
+    let mut entries = registry().lock().map_err(|_| "Plugins window state is unavailable.")?;
+    if let Some(window) = entries.get(&key).and_then(|label| app.get_webview_window(label)) {
+        return window.show().and_then(|_| window.unminimize()).and_then(|_| window.set_focus()).map_err(|err| err.to_string());
+    }
+    entries.retain(|_, label| app.get_webview_window(label).is_some());
+    let label = format!("{}-{:032x}", title.to_lowercase(), rand::random::<u128>());
+    let mut capability = tauri::ipc::CapabilityBuilder::new(format!("{label}-interface")).webview(&label);
+    for permission in ["core:event:default", "core:window:default", "core:window:allow-close", "core:window:allow-minimize",
+        "core:window:allow-maximize", "core:window:allow-toggle-maximize", "core:window:allow-unmaximize", "core:window:allow-start-dragging",
+        "dialog:allow-open", "dialog:allow-message", "dialog:allow-confirm", "clipboard-manager:allow-read-text", "clipboard-manager:allow-write-text"] {
+        capability = capability.permission(permission);
+    }
+    app.add_capability(capability).map_err(|err| err.to_string())?;
+    let origin = app.get_webview_window("main").ok_or("The main window is unavailable.")?.url().map_err(|err| err.to_string())?;
+    let mut target = origin.join("index.html").map_err(|err| err.to_string())?;
+    target.query_pairs_mut().clear().append_pair(surface, "1");
+    let path = format!("index.html?{}", target.query().unwrap_or_default());
+    let builder = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App(path.into()))
+        .title(format!("Specrails — {title}")).inner_size(MANAGER_SIZE.0, MANAGER_SIZE.1).min_inner_size(MANAGER_MIN.0, MANAGER_MIN.1).center().visible(false)
+        .on_navigation(move |url| allowed_navigation(&origin, url, surface))
+        .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);
+    #[cfg(target_os = "macos")]
+    let builder = builder.decorations(true).title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.decorations(false);
+    let window = builder.build().map_err(|err| err.to_string())?;
+    // `center()` alone centers the requested size on the screen before AppKit shrinks it to a
+    // smaller screen, which leaves the window hanging off the left edge. Like every surface
+    // window, place it (fitted to the work area) on the window that opened it, then show it.
+    if let Some(parent) = app.get_webview_window(webview.label()) {
+        let _ = crate::surface_windows::center_on_opener(&parent, &window, MANAGER_SIZE, MANAGER_MIN);
+    }
+    window.show().map_err(|err| err.to_string())?;
+    let _ = window.set_focus();
+    entries.insert(key, label);
+    Ok(())
+}
+pub fn handle_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
+    if matches!(event, tauri::WindowEvent::Destroyed) {
+        if let Ok(mut entries) = registry().lock() { entries.retain(|_, label| label != window.label()); }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn manager_navigation_stays_on_the_local_surface() {
+        for url in ["http://localhost:5173/", "tauri://localhost/"] {
+            let origin = tauri::Url::parse(url).unwrap();
+            assert!(allowed_navigation(&origin, &origin.join("index.html?pluginsWindow=1").unwrap(), "pluginsWindow"));
+            for path in ["index.html", "evil.html?pluginsWindow=1", "index.html?missionWindow=1"] {
+                assert!(!allowed_navigation(&origin, &origin.join(path).unwrap(), "pluginsWindow"));
+            }
+            assert!(!allowed_navigation(&origin, &tauri::Url::parse("https://example.org/?pluginsWindow=1").unwrap(), "pluginsWindow"));
+        }
+    }
+    #[test]
+    fn the_plugins_manager_has_no_host_or_browser_privileges() {
+        registry().lock().unwrap().insert("unit-test".into(), "plugins-unit-test".into());
+        assert!(permits_command("plugins-unit-test", "desktop_save_text"));
+        for command in ["restart_app", "plugin_window_open", "browser_create", "mission_window_detach", "desktop_notify", "desktop_set_badge", "desktop_focus_state", "device_window_open"] {
+            assert!(!permits_command("plugins-unit-test", command));
+        }
+        assert!(!permits_command("plugins-unregistered", "desktop_save_text"));
+        registry().lock().unwrap().remove("unit-test");
+    }
+}

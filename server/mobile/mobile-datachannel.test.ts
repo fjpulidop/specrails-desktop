@@ -107,12 +107,12 @@ describe('DataChannelPeer', () => {
 
     ch.recv({ type: 'hello', sec: 'good', deviceName: 'iPhone', platform: 'web' })
     await flush()
-    ch.recv({ type: 'subscribe', projects: ['p1'], topics: ['queue'] })
+    ch.recv({ type: 'subscribe', projects: ['p1'], topics: ['rails'] })
     await flush()
 
-    bridge.dispatch({ type: 'queue', projectId: 'p1', jobs: [], paused: false, activeJobId: null } as unknown as WsMessage)
+    bridge.dispatch({ type: 'spec_record_updated', projectId: 'p1', specId: 7 } as unknown as WsMessage)
 
-    expect(ch.json().some((f) => f.type === 'queue' && f.projectId === 'p1')).toBe(true)
+    expect(ch.json().some((f) => f.type === 'spec_record_updated' && f.projectId === 'p1')).toBe(true)
   })
 
   it('splits an oversized rpc_result into __chunk frames that reassemble to the original', async () => {
@@ -252,7 +252,7 @@ describe('DataChannelPeer liveness (a phone that vanished without closing)', () 
     const peer = new DataChannelPeer(ch, { bridge, registerDevice: register, rpcDispatch: async () => ({ status: 200, json: {} }) }, liveness)
     ch.recv({ type: 'hello', sec: 'good', deviceName: 'iPhone', platform: 'web', ...hello })
     await vi.advanceTimersByTimeAsync(0)
-    ch.recv({ type: 'subscribe', projects: ['p1'], topics: ['queue'] })
+    ch.recv({ type: 'subscribe', projects: ['p1'], topics: ['rails'] })
     return { ch: ch as TransportChannel, peer }
   }
 
@@ -310,10 +310,10 @@ describe('DataChannelPeer liveness (a phone that vanished without closing)', () 
   it('closes a channel whose queued data stops draining, before the silence limit', async () => {
     const bridge = new MobileWsBridge()
     const { ch } = await paired(bridge)
-    ch.recv({ type: 'subscribe', projects: ['p1'], topics: ['queue'] })
+    ch.recv({ type: 'subscribe', projects: ['p1'], topics: ['rails'] })
     ch.phoneThere = false
     for (let second = 0; second < 50; second++) {
-      bridge.dispatch({ type: 'queue', projectId: 'p1', jobs: [], paused: false, activeJobId: null } as unknown as WsMessage)
+      bridge.dispatch({ type: 'spec_record_updated', projectId: 'p1', specId: 7 } as unknown as WsMessage)
       await vi.advanceTimersByTimeAsync(1_000)
       if (ch.closed) break
     }
@@ -455,7 +455,7 @@ describe('DataChannelPeer liveness (a phone that vanished without closing)', () 
     let lookups = 0
     const bridge = new MobileWsBridge({ missionProjectFor: () => { lookups++; return 'p1' } })
     const phones = await Promise.all(Array.from({ length: 6 }, () => paired(bridge)))
-    for (const { ch } of phones) ch.recv({ type: 'subscribe', projects: ['p1'], topics: ['missions', 'queue'] })
+    for (const { ch } of phones) ch.recv({ type: 'subscribe', projects: ['p1'], topics: ['missions', 'rails'] })
     for (const { ch } of phones.slice(1)) ch.phoneThere = false
     await vi.advanceTimersByTimeAsync(75_000)
     expect(bridge.socketCount).toBe(1)

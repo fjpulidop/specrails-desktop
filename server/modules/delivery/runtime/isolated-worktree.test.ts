@@ -40,14 +40,13 @@ function baseIo(handle: Partial<WorktreeHandle> = {}): Required<Pick<IsolatedWor
       worktreeCreated: true, branchCreated: true, ...handle,
     })),
     remove: vi.fn(async () => {}),
-    overlay: vi.fn(() => ({ createdPaths: ['.claude'], warnings: [], cleanupEvidence: [{ path: '.claude' }] })) as never,
-    linkNodeModules: vi.fn(() => ({ linked: ['node_modules'], authenticated: ['node_modules'], warnings: [], evidence: [{ path: 'node_modules' }] })) as never,
-    snapshot: vi.fn(() => null) as never,
+    overlay: vi.fn(() => ({ createdPaths: ['.claude'], warnings: [] })) as never,
+    linkNodeModules: vi.fn(() => ({ linked: ['node_modules'], authenticated: ['node_modules'], warnings: [] })) as never,
   }
 }
 
 describe('materializeIsolatedWorktree', () => {
-  it('creates the worktree and returns overlay, warm-link and ownership evidence', async () => {
+  it('creates the worktree and returns its overlay and warm-link exclusions and its ownership', async () => {
     const { git } = gitRecorder()
     const io = { ...baseIo(), git }
     const onDegraded = vi.fn()
@@ -60,7 +59,6 @@ describe('materializeIsolatedWorktree', () => {
     expect(result).toMatchObject({
       worktreePath: '/wt/run-1/ticket-7', branch: 'feat/7-x', initialSha: SHA,
       overlayExcludes: ['.claude', 'node_modules'],
-      overlayCleanupEvidence: [{ path: '.claude' }], warmLinkEvidence: [{ path: 'node_modules' }],
       branchOwnership: 'created', worktreeOwnership: 'created',
     })
     expect(onDegraded).not.toHaveBeenCalled()
@@ -71,7 +69,7 @@ describe('materializeIsolatedWorktree', () => {
     const io = {
       ...baseIo(), git,
       overlay: vi.fn(() => { throw new Error('overlay boom') }) as never,
-      linkNodeModules: vi.fn(() => ({ linked: [], warnings: ['lockfile differs'], evidence: [] })) as never,
+      linkNodeModules: vi.fn(() => ({ linked: [], authenticated: [], warnings: ['lockfile differs'] })) as never,
     }
     const onDegraded = vi.fn()
     const result = await materializeIsolatedWorktree({
@@ -165,6 +163,23 @@ describe('prepareIsolatedWorktree', () => {
       branch: expectedBranch, initialSha: SHA, branchOwnership: 'created', worktreeOwnership: 'created',
       overlayExcludes: ['.claude', 'node_modules'],
     })
+  })
+
+  it('gives a checkout nothing of the framework when asked for no surface, and still keeps its record', async () => {
+    const { git } = gitRecorder()
+    const io = { ...baseIo(), git }
+    await prepareIsolatedWorktree({ ctx: ctx(), ticketId: 4, provider: 'claude', runId: 'spec-4' }, io)
+    const framework = (io.overlay as unknown as { mock: { calls: Array<[{ sourceRoot: string; fallbackSourceRoots?: string[] }]> } }).mock.calls[0]![0]
+    expect(framework.sourceRoot).toBe('/repo')
+    const bare = { ...baseIo(), git }
+    const result = await prepareIsolatedWorktree({ ctx: ctx(), ticketId: 4, provider: 'claude', runId: 'spec-4', surface: 'none' }, bare)
+    const none = (bare.overlay as unknown as { mock: { calls: Array<[{ sourceRoot: string; fallbackSourceRoots?: string[]; providerDir: string }]> } }).mock.calls[0]![0]
+    // Read from a place that holds nothing: no commands, agents, skills, instruction file or configuration reach the checkout.
+    expect(none.sourceRoot).toBe(path.join(isolatedWorktreesRoot('p'), '.no-surface'))
+    expect(none.fallbackSourceRoots).toBeUndefined()
+    expect(none.providerDir).toBe('.claude')
+    // The overlay still runs: its record, its exclusions and the linked dependencies are kept.
+    expect(result.overlayExcludes).toEqual(['.claude', 'node_modules'])
   })
 
   it('honours an explicit base ref and branch, and suffixes colliding conventional names', async () => {

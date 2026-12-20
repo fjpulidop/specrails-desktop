@@ -7,7 +7,7 @@ vi.mock('../../../../lib/api', () => ({ getApiBase: () => '/api/projects/p1' }))
 
 import { BudgetCard } from '../BudgetCard'
 import { WhatIfResultView } from '../WhatIfPanel'
-import { resetLaunchForecastCache } from '../../../../lib/launch-forecast'
+import { resetProviderBillingCache } from '../../../../lib/provider-billing'
 import type { WhatIfResult } from '../../lib/budget'
 
 const period = (usd: number, byProvider: unknown[] = [{ provider: 'claude', usd, estimatedUsd: 0, invocations: 4, turns: 30 }], estimatedUsd = 0) => ({ startsAt: '2026-10-19T00:00:00.000Z', resetsAt: '2026-10-26T00:00:00.000Z', usd, estimatedUsd, byProvider })
@@ -19,17 +19,17 @@ let usage: unknown
 let patches: Array<{ url: string; body: unknown }>
 
 beforeEach(() => {
-  resetLaunchForecastCache()
+  resetProviderBillingCache()
   h.toast.success.mockClear(); h.toast.error.mockClear()
   patches = []
   usage = { providers: [{ providerId: 'claude', availability: 'unsupported-auth', plan: null, windows: [], spend: null }] }
   project = {
     spend: { day: period(2), week: period(42), month: period(120, undefined, 6) },
     projection: { estimate: true, trailingDays: 14, avgDailyUsd: 10, monthToDateUsd: 120, remainingDays: 6, projectedUsd: 180 },
-    config: { day: null, week: 50, month: 150, run: 5 }, appConfig: null,
+    config: { day: null, week: 50, month: 150 }, appConfig: null,
     caps: [cap('project', 'week', 50, 42), cap('project', 'month', 150, 120)],
   }
-  app = { spend: { day: period(9), week: period(60), month: period(200) }, projection: null, config: { day: null, week: null, month: 500, run: null }, caps: [cap('desktop', 'month', 500, 200)] }
+  app = { spend: { day: period(9), week: period(60), month: period(200) }, projection: null, config: { day: null, week: null, month: 500 }, caps: [cap('desktop', 'month', 500, 200)] }
   global.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const u = String(input)
     if (init?.method === 'PATCH') { patches.push({ url: u, body: JSON.parse(String(init.body)) }); return { ok: true, status: 200, json: async () => ({ ok: true }) } }
@@ -179,10 +179,10 @@ describe('BudgetCard', () => {
     const input = await screen.findByLabelText('Project monthly limit (USD)')
     expect(screen.getByTestId('budget-save-project')).toBeDisabled()
     fireEvent.change(input, { target: { value: '200' } })
-    fireEvent.change(screen.getByLabelText('Project per-run limit (USD)'), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('Project weekly limit (USD)'), { target: { value: '' } })
     fireEvent.click(screen.getByTestId('budget-save-project'))
     await waitFor(() => expect(patches).toHaveLength(1))
-    expect(patches[0]).toEqual({ url: '/api/projects/p1/budget', body: { monthlyBudgetUsd: 200, runCapUsd: null } })
+    expect(patches[0]).toEqual({ url: '/api/projects/p1/budget', body: { monthlyBudgetUsd: 200, weeklyBudgetUsd: null } })
     expect(h.toast.success).toHaveBeenCalledWith('Spend limits saved')
 
     fireEvent.change(screen.getByLabelText('App-wide weekly limit (USD)'), { target: { value: '75.5' } })
@@ -253,8 +253,8 @@ describe('WhatIfResultView', () => {
     expect(delta).toHaveAttribute('data-sign', 'saves')
     expect(delta).toHaveTextContent('≈ $20.00 less')
     expect(delta).toHaveTextContent('Estimate')
-    expect(screen.getByText('2 runs without token usage or a price are left out.')).toBeInTheDocument()
-    expect(screen.getByText('Recorded cost for these runs: $41.20.')).toBeInTheDocument()
+    expect(screen.getByText('2 invocations without token usage or a price are left out.')).toBeInTheDocument()
+    expect(screen.getByText('Recorded cost for these invocations: $41.20.')).toBeInTheDocument()
   })
 
   it('words a dearer model as more, and an equal one as about the same', () => {

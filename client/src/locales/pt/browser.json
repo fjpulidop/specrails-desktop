@@ -51,7 +51,6 @@
       "hint": "↑ pai · ↓ filho"
     },
     "toast": {
-      "captured": "Seleção da página capturada",
       "captureFailed": "Falha na captura"
     }
   },
@@ -76,26 +75,6 @@
     "createSpec": "Criar spec",
     "skipContinue": "Ignorar e continuar"
   },
-  "domPanel": {
-    "header": "Página capturada · {{title}}",
-    "badge": {
-      "elements_one": "{{count}} elemento",
-      "elements_other": "{{count}} elementos",
-      "tokens": "tokens",
-      "requests": "{{count}} ped.",
-      "truncated": "truncado"
-    },
-    "removeLabel": "Remover contexto da página capturada",
-    "noMarkup": "(nenhum markup capturado)",
-    "appliedCss": "CSS aplicado",
-    "appliedCssTruncated": "CSS aplicado (truncado)",
-    "designTokens": "Design tokens",
-    "fonts": "Fontes:",
-    "copyJson": "Copiar como JSON",
-    "copied": "Copiado!",
-    "network_one": "Rede · {{count}} pedido",
-    "network_other": "Rede · {{count}} pedidos"
-  },
   "session": {
     "connectionError": "Erro de ligação",
     "lostConnection": "Perdeu-se a ligação ao browser. Feche e reabra «A partir de um website».",
@@ -108,7 +87,7 @@
     "stacked": "+{{count}} mais",
     "backToPage": "Voltar à página",
     "show": "Mostrar janela de início de sessão",
-    "openFailed": "Não foi possível abrir a janela de início de sessão. Tenta iniciar sessão novamente."
+    "openFailed": "Não foi possível abrir a janela de início de sessão. Tente iniciar sessão novamente."
   },
   "native": {
     "devtools": "DevTools",

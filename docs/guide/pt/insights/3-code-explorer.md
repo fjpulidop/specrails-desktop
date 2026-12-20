@@ -8,7 +8,7 @@ O lado esquerdo tem três vistas:
 
 - **Ficheiros**: a árvore de ficheiros. **Alterados por IA** mostra só os ficheiros que o Specrails alterou; **Todos os ficheiros** mostra tudo.
 - **Pesquisar**: encontra ficheiros pelo nome (**Nomes de ficheiros**) ou pelo texto que contêm (**Conteúdo**), num repositório ou em todos.
-- **Atividade**: as alterações feitas por cada execução, agrupadas por repositório e execução. Inclui trabalho que ainda não foi integrado.
+- **Atividade**: as alterações feitas por cada Spec, agrupadas por repositório. Inclui trabalho que ainda não foi integrado.
 
 Num projeto com vários repositórios, confirme em qual está: o mesmo caminho pode existir em dois.
 
@@ -16,10 +16,10 @@ Num projeto com vários repositórios, confirme em qual está: o mesmo caminho p
 
 Por cima do código aparece um resumo em linguagem simples. **Gerar resumo** escreve-o e **Regenerar resumo** atualiza-o. A marca **Desatualizado** indica que o ficheiro mudou depois de o resumo ser escrito.
 
-Por baixo do código, a **História de construção** lista todas as specs que construíram o ficheiro. **Explicar esta alteração** escreve uma explicação curta de uma delas.
+Por baixo do código, a **História de construção** lista todas as Specs que construíram o ficheiro. **Explicar esta alteração** escreve uma explicação curta de uma delas.
 
-Os resumos e as explicações usam IA. **Definições ▸ Código** define o idioma deles e um **Orçamento mensal (USD)**.
+Os resumos e as explicações usam IA. **Definições ▸ Código** define o idioma deles e um **Limite mensal (USD)**.
 
-## Seguir uma spec
+## Seguir uma Spec
 
-Também funciona ao contrário: abra uma spec para ver os ficheiros em que tocou. Cada alteração registada mostra o que essa execução fez, por isso pode diferir do ficheiro tal como está hoje. Veja [os detalhes da execução](../pipeline/2-the-job-detail-view.md) para o resto.
+Também funciona ao contrário: abra uma Spec para ver os ficheiros em que tocou. Cada alteração registada mostra o que essa Spec fez naquele momento, por isso pode diferir do ficheiro tal como está hoje.

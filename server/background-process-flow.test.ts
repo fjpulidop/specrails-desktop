@@ -8,7 +8,7 @@ import { promisify } from 'node:util'
 import express, { Router } from 'express'
 import request from 'supertest'
 import { initDb } from './db'
-import { jobsTools } from './mcp/tools/jobs'
+import { backgroundTool } from './mcp/tools/background'
 import type { McpToolContext } from './mcp/tools/types'
 import type { ProjectContext } from './project-registry'
 import { registerBackgroundProcessRoutes } from './project-router-background-processes'
@@ -48,9 +48,10 @@ process.on('SIGTERM', () => {});
     const broadcast = vi.fn()
     const project = { id: 'process-flow-project', name: 'Fixture application', path: root }
     const projectContext = { db, project, broadcast } as unknown as ProjectContext
-    const ctx = { firstPartyAgent: true, originConversationId: 'process-flow-fixture', requestProjectId: project.id,
+    // Outside a Spec's checkout a start is destructive: the registry ran the person's yes (live) before this handler.
+    const ctx = { firstPartyAgent: true, personConfirmed: true, originConversationId: 'process-flow-fixture', requestProjectId: project.id,
       broadcast, registry: { getContext: (id: string) => id === project.id ? projectContext : undefined } } as unknown as McpToolContext
-    const launched = await jobsTools()[0].handler(ctx, { action: 'background_start', confirmed: true,
+    const launched = await backgroundTool().handler(ctx, { action: 'start', confirmed: true,
       command: `${quote(process.execPath)} ${quote(script)}` }) as { process: BackgroundProcess }
     expect(launched.process.processId).toBeTruthy()
     expect(launched.process.repositoryId).toBe(`primary-${project.id}`)
@@ -132,7 +133,7 @@ run().catch(error => { console.error(error); process.exitCode = 1 });
     expect(response.body.lines).toContainEqual(expect.objectContaining({ source: 'stderr', line: 'Backend failed: missing configuration' }))
     const ctx = { firstPartyAgent: true, originConversationId: owner.chatId, requestProjectId: project.id,
       registry: { getContext: (id: string) => id === project.id ? projectContext : undefined } } as unknown as McpToolContext
-    const logs = await jobsTools()[0].handler(ctx, { action: 'background_logs', pid: execution.pid, processId: execution.processId })
+    const logs = await backgroundTool().handler(ctx, { action: 'logs', pid: execution.pid, processId: execution.processId })
     expect(logs).toMatchObject({ ok: true, process: { status: 'failed', exitCode: 7 } })
     const other = await request(app).get(`/api/projects/${project.id}/background-processes/${execution.pid}/logs`).query({ ...owner, chatId: 'foreign-chat' })
     expect(other.status).toBe(404)
