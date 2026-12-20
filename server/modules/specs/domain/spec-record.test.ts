@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SPEC_RULES, SpecRecordError, acceptCriteria, activeCriteria, amend, changeIntentItem, applyReaderPass, applyReview, boardStatus, closeSpec, decideAmendment, deliveryGaps, discardSpec, dismissMark, effectiveRules, followCardMove, restoreSpec,
+import { DEFAULT_SPEC_RULES, SpecRecordError, acceptCriteria, activeCriteria, amend, changeIntentItem, answerMark, applyReaderPass, applyReview, boardStatus, closeSpec, decideAmendment, deliveryGaps, discardSpec, dismissMark, effectiveRules, followCardMove, restoreSpec,
   intentFromLegacy, markDelivered, markProofsPassed, mechanicalProblems, newIntent, nextReview, openFindings, proposeIntent, readerScope, recordDecision, registerProof, repositoriesToName, resolveRepositories, saveSpec, setRepositories, setRule, startBuilding, stopBuilding,
   type SpecRecord } from './spec-record'
 import { renderSpecMarkdown } from './spec-markdown'
@@ -113,6 +113,21 @@ describe('an Intent', () => {
     const dismissed = dismissMark(applyReaderPass(reworded, [], hash, T1), 'M2', T1)
     expect(saveSpec(dismissed, T1)).toMatchObject({ state: 'saved', savedAt: T1 })
     expect(dismissed.marks[1]).toMatchObject({ state: 'dismissed', dismissedAt: T1 })
+  })
+
+  it('lets the person answer a question the reader asked, or leave it to the agent, as a settled open question', () => {
+    const marked = applyReaderPass(acceptCriteria(intent(), undefined, T0), [{ about: 'question', text: 'Which key stores the best time?' }, { about: 'question', text: 'Is the list sorted?' }, { about: 'criterion', criterionId: 'C3', text: '"tidy" cannot be observed.' }], hash, T0)
+    const answered = answerMark(marked, 'M1', { answer: '  best-time  ' }, T1)
+    const delegated = answerMark(answered, 'M2', { delegated: true }, T1)
+    expect(delegated.openQuestions).toEqual([{ question: 'Which key stores the best time?', answer: 'best-time' }, { question: 'Is the list sorted?', delegated: true }])
+    expect(delegated.marks.map(mark => [mark.id, mark.state])).toEqual([['M1', 'resolved'], ['M2', 'resolved'], ['M3', 'open']])
+    expect(mechanicalProblems(delegated)).toEqual([])
+    // Only an open question of the reader, with an answer, on an Intent.
+    expect(code(() => answerMark(delegated, 'M3', { answer: 'x' }, T1))).toBe('invalid-state')
+    expect(code(() => answerMark(delegated, 'M1', { answer: 'again' }, T1))).toBe('invalid-state')
+    expect(code(() => answerMark(delegated, 'M9', { answer: 'x' }, T1))).toBe('unknown-mark')
+    expect(code(() => answerMark(marked, 'M1', { answer: '   ' }, T1))).toBe('missing-field')
+    expect(code(() => answerMark(saved(), 'M1', { answer: 'x' }, T1))).toBe('not-an-intent')
   })
 
   it('settles a mark with the criterion the agent adds or rewords for it, which still waits for the person', () => {

@@ -98,7 +98,9 @@
       "suggestion": "建议：",
       "useSuggestion": "采用建议",
       "addAsCriterion": "添加为标准",
-      "dismiss": "这样就好"
+      "dismiss": "这样就好",
+      "answerPlaceholder": "你的回答…",
+      "delegate": "交给代理"
     },
     "gap": {
       "title": "没有标题。",

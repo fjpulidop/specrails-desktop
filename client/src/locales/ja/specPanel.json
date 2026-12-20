@@ -98,7 +98,9 @@
       "suggestion": "提案：",
       "useSuggestion": "提案を使う",
       "addAsCriterion": "基準として追加",
-      "dismiss": "このままでよい"
+      "dismiss": "このままでよい",
+      "answerPlaceholder": "あなたの回答…",
+      "delegate": "エージェントに任せる"
     },
     "gap": {
       "title": "タイトルがありません。",

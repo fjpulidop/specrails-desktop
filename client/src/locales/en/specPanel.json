@@ -98,7 +98,9 @@
       "suggestion": "Suggested:",
       "useSuggestion": "Use the suggestion",
       "addAsCriterion": "Add as a criterion",
-      "dismiss": "It is fine as it is"
+      "dismiss": "It is fine as it is",
+      "answerPlaceholder": "Your answer…",
+      "delegate": "Leave it to the agent"
     },
     "gap": {
       "title": "It has no title.",
