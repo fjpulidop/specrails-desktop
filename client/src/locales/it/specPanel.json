@@ -98,7 +98,9 @@
       "suggestion": "Suggerimento:",
       "useSuggestion": "Usa il suggerimento",
       "addAsCriterion": "Aggiungi come criterio",
-      "dismiss": "Va bene così"
+      "dismiss": "Va bene così",
+      "answerPlaceholder": "La Sua risposta…",
+      "delegate": "Lo lasci all’agente"
     },
     "gap": {
       "title": "Non ha un titolo.",

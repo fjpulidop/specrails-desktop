@@ -434,6 +434,26 @@ export function applyReaderPass(record: SpecRecord, findings: readonly ReaderFin
   }
   return touch(next, now, { marks, readerSeen: { body: hash(bodyText(record)), criteria: Object.fromEntries(activeCriteria(record).map(criterion => [criterion.id, hash(criterion.kind + '\n' + criterion.text)])), fullAt: record.readerSeen?.fullAt ?? now } })
 }
+/**
+ * The person answers a question the reader asked, or leaves it to the agent (`delegated`). It becomes one of
+ * the Intent's open questions, settled, so whoever builds it reads the answer; the mark is resolved by it.
+ */
+export function answerMark(record: SpecRecord, markId: string, given: { answer?: unknown; delegated?: unknown }, now: string): SpecRecord {
+  if (record.state !== 'intent') refuse('not-an-intent', 'Only an Intent is answered: this Spec is already saved.')
+  const mark = record.marks.find(item => item.id === markId)
+  if (!mark) refuse('unknown-mark', `There is no mark ${markId}`)
+  if (mark.about !== 'question') refuse('invalid-state', `Mark ${markId} is not a question: a mark about the criteria is settled by changing them, or set aside.`)
+  if (mark.state !== 'open') refuse('invalid-state', `Mark ${markId} is already settled.`)
+  const delegated = given.delegated === true
+  const answer = delegated ? '' : clean(given.answer, SPEC_LIMITS.text, 'The answer')
+  if (!delegated && !answer) refuse('missing-field', 'An answer, or delegated: true to leave it to the agent.')
+  if (record.openQuestions.length >= SPEC_LIMITS.questions) refuse('too-long', `An Intent holds at most ${SPEC_LIMITS.questions} open questions.`)
+  return touch(record, now, {
+    openQuestions: [...record.openQuestions, { question: mark.text, ...(delegated ? { delegated: true } : { answer }) }],
+    marks: record.marks.map(item => item.id === markId ? { ...item, state: 'resolved' as const } : item),
+  })
+}
+
 /** "It is fine as it is": the person dismisses a mark. It stays written in the Spec. */
 export function dismissMark(record: SpecRecord, markId: string, now: string): SpecRecord {
   if (!record.marks.some(mark => mark.id === markId)) refuse('unknown-mark', `There is no mark ${markId}`)

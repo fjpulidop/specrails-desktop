@@ -7,7 +7,7 @@ import { specStateEffects } from './spec-state-effects'
 import type { Request, Response } from 'express'
 import { specModelCallRecorder } from './spec-model-calls'
 import type { Ticket } from './modules/specs/runtime/ticket-store'
-import { SpecRecordError, acceptCriteria, amend, changeIntentItem, closeSpec, decideAmendment, discardSpec, dismissMark, proposeIntent, recordDecision, resolveRepositories, restoreSpec, setRepositories, setRule, type SpecRecord } from './modules/specs/domain/spec-record'
+import { SpecRecordError, acceptCriteria, amend, changeIntentItem, closeSpec, decideAmendment, answerMark, discardSpec, dismissMark, proposeIntent, recordDecision, resolveRepositories, restoreSpec, setRepositories, setRule, type SpecRecord } from './modules/specs/domain/spec-record'
 import { SpecNotFoundError, changeSpec, loadSpec, specRules, summarizeSpec, type SpecRecordsEnv } from './modules/specs/runtime/spec-records'
 import { listSpecRecords, readProjectSpecRuleOverrides, readProjectSpecRules, readSpecDocument, writeProjectSpecRule } from './modules/specs/runtime/spec-record-store'
 import { DEFAULT_SPEC_RULES } from './modules/specs/domain/spec-record'
@@ -180,6 +180,12 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
   router.post('/:projectId/tickets/:id/record/accept', (req: Request, res: Response) => {
     const ids = (req.body as { ids?: unknown } | undefined)?.ids
     change(req, res, 'accept criteria of', (record, at) => acceptCriteria(record, Array.isArray(ids) ? ids.map(String) : undefined, at))
+  })
+  // POST /:projectId/tickets/:id/record/marks/:markId/answer { answer } | { delegated: true }: the person answers a question
+  // the reader asked, or leaves it to the agent; it becomes one of the Intent's open questions, settled.
+  router.post('/:projectId/tickets/:id/record/marks/:markId/answer', (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as { answer?: unknown; delegated?: unknown }
+    change(req, res, 'answer a mark of', (record, at) => answerMark(record, String(req.params.markId), body, at))
   })
   // POST /:projectId/tickets/:id/record/marks/:markId/dismiss: "it is fine as it is".
   router.post('/:projectId/tickets/:id/record/marks/:markId/dismiss', (req: Request, res: Response) => {

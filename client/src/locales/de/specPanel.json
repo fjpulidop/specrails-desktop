@@ -98,7 +98,9 @@
       "suggestion": "Vorschlag:",
       "useSuggestion": "Vorschlag übernehmen",
       "addAsCriterion": "Als Kriterium hinzufügen",
-      "dismiss": "Passt so"
+      "dismiss": "Passt so",
+      "answerPlaceholder": "Deine Antwort…",
+      "delegate": "Überlass es dem Agenten"
     },
     "gap": {
       "title": "Der Titel fehlt.",

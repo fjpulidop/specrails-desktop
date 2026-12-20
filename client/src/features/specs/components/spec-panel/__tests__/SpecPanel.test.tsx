@@ -106,6 +106,26 @@ describe('an Intent in the panel', () => {
     expect(calls[3]!.path).toBe('/tickets/7/record/marks/M3/dismiss')
   })
 
+  it('lets the person answer a question the reader asked, or leave it to the agent', async () => {
+    const marked = intent({ criteria: [{ id: 'C1', text: 'The export is fast.', kind: 'checkable', accepted: true, proposedBy: 'person' }],
+      marks: [{ id: 'M1', about: 'question', text: 'Comma or semicolon?', state: 'open', at: '' }, { id: 'M2', about: 'question', text: 'Which columns?', state: 'open', at: '' }] })
+    const { calls } = await panel(standingOf(marked))
+    const answers = screen.getAllByTestId('spec-mark-answer')
+    expect(answers).toHaveLength(2)
+    expect(screen.getAllByTestId('spec-mark-delegate')[0]).toHaveTextContent('Leave it to the agent')
+    fireEvent.focus(answers[0]!)
+    fireEvent.change(answers[0]!, { target: { value: 'Comma.' } })
+    fireEvent.blur(answers[0]!)
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0]).toEqual({ method: 'POST', path: '/tickets/7/record/marks/M1/answer', body: { answer: 'Comma.' } })
+    await waitFor(() => expect(screen.getAllByTestId('spec-mark-delegate')[1]).not.toBeDisabled())
+    fireEvent.click(screen.getAllByTestId('spec-mark-delegate')[1]!)
+    await waitFor(() => expect(calls).toHaveLength(2))
+    expect(calls[1]).toEqual({ method: 'POST', path: '/tickets/7/record/marks/M2/answer', body: { delegated: true } })
+    // A mark about a criterion is not a question: it has no answer of its own.
+    expect(screen.getAllByTestId('spec-mark')).toHaveLength(2)
+  })
+
   it('tells a refusal with its reason, and a failure of Specrails as such', async () => {
     let status = 409
     await panel(standingOf(intent({ criteria: [{ id: 'C1', text: 'x', kind: 'checkable', accepted: true, proposedBy: 'person' }], readerSeen: { body: 'h', criteria: {} } })), (call) => call.path.endsWith('/record/check')

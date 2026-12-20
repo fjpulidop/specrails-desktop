@@ -36,7 +36,7 @@ Answer each question, or choose **You decide**: the agent will decide while it b
 
 Before it is saved, Specrails gives the Intent to a fresh reader: another model that has not seen your conversation, exactly as an agent building it alone would receive it. The reader marks vague criteria, parts of the outcome no criterion covers, and anything it would have to guess. It may suggest splitting an Intent that holds two independent results.
 
-Each mark sits next to what it affects. **Use the suggestion**, **Add as a criterion**, rewrite it yourself, or choose **It is fine as it is**. The agent in the conversation sees the same marks and can help settle them. **Check with a fresh reader** reads it again; after the first reading, only what changed is read.
+Each mark sits next to what it affects. **Use the suggestion**, **Add as a criterion**, rewrite it yourself, or choose **It is fine as it is**. A mark that asks a question has its own answer box: write your answer, or choose **Leave it to the agent**. Either way it becomes one of the open questions. The agent in the conversation sees the same marks and can help settle them. **Check with a fresh reader** reads it again; after the first reading, only what changed is read.
 
 ## Save it
 

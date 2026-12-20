@@ -337,6 +337,21 @@ describe('watching a delivery made with the person present', () => {
     expect(talks.filter(talk => talk.kind === 'say')).toHaveLength(1)
   })
 
+  it('takes no place while its checks are watched, even when it began on a rail and the person took it live', async () => {
+    capacity = 1
+    const taken = rail('conv-taken')
+    const p = ports()
+    await superviseRails(p)
+    expect(codes(taken)).toEqual(['started'])
+    // The person goes on with it live and delivers: its checks are watched, and it works no more.
+    changeSpec(env, taken, (record, at) => ({ ...record, mode: 'live' as const, updatedAt: at }))
+    deliverLive(taken)
+    ciAnswer = { state: 'failing', head: 'sha1' }
+    const next = rail('conv-next')
+    await superviseRails(p)
+    expect(codes(next)).toEqual(['started'])
+  })
+
   it('takes no place from the rails, and leaves alone a delivery older than a day', async () => {
     capacity = 1
     const working = rail('conv-rail'), live = rail('conv-live', 'live')

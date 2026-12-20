@@ -223,6 +223,22 @@ describe('the Spec of a card', () => {
     expect(runPureModel).toHaveBeenCalledTimes(1)
   })
 
+  it('takes the person’s answer to a question the reader asked, and then saves', async () => {
+    const presented = await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-q', by: 'person', title: 'Export', problem: 'P', outcome: 'O', criteria: [{ text: 'There is an Export button.' }] })
+    const id = presented.body.record.id as number
+    runPureModel.mockResolvedValueOnce({ text: '{"marks":[{"about":"question","text":"Comma or semicolon?"},{"about":"question","text":"Which columns?"}]}', model: 'sonnet', provider: 'claude', costUsd: null, costEstimated: false, tokensIn: null, tokensOut: null, durationMs: 1 })
+    await request(app).post(`${api}/tickets/${id}/record/check`).send()
+    const answered = await request(app).post(`${api}/tickets/${id}/record/marks/M1/answer`).send({ answer: 'Comma.' })
+    expect(answered.status).toBe(200)
+    await request(app).post(`${api}/tickets/${id}/record/marks/M2/answer`).send({ delegated: true })
+    expect(readSpecRecord(projectHome(), id)!.openQuestions).toEqual([{ question: 'Comma or semicolon?', answer: 'Comma.' }, { question: 'Which columns?', delegated: true }])
+    const wrong = await request(app).post(`${api}/tickets/${id}/record/marks/M1/answer`).send({ answer: 'Again.' })
+    expect(wrong.status).toBe(409)
+    // The reader reads what changed (the answers) and the Intent is saved.
+    const saved = await request(app).post(`${api}/tickets/${id}/record/save`).send()
+    expect(saved.body).toMatchObject({ saved: true, record: { state: 'saved' }, marks: [] })
+  })
+
   it('changes one part of an Intent over its own route, leaving the rest as it is written', async () => {
     const presented = await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-3', by: 'agent', title: 'Export', problem: 'P', outcome: 'O', criteria: [{ text: 'The file /Users/ana/out.csv is written.' }, { text: 'It is fast.' }], openQuestions: ['Is /var/tmp fine?', 'Comma or semicolon?'] })
     const id = presented.body.record.id as number

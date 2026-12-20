@@ -36,7 +36,7 @@ Répondez à chaque question, ou choisissez **À toi de décider** : l'agent tra
 
 Avant l'enregistrement, Specrails donne l'Intent à un lecteur neuf : un autre modèle qui n'a pas vu votre conversation, exactement comme le recevrait un agent qui le construit seul. Le lecteur signale les critères vagues, les parties du résultat qu'aucun critère ne couvre et tout ce qu'il devrait deviner. Il peut suggérer de scinder un Intent qui contient deux résultats indépendants.
 
-Chaque remarque se place à côté de ce qu'elle concerne. **Utiliser la suggestion**, **Ajouter comme critère**, réécrivez vous-même, ou choisissez **C'est bien ainsi**. L'agent de la conversation voit les mêmes remarques et peut aider à les régler. **Vérifier avec un lecteur neuf** le relit ; après la première lecture, seul ce qui a changé est relu.
+Chaque remarque se place à côté de ce qu'elle concerne. **Utiliser la suggestion**, **Ajouter comme critère**, réécrivez vous-même, ou choisissez **C'est bien ainsi**. Une remarque qui pose une question a son propre champ de réponse : écrivez votre réponse, ou choisissez **Laissez-le à l’agent**. Dans les deux cas, elle devient l’une des questions ouvertes. L'agent de la conversation voit les mêmes remarques et peut aider à les régler. **Vérifier avec un lecteur neuf** le relit ; après la première lecture, seul ce qui a changé est relu.
 
 ## L'enregistrer
 
