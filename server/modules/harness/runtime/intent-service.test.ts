@@ -39,6 +39,23 @@ describe('defining a Spec', () => {
     expect(presentIntent(env, { conversationId: 'conv-2' }, INTENT, 'agent').record.id).not.toBe(first.record.id)
   })
 
+  it('names the repositories its work changes in a project with several, by name, and is not saved without them', async () => {
+    env = { ...env, repositories: () => [{ id: 'repo-desktop', name: 'specrails-desktop' }, { id: 'repo-web', name: 'specrails-web' }] }
+    const first = presentIntent(env, { conversationId: 'conv-1' }, INTENT, 'agent')
+    expect(first.missing).toContain('It does not say which repositories it changes: name them in repositories (specrails-desktop, specrails-web).')
+    // By name, in any case, or by id; each once.
+    const named = presentIntent(env, { conversationId: 'conv-1' }, { repositories: ['Specrails-Web', 'repo-desktop', 'specrails-web'] }, 'agent')
+    expect(named.record.repositoryIds).toEqual(['repo-web', 'repo-desktop'])
+    expect(named.missing.join(' ')).not.toContain('repositories')
+    // A name the project does not have is refused with the ones it has; nothing changes.
+    expect(() => presentIntent(env, { conversationId: 'conv-1' }, { repositories: ['specrails-companion'] }, 'agent'))
+      .toThrow('This project has no repository "specrails-companion" to build in: specrails-desktop, specrails-web.')
+    expect(loadSpec(env, first.record.id).record.repositoryIds).toEqual(['repo-web', 'repo-desktop'])
+    // Without them a reader-clean Intent is still not saved.
+    const bare = presentIntent(env, { conversationId: 'conv-2' }, { ...INTENT }, 'person')
+    await expect(saveIntent(env, bare.record.id, deps())).rejects.toMatchObject({ code: 'not-sufficient', details: ['It does not say which repositories it changes: name them in repositories (specrails-desktop, specrails-web).'] })
+  })
+
   it('is not read while there is not enough to read, and costs nothing then', async () => {
     const { record } = presentIntent(env, { conversationId: 'conv-1' }, { title: 'Export customers', problem: 'P' }, 'agent')
     const standing = await checkIntent(env, record.id, deps())

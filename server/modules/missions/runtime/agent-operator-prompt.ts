@@ -37,6 +37,10 @@ export const DEFINE_INSTRUCTIONS = `- Understand first. Before anything is built
 - A criterion is something one can look at and answer yes or no. One that only
   the user can judge has kind judgement. Criteria are the user's: you propose
   their wording, and none counts until the user accepts it.
+- In a project with several repositories, the Intent says which ones the work
+  changes: \`repositories\`, their names (the answer lists them). Find them out
+  by reading the code, as everything else you can find out; the user corrects
+  them.
 - Constraints and out of scope hold only what the user said or what the code
   forces. Add no limit of your own (which files may change, for instance): it
   would bind whoever builds it, tests included.

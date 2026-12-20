@@ -24,10 +24,10 @@ let app: express.Express
 let broadcast: ReturnType<typeof vi.fn>
 const onSpecMoved = vi.fn()
 
-function createApp(): express.Express {
+function createApp(repositories?: unknown[]): express.Express {
   broadcast = vi.fn()
   const ctx = {
-    project: { id: 'proj-1', slug: 'proj', name: 'Test', path: tmpDir, db_path: ':memory:', added_at: '', last_seen_at: '' },
+    project: { id: 'proj-1', slug: 'proj', name: 'Test', path: tmpDir, db_path: ':memory:', added_at: '', last_seen_at: '', ...(repositories ? { repositories } : {}) },
     db: initDb(':memory:'),
     ticketWatcher: { notifyDesktopWrite: vi.fn(), start: vi.fn(), close: vi.fn() } as any,
     jiraSyncManager: { onSpecEdited: vi.fn(), onSpecMoved } as any,
@@ -66,6 +66,24 @@ afterEach(() => {
   else process.env.SPECRAILS_REGISTRY_HOME = previousHome
   fs.rmSync(tmpDir, { recursive: true, force: true })
   fs.rmSync(home, { recursive: true, force: true })
+})
+
+describe('the repositories of a Spec, in a project with several', () => {
+  const member = (id: string, name: string, kind: 'git' | 'folder', isPrimary = false) => ({ id, projectId: 'proj-1', name, path: path.join(tmpDir, name), isPrimary, kind, integrationBranch: null, addedAt: '' })
+  it('are shown by name with the Spec, and the person sets them by name until its work starts', async () => {
+    app = createApp([member('primary-proj-1', 'context', 'folder', true), member('r-desktop', 'desktop', 'git'), member('r-web', 'web', 'git')])
+    const id = await card()
+    const read = await request(app).get(`${api}/tickets/${id}/record`)
+    // The context folder holds no work of its own: it is not one of them.
+    expect(read.body.repositories).toEqual([{ id: 'r-desktop', name: 'desktop' }, { id: 'r-web', name: 'web' }])
+    const set = await request(app).put(`${api}/tickets/${id}/record/repositories`).send({ repositories: ['Web'] })
+    expect(set.status).toBe(200)
+    expect(set.body.record.repositoryIds).toEqual(['r-web'])
+    const wrong = await request(app).put(`${api}/tickets/${id}/record/repositories`).send({ repositories: ['companion'] })
+    expect(wrong.status).toBe(409)
+    expect(wrong.body).toMatchObject({ error: 'not-a-repository', detail: 'This project has no repository "companion" to build in: desktop, web.' })
+    expect(readSpecRecord(projectHome(), id)!.repositoryIds).toEqual(['r-web'])
+  })
 })
 
 describe('the Spec of a card', () => {

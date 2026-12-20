@@ -22,9 +22,10 @@ beforeEach(() => { apiCall.mockReset() })
 describe('specrails_mission(intent)', () => {
   it('presents the Intent as the agent’s, for the conversation it is in', async () => {
     apiCall.mockResolvedValue({ record, created: true, missing: ['The person has not accepted C1.'], marks: [] })
-    const result = await answer({ title: 'Export', problem: 'P', criteria: [{ text: 'A button.' }] })
+    const result = await answer({ title: 'Export', problem: 'P', criteria: [{ text: 'A button.' }], repositories: ['web'] })
     expect(apiCall).toHaveBeenCalledTimes(1)
-    expect(apiCall.mock.calls[0]!.slice(1, 4)).toEqual(['POST', '/projects/p1/spec-intents', { title: 'Export', problem: 'P', criteria: [{ text: 'A button.' }], conversationId: 'conv-1', by: 'agent' }])
+    // The repositories its work changes go by name: the server knows the project's.
+    expect(apiCall.mock.calls[0]!.slice(1, 4)).toEqual(['POST', '/projects/p1/spec-intents', { title: 'Export', problem: 'P', criteria: [{ text: 'A button.' }], repositories: ['web'], conversationId: 'conv-1', by: 'agent' }])
     expect(textOf(result)).toContain('not saved yet')
     expect(textOf(result)).toContain('The person has not accepted C1.')
     // A retired criterion is not shown as part of the Intent.

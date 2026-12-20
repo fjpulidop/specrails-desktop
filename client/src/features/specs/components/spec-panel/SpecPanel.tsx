@@ -32,6 +32,7 @@ import { AddToChainDialog } from '../spec-chain/AddToChainDialog'
 import { ChainChip } from '../spec-chain/ChainChip'
 import { IntentEditor } from './IntentEditor'
 import { SpecLaunchDialog } from './SpecLaunchDialog'
+import { SpecRepositories } from './SpecRepositories'
 import { SpecPersonTasks } from './SpecPersonTasks'
 import { MergeRow } from '../spec-merge/MergeRow'
 import { CriteriaSection, DecisionsSection, DeliveryGapsSection, ReviewSection, RulesSection, SpecTextSection, SupervisorSection, VerificationSection } from './SpecSections'
@@ -152,6 +153,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
             </ul>
           )}
           <SpecTextSection record={record} />
+          <SpecRepositories projectId={projectId} record={record} onChanged={refresh} />
           <CriteriaSection projectId={projectId} standing={standing} editable={record.state === 'saved' || record.state === 'building' || record.state === 'stopped'} onChanged={refresh} />
           <DeliveryGapsSection standing={standing} />
           <VerificationSection standing={standing} />

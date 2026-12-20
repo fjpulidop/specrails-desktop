@@ -65,8 +65,13 @@ export async function startBuild(env: BuildEnv, id: number, mode: SpecMode, deps
       const found = all.find(repository => repository.id === repositoryId)
       if (!found) throw new SpecRecordError('invalid-state', `The Spec names a repository this project does not have: ${repositoryId}.`)
       return found
-    }) : all.filter(repository => repository.isPrimary)
-    if (!wanted.length) throw new SpecRecordError('invalid-state', 'This project has no repository to build in.')
+    // Named by the Spec; else the only one the project can build in; else its primary one when that is a Git repository.
+    }) : all.length === 1 ? all : all.filter(repository => repository.isPrimary)
+    if (!wanted.length) {
+      throw new SpecRecordError('no-repository', all.length
+        ? `Spec #${id} does not say which repositories it is built in: ${all.map(repository => repository.name).join(', ')}.`
+        : 'This project has no Git repository to build in.', all.length ? [String(id)] : [])
+    }
     const done: Array<PreparedCheckout & { repositoryId: string; primary: boolean; name: string }> = []
     try {
       for (const repository of wanted) {

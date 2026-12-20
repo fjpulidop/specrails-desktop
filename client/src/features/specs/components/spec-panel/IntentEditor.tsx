@@ -12,6 +12,7 @@ import { specApi, type IntentPatch } from '../../lib/spec-record-api'
 import { activeCriteria, intentGaps, openMarks, type CriterionKind, type ReaderMark, type SpecCriterion, type SpecQuestion, type SpecRecord } from '../../lib/spec-record'
 import { intentGapText, type SpecT } from './spec-words'
 import { useSpecAction } from './spec-actions'
+import { SpecRepositories, useBuildableRepositories } from './SpecRepositories'
 
 const FIELD = 'w-full resize-none rounded-control border border-transparent bg-transparent px-2 py-1 text-body text-foreground placeholder:text-muted-foreground transition-colors hover:border-border focus-visible:border-input focus-visible:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed'
 const QUIET = 'inline-flex h-6 shrink-0 items-center gap-1 rounded-control px-1.5 text-label text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50'
@@ -195,7 +196,8 @@ export function IntentEditor({ projectId, record, unread, onChanged }: { project
   const criteria = activeCriteria(record)
   const marks = openMarks(record)
   const looseMarks = marks.filter((mark) => !mark.criterionId || !criteria.some((criterion) => criterion.id === mark.criterionId))
-  const gaps = intentGaps(record)
+  const buildable = useBuildableRepositories(projectId)
+  const gaps = intentGaps(record, buildable.length)
   const pending = criteria.filter((criterion) => !criterion.accepted)
 
   const edit = (name: string, patch: IntentPatch): void => { void run(name, () => specApi.editIntent(projectId, record.id, patch)) }
@@ -299,6 +301,7 @@ export function IntentEditor({ projectId, record, unread, onChanged }: { project
         </div>
       )}
 
+      <SpecRepositories projectId={projectId} record={record} onChanged={onChanged} />
       <LineList label={t('fields.constraints')} hint={t('intent.onePerLine')} items={record.constraints} empty={t('intent.placeholder.constraints')} placeholder={t('intent.placeholder.constraints')} disabled={working} onChange={(constraints) => edit('constraints', { constraints })} testId="spec-intent-constraints" />
       <LineList label={t('fields.outOfScope')} hint={t('intent.onePerLine')} items={record.outOfScope} empty={t('intent.placeholder.outOfScope')} placeholder={t('intent.placeholder.outOfScope')} disabled={working} onChange={(outOfScope) => edit('out-of-scope', { outOfScope })} testId="spec-intent-out-of-scope" />
 
