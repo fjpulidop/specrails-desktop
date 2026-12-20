@@ -41,8 +41,11 @@ describe('an Intent in the panel', () => {
     const settled = intent({ criteria: [{ id: 'C1', text: 'The export is fast.', kind: 'checkable', accepted: true, proposedBy: 'person' }] })
     const view = await panel(standingOf(settled, { unread: true }))
     expect(screen.getByTestId('spec-intent-ready')).toHaveTextContent('Saving it first shows it to a fresh reader, who has not seen this conversation.')
+    // Before Save as Spec the reader has not read it: the check is not offered yet.
+    expect(screen.queryByTestId('spec-intent-check')).not.toBeInTheDocument()
     view.now.current = standingOf({ ...settled, readerSeen: { body: 'h', criteria: {} } }, { unread: true })
-    fireEvent.click(screen.getByTestId('spec-intent-check'))
+    fireEvent.click(screen.getByTestId('spec-intent-save'))
+    await screen.findByTestId('spec-intent-check')
     await waitFor(() => expect(screen.getByTestId('spec-intent-ready')).toHaveTextContent('Saving it first shows a fresh reader what changed since it was read.'))
     view.now.current = standingOf({ ...settled, readerSeen: { body: 'h', criteria: {} } }, { unread: false })
     fireEvent.click(screen.getByTestId('spec-intent-check'))
@@ -105,7 +108,7 @@ describe('an Intent in the panel', () => {
 
   it('tells a refusal with its reason, and a failure of Specrails as such', async () => {
     let status = 409
-    await panel(standingOf(intent({ criteria: [{ id: 'C1', text: 'x', kind: 'checkable', accepted: true, proposedBy: 'person' }] })), (call) => call.path.endsWith('/record/check')
+    await panel(standingOf(intent({ criteria: [{ id: 'C1', text: 'x', kind: 'checkable', accepted: true, proposedBy: 'person' }], readerSeen: { body: 'h', criteria: {} } })), (call) => call.path.endsWith('/record/check')
       ? { status, body: status === 409 ? { error: 'not-an-intent', detail: 'This Spec is already saved.' } : { error: 'specrails_failure', detail: 'The Intent could not be read.' } } : undefined)
     fireEvent.click(screen.getByTestId('spec-intent-check'))
     await waitFor(() => expect(notifyError).toHaveBeenCalledTimes(1))
