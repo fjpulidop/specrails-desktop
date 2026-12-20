@@ -4,7 +4,7 @@ import { backoff, withFreshness } from '../application'
 import type { UsageDependencies } from '../ports'
 import { UsageError } from '../adapters/errors'
 /** How soon a missing CLI is looked for again (detection itself is cached for a minute). */
-export const CLI_MISSING_RETRY_MS = 60_000
+const CLI_MISSING_RETRY_MS = 60_000
 export function createUsageService(deps: UsageDependencies) {
   const now = deps.now ?? Date.now
   const instanceId = randomUUID()

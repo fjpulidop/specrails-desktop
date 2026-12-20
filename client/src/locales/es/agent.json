@@ -23,7 +23,6 @@
     "readOnly": "Restaura esta misión archivada para enviar mensajes."
   },
   "title": "Control de misiones",
-  "subtitle": "Maneja Specrails conversando",
   "trigger": "Control de misiones",
   "composerPlaceholder": "¿Cuál es la misión?",
   "send": "Enviar",
@@ -32,12 +31,10 @@
   "attachment": {
     "openPreview": "Previsualizar {{name}}",
     "openDownload": "Descargar {{name}}",
-    "previewTitle": "Vista previa de {{name}}",
     "downloadTitle": "¿Descargar archivo?",
     "downloadPrompt": "Este archivo no se puede previsualizar aquí. ¿Quieres descargarlo?",
     "download": "Descargar",
     "cancelDownload": "Ahora no",
-    "loading": "Preparando archivo…",
     "loadFailed": "No se pudo cargar el adjunto",
     "loadError": "No se pudo cargar el adjunto: {{error}}",
     "remove": "Quitar {{name}}"
@@ -51,12 +48,6 @@
   "emptyHint": "Pregunta lo que quieras sobre este proyecto: el agente puede leer, planificar specs y lanzar rails.",
   "thinking": "Pensando…",
   "connecting": "Conectando…",
-  "consultingCode": "Consultando la app…",
-  "size": {
-    "compact": "Compacto",
-    "comfortable": "Cómodo",
-    "max": "Maximizar"
-  },
   "model": {
     "label": "Modelo",
     "loading": "Cargando modelos…",
@@ -66,16 +57,11 @@
     "hint": "Explorando historial de prompts — escribe para editar, ↑↓ para navegar"
   },
   "queue": {
-    "queued": "En cola",
     "send": "Poner mensaje en cola",
     "sendHint": "Se enviará en el siguiente turno. Pulsa «Guiar» en un mensaje de la cola para enviarlo sin interrumpir al modelo.",
     "placeholder": "Añade un mensaje a la cola…",
-    "delivered": "Entregado al agente",
-    "interrupted": "Entrega no confirmada",
-    "cancelled": "Cancelado antes de entregarse",
     "steer": "Guiar",
     "steerHint": "Enviar sin interrumpir al modelo",
-    "steering": "Enviando al agente…",
     "remove": "Borrar mensaje de la cola",
     "more": "Opciones del mensaje",
     "edit": "Editar",
@@ -116,8 +102,7 @@
     "notGit": "Carpeta de contexto · sin Git",
     "retry": "Reintentar",
     "copyBranch": "Copiar nombre de la rama",
-    "branchCopied": "Nombre de la rama copiado",
-    "copyBranchOf": "Copiar nombre de la rama de {{repository}}"
+    "branchCopied": "Nombre de la rama copiado"
   },
   "provider": {
     "label": "Proveedor",
@@ -126,50 +111,12 @@
     "gemini": "Gemini",
     "kimi": "Kimi"
   },
-  "tier": {
-    "cycleHint": "⇧⇥ para cambiar",
-    "observe": {
-      "name": "Observa",
-      "desc": "Solo lectura — nada cambia"
-    },
-    "edit": {
-      "name": "Edita",
-      "desc": "Crear y editar (reversible)"
-    },
-    "operate": {
-      "name": "Opera",
-      "desc": "Lanzar IA — tiene coste"
-    },
-    "autonomous": {
-      "name": "Autónomo",
-      "desc": "Borrar y detener — irreversible"
-    },
-    "lockedTitle": "Necesita un nivel superior",
-    "lockedBody": "Esa acción necesita el nivel «{{level}}». Estás en «{{current}}».",
-    "raiseHint": "⇧⇥ para subir el nivel, o pídelo de otra forma.",
-    "confirmAutonomous": "Cambiar a Autónomo",
-    "autonomousWarning": "El modo Autónomo puede eliminar y terminar procesos.",
-    "skipAutonomousHint": "Pulsa ⇧⇥ otra vez para volver a «Observa»."
-  },
-  "approval": {
-    "title": "Confirmar acción",
-    "costAction": "{{action}} · ~{{cost}} · {{tier}}",
-    "approve": "Aprobar",
-    "cancel": "Cancelar",
-    "dontAskAgain": "No volver a preguntar en esta sesión",
-    "approved": "Aprobado",
-    "cancelled": "Cancelado"
-  },
   "project": {
     "home": "Inicio",
     "searchPlaceholder": "Habla con Specrails…",
     "searchProjectsPlaceholder": "Buscar proyectos…",
     "recents": "Recientes",
-    "allProjects": "Todos los proyectos",
-    "searchAll": "Buscar en todos los proyectos",
-    "addProject": "Añadir proyecto…",
-    "homeHint": "Ningún proyecto seleccionado — operando en todos los proyectos.",
-    "askCreateOrSearch": "No hay ningún proyecto seleccionado. ¿Quieres crear un proyecto nuevo o buscar en todos los proyectos?"
+    "allProjects": "Todos los proyectos"
   },
   "palette": {
     "remove": "Quitar {{label}}",
@@ -181,31 +128,33 @@
     "mode": {
       "reference": {
         "title": "Referencia",
-        "hint": "@ proyectos, specs, misiones"
+        "hint": "@ archivos, specs, proyectos · @spec: @archivo: lo acotan"
       },
       "trace": {
         "title": "Traza",
-        "hint": "# trabajos, ejecuciones, IDs"
+        "hint": "# una spec por su número"
       },
       "action": {
         "title": "Acción",
         "hint": "/ comandos para este contexto"
+      },
+      "command": {
+        "title": "Comando",
+        "hint": "Elige un valor para el comando"
       }
     },
     "plus": {
       "reference": "Referencia",
       "referenceHint": "Proyectos, specs, misiones",
       "trace": "Traza",
-      "traceHint": "Trabajos, ejecuciones, IDs",
+      "traceHint": "Una spec por su número",
       "action": "Acción",
       "actionHint": "Crear, lanzar, inspeccionar",
       "fileAttachment": "Archivo adjunto",
       "fileAttachmentHint": "Añadir docs, imágenes, logs",
       "browserCapture": "Captura del navegador",
       "browserCaptureHint": "Captura una zona de una página para esta misión"
-    },
-    "railGroup": "Rails",
-    "railGroupInUse": "Rails en uso"
+    }
   },
   "mission": {
     "label": "Cambiar de misión",
@@ -228,29 +177,11 @@
     "placeholder": "Conecta un proveedor de IA para usar el agente…"
   },
   "degraded": {
-    "title": "El MCP de Specrails está apagado",
     "body": "El agente necesita el servidor MCP integrado para manejar la app.",
     "enable": "Activar el MCP de Specrails",
-    "enabling": "Activando…",
-    "enabled": "MCP activado"
-  },
-  "toolCard": {
-    "live": "en vivo",
-    "queued": "en cola",
-    "running": "en curso",
-    "done": "hecho",
-    "failed": "fallido"
-  },
-  "error": {
-    "generic": "Algo salió mal. Inténtalo de nuevo.",
-    "busy": "El agente está ocupado. Inténtalo de nuevo en un momento."
-  },
-  "chip": {
-    "kindAgent": "Misión del agente"
+    "enabling": "Activando…"
   },
   "newAgent": "Nueva misión",
-  "switchToAgent": "Cambiar a Control de misiones",
-  "switchToKanban": "Cambiar al tablero",
   "search": "Buscar",
   "home": "Misiones sin asignar",
   "favoriteMissions": "Misiones favoritas",
@@ -267,11 +198,9 @@
     "browserSelectStart": "Seleccionar para añadir a la misión",
     "browserCaptured": "Captura añadida",
     "uploadFailed": "Error al subir",
-    "requiresConversation": "Inicia una misión para usar esta herramienta",
-    "jobs": "Trabajos",
-    "closeJobs": "Cerrar trabajos",
-    "resizeJobs": "Redimensionar panel de trabajos",
-    "noJobs": "Aún no hay trabajos — pide al agente que lance uno",
+    "rails": "Rails",
+    "closeRails": "Cerrar rails",
+    "resizeRails": "Redimensionar panel de rails",
     "analytics": "Analítica",
     "closeAnalytics": "Cerrar analítica",
     "resizeAnalytics": "Redimensionar panel de analítica",
@@ -280,17 +209,8 @@
     "resizeSpecs": "Redimensionar panel de specs",
     "noSpecs": "Aún no hay specs — pide al agente que cree una",
     "specsClosed": "Cerradas",
-    "specActivity": {
-      "running": "En el Rail {{rail}}: en curso",
-      "waiting": "En el Rail {{rail}}: te espera",
-      "failed": "En el Rail {{rail}}: ha fallado",
-      "intentRunning": "En Intent",
-      "intentPaused": "Intent en pausa",
-      "openMission": "Ir a la misión",
-      "openRun": "Ver ejecución"
-    }
+    "openSpecMission": "Ir a la misión de la Spec #{{id}}"
   },
-  "attachFile": "Adjuntar archivo",
   "deleteConversation": "Borrar «{{title}}»",
   "confirmDeleteConversation": "Confirmar borrado de «{{title}}»",
   "addFavoriteConversation": "Añadir «{{title}}» a favoritas",
@@ -307,337 +227,11 @@
     "max": "Máximo",
     "ultra": "Ultra"
   },
-  "prCard": {
-    "operation": {
-      "inProgress": "Acción en curso…",
-      "create-pr": "Creando PR…",
-      "publish": "Publicando…",
-      "discard": "Descartando…",
-      "dismiss": "Cerrando seguimiento…",
-      "poll-merge": "Comprobando merge…",
-      "reopen": "Reabriendo…",
-      "merge-local": "Integrando en local…",
-      "recover-and-retry": "Creando el commit y reintentando el push del resultado conservado…",
-      "acknowledge-no-changes": "Marcando como hecho…",
-      "refresh-on-base": "Actualizándola sobre la nueva base…"
-    },
-    "rail": "Rail {{index}}",
-    "specCount_one": "{{count}} spec",
-    "specCount_other": "{{count}} specs",
-    "base": "Rama base",
-    "openPr": "Abrir PR",
-    "existingPr": "PR existente",
-    "title": {
-      "building": "Implementando en un worktree aislado…",
-      "buildingInPlace": "Implementando en la carpeta del proyecto…",
-      "buildingExistingPr": "Aplicando cambios sobre una PR existente…",
-      "paused": "En pausa",
-      "on_review": "Implementación lista para revisar",
-      "pr_draft": "PR en borrador creada",
-      "pr_draft_degraded": "Entrega de la PR incompleta",
-      "pr_ready": "PR lista para el merge",
-      "no_changes": "No hacían falta cambios",
-      "partial": "Implementación parcial",
-      "delivery_blocked": "Implementación completa: la entrega requiere atención",
-      "update_failed": "Implementación completa: falló la actualización",
-      "pr_closed": "PR cerrada sin merge",
-      "superseded": "Sustituida por una ejecución más reciente",
-      "existing_pr_updated": "PR existente actualizada",
-      "implementation_failed": "La implementación ha fallado",
-      "pr_failed": "No se pudo crear la PR",
-      "merged": "Merge de la PR completado",
-      "discarded": "Descartada",
-      "review_changes_requested": "El revisor solicitó cambios",
-      "returned_to_flow": "De vuelta en Intent",
-      "flowSpecChanges": "Aún no está listo: el revisor pidió cambios",
-      "flowSpecDelivered": "Tu Intent ya es un PR revisado",
-      "flowSpecFailed": "El paso a un rail se detuvo",
-      "flowSpecBuilding": "Convirtiendo tu Intent en un PR revisado",
-      "ci_green": "PR lista — CI en verde",
-      "ci_conflict": "PR con conflictos de merge por resolver",
-      "ci_needs_attention": "PR subida — falta que el CI esté en verde",
-      "ciBuilding": "Vigilando el CI de la PR {{pr}}",
-      "run_stopped": "Ejecución detenida",
-      "ci_pending": "PR subida — CI en curso"
-    },
-    "buildingHint": "Cuando termine, se te preguntará si crear la PR.",
-    "buildingExistingPrHint": "Specrails está trabajando sobre la rama de la PR existente y subirá los cambios de revisión a esa misma PR.",
-    "paused": "Implementación pausada",
-    "pausedForRun": "Pausada en {{ref}}",
-    "resume": "Reanudar",
-    "stopExecution": "Detener ejecución",
-    "stopExecutionSent": "Señal de parada enviada",
-    "stopExecutionFailed": "No se pudo parar la ejecución",
-    "partialSummary": "{{succeeded}} de {{total}} completadas; {{failed}} fallidas",
-    "unit": {
-      "failed": "implementación fallida",
-      "blocked": "entrega bloqueada",
-      "noChanges": "sin cambios",
-      "succeeded": "lista"
-    },
-    "createPr": "Crear PR",
-    "publish": "Publicar",
-    "checkout": "Cambiar a la rama",
-    "openReview": "Revisar",
-    "openReviewTooltip": "Abrir la revisión en lenguaje claro",
-    "checkoutTooltip": "Cambia la carpeta principal del proyecto a {{branch}}",
-    "checkoutSuccess": "Checkout en {{branch}}",
-    "checkoutFailed": "No se pudo hacer checkout de la rama de implementación",
-    "checkoutDirtyTitle": "Checkout bloqueado para proteger tus cambios",
-    "checkoutDirtyBody": "La carpeta principal del proyecto tiene cambios sin commitear. Haz commit o stash y vuelve a intentarlo. No se ha modificado nada.",
-    "checkoutSafetyUnknownTitle": "Checkout pausado porque no se pudo verificar la seguridad",
-    "checkoutSafetyUnknownBody": "Specrails no pudo leer el estado de Git de la carpeta principal del proyecto. No se ha liberado ni modificado nada. Vuelve a intentarlo cuando Git esté disponible.",
-    "checkoutNotDeliverableTitle": "Esta rama no contiene la implementación conservada",
-    "checkoutNotDeliverableBody": "Todavía no se ha verificado el commit exacto de la entrega. Inspecciona o recupera el resultado local.",
-    "inspectLocalResult": "Inspeccionar resultado local",
-    "inspectLocalResultTooltip": "Muestra el worktree aislado que se ha conservado y copia su ruta",
-    "localResultPathCopied": "Ruta del resultado local copiada",
-    "localResultPath": "Resultado local conservado",
-    "localResultUnavailableHere": "No hay ningún worktree recuperable en este equipo. Revisa el registro de ejecución desde el equipo donde se ejecutó.",
-    "recoverAndRetry": "Crear commit y reintentar push",
-    "recoverAndRetryVerified": "El commit recuperado {{sha}} está verificado en la PR",
-    "recoveryStillBlocked": "La recuperación local aún requiere atención",
-    "recheckRecovery": "Comprobar de nuevo",
-    "recoveryUnavailable": "No se pudo verificar la recuperación en este equipo",
-    "recoveryUnavailableBody": "Specrails no pudo demostrar de forma segura un único resultado perteneciente a la entrega en este clon. No se ha cambiado ni eliminado nada. Revisa el detalle de la fase y los registros de ejecución. Si se ejecutó en otro equipo, abre Specrails allí y vuelve a comprobar.",
-    "recoveryDetailSummary": "Detalle técnico de recuperación",
-    "retry": "Reintentar",
-    "retryPr": "Reintentar PR",
-    "checkMerge": "Comprobar merge",
-    "verifyPr": "Verificar PR",
-    "discard": "Descartar",
-    "dismiss": "Cerrar seguimiento",
-    "discardLocalResult": "Descartar resultado local",
-    "markDone": "Marcar como hecho",
-    "refine": "Refinar",
-    "retryPush": "Reintentar push",
-    "retryPushVerified": "Push verificado · el commit {{sha}} está en la PR",
-    "commitAlreadyVerified": "El commit {{sha}} ya está verificado en la PR",
-    "deliveryCommit": "commit {{sha}}",
-    "reopen": "Reabrir",
-    "createPartialPr": "Crear PR con {{count}}",
-    "confirmDiscard": "¿Confirmar descarte?",
-    "mergedNote": "Merge completado. Las specs han pasado a Hecho",
-    "discardedNote": "Descartada. Las specs han vuelto al backlog",
-    "supersededNote": "Una ejecución de implementación más reciente sustituyó esta tarjeta.",
-    "completedNote": "Confirmado. Las specs han pasado a Hecho",
-    "noChangesExisting": "No hacían falta cambios nuevos; la PR existente no se ha modificado.",
-    "noChangesNote": "No hacían falta cambios de código. Marca las specs como hechas o devuélvelas al backlog para refinarlas.",
-    "deliveryNeedsAttention": "Implementación completa; la entrega requiere atención",
-    "localIntegrationBlockedNote": "Revisa qué bloqueó la integración y vuelve a intentarlo cuando se resuelva.",
-    "deliveryBlockedNote": "La implementación terminó correctamente, pero la entrega está bloqueada. Revisa la etapa y los registros antes de descartar el resultado local.",
-    "partialDeliveryBlockedNote": "Parte de la implementación terminó correctamente, pero todavía no hay nada que se pueda entregar de forma segura. Revisa la evidencia por unidad y los registros antes de elegir la siguiente acción.",
-    "retryPushNote": "La implementación terminó correctamente y los cambios están seguros en local. Reintenta solo el push.",
-    "cleanupIncomplete_one": "La limpieza está incompleta ({{count}} aviso)",
-    "cleanupIncomplete_other": "La limpieza está incompleta ({{count}} avisos)",
-    "integrationNotices_one": "Integrado con {{count}} aviso",
-    "integrationNotices_other": "Integrado con {{count}} avisos",
-    "implementationFailedNote": "La ejecución se detuvo antes de tener nada que entregar. Abre su log para ver por qué.",
-    "degraded": {
-      "pushed": "La rama se subió pero no se pudo crear la PR. Reintenta para terminar.",
-      "localOnly": "Los cambios se ensamblaron en local pero no se subieron. Reintenta para publicar la PR."
-    },
-    "alreadyResolved": "Ya resuelta en otro sitio",
-    "actionFailed": "La acción falló",
-    "notMergedYet": "Aún sin merge",
-    "commitMissingRetry": "El commit de la entrega ya no está en la PR. Puedes reintentar el push.",
-    "prVerifiedWaiting": "Commit {{sha}} verificado · pendiente de merge",
-    "viewLog": "Ver el registro de ejecución de {{ref}}",
-    "runElapsedAria": "{{elapsed}} transcurridos",
-    "runCostAria": "{{cost}} gastados",
-    "focusRegion": "Tarjeta de implementación · {{rail}} {{tickets}}",
-    "pinned": {
-      "state": {
-        "building": "En curso",
-        "on_review": "Revisión",
-        "pr_draft": "PR borrador",
-        "pr_ready": "Publicada",
-        "no_changes": "Sin cambios",
-        "completed": "Completada",
-        "pr_closed": "Cerrada",
-        "superseded": "Sustituida",
-        "implementation_failed": "Fallida",
-        "pr_failed": "Fallida",
-        "merged": "Fusionada",
-        "discarded": "Descartada"
-      }
-    },
-    "retryLocalIntegration": "Reintentar integración local",
-    "mergeLocal": "Integrar en local",
-    "mergeLocalTooltip": "Fusiona las ramas entregadas en {{base}} en tu checkout local (sin necesidad de GitHub)",
-    "mergeLocalBlockedDirty": "No se puede integrar: los cambios locales en {{base}} se solapan con la entrega. Haz commit o stash de esos cambios y reintenta.",
-    "mergeLocalBlockedBranch": "No se puede integrar: tu checkout está en {{current}}, no en {{base}}. Cambia a {{base}} y reintenta.",
-    "mergedLocally": "Integrado en {{base}} en local",
-    "mergedLocallyPushed": "Integrado en {{base}} en local y subido a origin",
-    "pushAfterMergeFailed": "Integrado en {{base}} en local, pero el push a origin ha fallado",
-    "confirm": {
-      "mergeLocalTitle": "¿Integrar en local?",
-      "mergeLocalBody": "Las ramas entregadas se fusionarán en {{base}} localmente. Se conservan los cambios existentes; si se solapan, puede ser necesario resolverlos antes de integrar.",
-      "recoverAndRetryTitle": "¿Crear el commit y subir el resultado conservado?",
-      "recoverAndRetryBody": "Specrails solo usará el worktree aislado o la rama registrada con avance rápido para {{branch}}. Si hace falta, creará un commit con los archivos entregables y subirá ese commit exacto únicamente si la PR sigue abierta sobre las ramas de origen y destino esperadas. La carpeta principal del proyecto y sus cambios sin commitear no se tocarán.",
-      "recheckRecoveryTitle": "¿Volver a comprobar este equipo?",
-      "recheckRecoveryBody": "Comprobaremos si aún se puede recuperar algo de esta entrega. No se borra nada.",
-      "freshDiscardTitle": "¿Descartar esta entrega?",
-      "freshDiscardBody": "La PR se cerrará sin eliminar su rama remota. Solo se eliminarán las ramas y los worktrees locales que pertenezcan a Specrails y sigan en su commit registrado; cualquier recurso modificado se conservará y se mostrará un aviso. Las specs volverán al backlog. Los recursos locales eliminados no se pueden recuperar.",
-      "implementationFailedDiscardTitle": "¿Descartar esta entrega fallida?",
-      "implementationFailedDiscardBody": "Se cerrará la tarjeta y sus specs volverán al backlog. El trabajo local y las ramas se conservarán para su inspección. Solo se podrán eliminar los recursos cuya limpieza sea segura.",
-      "dismissTitle": "¿Cerrar este seguimiento?",
-      "dismissBody": "Se cerrará esta tarjeta de seguimiento. Su worktree solo se eliminará si sigue siendo seguro hacerlo; de lo contrario, se conservará y verás un aviso. La PR existente, su rama y su estado de revisión no cambiarán.",
-      "discardLocalTitle": "¿Descartar el resultado local?",
-      "discardLocalBody": "La iteración local recuperable solo se eliminará si sigue siendo seguro hacerlo; si ha cambiado, se conservará y verás un aviso. Cualquier PR existente y su rama no cambiarán. Un resultado eliminado no se puede recuperar.",
-      "noChangesDoneTitle": "¿Marcar estas specs como hechas?",
-      "noChangesDoneBody": "La implementación confirmó que no hacen falta cambios de código. Las specs pasarán a Hecho y se limpiará el worktree sin cambios.",
-      "refineTitle": "¿Refinar estas specs?",
-      "refineBody": "Se cerrará el resultado sin cambios y las specs volverán al backlog para que puedas refinarlas. Los registros de ejecución seguirán disponibles.",
-      "recheckRecoveryTechnical": "Specrails volverá a examinar en este clon el worktree, la rama, las refs, los reflogs y los objetos Git huérfanos pertenecientes a la entrega de {{branch}}. Si demuestra un único resultado, podrá confirmar los cambios aislados y reintentar el push exacto. No tocará la carpeta principal del proyecto."
-    },
-    "discardStackedNote": "Los rails posteriores de este hito se construyeron sobre esta entrega. Descartarla pausa la cadena del hito; los rails posteriores conservan su trabajo.",
-    "resumeFromStep": "Reanudar desde {{step}}",
-    "resumeFromStepHint": "El paso {{step}} interrumpido se vuelve a ejecutar desde el principio; se conserva el trabajo ya guardado en disco.",
-    "retryDelivery": "Reintentar la entrega",
-    "retryDeliveryHint": "Repite solo el paso final (commit, push y PR) sobre la rama de esta ejecución. No se rehace trabajo de IA.",
-    "retryDeliverySent": "Reintentando la entrega…",
-    "retryDeliveryFailed": "No se pudo reintentar la entrega",
-    "mergedLocallyRestored": "Guardé tus cambios locales, integré {{tickets}} y los restauré.",
-    "mergedLocallyStashConflict": "Integrado {{tickets}}. Tus cambios locales están a salvo en un stash; Specrails los está restaurando en una rama aparte.",
-    "mergedLocallyStashKept": "Integrado {{tickets}}. Tus cambios locales están a salvo en un stash; restáuralos cuando quieras.",
-    "localStash": {
-      "title": "Tus cambios locales están guardados en un stash",
-      "conflictBody": "Al volver a aplicarlos sobre el resultado integrado hubo conflictos, así que {{branch}} quedó exactamente como se integró. Restáuralos para intentarlo de nuevo en una rama aparte.",
-      "savedBody": "Todavía no se han restaurado. Restáuralos con {{branch}} en tu checkout.",
-      "files": "Archivos en conflicto",
-      "restore": "Restaurar mis cambios",
-      "restoring": "Restaurando…",
-      "copy": "Copiar nombre del stash",
-      "copied": "Nombre del stash copiado",
-      "restoredToast": "Tus cambios locales vuelven a estar en {{branch}}.",
-      "stillConflicting": "Tus cambios locales siguen en conflicto con {{branch}}; continúan a salvo en el stash.",
-      "released": "Ese stash ya no existe, así que no queda nada por restaurar.",
-      "blockedBranch": "Cambia primero a {{base}} (estás en {{current}}) y después restaura.",
-      "blockedDirty": "Algunos de esos archivos han vuelto a cambiar desde que se guardaron. Haz commit o mueve esas ediciones y después restaura.",
-      "failed": "No se pudieron restaurar tus cambios locales",
-      "restoringBody": "Al volver a aplicarlos sobre el resultado integrado hubo conflictos, así que {{branch}} quedó exactamente como se integró. Specrails los está restaurando en {{restoreBranch}}, en un worktree aparte, y resolviendo allí los conflictos.",
-      "readyBodyClean": "Tus cambios están restaurados y confirmados en {{restoreBranch}}; allí se aplicaron sin conflictos. Revísalos y tráelos de vuelta a {{branch}}.",
-      "readyBodyResolved": "Tus cambios están restaurados y confirmados en {{restoreBranch}}, con los conflictos resueltos automáticamente. Revísalos y tráelos de vuelta a {{branch}}.",
-      "failedBody": "Specrails no pudo terminar de restaurarlos en {{restoreBranch}}. Siguen a salvo en el stash; descarta esa rama o restáuralos de nuevo.",
-      "restoredFiles": "Restaurado en {{restoreBranch}}",
-      "binary": "binario",
-      "managedNote": "Los archivos generados que gestiona Specrails conservaron la versión integrada: {{files}}",
-      "bringBack": "Traerlos de vuelta a {{branch}}",
-      "bringingBack": "Trayendo de vuelta…",
-      "discardBranch": "Descartar la rama restaurada",
-      "discarding": "Descartando…",
-      "broughtBackToast": "Tus cambios locales están de vuelta en {{branch}}.",
-      "discardedToast": "Rama restaurada descartada. Tus cambios siguen a salvo en el stash.",
-      "blockedBringBack": "No se pudieron traer los cambios de vuelta a {{branch}} de forma segura.",
-      "notReady": "La rama restaurada aún no está lista."
-    },
-    "failed": {
-      "createPr": "No se pudo crear el PR",
-      "mergeLocal": "No se pudo integrar en local",
-      "discard": "No se pudo descartar el resultado",
-      "publish": "No se pudo publicar el PR",
-      "generic": "La entrega se detuvo. Mira los detalles técnicos."
-    },
-    "moreActions": "Más acciones",
-    "ci": {
-      "green": "Todos los checks están en verde.",
-      "attention": "El loop de CI se detuvo antes de que los checks quedaran en verde. La PR conserva todo lo que subió.",
-      "pending": "El CI está en curso ({{count}} checks pendientes).",
-      "notGreen": "El CI de la PR aún no está en verde.",
-      "conflict": "La PR tiene conflictos de merge con la rama base, aunque el CI haya pasado. No se puede fusionar hasta resolverlos: pulsa «Arreglar CI / Conflictos».",
-      "failing": "Checks en rojo: {{checks}}",
-      "failing_pr": "{{pr}}: checks en rojo: {{checks}}"
-    },
-    "ciBuildingHint": "Espera a los checks, arregla los fallos del código y sube los cambios a la misma PR. Los fallos que no son del código se informan, no se reintentan.",
-    "runStoppedNote": "Detuviste esta ejecución antes de entregar. Continuar la retoma donde se detuvo, en el mismo worktree.",
-    "runStoppedNoteNoContinue": "Detuviste esta ejecución antes de entregar. Su trabajo se queda en su worktree.",
-    "continue": "Continuar",
-    "startOver": "Empezar de nuevo",
-    "startOverHint": "Una ejecución nueva desde la base; el trabajo de este intento se queda en el worktree anterior.",
-    "launchOrderBlocked": "Primero mergea los PRs de los que depende",
-    "launchOrderForce": "Forzar de todos modos"
-  },
-  "specDraft": {
-    "create": "Crear",
-    "creating": "Creando…",
-    "created": "Spec #{{id}} creada",
-    "intentIncomplete": "El Intent está incompleto. Responde al Intent antes de crear la spec.",
-    "createError": "No se pudo crear la spec. Vuelve a intentarlo.",
-    "followup": "¿Asignar la spec #{{id}} a un rail?",
-    "assign": "Asignar",
-    "discard": "Descartar",
-    "followupError": "No se pudo guardar tu elección. Vuelve a intentarlo.",
-    "heading": "Borrador de spec",
-    "drafting": "Actualizando borrador…",
-    "acceptanceCriteria": "Criterios de aceptación",
-    "untitled": "Spec sin título",
-    "expand": "Ver descripción completa",
-    "collapse": "Contraer descripción"
-  },
-  "intentDraft": {
-    "heading": "Intent",
-    "settled": "Acordado",
-    "writing": "Escribiendo el intent…",
-    "pick": "Responder con esto",
-    "problem": "Problema",
-    "outcome": "Resultado buscado",
-    "successSignals": "Cómo sabremos",
-    "affects": "A quién y a qué afecta",
-    "constraints": "Restricciones",
-    "openQuestions": "Preguntas abiertas",
-    "restated": "Lo que entendí",
-    "alternative": "También podría significar",
-    "discriminator": "¿Cuál de las dos?",
-    "pathsLabel": "¿Cómo quieres continuar?",
-    "explore": "Explorar",
-    "exploreHint": "Constrúyelo junto al agente en una sesión Intent aislada; la spec sale de lo que construyas.",
-    "delegate": "Delegar",
-    "delegateHint": "El agente escribe la spec a partir de este intent para que la revises y luego un rail la construye.",
-    "delegateReply": "Escribe la spec a partir de este intent para que la revise.",
-    "inIntent": "Esta misión está explorando en su rama Intent. Sigue en la tira de ejecución.",
-    "answerHint": "Responde aquí; envía todas tus respuestas juntas.",
-    "answer": "Respuesta",
-    "open": "Abierta",
-    "readingConfirmed": "Lectura confirmada",
-    "expand": "Ver el intent completo",
-    "collapse": "Plegar",
-    "more": "+{{count}} más",
-    "openCount_one": "{{count}} abierta",
-    "openCount_other": "{{count}} abiertas",
-    "pickDescription": "Envía esta lectura como tu respuesta",
-    "answerHere": "Responder aquí",
-    "answerPlaceholder": "Tu respuesta…",
-    "answerKeys": "Intro para guardar y pasar a la siguiente · Mayús+Intro, nueva línea · Esc para cerrar",
-    "answered": "Respondida",
-    "yourAnswer": "Tu respuesta",
-    "clearAnswers": "Borrar",
-    "sendAnswers_one": "Enviar respuesta",
-    "sendAnswers_other": "Enviar {{count}} respuestas",
-    "prepareWorkspaceReply": "Antes de explorar, prepara el proyecto para este intent: propón su espacio de trabajo (el proyecto y sus repositorios).",
-    "needsProject": "Explore y Delegate necesitan un proyecto. Primero el agente lo prepara; después este intent podrá seguir por cualquiera de los dos caminos."
-  },
-  "problemFrame": {
-    "heading": "Marco",
-    "framing": "Enmarcando la petición…",
-    "restated": "Lo que he entendido",
-    "alternative": "También podría significar",
-    "pick": "Responder con esto",
-    "touches": "Tocaría",
-    "discriminator": "¿Cuál de las dos?",
-    "assumptions": "Lo que doy por supuesto",
-    "unknowns": "Sigue abierto"
-  },
   "refs": {
     "openTicket": "Abrir spec #{{id}}",
     "openPullRequest": "Abrir PR #{{id}}",
-    "openJob": "Abrir trabajo {{id}}",
-    "openLoop": "Abrir loop {{id}}",
     "ticketNotFound": "Spec #{{id}} no encontrada. Puede haber sido eliminada",
-    "pullRequestUrlMissing": "La PR #{{id}} se mencionó sin URL",
     "pullRequestNotFound": "No se pudo encontrar la PR #{{id}} en este proyecto",
-    "jobNotFound": "Trabajo no encontrado. Puede haber sido eliminado",
-    "loopNotFound": "Loop no encontrado. Puede haber sido eliminado",
     "lookupFailed": "No se pudo verificar la referencia. Inténtalo de nuevo"
   },
   "header": {
@@ -667,7 +261,7 @@
   },
   "emptyTitleCodeRain": "¿Qué construimos ahora?",
   "activity": {
-    "title": "Log de ejecución",
+    "title": "Registro de actividad",
     "live": "En vivo",
     "empty": "Aún no hay actividad de herramientas en este turno.",
     "output": "Salida",
@@ -676,8 +270,7 @@
     "copyEntry": "Copiar entrada",
     "copySuccess": "Log copiado al portapapeles",
     "copyFailed": "No se pudo copiar el log",
-    "openLog": "Ver log de ejecución",
-    "close": "Cerrar",
+    "openLog": "Ver el registro de actividad",
     "tool": {
       "terminal": "Terminal",
       "reading": "Leyendo",
@@ -698,7 +291,6 @@
     "open": "Ver logs de {{command}}",
     "logsTitle": "Logs del proceso",
     "logsDescription": "Salida en directo e historial guardado del proceso.",
-    "close": "Cerrar logs",
     "command": "Comando",
     "directory": "Directorio",
     "exitCode": "Código de salida: {{code}}",
@@ -740,10 +332,9 @@
       "button": "Procesos",
       "title": "Procesos de la misión",
       "open": "Ver historial de procesos",
-      "description": "Consulta procesos activos y logs guardados de ejecuciones anteriores.",
+      "description": "Explora los procesos activos y los logs guardados de los anteriores.",
       "search": "Buscar por comando o repositorio…",
       "refresh": "Actualizar historial",
-      "close": "Cerrar historial de procesos",
       "back": "Volver a procesos",
       "loading": "Cargando historial de procesos…",
       "empty": "Todavía no hay procesos registrados en esta misión.",
@@ -774,192 +365,6 @@
     "dismiss": "Cerrar aviso",
     "wrongMission": "Abre esta misión antes de moverla.",
     "finishPending": "Termina la operación en curso o guarda o cancela el mensaje o la captura antes de mover la misión."
-  },
-  "railCard": {
-    "heading": "Lanzamiento de rail",
-    "rail": "Rail {{index}}",
-    "newRail": "Nuevo rail",
-    "play": "Lanzar",
-    "launching": "Lanzando…",
-    "dismiss": "Descartar",
-    "playHint": "Ajusta lo que quieras y pulsa Lanzar para lanzar bajo tu propia autoridad.",
-    "pending": "Preparando una propuesta de lanzamiento…",
-    "unreadable_one": "No se pudo leer la propuesta de lanzamiento del agente.",
-    "unreadable_other": "No se pudieron leer {{count}} propuestas de lanzamiento.",
-    "effortDefault": "Esfuerzo por defecto",
-    "profileNone": "Sin perfil",
-    "status": {
-      "proposal": "Propuesta",
-      "ready": "Listo",
-      "blocked": "Requiere atención",
-      "loading": "Comprobando…"
-    },
-    "availability": {
-      "free": "libre",
-      "busy": "en ejecución",
-      "pending_decision": "esperando una decisión",
-      "on_review": "en revisión"
-    },
-    "fields": {
-      "rail": "Rail",
-      "newRailName": "Nombre del nuevo rail (opcional)",
-      "railName": "Nombre del rail",
-      "addSpec": "Añadir spec",
-      "removeSpec": "Quitar #{{id}}",
-      "loop": "Loop",
-      "engine": "Motor de IA",
-      "model": "Modelo",
-      "effort": "Esfuerzo de razonamiento",
-      "profile": "Perfil de agentes",
-      "targetPr": "PR de destino #",
-      "baseBranch": "Rama base"
-    },
-    "notes": {
-      "railMissing": "El Rail {{index}} ya no existe. Elige otro rail o crea uno.",
-      "railBusy": "El Rail {{index}} está {{state}}, así que no se puede lanzar ahí.",
-      "useFree": "Usar el Rail {{index}}",
-      "specsDropped": "Ya no están en este proyecto: {{ids}}",
-      "engineStale": "{{engine}} no se detecta en este equipo. Se usará {{fallback}}.",
-      "modelStale": "{{model}} no está disponible. Se usará {{fallback}}."
-    },
-    "block": {
-      "noProject": "Esta misión no está fijada a ningún proyecto.",
-      "loadFailed": "No se pudieron cargar los rails, specs o repositorios del proyecto.",
-      "noSpecs": "Añade al menos una spec para lanzar.",
-      "railLimit": "Ya existen los {{max}} rails y ninguno está libre."
-    },
-    "errors": {
-      "tickets_in_flight": "Una de estas specs ya se está ejecutando en otro rail.",
-      "pr_decision_pending": "Este rail está esperando una decisión sobre la PR.",
-      "rail_limit_reached": "El proyecto ya tiene el número máximo de rails.",
-      "invalid_base_branch": "Esa rama base no existe en local.",
-      "base_branch_requires_isolation": "Una rama base requiere aislamiento por worktree (un repositorio git con commits).",
-      "target_pr_requires_pr_mode": "Una PR de destino requiere aislamiento por worktree (un repositorio git con commits).",
-      "invalid_response": "Respuesta inesperada del servidor.",
-      "scope_save_failed": "No se pudieron guardar los repositorios de la spec.",
-      "repository_scope_incomplete": "Falta un repositorio necesario para las specs. Revisa las asignaciones de arriba.",
-      "rail_not_empty": "Ese rail ya tiene specs",
-      "flow_freeze_failed": "Los cambios de tu Intent no se pudieron guardar para pasarlo a un rail",
-      "flow_head_mismatch": "Tu Intent cambió mientras se pasaba a un rail. Inténtalo de nuevo",
-      "flow_already_handed_off": "Este Intent ya se pasó a un rail",
-      "flow_handoff_not_adopted": "El rail arrancó sin hacerse cargo de los cambios de tu Intent",
-      "illegal_transition": "El Intent cambió de estado mientras tanto",
-      "feature_unavailable": "Intent no está disponible",
-      "daily_budget_exceeded": "Límite diario alcanzado: no se lanzó nada.",
-      "review_wip_limit_reached": "Límite de revisión alcanzado: no se ha lanzado nada.",
-      "repository_has_no_commits": "Este repositorio aún no tiene commits. Haz un primer commit para que Specrails pueda crear una copia aislada del proyecto.",
-      "launch_preflight_blocked": "Corrige la comprobación que falló antes de lanzar."
-    },
-    "stub": {
-      "launched": "Lanzado → Rail {{rail}}",
-      "dismissed": "Propuesta descartada",
-      "viewRun": "Ver ejecución",
-      "goToCard": "Ir a la tarjeta",
-      "goToCardTitle": "Ir a la tarjeta de implementación de este lanzamiento",
-      "viewRunTitle": "Abrir el log en vivo de la ejecución"
-    },
-    "followUp": {
-      "title": "Resolver {{count}} comentario(s) de revisión de la PR",
-      "excluded": "No cambiar",
-      "verification": "Verificar",
-      "specUntouched": "La spec y su descripción en Jira no se editan: el alcance viaja con la ejecución.",
-      "source": {
-        "pasted": "pegado",
-        "github": "de GitHub"
-      }
-    },
-    "addenda": {
-      "rides_one": "{{count}} anexo abierto viaja con este lanzamiento:",
-      "rides_other": "{{count}} anexos abiertos viajan con este lanzamiento:"
-    },
-    "repositories": {
-      "launch": "Repositorios para este lanzamiento",
-      "launchHint": "Incluye los repositorios necesarios para las specs. Puedes añadir otros repositorios del proyecto.",
-      "assignments": "Asignados a cada spec",
-      "edit": "Editar",
-      "editSpec": "Editar repositorios de #{{id}}",
-      "spec": "Repositorios de la spec #{{id}}",
-      "saveHint": "Al guardar se actualizan los repositorios de esta spec también para futuros lanzamientos.",
-      "save": "Guardar repositorios",
-      "cancel": "Cancelar",
-      "finishEditing": "Guarda o cancela la edición de repositorios antes de lanzar.",
-      "missing": "Faltan repositorios necesarios: {{names}}. Inclúyelos arriba o edita la asignación de la spec si han cambiado sus destinos.",
-      "unavailable": "Los repositorios seleccionados no están disponibles para implementar: {{names}}. Actualiza la selección o la asignación de las specs.",
-      "refresh": "Actualizar",
-      "retry": "Reintentar carga",
-      "checkScope": "Revisa la selección de repositorios antes de lanzar."
-    },
-    "triageLabel": "Triaje",
-    "handOff": {
-      "newRail": "Un rail nuevo",
-      "changeHow": "Cambiar cómo"
-    }
-  },
-  "runCard": {
-    "status": {
-      "running": "En ejecución",
-      "paused": "En pausa",
-      "succeeded": "Completado",
-      "failed": "Fallido",
-      "stalled": "Estancado",
-      "cancelled": "Cancelado",
-      "unknown": "Desconocido",
-      "changes_requested": "Cambios solicitados",
-      "returned": "De vuelta en Intent"
-    },
-    "title": {
-      "running": "Implementando en el checkout del proyecto…",
-      "paused": "Requiere una decisión humana",
-      "succeeded": "Implementación terminada",
-      "failed": "La implementación ha fallado",
-      "stalled": "La implementación se ha estancado",
-      "cancelled": "Ejecución cancelada",
-      "unknown": "Estado de la ejecución desconocido",
-      "changes_requested": "El revisor solicitó cambios",
-      "returned": "De vuelta en Intent"
-    },
-    "noDeliveryNote": "Sin fase de PR: este proyecto no tiene repositorio git ni commits, así que el trabajo se ha aplicado directamente en la carpeta del proyecto.",
-    "noDeliveryHint": "Ejecutando directamente en la carpeta del proyecto (sin repositorio git ni commits, así que no se propondrá ninguna PR).",
-    "failure": {
-      "title": "Por qué se detuvo",
-      "step": "paso {{step}}",
-      "unit": "#{{ticket}} · {{code}}"
-    },
-    "actions": {
-      "resume": "Reanudar",
-      "approve": "Aprobar",
-      "recover": "Recuperar y reintentar",
-      "relaunch": "Relanzar"
-    },
-    "relaunchSent": "Rail {{index}} relanzado. Una nueva tarjeta seguirá la ejecución.",
-    "relaunchFailed": "No se pudo relanzar el rail",
-    "relaunchBlockedActive": "El rail todavía tiene una ejecución activa",
-    "review": {
-      "title": {
-        "review": "El revisor solicitó cambios",
-        "check": "Las comprobaciones siguen fallando"
-      },
-      "score": "puntuación {{score}}",
-      "issues_one": "{{count}} punto",
-      "issues_other": "{{count}} puntos",
-      "showAll": "Ver los {{count}}",
-      "showLess": "Ver menos",
-      "omitted_one": "+{{count}} más en la revisión de la ejecución",
-      "omitted_other": "+{{count}} más en la revisión de la ejecución",
-      "failingChecks": "Fallan",
-      "check": "{{command}} · salida {{code}}",
-      "next": "Las rondas de corrección automática no lo resolvieron. Vuelve a Intent para resolverlo con el agente o relanza desde la misma rama de Intent.",
-      "returned": "De vuelta en Intent: tus cambios volvieron a su Intent con la revisión. Sigue en la franja de Intent."
-    },
-    "repeatFromStep": "Repetir desde «{{step}}»",
-    "repeatFromStepHint": "Retoma la ejecución en el paso fallido «{{step}}», conservando todo lo anterior.",
-    "repeatFromStepNote": "Se detuvo en «{{step}}»: repite solo desde ahí, o ejecuta de nuevo desde el principio.",
-    "repeatFromStepSent": "Repitiendo desde «{{step}}»…"
-  },
-  "runFailure": {
-    "briefing": {
-      "title": "Informe automático del fallo"
-    }
   },
   "split": {
     "open": "Vista dividida",
@@ -1074,7 +479,8 @@
     "count_one": "{{count}} agente",
     "count_other": "{{count}} agentes",
     "finishedIn": "terminados en {{elapsed}}",
-    "delegatedHint": "Lanzado por Specrails en {{provider}} ({{model}}); su coste se cuenta aparte."
+    "delegatedHint": "Lanzado por Specrails en {{provider}} ({{model}}); su coste se cuenta aparte.",
+    "answeringYou": "Respondiendo a tu mensaje"
   },
   "sessionNotice": {
     "host_degraded": "Las sesiones de Core no están disponibles para este proyecto tras varios fallos, así que este turno usó el transporte clásico (sin sub-agentes en segundo plano). Reintenta cuando se resuelva la causa.",
@@ -1092,393 +498,18 @@
   },
   "cardPending": "Preparando una tarjeta…",
   "interrupt": {
-    "placeholder": "Escribe para interrumpir: el agente cambia de rumbo al momento",
-    "send": "Interrumpir y enviar",
-    "sendHint": "Detiene el paso actual y le da tu mensaje al agente ahora"
-  },
-  "flow": {
-    "missing": {
-      "sessions": "Las sesiones de agente de Core están desactivadas o no disponibles",
-      "flowSessions": "Tu Specrails Core todavía no puede interrumpir a un agente en marcha",
-      "deriveChange": "Tu Specrails Core todavía no puede derivar una spec a partir del código"
-    },
-    "errors": {
-      "generic": "Intent no pudo completar esa acción. Inténtalo de nuevo.",
-      "network": "No se pudo contactar con Specrails.",
-      "feature_unavailable": "Intent no está disponible con el Specrails Core instalado.",
-      "flow_already_open": "Esta misión ya tiene un Intent. Reanúdalo o descártalo primero.",
-      "illegal_transition": "El Intent cambió de estado mientras tanto. Actualiza e inténtalo de nuevo.",
-      "flow_worktree_missing": "La copia del proyecto de este Intent ya no existe. Revisa la rama de Intent antes de continuar.",
-      "flow_repository_required": "Elige el repositorio en el que se ejecuta este Intent.",
-      "flow_repository_not_git": "Intent necesita un repositorio Git para su rama; una carpeta normal no sirve. Elige un repositorio Git.",
-      "flow_repository_unknown": "Ese repositorio ya no forma parte de este proyecto. Elige otro.",
-      "flow_repository_missing": "El repositorio del Intent ya no está disponible en este proyecto.",
-      "rail_not_empty": "Ese rail ya tiene specs. Elige un rail libre y vacío.",
-      "flow_already_handed_off": "Este Intent ya se pasó a un rail.",
-      "flow_freeze_failed": "Los cambios de tu Intent no se pudieron guardar para pasarlo a un rail.",
-      "flow_head_mismatch": "Tu Intent cambió mientras se pasaba a un rail. Inténtalo de nuevo.",
-      "flow_handoff_not_adopted": "El rail arrancó sin hacerse cargo de los cambios de tu Intent.",
-      "repository_has_no_commits": "Este repositorio aún no tiene commits. Haz un primer commit para que Specrails pueda crear una copia aislada del proyecto.",
-      "flow_not_found": "Este Intent ya no existe.",
-      "flow_failed": "Intent encontró un error inesperado. Inténtalo de nuevo.",
-      "conversation_not_found": "Esta misión ya no existe.",
-      "conversation_not_pinned": "Fija esta misión al proyecto antes de iniciar un Intent.",
-      "flow_not_handed_off": "Este Intent ya no espera esa ejecución.",
-      "flow_rail_unknown": "Se desconoce el rail de esa ejecución. Vuelve a pasarlo a un rail desde la franja de Intent.",
-      "flow_return_busy": "La ejecución está ocupada con otra acción. Inténtalo en un momento.",
-      "flow_return_not_allowed": "Solo un paso a un rail que se detuvo antes de la entrega puede volver a su Intent.",
-      "flow_return_not_found": "Esa ejecución no es un paso de Intent a un rail.",
-      "flow_return_worktree_mismatch": "Esa ejecución no se hizo cargo de los cambios de este Intent.",
-      "spec_in_flow": "Esta spec ya está en Intent. Abre su misión para continuar.",
-      "spec_on_rail": "Esta spec está en un rail. Sácala del rail para empezarla en Intent.",
-      "spec_running": "Esta spec se está ejecutando en un rail. Espera a que termine.",
-      "spec_closed": "Esta spec está hecha o cancelada. Reábrela para trabajarla en Intent.",
-      "spec_not_found": "Esta spec ya no existe.",
-      "invalid_ticket_id": "No se pudo identificar esa spec."
-    },
-    "entry": {
-      "heading": "Explorar con el agente",
-      "body": "Specrails crea una copia aparte del proyecto en su propia rama Intent, donde el agente puede escribir código. Tu rama principal no se toca.",
-      "provider": "El agente trabaja con {{provider}} y solo escribe en la copia del Intent.",
-      "providerUnknown": "El agente solo escribe en la copia del Intent.",
-      "repository": {
-        "label": "Repositorio",
-        "hint": "El Intent trabaja en una copia aparte de este repositorio.",
-        "choose": "Elige el repositorio en el que se ejecuta este Intent",
-        "loading": "Cargando repositorios…",
-        "loadFailed": "No se pudieron cargar los repositorios del proyecto. Inténtalo de nuevo.",
-        "suggested": "Sugerido por el agente",
-        "noGit": "Este proyecto no tiene repositorio Git. Intent necesita uno para su rama.",
-        "target": "Se ejecuta en {{name}}",
-        "targets": "Trabaja en {{names}}, con una copia de cada uno en la misma rama",
-        "change": "Cambiar",
-        "changeLabel": "Cambiar el repositorio donde se ejecuta esta Intent"
-      },
-      "blocked": {
-        "noProject": "Fija esta misión a un proyecto para usar Intent.",
-        "open": "Esta misión ya tiene un Intent.",
-        "missing": "Intent necesita un Specrails Core más reciente:",
-        "unavailable": "Intent no está disponible ahora mismo.",
-        "goToFlow": "Ir a ese Intent",
-        "prepareWorkspace": "Pedir al agente que prepare el proyecto",
-        "prepareWorkspaceHint": "Te propondrá el proyecto y sus repositorios; cuando los apruebes, podrás explorar."
-      },
-      "cancel": "Cancelar",
-      "start": "Empezar a explorar",
-      "starting": "Iniciando…",
-      "existingSpec": {
-        "label": "Spec #{{id}}",
-        "note": "El Intent trabaja sobre esta spec y el agente parte de ella. Al entregarse, la spec se reescribe a partir de lo construido; su texto actual se guarda como comentario."
-      }
-    },
-    "offer": {
-      "heading": "¿Cómo quieres continuar?",
-      "notNow": "Ahora no",
-      "implementReply": "Escribamos primero la spec y lancemos Implement.",
-      "mode": {
-        "flow": {
-          "title": "Explorar",
-          "hint": "Constrúyelo con el agente en una rama Intent aparte; la spec llega al final.",
-          "hintExisting": "Constrúyela con el agente en una rama Intent aparte; la spec se reescribe a partir de lo construido."
-        },
-        "implement": {
-          "title": "Delegar",
-          "hint": "Acuerda primero una spec y luego delégala a un rail.",
-          "hintExisting": "Delega esta spec, tal como está escrita, a un rail."
-        }
-      },
-      "stub": {
-        "flow": "Elegiste Explorar",
-        "implement": "Elegiste Delegar",
-        "dismissed": "Oferta descartada",
-        "handedOff": "Intent pasado al Rail {{rail}}",
-        "state": {
-          "active": "Intent en curso",
-          "paused": "Intent en pausa",
-          "handed_off": "Intent pasado a un rail",
-          "delivered": "Intent entregado",
-          "discarded": "Intent descartado",
-          "needs-review": "El Intent necesita revisión",
-          "closed": "Intent cerrado (rama conservada)"
-        },
-        "viewRun": "Ver ejecución"
-      },
-      "why": "Por qué pregunta el agente",
-      "waitForReply": "Podrás elegir cuando el agente termine esta respuesta.",
-      "implementExistingReply": "Implementemos la spec #{{id}} en un rail."
-    },
-    "bar": {
-      "controls": "Acciones de Intent",
-      "viewChanges": "Ver cambios",
-      "resume": "Reanudar Intent",
-      "pause": "Pausar Intent",
-      "discard": "Descartar",
-      "discarded": "Intent descartado",
-      "files_one": "{{count}} archivo",
-      "files_other": "{{count}} archivos",
-      "filesTitle": "Archivos cambiados en la rama de Intent",
-      "costTitle": "Coste real de los turnos de este Intent, según factura el proveedor",
-      "costPartial_one": "{{count}} turno no tiene coste informado por el proveedor y no se incluye",
-      "costPartial_other": "{{count}} turnos no tienen coste informado por el proveedor y no se incluyen",
-      "needsReview": "Falta la copia del proyecto de este Intent. No se ha borrado nada; revisa la rama de Intent antes de continuar.",
-      "pausedNote": "En pausa. Tus cambios y la spec se conservan; reanuda cuando quieras.",
-      "state": {
-        "active": "Explorando",
-        "paused": "Intent en pausa",
-        "needs-review": "El Intent necesita revisión",
-        "handed_off": "Pasado a un rail",
-        "delivered": "Entregado",
-        "discarded": "Descartado",
-        "closed": "Cerrado"
-      },
-      "disabled": {
-        "settling": "Espera a que el Intent termine de guardar su estado",
-        "busy": "Espera a que termine la acción en curso",
-        "noSpec": "La spec del Intent aún no está lista",
-        "noChanges": "Nada que entregar todavía: ningún archivo cambiado"
-      },
-      "viewChangesStats": "Ver cambios · {{files}}, +{{additions}} −{{deletions}}",
-      "handOff": "Entregar",
-      "close": "Cerrar este Intent",
-      "closed": "Intent cerrado. La rama se conserva."
-    },
-    "preview": {
-      "open": "Vista previa",
-      "openTitle": "Abrir la app en {{url}} en tu navegador",
-      "stopping": "Deteniendo…",
-      "more": "Acciones de la app",
-      "local": "Abrir en este ordenador",
-      "network": "Abrir en la red local",
-      "localOnly": "Solo accesible desde este ordenador. Pide al agente que la reinicie expuesta en la red local para abrirla desde un móvil.",
-      "stop": "Detener app",
-      "stopFailed": "No se pudo detener la app"
-    },
-    "discard": {
-      "title": "¿Descartar este Intent?",
-      "body": "Descartar borra todo esto y no se puede deshacer:",
-      "cancel": "Conservar Intent",
-      "confirm": "Descartar Intent",
-      "lossFiles_one": "{{count}} archivo cambiado",
-      "lossFiles_other": "{{count}} archivos cambiados",
-      "lossNoChanges": "Aún no hay archivos cambiados",
-      "lossUnknown": "Todos los cambios de la rama de Intent",
-      "lossSpec": "La spec provisional del tablero"
-    },
-    "changes": {
-      "title": "Cambios del Intent",
-      "subtitle": "Rama {{branch}} comparada con su punto de partida",
-      "subtitleNoBranch": "Cambios comparados con el punto de partida del Intent",
-      "refresh": "Actualizar",
-      "loadFailed": "No se pudieron cargar los cambios.",
-      "empty": "Todavía no hay cambios.",
-      "status": {
-        "added": "Añadido",
-        "modified": "Modificado",
-        "deleted": "Eliminado",
-        "renamed": "Renombrado",
-        "untracked": "Nuevo, sin seguimiento"
-      }
-    },
-    "handOff": {
-      "heading": "Convierte este Intent en un PR revisado",
-      "loop": "Paso de Intent a un rail",
-      "launch": "Lanzar",
-      "notYet": "Todavía no",
-      "engineFallback": "{{provider}} no puede pasar este Intent a un rail en este equipo, así que se ha elegido el motor por defecto del rail.",
-      "cost": "{{cost}} hasta ahora",
-      "costUnknown": "aún sin coste facturado",
-      "line_one": "{{rail}} convertirá tu archivo cambiado en un PR revisado. Si falla, tu trabajo está a salvo.",
-      "line_other": "{{rail}} convertirá tus {{count}} archivos cambiados en un PR revisado. Si falla, tu trabajo está a salvo.",
-      "lineNoCount": "{{rail}} convertirá tus cambios en un PR revisado. Si falla, tu trabajo está a salvo.",
-      "verifyInCi": "Dejar la verificación a la CI si una comprobación no puede ejecutarse aquí",
-      "verifyInCiHint": "Si a esta máquina le falta una comprobación, su toolchain o el token de un registry privado, la ejecución sigue a revisión y el PR indica que no se verificó en local. Las comprobaciones que sí se ejecutan siguen decidiendo."
-    },
-    "review": {
-      "backToFlow": "Volver a Intent",
-      "backToFlowHint": "Reabre este Intent con los mismos cambios; el agente recibe la revisión en su próximo turno",
-      "relaunch": "Relanzar",
-      "relaunchHint": "Vuelve a intentarlo desde la misma rama de Intent, rail y motor",
-      "returned": "De vuelta en Intent. El agente tiene la revisión.",
-      "relaunched": "Relanzado en el Rail {{index}}",
-      "returnFailed": "No se pudo volver a Intent: {{detail}}",
-      "relaunchFailed": "No se pudo relanzar: {{detail}}",
-      "backToFlowFailureHint": "Reabre este Intent con los mismos cambios; el agente recibe el error en su próximo turno",
-      "returnedFailure": "De vuelta en Intent. El agente tiene el error."
-    },
-    "failure": {
-      "step": {
-        "derive": "No se pudo escribir la spec a partir de tus cambios",
-        "verify": "No se pudieron verificar tus cambios",
-        "review": "La revisión no pudo terminar",
-        "fix": "Las correcciones automáticas no pudieron terminar",
-        "archive": "No se pudo guardar la spec terminada",
-        "settle": "No se pudo devolver el resultado",
-        "unknown": "El paso a un rail se detuvo antes de terminar"
-      },
-      "cause": "Causa:",
-      "next": "Tu trabajo está intacto. De vuelta en Intent, el agente recibe el error.",
-      "nextReturned": "Tu trabajo está intacto. De vuelta en Intent, el agente tiene el error.",
-      "returned": "De vuelta en Intent",
-      "technical": {
-        "title": "Detalles técnicos",
-        "repository": "Repositorio",
-        "step": "Paso",
-        "status": "Estado",
-        "failure": "Fallo",
-        "detail": "Detalle"
-      }
-    },
-    "announce": {
-      "active": "Intent activo: el agente escribe en la rama de Intent.",
-      "paused": "Intent en pausa.",
-      "needs-review": "El Intent necesita revisión: falta su copia del proyecto.",
-      "handed_off": "Intent pasado a un rail.",
-      "delivered": "Intent entregado.",
-      "discarded": "Intent descartado.",
-      "returned": "De vuelta en Intent: el trabajo volvió con lo que encontró el rail.",
-      "closed": "Intent cerrado. Su rama se ha conservado."
-    },
-    "strip": {
-      "label": "Intent",
-      "ready": "Listo para convertirse en un PR",
-      "launching": "Pasando a un rail…",
-      "launchingOn": "Pasando a {{rail}}…",
-      "stillHandingOff": "Aún pasando a {{rail}}…",
-      "refresh": "Actualizar",
-      "step": {
-        "derive": "Escribiendo la spec a partir de tus cambios",
-        "verify": "Verificando tus cambios",
-        "review": "Revisando el cambio",
-        "fix": "Aplicando las correcciones de la revisión",
-        "archive": "Guardando la spec terminada",
-        "settle": "Devolviendo el resultado"
-      },
-      "headline": "{{state}} · {{files}}"
-    },
-    "mode": {
-      "chip": "Intent",
-      "description": "Modo Intent: el agente escribe en la rama de Intent, no en tu rama principal",
-      "placeholder": "Dile al agente qué construir en esta rama…"
-    },
-    "panel": {
-      "branch": "Rama",
-      "branchPending": "Pendiente",
-      "changes": "Cambios",
-      "cost": "Coste hasta ahora",
-      "actions": "Más acciones del Intent"
-    },
-    "close": {
-      "title": "¿Cerrar este Intent?",
-      "body": "La conversación sale de Intent. No se borra nada:",
-      "keptBranch": "Se conserva la rama:",
-      "keptSpec": "La spec sigue en el tablero, sin la etiqueta En Intent",
-      "cancel": "Ahora no",
-      "confirm": "Cerrar Intent y conservar la rama"
-    },
-    "startFromSpec": {
-      "action": "Explorar con el agente",
-      "hint": "Construye esta spec con el agente en su propia rama Intent, en una misión",
-      "starting": "Iniciando Intent…",
-      "failed": "La spec #{{id}} no pudo empezar en Intent",
-      "repository": {
-        "title": "¿Dónde se ejecuta este Intent?",
-        "body": "Este proyecto tiene varios repositorios Git. El Intent trabaja en su propia rama, en una copia aparte del que elijas.",
-        "fromSpec": "Indicado en la spec"
-      },
-      "blocked": {
-        "noProject": "Abre un proyecto para usar Intent",
-        "unavailable": "Intent no está disponible con el Specrails Core instalado",
-        "inFlow": "Ya está en Intent",
-        "closed": "Las specs hechas o canceladas no pueden empezar en Intent",
-        "running": "Ejecutándose en un rail",
-        "onRail": "En un rail: sácala del rail primero",
-        "missionInFlow": "Esta misión ya tiene un Intent"
-      },
-      "openMission": "Abrir la misión del Intent",
-      "started": "Explorando la spec #{{id}} en {{branch}}"
-    }
-  },
-  "flowReturn": {
-    "title": "Lo que pidió el revisor",
-    "noFindings": "El paso a un rail se detuvo antes de la entrega; tus cambios han vuelto a este Intent, intactos.",
-    "coverage": "La spec explica {{explained}} de {{files}} archivos cambiados",
-    "unexplained": "Sin explicar por ningún requisito",
-    "moreFiles_one": "+{{count}} archivo más",
-    "moreFiles_other": "+{{count}} archivos más",
-    "next": "El agente del Intent empieza ahora con esto; puedes guiarlo o detenerlo en cualquier momento.",
-    "automaticTurn": "Turno automático · Volver a Intent",
-    "openingTurn": "Turno automático · Entraste en Intent",
-    "titleFailure": "Por qué se detuvo el paso a un rail"
+    "send": "Interrumpir ahora",
+    "sendHint": "Detiene el paso actual y entrega tu mensaje al agente de inmediato"
   },
   "turnErrors": {
     "providerInactivity": "El proveedor dejó de responder demasiado tiempo y el turno terminó. Vuelve a enviar tu mensaje para continuar.",
     "toolInactivity": "Una herramienta estuvo demasiado tiempo sin actividad del proveedor y el turno terminó. Vuelve a enviar tu mensaje para continuar o pide al agente que divida el paso.",
     "generic": "El turno del agente falló."
   },
-  "flowDelivered": {
-    "title": "Intent entregado",
-    "pr": "Abrir el pull request",
-    "prNumber": "Pull request #{{number}}",
-    "specRewritten": "Spec reescrita a partir de lo que construiste",
-    "specKept": "La reescritura de la spec no terminó; se conserva su borrador",
-    "change": "Cambio de spec {{change}}",
-    "changeArchived": "Cambio de spec {{change}} archivado",
-    "jira": "Incidencia de Jira {{key}}",
-    "jiraPending": "Creando la incidencia de Jira",
-    "subtitle": "Construido juntos, revisado e integrado. Buen trabajo.",
-    "titleReview": "Listo para revisión",
-    "subtitleReview": "Construido juntos y listo para revisión. Contará como integrado cuando se fusione el pull request.",
-    "costIncluded": "Incluido en tu plan",
-    "costPlan": "{{provider}}: incluido en tu plan · equivale a {{usd}} a precio de API",
-    "costPlanNamed": "{{provider}}: incluido en tu plan {{plan}} · equivale a {{usd}} a precio de API",
-    "untitled": "Tu Intent",
-    "files_one": "{{count}} archivo",
-    "files_other": "{{count}} archivos",
-    "specRewrittenId": "Spec #{{id}} reescrita a partir de lo que construiste",
-    "specRewriting": "Reescribiendo la spec a partir de lo que construiste…",
-    "prOpen": "Abierto para revisión: pull request",
-    "prDraft": "Borrador: pull request",
-    "integratedPrMerged": "Integrado: pull request fusionado",
-    "integratedLocally": "Integrado localmente en {{branch}}",
-    "questionsAnswered_one": "{{count}} pregunta abierta respondida",
-    "questionsAnswered_other": "{{count}} preguntas abiertas respondidas",
-    "next": {
-      "openSpec": "Abrir la spec",
-      "viewPr": "Ver el pull request"
-    },
-    "repositoryNoPr": "todavía sin PR",
-    "repositoryAfter": "después de {{names}}"
-  },
   "runStrip": {
-    "launching": "Lanzando en {{rail}}…",
-    "running": "Trabajando",
-    "paused": "En pausa. Te está esperando",
-    "pausedReason": "En pausa: {{reason}}",
     "decision": {
-      "approval": "Requiere atención",
-      "changes": "El revisor pidió cambios",
-      "on_review": "Listo para tu revisión",
-      "pr_draft": "PR en borrador listo para publicar",
-      "no_changes": "Terminó sin cambios",
-      "pr_closed": "PR cerrado sin fusionar",
       "generic": "Esperando tu decisión"
     },
-    "failed": {
-      "generic": "Se detuvo con un error",
-      "implementation_failed": "La implementación falló",
-      "stalled": "La ejecución se estancó",
-      "stuck": "La ejecución se atascó",
-      "provider_limit": "El límite de uso del proveedor la detuvo",
-      "launch_failed": "La ejecución no pudo arrancar",
-      "delivery_failed": "No se pudo entregar el resultado",
-      "push_failed": "No se pudo subir la rama",
-      "pr_failed": "No se pudo crear el PR",
-      "run_stopped": "Ejecución detenida"
-    },
-    "progressAria": "{{done}} de {{total}} ejecuciones terminadas",
-    "costTitle": "Coste real facturado por el proveedor hasta ahora",
-    "costPartial": "Algunas ejecuciones aún no tienen coste facturado y no se incluyen",
-    "costNone": "Aún sin coste facturado",
     "state": {
       "launching": "Lanzando:",
       "running": "En marcha:",
@@ -1487,63 +518,22 @@
       "paused": "En pausa:",
       "info": "Para tu información:"
     },
-    "proposal": "Lanzamiento propuesto para {{tickets}}",
-    "proposalNoTickets": "Lanzamiento propuesto",
-    "proposalLabel": "Propuesta",
     "panelLabel": "Detalles de {{run}}",
     "showDetails": "Ver detalles",
     "withShortcut": "{{label}} ({{keys}})",
-    "cycleHint": "Cambiar de ejecución: {{keys}}",
+    "cycleHint": "Cambiar: {{keys}}",
     "hideDetails": "Ocultar detalles",
-    "switcher": "Ejecuciones en curso",
-    "more": "Más ejecuciones ({{count}})",
+    "switcher": "El trabajo de esta misión",
+    "more": "Más ({{count}})",
     "announce": {
-      "settled": "{{run}} terminó",
       "shown": "Mostrando {{run}}: {{state}}",
       "needsYou": "{{run}} requiere tu atención"
     },
-    "event": {
-      "launched": "Lanzado en {{run}}",
-      "failed": "{{run}} falló: {{reason}}",
-      "openRun": "Ver la ejecución",
-      "proposed": "Lanzamiento propuesto. Te espera",
-      "backToFlow": "De vuelta a Intent",
-      "flowReturned": "{{run}} devolvió el trabajo a Intent",
-      "stopped": "{{run}} se detuvo",
-      "delivered": "Entregado: PR {{pr}}",
-      "deliveredNoPr": "Entregado en {{run}}",
-      "inReview": "En revisión: PR {{pr}}",
-      "inReviewNoPr": "Listo para revisión en {{run}}",
-      "superseded": "{{run}} fue sustituido por una ejecución más reciente",
-      "discarded": "{{run}} se descartó",
-      "changes": "{{run}}: el revisor pidió cambios"
-    },
     "needsYou": "requiere tu atención",
-    "opensCard": "Abre la tarjeta de la ejecución para que confirmes allí",
-    "open": {
-      "decision": "Abrir la decisión",
-      "failed": "Ver qué falló",
-      "paused": "Ver por qué se pausó"
-    },
+    "opensCard": "Abre su tarjeta para que confirmes allí",
     "attention": {
-      "failed": "Requiere atención: falló una ejecución"
+      "failed": "Requiere atención: algo se detuvo"
     }
-  },
-  "flowBoundary": {
-    "entered": "Entraste en Intent",
-    "left": "Saliste de Intent",
-    "turnMark": "Intent",
-    "reason": {
-      "started": "iniciado",
-      "returned": "de vuelta de un rail",
-      "handed_off": "pasado a un rail",
-      "discarded": "descartado",
-      "closed": "cerrado, rama conservada",
-      "paused": "sesión del agente cerrada, no se pierde nada",
-      "resumed": "sesión del agente reabierta"
-    },
-    "paused": "Intent en pausa",
-    "resumed": "Intent reanudado"
   },
   "unread": "Sin leer",
   "unreadCount": "{{count}} sin leer",
@@ -1582,8 +572,7 @@
     "agent": "Agente"
   },
   "options": {
-    "groupLabel": "Respuestas sugeridas",
-    "shortcut": "Alt+{{n}}"
+    "groupLabel": "Respuestas sugeridas"
   },
   "copied": "Copiado",
   "copyCode": "Copiar código",
@@ -1597,63 +586,12 @@
     "plan": "Partir de un problema",
     "planSpec": "Quiero resolver este problema: "
   },
-  "emptyLegend": "⇧⇥ cambia lo que el agente puede hacer · ↑ recupera tu último mensaje",
-  "delivery": {
-    "arrived": "Llegó a revisión — PR #{{number}}",
-    "arrivedNoNumber": "Llegó a revisión",
-    "openPr": "Abrir PR"
-  },
+  "emptyLegend": "↑ recupera tu último mensaje",
   "missionHome": {
     "greeting": "¿Qué debería salir a continuación en {{project}}?",
     "greetingNoProject": "¿Qué debería salir a continuación?",
     "statusTodo_one": "{{count}} por hacer",
     "statusTodo_other": "{{count}} por hacer"
-  },
-  "prCi": {
-    "title": "Vigilar y arreglar el CI de la PR {{pr}}",
-    "thisPr": "esta PR",
-    "body": "Specrails espera a los checks de la PR, arregla los que fallen, resuelve los conflictos con la rama base y sube los arreglos a la misma PR hasta dejarla en verde. Va solo; tú decides cuándo.",
-    "guarantee": "Nunca hace push forzado, merge, publicación ni cierre de la PR, y nunca debilita un check.",
-    "start": "Iniciar",
-    "notNow": "Ahora no",
-    "dismissed": "No se inició la vigilancia del CI de la PR {{pr}}.",
-    "started": "Vigilando el CI de la PR {{pr}} en {{rail}}",
-    "startedBody": "El loop espera a los checks, arregla los fallos y sube los cambios a la misma PR. Síguelo en la barra de ejecuciones.",
-    "startedMission": "Reparando el CI de la PR {{pr}}: reparación iniciada",
-    "startedMissionBody": "La reparación se ejecuta en un worktree aislado sobre la rama de la PR y solo publica en esta PR. No ha terminado hasta que el resultado aparezca aquí; sigue su log más abajo.",
-    "needsAttentionMission": "La reparación del CI de la PR {{pr}} se detuvo antes de que los checks se pusieran en verde",
-    "green": "PR {{pr}}: todos los checks en verde",
-    "greenBody_one": "{{pushes}} arreglo subido a la PR tras {{rounds}} ronda(s) con fallos.",
-    "greenBody_other": "{{pushes}} arreglos subidos a la PR tras {{rounds}} ronda(s) con fallos.",
-    "noCi": "La PR {{pr}} no tiene checks de CI",
-    "noCiBody": "No había nada que vigilar; la PR no se ha tocado.",
-    "needsAttention": "La PR {{pr}} está subida; su CI aún no está en verde",
-    "needsAttentionBody": "El loop se detuvo antes de que los checks quedaran en verde.",
-    "openRun": "Abrir ejecución",
-    "openPr": "Abrir PR {{pr}}",
-    "startFailed": "No se pudo iniciar el loop de CI.",
-    "dismissFailed": "No se pudo guardar tu elección. Inténtalo de nuevo.",
-    "startedToast": "Vigilancia del CI iniciada en el carril {{index}}",
-    "fixCi": "Arreglar CI / conflictos",
-    "fixCiTooltip": "Esperar a los checks, arreglar fallos y conflictos y subir a esta PR hasta dejarla en verde",
-    "step": {
-      "checks": "Esperando al CI",
-      "fixing": "Arreglando los checks que fallan",
-      "rerun": "Relanzando los checks fallidos",
-      "base": "Sincronizando con la rama base",
-      "conflicts": "Resolviendo conflictos con la rama base",
-      "verify": "Verificando en local",
-      "push": "Subiendo cambios a la PR",
-      "watching": "Vigilando el CI"
-    },
-    "titleMany": "Vigilar y arreglar el CI de las PRs {{pr}}",
-    "startedMany": "Vigilando el CI de las PRs {{pr}} en {{rail}}",
-    "greenMany": "PRs {{pr}}: todos los checks en verde",
-    "noCiMany": "Las PRs {{pr}} no tienen checks de CI",
-    "needsAttentionMany": "Las PRs {{pr}} están subidas; su CI aún no está en verde",
-    "dismissedMany": "No se inició la vigilancia del CI de las PRs {{pr}}.",
-    "retry": "Arreglar CI / conflictos de nuevo",
-    "openLog": "Ver el log"
   },
   "missionResources": {
     "button": "Recursos",
@@ -1692,20 +630,54 @@
     "cpuShareHint": "De todo el Mac ({{cores}} núcleos): 100 % es todos los núcleos ocupados."
   },
   "contextUsage": {
-    "open": "Contexto usado: {{percent}}%",
-    "title": "Contexto",
-    "description": "Cuánto está lleno el contexto de la sesión del proveedor de esta misión, según lo informa el proveedor.",
     "tokens": "{{used}} / {{window}}",
-    "percent": "{{percent}}%",
     "model": "Modelo",
     "sourceResponse": "Medido a partir de la última respuesta",
     "sourceSessionFile": "Leído de la sesión de {{provider}}",
     "compacted": "El proveedor compactó el contexto durante el último turno.",
     "highNote": "El proveedor compacta el contexto automáticamente cuando se llena. Empezar una sesión nueva con un resumen también puede ayudar.",
-    "openUnknown": "Contexto: proporción de la ventana desconocida",
     "tokensUsedOnly": "{{used}} tokens usados",
     "windowUnknown": "El proveedor no informó de la ventana de contexto, así que no se sabe qué proporción se usa.",
     "usageUnknown": "El uso del contexto es desconocido justo después de que el proveedor lo compactara."
+  },
+  "usage": {
+    "title": "Consumo",
+    "description": "Tokens y coste de esta misión, por agente: el agente principal, sus subagentes y sus Intents.",
+    "open": "Consumo: {{value}}",
+    "openWarning": "Consumo: {{value}}. La conversación del agente en curso ocupa el {{percent}} % de su ventana",
+    "processed": "{{tokens}} tokens procesados",
+    "cached": "+{{tokens}} leídos de caché",
+    "cost": "Coste {{usd}}",
+    "costEstimated": "Coste ≈ {{usd}} (en parte estimado con tarifas)",
+    "planValue": "Valor a precio de lista {{usd}}, incluido en tu plan",
+    "planValueNamed": "Valor a precio de lista {{usd}}, incluido en tu plan {{plan}}",
+    "kinds": "Entrada {{input}} · caché escrita {{cacheWrite}} · salida {{output}} · caché leída {{cacheRead}}",
+    "agentsTitle": "Por agente",
+    "agentsHint": "Trabajo nuevo de cada agente en toda la misión. Lo que relee de la caché no cuenta.",
+    "agent": {
+      "main": "Agente principal",
+      "intent": "Agente del Intent",
+      "subagent": "Subagente",
+      "others_one": "{{count}} subagente más",
+      "others_other": "{{count}} subagentes más",
+      "unitemized": "Sin desglosar"
+    },
+    "unitemizedHint": "El proveedor lo informa para todos los agentes juntos sin decir de cuál: la salida de los subagentes, respuestas que no transmitió y sus propias llamadas auxiliares (títulos, resúmenes).",
+    "running": "en marcha",
+    "delegatedTo": "en {{provider}}",
+    "showAll": "Ver los {{count}} subagentes",
+    "showFewer": "Ver menos",
+    "promptOnly": "Claude no desglosa la salida de cada subagente; se cuenta en «Sin desglosar».",
+    "coverage": {
+      "legacy-turns": "Los turnos anteriores a esta vista no tienen total por agente.",
+      "unreported-subagents": "Algunos subagentes no informaron de su consumo.",
+      "ledger-only": "Los tokens del agente principal salen del registro del proveedor."
+    },
+    "memoryTitle": "Tamaño de la conversación ahora",
+    "memoryTitleOf": "{{agent}}: tamaño de la conversación ahora",
+    "memoryHint": "Cuánto ocupa la conversación en su ventana ahora mismo. Se relee en cada respuesta, casi toda de la caché, así que no se suma a los totales de arriba.",
+    "agentMemory": "Memoria al {{percent}} %",
+    "empty": "Todavía no hay consumo."
   },
   "sessionRenew": {
     "action": "Empezar de cero con un resumen",
@@ -1725,7 +697,7 @@
     "basedOnPartial": "Basado en los últimos {{included}} de {{total}} mensajes",
     "errors": {
       "MISSION_BUSY": "Espera a que termine el turno actual y vuelve a intentarlo.",
-      "MISSION_IN_INTENT": "Esta misión está en Intent, que usa su propia sesión. Sal de Intent para empezar una sesión nueva.",
+      "MISSION_IN_INTENT": "Esta misión está construyendo una Spec, que usa su propia sesión: espera a que termine para empezar de cero.",
       "MISSION_ARCHIVED": "Restaura esta misión archivada antes de empezar una sesión nueva.",
       "NOTHING_TO_SUMMARIZE": "Todavía no hay conversación que resumir.",
       "RENEWAL_CANCELLED": "Se canceló la sesión nueva.",
@@ -1760,60 +732,6 @@
     "actionFailed": "{{client}} · {{call}} falló",
     "missionBadgeTitle": "Creada por {{client}} a través de MCP: aquí quedan registradas sus acciones"
   },
-  "mobileTest": {
-    "title": "Probar en dispositivo móvil",
-    "body": "Compila la app de {{platform}} para el simulador y ábrela en un dispositivo de Tapflow.",
-    "bodyChoose": "Compila la app para el simulador y ábrela en un dispositivo de Tapflow. Elige la plataforma:",
-    "start": "Probar en el dispositivo",
-    "both": "Ambas",
-    "notNow": "Ahora no",
-    "retry": "Reintentar",
-    "started": "Compilando e instalando en el dispositivo…",
-    "startedBody": "La compilación se hace en la copia de trabajo de esta entrega; el log de la ejecución muestra cada paso.",
-    "launched": "En marcha: {{devices}}",
-    "launchedBody": "La app está instalada y abierta en el dispositivo.",
-    "failed": "La prueba en móvil no terminó",
-    "failedBody": "Mira el log de la ejecución para ver los detalles.",
-    "expired": "La prueba en móvil ya no está disponible",
-    "expiredBody": "El código de esta entrega ya no está en este equipo. Pruébalo antes de publicarlo.",
-    "dismissed": "Prueba en móvil omitida para esta entrega.",
-    "openLog": "Abrir log",
-    "startFailed": "No se pudo iniciar la prueba en móvil.",
-    "onDevice": "{{platform}} en {{device}}",
-    "platform": {
-      "ios": "iOS",
-      "android": "Android"
-    },
-    "openDevice": "Abrir {{device}}",
-    "startedBodyMission": "Compilando el código de esta sesión e instalándolo; el progreso y el log están en Procesos.",
-    "failedBodyMission": "Pídele al agente que lo ejecute de nuevo cuando esté resuelto."
-  },
-  "mobileSigning": {
-    "title": "La firma de Android no está configurada en este Mac",
-    "body": "El build lee su firma de {{file}}, que esta copia de trabajo no tiene.",
-    "bodyKeystore": "{{file}} apunta a un keystore que no está en este Mac.",
-    "doc": "{{file}} (línea {{line}}) explica de dónde obtenerlo.",
-    "setUp": "Configurar la firma",
-    "setUpDoes": "Indicas el keystore y sus valores; Specrails comprueba el keystore y escribe {{file}}, que git ignora. Después la prueba se ejecuta de nuevo.",
-    "temporary": "Firmar con una clave temporal",
-    "temporaryDoes": "Ejecuta la prueba de nuevo con una clave de depuración que Specrails crea fuera del proyecto. La app queda con una firma distinta a la de tu equipo: el inicio de sesión con Google, Firebase App Check y las claves de API restringidas por certificado pueden fallar en la app.",
-    "again": "Ejecutar de nuevo",
-    "againDoes": "Para cuando hayas añadido {{file}} por tu cuenta.",
-    "field": {
-      "keystorePath": "Fichero keystore (ruta completa)",
-      "keyAlias": "Alias de la clave",
-      "storePassword": "Contraseña del keystore",
-      "keyPassword": "Contraseña de la clave",
-      "keyPasswordHint": "Vacío: la misma que la del keystore"
-    },
-    "browse": "Examinar…",
-    "browseTitle": "Elige el fichero keystore",
-    "formNote": "Estos valores van solo a {{file}} en este Mac. Specrails no los guarda ni los envía a un proveedor de IA.",
-    "save": "Comprobar, guardar y ejecutar",
-    "cancel": "Cancelar",
-    "restarted": "Se ha iniciado una nueva ejecución.",
-    "failed": "No se pudo hacer."
-  },
   "missionPlan": {
     "button": "Plan",
     "title": "Plan de trabajo",
@@ -1825,102 +743,33 @@
     "status": {
       "pending": "pendiente",
       "in_progress": "en curso",
+      "review": "por revisar",
+      "blocked": "bloqueado",
       "completed": "hecho"
-    }
-  },
-  "missionFlows": {
-    "button": "Flows",
-    "title": "Flows de la app",
-    "description": "Pruebas de interfaz de la app en .tapflow/flows/, que mantiene el agente. Solo se ejecutan cuando se piden.",
-    "open": "Flows de la app: {{count}}",
-    "where": "En el repositorio (.tapflow/flows/). Se ejecutan en el último dispositivo donde se abrió la app.",
-    "runAll": "Ejecutar todos",
-    "run": "Ejecutar {{name}}",
-    "runFailed": "No se pudieron lanzar los flows.",
-    "noDescription": "Sin descripción.",
-    "result": {
-      "passed": "Pasó la última vez",
-      "failed": "Falló la última vez",
-      "skipped": "Omitido la última vez",
-      "none": "Aún sin ejecutar",
-      "invalid": "Tapflow no puede ejecutarlo"
+    },
+    "stepNote": {
+      "review": "Sus ayudantes terminaron: el agente lo comprueba a continuación.",
+      "blocked": "Bloqueado: necesita la atención del agente."
+    },
+    "reviewCount_one": "{{count}} paso por revisar",
+    "reviewCount_other": "{{count}} pasos por revisar",
+    "blockedCount_one": "{{count}} bloqueado",
+    "blockedCount_other": "{{count}} bloqueados",
+    "helper": {
+      "unnamed": "Ayudante",
+      "more": "+{{count}}",
+      "state": {
+        "running": "trabajando",
+        "done": "terminado",
+        "failed": "falló",
+        "blocked": "atascado",
+        "cancelled": "detenido"
+      }
     }
   },
   "runCommand": {
     "run": "Ejecutar en una terminal: {{command}}",
     "started": "Ejecutándose en la terminal"
-  },
-  "appLogs": {
-    "title": "Logs de la app",
-    "description": "{{app}} en {{device}}",
-    "loading": "Cargando el log de la app…",
-    "status": {
-      "live": "En directo",
-      "ended": "Terminado",
-      "crashed": "Se cerró"
-    },
-    "search": "Buscar en el log  ( / )",
-    "regex": "Expresión regular",
-    "regexTitle": "Buscar con una expresión regular",
-    "scope": {
-      "label": "Qué líneas",
-      "app": "Tu app",
-      "all": "Todo",
-      "appTitle": "Las líneas de tu app, más cualquier error o fallo grave en su proceso",
-      "allTitle": "Todas las líneas del proceso de la app, incluidas las de los frameworks del sistema"
-    },
-    "tag": "Etiqueta",
-    "allTags": "Todas las etiquetas",
-    "follow": "Seguir",
-    "copyShown": "Copiar las líneas mostradas",
-    "download": "Descargar el log completo",
-    "levels": {
-      "debug": "Debug",
-      "info": "Info",
-      "warning": "Aviso",
-      "error": "Error",
-      "fault": "Fallo grave"
-    },
-    "levelTitle": "Muestra u oculta este nivel. Opción-clic muestra solo este nivel.",
-    "clearFilters": "Quitar filtros",
-    "invalidRegex": "Esa expresión regular no es válida: {{error}}",
-    "loadFailed": "No se pudo cargar el log.",
-    "retry": "Reintentar",
-    "truncated": "Se descartaron las líneas más antiguas de esta sesión: superó su tamaño máximo.",
-    "loadOlder": "Cargar líneas anteriores",
-    "loadingOlder": "Cargando líneas anteriores…",
-    "missing": "Este log ya no está disponible (se guardan 7 días).",
-    "newLines_one": "{{count}} línea nueva",
-    "newLines_other": "{{count}} líneas nuevas",
-    "showing": "{{shown}} de {{matched}} líneas que coinciden",
-    "hidden_one": "{{count}} oculta por los filtros",
-    "hidden_other": "{{count}} ocultas por los filtros",
-    "noMatches": "Ninguna línea coincide con estos filtros.",
-    "waiting": "Esperando las primeras líneas de la app…",
-    "empty": "Esta sesión no registró ninguna línea.",
-    "iosHint": "iOS: print() nunca llega al log del sistema. Usa Logger, os_log o NSLog para verlo aquí.",
-    "androidHint": "Android: logcat del proceso de la app, System.out incluido.",
-    "thread": "hilo",
-    "system": "sistema",
-    "copyLine": "Copiar",
-    "onlyTag": "Solo esta etiqueta",
-    "context": "Ver en contexto",
-    "crash": {
-      "title": "La app se cerró",
-      "stack_one": "Pila ({{count}} marco)",
-      "stack_other": "Pila ({{count}} marcos)",
-      "more_one": "{{count}} marco más",
-      "more_other": "{{count}} marcos más",
-      "jump": "Ir al cierre",
-      "copy": "Copiar el cierre"
-    },
-    "open": "Logs de la app",
-    "openOn": "Logs de {{device}}",
-    "crashedOn": "Se cerró en {{device}}",
-    "crashedBody": "La app se instaló y se abrió, pero luego se cerró: sus logs muestran el cierre y su pila.",
-    "captureConsole": "Capturar print()",
-    "consoleCaptured": "print() y stderr se capturan: la app se relanzó con su consola apuntando aquí.",
-    "captureFailed": "No se pudo relanzar la app con su consola."
   },
   "appTests": {
     "title": "Tests de la app",
@@ -1943,9 +792,6 @@
     "didNotRun": "no se ejecutó",
     "moreFailures_one": "{{count}} fallo más en la salida",
     "moreFailures_other": "{{count}} fallos más en la salida",
-    "rerun": "Volver a ejecutar",
-    "run": "Ejecutar tests",
-    "runFailed": "No se pudieron iniciar los tests.",
     "clean": "sin avisos",
     "errorsCount_one": "{{count}} error",
     "errorsCount_other": "{{count}} errores",
@@ -1959,164 +805,13 @@
     "lintFailed_one": "Comprobaciones de la app: {{count}} error de lint",
     "lintFailed_other": "Comprobaciones de la app: {{count}} errores de lint"
   },
-  "liveReload": {
-    "failed": "No se pudieron aplicar los cambios.",
-    "mode": {
-      "fast-refresh": "Fast Refresh",
-      "hot-reload": "Hot reload",
-      "rebuild": "Recompilar y relanzar"
-    },
-    "connecting": "conectando con la app…",
-    "applying": "aplicando…",
-    "unavailable": "no disponible",
-    "onSave": "los archivos guardados se aplican solos",
-    "onRequest": "compilación incremental, mismo dispositivo",
-    "apply": "Aplicar cambios",
-    "rebuild": "Recompilar",
-    "restart": "Reinicio en caliente",
-    "restartHint": "Reinicia el código Dart de la app (pierde su estado): para cambios que el hot reload no recoge",
-    "lastSaved": "Al guardar: {{summary}} ({{duration}})",
-    "lastApplied": "Aplicado: {{summary}} ({{duration}})",
-    "lastFailed": "No aplicado: {{summary}}"
-  },
-  "deviceControls": {
-    "button": "Controles del dispositivo",
-    "title": "Controles del dispositivo",
-    "description": "Lo que ve la app en {{device}}: ubicación, enlaces, push, permisos, apariencia, biometría y red.",
-    "loading": "Cargando el dispositivo…",
-    "noDevice": "Esta ejecución no tiene la app en un dispositivo.",
-    "device": "Dispositivo",
-    "failed": "El dispositivo no lo aceptó.",
-    "location": "Ubicación",
-    "latitude": "Latitud",
-    "longitude": "Longitud",
-    "setLocation": "Fijar",
-    "drive": "Simular un trayecto",
-    "clearLocation": "Quitar",
-    "link": "Deep link",
-    "linkPlaceholder": "miapp://ruta o https://…",
-    "open": "Abrir",
-    "push": "Notificación push",
-    "pushTitle": "Título",
-    "pushBody": "Mensaje",
-    "send": "Enviar",
-    "permissions": "Permisos",
-    "permission": "Permiso",
-    "grant": "Conceder",
-    "revoke": "Denegar",
-    "reset": "Volver a preguntar",
-    "appearance": "Apariencia",
-    "light": "Claro",
-    "dark": "Oscuro",
-    "biometrics": "Face ID / huella",
-    "network": "Red",
-    "offline": "Sin conexión",
-    "online": "Con conexión",
-    "biometric": {
-      "match": "Reconocido",
-      "no_match": "No reconocido",
-      "enroll": "Registrar",
-      "unenroll": "Quitar registro"
-    },
-    "services": {
-      "location": "Ubicación (en uso)",
-      "location-always": "Ubicación (siempre)",
-      "camera": "Cámara",
-      "microphone": "Micrófono",
-      "photos": "Fotos",
-      "contacts": "Contactos",
-      "calendar": "Calendario",
-      "reminders": "Recordatorios",
-      "motion": "Movimiento y forma física",
-      "notifications": "Notificaciones"
-    },
-    "places": {
-      "madrid": "Madrid",
-      "london": "Londres",
-      "newYork": "Nueva York",
-      "sanFrancisco": "San Francisco",
-      "tokyo": "Tokio"
-    },
-    "hint": "Cada acción queda también como línea en el log de la app.",
-    "notDeclared": "La app no declara: {{permissions}}.",
-    "done": {
-      "location": "Ubicación fijada en {{latitude}}, {{longitude}}.",
-      "location_route": "Recorriendo un trayecto (unos 2 km a 50 km/h).",
-      "location_clear": "Ubicación simulada quitada.",
-      "open_url": "Abierto {{url}}.",
-      "push": "Push enviado.",
-      "permission_grant": "{{service}}: concedido.",
-      "permission_revoke": "{{service}}: denegado.",
-      "permission_reset": "{{service}}: la app volverá a preguntar.",
-      "appearance": "Apariencia: {{mode}}.",
-      "biometric": "Biometría: {{result}}.",
-      "offline": "El dispositivo está sin conexión (modo avión).",
-      "online": "El dispositivo tiene conexión."
-    },
-    "unsupported": {
-      "ios_permission": "El Simulador de iOS no puede cambiar este permiso desde fuera de la app: lo pide la app y se responde en el dispositivo.",
-      "ios_network": "Un Simulador de iOS comparte la red del Mac. Usa \"Take device offline\" en la ventana del dispositivo.",
-      "android_location_clear": "El emulador de Android conserva su última ubicación: fija otra en su lugar.",
-      "android_push": "Los push de Android llegan por Firebase Cloud Messaging: envía un mensaje de prueba al token FCM de la app desde la consola de Firebase.",
-      "android_permission": "Android no tiene ese permiso.",
-      "android_biometric_enroll": "Registra una huella una vez en Ajustes › Seguridad del emulador (toca el sensor desde el control Fingerprint del emulador); después funcionan Reconocido y No reconocido."
-    }
-  },
-  "appDebug": {
-    "button": "Depurar",
-    "title": "Depurar la app",
-    "description": "La CPU y la memoria de la propia app mientras se ejecuta, y sus peticiones de red.",
-    "view": "Vista",
-    "perf": "Rendimiento",
-    "network": "Red",
-    "networkCount": "Red ({{count}})",
-    "cpu": "CPU",
-    "memory": "Memoria",
-    "cpuDetail": "media {{average}} · pico {{peak}}",
-    "memoryDetail": "pico {{peak}}",
-    "cpuChart": "CPU (% de un núcleo)",
-    "memoryChart": "Memoria",
-    "growing": "La memoria no deja de crecer (~{{amount}} por minuto): si la pantalla está quieta, busca una fuga.",
-    "restarts_one": "La app se reinició {{count}} vez en este intervalo.",
-    "restarts_other": "La app se reinició {{count}} veces en este intervalo.",
-    "perfHint": "Medido cada 2 s sobre el proceso de la app. La memoria es el footprint en iOS (lo que muestra Xcode) y el PSS en Android (lo que muestra Android Studio).",
-    "measuring": "Midiendo… las primeras muestras llegan en unos segundos.",
-    "noRequests": "Aún no hay peticiones.",
-    "unknownUrl": "(URL desconocida)",
-    "reused": "conexión reutilizada",
-    "cached": "en caché",
-    "failed": "falló",
-    "failedOnly": "Solo fallos",
-    "unavailable": "No disponible para esta ejecución.",
-    "unsupported": {
-      "android_network": "Las apps de Android no escriben sus peticiones en el log. Usa el Network Inspector de Android Studio, o regístralas desde la app (un interceptor de logging de OkHttp) y léelas en los logs de la app."
-    },
-    "loading": "Leyendo la app…"
-  },
-  "mobileInstallConflict": {
-    "title": "Una app de {{device}} impide la instalación",
-    "bodyPermission": "{{package}} ya está en el dispositivo y es dueña del permiso {{permission}} que esta app declara. Android solo deja que una app lo declare.",
-    "bodySignature": "{{package}} ya está en el dispositivo, firmada con otra clave. Android no sustituye una app por otra firmada de forma distinta.",
-    "uninstall": "Desinstalar {{package}} y ejecutar de nuevo",
-    "uninstallDoes": "Quita {{package}} de {{device}}: sus datos en ese dispositivo se pierden. Después la prueba se ejecuta de nuevo.",
-    "restarted": "La prueba se está ejecutando de nuevo.",
-    "failed": "No se pudo iniciar la prueba de nuevo."
-  },
-  "mobileLockedDevice": {
-    "title": "{{device}} está bloqueado",
-    "body": "La app está instalada, pero {{device}} tiene un bloqueo de pantalla (PIN, patrón o contraseña) que nadie ha introducido desde que arrancó, y hasta entonces Android no inicia ninguna app. Ábrelo, desbloquéalo y ejecuta de nuevo.",
-    "open": "Abrir {{device}}",
-    "again": "Ejecutar de nuevo",
-    "restarted": "La prueba se está ejecutando de nuevo.",
-    "failed": "No se pudo iniciar la prueba de nuevo."
-  },
   "workspacePlan": {
     "heading": "Espacio de trabajo para esta tarea",
     "checking": "Comprobando lo que ya hay en este ordenador…",
     "unreadable": "No se pudo leer este plan de espacio de trabajo.",
     "newProject": "Proyecto nuevo",
     "extendProject": "Añadir al proyecto «{{project}}»",
-    "forSpec": "para el spec #{{id}}",
+    "forSpec": "para la spec #{{id}}",
     "repositories": "Repositorios",
     "destination": "Destino del clon de {{name}}",
     "action": {
@@ -2159,7 +854,7 @@
     "replyCreated": "Espacio de trabajo listo: he creado el proyecto «{{project}}» (projectId {{projectId}}) con {{repositories}}. La misión está fijada a él; continúa.",
     "replyExtended": "Espacio de trabajo listo: añadido al proyecto «{{project}}» (projectId {{projectId}}): {{repositories}}. Continúa.",
     "replyRepository": "{{name}} (repositoryId {{id}}, {{path}})",
-    "replySpec": "Añadido al spec #{{id}}.",
+    "replySpec": "Añadido a la spec #{{id}}.",
     "creating": "Creando el repositorio…",
     "newRepository": "Repositorio nuevo"
   },
@@ -2200,5 +895,223 @@
   "newSinceAway": {
     "short": "Nuevo",
     "label": "Nuevo desde que te fuiste"
+  },
+  "costDetails": {
+    "own": "Turnos del propio agente",
+    "subagents": "Subagentes",
+    "estimatedHint": "≈ Reparto estimado: el proveedor cobra junto al agente y a sus subagentes; la parte de cada subagente se estima por los tokens que usó. Juntas suman el coste facturado.",
+    "notSplit": "Sin repartir (turnos anteriores)",
+    "estimating": "Estimando el reparto…",
+    "partial": "Reparto parcial: algunos turnos anteriores no tienen historial de sesión que repartir.",
+    "bySubagent": "Por subagente",
+    "byPlanStep": "Por paso del plan (subagentes lanzados en él)",
+    "noStep": "Sin paso del plan",
+    "more_one": "{{count}} más",
+    "more_other": "{{count}} más",
+    "fewer": "Ver menos",
+    "metrics": "Eficiencia",
+    "avgContext": "Contexto por petición",
+    "tokens": "{{tokens}} tokens",
+    "compactions": "Compactaciones",
+    "compactionsDetected": "{{count}} (detectadas)",
+    "perStep": "Coste por paso completado",
+    "perStepValue_one": "{{usd}} · {{count}} paso",
+    "perStepValue_other": "{{usd}} · {{count}} pasos",
+    "replyTime": "Tiempo de respuesta",
+    "replyTimeValue": "mediana {{median}} · p90 {{p90}}",
+    "subagentShare": "{{usd}} del coste del agente"
+  },
+  "steerSend": {
+    "placeholder": "Añade a lo que hace el agente: lo leerá en su siguiente paso",
+    "send": "Enviar",
+    "sendHint": "El agente lee tu mensaje en su siguiente paso, sin detener lo que está haciendo"
+  },
+  "missionHealth": {
+    "healed": {
+      "released-input": "Mensaje entregado",
+      "settled-turn": "Misión desbloqueada",
+      "released-stranded": "Mensaje atascado liberado",
+      "delivered-queue": "Mensajes en espera entregados"
+    },
+    "healedWhy": {
+      "released-input": "El agente estaba ocupado con trabajo en segundo plano y aún no había recibido tu mensaje, así que Specrails lo envió.",
+      "settled-turn": "El agente ya había terminado, pero la misión seguía mostrándolo trabajando.",
+      "released-stranded": "La sesión del agente retuvo tu mensaje sin empezarlo. Envíalo de nuevo si todavía importa.",
+      "delivered-queue": "Había mensajes esperando sin nada en marcha, así que Specrails los entregó."
+    },
+    "continued": "Continuó por su cuenta ({{attempt}} de {{max}} hoy)",
+    "continuedPlain": "Continuó por su cuenta",
+    "capped": "En pausa: alcanzadas {{max}} continuaciones automáticas hoy",
+    "cappedWhy": "Envía un mensaje para continuar o cambia el límite diario en el menú de la misión ▸ Avanzado.",
+    "reason": {
+      "limit": "Su sesión alcanzó el límite de tiempo en segundo plano; retomó el plan abierto donde se quedó.",
+      "stalled": "Su sesión dejó de avanzar; retomó el plan abierto donde se quedó."
+    },
+    "show": "Ver por qué",
+    "hide": "Ocultar",
+    "network": {
+      "resumed": "Volvió la conexión · siguió sola",
+      "resumedByPerson": "Continuó tras cortarse la conexión",
+      "expired": "Dejó de esperar la red tras {{minutes}} min",
+      "cancelled": "Se dejó de esperar la red",
+      "stopped": "Se detuvo mientras esperaba la red",
+      "why": {
+        "resumed": "Se pudo volver a conectar con el proveedor y la misión siguió donde la cortó la conexión, comprobando antes lo que ya estaba hecho. Los mensajes enviados entretanto fueron detrás.",
+        "expired": "El proveedor siguió sin responder durante toda la espera. Reintenta desde la tarjeta cuando vuelva la red.",
+        "cancelled": "Se canceló la espera; los mensajes retenidos se entregaron."
+      }
+    }
+  },
+  "networkWait": {
+    "title": "Se cortó la conexión con {{provider}}",
+    "lostAt": "Se cortó la conexión con {{provider}} a las {{time}}",
+    "body": {
+      "auto": "La misión seguirá sola cuando vuelva la red. Próxima comprobación: {{time}}.",
+      "retryOnce": "Reintentará una vez cuando vuelva la red. Próxima comprobación: {{time}}.",
+      "paused": "La espera está en pausa: nada continúa hasta que reintentes o vuelvas a esperar.",
+      "manual": "La espera terminó. Reintenta cuando vuelva la red."
+    },
+    "held_one": "{{count}} mensaje retenido hasta que continúe",
+    "held_other": "{{count}} mensajes retenidos hasta que continúe",
+    "resume": "Reintentar ahora",
+    "pause": "Pausar",
+    "waitAgain": "Volver a esperar",
+    "cancel": "Dejar de esperar",
+    "failed": "No se pudo cambiar la espera"
+  },
+  "autonomy": {
+    "menu": "Avanzado…",
+    "title": "Avanzado",
+    "planNudge": "Mantener el plan al día",
+    "planNudgeHint": "Cuando el plan deja de reflejar el trabajo en curso, Specrails se lo recuerda al agente en su siguiente paso. En todas las misiones.",
+    "planStaleMinutes": "El plan está desactualizado tras (minutos)",
+    "reset": "Restaurar valores por defecto",
+    "loadFailed": "No se pudieron cargar los ajustes de la misión",
+    "saveFailed": "No se pudieron guardar los ajustes de la misión"
+  },
+  "sessionHandoff": {
+    "marker": "Continuó en una sesión nueva",
+    "show": "Ver el traspaso",
+    "hide": "Ocultar el traspaso",
+    "why": "El contexto del agente había crecido; continuó desde este traspaso en un paso del plan.",
+    "whyPercent": "El contexto del agente estaba al {{percent}} %; continuó desde este traspaso en un paso del plan.",
+    "resumeMarker": "Traspaso guardado para cuando se reanude el Intent",
+    "resumeWhy": "El Intent se pausó; su próxima sesión empieza desde este traspaso en lugar de releer la conversación."
+  },
+  "toolRow": {
+    "status": {
+      "running": "En curso",
+      "done": "Hecho",
+      "failed": "Falló",
+      "noResult": "Sin resultado informado"
+    },
+    "mcp": "MCP",
+    "input": "Entrada",
+    "output": "Salida",
+    "error": "Error",
+    "noOutput": "Sin salida",
+    "waitingOutput": "Esperando el resultado…",
+    "noOutputReported": "Este proveedor no informó ningún resultado de la llamada.",
+    "inputClipped": "Aquí los valores largos se acortan; el agente los recibió completos.",
+    "earlier_one": "{{count}} llamada anterior",
+    "earlier_other": "{{count}} llamadas anteriores",
+    "summary": {
+      "tools_one": "Usó {{count}} herramienta",
+      "tools_other": "Usó {{count}} herramientas",
+      "files_one": "editó {{count}} archivo",
+      "files_other": "editó {{count}} archivos",
+      "failed_one": "{{count}} falló",
+      "failed_other": "{{count}} fallaron"
+    },
+    "diff": {
+      "label": "Cambios en {{path}}",
+      "newContent": "Contenido nuevo",
+      "deleted": "Eliminado",
+      "added": "Añadido:",
+      "removed": "Quitado:",
+      "showMore_one": "Mostrar {{count}} línea más",
+      "showMore_other": "Mostrar {{count}} líneas más",
+      "showLess": "Mostrar menos",
+      "partial": "Parte del cambio (los valores largos se acortaron)."
+    }
+  },
+  "slash": {
+    "group": "Comandos",
+    "current": "actual",
+    "close": "Cerrar",
+    "panelHint": "Esc para cerrar",
+    "needsMission": "Envía un primer mensaje: este comando funciona en una misión ya empezada.",
+    "arg": {
+      "model": "<modelo>",
+      "effort": "<nivel>",
+      "message": "<mensaje>"
+    },
+    "model": {
+      "description": "Cambiar el modelo de la misión (sin nombre: abre el selector)",
+      "group": "Modelos",
+      "unknown": "No hay ningún modelo llamado «{{model}}» para este proveedor.",
+      "done": "Modelo: {{model}}"
+    },
+    "effort": {
+      "description": "Fijar cuánto piensa el agente (sin nivel: abre el selector)",
+      "group": "Esfuerzo",
+      "unknown": "«{{effort}}» no es un nivel aquí. Niveles: {{levels}}.",
+      "done": "Esfuerzo: {{effort}}",
+      "unsupported": "Este modelo no tiene niveles de esfuerzo."
+    },
+    "plan": {
+      "description": "Ver el plan de la misión",
+      "none": "Esta misión aún no tiene plan."
+    },
+    "compact": {
+      "description": "Empezar una sesión nueva a partir de un resumen de esta",
+      "running": "Escribiendo el resumen para una sesión nueva…",
+      "done": "Sesión nueva lista: el próximo mensaje la inicia.",
+      "failed": "No se pudo empezar una sesión nueva"
+    },
+    "interrupt": {
+      "description": "Detener el turno en curso (con un mensaje: interrumpir y decirlo)",
+      "idle": "No hay nada en curso."
+    },
+    "steer": {
+      "description": "Decírselo ya al turno en curso; lo lee en su siguiente paso"
+    },
+    "queue": {
+      "description": "Enviar cuando termine el turno en curso"
+    },
+    "cost": {
+      "description": "Lo que costó esta misión y quién lo gastó",
+      "title": "Coste de la misión",
+      "loading": "Cargando el coste…",
+      "turns_one": "{{count}} turno facturado",
+      "turns_other": "{{count}} turnos facturados",
+      "unpriced_one": "{{count}} turno aún no tiene precio informado.",
+      "unpriced_other": "{{count}} turnos aún no tienen precio informado."
+    },
+    "help": {
+      "description": "Comandos, atajos y menciones",
+      "title": "Ayuda del compositor",
+      "commands": "Comandos",
+      "keys": "Teclas",
+      "mentions": "Menciones",
+      "mentionsBody": "@ un archivo, spec o proyecto (@spec:, @archivo: lo acotan; vale con las letras en orden, p. ej. @agcomp). # una spec por su número.",
+      "passthrough": "Cualquier otro texto que empiece por / se envía al agente tal cual."
+    }
+  },
+  "keys": {
+    "send": "Enviar",
+    "sendChord": "Enviar, aunque haya un menú abierto",
+    "newLine": "Nueva línea",
+    "interrupt": "Interrumpir el turno en curso (Deshacer unos instantes; Esc otra vez: ya)",
+    "editQueued": "Editar el último mensaje en cola (si no: mensajes anteriores)",
+    "focusComposer": "Ir al compositor (otra vez: paleta de comandos)",
+    "pickReply": "Elegir una respuesta sugerida",
+    "interrupting": "Interrumpiendo el turno…",
+    "interruptingHint": "Esc otra vez lo detiene ya."
+  },
+  "automaticTurn": {
+    "generic": "Turno automático",
+    "network": "Turno automático · Retoma tras el corte",
+    "rail": "Turno automático · Supervisor del rail"
   }
 }

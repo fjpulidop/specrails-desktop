@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Sparkles } from 'lucide-react'
-import { BuilderHalo } from '../../builder/components/project-builder/BuilderHalo'
+import { Halo } from '../../../components/Halo'
 import { setEffectsPrefs, useEffectsPrefs } from '../lib/effects-prefs'
 import { Switch } from '../../../components/ui/switch'
 import { SettingsCard } from './SettingsCard'
@@ -36,7 +36,7 @@ export function EffectsSection() {
             <div className="mt-3">
               <p className="mb-1.5 text-label text-muted-foreground">{t('effects.preview')}</p>
               <div className="relative max-w-sm rounded-xl border border-border/60 bg-background/60 px-3 py-2" data-testid="effects-thinking-halo-preview" data-active={prefs.agentThinkingHalo}>
-                <BuilderHalo active={prefs.agentThinkingHalo} radius="0.75rem" inset={-3} fadeInMs={450} fadeOutMs={800} />
+                <Halo active={prefs.agentThinkingHalo} radius="0.75rem" inset={-3} fadeInMs={450} fadeOutMs={800} />
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   {/* Mirrors the composer's thinking lamp: the working state. */}
                   <RunStateDot state="working" />

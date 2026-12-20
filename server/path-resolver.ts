@@ -42,8 +42,8 @@ export function ensureWindowsBaseEnv(): void {
   }
 }
 
-export type PathSource = 'inherited' | 'fast-path' | 'login-shell' | 'bundled'
-export type LoginShellStatus = 'ok' | 'skipped' | 'timeout' | 'error'
+type PathSource = 'inherited' | 'fast-path' | 'login-shell' | 'bundled'
+type LoginShellStatus = 'ok' | 'skipped' | 'timeout' | 'error'
 
 interface PathDiagnostic {
   pathSegments: string[]
@@ -188,22 +188,6 @@ function windowsGlobalBinDirs(): string[] {
     dirs.push(path.join(systemRoot, 'System32', 'Wbem'))
   }
   return dirs
-}
-
-/**
- * Returns the absolute path to the bundled runtimes directory.
- * Only valid when SPECRAILS_IS_DESKTOP=1 and SPECRAILS_BUNDLED_RUNTIMES_PATH is set.
- * Throws if the env var is missing.
- */
-export function resolveBundledRuntimePath(): string {
-  const raw = process.env.SPECRAILS_BUNDLED_RUNTIMES_PATH
-  if (!raw) {
-    throw new Error(
-      '[path-resolver] resolveBundledRuntimePath() called but SPECRAILS_BUNDLED_RUNTIMES_PATH is not set'
-    )
-  }
-  // Strip the `\\?\` verbatim prefix (Tauri resource_dir) — see ensureWindowsBaseEnv.
-  return stripWindowsVerbatimPrefix(raw)
 }
 
 /**
@@ -615,7 +599,7 @@ export function resolveLoginShellProbeTimeoutMs(env: NodeJS.ProcessEnv = process
  * complete (whatever the exit status); `skipped` means no probe was needed or
  * allowed (Windows, tests, nothing missing). Never contains anything but the
  * requested names' values, which callers must keep out of logs and payloads. */
-export type LoginShellEnvProbeStatus = 'ok' | 'timeout' | 'failed' | 'skipped'
+type LoginShellEnvProbeStatus = 'ok' | 'timeout' | 'failed' | 'skipped'
 
 export interface LoginShellEnvProbe {
   /** Recovered non-empty values for the probed names only. */
@@ -762,27 +746,6 @@ export function readEnvFromLoginShellSyncDetailed(
   return settleLoginShellProbe(stdout, wanted, shell, typeof res.status === 'number' ? res.status : null, isSpawnSyncTimeout(res))
 }
 
-/** Read missing configured names without mutating the caller's or global env.
- * Callers own any cache so project credentials cannot leak across scopes. */
-export function readEnvFromLoginShellSync(
-  names: readonly string[],
-  opts: { env?: NodeJS.ProcessEnv; timeoutMs?: number; spawnSyncFn?: typeof spawnSync } = {},
-): NodeJS.ProcessEnv {
-  return readEnvFromLoginShellSyncDetailed(names, opts).values
-}
-
-/** Compatibility backfill for callers that intentionally augment process.env.
- * Failed probes remain retryable; successful names are already present. */
-export function augmentEnvFromLoginShellSync(
-  names: readonly string[],
-  opts: { timeoutMs?: number; spawnSyncFn?: typeof spawnSync } = {},
-): void {
-  const recovered = readEnvFromLoginShellSync(names, opts)
-  for (const [key, value] of Object.entries(recovered)) {
-    if (value && !process.env[key]) process.env[key] = value
-  }
-}
-
 /** Startup backfill for the built-in provider auth variables. */
 export async function augmentAuthEnvFromLoginShell(opts: AugmentOptions = {}): Promise<void> {
   await augmentEnvFromLoginShell(AUTH_ENV_VARS, opts)
@@ -840,7 +803,7 @@ const PROJECT_PATH_END = '__SPECRAILS_LOGIN_PATH_END__'
 const PROJECT_PATH_TIMEOUT_MS = 5000
 /** Login-shell PATH per shell + inherited PATH; null = the probe could not tell. */
 const projectLoginPathCache = new Map<string, string | null>()
-export type ProjectLoginPathProbe = (shell: string, env: NodeJS.ProcessEnv) => string | null
+type ProjectLoginPathProbe = (shell: string, env: NodeJS.ProcessEnv) => string | null
 
 function probeProjectLoginPath(shell: string, env: NodeJS.ProcessEnv): string | null {
   // Same invocation as Core (`-l -c`, non-interactive) so both sides resolve the same PATH.

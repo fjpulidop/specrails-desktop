@@ -11,9 +11,7 @@
 //     "cached":N,"total_tokens":N,"duration_ms":N}}
 //
 // Differences vs codex: Gemini reports tokens but NOT cost, so `nativeCostUsd`
-// is false and cost is estimated downstream via server/modules/accounting/runtime/pricing.ts. Gemini DOES
-// emit OTLP natively via `GEMINI_TELEMETRY_*` env (set by QueueManager), so
-// `nativeOtelEnv` is true — no synthetic bridge. There is no `--system-prompt`
+// is false and cost is estimated downstream via server/modules/accounting/runtime/pricing.ts. There is no `--system-prompt`
 // flag (the CLI uses the `GEMINI_SYSTEM_MD` env), so `systemPromptArg` is false
 // and the system prompt is folded for non-Explore actions; Explore turns trust
 // the app-managed GEMINI.md in explore-cwd, exactly like codex/AGENTS.md.
@@ -22,8 +20,6 @@
 // here follow the documented 0.11 contract; they are guarded by the beta flag
 // (SPECRAILS_GEMINI_BETA) and MUST be re-validated against a real binary via the
 // fixtures before the gate is removed. Parsing is tolerant of missing fields.
-//
-// Spec: openspec/specs/multi-provider-architecture/spec.md
 
 import { safeProviderSessionId } from './session-id'
 import { probeCliBinary } from '../binary-probe'
@@ -42,7 +38,7 @@ import type {
 // Floor where `--output-format stream-json` + headless `--resume` are available.
 const GEMINI_MIN_VERSION = '0.11.0'
 
-// Curated GA-id catalog (see docs/gemini-cli-provider-study.md §2). Preview ids
+// Curated GA-id catalog. Preview ids
 // rotate, so we pin concrete ids that pricing.ts has rows for.
 const GEMINI_MODELS = [
   { value: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash', default: true as const },
@@ -90,21 +86,14 @@ function buildGeminiArgs(action: SpawnAction, opts: SpawnOptions): string[] {
       return ['-p', opts.prompt, ...model, ...STREAM_JSON_FLAGS, '--resume', safeProviderSessionId(opts.sessionId, 'gemini'), ...approvalFlags(opts), ...(opts.extraArgs ?? [])]
     }
     case 'chat-stream': {
-      // Gemini has no persistent-stdin multi-turn transport; the Explore
-      // fast-path gates on capabilities.persistentStdin (omitted), so this is
-      // never reached. Throw defensively rather than emit a broken argv.
+      // Gemini has no persistent-stdin multi-turn transport and nothing asks it
+      // for one. Throw defensively rather than emit a broken argv.
       throw new Error('gemini does not support persistent stdin streaming (chat-stream)')
     }
     case 'spec-gen':
-    case 'agent-refine':
     case 'auto-title':
-    case 'setup-enrich':
     case 'rail-job': {
       return ['-p', fold(opts.systemPrompt, opts.prompt), ...model, ...STREAM_JSON_FLAGS, ...approvalFlags(opts), ...(opts.extraArgs ?? [])]
-    }
-    case 'setup-enrich-resume': {
-      if (!opts.sessionId) throw new Error(`${action} requires sessionId`)
-      return ['-p', fold(opts.systemPrompt, opts.prompt), ...model, ...STREAM_JSON_FLAGS, '--resume', safeProviderSessionId(opts.sessionId, 'gemini'), ...approvalFlags(opts), ...(opts.extraArgs ?? [])]
     }
   }
 }
@@ -236,16 +225,14 @@ export const geminiAdapter = {
   binary: 'gemini',
   // API-key, Vertex and ADC auth plus CLI home/config.
   envAllowlist: ['GEMINI_*', 'GOOGLE_API_KEY', 'GOOGLE_APPLICATION_CREDENTIALS', 'GOOGLE_CLOUD_PROJECT', 'GOOGLE_CLOUD_LOCATION', 'GOOGLE_GENAI_USE_VERTEXAI', 'CLOUDSDK_CONFIG'],
+  apiOrigin: (env: Readonly<Record<string, string | undefined>>) => env.GOOGLE_GENAI_USE_VERTEXAI === 'true' ? 'https://aiplatform.googleapis.com' : 'https://generativelanguage.googleapis.com',
   minCliVersion: GEMINI_MIN_VERSION,
   projectDirName: '.gemini',
   instructionsFilename: 'GEMINI.md',
   mcpRegistration: 'project-json',
   capabilities: {
     nativeResume: true,
-    nativeStreamJson: true,
     nativeCostUsd: false,
-    nativeOtelEnv: true,
-    profileEnvSupport: true,
     systemPromptArg: false,
     // gemini-cli has NO per-invocation reasoning-effort flag (thinking levels
     // require settings.json `thinkingConfig` + custom model aliases, not a
@@ -254,17 +241,9 @@ export const geminiAdapter = {
     // No dedicated image flag; `@path` in the prompt is unverified for vision
     // under `-p`. Disabled until a live smoke-test passes (design D22).
     supportsImageInput: false,
-    structuredActions: false,
     // Gemini plan approval mode is verified read-only; its existing `none`
     // path maps to --yolo and therefore is not an output-only boundary.
     toolPolicies: ['read-only'],
-    profiles: false,
-    customRoles: false,
-    // Non-interactive Freestyle verified with a real run (Core spawns trust the
-    // workspace via GEMINI_CLI_TRUST_WORKSPACE); interactive stays Claude only.
-    // Evidence: openspec/changes/freestyle-codex-gemini/design.md.
-    freestyle: true,
-    userMcp: false,
   },
   modelCatalog: () => GEMINI_MODELS,
   defaultModel: () => 'gemini-3.5-flash',
@@ -273,8 +252,6 @@ export const geminiAdapter = {
   parseStreamLine: parseGeminiStreamLine,
   extractResult: extractGeminiResult,
   projectMcpPath: (root: string) => path.join(root, '.gemini', 'settings.json'),
-  customRolePath: (root: string, roleId: string) =>
-    path.join(root, '.gemini', 'agents', `${roleId}.md`),
   baselineAgents: () => ['sr-architect', 'sr-developer', 'sr-reviewer'],
   detectInstalled: detectGeminiInstalled,
   // Pre-acknowledge the project's custom subagents so they load in headless

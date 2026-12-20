@@ -18,13 +18,13 @@
  * project data), and `resetStartupQueueForTests` clears it.
  */
 
-export type StartupSignal = 'crash' | 'resume'
-export type TourDecision = 'pending' | 'show' | 'defer'
+type StartupSignal = 'crash' | 'resume'
+type TourDecision = 'pending' | 'show' | 'defer'
 
 /** How long the tour waits for the crash and resume reports before deciding without them. */
 export const DECIDE_TIMEOUT_MS = 6_000
 /** Quiet time (no input, no modal) before the update card may appear. */
-export const UPDATE_IDLE_MS = 30_000
+const UPDATE_IDLE_MS = 30_000
 
 interface State {
   reports: Partial<Record<StartupSignal, boolean>>

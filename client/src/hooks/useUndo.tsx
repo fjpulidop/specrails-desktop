@@ -43,7 +43,7 @@ interface UndoEntry {
   done: boolean
 }
 
-export interface UndoApi {
+interface UndoApi {
   /** Apply-then-undoable: shows the toast and registers ⌘Z. Returns false when there is no undo surface (nothing was shown). */
   pushUndo: (request: UndoRequest) => boolean
   /** Undo the latest live entry of the active project. Returns whether one ran. */

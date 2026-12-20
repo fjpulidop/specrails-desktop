@@ -12,14 +12,14 @@ import { resolveBundledNodeExe } from '../../../path-resolver'
 import { resolveSpecrailsHome } from '../../../util/specrails-home'
 import { BROWSE_TOOL_SOURCE, BROWSE_TOOL_VERSION } from '../tool/browse-tool-bundle.generated'
 
-export const BROWSE_TOOL_NAME = 'specrails-browse'
+const BROWSE_TOOL_NAME = 'specrails-browse'
 
 export function browseToolDir(specrailsHome: string = resolveSpecrailsHome()): string {
   return path.join(specrailsHome, '.specrails', 'browser-tool')
 }
 
 /** Playwright's Chromium for the tool when the app ships none: Specrails-owned, never the global cache. */
-export function browseBrowsersDir(specrailsHome: string = resolveSpecrailsHome()): string {
+function browseBrowsersDir(specrailsHome: string = resolveSpecrailsHome()): string {
   return path.join(specrailsHome, '.specrails', 'browsers')
 }
 
@@ -39,7 +39,7 @@ export function resolvePlaywrightDir(env: NodeJS.ProcessEnv = process.env, execP
 
 const shQuote = (value: string): string => `'${value.replace(/'/g, `'\\''`)}'`
 
-export interface BrowseLauncherInput {
+interface BrowseLauncherInput {
   node: string
   script: string
   playwrightDir: string
@@ -70,7 +70,7 @@ function writeIfChanged(file: string, body: string, mode: number): void {
 
 let installedLauncher: string | null = null
 
-export interface EnsureBrowseToolOptions {
+interface EnsureBrowseToolOptions {
   specrailsHome?: string
   /** The app's bundled Chromium, when it ships one. */
   chromium?: string | null
@@ -116,7 +116,7 @@ export function ensureBrowseTool(options: EnsureBrowseToolOptions = {}): string 
 
 /** Env a run process receives: the launcher, when installed. Empty otherwise. */
 /** Where a run's browser captures land: inside its checkout, never committed (see PR_NEVER_STAGE_PATHS). */
-export const BROWSE_EVIDENCE_DIR = '.specrails/browser-evidence'
+const BROWSE_EVIDENCE_DIR = '.specrails/browser-evidence'
 
 export function runBrowseToolEnv(worktreePath?: string | null): Record<string, string> {
   if (!installedLauncher) return {}

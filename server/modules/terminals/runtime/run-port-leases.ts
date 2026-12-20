@@ -25,7 +25,7 @@ import {
 
 const FILE_VERSION = 1
 
-export interface RunPortLeaseTableOptions {
+interface RunPortLeaseTableOptions {
   /** Specrails home (default: SPECRAILS_REGISTRY_HOME or the OS home). */
   home?: () => string
   area?: () => RunPortArea
@@ -193,7 +193,7 @@ export function createRunPortLeaseTable(options: RunPortLeaseTableOptions = {}) 
   }
 }
 
-export type RunPortLeaseTable = ReturnType<typeof createRunPortLeaseTable>
+type RunPortLeaseTable = ReturnType<typeof createRunPortLeaseTable>
 
 /** The app-wide table. */
 export const runPortLeases: RunPortLeaseTable = createRunPortLeaseTable()

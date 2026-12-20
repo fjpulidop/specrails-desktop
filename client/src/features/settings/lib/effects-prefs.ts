@@ -5,14 +5,14 @@ import { useSyncExternalStore } from 'react'
 // like the OS-notification prefs, with a tiny external store so every
 // mounted surface re-renders the moment a switch flips.
 
-export interface EffectsPrefs {
+interface EffectsPrefs {
   /** The Builder's orbiting halo around the agent composer while a turn is
    *  thinking / writing (fade in on start, fade out on settle). */
   agentThinkingHalo: boolean
 }
 
 export const EFFECTS_PREFS_KEY = 'specrails-desktop:effects'
-export const EFFECTS_PREFS_EVENT = 'specrails:effects-changed'
+const EFFECTS_PREFS_EVENT = 'specrails:effects-changed'
 
 export const DEFAULT_EFFECTS_PREFS: EffectsPrefs = { agentThinkingHalo: true }
 

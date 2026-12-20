@@ -14,7 +14,6 @@ vi.mock('sonner', () => ({
 vi.mock('../../../../lib/origin', () => ({ API_ORIGIN: '' }))
 
 import { AgentGitBar } from '../AgentGitBar'
-import { notifyGitChanged } from '../../../code/lib/git-refresh'
 
 const INFO = {
   git: true,
@@ -172,21 +171,6 @@ describe('AgentGitBar', () => {
     expect(screen.getByRole('button', { name: 'Branch' })).toHaveTextContent('second-project')
   })
 
-  it('ignores an old status read that settles after checkout', async () => {
-    let finishOld!: (response: unknown) => void
-    global.fetch = vi.fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => INFO })
-      .mockImplementationOnce(() => new Promise((resolve) => { finishOld = resolve }))
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ ...INFO, branch: 'feature' }) })
-    render(<AgentGitBar projectId="p1" />)
-    await screen.findByRole('button', { name: 'Branch' })
-    act(() => notifyGitChanged('p1'))
-    await openDropdown()
-    await act(async () => { fireEvent.click(screen.getByRole('option', { name: /feature/ })) })
-    expect(screen.getByRole('button', { name: 'Branch' })).toHaveTextContent('feature')
-    await act(async () => { finishOld({ ok: true, json: async () => INFO }) })
-    expect(screen.getByRole('button', { name: 'Branch' })).toHaveTextContent('feature')
-  })
   it('renders the themed branch trigger and the last commit', async () => {
     mockFetchSequence([() => ({ body: INFO })])
     render(<AgentGitBar projectId="p1" />)
@@ -197,25 +181,6 @@ describe('AgentGitBar', () => {
     expect(screen.queryByLabelText('Uncommitted changes')).not.toBeInTheDocument()
     // Never the OS-native select — the dropdown is our own themed listbox.
     expect(document.querySelector('select')).toBeNull()
-  })
-
-  it('refreshes immediately when a git-changed notification targets its project', async () => {
-    mockFetchSequence([
-      () => ({ body: INFO }),
-      () => ({ body: { ...INFO, branch: 'feature' } }),
-    ])
-    render(<AgentGitBar projectId="p1" />)
-    const trigger = await screen.findByRole('button', { name: 'Branch' })
-    await waitFor(() => expect(trigger.textContent).toContain('main'))
-
-    // A mutation in ANOTHER project must not trigger a refetch here.
-    act(() => notifyGitChanged('other-project'))
-    expect(global.fetch).toHaveBeenCalledTimes(1)
-
-    // PR-card Checkout notifies for THIS project → the strip refetches now.
-    act(() => notifyGitChanged('p1'))
-    await waitFor(() => expect(trigger.textContent).toContain('feature'))
-    expect(global.fetch).toHaveBeenCalledTimes(2)
   })
 
   it('renders nothing when the project is not a git repo', async () => {

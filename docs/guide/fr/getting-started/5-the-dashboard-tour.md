@@ -1,53 +1,53 @@
 # Repérez-vous
 
-Specrails a deux modes pour un même projet. Mission, où vous commencez, est une conversation avec un agent. Le Tableau montre vos specs et les exécutions qui les construisent.
+Specrails a deux modes pour un même projet. Mission, où vous commencez, est une conversation avec un agent. Le Tableau montre vos Specs et les rails qui les construisent.
 
 ## Mission ou Tableau
 
-Passez de l'un à l'autre avec **Mission** et **Tableau** en haut de la barre latérale gauche. Rien n'est perdu : une spec créée dans une mission figure sur le Tableau, et une exécution lancée depuis le Tableau apparaît dans le panneau latéral de la mission.
+Passez de l'un à l'autre avec **Mission** et **Tableau** en haut de la barre latérale gauche. Rien n'est perdu : une Spec enregistrée dans une mission figure sur le Tableau, et une Spec lancée depuis le Tableau ouvre sa propre conversation. Sur une nouvelle installation, le sélecteur apparaît avec votre première Spec ; voir [ce qui apparaît, et quand](8-glossary.md#interface-level).
 
 | | Mission | Tableau |
 | --- | --- | --- |
-| **Ce que vous voyez** | Une conversation | Des listes de specs, et des rails qui les exécutent |
-| **Comment vous travaillez** | Vous dites ce que vous voulez ; l'agent le fait ou le propose | Vous choisissez des specs, les placez sur des rails et les lancez |
-| **Idéal pour** | Explorer, décider, petits changements, ne pas savoir par où commencer | Planifier beaucoup de specs, en exécuter plusieurs à la fois |
-| **Qui lance les exécutions** | L'agent, dans le niveau que vous autorisez, ou vous | Vous |
+| **Ce que vous voyez** | Une conversation | Vos Specs, et les rails qui les construisent |
+| **Comment vous travaillez** | Vous dites ce que vous voulez ; l'agent le définit avec vous et le construit | Vous parcourez toutes les Specs d'un coup d'œil, les lancez, les enchaînez et les suivez |
+| **Idéal pour** | Explorer, décider, construire avec l'agent | Tout voir, laisser plusieurs Specs se construire en même temps |
 
-Une bonne règle : commencez dans Mission. Passez au Tableau quand vous savez quoi construire et voulez organiser ou exécuter plusieurs specs. Vous pouvez quand même solliciter l'agent depuis le Tableau : **Cmd+Shift+A** (**Ctrl+Shift+A**) y ouvre le chat de l'agent.
+Une bonne règle : commencez dans Mission. Passez au Tableau pour voir où en est chaque Spec.
 
 ## Mission
 
-Choisissez **Nouvelle mission** et écrivez ce que vous voulez dans la zone de saisie. Avant d'envoyer, vérifiez trois choses :
+Choisissez **Nouvelle mission**, choisissez le projet, le modèle d'IA et l'effort, et écrivez ce que vous voulez. Voir [votre première mission](../missions/1-first-mission.md).
 
-- **Le projet** sur lequel l'agent travaillera, ainsi que le modèle d'IA et l'effort.
-- **Le niveau** : ce que l'agent a le droit de faire. Cliquez dessus ou appuyez sur **Shift+Tab** pour le changer. Une nouvelle installation démarre en **Autonome**.
-
-| Niveau | L'agent peut |
-| --- | --- |
-| **Observer** | Seulement lire |
-| **Modifier** | Créer et changer des choses que vous pouvez annuler |
-| **Opérer** | Aussi lancer des exécutions d'IA, qui coûtent de l'argent |
-| **Autonome** | Aussi supprimer et arrêter des choses |
-
-- **Partir d'un problème**, si vous ne savez pas quoi demander : l'agent convient d'abord avec vous de l'[intent](../missions/6-intent-mode.md).
-
-Le **panneau latéral** à droite ouvre le travail sans quitter la conversation : **Jobs**, **Specs**, **Analytics**, **Navigateur**, **Terminal** et **Fichiers**. Il démarre masqué ; affichez-le avec le bouton à l'extrémité droite de la barre de titre.
-
-Ensuite : [votre première mission](../missions/1-first-mission.md).
+Le **panneau latéral** à droite ouvre le travail sans quitter la conversation : **Rails**, **Specs**, **Analytics**, **Navigateur**, **Terminal** et **Fichiers**. Il démarre masqué ; affichez-le avec le bouton à l'extrémité droite de la barre de titre.
 
 ## Tableau
 
-Le Tableau montre les [specs](../specs/1-specs-and-the-backlog.md) du projet et ses [rails](../pipeline/1-rails-and-jobs.md). Ajoutez une spec, glissez-la sur un rail et appuyez sur lecture. Le rail la construit dans une copie séparée de votre code : plusieurs rails peuvent donc tourner en même temps. Quand une exécution se termine, le rail demande votre revue.
+Le Tableau montre les [Specs](../specs/1-specs-and-the-board.md) du projet, chaque carte avec l'état de sa Spec. À côté, les [rails](../building/1-live-or-alone.md#rails-list) listent les Specs que l'agent construit seul, avec les [chaînes](../building/4-chains.md) au-dessus. **Nouvelle spec** ouvre une nouvelle mission : chaque Spec naît d'une conversation.
 
-Sur le Tableau, la barre latérale droite contient les pages du projet : **Tableau de bord**, **Jobs**, **Analytics**, **Code** et **Paramètres du projet**.
+La barre latérale droite contient les pages du projet : **Tableau de bord**, **Analytics**, **Code** et **Paramètres du projet**.
 
 ## Ce que les deux modes partagent
 
-- **Barre latérale gauche** : le sélecteur de mode, **Loops**, **Plugins**, et vos projets avec leurs missions. Chaque barre latérale est affichée ou masquée. Utilisez les boutons aux extrémités de la barre de titre ; faites glisser le bord d'une barre latérale pour la redimensionner.
-- **Barre de titre** : **Tableau en direct**, **Analytics de tous les projets**, **Companion**, **Docs**, **Paramètres** et **À traiter**. Avec un thème Graphite, un soleil ou une lune bascule entre clair et sombre. Voir [recherche, À traiter et Tableau en direct](7-search-inbox-and-live-board.md).
-- Les boutons **Précédent** et **Avancer** de la barre de titre ramènent aux endroits déjà visités. Faites un clic droit sur l'un d'eux pour voir la liste.
+- **Barre latérale gauche** : le sélecteur de mode, **Plugins**, et vos projets avec leurs missions. Chaque barre latérale est affichée ou masquée. Utilisez les boutons aux extrémités de la barre de titre ; faites glisser le bord d'une barre latérale pour la redimensionner.
+- **Barre de titre** : **Analytics de tous les projets**, **Companion**, **Docs**, **Paramètres** et [À traiter](7-the-inbox.md). Avec un thème Graphite, un soleil ou une lune bascule entre clair et sombre.
+- Les boutons **Précédent** et **Suivant** de la barre de titre ramènent aux endroits déjà visités. Faites un clic droit sur l'un d'eux pour voir la liste.
 
-Dans l'application native, les Paramètres s'ouvrent dans leur propre fenêtre, tout comme une [mission](../missions/5-mission-windows.md). Dans Mission, c'est aussi le cas des Loops, des Plugins et des détails d'un job.
+Dans l'application native, les Paramètres s'ouvrent dans leur propre fenêtre, tout comme une [mission](../missions/5-mission-windows.md).
+
+## Chercher et agir avec ⌘K
+
+Appuyez sur **Cmd+K** (**Ctrl+K** sous Windows et Linux). Avec un champ vide, **Reprendre** liste vos missions les plus récentes ; **Cmd/Ctrl+1** à **6** en ouvre une directement. Tapez pour chercher des missions, des projets et des Specs, ou commencez par un préfixe pour chercher dans une seule source :
+
+| Préfixe | Cherche |
+| --- | --- |
+| `#` | Les Specs du projet ouvert ; `#12` trouve la Spec 12 |
+| `@` | Les missions, par titre et contenu de la conversation |
+| `/` | Les réglages de Desktop et du projet, ouverts au bon bloc |
+| `f:` | Les fichiers du projet ouvert |
+| `?` | Les pages et les titres de ce guide |
+| `>` | Les actions |
+
+La recherche ignore la casse et les accents. Les actions n'apparaissent que là où elles fonctionnent, et chacune affiche son raccourci clavier.
 
 ## La barre d'état
 
@@ -69,7 +69,6 @@ Appuyez sur **?** pour la liste complète ; son champ de recherche cherche aussi
 | **Cmd+B**, **Option+Cmd+B** | Afficher ou masquer la barre latérale gauche ou droite |
 | **Cmd+J** | Afficher ou masquer le terminal |
 | **Cmd+Shift+I** (**Ctrl+Alt+I**) | À traiter |
-| **Cmd+Shift+B** | Tableau en direct |
 | **Option+Cmd+1** à **9** | Changer de projet |
 | **Cmd+[**, **Cmd+]** (aussi **Alt+←**, **Alt+→**) | Précédent, suivant |
 | **Cmd+Z** | Annuler le dernier changement |
@@ -78,10 +77,9 @@ Dans une mission :
 
 | Touches | Effet |
 | --- | --- |
-| **Shift+Tab** | Changer le niveau de l'agent |
-| **↑** | Rappeler votre dernier prompt, depuis une zone de saisie vide |
-| **Option+R** | Aller à la barre d'exécution de la mission |
-| **P**, **H** | Mettre en pause ou remettre l'Intent, la barre d'exécution étant ciblée |
+| **↑** | Modifier un message en file d'attente, depuis une zone de saisie vide |
+| **/**, **@** | Commandes, mentions |
+| **Esc** | Interrompre le tour de l'agent |
 | **Option+Cmd+[**, **Option+Cmd+]** | Passer d'un panneau divisé à l'autre |
 | **Cmd+Shift+Enter** | Agrandir ou restaurer un panneau |
 
@@ -89,8 +87,7 @@ Sur le Tableau :
 
 | Touches | Effet |
 | --- | --- |
-| **Cmd+1** à **5** | Tableau de bord, Jobs, Analytics, Agents, Code |
-| **Cmd+Shift+A** | Chat de l'agent |
-| **X** | Sélectionner la spec ciblée |
-| **M** | Déplacer la spec ciblée vers un statut ou un rail |
-| **Cmd+A** | Sélectionner toutes les specs de la colonne |
+| **J**, **K** | Spec suivante, précédente |
+| **X** | Sélectionner la Spec ciblée |
+| **M** | Déplacer la Spec ciblée |
+| **Cmd+A** | Sélectionner toutes les Specs de la colonne |

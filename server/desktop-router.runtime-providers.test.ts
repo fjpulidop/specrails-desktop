@@ -11,9 +11,7 @@ vi.mock('./local-engine-detection', async (importActual) => {
   return { ...actual, probeConnection: mocks.probe }
 })
 
-import { createDesktopRouter } from './desktop-router'
-import { initDesktopDb } from './desktop-db'
-import type { ProjectRegistry } from './project-registry'
+import { registerRuntimeProviderRoutes } from './desktop-router-runtime-providers'
 import { hasAdapter, unregisterAdapter, _clearForTests, register } from './providers/registry'
 import { claudeAdapter } from './providers/claude-adapter'
 import { _resetDetectionForTests, refreshDetection } from './provider-detection'
@@ -38,10 +36,10 @@ describe('desktop-router /runtime-providers (local engines)', () => {
     delete process.env.SPECRAILS_LOCAL_ENGINES
     home = fs.mkdtempSync(path.join(os.tmpdir(), 'rp-home-'))
     vi.spyOn(os, 'homedir').mockReturnValue(home)
-    const desktopDb = initDesktopDb(':memory:')
-    const registry = { desktopDb, listContexts: vi.fn(() => []), getContext: vi.fn(), getProjectRow: vi.fn(), installedProvidersUnion: vi.fn(() => ['claude']) } as unknown as ProjectRegistry
     broadcast = vi.fn()
-    app = express(); app.use(express.json()); app.use('/api', createDesktopRouter(registry, broadcast))
+    const router = express.Router()
+    registerRuntimeProviderRoutes(router, { broadcast })
+    app = express(); app.use(express.json()); app.use('/api', router)
   })
   afterEach(() => {
     unregisterAdapter('local'); unregisterAdapter('lan-box'); _clearForTests()
@@ -104,6 +102,18 @@ describe('desktop-router /runtime-providers (local engines)', () => {
     res = await request(app).put('/api/runtime-providers').send({ providers: [cli, { ...local, rates: { inputPer1M: -1, outputPer1M: 0 } }] })
     expect(res.status).toBe(400)
     expect(hasAdapter('local')).toBe(false)
+  })
+
+  it('PUT refuses a body without connections and a URL that carries a credential, without echoing it or saving anything', async () => {
+    for (const body of [{}, { providers: [] }, { providers: 'claude' }]) {
+      const res = await request(app).put('/api/runtime-providers').send(body)
+      expect(res.status).toBe(400)
+      expect(res.body.message).toContain('At least one provider connection is required')
+    }
+    const res = await request(app).put('/api/runtime-providers').send({ providers: [cli, { ...local, baseUrl: 'https://user:sensitive-submitted-value@host/v1' }] })
+    expect(res.status).toBe(400)
+    expect(JSON.stringify(res.body)).not.toContain('sensitive-submitted-value')
+    expect(fs.existsSync(path.join(home, '.specrails', 'runtime-providers.json'))).toBe(false)
   })
 
   it('PUT survives a failing re-probe (save still answers 200)', async () => {

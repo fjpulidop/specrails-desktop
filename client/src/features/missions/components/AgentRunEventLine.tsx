@@ -1,35 +1,32 @@
 // ─── History event line ───────────────────────────────────────────────────────
-// What HAPPENED to a run (or to the mission's mode), as one compact line in its
-// chronological slot: "Launched on Rail 1 · #249", "Failed while deriving the
-// spec", "Back to Intent", "Entered Intent · feat/…". Never the live state — that
-// is the run strip's job. A line can open its run (the strip panel when live)
-// or expand its settled card in place.
+// Something that HAPPENED in the mission, as one compact line in its
+// chronological slot: "Continued in a fresh session", "Waited for the network",
+// "Changed from an MCP client". A line can expand a card in place.
 
 import type { ReactNode } from 'react'
 import { ChevronRight, type LucideIcon } from 'lucide-react'
 import { cn } from '../../../lib/utils'
 
-export type RunEventTone = 'neutral' | 'failed' | 'warning' | 'success' | 'flow'
+type RunEventTone = 'neutral' | 'failed' | 'warning' | 'success'
 
 const ICON_TONE: Readonly<Record<RunEventTone, string>> = Object.freeze({
   neutral: 'text-muted-foreground',
   failed: 'text-destructive',
   warning: 'text-accent-warning',
   success: 'text-accent-success',
-  flow: 'text-accent-intent',
 })
 
-export interface AgentRunEventLineProps {
+interface AgentRunEventLineProps {
   icon: LucideIcon
   tone?: RunEventTone
   children: ReactNode
   /** Secondary detail after the event, muted. */
   detail?: ReactNode
-  /** Opens the run (or toggles its card when `expanded` is set). */
+  /** Activates the line (or toggles its card when `expanded` is set). */
   onActivate?: () => void
   /** Present when the line expands a card in place. */
   expanded?: boolean
-  /** Accessible name of the action (e.g. "Show the run"). */
+  /** Accessible name of the action (e.g. "Show the details"). */
   actionLabel?: string
   testId?: string
   attributes?: Readonly<Record<`data-${string}`, string>>

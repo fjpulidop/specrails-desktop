@@ -4,7 +4,7 @@ import { getDesktopSetting, setDesktopSetting } from '../../../desktop-db'
 import { EMPTY_TAPFLOW_STATE, type TapflowStoredState } from '../domain'
 import type { TapflowStore } from '../application'
 
-export const TAPFLOW_STATE_KEY = 'plugins.tapflow.state'
+const TAPFLOW_STATE_KEY = 'plugins.tapflow.state'
 
 export function createTapflowStore(db: DbInstance): TapflowStore {
   return {

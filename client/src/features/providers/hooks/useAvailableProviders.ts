@@ -2,12 +2,12 @@ import { isPublicProvider } from '../lib/provider-capabilities'
 import { useEffect, useState } from 'react'
 import { API_ORIGIN } from '../../../lib/origin'
 
-export interface ProviderAvailabilityIssue {
+interface ProviderAvailabilityIssue {
   code: string
   message: string
 }
 
-export interface AvailableProviderCatalog {
+interface AvailableProviderCatalog {
   available: Record<string, boolean>
   availableIds: string[]
   issues: Record<string, ProviderAvailabilityIssue>

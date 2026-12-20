@@ -2,12 +2,11 @@ import type { DbInstance } from '../../../db'
 import { prepareAgentMcpSpec, removeAgentCapabilityFile, type AgentMcpServerSpec } from '../../../agent-mcp-config'
 import type { ResolvedExternalServer } from '../../../external-mcp'
 import type { ProviderAdapter } from '../../../providers/types'
-import { hostSupportsFlowSessions, resolveSubagentRuntime, type CoreSessionsAvailability, type DriverDescriptor, type SessionPolicyInput, type SubagentRuntimeChoice } from '../../agent-sessions'
+import { hostSupportsFlowSessions, hostSupportsSessionEnv, hostSupportsFreshProvider, resolveSubagentRuntime, type CoreSessionsAvailability, type DriverDescriptor, type SessionPolicyInput, type SubagentRuntimeChoice } from '../../agent-sessions'
 import type { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-registry'
 import type { AgentAuditRecorder } from '../../audit'
 import { getAgentConversation, type AgentConversation } from '../../agents/runtime/agent-store'
-import { conversationSessionState, ensureSessionCursor, getMissionCoreSession, getSessionCursor, isMissionCoreSessionId, listSessionCursors, listSubagents, missionCoreSessionId, renewMissionCoreSession, resetSessionProjection, setMissionCoreSessionProvider } from './agent-session-store'
-import { FLOW_SUBAGENTS_ADDENDUM } from './agent-flow-prompt'
+import { conversationSessionState, ensureSessionCursor, getMissionCoreSession, getSessionCursor, isMissionCoreSessionId, listSessionCursors, listSubagents, missionCoreSessionId, renewMissionCoreSession, resetSessionProjection, setMissionCoreSessionProvider, setSessionContextUsage } from './agent-session-store'
 import { sessionPolicyFor, type CoreSessionTurnContext, type TurnHandle } from './core-session-runner'
 import { MissionSessionProjector, type MissionSessionProjectorDeps } from './mission-session-projector'
 import { missionSessionBoundary } from './mission-tool-policy'
@@ -15,7 +14,7 @@ import { connectorsMarker, type ConnectorTurnPlan } from './mission-connectors'
 import type { IntentTurn } from './flow-turn-context'
 
 /** Why an Intent session turn cannot run on Core sessions (there is no legacy Intent path). */
-export class IntentSessionUnavailableError extends Error {
+class IntentSessionUnavailableError extends Error {
   readonly code = 'flow_sessions_unavailable'
   constructor(message: string) {
     super(message)
@@ -23,7 +22,7 @@ export class IntentSessionUnavailableError extends Error {
   }
 }
 
-export interface MissionCoreSessionsDeps {
+interface MissionCoreSessionsDeps {
   db: DbInstance
   registry: SessionHostRegistry
   port: number
@@ -45,10 +44,27 @@ export interface MissionCoreSessionsDeps {
    * "Connectors in missions": which of the provider's own user-scope servers
    * and account connectors this turn loads. Absent = inherit them all.
    */
-  connectors?: (providerId: string, options: { reserved: readonly string[]; deferredMcpTools: boolean }) => Promise<ConnectorTurnPlan>
+  connectors?: (providerId: string, options: { reserved: readonly string[]; deferredMcpTools: boolean; projectId: string | null }) => Promise<ConnectorTurnPlan>
+  /** How long a turn's input waits for a deferred system prompt before it is sent anyway (default: the runner's). */
+  promptGraceMs?: number
 }
 
-export const GLOBAL_SCOPE = 'global'
+/** What the mission manager hears from its sessions' projections (after commit). */
+interface MissionSessionObserver {
+  onInputState?(conversationId: string, coreSessionId: string, input: { inputId: string; state: string; turnId: string | null }): void
+  /** A session of the conversation reported idle with no live sub-agents. */
+  onSessionIdle?(conversationId: string, coreSessionId: string): void
+  /** Core settled a fresh provider session request of one of its sessions (renewal in place, contract 5.24). */
+  onFreshProvider?(conversationId: string, coreSessionId: string, outcome: 'applied' | 'superseded' | 'dropped'): void
+  /** Core prefixed a fresh provider session's seed to an input (`notice.seed`). */
+  onSeedDelivered?(conversationId: string, coreSessionId: string, seed: { inputId: string; chars: number; at: string }): void
+  /** Something the conversation's consumption view reads changed. */
+  onUsageChanged?(conversationId: string): void
+}
+
+const GLOBAL_SCOPE = 'global'
+/** The longest `freshSeed` Core accepts (contract 5.24); a handoff seed is far shorter. */
+const FRESH_SEED_MAX_CHARS = 1_048_576
 
 type SessionContext = Pick<CoreSessionTurnContext, 'policy' | 'mcpServers'> & { conversationId: string; projectId: string | null; scope: string; provider: string; drivers: DriverDescriptor[]; delegation: boolean; flow: boolean }
 
@@ -74,6 +90,11 @@ export class MissionCoreSessions {
   private readonly closedSessions = new Set<string>()
   /** Tracked Core session → the conversation that owns it (every mission generation and Intent session). */
   private readonly owners = new Map<string, string>()
+  /** Inputs sent with no turn runner following them (steered into a turn the agent started itself), per Core session. */
+  private readonly detached = new Map<string, Set<string>>()
+  /** The event pump of each tracked Core session (a renewal settles its projection before writing a seed). */
+  private readonly pumps = new Map<string, { catchUp(): Promise<void> }>()
+  private observer: MissionSessionObserver | null = null
 
   constructor(private readonly deps: MissionCoreSessionsDeps) {}
 
@@ -83,6 +104,63 @@ export class MissionCoreSessions {
 
   handle(conversationId: string): TurnHandle | undefined {
     return this.handles.get(conversationId)
+  }
+
+  /** Composition-time: the mission manager observes input states and process retirements. */
+  setObserver(observer: MissionSessionObserver | null): void {
+    this.observer = observer
+  }
+
+  /** The Core session the conversation's input goes to now (its Intent's while in Intent). */
+  currentSessionId(conversationId: string): string {
+    return this.sessionOf(conversationId)
+  }
+
+  /** True when Desktop sent this input with no turn runner following it. */
+  detachedInput(coreSessionId: string, inputId: string): boolean {
+    return this.detached.get(coreSessionId)?.has(inputId) ?? false
+  }
+
+  /** From now on a turn that runs only this input is projected as a background turn (its runner let go). */
+  detachInput(coreSessionId: string, inputId: string): void {
+    let inputs = this.detached.get(coreSessionId)
+    if (!inputs) { inputs = new Set(); this.detached.set(coreSessionId, inputs) }
+    inputs.add(inputId)
+    // Bounded: older ids are long settled.
+    if (inputs.size > 200) inputs.delete(inputs.values().next().value as string)
+  }
+
+  /**
+   * Deliver user input into the turn the agent is running on its own (no
+   * Desktop turn holds the mission): `steer` reaches it at the next tool
+   * boundary; `interrupt` cuts it. If that turn ends first, Core runs the input
+   * as a turn of its own, which the projection shows like a background turn.
+   * Resolves once Core journaled the input (idempotent by `inputId`).
+   */
+  async sendDetached(conversation: Pick<AgentConversation, 'id' | 'pinned_project_id'>, input: { inputId: string; text: string; imagePaths?: string[]; interrupt?: boolean }): Promise<{ coreSessionId: string }> {
+    const coreSessionId = this.sessionOf(conversation.id)
+    if (!this.tracked.has(coreSessionId)) throw new Error('This mission has no open agent session to deliver to.')
+    this.detachInput(coreSessionId, input.inputId)
+    const client = await this.deps.registry.acquire(this.scopeOf(conversation))
+    await client.request('session.send', {
+      sessionId: coreSessionId,
+      input: { inputId: input.inputId, text: input.text, delivery: input.interrupt ? 'interrupt' : 'steer', ...(input.imagePaths?.length ? { attachments: input.imagePaths.map((path) => ({ kind: 'image', path })) } : {}) },
+    })
+    return { coreSessionId }
+  }
+
+  /** Stop the turn the agent runs on its own (Stop with no Desktop turn). Never throws. */
+  async interruptCurrent(conversation: Pick<AgentConversation, 'id' | 'pinned_project_id'>): Promise<boolean> {
+    const coreSessionId = this.sessionOf(conversation.id)
+    if (!this.tracked.has(coreSessionId)) return false
+    try {
+      const client = await this.deps.registry.acquire(this.scopeOf(conversation))
+      await client.request('session.interrupt', { sessionId: coreSessionId })
+      return true
+    } catch (error) {
+      console.warn(`[agent-chat] could not stop the agent's own turn in ${coreSessionId}: ${(error as Error).message}`)
+      return false
+    }
   }
 
   /** Conversations with a Core turn in flight (read-only, for resource metering). */
@@ -142,7 +220,7 @@ export class MissionCoreSessions {
     // Missions are read-only (mission-read-only-policy): the adapter declares how its
     // Core driver enforces that while MCP tools stay callable. User-scope MCP stays inherited.
     const delegation = client.initialize?.capabilities?.delegation === 1
-    const inheritUserScope = await this.applyConnectors(adapter.id, drivers, mcpServers)
+    const inheritUserScope = await this.applyConnectors(adapter.id, drivers, mcpServers, conversation.pinned_project_id ?? null)
     const policy: SessionPolicyInput = {
       subagents: this.subagentPolicy(conversation),
       ...missionSessionBoundary(adapter, drivers.find((driver) => driver.id === adapter.id)),
@@ -164,6 +242,8 @@ export class MissionCoreSessions {
       legacyProviderSessionRef: renewed ? null : (getAgentConversation(this.deps.db, conversationId) ?? conversation).session_id ?? null,
       ...(renewed ? { freshSession: true } : {}),
       metadata: { conversationId, surface: 'mission' },
+      ...(this.deps.promptGraceMs !== undefined ? { promptGraceMs: this.deps.promptGraceMs } : {}),
+      onReleased: (inputId) => this.detachInput(sessionId, inputId),
       onHandle: (handle) => {
         if (handle) { this.handles.set(conversationId, handle); return }
         this.handles.delete(conversationId)
@@ -219,7 +299,8 @@ export class MissionCoreSessions {
     const drivers = client.initialize?.drivers ?? []
     const delegation = client.initialize?.capabilities?.delegation === 1
     const subagents = this.subagentPolicy(conversation)
-    const inheritUserScope = await this.applyConnectors(adapter.id, drivers, mcpServers)
+    // The project's own MCP server choice (agentMcpServers) applies to its Intent sessions too.
+    const inheritUserScope = await this.applyConnectors(adapter.id, drivers, mcpServers, conversation.pinned_project_id ?? null)
     const policy: SessionPolicyInput = {
       subagents,
       ...turn.flow.policy,
@@ -227,11 +308,10 @@ export class MissionCoreSessions {
       ...(subagents === 'enabled' ? { subagentRuntime: this.subagentRuntime(conversation, adapter.id, drivers, delegation) } : {}),
     }
     this.contexts.set(sessionId, { conversationId, policy, mcpServers, projectId: conversation.pinned_project_id ?? null, scope, provider: adapter.id, drivers, delegation, flow: true })
-    const addendum = subagents !== 'enabled'
-      ? null
-      : policy.subagentRuntime?.mode === 'delegated'
-        ? `${FLOW_SUBAGENTS_ADDENDUM}\n\n${delegationGuidance(policy.subagentRuntime)}`
-        : FLOW_SUBAGENTS_ADDENDUM
+    // The agent builds by itself and uses its provider's sub-agents as it sees fit: nothing tells it to
+    // orchestrate or to hand work over. Only when Specrails launches the sub-agents (they run on another
+    // provider) does it need to know how to ask for one.
+    const addendum = subagents === 'enabled' && policy.subagentRuntime?.mode === 'delegated' ? delegationGuidance(policy.subagentRuntime) : null
     return {
       sessionId,
       client,
@@ -239,8 +319,14 @@ export class MissionCoreSessions {
       policy,
       mcpServers,
       ...(addendum ? { systemPromptAddendum: addendum } : {}),
-      inputDelivery: 'interrupt',
+      // Mid-turn input reaches the running Intent turn at its next tool boundary;
+      // only an input the person marked Interrupt cuts it.
+      inputDelivery: 'steer',
+      // The Spec's checkout has its own ports; a Core that takes them passes them to the agent.
+      ...(hostSupportsSessionEnv(client.initialize) ? { sessionEnv: true } : {}),
       metadata: { conversationId, surface: 'flow', flowId: turn.flow.flowId },
+      ...(this.deps.promptGraceMs !== undefined ? { promptGraceMs: this.deps.promptGraceMs } : {}),
+      onReleased: (inputId) => this.detachInput(sessionId, inputId),
       onHandle: (handle) => {
         if (handle) { this.handles.set(conversationId, handle); return }
         this.handles.delete(conversationId)
@@ -298,6 +384,88 @@ export class MissionCoreSessions {
     return this.renewMissionSession(conversation, conversation.provider, reason)
   }
 
+  /**
+   * Core's own view of a session right before Desktop closes it for a renewal
+   * (`session.snapshot`): live while a turn is open or the session is not idle.
+   * Null when Core cannot say (older Core, unknown session): the caller relies
+   * on its projection. Never throws.
+   */
+  async liveWork(conversation: Pick<AgentConversation, 'id' | 'pinned_project_id'>, coreSessionId: string): Promise<{ live: boolean; phase: string | null } | null> {
+    if (!this.tracked.has(coreSessionId)) return null
+    try {
+      const client = await this.deps.registry.acquire(this.scopeOf(conversation))
+      const snapshot = await client.request<{ status?: string; phase?: string; openTurn?: unknown } | null>('session.snapshot', { sessionId: coreSessionId })
+      if (!snapshot || typeof snapshot !== 'object') return null
+      if (snapshot.status === 'closed') return { live: false, phase: 'closed' }
+      const phase = typeof snapshot.phase === 'string' ? snapshot.phase : null
+      return { live: !!snapshot.openTurn || (phase !== null && phase !== 'idle'), phase }
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * Can this session be renewed in place (Core contract 5.24, initialize
+   * `sessionFreshProvider: 1`)? Only an open session this process projects.
+   * False on any doubt (an older Core keeps the close-and-reopen renewal). Never throws.
+   */
+  async supportsFreshProvider(conversation: Pick<AgentConversation, 'id' | 'pinned_project_id'>, coreSessionId: string): Promise<boolean> {
+    if (this.closedSessions.has(coreSessionId) || !this.tracked.has(coreSessionId)) return false
+    try {
+      const client = await this.deps.registry.acquire(this.scopeOf(conversation))
+      return hostSupportsFreshProvider(client.initialize)
+    } catch {
+      return false
+    }
+  }
+
+  /**
+   * Session renewal in place: `session.update { providerSession: 'fresh' }` on the
+   * SAME Core session (journal, cwd, policy and projection stay). Core retires the
+   * provider process at its next point where nothing runs (no turn, no live native
+   * sub-agent, no held input) and the next turn starts a fresh provider session, so
+   * a sub-agent result that starts a turn meanwhile runs to its end first.
+   *
+   * `seed`: the handoff the fresh session starts from, sent as `freshSeed`: Core
+   * prefixes it to the first input of the fresh provider session whatever starts
+   * it (a sub-agent result's turn included; `notice.seed`) and keeps it across a
+   * host restart. `seeded` is false only without a seed (the caller then seeds its
+   * own next turn, which Core holds for the fresh session while it is pending).
+   *
+   * Returns Core's outcome (`applied` now, or `deferred`: exactly one terminal
+   * `session.updated` follows, see `onFreshProvider`), or null when the host lacks
+   * the capability or the request failed (the caller keeps the session). Never throws.
+   */
+  async freshProviderSession(conversation: Pick<AgentConversation, 'id' | 'pinned_project_id'>, coreSessionId: string, options: { seed?: string | null } = {}): Promise<{ outcome: 'applied' | 'deferred'; seeded: boolean } | null> {
+    if (this.closedSessions.has(coreSessionId) || !this.tracked.has(coreSessionId)) return null
+    try {
+      const client = await this.deps.registry.acquire(this.scopeOf(conversation))
+      // Gate strictly on the capability: an older Core rejects both fields.
+      if (!hostSupportsFreshProvider(client.initialize)) return null
+      const seed = options.seed?.trim() ? options.seed.slice(0, FRESH_SEED_MAX_CHARS) : null
+      const seeded = seed !== null
+      const result = await client.request<{ outcome?: string } | null>('session.update', { sessionId: coreSessionId, providerSession: 'fresh', ...(seed ? { freshSeed: seed } : {}) })
+      const outcome = result?.outcome === 'deferred' ? 'deferred' : 'applied'
+      // The old provider session's context is not the next turn's (the projection clears it again when Core applies a deferred one).
+      if (outcome === 'applied') setSessionContextUsage(this.deps.db, conversation.id, coreSessionId, null)
+      console.log(`[agent-chat] ${coreSessionId}: fresh provider session ${outcome}${seeded ? ' (seeded by Core)' : ''}`)
+      return { outcome, seeded }
+    } catch (error) {
+      console.warn(`[agent-chat] could not renew the provider session of ${coreSessionId}: ${(error as Error).message}`)
+      return null
+    }
+  }
+
+  /**
+   * Project everything Core has journaled for a session so far (the pump catches
+   * up from the journal after what it has applied). A renewal in place calls it
+   * before it writes the seed and after Core applies the request, so a turn that
+   * ended in the old provider session is in the conversation. Never throws.
+   */
+  async settleProjection(coreSessionId: string): Promise<void> {
+    try { await this.pumps.get(coreSessionId)?.catchUp() } catch { /* the projection catches up on its own */ }
+  }
+
   /** Close an Intent session's Core session (pause, discard, hand-off, renewal). Core keeps
    * its journal for the projection; the session never takes another turn. Never throws. */
   async closeFlowSession(conversation: Pick<AgentConversation, 'id' | 'pinned_project_id'>, coreSessionId: string, reason: string): Promise<void> {
@@ -350,12 +518,12 @@ export class MissionCoreSessions {
    * restarts at the next turn and reads the provider-native switch (Claude's
    * deny file). Returns `policy.mcp.inheritUserScope`. Never throws.
    */
-  private async applyConnectors(providerId: string, drivers: DriverDescriptor[], mcpServers: AgentMcpServerSpec[]): Promise<boolean> {
+  private async applyConnectors(providerId: string, drivers: DriverDescriptor[], mcpServers: AgentMcpServerSpec[], projectId: string | null): Promise<boolean> {
     if (!this.deps.connectors) return true
     const deferredMcpTools = drivers.find((driver) => driver.id === providerId)?.capabilities?.deferredMcpTools === true
     let plan: ConnectorTurnPlan
     try {
-      plan = await this.deps.connectors(providerId, { reserved: mcpServers.map((server) => server.name), deferredMcpTools })
+      plan = await this.deps.connectors(providerId, { reserved: mcpServers.map((server) => server.name), deferredMcpTools, projectId })
     } catch (error) {
       console.warn(`[agent-chat] connectors in missions unavailable; inheriting the provider's own: ${(error as Error).message}`)
       return true
@@ -522,6 +690,7 @@ export class MissionCoreSessions {
     for (const { coreSessionId } of cursors) {
       this.deps.registry.untrack(scope, coreSessionId)
       this.tracked.delete(coreSessionId)
+      this.pumps.delete(coreSessionId)
       resetSessionProjection(this.deps.db, conversationId, coreSessionId)
       let muted = true
       try {
@@ -550,9 +719,15 @@ export class MissionCoreSessions {
       onProcessEnded: (id) => this.releaseCapability(id),
       ...(this.deps.agentAudit ? { agentAudit: this.deps.agentAudit } : {}),
       ...(this.deps.onPolicyDenial ? { onPolicyDenial: this.deps.onPolicyDenial } : {}),
+      detachedInput: (coreSessionId, inputId) => this.detachedInput(coreSessionId, inputId),
+      onInputState: (owner, coreSessionId, input) => this.observer?.onInputState?.(owner, coreSessionId, input),
+      onSessionIdle: (owner, coreSessionId) => this.observer?.onSessionIdle?.(owner, coreSessionId),
+      onFreshProvider: (owner, coreSessionId, outcome) => this.observer?.onFreshProvider?.(owner, coreSessionId, outcome),
+      onSeedDelivered: (owner, coreSessionId, seed) => this.observer?.onSeedDelivered?.(owner, coreSessionId, seed),
+      onUsageChanged: (owner) => this.observer?.onUsageChanged?.(owner),
     }, sessionId === conversationId ? {} : isMissionCoreSessionId(conversationId, sessionId) ? { coreSessionId: sessionId, mission: true } : { coreSessionId: sessionId, surface: 'flow' })
     try {
-      await this.deps.registry.track(scope, sessionId, projector, () => {})
+      this.pumps.set(sessionId, await this.deps.registry.track(scope, sessionId, projector, () => {}))
     } catch (error) {
       // A session that does not exist yet has nothing to replay; tracking starts empty.
       if ((error as { code?: string }).code !== 'session_not_found') throw error
@@ -574,6 +749,7 @@ export class MissionCoreSessions {
     for (const [sessionId, owner] of [...this.owners]) {
       if (owner !== conversation.id) continue
       this.owners.delete(sessionId)
+      this.pumps.delete(sessionId)
       if (!this.tracked.delete(sessionId)) continue
       this.deps.registry.untrack(scope, sessionId)
       if (isMissionCoreSessionId(conversation.id, sessionId) && !this.closedSessions.has(sessionId)) toClose.push(sessionId)
@@ -604,6 +780,8 @@ export class MissionCoreSessions {
     this.current.clear()
     this.tracked.clear()
     this.owners.clear()
+    this.detached.clear()
+    this.pumps.clear()
   }
 }
 

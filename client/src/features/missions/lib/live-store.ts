@@ -27,6 +27,10 @@ export interface AgentLiveTool {
   tool: string
   /** Bounded JSON preview of the tool input (server `agent_tool.input`). */
   input?: string
+  /** The whole input as JSON when longer than the preview (server `agent_tool.detail`). */
+  detail?: string
+  /** `detail` had long string fields clipped. */
+  detailTruncated?: boolean
   /** Bounded output preview merged in from `agent_tool_result` (claude-only). */
   output?: string
   isError?: boolean
@@ -34,6 +38,8 @@ export interface AgentLiveTool {
   toolId?: string
   /** ISO timestamp of the tool invocation (server clock). */
   at?: string
+  /** ISO timestamp of its result (server clock): the row's duration. */
+  doneAt?: string
 }
 
 /** Input awaiting native delivery, a safe tool checkpoint or a resumed turn. */
@@ -73,8 +79,24 @@ export interface LiveStore {
   subscribeId(id: string, listener: () => void): () => void
   /** Fold every buffered token in now (tests, teardown, focus gain). */
   flush(): void
+  /**
+   * A settled turn (or a steered segment) keeps its tool calls next to the
+   * reply they led to, for this session: the transcript shows them above it.
+   */
+  anchorTools(messageId: string, tools: readonly AgentLiveTool[]): void
+  /** The tool calls anchored to a reply, if any. */
+  settledTools(messageId: string): readonly AgentLiveTool[] | undefined
+  /** A live tool call already shown with a reply (a steered segment): the tail skips it. */
+  isToolAnchored(toolId: string): boolean
+  /** Fires when an anchor is added. */
+  subscribeSettled(listener: () => void): () => void
+  /** Counts anchors added (a cheap snapshot for subscribers). */
+  settledRevision(): number
   dispose(): void
 }
+
+/** Replies that keep their tool calls in memory (oldest dropped first). */
+export const MAX_SETTLED_TURNS = 300
 
 const BACKGROUND_FLUSH_MS = 500
 /** A hidden window gets no animation frames: fall back to a timer. */
@@ -95,6 +117,10 @@ export function createLiveStore(): LiveStore {
   let frameTimer: ReturnType<typeof setTimeout> | null = null
   let backgroundTimer: ReturnType<typeof setTimeout> | null = null
   let disposed = false
+  const settled = new Map<string, readonly AgentLiveTool[]>()
+  const anchoredToolIds = new Set<string>()
+  const settledListeners = new Set<() => void>()
+  let settledRevision = 0
 
   const notifyId = (id: string): void => {
     const set = idListeners.get(id)
@@ -209,8 +235,32 @@ export function createLiveStore(): LiveStore {
       clearFrame()
       for (const id of [...pending.keys()]) flushId(id)
     },
+    anchorTools(messageId, tools) {
+      const fresh = tools.filter((tool) => !anchoredToolIds.has(tool.id))
+      if (!messageId || fresh.length === 0) return
+      settled.delete(messageId)
+      settled.set(messageId, [...(settled.get(messageId) ?? []), ...fresh])
+      for (const tool of fresh) anchoredToolIds.add(tool.id)
+      while (settled.size > MAX_SETTLED_TURNS) {
+        const oldest = settled.keys().next().value as string
+        for (const tool of settled.get(oldest) ?? []) anchoredToolIds.delete(tool.id)
+        settled.delete(oldest)
+      }
+      settledRevision++
+      for (const listener of [...settledListeners]) listener()
+    },
+    settledRevision: () => settledRevision,
+    settledTools: (messageId) => settled.get(messageId),
+    isToolAnchored: (toolId) => anchoredToolIds.has(toolId),
+    subscribeSettled(listener) {
+      settledListeners.add(listener)
+      return () => { settledListeners.delete(listener) }
+    },
     dispose() {
       disposed = true
+      settled.clear()
+      anchoredToolIds.clear()
+      settledListeners.clear()
       clearFrame()
       if (backgroundTimer) clearTimeout(backgroundTimer)
       backgroundTimer = null

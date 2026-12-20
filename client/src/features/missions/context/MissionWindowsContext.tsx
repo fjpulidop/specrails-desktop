@@ -3,7 +3,7 @@ import { MissionWindowController, type MissionWindowHandlers, type MissionWindow
 import { isMissionWindowRoute, missionWindowBridge, type MissionWindowBridge } from '../lib/mission-windows'
 import { isTauri } from '../../../lib/tauri-shell'
 
-export interface MissionWindowsContextValue extends MissionWindowsState {
+interface MissionWindowsContextValue extends MissionWindowsState {
   registerHandlers(handlers: MissionWindowHandlers): () => void
   detach(projectId: string | null, conversationId: string): Promise<boolean>
   attach(): Promise<boolean>

@@ -28,12 +28,12 @@ export const DESKTOP_UPDATE_COMMAND = 'desktop.update_command'
 export const RENDERER_TTL_MS = 6 * 60 * 1000
 const CHECK_TIMEOUT_MS = 10_000
 const PHASES = ['idle', 'checking', 'available', 'downloading', 'installing', 'ready', 'waiting', 'restarting', 'error'] as const
-export type DesktopUpdatePhase = (typeof PHASES)[number]
-export type RestartPolicy = 'when_idle' | 'now' | 'never'
+type DesktopUpdatePhase = (typeof PHASES)[number]
+type RestartPolicy = 'when_idle' | 'now' | 'never'
 
-export interface DesktopUpdateRelease { version: string; pubDate: string | null; notes: string | null }
+interface DesktopUpdateRelease { version: string; pubDate: string | null; notes: string | null }
 
-export interface DesktopUpdateStatus {
+interface DesktopUpdateStatus {
   currentVersion: string
   channel: UpdateChannel
   latest: DesktopUpdateRelease | null
@@ -43,7 +43,7 @@ export interface DesktopUpdateStatus {
   window: { connected: boolean; seenAt: string | null; phase: DesktopUpdatePhase; progress: number | null; version: string | null; error: string | null; requestId: string | null }
 }
 
-export interface DesktopUpdateDeps {
+interface DesktopUpdateDeps {
   desktopDb: DbInstance
   broadcast: (msg: WsMessage) => void
   fetchImpl?: typeof fetch
@@ -133,7 +133,7 @@ export function createDesktopUpdates(deps: DesktopUpdateDeps) {
   return { status, check, apply, report }
 }
 
-export type DesktopUpdates = ReturnType<typeof createDesktopUpdates>
+type DesktopUpdates = ReturnType<typeof createDesktopUpdates>
 
 export function registerDesktopUpdateRoutes(router: Router, deps: DesktopUpdateDeps, updates: DesktopUpdates = createDesktopUpdates(deps)): DesktopUpdates {
   router.get('/desktop-updates/status', (_req, res) => { res.json(updates.status()) })

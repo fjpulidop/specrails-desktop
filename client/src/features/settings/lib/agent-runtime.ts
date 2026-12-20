@@ -1,14 +1,8 @@
-import type { RuntimeEfficiency, RuntimeEfficiencySummary } from './runtime-efficiency'
 /** Version 1 wire contract shared with Core's agent-runtime.schema.json. */
 export const RUNTIME_CLI_PROVIDERS = ['claude', 'codex', 'gemini', 'kimi'] as const
-export const RUNTIME_ROLES = ['architect', 'developer', 'reviewer'] as const
-export type RuntimeRole = typeof RUNTIME_ROLES[number]
-/** The optional correction-round role: absent ⇒ the developer corrects its own work. */
-export const FIXER_ROLE = 'fixer' as const
-export type RuntimeAgentRole = RuntimeRole | typeof FIXER_ROLE
 export type RuntimeCli = typeof RUNTIME_CLI_PROVIDERS[number]
 /** Optional USD per 1M tokens; when present the app flags the derived cost as estimated. */
-export interface RuntimeProviderRates { inputPer1M: number; outputPer1M: number }
+interface RuntimeProviderRates { inputPer1M: number; outputPer1M: number }
 export interface RuntimeCliProvider { id: string; kind: 'cli'; cli: RuntimeCli }
 /**
  * An OpenAI-compatible (local) connection. `label`, `defaultModel`, `rates` and
@@ -44,7 +38,7 @@ export interface RuntimeProviderStatus {
   error?: string
   apiKeyEnvMissing?: boolean
 }
-export interface RuntimeProvidersResponse { providers: RuntimeProvider[]; status: Record<string, RuntimeProviderStatus> }
+interface RuntimeProvidersResponse { providers: RuntimeProvider[]; status: Record<string, RuntimeProviderStatus> }
 /** `POST /api/runtime-providers/test` reply — a probe of the DRAFT values, nothing saved. */
 export interface RuntimeProviderTestResult {
   reachable: boolean
@@ -53,10 +47,6 @@ export interface RuntimeProviderTestResult {
   latencyMs: number
   error?: string
   apiKeyEnvMissing?: boolean
-}
-
-export function isLocalRuntimeProvider(provider: RuntimeProvider): provider is RuntimeLocalProvider {
-  return provider.kind === 'openai-compatible'
 }
 
 /** Display name for a connection: the user's label when set, else the stable id. */
@@ -71,15 +61,7 @@ export function isRuntimeProvidersResponse(value: unknown): value is RuntimeProv
   return Array.isArray(data.providers) && data.providers.every((provider) => provider && typeof provider.id === 'string' && ['cli', 'openai-compatible'].includes(provider.kind))
     && (data.status === undefined || (typeof data.status === 'object' && data.status !== null))
 }
-export interface RuntimeEfficiencyPolicy {
-  schemaVersion: 1
-  contextMode?: 'full' | 'incremental'
-  reviewMode?: 'full' | 'incremental'
-  planning?: 'full' | 'proportional'
-  acceptDeveloperChecks?: boolean
-  verification?: { maxConcurrency?: number }
-}
-export interface RuntimeCheckPolicy {
+interface RuntimeCheckPolicy {
   reuse?: 'never' | 'snapshot-local'
   inputs?: string[]
   deterministic?: boolean
@@ -88,110 +70,21 @@ export interface RuntimeCheckPolicy {
   independentGroup?: string
   resources?: string[]
 }
-export interface RuntimeAgent { provider: string; model?: string; maxTurns?: number; effort?: string; /** Local engines only: private thinking; unset = off. */ thinking?: 'on' | 'off'; escalation?: { model: string; effort?: string } }
 export interface RuntimeVerificationCommand { key?: string; label?: string; policy?: RuntimeCheckPolicy; repositoryId: string; command: string; args: string[]; cwd?: string; env?: Record<string, string>; timeoutMs?: number }
-export interface RuntimeRoleDescriptor extends RuntimeAgent {
-  access: 'read' | 'write'
-  artifacts: 'none' | 'tasks-checkboxes' | 'all'
-  prompt?: string
-  openspecSkill?: 'openspec-ff-change' | 'openspec-apply-change' | 'openspec-verify-change'
-}
-export const CUSTOM_ROLE_ID = /^[a-z][a-z0-9-]{0,63}$/
-export interface AgentRuntimeConfig {
-  roles?: Record<string, RuntimeRoleDescriptor>
-  rolePrompts?: Record<string, string>
-  efficiency?: RuntimeEfficiencyPolicy
-  schemaVersion: 1
-  enabled: boolean
-  providers: RuntimeProvider[]
-  agents: Record<RuntimeRole, RuntimeAgent>
-  /**
-   * Optional engine for correction rounds (after a failed verification or a
-   * rejected review). Same shape as an `agents` entry; absent ⇒ the developer
-   * corrects its own work.
-   */
-  fixer?: RuntimeAgent
-  limits?: { maxAttempts?: number; maxTokens?: number; maxCostUsd?: number; timeoutMs?: number }
+/** A project's checks (`/:projectId/agent-runtime/config`): what verifies a Spec, and what runs before that. */
+export interface ProjectChecks {
   verification: RuntimeVerificationCommand[]
-  /** Idempotent commands Core runs in the repository checkout before every verification (same entry shape). The API answers it as an array; older saves may omit it. */
-  setup?: RuntimeVerificationCommand[]
-  approvalBeforeArchive?: boolean
-  review?: { minScore?: number; aspects?: Partial<Record<ReviewAspect, number>> }
-  architect?: { onLowConfidence?: ArchitectLowConfidencePolicy }
-  /** Compact-runtime guardrails switched OFF (`id → false`). A missing id is on; `true` is never stored. */
-  guardrails?: Record<string, boolean>
-}
-/** `GET …/agent-runtime/guardrails` — the host's process rules around local models, grouped by phase. */
-export const GUARDRAIL_PHASES = ['architect', 'developer', 'host'] as const
-export type GuardrailPhase = typeof GUARDRAIL_PHASES[number]
-export interface GuardrailDescriptor { id: string; phase: GuardrailPhase }
-export interface GuardrailsCatalogResponse { supported: boolean; catalog: GuardrailDescriptor[] }
-/** An older Core (or a malformed body) renders the section disabled instead of crashing. */
-export function isGuardrailsCatalogResponse(value: unknown): value is GuardrailsCatalogResponse {
-  if (!value || typeof value !== 'object') return false
-  const data = value as Partial<GuardrailsCatalogResponse>
-  return typeof data.supported === 'boolean' && Array.isArray(data.catalog) &&
-    data.catalog.every((item) => item && typeof item.id === 'string' && (GUARDRAIL_PHASES as readonly string[]).includes(item.phase))
-}
-/** Only `false` entries persist; turning a guardrail back on deletes its key (undefined when nothing is off). */
-export function setGuardrail(current: Record<string, boolean> | undefined, id: string, enabled: boolean): Record<string, boolean> | undefined {
-  const next = { ...current }
-  if (enabled) delete next[id]
-  else next[id] = false
-  return Object.keys(next).length ? next : undefined
-}
-export const REVIEW_ASPECTS = ['type_correctness', 'pattern_adherence', 'test_coverage', 'security', 'architectural_alignment'] as const
-export type ReviewAspect = typeof REVIEW_ASPECTS[number]
-export const ARCHITECT_LOW_CONFIDENCE_POLICIES = ['ask', 'proceed'] as const
-export type ArchitectLowConfidencePolicy = typeof ARCHITECT_LOW_CONFIDENCE_POLICIES[number]
-/** Core's own review gate: configured thresholds may only tighten it, so the defaults are also the floors. */
-export const REVIEW_THRESHOLD_DEFAULTS: { minScore: number; aspects: Record<ReviewAspect, number> } = {
-  minScore: 70,
-  aspects: { type_correctness: 60, pattern_adherence: 60, test_coverage: 60, security: 75, architectural_alignment: 60 },
-}
-/** An architect question that pauses the run until the operator answers through resume. */
-export interface RuntimePendingQuestion { stepId: string; requestedAt: string; question: string; answeredAt?: string; answer?: string }
-export interface RuntimeRun {
-  expiredAt?: string
-  forkSuccessor?: string
-  /** Core's interrupted attempts; `effect` is `write` for a step re-running its own workspace writes. */
-  recoveryAttempts?: Array<{ attemptId: string; nodePath: string; scopeId: string; status?: string; effect?: string }>
-  engineVersion?: number
-  completion?: { ok: boolean; verified: boolean; reasons: string[] } | null
-  steering?: {
-    receipts: Array<{ id: string; acceptedAt: string; preview: string; length: number; status: 'pending' | 'consumed'; consumedAttemptId?: string; consumedAt?: string }>
-    pending: number; consumed: number; consumptionReported: boolean; truncated?: boolean; receiptsUnavailable?: true
-  }
-  historical?: boolean
-  efficiencySummary?: RuntimeEfficiencySummary
-  canSettle?: boolean
-  metrics?: RuntimeEfficiency
-  runId: string; traceId?: string; status: string; nextStep: string | null; error?: string
-  pendingApproval?: { stepId: string; reason?: string }
-  pendingQuestion?: RuntimePendingQuestion
-  /** The question card (engine 2): who asks, the question, its choices. */
-  question?: unknown
-  recoverableSteps: string[]; active: boolean; canResume: boolean; canCancel: boolean
-  /** Settled continuation removable from the rail card (stays in the history). */
-  canDismiss?: boolean
-  dismissed?: boolean
+  /** Idempotent commands run in the checkout before every verification (the API always answers a list). */
+  setup: RuntimeVerificationCommand[]
 }
 export interface AgentRuntimeSettingsResponse {
-  openRolesAvailable?: boolean
-  efficiencyAvailable?: boolean
   configured: boolean
-  config: AgentRuntimeConfig
+  config: ProjectChecks
+  /** Whether the paired Core that runs the checks was found. */
   runtimeAvailable: boolean
 }
 export interface VerificationSuggestion { repositoryId: string; command: string; args: string[]; reason: string }
-export interface VerificationSuggestionsResponse { repositories: Array<{ id: string; name: string }>; suggestions: VerificationSuggestion[] }
-
-/** Core defaults, shown in the form so an empty field never hides what will run. */
-export const RUNTIME_DEFAULTS = {
-  maxTurns: 100,
-  maxAttempts: 3,
-  timeoutMs: 15 * 60_000,
-} as const
+interface VerificationSuggestionsResponse { repositories: Array<{ id: string; name: string }>; suggestions: VerificationSuggestion[] }
 
 /** Older servers or malformed responses must never poison the project cache. */
 export function isAgentRuntimeSettingsResponse(value: unknown): value is AgentRuntimeSettingsResponse {
@@ -199,11 +92,7 @@ export function isAgentRuntimeSettingsResponse(value: unknown): value is AgentRu
   const data = value as Partial<AgentRuntimeSettingsResponse>
   const config = data.config
   return typeof data.configured === 'boolean' && typeof data.runtimeAvailable === 'boolean' &&
-    config?.schemaVersion === 1 && typeof config.enabled === 'boolean' &&
-    Array.isArray(config.providers) && config.providers.every((provider) => provider && typeof provider.id === 'string' && ['cli', 'openai-compatible'].includes(provider.kind)) &&
-    Array.isArray(config.verification) && (config.setup === undefined || Array.isArray(config.setup)) && Boolean(config.agents) &&
-    RUNTIME_ROLES.every((role) => typeof config.agents[role]?.provider === 'string') &&
-    (config.roles === undefined || (config.roles !== null && typeof config.roles === 'object' && !Array.isArray(config.roles) && Object.entries(config.roles).every(([id, role]) => CUSTOM_ROLE_ID.test(id) && id !== 'fixer' && role && typeof role.provider === 'string' && ['read', 'write'].includes(role.access) && ['none', 'tasks-checkboxes', 'all'].includes(role.artifacts))))
+    !!config && Array.isArray(config.verification) && Array.isArray(config.setup)
 }
 
 export function isVerificationSuggestionsResponse(value: unknown): value is VerificationSuggestionsResponse {

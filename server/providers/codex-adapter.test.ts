@@ -10,7 +10,7 @@ vi.mock('../util/bounded-exec', async () => {
 })
 
 import { execBounded } from '../util/bounded-exec'
-import { codexAdapter, codexModelMinCliVersion, _CODEX_MIN_VERSION, _compareSemver } from './codex-adapter'
+import { codexAdapter, _CODEX_MIN_VERSION, _compareSemver } from './codex-adapter'
 import type { AdapterEvent } from './types'
 
 const mockExec = vi.mocked(execBounded)
@@ -41,10 +41,7 @@ describe('codexAdapter — identity', () => {
   it('declares capabilities matching codex 0.128.0 behaviour', () => {
     const c = codexAdapter.capabilities
     expect(c.nativeResume).toBe(true)
-    expect(c.nativeStreamJson).toBe(true)
     expect(c.nativeCostUsd).toBe(false)
-    expect(c.nativeOtelEnv).toBe(false)
-    expect(c.profileEnvSupport).toBe(true)
     expect(c.systemPromptArg).toBe(false)
   })
 
@@ -65,21 +62,20 @@ describe('codexAdapter — identity', () => {
     expect(codexAdapter.defaultModel()).toBe('gpt-6.2-sol')
   })
 
-  it('catalogs gpt-6.2-sol first, then Terra, Astra, GPT-6 Sol/Luna and the legacy GPT-5.6 family and the replaced 6.1 Sol / 6 Astra', () => {
+  it('catalogs gpt-6.2-sol first, then Terra, Astra 6.3, GPT-6 Sol/Luna and the legacy GPT-5.6 family and the replaced 6.1 Sol / 6 Astra / 6.2 Astra', () => {
     const values = codexAdapter.modelCatalog().map((m) => m.value)
-    expect(values).toEqual(['gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6.2-astra', 'gpt-6-sol', 'gpt-6-luna', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna', 'gpt-6.1-sol', 'gpt-6-astra'])
+    expect(values).toEqual(['gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6.3-astra', 'gpt-6-sol', 'gpt-6-luna', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna', 'gpt-6.1-sol', 'gpt-6-astra', 'gpt-6.2-astra'])
     expect(values).not.toEqual(expect.arrayContaining(['gpt-5.5', 'gpt-5.4', 'gpt-5.4-mini', 'gpt-5.3-codex']))
     // The newest Sol model is the default.
     expect(codexAdapter.defaultModel()).toBe('gpt-6.2-sol')
     expect(codexAdapter.modelCatalog().find((m) => m.value === 'gpt-6.2-astra')).toEqual({ value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra' })
+    expect(codexAdapter.modelCatalog().find((m) => m.value === 'gpt-6.3-astra')).toEqual({ value: 'gpt-6.3-astra', label: 'GPT-6.3 Astra' })
   })
 
   it('maps the new 6.x efforts and the per-model Terra CLI floor', () => {
     expect(codexAdapter.reasoningEffortsForModel('gpt-6.1-terra')).toEqual(['low', 'medium', 'high', 'xhigh'])
     expect(codexAdapter.reasoningEffortsForModel('gpt-6-sol')).toEqual(['low', 'medium', 'high', 'xhigh'])
     expect(codexAdapter.reasoningEffortsForModel('gpt-6-luna')).toEqual(['low', 'medium', 'high', 'xhigh', 'max'])
-    expect(codexModelMinCliVersion('gpt-6.1-terra')).toBe('0.159.0')
-    expect(codexModelMinCliVersion('gpt-6.2-sol')).toBeUndefined()
     expect(_CODEX_MIN_VERSION).toBe('0.128.0')
   })
 
@@ -226,8 +222,8 @@ describe('codexAdapter.buildArgs', () => {
     )
   })
 
-  it('spec-gen, agent-refine, auto-title, setup-enrich all use the exec shape', () => {
-    for (const action of ['spec-gen', 'agent-refine', 'auto-title', 'setup-enrich'] as const) {
+  it('spec-gen and auto-title use the exec shape', () => {
+    for (const action of ['spec-gen', 'auto-title'] as const) {
       const args = codexAdapter.buildArgs(action, {
         prompt: 'p',
         model: 'gpt-5.4-mini',
@@ -236,22 +232,6 @@ describe('codexAdapter.buildArgs', () => {
       expect(args).toContain('--json')
       expect(args).toContain('--sandbox')
     }
-  })
-
-  it('setup-enrich-resume requires sessionId and uses exec resume', () => {
-    expect(() =>
-      codexAdapter.buildArgs('setup-enrich-resume', { prompt: 'x', model: 'gpt-5.4-mini' }),
-    ).toThrow(/sessionId/)
-
-    const args = codexAdapter.buildArgs('setup-enrich-resume', {
-      prompt: 'cont',
-      sessionId: 'UUID',
-      model: 'gpt-5.4-mini',
-    })
-    expect(args.slice(0, 2)).toEqual(['exec', 'resume'])
-    expect(args).toContain('UUID')
-    expect(args).not.toContain('--sandbox')
-    expect(args).toContain('sandbox_mode="workspace-write"')
   })
 
   it('extraArgs append after the model flag', () => {
@@ -514,7 +494,6 @@ describe('codexAdapter — fixture directory invariants', () => {
     expect(dirs).toContain(_CODEX_MIN_VERSION)
   })
 })
-
 
 describe('coordinated workspace scope', () => {
   it('keeps the workspace sandbox on for the first scoped rail invocation', () => {

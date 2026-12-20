@@ -4,9 +4,7 @@ Specrails Core runs conversational agent work as **resident sessions**: one
 provider process per conversation that survives between turns, owns its
 sub-agents and records everything in a durable journal. Desktop hosts that
 runtime, projects its events into its own tables and renders them. This page is
-the map for that split. The OpenSpec change
-[`core-agent-sessions-host`](../../openspec/changes/core-agent-sessions-host/design.md)
-holds the decisions; Core's side is documented in Core's `docs/agent-sessions/`.
+the map for that split. Core's side is documented in Core's `docs/agent-sessions/`.
 
 ## Who owns what
 
@@ -17,7 +15,7 @@ holds the decisions; Core's side is documented in Core's `docs/agent-sessions/`.
 | Durable journal `~/.specrails/sessions/<scope>/sessions.sqlite` | Core (single writer per scope) |
 | Host supervision (one host per scope), protocol client, generic projection | Desktop [`server/modules/agent-sessions`](../../server/modules/agent-sessions/README.md) |
 | Surface tables, accounting rows, WebSocket events, UI | Desktop surfaces (missions today) |
-| Queue, receipts, MCP capability, tiers, titles, PR/rail cards | Desktop product rules (unchanged) |
+| Input queue, read receipts, MCP capability, permission tiers, titles, cards | Desktop product rules |
 
 Desktop never interprets provider frames and never branches on provider ids:
 it relies on the driver capabilities Core declares in `initialize`.
@@ -44,8 +42,8 @@ and supervises it in the [`SessionHostRegistry`](../../server/modules/agent-sess
   failures (`ensureAvailable`, at most once per 15 s), so the scope recovers
   once the other host is gone, without restarting Desktop. A probe that fails
   again keeps the cause. `protocol_mismatch` and `driver_unavailable` are never
-  probed; they need a Core update. Intent errors (`flow_sessions_unavailable`)
-  say in plain words what the person can do;
+  probed; they need a Core update. A build turn that needs Core sessions and
+  cannot get them fails with `flow_sessions_unavailable`, in plain words;
 - removing a project stops its host; app shutdown sends `host.shutdown`, then
   tree-kills.
 
@@ -57,11 +55,59 @@ is a third implementation of that contract. [`MissionCoreSessions.prepareTurn`](
 selects it when the scope is available and Core lists a driver for the
 conversation's provider. The runner opens or resumes the session, sends the
 prompt as one input, maps user-turn events to `AdapterEvent`s, delivers steer
-through `session.send`, and returns Core's normalised usage. `input.state` `queued`/`started` marks the turn input `received`; the
+through `session.send`, and returns Core's normalised usage. Core journaling the input (`input.accepted`, or a successful `session.send`) marks the turn input `received`; the
 first `turn.output` (or a clean completion) lets the manager mark it `read`
 server-side, so the prompt asks for no `acknowledge_inputs` call
 ([read receipts](../../server/modules/missions/README.md#input-read-receipts)). Stop goes through a
 `TurnHandle` (`session.interrupt`); deleting a mission calls `session.close`.
+
+**Input is never parked behind configuration.** When Core answers
+`session.update` with `deferred` (a turn or sub-agents run), the runner waits
+at most `promptGraceMs` (2.5 s) for the pending change to settle (`applied`
+with its prompt, or, Core contract 5.23, `superseded` / `dropped`) and then
+sends anyway; Core applies the prompt at its next idle point. The system prompt
+is byte-stable across turns (the attachment note rides the user turn), so a
+normal turn changes nothing. The runner offers its input sink before any wait
+(`onInputReady`); mid-turn input waits on `ready()` until the turn runs, while
+queued chips stay editable.
+
+**Fresh provider sessions (Core contract 5.24).** A host that advertises
+`sessionFreshProvider: 1` accepts `session.update { providerSession: 'fresh',
+freshSeed }`: Core retires the provider process at the first point where
+nothing would be cut (`fresh_session`) and the next turn starts a new provider
+session in the SAME Core session, its first input prefixed with the seed
+(`notice.seed`). `applied`, or `deferred` then exactly one terminal
+`session.updated` (`applied`, `superseded`, `dropped`); sends wait for the fresh
+session meanwhile. Session renewal uses it instead of closing the session and
+waits for that terminal outcome ([automatic session renewal](../../server/modules/missions/README.md#automatic-session-renewal));
+the projection clears the session's context measurement when Core applies it.
+Desktop never sends either field to a host that does not advertise it.
+
+**Turns the agent starts on its own** (a `<task-notification>`, sub-agent
+results, `system` turns) count as live for routing: `isBusy` is true, a message
+sent meanwhile is queued (never a parallel Desktop turn) and a steer goes
+straight into that turn (`MissionCoreSessions.sendDetached`, `delivery:
+'steer'`). A user turn that runs only such detached inputs, or one whose runner
+let go before Core completed it, is projected like a background turn (reply and
+spend, once). When the agent's turn ends the queue drains.
+
+**Delivery supervisor** ([mission-supervisor.ts](../../server/modules/missions/runtime/mission-supervisor.ts)):
+every 15 s (`SPECRAILS_MISSION_SUPERVISOR_MS`, `0` off) it checks live missions.
+A Desktop turn Core does not run for 60 s is healed through the runner's
+`TurnHandle.heal()` (send a parked input, settle a turn Core finished, or
+release an input Core holds without running anything); queued input with
+nothing holding the mission is drained; steers waiting while the agent runs a
+turn of its own are delivered. Each heal leaves one quiet `mission-healed` row;
+the mission route and MCP v2 expose `supervisor.hold` / `lastHeal`.
+
+**A provider that cannot be reached** ([mission-network-wait.ts](../../server/modules/missions/runtime/mission-network-wait.ts)):
+Core 5.25 types a failed turn whose provider CLI could not reach its API
+(`turn.completed.failure` `{kind: 'provider_unavailable', network: true}`, carried by the
+projection's `turn.closed` and the runner's result); an older Core's turn is read by the
+CLI's words with the same rule ([provider-outage.ts](../../server/provider-outage.ts)). The
+mission waits for the network instead of ending the turn, holds queued input, and continues
+with an automatic note when the provider answers. Claude Code's own request retries appear in the journal as `provider.diagnostic`
+`provider.retrying`.
 
 MCP: each turn mints a capability and rewrites the conversation's capability
 file; the bridge re-reads it per request, so a resident provider always presents
@@ -81,7 +127,16 @@ Core journal ──session.event──▶ SessionEventPump ──ProjectionOp[]�
 - [`SessionEventPump`](../../server/modules/agent-sessions/application/session-event-pump.ts)
   applies each `(sessionId, seq)` once and in order; gaps and `session.lagged`
   are filled from `session.events`. On attach it rebuilds in-memory state up to
-  the sink cursor without re-applying.
+  the sink cursor without re-applying. The state is updated in place (a
+  sub-agent update writes one entry instead of copying thousands; a failed
+  commit reverts it), and a sink with `loadSnapshot`/`saveSnapshot` lets attach
+  start from the newest saved state instead of the journal's first event: saved
+  every 2,000 events, after an attach that replayed, and on detach. A snapshot of
+  another `PROJECTION_SNAPSHOT_VERSION` (bump it when the state or the reducer's
+  meaning changes), another session or ahead of the cursor is ignored and the
+  journal is replayed from the start. Missions keep it in
+  `agent_session_snapshots` (desktop migration 49; a rebuildable cache, dropped
+  by a projection rebuild and with the mission).
 - [`MissionSessionProjector`](../../server/modules/missions/runtime/mission-session-projector.ts)
   is the missions sink. It persists what happens outside user turns: sub-agents
   (`agent_subagents`) and their output (`agent_subagent_events`), resident phase
@@ -89,14 +144,15 @@ Core journal ──session.event──▶ SessionEventPump ──ProjectionOp[]�
   `turn_origin` `subagent`/`system` plus invocations with `origin`. User turns
   are settled by the mission manager.
 - A conversation can own more than one Core session: its own (id = the
-  conversation id) and, in Intent, `flow:<flowId>`. Each is projected by its own
+  conversation id) and, while it builds a Spec, the build session `flow:<id>`
+  ([build turns](../../server/modules/missions/README.md#build-turns)). Each is projected by its own
   `MissionSessionProjector`: the cursor is keyed by `(conversation_id,
   core_session_id)` and every sub-agent row records `core_session_id`
-  (desktop migration 35). The Intent projector bills its continuation turns and
+  (desktop migration 35). The build session's projector bills its continuation turns and
   delegated sub-agents with `surface: 'flow'` (so they land in
   `GET /flow/:flowId/cost` and the mission's `flowCostUsd`), and tags its
   WebSocket messages with `coreSessionId`. The client keys them by
-  conversation, so the sub-agents card shows an Intent session's agents while in Intent;
+  conversation, so the sub-agents card shows the build session's agents while it builds;
   the resident state it receives is the conversation's across its sessions.
 - A Core session keeps the driver that opened it, so the mission's own session
   has generations (desktop migration 36, `agent_core_sessions`): generation 0
@@ -112,7 +168,7 @@ Core journal ──session.event──▶ SessionEventPump ──ProjectionOp[]�
   mission's own (untagged broadcasts, `agent-chat` billing, ids keyed by the
   generation's session id).
 - Continuation turns get a deterministic invocation id, so replay never records
-  a turn twice. Ids of an Intent session include its session id
+  a turn twice. Ids of a build session include its session id
   (`core-turn:<conversation>:flow:<flowId>:<turn>`,
   `core-subagent:<conversation>:flow:<flowId>:<subagent>:<seq>`), so the two
   sessions never collide; a rebuild replays every session of the conversation. `POST /api/agent/conversations/:id/session/rebuild` resets the
@@ -135,7 +191,7 @@ store backwards: reports older than its state are ignored.
 maps `(surface, project setting, app setting)` to `policy.subagents`. A
 conversation with a project follows the project's "Allow sub-agents" setting.
 A conversation without a project follows the app setting. Both default to on
-(only a stored `false` turns them off). Implement pipelines are not a surface, so they never resolve a policy. The
+(only a stored `false` turns them off). The
 composition root wires the resolver into `MissionCoreSessions`. Settings
 routes call `ProjectRegistry.notifySettingsChanged`, and
 `MissionCoreSessions.refreshSubagentPolicy` then sends the complete policy to
@@ -194,50 +250,40 @@ and sets `policy.mcp`:
   mission cwd's `.claude/settings.local.json`.
 
 Measured with throwaway replicas (Claude: the Core argv with `--tools
-Read,Grep,Glob`, the captured Specrails tool list on a stub server, haiku, a
-one-tool-call prompt; Codex: `codex exec`, gpt-6-luna, a one-word reply):
+Read,Grep,Glob`, the captured Specrails tool list on a stub server, a small
+model, a one-tool-call prompt; Codex: `codex exec`, a one-word reply):
 
 | Run | Request 1 input | Request 2 cache write |
 | --- | --- | --- |
-| Claude, today (Drive and Docs connected; Gmail and Calendar need sign-in) | 39.8k | 14.8k (connector definitions arrive mid-turn, `toolSearchAbsent: true`) |
-| Claude, Google Drive denied | 39.8k | 3.9k |
+| Claude, two account connectors loaded | 39.8k | 14.8k (connector definitions arrive mid-turn) |
+| Claude, the larger connector denied | 39.8k | 3.9k |
 | Claude, every account connector denied | 39.8k | 0.2k |
 | Claude, `ToolSearch` in `--tools` | 7.5k | 0.9k (every MCP tool deferred, Specrails' too) |
 | Claude, `ToolSearch` + Specrails tools `anthropic/alwaysLoad` except two | 38.1k | 2.5k (cache kept) |
-| Claude, `ToolSearch` + every Specrails tool `alwaysLoad` | 39.8k | 40.8k (full rewrite: deferral, and its beta, only start mid-turn) |
+| Claude, `ToolSearch` + every Specrails tool `alwaysLoad` | 39.8k | 40.8k (full rewrite) |
 
-So Google Drive costs ~10.9k tokens and Claude Docs ~3.7k per Claude
-request, sent in full. The user-scope servers would cost more if loaded
-without deferral (definitions measured with `tools/list`): premiere-pro 367
-tools ~200k tokens, tokensave 81 ~23k, blender 10 ~7.3k, headroom 3 ~0.5k.
-That is why Claude user-scope servers are only injected when the Claude
-driver declares `capabilities.deferredMcpTools`.
+An account connector costs a few thousand to ~11k tokens per Claude request,
+sent in full. A user-scope server with hundreds of tools would cost far more
+without deferral, so Claude user-scope servers are only injected when the
+Claude driver declares `capabilities.deferredMcpTools`.
 
 Codex already defers MCP tools (tool search, one line per server in the
-prompt): with every user server off a turn read 15,474 input tokens; with
-node_repl, openaiDeveloperDocs, premiere-pro or blender alone 16,074–16,124,
-and with all of them 16,178. A run where only the config-disabled
-computer-use was "enabled" also read 16,074, so most of the ~600 is run
-variance, not the servers: the whole set costs under ~700 tokens a turn.
+prompt): a whole set of user servers costs under ~700 tokens a turn.
 
-### Claude tool search needs a Core change
+### Claude tool search
 
-Claude Code's tool search (deferred MCP tool loading) is on by default in
-2.1.322 (`ENABLE_TOOL_SEARCH` unset), but only when the `ToolSearch` tool is
-available. Core's read-only Claude sessions pass `--tools Read,Grep,Glob[,Agent,Task]`,
-which removes it; `--allowedTools` and `ENABLE_TOOL_SEARCH=true|force` do not
-bring it back (verified). The Core change: add `ToolSearch` to
-`CLAUDE_READ_ONLY_TOOLS` (`drivers/claude/argv.ts`) and declare
-`capabilities.deferredMcpTools: true` on the Claude driver. Resumed sessions
-that ran without tool search stay without it until compacted unless the
-host sets `ENABLE_TOOL_SEARCH=true`. To keep the Specrails tools loaded while
-connectors defer, the bridge can mark them `_meta["anthropic/alwaysLoad"]`,
-leaving at least one tool deferred so the tool-search beta is on from the
-first request (the last two rows above).
+Claude Code's tool search (deferred MCP tool loading) only works when the
+`ToolSearch` tool is available, and Core's read-only Claude sessions pass an
+explicit `--tools` list. A Core whose Claude driver declares
+`capabilities.deferredMcpTools` adds `ToolSearch` to that list. The bridge then
+marks the Specrails tools `_meta["anthropic/alwaysLoad"]`, leaving at least one
+deferred so tool search is on from the first request (the last two rows above;
+details in the [missions module](../../server/modules/missions/README.md#tool-search-and-the-specrails-tools)).
 
 ## Permission boundary
 
-Mission sessions are read-only. `MissionCoreSessions.prepareTurn` takes the
+Mission sessions are read-only; a build turn works in the Spec's checkout
+with full access. `MissionCoreSessions.prepareTurn` takes the
 `permissions` and `tools` fields from `missionSessionBoundary`. For Claude that
 is `bypass` plus `tools: { mode: 'read-only' }`, because plan mode would block
 Specrails MCP calls. For Codex it is `permissions: 'read-only'`, the read-only
@@ -317,10 +363,10 @@ The snapshot is stored on `agent_conversations.context_usage` (migration 40),
 returned as `contextUsage` on the conversation, and announced with
 `agent_context_usage` (`contextUsage: null` = cleared). A provider session
 reset (failure, stale resume, new Core generation, provider switch) clears it.
-Intent turns never touch it. The composer ring
-([`AgentContextUsageRing`](../../client/src/features/missions/components/AgentContextUsageRing.tsx))
-is hidden without a window (except as the neutral entry point of "Start fresh with a summary", below) and turns warning at 75% and destructive at 90%.
-Its popover offers "Start fresh with a summary" (highlighted from 75%): the
+Build turns never touch it. The composer leads with consumption by agent
+([`AgentUsagePill`](../../client/src/features/missions/components/AgentUsagePill.tsx),
+fed by `agent_usage`); without a window it says the main agent's memory is
+unknown. It offers "Start fresh with a summary": the
 server writes a summary of the mission, stores it as a transcript marker,
 clears the provider session and the snapshot and, for Core missions, opens the
 next generation. The next turn is seeded with the summary instead of the raw
@@ -336,7 +382,7 @@ transcript has no window either. The window is the last one this mission
 measured from a stream-json turn, or 1,000,000 for a `[1m]` model; otherwise it
 stays null and the ring is hidden. No per-model table is used.
 
-## Context budget
+## Context size
 
 A fresh mission turn sends the provider its system prompt, the cwd instruction
 files the CLI auto-loads, the MCP tool list and the turn (project snapshot,
@@ -347,7 +393,7 @@ prompt. It is now one compact core (`buildOperatorSystemPrompt()`, about 17k
 characters, ~6k tokens) sent as the system prompt, with the cwd files reduced to a short
 pointer. The detail moved into operator guide topics (since rewritten for the
 v2 tools) that the agent reads on demand with `specrails_system(help, topic)` (see the [missions module](../../server/modules/missions/README.md#operator-core-and-guide-topics)
-and [the MCP guide](../mcp.md#guide-topics)).
+and [the MCP guide](../mcp.md#in-app-agents)).
 
 Measured with a throwaway replica of the Core Claude argv (`--setting-sources
 project,local --system-prompt-file`, read-only tools, the captured Specrails
@@ -361,9 +407,12 @@ manual, and it is no longer repeated in every user turn, so it does not pile
 up in a resumed session's history. Only local engines, which read no file,
 still get it folded into the turn.
 
-The MCP tool list shrank later: mission and Intent turns now get the v2 catalog
-(16 tools and the in-app instructions, 6,898 o200k tokens) instead of the 33 v1
-tools (13,840); see [MCP v2 › In-app sessions](mcp-v2.md#in-app-sessions).
+What stays byte-identical across turns (system prompt, session policy and MCP
+server order, the turn header) and what a turn adds is measured in
+[prompt caching](prompt-caching.md).
+
+Mission and build turns get the v2 catalog and the in-app instructions; see
+[MCP v2 › In-app sessions](mcp-v2.md#in-app-sessions).
 
 ## Rollout
 
@@ -371,7 +420,7 @@ tools (13,840); see [MCP v2 › In-app sessions](mcp-v2.md#in-app-sessions).
 [configuration](configuration.md)) gates the Core path. It only takes effect
 when the selected Core advertises `sessions` and its session contract matches
 ([`core-compat.ts`](../../server/core-compat.ts)). Otherwise, missions keep
-their legacy transports.
+their legacy transports. Building a Spec always needs Core sessions.
 
 ## Verify
 

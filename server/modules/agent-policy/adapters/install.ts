@@ -12,11 +12,11 @@ import fs from 'fs'
 import path from 'path'
 import { resolveBundledNodeExe } from '../../../path-resolver'
 import { resolveSpecrailsHome } from '../../../util/specrails-home'
-import { runDirsFile } from '../domain/run-dirs'
+import { runProfileFile } from '../domain/run-profile'
 import { isAgentPolicyHookEnabled } from '../../../feature-flags'
 import { POLICY_HOOK_SOURCE, POLICY_HOOK_VERSION } from '../hook/policy-hook-bundle.generated'
 import {
-  mergePolicyHook, policyHookCommand, stripPolicyHook, POLICY_HOOK_SCRIPT_NAME, type ClaudeSettings,
+  hasAnyPolicyHook, mergePolicyHook, policyHookCommand, stripPolicyHook, POLICY_HOOK_SCRIPT_NAME, type ClaudeSettings,
 } from '../domain/settings'
 
 /** Keep superseded scripts this long: runs started before an update still reference them. */
@@ -27,7 +27,7 @@ export function policyHookDir(specrailsHome: string = resolveSpecrailsHome()): s
 }
 
 /** The hook is POSIX-only (its rules reason about `/` paths and sh syntax). */
-export function policyHookSupported(platform: string = process.platform): boolean {
+function policyHookSupported(platform: string = process.platform): boolean {
   return platform !== 'win32'
 }
 
@@ -124,16 +124,43 @@ export function installPolicyHookIn(dir: string, specrailsHome: string = resolve
 }
 
 /**
- * Let one run work in several directories (a multi-repository Intent): the policy
- * hook of `projectDir` treats `dirs` as part of the run, so cleaning up or resetting
- * inside another of its worktrees is allowed like inside its own. Best effort.
+ * Bring the policy hook a checkout already carries up to the current script.
+ * The worktree overlay installs the hook when the checkout is laid out; a
+ * Specrails update writes a new script later, and a turn in a checkout laid out
+ * before it would run the superseded rules. Only where our hook is already
+ * there: a checkout whose local settings are its own (the overlay left them
+ * alone) is never touched, nor a linked file. Never throws; returns whether the
+ * current hook is installed.
  */
-export function shareRunDirectories(projectDir: string, dirs: readonly string[], home: string = resolveSpecrailsHome()): void {
-  const file = runDirsFile(home, projectDir)
+export function refreshPolicyHookIn(dir: string, specrailsHome: string = resolveSpecrailsHome()): boolean {
   try {
-    const others = [...new Set(dirs.filter((dir) => path.isAbsolute(dir) && dir !== projectDir))]
-    if (!others.length) { fs.rmSync(file, { force: true }); return }
-    fs.mkdirSync(path.dirname(file), { recursive: true })
-    fs.writeFileSync(file, JSON.stringify(others) + '\n')
-  } catch { /* the hook then only knows the run's own directory */ }
+    const file = path.join(dir, '.claude', 'settings.local.json')
+    if (fs.lstatSync(file, { throwIfNoEntry: false })?.isFile() !== true) return false
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as unknown
+    if (!isRecord(parsed) || !hasAnyPolicyHook(parsed)) return false
+    const command = currentPolicyHookCommand(specrailsHome)
+    updateClaudeLocalSettings(dir, (settings) => (command ? mergePolicyHook(settings, command) : stripPolicyHook(settings)))
+    return command !== null
+  } catch (error) {
+    console.warn(`[agent-policy] policy hook not refreshed in ${dir}: ${(error as Error).message}`)
+    return false
+  }
+}
+
+/**
+ * Mark a run directory as driven by an interactive session (Intent), or clear
+ * the mark. The hook then steers foreground busy-waiting there (agent-facing
+ * only). Idempotent and best effort: a missing mark only means no steering.
+ */
+export function markInteractiveRunDirectory(projectDir: string, interactive: boolean, home: string = resolveSpecrailsHome()): void {
+  const file = runProfileFile(home, projectDir)
+  try {
+    if (!interactive || !path.isAbsolute(projectDir)) { fs.rmSync(file, { force: true }); return }
+    const body = '{"interactive":true}\n'
+    let current: string | null = null
+    try { current = fs.readFileSync(file, 'utf8') } catch { /* absent */ }
+    if (current === body) return
+    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
+    fs.writeFileSync(file, body, { mode: 0o600 })
+  } catch { /* the hook then treats the directory as headless */ }
 }

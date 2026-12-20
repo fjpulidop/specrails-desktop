@@ -6,8 +6,7 @@ import { startWorktreeScan, type MissionResourcesSnapshot } from '../../lib/miss
 import type { ResourceSample } from '../../lib/mission-resource-history'
 
 vi.mock('../../lib/mission-resources-api', () => ({ getMissionResources: vi.fn(), startWorktreeScan: vi.fn() }))
-vi.mock('../../lib/app-resources-api', () => ({ openResourceDevice: vi.fn(async () => {}), shutdownResourceDevice: vi.fn(async () => {}) }))
-import { openResourceDevice } from '../../lib/app-resources-api'
+vi.mock('../../lib/app-resources-api', () => ({ shutdownResourceDevice: vi.fn(async () => {}) }))
 vi.mock('recharts', async (importOriginal) => ({
   ...await importOriginal<typeof import('recharts')>(),
   // JSDOM has no layout: supply dimensions while exercising real lines and tooltips.
@@ -34,16 +33,15 @@ afterEach(cleanup)
 const renderPanel = (props: Partial<Parameters<typeof MissionResourcesPanel>[0]> = {}) =>
   render(<MissionResourcesPanel projectId="p1" chatId="c1" snapshot={snapshot()} samples={[sample(1, 17.5, 301e6, 6)]} {...props} />)
 
-describe('the mission\'s device', () => {
-  it('[spec:mobile-device-testing/open-any-device] can be opened from the mission\'s Resources, and never shut down there (read-only)', async () => {
-    const device = { id: 'mobile-device:D656', kind: 'mobile-device' as const, label: 'iPhone 17 Pro (iOS Simulator)', pid: 50, running: true, cpuPercent: 1, memoryBytes: 900 * 1024 * 1024, processCount: 150,
-      deviceId: 'D656F70B-FFE8-46C9-83BE-D1FBC13B8779', openRunId: 'r9', runaway: { pid: 213, name: 'Spotlight', bytes: 1, swappedBytes: 28 * 1024 ** 3 } }
-    renderPanel({ snapshot: snapshot({ entries: [device] }) })
+describe('a leaking process of the mission', () => {
+  it('shows its leak in the mission\'s Resources, and is never shut down there (read-only)', () => {
+    const leaking = { id: 'bg:dev', kind: 'background-process' as const, label: 'npm run dev', pid: 50, running: true, cpuPercent: 1, memoryBytes: 900 * 1024 * 1024, processCount: 150,
+      runaway: { pid: 213, name: 'Spotlight', bytes: 1, swappedBytes: 28 * 1024 ** 3 } }
+    renderPanel({ snapshot: snapshot({ entries: [leaking] }) })
     expect(screen.getByTestId('resources-runaway')).toHaveTextContent('Spotlight')
     expect(screen.queryByTestId('resources-runaway-shutdown')).toBeNull()
     expect(screen.queryByTestId('device-shutdown')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Open iPhone 17 Pro (iOS Simulator)' }))
-    await waitFor(() => expect(openResourceDevice).toHaveBeenCalledWith({ projectId: 'p1', runId: 'r9', platform: 'ios' }))
+    expect(screen.queryByTestId('device-actions')).toBeNull()
   })
 })
 

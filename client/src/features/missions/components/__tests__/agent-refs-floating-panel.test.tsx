@@ -2,11 +2,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 
 // ── Regression: BOARD mode (floating AgentChatPanel) ref clicks ──────────────
-// Ticket/job refs in the floating panel were clickable but no modal ever
-// appeared: the ticket modal opened at z-50 BEHIND the z-[60] panel, and the
-// job modal's fixed overlay was containing-blocked + clipped INSIDE the panel
-// (backdrop-filter/transform + overflow-hidden). These tests pin the click →
-// modal path from the floating-panel context.
+// Spec refs in the floating panel were clickable but no modal ever appeared:
+// the Spec's modal opened at z-50 BEHIND the z-[60] panel. These tests pin the
+// click → modal path from the floating-panel context.
 
 let wsHandler: ((msg: unknown) => void) | null = null
 vi.mock('../../../../hooks/useSharedWebSocket', () => ({
@@ -47,19 +45,10 @@ vi.mock('../../../specs/context/TicketDetailModalContext', () => ({
   }),
 }))
 
-// Stub the lazily-imported JobDetailModal (its real portal behaviour is pinned
-// in components/__tests__/JobDetailModal.test.tsx) — here we prove the floating
-// panel actually MOUNTS it with the pinned project + job id.
-vi.mock('../../../jobs/components/JobDetailModal', () => ({
-  JobDetailModal: ({ jobId, projectId }: { jobId: string; projectId?: string }) => (
-    <div data-testid="job-detail-modal">{projectId}:{jobId}</div>
-  ),
-}))
-
 // Pinned conversation: refs resolve against the mission's pinned project.
 const conv = {
   id: 'c1', title: 'Ship it', provider: 'claude', model: null, session_id: null,
-  pinned_project_id: 'p1', tier_level: 0 as const, reasoning_effort: null,
+  pinned_project_id: 'p1', reasoning_effort: null,
   created_at: '2026-07-04T10:00:00.000Z', updated_at: '2026-07-04T10:00:00.000Z',
 }
 
@@ -86,8 +75,6 @@ vi.mock('../../lib/agent-api', async (orig) => {
 })
 
 import { AgentChatProvider, useAgentChat } from '../../context/AgentChatContext'
-
-const UUID = '85d6ab14-1111-4222-8333-444455556666'
 
 function Harness() {
   const a = useAgentChat()
@@ -123,20 +110,10 @@ describe('floating panel (board mode) ref clicks', () => {
     expect(vi.mocked(fetch)).toHaveBeenCalledWith('/api/projects/p1/tickets/3')
   })
 
-  it('a job ref chip mounts the JobDetailModal scoped to the pinned project', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, text: async () => '{}', json: async () => ({}) })))
-    await openPanelWithReply(`Job launched: ${UUID}`)
-    const chip = await screen.findByTestId('agent-ref-chip')
-    expect(chip).toHaveAttribute('data-ref-kind', 'job')
-    await act(async () => { fireEvent.click(chip) })
-    const modal = await screen.findByTestId('job-detail-modal')
-    expect(modal.textContent).toBe(`p1:${UUID}`)
-  })
-
   it('the floating panel stays BELOW the modal layer: z-[60] panel vs z-[65] modals', async () => {
     // The stacking contract this fix relies on: the panel must not outrank the
-    // modal layer (JobDetailModal z-[65], TicketDetailModal/SplitView z-[68] —
-    // pinned in their own component tests).
+    // modal layer (TicketDetailModal/SplitView z-[68], pinned in their own
+    // component tests).
     await openPanelWithReply('hola')
     const dialog = screen.getByRole('dialog')
     expect(dialog.classList.contains('z-[60]')).toBe(true)

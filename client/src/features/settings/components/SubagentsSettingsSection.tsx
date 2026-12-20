@@ -11,7 +11,7 @@ import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
 import { Switch } from '../../../components/ui/switch'
 import { useProviderDetection } from '../../providers/hooks/useProviderDetection'
 import { providerLabel, reasoningEffortsForProvider, defaultReasoningEffortForProvider } from '../../providers/lib/provider-capabilities'
-import { modelsForProvider, defaultModelForProvider } from '../../loops/lib/loop-run-models'
+import { modelsForProvider, defaultModelForProvider } from '../../providers/lib/provider-models'
 import { Skeleton } from '../../../components/ui/skeleton'
 
 import { notifyError } from '../../../lib/notify-error'
@@ -28,7 +28,7 @@ import { notifyError } from '../../../lib/notify-error'
 // server re-checks the choice against the running Core and falls back to
 // native with a notice when it cannot be honoured.
 
-export interface SubagentRuntimeSetting {
+interface SubagentRuntimeSetting {
   provider: string
   model: string
   effort: string | null

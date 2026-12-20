@@ -6,7 +6,7 @@ import type { SpendingResponse } from '../../types/spending'
 function emptyData(): SpendingResponse {
   return {
     summary: { totalCostUsd: 0, totalRuns: 0, failureRate: 0, prevTotalCostUsd: 0, deltaPct: null, avgCostPerRun: null },
-    bySurface: [], byModel: [], byMode: [], dailyTimeline: [], scatter: [], topTickets: [],
+    bySurface: [], byModel: [], dailyTimeline: [], scatter: [], topTickets: [],
     trackingStartedAt: null, rangeFrom: '', rangeTo: '',
   }
 }

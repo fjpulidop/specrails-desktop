@@ -8,7 +8,8 @@ import type { AgentSessionState, AgentSubagent, AgentSubagentEvent, AgentSubagen
  */
 export interface BackgroundTurnView {
   turnId: string
-  origin: 'subagent' | 'system'
+  /** `user`: Core runs a message the person steered in while the agent worked on its own. */
+  origin: 'subagent' | 'system' | 'user'
   triggeredBy: string[]
   text: string
 }
@@ -25,7 +26,7 @@ export interface SessionNotice {
   provider?: string | null
 }
 
-export const MAX_NOTICES = 5
+const MAX_NOTICES = 5
 
 export interface MissionSessionView {
   residentPhase: 'idle' | 'turn' | 'background'
@@ -107,7 +108,7 @@ export function applySessionMessage(state: MissionSessionsState, message: Sessio
     case 'agent_subagent_event': {
       const subagentId = message.subagentId
       if (!subagentId || typeof message.seq !== 'number' || !message.channel) return state
-      const event: AgentSubagentEvent = { seq: message.seq, channel: message.channel, delta: message.delta ?? null, tool: message.tool ?? null }
+      const event: AgentSubagentEvent = { seq: message.seq, channel: message.channel, delta: message.delta ?? null, tool: message.tool ?? null, ...(message.timestamp ? { createdAt: message.timestamp } : {}) }
       return update(state, conversationId, (view) => {
         const current = view.liveEvents[subagentId] ?? []
         if (current.some((existing) => existing.seq === event.seq)) return view
@@ -115,8 +116,8 @@ export function applySessionMessage(state: MissionSessionsState, message: Sessio
       })
     }
     case 'agent_turn_started':
-      if (!message.turnId || (message.origin !== 'subagent' && message.origin !== 'system')) return state
-      return update(state, conversationId, (view) => ({ ...view, backgroundTurn: { turnId: message.turnId!, origin: message.origin as 'subagent' | 'system', triggeredBy: message.triggeredBy ?? [], text: '' } }))
+      if (!message.turnId || (message.origin !== 'subagent' && message.origin !== 'system' && message.origin !== 'user')) return state
+      return update(state, conversationId, (view) => ({ ...view, backgroundTurn: { turnId: message.turnId!, origin: message.origin as BackgroundTurnView['origin'], triggeredBy: message.triggeredBy ?? [], text: '' } }))
     case 'agent_stream':
       // Only background turns carry a turnId; user-turn streaming belongs to AgentChatContext.
       if (!message.turnId) return state
@@ -224,7 +225,7 @@ function timeOf(value: string): number {
   return Date.parse(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value) ? `${value.replace(' ', 'T')}Z` : value)
 }
 
-export interface SubagentPlacement {
+interface SubagentPlacement {
   /** Launches whose reply message is not known, placed after the message that preceded them. */
   afterMessage: Map<string, AgentSubagent[][]>
   /** The launch of the turn still streaming (no reply yet). */

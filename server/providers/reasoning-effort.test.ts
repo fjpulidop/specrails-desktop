@@ -3,7 +3,7 @@ import { claudeAdapter } from './claude-adapter'
 import { codexAdapter } from './codex-adapter'
 import { geminiAdapter } from './gemini-adapter'
 import type { SpawnOptions } from './types'
-import { isReasoningEffortValidForModel, defaultReasoningEffortForModel } from './runtime'
+import { defaultReasoningEffortForModel } from './runtime'
 
 function opts(over: Partial<SpawnOptions> = {}): SpawnOptions {
   return { prompt: 'Do the task.', model: 'sonnet', ...over }
@@ -30,14 +30,6 @@ describe('reasoning effort — gemini (unsupported)', () => {
 })
 
 describe('reasoning effort — codex (native -c)', () => {
-  it('rejects unavailable tiers for each current Codex model before launch', () => {
-    expect(isReasoningEffortValidForModel(codexAdapter, 'gpt-6.2-astra', 'minimal')).toBe(false)
-    expect(isReasoningEffortValidForModel(codexAdapter, 'gpt-6.2-astra', 'ultra')).toBe(true)
-    expect(isReasoningEffortValidForModel(codexAdapter, 'gpt-5.6-luna', 'ultra')).toBe(false)
-    expect(isReasoningEffortValidForModel(codexAdapter, 'gpt-5.6-luna', 'max')).toBe(true)
-    expect(isReasoningEffortValidForModel(codexAdapter, 'gpt-5.5', 'max')).toBe(false)
-    expect(isReasoningEffortValidForModel(codexAdapter, 'gpt-5.4-mini', 'high')).toBe(true)
-  })
 
   it.each(['low', 'medium', 'high', 'xhigh', 'max', 'ultra'] as const)(
     'passes Astra and %s effort unchanged to rail jobs and resumed conversations', (effort) => {
@@ -93,14 +85,6 @@ describe('reasoning effort — claude (native --effort flag)', () => {
     const args = claudeAdapter.buildArgs('rail-job', opts({ reasoning_effort: 'high' }))
     expect(args.some((a) => a.includes('model_reasoning_effort'))).toBe(false)
   })
-})
-
-it.each(['low', 'medium', 'high', 'xhigh', 'max', 'ultra'] as const)('passes GPT-6.2 Sol with %s to Codex unchanged', effort => {
-  expect(isReasoningEffortValidForModel(codexAdapter, 'gpt-6.2-sol', effort)).toBe(true)
-  const args = codexAdapter.buildArgs('rail-job', opts({ model: 'gpt-6.2-sol', reasoning_effort: effort }))
-  expect(argAfter(args, '--model')).toBe('gpt-6.2-sol')
-  expect(args).toContain(`model_reasoning_effort="${effort}"`)
-  expect(isReasoningEffortValidForModel(codexAdapter, 'gpt-6.2-sol', 'minimal')).toBe(false)
 })
 
 it('defaults Codex to GPT-6.2 Sol and medium reasoning', () => {

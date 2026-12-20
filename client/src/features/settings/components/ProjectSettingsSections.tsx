@@ -5,11 +5,9 @@ import { Plus, RefreshCw, X } from 'lucide-react'
 import { getApiBase } from '../../../lib/api'
 import { openBudgetPanel } from '../../../lib/app-settings-events'
 import { formatUsd } from '../../../lib/format-usd'
-import { notifyReviewWipLimitChanged, parseReviewWipLimitInput, REVIEW_WIP_LIMIT_MAX, SUGGESTED_REVIEW_WIP_LIMIT } from '../../../lib/review-wip'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../../components/ui/card'
 import { Button } from '../../../components/ui/button'
-import { Switch } from '../../../components/ui/switch'
 import { Input } from '../../../components/ui/input'
 import { Badge, type BadgeProps } from '../../../components/ui/badge'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../../components/ui/tooltip'
@@ -23,8 +21,6 @@ import { notifyError } from '../../../lib/notify-error'
 // Extracted verbatim from SettingsPage — same endpoints, toasts and copy.
 
 interface ProjectSettingsPayload {
-  pipelineTelemetryEnabled?: boolean
-  prePrompt?: string
   integrationBranch?: string
   worktreeEnvPassthrough?: string[]
 }
@@ -33,80 +29,6 @@ interface ProjectSettingsPayload {
  *  a late response can never clobber what the user already typed. */
 function SectionSkeleton() {
   return <Skeleton className="h-32 rounded-lg" data-testid="section-skeleton" />
-}
-
-/** Pipeline telemetry toggle (Super mode only — enforced by callers). */
-export function ProjectTelemetrySection() {
-  const { t } = useTranslation('settings')
-  const { activeProjectId } = useDesktop()
-  const [telemetryEnabled, setTelemetryEnabled] = useState(true)
-  const [isSaving, setIsSaving] = useState(false)
-  const [loaded, setLoaded] = useState(false)
-
-  useEffect(() => {
-    if (!activeProjectId) return
-    let cancelled = false
-    setLoaded(false)
-    fetch(`${getApiBase()}/settings`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: ProjectSettingsPayload | null) => {
-        if (!cancelled && data) setTelemetryEnabled(data.pipelineTelemetryEnabled ?? true)
-      })
-      .catch(() => {})
-      .finally(() => { if (!cancelled) setLoaded(true) })
-    return () => { cancelled = true }
-  }, [activeProjectId])
-
-  if (!loaded) return <SectionSkeleton />
-
-  async function saveToggle(enabled: boolean) {
-    setIsSaving(true)
-    const prev = telemetryEnabled
-    setTelemetryEnabled(enabled)
-    try {
-      const res = await fetch(`${getApiBase()}/settings`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pipelineTelemetryEnabled: enabled }),
-      })
-      if (!res.ok) throw new Error('Failed to save')
-      toast.success(enabled ? t('telemetry.enabled') : t('telemetry.disabled'))
-    } catch (err) {
-      setTelemetryEnabled(prev)
-      notifyError(t('telemetry.saveFailed'), { detail: (err as Error).message, retry: () => void saveToggle(enabled) })
-    } finally {
-      setIsSaving(false)
-    }
-  }
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('telemetry.title')}</CardTitle>
-        <CardDescription>{t('telemetry.description')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="space-y-0.5">
-            <p className="text-label">{t('telemetry.toggleLabel')}</p>
-            <p className="text-xs text-muted-foreground">
-              <Trans
-                ns="settings"
-                i18nKey="telemetry.toggleDescription"
-                components={{ mono: <span className="font-mono" /> }}
-              />
-            </p>
-          </div>
-          <Switch
-            checked={telemetryEnabled}
-            onCheckedChange={(next) => saveToggle(next)}
-            aria-label={t('telemetry.toggleLabel')}
-            disabled={isSaving}
-          />
-        </div>
-      </CardContent>
-    </Card>
-  )
 }
 
 /** Designated integration branch: the base parallel rails branch from and target
@@ -204,7 +126,7 @@ function splitEnvDraft(value: string): string[] {
 }
 
 /** Value-free resolution status of one configured name (server/project-env.ts). */
-export type EnvResolutionStatus = 'inherited' | 'recovered' | 'not-defined' | 'probe-timeout' | 'probe-failed' | 'pending'
+type EnvResolutionStatus = 'inherited' | 'recovered' | 'not-defined' | 'probe-timeout' | 'probe-failed' | 'pending'
 
 interface EnvNameStatus {
   name: string
@@ -533,180 +455,27 @@ export function ProjectWorktreeEnvSection() {
   )
 }
 
-/** One pre-prompt editor card. */
-function PrePromptCard({
-  value,
-  onChange,
-  onSave,
-  isSaving,
-  fieldId,
-  i18nRoot,
-}: {
-  value: string
-  onChange: (v: string) => void
-  onSave: () => void
-  isSaving: boolean
-  fieldId: string
-  i18nRoot: 'prePrompt'
-}) {
-  const { t } = useTranslation('settings')
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t(`${i18nRoot}.title`)}</CardTitle>
-        <CardDescription>{t(`${i18nRoot}.description`)}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <div className="space-y-2">
-          <label htmlFor={fieldId} className="text-label">
-            {t(`${i18nRoot}.label`)}
-          </label>
-          <textarea
-            id={fieldId}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            placeholder={t(`${i18nRoot}.placeholder`)}
-            className="min-h-32 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20"
-          />
-          <p className="text-xs text-muted-foreground">{t(`${i18nRoot}.helper`)}</p>
-        </div>
-        <div className="flex justify-end">
-          <Button size="sm" variant="secondary" className="h-7 text-xs" disabled={isSaving} onClick={onSave}>
-            {isSaving ? t('common:states.saving') : t(`${i18nRoot}.saveButton`)}
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
-  )
-}
-
-/** Pre-prompt card (loads it from GET /settings). The server still stores a
- *  per-project Freestyle pre-prompt for jobs queued before Freestyle left the
- *  built-ins, but nothing launches new ones, so it has no editor here. */
-export function ProjectPrePromptsSection() {
-  const { t } = useTranslation('settings')
-  const { activeProjectId } = useDesktop()
-  const [prePrompt, setPrePrompt] = useState('')
-  const [isSavingPrePrompt, setIsSavingPrePrompt] = useState(false)
-  const [loaded, setLoaded] = useState(false)
-  // A late-landing GET must never clobber a field the user already edited.
-  const touchedRef = useRef({ pre: false })
-
-  useEffect(() => {
-    if (!activeProjectId) return
-    let cancelled = false
-    setLoaded(false)
-    touchedRef.current = { pre: false }
-    fetch(`${getApiBase()}/settings`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: ProjectSettingsPayload | null) => {
-        if (cancelled || !data) return
-        if (!touchedRef.current.pre) setPrePrompt(data.prePrompt ?? '')
-      })
-      .catch(() => {})
-      .finally(() => { if (!cancelled) setLoaded(true) })
-    return () => { cancelled = true }
-  }, [activeProjectId])
-
-  async function savePrePrompt() {
-    setIsSavingPrePrompt(true)
-    try {
-      const res = await fetch(`${getApiBase()}/settings`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prePrompt }),
-      })
-      if (!res.ok) throw new Error('Failed to save')
-      const data = await res.json() as { settings?: ProjectSettingsPayload }
-      const savedValue = data.settings?.prePrompt ?? ''
-      setPrePrompt(savedValue)
-      toast.success(savedValue.trim() === '' ? t('prePrompt.cleared') : t('prePrompt.saved'))
-    } catch (err) {
-      notifyError(t('prePrompt.saveFailed'), { detail: (err as Error).message, retry: () => void savePrePrompt() })
-    } finally {
-      setIsSavingPrePrompt(false)
-    }
-  }
-
-  if (!loaded) return <SectionSkeleton />
-
-  return (
-    <PrePromptCard
-      value={prePrompt}
-      onChange={(v) => { touchedRef.current.pre = true; setPrePrompt(v) }}
-      onSave={savePrePrompt}
-      isSaving={isSavingPrePrompt}
-      fieldId="project-pre-prompt"
-      i18nRoot="prePrompt"
-    />
-  )
-}
-
-/** Daily budget + per-job cost alert card (GET/PATCH /budget). */
+/** The project's daily limit, read-only here (GET /budget): every limit is edited in Analytics. */
 export function ProjectBudgetSection() {
   const { t } = useTranslation('settings')
   const { activeProjectId } = useDesktop()
-  // Read-only here: every cap is edited in Analytics ▸ Budget (the single editor).
   const [dailyBudget, setDailyBudget] = useState('')
-  const [jobCostThreshold, setJobCostThreshold] = useState('')
-  const [isSavingJobThreshold, setIsSavingJobThreshold] = useState(false)
   const [loaded, setLoaded] = useState(false)
-  // A late-landing GET must never clobber a field the user already edited.
-  const touchedRef = useRef({ perJob: false })
 
   useEffect(() => {
     if (!activeProjectId) return
     let cancelled = false
     setLoaded(false)
-    touchedRef.current = { perJob: false }
     fetch(`${getApiBase()}/budget`)
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { dailyBudgetUsd?: number | null; jobCostThresholdUsd?: number | null } | null) => {
+      .then((data: { dailyBudgetUsd?: number | null } | null) => {
         if (cancelled || !data) return
         setDailyBudget(data.dailyBudgetUsd != null ? String(data.dailyBudgetUsd) : '')
-        if (!touchedRef.current.perJob) setJobCostThreshold(data.jobCostThresholdUsd != null ? String(data.jobCostThresholdUsd) : '')
       })
       .catch(() => {})
       .finally(() => { if (!cancelled) setLoaded(true) })
     return () => { cancelled = true }
   }, [activeProjectId])
-
-  async function savePatch(body: Record<string, number | null>, okMsg: string, failKey: string, setSaving: (v: boolean) => void) {
-    setSaving(true)
-    try {
-      const res = await fetch(`${getApiBase()}/budget`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      })
-      if (!res.ok) throw new Error('Failed to save')
-      toast.success(okMsg)
-    } catch (err) {
-      notifyError(t(failKey), { detail: (err as Error).message, retry: () => void savePatch(body, okMsg, failKey, setSaving) })
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  function parseAmount(raw: string): number | null | undefined {
-    const parsed = raw.trim() === '' ? null : parseFloat(raw)
-    if (parsed !== null && (isNaN(parsed) || parsed <= 0)) {
-      notifyError(t('budget.invalidNumber'))
-      return undefined
-    }
-    return parsed
-  }
-
-  function saveJobCostThreshold() {
-    const parsed = parseAmount(jobCostThreshold)
-    if (parsed === undefined) return
-    void savePatch(
-      { jobCostThresholdUsd: parsed },
-      parsed == null ? t('budget.perJobAlertDisabled') : t('budget.alertSet', { amount: formatUsd(parsed) }),
-      'budget.saveThresholdFailed',
-      setIsSavingJobThreshold,
-    )
-  }
 
   if (!loaded) return <SectionSkeleton />
 
@@ -717,144 +486,23 @@ export function ProjectBudgetSection() {
         <CardDescription>{t('budget.description')}</CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="grid grid-cols-2 gap-6">
-          <div className="space-y-2">
-            <div>
-              <div className="flex items-center gap-1">
-                <label className="text-label">{t('budget.dailyLabel')}</label>
-                <HelpHint topic="dailyBudget" />
-              </div>
-              <p className="text-xs text-muted-foreground">{t('budget.dailyHelper')}</p>
+        <div className="space-y-2">
+          <div>
+            <div className="flex items-center gap-1">
+              <label className="text-label">{t('budget.dailyLabel')}</label>
+              <HelpHint topic="dailyBudget" />
             </div>
-            <p className="num text-body text-foreground" data-testid="project-daily-budget-summary">
-              {dailyBudget === '' ? t('budget.dailyNone') : t('budget.dailyCurrent', { amount: formatUsd(Number(dailyBudget)) })}
-            </p>
-            <p className="text-caption text-muted-foreground">{t('budgetMoved')}</p>
-            <div className="flex justify-end">
-              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={openBudgetPanel} data-testid="project-open-budget">
-                {t('openBudget')}
-              </Button>
-            </div>
+            <p className="text-xs text-muted-foreground">{t('budget.dailyHelper')}</p>
           </div>
-
-          <div className="space-y-2">
-            <div>
-              <label className="text-label">{t('budget.perJobLabel')}</label>
-              <p className="text-xs text-muted-foreground">{t('budget.perJobHelper')}</p>
-            </div>
-            <Input
-              type="number"
-              min="0"
-              step="0.01"
-              value={jobCostThreshold}
-              onChange={(e) => { touchedRef.current.perJob = true; setJobCostThreshold(e.target.value) }}
-              placeholder={t('budget.perJobPlaceholder')}
-              className="h-8 text-xs font-mono"
-            />
-            <div className="flex justify-end">
-              <Button size="sm" variant="secondary" className="h-7 text-xs" disabled={isSavingJobThreshold} onClick={saveJobCostThreshold}>
-                {isSavingJobThreshold ? t('common:states.saving') : t('common:actions.save')}
-              </Button>
-            </div>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
-  )
-}
-
-// ─── Review WIP limit (review-wip-limit) ──────────────────────────────────────
-// How many deliveries may wait for review at once. Empty = no limit (default).
-// Every launch door refuses a NEW delivery at the limit; changes to an
-// existing delivery stay allowed.
-export function ProjectReviewWipSection() {
-  const { t } = useTranslation('settings')
-  const { activeProjectId } = useDesktop()
-  const [value, setValue] = useState('')
-  const [saved, setSaved] = useState<number | null>(null)
-  const [saving, setSaving] = useState(false)
-  const [loaded, setLoaded] = useState(false)
-  const touchedRef = useRef(false)
-
-  useEffect(() => {
-    if (!activeProjectId) return
-    let cancelled = false
-    setLoaded(false)
-    touchedRef.current = false
-    fetch(`${getApiBase()}/settings`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { reviewWipLimit?: number | null } | null) => {
-        if (cancelled || !data) return
-        const limit = typeof data.reviewWipLimit === 'number' ? data.reviewWipLimit : null
-        setSaved(limit)
-        if (!touchedRef.current) setValue(limit === null ? '' : String(limit))
-      })
-      .catch(() => {})
-      .finally(() => { if (!cancelled) setLoaded(true) })
-    return () => { cancelled = true }
-  }, [activeProjectId])
-
-  async function save(raw: string) {
-    const limit = parseReviewWipLimitInput(raw)
-    if (limit === undefined) {
-      notifyError(t('reviewWip.invalid', { max: REVIEW_WIP_LIMIT_MAX }))
-      return
-    }
-    setSaving(true)
-    try {
-      const res = await fetch(`${getApiBase()}/settings`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reviewWipLimit: limit }),
-      })
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({} as { error?: string }))
-        throw new Error(body.error || `HTTP ${res.status}`)
-      }
-      setSaved(limit)
-      setValue(limit === null ? '' : String(limit))
-      notifyReviewWipLimitChanged(limit)
-      toast.success(limit === null ? t('reviewWip.removed') : t('reviewWip.saved', { count: limit }))
-    } catch (err) {
-      notifyError(t('reviewWip.saveFailed'), { detail: (err as Error).message, retry: () => void save(raw) })
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  if (!loaded) return <SectionSkeleton />
-
-  return (
-    <Card data-testid="review-wip-section">
-      <CardHeader>
-        <CardTitle>{t('reviewWip.title')}</CardTitle>
-        <CardDescription>{t('reviewWip.description')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-2">
-        <label htmlFor="review-wip-limit" className="text-label">{t('reviewWip.label')}</label>
-        <p className="text-xs text-muted-foreground">{t('reviewWip.help', { suggested: SUGGESTED_REVIEW_WIP_LIMIT })}</p>
-        <div className="flex items-center gap-2">
-          <Input
-            id="review-wip-limit"
-            type="number"
-            min="1"
-            max={String(REVIEW_WIP_LIMIT_MAX)}
-            step="1"
-            inputMode="numeric"
-            value={value}
-            onChange={(e) => { touchedRef.current = true; setValue(e.target.value) }}
-            placeholder={t('reviewWip.placeholder')}
-            className="h-8 w-28 text-xs font-mono"
-            data-testid="review-wip-input"
-          />
-          {saved === null && value.trim() === '' && (
-            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { touchedRef.current = true; setValue(String(SUGGESTED_REVIEW_WIP_LIMIT)) }} data-testid="review-wip-suggest">
-              {t('reviewWip.useSuggested', { suggested: SUGGESTED_REVIEW_WIP_LIMIT })}
+          <p className="num text-body text-foreground" data-testid="project-daily-budget-summary">
+            {dailyBudget === '' ? t('budget.dailyNone') : t('budget.dailyCurrent', { amount: formatUsd(Number(dailyBudget)) })}
+          </p>
+          <p className="text-caption text-muted-foreground">{t('budgetMoved')}</p>
+          <div className="flex justify-end">
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={openBudgetPanel} data-testid="project-open-budget">
+              {t('openBudget')}
             </Button>
-          )}
-          <Button size="sm" variant="secondary" className="ml-auto h-7 text-xs" disabled={saving} onClick={() => { void save(value) }} data-testid="review-wip-save">
-            {saving ? t('common:states.saving') : t('common:actions.save')}
-          </Button>
+          </div>
         </div>
       </CardContent>
     </Card>

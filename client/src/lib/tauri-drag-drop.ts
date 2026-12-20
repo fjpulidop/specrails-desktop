@@ -5,7 +5,7 @@ import { isTauri } from './tauri-shell'
 import { quotePathList, windowsShellHint } from './shell-quote'
 
 import { notifyError } from './notify-error'
-export interface DragDropController {
+interface DragDropController {
   dispose: () => void
 }
 

@@ -58,7 +58,7 @@ import {
 } from './plugins/json-mutation'
 import { applyContributors, contributorPaths, revertContributors } from './plugins/contributors'
 
-export type PluginBroadcast = (msg: WsMessage) => void
+type PluginBroadcast = (msg: WsMessage) => void
 
 /**
  * State entry augmented with the plugin's owned `mcpServers` keys, persisted at
@@ -204,7 +204,7 @@ export class PluginInstallError extends Error {
   }
 }
 
-export interface PluginManagerOptions {
+interface PluginManagerOptions {
   /** Default verify timeout. Per-plugin overrides via manifest.verifyTimeoutMs. */
   defaultVerifyTimeoutMs?: number
   /** Optional prerequisite checker (delegated to setup-prerequisites in production). */

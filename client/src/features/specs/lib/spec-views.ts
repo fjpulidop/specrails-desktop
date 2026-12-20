@@ -89,7 +89,7 @@ function newViewId(existing: readonly SpecView[]): string {
   return `v${Date.now().toString(36)}`
 }
 
-export function cleanViewName(name: string): string {
+function cleanViewName(name: string): string {
   return name.trim().replace(/\s+/g, ' ').slice(0, MAX_VIEW_NAME)
 }
 

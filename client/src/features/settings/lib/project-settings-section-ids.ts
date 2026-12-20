@@ -6,5 +6,5 @@
  */
 export const PROJECT_SETTINGS_SECTION_IDS = [
   'general', 'agentInstructions', 'agentRuntime', 'subagents', 'branch', 'environment',
-  'budget', 'telemetry', 'rules', 'terminal', 'recentlyDeleted',
+  'budget', 'audit', 'rules', 'terminal', 'recentlyDeleted',
 ] as const

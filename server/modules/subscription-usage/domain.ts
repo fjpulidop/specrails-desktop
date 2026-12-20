@@ -37,8 +37,8 @@ export interface ProviderUsage {
 }
 export interface UsageSnapshot { scope: 'machine'; instanceId: string; revision: number; providers: ProviderUsage[] }
 export const record = (value: unknown): Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
-export const percentage = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100 ? value : null
-export const duration = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null
+const percentage = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100 ? value : null
+const duration = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null
 export function timestamp(value: unknown, seconds = false): string | null {
   const time = typeof value === 'number' && Number.isFinite(value) ? value * (seconds ? 1000 : 1) : typeof value === 'string' ? Date.parse(value) : NaN
   return Number.isFinite(time) && time > 0 && time <= 8.64e15 ? new Date(time).toISOString() : null
@@ -68,12 +68,16 @@ export function normalizeClaude(payload: unknown): UsageWindow[] {
   }
   return windows
 }
+/**
+ * The Claude plan a subscription or rate-limit tier names (`claude_max`,
+ * `default_claude_ultra_…`). Higher tiers first: a value naming two plans is the higher one.
+ */
 export function claudePlan(value: unknown): string | null {
   if (typeof value !== 'string') return null
   const words = value.trim().toLowerCase().split(/[^a-z0-9]+/)
-  return ['enterprise', 'team', 'max', 'pro', 'ultra', 'free'].find(plan => words.includes(plan)) ?? null
+  return ['enterprise', 'team', 'ultra', 'max', 'pro', 'free'].find(plan => words.includes(plan)) ?? null
 }
-export function hasClaudeWindows(windows: UsageWindow[]): boolean {
+function hasClaudeWindows(windows: UsageWindow[]): boolean {
   return windows.some(window => window.usedPercent !== null || window.resetsAt !== null)
 }
 export function normalizeClaudeSpend(payload: unknown, plan: string | null, now: number): EnterpriseSpend | null {
@@ -123,7 +127,7 @@ export interface ProviderBilling { billing: 'plan' | 'api' | 'unknown'; plan: st
  * How the turns of `providerId` are paid, from the machine's usage snapshot:
  * - an API key in the environment wins (Claude Code bills `ANTHROPIC_API_KEY`
  *   per token even when an OAuth login exists) → `api`;
- * - a signed-in subscription (Claude Pro/Max, ChatGPT Plus/Pro) → `plan`: no
+ * - a signed-in subscription (Claude Pro/Max/Ultra, ChatGPT Plus/Pro) → `plan`: no
  *   marginal cost per turn. Enterprise with a money spend limit is usage-billed
  *   to the organization → `api`;
  * - Codex signed in with an API key (`unsupported-auth`) → `api`;

@@ -7,7 +7,7 @@ import { applyCpuDeltas, parsePsOutput, parseWindowsProcessJson, type ProcessSam
 const execFileAsync = promisify(execFile)
 
 export type ProcessTableReader = () => Promise<ProcessSample[] | null>
-export type DiskUsageReader = (dir: string) => Promise<number>
+type DiskUsageReader = (dir: string) => Promise<number>
 
 const WINDOWS_SCRIPT = [
   '$ProgressPreference = "SilentlyContinue"',
@@ -116,7 +116,7 @@ export const readDiskUsage: DiskUsageReader = async (dir) => {
   return kib * 1024
 }
 
-export type DiskScanState =
+type DiskScanState =
   | { status: 'not-scanned' }
   | { status: 'scanning'; startedAt: number }
   | { status: 'done'; bytes: number; scannedAt: number }

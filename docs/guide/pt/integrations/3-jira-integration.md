@@ -1,21 +1,28 @@
 # Manter o Jira associado ao projeto
 
-A integração com o Jira liga as specs de um projeto às issues de um projeto Jira e mantém os seus estados sincronizados à medida que o trabalho corre. Um projeto com vários repositórios continua a ter uma só ligação ao Jira.
+A integração com o Jira liga as Specs de um projeto aos tickets de um projeto Jira. Cada ticket acompanha a sua Spec à medida que é construída. Um projeto com vários repositórios continua a ter uma só ligação ao Jira.
 
 ## Configurar o mapeamento
 
 Abra **Plugins**, escolha **Instalar** no cartão do Jira (**Gerir** se outro projeto já o usar) e escolha o projeto. O assistente tem quatro passos: ligar a sua conta (o URL do Jira mais o e-mail da conta e um token de API no Jira Cloud, ou um token de acesso pessoal no Jira Data Center), escolher o projeto Jira, mapear os estados (opcional; caso contrário são associados por categoria) e **Ligar**. O token é guardado cifrado no seu computador.
 
-Verifique as specs importadas antes de lançar trabalho. Não copie um ticket do Jira só para alterar outro repositório: uma spec pode visar vários. Um projeto sincroniza com um projeto Jira; projetos diferentes podem usar projetos Jira diferentes.
+Um projeto sincroniza com um projeto Jira; projetos diferentes podem usar projetos Jira diferentes. Os tickets do Jira aparecem no Quadro com a respetiva chave e **Abrir no Jira**.
 
-## Acompanhar a sincronização
+## O ticket acompanha a Spec
 
-Lançar um rail passa a issue associada para em curso. Uma execução bem-sucedida passa-a para o seu estado de revisão e só chega a concluída quando o pull request da entrega é integrado ou quando aceita o resultado local; uma execução falhada volta a por fazer, com um comentário que inclui o resultado, o id da execução, o custo e a duração. O Specrails consulta o Jira para obter as alterações feitas no quadro, por isso aparecem dentro do intervalo de consulta e não de imediato. Uma spec criada num [Intent](../missions/6-intent-mode.md) só chega ao Jira quando a sua entrega chega à revisão.
+| A Spec | O seu ticket do Jira |
+| --- | --- |
+| Um Intent é guardado como Spec | É criado um ticket novo |
+| Começa a ser construída, em direto ou sozinha | Passa para em curso |
+| É entregue | Passa para o seu estado de revisão, com um comentário que liga à pull request |
+| É fechada | Passa para concluído, com a pull request |
+| É descartada | Passa para o estado definido em **Ao descartar, mover o ticket para**, ou volta ao backlog |
+| É guardada de novo (restaurada, ou com a entrega retirada) | Volta ao backlog |
 
-As specs que vêm do Jira mostram a respetiva chave no cartão, com **Abrir no Jira**. Para gerir a ligação, abra **Plugins**, escolha **Gerir** no cartão do Jira e escolha o projeto. Aí encontra **Sincronizar agora**, o interruptor **Sincronização ativada**, a lista **Atualizações Jira pendentes** com **Tentar de novo** e **Desligar**. Desligar pára a sincronização e mantém as specs no seu quadro.
+Um Intent ainda em definição nunca é enviado ao Jira, e uma Spec parada continua em curso. O Specrails também consulta o Jira para obter as alterações feitas no quadro, por isso aparecem dentro do intervalo de consulta e não de imediato.
 
-Descartar uma spec normalmente apaga-a. Para mover o respetivo ticket do Jira para um estado, escolha um em **Ao descartar, mover o ticket para**.
+Para gerir a ligação, abra **Plugins**, escolha **Gerir** no cartão do Jira e escolha o projeto. Aí encontra **Sincronizar agora**, o interruptor **Sincronização ativada**, a lista **Atualizações Jira pendentes** com **Tentar de novo** e **Desligar**. Desligar para a sincronização e mantém as Specs no seu quadro.
 
 ## Quando uma atualização falha
 
-Uma execução terminada não prova que o Jira aceitou a alteração. O Specrails repete cada atualização e uma que continue a falhar aparece nas suas pendências em vez de se perder. Verifique se o Jira permite essa mudança de estado e prima **Tentar de novo**. Se aparecer **Jira desligado**, o seu token expirou: prima **Voltar a ligar**.
+O Specrails repete cada atualização, e uma que continue a falhar aparece nas suas [Pendências](../getting-started/7-the-inbox.md) como **Falha na sincronização com o Jira** em vez de se perder. Verifique se o Jira permite essa mudança de estado e prima **Tentar de novo**. Se aparecer **Jira desligado**, o seu token expirou: prima **Voltar a ligar**.

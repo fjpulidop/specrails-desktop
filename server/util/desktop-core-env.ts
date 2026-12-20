@@ -5,7 +5,7 @@
  * would steer that project instead: a Desktop checkout's own tests resolve Core
  * through them and fail.
  */
-export const DESKTOP_CORE_SELECTION_ENV_KEYS = ['SPECRAILS_CORE_BIN', 'SPECRAILS_CORE_RUNTIME_PATH', 'SPECRAILS_FRAMEWORK_AUTOSWAP'] as const
+const DESKTOP_CORE_SELECTION_ENV_KEYS = ['SPECRAILS_CORE_BIN', 'SPECRAILS_CORE_RUNTIME_PATH', 'SPECRAILS_FRAMEWORK_AUTOSWAP'] as const
 
 /** `env` without Desktop's Core selection (case-insensitively, for Windows). Never mutates `env`. */
 export function withoutDesktopCoreSelection(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {

@@ -3,11 +3,11 @@
 
 import { getApiBase } from '../../../lib/api'
 
-export type JiraDeployment = 'cloud' | 'dc'
+type JiraDeployment = 'cloud' | 'dc'
 export type SpecLogicalState = 'todo' | 'in_progress' | 'on_review' | 'done' | 'cancelled'
-export type OutboxState = 'pending' | 'inflight' | 'done' | 'dead' | 'superseded'
+type OutboxState = 'pending' | 'inflight' | 'done' | 'dead' | 'superseded'
 
-export interface JiraConnectionPublic {
+interface JiraConnectionPublic {
   projectId: string
   baseUrl: string
   deployment: JiraDeployment
@@ -119,7 +119,7 @@ function base(apiBase?: string): string {
   return apiBase ?? getApiBase()
 }
 
-export interface JiraTestInput {
+interface JiraTestInput {
   baseUrl: string
   accountEmail: string | null
   token: string

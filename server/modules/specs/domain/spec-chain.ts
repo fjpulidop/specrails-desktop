@@ -1,0 +1,283 @@
+/**
+ * A chain: several saved Specs in order, launched at once and built one after another.
+ *
+ * It adds nothing to a Spec. Each one keeps its criteria, its rules, its own gate and its
+ * own agent; the chain only says in which order they go, and that the next one starts when
+ * the one before it has finished. They share one checkout and one branch, and end in one
+ * pull request.
+ *
+ * Pure: what a chain is, what may be done to it and what it does next. Where it is kept
+ * and who starts a Spec live in the runtime.
+ */
+import type { SpecMode, SpecState } from './spec-record'
+
+export const CHAIN_LIMITS = { name: 120, specs: 40, text: 200 } as const
+
+/** `draft`: being put together. `running`: launched. `held`: launched and paused. `done`: every Spec finished. */
+type ChainState = 'draft' | 'running' | 'held' | 'done'
+export interface ChainEngine { provider: string; model?: string; effort?: string }
+
+export interface SpecChain {
+  id: string
+  name: string
+  /** The Specs, in the order they are built. */
+  specs: number[]
+  state: ChainState
+  /** The conversation whose plan this chain is. Absent: it was put together from Specs that existed. */
+  conversationId?: string
+  /** Who builds each Spec. Absent: the project's usual agent. */
+  engine?: ChainEngine
+  /** Why Specrails itself held it (a Spec could not be started). Absent when the person held it. */
+  heldReason?: string
+  createdAt: string
+  updatedAt: string
+  launchedAt?: string
+  doneAt?: string
+}
+
+/** What a chain needs to know of each of its Specs. */
+export interface ChainMember {
+  id: number
+  title: string
+  state: SpecState
+  mode?: SpecMode
+  /** Built alone, delivered, and its rail ended: its checks pass or there are none. */
+  railFinished?: boolean
+}
+
+type SpecChainErrorCode = 'unknown-chain' | 'unknown-spec' | 'missing-field' | 'too-long' | 'too-many' | 'in-another-chain' | 'not-saved' | 'already-started' | 'invalid-state'
+export class SpecChainError extends Error {
+  constructor(readonly code: SpecChainErrorCode, message: string, readonly details?: string[]) { super(message); this.name = 'SpecChainError' }
+}
+function refuse(code: SpecChainErrorCode, message: string, details?: string[]): never { throw new SpecChainError(code, message, details) }
+
+function cleanName(value: unknown): string {
+  if (typeof value !== 'string') refuse('missing-field', 'The name of a chain must be text')
+  // eslint-disable-next-line no-control-regex
+  const text = value.replace(/[\x00-\x1F\x7F]/g, ' ').replace(/\s+/g, ' ').trim()
+  if (!text) refuse('missing-field', 'A chain needs a name')
+  if (text.length > CHAIN_LIMITS.name) refuse('too-long', `The name of a chain is longer than ${CHAIN_LIMITS.name} characters`)
+  return text
+}
+function cleanEngine(value: unknown): ChainEngine | undefined {
+  if (value === undefined || value === null) return undefined
+  const engine = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined
+  const short = (text: unknown): string | undefined => typeof text === 'string' && text.trim() && text.trim().length <= CHAIN_LIMITS.text ? text.trim() : undefined
+  const provider = short(engine?.provider)
+  if (!provider) refuse('missing-field', 'Who builds a chain is sent as { provider, model?, effort? }')
+  const model = short(engine?.model), effort = short(engine?.effort)
+  return { provider, ...(model ? { model } : {}), ...(effort ? { effort } : {}) }
+}
+
+/** Work on it began at some point: it is being built, stopped, delivered or closed. */
+const started = (member: ChainMember): boolean => member.state === 'building' || member.state === 'stopped' || member.state === 'delivered' || member.state === 'closed'
+/** Nothing is left to do on it before the next one may start. */
+export function memberFinished(member: ChainMember): boolean {
+  if (member.state === 'closed') return true
+  // With the person present there is nobody watching its checks afterwards: delivered is finished.
+  return member.state === 'delivered' && (member.mode !== 'alone' || member.railFinished === true)
+}
+const launched = (chain: Pick<SpecChain, 'state'>): boolean => chain.state !== 'draft'
+
+/**
+ * The order of a chain as asked for, checked. `find` gives what is known of a Spec;
+ * `taken` says which other chain already holds one.
+ */
+function order(chain: Pick<SpecChain, 'id' | 'specs' | 'state'>, asked: unknown, find: (id: number) => ChainMember | undefined, taken: (id: number) => string | undefined): number[] {
+  if (!Array.isArray(asked)) refuse('missing-field', 'The Specs of a chain are sent as a list of their numbers, in the order they are built')
+  if (asked.length > CHAIN_LIMITS.specs) refuse('too-many', `A chain can have at most ${CHAIN_LIMITS.specs} Specs`)
+  const ids: number[] = []
+  for (const value of asked) {
+    const id = typeof value === 'number' ? value : typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value.trim()) : NaN
+    if (!Number.isInteger(id) || id <= 0) refuse('missing-field', `${String(value)} is not the number of a Spec`)
+    if (ids.includes(id)) refuse('missing-field', `Spec #${id} is in the list twice`)
+    ids.push(id)
+  }
+  for (const id of ids) {
+    const member = find(id)
+    if (!member) refuse('unknown-spec', `There is no Spec #${id}`)
+    const other = taken(id)
+    if (other && other !== chain.id) refuse('in-another-chain', `Spec #${id} is already in another chain: a Spec is in one chain at most`)
+    if (chain.specs.includes(id)) continue
+    // A Spec joins a chain before any work on it: afterwards its work already has a branch of its own.
+    if (member.state === 'discarded' || started(member)) refuse('invalid-state', `Spec #${id} cannot join a chain: work on it has already begun, or it was discarded`)
+    if (launched(chain) && member.state !== 'saved') refuse('not-saved', `Spec #${id} is still an Intent: a chain that was launched takes only saved Specs`)
+  }
+  if (launched(chain)) {
+    // What was already built is the ground the rest stands on: it keeps its place, and stays.
+    const built = chain.specs.filter(id => { const member = find(id); return member ? started(member) : false })
+    if (built.some((id, index) => ids[index] !== id)) refuse('already-started', `Work has begun on ${built.map(id => `#${id}`).join(', ')}: they keep their place at the front of the chain`)
+  }
+  return ids
+}
+
+export interface ChainInput { name?: unknown; specs?: unknown; conversationId?: string; engine?: unknown }
+
+/** A new chain, not launched. It may still hold Intents: it is a plan until every one is saved. */
+export function newChain(id: string, input: ChainInput, find: (id: number) => ChainMember | undefined, taken: (id: number) => string | undefined, now: string): SpecChain {
+  const engine = cleanEngine(input.engine)
+  const chain: SpecChain = { id, name: cleanName(input.name), specs: [], state: 'draft', ...(input.conversationId ? { conversationId: input.conversationId } : {}), ...(engine ? { engine } : {}), createdAt: now, updatedAt: now }
+  return { ...chain, specs: order(chain, input.specs ?? [], find, taken) }
+}
+
+/** Renames it, sets its order (which also adds and removes Specs) or says who builds it. Only what is sent changes. */
+export function changeChain(chain: SpecChain, input: ChainInput, find: (id: number) => ChainMember | undefined, taken: (id: number) => string | undefined, now: string): SpecChain {
+  if (chain.state === 'done') refuse('invalid-state', 'This chain is finished')
+  const next: SpecChain = { ...chain, updatedAt: now }
+  if (input.name !== undefined) next.name = cleanName(input.name)
+  if (input.specs !== undefined) next.specs = order(chain, input.specs, find, taken)
+  if (input.engine !== undefined) { const engine = cleanEngine(input.engine); if (engine) next.engine = engine; else delete next.engine }
+  return next
+}
+
+/** The person launches it: from here on Specrails starts each Spec when the one before it has finished. */
+/** Its first Spec still to be built, in the chain's order. */
+const firstToBuild = (members: readonly ChainMember[]): ChainMember | undefined => members.find(member => member.state !== 'discarded' && !memberFinished(member))
+
+/**
+ * Whether the person may start this saved Spec of a chain by itself. The chain keeps the order: its
+ * first Spec still to be built may start (a chain not launched then runs: its plan is under way, see
+ * `adoptChain`); any other waits for the one before it; a running chain starts its own Specs.
+ * Null: it may start. Otherwise why not, in words for the person's client.
+ */
+export function personStartRefusal(chain: Pick<SpecChain, 'state' | 'name'>, members: readonly ChainMember[], specId: number): string | null {
+  if (chain.state === 'done') return null
+  if (chain.state === 'running') return `Spec #${specId} is part of the chain «${chain.name}», which is running: the chain starts it when its turn comes.`
+  const first = firstToBuild(members)
+  if (first && first.id !== specId) return `Spec #${specId} is part of the chain «${chain.name}» and comes after #${first.id}: launch the chain, and its Specs are built in order.`
+  return null
+}
+
+/**
+ * A chain not launched whose Specs were started in its order (the first by the person) runs: its plan
+ * is under way, and its next Specs follow on the same branch; one whose every Spec already finished
+ * then ends. Later Specs may still be Intents: the chain waits for them. A Spec started out of order
+ * (one still to start before it) is left to the person. Null when there is nothing to adopt.
+ */
+export function adoptChain(chain: SpecChain, members: readonly ChainMember[], now: string): SpecChain | null {
+  if (chain.state !== 'draft') return null
+  const live = members.filter(member => member.state !== 'discarded')
+  const last = live.map(started).lastIndexOf(true)
+  if (last === -1 || live.slice(0, last).some(member => !started(member))) return null
+  return { ...chain, state: 'running', launchedAt: chain.launchedAt ?? now, updatedAt: now }
+}
+
+export function launchChain(chain: SpecChain, members: readonly ChainMember[], now: string): SpecChain {
+  if (chain.state === 'running') return chain
+  if (chain.state === 'done') refuse('invalid-state', 'This chain is finished')
+  const live = members.filter(member => member.state !== 'discarded')
+  if (!live.length) refuse('missing-field', 'A chain needs at least one Spec to be launched')
+  const unsaved = live.filter(member => member.state === 'intent')
+  if (unsaved.length) refuse('not-saved', 'Every Spec of a chain is saved before it is launched.', unsaved.map(member => `#${member.id} ${member.title} is still an Intent.`))
+  const { heldReason: _heldReason, ...rest } = chain
+  return { ...rest, state: 'running', launchedAt: chain.launchedAt ?? now, updatedAt: now }
+}
+
+/** No further Spec starts until it is launched again. The one being built goes on: stopping it is done on the Spec. */
+export function holdChain(chain: SpecChain, now: string, reason?: string): SpecChain {
+  if (chain.state !== 'running') refuse('invalid-state', 'Only a chain that is running can be held')
+  return { ...chain, state: 'held', ...(reason ? { heldReason: reason.slice(0, 1000) } : {}), updatedAt: now }
+}
+
+export function finishChain(chain: SpecChain, now: string): SpecChain {
+  return chain.state === 'done' ? chain : { ...chain, state: 'done', doneAt: now, updatedAt: now }
+}
+
+/**
+ * What a launched chain does next. `start`: this Spec is next and nothing stands before
+ * it. `wait`: the Spec named is in the way, and why. A Spec that stopped is never skipped.
+ */
+export type ChainStep =
+  | { kind: 'idle' }
+  | { kind: 'start'; id: number }
+  | { kind: 'wait'; id: number; why: 'building' | 'stopped' | 'checks' | 'intent' }
+  | { kind: 'done' }
+
+export function chainStep(chain: Pick<SpecChain, 'state'>, members: readonly ChainMember[]): ChainStep {
+  if (chain.state !== 'running') return { kind: 'idle' }
+  for (const member of members) {
+    if (member.state === 'discarded' || memberFinished(member)) continue
+    if (member.state === 'saved') return { kind: 'start', id: member.id }
+    return { kind: 'wait', id: member.id, why: member.state === 'building' ? 'building' : member.state === 'stopped' ? 'stopped' : member.state === 'delivered' ? 'checks' : 'intent' }
+  }
+  return { kind: 'done' }
+}
+
+/**
+ * Where a chain stands, for whoever shows it. `plan`: not launched and something is still
+ * an Intent. `ready`: not launched, every Spec saved. `working`: a Spec is being built or
+ * about to be. `checks`: the last delivery waits for its checks. `stopped`: a Spec stopped
+ * and waits for the person.
+ */
+type ChainStanding = 'plan' | 'ready' | 'working' | 'checks' | 'stopped' | 'held' | 'done'
+export interface ChainProgress {
+  standing: ChainStanding
+  /** Specs that count: every one but the discarded. */
+  total: number
+  /** Of those, the finished ones. */
+  done: number
+  /** The Spec being built, waited for or next to start. */
+  current?: number
+}
+
+export function chainProgress(chain: Pick<SpecChain, 'state'>, members: readonly ChainMember[]): ChainProgress {
+  const live = members.filter(member => member.state !== 'discarded')
+  const done = live.filter(memberFinished).length
+  const first = live.find(member => !memberFinished(member))
+  const base = { total: live.length, done, ...(first ? { current: first.id } : {}) }
+  if (chain.state === 'done') return { ...base, standing: 'done' }
+  if (chain.state === 'draft') return { ...base, standing: live.length > 0 && live.every(member => member.state !== 'intent') ? 'ready' : 'plan' }
+  // Held or running, a Spec that stopped is what the person has to look at first.
+  if (first?.state === 'stopped') return { ...base, standing: 'stopped' }
+  if (chain.state === 'held') return { ...base, standing: 'held' }
+  if (!first) return { ...base, standing: 'done' }
+  return { ...base, standing: first.state === 'delivered' ? 'checks' : 'working' }
+}
+
+/** Where a Spec is in its chain, as its card says it. */
+interface ChainPlace {
+  id: string
+  name: string
+  /** From 1, among the Specs that count. */
+  position: number
+  total: number
+  /** Launched, and this Spec waits for that one to finish. */
+  waitsFor?: number
+}
+
+export function chainPlace(chain: Pick<SpecChain, 'id' | 'name' | 'state'>, members: readonly ChainMember[], specId: number): ChainPlace | undefined {
+  const live = members.filter(member => member.state !== 'discarded' || member.id === specId)
+  const index = live.findIndex(member => member.id === specId)
+  if (index === -1) return undefined
+  const self = live[index]
+  const ahead = live.slice(0, index).find(member => member.state !== 'discarded' && !memberFinished(member))
+  const waits = launched(chain) && chain.state !== 'done' && self.state === 'saved' && ahead
+  return { id: chain.id, name: chain.name, position: index + 1, total: live.length, ...(waits ? { waitsFor: ahead.id } : {}) }
+}
+
+/** The chain a Spec is in, if any. */
+export function chainOfSpec<Chain extends Pick<SpecChain, 'specs'>>(chains: readonly Chain[], specId: number): Chain | undefined {
+  return chains.find(chain => chain.specs.includes(specId))
+}
+
+/**
+ * Whether undoing the delivery of a Spec is allowed inside its chain: only the last one
+ * delivered, while nothing was built on top of it.
+ */
+export function mayTakeBackInChain(members: readonly ChainMember[], specId: number): boolean {
+  const index = members.findIndex(member => member.id === specId)
+  if (index === -1) return true
+  return !members.slice(index + 1).some(member => started(member))
+}
+
+const LIST_RANK: Record<ChainProgress['standing'], number> = { stopped: 0, held: 2, working: 1, checks: 1, ready: 3, plan: 3, done: 4 }
+/**
+ * The order the chains of a project are listed in, for every client: what
+ * waits for the person first (a Spec stopped, or Specrails held the chain and
+ * says why), then what is at work, then what the person holds, then what has
+ * not been launched, and what finished last. The newest change first within each.
+ */
+export function chainListOrder(a: Pick<ChainProgress, 'standing'> & Pick<SpecChain, 'heldReason' | 'updatedAt'>, b: Pick<ChainProgress, 'standing'> & Pick<SpecChain, 'heldReason' | 'updatedAt'>): number {
+  const rank = (chain: typeof a): number => chain.standing === 'held' && chain.heldReason ? 0 : LIST_RANK[chain.standing]
+  return rank(a) - rank(b) || b.updatedAt.localeCompare(a.updatedAt)
+}

@@ -1,7 +1,7 @@
 import path from 'path'
 import { getPluginManager } from './manager'
 
-export interface PluginMcpServer {
+interface PluginMcpServer {
   name: string
   command: string
   args: string[]

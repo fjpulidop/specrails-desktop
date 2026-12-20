@@ -6,7 +6,7 @@
  * ZIP format is simple: local file headers + data + central directory + EOCD.
  */
 
-export function crc32(buf: Buffer): number {
+function crc32(buf: Buffer): number {
   // Standard CRC-32 polynomial table
   const table = crc32Table()
   let crc = 0xffffffff
@@ -30,7 +30,7 @@ function crc32Table(): Uint32Array {
   return _crcTable
 }
 
-export interface ZipEntry {
+interface ZipEntry {
   name: string
   data: Buffer
 }

@@ -8,11 +8,12 @@ import { apiCall } from '../../tools/types'
 import { shortHash } from '../core/canonical'
 import { CONFIRM_ABOVE_USD_KEY, CONFIRM_IN_CLIENT_KEY, readConfirmInClient, readConfirmThreshold } from '../core/confirm'
 import { CHOICES_IN_CLIENT_KEY, readChoicesInClient } from '../core/choices'
-import { MCP_V2_KEY, isMcpV2Enabled } from '../flag'
+import { CONCEPT_HINTS, DISCLOSURE_CONCEPTS } from '../../../modules/disclosure'
 import { ATTENTION_CATEGORIES, defaultAttentionPrefs } from '../../../modules/inbox/attention-prefs'
 import { TERMINAL_DEFAULTS, TERMINAL_SETTINGS_KEYS } from '../../../modules/terminals/runtime/terminal-settings'
-import { defaultBootScope } from '../../../modules/conversations/runtime/context-scope'
 import { AGENT_INSTRUCTIONS_MAX, AgentInstructionsValidationError, normalizeAgentInstructions } from '../../../modules/agent-instructions'
+import { SESSION_RENEWAL_DEFAULTS, parseSessionRenewalSetting, resolveSessionRenewal } from '../../../shared/session-renewal-settings'
+import { HEAVY_SLOT_PRESET, parseExecutionSlotsSetting } from '../../../modules/execution-slots'
 import type { ConfirmClass } from '../core/decision-state'
 import { V2ToolError, relay, result } from '../core/envelope'
 import { formatRef } from '../core/refs'
@@ -20,8 +21,8 @@ import { defineTool, type PreviewInput, type V2CallContext } from '../core/regis
 import { untrusted } from '../core/untrusted'
 import { F, optionsOf } from '../core/views'
 
-export const APP_SECTIONS = ['app', 'appearance', 'language', 'notifications', 'code', 'terminal', 'mobile', 'webhooks', 'external_mcp', 'mcp', 'connectors', 'role_prompts', 'agent_defaults', 'machine_installs'] as const
-export const PROJECT_SECTIONS = ['general', 'runtime', 'subagents', 'branch', 'env', 'budget', 'telemetry', 'rules', 'retention', 'guardrails', 'loop_roles', 'verification', 'environment_plan', 'composer', 'agent_instructions', 'agent_models'] as const
+const APP_SECTIONS = ['app', 'appearance', 'interface', 'language', 'notifications', 'code', 'terminal', 'mobile', 'webhooks', 'external_mcp', 'mcp', 'connectors', 'user_environment'] as const
+const PROJECT_SECTIONS = ['subagents', 'branch', 'env', 'budget', 'telemetry', 'rules', 'verification', 'environment_plan', 'agent_instructions', 'agent_mcp', 'sessions', 'slots'] as const
 type SectionId = (typeof APP_SECTIONS)[number] | (typeof PROJECT_SECTIONS)[number]
 
 /**
@@ -34,16 +35,16 @@ type SectionId = (typeof APP_SECTIONS)[number] | (typeof PROJECT_SECTIONS)[numbe
  * - `get` answers the effective values and, per key, where each comes from
  *   (`source`: default | app | project | env | os).
  * - `set` writes only known keys of a section and answers the changed keys.
- *   Changes that lower safety (a guardrail off, sub-agents on, env files into
- *   worktrees, an MCP server, the mobile listener) always confirm; raising or
- *   removing a spending cap confirms when the increase exceeds "Ask before
+ *   Changes that lower safety (sub-agents on, env files into checkouts, an
+ *   MCP server, the mobile listener) always confirm; raising or removing a
+ *   spend limit confirms when the increase exceeds "Ask before
  *   spending"; a webhook URL confirms as external.
  * - Secrets are write-only: webhook secrets and external MCP env values never
  *   leave the server.
  * - What only the window can change is named, with the reason (`GUI_ONLY`:
  *   `get` without a section lists it; a `set` of it says why), never missing
  *   silently. The coverage table: docs/internals/mcp-v2-settings-coverage.md.
- * - `terminal` and `budget` exist at both scopes: an explicit `project` selects
+ * - `terminal` and `budget` (the spend limits) exist at both scopes: an explicit `project` selects
  *   the project scope; without it they are app-wide (never the session default).
  */
 
@@ -97,13 +98,21 @@ const oneOf = (...allowed: string[]): Check => (v) => typeof v === 'string' && a
 const text = (max: number): Check => (v) => typeof v === 'string' && v.length <= max ? v : fail(`text up to ${max} characters`)
 const obj: Check = (v) => v && typeof v === 'object' && !Array.isArray(v) ? v : fail('an object')
 const objOrNull: Check = (v) => v === null ? null : obj(v)
+/** Automatic session renewal: the shared strict rules (null clears the override). */
+const renewalSetting: Check = (v) => {
+  try { return parseSessionRenewalSetting(v) } catch (error) { return fail(error instanceof Error ? error.message.replace(/^sessionRenewal\s*/, '') : 'mode, atPercent, atTokens') }
+}
+const parseRenewal = (value: unknown) => { try { return parseSessionRenewalSetting(value ?? null) } catch { return null } }
+const withoutSource = ({ source: _source, ...settings }: ReturnType<typeof resolveSessionRenewal>) => settings
+/** A list drawn from a fixed vocabulary (duplicates allowed, order free). */
+const listOf = (allowed: readonly string[]): Check => (v) => Array.isArray(v) && v.every((item) => typeof item === 'string' && allowed.includes(item)) ? v : fail(`a list of: ${allowed.join(', ')}`)
 const names: Check = (v) => Array.isArray(v) && v.every((n) => typeof n === 'string') ? v : fail('a list of variable names')
 /** "Ask before spending": the GUI's range (PATCH /mcp-admin/preferences rounds to cents). */
 const confirmUsd: Check = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1000 ? v : fail('a USD amount from 0 to 1000')
-const boolsOf = (allowed: readonly string[]): Check => (v) => {
-  const value = obj(v) as Values
-  const bad = Object.keys(value).filter((key) => !allowed.includes(key) || typeof value[key] !== 'boolean')
-  return bad.length ? fail(`an object of true/false for ${allowed.join(', ')}`) : value
+
+/** Execution slot classes: the settings route's own rules, checked here first so a bad list never reports success. */
+const slotClasses: Check = (v) => {
+  try { return parseExecutionSlotsSetting(v) } catch (error) { return fail(`a list of slot classes [{name, capacity 1-16, scope project|machine, commands?, match?, maxWaitSec?}] (${(error as Error).message})`) }
 }
 
 const rec = (v: unknown): Values => v && typeof v === 'object' && !Array.isArray(v) ? v as Values : {}
@@ -120,9 +129,8 @@ const mask = (key: string, value: unknown) => SECRET_KEY.test(key) && value !== 
 // ── Project settings (one route, several sections) ──────────────────────────
 
 const PROJECT_DEFAULTS: Values = {
-  pipelineTelemetryEnabled: true, orchestratorModel: 'sonnet', prePrompt: '', freestylePrePrompt: '', integrationBranch: '', worktreeEnvPassthrough: [],
-  allowSubagents: true, subagentRuntime: null, reviewerFamilySuggestionDismissed: false, reviewWipLimit: null, agentEnvMode: 'inherit',
-  agentAuditRetentionDays: 30, jiraPostClarifications: false, baselineOnTouch: false, worktreeEnvFiles: false,
+  integrationBranch: '', worktreeEnvPassthrough: [], allowSubagents: true, subagentRuntime: null, agentEnvMode: 'inherit',
+  agentAuditRetentionDays: 30, worktreeEnvFiles: false, agentMcpServers: { mode: 'app' }, sessionRenewal: null, executionSlots: [],
 }
 
 function projectSettingsSection(keys: Record<string, Check>, extra: Partial<SectionDef> & { info?: (io: IO, settings: Values) => Promise<Values> } = {}): SectionDef {
@@ -134,7 +142,6 @@ function projectSettingsSection(keys: Record<string, Check>, extra: Partial<Sect
       const settings = await get(io.ctx, `${io.base}/settings`)
       const values = pick(settings, Object.keys(keys))
       const source = bySame(values, pick(PROJECT_DEFAULTS, Object.keys(keys)), 'project')
-      if ('orchestratorModel' in values) source.orchestratorModel = settings.orchestratorModelExplicit === true ? 'project' : 'default'
       return { values, source, ...(info ? { info: await info(io, settings) } : {}) }
     },
     async write(io, values) { await send(io.ctx, 'PATCH', `${io.base}/settings`, values) },
@@ -142,65 +149,27 @@ function projectSettingsSection(keys: Record<string, Check>, extra: Partial<Sect
   }
 }
 
-// ── Agent runtime config (runtime, guardrails, verification) ────────────────
+// ── Project checks (verification and setup commands) ────────────────────────
 
-interface RuntimeRead { config: Values | null; info: Values }
+interface ChecksRead { config: Values | null; info: Values }
 
-async function readRuntime(io: IO): Promise<RuntimeRead> {
+async function readChecks(io: IO): Promise<ChecksRead> {
   const body = await get(io.ctx, `${io.base}/agent-runtime/config`)
   const config = body.config && typeof body.config === 'object' ? body.config as Values : null
-  return { config, info: { configured: body.configured === true, runtimeAvailable: body.runtimeAvailable === true, efficiencyAvailable: body.efficiencyAvailable === true, openRolesAvailable: body.openRolesAvailable === true } }
+  return { config, info: { configured: body.configured === true, runtimeAvailable: body.runtimeAvailable === true } }
 }
 
-/** The config a first save starts from: the project's provider on every role (the GUI's default). */
-function baseRuntimeConfig(project: ProjectRow | null): Values {
-  const provider = project?.provider ?? 'claude'
-  return { schemaVersion: 1, enabled: true, providers: [], agents: { architect: { provider }, developer: { provider }, reviewer: { provider } }, verification: [] }
-}
-
-async function writeRuntime(io: IO, patch: (config: Values) => Values): Promise<void> {
-  const { config } = await readRuntime(io)
-  const next = patch(structuredClone(config ?? baseRuntimeConfig(io.project)))
-  await send(io.ctx, 'PUT', `${io.base}/agent-runtime/config`, next)
-}
-
-const RUNTIME_KEYS = ['enabled', 'agents', 'fixer', 'roles', 'limits', 'review', 'architect', 'efficiency', 'approvalBeforeArchive', 'rolePrompts'] as const
-
-function mergeRuntime(config: Values, values: Values): Values {
-  for (const [key, value] of Object.entries(values)) {
-    if (key === 'agents' || key === 'roles') {
-      const current = rec(config[key])
-      for (const [role, entry] of Object.entries(rec(value))) {
-        if (entry === null) delete current[role]
-        else current[role] = { ...rec(current[role]), ...rec(entry) }
-      }
-      config[key] = current
-    } else if (value !== null && typeof value === 'object' && !Array.isArray(value) && key !== 'rolePrompts') {
-      config[key] = { ...rec(config[key]), ...rec(value) }
-    } else if (value === null) {
-      delete config[key]
-    } else {
-      config[key] = value
-    }
-  }
-  return config
-}
-
-function roleRoutes(config: Values | null): Values {
-  const agents = rec(config?.agents)
-  const routes: Values = {}
-  for (const [role, entry] of Object.entries(agents)) {
-    const e = rec(entry)
-    routes[role] = { provider: e.provider ?? null, model: e.model ?? null, effort: e.effort ?? null, ...(e.escalation ? { escalation: e.escalation } : {}) }
-  }
-  if (config?.fixer) { const e = rec(config.fixer); routes.fixer = { provider: e.provider ?? null, model: e.model ?? null, effort: e.effort ?? null } }
-  return routes
+/** Saves the checks: the route reads only `verification` and `setup`, and only they change. */
+async function writeChecks(io: IO, values: Values): Promise<void> {
+  const { config } = await readChecks(io)
+  const merged = { verification: Array.isArray(config?.verification) ? config.verification : [], setup: Array.isArray(config?.setup) ? config.setup : [], ...values }
+  await send(io.ctx, 'PUT', `${io.base}/agent-runtime/config`, merged)
 }
 
 // ── Verification commands (the window's one-line editor) ────────────────────
 
 /** The window's command line grammar (`parseVerificationCommand` in the client): words, "double quotes", \\ escapes in quotes. */
-export function parseCommandLine(line: string): { command: string; args: string[] } | null {
+function parseCommandLine(line: string): { command: string; args: string[] } | null {
   const words: string[] = []
   let current = '', quoted = false, hasWord = false
   for (let i = 0; i < line.length; i++) {
@@ -252,7 +221,6 @@ function hostCommands(project: ProjectRow | null): Check {
 
 // ── Sections ────────────────────────────────────────────────────────────────
 
-const ENV_LIMIT_KEYS = ['SPECRAILS_MAX_ACTIVE_RUNS', 'SPECRAILS_MAX_RUNS_PER_PROJECT', 'SPECRAILS_MAX_RUNS_PER_PROVIDER', 'SPECRAILS_RUN_ADMISSION']
 
 /**
  * Sections another tool owns: settings reads and writes them through that
@@ -285,13 +253,10 @@ const isDelegated = (section: unknown): section is DelegatedSection => typeof se
  * Settings only the Specrails window can change, by section and key, with the reason (`settings.gui_only.<reason>`).
  * `get` without a section lists them; a `set` of one answers why instead of "unknown key".
  */
-export const GUI_ONLY: Record<string, Record<string, 'local_ui' | 'mcp_enabled' | 'mcp_connect' | 'mcp_token' | 'pairing' | 'agent_permissions'>> = {
+const GUI_ONLY: Record<string, Record<string, 'local_ui' | 'mcp_enabled' | 'mcp_connect' | 'mcp_token' | 'pairing'>> = {
   appearance: { density: 'local_ui', reduceMotion: 'local_ui', agentThinkingHalo: 'local_ui', windowLayout: 'local_ui' },
-  code: { editor: 'local_ui' },
   mcp: { enabled: 'mcp_enabled', connect: 'mcp_connect', token: 'mcp_token' },
   mobile: { pair: 'pairing' },
-  // A mission's permission level (and the default for new missions): what its agent may do without asking.
-  missions: { tierLevel: 'agent_permissions', defaultTierLevel: 'agent_permissions' },
 }
 
 function guiOnlyRefusal(ctx: V2CallContext, section: string, values: Values): V2ToolError | null {
@@ -300,7 +265,7 @@ function guiOnlyRefusal(ctx: V2CallContext, section: string, values: Values): V2
 }
 
 const TIER_KEYS = ['write', 'aiSpawn', 'destructive'] as const
-const MCP_PREFERENCE_KEYS = ['confirmAboveUsd', 'v2', 'confirmInClient', 'choicesInClient'] as const
+const MCP_PREFERENCE_KEYS = ['confirmAboveUsd', 'confirmInClient', 'choicesInClient'] as const
 /** The delegated call, with this call's control fields (confirm, dryRun, lang, view) passed through. */
 function delegate(ctx: V2CallContext, args: Values, call: Values) {
   const control = Object.fromEntries((['confirm', 'dryRun', 'lang', 'view'] as const).filter((key) => args[key] !== undefined).map((key) => [key, args[key]]))
@@ -318,19 +283,17 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
    */
   mcp: {
     scope: 'app',
-    keys: { write: bool, aiSpawn: bool, destructive: bool, confirmAboveUsd: confirmUsd, v2: bool, confirmInClient: bool, choicesInClient: bool },
+    keys: { write: bool, aiSpawn: bool, destructive: bool, confirmAboveUsd: confirmUsd, confirmInClient: bool, choicesInClient: bool },
     caps: ['confirmAboveUsd'],
     async read({ ctx }) {
       const db = ctx.desktopDb
       const tiers = Object.fromEntries(TIER_FIELDS.map(([key, tier]) => [key, isTierEnabled(db, tier)]))
-      const values: Values = { ...tiers, confirmAboveUsd: readConfirmThreshold(db), v2: isMcpV2Enabled(db), confirmInClient: readConfirmInClient(db), choicesInClient: readChoicesInClient(db) }
-      const envV2 = process.env.SPECRAILS_MCP_V2 === 'true' || process.env.SPECRAILS_MCP_V2 === 'false'
+      const values: Values = { ...tiers, confirmAboveUsd: readConfirmThreshold(db), confirmInClient: readConfirmInClient(db), choicesInClient: readChoicesInClient(db) }
       return {
         values,
         source: {
           ...bySame(tiers, { write: true, aiSpawn: true, destructive: true }, 'app'),
           confirmAboveUsd: stored(ctx, CONFIRM_ABOVE_USD_KEY) ? 'app' : 'default',
-          v2: envV2 ? 'env' : stored(ctx, MCP_V2_KEY) ? 'app' : 'default',
           confirmInClient: stored(ctx, CONFIRM_IN_CLIENT_KEY) ? 'app' : 'default',
           choicesInClient: stored(ctx, CHOICES_IN_CLIENT_KEY) ? 'app' : 'default',
         },
@@ -355,19 +318,17 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
   },
   app: {
     scope: 'app',
-    keys: { autoContinueRuns: bool, resumeOnDailyReset: bool, keepAwake: oneOf('runs', 'always', 'off'), resumeRunsAfterRestart: bool, allowSubagents: bool, subagentRuntime: objOrNull, updateChannel: oneOf('latest', 'stable'), mobileFlowsOutsideIntent: bool, missionAgentInstructions: text(8000), agentPublicGithubRepos: bool, agentCloneRoot: text(1024) },
+    keys: { keepAwake: oneOf('runs', 'always', 'off'), allowSubagents: bool, subagentRuntime: objOrNull, updateChannel: oneOf('latest', 'stable'), coreAutoUpdate: bool, missionAgentInstructions: text(8000), agentPublicGithubRepos: bool, agentCloneRoot: text(1024) },
     async read({ ctx }) {
-      const [settings, capacity, power] = await Promise.all([get(ctx, '/settings'), get(ctx, '/capacity').catch(() => ({ enabled: false }) as Values), get(ctx, '/power').catch(() => null)])
-      const values = pick(settings, ['autoContinueRuns', 'resumeOnDailyReset', 'keepAwake', 'resumeRunsAfterRestart', 'allowSubagents', 'subagentRuntime', 'updateChannel', 'mobileFlowsOutsideIntent', 'missionAgentInstructions', 'agentPublicGithubRepos', 'agentCloneRoot'])
-      const fromEnv = ENV_LIMIT_KEYS.filter((key) => process.env[key] !== undefined && process.env[key] !== '')
+      const [settings, power] = await Promise.all([get(ctx, '/settings'), get(ctx, '/power').catch(() => null)])
+      const values = pick(settings, ['keepAwake', 'allowSubagents', 'subagentRuntime', 'updateChannel', 'coreAutoUpdate', 'missionAgentInstructions', 'agentPublicGithubRepos', 'agentCloneRoot'])
       return {
         values,
-        source: bySame(values, { autoContinueRuns: true, resumeOnDailyReset: true, keepAwake: 'runs', resumeRunsAfterRestart: true, allowSubagents: true, subagentRuntime: null, updateChannel: 'latest', mobileFlowsOutsideIntent: false, missionAgentInstructions: '', agentPublicGithubRepos: false, agentCloneRoot: settings.agentCloneRootDefault ?? null }, 'app'),
+        source: bySame(values, { keepAwake: 'runs', allowSubagents: true, subagentRuntime: null, updateChannel: 'latest', coreAutoUpdate: true, missionAgentInstructions: '', agentPublicGithubRepos: false, agentCloneRoot: settings.agentCloneRootDefault ?? null }, 'app'),
         info: {
           version: settings.version ?? null,
           port: settings.runningPort ?? settings.port ?? null,
           mcp: { enabled: isMcpEnabled(ctx.desktopDb), write: isTierEnabled(ctx.desktopDb, 'write'), aiSpawn: isTierEnabled(ctx.desktopDb, 'ai-spawn'), destructive: isTierEnabled(ctx.desktopDb, 'destructive') },
-          capacity: { enabled: capacity.enabled !== false, limits: capacity.limits ?? null, source: fromEnv.length ? 'env' : 'default', ...(fromEnv.length ? { env: fromEnv } : {}) },
           // What keeps this machine awake right now (server-owned; see keepAwake): state, who asks, and the limit to know about.
           ...(power ? { power: pick(power, ['state', 'guarantee', 'holders', 'powerSource', 'reason', 'note']) } : {}),
         },
@@ -376,7 +337,6 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
     async write({ ctx }, values) { await send(ctx, 'PUT', '/settings', values) },
     risks: (v) => [
       ...(v.allowSubagents === true ? ['subagents_on'] : []),
-      ...(v.mobileFlowsOutsideIntent === true ? ['flows_outside_intent_on'] : []),
       ...(v.agentPublicGithubRepos === true ? ['public_repos_on'] : []),
       // The agent's own instructions are the person's words: changing them is never silent.
       ...(v.missionAgentInstructions !== undefined ? ['agent_instructions_change'] : []),
@@ -390,6 +350,26 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
       return { values: { theme }, source: { theme: theme === 'system' ? 'default' : 'app' } }
     },
     async write({ ctx }, values) { await send(ctx, 'PATCH', '/theme', values) },
+  },
+  /**
+   * Progressive disclosure (Settings ▸ Appearance ▸ Interface): `level` auto (concepts appear
+   * with use) or full (everything); `revealed` the first-use flags; `hintsSeen` the
+   * "coming from Claude Code / Codex" hints already shown ([] shows them again).
+   * `info` says what the person sees now and why. UI only: never confirmed.
+   */
+  interface: {
+    scope: 'app',
+    keys: { level: oneOf('auto', 'full'), revealed: listOf(DISCLOSURE_CONCEPTS), hintsSeen: listOf(CONCEPT_HINTS) },
+    async read({ ctx }) {
+      const body = await get(ctx, '/interface?usage=1')
+      const values = { level: body.level ?? 'auto', revealed: Array.isArray(body.revealed) ? body.revealed : [], hintsSeen: Array.isArray(body.hintsSeen) ? body.hintsSeen : [] }
+      return {
+        values,
+        source: { level: body.levelSource === 'app' ? 'app' : 'default', revealed: values.revealed.length ? 'app' : 'default', hintsSeen: values.hintsSeen.length ? 'app' : 'default' },
+        info: { effective: body.effective ?? null, baseline: body.baseline ?? null, concepts: body.concepts ?? null, reasons: body.reasons ?? null, usage: body.usage ?? null },
+      }
+    },
+    async write({ ctx }, values) { await send(ctx, 'PATCH', '/interface', values) },
   },
   language: {
     scope: 'app',
@@ -482,60 +462,8 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
     async write({ ctx }, values) { await send(ctx, 'PATCH', '/mission-connectors', values) },
     risks: (v) => v.enabled === true ? ['connector_on'] : [],
   },
-  // Global role definitions. A value is text (an ADDITION to the built-in definition) or
-  // { mode: 'append' | 'replace', text }; a full replacement is a marked choice and always confirmed.
-  // `effective` names, per role, the source and hash a launch would use (also recorded with every run).
-  role_prompts: {
-    scope: 'app',
-    keys: '*',
-    untrusted: ['/data/values/*/text', '/data/defaults/*'],
-    async read({ ctx }) {
-      const body = await get(ctx, '/runtime-role-prompts')
-      const overrides = rec(body.overrides)
-      return {
-        values: overrides,
-        source: Object.fromEntries(Object.keys(rec(body.defaults)).map((role) => [role, role in overrides ? 'app' : 'default'])),
-        info: { effective: body.effective ?? {}, limits: body.limits ?? {} },
-        detail: { defaults: body.defaults ?? {} },
-      }
-    },
-    async write({ ctx }, values) {
-      const { overrides } = await get(ctx, '/runtime-role-prompts')
-      const next = { ...rec(overrides) }
-      for (const [role, prompt] of Object.entries(values)) { if (prompt === null) delete next[role]; else next[role] = prompt }
-      await send(ctx, 'PUT', '/runtime-role-prompts', { overrides: next })
-    },
-    // Replacing a whole built-in definition removes the engine's own instructions for that role.
-    risks: (v) => Object.values(v).some((entry) => rec(entry).mode === 'replace') ? ['role_definition_replaced'] : [],
-  },
-  agent_defaults: {
-    scope: 'app',
-    keys: '*',
-    async read({ ctx }) {
-      const body = await get(ctx, '/agent-defaults')
-      const providers = rec(rec(body.settings).providers)
-      return { values: providers, source: Object.fromEntries(Object.entries(providers).map(([id, e]) => [id, rec(e).custom === true ? 'app' : 'default'])) }
-    },
-    async write({ ctx }, values) {
-      const body = await get(ctx, '/agent-defaults')
-      const current = rec(rec(body.settings).providers)
-      const patch = rec(values.providers ?? values)
-      const providers = Object.fromEntries(Object.entries(patch).map(([id, entry]) => [id, entry === null ? { custom: false } : { ...rec(current[id]), custom: true, ...rec(entry) }]))
-      await send(ctx, 'PATCH', '/agent-defaults', { providers })
-    },
-  },
-  machine_installs: {
-    scope: 'app',
-    keys: { revoke: text(300) },
-    async read({ ctx }) { const { approvals } = await get(ctx, '/machine-installs'); return { values: { approvals: Array.isArray(approvals) ? approvals : [] } } },
-    async write({ ctx }, values) { await send(ctx, 'DELETE', '/machine-installs', { command: values.revoke }) },
-  },
 
   // Project scope ------------------------------------------------------------
-  general: projectSettingsSection(
-    { orchestratorModel: oneOf('sonnet', 'opus', 'haiku'), prePrompt: text(20_000), freestylePrePrompt: text(20_000), jiraPostClarifications: bool, baselineOnTouch: bool, reviewerFamilySuggestionDismissed: bool },
-    { untrusted: ['/data/values/prePrompt', '/data/values/freestylePrePrompt'], external: (v) => v.jiraPostClarifications === true ? ['jira_post'] : [] },
-  ),
   subagents: projectSettingsSection({ allowSubagents: bool, subagentRuntime: objOrNull }, { risks: (v) => v.allowSubagents === true ? ['subagents_on'] : [] }),
   branch: projectSettingsSection({ integrationBranch: text(250) }, {
     info: async (io) => {
@@ -560,87 +488,97 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
     },
     risks: (v) => [...(v.worktreeEnvFiles === true ? ['env_files_on'] : []), ...(v.agentEnvMode === 'inherit' ? ['env_inherit'] : [])],
   },
-  telemetry: projectSettingsSection({ pipelineTelemetryEnabled: bool, agentAuditRetentionDays: intIn(1, 3650) }),
+  // How long the agents' audit trail (every tool call they made) is kept.
+  telemetry: projectSettingsSection({ agentAuditRetentionDays: intIn(1, 3650) }),
+  // The person's own Claude Code / Codex setup in Specrails sessions (server/modules/user-environment),
+  // zero-config: carry (default true) brings their hooks (beside the policy hook), enabled plugins,
+  // skills, sub-agents, commands and CLAUDE.md into Claude sessions, which start with the user scope
+  // off; Codex reads its own config natively. The inventory is specrails_system(action: "environment").
+  user_environment: {
+    scope: 'app',
+    keys: { carry: bool },
+    async read({ ctx }) {
+      const body = await get(ctx, '/user-environment')
+      const carry = body.carry !== false
+      const providers = Array.isArray(body.providers) ? body.providers as Values[] : []
+      return { values: { carry }, source: { carry: carry ? 'default' : 'app' }, info: { sessions: Object.fromEntries(providers.map((provider) => [String(provider.provider), provider.sessions ?? null])) } }
+    },
+    async write({ ctx }, values) { await send(ctx, 'PATCH', '/user-environment', values) },
+  },
+  // Automatic session renewal (advanced, zero-config). A building session past its context
+  // threshold (atPercent of the window OR atTokens) continues in a fresh session at the next
+  // plan-step boundary, from a handoff, in the same checkout; plain missions stay off.
+  // App scope: { sessionRenewal: { mode: off|step-boundary, atPercent, atTokens } } (only
+  // the keys changed; null = defaults). Project scope: the same shape over the app value (null = the app's).
+  sessions: {
+    scope: 'either',
+    keys: { sessionRenewal: renewalSetting },
+    async read(io): Promise<SectionRead> {
+      const app = await get(io.ctx, '/settings')
+      const appValue = parseRenewal(app.sessionRenewal)
+      if (!io.base) {
+        const effective = resolveSessionRenewal({ surface: 'intent', app: appValue })
+        return { values: { sessionRenewal: appValue }, source: { sessionRenewal: appValue ? 'app' : 'default' } satisfies Record<string, Source>, info: { effective: withoutSource(effective), defaults: SESSION_RENEWAL_DEFAULTS, missions: 'off' } }
+      }
+      const settings = await get(io.ctx, `${io.base}/settings`)
+      const projectValue = parseRenewal(settings.sessionRenewal)
+      const effective = resolveSessionRenewal({ surface: 'intent', app: appValue, project: projectValue })
+      return { values: { sessionRenewal: projectValue }, source: { sessionRenewal: projectValue ? 'project' : appValue ? 'app' : 'default' }, info: { effective: withoutSource(effective), app: appValue, defaults: SESSION_RENEWAL_DEFAULTS, missions: 'off' } }
+    },
+    async write(io, values) {
+      if (io.base) await send(io.ctx, 'PATCH', `${io.base}/settings`, { sessionRenewal: values.sessionRenewal })
+      else await send(io.ctx, 'PUT', '/settings', { sessionRenewal: values.sessionRenewal })
+    },
+  },
+  // Which of the person's own user-level MCP servers and connectors this project's missions
+  // load: { mode: 'app' } (default: the app's Connectors in missions list)
+  // or { mode: 'only', names: [...] } (an empty list loads none). Specrails' own server stays.
+  agent_mcp: projectSettingsSection({ agentMcpServers: obj }, {
+    info: async (io) => {
+      const inventory = await get(io.ctx, '/mission-connectors').catch(() => ({}) as Values)
+      const available: Record<string, string[]> = {}
+      for (const provider of Array.isArray(inventory.providers) ? inventory.providers as Values[] : []) {
+        const names = (Array.isArray(provider.connectors) ? provider.connectors as Values[] : []).filter((row) => row.lock !== 'specrails-duplicate').map((row) => String(row.name))
+        if (names.length) available[String(provider.provider)] = names.slice(0, 50)
+      }
+      return { available }
+    },
+  }),
+  // Execution slots (advanced; [] = off): classes of heavy work that take turns machine-wide.
+  // Applied only while the active Core advertises slots (`info.available`); live state: specrails_system(slots).
+  slots: projectSettingsSection({ executionSlots: slotClasses }, {
+    info: async (io) => {
+      const status = await get(io.ctx, `/execution-slots?projectId=${encodeURIComponent(io.project?.id ?? '')}`).catch(() => ({}) as Values)
+      return { available: status.available === true, presets: { heavy: HEAVY_SLOT_PRESET } }
+    },
+  }),
   budget: {
     scope: 'either',
     keys: async (io): Promise<Record<string, Check>> => io.base
-      ? { dailyBudgetUsd: capUsd, weeklyBudgetUsd: capUsd, monthlyBudgetUsd: capUsd, runCapUsd: capUsd, jobCostThresholdUsd: capUsd, reviewWipLimit: intIn(1, 100, true) }
-      : { dailyBudgetUsd: capUsd, weeklyBudgetUsd: capUsd, monthlyBudgetUsd: capUsd, runCapUsd: capUsd, costAlertThresholdUsd: capUsd, resumeOnDailyReset: bool, confirmAboveUsd: confirmUsd },
-    caps: ['dailyBudgetUsd', 'weeklyBudgetUsd', 'monthlyBudgetUsd', 'runCapUsd', 'confirmAboveUsd'],
+      ? { dailyBudgetUsd: capUsd, weeklyBudgetUsd: capUsd, monthlyBudgetUsd: capUsd }
+      : { dailyBudgetUsd: capUsd, weeklyBudgetUsd: capUsd, monthlyBudgetUsd: capUsd, confirmAboveUsd: confirmUsd },
+    caps: ['dailyBudgetUsd', 'weeklyBudgetUsd', 'monthlyBudgetUsd', 'confirmAboveUsd'],
     // The agent must not loosen its own confirmations silently: only "ask always" (0) skips the question.
     risks: (v) => v.confirmAboveUsd !== undefined && v.confirmAboveUsd !== 0 ? ['threshold_change'] : [],
     read: readBudget,
     async write({ ctx, base }, values) {
-      const { reviewWipLimit, resumeOnDailyReset, confirmAboveUsd, ...caps } = values
+      const { confirmAboveUsd, ...caps } = values
       if (base) {
         if (Object.keys(caps).length) await send(ctx, 'PATCH', `${base}/budget`, caps)
-        if (reviewWipLimit !== undefined) await send(ctx, 'PATCH', `${base}/settings`, { reviewWipLimit })
         return
       }
       const renamed: Values = {}
       for (const [key, value] of Object.entries(caps)) renamed[APP_BUDGET_FIELD[key] ?? key] = value
       if (Object.keys(renamed).length) await send(ctx, 'PATCH', '/budget', renamed)
-      if (resumeOnDailyReset !== undefined) await send(ctx, 'PUT', '/settings', { resumeOnDailyReset })
       // The MCP window's own route (Settings ▸ MCP ▸ Ask before spending): same range and rounding.
       if (confirmAboveUsd !== undefined) await send(ctx, 'PATCH', '/mcp-admin/preferences', { confirmAboveUsd })
     },
-  },
-  retention: {
-    scope: 'project',
-    keys: '*',
-    async read({ ctx, base }) {
-      const [settings, runtime] = await Promise.all([get(ctx, `${base}/settings`), get(ctx, `${base}/agent-runtime/retention`).catch(() => ({}) as Values)])
-      const days = settings.agentAuditRetentionDays
-      const policy = runtime.policy && typeof runtime.policy === 'object' ? runtime.policy as Values : null
-      return {
-        values: { runtimeArtifacts: policy, agentAuditRetentionDays: days },
-        source: { agentAuditRetentionDays: days === 30 ? 'default' : 'project', runtimeArtifacts: policy && (policy.days ?? null) !== null ? 'project' : 'default' },
-      }
-    },
-    async write({ ctx, base }, values) {
-      const { agentAuditRetentionDays, runtimeArtifacts } = values
-      if (agentAuditRetentionDays !== undefined) await send(ctx, 'PATCH', `${base}/settings`, { agentAuditRetentionDays: intIn(1, 3650)(agentAuditRetentionDays) })
-      if (runtimeArtifacts !== undefined) {
-        const current = await get(ctx, `${base}/agent-runtime/retention`)
-        await send(ctx, 'PUT', `${base}/agent-runtime/retention`, { ...rec(current.policy), ...rec(obj(runtimeArtifacts)) })
-      }
-    },
-  },
-  runtime: {
-    scope: 'project',
-    keys: Object.fromEntries(RUNTIME_KEYS.map((key) => [key, key === 'enabled' || key === 'approvalBeforeArchive' ? bool : obj])),
-    caps: ['limits.maxCostUsd'],
-    untrusted: ['/data/rolePrompts/*'],
-    async read(io) {
-      const { config, info } = await readRuntime(io)
-      const { fixer, ...agents } = roleRoutes(config)
-      const values: Values = { enabled: config?.enabled ?? false, agents, ...(fixer ? { fixer } : {}), limits: config?.limits ?? {}, review: config?.review ?? {}, architect: config?.architect ?? {}, efficiency: config?.efficiency ?? {}, approvalBeforeArchive: config?.approvalBeforeArchive ?? false, customRoles: Object.keys(rec(config?.roles)) }
-      const source: Record<string, Source> = {}
-      for (const [role, route] of Object.entries({ ...agents, ...(fixer ? { fixer } : {}) })) source[`${role === 'fixer' ? 'fixer' : `agents.${role}`}.model`] = rec(route).model ? 'project' : 'default'
-      return { values, source, info, detail: { roles: config?.roles ?? {}, rolePrompts: config?.rolePrompts ?? {} } }
-    },
-    async write(io, values) { await writeRuntime(io, (config) => mergeRuntime(config, values)) },
-  },
-  guardrails: {
-    scope: 'project',
-    keys: async (io) => {
-      const catalog = await guardrailCatalog(io)
-      return Object.fromEntries(catalog.map((item) => [item.id, bool]))
-    },
-    async read(io) {
-      const [catalog, { config, info }] = await Promise.all([guardrailCatalog(io), readRuntime(io)])
-      const current = rec(config?.guardrails)
-      const values = Object.fromEntries(catalog.map((item) => [item.id, current[item.id] !== false]))
-      return { values, source: Object.fromEntries(catalog.map((item) => [item.id, item.id in current ? 'project' : 'default'])), info: { ...info, phases: Object.fromEntries(catalog.map((item) => [item.id, item.phase])) } }
-    },
-    async write(io, values) { await writeRuntime(io, (config) => ({ ...config, guardrails: { ...rec(config.guardrails), ...values } })) },
-    risks: (v) => Object.values(v).some((on) => on === false) ? ['guardrail_off'] : [],
   },
   verification: {
     scope: 'project',
     keys: async (io) => ({ verification: hostCommands(io.project), setup: hostCommands(io.project), useSuggestions: bool }),
     async read(io) {
-      const { config, info } = await readRuntime(io)
+      const { config, info } = await readChecks(io)
       const values = { verification: Array.isArray(config?.verification) ? config.verification as unknown[] : [], setup: Array.isArray(config?.setup) ? config.setup as unknown[] : [] }
       const detail = io.ctx.v2.view === 'detail' ? { suggestions: (await get(io.ctx, `${io.base}/agent-runtime/verification-suggestions`).catch(() => ({ suggestions: [] }) as Values)).suggestions } : {}
       return { values, source: { verification: values.verification.length ? 'project' : 'default', setup: values.setup.length ? 'project' : 'default' }, info, detail }
@@ -651,58 +589,22 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
         const { suggestions } = await get(io.ctx, `${io.base}/agent-runtime/verification-suggestions`)
         rest.verification = (Array.isArray(suggestions) ? suggestions as Values[] : []).map(({ reason: _reason, ...command }) => command)
       }
-      await writeRuntime(io, (config) => ({ ...config, ...rest }))
+      await writeChecks(io, rest)
     },
     // These commands run on this machine at every verification (and setup before it).
     risks: () => ['commands_run'],
   },
-  loop_roles: {
-    scope: 'project',
-    keys: '*',
-    async read({ ctx, base }) {
-      const { roles } = await get(ctx, `${base}/agent-runtime/loop-roles`)
-      const values = rec(roles)
-      // A role without its own engine inherits the loop's (the GUI's "inherit").
-      return { values, source: Object.fromEntries(['verifier', 'decider', 'triage'].map((role) => [role, values[role] ? 'project' : 'default'])) }
-    },
-    async write({ ctx, base }, values) {
-      const { roles } = await get(ctx, `${base}/agent-runtime/loop-roles`)
-      await send(ctx, 'PUT', `${base}/agent-runtime/loop-roles`, { roles: { ...rec(roles), ...rec(values.roles ?? values) } })
-    },
-  },
+  /** Per repository, the environment setup and checks its pinned interpreter calls for; `apply` adds one repository's plan to the project's checks. */
   environment_plan: {
     scope: 'project',
     keys: { apply: text(200) },
     async read({ ctx, base }) { const { plans } = await get(ctx, `${base}/agent-runtime/environment-plan`); return { values: { plans: Array.isArray(plans) ? plans : [] } } },
     async write({ ctx, base }, values) { await send(ctx, 'POST', `${base}/agent-runtime/environment-plan/apply`, { repositoryId: values.apply }) },
   },
-  /** The Add Spec composer's remembered choices (the next composer starts with them). */
-  composer: {
-    scope: 'project',
-    keys: { contextScope: boolsOf(['specrails', 'openspec', 'full', 'mcp', 'contractRefine', 'userMcp']), quickContractRefine: bool },
-    async read({ ctx, base }) {
-      const [scope, quick] = await Promise.all([get(ctx, `${base}/context-scope-last`), get(ctx, `${base}/add-spec-quick-contract-refine-last`)])
-      const contextScope = rec(scope.scope)
-      const boot = defaultBootScope('explore') as unknown as Values
-      return {
-        values: { contextScope, quickContractRefine: quick.enabled === true },
-        source: {
-          ...Object.fromEntries(Object.keys(contextScope).map((key) => [`contextScope.${key}`, contextScope[key] === boot[key] ? 'default' : 'project'])),
-          quickContractRefine: quick.configured === true ? 'project' : 'default',
-        },
-      }
-    },
-    async write({ ctx, base }, values) {
-      if (values.contextScope !== undefined) await send(ctx, 'PATCH', `${base}/context-scope-last`, values.contextScope)
-      if (values.quickContractRefine !== undefined) await send(ctx, 'PATCH', `${base}/add-spec-quick-contract-refine-last`, { enabled: values.quickContractRefine })
-    },
-    // Explore turns would start with the person's own MCP servers (their unrestricted access).
-    risks: (v) => rec(v.contextScope).userMcp === true ? ['user_mcp_on'] : [],
-  },
   /**
    * The project's own agent instructions (project settings ▸ Agent instructions): a file in the
    * project's app data folder, never in a repository. '' removes them, so the project inherits the
-   * app-wide ones (`app` section, missionAgentInstructions). Read by the next mission and Intent turn.
+   * app-wide ones (`app` section, missionAgentInstructions). Read by the next mission turn.
    */
   agent_instructions: {
     scope: 'project',
@@ -726,19 +628,6 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
     // The agent's own instructions are the person's words: changing them is never silent.
     risks: (v) => v.instructions !== undefined ? ['project_agent_instructions_change'] : [],
   },
-  agent_models: {
-    // The model each Core agent of the project runs on (its install config): the project's Agents settings.
-    scope: 'project',
-    keys: { defaultModel: text(80), models: obj },
-    async read({ ctx, base }) {
-      const body = await get(ctx, `${base}/agent-models`)
-      const agents = Array.isArray(body.agents) ? body.agents as Values[] : []
-      return { values: { models: Object.fromEntries(agents.map((agent) => [String(agent.name), agent.model ?? null])) }, source: { models: 'project' } }
-    },
-    async write({ ctx, base }, values) {
-      await send(ctx, 'PATCH', `${base}/agent-models`, { ...(values.defaultModel !== undefined ? { defaultModel: values.defaultModel } : {}), ...(values.models !== undefined ? { overrides: values.models } : {}) })
-    },
-  },
   rules: {
     scope: 'project',
     untrusted: ['/data/values/inventory', '/data/values/message'],
@@ -753,8 +642,6 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
 const MAINTAIN: Record<string, { tier?: (args: Values) => McpTier; confirm?: (args: Values) => ConfirmClass | null }> = {
   rules_inventory: { tier: () => 'ai-spawn', confirm: () => 'costly' },
   rule_spec: {},
-  // Collecting removes runtime artifacts for good; a dry run only lists them.
-  retention_collect: { tier: (args) => optionsOf(args).dryRun === true ? 'read' : 'destructive', confirm: (args) => optionsOf(args).dryRun === true ? null : 'irreversible' },
   connectors_measure: {},
 }
 
@@ -762,17 +649,15 @@ const APP_BUDGET_FIELD: Record<string, string> = { dailyBudgetUsd: 'desktopDaily
 
 async function readBudget({ ctx, base }: IO): Promise<SectionRead> {
   const app = await get(ctx, '/budget')
-  const appCaps: Values = { dailyBudgetUsd: num(app.desktopDailyBudgetUsd), weeklyBudgetUsd: num(app.desktopWeeklyBudgetUsd), monthlyBudgetUsd: num(app.desktopMonthlyBudgetUsd), runCapUsd: num(app.runCapUsd) }
+  const appCaps: Values = { dailyBudgetUsd: num(app.desktopDailyBudgetUsd), weeklyBudgetUsd: num(app.desktopWeeklyBudgetUsd), monthlyBudgetUsd: num(app.desktopMonthlyBudgetUsd) }
   if (!base) {
-    const settings = await get(ctx, '/settings').catch(() => ({}) as Values)
-    const values: Values = { ...appCaps, costAlertThresholdUsd: num(app.costAlertThresholdUsd), resumeOnDailyReset: settings.resumeOnDailyReset !== false, confirmAboveUsd: readConfirmThreshold(ctx.desktopDb) }
+    const values: Values = { ...appCaps, confirmAboveUsd: readConfirmThreshold(ctx.desktopDb) }
     const source: Record<string, Source> = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value === null ? 'default' : 'app']))
-    source.resumeOnDailyReset = values.resumeOnDailyReset === true ? 'default' : 'app'
     source.confirmAboveUsd = stored(ctx, CONFIRM_ABOVE_USD_KEY) ? 'app' : 'default'
     return { values, source, info: { spentTodayUsd: num(app.costToday), dailyUsedPct: num(app.budgetUtilizationPct), unpricedRunsToday: num(app.unpricedRuns) ?? 0 } }
   }
-  const [project, settings] = await Promise.all([get(ctx, `${base}/budget`), get(ctx, `${base}/settings`)])
-  const values: Values = { dailyBudgetUsd: num(project.dailyBudgetUsd), weeklyBudgetUsd: num(project.weeklyBudgetUsd), monthlyBudgetUsd: num(project.monthlyBudgetUsd), runCapUsd: num(project.runCapUsd), jobCostThresholdUsd: num(project.jobCostThresholdUsd), reviewWipLimit: settings.reviewWipLimit ?? null }
+  const project = await get(ctx, `${base}/budget`)
+  const values: Values = { dailyBudgetUsd: num(project.dailyBudgetUsd), weeklyBudgetUsd: num(project.weeklyBudgetUsd), monthlyBudgetUsd: num(project.monthlyBudgetUsd) }
   const source: Record<string, Source> = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value === null ? 'default' : 'project']))
   // The gate applies every cap: the tighter of the project's and the app-wide one wins.
   const effective = Object.fromEntries(Object.keys(appCaps).map((key) => {
@@ -781,12 +666,6 @@ async function readBudget({ ctx, base }: IO): Promise<SectionRead> {
     return [key, { usd, from: usd === null ? 'none' : usd === own ? 'project' : 'app' }]
   }))
   return { values, source, info: { effective, spentTodayUsd: num(project.costToday), dailyUsedPct: num(project.budgetUtilizationPct) } }
-}
-
-async function guardrailCatalog(io: IO): Promise<Array<{ id: string; phase: string }>> {
-  const body = await get(io.ctx, `${io.base}/agent-runtime/guardrails`)
-  if (body.supported !== true) throw new V2ToolError('conflict', io.ctx.v2.t('settings.error.guardrails_unsupported'))
-  return (Array.isArray(body.catalog) ? body.catalog as Values[] : []).map((item) => ({ id: String(item.id), phase: String(item.phase) }))
 }
 
 /** Names and states only, rebuilt field by field (values never reach a client). */
@@ -1095,7 +974,7 @@ export const settingsTool = defineTool({
       tier: (args) => MAINTAIN[String(optionsOf(args).op)]?.tier?.(args) ?? 'write',
       confirm: (args) => MAINTAIN[String(optionsOf(args).op)]?.confirm?.(args) ?? null,
       required: ['options.op'],
-      doc: 'options.op: rules_inventory (project; re-runs the rules inventory, AI classification) | rule_spec (project, options.rule id or index: a spec from an automatable rule) | retention_collect (project; options.dryRun lists what would be removed) | connectors_measure (re-measures the mission connectors\' token cost).',
+      doc: 'options.op: rules_inventory (project; re-runs the rules inventory, AI classification) | rule_spec (project, options.rule id or index: a spec from an automatable rule) | connectors_measure (re-measures the mission connectors\' token cost).',
       handler: async (ctx, args) => {
         const options = optionsOf(args)
         const op = String(options.op)
@@ -1116,7 +995,7 @@ export const settingsTool = defineTool({
             const spec = formatRef('spec', id, project.slug)
             return result({ spec }, { summary: ctx.v2.t('settings.summary.rule_spec', { spec }), refs: { ...refsOf(project), spec } })
           }
-        } else out = await send(ctx, 'POST', `${base}/agent-runtime/retention/collect`, { dryRun: options.dryRun === true })
+        } else throw new V2ToolError('invalid_input', `options.op: ${Object.keys(MAINTAIN).join(', ')}.`)
         return result(clipDeep(out, 300, 40), { summary: ctx.v2.t('settings.summary.maintain', { op }), refs: refsOf(project), untrusted: untrusted('/data/output', '/data/inventory', '/data/message') })
       },
     },

@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { AppResourcesFooter, AppResourcesPanel, formatCpu, runningDevices, workProcessCount } from '../AppResourcesFooter'
-import { getAppResources, openResourceDevice, shutdownResourceDevice, type AppResourcesSnapshot } from '../../lib/app-resources-api'
+import { getAppResources, shutdownResourceDevice, type AppResourcesSnapshot } from '../../lib/app-resources-api'
 import { APP_RESOURCES_IDLE_POLL_MS, APP_RESOURCES_POLL_MS } from '../../hooks/useAppResources'
 
-vi.mock('../../lib/app-resources-api', () => ({ getAppResources: vi.fn(), shutdownResourceDevice: vi.fn(async () => {}), openResourceDevice: vi.fn(async () => {}) }))
-vi.mock('../../lib/run-ports-api', () => ({ getRunPorts: vi.fn(async () => ({ supported: true, scannedAt: 0, ports: [], leases: [] })) }))
+vi.mock('../../lib/app-resources-api', () => ({ getAppResources: vi.fn(), shutdownResourceDevice: vi.fn(async () => {}) }))
+vi.mock('../../lib/spec-ports-api', () => ({ getSpecPorts: vi.fn(async () => ({ supported: true, scannedAt: 0, ports: [], leases: [] })) }))
 
 const MB = 1024 * 1024
 const snapshot = (patch: Partial<AppResourcesSnapshot> = {}): AppResourcesSnapshot => ({
@@ -16,7 +16,7 @@ const snapshot = (patch: Partial<AppResourcesSnapshot> = {}): AppResourcesSnapsh
     { id: 'missions', cpuPercent: 20, memoryBytes: 900 * MB, processCount: 5, items: [
       { label: 'Fix login', projectId: 'p1', projectName: 'Web app', chatId: 'c1', cpuPercent: 20, memoryBytes: 900 * MB, processCount: 5 },
     ] },
-    { id: 'rails', cpuPercent: 0, memoryBytes: 0, processCount: 1, items: [{ label: 'Rail 1 · Implement · #12', projectId: 'p1', projectName: 'Web app', runId: 'r1', cpuPercent: 0, memoryBytes: 0, processCount: 1 }] },
+    { id: 'background', cpuPercent: 0, memoryBytes: 0, processCount: 1, items: [{ label: 'npm run dev', projectId: 'p1', projectName: 'Web app', chatId: 'c1', cpuPercent: 0, memoryBytes: 0, processCount: 1 }] },
     { id: 'terminals', cpuPercent: 0.5, memoryBytes: 100 * MB, processCount: 3, items: [{ label: 'zsh', projectId: 'p1', cpuPercent: 0.5, memoryBytes: 100 * MB, processCount: 3 }] },
     { id: 'server', cpuPercent: 3, memoryBytes: 200 * MB, processCount: 1, items: [{ label: 'Specrails server', cpuPercent: 3, memoryBytes: 200 * MB, processCount: 1 }] },
   ],
@@ -58,13 +58,12 @@ describe('device memory in the panel', () => {
 })
 
 describe('running devices', () => {
-  const OPEN = { projectId: 'blear', runId: 'r9', platform: 'ios' as const }
   const withDevice = () => snapshot({ categories: [...snapshot().categories, { id: 'tapflow', cpuPercent: 1, memoryBytes: 900 * MB, processCount: 150, items: [
-    { label: 'iPhone 17 Pro (iOS Simulator)', deviceId: 'D656F70B-FFE8-46C9-83BE-D1FBC13B8779', open: OPEN, cpuPercent: 1, memoryBytes: 800 * MB, processCount: 149 },
+    { label: 'iPhone 17 Pro (iOS Simulator)', deviceId: 'D656F70B-FFE8-46C9-83BE-D1FBC13B8779', cpuPercent: 1, memoryBytes: 800 * MB, processCount: 149 },
     { label: 'Tapflow service', cpuPercent: 0, memoryBytes: 100 * MB, processCount: 1 },
   ] }] })
 
-  it('[spec:mobile-device-testing/open-any-device] lists only the devices, each openable and stoppable, whoever started it', async () => {
+  it('lists only the devices, each one stoppable, whoever started it', async () => {
     expect(runningDevices(withDevice()).map(device => device.label)).toEqual(['iPhone 17 Pro (iOS Simulator)'])
     expect(runningDevices(snapshot())).toEqual([])
     vi.mocked(getAppResources).mockResolvedValue(withDevice())
@@ -72,30 +71,27 @@ describe('running devices', () => {
     await flush()
     const trigger = screen.getByTestId('devices-trigger')
     expect(trigger).toHaveTextContent('1')
-    expect(trigger).toHaveAccessibleName('1 device running: open or shut down')
+    expect(trigger).toHaveAccessibleName('1 device running: shut it down')
     fireEvent.focus(trigger)
     await flush()
     const list = screen.getByTestId('devices-list')
-    fireEvent.click(within(list).getByRole('button', { name: 'Open iPhone 17 Pro (iOS Simulator)' }))
-    await flush()
-    expect(openResourceDevice).toHaveBeenCalledWith(OPEN)
-    expect(within(list).getByRole('status')).toHaveTextContent('Opening in its window')
+    // A device is only ever stopped from here: nothing opens it.
+    expect(within(list).queryByRole('button', { name: /^Open / })).toBeNull()
     fireEvent.click(within(list).getByRole('button', { name: 'Shut down iPhone 17 Pro (iOS Simulator)' }))
     await flush()
     expect(shutdownResourceDevice).toHaveBeenCalledWith('D656F70B-FFE8-46C9-83BE-D1FBC13B8779')
+    expect(within(list).getByRole('status')).toHaveTextContent('is shutting down')
   })
 
-  it('shows no chip while no device runs, and no Open for a device no test of Specrails launched', async () => {
+  it('shows no chip while no device runs; in the panel a device offers Shut down and nothing else', async () => {
     render(<AppResourcesFooter />)
     await flush()
     expect(screen.queryByTestId('devices-trigger')).toBeNull()
     cleanup()
-    const unknown = withDevice()
-    delete unknown.categories.at(-1)!.items[0]!.open
-    render(<AppResourcesPanel error={null} snapshot={unknown} />)
+    render(<AppResourcesPanel error={null} snapshot={withDevice()} />)
     fireEvent.click(screen.getByRole('button', { name: /Tapflow/ }))
     expect(screen.queryByTestId('device-open')).toBeNull()
-    expect(screen.getByTestId('device-shutdown')).toBeInTheDocument()
+    expect(screen.getAllByTestId('device-shutdown')).toHaveLength(1)
   })
 })
 
@@ -104,7 +100,7 @@ describe('AppResourcesFooter', () => {
     render(<AppResourcesFooter />)
     await flush()
     const trigger = screen.getByTestId('app-resources-trigger')
-    // Missions, rails and terminals; the Specrails server is not counted.
+    // Missions, background processes and terminals; the Specrails server is not counted.
     expect(trigger.textContent).toBe('9')
     expect(trigger.textContent).not.toContain('GB')
     expect(trigger).toHaveAttribute('aria-label', 'App resources: 9 processes running. Show details')
@@ -180,9 +176,9 @@ describe('AppResourcesFooter', () => {
     expect((segments[0] as HTMLElement).style.width).toBe('75%')
     expect(within(popover).getAllByText('Missions & chats')).toHaveLength(2) // legend and row
 
-    const rails = within(popover).getByTestId('app-resources-category-rails')
-    fireEvent.click(within(rails).getByRole('button', { name: 'Show or hide Rails, loops & jobs' }))
-    expect(within(rails).getByText('Rail 1 · Implement · #12')).toBeInTheDocument()
+    const background = within(popover).getByTestId('app-resources-category-background')
+    fireEvent.click(within(background).getByRole('button', { name: 'Show or hide Background processes' }))
+    expect(within(background).getByText('npm run dev')).toBeInTheDocument()
 
     const missions = within(popover).getByTestId('app-resources-category-missions')
     expect(within(missions).queryByText('Fix login')).toBeNull()

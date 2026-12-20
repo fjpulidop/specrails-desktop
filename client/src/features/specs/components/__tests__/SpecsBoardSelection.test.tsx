@@ -13,7 +13,7 @@ vi.mock('sonner', () => ({ toast: toasts.fn }))
 vi.mock('../../../../hooks/useDesktop', () => ({
   useDesktop: () => ({
     projects: h.projects, activeProjectId: h.activeId, setActiveProjectId: (id: string) => h.setActive(id), addProject: async () => null, removeProject: async () => {},
-    isLoading: false, isSwitchingProject: false, setupProjectIds: new Set(), startSetupWizard: () => {}, completeSetupWizard: () => {},
+    isLoading: false, isSwitchingProject: false, 
   }),
 }))
 vi.mock('@dnd-kit/core', () => ({ useDroppable: () => ({ isOver: false, setNodeRef: vi.fn() }) }))
@@ -23,7 +23,8 @@ vi.mock('@dnd-kit/sortable', () => ({
   useSortable: () => ({ attributes: {}, listeners: {}, setNodeRef: vi.fn(), transform: null, transition: undefined, isDragging: false }),
 }))
 vi.mock('@dnd-kit/utilities', () => ({ CSS: { Transform: { toString: () => '' }, Translate: { toString: () => '' } } }))
-vi.mock('../ProposeSpecModal', () => ({ ProposeSpecModal: () => null }))
+
+vi.mock('../../../missions/lib/workspace-mission', () => ({ startProjectMission: vi.fn(async () => 'conv-1') }))
 
 import { SpecsBoard } from '../SpecsBoard'
 
@@ -42,17 +43,10 @@ function handlers(overrides: Partial<SpecBulkHandlers> = {}): SpecBulkHandlers {
     onStatus: vi.fn(async () => {}),
     onLabel: vi.fn(async () => {}),
     onPriority: vi.fn(async () => {}),
-    onMoveToRail: vi.fn(),
-    onLaunch: vi.fn(),
     onDelete: vi.fn(async () => {}),
     ...overrides,
   }
 }
-
-const RAILS = [
-  { id: 'rail-1', label: 'Rail 1', ticketIds: [], mode: 'implement' as const, status: 'idle' as const },
-  { id: 'rail-2', label: 'Rail 2', ticketIds: [9], mode: 'implement' as const, status: 'running' as const },
-]
 
 function Probe() {
   const loc = useLocation()
@@ -75,7 +69,6 @@ function renderBoard(opts: { bulk?: SpecBulkHandlers; tickets?: LocalTicket[]; d
         viewTier={opts.viewTier ?? 'row'}
         onViewTierChange={opts.onViewTierChange}
         onSortChange={opts.onSortChange}
-        rails={RAILS}
         bulk={bulk}
       />
       <Probe />
@@ -216,13 +209,12 @@ describe('SpecsBoard selection (CD4)', () => {
     fireEvent.keyDown(card(1), { key: 'x' })
     expect(bar()).not.toBeNull()
     h.activeId = 'proj-B'
-    view.rerender(<SpecsBoard tickets={TODO} doneTickets={[]} isLoading={false} onTicketClick={vi.fn()} viewTier="row" rails={RAILS} bulk={handlers()} />)
+    view.rerender(<SpecsBoard tickets={TODO} doneTickets={[]} isLoading={false} onTicketClick={vi.fn()} viewTier="row" bulk={handlers()} />)
     expect(bar()).toBeNull()
   })
 
   it('works in the post-it grid too', () => {
-    const onMoveToRail = vi.fn()
-    render(<SpecsBoard tickets={TODO} isLoading={false} onTicketClick={vi.fn()} viewTier="postit" rails={RAILS} onMoveToRail={onMoveToRail} bulk={handlers()} />)
+    render(<SpecsBoard tickets={TODO} isLoading={false} onTicketClick={vi.fn()} viewTier="postit" bulk={handlers()} />)
     expect(screen.getByTestId('specs-board-postit-grid')).toHaveAttribute('role', 'listbox')
     fireEvent.keyDown(card(4), { key: 'x' })
     expect(selectedIds()).toEqual([4])
@@ -241,13 +233,15 @@ describe('SpecsBoard bulk bar (CD4)', () => {
   }
   const openMenu = (testId: string) => fireEvent.click(screen.getByTestId(testId))
 
-  it('has Move to, Label, Priority, Add to rail, Launch all, Delete and Clear', () => {
+  it('has Move to, Label, Priority, Delete and Clear, and nothing that launches: a Spec is launched from its own panel', () => {
     renderBoard()
     select(1)
     const toolbar = screen.getByRole('toolbar')
-    for (const id of ['move', 'label', 'priority', 'more', 'rail', 'launch', 'delete', 'clear']) {
+    for (const id of ['move', 'label', 'priority', 'more', 'delete', 'clear']) {
       expect(within(toolbar).getByTestId(`specs-bulk-${id}`)).toBeInTheDocument()
     }
+    expect(within(toolbar).queryByTestId('specs-bulk-rail')).toBeNull()
+    expect(within(toolbar).queryByTestId('specs-bulk-launch')).toBeNull()
   })
 
   it('Move to runs the local status handler on every selected spec', () => {
@@ -293,25 +287,14 @@ describe('SpecsBoard bulk bar (CD4)', () => {
     expect(bulk.onLabel).toHaveBeenLastCalledWith([1, 2], 'bug', 'remove')
   })
 
-  it('Priority and Add to rail hand the ids to the host; a running rail is disabled', () => {
+  it('Priority and Delete hand the ids to the host', () => {
     const { bulk } = renderBoard()
     select(2, 4)
     openMenu('specs-bulk-priority')
     fireEvent.click(screen.getByTestId('specs-bulk-priority-high'))
     expect(bulk.onPriority).toHaveBeenCalledWith([2, 4], 'high')
-    openMenu('specs-bulk-rail')
-    expect(screen.getByTestId('specs-bulk-rail-rail-2')).toBeDisabled()
-    fireEvent.click(screen.getByTestId('specs-bulk-rail-rail-1'))
-    expect(bulk.onMoveToRail).toHaveBeenCalledWith([2, 4], 'rail-1')
-  })
-
-  it('Launch all and Delete hand the ids to the host', () => {
-    const { bulk } = renderBoard()
-    select(1, 2)
-    fireEvent.click(screen.getByTestId('specs-bulk-launch'))
-    expect(bulk.onLaunch).toHaveBeenCalledWith([1, 2])
     fireEvent.click(screen.getByTestId('specs-bulk-delete'))
-    expect(bulk.onDelete).toHaveBeenCalledWith([1, 2])
+    expect(bulk.onDelete).toHaveBeenCalledWith([2, 4])
   })
 
   it('keeps Clear right after the count (an icon button with an accessible name) so a narrow board never cuts it off', () => {
@@ -343,15 +326,6 @@ describe('SpecsBoard bulk bar (CD4)', () => {
     openMenu('specs-bulk-more')
     fireEvent.click(screen.getByTestId('specs-bulk-more-label-add-ui'))
     expect(bulk.onLabel).toHaveBeenCalledWith([2, 4], 'ui', 'add')
-  })
-
-  it('"Launch selected" is a plain action, not the green "done" lamp', () => {
-    renderBoard()
-    select(1)
-    const launch = screen.getByTestId('specs-bulk-launch')
-    expect(launch).toHaveTextContent('Launch selected')
-    expect(launch.className).not.toMatch(/accent-success/)
-    expect(launch).toHaveClass('text-foreground')
   })
 
   it('Clear empties the selection', () => {
@@ -388,10 +362,6 @@ describe('SpecsBoard bulk bar (CD4)', () => {
     const surface = getPaletteSurface('selection')!
     act(() => surface.setPriority('low'))
     expect(bulk.onPriority).toHaveBeenCalledWith([1, 2], 'low')
-    act(() => surface.addToRail('rail-1'))
-    expect(bulk.onMoveToRail).toHaveBeenCalledWith([1, 2], 'rail-1')
-    act(() => surface.launch())
-    expect(bulk.onLaunch).toHaveBeenCalledWith([1, 2])
     act(() => surface.remove())
     expect(bulk.onDelete).toHaveBeenCalledWith([1, 2])
     const options = await surface.statusOptions()
@@ -510,7 +480,7 @@ describe('SpecsBoard saved views (CD4)', () => {
     const view = renderBoard()
     await saveView('Only in A')
     h.activeId = 'proj-B'
-    view.rerender(<SpecsBoard tickets={TODO} doneTickets={[]} isLoading={false} onTicketClick={vi.fn()} viewTier="row" rails={RAILS} bulk={handlers()} />)
+    view.rerender(<SpecsBoard tickets={TODO} doneTickets={[]} isLoading={false} onTicketClick={vi.fn()} viewTier="row" bulk={handlers()} />)
     fireEvent.click(screen.getByTestId('specs-views-trigger'))
     expect(screen.queryByText('Only in A')).toBeNull()
     expect(screen.getByText('No saved views yet')).toBeInTheDocument()

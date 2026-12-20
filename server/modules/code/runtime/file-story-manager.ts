@@ -37,7 +37,7 @@ export function buildStorySystemPrompt(language: SummaryLanguage): string {
 }
 
 /** Bound on the generated paragraph (defensive, mirrors SUMMARY_MAX_LENGTH scale). */
-export const STORY_SUMMARY_MAX_LENGTH = 2000
+const STORY_SUMMARY_MAX_LENGTH = 2000
 
 export type ExplainResult =
   | 'generated'
@@ -48,7 +48,7 @@ export type ExplainResult =
   | 'skipped:ttl'
   | 'failed'
 
-export interface ExplainRequest {
+interface ExplainRequest {
   projectId: string
   repository?: ProvenanceRepositoryScope
   /** POSIX-normalized rel path of the file (guarded by the router). */
@@ -58,7 +58,7 @@ export interface ExplainRequest {
   force?: boolean
 }
 
-export interface FileStoryDeps {
+interface FileStoryDeps {
   db: DbInstance
   /** Production shares summary lifecycle/concurrency/budget; isolated users own a scheduler. */
   scheduler?: Pick<FileSummaryManager, 'scheduleTask'>

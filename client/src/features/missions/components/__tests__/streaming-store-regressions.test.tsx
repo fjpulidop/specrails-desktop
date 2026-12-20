@@ -6,7 +6,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useEffect, type ReactNode } from 'react'
-import { render, cleanup, fireEvent, within } from '@testing-library/react'
+import { render, cleanup, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 const wsHandlers = new Map<string, (msg: unknown) => void>()
@@ -33,7 +33,7 @@ vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), info:
 const { CONVS, state } = vi.hoisted(() => {
   const CONVS = ['c1', 'c2'].map((id) => ({
     id, title: `Mission ${id}`, provider: 'claude', model: null, session_id: null, pinned_project_id: null,
-    tier_level: 0 as const, created_at: '', updated_at: '',
+    created_at: '', updated_at: '',
   }))
   const state = {
     forkTitle: undefined as string | null | undefined,
@@ -74,14 +74,27 @@ vi.mock('../../lib/agent-api', async (orig) => {
     getAgentActiveTurns: vi.fn(val({ snapshotVersion: 1, capturedAt: new Date().toISOString(), turns: [] })),
     getMissionSubagents: vi.fn(val({ subagents: [], session: null })),
     getAgentModels: vi.fn(val({ models: [], supportsImageInput: true, customModelAliases: false, efforts: [] })),
+    patchAgentMessageIntent: vi.fn(async () => ({ ok: true as const, intent: { kind: 'workspace-plan', proposalIndex: 0, status: 'dismissed', at: '' } })),
   }
 })
 
-import { sendAgentMessage } from '../../lib/agent-api'
+vi.mock('../../lib/workspace-plan', async (orig) => ({
+  ...await orig<typeof import('../../lib/workspace-plan')>(),
+  // What approving would do: one repository to clone, nothing blocked.
+  previewWorkspacePlan: vi.fn(async () => ({
+    reason: 'The work needs this repository.',
+    decided: false,
+    preview: {
+      project: { mode: 'create', name: 'Checkout' }, specId: null, cloneRoot: '/home/me/repos', canApply: true,
+      repositories: [{ index: 0, name: 'web', url: 'acme/web', path: null, create: false, why: null, destination: '/home/me/repos/web', action: { kind: 'clone', destination: '/home/me/repos/web' }, selected: true }],
+    },
+  })),
+}))
+
+import { patchAgentMessageIntent, sendAgentMessage } from '../../lib/agent-api'
 import { AgentChatProvider, useAgentChat, retainOptimisticRows, placeOptimisticRows } from '../../context/AgentChatContext'
 import { readMissionSelection } from '../MissionSelectionMenu'
 import { AgentConversationView } from '../AgentConversationView'
-import { MissionExtensionsProvider, type MissionExtensions, type MissionFenceCardProps } from '../../context/MissionExtensionsContext'
 import { useIsConversationStreaming } from '../../hooks/useAgentLive'
 import { saveMissionScroll } from '../../lib/mission-view-state'
 
@@ -137,28 +150,7 @@ async function boot(children?: ReactNode) {
   await until(() => chatApi!.conversations.length === 2)
 }
 
-it('[spec:agent-spec-framing/create-a-mission-spec-from-its-draft-card] only offers Create on the newest settled assistant draft across user replies and live turns', async () => {
-  const draftRow = (i: number, title: string) => row('c1', i, 'assistant', '```spec-draft\n' + JSON.stringify({ title }) + '\n```')
-  state.pinnedProjectId = 'p1'
-  state.transcripts.set('c1', [
-    draftRow(1, 'Superseded spec'),
-    draftRow(2, 'Current spec'),
-    row('c1', 3, 'user', 'Thanks'),
-  ])
-  await boot(<AgentConversationView variant="inline" />)
-  await chatApi!.selectConversation('c1')
-  const transcriptRow = (id: string) => document.querySelector<HTMLElement>(`[data-mission-message="${id}"]`)!
-  await until(() => !!transcriptRow('c1-m3'))
-  expect(within(transcriptRow('c1-m1')).queryByRole('button', { name: 'Create' })).toBeNull()
-  expect(within(transcriptRow('c1-m2')).getByRole('button', { name: 'Create' })).toBeEnabled()
-
-  wsHandler({ type: 'agent_stream', conversationId: 'c1', delta: 'Drafting...' })
-  await until(() => !within(transcriptRow('c1-m2')).queryByRole('button', { name: 'Create' }))
-  wsHandler({ type: 'agent_done', conversationId: 'c1', messageId: 'c1-m4', fullText: draftRow(4, 'New spec').content })
-  await until(() => !!transcriptRow('c1-m4'))
-  expect(within(transcriptRow('c1-m2')).queryByRole('button', { name: 'Create' })).toBeNull()
-  expect(within(transcriptRow('c1-m4')).getByRole('button', { name: 'Create' })).toBeEnabled()
-})
+const PLAN_FENCE = '```workspace-plan\n' + JSON.stringify({ project: { mode: 'create', name: 'Checkout' }, repositories: [{ url: 'acme/web' }] }) + '\n```'
 
 describe('selection eligibility', () => {
   it('[spec:mission-text-reuse/selection-actions-target-committed-transcript-text] rejects optimistic text before admission completes and creates no wrappers for hidden records', async () => {
@@ -238,41 +230,36 @@ describe('end-of-turn hand-off', () => {
 })
 
 describe('interactive cards in older rows during a turn', () => {
-  it.each(['Original mission', null])('[spec:mission-text-reuse/inherited-history-cannot-launch-new-actions] shows source %s and keeps inherited cards, options and runs inactive', async title => {
+  it.each(['Original mission', null])('[spec:mission-text-reuse/inherited-history-cannot-launch-new-actions] shows source %s and keeps inherited cards and options inactive', async title => {
     state.forkTitle = title
-    const choose = vi.fn()
-    const Offer = () => <button data-testid="inherited-offer" onClick={choose}>choose</button>
-    const extensions = { fenceCards: { 'test-offer': Offer } } as unknown as MissionExtensions
     state.transcripts.set('c1', [
-      { ...row('c1', 0, 'assistant', '```rail-launch\n{"version":1,"ticketIds":[12],"mode":"implement"}\n```'), source_message_id: 'source-proposal' },
-      { ...row('c1', 2, 'assistant', JSON.stringify({ kind: 'pr_decision', prDeliveryId: 'inherited-delivery', railIndex: 0, projectId: 'p1', baseBranch: 'main', ticketIds: [12], decision: 'building', runIds: [] })), role: 'system', source_message_id: 'source-delivery' },
-      { ...row('c1', 1, 'assistant', 'Earlier question\n\n```test-offer\n{}\n```\n\n```options\n["Repeat action"]\n```'), source_message_id: 'source-message' }])
-    await boot(<MissionExtensionsProvider value={extensions}><AgentConversationView variant="inline" /></MissionExtensionsProvider>)
+      { ...row('c1', 1, 'assistant', `Earlier question\n\n${PLAN_FENCE}\n\n\`\`\`options\n["Repeat action"]\n\`\`\``), source_message_id: 'source-message' }])
+    await boot(<AgentConversationView variant="inline" />)
     await chatApi!.selectConversation('c1')
-    await until(() => document.querySelector('[data-testid="inherited-offer"]') !== null)
-    const button = document.querySelector<HTMLButtonElement>('[data-testid="inherited-offer"]')!
+    await until(() => document.querySelector('[data-testid="workspace-plan-approve"]') !== null)
     expect(document.querySelector('[data-testid="mission-fork-origin"]')).toHaveTextContent(`Fork of ${title ?? 'Untitled'}`)
     expect(document.querySelector('[data-testid="mission-run-strip"]')).toBeNull()
-    expect(button).toBeDisabled()
-    await userEvent.click(button)
-    expect(choose).not.toHaveBeenCalled()
+    // The card is there to read, but none of its controls act in a copied history.
+    const approve = document.querySelector<HTMLButtonElement>('[data-testid="workspace-plan-approve"]')!
+    const dismiss = document.querySelector<HTMLButtonElement>('[data-testid="workspace-plan-dismiss"]')!
+    expect(approve).toBeDisabled()
+    expect(dismiss).toBeDisabled()
+    await userEvent.click(dismiss)
+    expect(patchAgentMessageIntent).not.toHaveBeenCalled()
     fireEvent.keyDown(document.querySelector('[data-mission-surface]')!, { key: '1', code: 'Digit1', altKey: true })
     expect(sendAgentMessage).not.toHaveBeenCalled()
   })
 
   it('stay disabled while the conversation streams, even many rows from the end', async () => {
-    const Offer = ({ isStreaming }: MissionFenceCardProps) => <button data-testid="old-offer" disabled={isStreaming}>choose</button>
-    const extensions = { fenceCards: { 'test-offer': Offer } } as unknown as MissionExtensions
-    state.transcripts.set('c1', longTranscript('c1', 20, { 1: 'Pick one\n\n```test-offer\n{}\n```' }))
-    await boot(<MissionExtensionsProvider value={extensions}><AgentConversationView variant="inline" /></MissionExtensionsProvider>)
+    state.transcripts.set('c1', longTranscript('c1', 20, { 1: `Pick one\n\n${PLAN_FENCE}` }))
+    await boot(<AgentConversationView variant="inline" />)
     await chatApi!.selectConversation('c1')
-    await until(() => document.querySelector('[data-testid="old-offer"]') !== null)
-    const button = () => document.querySelector<HTMLButtonElement>('[data-testid="old-offer"]')!
-    expect(button().disabled).toBe(false)
+    const button = () => document.querySelector<HTMLButtonElement>('[data-testid="workspace-plan-approve"]')
+    await until(() => button() !== null && !button()!.disabled)
     wsHandler({ type: 'agent_stream', conversationId: 'c1', delta: 'working' })
-    await until(() => button().disabled)
+    await until(() => button()!.disabled)
     wsHandler({ type: 'agent_done', conversationId: 'c1', messageId: 'c1-final', fullText: 'working' })
-    await until(() => !button().disabled)
+    await until(() => !button()!.disabled)
   })
 })
 

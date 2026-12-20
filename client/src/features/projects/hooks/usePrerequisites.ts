@@ -40,9 +40,20 @@ export interface SetupPrerequisitesStatus {
 
 interface UsePrerequisitesResult {
   status: SetupPrerequisitesStatus | null
+  /** True while there is no status yet, or while an explicit recheck runs. */
   isLoading: boolean
   error: Error | null
+  /** Probe again now (after installing a tool). The last status stays shown meanwhile. */
   recheck: () => Promise<void>
+}
+
+interface UsePrerequisitesOptions {
+  /**
+   * Whether the surface that shows the prerequisites is open. Only an open one
+   * reads them (and re-reads on window focus): each read may make the server
+   * probe ~16 tools. Default true.
+   */
+  enabled?: boolean
 }
 
 const CACHE_TTL_MS = 60_000
@@ -73,11 +84,20 @@ function isFresh(): boolean {
   return cache.data !== null && Date.now() - cache.fetchedAt < CACHE_TTL_MS
 }
 
-async function fetchPrerequisites(signal?: AbortSignal): Promise<SetupPrerequisitesStatus> {
-  if (cache.inFlight) return cache.inFlight
+/**
+ * Read the status. `refresh` asks the server to probe again and wait (its own
+ * answer is otherwise its last probe, refreshed in the background). A read in
+ * flight is shared; a refresh is never folded into a plain read.
+ */
+async function fetchPrerequisites(options: { signal?: AbortSignal; refresh?: boolean } = {}): Promise<SetupPrerequisitesStatus> {
+  const { signal, refresh = false } = options
+  if (cache.inFlight && !refresh) return cache.inFlight
 
-  const promise = (async () => {
-    const res = await fetch(`${API_ORIGIN}/api/setup-prerequisites`, { signal })
+  // Only the read still registered as in flight clears the slot (a recheck may have replaced it).
+  let promise: Promise<SetupPrerequisitesStatus> | null = null
+  const release = () => { if (cache.inFlight === promise) cache.inFlight = null }
+  promise = (async () => {
+    const res = await fetch(`${API_ORIGIN}/api/setup-prerequisites${refresh ? '?refresh=1' : ''}`, { signal })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     const data = await res.json() as Partial<SetupPrerequisitesStatus>
     if (typeof data?.ok !== 'boolean' || !Array.isArray(data?.prerequisites) || !Array.isArray(data?.missingRequired)) {
@@ -86,15 +106,16 @@ async function fetchPrerequisites(signal?: AbortSignal): Promise<SetupPrerequisi
     cache.data = data as SetupPrerequisitesStatus
     cache.fetchedAt = Date.now()
     cache.error = null
-    cache.inFlight = null
+    release()
     notifySubscribers()
     return cache.data
   })().catch((err) => {
-    cache.inFlight = null
+    release()
     if (signal?.aborted) {
       // Aborted — don't store as error; another subscriber might still be pending.
       throw err
     }
+    // The last status stays shown; the error says the latest read failed.
     cache.error = err instanceof Error ? err : new Error(String(err))
     notifySubscribers()
     throw cache.error
@@ -110,13 +131,13 @@ function ensureFocusListener(): void {
   if (focusListenerInstalled) return
   if (typeof window === 'undefined') return
   window.addEventListener('focus', () => {
-    // Only a mounted Add Project / builder surface needs a re-probe (the person may have just
-    // installed a tool). The probe runs ~12 synchronous `--version` checks on the server, so a
-    // listener left from an earlier dialog froze the whole app for 1-2.5 s on every focus.
+    // Only an open Add Project / builder surface reads again. A status that
+    // reports something missing is probed again (the person may have just
+    // installed it); a complete one is only re-read when old.
     if (subscribers.size === 0) return
-    cache.fetchedAt = 0
-    cache.data = null
-    void fetchPrerequisites().catch(() => { /* surfaced via subscribers */ })
+    const missing = cache.data !== null && !cache.data.ok
+    if (!missing && isFresh()) return
+    void fetchPrerequisites({ refresh: missing }).catch(() => { /* surfaced via subscribers */ })
   })
   focusListenerInstalled = true
 }
@@ -130,12 +151,13 @@ export function __resetPrerequisitesCacheForTest(): void {
   subscribers.clear()
 }
 
-export function usePrerequisites(): UsePrerequisitesResult {
+export function usePrerequisites({ enabled = true }: UsePrerequisitesOptions = {}): UsePrerequisitesResult {
   const [, forceRender] = useState(0)
-  const [isLoading, setIsLoading] = useState(() => !isFresh())
+  const [isLoading, setIsLoading] = useState(() => enabled && !isFresh())
   const [error, setError] = useState<Error | null>(cache.error)
 
   useEffect(() => {
+    if (!enabled) return
     ensureFocusListener()
 
     const subscription = () => {
@@ -148,8 +170,9 @@ export function usePrerequisites(): UsePrerequisitesResult {
     const controller = new AbortController()
 
     if (!isFresh() && !cache.inFlight) {
-      setIsLoading(true)
-      fetchPrerequisites(controller.signal)
+      // An old status stays shown while the new one loads.
+      setIsLoading(cache.data === null)
+      fetchPrerequisites({ signal: controller.signal })
         .catch((err) => {
           if (controller.signal.aborted) return
           setError(err instanceof Error ? err : new Error(String(err)))
@@ -163,21 +186,21 @@ export function usePrerequisites(): UsePrerequisitesResult {
         .finally(() => {
           if (!controller.signal.aborted) setIsLoading(false)
         })
+    } else {
+      setIsLoading(false)
     }
 
     return () => {
       controller.abort()
       subscribers.delete(subscription)
     }
-  }, [])
+  }, [enabled])
 
   const recheck = useCallback(async () => {
-    cache.fetchedAt = 0
-    cache.data = null
-    cache.error = null
     setIsLoading(true)
     try {
-      await fetchPrerequisites()
+      await fetchPrerequisites({ refresh: true })
+      setError(null)
     } catch (err) {
       setError(err instanceof Error ? err : new Error(String(err)))
     } finally {

@@ -1,23 +1,25 @@
 import { randomUUID } from 'crypto'
 import type { DbInstance } from '../../../db'
-import type { AgentTierLevel } from './agent-tier'
 import { addAgentMessage, listAgentMessages, type AgentMessage, type AgentMessageContextRef } from '../../agents/runtime/agent-store'
 
-export interface AgentInputOptions {
-  tierLevel?: AgentTierLevel
+interface AgentInputOptions {
   model?: string
   attachmentIds?: string[]
   contextRefs?: AgentMessageContextRef[]
   deliveryMode?: 'queue' | 'steer'
+  /** The person explicitly chose Interrupt (Intent): the steer cuts the running turn instead of waiting for the next tool boundary. */
+  interrupt?: boolean
   /** Where the person wrote it: `mcp` = their own MCP client (no Specrails window in front of them). */
   surface?: 'mcp'
+  /** Sent by another mission's in-app agent, not by the person (person-messages.ts never counts it as their yes). */
+  byAgent?: boolean
 }
 
-export type AgentInputStatus = 'pending' | 'delivered' | 'cancelled' | 'interrupted'
-export type AgentInputDeliveryStatus = Exclude<AgentInputStatus, 'pending'>
-export type AgentInputReceipt = 'sent' | 'received' | 'read'
-export type AgentInputMessage = AgentMessage & { delivery_status: AgentInputDeliveryStatus; delivery_receipt?: AgentInputReceipt; queue_id?: string }
-export interface AgentInput {
+type AgentInputStatus = 'pending' | 'delivered' | 'cancelled' | 'interrupted'
+type AgentInputDeliveryStatus = Exclude<AgentInputStatus, 'pending'>
+type AgentInputReceipt = 'sent' | 'received' | 'read'
+type AgentInputMessage = AgentMessage & { delivery_status: AgentInputDeliveryStatus; delivery_receipt?: AgentInputReceipt; queue_id?: string }
+interface AgentInput {
   id: string
   conversationId: string
   queueId: string
@@ -28,8 +30,8 @@ export interface AgentInput {
   createdAt: string
   messageId: string | null
 }
-export interface AgentInputSettlement { input: AgentInput; message: AgentInputMessage }
-export interface AgentInputReceiptUpdate { input: AgentInput; message?: AgentInputMessage }
+interface AgentInputSettlement { input: AgentInput; message: AgentInputMessage }
+interface AgentInputReceiptUpdate { input: AgentInput; message?: AgentInputMessage }
 
 interface RawInput {
   id: string
@@ -96,10 +98,11 @@ export function enqueueAgentInput(db: DbInstance, input: {
   // Copy only the supported options. Persist arrays even when empty so absent
   // and explicitly empty metadata have the same idempotency semantics.
   const options = {
-    ...(input.options?.tierLevel !== undefined ? { tierLevel: input.options.tierLevel } : {}),
     ...(input.options?.model !== undefined ? { model: input.options.model } : {}),
     ...(input.options?.deliveryMode !== undefined ? { deliveryMode: input.options.deliveryMode } : {}),
+    ...(input.options?.interrupt === true ? { interrupt: true } : {}),
     ...(input.options?.surface === 'mcp' ? { surface: 'mcp' as const } : {}),
+    ...(input.options?.byAgent === true ? { byAgent: true } : {}),
     attachmentIds: input.options?.attachmentIds ?? [], contextRefs: input.options?.contextRefs ?? [],
   }
   const optionsJson = canonicalJson(options)
@@ -116,6 +119,26 @@ export function enqueueAgentInput(db: DbInstance, input: {
       VALUES (?, ?, ?, ?, ?, ?)`).run(randomUUID(), input.conversationId, queueId, input.text, optionsJson, payload)
     return { input: mapInput(readRaw(db, input.conversationId, queueId)!), created: true }
   })()
+}
+
+/** Identical text sent again within this window is the same message (a double tap, a retried pick). */
+const DUPLICATE_INPUT_WINDOW_SECONDS = 10
+
+/**
+ * The input this message repeats, if any: same conversation, same text, same
+ * attachments and references, sent (pending or delivered) within the last
+ * {@link DUPLICATE_INPUT_WINDOW_SECONDS} seconds. The caller returns its
+ * queueId instead of admitting a second copy.
+ */
+export function findRecentDuplicateAgentInput(db: DbInstance, conversationId: string, input: { text: string; options?: Pick<AgentInputOptions, 'attachmentIds' | 'contextRefs'> }): AgentInput | undefined {
+  if (typeof input.text !== 'string' || !input.text.trim()) return undefined
+  const rows = db.prepare(`SELECT * FROM agent_inputs WHERE conversation_id = ? AND text = ? AND status IN ('pending', 'delivered')
+    AND created_at >= datetime('now', ?) ORDER BY rowid DESC LIMIT 5`).all(conversationId, input.text, `-${DUPLICATE_INPUT_WINDOW_SECONDS} seconds`) as RawInput[]
+  const resources = (options: Pick<AgentInputOptions, 'attachmentIds' | 'contextRefs'> | undefined) =>
+    canonicalJson({ attachmentIds: options?.attachmentIds ?? [], contextRefs: options?.contextRefs ?? [] })
+  const wanted = resources(input.options)
+  const match = rows.find((row) => resources(JSON.parse(row.options_json) as AgentInputOptions) === wanted)
+  return match ? mapInput(match) : undefined
 }
 
 export function listPendingAgentInputs(db: DbInstance, conversationId: string): AgentInput[] {
@@ -226,6 +249,11 @@ function settlePending(db: DbInstance, status: 'cancelled' | 'interrupted', conv
 
 export function cancelPendingAgentInputs(db: DbInstance, conversationId: string): AgentInputSettlement[] {
   return settlePending(db, 'cancelled', conversationId)
+}
+
+/** Conversations with input still pending (startup recovery). */
+export function conversationsWithPendingInputs(db: DbInstance): string[] {
+  return (db.prepare("SELECT DISTINCT conversation_id AS id FROM agent_inputs WHERE status = 'pending'").all() as Array<{ id: string }>).map((row) => row.id)
 }
 
 /** Startup preserves unsent messages for review; it never silently replays them. */

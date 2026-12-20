@@ -8,7 +8,6 @@ import { AGENT_CAPABILITY_HEADER } from '../../../modules/missions/runtime/agent
 import { mintAgentCapability, revokeAgentCapability, _resetAgentCapabilitiesForTest } from '../../agent-capability'
 import { registerTieredTool, type McpToolContext, type McpToolSpec, type ToolHandlerExtra } from '../../tools/types'
 import { missionTools } from './mission'
-import { watchTool } from '../../tools/watch'
 import { MobileEventBus } from '../../../mobile/mobile-event-bus'
 import { setAgentChatManager } from '../../../modules/missions/runtime/agent-chat-registry'
 import type { AgentChatManager } from '../../../modules/missions/runtime/agent-chat-manager'
@@ -17,10 +16,10 @@ vi.mock('../../../auth', () => ({ loadOrGenerateToken: () => 'mission-tool-test-
 
 const databases: Array<ReturnType<typeof initDesktopDb>> = []
 type RegisteredHandler = (args: Record<string, unknown>, extra?: ToolHandlerExtra) => Promise<CallToolResult>
-function setup(tierLevel: 0 | 3 = 3) {
+function setup(mode: 'live' | 'alone' = 'live') {
   const db = initDesktopDb(':memory:')
   databases.push(db)
-  const token = mintAgentCapability({ conversationId: 'mission-1', projectId: 'project-1', tierLevel })
+  const token = mintAgentCapability({ conversationId: 'mission-1', projectId: 'project-1', mode })
   const extra = { requestInfo: { headers: { [AGENT_CAPABILITY_HEADER]: token } } }
   const broadcast = vi.fn()
   const ctx = { desktopDb: db, broadcast, eventBus: new MobileEventBus(), desktopPort: 4299 } as unknown as McpToolContext
@@ -32,9 +31,18 @@ function setup(tierLevel: 0 | 3 = 3) {
   }
   return { db, token, extra, ctx, broadcast, register, ack: register(missionTools()[0]) }
 }
-const spec = (handler: McpToolSpec['handler'], tier: 'read' | 'write' = 'write'): McpToolSpec => ({
+const spec = (handler: McpToolSpec['handler'], tier: 'read' | 'write' | 'destructive' = 'write'): McpToolSpec => ({
   name: 'test_action', title: 'test', description: 'test', tier, inputSchema: {}, handler,
 })
+/**
+ * A long wait as `specrails_wait(until)` runs it inside a mission turn: a new message of this
+ * mission ends it early (`ctx.onMissionInput`), anything else lets it run to its end.
+ */
+const longWait = (): McpToolSpec => spec(ctx => new Promise(resolve => {
+  let stop: (() => void) | undefined
+  const timer = setTimeout(() => { stop?.(); resolve({ settled: true }) }, 600_000)
+  stop = ctx.onMissionInput?.(() => { clearTimeout(timer); stop?.(); resolve({ settled: false, reason: 'user_update', operationStopped: false }) })
+}), 'read')
 const jsonBlocks = (reply: CallToolResult) => reply.content.filter(block => block.type === 'text').flatMap(block => {
   // Unwrap the response envelope of a successful call; steering blocks are passed through.
   try { const value = JSON.parse(block.text); return [value && value.ok === true && 'summary' in value ? value.data : value] } catch { return [] }
@@ -85,12 +93,13 @@ describe('Specrails mission update MCP dispatch', () => {
   })
 
   it('rejects denied-tier, spoofed, revoked and aborted requests before consuming any queued message', async () => {
-    const { db, token, extra, register } = setup(0)
+    const { db, token, extra, register } = setup('alone')
     const consumer = vi.fn(async () => ({ content: 'private user update' }))
     registerAgentSteering(db, token, consumer)
     notifyAgentSteering(db, token)
     const mutation = vi.fn(async () => 'mutated')
-    expect((await register(spec(mutation))({}, extra)).isError).toBe(true)
+    // Built alone: a destructive action is not available.
+    expect((await register(spec(mutation, 'destructive'))({}, extra)).isError).toBe(true)
     const read = register(spec(vi.fn(async () => 'read'), 'read'))
     const abort = new AbortController(); abort.abort()
     expect((await read({}, { ...extra, signal: abort.signal })).isError).toBe(true)
@@ -109,7 +118,7 @@ describe('Specrails mission update MCP dispatch', () => {
     const consumer = vi.fn(async () => ({ content: 'private update' }))
     registerAgentSteering(db, token, consumer)
     notifyAgentSteering(db, token)
-    const otherToken = mintAgentCapability({ conversationId: 'mission-1', projectId: 'project-1', tierLevel: 3 })
+    const otherToken = mintAgentCapability({ conversationId: 'mission-1', projectId: 'project-1', mode: 'live' })
     for (const extra of [undefined, { requestInfo: { headers: { [AGENT_CAPABILITY_HEADER]: otherToken } } }]) {
       const reply = await ack({ action: 'acknowledge_updates', revision: 1 }, extra)
       expect(reply.isError).toBe(true)
@@ -170,7 +179,7 @@ describe('Specrails mission update MCP dispatch', () => {
   })
 
   it('records native read receipts through the scoped owner at read tier without creating an execution gate', async () => {
-    const { db, token, extra, ack, register, broadcast } = setup(0)
+    const { db, token, extra, ack, register, broadcast } = setup('alone')
     const consumer = vi.fn(async () => ({ content: 'Do not deliver native input twice.' }))
     const onInputsRead = vi.fn(), onAcknowledged = vi.fn()
     registerAgentSteering(db, token, consumer, { native: true, onInputsRead, onAcknowledged })
@@ -214,8 +223,8 @@ describe('Specrails mission update MCP dispatch', () => {
     const { db, token, extra, ack } = setup()
     const onInputsRead = vi.fn()
     registerAgentSteering(db, token, async () => null, { native: true, onInputsRead })
-    const other = mintAgentCapability({ conversationId: 'mission-1', projectId: 'project-1', tierLevel: 3 })
-    const noOwner = mintAgentCapability({ conversationId: 'mission-1', projectId: 'project-1', tierLevel: 3 })
+    const other = mintAgentCapability({ conversationId: 'mission-1', projectId: 'project-1', mode: 'live' })
+    const noOwner = mintAgentCapability({ conversationId: 'mission-1', projectId: 'project-1', mode: 'live' })
     registerAgentSteering(db, noOwner, async () => null, { native: true })
     const controller = new AbortController(); controller.abort()
     const args = { action: 'acknowledge_inputs', inputIds: ['private-input'] }
@@ -292,23 +301,20 @@ describe('Specrails mission update MCP dispatch', () => {
     expect(onInputsRead).not.toHaveBeenCalled()
   })
 
-  it('a scoped new message immediately releases a long watch and delivers updates without touching the job', async () => {
+  it('a scoped new message immediately releases a long wait and delivers the updates with it', async () => {
     vi.useFakeTimers()
-    const { db, token, extra, ctx, register } = setup()
+    const { db, token, extra, register } = setup()
     const consumer = vi.fn(async () => ({ content: 'Change the follow-up plan.' }))
     registerAgentSteering(db, token, consumer)
-    const foreign = mintAgentCapability({ conversationId: 'other-mission', tierLevel: 3 })
+    const foreign = mintAgentCapability({ conversationId: 'other-mission', mode: 'live' })
     registerAgentSteering(db, foreign, async () => ({ content: 'other mission private message' }))
-    let readSignal!: AbortSignal
-    const fetchMock = vi.fn((_url: string, options: { signal: AbortSignal }) => {
-      readSignal = options.signal
-      return new Promise((_resolve, reject) => readSignal.addEventListener('abort', () => reject(new Error('read aborted'))))
-    })
-    vi.stubGlobal('fetch', fetchMock)
     const startedAt = Date.now()
-    const waiting = register(watchTool())({ ref: 'job-1', kind: 'job', untilMs: 600_000 }, extra)
+    let settled = false
+    const waiting = register(longWait())({}, extra).then(reply => { settled = true; return reply })
+    // Another mission's message does not end this one's wait.
     notifyAgentSteering(db, foreign)
-    expect(readSignal.aborted).toBe(false)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(settled).toBe(false)
     expect(consumer).not.toHaveBeenCalled()
     notifyAgentSteering(db, token)
     const reply = await waiting
@@ -316,15 +322,10 @@ describe('Specrails mission update MCP dispatch', () => {
     expect(jsonBlocks(reply)[0]).toMatchObject({ settled: false, reason: 'user_update', operationStopped: false })
     expect(jsonBlocks(reply)).toContainEqual(expect.objectContaining({ type: 'mission_user_updates', content: 'Change the follow-up plan.' }))
     expect(allText(reply)).not.toContain('other mission private message')
-    expect(readSignal.aborted).toBe(true)
     expect(consumer).toHaveBeenCalledOnce()
-    expect(ctx.eventBus.listenerCount('message')).toBe(0)
-    await vi.advanceTimersByTimeAsync(600_000)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'GET' })
   })
 
-  it('ending a watch leaves another already-running tool untouched and defers delivery until it settles', async () => {
+  it('ending a wait leaves another already-running tool untouched and defers delivery until it settles', async () => {
     const { db, token, extra, register } = setup()
     const consumer = vi.fn(async () => ({ content: 'new direction' }))
     registerAgentSteering(db, token, consumer)
@@ -332,8 +333,7 @@ describe('Specrails mission update MCP dispatch', () => {
     let actionSignal: AbortSignal | undefined
     const activeController = new AbortController()
     const other = register(spec(ctx => { actionSignal = ctx.signal; return new Promise(resolve => { complete = resolve }) }))({}, { ...extra, signal: activeController.signal })
-    // Event-only watch: no backing HTTP request is needed for this identity.
-    const waiting = register(watchTool())({ ref: 'spec-generation-1', untilMs: 600_000 }, extra)
+    const waiting = register(longWait())({}, extra)
     notifyAgentSteering(db, token)
     const early = await waiting
     expect(jsonBlocks(early)[0]).toMatchObject({ reason: 'user_update', operationStopped: false })

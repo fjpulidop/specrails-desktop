@@ -10,9 +10,9 @@
 // stop the loop at once with an honest reason, and tell the user when it
 // resets.
 
-export type ProviderLimitKind = 'session_limit' | 'rate_limit' | 'quota'
+type ProviderLimitKind = 'session_limit' | 'rate_limit' | 'quota'
 
-export interface ProviderLimit {
+interface ProviderLimit {
   kind: ProviderLimitKind
   /** The provider's own sentence, trimmed (surfaced verbatim, never rephrased). */
   message: string
@@ -67,11 +67,4 @@ export function classifyProviderLimit(text: string | null | undefined): Provider
     return { kind, message: line.slice(0, 300), resetsAt: extractLimitReset(tail) }
   }
   return null
-}
-
-/** Human line for logs/toasts: "<message> — resets 3am (Europe/Madrid)". */
-export function describeProviderLimit(limit: ProviderLimit): string {
-  return limit.resetsAt && !limit.message.toLowerCase().includes('reset')
-    ? `${limit.message} — resets ${limit.resetsAt}`
-    : limit.message
 }

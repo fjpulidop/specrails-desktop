@@ -1,12 +1,12 @@
 import { isPublicProvider } from '../lib/provider-capabilities'
 import { useContext, useEffect, useState } from 'react'
 import { API_ORIGIN } from '../../../lib/origin'
-import { registerDynamicModelCatalog } from '../../loops/lib/loop-run-models'
+import { registerDynamicModelCatalog } from '../lib/provider-models'
 import { SharedWebSocketContext } from '../../../hooks/useSharedWebSocket'
 
-export type ProviderAuthState = 'authenticated' | 'unauthenticated' | 'unknown'
+type ProviderAuthState = 'authenticated' | 'unauthenticated' | 'unknown'
 
-export interface DetectedProviderInfo {
+interface DetectedProviderInfo {
   id: string
   displayName: string
   installed: boolean
@@ -29,7 +29,7 @@ function publishLocalCatalogs(providers: Record<string, DetectedProviderInfo>): 
   }
 }
 
-export interface ProviderDetectionState {
+interface ProviderDetectionState {
   /** Usable provider ids (detected ∩ non-vetoed). Empty while loading. */
   detected: string[]
   providers: Record<string, DetectedProviderInfo>

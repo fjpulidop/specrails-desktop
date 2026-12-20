@@ -7,10 +7,10 @@ import { V2_TOOLS } from '../tools'
 import { bindingArgs, ConfirmationLedger } from './confirm'
 import { decodeCursor, pageOf } from './cursor'
 import { result } from './envelope'
-import { createCatalog, defineTool, normalizeV1Args, registerV2Tool, type LegacyDelegate, type RegisterOptions, type V2Callback } from './registry'
+import { createCatalog, defineTool, registerV2Tool, type RegisterOptions, type V2Callback } from './registry'
 import { F, WRITE_FIELDS } from './views'
 
-// Registry follow-ups of the WP1–WP5 integration: v1 argument names, control
+// Registry follow-ups of the WP1–WP5 integration: argument names, control
 // options outside the binding, absolute guard cursors, dispatch and progress.
 
 const seen: Array<Record<string, unknown>> = []
@@ -26,7 +26,7 @@ const target = defineTool({
     echo: { tier: 'read', required: ['ref'], handler: (_ctx, args) => { seen.push(args); return { ref: args.ref, project: args.project ?? null, query: args.query ?? null } } },
     risky: {
       tier: 'destructive', confirm: 'irreversible', required: ['ref'],
-      preview: () => ({ version: 'v1aaaa', refs: ['run:shop-api/1'] }),
+      preview: () => ({ version: 'v1aaaa', refs: ['spec:shop-api/1'] }),
       handler: () => { counter.executed++; return { done: true } },
     },
     paged: {
@@ -55,13 +55,6 @@ const relay = defineTool({
   },
 })
 
-const legacyCalls: Array<Record<string, unknown>> = []
-const legacy: LegacyDelegate = {
-  actions: new Set(['old']),
-  hint: () => 'specrails_target(echo)',
-  call: async (args) => { legacyCalls.push(args); return { content: [{ type: 'text', text: '{}' }], structuredContent: { ok: true, summary: 'v1 answer', data: { v1: true } } } },
-}
-
 let harness: Harness
 let client: Client
 
@@ -71,7 +64,7 @@ beforeAll(async () => {
   const callbacks = new Map<string, V2Callback>()
   const dispatch: RegisterOptions['dispatch'] = (c, extra) => callbacks.get(c.tool)!(c.args, extra)
   const ledger = new ConfirmationLedger()
-  callbacks.set(target.name, registerV2Tool(harness.server, harness.ctx, target, { catalog, ledger, legacy, dispatch }))
+  callbacks.set(target.name, registerV2Tool(harness.server, harness.ctx, target, { catalog, ledger, dispatch }))
   callbacks.set(relay.name, registerV2Tool(harness.server, harness.ctx, relay, { catalog, ledger, dispatch }))
   client = await harness.connect()
 })
@@ -79,41 +72,21 @@ afterAll(async () => { await client.close() })
 beforeEach(() => {
   harness.ctx.sessionState = { activeProjectId: null, sessionKey: 'session-a' } as never
   seen.length = 0
-  legacyCalls.length = 0
   counter.executed = 0
 })
 
-describe('v1 argument names on v2 actions', () => {
-  it('maps id/jobId/itemId/runId to ref, q to query and projectId to project before the required check', async () => {
+describe('argument names', () => {
+  it('takes only the catalog\'s own names: a v1 name (jobId, id, q, projectId) is not read as ref, query or project', async () => {
     const res = await call(client, 'specrails_target', { action: 'echo', jobId: 'abc', q: 'flaky', projectId: 'p1' })
-    expect(res.isError).toBe(false)
-    expect(res.envelope.data).toEqual({ ref: 'abc', project: 'p1', query: 'flaky' })
-    expect(seen[0]).not.toHaveProperty('jobId')
-    expect((await call(client, 'specrails_target', { action: 'echo', id: 42 })).envelope.data).toMatchObject({ ref: '42' })
+    expect(res.isError).toBe(true)
+    expect(res.envelope.error.code).toBe('invalid_input')
+    expect(seen).toEqual([])
+    const named = await call(client, 'specrails_target', { action: 'echo', ref: 'abc', query: 'flaky', project: 'p1' })
+    expect(named.envelope.data).toEqual({ ref: 'abc', project: 'p1', query: 'flaky' })
   })
 
-  it('maps what people call a provider to its id when the tool takes one', () => {
-    expect(normalizeV1Args({ fields: { provider: z.string() } }, { provider: 'GPT' })).toEqual({ provider: 'codex' })
-    expect(normalizeV1Args({ fields: { provider: z.string() } }, { provider: 'anthropic' })).toEqual({ provider: 'claude' })
-    expect(normalizeV1Args({ fields: { provider: z.string() } }, { provider: 'gpt-5.5' })).toEqual({ provider: 'gpt-5.5' })
-    expect(normalizeV1Args({ fields: { ref: z.string() } }, { provider: 'gpt' })).toEqual({ provider: 'gpt' })
-  })
-
-  it('keeps an explicit v2 field, skips aliases the tool declares itself and leaves v1-only actions to the v1 handler', async () => {
-    expect(normalizeV1Args(target, { ref: 'run:x/1', jobId: 'other' })).toEqual({ ref: 'run:x/1' })
-    expect(normalizeV1Args({ fields: { id: z.string(), ref: z.string() } }, { id: '7' })).toEqual({ id: '7' })
-    expect(normalizeV1Args({ fields: { project: z.string() } }, { jobId: '7' })).toEqual({ jobId: '7' })
-    expect(normalizeV1Args({ fields: { ref: z.string() } }, { conversationId: 'c1' })).toEqual({ ref: 'c1' })
-    // Tool-specific aliases (missions: text / question → message) run first, under the same rules.
-    const missions = { fields: { ref: z.string(), message: z.string() }, v1Aliases: [['text', 'message'], ['question', 'message']] as const }
-    expect(normalizeV1Args(missions, { conversationId: 'c1', question: 'why?' })).toEqual({ ref: 'c1', message: 'why?' })
-    expect(normalizeV1Args(missions, { message: 'keep', text: 'drop' })).toEqual({ message: 'keep' })
-    await call(client, 'specrails_target', { action: 'old', jobId: 'abc' })
-    expect(legacyCalls[0]).toMatchObject({ jobId: 'abc' })
-  })
-
-  it('binds a confirmation to the normalized shape, so a v1-shaped call confirms a v2-shaped token', async () => {
-    const first = await call(client, 'specrails_target', { action: 'risky', jobId: 'r1' })
+  it('binds a confirmation to the arguments as sent', async () => {
+    const first = await call(client, 'specrails_target', { action: 'risky', ref: 'r1' })
     expect(first.envelope.error).toMatchObject({ code: 'confirmation_required' })
     const ok = await call(client, 'specrails_target', { action: 'risky', ref: 'r1', confirm: first.envelope.error.confirmToken })
     expect(ok.envelope.ok).toBe(true)
@@ -153,11 +126,6 @@ describe('ctx.v2.dispatch', () => {
     const held = await call(client, 'specrails_relay', { action: 'run', call: { tool: 'specrails_target', args: { action: 'risky', ref: 'r9' } } })
     expect(held.envelope.data).toMatchObject({ ok: false, error: { code: 'confirmation_required' } })
     expect(counter.executed).toBe(0)
-  })
-
-  it('reaches a legacy delegate and reads its v1 envelope as v2', async () => {
-    const res = await call(client, 'specrails_relay', { action: 'run', call: { tool: 'specrails_target', args: { action: 'old', jobId: 'j' } } })
-    expect(res.envelope.data).toMatchObject({ v: 2, ok: true, data: { v1: true }, warnings: [expect.stringContaining('specrails_target(echo)')] })
   })
 })
 

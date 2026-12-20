@@ -8,7 +8,7 @@ import path from 'node:path'
 // session's rollout can be large, and the context snapshot is its last
 // `token_count` event (parsed by mission-context-usage.ts).
 
-export const CODEX_ROLLOUT_TAIL_BYTES = 256 * 1024
+const CODEX_ROLLOUT_TAIL_BYTES = 256 * 1024
 
 export function codexSessionsRoot(env: NodeJS.ProcessEnv = process.env): string {
   const home = env.CODEX_HOME?.trim()

@@ -59,18 +59,8 @@ vi.mock('../../features/missions/context/AgentChatContext', async () => {
   return { ...actual, useAgentChat: () => ({ ...actual.useAgentChat(), startNewConversation: mockStartNewConversation }) }
 })
 
-vi.mock('../../features/loops/lib/loops-api', () => ({
-  loopsApi: {
-    list: vi.fn(async () => [
-      { id: 'l1', name: 'CI watch', graph: { nodes: [], edges: [] } },
-      { id: 'l2', name: 'Needs ticket', graph: { nodes: [{ id: 'n', type: 'prompt', data: { prompt: 'do {{spec.title}}' } }], edges: [] } },
-    ]),
-    runStandalone: vi.fn(async () => ({ loopRunId: 'run-9' })),
-  },
-}))
-
 function mockFetch() {
-  global.fetch = vi.fn().mockImplementation(() => Promise.resolve({ ok: true, json: async () => ({ commands: [], jobs: [] }) }))
+  global.fetch = vi.fn().mockImplementation(() => Promise.resolve({ ok: true, json: async () => ({}) }))
 }
 
 async function openPalette(user: ReturnType<typeof userEvent.setup>) {
@@ -89,44 +79,6 @@ describe('CommandPalette actions (QW1)', () => {
   })
   afterEach(() => resetPaletteSurfaces())
 
-  it('offers the hand-off actions only while the spec modal of the focused spec is open', async () => {
-    const exportHandoff = vi.fn()
-    const copyPrDescription = vi.fn()
-    const user = userEvent.setup()
-    // No surface: the actions are hidden even with a focused spec.
-    const first = render(<CommandPalette />, { route: '/?spec=15' })
-    let input = await openPalette(user)
-    await user.type(input, 'hand-off')
-    expect(screen.queryByTestId('palette-action-a-spec.exportHandoff')).not.toBeInTheDocument()
-    first.unmount()
-
-    registerPaletteSurface('handoff', { ticketId: () => 15, exportHandoff, copyPrDescription })
-    render(<CommandPalette />, { route: '/?spec=15' })
-    input = await openPalette(user)
-    await user.type(input, 'hand-off')
-    const row = await screen.findByTestId('palette-action-a-spec.exportHandoff')
-    expect(row).toHaveTextContent('Export hand-off for #15')
-    await user.click(row)
-    expect(exportHandoff).toHaveBeenCalledWith(15)
-    await waitFor(() => expect(screen.queryByPlaceholderText(/search/i)).not.toBeInTheDocument())
-
-    input = await openPalette(user)
-    await user.type(input, 'pr description')
-    const copy = await screen.findByTestId('palette-action-a-spec.copyPrDescription')
-    expect(copy).toHaveTextContent('Copy PR description for #15')
-    await user.click(copy)
-    expect(copyPrDescription).toHaveBeenCalledWith(15)
-  })
-
-  it('hides the hand-off actions when the open modal belongs to another spec', async () => {
-    registerPaletteSurface('handoff', { ticketId: () => 99, exportHandoff: vi.fn(), copyPrDescription: vi.fn() })
-    const user = userEvent.setup()
-    render(<CommandPalette />, { route: '/?spec=15' })
-    const input = await openPalette(user)
-    await user.type(input, 'hand-off')
-    expect(screen.queryByTestId('palette-action-a-spec.exportHandoff')).not.toBeInTheDocument()
-  })
-
   it('shows no Actions group for an empty query, and hints at >', async () => {
     const user = userEvent.setup()
     render(<CommandPalette />)
@@ -135,9 +87,9 @@ describe('CommandPalette actions (QW1)', () => {
     expect(screen.getByText('actions')).toBeInTheDocument()
   })
 
-  it('leads with Actions for a verb and runs the board handler (New spec, Explore)', async () => {
+  it('leads with Actions for a verb and runs the board handler (New spec)', async () => {
     const openNewSpec = vi.fn()
-    registerPaletteSurface('specs', { openNewSpec })
+    registerPaletteSurface('specs', { openNewSpec, canMoveFocused: () => false, openMovePicker: vi.fn() })
     const user = userEvent.setup()
     render(<CommandPalette />)
     const input = await openPalette(user)
@@ -145,9 +97,9 @@ describe('CommandPalette actions (QW1)', () => {
     const actions = await screen.findByTestId('palette-group-actions')
     const groups = Array.from(document.querySelectorAll('[cmdk-group]')).map((g) => g.getAttribute('data-testid'))
     expect(groups[0]).toBe('palette-group-actions')
-    expect(actions).toHaveTextContent('New spec (Explore)')
-    await user.click(screen.getByTestId('palette-action-a-spec.newExplore'))
-    expect(openNewSpec).toHaveBeenCalledWith('explore')
+    expect(actions).toHaveTextContent('New spec')
+    await user.click(screen.getByTestId('palette-action-a-spec.new'))
+    expect(openNewSpec).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(screen.queryByPlaceholderText(/search/i)).not.toBeInTheDocument())
   })
 
@@ -178,52 +130,17 @@ describe('CommandPalette actions (QW1)', () => {
     expect(row).toHaveTextContent(/⌘B|Ctrl\+B/)
   })
 
-  it('Launch: opens the rail page, Backspace on an empty query returns, disabled rails do nothing', async () => {
-    const launchOnRail = vi.fn()
-    registerPaletteSurface('board', {
-      specs: () => [{ id: 15, title: 'Add achievements', status: 'todo' }],
-      rails: () => [{ id: 'r1', label: 'Rail 1', running: false, hasSpec: false }, { id: 'r2', label: 'Rail 2', running: true, hasSpec: false }],
-      launchBlocker: () => null,
-      launchOnRail,
-      statusOptions: async () => [],
-      moveStatus: vi.fn(),
-      reviewPath: () => null,
-    })
-    const user = userEvent.setup()
-    render(<CommandPalette />, { route: '/?spec=15' })
-    const input = await openPalette(user)
-    await user.type(input, 'launch')
-    await user.click(await screen.findByTestId('palette-action-a-spec.launch'))
-    // second page, not a dialog
-    expect(await screen.findByTestId('palette-page')).toHaveTextContent('Rail for #15')
-    expect(screen.getByPlaceholderText('Pick a rail...')).toBeInTheDocument()
-    // Backspace on the empty query goes back to the first page
-    await user.keyboard('{Backspace}')
-    await waitFor(() => expect(screen.queryByTestId('palette-page')).not.toBeInTheDocument())
-    // again, then pick
-    await user.type(screen.getByPlaceholderText(/search/i), 'launch')
-    await user.click(await screen.findByTestId('palette-action-a-spec.launch'))
-    await user.click(await screen.findByTestId('palette-option-rail-r2'))
-    expect(launchOnRail).not.toHaveBeenCalled() // running rail is disabled
-    await user.click(screen.getByTestId('palette-option-rail-r1'))
-    expect(launchOnRail).toHaveBeenCalledWith(15, 'r1')
-  })
-
   it('marks rows that open options with a chevron announced as "opens options", never a ▸ glyph', async () => {
     registerPaletteSurface('board', {
       specs: () => [{ id: 15, title: 'Add achievements', status: 'todo' }],
-      rails: () => [{ id: 'r1', label: 'Rail 1', running: false, hasSpec: false }],
-      launchBlocker: () => null,
-      launchOnRail: vi.fn(),
       statusOptions: async () => [],
       moveStatus: vi.fn(),
-      reviewPath: () => null,
     })
     const user = userEvent.setup()
     render(<CommandPalette />, { route: '/?spec=15' })
     const input = await openPalette(user)
-    await user.type(input, 'launch')
-    const row = await screen.findByTestId('palette-action-a-spec.launch')
+    await user.type(input, 'move')
+    const row = await screen.findByTestId('palette-action-a-spec.move')
     expect(row.textContent).not.toContain('▸')
     expect(row.querySelector('svg.lucide-chevron-right')).not.toBeNull()
     expect(row.querySelector('.sr-only')).toHaveTextContent('opens options')
@@ -238,12 +155,8 @@ describe('CommandPalette actions (QW1)', () => {
     let resolve!: (options: { id: string; label: string }[]) => void
     registerPaletteSurface('board', {
       specs: () => [{ id: 15, title: 'Add achievements', status: 'todo' }],
-      rails: () => [],
-      launchBlocker: () => null,
-      launchOnRail: vi.fn(),
       statusOptions: () => new Promise((r) => { resolve = r }),
       moveStatus: vi.fn(),
-      reviewPath: () => null,
     })
     const user = userEvent.setup()
     render(<CommandPalette />, { route: '/?spec=15' })
@@ -259,27 +172,12 @@ describe('CommandPalette actions (QW1)', () => {
     act(() => resolve([]))
   })
 
-  it('Launch hides when the spec cannot launch (guard honoured)', async () => {
-    registerPaletteSurface('board', {
-      specs: () => [{ id: 15, title: 'Frozen', status: 'on_review' }],
-      rails: () => [{ id: 'r1', label: 'Rail 1', running: false, hasSpec: false }],
-      launchBlocker: () => 'On review',
-      launchOnRail: vi.fn(), statusOptions: async () => [], moveStatus: vi.fn(), reviewPath: () => null,
-    })
-    const user = userEvent.setup()
-    render(<CommandPalette />, { route: '/?spec=15' })
-    const input = await openPalette(user)
-    await user.type(input, 'launch')
-    await waitFor(() => expect(screen.queryByTestId('palette-action-a-spec.launch')).not.toBeInTheDocument())
-  })
-
   it('Move: picks a spec then loads the status page; the choice calls moveStatus', async () => {
     const moveStatus = vi.fn()
     registerPaletteSurface('board', {
       specs: () => [{ id: 15, title: 'Add achievements', status: 'todo' }],
-      rails: () => [], launchBlocker: () => null, launchOnRail: vi.fn(),
       statusOptions: async () => [{ id: 'todo', label: 'To do', current: true }, { id: 'done', label: 'Done', current: false }],
-      moveStatus, reviewPath: () => null,
+      moveStatus,
     })
     const user = userEvent.setup()
     render(<CommandPalette />)
@@ -291,21 +189,6 @@ describe('CommandPalette actions (QW1)', () => {
     expect(moveStatus).toHaveBeenCalledWith(15, 'done')
   })
 
-  it('Intent actions run the strip controls and vanish when the strip is gone', async () => {
-    const run = vi.fn()
-    const unregister = registerPaletteSurface('flow', { controls: () => [{ id: 'pause', label: 'Pause', disabled: false, run }] })
-    const user = userEvent.setup()
-    render(<CommandPalette />)
-    const input = await openPalette(user)
-    await user.type(input, 'pause')
-    await user.click(await screen.findByTestId('palette-action-a-flow.pause'))
-    expect(run).toHaveBeenCalled()
-    act(() => unregister())
-    await user.keyboard('{Meta>}k{/Meta}')
-    await user.type(await screen.findByPlaceholderText(/search/i), 'pause')
-    await waitFor(() => expect(screen.queryByTestId('palette-action-a-flow.pause')).not.toBeInTheDocument())
-  })
-
   it('Switch theme opens the theme page and applies the pick', async () => {
     const user = userEvent.setup()
     render(<CommandPalette />)
@@ -314,20 +197,6 @@ describe('CommandPalette actions (QW1)', () => {
     await user.click(await screen.findByTestId('palette-action-a-theme.switch'))
     await user.click(await screen.findByTestId('palette-option-theme-dracula'))
     expect(mockSetTheme).toHaveBeenCalledWith('dracula')
-  })
-
-  it('Run loop lists only loops that need no spec, then runs and opens the job', async () => {
-    const { loopsApi } = await import('../../features/loops/lib/loops-api')
-    const user = userEvent.setup()
-    render(<CommandPalette />)
-    const input = await openPalette(user)
-    await user.type(input, 'run loop')
-    await user.click(await screen.findByTestId('palette-action-a-loop.run'))
-    expect(await screen.findByTestId('palette-option-loop-l1')).toBeInTheDocument()
-    expect(screen.queryByTestId('palette-option-loop-l2')).not.toBeInTheDocument()
-    await user.click(screen.getByTestId('palette-option-loop-l1'))
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/jobs/run-9'))
-    expect(loopsApi.runStandalone).toHaveBeenCalledWith('p1', 'l1')
   })
 
   it('Undo last only shows when there is a live entry', async () => {
@@ -398,13 +267,13 @@ describe('CommandPalette actions (QW1)', () => {
     it('lists recent places and pushes the chosen one', async () => {
       recentPlaces = [
         { to: { pathname: '/', search: '?spec=15' }, label: 'Spec #15 · Add achievements', key: 'k|p1|/|s=15|o=' },
-        { to: { pathname: '/jobs', search: '' }, label: 'Jobs', key: 'k|p1|/jobs|s=|o=' },
+        { to: { pathname: '/analytics', search: '' }, label: 'Analytics', key: 'k|p1|/analytics|s=|o=' },
       ]
       const user = userEvent.setup()
       render(<CommandPalette />)
       await openPalette(user)
       const group = await screen.findByTestId('palette-group-recent-places')
-      expect(group).toHaveTextContent('Jobs')
+      expect(group).toHaveTextContent('Analytics')
       await user.click(screen.getByText('Spec #15 · Add achievements'))
       expect(mockNavigate).toHaveBeenCalledWith({ pathname: '/', search: '?spec=15' })
     })

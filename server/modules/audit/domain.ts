@@ -10,24 +10,10 @@
  * report a read never produces a read row.
  */
 
-export const AGENT_ACTION_KINDS = ['read', 'write', 'exec', 'mcp', 'network'] as const
-export type AgentActionKind = typeof AGENT_ACTION_KINDS[number]
+const AGENT_ACTION_KINDS = ['read', 'write', 'exec', 'mcp', 'network'] as const
+type AgentActionKind = typeof AGENT_ACTION_KINDS[number]
 
-/** Where a row came from. Free text is accepted by storage; these are the producers. */
-export const AGENT_ACTION_SOURCES = [
-  'claude-stream',
-  'codex-stream',
-  'gemini-stream',
-  'provider-stream',
-  'core-agent-event',
-  'core-session',
-  'file-provenance',
-  'mcp-wrapper',
-  'policy-hook',
-] as const
-export type AgentActionSource = typeof AGENT_ACTION_SOURCES[number]
-
-export const MAX_TARGET_LENGTH = 512
+const MAX_TARGET_LENGTH = 512
 const MAX_ROLE_LENGTH = 64
 const MAX_ID_LENGTH = 256
 
@@ -134,7 +120,7 @@ export function redactUrl(raw: string): string {
 }
 
 /** Sub-agent / role labels: `sr-architect`, `specrails:developer` → `architect`, `developer`. */
-export function normaliseRole(value: unknown, fallback = 'agent'): string {
+function normaliseRole(value: unknown, fallback = 'agent'): string {
   if (typeof value !== 'string') return fallback
   const role = value.trim().replace(/^(?:specrails:|sr:|sr-)/i, '').toLowerCase()
   if (!role) return fallback
@@ -148,7 +134,6 @@ const WRITE_TOOLS = new Set(['edit', 'write', 'multiedit', 'notebookedit', 'appl
 const EXEC_TOOLS = new Set(['bash', 'shell', 'exec_command', 'local_shell', 'local_shell_call', 'run_shell_command', 'command_execution', 'container.exec', 'powershell', 'run_command', 'terminal'])
 const NETWORK_TOOLS = new Set(['webfetch', 'websearch', 'web_fetch', 'web_search', 'google_web_search', 'fetch', 'http_request', 'browse'])
 /** Bare commands Core reports as tool names for host-run environment checks. */
-const HOST_COMMANDS = new Set(['npm', 'npx', 'pnpm', 'yarn', 'bun', 'node', 'pip', 'pip3', 'uv', 'poetry', 'python', 'python3', 'cargo', 'go', 'make', 'git', 'gradle', 'mvn', 'dotnet', 'bundle', 'composer', 'deno', 'playwright', 'pytest'])
 
 function asRecord(value: unknown): Record<string, unknown> {
   if (typeof value === 'string') {
@@ -252,164 +237,20 @@ export function classifyToolCall(name: string, input: unknown, source: string, r
   }
 }
 
-// ─── Stream extraction ───────────────────────────────────────────────────────
-
-/** Per-stream memory: Claude sub-agent ids → role, Codex item ids already seen. */
-export interface StreamAuditState {
-  subagentRoles: Map<string, string>
-  seenItems: Set<string>
-  /** Claude tool_use id → the drafts it produced (bounded), so a later policy denial names its target. */
-  toolDrafts: Map<string, AgentActionDraft[]>
-}
-
-export function createStreamAuditState(): StreamAuditState {
-  return { subagentRoles: new Map(), seenItems: new Set(), toolDrafts: new Map() }
-}
-
-const MAX_REMEMBERED_TOOLS = 512
-
-function rememberTool(state: StreamAuditState, id: unknown, drafts: AgentActionDraft[]): void {
-  if (typeof id !== 'string' || !state.toolDrafts) return
-  state.toolDrafts.set(id, drafts)
-  if (state.toolDrafts.size > MAX_REMEMBERED_TOOLS) {
-    const oldest = state.toolDrafts.keys().next().value
-    if (oldest !== undefined) state.toolDrafts.delete(oldest)
-  }
-}
+// ─── Policy denials ──────────────────────────────────────────────────────────
 
 /**
  * Audit rows for a tool call the in-turn policy hook denied. Each row keeps the
  * attempted action's kind and target, prefixed with the rule, and has source
  * `policy-hook`; `attempted` are the drafts of the call (from the stream, or
- * re-classified by the caller). The attempt itself was already recorded when
- * the tool call streamed: the denial row is the decision about it.
+ * re-classified by the caller). The denial row is the decision about the
+ * attempted call.
  */
 export function policyDenialDrafts(rule: string, reason: string, attempted: readonly AgentActionDraft[], role?: string): AgentActionDraft[] {
   const prefix = `denied by policy (${rule})`
   const base = { source: 'policy-hook', ...(role ? { role } : {}) }
   if (attempted.length === 0) return [{ ...base, kind: 'exec', target: normaliseTarget(`${prefix}: ${redactCommand(reason)}`) }]
   return attempted.map((draft) => ({ ...base, role: draft.role ?? role, kind: draft.kind, target: normaliseTarget(`${prefix}: ${draft.target}`) }))
-}
-
-/** Drafts remembered for a Claude tool_use id (empty when unknown). */
-export function rememberedToolDrafts(state: StreamAuditState, toolUseId: string): AgentActionDraft[] {
-  return state.toolDrafts?.get(toolUseId) ?? []
-}
-
-const SUBAGENT_TOOLS = new Set(['task', 'agent'])
-
-function claudeBlocks(event: Record<string, unknown>, state: StreamAuditState, role: string): AgentActionDraft[] {
-  const message = asRecord(event.message)
-  const content = Array.isArray(message.content) ? message.content : []
-  const parent = str(event.parent_tool_use_id)
-  const blockRole = parent ? state.subagentRoles.get(parent) ?? 'subagent' : role
-  const out: AgentActionDraft[] = []
-  for (const raw of content) {
-    const block = asRecord(raw)
-    if (block.type !== 'tool_use' || typeof block.name !== 'string') continue
-    const input = asRecord(block.input)
-    if (SUBAGENT_TOOLS.has(block.name.toLowerCase())) {
-      if (typeof block.id === 'string') state.subagentRoles.set(block.id, normaliseRole(input.subagent_type ?? input.description, 'subagent'))
-      continue
-    }
-    const drafts = classifyToolCall(block.name, input, 'claude-stream', blockRole)
-    rememberTool(state, block.id, drafts)
-    out.push(...drafts)
-  }
-  return out
-}
-
-function codexItem(event: Record<string, unknown>, state: StreamAuditState, role: string): AgentActionDraft[] {
-  const item = asRecord(event.item)
-  const type = str(item.type)
-  if (!type) return []
-  const id = str(item.id)
-  // Started and completed frames describe the same call: record whichever arrives first,
-  // except file changes, whose paths are only final on completion.
-  if (type === 'file_change' && event.type !== 'item.completed') return []
-  if (id) {
-    const key = `${type}:${id}`
-    if (state.seenItems.has(key)) return []
-    state.seenItems.add(key)
-  }
-  const source = 'codex-stream'
-  switch (type) {
-    case 'command_execution':
-      return classifyToolCall('command_execution', { command: item.command }, source, role)
-    case 'local_shell_call':
-    case 'function_call': {
-      const action = asRecord(item.action)
-      const name = str(item.name) ?? (type === 'local_shell_call' ? 'shell' : '')
-      return classifyToolCall(name, Object.keys(action).length ? action : item.arguments ?? item.command, source, role)
-    }
-    case 'mcp_tool_call': {
-      const server = str(item.server) ?? 'unknown'
-      const tool = str(item.tool) ?? str(item.name) ?? 'unknown'
-      return [{ kind: 'mcp', target: normaliseTarget(`mcp__${server}__${tool}`), source, role }]
-    }
-    case 'file_change': {
-      const changes = Array.isArray(item.changes) ? item.changes : []
-      return changes
-        .map(change => str(asRecord(change).path))
-        .filter((path): path is string => Boolean(path))
-        .map(path => ({ kind: 'write' as const, target: normaliseTarget(path), source, role }))
-    }
-    case 'web_search': {
-      const query = str(item.query)
-      return [{ kind: 'network', target: normaliseTarget(query ? `search: ${redactCommand(query)}` : 'web_search'), source, role }]
-    }
-    default:
-      return []
-  }
-}
-
-function coreAgentEvent(event: Record<string, unknown>, role: string): AgentActionDraft[] {
-  const payload = asRecord(event.event)
-  if (payload.kind !== 'tool-start') return []
-  const tool = str(payload.tool)
-  if (!tool) return []
-  const eventRole = normaliseRole(event.role, role)
-  const detail = str(payload.detail)
-  const source = 'core-agent-event'
-  const targetPaths = Array.isArray(payload.targetPaths) ? payload.targetPaths.filter((path): path is string => typeof path === 'string' && path.length > 0) : []
-  const kind = classifyToolName(tool)
-  if (!kind) {
-    // Host-run environment checks arrive as the bare command name + its arguments.
-    if (!HOST_COMMANDS.has(tool.toLowerCase())) return []
-    return [{ kind: 'exec', target: normaliseTarget(redactCommand(`${tool}${detail ? ` ${detail}` : ''}`)), source, role: eventRole }]
-  }
-  if ((kind === 'read' || kind === 'write') && targetPaths.length > 0) {
-    return [...new Set(targetPaths)].map(path => ({ kind, target: normaliseTarget(path), source, role: eventRole }))
-  }
-  if (kind === 'exec') return [{ kind, target: normaliseTarget(redactCommand(detail ?? tool)), source, role: eventRole }]
-  if (kind === 'network') return [{ kind, target: normaliseTarget(detail ? (/^[a-z][a-z0-9+.-]*:\/\//i.test(detail) ? redactUrl(detail) : `search: ${redactCommand(detail)}`) : tool), source, role: eventRole }]
-  if (kind === 'mcp') return [{ kind, target: normaliseTarget(tool), source, role: eventRole }]
-  return [{ kind, target: normaliseTarget(detail ?? tool), source, role: eventRole }]
-}
-
-/**
- * Extract audit drafts from ONE parsed stream event of any supported shape:
- * Claude stream-json (`assistant` frames with tool_use blocks; Task sub-agent
- * roles followed through `parent_tool_use_id`), Codex `item.*` frames, Gemini
- * `tool_use` frames and Core `agent-event` tool-start lines. Unknown shapes
- * yield nothing. Never throws.
- */
-export function extractStreamActions(event: unknown, state: StreamAuditState, defaultRole = 'agent'): AgentActionDraft[] {
-  try {
-    const record = asRecord(event)
-    const type = str(record.type)
-    if (!type) return []
-    if (type === 'assistant') return claudeBlocks(record, state, defaultRole)
-    if (type === 'item.started' || type === 'item.completed') return codexItem(record, state, defaultRole)
-    if (type === 'agent-event') return coreAgentEvent(record, defaultRole)
-    if (type === 'tool_use') {
-      if (typeof record.tool_name === 'string') return classifyToolCall(record.tool_name, record.parameters, 'gemini-stream', defaultRole)
-      if (typeof record.name === 'string') return classifyToolCall(record.name, record.input, 'claude-stream', defaultRole)
-    }
-    return []
-  } catch {
-    return []
-  }
 }
 
 // ─── Validation for storage ──────────────────────────────────────────────────
@@ -473,8 +314,8 @@ export function toCsv(records: readonly AgentActionRecord[]): string {
 // ─── Retention ───────────────────────────────────────────────────────────────
 
 export const DEFAULT_AGENT_AUDIT_RETENTION_DAYS = 30
-export const MIN_AGENT_AUDIT_RETENTION_DAYS = 1
-export const MAX_AGENT_AUDIT_RETENTION_DAYS = 3650
+const MIN_AGENT_AUDIT_RETENTION_DAYS = 1
+const MAX_AGENT_AUDIT_RETENTION_DAYS = 3650
 
 /** ISO instant before which rows expire. */
 export function retentionCutoff(nowMs: number, days: number): string {

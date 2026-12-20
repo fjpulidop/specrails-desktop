@@ -1,8 +1,6 @@
 {
   "section": {
-    "title": "Jira",
-    "subtitle": "Sync this project's specs with a Jira board",
-    "connectCta": "Connect to Jira"
+    "title": "Jira"
   },
   "wizard": {
     "step": "Step {{current}} of {{total}}",
@@ -35,7 +33,6 @@
     "searchPlaceholder": "Search projects…",
     "manualLabel": "Or enter a project key",
     "manualPlaceholder": "PROJ",
-    "selected": "{{key}} — {{name}}",
     "none": "No projects found",
     "loading": "Loading projects…",
     "search": "Search"
@@ -90,17 +87,8 @@
     "opUpdate": "Issue update",
     "nonePending": "No pending Jira updates"
   },
-  "authExpired": {
-    "title": "Jira disconnected",
-    "body": "Your Jira token expired or was revoked. Reconnect to sync {{count}} pending update(s).",
-    "reconnect": "Reconnect"
-  },
   "badge": {
-    "label": "Jira",
     "openInJira": "Open in Jira"
-  },
-  "addSpec": {
-    "willCreate": "Will be created in Jira · {{key}}"
   },
   "detail": {
     "saveTitle": "Update Jira ticket",
@@ -131,11 +119,10 @@
     "reviewLabel": "Discard moves to"
   },
   "errors": {
-    "generic": "Something went wrong",
-    "testFirst": "Test the connection first"
+    "generic": "Something went wrong"
   },
   "moveToStatus": {
-    "queued": "Move to \"{{status}}\" queued — syncing with Jira",
+    "queued": "Moving to “{{status}}” — syncing with Jira",
     "failed": "Failed to move the spec in Jira"
   }
 }

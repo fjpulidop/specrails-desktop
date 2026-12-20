@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '../../../../test-utils'
-import { resetLaunchForecastCache } from '../../../../lib/launch-forecast'
+import { resetProviderBillingCache } from '../../../../lib/provider-billing'
 import { SpendingHero } from '../SpendingHero'
 import type { SpendingResponse } from '../../types/spending'
 
@@ -15,7 +15,7 @@ const baseData: SpendingResponse = {
     { surface: 'explore-spec', count: 5, costUsd: 3 },
     { surface: 'ai-edit', count: 2, costUsd: 0.34 },
   ],
-  byModel: [], byMode: [], byProvider: [], dailyTimeline: [], scatter: [],
+  byModel: [], byProvider: [], dailyTimeline: [], scatter: [],
   scatterTotal: 0, scatterTruncated: false, topTickets: [],
   trackingStartedAt: '2026-04-01T00:00:00Z', rangeFrom: '', rangeTo: '',
 }
@@ -87,8 +87,8 @@ describe('SpendingHero', () => {
     // One caution hint carries the caveats; the cells keep their numbers.
     const hint = screen.getByTestId('hero-cost-coverage')
     expect(hint).toHaveAttribute('data-tone', 'caution')
-    expect(hint).toHaveTextContent('1 of 2 runs without cost data.')
-    expect(hint).toHaveTextContent('1 of 2 runs without token usage.')
+    expect(hint).toHaveTextContent('1 of 2 invocations without cost data.')
+    expect(hint).toHaveTextContent('1 of 2 invocations without token usage.')
     expect(screen.getByTestId('hero-stat-tokens')).toHaveTextContent('≥125')
   })
 
@@ -175,7 +175,7 @@ describe('SpendingHero', () => {
     const mockUsage = (providers: unknown[] | null) => {
       global.fetch = vi.fn(async () => ({ ok: providers !== null, json: async () => ({ providers }) })) as never
     }
-    beforeEach(() => resetLaunchForecastCache())
+    beforeEach(() => resetProviderBillingCache())
 
     it('labels the dollar figure as an API-equivalent estimate when every provider is plan-billed', async () => {
       mockUsage([{ providerId: 'claude', availability: 'available', plan: 'max', windows: [], spend: null }])
@@ -208,7 +208,7 @@ describe('SpendingHero', () => {
 
 describe('SpendingHero under plan billing', () => {
   it('keeps the numeral in the foreground and labels it API-equivalent', async () => {
-    resetLaunchForecastCache()
+    resetProviderBillingCache()
     global.fetch = vi.fn(async () => ({ ok: true, json: async () => ({ providers: [{ providerId: 'claude', availability: 'available', plan: 'max', windows: [], spend: null }] }) })) as never
     render(<SpendingHero data={{ ...baseData, byProvider: [{ provider: 'claude', count: 42, costUsd: 12.34, estimatedCostUsd: 0 }] }} loading={false} />)
     await screen.findByTestId('hero-api-equivalent')

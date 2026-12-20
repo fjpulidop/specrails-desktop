@@ -1,14 +1,11 @@
 # Restart continuity
 
 Durable markers for mission turns in flight, resume offers after a restart
-(quit, update, crash), the runs a graceful restart interrupted, and the
-"is anything running?" check behind "Install when nothing is running". A mission
-turn is never replayed without the person. A workflow run that was executing
-continues by itself once when nothing about it needs a person
-([loop-restart-resume.ts](../loops/runtime/loop-restart-resume.ts), setting
-`resumeRunsAfterRestart`): once per restart, not again within five minutes of
-the last automatic resume, and at most three times per run in all. Every other
-run keeps its Resume offer. Feature guide:
+(quit, update, crash) and the "is anything running?" check behind "Install when
+nothing is running". A mission turn is never replayed without the person. A
+Spec built alone on a rail runs in a mission too, so its turns get the same
+markers.
+Feature guide:
 [agent policy and continuity](../../../docs/internals/agent-policy-and-continuity.md).
 
 ## Where to change behavior
@@ -16,10 +13,10 @@ run keeps its Resume offer. Feature guide:
 | Change | Owner |
 | --- | --- |
 | Marker/offer vocabulary, staleness (session root), shutdown stamping | [domain.ts](domain.ts) (pure) |
-| Use cases: start/settle, shutdown, startup promotion, offers, settle | [application.ts](application.ts) |
+| Use cases (`createTurnContinuity`): `turnStarted` / `turnSettled`, `recordShutdown`, `recoverAtStartup`, `offers` / `settleOffers`, `inFlight` | [application.ts](application.ts) |
 | Persistence contract | [ports.ts](ports.ts) |
 | State file (`<home>/.specrails/turn-continuity.json`, 0600, atomic) | [adapters/file-store.ts](adapters/file-store.ts) |
-| Routes under `/api/continuity/*` | [adapters/http.ts](adapters/http.ts) |
+| `GET /api/continuity/resume-offers`, `POST …/resume-offers/settle`, `POST …/shutdown-intent`, `GET …/active-work` | [adapters/http.ts](adapters/http.ts) |
 
 Composition: `server/index.ts` (observer on `AgentChatManager`, startup
 promotion, `recordShutdown()` first thing in `shutdown()`, routes and the

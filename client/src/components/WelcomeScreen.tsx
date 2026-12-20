@@ -3,6 +3,7 @@ import { FolderOpen, Plug, MessageSquare, Cpu, GitBranch } from 'lucide-react'
 import { RailMark } from './brand/RailMark'
 import { Button } from './ui/button'
 import { SampleProjectEntry } from '../features/onboarding/components/SampleProjectEntry'
+import { UserEnvironmentSummary } from '../features/user-environment/components/UserEnvironmentSummary'
 import { FEATURE_JIRA, FEATURE_MCP, FEATURE_AGENT_CHAT, FEATURE_LOCAL_ENGINES } from '../lib/feature-flags'
 
 interface WelcomeScreenProps {
@@ -56,6 +57,8 @@ export function WelcomeScreen({ onAddProject }: WelcomeScreenProps) {
           ))}
         </ul>
       )}
+
+      <UserEnvironmentSummary className="max-w-md" />
     </div>
   )
 }

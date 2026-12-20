@@ -2,15 +2,14 @@
  * Opening and reconciling the active mission. Stale-while-revalidate: the last
  * snapshot of every mission the person opened (or hovered) paints a revisit at
  * once; a fresh read reconciles right after. Only the transcript/identity is
- * cached — live turn state, queue and cards are owned by the WS stream and the
- * live store, which never go stale. Also the self-healing card resync and the
- * reconnect reconciliation of active turns.
+ * cached: live turn state and the queue are owned by the WS stream and the
+ * live store, which never go stale. Also the self-healing resync of the open
+ * mission and the reconnect reconciliation of active turns.
  */
-import { useCallback, useEffect, useMemo, useRef, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { FEATURE_AGENT_CHAT } from '../../../../lib/feature-flags'
 import { EMPTY_LIVE } from '../../lib/live-store'
-import { getAgentConversation, getAgentActiveTurns, parsePrDecisionEnvelope, type AgentConversation, type AgentPrDecisionEnvelope } from '../../lib/agent-api'
-import { upsertPrDecisionMessage } from '../../lib/agent-chat-pr-envelopes'
+import { getAgentConversation, getAgentActiveTurns, type AgentConversation } from '../../lib/agent-api'
 import {
   cacheConversation,
   mergeTranscriptRows,
@@ -19,7 +18,7 @@ import {
   type ConversationSnapshot,
   type InflightSnapshot,
 } from '../../lib/agent-chat-transcript'
-import { hasUnsettledPrCard, usePrCardResync } from '../usePrCardResync'
+import { useConversationResync } from '../useConversationResync'
 import type { AgentChatCore } from './useAgentChatCore'
 
 export function useConversationLoader(core: AgentChatCore, opts: {
@@ -28,10 +27,10 @@ export function useConversationLoader(core: AgentChatCore, opts: {
   setConversations: Dispatch<SetStateAction<AgentConversation[]>>
 }) {
   const {
-    secondaryWindow, active, setActive, messages, setMessages, messagesRef, metadataVersion, activeIdRef, activeRef,
+    secondaryWindow, active, setActive, setMessages, messagesRef, metadataVersion, activeIdRef, activeRef,
     liveStore, patchLive, consumedQueueIdsRef, inputMessageIdsRef, withReceipt, withPendingReceipt, deliveredMessageIdsRef,
     conversationEventVersionRef, archiveVersionsRef, conversationCacheRef, inflightConversationRef, transcriptEventsRef,
-    prSnapshotVersionRef, prEnvelopeEventsRef, requestCardResyncRef, conversationLoadEpochRef, localTurnStartedAtRef,
+    viewVersionRef, conversationLoadEpochRef, localTurnStartedAtRef,
   } = core
   const { fixedConversationId, clearUnread, setConversations } = opts
   const shownIdRef = useRef<string | null>(null)
@@ -61,15 +60,14 @@ export function useConversationLoader(core: AgentChatCore, opts: {
     void startConversationSnapshot(id).promise.catch(() => { /* a hover must never surface an error */ })
   }, [startConversationSnapshot, fixedConversationId, secondaryWindow])
 
-  /** Paint a snapshot as the open mission: transcript, rows' receipts, PR cards. */
+  /** Paint a snapshot as the open mission: transcript and rows' receipts. */
   const showConversation = useCallback((id: string, snapshot: ConversationSnapshot) => {
-    prSnapshotVersionRef.current++
+    viewVersionRef.current++
     const merged = mergeTranscriptRows(snapshot.messages, transcriptEventsRef.current.get(id) ?? []).map(withReceipt)
     // `shownIdRef` leads `active` by a render: a cached paint followed at once by
     // its revalidation must still see that this mission is the one on screen.
     const optimistic = (shownIdRef.current ?? activeRef.current?.id) === id ? retainOptimisticRows(messagesRef.current, merged, (queueId) => inputMessageIdsRef.current.get(`${id}:q:${queueId}`)) : []
-    const msgs = [...(prEnvelopeEventsRef.current.get(id)?.values() ?? [])]
-      .reduce((projected, envelope) => upsertPrDecisionMessage(projected, id, envelope), optimistic.length ? placeOptimisticRows(merged, optimistic) : merged)
+    const msgs = optimistic.length ? placeOptimisticRows(merged, optimistic) : merged
     for (const message of msgs) if (message.delivery_status === 'delivered' || message.delivery_status === 'interrupted') deliveredMessageIdsRef.current.add(message.id)
     shownIdRef.current = id
     setActive(snapshot.conversation)
@@ -80,9 +78,9 @@ export function useConversationLoader(core: AgentChatCore, opts: {
 
   const loadConversation = useCallback(async (id: string, signal?: AbortSignal) => {
     const epoch = ++conversationLoadEpochRef.current
-    // Invalidates a focus/reconnect card hydration for the previous view even
-    // when navigation later returns to the same conversation (C1→C2→C1 ABA).
-    prSnapshotVersionRef.current++
+    // Invalidates a focus/reconnect resync for the previous view even when
+    // navigation later returns to the same conversation (C1→C2→C1 ABA).
+    viewVersionRef.current++
     // Leaving a mission: remember exactly what the person saw, for the way back.
     const leaving = activeRef.current
     if (leaving && leaving.id !== id) {
@@ -120,24 +118,24 @@ export function useConversationLoader(core: AgentChatCore, opts: {
     // Modern snapshots hydrate reloads without overwriting newer WS events.
   }, [startConversationSnapshot, showConversation, patchLive])
 
-  // Reconcile persisted cards and checkpoint deliveries after missed WS events.
-  // Older servers still use the card-only convergence path.
-  const hydrateActivePrCards = useCallback(async (): Promise<boolean> => {
+  // Re-read the open mission after events may have been missed: its identity,
+  // its transcript, the receipts of what the person sent and the queue.
+  const resyncActiveConversation = useCallback(async (): Promise<boolean> => {
     const conversationId = activeIdRef.current
     if (!conversationId) return true
-    const version = prSnapshotVersionRef.current
+    const version = viewVersionRef.current
     const eventVersion = conversationEventVersionRef.current.get(conversationId) ?? 0
     const metaVersion = metadataVersion.current.get(conversationId) ?? 0
     try {
       const fresh = await getAgentConversation(conversationId)
-      if (activeIdRef.current !== conversationId || prSnapshotVersionRef.current !== version) return true
+      if (activeIdRef.current !== conversationId || viewVersionRef.current !== version) return true
       if (metaVersion === (metadataVersion.current.get(conversationId) ?? 0)) {
         setActive(current => current?.id === conversationId ? fresh.conversation : current)
         setConversations(current => current.map(item => item.id === conversationId ? fresh.conversation : item))
       }
-      // A current server snapshot also reconciles checkpoint deliveries and
-      // pending inputs after missed WS events. Never overwrite a newer event.
-      if ((fresh.pendingMessages !== undefined || fresh.live) && eventVersion === (conversationEventVersionRef.current.get(conversationId) ?? 0)) {
+      // The persisted transcript is authoritative (a system row updated while the socket was
+      // down heals here), but never overwrite a newer event with the snapshot.
+      if (eventVersion === (conversationEventVersionRef.current.get(conversationId) ?? 0)) {
         const persisted = mergeTranscriptRows(fresh.messages, transcriptEventsRef.current.get(conversationId) ?? []).map(withReceipt)
         for (const message of persisted) if (message.delivery_status === 'delivered' || message.delivery_status === 'interrupted') deliveredMessageIdsRef.current.add(message.id)
         setMessages((current) => placeOptimisticRows(persisted, retainOptimisticRows(current, persisted, (queueId) => inputMessageIdsRef.current.get(`${conversationId}:q:${queueId}`))))
@@ -147,36 +145,16 @@ export function useConversationLoader(core: AgentChatCore, opts: {
           queued: fresh.pendingMessages?.filter((item) => !consumedQueueIdsRef.current.has(item.queueId)).map((item) => withPendingReceipt(conversationId, item)) ?? previous.queued,
         }))
       }
-      const envelopes = fresh.messages
-        .filter((message) => message.role === 'system')
-        .map((message) => parsePrDecisionEnvelope(message.content))
-        .filter((envelope): envelope is AgentPrDecisionEnvelope => envelope !== null)
-      if (envelopes.length === 0) return true
-      setMessages((current) => {
-        const next = envelopes.reduce(
-          (projected, envelope) => upsertPrDecisionMessage(projected, conversationId, envelope),
-          current,
-        )
-        messagesRef.current = next
-        return next
-      })
       return true
     } catch {
-      /* Advisory convergence path; the next focus/reconnect/poll retries. */
+      /* Advisory convergence path; the next focus or reconnect retries. */
       return false
     }
   }, [patchLive])
 
-  // Self-healing cards: visibility/focus/resume resync plus a gentle poll while
-  // a card is still building, so a missed broadcast never needs a reload.
-  const unsettledPrCard = useMemo(() => hasUnsettledPrCard(messages), [messages])
-  const requestCardResync = usePrCardResync({
-    enabled: FEATURE_AGENT_CHAT && active !== null,
-    resync: hydrateActivePrCards,
-    unsettled: unsettledPrCard,
-  })
-  requestCardResyncRef.current = requestCardResync
-  const resyncRunCards = useCallback((): void => { void hydrateActivePrCards() }, [hydrateActivePrCards])
+  // Visibility, focus and system resume re-read the open mission, so a missed
+  // broadcast never needs a reload.
+  useConversationResync({ enabled: FEATURE_AGENT_CHAT && active !== null, resync: resyncActiveConversation })
 
   const reconcileActiveTurns = useCallback(async (): Promise<void> => {
     try {
@@ -228,5 +206,5 @@ export function useConversationLoader(core: AgentChatCore, opts: {
     }
   }, [liveStore])
 
-  return { prefetchConversation, loadConversation, hydrateActivePrCards, resyncRunCards, reconcileActiveTurns }
+  return { prefetchConversation, loadConversation, resyncActiveConversation, reconcileActiveTurns }
 }

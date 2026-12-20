@@ -68,8 +68,8 @@ jobs:
       - name: Scan for secrets
         run: '"$RUNNER_TEMP/gitleaks" detect --source . --redact --exit-code 1'
 
-  # Exercise the release's exact vendored Core lock and Windows
-  # junction/copy-fallback lifecycle before a tag can reach Desktop Release.
+  # Exercise the release's exact vendored Core lock on Windows (the assemble
+  # script smoke-runs the staged Core) before a tag can reach Desktop Release.
   # This is intentionally independent of the heavy Rust/Tauri build.
   bundled-core-windows:
     needs: reuse
@@ -88,8 +88,6 @@ jobs:
           node-version: 22.22.3
       - name: Assemble integrity-locked bundled Core
         run: node scripts/assemble-bundled-core.mjs
-      - name: Smoke bundled Core relocation for every provider
-        run: pwsh scripts/smoke-bundled-core-windows.ps1 -CorePath src-tauri\core -Node node
 
   # Runtime fixtures use temporary projects, SQLite and ordinary Node fake CLIs.
   # All Claude/Codex/Gemini/Kimi and local-provider paths run without AI calls.
@@ -114,42 +112,31 @@ jobs:
           cache-dependency-path: package-lock.json
       - name: Install runtime test dependencies
         run: npm ci
-      - name: Test provider routing, configuration, recovery and accounting offline
+      - name: Test Core runtime selection and project checks offline
         run: >-
           npx vitest run --maxWorkers=1
           server/core-node-runtime.test.ts
           server/modules/agent-runtime/runtime/agent-runtime-loader.test.ts
-          server/modules/agent-runtime/runtime/agent-runtime-bridge.test.ts
           server/modules/agent-runtime/runtime/agent-runtime-settings.test.ts
           server/modules/agent-runtime/runtime/agent-runtime-verification-suggestions.test.ts
-          server/modules/agent-runtime/runtime/agent-runtime-controls.test.ts
-          server/modules/agent-runtime/runtime/agent-runtime-metrics.test.ts
           server/core-compat.test.ts
-          server/modules/agent-runtime/runtime/agent-runtime-accounting.test.ts
-          server/agent-runtime-integration.test.ts
-          server/loop-runtime-accounting.test.ts
 
   # Pinned integration evidence: these tests must not silently skip because a
   # runner lacks a Core checkout. Advance the pin only with paired acceptance.
-  # Suites are discovered and time-balanced by scripts/paired-core-shards.mjs;
-  # each shard still runs its files serially. Windows is ~2.5x slower, so it
-  # gets more shards to keep every runner near the rest of CI (~8 min).
+  # Suites are listed by scripts/paired-core-shards.mjs (the session host, host
+  # verification and the integration contract, against the paired checkout);
+  # each shard runs its files serially.
   paired-core-engine:
     needs: reuse
     if: needs.reuse.outputs.green != 'true'
-    name: Paired Core engine (${{ matrix.os }} ${{ matrix.part }}/${{ matrix.count }})
+    name: Paired Core (${{ matrix.os }} ${{ matrix.part }}/${{ matrix.count }})
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, part: 1, count: 2 }
-          - { os: ubuntu-latest, part: 2, count: 2 }
-          - { os: macos-latest, part: 1, count: 2 }
-          - { os: macos-latest, part: 2, count: 2 }
-          - { os: windows-latest, part: 1, count: 4 }
-          - { os: windows-latest, part: 2, count: 4 }
-          - { os: windows-latest, part: 3, count: 4 }
-          - { os: windows-latest, part: 4, count: 4 }
+          - { os: ubuntu-latest, part: 1, count: 1 }
+          - { os: macos-latest, part: 1, count: 1 }
+          - { os: windows-latest, part: 1, count: 1 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     env:
@@ -163,7 +150,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: fjpulidop/specrails-core
-          ref: 04ff1a4bfffe3892cabb3339d2ef1086b39dd53a  # Core 6.14.0 release commit (contract 5.22)
+          ref: 0a142a8b436428cf58053f94b93db49489d8dab4  # Core 7.0.0 release commit (contract 6.0)
           path: .paired/core
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
@@ -177,7 +164,7 @@ jobs:
       - run: npm ci --prefix .paired/core
       - run: npm run build --prefix .paired/core
       - run: npm run check-core-compat
-      - name: Verify real CLI authoring, roles, factories, fork, settlement, retention and steering
+      - name: Verify the session host, host verification and the contract against the paired Core
         run: node scripts/paired-core-shards.mjs run '${{ matrix.part }}/${{ matrix.count }}' paired-core-results.xml
       - name: Retain paired acceptance results
         if: ${{ !cancelled() }}

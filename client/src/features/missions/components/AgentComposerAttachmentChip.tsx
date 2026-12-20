@@ -4,7 +4,7 @@ import { Paperclip, X } from 'lucide-react'
 import { fetchAgentAttachmentBlob, type AgentAttachment } from '../lib/agent-api'
 import { formatBytes, isImageAttachment } from '../lib/attachment-display'
 import { LiveDot } from '../../../components/ui/live-dot'
-import { MediaLightbox } from '../../chat/components/AttachmentPreviewLightbox'
+import { MediaLightbox } from '../../../components/AttachmentPreviewLightbox'
 
 /**
  * Composer attachment chip. Images (uploads AND browser captures) render as a

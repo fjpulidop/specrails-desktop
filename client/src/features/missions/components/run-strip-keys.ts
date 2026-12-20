@@ -13,10 +13,6 @@
 //               a bracket is typed.
 //   Esc         (strip focused, nothing open) back to where ⌥R came from.
 //   ← / →       (on a switcher button) move between the switcher's runs.
-//   letters     (strip focused) an extension's own row control can claim a
-//               single letter with `data-strip-key` (Intent: P pause/resume,
-//               H hand off). Never global: nothing destructive fires from
-//               outside the strip.
 //
 // Matching uses `KeyboardEvent.code` (the physical key), so Option-layer
 // characters (®, “, ‘) and non-Latin layouts never change the binding. Cmd and
@@ -36,7 +32,7 @@ export const RUN_STRIP_ARIA_KEYS = Object.freeze({
   cycle: 'Alt+[ Alt+]',
 })
 
-export type RunStripCommand = 'focus' | 'previous' | 'next'
+type RunStripCommand = 'focus' | 'previous' | 'next'
 
 /** The strip command a key press asks for, or null. Option/Alt alone, by physical key. */
 export function runStripCommand(event: Pick<KeyboardEvent, 'altKey' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'code'>): RunStripCommand | null {
@@ -55,11 +51,6 @@ export function isTextEntry(target: EventTarget | null): boolean {
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true
   if (el.isContentEditable === true) return true
   return typeof el.closest === 'function' && !!el.closest('[contenteditable]:not([contenteditable="false"])')
-}
-
-/** The single-letter key an element claims inside the strip (`data-strip-key="p"`), as a `code`. */
-export function stripKeyCode(letter: string): string {
-  return `Key${letter.toUpperCase()}`
 }
 
 /** What one mounted strip offers the shortcut layer. */

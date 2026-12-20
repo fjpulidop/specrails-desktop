@@ -1,14 +1,6 @@
 {
   "missionArchive": {
-    "label": "ミッションのアーカイブ範囲",
-    "active": "未アーカイブ",
     "archived": "アーカイブ済み",
-    "all": "すべて",
-    "empty": {
-      "active": "未アーカイブのミッションはありません",
-      "archived": "アーカイブ済みミッションはありません",
-      "all": "ミッションはありません"
-    },
     "loading": "ミッションを読み込み中…",
     "loadFailed": "ミッションを読み込めませんでした。再試行"
   },
@@ -34,9 +26,6 @@
     "expand": "{{name}} を展開",
     "collapse": "{{name}} を折りたたむ",
     "settings": "{{name}} の設定",
-    "assembling": "ワークスペースを準備中…",
-    "assembleFailed": "ワークスペースの準備に失敗 — クリックして再試行",
-    "retrySetup": "セットアップを再試行",
     "removeConfirmHint": "もう一度押すと {{project}} を削除します",
     "moveUp": "上へ移動",
     "moveDown": "下へ移動",
@@ -47,49 +36,30 @@
     "lightMode": "ライトモードに切り替え",
     "darkMode": "ダークモードに切り替え",
     "themeFailed": "テーマを変更できませんでした",
-    "desktopTitle": "Desktop",
-    "loops": "Loops",
     "docs": "ドキュメント",
     "analytics": "全プロジェクトの分析",
     "companion": "Companion",
     "settings": "設定",
     "plugins": "プラグイン",
-    "review": "レビュー",
     "landmark": "プロジェクトとミッション",
     "resize": "サイドバーのサイズを変更",
     "sectionTools": "ワークスペース",
     "sectionProjects": "プロジェクト",
-    "activeFilter": {
-      "label": "実行中のミッションのみ表示",
-      "tooltip": "実行中のミッションのみ表示",
-      "empty": "実行中のミッションはありません"
-    },
-    "liveBoard": "ライブボード"
+    "showEverything": "すべて表示",
+    "showEverythingHint": "まだ使っていなくても、ボード、spec、レール、Intent を今すぐ表示",
+    "showEverythingDone": "すべて表示しました。設定 ▸ 外観 ▸ インターフェース で、使い方に合わせた表示に戻せます。",
+    "showEverythingFailed": "すべてを表示できませんでした。もう一度お試しください。"
   },
   "globalSurfaceModal": {
-    "loopsDescription": "Loops は Mission のウィンドウで開いています。",
-    "pluginsDescription": "Plugins は Mission のウィンドウで開いています。",
-    "reviewDescription": "レビューパケットはミッションのウィンドウで開いています。"
+    "pluginsDescription": "Plugins は Mission のウィンドウで開いています。"
   },
   "rightSidebar": {
     "projectTitle": "プロジェクト",
     "dashboard": "ダッシュボード",
-    "jobs": "ジョブ",
     "analytics": "分析",
-    "agents": "エージェント",
     "code": "コード",
-    "integrations": "インテグレーション",
     "settings": "プロジェクト設定",
     "landmark": "プロジェクトナビゲーション"
-  },
-  "navbar": {
-    "home": "ホーム",
-    "analytics": "分析",
-    "docs": "ドキュメント",
-    "settings": "設定",
-    "noCli": "AI CLI なし",
-    "noCliTooltip": "AI CLI が見つかりません。Claude Code、Codex CLI、Gemini CLI、Kimi Code のいずれかをインストールしてください。",
-    "activeCli": "使用中の CLI: {{label}}"
   },
   "statusBar": {
     "syncing": "同期中…",
@@ -113,49 +83,11 @@
     "forwardMenu": "次の場所",
     "searchIn": "{{project}} を検索"
   },
-  "costAlerts": {
-    "costAlertTitle": "コストアラート",
-    "costAlertDescription": "ジョブのコストが {{cost}} — しきい値は {{threshold}} です",
-    "dailyBudgetTitle": "1 日の予算を超過しました",
-    "dailyBudgetDescription": "本日 {{budget}} のうち {{spent}} を消費しました。キューを一時停止しました。",
-    "desktopBudgetTitle": "Desktop の 1 日の予算を超過しました",
-    "desktopBudgetDescription": "Desktop 全体で {{budget}} のうち {{spent}} を消費。キューを一時停止しました。",
-    "bannerMessage": "1 日の予算を超過しました — {{budget}} のうち {{spent}} を消費。キューは一時停止中です。",
-    "dismiss": "閉じる"
-  },
   "errorBoundary": {
     "title": "問題が発生しました",
     "occurredIn": "<strong>{{name}}</strong> でエラーが発生しました",
     "description": "この画面が動作しなくなりました。再試行すると再読み込みされます。他の作業には影響しません。",
     "details": "技術的な詳細"
-  },
-  "healthWidget": {
-    "healthLabel": "ヘルス",
-    "notAvailable": "n/a",
-    "factorCoverageAvailable": "カバレッジあり",
-    "factorCoverageGood": "カバレッジ ≥ 70%",
-    "factorPipelineGreen": "直近のパイプラインが成功",
-    "factorActiveWeek": "今週アクティブ",
-    "noJobsYet": "ジョブはまだありません",
-    "recurringFailures": "繰り返し発生する失敗を検出しました",
-    "failurePattern": "<cmd>{{command}}</cmd> が今週 <times>{{count}}×</times> 失敗しました — プロジェクト側の問題の可能性があります。",
-    "coverage": "カバレッジ",
-    "lines": "行",
-    "functions": "関数",
-    "branches": "分岐",
-    "lastPipeline": "直近のパイプライン",
-    "recentCommits": "最近のコミット",
-    "noGitHistory": "git 履歴が見つかりません",
-    "minutesAgo": "{{count}}分前",
-    "hoursAgo": "{{count}}時間前",
-    "daysAgo": "{{count}}日前"
-  },
-  "collapsibleSection": {
-    "dragToReorder": "ドラッグで並べ替え",
-    "unpinAria": "セクションのピン留めを解除 (デフォルトで折りたたみ)",
-    "pinAria": "セクションをピン留め (常に展開)",
-    "unpinTooltip": "ピン留め解除 (デフォルトで折りたたみ)",
-    "pinTooltip": "ピン留めして開く (常に展開)"
   },
   "keepAwake": {
     "label": "コンピューターをスリープさせない",
@@ -169,36 +101,27 @@
   "places": {
     "routes": {
       "dashboard": "ダッシュボード",
-      "jobs": "ジョブ",
       "analytics": "分析",
-      "activity": "アクティビティ",
-      "agents": "エージェント",
       "code": "コード",
       "integrations": "連携",
       "settings": "プロジェクト設定",
       "docs": "ドキュメント",
-      "loops": "ループ",
       "plugins": "プラグイン"
     },
-    "spec": "スペック #{{id}}",
+    "spec": "Spec #{{id}}",
     "specTitled": "#{{id}} · {{title}}",
     "mission": "ミッション",
     "missionTitled": "ミッション · {{title}}",
-    "job": "ジョブ {{id}}",
-    "review": "レビューパッケージ",
     "inbox": "対応待ち",
     "overlays": {
-      "loops": "ループ",
       "plugins": "プラグイン",
       "docs": "ドキュメント",
       "analytics": "全プロジェクトの分析"
     },
     "inProject": "{{place}} — {{project}}",
     "skipped": {
-      "spec": "そのスペックは存在しないため、スキップしました。",
-      "mission": "そのミッションは存在しないため、スキップしました。",
-      "job": "そのジョブは存在しないため、スキップしました。",
-      "review": "そのレビューパッケージは存在しないため、スキップしました。"
+      "spec": "その Spec は存在しないため、スキップしました。",
+      "mission": "そのミッションは存在しないため、スキップしました。"
     }
   },
   "missionFilter": {

@@ -26,7 +26,7 @@ const realClock: AnnouncerClock = {
   clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
 }
 
-export interface Announcer {
+interface Announcer {
   announce: (text: string, key?: string) => void
   subscribe: (listener: Listener) => () => void
   reset: () => void

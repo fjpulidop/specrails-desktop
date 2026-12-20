@@ -6,7 +6,7 @@
   "loading": "プロジェクトを確認しています…",
   "empty": {
     "title": "未対応の項目はありません",
-    "description": "すべてのプロジェクトのレビュー、質問、失敗が発生するとここに表示されます。"
+    "description": "すべてのプロジェクトで、停止した Spec や承認待ちの Spec、待機中のチェーン、上限に達した項目がここに表示されます。"
   },
   "error": {
     "title": "対応待ちを読み込めませんでした",
@@ -14,27 +14,22 @@
     "retry": "再試行"
   },
   "kinds": {
-    "review": "レビュー準備完了",
-    "question": "回答待ち",
-    "failed": "失敗",
-    "blocked": "ブロック中",
-    "budget": "予算で一時停止",
     "jira": "Jira 同期に失敗",
-    "failedNoCause": "納品前に停止しました",
     "capReached": "作業を一時停止中",
-    "chain": "マイルストーンが一時停止中",
-    "chainCheckpoint": "マイルストーンがあなたの承認待ち"
+    "stopped": "Spec が停止",
+    "amendment": "基準の変更が求められています",
+    "deliveryWord": "準備完了：あなたの承認待ち",
+    "deliveryFindings": "レビューの指摘がまだ妨げています",
+    "chainStopped": "停止した Spec を待つチェーン",
+    "chainHeld": "保留中のチェーン"
   },
   "actions": {
     "open": "開く",
-    "openReview": "レビューを開く",
-    "answer": "回答",
-    "resume": "再開",
     "retry": "再試行",
     "raiseCap": "上限を引き上げる",
-    "resumeChain": "再開",
-    "continueChain": "続行",
-    "openMission": "ミッションを開く"
+    "openMission": "ミッションを開く",
+    "openSpec": "Spec を開く",
+    "openChain": "チェーンを開く"
   },
   "working": "処理中…",
   "rowLabel": "{{action}}：{{title}}",
@@ -55,33 +50,26 @@
     "title": "{{label}}（{{shortcut}}）"
   },
   "toast": {
-    "resumed": "実行を再開しました",
-    "retried": "再試行をキューに追加しました",
-    "resumeFailed": "実行を再開できませんでした",
+    "retried": "Jira の更新を再試行しています",
     "retryFailed": "Jira の更新を再試行できませんでした",
-    "stillOverBudget": "日次予算をまだ超えています",
     "done": "完了にしました",
     "snoozed": "{{when}} まで後回しにしました",
     "undo": "元に戻す",
-    "stillOverBudget_week": "週間予算をまだ超えています",
-    "stillOverBudget_month": "月間予算をまだ超えています",
     "muted": "{{project}} の通知をミュートしました",
     "unmuted": "{{project}} の通知を再開しました",
-    "muteFailed": "プロジェクトの通知を変更できませんでした",
-    "chainResumed": "マイルストーンを再開しました",
-    "chainResumeFailed": "マイルストーンを再開できませんでした"
+    "muteFailed": "プロジェクトの通知を変更できませんでした"
   },
   "cap": {
     "title": {
       "project": {
-        "day": "プロジェクトの 1 日の予算に達しました",
-        "week": "プロジェクトの週間予算に達しました",
-        "month": "プロジェクトの月間予算に達しました"
+        "day": "プロジェクトの 1 日の上限に達しました",
+        "week": "プロジェクトの週間上限に達しました",
+        "month": "プロジェクトの月間上限に達しました"
       },
       "desktop": {
-        "day": "アプリ全体の 1 日の予算に達しました",
-        "week": "アプリ全体の週間予算に達しました",
-        "month": "アプリ全体の月間予算に達しました"
+        "day": "アプリ全体の 1 日の上限に達しました",
+        "week": "アプリ全体の週間上限に達しました",
+        "month": "アプリ全体の月間上限に達しました"
       }
     },
     "detail": "{{spent}} / {{budget}} を使用"
@@ -96,28 +84,10 @@
   },
   "attempt": "試行 {{number}}",
   "chain": {
-    "title": "マイルストーン {{n}}",
     "progress": "レール {{total}} 件中 {{done}} 件完了",
-    "reason": {
-      "chunk_failed": "レールが失敗しました",
-      "chunk_stalled": "レールが停滞しています",
-      "chunk_stopped": "レールが停止されました",
-      "provider_limit": "プロバイダーの使用量上限に達しました",
-      "head_missing": "ベースのブランチが見つかりません",
-      "head_discarded": "ベースのブランチが破棄されました",
-      "run_lost": "レールの実行が失われました",
-      "rail_limit_reached": "空いているレールがありません",
-      "launch_rejected": "レールを開始できませんでした",
-      "integration_failed": "最後のレールの統合にあなたの対応が必要です",
-      "paused": "一時停止中"
-    }
+    "specs": "{{total}} 件中 {{done}} 件の Spec が完了"
   },
   "missionCard": {
-    "railLaunch": "起動の提案",
-    "flowOffer": "Intent か実装か？",
-    "prCiOffer": "失敗している CI を修正しますか？"
-  },
-  "card": {
-    "pr": "PR #{{number}}"
+    "networkWait": "接続が切れました · 対応が必要"
   }
 }

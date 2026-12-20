@@ -41,7 +41,7 @@ describe('SpecStatusFilter', () => {
 
   it('does not announce the status twice (the dot is decorative)', () => {
     render(<SpecStatusFilter value="active" onChange={() => {}} counts={counts} />)
-    expect(screen.getByRole('radio', { name: /^Done\s*3$/ })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /^Closed\s*3$/ })).toBeInTheDocument()
   })
 
   it('full tier renders every segment', () => {
@@ -67,15 +67,15 @@ describe('SpecStatusFilter', () => {
   it('compact tier renders a menu-held selection as the selected trigger', () => {
     render(<SpecStatusFilter value="cancelled" onChange={() => {}} counts={counts} forceTier="compact" />)
     const more = screen.getByTestId('specs-status-more')
-    expect(more).toHaveTextContent('Cancelled')
-    expect(more).toHaveAccessibleName('Status: Cancelled. Choose another status')
+    expect(more).toHaveTextContent('Discarded')
+    expect(more).toHaveAccessibleName('Status: Discarded. Choose another status')
   })
 
   it('menu tier shows a single trigger that lists all 8 values once opened', () => {
     render(<SpecStatusFilter value="done" onChange={() => {}} counts={counts} forceTier="menu" />)
     expect(screen.queryAllByRole('radio')).toHaveLength(0)
     const trigger = screen.getByTestId('specs-status-more')
-    expect(trigger).toHaveTextContent('Done')
+    expect(trigger).toHaveTextContent('Closed')
     fireEvent.click(trigger)
     expect(screen.getAllByTestId(/^specs-status-option-/)).toHaveLength(8)
     expect(screen.getByTestId('specs-status-option-done')).toHaveAttribute('aria-current', 'true')

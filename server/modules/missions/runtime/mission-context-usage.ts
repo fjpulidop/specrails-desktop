@@ -23,7 +23,7 @@ export { contextPercent, parseContextUsageSnapshot, type ContextUsageSnapshot, t
 //   session transcript tail ([claude-transcript-reader.ts](./claude-transcript-reader.ts)).
 
 /** A model id with the `[1m]` suffix runs with the 1M-token context window. */
-export const ONE_MILLION_CONTEXT_WINDOW = 1_000_000
+const ONE_MILLION_CONTEXT_WINDOW = 1_000_000
 
 
 function num(value: unknown): number {
@@ -101,7 +101,18 @@ export function coreContextUsage(
 ): ContextUsageSnapshot | null {
   let raw: Record<string, unknown> | null = null
   for (const ev of events) if (ev.kind === 'other' && ev.type === 'core-context-usage') raw = ev.raw
-  if (!raw) return null
+  return raw ? contextSnapshotFromCore(raw, options) : null
+}
+
+/**
+ * One Core `ContextUsage` (a `turn.closed` / `turn.completed` measurement) as a
+ * snapshot, with the same window fallbacks as {@link coreContextUsage}. Null
+ * when it measured nothing.
+ */
+export function contextSnapshotFromCore(
+  raw: Record<string, unknown> | { usedTokens?: number | null; windowTokens?: number | null; model?: string | null; compacted?: boolean },
+  options: { provider: string; configuredModel?: string | null; knownWindow?: number | null; now?: Date },
+): ContextUsageSnapshot | null {
   const count = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null)
   const usedTokens = count(raw.usedTokens)
   const compacted = raw.compacted === true

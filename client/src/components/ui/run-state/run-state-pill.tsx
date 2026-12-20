@@ -5,7 +5,7 @@ import { cn } from '../../../lib/utils'
 import { RunStateGlyph } from './run-state-glyph'
 import { runStateLook, type RunState } from './run-state'
 
-export interface RunStatePillProps extends Omit<React.HTMLAttributes<HTMLSpanElement>, 'children'> {
+interface RunStatePillProps extends Omit<React.HTMLAttributes<HTMLSpanElement>, 'children'> {
   state: RunState
   /** Words more specific than the state's own name (`common:runState.<state>`). */
   label?: React.ReactNode

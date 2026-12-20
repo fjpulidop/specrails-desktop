@@ -12,47 +12,14 @@
   "errors": {
     "saveFailed": "Salvataggio non riuscito"
   },
-  "telemetry": {
-    "title": "Telemetria della pipeline",
-    "description": "Cattura l'uso dei token, le durate delle fasi e l'attività dei subagent per l'export diagnostico. Attivata per impostazione predefinita.",
-    "toggleLabel": "Abilita la telemetria della pipeline",
-    "toggleDescription": "Quando attiva, i dati OTEL dei job della pipeline vengono catturati localmente. Usa il pulsante <mono>Esporta diagnostica</mono> su qualsiasi card di job per scaricarli.",
-    "enabled": "Telemetria della pipeline abilitata",
-    "disabled": "Telemetria della pipeline disabilitata",
-    "saveFailed": "Salvataggio dell'impostazione di telemetria non riuscito"
-  },
-  "prePrompt": {
-    "title": "Pre-prompt dei rail",
-    "description": "Istruzioni extra specifiche del progetto aggiunte ai job rail di implement dopo il contesto della spec e prima dell'esecuzione.",
-    "label": "Pre-prompt",
-    "placeholder": "Esempio: preferisci modifiche incrementali, mantieni le migrazioni retrocompatibili e aggiungi test per ogni modifica del rail.",
-    "helper": "Usalo per indicazioni stabili di progetto che devono accompagnare ogni run di implementazione su rail.",
-    "saveButton": "Salva pre-prompt",
-    "cleared": "Pre-prompt rimosso",
-    "saved": "Pre-prompt salvato",
-    "saveFailed": "Salvataggio del pre-prompt non riuscito"
-  },
   "budget": {
-    "title": "Budget",
-    "description": "Imposta un limite di spesa giornaliero per questo progetto. Le esecuzioni si mettono in pausa quando viene raggiunto.",
+    "title": "Limiti di spesa",
+    "description": "Imposta un limite di spesa giornaliero per questo progetto. I rail aspettano finché è esaurito.",
     "dailyLabel": "Limite giornaliero",
-    "dailyHelper": "La spesa è calcolata sulle ultime 24 ore. Le esecuzioni si mettono in pausa quando il limite viene raggiunto.",
-    "perJobLabel": "Avviso di costo per esecuzione (USD)",
-    "perJobHelper": "Ricevi un avviso quando una singola esecuzione di questo progetto costa più di questo importo.",
-    "perJobPlaceholder": "es. 0.50",
+    "dailyHelper": "La spesa è calcolata sulle ultime 24 ore. I rail aspettano finché il limite è esaurito.",
     "invalidNumber": "Inserisci un numero positivo o lascia vuoto per disabilitare",
-    "perJobAlertDisabled": "Avviso di costo per esecuzione disattivato",
-    "alertSet": "Avviso impostato per esecuzioni oltre {{amount}}",
-    "saveThresholdFailed": "Salvataggio della soglia non riuscito",
     "dailyCurrent": "Attualmente {{amount}} al giorno",
-    "dailyNone": "Nessun limite giornaliero",
-    "resumeOnDailyReset": {
-      "label": "Riprendi le esecuzioni bloccate dal limite giornaliero quando il giorno si azzera",
-      "helper": "All'azzeramento giornaliero, un'esecuzione bloccata solo dal limite giornaliero riprende da sola appena c'è capacità. Un'esecuzione che hai messo in pausa, o che il suo limite per esecuzione blocca ancora, continua ad aspettarti.",
-      "enabled": "Le esecuzioni bloccate dal limite giornaliero riprenderanno quando il giorno si azzera",
-      "disabled": "Le esecuzioni bloccate dal limite giornaliero ti aspetteranno",
-      "saveFailed": "Impossibile salvare l'impostazione"
-    }
+    "dailyNone": "Nessun limite giornaliero"
   },
   "desktop": {
     "nav": {
@@ -76,14 +43,9 @@
     "description": "Aspetto, provider di IA, aggiornamenti e preferenze generali di Desktop.",
     "registeredProjects": "Progetti registrati",
     "noProjects": "Nessun progetto ancora registrato",
-    "techUrlDescription": "URL base per l'API specrails-tech (default: http://localhost:3000)",
-    "techUrlSaved": "URL di specrails-tech salvato",
-    "techUrlSaveFailed": "Salvataggio dell'URL non riuscito",
-    "budgetAlertsHeading": "Budget e avvisi",
+    "budgetAlertsHeading": "Limiti di spesa",
     "dailyBudgetLabel": "Limite giornaliero dell’app",
-    "dailyBudgetHelper": "Un unico limite di spesa giornaliero per tutti i progetti. Le esecuzioni si mettono in pausa quando viene raggiunto.",
-    "perJobHelper": "Ricevi un avviso quando una singola esecuzione costa più di questo importo. Lascia vuoto per nessun avviso.",
-    "costAlertsDisabled": "Avvisi di costo disattivati",
+    "dailyBudgetHelper": "Un limite di spesa giornaliero per tutti i progetti. I rail aspettano finché è esaurito.",
     "projectRemoved": "Progetto rimosso",
     "projectRemoveFailed": "Rimozione del progetto non riuscita",
     "onboardingHeading": "Onboarding",
@@ -102,7 +64,6 @@
       "agents": "Agenti",
       "system": "Sistema"
     },
-    "unsavedChanges": "Modifiche non salvate",
     "dailyBudgetCurrent": "Attualmente {{amount}} al giorno",
     "dailyBudgetNone": "Nessun limite giornaliero",
     "infoVersion": "Versione"
@@ -110,9 +71,6 @@
   "webhooks": {
     "heading": "Webhook in uscita",
     "description": "Notifica strumenti esterni (Slack, Zapier, CI/CD) sugli eventi di Desktop. Le richieste sono firmate via <code>X-Specrails-Signature</code> quando è impostato un secret.",
-    "eventJobCompleted": "Job completato",
-    "eventJobFailed": "Job fallito",
-    "eventDailyBudgetExceeded": "Budget giornaliero superato",
     "disable": "Disabilita",
     "enable": "Abilita",
     "sendTestPing": "Invia ping di test",
@@ -130,7 +88,12 @@
     "testPingFailed": "Invio del ping di test non riuscito",
     "removeConfirmTitle": "Rimuovere il webhook?",
     "removeConfirmBody": "{{url}} smetterà di ricevere gli eventi di Desktop.",
-    "urlLabel": "URL del webhook"
+    "urlLabel": "URL del webhook",
+    "eventSpecStarted": "Spec avviata",
+    "eventSpecDelivered": "Spec consegnata",
+    "eventSpecStopped": "Spec interrotta",
+    "eventSpecClosed": "Spec chiusa",
+    "eventSpecDiscarded": "Spec scartata"
   },
   "terminal": {
     "title": "Pannello terminale",
@@ -157,7 +120,7 @@
   "codeSection": {
     "heading": "Sezione Code",
     "summaryLanguage": "Lingua dei riassunti",
-    "monthlyBudget": "Budget mensile (USD)",
+    "monthlyBudget": "Limite mensile (USD)",
     "budgetHelper": "Tetto alla spesa `surface=file-summary` per mese di calendario. Le rigenerazioni avviate dall'utente possono superarlo."
   },
   "appearance": {
@@ -180,7 +143,7 @@
   },
   "mobile": {
     "heading": "Companion mobile",
-    "description": "Controlla Specrails dall'app Specrails Companion sul tuo telefono, 100% sulla tua rete locale. Disattivato per impostazione predefinita. Un telefono associato può rispondere alle domande, riprendere, riprovare e creare PR in bozza dalla posta in arrivo, entro i livelli di permesso MCP; unire, scartare e le impostazioni restano su questo computer.",
+    "description": "Controlla Specrails dall'app Specrails Companion sul tuo telefono, 100% sulla tua rete locale. Disattivato per impostazione predefinita. Un telefono associato può seguire le tue missioni e le tue Spec, rispondere alle domande, decidere gli emendamenti e consegnare, nei limiti dei livelli di permesso MCP; il merge, lo scarto e le impostazioni restano su questo computer.",
     "accessOn": "Accesso mobile attivo",
     "accessOff": "Accesso mobile disattivato",
     "listeningOnPort": "In ascolto sulla porta {{port}}",
@@ -219,9 +182,27 @@
     "paired": "✓ Associato",
     "pairedToast": "Companion web associato",
     "answerRejected": "Il desktop ha rifiutato quel codice. Generane uno nuovo e riprova.",
-    "copyCode": "Copia codice",
-    "codeCopied": "Codice copiato",
     "cancel": "Annulla"
+  },
+  "pairCode": {
+    "description": "Apri Companion sul telefono, scegli «Abbina con un codice» e scrivi questo codice.",
+    "typeIt": "Scrivi questo codice in Companion",
+    "codeLabel": "Codice di associazione: {{code}}",
+    "expiresIn": "Valido per {{time}}",
+    "connecting": "Il telefono si sta connettendo…",
+    "confirmTitle": "«{{device}}» vuole associarsi",
+    "confirmCheck": "Controlla che il telefono mostri questo numero:",
+    "checkLabel": "Numero di controllo: {{check}}",
+    "confirmWarning": "Associa solo se è il tuo telefono e il numero è lo stesso.",
+    "approve": "Associa",
+    "decline": "Rifiuta",
+    "denied": "Associazione rifiutata. Non è stato associato nulla.",
+    "expired": "Il codice è scaduto. Chiedine uno nuovo per associare.",
+    "failed": "Il telefono non è riuscito a connettersi. Chiedi un nuovo codice e riprova.",
+    "newCode": "Nuovo codice",
+    "startFailed": "Impossibile avviare l'associazione: {{error}}",
+    "useQr": "Associa con un codice QR",
+    "useCode": "Associa con un codice"
   },
   "coreUpdate": {
     "heading": "Specrails Core",
@@ -251,7 +232,16 @@
     "stableFallback": "specrails-core non ha ancora una versione stabile, quindi per ora Core segue Ultima.",
     "updateFailed": "Aggiornamento di Core non riuscito",
     "checkFailed": "Controllo aggiornamenti non riuscito",
-    "loadError": "Impossibile aggiornare lo stato di Core."
+    "loadError": "Impossibile aggiornare lo stato di Core.",
+    "autoLabel": "Aggiorna Core automaticamente",
+    "autoOnHint": "Installa il Core più recente supportato da questo Desktop quando non c'è nulla in esecuzione.",
+    "autoOffHint": "Core resta alla sua versione finché non lo aggiorni qui.",
+    "autoWaiting": "Core {{version}} verrà installato quando non ci sarà nulla in esecuzione.",
+    "autoDeveloperCore": "Gli aggiornamenti automatici sono disattivati mentre Desktop usa un Core di sviluppo.",
+    "needsNewerDesktop": "Core {{version}} richiede uno Specrails Desktop più recente. Aggiorna Desktop per ottenerlo.",
+    "autoOn": "Core si aggiorna automaticamente",
+    "autoOff": "Aggiornamenti automatici di Core disattivati",
+    "autoSaveFailed": "Impossibile salvare l'impostazione di aggiornamento di Core"
   },
   "updateChannel": {
     "heading": "Canale di aggiornamento",
@@ -283,14 +273,14 @@
   },
   "projectDialog": {
     "title": "{{name}} — Impostazioni",
-    "description": "Configurazione del progetto: prompt, branch, ambiente, budget, telemetria, regole e terminale.",
+    "description": "Configurazione del progetto: prompt, branch, ambiente, limiti, audit degli agenti, regole e terminale.",
     "nav": {
       "general": "Generale",
       "agentInstructions": "Istruzioni dell'agente",
       "branch": "Branch",
       "environment": "Ambiente",
-      "budget": "Budget",
-      "telemetry": "Telemetria",
+      "budget": "Limiti di spesa",
+      "audit": "Audit degli agenti",
       "terminal": "Terminale",
       "agentRuntime": "Comandi di verifica",
       "subagents": "Sotto-agenti",
@@ -310,7 +300,7 @@
   },
   "worktreeEnv": {
     "title": "Ambiente dei worktree",
-    "description": "Scegli i nomi delle variabili d'ambiente che questo progetto passa ai job dei rail e ai worktree isolati dei loop. Vengono salvati solo i nomi; i valori vengono letti all'avvio dell'esecuzione, recuperandoli dalla login shell se mancano nel processo Desktop.",
+    "description": "Scegli i nomi delle variabili d’ambiente che questo progetto passa agli agenti che costruiscono le sue Spec, nelle loro copie. Si salvano solo i nomi; i valori si leggono all’avvio di un agente, recuperandoli dalla shell di login se mancano al processo desktop.",
     "label": "Variabile d'ambiente",
     "placeholder": "NODE_AUTH_TOKEN",
     "helper": "Premi Invio o Aggiungi. Puoi incollare più nomi separati da virgole o spazi.",
@@ -333,7 +323,7 @@
     "hint": {
       "defaultShell": "la tua login shell",
       "inherited": "Disponibile nell'ambiente con cui è stato avviato Specrails.",
-      "recovered": "Recuperata da {{shell}}. Le esecuzioni la ricevono automaticamente; il valore non viene mai mostrato.",
+      "recovered": "Recuperata da {{shell}}. Gli agenti la ricevono automaticamente; il valore non viene mai mostrato.",
       "notDefined": "{{shell}} non esporta {{name}}. Aggiungi un export nel profilo della shell, poi verifica di nuovo.",
       "notDefinedInherited": "{{name}} non è impostata nell'ambiente con cui è stato avviato Specrails. Impostala lì e riavvia Specrails.",
       "probeTimeout": "{{shell}} ha impiegato più di {{seconds}} s per avviarsi. Velocizza il profilo o aumenta SPECRAILS_LOGIN_SHELL_TIMEOUT_MS, poi verifica di nuovo.",
@@ -344,11 +334,11 @@
     "checking": "Verifica…",
     "lastChecked": "Ultima verifica alle {{time}}",
     "statusUnavailable": "Impossibile leggere lo stato dell'ambiente.",
-    "unresolvedTitle": "Le esecuzioni partono senza queste variabili:"
+    "unresolvedTitle": "Gli agenti partono senza queste variabili:"
   },
   "agentEnv": {
     "title": "Ambiente degli agenti",
-    "description": "Scegli quali variabili d'ambiente ricevono gli agenti di questo progetto: job dei rail, loop, missioni, chat e assistenti per le spec.",
+    "description": "Scegli quali variabili d’ambiente ricevono gli agenti di questo progetto: costruzione delle Spec, missioni, chat e assistenti delle spec.",
     "modes": {
       "inherit": {
         "label": "Eredita (predefinito)",
@@ -373,41 +363,12 @@
     "namesHelp": "Vengono mostrati solo i nomi, mai i valori. Le modifiche valgono per gli agenti avviati in seguito; le sessioni di missione aperte mantengono il loro ambiente fino al riavvio. Se uno strumento richiede un'altra variabile, aggiungi il suo nome qui sopra.",
     "statusUnavailable": "Impossibile leggere l'elenco delle variabili."
   },
-  "gradleProperties": {
-    "title": "Proprietà Gradle per Test in Mobile Device",
-    "description": "Il file di proprietà che una build Android di questo progetto riceve come proprietà di progetto Gradle quando Specrails esegue l'app su un dispositivo. Per i progetti che tengono la configurazione di ogni flavor (host delle API, id degli SDK) in un file di proprietà.",
-    "modes": {
-      "auto": {
-        "label": "Automatico (predefinito)",
-        "description": "Il properties/<flavor>.properties tracciato da git del flavor in costruzione, quando il progetto ne ha uno."
-      },
-      "file": {
-        "label": "Un file",
-        "description": "Un file di proprietà di questo repository, per tutti i flavor."
-      },
-      "none": {
-        "label": "Nessuno",
-        "description": "Alla build non viene passato nulla."
-      }
-    },
-    "automaticFound": "Le build di {{flavor}} ricevono ora {{file}}.",
-    "automaticNone": "Questo progetto non ha un properties/<flavor>.properties tracciato da git per il flavor che Specrails costruisce: non viene passato nulla.",
-    "fileLabel": "File di proprietà (percorso nel repository)",
-    "fileHelp": "Un file che non è nella copia di lavoro ferma la build con un messaggio che lo dice.",
-    "browse": "Sfoglia…",
-    "browseTitle": "Scegli un file di proprietà di questo progetto",
-    "save": "Salva",
-    "saved": "Impostazione delle proprietà Gradle salvata",
-    "saveFailed": "Non è stato possibile salvare l'impostazione delle proprietà Gradle",
-    "outside": "Quel file è fuori dal repository di questo progetto. Scegline uno al suo interno.",
-    "help": "Specrails passa le chiavi tramite uno script di inizializzazione Gradle fuori dal progetto: nessun file del progetto cambia, e una proprietà che la build definisce già (-P, gradle.properties) mantiene il suo valore. Il log dell'esecuzione nomina il file, mai un valore."
-  },
   "effects": {
     "heading": "Effetti",
     "description": "Tocchi visivi dell'app. Ognuno si può disattivare qui.",
     "thinkingHalo": {
       "label": "Alone di riflessione sul composer dell'agente",
-      "description": "Mentre l'agente pensa o scrive, l'anello orbitante del Builder brilla attorno al composer: appare in dissolvenza all'inizio del turno e svanisce quando la risposta si conclude."
+      "description": "Mentre l’agente pensa o scrive, un anello in orbita brilla attorno al compositore: compare all’inizio di un turno e svanisce quando la risposta si conclude."
     },
     "reducedMotion": "Rispetta l'impostazione di sistema per la riduzione del movimento: l'anello resta un bagliore statico.",
     "preview": "Anteprima",
@@ -423,9 +384,9 @@
     "disabled": "Sotto-agenti disattivati",
     "saveFailed": "Impossibile salvare l'impostazione dei sotto-agenti",
     "project": {
-      "description": "Consente a missioni, esplorazione e rifiniture di questo progetto di usare sotto-agenti. Attivato per impostazione predefinita.",
+      "description": "Consente agli agenti di questo progetto di usare sotto-agenti. Attivato per impostazione predefinita.",
       "toggleLabel": "Consenti sotto-agenti in questo progetto",
-      "explainScope": "Le pipeline Implement non sono interessate. Le missioni con sotto-agenti attivi applicano la modifica quando questi finiscono."
+      "explainScope": "Le missioni con sotto-agenti attivi applicano la modifica quando questi finiscono."
     },
     "global": {
       "description": "Consente alle missioni senza progetto di usare sotto-agenti. Attivato per impostazione predefinita.",
@@ -456,7 +417,7 @@
   },
   "agentAudit": {
     "title": "Registro delle azioni degli agenti",
-    "description": "Un registro per progetto di ciò che gli agenti hanno letto, scritto, eseguito, chiamato via MCP o scaricato — esportabile in JSONL o CSV da ogni job e dal pacchetto di revisione.",
+    "description": "Un log per progetto di ciò che gli agenti hanno letto, scritto, eseguito, chiamato via MCP o scaricato, esportabile in JSONL o CSV.",
     "retentionLabel": "Conserva le voci per",
     "daysUnit": "giorni",
     "caveat": "Le voci più vecchie vengono rimosse all'avvio e ogni giorno. Le letture sono complete solo quanto lo stream di ciascun provider; contenuti e valori d'ambiente non vengono mai salvati.",
@@ -466,40 +427,9 @@
     "saveFailed": "Impossibile salvare la conservazione del registro",
     "invalidDays": "Inserisci un numero intero di giorni tra 1 e {{max}}"
   },
-  "reviewWip": {
-    "title": "Limite di revisione",
-    "description": "Limita quante consegne possono attendere la tua revisione contemporaneamente, così il nuovo lavoro non si accumula più in fretta di quanto tu possa decidere.",
-    "label": "Consegne in attesa di revisione",
-    "help": "Suggeriamo {{suggested}}: abbastanza per tenere occupati i rail mentre revisioni. Contano le consegne in corso, quelle non decise e le PR aperte create dall’app. Le modifiche a una consegna esistente sono sempre consentite. Lascia vuoto per nessun limite.",
-    "placeholder": "Nessun limite",
-    "useSuggested": "Usa {{suggested}}",
-    "invalid": "Inserisci un numero intero da 1 a {{max}}, oppure lascia vuoto per nessun limite.",
-    "saved_one": "Limite di revisione impostato a {{count}}",
-    "saved_other": "Limite di revisione impostato a {{count}}",
-    "removed": "Limite di revisione rimosso",
-    "saveFailed": "Impossibile salvare il limite di revisione"
-  },
-  "anchoring": {
-    "title": "Ancoraggio nei progetti esistenti",
-    "description": "Comportamenti opzionali che aiutano i run a rispettare ciò che il progetto già fa. Ognuno richiede un Core che lo supporti.",
-    "coreRequired": "Il Core installato non lo supporta ancora. Aggiorna Core per attivarlo.",
-    "saveFailed": "Impossibile salvare l'impostazione",
-    "jiraPostClarifications": {
-      "label": "Pubblica i chiarimenti dell'architetto su Jira",
-      "description": "Quando un run si mette in pausa con le domande dell'architetto, o prosegue sulla base di ipotesi, queste vengono pubblicate come commento sull'issue Jira collegata. Una risposta lì viene registrata sulla spec come chiarimento.",
-      "enabled": "I chiarimenti verranno pubblicati su Jira",
-      "disabled": "I chiarimenti resteranno in Specrails"
-    },
-    "baselineOnTouch": {
-      "label": "Baseline al contatto",
-      "description": "Quando una modifica raggiunge codice che nessuna spec descrive, prima vengono scritti test di caratterizzazione (dimostrati sul codice invariato) e una spec as-built minima. Aggiunge costo, mostrato a parte.",
-      "enabled": "Baseline al contatto attivata",
-      "disabled": "Baseline al contatto disattivata"
-    }
-  },
   "rules": {
     "title": "Regole del progetto",
-    "description": "I controlli che il progetto già esegue e ogni regola scritta, classificata come applicata, automatizzabile o solo umana. Le regole solo umane compaiono in ogni pacchetto di revisione.",
+    "description": "I controlli che questo progetto esegue già e ogni regola scritta, classificati come applicati, automatizzabili o solo umani.",
     "rerun": "Riesegui l'inventario",
     "running": "Inventario in corso…",
     "coreRequired": "Il Core installato non supporta l'inventario delle regole. Aggiorna Core per eseguirlo.",
@@ -539,23 +469,12 @@
       "setupDone": "Inventariato automaticamente dopo la configurazione."
     }
   },
-  "editorSection": {
-    "heading": "Editor",
-    "description": "L'editor usato da «Apri nell'editor» nel pacchetto di revisione. Salvato su questo computer.",
-    "label": "Apri i file in",
-    "names": {
-      "vscode": "VS Code",
-      "cursor": "Cursor",
-      "jetbrains": "IDE JetBrains"
-    }
-  },
-  "budgetMoved": "I limiti si modificano in Analisi ▸ Budget.",
-  "openBudget": "Apri Budget",
-  "openSettings": "Apri impostazioni",
+  "budgetMoved": "I limiti si modificano in Analytics ▸ Limiti di spesa.",
+  "openBudget": "Apri Limiti di spesa",
   "accessibility": {
     "density": {
       "title": "Densità",
-      "description": "Quanto spazio occupano schede e righe. Vale per la bacheca, l'elenco dei job e la storia del job. Una vista salvata della bacheca mantiene il proprio layout.",
+      "description": "Quanto spazio occupano schede e righe. Vale per la Board e le sue liste. Una vista salvata della board mantiene il proprio layout.",
       "comfortable": "Comoda",
       "comfortableHint": "Schede e righe ariose",
       "compact": "Compatta",
@@ -630,15 +549,15 @@
       },
       "failed": {
         "label": "Errori",
-        "hint": "Un'esecuzione è fallita, si è bloccata o non avanza più"
+        "hint": "Una Spec costruita da sola si è fermata"
       },
       "budget": {
         "label": "Limiti di spesa",
-        "hint": "Un'esecuzione si è fermata per un budget, un tetto di spesa o il limite d'uso del provider"
+        "hint": "Un rail aspetta per un limite di spesa o per il limite d’uso del provider"
       },
       "done": {
-        "label": "Job completati",
-        "hint": "Un job è terminato (solo quando non sei nell'app)"
+        "label": "Spec consegnate",
+        "hint": "Una Spec è stata consegnata (solo quando non sei nell’app)"
       }
     },
     "sound": "Riproduci un suono",
@@ -650,50 +569,38 @@
     "projectsDescription": "Disattiva un progetto per silenziarne le notifiche. I suoi elementi restano nella posta in arrivo.",
     "saveFailed": "Impossibile salvare le impostazioni delle notifiche"
   },
-  "autoContinue": {
-    "title": "Continua le esecuzioni fallite",
-    "description": "Quando un'esecuzione fallisce per una causa che Specrails sa correggere, la continua una volta da solo e lo indica nella sua cronologia.",
-    "toggleLabel": "Continua automaticamente, una volta",
-    "stateOn": "Attivo: Specrails continua una volta un errore risolvibile.",
-    "stateOff": "Disattivo: un'esecuzione fallita aspetta che tu la continui.",
-    "explainWhen": "Attività non finite, uno strumento mancante, un errore momentaneo del provider o uno stallo: il tentativo successivo mantiene tutto il lavoro e riceve le istruzioni necessarie.",
-    "explainNever": "Mai per credenziali o segreti, rifiuti di policy, tetti di spesa, limiti di utilizzo, uno stop scelto da te o lo stesso errore due volte.",
-    "enabled": "Specrails continuerà una volta gli errori risolvibili",
-    "disabled": "Le esecuzioni fallite ti aspetteranno",
-    "saveFailed": "Impossibile salvare l'impostazione"
-  },
-  "mobileFlows": {
-    "title": "Flow dell'app fuori da Esplora",
-    "description": "Dove l'agente di missione può tenere i flow dell'app (test di UI Tapflow in .tapflow/flows/).",
-    "toggleLabel": "Consenti flow dell'app fuori da Esplora",
-    "stateOn": "Attivo: fuori da un Intent l'agente può salvare ed eliminare flow nel checkout del progetto.",
-    "stateOff": "Disattivo: l'agente salva flow solo dentro un Intent (Esplora).",
-    "explainIntent": "Dentro un Intent, i flow vanno sempre nel suo worktree e viaggiano con la sua consegna (PR o merge locale).",
-    "explainOutside": "Fuori da un Intent, il flow viene scritto senza commit sul branch attivo del progetto (per esempio main): non fa parte di alcuna consegna finché qualcuno non lo committa.",
-    "enabled": "Flow dell'app consentiti fuori da Esplora",
-    "disabled": "Flow dell'app solo dentro Esplora",
-    "saveFailed": "Impossibile salvare l'impostazione dei flow dell'app"
-  },
-  "machineInstalls": {
-    "title": "Installazioni ricordate",
-    "description": "Installazioni a livello di macchina che hai approvato per un'esecuzione. Specrails le riesegue senza chiedere; revocane una per ricevere la domanda la prossima volta.",
-    "empty": "Ancora nulla di ricordato. Quando un'esecuzione ha bisogno di installare uno strumento su tutta la macchina, te lo chiede prima.",
-    "approvedAt": "Approvata il {{date}}",
-    "uses_one": "Usata una volta",
-    "uses_other": "Usata {{count}} volte",
-    "revoke": "Revoca",
-    "revoked": "Approvazione revocata. Specrails chiederà prima di eseguirla di nuovo.",
-    "revokeFailed": "Impossibile revocare l'approvazione",
-    "loadFailed": "Impossibile caricare le installazioni ricordate"
-  },
   "envFiles": {
-    "title": "File di ambiente nelle esecuzioni",
-    "description": "Copia i file .env ignorati da Git di questo progetto (.env, .env.local, .env.test e altri .env.<nome>) da ogni repository nel worktree di ogni esecuzione, così i test che ne hanno bisogno possono girare. Disattivato per impostazione predefinita.",
-    "label": "Copia i file .env di questo progetto nelle esecuzioni",
-    "consequence": "Gli agenti nelle esecuzioni di questo progetto possono leggere questi file. Non vengono mai inclusi nei commit né mostrati nelle revisioni.",
-    "enabled": "Le esecuzioni ora ricevono i file .env di questo progetto",
-    "disabled": "Le esecuzioni non ricevono più i file .env di questo progetto",
+    "title": "File d’ambiente nelle copie delle Spec",
+    "description": "Copia i file .env ignorati da git di questo progetto (.env, .env.local, .env.test e altri .env.<nome>) da ogni repository nella copia di ogni Spec, così i test che ne hanno bisogno possono girare. Disattivato per impostazione predefinita.",
+    "label": "Copia i file .env di questo progetto nelle copie delle Spec",
+    "consequence": "Gli agenti che costruiscono le Spec di questo progetto possono leggere questi file. Non vengono mai committati né mostrati nelle revisioni.",
+    "enabled": "Le copie delle Spec ricevono ora i file .env di questo progetto",
+    "disabled": "Le copie delle Spec non ricevono più i file .env di questo progetto",
     "saveFailed": "Impossibile salvare l'impostazione dei file di ambiente"
+  },
+  "executionSlots": {
+    "title": "Slot di esecuzione",
+    "description": "Il lavoro pesante (build, suite di test complete, emulatori) si alterna su questa macchina invece di partire tutto insieme. Disattivato finché non aggiungi una classe.",
+    "unavailable": "Il Core installato non supporta ancora gli slot di esecuzione. Le classi salvate qui si applicheranno quando lo farà.",
+    "usage": "Gli agenti avviano ogni comando di una classe tramite sr-slot, che attende finché tutti gli slot della classe sono occupati e mostra il suo posto in coda.",
+    "empty": "Nessuna classe: ogni comando parte subito, come prima.",
+    "name": "Nome",
+    "capacity": "Slot",
+    "maxWait": "Attesa massima (s)",
+    "maxWaitNone": "Nessun limite",
+    "machine": "Condiviso da tutti i progetti di questa macchina",
+    "commands": "Comandi",
+    "commandsHint": "Nomi di eseguibili separati da virgole. Gli agenti di questo progetto li eseguono automaticamente tramite il loro slot.",
+    "match": "Righe di comando",
+    "matchHint": "Un modello per riga; * corrisponde a qualsiasi testo. A un agente che esegue una riga corrispondente senza sr-slot viene chiesto di avvolgerla.",
+    "remove": "Rimuovi {{name}}",
+    "addPreset": "Aggiungi il preset heavy",
+    "presetHint": "Uno slot per il lavoro pesante su tutta la macchina",
+    "addClass": "Aggiungi una classe",
+    "save": "Salva",
+    "saved": "Slot di esecuzione salvati",
+    "saveFailed": "Impossibile salvare gli slot di esecuzione",
+    "invalid": "Controlla ogni classe: un nome di lettere minuscole, cifre e -, da 1 a 16 slot e un numero intero di secondi o niente per l'attesa."
   },
   "missionAgent": {
     "title": "Agente di missione",
@@ -723,7 +630,7 @@
   },
   "projectAgentInstructions": {
     "title": "Istruzioni dell'agente",
-    "description": "Come l'agente di Specrails ragiona e lavora in questo progetto: nelle missioni e quando programma in Intent.",
+    "description": "Come l'agente di Specrails ragiona e lavora in questo progetto: nelle missioni e mentre costruisce una Spec.",
     "effective": {
       "label": "L'agente segue",
       "project": "Quelle di questo progetto",
@@ -763,6 +670,93 @@
       "descriptionGlobal": "Le sue istruzioni vengono eliminate e l'agente torna a usare quelle globali in questo progetto.",
       "descriptionNone": "Le sue istruzioni vengono eliminate. Senza istruzioni globali, l'agente usa solo il suo comportamento di base.",
       "confirm": "Elimina e usa le globali"
+    }
+  },
+  "sessionRenewal": {
+    "title": "Nuove sessioni ai passi del piano",
+    "label": "Prosegui la costruzione di una spec in una nuova sessione",
+    "hint": "Le costruzioni lunghe di una spec rileggono tutto il contesto a ogni richiesta. Al passo successivo del piano, superata una delle soglie, l’agente scrive un passaggio di consegne e prosegue in una nuova sessione sullo stesso branch. Attivo per impostazione predefinita; le missioni normali non cambiano.",
+    "projectHint": "Facoltativo. Sostituisce l’impostazione dell’app per le costruzioni di spec di questo progetto.",
+    "modeLabel": "Quando proseguire in una nuova sessione",
+    "mode": {
+      "inherit": "Come l’app",
+      "stepBoundary": "A un passo del piano, oltre una soglia",
+      "off": "Mai"
+    },
+    "atPercent": "Contesto usato",
+    "atTokens": "o dimensione del contesto",
+    "thousandTokens": "migliaia di token",
+    "tokensHint": "Quella che arriva prima. Una finestra di contesto ampia costa di più per richiesta, quindi il limite di dimensione vale anche con una quota bassa.",
+    "saveFailed": "Impossibile salvare l’impostazione delle nuove sessioni"
+  },
+  "interfaceLevel": {
+    "title": "Interfaccia",
+    "description": "Una nuova installazione parte come una chat, come in Claude Code o Codex. Board, spec e rail compaiono quando diventano utili e non si nascondono più una volta usati.",
+    "auto": "Adatta a ciò che uso",
+    "autoHint": "I concetti compaiono quando servono",
+    "full": "Mostra tutto",
+    "fullHint": "Tutte le aree fin dall'inizio",
+    "existing": "Questa installazione era già in uso, quindi mantiene l'interfaccia completa.",
+    "tipsTitle": "Suggerimenti per chi arriva da Claude Code o Codex",
+    "resetHints": "Mostra di nuovo i suggerimenti",
+    "resetHintsDone": "I suggerimenti ricompariranno la prossima volta che incontri ogni concetto.",
+    "failed": "Impossibile salvare l'impostazione dell'interfaccia.",
+    "loadFailed": "Impossibile leggere l'impostazione dell'interfaccia."
+  },
+  "userEnvironment": {
+    "line": "In uso {{parts}}",
+    "provider": "la tua configurazione di {{provider}}: {{items}}",
+    "notCarried": "la tua configurazione di {{provider}} non viene applicata",
+    "details": "Dettagli",
+    "hide": "Nascondi dettagli",
+    "more": "+{{count}} altri",
+    "project": "Proprio di questo progetto: {{items}}",
+    "conflictsTitle": "Specrails imposta di proposito",
+    "carryLabel": "Porta la mia configurazione di Claude Code nelle sessioni di Specrails",
+    "carryHint": "Le missioni (e le Spec che costruiscono dal vivo) ricevono i tuoi hook (accanto all’hook di sicurezza di Specrails), plugin, skill, sotto-agenti, comandi e CLAUDE.md. Le Spec costruite da sole mantengono la configurazione propria di Specrails.",
+    "saveFailed": "Impossibile salvare l'impostazione",
+    "count": {
+      "mcpServers_one": "{{count}} server MCP",
+      "mcpServers_other": "{{count}} server MCP",
+      "skills_one": "{{count}} skill",
+      "skills_other": "{{count}} skill",
+      "commands_one": "{{count}} comando",
+      "commands_other": "{{count}} comandi",
+      "agents_one": "{{count}} sotto-agente",
+      "agents_other": "{{count}} sotto-agenti",
+      "plugins_one": "{{count}} plugin",
+      "plugins_other": "{{count}} plugin",
+      "hooks_one": "{{count}} hook",
+      "hooks_other": "{{count}} hook"
+    },
+    "kinds": {
+      "instructions": "Istruzioni",
+      "mcpServers": "Server MCP",
+      "skills": "Skill",
+      "commands": "Comandi",
+      "agents": "Sotto-agenti",
+      "plugins": "Plugin",
+      "hooks": "Hook"
+    },
+    "sessions": {
+      "carried": "Portata nelle missioni.",
+      "native": "Letta in modo nativo da ogni sessione di Specrails.",
+      "off": "Non portata: disattivata."
+    },
+    "conflict": {
+      "model": "Modello {{yours}}: le sessioni usano il modello scelto in Specrails.",
+      "effort": "Impegno {{yours}}: le sessioni usano l'impegno scelto in Specrails.",
+      "permission_mode": "Modalità permessi {{yours}}: Specrails imposta la propria per superficie (missioni in sola lettura, accesso completo in Intent e nelle copie delle Spec, con il suo hook di sicurezza sopra).",
+      "permission_rules": "{{yours}} regole di permesso non vengono portate: una richiesta bloccherebbe una sessione non presidiata.",
+      "output_style": "Stile di output {{yours}}: le sessioni usano il prompt di sistema di Specrails.",
+      "approval_policy": "Criterio di approvazione {{yours}}: le sessioni girano con never; decidono i controlli di Specrails.",
+      "sandbox_mode": "Sandbox {{yours}}: Specrails sceglie la sandbox per superficie.",
+      "env_not_carried": "{{yours}} variabili env delle impostazioni non vengono copiate nelle cartelle di sessione (i valori possono essere segreti).",
+      "hooks_disabled": "Le tue impostazioni disattivano tutti gli hook, quindi nessuno viene portato.",
+      "specrails_mcp_duplicate": "{{yours}} è il server MCP di Specrails: le sessioni usano il proprio.",
+      "mcp_off_in_specrails": "Disattivati in Specrails (Connettori o server di questo progetto): {{yours}}.",
+      "local_mcp_not_loaded": "I server aggiunti solo a questo progetto (claude mcp add) non vengono caricati: {{yours}}.",
+      "carry_off": "Portare la tua configurazione è disattivato."
     }
   }
 }

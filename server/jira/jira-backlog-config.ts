@@ -3,8 +3,8 @@
 // mutates. This is the mechanism that keeps core at ZERO changes:
 //   - provider:"local"  → core reads `.specrails/local-tickets.json` (the cache).
 //   - write_access:false → core's implement pipeline enters its read-only branch
-//     and never mutates ticket status nor talks to Jira; Desktop's
-//     applyJobOutcomeToTickets + the Jira outbox are the sole status authority.
+//     and never mutates ticket status nor talks to Jira; Desktop and the Jira
+//     outbox are the sole status authority.
 //
 // We deliberately write provider:"local" (NOT "jira") so core never authenticates
 // to Jira — Desktop is the only thing that holds the credential.

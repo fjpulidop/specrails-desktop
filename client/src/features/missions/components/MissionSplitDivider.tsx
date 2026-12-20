@@ -5,7 +5,7 @@ import type { PaneRect, SplitDirection } from '../lib/mission-split-tree'
 
 const pct = (value: number) => `${value * 100}%`
 /** Hit area across the hairline, in px. */
-export const DIVIDER_HIT = 8
+const DIVIDER_HIT = 8
 
 export function dividerStyle(direction: SplitDirection, box: PaneRect, ratio: number): CSSProperties {
   return direction === 'row'

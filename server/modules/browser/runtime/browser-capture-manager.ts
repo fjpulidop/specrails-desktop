@@ -90,13 +90,13 @@ interface BrowserSession {
 }
 
 /** One per-breakpoint screenshot in a multi-breakpoint capture. */
-export interface BreakpointCapture {
+interface BreakpointCapture {
   attachment: Attachment
   dataUrl: string
   viewport: { width: number; height: number }
 }
 
-export interface CaptureResult {
+interface CaptureResult {
   screenshot: Attachment
   domAttachment: Attachment
   dom: CapturedDom
@@ -109,7 +109,7 @@ export interface CaptureResult {
   breakpoints?: Record<string, BreakpointCapture>
 }
 
-export interface BrowserCaptureManagerOptions {
+interface BrowserCaptureManagerOptions {
   projectId: string
   projectSlug: string
   db: DbInstance

@@ -3,7 +3,6 @@ import { initDb } from '../../../db'
 import {
   appendMark,
   listMarks,
-  deleteForSession,
   pruneSessionFifo,
   markOpenAsKilled,
   closeOpenMark,
@@ -63,14 +62,6 @@ describe('terminal-marks-store', () => {
     appendMark(db, { sessionId: 's1', startedAt: 1 })
     pruneSessionFifo(db, 's1', 100)
     expect(listMarks(db, 's1').length).toBe(1)
-  })
-
-  it('deleteForSession wipes only that session', () => {
-    appendMark(db, { sessionId: 's1', startedAt: 1 })
-    appendMark(db, { sessionId: 's2', startedAt: 1 })
-    deleteForSession(db, 's1')
-    expect(listMarks(db, 's1').length).toBe(0)
-    expect(listMarks(db, 's2').length).toBe(1)
   })
 
   it('markOpenAsKilled sets finished_at on dangling rows', () => {

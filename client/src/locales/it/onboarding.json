@@ -7,7 +7,7 @@
   },
   "dialog": {
     "title": "Prova Specrails su un progetto di esempio",
-    "description": "Un piccolo gioco e tre spec già pronte. Vedrai una spec percorrere un rail fino a un pacchetto di revisione, senza toccare il tuo codice.",
+    "description": "Un piccolo gioco e tre spec già pronte. Vedrai una spec costruita su un rail e consegnata, senza toccare il tuo codice.",
     "gets": {
       "repo": "Un piccolo gioco web ({{name}}) nel suo repository git",
       "specs": "Tre spec già pronte sulla tua bacheca",
@@ -35,8 +35,7 @@
     "plan": "Usa il tuo piano, nessun costo extra · {{time}} (stima)",
     "metered": "≈ {{usd}} · {{time}} (stima)",
     "unknown": "≈ {{usd}} se fatturato a consumo · {{time}} (stima)",
-    "using": "{{model}} su {{provider}}",
-    "cap": "Si ferma e chiede prima di superare {{cap}}."
+    "using": "{{model}} su {{provider}}"
   },
   "guide": {
     "label": "Guida del progetto di esempio",
@@ -45,7 +44,7 @@
     "back": "Indietro",
     "next": "Avanti",
     "done": "Fatto",
-    "ending": "Questo è tutto il ciclo. Ora applicalo al tuo codice.",
+    "ending": "Questo è tutto il percorso. Ora applicalo al tuo codice.",
     "addOwn": "Ora aggiungi il tuo progetto",
     "remove": "Rimuovi l'esempio"
   },
@@ -56,11 +55,11 @@
     },
     "rail": {
       "title": "Il rail",
-      "body": "Un rail porta una spec fino a una modifica completa: la scrive, la testa e poi si ferma per te. Avvia la prima."
+      "body": "Un rail costruisce una Spec da solo fino a una modifica finita: dimostra ogni criterio di accettazione, poi la consegna. Avvia la prima."
     },
     "review": {
       "title": "La revisione",
-      "body": "Nulla viene unito da solo. Quando l'esecuzione finisce, un pacchetto di revisione mostra cosa è cambiato e ti lascia accettarlo o scartarlo."
+      "body": "Niente viene unito da solo. Quando il rail consegna, la pull request della Spec ti aspetta: decidi tu cosa farne."
     }
   },
   "run": {
@@ -70,17 +69,11 @@
     "recheck": "Controlla di nuovo",
     "recordingNote": "È una registrazione: nulla viene eseguito e nulla viene addebitato.",
     "started": "Avviata. Richiede circa {{low}}–{{high}} min; seguila nel rail.",
-    "engine": "Esegui su",
-    "engineLocal": "Motore locale ({{provider}})",
-    "engineCloud": "{{provider}}",
     "cta": "Esegui la prima spec",
     "launching": "Avvio…",
-    "preparing": "Preparazione dello spazio di lavoro del progetto. Ci vuole un attimo.",
-    "workspaceFailed": "Impossibile preparare lo spazio di lavoro.",
-    "retryWorkspace": "Riprova",
-    "overBudget": "Il budget di oggi è già stato raggiunto. Aumentalo in Analisi ▸ Budget, poi riprova.",
-    "failed": "Impossibile avviare l'esecuzione. Riprova.",
-    "failedDetail": "Impossibile avviare l'esecuzione: {{detail}}"
+    "overBudget": "Il limite di oggi è già stato raggiunto. Aumentalo in Analytics ▸ Limiti di spesa, poi riprova.",
+    "failed": "Impossibile avviare la spec. Riprova.",
+    "failedDetail": "Impossibile avviare la spec: {{detail}}"
   },
   "pill": {
     "label": "Progetto di esempio",
@@ -103,24 +96,24 @@
   },
   "recording": {
     "title": "Un'esecuzione registrata",
-    "description": "Come appare una prima esecuzione completata, dalla spec al pacchetto di revisione.",
+    "description": "Come si costruisce la prima spec, dalla spec alla consegna.",
     "badge": "Registrazione: nulla è in esecuzione e nulla viene addebitato",
     "logLabel": "Registro dell'esecuzione registrata",
     "lines": {
-      "setup": "Preparazione dell'ambiente",
-      "specPhase": "Fase: scrivere la modifica",
-      "specDone": "Modifica scritta per «Aggiungere un pulsante Ricomincia»",
-      "implementPhase": "Fase: implementare",
+      "setup": "Copia pronta sul proprio branch",
+      "specPhase": "L’agente legge la spec e pianifica la modifica",
+      "specDone": "Piano pronto per “Aggiungi un pulsante Ricomincia”",
+      "implementPhase": "Costruzione della modifica",
       "implementDone": "La build passa · 4 file modificati",
-      "testPhase": "Fase: test",
+      "testPhase": "Dimostrazione di ogni criterio di accettazione",
       "testDone": "5 test superati",
-      "reviewPhase": "Fase: revisione",
-      "shipped": "PRONTO PER LA REVISIONE · fiducia 91/100"
+      "reviewPhase": "Revisione indipendente della modifica",
+      "shipped": "Consegnata · la pull request aspetta la tua revisione"
     },
-    "packet": {
-      "title": "Pacchetto di revisione (registrato)",
-      "summary": "{{tests}} test superati · fiducia {{confidence}}/100. La modifica attende la tua decisione.",
-      "decision": "In un'esecuzione reale decidi qui: accettare la modifica o scartarla. Nulla viene unito senza di te."
+    "delivery": {
+      "title": "Pull request (registrata)",
+      "summary": "{{tests}} test superati · ogni criterio di accettazione dimostrato. La modifica attende la tua decisione.",
+      "decision": "Sul serio, la pull request della spec ti aspetta qui: decidi tu cosa farne. Nulla viene unito senza di te."
     },
     "replay": "Riproduci di nuovo",
     "close": "Chiudi"
@@ -148,13 +141,31 @@
         "title": "Ti diamo il benvenuto",
         "body": "Di’ a un agente cosa vuoi costruire, mettetevi d’accordo e rivedi il risultato prima di integrarlo. Questo breve tour ti mostra dove si trova tutto."
       },
+      "beyond": {
+        "title": "Cosa aggiunge Specrails alla tua CLI",
+        "body": "La chat funziona come Claude Code o Codex. Intorno, Specrails aggiunge:",
+        "items": {
+          "parallel": {
+            "title": "Lavoro isolato e in parallelo",
+            "body": "Ogni Spec è costruita nella propria copia, così più Spec possono procedere insieme e il tuo branch resta pulito."
+          },
+          "overnight": {
+            "title": "Costruisce da solo di notte",
+            "body": "I rail continuano a costruire e verificare mentre dormi, entro i limiti che imposti."
+          },
+          "phone": {
+            "title": "Sul telefono",
+            "body": "Segui il lavoro e rispondi alle domande da Companion."
+          },
+          "delivery": {
+            "title": "Consegnato come PR",
+            "body": "Il lavoro termina con una pull request rivista o un merge locale, mai con un push a sorpresa."
+          }
+        }
+      },
       "composer": {
         "title": "Inizia chiedendo",
         "body": "Questa è Missione, dove si lavora conversando. Scrivi cosa vuoi con parole tue: l’agente legge il progetto e fa il lavoro in questa conversazione."
-      },
-      "level": {
-        "title": "I limiti li decidi tu",
-        "body": "Osserva legge soltanto. Modifica crea e cambia cose reversibili. Opera avvia anche esecuzioni di IA, a pagamento. Autonomo può anche eliminare e arrestare. Clicca per cambiare."
       },
       "engine": {
         "title": "Dove e con quale IA",
@@ -162,7 +173,7 @@
       },
       "start": {
         "title": "Non sai da dove iniziare?",
-        "body": "Parti da un problema e l’agente concorda con te cosa costruire. Poi scegli: Esplora, per farlo insieme, o Delega, per affidarglielo e rivederlo alla fine."
+        "body": "Parti da un problema: l’agente concorda con te cosa costruire e lo scrive come Intent. Salvato, diventa una Spec, costruita con te o da sola su un rail."
       },
       "projects": {
         "title": "I tuoi progetti e missioni",
@@ -170,11 +181,8 @@
       },
       "panel": {
         "title": "Il lavoro, da vicino",
-        "body": "Questo pannello mostra job, spec, costi, browser, terminale e file del progetto senza uscire dalla missione."
-      },
-      "loops": {
-        "title": "Loop e plugin",
-        "body": "Un loop è la ricetta che un’esecuzione segue: per esempio pianificare, costruire, verificare e rivedere. Usa quelli inclusi o creane di tuoi. I plugin aggiungono altri strumenti."
+        "body": "Questo pannello laterale mostra rail, spec, costi, browser, terminale e file del progetto senza lasciare la missione.",
+        "bodyGuided": "Questo pannello laterale mostra costi, browser, terminale e file del progetto senza lasciare la missione. Spec e rail si aggiungono quando ne avrai."
       },
       "topbar": {
         "title": "Tutto il resto, quassù",
@@ -200,24 +208,31 @@
       },
       "rail": {
         "title": "I rail fanno il lavoro",
-        "body": "Trascina una spec su un rail. Il rail la costruisce in una copia separata del codice, così possono lavorarne diversi insieme."
-      },
-      "launch": {
-        "title": "Premi avvia",
-        "body": "Ogni rail ha la sua IA e il suo loop, che puoi cambiare. Avviane uno, oppure usa Lancia tutti per avviare quelli pronti."
+        "body": "Qui compaiono le Spec costruite da sole, sui rail: ognuna con il suo stato, tempo e spesa rispetto al limite e l’ultima riga del supervisore."
       },
       "review": {
         "title": "L’ultima parola è tua",
-        "body": "Alla fine il rail chiede la tua revisione: cosa è cambiato e come è stato verificato. Accetta, chiedi modifiche o scarta."
+        "body": "Quando un rail consegna, la pull request della Spec ti aspetta. Quando uno si ferma, la posta in arrivo dice perché e cosa puoi fare."
       },
       "pages": {
         "title": "Il resto del progetto",
-        "body": "Job, analytics, codice e le impostazioni di questo progetto."
+        "body": "Analytics, codice e impostazioni di questo progetto."
       },
       "chat": {
         "title": "L’agente è anche qui",
         "body": "Chiedigli quello che vuoi senza uscire dalla Board. È tutto!"
       }
+    }
+  },
+  "concepts": {
+    "label": "Se arrivi da Claude Code o Codex",
+    "from": "Arrivi da Claude Code o Codex?",
+    "glossary": "Glossario",
+    "dismiss": "Nascondi questo suggerimento",
+    "hint": {
+      "mission": "Una mission è la tua chat: la stessa conversazione della tua CLI, con il tuo repository e tutta la cronologia.",
+      "spec": "Una spec è il prompt che incolleresti, scritto e con criteri di accettazione che un rail costruisce e verifica.",
+      "rail": "Un rail è una sessione che lasci in esecuzione: l’agente costruisce una spec da solo, entro le sue regole, fino alla consegna."
     }
   }
 }

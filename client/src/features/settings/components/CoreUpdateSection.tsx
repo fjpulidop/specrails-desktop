@@ -5,6 +5,7 @@ import { Download, RefreshCw, CheckCircle2, Loader2 } from 'lucide-react'
 import { useSharedWebSocket } from '../../../hooks/useSharedWebSocket'
 import { UPDATE_CHANNEL_CHANGED_EVENT } from '../../../lib/app-updater'
 import { Button } from '../../../components/ui/button'
+import { Switch } from '../../../components/ui/switch'
 import { SettingsCard } from './SettingsCard'
 
 import { notifyError } from '../../../lib/notify-error'
@@ -18,21 +19,30 @@ interface CoreUpdateStatus {
   lastCheckedAt: number | null
   runtimeVersion?: string | null
   runtimeSource?: 'override' | 'managed' | 'bundled' | 'local' | 'global' | null
-  frameworkVersion?: string | null
   runtimeError?: string | null
   pendingVersion?: string | null
   migrationError?: string | null
   channel?: 'latest' | 'stable'
   resolvedDistTag?: 'latest' | 'stable' | null
   channelFallback?: boolean
+  /** A published Core newer than latestVersion that needs a newer Desktop. */
+  needsNewerDesktop?: string | null
+  autoUpdate?: {
+    enabled: boolean
+    active: boolean
+    inactiveReason: 'developer-core' | 'not-packaged' | null
+    waitingForIdle: boolean
+    lastError: string | null
+  }
 }
 
 type ProgressPhase = 'downloading' | 'materializing' | 'done' | 'error' | null
 
 /**
- * App-global specrails-core update channel. Detects a newer published core
- * (npm latest > installed `framework/current`) and applies it WITHOUT restarting
- * the app — the swap re-points every project workspace at the new framework.
+ * App-global specrails-core update channel. Detects the newest published Core
+ * this Desktop can run (npm, capped by the channel, filtered by the Desktop level)
+ * and applies it WITHOUT restarting the app. In the installed app Core updates itself by
+ * default when nothing is running; the switch turns that off.
  * Mirrors the other GlobalSettings sections; progress streams over the shared
  * WebSocket (`core_update.progress`, no projectId).
  */
@@ -43,6 +53,7 @@ export function CoreUpdateSection() {
   const [checking, setChecking] = useState(false)
   const [phase, setPhase] = useState<ProgressPhase>(null)
   const [loadError, setLoadError] = useState(false)
+  const [savingAuto, setSavingAuto] = useState(false)
   const requestGeneration = useRef(0)
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -83,7 +94,6 @@ export function CoreUpdateSection() {
   useEffect(() => {
     const handler = (raw: unknown): void => {
       const msg = raw as Record<string, unknown>
-      if (msg.type === 'framework.updated') { void refreshRef.current(); return }
       if (msg.type !== 'core_update.progress') return
       const p = msg.phase as ProgressPhase
       setPhase(p)
@@ -147,6 +157,22 @@ export function CoreUpdateSection() {
   }, [t])
   onUpdateRef.current = onUpdate
 
+  const setAuto = useCallback(async (next: boolean): Promise<void> => {
+    setSavingAuto(true)
+    setStatus((current) => current?.autoUpdate ? { ...current, autoUpdate: { ...current.autoUpdate, enabled: next } } : current)
+    try {
+      const res = await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ coreAutoUpdate: next }) })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      toast.success(next ? t('coreUpdate.autoOn') : t('coreUpdate.autoOff'))
+    } catch (err) {
+      setStatus((current) => current?.autoUpdate ? { ...current, autoUpdate: { ...current.autoUpdate, enabled: !next } } : current)
+      notifyError(t('coreUpdate.autoSaveFailed'), { detail: err instanceof Error ? err.message : undefined, retry: () => void setAuto(next) })
+    } finally {
+      setSavingAuto(false)
+      void refresh()
+    }
+  }, [refresh, t])
+
   const loadErrorNotice = (
     <p role="alert" className="text-xs text-destructive">
       {t('coreUpdate.loadError')}{' '}
@@ -167,6 +193,8 @@ export function CoreUpdateSection() {
 
   const current = status.currentVersion ?? '—'
   const target = status.pendingVersion ?? status.latestVersion
+  const auto = status.autoUpdate
+  const autoLabel = t('coreUpdate.autoLabel')
 
   return (
     <SettingsCard title={t('coreUpdate.heading')}>
@@ -231,6 +259,29 @@ export function CoreUpdateSection() {
                 </Button>
               )}
             </div>
+            {auto?.active ? (
+              <div className="flex items-center justify-between gap-4">
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-label">{autoLabel}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {!auto.enabled
+                      ? t('coreUpdate.autoOffHint')
+                      : auto.waitingForIdle && status.latestVersion
+                        ? t('coreUpdate.autoWaiting', { version: status.latestVersion })
+                        : t('coreUpdate.autoOnHint')}
+                  </p>
+                </div>
+                <Switch checked={auto.enabled} onCheckedChange={(next) => void setAuto(next)} aria-label={autoLabel} disabled={savingAuto} />
+              </div>
+            ) : auto?.inactiveReason === 'developer-core' ? (
+              <p className="text-xs text-muted-foreground">{t('coreUpdate.autoDeveloperCore')}</p>
+            ) : null}
+            {status.needsNewerDesktop && (
+              <p className="text-xs text-muted-foreground">{t('coreUpdate.needsNewerDesktop', { version: status.needsNewerDesktop })}</p>
+            )}
+            {auto?.active && auto.enabled && auto.lastError && (
+              <p className="text-xs text-muted-foreground">{auto.lastError}</p>
+            )}
             {status.channel === 'stable' && status.channelFallback && (
               <p className="text-xs text-muted-foreground">{t('coreUpdate.stableFallback')}</p>
             )}

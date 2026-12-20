@@ -1,5 +1,14 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../../../auth', () => ({ loadOrGenerateToken: () => 'integrations-v2-test-token' }))
+// The app's own tests run through specrails_background's handler; whether the agent builds its own Spec is the background tool's rule.
+const background = vi.hoisted(() => ({ calls: [] as Array<Record<string, unknown>>, building: false }))
+vi.mock('../../tools/background', () => ({
+  backgroundTool: () => ({ handler: async (_ctx: unknown, args: Record<string, unknown>) => {
+    background.calls.push(args)
+    return args.action === 'mobile_tests' ? { ok: true, runId: 't-1', hint: 'Read it.' } : { runId: args.runId, state: 'failed', suites: [{ name: 'unit', total: 4, failed: 1 }], hint: 'x' }
+  } }),
+  flowBackgroundException: () => background.building,
+}))
 
 import type { AddressInfo } from 'net'
 import type { Server } from 'http'
@@ -8,12 +17,13 @@ import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { call, createHarness, type Harness } from '../__fixtures__/harness'
 import { registerV2Tool } from '../core/registry'
 import { approxTokens } from '../core/size-guard'
-import { matchesPointer } from '../core/untrusted'
+import { matchesPointer } from '../__fixtures__/untrusted-pointer'
 import { v2Catalog } from '../index'
 import { integrationsTool } from './integrations'
+import { WEBHOOK_EVENTS } from '../../../desktop-db'
 
-// The tool → loopback HTTP → a stub of the app routes (Jira, plugins, loops,
-// code, git, webhooks, mobile). No real Jira, GitHub or webhook endpoint is touched.
+// The tool → loopback HTTP → a stub of the app routes (Jira, plugins, code,
+// git, webhooks, the phone gateway). No real Jira, GitHub or webhook endpoint is touched.
 
 type Reply = { status?: number; body: unknown } | ((req: express.Request) => { status?: number; body: unknown })
 const routes = new Map<string, Reply>()
@@ -199,97 +209,36 @@ describe('plugins and Headroom', () => {
     expect((await tool({ action: 'plugins_update', id: 'tapflow' })).envelope.error.code).toBe('invalid_input')
   })
 
-  it('starts a mobile test on a delivery and returns the run to wait on', async () => {
-    route(`POST ${P}/mobile-test/start`, { status: 202, body: { runId: 'r-42' } })
-    const started = await tool({ action: 'mobile_test', options: { delivery: 'd-7', platforms: ['ios', 'android', 'web'] } })
-    expect(started.envelope.ok).toBe(true)
-    expect(calls(`POST ${P}/mobile-test/start`)[0].body).toEqual({ deliveryId: 'd-7', platforms: ['ios', 'android'] })
-    expect(started.envelope.data.run).toMatch(/^run:.+\/r-42$/)
-    expect((await tool({ action: 'mobile_test', options: { platforms: ['ios'] } })).envelope.error.code).toBe('invalid_input')
-    expect((await tool({ action: 'mobile_test', options: { delivery: 'd-7', platforms: ['web'] } })).envelope.error.code).toBe('invalid_input')
+  it('runs the app\'s own tests through the background tool and reads a run by its id', async () => {
+    background.calls.length = 0
+    const started = await tool({ action: 'mobile_tests', options: { platforms: ['ios', 'web'], scope: 'unit' } })
+    expect(started.envelope.data).toEqual({ runId: 't-1', project: 'shop-api' })
+    expect(background.calls[0]).toEqual({ action: 'mobile_tests', projectId: 'p1', platforms: ['ios'], filter: { scope: 'unit' } })
+    const status = await tool({ action: 'mobile_tests_status', options: { runId: 't-1' } })
+    expect(status.envelope.data).toMatchObject({ runId: 't-1', state: 'failed' })
+    expect(status.envelope.data.hint).toBeUndefined()
+    expect(status.envelope.summary).toContain('1')
+    expect((await tool({ action: 'mobile_tests_status' })).envelope.error.code).toBe('invalid_input')
   })
 
-  it('[spec:mobile-device-testing/agent-runs-the-app] lets a mission agent run its own Intent session on a device, at any permission level', async () => {
-    route(`POST ${P}/mobile-test/start`, { status: 202, body: { runId: 'r-44' } })
-    const flow = { state: 'active', step: null, worktreePath: '/intent/w' }
-    const context = { project: { id: 'p1' }, flow: { getByConversation: (id: string) => (id === 'conv-intent' ? flow : null) } }
-    Object.assign(h.ctx, { firstPartyAgent: true, originConversationId: 'conv-intent', agentTierLevel: 0, requestProjectId: 'p1' })
-    const getContext = h.ctx.registry.getContext
-    h.ctx.registry.getContext = ((id: string) => (id === 'p1' ? context : getContext(id))) as never
-    const started = await tool({ action: 'mobile_test', options: { target: 'mission', platforms: ['android'] } })
-    expect(started.envelope.ok).toBe(true)
-    // The mission comes from the agent's capability, never from its arguments.
-    expect(calls(`POST ${P}/mobile-test/start`)[0].body).toEqual({ target: { kind: 'mission' }, platforms: ['android'], conversationId: 'conv-intent' })
-    // Testing the app it builds there is the same grant: its own tests, reload, device and flows.
-    route(`POST ${P}/mobile-test/tests/run`, { status: 202, body: { runId: 't-1' } })
-    expect((await tool({ action: 'mobile_tests' })).envelope.ok).toBe(true)
-    route(`POST ${P}/mobile-test/flows/run`, { status: 202, body: { files: ['a.yaml'], device: 'pixel' } })
-    expect((await tool({ action: 'mobile_flows_run' })).envelope.error?.code).not.toBe('unauthorized')
-    // Observe level outside an Intent: the write tier still applies.
-    flow.state = 'paused'
-    expect((await tool({ action: 'mobile_test', options: { target: 'mission', platforms: ['ios'] } })).envelope.error.code).toBe('unauthorized')
-    expect((await tool({ action: 'mobile_tests' })).envelope.error.code).toBe('unauthorized')
+  it('lets a mission agent run the app\'s tests live or alone, in the Spec it builds or in the project (a write)', async () => {
+    try {
+      for (const mode of ['live', 'alone'] as const) {
+        Object.assign(h.ctx, { firstPartyAgent: true, originConversationId: 'conv-build', agentMode: mode, requestProjectId: 'p1' })
+        background.building = true
+        expect((await tool({ action: 'mobile_tests' })).envelope.ok).toBe(true)
+        background.building = false
+        expect((await tool({ action: 'mobile_tests' })).envelope.ok).toBe(true)
+      }
+    } finally {
+      background.building = false
+      Object.assign(h.ctx, { firstPartyAgent: undefined, originConversationId: undefined, agentMode: undefined, requestProjectId: undefined })
+    }
   })
 
-  it('[spec:mobile-device-testing/mcp-control] controls a mobile test end to end: options, status, open and release its device', async () => {
-    route(`GET ${P}/mobile-test/options`, { body: { ready: true, hostTasks: true, checkout: { branch: 'main', platforms: ['ios', 'android'], recommended: 'ios' }, deliveries: [], branches: ['main'], devices: [{ id: 'avd:tapflow-phone', name: 'tapflow-phone', platform: 'android', booted: false }] } })
-    route(`GET ${P}/mobile-test/runs/r-7`, { body: { runId: 'r-7', state: 'launched', summary: 'Android on tapflow-phone', devices: [{ platform: 'android', name: 'tapflow-phone', id: 'avd:tapflow-phone', sessionId: 's', buildId: 8 }] } })
-    route(`POST ${P}/mobile-test/runs/r-7/open-device`, { body: { ok: true, device: { name: 'tapflow-phone' } } })
-    route(`POST ${P}/mobile-test/runs/r-7/release-device`, { body: { ok: true, device: { name: 'tapflow-phone' }, now: true } })
-    const options = await tool({ action: 'mobile_options' })
-    expect(options.envelope.ok).toBe(true)
-    expect(options.envelope.data.devices).toHaveLength(1)
-    const status = await tool({ action: 'mobile_status', ref: 'run:p1/r-7' })
-    expect(status.envelope.data).toMatchObject({ state: 'launched', summary: 'Android on tapflow-phone' })
-    expect((await tool({ action: 'mobile_open_device', ref: 'run:p1/r-7', options: { platform: 'android' } })).envelope.ok).toBe(true)
-    expect(calls(`POST ${P}/mobile-test/runs/r-7/open-device`)[0].body).toEqual({ platform: 'android' })
-    expect((await tool({ action: 'mobile_release_device', ref: 'r-7', options: { now: true } })).envelope.ok).toBe(true)
-    expect(calls(`POST ${P}/mobile-test/runs/r-7/release-device`)[0].body).toEqual({ now: true })
-    expect((await tool({ action: 'mobile_status' })).envelope.error.code).toBe('invalid_input')
-    route(`POST ${P}/mobile-test/runs/r-7/again`, { status: 202, body: { runId: 'r-8' } })
-    route(`POST ${P}/mobile-test/dismiss`, { body: { ok: true } })
-    const again = await tool({ action: 'mobile_again', ref: 'run:p1/r-7', options: { temporarySigning: true } })
-    expect(again.envelope.refs.run).toMatch(/r-8$/)
-    expect(calls(`POST ${P}/mobile-test/runs/r-7/again`)[0].body).toEqual({ temporarySigning: true })
-    expect((await tool({ action: 'mobile_dismiss', options: { delivery: 'd-1' } })).envelope.ok).toBe(true)
-    expect(calls(`POST ${P}/mobile-test/dismiss`)[0].body).toEqual({ deliveryId: 'd-1' })
-  })
-
-  it('[spec:mobile-flows/agent-manages-flows] manages a mission\'s flows by its ref, with the mission\'s project', async () => {
-    // A mission pinned to another project than the session's: its ref alone names the project.
-    h = createHarness({ projects: [{ id: 'p1', slug: 'shop-api', name: 'Shop API', path: '/tmp/v2-shop-api' }, { id: 'p2', slug: 'phone-app', name: 'Phone App', path: '/tmp/v2-phone-app' }] })
-    h.ctx.desktopPort = port
-    h.ctx.sessionState = { activeProjectId: null, sessionKey: 'session-a' } as never
-    registerV2Tool(h.server, h.ctx, integrationsTool, { catalog: v2Catalog() })
-    client = await h.connect()
-    const P2 = '/api/projects/p2'
-    route('GET /api/agent/conversations/m-1', { body: { conversation: { id: 'm-1', pinned_project_id: 'p2' } } })
-    route(`GET ${P2}/flow/f-9`, { body: { flow: { id: 'f-9', conversationId: 'm-1' } } })
-    route(`GET ${P2}/mobile-test/flows`, { body: { flows: [{ file: 'add-task.yaml', name: 'Add task', description: 'Adds a task', tags: [], steps: ['launchApp'], error: null, lastResult: { status: 'failed', detail: 'x', at: 't' } }] } })
-    route(`PUT ${P2}/mobile-test/flows/Add%20task`, { status: 201, body: { ok: true, file: 'add-task.yaml', created: true } })
-    route(`POST ${P2}/mobile-test/flows/run`, { status: 202, body: { ok: true, files: ['add-task.yaml'], device: 'tapflow-phone' } })
-    route(`DELETE ${P2}/mobile-test/flows/add-task.yaml`, { body: { ok: true } })
-    const listed = await tool({ action: 'mobile_flows', options: { mission: 'mission:m-1' } })
-    expect(listed.envelope.ok).toBe(true)
-    expect(calls(`GET ${P2}/mobile-test/flows`)[0].query).toEqual({ conversationId: 'm-1' })
-    expect((await tool({ action: 'mobile_flow_save', options: { mission: 'intent:phone-app/f-9', name: 'Add task', yaml: 'steps: [launchApp]', description: 'Adds a task' } })).envelope.ok).toBe(true)
-    expect(calls(`PUT ${P2}/mobile-test/flows/`)[0].body).toEqual({ name: 'Add task', yaml: 'steps: [launchApp]', description: 'Adds a task', conversationId: 'm-1' })
-    expect((await tool({ action: 'mobile_flows_run', options: { mission: 'mission:m-1', files: ['add-task.yaml'] } })).envelope.ok).toBe(true)
-    expect(calls(`POST ${P2}/mobile-test/flows/run`)[0].body).toEqual({ files: ['add-task.yaml'], conversationId: 'm-1' })
-    expect((await tool({ action: 'mobile_flow_delete', options: { mission: 'mission:m-1', file: 'add-task.yaml' } })).envelope.ok).toBe(true)
-  })
-
-  it('refuses the mission target to a client that is not a mission agent', async () => {
-    expect((await tool({ action: 'mobile_test', options: { target: 'mission', platforms: ['ios'] } })).envelope.error.code).toBe('invalid_input')
-  })
-
-  it('[spec:mobile-device-testing/run-from-loops] starts a mobile test on the checkout or a branch, with chosen devices', async () => {
-    route(`POST ${P}/mobile-test/start`, { status: 202, body: { runId: 'r-43' } })
-    expect((await tool({ action: 'mobile_test', options: { target: 'checkout', platforms: ['ios'], devices: { ios: 'SIM-1', web: 'x' } } })).envelope.ok).toBe(true)
-    expect(calls(`POST ${P}/mobile-test/start`)[0].body).toEqual({ target: { kind: 'checkout' }, platforms: ['ios'], devices: { ios: 'SIM-1' } })
-    expect((await tool({ action: 'mobile_test', options: { target: 'branch', branch: 'feat/x', platforms: ['android'] } })).envelope.ok).toBe(true)
-    expect(calls(`POST ${P}/mobile-test/start`)[1].body).toEqual({ target: { kind: 'branch', branch: 'feat/x' }, platforms: ['android'] })
-    expect((await tool({ action: 'mobile_test', options: { target: 'branch', platforms: ['android'] } })).envelope.error.code).toBe('invalid_input')
+  it('offers no mobile action but the app\'s own tests and the phone gateway', () => {
+    expect(Object.keys(integrationsTool.actions).filter((name) => name.startsWith('mobile')).sort()).toEqual(['mobile', 'mobile_tests', 'mobile_tests_status'])
+    expect(Object.keys(integrationsTool.actions).some((name) => name.startsWith('loops_'))).toBe(false)
   })
 
   it('confirms an uninstall', async () => {
@@ -299,51 +248,6 @@ describe('plugins and Headroom', () => {
     expect(first.envelope.error.code).toBe('confirmation_required')
     const done = await tool({ action: 'plugins_uninstall', id: 'plugin:serena', confirm: first.envelope.error.confirmToken })
     expect(done.envelope.ok).toBe(true)
-  })
-})
-
-describe('loops library', () => {
-  const LOOPS = Array.from({ length: 60 }, (_, i) => ({ id: `l${i}`, name: `Loop ${i}`, status: i % 2 ? 'published' : 'draft', graph: { nodes: Array(50).fill({ x: 1 }) }, updated_at: `t${i}` }))
-
-  it('pages a lean list (no graphs)', async () => {
-    route('GET /api/loops', { body: { loops: LOOPS } })
-    const first = await tool({ action: 'loops_list' })
-    expect(first.envelope.data.items).toHaveLength(25)
-    expect(first.envelope.data.items[0].graph).toBeUndefined()
-    expect(first.envelope.page.cursor).toBeTruthy()
-    expect(approxTokens(JSON.stringify(first.envelope))).toBeLessThan(1500)
-    const second = await tool({ action: 'loops_list', cursor: first.envelope.page.cursor })
-    expect(second.envelope.data.items[0].id).toBe('l25')
-  })
-
-  it('lists the built-in (factory) loops the app serves', async () => {
-    route('GET /api/loops/factory', { body: { factoryLoops: [{ id: 'factory:implement', name: 'Implement', description: 'Spec to PR', mode: 'implement', status: 'published', graph: { nodes: [] } }] } })
-    const { envelope } = await tool({ action: 'loops_templates', options: { kind: 'factory' } })
-    expect(envelope.data).toEqual({ kind: 'factory', items: [{ id: 'factory:implement', name: 'Implement', description: 'Spec to PR', status: 'published' }] })
-  })
-
-  it('creates, updates and forks through one save action', async () => {
-    route('POST /api/loops', { status: 201, body: { loop: { id: 'n1', name: 'New', status: 'draft' } } })
-    route('PUT /api/loops/n1', { body: { loop: { id: 'n1', name: 'Renamed', status: 'draft' } } })
-    route('POST /api/loops/factory/factory%3Aimplement/fork', { body: { loop: { id: 'n2', name: 'Fork', status: 'draft' } } })
-    expect((await tool({ action: 'loops_save', values: { name: 'New' } })).envelope.data.ref).toBe('loop:n1')
-    await tool({ action: 'loops_save', id: 'loop:n1', values: { name: 'Renamed' } })
-    expect(calls('PUT /api/loops/n1')[0].body).toEqual({ name: 'Renamed' })
-    await tool({ action: 'loops_save', id: 'factory:implement', options: { from: 'factory' } })
-    expect(calls('POST /api/loops/factory')).toHaveLength(1)
-  })
-
-  it('deletes loops and constants only after confirmation', async () => {
-    route('GET /api/loops/l1', { body: { loop: LOOPS[1] } })
-    route('DELETE /api/loops/l1', { body: { ok: true } })
-    route('DELETE /api/loops/constants/c1', { body: { ok: true } })
-    const first = await tool({ action: 'loops_delete', id: 'l1' })
-    expect(first.envelope.error.code).toBe('confirmation_required')
-    await tool({ action: 'loops_delete', id: 'l1', confirm: first.envelope.error.confirmToken })
-    expect(calls('DELETE /api/loops/l1')).toHaveLength(1)
-    const constant = await tool({ action: 'loops_constants', id: 'c1', options: { op: 'delete' } })
-    expect(constant.envelope.error.code).toBe('confirmation_required')
-    expect(calls('DELETE /api/loops/constants')).toHaveLength(0)
   })
 })
 
@@ -421,15 +325,24 @@ describe('git and GitHub', () => {
 
 describe('webhooks and mobile', () => {
   it('lists, creates, and confirms delete and test', async () => {
-    route('GET /api/webhooks', { body: { webhooks: [{ id: 'w1', url: 'https://hooks.example.com/x', events: ['job.completed'], enabled: true }] } })
+    route('GET /api/webhooks', { body: { webhooks: [{ id: 'w1', url: 'https://hooks.example.com/x', events: ['spec.delivered'], enabled: true }] } })
     route('POST /api/webhooks', { status: 201, body: { webhook: { id: 'w2' } } })
     route('POST /api/webhooks/w1/test', { body: { ok: true } })
     route('DELETE /api/webhooks/w1', { body: { ok: true } })
     expect((await tool({ action: 'webhooks' })).envelope.summary).toBe('1 webhooks.')
+    // It offers exactly the server's events (a Spec's moves) and refuses any other before writing.
+    expect((await tool({ action: 'webhooks' })).envelope.data.events).toEqual([...WEBHOOK_EVENTS])
+    for (const events of [['job.completed'], ['daily_budget_exceeded'], [], 'spec.started']) {
+      const refused = await tool({ action: 'webhooks', values: { url: 'https://h.example.com', events }, options: { op: 'create' } })
+      expect(refused.envelope.error.code).toBe('invalid_input')
+      expect(refused.envelope.error.message).toContain('spec.delivered')
+    }
+    expect((await tool({ action: 'webhooks', id: 'w1', values: { events: ['job.failed'] }, options: { op: 'update' } })).envelope.error.code).toBe('invalid_input')
+    expect(calls('POST /api/webhooks').length + calls('PATCH /api/webhooks').length).toBe(0)
     // A new URL receives the app's events: external, always confirmed.
-    const create = await tool({ action: 'webhooks', values: { url: 'https://h.example.com', events: ['job.completed'], secret: 's' }, options: { op: 'create' } })
+    const create = await tool({ action: 'webhooks', values: { url: 'https://h.example.com', events: ['spec.delivered'], secret: 's' }, options: { op: 'create' } })
     expect(create.envelope.error).toMatchObject({ code: 'confirmation_required', preview: { external: true } })
-    expect((await tool({ action: 'webhooks', values: { url: 'https://h.example.com', events: ['job.completed'], secret: 's' }, options: { op: 'create' }, confirm: create.envelope.error.confirmToken })).envelope.ok).toBe(true)
+    expect((await tool({ action: 'webhooks', values: { url: 'https://h.example.com', events: ['spec.delivered'], secret: 's' }, options: { op: 'create' }, confirm: create.envelope.error.confirmToken })).envelope.ok).toBe(true)
     const test = await tool({ action: 'webhooks', id: 'w1', options: { op: 'test' } })
     expect(test.envelope.error.preview.external).toBe(true)
     await tool({ action: 'webhooks', id: 'w1', options: { op: 'test' }, confirm: test.envelope.error.confirmToken })
@@ -461,5 +374,41 @@ describe('webhooks and mobile', () => {
     const revoke = await tool({ action: 'mobile', id: 'd', options: { op: 'revoke' } })
     expect(revoke.envelope.error.preview).toMatchObject({ class: 'irreversible', reversible: false })
     expect(revoke.envelope.error.preview.effect).toContain('Phone')
+  })
+
+  it('pairs a phone with a short code: shows the code, then confirms the phone by its check number', async () => {
+    route('GET /api/mobile/status', { body: { enabled: true } })
+    route('GET /api/mobile/devices', { body: { devices: [] } })
+    route('POST /api/mobile/pair-code/start', { body: { status: 'waiting', code: 'K7M29QXA' } })
+    route('POST /api/mobile/pair-code/approve', { body: { status: 'paired' } })
+    route('POST /api/mobile/pair-code/cancel', { body: { status: 'denied' } })
+    // Showing a code changes nothing yet: no confirmation.
+    route('GET /api/mobile/pair-code', { body: { status: 'waiting', code: 'K7M29QXA', expiresAt: '2026-12-13T16:00:00.000Z', device: null } })
+    const shown = await tool({ action: 'mobile', options: { op: 'pair' } })
+    expect(shown.envelope.ok).toBe(true)
+    expect(shown.envelope.data.pairing).toMatchObject({ status: 'waiting', code: 'K7M29QXA' })
+    expect(calls('POST /api/mobile/pair-code/start')).toHaveLength(1)
+    // Nobody to confirm yet.
+    expect((await tool({ action: 'mobile', options: { op: 'pair_approve' } })).envelope.error.code).toBe('conflict')
+
+    // The phone typed it: confirming names the phone and the number its screen must show.
+    route('GET /api/mobile/pair-code', { body: { status: 'confirm', code: null, expiresAt: null, device: { name: 'iPhone de Javi', platform: 'ios', check: '4821' } } })
+    const status = await tool({ action: 'mobile' })
+    expect(status.envelope.data.pairing.device).toEqual({ name: 'iPhone de Javi', platform: 'ios', check: '4821' })
+    const approve = await tool({ action: 'mobile', options: { op: 'pair_approve' } })
+    expect(approve.envelope.error).toMatchObject({ code: 'confirmation_required', preview: { class: 'risky' } })
+    expect(approve.envelope.error.preview.effect).toMatch(/iPhone de Javi.*check number 4821/)
+    expect(calls('POST /api/mobile/pair-code/approve')).toHaveLength(0)
+    // Another phone meanwhile is another decision: the old confirmation no longer holds.
+    route('GET /api/mobile/pair-code', { body: { status: 'confirm', code: null, expiresAt: null, device: { name: 'Someone else', platform: 'web', check: '0007' } } })
+    const stale = await tool({ action: 'mobile', options: { op: 'pair_approve' }, confirm: approve.envelope.error.confirmToken })
+    expect(stale.envelope.ok).toBe(false)
+    expect(calls('POST /api/mobile/pair-code/approve')).toHaveLength(0)
+    const again = await tool({ action: 'mobile', options: { op: 'pair_approve' } })
+    await tool({ action: 'mobile', options: { op: 'pair_approve' }, confirm: again.envelope.error.confirmToken })
+    expect(calls('POST /api/mobile/pair-code/approve')).toHaveLength(1)
+    // Declining needs no confirmation.
+    expect((await tool({ action: 'mobile', options: { op: 'pair_cancel' } })).envelope.ok).toBe(true)
+    expect(calls('POST /api/mobile/pair-code/cancel')).toHaveLength(1)
   })
 })

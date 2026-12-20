@@ -1,7 +1,7 @@
 {
   "heading": "MCP サーバー",
   "explainer": {
-    "what": "MCP（Model Context Protocol）サーバーを使うと、Claude Desktop や Cursor などのほかの AI ツールや任意の MCP クライアントが Specrails と直接やり取りできます。プロジェクトの閲覧やスペックの読み取りができ、許可すれば作業も起動できます。すべて安全なローカル接続を通じて行われます。",
+    "what": "MCP（Model Context Protocol）サーバーを使うと、Claude Desktop や Cursor などのほかの AI ツールや任意の MCP クライアントが Specrails と直接やり取りできます。プロジェクトの閲覧や Spec の読み取りができ、許可すれば作業も起動できます。すべて安全なローカル接続を通じて行われます。",
     "how": "既定でオンです。下で Claude Code または Codex を接続するか、クライアント設定をほかの AI ツールにコピーしてください。Specrails は自分のマシン上だけで待ち受け、インターネットには公開されません。",
     "grants": "すべての権限ティアはデフォルトでオンです。ティアのチェックを外すと、クライアントができることを 1 つずつ制限できます。"
   },
@@ -20,15 +20,14 @@
   },
   "tiers": {
     "heading": "権限ティア",
-    "description": "クライアントが使用できる各ティア。読み取りは常にオンで、それ以外は既定でオンです。制限したいティアをオフにしてください。",
     "read": "読み取り",
     "readHelp": "プロジェクト、仕様、分析を閲覧します。常に許可されます。",
     "write": "書き込み",
-    "writeHelp": "スペックを作成・編集します。",
+    "writeHelp": "Spec を作成・編集します。",
     "aiSpawn": "AI 起動",
-    "aiSpawnHelp": "AI CLI でレールと実行を起動します。",
+    "aiSpawnHelp": "AI CLI で Spec を実装します（ライブまたはレール上で）。",
     "destructive": "破壊的操作",
-    "destructiveHelp": "スペックとその他のプロジェクトデータを削除します。",
+    "destructiveHelp": "Spec とその他のプロジェクトデータを削除します。",
     "updateFailed": "権限を更新できませんでした"
   },
   "config": {
@@ -52,9 +51,7 @@
   },
   "tray": {
     "open": "開く",
-    "exit": "終了",
-    "statusOn": "MCP サーバー: オン",
-    "statusOff": "MCP サーバー: オフ"
+    "exit": "終了"
   },
   "external": {
     "heading": "外部 MCP サーバー",
@@ -73,7 +70,6 @@
       "name": "名前（例: jira-tools）",
       "command": "コマンド（例: npx）",
       "args": "引数（スペース区切り）",
-      "env": "環境変数（1 行につき KEY=VALUE）",
       "cancel": "キャンセル",
       "save": "保存",
       "nameLabel": "名前",
@@ -134,7 +130,7 @@
   },
   "preferences": {
     "threshold": "支出の前に確認",
-    "thresholdHelp": "接続した AI が始める作業がこの金額を超える可能性があるとき、または複数の実行を始めるときは、先に確認します。PR、マージ、削除は常に確認します。",
+    "thresholdHelp": "接続された AI は、開始する作業がこの金額を超えそうなとき、または複数のレールを開始するときに先に確認します。PR、マージ、削除は常に確認します。",
     "thresholdInvalid": "0 から {{max}} までの金額を入力してください",
     "v2": "シンプルな MCP ツール",
     "v2Help": "次の一手が用意された 15 個のツール、ポーリング不要の待機、あなたの言語での回答。既定でオンです。オフにするとクライアントには以前のツールセットが提供されます。新しいクライアントセッションに適用されます。",

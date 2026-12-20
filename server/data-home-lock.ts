@@ -8,7 +8,7 @@ import { spawnSync } from 'child_process'
  * other's running jobs as orphans and race on the queues. The lock file names
  * its owner; a dead or unrelated PID (after a crash) never blocks startup.
  */
-export interface DataHomeOwner { pid: number; port: number }
+interface DataHomeOwner { pid: number; port: number }
 
 export class DataHomeInUseError extends Error {
   constructor(readonly owner: DataHomeOwner, readonly specrailsDir: string) {
@@ -33,7 +33,7 @@ export function isLiveSpecrailsServer(pid: number): boolean {
   return probe.status === 0 && SERVER_COMMAND.test(probe.stdout)
 }
 
-export interface DataHomeLockOptions { pid?: number; isLive?: (pid: number) => boolean }
+interface DataHomeLockOptions { pid?: number; isLive?: (pid: number) => boolean }
 
 /** Take the lock for `specrailsDir` or throw DataHomeInUseError. Returns the release function. */
 export function acquireDataHomeLock(specrailsDir: string, port: number, options: DataHomeLockOptions = {}): () => void {

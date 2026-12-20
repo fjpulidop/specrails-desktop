@@ -14,7 +14,7 @@ type Fetch = typeof fetch
 const ADMIN_FILE = 'admin.json'
 const TOKEN_FILE = 'token.json'
 
-export interface TapflowSecrets {
+interface TapflowSecrets {
   admin(): { email: string; password: string } | null
   token(): string | null
 }

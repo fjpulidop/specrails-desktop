@@ -5,7 +5,7 @@ import type { SessionErrorData, SessionEventEnvelope } from '../domain/protocol'
 import type { SessionHostClient } from '../ports'
 
 /** Longest accepted response line from the host. */
-export const MAX_RESPONSE_BYTES = 16 * 1024 * 1024
+const MAX_RESPONSE_BYTES = 16 * 1024 * 1024
 
 /**
  * `host.leaseLost`: the host could not renew its journal lease and stopped.
@@ -13,12 +13,12 @@ export const MAX_RESPONSE_BYTES = 16 * 1024 * 1024
  * run), not a takeover; the registry restarts the host, and a host that really
  * owns the journal makes that restart fail with `journal_locked`.
  */
-export const LEASE_LOST_CODE = 'lease_lost'
+const LEASE_LOST_CODE = 'lease_lost'
 
 /** Close codes a new host process can clear: requests failed by them are retryable. */
 const RETRYABLE_CLOSE_CODES: ReadonlySet<string> = new Set([LEASE_LOST_CODE])
 
-export interface StdioTransport {
+interface StdioTransport {
   stdin: NodeJS.WritableStream
   stdout: NodeJS.ReadableStream
 }

@@ -1,95 +1,21 @@
 /**
- * Interactive per-project managers: conversations, setup, spec authoring,
- * code-explorer summaries, the ticket file watcher and browser capture.
+ * Interactive per-project managers: code-explorer summaries, the ticket file
+ * watcher and browser capture.
  *
  * Each factory takes only the inputs its managers need and returns what it
  * created; `project-registry.ts` calls them in construction order and owns
  * their teardown (see `removeProject` / `shutdown`).
  */
 import type { DbInstance } from './db'
-import { clearProjectSetupSession, getDesktopSetting, setProjectSetupSession, type ProjectRow } from './desktop-db'
+import { getDesktopSetting, type ProjectRow } from './desktop-db'
 import type { JiraSyncManager } from './jira/jira-sync-manager'
-import { AgentRefineManager } from './modules/agents/runtime/agent-refine-manager'
-import { pruneStaleRefineSessions } from './modules/agents/runtime/agent-refine-db'
-import { corePhase3Capabilities } from './modules/agent-runtime/runtime/core-capabilities'
 import { BrowserCaptureManager } from './modules/browser/runtime/browser-capture-manager'
 import type { SharedBrowserContextPool } from './modules/browser/runtime/browser-context-pool'
 import { createFileSummaryGenerator } from './modules/code/runtime/file-summary-generator'
 import { FileSummaryManager } from './modules/code/runtime/file-summary-manager'
-import { ChatManager } from './modules/conversations/runtime/chat-manager'
-import { rulesInventoryRuns } from './modules/project-rules/runtime/rules-inventory-runs'
-import { ProposalManager } from './modules/specs/runtime/proposal-manager'
-import { SpecLauncherManager } from './modules/specs/runtime/spec-launcher-manager'
 import { TicketWatcher } from './modules/specs/runtime/ticket-watcher'
-import { getProjectRepositories } from './project-repositories'
-import type { ProjectContext } from './project-registry'
 import { getAdapter } from './providers'
-import { SetupManager } from './setup-manager'
 import type { WsMessage } from './types'
-import { logRejection } from './util/log-rejection'
-
-export interface ProjectAuthoringManagers {
-  chatManager: ChatManager
-  setupManager: SetupManager
-  proposalManager: ProposalManager
-  agentRefineManager: AgentRefineManager
-  specLauncherManager: SpecLauncherManager
-}
-
-/** Chat, setup wizard, proposals, agent refine and spec launcher. */
-export function createProjectAuthoringManagers(deps: {
-  project: ProjectRow
-  db: DbInstance
-  broadcast: (msg: WsMessage) => void
-  desktopDb: DbInstance
-  /** Live registry lookup: setup callbacks resolve contexts by project id. */
-  getContext: (projectId: string) => ProjectContext | undefined
-}): ProjectAuthoringManagers {
-  const { project, db, broadcast: boundBroadcast, desktopDb } = deps
-  const chatManager = new ChatManager(boundBroadcast, db, project.path, project.name, project.provider ?? 'claude', project.id, project.slug, () => getProjectRepositories(project))
-  const setupManager = new SetupManager(
-    boundBroadcast,
-    (pid, sid) => setProjectSetupSession(desktopDb, pid, sid),
-    (pid) => clearProjectSetupSession(desktopDb, pid),
-    // LOW-2: resolve the per-project DB so phase-4 setup-chat AI turns record
-    // an `ai_invocations` row (surface='setup'). Returns null until the project
-    // context exists, in which case nothing is recorded (best-effort).
-    (pid) => deps.getContext(pid)?.db ?? null,
-    // After a setup succeeded, run Core's rules inventory once in the
-    // background (gated on Core `rulesInventory`; idempotent; a failure is
-    // logged and shown in the project's rules panel). Never blocks setup.
-    (pid) => {
-      const target = deps.getContext(pid)?.project
-      if (!target) return
-      void rulesInventoryRuns.runAfterSetup(
-        { id: target.id, slug: target.slug, path: target.path },
-        async () => (await corePhase3Capabilities()).rulesInventory,
-      ).catch(logRejection('rules inventory after setup'))
-    },
-  )
-  const proposalManager = new ProposalManager(
-    boundBroadcast,
-    db,
-    project.path,
-    project.id,
-    project.provider ?? 'claude',
-    project.slug,
-  )
-  const agentRefineManager = new AgentRefineManager(boundBroadcast, db, project.path, project.id, project.provider ?? 'claude', project.slug)
-  // Retention prune: drop stale/abandoned refine sessions on project load.
-  try { pruneStaleRefineSessions(db) } catch (err) {
-    console.error('[project-registry] prune refine sessions failed:', err)
-  }
-  const specLauncherManager = new SpecLauncherManager(
-    boundBroadcast,
-    project.path,
-    db,
-    project.id,
-    project.provider ?? 'claude',
-    project.slug,
-  )
-  return { chatManager, setupManager, proposalManager, agentRefineManager, specLauncherManager }
-}
 
 /**
  * FileSummaryManager — code-explorer. The class is constructed for every

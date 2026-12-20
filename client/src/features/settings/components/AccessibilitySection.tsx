@@ -25,7 +25,7 @@ interface ChoiceProps<T extends string> {
   testId: string
 }
 
-function ChoiceGroup<T extends string>({ name, legend, value, options, onChange, testId }: ChoiceProps<T>) {
+export function ChoiceGroup<T extends string>({ name, legend, value, options, onChange, testId }: ChoiceProps<T>) {
   const base = useId()
   return (
     <div role="radiogroup" aria-label={legend} className="grid gap-2 sm:grid-cols-3" data-testid={testId}>
@@ -61,7 +61,7 @@ function ChoiceGroup<T extends string>({ name, legend, value, options, onChange,
   )
 }
 
-export function DensitySection() {
+function DensitySection() {
   const { t } = useTranslation('settings')
   const { density } = useA11yPrefs()
   const { activeProjectId } = useDesktop()
@@ -101,7 +101,7 @@ export function DensitySection() {
   )
 }
 
-export function ReduceMotionSection() {
+function ReduceMotionSection() {
   const { t } = useTranslation('settings')
   const { motion } = useA11yPrefs()
   return (

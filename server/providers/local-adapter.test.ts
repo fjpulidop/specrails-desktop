@@ -6,7 +6,6 @@ import {
   createLocalAdapter,
   filterLocalExtraArgs,
   isLocalAdapter,
-  localConnectionRates,
   parseLocalStreamLine,
   extractLocalResult,
   resolveLocalRunnerScript,
@@ -37,22 +36,17 @@ describe('createLocalAdapter — identity + capabilities', () => {
     expect(a.minCliVersion).toBeNull()
     expect(a.projectMcpPath!('/root')).toBe(path.join('/root', '.specrails-local', 'mcp.json'))
     expect(a.capabilities).toMatchObject({
-      persistentStdin: true, nativeResume: true, nativeStreamJson: true, freestyle: true,
-      customModelAliases: true, toolPolicies: ['none', 'read-only'], reportsUsage: true,
-      nativeCostUsd: false, nativeOtelEnv: false, structuredActions: false, profiles: false,
-      customRoles: false, userMcp: false, systemPromptArg: true, profileEnvSupport: false,
-      supportsImageInput: false, supportsReasoningEffort: false,
+      nativeResume: true, customModelAliases: true, toolPolicies: ['none', 'read-only'],
+      nativeCostUsd: false, systemPromptArg: true, supportsImageInput: false, supportsReasoningEffort: false,
     })
     expect(a.capabilities.reasoningEfforts).toBeUndefined()
     expect(createLocalAdapter({ ...conn, supportsReasoningEffort: true }).capabilities).toMatchObject({
       supportsReasoningEffort: true, reasoningEfforts: ['low', 'medium', 'high'],
     })
     expect(a.baselineAgents()).toEqual(['sr-architect', 'sr-developer', 'sr-reviewer'])
-    expect(a.formatCoreCommand!('/specrails:implement #1')).toBe('/specrails:implement #1')
     expect(a.buildRepoAccessArgs!(['/a', '/b'])).toEqual(['--add-dir', '/a', '--add-dir', '/b'])
     expect(isLocalAdapter(a)).toBe(true)
-    expect(localConnectionRates(a)).toBeNull()
-    expect(localConnectionRates(createLocalAdapter({ ...conn, rates: { inputPer1M: 1, outputPer1M: 2 } }))).toEqual({ inputPer1M: 1, outputPer1M: 2 })
+    expect(createLocalAdapter({ ...conn, rates: { inputPer1M: 1, outputPer1M: 2 } }).localConnection.rates).toEqual({ inputPer1M: 1, outputPer1M: 2 })
   })
 
   it('model catalog reads the detection cache, falls back to the stored default, marks the default', () => {
@@ -116,7 +110,6 @@ describe('local adapter buildArgs', () => {
     const args = argsOf(undefined, 'chat-resume', { sessionId: 's1' })
     expect(args.slice(args.indexOf('--resume'))).toEqual(['--resume', 's1', '-p', 'hi'])
     expect(() => argsOf(undefined, 'chat-resume')).toThrow('chat-resume requires sessionId')
-    expect(() => argsOf(undefined, 'setup-enrich-resume')).toThrow('setup-enrich-resume requires sessionId')
   })
 
   it('chat-stream uses stdin input, no -p, no --max-turns, optional --resume', () => {
@@ -130,20 +123,12 @@ describe('local adapter buildArgs', () => {
     expect(resumed).toEqual(expect.arrayContaining(['--resume', 's2']))
   })
 
-  it('rail-job appends the system prompt, spec-gen/agent-refine/setup variants keep their shape', () => {
+  it('rail-job appends the system prompt, spec-gen keeps its shape', () => {
     const rail = argsOf(undefined, 'rail-job', { systemPrompt: 'RULE' })
     expect(rail).toEqual(expect.arrayContaining(['--append-system-prompt', 'RULE', '-p', 'hi']))
     expect(rail).not.toContain('--system-prompt')
     const spec = argsOf(undefined, 'spec-gen', { systemPrompt: 'S', maxTurns: 2 })
     expect(spec.indexOf('--max-turns')).toBeLessThan(spec.indexOf('--system-prompt'))
-    const refine = argsOf(undefined, 'agent-refine', { sessionId: 'r1' })
-    expect(refine).toEqual(expect.arrayContaining(['--resume', 'r1', '-p', 'hi']))
-    expect(argsOf(undefined, 'agent-refine')).not.toContain('--resume')
-    const setup = argsOf(undefined, 'setup-enrich')
-    expect(setup.slice(1, 3)).toEqual(['-p', 'hi'])
-    const setupResume = argsOf(undefined, 'setup-enrich-resume', { sessionId: 'u1' })
-    expect(setupResume.slice(1, 3)).toEqual(['--resume', 'u1'])
-    expect(setupResume.slice(-2)).toEqual(['-p', 'hi'])
   })
 
   it('emits --reasoning-effort only when the connection supports it; falls back to the default model', () => {
@@ -282,7 +267,6 @@ describe('runner script + node resolution', () => {
     expect(['node', resolveLocalRunnerNode()]).toContain(createLocalAdapter(conn).binary)
   })
 })
-
 
 describe('local adapter — result errors surface as error events', () => {
   it('pairs an is_error result carrying text with an explicit error event', () => {

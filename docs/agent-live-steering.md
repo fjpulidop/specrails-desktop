@@ -1,67 +1,42 @@
-# Mensajes durante una misión
+# Messages during a mission
 
-Puedes escribir más contenido mientras el agente trabaja: por ejemplo, «incluye frontend y backend» o «mantén compatible la API actual». Al enviarlo, queda en cola para el siguiente turno. Cada mensaje pendiente tiene sus propios controles:
+You can keep writing while the agent works, for example "include frontend and backend" or "keep the current API compatible". A message sent during a turn waits in a queue for the next turn. Each queued message has its own controls:
 
-- **Guiar:** envía esa indicación al agente durante la ejecución, sin detener el modelo. Los demás mensajes conservan su posición en la cola.
-- **Borrar:** retira el mensaje pendiente para que no se ejecute.
-- **⋯ → Editar:** lleva su texto al compositor conservando adjuntos y referencias.
+- **Steer**: sends it to the agent now, without stopping the model. The other messages keep their place.
+- **Delete**: removes it before it runs.
+- **⋯ → Edit**: puts its text back in the composer, with its attachments and references.
 
-Enviar y Detener permanecen disponibles por separado. Una vez solicitada la entrega, los controles del mensaje se desactivan para evitar modificar contenido que ya está llegando al proveedor.
+Send and Stop stay available. Once a message is being delivered its controls are disabled, so text already on its way to the provider cannot change.
 
-Con **Claude y Codex**, las indicaciones entran por el canal nativo del proveedor durante la ejecución. No hace falta esperar a una llamada al MCP de Specrails. Claude las incorpora al contexto después de su lote de herramientas en curso; Codex acepta la actualización del turno activo mediante `turn/steer`. No se mata una herramienta para introducir el mensaje. La conversación mantiene el orden: respuesta anterior, nueva indicación y continuación del agente.
+With **Claude and Codex**, a steered message goes through the provider's own channel during the turn; it does not wait for a Specrails tool call. Claude takes it in after the tools it is running; Codex receives it as an update of the active turn (`turn/steer`). No running tool is killed for it. The conversation keeps its order: the earlier answer, your message, then the agent's continuation.
 
-Si el agente está esperando novedades de un rail o job mediante `specrails_wait` (o el antiguo `specrails_watch`), tu mensaje termina inmediatamente esa espera para darle paso. El rail o job observado sigue ejecutándose; no se cancela como efecto de enviar el mensaje.
+If the agent is waiting with `specrails_wait`, your message ends that wait at once. What it was watching keeps going.
 
-## Estados y recuperación
+## States
 
-- **En cola:** el mensaje espera al siguiente turno. Puedes editarlo, borrarlo o pulsar Guiar.
-- **Un check gris:** enviado desde la misión; aún falta confirmar su recepción por el proveedor. Tooltip «Enviado al agente».
-- **Dos checks grises:** el transporte ha confirmado la recepción. Todavía no hay confirmación de lectura. Tooltip «Entregado al agente».
-- **Dos checks verdes:** el agente ha confirmado la lectura del mensaje. Tooltip «Leído por el agente». No certifica que la implementación ya cumpla la indicación.
-- **Cancelado antes de entregarse:** detuviste la misión cuando el mensaje todavía estaba pendiente de envío.
-- **Entrega no confirmada:** el proceso se interrumpió o se perdió la confirmación del proveedor. El mensaje podría haber llegado; Specrails conserva el contenido y sus adjuntos y no lo reenvía automáticamente.
+- **Queued**: waits for the next turn. You can edit, delete or steer it.
+- **One grey check** ("Sent to the agent"): sent from the mission; the provider has not confirmed it yet.
+- **Two grey checks** ("Delivered to the agent"): the transport confirmed it. Not yet read.
+- **Two green checks** ("Read by the agent"): the agent confirmed reading it. It does not mean the work already follows it.
+- **Cancelled before delivery**: you stopped the mission while it was still queued.
+- **Delivery not confirmed**: the process stopped or the confirmation was lost. The message may have arrived; Specrails keeps it with its attachments and never resends it on its own.
 
-Una reconexión recupera los mensajes pendientes y el fragmento de respuesta actual. Si falla el envío HTTP, el borrador permanece disponible; reintentar ese mismo envío conserva su identificador para evitar duplicados cuando el servidor ya lo había aceptado.
+A reconnection recovers queued messages and the answer in progress. If sending fails, the draft stays; retrying the same send keeps its id, so a message the server already took is not duplicated. Receipts only move forward (sent, delivered, read): an old event never turns a green check grey.
 
-Los estados de envío se muestran como iconos, con su explicación al pasar el ratón y una etiqueta para lectores de pantalla. Los recibos se guardan y avanzan en un solo sentido: enviado, entregado, leído. Un evento o una respuesta antigua no vuelve gris un recibo verde.
+## Limits
 
-## Alcance
+A message does not undo an action the model already started, nor stop its reasoning at once. A green check needs the agent to confirm with `specrails_mission(action:'acknowledge_inputs', inputIds:[…])`; later output from the model does not count as reading. A message that arrives after the turn ended goes in as a normal next message.
 
-Enviar durante una ejecución no garantiza que el modelo cambie una acción que ya ha comenzado ni que interrumpa su razonamiento inmediatamente. El eco de usuario con UUID en Claude y la respuesta de `turn/steer` en Codex confirman recepción; por sí solos no demuestran lectura. En ambos, el verde requiere que el agente confirme esos mensajes con `specrails_mission(action:'acknowledge_inputs', inputIds:[queueId, ...])`. Una salida posterior del modelo no marca automáticamente leída una corrección nativa. En la vía MCP, confirmar la revisión entregada con `acknowledge_updates` registra la lectura. El mensaje inicial incluye un identificador de entrada y también requiere un acuse explícito de lectura. Los avisos sintéticos del proveedor no ponen checks verdes. Si el turno ya terminó antes del envío, el mensaje continúa por la vía normal. Una escritura sin confirmación nunca se reintenta automáticamente.
+A message does not change the provider, the pinned project or the permissions of the running process. References to Specs, files and repositories keep their identity. Text attachments are read as context. Codex receives images through its own file input; Claude receives image blocks; other transports get MCP images.
 
-Una indicación a la misión no cambia por sí sola un job de los rails que ya se haya lanzado. El agente debe revisar su estado y realizar las acciones de gestión apropiadas con los permisos existentes. El proveedor, el proyecto fijado y los permisos del proceso activo tampoco cambian mediante una indicación.
+## How it is built
 
-Las referencias a specs, archivos y repositorios conservan su identidad. Los adjuntos de texto se resuelven como contexto. Codex recibe las imágenes por su entrada nativa de archivo; Claude recibe bloques de imagen y los otros transportes usan imágenes MCP, con un presupuesto de 8 MiB por lote. Los archivos originales y sus referencias se conservan; las imágenes no disponibles o que superan el presupuesto se indican explícitamente sin inventar su contenido.
+- `agent_inputs` (in the app database) holds every message with an idempotent id per conversation, its metadata, state and receipt. Delivering a message and writing its user row happen together. Cancelled or interrupted messages are left out when the provider's history is rebuilt.
+- Each turn has one delivery channel. Native transports keep the process's permissions, folder and MCP configuration.
+- For transports that deliver over MCP, the bridge is bound to one turn's capability and credentials; the agent confirms with `specrails_mission(acknowledge_updates)`. Calls from outside or from another mission cannot reach this queue. When a turn ends its capability is revoked, so a late call from an earlier process cannot take messages meant for the next one.
+- A native read receipt is checked against the messages delivered in that same turn; it cannot mark queued messages, another mission's or an earlier turn's.
 
-## Implementación
+## Protocol references
 
-`agent_inputs` es una tabla aditiva en la base de datos global. Cada mensaje tiene un identificador idempotente por conversación, metadatos y estado. La entrega y la creación de la fila del usuario son atómicas. Los mensajes cancelados o interrumpidos no se incorporan como nuevas instrucciones al reconstruir el historial del proveedor.
-
-Cada invocación tiene un único canal de entrega. Los transportes nativos conservan los permisos, el directorio y la configuración MCP del proceso. La confirmación del proveedor guarda de forma síncrona el fragmento de conversación antes de publicar más salida. La admisión, los límites de procesos y el encaminamiento de Headroom siguen usando `spawnAiCli`.
-
-Para los transportes con entrega MCP, el intermediario se vincula al objeto de base de datos y a la capability de una invocación concreta. Intercepta las herramientas antes y después del despacho. El agente confirma las revisiones con `specrails_mission(acknowledge_updates)`; confirmar una entrega anterior no desbloquea acciones mientras haya indicaciones posteriores pendientes. Las llamadas externas o de otra misión no acceden a esta bandeja.
-
-La migración 28 añade el recibo a la tabla existente. Las entregas anteriores se convierten en recibidas, nunca en leídas por suposición. `agent_input_receipt` actualiza el icono sin alterar el orden de la conversación ni la respuesta en curso. La confirmación de lectura nativa valida el lote completo contra los mensajes entregados en esa invocación; no puede marcar mensajes pendientes, de otra misión o de una invocación anterior.
-
-Cada invocación, incluido un reintento por sesión caducada, recibe una capability y un archivo de credenciales propios. Al finalizar, ambos quedan revocados o retirados. Una llamada tardía de un proceso anterior no puede consumir mensajes ni heredar los permisos de la siguiente invocación.
-
-## Fuentes de los protocolos
-
-- [Claude CLI: stream-json y replay-user-messages](https://code.claude.com/docs/en/cli-reference), contrastado con el bucle nativo de Claude Code 2.1.261.
-- [Codex app-server](https://learn.chatgpt.com/docs/app-server), contrastado con el esquema generado por Codex 0.153.4.
-
-## Definition engine runs
-
-For engine v2, POST `/api/projects/:projectId/agent-runtime/runs/:runId/steer` with `{text, requestId}`. Use a stable request id for transport retries; changing its text is a conflict. Text must contain 1–20,000 characters. Desktop sends it over stdin to the run's retained Core package and original frozen context. The endpoint returns HTTP 202 with `{id, acceptedAt}` after Core commits its inbox transaction.
-
-Acceptance does not mean the agent has read the instruction. The next eligible AI attempt consumes it. Runtime status exposes bounded steering receipts with pending/consumed status, consuming attempt and timestamp. The counts cover the whole inbox; at most 512 receipts and 240-character previews are returned. Older retained runtimes may lack this reporting and cannot confirm consumption. Terminal runs reject new controls.
-
-The MCP `specrails_runs` action `steer` takes `ref` (the run), `message` and `options.requestId`; it is a write operation (v1: `specrails_jobs(runtime_steer)` with `jobId`, `steeringText` and `requestId`, which still works as a hidden alias). Inspect the run's state for consumption. Steering does not replace frozen requirements or grant broader repository permissions.
-
-Job details and Settings → Saved executions expose the same instruction inbox.
-The composer preserves its request identity after a failed or lost response;
-editing the text starts a new message. An acceptance receipt remains labelled
-pending until Core reports the consuming attempt. Project switches discard the
-draft and ignore late responses from the previous project. Questions and
-approvals keep their separate explicit actions. All eight interface locales
-include the inbox labels.
+- [Claude CLI reference](https://code.claude.com/docs/en/cli-reference) (stream-json and replayed user messages).
+- [Codex app-server](https://learn.chatgpt.com/docs/app-server).

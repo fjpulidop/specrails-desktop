@@ -8,7 +8,8 @@ import request from 'supertest'
 import { EventEmitter } from 'node:events'
 import { initDb, type DbInstance } from './db'
 import { migrateRepositoryProvenance } from './project-repository-provenance'
-import { recordProvenanceForJob, getProvenanceDiff, listProvenanceByPath } from './modules/code/runtime/file-provenance'
+import { getProvenanceDiff, listProvenanceByPath } from './modules/code/runtime/file-provenance'
+import { seedProvenance } from './modules/code/runtime/__fixtures__/provenance-rows'
 import { getFileStory } from './modules/code/runtime/file-story'
 import { FileStoryManager } from './modules/code/runtime/file-story-manager'
 import { FileSummaryManager, repositorySummaryRoot, readSummary, writeSummary, __resetDesktopSummaryStateForTests, type GenerateOutput } from './modules/code/runtime/file-summary-manager'
@@ -96,7 +97,7 @@ describe('repository code discovery', () => {
 
 describe('repository provenance and summaries', () => {
   function record(repositoryId?: string, patch = '+change') {
-    return recordProvenanceForJob(db, 'p', 'shared-run', 1, [{ path: 'src/index.ts', status: 'M' }], Date.now(), new Map([['src/index.ts', { patch, truncated: false }]]), repositoryId)[0]
+    return seedProvenance(db, 'shared-run', 1, [{ path: 'src/index.ts', status: 'M' }], Date.now(), new Map([['src/index.ts', { patch, truncated: false }]]), repositoryId)[0]
   }
   it('migrates idempotently and only exposes legacy rows in primary history', () => {
     const legacy = record(undefined, '+legacy')
@@ -164,7 +165,7 @@ describe('repository code routes', () => {
     for (const repository of repositories) {
       const artifactRoot = repositorySummaryRoot(root, repository)
       writeSummary(artifactRoot, 'src/index.ts', { schemaVersion: 1, path: 'src/index.ts', fileHash: 'a'.repeat(64), summary: repository.name, language: 'en', generatedAt: '2026-01-01T00:00:00Z', generatedBy: { model: 'test', promptVersion: 1 }, triggeredBy: { kind: 'user', id: 'manual', ticketId: null } })
-      recordProvenanceForJob(db, 'p', 'run', 1, [{ path: 'src/index.ts', status: 'M' }], 1, undefined, repository.id)
+      seedProvenance(db, 'run', 1, [{ path: 'src/index.ts', status: 'M' }], 1, undefined, repository.id)
       app.use(`/${repository.id}`, createCodeExplorerRouter({ db, projectId: 'p', projectPath: repository.path, repositoryId: repository.id, includeLegacyProvenance: repository.isPrimary, resolveSummaryRoot: () => artifactRoot, broadcast: vi.fn(), fileSummaryManager: { enqueue: vi.fn(), attachWatcher: vi.fn() }, aiTransformProvider: 'claude' }))
     }
     for (const repository of repositories) {

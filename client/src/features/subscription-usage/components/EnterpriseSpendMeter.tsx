@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { cn } from '../../../lib/utils'
 import type { EnterpriseSpend } from '../lib/types'
 
-export function formatSpendPercent(value: number, language: string): string {
+function formatSpendPercent(value: number, language: string): string {
   return new Intl.NumberFormat(language, { style: 'percent', maximumFractionDigits: 1 }).format(value / 100)
 }
 

@@ -4,12 +4,11 @@ import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import { materializeIsolatedWorktree } from './modules/delivery/runtime/isolated-worktree'
-import { captureSettlementIgnoredPaths } from './modules/delivery/runtime/rail-isolated-launch-support'
 import { commitWorktreeAndVerify, defaultGitRunner } from './worktree-manager'
 import { createDiagnosticRedactor } from './modules/diagnostics/adapters/redaction'
 import {
   ENV_EXCLUDE_MARKER_BEGIN, MAX_ENV_FILE_BYTES, copiedEnvFilePaths, envFileValues, isCopyableEnvFileName,
-  projectEnvFileSecretValues, readEnvFileSecretValues, redactEnvValues, syncWorktreeEnvFiles,
+  projectEnvFileSecretValues, readEnvFileSecretValues, syncWorktreeEnvFiles,
 } from './worktree-env-files'
 
 // Real repositories: the person's checkout with gitignored env files, and run worktrees cut from it.
@@ -121,12 +120,10 @@ describe('run worktree materialization', () => {
     expect(commit.committed).toBe(true)
     const files = git(run.worktreePath, 'show', '--name-only', '--format=', 'HEAD').split('\n')
     expect(files).toEqual(['feature.js'])
-    // Neither the diff a review packet or PR body is built from nor the patch holds a value.
+    // Neither the diff a pull request body is built from nor the patch holds a value.
     const diff = git(run.worktreePath, 'diff', `${run.initialSha}..HEAD`)
     expect(diff).not.toContain(FAKE_KEY)
     expect(git(run.worktreePath, 'diff', '--name-only', `${run.initialSha}..HEAD`)).toBe('feature.js')
-    // Nor are they the run's own ignored output at settlement.
-    expect(await captureSettlementIgnoredPaths(defaultGitRunner, run.worktreePath, [])).toEqual([])
   })
 
   it('excludes a copy the repository does not ignore through the Specrails block of info/exclude, never .gitignore', async () => {
@@ -181,10 +178,9 @@ describe('redaction values', () => {
       .toEqual([FAKE_KEY, 'quoted-token-value', 'https://example.test/x'])
   })
 
-  it('redacts every value of the project env files from a text', () => {
+  it('reads every value of the project env files', () => {
     const values = readEnvFileSecretValues([app])
     expect(values).toEqual(expect.arrayContaining([FAKE_KEY, 'fake-local-password', 'testing_database']))
-    expect(redactEnvValues(`key ${FAKE_KEY} and fake-local-password`, values)).toBe('key [redacted] and [redacted]')
   })
 
   it('problem reports redact the values of a project that copies its env files, and only then', () => {

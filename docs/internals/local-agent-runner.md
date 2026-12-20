@@ -2,7 +2,7 @@
 
 Contract for `local-runner/` — the bundled process that makes an
 OpenAI-compatible endpoint behave like an agentic CLI for every Desktop spawn
-site. OpenSpec change: `local-ai-engines`.
+site.
 
 ## Packaging
 
@@ -98,7 +98,7 @@ tail with `$ARGUMENTS` substituted. Missing file ⇒ `Unknown command: /<name>`
 `$SPECRAILS_LOCAL_RUNNER_HOME` (default `~/.specrails/local-runner`)
 `/sessions/<uuid>.json`, mode 0600, LRU-capped at 200. Missing session on
 `--resume` ⇒ `result { is_error:true, result:"No conversation found with session ID: <id>" }`
-— the exact diagnostic the Explore recovery path matches.
+(Claude Code's own wording).
 
 Persistent mode reads `{ "type":"user", "message":{ "content": … } }` lines
 from stdin, one turn per line, one `result` per turn, exit 0 at stdin end.
@@ -117,17 +117,15 @@ servers); `SPECRAILS_AGENT_CONVERSATION` and the tier header ride `entry.env`.
 
 - Registry: `local-adapter-registry.ts` `syncLocalAdapters(connections)` at boot
   and after `PUT /runtime-providers`; `registry.unregisterAdapter` never removes
-  CLI adapters; in-flight jobs keep the adapter instance they resolved.
+  CLI adapters; a spawn in flight keeps the adapter instance it resolved.
 - Detection: `local-engine-detection.ts` `probeConnection` (`GET /models`,
   3000 ms, no redirects, Bearer from env; 2xx ⇒ authenticated + models, 401/403
   ⇒ unauthenticated, else unreachable) inside the 60 s provider-detection cycle;
   `modelCatalog()` reads the cache.
 - Selection: `validateRequestedProvider` accepts detected local ids; primary
   derivation never prefers a local id over a detected CLI.
-- Rails: local engine ⇒ `runtimeProviderOverride { provider, model }` for all
-  three core roles (core's `OpenAICompatibleExecutor`); non-core ai-steps spawn
-  the runner; deciders use `--tools __none__`; no profile env, no OTEL, no
-  plugins snapshot (capability-gated).
+- Building a Spec runs in a Core agent session, so a local engine can build
+  one only when Core has a driver for it.
 - Accounting: `result-event.ts` — rates ⇒ estimated cost, else `NULL`; never a
   rate-card guess.
 - Kill switch `SPECRAILS_LOCAL_ENGINES`.
@@ -136,18 +134,7 @@ servers); `SPECRAILS_AGENT_CONVERSATION` and the tier header ride `entry.env`.
 
 `local-runner/src/__tests__/` runs the runner against an in-process fake SSE
 server. `server/providers/__fixtures__/local-runner-transcript.jsonl` is fed
-through the adapter to pin the `AdapterEvent[]` shape. Manual smoke record (2026-09-14, endpoint `http://192.168.68.74:8080/v1`,
-`qwen3.5-9b:latest`, Ollama behind an OpenAI-compatible proxy):
-
-- Runner one-shot with `--tools Read,Grep,Glob`: `system/init` → `Read`
-  tool_use → tool_result → streamed text → `result { num_turns: 2, usage:
-  { input_tokens: 1210, output_tokens: 132 } }`, exit 0.
-- `--resume <id>` + `--input-format stream-json`, two user lines: two
-  `result` frames on the same session id, prior-turn memory intact, exit 0.
-- Dev server: `[local-engines] registered: local` at boot;
-  `POST /api/runtime-providers/test` ⇒ reachable, authenticated, both models,
-  20 ms; `GET /api/providers/detected?refresh=1` ⇒ `local` usable with models.
-  The very first boot probe timed out under startup congestion — the probe
-  bound was raised 1500 → 3000 ms as a result.
-- Pending: in-app UI pass (Settings card, rail/Add Spec/chat selectors, a
-  full implement rail on the local engine).
+through the adapter to pin the `AdapterEvent[]` shape. A manual smoke against
+a small model behind an OpenAI-compatible endpoint showed a one-shot tool turn
+and a two-turn resumed session working; the first boot probe timed out under
+startup congestion, which is why the probe bound is 3000 ms.

@@ -38,23 +38,14 @@ describe('kimiAdapter identity and capabilities', () => {
     expect(kimiAdapter.projectDirName).toBe('.kimi-code')
     expect(kimiAdapter.instructionsFilename).toBe(join('.kimi-code', 'AGENTS.md'))
     expect(kimiAdapter.projectMcpPath('/repo')).toBe(join('/repo', '.kimi-code', 'mcp.json'))
-    expect(kimiAdapter.customRolePath('/repo', 'custom-auditor')).toBe(
-      join('/repo', '.kimi-code', 'skills', 'custom-auditor', 'SKILL.md'),
-    )
 
     expect(kimiAdapter.capabilities).toMatchObject({
       nativeResume: true,
-      nativeStreamJson: true,
       nativeCostUsd: false,
-      reportsUsage: false,
-      nativeOtelEnv: false,
-      profileEnvSupport: true,
-      persistentStdin: false,
       systemPromptArg: false,
       supportsReasoningEffort: true,
       reasoningEfforts: ['low', 'high', 'max'],
       supportsImageInput: true,
-      userMcp: false,
     })
   })
 
@@ -102,8 +93,6 @@ describe('kimiAdapter buildArgs/buildEnv', () => {
     'chat-turn',
     'rail-job',
     'spec-gen',
-    'agent-refine',
-    'setup-enrich',
   ]
 
   it.each(newActions)('%s uses prompt mode and stream JSON without server or approval flags', (action) => {
@@ -123,7 +112,7 @@ describe('kimiAdapter buildArgs/buildEnv', () => {
     expect(args).not.toContain('-S')
   })
 
-  it.each(['chat-resume', 'setup-enrich-resume'] as const)(
+  it.each(['chat-resume'] as const)(
     '%s requires and emits a bound --session=<id> option',
     (action) => {
       expect(() => kimiAdapter.buildArgs(action, { prompt: 'x', model: 'k3' }))
@@ -167,18 +156,7 @@ describe('kimiAdapter buildArgs/buildEnv', () => {
     expect(prompt).toContain('Use ReadMediaFile')
   })
 
-  it('resumes agent-refine only when a known session is supplied', () => {
-    const fresh = kimiAdapter.buildArgs('agent-refine', { prompt: 'x', model: 'k3' })
-    expect(fresh.some((arg) => arg.startsWith('--session='))).toBe(false)
-    const resumed = kimiAdapter.buildArgs('agent-refine', {
-      prompt: 'x',
-      model: 'k3',
-      sessionId: 'role-session',
-    })
-    expect(resumed).toContain('--session=role-session')
-  })
-
-  it.each(['chat-resume', 'agent-refine'] as const)(
+  it.each(['chat-resume'] as const)(
     '%s binds an option-shaped safe session id instead of exposing a new flag',
     (action) => {
       const args = kimiAdapter.buildArgs(action, {
@@ -239,7 +217,6 @@ describe('kimiAdapter buildArgs/buildEnv', () => {
       prompt: 'title this',
       model: 'k3',
     })).toThrow('provider_tool_policy_unsupported:kimi:none')
-    expect(kimiAdapter.capabilities.structuredActions).toBe(false)
     expect(kimiAdapter.capabilities.toolPolicies).toEqual([])
   })
 
@@ -253,14 +230,6 @@ describe('kimiAdapter buildArgs/buildEnv', () => {
     expect(kimiAdapter.buildRepoAccessArgs(['/a', '/b'])).toEqual([
       '--add-dir', '/a', '--add-dir', '/b',
     ])
-  })
-
-  it('fails closed instead of forwarding a Core slash command without its artifact root', () => {
-    expect(() => kimiAdapter.formatCoreCommand('/specrails:implement #3 --yes'))
-      .toThrow(/without a project working directory/)
-    expect(kimiAdapter.formatCoreCommand('/opsx:future my-change'))
-      .toBe('/opsx:future my-change')
-    expect(kimiAdapter.formatCoreCommand('plain prompt')).toBe('plain prompt')
   })
 
   it('scopes low/high/max effort to raw or prefixed K3 and scrubs it elsewhere', () => {

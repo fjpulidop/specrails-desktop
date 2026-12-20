@@ -10,7 +10,7 @@ import { listDevices, revokeDevice, setAllowedProjects } from './mobile-devices'
 // touches these routes — they manage the gateway, devices, and the serverless
 // WebRTC pairing signaling from the desktop.
 
-export interface MobileAdminDeps {
+interface MobileAdminDeps {
   gateway: MobileGateway
   desktopDb: DbInstance
   broadcast: (msg: WsMessage) => void
@@ -111,6 +111,42 @@ export function createMobileAdminRouter(deps: MobileAdminDeps): Router {
     } catch {
       res.status(500).json({ error: 'Failed to create offer' })
     }
+  })
+
+  // —— Pairing with a short code ——
+  // Desktop shows the code, the person types it in Companion, then confirms
+  // here that the phone asking is theirs (it shows the same 4-digit number).
+  router.get('/pair-code', (_req: Request, res: Response) => {
+    res.json(gateway.pairCodeState())
+  })
+
+  router.post('/pair-code/start', async (_req: Request, res: Response) => {
+    if (!gateway.running || !gateway.webrtc) {
+      res.status(409).json({ error: 'Enable mobile access first' })
+      return
+    }
+    try {
+      const state = await gateway.startPairCode()
+      if (!state || state.status === 'failed') {
+        res.status(409).json({ error: 'WebRTC unavailable' })
+        return
+      }
+      res.json(state)
+    } catch {
+      res.status(500).json({ error: 'Failed to start pairing' })
+    }
+  })
+
+  router.post('/pair-code/approve', (_req: Request, res: Response) => {
+    if (!gateway.approvePairCode()) {
+      res.status(409).json({ error: 'No phone is waiting to be confirmed' })
+      return
+    }
+    res.json(gateway.pairCodeState())
+  })
+
+  router.post('/pair-code/cancel', (_req: Request, res: Response) => {
+    res.json(gateway.cancelPairCode())
   })
 
   router.post('/webrtc/answer', async (req: Request, res: Response) => {

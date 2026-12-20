@@ -33,6 +33,15 @@ describe('TerminalTopBar', () => {
     expect(getByText('Terminal')).toBeDefined()
   })
 
+  it('names the project its terminals belong to, so a window with two missions side by side says whose shell this is', () => {
+    const { getByTestId, queryByTestId, rerender } = renderBar({ projectName: 'Oposiciones Gratis' })
+    expect(getByTestId('terminal-project-name').textContent).toContain('Oposiciones Gratis')
+    expect(getByTestId('terminal-project-name').getAttribute('title')).toBe('Oposiciones Gratis')
+    // No name known (an older caller): the plain title, nothing dangling.
+    rerender(<TerminalTopBar visibility="restored" canCreate hasActive pasteScriptDisabled={false} onCreate={vi.fn()} onOpenCli={vi.fn()} onOpenBrowser={vi.fn()} onPasteScript={vi.fn()} onConfigureBrowser={vi.fn()} onConfigureScript={vi.fn()} onKillActive={vi.fn()} onToggleMaximize={vi.fn()} />)
+    expect(queryByTestId('terminal-project-name')).toBeNull()
+  })
+
   it('fires onCreate when + clicked', () => {
     const { getByLabelText, onCreate } = renderBar()
     fireEvent.click(getByLabelText(/^new terminal$/i))

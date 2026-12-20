@@ -1,0 +1,44 @@
+# Inside a Spec
+
+A saved Spec keeps what was agreed and, as it is built, everything that happened to it. Nothing earlier is rewritten: new facts are added.
+
+## What it holds
+
+- **What was agreed**: title, problem, outcome, criteria, constraints, what is out of scope and, with several repositories, where it is built. See [from Intent to Spec](../missions/2-from-intent-to-spec.md).
+- **Decisions**: what the agent settled that the Spec did not say, each with its reason (`D1`, `D2`…).
+- **Amendments**: a criterion added, changed or retired, with its reason. Live, the agent asks and you accept or reject. Alone, it applies the amendment and records it.
+- **Proofs**: how each criterion is shown, a test or some evidence, or a note for you to judge.
+- **Verifications and reviews**: the last run of the project's checks and every review finding.
+- **The rules** it is built under, and what it has worked and spent.
+- **The delivery**: its pull request, or the local branch.
+
+## The Spec panel
+
+In the conversation that builds it, the row above the message box opens the **Spec panel**: the same picture the agent sees.
+
+- Each criterion and how it stands: **Nothing shows it yet**, **Has a proof**, **Verified on the current content**, **For you to judge**, or **Retired** by an amendment.
+- **Left before it can be delivered**: criteria without a proof, amendments waiting for you, blocking findings, content not verified or not reviewed.
+- **Last verification**, **Review**, **Decisions and amendments**, **Rules and limit** and **What the supervisor did**.
+- **Waiting for you**, at the top: one row per thing you have to decide.
+
+## What you can do with it
+
+**More actions** in the panel or on its document:
+
+| Action | What it does |
+| --- | --- |
+| **Open its conversation** | Goes to the mission that builds it |
+| **Change its rules** | The limit and the other [rules](../building/2-rules-and-limits.md) for this Spec |
+| **Add to a chain…** | Builds it after others, on the same branch. See [chains](../building/4-chains.md) |
+| **Close it** | Its work is in: nothing more will happen to it |
+| **Take the delivery back** | Closes its pull request. The work stays and the Spec waits, stopped |
+| **Discard** | Drops the Spec. Its work stays where it is, and it can be restored |
+| **Restore** | Brings a discarded Spec back |
+
+A delivered Spec offers **Merge** once GitHub lets its pull request in, and closes as soon as it is merged; when something holds it back, its agent can be asked to put it right. See [merging](../building/3-verification-review-and-delivery.md#merging).
+
+A day after a Spec is closed or discarded, its checkout is taken off the disk; anything not committed is first set aside on a branch. Restoring the Spec and building it again mounts it back. See [checkouts and ports](../building/5-checkouts-and-ports.md).
+
+## Where it is kept
+
+Each Spec is a folder under `~/.specrails/projects/<project>/specs/`, with its Markdown and its evidence. It is not in your repository. See [where your data lives](../settings/4-where-your-data-lives.md).

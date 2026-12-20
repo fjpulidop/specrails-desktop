@@ -4,6 +4,4 @@ export {
   AgentInstructionsValidationError,
   normalizeAgentInstructions,
   resolveAgentInstructions,
-  type AgentInstructionsSource,
-  type EffectiveAgentInstructions,
 } from './domain'

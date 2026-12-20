@@ -6,7 +6,7 @@ import { API_ORIGIN } from './origin'
  * "pick up where you left off" dialog.
  */
 
-export type InterruptTrigger = 'quit' | 'update' | 'crash'
+type InterruptTrigger = 'quit' | 'update' | 'crash'
 
 export interface ResumeOffer {
   conversationId: string
@@ -28,18 +28,18 @@ function isTrigger(value: unknown): value is InterruptTrigger {
 }
 
 /** A rail/loop run the last restart interrupted (matched to its Inbox item and Resume action). */
-export interface InterruptedRun {
+interface InterruptedRun {
   projectId: string
   runId: string
 }
 
-export interface ResumeOffers {
+interface ResumeOffers {
   offers: ResumeOffer[]
   runs: InterruptedRun[]
   bootedAt: string | null
 }
 
-export function readResumeOffers(body: unknown): ResumeOffers {
+function readResumeOffers(body: unknown): ResumeOffers {
   const value = (body ?? {}) as { offers?: unknown; runs?: unknown; bootedAt?: unknown }
   const offers = Array.isArray(value.offers) ? value.offers : []
   const runs = Array.isArray(value.runs) ? value.runs : []

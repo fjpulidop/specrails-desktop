@@ -41,7 +41,7 @@ pub fn resolve(dev: bool, env: impl Fn(&str) -> Option<String>, home: Option<Pat
         .filter(|value| !value.trim().is_empty())
         .map(PathBuf::from)
         .or_else(|| home.map(|home| home.join(DEV_DATA_DIR)));
-    HostProfile { dev, server_port, data_home, log_dir: "Specrails Dev" }
+    HostProfile { dev, server_port, data_home, log_dir: "Specrails Staging" }
 }
 
 static PROFILE: std::sync::OnceLock<HostProfile> = std::sync::OnceLock::new();
@@ -72,7 +72,7 @@ mod tests {
         let profile = resolve(true, env(&[]), Some("/Users/me".into()));
         assert_eq!(profile.server_port, DEV_SERVER_PORT);
         assert_eq!(profile.data_home, Some(PathBuf::from("/Users/me/.specrails-dev")));
-        assert_eq!(profile.log_dir, "Specrails Dev");
+        assert_eq!(profile.log_dir, "Specrails Staging");
     }
 
     #[test]

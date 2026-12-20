@@ -35,8 +35,6 @@ export function describeAgentError(msg: Pick<WsAgentMsg, 'error' | 'code' | 'pro
 export interface WsAgentMsg {
   type: string
   conversationId?: string
-  /** Set on the blueprint-commit placeholder: open it without user action. */
-  openOnArrival?: boolean
   delta?: string
   fullText?: string
   /** Core session turn a user turn settled (agent_done). */
@@ -47,6 +45,9 @@ export interface WsAgentMsg {
   provider?: string
   tool?: string
   input?: string
+  /** The whole tool input as JSON when longer than `input` (newer servers). */
+  detail?: string
+  detailTruncated?: boolean
   toolId?: string
   output?: string
   isError?: boolean

@@ -1,13 +1,12 @@
 # Native window surfaces
 
 In the desktop app, a modal surface can open as a real OS window instead of an
-in-page Radix modal. The browser build keeps the modal. App Settings, Project Settings, Job
-detail and the live board (`live-board`: in the desktop app every way in opens or focuses this window, never the in-page dialog; a second-screen board
-whose card actions are reported to the main window, which the host brings
-forward through `focus_opener_on_result`) are the surfaces. Loops and Plugins, which already had their
-own windows (`loop_windows.rs`), now open there instead of in their Mission-mode
-modals (`useNativeWindowHandoff`). Every other dialog still follows the
-[modal standard](modal-standard.md) unchanged.
+in-page Radix modal. The browser build keeps the modal. App Settings and Project
+Settings are the surfaces (`NATIVE_SURFACE_IDS`). The host's `SURFACES` table
+still lists `job-detail` and `live-board` from features that are gone; no client
+opens them. Plugins has its own window (`loop_windows.rs`, opened through
+`useNativeWindowHandoff`). Every other dialog follows the
+[modal standard](modal-standard.md).
 
 | Piece | Where |
 |---|---|
@@ -45,11 +44,9 @@ callback. In a window it reports `{ action: 'openOnboarding' }`, then closes.
 ask the app shell through window events, and a surface window has no shell.
 Every surface window forwards them
 ([`lib/surface-shell-requests.ts`](../../client/src/lib/surface-shell-requests.ts)):
-it reports `{ action: 'shell', request }` and closes (the live board stays
-open; the host brings its opener forward), so the opener, focused by the host
-on close, shows the place in front. A project-settings request carries the
-surface's `projectId` (Job detail's "Configure" opens the run's project, at
-the requested section; the shell switches project first when it differs).
+it reports `{ action: 'shell', request }` and closes, so the opener, focused by
+the host on close, shows the place in front. A project-settings request carries
+the surface's `projectId` (the shell switches project first when it differs).
 The opener listens app-wide (`listenSurfaceShellRequests` in `AppRoutes`), not
 per `<Surface>`: a window whose opener component unmounted still reaches it.
 The result is validated (known kinds, app-settings sections, ≤ 256-char
@@ -70,9 +67,7 @@ fields) and replayed as the same local window event.
 ```
 
 `useNativeSurface(options)` is the hook form. It returns `true` while a native
-window presents the surface; the caller then renders nothing. `JobDetailModal`
-uses the hook internally, so every existing call site gets the window with no
-change.
+window presents the surface; the caller then renders nothing.
 
 The native path is taken only when all of these hold
 (`nativeSurfaceEnabled`):
@@ -87,8 +82,8 @@ a warning and renders the modal. Nothing is lost.
 
 Who may open: the main window and mission windows
 (`mission_windows::is_trusted_interface`, and `surface_window_open` is in the
-mission windows' command list). Surface, loop and plugin windows
-cannot, and fall back to the in-window modal.
+mission windows' command list). Surface and plugin windows cannot, and fall
+back to the in-window modal.
 
 ## Bootstrapping the window
 
@@ -108,9 +103,7 @@ kept short: the token and the UI language load in parallel. Each surface's
 component is in its own chunk and renders once that chunk has loaded, as a plain
 component, not `React.lazy`: a lazy component suspends on its first render even
 when its chunk is loaded, and React then holds the revealed content back (its
-Suspense throttle, ~300 ms) on every open. The project list is still fetched once
-before Job detail renders, because the isolated `DesktopProvider` resets the API
-project until it knows its projects.
+Suspense throttle, ~300 ms) on every open.
 
 ### The spare window (instant open)
 
@@ -155,9 +148,8 @@ first paint. `ThemeProvider` reads the persisted theme. `AppRoutes` sees
 language, an **isolated** `DesktopProvider`, tooltips and toasts, and no app
 shell.
 
-Project context: the window never inherits "the active project". Entity
-surfaces carry an explicit `projectId` param (Job detail falls back to the
-opener's active project when the caller gave none). The window selects it in
+Project context: the window never inherits "the active project". Project
+settings carries an explicit `projectId` param. The window selects it in
 its own isolated `DesktopProvider`, so `getApiBase()` and WebSocket project
 filters work as in the main window, and selecting it never changes the main
 window's project.
@@ -180,8 +172,8 @@ focus, Escape, `aria-*`), but:
   right below them.
 
 Dialogs opened inside it (confirms, pickers) are ordinary in-window modals on
-their normal layers. Raw-primitive surfaces (Job detail) read
-`useSurfaceWindowFrame()` and apply the same rules.
+their normal layers. A raw-primitive surface reads `useSurfaceWindowFrame()` and
+applies the same rules.
 
 ## Chrome and modality per OS
 
@@ -196,8 +188,8 @@ close, minimize or zoom buttons.
 
 If the traffic-light strip changes, adjust `surfaceHeaderInset` so the title row stays right below it.
 
-**The opener is not disabled.** Settings and Job detail are tasks you do next
-to your work: reading a run while the board updates is the point. Disabling
+**The opener is not disabled.** Settings is a task you do next to your work.
+Disabling
 the main window would add a lockout risk (a crashed child) for no gain. A true
 macOS sheet is not available from Tauri's window API. Decisions that must block
 (confirms) stay in-window `ConfirmDialog`s, or use
@@ -229,7 +221,7 @@ Surface windows already have `dialog:allow-ask`/`allow-confirm`.
   monitor's work area; if the host cannot position windows (Wayland) it stays
   screen-centered. A reused window (single instance) keeps its place.
 - **Single instance.** One Settings window app-wide (reopening focuses it).
-  One window per job for Job detail (`(surface, params)` key). A reused window
+  One Project settings window per project (`(surface, params)` key). A reused window
   keeps its original request id, and the host returns it, so a new opener
   follows the live window's events. At most 16 surface windows.
 
@@ -247,9 +239,7 @@ already reaches every window through the API and WebSocket.
 ## Toasts
 
 A surface window renders its own toaster: a toast shows in the window where
-the person acted. (Relaying them to the opener hid them: a failed Continue
-in the Job detail window landed in the main window behind it, and nobody saw
-it.)
+the person acted. (Relaying them to the opener hid them behind the window.)
 
 When the surface window closes itself (its close button, Escape, "do X, then
 close"), it hands the toasts still on screen to its opener
@@ -284,13 +274,9 @@ before.
 `capabilities/default.json` stays bound to the `main` webview only
 (`invoke_guard` tests pin this). Each surface window gets a capability bound to
 its exact random label (`surface-<id>-<128-bit hex>`), created when the window
-opens, like loop and mission windows. That is tighter than a static
+opens, like plugin and mission windows. That is tighter than a static
 `surface-*` glob, which would match any webview later created with that
 prefix.
-
-The live board window has no extra permission or command: it reads the API, opens runs and reviews
-over itself, and reports
-`{ action: 'primary' | 'open', card }` results that the main window runs.
 
 | Granted to every surface window | Extra for `app-settings` |
 |---|---|
@@ -322,22 +308,16 @@ prefs through `PATCH /api/attention-prefs` and the main window applies them. Nav
 
 ## Not converted yet
 
-These keep the in-page modal. Grouped by the work each needs:
+These keep the in-page modal:
 
-- **Entity modals.** Spec detail (`TicketDetailModal`, opened through
-  `TicketDetailModalProvider`), compare view, agent activity log, loop and
-  blueprint previews. They have serializable ids. Spec detail needs its
-  mutations (move, launch, SMASH) to report results or go through the API.
-- **Full-screen shells.** Review packet and Runtime graph. Review packet carries
-  delivery decisions that need a result contract. Loops and Plugins are done
-  through their existing windows; folding `loop_windows.rs` into `SURFACES`
-  (owned windows, one permission model) is a later clean-up.
-- **Workspace modals.** Docs, Analytics, Add Spec, Agents catalog, Project
-  settings (`ProjectSettingsDialog`) and background-process logs. Docs and
-  Analytics are URL-driven places (`?overlay=`) and need their deep links kept.
-- **Forms and pickers.** Add project, launch dialogs, rail and target-PR
-  dialogs, integrations. They are short, return a value and stay modal, or
-  become small owned windows once a result shape exists.
+- **Entity modals.** Spec detail (`TicketDetailModal`), compare view, agent
+  activity log. They have serializable ids; Spec detail needs its mutations to
+  report results or go through the API.
+- **Workspace modals.** Docs and background-process logs. Docs is a URL-driven
+  place (`?overlay=`) and needs its deep links kept.
+- **Forms and pickers.** Add project, start dialogs, integrations. They are
+  short, return a value and stay modal, or become small owned windows once a
+  result shape exists.
 - **Confirms.** `ConfirmDialog` call sites. Candidates for the native
   `plugin-dialog` `ask` in Tauri, keeping `ConfirmDialog` in the browser.
 - **Capture and media.** Browser capture, web view, native browser pane and

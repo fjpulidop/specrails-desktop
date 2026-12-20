@@ -30,7 +30,7 @@ vi.mock('../../../providers/hooks/useAvailableProviders', () => ({
 
 const conversation = (id: string) => ({
   id, title: null, provider: 'claude', model: null, session_id: null,
-  pinned_project_id: null, archivedAt: null as string | null, reasoning_effort: null, tier_level: 0 as const, created_at: '', updated_at: '',
+  pinned_project_id: null, archivedAt: null as string | null, reasoning_effort: null, created_at: '', updated_at: '',
 })
 
 vi.mock('../../lib/agent-api', async (orig) => {

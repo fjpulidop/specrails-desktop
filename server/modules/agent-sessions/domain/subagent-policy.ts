@@ -5,11 +5,11 @@ import type { DriverDescriptor, SubagentRuntimeInput } from './protocol'
  * pipelines are not a surface here: they never resolve a sub-agent policy, so
  * the "Allow sub-agents" setting cannot affect them.
  */
-export type ConversationalSurface = 'mission' | 'explore' | 'refinement'
+type ConversationalSurface = 'mission' | 'explore' | 'refinement'
 
-export type SubagentPolicy = 'enabled' | 'disabled'
+type SubagentPolicy = 'enabled' | 'disabled'
 
-export interface SubagentPolicyInput {
+interface SubagentPolicyInput {
   surface: ConversationalSurface
   /** The project's "Allow sub-agents" setting; `null` when the conversation has no project. */
   projectAllows: boolean | null
@@ -30,7 +30,7 @@ export interface SubagentRuntimeChoice {
   effort: string | null
 }
 
-export interface SubagentRuntimeResolution {
+interface SubagentRuntimeResolution {
   runtime: SubagentRuntimeInput
   /** Set when the choice cannot be honoured by the selected Core; sub-agents stay native. */
   unavailable?: 'delegation_unsupported' | 'driver_unavailable'

@@ -19,21 +19,7 @@ register(kimiAdapter)
 
 export { getAdapter, hasAdapter, listAdapters, unregisterAdapter, isLocalAdapterId, adapterKind } from './registry'
 export { claudeAdapter, codexAdapter, geminiAdapter, kimiAdapter }
-export {
-  buildProviderEnv,
-  formatProviderCommand,
-  buildProviderRepoAccessArgs,
-  parseStreamEvents,
-  supportsToolPolicy,
-  pureOutputToolPolicy,
-  requireToolPolicy,
-  reasoningEffortsForModel,
-  defaultReasoningEffortForModel,
-  isReasoningEffortValidForModel,
-  isModelAvailableForAdapter,
-  isSafeCustomModelAlias,
-  CUSTOM_MODEL_ALIAS_MAX_LENGTH,
-} from './runtime'
+export { buildProviderEnv, parseStreamEvents, supportsToolPolicy, pureOutputToolPolicy, reasoningEffortsForModel, defaultReasoningEffortForModel, isModelAvailableForAdapter, isSafeCustomModelAlias, CUSTOM_MODEL_ALIAS_MAX_LENGTH } from './runtime'
 export type {
   ProviderAdapter,
   ProviderId,
@@ -42,7 +28,6 @@ export type {
   AdapterEvent,
   NormalisedResult,
   DetectionResult,
-  ProviderCapabilities,
   AdapterEventParseResult,
   ReasoningEffort,
 } from './types'

@@ -12,9 +12,9 @@ import { bindQuotaStore, bindResumeClock } from './quota-reports'
 import { createResumeClock } from './resume-clock'
 import { createQuotaStore, realTimers, type QuotaStore } from './quota-store'
 
-export const PROVIDER_QUOTA_SETTING = 'provider_quota_refusals_v1'
+const PROVIDER_QUOTA_SETTING = 'provider_quota_refusals_v1'
 
-export interface ProviderQuotaMessage { type: 'provider_quota.updated'; providers: ProviderQuotaView[]; timestamp: string }
+interface ProviderQuotaMessage { type: 'provider_quota.updated'; providers: ProviderQuotaView[]; timestamp: string }
 
 export function createDesktopQuotaStore(options: { desktopDb: DbInstance; usage: () => UsageFeed | null; announce: (message: ProviderQuotaMessage) => void }): QuotaStore {
   const usage: UsageFeed = {

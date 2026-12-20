@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { ProjectRow } from '../../../desktop-db'
-import { getJob } from '../../../db/jobs'
 import { JOURNAL_REF_KINDS, eventJournalFor, refKey, type EventJournal, type JournalEvent, type JournalFilter, type JournalRefKind } from '../../../modules/events-journal'
 import type { McpToolContext } from '../../tools/types'
 import { decodeCursor, encodeCursor } from '../core/cursor'
@@ -10,16 +9,24 @@ import { translator, type Translate } from '../core/lang'
 import { defineTool, type V2CallContext } from '../core/registry'
 import { formatRef, parseRef, resolveProjectSelector, type RefKind } from '../core/refs'
 import { approxTokens, RESPONSE_BUDGET } from '../core/size-guard'
-import { statusFromChain, statusFromDelivery, statusFromRunHold, statusFromSpec, statusFromWord, type CanonicalStatus } from '../core/status-map'
+import { statusFromChain, statusFromSpec, statusFromSpecState, statusFromWord, type CanonicalStatus } from '../core/status-map'
+import { specJournalDrafts } from '../core/spec-events'
 import { neutralize, untrusted } from '../core/untrusted'
 import { F } from '../core/views'
 import { settleInterruptedClones } from '../core/clone-jobs'
+import { projectHomeDir } from '../../../install-config-path'
+import { readSpecRecord } from '../../../modules/specs/runtime/spec-record-store'
+import { summarizeSpec } from '../../../modules/specs/runtime/spec-records'
+import { chainViews } from '../../../modules/harness/runtime/chain-service'
+import { buildEnvOf } from '../../../project-router-tickets-build'
+import { resolveProjectTicketsPath } from '../../../workspace-resolution'
 import { oneLine } from '../core/envelope'
 import { missionTurnDigest } from './missions'
 
 /**
- * WP1. `specrails_wait`: one blocking call instead of polling, backed by the
- * durable event journal (server/modules/events-journal).
+ * `specrails_wait`: one blocking call instead of polling, backed by the
+ * durable event journal (server/modules/events-journal). A Spec or a chain
+ * changing state reaches the journal through `specJournalDrafts`.
  *
  *   until  — returns as soon as a matching transition lands (or at once when the
  *            refs are already settled), else after `timeoutMs` (default 25 s,
@@ -29,7 +36,7 @@ import { missionTurnDigest } from './missions'
  * Both answer with the same journal cursor, so either can resume the other.
  */
 
-export const WAIT_DEFAULT_MS = 25_000
+const WAIT_DEFAULT_MS = 25_000
 export const WAIT_MAX_MS = 45_000
 const WAKE_ITEMS = 8
 const EVENTS_DEFAULT = 25
@@ -44,7 +51,8 @@ type WaitFor = (typeof WAIT_FORS)[number]
 
 interface WatchedRef { kind: JournalRefKind; id: string; project: ProjectRow | null; ref: string }
 
-const JOURNAL_KINDS = new Set<string>(JOURNAL_REF_KINDS)
+/** What a wait can follow: a Spec, a chain, a mission and a repository clone. */
+const WATCHED_KINDS: ReadonlySet<string> = new Set(['spec', 'chain', 'mission', 'clone'].filter((kind) => (JOURNAL_REF_KINDS as readonly string[]).includes(kind)))
 
 function resolveRefs(ctx: V2CallContext, raw: unknown): WatchedRef[] {
   if (raw === undefined || raw === null) return []
@@ -55,14 +63,11 @@ function resolveRefs(ctx: V2CallContext, raw: unknown): WatchedRef[] {
   const out: WatchedRef[] = []
   for (const value of list) {
     const parsed = parseRef(value)
-    if (!parsed) throw new V2ToolError('invalid_input', ctx.v2.t('core.error.bad_ref', { ref: String(value), kind: 'run' }))
-    if (!JOURNAL_KINDS.has(parsed.kind)) throw new V2ToolError('invalid_input', ctx.v2.t('wait.error.kind', { kind: parsed.kind, kinds: JOURNAL_REF_KINDS.join(', ') }))
+    if (!parsed) throw new V2ToolError('invalid_input', ctx.v2.t('core.error.bad_ref', { ref: String(value), kind: 'spec' }))
+    if (!WATCHED_KINDS.has(parsed.kind)) throw new V2ToolError('invalid_input', ctx.v2.t('wait.error.kind', { kind: parsed.kind, kinds: [...WATCHED_KINDS].join(', ') }))
     const kind = parsed.kind as JournalRefKind
     let watched: WatchedRef
-    if (kind === 'project') {
-      const project = resolveProjectSelector(rows, parsed.id, ctx.v2.t)
-      watched = { kind, id: project.id, project, ref: formatRef('project', project.slug) }
-    } else if (parsed.project) {
+    if (parsed.project) {
       const project = resolveProjectSelector(rows, parsed.project, ctx.v2.t)
       watched = { kind, id: parsed.id, project, ref: formatRef(kind as RefKind, parsed.id, project.slug) }
     } else {
@@ -76,36 +81,24 @@ function resolveRefs(ctx: V2CallContext, raw: unknown): WatchedRef[] {
 
 // ── Status and wording ───────────────────────────────────────────────────────
 
-const RUN_HOLDS = new Set<string>(['restart', 'interrupted', 'provider_limit', 'budget', 'question', 'approval', 'paused', 'queued'])
-
-/** Journal row → the v2 status vocabulary (core status-map; never hand-mapped beyond journal-only words). */
-export function canonicalOf(event: Pick<JournalEvent, 'refKind' | 'status' | 'hold' | 'attention'>): CanonicalStatus {
+/** Journal row → the catalog's status vocabulary (core status-map; never hand-mapped beyond journal-only words). */
+export function canonicalOf(event: Pick<JournalEvent, 'refKind' | 'kind' | 'status' | 'hold' | 'attention'>): CanonicalStatus {
   switch (event.refKind) {
-    case 'run':
-      return statusFromRunHold(event.status, event.hold)
-    case 'delivery': return statusFromDelivery(event.status)
-    case 'chain': return statusFromChain(event.status)
-    case 'spec': return event.status === 'deleted' ? 'discarded' : statusFromSpec(event.status)
-    case 'intent': return statusFromWord(event.status === 'needs-review' ? 'review' : event.status)
-    case 'project': return event.status === 'cap_reached' ? 'blocked' : statusFromWord(event.status === 'installed' ? 'completed' : event.status)
+    case 'chain': return event.status === 'dissolved' ? 'cancelled' : statusFromChain(event.status, event.hold === 'specrails')
+    // A Spec's own state, or its card's status when only the card changed.
+    case 'spec': return event.kind === 'spec.state' ? statusFromSpecState(event.status) : event.status === 'deleted' ? 'discarded' : statusFromSpec(event.status)
     default: return statusFromWord(event.status)
   }
 }
 
 function reasonOf(event: JournalEvent, t: Translate): string | undefined {
-  if (event.refKind === 'run' && event.hold) {
-    if (event.hold === 'stuck') return t('wait.reason.stuck')
-    if (event.hold === 'provider_limit' && event.data?.resumeAt) return t('core.hold.provider_limit_until', { at: event.data.resumeAt })
-    if (event.hold === 'queued' && event.data?.waitingFor) return t('core.hold.queued_for', { waitingFor: event.data.waitingFor })
-    if (RUN_HOLDS.has(event.hold)) return t(`core.hold.${event.hold}`)
+  if (event.refKind === 'spec' && event.kind === 'spec.state') {
+    if (event.status === 'stopped') return t('core.hold.stopped', { reason: event.detail ?? '' })
+    if (event.attention === 'question') return t('core.hold.amendment')
   }
+  if (event.refKind === 'chain' && event.attention === 'blocked') return event.hold === 'specrails' ? t('core.hold.chain.held', { reason: event.detail ?? '' }) : t('wait.reason.chain_stopped')
   switch (event.attention) {
-    case 'review': return t(event.refKind === 'delivery' ? 'core.hold.pr_decision' : 'wait.reason.review')
-    case 'failed': return t('wait.reason.failed')
-    case 'budget': return t('wait.reason.budget')
-    case 'blocked': return t(event.refKind === 'chain' ? 'core.hold.chain' : 'wait.reason.blocked')
-    case 'approval': return t('core.hold.approval')
-    case 'question': return t('core.hold.question')
+    case 'blocked': return t('wait.reason.blocked')
     default: return undefined
   }
 }
@@ -115,29 +108,16 @@ interface NextCall { tool: string; args: Record<string, unknown>; needs?: string
 /** The call that opens or acts on the entity (always a catalog tool/action; wait.test.ts checks it). */
 export function nextOf(event: Pick<JournalEvent, 'refKind' | 'hold' | 'attention' | 'kind'>, ref: string): NextCall {
   switch (event.refKind) {
-    case 'run':
-      if (event.hold === 'question') return { tool: 'specrails_runs', args: { action: 'answer', ref }, needs: ['answer|optionId'] }
-      if (event.hold === 'approval') return { tool: 'specrails_runs', args: { action: 'approve', ref } }
-      if (event.hold === 'provider_limit') return { tool: 'specrails_runs', args: { action: 'limit', ref } }
-      if (event.attention === 'failed') return { tool: 'specrails_runs', args: { action: 'diagnose', ref } }
-      return { tool: 'specrails_runs', args: { action: 'get', ref } }
-    case 'delivery': return { tool: 'specrails_deliveries', args: { action: 'get', ref } }
-    case 'chain': return { tool: 'specrails_blueprint', args: { action: 'chain_get', ref } }
-    case 'intent': return { tool: 'specrails_missions', args: { action: 'intent_get', ref } }
-    case 'spec': return { tool: 'specrails_specs', args: { action: 'get', ref } }
+    case 'spec': return event.kind === 'spec.state' ? { tool: 'specrails_specs', args: { action: 'record', ref } } : { tool: 'specrails_specs', args: { action: 'get', ref } }
+    case 'chain': return { tool: 'specrails_specs', args: { action: 'record', project: ref.replace(/^chain:/, '').split('/')[0], options: { op: 'chains' } } }
     case 'mission':
       if (event.hold === 'provider_limit') return { tool: 'specrails_missions', args: { action: 'limit_continue', ref } }
       return { tool: 'specrails_missions', args: { action: 'get', ref } }
-    case 'project':
-      if (event.kind === 'project.budget') return { tool: 'specrails_insights', args: { action: 'budget_get', ref } }
-      return { tool: 'specrails_projects', args: { action: 'install_status', ref } }
-    case 'blueprint': return { tool: 'specrails_blueprint', args: { action: 'get', ref } }
-    case 'milestone': return { tool: 'specrails_blueprint', args: { action: 'milestones', ref } }
-    case 'clone': return { tool: 'specrails_projects', args: { action: 'get', ref } }
+    default: return { tool: 'specrails_projects', args: { action: 'get', ref } }
   }
 }
 
-export interface FiredItem {
+interface FiredItem {
   ref: string
   status: CanonicalStatus
   label: string
@@ -157,7 +137,7 @@ export interface FiredItem {
 function refOf(event: JournalEvent, slugs: Map<string, string>): string {
   const kind = event.refKind as RefKind
   if (kind === 'project') return formatRef('project', slugs.get(event.refId) ?? event.refId)
-  if (kind === 'mission' || kind === 'blueprint' || kind === 'clone') return formatRef(kind, event.refId)
+  if (kind === 'mission' || kind === 'clone') return formatRef(kind, event.refId)
   const slug = event.projectId ? slugs.get(event.projectId) ?? event.projectId : null
   return slug ? formatRef(kind, event.refId, slug) : `${kind}:${event.refId}`
 }
@@ -190,7 +170,7 @@ function itemOf(event: JournalEvent, from: string | null, slugs: Map<string, str
  * before the first row) within a token budget. Returns the items and the seq
  * of the last row they cover (the resume point when the budget cut the page).
  */
-export function collapse(events: readonly JournalEvent[], slugs: Map<string, string>, t: Translate, budgetTokens: number): { items: FiredItem[]; lastSeq: number | null; cut: boolean } {
+function collapse(events: readonly JournalEvent[], slugs: Map<string, string>, t: Translate, budgetTokens: number): { items: FiredItem[]; lastSeq: number | null; cut: boolean } {
   const byRef = new Map<string, { item: FiredItem; from: string | null }>()
   let lastSeq: number | null = null
   for (const event of events) {
@@ -230,8 +210,18 @@ function sinceSeq(journal: EventJournal, since: unknown, t: Translate, warnings:
   return state.offset
 }
 
+/** Journals that already hear the app's Spec and chain changes (one listener each, for the life of the process). */
+const fedWithSpecs = new WeakSet<EventJournal>()
+
 function journalOf(ctx: McpToolContext): EventJournal {
-  return eventJournalFor(ctx.desktopDb, ctx.eventBus)
+  const journal = eventJournalFor(ctx.desktopDb, ctx.eventBus)
+  if (!fedWithSpecs.has(journal)) {
+    fedWithSpecs.add(journal)
+    ctx.eventBus.onMessage((message) => {
+      try { const drafts = specJournalDrafts(message); if (drafts.length) journal.record(drafts) } catch { /* following a Spec never breaks a broadcast */ }
+    })
+  }
+  return journal
 }
 
 function slugMap(ctx: V2CallContext): Map<string, string> {
@@ -249,20 +239,21 @@ function filterFor(mode: WaitFor, refs: readonly WatchedRef[], projectId: string
 }
 
 /** Run refs the journal has never seen: their durable job row (finished before the journal knew them). */
-function currentJobState(ctx: V2CallContext, ref: WatchedRef): JournalEvent | null {
-  if (ref.kind !== 'run' || !ref.project) return null
+/** Where a Spec or a chain stands right now, for a ref the journal has not seen yet (it was last touched before this process started). */
+function currentState(ctx: V2CallContext, ref: WatchedRef): JournalEvent | null {
+  if ((ref.kind !== 'spec' && ref.kind !== 'chain') || !ref.project) return null
   try {
-    const db = ctx.registry.getContext?.(ref.project.id)?.db
-    const job = db ? getJob(db, ref.id) : undefined
-    if (!job) return null
-    const status = String(job.status)
-    const settled = ['completed', 'failed', 'canceled', 'skipped', 'zombie_terminated'].includes(status)
-    return {
-      seq: 0, at: String(job.finished_at ?? job.started_at ?? new Date().toISOString()), prevStatus: null,
-      projectId: ref.project.id, refKind: 'run', refId: ref.id, kind: 'run.status', status,
-      hold: null, attention: status === 'failed' || status === 'zombie_terminated' ? 'failed' : null, settled,
-      title: null, detail: null, data: null, source: 'jobs',
+    const project = ref.project
+    let message: Record<string, unknown> | null = null
+    if (ref.kind === 'spec') {
+      const record = readSpecRecord(projectHomeDir(project.slug), Number(ref.id))
+      if (record) message = { type: 'spec_record_updated', projectId: project.id, ticketId: record.id, summary: summarizeSpec(record) }
+    } else {
+      const chain = chainViews(buildEnvOf(project, resolveProjectTicketsPath({ slug: project.slug, path: project.path }), ctx.desktopDb)).find((candidate) => candidate.id === ref.id)
+      if (chain) message = { type: 'spec_chain_updated', projectId: project.id, chainId: chain.id, chain }
     }
+    const draft = message ? specJournalDrafts(message)[0] : undefined
+    return draft ? { ...draft, seq: 0, at: new Date().toISOString(), prevStatus: null } : null
   } catch {
     return null
   }
@@ -319,23 +310,6 @@ async function untilHandler(ctx: V2CallContext, args: Record<string, unknown>) {
       item.data = { ...item.data, ...digest }
       said = { ref: item.ref, text: String((digest.reply as { text?: string }).text ?? '') }
     }
-    // A run that finished on its own carries its outcome: the delivery it produced and that delivery's decision
-    // as the next move, or no next at all (nothing waits). Agents re-read the run after every wake otherwise.
-    for (const item of items) {
-      const parsed = parseRef(item.ref)
-      if (parsed?.kind !== 'run' || item.needs || !['succeeded', 'cancelled', 'ready_for_review', 'delivered', 'integrated'].includes(item.status)) continue
-      const outcome = runOutcome(ctx, parsed.project ?? null, parsed.id, slugs)
-      if (outcome) { item.data = { ...item.data, delivery: outcome.ref, deliveryStatus: outcome.decision }; item.next = { tool: 'specrails_deliveries', args: { action: 'get', ref: outcome.ref } } }
-      else delete item.next
-    }
-    // A delivery that woke after a conflict recovery carries how it ended (verified, or the files it could not
-    // resolve): without it an agent saw "ready for review" and started the same recovery again.
-    for (const item of items) {
-      const parsed = parseRef(item.ref)
-      if (parsed?.kind !== 'delivery') continue
-      const recovery = lastRecovery(ctx, parsed.project ?? null, parsed.id, slugs)
-      if (recovery) item.data = { ...item.data, recovery }
-    }
     const summary = said ? t('missions.summary.replied', { mission: said.ref, reply: neutralize(oneLine(said.text, 200)) })
       : items.length ? summaryOf(items, t)
         : extra.reason === 'interrupted' ? t('wait.summary.interrupted')
@@ -356,11 +330,10 @@ async function untilHandler(ctx: V2CallContext, args: Record<string, unknown>) {
     const latest = journal.latest(refs)
     const now: JournalEvent[] = []
     for (const ref of refs) {
-      const event = latest.get(refKey(ref.kind, ref.id)) ?? currentJobState(ctx, ref)
+      // A Spec's own state wins over its card's status (the card says nothing of a stop).
+      const recorded = latest.get(refKey(ref.kind, ref.id))
+      const event = (recorded && recorded.kind !== 'spec.status' ? recorded : currentState(ctx, ref)) ?? recorded
       if (!event) continue
-      // A delivery with an operation running (merge, base refresh, conflict recovery…) has not settled, whatever its
-      // last recorded state says: wait for the operation to end.
-      if (mode === 'settled' && ref.kind === 'delivery' && deliveryBusy(ctx, ref)) continue
       if (mode === 'settled' ? isSettledLike(event) : event.attention !== null) now.push(event)
     }
     if (now.length) {
@@ -380,39 +353,6 @@ async function untilHandler(ctx: V2CallContext, args: Record<string, unknown>) {
   const { items, lastSeq, cut } = collapse(outcome.events, slugs, t, WAKE_ITEMS_BUDGET)
   const cursorSeq = cut && lastSeq !== null ? lastSeq : outcome.cursorSeq
   return reply(items, cursorSeq, { timedOut: outcome.reason === 'timeout' && !items.length, more: cut || outcome.more, reason: outcome.reason, waitedMs: outcome.waitedMs })
-}
-
-/** The newest delivery a run produced (its ref and decision), read from the run's project store; null when none. */
-function runOutcome(ctx: V2CallContext, projectSlug: string | null, runId: string, slugs: Map<string, string>): { ref: string; decision: string } | null {
-  const projectId = [...slugs.entries()].find(([, slug]) => slug === projectSlug)?.[0]
-  const db = projectId ? ctx.registry.getContext(projectId)?.db : undefined
-  if (!db || !projectSlug) return null
-  try {
-    const row = db.prepare('SELECT id, decision FROM rail_pr_deliveries WHERE run_ids LIKE ? ORDER BY created_at DESC LIMIT 1').get(`%${JSON.stringify(runId)}%`) as { id: string; decision: string } | undefined
-    return row ? { ref: formatRef('delivery', row.id, projectSlug), decision: row.decision } : null
-  } catch { return null }
-}
-
-/** Whether a delivery has an operation running now (read from its project store). */
-function deliveryBusy(ctx: V2CallContext, ref: WatchedRef): boolean {
-  const db = ref.project ? ctx.registry.getContext(ref.project.id)?.db : undefined
-  if (!db) return false
-  try { return Boolean((db.prepare('SELECT operation FROM rail_pr_deliveries WHERE id = ?').get(ref.id) as { operation?: string | null } | undefined)?.operation) } catch { return false }
-}
-
-/** The newest conflict recovery of a delivery, once it ended: its phase and what it left unresolved. */
-function lastRecovery(ctx: V2CallContext, projectSlug: string | null, deliveryId: string, slugs: Map<string, string>): Record<string, unknown> | null {
-  const projectId = [...slugs.entries()].find(([, slug]) => slug === projectSlug)?.[0]
-  const db = projectId ? ctx.registry.getContext(projectId)?.db : undefined
-  if (!db) return null
-  try {
-    const row = db.prepare(`SELECT phase, unresolved_paths AS unresolved, failure_reason AS reason FROM delivery_conflict_recoveries
-      WHERE delivery_id = ? ORDER BY rowid DESC LIMIT 1`).get(deliveryId) as { phase: string; unresolved: string | null; reason: string | null } | undefined
-    if (!row || row.phase === 'resolving' || row.phase === 'verifying') return null
-    let paths: unknown = []
-    try { paths = JSON.parse(row.unresolved ?? '[]') } catch { paths = [] }
-    return { phase: row.phase, ...(Array.isArray(paths) && paths.length ? { unresolvedPaths: paths.slice(0, 20) } : {}), ...(row.reason ? { reason: oneLine(neutralize(row.reason), 300) } : {}) }
-  } catch { return null }
 }
 
 function eventsHandler(ctx: V2CallContext, args: Record<string, unknown>) {
@@ -461,7 +401,7 @@ export const waitTool = defineTool({
   name: 'specrails_wait',
   title: 'Wait',
   description: 'Block until refs change (no polling). until returns fired changes and a cursor; re-call with it. events pages the journal.',
-  owner: 'WP1',
+  owner: 'wait',
   readOnly: true,
   alwaysLoad: true,
   fields: {
@@ -478,7 +418,7 @@ export const waitTool = defineTool({
       tier: 'read',
       // A wake is small; one that carries a mission's reply has room for it whole.
       maxTokens: 6_000,
-      doc: 'Blocks ≤ timeoutMs (default 25 s, max 45 s). for: settled (default with refs: finished or needs you), needs_you (default without refs: app-wide), changed (any transition of refs), any (changes of refs plus anything that needs you). Already-settled refs return at once. Re-call with since:<cursor>; timedOut:true is not a failure.',
+      doc: 'Blocks ≤ timeoutMs (default 25 s, max 45 s). refs: a Spec (spec:<project>/<id>: wakes when it is delivered, closed, discarded or stopped, or an amendment waits), a chain (chain:<project>/K1), a mission (wakes with its reply), a clone. for: settled (default with refs: finished or needs you), needs_you (default without refs: app-wide), changed (any transition of refs), any (changes of refs plus anything that needs you). Already-settled refs return at once. Re-call with since:<cursor>; timedOut:true is not a failure.',
       handler: untilHandler,
     },
     events: {
@@ -492,12 +432,11 @@ export const waitTool = defineTool({
 // ── MCP-native notifications (optional; clients that never listen lose nothing) ──
 
 /** The MCP resource URIs (resources.ts) a journal row changes. */
-export function resourceUrisOfEvent(event: Pick<JournalEvent, 'refKind' | 'refId'>): string[] {
+export function resourceUrisOfEvent(event: Pick<JournalEvent, 'refKind' | 'refId' | 'projectId'>): string[] {
   switch (event.refKind) {
-    case 'run': return ['specrails://status', `specrails://jobs/${event.refId}`]
     case 'mission': return [`specrails://missions/${event.refId}`]
-    case 'delivery':
-    case 'chain': return ['specrails://status']
+    case 'spec':
+    case 'chain': return ['specrails://status', ...(event.projectId ? [`specrails://projects/${event.projectId}/board`] : [])]
     default: return []
   }
 }
@@ -506,7 +445,7 @@ export function resourceUrisOfEvent(event: Pick<JournalEvent, 'refKind' | 'refId
  * Sends `notifications/message` (level `notice`) for every journal row that
  * needs the person, so clients that show server logs surface it without a
  * call, and `notifications/resources/updated` through the session's own
- * resource subscriptions (`resources.notify`, shared with the v1 handler).
+ * resource subscriptions (`resources.notify`, shared with the app's own events).
  * Must be registered before `connect`. Returns the disposer (session close);
  * registerV2Surface wires it.
  */

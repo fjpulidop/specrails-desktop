@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process'
 
 const TTL_MS = 30_000
 
-export function parseSimctlDevices(json: string): Map<string, string> {
+function parseSimctlDevices(json: string): Map<string, string> {
   const names = new Map<string, string>()
   try {
     const parsed = JSON.parse(json) as { devices?: Record<string, Array<{ udid?: unknown; name?: unknown }>> }

@@ -7,7 +7,7 @@
  */
 export type TourId = 'mission' | 'board'
 
-export interface TourStep {
+interface TourStep {
   id: string
   /** Where it points, best first; the first one on screen wins. None: the card stands in the centre. */
   anchors: readonly string[]
@@ -21,13 +21,13 @@ const tour = (id: string): string => `[data-tour="${id}"]`
 export const TOURS: Record<TourId, readonly TourStep[]> = {
   mission: [
     { id: 'welcome', anchors: [] },
+    // What Specrails adds to the person's CLI (isolated parallel work, overnight, phone, PR): one optional stop.
+    { id: 'beyond', anchors: [] },
     { id: 'composer', anchors: [testId('agent-composer-box')] },
-    { id: 'level', anchors: [tour('agent-level')] },
     { id: 'engine', anchors: [testId('agent-composer-controls')] },
     { id: 'start', anchors: [testId('agent-empty-starters')] },
     { id: 'projects', anchors: [tour('sidebar-projects')] },
     { id: 'panel', anchors: [testId('workspace-sidebar-panel'), '[data-sidebar-toggle="right"]'] },
-    { id: 'loops', anchors: [tour('sidebar-tools')] },
     { id: 'topbar', anchors: ['[data-testid^="titlebar-tool-"], [data-testid="titlebar-theme-toggle"], [data-testid="inbox-button"]'], union: true },
     { id: 'footer', anchors: ['.statusbar-dock'] },
     { id: 'modes', anchors: [testId('ui-mode-switch')] },
@@ -35,9 +35,9 @@ export const TOURS: Record<TourId, readonly TourStep[]> = {
   board: [
     { id: 'specs', anchors: [tour('specs-list'), testId('specs-toolbar')] },
     { id: 'newSpec', anchors: [tour('add-spec-btn')] },
-    { id: 'rail', anchors: [tour('rail-1')] },
-    { id: 'launch', anchors: [testId('rails-launch-all')] },
-    { id: 'review', anchors: [tour('rail-1')] },
+    // The rails list: the Specs built alone, and where their deliveries wait.
+    { id: 'rail', anchors: [tour('spec-rails')] },
+    { id: 'review', anchors: [tour('spec-rails')] },
     { id: 'pages', anchors: [testId('project-right-sidebar-panel'), '[data-sidebar-toggle="right"]'] },
     { id: 'chat', anchors: [tour('agent-bubble')] },
   ],
@@ -122,7 +122,7 @@ export const TOURS_KEY = 'specrails-desktop:onboarding:tours'
 const LEGACY_KEY = 'specrails-desktop:onboarding-dismissed'
 
 export interface TourProgress { step: number; done: boolean }
-export type ToursState = Record<TourId, TourProgress>
+type ToursState = Record<TourId, TourProgress>
 
 export const FRESH_TOURS: ToursState = { mission: { step: 0, done: false }, board: { step: 0, done: false } }
 
@@ -153,7 +153,7 @@ export function writeTours(state: ToursState): void {
 let running = false
 const listeners = new Set<() => void>()
 
-/** A tour card is on screen: the sample project's guide waits its turn. */
+/** A tour card is on screen (or about to be): the sample project's guide and the concept hints wait their turn. */
 export const tourRunning = {
   get: (): boolean => running,
   set(value: boolean): void {

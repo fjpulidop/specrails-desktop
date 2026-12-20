@@ -6,20 +6,20 @@ import { RECORDED_LINES, RECORDED_LINE_INTERVAL_MS } from '../lib/recorded-run'
 afterEach(() => { vi.useRealTimers() })
 
 describe('RecordedRunDialog', () => {
-  it('replays the recorded log line by line, labels it a recording and ends at a Review packet', () => {
+  it('replays the recorded log line by line, labels it a recording and ends at the pull request', () => {
     vi.useFakeTimers()
     render(<RecordedRunDialog open onOpenChange={vi.fn()} />)
     expect(screen.getByTestId('recording-badge')).toHaveTextContent(/nothing is running and nothing is charged/i)
     expect(screen.getByTestId('recording-log').children).toHaveLength(0)
-    expect(screen.queryByTestId('recording-packet')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('recording-delivery')).not.toBeInTheDocument()
 
     act(() => { vi.advanceTimersByTime(RECORDED_LINE_INTERVAL_MS * 3) })
     expect(screen.getByTestId('recording-log').children).toHaveLength(3)
 
     act(() => { vi.advanceTimersByTime(RECORDED_LINE_INTERVAL_MS * RECORDED_LINES.length) })
     expect(screen.getByTestId('recording-log').children).toHaveLength(RECORDED_LINES.length)
-    expect(screen.getByTestId('recording-packet')).toHaveTextContent(/Review packet \(recorded\)/)
-    expect(screen.getByTestId('recording-packet')).toHaveTextContent('logic.test.js')
+    expect(screen.getByTestId('recording-delivery')).toHaveTextContent(/Pull request \(recorded\)/)
+    expect(screen.getByTestId('recording-delivery')).toHaveTextContent('logic.test.js')
   })
 
   it('shows the whole recording at once under reduced motion', () => {
@@ -28,7 +28,7 @@ describe('RecordedRunDialog', () => {
     try {
       render(<RecordedRunDialog open onOpenChange={vi.fn()} />)
       expect(screen.getByTestId('recording-log').children).toHaveLength(RECORDED_LINES.length)
-      expect(screen.getByTestId('recording-packet')).toBeInTheDocument()
+      expect(screen.getByTestId('recording-delivery')).toBeInTheDocument()
     } finally { window.matchMedia = original }
   })
 })

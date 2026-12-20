@@ -16,14 +16,14 @@
  */
 import type { GitRunner } from './worktree-manager'
 
-export type IntegrationBranchSource = 'explicit' | 'project-setting' | 'repo-default' | 'head-fallback'
+type IntegrationBranchSource = 'explicit' | 'project-setting' | 'repo-default' | 'head-fallback'
 
 export interface ResolvedIntegrationBranch {
   branch: string
   source: IntegrationBranchSource
 }
 
-export interface FetchResult {
+interface FetchResult {
   ok: boolean
   error?: string
 }
@@ -78,7 +78,7 @@ export async function fetchOrigin(
   return result
 }
 
-export interface ResolveIntegrationBranchInput {
+interface ResolveIntegrationBranchInput {
   repoDir: string
   /** Explicit branch chosen at launch time (rare). */
   explicit?: string | null
@@ -137,7 +137,7 @@ export async function resolveIntegrationBranch(
   return { branch: 'HEAD', source: 'head-fallback' }
 }
 
-export interface WorktreeBaseRefResolution {
+interface WorktreeBaseRefResolution {
   baseRef: string
   usedRemote: boolean
   warning?: string

@@ -36,27 +36,27 @@ describe('mission branches', () => {
     file: { buffer: Buffer.from(text), size: text.length, mimetype: 'text/plain', originalname: `${text}.txt` } })
 
   it('[spec:mission-text-reuse/fork-snapshots-are-inclusive-and-independent] copies the inclusive cut with independent files, settings and provenance; never starts a turn', async () => {
-    const source = createAgentConversation(db, { pinnedProjectId: 'project', provider: 'codex', model: 'gpt-6.1-sol', tierLevel: 3, reasoningEffort: 'high' })
+    const source = createAgentConversation(db, { pinnedProjectId: 'project', provider: 'codex', model: 'gpt-6.1-sol', reasoningEffort: 'high' })
     updateAgentConversation(db, source.id, { title: 'Original', session_id: 'private-provider-session' })
     const file = await upload(source.id, 'selected-context')
     const laterFile = await upload(source.id, 'later-context')
     await upload(source.id, 'unsent-draft')
     const first = addAgentMessage(db, { conversationId: source.id, role: 'user', content: 'First', attachmentIds: [file.id], contextRefs: [{ kind: 'project', id: 'project', label: 'Project', token: '@project' }] })
     const cut = addAgentMessage(db, { conversationId: source.id, role: 'assistant', content: 'Selected', coreTurnId: 'old-core-turn' })
-    setAgentMessageIntent(db, cut.id, { kind: 'rail-launch', proposalIndex: 0, status: 'launched', at: '2026-01-01', runIds: ['old-run'] })
+    setAgentMessageIntent(db, cut.id, { kind: 'workspace-plan', proposalIndex: 0, status: 'accepted', at: '2026-01-01', config: { project: 'old' } })
     addAgentMessage(db, { conversationId: source.id, role: 'user', content: 'Later', attachmentIds: [laterFile.id] })
     enqueueAgentInput(db, { conversationId: source.id, queueId: 'pending', text: 'Pending' })
     const before = listAgentMessages(db, source.id)
     const result = await request(app).post(`/api/agent/conversations/${source.id}/branch`).send({ mode: 'fork', throughMessageId: cut.id })
     expect(result.status).toBe(201)
     const branch = result.body.conversation
-    expect(branch).toMatchObject({ provider: source.provider, model: source.model, pinned_project_id: 'project', tier_level: 3, reasoning_effort: 'high', session_id: null, archivedAt: null,
+    expect(branch).toMatchObject({ provider: source.provider, model: source.model, pinned_project_id: 'project', reasoning_effort: 'high', session_id: null, archivedAt: null,
       forkSource: { conversationId: source.id, messageId: cut.id, title: 'Original' } })
     const history = listAgentMessages(db, branch.id)
     expect(history.map(message => message.content)).toEqual(['First', 'Selected'])
     expect(history[0]).toMatchObject({ ...first, id: expect.any(String), conversation_id: branch.id, source_message_id: first.id })
     expect(history[0].id).not.toBe(first.id)
-    expect(history[1].intents[0].status).toBe('launched')
+    expect(history[1].intents[0]).toMatchObject({ kind: 'workspace-plan', status: 'accepted', config: { project: 'old' } })
     expect(history[1].core_turn_id).toBeUndefined()
     expect(files.listAgent(branch.id)).toEqual([file])
     expect(listAgentMessages(db, source.id)).toEqual(before)
@@ -71,11 +71,11 @@ describe('mission branches', () => {
   })
 
   it('[spec:mission-text-reuse/snapshot-creation-reports-failure-without-a-partial-mission] starts empty with the source settings and no history, files or provider session', async () => {
-    const source = createAgentConversation(db, { pinnedProjectId: 'p', provider: 'codex', tierLevel: 2 })
+    const source = createAgentConversation(db, { pinnedProjectId: 'p', provider: 'codex' })
     const message = addAgentMessage(db, { conversationId: source.id, role: 'user', content: 'Source' })
     const result = await request(app).post(`/api/agent/conversations/${source.id}/branch`).send({ mode: 'empty', throughMessageId: message.id })
     expect(result.status).toBe(201)
-    expect(result.body.conversation).toMatchObject({ pinned_project_id: 'p', provider: 'codex', tier_level: 2, session_id: null })
+    expect(result.body.conversation).toMatchObject({ pinned_project_id: 'p', provider: 'codex', session_id: null })
     expect(result.body.conversation.forkSource).toBeUndefined()
     expect(listAgentMessages(db, result.body.conversation.id)).toEqual([])
     expect(files.listAgent(result.body.conversation.id)).toEqual([])

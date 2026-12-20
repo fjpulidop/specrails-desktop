@@ -6,7 +6,7 @@ import { ConfirmDialog } from '../../../../components/ui/confirm-dialog'
 import { jiraApi } from '../../lib/jira-api'
 
 import { notifyError } from '../../../../lib/notify-error'
-export interface DiscardSpecDialogProps {
+interface DiscardSpecDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   /** The Jira-backed spec being discarded. */

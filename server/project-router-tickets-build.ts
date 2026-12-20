@@ -1,0 +1,417 @@
+// Building a Spec. Starting it is the person's choice; the rest is what the agent
+// asks Specrails for while it works (the tools of `specrails_mission`), so what
+// these routes write is recorded as the agent's.
+//
+// Three answers: 200 done; 409/404 refused, with the reason; 502 a failure of
+// Specrails itself, which is never to be worked around.
+
+import fs from 'fs'
+import path from 'path'
+import type { Request, Response } from 'express'
+import { SpecRecordError, type AmendmentChange, type ProofKind } from './modules/specs/domain/spec-record'
+import { SpecNotFoundError, specOfConversation, summarizeSpec } from './modules/specs/runtime/spec-records'
+import { amendByAgent, decide, prove, specState, verify, type BuildEnv } from './modules/harness/runtime/build-service'
+import { coreVerification } from './modules/harness/runtime/core-verification'
+import { specStateEffects } from './spec-state-effects'
+import { HarnessFailure } from './modules/harness/runtime/harness-failure'
+import { intentUnread } from './modules/harness/runtime/intent-service'
+import { DEFAULT_WAIT_MS, runningJob, startOrJoin } from './modules/harness/runtime/running-jobs'
+import { measureBaselineInBackground, startBuild, type BuildStartDeps } from './modules/harness/runtime/start-build'
+import { sharedDelivery, storeDeliverySummary, takeBackInChain } from './modules/harness/runtime/chain-build'
+import { adoptChainOf, chainStartRefusal, chainView } from './modules/harness/runtime/chain-service'
+import { deliver, stop, takeBackDelivery, type DeliverDeps } from './modules/harness/runtime/deliver-service'
+import { reviewSpec, type ReviewDeps, type ReviewerChoice } from './modules/harness/runtime/review-service'
+import { getHarnessConversationFacts, getHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
+import { checkoutExclusions, readStoredVerification } from './modules/harness/runtime/spec-workspace'
+import { onRail, railRows, railStanding, specUsage } from './modules/harness/runtime/rail-view'
+import { readRailState } from './modules/harness/runtime/rail-supervisor'
+import { getDesktopSetting } from './desktop-db'
+import { specModelCallRecorder } from './spec-model-calls'
+import { noteHarnessOutcome, railLog, resetRailState } from './modules/harness/runtime/rail-supervisor'
+import { loadSpec } from './modules/specs/runtime/spec-records'
+import { commitWorktreeAndVerify, defaultGitRunner } from './worktree-manager'
+import { defaultExec, publishDraftPr, pushBranch } from './modules/delivery/runtime/pr-publisher'
+import { prMergePorts } from './modules/delivery/runtime/pr-merge/pr-merge'
+import { mergeSpec, resolveSpec, specMergeView, type MergeResult, type ResolvePorts } from './modules/harness/runtime/spec-merge'
+import { PROVIDER_DEFAULT_MODEL } from './modules/specs/runtime/spec-models'
+import { verificationForAgent, type CheckCommand } from './modules/harness/domain/verification'
+import { LIVE_START_TEXT } from './modules/harness/domain/instructions'
+import { prepareIsolatedWorktree } from './modules/delivery/runtime/isolated-worktree'
+import { createAgentConversation, getAgentConversation } from './modules/agents/runtime/agent-store'
+import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
+import { getProjectRepositories } from './project-repositories'
+import { runnableProjectChecks } from './modules/agent-runtime/runtime/agent-runtime-settings'
+import { projectHomeDir } from './install-config-path'
+import { requireParsedTicketIdParam } from './project-router-tickets-shared'
+import type { LocalTicket, SpecChainUpdatedMessage, SpecRecordUpdatedMessage, TicketUpdatedMessage } from './types'
+import type { ProjectRoutesDeps } from './project-router-helpers'
+import type { SpecChange } from './modules/specs/runtime/spec-records'
+
+/** Who reviews: what the project set for its reviewer, else the provider and model of the conversation that builds, else the project's provider. */
+export function readReviewer(projectHome: string, conversation: { provider: string; model: string | null; reasoning_effort?: string | null } | undefined, projectProvider: string | undefined): ReviewerChoice {
+  try {
+    const chosen = JSON.parse(fs.readFileSync(path.join(projectHome, 'spec-reviewer.json'), 'utf8')) as { driver?: unknown; model?: unknown; effort?: unknown }
+    if (typeof chosen.driver === 'string' && chosen.driver && typeof chosen.model === 'string' && chosen.model) return { driver: chosen.driver, model: chosen.model, ...(typeof chosen.effort === 'string' && chosen.effort ? { effort: chosen.effort } : {}) }
+  } catch { /* no reviewer set for the project */ }
+  const driver = conversation?.provider ?? projectProvider ?? 'claude'
+  return { driver, model: conversation?.model ?? PROVIDER_DEFAULT_MODEL[driver] ?? 'sonnet', ...(conversation?.reasoning_effort ? { effort: conversation.reasoning_effort } : {}) }
+}
+
+/** The project's own checks and setup commands, as its settings hold them: every well-formed one. Absent or unreadable: none, and Core falls back to each repository's standard check. */
+export function readProjectChecks(project: { slug: string; path: string }): { checks: CheckCommand[]; setup: CheckCommand[] } {
+  const { verification, setup } = runnableProjectChecks(project)
+  return { checks: verification, setup }
+}
+
+/** What building a Spec of this project needs: where it is kept, and how its checks are run. */
+export function buildEnvOf(project: { id: string; slug: string; path: string; provider?: string }, ticketStorePath: string, desktopDb: Parameters<typeof specModelCallRecorder>[0], onStateMoved?: BuildEnv['onStateMoved']): BuildEnv {
+  return { projectHome: projectHomeDir(project.slug), ticketStorePath, verification: coreVerification, projectChecks: () => readProjectChecks(project), noteModelCall: specModelCallRecorder(desktopDb, project.id), chainEngine: chainEngineFrom(desktopDb, project), ...(onStateMoved ? { onStateMoved } : {}) }
+}
+
+/**
+ * Who builds the Specs of a chain the person chose nobody for: the agent of the mission that planned it,
+ * as it is set now (its provider, model and effort), else the project's own provider.
+ */
+export function chainEngineFrom(desktopDb: Parameters<typeof getAgentConversation>[0], project: { provider?: string }): NonNullable<BuildEnv['chainEngine']> {
+  return conversationId => {
+    const planner = conversationId ? getAgentConversation(desktopDb, conversationId) : undefined
+    if (planner?.provider) return { provider: planner.provider, ...(planner.model ? { model: planner.model } : {}), ...(planner.reasoning_effort ? { effort: planner.reasoning_effort } : {}) }
+    return project.provider ? { provider: project.provider } : undefined
+  }
+}
+
+/** How the checkouts of a Spec are cut in this project. */
+export function buildStartDeps(context: Parameters<typeof prepareIsolatedWorktree>[0]['ctx'], id: number, provider: string): BuildStartDeps {
+  return {
+    repositories: () => getProjectRepositories(context.project).filter(repository => repository.kind === 'git').map(repository => ({ id: repository.id, name: repository.name, isPrimary: repository.isPrimary })),
+    prepare: async input => {
+      const prepared = await prepareIsolatedWorktree({ ctx: context, ticketId: id, provider, runId: `spec-${id}`, surface: 'none', ...(input.primary ? {} : { repositoryId: input.repositoryId }), ...(input.branch ? { branch: input.branch } : {}) })
+      return { worktreePath: prepared.worktreePath, branch: prepared.branch, baseSha: prepared.baseSha, initialSha: prepared.initialSha, integrationBranch: prepared.integrationBranch, excludes: prepared.overlayExcludes }
+    },
+    remount: async input => {
+      const prepared = await prepareIsolatedWorktree({ ctx: context, ticketId: id, provider, runId: `spec-${id}`, surface: 'none', existingBranch: true, branch: input.branch, ...(input.primary ? {} : { repositoryId: input.repositoryId }) })
+      return { worktreePath: prepared.worktreePath, branch: prepared.branch, baseSha: prepared.baseSha, initialSha: prepared.initialSha, integrationBranch: prepared.integrationBranch, excludes: prepared.overlayExcludes }
+    },
+  }
+}
+
+/**
+ * The answer to a merge the person asked for: the Specs it closed are announced first. 409 when GitHub
+ * refused one of the pull requests (the ones before it stay merged, and are listed).
+ */
+export function answerMerge(res: Response, result: MergeResult, announce: (change: SpecChange) => void): void {
+  for (const change of result.changes) announce(change)
+  const body = { merged: result.merged, queued: result.queued, closed: result.changes.map(change => change.record.id), merge: result.view }
+  if (!result.refused) { res.json(body); return }
+  const { url, reason, detail } = result.refused
+  res.status(409).json({ error: reason === 'failed' ? 'merge-refused' : 'not-mergeable', detail: detail ? `${url}: ${detail}` : `${url}: ${reason}`, details: [reason], ...body })
+}
+
+/**
+ * Reading, merging and asking an agent to put a delivered pull request right, from `cwd`: GitHub through `gh`,
+ * the agent through an automatic turn in its own conversation (queued behind a turn that runs).
+ */
+export function mergePortsFor(cwd: string): ResolvePorts {
+  return {
+    ...prMergePorts(defaultExec, cwd),
+    busy: conversationId => getAgentChatManager()?.isBusy(conversationId) ?? false,
+    say: (conversationId, text, key) => { void getAgentChatManager()?.startAutomaticTurn(conversationId, text, { turnKey: key, label: 'Specrails' }) },
+  }
+}
+
+export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
+  const { router, ctx, ticketPath, registry } = deps
+  const envOf = (req: Request): BuildEnv => buildEnvOf(ctx(req).project, ticketPath(req), registry.desktopDb, specStateEffects(ctx(req)))
+  /** The supervisor counts failures of Specrails itself in a row; anything that works clears the count. */
+  const outcome = (req: Request, id: number, failed: boolean): void => { try { noteHarnessOutcome(envOf(req), id, failed) } catch { /* the count is a convenience, never a reason to fail */ } }
+  const fail = (res: Response, error: unknown, what: string, about?: { req: Request; id: number }): void => {
+    if (error instanceof SpecNotFoundError) { res.status(404).json({ error: 'spec_not_found' }); return }
+    if (about && !(error instanceof SpecRecordError)) outcome(about.req, about.id, true)
+    if (error instanceof HarnessFailure) { res.status(502).json({ error: 'specrails_failure', detail: error.message }); return }
+    if (error instanceof SpecRecordError) { res.status(error.code.startsWith('unknown') ? 404 : 409).json({ error: error.code, detail: error.message, ...(error.details ? { details: error.details } : {}) }); return }
+    console.error(`[project-router] spec build ${what} error:`, error)
+    res.status(502).json({ error: 'specrails_failure', detail: error instanceof Error ? error.message : String(error) })
+  }
+  const announce = (req: Request, change: SpecChange): void => {
+    const { broadcast, ticketWatcher, project } = ctx(req)
+    const timestamp = new Date().toISOString()
+    if (change.cardChanged) {
+      ticketWatcher.notifyDesktopWrite(change.revision)
+      const card: TicketUpdatedMessage = { type: 'ticket_updated', ticket: change.ticket as unknown as LocalTicket, projectId: project.id, timestamp }
+      broadcast(card)
+    }
+    const message: SpecRecordUpdatedMessage = { type: 'spec_record_updated', projectId: project.id, ticketId: change.record.id, summary: summarizeSpec(change.record), timestamp }
+    broadcast(message)
+  }
+  const text = (value: unknown): string => typeof value === 'string' ? value : ''
+  const broadcastRecord = (req: Request, ticketId: number, summary: ReturnType<typeof summarizeSpec>): void => {
+    const { broadcast, project } = ctx(req)
+    const message: SpecRecordUpdatedMessage = { type: 'spec_record_updated', projectId: project.id, ticketId, summary, timestamp: new Date().toISOString() }
+    broadcast(message)
+  }
+  const waitOf = (value: unknown): number => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : DEFAULT_WAIT_MS
+  const jobKey = (req: Request, id: number, kind: string): string => `${ctx(req).project.id}:${id}:${kind}`
+  const delivering = (req: Request, id: number): boolean => runningJob(jobKey(req, id, 'deliver')) !== undefined
+  const reviewDeps = (req: Request, id: number): ReviewDeps => {
+    const host = getHarnessSessionHost()
+    if (!host) throw new HarnessFailure('Agent sessions are not available, so the work cannot be reviewed.')
+    const { project } = ctx(req), env = envOf(req)
+    const conversationId = loadSpec(env, id).record.conversationId
+    return { host, scope: project.slug, reviewer: readReviewer(env.projectHome, conversationId ? getAgentConversation(registry.desktopDb, conversationId) : undefined, (project as { provider?: string }).provider) }
+  }
+  const deliverDeps = (req: Request, id: number): DeliverDeps => ({
+    review: reviewDeps(req, id),
+    commit: (checkout, message) => commitWorktreeAndVerify(defaultGitRunner, checkout.path, message, checkoutExclusions(checkout)),
+    head: async checkout => { const head = await defaultGitRunner.run(['rev-parse', 'HEAD'], checkout.path); return head.code === 0 ? head.stdout.trim() : null },
+    hasRemote: async checkout => { const remotes = await defaultGitRunner.run(['remote'], checkout.path); return remotes.code !== 0 || remotes.stdout.trim().length > 0 },
+    publish: (checkout, title, body) => publishDraftPr(defaultExec, { repoDir: checkout.path, branch: checkout.branch, baseBranch: checkout.baseBranch ?? 'main', title, body }),
+    push: async checkout => { const pushed = await pushBranch(defaultExec, { repoDir: checkout.path, branch: checkout.branch, baseBranch: checkout.baseBranch ?? 'main' }); return pushed.state === 'pushed' ? { state: 'pushed' } : { state: 'local-only', reason: pushed.reason } },
+    describe: async (checkout, prUrl, body) => { await defaultExec.run('gh', ['pr', 'edit', prUrl, '--body', body], checkout.path) },
+    // A Spec of a chain goes to the chain's pull request, and leaves its part written for the next one.
+    shared: record => sharedDelivery(envOf(req), record),
+    keepSummary: summary => storeDeliverySummary(envOf(req), id, summary),
+  })
+
+  // GET /:projectId/conversations/:conversationId/spec: the Spec a conversation is defining, has saved or is building.
+  router.get('/:projectId/conversations/:conversationId/spec', (req: Request, res: Response) => {
+    const env = envOf(req), conversationId = String(req.params.conversationId)
+    const record = specOfConversation(env, conversationId)
+    if (!record) { res.status(404).json({ error: 'spec_not_found' }); return }
+    res.json({ id: record.id, state: record.state, summary: summarizeSpec(record) })
+  })
+
+  /** Why no rail of this project may work now: a spending limit of the project or of the app is used up. */
+  const limitSpent = (req: Request): string | null => ctx(req).dailyBudgetRejection?.()?.detail ?? null
+
+  // POST /:projectId/tickets/:id/build/start { mode: live | alone, conversationId? }: the person starts building, or goes on.
+  router.post('/:projectId/tickets/:id/build/start', async (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    const body = (req.body ?? {}) as { mode?: unknown; conversationId?: unknown }
+    if (body.mode !== 'live' && body.mode !== 'alone') { res.status(400).json({ error: 'mode must be live or alone' }); return }
+    // Nobody is there to watch the spend of a rail: one is not launched while a spending limit of the
+    // project or of the app is used up. A live build goes on: the person is there.
+    const spent = body.mode === 'alone' ? ctx(req).dailyBudgetRejection?.() : null
+    if (spent) { res.status(409).json(spent); return }
+    try {
+      const context = ctx(req), env = envOf(req)
+      let conversationId = typeof body.conversationId === 'string' && body.conversationId ? body.conversationId : undefined
+      const projectProvider = (context.project as { provider?: string }).provider ?? 'claude'
+      // A Spec that no conversation defined (a card written by hand, one an MCP client created) is
+      // built by an agent of its own: like each Spec of a chain, it gets a conversation, which the
+      // person opens to follow it. Without one, nothing would ever push its rail.
+      const { record } = loadSpec(env, id)
+      // A Spec of a chain keeps the chain's order: only its first one to be built starts by itself.
+      if (record.state === 'saved') {
+        const refusal = chainStartRefusal(env, id)
+        if (refusal) throw new SpecRecordError('in-chain', refusal)
+      }
+      if (!conversationId && !record.conversationId && record.state !== 'intent' && record.state !== 'closed' && record.state !== 'discarded') {
+        const conversation = createAgentConversation(registry.desktopDb, { provider: projectProvider, pinnedProjectId: context.project.id, title: record.title.slice(0, 200) || null })
+        getAgentChatManager()?.notifyConversationCreated(conversation.id)
+        conversationId = conversation.id
+      }
+      const provider = (conversationId ? getAgentConversation(registry.desktopDb, conversationId)?.provider : undefined) ?? projectProvider
+      const started = await startBuild(env, id, body.mode, buildStartDeps(context, id, provider), conversationId)
+      // A launch, or a relaunch after a stop: the supervisor starts over with this Spec.
+      resetRailState(env, id)
+      announce(req, started.change)
+      // The first Spec of a chain not launched: the chain runs from here on, and its next Specs follow on the same branch.
+      const adopted = record.state === 'saved' ? adoptChainOf(env, id) : undefined
+      if (adopted) {
+        const message: SpecChainUpdatedMessage = { type: 'spec_chain_updated', projectId: context.project.id, chainId: adopted.id, chain: chainView(env, adopted), timestamp: new Date().toISOString() }
+        context.broadcast(message)
+      }
+      // What the checks say on the unchanged code, measured while the checkout is still fresh.
+      if (started.created) void measureBaselineInBackground(env, id, error => console.warn(`[harness] baseline of spec ${id} was not measured:`, error instanceof Error ? error.message : error))
+      // A live build starts with the agent at work: pressing "build it live" is the go-ahead, and nothing
+      // else would tell the agent (a rail gets its start from the supervisor). Once per start.
+      const builder = started.change.record.conversationId ?? conversationId
+      if (body.mode === 'live' && record.state !== 'building' && started.change.record.state === 'building' && builder) {
+        void getAgentChatManager()?.startAutomaticTurn(builder, LIVE_START_TEXT, { turnKey: `spec-live-start:${context.project.id}:${id}:${started.change.record.updatedAt}`, label: 'Specrails' })
+      }
+      res.json({ record: started.change.record, summary: summarizeSpec(started.change.record), workspace: started.workspace, created: started.created })
+    } catch (error) { fail(res, error, 'start') }
+  })
+
+  // GET /:projectId/tickets/:id/build/state: the Spec and what stands between it and a delivery.
+  router.get('/:projectId/tickets/:id/build/state', async (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    try {
+      const env = envOf(req), state = await specState(env, id)
+      const usage = specUsage(state.record, getHarnessConversationFacts()), last = readStoredVerification(env.projectHome, id).last
+      res.json({ ...state, supervisor: railLog(env, id), ...(usage ? { usage } : {}), ...(last ? { lastVerification: { ...verificationForAgent(last), at: last.completedAt, candidateHash: last.candidateHash } } : {}),
+        ...(onRail(state.record) ? { standing: railStanding(state.record, readRailState(env, id), usage, delivering(req, id), !!limitSpent(req)) } : {}), delivering: delivering(req, id),
+        // An Intent: whether saving it will first put something in front of the fresh reader.
+        ...(state.record.state === 'intent' ? { unread: intentUnread(state.record) } : {}) })
+    } catch (error) { fail(res, error, 'read') }
+  })
+
+  // GET /:projectId/spec-rails: the Specs being built with nobody present, one row each.
+  router.get('/:projectId/spec-rails', (req: Request, res: Response) => {
+    try {
+      const capacity = Number(getDesktopSetting(registry.desktopDb, 'harness_rail_capacity'))
+      const spent = limitSpent(req)
+      res.json({ rails: railRows(envOf(req), { facts: getHarnessConversationFacts(), delivering: id => delivering(req, id), limitSpent: () => spent }), capacity: Number.isInteger(capacity) && capacity > 0 ? capacity : 2, ...(spent ? { limitSpent: spent } : {}) })
+    } catch (error) { fail(res, error, 'list the rails of') }
+  })
+
+  // POST /:projectId/tickets/:id/build/decisions { text, reason, criteria?, outsideSpec? }
+  router.post('/:projectId/tickets/:id/build/decisions', (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    const body = (req.body ?? {}) as { text?: unknown; reason?: unknown; criteria?: unknown; outsideSpec?: unknown }
+    try {
+      const decided = decide(envOf(req), id, { text: text(body.text), reason: text(body.reason), ...(Array.isArray(body.criteria) ? { criteria: body.criteria.map(String) } : {}), ...(body.outsideSpec === true ? { outsideSpec: true } : {}) })
+      announce(req, decided)
+      res.json({ decision: decided.decision })
+    } catch (error) { fail(res, error, 'decide') }
+  })
+
+  // POST /:projectId/tickets/:id/build/amendments { change, criterionId?, text?, kind?, reason }
+  router.post('/:projectId/tickets/:id/build/amendments', (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    const body = (req.body ?? {}) as { change?: unknown; criterionId?: unknown; text?: unknown; kind?: unknown; reason?: unknown }
+    if (body.change !== 'added' && body.change !== 'changed' && body.change !== 'retired') { res.status(400).json({ error: 'change must be added, changed or retired' }); return }
+    try {
+      const amended = amendByAgent(envOf(req), id, { change: body.change as AmendmentChange, ...(typeof body.criterionId === 'string' ? { criterionId: body.criterionId } : {}), ...(typeof body.text === 'string' ? { text: body.text } : {}),
+        ...(body.kind === 'judgement' || body.kind === 'checkable' ? { kind: body.kind } : {}), reason: text(body.reason) })
+      announce(req, amended)
+      res.json({ amendment: amended.amendment, criteria: amended.record.criteria.filter(criterion => !criterion.retiredBy) })
+    } catch (error) { fail(res, error, 'amend') }
+  })
+
+  // POST /:projectId/tickets/:id/build/proofs { criterionId, kind: test | evidence | note, command?, artifact?, note?, waitMs? }
+  router.post('/:projectId/tickets/:id/build/proofs', async (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    const body = (req.body ?? {}) as { criterionId?: unknown; kind?: unknown; command?: unknown; artifact?: unknown; note?: unknown; waitMs?: unknown }
+    if (body.kind !== 'test' && body.kind !== 'evidence' && body.kind !== 'note') { res.status(400).json({ error: 'kind must be test, evidence or note' }); return }
+    const command = body.command && typeof body.command === 'object' ? body.command as { repositoryId: string; command: string; args: string[]; cwd?: string } : undefined
+    const input = { criterionId: text(body.criterionId), kind: body.kind as ProofKind, ...(command ? { command } : {}), ...(typeof body.artifact === 'string' ? { artifact: body.artifact } : {}), ...(typeof body.note === 'string' ? { note: body.note } : {}) }
+    try {
+      const env = envOf(req)
+      const answer = await startOrJoin(jobKey(req, id, `prove:${input.criterionId}`), job => prove(env, id, input, { onProgress: job.progress }), waitOf(body.waitMs))
+      if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs, lastLine: answer.lastLine }); return }
+      announce(req, answer.value.change)
+      res.json({ proof: answer.value.change.record.proofs.find(proof => proof.criterionId === input.criterionId), ...(answer.value.result ? { verification: verificationForAgent(answer.value.result) } : {}) })
+    } catch (error) { fail(res, error, 'prove', { req, id }) }
+  })
+
+  // POST /:projectId/tickets/:id/build/verify { only?, waitMs? }: starts a verification, or joins the one running.
+  router.post('/:projectId/tickets/:id/build/verify', async (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    const body = (req.body ?? {}) as { only?: unknown; waitMs?: unknown }
+    const only = Array.isArray(body.only) && body.only.length ? body.only.map(String) : undefined
+    try {
+      const env = envOf(req)
+      const answer = await startOrJoin(jobKey(req, id, `verify:${only?.join(',') ?? 'all'}`), job => verify(env, id, only, { onProgress: job.progress }), waitOf(body.waitMs))
+      if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs, lastLine: answer.lastLine }); return }
+      outcome(req, id, false)
+      if (answer.value.change) announce(req, answer.value.change)
+      res.json({ verification: verificationForAgent(answer.value.result) })
+    } catch (error) { fail(res, error, 'verify', { req, id }) }
+  })
+
+  // POST /:projectId/tickets/:id/build/deliver { byPerson?, personSaidYes?, acceptOpenFindings?, waitMs? }: the gate. Starts a delivery, or joins the one running.
+  // `byPerson` and `acceptOpenFindings` are the person's own word; the agent's tool never sends either. `personSaidYes` is the
+  // agent's: with the person present, its first request stops once everything passes, it asks, and passes their yes on.
+  router.post('/:projectId/tickets/:id/build/deliver', async (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    const body = (req.body ?? {}) as { acceptOpenFindings?: unknown; byPerson?: unknown; personSaidYes?: unknown; waitMs?: unknown }
+    try {
+      const env = envOf(req), dependencies = deliverDeps(req, id)
+      const answer = await startOrJoin(jobKey(req, id, 'deliver'), job => deliver(env, id, dependencies, { onProgress: job.progress, ...(body.acceptOpenFindings === true ? { acceptOpenFindings: true } : {}), ...(body.byPerson === true ? { byPerson: true } : {}), ...(body.personSaidYes === true ? { personSaidYes: true } : {}) }), waitOf(body.waitMs))
+      if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs, lastLine: answer.lastLine }); return }
+      outcome(req, id, false)
+      const delivery = answer.value
+      if (!delivery.delivered) {
+        // What the gate found (a review round, proofs that passed) is already written: show it.
+        try { const current = loadSpec(env, id); broadcastRecord(req, current.record.id, summarizeSpec(current.record)) } catch { /* the answer below is what matters */ }
+        res.json({ delivered: false, step: delivery.step, reason: delivery.reason, ...(delivery.refs ? { refs: delivery.refs } : {}), ...(delivery.verification ? { verification: verificationForAgent(delivery.verification) } : {}),
+          ...(delivery.findings ? { findings: delivery.findings } : {}), ...(delivery.forPerson ? { forPerson: true } : {}) })
+        return
+      }
+      announce(req, delivery.change)
+      res.json({ delivered: true, pullRequests: delivery.pullRequests, summary: delivery.summary, withOpenFindings: delivery.withOpenFindings, unreviewedChanges: delivery.unreviewedChanges })
+    } catch (error) { fail(res, error, 'deliver', { req, id }) }
+  })
+
+  // POST /:projectId/tickets/:id/build/stop { reason, rule? }: a rail ends without a delivery because it needs what only a person has:
+  // a key or an account (`personOnly`), or the person's leave to go past the machine rule (`machine`) or the bar (`keepTheBar`).
+  router.post('/:projectId/tickets/:id/build/stop', (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    try {
+      const env = envOf(req)
+      if ((loadSpec(env, id).record.mode ?? 'live') !== 'alone') throw new SpecRecordError('invalid-state', 'The person is here: ask them instead of stopping.')
+      const asked = (req.body as { rule?: unknown } | undefined)?.rule
+      const rule = asked === 'machine' || asked === 'keepTheBar' ? asked : 'personOnly'
+      const change = stop(env, id, { rule, reason: text((req.body as { reason?: unknown } | undefined)?.reason) })
+      announce(req, change)
+      res.json({ stopped: true, stop: change.record.stop })
+    } catch (error) { fail(res, error, 'stop') }
+  })
+
+  // POST /:projectId/tickets/:id/build/review: the person asks for a new full review.
+  router.post('/:projectId/tickets/:id/build/review', async (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    try {
+      const env = envOf(req), dependencies = reviewDeps(req, id)
+      const answer = await startOrJoin(jobKey(req, id, 'review'), () => reviewSpec(env, id, dependencies, { full: true }), waitOf((req.body as { waitMs?: unknown } | undefined)?.waitMs))
+      if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs }); return }
+      announce(req, answer.value.change)
+      res.json({ round: answer.value.round, findings: answer.value.change.record.findings.filter(finding => finding.state === 'open') })
+    } catch (error) { fail(res, error, 'review') }
+  })
+
+  // GET /:projectId/tickets/:id/build/merge: whether what the Spec delivered can be merged now, read from GitHub.
+  router.get('/:projectId/tickets/:id/build/merge', async (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    try { res.json({ merge: await specMergeView(envOf(req), id, mergePortsFor(ctx(req).project.path)) }) } catch (error) { fail(res, error, 'merge state') }
+  })
+
+  // POST /:projectId/tickets/:id/build/merge: the person merges what the Spec delivered, once it can be merged.
+  router.post('/:projectId/tickets/:id/build/merge', async (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    try {
+      const env = envOf(req), ports = prMergePorts(defaultExec, ctx(req).project.path)
+      const answer = await startOrJoin(jobKey(req, id, 'merge'), () => mergeSpec(env, id, ports), waitOf((req.body as { waitMs?: unknown } | undefined)?.waitMs))
+      if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs }); return }
+      answerMerge(res, answer.value, change => announce(req, change))
+    } catch (error) { fail(res, error, 'merge') }
+  })
+
+  // POST /:projectId/tickets/:id/build/resolve: the person asks the Spec's agent to put right what holds the merge back
+  // (a conflict, failing checks, a branch to bring up to date). It answers the merge as it stands, with the agent at it.
+  router.post('/:projectId/tickets/:id/build/resolve', async (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    try {
+      const env = envOf(req), merge = await resolveSpec(env, ctx(req).project.id, id, mergePortsFor(ctx(req).project.path))
+      if (merge.resolving) broadcastRecord(req, merge.resolving.spec, summarizeSpec(loadSpec(env, merge.resolving.spec).record))
+      res.json({ merge })
+    } catch (error) { fail(res, error, 'resolve') }
+  })
+
+  // POST /:projectId/tickets/:id/build/take-back { reason }: the person takes a delivery back; its pull requests are closed.
+  router.post('/:projectId/tickets/:id/build/take-back', async (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    try {
+      const change = await takeBackDelivery(envOf(req), id, text((req.body as { reason?: unknown } | undefined)?.reason), async prUrl => {
+        const closed = await defaultExec.run('gh', ['pr', 'close', prUrl], ctx(req).project.path)
+        if (closed.code !== 0) throw new Error((closed.stderr || closed.stdout).trim().split('\n')[0] || `gh exited ${closed.code}`)
+      }, takeBackInChain(envOf(req), id))
+      announce(req, change)
+      res.json({ record: change.record, summary: summarizeSpec(change.record) })
+    } catch (error) { fail(res, error, 'take back') }
+  })
+}

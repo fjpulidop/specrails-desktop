@@ -12,7 +12,7 @@ describe('MissionPlanPill', () => {
     expect(parseMissionPlanRow('{"kind":"mobile-test-offer"}')).toBeNull()
     expect(parseMissionPlanRow('{"kind":"mission-plan","steps":[]}')).toBeNull()
     const messages = [planRow([['Old', 'completed']]), { role: 'assistant', content: 'mission-plan in prose' }, planRow([['New', 'in_progress']])]
-    expect(latestPlan(messages)?.steps).toEqual([{ content: 'New', status: 'in_progress' }])
+    expect(latestPlan(messages)?.steps).toEqual([{ id: null, content: 'New', status: 'in_progress', helpers: [] }])
     expect(latestPlan([{ role: 'user', content: 'hi' }])).toBeNull()
   })
 
@@ -37,3 +37,44 @@ describe('MissionPlanPill', () => {
     expect(await screen.findByText('All steps done.')).toBeInTheDocument()
   })
 })
+
+describe('MissionPlanPill: parallel steps and the Specrails overlay', () => {
+  const v2 = (steps: Array<Record<string, unknown>>) => ({ role: 'system', content: JSON.stringify({ kind: 'mission-plan', v: 2, title: 'La vagoneta', steps, source: 'specrails', at: '2026-12-12T10:00:00Z' }) })
+
+  it('shows several steps in progress, review and blocked, and small helper chips per step', async () => {
+    render(<MissionPlanPill messages={[v2([
+      { id: 's1', content: 'Postures', status: 'completed' },
+      { id: 's2', content: 'Minecart', status: 'in_progress', agentStatus: 'pending', helpers: [
+        { kind: 'subagent', id: 'a1', label: 'Build the cart', state: 'running' },
+        { kind: 'subagent', id: 'a2', label: 'Rails', state: 'done' },
+        { kind: 'subagent', id: 'a3', label: 'Wheels', state: 'running' },
+        { kind: 'subagent', id: 'a4', label: 'Sparks', state: 'running' },
+        { kind: 'subagent', id: 'a5', label: 'Stopped', state: 'cancelled' },
+      ] },
+      { id: 's3', content: 'Lighting', status: 'in_progress' },
+      { id: 's4', content: 'Sounds', status: 'review', helpers: [{ kind: 'subagent', id: 'b1', label: 'Jump sounds', state: 'done' }] },
+      { id: 's5', content: 'Score', status: 'blocked', helpers: [{ kind: 'step', id: 'd1', label: 'Score', state: 'blocked' }] },
+      { id: 's6', content: 'Credits', status: 'pending' },
+    ])]} />)
+    const pill = screen.getByTestId('agent-composer-plan')
+    expect(pill).toHaveTextContent('1/6')
+    expect(screen.getByTestId('agent-composer-plan-blocked')).toBeInTheDocument()
+    fireEvent.focus(pill)
+    const plan = await screen.findByTestId('mission-plan')
+    expect([...plan.querySelectorAll('li')].map((li) => li.getAttribute('data-status'))).toEqual(['completed', 'in_progress', 'in_progress', 'review', 'blocked', 'pending'])
+    expect(screen.getByTestId('mission-plan-now')).toHaveTextContent('Now: Minecart · Lighting')
+    expect(screen.getByTestId('mission-plan-attention')).toHaveTextContent('1 step to review · 1 blocked')
+    const notes = screen.getAllByTestId('mission-plan-step-note').map((note) => note.textContent)
+    expect(notes).toEqual(['Its helpers finished: the agent checks it next.', "Blocked: it needs the agent's attention."])
+    // Chips: sub-agents only, live first in the row order, three at most, cancelled ones hidden.
+    const minecart = plan.querySelectorAll('li')[1]!
+    const chips = [...minecart.querySelectorAll('[data-testid="mission-plan-helper"]')]
+    expect(chips.map((chip) => chip.getAttribute('data-state'))).toEqual(['running', 'done', 'running'])
+    expect(chips[0]).toHaveTextContent('Build the cart')
+    expect(chips[0]).toHaveTextContent('working')
+    expect(minecart).toHaveTextContent('+1')
+    // A helper of a kind from before Specs (a delegated step) shows no chip.
+    expect(plan.querySelectorAll('li')[4]!.querySelector('[data-testid="mission-plan-helper"]')).toBeNull()
+  })
+})
+

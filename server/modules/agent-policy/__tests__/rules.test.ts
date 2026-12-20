@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { evaluateShell, evaluateToolCall, type GitFacts, type PolicyFacts } from '../domain/rules'
 import { readScript } from '../domain/shell'
-import { parseInstallCommand } from '../../machine-installs'
 
 const RUN = '/sr/worktrees/run-1'
 const OTHER_REPO = '/Users/u/code/app'
@@ -244,7 +243,6 @@ describe('machine-wide installs', () => {
       'rustup target add wasm32-unknown-unknown', 'rustup component add clippy', 'rustup toolchain install nightly', 'dotnet tool install -g dotnet-ef', 'sdkmanager "platforms;android-34"',
       'scoop install jq', 'winget install jq',
     ]) {
-      expect(parseInstallCommand(command).ok, command).toBe(true)
       expect(rule(command), command).toBe('machine-install')
     }
   })

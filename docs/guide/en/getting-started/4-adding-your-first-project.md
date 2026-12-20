@@ -1,6 +1,6 @@
 # Add a project and its repositories
 
-A project is a product with one shared backlog. It can hold one repository, several repositories, or extra folders used only as context.
+A project is a product with one shared set of Specs. It can hold one repository, several repositories, or extra folders used only as context.
 
 ## Choose how to start
 
@@ -9,7 +9,7 @@ Choose **Add project** in the sidebar. Specrails asks how you want to begin:
 | Choice | Use it when |
 | --- | --- |
 | **Existing project** | The code is already on your computer or on GitHub |
-| **New project** | You only have an idea. See [create a new product](8-create-a-new-product.md) |
+| **New project** | You only have an idea |
 | **Talk it through in a mission** | You are not sure which repositories you need. Tell the agent your goal: it finds the repositories that fit, or creates one, and sets the project up with you |
 
 ## Add an existing project
@@ -21,20 +21,20 @@ Choose **Add project** in the sidebar. Specrails asks how you want to begin:
 
 Specrails checks the required tools first. If something essential is missing, the button stays off and **More info** shows how to install it.
 
-The project appears in the sidebar at once, and missions, Intent and specs work right away. In the background Specrails prepares its own files for the project. If that fails, the project's row says **Workspace setup failed — click to retry**.
+The project appears in the sidebar at once, and missions work right away. If preparing the project fails, its row says **Workspace setup failed — click to retry**.
 
-Adding a project does not change your repository. Specrails keeps its files in its own folder; see [where your data lives](../settings/4-where-your-data-lives.md).
+Adding a project does not change your repository. Specrails keeps its own files outside it; see [where your data lives](../settings/4-where-your-data-lives.md).
+
+## Start a new project
+
+Choose **New project**, give it a **Name**, choose **Where to create it** and, if you like, write **What do you want to build?**. **Create project** makes an empty Git repository, adds it as a project and opens a mission in it with your idea as the first message. From there you define what to build with the agent. If the agent plans several steps, the plan can become a [chain](../building/4-chains.md) of Specs.
 
 ## Change it later
 
-Open **Project settings ▸ General ▸ Project workspaces and context folders** to add, edit or detach folders and choose each repository's integration branch. A folder without Git is **Context only**: agents can read it, but a run cannot deliver changes in it.
-
-## Select what a spec may change
-
-A spec with no selection changes the primary repository. Select every repository a change needs before you launch it. See [several repositories](6-multiple-repositories.md).
+Open **Project settings ▸ General ▸ Project workspaces and context folders** to add, edit or detach folders and choose each repository's integration branch. A folder without Git is **Context only**: agents can read it, but no Spec can change it.
 
 ## Several projects on one repository
 
-You can add a repository that another project already uses. The projects are independent: each has its own specs, runs and settings. Only the code is shared. Removing one project leaves the others intact.
+You can add a repository that another project already uses. The projects are independent: each has its own Specs, missions and settings. Only the code is shared. Removing one project leaves the others intact.
 
 Next: [find your way around](5-the-dashboard-tour.md) and [your first mission](../missions/1-first-mission.md).

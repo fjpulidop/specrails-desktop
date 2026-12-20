@@ -2,11 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { hasRightSidebar, isGlobalRoute } from '../sidebar-layout'
 
 describe('sidebar-layout', () => {
-  it('treats Docs as global in both modes, Loops/Plugins only on the board', () => {
+  it('treats Docs as global in both modes, Plugins only on the board', () => {
     expect(isGlobalRoute('/docs/guide/x', 'agent')).toBe(true)
-    expect(isGlobalRoute('/loops', 'kanban')).toBe(true)
     expect(isGlobalRoute('/plugins', 'kanban')).toBe(true)
-    expect(isGlobalRoute('/loops', 'agent')).toBe(false)
+    expect(isGlobalRoute('/plugins', 'agent')).toBe(false)
     expect(isGlobalRoute('/', 'kanban')).toBe(false)
   })
 
@@ -15,8 +14,8 @@ describe('sidebar-layout', () => {
     expect(hasRightSidebar({ uiMode: 'agent', pathname: '/plugins', hasActiveProject: false })).toBe(true)
     expect(hasRightSidebar({ uiMode: 'agent', pathname: '/docs', hasActiveProject: true })).toBe(false)
     expect(hasRightSidebar({ uiMode: 'kanban', pathname: '/', hasActiveProject: false })).toBe(false)
-    expect(hasRightSidebar({ uiMode: 'kanban', pathname: '/jobs', hasActiveProject: true })).toBe(true)
-    expect(hasRightSidebar({ uiMode: 'kanban', pathname: '/loops', hasActiveProject: true })).toBe(false)
+    expect(hasRightSidebar({ uiMode: 'kanban', pathname: '/analytics', hasActiveProject: true })).toBe(true)
+    expect(hasRightSidebar({ uiMode: 'kanban', pathname: '/plugins', hasActiveProject: true })).toBe(false)
   })
 
   it('[spec:project-settings-surface/project-settings-keep-the-right-sidebar] keeps the current sidebar in project settings while settings takes over the mission centre', () => {

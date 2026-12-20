@@ -24,8 +24,7 @@ describe('detectScope', () => {
     ['/budget', 'settings', 'budget'],
     ['f:store.ts', 'files', 'store.ts'],
     ['F: src/app', 'files', 'src/app'],
-    ['log:  timeout', 'logs', 'timeout'],
-    ['LOG:timeout', 'logs', 'timeout'],
+    ['F:  store', 'files', 'store'],
     ['?rails', 'docs', 'rails'],
     ['  #7', 'specs', '7'],
   ])('%s -> %s', (value, scope, rest) => {
@@ -33,7 +32,7 @@ describe('detectScope', () => {
   })
 
   it('does not treat ordinary text, the actions prefix or a bare "f" as a scope', () => {
-    for (const value of ['', 'tetris', '>new spec', 'f', 'fix: bug', 'logs', 'a#b']) expect(detectScope(value)).toBeNull()
+    for (const value of ['', 'tetris', '>new spec', 'f', 'fix: bug', 'log:timeout', 'a#b']) expect(detectScope(value)).toBeNull()
   })
 
   it('knows a prefix for every scope and a positive row cap', () => {
@@ -82,7 +81,7 @@ describe('rankSettings', () => {
     const rows = rankSettings(t, 'budget', { hasProject: true, cap: 8 })
     expect(rows.map((r) => r.entry.id)).toEqual(expect.arrayContaining(['budgetAlerts', 'projectBudget']))
     expect(rankSettings(t, 'dark', { hasProject: true, cap: 8 })[0].entry.id).toBe('theme')
-    expect(rankSettings(t, 'telemetry', { hasProject: true, cap: 8 })[0]).toMatchObject({ scopeLabel: 'Project settings', sectionLabel: 'Telemetry' })
+    expect(rankSettings(t, 'audit', { hasProject: true, cap: 8 })[0]).toMatchObject({ scopeLabel: 'Project settings', sectionLabel: 'Agent audit' })
     expect(rankSettings(t, 'language', { hasProject: true, cap: 8 })[0]).toMatchObject({ scopeLabel: 'Settings', sectionLabel: 'Appearance' })
   })
 

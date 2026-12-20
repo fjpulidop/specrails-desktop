@@ -1,0 +1,245 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
+import express from 'express'
+import request from 'supertest'
+import { createProjectRouter } from './project-router'
+import { initDb } from './db'
+import { initDesktopDb } from './desktop-db'
+import type { ProjectRegistry, ProjectContext } from './project-registry'
+import { applyReaderPass, saveSpec } from './modules/specs/domain/spec-record'
+import { readSpecRecord, specRecordDir, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
+import { projectHomeDir } from './install-config-path'
+
+const runPureModel = vi.fn()
+vi.mock('./modules/harness/runtime/pure-model', () => ({ runPureModel: (...args: unknown[]) => runPureModel(...args) }))
+
+// The Spec of a card over HTTP: these are the person's routes.
+
+let tmpDir: string
+let home: string
+let previousHome: string | undefined
+let app: express.Express
+let broadcast: ReturnType<typeof vi.fn>
+const onSpecMoved = vi.fn()
+
+function createApp(): express.Express {
+  broadcast = vi.fn()
+  const ctx = {
+    project: { id: 'proj-1', slug: 'proj', name: 'Test', path: tmpDir, db_path: ':memory:', added_at: '', last_seen_at: '' },
+    db: initDb(':memory:'),
+    ticketWatcher: { notifyDesktopWrite: vi.fn(), start: vi.fn(), close: vi.fn() } as any,
+    jiraSyncManager: { onSpecEdited: vi.fn(), onSpecMoved } as any,
+    broadcast,
+  } as unknown as ProjectContext
+  const registry = { desktopDb: initDesktopDb(':memory:'), getContext: vi.fn(() => ctx), getContextByPath: vi.fn(() => undefined), touchProject: vi.fn(), listContexts: vi.fn(() => [ctx]) } as unknown as ProjectRegistry
+  const server = express()
+  server.use(express.json())
+  server.use('/api/projects', createProjectRouter(registry))
+  return server
+}
+const api = '/api/projects/proj-1'
+async function card(body: Record<string, unknown> = {}): Promise<number> {
+  return (await request(app).post(`${api}/tickets`).send({ title: 'Export customers', status: 'todo', priority: 'medium', description: 'People copy the list by hand.', ...body })).body.ticket.id
+}
+const ticket = async (id: number) => (await request(app).get(`${api}/tickets/${id}`)).body.ticket
+const projectHome = (): string => projectHomeDir('proj')
+/** Saves a card's Intent as the reader and the person would, without going through a model. */
+function saveAsSpec(id: number): void {
+  const record = readSpecRecord(projectHome(), id)!
+  writeSpecRecord(projectHome(), saveSpec(applyReaderPass(record, [], text => text, '2026-12-18T10:00:00.000Z'), '2026-12-18T10:00:00.000Z'))
+}
+
+beforeEach(() => {
+  onSpecMoved.mockClear()
+  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-record-routes-'))
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-record-home-'))
+  previousHome = process.env.SPECRAILS_REGISTRY_HOME
+  process.env.SPECRAILS_REGISTRY_HOME = home
+  app = createApp()
+  runPureModel.mockReset()
+  runPureModel.mockResolvedValue({ text: '{"marks":[]}', model: 'sonnet', provider: 'claude', costUsd: null, costEstimated: false, tokensIn: null, tokensOut: null, durationMs: 1 })
+})
+afterEach(() => {
+  if (previousHome === undefined) delete process.env.SPECRAILS_REGISTRY_HOME
+  else process.env.SPECRAILS_REGISTRY_HOME = previousHome
+  fs.rmSync(tmpDir, { recursive: true, force: true })
+  fs.rmSync(home, { recursive: true, force: true })
+})
+
+describe('the Spec of a card', () => {
+  it('reads a card from before criteria as an Intent to complete, without writing anything', async () => {
+    const id = await card({ intent: { problem: 'P', outcome: 'O', successSignals: ['Users export.'], affects: [], constraints: [], openQuestions: [] } })
+    const res = await request(app).get(`${api}/tickets/${id}/record`)
+    expect(res.status).toBe(200)
+    expect(res.body).toMatchObject({ persisted: false, record: { id, state: 'intent', problem: 'P', outcome: 'O' }, summary: { state: 'intent', criteria: { total: 1, accepted: 0 } } })
+    expect(res.body.summary.missing).toEqual(['The person has not accepted C1.'])
+    expect(fs.existsSync(specRecordDir(projectHome(), id))).toBe(false)
+    expect((await ticket(id)).status).toBe('todo')
+    expect((await request(app).get(`${api}/tickets/999/record`)).status).toBe(404)
+    expect((await request(app).get(`${api}/tickets/${id}/record/document`)).status).toBe(404)
+    // A card that is already done is not an Intent again.
+    const done = await card({ status: 'done' })
+    expect((await request(app).get(`${api}/tickets/${done}/record`)).body.record.state).toBe('closed')
+  })
+
+  it('keeps the card in step when the person edits the Intent, and the original text beside the record', async () => {
+    const id = await card()
+    const res = await request(app).put(`${api}/tickets/${id}/record/intent`).send({ title: 'Export customers as CSV', problem: 'People copy the list by hand.', outcome: 'The list can be exported.', criteria: [{ text: 'There is an Export button.' }] })
+    expect(res.status).toBe(200)
+    expect(res.body).toMatchObject({ persisted: true, record: { criteria: [{ id: 'C1', accepted: true, proposedBy: 'person' }] }, summary: { missing: [] } })
+    const after = await ticket(id)
+    expect(after).toMatchObject({ title: 'Export customers as CSV', status: 'draft' })
+    expect(after.description).toContain('- C1: There is an Export button.')
+    expect(fs.readFileSync(path.join(specRecordDir(projectHome(), id), 'legacy-description.md'), 'utf8')).toBe('People copy the list by hand.')
+    expect((await request(app).get(`${api}/tickets/${id}/record/document`)).text).toContain('# Export customers as CSV')
+    expect(broadcast.mock.calls.map(call => call[0].type)).toEqual(expect.arrayContaining(['ticket_updated', 'spec_record_updated']))
+    expect((await request(app).get(`${api}/spec-records`)).body.records).toMatchObject([{ id, state: 'intent' }])
+  })
+
+  it('answers a refused change with its reason and leaves the Spec as it was', async () => {
+    const id = await card()
+    await request(app).put(`${api}/tickets/${id}/record/intent`).send({ outcome: 'O', criteria: [{ text: 'C' }] })
+    const refused = await request(app).post(`${api}/tickets/${id}/record/decisions`).send({ text: 'Comma.', reason: 'Standard.' })
+    expect(refused.status).toBe(409)
+    expect(refused.body).toMatchObject({ error: 'not-saved' })
+    expect((await request(app).post(`${api}/tickets/${id}/record/marks/M9/dismiss`).send()).status).toBe(404)
+    expect((await request(app).post(`${api}/tickets/${id}/record/amendments`).send({ change: 'explode', reason: 'x' })).status).toBe(400)
+  })
+
+  it('takes the person’s decisions, amendments and rule changes on a saved Spec', async () => {
+    const id = await card()
+    await request(app).put(`${api}/tickets/${id}/record/intent`).send({ outcome: 'The list can be exported.', criteria: [{ text: 'There is an Export button.' }, { text: 'It looks tidy.', kind: 'judgement' }] })
+    saveAsSpec(id)
+    const decided = await request(app).post(`${api}/tickets/${id}/record/decisions`).send({ text: 'Comma as separator.', reason: 'It is the standard.', criteria: ['C1'] })
+    expect(decided.body.record.decisions).toMatchObject([{ id: 'D1', by: 'person' }])
+    const amended = await request(app).post(`${api}/tickets/${id}/record/amendments`).send({ change: 'retired', criterionId: 'C2', reason: 'Not needed.' })
+    expect(amended.body.record.amendments).toMatchObject([{ id: 'A1', state: 'applied', by: 'person' }])
+    expect(amended.body.summary.criteria.total).toBe(1)
+    expect((await request(app).post(`${api}/tickets/${id}/record/amendments`).send({ change: 'retired', criterionId: 'C1', reason: 'r' })).body.error).toBe('last-criterion')
+    const ruled = await request(app).put(`${api}/tickets/${id}/record/rules/budget`).send({ value: { minutes: 60, spendUsd: 10 } })
+    expect(ruled.body).toMatchObject({ rules: { budget: { minutes: 60, spendUsd: 10 } }, changed: ['budget'] })
+    expect((await request(app).put(`${api}/tickets/${id}/record/rules/budget`).send({ value: { minutes: 0, spendUsd: null } })).body.error).toBe('invalid-rule')
+    expect((await request(app).put(`${api}/tickets/${id}/record/rules/speed`).send({ value: true })).status).toBe(404)
+    // No value puts the rule back to the project's.
+    expect((await request(app).put(`${api}/tickets/${id}/record/rules/budget`).send({})).body).toMatchObject({ rules: { budget: { minutes: 240, spendUsd: null } }, changed: [] })
+  })
+
+  it('is discarded, restored and closed by the person, and its card follows', async () => {
+    const id = await card()
+    await request(app).put(`${api}/tickets/${id}/record/intent`).send({ outcome: 'The list can be exported.', criteria: [{ text: 'There is an Export button.' }] })
+    saveAsSpec(id)
+    const discarded = await request(app).post(`${api}/tickets/${id}/record/discard`).send()
+    expect(discarded.body).toMatchObject({ record: { state: 'discarded' }, summary: { state: 'discarded' } })
+    expect((await ticket(id)).status).toBe('cancelled')
+    expect(broadcast).toHaveBeenCalledWith(expect.objectContaining({ type: 'spec_record_updated', ticketId: id, summary: expect.objectContaining({ state: 'discarded' }) }))
+    expect((await request(app).post(`${api}/tickets/${id}/record/restore`).send()).body.record.state).toBe('saved')
+    expect((await ticket(id)).status).toBe('todo')
+    // Whatever follows a Spec outside its record (its Jira issue) was told of each move, once, with the move's own name.
+    expect(onSpecMoved.mock.calls.map(call => [call[0], call[1]])).toEqual([[id, 'discarded'], [id, 'saved']])
+    expect(new Set(onSpecMoved.mock.calls.map(call => call[2])).size).toBe(2)
+    // Only a delivered Spec is closed, and only a discarded one restored.
+    expect((await request(app).post(`${api}/tickets/${id}/record/close`).send()).body).toMatchObject({ error: 'invalid-state' })
+    expect((await request(app).post(`${api}/tickets/${id}/record/restore`).send()).status).toBe(409)
+  })
+
+  it('follows a card moved by hand where the move means something, and refuses the rest', async () => {
+    const id = await card()
+    await request(app).put(`${api}/tickets/${id}/record/intent`).send({ outcome: 'The list can be exported.', criteria: [{ text: 'There is an Export button.' }] })
+    saveAsSpec(id)
+    // Its column is not chosen by hand: the card stays where it was.
+    const before = (await ticket(id)).status
+    const refused = await request(app).patch(`${api}/tickets/${id}`).send({ status: 'in_progress' })
+    expect(refused.status).toBe(409)
+    expect(refused.body).toMatchObject({ error: 'invalid-state', detail: expect.stringContaining('follows its Spec') })
+    expect((await request(app).patch(`${api}/tickets/${id}`).send({ status: 'done' })).body.detail).toContain('once it has been delivered')
+    expect((await ticket(id)).status).toBe(before)
+    // To the discarded column: the Spec is discarded. Out of it: restored.
+    broadcast.mockClear()
+    const moved = await request(app).patch(`${api}/tickets/${id}`).send({ status: 'cancelled', labels: ['later'] })
+    expect(moved.body.ticket).toMatchObject({ status: 'cancelled', labels: ['later'] })
+    expect(readSpecRecord(projectHome(), id)!.state).toBe('discarded')
+    expect(broadcast.mock.calls.map(call => call[0].type)).toEqual(['spec_record_updated', 'ticket_updated'])
+    expect((await request(app).patch(`${api}/tickets/${id}`).send({ status: 'in_progress' })).body.ticket.status).toBe('todo')
+    expect(readSpecRecord(projectHome(), id)!.state).toBe('saved')
+    // The same column again, and any other field, go through as before.
+    expect((await request(app).patch(`${api}/tickets/${id}`).send({ status: 'todo', priority: 'high' })).body.ticket).toMatchObject({ status: 'todo', priority: 'high' })
+    // A card that has no record is only a card: it moves freely.
+    const plain = await card()
+    expect((await request(app).patch(`${api}/tickets/${plain}`).send({ status: 'in_progress' })).body.ticket.status).toBe('in_progress')
+    expect(readSpecRecord(projectHome(), plain)).toBeUndefined()
+  })
+
+  it('holds the rules every Spec of the project starts with', async () => {
+    expect((await request(app).get(`${api}/spec-rules`)).body).toMatchObject({ rules: { budget: { minutes: 240, spendUsd: null }, keepTheBar: true }, changed: [] })
+    const changed = await request(app).put(`${api}/spec-rules/noProgress`).send({ value: { warnAt: 2, stopAt: 5 } })
+    expect(changed.body).toMatchObject({ rules: { noProgress: { warnAt: 2, stopAt: 5 } }, changed: ['noProgress'] })
+    const id = await card()
+    expect((await request(app).get(`${api}/tickets/${id}/record`)).body.rules.noProgress).toEqual({ warnAt: 2, stopAt: 5 })
+    expect((await request(app).put(`${api}/spec-rules/noProgress`).send({ value: 'never' })).body.error).toBe('invalid-rule')
+  })
+
+  it('opens a card when an agent presents the Intent of a conversation, reads it and lets the person save it', async () => {
+    const intent = { conversationId: 'conv-1', by: 'agent', title: 'Export customers', problem: 'People copy the list by hand.', outcome: 'The list can be exported.', criteria: [{ text: 'There is an Export button.' }, { text: 'It works well.' }] }
+    const presented = await request(app).post(`${api}/spec-intents`).send(intent)
+    expect(presented.status).toBe(201)
+    expect(presented.body).toMatchObject({ created: true, record: { state: 'intent', conversationId: 'conv-1', criteria: [{ id: 'C1', accepted: false, proposedBy: 'agent' }, { id: 'C2' }] }, missing: ['The person has not accepted C1, C2.'], marks: [] })
+    const id = presented.body.record.id as number
+    expect(await ticket(id)).toMatchObject({ status: 'draft', title: 'Export customers', origin_conversation_id: 'conv-1' })
+    expect(broadcast.mock.calls.map(call => call[0].type)).toEqual(expect.arrayContaining(['ticket_created', 'spec_record_updated']))
+    // A second call from the same conversation corrects the same Intent.
+    expect((await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-1', by: 'agent', constraints: ['No new dependency.'] })).body).toMatchObject({ created: false, record: { id } })
+    runPureModel.mockResolvedValueOnce({ text: '{"marks":[{"about":"criterion","criterion":"C2","text":"Cannot be observed.","suggestion":"It exports 10,000 customers in under 5 seconds."}]}', model: 'sonnet', provider: 'claude', costUsd: 0.02, costEstimated: false, tokensIn: 10, tokensOut: 5, durationMs: 3 })
+    const checked = await request(app).post(`${api}/tickets/${id}/record/check`).send()
+    expect(checked.body).toMatchObject({ read: true, marks: [{ id: 'M1', criterionId: 'C2' }], usage: { costUsd: 0.02 } })
+    expect(runPureModel.mock.calls[0]![0]).toMatchObject({ label: 'Intent reader', provider: 'claude', project: { slug: 'proj' } })
+    const refused = await request(app).post(`${api}/tickets/${id}/record/save`).send()
+    expect(refused.status).toBe(409)
+    expect(refused.body).toMatchObject({ error: 'not-sufficient', details: ['The person has not accepted C1, C2.'] })
+    await request(app).post(`${api}/tickets/${id}/record/accept`).send({})
+    await request(app).post(`${api}/tickets/${id}/record/marks/M1/dismiss`).send()
+    const saved = await request(app).post(`${api}/tickets/${id}/record/save`).send()
+    expect(saved.body).toMatchObject({ saved: true, record: { state: 'saved' }, missing: [], marks: [] })
+    expect((await ticket(id)).status).toBe('todo')
+    expect(runPureModel).toHaveBeenCalledTimes(1)
+  })
+
+  it('changes one part of an Intent over its own route, leaving the rest as it is written', async () => {
+    const presented = await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-3', by: 'agent', title: 'Export', problem: 'P', outcome: 'O', criteria: [{ text: 'The file /Users/ana/out.csv is written.' }, { text: 'It is fast.' }], openQuestions: ['Is /var/tmp fine?', 'Comma or semicolon?'] })
+    const id = presented.body.record.id as number
+    const answered = await request(app).put(`${api}/tickets/${id}/record/intent/item`).send({ question: 1, answer: 'Semicolon.' })
+    expect(answered.status).toBe(200)
+    expect(answered.body.record.openQuestions).toEqual([{ question: 'Is /var/tmp fine?' }, { question: 'Comma or semicolon?', answer: 'Semicolon.' }])
+    const reworded = await request(app).put(`${api}/tickets/${id}/record/intent/item`).send({ criterion: 'C2', text: 'It exports 10,000 customers in under 5 seconds.' })
+    expect(reworded.body.record.criteria.map((criterion: { id: string; text: string; accepted: boolean }) => [criterion.id, criterion.text, criterion.accepted])).toEqual([['C1', 'The file /Users/ana/out.csv is written.', false], ['C2', 'It exports 10,000 customers in under 5 seconds.', true]])
+    const refused = await request(app).put(`${api}/tickets/${id}/record/intent/item`).send({ criterion: 'C7', text: 'x' })
+    expect(refused.status).toBe(404)
+    expect(refused.body.error).toBe('unknown-criterion')
+    expect((await request(app).put(`${api}/tickets/${id}/record/intent/item`).send({})).status).toBe(409)
+  })
+
+  it('takes the open questions an agent writes as plain sentences, and says how to send a form it cannot read', async () => {
+    // What an agent sent the first time it defined an Intent over its own tool: both forms used to be refused.
+    const base = { conversationId: 'conv-2', by: 'agent', title: 'Slugs', problem: 'Accents stay.', outcome: 'They go.', criteria: [{ text: "slugify('Año') returns 'ano'.", kind: 'observable' }] }
+    const sentences = await request(app).post(`${api}/spec-intents`).send({ ...base, openQuestions: ['What about other symbols?', 'What does an empty result return?'] })
+    expect(sentences.status).toBe(201)
+    expect(sentences.body.record.openQuestions).toEqual([{ question: 'What about other symbols?' }, { question: 'What does an empty result return?' }])
+    expect(sentences.body.missing).toEqual(['The person has not accepted C1.', '2 open questions are neither answered nor delegated.'])
+    const objects = await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-2', by: 'agent', openQuestions: [{ text: 'What about other symbols?' }] })
+    expect(objects.body).toMatchObject({ created: false, record: { openQuestions: [{ question: 'What about other symbols?' }] } })
+    const refused = await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-2', by: 'agent', openQuestions: [{ ask: 'What?' }] })
+    expect(refused.status).toBe(409)
+    expect(refused.body).toMatchObject({ error: 'missing-field', detail: 'An open question is sent as a sentence, or as { question, answer?, delegated? }.' })
+  })
+
+  it('answers a reader that keeps failing as a failure of Specrails', async () => {
+    const id = (await request(app).post(`${api}/spec-intents`).send({ title: 'T', problem: 'P', outcome: 'O', criteria: [{ text: 'C' }] })).body.record.id as number
+    runPureModel.mockReset()
+    runPureModel.mockRejectedValue(new Error('provider down'))
+    const failed = await request(app).post(`${api}/tickets/${id}/record/check`).send()
+    expect(failed.status).toBe(502)
+    expect(failed.body).toMatchObject({ error: 'specrails_failure' })
+    expect(runPureModel).toHaveBeenCalledTimes(2)
+  })
+})

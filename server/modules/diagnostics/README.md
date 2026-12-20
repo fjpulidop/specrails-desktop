@@ -17,7 +17,8 @@ Guide: [server recovery and problem reports](../../../docs/internals/server-reco
 | Text redaction (known tokens + audit `redactProse` + mobile `stripHome`) | [adapters/redaction.ts](adapters/redaction.ts) |
 | `desktop_settings` read | [adapters/sqlite.ts](adapters/sqlite.ts) |
 | `/api/diagnostics/*` routes | [adapters/http.ts](adapters/http.ts); composed by [adapters/runtime.ts](adapters/runtime.ts), mounted in [server/index.ts](../../index.ts) |
-| Stall probe and request timing middleware | [runtime/event-loop-probe.ts](runtime/event-loop-probe.ts) |
+| Stall probe, attribution, last-hour lag and top offenders, request timing middleware | [runtime/event-loop-probe.ts](runtime/event-loop-probe.ts) |
+| Timing of non-HTTP work (`timedSync`) | [util/sync-timing.ts](../../util/sync-timing.ts), observer installed in [server/index.ts](../../index.ts) |
 | In-memory server output | [runtime/log-ring.ts](runtime/log-ring.ts) |
 
 ## Invariants
@@ -32,5 +33,7 @@ Guide: [server recovery and problem reports](../../../docs/internals/server-reco
   `crashes/acknowledged.json`. A malformed marker is skipped.
 - The probe costs one unref'd 1 s timer while idle; `monitorEventLoopDelay` is
   armed only while event-loop utilization is above 5 % (or a stall was seen).
+- A stall is attributed only to a measured synchronous operation that explains
+  at least half of it; the rest is reported as unattributed time, never guessed.
 
 Run `npx vitest run server/modules/diagnostics server/modules/architecture.test.ts`.

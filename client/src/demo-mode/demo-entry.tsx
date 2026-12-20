@@ -15,7 +15,6 @@ import '../globals.css'
 import './tour/tour.css'
 import App from '../App'
 import { installDemoFetchInterceptor, DEMO_PROJECT } from './demo-api'
-import { demoJobs } from './fixtures/jobs'
 import { TourCursor, TourOverlay, startTour } from './tour'
 
 // ─── 1. Install demo fetch interceptor ──────────────────────────────────────
@@ -23,11 +22,9 @@ import { TourCursor, TourOverlay, startTour } from './tour'
 installDemoFetchInterceptor()
 
 // ─── Clean localStorage + force dashboard route ─────────────────────────────
-// Prior demo runs may have persisted a saved route (e.g. /jobs from when a
-// viewer clicked around in an earlier build), the last-active project id,
+// Prior demo runs may have persisted a saved route, the last-active project id,
 // spec ordering, sidebar pin state, etc. None of that should survive across
-// demo loads — the demo must always open on the dashboard with a stable
-// layout.
+// demo loads — the demo must always open on the Board with a stable layout.
 try {
   localStorage.removeItem('specrails-desktop:routeMemory')
   localStorage.removeItem('specrails-desktop:activeProjectId')
@@ -39,11 +36,13 @@ try {
     }
   }
   localStorage.setItem('specrails-desktop:onboarding-dismissed', 'true')
+  // The tour plays on the Board: the Specs, the rails and the chains side by side.
+  localStorage.setItem('specrails-desktop:uiMode', 'kanban')
 } catch {
   // no-op (private mode, etc.)
 }
 
-// HashRouter: force the hash to "/" even if the URL landed on /#jobs etc.
+// HashRouter: force the hash to "/" even if the URL landed on another route.
 if (typeof window !== 'undefined') {
   const hash = window.location.hash
   if (hash && hash !== '#' && hash !== '#/') {
@@ -88,28 +87,9 @@ class MockWebSocket {
       this.onopen?.(openEvent)
       this._dispatch('open', openEvent)
 
-      // Send an 'init' message with demo pipeline state so usePipeline works
-      const initMsg = {
-        type: 'init',
-        projectName: 'my-saas-app',
-        phaseDefinitions: [
-          { key: 'architect', label: 'Architect', description: 'Design the solution' },
-          { key: 'develop', label: 'Develop', description: 'Implement the code' },
-          { key: 'review', label: 'Review', description: 'Review the changes' },
-          { key: 'ship', label: 'Ship', description: 'Deploy to production' },
-        ],
-        phases: { architect: 'done', develop: 'running', review: 'idle', ship: 'idle' },
-        recentJobs: demoJobs,
-        queue: { jobs: [], activeJobId: null, paused: false },
-        logBuffer: [],
-      }
-      const msgEvent = new MessageEvent('message', { data: JSON.stringify(initMsg) })
-      this.onmessage?.(msgEvent)
-      this._dispatch('message', msgEvent)
-
       // Send a 'desktop.projects' message so DesktopProvider auto-selects the demo
-      // project. Without this, activeProjectId stays null and useTickets /
-      // useRails never fire, which is why the Specs column appeared empty.
+      // project. Without this, activeProjectId stays null and the Board's hooks
+      // never fire, which is why the Specs column appeared empty.
       const desktopMsg = {
         type: 'desktop.projects',
         projects: [DEMO_PROJECT],
@@ -161,7 +141,7 @@ class MockWebSocket {
 
 let _navigateFn: ((path: string) => void) | null = null
 
-export function setDemoNavigate(fn: (path: string) => void) {
+function setDemoNavigate(fn: (path: string) => void) {
   _navigateFn = fn
 }
 

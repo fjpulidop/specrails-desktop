@@ -1,0 +1,436 @@
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { acceptCriteria, applyReaderPass, markDelivered, saveSpec, setRule, startBuilding, type SpecMode } from '../../specs/domain/spec-record'
+import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
+import type { BuildEnv } from './build-service'
+import { presentIntent } from './intent-service'
+import { closeMergedSpecs, noteHarnessOutcome, railLog, readRailState, resetRailState, superviseRails, wakeConflictedDeliveries, type ConversationFacts, type RailPorts } from './rail-supervisor'
+import { storeVerification, writeSpecWorkspace } from './spec-workspace'
+import type { CiState } from '../domain/supervisor'
+
+let root: string, env: BuildEnv, content: string, clock: number
+let talks: Array<{ kind: 'say' | 'note' | 'interrupt'; to: string; text?: string; key?: string }>
+let conversations: Record<string, ConversationFacts>
+let ciAnswer: { state: CiState; head?: string; detail?: string }
+let capacity: number
+let mergedUrls: Set<string>
+let deliveringNow: Set<number>
+const base = (over: Partial<ConversationFacts> = {}): ConversationFacts => ({ turnLive: false, held: 'no', workedMs: 60_000, spentUsd: 0.5, turnsEnded: 0, ...over })
+
+function ports(): RailPorts {
+  return { projects: () => [{ projectId: 'p1', env }], conversation: id => conversations[id], capacity: () => capacity, now: () => new Date(clock += 1000),
+    say: (to, text, key) => { if (!talks.some(talk => talk.key === key)) talks.push({ kind: 'say', to, text, key }) }, note: (to, text) => { talks.push({ kind: 'note', to, text }) },
+    interrupt: vi.fn(async to => { talks.push({ kind: 'interrupt', to }) }), ci: vi.fn(async () => ciAnswer), merged: vi.fn(async (_project: string, url: string) => mergedUrls.has(url)), changed: vi.fn(), moved: vi.fn(), delivering: (_project: string, id: number) => deliveringNow.has(id) }
+}
+function rail(conversationId: string, mode: SpecMode = 'alone', savedAt = '2026-12-18T10:00:00.000Z'): number {
+  const id = presentIntent(env, { conversationId }, { title: `Spec of ${conversationId}`, problem: 'P', outcome: 'O', criteria: [{ text: 'C' }] }, 'person').record.id
+  changeSpec(env, id, (record, at) => startBuilding(saveSpec(applyReaderPass(acceptCriteria(record, undefined, at), [], text => text, at), savedAt), mode, at, conversationId))
+  writeSpecWorkspace(env.projectHome, id, { repositories: [{ id: 'app', name: 'App', path: path.join(root, 'wt'), baseSha: 'a'.repeat(40), branch: 'spec/x' }], createdAt: savedAt })
+  conversations[conversationId] = base()
+  return id
+}
+const said = (about: string): number => talks.filter(talk => talk.kind === 'say' && talk.key?.includes(`:${about}:`)).length
+const codes = (id: number): string[] => railLog(env, id).log.map(line => line.code)
+
+beforeEach(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'rail-supervisor-'))
+  fs.mkdirSync(path.join(root, 'project', '.specrails'), { recursive: true })
+  content = 'c1'; clock = Date.parse('2026-12-18T12:00:00.000Z'); talks = []; conversations = {}; ciAnswer = { state: 'none' }; capacity = 3; mergedUrls = new Set(); deliveringNow = new Set()
+  env = { projectHome: path.join(root, 'home'), ticketStorePath: path.join(root, 'project', '.specrails', 'local-tickets.json'), projectChecks: () => ({ checks: [], setup: [] }),
+    verification: { verify: vi.fn(), baseline: vi.fn(), identify: vi.fn(async () => content) } }
+})
+afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
+
+describe('the supervisor, running over the rails', () => {
+  it('gives a rail its first turn, leaves it alone while it works, and tells it to go on when a turn ends without a delivery', async () => {
+    const id = rail('conv-1')
+    rail('conv-live', 'live')
+    const p = ports()
+    expect((await superviseRails(p)).map(item => [item.id, item.action.kind])).toEqual([[id, 'tell']])
+    expect(talks).toMatchObject([{ kind: 'say', to: 'conv-1', text: expect.stringContaining('You are alone on this Spec') }])
+    conversations['conv-1'] = base({ turnLive: true })
+    await superviseRails(p)
+    expect(talks).toHaveLength(1)
+    conversations['conv-1'] = base({ turnsEnded: 1 })
+    content = 'c2'
+    await superviseRails(p)
+    expect(talks.at(-1)).toMatchObject({ kind: 'say', text: expect.stringContaining('You have neither delivered nor stopped') })
+    // The same pass again says nothing new: one message per turn that ended.
+    await superviseRails(p)
+    expect(said('continue')).toBe(1)
+    expect(codes(id)).toEqual(['started', 'continued', 'continued'])
+    expect(readRailState(env, id)).toMatchObject({ started: true, turnsSeen: 1, idleTurns: 0, lastContent: 'c2' })
+  })
+
+  it('tells whoever shows a rail each time it stands somewhere else, and only then', async () => {
+    // Where a rail stands is the supervisor's to know: the Spec does not change when it starts, waits or finishes.
+    const id = rail('conv-1')
+    const p = ports()
+    await superviseRails(p)
+    expect(p.moved).toHaveBeenCalledTimes(1)
+    expect(p.moved).toHaveBeenLastCalledWith('p1', expect.objectContaining({ id }))
+    // A pass that does nothing, and one that only repeats a wait already written, say nothing.
+    conversations['conv-1'] = base({ turnLive: true })
+    await superviseRails(p)
+    expect(p.moved).toHaveBeenCalledTimes(1)
+    conversations['conv-1'] = base({ held: 'quota', turnsEnded: 1 })
+    content = 'c2'
+    await superviseRails(p); await superviseRails(p)
+    expect(p.moved).toHaveBeenCalledTimes(2)
+    conversations['conv-1'] = base({ turnsEnded: 1 })
+    await superviseRails(p)
+    expect(codes(id)).toEqual(['started', 'waiting-quota', 'continued'])
+    expect(p.moved).toHaveBeenCalledTimes(3)
+  })
+
+  it('lets only as many rails work as there are places, in the order they were saved', async () => {
+    capacity = 1
+    const second = rail('conv-b', 'alone', '2026-12-18T11:00:00.000Z'), first = rail('conv-a', 'alone', '2026-12-18T10:00:00.000Z')
+    const p = ports()
+    const pass = await superviseRails(p)
+    expect(pass.map(item => [item.id, item.action.kind, 'why' in item.action ? item.action.why : 'about' in item.action ? item.action.about : ''])).toEqual([[first, 'tell', 'start'], [second, 'wait', 'queue']])
+    await superviseRails(p)
+    expect(codes(second)).toEqual(['waiting-queue'])
+    // The first one stops: its place is free.
+    changeSpec(env, first, (record, at) => ({ ...record, state: 'stopped', updatedAt: at }))
+    await superviseRails(p)
+    expect(codes(second)).toEqual(['waiting-queue', 'started'])
+  })
+
+  it('warns once when the budget is nearly used and stops the rail when it is gone, cutting the turn and asking for a last note', async () => {
+    const id = rail('conv-1')
+    changeSpec(env, id, (record, at) => setRule(record, 'budget', { minutes: 10, spendUsd: null }, at))
+    const p = ports()
+    await superviseRails(p)
+    conversations['conv-1'] = base({ turnLive: true, workedMs: 9 * 60_000 })
+    await superviseRails(p); await superviseRails(p)
+    expect(talks.filter(talk => talk.kind === 'note')).toMatchObject([{ text: expect.stringContaining('Most of the time or spend') }])
+    conversations['conv-1'] = base({ turnLive: true, workedMs: 10 * 60_000 })
+    await superviseRails(p)
+    expect(talks.some(talk => talk.kind === 'interrupt')).toBe(true)
+    expect(loadSpec(env, id).record).toMatchObject({ state: 'stopped', stop: { rule: 'budget', reason: 'The 10 minutes of work set for this Spec are used up.' } })
+    expect(talks.at(-1)).toMatchObject({ kind: 'say', text: expect.stringContaining('record with decide where you are leaving it') })
+    expect(p.changed).toHaveBeenCalledTimes(1)
+    expect(codes(id)).toEqual(['started', 'warned-budget', 'stopped'])
+    // The stop went out with the Spec it changed: it is not told a second time.
+    expect(p.moved).toHaveBeenCalledTimes(2)
+    // A stopped Spec is no longer a rail.
+    const before = talks.length
+    await superviseRails(p)
+    expect(talks).toHaveLength(before)
+  })
+
+  it('stops nothing while Specrails is delivering it: the delivery is not the agent\'s work, and may be about to succeed', async () => {
+    const id = rail('conv-1')
+    changeSpec(env, id, (record, at) => setRule(record, 'budget', { minutes: 10, spendUsd: null }, at))
+    const p = ports()
+    await superviseRails(p)
+    // The limit is gone, and the gate is running (verification, review, commit).
+    conversations['conv-1'] = base({ turnLive: true, workedMs: 11 * 60_000 })
+    deliveringNow.add(id)
+    expect((await superviseRails(p)).map(item => item.action.kind)).toEqual(['none'])
+    expect(talks.some(talk => talk.kind === 'interrupt')).toBe(false)
+    expect(loadSpec(env, id).record.state).toBe('building')
+    expect(codes(id)).toEqual(['started'])
+    // The gate refused it and the work goes on past its limit: now it is stopped.
+    deliveringNow.delete(id)
+    await superviseRails(p)
+    expect(loadSpec(env, id).record).toMatchObject({ state: 'stopped', stop: { rule: 'budget' } })
+    expect(codes(id)).toEqual(['started', 'stopped'])
+  })
+
+  it('leaves a delivery that succeeded as delivered: the limit then only ends the rail', async () => {
+    const id = rail('conv-1')
+    changeSpec(env, id, (record, at) => setRule(record, 'budget', { minutes: 10, spendUsd: null }, at))
+    const p = ports()
+    await superviseRails(p)
+    conversations['conv-1'] = base({ turnLive: true, workedMs: 11 * 60_000 })
+    deliveringNow.add(id)
+    await superviseRails(p)
+    changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/x', commit: 'sha1' }, at))
+    deliveringNow.delete(id)
+    conversations['conv-1'] = base({ turnsEnded: 1, workedMs: 11 * 60_000 })
+    await superviseRails(p)
+    expect(loadSpec(env, id).record.state).toBe('delivered')
+    expect(loadSpec(env, id).record.stop).toBeUndefined()
+    expect(codes(id)).not.toContain('stopped')
+  })
+
+  it('says to change approach when turns end with nothing changed, and then stops', async () => {
+    const id = rail('conv-1')
+    const p = ports()
+    await superviseRails(p)
+    for (let turn = 1; turn <= 7; turn++) { conversations['conv-1'] = base({ turnsEnded: turn }); await superviseRails(p) }
+    expect(codes(id)).toEqual(['started', 'continued', 'continued', 'continued', 'warned-no-progress', 'continued', 'continued', 'stopped'])
+    expect(loadSpec(env, id).record.stop).toMatchObject({ rule: 'noProgress', reason: '6 turns in a row ended without anything changing.' })
+  })
+
+  it('counts the same verification failing on the same content', async () => {
+    const id = rail('conv-1')
+    const p = ports()
+    await superviseRails(p)
+    conversations['conv-1'] = base({ turnsEnded: 1 })
+    storeVerification(env.projectHome, id, { standing: { candidateHash: 'c1', deliverable: false, status: 'failed', at: '', repeats: 3, fingerprint: 'f', summary: '' } })
+    await superviseRails(p)
+    expect(codes(id)).toEqual(['started', 'warned-no-progress'])
+    // The content moved: an old failure says nothing about it.
+    content = 'c2'
+    conversations['conv-1'] = base({ turnsEnded: 2 })
+    storeVerification(env.projectHome, id, { standing: { candidateHash: 'c1', deliverable: false, status: 'failed', at: '', repeats: 9, fingerprint: 'f', summary: '' } })
+    await superviseRails(p)
+    expect(codes(id).at(-1)).toBe('continued')
+  })
+
+  it('waits while the provider or the network holds the work, writing it once', async () => {
+    const id = rail('conv-1')
+    const p = ports()
+    await superviseRails(p)
+    conversations['conv-1'] = base({ held: 'quota', turnsEnded: 1 })
+    content = 'c2'
+    await superviseRails(p); await superviseRails(p)
+    conversations['conv-1'] = base({ turnsEnded: 1 })
+    await superviseRails(p)
+    expect(codes(id)).toEqual(['started', 'waiting-quota', 'continued'])
+  })
+
+  it('holds every rail of a project while one of its spending limits is used up, says why once, and goes on when it resets', async () => {
+    const started = rail('conv-1')
+    const waiting = rail('conv-2', 'alone', '2026-12-18T11:00:00.000Z')
+    let spent: string | null = null
+    const p = { ...ports(), limitSpent: () => spent }
+    await superviseRails(p)
+    spent = "Today's spend of $20.00 has reached the project's daily limit of $20.00."
+    conversations['conv-1'] = base({ turnsEnded: 1 })
+    content = 'c2'
+    await superviseRails(p); await superviseRails(p)
+    expect(codes(started)).toEqual(['started', 'waiting-limit'])
+    expect(railLog(env, started).last).toMatchObject({ code: 'waiting-limit', detail: spent })
+    expect(said('continue')).toBe(0)
+    spent = null
+    await superviseRails(p)
+    expect(codes(started)).toEqual(['started', 'waiting-limit', 'continued'])
+    expect(codes(waiting)[0]).toBe('started')
+  })
+
+  it('stops when Specrails itself keeps failing, and forgets failures after a success', async () => {
+    const id = rail('conv-1')
+    const p = ports()
+    await superviseRails(p)
+    noteHarnessOutcome(env, id, true); noteHarnessOutcome(env, id, false); noteHarnessOutcome(env, id, true)
+    conversations['conv-1'] = base({ turnsEnded: 1 }); content = 'c2'
+    await superviseRails(p)
+    expect(loadSpec(env, id).record.state).toBe('building')
+    noteHarnessOutcome(env, id, true)
+    conversations['conv-1'] = base({ turnsEnded: 2 }); content = 'c3'
+    await superviseRails(p)
+    expect(loadSpec(env, id).record.stop).toMatchObject({ rule: 'specrailsFailure' })
+  })
+
+  it('after a delivery, wakes the agent once for failing checks and finishes when they pass', async () => {
+    const id = rail('conv-1')
+    const p = ports()
+    await superviseRails(p)
+    changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/x', prUrl: 'https://example.test/pr/1', commit: 'sha1' }, at))
+    conversations['conv-1'] = base({ turnsEnded: 1 })
+    ciAnswer = { state: 'pending', head: 'sha1' }
+    await superviseRails(p); await superviseRails(p)
+    ciAnswer = { state: 'failing', head: 'sha1', detail: 'test: 2 failed' }
+    await superviseRails(p); await superviseRails(p)
+    expect(said('ci')).toBe(1)
+    expect(talks.at(-1)!.text).toContain('test: 2 failed')
+    // The agent fixed it and delivered again: a new commit, whose checks then pass.
+    changeSpec(env, id, (record, at) => markDelivered(record, { commit: 'sha2' }, at))
+    conversations['conv-1'] = base({ turnsEnded: 2 })
+    ciAnswer = { state: 'passing', head: 'sha2' }
+    await superviseRails(p)
+    expect(codes(id)).toEqual(['started', 'waiting-ci', 'woken-ci', 'waiting-ci', 'finished'])
+    // Each of those is a place the rail stood: whoever shows it was told five times, the last when it finished.
+    expect(p.moved).toHaveBeenCalledTimes(5)
+    const before = talks.length
+    await superviseRails(p)
+    expect(talks).toHaveLength(before)
+    expect(p.moved).toHaveBeenCalledTimes(5)
+    expect(railLog(env, id).last).toMatchObject({ code: 'finished' })
+  })
+
+  it('ends a delivered rail once when its limit runs out, without stopping it or speaking to the agent again', async () => {
+    const id = rail('conv-1')
+    changeSpec(env, id, (record, at) => setRule(record, 'budget', { minutes: 3, spendUsd: null }, at))
+    const p = ports()
+    await superviseRails(p)
+    // It delivered just inside its limit; the next pass finds the limit used up.
+    changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/x', prUrl: 'https://example.test/pr/1', commit: 'sha1' }, at))
+    conversations['conv-1'] = base({ turnsEnded: 1, workedMs: 3 * 60_000 + 9_000 })
+    ciAnswer = { state: 'failing', head: 'sha1', detail: 'test: 2 failed' }
+    const said0 = talks.length
+    for (let pass = 0; pass < 4; pass++) await superviseRails(p)
+    expect(talks).toHaveLength(said0)
+    expect(codes(id)).toEqual(['started', 'ended-budget'])
+    const record = loadSpec(env, id).record
+    expect(record.state).toBe('delivered')
+    expect(record.stop).toBeUndefined()
+    expect(readRailState(env, id)).toMatchObject({ finished: true })
+    expect(p.interrupt).not.toHaveBeenCalled()
+  })
+
+  it('cuts the turn of a delivered rail that is still working when its limit runs out', async () => {
+    const id = rail('conv-1')
+    const p = ports()
+    await superviseRails(p)
+    changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/x', prUrl: 'https://example.test/pr/1', commit: 'sha1' }, at))
+    conversations['conv-1'] = base({ turnLive: true, workedMs: 241 * 60_000 })
+    await superviseRails(p); await superviseRails(p)
+    expect(p.interrupt).toHaveBeenCalledTimes(1)
+    expect(codes(id)).toEqual(['started', 'ended-budget'])
+    expect(loadSpec(env, id).record.state).toBe('delivered')
+  })
+
+  it('does not stop work that reached its delivery while the stop was being decided', async () => {
+    const id = rail('conv-1')
+    changeSpec(env, id, (record, at) => setRule(record, 'budget', { minutes: 3, spendUsd: null }, at))
+    const p = ports()
+    await superviseRails(p)
+    conversations['conv-1'] = base({ turnLive: true, workedMs: 4 * 60_000 })
+    // The gate delivers between the supervisor's look and its stop.
+    p.interrupt = vi.fn(async () => { changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/x', commit: 'sha1' }, at)) })
+    await superviseRails(p)
+    const record = loadSpec(env, id).record
+    expect(record.state).toBe('delivered')
+    expect(record.stop).toBeUndefined()
+    expect(talks.filter(talk => talk.text?.includes('has been stopped'))).toHaveLength(0)
+    expect(codes(id)).toEqual(['started'])
+  })
+
+  it('starts over when a Spec is relaunched, keeping what it wrote before', async () => {
+    const id = rail('conv-1')
+    const p = ports()
+    await superviseRails(p)
+    changeSpec(env, id, (record, at) => ({ ...record, state: 'stopped', updatedAt: at }))
+    changeSpec(env, id, (record, at) => startBuilding(record, 'alone', at))
+    resetRailState(env, id)
+    conversations['conv-1'] = base({ turnsEnded: 4 })
+    await superviseRails(p)
+    expect(codes(id)).toEqual(['started', 'started'])
+    expect(said('start')).toBe(2)
+  })
+})
+
+describe('watching a delivery made with the person present', () => {
+  const deliverLive = (id: number): void => { changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/y', prUrl: 'https://example.test/pr/9', commit: 'sha1' }, at)) }
+
+  it('tells its agent once when the checks fail, so the person hears of it, and stops watching once they pass', async () => {
+    const id = rail('conv-live', 'live')
+    deliverLive(id)
+    const p = ports()
+    ciAnswer = { state: 'failing', head: 'sha1', detail: 'CHANGELOG.md: add a line' }
+    await superviseRails(p); await superviseRails(p)
+    expect(said('ci')).toBe(1)
+    expect(talks.at(-1)).toMatchObject({ to: 'conv-live', text: expect.stringContaining('The person is here') })
+    expect(talks.at(-1)!.text).toContain('CHANGELOG.md: add a line')
+    changeSpec(env, id, (record, at) => markDelivered(record, { commit: 'sha2' }, at))
+    ciAnswer = { state: 'passing', head: 'sha2' }
+    await superviseRails(p)
+    expect(codes(id)).toEqual(['woken-ci', 'waiting-ci', 'finished'])
+    // Nothing about limits, progress or starting is ever said to a live build.
+    expect(talks.filter(talk => talk.kind === 'say')).toHaveLength(1)
+  })
+
+  it('takes no place from the rails, and leaves alone a delivery older than a day', async () => {
+    capacity = 1
+    const working = rail('conv-rail'), live = rail('conv-live', 'live')
+    deliverLive(live)
+    ciAnswer = { state: 'failing', head: 'sha1' }
+    const p = ports()
+    await superviseRails(p)
+    expect(codes(working)).toEqual(['started'])
+    const old = rail('conv-old', 'live')
+    deliverLive(old)
+    clock = Date.now() + 25 * 60 * 60 * 1000
+    const before = (p.ci as ReturnType<typeof vi.fn>).mock.calls.length
+    await superviseRails(p)
+    expect((p.ci as ReturnType<typeof vi.fn>).mock.calls.slice(before).some(([, record]) => (record as { id: number }).id === old)).toBe(false)
+  })
+})
+
+describe('a delivery another merge left in conflict', () => {
+  const deliverTo = (id: number, url: string, commit: string): void => { changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/x', prUrl: url, commit }, at)) }
+
+  it('wakes the agent that delivered last, once per head, and watches its next delivery again', async () => {
+    const finished = rail('conv-1')
+    const p = ports()
+    await superviseRails(p)
+    deliverTo(finished, 'https://example.test/pr/1', 'sha1')
+    conversations['conv-1'] = base({ turnsEnded: 1 })
+    ciAnswer = { state: 'passing', head: 'sha1' }
+    await superviseRails(p)
+    expect(codes(finished)).toContain('finished')
+    // Another pull request went in first: this one no longer merges.
+    clock = Date.now()
+    ciAnswer = { state: 'conflict', head: 'sha1', detail: 'CHANGELOG.md' }
+    expect(await wakeConflictedDeliveries(p)).toEqual([{ projectId: 'p1', id: finished }])
+    expect(talks.at(-1)).toMatchObject({ to: 'conv-1', text: expect.stringContaining('no longer merges cleanly') })
+    expect(await wakeConflictedDeliveries(p)).toEqual([])
+    expect(readRailState(env, finished)).toMatchObject({ finished: false, conflictFor: 'sha1' })
+    // It brought its branch up to date and delivered again: its checks are read like any delivery's.
+    deliverTo(finished, 'https://example.test/pr/1', 'sha2')
+    ciAnswer = { state: 'passing', head: 'sha2' }
+    await superviseRails(p)
+    expect(codes(finished).slice(-2)).toEqual(['woken-conflict', 'finished'])
+  })
+
+  it('wakes only the last Spec of a shared pull request, and nothing delivered more than a week ago', async () => {
+    const first = rail('conv-a'), second = rail('conv-b')
+    // Both in the same millisecond, as a fast machine delivers them: the later Spec still counts as the last.
+    const at = new Date().toISOString()
+    changeSpec(env, first, record => markDelivered(record, { branch: 'spec/x', prUrl: 'https://example.test/pr/7', commit: 'sha1' }, at))
+    changeSpec(env, second, record => markDelivered(record, { branch: 'spec/x', prUrl: 'https://example.test/pr/7', commit: 'sha2' }, at))
+    const live = rail('conv-live', 'live')
+    deliverTo(live, 'https://example.test/pr/8', 'sha3')
+    ciAnswer = { state: 'conflict', head: 'sha9' }
+    clock = Date.now()
+    const woken = await wakeConflictedDeliveries(ports())
+    expect(woken.map(item => item.id).sort()).toEqual([second, live].sort())
+    expect(talks.find(talk => talk.to === 'conv-live')!.text).toContain('The person is here')
+    talks = []
+    clock = Date.now() + 8 * 24 * 60 * 60 * 1000
+    ciAnswer = { state: 'conflict', head: 'sha10' }
+    expect(await wakeConflictedDeliveries(ports())).toEqual([])
+  })
+})
+
+describe('closing what was merged', () => {
+  const deliver = (id: number, pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }>): void => {
+    changeSpec(env, id, (record, at) => markDelivered(record, { branch: 'spec/x', ...(pullRequests[0]?.prUrl ? { prUrl: pullRequests[0].prUrl } : {}), pullRequests, commit: 'c'.repeat(40) }, at))
+  }
+
+  it('closes a delivered Spec once every one of its pull requests is merged, whoever built it', async () => {
+    const alone = rail('conv-1'), live = rail('conv-2', 'live'), building = rail('conv-3')
+    deliver(alone, [{ repositoryId: 'app', branch: 'spec/x', prUrl: 'https://example.test/pr/1' }, { repositoryId: 'api', branch: 'spec/x', prUrl: 'https://example.test/pr/2' }])
+    deliver(live, [{ repositoryId: 'app', branch: 'spec/y', prUrl: 'https://example.test/pr/3' }])
+    const p = ports()
+    mergedUrls = new Set(['https://example.test/pr/1', 'https://example.test/pr/3'])
+    expect(await closeMergedSpecs(p)).toEqual([{ projectId: 'p1', id: live }])
+    expect(loadSpec(env, alone).record.state).toBe('delivered')
+    expect(loadSpec(env, live).record.state).toBe('closed')
+    expect(loadSpec(env, building).record.state).toBe('building')
+    mergedUrls.add('https://example.test/pr/2')
+    expect(await closeMergedSpecs(p)).toEqual([{ projectId: 'p1', id: alone }])
+    expect(loadSpec(env, alone).record.state).toBe('closed')
+    expect(p.changed).toHaveBeenCalledTimes(2)
+    // A closed Spec is no rail any more: the supervisor has nothing to say to it.
+    expect(await superviseRails(p)).toEqual([expect.objectContaining({ id: building })])
+  })
+
+  it('leaves alone a delivery that has no pull request, and one GitHub cannot be asked about', async () => {
+    const local = rail('conv-1'), unknown = rail('conv-2')
+    deliver(local, [{ repositoryId: 'app', branch: 'spec/x', local: true }])
+    deliver(unknown, [{ repositoryId: 'app', branch: 'spec/y', prUrl: 'https://example.test/pr/9' }])
+    const p = { ...ports(), merged: vi.fn(async () => { throw new Error('gh is not signed in') }) }
+    expect(await closeMergedSpecs(p)).toEqual([])
+    expect(p.merged).toHaveBeenCalledTimes(1)
+    expect(loadSpec(env, local).record.state).toBe('delivered')
+    expect(loadSpec(env, unknown).record.state).toBe('delivered')
+  })
+})

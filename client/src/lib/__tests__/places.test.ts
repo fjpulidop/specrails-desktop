@@ -26,9 +26,9 @@ describe('placeKey', () => {
       placeKey({ pathname: '/', search: '?mission=m1' }, 'agent'),
       placeKey({ pathname: '/', search: '?mission=m2' }, 'agent'),
       placeKey({ pathname: '/', search: '?mission=m1&spec=15' }, 'agent'),
-      placeKey({ pathname: '/', search: '?mission=m1&overlay=loops' }, 'agent'),
-      placeKey({ pathname: '/', search: '?mission=m1&job=j1' }, 'agent'),
-      placeKey({ pathname: '/', search: '?mission=m1&review=r1' }, 'agent'),
+      placeKey({ pathname: '/', search: '?mission=m1&overlay=plugins' }, 'agent'),
+      placeKey({ pathname: '/', search: '?mission=m1&overlay=docs' }, 'agent'),
+      placeKey({ pathname: '/', search: '?mission=m1&inbox=1' }, 'agent'),
     ])
     expect(keys.size).toBe(6)
   })
@@ -40,22 +40,19 @@ describe('placeKey', () => {
 
   it('Board mode: ?mission means nothing, the route form of an overlay is the same place', () => {
     expect(placeKey({ pathname: '/', search: '?mission=m1' }, 'kanban')).toBe(placeKey({ pathname: '/', search: '' }, 'kanban'))
-    expect(placeKey({ pathname: '/', search: '?mission=m1&review=r1' }, 'kanban')).toBe(placeKey({ pathname: '/review/r1', search: '' }, 'kanban'))
-    expect(placeKey({ pathname: '/', search: '?job=j1' }, 'kanban')).toBe(placeKey({ pathname: '/jobs/j1', search: '' }, 'kanban'))
-    expect(placeKey({ pathname: '/', search: '?overlay=loops' }, 'kanban')).toBe(placeKey({ pathname: '/loops', search: '' }, 'kanban'))
     expect(placeKey({ pathname: '/', search: '?overlay=plugins' }, 'kanban')).toBe(placeKey({ pathname: '/plugins', search: '' }, 'kanban'))
   })
 
   it('Mission mode: the modal form and the route form are the same place; Board routes collapse onto the mission', () => {
-    expect(placeKey({ pathname: '/review/r1', search: '?mission=m1' }, 'agent')).toBe(placeKey({ pathname: '/', search: '?mission=m1&review=r1' }, 'agent'))
-    expect(placeKey({ pathname: '/jobs', search: '?mission=m1' }, 'agent')).toBe(placeKey({ pathname: '/', search: '?mission=m1' }, 'agent'))
+    expect(placeKey({ pathname: '/plugins', search: '?mission=m1' }, 'agent')).toBe(placeKey({ pathname: '/', search: '?mission=m1&overlay=plugins' }, 'agent'))
+    expect(placeKey({ pathname: '/code', search: '?mission=m1' }, 'agent')).toBe(placeKey({ pathname: '/', search: '?mission=m1' }, 'agent'))
     expect(placeKey({ pathname: '/analytics', search: '?mission=m1' }, 'agent')).toBe(placeKey({ pathname: '/', search: '?mission=m1' }, 'agent'))
     expect(placeKey({ pathname: '/docs/a/b', search: '' }, 'agent')).not.toBeNull()
   })
 
   it('Mission mode: the empty compose screen is recognised', () => {
     expect(isComposeKey(placeKey({ pathname: '/', search: '' }, 'agent'))).toBe(true)
-    expect(isComposeKey(placeKey({ pathname: '/', search: '?p=a&overlay=loops' }, 'agent'))).toBe(true)
+    expect(isComposeKey(placeKey({ pathname: '/', search: '?p=a&overlay=plugins' }, 'agent'))).toBe(true)
     expect(isComposeKey(placeKey({ pathname: '/', search: '?mission=m1' }, 'agent'))).toBe(false)
     expect(isComposeKey(placeKey({ pathname: '/docs/a/b', search: '' }, 'agent'))).toBe(false)
     expect(isComposeKey(placeKey({ pathname: '/', search: '' }, 'kanban'))).toBe(false)
@@ -85,60 +82,60 @@ describe('PlaceStack', () => {
   }
 
   it('recent: most recent distinct places first, never the current one, nor the compose screen', () => {
-    const stack = stackOf(['/'], ['/jobs'], ['/analytics'], ['/jobs', '?status=done'], ['/activity'])
+    const stack = stackOf(['/'], ['/code'], ['/analytics'], ['/code', '?status=done'], ['/integrations'])
     const labels = stack.recent(kanbanKey, 5).map((r) => r.entry.pathname + r.entry.search)
-    // /jobs and /jobs?status=done are one place in Board mode
-    expect(labels).toEqual(['/jobs?status=done', '/analytics', '/'])
+    // /code and /code?status=done are one place in Board mode
+    expect(labels).toEqual(['/code?status=done', '/analytics', '/'])
     expect(stack.recent(kanbanKey, 2)).toHaveLength(2)
   })
 
   it('recent: skips dead entries and includes forward ones', () => {
-    const stack = stackOf(['/'], ['/jobs'], ['/analytics'])
+    const stack = stackOf(['/'], ['/code'], ['/analytics'])
     stack.markDead(1)
     stack.record('POP', loc('/', '', 'k0'), 'p1')
     expect(stack.recent(kanbanKey, 5).map((r) => r.entry.pathname)).toEqual(['/analytics'])
   })
 
   it('finds the nearest distinct place in each direction', () => {
-    const stack = stackOf(['/'], ['/jobs'], ['/analytics'])
+    const stack = stackOf(['/'], ['/code'], ['/analytics'])
     expect(stack.idx).toBe(2)
     expect(stack.findTarget(-1, kanbanKey)).toBe(1)
     expect(stack.findTarget(1, kanbanKey)).toBeNull()
-    stack.record('POP', loc('/jobs', '', 'k1'), 'p1')
+    stack.record('POP', loc('/code', '', 'k1'), 'p1')
     expect(stack.findTarget(1, kanbanKey)).toBe(2)
     expect(stack.findTarget(-1, kanbanKey)).toBe(0)
   })
 
   it('skips consecutive identical places and replace-only changes (no history spam)', () => {
-    const stack = stackOf(['/'], ['/jobs'], ['/jobs', '?status=done'], ['/jobs', '?status=failed'])
+    const stack = stackOf(['/'], ['/code'], ['/code', '?status=done'], ['/code', '?status=failed'])
     expect(stack.findTarget(-1, kanbanKey)).toBe(0)
     expect(stack.list(-1, kanbanKey).map((i) => i.idx)).toEqual([0])
   })
 
   it('REPLACE rewrites the current entry without adding one', () => {
-    const stack = stackOf(['/'], ['/jobs'])
-    stack.record('REPLACE', loc('/jobs', '?status=done', 'k9'), 'p1')
+    const stack = stackOf(['/'], ['/code'])
+    stack.record('REPLACE', loc('/code', '?status=done', 'k9'), 'p1')
     expect(stack.idx).toBe(1)
     expect(stack.list(-1, kanbanKey)).toHaveLength(1)
     expect(stack.findTarget(1, kanbanKey)).toBeNull()
   })
 
   it('PUSH from the middle drops the forward entries', () => {
-    const stack = stackOf(['/'], ['/jobs'], ['/analytics'])
+    const stack = stackOf(['/'], ['/code'], ['/analytics'])
     stack.record('POP', loc('/', '', 'k0'), 'p1')
-    stack.record('PUSH', loc('/activity', '', 'k7'), 'p1')
+    stack.record('PUSH', loc('/integrations', '', 'k7'), 'p1')
     expect(stack.idx).toBe(1)
     expect(stack.findTarget(1, kanbanKey)).toBeNull()
   })
 
   it('never flips the mode: entries meaningless in the current mode are skipped, not restored', () => {
     // Mission mode: m1 → (Board-only route, still showing m1) → m2
-    const stack = stackOf(['/', '?mission=m1'], ['/jobs', '?mission=m1'], ['/', '?mission=m2'])
+    const stack = stackOf(['/', '?mission=m1'], ['/code', '?mission=m1'], ['/', '?mission=m2'])
     expect(stack.findTarget(-1, agentKey)).toBe(1)
-    // In Board mode the missions all collapse onto the dashboard: only /jobs is a distinct stop.
+    // In Board mode the missions all collapse onto the dashboard: only /code is a distinct stop.
     expect(stack.findTarget(-1, kanbanKey)).toBe(1)
     // …and from there the duplicate m1 entry is skipped: no stop that looks like a no-op.
-    stack.record('POP', loc('/jobs', '?mission=m1', 'k1'), 'p1')
+    stack.record('POP', loc('/code', '?mission=m1', 'k1'), 'p1')
     expect(stack.findTarget(-1, agentKey)).toBeNull()
   })
 
@@ -148,7 +145,7 @@ describe('PlaceStack', () => {
   })
 
   it('but Back from an overlay over the compose screen returns to the compose screen', () => {
-    const stack = stackOf(['/', ''], ['/', '?overlay=loops'])
+    const stack = stackOf(['/', ''], ['/', '?overlay=plugins'])
     expect(stack.findTarget(-1, agentKey)).toBe(0)
   })
 
@@ -170,7 +167,7 @@ describe('PlaceStack', () => {
 
   it('treats entries from before a reload (unknown) as reachable', () => {
     const stack = new PlaceStack()
-    stack.record('POP', loc('/jobs', '', 'r'), 'p1', 3)
+    stack.record('POP', loc('/code', '', 'r'), 'p1', 3)
     expect(stack.idx).toBe(3)
     expect(stack.findTarget(-1, kanbanKey)).toBe(2)
     expect(stack.findTarget(1, kanbanKey)).toBeNull()
@@ -179,7 +176,7 @@ describe('PlaceStack', () => {
   it('trusts the router index when a render was skipped (two pushes batched into one)', () => {
     const stack = new PlaceStack()
     stack.record('POP', loc('/', '', 'k0'), 'p1', 0)
-    stack.record('PUSH', loc('/jobs', '', 'k2'), 'p1', 2)
+    stack.record('PUSH', loc('/code', '', 'k2'), 'p1', 2)
     expect(stack.idx).toBe(2)
     // The skipped entry (1) is unknown but reachable.
     expect(stack.findTarget(-1, kanbanKey)).toBe(1)

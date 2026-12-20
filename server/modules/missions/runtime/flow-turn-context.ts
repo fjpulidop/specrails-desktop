@@ -1,9 +1,11 @@
 import type { SessionPolicyInput } from '../../agent-sessions'
 
 /**
- * Intent mode as missions see it (arch section 4.5). An injected port: the
- * composition root binds it to the Intent module, so missions never import Intent
- * or delivery and learn nothing about worktrees beyond a cwd.
+ * How a conversation's turns run while it builds a Spec, as missions see it. An
+ * injected port: the composition root binds it to the harness
+ * (`harness/runtime/build-turns.ts`), so missions never import the harness and
+ * learn nothing about a checkout beyond a cwd. The names keep the word Intent
+ * from the mode this port was made for.
  */
 export interface IntentTurn {
   flowId: string
@@ -23,23 +25,42 @@ export interface IntentTurn {
   /** A solution across several repositories: every worktree the agent may work
    * in (the cwd's first), all on the same branch. Absent ⇒ only `cwd`. */
   worktrees?: Array<{ name: string; path: string }>
-  /** The order the repositories' pull requests can merge in, as text (`A → B & C`). */
-  launchOrder?: string
+  /** A build turn of a Spec built alone on a rail: the agent runs without the person (no destructive action). */
+  alone?: boolean
+}
+
+/**
+ * The plan reminder every build turn carries (in the instructions alone, agents
+ * skipped it for short changes). BUILD_INSTRUCTIONS hold the full rule; this is the
+ * per-turn nudge, kept short because it rides every message.
+ */
+export const INTENT_PLAN_REMINDER = 'Plan first (task list or specrails_mission plan); parallel steps OK: in_progress as each starts, completed once verified; helpers [step N]'
+
+/**
+ * The Intent segment of the per-turn header (` | Intent: … | Plan: …`). Only
+ * facts that hold for the whole build: the worktree(s) and branch; the static
+ * rules live in the byte-stable persona. Replaces the long
+ * inline note of earlier versions (same facts, ~60% fewer characters). The
+ * volatile telemetry line is not part of it: it goes last in Desktop's part of
+ * the turn (docs/internals/prompt-caching.md), so this segment repeats the same
+ * bytes on every turn of the Intent.
+ */
+export function intentTurnNote(turn: Pick<IntentTurn, 'cwd' | 'branch' | 'worktrees'>, options: { slots?: string | null } = {}): string {
+  const where = turn.worktrees?.length
+    ? `worktrees=${turn.worktrees.map((worktree) => `${worktree.name}:${JSON.stringify(worktree.path)}`).join(', ')}${turn.branch ? ` branch=${turn.branch} (all)` : ''} (write only inside these; cwd is the first)`
+    : `worktree=${JSON.stringify(turn.cwd)}${turn.branch ? ` branch=${turn.branch}` : ''} (write only inside it)`
+  // `slots`: the project's execution slot classes (`Slots: …`), absent when none are declared.
+  return ` | Intent: ${where} | ${INTENT_PLAN_REMINDER}${options.slots ? ` | ${options.slots}` : ''}`
 }
 
 export interface IntentTurnContext {
-  /** The ACTIVE Intent of a conversation, or null (paused, ended or none):
+  /** Where and how the turns of a conversation that builds a Spec run, or null:
    * the turn then runs exactly like a normal read-only mission turn. */
   forConversation(conversationId: string): IntentTurn | null
-  /** Whether the operator may OFFER Intent on this turn (Intent available for the
-   * pinned project and no Intent open in this conversation). Optional; a missing
-   * or failing check means "not offerable". Rides the user turn, never the
-   * byte-stable system prompt. */
-  offerable?(conversationId: string): Promise<boolean>
-  /** A turn that carried `briefing` completed: the Intent clears it. Optional; never throws into a turn. */
+  /** A turn that carried `briefing` completed: it is not sent again. Optional; never throws into a turn. */
   briefingDelivered?(conversationId: string, flowId: string): Promise<void>
-  /** The Intent's Core session cannot serve this turn (closed, or another provider):
-   * commit a new session id and return the turn for it (null: no active Intent). */
+  /** The build's Core session cannot serve this turn (closed, or another provider):
+   * commit a new session id and return the turn for it (null: nothing is being built). */
   renewSession?(conversationId: string, flowId: string): Promise<IntentTurn | null>
 }
 
@@ -48,9 +69,8 @@ export interface IntentTurnContext {
  * interactive approvals (Claude `--dangerously-skip-permissions`, Codex
  * `danger-full-access`) so the agent can run the typecheck, tests and
  * installs a headless session cannot get approved, default tools. Containment
- * is the same as a rail's, not an OS sandbox: cwd = the Intent worktree, the
- * persona rule never to touch anything outside it, and the worktree's own
- * branch (docs/internals/flow-mode.md#permissions). Normal mission turns keep
+ * is not an OS sandbox: cwd = the Spec's checkout, the rule never to touch
+ * anything outside it, and the checkout's own branch. Normal mission turns keep
  * their read-only boundary (missionSessionBoundary).
  */
 export const FLOW_SESSION_BOUNDARY: IntentTurn['policy'] = Object.freeze({

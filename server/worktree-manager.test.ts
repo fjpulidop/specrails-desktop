@@ -3,24 +3,7 @@ import { execFileSync } from 'child_process'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
-import {
-  worktreeBranch,
-  worktreePath,
-  createWorktree,
-  removeWorktree,
-  listWorktrees,
-  listLocalBranches,
-  commitWorktree,
-  commitWorktreeAndVerify,
-  defaultGitRunner,
-  ensurePrNeverStageExcludes,
-  isGitRepo,
-  repoIsolationStatus,
-  PR_NEVER_STAGE_PATHS,
-  PR_NEVER_STAGE_PATHSPEC_ROOTS,
-  type GitRunner,
-  type GitResult,
-} from './worktree-manager'
+import { worktreeBranch, worktreePath, createWorktree, removeWorktree, listWorktrees, listLocalBranches, commitWorktreeAndVerify, defaultGitRunner, ensurePrNeverStageExcludes, PR_NEVER_STAGE_PATHS, PR_NEVER_STAGE_PATHSPEC_ROOTS, type GitRunner, type GitResult } from './worktree-manager'
 
 function fakeGit(opts: { worktrees?: string[]; branchExists?: boolean; addFails?: boolean; removeFails?: boolean; insideWorktree?: boolean; hasCommits?: boolean; mountedBranch?: string; headFails?: boolean; ancestor?: boolean; dirtyStatus?: string } = {}) {
   const calls: string[][] = []
@@ -202,7 +185,7 @@ describe('listLocalBranches', () => {
   })
 })
 
-describe('commitWorktree', () => {
+describe('commitWorktreeAndVerify', () => {
   // The add is PLAIN (no exclude pathspecs): `git add` exits 1 when any
   // pathspec item — exclude items included — names a git-ignored path, and the
   // never-stage roots ARE git-ignored via our own info/exclude block. The
@@ -210,30 +193,9 @@ describe('commitWorktree', () => {
   const plainAddArgs = ['add', '-A', '--', '.']
   const basePathspecs = ['--', '.', ...PR_NEVER_STAGE_PATHSPEC_ROOTS.map((p) => `:(exclude)${p}`)]
 
-  it('stages plainly + commits the worktree excluding private agent artifacts at commit time', async () => {
-    const { git, calls } = fakeGit()
-    await commitWorktree(git, '/wt/ticket-1', 'wip')
-    expect(calls).toContainEqual(plainAddArgs)
-    expect(calls).toContainEqual(['commit', '--no-verify', '--only', '-m', 'wip', ...basePathspecs])
-  })
-  it('never throws even if git fails', async () => {
-    const git: GitRunner = { run: async () => { throw new Error('git gone') } }
-    await expect(commitWorktree(git, '/wt/1', 'x')).resolves.toBeUndefined()
-  })
-  it('excludes overlay-owned paths from the commit via literal pathspecs, never from the add', async () => {
-    const { git, calls } = fakeGit()
-    await commitWorktree(git, '/wt/ticket-1', 'wip', ['.claude/commands/specrails', '.sr-rail-overlay.json'])
-    expect(calls).toContainEqual(plainAddArgs)
-    expect(calls).toContainEqual([
-      'commit', '--no-verify', '--only', '-m', 'wip',
-      ...basePathspecs,
-      ':(top,exclude,literal).claude/commands/specrails',
-      ':(top,exclude,literal).sr-rail-overlay.json',
-    ])
-  })
   it('excludes each agent-memory root from PR commits without descending into the overlay symlink', async () => {
     const { git, calls } = fakeGit()
-    await commitWorktree(git, '/wt/ticket-1', 'wip', [])
+    await commitWorktreeAndVerify(git, '/wt/ticket-1', 'wip', [])
     const commitCall = calls.find((c) => c[0] === 'commit')!
     // Symlink-root pathspecs only — a dir-level exclude already covers all
     // contents, and any subpath (`/**`, `/explanations`) would descend INTO the
@@ -251,6 +213,26 @@ describe('commitWorktree', () => {
     // path in any add pathspec aborts with "The following paths are ignored".
     expect(calls.find((c) => c[0] === 'add')).toEqual(plainAddArgs)
   })
+
+  it('excludes overlay-owned paths from the commit via literal pathspecs, never from the add', async () => {
+    const { git, calls } = fakeGit()
+    await commitWorktreeAndVerify(git, '/wt/ticket-1', 'wip', ['.claude/commands/specrails', '.sr-rail-overlay.json'])
+    expect(calls).toContainEqual(plainAddArgs)
+    expect(calls).toContainEqual([
+      'commit', '--no-verify', '--only', '-m', 'wip',
+      ...basePathspecs,
+      ':(top,exclude,literal).claude/commands/specrails',
+      ':(top,exclude,literal).sr-rail-overlay.json',
+    ])
+  })
+
+  it('stages plainly + commits the worktree excluding private agent artifacts at commit time', async () => {
+    const { git, calls } = fakeGit()
+    await commitWorktreeAndVerify(git, '/wt/ticket-1', 'wip')
+    expect(calls).toContainEqual(plainAddArgs)
+    expect(calls).toContainEqual(['commit', '--no-verify', '--only', '-m', 'wip', ...basePathspecs])
+  })
+
   it('reports a dirty deliverable worktree after the commit attempt', async () => {
     const { git } = fakeGit({ dirtyStatus: ' M src/app.ts\n?? src/new.ts\n' })
     const result = await commitWorktreeAndVerify(git, '/wt/ticket-1', 'wip', [])
@@ -274,7 +256,7 @@ describe('commitWorktree', () => {
   })
   it('treats glob metacharacters in an overlay filename literally', async () => {
     const { git, calls } = fakeGit()
-    await commitWorktree(git, '/wt/ticket-1', 'wip', ['.claude/rules/user[1]*.md'])
+    await commitWorktreeAndVerify(git, '/wt/ticket-1', 'wip', ['.claude/rules/user[1]*.md'])
     expect(calls.find((call) => call[0] === 'commit')).toContain(
       ':(top,exclude,literal).claude/rules/user[1]*.md',
     )
@@ -527,6 +509,37 @@ describe('commitWorktree', () => {
     }
   })
 
+  it('never commits what an agent keeps under the worktree\'s .specrails directory, but keeps committing a file the repository tracks there', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sr-scratch-'))
+    try {
+      const git = (args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' })
+      git(['init', '--quiet'])
+      git(['config', 'user.email', 'specrails@example.test'])
+      git(['config', 'user.name', 'Specrails Test'])
+      // A repository that installed something of its own there and tracks it.
+      fs.mkdirSync(path.join(dir, '.specrails'), { recursive: true })
+      fs.writeFileSync(path.join(dir, '.specrails', 'project.json'), '{"v":1}\n')
+      git(['add', '-A'])
+      git(['commit', '--quiet', '-m', 'base'])
+      await ensurePrNeverStageExcludes(defaultGitRunner, dir)
+      // What a real delivery carried into a pull request: screenshots, a downloaded package, a patch, a package cache, the hand-off note.
+      for (const file of ['dark.jpg', 'next-16.4.5.tgz', 'npm-peer.patch', 'intent-handoff.md', 'preview/shot.png', 'npm/_cacache/index-v5/41/entry', 'npm/_logs/debug-0.log']) {
+        fs.mkdirSync(path.dirname(path.join(dir, '.specrails', file)), { recursive: true })
+        fs.writeFileSync(path.join(dir, '.specrails', file), 'scratch\n')
+      }
+      fs.writeFileSync(path.join(dir, '.specrails', 'project.json'), '{"v":2}\n')
+      fs.writeFileSync(path.join(dir, 'App.tsx'), 'export {}\n')
+      const result = await commitWorktreeAndVerify(defaultGitRunner, dir, 'delivery', [])
+      expect(result).toMatchObject({ committed: true, clean: true })
+      const committed = git(['diff-tree', '--no-commit-id', '--name-only', '-r', '-z', 'HEAD']).slice(0, -1).split('\0').sort()
+      expect(committed).toEqual(['.specrails/project.json', 'App.tsx'])
+      // The scratch files stay where the agent left them.
+      expect(fs.existsSync(path.join(dir, '.specrails', 'next-16.4.5.tgz'))).toBe(true)
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it('never commits Core run state that lands in the checkout of an unassembled project', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'specrails-core-state-'))
     const git = (args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' })
@@ -645,32 +658,6 @@ describe('ensurePrNeverStageExcludes', () => {
   })
 })
 
-describe('isGitRepo', () => {
-  it('true inside a git work tree', async () => {
-    const { git } = fakeGit({ insideWorktree: true })
-    expect(await isGitRepo(git, '/repo')).toBe(true)
-  })
-  it('false when not a git repo', async () => {
-    const { git } = fakeGit({ insideWorktree: false })
-    expect(await isGitRepo(git, '/tmp/plain')).toBe(false)
-  })
-})
-
-describe('repoIsolationStatus', () => {
-  it('ok for a git repo with commits', async () => {
-    const { git } = fakeGit({ insideWorktree: true, hasCommits: true })
-    expect(await repoIsolationStatus(git, '/repo')).toBe('ok')
-  })
-  it('no-git when not a git repo', async () => {
-    const { git } = fakeGit({ insideWorktree: false })
-    expect(await repoIsolationStatus(git, '/tmp/plain')).toBe('no-git')
-  })
-  it('no-commits when HEAD is unborn (git init, no commit)', async () => {
-    const { git } = fakeGit({ insideWorktree: true, hasCommits: false })
-    expect(await repoIsolationStatus(git, '/repo')).toBe('no-commits')
-  })
-})
-
 describe('removeWorktree', () => {
   it('removes the worktree and deletes the branch by default', async () => {
     const { git, calls } = fakeGit()
@@ -778,17 +765,29 @@ describe('fresh launch and delivery artifact isolation with real Git', () => {
     })
   })
 
-  it('blocks unknown external links and commits only code when overlay exclusions prove ownership', async () => {
+  it('leaves unknown external links out of the commit and commits the code, with or without the overlay\'s exclusions', async () => {
     await repository(async (dir, git) => {
       fs.mkdirSync(path.join(dir, '.codex/skills'), { recursive: true })
       const link = '.codex/skills/implement'
       fs.symlinkSync('/outside/workspace/.codex/skills/implement', path.join(dir, link))
       fs.writeFileSync(path.join(dir, 'app.ts'), 'updated\n')
       const initial = git(['rev-parse', 'HEAD']).trim()
-      expect((await commitWorktreeAndVerify(defaultGitRunner, dir, 'delivery')).error).toContain('External absolute symlinks')
-      expect(git(['rev-parse', 'HEAD']).trim()).toBe(initial)
+      // A link to a place outside the checkout names this machine, never the repository: the delivery leaves
+      // it out, says so, and commits the code. (It used to stop the whole delivery, and the person had to
+      // repair the worktree by hand: a mission's own agents and skills are linked in exactly like this.)
+      const first = await commitWorktreeAndVerify(defaultGitRunner, dir, 'delivery')
+      expect(first).toMatchObject({ committed: true, clean: true, skippedLinks: [link] })
+      expect(first.error).toBeUndefined()
+      expect(git(['rev-parse', 'HEAD']).trim()).not.toBe(initial)
+      expect(git(['show', '--format=', '--name-only', 'HEAD']).trim()).toBe('app.ts')
+      // The link itself is untouched in the working files, and not staged for a later commit either.
       expect(fs.readlinkSync(path.join(dir, link))).toContain('/outside/')
-      expect(await commitWorktreeAndVerify(defaultGitRunner, dir, 'delivery', [link])).toMatchObject({ committed: true, clean: true })
+      expect(git(['diff', '--cached', '--name-only']).trim()).toBe('')
+      // With the overlay's own exclusion it is not even reported: it was never the delivery's to judge.
+      fs.writeFileSync(path.join(dir, 'app.ts'), 'updated again\n')
+      const owned = await commitWorktreeAndVerify(defaultGitRunner, dir, 'delivery', [link])
+      expect(owned).toMatchObject({ committed: true, clean: true })
+      expect(owned.skippedLinks).toBeUndefined()
       expect(git(['show', '--format=', '--name-only', 'HEAD']).trim()).toBe('app.ts')
       const clean = git(['rev-parse', 'HEAD']).trim()
       git(['add', '--', link]); git(['commit', '-q', '-m', 'agent commits its overlay'])

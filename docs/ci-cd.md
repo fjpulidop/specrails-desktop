@@ -9,9 +9,9 @@ Desktop distributes an npm package and native installers. Their publication work
 | `CI` on pushes and merge queues | Workflow syntax, secrets, TypeScript, server/client coverage, package contents and platform regressions |
 | `npm run test:scripts` | Every `scripts/*.test.mjs` helper, including release admission, package integrity and Core dispatch handling |
 | `npm run build` then `npm run check:package` | A real npm tarball, isolated production install with lifecycle scripts disabled, CLI help/version, MCP and required runtime resources |
-| Windows x64 and ARM64 jobs | Native filesystem/process regressions, terminal/background containment, client tests, bundled Core and native browser/mission window fixtures |
+| Windows x64 and ARM64 jobs (`Windows parity`) | Native filesystem/process regressions, terminal/background containment and native browser/mission window fixtures (the client suite runs on Linux only) |
 | macOS native job | Native Rust tests and browser, popup, multiwindow and mission window fixtures |
-| Paired Core engine | Real Core acceptance suites, discovered as `*-paired.test.ts` and time-balanced across runners by `scripts/paired-core-shards.mjs` (2 shards on Linux/macOS, 4 on Windows) |
+| Paired Core | Acceptance suites against a real Core checkout (for example the Spec build and host verification), discovered as `*-paired.test.ts` and time-balanced across runners by `scripts/paired-core-shards.mjs` (2 shards on Linux/macOS, 4 on Windows) |
 | Native release builds | Packaged resources and installer validation; Windows additionally exercises the installed NSIS artifact |
 
 The npm package check does not start a server or exercise native postinstall rebuilds. Native platform jobs and installed application smoke tests provide separate evidence. Defining a Windows or signing job is not evidence that it has passed: inspect the corresponding GitHub run before claiming platform or release acceptance.
@@ -50,6 +50,8 @@ Desktop offers two update channels, chosen in **Settings ▸ Updates ▸ Update 
 |---|---|---|
 | `latest` (default) | `releases/latest/download/latest.json`, the newest release, written by `Desktop Release` | `latest` |
 | `stable` | `releases/download/stable/latest.json`, the promoted release | `stable`; while Core publishes no `stable` dist-tag the check falls back to `latest` and reports `channelFallback: true` |
+
+For Core the dist-tag is a cap: Desktop installs the newest Core up to it that it can run (see [Core runtime selection and updates](internals/core-runtime-updates.md)).
 
 **Mechanism.** `stable` is a single moving GitHub **pre-release** tagged `stable`. Its assets are verbatim copies of the promoted version's `latest.json` and `manifest.json`, plus `stable.json` (`{ version, tag, sha, promotedAt }`). The copied `latest.json` still points at that version's signed installers, so promotion rebuilds and re-signs nothing, and the updater's signature check is unchanged. Because the pointer is a pre-release created with `--latest=false`, it never becomes the repository's "latest" release, so the `latest` channel, `release-policy.mjs latest` and specrails.dev downloads are unaffected. The `stable` tag is only an anchor for that release; it is not a version tag and does not match the `v*` trigger of `Desktop Release`.
 
@@ -94,6 +96,8 @@ No secret, registry authorization, signing certificate, hosting permission or br
 
 ## Core compatibility
 
-Core does not notify Desktop when it publishes. Desktop pins Core deliberately (`CORE_BUNDLE_VERSION` in Desktop Release and the paired-engine commit in CI), so compatibility is checked in the pull request that advances those pins: `npm run check-core-compat` and the paired Core engine suites run against the new Core there.
+Desktop pins Core deliberately: the bundled Core (`CORE_BUNDLE_VERSION` in Desktop Release and the integrity lock `scripts/assemble-bundled-core.lock.json`) and the paired Core commit in CI. `Follow Core releases` (`core-bundle-follow.yml`, daily) finds the newest Core this Desktop can run (`scripts/resolve-compatible-core.mjs`) and opens a pull request that bumps the bundle (`scripts/bump-bundled-core.mjs`); its CI checks the pair with `npm run check-core-compat` and the paired suites. Installed apps also move to a newer compatible Core on their own (see [Core runtime selection and updates](internals/core-runtime-updates.md)).
+
+Work lands on `staging` first. `Staging promotion` (`staging-promotion.yml`) keeps a "promote staging to main" pull request open and brings `main` back into `staging` after a release.
 
 For local checks, run `npm run test:scripts` and actionlint 1.7.12 with `-shellcheck=`. For a reusable npm artifact, run `npm run build` followed by `npm run check:package -- --output artifacts/npm`; retain both the tarball and `package-verification.json` together. These commands do not publish anything.

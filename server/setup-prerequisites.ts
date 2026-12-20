@@ -1,31 +1,68 @@
-import { spawnSync } from 'child_process'
-import type { SpawnSyncReturns } from 'child_process'
+import { spawn, type ChildProcess } from 'child_process'
 import crossSpawn from 'cross-spawn'
 import fs from 'fs'
 import path from 'path'
 import { listAdapters } from './providers'
-import { windowsSpawnEnv } from './util/win-spawn'
-import { getBundledCoreCli } from './bundled-core'
-import { getBundledOpenspecCli } from './bundled-openspec'
+import { treeKillSafe, windowsSpawnEnv } from './util/win-spawn'
 
 const WHICH_CMD = process.platform === 'win32' ? 'where' : 'which'
 
+/** What a probe saw: the shape `spawnSync` used to return. */
+interface CommandResult {
+  status: number | null
+  stdout: string
+  stderr: string
+  signal: NodeJS.Signals | null
+  error?: NodeJS.ErrnoException
+}
+
+/** A version line is short: anything past this is not read. */
+const PROBE_OUTPUT_MAX = 64 * 1024
+
 /**
- * Run `<cmd> <args>` synchronously. On Windows use cross-spawn (NOT `shell:true`):
- * it spawns a real `.exe` directly (no `cmd.exe` interposition — pkg-safe and
+ * Run `<cmd> <args>` without blocking the event loop, killed (with its process
+ * tree) after `timeoutMs`. On Windows use cross-spawn (NOT `shell:true`): it
+ * spawns a real `.exe` directly (no `cmd.exe` interposition — pkg-safe and
  * immune to the GUI-launch env stripping), and runs `.cmd`/`.bat` shims through
  * `cmd.exe` with correct quoting (Node refuses to spawn `.cmd` without a shell
- * since CVE-2024-27980). On POSIX it is a plain `spawnSync`. `windowsSpawnEnv()`
- * guarantees `cmd.exe` can start (SystemRoot/ComSpec present even if the sidecar
- * inherited a stripped env) — without it every bundled probe failed with a bogus
- * "bundle corrupted — reinstall the app".
+ * since CVE-2024-27980). `windowsSpawnEnv()` guarantees `cmd.exe` can start
+ * (SystemRoot/ComSpec present even if the sidecar inherited a stripped env) —
+ * without it every bundled probe failed with a bogus "bundle corrupted —
+ * reinstall the app". Never rejects.
  */
-function runVersionSpawn(cmd: string, args: string[], timeoutMs = 5_000): SpawnSyncReturns<string> {
-  const opts = { env: windowsSpawnEnv(), encoding: 'utf-8' as const, timeout: timeoutMs }
-  if (process.platform === 'win32') {
-    return crossSpawn.sync(cmd, args, opts)
-  }
-  return spawnSync(cmd, args, opts)
+function runVersionCommand(cmd: string, args: string[], timeoutMs = 5_000): Promise<CommandResult> {
+  return new Promise((resolve) => {
+    const opts = { env: windowsSpawnEnv(), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] as ['ignore', 'pipe', 'pipe'] }
+    let child: ChildProcess
+    try {
+      child = process.platform === 'win32' ? crossSpawn(cmd, args, opts) : spawn(cmd, args, opts)
+    } catch (error) {
+      resolve({ status: null, stdout: '', stderr: '', signal: null, error: error as NodeJS.ErrnoException })
+      return
+    }
+    let stdout = ''
+    let stderr = ''
+    let settled = false
+    const finish = (result: Omit<CommandResult, 'stdout' | 'stderr'>) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      resolve({ stdout, stderr, ...result })
+    }
+    const timer = setTimeout(() => {
+      if (child.pid) treeKillSafe(child.pid, 'SIGKILL')
+      else child.kill('SIGKILL')
+      const error: NodeJS.ErrnoException = Object.assign(new Error(`${cmd} timed out after ${timeoutMs} ms`), { code: 'ETIMEDOUT' })
+      finish({ status: null, signal: 'SIGKILL', error })
+    }, timeoutMs)
+    timer.unref?.()
+    child.stdout?.setEncoding('utf8')
+    child.stderr?.setEncoding('utf8')
+    child.stdout?.on('data', (chunk: string) => { if (stdout.length < PROBE_OUTPUT_MAX) stdout += chunk })
+    child.stderr?.on('data', (chunk: string) => { if (stderr.length < PROBE_OUTPUT_MAX) stderr += chunk })
+    child.on('error', (error) => finish({ status: null, signal: null, error }))
+    child.on('close', (status, signal) => finish({ status, signal }))
+  })
 }
 
 // A bundled/system CLI's `--version` cold start can be slow on Windows: a npm
@@ -35,15 +72,15 @@ function runVersionSpawn(cmd: string, args: string[], timeoutMs = 5_000): SpawnS
 // budget; the `where`/`which` LOCATE probe stays fast (5s) since it's a builtin.
 const VERSION_PROBE_TIMEOUT_MS = process.platform === 'win32' ? 20_000 : 8_000
 
-export type Platform = 'darwin' | 'win32' | 'linux'
+type Platform = 'darwin' | 'win32' | 'linux'
 
 /** Discriminator on `SetupPrerequisite.kind`. `'tool'` is a dev prerequisite
- *  always required (node, npm, npx, git) or always optional (uv). `'provider'`
+ *  required (node, git) or optional (npm, npx, gh, uv). `'provider'`
  *  is an AI CLI registered in `providerRegistry`; at least one must be
  *  usable for the app to accept Add Project. */
-export type PrerequisiteKind = 'tool' | 'provider'
+type PrerequisiteKind = 'tool' | 'provider'
 
-export interface SetupPrerequisite {
+interface SetupPrerequisite {
   /** Stable lookup key. For tools: the literal `node`/`npm`/.... For providers:
    *  the adapter id (`claude`, `codex`, future ids). */
   key: string
@@ -82,7 +119,7 @@ export interface SetupPrerequisitesStatus {
   missingRequired: SetupPrerequisite[]
 }
 
-export const MIN_VERSIONS: Record<'node' | 'npm' | 'git' | 'uv', string> = {
+const MIN_VERSIONS: Record<'node' | 'npm' | 'git' | 'uv', string> = {
   node: '20.19.0',
   npm: '9.0.0',
   git: '2.20.0',
@@ -94,11 +131,11 @@ interface CommandLookup {
   resolvedPath?: string
 }
 
-function locateCommand(command: string): CommandLookup {
-  // cross-spawn (via runVersionSpawn) resolves the `where`/`which` executable
+async function locateCommand(command: string): Promise<CommandLookup> {
+  // cross-spawn (via runVersionCommand) resolves the `where`/`which` executable
   // and PATHEXT itself — no `shell:true` needed — and runs under an env that
   // includes SystemRoot so `where` can actually start in the packaged sidecar.
-  const result = runVersionSpawn(WHICH_CMD, [command])
+  const result = await runVersionCommand(WHICH_CMD, [command])
   if (result.error || (result.status ?? 1) !== 0) return { found: false }
   const resolvedPath = `${result.stdout ?? ''}`.trim().split(/\r?\n/)[0]?.trim() || undefined
   return { found: true, resolvedPath }
@@ -111,8 +148,8 @@ interface VersionProbe {
 }
 
 /** Run `<bin> <args>` and interpret the result as a `--version` probe. */
-function runProbe(bin: string, args: string[]): VersionProbe {
-  const result = runVersionSpawn(bin, args, VERSION_PROBE_TIMEOUT_MS)
+async function runProbe(bin: string, args: string[]): Promise<VersionProbe> {
+  const result = await runVersionCommand(bin, args, VERSION_PROBE_TIMEOUT_MS)
   if (result.error) {
     const err = result.error as NodeJS.ErrnoException
     return { executed: false, error: `${err.code ?? 'ERR'}: ${err.message}` }
@@ -122,12 +159,13 @@ function runProbe(bin: string, args: string[]): VersionProbe {
     const signal = result.signal ? ` signal=${result.signal}` : ''
     return { executed: false, error: `exit=${result.status ?? '?'}${signal}${stderr ? ` stderr=${stderr}` : ''}` }
   }
-  const output = `${result.stdout ?? result.stderr ?? ''}`.trim()
+  // Some CLIs print their version on stderr.
+  const output = result.stdout.trim() || result.stderr.trim()
   const version = output.split(/\r?\n/)[0]?.trim() || undefined
   return { executed: true, version }
 }
 
-function probeVersion(command: string, resolvedPath?: string): VersionProbe {
+function probeVersion(command: string, resolvedPath?: string): Promise<VersionProbe> {
   // IMPORTANT: prefer the absolute path returned by `which`. When the server is
   // bundled with `pkg`, calling spawn with the bare command name `'node'` is
   // intercepted by pkg's child_process patch and redirected to `process.execPath`
@@ -254,53 +292,82 @@ function bundledNpmCliJs(runtimesBase: string, tool: 'npm' | 'npx'): string | nu
  * Returns null when the bundled node or the CLI JS isn't present (caller falls
  * back to probing the shim, then to the system tool).
  */
-function probeBundledNpmLike(runtimesBase: string, tool: 'npm' | 'npx'): { probe: VersionProbe; resolvedPath: string } | null {
+async function probeBundledNpmLike(runtimesBase: string, tool: 'npm' | 'npx'): Promise<{ probe: VersionProbe; resolvedPath: string } | null> {
   const nodeExe = bundledNodeExe(runtimesBase)
   const cliJs = bundledNpmCliJs(runtimesBase, tool)
   if (!nodeExe || !cliJs) return null
-  return { probe: runProbe(nodeExe, [cliJs, '--version']), resolvedPath: cliJs }
+  return { probe: await runProbe(nodeExe, [cliJs, '--version']), resolvedPath: cliJs }
 }
 
-export interface PrerequisiteOptions {
+interface PrerequisiteOptions {
   /** Optional: include `uv` (used by plugins like Serena). When false the
-   *  setup wizard's `missingRequired` is not affected by uv's absence. */
+   *  `missingRequired` is not affected by uv's absence. */
   includeUv?: boolean
 }
 
-// Short-lived memo: probing involves up to ~12 synchronous spawnSync calls that
-// block the single Express event loop. The endpoint only fires from low-freq
-// setup flows, so a 30s TTL eliminates repeated probe storms (cold-cache
-// client, window-focus rechecks) without masking real PATH changes.
-let _statusCache: { key: string; at: number; value: SetupPrerequisitesStatus } | null = null
-const STATUS_CACHE_TTL_MS = 30_000
+// Probing spawns ~16 child processes (a locate and a `--version` per tool and
+// provider CLI, `gh auth token`); some CLIs take over a second each. They run
+// in parallel and asynchronously, and their result is served
+// stale-while-revalidate: a status younger than STATUS_FRESH_MS is returned as
+// is, an older one is returned at once while a new probe runs in the
+// background. A status that reports something missing is also probed again in
+// the background on each read (the person may be installing it right now).
+// `refresh` (the person's "Recheck") waits for a new probe.
+const STATUS_FRESH_MS = 10 * 60_000
 
-export function getSetupPrerequisitesStatus(options: PrerequisiteOptions = {}): SetupPrerequisitesStatus {
-  const key = options.includeUv ? 'uv' : 'base'
-  const now = Date.now()
-  if (_statusCache && _statusCache.key === key && now - _statusCache.at < STATUS_CACHE_TTL_MS) {
-    return _statusCache.value
+interface PrerequisiteRequest extends PrerequisiteOptions {
+  /** Probe again now and wait for the result (an explicit recheck). */
+  refresh?: boolean
+}
+
+const _statusCache = new Map<string, { at: number; value: SetupPrerequisitesStatus }>()
+const _statusInFlight = new Map<string, Promise<SetupPrerequisitesStatus>>()
+/** Bumped by a reset: a probe started before it does not write its result. */
+let _statusGeneration = 0
+
+function statusKey(options: PrerequisiteOptions): string {
+  return options.includeUv ? 'uv' : 'base'
+}
+
+function revalidate(key: string, options: PrerequisiteOptions): Promise<SetupPrerequisitesStatus> {
+  const running = _statusInFlight.get(key)
+  if (running) return running
+  const generation = _statusGeneration
+  const probe = computeSetupPrerequisitesStatus(options)
+    .then((value) => {
+      if (generation === _statusGeneration) _statusCache.set(key, { at: Date.now(), value })
+      return value
+    })
+    .finally(() => {
+      if (_statusInFlight.get(key) === probe) _statusInFlight.delete(key)
+    })
+  _statusInFlight.set(key, probe)
+  return probe
+}
+
+export async function getSetupPrerequisitesStatus(options: PrerequisiteRequest = {}): Promise<SetupPrerequisitesStatus> {
+  const key = statusKey(options)
+  const cached = _statusCache.get(key)
+  if (cached && !options.refresh) {
+    if (!cached.value.ok || Date.now() - cached.at >= STATUS_FRESH_MS) void revalidate(key, options).catch(() => { /* the next read retries */ })
+    return cached.value
   }
-  const value = computeSetupPrerequisitesStatus(options)
-  _statusCache = { key, at: now, value }
-  return value
+  return revalidate(key, options)
 }
 
-/** Test-only: clear the short-lived prerequisites memo so each test re-probes. */
+/** Test-only: forget every probed status (and ignore probes still running). */
 export function __resetSetupPrerequisitesCacheForTest(): void {
-  _statusCache = null
+  _statusGeneration++
+  _statusCache.clear()
+  _statusInFlight.clear()
 }
 
-function computeSetupPrerequisitesStatus(options: PrerequisiteOptions = {}): SetupPrerequisitesStatus {
+async function computeSetupPrerequisitesStatus(options: PrerequisiteOptions = {}): Promise<SetupPrerequisitesStatus> {
   const isDesktop = process.env.SPECRAILS_IS_DESKTOP === '1'
   const runtimesBase = process.env.SPECRAILS_BUNDLED_RUNTIMES_PATH ?? ''
 
-  // When the app ships a bundled core AND bundled openspec, project-add is fully
-  // OFFLINE: it runs `node cli.js` / `node openspec.js` directly and NEVER spawns
-  // npm or npx. So npm/npx are advisory (not required) in that mode — a broken or
-  // unprobeable npm/npx must NOT dead-end Add Project for tools the install flow
-  // never invokes. Outside the bundled-offline path (dev / no bundle) npx IS used
-  // (npx specrails-core), so npm/npx stay required there.
-  const bundledOfflineSetup = isDesktop && getBundledCoreCli() !== null && getBundledOpenspecCli() !== null
+  // Registering a project installs nothing, so npm and npx are advisory: npm
+  // downloads Core updates, and neither may dead-end Add Project.
 
   const platform: Platform = process.platform === 'darwin'
     ? 'darwin'
@@ -326,7 +393,7 @@ function computeSetupPrerequisitesStatus(options: PrerequisiteOptions = {}): Set
       kind: 'tool',
       label: 'npm',
       command: 'npm',
-      required: !bundledOfflineSetup,
+      required: false,
       minVersion: MIN_VERSIONS.npm,
       installUrl: 'https://nodejs.org/en/download',
       installHint: 'npm ships with Node.js LTS.',
@@ -336,9 +403,9 @@ function computeSetupPrerequisitesStatus(options: PrerequisiteOptions = {}): Set
       kind: 'tool',
       label: 'npx',
       command: 'npx',
-      required: !bundledOfflineSetup,
+      required: false,
       installUrl: 'https://nodejs.org/en/download',
-      installHint: 'npx ships with npm and is required to run specrails-core.',
+      installHint: 'npx ships with npm.',
     },
     {
       key: 'git',
@@ -406,7 +473,8 @@ function computeSetupPrerequisitesStatus(options: PrerequisiteOptions = {}): Set
     })
   }
 
-  const prerequisites: SetupPrerequisite[] = definitions.map((definition) => {
+  // Every definition is probed at the same time: the slowest CLI sets the wait.
+  const prerequisites: SetupPrerequisite[] = await Promise.all(definitions.map(async (definition): Promise<SetupPrerequisite> => {
     // gh is SYSTEM-FIRST with a bundled fallback (the inverse of node/git):
     // the user's own gh must win because it carries their auth/hosts config.
     if (definition.key === 'gh') {
@@ -422,7 +490,7 @@ function computeSetupPrerequisitesStatus(options: PrerequisiteOptions = {}): Set
       // the packaged app (cmd.exe / stripped-env quirks made `npm.cmd --version`
       // fail with a bogus "corrupted-bundle" even though node.exe runs fine).
       let effective: { probe: VersionProbe; resolvedPath: string } | null =
-        tool === 'npm' || tool === 'npx' ? probeBundledNpmLike(runtimesBase, tool) : null
+        tool === 'npm' || tool === 'npx' ? await probeBundledNpmLike(runtimesBase, tool) : null
 
       // Otherwise (node/git, or npm/npx whose CLI JS wasn't found) probe the
       // bundled binary/shim directly. Only treat as bundled when the FILE exists;
@@ -434,7 +502,7 @@ function computeSetupPrerequisitesStatus(options: PrerequisiteOptions = {}): Set
       if (!effective) {
         const bundledPath = getBundledToolCandidates(runtimesBase, tool).find(fileExists)
         if (bundledPath) {
-          effective = { probe: probeVersion(tool, bundledPath), resolvedPath: bundledPath }
+          effective = { probe: await probeVersion(tool, bundledPath), resolvedPath: bundledPath }
         }
       }
 
@@ -468,13 +536,13 @@ function computeSetupPrerequisitesStatus(options: PrerequisiteOptions = {}): Set
     }
 
     // Non-desktop (or provider CLI in any mode, or desktop with bundle absent): system probe.
-    const lookup = locateCommand(definition.command)
+    const lookup = await locateCommand(definition.command)
     const installed = lookup.found
     let executable = false
     let version: string | undefined
     let executionError: string | undefined
     if (installed) {
-      const probe = probeVersion(definition.command, lookup.resolvedPath)
+      const probe = await probeVersion(definition.command, lookup.resolvedPath)
       executable = probe.executed
       version = probe.version
       executionError = probe.error
@@ -493,7 +561,7 @@ function computeSetupPrerequisitesStatus(options: PrerequisiteOptions = {}): Set
       meetsMinimum,
       installHint,
     }
-  })
+  }))
 
   // A required tool counts as missing if not installed, not executable, or below its minimum version.
   const missingRequired = prerequisites.filter(
@@ -532,8 +600,8 @@ type PrerequisiteDefinition = Omit<
  *  default host. No network (unlike `gh auth status`, which validates the token
  *  against the API and would misreport "not signed in" offline). The token
  *  value is intentionally never read. */
-function probeGhAuthenticated(ghBin: string): boolean {
-  const result = runVersionSpawn(ghBin, ['auth', 'token'], VERSION_PROBE_TIMEOUT_MS)
+async function probeGhAuthenticated(ghBin: string): Promise<boolean> {
+  const result = await runVersionCommand(ghBin, ['auth', 'token'], VERSION_PROBE_TIMEOUT_MS)
   return !result.error && (result.status ?? 1) === 0
 }
 
@@ -549,15 +617,15 @@ function probeGhAuthenticated(ghBin: string): boolean {
  * is shared by any gh binary, so a system login carries over to the bundled
  * one automatically).
  */
-function probeGhPrerequisite(
+async function probeGhPrerequisite(
   definition: PrerequisiteDefinition,
   isDesktop: boolean,
   runtimesBase: string,
-): SetupPrerequisite {
+): Promise<SetupPrerequisite> {
   // 1. System probe.
-  const lookup = locateCommand(definition.command)
+  const lookup = await locateCommand(definition.command)
   if (lookup.found) {
-    const probe = probeVersion(definition.command, lookup.resolvedPath)
+    const probe = await probeVersion(definition.command, lookup.resolvedPath)
     const executable = probe.executed
     return {
       ...definition,
@@ -571,7 +639,7 @@ function probeGhPrerequisite(
         ? definition.installHint
         : brokenSymlinkHint(definition.label, definition.command, lookup.resolvedPath),
       ...(executable && lookup.resolvedPath
-        ? { authenticated: probeGhAuthenticated(lookup.resolvedPath) }
+        ? { authenticated: await probeGhAuthenticated(lookup.resolvedPath) }
         : {}),
     }
   }
@@ -580,7 +648,7 @@ function probeGhPrerequisite(
   if (isDesktop && runtimesBase) {
     const bundledPath = getBundledToolCandidates(runtimesBase, 'gh').find(fileExists)
     if (bundledPath) {
-      const probe = probeVersion('gh', bundledPath)
+      const probe = await probeVersion('gh', bundledPath)
       if (!probe.executed) {
         return {
           ...definition,
@@ -603,7 +671,7 @@ function probeGhPrerequisite(
         resolvedPath: bundledPath,
         meetsMinimum: meetsMinimumVersion(probe.version, definition.minVersion),
         installHint: '',
-        authenticated: probeGhAuthenticated(bundledPath),
+        authenticated: await probeGhAuthenticated(bundledPath),
       }
     }
   }
@@ -653,25 +721,4 @@ function providerInstallHint(id: string, platform: NodeJS.Platform): string {
     default:
       return `Install the ${id} CLI and restart Specrails.`
   }
-}
-
-export function formatMissingSetupPrerequisites(status = getSetupPrerequisitesStatus()): string | null {
-  if (status.ok) return null
-
-  return [
-    'Specrails setup needs a few developer tools before it can install this project.',
-    '',
-    ...status.missingRequired.map((item) => {
-      if (!item.installed) {
-        return `- ${item.label} (${item.command}) is not on PATH. ${item.installHint}`
-      }
-      if (!item.executable) {
-        return `- ${item.installHint}`
-      }
-      // installed and executable but below minimum version
-      return `- ${item.label} ${item.version ?? '?'} found, but version ${item.minVersion}+ is required. ${item.installHint}`
-    }),
-    '',
-    'Install the missing tools, restart Specrails, then retry setup.',
-  ].join('\n')
 }

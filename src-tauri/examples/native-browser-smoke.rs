@@ -6,8 +6,8 @@ mod browser;
 #[path = "../src/invoke_guard.rs"]
 mod invoke_guard;
 #[allow(dead_code)]
-#[path = "../src/loop_windows.rs"]
-mod loop_windows;
+#[path = "../src/plugin_windows.rs"]
+mod plugin_windows;
 #[allow(dead_code)]
 #[path = "../src/surface_windows.rs"]
 mod surface_windows;

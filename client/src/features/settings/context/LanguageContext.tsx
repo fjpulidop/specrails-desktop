@@ -158,12 +158,6 @@ export function LanguageProvider({ children, endpoint = '/api/language' }: Langu
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>
 }
 
-export function useLanguage(): LanguageContextValue {
-  const ctx = useContext(LanguageContext)
-  if (!ctx) throw new Error('useLanguage must be used within a LanguageProvider')
-  return ctx
-}
-
 /**
  * Non-throwing variant. Returns null when no `<LanguageProvider>` is mounted —
  * production renders always mount one; the null branch only hits in unit

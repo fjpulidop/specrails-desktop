@@ -113,7 +113,7 @@ export function createInstallation(deps: { paths: TapflowPaths; bundledNode: () 
   }
 }
 
-export type RunResult = { code: number; output: string }
+type RunResult = { code: number; output: string }
 export type RunCommand = (file: string, args: string[], opts: { cwd: string; env?: NodeJS.ProcessEnv; timeoutMs: number }) => Promise<RunResult>
 const run: RunCommand = (file, args, opts) => new Promise((resolve) => {
   execFile(file, args, { cwd: opts.cwd, env: opts.env, timeout: opts.timeoutMs, maxBuffer: 4 * 1024 * 1024 }, (error, stdout, stderr) => {
@@ -143,9 +143,9 @@ export async function repairNativeModule(input: { nodePath: string; toolsDir: st
 }
 
 /** The installer terminal: a scope-less (`__app__`) PTY running the install script, then `tapflow setup`. */
-export const APP_TERMINAL_SCOPE = '__app__'
+const APP_TERMINAL_SCOPE = '__app__'
 
-export interface TerminalHost {
+interface TerminalHost {
   create(scope: string, opts: { cwd: string; name?: string; cols?: number; rows?: number; command: { file: string; args: readonly string[]; env?: Record<string, string> }; onExit: (exit: { code: number | null; signal: number | null }) => void }): { id: string }
 }
 

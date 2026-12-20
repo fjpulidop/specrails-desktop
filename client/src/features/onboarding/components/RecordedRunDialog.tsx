@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Check, CircleDot, Film } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../components/ui/dialog'
-import { RECORDED_LINES, RECORDED_LINE_INTERVAL_MS, RECORDED_PACKET } from '../lib/recorded-run'
+import { RECORDED_LINES, RECORDED_LINE_INTERVAL_MS, RECORDED_DELIVERY } from '../lib/recorded-run'
 import { prefersReducedMotion } from '../../../lib/a11y-prefs'
 
 
@@ -14,7 +14,7 @@ interface RecordedRunDialogProps {
 
 /**
  * "Watch a recorded run": a bundled recording of a finished sample run, replayed
- * when no AI provider is ready. It ends at the Review packet a real run stops at.
+ * when no AI provider is ready. It ends at the pull request a real run stops at.
  * It is labelled a recording throughout; nothing runs and nothing is billed.
  */
 export function RecordedRunDialog({ open, onOpenChange }: RecordedRunDialogProps) {
@@ -59,11 +59,11 @@ export function RecordedRunDialog({ open, onOpenChange }: RecordedRunDialogProps
             ))}
           </ol>
           {finished && (
-            <section aria-label={t('recording.packet.title')} className="space-y-2 rounded-card border border-border/40 bg-card p-3" data-testid="recording-packet">
-              <h3 className="text-strong">{t('recording.packet.title')}</h3>
-              <p className="text-body text-muted-foreground">{t('recording.packet.summary', { tests: RECORDED_PACKET.tests, confidence: RECORDED_PACKET.confidence })}</p>
+            <section aria-label={t('recording.delivery.title')} className="space-y-2 rounded-card border border-border/40 bg-card p-3" data-testid="recording-delivery">
+              <h3 className="text-strong">{t('recording.delivery.title')}</h3>
+              <p className="text-body text-muted-foreground">{t('recording.delivery.summary', { tests: RECORDED_DELIVERY.tests })}</p>
               <ul className="space-y-0.5 font-mono text-caption">
-                {RECORDED_PACKET.files.map((file) => (
+                {RECORDED_DELIVERY.files.map((file) => (
                   <li key={file.path} className="flex items-center gap-2">
                     <Check className="size-3 text-accent-success" aria-hidden />
                     <span className="text-foreground">{file.path}</span>
@@ -72,7 +72,7 @@ export function RecordedRunDialog({ open, onOpenChange }: RecordedRunDialogProps
                   </li>
                 ))}
               </ul>
-              <p className="text-caption text-muted-foreground">{t('recording.packet.decision')}</p>
+              <p className="text-caption text-muted-foreground">{t('recording.delivery.decision')}</p>
             </section>
           )}
         </DialogBody>

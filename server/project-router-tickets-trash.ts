@@ -21,10 +21,6 @@ export function registerTicketTrashRoutes(deps: ProjectRoutesDeps): void {
       ticketStorePath: () => ticketPath(req),
       db: c.db,
       deleteAttachments: (key: string) => attachmentManager.deleteAll(c.project.slug, key),
-      forgetExploreConversation: (conversationId: string) => {
-        c.chatManager?.forgetSpecDraft(conversationId)
-        c.chatManager?.forgetExploreLifecycle(conversationId)
-      },
     }
   }
 

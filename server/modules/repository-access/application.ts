@@ -9,13 +9,13 @@ import {
 } from './domain'
 import { GithubUnavailableError, type GithubPort } from './ports'
 
-export interface RepositoryAccessDeps {
+interface RepositoryAccessDeps {
   github: GithubPort
   /** The "Public GitHub repositories" setting, read on every call. */
   allowPublic: () => boolean
 }
 
-export interface RepositorySearch {
+interface RepositorySearch {
   /** `all`: all of GitHub; `own`: the person's account and organizations. */
   scope: 'all' | 'own'
   owners: string[]

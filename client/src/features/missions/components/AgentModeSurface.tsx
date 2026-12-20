@@ -14,13 +14,13 @@ import { Starfield } from '../../settings/components/theme-effects/Starfield'
 import { AgentConversationView } from './AgentConversationView'
 import { AgentConversationHeader } from './AgentConversationHeader'
 import { MissionHome } from './MissionHome'
-import { BuilderConversation } from '../../builder/components/project-builder/BuilderConversation'
+import { ConceptHint } from '../../../components/ConceptHint'
 
 const AgentModeCodePane = lazy(() =>
   import('./AgentModeCodePane').then((m) => ({ default: m.AgentModeCodePane })),
 )
-const AgentModeJobsPane = lazy(() =>
-  import('./AgentModeJobsPane').then((m) => ({ default: m.AgentModeJobsPane })),
+const AgentModeRailsPane = lazy(() =>
+  import('./AgentModeRailsPane').then((m) => ({ default: m.AgentModeRailsPane })),
 )
 const AgentModeSpecsPane = lazy(() =>
   import('./AgentModeSpecsPane').then((m) => ({ default: m.AgentModeSpecsPane })),
@@ -41,7 +41,7 @@ function ConversationLayout({ splitPane, children }: { splitPane: boolean; child
 
 export function AgentModeSurface({ splitPane = false }: { splitPane?: boolean } = {}) {
   const composerLayoutId = useMissionPaneLayoutId()
-  const { active, refreshConversations, builderMode } = useAgentChat()
+  const { active, refreshConversations } = useAgentChat()
   const { codePaneOpen, jobsPaneOpen, analyticsPaneOpen, specsPaneOpen } = useAgentWorkspace()
   const { activeProjectId } = useDesktop()
   const windows = useMissionWindows()
@@ -59,7 +59,7 @@ export function AgentModeSurface({ splitPane = false }: { splitPane?: boolean } 
   // thread — it only needs an active project (its own store is per-conversation,
   // falling back to a Home key when no conversation is open yet).
   // At most one side pane at a time (the context keeps them exclusive; this
-  // guards any stale combination in the order jobs → code → analytics → specs).
+  // guards any stale combination in the order rails → code → analytics → specs).
   const showJobs = jobsPaneOpen && !!activeProjectId && !external
   const showCode = !showJobs && codePaneOpen && !!activeProjectId && !external
   const showAnalytics = !showJobs && !showCode && analyticsPaneOpen && !!activeProjectId && !external
@@ -81,15 +81,7 @@ export function AgentModeSurface({ splitPane = false }: { splitPane?: boolean } 
           }}
         />
         <ConversationLayout splitPane={splitPane}>
-        {builderMode.active ? (
-          // ── BUILDER MODE (reskin): a "new mission" in new-project mode — the
-          // MISSION format (centered column, docked composer) with the halo on
-          // the composer card itself. The workspace sidebar transforms into
-          // the blueprint panel (D4).
-          <div className="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden">
-            <BuilderConversation variant="inline" />
-          </div>
-        ) : active === null ? (
+        {active === null ? (
           // ── EMPTY: centered composer card. The card carries the shared
           // `layoutId`, so the first send morphs it down into the docked
           // composer of the conversation view (and New Mission morphs it back).
@@ -110,6 +102,8 @@ export function AgentModeSurface({ splitPane = false }: { splitPane?: boolean } 
               data-agent-empty-composer
             >
               <MissionHome draftKey={NEW_MISSION_DRAFT_KEY} />
+              {/* First contact with a mission: it is the chat of the person's CLI. */}
+              <ConceptHint id="mission" className="mx-auto mt-4 max-w-[640px]" />
             </motion.div>
             </div>
           </div>
@@ -123,8 +117,8 @@ export function AgentModeSurface({ splitPane = false }: { splitPane?: boolean } 
       </div>
 
       {showJobs && (
-        <Suspense fallback={<div className={`w-[480px] border-l border-border ${SIDE_PANE_FIT}`} />}>
-          <AgentModeJobsPane projectId={activeProjectId!} />
+        <Suspense fallback={<div className={`w-[440px] border-l border-border ${SIDE_PANE_FIT}`} />}>
+          <AgentModeRailsPane projectId={activeProjectId!} />
         </Suspense>
       )}
 

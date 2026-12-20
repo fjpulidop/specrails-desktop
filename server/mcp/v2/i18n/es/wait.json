@@ -6,14 +6,11 @@
   "summary.interrupted": "La persona envió un mensaje nuevo; la espera terminó antes de tiempo.",
   "summary.events": "{{count}} eventos.",
   "summary.no_events": "No hay eventos.",
-  "reason.stuck": "El paso actual dejó de producir actividad.",
-  "reason.review": "Espera tu revisión.",
-  "reason.failed": "Falló; diagnostícalo o elige una solución.",
-  "reason.budget": "Se alcanzó un límite de gasto; súbelo o espera a que se reinicie.",
   "reason.blocked": "Está bloqueado hasta que actúes.",
   "warning.cursor_reset": "El cursor pertenece a otro diario; se espera desde ahora.",
   "warning.gap": "La retención eliminó eventos antiguos; la página empieza en el evento más antiguo conservado.",
   "error.too_many_refs": "Espera como máximo {{max}} refs a la vez.",
   "error.kind": "Una espera no puede seguir refs de tipo {{kind}}. Admitidos: {{kinds}}.",
-  "notice": "{{ref}} te necesita. Llama a specrails_wait(until) o ábrelo."
+  "notice": "{{ref}} te necesita. Llama a specrails_wait(until) o ábrelo.",
+  "reason.chain_stopped": "Una de sus Specs se detuvo; las que van detrás esperan."
 }

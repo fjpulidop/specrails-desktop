@@ -10,16 +10,13 @@
  * resets to the launch's exact base first, so a preparation cut from a stale
  * guess only costs the delta.
  *
- * Two producers:
- *  - `prewarmPreparedCheckouts` — the Launch all dialog opened: up to
- *    {@link MAX_PREPARED} checkouts per repository, refreshed with the fetch.
- *  - `ensurePreparedCheckout` — a launch with nothing prepared starts one
- *    preparation alongside its `git fetch`, so the file writes overlap the
- *    network round trip instead of following it.
+ * The producer is `ensurePreparedCheckout`: a launch with nothing prepared
+ * starts one preparation alongside its `git fetch`, so the file writes overlap
+ * the network round trip instead of following it.
  *
- * Unclaimed checkouts are discarded after {@link PREPARED_TTL_MS}, when the
- * dialog is dismissed, and at shutdown; leftovers of a previous process are
- * swept the first time a repository is touched. They never hold anyone's work
+ * Unclaimed checkouts are discarded after {@link PREPARED_TTL_MS}, and at server
+ * shutdown ({@link closePreparedCheckouts}); leftovers of a process that could not
+ * discard them (a crash) are swept the first time a repository is touched. They never hold anyone's work
  * (detached, never handed to a run), so discarding them is a forced removal.
  *
  * State is keyed by the canonical repository path (as `repo-lock` and the
@@ -32,13 +29,12 @@ import { newId } from '../../../ids'
 import { repositoryLockKey } from '../../../repo-lock'
 import { checkoutWorkersArgs, type GitRunner, type PreparedCheckout } from '../../../worktree-manager'
 
-export const MAX_PREPARED = 3
-export const PREPARED_TTL_MS = 5 * 60_000
+const PREPARED_TTL_MS = 5 * 60_000
 export const PREPARED_DIR = '.prepared'
 
 /** `SPECRAILS_WORKTREE_PREPARATION=false` turns preparation off (plain
  *  `worktree add`, still with parallel checkout workers). */
-export function isWorktreePreparationEnabled(): boolean {
+function isWorktreePreparationEnabled(): boolean {
   return (process.env.SPECRAILS_WORKTREE_PREPARATION ?? '').toLowerCase() !== 'false'
 }
 
@@ -62,6 +58,8 @@ interface RepoPool {
 }
 
 const pools = new Map<string, RepoPool>()
+/** Set at server shutdown: nothing new is prepared or handed out. */
+let closed = false
 
 function poolFor(git: GitRunner, repoDir: string): RepoPool {
   const key = repositoryLockKey(repoDir)
@@ -172,7 +170,7 @@ function unclaimed(pool: RepoPool, worktreesRoot: string): Entry[] {
   return pool.entries.filter((entry) => !entry.claimed && !entry.discarded && samePath(entry.root, worktreesRoot))
 }
 
-export interface PreparationTarget {
+interface PreparationTarget {
   git: GitRunner
   repoDir: string
   /** The run mount root (`isolatedWorktreesRoot(slug[, repositoryId])`). */
@@ -181,21 +179,10 @@ export interface PreparationTarget {
   baseRef: string
 }
 
-/** The Launch all dialog opened: keep up to `count` (≤ MAX_PREPARED)
- *  unclaimed checkouts ready for this repository. Returns how many exist. */
-export function prewarmPreparedCheckouts(target: PreparationTarget, count: number): number {
-  if (!isWorktreePreparationEnabled()) return 0
-  const pool = poolFor(target.git, target.repoDir)
-  const want = Math.max(0, Math.min(MAX_PREPARED, Math.floor(count)))
-  const have = unclaimed(pool, target.worktreesRoot)
-  for (let i = have.length; i < want; i++) startPreparation(pool, target.worktreesRoot, target.baseRef)
-  return Math.max(have.length, want)
-}
-
 /** A launch found nothing prepared: start one preparation now so it runs in
  *  parallel with the launch's fetch. No-op when one is already unclaimed. */
 export function ensurePreparedCheckout(target: PreparationTarget): void {
-  if (!isWorktreePreparationEnabled()) return
+  if (closed || !isWorktreePreparationEnabled()) return
   const pool = poolFor(target.git, target.repoDir)
   if (unclaimed(pool, target.worktreesRoot).length > 0) return
   startPreparation(pool, target.worktreesRoot, target.baseRef)
@@ -205,7 +192,7 @@ export function ensurePreparedCheckout(target: PreparationTarget): void {
  *  in-flight preparation). Null when none is available. */
 export function preparedCheckoutClaimer(git: GitRunner, repoDir: string, worktreesRoot: string): () => Promise<PreparedCheckout | null> {
   return async () => {
-    if (!isWorktreePreparationEnabled()) return null
+    if (closed || !isWorktreePreparationEnabled()) return null
     const pool = poolFor(git, repoDir)
     for (const entry of unclaimed(pool, worktreesRoot)) {
       entry.claimed = true
@@ -225,27 +212,31 @@ export function preparedCheckoutClaimer(git: GitRunner, repoDir: string, worktre
   }
 }
 
-/** The dialog was dismissed without launching: drop this repository's
- *  unclaimed checkouts. */
-export async function releasePreparedCheckouts(git: GitRunner, repoDir: string, worktreesRoot?: string): Promise<number> {
-  const pool = pools.get(repositoryLockKey(repoDir))
-  if (!pool) return 0
-  const victims = pool.entries.filter((entry) => !entry.claimed && !entry.discarded && (!worktreesRoot || samePath(entry.root, worktreesRoot)))
-  for (const entry of victims) {
-    await entry.ready.catch(() => false)
-    await removeEntry(pool, entry)
-  }
-  return victims.length
-}
-
-/** Shutdown: discard every unclaimed checkout of every repository. */
-export async function discardAllPreparedCheckouts(): Promise<void> {
+/** Discard every unclaimed checkout of every repository. */
+async function discardAllPreparedCheckouts(): Promise<void> {
   await Promise.all([...pools.values()].map(async (pool) => {
     for (const entry of pool.entries.filter((candidate) => !candidate.claimed)) {
       await entry.ready.catch(() => false)
       await removeEntry(pool, entry).catch(() => {})
     }
   }))
+}
+
+const PREPARED_SHUTDOWN_DEADLINE_MS = 5_000
+
+/**
+ * Server shutdown: stop preparing and discard every unclaimed checkout, so none
+ * is left on disk for a later start that may never touch its repository again.
+ * Waits at most `deadlineMs` (a preparation still writing files is awaited
+ * first); what is left after it is swept by a later process.
+ */
+export async function closePreparedCheckouts(deadlineMs: number = PREPARED_SHUTDOWN_DEADLINE_MS): Promise<void> {
+  closed = true
+  let timer: ReturnType<typeof setTimeout> | undefined
+  await Promise.race([
+    discardAllPreparedCheckouts(),
+    new Promise<void>((resolve) => { timer = setTimeout(resolve, deadlineMs); timer.unref?.() }),
+  ]).finally(() => { if (timer) clearTimeout(timer) })
 }
 
 /** Test-only introspection and reset. */
@@ -256,4 +247,5 @@ export function __preparedCheckoutCount(repoDir: string): number {
 export async function __resetPreparedCheckouts(): Promise<void> {
   await discardAllPreparedCheckouts()
   pools.clear()
+  closed = false
 }

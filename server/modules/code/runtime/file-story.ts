@@ -1,53 +1,23 @@
 /**
  * Construction story — per-file "how it was built" data for the Code/Files
- * explorer (server side).
- *
- * Two responsibilities:
- *
- * 1. `recordLoopRunProvenance` — the SEAM that gives LOOP RUNS the same
- *    Code-Explorer provenance QueueManager jobs already record. Loop runs
- *    (both isolated worktree rails via rail-isolated-launch.ts and shared-cwd
- *    rails via rails-router.ts) settle outside QueueManager, so before this
- *    module they recorded NO file_provenance at all — the entire loop-based
- *    implement path was invisible to the Code explorer. Callers snapshot the
- *    working tree before the run (snapshotWorkingTree) and call this at
- *    settle; it diffs, collects patches, records rows (+ story stats via
- *    recordProvenanceForJob's transaction) and broadcasts, mirroring
- *    queue-manager's `_recordProvenance` byte-for-byte in behaviour.
- *
- * 2. Story assembly + AI contribution persistence — `getFileStory` joins
- *    file_provenance with file_story_contributions (migration 37) and
- *    enriches each intervention with the ticket's title/status;
- *    `setContributionSummary` persists the plain-language paragraph the
- *    file-story-manager generates on demand.
+ * explorer (server side): `getFileStory` joins the `file_provenance` rows
+ * earlier versions recorded with `file_story_contributions` (migration 37) and
+ * enriches each intervention with the ticket's title/status;
+ * `setContributionSummary` persists the plain-language paragraph the
+ * file-story-manager generates on demand. Nothing records new provenance today:
+ * this module only reads the history that exists.
  */
 import { createHash } from 'node:crypto'
 import type { DbInstance } from '../../../db'
 import type { SummaryLanguage } from './file-summary-manager'
-import type { WsMessage } from '../../../types'
-import { isCodeExplorerEnabled } from '../../../feature-flags'
 import { provenanceRepositoryFilter, type ProvenanceRepositoryScope } from '../../../project-repository-provenance'
-import {
-  diffAgainstSnapshot,
-  collectDiffPatches,
-  captureProvenance,
-  recordProvenanceForJob,
-  broadcastProvenanceUpdated,
-  type WorkingTreeSnapshot,
-  type ProvenanceKind,
-  type CapturedProvenance,
-  type DiffEntry,
-  type StoredPatch,
-} from './file-provenance'
+import type { ProvenanceKind } from './file-provenance'
 import { truncateDiffForPrompt } from '../../../util/diff-prompt-budget'
 
-/** Warn threshold mirroring queue-manager's `provenance.large_job`. */
-const LARGE_RUN_WARN_FILES = 50
-
 export const STORY_PROMPT_VERSION = 2
-export const STORY_PATCH_MAX_CHARS = 12000
-export interface StoryEvidence { kind: 'diff' | 'excerpt' | 'missing'; truncated: boolean }
-export interface StorySummaryMetadata {
+const STORY_PATCH_MAX_CHARS = 12000
+interface StoryEvidence { kind: 'diff' | 'excerpt' | 'missing'; truncated: boolean }
+interface StorySummaryMetadata {
   language: SummaryLanguage
   promptVersion: number
   inputHash: string
@@ -92,7 +62,7 @@ export function storyPromptData(input: { path: string; repositoryId?: string; ti
 }
 export function storyInputHash(data: string): string { return createHash('sha256').update(data).digest('hex') }
 
-export interface FileStoryEntry {
+interface FileStoryEntry {
   provenanceId: number
   jobId: string | null
   ticketId: number | null
@@ -112,7 +82,7 @@ export interface FileStoryEntry {
   ticket: { id: number; title: string | null; status: string | null } | null
 }
 
-export interface ContributionRow {
+interface ContributionRow {
   provenance_id: number
   job_id: string | null
   file_path: string
@@ -126,87 +96,6 @@ export interface ContributionRow {
   summary_prompt_version?: number | null
   summary_input_hash?: string | null
   summary_evidence?: string | null
-}
-
-export interface LoopRunProvenanceInput {
-  db: DbInstance
-  projectId: string
-  repositoryId?: string
-  /** The loop run id — recorded as file_provenance.job_id so the existing
-   *  `/code/diff?jobId=` endpoint and job-context filters key off it. */
-  runId: string
-  /** Primary ticket of the run (attribution target). */
-  ticketId: number | null
-  /** The repo/worktree the run wrote into (the diff target). */
-  repoDir: string
-  /** Pre-run snapshot taken by the caller (snapshotWorkingTree(repoDir)). */
-  snapshot: WorkingTreeSnapshot | null
-  broadcast: (msg: WsMessage) => void
-}
-
-/** Injectable IO so unit tests need no real git repo. Either function may be
- *  sync or async; production uses the async git capture. */
-export interface LoopRunProvenanceIO {
-  diff?: (...args: Parameters<typeof diffAgainstSnapshot>) => DiffEntry[] | Promise<DiffEntry[]>
-  patches?: (...args: Parameters<typeof collectDiffPatches>) => Map<string, StoredPatch> | Promise<Map<string, StoredPatch>>
-}
-
-/** Wraps the synchronous row write. A caller that must make the rows atomic
- *  with its own receipt (isolated settlement) runs `write` inside its
- *  transaction; the default simply runs it. */
-export type ProvenanceCommit = (write: () => void) => void
-
-/**
- * Record Code-Explorer provenance for a settled loop run. Single chokepoint:
- * gated by the code-explorer flag, never rejects (a provenance failure must
- * never break a rail settle). The git capture is async and serialised per
- * worktree (withWorktreeCapture); the DB write stays one synchronous
- * transaction. Resolves to the number of provenance rows written.
- */
-export async function recordLoopRunProvenance(
-  input: LoopRunProvenanceInput,
-  io: LoopRunProvenanceIO = {},
-  commit: ProvenanceCommit = (write) => write(),
-): Promise<number> {
-  if (!isCodeExplorerEnabled()) return 0
-  if (!input.snapshot) return 0
-  const snapshot = input.snapshot
-  try {
-    let captured: CapturedProvenance
-    if (io.diff || io.patches) {
-      const diffFn = io.diff ?? diffAgainstSnapshot
-      const patchesFn = io.patches ?? collectDiffPatches
-      const diff = await diffFn(input.repoDir, snapshot.ref, snapshot.untracked, snapshot.headSha)
-      captured = { diff, patches: diff.length === 0 ? new Map() : await patchesFn(input.repoDir, snapshot.ref, diff, snapshot.headSha) }
-    } else {
-      captured = await captureProvenance(input.repoDir, snapshot)
-    }
-    const { diff, patches } = captured
-    if (diff.length === 0) return 0
-    if (diff.length > LARGE_RUN_WARN_FILES) {
-      console.warn(`[provenance.large_job] job=${input.runId} files=${diff.length}`)
-    }
-    let rows: ReturnType<typeof recordProvenanceForJob> = []
-    commit(() => {
-      rows = recordProvenanceForJob(
-        input.db,
-        input.projectId,
-        input.runId,
-        input.ticketId,
-        diff,
-        Date.now(),
-        patches,
-        input.repositoryId,
-      )
-    })
-    for (const row of rows) {
-      try { broadcastProvenanceUpdated(input.broadcast, input.projectId, row) } catch { /* non-fatal */ }
-    }
-    return rows.length
-  } catch (err) {
-    console.warn(`[file-story] loop-run provenance recording failed: ${(err as Error).message}`)
-    return 0
-  }
 }
 
 /** Read one contribution row by provenance id (null when absent / pre-37 DB). */

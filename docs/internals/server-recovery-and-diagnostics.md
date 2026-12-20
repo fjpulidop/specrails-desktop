@@ -2,8 +2,8 @@
 
 How the desktop app keeps the local Node server (the *sidecar*) alive, how a
 crash is explained afterwards, how event-loop stalls are measured, and what the
-local "Report a problem" ZIP contains. User guide:
-[If the local server stops](../guide/en/settings/9-server-recovery-and-problem-reports.md).
+local "Report a problem" ZIP contains. The in-app guide has a user-facing page
+about it under Settings.
 
 | Piece | Source |
 | --- | --- |
@@ -38,9 +38,11 @@ webview keeps working without a reload:
   (`client/src/lib/auth.ts`).
 - WebSocket: the shared socket reconnects with jittered backoff
   (`client/src/lib/reconnect-backoff.ts`) and re-reads the token.
-- Running work: the new server's normal startup recovery handles jobs, rails and
-  sessions that were running in the old process
-  ([startup recovery](startup-recovery-audit.md)).
+- Running work: the new server's normal startup recovery picks up missions and
+  agent sessions that were running in the old process (see
+  [startup recovery](startup-recovery-audit.md) and
+  [restart continuity](agent-policy-and-continuity.md#restart-continuity)); a
+  rail's supervisor picks it up on its next pass.
 
 When the breaker refuses, or a relaunch fails (port still busy, spawn error),
 the marker is rewritten with `outcome: "stopped"`, `specrails:backend-unavailable`
@@ -52,7 +54,7 @@ the current generation.
 
 ## Host files
 
-All in the host log folder (`~/Library/Logs/Specrails`, `Specrails Dev` for dev
+All in the host log folder (`~/Library/Logs/Specrails`, `Specrails Staging` for dev
 builds), passed to the server as `SPECRAILS_HOST_LOG_DIR`:
 
 | File | Writer | Contents |
@@ -77,18 +79,28 @@ an exact maximum, and disarms it after 10 quiet ticks: an idle server pays one
 timer per second. A delay of 200 ms or more is recorded (newest 50, plus total
 and longest) and logged as `[event-loop] stall of N ms during <operation>` at
 most every 10 s. `operationTiming()` measures each HTTP request's synchronous
-handler time (two `performance.now()` calls) and names the request when it
-caused the stall; ids, hashes and query strings are removed from the label.
-Stalls from timers or sockets show no operation. The operation name stays in
-the log and the problem report; the App resources popover only says how long the
-app took to respond.
+handler time (two `performance.now()` calls); ids, hashes and query strings are
+removed from the label. Work outside HTTP handlers reports the same way through
+`timedSync(label, fn)` (`server/util/sync-timing.ts`, observer installed by
+`server/index.ts`): `websocket broadcast`, `companion fan-out`, `agent session
+replay` (one journal page) and `agent session event`. A stall is named after the
+longest such run (≥ 50 ms) inside its window only when that run explains at least
+half of it (`attributedMs`); otherwise it stays unattributed instead of blaming
+whatever ran nearby. Every run of 50 ms or more also feeds per-minute totals:
+`snapshot().lastHour` gives lag p50/p99/max of the one-second samples, stalls,
+stalled and unattributed time, and the five labels that held the loop longest
+(`GET /api/diagnostics/stalls`, `stalls.json` in the problem report, MCP
+`specrails_system(stalls)`). `specrails_system(health)` returns it as
+`eventLoop` and flags the server when it was unresponsive for 10 s or more in the
+last hour or the p99 lag reached 1 s (servers without `lastHour` keep the
+since-start rule). The operation name stays in the log and the problem report;
+the App resources popover only says how long the app took to respond.
 
 ## Problem report
 
 `POST /api/diagnostics/report` collects, redacts and keeps the preview in
 memory (15 min, newest 3); `GET /api/diagnostics/report/:id/zip` zips those same
-strings (`server/util/zip.ts`, shared with the per-job diagnostic export, which
-is unchanged). Files: `README.txt`, `system.json` (app/Core/API versions, OS,
+strings (`server/util/zip.ts`). Files: `README.txt`, `system.json` (app/Core/API versions, OS,
 Node, memory, project count), `settings.json` (`desktop_settings`; secret-named
 keys, `env` and `headers` removed at any depth), `server.log` (in-memory output
 of this server process, 1 MB), `sidecar-stderr.log` and `desktop.log` (desktop

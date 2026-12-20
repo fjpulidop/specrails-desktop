@@ -38,7 +38,7 @@ const MCP_KEYS: Record<string, string> = {
 }
 
 /** True when the tool is a sub-agent spawn (its label can carry a description). */
-export function isAgentTool(tool: string): boolean {
+function isAgentTool(tool: string): boolean {
   return TOOL_KEYS[tool] === 'agent'
 }
 
@@ -47,7 +47,7 @@ export function isAgentTool(tool: string): boolean {
  * to `MCP · <domain>`; built-ins map to a short localized verb; anything else
  * shows raw.
  */
-export type ToolLabelTranslate = (key: string, options?: Record<string, unknown>) => string
+type ToolLabelTranslate = (key: string, options?: Record<string, unknown>) => string
 
 export function toolChipLabel(tool: string, t: ToolLabelTranslate): string {
   if (tool.startsWith('mcp__')) {
@@ -102,7 +102,7 @@ export function AgentActivityChip({ tool, onClick, agentDescription }: { tool: s
     'inline-flex max-w-full items-center gap-2 rounded-full border border-border/50 bg-surface/60 px-3 py-1 text-label text-foreground'
 
   // Clickable variant (agent chat): opens the execution-log modal. The plain
-  // div variant stays for callers with no activity stream (BuilderConversation).
+  // div variant stays for callers with no activity stream.
   if (onClick) {
     return (
       <button

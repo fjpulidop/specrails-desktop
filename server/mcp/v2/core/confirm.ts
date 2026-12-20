@@ -25,7 +25,7 @@ import type { ToolHandlerExtra } from '../../tools/types'
 export const CONFIRM_TTL_MS = 10 * 60 * 1000
 /** desktop_settings key of "Ask before spending" (USD). */
 export const CONFIRM_ABOVE_USD_KEY = 'mcp_confirm_above_usd'
-export const DEFAULT_CONFIRM_ABOVE_USD = 0.5
+const DEFAULT_CONFIRM_ABOVE_USD = 0.5
 
 /** The person's "Ask before spending" threshold; invalid or unset → $0.50. */
 export function readConfirmThreshold(db: DbInstance | undefined): number {
@@ -100,7 +100,7 @@ export async function askPerson(extra: unknown, t: Translate, preview: Pick<Prev
 
 /** What a confirmable call would do, shown to the person before they agree. */
 export interface Preview {
-  /** `specrails_deliveries(decide merge_local)`. */
+  /** The call it previews, e.g. `specrails_specs(record)`. */
   label: string
   /** Localized: what happens, reversibility and cost in plain words. */
   effect: string
@@ -114,7 +114,7 @@ export interface Preview {
   version: string
 }
 
-export interface Binding {
+interface Binding {
   session: string
   tool: string
   args: Record<string, unknown>
@@ -122,7 +122,7 @@ export interface Binding {
 }
 
 export type VerifyFailure = 'malformed' | 'mismatch' | 'expired' | 'replayed' | 'stale'
-export type VerifyResult = { ok: true } | { ok: false; reason: VerifyFailure }
+type VerifyResult = { ok: true } | { ok: false; reason: VerifyFailure }
 
 /** Arguments a token binds: everything except the framework's control fields and control options (`options.waitMs`). */
 export function bindingArgs(args: Record<string, unknown>): Record<string, unknown> {
@@ -148,6 +148,15 @@ export function bindingArgs(args: Record<string, unknown>): Record<string, unkno
 export function confirmationKey(client: { name?: unknown } | undefined | null, connectionKey: string): string {
   const name = typeof client?.name === 'string' ? client.name.trim() : ''
   return name ? `client:${name.slice(0, 128)}` : connectionKey
+}
+
+/**
+ * The key an in-app agent's confirmation binds to: its conversation. The person's yes arrives in a later turn,
+ * which runs on another MCP session with another capability, so neither can be the key; the conversation is
+ * what the verified capability of both turns shares (and what another mission's token never matches).
+ */
+export function conversationConfirmationKey(conversationId: string): string {
+  return `conversation:${conversationId}`
 }
 
 const VERSION = /^[A-Za-z0-9_-]{1,64}$/
@@ -192,6 +201,18 @@ export class ConfirmationLedger {
     if (this.used.has(nonce)) return { ok: false, reason: 'replayed' }
     if (version !== binding.version) return { ok: false, reason: 'stale' }
     return { ok: true }
+  }
+
+  /**
+   * When a token was issued (ms since the epoch), derived from its expiry, which the MAC covers: trust it only
+   * for a token `verify` accepted. Null when the token is malformed.
+   */
+  issuedAt(token: unknown): number | null {
+    if (typeof token !== 'string') return null
+    const parts = token.split('.')
+    if (parts.length !== 5 || parts[0] !== 'ct1') return null
+    const exp = parseInt(parts[1], 36)
+    return Number.isFinite(exp) ? exp - this.ttlMs : null
   }
 
   /** Marks a verified token used (single use). Call right before executing the confirmed call. */

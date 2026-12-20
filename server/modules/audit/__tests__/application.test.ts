@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createAgentAuditRecorder, createAgentAuditService, createStreamAuditTap, recordToolCall, type AgentAuditTimer } from '../application'
+import { createAgentAuditRecorder, createAgentAuditService, recordToolCall, type AgentAuditTimer } from '../application'
 import type { AgentActionRow } from '../domain'
 import type { AgentActionStore } from '../ports'
 
@@ -81,15 +81,7 @@ describe('batched recorder', () => {
 })
 
 describe('stream taps', () => {
-  it('turns parsed frames into run-addressed actions and swallows recorder failures', () => {
-    const recorded: unknown[] = []
-    const tap = createStreamAuditTap({ record: rows => { recorded.push(...(rows as unknown[])) } }, { runId: 'job-9', jobId: 'job-9', role: 'loop' })
-    tap({ type: 'assistant', message: { content: [{ type: 'tool_use', id: '1', name: 'Bash', input: { command: 'ls' } }] } })
-    tap('not an event')
-    expect(recorded).toEqual([expect.objectContaining({ runId: 'job-9', jobId: 'job-9', role: 'loop', kind: 'exec', target: 'ls' })])
-
-    const throwing = createStreamAuditTap({ record: () => { throw new Error('boom') } }, { runId: 'job-9' })
-    expect(() => throwing({ type: 'assistant', message: { content: [{ type: 'tool_use', id: '1', name: 'Read', input: { file_path: 'a' } }] } })).not.toThrow()
+  it('swallows recorder failures', () => {
     expect(() => recordToolCall({ record: () => { throw new Error('boom') } }, { runId: 'c', source: 'provider-stream' }, 'Read', '{"file_path":"a"}')).not.toThrow()
   })
 

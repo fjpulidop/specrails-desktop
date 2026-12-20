@@ -1,0 +1,50 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`specrails_system(slots) > lists every class with its holders and queue (snapshot) 1`] = `
+{
+  "available": true,
+  "items": [
+    {
+      "capacity": 1,
+      "declared": true,
+      "holders": [
+        {
+          "host": "h",
+          "label": "Shop · run 12",
+          "pid": 4242,
+          "since": "2026-12-12T10:00:00.000Z",
+          "slot": 0,
+          "state": "held",
+        },
+      ],
+      "key": "machine/heavy",
+      "name": "heavy",
+      "projects": [
+        "p1",
+      ],
+      "queue": [
+        {
+          "label": "Shop · missions: suite-runner all",
+          "pid": 5151,
+          "position": 1,
+          "since": "2026-12-12T10:01:00.000Z",
+          "state": "waiting",
+        },
+      ],
+      "scope": "machine",
+    },
+    {
+      "capacity": 2,
+      "declared": true,
+      "holders": [],
+      "key": "shop-api/e2e",
+      "name": "e2e",
+      "projects": [
+        "p1",
+      ],
+      "queue": [],
+      "scope": "shop-api",
+    },
+  ],
+}
+`;

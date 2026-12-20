@@ -40,11 +40,7 @@ describe('geminiAdapter — identity', () => {
   it('declares capabilities matching gemini-cli 0.11 behaviour', () => {
     const c = geminiAdapter.capabilities
     expect(c.nativeResume).toBe(true)
-    expect(c.nativeStreamJson).toBe(true)
     expect(c.nativeCostUsd).toBe(false)
-    // Gemini emits OTLP natively (GEMINI_TELEMETRY_*) — unlike codex, no bridge.
-    expect(c.nativeOtelEnv).toBe(true)
-    expect(c.profileEnvSupport).toBe(true)
     // No --system-prompt flag (the CLI uses GEMINI_SYSTEM_MD env) → fold.
     expect(c.systemPromptArg).toBe(false)
   })
@@ -175,8 +171,8 @@ describe('geminiAdapter.buildArgs', () => {
     expect(args).toContain('--yolo')
   })
 
-  it('spec-gen, agent-refine, auto-title, setup-enrich all fold + use stream-json', () => {
-    for (const action of ['spec-gen', 'agent-refine', 'auto-title', 'setup-enrich'] as const) {
+  it('spec-gen and auto-title fold + use stream-json', () => {
+    for (const action of ['spec-gen', 'auto-title'] as const) {
       const args = geminiAdapter.buildArgs(action, {
         prompt: 'p',
         systemPrompt: 'S',
@@ -186,19 +182,6 @@ describe('geminiAdapter.buildArgs', () => {
       expect(args[1]).toBe('S\n\n---\n\np')
       expect(args[args.indexOf('--output-format') + 1]).toBe('stream-json')
     }
-  })
-
-  it('setup-enrich-resume requires sessionId and passes --resume', () => {
-    expect(() =>
-      geminiAdapter.buildArgs('setup-enrich-resume', { prompt: 'x', model: 'gemini-3.5-flash' }),
-    ).toThrow(/sessionId/)
-
-    const args = geminiAdapter.buildArgs('setup-enrich-resume', {
-      prompt: 'cont',
-      sessionId: 'UUID',
-      model: 'gemini-3.5-flash',
-    })
-    expect(args[args.indexOf('--resume') + 1]).toBe('UUID')
   })
 
   it('extraArgs append at the end', () => {
@@ -357,7 +340,6 @@ describe('geminiAdapter.detectInstalled', () => {
     expect(await geminiAdapter.detectInstalled()).toEqual({ installed: true, executable: false })
   })
 })
-
 
 describe('coordinated workspace scope', () => {
   it('includes each selected repository in first and resumed provider workspaces', () => {

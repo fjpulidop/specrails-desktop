@@ -1,0 +1,307 @@
+import { describe, expect, it } from 'vitest'
+import { DEFAULT_SPEC_RULES, SpecRecordError, acceptCriteria, activeCriteria, amend, changeIntentItem, applyReaderPass, applyReview, boardStatus, closeSpec, decideAmendment, deliveryGaps, discardSpec, dismissMark, effectiveRules, followCardMove, restoreSpec,
+  intentFromLegacy, markDelivered, markProofsPassed, mechanicalProblems, newIntent, nextReview, openFindings, proposeIntent, readerScope, recordDecision, registerProof, saveSpec, setRule, startBuilding, stopBuilding,
+  type SpecRecord } from './spec-record'
+import { renderSpecMarkdown } from './spec-markdown'
+
+const T0 = '2026-12-18T10:00:00.000Z', T1 = '2026-12-18T11:00:00.000Z'
+const hash = (text: string): string => 'h' + text.length + ':' + text
+function code(run: () => unknown): string { try { run() } catch (error) { if (error instanceof SpecRecordError) return error.code; throw error } return 'no error' }
+
+function intent(): SpecRecord {
+  return proposeIntent(newIntent(7, T0), { title: 'Export customers', problem: 'People copy the list by hand.', outcome: 'The list can be exported as CSV.',
+    criteria: [{ text: 'There is an Export button in the list.' }, { text: 'The CSV has the visible columns and respects the filters.' }, { text: 'It looks tidy.', kind: 'judgement' }],
+    constraints: ['No new dependency.'], outOfScope: ['Excel format.'] }, 'agent', T0)
+}
+function saved(): SpecRecord {
+  const read = applyReaderPass(acceptCriteria(intent(), undefined, T0), [], hash, T0)
+  return saveSpec(read, T1)
+}
+
+describe('an Intent', () => {
+  it('numbers its criteria and waits for the person to accept the agent’s wording', () => {
+    const record = intent()
+    expect(record.criteria.map(criterion => [criterion.id, criterion.kind, criterion.accepted])).toEqual([['C1', 'checkable', false], ['C2', 'checkable', false], ['C3', 'judgement', false]])
+    expect(mechanicalProblems(record)).toEqual(['The person has not accepted C1, C2, C3.'])
+    expect(mechanicalProblems(acceptCriteria(record, ['C1', 'C2', 'C3'], T0))).toEqual([])
+    // What the person writes is accepted as written.
+    expect(proposeIntent(newIntent(1, T0), { criteria: [{ text: 'Mine.' }] }, 'person', T0).criteria[0]).toMatchObject({ accepted: true, proposedBy: 'person' })
+  })
+
+  it('keeps a criterion’s id when it is reworded, and never reuses one that was dropped', () => {
+    const accepted = acceptCriteria(intent(), undefined, T0)
+    const reworded = proposeIntent(accepted, { criteria: [{ id: 'C1', text: 'There is an Export button above the list.' }, { id: 'C3', text: 'It looks tidy.' }, { text: 'It exports 10,000 customers in under 5 seconds.' }] }, 'agent', T1)
+    expect(reworded.criteria.map(criterion => [criterion.id, criterion.accepted])).toEqual([['C1', false], ['C3', true], ['C4', false]])
+    expect(code(() => proposeIntent(accepted, { criteria: [{ id: 'C9', text: 'Nope.' }] }, 'agent', T1))).toBe('unknown-criterion')
+  })
+
+  it('keeps a criterion that comes back word for word without its id, with the person’s acceptance', () => {
+    // What a real agent did to add two criteria: it sent the whole list again, same wording, no ids.
+    const accepted = acceptCriteria(intent(), undefined, T0)
+    const resent = proposeIntent(accepted, { criteria: [{ text: 'There is an Export button in the list.' }, { text: 'The CSV has the visible columns and respects the filters.' }, { text: 'It looks tidy.', kind: 'judgement' }, { text: 'An empty list exports only the header.' }] }, 'agent', T1)
+    expect(resent.criteria.map(criterion => [criterion.id, criterion.accepted])).toEqual([['C1', true], ['C2', true], ['C3', true], ['C4', false]])
+    // A reworded one without an id is a new criterion; the one it replaced is dropped.
+    const reworded = proposeIntent(accepted, { criteria: [{ text: 'There is an Export button in the list.' }, { text: 'The CSV has every visible column.' }, { text: 'It looks tidy.' }] }, 'agent', T1)
+    expect(reworded.criteria.map(criterion => [criterion.id, criterion.accepted])).toEqual([['C1', true], ['C4', false], ['C3', true]])
+    // The same wording twice is two criteria only once: the second is new, and an id named elsewhere is not taken twice.
+    const twice = proposeIntent(accepted, { criteria: [{ id: 'C1', text: 'There is an Export button in the list.' }, { text: 'There is an Export button in the list.' }] }, 'agent', T1)
+    expect(twice.criteria.map(criterion => criterion.id)).toEqual(['C1', 'C4'])
+  })
+
+  it('changes one part of an Intent and leaves every other part as it is written', () => {
+    // A phone reads the texts with the machine's paths taken out: it sends only what the person changed there.
+    const written = proposeIntent(acceptCriteria(intent(), undefined, T0), { criteria: [{ id: 'C1', text: 'The file /Users/ana/exports/customers.csv is written.' }, { id: 'C2', text: 'The CSV has the visible columns and respects the filters.' }, { id: 'C3', text: 'It looks tidy.' }], openQuestions: [{ question: 'Is /var/tmp fine for the draft?' }, { question: 'Comma or semicolon?' }] }, 'person', T0)
+    const answered = changeIntentItem(written, { question: 1, answer: 'Semicolon.' }, 'person', T1)
+    expect(answered.openQuestions).toEqual([{ question: 'Is /var/tmp fine for the draft?' }, { question: 'Comma or semicolon?', answer: 'Semicolon.' }])
+    expect(changeIntentItem(written, { question: 0, delegated: true }, 'person', T1).openQuestions[0]).toEqual({ question: 'Is /var/tmp fine for the draft?', delegated: true })
+    const reworded = changeIntentItem(written, { criterion: 'C2', text: 'The CSV has every column.', kind: 'judgement' }, 'person', T1)
+    expect(reworded.criteria.map(criterion => [criterion.id, criterion.text, criterion.kind])).toEqual([['C1', 'The file /Users/ana/exports/customers.csv is written.', 'checkable'], ['C2', 'The CSV has every column.', 'judgement'], ['C3', 'It looks tidy.', 'judgement']])
+    // Only its kind, only its text, one more, one less: the others never move.
+    expect(changeIntentItem(written, { criterion: 'C3', kind: 'checkable' }, 'person', T1).criteria[2]).toMatchObject({ id: 'C3', text: 'It looks tidy.', kind: 'checkable' })
+    expect(changeIntentItem(written, { text: 'An empty list exports only the header.' }, 'agent', T1).criteria.map(criterion => [criterion.id, criterion.accepted])).toEqual([['C1', true], ['C2', true], ['C3', true], ['C4', false]])
+    expect(changeIntentItem(written, { criterion: 'C1', remove: true }, 'person', T1).criteria.map(criterion => criterion.id)).toEqual(['C2', 'C3'])
+    expect(changeIntentItem(written, { criterion: 'C1', remove: true }, 'person', T1).openQuestions).toEqual(written.openQuestions)
+    // What cannot be read says how to send it; a saved Spec changes through amendments.
+    expect(code(() => changeIntentItem(written, { criterion: 'C9', text: 'x' }, 'person', T1))).toBe('unknown-criterion')
+    expect(code(() => changeIntentItem(written, { question: 5, answer: 'x' }, 'person', T1))).toBe('missing-field')
+    expect(code(() => changeIntentItem(written, { criterion: 'C1' }, 'person', T1))).toBe('missing-field')
+    expect(code(() => changeIntentItem(written, {}, 'person', T1))).toBe('missing-field')
+    expect(code(() => changeIntentItem(written, 'C1', 'person', T1))).toBe('missing-field')
+    expect(code(() => changeIntentItem(saved(), { criterion: 'C1', text: 'x' }, 'person', T1))).toBe('not-an-intent')
+  })
+
+  it('says what is missing', () => {
+    expect(mechanicalProblems(newIntent(1, T0))).toEqual(['It has no title.', 'It does not say what problem it solves.', 'It does not say what will be true when it is done.', 'It has no acceptance criterion: at least one is needed.'])
+    const asked = proposeIntent(acceptCriteria(intent(), undefined, T0), { openQuestions: [{ question: 'Comma or semicolon?' }, { question: 'Which encoding?', delegated: true }, { question: 'All columns?', answer: 'Only the visible ones.' }] }, 'agent', T0)
+    expect(mechanicalProblems(asked)).toEqual(['1 open question is neither answered nor delegated.'])
+  })
+
+  it('reads a criterion or an open question as a sentence or as an object, and says how to send what it cannot read', () => {
+    // What a real agent sent the first time it defined an Intent: questions as plain sentences, then as { text }.
+    const loose = (input: unknown): SpecRecord => proposeIntent(newIntent(1, T0), input as Parameters<typeof proposeIntent>[1], 'agent', T0)
+    expect(loose({ openQuestions: ['Comma or semicolon?', { text: 'Which encoding?' }, { question: 'All columns?', answer: 'Only the visible ones.' }, { question: 'Header row?', answer: null, delegated: true }] }).openQuestions)
+      .toEqual([{ question: 'Comma or semicolon?' }, { question: 'Which encoding?' }, { question: 'All columns?', answer: 'Only the visible ones.' }, { question: 'Header row?', delegated: true }])
+    expect(loose({ openQuestions: 'Only one question?' }).openQuestions).toEqual([{ question: 'Only one question?' }])
+    expect(loose({ criteria: ['There is an Export button.', { text: 'It looks tidy.', kind: 'judgement' }, { text: 'It is fast.', kind: 'observable' }] }).criteria.map(criterion => [criterion.id, criterion.text, criterion.kind]))
+      .toEqual([['C1', 'There is an Export button.', 'checkable'], ['C2', 'It looks tidy.', 'judgement'], ['C3', 'It is fast.', 'checkable']])
+    expect(loose({ constraints: 'No new dependency.', outOfScope: ['Excel format.'] })).toMatchObject({ constraints: ['No new dependency.'], outOfScope: ['Excel format.'] })
+    // A form nobody can read is refused with the way to send it.
+    const refusal = (input: unknown): string => { try { loose(input) } catch (error) { return (error as Error).message } return 'no error' }
+    expect(refusal({ openQuestions: [{ ask: 'What?' }] })).toBe('An open question is sent as a sentence, or as { question, answer?, delegated? }.')
+    expect(refusal({ openQuestions: [42] })).toBe('An open question is sent as a sentence, or as { question, answer?, delegated? }.')
+    expect(refusal({ openQuestions: { question: 'Not a list' } })).toBe('The open questions must be a list. An open question is sent as a sentence, or as { question, answer?, delegated? }.')
+    expect(refusal({ criteria: [{ wording: 'A button.' }] })).toBe('A criterion is sent as a sentence, or as { id?, text, kind?: checkable | judgement, answers?: [reader\'s mark ids it answers] }.')
+    expect(refusal({ criteria: { text: 'Not a list' } })).toBe('The criteria must be a list. A criterion is sent as a sentence, or as { id?, text, kind?: checkable | judgement, answers?: [reader\'s mark ids it answers] }.')
+    expect(refusal({ constraints: 7 })).toBe('The constraints must be a list of lines')
+  })
+
+  it('is read once in full, and afterwards only where it changed', () => {
+    const accepted = acceptCriteria(intent(), undefined, T0)
+    expect(readerScope(accepted, hash)).toEqual({ full: true, body: true, criteria: ['C1', 'C2', 'C3'] })
+    const marked = applyReaderPass(accepted, [{ about: 'criterion', criterionId: 'C3', text: '"tidy" cannot be observed.', suggestion: 'Columns are aligned and nothing overlaps at 1280 px.' }, { about: 'coverage', text: 'Nothing says what happens with an empty list.' }], hash, T0)
+    expect(marked.marks.map(mark => [mark.id, mark.state])).toEqual([['M1', 'open'], ['M2', 'open']])
+    expect(readerScope(marked, hash)).toEqual({ full: false, body: false, criteria: [] })
+    expect(code(() => saveSpec(marked, T1))).toBe('not-sufficient')
+    // Rewording the criterion resolves its mark and puts only that criterion back in front of the reader.
+    const reworded = proposeIntent(marked, { criteria: [{ id: 'C1', text: marked.criteria[0]!.text }, { id: 'C2', text: marked.criteria[1]!.text }, { id: 'C3', text: 'Columns are aligned at 1280 px.', kind: 'checkable' }] }, 'person', T1)
+    expect(reworded.marks.map(mark => mark.state)).toEqual(['resolved', 'open'])
+    expect(readerScope(reworded, hash)).toEqual({ full: false, body: false, criteria: ['C3'] })
+    // A criterion that is added or dropped reopens the question of coverage, so the body is read again.
+    const fewer = proposeIntent(applyReaderPass(reworded, [], hash, T1), { criteria: [{ id: 'C1', text: marked.criteria[0]!.text }, { id: 'C3', text: 'Columns are aligned at 1280 px.' }] }, 'person', T1)
+    expect(readerScope(fewer, hash)).toEqual({ full: false, body: true, criteria: [] })
+    // The other mark is dismissed by the person: it stays written and no longer blocks.
+    const dismissed = dismissMark(applyReaderPass(reworded, [], hash, T1), 'M2', T1)
+    expect(saveSpec(dismissed, T1)).toMatchObject({ state: 'saved', savedAt: T1 })
+    expect(dismissed.marks[1]).toMatchObject({ state: 'dismissed', dismissedAt: T1 })
+  })
+
+  it('settles a mark with the criterion the agent adds or rewords for it, which still waits for the person', () => {
+    const accepted = acceptCriteria(intent(), undefined, T0)
+    const marked = applyReaderPass(accepted, [{ about: 'coverage', text: 'Nothing says what happens with an empty list.' }, { about: 'question', text: 'Which key stores the best time?' }, { about: 'criterion', criterionId: 'C3', text: '"tidy" cannot be observed.' }], hash, T0)
+    const kept = marked.criteria.map(criterion => ({ id: criterion.id, text: criterion.text }))
+    // A new criterion answers the coverage mark: the mark is settled, the wording is the agent's and waits.
+    const added = proposeIntent(marked, { criteria: [...kept, { text: 'An empty list shows "Nothing yet".', answers: ['M1'] }] }, 'agent', T1)
+    expect(added.marks.map(mark => [mark.id, mark.state, mark.answeredBy])).toEqual([['M1', 'resolved', 'C4'], ['M2', 'open', undefined], ['M3', 'open', undefined]])
+    expect(added.criteria.find(criterion => criterion.id === 'C4')).toMatchObject({ accepted: false, proposedBy: 'agent' })
+    // One reworded criterion answers a mark of another kind too, as one item.
+    const reworded = changeIntentItem(added, { criterion: 'C2', text: 'The best time is kept apart from the score records.', answers: 'M2' }, 'agent', T1)
+    expect(reworded.marks.find(mark => mark.id === 'M2')).toMatchObject({ state: 'resolved', answeredBy: 'C2' })
+    // A criterion this change leaves as it was answers nothing: the person judges and dismisses.
+    expect(code(() => proposeIntent(reworded, { criteria: reworded.criteria.map(criterion => criterion.id === 'C1' ? { id: 'C1', text: criterion.text, answers: ['M3'] } : { id: criterion.id, text: criterion.text }) }, 'agent', T1))).toBe('invalid-state')
+    expect(code(() => changeIntentItem(reworded, { text: 'Anything else.', answers: ['M9'] }, 'agent', T1))).toBe('unknown-mark')
+    // Nothing else moves: the reworded criterion's own marks resolve as before.
+    expect(reworded.marks.find(mark => mark.id === 'M3')!.state).toBe('open')
+  })
+
+  it('cannot be saved without having been read, nor built before it is saved', () => {
+    const accepted = acceptCriteria(intent(), undefined, T0)
+    expect(code(() => saveSpec(accepted, T1))).toBe('not-sufficient')
+    expect(code(() => startBuilding(accepted, 'live', T1))).toBe('not-saved')
+    expect(code(() => recordDecision(accepted, { text: 'x', reason: 'y', by: 'agent' }, T1))).toBe('not-saved')
+  })
+
+  it('comes out of a card from before criteria existed', () => {
+    const record = intentFromLegacy(12, T0, { title: 'Old spec', description: 'Long text.', intent: { problem: 'P', outcome: 'O', successSignals: ['Users export.'], constraints: ['Keep API.'] }, nonGoals: ['No Excel.'] })
+    expect(record).toMatchObject({ id: 12, state: 'intent', problem: 'P', outcome: 'O', constraints: ['Keep API.'], outOfScope: ['No Excel.'] })
+    expect(record.criteria).toEqual([{ id: 'C1', text: 'Users export.', kind: 'checkable', accepted: false, proposedBy: 'agent' }])
+  })
+})
+
+describe('a saved Spec', () => {
+  it('no longer takes a new wording: only amendments', () => {
+    expect(code(() => proposeIntent(saved(), { title: 'Other' }, 'person', T1))).toBe('not-an-intent')
+  })
+
+  it('records decisions with a stable id and refuses one without its reason', () => {
+    const first = recordDecision(saved(), { text: 'Comma as separator.', reason: 'It is the standard.', by: 'agent', criteria: ['C2'] }, T1)
+    expect(first.decision).toMatchObject({ id: 'D1', by: 'agent', criteria: ['C2'] })
+    expect(recordDecision(first.record, { text: 'UTF-8 with BOM.', reason: 'Excel opens it.', by: 'agent' }, T1).decision.id).toBe('D2')
+    expect(code(() => recordDecision(saved(), { text: 'x', reason: ' ', by: 'agent' }, T1))).toBe('reason-required')
+    expect(code(() => recordDecision(saved(), { text: 'x', reason: 'y', by: 'agent', criteria: ['C9'] }, T1))).toBe('unknown-criterion')
+  })
+
+  it('applies an amendment at once when the agent is alone, and waits for the person when it is not', () => {
+    const alone = amend(saved(), { change: 'changed', criterionId: 'C2', text: 'The CSV has every column.', reason: 'Visible columns are not known server-side.', by: 'agent' }, 'alone', T1)
+    expect(alone.amendment).toMatchObject({ id: 'A1', state: 'applied', before: 'The CSV has the visible columns and respects the filters.', after: 'The CSV has every column.' })
+    expect(alone.record.criteria[1]!.text).toBe('The CSV has every column.')
+    const live = amend(saved(), { change: 'added', text: 'It exports 10,000 customers in under 10 seconds.', reason: 'Size was not covered.', by: 'agent' }, 'live', T1)
+    expect(live.amendment).toMatchObject({ id: 'A1', criterionId: 'C4', state: 'pending' })
+    expect(live.record.criteria.map(criterion => criterion.id)).toEqual(['C1', 'C2', 'C3'])
+    expect(decideAmendment(live.record, 'A1', true, T1).criteria.map(criterion => criterion.id)).toEqual(['C1', 'C2', 'C3', 'C4'])
+    expect(decideAmendment(live.record, 'A1', false, T1)).toMatchObject({ amendments: [{ state: 'rejected' }] })
+    // The person's own amendment needs nobody's answer.
+    expect(amend(saved(), { change: 'retired', criterionId: 'C3', reason: 'Not needed.', by: 'person' }, 'live', T1).amendment.state).toBe('applied')
+  })
+
+  it('refuses an amendment without a reason, of an unknown criterion, or that leaves no criterion', () => {
+    expect(code(() => amend(saved(), { change: 'retired', criterionId: 'C1', reason: '', by: 'agent' }, 'alone', T1))).toBe('reason-required')
+    expect(code(() => amend(saved(), { change: 'changed', criterionId: 'C8', text: 'x', reason: 'y', by: 'agent' }, 'alone', T1))).toBe('unknown-criterion')
+    let record = saved()
+    record = amend(record, { change: 'retired', criterionId: 'C1', reason: 'r', by: 'agent' }, 'alone', T1).record
+    record = amend(record, { change: 'retired', criterionId: 'C2', reason: 'r', by: 'agent' }, 'alone', T1).record
+    expect(activeCriteria(record).map(criterion => criterion.id)).toEqual(['C3'])
+    expect(code(() => amend(record, { change: 'retired', criterionId: 'C3', reason: 'r', by: 'agent' }, 'alone', T1))).toBe('last-criterion')
+    // A retired criterion keeps its id; the next one added does not take it.
+    expect(amend(record, { change: 'added', text: 'New one.', reason: 'r', by: 'agent' }, 'alone', T1).amendment.criterionId).toBe('C4')
+  })
+
+  it('takes the proof that fits each kind of criterion', () => {
+    const command = { repositoryId: 'app', command: 'npx', args: ['vitest', 'run', 'export.test.ts'] }
+    const proven = registerProof(saved(), { criterionId: 'C1', kind: 'test', command }, T1)
+    expect(proven.proofs).toEqual([{ criterionId: 'C1', kind: 'test', command, registeredAt: T1 }])
+    expect(code(() => registerProof(saved(), { criterionId: 'C1', kind: 'note', note: 'Look at it.' }, T1))).toBe('proof-mismatch')
+    expect(code(() => registerProof(saved(), { criterionId: 'C3', kind: 'test', command }, T1))).toBe('proof-mismatch')
+    expect(code(() => registerProof(saved(), { criterionId: 'C1', kind: 'test' }, T1))).toBe('missing-field')
+    expect(code(() => registerProof(saved(), { criterionId: 'C9', kind: 'test', command }, T1))).toBe('unknown-criterion')
+    expect(registerProof(saved(), { criterionId: 'C3', kind: 'note', note: 'Open the list; nothing should overlap.' }, T1).proofs[0]).toMatchObject({ kind: 'note' })
+    // A proof of a criterion whose wording changes has to be shown again.
+    const passed = markProofsPassed(proven, ['C1'], 'hash-1', T1)
+    expect(passed.proofs[0]).toMatchObject({ passedOn: 'hash-1' })
+    expect(amend(passed, { change: 'changed', criterionId: 'C1', text: 'Other.', reason: 'r', by: 'person' }, 'live', T1).record.proofs[0]!.passedOn).toBeUndefined()
+  })
+
+  it('lists what stands between it and a delivery, in the gate’s order', () => {
+    const command = { repositoryId: 'app', command: 'npm', args: ['test'] }
+    let record = saved()
+    expect(deliveryGaps(record, 'h1', undefined).map(gap => gap.kind)).toEqual(['proof', 'verification', 'review'])
+    record = registerProof(registerProof(registerProof(record, { criterionId: 'C1', kind: 'test', command }, T1), { criterionId: 'C2', kind: 'test', command }, T1), { criterionId: 'C3', kind: 'note', note: 'Look.' }, T1)
+    expect(deliveryGaps(record, 'h1', { candidateHash: 'h0', deliverable: true, status: 'passed' }).map(gap => gap.kind)).toEqual(['verification', 'review'])
+    expect(deliveryGaps(record, 'h1', { candidateHash: 'h1', deliverable: false, status: 'failed' })[0]).toMatchObject({ kind: 'verification', text: expect.stringContaining('failed') })
+    const reviewed = applyReview(record, { kind: 'full', candidateHash: 'h1', summary: 'One problem.', findings: [{ blocking: true, about: 'proof', ref: 'C2', text: 'The test does not check the filters.', file: 'export.test.ts', line: 12 }, { blocking: false, about: 'defect', text: 'A typo.' }] }, T1)
+    expect(reviewed.round).toMatchObject({ round: 1, approved: false })
+    expect(deliveryGaps(reviewed.record, 'h1', { candidateHash: 'h1', deliverable: true, status: 'passed' })).toEqual([{ kind: 'findings', refs: ['R1'], text: 'R1 is a review finding that blocks.' }])
+    const checked = applyReview(reviewed.record, { kind: 'check', candidateHash: 'h2', summary: 'Fixed.', findings: [], closed: ['R1'] }, T1)
+    expect(checked.round.approved).toBe(true)
+    expect(openFindings(checked.record).map(finding => finding.id)).toEqual(['R2'])
+    expect(deliveryGaps(checked.record, 'h2', { candidateHash: 'h2', deliverable: true, status: 'passed' })).toEqual([])
+    // Content that moves after the review needs to be looked at again.
+    expect(deliveryGaps(checked.record, 'h3', { candidateHash: 'h3', deliverable: true, status: 'passed' }).map(gap => gap.kind)).toEqual(['review'])
+    const pending = amend(checked.record, { change: 'added', text: 'More.', reason: 'r', by: 'agent' }, 'live', T1).record
+    expect(deliveryGaps(pending, 'h2', { candidateHash: 'h2', deliverable: true, status: 'passed' }).map(gap => gap.kind)).toEqual(['amendment'])
+  })
+
+  it('gets one full review and then at most two that only check', () => {
+    let record = saved()
+    expect(nextReview(record)).toBe('full')
+    record = applyReview(record, { kind: 'full', candidateHash: 'h', summary: 's', findings: [{ blocking: true, about: 'defect', text: 'x' }] }, T1).record
+    expect(nextReview(record)).toBe('check')
+    record = applyReview(record, { kind: 'check', candidateHash: 'h', summary: 's', findings: [] }, T1).record
+    expect(nextReview(record)).toBe('check')
+    record = applyReview(record, { kind: 'check', candidateHash: 'h', summary: 's', findings: [] }, T1).record
+    expect(nextReview(record)).toBe('exhausted')
+    // A new full review, which only the person asks for, opens two more checks.
+    record = applyReview(record, { kind: 'full', candidateHash: 'h', summary: 's', findings: [] }, T1).record
+    expect(nextReview(record)).toBe('check')
+  })
+
+  it('carries the project’s rules, and the person can change any of them for it', () => {
+    const record = saved()
+    expect(effectiveRules(DEFAULT_SPEC_RULES, record.rules)).toEqual(DEFAULT_SPEC_RULES)
+    const longer = setRule(record, 'budget', { minutes: 600, spendUsd: 30 }, T1)
+    expect(effectiveRules(DEFAULT_SPEC_RULES, longer.rules).budget).toEqual({ minutes: 600, spendUsd: 30 })
+    expect(longer.ruleChanges).toEqual([{ at: T1, rule: 'budget', value: { minutes: 600, spendUsd: 30 } }])
+    expect(effectiveRules(DEFAULT_SPEC_RULES, setRule(longer, 'noProgress', null, T1).rules).noProgress).toBeNull()
+    expect(effectiveRules(DEFAULT_SPEC_RULES, setRule(longer, 'budget', undefined, T1).rules).budget).toEqual(DEFAULT_SPEC_RULES.budget)
+    expect(code(() => setRule(record, 'budget', { minutes: -1, spendUsd: null }, T1))).toBe('invalid-rule')
+    expect(code(() => setRule(record, 'noProgress', { warnAt: 4, stopAt: 2 }, T1))).toBe('invalid-rule')
+    expect(code(() => setRule(record, 'speed', true, T1))).toBe('unknown-rule')
+  })
+
+  it('moves from saved to built, stopped, delivered and closed, and shows on the board accordingly', () => {
+    let record = saved()
+    expect(boardStatus(intent().state)).toBe('draft')
+    expect(boardStatus(record.state)).toBe('todo')
+    record = startBuilding(record, 'alone', T1, 'conversation-1')
+    expect(record).toMatchObject({ state: 'building', mode: 'alone', conversationId: 'conversation-1' })
+    record = stopBuilding(record, { rule: 'budget', reason: 'Four hours of work were used.' }, T1)
+    expect(record).toMatchObject({ state: 'stopped', stop: { rule: 'budget' } })
+    expect(boardStatus(record.state)).toBe('in_progress')
+    record = startBuilding(record, 'live', T1)
+    expect(record.stop).toBeUndefined()
+    record = markDelivered(record, { branch: 'spec/7', prUrl: 'https://example.test/pr/1', commit: 'abc' }, T1)
+    expect(record).toMatchObject({ state: 'delivered', delivery: { commits: ['abc'], prUrl: 'https://example.test/pr/1' } })
+    // Delivering again after more work adds to the same delivery.
+    record = markDelivered(startBuilding(record, 'alone', T1), { commit: 'def' }, T1)
+    expect(record).toMatchObject({ state: 'delivered', delivery: { commits: ['abc', 'def'], prUrl: 'https://example.test/pr/1' } })
+    expect(boardStatus(record.state)).toBe('on_review')
+    expect(closeSpec(record, T1).state).toBe('closed')
+    expect(code(() => closeSpec(saved(), T1))).toBe('invalid-state')
+    expect(code(() => stopBuilding(saved(), { rule: 'person', reason: 'x' }, T1))).toBe('not-building')
+  })
+
+  it('is discarded and taken up again where it was: saved if it had been, an Intent otherwise', () => {
+    const stopped = stopBuilding(startBuilding(saved(), 'alone', T1), { rule: 'budget', reason: 'Out of time.' }, T1)
+    const restored = restoreSpec(discardSpec(stopped, T1), T1)
+    expect(restored).toMatchObject({ state: 'saved', criteria: stopped.criteria, mode: 'alone' })
+    expect(restored.stop).toBeUndefined()
+    expect(restoreSpec(discardSpec(intent(), T1), T1).state).toBe('intent')
+    expect(code(() => restoreSpec(saved(), T1))).toBe('invalid-state')
+    expect(code(() => discardSpec(closeSpec(markDelivered(startBuilding(saved(), 'live', T1), { prUrl: 'https://example.test/pr/1' }, T1), T1), T1))).toBe('invalid-state')
+  })
+
+  it('follows its card only where a move by hand means something for it', () => {
+    const building = startBuilding(saved(), 'live', T1), delivered = markDelivered(building, { prUrl: 'https://example.test/pr/1' }, T1)
+    // Where the Spec already is: nothing to do.
+    expect(followCardMove(building, 'in_progress', T1)).toBe(building)
+    expect(followCardMove(building, 'cancelled', T1).state).toBe('discarded')
+    expect(followCardMove(delivered, 'done', T1).state).toBe('closed')
+    expect(followCardMove(discardSpec(building, T1), 'todo', T1).state).toBe('saved')
+    // A Spec is not closed before it is delivered, and its column is not chosen by hand.
+    expect(code(() => followCardMove(building, 'done', T1))).toBe('invalid-state')
+    expect(code(() => followCardMove(building, 'todo', T1))).toBe('invalid-state')
+    expect(code(() => followCardMove(saved(), 'in_progress', T1))).toBe('invalid-state')
+  })
+
+  it('reads as a document', () => {
+    let record = registerProof(saved(), { criterionId: 'C1', kind: 'test', command: { repositoryId: 'app', command: 'npm', args: ['test'] } }, T1)
+    record = recordDecision(record, { text: 'Comma as separator.', reason: 'It is the standard.', by: 'agent' }, T1).record
+    record = amend(record, { change: 'retired', criterionId: 'C3', reason: 'Not needed.', by: 'person' }, 'live', T1).record
+    const text = renderSpecMarkdown(setRule(record, 'budget', { minutes: 60, spendUsd: null }, T1), DEFAULT_SPEC_RULES)
+    expect(text).toContain('# Export customers')
+    expect(text).toContain('- **C1** There is an Export button in the list. _(proof: test `npm test`)_')
+    expect(text).toContain('~~It looks tidy.~~')
+    expect(text).toContain('- **D1** Comma as separator.')
+    expect(text).toContain('- **A1** retired C3')
+    expect(text).toContain('Budget: 60 minutes, no spend limit (changed for this Spec)')
+  })
+})

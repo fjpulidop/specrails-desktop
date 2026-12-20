@@ -3,7 +3,7 @@ vi.mock('../../../auth', () => ({ loadOrGenerateToken: () => 'v2-wp2-projects-te
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { createHarness, call, type Harness } from '../__fixtures__/harness'
 import { registerV2Surface } from '../index'
-import { buildToolSpecs } from '../../tools/catalog'
+import { projectsTool } from './projects'
 import { approxTokens } from '../core/size-guard'
 import { addProject, listProjects, setDesktopSetting } from '../../../desktop-db'
 import { setAgentGithubPortForTests } from '../../../modules/repository-access/adapters/runtime'
@@ -22,7 +22,7 @@ let client: Client
 async function boot(projects?: Array<{ id: string; slug: string; name: string; path: string }>) {
   h = createHarness({ projects: projects ?? [{ id: 'p1', slug: 'shop-api', name: 'Shop API', path: '/tmp/v2-shop-api' }, { id: 'p2', slug: 'shop-web', name: 'Shop Web', path: '/tmp/v2-shop-web' }, { id: 'p3', slug: 'blog', name: 'Blog', path: '/tmp/v2-blog' }] })
   desktop = await startDesktop(h)
-  registerV2Surface(h.server, h.ctx, buildToolSpecs(), { inApp: false })
+  registerV2Surface(h.server, h.ctx, { inApp: false })
   client = await h.connect()
 }
 beforeEach(async () => { await boot() })
@@ -54,23 +54,22 @@ describe('list / get / select', () => {
     expect(after.envelope.refs).toEqual({ default: 'project:blog' })
   })
 
-  it('get answers identity, repositories and default; detail adds settings and setup with offers', async () => {
-    desktop.on('GET', '/projects/p1/settings', { integrationBranch: 'develop', orchestratorModel: 'sonnet', allowSubagents: false, reviewWipLimit: 2, prePrompt: 'secret prompt text' })
-    desktop.on('GET', '/projects/p1/setup/checkpoints', { checkpoints: [{ key: 'a', name: 'Agents', status: 'done' }, { key: 'b', name: 'Commands', status: 'pending' }], isInstalling: false, isSettingUp: false, tier: 'quick', logLines: ['one', 'two'] })
+  it('get answers identity, repositories and default; detail adds a glance at its settings', async () => {
+    desktop.on('GET', '/projects/p1/settings', { integrationBranch: 'develop', allowSubagents: false, worktreeEnvPassthrough: ['NPM_TOKEN'], agentAuditRetentionDays: 30 })
     const summary = await projects({ action: 'get', project: 'Shop API' })
     expect(summary.envelope.data).toMatchObject({ ref: 'project:shop-api', repositories: [{ ref: expect.stringMatching(/^repository:shop-api\//), primary: true }], default: false })
     expect(summary.envelope.data.settings).toBeUndefined()
     const detail = await projects({ action: 'get', project: 'shop-api', view: 'detail' })
-    expect(detail.envelope.data.settings).toEqual({ integrationBranch: 'develop', orchestratorModel: 'sonnet', allowSubagents: false, reviewWipLimit: 2 })
-    expect(detail.envelope.data.setup).toMatchObject({ installing: false, done: 1, total: 2, logTail: ['one', 'two'] })
-    expect(detail.envelope.state.offers.map((offer: { id: string }) => offer.id)).toEqual(['provision', 'assemble'])
+    expect(detail.envelope.data.settings).toEqual({ integrationBranch: 'develop', allowSubagents: false, worktreeEnvPassthrough: ['NPM_TOKEN'] })
+    expect(detail.envelope.data.setup).toBeUndefined()
+    expect(desktop.calls.some((c) => c.path.includes('/setup/'))).toBe(false)
   })
 
-  it('resolves fuzzily: ambiguous with choices, unknown with choices, v1 projectId too', async () => {
+  it('resolves fuzzily: ambiguous with choices, unknown with choices, an id too', async () => {
     const ambiguous = await projects({ action: 'get', project: 'shop' })
     expect(ambiguous.envelope.error).toMatchObject({ code: 'ambiguous', choices: [{ slug: 'shop-api' }, { slug: 'shop-web' }] })
     expect((await projects({ action: 'get', project: 'zzz' })).envelope.error.code).toBe('not_found')
-    expect((await projects({ action: 'get', projectId: 'p3' })).envelope.data.slug).toBe('blog')
+    expect((await projects({ action: 'get', project: 'p3' })).envelope.data.slug).toBe('blog')
     expect((await projects({ action: 'get' })).envelope.error.code).toBe('ambiguous')
   })
 
@@ -118,11 +117,11 @@ describe('list / get / select', () => {
   })
 })
 
-describe('add / clone / provision / install', () => {
+describe('add / clone', () => {
   it('add registers through POST /projects and can make it the default', async () => {
     desktop.on('POST', '/projects', (req: Req, res: Res) => {
       addProject(h.db, { id: 'p9', slug: 'new-app', name: 'New App', path: String(req.body.path) } as never)
-      res.status(201).json({ project: { id: 'p9', slug: 'new-app', name: 'New App', path: req.body.path, providers: ['claude'] }, has_specrails: false })
+      res.status(201).json({ project: { id: 'p9', slug: 'new-app', name: 'New App', path: req.body.path, providers: ['claude'] } })
     })
     const { envelope } = await projects({ action: 'add', path: '/tmp/new-app', name: 'New App', options: { providers: ['claude', 'codex'], select: true } })
     expect(envelope).toMatchObject({ ok: true, data: { project: { ref: 'project:new-app' } }, refs: { project: 'project:new-app' } })
@@ -171,34 +170,9 @@ describe('add / clone / provision / install', () => {
     expect((await projects({ action: 'clone', url: 'https://github.com/acme/repo' })).envelope.error.code).toBe('invalid_input')
   })
 
-  it('provision runs the quick setup of every provider without a confirmation (offline, $0)', async () => {
-    desktop.on('POST', '/projects/p1/setup/install', (_req: Req, res: Res) => { res.status(202).json({ ok: true }) })
-    desktop.on('POST', '/projects/p1/setup/install-config', { ok: true })
-    const dry = await projects({ action: 'provision', project: 'shop-api', dryRun: true })
-    expect(dry.envelope.data.preview).toMatchObject({ cost: { forecastUsd: [0, 0], runs: 1 }, effect: expect.stringContaining('quick, offline') })
-    expect(dry.envelope.data.confirmToken).toBeUndefined()
-    const { envelope } = await projects({ action: 'provision', project: 'shop-api', options: { config: { agents: ['dev'], tier: 'full' } } })
-    expect(envelope).toMatchObject({ ok: true, data: { installing: true, providers: ['claude'] } })
-    expect(posts()).toEqual([
-      ['POST', '/projects/p1/setup/install-config', { agents: ['dev'], tier: 'quick', provider: 'claude' }],
-      ['POST', '/projects/p1/setup/install', { all: true }],
-    ])
-  })
-
-  it('provision with assemble retries the background workspace assembly', async () => {
-    desktop.on('POST', '/projects/p1/assemble-retry', (_req: Req, res: Res) => { res.status(202).json({ retrying: ['claude'] }) })
-    const { envelope } = await projects({ action: 'provision', project: 'shop-api', options: { assemble: true } })
-    expect(envelope.data).toMatchObject({ assembling: ['claude'] })
-  })
-
-  it('install_status reads the checkpoints with offers; abort_install stops it', async () => {
-    desktop.on('GET', '/projects/p1/setup/checkpoints', { checkpoints: [{ key: 'a', name: 'Agents', status: 'running' }], isInstalling: true, logLines: ['x'] })
-    desktop.on('POST', '/projects/p1/setup/abort', { ok: true })
-    const status = await projects({ action: 'install_status', project: 'shop-api' })
-    expect(status.envelope).toMatchObject({ data: { installing: true, done: 0, total: 1 }, state: { status: 'running', offers: [{ id: 'abort_install' }] } })
-    expect(status.envelope.data.logTail).toBeUndefined()
-    expect((await projects({ action: 'install_status', project: 'shop-api', view: 'detail' })).envelope.data.logTail).toEqual(['x'])
-    expect((await projects({ action: 'abort_install', project: 'shop-api' })).envelope.data.aborted).toBe(true)
+  it('has no setup action left (provision, install_status, abort_install)', () => {
+    expect(Object.keys(projectsTool.actions)).not.toEqual(expect.arrayContaining(['provision']))
+    for (const gone of ['provision', 'install_status', 'abort_install']) expect(projectsTool.actions).not.toHaveProperty(gone)
   })
 })
 
@@ -284,5 +258,11 @@ describe('sample project and prerequisites', () => {
     const { envelope } = await projects({ action: 'prerequisites' })
     expect(envelope.summary).toBe('Missing required tools: Git.')
     expect(envelope.data.items[0]).toEqual({ key: 'node', kind: 'tool', label: 'Node.js', required: true, installed: true, version: '22.1.0', minVersion: '20.19.0' })
+  })
+
+  it('prerequisites recheck probes again instead of reading the last check', async () => {
+    desktop.on('GET', /^\/setup-prerequisites/, { ok: true, platform: 'darwin', prerequisites: [], missingRequired: [] })
+    await projects({ action: 'prerequisites', options: { recheck: true } })
+    expect(desktop.calls.filter((c) => c.path.startsWith('/setup-prerequisites')).map((c) => c.path)).toEqual(['/setup-prerequisites?refresh=1'])
   })
 })

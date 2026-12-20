@@ -3,7 +3,8 @@ import { SPEC_DRAG_TYPE, readSpecDrag, insertDroppedSpec } from '../../lib/agent
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { LocalTicket, TicketStatus } from '../../../../types'
-import { AgentModeSpecsPane, groupSpecs } from '../AgentModeSpecsPane'
+import type { SpecState, SpecSummary } from '../../../specs/lib/spec-record'
+import { AgentModeSpecsPane, groupSpecs, specRowTone } from '../AgentModeSpecsPane'
 
 const state = vi.hoisted(() => ({
   tickets: [] as unknown[],
@@ -22,26 +23,21 @@ vi.mock('../../context/AgentWorkspaceContext', () => ({
   useAgentWorkspace: () => ({ closeSpecsPane: state.closeSpecsPane }),
 }))
 const live = vi.hoisted(() => ({
-  decisions: new Map<number, unknown>(),
+  summaries: new Map<number, unknown>(),
   activeId: 'mission-1' as string | null,
   openMission: vi.fn(),
-  conversations: [] as Array<{ id: string; created_at: string; archivedAt?: string | null }>,
-  archiveScope: 'active' as 'active' | 'archived' | 'all',
 }))
-vi.mock('../../../delivery/context/RailPrDecisionContext', () => ({
-  useRailPrDecisions: () => ({ decisions: live.decisions }),
-}))
+// What each Spec's record says: the pane reads the state from here, not from the card.
+vi.mock('../../../specs/hooks/useSpecSummaries', () => ({ useSpecSummaries: () => live.summaries }))
 vi.mock('../../context/AgentChatContext', () => ({
-  useAgentChat: () => ({ active: live.activeId ? { id: live.activeId } : null, prefetchConversation: vi.fn(), conversations: live.conversations, archiveScope: live.archiveScope }),
+  useAgentChat: () => ({ active: live.activeId ? { id: live.activeId } : null, prefetchConversation: vi.fn() }),
 }))
 vi.mock('../../hooks/useOpenMission', () => ({ useOpenMission: () => live.openMission }))
 
-function building(ticketIds: number[], railIndex: number, originConversationId: string | null) {
-  return {
-    prDeliveryId: `d-${railIndex}`, railIndex, railKey: 'r', ticketIds, baseBranch: 'main', branch: null, prUrl: null,
-    prNumber: null, prState: 'none', decision: 'building', runIds: [`run-${railIndex}`], originConversationId,
-  }
+function record(id: number, state: SpecState, over: Partial<SpecSummary> = {}): SpecSummary {
+  return { id, state, title: `Spec ${id}`, criteria: { total: 2, accepted: 2, proven: 0, judgement: 0 }, decisions: 0, amendments: { applied: 0, pending: 0 }, marks: 0, findings: { open: 0, blocking: 0 }, ...over }
 }
+const held = (...records: SpecSummary[]): Map<number, SpecSummary> => new Map(records.map((item) => [item.id, item]))
 
 function spec(id: number, status: TicketStatus, title = `Spec ${id}`): LocalTicket {
   return { id, title, status } as LocalTicket
@@ -105,101 +101,58 @@ describe('AgentModeSpecsPane', () => {
     state.tickets = []
     state.isLoading = false
     state.newTicketIds = new Set()
-    live.decisions = new Map()
+    live.summaries = new Map()
     live.activeId = 'mission-1'
-    live.conversations = []
-    live.archiveScope = 'all'
   })
 
-  it('skips an archived mission for the shortcut, but uses it when it is the only one', () => {
-    state.tickets = [spec(15, 'in_progress', 'Shared spec')]
-    live.archiveScope = 'active'
-    live.conversations = [{ id: 'mission-live', created_at: '2026-11-10T09:00:00Z' }]
-    // 'mission-archived' is newer but missing from the active list ⇒ archived.
-    live.decisions = new Map([
-      [0, building([15], 0, 'mission-live')],
-      [1, building([15], 1, 'mission-archived')],
-    ])
-    const view = render(<AgentModeSpecsPane projectId="p1" draftKey="mission-1" />)
-    fireEvent.click(screen.getByRole('button', { name: /Open mission — On Rail 1/ }))
-    expect(live.openMission).toHaveBeenLastCalledWith('mission-live')
-
-    live.decisions = new Map([[1, building([15], 1, 'mission-archived')]])
-    view.rerender(<AgentModeSpecsPane projectId="p1" draftKey="mission-1" />)
-    fireEvent.click(screen.getByRole('button', { name: /Open mission — On Rail 2/ }))
-    expect(live.openMission).toHaveBeenLastCalledWith('mission-archived')
-  })
-
-  it('[spec:mission-specs-pane/specs-pane-shows-live-implementation] opens the most recently created mission when two missions have the spec', () => {
-    state.tickets = [spec(15, 'in_progress', 'Shared spec')]
-    live.conversations = [
-      { id: 'mission-new', created_at: '2026-11-15T11:00:00Z' },
-      { id: 'mission-old', created_at: '2026-11-14T09:00:00Z' },
-    ]
-    live.decisions = new Map([
-      [0, { ...building([15], 0, 'mission-new'), updatedAt: '2026-11-15T11:05:00Z' }],
-      [1, { ...building([15], 1, 'mission-old'), updatedAt: '2026-11-15T12:00:00Z' }],
-    ])
-    render(<AgentModeSpecsPane projectId="p1" draftKey="mission-1" />)
-    fireEvent.click(screen.getByRole('button', { name: /Open mission — On Rail 1/ }))
-    expect(live.openMission).toHaveBeenCalledWith('mission-new')
-  })
-
-  it('[spec:mission-specs-pane/specs-pane-shows-live-implementation] animates a spec being implemented and opens the mission implementing it', () => {
+  it('[spec:mission-specs-pane/specs-pane-shows-where-each-spec-stands] outlines a Spec being built and opens the mission building it', () => {
     state.tickets = [spec(15, 'in_progress', 'Hide sidebar buttons'), spec(4, 'todo', 'Idle spec')]
-    live.decisions = new Map([[4, building([15], 4, 'mission-other')]])
+    live.summaries = held(record(15, 'building', { mode: 'alone', conversationId: 'mission-other' }), record(4, 'saved'))
     const view = render(<AgentModeSpecsPane projectId="p1" draftKey="mission-1" />)
     const row = screen.getByRole('button', { name: /Hide sidebar buttons/ }).parentElement as HTMLElement
-    expect(row).toHaveAttribute('data-spec-activity', 'running')
-    expect(within(row).getByTestId('rail-track')).toBeInTheDocument()
-    expect(within(row).getByText('On Rail 5: in progress')).toHaveClass('sr-only')
-    fireEvent.click(within(row).getByRole('button', { name: /Open mission/ }))
+    expect(row).toHaveAttribute('data-spec-state', 'building')
+    expect(row).toHaveAttribute('data-spec-lit', 'working')
+    expect(within(row).getByText('On a rail')).toBeInTheDocument()
+    fireEvent.click(within(row).getByRole('button', { name: 'Open the mission of Spec #15' }))
     expect(live.openMission).toHaveBeenCalledWith('mission-other')
 
     const idle = screen.getByRole('button', { name: /Idle spec/ }).parentElement as HTMLElement
-    expect(idle).not.toHaveAttribute('data-spec-activity')
-    expect(within(idle).queryByTestId('rail-track')).toBeNull()
-    expect(view.container.querySelectorAll('[data-spec-activity-link]')).toHaveLength(1)
+    expect(idle).toHaveAttribute('data-spec-state', 'saved')
+    expect(idle).not.toHaveAttribute('data-spec-lit')
+    expect(view.container.querySelectorAll('[data-spec-mission-link]')).toHaveLength(1)
   })
 
-  it('focuses the run card when the spec is implemented by the open mission', () => {
-    state.tickets = [spec(15, 'in_progress', 'Here')]
-    live.decisions = new Map([[0, building([15], 0, 'mission-1')]])
-    const seen: unknown[] = []
-    const listener = (event: Event) => seen.push((event as CustomEvent).detail)
-    window.addEventListener('specrails:focus-pr-card', listener)
-    try {
-      render(<AgentModeSpecsPane projectId="p1" draftKey="mission-1" />)
-      fireEvent.click(screen.getByRole('button', { name: /Show run/ }))
-      expect(live.openMission).not.toHaveBeenCalled()
-      expect(seen).toEqual([{ prDeliveryId: 'd-0', runIds: ['run-0'], conversationId: 'mission-1' }])
-    } finally {
-      window.removeEventListener('specrails:focus-pr-card', listener)
-    }
+  it('offers no way to the mission when the Spec belongs to the one being looked at, or is closed', () => {
+    state.tickets = [spec(15, 'in_progress', 'Here'), spec(16, 'done', 'Long gone')]
+    live.summaries = held(record(15, 'building', { conversationId: 'mission-1' }), record(16, 'closed', { conversationId: 'mission-other' }))
+    const view = render(<AgentModeSpecsPane projectId="p1" draftKey="mission-1" />)
+    fireEvent.click(screen.getByRole('button', { name: /Closed/ }))
+    expect(screen.getByRole('button', { name: /Long gone/ })).toBeInTheDocument()
+    expect(view.container.querySelectorAll('[data-spec-mission-link]')).toHaveLength(0)
   })
 
-  it('opens the run log for a dashboard launch with no mission', () => {
-    state.tickets = [spec(15, 'in_progress', 'Dashboard run')]
-    live.decisions = new Map([[2, building([15], 2, null)]])
-    const seen: unknown[] = []
-    const listener = (event: Event) => seen.push((event as CustomEvent).detail)
-    window.addEventListener('specrails:mission-open-run', listener)
-    try {
-      render(<AgentModeSpecsPane projectId="p1" draftKey="mission-1" />)
-      fireEvent.click(screen.getByRole('button', { name: /Show run/ }))
-      expect(seen).toEqual([{ projectId: 'p1', jobId: 'run-2' }])
-    } finally {
-      window.removeEventListener('specrails:mission-open-run', listener)
-    }
-  })
-
-  it('marks a live Intent spec and links to its mission without a rail track', () => {
-    state.tickets = [{ ...spec(7, 'in_progress', 'Intent spec'), metadata: { flow: { state: 'active', conversationId: 'intent-mission' } } } as LocalTicket]
+  it('[spec:mission-specs-pane/specs-pane-shows-where-each-spec-stands] lights a Spec that waits for the person, naming the rule that stopped it', () => {
+    state.tickets = [spec(7, 'in_progress', 'Stopped spec'), spec(8, 'in_progress', 'Asks for a change')]
+    live.summaries = held(
+      record(7, 'stopped', { mode: 'alone', stop: { rule: 'budget', reason: 'The limit ran out.', at: '2026-12-19T10:00:00Z' } }),
+      record(8, 'building', { amendments: { applied: 0, pending: 1 } }),
+    )
     render(<AgentModeSpecsPane projectId="p1" draftKey="mission-1" />)
-    const row = screen.getByRole('button', { name: /Intent spec/ }).parentElement as HTMLElement
-    expect(row).toHaveAttribute('data-spec-activity', 'running')
-    fireEvent.click(within(row).getByRole('button', { name: /Open mission — In Intent/ }))
-    expect(live.openMission).toHaveBeenCalledWith('intent-mission')
+    const stopped = screen.getByRole('button', { name: /Stopped spec/ }).parentElement as HTMLElement
+    expect(stopped).toHaveAttribute('data-spec-lit', 'blocked')
+    expect(within(stopped).getByText('Stopped: Limit')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Asks for a change/ }).parentElement).toHaveAttribute('data-spec-lit', 'needs-input')
+  })
+
+  it('outlines only what is being built or waits for the person', () => {
+    const quiet = { amendments: { applied: 0, pending: 0 } }
+    expect(specRowTone('intent', { state: 'intent', ...quiet })).toBeNull()
+    expect(specRowTone('saved', { state: 'saved', ...quiet })).toBeNull()
+    expect(specRowTone('delivered', { state: 'delivered', ...quiet })).toBeNull()
+    expect(specRowTone('closed', undefined)).toBeNull()
+    expect(specRowTone('building', { state: 'building', ...quiet })).toBe('working')
+    expect(specRowTone('stopped', { state: 'stopped', ...quiet })).toBe('blocked')
+    expect(specRowTone('building', { state: 'building', amendments: { applied: 0, pending: 2 } })).toBe('needs-input')
   })
 
   it('[spec:mission-specs-pane/spec-detail-and-chat-reference] drags a spec into the mission draft, hides it, and restores it after removal or send', () => {
@@ -248,22 +201,31 @@ describe('AgentModeSpecsPane', () => {
     expect(screen.getByRole('button', { name: /Existing/ }).parentElement).not.toHaveAttribute('data-spec-arriving')
   })
 
-  it('[spec:mission-specs-pane/specs-pane-lists-the-project-backlog-with-status] orders open specs by progress and separates closed ones', () => {
-    const { open, closed } = groupSpecs([
-      spec(1, 'done'), spec(2, 'todo'), spec(3, 'in_progress'), spec(4, 'cancelled'), spec(5, 'on_review'), spec(6, 'draft'), spec(7, 'todo'),
-    ])
-    expect(open.map((s) => s.id)).toEqual([3, 5, 7, 2, 6])
+  it('[spec:mission-specs-pane/specs-pane-lists-the-project-backlog-with-status] orders open Specs by how far they are and separates closed ones', () => {
+    const cards = [spec(1, 'todo'), spec(2, 'todo'), spec(3, 'todo'), spec(4, 'todo'), spec(5, 'todo'), spec(6, 'todo'), spec(7, 'todo'), spec(8, 'todo')]
+    // The card's stored status is not what orders them: where each Spec stands is.
+    const { open, closed } = groupSpecs(cards, held(
+      record(1, 'closed'), record(2, 'saved'), record(3, 'building'), record(4, 'discarded'), record(5, 'delivered'), record(6, 'intent'), record(7, 'saved'), record(8, 'stopped'),
+    ))
+    expect(open.map((s) => s.id)).toEqual([8, 3, 5, 7, 2, 6])
     expect(closed.map((s) => s.id)).toEqual([4, 1])
   })
 
-  it('lists open specs with their status and keeps closed specs collapsed until expanded', () => {
+  it('reads a card from before Specs had criteria as an Intent, unless it is already done or cancelled', () => {
+    const { open, closed } = groupSpecs([spec(1, 'done'), spec(2, 'in_progress'), spec(3, 'cancelled'), spec(4, 'todo')])
+    expect(open.map((s) => s.id)).toEqual([4, 2])
+    expect(closed.map((s) => s.id)).toEqual([3, 1])
+  })
+
+  it('lists open Specs with where they stand and keeps closed ones collapsed until expanded', () => {
     state.tickets = [spec(1, 'done', 'Shipped thing'), spec(2, 'todo', 'Pending thing'), spec(3, 'in_progress', 'Running thing')]
+    live.summaries = held(record(1, 'closed'), record(2, 'saved'), record(3, 'building'))
     render(<AgentModeSpecsPane projectId="p1" draftKey="mission-1" />)
 
     const running = screen.getByRole('button', { name: /Running thing/ })
     expect(within(running).getByText('#3')).toBeInTheDocument()
-    expect(within(running).getByText('In progress')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Pending thing/ })).toBeInTheDocument()
+    expect(within(running).getByText('Being built')).toBeInTheDocument()
+    expect(within(screen.getByRole('button', { name: /Pending thing/ })).getByText('Saved')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Shipped thing/ })).not.toBeInTheDocument()
 
     const toggle = screen.getByRole('button', { name: /Closed/ })
@@ -286,12 +248,13 @@ describe('AgentModeSpecsPane', () => {
     expect(state.closeSpecsPane).toHaveBeenCalled()
   })
 
-  it('[spec:mission-specs-pane/specs-pane-lists-the-project-backlog-with-status] re-renders with the new status when useTickets emits a status change', () => {
+  it('[spec:mission-specs-pane/specs-pane-lists-the-project-backlog-with-status] shows the new state as soon as the Spec changes', () => {
     state.tickets = [spec(4, 'todo', 'Moving spec')]
+    live.summaries = held(record(4, 'saved'))
     const view = render(<AgentModeSpecsPane projectId="p1" draftKey="mission-1" />)
-    expect(within(screen.getByRole('button', { name: /Moving spec/ })).queryByText('In progress')).not.toBeInTheDocument()
-    state.tickets = [spec(4, 'in_progress', 'Moving spec')]
+    expect(within(screen.getByRole('button', { name: /Moving spec/ })).getByText('Saved')).toBeInTheDocument()
+    live.summaries = held(record(4, 'delivered'))
     view.rerender(<AgentModeSpecsPane projectId="p1" draftKey="mission-1" />)
-    expect(within(screen.getByRole('button', { name: /Moving spec/ })).getByText('In progress')).toBeInTheDocument()
+    expect(within(screen.getByRole('button', { name: /Moving spec/ })).getByText('Delivered')).toBeInTheDocument()
   })
 })

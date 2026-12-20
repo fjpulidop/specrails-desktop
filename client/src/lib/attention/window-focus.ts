@@ -6,7 +6,7 @@
  */
 import { isTauri } from '../tauri-shell'
 
-export const MAIN_WINDOW_LABEL = 'main'
+const MAIN_WINDOW_LABEL = 'main'
 
 export interface WindowFocus {
   /** Some window of this app has the keyboard focus. */

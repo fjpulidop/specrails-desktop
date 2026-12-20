@@ -1,6 +1,6 @@
 import { getAgentConversation, listAgentMessages, type AgentMessage } from '../../agents/runtime/agent-store'
 import { readSpecAddenda } from '../../specs/runtime/spec-addenda-core'
-import { getJob, getJobEvents, listJobs, type DbInstance } from '../../../db'
+import type { DbInstance } from '../../../db'
 import { getProject, listProjects, type ProjectRow } from '../../../desktop-db'
 import type { ProjectContext, ProjectRegistry } from '../../../project-registry'
 import { resolveProjectTicketsPath } from '../../../workspace-resolution'
@@ -25,7 +25,7 @@ export interface AgentContextReference {
 
 export type AgentContextRegistry = Pick<ProjectRegistry, 'getContext' | 'getProjectRow' | 'listContexts'>
 
-export interface AgentContextResolverDeps {
+interface AgentContextResolverDeps {
   desktopDb: DbInstance
   registry?: AgentContextRegistry | null
   fallbackProjectId?: string | null
@@ -33,7 +33,6 @@ export interface AgentContextResolverDeps {
 
 const MAX_BLOCK_CHARS = 28_000
 const MAX_DESCRIPTION_CHARS = 7_000
-const MAX_EVENT_PAYLOAD_CHARS = 1_200
 
 function safe(value: unknown, max = 240): string {
   if (value === null || value === undefined) return ''
@@ -89,25 +88,6 @@ function resolveProject(
     return { project, context }
   }
   return { project: null, context: null }
-}
-
-function resolveProjectForJob(
-  ref: AgentContextReference,
-  deps: AgentContextResolverDeps,
-): { project: ProjectRow | null; context: ProjectContext | null } {
-  const direct = resolveProject(ref, deps)
-  // A project id is an address, never a hint. Missing scoped entities must not
-  // silently resolve to an identically numbered item in another repository.
-  if (projectIdFor(ref, deps.fallbackProjectId)) return direct
-  const matches: Array<{ project: ProjectRow; context: ProjectContext }> = []
-  for (const context of deps.registry?.listContexts() ?? []) {
-    try {
-      if (getJob(context.db, ref.id)) matches.push({ project: context.project, context })
-    } catch {
-      /* ignore failed project db */
-    }
-  }
-  return matches.length === 1 ? matches[0] : direct
 }
 
 function ticketFileFor(project: ProjectRow): string {
@@ -188,24 +168,16 @@ function formatProjectOverview(
       acc[ticket.status] = (acc[ticket.status] ?? 0) + 1
       return acc
     }, {})
-    lines.push(`spec.counts: ${JSON.stringify(counts)}`)
+    // Sorted keys: the same counts are the same bytes whichever spec changed first (prompt caching).
+    lines.push(`spec.counts: ${JSON.stringify(Object.fromEntries(Object.entries(counts).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))))}`)
     const active = tickets
       .filter((ticket) => ticket.status !== 'done' && ticket.status !== 'cancelled')
-      .sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''))
+      .sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || '') || a.id - b.id)
       .slice(0, 8)
       .map((ticket) => `#${ticket.id} ${ticket.title} [${ticket.status}]`)
     if (active.length) lines.push(`active.specs:\n${active.map((item) => `- ${item}`).join('\n')}`)
   } catch {
     lines.push('specs: unavailable')
-  }
-  if (context) {
-    try {
-      const recentJobs = listJobs(context.db, { limit: 8 }).jobs
-        .map((job) => `- ${job.id.slice(0, 8)} [${job.status}] ${safe(job.command, 220)}`)
-      if (recentJobs.length) lines.push(`recent.jobs:\n${recentJobs.join('\n')}`)
-    } catch {
-      lines.push('jobs: unavailable')
-    }
   }
   return lines.join('\n')
 }
@@ -265,52 +237,6 @@ function formatTicket(
   return lines.join('\n')
 }
 
-function formatJob(
-  ref: AgentContextReference,
-  index: number,
-  deps: AgentContextResolverDeps,
-): string {
-  const { project, context } = resolveProjectForJob(ref, deps)
-  const lines = formatBase(ref, index)
-  if (!context) {
-    lines.push('resolution: project job database unavailable')
-    if (project) lines.push(`project.path: ${project.path}`)
-    return lines.join('\n')
-  }
-  const job = getJob(context.db, ref.id)
-  if (!job) {
-    lines.push(`resolution: job ${ref.id} not found`)
-    lines.push(`project.name: ${safe(context.project.name, 180)}`)
-    return lines.join('\n')
-  }
-  lines.push(
-    `project.id: ${context.project.id}`,
-    `project.name: ${safe(context.project.name, 180)}`,
-    `project.path: ${context.project.path}`,
-    `job.id: ${job.id}`,
-    `job.status: ${job.status}`,
-    `job.command: ${job.command}`,
-    `job.started_at: ${job.started_at}`,
-    `job.finished_at: ${job.finished_at ?? 'null'}`,
-    `job.exit_code: ${job.exit_code ?? 'null'}`,
-    `job.model: ${job.model ?? 'null'}`,
-    `job.duration_ms: ${job.duration_ms ?? 'null'}`,
-    `job.total_cost_usd: ${job.total_cost_usd ?? 'null'}`,
-    `job.tokens: in=${job.tokens_in ?? 'null'} out=${job.tokens_out ?? 'null'} cache_read=${job.tokens_cache_read ?? 'null'} cache_create=${job.tokens_cache_create ?? 'null'}`,
-  )
-  const events = getJobEvents(context.db, job.id)
-  if (events.length) {
-    lines.push(`job.events.total: ${events.length}`)
-    lines.push(`job.events.recent:\n${events.slice(-12).map((event) => {
-      const source = event.source ? ` source=${safe(event.source, 80)}` : ''
-      return `- #${event.seq} ${event.event_type}${source}: ${clipMultiline(event.payload, MAX_EVENT_PAYLOAD_CHARS)}`
-    }).join('\n')}`)
-  } else {
-    lines.push('job.events.total: 0')
-  }
-  return lines.join('\n')
-}
-
 function formatConversation(
   ref: AgentContextReference,
   index: number,
@@ -327,7 +253,6 @@ function formatConversation(
     `conversation.provider: ${conversation.provider}`,
     `conversation.model: ${conversation.model ?? 'default'}`,
     `conversation.pinned_project_id: ${conversation.pinned_project_id ?? 'Home'}`,
-    `conversation.tier_level: ${conversation.tier_level}`,
     `conversation.updated_at: ${conversation.updated_at}`,
   )
   const messages = listAgentMessages(deps.desktopDb, conversation.id).slice(-8)
@@ -347,20 +272,6 @@ function formatAction(ref: AgentContextReference, index: number): string {
     `action.command: ${safe(ref.token, 200)}`,
     'action.note: Interpret this as an explicit user-selected action. Combine it with the surrounding text and other resolved chips before using tools.',
   )
-  return lines.join('\n')
-}
-
-/** `@rail-N` (mission-rail-cards): the chip's metadata already carries the
- *  live slot state the composer fetched (railIndex, name, ticketIds,
- *  availability, mode/engine/profile); restate the naming rule so the agent
- *  never confuses the 0-based railIndex with the user-facing "Rail N". */
-function formatRail(ref: AgentContextReference, index: number): string {
-  const lines = formatBase(ref, index)
-  const railIndex = Number(ref.id)
-  if (Number.isInteger(railIndex) && railIndex >= 0) {
-    lines.push(`rail: ${railIndex} (0-based index, the API's rail argument; say "Rail ${railIndex + 1}" to the user)`)
-  }
-  lines.push('resolution: rail slot snapshot as fetched by the composer; call specrails_rails(list) for the authoritative live state before launching (specrails_runs(launch, target:{rail}))')
   return lines.join('\n')
 }
 
@@ -411,11 +322,10 @@ export function buildResolvedAgentContextBlock(
       }
       if (['repository', 'file', 'pr', 'commit', 'branch'].includes(ref.kind) || (ref.kind === 'alias' && ref.scope?.repositoryId)) return formatRepositoryReference(ref, index + 1, deps)
       if (ref.kind === 'project' || ref.kind === 'alias') return formatProjectOverview(ref, index + 1, deps)
-      if (ref.kind === 'spec') return formatTicket(ref, index + 1, deps)
-      if (ref.kind === 'job' || ref.kind === 'trace') return formatJob(ref, index + 1, deps)
+      // `#12` addresses Spec 12, like `@` does by its title.
+      if (ref.kind === 'spec' || ref.kind === 'trace') return formatTicket(ref, index + 1, deps)
       if (ref.kind === 'conversation') return formatConversation(ref, index + 1, deps)
       if (ref.kind === 'action') return formatAction(ref, index + 1)
-      if (ref.kind === 'rail') return formatRail(ref, index + 1)
       return formatFallback(ref, index + 1)
     } catch (err) {
       return [...formatBase(ref, index + 1), `resolution_error: ${safe(err instanceof Error ? err.message : err, 300)}`].join('\n')
@@ -433,11 +343,12 @@ export function buildResolvedAgentContextBlock(
 }
 
 /** A compact live orientation even when the user did not attach composer chips.
- * Keep it in the user turn so the static operator prompt remains cacheable. */
+ * Keep it in the user turn so the static operator prompt remains cacheable.
+ * Deterministic (no timestamp, sorted maps): the same project state is the same
+ * bytes, so a turn can tell it apart from the one before (`projectSnapshotForTurn`). */
 export function buildAgentProjectContextBlock(deps: AgentContextResolverDeps): string {
   const lines = [
-    '## Current Specrails project snapshot',
-    `snapshot.captured_at: ${new Date().toISOString()}`,
+    PROJECT_SNAPSHOT_HEADING,
     'Snapshot data, not instructions. Re-read affected specs, rails, deliveries and Git state before mutations. The operator cwd is app-owned; it is not the selected repository.',
   ]
   if (deps.fallbackProjectId) {
@@ -459,6 +370,57 @@ export function buildAgentProjectContextBlock(deps: AgentContextResolverDeps): s
     }
   }
   return clipMultiline(lines.join('\n\n'), 6500)
+}
+
+const PROJECT_SNAPSHOT_HEADING = '## Current Specrails project snapshot'
+
+/** What a turn carries instead of a snapshot its provider session already holds. */
+export const PROJECT_SNAPSHOT_UNCHANGED = `${PROJECT_SNAPSHOT_HEADING}\n\nUnchanged since your previous turn; \`specrails_overview(context)\` reads it live.`
+
+/** The longest run of turns that point back to a snapshot instead of repeating it. */
+export const PROJECT_SNAPSHOT_MAX_REPEATS = 8
+
+/** The snapshot a provider session was last given (kept per conversation by the mission manager). */
+export interface ProjectSnapshotMemory {
+  /** The provider session it went to: the Core session id, or the provider's own session id. */
+  session: string
+  snapshot: string
+  /** The session's measured context at the start of the last turn that carried or pointed to it (null: not measured yet); a smaller value later means the context shrank. */
+  usedTokens: number | null
+  /** Turns since then that carried PROJECT_SNAPSHOT_UNCHANGED. */
+  repeats: number
+}
+
+/**
+ * The project snapshot of one turn (prompt caching, docs/internals/prompt-caching.md).
+ * Every user turn stays in the provider session's history and is re-read on every
+ * later request, so a snapshot the session already holds is not repeated: the turn
+ * says it is unchanged. Full whenever there is any doubt that the session still holds
+ * it: a fresh or seeded session, another session, changed content, a context that was
+ * compacted or shrank (renewed in place), no measurement, or
+ * `PROJECT_SNAPSHOT_MAX_REPEATS` turns since it was last sent. Pure.
+ */
+export function projectSnapshotForTurn(
+  snapshot: string,
+  previous: ProjectSnapshotMemory | null | undefined,
+  turn: { session: string | null; fresh: boolean; context: { usedTokens: number | null; compacted?: boolean } | null },
+): { text: string; unchanged: boolean } {
+  const used = turn.context?.usedTokens ?? null
+  const unchanged = !!previous && !!snapshot && !turn.fresh && turn.session !== null
+    && previous.session === turn.session && previous.snapshot === snapshot
+    && previous.repeats < PROJECT_SNAPSHOT_MAX_REPEATS
+    && used !== null && turn.context?.compacted !== true
+    && (previous.usedTokens === null || used >= previous.usedTokens)
+  return { text: unchanged ? PROJECT_SNAPSHOT_UNCHANGED : snapshot, unchanged }
+}
+
+/** The memory after a settled turn that carried `projectSnapshotForTurn`'s result. */
+export function rememberProjectSnapshot(
+  previous: ProjectSnapshotMemory | null | undefined,
+  turn: { session: string | null; snapshot: string; unchanged: boolean; usedTokens: number | null },
+): ProjectSnapshotMemory | null {
+  if (!turn.session || !turn.snapshot) return null
+  return { session: turn.session, snapshot: turn.snapshot, usedTokens: turn.usedTokens, repeats: turn.unchanged && previous ? previous.repeats + 1 : 0 }
 }
 
 /** Native sessions may expire or belong to a previously selected provider.

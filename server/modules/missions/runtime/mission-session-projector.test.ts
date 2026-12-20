@@ -1,9 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const plans = vi.hoisted(() => [] as Array<{ conversationId: string; plan: unknown; source: string }>)
+const helpers = vi.hoisted(() => ({ seen: [] as Array<{ id: string; description: string; phase: string }>, activity: 0 }))
 vi.mock('./mission-plan', async (load) => ({
   ...(await load<typeof import('./mission-plan')>()),
   publishMissionPlan: (conversationId: string, plan: unknown, source: string) => { plans.push({ conversationId, plan, source }); return true },
+  // The plan links each sub-agent to the step its marker names (here: step 2 of a plan "Cart").
+  subagentChanged: (_conversationId: string, subagent: { id: string; description: string; phase: string }) => {
+    helpers.seen.push({ id: subagent.id, description: subagent.description, phase: subagent.phase })
+    return subagent.description.startsWith('[step 2]') ? { title: 'Cart', step: 'Postures' } : null
+  },
+  notePlanActivity: () => { helpers.activity += 1 },
 }))
 
 import { initDesktopDb } from '../../../desktop-db'
@@ -12,7 +19,7 @@ import '../../../providers'
 import { getAdapter } from '../../../providers/registry'
 import { initialProjection, reduceEnvelope, type ProjectionState, type SessionEvent } from '../../agent-sessions'
 import { createAgentConversation, listAgentMessages } from '../../agents/runtime/agent-store'
-import { ensureSessionCursor, getSessionCursor, listSubagents, pageSubagentEvents } from './agent-session-store'
+import { ensureSessionCursor, getSessionContextUsage, getSessionCursor, listSubagents, pageSubagentEvents, resetSessionProjection } from './agent-session-store'
 import { MissionSessionProjector } from './mission-session-projector'
 
 const at = (second: number) => `2026-10-07T10:00:${String(second).padStart(2, '0')}.000Z`
@@ -44,6 +51,91 @@ describe('MissionSessionProjector', () => {
     ended = []
     projector = new MissionSessionProjector(conversationId, { db, broadcast: (message) => broadcasts.push(message), adapterFor: getAdapter, onProcessEnded: (id) => ended.push(id) })
     state = initialProjection(conversationId)
+  })
+
+  describe('context per Core session (automatic session renewal)', () => {
+    it('records each session\'s own context after a turn closes, keeps the window, and reports idle', () => {
+      ensureSessionCursor(db, conversationId, 'flow:f1', 'global')
+      const idle: string[] = []
+      projector = new MissionSessionProjector(conversationId, { db, broadcast: (message) => broadcasts.push(message), adapterFor: getAdapter, onSessionIdle: (_conversation, sessionId) => idle.push(sessionId) }, { coreSessionId: 'flow:f1', surface: 'flow' })
+      let flowState = initialProjection('flow:f1')
+      const feedFlow = (events: Array<Omit<SessionEvent, 'at'>>) => {
+        for (const event of events) {
+          const seq = flowState.lastSeq + 1
+          const result = reduceEnvelope(flowState, { sessionId: 'flow:f1', seq, event: { ...event, at: at(seq) } as SessionEvent })
+          if (result.status !== 'applied') throw new Error(result.status)
+          projector.apply('flow:f1', seq, result.ops)
+          flowState = result.state
+        }
+      }
+      feedFlow([
+        { type: 'session.phase', phase: 'turn' },
+        { type: 'turn.started', turnId: 't1', origin: 'user', inputIds: ['i1'] },
+        { type: 'turn.completed', turnId: 't1', status: 'completed', text: 'built', usage: usage(0.1), context: { usedTokens: 130_000, windowTokens: 200_000, model: 'haiku' } },
+      ] as Array<Omit<SessionEvent, 'at'>>)
+      expect(getSessionContextUsage(db, conversationId, 'flow:f1')).toMatchObject({ provider: 'claude', usedTokens: 130_000, windowTokens: 200_000, percent: 65 })
+      // The mission's own session is a different record: untouched.
+      expect(getSessionContextUsage(db, conversationId, conversationId)).toBeNull()
+      // A later measurement without a window keeps the one this session already reported.
+      feedFlow([
+        { type: 'turn.started', turnId: 't2', origin: 'subagent', inputIds: [], triggeredBy: ['s1'] },
+        { type: 'turn.completed', turnId: 't2', status: 'completed', text: 'more', usage: usage(0.1), context: { usedTokens: 150_000, windowTokens: null, model: 'haiku' } },
+      ] as Array<Omit<SessionEvent, 'at'>>)
+      expect(getSessionContextUsage(db, conversationId, 'flow:f1')).toMatchObject({ usedTokens: 150_000, windowTokens: 200_000, percent: 75 })
+      expect(idle).toEqual([])
+      feedFlow([{ type: 'session.phase', phase: 'idle' }] as Array<Omit<SessionEvent, 'at'>>)
+      expect(idle).toEqual(['flow:f1'])
+      // A rebuild drops it with the rest of the projection (the journal replay restores it).
+      resetSessionProjection(db, conversationId, 'flow:f1')
+      expect(getSessionContextUsage(db, conversationId, 'flow:f1')).toBeNull()
+    })
+  })
+
+  describe('inputs no runner follows', () => {
+    let detached: Set<string>
+    let inputStates: Array<{ inputId: string; state: string }>
+    beforeEach(() => {
+      detached = new Set()
+      inputStates = []
+      projector = new MissionSessionProjector(conversationId, {
+        db, broadcast: (message) => broadcasts.push(message), adapterFor: getAdapter,
+        detachedInput: (_session, inputId) => detached.has(inputId),
+        onInputState: (_conversation, _session, input) => inputStates.push(input),
+      })
+    })
+
+    it('projects a user turn that runs only a steered input like a background turn (reply and spend)', () => {
+      detached.add('steer-1')
+      feed([
+        { type: 'input.accepted', inputId: 'steer-1', delivery: 'steer', text: 'Hola?' },
+        { type: 'turn.started', turnId: 'u1', origin: 'user', inputIds: ['steer-1'] },
+        { type: 'turn.output', turnId: 'u1', channel: 'text', delta: 'Sí' },
+        { type: 'turn.completed', turnId: 'u1', status: 'completed', text: 'Sí', usage: usage(0.01) },
+        { type: 'input.state', inputId: 'steer-1', state: 'completed', turnId: 'u1' },
+      ])
+      expect(broadcasts.find((message) => message.type === 'agent_turn_started')).toMatchObject({ turnId: 'u1', origin: 'user' })
+      expect(listAgentMessages(db, conversationId)).toMatchObject([{ role: 'assistant', content: 'Sí', turn_origin: 'user', core_turn_id: 'u1' }])
+      expect(db.prepare('SELECT origin, total_cost_usd FROM agent_invocations WHERE conversation_id = ?').all(conversationId)).toEqual([{ origin: 'user', total_cost_usd: 0.01 }])
+      expect(inputStates).toEqual([{ inputId: 'steer-1', state: 'accepted', turnId: null }, { inputId: 'steer-1', state: 'completed', turnId: 'u1' }])
+    })
+
+    it('records a user turn its runner released before Core completed it, once, without a second reply', () => {
+      feed([
+        { type: 'turn.started', turnId: 'u2', origin: 'user', inputIds: ['in-2'] },
+        { type: 'turn.output', turnId: 'u2', channel: 'text', delta: 'Working' },
+      ])
+      // The runner let go (healed, or a stop Core never confirmed) before Core completed the turn.
+      detached.add('in-2')
+      feed([{ type: 'turn.completed', turnId: 'u2', status: 'completed', text: 'Working… done', usage: usage(0.5) }])
+      expect(db.prepare('SELECT origin, total_cost_usd FROM agent_invocations WHERE conversation_id = ?').all(conversationId)).toEqual([{ origin: 'user', total_cost_usd: 0.5 }])
+      expect(listAgentMessages(db, conversationId)).toMatchObject([{ content: 'Working… done', core_turn_id: 'u2' }])
+      // A user turn whose runner settled normally stays the manager's.
+      feed([
+        { type: 'turn.started', turnId: 'u3', origin: 'user', inputIds: ['in-3'] },
+        { type: 'turn.completed', turnId: 'u3', status: 'completed', text: 'mine', usage: usage(0.1) },
+      ])
+      expect(listAgentMessages(db, conversationId)).toHaveLength(1)
+    })
   })
 
   it('persists sub-agents and continuation turns, leaves user turns to the manager and advances the cursor atomically', () => {
@@ -194,6 +286,23 @@ describe('MissionSessionProjector', () => {
     expect(plans).toEqual([{ conversationId: pinned, source: 'todo-tool', plan: { title: null, steps: [{ content: 'Read the screen', status: 'completed' }, { content: 'Add the form', status: 'in_progress' }] } }])
   })
 
+  it('links each sub-agent to its plan step (the overlay), attributes its cost to that step and counts the agent\'s tool calls as activity', () => {
+    helpers.seen.length = 0
+    helpers.activity = 0
+    feed([
+      { type: 'session.process', state: 'started', generation: 1 },
+      { type: 'turn.started', turnId: 't1', origin: 'user', inputIds: ['u1'] },
+      { type: 'turn.tool', turnId: 't1', toolUseId: 'r', name: 'Read', phase: 'started', input: { file_path: 'README.md' } },
+      { type: 'turn.tool', turnId: 't1', toolUseId: 'td', name: 'TodoWrite', phase: 'started', input: { todos: [{ content: 'Minecart', status: 'in_progress' }] } },
+      { type: 'subagent.started', subagentId: 'a1', parentId: null, kind: 'background', agentType: 'general-purpose', description: '[step 2] Build the poses' },
+      { type: 'subagent.phase', subagentId: 'a1', phase: 'idle' },
+    ])
+    expect(helpers.seen).toEqual([{ id: 'a1', description: '[step 2] Build the poses', phase: 'running' }, { id: 'a1', description: '[step 2] Build the poses', phase: 'idle' }])
+    // Read counts; the todo tool itself is the plan, not activity.
+    expect(helpers.activity).toBe(1)
+    expect(db.prepare('SELECT plan_title, plan_step FROM agent_subagents WHERE subagent_id = ?').get('a1')).toEqual({ plan_title: 'Cart', plan_step: 'Postures' })
+  })
+
   it('a Core tool call denied by the policy hook is audited and handed to the transcript', () => {
     const pinned = createAgentConversation(db, { provider: 'claude', model: 'haiku', pinnedProjectId: 'p1' }).id
     ensureSessionCursor(db, pinned, pinned, 'p1')
@@ -261,5 +370,24 @@ describe('MissionSessionProjector', () => {
     const [message] = listAgentMessages(db, conversationId)
     expect(message).toMatchObject({ role: 'assistant', content: '', attachment_ids: ['att:/g/earth.png'], core_turn_id: 't9' })
     expect(broadcasts.find((m) => m.type === 'agent_turn_done')).toMatchObject({ messageId: message!.id, attachmentIds: ['att:/g/earth.png'] })
+  })
+
+  it('saves and restores the projected state through the pump (a restart replays only what is newer)', async () => {
+    const { SessionEventPump, PROJECTION_SNAPSHOT_VERSION } = await import('../../agent-sessions')
+    feed([
+      { type: 'subagent.started', subagentId: 'a1', parentId: null, kind: 'background', description: 'Search' },
+      { type: 'subagent.phase', subagentId: 'a1', phase: 'idle' },
+    ])
+    projector.saveSnapshot(conversationId, { version: PROJECTION_SNAPSHOT_VERSION, state })
+    expect(projector.loadSnapshot(conversationId)).toEqual({ version: PROJECTION_SNAPSHOT_VERSION, state })
+    const requests: number[] = []
+    const client = {
+      async request<T>(_method: string, params?: Record<string, unknown>): Promise<T> { requests.push(Number(params?.afterSeq)); return { events: [], hasMore: false } as T },
+      onEvent: () => () => {}, onLagged: () => () => {}, onClose: () => () => {}, async close() {},
+    }
+    const pump = new SessionEventPump(conversationId, client, projector)
+    await pump.attach()
+    expect(requests).toEqual([2])
+    expect(pump.projection.subagents.a1).toMatchObject({ phase: 'idle' })
   })
 })

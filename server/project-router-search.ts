@@ -1,9 +1,8 @@
-// ⌘K scoped search endpoints for one project (CD6): `#` specs and `log:` job
-// logs. Missions (`@`) stay on the Desktop-wide `/api/agents/search`, files
-// (`f:`) on the code explorer's `/code/find`, docs (`?`) on `/api/docs/search`.
-// Registered on the shared router by createProjectRouter.
+// ⌘K scoped search of one project: `#` specs. Missions (`@`) stay on the
+// Desktop-wide `/api/agents/search`, files (`f:`) on the code explorer's
+// `/code/find`, docs (`?`) on `/api/docs/search`. Registered on the shared
+// router by createProjectRouter.
 import type { Request, Response } from 'express'
-import { searchJobs, JOB_SEARCH_DEFAULT_LIMIT, JOB_SEARCH_MAX_LIMIT } from './db'
 import { readStore } from './modules/specs/runtime/ticket-store'
 import { searchSpecs, SPEC_SEARCH_DEFAULT_LIMIT, SPEC_SEARCH_MAX_LIMIT } from './modules/specs/runtime/spec-search'
 import type { ProjectRoutesDeps } from './project-router-helpers'
@@ -28,7 +27,7 @@ function parseLimit(raw: unknown, fallback: number, max: number): number {
   return Number.isFinite(n) && n > 0 ? Math.min(n, max) : fallback
 }
 
-export function registerSearchRoutes({ router, ctx, ticketPath }: ProjectRoutesDeps): void {
+export function registerSearchRoutes({ router, ticketPath }: ProjectRoutesDeps): void {
   router.get('/:projectId/search/specs', (req: Request, res: Response) => {
     const q = parseQuery(req, res)
     if (q === null) return
@@ -39,18 +38,6 @@ export function registerSearchRoutes({ router, ctx, ticketPath }: ProjectRoutesD
     } catch (err) {
       console.error('[project-router] spec search error:', err)
       res.status(500).json({ error: 'Failed to search specs' })
-    }
-  })
-
-  router.get('/:projectId/search/jobs', (req: Request, res: Response) => {
-    const q = parseQuery(req, res)
-    if (q === null) return
-    try {
-      const limit = parseLimit(req.query.limit, JOB_SEARCH_DEFAULT_LIMIT, JOB_SEARCH_MAX_LIMIT)
-      res.json({ results: searchJobs(ctx(req).db, q, limit) })
-    } catch (err) {
-      console.error('[project-router] job search error:', err)
-      res.status(500).json({ error: 'Failed to search job logs' })
     }
   })
 }

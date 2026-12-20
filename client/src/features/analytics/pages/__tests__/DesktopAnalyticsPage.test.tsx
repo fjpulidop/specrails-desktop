@@ -43,10 +43,7 @@ const mockAnalyticsData = {
   period: { label: 'Last 7 days', from: null, to: null },
   kpi: {
     totalCostUsd: 2.5,
-    totalJobs: 50,
-    successRate: 0.88,
     costToday: 0.12,
-    jobsToday: 5,
   },
   costTimeline: [
     { date: '2024-01-01', costUsd: 0.5 },
@@ -57,9 +54,6 @@ const mockAnalyticsData = {
       projectId: 'proj-1',
       projectName: 'Project Alpha',
       totalCostUsd: 1.5,
-      totalJobs: 30,
-      successRate: 0.9,
-      avgDurationMs: 60000,
     },
   ],
 }
@@ -102,8 +96,9 @@ describe('DesktopAnalyticsPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Total cost')).toBeInTheDocument()
     })
-    expect(screen.getByText('Total jobs')).toBeInTheDocument()
-    expect(screen.getByText('Success rate')).toBeInTheDocument()
+    // Spend only: nothing counts jobs or runs any more.
+    expect(screen.queryByText('Total jobs')).toBeNull()
+    expect(screen.queryByText('Success rate')).toBeNull()
   })
 
   it('renders project comparison section', async () => {
@@ -183,8 +178,6 @@ describe('DesktopAnalyticsPage', () => {
         ...mockAnalyticsData.kpi,
         totalCostUsd: 0,
         costToday: 0,
-        totalJobs: 1,
-        jobsToday: 1,
         pricedRuns: 0,
         unpricedRuns: 1,
         pricedTodayRuns: 0,
@@ -195,7 +188,6 @@ describe('DesktopAnalyticsPage', () => {
         ...mockAnalyticsData.projectBreakdown[0],
         projectName: 'Kimi Project',
         totalCostUsd: 0,
-        totalJobs: 1,
         pricedRuns: 0,
         unpricedRuns: 1,
       }],
@@ -236,10 +228,7 @@ describe('DesktopAnalyticsPage', () => {
     period: { label: 'Last 7 days', from: null, to: null },
     kpi: {
       totalCostUsd: 3.0,
-      totalJobs: 40,
-      successRate: 0.9,
       costToday: 0.5,
-      jobsToday: 4,
       estimatedCostUsd: 1.2, // codex/gemini rate-card portion
       estimatedCostToday: 0.3,
       includesEstimated: true,
@@ -253,18 +242,12 @@ describe('DesktopAnalyticsPage', () => {
         projectId: 'proj-codex',
         projectName: 'Codex Project',
         totalCostUsd: 2.0,
-        totalJobs: 25,
-        successRate: 0.8,
-        avgDurationMs: 50000,
         estimatedCostUsd: 2.0, // wholly estimated
       },
       {
         projectId: 'proj-claude',
         projectName: 'Claude Project',
         totalCostUsd: 1.0,
-        totalJobs: 15,
-        successRate: 1.0,
-        avgDurationMs: 40000,
         estimatedCostUsd: 0, // wholly authoritative
       },
     ],
@@ -282,20 +265,6 @@ describe('DesktopAnalyticsPage', () => {
       expect(screen.getByText(estimatedCost('$3.00'))).toBeInTheDocument()
     })
     expect(screen.getByTestId('kpi-estimated-footnote')).toBeInTheDocument()
-  })
-
-  it('marks avg-cost-per-job with ~ when total includes estimate (BUG-28)', async () => {
-    ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
-      ok: true,
-      json: async () => estimatedData,
-    })
-    const DesktopAnalyticsPage = (await import('../DesktopAnalyticsPage')).default
-    render(<DesktopAnalyticsPage />)
-
-    // 3.0 / 40 = 0.075
-    await waitFor(() => {
-      expect(screen.getByText(estimatedCost('$0.08'))).toBeInTheDocument()
-    })
   })
 
   it('marks estimate-heavy project rows with ~ via CostValue, no EST badge (BUG-25)', async () => {
@@ -363,7 +332,7 @@ describe('DesktopAnalyticsPage', () => {
 
   // ── MED-11 · app-level auto-refresh on real broadcasts ───────────────────────
 
-  it('MED-11: refetches on spending.invalidated (any project) and rail.job_completed', async () => {
+  it('MED-11: refetches on spending.invalidated from any project, not on the retired rail.job_completed', async () => {
     const fetchMock = global.fetch as ReturnType<typeof vi.fn>
     const DesktopAnalyticsPage = (await import('../DesktopAnalyticsPage')).default
     render(<DesktopAnalyticsPage />)
@@ -374,9 +343,11 @@ describe('DesktopAnalyticsPage', () => {
     wsMock.emit({ type: 'spending.invalidated', projectId: 'some-other-project' })
     await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(before))
 
+    await waitFor(() => expect(screen.getByText('Total cost')).toBeInTheDocument())
     const mid = fetchMock.mock.calls.length
     wsMock.emit({ type: 'rail.job_completed', projectId: 'x', jobId: 'j', status: 'completed' })
-    await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(mid))
+    await new Promise((r) => setTimeout(r, 30))
+    expect(fetchMock.mock.calls.length).toBe(mid)
   })
 
   it('MED-11: ignores the legacy log/job_done message the server never emits', async () => {
@@ -406,23 +377,23 @@ describe('DesktopAnalyticsPage', () => {
     // No ~-prefixed figure anywhere
     expect(screen.queryByText(/^~\$/)).not.toBeInTheDocument()
   })
-  it('shows Home & Blueprint as its own row with agent turns, and mission turns on a project row', async () => {
+  it('shows Without a project as its own row with agent turns, and mission turns on a project row', async () => {
     ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
       ok: true,
       json: async () => ({
         ...mockAnalyticsData,
         projectBreakdown: [
           { ...mockAnalyticsData.projectBreakdown[0], kind: 'project', agentTurns: 4 },
-          { projectId: 'app:home-blueprint', projectName: 'Home & Blueprint', kind: 'app', agentTurns: 3, totalCostUsd: 0.75, pricedRuns: 3, unpricedRuns: 0, totalJobs: 0, successRate: 0, avgDurationMs: null },
+          { projectId: 'app:no-project', projectName: 'Without a project', kind: 'app', agentTurns: 3, totalCostUsd: 0.75, pricedRuns: 3, unpricedRuns: 0 },
         ],
       }),
     })
     const DesktopAnalyticsPage = (await import('../DesktopAnalyticsPage')).default
     render(<DesktopAnalyticsPage />)
     const row = await screen.findByTestId('desktop-app-ledger-row')
-    expect(row).toHaveTextContent('Home & Blueprint')
+    expect(row).toHaveTextContent('Without a project')
     expect(row).toHaveTextContent('3 agent turns')
-    // The app-level row has no jobs, so it shows neither a job count nor a success rate.
+    // No row shows a job count or a success rate.
     expect(row).not.toHaveTextContent(/jobs?\b/)
     expect(row).not.toHaveTextContent('% success')
     expect(screen.getByText('4 agent turns')).toBeInTheDocument()

@@ -1,15 +1,10 @@
-// Claude adapter. Ports the existing claude spawn / stream / result logic from
-// chat-manager.ts, queue-manager.ts, agent-refine-manager.ts,
-// project-router.ts (generate-spec), setup-manager.ts, and result-event.ts
-// without behaviour change. Managers will migrate to consume this adapter in
-// later tasks (see openspec/changes/add-multi-provider-support/tasks.md §2.x).
-//
-// Spec: openspec/specs/multi-provider-architecture/spec.md
+// Claude adapter: how Specrails spawns the claude CLI, reads its stream and its
+// result, for every surface that runs Claude (missions and their Core sessions,
+// one-shot AI calls).
 
 import { safeProviderSessionId } from './session-id'
 import { probeCliBinary } from '../binary-probe'
 import path from 'path'
-import { getOpenSpecRuntimePluginArgs } from '../openspec-runtime-plugin'
 import type {
   AdapterEvent,
   DetectionResult,
@@ -25,6 +20,9 @@ const CLAUDE_MODELS = [
   { value: 'opus', label: 'Claude Opus 5.5' },
   { value: 'haiku', label: 'Claude Haiku 5.5', small: true as const },
 ] as const
+
+/** Relative strength of the catalog's families (helpers are never routed up). */
+const CLAUDE_MODEL_RANK: Record<string, number> = { haiku: 1, sonnet: 2, opus: 3 }
 
 /** Mirror of ChatManager.normalizeClaudeCodeModel — pinned model strings the
  *  CLI accepts collapse to the short alias. */
@@ -105,7 +103,7 @@ const PURE_READ_ONLY_TOOLS = ['Read', 'Grep', 'Glob'] as const
  * or runs commands; `Agent` sub-agents inherit this same set (verified), and the
  * web tools keep research available. MCP tools are not built-ins and stay.
  */
-export const MISSION_READ_ONLY_TOOLS = ['Read', 'Grep', 'Glob', 'Agent', 'WebFetch', 'WebSearch'] as const
+const MISSION_READ_ONLY_TOOLS = ['Read', 'Grep', 'Glob', 'Agent', 'WebFetch', 'WebSearch'] as const
 /** Claude Code's sub-agent tool (`Task` is its legacy name), the same pair Core's Claude driver removes. */
 const CLAUDE_SUBAGENT_TOOLS = ['Agent', 'Task'] as const
 
@@ -146,7 +144,6 @@ function commonFlagsFor(opts: SpawnOptions): string[] {
         ? ['--permission-mode', 'plan', '--safe-mode']
         : []),
     ...toolArgs,
-    ...(toolPolicy === 'default' ? getOpenSpecRuntimePluginArgs() : []),
     '--output-format', 'stream-json',
     '--verbose',
     '--setting-sources',
@@ -230,30 +227,10 @@ function buildClaudeArgs(action: SpawnAction, opts: SpawnOptions): string[] {
       if (opts.extraArgs) args.push(...opts.extraArgs)
       return args
     }
-    case 'agent-refine': {
-      args.push(...commonFlags)
-      if (opts.sessionId) args.push('--resume', safeProviderSessionId(opts.sessionId, 'claude'))
-      args.push('-p', opts.prompt)
-      if (opts.extraArgs) args.push(...opts.extraArgs)
-      return args
-    }
-    case 'setup-enrich': {
-      args.push('-p', opts.prompt)
-      args.push(...commonFlags)
-      if (opts.extraArgs) args.push(...opts.extraArgs)
-      return args
-    }
-    case 'setup-enrich-resume': {
-      if (!opts.sessionId) {
-        throw new Error('setup-enrich-resume requires sessionId')
-      }
-      args.push('--resume', safeProviderSessionId(opts.sessionId, 'claude'))
-      args.push(...commonFlags)
-      args.push('-p', opts.prompt)
-      if (opts.extraArgs) args.push(...opts.extraArgs)
-      return args
-    }
     case 'auto-title': {
+      // Always the model it is recorded under: without it Claude picks its own default, which may be a
+      // model whose limit is used up while the conversation's model still works.
+      args.push('--model', model)
       args.push(...commonFlags)
       args.push('-p', opts.prompt)
       return args
@@ -264,7 +241,7 @@ function buildClaudeArgs(action: SpawnAction, opts: SpawnOptions): string[] {
 /** Per-API-call usage block carried on claude `assistant` stream events
  *  (`message.usage`). Anthropic semantics: `input_tokens` EXCLUDES the cache
  *  read/write counts (they are reported separately). */
-export interface AssistantEventUsage {
+interface AssistantEventUsage {
   input_tokens?: number
   output_tokens?: number
   cache_read_input_tokens?: number
@@ -280,7 +257,7 @@ export interface AssistantEventUsage {
  * usage; summing frames naively would double-count. `model` is the full model
  * id from `message.model`.
  */
-export type ClaudeUsageEvent = AdapterEvent & {
+type ClaudeUsageEvent = AdapterEvent & {
   usage?: AssistantEventUsage
   messageId?: string
   model?: string
@@ -289,7 +266,7 @@ export type ClaudeUsageEvent = AdapterEvent & {
 }
 
 /** `system` frames with a session id: the init `model`, and the subtype when it is not `init` (e.g. `compact_boundary`). */
-export type ClaudeSystemEvent = Extract<AdapterEvent, { kind: 'session-started' }> & {
+type ClaudeSystemEvent = Extract<AdapterEvent, { kind: 'session-started' }> & {
   model?: string
   systemSubtype?: string
 }
@@ -544,16 +521,14 @@ export const claudeAdapter = {
   // Auth (API key, OAuth token, gateway), config dir and CLI knobs. Bedrock /
   // Vertex credentials (AWS_*, GOOGLE_*) go through the project's passthrough.
   envAllowlist: ['ANTHROPIC_*', 'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_*', 'DISABLE_AUTOUPDATER'],
+  apiOrigin: (env: Readonly<Record<string, string | undefined>>) => env.ANTHROPIC_BASE_URL?.trim() || 'https://api.anthropic.com',
   minCliVersion: null,
   projectDirName: '.claude',
   instructionsFilename: 'CLAUDE.md',
   mcpRegistration: 'project-json',
   capabilities: {
     nativeResume: true,
-    nativeStreamJson: true,
     nativeCostUsd: true,
-    nativeOtelEnv: true,
-    profileEnvSupport: true,
     systemPromptArg: true,
     // Missions already run with --dangerously-skip-permissions; Specrails tiers gate actions.
     sessionPermissions: 'bypass',
@@ -561,29 +536,33 @@ export const claudeAdapter = {
     // Claude refuse state-changing Specrails MCP calls, so keep the bypass and
     // remove every write/exec built-in instead (`--tools Read,Grep,Glob`).
     missionReadOnlySession: { permissions: 'bypass', tools: 'read-only' },
-    persistentStdin: true,
     liveInputTransport: 'claude-stream-json',
     supportsReasoningEffort: true,
     reasoningEfforts: ['low', 'medium', 'high', 'xhigh'], // claude-code --effort tiers
     supportsImageInput: true, // images ride as `@<abs-path>` prompt refs
-    structuredActions: true,
     toolPolicies: ['none', 'read-only'],
-    profiles: true,
-    customRoles: true,
-    freestyle: true,
-    userMcp: true,
   },
   modelCatalog: () => CLAUDE_MODELS,
   defaultModel: () => 'sonnet',
   buildArgs: buildClaudeArgs,
   parseStreamLine: parseClaudeStreamLine,
   extractResult: extractClaudeResult,
-  formatCoreCommand: (command: string) => command,
   buildRepoAccessArgs: (paths: readonly string[]) =>
     paths.flatMap((repoPath) => ['--add-dir', repoPath]),
   projectMcpPath: (root: string) => path.join(root, '.mcp.json'),
-  customRolePath: (root: string, roleId: string) =>
-    path.join(root, '.claude', 'agents', `${roleId}.md`),
+  // Session helper agents: `.claude/agents/<name>.md` (frontmatter `model`,
+  // `effort`, `disallowedTools`; verified on Claude Code 2.1.337).
+  sessionRoles: {
+    dir: '.claude/agents',
+    format: 'claude-agent-md',
+    tiers: { balanced: { model: 'sonnet', effort: 'medium' }, fast: { model: 'haiku' } },
+    modelRank: (model) => CLAUDE_MODEL_RANK[normaliseModel(model ?? 'sonnet')] ?? null,
+  },
+  // Sessions run with `--setting-sources project,local` (Core's argv), so the
+  // person's user scope is carried into the session directory (verified on
+  // Claude Code 2.1.337: local-settings hooks and `enabledPlugins`, linked
+  // `.claude/{skills,agents,commands}` entries and `.claude/rules/*.md` load).
+  userEnvironment: { format: 'claude-code', homeEnv: 'CLAUDE_CONFIG_DIR', homeDir: '.claude', sessions: 'carried' },
   baselineAgents: () => ['sr-architect', 'sr-developer', 'sr-reviewer'],
   detectInstalled: detectClaudeInstalled,
 } satisfies ProviderAdapter

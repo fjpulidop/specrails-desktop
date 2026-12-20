@@ -1,13 +1,12 @@
 import type { DbInstance } from '../../../db/types'
-import type { BudgetSnapshot } from '../application/enforce-budget'
+import type { BudgetSnapshot } from '../domain/daily-budget'
 import { localDayKey, toCents, type CapPeriod, type DailySpendPoint } from '../domain/spend-caps'
 
 /** `queue_state` keys of the project's caps (the daily one predates caps). */
-export const PROJECT_CAP_KEYS = {
+const PROJECT_CAP_KEYS = {
   day: 'config.daily_budget_usd',
   week: 'config.weekly_budget_usd',
   month: 'config.monthly_budget_usd',
-  run: 'config.run_cap_usd',
 } as const
 export type ProjectCapKey = keyof typeof PROJECT_CAP_KEYS
 
@@ -16,10 +15,9 @@ export const DESKTOP_CAP_KEYS = {
   day: 'desktop_daily_budget_usd',
   week: 'desktop_weekly_budget_usd',
   month: 'desktop_monthly_budget_usd',
-  run: 'desktop_run_cap_usd',
 } as const
 
-export interface CapConfig { day: number | null; week: number | null; month: number | null; run: number | null }
+export interface CapConfig { day: number | null; week: number | null; month: number | null }
 
 const positive = (raw: string | undefined): number | null => {
   if (raw === undefined) return null
@@ -31,13 +29,13 @@ const positive = (raw: string | undefined): number | null => {
 export function readProjectCaps(db: DbInstance): CapConfig {
   const read = (key: ProjectCapKey): number | null =>
     positive((db.prepare('SELECT value FROM queue_state WHERE key = ?').get(PROJECT_CAP_KEYS[key]) as { value: string } | undefined)?.value)
-  return { day: read('day'), week: read('week'), month: read('month'), run: read('run') }
+  return { day: read('day'), week: read('week'), month: read('month') }
 }
 
 /** The app-wide caps from a `desktop_settings` getter (`getDesktopSetting` bound to the desktop DB). */
 export function readDesktopCaps(get: (key: string) => string | null | undefined): CapConfig {
   const read = (key: string): number | null => positive(get(key) ?? undefined)
-  return { day: read(DESKTOP_CAP_KEYS.day), week: read(DESKTOP_CAP_KEYS.week), month: read(DESKTOP_CAP_KEYS.month), run: read(DESKTOP_CAP_KEYS.run) }
+  return { day: read(DESKTOP_CAP_KEYS.day), week: read(DESKTOP_CAP_KEYS.week), month: read(DESKTOP_CAP_KEYS.month) }
 }
 
 /** Set (number > 0) or clear (null) one project cap. */
@@ -58,7 +56,7 @@ export interface AppLedgerSource {
 }
 
 /** One agent-ledger row as the caps and the Budget panel read it. */
-export interface AppLedgerSpendRow {
+interface AppLedgerSpendRow {
   started_at: string
   provider: string
   total_cost_usd: number | null
@@ -82,7 +80,7 @@ export function appLedgerRowsSince(source: AppLedgerSource | undefined, sinceIso
 }
 
 /** Recorded agent-ledger spend since `sinceIso` (rows without a cost are skipped). */
-export function appLedgerSpendSince(source: AppLedgerSource | undefined, sinceIso: string): number {
+function appLedgerSpendSince(source: AppLedgerSource | undefined, sinceIso: string): number {
   return appLedgerRowsSince(source, sinceIso).reduce((sum, row) => sum + (row.total_cost_usd ?? 0), 0)
 }
 
@@ -91,7 +89,7 @@ export function appLedgerSpendSince(source: AppLedgerSource | undefined, sinceIs
  * are NOT zero — they are skipped, like the daily budget has always done),
  * plus the agent turns pinned to it when the app ledger (`appLedgerDb`) is given.
  */
-export function projectSpendSince(db: DbInstance, projectId: string, sinceIso: string, appLedgerDb?: DbInstance): number {
+function projectSpendSince(db: DbInstance, projectId: string, sinceIso: string, appLedgerDb?: DbInstance): number {
   const own = (db.prepare(`SELECT COALESCE(SUM(total_cost_usd), 0) as total FROM ai_invocations
          WHERE project_id = ? AND total_cost_usd IS NOT NULL AND started_at >= ?`).get(projectId, sinceIso) as { total: number }).total
   return own + appLedgerSpendSince(pinnedAppLedger(appLedgerDb, projectId), sinceIso)

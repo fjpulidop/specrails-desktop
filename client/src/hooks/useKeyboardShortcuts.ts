@@ -1,6 +1,6 @@
 import { useEffect, useRef, useCallback, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { FEATURE_AGENTS_SECTION, FEATURE_AGENT_CHAT } from '../lib/feature-flags'
+import { FEATURE_AGENT_CHAT, FEATURE_CODE_EXPLORER } from '../lib/feature-flags'
 import { isMacKeyboard } from '../lib/keyboard-label'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -25,18 +25,11 @@ export const SHORTCUTS: Shortcut[] = [
   ...(FEATURE_AGENT_CHAT
     ? [{ keys: '⌘⇧A', descriptionKey: 'shortcuts.items.toggleAgent', category: 'general' as const }]
     : []),
-  {
-    keys: FEATURE_AGENTS_SECTION ? '⌘1–5' : '⌘1–4',
-    descriptionKey: FEATURE_AGENTS_SECTION
-      ? 'shortcuts.items.navigateProjectPageWithAgents'
-      : 'shortcuts.items.navigateProjectPage',
-    category: 'general',
-  },
+  // The project pages in order: Board, Analytics, Code (when on), Integrations, Settings.
+  { keys: FEATURE_CODE_EXPLORER ? '⌘1–5' : '⌘1–4', descriptionKey: 'shortcuts.items.navigateProjectPage', category: 'general' },
   { keys: '⌘⇧I', descriptionKey: 'shortcuts.items.openInbox', category: 'general', platform: 'mac' },
   // Ctrl+Shift+I opens DevTools in WebView2 / Chromium, so Windows and Linux use Ctrl+Alt+I.
   { keys: 'Ctrl+Alt+I', descriptionKey: 'shortcuts.items.openInbox', category: 'general', platform: 'other' },
-  // ⌘⇧B / Ctrl+Shift+B: no DevTools chord in WebView2, Chromium or WebKit (unlike ⌘⇧I), same on every OS.
-  { keys: '⌘⇧B', descriptionKey: 'shortcuts.items.openLiveBoard', category: 'general' },
   { keys: '⌥⌘1–9', descriptionKey: 'shortcuts.items.switchProject', category: 'general' },
   // ⌘K palette open, nothing typed: the "Jump back in" rows (components/CommandPalette.tsx).
   { keys: '⌘1–6', descriptionKey: 'shortcuts.items.paletteJumpBackIn', category: 'general' },
@@ -46,17 +39,12 @@ export const SHORTCUTS: Shortcut[] = [
 
   // Navigation
   { keys: 'G D', descriptionKey: 'shortcuts.items.goDashboard', category: 'navigation' },
-  { keys: 'G J', descriptionKey: 'shortcuts.items.goActivity', category: 'navigation' },
   { keys: 'G A', descriptionKey: 'shortcuts.items.goAnalytics', category: 'navigation' },
   { keys: 'G S', descriptionKey: 'shortcuts.items.goSettings', category: 'navigation' },
 
   // Actions (contextual)
   { keys: 'J', descriptionKey: 'shortcuts.items.nextItem', category: 'actions' },
   { keys: 'K', descriptionKey: 'shortcuts.items.prevItem', category: 'actions' },
-  // Review packet ▸ Changes tab (delivery/components/review-packet/ChangesTab.tsx)
-  { keys: 'J K', descriptionKey: 'shortcuts.items.reviewFiles', category: 'actions' },
-  { keys: 'N P', descriptionKey: 'shortcuts.items.reviewAnnotations', category: 'actions' },
-  { keys: 'V', descriptionKey: 'shortcuts.items.reviewViewed', category: 'actions' },
   // Specs board multi-select (features/specs/components/SpecsBoard.tsx)
   { keys: 'X', descriptionKey: 'shortcuts.items.boardSelect', category: 'actions' },
   { keys: 'M', descriptionKey: 'shortcuts.items.boardMove', category: 'actions' },
@@ -70,13 +58,18 @@ export const SHORTCUTS: Shortcut[] = [
       { keys: '⌥R', descriptionKey: 'shortcuts.items.runStripFocus', category: 'missions' },
       { keys: '⌥[ ⌥]', descriptionKey: 'shortcuts.items.runStripCycle', category: 'missions' },
       { keys: 'Esc', descriptionKey: 'shortcuts.items.runStripBack', category: 'missions' },
-      { keys: 'P', descriptionKey: 'shortcuts.items.flowPause', category: 'missions' },
-      { keys: 'H', descriptionKey: 'shortcuts.items.flowHandOff', category: 'missions' },
       // Mission split layout (missions/lib/mission-split-keys.ts); ⌥⌘ is Ctrl+Alt off macOS.
       { keys: '⌥⌘[ ⌥⌘]', descriptionKey: 'shortcuts.items.splitFocusPane', category: 'missions' },
       { keys: '⌘⇧↵', descriptionKey: 'shortcuts.items.splitMaximize', category: 'missions' },
       { keys: '⌥⌘=', descriptionKey: 'shortcuts.items.splitEqualize', category: 'missions' },
       { keys: '⌥⌘W', descriptionKey: 'shortcuts.items.splitClose', category: 'missions' },
+      // Mission composer (missions/lib/composer-keys.ts, slash-commands.ts); ⌘ is Ctrl off macOS.
+      { keys: '⌘K', descriptionKey: 'shortcuts.items.composerFocus', category: 'missions' },
+      { keys: '⌘↵', descriptionKey: 'shortcuts.items.composerSend', category: 'missions' },
+      { keys: 'Esc', descriptionKey: 'shortcuts.items.composerInterrupt', category: 'missions' },
+      { keys: '↑', descriptionKey: 'shortcuts.items.composerEditQueued', category: 'missions' },
+      { keys: '/', descriptionKey: 'shortcuts.items.composerCommands', category: 'missions' },
+      { keys: '@', descriptionKey: 'shortcuts.items.composerMentions', category: 'missions' },
     ] satisfies Shortcut[])
     : []),
 ]
@@ -146,7 +139,7 @@ interface UseKeyboardShortcutsOptions {
   onToggleRightSidebar?: () => void
   /** Switch to project by 1-based index */
   onSwitchProject?: (index: number) => void
-  /** Navigate to project page by 1-based index (Dashboard, Jobs, Analytics, Agents, Settings…) */
+  /** Navigate to project page by 1-based index (Board, Analytics, Code, Integrations, Settings) */
   onSwitchProjectPage?: (index: number) => void
   /** Toggle the bottom terminal panel (Cmd+J / Ctrl+J) */
   onToggleTerminalPanel?: () => void
@@ -154,8 +147,6 @@ interface UseKeyboardShortcutsOptions {
   onToggleAgentChat?: () => void
   /** Toggle the "Needs you" inbox (Cmd+Shift+I on macOS, Ctrl+Alt+I elsewhere) */
   onToggleInbox?: () => void
-  /** Toggle the live board (Cmd+Shift+B on macOS, Ctrl+Shift+B elsewhere) */
-  onToggleLiveBoard?: () => void
   /** Back / Forward through places (⌘[ ⌘] · Ctrl+[ ⌘] · Alt+← Alt+→). */
   onNavigateBack?: () => void
   onNavigateForward?: () => void
@@ -171,7 +162,6 @@ export function useKeyboardShortcuts({
   onToggleTerminalPanel,
   onToggleAgentChat,
   onToggleInbox,
-  onToggleLiveBoard,
   onNavigateBack,
   onNavigateForward,
 }: UseKeyboardShortcutsOptions) {
@@ -199,8 +189,6 @@ export function useKeyboardShortcuts({
   onToggleAgentChatRef.current = onToggleAgentChat
   const onToggleInboxRef = useRef(onToggleInbox)
   onToggleInboxRef.current = onToggleInbox
-  const onToggleLiveBoardRef = useRef(onToggleLiveBoard)
-  onToggleLiveBoardRef.current = onToggleLiveBoard
   const onNavigateBackRef = useRef(onNavigateBack)
   onNavigateBackRef.current = onNavigateBack
   const onNavigateForwardRef = useRef(onNavigateForward)
@@ -238,18 +226,6 @@ export function useKeyboardShortcuts({
         if (isInsideDialog(e) || !onToggleInboxRef.current) return
         e.preventDefault()
         onToggleInboxRef.current()
-        return
-      }
-
-      // ⌘⇧B (macOS) / Ctrl+Shift+B → the live board ("B" for Board). Opens from anywhere, like the inbox;
-      // inside the board's own dialog Esc closes it instead. Checked before ⌘B, which must not see Shift.
-      const boardChord = isMacKeyboard()
-        ? e.metaKey && !e.ctrlKey && e.shiftKey && !e.altKey
-        : e.ctrlKey && !e.metaKey && e.shiftKey && !e.altKey
-      if (boardChord && e.code === 'KeyB') {
-        if (isInsideDialog(e) || !onToggleLiveBoardRef.current) return
-        e.preventDefault()
-        onToggleLiveBoardRef.current()
         return
       }
 
@@ -320,7 +296,6 @@ export function useKeyboardShortcuts({
         const routes: Record<string, string> = {
           D: '/',
           P: '/',         // G P → projects/dashboard
-          J: '/activity',
           A: '/analytics',
           S: '/settings',
         }

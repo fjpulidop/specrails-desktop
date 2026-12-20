@@ -1,14 +1,6 @@
 {
   "missionArchive": {
-    "label": "Estado de archivo de las misiones",
-    "active": "Activas",
     "archived": "Archivadas",
-    "all": "Todas",
-    "empty": {
-      "active": "No hay misiones activas",
-      "archived": "No hay misiones archivadas",
-      "all": "No hay misiones"
-    },
     "loading": "Cargando misiones…",
     "loadFailed": "No se pudieron cargar las misiones. Reintentar"
   },
@@ -34,9 +26,6 @@
     "expand": "Expandir {{name}}",
     "collapse": "Contraer {{name}}",
     "settings": "Ajustes de {{name}}",
-    "assembling": "Preparando workspace…",
-    "assembleFailed": "Fallo al preparar el workspace — clic para reintentar",
-    "retrySetup": "Reintentar configuración",
     "removeConfirmHint": "Pulsa otra vez para quitar {{project}}",
     "moveUp": "Subir",
     "moveDown": "Bajar",
@@ -47,49 +36,30 @@
     "lightMode": "Cambiar a modo claro",
     "darkMode": "Cambiar a modo oscuro",
     "themeFailed": "No se ha podido cambiar el tema",
-    "desktopTitle": "Desktop",
-    "loops": "Loops",
     "docs": "Docs",
     "analytics": "Analíticas de todos los proyectos",
     "companion": "Companion",
     "settings": "Ajustes",
     "plugins": "Plugins",
-    "review": "Revisión",
     "landmark": "Proyectos y misiones",
     "resize": "Redimensionar barra lateral",
     "sectionTools": "Espacio de trabajo",
     "sectionProjects": "Proyectos",
-    "activeFilter": {
-      "label": "Mostrar solo misiones activas",
-      "tooltip": "Mostrar solo misiones activas",
-      "empty": "No hay misiones activas"
-    },
-    "liveBoard": "Tablero en vivo"
+    "showEverything": "Mostrar todo",
+    "showEverythingHint": "Mostrar ya el Tablero, las specs, los raíles e Intent, aunque aún no los uses",
+    "showEverythingDone": "Se muestra todo. Ajustes ▸ Apariencia ▸ Interfaz recupera la vista adaptable.",
+    "showEverythingFailed": "No se pudo mostrar todo. Inténtalo de nuevo."
   },
   "globalSurfaceModal": {
-    "loopsDescription": "Loops está abierto en una ventana de la misión.",
-    "pluginsDescription": "Plugins está abierto en una ventana de la misión.",
-    "reviewDescription": "El paquete de revisión está abierto en una ventana de la misión."
+    "pluginsDescription": "Plugins está abierto en una ventana de la misión."
   },
   "rightSidebar": {
     "projectTitle": "Proyecto",
     "dashboard": "Tablero",
-    "jobs": "Trabajos",
     "analytics": "Analíticas",
-    "agents": "Agentes",
     "code": "Código",
-    "integrations": "Integraciones",
     "settings": "Ajustes del proyecto",
     "landmark": "Navegación del proyecto"
-  },
-  "navbar": {
-    "home": "Inicio",
-    "analytics": "Analíticas",
-    "docs": "Docs",
-    "settings": "Ajustes",
-    "noCli": "Sin CLI de IA",
-    "noCliTooltip": "No se ha detectado ningún CLI de IA. Instala Claude Code, Codex CLI, Gemini CLI o Kimi Code.",
-    "activeCli": "CLI activo: {{label}}"
   },
   "statusBar": {
     "syncing": "Sincronizando…",
@@ -113,49 +83,11 @@
     "forwardMenu": "Lugares siguientes",
     "searchIn": "Buscar en {{project}}"
   },
-  "costAlerts": {
-    "costAlertTitle": "Alerta de coste",
-    "costAlertDescription": "El trabajo ha costado {{cost}} — el umbral es {{threshold}}",
-    "dailyBudgetTitle": "Límite diario alcanzado",
-    "dailyBudgetDescription": "Gastados {{spent}} de {{budget}} hoy. Cola pausada.",
-    "desktopBudgetTitle": "Límite diario de Desktop superado",
-    "desktopBudgetDescription": "Gasto total de Desktop: {{spent}} de {{budget}}. Cola pausada.",
-    "bannerMessage": "Límite diario alcanzado: {{spent}} de {{budget}}. La cola está en pausa.",
-    "dismiss": "Descartar"
-  },
   "errorBoundary": {
     "title": "Algo ha salido mal",
     "occurredIn": "Se ha producido un error en <strong>{{name}}</strong>",
     "description": "Esta vista ha dejado de funcionar. Reinténtalo para recargarla; el resto de tu trabajo no se ve afectado.",
     "details": "Detalles técnicos"
-  },
-  "healthWidget": {
-    "healthLabel": "salud",
-    "notAvailable": "n/d",
-    "factorCoverageAvailable": "Cobertura disponible",
-    "factorCoverageGood": "Cobertura ≥ 70%",
-    "factorPipelineGreen": "Último pipeline en verde",
-    "factorActiveWeek": "Activo esta semana",
-    "noJobsYet": "Aún no hay trabajos",
-    "recurringFailures": "Fallos recurrentes detectados",
-    "failurePattern": "<cmd>{{command}}</cmd> ha fallado <times>{{count}}×</times> esta semana — posible problema del proyecto.",
-    "coverage": "Cobertura",
-    "lines": "Líneas",
-    "functions": "Funciones",
-    "branches": "Ramas",
-    "lastPipeline": "Último pipeline",
-    "recentCommits": "Commits recientes",
-    "noGitHistory": "No se ha encontrado historial de git",
-    "minutesAgo": "hace {{count}}m",
-    "hoursAgo": "hace {{count}}h",
-    "daysAgo": "hace {{count}}d"
-  },
-  "collapsibleSection": {
-    "dragToReorder": "Arrastra para reordenar",
-    "unpinAria": "Desanclar sección (se contraerá por defecto)",
-    "pinAria": "Anclar sección (permanecerá expandida)",
-    "unpinTooltip": "Desanclar (contraída por defecto)",
-    "pinTooltip": "Anclar abierta (permanece expandida)"
   },
   "keepAwake": {
     "label": "Mantener el ordenador despierto",
@@ -169,26 +101,19 @@
   "places": {
     "routes": {
       "dashboard": "Tablero",
-      "jobs": "Trabajos",
       "analytics": "Analíticas",
-      "activity": "Actividad",
-      "agents": "Agentes",
       "code": "Código",
       "integrations": "Integraciones",
       "settings": "Ajustes del proyecto",
       "docs": "Documentación",
-      "loops": "Loops",
       "plugins": "Plugins"
     },
     "spec": "Spec #{{id}}",
     "specTitled": "#{{id}} · {{title}}",
     "mission": "Misión",
     "missionTitled": "Misión · {{title}}",
-    "job": "Trabajo {{id}}",
-    "review": "Paquete de revisión",
     "inbox": "Pendientes",
     "overlays": {
-      "loops": "Loops",
       "plugins": "Plugins",
       "docs": "Documentación",
       "analytics": "Analíticas de todos los proyectos"
@@ -196,9 +121,7 @@
     "inProject": "{{place}} — {{project}}",
     "skipped": {
       "spec": "Esa spec ya no existe, así que se omitió.",
-      "mission": "Esa misión ya no existe, así que se omitió.",
-      "job": "Ese trabajo ya no existe, así que se omitió.",
-      "review": "Ese paquete de revisión ya no existe, así que se omitió."
+      "mission": "Esa misión ya no existe, así que se omitió."
     }
   },
   "missionFilter": {

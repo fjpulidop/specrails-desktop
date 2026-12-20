@@ -65,7 +65,7 @@ import {
   updateAgentConversation,
   addAgentMessage,
   listAgentMessages,
-  setMissionDefaultTierLevel,
+  setAgentConversationContextUsage,
 } from '../../agents/runtime/agent-store'
 import type { DbInstance } from '../../../db'
 import type { WsMessage } from '../../../types'
@@ -120,6 +120,29 @@ function broadcastsOfType(broadcast: ReturnType<typeof vi.fn<(msg: WsMessage) =>
     .filter((m) => m.type === type)
 }
 
+describe('AgentChatManager context snapshot on an in-place renewal', () => {
+  it('clears the conversation\'s snapshot when the mission\'s own session renews in place, never for an Intent\'s', () => {
+    const db = initDesktopDb(':memory:')
+    const broadcast = vi.fn<(msg: WsMessage) => void>()
+    const mgr = new AgentChatManager(broadcast, db, 4200)
+    let observer: { onFreshProvider?: (conversationId: string, coreSessionId: string, outcome: 'applied' | 'superseded' | 'dropped') => void } = {}
+    mgr.setCoreSessions({ setObserver: (o: typeof observer) => { observer = o } } as any)
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'opus' })
+    const snapshot = { provider: 'claude', model: 'claude-opus-5-5', usedTokens: 800_000, windowTokens: 1_000_000, percent: 80, source: 'response' as const, measuredAt: '2026-12-13T10:00:00.000Z' }
+    const stored = () => getAgentConversation(db, conversation.id)?.contextUsage ?? null
+
+    setAgentConversationContextUsage(db, conversation.id, snapshot)
+    observer.onFreshProvider?.(conversation.id, 'flow:f1:g2', 'applied')
+    expect(stored()).toMatchObject({ usedTokens: 800_000 })
+    observer.onFreshProvider?.(conversation.id, conversation.id, 'superseded')
+    expect(stored()).toMatchObject({ usedTokens: 800_000 })
+    observer.onFreshProvider?.(conversation.id, conversation.id, 'applied')
+    expect(stored()).toBeNull()
+    expect(broadcast).toHaveBeenCalledWith(expect.objectContaining({ type: 'agent_context_usage', conversationId: conversation.id, contextUsage: null }))
+    mgr.dispose?.()
+  })
+})
+
 describe('AgentChatManager cost accounting (HIGH-3)', () => {
   let db: DbInstance
   let broadcast: ReturnType<typeof vi.fn<(msg: WsMessage) => void>>
@@ -129,8 +152,6 @@ describe('AgentChatManager cost accounting (HIGH-3)', () => {
     vi.clearAllMocks()
     _resetAgentCapabilitiesForTest()
     db = initDesktopDb(':memory:')
-    // These tests were written for missions that start in Observe (the old default).
-    setMissionDefaultTierLevel(db, 0)
     broadcast = vi.fn()
     mgr = new AgentChatManager(broadcast, db, 4200)
   })
@@ -374,7 +395,7 @@ describe('AgentChatManager cost accounting (HIGH-3)', () => {
       expect(verifyAgentCapability(capability)).toMatchObject({
         conversationId: conv.id,
         projectId: 'proj-cap',
-        tierLevel: 0,
+        mode: 'live',
       })
       return { extraArgs: [] as string[], env: {} }
     })
@@ -456,8 +477,6 @@ describe('AgentChatManager Gemini MCP isolation', () => {
     vi.clearAllMocks()
     _resetAgentCapabilitiesForTest()
     db = initDesktopDb(':memory:')
-    // These tests were written for missions that start in Observe (the old default).
-    setMissionDefaultTierLevel(db, 0)
     mgr = new AgentChatManager(vi.fn(), db, 4200)
   })
 
@@ -465,12 +484,10 @@ describe('AgentChatManager Gemini MCP isolation', () => {
     const first = createAgentConversation(db, {
       provider: 'gemini',
       pinnedProjectId: 'project-alpha',
-      tierLevel: 1,
     })
     const second = createAgentConversation(db, {
       provider: 'gemini',
       pinnedProjectId: 'project-beta',
-      tierLevel: 3,
     })
     const children: ReturnType<typeof createMockChildProcess>[] = []
     ;(mockSpawn as unknown as ReturnType<typeof vi.fn>).mockImplementation(() => {
@@ -500,12 +517,12 @@ describe('AgentChatManager Gemini MCP isolation', () => {
     expect(verifyAgentCapability(firstPrepared.capability)).toMatchObject({
       conversationId: first.id,
       projectId: 'project-alpha',
-      tierLevel: 1,
+      mode: 'live',
     })
     expect(verifyAgentCapability(secondPrepared.capability)).toMatchObject({
       conversationId: second.id,
       projectId: 'project-beta',
-      tierLevel: 3,
+      mode: 'live',
     })
     expect(agentCwdMocks.ensureGlobal).not.toHaveBeenCalled()
 
@@ -535,8 +552,6 @@ describe('AgentChatManager read-only mission policy (mission-read-only-policy)',
     vi.clearAllMocks()
     _resetAgentCapabilitiesForTest()
     db = initDesktopDb(':memory:')
-    // These tests were written for missions that start in Observe (the old default).
-    setMissionDefaultTierLevel(db, 0)
     mgr = new AgentChatManager(vi.fn(), db, 4200)
   })
 
@@ -717,8 +732,6 @@ describe('AgentChatManager AI title', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     db = initDesktopDb(':memory:')
-    // These tests were written for missions that start in Observe (the old default).
-    setMissionDefaultTierLevel(db, 0)
     broadcast = vi.fn()
     mgr = new AgentChatManager(broadcast, db, 4200)
   })
@@ -751,6 +764,8 @@ describe('AgentChatManager AI title', () => {
     // Two billable rows: the main turn + the title spawn (LOW-1 accounting parity).
     await waitFor(() => rows().length === 2)
     expect(rows()).toHaveLength(2)
+    // The title call is billed under its own surface: not a turn awaiting cost attribution.
+    expect(rows().map((row) => (row as { surface: string }).surface).sort()).toEqual(['agent-chat', 'mission-title'])
     // The AI title reached the client over the same agent_title event.
     expect(broadcastsOfType(broadcast, 'agent_title').some((m) => m.title === 'Connect Four Mini-Game')).toBe(true)
   })
@@ -863,8 +878,6 @@ describe('AgentChatManager lifecycle shutdown', () => {
     vi.clearAllMocks()
     _resetAgentCapabilitiesForTest()
     db = initDesktopDb(':memory:')
-    // These tests were written for missions that start in Observe (the old default).
-    setMissionDefaultTierLevel(db, 0)
     broadcast = vi.fn()
     mgr = new AgentChatManager(broadcast, db, 4200)
   })
@@ -939,8 +952,6 @@ describe('sanitizeAgentTitle', () => {
 describe('AgentChatManager startup reconciliation', () => {
   it('[spec:mission-archive/stale-session-state-after-a-restart] settles Core session state a previous run left live, so the mission can be archived', () => {
     const db = initDesktopDb(':memory:')
-    // These tests were written for missions that start in Observe (the old default).
-    setMissionDefaultTierLevel(db, 0)
     const conv = createAgentConversation(db)
     ensureSessionCursor(db, conv.id, `flow:${conv.id}`, 'global')
     setResidentState(db, conv.id, 'turn', true, 2, `flow:${conv.id}`)

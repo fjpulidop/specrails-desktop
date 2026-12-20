@@ -9,14 +9,15 @@ const MAX_DISPLAY_CHARS = 256_000
 interface DiffSnapshot { patch: string; truncated: boolean }
 
 /** A stored patch is evidence of one intervention, not a current worktree snapshot. */
-export function RecordedDiff({ path, jobId }: { path: string; jobId: string }) {
+/** `runId`: the run that recorded the change (`file_provenance.job_id`). */
+export function RecordedDiff({ path, runId }: { path: string; runId: string }) {
   const { activeProjectId } = useDesktop()
   const scope = useCodeRepository()
-  const key = JSON.stringify([activeProjectId, scope.apiBase, scope.repositoryPath, path, jobId])
-  return <RecordedDiffInner key={key} path={path} jobId={jobId} />
+  const key = JSON.stringify([activeProjectId, scope.apiBase, scope.repositoryPath, path, runId])
+  return <RecordedDiffInner key={key} path={path} runId={runId} />
 }
 
-function RecordedDiffInner({ path, jobId }: { path: string; jobId: string }) {
+function RecordedDiffInner({ path, runId }: { path: string; runId: string }) {
   const { t } = useTranslation('code')
   const { apiBase } = useCodeRepository()
   const [snapshot, setSnapshot] = useState<DiffSnapshot | null>(null)
@@ -25,7 +26,7 @@ function RecordedDiffInner({ path, jobId }: { path: string; jobId: string }) {
   useEffect(() => {
     const controller = new AbortController()
     setState('loading')
-    const params = new URLSearchParams({ path, jobId })
+    const params = new URLSearchParams({ path, jobId: runId })
     void fetch(`${apiBase}/code/diff?${params}`, { signal: controller.signal }).then(async (res) => {
       if (res.status === 404) { if (!controller.signal.aborted) setState('missing'); return }
       if (!res.ok) throw new Error('Diff request failed')
@@ -37,14 +38,14 @@ function RecordedDiffInner({ path, jobId }: { path: string; jobId: string }) {
       }
     }).catch(() => { if (!controller.signal.aborted) setState('failed') })
     return () => controller.abort()
-  }, [apiBase, path, jobId, revision])
+  }, [apiBase, path, runId, revision])
   const lines = (snapshot?.patch ?? '').slice(0, MAX_DISPLAY_CHARS).split('\n')
   const displayTruncated = lines.length > MAX_DISPLAY_LINES || (snapshot?.patch.length ?? 0) > MAX_DISPLAY_CHARS
   let oldLine: number | null = null
   let newLine: number | null = null
   return <section className="flex min-h-0 flex-col gap-2 text-xs" data-testid="recorded-diff">
     <div className="rounded-md border border-border bg-muted/30 px-3 py-2">
-      <p className="font-medium">{t('reader.recordedChange', { defaultValue: 'Recorded change' })} · <span className="font-mono" title={jobId}>{jobId.slice(0, 12)}</span></p>
+      <p className="font-medium">{t('reader.recordedChange', { defaultValue: 'Recorded change' })} · <span className="font-mono" title={runId}>{runId.slice(0, 12)}</span></p>
       <p className="mt-1 text-muted-foreground">{t('reader.recordedNotice', { defaultValue: 'This patch records a past run. It may differ from the current registered checkout.' })}</p>
     </div>
     {state === 'loading' && <p role="status">{t('history.loadingDiff')}</p>}

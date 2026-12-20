@@ -18,7 +18,7 @@ describe('attention copy: one item', () => {
     ['approval', 'Generala Dorada · #6 Scoreboard needs your approval', 'Review'],
     ['review', 'Generala Dorada · #6 Scoreboard is ready for review', 'Review'],
     ['stopped', 'Generala Dorada · #6 Scoreboard has stopped', 'View'],
-    ['stuck', 'Generala Dorada · #6 Scoreboard: a run has stalled', 'View'],
+    ['stuck', 'Generala Dorada · #6 Scoreboard has stopped moving', 'View'],
     ['paused', 'Generala Dorada · #6 Scoreboard is paused by a limit', 'View'],
     ['pausedByYou', 'Generala Dorada · #6 Scoreboard is paused (by you)', 'View'],
     ['held', 'Generala Dorada · #6 Scoreboard is paused', 'View'],

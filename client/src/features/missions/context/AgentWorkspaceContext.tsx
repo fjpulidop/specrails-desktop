@@ -1,25 +1,23 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { MISSION_OPEN_RUN_EVENT, type MissionOpenRunDetail } from '../components/agent-run-failure'
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AgentAttachment } from '../lib/agent-api'
 import type { MissionWindowSnapshot } from '../lib/mission-windows'
 
 /**
- * Coordinates the Agent-Mode "On workspace" tools (Files code pane + Browser
- * capture) between the right `AgentWorkspaceSidebar` (triggers) and the center
- * `AgentModeSurface` (renderers). Terminal is not tracked here — it is driven
- * directly through `TerminalsContext`.
+ * Coordinates the Agent-Mode "On workspace" tools (the Rails, Files, Analytics
+ * and Specs side panes, and Browser capture) between the right
+ * `AgentWorkspaceSidebar` (triggers) and the center `AgentModeSurface`
+ * (renderers). Terminal is not tracked here: it is driven directly through
+ * `TerminalsContext`. The Rails pane keeps the name `jobsPane` it has in the
+ * saved window snapshots.
  */
 interface AgentWorkspaceContextValue {
   codePaneOpen: boolean
   openCodePane: () => void
   closeCodePane: () => void
   toggleCodePane: () => void
+  /** The Rails pane: the Specs the agent builds alone in this project. */
   jobsPaneOpen: boolean
   openJobsPane: () => void
-  /** A run a Mission-mode notification click asked to open (mission-rail-cards);
-   *  the Jobs pane consumes it into its JobDetailModal and clears it. */
-  requestedJobId: string | null
-  clearRequestedJob: () => void
   closeJobsPane: () => void
   toggleJobsPane: () => void
   analyticsPaneOpen: boolean
@@ -66,23 +64,8 @@ export function AgentWorkspaceProvider({ children }: { children: ReactNode }) {
   const [browserOwnerId, setBrowserOwnerId] = useState<string | null>(null)
   const [browserUrl, setBrowserUrl] = useState<string | null>(null)
   const [pendingCaptures, setPendingCaptures] = useState<AgentAttachment[]>([])
-  const [requestedJobId, setRequestedJobId] = useState<string | null>(null)
-  const clearRequestedJob = useCallback(() => setRequestedJobId(null), [])
-  useEffect(() => {
-    const onOpenRun = (event: Event): void => {
-      const detail = (event as CustomEvent<MissionOpenRunDetail>).detail
-      if (!detail?.jobId) return
-      setRequestedJobId(detail.jobId)
-      setJobsPaneOpen(true)
-      setCodePaneOpen(false)
-      setAnalyticsPaneOpen(false)
-      setSpecsPaneOpen(false)
-    }
-    window.addEventListener(MISSION_OPEN_RUN_EVENT, onOpenRun)
-    return () => window.removeEventListener(MISSION_OPEN_RUN_EVENT, onOpenRun)
-  }, [])
 
-  // Jobs / Files / Analytics / Specs are mutually exclusive side panes: opening or
+  // Rails / Files / Analytics / Specs are mutually exclusive side panes: opening or
   // toggling one ON closes the others so the conversation column keeps a
   // readable width (it holds a 360px floor) instead of being squeezed by a stack.
   const showOnlyPane = useCallback((pane: 'jobs' | 'code' | 'analytics' | 'specs') => {
@@ -160,20 +143,18 @@ export function AgentWorkspaceProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       codePaneOpen, openCodePane, closeCodePane, toggleCodePane,
-      jobsPaneOpen, openJobsPane, closeJobsPane, toggleJobsPane, requestedJobId, clearRequestedJob,
+      jobsPaneOpen, openJobsPane, closeJobsPane, toggleJobsPane,
       analyticsPaneOpen, openAnalyticsPane, closeAnalyticsPane, toggleAnalyticsPane,
       specsPaneOpen, openSpecsPane, closeSpecsPane, toggleSpecsPane,
       browserOpen, openBrowser, closeBrowser, browserOwnerId, browserUrl, setBrowserUrl, captureWorkspace, restoreWorkspace,
       pendingCaptures, queueCapture, consumePendingCaptures,
     }),
-    [browserOwnerId, browserUrl, captureWorkspace, restoreWorkspace, codePaneOpen, openCodePane, closeCodePane, toggleCodePane, jobsPaneOpen, openJobsPane, closeJobsPane, toggleJobsPane, requestedJobId, clearRequestedJob, analyticsPaneOpen, openAnalyticsPane, closeAnalyticsPane, toggleAnalyticsPane, specsPaneOpen, openSpecsPane, closeSpecsPane, toggleSpecsPane, browserOpen, openBrowser, closeBrowser, pendingCaptures, queueCapture, consumePendingCaptures],
+    [browserOwnerId, browserUrl, captureWorkspace, restoreWorkspace, codePaneOpen, openCodePane, closeCodePane, toggleCodePane, jobsPaneOpen, openJobsPane, closeJobsPane, toggleJobsPane, analyticsPaneOpen, openAnalyticsPane, closeAnalyticsPane, toggleAnalyticsPane, specsPaneOpen, openSpecsPane, closeSpecsPane, toggleSpecsPane, browserOpen, openBrowser, closeBrowser, pendingCaptures, queueCapture, consumePendingCaptures],
   )
   return <AgentWorkspaceContext.Provider value={value}>{children}</AgentWorkspaceContext.Provider>
 }
 
 const NOOP: AgentWorkspaceContextValue = {
-  requestedJobId: null,
-  clearRequestedJob: () => {},
   codePaneOpen: false,
   openCodePane: () => {},
   closeCodePane: () => {},

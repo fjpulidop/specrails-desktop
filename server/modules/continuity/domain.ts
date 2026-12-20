@@ -15,10 +15,10 @@
  * session born during the interrupted turn (no id at start) still matches.
  */
 
-export const INTERRUPT_TRIGGERS = ['quit', 'update', 'crash'] as const
+const INTERRUPT_TRIGGERS = ['quit', 'update', 'crash'] as const
 export type InterruptTrigger = typeof INTERRUPT_TRIGGERS[number]
 
-export function isInterruptTrigger(value: unknown): value is InterruptTrigger {
+function isInterruptTrigger(value: unknown): value is InterruptTrigger {
   return typeof value === 'string' && (INTERRUPT_TRIGGERS as readonly string[]).includes(value)
 }
 
@@ -36,34 +36,16 @@ export interface TurnMarker {
   stoppedAt: string
 }
 
-/** A rail/loop run (loop_runs row) of a project. */
-export interface RunRef {
-  projectId: string
-  runId: string
-}
-
 export interface ContinuityState {
   version: 1
   /** Turns in flight in the CURRENT process. */
   markers: Record<string, TurnMarker>
   /** Turns a previous process left interrupted, waiting for the person. */
   offers: Record<string, TurnMarker>
-  /** Runs that were running when this process stopped gracefully (written at shutdown). */
-  runsAtShutdown: RunRef[]
-  /** Runs the last restart interrupted, waiting for the person (their Resume is the run's own). */
-  interruptedRuns: RunRef[]
 }
 
 export function emptyContinuityState(): ContinuityState {
-  return { version: 1, markers: {}, offers: {}, runsAtShutdown: [], interruptedRuns: [] }
-}
-
-function parseRuns(value: unknown): RunRef[] {
-  if (!Array.isArray(value)) return []
-  return value.flatMap((raw): RunRef[] => {
-    const r = (raw ?? {}) as Record<string, unknown>
-    return typeof r.projectId === 'string' && typeof r.runId === 'string' && r.projectId && r.runId ? [{ projectId: r.projectId, runId: r.runId }] : []
-  }).slice(0, 500)
+  return { version: 1, markers: {}, offers: {} }
 }
 
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/
@@ -94,35 +76,26 @@ function parseMap(value: unknown): Record<string, TurnMarker> {
   return out
 }
 
-/** Tolerant read of a stored state: junk entries are dropped, never thrown. */
+/** Tolerant read of a stored state: junk entries are dropped, never thrown (so are the runs an older version kept). */
 export function parseContinuityState(raw: string | null): ContinuityState {
   if (!raw) return emptyContinuityState()
   let value: unknown
   try { value = JSON.parse(raw) } catch { return emptyContinuityState() }
   if (!value || typeof value !== 'object' || Array.isArray(value)) return emptyContinuityState()
   const v = value as Record<string, unknown>
-  return { version: 1, markers: parseMap(v.markers), offers: parseMap(v.offers), runsAtShutdown: parseRuns(v.runsAtShutdown), interruptedRuns: parseRuns(v.interruptedRuns) }
+  return { version: 1, markers: parseMap(v.markers), offers: parseMap(v.offers) }
 }
 
-/**
- * Startup: everything the previous process left in flight becomes an offer,
- * and the runs it stopped with replace the previous restart's list.
- */
+/** Startup: everything the previous process left in flight becomes an offer. */
 export function promoteMarkers(state: ContinuityState): ContinuityState {
-  return {
-    version: 1,
-    markers: {},
-    offers: { ...state.offers, ...state.markers },
-    runsAtShutdown: [],
-    interruptedRuns: state.runsAtShutdown.length ? state.runsAtShutdown : state.interruptedRuns,
-  }
+  return { version: 1, markers: {}, offers: { ...state.offers, ...state.markers } }
 }
 
-/** Graceful shutdown: stamp every in-flight turn with why the app stopped, and remember the running runs. */
-export function stampShutdown(state: ContinuityState, trigger: Exclude<InterruptTrigger, 'crash'>, at: string, runs: readonly RunRef[] = []): ContinuityState {
+/** Graceful shutdown: stamp every in-flight turn with why the app stopped. */
+export function stampShutdown(state: ContinuityState, trigger: Exclude<InterruptTrigger, 'crash'>, at: string): ContinuityState {
   const markers: Record<string, TurnMarker> = {}
   for (const [id, marker] of Object.entries(state.markers)) markers[id] = { ...marker, trigger, stoppedAt: at }
-  return { ...state, markers, runsAtShutdown: [...runs] }
+  return { ...state, markers }
 }
 
 /** What the server knows about a mission right now. */

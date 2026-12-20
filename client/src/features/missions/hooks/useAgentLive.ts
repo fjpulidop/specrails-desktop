@@ -19,7 +19,7 @@
 import { useContext, useRef, useSyncExternalStore } from 'react'
 import { useAgentChat } from '../context/AgentChatContext'
 import { LiveStoreContext } from '../context/LiveStoreContext'
-import { EMPTY_LIVE, type AgentConvLive, type AgentQueuedItem, type LiveMap, type LiveStore } from '../lib/live-store'
+import { EMPTY_LIVE, type AgentConvLive, type AgentLiveTool, type AgentQueuedItem, type LiveMap, type LiveStore } from '../lib/live-store'
 
 const noopSubscribe = () => () => {}
 const NO_QUEUE: readonly AgentQueuedItem[] = []
@@ -69,7 +69,7 @@ function useLiveSelect<T>(
 }
 
 /** One mission's whole live slice, text included (re-renders per flushed frame). */
-export function useConversationLive(id: string | null | undefined): AgentConvLive {
+function useConversationLive(id: string | null | undefined): AgentConvLive {
   const chat = useAgentChat()
   return useLiveSelect(
     id ?? null,
@@ -135,4 +135,22 @@ export function useQueuedCounts(): ReadonlyMap<string, number> {
     for (const [id, live] of chat.liveByConversation ?? []) if (live.queued.length > 0) counts.set(id, live.queued.length)
     return counts
   })
+}
+
+const noSettled = (): undefined => undefined
+const NO_ANCHORS = 0
+
+/** The tool calls a settled reply led to (this session), or undefined. Re-renders only when its own anchor changes. */
+export function useSettledTools(messageId: string | null | undefined): readonly AgentLiveTool[] | undefined {
+  const store = useLiveStore()
+  const subscribe = store && messageId ? store.subscribeSettled : noopSubscribe
+  const read = store && messageId ? () => store.settledTools(messageId) : noSettled
+  return useSyncExternalStore(subscribe, read, read)
+}
+
+/** Bumps whenever a turn anchors its tool calls (the live tail re-filters what it still shows). */
+export function useSettledToolsRevision(): number {
+  const store = useLiveStore()
+  const read = store ? store.settledRevision : () => NO_ANCHORS
+  return useSyncExternalStore(store ? store.subscribeSettled : noopSubscribe, read, read)
 }

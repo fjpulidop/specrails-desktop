@@ -35,7 +35,7 @@ function useMergedRef<T>(...refs: Array<React.Ref<T> | undefined>) {
   }, refs) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-export type DialogSize = 'confirm' | 'form' | 'wide' | 'workspace' | 'fullscreen'
+type DialogSize = 'confirm' | 'form' | 'wide' | 'workspace' | 'fullscreen'
 
 /** Width/height per size token. Below 640px every size fills the window minus a gutter. */
 export const DIALOG_SIZE_CLASS: Record<DialogSize, string> = {
@@ -64,11 +64,6 @@ interface DialogChrome {
 
 const DialogChromeContext = React.createContext<DialogChrome | null>(null)
 
-/** The current dialog layer (null outside any dialog). */
-export function useDialogLayer(): DialogLayer | null {
-  return React.useContext(DialogChromeContext)?.layer ?? null
-}
-
 const noopClaim = () => () => {}
 
 /*
@@ -93,7 +88,7 @@ export function SurfaceWindowFrame({ children }: { children: React.ReactNode }) 
  * True when this dialog is the native window's content: inside a
  * `SurfaceWindowFrame`, not nested in another dialog, and the first to claim it.
  */
-export function useSurfaceWindowFrame(): boolean {
+function useSurfaceWindowFrame(): boolean {
   const frame = React.useContext(SurfaceWindowFrameContext)
   const parent = React.useContext(DialogChromeContext)
   const id = React.useId()
@@ -136,7 +131,7 @@ function surfaceHeaderInset(): string | undefined {
  * window), and Radix took them for a click outside, so the live board closed whenever one of its
  * cards opened something. Escape and the OS window controls still close it.
  */
-export function keepWindowContentOnOutside<E extends { preventDefault(): void }>(handler?: (event: E) => void): (event: E) => void {
+function keepWindowContentOnOutside<E extends { preventDefault(): void }>(handler?: (event: E) => void): (event: E) => void {
   return (event) => { handler?.(event); event.preventDefault() }
 }
 
@@ -148,17 +143,17 @@ type OutsideEvent = { preventDefault(): void; detail: { originalEvent: Event } }
  * when a click hands focus between windows, and it closed a dialog that had just opened from that
  * very click (a run opened over the live board, gone at once).
  */
-export function isStrayOutsidePress(event: OutsideEvent): boolean {
+function isStrayOutsidePress(event: OutsideEvent): boolean {
   const target = event.detail.originalEvent.target
   return typeof document !== 'undefined' && (target === document.documentElement || target === document.body || target === document)
 }
 
-export function ignoreStrayOutsidePress<E extends OutsideEvent>(handler?: (event: E) => void): (event: E) => void {
+function ignoreStrayOutsidePress<E extends OutsideEvent>(handler?: (event: E) => void): (event: E) => void {
   return (event) => { if (isStrayOutsidePress(event)) { event.preventDefault(); return } handler?.(event) }
 }
 
 /** Header props that make a framed dialog's header the window's title bar. */
-export function surfaceWindowHeaderProps(framed: boolean): { 'data-tauri-drag-region'?: ''; className?: string } {
+function surfaceWindowHeaderProps(framed: boolean): { 'data-tauri-drag-region'?: ''; className?: string } {
   return framed ? { 'data-tauri-drag-region': '', className: surfaceHeaderInset() } : {}
 }
 
@@ -173,9 +168,7 @@ export function DialogLayerProvider({ layer, children }: { layer: DialogLayer; c
 }
 
 const Dialog = DialogPrimitive.Root
-const DialogTrigger = DialogPrimitive.Trigger
 const DialogPortal = DialogPrimitive.Portal
-const DialogClose = DialogPrimitive.Close
 
 const DialogOverlay = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Overlay>,
@@ -438,17 +431,4 @@ const DialogDescription = React.forwardRef<
 ))
 DialogDescription.displayName = DialogPrimitive.Description.displayName
 
-export {
-  Dialog,
-  DialogPortal,
-  DialogOverlay,
-  DialogClose,
-  DialogCloseButton,
-  DialogTrigger,
-  DialogContent,
-  DialogHeader,
-  DialogBody,
-  DialogFooter,
-  DialogTitle,
-  DialogDescription,
-}
+export { Dialog, DialogContent, DialogHeader, DialogBody, DialogFooter, DialogTitle, DialogDescription }

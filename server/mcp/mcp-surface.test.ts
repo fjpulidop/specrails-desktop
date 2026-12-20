@@ -3,35 +3,37 @@ vi.mock('../auth', () => ({ loadOrGenerateToken: () => 'surface-test-token-no-fi
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
-import { ResourceUpdatedNotificationSchema } from '@modelcontextprotocol/sdk/types.js'
+import { ResourceUpdatedNotificationSchema, type CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { addProject, getProject, initDesktopDb, listProjects, type DbInstance } from '../desktop-db'
 import type { ProjectContext, ProjectRegistry } from '../project-registry'
 import { MobileEventBus } from '../mobile/mobile-event-bus'
 import type { WsMessage } from '../types'
-import { buildToolSpecs } from './tools/catalog'
 import type { McpToolContext } from './tools/types'
 import { registerResources, registerResourceSubscriptions, resourceUrisFor } from './resources'
-import { PROMPTS, registerPrompts } from './prompts'
 
-// MCP resources (status, board, jobs, missions), their subscriptions and the prompts.
+// MCP resources (guide, projects, status, board, missions) and their subscriptions. The three
+// views are the catalog's own reads: here a fake catalog read stands in for them.
 
 let db: DbInstance
 let bus: MobileEventBus
 let client: Client
 let dispose: () => void
 let projectId: string
+let reads: Array<{ tool: string; args: Record<string, unknown> }>
 
-function routes(url: string): unknown {
-  if (url.includes('/tickets?groupBy=status')) return { groups: [{ status: 'todo', count: 2, tickets: [{ id: 7, title: 'Seven', status: 'todo' }] }], total: 2, matched: 2 }
-  if (url.endsWith('/rails')) return { rails: [{ railIndex: 0, name: null, availability: 'busy', ticketIds: [7] }], activeJobs: { 0: { jobId: 'job-9', mode: 'implement' } } }
-  if (url.endsWith('/queue')) return { jobs: [], paused: false, activeJobId: 'job-9' }
-  if (url.includes('/jobs/job-9')) return { job: { id: 'job-9', status: 'running', command: '/implement' }, events: [{ event_type: 'log', payload: 'x' }] }
-  if (url.includes('/jobs/')) return { __status: 404, error: 'Job not found' }
-  if (url.includes('/agent/conversations/c1')) return { conversation: { id: 'c1', title: 'Mission one' }, messages: [], live: {} }
-  return {}
+/** What the catalog would answer: an envelope per tool and action. */
+async function catalogRead(tool: string, args: Record<string, unknown>): Promise<CallToolResult> {
+  reads.push({ tool, args })
+  const data = tool === 'specrails_overview' && args.action === 'app' ? { needsYou: 1, building: 2 }
+    : tool === 'specrails_overview' ? { project: args.project, specs: { building: 1 }, chains: [] }
+      : tool === 'specrails_missions' && args.ref === 'mission:c1' ? { ref: 'mission:c1', title: 'Mission one' }
+        : null
+  const structuredContent = data ? { v: 2, ok: true, summary: `${tool} ok`, data } : { v: 2, ok: false, summary: 'not found', error: { code: 'not_found', message: 'No such mission.' } }
+  return { content: [], structuredContent }
 }
 
 beforeEach(async () => {
+  reads = []
   db = initDesktopDb(':memory:')
   addProject(db, { id: 'proj-a', slug: 'proj-a', name: 'Project A', path: '/tmp/surface-a', db_path: ':memory:' } as never)
   projectId = listProjects(db)[0].id
@@ -43,14 +45,8 @@ beforeEach(async () => {
   } as unknown as ProjectRegistry
   bus = new MobileEventBus()
   const ctx: McpToolContext = { registry, desktopDb: db, broadcast: () => {}, eventBus: bus, desktopPort: 4299, sessionState: { activeProjectId: null } }
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    const body = routes(String(url)) as { __status?: number }
-    const status = body.__status ?? 200
-    return { ok: status < 400, status, text: async () => JSON.stringify(body) }
-  }))
-  const server = new McpServer({ name: 'surface', version: '1' }, { capabilities: { resources: { subscribe: true, listChanged: true }, prompts: {} } })
-  registerResources(server, ctx, buildToolSpecs())
-  registerPrompts(server)
+  const server = new McpServer({ name: 'surface', version: '1' }, { capabilities: { resources: { subscribe: true, listChanged: true } } })
+  registerResources(server, ctx, catalogRead)
   dispose = registerResourceSubscriptions(server, ctx, { debounceMs: 20 })
   const [serverSide, clientSide] = InMemoryTransport.createLinkedPair()
   await server.connect(serverSide)
@@ -61,7 +57,6 @@ beforeEach(async () => {
 afterEach(async () => {
   dispose()
   await client.close()
-  vi.unstubAllGlobals()
 })
 
 describe('MCP resources', () => {
@@ -71,66 +66,55 @@ describe('MCP resources', () => {
       'specrails://guide', 'specrails://projects', 'specrails://status', `specrails://projects/${projectId}/board`,
     ]))
     const { resourceTemplates } = await client.listResourceTemplates()
-    expect(resourceTemplates.map((template) => template.uriTemplate)).toEqual(expect.arrayContaining([
-      'specrails://jobs/{jobId}', 'specrails://missions/{conversationId}', 'specrails://projects/{projectId}/board',
-    ]))
+    const templates = resourceTemplates.map((template) => template.uriTemplate)
+    expect(templates).toEqual(expect.arrayContaining(['specrails://missions/{conversationId}', 'specrails://projects/{projectId}/board']))
+    expect(templates.some((template) => template.includes('jobs'))).toBe(false)
     expect(client.getServerCapabilities()?.resources).toMatchObject({ subscribe: true })
   })
 
-  it('reads status, a board, a job (found in its project) and a mission', async () => {
+  it('reads the guide, status, a board, a project and a mission through the catalog reads', async () => {
+    const guide = String((await client.readResource({ uri: 'specrails://guide' })).contents[0].text)
+    expect(guide).toContain('Spec')
     const status = JSON.parse(String((await client.readResource({ uri: 'specrails://status' })).contents[0].text))
-    expect(status).toMatchObject({ mood: expect.any(String), etag: expect.any(String) })
+    expect(status).toMatchObject({ summary: 'specrails_overview ok', needsYou: 1, building: 2 })
     const board = JSON.parse(String((await client.readResource({ uri: `specrails://projects/${projectId}/board` })).contents[0].text))
-    expect(board).toMatchObject({ projectId, total: 2, rails: [{ label: 'Rail 1', running: { jobId: 'job-9' } }] })
-    expect(board.columns.find((column: { status: string }) => column.status === 'todo')).toMatchObject({ count: 2, top: [{ id: 7 }] })
-    const job = JSON.parse(String((await client.readResource({ uri: 'specrails://jobs/job-9' })).contents[0].text))
-    expect(job).toMatchObject({ projectId, job: { id: 'job-9', status: 'running' } })
-    await expect(client.readResource({ uri: 'specrails://jobs/missing' })).rejects.toThrow(/Unknown job/)
+    expect(board).toMatchObject({ project: 'proj-a', specs: { building: 1 } })
+    expect(reads).toEqual(expect.arrayContaining([{ tool: 'specrails_overview', args: { action: 'app' } }, { tool: 'specrails_overview', args: { action: 'project', project: 'proj-a' } }]))
     const project = JSON.parse(String((await client.readResource({ uri: `specrails://projects/${projectId}` })).contents[0].text))
     expect(project).toMatchObject({ id: projectId })
+    await expect(client.readResource({ uri: 'specrails://projects/missing' })).rejects.toThrow(/Unknown projectId/)
     const mission = JSON.parse(String((await client.readResource({ uri: 'specrails://missions/c1' })).contents[0].text))
-    expect(JSON.stringify(mission)).toContain('Mission one')
+    expect(mission).toMatchObject({ title: 'Mission one' })
+    await expect(client.readResource({ uri: 'specrails://missions/c2' })).rejects.toThrow(/No such mission/)
   })
 
   it('notifies a subscriber once per burst of matching app events, and stops after unsubscribe', async () => {
     const updates: string[] = []
     client.setNotificationHandler(ResourceUpdatedNotificationSchema, (notification) => { updates.push(notification.params.uri) })
-    await client.subscribeResource({ uri: 'specrails://jobs/job-9' })
+    await client.subscribeResource({ uri: 'specrails://status' })
     await client.subscribeResource({ uri: `specrails://projects/${projectId}/board` })
-    for (let i = 0; i < 5; i++) bus.publish({ type: 'event', projectId, jobId: 'job-9', event_type: 'phase' } as unknown as WsMessage)
-    bus.publish({ type: 'log', projectId, jobId: 'job-9', line: 'noise' } as unknown as WsMessage)
+    for (let i = 0; i < 5; i++) bus.publish({ type: 'spec_record_updated', projectId } as unknown as WsMessage)
+    bus.publish({ type: 'log', projectId, line: 'noise' } as unknown as WsMessage)
     bus.publish({ type: 'ticket_updated', projectId } as unknown as WsMessage)
-    bus.publish({ type: 'event', projectId, jobId: 'other' } as unknown as WsMessage)
-    await vi.waitFor(() => expect(updates.sort()).toEqual(['specrails://jobs/job-9', `specrails://projects/${projectId}/board`]))
-    await client.unsubscribeResource({ uri: 'specrails://jobs/job-9' })
-    bus.publish({ type: 'event', projectId, jobId: 'job-9' } as unknown as WsMessage)
+    await vi.waitFor(() => expect(updates.sort()).toEqual([`specrails://projects/${projectId}/board`, 'specrails://status']))
+    await client.unsubscribeResource({ uri: 'specrails://status' })
+    bus.publish({ type: 'spec_chain_updated', projectId } as unknown as WsMessage)
     await new Promise((resolve) => setTimeout(resolve, 60))
-    expect(updates).toHaveLength(2)
+    expect(updates).toHaveLength(3)
+    expect(updates.filter((uri) => uri === 'specrails://status')).toHaveLength(1)
   })
 })
 
 describe('resourceUrisFor', () => {
   it('maps app events to the resources they change and ignores stream noise', () => {
-    expect(resourceUrisFor({ type: 'rail.job_completed', projectId: 'p', jobId: 'j' } as unknown as WsMessage))
-      .toEqual(['specrails://status', 'specrails://projects/p/board', 'specrails://jobs/j'])
+    expect(resourceUrisFor({ type: 'spec_record_updated', projectId: 'p' } as unknown as WsMessage))
+      .toEqual(['specrails://status', 'specrails://projects/p/board'])
+    expect(resourceUrisFor({ type: 'spec_chain_updated', projectId: 'p' } as unknown as WsMessage))
+      .toEqual(['specrails://status', 'specrails://projects/p/board'])
     expect(resourceUrisFor({ type: 'agent_done', conversationId: 'c' } as unknown as WsMessage)).toEqual(['specrails://status', 'specrails://missions/c'])
     expect(resourceUrisFor({ type: 'agent_tool', conversationId: 'c' } as unknown as WsMessage)).toEqual(['specrails://missions/c'])
     expect(resourceUrisFor({ type: 'agent_stream', conversationId: 'c' } as unknown as WsMessage)).toEqual([])
     expect(resourceUrisFor({ type: 'log', jobId: 'j' } as unknown as WsMessage)).toEqual([])
-  })
-})
-
-describe('MCP prompts', () => {
-  it('lists the three prompts and renders them with the tools to call', async () => {
-    const { prompts } = await client.listPrompts()
-    expect(prompts.map((prompt) => prompt.name).sort()).toEqual(['diagnose-failure', 'launch-spec', 'triage-inbox'])
-    const diagnose = await client.getPrompt({ name: 'diagnose-failure', arguments: { jobId: 'job-9', projectId: 'p1' } })
-    const text = (diagnose.messages[0].content as { text: string }).text
-    expect(text).toContain('specrails_jobs(action:"diagnose_failure", jobId, projectId:"p1")')
-    expect(text).toContain('specrails_runs(action:"diagnose"')
-    const launch = await client.getPrompt({ name: 'launch-spec', arguments: { specId: '12' } })
-    expect((launch.messages[0].content as { text: string }).text).toContain('specrails_specs(action:"get", id:12)')
-    expect((await client.getPrompt({ name: 'triage-inbox' })).messages[0].content).toMatchObject({ type: 'text' })
-    expect(PROMPTS['diagnose-failure'].render({}).messages[0].content).toMatchObject({ text: expect.stringContaining('most recent failed') })
+    expect(resourceUrisFor({ type: 'rail.job_completed', projectId: 'p', jobId: 'j' } as unknown as WsMessage)).toEqual([])
   })
 })

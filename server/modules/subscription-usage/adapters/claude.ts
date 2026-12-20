@@ -26,7 +26,13 @@ function readKeychain(service: string, signal: AbortSignal): Promise<string | nu
     })
   })
 }
+/** How long the live profile's plan is trusted before it is read again. */
+export const CLAUDE_PROFILE_TTL_MS = 60 * 60_000
+
 export function createClaudeReader(options: ClaudeOptions = {}): UsageReader {
+  // The live profile's plan, per sign-in: the stored login keeps the plan it had when
+  // Claude Code signed in, so an upgrade (Max → Ultra) would show the old plan until then.
+  let profilePlan: { key: string; plan: string | null; at: number } | null = null
   const configured = options.configDir ?? process.env.CLAUDE_CONFIG_DIR
   const configDir = configured ?? path.join(homedir(), '.claude')
   async function credentials(signal: AbortSignal) {
@@ -76,12 +82,26 @@ export function createClaudeReader(options: ClaudeOptions = {}): UsageReader {
         return limitedJson(response)
       }
       const payload = await query('usage'), windows = normalizeClaude(payload)
-      let plan = claudePlan(oauth.subscriptionType) ?? claudePlan(oauth.rateLimitTier)
-      const candidate = normalizeClaudeSpend(payload, 'enterprise', (options.now ?? Date.now)())
-      if (!plan && candidate) {
-        const profile = record(await query('profile')), organization = record(profile.organization)
-        plan = claudePlan(organization.organization_type) ?? claudePlan(organization.rate_limit_tier)
+      const now = (options.now ?? Date.now)()
+      const stored = claudePlan(oauth.subscriptionType) ?? claudePlan(oauth.rateLimitTier)
+      const candidate = normalizeClaudeSpend(payload, 'enterprise', now)
+      // The live profile wins over the stored login (read at most once an hour per sign-in).
+      // Monetary-only usage with no stored plan needs it; for anything else it is advisory.
+      const key = fingerprint(oauth.accessToken as string)
+      if (!profilePlan || profilePlan.key !== key || now - profilePlan.at >= CLAUDE_PROFILE_TTL_MS) {
+        try {
+          const profile = record(await query('profile')), organization = record(profile.organization), account = record(profile.account)
+          // The plan's own name first: Ultra is `claude_max` / `default_claude_max_20x` underneath, and only
+          // `plan_display_label` ("Ultra plan", the name Claude Code shows) tells it from Max.
+          const label = [organization.plan_display_label, account.plan_display_label, profile.plan_display_label].find((value) => typeof value === 'string')
+          profilePlan = { key, plan: claudePlan(label) ?? claudePlan(organization.organization_type) ?? claudePlan(organization.rate_limit_tier), at: now }
+        } catch (error) {
+          if (!stored && candidate) throw error
+          // Retried in five minutes, not an hour: a passing failure must not hide an upgrade for long.
+          profilePlan = { key, plan: null, at: now - CLAUDE_PROFILE_TTL_MS + 5 * 60_000 }
+        }
       }
+      const plan = profilePlan.plan ?? stored
       const spend = plan === 'enterprise' ? candidate : null
       if (!windows.length && !spend) throw new UsageError('usage-unavailable')
       return { availability: 'available', windows: spend ? [] : windows, spend, plan, source: 'oauth' }

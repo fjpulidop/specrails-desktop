@@ -17,7 +17,7 @@
 // set for that cycle, which flickers it out of provider selectors.
 export const LOCAL_PROBE_TIMEOUT_MS = 8000
 
-export interface LocalProbeInput {
+interface LocalProbeInput {
   baseUrl: string
   apiKeyEnv?: string
 }
@@ -34,7 +34,7 @@ export interface LocalProbeResult {
   apiKeyEnvMissing?: boolean
 }
 
-export interface ProbeOptions {
+interface ProbeOptions {
   timeoutMs?: number
   fetch?: typeof fetch
   /** Env to read the API key from (test seam; defaults to process.env). */
@@ -136,10 +136,6 @@ export function getCachedProbe(id: string): LocalProbeResult | null {
 export function getCachedModels(id: string): string[] {
   const cached = _cache.get(id)
   return cached && cached.authState === 'authenticated' ? [...cached.models] : []
-}
-
-export function clearCachedProbe(id: string): void {
-  _cache.delete(id)
 }
 
 export function _resetForTests(): void {

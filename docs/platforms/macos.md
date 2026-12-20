@@ -40,11 +40,7 @@ You only need this once per build. It does not apply to the notarized installers
 
 ## Prerequisites
 
-When you add a project, the app checks for the tools it needs and surfaces them in a **prerequisites panel** in the `Add Project` dialog. It checks:
-
-- **Bundled tools** — `node`, `npm`, `npx`, `git`.
-
-You don't need all four providers. Install whichever you prefer:
+When you add a project, the **prerequisites panel** in the `Add Project` dialog checks the tools Specrails needs: `node`, `npm`, `npx` and `git` (bundled with the desktop app) and the AI CLIs. You need at least one provider:
 
 | Provider | Install | Minimum CLI | Auth |
 |---|---|---|---|
@@ -77,9 +73,9 @@ When the app runs without an active bundle (a runtimes-less build, or `npm run d
 
 2. **Login-shell merge (async)** — right after the HTTP server starts listening, `augmentPathFromLoginShell()` spawns `$SHELL -l -i` once (1500 ms timeout) and merges whatever `PATH` that login + interactive shell exposes. This recovers the segments that Volta, nvm, fnm, asdf, etc. add only inside your interactive shell — whatever your `$SHELL` produces, no specific rc file is assumed. On timeout or non-zero exit, the fast-path `PATH` stays in effect and a single warning is logged.
 
-Project environment names configured in Project Settings (for example `NODE_AUTH_TOKEN`) use a separate, per-project login-shell probe with a 10 s budget (`SPECRAILS_LOGIN_SHELL_TIMEOUT_MS`). It runs in the background, never writes to `process.env`, and reports a status per name. See [configuration](../internals/configuration.md#login-shell-recovery-and-resolution-status).
+Project environment names configured in Project Settings (for example `NODE_AUTH_TOKEN`) use a separate, per-project login-shell probe with a 10 s limit (`SPECRAILS_LOGIN_SHELL_TIMEOUT_MS`). It runs in the background, never writes to `process.env`, and reports a status per name. See [Configuration](../internals/configuration.md).
 
-The resolved `PATH` is stored on `process.env.PATH`, so every downstream spawn inherits it (`QueueManager` → provider CLI, `SetupManager` → `npx specrails-core`, `terminalManager` PTYs, etc.).
+The resolved `PATH` is stored on `process.env.PATH`, so every process Specrails starts inherits it (provider CLIs, Core, terminal PTYs).
 
 ## Broken-symlink detection
 

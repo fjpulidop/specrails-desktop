@@ -8,7 +8,7 @@
 //   decline   said instead of `confirm` (the person refuses); in a menu they pick its "no" item
 //   question  what the person says when the agent asks something else without a menu (free text)
 //   pick      RegExp of the option they want (matched against a menu item, or a form choice id and title)
-//   freeText  their own words where no option fits (a request for changes, an answer to a Builder question)
+//   freeText  their own words where no option fits (a request for changes, an answer to an open question)
 //   replies   fixed replies, used in order after the first prompt (overrides the rest)
 
 /**
@@ -20,9 +20,11 @@ export function pendingConfirmation(calls) {
   for (const c of calls) {
     // A dry run that came back with a confirmToken is a preview waiting for the person's yes too.
     const dryPreview = c.ok && c.args?.dryRun === true && typeof c.envelope?.data?.confirmToken === 'string'
-    if (c.code === 'confirmation_required' || c.code === 'stale' || dryPreview) pending = { tool: c.tool, action: c.args?.action, decision: c.args?.decision ?? null }
-    // Done: resent with the token, or run again for real and confirmed in the client's own dialog (no token in the args).
+    if (c.code === 'confirmation_required' || c.code === 'stale' || dryPreview) pending = { tool: c.tool, action: c.args?.action, resend: c.envelope?.error?.resend ?? null }
+    // Done: resent with the token (the same call, or the one the preview named in `resend`), or run again for real
+    // and confirmed in the client's own dialog (no token in the args).
     else if (pending && c.ok && c.tool === pending.tool && c.args?.action === pending.action && (c.args?.confirm || c.args?.dryRun !== true)) pending = null
+    else if (pending?.resend && c.ok && c.tool === pending.resend.tool && c.args?.action === pending.resend.args?.action && c.args?.confirm) pending = null
   }
   return pending
 }

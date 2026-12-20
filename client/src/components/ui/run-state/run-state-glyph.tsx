@@ -4,12 +4,12 @@ import { cn } from '../../../lib/utils'
 import { LiveDot } from '../live-dot'
 import { runStateLook, type RunState } from './run-state'
 
-export type RunStateMarkSize = 'xs' | 'sm' | 'md'
+type RunStateMarkSize = 'xs' | 'sm' | 'md'
 
 const ICON_SIZE: Record<RunStateMarkSize, string> = { xs: 'h-3 w-3', sm: 'h-3.5 w-3.5', md: 'h-4 w-4' }
 const LIVE_DOT_SIZE = { xs: 'xs', sm: 'sm', md: 'sm' } as const satisfies Record<RunStateMarkSize, 'xs' | 'sm' | 'md'>
 
-export interface RunStateGlyphProps extends Omit<React.HTMLAttributes<HTMLSpanElement>, 'children'> {
+interface RunStateGlyphProps extends Omit<React.HTMLAttributes<HTMLSpanElement>, 'children'> {
   state: RunState
   size?: RunStateMarkSize
   /** A `working` run with no current activity: the lamp stays lit without pulsing. */

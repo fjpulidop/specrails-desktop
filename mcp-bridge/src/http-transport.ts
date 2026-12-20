@@ -36,7 +36,7 @@ function rejectsStaleSession(err: unknown): boolean {
 }
 
 /** SDK errors meaning the session's SSE stream is gone for good. */
-export function isLostStream(error: Error): boolean {
+function isLostStream(error: Error): boolean {
   return /SSE stream disconnected|Maximum reconnection attempts|Failed to reconnect/i.test(error.message)
 }
 

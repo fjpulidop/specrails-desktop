@@ -44,7 +44,7 @@ export function resolveDevice(
   return row
 }
 
-export interface MobileAuthOptions {
+interface MobileAuthOptions {
   db: DbInstance
   currentFingerprint: () => string
   /** Coarse per-IP requests/minute cap (default 600). */

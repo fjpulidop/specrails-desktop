@@ -2,7 +2,7 @@ import * as React from 'react'
 import { cn } from '../../lib/utils'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 
-export type LiveDotTone = 'primary' | 'success' | 'info' | 'warning' | 'destructive' | 'muted'
+type LiveDotTone = 'primary' | 'success' | 'info' | 'warning' | 'destructive' | 'muted'
 
 const TONE_CLASS: Record<LiveDotTone, string> = {
   primary: 'bg-accent-primary',
@@ -15,7 +15,7 @@ const TONE_CLASS: Record<LiveDotTone, string> = {
 
 const SIZE_CLASS = { xs: 'h-1.5 w-1.5', sm: 'h-2 w-2', md: 'h-2.5 w-2.5' } as const
 
-export interface LiveDotProps extends Omit<React.HTMLAttributes<HTMLSpanElement>, 'color'> {
+interface LiveDotProps extends Omit<React.HTMLAttributes<HTMLSpanElement>, 'color'> {
   tone?: LiveDotTone
   /** Soft expanding ring while work is live. Defaults to true. */
   pulsing?: boolean

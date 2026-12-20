@@ -1,11 +1,11 @@
 import type { Router } from 'express'
 import { createSample, currentSample, defaultSampleParent, removeSample, type SampleDeps } from '../application'
 import {
-  SAMPLE_ESTIMATE, SAMPLE_RUN_CAP_USD, SampleError, chooseSamplePreset, normalizeSampleLocale,
+  SampleError, chooseSamplePreset, normalizeSampleLocale,
   type PresetProviderCandidate, type SampleLaunchReadiness,
 } from '../domain'
 
-export interface OnboardingRouteDeps extends SampleDeps {
+interface OnboardingRouteDeps extends SampleDeps {
   /** Providers as the preset chooser sees them (detection snapshot, models, prices). */
   providers: (opts: { refresh: boolean }) => Promise<PresetProviderCandidate[]>
 }
@@ -22,10 +22,9 @@ function text(value: unknown): string | undefined {
 
 /**
  * Sample-project first run, mounted on the app-level `/api` router:
- *   GET    /api/onboarding/sample   catalog, current sample, default folder and launch readiness
+ *   GET    /api/onboarding/sample   catalog, current sample, default folder and provider readiness
  *   POST   /api/onboarding/sample   create (idempotent) + register the sample project
  *   DELETE /api/onboarding/sample   unregister it; `?deleteFolder=1` also deletes the folder
- * The run itself uses the ordinary rail launch route with the preset returned here.
  */
 export function registerOnboardingRoutes(router: Router, deps: OnboardingRouteDeps): void {
   router.get('/onboarding/sample', async (req, res) => {
@@ -35,7 +34,7 @@ export function registerOnboardingRoutes(router: Router, deps: OnboardingRouteDe
       try {
         readiness = chooseSamplePreset(await deps.providers({ refresh }))
       } catch (err) {
-        // Detection failing is "not ready" (the recorded run is offered), never a 500.
+        // Detection failing is "not ready", never a 500.
         console.warn('[onboarding] provider readiness failed:', err)
         readiness = { ready: false, reason: 'no_provider', preset: null, localPreset: null }
       }
@@ -44,7 +43,7 @@ export function registerOnboardingRoutes(router: Router, deps: OnboardingRouteDe
         catalog: deps.samples.map((sample) => ({ id: sample.id, name: sample.name, specCount: sample.specs.length })),
         sample: current ? { sampleId: current.record.sampleId, projectId: current.record.projectId, path: current.record.path, specIds: current.record.specIds } : null,
         defaultParentDir: defaultSampleParent(deps.files),
-        launch: { ...readiness, estimate: SAMPLE_ESTIMATE, runCapUsd: SAMPLE_RUN_CAP_USD },
+        launch: readiness,
       })
     } catch (err) { sendError(res, err) }
   })

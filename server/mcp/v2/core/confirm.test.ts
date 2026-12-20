@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { initDesktopDb, setDesktopSetting } from '../../../desktop-db'
-import { CONFIRM_ABOVE_USD_KEY, ConfirmationLedger, bindingArgs, confirmationKey, readConfirmThreshold } from './confirm'
+import { CONFIRM_ABOVE_USD_KEY, CONFIRM_TTL_MS, ConfirmationLedger, bindingArgs, confirmationKey, conversationConfirmationKey, readConfirmThreshold } from './confirm'
 import { confirmNeeded } from './decision-state'
 
 const binding = { session: 's1', tool: 'specrails_deliveries', args: { action: 'decide', ref: 'delivery:shop/57', decision: 'merge_local' }, version: 'v1abc' }
@@ -26,6 +26,29 @@ describe('confirmation tokens', () => {
     expect(l.verify(token, { ...binding, session: 's2' })).toEqual({ ok: false, reason: 'mismatch' })
     expect(l.verify(token, { ...binding, tool: 'specrails_runs' })).toEqual({ ok: false, reason: 'mismatch' })
     expect(bindingArgs({ a: 1, confirm: 'x', view: 'detail', cursor: 'c' })).toEqual({ a: 1 })
+  })
+
+  it('knows when a token was issued (from its signed expiry), and nothing of a malformed one', () => {
+    const { ledger: l, clock } = ledger()
+    const token = l.issue(binding)
+    clock.now += 61_000
+    expect(l.issuedAt(token)).toBe(1_000_000)
+    expect(l.verify(token, binding)).toEqual({ ok: true })
+    // A forged expiry changes the issue time, but no longer verifies.
+    const [, , nonce, version, mac] = token.split('.')
+    const forged = `ct1.${(2_000_000 + CONFIRM_TTL_MS).toString(36)}.${nonce}.${version}.${mac}`
+    expect(l.issuedAt(forged)).toBe(2_000_000)
+    expect(l.verify(forged, binding)).toEqual({ ok: false, reason: 'mismatch' })
+    for (const bad of [undefined, 42, '', 'ct1.x', 'ct2.a.b.c.d']) expect(l.issuedAt(bad)).toBeNull()
+  })
+
+  it('binds an in-app agent\'s confirmation to its conversation, never to another one', () => {
+    const { ledger: l } = ledger()
+    const mine = { ...binding, session: conversationConfirmationKey('conv-a') }
+    const token = l.issue(mine)
+    expect(conversationConfirmationKey('conv-a')).toBe('conversation:conv-a')
+    expect(l.verify(token, mine)).toEqual({ ok: true })
+    expect(l.verify(token, { ...mine, session: conversationConfirmationKey('conv-b') })).toEqual({ ok: false, reason: 'mismatch' })
   })
 
   it('is stale when the state version changed since the preview', () => {

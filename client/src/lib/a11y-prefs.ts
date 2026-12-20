@@ -12,19 +12,19 @@ import { useSyncExternalStore } from 'react'
 export type DensityPref = 'comfortable' | 'compact'
 export type MotionPref = 'system' | 'reduce' | 'full'
 
-export interface A11yPrefs {
+interface A11yPrefs {
   density: DensityPref
   motion: MotionPref
 }
 
 export const A11Y_PREFS_KEY = 'specrails-desktop:a11y'
-export const A11Y_PREFS_EVENT = 'specrails:a11y-changed'
+const A11Y_PREFS_EVENT = 'specrails:a11y-changed'
 export const DEFAULT_A11Y_PREFS: A11yPrefs = { density: 'comfortable', motion: 'system' }
 
-export function isDensityPref(v: unknown): v is DensityPref {
+function isDensityPref(v: unknown): v is DensityPref {
   return v === 'comfortable' || v === 'compact'
 }
-export function isMotionPref(v: unknown): v is MotionPref {
+function isMotionPref(v: unknown): v is MotionPref {
   return v === 'system' || v === 'reduce' || v === 'full'
 }
 

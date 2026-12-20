@@ -1,0 +1,231 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const api = vi.fn()
+vi.mock('../core/loopback', () => ({ api: (...args: unknown[]) => api(...args) }))
+
+import { specRecordActions } from './spec-records'
+import { V2ToolError } from '../core/envelope'
+import type { V2CallContext } from '../core/registry'
+import type { ProjectRow } from '../../../desktop-db'
+
+// `specrails_specs(record)`: reading a card's Spec, and the person's changes to it.
+
+const row = { id: 'p1', slug: 'proj', name: 'Proj' } as unknown as ProjectRow
+const action = specRecordActions(() => ({ row, id: 7, ref: 'spec:proj/7' as never })).record
+const ctx = (over: Record<string, unknown> = {}) => ({ v2: { t: (key: string) => key, project: () => row }, ...over }) as unknown as V2CallContext
+const body = { record: { id: 7, state: 'intent' }, persisted: true, summary: { criteria: { total: 2 } }, rules: { keepTheBar: true }, changed: [] }
+
+beforeEach(() => { api.mockReset(); api.mockResolvedValue(body) })
+
+describe('specrails_specs(record)', () => {
+  it('reads without options.op, and needs more permission the more it changes', () => {
+    expect(action.tier({ ref: 'spec:proj/7' })).toBe('read')
+    expect(action.tier({ ref: 'spec:proj/7', options: { op: 'edit' } })).toBe('write')
+    expect(action.tier({ ref: 'spec:proj/7', options: { op: 'rule' } })).toBe('destructive')
+    expect(action.tier({ ref: 'spec:proj/7', options: { op: 'state' } })).toBe('read')
+    expect(action.tier({ ref: 'spec:proj/7', options: { op: 'deliver' } })).toBe('ai-spawn')
+    expect(action.tier({ ref: 'spec:proj/7', options: { op: 'take_back' } })).toBe('destructive')
+    expect(action.tier({ options: { op: 'rails' } })).toBe('read')
+    expect(action.tier({ ref: 'spec:proj/7', options: { op: 'discard' } })).toBe('write')
+  })
+
+  it('reads the Spec of a card, or the project rules when no card is named', async () => {
+    const read = await action.handler(ctx(), { ref: 'spec:proj/7' }) as { data: Record<string, unknown> }
+    expect(api).toHaveBeenCalledWith(expect.anything(), 'GET', '/projects/p1/tickets/7/record')
+    expect(read.data).toMatchObject({ ref: 'spec:proj/7', persisted: true, record: { state: 'intent' }, rules: { keepTheBar: true } })
+    api.mockResolvedValue({ rules: { keepTheBar: true }, changed: [], defaults: {} })
+    await action.handler(ctx(), {})
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/spec-rules')
+  })
+
+  it('sends each change to its route', async () => {
+    const call = async (options: Record<string, unknown>, extra: Record<string, unknown> = {}) => { await action.handler(ctx(), { ref: 'spec:proj/7', options, ...extra }); return api.mock.calls[api.mock.calls.length - 1]!.slice(1) }
+    expect(await call({ op: 'edit' }, { patch: { title: 'T' } })).toEqual(['PUT', '/projects/p1/tickets/7/record/intent', { title: 'T' }])
+    // Inside options too, as every other op takes its input; and an edit with nothing in it is refused, never "updated".
+    expect(await call({ op: 'edit', patch: { openQuestions: [{ question: 'Q?', delegated: true }] } })).toEqual(['PUT', '/projects/p1/tickets/7/record/intent', { openQuestions: [{ question: 'Q?', delegated: true }] }])
+    expect(await call({ op: 'accept', criteria: ['C1'] })).toEqual(['POST', '/projects/p1/tickets/7/record/accept', { ids: ['C1'] }])
+    expect(await call({ op: 'accept' })).toEqual(['POST', '/projects/p1/tickets/7/record/accept', {}])
+    expect(await call({ op: 'dismiss', mark: 'M2' })).toEqual(['POST', '/projects/p1/tickets/7/record/marks/M2/dismiss', {}])
+    expect(await call({ op: 'decide', text: 'Comma.', reason: 'Standard.' })).toEqual(['POST', '/projects/p1/tickets/7/record/decisions', { text: 'Comma.', reason: 'Standard.', criteria: undefined }])
+    expect(await call({ op: 'amend', change: 'retired', criterion: 'C2', reason: 'r' })).toEqual(['POST', '/projects/p1/tickets/7/record/amendments', { change: 'retired', criterionId: 'C2', text: undefined, kind: undefined, reason: 'r' }])
+    expect(await call({ op: 'answer', amendment: 'A1', accept: false })).toEqual(['POST', '/projects/p1/tickets/7/record/amendments/A1/decide', { accept: false }])
+    expect(await call({ op: 'rule', rule: 'budget', value: { minutes: 60, spendUsd: null } })).toEqual(['PUT', '/projects/p1/tickets/7/record/rules/budget', { value: { minutes: 60, spendUsd: null } }])
+    expect(await call({ op: 'rule', rule: 'budget' })).toEqual(['PUT', '/projects/p1/tickets/7/record/rules/budget', {}])
+    expect(await call({ op: 'check' })).toEqual(['POST', '/projects/p1/tickets/7/record/check', {}])
+    expect(await call({ op: 'save' })).toEqual(['POST', '/projects/p1/tickets/7/record/save', {}])
+    expect(await call({ op: 'start', mode: 'alone', conversation: 'conv-1' })).toEqual(['POST', '/projects/p1/tickets/7/build/start', { mode: 'alone', conversationId: 'conv-1' }])
+    expect(await call({ op: 'verify', only: ['C1'] })).toEqual(['POST', '/projects/p1/tickets/7/build/verify', { only: ['C1'], waitMs: undefined }])
+    expect(await call({ op: 'deliver' })).toEqual(['POST', '/projects/p1/tickets/7/build/deliver', { byPerson: true, waitMs: undefined }])
+    expect(await call({ op: 'deliver', accept: true })).toEqual(['POST', '/projects/p1/tickets/7/build/deliver', { byPerson: true, acceptOpenFindings: true, waitMs: undefined }])
+    expect(await call({ op: 'review' })).toEqual(['POST', '/projects/p1/tickets/7/build/review', { waitMs: undefined }])
+    expect(await call({ op: 'take_back', reason: 'Wrong branch.' })).toEqual(['POST', '/projects/p1/tickets/7/build/take-back', { reason: 'Wrong branch.' }])
+    expect(await call({ op: 'state' })).toEqual(['GET', '/projects/p1/tickets/7/build/state', undefined])
+    expect(await call({ op: 'discard' })).toEqual(['POST', '/projects/p1/tickets/7/record/discard', {}])
+    expect(await call({ op: 'restore' })).toEqual(['POST', '/projects/p1/tickets/7/record/restore', {}])
+    expect(await call({ op: 'close' })).toEqual(['POST', '/projects/p1/tickets/7/record/close', {}])
+    await action.handler(ctx(), { options: { op: 'rule', rule: 'noProgress', value: null } })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'PUT', '/projects/p1/spec-rules/noProgress', { value: null })
+  })
+
+  it('lists the rails of the project for anyone who asks, each with the ref of its Spec', async () => {
+    api.mockResolvedValue({ rails: [{ id: 7, title: 'Export', standing: 'stopped', stop: { rule: 'budget', reason: 'Out of time.' } }], capacity: 2 })
+    for (const caller of [ctx(), ctx({ firstPartyAgent: true })]) {
+      const listed = await action.handler(caller, { options: { op: 'rails' } }) as { data: Record<string, unknown> }
+      expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/spec-rails')
+      expect(listed.data).toEqual({ rails: [{ id: 7, title: 'Export', standing: 'stopped', stop: { rule: 'budget', reason: 'Out of time.' }, ref: 'spec:proj/7' }], capacity: 2 })
+    }
+  })
+
+  it('says which spending limit holds the rails while one is used up', async () => {
+    const spent = "Today's spend of $20.00 has reached the project's daily limit of $20.00."
+    api.mockResolvedValue({ rails: [{ id: 7, title: 'Export', standing: 'paused-limit' }], capacity: 2, limitSpent: spent })
+    const listed = await action.handler(ctx(), { options: { op: 'rails' } }) as { data: Record<string, unknown>; warnings?: string[] }
+    expect(listed.data).toMatchObject({ rails: [{ id: 7, standing: 'paused-limit', ref: 'spec:proj/7' }], limitSpent: spent })
+    expect(listed.warnings).toEqual([spent])
+  })
+
+  it('says in the person\'s words why a save was refused by the reader\'s marks, and names them', async () => {
+    const refusal = new V2ToolError('conflict', 'not-sufficient: The reader left marks that are neither resolved nor dismissed. M1: "Scores more" sets no value.')
+    const marks = [{ id: 'M1', state: 'open' }, { id: 'M2', state: 'dismissed' }, { id: 'M3', state: 'open' }]
+    api.mockImplementation(async (_ctx: unknown, method: string) => { if (method === 'POST') throw refusal; return { record: { id: 7, state: 'intent', marks } } })
+    const said = await action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'save' } }).catch((error: unknown) => error) as V2ToolError
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/tickets/7/build/state')
+    expect(said).toBeInstanceOf(V2ToolError)
+    expect(said.code).toBe('conflict')
+    expect(said.message).toBe('specs.refused.reader_marks_other (M1, M3)')
+    // Refused for anything else, the refusal stands as it came.
+    api.mockImplementation(async (_ctx: unknown, method: string) => { if (method === 'POST') throw refusal; return { record: { id: 7, state: 'intent', marks: [] } } })
+    expect(await action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'save' } }).catch((error: unknown) => error)).toBe(refusal)
+  })
+
+  it('changes one part of an Intent without sending the rest back', async () => {
+    expect(action.tier({ ref: 'spec:proj/7', options: { op: 'item' } })).toBe('write')
+    await action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'item', criterion: 'C2', text: 'The CSV has every column.' } })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'PUT', '/projects/p1/tickets/7/record/intent/item', { criterion: 'C2', text: 'The CSV has every column.' })
+    await action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'item', question: 0, delegated: true } })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'PUT', '/projects/p1/tickets/7/record/intent/item', { question: 0, delegated: true })
+    await expect(action.handler(ctx({ firstPartyAgent: true }), { ref: 'spec:proj/7', options: { op: 'item', criterion: 'C1', remove: true } })).rejects.toMatchObject({ code: 'unauthorized' })
+  })
+
+  it('shows the chains of a project to anyone, and lets only the person put one together, launch it, hold it and dissolve it', async () => {
+    const chain = { id: 'K1', name: 'Milestone 1', standing: 'working', total: 2, done: 1, members: [{ id: 7, state: 'closed' }, { id: 9, state: 'saved', waitsFor: 7 }] }
+    expect(action.tier({ options: { op: 'chains' } })).toBe('read')
+    expect(action.tier({ options: { op: 'chain' } })).toBe('write')
+    expect(action.tier({ options: { op: 'launch_chain' } })).toBe('ai-spawn')
+    api.mockResolvedValue({ chains: [chain] })
+    for (const caller of [ctx(), ctx({ firstPartyAgent: true })]) {
+      const listed = await action.handler(caller, { options: { op: 'chains' } }) as { data: { chains: Array<{ members: unknown[] }> } }
+      expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/spec-chains')
+      expect(listed.data.chains[0].members).toEqual([{ id: 7, state: 'closed', ref: 'spec:proj/7' }, { id: 9, state: 'saved', waitsFor: 7, ref: 'spec:proj/9' }])
+    }
+    // The plan of one mission; a mission with none answers an empty list.
+    api.mockResolvedValue({ chain })
+    expect(((await action.handler(ctx(), { options: { op: 'chains', conversation: 'conv 1' } })) as { data: { chains: unknown[] } }).data.chains).toHaveLength(1)
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/conversations/conv%201/plan')
+    api.mockResolvedValue({ chain: null })
+    expect(((await action.handler(ctx(), { options: { op: 'chains', conversation: 'c' } })) as { data: { chains: unknown[] } }).data.chains).toEqual([])
+    // Putting one together: Specs by ref or by number, in order.
+    api.mockResolvedValue({ chain })
+    await action.handler(ctx(), { options: { op: 'chain', name: 'Milestone 1', specs: ['spec:proj/7', 9], conversation: 'conv-1', engine: { provider: 'claude' } } })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'POST', '/projects/p1/spec-chains', { name: 'Milestone 1', specs: [7, 9], engine: { provider: 'claude' }, conversationId: 'conv-1' })
+    await action.handler(ctx(), { options: { op: 'chain', chain: 'K1', specs: [9, 7] } })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'PUT', '/projects/p1/spec-chains/K1', { specs: [9, 7] })
+    await action.handler(ctx(), { options: { op: 'launch_chain', chain: 'K1', rules: { budget: { minutes: 20, spendUsd: null } } } })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'POST', '/projects/p1/spec-chains/K1/launch', { rules: { budget: { minutes: 20, spendUsd: null } } })
+    await action.handler(ctx(), { options: { op: 'hold_chain', chain: 'K1' } })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'POST', '/projects/p1/spec-chains/K1/hold')
+    expect(((await action.handler(ctx(), { options: { op: 'dissolve_chain', chain: 'K1' } })) as { data: unknown }).data).toEqual({ dissolved: true, chain: 'K1' })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'DELETE', '/projects/p1/spec-chains/K1')
+    // The agent of a mission changes no chain, and a change says which chain it is about.
+    const calls = api.mock.calls.length
+    for (const op of ['chain', 'launch_chain', 'hold_chain', 'dissolve_chain']) await expect(action.handler(ctx({ firstPartyAgent: true }), { options: { op, chain: 'K1', name: 'x' } })).rejects.toMatchObject({ code: 'unauthorized' })
+    await expect(action.handler(ctx(), { options: { op: 'launch_chain' } })).rejects.toMatchObject({ code: 'invalid_input' })
+    await expect(action.handler(ctx(), { options: { op: 'chain', name: 'x', specs: '7,9' } })).rejects.toMatchObject({ code: 'invalid_input' })
+    expect(api.mock.calls.length).toBe(calls)
+  })
+
+  it('says to anyone whether a delivery can be merged, and lets only the person merge it, always confirmed', async () => {
+    expect(action.tier({ ref: 'spec:proj/7', options: { op: 'merge_state' } })).toBe('read')
+    expect(action.tier({ ref: 'spec:proj/7', options: { op: 'merge' } })).toBe('destructive')
+    const confirm = (action as unknown as { confirm: (args: Record<string, unknown>) => unknown }).confirm
+    expect(confirm({ options: { op: 'merge' } })).toBe('irreversible')
+    expect(confirm({ options: { op: 'save' } })).toBeNull()
+    const ready = { state: 'ready', pullRequests: [{ url: 'https://github.com/acme/app/pull/28', state: 'ready', headSha: 'a'.repeat(40), base: 'main' }] }
+    api.mockResolvedValue({ merge: ready })
+    for (const caller of [ctx(), ctx({ firstPartyAgent: true })]) {
+      const read = await action.handler(caller, { ref: 'spec:proj/7', options: { op: 'merge_state' } }) as { data: unknown }
+      expect(read.data).toEqual({ ref: 'spec:proj/7', merge: ready })
+      expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/tickets/7/build/merge')
+    }
+    await action.handler(ctx(), { options: { op: 'merge_state', chain: 'K1' } })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/spec-chains/K1/merge')
+    // The confirmation names the pull requests and the branch they go into, and goes stale when a head moves.
+    const preview = (action as unknown as { preview: (c: V2CallContext, args: Record<string, unknown>) => Promise<{ effect?: string; version: string }> }).preview
+    const first = await preview(ctx({ v2: { t: (key: string, values: Record<string, string>) => `${key} ${JSON.stringify(values)}`, project: () => row } }), { ref: 'spec:proj/7', options: { op: 'merge' } })
+    expect(first.effect).toContain('specs.confirm.merge_delivery')
+    expect(first.effect).toContain('https://github.com/acme/app/pull/28')
+    expect(first.effect).toContain('"base":"main"')
+    api.mockResolvedValue({ merge: { ...ready, pullRequests: [{ ...ready.pullRequests[0], headSha: 'b'.repeat(40) }] } })
+    expect((await preview(ctx(), { ref: 'spec:proj/7', options: { op: 'merge' } })).version).not.toBe(first.version)
+    // Merging: the person's; never the agent of a mission.
+    api.mockResolvedValue({ merge: { state: 'merged', pullRequests: [] }, merged: ['https://github.com/acme/app/pull/28'], queued: [], closed: [7] })
+    const merged = await action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'merge' } }) as { data: unknown }
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'POST', '/projects/p1/tickets/7/build/merge', {})
+    expect(merged.data).toMatchObject({ ref: 'spec:proj/7', merged: ['https://github.com/acme/app/pull/28'], closed: [7] })
+    await action.handler(ctx(), { options: { op: 'merge', chain: 'K1' } })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'POST', '/projects/p1/spec-chains/K1/merge', {})
+    const calls = api.mock.calls.length
+    await expect(action.handler(ctx({ firstPartyAgent: true }), { ref: 'spec:proj/7', options: { op: 'merge' } })).rejects.toMatchObject({ code: 'unauthorized' })
+    expect(api.mock.calls.length).toBe(calls)
+    // Asking the agent to put it right: the person's, a turn of an agent.
+    expect(action.tier({ ref: 'spec:proj/7', options: { op: 'resolve' } })).toBe('ai-spawn')
+    api.mockResolvedValue({ merge: { state: 'waiting', reason: 'conflict', resolver: 7, resolving: { reason: 'conflict', spec: 7 }, pullRequests: [] } })
+    const asked = await action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'resolve' } }) as { data: unknown }
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'POST', '/projects/p1/tickets/7/build/resolve', {})
+    expect(asked.data).toMatchObject({ ref: 'spec:proj/7', merge: { resolving: { spec: 7 } } })
+    await action.handler(ctx(), { options: { op: 'resolve', chain: 'K1' } })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'POST', '/projects/p1/spec-chains/K1/resolve', {})
+    await expect(action.handler(ctx({ firstPartyAgent: true }), { ref: 'spec:proj/7', options: { op: 'resolve' } })).rejects.toMatchObject({ code: 'unauthorized' })
+  })
+
+  it('gives one summary per Spec of the project, or only the Spec a mission is about, to anyone who asks', async () => {
+    expect(action.tier({ options: { op: 'summaries' } })).toBe('read')
+    api.mockResolvedValue({ records: [{ id: 7, state: 'building', mode: 'alone', conversationId: 'conv-1' }, { id: 9, state: 'intent' }] })
+    for (const caller of [ctx(), ctx({ firstPartyAgent: true })]) {
+      const listed = await action.handler(caller, { options: { op: 'summaries' } }) as { data: { records: unknown[] } }
+      expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/spec-records')
+      expect(listed.data.records).toEqual([{ id: 7, state: 'building', mode: 'alone', conversationId: 'conv-1', ref: 'spec:proj/7' }, { id: 9, state: 'intent', ref: 'spec:proj/9' }])
+    }
+    api.mockResolvedValue({ id: 7, state: 'building', summary: { id: 7, state: 'building', conversationId: 'conv 1' } })
+    const one = await action.handler(ctx(), { options: { op: 'summaries', conversation: 'conv 1' } }) as { data: { records: unknown[] } }
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/conversations/conv%201/spec')
+    expect(one.data.records).toEqual([{ id: 7, state: 'building', conversationId: 'conv 1', ref: 'spec:proj/7' }])
+    // A mission that has no Spec is an answer, not a failure; anything else still fails.
+    api.mockRejectedValueOnce(new V2ToolError('not_found', 'spec_not_found'))
+    expect((await action.handler(ctx(), { options: { op: 'summaries', conversation: 'conv-2' } }) as { data: { records: unknown[] } }).data.records).toEqual([])
+    api.mockRejectedValueOnce(new V2ToolError('provider_unavailable', 'down'))
+    await expect(action.handler(ctx(), { options: { op: 'summaries', conversation: 'conv-2' } })).rejects.toMatchObject({ code: 'provider_unavailable' })
+  })
+
+  it('refuses what it does not know before calling anything', async () => {
+    await expect(action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'explode' } })).rejects.toMatchObject({ code: 'invalid_input' })
+    await expect(action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'dismiss' } })).rejects.toMatchObject({ code: 'invalid_input' })
+    await expect(action.handler(ctx(), { options: { op: 'edit' } })).rejects.toMatchObject({ code: 'invalid_input' })
+    await expect(action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'edit' } })).rejects.toMatchObject({ code: 'invalid_input', message: expect.stringContaining('without patch') })
+    expect(api).not.toHaveBeenCalled()
+  })
+
+  it('never lets the agent of a mission change a Spec or its rules, while it can still read it', async () => {
+    const agent = ctx({ firstPartyAgent: true, originConversationId: 'conv-1' })
+    for (const options of [{ op: 'rule', rule: 'budget', value: { minutes: null, spendUsd: null } }, { op: 'edit' }, { op: 'accept' }, { op: 'amend', change: 'retired', criterion: 'C1', reason: 'r' }, { op: 'answer', amendment: 'A1', accept: true }, { op: 'discard' }, { op: 'restore' }, { op: 'close' }]) {
+      await expect(action.handler(agent, { ref: 'spec:proj/7', options })).rejects.toMatchObject({ code: 'unauthorized' })
+    }
+    await expect(action.handler(agent, { options: { op: 'rule', rule: 'budget' } })).rejects.toMatchObject({ code: 'unauthorized' })
+    expect(api).not.toHaveBeenCalled()
+    for (const op of ['start', 'verify', 'deliver', 'review', 'take_back']) await expect(action.handler(agent, { ref: 'spec:proj/7', options: { op } })).rejects.toMatchObject({ code: 'unauthorized' })
+    expect(api).not.toHaveBeenCalled()
+    await action.handler(agent, { ref: 'spec:proj/7' })
+    await action.handler(agent, { ref: 'spec:proj/7', options: { op: 'state' } })
+    expect(api).toHaveBeenCalledTimes(2)
+  })
+})

@@ -9,17 +9,18 @@
   <rect width="512" height="512" rx="100" fill="#121212"/>
   <rect x="70" y="214" width="372" height="84" rx="42" fill="#ffffff" mask="url(#cut)"/>
   <rect x="1.5" y="1.5" width="509" height="509" rx="99" fill="none" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1.5"/>
-  <!-- Development build marker: an amber DEV band (shapes, not text, so it
-       renders without system fonts). -->
+  <!-- Development build marker: a red STAGING band, as on the staging
+       Companion's icons (shapes, not text, so it renders without system fonts). -->
   <g clip-path="url(#round)">
-    <rect x="0" y="372" width="512" height="140" fill="#f5a524"></rect>
-    <rect x="0" y="372" width="512" height="5" fill="#000000" fill-opacity="0.25"></rect>
-    <g fill="none" stroke="#14161f" stroke-width="22" stroke-linejoin="miter" stroke-linecap="butt" transform="translate(6 0)">
-      <path d="M141 405 V487"></path>
-      <path d="M130 416 H166 Q198 416 198 446 Q198 476 166 476 H130"></path>
-      <path d="M233 405 V487"></path>
-      <path d="M222 416 H284 M233 446 H276 M222 476 H284"></path>
-      <path d="M304 405 L337 486 L370 405"></path>
+    <rect x="0" y="317" width="512" height="103" fill="#b71c1c"></rect>
+    <g fill="none" stroke="#ffffff" stroke-width="12" stroke-linejoin="miter" stroke-miterlimit="2" stroke-linecap="butt">
+      <path transform="translate(92 340)" d="M36 6 H16 Q6 6 6 17 Q6 28 16 28 H24 Q34 28 34 39 Q34 50 24 50 H4"></path>
+      <path transform="translate(144 340)" d="M2 6 H38 M20 6 V56"></path>
+      <path transform="translate(196 340)" d="M3 56 L20 3 L37 56 M11 38 H29"></path>
+      <path transform="translate(248 340)" d="M36 14 Q34 6 22 6 H18 Q6 6 6 18 V38 Q6 50 18 50 H24 Q36 50 36 40 V30 H21"></path>
+      <path transform="translate(302 340)" d="M6 0 V56"></path>
+      <path transform="translate(326 340)" d="M6 56 V5 L34 51 V0"></path>
+      <path transform="translate(378 340)" d="M36 14 Q34 6 22 6 H18 Q6 6 6 18 V38 Q6 50 18 50 H24 Q36 50 36 40 V30 H21"></path>
     </g>
   </g>
 </svg>

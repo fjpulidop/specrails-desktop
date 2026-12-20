@@ -1,6 +1,5 @@
 {
   "palette": {
-    "label": "Command palette",
     "searchPlaceholder": "Search, or type # @ / ? to narrow…",
     "searchPlaceholderAgent": "Search, or type # @ / ? to narrow…",
     "noResults": "No results found.",
@@ -9,8 +8,6 @@
       "jumpBackIn": "Jump back in",
       "projects": "Projects",
       "missions": "Missions",
-      "spec": "Spec",
-      "jobs": "Jobs",
       "navigation": "Navigation",
       "actions": "Actions",
       "recentActions": "Recent actions",
@@ -18,14 +15,12 @@
       "settings": "Settings",
       "specs": "Specs",
       "files": "Files",
-      "logs": "Job logs",
       "docs": "Guide"
     },
     "nav": {
       "dashboard": "Dashboard",
       "desktopAnalytics": "Desktop analytics",
       "projectAnalytics": "Project analytics",
-      "activityFeed": "Activity feed",
       "desktopSettings": "Settings",
       "docs": "Docs",
       "replayTour": "Replay tour"
@@ -53,16 +48,8 @@
       "verbs": "new,create,add,launch,run,move,open,switch,change,toggle,go,hand,pause,resume,undo,show,start,restore,select,save,clear,delete",
       "back": "Back",
       "newSpec": "New spec",
-      "newSpecExplore": "New spec (Explore)",
-      "launchSpec": "Launch spec on rail",
-      "launchSpecN": "Launch #{{id}} on rail",
       "moveSpec": "Move spec to",
       "moveSpecN": "Move #{{id}} to",
-      "openReview": "Open review",
-      "openReviewN": "Open review for #{{id}}",
-      "handOffFlow": "Hand off Intent",
-      "pauseFlow": "Pause Intent",
-      "resumeFlow": "Resume Intent",
       "newMission": "New mission",
       "switchTheme": "Switch theme",
       "switchToMission": "Switch to Mission mode",
@@ -70,7 +57,6 @@
       "openAppSettings": "Open settings",
       "openProjectSettings": "Open project settings",
       "switchProject": "Switch project",
-      "runLoop": "Run loop",
       "toggleLeftSidebar": "Toggle left sidebar",
       "toggleRightSidebar": "Toggle right sidebar",
       "goBack": "Go back",
@@ -78,11 +64,6 @@
       "undoLast": "Undo: {{label}}",
       "recentlyDeleted": "Recently deleted",
       "pages": {
-        "railTitle": "Rail for #{{id}}",
-        "railPlaceholder": "Pick a rail...",
-        "railRunning": "running",
-        "railHasSpec": "already here",
-        "noRails": "No rails available.",
         "statusTitle": "Move #{{id}} to",
         "statusPlaceholder": "Pick a status...",
         "noStatuses": "No statuses available.",
@@ -100,9 +81,6 @@
         "projectTitle": "Projects",
         "projectPlaceholder": "Pick a project...",
         "noProjects": "No other projects.",
-        "loopTitle": "Loops you can run now",
-        "loopPlaceholder": "Pick a loop...",
-        "noLoops": "No loops can run without a spec.",
         "loading": "Loading...",
         "loadFailed": "Could not load the options.",
         "statusSelectedTitle": "Move the selection to",
@@ -112,7 +90,6 @@
         "prioritySelectedTitle": "Priority for the selection",
         "priorityPlaceholder": "Pick a priority...",
         "noPriorities": "No priorities available.",
-        "railSelectedTitle": "Rail for the selection",
         "viewTitle": "Saved views",
         "viewPlaceholder": "Pick a view...",
         "noViews": "No saved views."
@@ -131,12 +108,6 @@
       "prioritySelected": "Set priority of selected specs",
       "prioritySelectedN_one": "Set priority of {{count}} selected spec",
       "prioritySelectedN_other": "Set priority of {{count}} selected specs",
-      "railSelected": "Add selected specs to a rail",
-      "railSelectedN_one": "Add {{count}} selected spec to a rail",
-      "railSelectedN_other": "Add {{count}} selected specs to a rail",
-      "launchSelected": "Launch selected specs",
-      "launchSelectedN_one": "Launch {{count}} selected spec",
-      "launchSelectedN_other": "Launch {{count}} selected specs",
       "deleteSelected": "Delete selected specs",
       "deleteSelectedN_one": "Delete {{count}} selected spec",
       "deleteSelectedN_other": "Delete {{count}} selected specs",
@@ -144,13 +115,7 @@
       "switchView": "Switch view",
       "openBudget": "Open Spend limits (limits, projection, what-if)",
       "openBudgetKeywords": "budget, cap, limit, weekly, monthly, spend, cost",
-      "exportHandoffN": "Export hand-off for #{{id}}",
-      "copyPrDescriptionN": "Copy PR description for #{{id}}",
-      "exportHandoff": "Export hand-off",
-      "copyPrDescription": "Copy PR description",
       "moveFocusedSpec": "Move focused spec…",
-      "openLiveBoard": "Open live board",
-      "openLiveBoardKeywords": "live board, board, runs, running, all projects, missions, status",
       "toggleKeepAwake": "Keep computer awake (on / off)",
       "toggleKeepAwakeKeywords": "keep awake, prevent sleep, sleep, awake"
     },
@@ -181,11 +146,6 @@
         "placeholder": "Find a file by name or path…",
         "prompt": "Type a file name or path."
       },
-      "logs": {
-        "label": "Job logs",
-        "placeholder": "Search job commands, phases and failures…",
-        "prompt": "Type to search what your runs did and why they failed."
-      },
       "docs": {
         "label": "Guide",
         "placeholder": "Search the guide…",
@@ -205,15 +165,6 @@
         "comment": "Comment"
       }
     },
-    "logs": {
-      "fields": {
-        "command": "Command",
-        "loop": "Loop",
-        "phase": "Phase",
-        "failure": "Failure",
-        "detail": "Detail"
-      }
-    },
     "settings": {
       "appScope": "Settings",
       "projectScope": "Project settings",
@@ -229,10 +180,6 @@
         "effects": {
           "label": "Visual effects",
           "keywords": "effects, animation, motion, starfield, background"
-        },
-        "editor": {
-          "label": "Editor",
-          "keywords": "editor, vscode, open in editor, ide, cursor"
         },
         "codeSection": {
           "label": "Code explorer",
@@ -263,12 +210,8 @@
           "keywords": "projects, remove project, repositories, registered"
         },
         "budgetAlerts": {
-          "label": "Daily limit and cost alerts",
+          "label": "App-wide daily limit",
           "keywords": "budget, daily, cost, spend, limit, alert, usd, money"
-        },
-        "resumeOnDailyReset": {
-          "label": "Resume runs at the daily reset",
-          "keywords": "budget, daily, reset, midnight, resume, held, runs, automatically"
         },
         "notifications": {
           "label": "OS notifications",
@@ -330,29 +273,21 @@
           "label": "Agent environment",
           "keywords": "agent environment, env mode, variables, secrets, isolated"
         },
-        "gradleProperties": {
-          "label": "Gradle properties (mobile test)",
-          "keywords": "gradle, properties, android, flavor, mobile test, tapflow, build, findProperty"
+        "executionSlots": {
+          "label": "Work slots",
+          "keywords": "work slots, heavy, builds, tests, queue, take turns, sr-slot, capacity"
         },
         "projectBudget": {
           "label": "Project daily limit",
           "keywords": "budget, daily, cost, spend, limit, pause, usd"
         },
-        "reviewLimit": {
-          "label": "Review limit",
-          "keywords": "review limit, wip, on review, pull requests, queue"
-        },
-        "telemetry": {
-          "label": "Pipeline telemetry",
-          "keywords": "telemetry, tracing, logs, diagnostics, metrics"
-        },
         "agentAudit": {
           "label": "Agent actions audit",
           "keywords": "audit, agent actions, log, tool calls, history"
         },
-        "anchoring": {
-          "label": "Existing-project anchoring",
-          "keywords": "anchoring, existing project, conventions, baseline, scan"
+        "specRules": {
+          "label": "Rules of a rail",
+          "keywords": "rail, rules, limit, time, spend, alone, unattended, machine, defaults"
         },
         "projectRules": {
           "label": "Project rules",
@@ -374,67 +309,31 @@
           "label": "Reduce motion",
           "keywords": "reduce motion, animation, accessibility, vestibular, calm, transitions"
         },
-        "retainedWorktrees": {
-          "label": "Run worktrees kept on disk",
-          "keywords": "storage, disk, worktrees, cleanup, clean up, space, retained, branches, remove"
-        },
-        "safetyArchives": {
-          "label": "Files kept outside a PR",
-          "keywords": "storage, disk, safety archive, kept files, quarantine, cleanup, delete"
+        "interfaceLevel": {
+          "label": "Interface",
+          "keywords": "interface, show everything, simple, beginner, progressive, concepts, tips, hints, Claude Code, Codex, glossary"
         },
         "missionAgent": {
           "label": "Mission agent",
           "keywords": "agent, instructions, prompt, rules, github, public, repositories, clone, folder, knowledge base"
         },
-        "autoContinue": {
-          "label": "Continue failed runs automatically",
-          "keywords": "continue, retry, failed run, automatic, recovery"
-        },
-        "mobileFlowsOutsideIntent": {
-          "label": "App flows outside Explore",
-          "keywords": "tapflow, flows, mobile, ui tests, intent, explore, checkout"
-        },
-        "machineInstalls": {
-          "label": "Remembered installs",
-          "keywords": "install, brew, machine-wide, tool, approval, revoke"
-        },
         "envFiles": {
-          "label": "Environment files in runs",
+          "label": "Environment files in Spec checkouts",
           "keywords": "env files, .env, dotenv, APP_KEY, secrets, environment, worktree"
+        },
+        "sessionRenewal": {
+          "label": "Fresh sessions at plan steps",
+          "keywords": "session, renewal, fresh, context, handoff, tokens, intent, advanced, pause, resume"
+        },
+        "projectSessionRenewal": {
+          "label": "Fresh sessions at plan steps (project)",
+          "keywords": "session, renewal, fresh, context, handoff, tokens, intent, advanced, project, pause, resume"
         }
       }
-    },
-    "jumpAttempt": "Attempt {{number}}"
-  },
-  "toasts": {
-    "queued": "{{name}} queued",
-    "queuing": "Queuing {{name}}..."
+    }
   },
   "errors": {
     "spawnFailed": "Failed to spawn command"
-  },
-  "grid": {
-    "sections": {
-      "discovery": "Discovery",
-      "discoverySubtitle": "Explore & define your product",
-      "delivery": "Delivery",
-      "deliverySubtitle": "Build & ship features",
-      "others": "Others"
-    },
-    "displayNames": {
-      "proposeSpec": "Custom-Propose",
-      "updateBacklog": "Auto-propose",
-      "productBacklog": "Auto-select specs"
-    },
-    "emptyState": {
-      "title": "No commands installed",
-      "hint": "Run <1>/setup</1> in Claude Code to install specrails commands"
-    },
-    "runs_one": "{{count}} run",
-    "runs_other": "{{count}} runs",
-    "tooltip": {
-      "opensWizard": "Opens guided wizard"
-    }
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",
@@ -452,45 +351,42 @@
       "toggleLeftSidebar": "Toggle left sidebar",
       "toggleTerminal": "Toggle terminal panel",
       "toggleAgent": "Toggle agent chat",
-      "navigateProjectPageWithAgents": "Navigate to project page (Dashboard/Jobs/Analytics/Agents/Settings)",
-      "navigateProjectPage": "Navigate to project page (Dashboard/Jobs/Analytics/Settings)",
+      "navigateProjectPage": "Navigate to project page (Board/Analytics/Settings)",
       "switchProject": "Switch to project by position",
       "paletteJumpBackIn": "Open a “Jump back in” row while the ⌘K palette is open",
       "goDashboard": "Go to Dashboard",
-      "goActivity": "Go to Activity / Jobs",
       "goAnalytics": "Go to Analytics",
       "goSettings": "Go to Settings",
       "nextItem": "Next item in list",
       "prevItem": "Previous item in list",
-      "runStripFocus": "Jump to the mission's run strip (press again to show or hide details)",
-      "runStripCycle": "Previous / next run in the run strip (outside text fields)",
-      "runStripBack": "Leave the run strip, back to where you were",
-      "flowPause": "Pause or resume the Intent (run strip focused)",
-      "flowHandOff": "Hand off the Intent (run strip focused)",
+      "runStripFocus": "Jump to the mission’s work strip (press again to show or hide details)",
+      "runStripCycle": "Previous / next item in the work strip (outside text fields)",
+      "runStripBack": "Leave the work strip, back to where you were",
       "historyBackForward": "Go back / forward to the previous place",
       "undoLast": "Undo the last change",
       "openInbox": "Open the Needs attention inbox",
-      "reviewFiles": "Review: next / previous changed file",
-      "reviewAnnotations": "Review: next / previous annotation",
-      "reviewViewed": "Review: mark the file viewed",
       "boardSelect": "Board: select / deselect the focused spec",
       "boardSelectClick": "Board: click toggles a spec, Shift+click selects a range",
       "boardSelectColumn": "Board: select every spec in the column",
       "boardClearSelection": "Board: clear the selection",
       "boardMove": "Board: move the focused spec (status or rail)",
-      "openLiveBoard": "Open the live board (every run of every project)",
       "splitFocusPane": "Focus the next / previous mission pane",
       "splitMaximize": "Maximize or restore the focused mission pane",
       "splitEqualize": "Equalize mission panes",
-      "splitClose": "Close the focused mission pane"
+      "splitClose": "Close the focused mission pane",
+      "composerSend": "Mission composer: send, even with a menu open",
+      "composerInterrupt": "Mission composer: interrupt the running turn (Undo for a moment; Esc again stops it at once)",
+      "composerEditQueued": "Mission composer: edit the last queued message (caret at the start)",
+      "composerFocus": "Focus the mission composer (press again for the command palette)",
+      "composerCommands": "Mission composer: commands (/model, /effort, /plan, /compact, /cost, /help…)",
+      "composerMentions": "Mission composer: mention a file, spec or project (@spec: @file: narrow it)"
     },
     "searchLabel": "Search shortcuts and guides",
     "searchPlaceholder": "Search shortcuts and guides…",
     "noShortcuts": "No shortcut matches “{{query}}”.",
     "guidesHeading": "From the guide",
     "openGuide": "Open guide: {{title}}",
-    "noGuides": "No guide matches “{{query}}”.",
-    "searching": "Searching the guide…"
+    "noGuides": "No guide matches “{{query}}”."
   },
   "update": {
     "title": {
@@ -540,8 +436,8 @@
     "work": {
       "missions_one": "{{count}} mission turn",
       "missions_other": "{{count}} mission turns",
-      "runs_one": "{{count}} run",
-      "runs_other": "{{count}} runs",
+      "runs_one": "{{count}} Spec being built",
+      "runs_other": "{{count}} Specs being built",
       "something": "work in progress"
     },
     "chip": {
@@ -550,20 +446,7 @@
     }
   },
   "notifications": {
-    "jobCompleted": "Job completed",
-    "jobFailed": "Job failed",
-    "jobStuck": "Run seems stuck",
-    "jobStuckBody_one": "No activity for {{count}} minute — open it to check",
-    "jobStuckBody_other": "No activity for {{count}} minutes — open it to check",
-    "unknownCommand": "Unknown command",
-    "jobStuckStop": "Stop run",
-    "jobStuckStopped": "Run stopped",
-    "jobStuckStopFailed": "Could not stop the run",
-    "providerLimit": "Provider usage limit reached",
-    "providerLimitBody": "{{provider}} refused the request: usage limit reached — resets {{resetsAt}}. The run is paused and resumes on its own after the reset; you can also continue it now on another provider.",
-    "providerLimitBodyNoReset": "{{provider}} refused the request: usage limit reached. The run is paused; resume it once the limit resets, or continue it now on another provider.",
     "attention": {
-      "open": "Open",
       "openInbox": "Open inbox",
       "actions": {
         "answer": "Answer",
@@ -576,7 +459,7 @@
         "approval": "{{subject}} needs your approval",
         "review": "{{subject}} is ready for review",
         "stopped": "{{subject}} has stopped",
-        "stuck": "{{subject}}: a run has stalled",
+        "stuck": "{{subject}} has stopped moving",
         "paused": "{{subject}} is paused by a limit",
         "pausedByYou": "{{subject}} is paused (by you)",
         "held": "{{subject}} is paused",
@@ -596,59 +479,6 @@
       },
       "missionReplied": "{{title}} replied",
       "untitledMission": "Your mission"
-    }
-  },
-  "templates": {
-    "emptyState": {
-      "title": "No templates yet.",
-      "hint": "Save command sequences to run them with one click."
-    },
-    "createButton": "Create template",
-    "newButton": "New template",
-    "steps_one": "{{count}} step",
-    "steps_other": "{{count}} steps",
-    "moreCommands_one": "+{{count}} more",
-    "moreCommands_other": "+{{count}} more",
-    "run": "Run",
-    "queuing": "Queuing…",
-    "aria": {
-      "edit": "Edit template",
-      "delete": "Delete template"
-    },
-    "confirmDelete": "Delete template \"{{name}}\"?",
-    "toasts": {
-      "queuedJobs_one": "Queued {{count}} job from \"{{name}}\"",
-      "queuedJobs_other": "Queued {{count}} jobs from \"{{name}}\"",
-      "deleted": "Template \"{{name}}\" deleted"
-    },
-    "errors": {
-      "runFailed": "Failed to run template",
-      "deleteFailed": "Failed to delete template"
-    }
-  },
-  "templateDialog": {
-    "editTitle": "Edit template",
-    "newTitle": "New template",
-    "nameLabel": "Name",
-    "namePlaceholder": "e.g. Full pipeline",
-    "descriptionLabel": "Description (optional)",
-    "descriptionPlaceholder": "What does this rail do?",
-    "stepsLabel": "Steps (commands or free prompts)",
-    "stepPlaceholder": "Select a command or type a free prompt...",
-    "aria": {
-      "moveUp": "Move up",
-      "removeStep": "Remove step"
-    },
-    "update": "Update",
-    "create": "Create",
-    "errors": {
-      "nameRequired": "Name is required",
-      "stepRequired": "At least one step is required",
-      "saveFailed": "Failed to save template"
-    },
-    "toasts": {
-      "updated": "Template updated",
-      "created": "Template created"
     }
   }
 }

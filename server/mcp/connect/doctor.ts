@@ -16,9 +16,9 @@ import { VERIFY_PROTOCOL, type VerifyResult } from './verify'
  * read the person's real ~/.claude.json, ~/.codex or ~/.specrails.
  */
 
-export type CheckStatus = 'pass' | 'warn' | 'fail' | 'skip'
+type CheckStatus = 'pass' | 'warn' | 'fail' | 'skip'
 
-export interface DoctorCheck {
+interface DoctorCheck {
   id: string
   status: CheckStatus
   title: string
@@ -27,27 +27,25 @@ export interface DoctorCheck {
   fix?: string
 }
 
-export interface DoctorVersions {
+interface DoctorVersions {
   app: string
   /** The MCP protocol version verify asks for, and the one the server answered. */
   protocol: string
   negotiatedProtocol?: string
-  /** The catalog new external sessions get. */
-  catalog: 'v1' | 'v2'
   advertisedTools: number
   node?: string
   /** The server version a connection test reached (the app, through the bridge). */
   server?: string
 }
 
-export interface DoctorReport {
+interface DoctorReport {
   ok: boolean
   port: number
   checks: DoctorCheck[]
   versions: DoctorVersions
 }
 
-export interface DoctorFs {
+interface DoctorFs {
   /** File text; null when it does not exist; throws when it cannot be read. */
   readText(file: string): string | null
   /** Permission bits, or null when missing. */
@@ -69,7 +67,7 @@ export interface DoctorInput {
   tokenFile: string
   /** True when `value` is the token the running app accepts (compare in constant time). */
   tokenMatches: (value: string) => boolean
-  versions: { app: string; catalog: 'v1' | 'v2'; advertisedTools: number }
+  versions: { app: string; advertisedTools: number }
   nodeVersion?: (command: string) => Promise<string | null>
   /** Omit to skip the stdio round trip. */
   verify?: (entry: BridgeEntry) => Promise<VerifyResult>
@@ -82,7 +80,7 @@ const MIN_NODE_MAJOR = 18
 const MIN_CODEX_TIMEOUT_SEC = 50
 const MAX_VERIFIED_ENTRIES = 3
 
-export const defaultDoctorFs: DoctorFs = {
+const defaultDoctorFs: DoctorFs = {
   readText(file) {
     try { return fs.readFileSync(file, 'utf8') } catch (err) {
       if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null
@@ -100,7 +98,7 @@ export const defaultDoctorFs: DoctorFs = {
 }
 
 /** `node --version` of a command (absolute, or a name on PATH). */
-export function defaultNodeVersion(command: string): Promise<string | null> {
+function defaultNodeVersion(command: string): Promise<string | null> {
   return new Promise((resolve) => {
     try {
       execFile(command, ['--version'], { timeout: 5000, windowsHide: true }, (err, stdout) => resolve(err ? null : String(stdout).trim() || null))
@@ -172,12 +170,12 @@ export async function runDoctor(input: DoctorInput): Promise<DoctorReport> {
   const dfs = input.fs ?? defaultDoctorFs
   const checks: DoctorCheck[] = []
   const versions: DoctorVersions = {
-    app: input.versions.app, protocol: VERIFY_PROTOCOL, catalog: input.versions.catalog, advertisedTools: input.versions.advertisedTools,
+    app: input.versions.app, protocol: VERIFY_PROTOCOL, advertisedTools: input.versions.advertisedTools,
   }
 
   checks.push({ id: 'app', status: 'pass', title: 'Specrails is running', detail: `Version ${input.versions.app}, port ${input.port}.` })
   checks.push(input.mcpEnabled
-    ? { id: 'mcp_enabled', status: 'pass', title: 'The MCP server is on', detail: `New client sessions get the ${input.versions.catalog} catalog (${input.versions.advertisedTools} tools).` }
+    ? { id: 'mcp_enabled', status: 'pass', title: 'The MCP server is on', detail: `New client sessions get ${input.versions.advertisedTools} tools.` }
     : { id: 'mcp_enabled', status: 'fail', title: 'The MCP server is off', fix: 'Turn it on in Settings ▸ MCP.' })
 
   // The token: present, private and the one the app accepts. Its value is never reported.
@@ -271,7 +269,7 @@ export async function runDoctor(input: DoctorInput): Promise<DoctorReport> {
       const which = toVerify.length > 1 ? ` (${entry.command} ${bridgeScriptOf(entry.args) ?? ''})` : ''
       if (result.serverVersion && !versions.server) versions.server = result.serverVersion
       if (result.protocolVersion) versions.negotiatedProtocol = result.protocolVersion
-      const detail = [`${result.toolCount} tools`, result.instructions ? 'v2 instructions' : null, result.serverVersion ? `server ${result.serverVersion}` : null, result.overview ?? null, `${result.ms} ms`].filter(Boolean).join(' · ')
+      const detail = [`${result.toolCount} tools`, result.instructions ? 'with instructions' : null, result.serverVersion ? `server ${result.serverVersion}` : null, result.overview ?? null, `${result.ms} ms`].filter(Boolean).join(' · ')
       if (!result.ok) checks.push({ id, status: 'fail', title: `Connection test failed${which}`, detail: result.error, fix: verifyFix(result.error) })
       else if (result.serverVersion && result.serverVersion !== input.versions.app) {
         checks.push({ id, status: 'warn', title: `Connection test reached another Specrails (${result.serverVersion})${which}`, detail, fix: `This app is ${input.versions.app} on port ${input.port}: run specrails-desktop mcp connect again from it.` })

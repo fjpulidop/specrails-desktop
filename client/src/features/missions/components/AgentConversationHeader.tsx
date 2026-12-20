@@ -1,12 +1,11 @@
-import { useMissionConversationMode } from '../context/MissionExtensionsContext'
-import { MissionModeBadge } from './MissionModeBadge'
 import { PRIMARY_PANE, useMissionPaneClose, useMissionPaneId } from '../context/MissionSplitViewsContext'
 import { MissionWindowAction } from './MissionWindowAction'
 import { MissionPaneLayoutMenu } from './MissionPaneLayoutMenu'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { motion, AnimatePresence } from 'motion/react'
-import { MoreVertical, Pencil, Copy, Check, ChevronRight, Trash2, Heart, Download, X } from 'lucide-react'
+import { MoreVertical, Pencil, Copy, Check, ChevronRight, Trash2, Heart, Download, X, SlidersHorizontal } from 'lucide-react'
+import { MissionPlanReminderPanel } from './MissionPlanReminderPanel'
 import { toast } from 'sonner'
 import { useAgentChat } from '../context/AgentChatContext'
 import { useStreamingConversationIds } from '../hooks/useAgentLive'
@@ -93,6 +92,8 @@ export function AgentConversationHeader() {
   const [draft, setDraft] = useState('')
   const [copied, setCopied] = useState<string | null>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
+  /** The menu shows the mission's Advanced settings (the plan reminder) in place. */
+  const [advanced, setAdvanced] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   /** The controls ride the pane's tab while the panes show as tabs (MissionTabControls). */
   const controlsRef = useRef<HTMLDivElement>(null)
@@ -104,7 +105,6 @@ export function AgentConversationHeader() {
   const projectId = active ? active.pinned_project_id : draftPinnedProjectId
   const project = projectId ? projects.find((p) => p.id === projectId) ?? null : null
   const title = active ? active.title?.trim() || t('header.untitled') : t('mission.new')
-  const headerBadge = useMissionConversationMode(active?.id ?? null, active?.pinned_project_id ?? null)?.headerBadge ?? null
   const isFavorite = active ? favoriteConversationIds.has(active.id) : false
 
   // Close the menu on outside-click / Esc.
@@ -124,8 +124,8 @@ export function AgentConversationHeader() {
     }
   }, [menuOpen])
 
-  // A closed menu discards a pending delete confirmation.
-  useEffect(() => { if (!menuOpen) setConfirmingDelete(false) }, [menuOpen])
+  // A closed menu discards a pending delete confirmation and returns from Advanced.
+  useEffect(() => { if (!menuOpen) { setConfirmingDelete(false); setAdvanced(false) } }, [menuOpen])
 
   // Keyboard menu contract (same as the composer's + menu): focus the first
   // item on open, roving focus with arrows/Home/End, focus back to ⋮ on close.
@@ -141,6 +141,8 @@ export function AgentConversationHeader() {
     if (document.activeElement === document.body || menuRef.current?.contains(document.activeElement)) menuTriggerRef.current?.focus()
   }, [menuOpen])
   const onMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    // The Advanced panel is a small form: its fields keep Tab and the arrow keys.
+    if (advanced) return
     const items = focusableMenuItems()
     if (items.length === 0) return
     const index = items.indexOf(document.activeElement as HTMLElement)
@@ -301,7 +303,6 @@ export function AgentConversationHeader() {
             {title}
           </button>
         )}
-        {!editing && headerBadge && <MissionModeBadge badge={headerBadge} variant="header" />}
         <span className="flex-1" aria-hidden />
       </div>
 
@@ -340,7 +341,9 @@ export function AgentConversationHeader() {
             transition={{ duration: 0.14, ease: 'easeOut' }}
             className="absolute -right-1 top-full z-50 mt-1.5 min-w-[220px] overflow-hidden rounded-xl border border-border/50 bg-popover p-1 shadow-2xl"
           >
-            {confirmingDelete ? (
+            {advanced && active ? (
+              <MissionPlanReminderPanel conversationId={active.id} onBack={() => setAdvanced(false)} />
+            ) : confirmingDelete ? (
               // Inline confirm — stays in the menu; confirm deletes + returns to
               // the "+ New Mission" screen, cancel drops back to the menu.
               <div className="p-2" data-testid="agent-conv-delete-confirm">
@@ -433,6 +436,18 @@ export function AgentConversationHeader() {
             >
               <Download className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate text-left">{t('header.exportTranscript', { defaultValue: 'Export transcript (.txt)' })}</span>
+            </button>
+            {/* Power users only: nothing here is needed for the defaults to work. */}
+            <button
+              type="button"
+              role="menuitem"
+              data-testid="agent-conv-advanced"
+              onClick={() => setAdvanced(true)}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm text-foreground transition-colors hover:bg-surface/80"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1 truncate text-left">{t('autonomy.menu')}</span>
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
             </button>
             </>}
 

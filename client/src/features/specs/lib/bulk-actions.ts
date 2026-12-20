@@ -1,15 +1,14 @@
 import type { LocalTicket, TicketPriority, TicketStatus } from '../../../types'
 
 /** Where a bulk "Move to" sends the selection: a local status or a Jira workflow status. */
-export type BulkStatusTarget =
+type BulkStatusTarget =
   | { kind: 'local'; status: TicketStatus }
   | { kind: 'jira'; status: string }
 
 /**
  * What the board needs from its host (the dashboard) to act on a selection.
  * Each member runs the SAME per-item handler the single-spec UI uses, so Jira
- * outbox moves, undo, rail gating, spawn admission and the budget guard apply
- * unchanged. The board never reaches the network itself.
+ * outbox moves and undo apply unchanged. The board never reaches the network itself.
  */
 export interface SpecBulkHandlers {
   jiraConnected: boolean
@@ -19,9 +18,6 @@ export interface SpecBulkHandlers {
   onStatus: (ids: number[], target: BulkStatusTarget) => Promise<void>
   onLabel: (ids: number[], label: string, mode: 'add' | 'remove') => Promise<void>
   onPriority: (ids: number[], priority: TicketPriority) => Promise<void>
-  onMoveToRail: (ids: number[], railId: string) => void
-  /** Confirms (LaunchAllDialog + budget guard) and starts the selection. */
-  onLaunch: (ids: number[]) => void
   onDelete: (ids: number[]) => Promise<void>
 }
 

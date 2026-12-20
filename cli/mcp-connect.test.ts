@@ -138,7 +138,7 @@ describe('handleMcp against a running app (temp home)', () => {
     expect(text).toMatch(/fix: Reinstall Specrails/)
     expect(text).toMatch(/Codex \(user\): connected, with problems/)
     expect(text).toMatch(/skip\s+Connection test skipped/)
-    expect(text).toMatch(/versions: app .* · protocol 2025-06-18 · catalog v2 \(15 tools\)/)
+    expect(text).toMatch(/versions: app .* · protocol 2025-06-18 · \d+ tools/)
     out = []
     expect(await run('doctor', '--json', '--no-verify')).toBe(1)
     const report = JSON.parse(out.join('\n'))

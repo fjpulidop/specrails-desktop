@@ -11,19 +11,26 @@
  */
 import { apiCall, McpApiError, type McpToolContext } from '../../tools/types'
 import { codeForStatus } from '../../tools/envelope'
-import { V2ToolError } from './envelope'
+import { V2ToolError, budgetRefusalOf } from './envelope'
 import { asRecord, type Row } from './text'
 
-export type LoopbackMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+type LoopbackMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
-export async function apiRow(ctx: McpToolContext, method: LoopbackMethod, path: string, body?: unknown): Promise<Row> {
+async function apiRow(ctx: McpToolContext, method: LoopbackMethod, path: string, body?: unknown): Promise<Row> {
   return asRecord(await apiCall(ctx, method, path, body))
 }
 
 /** The typed v2 error for a refused loopback call. */
 export function typedApiError(err: McpApiError): V2ToolError {
   const data = asRecord(err.data)
-  const text = [data.error, data.detail].filter((part): part is string => typeof part === 'string' && part.length > 0).join(': ') || err.message
+  // A spent limit refused it: the app's own sentence, and the limit itself so the caller can offer to raise it.
+  const budget = budgetRefusalOf(err)
+  if (budget) return new V2ToolError('budget_exceeded', typeof data.detail === 'string' && data.detail ? data.detail : err.message, { retryable: false, budget })
+  // The reasons (`details`) and what to do (`action`) are the part a caller can act on: never dropped.
+  const head = [data.error, data.detail].filter((part): part is string => typeof part === 'string' && part.length > 0).join(': ')
+  const reasons = Array.isArray(data.details) ? data.details.filter((item): item is string => typeof item === 'string' && item.length > 0).slice(0, 10) : []
+  const action = typeof data.action === 'string' && data.action ? [data.action] : []
+  const text = [head, ...reasons, ...action].filter(Boolean).join(' ').slice(0, 2000) || err.message
   return new V2ToolError(codeForStatus(err.status, err.code), text, err.status >= 500 ? { retryable: true } : {})
 }
 
@@ -35,11 +42,3 @@ export async function api(ctx: McpToolContext, method: LoopbackMethod, path: str
   }
 }
 
-export async function maybe(ctx: McpToolContext, path: string): Promise<Row | null> {
-  try {
-    return await apiRow(ctx, 'GET', path)
-  } catch (err) {
-    if (err instanceof McpApiError && err.status >= 400 && err.status < 600) return null
-    throw err
-  }
-}

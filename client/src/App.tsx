@@ -1,7 +1,6 @@
 import { isPluginWindowRoute, openPluginWindow } from './features/plugins/lib/plugin-windows'
-import { startWorkspaceMission } from './features/missions/lib/workspace-mission'
+import { startProjectMission, startWorkspaceMission } from './features/missions/lib/workspace-mission'
 import { notifyError } from './lib/notify-error'
-import { isLoopWindowRoute, openLoopWindow } from './features/loops/lib/loop-windows'
 import { MotionConfig } from 'motion/react'
 import { MissionWindowsProvider } from './features/missions/context/MissionWindowsContext'
 import { isMissionWindowRoute } from './features/missions/lib/mission-windows'
@@ -15,8 +14,7 @@ import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-
 import { useTranslation } from 'react-i18next'
 import { Toaster } from 'sonner'
 import { UndoProvider } from './hooks/useUndo'
-import { Puzzle, Workflow, Eye } from 'lucide-react'
-import { _registerRouteForcer } from './lib/route-memory'
+import { Puzzle } from 'lucide-react'
 import { OPEN_DOCS_EVENT, type DocsTarget, type OpenDocsDetail } from './lib/docs-events'
 import { replayTour } from './lib/onboarding-events'
 import { BUDGET_PANEL_PARAM, OPEN_APP_SETTINGS_EVENT, OPEN_BUDGET_PANEL_EVENT, OPEN_PROJECT_SETTINGS_EVENT, PROJECT_SETTINGS_SECTION_PARAM, PROJECT_SETTINGS_SETTING_PARAM, type AppSettingsSection, type OpenAppSettingsDetail, type OpenProjectSettingsDetail } from './lib/app-settings-events'
@@ -49,22 +47,13 @@ const SettingsDialog = lazy(() => import('./features/settings/pages/GlobalSettin
 
 
 // Lazy-loaded pages — never visible at initial render
-const JobDetailPage = lazy(() => import('./features/jobs/pages/JobDetailPage'))
-const ReviewPacketPage = lazy(() => import('./features/delivery/pages/ReviewPacketPage'))
-const JobsPage = lazy(() => import('./features/jobs/pages/JobsPage'))
 const AnalyticsPage = lazy(() => import('./features/analytics/pages/AnalyticsPage'))
-const ActivityFeedPage = lazy(() => import('./features/analytics/pages/ActivityFeedPage'))
-const AgentsPage = lazy(() => import('./features/agents/pages/AgentsPage'))
 const CodePage = lazy(() => import('./features/code/pages/CodePage'))
 const IntegrationsPage = lazy(() => import('./features/integrations/pages/IntegrationsPage'))
 const PluginsPage = lazy(() => import('./features/plugins/pages/PluginsPage'))
 const DesktopAnalyticsPage = lazy(() => import('./features/analytics/pages/DesktopAnalyticsPage'))
 const DocsPage = lazy(() => import('./features/docs/pages/DocsPage'))
 const DocsDialog = lazy(() => import('./features/docs/components/DocsDialog'))
-const LoopWindowSurface = lazy(() => import('./features/loops/components/LoopWindowSurface').then(module => ({ default: module.LoopWindowSurface })))
-const LoopsPage = lazy(() => import('./features/loops/pages/LoopsPage'))
-const LoopBuilderPage = lazy(() => import('./features/loops/pages/LoopBuilderPage'))
-const LiveBoardDialog = lazy(() => import('./features/live-board/components/LiveBoardDialog'))
 const ReportProblemDialog = lazy(() => import('./features/diagnostics/components/ReportProblemDialog'))
 import { ProjectLayout } from './components/ProjectLayout'
 import { ProjectErrorBoundary } from './features/projects/components/ProjectErrorBoundary'
@@ -78,14 +67,11 @@ import { ProjectRightSidebar } from './components/ProjectRightSidebar'
 import { AddProjectDialog } from './features/projects/components/AddProjectDialog'
 import { SidebarPinProvider, useSidebarPin } from './context/SidebarPinContext'
 import { UiModeProvider } from './context/UiModeContext'
+import { InterfaceLevelProvider, useInterfaceLevel } from './context/InterfaceLevelContext'
 import { readStoredUiMode } from './lib/ui-mode-storage'
 import { CommandPalette } from './components/CommandPalette'
-import { SharedWebSocketProvider } from './hooks/useSharedWebSocket'
+import { SharedWebSocketProvider, useSharedWebSocket } from './hooks/useSharedWebSocket'
 import { DesktopProvider, useDesktop, projectProviders } from './hooks/useDesktop'
-import { SpecGenTrackerProvider } from './features/specs/hooks/useSpecGenTracker'
-import { ContractRefineTrackerProvider } from './features/specs/hooks/useContractRefineTracker'
-import { SmashTrackerProvider } from './features/specs/context/SmashTrackerContext'
-import { useOsNotifications } from './hooks/useOsNotifications'
 import { useAttentionReturn } from './hooks/useAttentionReturn'
 import { useMissionReplyNotifications } from './features/missions/hooks/useMissionReplyNotifications'
 import { useDesktopUpdateNotifier } from './hooks/useDesktopUpdateNotifier'
@@ -95,7 +81,6 @@ import { useSuppressNativeContextMenu } from './hooks/useSuppressNativeContextMe
 import { WS_URL } from './lib/ws-url'
 import { hasRightSidebar, isGlobalRoute } from './lib/sidebar-layout'
 import { TerminalsProvider, useTerminals, useProjectTerminals } from './features/terminals/context/TerminalsContext'
-import { usePipeline } from './features/jobs/hooks/usePipeline'
 import { BottomPanel } from './features/terminals/components/terminal/BottomPanel'
 import { StatusBar } from './components/StatusBar'
 import { TerminalPanelStatusToggle } from './components/TerminalPanelStatusToggle'
@@ -104,57 +89,44 @@ import { AgentWorkspaceProvider, useAgentWorkspace } from './features/missions/c
 import { AgentWorkspaceSidebar } from './features/missions/components/AgentWorkspaceSidebar'
 import { AgentModeSurface } from './features/missions/components/AgentModeSurface'
 import { AgentBrowserCaptureHost } from './features/missions/components/AgentBrowserCaptureHost'
-import { RailMetricsProvider } from './features/rails/context/RailMetricsContext'
-import { RailPrDecisionProvider } from './features/delivery/context/RailPrDecisionContext'
-import { MinimizedChatsProvider, } from './features/missions/context/MinimizedChatsContext'
-import { IntentMissionsBridge } from './features/intent/components/IntentMissionsBridge'
-import { FLOW_SPEC_EXTENSIONS } from './features/intent/components/StartInIntent'
-import { SpecExtensionsProvider } from './features/specs/context/SpecExtensionsContext'
+import { MissionExtensionsProvider } from './features/missions/context/MissionExtensionsContext'
+import { SPEC_MISSION_EXTENSIONS } from './features/specs/components/SpecMissionRuns'
+import { useSpecNotifications } from './features/specs/hooks/useSpecNotifications'
 import { AgentChatProvider, useAgentChat } from './features/missions/context/AgentChatContext'
 import { BackgroundProcessesProvider } from './features/background/context/BackgroundProcessesContext'
 import { TicketDetailModalProvider } from './features/specs/context/TicketDetailModalContext'
 import { WebViewModalProvider } from './features/browser/context/WebViewModalContext'
-import { useCompareUrlSync } from './features/jobs/hooks/useCompareUrlSync'
-import { useMilestoneNotifications } from './features/builder/hooks/useMilestoneNotifications'
-import { dropLegacySequentialPlans } from './features/builder/lib/milestone-launch'
 import { useA11yPrefs } from './lib/a11y-prefs'
 import { LiveAnnouncer } from './components/LiveAnnouncer'
 import { ThemeProvider, useTheme } from './features/settings/context/ThemeContext'
 import { LanguageProvider } from './features/settings/context/LanguageContext'
-import { FEATURE_AGENTS_SECTION, FEATURE_CODE_EXPLORER, FEATURE_TERMINAL_PANEL, FEATURE_LOOPS_SECTION, FEATURE_AGENT_CHAT, FEATURE_REVIEW_PACKET } from './lib/feature-flags'
-import { getGlobalRouteModeTransition, type GlobalModalSurface } from './lib/global-route-mode-transition'
+import { FEATURE_CODE_EXPLORER, FEATURE_TERMINAL_PANEL, FEATURE_AGENT_CHAT } from './lib/feature-flags'
+import { getGlobalRouteModeTransition } from './lib/global-route-mode-transition'
 import { PlaceHistoryProvider, usePlaceHistory } from './hooks/usePlaceHistory'
 import { InboxProvider, useInbox } from './features/inbox/context/InboxContext'
 import { ResumeAfterRestartDialog } from './features/continuity/components/ResumeAfterRestartDialog'
 import { InboxDialog } from './features/inbox/components/InboxDialog'
-import { LiveBoardProvider, useLiveBoard } from './features/live-board/context/LiveBoardContext'
 import { usePlaceParam } from './hooks/usePlaceParam'
 import { useMissionPlaceSync } from './features/missions/hooks/useMissionPlaceSync'
-import { JOB_PARAM, MISSION_PARAM, OVERLAY_PARAM, PLACE_PUSH_STATE, PROJECT_PARAM, REVIEW_PARAM, jobIdFromPath, type OverlayKind } from './lib/places'
+import { MISSION_PARAM, OVERLAY_PARAM, PLACE_PUSH_STATE, PROJECT_PARAM, type OverlayKind } from './lib/places'
 import { SPECRAILS_TOAST_CLASS_NAMES } from './lib/toast-class-names'
 import { onOpenShellTool, type ShellTool } from './lib/shell-tool-events'
 import { ProviderQuotaBridge } from './features/provider-quota/components/ProviderQuotaBridge'
 
+
 const STATUSBAR_HEIGHT_PX = 36
 
 /**
- * Standard dialog header for the full-screen global surfaces (Loops, Plugins,
- * Review packet) shown over a mission: icon + DialogTitle + the visible close
- * button that `DialogHeader` renders, with a screen-reader description.
+ * Standard dialog header of Plugins shown over a mission: icon + DialogTitle +
+ * the visible close button that `DialogHeader` renders, with a screen-reader
+ * description.
  */
-function GlobalSurfaceDialogHeader({ surface }: { surface: GlobalModalSurface }) {
+function PluginsDialogHeader() {
   const { t } = useTranslation('nav')
-  const title = surface === 'loops' ? t('arcSidebar.loops') : surface === 'review' ? t('arcSidebar.review') : t('arcSidebar.plugins')
-  const description = surface === 'loops'
-    ? t('globalSurfaceModal.loopsDescription')
-    : surface === 'review'
-      ? t('globalSurfaceModal.reviewDescription')
-      : t('globalSurfaceModal.pluginsDescription')
-  const Icon = surface === 'loops' ? Workflow : surface === 'review' ? Eye : Puzzle
   return (
-    <DialogHeader icon={<Icon />}>
-      <DialogTitle>{title}</DialogTitle>
-      <DialogDescription className="sr-only">{description}</DialogDescription>
+    <DialogHeader icon={<Puzzle />}>
+      <DialogTitle>{t('arcSidebar.plugins')}</DialogTitle>
+      <DialogDescription className="sr-only">{t('globalSurfaceModal.pluginsDescription')}</DialogDescription>
     </DialogHeader>
   )
 }
@@ -163,15 +135,15 @@ function GlobalSurfaceDialogHeader({ surface }: { surface: GlobalModalSurface })
 
 // Paths that should never be remembered as a project's "last visited" —
 // re-entering a project should never land on a config/admin surface.
-const ROUTE_MEMORY_EXCLUDE = new Set<string>(['/settings', '/settings/', '/loops', '/plugins'])
+const ROUTE_MEMORY_EXCLUDE = new Set<string>(['/settings', '/settings/', '/plugins'])
 
 // Global (cross-project) routes must never be saved or restored as a project's
 // "last visited" surface — they aren't project-scoped, so persisting one would
-// e.g. restore the global Loops page when switching back to a project instead
-// of that project's dashboard. Covers exact excludes + the /loops and /docs
-// route trees (e.g. the loop builder at /loops/:id/edit).
+// e.g. restore the global Plugins page when switching back to a project instead
+// of that project's dashboard. Covers exact excludes + the /plugins and /docs
+// route trees.
 function isNonProjectRoute(path: string): boolean {
-  return ROUTE_MEMORY_EXCLUDE.has(path) || path.startsWith('/loops') || path.startsWith('/plugins') || path.startsWith('/docs')
+  return ROUTE_MEMORY_EXCLUDE.has(path) || path.startsWith('/plugins') || path.startsWith('/docs')
 }
 
 // One-time cleanup of legacy persisted route memory so users upgrading from a
@@ -204,14 +176,6 @@ export function useProjectRouteMemory(activeProjectId: string | null) {
   const prevProjectId = useRef<string | null>(null)
   const didColdStartReset = useRef(false)
 
-  // Allow external code (e.g. SpecGenTracker "View" button) to force a route
-  // for a project before the switch happens, so route memory restores it.
-  useEffect(() => {
-    _registerRouteForcer((projectId, route) => {
-      routeMemory.current.set(projectId, route)
-    })
-  }, [])
-
   // Cold-start reset: on the very first mount, regardless of what URL the
   // browser/Tauri webview restored, force the user back to Dashboard. This
   // makes a closed-and-reopened app always start from a known surface.
@@ -232,7 +196,7 @@ export function useProjectRouteMemory(activeProjectId: string | null) {
     const entryIsOutgoing = !entryProject || entryProject === prevProjectId.current
 
     // Save the current route for the outgoing project — but never a global
-    // (non-project) route like /loops or /docs, which would otherwise be
+    // (non-project) route like /plugins or /docs, which would otherwise be
     // restored as that project's surface on the next switch.
     if (
       prevProjectId.current &&
@@ -293,12 +257,8 @@ function DesktopApp() {
   const terminals = useTerminals()
   const agentChat = useAgentChat()
   const inbox = useInbox()
-  const liveBoard = useLiveBoard()
-  const liveBoardMounted = useMountOnOpen(!!liveBoard?.isOpen)
   const { uiMode, setUiMode } = useUiMode()
 
-  // Two-way sync between split-view comparison state and ?compare=… URL params.
-  useCompareUrlSync()
   const [addDialogOpen, setAddDialogOpen] = useState(false)
   const [settingsSection, setSettingsSection] = useState<AppSettingsSection>('appearance')
   const [settingsSettingId, setSettingsSettingId] = useState<string | undefined>()
@@ -306,7 +266,7 @@ function DesktopApp() {
   const settingsMounted = useMountOnOpen(settingsOpen)
   const [reportOpen, setReportOpen] = useState(false)
   const reportMounted = useMountOnOpen(reportOpen)
-  // Pages inside features (e.g. the Agents upgrade banner) open a specific
+  // Pages inside features open a specific
   // app-settings section through a window event (see lib/app-settings-events).
   useEffect(() => {
     const onOpen = (event: Event) => {
@@ -346,23 +306,17 @@ function DesktopApp() {
     window.addEventListener(OPEN_BUDGET_PANEL_EVENT, onOpenBudget)
     return () => { cancelAnimationFrame(frame); window.removeEventListener(OPEN_BUDGET_PANEL_EVENT, onOpenBudget) }
   }, [navigate])
-  // Full-page modals are PLACES: `?overlay=loops|plugins|docs|analytics` (and
-  // `?review=<id>` / `?job=<id>`), pushed on open so Back closes them. Analytics
-  // and Docs are URL-driven in both modes; Loops/Plugins/Review are modals only
-  // in Mission mode (Board mode shows them as routes) so their open flags stay
-  // state, kept in step with the URL below.
+  // Full-page modals are PLACES: `?overlay=plugins|docs|analytics`, pushed on
+  // open so Back closes them. Analytics and Docs are URL-driven in both modes;
+  // Plugins is a modal only in Mission mode (Board mode shows it as a route) so
+  // its open flag stays state, kept in step with the URL below.
   const places = usePlaceHistory()
   const overlay = usePlaceParam(OVERLAY_PARAM)
-  const reviewParam = usePlaceParam(REVIEW_PARAM)
-  const jobParam = usePlaceParam(JOB_PARAM)
   const uiModeRef = useRef(uiMode)
   uiModeRef.current = uiMode
   const overlayValueRef = useRef(overlay.value)
   overlayValueRef.current = overlay.value
-  const reviewValueRef = useRef(reviewParam.value)
-  reviewValueRef.current = reviewParam.value
   const { open: openOverlay, close: closeOverlayParam } = overlay
-  const { close: closeReviewParam } = reviewParam
   const closeOverlay = useCallback((kind: OverlayKind) => {
     if (overlayValueRef.current === kind) closeOverlayParam()
   }, [closeOverlayParam])
@@ -372,34 +326,14 @@ function DesktopApp() {
     else closeOverlay('analytics')
   }, [openOverlay, closeOverlay])
   const docsOpen = overlay.value === 'docs'
-  const [loopsOpen, setLoopsOpen] = useState(false)
-  const [loopBuilderId, setLoopBuilderId] = useState<string | null>(null)
   const [pluginsOpen, setPluginsOpen] = useState(false)
-  const resetLoops = useCallback(() => { setLoopsOpen(false); setLoopBuilderId(null) }, [])
-  const closeLoops = useCallback(() => {
-    if (uiModeRef.current === 'agent' && overlayValueRef.current === 'loops') {
-      setLoopBuilderId(null)
-      closeOverlayParam()
-    } else resetLoops()
-  }, [closeOverlayParam, resetLoops])
   const closePlugins = useCallback(() => {
     if (uiModeRef.current === 'agent' && overlayValueRef.current === 'plugins') closeOverlayParam()
     else setPluginsOpen(false)
   }, [closeOverlayParam])
-  // In the desktop app Loops and Plugins open in their own native windows
-  // (loop_windows.rs) instead of these modals; the browser keeps the modals.
-  const loopsInWindow = useNativeWindowHandoff({
-    open: loopsOpen,
-    openWindow: () => openLoopWindow(activeProjectId, loopBuilderId ?? undefined),
-    onOpened: closeLoops,
-  })
+  // In the desktop app Plugins opens in its own native window instead of this
+  // modal; the browser keeps the modal.
   const pluginsInWindow = useNativeWindowHandoff({ open: pluginsOpen, openWindow: openPluginWindow, onOpened: closePlugins })
-  // Mission-mode review packet (a Board ROUTE elsewhere): the delivery id open as a modal.
-  const [reviewDeliveryId, setReviewDeliveryId] = useState<string | null>(null)
-  const closeReview = useCallback(() => {
-    if (reviewValueRef.current) closeReviewParam()
-    else setReviewDeliveryId(null)
-  }, [closeReviewParam])
   // Stable onClose so memoised DocsDialog doesn't re-render every DesktopApp render.
   // A "Learn more" hint asks for the guide at a section (`lib/docs-events.ts`).
   // The target is not part of the place (`?overlay=docs` is); it is dropped on close.
@@ -421,7 +355,7 @@ function DesktopApp() {
     return () => window.removeEventListener(OPEN_DOCS_EVENT, onOpenDocs)
   }, [openOverlay])
 
-  // URL → modal flags, edge-triggered on the param changing (Back/Forward,
+  // URL → modal flag, edge-triggered on the param changing (Back/Forward,
   // reload, an open that already wrote the URL). Opening never reads the flag
   // back, so the two sides cannot fight.
   const prevOverlayRef = useRef<string | null>(null)
@@ -430,41 +364,22 @@ function DesktopApp() {
     if (prevOverlayRef.current === value) return
     prevOverlayRef.current = value
     if (uiMode !== 'agent') return
-    if (value === 'loops') { setPluginsOpen(false); setLoopsOpen(true) }
-    else if (value === 'plugins') { resetLoops(); setPluginsOpen(true) }
-    else { resetLoops(); setPluginsOpen(false) }
-  }, [overlay.value, uiMode, resetLoops])
-  const prevReviewRef = useRef<string | null>(null)
-  useEffect(() => {
-    const value = reviewParam.value
-    if (prevReviewRef.current === value) return
-    prevReviewRef.current = value
-    setReviewDeliveryId(value)
-  }, [reviewParam.value])
+    setPluginsOpen(value === 'plugins')
+  }, [overlay.value, uiMode])
 
   // Restoring an entry in the OTHER mode's form: a place is never lost, but
-  // Back/Forward must not flip the mode. Board mode shows jobs/loops/plugins as
-  // routes; Mission mode shows `/jobs/:id` as the job modal.
+  // Back/Forward must not flip the mode. Board mode shows Plugins as a route.
   useEffect(() => {
-    if (uiMode === 'kanban') {
-      if (jobParam.value) navigate(`/jobs/${encodeURIComponent(jobParam.value)}`, { replace: true })
-      else if (overlay.value === 'loops') navigate('/loops', { replace: true })
-      else if (overlay.value === 'plugins') navigate('/plugins', { replace: true })
-    } else {
-      const id = jobIdFromPath(location.pathname)
-      if (id) {
-        const params = new URLSearchParams(location.search)
-        params.set(JOB_PARAM, id)
-        navigate({ pathname: '/', search: `?${params.toString()}` }, { replace: true })
-      }
-    }
-  }, [uiMode, jobParam.value, overlay.value, location.pathname, location.search, navigate])
+    if (uiMode === 'kanban' && overlay.value === 'plugins') navigate('/plugins', { replace: true })
+  }, [uiMode, overlay.value, navigate])
   const workspace = useAgentWorkspace()
-  const workspaceRef = useRef(workspace)
-  workspaceRef.current = workspace
-  useEffect(() => {
-    if (uiMode === 'agent' && jobParam.value && !workspaceRef.current.jobsPaneOpen) workspaceRef.current.openJobsPane()
-  }, [uiMode, jobParam.value])
+
+  // Progressive disclosure: opening a surface is a first use, so it keeps showing from then on.
+  const disclosure = useInterfaceLevel()
+  const { reveal } = disclosure
+  useEffect(() => { if (uiMode === 'kanban') reveal('board') }, [uiMode, reveal])
+  useEffect(() => { if (workspace.specsPaneOpen) reveal('specs') }, [workspace.specsPaneOpen, reveal])
+  useEffect(() => { if (workspace.jobsPaneOpen) reveal('rails') }, [workspace.jobsPaneOpen, reveal])
 
   // Selected mission ⇄ ?mission=<id>.
   useMissionPlaceSync()
@@ -494,9 +409,7 @@ function DesktopApp() {
   const { cheatsheetOpen, setCheatsheetOpen, openCheatsheet } = useCheatsheetState()
   const PROJECT_PAGES = [
     '/',
-    '/jobs',
     '/analytics',
-    ...(FEATURE_AGENTS_SECTION ? ['/agents'] : []),
     ...(FEATURE_CODE_EXPLORER ? ['/code'] : []),
     '/integrations',
     '/settings',
@@ -506,7 +419,6 @@ function DesktopApp() {
     onToggleLeftSidebar: cycleLeftMode,
     onToggleRightSidebar: cycleRightMode,
     onToggleInbox: inbox?.toggleInbox,
-    onToggleLiveBoard: liveBoard?.toggleBoard,
     onSwitchProject: (index) => {
       const project = projects[index - 1]
       if (project) setActiveProjectId(project.id)
@@ -534,85 +446,47 @@ function DesktopApp() {
     onNavigateForward: places ? places.forward : undefined,
   })
 
-  // Job attention (completed / failed / stuck / provider limit) through the attention pipeline
   const projectsById = useMemo(
     () => new Map(projects.map((p) => [p.id, p.name])),
     [projects]
   )
-  useOsNotifications({ setActiveProjectId, projectsById })
+  // Specs: a rail that delivered or stopped, an amendment that waits for an answer.
+  useSpecNotifications({ projectsById })
   // Attention (lib/attention): mission replies the person is not watching, and the
   // "N things need you" toast when the window comes back after notifications.
   useMissionReplyNotifications({ pathname: location.pathname })
   useAttentionReturn()
-  // Milestone toasts (chunk launched / chain paused / delivered / complete) —
-  // the server-owned chain replaced the browser-local sequencer; drop its
-  // leftover plan key once (its runs settled server-side long ago).
-  useMilestoneNotifications({ setActiveProjectId, projectsById })
-  useEffect(() => { dropLegacySequentialPlans() }, [])
 
   const activeProject = projects.find((p) => p.id === activeProjectId)
-  // Docs remains an in-place global route in both modes. Loops and Plugins are
-  // board pages in Kanban mode and modal surfaces over the current mission.
+  // Docs remains an in-place global route in both modes. Plugins is a board
+  // page in Kanban mode and a modal surface over the current mission.
   const onGlobalRoute = isGlobalRoute(location.pathname, uiMode)
   const showRightSidebar = hasRightSidebar({ uiMode, pathname: location.pathname, hasActiveProject: !!activeProject })
 
   useLayoutEffect(() => {
-    const transition = getGlobalRouteModeTransition({
-      uiMode,
-      pathname: location.pathname,
-      loopsOpen,
-      pluginsOpen,
-      reviewOpen: reviewDeliveryId,
-    })
+    const transition = getGlobalRouteModeTransition({ uiMode, pathname: location.pathname, pluginsOpen })
     if (!transition) return
 
     if (transition.kind === 'modalize') {
-      // The route entry the user just pushed (/review/x, /loops, /plugins) is
-      // rewritten in place to its modal form, so it stays ONE place in history.
-      const modalUrl = (param: string, value: string) => {
-        const params = new URLSearchParams(location.search)
-        params.set(param, value)
-        return { pathname: transition.backgroundPath, search: `?${params.toString()}` }
-      }
-      if (transition.surface === 'review') {
-        // The review packet opens OVER the mission — the conversation the user
-        // is in stays exactly where it is (no New Mission reset).
-        if (transition.reviewDeliveryId) {
-          setReviewDeliveryId(transition.reviewDeliveryId)
-          navigate(modalUrl(REVIEW_PARAM, transition.reviewDeliveryId), { replace: true })
-        } else if (location.pathname !== transition.backgroundPath) {
-          navigate(transition.backgroundPath, { replace: true })
-        }
-        return
-      }
-      if (transition.surface === 'loops') {
-        setPluginsOpen(false)
-        setLoopsOpen(true)
-        setLoopBuilderId(transition.loopBuilderId ?? null)
-        navigate(modalUrl(OVERLAY_PARAM, 'loops'), { replace: true })
-        return
-      } else {
-        resetLoops()
-        setPluginsOpen(true)
-      }
-      navigate(modalUrl(OVERLAY_PARAM, 'plugins'), { replace: true })
+      // The route entry the user just pushed (/plugins) is rewritten in place
+      // to its modal form, so it stays ONE place in history.
+      const params = new URLSearchParams(location.search)
+      params.set(OVERLAY_PARAM, 'plugins')
+      setPluginsOpen(true)
+      navigate({ pathname: transition.backgroundPath, search: `?${params.toString()}` }, { replace: true })
       return
     }
 
-    resetLoops()
     setPluginsOpen(false)
-    setReviewDeliveryId(null)
     if (location.pathname !== transition.path) {
       navigate(transition.path, { replace: true })
     }
   }, [
     activeProjectId,
     location.pathname,
+    location.search,
     navigate,
-    resetLoops,
-    loopsOpen,
     pluginsOpen,
-    reviewDeliveryId,
     uiMode,
   ])
 
@@ -621,7 +495,7 @@ function DesktopApp() {
   // survives when the center is the agent surface rather than a project route.
   // Exactly one BottomPanel/TerminalViewport is ever mounted → the terminal
   // single-adopter invariant holds.
-  const { connectionStatus } = usePipeline()
+  const { connectionStatus } = useSharedWebSocket()
   const panelState = useProjectTerminals(activeProjectId)
   const statusBarHeight = STATUSBAR_HEIGHT_PX
   const mainColRef = useRef<HTMLDivElement | null>(null)
@@ -648,8 +522,7 @@ function DesktopApp() {
   // The title bar's app-level tools (it sits outside this shell): open them here.
   const openShellTool = useRef<(tool: ShellTool) => void>(() => {})
   openShellTool.current = (tool) => {
-    if (tool === 'live-board') liveBoard?.openBoard()
-    else if (tool === 'analytics') setAnalyticsOpen(true)
+    if (tool === 'analytics') setAnalyticsOpen(true)
     else if (tool === 'docs') openOverlay('docs')
     else if (tool === 'companion') { setSettingsSection('mobile'); setSettingsOpen(true) }
     else { setSettingsSection('appearance'); setSettingsOpen(true) }
@@ -680,7 +553,6 @@ function DesktopApp() {
       {/* Arc-style collapsible sidebar */}
       <ArcSidebar
         onAddProject={() => setAddDialogOpen(true)}
-        onOpenLoops={() => { if (uiMode === 'agent') openOverlay('loops'); else navigate('/loops') }}
         onOpenPlugins={() => { if (uiMode === 'agent') openOverlay('plugins'); else navigate('/plugins') }}
       />
 
@@ -706,7 +578,7 @@ function DesktopApp() {
         >
           {uiMode === 'agent' && !onGlobalRoute ? (
             // Agent Mode replaces the routed dashboard; Docs still falls through
-            // to <Routes>; Loops and Plugins open modals with an optional window action.
+            // to <Routes>; Plugins opens a modal with an optional window action.
             <AgentModeSurface />
           ) : (
             <Suspense fallback={<div className="flex-1 flex items-center justify-center" role="status" aria-label={t('states.loading')}><RailMark size={64} state="travel" /></div>}>
@@ -714,11 +586,8 @@ function DesktopApp() {
                 <Route path="/docs" element={<DocsPage />} />
                 <Route path="/settings" element={null} />
                 <Route path="/docs/:category/:slug" element={<DocsPage />} />
-                {/* Loops — GLOBAL routes (cross-project), outside ProjectLayout.
-                    In Mission mode these routes open a modal, preserving
-                    the selected loop and the current mission. */}
-                {FEATURE_LOOPS_SECTION && <Route path="/loops" element={<LoopsPage />} />}
-                {FEATURE_LOOPS_SECTION && <Route path="/loops/:id/edit" element={<LoopBuilderPage />} />}
+                {/* Plugins — a GLOBAL route (cross-project), outside ProjectLayout.
+                    In Mission mode it opens a modal over the current mission. */}
                 <Route path="/plugins" element={<PluginsPage />} />
                 {/* Project routes */}
                 {projects.length === 0 ? (
@@ -726,16 +595,11 @@ function DesktopApp() {
                 ) : activeProject ? (
                   <Route element={
                     <ProjectErrorBoundary key={activeProject.id} projectName={activeProject.name}>
-                      <ProjectLayout project={activeProject} />
+                      <ProjectLayout />
                     </ProjectErrorBoundary>
                   }>
                     <Route path="/" element={<DashboardPage />} />
-                    <Route path="/jobs" element={<JobsPage />} />
-                    <Route path="/jobs/:id" element={<JobDetailPage />} />
-              {FEATURE_REVIEW_PACKET && <Route path="/review/:prDeliveryId" element={<ReviewPacketPage />} />}
                     <Route path="/analytics" element={<AnalyticsPage />} />
-                    <Route path="/activity" element={<ActivityFeedPage />} />
-                    <Route path="/agents" element={<AgentsPage />} />
                     <Route path="/code" element={FEATURE_CODE_EXPLORER ? <CodePage /> : <Navigate to="/" replace />} />
                     <Route path="/integrations" element={<IntegrationsPage />} />
                     <Route path="*" element={<Navigate to="/" replace />} />
@@ -753,6 +617,7 @@ function DesktopApp() {
         {FEATURE_TERMINAL_PANEL && activeProjectId && activeProject && (
           <BottomPanel
             projectId={activeProjectId}
+            projectName={activeProject.name}
             provider={activeProject.provider}
             providers={projectProviders(activeProject)}
             state={panelState}
@@ -770,12 +635,11 @@ function DesktopApp() {
       {/* The current mode's right sidebar stays mounted through Project Settings. */}
       {showRightSidebar && (uiMode === 'agent' ? <AgentWorkspaceSidebar /> : <ProjectRightSidebar />)}
 
-      {/* New-project path (reskin): the chooser's New card puts the AGENT into
-          builder mode (floating panel in board mode; mission surface + sidebar
-          transform in Agent Mode) — no standalone overlay. */}
       <GuidedTour
         surface={uiMode === 'agent' ? (onGlobalRoute ? null : 'mission') : location.pathname === '/' && activeProject ? 'board' : null}
         hasProjects={projects.length > 0}
+        boardShown={uiMode === 'kanban' || disclosure.isVisible('board')}
+        guided={disclosure.state?.effective === 'guided'}
         onAddProject={() => setAddDialogOpen(true)}
         onOpenBoard={() => setUiMode('kanban')}
         onReplay={() => {
@@ -784,7 +648,9 @@ function DesktopApp() {
         }}
       />
       <SampleGuide onAddProject={() => setAddDialogOpen(true)} />
-      <AddProjectDialog open={addDialogOpen} onClose={() => setAddDialogOpen(false)} onOpenBuilder={() => agentChat.builderMode.enter()} onTalkInMission={() => { void startWorkspaceMission().catch((err) => notifyError(t('agent:workspaceMission.startFailed'), { detail: (err as Error).message, retry: () => void startWorkspaceMission() })) }} />
+      <AddProjectDialog open={addDialogOpen} onClose={() => setAddDialogOpen(false)}
+        onProjectCreated={async (projectId, idea) => { try { await startProjectMission(projectId, idea) } catch (err) { notifyError(t('agent:workspaceMission.startFailed'), { detail: (err as Error).message }) } }}
+        onTalkInMission={() => { void startWorkspaceMission().catch((err) => notifyError(t('agent:workspaceMission.startFailed'), { detail: (err as Error).message, retry: () => void startWorkspaceMission() })) }} />
       {/* App settings: a native window in the desktop app, this modal in the browser. */}
       <Surface
         id="app-settings"
@@ -849,49 +715,18 @@ function DesktopApp() {
       </Dialog>
 
 
-      <Dialog open={loopsOpen && !loopsInWindow} onOpenChange={open => { if (!open) closeLoops() }}>
-        <DialogContent size="fullscreen" data-testid="loops-modal">
-          <GlobalSurfaceDialogHeader surface="loops" />
-          <DialogBody className="p-0 overflow-auto">
-            <Suspense fallback={null}>
-              {loopBuilderId ? <LoopBuilderPage loopId={loopBuilderId} onExit={() => setLoopBuilderId(null)} onWindowOpened={closeLoops} />
-                : <LoopsPage onOpenBuilder={setLoopBuilderId} onWindowOpened={closeLoops} inDialog />}
-            </Suspense>
-          </DialogBody>
-        </DialogContent>
-      </Dialog>
       <Dialog open={pluginsOpen && !pluginsInWindow} onOpenChange={(open) => { if (!open) closePlugins() }}>
         <DialogContent size="fullscreen" data-testid="plugins-modal">
-          <GlobalSurfaceDialogHeader surface="plugins" />
+          <PluginsDialogHeader />
           <DialogBody className="p-0 overflow-auto">
             <Suspense fallback={null}><PluginsPage onWindowOpened={closePlugins} inDialog /></Suspense>
           </DialogBody>
         </DialogContent>
       </Dialog>
 
-      {/* Mission-mode review packet: the same ReviewPacketPage, embedded over
-          the mission (the Review buttons navigate to /review/:id, which Mission
-          mode has no routed dashboard to render). */}
-      {FEATURE_REVIEW_PACKET && (
-        <Dialog open={reviewDeliveryId !== null} onOpenChange={(open) => { if (!open) closeReview() }}>
-          <DialogContent size="fullscreen" data-testid="review-packet-modal">
-            <GlobalSurfaceDialogHeader surface="review" />
-            <DialogBody className="p-0 overflow-auto">
-              <Suspense fallback={<div className="flex items-center justify-center h-40"><p className="text-sm text-muted-foreground">{t('states.loading')}</p></div>}>
-                {reviewDeliveryId && <ReviewPacketPage prDeliveryId={reviewDeliveryId} onClose={closeReview} />}
-              </Suspense>
-            </DialogBody>
-          </DialogContent>
-        </Dialog>
-      )}
-
-
-
       <Suspense fallback={null}>
         <DocsDialog open={docsOpen} onClose={closeDocs} target={docsTarget} />
       </Suspense>
-      {/* The live board (`?live=1`): every run of every project; loads on first open. */}
-      {liveBoardMounted && <Suspense fallback={null}><LiveBoardDialog /></Suspense>}
 
       <CommandPalette
         onOpenSettings={() => { setSettingsSection('appearance'); setSettingsOpen(true) }}
@@ -908,22 +743,6 @@ function DesktopApp() {
 function TerminalsProviderWithDesktop({ children }: { children: React.ReactNode }) {
   const { activeProjectId } = useDesktop()
   return <TerminalsProvider activeProjectId={activeProjectId}>{children}</TerminalsProvider>
-}
-
-// Rail execution metrics provider — app-level (above the routes) so live metrics
-// persist across Dashboard ⇄ Jobs navigation. Reads the active project for the
-// per-project WS filter + reset.
-function RailMetricsProviderWithDesktop({ children }: { children: React.ReactNode }) {
-  const { activeProjectId } = useDesktop()
-  return <RailMetricsProvider activeProjectId={activeProjectId}>{children}</RailMetricsProvider>
-}
-
-// Ask-first PR decisions provider (safe-pr-review-flow) — app-level for the same
-// reason as RailMetrics: the durable rail.pr_state snapshots must survive page
-// navigation (a decision can arrive while the dashboard is unmounted).
-function RailPrDecisionProviderWithDesktop({ children }: { children: React.ReactNode }) {
-  const { activeProjectId } = useDesktop()
-  return <RailPrDecisionProvider activeProjectId={activeProjectId}>{children}</RailPrDecisionProvider>
 }
 
 // ─── Themed Toaster — single global instance, glass-card chrome ──────────────
@@ -950,8 +769,8 @@ function ThemedToaster() {
   // Portal to <body>: sonner renders in place and #root establishes its own
   // stacking context (position:relative + z-index:0 in globals.css, needed by
   // the code-rain layer), so a toaster INSIDE #root can never paint above the
-  // body-portalled modal layers (Radix dialogs z-50, JobDetailModal z-[65],
-  // TicketDetailModal z-[68], browser-capture z-[80]) no matter its own
+  // body-portalled modal layers (Radix dialogs z-50, TicketDetailModal z-[68],
+  // browser-capture z-[80]) no matter its own
   // z-index. At body level its max z-index wins over every modal — toasts are
   // always on top (globals.css pins [data-sonner-toaster] above the toast
   // layer, LAYERS.toast). They stay bottom-right and stay usable over an open
@@ -1052,7 +871,7 @@ const SURFACE_PREWARM_DELAY_MS = 3000
 
 /**
  * The main window loads the spare surface window once it is idle after startup, so the first
- * Settings / Job detail / board window opens at once (the host keeps one ready after that).
+ * Settings window opens at once (the host keeps one ready after that).
  */
 function useSurfaceWindowPrewarm(enabled: boolean) {
   useEffect(() => {
@@ -1065,7 +884,7 @@ function useSurfaceWindowPrewarm(enabled: boolean) {
 function AppRoutes() {
   const secondary = isMissionWindowRoute()
   const surface = surfaceWindowRoute()
-  useSurfaceWindowPrewarm(!secondary && !surface && !isSpareSurfaceWindow() && !isLoopWindowRoute() && !isPluginWindowRoute())
+  useSurfaceWindowPrewarm(!secondary && !surface && !isSpareSurfaceWindow() && !isPluginWindowRoute())
   useSuppressNativeContextMenu()
   useSurfaceStorageReplay()
   useSurfaceShellRequests()
@@ -1076,12 +895,14 @@ function AppRoutes() {
   }
   // The pre-loaded spare: the same shell, waiting for the surface the host gives it.
   if (isSpareSurfaceWindow()) return <SurfaceWindowRoutes><SpareSurfaceWindowContent /></SurfaceWindowRoutes>
-  if (isLoopWindowRoute() || isPluginWindowRoute()) return (
+  if (isPluginWindowRoute()) return (
     <SharedWebSocketProvider url={WS_URL}><ThemeProvider><LanguageProvider>
       <DesktopProvider isolated><UiModeProvider initialMode="agent" persist={false}>
         <div className="h-screen flex flex-col overflow-hidden">
           <TitleBar showSidebarToggles={false} />
-          <Suspense fallback={null}>{isPluginWindowRoute() ? <div className="flex-1 min-h-0"><PluginsPage /></div> : <LoopWindowSurface />}</Suspense>
+          <InterfaceLevelProvider>
+            <Suspense fallback={null}><div className="flex-1 min-h-0"><PluginsPage /></div></Suspense>
+          </InterfaceLevelProvider>
           <ThemedToaster />
         </div>
       </UiModeProvider></DesktopProvider>
@@ -1119,33 +940,25 @@ function AppRoutes() {
               {!secondary && <MainDesktopUpdateNotifier />}
               {/* Custom frameless titlebar inside DesktopProvider so it can read active project */}
               <UndoProvider>
-              <SpecGenTrackerProvider>
-                <ContractRefineTrackerProvider>
-                <SmashTrackerProvider>
                 <SidebarPinProvider>
                   <InboxOwner enabled={!secondary}>
                   <TitleBar showSidebarToggles={!secondary} overlay={!secondary} />
                   <TerminalsProviderWithDesktop>
-                    <RailMetricsProviderWithDesktop>
-                    <RailPrDecisionProviderWithDesktop>
-                    <MinimizedChatsProvider>
                       {/* AgentWorkspaceProvider wraps AgentChatProvider so the
                           floating panel (rendered INSIDE AgentChatProvider's own
                           JSX, next to {children}) also sees the real workspace
                           context — its composer must adopt browser captures. */}
                       <AgentWorkspaceProvider>
                       <MissionWindowsProvider secondary={secondary}>
-                      {/* Intent mode plugs into missions through their extension seam. */}
-                      <IntentMissionsBridge>
-                      {/* Intent also plugs into specs ("Start in Intent") through their seam. */}
-                      <SpecExtensionsProvider value={FLOW_SPEC_EXTENSIONS}>
+                      {/* The Spec a conversation defines and builds leads the mission's run strip. */}
+                      <MissionExtensionsProvider value={SPEC_MISSION_EXTENSIONS}>
                       <AgentChatProvider>
                         <BackgroundProcessesProvider>
                         <TicketDetailModalProvider>
                           <WebViewModalProvider>
                             <MissionWindowBindings />
                             <MissionWindowError />
-                            {secondary ? <MissionWindowSurface /> : <LiveBoardProvider><DesktopApp /></LiveBoardProvider>}
+                            {secondary ? <MissionWindowSurface /> : <InterfaceLevelProvider><DesktopApp /></InterfaceLevelProvider>}
                             {!secondary && <MissionOpenRequests />}
                             <AgentBrowserCaptureHost />
                             <LiveAnnouncer />
@@ -1154,19 +967,12 @@ function AppRoutes() {
                         </TicketDetailModalProvider>
                         </BackgroundProcessesProvider>
                       </AgentChatProvider>
-                      </SpecExtensionsProvider>
-                      </IntentMissionsBridge>
+                      </MissionExtensionsProvider>
                       </MissionWindowsProvider>
                       </AgentWorkspaceProvider>
-                    </MinimizedChatsProvider>
-                    </RailPrDecisionProviderWithDesktop>
-                    </RailMetricsProviderWithDesktop>
                   </TerminalsProviderWithDesktop>
                   </InboxOwner>
                 </SidebarPinProvider>
-                </SmashTrackerProvider>
-                </ContractRefineTrackerProvider>
-              </SpecGenTrackerProvider>
               </UndoProvider>
               </PlaceHistoryOwner>
               </UiModeProvider>

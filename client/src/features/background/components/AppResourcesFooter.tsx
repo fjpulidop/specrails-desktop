@@ -1,23 +1,24 @@
 import { useState, type ComponentType, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Activity, Box, MessagesSquare, ChevronRight, Cog, Cpu, GitBranch, HardDrive, Plug, Smartphone, Sparkles, Terminal, TrainTrack } from 'lucide-react'
+import { Activity, Box, MessagesSquare, ChevronRight, Cog, Cpu, GitBranch, Plug, Smartphone, Sparkles, Terminal } from 'lucide-react'
 import { HoverPopover } from '../../../components/ui/hover-popover'
 import { cn } from '../../../lib/utils'
-import { openAppSettings } from '../../../lib/app-settings-events'
 import { formatBytes } from '../lib/format-bytes'
 import { useAppResources } from '../hooks/useAppResources'
-import { useRunPorts } from '../hooks/useRunPorts'
-import { RunPortsSection } from './RunPortsSection'
-import type { RunPortsSnapshot } from '../lib/run-ports-api'
+import { ExecutionSlotsSection } from './ExecutionSlotsSection'
+import { useExecutionSlots } from '../hooks/useExecutionSlots'
+import type { SlotsSnapshot } from '../lib/execution-slots-api'
 import type { AppResourceCategory, AppResourceCategoryId, AppResourceItem, AppResourcesSnapshot } from '../lib/app-resources-api'
 import type { ResourceSample } from '../lib/mission-resources-api'
 import { ServerResponsiveness } from '../../diagnostics/components/ServerResponsiveness'
 import { MemoryNotice, useSwappedLabel } from './MemoryNotice'
 import { DeviceActions } from './DeviceActions'
+import { useSpecPorts } from '../hooks/useSpecPorts'
+import { SpecPortsSection } from './SpecPortsSection'
+import type { SpecPortsSnapshot } from '../lib/spec-ports-api'
 
 const CATEGORY_STYLE: Record<AppResourceCategoryId, { icon: ComponentType<{ className?: string }>; bar: string }> = {
   missions: { icon: MessagesSquare, bar: 'bg-accent-primary' },
-  rails: { icon: TrainTrack, bar: 'bg-accent-secondary' },
   background: { icon: Cog, bar: 'bg-accent-info' },
   terminals: { icon: Terminal, bar: 'bg-accent-success' },
   tapflow: { icon: Smartphone, bar: 'bg-accent-warning' },
@@ -27,6 +28,9 @@ const CATEGORY_STYLE: Record<AppResourceCategoryId, { icon: ComponentType<{ clas
   other: { icon: Box, bar: 'bg-muted-foreground' },
   server: { icon: Cpu, bar: 'bg-accent-highlight' },
 }
+
+/** A category an older server may still send falls back to Other's look. */
+const styleOf = (id: AppResourceCategoryId): (typeof CATEGORY_STYLE)[AppResourceCategoryId] => CATEGORY_STYLE[id] ?? CATEGORY_STYLE.other
 
 export function formatCpu(percent: number): string {
   return `${percent.toFixed(percent >= 100 ? 0 : 1)}%`
@@ -69,7 +73,7 @@ function ItemRow({ item }: { item: AppResourceItem }) {
     </div>
     {swapped && <div className="num pr-[5.5rem] text-right text-muted-foreground">{swapped}</div>}
     {item.runaway && <MemoryNotice runaway={item.runaway} deviceId={item.deviceId} device={label} />}
-    {item.deviceId && <DeviceActions device={label} deviceId={item.deviceId} open={item.open} showShutDown={!item.runaway} />}
+    {item.deviceId && !item.runaway && <DeviceActions device={label} deviceId={item.deviceId} />}
   </li>
 }
 
@@ -77,7 +81,7 @@ function CategoryRow({ category }: { category: AppResourceCategory }) {
   const { t } = useTranslation('resources')
   // A leaking process is shown without having to open its category.
   const [expanded, setExpanded] = useState(() => category.items.some(item => item.runaway))
-  const { icon: Icon, bar } = CATEGORY_STYLE[category.id]
+  const { icon: Icon, bar } = styleOf(category.id)
   const name = t(`categories.${category.id}`)
   return <li data-testid={`app-resources-category-${category.id}`}>
     <button type="button" aria-expanded={expanded} aria-label={t('toggleCategory', { category: name })} onClick={() => setExpanded(value => !value)}
@@ -90,12 +94,12 @@ function CategoryRow({ category }: { category: AppResourceCategory }) {
       <span className="num w-16 shrink-0 text-right text-foreground">{formatBytes(category.memoryBytes)}</span>
       <span className="num w-6 shrink-0 text-right text-muted-foreground">{category.processCount}</span>
     </button>
-    {expanded && <ul className="pb-1">{category.items.map(item => <ItemRow key={`${item.label}:${item.projectId ?? ''}:${item.chatId ?? ''}:${item.runId ?? ''}`} item={item} />)}</ul>}
+    {expanded && <ul className="pb-1">{category.items.map(item => <ItemRow key={`${item.label}:${item.projectId ?? ''}:${item.chatId ?? ''}:${item.deviceId ?? ''}`} item={item} />)}</ul>}
   </li>
 }
 
 /** The popover body: totals, memory split by category and expandable per-category rows. */
-export function AppResourcesPanel({ snapshot, error, open = false, ports = null }: { snapshot: AppResourcesSnapshot | null; error: string | null; open?: boolean; ports?: RunPortsSnapshot | null }) {
+export function AppResourcesPanel({ snapshot, error, open = false, ports = null, slots = null, onSlotsChanged }: { snapshot: AppResourcesSnapshot | null; error: string | null; open?: boolean; ports?: SpecPortsSnapshot | null; slots?: SlotsSnapshot | null; onSlotsChanged?: () => void }) {
   const { t } = useTranslation('resources')
   const totals = snapshot?.totals
   const memory = totals?.memoryBytes ?? 0
@@ -122,11 +126,11 @@ export function AppResourcesPanel({ snapshot, error, open = false, ports = null 
         <div className="space-y-1.5">
           <div className="text-caption text-muted-foreground">{t('memoryByCategory')}</div>
           <div data-testid="app-resources-bar" role="img" aria-label={t('memoryByCategory')} className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
-            {snapshot.categories.map(category => memory > 0 && category.memoryBytes > 0 && <span key={category.id} className={cn('h-full', CATEGORY_STYLE[category.id].bar)} style={{ width: `${(category.memoryBytes / memory) * 100}%` }} />)}
+            {snapshot.categories.map(category => memory > 0 && category.memoryBytes > 0 && <span key={category.id} className={cn('h-full', styleOf(category.id).bar)} style={{ width: `${(category.memoryBytes / memory) * 100}%` }} />)}
           </div>
           <ul className="flex flex-wrap gap-x-3 gap-y-1 text-caption text-muted-foreground">
             {snapshot.categories.map(category => <li key={category.id} className="flex items-center gap-1">
-              <span aria-hidden className={cn('h-2 w-2 rounded-full', CATEGORY_STYLE[category.id].bar)} />
+              <span aria-hidden className={cn('h-2 w-2 rounded-full', styleOf(category.id).bar)} />
               <span>{t(`categories.${category.id}`)}</span>
               <span className="num">{memory > 0 ? Math.round((category.memoryBytes / memory) * 100) : 0}%</span>
             </li>)}
@@ -144,13 +148,8 @@ export function AppResourcesPanel({ snapshot, error, open = false, ports = null 
       </>}
     </>}
     <ServerResponsiveness active={open} />
-    <RunPortsSection snapshot={ports} />
-    <button type="button" data-testid="app-resources-retained" onClick={() => openAppSettings('storage', 'retainedWorktrees')}
-      className="flex w-full items-center gap-2 rounded-control px-1 py-1 text-left text-caption text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary">
-      <HardDrive className="h-3.5 w-3.5 shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1 truncate">{t('retained.storageLink')}</span>
-      <span className="shrink-0 text-foreground">{t('retained.storageLinkAction')}</span>
-    </button>
+    <SpecPortsSection snapshot={ports} />
+    <ExecutionSlotsSection snapshot={slots} onChanged={onSlotsChanged} />
   </div>
 }
 
@@ -160,7 +159,7 @@ export function workProcessCount(snapshot: AppResourcesSnapshot | null): number 
   return snapshot.categories.filter(category => category.id !== 'server').reduce((sum, category) => sum + category.processCount, 0)
 }
 
-/** The simulators/emulators Tapflow runs now (each with its Open and Shut down), from a snapshot. */
+/** The simulators/emulators Tapflow runs now (each with its Shut down), from a snapshot. */
 export function runningDevices(snapshot: AppResourcesSnapshot | null): AppResourceItem[] {
   if (!snapshot?.supported) return []
   return snapshot.categories.find(category => category.id === 'tapflow')?.items.filter(item => item.deviceId) ?? []
@@ -172,14 +171,14 @@ const STATUS_ICON_BUTTON = 'relative flex h-6 w-7 shrink-0 items-center justify-
 const STATUS_COUNT = 'num absolute -right-0.5 -top-0.5 grid h-3.5 min-w-3.5 place-items-center rounded-pill bg-muted px-1 text-caption leading-none text-foreground'
 
 /**
- * Status-bar chip while a simulator/emulator runs (only then): how many, and on hover each one with Open
- * and Shut down, so a device someone else launched (a loop, an MCP client) can always be shown or stopped.
+ * Status-bar chip while a simulator/emulator runs (only then): how many, and on hover each one with
+ * Shut down, so a device left running can always be stopped.
  */
 function DevicesIndicator({ devices }: { devices: AppResourceItem[] }) {
   const { t } = useTranslation('resources')
   if (!devices.length) return null
   return <HoverPopover label={t('devices.title')} description={t('devices.description')} testId="devices-popover" width={320}
-    trigger={<button type="button" data-testid="devices-trigger" aria-label={t('devices.openList', { count: devices.length })} title={t('devices.title')}
+    trigger={<button type="button" data-testid="devices-trigger" aria-label={t('devices.shutDownList', { count: devices.length })} title={t('devices.title')}
       className={STATUS_ICON_BUTTON}>
       <Smartphone className="h-4 w-4 shrink-0" aria-hidden />
       <span aria-hidden className={STATUS_COUNT}>{devices.length}</span>
@@ -191,7 +190,7 @@ function DevicesIndicator({ devices }: { devices: AppResourceItem[] }) {
           <span className="num shrink-0 text-muted-foreground">{formatBytes(device.memoryBytes)}</span>
         </div>
         {device.runaway && <MemoryNotice runaway={device.runaway} deviceId={device.deviceId} device={device.label} />}
-        <DeviceActions device={device.label} deviceId={device.deviceId} open={device.open} showShutDown={!device.runaway} />
+        {device.deviceId && !device.runaway && <DeviceActions device={device.label} deviceId={device.deviceId} />}
       </li>)}
     </ul>
   </HoverPopover>
@@ -203,7 +202,8 @@ export function AppResourcesFooter({ extra }: { extra?: ReactNode } = {}) {
   const { t } = useTranslation('resources')
   const [open, setOpen] = useState(false)
   const { snapshot, error } = useAppResources(open)
-  const { snapshot: ports } = useRunPorts(open)
+  const { snapshot: ports } = useSpecPorts(open)
+  const { snapshot: slots, refresh: refreshSlots } = useExecutionSlots(open)
   const count = snapshot?.supported && !error ? workProcessCount(snapshot) : null
   return <><DevicesIndicator devices={runningDevices(snapshot)} /><HoverPopover label={t('title')} description={t('subtitle')} testId="app-resources-popover" width={384} onOpenChange={setOpen}
     trigger={<button type="button" data-testid="app-resources-trigger"
@@ -212,7 +212,7 @@ export function AppResourcesFooter({ extra }: { extra?: ReactNode } = {}) {
       <Activity className="h-4 w-4 shrink-0" aria-hidden />
       {count !== null && <span aria-hidden data-testid="app-resources-count" className={STATUS_COUNT}>{count}</span>}
     </button>}>
-    <AppResourcesPanel snapshot={snapshot} error={error} open={open} ports={ports} />
+    <AppResourcesPanel snapshot={snapshot} error={error} open={open} ports={ports} slots={slots} onSlotsChanged={() => void refreshSlots()} />
     {extra}
   </HoverPopover></>
 }

@@ -16,8 +16,7 @@ export interface ProcessSample {
   command: string
 }
 
-/** `mobile-*` / `tapflow-service`: a mobile test the mission ran (server/modules/tapflow). */
-export type MissionResourceKind = 'agent-session' | 'background-process' | 'mission-activity' | 'mobile-device' | 'mobile-build' | 'tapflow-service'
+type MissionResourceKind = 'agent-session' | 'background-process' | 'mission-activity'
 
 /** A root the mission owns; its OS descendants are measured with it. */
 export interface MissionResourceRoot {
@@ -25,10 +24,6 @@ export interface MissionResourceRoot {
   kind: MissionResourceKind
   label: string
   pid: number
-  /** A simulator/emulator: its Tapflow id. */
-  deviceId?: string
-  /** The mission's run that launched an app on this device (Open). */
-  openRunId?: string
 }
 
 export interface MissionResourceEntry {
@@ -42,12 +37,8 @@ export interface MissionResourceEntry {
   memoryBytes: number
   /** Memory compressed or swapped out (not in RAM); present only when known and non-zero. */
   swappedBytes?: number
-  /** One process of the tree holding far more memory than it should (a leak): restart its device. */
+  /** One process of the tree holding far more memory than it should (a leak). */
   runaway?: RunawayProcess
-  /** A simulator/emulator: its Tapflow id (`mobile-device`), for Shut down. */
-  deviceId?: string
-  /** The mission's run that launched an app on this device: Open shows it again. */
-  openRunId?: string
   processCount: number
 }
 
@@ -74,7 +65,7 @@ export function parsePsOutput(text: string): ProcessSample[] {
 }
 
 /** A row of the Windows process table before CPU is derived (Windows reports cumulative CPU time, not a rate). */
-export interface WindowsProcessRow {
+interface WindowsProcessRow {
   pid: number
   ppid: number
   rssBytes: number
@@ -159,11 +150,11 @@ export interface RunawayProcess { pid: number; name: string; bytes: number; swap
  * An Android emulator's VM process is never judged: its footprint is the guest's RAM, and an idle one is
  * paged out by macOS (4 GB of `qemu-system-aarch64-headless` in swap is normal).
  */
-export const RUNAWAY_SWAPPED_BYTES = 2 * 1024 ** 3
-export const RUNAWAY_FOOTPRINT_BYTES = 8 * 1024 ** 3
+const RUNAWAY_SWAPPED_BYTES = 2 * 1024 ** 3
+const RUNAWAY_FOOTPRINT_BYTES = 8 * 1024 ** 3
 
 /** The executable's name (`/…/Spotlight.app/Spotlight -flag` → `Spotlight`). */
-export function processName(command: string): string {
+function processName(command: string): string {
   const executable = /^(.*?\S)(?:\s+-|$)/.exec(command.trim())?.[1] ?? command
   return executable.split('/').pop()!.slice(0, 80)
 }
@@ -213,8 +204,6 @@ export function measureRoots(samples: ProcessSample[], roots: MissionResourceRoo
       cpuPercent: Math.round(tree.reduce((sum, s) => sum + s.cpuPercent, 0) * 10) / 10,
       memoryBytes: tree.reduce((sum, s) => sum + s.rssBytes, 0),
       ...memoryNotes(tree),
-      ...(root.deviceId ? { deviceId: root.deviceId } : {}),
-      ...(root.openRunId ? { openRunId: root.openRunId } : {}),
       processCount: tree.length,
     }
   })
@@ -294,7 +283,7 @@ export function shouldRecordSample(last: Pick<MissionResourceSample, 'processCou
  * Mac): every API response divides by the logical cores instead, so CPU reads like memory, out of the whole
  * computer. Stored history keeps the raw value and is converted on read.
  */
-export function cpuShareOfMachine(percentOfOneCore: number, cores: number): number {
+function cpuShareOfMachine(percentOfOneCore: number, cores: number): number {
   const share = percentOfOneCore / Math.max(1, Math.floor(cores) || 1)
   return Math.round(Math.min(100, Math.max(0, share)) * 10) / 10
 }

@@ -1,0 +1,240 @@
+/**
+ * The Spec of a card through `specrails_specs`: its record (criteria, decisions,
+ * amendments, proofs, review findings, state) and its rules. Thin over the routes
+ * in `project-router-tickets-record.ts`.
+ *
+ * Everything here that changes a Spec is the person's to do. The agent of a
+ * mission reaches a Spec through its own tools; it can read through these, and
+ * every write is refused for it: above all the rules, which it must never set.
+ */
+import { V2ToolError, result } from '../core/envelope'
+import { api } from '../core/loopback'
+import { asRecord, type Row } from '../core/text'
+import { optionsOf } from '../core/views'
+import type { V2CallContext } from '../core/registry'
+import type { ProjectRow } from '../../../desktop-db'
+import { formatRef, type Ref } from '../core/refs'
+import { shortHash } from '../core/canonical'
+import { bindingArgs } from '../core/confirm'
+import type { PreviewInput } from '../core/registry'
+
+type Target = (ctx: V2CallContext, args: Row) => { row: ProjectRow; id: number; ref: Ref }
+const base = (row: ProjectRow): string => `/projects/${encodeURIComponent(row.id)}`
+
+function personOnly(ctx: V2CallContext): void {
+  if (ctx.firstPartyAgent === true) throw new V2ToolError('unauthorized', ctx.v2.t('specs.error.person_only'))
+}
+function view(ctx: V2CallContext, ref: Ref, body: Row, key: 'specs.summary.record' | 'specs.summary.record_changed') {
+  const summary = asRecord(body.summary), criteria = asRecord(summary.criteria)
+  return result({ ref, record: body.record, persisted: body.persisted === true, summary, rules: body.rules, changedRules: body.changed, ...(body.missing !== undefined ? { missing: body.missing } : {}), ...(body.marks !== undefined ? { marks: body.marks } : {}), ...(body.saved === true ? { saved: true } : {}) }, { summary: ctx.v2.t(key, { ref, criteria: String(criteria.total ?? 0) }), refs: { spec: ref } })
+}
+
+type Operation = { path: (args: Row) => string; method: 'POST' | 'PUT' | 'GET'; body: (args: Row) => unknown; /** `build`: the routes of building and delivering; they answer with their own shape. */ area?: 'build'; /** Anyone may ask, the agent of a mission included. */ open?: true }
+
+/** The action `specrails_specs` adds for a card's Spec: it reads, or changes when `options.op` says how. `target` resolves the spec ref of a call. */
+export function specRecordActions(target: Target) {
+  const option = (args: Row, key: string): string => {
+    const value = optionsOf(args)[key]
+    if (typeof value !== 'string' || !value) throw new V2ToolError('invalid_input', `Pass options.${key}.`)
+    return encodeURIComponent(value)
+  }
+  const value = (args: Row): unknown => 'value' in optionsOf(args) ? { value: optionsOf(args).value } : {}
+  const operations: Record<string, Operation> = {
+    edit: {
+      path: () => 'intent', method: 'PUT',
+      // `patch` beside options (like specs update) or inside them (like every other op): an edit with nothing in it
+      // used to answer "updated" while nothing changed.
+      body: args => {
+        const patch = asRecord(args.patch ?? optionsOf(args).patch)
+        if (!Object.keys(patch).length) throw new V2ToolError('invalid_input', 'edit changes nothing without patch: { title?, problem?, outcome?, criteria?, constraints?, outOfScope?, openQuestions? }.')
+        return patch
+      },
+    },
+    item: { path: () => 'intent/item', method: 'PUT', body: args => { const { op: _op, ...item } = optionsOf(args); return item } },
+    accept: { path: () => 'accept', method: 'POST', body: args => Array.isArray(optionsOf(args).criteria) ? { ids: optionsOf(args).criteria } : {} },
+    dismiss: { path: args => `marks/${option(args, 'mark')}/dismiss`, method: 'POST', body: () => ({}) },
+    decide: { path: () => 'decisions', method: 'POST', body: args => ({ text: optionsOf(args).text, reason: optionsOf(args).reason, criteria: optionsOf(args).criteria }) },
+    amend: { path: () => 'amendments', method: 'POST', body: args => ({ change: optionsOf(args).change, criterionId: optionsOf(args).criterion, text: optionsOf(args).text, kind: optionsOf(args).kind, reason: optionsOf(args).reason }) },
+    answer: { path: args => `amendments/${option(args, 'amendment')}/decide`, method: 'POST', body: args => ({ accept: optionsOf(args).accept }) },
+    rule: { path: args => `rules/${option(args, 'rule')}`, method: 'PUT', body: value },
+    check: { path: () => 'check', method: 'POST', body: () => ({}) },
+    save: { path: () => 'save', method: 'POST', body: () => ({}) },
+    discard: { path: () => 'discard', method: 'POST', body: () => ({}) },
+    restore: { path: () => 'restore', method: 'POST', body: () => ({}) },
+    close: { path: () => 'close', method: 'POST', body: () => ({}) },
+    state: { area: 'build', open: true, path: () => 'state', method: 'GET', body: () => undefined },
+    start: { area: 'build', path: () => 'start', method: 'POST', body: args => ({ mode: optionsOf(args).mode, conversationId: optionsOf(args).conversation }) },
+    verify: { area: 'build', path: () => 'verify', method: 'POST', body: args => ({ only: optionsOf(args).only, waitMs: optionsOf(args).waitMs }) },
+    deliver: { area: 'build', path: () => 'deliver', method: 'POST', body: args => ({ byPerson: true, ...(optionsOf(args).accept === true ? { acceptOpenFindings: true } : {}), waitMs: optionsOf(args).waitMs }) },
+    review: { area: 'build', path: () => 'review', method: 'POST', body: args => ({ waitMs: optionsOf(args).waitMs }) },
+    take_back: { area: 'build', path: () => 'take-back', method: 'POST', body: args => ({ reason: optionsOf(args).reason }) },
+  }
+  const projectRules = async (ctx: V2CallContext, args: Row, change: boolean): Promise<unknown> => {
+    const row = ctx.v2.project(args)
+    const body = change ? await api(ctx, 'PUT', `${base(row)}/spec-rules/${option(args, 'rule')}`, value(args)) : await api(ctx, 'GET', `${base(row)}/spec-rules`)
+    return result({ rules: body.rules, changed: body.changed, defaults: body.defaults }, { summary: ctx.v2.t('specs.summary.rules', { project: row.name }) })
+  }
+  const read = async (ctx: V2CallContext, args: Row): Promise<unknown> => {
+    if (args.ref === undefined) return projectRules(ctx, args, false)
+    const { row, id, ref } = target(ctx, args)
+    return view(ctx, ref, await api(ctx, 'GET', `${base(row)}/tickets/${id}/record`), 'specs.summary.record')
+  }
+  /** The Specs of the project that are being built with nobody present, one row each. Anyone may ask. */
+  const rails = async (ctx: V2CallContext, args: Row): Promise<unknown> => {
+    const row = ctx.v2.project(args)
+    const body = await api(ctx, 'GET', `${base(row)}/spec-rails`)
+    const rows = Array.isArray(body.rails) ? body.rails as Row[] : []
+    // While a spending limit of the project or the app is used up, no rail works: the app's own sentence says which.
+    const limitSpent = typeof body.limitSpent === 'string' && body.limitSpent ? body.limitSpent : undefined
+    return result({ rails: rows.map(item => ({ ...item, ref: formatRef('spec', item.id as number, row.slug) })), capacity: body.capacity, ...(limitSpent ? { limitSpent } : {}) }, { summary: ctx.v2.t('specs.summary.rails', { project: row.name, count: String(rows.length) }), ...(limitSpent ? { warnings: [limitSpent] } : {}) })
+  }
+  /** One summary per Spec of the project that has a record; with options.conversation, only the Spec that mission is about. Anyone may ask. */
+  const summaries = async (ctx: V2CallContext, args: Row): Promise<unknown> => {
+    const row = ctx.v2.project(args)
+    const conversation = optionsOf(args).conversation
+    let rows: Row[]
+    if (typeof conversation === 'string' && conversation) {
+      try { rows = [asRecord((await api(ctx, 'GET', `${base(row)}/conversations/${encodeURIComponent(conversation)}/spec`)).summary)] } catch (error) {
+        // A mission with no Spec is an answer, not a failure.
+        if (!(error instanceof V2ToolError) || error.code !== 'not_found') throw error
+        rows = []
+      }
+    } else {
+      const body = await api(ctx, 'GET', `${base(row)}/spec-records`)
+      rows = Array.isArray(body.records) ? body.records as Row[] : []
+    }
+    return result({ records: rows.map(item => ({ ...item, ref: formatRef('spec', item.id as number, row.slug) })) }, { summary: ctx.v2.t('specs.summary.records', { project: row.name, count: String(rows.length) }) })
+  }
+  // Chains: several saved Specs in order, launched at once and built one after another on one branch.
+  /** `options.specs` as numbers: a spec ref (`spec:proj/7`, `#7`) or the number itself. */
+  const specNumbers = (ctx: V2CallContext, args: Row): number[] | undefined => {
+    const listed = optionsOf(args).specs
+    if (listed === undefined) return undefined
+    if (!Array.isArray(listed)) throw new V2ToolError('invalid_input', 'options.specs is the list of Specs, in the order they are built.')
+    return listed.map(item => typeof item === 'number' ? item : target(ctx, { ...args, ref: item }).id)
+  }
+  const chainRow = (row: ProjectRow, chain: Row): Row => ({ ...chain, members: (Array.isArray(chain.members) ? chain.members as Row[] : []).map(member => ({ ...member, ref: formatRef('spec', member.id as number, row.slug) })) })
+  /** Every chain of the project, or with options.conversation the one that mission planned. Anyone may ask. */
+  const chains = async (ctx: V2CallContext, args: Row): Promise<unknown> => {
+    const row = ctx.v2.project(args)
+    const conversation = optionsOf(args).conversation
+    const rows = typeof conversation === 'string' && conversation
+      ? [(await api(ctx, 'GET', `${base(row)}/conversations/${encodeURIComponent(conversation)}/plan`)).chain].filter(Boolean) as Row[]
+      : ((await api(ctx, 'GET', `${base(row)}/spec-chains`)).chains as Row[] | undefined) ?? []
+    return result({ chains: rows.map(chain => chainRow(row, chain)) }, { summary: ctx.v2.t('specs.summary.chains', { project: row.name, count: String(rows.length) }) })
+  }
+  /** What the person does to a chain: put one together or change it, launch it, hold it, dissolve it. */
+  const chainChange = async (ctx: V2CallContext, args: Row, name: string): Promise<unknown> => {
+    personOnly(ctx)
+    const row = ctx.v2.project(args), options = optionsOf(args)
+    const id = typeof options.chain === 'string' && options.chain ? encodeURIComponent(options.chain) : undefined
+    if (name !== 'chain' && !id) throw new V2ToolError('invalid_input', 'Pass options.chain: the id of the chain (K1…).')
+    const specs = specNumbers(ctx, args)
+    const sent = { ...(options.name !== undefined ? { name: options.name } : {}), ...(specs ? { specs } : {}), ...(options.engine !== undefined ? { engine: options.engine } : {}) }
+    if (name === 'dissolve_chain') {
+      await api(ctx, 'DELETE', `${base(row)}/spec-chains/${id}`)
+      return result({ dissolved: true, chain: options.chain }, { summary: ctx.v2.t('specs.summary.chain_dissolved', { chain: String(options.chain) }) })
+    }
+    const body = name === 'launch_chain' ? await api(ctx, 'POST', `${base(row)}/spec-chains/${id}/launch`, { ...(options.rules !== undefined ? { rules: options.rules } : {}), ...(options.engine !== undefined ? { engine: options.engine } : {}) })
+      : name === 'hold_chain' ? await api(ctx, 'POST', `${base(row)}/spec-chains/${id}/hold`)
+      : id ? await api(ctx, 'PUT', `${base(row)}/spec-chains/${id}`, sent)
+      : await api(ctx, 'POST', `${base(row)}/spec-chains`, { ...sent, ...(typeof options.conversation === 'string' && options.conversation ? { conversationId: options.conversation } : {}) })
+    const chain = chainRow(row, asRecord(body.chain))
+    return result({ chain }, { summary: ctx.v2.t('specs.summary.chain', { chain: String(chain.name ?? chain.id), done: String(chain.done ?? 0), total: String(chain.total ?? 0) }) })
+  }
+  const CHAIN_OPS = ['chain', 'launch_chain', 'hold_chain', 'dissolve_chain']
+  /** What a Spec (ref) or a chain (options.chain) delivered, and merging it: where the merge is read from and done. */
+  const mergeTarget = (ctx: V2CallContext, args: Row): { path: string; about: Row; name: string } => {
+    const chain = optionsOf(args).chain
+    if (typeof chain === 'string' && chain) { const row = ctx.v2.project(args); return { path: `${base(row)}/spec-chains/${encodeURIComponent(chain)}/merge`, about: { chain }, name: chain } }
+    const { row, id, ref } = target(ctx, args)
+    return { path: `${base(row)}/tickets/${id}/build/merge`, about: { ref }, name: ref }
+  }
+  /**
+   * merge_state: whether it can be merged now, read from GitHub (anyone may ask). merge: the person merges it;
+   * Specrails merges each pull request at the head whose checks it read, and closes the Specs that are then in.
+   */
+  const mergeOp = async (ctx: V2CallContext, args: Row, name: 'merge' | 'merge_state'): Promise<unknown> => {
+    if (name === 'merge') personOnly(ctx)
+    const { path, about, name: shown } = mergeTarget(ctx, args)
+    const body = name === 'merge' ? await api(ctx, 'POST', path, {}) : await api(ctx, 'GET', path)
+    const merge = asRecord(body.merge)
+    if (name === 'merge_state') {
+      const state = merge.reason ? `${String(merge.state)} (${String(merge.reason)})` : String(merge.state)
+      return result({ ...about, merge }, { summary: ctx.v2.t('specs.summary.merge_state', { target: shown, state }) })
+    }
+    const merged = Array.isArray(body.merged) ? body.merged : [], closed = Array.isArray(body.closed) ? body.closed : []
+    return result({ ...about, merge, merged, queued: body.queued, closed }, { summary: ctx.v2.t('specs.summary.merged', { target: shown, merged: String(merged.length), closed: String(closed.length) }) })
+  }
+  /** resolve: the person asks the agent of the Spec (or of the chain's last Spec) to put right what holds the merge back. */
+  const resolveOp = async (ctx: V2CallContext, args: Row): Promise<unknown> => {
+    personOnly(ctx)
+    const { path, about, name: shown } = mergeTarget(ctx, args)
+    const merge = asRecord((await api(ctx, 'POST', path.replace(/\/merge$/, '/resolve'), {})).merge)
+    return result({ ...about, merge }, { summary: ctx.v2.t('specs.summary.resolve', { target: shown, reason: String(merge.reason ?? merge.state) }) })
+  }
+  /** The person's confirmation of a merge names what goes in, and goes stale when a head moves. */
+  const mergePreview = async (ctx: V2CallContext, args: Row): Promise<PreviewInput> => {
+    if (String(optionsOf(args).op ?? '') !== 'merge') return { version: `a${shortHash(bindingArgs(args))}`, refs: typeof args.ref === 'string' ? [args.ref] : [] }
+    const { path, name } = mergeTarget(ctx, args)
+    const merge = asRecord((await api(ctx, 'GET', path)).merge)
+    const prs = (Array.isArray(merge.pullRequests) ? merge.pullRequests as Row[] : []).filter(pr => pr.state !== 'merged')
+    const bases = [...new Set(prs.map(pr => String(pr.base ?? 'main')))]
+    return {
+      effect: ctx.v2.t('specs.confirm.merge_delivery', { target: name, prs: prs.map(pr => String(pr.url)).join(', ') || '-', base: bases.join(', ') || 'main' }),
+      refs: typeof args.ref === 'string' ? [args.ref] : [],
+      version: `m${shortHash(prs.map(pr => [pr.url, pr.headSha]))}`,
+    }
+  }
+  const change = async (ctx: V2CallContext, args: Row): Promise<unknown> => {
+    const name = String(optionsOf(args).op ?? '')
+    if (name === 'rails') return rails(ctx, args)
+    if (name === 'summaries') return summaries(ctx, args)
+    if (name === 'chains') return chains(ctx, args)
+    if (CHAIN_OPS.includes(name)) return chainChange(ctx, args, name)
+    if (name === 'merge' || name === 'merge_state') return mergeOp(ctx, args, name)
+    if (name === 'resolve') return resolveOp(ctx, args)
+    const operation = operations[name]
+    if (!operation) throw new V2ToolError('invalid_input', `options.op is one of ${[...Object.keys(operations), 'rails', 'summaries', 'chains', ...CHAIN_OPS, 'merge_state', 'merge', 'resolve'].join(', ')}.`)
+    if (!operation.open) personOnly(ctx)
+    if (args.ref === undefined) {
+      if (name !== 'rule') throw new V2ToolError('invalid_input', 'Without a spec ref only op rule applies: it changes the project\'s own rule.')
+      return projectRules(ctx, args, true)
+    }
+    const { row, id, ref } = target(ctx, args)
+    if (operation.area === 'build') {
+      const body = await api(ctx, operation.method, `${base(row)}/tickets/${id}/build/${operation.path(args)}`, operation.body(args))
+      return result({ ref, ...body }, { summary: ctx.v2.t(operation.method === 'GET' ? 'specs.summary.record' : 'specs.summary.record_changed', { ref, criteria: String(asRecord(asRecord(body.summary).criteria).total ?? asRecord(asRecord(asRecord(body.record).criteria)).length ?? 0) }), refs: { spec: ref } })
+    }
+    if (name === 'save') return save(ctx, row, id, ref)
+    return view(ctx, ref, await api(ctx, operation.method, `${base(row)}/tickets/${id}/record/${operation.path(args)}`, operation.body(args)), 'specs.summary.record_changed')
+  }
+  /**
+   * Saving runs the fresh reader first. When it leaves marks, the refusal says so in the person's words
+   * and names them, as the app does (a phone shows this text as it is).
+   */
+  const save = async (ctx: V2CallContext, row: ProjectRow, id: number, ref: Ref): Promise<unknown> => {
+    try {
+      return view(ctx, ref, await api(ctx, 'POST', `${base(row)}/tickets/${id}/record/save`, {}), 'specs.summary.record_changed')
+    } catch (error) {
+      if (!(error instanceof V2ToolError)) throw error
+      const state = await api(ctx, 'GET', `${base(row)}/tickets/${id}/build/state`).catch(() => null)
+      const marks = (Array.isArray(asRecord(state?.record).marks) ? asRecord(state?.record).marks as unknown[] : []).map(asRecord).filter(mark => mark.state === 'open').map(mark => String(mark.id))
+      if (!marks.length) throw error
+      const words = ctx.v2.t(marks.length === 1 ? 'specs.refused.reader_marks_one' : 'specs.refused.reader_marks_other', { count: String(marks.length) })
+      throw new V2ToolError(error.code, `${words} (${marks.join(', ')})`, error.extra)
+    }
+  }
+  return {
+    record: {
+      tier: (args: Row) => optionsOf(args).op === undefined || ['state', 'rails', 'summaries', 'chains', 'merge_state'].includes(String(optionsOf(args).op)) ? 'read' as const : ['rule', 'take_back', 'merge'].includes(String(optionsOf(args).op)) ? 'destructive' as const
+        : ['start', 'verify', 'deliver', 'review', 'check', 'save', 'launch_chain', 'resolve'].includes(String(optionsOf(args).op)) ? 'ai-spawn' as const : 'write' as const,
+      // Merging cannot be undone from here: always the person's confirmation, naming the pull requests.
+      confirm: (args: Row) => optionsOf(args).op === 'merge' ? 'irreversible' as const : null,
+      preview: mergePreview,
+      handler: (ctx: V2CallContext, args: Row): Promise<unknown> => optionsOf(args).op === undefined ? read(ctx, args) : change(ctx, args),
+      doc: 'The Spec of a card (ref): state (intent|saved|building|stopped|delivered|closed|discarded), criteria (C1…, checkable or for the person to judge), open questions, reader marks (M1…), decisions (D1…), amendments (A1…), proofs, review findings (R1…), the rules in force, and summary.missing (what an Intent lacks before it can be saved). persisted false: a card from before criteria, read as an Intent. Without ref: the rules every Spec of the project starts with. '
+        + 'To change it pass options.op; changes are the person\'s, and the agent of a mission cannot make them. edit (an Intent before it is saved; patch: title, problem, outcome, criteria [{id?, text, kind: checkable|judgement}] as the whole list, constraints, outOfScope, repositoryIds, openQuestions [{question, answer?, delegated?}]); item (one part of an Intent, the rest untouched: options.criterion C1 with text and/or kind, or remove true; options.text alone adds a criterion; options.question <position from 0> with answer, or delegated true); accept (options.criteria [C1…], or all); dismiss (options.mark M1: "it is fine as it is"); check (a fresh reader, who sees only the Intent, marks what cannot be observed, what no criterion covers and what it would have to guess; after the first time it reads only what changed); save (the Intent becomes a Spec: it needs nothing missing and no mark left open, and reads first what was not read); decide (options.text, options.reason, options.criteria); amend a saved Spec (options.change added|changed|retired, options.criterion, options.text, options.kind, options.reason); answer an amendment an agent asked for (options.amendment A1, options.accept); rule (options.rule machine|keepTheBar|budget|personOnly|noProgress|specrailsFailure, options.value, omit it for the default; without ref it changes the project\'s rule). Building and delivering: state (anyone: the Spec, its checkout, the last verification and what stands between it and a delivery); start (options.mode live|alone, options.conversation: the Spec gets its checkout and is built, with the person present or alone; alone is refused with budget_exceeded while a spending limit is used up, error.budget.action says what the person can do); verify (options.only [criterion or check key]; a long one answers running: ask again); deliver (the gate: every criterion proved, verification, an independent review, then the commit, the push and a draft pull request written from the Spec; it answers delivered, or the step it stopped at and why; options.accept true is the person saying it goes out with findings that still block, when the reviews ran out); review (a new full review); take_back (options.reason: closes the pull request and leaves the Spec stopped); discard (the Spec is dropped, its work stays where it is), restore (a discarded Spec is taken up again) and close (a delivered Spec is over; one whose pull requests are merged closes by itself). Without ref, op summaries (anyone): one summary per Spec (state, mode, its mission, criteria counts, amendments pending, the stop, the delivery; options.conversation: only that mission\'s Spec); op rails (anyone): the Specs being built alone, one row each with standing (stopped|working|delivering|paused-quota|paused-network|paused-limit|queued|watching-ci|delivered; paused-limit: a spending limit of the project or the app is used up, data.limitSpent says which), the rule that stopped it, time worked, spend, its limits and the last thing the supervisor did. Writing in the conversation of a Spec that is built alone makes it live; start with mode alone hands it back. Chains (several saved Specs built one after another on one branch, ending in one pull request; each starts when the one before it is delivered and its checks pass; one that stops holds the rest), all without ref: op chains (anyone: every chain with its Specs, how far it is and its standing plan|ready|working|checks|stopped|held|done; options.conversation: the chain that mission planned); chain (options.name, options.specs [refs in order], options.engine {provider, model?, effort?}; with options.chain K1 it changes that one, and specs is its whole order); launch_chain (options.chain, options.rules {rule: value} set on every Spec not started; refused with budget_exceeded while a spending limit is used up); hold_chain (no further Spec starts); dissolve_chain (the Specs stay); merge_state (read; a delivered Spec by ref, or options.chain once every Spec of it finished: state ready|waiting|merged|none, reason ready|checks-pending|checks-failing|conflict|needs-review|behind|blocked|checking|closed|unknown|not-delivered|no-pull-request|in-chain|chain-not-done, and each pull request); merge (the person merges it once merge_state is ready: each pull request at the head whose checks passed, a draft made ready first, by merge commit where the repository allows; the Specs then fully in are closed; always confirmed); resolve (the person asks the agent of the Spec, or of the last Spec of a chain, to put right what merge_state says holds it back when that is conflict, checks-failing or behind: one turn in its own conversation, the press being the yes to deliver again; merge_state then has resolving until the pull request moves on). Values: budget (the time and spend limit) {minutes, spendUsd} with null for no limit; noProgress {warnAt, stopAt} or null; machine {strict, allow[]}; personOnly {provided[]}; specrailsFailure {retries}; keepTheBar boolean.',
+    },
+  }
+}

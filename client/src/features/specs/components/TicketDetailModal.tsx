@@ -5,55 +5,35 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { formatDistanceToNow } from 'date-fns'
 import { useTranslation } from 'react-i18next'
-import { X, Pencil, Trash2, Save, Plus, XCircle, MessageSquare, ArrowRight, ArrowLeft, Columns2, ExternalLink, MoreHorizontal, Split, Download, FileText, FileCode, ClipboardCopy } from 'lucide-react'
-import { useInRouterContext, useLocation, useNavigate } from 'react-router-dom'
+import { X, Pencil, Trash2, Save, Plus, XCircle, ArrowRight, Columns2, ExternalLink, MoreHorizontal } from 'lucide-react'
 import { openExternalUrl } from '../../../lib/tauri-shell'
 import { toast } from 'sonner'
 import { getDateFnsLocale } from '../../../lib/i18n'
 import { Button } from '../../../components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../../components/ui/dropdown-menu'
-import { useRailPrDecisions } from '../../delivery/context/RailPrDecisionContext'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select'
 import { DIALOG_SCRIM_CLASS, DialogLayerProvider } from '../../../components/ui/dialog'
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
 import { DIALOG_LAYER_CLASS } from '../../../lib/layers'
 import { cn } from '../../../lib/utils'
-import { AttachmentsSection } from '../../chat/components/AttachmentsSection'
+import { AttachmentsSection } from './AttachmentsSection'
 import { TicketFilesTouched } from '../../code/components/code-explorer/TicketFilesTouched'
-import { SpecAddendaSection } from './SpecAddendaSection'
-import { SpecTimeline } from './SpecTimeline'
-import { copyPrDescription, exportHandoff } from '../lib/spec-handoff-actions'
-import type { TimelineTarget } from '../lib/spec-timeline'
-import { useUiMode } from '../../../context/UiModeContext'
-import { PLACE_PUSH_STATE } from '../../../lib/places'
-import { useRegisterPaletteSurface } from '../../../lib/palette-bridge'
-import { TicketSpendingLine } from '../../analytics/components/TicketSpendingLine'
-import { TicketStatusBadge } from './TicketStatusIndicator'
-import { useMinimizedChats } from '../../missions/context/MinimizedChatsContext'
+import { SpecStateBadge } from './SpecStateBadge'
+import { SpecPanel } from './spec-panel/SpecPanel'
+import { useSpecSummaries } from '../hooks/useSpecSummaries'
 import { useTicketDetailModal } from '../context/TicketDetailModalContext'
 import { useJiraConnection } from '../../integrations/hooks/useJiraConnection'
 import { jiraApi } from '../../integrations/lib/jira-api'
-import { MANUAL_STATUS_TARGETS, STATUS_LABEL_KEY, moveJiraSpecToStatus } from '../lib/ticket-status-moves'
+import { STATUS_LABEL_KEY, moveJiraSpecToStatus } from '../lib/ticket-status-moves'
 import { DiscardSpecDialog } from '../../integrations/components/jira/DiscardSpecDialog'
 import { JiraSpecDetailsPanel } from '../../integrations/components/jira/JiraSpecDetailsPanel'
-import { parseAcceptanceCriteria } from './explore-spec/acceptance-criteria'
-import { canRefineTicket } from '../lib/ticket-refine'
-import { genPendingSpecId } from '../lib/pending-spec-id'
 import { useWebViewModal } from '../../browser/context/WebViewModalContext'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { RepositoryScopeSelector } from '../../projects/components/RepositoryScopeSelector'
-import { RegressionOfPicker, isBugTicket } from './RegressionOfPicker'
-import { NonGoalsSection } from './NonGoalsSection'
-import { IntentSection } from './IntentSection'
 import type { SpecIntent } from '../lib/spec-intent'
-import { SmashActions } from './specs-smash/SmashActions'
-import { EpicBreadcrumb } from './specs-smash/EpicChildrenSection'
-import { EpicFamilySidebar } from './specs-smash/EpicFamilySidebar'
-import { MoveToRailPopover } from '../../rails/components/MoveToRailPopover'
-import { useSpecExtensions } from '../context/SpecExtensionsContext'
-import { isSmashCapable } from '../../providers/lib/provider-capabilities'
-import type { RailState } from '../../rails/components/RailsBoard'
-import type { Attachment, LocalTicket, TicketPriority, TicketStatus } from '../../../types'
+import { EpicBreadcrumb } from './EpicBreadcrumb'
+import { EpicFamilySidebar } from './EpicFamilySidebar'
+import type { Attachment, LocalTicket, TicketPriority } from '../../../types'
 import { MODAL_FLOAT_VIEWPORT_MIN } from '../../../lib/viewport'
 import { useMovableResizableModal } from '../../../hooks/useMovableResizableModal'
 import { ResizeGrips } from '../../../components/ui/ResizeGrips'
@@ -84,6 +64,17 @@ const SOURCE_LABEL_KEYS: Record<string, string> = {
   'propose-spec': 'source.proposeSpec',
   'get-backlog-specs': 'source.getBacklogSpecs',
   'free-prompt': 'source.freePrompt',
+  mcp: 'source.mcp',
+  jira: 'source.jira',
+}
+
+/** Where a Spec came from, in words; null when there is nothing worth saying. Never a raw stored value. */
+function sourceLabelKey(ticket: LocalTicket): string | null {
+  const source = ticket.source
+  if (!source) return null
+  if (SOURCE_LABEL_KEYS[source]) return SOURCE_LABEL_KEYS[source]
+  // `hub` is the stored value of anything made in Specrails itself: say so only when a mission made it.
+  return source === 'hub' && ticket.origin_conversation_id ? 'source.mission' : null
 }
 
 // ─── Props ──────────────────────────────────────────────────────────────────
@@ -96,14 +87,8 @@ interface TicketDetailModalProps {
   onClose: () => void
   /** Navigation hook: open a different ticket inside the same modal stack. */
   onOpenTicket?: (ticketId: number) => void
-  onSave: (ticketId: number, fields: Partial<Pick<LocalTicket, 'title' | 'description' | 'status' | 'priority' | 'labels' | 'repositoryIds' | 'nonGoals'>> & { intent?: SpecIntent | null; metadata?: { regressionOf?: string | null } }) => Promise<boolean>
+  onSave: (ticketId: number, fields: Partial<Pick<LocalTicket, 'title' | 'description' | 'status' | 'priority' | 'labels' | 'repositoryIds' | 'nonGoals'>> & { intent?: SpecIntent | null }) => Promise<boolean>
   onDelete: (ticketId: number) => Promise<boolean>
-  /** Rails available in the project — drives the Move-to-Rail popover. */
-  rails?: RailState[]
-  /** Move-to-Rail handler — same path as the dashboard postit card. */
-  onMoveToRail?: (ticketId: number, railId: string) => void
-  /** Reverse of `onMoveToRail`: return the ticket to the specs list. */
-  onRemoveFromRail?: (ticketId: number) => void
   /**
    * When true the modal renders as a panel without the centered backdrop
    * wrapper (used by `SplitViewShell` to compose two modals side-by-side).
@@ -122,45 +107,15 @@ export function TicketDetailModal({
   onOpenTicket,
   onSave,
   onDelete,
-  rails,
-  onMoveToRail,
-  onRemoveFromRail,
   embedded = false,
 }: TicketDetailModalProps) {
   const { t } = useTranslation('tickets')
   const { t: tj } = useTranslation('jira')
-  const { t: tAct } = useTranslation('activity')
-  // Another way to work on the spec next to Move to Rail (IntentSession), from the composition root.
-  const { StartAlternative } = useSpecExtensions()
-  const { activeProjectId, projects } = useDesktop()
+  const { activeProjectId } = useDesktop()
+  // A card from before Specs had criteria has no record until its Intent is first changed.
+  const hasSpecRecord = useSpecSummaries(activeProjectId).has(ticket.id)
   const { enterSplit, state: splitState } = useTicketDetailModal()
   const inSplit = splitState.originSide !== null
-  // ⌘K: "Export hand-off for #N" / "Copy PR description for #N" run the very handlers the Export menu calls.
-  const { t: tTimeline } = useTranslation('tickets')
-  useRegisterPaletteSurface('handoff', {
-    ticketId: () => ticket.id,
-    exportHandoff: (id) => { void exportHandoff(id, 'md', tTimeline) },
-    copyPrDescription: (id) => { void copyPrDescription(id, tTimeline) },
-  })
-  // Feature flag for SMASH. Server gates with `SPECRAILS_SMASH=0` returning
-  // 409 from endpoints; the UI optimistically shows the affordance and lets
-  // the server reject if disabled.
-  //
-  // SMASH's pipeline depends on Claude-specific structured actions and
-  // multi-agent fan-out. Hide the affordance for every provider that cannot
-  // honour that contract (including Kimi), with an unknown provider failing
-  // closed while project context is loading.
-  const activeProvider = projects.find((p) => p.id === activeProjectId)?.provider
-  const smashFlagOn = isSmashCapable(activeProvider)
-  const [tab, setTab] = useState<'details' | 'timeline'>('details')
-  useEffect(() => { setTab('details') }, [ticket.id])
-  const [statusPrimaryShown, setStatusPrimaryShown] = useState(false)
-  const [smashAvailable, setSmashAvailable] = useState(false)
-  const [smashOpenRequest, setSmashOpenRequest] = useState(0)
-  const childrenList = useMemo(
-    () => (allTickets ?? []).filter((t) => t.parent_epic_id === ticket.id),
-    [allTickets, ticket.id],
-  )
   const epicParent = useMemo(() => {
     if (ticket.parent_epic_id == null) return null
     return (allTickets ?? []).find((t) => t.id === ticket.parent_epic_id) ?? null
@@ -170,17 +125,14 @@ export function TicketDetailModal({
     return (allTickets ?? []).filter((t) => t.parent_epic_id === epicParent.id).length
   }, [allTickets, epicParent])
   // Editable state
-  const [title, setTitle] = useState(ticket.title)
+  // The title is the Spec's own: this dialog shows it, the Spec panel is where an Intent's is corrected.
+  const title = ticket.title
   const [description, setDescription] = useState(ticket.description)
   const [priority, setPriority] = useState<TicketPriority>(ticket.priority ?? 'medium')
   const [labels, setLabels] = useState<string[]>([...(ticket.labels ?? [])])
   const [repositoryIds, setRepositoryIds] = useState(ticket.repositoryIds)
-  const [regressionOf, setRegressionOf] = useState<string | null>(ticket.metadata?.regressionOf ?? null)
-  const [nonGoals, setNonGoals] = useState<string[]>([...(ticket.nonGoals ?? [])])
-  const [intent, setIntent] = useState<SpecIntent | null>(ticket.intent ?? null)
 
   // Edit mode toggles
-  const [editingTitle, setEditingTitle] = useState(false)
   const [editingDescription, setEditingDescription] = useState(false)
   const [labelInput, setLabelInput] = useState('')
   const [showLabelInput, setShowLabelInput] = useState(false)
@@ -218,16 +170,6 @@ export function TicketDetailModal({
   }, [isJiraBacked, ticket.id])
   const jiraStatusValue = ticket.jira_status ?? ''
 
-  const handleLocalStatusMove = async (next: TicketStatus): Promise<void> => {
-    if (next === ticket.status) return
-    setStatusMoving(true)
-    try {
-      await onSave(ticket.id, { status: next })
-    } finally {
-      setStatusMoving(false)
-    }
-  }
-
   const handleJiraStatusMove = async (next: string): Promise<void> => {
     if (!next || next === jiraStatusValue) return
     setStatusMoving(true)
@@ -238,28 +180,18 @@ export function TicketDetailModal({
     }
   }
 
-  const titleInputRef = useRef<HTMLInputElement>(null)
   const descTextareaRef = useRef<HTMLTextAreaElement>(null)
   const labelInputRef = useRef<HTMLInputElement>(null)
 
   // Track if anything changed
   const isDirty = useMemo(() => {
     return (
-      title !== ticket.title ||
       description !== ticket.description ||
       priority !== ticket.priority ||
       JSON.stringify(labels) !== JSON.stringify(ticket.labels) ||
-      JSON.stringify(repositoryIds) !== JSON.stringify(ticket.repositoryIds) ||
-      regressionOf !== (ticket.metadata?.regressionOf ?? null) ||
-      JSON.stringify(nonGoals) !== JSON.stringify(ticket.nonGoals ?? []) ||
-      JSON.stringify(intent) !== JSON.stringify(ticket.intent ?? null)
+      JSON.stringify(repositoryIds) !== JSON.stringify(ticket.repositoryIds)
     )
-  }, [title, description, priority, labels, repositoryIds, regressionOf, nonGoals, intent, ticket])
-
-  // Focus on edit start
-  useEffect(() => {
-    if (editingTitle) titleInputRef.current?.focus()
-  }, [editingTitle])
+  }, [description, priority, labels, repositoryIds, ticket])
 
   useEffect(() => {
     if (editingDescription) {
@@ -275,20 +207,18 @@ export function TicketDetailModal({
     if (showLabelInput) labelInputRef.current?.focus()
   }, [showLabelInput])
 
-  // Escape (Radix): close the spec unless an inline editor or the Move-to-rail
-  // popover owns it. Nested dialogs (confirms, SMASH, Selects) are their own
-  // Radix layers, so Escape only ever closes the top one.
+  // Escape (Radix): close the spec unless an inline editor owns it. Nested
+  // dialogs (confirms, Selects) are their own Radix layers, so Escape only
+  // ever closes the top one.
   const handleEscapeKeyDown = useCallback((e: KeyboardEvent) => {
     const target = e.target instanceof HTMLElement ? e.target : null
     if (
-      editingTitle
-      || editingDescription
+      editingDescription
       || target?.closest('input, textarea, select, [contenteditable="true"]')
-      || document.querySelector('[data-testid="move-to-rail-popover"]')
     ) {
       e.preventDefault()
     }
-  }, [editingTitle, editingDescription])
+  }, [editingDescription])
 
   // Label autocomplete suggestions
   const labelSuggestions = useMemo(() => {
@@ -312,15 +242,11 @@ export function TicketDetailModal({
   }, [])
 
   const handleSave = useCallback(async () => {
-    const changes: Partial<Pick<LocalTicket, 'title' | 'description' | 'priority' | 'labels' | 'repositoryIds' | 'nonGoals'>> & { intent?: SpecIntent | null; metadata?: { regressionOf: string | null } } = {}
-    if (title !== ticket.title) changes.title = title
+    const changes: Partial<Pick<LocalTicket, 'title' | 'description' | 'priority' | 'labels' | 'repositoryIds' | 'nonGoals'>> & { intent?: SpecIntent | null } = {}
     if (description !== ticket.description) changes.description = description
     if (priority !== ticket.priority) changes.priority = priority
     if (JSON.stringify(labels) !== JSON.stringify(ticket.labels)) changes.labels = labels
     if (JSON.stringify(repositoryIds) !== JSON.stringify(ticket.repositoryIds)) changes.repositoryIds = repositoryIds
-    if (regressionOf !== (ticket.metadata?.regressionOf ?? null)) changes.metadata = { regressionOf }
-    if (JSON.stringify(nonGoals) !== JSON.stringify(ticket.nonGoals ?? [])) changes.nonGoals = nonGoals
-    if (JSON.stringify(intent) !== JSON.stringify(ticket.intent ?? null)) changes.intent = intent
 
     if (Object.keys(changes).length === 0) {
       onClose()
@@ -337,7 +263,7 @@ export function TicketDetailModal({
     } else {
       notifyError(t('detailModal.toast.updateFailed'))
     }
-  }, [title, description, priority, labels, repositoryIds, regressionOf, nonGoals, intent, ticket, onSave, onClose, t])
+  }, [description, priority, labels, repositoryIds, ticket, onSave, onClose, t])
 
   const handleDelete = useCallback(async () => {
     if (deleting) return
@@ -442,8 +368,6 @@ export function TicketDetailModal({
     persistKey: 'specrails.modal.spec-detail',
   })
 
-  // Terminal specs (done/cancelled) are finished work: no Move to rail / Intent.
-  const isTerminal = ticket.status === 'done' || ticket.status === 'cancelled'
   // Compare needs a second spec to compare against (unknown list ⇒ keep it).
   const hasComparable = allTickets === undefined || allTickets.some((t) => t.id !== ticket.id)
 
@@ -489,7 +413,7 @@ export function TicketDetailModal({
   )
   const panelContent = (
     <>
-        {/* Épica breadcrumb (children only) */}
+        {/* Epic breadcrumb (children only) */}
         {epicParent && (
           <div className="px-5 pt-3">
             <EpicBreadcrumb
@@ -507,86 +431,15 @@ export function TicketDetailModal({
           data-testid="ticket-modal-header"
         >
           <div className="flex-1 min-w-0">
-            {editingTitle ? (
-              <input
-                ref={titleInputRef}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                onBlur={() => setEditingTitle(false)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') setEditingTitle(false)
-                  if (e.key === 'Escape') { setTitle(ticket.title); setEditingTitle(false) }
-                }}
-                className="w-full bg-transparent border-b border-accent-primary/50 text-title text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring pb-0.5"
-              />
-            ) : (
-              <button
-                type="button"
-                onClick={() => setEditingTitle(true)}
-                className="group flex items-center gap-1.5 text-left w-full"
-              >
-                {embedded ? titleHeading : <DialogPrimitive.Title asChild>{titleHeading}</DialogPrimitive.Title>}
-                <Pencil className="w-3 h-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
-              </button>
-            )}
+            {/* The title is the Spec's: it is corrected in the Spec itself while it is an Intent. */}
+            {embedded ? titleHeading : <DialogPrimitive.Title asChild>{titleHeading}</DialogPrimitive.Title>}
             <div className="flex items-center gap-2 mt-1.5">
               <span className="text-xs text-foreground font-mono">#{ticket.id}</span>
-              {/* Work delivered as a draft PR — awaiting the human review decision. */}
-              {ticket.status === 'on_review' && (
-                <span title={t('specs:status.onReviewHint')} data-testid="ticket-modal-on-review-badge">
-                  <TicketStatusBadge status="on_review" />
-                <span className="sr-only"> ({t('specs:status.onReviewHint')})</span></span>
-              )}
-            </div>
-            {/* Plain-language gloss for the "~$x · ≥N turns · 1 quick + 3 loops" line. */}
-            <div title={t('detailModal.spendingLineHint')} data-testid="ticket-spending-line">
-              <TicketSpendingLine ticketId={ticket.id} />
+              <SpecStateBadge ticketId={ticket.id} status={ticket.status} />
             </div>
           </div>
 
-          {/* A Done spec is finished work — SMASHing it into Sub-Specs makes no sense. */}
-          {activeProjectId && ticket.status !== 'done' && (
-            <div className="shrink-0">
-              <SmashActions
-                ticket={ticket}
-                projectId={activeProjectId}
-                provider={activeProvider}
-                featureFlagOn={smashFlagOn}
-                childrenCount={childrenList.length}
-                hideButton
-                openRequest={smashOpenRequest}
-                onAvailableChange={setSmashAvailable}
-              />
-            </div>
-          )}
-
-          <ContinueEditingButton ticket={ticket} title={title} description={description} priority={priority} labels={labels} repositoryIds={repositoryIds} onClose={onClose} />
-
-          {!isTerminal && (ticket.status === 'on_review' || ticket.status === 'in_progress') && (
-            <StatusPrimaryAction ticket={ticket} rails={rails} onClose={onClose} onShownChange={setStatusPrimaryShown} />
-          )}
-
-          {rails && (onMoveToRail || onRemoveFromRail) && (
-            <RailAssignmentButton
-              ticket={ticket}
-              rails={rails}
-              onMoveToRail={isTerminal ? undefined : onMoveToRail}
-              onRemoveFromRail={onRemoveFromRail}
-              secondary={statusPrimaryShown}
-            />
-          )}
-
-          {/* Intent and Implement (Move to Rail) are two equal ways to work on a spec. */}
-          {rails && onMoveToRail && StartAlternative && !isTerminal && (
-            <StartAlternative
-              variant="button"
-              className="shrink-0 mr-1"
-              spec={ticket}
-              rail={(() => { const rail = rails.find((r) => r.ticketIds.includes(ticket.id)); return rail ? { running: rail.status === 'running' } : null })()}
-            />
-          )}
-
-          {((activeProjectId && ticket.status !== 'done' && smashAvailable) || (canDrag && hasComparable)) && (
+          {canDrag && hasComparable && (
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label={t('detailModal.moreActions')}
@@ -597,16 +450,6 @@ export function TicketDetailModal({
                 <MoreHorizontal className="w-4 h-4" aria-hidden />
               </DropdownMenuTrigger>
               <DropdownMenuContent className={DIALOG_LAYER_CLASS.stacked}>
-                {activeProjectId && ticket.status !== 'done' && smashAvailable && (
-                  <DropdownMenuItem
-                    data-testid="ticket-modal-smash"
-                    onSelect={() => setSmashOpenRequest((n) => n + 1)}
-                  >
-                    <Split className="w-3.5 h-3.5" aria-hidden />
-                    {ticket.is_epic ? tAct('smash.reSmashButton') : tAct('smash.smashButton')}
-                  </DropdownMenuItem>
-                )}
-                {canDrag && hasComparable && (
                   <DropdownMenuItem
                     data-testid="ticket-modal-compare"
                     onSelect={handleCompareClick}
@@ -615,7 +458,6 @@ export function TicketDetailModal({
                     <Columns2 className="w-3.5 h-3.5" aria-hidden />
                     {t('detailModal.compare')}
                   </DropdownMenuItem>
-                )}
               </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -631,69 +473,20 @@ export function TicketDetailModal({
           </button>
         </div>
 
-        {/* Sections: a tab inside the modal is not a place (no history entry). */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/30 px-5" data-testid="ticket-modal-tabs">
-          <div role="tablist" aria-label={t('timeline.tabs.aria')} className="flex items-center gap-1">
-            {(['details', 'timeline'] as const).map((id) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                id={`ticket-tab-${id}`}
-                aria-selected={tab === id}
-                aria-controls={`ticket-panel-${id}`}
-                tabIndex={tab === id ? 0 : -1}
-                data-testid={`ticket-tab-${id}`}
-                onClick={() => setTab(id)}
-                onKeyDown={(e) => {
-                  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); setTab(id === 'details' ? 'timeline' : 'details') }
-                }}
-                className={cn(
-                  '-mb-px border-b-2 px-2.5 py-2 text-label transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  tab === id ? 'border-accent-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {t(`timeline.tabs.${id}`)}
-              </button>
-            ))}
-          </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              data-testid="ticket-export-menu"
-              className="my-1 inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-label text-muted-foreground transition-colors hover:bg-surface/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
-            >
-              <Download className="h-3.5 w-3.5" aria-hidden />
-              {t('timeline.export.menu')}
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className={DIALOG_LAYER_CLASS.stacked}>
-              <DropdownMenuItem data-testid="ticket-export-md" onSelect={() => { void exportHandoff(ticket.id, 'md', t) }}>
-                <FileText className="h-3.5 w-3.5" aria-hidden />{t('timeline.export.markdown')}
-              </DropdownMenuItem>
-              <DropdownMenuItem data-testid="ticket-export-html" onSelect={() => { void exportHandoff(ticket.id, 'html', t) }}>
-                <FileCode className="h-3.5 w-3.5" aria-hidden />{t('timeline.export.html')}
-              </DropdownMenuItem>
-              <DropdownMenuItem data-testid="ticket-copy-pr" onSelect={() => { void copyPrDescription(ticket.id, t) }}>
-                <ClipboardCopy className="h-3.5 w-3.5" aria-hidden />{t('timeline.export.copyPr')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-
         {/* Body */}
-        {tab === 'timeline' ? (
-          <div className="flex-1 overflow-y-auto min-h-0 px-5 py-4" role="tabpanel" id="ticket-panel-timeline" aria-labelledby="ticket-tab-timeline">
-            <TimelineHost ticketId={ticket.id} refreshKey={ticket.updated_at} onClose={onClose} />
-          </div>
-        ) : (
-        <div className="flex-1 overflow-y-auto min-h-0" role="tabpanel" id="ticket-panel-details" aria-labelledby="ticket-tab-details">
+        <div className="flex-1 overflow-y-auto min-h-0">
           <div className="flex flex-col sm:flex-row h-full">
             {/* Main content */}
             <div className="flex-1 min-w-0 px-5 py-4 space-y-4 flex flex-col">
               {/* AI Edit overlay renders fullscreen above this modal — see end of component. */}
 
-              {/* Intent — the problem, outcome and limits the spec serves (intent-mode) */}
-              <IntentSection value={intent} onChange={setIntent} disabled={saving || isTerminal} />
+              {/* The Spec: what it asks for, how every criterion stands, and what to do next. */}
+              {activeProjectId && <SpecPanel projectId={activeProjectId} specId={ticket.id} heading={false} />}
 
+              {/* A card from before Specs had criteria keeps its own text until its Intent is completed. */}
+              {!hasSpecRecord && (
+              <details className="rounded-control border border-border/50 px-3 py-2" data-testid="ticket-original-text">
+              <summary className="cursor-pointer rounded-control text-label text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">{t('specPanel:board.originalText')}</summary>
               <div className="flex-1 flex flex-col">
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-label text-muted-foreground flex items-center gap-1.5">
@@ -748,11 +541,8 @@ export function TicketDetailModal({
                 )}
               </div>
 
-              {/* Non-goals — "Out of scope" under the description (feedback-2026-10 3.2) */}
-              <NonGoalsSection value={nonGoals} onChange={setNonGoals} disabled={saving} />
-
-              {/* Spec addenda — iterate without editing the description (spec-addenda) */}
-              <SpecAddendaSection ticket={ticket} />
+              </details>
+              )}
 
               {/* Attachments / Resources */}
               <AttachmentsSection
@@ -847,30 +637,7 @@ export function TicketDetailModal({
                     </SelectContent>
                   </Select>
                 ) : (
-                  <Select
-                    value={ticket.status}
-                    disabled={statusMoving}
-                    onValueChange={(v) => { void handleLocalStatusMove(v as TicketStatus) }}
-                  >
-                    <SelectTrigger
-                      className="h-7 w-full text-xs"
-                      aria-label={t('fields.status')}
-                      data-testid="ticket-status-select"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {/* Current status always listed (even draft/on_review) so the
-                          trigger renders truthfully; manual targets exclude the
-                          pipeline-owned states. */}
-                      {!MANUAL_STATUS_TARGETS.includes(ticket.status) && (
-                        <SelectItem value={ticket.status} className="text-xs">{t(STATUS_LABEL_KEY[ticket.status], { ns: 'tickets' })}</SelectItem>
-                      )}
-                      {MANUAL_STATUS_TARGETS.map((s) => (
-                        <SelectItem key={s} value={s} className="text-xs">{t(STATUS_LABEL_KEY[s], { ns: 'tickets' })}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <SpecStateBadge ticketId={ticket.id} status={ticket.status} />
                 )}
               </div>
 
@@ -975,12 +742,7 @@ export function TicketDetailModal({
                 )}
               </div>
 
-              {/* Escaped-defect link — bug tickets (or an existing link) only */}
-              {(isBugTicket(labels) || regressionOf !== null) && (
-                <RegressionOfPicker value={regressionOf} onChange={setRegressionOf} disabled={saving} />
-              )}
-
-              {/* SMASH family — list of Sub-Specs (Epic view) or parent + siblings (child view) */}
+              {/* The epic's family: its Sub-Specs (epic view) or the parent and siblings (child view) */}
               <EpicFamilySidebar
                 ticket={ticket}
                 allTickets={allTickets ?? []}
@@ -1015,7 +777,6 @@ export function TicketDetailModal({
             </div>
           </div>
         </div>
-        )}
 
         {/* Footer: destructive action + provenance on the left, Save on the right. */}
         <div className="flex shrink-0 items-center justify-between gap-3 px-5 py-3 border-t border-border/40">
@@ -1043,10 +804,8 @@ export function TicketDetailModal({
             )}
             <span>{t('meta.createdAgo', { time: formatRelTime(ticket.created_at) })}</span>
             <span>{t('meta.updatedAgo', { time: formatRelTime(ticket.updated_at) })}</span>
-            {ticket.source && (
-              <span className="bg-muted/30 rounded px-1.5 py-0.5">
-                {SOURCE_LABEL_KEYS[ticket.source] ? t(SOURCE_LABEL_KEYS[ticket.source]) : ticket.source}
-              </span>
+            {sourceLabelKey(ticket) && (
+              <span className="bg-muted/30 rounded px-1.5 py-0.5">{t(sourceLabelKey(ticket)!)}</span>
             )}
           </div>
           {isDirty && (
@@ -1105,9 +864,8 @@ export function TicketDetailModal({
   }
 
   // Standalone: a Radix modal on the `entity` layer (focus trap, hideOthers,
-  // focus return, Escape stacking). Above the floating agent panel and level
-  // with Job detail — a spec opened from inside Job detail mounts later, so it
-  // is the top layer; nested confirms/SMASH climb to `stacked`.
+  // focus return, Escape stacking). Above the floating agent panel; nested
+  // confirms climb to `stacked`.
   return (
     <DialogPrimitive.Root open onOpenChange={(next) => { if (!next) onClose() }}>
       <DialogPrimitive.Portal>
@@ -1155,239 +913,6 @@ function formatRelTime(dateStr: string): string {
   }
 }
 
-
-// ─── ContinueEditingButton ─────────────────────────────────────────────────
-
-interface ContinueEditingButtonProps {
-  ticket: LocalTicket
-  /** Current modal-edited values, in case the user has unsaved tweaks. */
-  title: string
-  description: string
-  priority: TicketPriority
-  labels: string[]
-  repositoryIds?: string[]
-  onClose: () => void
-}
-
-/**
- * Single entry point for "open this ticket in Explore Spec to refine it".
- *
- * - draft + `origin_conversation_id`: resume the existing Explore conversation
- *   (preserves prior chat history). Same behaviour as the legacy `Continue
- *   Explore` button this component replaces.
- * - draft (no conv) / todo: launch a fresh Explore session in edit-existing-
- *   ticket mode (commits via PATCH; Review baseline = ticket).
- * - Jira-backed specs (`source==='jira'`): refine in any non-cancelled status
- *   too — the local status mirrors the Jira board column, not a rail
- *   lifecycle. See `canRefineTicket`.
- *
- * Hidden for non-Jira `in_progress`/`done` and any `cancelled` ticket.
- * See openspec/changes/replace-ai-edit-with-continue-editing/design.md D1+D8.
- */
-function ContinueEditingButton({ ticket, title, description, priority, labels, repositoryIds, onClose }: ContinueEditingButtonProps) {
-  const { t } = useTranslation('tickets')
-  const { triggerResume } = useMinimizedChats()
-  const { activeProjectId } = useDesktop()
-  const { closeTicketDetail } = useTicketDetailModal()
-  if (!canRefineTicket(ticket)) return null
-  const handleClick = () => {
-    if (!activeProjectId) return
-    // Unified Continue Editing: ALL editable tickets get the editTicket
-    // payload (draft pane pre-seeded + Review with real diff + PATCH commit).
-    // If the ticket carries origin_conversation_id, also resume that
-    // conversation so prior chat history is visible. The shell does NOT
-    // auto-send a turn — the user types the first refinement.
-    const { body, criteria } = parseAcceptanceCriteria(description)
-    triggerResume({
-      kind: 'explore-spec',
-      projectId: activeProjectId,
-      label: title || ticket.title || t('detailModal.ticketFallbackLabel', { id: ticket.id }),
-      restoreRoute: '/',
-      params: {
-        initialIdea: '',
-        // A real, filesystem-safe id (NOT '') so attachment uploads and the
-        // "From a website" capture work in edit mode (an empty id 400s capture
-        // with "pendingSpecId is required").
-        pendingSpecId: genPendingSpecId(),
-        initialAttachmentIds: [],
-        resumeConversationId: ticket.origin_conversation_id ?? undefined,
-        editTicket: {
-          id: ticket.id,
-          title,
-          description: body,
-          labels,
-          priority,
-          repositoryIds,
-          acceptanceCriteria: criteria,
-          nonGoals: ticket.nonGoals ?? [],
-          // Drives publish-vs-update on commit: a draft PUBLISHES (flips to a
-          // real spec), a live spec PATCHes in place. See ExploreSpecShell.
-          status: ticket.status,
-        },
-      },
-    })
-    // Continue Editing navigates the user to ExploreSpecShell. Always
-    // collapse the modal context (split or centered) so the comparison
-    // disappears and the shell takes over the surface. `onClose` is also
-    // called for any third-party modal mount (e.g. DashboardPage's local
-    // state) — harmless when the modal is provider-owned because the state
-    // has already been cleared.
-    closeTicketDetail()
-    onClose()
-  }
-  return (
-    <Button
-      // One primary per header: the next step (Move to rail / the status
-      // action) is filled; refining the spec is the quieter outline.
-      variant="outline"
-      size="sm"
-      onClick={handleClick}
-      className="shrink-0 mr-2"
-      data-testid="continue-editing"
-    >
-      <MessageSquare className="w-3.5 h-3.5 mr-1.5" />
-      {t('detailModal.continueEditing')}
-    </Button>
-  )
-}
-
-// ─── RailAssignmentButton ───────────────────────────────────────────────────
-
-interface RailAssignmentButtonProps {
-  ticket: LocalTicket
-  rails: RailState[]
-  onMoveToRail?: (ticketId: number, railId: string) => void
-  onRemoveFromRail?: (ticketId: number) => void
-  /** Another primary is shown: render as outline so exactly one stays filled. */
-  secondary?: boolean
-}
-
-/**
- * Header button next to "Continue Editing" that toggles between
- * "Move to Rail →" (opens the shared `MoveToRailPopover`) and
- * "← Remove from Rail" (returns the spec to the specs list), depending on
- * whether the ticket is already assigned to a rail.
- */
-function RailAssignmentButton({ ticket, rails, onMoveToRail, onRemoveFromRail, secondary }: RailAssignmentButtonProps) {
-  const { t } = useTranslation('tickets')
-  const [anchor, setAnchor] = useState<DOMRect | null>(null)
-  const buttonRef = useRef<HTMLButtonElement>(null)
-  const assignedRail = rails.find((r) => r.ticketIds.includes(ticket.id))
-
-  if (assignedRail) {
-    if (!onRemoveFromRail) return null
-    return (
-      <Button
-        variant="outline"
-        size="sm"
-        className="shrink-0 mr-2 gap-1.5 border-accent-warning/30 text-accent-warning hover:bg-accent-warning/10 hover:text-accent-warning"
-        data-testid="modal-remove-from-rail"
-        onClick={() => onRemoveFromRail(ticket.id)}
-        title={t('rail.currentlyOn', { rail: assignedRail.label })}
-      >
-        <ArrowLeft className="w-3.5 h-3.5" aria-hidden />
-        {t('rail.removeFromRail')}
-      </Button>
-    )
-  }
-
-  if (!onMoveToRail) return null
-  return (
-    <>
-      <Button
-        ref={buttonRef}
-        size="sm"
-        variant={secondary ? 'outline' : 'default'}
-        className="shrink-0 mr-2 gap-1.5"
-        data-testid="modal-move-to-rail"
-        onClick={() => {
-          if (!buttonRef.current) return
-          setAnchor(buttonRef.current.getBoundingClientRect())
-        }}
-      >
-        {t('rail.moveToRail')}
-        <ArrowRight className="w-3.5 h-3.5" aria-hidden />
-      </Button>
-      {anchor && (
-        <MoveToRailPopover
-          rails={rails}
-          anchorRect={anchor}
-          onMoveToRail={(railId) => onMoveToRail(ticket.id, railId)}
-          onClose={() => setAnchor(null)}
-        />
-      )}
-    </>
-  )
-}
-
-// ─── Timeline tab host ──────────────────────────────────────────────────────
-
-/** Mounts the timeline with router-aware navigation (the modal also renders outside a router in isolation). */
-function TimelineHost(props: { ticketId: number; refreshKey: string; onClose: () => void }) {
-  const inRouter = useInRouterContext()
-  return inRouter ? <TimelineHostInner {...props} /> : <SpecTimeline ticketId={props.ticketId} refreshKey={props.refreshKey} uiMode="kanban" currentSearch="" onNavigate={() => {}} />
-}
-
-function TimelineHostInner({ ticketId, refreshKey, onClose }: { ticketId: number; refreshKey: string; onClose: () => void }) {
-  const navigate = useNavigate()
-  const location = useLocation()
-  const { uiMode, setUiMode } = useUiMode()
-  const goTo = useCallback((target: TimelineTarget) => {
-    onClose()
-    const go = (): void => { navigate({ pathname: target.pathname, search: target.search }, { state: { [PLACE_PUSH_STATE]: target.place } }) }
-    // A mission only exists in Mission mode: switch first, then navigate in the next task (the mode switch restores its own route).
-    if (target.needsAgentMode) { setUiMode('agent', { immediate: true }); setTimeout(go, 0) } else go()
-  }, [navigate, onClose, setUiMode])
-  return <SpecTimeline ticketId={ticketId} refreshKey={refreshKey} uiMode={uiMode} currentSearch={location.search} onNavigate={goTo} onOpenExternal={(url) => { void openExternalUrl(url) }} />
-}
-
-// ─── Status primary action ──────────────────────────────────────────────────
-
-/**
- * The one primary action of a spec that is already past the rail hand-off:
- * `on_review` opens the review packet, `in_progress` opens the running job.
- * Renders nothing when the target cannot be resolved (no live delivery / job).
- */
-function StatusPrimaryAction(props: { ticket: LocalTicket; rails?: RailState[]; onClose: () => void; onShownChange?: (shown: boolean) => void }) {
-  const inRouter = useInRouterContext()
-  return inRouter ? <StatusPrimaryActionInner {...props} /> : null
-}
-
-function StatusPrimaryActionInner({ ticket, rails, onClose, onShownChange }: { ticket: LocalTicket; rails?: RailState[]; onClose: () => void; onShownChange?: (shown: boolean) => void }) {
-  const { t } = useTranslation('tickets')
-  const navigate = useNavigate()
-  const { decisions } = useRailPrDecisions()
-  let path: string | null = null
-  let label = ''
-  if (ticket.status === 'on_review') {
-    for (const d of decisions.values()) {
-      if (d.ticketIds.includes(ticket.id)) { path = `/review/${encodeURIComponent(d.prDeliveryId)}`; break }
-    }
-    label = t('detailModal.openReview')
-  } else {
-    const jobId = rails?.find((r) => r.ticketIds.includes(ticket.id))?.activeJobId
-    if (jobId) path = `/jobs/${encodeURIComponent(jobId)}`
-    label = t('detailModal.viewJob')
-  }
-  const shown = Boolean(path)
-  useEffect(() => {
-    onShownChange?.(shown)
-    return () => onShownChange?.(false)
-  }, [shown, onShownChange])
-  if (!path) return null
-  const target = path
-  return (
-    <Button
-      size="sm"
-      className="shrink-0 mr-2 gap-1.5"
-      data-testid="modal-primary-action"
-      onClick={() => { onClose(); navigate(target) }}
-    >
-      {label}
-      <ArrowRight className="w-3.5 h-3.5" aria-hidden />
-    </Button>
-  )
-}
 
 // ─── Contract Layer disclosure ──────────────────────────────────────────────
 

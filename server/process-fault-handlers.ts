@@ -17,9 +17,9 @@
 //   freed for a relaunch. A hard deadline guarantees the exit even if shutdown
 //   itself hangs or throws again.
 
-export type FaultLogger = (message: string, detail: Record<string, unknown>) => void
+type FaultLogger = (message: string, detail: Record<string, unknown>) => void
 
-export interface ProcessFaultHandlerOptions {
+interface ProcessFaultHandlerOptions {
   /** Graceful shutdown with the given exit code. Must eventually exit. */
   shutdown: (exitCode: number) => Promise<void> | void
   /** Hard exit after an uncaught exception if shutdown has not exited by then. */

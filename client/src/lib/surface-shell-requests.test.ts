@@ -49,13 +49,13 @@ describe('surface shell requests: surface-window side', () => {
     const sent: SurfaceShellResult[] = []
     const stop = forwardSurfaceShellRequests((result) => sent.push(result), { projectId: 'proj-job' })
     openProjectSettings('budget', 'projectBudget', 'proj-other')
-    openAppSettings('storage', 'retainedWorktrees')
+    openAppSettings('advanced', 'sessionRenewal')
     openBudgetPanel()
     stop()
     openBudgetPanel()
     expect(sent.map((result) => result.request)).toEqual([
       { kind: 'projectSettings', section: 'budget', settingId: 'projectBudget', projectId: 'proj-other' },
-      { kind: 'appSettings', section: 'storage', settingId: 'retainedWorktrees' },
+      { kind: 'appSettings', section: 'advanced', settingId: 'sessionRenewal' },
       { kind: 'budget' },
     ])
   })

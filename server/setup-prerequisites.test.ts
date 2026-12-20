@@ -4,40 +4,57 @@ import os from 'os'
 import path from 'path'
 
 vi.mock('child_process', () => ({
-  spawnSync: vi.fn(),
+  spawn: vi.fn(),
 }))
 
-// On Windows the probe routes through cross-spawn (no shell:true). Forward its
-// `.sync` to the same spawnSync mock so the platform-forced win32 tests exercise
-// the real branch with the existing mock setups.
-vi.mock('cross-spawn', () => ({ default: { sync: vi.fn() } }))
+// On Windows the probe routes through cross-spawn (no shell:true). Both spawn
+// functions are answered by the same `spawnSync`-shaped table below, so the
+// platform-forced win32 tests exercise the real branch with the same setups.
+vi.mock('cross-spawn', () => ({ default: vi.fn() }))
 
-import { spawnSync } from 'child_process'
+import { EventEmitter } from 'events'
+import { spawn } from 'child_process'
 import crossSpawn from 'cross-spawn'
 import {
   compareVersions,
-  formatMissingSetupPrerequisites,
   getSetupPrerequisitesStatus,
   __resetSetupPrerequisitesCacheForTest,
   parseSemver,
   type SetupPrerequisitesStatus,
 } from './setup-prerequisites'
 
-const mockSpawnSync = vi.mocked(spawnSync)
-const mockCrossSpawnSync = vi.mocked(crossSpawn.sync)
+/** What each command returns, as `spawnSync` would have: the probes now spawn asynchronously. */
+const mockSpawnSync = vi.fn<(cmd: string, args: string[], opts: unknown) => unknown>()
+const mockSpawn = vi.mocked(spawn)
+const mockCrossSpawn = vi.mocked(crossSpawn)
+
+/** A child process that replays the table's answer for its command on the next tick. */
+function fakeChild(cmd: string, args: string[], opts: unknown) {
+  const result = (mockSpawnSync(cmd, args, opts) ?? {}) as { status?: number | null; stdout?: string; stderr?: string; signal?: string | null; error?: Error }
+  const stream = () => Object.assign(new EventEmitter(), { setEncoding: () => {} })
+  const child = Object.assign(new EventEmitter(), { stdout: stream(), stderr: stream(), pid: undefined, kill: () => true })
+  setImmediate(() => {
+    if (result.error) { child.emit('error', result.error); return }
+    if (result.stdout) child.stdout.emit('data', result.stdout)
+    if (result.stderr) child.stderr.emit('data', result.stderr)
+    child.emit('close', result.status ?? null, result.signal ?? null)
+  })
+  return child
+}
+
+function answerSpawnsFromTable() {
+  mockSpawn.mockImplementation(fakeChild as never)
+  mockCrossSpawn.mockImplementation(fakeChild as never)
+}
 
 describe('setup prerequisites', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    // cross-spawn (win32 path) delegates to the same spawnSync mock so a single
-    // mockImplementation drives both platform branches.
-    mockCrossSpawnSync.mockImplementation((cmd: any, args: any, opts: any) =>
-      mockSpawnSync(cmd, args, opts) as any,
-    )
+    answerSpawnsFromTable()
     __resetSetupPrerequisitesCacheForTest()
   })
 
-  it('reports all required tools as installed with versions when versions meet minimums', () => {
+  it('reports all required tools as installed with versions when versions meet minimums', async () => {
     mockSpawnSync.mockImplementation((cmd: any) => {
       if (cmd === 'which' || cmd === 'where') return { status: 0 } as any
       // Return versions at/above the configured minimums (node 20.19, npm 9, git 2.20)
@@ -52,7 +69,7 @@ describe('setup prerequisites', () => {
       return { status: 0, stdout: '', stderr: '' } as any
     })
 
-    const status = getSetupPrerequisitesStatus()
+    const status = (await getSetupPrerequisitesStatus())
 
     expect(status.ok).toBe(true)
     expect(status.missingRequired).toEqual([])
@@ -68,14 +85,14 @@ describe('setup prerequisites', () => {
     expect(providers.some((p) => p.installed && p.executable && p.meetsMinimum)).toBe(true)
   })
 
-  it('reports platform field matching process.platform', () => {
+  it('reports platform field matching process.platform', async () => {
     mockSpawnSync.mockImplementation(() => ({ status: 0, stdout: 'v20.19.0\n', stderr: '' } as any))
-    const status = getSetupPrerequisitesStatus()
+    const status = (await getSetupPrerequisitesStatus())
     const expected = process.platform === 'darwin' ? 'darwin' : process.platform === 'win32' ? 'win32' : 'linux'
     expect(status.platform).toBe(expected)
   })
 
-  it('flags an installed-but-too-old Node as missing via meetsMinimum=false', () => {
+  it('flags an installed-but-too-old Node as missing via meetsMinimum=false', async () => {
     mockSpawnSync.mockImplementation((cmd: any) => {
       if (cmd === 'which' || cmd === 'where') return { status: 0 } as any
       if (cmd === 'node') return { status: 0, stdout: 'v14.21.3\n', stderr: '' } as any
@@ -85,7 +102,7 @@ describe('setup prerequisites', () => {
       return { status: 0, stdout: '', stderr: '' } as any
     })
 
-    const status = getSetupPrerequisitesStatus()
+    const status = (await getSetupPrerequisitesStatus())
 
     expect(status.ok).toBe(false)
     expect(status.missingRequired.map((item) => item.command)).toContain('node')
@@ -99,7 +116,7 @@ describe('setup prerequisites', () => {
   it.each([
     ['v20.18.0', false],
     ['v20.19.0', true],
-  ] as const)('enforces the Core-compatible Node boundary for %s', (nodeVersion, expected) => {
+  ] as const)('enforces the Core-compatible Node boundary for %s', async (nodeVersion, expected) => {
     mockSpawnSync.mockImplementation((cmd: any) => {
       if (cmd === 'which' || cmd === 'where') return { status: 0 } as any
       if (cmd === 'node') return { status: 0, stdout: `${nodeVersion}\n`, stderr: '' } as any
@@ -109,14 +126,14 @@ describe('setup prerequisites', () => {
       return { status: 1, stdout: '', stderr: 'not installed' } as any
     })
 
-    const status = getSetupPrerequisitesStatus()
+    const status = (await getSetupPrerequisitesStatus())
     const node = status.prerequisites.find((item) => item.command === 'node')
     expect(node?.minVersion).toBe('20.19.0')
     expect(node?.meetsMinimum).toBe(expected)
     expect(status.missingRequired.some((item) => item.command === 'node')).toBe(!expected)
   })
 
-  it('treats npx without minVersion as meeting any version requirement', () => {
+  it('treats npx without minVersion as meeting any version requirement', async () => {
     mockSpawnSync.mockImplementation((cmd: any) => {
       if (cmd === 'which' || cmd === 'where') return { status: 0 } as any
       if (cmd === 'node') return { status: 0, stdout: 'v20.19.0\n', stderr: '' } as any
@@ -126,13 +143,13 @@ describe('setup prerequisites', () => {
       return { status: 0, stdout: '', stderr: '' } as any
     })
 
-    const status = getSetupPrerequisitesStatus()
+    const status = (await getSetupPrerequisitesStatus())
     const npx = status.prerequisites.find((item) => item.command === 'npx')
     expect(npx?.minVersion).toBeUndefined()
     expect(npx?.meetsMinimum).toBe(true)
   })
 
-  it('reports missing Git without probing its version', () => {
+  it('reports missing Git without probing its version', async () => {
     mockSpawnSync.mockImplementation((cmd: any, args: any) => {
       if (cmd === 'which' || cmd === 'where') {
         return { status: args[0] === 'git' ? 1 : 0 } as any
@@ -149,14 +166,14 @@ describe('setup prerequisites', () => {
       return { status: 0, stdout: '', stderr: '' } as any
     })
 
-    const status = getSetupPrerequisitesStatus()
+    const status = (await getSetupPrerequisitesStatus())
 
     expect(status.ok).toBe(false)
     expect(status.missingRequired.map((item) => item.command)).toEqual(['git'])
     expect(mockSpawnSync).not.toHaveBeenCalledWith('git', ['--version'], expect.anything())
   })
 
-  it('treats version-probe failures as not executable (broken-symlink detection)', () => {
+  it('treats version-probe failures as not executable (broken-symlink detection)', async () => {
     mockSpawnSync.mockImplementation((cmd: any, args: any) => {
       if (cmd === 'which' || cmd === 'where') {
         if (args[0] === 'node') return { error: new Error('lookup failed') } as any
@@ -168,11 +185,12 @@ describe('setup prerequisites', () => {
       return { status: 0, stdout: undefined, stderr: '' } as any
     })
 
-    const status = getSetupPrerequisitesStatus()
+    const status = (await getSetupPrerequisitesStatus())
 
     expect(status.ok).toBe(false)
-    // node: not installed (which failed). npm/npx: which found them, version probe failed → executable=false.
-    expect(status.missingRequired.map((item) => item.command).sort()).toEqual(['node', 'npm', 'npx'].sort())
+    // node: not installed (which failed). npm/npx: which found them, version probe failed → executable=false,
+    // but they are advisory (registering a project installs nothing), so only node is missing.
+    expect(status.missingRequired.map((item) => item.command).sort()).toEqual(['node'])
 
     const node = status.prerequisites.find((item) => item.command === 'node')
     expect(node?.installed).toBe(false)
@@ -190,7 +208,7 @@ describe('setup prerequisites', () => {
     expect(git?.version).toBe('git version 2.50.0')
   })
 
-  it('flags installed-but-unexecutable Node distinctly from not-installed', () => {
+  it('flags installed-but-unexecutable Node distinctly from not-installed', async () => {
     mockSpawnSync.mockImplementation((cmd: any, args: any) => {
       if (cmd === 'which' || cmd === 'where') {
         return { status: 0, stdout: `/usr/local/bin/${args[0]}\n`, stderr: '' } as any
@@ -202,7 +220,7 @@ describe('setup prerequisites', () => {
       return { status: 0, stdout: '', stderr: '' } as any
     })
 
-    const status = getSetupPrerequisitesStatus()
+    const status = (await getSetupPrerequisitesStatus())
     const node = status.prerequisites.find((item) => item.command === 'node')
     expect(node?.installed).toBe(true)
     expect(node?.executable).toBe(false)
@@ -211,7 +229,7 @@ describe('setup prerequisites', () => {
     expect(node?.installHint).toMatch(/broken symlink/)
   })
 
-  it('passes resolved paths with whitespace UNQUOTED on win32 (cross-spawn handles spaces)', () => {
+  it('passes resolved paths with whitespace UNQUOTED on win32 (cross-spawn handles spaces)', async () => {
     const originalPlatform = process.platform
     Object.defineProperty(process, 'platform', { value: 'win32', configurable: true })
     try {
@@ -233,7 +251,7 @@ describe('setup prerequisites', () => {
         return { status: 1, stdout: '', stderr: 'quoted/unknown path' } as any
       })
 
-      const status = getSetupPrerequisitesStatus()
+      const status = (await getSetupPrerequisitesStatus())
       const git = status.prerequisites.find((item) => item.command === 'git')
       expect(git?.executable).toBe(true)
       expect(git?.version).toBe('git version 2.42.1')
@@ -243,7 +261,7 @@ describe('setup prerequisites', () => {
     }
   })
 
-  it('marks all providers missingRequired when zero provider CLIs are usable', () => {
+  it('marks all providers missingRequired when zero provider CLIs are usable', async () => {
     mockSpawnSync.mockImplementation((cmd: any) => {
       if (cmd === 'which' || cmd === 'where') return { status: 0 } as any
       if (cmd === 'node') return { status: 0, stdout: 'v20.19.0\n', stderr: '' } as any
@@ -257,7 +275,7 @@ describe('setup prerequisites', () => {
       return { status: 0, stdout: '', stderr: '' } as any
     })
 
-    const status = getSetupPrerequisitesStatus()
+    const status = (await getSetupPrerequisitesStatus())
     expect(status.ok).toBe(false)
     const missingProviders = status.missingRequired
       .filter((p) => p.kind === 'provider')
@@ -266,13 +284,13 @@ describe('setup prerequisites', () => {
     expect(missingProviders).toEqual(['claude', 'codex', 'gemini', 'kimi'])
   })
 
-  it('registers Kimi 0.27+ with official install/login remediation', () => {
+  it('registers Kimi 0.27+ with official install/login remediation', async () => {
     mockSpawnSync.mockImplementation((cmd: any) => {
       if (cmd === 'which' || cmd === 'where') return { status: 0, stdout: `/bin/${cmd}\n` } as any
       if (cmd === 'kimi') return { status: 0, stdout: 'Kimi Code 0.27.1\n', stderr: '' } as any
       return { status: 0, stdout: '99.0.0\n', stderr: '' } as any
     })
-    const kimi = getSetupPrerequisitesStatus().prerequisites.find((item) => item.key === 'kimi')
+    const kimi = (await getSetupPrerequisitesStatus()).prerequisites.find((item) => item.key === 'kimi')
     expect(kimi).toMatchObject({
       kind: 'provider',
       label: 'Kimi Code',
@@ -286,7 +304,7 @@ describe('setup prerequisites', () => {
     expect(kimi?.installHint).toContain('kimi login')
   })
 
-  it('does NOT block when at least one provider is usable', () => {
+  it('does NOT block when at least one provider is usable', async () => {
     mockSpawnSync.mockImplementation((cmd: any) => {
       if (cmd === 'which' || cmd === 'where') return { status: 0 } as any
       if (cmd === 'node') return { status: 0, stdout: 'v20.19.0\n', stderr: '' } as any
@@ -299,44 +317,13 @@ describe('setup prerequisites', () => {
       return { status: 0, stdout: '', stderr: '' } as any
     })
 
-    const status = getSetupPrerequisitesStatus()
+    const status = (await getSetupPrerequisitesStatus())
     expect(status.ok).toBe(true)
     expect(status.missingRequired).toEqual([])
     const codex = status.prerequisites.find((p) => p.key === 'codex')
     expect(codex?.installed).toBe(true)
     expect(codex?.executable).toBe(true)
     expect(codex?.meetsMinimum).toBe(false)
-  })
-
-  it('formats missing prerequisite guidance and returns null when ready', () => {
-    const ready: SetupPrerequisitesStatus = {
-      ok: true,
-      prerequisites: [],
-      missingRequired: [],
-    }
-    const missing: SetupPrerequisitesStatus = {
-      ok: false,
-      platform: 'darwin',
-      prerequisites: [],
-      missingRequired: [
-        {
-          key: 'git',
-          kind: 'tool',
-          label: 'Git',
-          command: 'git',
-          required: true,
-          installed: false,
-          executable: false,
-          meetsMinimum: false,
-          installUrl: 'https://git-scm.com/downloads',
-          installHint: 'Install Git and restart Specrails.',
-        },
-      ],
-    }
-
-    expect(formatMissingSetupPrerequisites(ready)).toBeNull()
-    expect(formatMissingSetupPrerequisites(missing)).toContain('Git (git) is not on PATH')
-    expect(formatMissingSetupPrerequisites(missing)).toContain('restart Specrails')
   })
 })
 
@@ -367,10 +354,7 @@ describe('getSetupPrerequisitesStatus — desktop mode', () => {
 
   beforeEach(() => {
     vi.resetAllMocks()
-    // win32 probes route through cross-spawn → forward to the spawnSync mock.
-    mockCrossSpawnSync.mockImplementation((cmd: any, args: any, opts: any) =>
-      mockSpawnSync(cmd, args, opts) as any,
-    )
+    answerSpawnsFromTable()
     __resetSetupPrerequisitesCacheForTest()
     tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sprq-'))
     process.env.SPECRAILS_IS_DESKTOP = '1'
@@ -385,7 +369,7 @@ describe('getSetupPrerequisitesStatus — desktop mode', () => {
     fs.rmSync(tmpRoot, { recursive: true, force: true })
   })
 
-  it('all bundled tools return bundled: true, installed: true, executable: true on success', () => {
+  it('all bundled tools return bundled: true, installed: true, executable: true on success', async () => {
     Object.defineProperty(process, 'platform', { value: 'linux', configurable: true })
     // Desktop mode calls probeVersion with the absolute bundled path directly (no which call)
     mockSpawnSync.mockImplementation((cmd: any) => {
@@ -402,7 +386,7 @@ describe('getSetupPrerequisitesStatus — desktop mode', () => {
       return { status: 0, stdout: '', stderr: '' } as any
     })
 
-    const status = getSetupPrerequisitesStatus()
+    const status = (await getSetupPrerequisitesStatus())
     const tools = status.prerequisites.filter((p) => p.kind === 'tool' && p.key !== 'uv' && p.key !== 'gh')
     expect(tools.every((t) => t.bundled === true)).toBe(true)
     expect(tools.every((t) => t.installed === true)).toBe(true)
@@ -410,7 +394,7 @@ describe('getSetupPrerequisitesStatus — desktop mode', () => {
     expect(tools.every((t) => t.error === undefined)).toBe(true)
   })
 
-  it('resolvedPath is the bundled binary path, not a system which result', () => {
+  it('resolvedPath is the bundled binary path, not a system which result', async () => {
     Object.defineProperty(process, 'platform', { value: 'linux', configurable: true })
     mockSpawnSync.mockImplementation((cmd: any) => {
       if (typeof cmd === 'string' && cmd.includes('runtimes')) return { status: 0, stdout: 'v22.0.0\n', stderr: '' } as any
@@ -419,14 +403,14 @@ describe('getSetupPrerequisitesStatus — desktop mode', () => {
       return { status: 0, stdout: '', stderr: '' } as any
     })
 
-    const status = getSetupPrerequisitesStatus()
+    const status = (await getSetupPrerequisitesStatus())
     const node = status.prerequisites.find((p) => p.key === 'node')
     expect(node?.resolvedPath).toContain('runtimes/node/bin/node')
     const git = status.prerequisites.find((p) => p.key === 'git')
     expect(git?.resolvedPath).toContain('runtimes/git/bin/git')
   })
 
-  it('meetsMinimum is true when version meets threshold', () => {
+  it('meetsMinimum is true when version meets threshold', async () => {
     Object.defineProperty(process, 'platform', { value: 'linux', configurable: true })
     mockSpawnSync.mockImplementation((cmd: any) => {
       if (typeof cmd === 'string' && cmd.includes('runtimes/node/bin/node')) return { status: 0, stdout: 'v22.0.0\n', stderr: '' } as any
@@ -438,12 +422,12 @@ describe('getSetupPrerequisitesStatus — desktop mode', () => {
       return { status: 0, stdout: '', stderr: '' } as any
     })
 
-    const status = getSetupPrerequisitesStatus()
+    const status = (await getSetupPrerequisitesStatus())
     const tools = status.prerequisites.filter((p) => p.kind === 'tool' && p.key !== 'uv' && p.key !== 'gh')
     expect(tools.every((t) => t.meetsMinimum === true)).toBe(true)
   })
 
-  it('corrupted-bundle: executable: false, error: corrupted-bundle when probe fails (file present)', () => {
+  it('corrupted-bundle: executable: false, error: corrupted-bundle when probe fails (file present)', async () => {
     Object.defineProperty(process, 'platform', { value: 'linux', configurable: true })
     mockSpawnSync.mockImplementation((cmd: any) => {
       // node binary EXISTS on disk (makeRuntimes) but its --version probe fails → genuine corruption
@@ -456,7 +440,7 @@ describe('getSetupPrerequisitesStatus — desktop mode', () => {
       return { status: 0, stdout: '', stderr: '' } as any
     })
 
-    const status = getSetupPrerequisitesStatus()
+    const status = (await getSetupPrerequisitesStatus())
     const node = status.prerequisites.find((p) => p.key === 'node')
     expect(node?.bundled).toBe(true)
     expect(node?.executable).toBe(false)
@@ -465,7 +449,7 @@ describe('getSetupPrerequisitesStatus — desktop mode', () => {
     expect(node?.meetsMinimum).toBe(false)
   })
 
-  it('corrupted-bundle: installHint is Bundle corrupted — reinstall...', () => {
+  it('corrupted-bundle: installHint is Bundle corrupted — reinstall...', async () => {
     Object.defineProperty(process, 'platform', { value: 'linux', configurable: true })
     mockSpawnSync.mockImplementation((cmd: any) => {
       if (typeof cmd === 'string' && cmd.includes('runtimes/node/bin/node')) {
@@ -477,13 +461,13 @@ describe('getSetupPrerequisitesStatus — desktop mode', () => {
       return { status: 0, stdout: '', stderr: '' } as any
     })
 
-    const status = getSetupPrerequisitesStatus()
+    const status = (await getSetupPrerequisitesStatus())
     const node = status.prerequisites.find((p) => p.key === 'node')
     expect(node?.installHint).toContain('Bundle corrupted')
     expect(node?.installHint).toContain('reinstall')
   })
 
-  it('corrupted-bundle: entry appears in missingRequired', () => {
+  it('corrupted-bundle: entry appears in missingRequired', async () => {
     Object.defineProperty(process, 'platform', { value: 'linux', configurable: true })
     mockSpawnSync.mockImplementation((cmd: any) => {
       if (typeof cmd === 'string' && cmd.includes('runtimes/node/bin/node')) {
@@ -495,14 +479,14 @@ describe('getSetupPrerequisitesStatus — desktop mode', () => {
       return { status: 0, stdout: '', stderr: '' } as any
     })
 
-    const status = getSetupPrerequisitesStatus()
+    const status = (await getSetupPrerequisitesStatus())
     expect(status.ok).toBe(false)
     expect(status.missingRequired.map((m) => m.key)).toContain('node')
     const missing = status.missingRequired.find((m) => m.key === 'node')
     expect(missing?.error).toBe('corrupted-bundle')
   })
 
-  it('bundle absent (no runtimes files) → falls back to system probe, no corrupted-bundle, no bundled flag', () => {
+  it('bundle absent (no runtimes files) → falls back to system probe, no corrupted-bundle, no bundled flag', async () => {
     Object.defineProperty(process, 'platform', { value: 'linux', configurable: true })
     // Point at an empty runtimes dir: the bundled binary FILES do not exist, so
     // the existence-gate must fall through to the system `which` probe rather
@@ -521,7 +505,7 @@ describe('getSetupPrerequisitesStatus — desktop mode', () => {
       return { status: 0, stdout: '', stderr: '' } as any
     })
 
-    const status = getSetupPrerequisitesStatus()
+    const status = (await getSetupPrerequisitesStatus())
     const tools = status.prerequisites.filter((p) => p.kind === 'tool' && p.key !== 'uv' && p.key !== 'gh')
     expect(tools.every((t) => t.bundled === undefined)).toBe(true)
     expect(tools.every((t) => t.error === undefined)).toBe(true)
@@ -531,7 +515,7 @@ describe('getSetupPrerequisitesStatus — desktop mode', () => {
     expect(node?.resolvedPath).toBe('/usr/local/bin/node')
   })
 
-  it('windows git falls back to git/bin/git.exe when git/cmd/git.exe is absent', () => {
+  it('windows git falls back to git/bin/git.exe when git/cmd/git.exe is absent', async () => {
     Object.defineProperty(process, 'platform', { value: 'win32', configurable: true })
     // Build a win-style runtimes tree with node.exe + npm.cmd + npx.cmd and git
     // present ONLY at git/bin/git.exe (no cmd/git.exe) to exercise the alt-subpath.
@@ -553,14 +537,14 @@ describe('getSetupPrerequisitesStatus — desktop mode', () => {
       return { status: 0, stdout: '', stderr: '' } as any
     })
 
-    const status = getSetupPrerequisitesStatus()
+    const status = (await getSetupPrerequisitesStatus())
     const git = status.prerequisites.find((p) => p.key === 'git')
     expect(git?.bundled).toBe(true)
     expect(git?.executable).toBe(true)
     expect(git?.resolvedPath?.replace(/\\/g, '/')).toContain('git/bin/git.exe')
   })
 
-  it('provider CLIs (claude/codex) are still probed via system path in desktop mode', () => {
+  it('provider CLIs (claude/codex) are still probed via system path in desktop mode', async () => {
     Object.defineProperty(process, 'platform', { value: 'linux', configurable: true })
     mockSpawnSync.mockImplementation((cmd: any) => {
       if (typeof cmd === 'string' && cmd.includes('runtimes')) return { status: 0, stdout: 'v22.0.0\n', stderr: '' } as any
@@ -571,13 +555,13 @@ describe('getSetupPrerequisitesStatus — desktop mode', () => {
       return { status: 0, stdout: '', stderr: '' } as any
     })
 
-    const status = getSetupPrerequisitesStatus()
+    const status = (await getSetupPrerequisitesStatus())
     const providers = status.prerequisites.filter((p) => p.kind === 'provider')
     // Providers must not have bundled flag
     expect(providers.every((p) => p.bundled === undefined)).toBe(true)
   })
 
-  it('non-desktop mode unchanged: uses which, no bundled field', () => {
+  it('non-desktop mode unchanged: uses which, no bundled field', async () => {
     delete process.env.SPECRAILS_IS_DESKTOP
     delete process.env.SPECRAILS_BUNDLED_RUNTIMES_PATH
 
@@ -592,7 +576,7 @@ describe('getSetupPrerequisitesStatus — desktop mode', () => {
       return { status: 0, stdout: '', stderr: '' } as any
     })
 
-    const status = getSetupPrerequisitesStatus()
+    const status = (await getSetupPrerequisitesStatus())
     const tools = status.prerequisites.filter((p) => p.kind === 'tool')
     // No bundled field in non-desktop mode
     expect(tools.every((t) => t.bundled === undefined)).toBe(true)
@@ -611,7 +595,7 @@ describe('getSetupPrerequisitesStatus — desktop mode', () => {
     return { npmCli, npxCli }
   }
 
-  it('probes npm/npx via the bundled node + npm-cli.js (node-direct), NOT the shim', () => {
+  it('probes npm/npx via the bundled node + npm-cli.js (node-direct), NOT the shim', async () => {
     Object.defineProperty(process, 'platform', { value: 'linux', configurable: true })
     addNpmCliJs()
     mockSpawnSync.mockImplementation((cmd: any, args: any) => {
@@ -626,7 +610,7 @@ describe('getSetupPrerequisitesStatus — desktop mode', () => {
       return { status: 0, stdout: '' } as any
     })
 
-    const status = getSetupPrerequisitesStatus()
+    const status = (await getSetupPrerequisitesStatus())
     const npm = status.prerequisites.find((p) => p.key === 'npm')
     const npx = status.prerequisites.find((p) => p.key === 'npx')
     expect(npm?.bundled).toBe(true)
@@ -637,44 +621,29 @@ describe('getSetupPrerequisitesStatus — desktop mode', () => {
     expect(npx?.resolvedPath?.endsWith('npx-cli.js')).toBe(true)
   })
 
-  it('npm/npx are advisory (required:false) and never block when bundled core+openspec are present', () => {
+  it('npm/npx are advisory (required:false) and never block: registering a project installs nothing', async () => {
     Object.defineProperty(process, 'platform', { value: 'linux', configurable: true })
-    // Bundled core + bundled openspec → fully offline project-add (node cli.js /
-    // node openspec.js); npm/npx are never spawned, so a broken npm must not block.
-    const coreDir = path.join(tmpRoot, 'core')
-    fs.mkdirSync(path.join(coreDir, 'dist', 'installer'), { recursive: true })
-    fs.writeFileSync(path.join(coreDir, 'dist', 'installer', 'cli.js'), '// core')
-    const osDir = path.join(tmpRoot, 'openspec')
-    fs.mkdirSync(path.join(osDir, 'node_modules', '@fission-ai', 'openspec', 'bin'), { recursive: true })
-    fs.writeFileSync(path.join(osDir, 'node_modules', '@fission-ai', 'openspec', 'bin', 'openspec.js'), '// os')
-    process.env.SPECRAILS_BUNDLED_CORE_PATH = coreDir
-    process.env.SPECRAILS_BUNDLED_OPENSPEC_PATH = osDir
     // Remove the bundled npm/npx shims so npm/npx fail to resolve entirely.
     fs.rmSync(path.join(runtimesBase, 'node', 'bin', 'npm'), { force: true })
     fs.rmSync(path.join(runtimesBase, 'node', 'bin', 'npx'), { force: true })
-    try {
-      mockSpawnSync.mockImplementation((cmd: any) => {
-        if (cmd === 'which' || cmd === 'where') return { status: 1 } as any
-        if (typeof cmd === 'string' && cmd.endsWith('/node')) return { status: 0, stdout: 'v22.0.0\n' } as any
-        if (typeof cmd === 'string' && cmd.includes('git')) return { status: 0, stdout: 'git version 2.49.0\n' } as any
-        return { status: 1, stdout: '', stderr: '' } as any
-      })
-      const status = getSetupPrerequisitesStatus()
-      const npm = status.prerequisites.find((p) => p.key === 'npm')
-      const npx = status.prerequisites.find((p) => p.key === 'npx')
-      expect(npm?.required).toBe(false)
-      expect(npx?.required).toBe(false)
-      expect(status.missingRequired.some((p) => p.key === 'npm' || p.key === 'npx')).toBe(false)
-      // node + git stay required.
-      expect(status.prerequisites.find((p) => p.key === 'node')?.required).toBe(true)
-      expect(status.prerequisites.find((p) => p.key === 'git')?.required).toBe(true)
-    } finally {
-      delete process.env.SPECRAILS_BUNDLED_CORE_PATH
-      delete process.env.SPECRAILS_BUNDLED_OPENSPEC_PATH
-    }
+    mockSpawnSync.mockImplementation((cmd: any) => {
+      if (cmd === 'which' || cmd === 'where') return { status: 1 } as any
+      if (typeof cmd === 'string' && cmd.endsWith('/node')) return { status: 0, stdout: 'v22.0.0\n' } as any
+      if (typeof cmd === 'string' && cmd.includes('git')) return { status: 0, stdout: 'git version 2.49.0\n' } as any
+      return { status: 1, stdout: '', stderr: '' } as any
+    })
+    const status = (await getSetupPrerequisitesStatus())
+    const npm = status.prerequisites.find((p) => p.key === 'npm')
+    const npx = status.prerequisites.find((p) => p.key === 'npx')
+    expect(npm?.required).toBe(false)
+    expect(npx?.required).toBe(false)
+    expect(status.missingRequired.some((p) => p.key === 'npm' || p.key === 'npx')).toBe(false)
+    // node + git stay required.
+    expect(status.prerequisites.find((p) => p.key === 'node')?.required).toBe(true)
+    expect(status.prerequisites.find((p) => p.key === 'git')?.required).toBe(true)
   })
 
-  it('reports npm corrupted-bundle when the node-direct npm-cli.js probe fails', () => {
+  it('reports npm corrupted-bundle when the node-direct npm-cli.js probe fails', async () => {
     Object.defineProperty(process, 'platform', { value: 'linux', configurable: true })
     addNpmCliJs()
     mockSpawnSync.mockImplementation((cmd: any, args: any) => {
@@ -687,7 +656,7 @@ describe('getSetupPrerequisitesStatus — desktop mode', () => {
       return { status: 0, stdout: '' } as any
     })
 
-    const status = getSetupPrerequisitesStatus()
+    const status = (await getSetupPrerequisitesStatus())
     const npm = status.prerequisites.find((p) => p.key === 'npm')
     expect(npm?.executable).toBe(false)
     expect(npm?.error).toBe('corrupted-bundle')
@@ -697,14 +666,14 @@ describe('getSetupPrerequisitesStatus — desktop mode', () => {
 })
 
 describe('parseSemver', () => {
-  it('extracts semver triple from common formats', () => {
+  it('extracts semver triple from common formats', async () => {
     expect(parseSemver('v18.0.0')).toEqual([18, 0, 0])
     expect(parseSemver('20.11.0')).toEqual([20, 11, 0])
     expect(parseSemver('git version 2.42.1')).toEqual([2, 42, 1])
     expect(parseSemver('node v18.17.1\nextra')).toEqual([18, 17, 1])
   })
 
-  it('returns null for unparseable input', () => {
+  it('returns null for unparseable input', async () => {
     expect(parseSemver(undefined)).toBeNull()
     expect(parseSemver('')).toBeNull()
     expect(parseSemver('not a version')).toBeNull()
@@ -712,14 +681,14 @@ describe('parseSemver', () => {
 })
 
 describe('compareVersions', () => {
-  it('returns positive when a > b, negative when a < b, zero when equal', () => {
+  it('returns positive when a > b, negative when a < b, zero when equal', async () => {
     expect(compareVersions('20.0.0', '18.0.0')).toBeGreaterThan(0)
     expect(compareVersions('14.21.3', '18.0.0')).toBeLessThan(0)
     expect(compareVersions('18.0.0', '18.0.0')).toBe(0)
     expect(compareVersions('git version 2.42.1', '2.20.0')).toBeGreaterThan(0)
   })
 
-  it('returns 0 for unparseable inputs (conservative)', () => {
+  it('returns 0 for unparseable inputs (conservative)', async () => {
     expect(compareVersions('weird', '1.0.0')).toBe(0)
     expect(compareVersions('1.0.0', 'weird')).toBe(0)
   })
@@ -739,9 +708,7 @@ describe('gh prerequisite (system-first, bundled fallback, auth-aware)', () => {
 
   beforeEach(() => {
     vi.resetAllMocks()
-    mockCrossSpawnSync.mockImplementation((cmd: any, args: any, opts: any) =>
-      mockSpawnSync(cmd, args, opts) as any,
-    )
+    answerSpawnsFromTable()
     __resetSetupPrerequisitesCacheForTest()
     tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sprq-gh-'))
     Object.defineProperty(process, 'platform', { value: 'linux', configurable: true })
@@ -757,7 +724,7 @@ describe('gh prerequisite (system-first, bundled fallback, auth-aware)', () => {
     fs.rmSync(tmpRoot, { recursive: true, force: true })
   })
 
-  it('SYSTEM gh wins even when a bundled gh exists (auth config lives with the user install)', () => {
+  it('SYSTEM gh wins even when a bundled gh exists (auth config lives with the user install)', async () => {
     mockSpawnSync.mockImplementation((cmd: any, args: any) => {
       if (cmd === 'which' && args?.[0] === 'gh') return { status: 0, stdout: '/usr/local/bin/gh\n' } as any
       if (cmd === 'which' || cmd === 'where') return { status: 1 } as any
@@ -765,7 +732,7 @@ describe('gh prerequisite (system-first, bundled fallback, auth-aware)', () => {
       if (cmd === '/usr/local/bin/gh' && args?.[0] === 'auth') return { status: 0, stdout: 'gho_****\n' } as any
       return { status: 1, stdout: '', stderr: '' } as any
     })
-    const gh = getSetupPrerequisitesStatus().prerequisites.find((p) => p.key === 'gh')
+    const gh = (await getSetupPrerequisitesStatus()).prerequisites.find((p) => p.key === 'gh')
     expect(gh?.installed).toBe(true)
     expect(gh?.executable).toBe(true)
     expect(gh?.bundled).toBeUndefined()
@@ -773,7 +740,7 @@ describe('gh prerequisite (system-first, bundled fallback, auth-aware)', () => {
     expect(gh?.authenticated).toBe(true)
   })
 
-  it('falls back to the bundled gh when no system gh resolves', () => {
+  it('falls back to the bundled gh when no system gh resolves', async () => {
     mockSpawnSync.mockImplementation((cmd: any, args: any) => {
       if (cmd === 'which' || cmd === 'where') return { status: 1 } as any
       if (typeof cmd === 'string' && cmd.includes('runtimes/gh/bin/gh')) {
@@ -782,7 +749,7 @@ describe('gh prerequisite (system-first, bundled fallback, auth-aware)', () => {
       }
       return { status: 1, stdout: '', stderr: '' } as any
     })
-    const status = getSetupPrerequisitesStatus()
+    const status = (await getSetupPrerequisitesStatus())
     const gh = status.prerequisites.find((p) => p.key === 'gh')
     expect(gh?.installed).toBe(true)
     expect(gh?.bundled).toBe(true)
@@ -793,26 +760,26 @@ describe('gh prerequisite (system-first, bundled fallback, auth-aware)', () => {
     expect(status.missingRequired.some((p) => p.key === 'gh')).toBe(false)
   })
 
-  it('bundled gh present but failing its probe reports corrupted-bundle WITHOUT blocking', () => {
+  it('bundled gh present but failing its probe reports corrupted-bundle WITHOUT blocking', async () => {
     mockSpawnSync.mockImplementation((cmd: any) => {
       if (cmd === 'which' || cmd === 'where') return { status: 1 } as any
       if (typeof cmd === 'string' && cmd.includes('runtimes/gh/bin/gh')) return { status: 126, stdout: '', stderr: 'exec format error' } as any
       return { status: 1, stdout: '', stderr: '' } as any
     })
-    const status = getSetupPrerequisitesStatus()
+    const status = (await getSetupPrerequisitesStatus())
     const gh = status.prerequisites.find((p) => p.key === 'gh')
     expect(gh?.error).toBe('corrupted-bundle')
     expect(gh?.executable).toBe(false)
     expect(status.missingRequired.some((p) => p.key === 'gh')).toBe(false)
   })
 
-  it('no system gh and no bundled file → plainly not installed, still optional', () => {
+  it('no system gh and no bundled file → plainly not installed, still optional', async () => {
     fs.rmSync(path.join(runtimesBase, 'gh', 'bin', 'gh'), { force: true })
     mockSpawnSync.mockImplementation((cmd: any) => {
       if (cmd === 'which' || cmd === 'where') return { status: 1 } as any
       return { status: 1, stdout: '', stderr: '' } as any
     })
-    const status = getSetupPrerequisitesStatus()
+    const status = (await getSetupPrerequisitesStatus())
     const gh = status.prerequisites.find((p) => p.key === 'gh')
     expect(gh?.installed).toBe(false)
     expect(gh?.required).toBe(false)
@@ -820,7 +787,7 @@ describe('gh prerequisite (system-first, bundled fallback, auth-aware)', () => {
     expect(status.missingRequired.some((p) => p.key === 'gh')).toBe(false)
   })
 
-  it('non-desktop mode: gh probed via system PATH only, never the bundle', () => {
+  it('non-desktop mode: gh probed via system PATH only, never the bundle', async () => {
     delete process.env.SPECRAILS_IS_DESKTOP
     mockSpawnSync.mockImplementation((cmd: any, args: any) => {
       if (cmd === 'which' && args?.[0] === 'gh') return { status: 0, stdout: '/opt/homebrew/bin/gh\n' } as any
@@ -829,9 +796,89 @@ describe('gh prerequisite (system-first, bundled fallback, auth-aware)', () => {
       if (cmd === '/opt/homebrew/bin/gh' && args?.[0] === 'auth') return { status: 1 } as any
       return { status: 1, stdout: '', stderr: '' } as any
     })
-    const gh = getSetupPrerequisitesStatus().prerequisites.find((p) => p.key === 'gh')
+    const gh = (await getSetupPrerequisitesStatus()).prerequisites.find((p) => p.key === 'gh')
     expect(gh?.installed).toBe(true)
     expect(gh?.bundled).toBeUndefined()
     expect(gh?.authenticated).toBe(false)
+  })
+})
+
+describe('getSetupPrerequisitesStatus — probing off the event loop', () => {
+  const healthy = (cmd: string) => {
+    if (cmd === 'which' || cmd === 'where') return { status: 0, stdout: '' }
+    if (cmd === 'node') return { status: 0, stdout: 'v22.0.0\n' }
+    if (cmd === 'npm' || cmd === 'npx') return { status: 0, stdout: '10.0.0\n' }
+    if (cmd === 'git') return { status: 0, stdout: 'git version 2.49.0\n' }
+    return { status: 0, stdout: '9.9.9\n' }
+  }
+
+  beforeEach(() => {
+    vi.resetAllMocks()
+    answerSpawnsFromTable()
+    __resetSetupPrerequisitesCacheForTest()
+  })
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it('probes every tool at the same time', async () => {
+    let open = 0
+    let most = 0
+    mockSpawn.mockImplementation(((cmd: string, args: string[], opts: unknown) => {
+      open++
+      most = Math.max(most, open)
+      const child = fakeChild(cmd, args, opts)
+      child.once('close', () => { open-- })
+      return child
+    }) as never)
+    mockSpawnSync.mockImplementation((cmd) => healthy(cmd))
+    expect((await getSetupPrerequisitesStatus()).ok).toBe(true)
+    expect(most).toBeGreaterThanOrEqual(5)
+  })
+
+  it('serves the last status at once and probes again in the background once it is old', async () => {
+    let now = 1_000_000
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
+    mockSpawnSync.mockImplementation((cmd) => healthy(cmd))
+    const first = await getSetupPrerequisitesStatus()
+    const probes = mockSpawnSync.mock.calls.length
+    expect(await getSetupPrerequisitesStatus()).toBe(first)
+    expect(mockSpawnSync.mock.calls.length).toBe(probes)
+
+    now += 11 * 60_000
+    expect(await getSetupPrerequisitesStatus()).toBe(first) // stale, but answered without waiting
+    await vi.waitFor(() => expect(mockSpawnSync.mock.calls.length).toBeGreaterThanOrEqual(2 * probes))
+    await vi.waitFor(async () => expect(await getSetupPrerequisitesStatus()).not.toBe(first))
+  })
+
+  it('an explicit recheck waits for a new probe', async () => {
+    mockSpawnSync.mockImplementation((cmd) => (cmd === 'git' ? { status: 1 } : healthy(cmd)))
+    expect((await getSetupPrerequisitesStatus()).ok).toBe(false)
+    mockSpawnSync.mockImplementation((cmd) => healthy(cmd))
+    expect((await getSetupPrerequisitesStatus({ refresh: true })).ok).toBe(true)
+  })
+
+  it('a status that reports a missing tool is looked at again on the next read', async () => {
+    mockSpawnSync.mockImplementation((cmd) => (cmd === 'git' ? { status: 1 } : healthy(cmd)))
+    expect((await getSetupPrerequisitesStatus()).ok).toBe(false)
+    mockSpawnSync.mockImplementation((cmd) => healthy(cmd))
+    expect((await getSetupPrerequisitesStatus()).ok).toBe(false) // the person sees the last answer at once…
+    await vi.waitFor(async () => expect((await getSetupPrerequisitesStatus()).ok).toBe(true)) // …and the next one is current
+  })
+
+  it('a probe that never answers is cut off at its timeout instead of holding the check', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      mockSpawn.mockImplementation(((cmd: string, args: string[], opts: unknown) => {
+        if (cmd !== 'claude') return fakeChild(cmd, args, opts)
+        return Object.assign(new EventEmitter(), { stdout: Object.assign(new EventEmitter(), { setEncoding: () => {} }), stderr: Object.assign(new EventEmitter(), { setEncoding: () => {} }), pid: undefined, kill: () => true })
+      }) as never)
+      mockSpawnSync.mockImplementation((cmd) => healthy(cmd))
+      const pending = getSetupPrerequisitesStatus()
+      await vi.advanceTimersByTimeAsync(30_000)
+      const claude = (await pending).prerequisites.find((p) => p.key === 'claude')
+      expect(claude?.executable).toBe(false)
+      expect(claude?.executionError).toMatch(/^ETIMEDOUT/)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

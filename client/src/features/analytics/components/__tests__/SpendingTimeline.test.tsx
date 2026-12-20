@@ -35,7 +35,7 @@ function emptyData(daily: SpendingResponse['dailyTimeline'] = []): SpendingRespo
       totalCostUsd: 0, totalEstimatedCostUsd: 0, totalTokens: 0, totalRuns: 0,
       failureRate: 0, prevTotalCostUsd: 0, deltaPct: null, avgCostPerRun: null,
     },
-    bySurface: [], byModel: [], byMode: [], byProvider: [],
+    bySurface: [], byModel: [], byProvider: [],
     dailyTimeline: daily, scatter: [], scatterTotal: 0, scatterTruncated: false,
     topTickets: [], trackingStartedAt: null, rangeFrom: '', rangeTo: '',
   }

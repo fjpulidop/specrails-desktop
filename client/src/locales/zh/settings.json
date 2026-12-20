@@ -12,47 +12,14 @@
   "errors": {
     "saveFailed": "保存失败"
   },
-  "telemetry": {
-    "title": "流水线遥测",
-    "description": "采集 token 用量、阶段耗时和子 Agent 活动以供诊断导出。默认开启。",
-    "toggleLabel": "启用流水线遥测",
-    "toggleDescription": "开启后，流水线任务的 OTEL 数据将在本地采集。在任意任务卡片上使用<mono>导出诊断</mono>按钮即可下载。",
-    "enabled": "已启用流水线遥测",
-    "disabled": "已禁用流水线遥测",
-    "saveFailed": "保存遥测设置失败"
-  },
-  "prePrompt": {
-    "title": "Rail 前置提示词",
-    "description": "追加到 implement rail 任务中的项目专属附加指令，位于规格上下文之后、开始执行之前。",
-    "label": "前置提示词",
-    "placeholder": "示例：优先采用增量修改，保持迁移向后兼容，并为每次 rail 变更添加测试。",
-    "helper": "用于应随每次 rail 实现运行附带的稳定项目指引。",
-    "saveButton": "保存前置提示词",
-    "cleared": "前置提示词已清除",
-    "saved": "前置提示词已保存",
-    "saveFailed": "保存前置提示词失败"
-  },
   "budget": {
-    "title": "预算",
-    "description": "为此项目设置每日支出上限。达到上限时运行会暂停。",
+    "title": "支出上限",
+    "description": "为此项目设置每日支出上限。上限用完期间，Rail 会等待。",
     "dailyLabel": "每日上限",
-    "dailyHelper": "支出按最近 24 小时计算。达到上限时运行会暂停。",
-    "perJobLabel": "单次运行成本提醒 (USD)",
-    "perJobHelper": "当此项目中的单次运行花费超过此金额时提醒你。",
-    "perJobPlaceholder": "如 0.50",
+    "dailyHelper": "支出按过去 24 小时计算。上限用完期间，Rail 会等待。",
     "invalidNumber": "请输入正数，或留空以禁用",
-    "perJobAlertDisabled": "单次运行成本提醒已关闭",
-    "alertSet": "已为超过 {{amount}} 的运行设置提醒",
-    "saveThresholdFailed": "保存阈值失败",
     "dailyCurrent": "当前每日 {{amount}}",
-    "dailyNone": "未设置每日上限",
-    "resumeOnDailyReset": {
-      "label": "每日重置时恢复因每日上限而暂停的运行",
-      "helper": "每日重置时，仅因每日上限而暂停的运行会在有空闲容量时自动继续。你暂停的运行，或仍受其自身单次运行上限限制的运行，会继续等待你。",
-      "enabled": "因每日上限暂停的运行将在每日重置时恢复",
-      "disabled": "因每日上限暂停的运行将等待你",
-      "saveFailed": "无法保存设置"
-    }
+    "dailyNone": "未设置每日上限"
   },
   "desktop": {
     "nav": {
@@ -76,14 +43,9 @@
     "description": "外观、AI 提供商、更新以及 Desktop 全局偏好设置。",
     "registeredProjects": "已注册项目",
     "noProjects": "尚未注册任何项目",
-    "techUrlDescription": "specrails-tech API 的基础 URL（默认：http://localhost:3000）",
-    "techUrlSaved": "specrails-tech URL 已保存",
-    "techUrlSaveFailed": "保存 URL 失败",
-    "budgetAlertsHeading": "预算与告警",
+    "budgetAlertsHeading": "支出上限",
     "dailyBudgetLabel": "全应用每日上限",
-    "dailyBudgetHelper": "所有项目共用一个每日支出上限。达到上限时运行会暂停。",
-    "perJobHelper": "当单次运行花费超过此金额时提醒你。留空则不提醒。",
-    "costAlertsDisabled": "成本提醒已关闭",
+    "dailyBudgetHelper": "所有项目共用一个每日支出上限。上限用完期间，Rail 会等待。",
     "projectRemoved": "项目已移除",
     "projectRemoveFailed": "移除项目失败",
     "onboardingHeading": "新手引导",
@@ -99,10 +61,9 @@
     "navLabel": "设置分区",
     "navGroups": {
       "personal": "个人",
-      "agents": "智能体",
+      "agents": "代理",
       "system": "系统"
     },
-    "unsavedChanges": "未保存的更改",
     "dailyBudgetCurrent": "当前每日 {{amount}}",
     "dailyBudgetNone": "未设置每日上限",
     "infoVersion": "版本"
@@ -110,9 +71,6 @@
   "webhooks": {
     "heading": "出站 Webhook",
     "description": "在 Desktop 事件发生时通知外部工具（Slack、Zapier、CI/CD）。设置密钥后，请求会通过 <code>X-Specrails-Signature</code> 进行签名。",
-    "eventJobCompleted": "任务完成",
-    "eventJobFailed": "任务失败",
-    "eventDailyBudgetExceeded": "超出每日预算",
     "disable": "禁用",
     "enable": "启用",
     "sendTestPing": "发送测试 ping",
@@ -130,7 +88,12 @@
     "testPingFailed": "发送测试 ping 失败",
     "removeConfirmTitle": "移除 Webhook？",
     "removeConfirmBody": "{{url}} 将不再接收 Desktop 事件。",
-    "urlLabel": "Webhook URL"
+    "urlLabel": "Webhook URL",
+    "eventSpecStarted": "Spec 已开始",
+    "eventSpecDelivered": "Spec 已交付",
+    "eventSpecStopped": "Spec 已停止",
+    "eventSpecClosed": "Spec 已关闭",
+    "eventSpecDiscarded": "Spec 已丢弃"
   },
   "terminal": {
     "title": "终端面板",
@@ -157,7 +120,7 @@
   "codeSection": {
     "heading": "代码板块",
     "summaryLanguage": "摘要语言",
-    "monthlyBudget": "每月预算（USD）",
+    "monthlyBudget": "每月上限（USD）",
     "budgetHelper": "每个自然月 `surface=file-summary` 支出的上限。用户手动发起的重新生成可超出此限制。"
   },
   "appearance": {
@@ -180,7 +143,7 @@
   },
   "mobile": {
     "heading": "移动伴侣",
-    "description": "通过手机上的 Specrails Companion 应用控制 Specrails，完全经由本地网络。默认关闭。已配对的手机可以在收件箱中回答问题、恢复、重试并创建草稿 PR，具体取决于 MCP 权限级别；合并、丢弃和设置仍只能在这台电脑上操作。",
+    "description": "通过手机上的 Specrails Companion 应用控制 Specrails，完全经由本地网络。默认关闭。已配对的手机可以跟进你的任务和 Spec、回答问题、决定修订并交付，具体取决于 MCP 权限级别；合并、丢弃和设置仍只能在这台电脑上操作。",
     "accessOn": "移动访问已开启",
     "accessOff": "移动访问已关闭",
     "listeningOnPort": "正在监听端口 {{port}}",
@@ -219,9 +182,27 @@
     "paired": "✓ 已配对",
     "pairedToast": "网页伴侣已配对",
     "answerRejected": "桌面端拒绝了该码。请重新生成一个并重试。",
-    "copyCode": "复制配对码",
-    "codeCopied": "配对码已复制",
     "cancel": "取消"
+  },
+  "pairCode": {
+    "description": "在手机上打开 Companion，选择“用代码配对”，然后输入此代码。",
+    "typeIt": "在 Companion 中输入此代码",
+    "codeLabel": "配对代码：{{code}}",
+    "expiresIn": "有效时间：{{time}}",
+    "connecting": "手机正在连接…",
+    "confirmTitle": "“{{device}}”请求配对",
+    "confirmCheck": "请确认手机上显示的是这个数字：",
+    "checkLabel": "校验数字：{{check}}",
+    "confirmWarning": "只有确认是你的手机且数字相同时才配对。",
+    "approve": "配对",
+    "decline": "拒绝",
+    "denied": "已拒绝配对，未配对任何设备。",
+    "expired": "代码已过期。请获取新代码再配对。",
+    "failed": "手机无法连接。请获取新代码后重试。",
+    "newCode": "新代码",
+    "startFailed": "无法开始配对：{{error}}",
+    "useQr": "改用二维码配对",
+    "useCode": "改用代码配对"
   },
   "coreUpdate": {
     "heading": "Specrails Core",
@@ -251,7 +232,16 @@
     "stableFallback": "specrails-core 尚无稳定版本，因此 Core 暂时跟随最新。",
     "updateFailed": "Core 更新失败",
     "checkFailed": "检查更新失败",
-    "loadError": "无法刷新 Core 状态。"
+    "loadError": "无法刷新 Core 状态。",
+    "autoLabel": "自动更新 Core",
+    "autoOnHint": "在没有任务运行时，安装此 Desktop 支持的最新 Core。",
+    "autoOffHint": "在此处手动更新之前，Core 保持当前版本。",
+    "autoWaiting": "Core {{version}} 将在没有任务运行时安装。",
+    "autoDeveloperCore": "Desktop 使用开发版 Core 时，自动更新处于关闭状态。",
+    "needsNewerDesktop": "Core {{version}} 需要更新版本的 Specrails Desktop。更新 Desktop 即可获取。",
+    "autoOn": "Core 将自动更新",
+    "autoOff": "Core 自动更新已关闭",
+    "autoSaveFailed": "无法保存 Core 更新设置"
   },
   "updateChannel": {
     "heading": "更新通道",
@@ -283,14 +273,14 @@
   },
   "projectDialog": {
     "title": "{{name}} — 设置",
-    "description": "项目级配置：提示词、分支、环境、预算、遥测、规则和终端。",
+    "description": "项目级配置：提示词、分支、环境、上限、代理审计、规则和终端。",
     "nav": {
       "general": "常规",
       "agentInstructions": "代理指令",
       "branch": "分支",
       "environment": "环境",
-      "budget": "预算",
-      "telemetry": "遥测",
+      "budget": "支出上限",
+      "audit": "代理审计",
       "terminal": "终端",
       "agentRuntime": "验证命令",
       "subagents": "子代理",
@@ -310,7 +300,7 @@
   },
   "worktreeEnv": {
     "title": "Worktree 环境",
-    "description": "选择此项目传递给 rail job 和隔离 loop worktree 的环境变量名称。只保存名称；值会在运行开始时读取，如果 Desktop 进程中缺失，会尝试从 login shell 恢复。",
+    "description": "选择此项目传给构建其 Spec 的代理（在各自检出副本中）的环境变量名称。只保存名称；值在代理启动时读取，若桌面进程缺少则从登录 shell 恢复。",
     "label": "环境变量",
     "placeholder": "NODE_AUTH_TOKEN",
     "helper": "按 Enter 或添加。可以粘贴多个用逗号或空格分隔的名称。",
@@ -333,7 +323,7 @@
     "hint": {
       "defaultShell": "你的登录 shell",
       "inherited": "在 Specrails 启动时的环境中可用。",
-      "recovered": "已从 {{shell}} 恢复。运行会自动获得它；值从不显示。",
+      "recovered": "已从 {{shell}} 恢复。代理会自动获得它；值永远不会显示。",
       "notDefined": "{{shell}} 没有导出 {{name}}。请在 shell 配置文件中添加 export，然后重新检查。",
       "notDefinedInherited": "{{name}} 未在 Specrails 启动时的环境中设置。请在那里设置并重启 Specrails。",
       "probeTimeout": "{{shell}} 启动耗时超过 {{seconds}} 秒。请精简配置文件或调高 SPECRAILS_LOGIN_SHELL_TIMEOUT_MS，然后重新检查。",
@@ -344,70 +334,41 @@
     "checking": "检查中…",
     "lastChecked": "上次检查于 {{time}}",
     "statusUnavailable": "无法读取环境状态。",
-    "unresolvedTitle": "以下变量缺失时运行仍会开始："
+    "unresolvedTitle": "代理启动时将缺少以下变量："
   },
   "agentEnv": {
-    "title": "智能体环境",
-    "description": "选择此项目的智能体（Rail 作业、循环、任务、聊天和规格助手）接收哪些环境变量。",
+    "title": "代理环境",
+    "description": "选择此项目的代理会收到哪些环境变量：Spec 构建、任务、聊天和 spec 助手。",
     "modes": {
       "inherit": {
         "label": "继承（默认）",
-        "description": "智能体接收 Specrails 启动时的完整环境，以及上方的名称。与之前的行为相同。"
+        "description": "代理接收 Specrails 启动时的完整环境，以及上方的名称。与之前的行为相同。"
       },
       "minimal": {
         "label": "最小",
-        "description": "智能体只接收允许列表（PATH、HOME、区域设置、临时目录、终端、代理和证书）、Specrails 自身的变量、所选提供商的登录变量以及上方的名称。其他内容（例如云或数据库凭据）不会传递。"
+        "description": "代理只接收允许列表（PATH、HOME、区域设置、临时目录、终端、代理和证书）、Specrails 自身的变量、所选提供商的登录变量以及上方的名称。其他内容（例如云或数据库凭据）不会传递。"
       }
     },
     "saved": {
-      "inherit": "智能体继承完整环境",
-      "minimal": "智能体现在接收最小环境"
+      "inherit": "代理继承完整环境",
+      "minimal": "代理现在接收最小环境"
     },
-    "saveFailed": "无法保存智能体环境",
+    "saveFailed": "无法保存代理环境",
     "namesTitle": "最小模式下传递的变量",
-    "shared": "所有智能体",
+    "shared": "所有代理",
     "passthrough": "项目名称（上方）",
     "noPassthrough": "未配置项目名称。",
     "provider": "{{provider}} 额外接收",
     "noProviderNames": "当前未设置（接受 {{patterns}}）。",
-    "namesHelp": "只显示名称，从不显示值。更改适用于之后启动的智能体；已打开的任务会话在重启前保留原环境。如果某个工具需要其他变量，请在上方添加其名称。",
+    "namesHelp": "只显示名称，从不显示值。更改适用于之后启动的代理；已打开的任务会话在重启前保留原环境。如果某个工具需要其他变量，请在上方添加其名称。",
     "statusUnavailable": "无法读取变量列表。"
-  },
-  "gradleProperties": {
-    "title": "Test in Mobile Device 的 Gradle 属性",
-    "description": "Specrails 在设备上运行应用时，此项目的 Android 构建作为 Gradle 项目属性收到的属性文件。适用于把每个 flavor 的配置（API 主机、SDK id）放在属性文件里的项目。",
-    "modes": {
-      "auto": {
-        "label": "自动（默认）",
-        "description": "所构建 flavor 的、由 git 跟踪的 properties/<flavor>.properties（项目有该文件时）。"
-      },
-      "file": {
-        "label": "指定文件",
-        "description": "此仓库中的一个属性文件，用于所有 flavor。"
-      },
-      "none": {
-        "label": "无",
-        "description": "不向构建传递任何内容。"
-      }
-    },
-    "automaticFound": "{{flavor}} 的构建现在会收到 {{file}}。",
-    "automaticNone": "此项目没有与 Specrails 所构建 flavor 对应的、由 git 跟踪的 properties/<flavor>.properties：不传递任何内容。",
-    "fileLabel": "属性文件（仓库内的路径）",
-    "fileHelp": "文件不在工作副本中时，构建会停止并给出相应提示。",
-    "browse": "浏览…",
-    "browseTitle": "选择此项目的属性文件",
-    "save": "保存",
-    "saved": "Gradle 属性设置已保存",
-    "saveFailed": "无法保存 Gradle 属性设置",
-    "outside": "该文件在此项目的仓库之外。请选择仓库内的文件。",
-    "help": "Specrails 通过项目之外的 Gradle 初始化脚本传递这些键：项目的文件不会改变，构建已定义的属性（-P、gradle.properties）保持原值。运行日志只写文件名，从不写值。"
   },
   "effects": {
     "heading": "效果",
     "description": "应用中的视觉点缀，每一项都可以在这里关闭。",
     "thinkingHalo": {
       "label": "代理输入框的思考光环",
-      "description": "代理思考或书写时，构建器的环绕光环会围绕输入框发光：回合开始时淡入，回复结束时淡出。"
+      "description": "代理思考或输写时，输入框周围会有一圈环绕光晕——回合开始时淡入，回复完成后淡出。"
     },
     "reducedMotion": "遵循系统的减少动态效果设置：光环将保持为静态光晕。",
     "preview": "预览",
@@ -423,9 +384,9 @@
     "disabled": "已关闭子代理",
     "saveFailed": "无法保存子代理设置",
     "project": {
-      "description": "允许此项目的任务、探索和细化代理使用子代理。默认开启。",
+      "description": "允许此项目的代理使用子代理。默认开启。",
       "toggleLabel": "在此项目中允许子代理",
-      "explainScope": "不影响 Implement 流水线。正在运行子代理的任务会在子代理完成后应用更改。"
+      "explainScope": "正在运行子代理的任务会在子代理完成后应用更改。"
     },
     "global": {
       "description": "允许不属于任何项目的任务使用子代理。默认开启。",
@@ -435,9 +396,9 @@
     "runtime": {
       "label": "子代理运行方式",
       "same": "与任务代理相同",
-      "sameHint": "子代理使用任务代理的提供方、模型和推理强度，由其自身 CLI 原生启动。",
-      "chosenHint": "使用 {{provider}} 的任务会以此模型启动自己的子代理。使用其他提供方时，由 Specrails 在 {{provider}} 上启动它们。",
-      "providerLabel": "子代理提供方",
+      "sameHint": "子代理使用任务代理的提供商、模型和推理强度，由其自身 CLI 原生启动。",
+      "chosenHint": "使用 {{provider}} 的任务会以此模型启动自己的子代理。使用其他提供商时，由 Specrails 在 {{provider}} 上启动它们。",
+      "providerLabel": "子代理提供商",
       "modelLabel": "子代理模型",
       "effortLabel": "子代理推理强度",
       "claudeEffortHint": "Claude 自身的子代理会忽略推理强度；由 Specrails 启动时才会生效。",
@@ -445,9 +406,9 @@
       "reset": "子代理重新跟随任务代理",
       "confirm": {
         "title": "使用 {{provider}} 运行子代理？",
-        "body": "在使用其他提供方的任务中，子代理不再是原生的：Specrails 会将每个子代理作为独立的 {{provider}} 会话启动，而不是由任务的 CLI 启动。",
+        "body": "在使用其他提供商的任务中，子代理不再是原生的：Specrails 会将每个子代理作为独立的 {{provider}} 会话启动，而不是由任务的 CLI 启动。",
         "cost": "更慢，可能更贵：每个子代理都冷启动，无法共享与任务代理的提示缓存。",
-        "control": "更多控制和灵活性：混用提供方、选择模型和推理强度、查看每个子代理的真实成本，并在任务回复后继续工作。",
+        "control": "更多控制和灵活性：混用提供商、选择模型和推理强度、查看每个子代理的真实成本，并在任务回复后继续工作。",
         "native": "已经使用 {{provider}} 的任务会保留原生子代理，并使用此模型和推理强度。",
         "cancel": "保持与任务相同",
         "accept": "使用 {{provider}}"
@@ -455,51 +416,20 @@
     }
   },
   "agentAudit": {
-    "title": "智能体操作审计日志",
-    "description": "按项目记录智能体读取、写入、执行、通过 MCP 调用或获取的内容——可从每个任务和评审包导出为 JSONL 或 CSV。",
+    "title": "代理操作审计日志",
+    "description": "按项目记录代理读取、写入、执行、通过 MCP 调用或获取的内容——可导出为 JSONL 或 CSV。",
     "retentionLabel": "保留条目",
     "daysUnit": "天",
-    "caveat": "旧条目会在启动时及每天清理。读取的完整程度取决于各提供方的输出流；从不保存文件内容或环境变量值。",
+    "caveat": "旧条目会在启动时及每天清理。读取的完整程度取决于各提供商的输出流；从不保存文件内容或环境变量值。",
     "save": "保存保留期",
-    "saved_one": "智能体操作保留 {{count}} 天",
-    "saved_other": "智能体操作保留 {{count}} 天",
+    "saved_one": "代理操作保留 {{count}} 天",
+    "saved_other": "代理操作保留 {{count}} 天",
     "saveFailed": "无法保存审计日志的保留期",
     "invalidDays": "请输入 1 到 {{max}} 之间的整数天数"
   },
-  "reviewWip": {
-    "title": "评审上限",
-    "description": "限制同时等待你评审的交付数量,避免新工作堆积得比你决定的速度更快。",
-    "label": "等待评审的交付数",
-    "help": "建议设为 {{suggested}}:足以在你评审时让 Rail 保持忙碌。运行中的交付、未决定的交付以及应用创建的打开 PR 都会计入。对已有交付的修改始终允许。留空表示不设上限。",
-    "placeholder": "不设上限",
-    "useSuggested": "使用 {{suggested}}",
-    "invalid": "请输入 1 到 {{max}} 之间的整数,或留空表示不设上限。",
-    "saved_one": "评审上限已设为 {{count}}",
-    "saved_other": "评审上限已设为 {{count}}",
-    "removed": "已移除评审上限",
-    "saveFailed": "无法保存评审上限"
-  },
-  "anchoring": {
-    "title": "在现有项目中落地",
-    "description": "帮助运行尊重项目既有做法的可选行为。每一项都需要支持它的 Core。",
-    "coreRequired": "已安装的 Core 尚不支持此功能。请更新 Core 以启用。",
-    "saveFailed": "无法保存设置",
-    "jiraPostClarifications": {
-      "label": "将架构师的澄清问题发布到 Jira",
-      "description": "当运行因架构师的问题而暂停，或基于假设继续时，将其作为评论发布到关联的 Jira 工单。在那里的回复会作为澄清记录到规格上。",
-      "enabled": "澄清问题将发布到 Jira",
-      "disabled": "澄清问题将保留在 Specrails 中"
-    },
-    "baselineOnTouch": {
-      "label": "触及时建立基线",
-      "description": "当变更触及没有任何规格描述的代码时，先编写特征测试（在未修改的代码上证明）和一份最小的现状规格。会增加成本，并单独显示。",
-      "enabled": "已启用触及时建立基线",
-      "disabled": "已停用触及时建立基线"
-    }
-  },
   "rules": {
     "title": "项目规则",
-    "description": "项目已运行的检查，以及每条书面规则，分为已强制执行、可自动化或仅限人工。仅限人工的规则会出现在每个评审包中。",
+    "description": "此项目已运行的检查以及每条书面规则，分为已强制、可自动化或仅限人工。",
     "rerun": "重新盘点",
     "running": "正在盘点…",
     "coreRequired": "已安装的 Core 不支持规则盘点。请更新 Core 后再运行。",
@@ -507,8 +437,8 @@
     "invalid": "无法读取规则文件：{{message}}",
     "inventoryDone": "规则盘点已更新",
     "inventoryFailed": "规则盘点失败",
-    "specCreated": "已创建规格 #{{id}}",
-    "specFailed": "无法创建规格",
+    "specCreated": "已创建 Spec #{{id}}",
+    "specFailed": "无法创建 Spec",
     "status": {
       "automatable": "可自动化",
       "humanOnly": "仅限人工",
@@ -520,11 +450,11 @@
     "gatesHint": "未配置验证检查时，简单的关卡命令会在 Agent Runtime 设置中优先作为验证检查提供。",
     "enforcedBy": "由 {{check}} 强制执行",
     "proposedCheck": "建议的检查：{{check}}",
-    "createSpec": "创建规格",
+    "createSpec": "创建 Spec",
     "dropped_other": "{{count}} 个条目不符合格式，已跳过",
     "classification": {
-      "offline": "规则是离线盘点的，尚未分类。请在配置提供方后重新盘点。",
-      "unavailable": "未配置用于分类规则的提供方。",
+      "offline": "规则是离线盘点的，尚未分类。请在配置提供商后重新盘点。",
+      "unavailable": "未配置用于分类规则的提供商。",
       "failed": "规则分类失败。",
       "empty": "未找到书面规则。",
       "unknown": "规则尚未分类。"
@@ -539,27 +469,16 @@
       "setupDone": "已在设置后自动生成清单。"
     }
   },
-  "editorSection": {
-    "heading": "编辑器",
-    "description": "评审包中“在编辑器中打开”所使用的编辑器。保存在这台电脑上。",
-    "label": "打开文件的编辑器",
-    "names": {
-      "vscode": "VS Code",
-      "cursor": "Cursor",
-      "jetbrains": "JetBrains IDE"
-    }
-  },
-  "budgetMoved": "上限在 分析 ▸ 预算 中编辑。",
-  "openBudget": "打开预算",
-  "openSettings": "打开设置",
+  "budgetMoved": "上限在 分析 ▸ 支出上限 中编辑。",
+  "openBudget": "打开支出上限",
   "accessibility": {
     "density": {
       "title": "密度",
-      "description": "卡片和行占用的空间。适用于看板、作业列表和作业过程。已保存的看板视图保留自己的布局。",
+      "description": "卡片和行占用的空间。适用于看板及其列表。已保存的看板视图仍保留自己的布局。",
       "comfortable": "舒适",
       "comfortableHint": "宽松的卡片和行",
       "compact": "紧凑",
-      "compactHint": "屏幕上显示更多规格和行",
+      "compactHint": "屏幕上显示更多 Spec 和行",
       "resetBoard": "同时用于看板",
       "resetBoardDone": "此项目的看板现在遵循该设置。"
     },
@@ -576,20 +495,20 @@
   },
   "missionConnectors": {
     "title": "任务中的连接器",
-    "description": "任务可以使用你在各个提供方中已配置的连接器和 MCP 服务器。它们默认全部开启；关闭任务不需要的即可。",
+    "description": "任务可以使用你在各个提供商中已配置的连接器和 MCP 服务器。它们默认全部开启；关闭任务不需要的即可。",
     "refresh": "刷新",
     "measure": "测量大小",
     "measuring": "正在测量…",
-    "loadFailed": "无法列出提供方的连接器。",
+    "loadFailed": "无法列出提供商的连接器。",
     "measureFailed": "无法测量连接器。",
     "saveFailed": "无法更新 {{name}}。",
-    "empty": "你的提供方中没有找到连接器或 MCP 服务器。",
-    "appliesNextTurn": "更改从任务的下一轮开始生效。那一轮会重建一次提供方的提示缓存，因此费用会稍高。",
+    "empty": "你的提供商中没有找到连接器或 MCP 服务器。",
+    "appliesNextTurn": "更改从任务的下一轮开始生效。那一轮会重建一次提供商的提示缓存，因此费用会稍高。",
     "claudeListStale": "Claude Code 没有响应，此列表显示的是它记住的账户连接器。",
     "waitsForToolSearch": "当 Claude 能按需查找工具后，Claude 任务才会加载你自己的 MCP 服务器（需要更新 Core）。",
     "notLoadedYet": "尚未加载",
     "toggleLabel": "在 {{provider}} 任务中使用 {{name}}",
-    "sizeTitle": "提供方完整发送工具定义时的大致大小",
+    "sizeTitle": "提供商完整发送工具定义时的大致大小",
     "size_one": "{{count}} 个工具 · 约 {{tokens}} 个 token",
     "size_other": "{{count}} 个工具 · 约 {{tokens}} 个 token",
     "kind": {
@@ -597,7 +516,7 @@
       "mcp-server": "MCP 服务器"
     },
     "status": {
-      "needsAuth": "需要在提供方中登录",
+      "needsAuth": "需要在提供商中登录",
       "failed": "未能连接"
     },
     "lock": {
@@ -608,7 +527,7 @@
     },
     "providerNote": {
       "claude": "claude.ai 账户连接器以及 ~/.claude.json 中的 MCP 服务器。Claude 每次请求都会发送连接器的完整工具定义。",
-      "codex": "~/.codex/config.toml 中的服务器。Codex 仅在智能体查找时才加载工具定义。",
+      "codex": "~/.codex/config.toml 中的服务器。Codex 仅在代理查找时才加载工具定义。",
       "gemini": "~/.gemini/settings.json 中的服务器。",
       "kimi": "~/.kimi-code/mcp.json 中的服务器。"
     }
@@ -630,15 +549,15 @@
       },
       "failed": {
         "label": "失败",
-        "hint": "某次运行失败、被阻塞或停止推进"
+        "hint": "独自构建的 Spec 已停止"
       },
       "budget": {
         "label": "支出上限",
-        "hint": "某次运行因预算、支出上限或提供商的用量上限而暂停"
+        "hint": "Rail 因支出上限或提供商用量上限而等待"
       },
       "done": {
-        "label": "已完成的作业",
-        "hint": "某个作业已完成（仅在你离开应用时）"
+        "label": "已交付的 Spec",
+        "hint": "有 Spec 已交付（仅在你离开应用时）"
       }
     },
     "sound": "播放声音",
@@ -650,50 +569,38 @@
     "projectsDescription": "关闭某个项目即可将其通知静音。它的项目仍会显示在收件箱中。",
     "saveFailed": "无法保存通知设置"
   },
-  "autoContinue": {
-    "title": "继续失败的运行",
-    "description": "当运行因 Specrails 知道如何修复的原因失败时，它会自动继续一次，并在运行历史中注明。",
-    "toggleLabel": "自动继续一次",
-    "stateOn": "开启：Specrails 会对可修复的失败自动继续一次。",
-    "stateOff": "关闭：失败的运行会等你手动继续。",
-    "explainWhen": "未完成的任务、缺少的工具、提供方的临时错误或停滞：下一次尝试会保留全部工作，并获得所需的指引。",
-    "explainNever": "凭据或密钥、策略拒绝、支出上限、用量限制、你主动停止或同一失败重复出现时，绝不会自动继续。",
-    "enabled": "Specrails 将对可修复的失败自动继续一次",
-    "disabled": "失败的运行将等你处理",
-    "saveFailed": "无法保存该设置"
-  },
-  "mobileFlows": {
-    "title": "探索模式之外的应用流程",
-    "description": "任务代理可以保存应用流程(.tapflow/flows/ 中的 Tapflow UI 测试)的位置。",
-    "toggleLabel": "允许在探索模式之外保存应用流程",
-    "stateOn": "开启:在 Intent 之外，代理也可以在项目的检出目录中保存和删除流程。",
-    "stateOff": "关闭:代理只在 Intent(探索)中保存流程。",
-    "explainIntent": "在 Intent 中，流程始终放在其 worktree 里，并随其交付(PR 或本地合并)一起提交。",
-    "explainOutside": "在 Intent 之外，流程会以未提交的状态写入项目当前检出的分支(例如 main):在有人提交之前，它不属于任何交付。",
-    "enabled": "已允许在探索模式之外保存应用流程",
-    "disabled": "应用流程仅在探索模式中",
-    "saveFailed": "无法保存应用流程设置"
-  },
-  "machineInstalls": {
-    "title": "已记住的安装",
-    "description": "你为某次运行批准过的全机安装。Specrails 会不再询问直接重新执行；撤销后下次会再询问。",
-    "empty": "尚未记住任何安装。当运行需要在全机安装工具时，会先询问你。",
-    "approvedAt": "批准于 {{date}}",
-    "uses_one": "使用 1 次",
-    "uses_other": "使用 {{count}} 次",
-    "revoke": "撤销",
-    "revoked": "已撤销批准。再次执行前 Specrails 会先询问。",
-    "revokeFailed": "无法撤销批准",
-    "loadFailed": "无法加载已记住的安装"
-  },
   "envFiles": {
-    "title": "运行中的环境文件",
-    "description": "将此项目被 Git 忽略的 .env 文件（.env、.env.local、.env.test 及其他 .env.<名称>）从每个仓库复制到每次运行的工作树中，让需要它们的测试能够运行。默认关闭。",
-    "label": "将此项目的 .env 文件复制到运行中",
-    "consequence": "此项目运行中的智能体可以读取这些文件。它们绝不会被提交，也不会在评审中显示。",
-    "enabled": "运行现在会获得此项目的 .env 文件",
-    "disabled": "运行不再获得此项目的 .env 文件",
+    "title": "Spec 检出副本中的环境文件",
+    "description": "将此项目被 git 忽略的 .env 文件（.env、.env.local、.env.test 及其他 .env.<name>）从每个仓库复制到每个 Spec 的检出副本中，以便需要它们的测试可以运行。默认关闭。",
+    "label": "将此项目的 .env 文件复制到 Spec 检出副本中",
+    "consequence": "构建此项目 Spec 的代理可以读取这些文件。它们永远不会被提交，也不会在评审中显示。",
+    "enabled": "Spec 检出副本现在会获得此项目的 .env 文件",
+    "disabled": "Spec 检出副本不再获得此项目的 .env 文件",
     "saveFailed": "无法保存环境文件设置"
+  },
+  "executionSlots": {
+    "title": "执行槽位",
+    "description": "重任务(构建、完整测试套件、模拟器)在这台机器上轮流运行,而不是同时启动。添加类别之前保持关闭。",
+    "unavailable": "已安装的 Core 尚不支持执行槽位。此处保存的类别会在支持后生效。",
+    "usage": "代理通过 sr-slot 启动某个类别的每个命令;当该类别的槽位全部被占用时它会等待,并显示在队列中的位置。",
+    "empty": "没有类别:每个命令都会立即启动,与以前一样。",
+    "name": "名称",
+    "capacity": "槽位数",
+    "maxWait": "最长等待(秒)",
+    "maxWaitNone": "不限",
+    "machine": "由这台机器上的所有项目共享",
+    "commands": "命令",
+    "commandsHint": "以逗号分隔的可执行文件名。此项目的代理会自动通过其槽位运行它们。",
+    "match": "命令行",
+    "matchHint": "每行一个模式;* 匹配任意文本。代理若未使用 sr-slot 运行匹配的命令行,会被要求包装它。",
+    "remove": "移除 {{name}}",
+    "addPreset": "添加 heavy 预设",
+    "presetHint": "全机共用一个重任务槽位",
+    "addClass": "添加类别",
+    "save": "保存",
+    "saved": "执行槽位已保存",
+    "saveFailed": "无法保存执行槽位",
+    "invalid": "请检查每个类别:名称由小写字母、数字和 - 组成,槽位数 1 到 16,等待时间为整数秒或留空。"
   },
   "missionAgent": {
     "title": "任务代理",
@@ -723,7 +630,7 @@
   },
   "projectAgentInstructions": {
     "title": "代理指令",
-    "description": "Specrails 代理在此项目中如何思考和工作：在任务中以及在 Intent 中编程时。",
+    "description": "Specrails 代理在此项目中如何思考和工作：在任务中以及构建 Spec 时。",
     "effective": {
       "label": "代理遵循",
       "project": "此项目的指令",
@@ -749,7 +656,7 @@
       "empty": "请编写指令，或选择“使用全局指令”。",
       "count": "{{count}} / {{max}} 个字符"
     },
-    "scope": "从下一次任务或 Intent 回合开始生效。绝不会放宽权限、确认或规格关卡。",
+    "scope": "从下一次任务或 Intent 回合开始生效。绝不会放宽权限、确认或 Spec 关卡。",
     "storage": "保存在仓库之外：",
     "updated": "更新于 {{when}}",
     "save": "保存",
@@ -763,6 +670,93 @@
       "descriptionGlobal": "其指令将被删除，代理在此项目中重新使用全局指令。",
       "descriptionNone": "其指令将被删除。由于没有全局指令，代理将仅使用其基础行为。",
       "confirm": "删除并使用全局指令"
+    }
+  },
+  "sessionRenewal": {
+    "title": "在计划步骤时开启新会话",
+    "label": "在新会话中继续构建 spec",
+    "hint": "较长的 spec 构建会话每次请求都会重读全部上下文。超过任一阈值后的下一个计划步骤，代理会写下交接并在同一分支的新会话中继续。默认开启；普通任务不受影响。",
+    "projectHint": "可选。为此项目的 spec 构建覆盖应用设置。",
+    "modeLabel": "何时在新会话中继续",
+    "mode": {
+      "inherit": "与应用相同",
+      "stepBoundary": "在超过阈值后的计划步骤",
+      "off": "从不"
+    },
+    "atPercent": "已用上下文",
+    "atTokens": "或上下文大小",
+    "thousandTokens": "千 token",
+    "tokensHint": "以先达到者为准。上下文窗口越大，每次请求成本越高，因此即使占比较低也会应用大小上限。",
+    "saveFailed": "无法保存新会话设置"
+  },
+  "interfaceLevel": {
+    "title": "界面",
+    "description": "新安装从聊天开始，就像在 Claude Code 或 Codex 中一样。看板、spec 和 Rail 会在有用时出现，用过之后不再隐藏。",
+    "auto": "根据我的使用调整",
+    "autoHint": "概念在有用时出现",
+    "full": "显示全部",
+    "fullHint": "从一开始显示所有区域",
+    "existing": "此安装此前已在使用，因此保留完整界面。",
+    "tipsTitle": "给从 Claude Code 或 Codex 过来的人的提示",
+    "resetHints": "再次显示提示",
+    "resetHintsDone": "下次遇到每个概念时，提示会再次出现。",
+    "failed": "无法保存界面设置。",
+    "loadFailed": "无法读取界面设置。"
+  },
+  "userEnvironment": {
+    "line": "正在使用{{parts}}",
+    "provider": "你的 {{provider}} 配置:{{items}}",
+    "notCarried": "你的 {{provider}} 配置未带入",
+    "details": "详情",
+    "hide": "隐藏详情",
+    "more": "另有 {{count}} 个",
+    "project": "本项目自有:{{items}}",
+    "conflictsTitle": "Specrails 有意设定",
+    "carryLabel": "将我的 Claude Code 配置带入 Specrails 会话",
+    "carryHint": "任务（及其实时构建的 Spec）会获得你的 hooks（与 Specrails 的安全 hook 并存）、插件、skills、子代理、命令和 CLAUDE.md。独自构建的 Spec 保留 Specrails 自己的配置。",
+    "saveFailed": "无法保存该设置",
+    "count": {
+      "mcpServers_one": "{{count}} 个 MCP 服务器",
+      "mcpServers_other": "{{count}} 个 MCP 服务器",
+      "skills_one": "{{count}} 个技能",
+      "skills_other": "{{count}} 个技能",
+      "commands_one": "{{count}} 个命令",
+      "commands_other": "{{count}} 个命令",
+      "agents_one": "{{count}} 个子代理",
+      "agents_other": "{{count}} 个子代理",
+      "plugins_one": "{{count}} 个插件",
+      "plugins_other": "{{count}} 个插件",
+      "hooks_one": "{{count}} 个钩子",
+      "hooks_other": "{{count}} 个钩子"
+    },
+    "kinds": {
+      "instructions": "指令",
+      "mcpServers": "MCP 服务器",
+      "skills": "技能",
+      "commands": "命令",
+      "agents": "子代理",
+      "plugins": "插件",
+      "hooks": "钩子"
+    },
+    "sessions": {
+      "carried": "已带入任务。",
+      "native": "每个 Specrails 会话都会原生读取。",
+      "off": "未带入:已关闭。"
+    },
+    "conflict": {
+      "model": "模型 {{yours}}:会话使用在 Specrails 中选择的模型。",
+      "effort": "推理强度 {{yours}}:会话使用在 Specrails 中选择的强度。",
+      "permission_mode": "权限模式 {{yours}}：Specrails 按界面设置自己的模式（任务只读，在 Intent 和 Spec 检出副本中完全访问，并叠加其安全 hook）。",
+      "permission_rules": "{{yours}} 条权限规则未带入:一次询问会卡住无人值守的会话。",
+      "output_style": "输出风格 {{yours}}:会话使用 Specrails 自己的系统提示。",
+      "approval_policy": "审批策略 {{yours}}:会话以 never 运行,由 Specrails 自己的检查决定。",
+      "sandbox_mode": "沙箱 {{yours}}:Specrails 按场景选择沙箱。",
+      "env_not_carried": "设置中的 {{yours}} 个 env 变量不会复制到会话文件夹(其值可能是密钥)。",
+      "hooks_disabled": "你的设置关闭了所有钩子,因此不会带入任何钩子。",
+      "specrails_mcp_duplicate": "{{yours}} 是 Specrails 自己的 MCP 服务器:会话使用它们自己的。",
+      "mcp_off_in_specrails": "在 Specrails 中已关闭(连接器或本项目的服务器):{{yours}}。",
+      "local_mcp_not_loaded": "仅添加到本项目的服务器(claude mcp add)不会加载:{{yours}}。",
+      "carry_off": "带入你的配置已关闭。"
     }
   }
 }

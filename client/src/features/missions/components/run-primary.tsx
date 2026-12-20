@@ -25,15 +25,15 @@ import { createContext, forwardRef, useContext, useEffect, useRef, type ButtonHT
  * with a color: PRIMARY_ACTION is the primary accent; a mode passes its own
  * (Intent: accent-intent) on the same shape.
  */
-export const PRIMARY_ACTION_SHAPE =
+const PRIMARY_ACTION_SHAPE =
   'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-control px-2.5 text-xs font-semibold shadow-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50'
 
 export const PRIMARY_ACTION =
   `${PRIMARY_ACTION_SHAPE} bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring/60`
 
-export type RunPrimaryKind = 'outward' | 'local'
+type RunPrimaryKind = 'outward' | 'local'
 
-export interface RunPrimaryDeclaration {
+interface RunPrimaryDeclaration {
   /** Stable id of the action within its card ("create-pr", "relaunch"). */
   id: string
   /** The words of the action (the card's own label). */
@@ -77,7 +77,7 @@ export function bestRunPrimary(actions: Iterable<RunPrimaryAction>): RunPrimaryA
  * Declares (or withdraws, with null) the run's primary action. The handler and
  * focus target may change every render; only the visible fields re-declare.
  */
-export function useRunPrimary(action: (RunPrimaryDeclaration & { disabled?: boolean; run: () => void; focus: () => void }) | null): void {
+function useRunPrimary(action: (RunPrimaryDeclaration & { disabled?: boolean; run: () => void; focus: () => void }) | null): void {
   const registry = useContext(RunPrimaryContext)
   const owner = useRef<symbol>(Symbol('run-primary'))
   const latest = useRef(action)

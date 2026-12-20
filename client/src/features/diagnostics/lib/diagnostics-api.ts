@@ -5,7 +5,7 @@
 import { API_ORIGIN } from '../../../lib/origin'
 import { ApiResponseError, requestJson } from '../../../lib/api-response'
 
-export interface ReportFile {
+interface ReportFile {
   name: string
   description: string
   content: string
@@ -19,7 +19,7 @@ export interface ReportPreview {
   files: ReportFile[]
 }
 
-export type CrashOutcome = 'restarted' | 'stopped'
+type CrashOutcome = 'restarted' | 'stopped'
 
 export interface CrashNotice {
   id: string
@@ -33,13 +33,13 @@ export interface CrashNotice {
   maxRestarts: number
 }
 
-export interface CrashNoticeList {
+interface CrashNoticeList {
   available: boolean
   acknowledgedThroughMs: number
   notices: CrashNotice[]
 }
 
-export interface StallRecord {
+interface StallRecord {
   atMs: number
   durationMs: number
   operation: string | null

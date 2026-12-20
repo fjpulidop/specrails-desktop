@@ -2,20 +2,20 @@ import { journalCreated, journals, openJournalMission, recordJournalAction, type
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult, ServerNotification } from '@modelcontextprotocol/sdk/types.js'
 import { z, type ZodRawShape } from 'zod'
-import { toJsonSchemaCompat } from '@modelcontextprotocol/sdk/server/zod-json-schema-compat.js'
 import type { ProjectRow } from '../../../desktop-db'
 import type { WsMessage } from '../../../types'
 import { TIER_VALUE_KEY, tierRefusalMessage, type McpTier } from '../../mcp-tiers'
 import { verifyAgentCapability } from '../../agent-capability'
 import { AGENT_CAPABILITY_HEADER } from '../../../modules/missions/runtime/agent-tier'
 import { acknowledgeAgentInputsRead, acknowledgeAgentSteering, onAgentSteering, runWithAgentSteering } from '../../../modules/missions/runtime/agent-steering'
+import { personWroteSince } from '../../../modules/missions/runtime/person-messages'
 import { actionEnum } from '../../tools/actions'
-import { ALWAYS_LOAD_META_KEY, getActiveProject, recordMissionMcpAction, toolTierAllowed, type McpToolContext, type ToolHandlerExtra } from '../../tools/types'
+import { ALONE_DESTRUCTIVE_REFUSAL, ALWAYS_LOAD_META_KEY, getActiveProject, needsPersonYes, recordMissionMcpAction, toolTierAllowed, type McpToolContext, type ToolHandlerExtra } from '../../tools/types'
 import { shortHash } from './canonical'
-import { askPerson, bindingArgs, carriesSecret, confirmationLedger, readConfirmInClient, readConfirmThreshold, type ConfirmationLedger, type Preview, type VerifyFailure } from './confirm'
+import { askPerson, bindingArgs, carriesSecret, confirmationLedger, conversationConfirmationKey, readConfirmInClient, readConfirmThreshold, type ConfirmationLedger, type Preview, type VerifyFailure } from './confirm'
 import { askChoice, askOf, compactChoices, hasDecision, menuOtherOf, readChoicesInClient, withField, type ChoicePoint } from './choices'
 import { buildDecisionState, confirmNeeded, type ActionPolicy, type ConfirmClass, type DecisionState, type DecisionStateInput, type PolicyLookup } from './decision-state'
-import { V2ToolError, V2_OUTPUT_SCHEMA, failure, isV2Result, success, toCallToolResult, type TextMode, type V2Envelope, type V2Failure } from './envelope'
+import { V2ToolError, V2_OUTPUT_SCHEMA, failure, isV2Result, success, toCallToolResult, type TextMode, type V2Envelope } from './envelope'
 import { resolveNamedRef } from './named-refs'
 import { freeTextOf, hasMessage, resolveLang, translator, type Lang, type Translate } from './lang'
 import { requireProjectRow, resolveTarget, type RefKind, type Target } from './refs'
@@ -32,8 +32,8 @@ import { resolveView, type View } from './views'
  * the mission audit. Handlers only map arguments to the domain.
  */
 
-export type TierSpec = McpTier | ((args: Record<string, unknown>) => McpTier)
-export type ConfirmSpec = ConfirmClass | null | ((args: Record<string, unknown>) => ConfirmClass | null)
+type TierSpec = McpTier | ((args: Record<string, unknown>) => McpTier)
+type ConfirmSpec = ConfirmClass | null | ((args: Record<string, unknown>) => ConfirmClass | null)
 
 /** What a confirmable action's preview computes (fresh on every call). */
 export interface PreviewInput {
@@ -57,7 +57,7 @@ export interface V2ActionDef {
   /** One line for `specrails_system(help, describe)`. */
   doc?: string
   /**
-   * Admits a call the tier ladder would refuse, for a narrow case the action owns (e.g. a mission agent
+   * Admits a call the tier rules would refuse or hold for the person's yes, for a narrow case the action owns (e.g. a mission agent
    * acting inside its own active Intent session, which already granted it write in that worktree).
    */
   tierException?: (ctx: V2CallContext, args: Record<string, unknown>) => boolean
@@ -88,8 +88,6 @@ export interface V2ToolDef {
   alwaysLoad?: boolean
   /** Input fields besides `action` (use F.* from views.ts for the common ones). */
   fields: ZodRawShape
-  /** Tool-specific v1 argument names, applied before the global `V1_ARG_ALIASES` (same rules). */
-  v1Aliases?: ReadonlyArray<readonly [alias: string, field: string]>
   actions: Record<string, V2ActionDef>
 }
 
@@ -137,40 +135,17 @@ export function fieldValue(args: Record<string, unknown>, path: string): unknown
   return path.split('.').reduce<unknown>((value, key) => (value && typeof value === 'object' ? (value as Record<string, unknown>)[key] : undefined), args)
 }
 
-/**
- * v1 argument names that keep working on a v2 action of the same tool name
- * (`specrails_runs(get, jobId)`, `specrails_specs(search, q)`). Each alias maps
- * to the v2 field only when the tool declares that field, does not declare the
- * alias itself and the v2 field is absent; the alias is then removed, so the
- * required check, the handler and the confirmation binding see one shape.
- * The first present alias of a target wins (order below).
- */
-export const V1_ARG_ALIASES: ReadonlyArray<readonly [alias: string, field: string]> = [
-  ['projectId', 'project'],
-  ['q', 'query'],
-  ['id', 'ref'], ['jobId', 'ref'], ['itemId', 'ref'], ['runId', 'ref'], ['conversationId', 'ref'],
-]
-
 /** What people call a provider → its id ("on GPT" is Codex). Exact words only; anything else passes through. */
-export const PROVIDER_WORDS: Readonly<Record<string, string>> = { gpt: 'codex', openai: 'codex', chatgpt: 'codex', anthropic: 'claude', google: 'gemini' }
+const PROVIDER_WORDS: Readonly<Record<string, string>> = { gpt: 'codex', openai: 'codex', chatgpt: 'codex', anthropic: 'claude', google: 'gemini' }
 
-export function normalizeV1Args(def: Pick<V2ToolDef, 'fields' | 'v1Aliases'>, args: Record<string, unknown>): Record<string, unknown> {
-  let out = args
+/** A provider named by what people call it becomes its id; every other argument passes as sent. */
+function normalizeArgs(def: Pick<V2ToolDef, 'fields'>, args: Record<string, unknown>): Record<string, unknown> {
   const word = typeof args.provider === 'string' ? PROVIDER_WORDS[args.provider.trim().toLowerCase()] : undefined
-  if ('provider' in def.fields && word) out = { ...args, provider: word }
-  for (const [alias, field] of [...(def.v1Aliases ?? []), ...V1_ARG_ALIASES]) {
-    if (alias in def.fields || !(field in def.fields) || !present(out[alias])) continue
-    if (out === args) out = { ...args }
-    const value = out[alias]
-    delete out[alias]
-    if (present(out[field])) continue
-    out[field] = typeof value === 'number' ? String(value) : value
-  }
-  return out
+  return 'provider' in def.fields && word ? { ...args, provider: word } : args
 }
 
 /** `Needs: get, pause: ref; launch: target; answer: answer|optionId` — one line, grouped by signature. */
-export function actionNeedsBrief(def: Pick<V2ToolDef, 'actions'>): string | undefined {
+function actionNeedsBrief(def: Pick<V2ToolDef, 'actions'>): string | undefined {
   const groups = new Map<string, string[]>()
   for (const [action, spec] of Object.entries(def.actions)) {
     const parts = [...(spec.required ?? []), ...(spec.oneOf?.length ? [spec.oneOf.join('|')] : [])]
@@ -182,24 +157,12 @@ export function actionNeedsBrief(def: Pick<V2ToolDef, 'actions'>): string | unde
   return `Needs: ${[...groups].map(([fields, actions]) => `${actions.join(',')}: ${fields}`).join('; ')}`
 }
 
-/**
- * The advertised input object: `action` (advertised enum; `hiddenActions`
- * accepted at runtime for v1 aliases) plus the tool's fields. Loose, so v1
- * argument names reach the legacy delegate of a colliding tool.
- */
-export function wireInput(def: V2ToolDef, hiddenActions: readonly string[] = [], legacyShape?: ZodRawShape) {
+/** The advertised input object: `action` plus the tool's fields. Only `action` is required on the wire; per-action requirements are checked at runtime. */
+function wireInput(def: V2ToolDef) {
   const actions = Object.keys(def.actions) as [string, ...string[]]
   const brief = actionNeedsBrief(def)
-  const action = actionEnum(actions, hiddenActions)
-  // Only `action` is required on the wire; per-action requirements are checked at runtime.
+  const action = actionEnum(actions)
   const fields: Record<string, z.ZodTypeAny> = Object.fromEntries(Object.entries(def.fields as Record<string, z.ZodTypeAny>).map(([name, field]) => [name, field.optional()]))
-  // A field both versions define (e.g. v1 `confirm: true`) accepts either at runtime and advertises v2 only.
-  for (const [name, legacy] of Object.entries(legacyShape ?? {})) {
-    const own = fields[name]
-    if (!own || name === 'action') continue
-    const advertised = (toJsonSchemaCompat(z.object({ field: own })) as { properties?: Record<string, Record<string, unknown>> }).properties?.field ?? {}
-    fields[name] = z.union([own, legacy as z.ZodTypeAny]).optional().meta({ ...advertised, anyOf: undefined } as Record<string, unknown>)
-  }
   return z.object({ action: brief ? action.describe(brief) : action.meta({ description: undefined }), ...fields })
     .loose()
     .meta({ $schema: undefined } as Record<string, unknown>)
@@ -222,11 +185,11 @@ export interface V2SessionState extends JournalSessionState {
    * reading them into a model's context, so it is not held to a model's budget.
    */
   responseCapTokens?: number
-  /** The paired phone (the Companion app, first-party remote control): its own UI choices (a new mission's permission level) apply. */
+  /** The paired phone (the Companion app, first-party remote control): it renders whole screens (a bounded mission view, longer logs). */
   companion?: boolean
 }
 
-/** What a v2 handler receives: the v1 tool context plus the v2 helpers of this call. */
+/** What a handler receives: the tool context plus the helpers of this call. */
 export interface V2CallContext extends McpToolContext {
   sessionState: V2SessionState
   v2: {
@@ -252,8 +215,8 @@ export interface V2CallContext extends McpToolContext {
     catalog: V2Catalog
     /**
      * Runs another catalog call (an offer's `call`) through its registered
-     * callback: the target's own tier, required fields, confirmation protocol,
-     * size guard and legacy delegate apply, with this call's capability.
+     * callback: the target's own tier, required fields, confirmation protocol
+     * and size guard apply, with this call's capability.
      */
     dispatch(call: { tool: string; args: Record<string, unknown> }): Promise<V2Envelope>
     /** `notifications/progress` for the call's `_meta.progressToken`; a no-op when the client sent none. */
@@ -262,43 +225,22 @@ export interface V2CallContext extends McpToolContext {
 }
 
 /** The SDK's request extra, as far as v2 uses it. */
-export type V2HandlerExtra = ToolHandlerExtra & {
+type V2HandlerExtra = ToolHandlerExtra & {
   _meta?: { progressToken?: string | number } & Record<string, unknown>
   sendNotification?: (notification: ServerNotification) => Promise<void>
 }
 
 export type V2Callback = (args: Record<string, unknown>, extra?: V2HandlerExtra) => Promise<CallToolResult>
 
-/** A v1 envelope (legacy delegate result) read as a v2 one; v2 envelopes pass through. */
-export function envelopeOfResult(reply: CallToolResult): V2Envelope {
-  const value = (reply.structuredContent ?? {}) as Record<string, unknown>
-  if (value.v === 2) return value as unknown as V2Envelope
-  const summary = typeof value.summary === 'string' ? value.summary : ''
-  if (value.ok === false || reply.isError) {
-    const error = (value.error && typeof value.error === 'object' ? value.error : { code: 'internal', message: summary || 'The call failed.', retryable: false }) as V2Failure['error']
-    return { v: 2, ok: false, summary, error, ...(Array.isArray(value.warnings) ? { warnings: value.warnings as string[] } : {}) }
-  }
-  return { v: 2, ok: true, summary, data: 'data' in value ? value.data : null, ...(Array.isArray(value.warnings) ? { warnings: value.warnings as string[] } : {}) }
-}
-
-/** A v1 tool of the same name, still serving its own actions (phase 0–3 compatibility). */
-export interface LegacyDelegate {
-  actions: ReadonlySet<string>
-  /** The v1 input fields (accepted at runtime next to the v2 ones). */
-  shape?: ZodRawShape
-  /** v2 equivalent hint for a v1 action, e.g. `specrails_runs(get)`. */
-  hint(action: string): string | null
-  call(args: Record<string, unknown>, extra?: ToolHandlerExtra): Promise<CallToolResult>
+/** The envelope a registered callback answered with. */
+function envelopeOfResult(reply: CallToolResult): V2Envelope {
+  return reply.structuredContent as unknown as V2Envelope
 }
 
 export interface RegisterOptions {
   catalog: V2Catalog
   textMode?: TextMode
   ledger?: ConfirmationLedger
-  /** v1 handler of a colliding tool name (projects, specs, rails, runs, inbox, missions, settings). */
-  legacy?: LegacyDelegate
-  /** v1 equivalent of a v2 action, named in `not_implemented` errors while the action is a stub. */
-  legacyEquivalent?: (tool: string, action: string) => string | null
   /** Resolves `ctx.v2.dispatch` (registerV2Surface: every registered v2 callback). */
   dispatch?: (call: { tool: string; args: Record<string, unknown> }, extra?: V2HandlerExtra) => Promise<CallToolResult>
   /** Overrides `def.alwaysLoad` (an in-app session loads its tools up front). */
@@ -311,27 +253,25 @@ function annotationsFor(def: V2ToolDef) {
   return def.readOnly ? { readOnlyHint: true, openWorldHint: false } : { readOnlyHint: false, destructiveHint: true, openWorldHint: true }
 }
 
-/** Adds a deprecation line to a v1 result (structured envelope and its text copy). */
-export function withDeprecation(resultValue: CallToolResult, hint: string): CallToolResult {
-  const structured = resultValue.structuredContent as Record<string, unknown> | undefined
-  if (!structured) return resultValue
-  const warnings = [...(Array.isArray(structured.warnings) ? structured.warnings as string[] : []), hint]
-  const patched = { ...structured, warnings }
-  const first = resultValue.content?.[0]
-  const text = first && first.type === 'text' && first.text.trimStart().startsWith('{') ? JSON.stringify(patched, null, 2) : null
-  return {
-    ...resultValue,
-    structuredContent: patched,
-    content: text !== null ? [{ type: 'text', text }, ...(resultValue.content ?? []).slice(1)]
-      : [...(resultValue.content ?? []), { type: 'text', text: hint }],
-  }
-}
-
 function emitActivity(ctx: McpToolContext, tool: string, action: string, tier: McpTier, title: string): void {
   try {
     ctx.broadcast({ type: 'mcp.activity', tool, action, tier, affectedProjectId: ctx.requestProjectId ?? getActiveProject(ctx), title, at: new Date().toISOString() } as unknown as WsMessage)
   } catch { /* notifications never fail the tool */ }
 }
+
+/**
+ * A destructive action of a live in-app turn (design: live or alone). The agent asks the person in its
+ * reply and ends the turn; the resend runs only with a token bound to this exact call in this conversation
+ * and a message the person wrote after the token was issued (person-messages.ts).
+ */
+export const PERSON_YES_REQUIRED =
+  'This is a destructive action on Specrails: it runs only after the person agrees. Ask the person in your reply, in plain words, ' +
+  'what it would do (preview.effect), then end your turn. Only if they agree in their next message, resend this exact call with ' +
+  'confirm set to confirmToken (the resend field). Do not resend it in this turn, and do not resend it if they decline.'
+export const PERSON_YES_MISSING =
+  'Refused: the person has not written in this conversation since this confirmation was asked, so there is no yes yet ' +
+  '(automatic turns and other agents do not count). End your turn asking them what preview.effect says; resend with the same ' +
+  'confirm token only after they agree.'
 
 const STALE_REASON: Record<VerifyFailure, { code: 'stale' | 'confirmation_required'; key: string }> = {
   stale: { code: 'stale', key: 'core.confirm.stale' },
@@ -396,20 +336,13 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
     if (suppliedCapability !== undefined && !capability) return fail(new V2ToolError('unauthorized', 'Agent capability expired or was revoked. Start a new mission turn to reconnect.'))
 
     const spec = def.actions[action]
-    // A v1 action on a colliding tool name (or a v2 action still stubbed) keeps its v1 behavior.
-    if (options.legacy?.actions.has(action) && (!spec || !spec.handler)) {
-      const legacyResult = await options.legacy.call(rawArgs ?? {}, extra)
-      const hint = options.legacy.hint(action)
-      return hint ? withDeprecation(legacyResult, t('core.summary.deprecated', { target: hint })) : legacyResult
-    }
     if (!spec) return fail(new V2ToolError('invalid_input', t('core.error.unknown_action', { action, actions: Object.keys(def.actions).join(', ') })))
-    // From here on the v2 handler serves the call: v1 argument names become v2 ones.
-    args = normalizeV1Args(def, args)
+    args = normalizeArgs(def, args)
 
     const callCtx = {
       ...ctx,
       sessionState: session,
-      ...(capability ? { requestProjectId: capability.projectId, originConversationId: capability.conversationId, firstPartyAgent: true, agentTierLevel: capability.tierLevel } : {}),
+      ...(capability ? { requestProjectId: capability.projectId, originConversationId: capability.conversationId, firstPartyAgent: true, agentMode: capability.mode } : {}),
       signal: extra?.signal,
     } as V2CallContext
     const rows = () => { try { return ctx.registry.listProjects?.() ?? [] } catch { return [] } }
@@ -486,6 +419,8 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
     const tier = resolveTier(spec.tier, args)
     const excepted = (() => { try { return spec.tierException?.(callCtx, args) === true } catch { return false } })()
     if (!toolTierAllowed(callCtx, tier) && !excepted) {
+      // Alone (a Spec built on a rail, without the person): no destructive action on Specrails.
+      if (callCtx.firstPartyAgent && callCtx.agentMode === 'alone' && tier === 'destructive') return fail(new V2ToolError('unauthorized', ALONE_DESTRUCTIVE_REFUSAL))
       // An external client is told the exact setting, and the call that turns it on (the person confirms it in the client's dialog).
       const raise = !callCtx.firstPartyAgent && tier !== 'read' ? { next: [{ tool: 'specrails_settings', args: { action: 'set', section: 'mcp', values: { [TIER_VALUE_KEY[tier]]: true } }, why: 'Turn the tier on (the person confirms it in this client\'s dialog).' }] } : {}
       return fail(new V2ToolError('unauthorized', tierRefusalMessage(tier), raise))
@@ -503,7 +438,11 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
     const operation = async (): Promise<CallToolResult> => {
       try {
         const confirmClass = resolveConfirm(spec.confirm, args)
-        const sessionKey = session.sessionKey ?? 'default'
+        // Live in-app turn, destructive, not admitted by the action's own exception: the person's yes is required,
+        // bound to the conversation (the yes arrives in a later turn, on another MCP session).
+        const personYes = !excepted && needsPersonYes(callCtx, tier)
+        const conversationId = callCtx.originConversationId ?? ''
+        const sessionKey = personYes ? conversationConfirmationKey(conversationId) : session.sessionKey ?? 'default'
         const binding = (version: string) => ({ session: sessionKey, tool: def.name, args, version })
         const buildPreview = async (): Promise<Preview> => {
           const input: PreviewInput = spec.preview ? await spec.preview(callCtx, args) : { version: `a${shortHash(bindingArgs(args))}`, refs: typeof args.ref === 'string' ? [args.ref] : [] }
@@ -514,8 +453,8 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
             if (input.cost.runs > 1) sentences.push(t('core.confirm.runs', { count: input.cost.runs }))
           }
           return {
-            label, effect: sentences.join(' '), class: confirmClass ?? 'costly', refs: input.refs ?? [],
-            reversible: confirmClass !== 'irreversible', external: confirmClass === 'external',
+            label, effect: sentences.join(' '), class: confirmClass ?? (personYes ? 'irreversible' : 'costly'), refs: input.refs ?? [],
+            reversible: confirmClass ? confirmClass !== 'irreversible' : !personYes, external: confirmClass === 'external',
             ...(input.cost ? { cost: input.cost } : {}), version: input.version,
           }
         }
@@ -528,7 +467,7 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
 
         if (args.dryRun === true) {
           const preview = await buildPreview()
-          const needed = confirmClass !== null && !firstParty && confirmNeeded(confirmClass, costOf(preview), confirmAboveUsd)
+          const needed = personYes || (confirmClass !== null && !firstParty && confirmNeeded(confirmClass, costOf(preview), confirmAboveUsd))
           const confirmToken = needed ? ledger.issue(binding(preview.version)) : null
           // A client that can ask in its own dialog needs no separate preview turn: say so (the yes then costs no model turn).
           const dialog = confirmToken !== null && session.elicitation?.() === true && readConfirmInClient(ctx.desktopDb)
@@ -537,7 +476,27 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
             t('core.confirm.dry_run', { label, effect: preview.effect }), dialog ? [t('core.confirm.dry_run_dialog')] : []))
         }
 
-        // The in-app agent's permission ladder and cards govern first-party turns (unchanged).
+        if (personYes) {
+          const preview = await buildPreview()
+          const ask = (message: string, token: string, reason?: string) =>
+            reply(failure(new V2ToolError('confirmation_required', message, { preview, confirmToken: token, resend: resend(token), ...(reason ? { reason } : {}) }), label, `${label}: ${preview.effect}`))
+          if (args.confirm === undefined || args.confirm === null || args.confirm === '') return ask(PERSON_YES_REQUIRED, ledger.issue(binding(preview.version)))
+          const verdict = ledger.verify(args.confirm, binding(preview.version))
+          if (!verdict.ok) {
+            const { code, key } = STALE_REASON[verdict.reason]
+            const fresh = ledger.issue(binding(preview.version))
+            return reply(failure(new V2ToolError(code, `${t(key)} ${PERSON_YES_REQUIRED}`, { preview, confirmToken: fresh, resend: resend(fresh), reason: verdict.reason }), label, `${label}: ${preview.effect}`))
+          }
+          const issuedAt = ledger.issuedAt(args.confirm)
+          // The token stays valid (unconsumed): the same resend works once the person answered.
+          if (issuedAt === null || !conversationId || !personWroteSince(ctx.desktopDb, conversationId, issuedAt)) {
+            return reply(failure(new V2ToolError('confirmation_required', PERSON_YES_MISSING, { preview, reason: 'person_not_answered' }), label, `${label}: ${preview.effect}`))
+          }
+          ledger.consume(args.confirm as string)
+          callCtx.personConfirmed = true
+        }
+
+        // First-party turns: cards govern their other confirmable calls; destructive ones were handled above.
         let confirmedInClient = false
         if (confirmClass && !firstParty) {
           const preview = await buildPreview()
@@ -570,10 +529,7 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
           }
         }
 
-        if (!spec.handler) {
-          const legacy = options.legacyEquivalent?.(def.name, action)
-          return fail(new V2ToolError('not_implemented', legacy ? t('core.error.not_implemented_legacy', { label, legacy }) : t('core.error.not_implemented', { label })))
-        }
+        if (!spec.handler) return fail(new V2ToolError('not_implemented', t('core.error.not_implemented', { label })))
         if (capability) recordMissionMcpAction(callCtx, def.name, args)
         if (confirmedInClient) callCtx.v2.confirmedInClient = true
         // An external client's change lands in a mission Desktop shows (mission-journal.ts).
@@ -630,14 +586,13 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
   return callback
 }
 
-/** Registers one v2 tool and returns its callback (registerV2Surface dispatches through it). */
+/** Registers one tool and returns its callback (registerV2Surface dispatches through it). */
 export function registerV2Tool(server: McpServer, ctx: McpToolContext, def: V2ToolDef, options: RegisterOptions): V2Callback {
   const callback = v2ToolCallback(ctx, def, options)
-  const hidden = options.legacy ? [...options.legacy.actions].filter((action) => !(action in def.actions)) : []
   server.registerTool(def.name, {
     title: def.title,
     description: def.description,
-    inputSchema: wireInput(def, hidden, options.legacy?.shape),
+    inputSchema: wireInput(def),
     outputSchema: V2_OUTPUT_SCHEMA,
     annotations: annotationsFor(def),
     ...((options.alwaysLoad ?? def.alwaysLoad) ? { _meta: { [ALWAYS_LOAD_META_KEY]: true } } : {}),

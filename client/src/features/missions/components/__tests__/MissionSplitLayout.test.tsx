@@ -24,7 +24,7 @@ vi.mock('../../../providers/hooks/useAvailableProviders', () => ({ useAvailableP
 vi.mock('../../lib/agent-api', async original => {
   const actual = await original<typeof import('../../lib/agent-api')>()
   const conversations = ['one', 'two', 'three'].map((title, index) => ({ id: `c${index + 1}`, title, provider: 'claude', model: 'sonnet', session_id: null,
-    pinned_project_id: `p${index + 1}`, tier_level: 0, created_at: '', updated_at: '' }))
+    pinned_project_id: `p${index + 1}`, created_at: '', updated_at: '' }))
   return { ...actual, listAgentConversations: vi.fn(async () => conversations),
     getAgentConversation: vi.fn(async (id: string) => ({ conversation: conversations.find(conversation => conversation.id === id), messages: [{ id: `${id}-message`, conversation_id: id, role: 'user', content: 'Selected mission text', created_at: '' }], live: { isStreaming: false, streamingText: '' }, pendingMessages: [] })),
     getAgentModels: vi.fn(async () => ({ models: [{ value: 'sonnet', label: 'Sonnet 5.5', default: true }], efforts: ['medium', 'high'], customModelAliases: false, supportsImageInput: true })),

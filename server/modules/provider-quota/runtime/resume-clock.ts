@@ -14,8 +14,8 @@
  */
 import type { QuotaTimers } from '../ports'
 
-export const WAKE_SETTLE_MS = 120_000
-export const HEARTBEAT_MS = 30_000
+const WAKE_SETTLE_MS = 120_000
+const HEARTBEAT_MS = 30_000
 
 export interface ResumeClock {
   /** Run `fire` once at or after `at` (epoch ms), when the machine is settled awake. */

@@ -13,30 +13,11 @@ import {
 } from 'fs'
 import os from 'os'
 import path from 'path'
-import {
-  atomicWrite,
-  canonicalizeRepoPath,
-  lockPath,
-  mirrorProjectEntry,
-  mirrorProjectEntryWithPrevious,
-  normalizeKey,
-  readRegistryOrEmpty,
-  reconcileFromProjects,
-  resolveArtifacts,
-  REGISTRY_SCHEMA_VERSION,
-  registryPath,
-  removeRegistryEntry,
-  restoreRegistryEntry,
-  slugify,
-  withFileLock,
-  withFileLockAsync,
-  workspaceLayout,
-  isCompleteEntry,
-  refreshLockHeartbeat,
-  type ProjectEntry,
-  type RegistryFile,
-} from './artifact-registry'
+import { atomicWrite, canonicalizeRepoPath, lockPath, mirrorProjectEntryWithPrevious, normalizeKey, readRegistryOrEmpty, reconcileFromProjects, resolveArtifacts, REGISTRY_SCHEMA_VERSION, registryPath, removeRegistryEntry, restoreRegistryEntry, withFileLock, withFileLockAsync, workspaceLayout, isCompleteEntry, refreshLockHeartbeat, type ProjectEntry, type RegistryFile, type MirrorProjectInput } from './artifact-registry'
 import { statSync } from 'fs'
+
+/** The mirrored entry (what earlier tests read from the old one-value wrapper). */
+const mirrorProjectEntry = (input: MirrorProjectInput, home?: string) => mirrorProjectEntryWithPrevious(input, home).entry
 
 let home: string
 
@@ -51,15 +32,6 @@ beforeEach(() => {
 
 afterEach(() => {
   rmSync(home, { recursive: true, force: true })
-})
-
-describe('slugify (byte-parity with desktop-router)', () => {
-  it('lowercases, collapses non-alphanumerics to dashes, trims edge dashes', () => {
-    expect(slugify('Acme API')).toBe('acme-api')
-    expect(slugify('My_Project.v2')).toBe('my-project-v2')
-    expect(slugify('--Edge--')).toBe('edge')
-    expect(slugify('***')).toBe('')
-  })
 })
 
 describe('canonicalizeRepoPath', () => {

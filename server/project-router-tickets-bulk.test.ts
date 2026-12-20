@@ -24,8 +24,6 @@ function createApp(): express.Express {
   const ctx = {
     project: { id: 'proj-1', slug: 'proj', name: 'Test', path: tmpDir, db_path: ':memory:', added_at: '', last_seen_at: '' },
     db: initDb(':memory:'),
-    queueManager: { getJobs: vi.fn(() => []) } as any,
-    chatManager: { forgetSpecDraft: vi.fn(), forgetExploreLifecycle: vi.fn() } as any,
     setupManager: {} as any,
     proposalManager: {} as any,
     specLauncherManager: {} as any,
@@ -73,16 +71,16 @@ describe('POST /tickets/bulk', () => {
   })
 
   it('updates a selection in one write, skipping what it cannot change, and queues the Jira write-back', async () => {
-    const ids = await seed([{ labels: ['M1', 'ui'] }, { status: 'draft', priority: null }, { priority: 'high' }])
-    const res = await bulk({ op: 'update', ids: [...ids, 99], patch: { priority: 'high', milestone: 2, addLabels: ['q4'] } })
+    const ids = await seed([{ labels: ['core', 'ui'] }, { status: 'draft', priority: null }, { priority: 'high' }])
+    const res = await bulk({ op: 'update', ids: [...ids, 99], patch: { priority: 'high', removeLabels: ['CORE'], addLabels: ['q4'] } })
     expect(res.status).toBe(200)
     expect(res.body.changed).toEqual(ids)
     expect(res.body.skipped).toEqual([{ id: 99, reason: 'not_found' }])
-    expect((await ticket(ids[0])).labels).toEqual(['ui', 'M2', 'q4'])
-    expect(res.body.previous[String(ids[0])]).toEqual({ priority: 'medium', labels: ['M1', 'ui'] })
+    expect((await ticket(ids[0])).labels).toEqual(['ui', 'q4'])
+    expect(res.body.previous[String(ids[0])]).toEqual({ priority: 'medium', labels: ['core', 'ui'] })
     expect(broadcast.mock.calls.filter(([msg]) => msg.type === 'ticket_updated')).toHaveLength(3)
-    expect(onSpecEdited).toHaveBeenCalledWith(ids[0], { priority: 'high', labels: ['ui', 'M2', 'q4'] }, {})
-    expect(onSpecEdited).toHaveBeenCalledWith(ids[2], { labels: ['M2', 'q4'] }, { holdMs: 10_000 })
+    expect(onSpecEdited).toHaveBeenCalledWith(ids[0], { priority: 'high', labels: ['ui', 'q4'] }, {})
+    expect(onSpecEdited).toHaveBeenCalledWith(ids[2], { labels: ['q4'] }, { holdMs: 10_000 })
   })
 
   it('applies the per-spec rule: leaving draft needs a priority', async () => {
@@ -151,8 +149,9 @@ describe('POST /tickets/bulk', () => {
 describe('bulk helpers', () => {
   it('parses and applies label patches', () => {
     expect(() => parseBulkPatch({})).toThrow(/changes nothing/)
-    expect(patchedLabels(['M1', 'Api'], { milestone: null, removeLabels: ['api'], addLabels: ['new', 'NEW'] })).toEqual(['new'])
-    expect(patchedLabels(['a'], { labels: ['b'], milestone: 3 })).toEqual(['b', 'M3'])
+    expect(() => parseBulkPatch({ milestone: 2 })).toThrow(/unsupported patch fields: milestone/)
+    expect(patchedLabels(['Old', 'Api'], { removeLabels: ['api', 'OLD'], addLabels: ['new', 'NEW'] })).toEqual(['new'])
+    expect(patchedLabels(['a'], { labels: ['b'], addLabels: ['c'] })).toEqual(['b', 'c'])
   })
 
   it('merges descriptions as sections', () => {

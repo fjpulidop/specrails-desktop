@@ -2,7 +2,7 @@ import { useCallback, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { PLACE_PUSH_STATE } from '../lib/places'
 
-export interface PlaceParam {
+interface PlaceParam {
   /** Current value of the search param, or null. */
   value: string | null
   /**

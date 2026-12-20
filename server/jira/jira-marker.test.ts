@@ -6,7 +6,6 @@ import { JiraClient, type FetchImpl, type JiraClientConfig } from './jira-client
 import {
   SPECRAILS_COMMENT_PROP_KEY,
   commentHasMarker,
-  commentMarker,
   discardCommentMarker,
 } from './jira-adf'
 
@@ -35,7 +34,7 @@ function cfg(fetchImpl: FetchImpl): JiraClientConfig {
 
 describe('addComment marker as comment property', () => {
   it('stores the marker in an invisible comment property, NOT in the body', async () => {
-    const marker = commentMarker('j1', 7)
+    const marker = discardCommentMarker(7, 'n1')
     const { fetchImpl, requests } = makeFetch({ id: 'c1' })
     await new JiraClient(cfg(fetchImpl)).addComment('PROJ-1', 'Implementation completed.', marker)
     const sent = requests[0].body

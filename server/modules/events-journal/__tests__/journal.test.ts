@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import Database from 'better-sqlite3'
 import { MobileEventBus } from '../../../mobile/mobile-event-bus'
 import type { DbInstance } from '../../../db/types'
@@ -18,9 +18,9 @@ function setup(options: { now?: () => number; db?: DbInstance } = {}): { db: DbI
   return { db, journal }
 }
 
-const started = (jobId: string, projectId = 'p1') => ({ type: 'rail.job_started', projectId, railIndex: 0, jobId, mode: 'implement' })
-const completed = (jobId: string, status = 'completed', projectId = 'p1') => ({ type: 'rail.job_completed', projectId, railIndex: 0, jobId, status, ticketIds: [] })
-const asked = (loopRunId: string, interruptId = 'i1', projectId = 'p1') => ({ type: 'loop.run_paused', projectId, loopRunId, reason: 'q', question: { interruptId, kind: 'question', text: 'Proceed?', options: [{ id: 'yes', label: 'Yes' }] } })
+const started = (conversationId: string) => ({ type: 'agent_input_started', conversationId })
+const completed = (conversationId: string) => ({ type: 'agent_done', conversationId })
+const asked = (conversationId: string) => ({ type: 'agent_network_wait', conversationId, wait: { mode: 'manual', reason: 'Offline' } })
 
 function draft(i: number, overrides: Partial<JournalDraft> = {}): JournalDraft {
   return { projectId: `p${i % 100}`, refKind: 'run', refId: `r${i}`, kind: 'run.status', status: i % 7 === 0 ? 'failed' : 'running', hold: null, attention: i % 7 === 0 ? 'failed' : null, settled: i % 7 === 0, title: null, detail: null, data: null, source: 'test', ...overrides }
@@ -37,25 +37,11 @@ describe('event journal', () => {
     journal.ingest(completed('j1'))
     const { events } = journal.read(0, {}, 50)
     expect(events.map((e) => [e.kind, e.status, e.hold, e.prevStatus])).toEqual([
-      ['run.status', 'running', null, null],
-      ['run.hold', 'running', 'question', 'running'],
-      ['run.status', 'completed', null, 'running'],
+      ['mission.turn', 'running', null, null],
+      ['mission.turn', 'paused', 'network', 'running'],
+      ['mission.turn', 'completed', null, 'paused'],
     ])
     expect(events.map((e) => e.seq)).toEqual([1, 2, 3])
-  })
-
-  it('keeps the person\'s pause when Core then reports no pending question; a cleared question still clears', () => {
-    const { journal } = setup()
-    journal.ingest({ type: 'loop.run_started', projectId: 'p1', loopRunId: 'r1' })
-    journal.ingest({ type: 'loop.run_paused', projectId: 'p1', loopRunId: 'r1', reason: 'Paused by you' })
-    journal.ingest({ type: 'job.interactive', projectId: 'p1', jobId: 'r1', pendingInterrupts: [] })
-    journal.ingest(asked('r2'))
-    journal.ingest({ type: 'job.interactive', projectId: 'p1', jobId: 'r2', pendingInterrupts: [] })
-    const { events } = journal.read(0, {}, 50)
-    expect(events.map((e) => `${e.refId}:${e.kind}:${e.status}:${e.hold}`)).toEqual([
-      'r1:run.status:running:null', 'r1:run.hold:running:paused',
-      'r2:run.hold:running:question', 'r2:run.hold:running:null',
-    ])
   })
 
   it('records a spec content edit as spec.updated, and drops a broadcast that changes nothing', () => {
@@ -67,15 +53,6 @@ describe('event journal', () => {
     journal.ingest({ type: 'ticket_updated', projectId: 'p1', ticket: { ...ticket, description: 'Limit to 20 rps', status: 'in_progress' } })
     const { events } = journal.read(0, {}, 50)
     expect(events.map((e) => `${e.kind}:${e.status}`)).toEqual(['spec.status:todo', 'spec.updated:todo', 'spec.status:in_progress'])
-  })
-
-  it('never lets a queue snapshot override a hold or a finished run', () => {
-    const { journal } = setup()
-    journal.ingest(asked('j1'))
-    journal.ingest(completed('j2'))
-    journal.ingest({ type: 'queue', projectId: 'p1', jobs: [{ id: 'j1', status: 'running' }, { id: 'j2', status: 'running' }, { id: 'j3', status: 'queued' }], activeJobId: null, paused: false, timestamp: 't' })
-    const { events } = journal.read(0, {}, 50)
-    expect(events.map((e) => `${e.refId}:${e.status}:${e.hold}`)).toEqual(['j1:running:question', 'j2:completed:null', 'j3:queued:queued'])
   })
 
   it('filters by refs, project, settled and attention identically in SQL and in memory', () => {
@@ -111,11 +88,12 @@ describe('event journal', () => {
     journal.attach(bus)
     journal.attach(bus) // idempotent
     const head = journal.bounds().head
-    const waiting = journal.waitFor({ afterSeq: head, filter: { refs: [{ kind: 'run', id: 'j9' }], match: 'settled' }, limit: 8, timeoutMs: 5_000, settleMs: 20 })
+    const waiting = journal.waitFor({ afterSeq: head, filter: { refs: [{ kind: 'mission', id: 'j9' }], match: 'settled' }, limit: 8, timeoutMs: 5_000, settleMs: 20 })
     setTimeout(() => bus.publish(started('j9') as never), 10)
     setTimeout(() => bus.publish(completed('other') as never), 20)
-    const sent = Date.now() + 40
-    setTimeout(() => bus.publish(completed('j9') as never), 40)
+    // Latency from the moment the matching event is actually published (a late timer is not the waiter's delay).
+    let sent = 0
+    setTimeout(() => { sent = Date.now(); bus.publish(completed('j9') as never) }, 40)
     const outcome = await waiting
     const latency = Date.now() - sent
     expect(outcome.reason).toBe('event')
@@ -134,9 +112,22 @@ describe('event journal', () => {
     const interrupted = journal.waitFor({ afterSeq: 0, filter: {}, limit: 5, timeoutMs: 5_000, interrupt: (fn) => { wake = fn; return () => {} } })
     wake()
     expect((await interrupted).reason).toBe('interrupted')
-    const progress: number[] = []
-    await journal.waitFor({ afterSeq: 0, filter: {}, limit: 5, timeoutMs: 70, onProgress: (ms) => progress.push(ms), progressEveryMs: 20 })
-    expect(progress.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('reports progress at its interval while it waits, until the timeout', async () => {
+    // Fake timers: on real ones, one late tick (a busy worker) pushes the next
+    // interval past the timeout, and the count would measure the machine's load.
+    vi.useFakeTimers()
+    try {
+      const { journal } = setup({ now: () => Date.now() })
+      const progress: number[] = []
+      const waiting = journal.waitFor({ afterSeq: 0, filter: {}, limit: 5, timeoutMs: 70, onProgress: (ms) => progress.push(ms), progressEveryMs: 20 })
+      await vi.advanceTimersByTimeAsync(70)
+      expect(await waiting).toMatchObject({ reason: 'timeout', events: [], waitedMs: 70 })
+      expect(progress).toEqual([20, 40, 60])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('answers at once when matching rows already follow the cursor', async () => {
@@ -163,7 +154,7 @@ describe('event journal', () => {
     after.ingest(asked('j1'))
     after.ingest(completed('j1'))
     const page = after.read(cursor, {}, 10)
-    expect(page.events.map((e) => [e.seq, e.status, e.prevStatus])).toEqual([[3, 'completed', 'running']])
+    expect(page.events.map((e) => [e.seq, e.status, e.prevStatus])).toEqual([[3, 'completed', 'paused']])
   })
 
   it('applies age, row cap and compaction, keeping decisions and the latest state of each ref', () => {

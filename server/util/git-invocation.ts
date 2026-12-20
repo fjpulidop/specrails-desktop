@@ -43,7 +43,7 @@ const BRANCH_LIST_FLAGS_WITH_VALUE = new Set(['--contains', '--no-contains', '--
 
 const CONFIG_READ_FLAGS = new Set(['--get', '--get-all', '--get-regexp', '--get-urlmatch', '--get-color', '--get-colorbool', '--list', '-l'])
 
-export interface GitSubcommand {
+interface GitSubcommand {
   name: string
   /** Arguments after the subcommand. */
   rest: readonly string[]

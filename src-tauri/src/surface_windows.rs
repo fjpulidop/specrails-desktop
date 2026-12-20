@@ -22,22 +22,14 @@ const SHOW_FALLBACK: std::time::Duration = std::time::Duration::from_millis(2500
 
 /// The surfaces that may open natively, with their window chrome and the extra
 /// host permissions their content needs. Anything else stays an in-page modal.
-/// `focus_opener_on_result`: a result asks the opener to act (navigate, show a
-/// dialog), so the opener is brought to the front with it.
-struct SurfaceSpec { id: &'static str, singleton: bool, title: &'static str, width: f64, height: f64, min_width: f64, min_height: f64, params: &'static [&'static str], commands: &'static [&'static str], permissions: &'static [&'static str], focus_opener_on_result: bool }
+struct SurfaceSpec { id: &'static str, singleton: bool, title: &'static str, width: f64, height: f64, min_width: f64, min_height: f64, params: &'static [&'static str], commands: &'static [&'static str], permissions: &'static [&'static str] }
 
 const SURFACES: &[SurfaceSpec] = &[
     // Settings hosts the app-update section: check, download/install, restart.
     SurfaceSpec { id: "app-settings", singleton: true, title: "Settings", width: 1100.0, height: 760.0, min_width: 720.0, min_height: 520.0, params: &["section", "settingId", "onboarding"],
-        commands: &["check_app_update", "restart_app"], permissions: &["updater:default", "process:allow-restart"], focus_opener_on_result: false },
+        commands: &["check_app_update", "restart_app"], permissions: &["updater:default", "process:allow-restart"] },
     SurfaceSpec { id: "project-settings", singleton: false, title: "Project settings", width: 1100.0, height: 760.0, min_width: 720.0, min_height: 520.0, params: &["projectId", "section", "settingId", "anchor"],
-        commands: &[], permissions: &["dialog:allow-open"], focus_opener_on_result: false },
-    SurfaceSpec { id: "job-detail", singleton: false, title: "Run", width: 1280.0, height: 860.0, min_width: 720.0, min_height: 480.0, params: &["jobId", "projectId"],
-        commands: &[], permissions: &[], focus_opener_on_result: false },
-    // The live board on a second screen: its cards' actions run in the main
-    // window (open a mission, a review, resume a run), which comes forward.
-    SurfaceSpec { id: "live-board", singleton: true, title: "Live board", width: 1400.0, height: 880.0, min_width: 760.0, min_height: 480.0, params: &[],
-        commands: &[], permissions: &[], focus_opener_on_result: true },
+        commands: &[], permissions: &["dialog:allow-open"] },
 ];
 
 #[derive(Clone)]
@@ -446,9 +438,6 @@ pub fn surface_window_result(app: tauri::AppHandle, webview: Webview, result: Va
     if serde_json::to_vec(&result).map_err(|err| err.to_string())?.len() > MAX_RESULT_BYTES { return Err("The surface result is too large.".into()); }
     let event = SurfaceEvent { kind: "result", surface: entry.surface, request_id: &entry.request_id, window_label: label, result: Some(result) };
     app.emit_to(entry.owner.as_str(), EVENT, &event).map_err(|err| err.to_string())?;
-    if spec(entry.surface).is_some_and(|spec| spec.focus_opener_on_result) {
-        if let Some(owner) = app.get_webview_window(&entry.owner) { let _ = focus(&owner); }
-    }
     Ok(())
 }
 
@@ -468,13 +457,11 @@ pub fn surface_window_toast(app: tauri::AppHandle, webview: Webview, toast: Valu
     app.emit_to(entry.owner.as_str(), TOAST_EVENT, &SurfaceToast { window_label: label, toast }).map_err(|err| err.to_string())
 }
 
-/// The surface windows a window opened that stay above it: its modals. A surface whose results
-/// bring the opener forward (the live board, a second-screen window) does not, or it would cover
-/// the very place the opener just showed.
+/// The surface windows a window opened that stay above it: its modals.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn kept_above(owner: &str) -> Vec<String> {
     registry().lock().map(|entries| entries.iter()
-        .filter(|(_, entry)| entry.owner == owner && spec(entry.surface).is_some_and(|spec| !spec.focus_opener_on_result))
+        .filter(|(_, entry)| entry.owner == owner)
         .map(|(label, _)| label.clone()).collect()).unwrap_or_default()
 }
 
@@ -567,17 +554,17 @@ mod tests {
     fn window_opening_commands_are_async_so_windows_does_not_deadlock() {
         let surfaces = include_str!("surface_windows.rs");
         assert!(surfaces.contains("pub async fn surface_window_open(") && surfaces.contains("pub async fn surface_window_prewarm("));
-        let loops = include_str!("loop_windows.rs");
-        assert!(loops.contains("pub async fn loop_window_open(") && loops.contains("pub async fn plugin_window_open("));
+        let plugins = include_str!("plugin_windows.rs");
+        assert!(plugins.contains("pub async fn plugin_window_open("));
     }
     #[test]
     fn surface_navigation_stays_on_its_own_surface() {
         for url in ["http://localhost:4201/", "tauri://localhost/"] {
             let origin = tauri::Url::parse(url).unwrap();
             assert!(allowed_navigation(&origin, &origin.join("index.html?surfaceWindow=app-settings&requestId=r1").unwrap(), "app-settings"));
-            assert!(!allowed_navigation(&origin, &origin.join("index.html?surfaceWindow=job-detail").unwrap(), "app-settings"));
-            assert!(allowed_navigation(&origin, &origin.join("index.html?surfaceWindow=live-board&requestId=r2").unwrap(), "live-board"));
-            assert!(!allowed_navigation(&origin, &origin.join("index.html?surfaceWindow=app-settings").unwrap(), "live-board"));
+            assert!(!allowed_navigation(&origin, &origin.join("index.html?surfaceWindow=project-settings").unwrap(), "app-settings"));
+            assert!(allowed_navigation(&origin, &origin.join("index.html?surfaceWindow=project-settings&requestId=r2").unwrap(), "project-settings"));
+            assert!(!allowed_navigation(&origin, &origin.join("index.html?surfaceWindow=app-settings").unwrap(), "project-settings"));
             assert!(!allowed_navigation(&origin, &origin.join("evil.html?surfaceWindow=app-settings").unwrap(), "app-settings"));
             assert!(!allowed_navigation(&origin, &origin.join("index.html?loopsWindow=1").unwrap(), "app-settings"));
             assert!(!allowed_navigation(&origin, &tauri::Url::parse("https://example.org/?surfaceWindow=app-settings").unwrap(), "app-settings"));
@@ -585,37 +572,29 @@ mod tests {
     }
     #[test]
     fn only_declared_surfaces_and_params_are_accepted() {
-        assert!(spec("app-settings").is_some() && spec("job-detail").is_some() && spec("live-board").is_some() && spec("loops").is_none());
-        // The live board takes no parameters: every card is read from the API.
-        let board = spec("live-board").unwrap();
-        assert!(board.singleton && board.focus_opener_on_result);
-        let any: HashMap<String, String> = [("projectId".into(), "p1".into())].into();
-        assert!(validate_params(board, &any).is_err());
-        assert!(validate_params(board, &HashMap::new()).is_ok());
+        assert!(spec("app-settings").is_some() && spec("project-settings").is_some() && spec("job-detail").is_none() && spec("live-board").is_none() && spec("loops").is_none());
         let settings = spec("project-settings").unwrap();
         let target = [("projectId".into(), "p1".into()), ("settingId".into(), "recentlyDeleted".into())].into();
         assert!(validate_params(settings, &target).is_ok());
         assert_eq!(settings.permissions, &["dialog:allow-open"]);
-        let job = spec("job-detail").unwrap();
-        let ok: HashMap<String, String> = [("jobId".into(), "abc".into()), ("projectId".into(), "p1".into())].into();
-        assert!(validate_params(job, &ok).is_ok());
         let unknown: HashMap<String, String> = [("url".into(), "https://x".into())].into();
-        assert!(validate_params(job, &unknown).is_err());
-        let control: HashMap<String, String> = [("jobId".into(), "a\nb".into())].into();
-        assert!(validate_params(job, &control).is_err());
+        assert!(validate_params(settings, &unknown).is_err());
+        let control: HashMap<String, String> = [("projectId".into(), "a\nb".into())].into();
+        assert!(validate_params(settings, &control).is_err());
+        let app = spec("app-settings").unwrap();
+        assert!(app.singleton && validate_params(app, &HashMap::new()).is_ok());
         assert!(safe_token("req-1_a", 64) && !safe_token("", 64) && !safe_token("a b", 64));
     }
     #[test]
-    fn modals_stay_above_their_opener_but_the_live_board_does_not() {
+    fn the_surfaces_a_window_opened_stay_above_it() {
         let insert = |label: &str, surface: &'static str, owner: &str| registry().lock().unwrap().insert(label.into(), Entry { key: label.into(), surface, owner: owner.into(), request_id: "r".into(), opening: false });
         insert("surface-above-settings", "app-settings", "main-above");
-        insert("surface-above-job", "job-detail", "main-above");
-        insert("surface-above-board", "live-board", "main-above");
-        insert("surface-above-other", "job-detail", "mission-above");
+        insert("surface-above-project", "project-settings", "main-above");
+        insert("surface-above-other", "project-settings", "mission-above");
         let mut above = kept_above("main-above");
         above.sort();
-        assert_eq!(above, vec!["surface-above-job".to_string(), "surface-above-settings".to_string()]);
-        for label in ["surface-above-settings", "surface-above-job", "surface-above-board", "surface-above-other"] { registry().lock().unwrap().remove(label); }
+        assert_eq!(above, vec!["surface-above-project".to_string(), "surface-above-settings".to_string()]);
+        for label in ["surface-above-settings", "surface-above-project", "surface-above-other"] { registry().lock().unwrap().remove(label); }
     }
     #[test]
     fn a_spare_is_taken_once_when_ready_and_only_by_its_owner_off_macos() {
@@ -656,31 +635,26 @@ mod tests {
         assert_eq!(spare, "index.html?surfaceWindow=spare");
         assert!(allowed_navigation(&origin, &origin.join(&spare).unwrap(), SPARE_ROUTE));
         assert!(!allowed_navigation(&origin, &origin.join(&spare).unwrap(), "app-settings"));
-        let (key, value) = ("jobId".to_string(), "j1".to_string());
-        assert_eq!(surface_page(&origin, "job-detail", Some("req-1"), &[(&key, &value)]).unwrap(), "index.html?surfaceWindow=job-detail&requestId=req-1&jobId=j1");
+        let (key, value) = ("projectId".to_string(), "p1".to_string());
+        assert_eq!(surface_page(&origin, "project-settings", Some("req-1"), &[(&key, &value)]).unwrap(), "index.html?surfaceWindow=project-settings&requestId=req-1&projectId=p1");
     }
     #[test]
     fn surface_windows_get_only_their_declared_commands() {
         let insert = |label: &str, surface: &'static str| registry().lock().unwrap().insert(label.into(), Entry { key: label.into(), surface, owner: "main".into(), request_id: "r".into(), opening: false });
         insert("surface-app-settings-test", "app-settings");
-        insert("surface-job-detail-test", "job-detail");
-        insert("surface-live-board-test", "live-board");
+        insert("surface-project-settings-test", "project-settings");
         assert!(permits_command("surface-app-settings-test", "surface_window_result"));
-        assert!(permits_command("surface-live-board-test", "surface_window_result"));
-        assert!(permits_command("surface-live-board-test", "surface_window_toast"));
-        assert!(!permits_command("surface-live-board-test", "check_app_update"));
-        assert!(!permits_command("surface-live-board-test", "restart_app"));
-        assert!(permits_command("surface-job-detail-test", "surface_window_toast"));
+        assert!(permits_command("surface-project-settings-test", "surface_window_result"));
+        assert!(permits_command("surface-project-settings-test", "surface_window_toast"));
+        assert!(!permits_command("surface-project-settings-test", "check_app_update"));
+        assert!(!permits_command("surface-project-settings-test", "restart_app"));
         assert!(permits_command("surface-app-settings-test", "check_app_update"));
-        assert!(!permits_command("surface-job-detail-test", "check_app_update"));
-        for command in ["surface_window_open", "loop_window_open", "browser_open", "mission_window_detach", "set_tray_labels", "desktop_notify", "desktop_set_badge", "desktop_focus_state"] {
+        for command in ["surface_window_open", "plugin_window_open", "browser_open", "mission_window_detach", "set_tray_labels", "desktop_notify", "desktop_set_badge", "desktop_focus_state"] {
             assert!(!permits_command("surface-app-settings-test", command));
-            assert!(!permits_command("surface-job-detail-test", command));
-            assert!(!permits_command("surface-live-board-test", command));
+            assert!(!permits_command("surface-project-settings-test", command));
         }
         assert!(!permits_command("surface-unregistered", "surface_window_result"));
         registry().lock().unwrap().remove("surface-app-settings-test");
-        registry().lock().unwrap().remove("surface-job-detail-test");
-        registry().lock().unwrap().remove("surface-live-board-test");
+        registry().lock().unwrap().remove("surface-project-settings-test");
     }
 }

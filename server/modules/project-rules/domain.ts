@@ -7,12 +7,11 @@
  * classified as `enforcedBy` (a check already enforces it), `automatable`
  * (a check could, `proposedCheck` says which) or `humanOnly` (a reviewer must
  * look). Desktop shows it in project settings, turns an automatable rule into
- * a spec in one click, lists human-only rules in the review packet and offers
- * the gates as the default verification plan.
+ * a spec in one click and offers the gates as the default checks of a project.
  *
  * Pure: parsing, bounds and derivations only. Zero imports (pinned by the
  * architecture test). Tolerant: a malformed entry is dropped and counted,
- * never fatal; nothing here ever gates a run.
+ * never fatal; nothing here ever gates a verification.
  */
 
 export const RULES_FILE = 'rules.json'
@@ -21,10 +20,10 @@ const LIST_CAP = 500
 
 /** `unclassified`: Core recorded the rule but could not classify it (offline
  *  `init`, no runtime configuration or a failed call; see `classification`). */
-export type RuleStatus = 'enforcedBy' | 'automatable' | 'humanOnly' | 'unclassified'
-export const RULE_STATUSES: readonly RuleStatus[] = ['enforcedBy', 'automatable', 'humanOnly', 'unclassified']
+type RuleStatus = 'enforcedBy' | 'automatable' | 'humanOnly' | 'unclassified'
+const RULE_STATUSES: readonly RuleStatus[] = ['enforcedBy', 'automatable', 'humanOnly', 'unclassified']
 
-export interface RuleGate {
+interface RuleGate {
   id: string
   /** lint | format | typecheck | test | architecture | hook | ci | spec (Core 5.7); free text tolerated. */
   kind: string
@@ -34,7 +33,7 @@ export interface RuleGate {
 }
 
 /** Core's `classification` block: why rules are (not) classified. */
-export interface RulesClassification {
+interface RulesClassification {
   status: 'classified' | 'cached' | 'offline' | 'unavailable' | 'failed' | 'empty' | 'unknown'
   provider: string | null
   model: string | null
@@ -42,7 +41,7 @@ export interface RulesClassification {
   classifiedAt: string | null
 }
 
-export interface ProjectRule {
+interface ProjectRule {
   /** Core's stable id (`r-<12 hex>`, a hash of file and statement); `index-<n>` for files without ids. */
   id: string
   /** Position inside the file. */
@@ -112,11 +111,6 @@ function parseClassification(value: unknown): RulesClassification | null {
   if (!isRecord(value)) return null
   const status = CLASSIFICATION_STATUSES.includes(value.status as RulesClassification['status']) ? value.status as RulesClassification['status'] : 'unknown'
   return { status, provider: text(value.provider, 64), model: text(value.model, 128), reason: text(value.reason, 600), classifiedAt: text(value.classifiedAt, 64) }
-}
-
-/** The rules a reviewer must check by hand ("Needs human eyes"). */
-export function humanOnlyRules(inventory: ProjectRulesInventory | null | undefined): Array<{ text: string; source: string | null }> {
-  return (inventory?.rules ?? []).filter((rule) => rule.status === 'humanOnly').map(({ text: ruleText, source }) => ({ text: ruleText, source }))
 }
 
 /**

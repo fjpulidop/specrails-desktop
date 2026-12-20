@@ -12,7 +12,7 @@ function model(m: PartialModel): ByModelEntry {
 function emptyData(byModel: PartialModel[] = []): SpendingResponse {
   return {
     summary: { totalCostUsd: 0, totalRuns: 0, failureRate: 0, prevTotalCostUsd: 0, deltaPct: null, avgCostPerRun: null },
-    bySurface: [], byModel: byModel.map(model), byMode: [], dailyTimeline: [], scatter: [], topTickets: [],
+    bySurface: [], byModel: byModel.map(model), dailyTimeline: [], scatter: [], topTickets: [],
     trackingStartedAt: null, rangeFrom: '', rangeTo: '',
   } as unknown as SpendingResponse
 }

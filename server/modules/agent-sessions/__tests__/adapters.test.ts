@@ -91,7 +91,10 @@ describe('StdioSessionHostClient', () => {
 })
 
 describe('CoreHostLauncher against the local Core build', () => {
-  const coreCli = path.resolve(__dirname, '../../../../../specrails-core/dist/agent-runtime/cli.js')
+  // The paired Core checkout when one is named (as every Core-facing test here does), else a sibling checkout.
+  const coreCli = process.env.SPECRAILS_CORE_SOURCE_DIR
+    ? path.join(process.env.SPECRAILS_CORE_SOURCE_DIR, 'dist', 'agent-runtime', 'cli.js')
+    : path.resolve(__dirname, '../../../../../specrails-core/dist/agent-runtime/cli.js')
   const homes: string[] = []
   const hosts: LaunchedHost[] = []
   afterEach(async () => {

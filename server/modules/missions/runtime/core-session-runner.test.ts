@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { SessionRequestError, type SessionEvent, type SessionEventEnvelope, type SessionHostClient } from '../../agent-sessions'
 import type { LiveInputSink, LiveSessionHooks } from '../../../providers/live-session-types'
 import type { AdapterEvent } from '../../../providers/types'
-import { addUsage, CORE_CONTEXT_USAGE_EVENT, createCoreSessionRunner, type TurnHandle } from './core-session-runner'
+import { addUsage, CORE_CONTEXT_USAGE_EVENT, createCoreSessionRunner, sessionPolicyFor, type TurnHandle } from './core-session-runner'
 
 const at = '2026-10-07T10:00:00.000Z'
 const tick = async () => { for (let index = 0; index < 6; index++) await new Promise((resolve) => setImmediate(resolve)) }
@@ -117,6 +117,17 @@ const context = (client: FakeCore, extra: Partial<Parameters<typeof createCoreSe
   ...extra,
 })
 
+describe('sessionPolicyFor (prompt caching)', () => {
+  it('lists the MCP servers in one order, Specrails first, whatever order their sources gave', () => {
+    const servers = [{ name: 'linear', command: 'npx' }, { name: 'specrails', command: 'node' }, { name: 'Figma', url: 'https://figma.example/mcp' }, { name: 'github', command: 'npx' }]
+    const policy = (list: typeof servers) => JSON.stringify(sessionPolicyFor({ policy: { subagents: 'disabled', mcp: { inheritUserScope: true } }, mcpServers: list }))
+    expect(policy([...servers].reverse())).toBe(policy(servers))
+    expect(JSON.parse(policy(servers)).mcp.servers.map((server: { name: string }) => server.name)).toEqual(['specrails', 'Figma', 'github', 'linear'])
+    // The context keeps its own list untouched.
+    expect(servers[0]!.name).toBe('linear')
+  })
+})
+
 describe('CoreSessionTurnRunner', () => {
   it('opens the conversation session, maps the user turn to adapter events and reports Core usage', async () => {
     const core = new FakeCore()
@@ -133,6 +144,18 @@ describe('CoreSessionTurnRunner', () => {
     expect(h.accepted()).toBe(1)
     expect(result).toMatchObject({ code: 0, spawnFailed: false, child: null, sessionId: 'prov-1', usage: { tokens_in: 100, tokens_out: 20, tokens_cache_read: 5, total_cost_usd: 0.012, model: 'haiku' } })
     expect(handles.map((handle) => handle === null ? 'cleared' : 'set')).toEqual(['set', 'cleared'])
+  })
+
+  it("gives the session its checkout's ports when the host takes them, and nothing else of the turn's environment", async () => {
+    const env = { PORT: '4310', SPECRAILS_RUN_PORT: '4310', SPECRAILS_RUN_PORT_RANGE_START: '4310', SPECRAILS_RUN_PORT_RANGE_END: '4319', HOME: '/Users/someone', ANTHROPIC_API_KEY: 'never-forwarded', SPECRAILS_BROWSE: 'line\nbreak' }
+    const taken = new FakeCore()
+    await createCoreSessionRunner(context(taken, { sessionEnv: true }))(hooks({ env } as Partial<LiveSessionHooks>).value)
+    const open = taken.requests.find((request) => request.method === 'session.open' && !request.params.resume)!
+    expect(open.params.env).toEqual({ PORT: '4310', SPECRAILS_RUN_PORT: '4310', SPECRAILS_RUN_PORT_RANGE_START: '4310', SPECRAILS_RUN_PORT_RANGE_END: '4319' })
+    // An older Core refuses an unknown field: it gets none.
+    const older = new FakeCore()
+    await createCoreSessionRunner(context(older))(hooks({ env } as Partial<LiveSessionHooks>).value)
+    expect(older.requests.find((request) => request.method === 'session.open' && !request.params.resume)!.params).not.toHaveProperty('env')
   })
 
   it("passes Core's context measurement on to the mission", async () => {
@@ -183,6 +206,142 @@ describe('CoreSessionTurnRunner', () => {
     expect((await pending).code).toBeNull()
     expect(handles.at(-1)).toBeNull()
     expect(core.requests.map(({ method }) => method)).not.toContain('session.send')
+  })
+
+  it('never parks the input behind a deferred prompt: after the grace it is sent anyway, with a logged warning', async () => {
+    const core = new BusyCore()
+    core.exists = true
+    const warnings: string[] = []
+    const h = hooks()
+    const result = await createCoreSessionRunner(context(core, { promptGraceMs: 10, log: (line) => warnings.push(line) }))(h.value)
+    // Core never applies the prompt (a sub-agent keeps running), yet the turn ran.
+    expect(result.code).toBe(0)
+    expect(core.requests.map(({ method }) => method)).toContain('session.send')
+    expect(warnings.join('\n')).toMatch(/deferred the system prompt[\s\S]*sending the input anyway/)
+    expect(h.accepted()).toBe(1)
+  })
+
+  it.each(['superseded', 'dropped'] as const)('a deferred prompt that Core settles as %s (contract 5.23) releases the wait at once', async (outcome) => {
+    const core = new BusyCore()
+    core.exists = true
+    const pending = createCoreSessionRunner(context(core, { promptGraceMs: 60_000 }))(hooks().value)
+    await tick()
+    expect(core.requests.map(({ method }) => method)).not.toContain('session.send')
+    // An unrelated applied update does not release it; the pending change's terminal outcome does.
+    core.push([{ type: 'session.updated', changes: { model: 'haiku' }, outcome: 'applied' }])
+    await tick()
+    expect(core.requests.map(({ method }) => method)).not.toContain('session.send')
+    core.push([{ type: 'session.updated', changes: { systemPrompt: 'OPERATOR' }, outcome, reason: outcome === 'dropped' ? 'session_closed' : 'unchanged' }])
+    expect((await pending).code).toBe(0)
+    expect(core.requests.map(({ method }) => method)).toContain('session.send')
+  })
+
+  it('offers mid-turn input before any wait and delivers it inside the turn once it starts', async () => {
+    const core = new BusyCore()
+    core.exists = true
+    core.onInput = (inputId, delivery) => delivery === 'steer' ? [] : [
+      { type: 'input.state', inputId, state: 'started' },
+      { type: 'turn.started', turnId: 't1', origin: 'user', inputIds: [inputId] },
+    ]
+    const h = hooks()
+    const running = createCoreSessionRunner(context(core, { promptGraceMs: 30 }))(h.value)
+    await tick()
+    // Parked behind the deferred prompt: the sink exists already and is not ready yet.
+    const sink = h.sink()!
+    expect(sink).toBeDefined()
+    expect(core.requests.map(({ method }) => method)).not.toContain('session.send')
+    let ready: boolean | null = null
+    void sink.ready!().then((value) => { ready = value })
+    await tick()
+    expect(ready).toBeNull()
+    await vi.waitFor(() => expect(ready).toBe(true))
+    expect(await sink.send({ id: 'q-1', text: 'and also this' })).toBe(true)
+    const sends = core.requests.filter((request) => request.method === 'session.send').map((request) => request.params.input as { delivery: string })
+    expect(sends.map((input) => input.delivery)).toEqual(['queue', 'steer'])
+    core.push([{ type: 'turn.completed', turnId: 't1', status: 'completed', text: 'done', usage }])
+    expect((await running).code).toBe(0)
+    expect(await sink.ready!()).toBe(false)
+  })
+
+  it('marks the input received as soon as Core journals it, before the turn starts', async () => {
+    const core = new FakeCore()
+    let release!: () => void
+    const held = new Promise<void>((resolve) => { release = resolve })
+    core.onInput = () => []
+    const h = hooks()
+    const running = createCoreSessionRunner(context(core))(h.value)
+    await vi.waitFor(() => expect(h.accepted()).toBe(1))
+    release()
+    await held
+    const inputId = (core.requests.find((request) => request.method === 'session.send')!.params.input as { inputId: string }).inputId
+    core.push([{ type: 'input.state', inputId, state: 'started' }, { type: 'turn.started', turnId: 't9', origin: 'user', inputIds: [inputId] }, { type: 'turn.completed', turnId: 't9', status: 'completed', text: 'ok', usage }])
+    expect((await running).code).toBe(0)
+  })
+
+  it('steers by default and interrupts only an input the person marked interrupt', async () => {
+    const core = new FakeCore()
+    core.onInput = (inputId, delivery) => delivery === 'queue'
+      ? [{ type: 'input.state', inputId, state: 'started' }, { type: 'turn.started', turnId: 't1', origin: 'user', inputIds: [inputId] }]
+      : []
+    const h = hooks()
+    const running = createCoreSessionRunner(context(core))(h.value)
+    await tick()
+    await h.sink()!.send({ id: 's-1', text: 'by the way' })
+    await h.sink()!.send({ id: 'i-1', text: 'stop and do this', interrupt: true })
+    const deliveries = core.requests.filter((request) => request.method === 'session.send').map((request) => (request.params.input as { inputId: string; delivery: string }))
+    expect(deliveries.slice(1)).toEqual([expect.objectContaining({ inputId: 's-1', delivery: 'steer' }), expect.objectContaining({ inputId: 'i-1', delivery: 'interrupt' })])
+    core.push([
+      { type: 'turn.completed', turnId: 't1', status: 'interrupted', text: '', usage },
+      { type: 'turn.started', turnId: 't2', origin: 'user', inputIds: ['i-1'] },
+      { type: 'turn.completed', turnId: 't2', status: 'completed', text: 'redone', usage },
+    ])
+    expect(await running).toMatchObject({ code: 0, coreTurnId: 't2' })
+  })
+
+  describe('supervisor probe and heal', () => {
+    it('reports the stage and releases an input parked behind a deferred prompt', async () => {
+      const core = new BusyCore()
+      core.exists = true
+      let handle: TurnHandle | null = null
+      const running = createCoreSessionRunner(context(core, { promptGraceMs: 60_000, log: () => {}, onHandle: (value) => { if (value) handle = value } }))(hooks().value)
+      await tick()
+      expect(handle!.probe!()).toMatchObject({ stage: 'awaiting-prompt', coreSessionId: 'conv-1', turnId: null })
+      expect(await handle!.heal!()).toBe('released')
+      expect((await running).code).toBe(0)
+      expect(core.requests.map(({ method }) => method)).toContain('session.send')
+    })
+
+    it('settles a turn Core already finished when its events were lost', async () => {
+      const core = new FakeCore()
+      core.onInput = () => []
+      let handle: TurnHandle | null = null
+      const running = createCoreSessionRunner(context(core, { onHandle: (value) => { if (value) handle = value } }))(hooks().value)
+      await tick()
+      expect(handle!.probe!().stage).toBe('accepted')
+      const inputId = handle!.probe!().inputId
+      const original = core.request.bind(core)
+      core.request = async (method, params) => method === 'session.snapshot'
+        ? { status: 'open', phase: 'idle', openTurn: null, inputs: { [inputId]: { state: 'completed' } } } as never
+        : original(method, params)
+      expect(await handle!.heal!()).toBe('settled')
+      expect((await running).code).toBe(0)
+    })
+
+    it('leaves a turn alone while Core runs it or a turn ahead of it, and releases a stranded input', async () => {
+      const core = new FakeCore()
+      core.onInput = () => []
+      let handle: TurnHandle | null = null
+      const running = createCoreSessionRunner(context(core, { onHandle: (value) => { if (value) handle = value } }))(hooks().value)
+      await tick()
+      const inputId = handle!.probe!().inputId
+      let snapshot: Record<string, unknown> = { status: 'open', phase: 'turn', openTurn: { turnId: 'cli', inputIds: [] }, inputs: { [inputId]: { state: 'queued' } } }
+      const original = core.request.bind(core)
+      core.request = async (method, params) => method === 'session.snapshot' ? snapshot as never : original(method, params)
+      expect(await handle!.heal!()).toBe('running')
+      snapshot = { status: 'open', phase: 'background', openTurn: null, inputs: { [inputId]: { state: 'queued' } } }
+      expect(await handle!.heal!()).toBe('stranded')
+      expect(await running).toMatchObject({ code: 1, errorCode: 'input_stranded' })
+    })
   })
 
   it('[spec:project-agent-instructions/mission-turns-apply-the-instructions] waits for a deferred clear over a pending prompt', async () => {

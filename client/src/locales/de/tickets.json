@@ -18,7 +18,10 @@
     "productBacklog": "Aus dem Product-Backlog",
     "proposeSpec": "Aus einem Spec-Vorschlag",
     "getBacklogSpecs": "Aus Backlog-Specs",
-    "freePrompt": "Aus Raw-Prompt"
+    "freePrompt": "Aus Raw-Prompt",
+    "mission": "Aus einer Mission",
+    "mcp": "Aus einem MCP-Client",
+    "jira": "Aus Jira"
   },
   "fields": {
     "title": "Titel",
@@ -37,8 +40,6 @@
   "untitled": "Unbenannt",
   "detailModal": {
     "moreActions": "Weitere Aktionen",
-    "openReview": "Review öffnen",
-    "viewJob": "Job ansehen",
     "toast": {
       "updated": "Spec aktualisiert",
       "updateFailed": "Spec konnte nicht aktualisiert werden",
@@ -52,21 +53,11 @@
     "addLabel": "Label hinzufügen",
     "addLabelPlaceholder": "Label hinzufügen…",
     "effort": "Aufwand",
-    "assignee": "Zugewiesen an",
-    "continueEditing": "Weiter bearbeiten",
-    "ticketFallbackLabel": "Spec #{{id}}",
-    "spendingLineHint": "Alles, was bisher für diese Spec angefallen ist: Gesamtkosten · Agenten-Turns (ein + dahinter bedeutet, dass einige Läufe keine Turns gemeldet haben) · aktive Zeit · Läufe nach Art (z. B. „1 quick, 3 loops“ = eine Quick-Spec-Erstellung und drei Loop-Läufe). Klicken, um es in Analytics zu öffnen."
+    "assignee": "Zugewiesen an"
   },
   "contractLayer": {
     "title": "Contract Layer",
     "populated": "{{n}}/5 befüllt"
-  },
-  "rail": {
-    "moveToRail": "Auf Rail verschieben",
-    "removeFromRail": "Von Rail entfernen",
-    "currentlyOn": "Aktuell auf {{rail}}",
-    "popoverTitle": "Auf Rail verschieben",
-    "noRails": "Keine Rails verfügbar."
   },
   "contextMenu": {
     "ariaLabel": "Spec-Aktionen",
@@ -75,11 +66,6 @@
     "statusOptions": "Statusoptionen",
     "setPriority": "Priorität festlegen",
     "priorityOptions": "Prioritätsoptionen"
-  },
-  "viewMode": {
-    "list": "Listenansicht",
-    "grid": "Rasteransicht (Kanban)",
-    "postit": "Post-it-Ansicht"
   },
   "comparePicker": {
     "title": "Vergleichen mit…",
@@ -106,84 +92,6 @@
     "newTicket": "Neue Spec: {{title}}",
     "newTicketsAdded_one": "{{count}} neue Spec aus der Produkt-Discovery hinzugefügt",
     "newTicketsAdded_other": "{{count}} neue Specs aus der Produkt-Discovery hinzugefügt"
-  },
-  "addenda": {
-    "lint": {
-      "edits_planning_artifacts": "Verlangt, dass ein Lauf Haupt-Specs oder Planungsartefakte bearbeitet, was keine Rolle kann. Beschreibe stattdessen das Ergebnis.",
-      "workflow_gate": "Fügt ein Gate hinzu, das kein Workflow-Schritt ausführt. Nenne das Ergebnis oder Abnahmekriterium oder richte es als Verifizierungsbefehl ein.",
-      "host_access": "Verlangt, dass ein Lauf Host-Zugriff (etwa Docker) beschafft. Stelle ihn vor dem Start bereit oder richte einen Verifizierungsbefehl ein, der ihn nutzt."
-    },
-    "title": "Addenda",
-    "hint": "Iterationsnotizen über der Spec. Sie reisen mit dem nächsten Start mit, ohne die Beschreibung zu ändern.",
-    "add": "Addendum hinzufügen",
-    "emptyCta": "Füge ein Addendum hinzu, um an dieser Spec zu iterieren – der nächste Start (Implement oder ein beliebiger Loop) wird damit gebrieft, die Beschreibung bleibt unberührt.",
-    "openCount_one": "{{count}} offen",
-    "openCount_other": "{{count}} offen",
-    "kind": {
-      "change-request": "Änderungswunsch",
-      "review-feedback": "Review-Feedback",
-      "clarification": "Klarstellung",
-      "constraint": "Einschränkung"
-    },
-    "status": {
-      "open": "Offen",
-      "in_flight": "In Arbeit",
-      "applied": "Angewendet",
-      "dismissed": "Verworfen"
-    },
-    "statusHint": {
-      "open": "Reist mit dem nächsten Start dieser Spec mit",
-      "in_flight": "Von einem laufenden Job beansprucht – eingefroren bis zum Abschluss",
-      "applied": "Von einem abgeschlossenen Lauf geliefert",
-      "dismissed": "Zurückgezogen – wird nicht injiziert"
-    },
-    "form": {
-      "kind": "Art",
-      "titlePlaceholder": "Titel (optional – aus der ersten Zeile abgeleitet)",
-      "bodyPlaceholder": "Beschreibe die Änderung in eigenen Worten. Markdown ist erlaubt; zitiere Reviewer-Kommentare wörtlich, wenn vorhanden.",
-      "hint": "⌘/Strg+Enter speichert · die Beschreibung wird nie bearbeitet",
-      "save": "Addendum speichern",
-      "cancel": "Abbrechen",
-      "saving": "Speichern…"
-    },
-    "actions": {
-      "edit": "Bearbeiten",
-      "dismiss": "Verwerfen",
-      "reopen": "Wieder öffnen",
-      "delete": "Löschen",
-      "confirmDelete": "Löschen bestätigen",
-      "release": "Freigeben",
-      "releaseHint": "Gibt das Addendum frei, wenn der Lauf, der es beansprucht hat, verschwunden ist"
-    },
-    "meta": {
-      "by": "von {{who}}",
-      "run": "Lauf {{id}}",
-      "hash": "Hash {{hash}}",
-      "applied": "angewendet {{when}}"
-    },
-    "who": {
-      "user": "dir",
-      "agent": "dem Agenten",
-      "mcp": "einem MCP-Client"
-    },
-    "toast": {
-      "added": "Addendum hinzugefügt – es reist mit dem nächsten Start mit",
-      "updated": "Addendum aktualisiert",
-      "removed": "Addendum entfernt",
-      "failed": "Addendum konnte nicht gespeichert werden",
-      "inFlight": "Dieses Addendum ist in Arbeit – warte auf den Abschluss des Laufs"
-    }
-  },
-  "regressionOf": {
-    "label": "Regression von",
-    "hint": "Lieferung, die diesen Bug eingeführt hat (zählt als entgangener Fehler ihres Loops)",
-    "none": "Nicht verknüpft",
-    "loading": "Lieferungen werden geladen…",
-    "unavailable": "Lieferungen konnten nicht geladen werden.",
-    "empty": "Noch keine gelieferten Änderungen.",
-    "option": "{{loop}} · {{date}}",
-    "tickets": "#{{ids}}",
-    "missing": "Unbekannte Lieferung ({{id}})"
   },
   "intent": {
     "title": "Intent",
@@ -219,136 +127,8 @@
     "openCount_one": "{{count}} offene Frage",
     "openCount_other": "{{count}} offene Fragen"
   },
-  "nonGoals": {
-    "title": "Nicht im Umfang",
-    "ariaLabel": "Nicht im Umfang, ein Eintrag pro Zeile",
-    "placeholder": "Was diese Spec bewusst nicht ändert oder liefert. Ein Eintrag pro Zeile",
-    "onePerLine": "Ein Eintrag pro Zeile",
-    "add": "Festhalten, was diese Spec ausklammert"
-  },
   "split": {
     "label": "Specs vergleichen",
     "resize": "Bereiche anpassen"
-  },
-  "timeline": {
-    "tabs": {
-      "aria": "Abschnitte der Spec",
-      "details": "Details",
-      "timeline": "Verlauf"
-    },
-    "filters": {
-      "aria": "Nach Art filtern"
-    },
-    "kinds": {
-      "spec_edit": "Spec",
-      "addendum": "Nachträge",
-      "mission_turn": "Missionen",
-      "job": "Läufe",
-      "phase": "Phasen",
-      "audit": "Aktionen",
-      "pr_event": "PR",
-      "review": "Review"
-    },
-    "loading": "Verlauf wird geladen …",
-    "error": "Der Verlauf konnte nicht geladen werden.",
-    "retry": "Erneut versuchen",
-    "loadMore": "Ältere anzeigen",
-    "empty": {
-      "title": "Mit dieser Spec ist noch nichts passiert",
-      "description": "Änderungen, Nachträge, Missionen, Läufe, PR-Ereignisse und Review-Urteile erscheinen hier, sobald sie eintreten.",
-      "filtered": "Keine Einträge dieser Art.",
-      "refresh": "Aktualisieren"
-    },
-    "today": "Heute",
-    "yesterday": "Gestern",
-    "expand": "Details anzeigen",
-    "collapse": "Details ausblenden",
-    "actors": {
-      "user": "Du",
-      "mcp": "Externer Client",
-      "system": "System",
-      "agent": "Agent"
-    },
-    "tone": {
-      "failure": "Fehlgeschlagen",
-      "review": "Review nötig",
-      "ok": "Erledigt"
-    },
-    "events": {
-      "spec_created": "Spec erstellt",
-      "spec_updated": "Spec bearbeitet",
-      "spec_comment": "Kommentar hinzugefügt",
-      "spec_ai_ai-edit": "Mit KI bearbeitet",
-      "spec_ai_quick-spec": "Mit Quick erzeugt",
-      "spec_ai_smash": "In Sub-Specs zerlegt",
-      "spec_ai_triage": "Triagiert",
-      "spec_ai_spec-launcher": "Mit KI gestartet",
-      "addendum_created": "Nachtrag hinzugefügt",
-      "addendum_applied": "Nachtrag angewendet",
-      "addendum_in_flight": "Nachtrag in Arbeit",
-      "addendum_dismissed": "Nachtrag verworfen",
-      "job_run": "Lauf",
-      "pr_delivery_started": "Lieferung gestartet",
-      "pr_ready_for_review": "Bereit zum Review",
-      "pr_published": "Pull Request veröffentlicht",
-      "pr_merged": "Gemergt",
-      "pr_failed": "Lieferung fehlgeschlagen",
-      "pr_discarded": "Lieferung verworfen",
-      "pr_superseded": "Lieferung ersetzt",
-      "review_approved": "Reviewer hat freigegeben",
-      "review_changes_requested": "Reviewer fordert Änderungen an",
-      "review_failed": "Verifikation fehlgeschlagen",
-      "review_recorded": "Review erfasst",
-      "mission_turns_one": "{{count}} Missions-Turn",
-      "mission_turns_other": "{{count}} Missions-Turns",
-      "phase_group_one": "{{count}} Phase",
-      "phase_group_other": "{{count}} Phasen",
-      "audit_group_one": "{{count}} Agent-Aktion",
-      "audit_group_other": "{{count}} Agent-Aktionen"
-    },
-    "phaseFailed": "{{count}} fehlgeschlagen",
-    "findings_one": "{{count}} Befund",
-    "findings_other": "{{count}} Befunde",
-    "cost": {
-      "billed": "{{amount}}",
-      "estimated": "~{{amount}} gesch.",
-      "billedTitle": "Vom Anbieter gemeldet",
-      "estimatedTitle": "Aus der lokalen Preistabelle geschätzt, nicht abgerechnet",
-      "turns_one": "{{count}} Turn",
-      "turns_other": "{{count}} Turns"
-    },
-    "links": {
-      "mission": "Mission öffnen",
-      "job": "Lauf öffnen",
-      "review": "Review öffnen",
-      "pr": "Pull Request öffnen",
-      "spec": "Diese Spec"
-    },
-    "export": {
-      "menu": "Übergabe exportieren",
-      "markdown": "Übergabe als Markdown",
-      "html": "Übergabe als HTML",
-      "copyPr": "Als PR-Beschreibung kopieren",
-      "saved": "Übergabe für #{{id}} gespeichert",
-      "copied": "PR-Beschreibung für #{{id}} kopiert",
-      "failed": "Die Übergabe konnte nicht erstellt werden.",
-      "copyFailed": "Kopieren in die Zwischenablage fehlgeschlagen.",
-      "redacted_one": "{{count}} geheimnisähnlicher Wert wurde entfernt.",
-      "redacted_other": "{{count}} geheimnisähnliche Werte wurden entfernt."
-    },
-    "agentRoles": {
-      "reviewer": "Reviewer",
-      "loop": "Rail",
-      "triage": "Triage",
-      "quick-spec": "Schnelle Spec",
-      "explore-spec": "Erkunden",
-      "mission": "Mission",
-      "job": "Job",
-      "ai-edit": "KI-Bearbeitung",
-      "smash": "Aufteilen",
-      "spec-launcher": "Spec-Starter",
-      "chat-sidebar": "Chat",
-      "flow": "Intent"
-    }
   }
 }

@@ -56,7 +56,6 @@ describe('project settings HTTP observer', () => {
   })
 })
 
-
 describe('env passthrough status HTTP', () => {
   it('serves the status and the recheck from the bound port', async () => {
     const app = express()
@@ -88,8 +87,8 @@ describe('env passthrough status HTTP', () => {
   })
 })
 
-describe('reviewWipLimit over HTTP', () => {
-  it('rejects an invalid limit with 400 and persists a valid one', async () => {
+describe('agentAuditRetentionDays over HTTP', () => {
+  it('rejects an invalid retention with 400 and persists a valid one', async () => {
     const { initDb } = await import('../../../db')
     const { createProjectSettingsService } = await import('..')
     const { createSqliteProjectSettingsRepository } = await import('../adapters/sqlite')
@@ -99,12 +98,13 @@ describe('reviewWipLimit over HTTP', () => {
       app.use(express.json())
       const service = createProjectSettingsService(createSqliteProjectSettingsRepository(db))
       registerProjectSettingsHttp(app, () => service)
-      const bad = await request(app).patch('/p1/settings').send({ reviewWipLimit: 0 })
+      const bad = await request(app).patch('/p1/settings').send({ agentAuditRetentionDays: 0 })
       expect(bad.status).toBe(400)
-      expect(bad.body.error).toMatch(/reviewWipLimit/)
-      const ok = await request(app).patch('/p1/settings').send({ reviewWipLimit: 5 })
-      expect(ok.body).toMatchObject({ ok: true, settings: { reviewWipLimit: 5 } })
-      expect((await request(app).get('/p1/settings')).body.reviewWipLimit).toBe(5)
+      expect(bad.body.error).toMatch(/agentAuditRetentionDays/)
+      expect((await request(app).get('/p1/settings')).body.agentAuditRetentionDays).toBe(30)
+      const ok = await request(app).patch('/p1/settings').send({ agentAuditRetentionDays: 90 })
+      expect(ok.body).toMatchObject({ ok: true, settings: { agentAuditRetentionDays: 90 } })
+      expect((await request(app).get('/p1/settings')).body.agentAuditRetentionDays).toBe(90)
     } finally {
       db.close()
     }

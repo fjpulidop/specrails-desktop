@@ -53,7 +53,7 @@ const PRIORITY_ITEMS: { value: TicketPriority; labelKey: string; icon: React.Rea
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export interface TicketContextMenuProps {
+interface TicketContextMenuProps {
   ticket: Pick<LocalTicket, 'id' | 'title' | 'status' | 'priority' | 'source' | 'jira_key'>
   onDelete: (ticketId: number) => void
   onStatusChange: (ticketId: number, status: TicketStatus) => void

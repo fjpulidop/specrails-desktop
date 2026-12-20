@@ -12,33 +12,27 @@ vi.mock('../util/bounded-exec', async () => {
 import { execBounded } from '../util/bounded-exec'
 import { claudeAdapter, _normaliseClaudeModel, _resolveClaudeSpawnModel, isClaudeNotificationResultFrame } from './claude-adapter'
 import type { AdapterEvent } from './types'
-import { getOpenSpecRuntimePluginArgs } from '../openspec-runtime-plugin'
 
 const mockExec = vi.mocked(execBounded)
 
 const FIXTURES = join(__dirname, '__fixtures__', 'claude')
 
-describe('Claude managed OpenSpec command registration', () => {
-  it.each(['rail-job', 'chat-turn', 'chat-resume', 'chat-stream'] as const)('loads the same app-owned opsx namespace for %s without user plugins', action => {
+describe('Claude plugin arguments', () => {
+  it.each(['rail-job', 'chat-turn', 'chat-resume', 'chat-stream'] as const)('loads no app-owned plugin for %s (OpenSpec is not part of the product)', action => {
     const args = claudeAdapter.buildArgs(action, { prompt: '', sessionId: 'fixture-session', model: 'sonnet' })
-    const expected = getOpenSpecRuntimePluginArgs()
-    expect(args.slice(args.indexOf('--plugin-dir'), args.indexOf('--plugin-dir') + 2)).toEqual(expected)
+    expect(args).not.toContain('--plugin-dir')
     expect(args[args.indexOf('--setting-sources') + 1]).toBe('project,local')
   })
 
-  it.each(['none', 'read-only'] as const)('does not enable runtime plugins for %s tooling', toolPolicy => {
-    expect(claudeAdapter.buildArgs('chat-turn', { prompt: 'inspect', toolPolicy })).not.toContain('--plugin-dir')
-  })
-
-  it('preserves provider options, additional MCPs and caller plugin arguments alongside opsx', () => {
+  it('preserves provider options, additional MCPs and caller plugin arguments', () => {
     const extras = ['--plugin-dir', '/fixture/approved-plugin', '--mcp-config', '/fixture/mcp.json', '--add-dir', '/fixture/repo']
-    const args = claudeAdapter.buildArgs('rail-job', { prompt: '/specrails:implement #1 --yes', model: 'opus', reasoning_effort: 'max', loadUserEnv: true, extraArgs: extras })
+    const args = claudeAdapter.buildArgs('rail-job', { prompt: 'build the spec', model: 'opus', reasoning_effort: 'max', loadUserEnv: true, extraArgs: extras })
     expect(args[args.indexOf('--model') + 1]).toBe('claude-opus-5-5')
     expect(args[args.indexOf('--effort') + 1]).toBe('max')
     expect(args[args.indexOf('--setting-sources') + 1]).toBe('user,project,local')
-    expect(args[args.indexOf('-p') + 1]).toBe('/specrails:implement #1 --yes')
+    expect(args[args.indexOf('-p') + 1]).toBe('build the spec')
     expect(args.slice(-extras.length)).toEqual(extras)
-    expect(args.filter(value => value === '--plugin-dir')).toHaveLength(2)
+    expect(args.filter(value => value === '--plugin-dir')).toHaveLength(1)
   })
 })
 
@@ -64,10 +58,7 @@ describe('claudeAdapter — identity', () => {
 
   it('declares all-true capabilities', () => {
     expect(claudeAdapter.capabilities.nativeResume).toBe(true)
-    expect(claudeAdapter.capabilities.nativeStreamJson).toBe(true)
     expect(claudeAdapter.capabilities.nativeCostUsd).toBe(true)
-    expect(claudeAdapter.capabilities.nativeOtelEnv).toBe(true)
-    expect(claudeAdapter.capabilities.profileEnvSupport).toBe(true)
     expect(claudeAdapter.capabilities.systemPromptArg).toBe(true)
   })
 
@@ -163,7 +154,6 @@ describe('claudeAdapter.buildArgs', () => {
       '--model', 'claude-sonnet-5-5',
       '--dangerously-skip-permissions',
       '--tools', 'default',
-      ...getOpenSpecRuntimePluginArgs(),
       '--output-format', 'stream-json',
       '--verbose',
       '--setting-sources', 'project,local',
@@ -213,7 +203,7 @@ describe('claudeAdapter.buildArgs', () => {
   })
 
   it('toolPolicy=none emits the effective no-tool sentinel without bypassing permissions', () => {
-    const args = claudeAdapter.buildArgs('agent-refine', {
+    const args = claudeAdapter.buildArgs('spec-gen', {
       prompt: 'return replacement text',
       model: 'sonnet',
       toolPolicy: 'none',
@@ -224,7 +214,7 @@ describe('claudeAdapter.buildArgs', () => {
   })
 
   it('toolPolicy=read-only uses plan mode with only Read, Grep, and Glob', () => {
-    const args = claudeAdapter.buildArgs('agent-refine', {
+    const args = claudeAdapter.buildArgs('spec-gen', {
       prompt: 'ground this text',
       model: 'sonnet',
       toolPolicy: 'read-only',
@@ -269,7 +259,7 @@ describe('claudeAdapter.buildArgs', () => {
   it('sub-agents off denies Agent/Task on the full toolkit and never adds tools to pure-output turns', () => {
     const full = claudeAdapter.buildArgs('chat-turn', { prompt: 'x', model: 'sonnet', nativeSubagents: 'disabled' })
     expect(full.slice(full.indexOf('--tools'), full.indexOf('--tools') + 4)).toEqual(['--tools', 'default', '--disallowedTools', 'Agent,Task'])
-    const pure = claudeAdapter.buildArgs('agent-refine', { prompt: 'x', model: 'sonnet', toolPolicy: 'read-only', nativeSubagents: 'disabled' })
+    const pure = claudeAdapter.buildArgs('spec-gen', { prompt: 'x', model: 'sonnet', toolPolicy: 'read-only', nativeSubagents: 'disabled' })
     expect(pure[pure.indexOf('--tools') + 1]).toBe('Read,Grep,Glob')
     expect(pure).not.toContain('--disallowedTools')
     const title = claudeAdapter.buildArgs('auto-title', { prompt: 'x', model: 'sonnet', nativeSubagents: 'disabled' })
@@ -348,46 +338,6 @@ describe('claudeAdapter.buildArgs', () => {
     expect(args).toContain('-p')
   })
 
-  it('agent-refine includes --resume only when sessionId provided', () => {
-    const first = claudeAdapter.buildArgs('agent-refine', {
-      prompt: 'refine prompt',
-      model: 'sonnet',
-    })
-    expect(first).not.toContain('--resume')
-
-    const second = claudeAdapter.buildArgs('agent-refine', {
-      prompt: 'follow up',
-      sessionId: 'R456',
-      model: 'sonnet',
-    })
-    expect(second).toContain('--resume')
-    expect(second[second.indexOf('--resume') + 1]).toBe('R456')
-  })
-
-  it('setup-enrich begins with -p <prompt> and includes common flags', () => {
-    const args = claudeAdapter.buildArgs('setup-enrich', {
-      prompt: '/specrails:enrich',
-      model: 'sonnet',
-    })
-    expect(args[0]).toBe('-p')
-    expect(args[1]).toBe('/specrails:enrich')
-    expect(args).toContain('--output-format')
-  })
-
-  it('setup-enrich-resume requires sessionId and emits --resume first', () => {
-    expect(() =>
-      claudeAdapter.buildArgs('setup-enrich-resume', { prompt: 'x', model: 'sonnet' }),
-    ).toThrow(/sessionId/)
-
-    const args = claudeAdapter.buildArgs('setup-enrich-resume', {
-      prompt: 'user msg',
-      sessionId: 'S789',
-      model: 'sonnet',
-    })
-    expect(args).toContain('--resume')
-    expect(args[args.indexOf('--resume') + 1]).toBe('S789')
-  })
-
   it('auto-title is unconditionally pure-output', () => {
     const args = claudeAdapter.buildArgs('auto-title', {
       prompt: 'title prompt',
@@ -398,6 +348,12 @@ describe('claudeAdapter.buildArgs', () => {
     expect(args.slice(args.indexOf('--tools'), args.indexOf('--tools') + 2))
       .toEqual(['--tools', '__none__'])
     expect(args).not.toContain('--dangerously-skip-permissions')
+  })
+
+  it('auto-title runs on the model it is recorded under, never on Claude\'s own default', () => {
+    const args = claudeAdapter.buildArgs('auto-title', { prompt: 'title prompt', model: 'sonnet' })
+    expect(args.indexOf('--model')).toBeGreaterThanOrEqual(0)
+    expect(args[args.indexOf('--model') + 1]).toBe(claudeAdapter.buildArgs('chat-turn', { prompt: 'x', model: 'sonnet' })[1])
   })
 })
 

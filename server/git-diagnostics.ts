@@ -22,27 +22,27 @@ export const GIT_DIAGNOSTIC_ACTIONS = [
   'remote', 'status', 'log', 'diff', 'branch',
   'gh_repo', 'gh_auth', 'gh_pr_list', 'gh_pr_view',
 ] as const
-export type GitDiagnosticAction = (typeof GIT_DIAGNOSTIC_ACTIONS)[number]
+type GitDiagnosticAction = (typeof GIT_DIAGNOSTIC_ACTIONS)[number]
 
 export function isGitDiagnosticAction(v: unknown): v is GitDiagnosticAction {
   return typeof v === 'string' && (GIT_DIAGNOSTIC_ACTIONS as readonly string[]).includes(v)
 }
 
-interface CommandSpec { cmd: 'git' | 'gh'; args: string[]; help: string }
+interface CommandSpec { cmd: 'git' | 'gh'; args: string[] }
 
 const SPECS: Record<GitDiagnosticAction, CommandSpec> = {
-  remote:     { cmd: 'git', args: ['remote', '-v'], help: 'List configured remotes (is the repo linked to GitHub, and where).' },
-  status:     { cmd: 'git', args: ['status', '--short', '--branch'], help: 'Branch + short working-tree status.' },
-  log:        { cmd: 'git', args: ['log', '--oneline', '--decorate', '-20'], help: 'The last 20 commits.' },
-  diff:       { cmd: 'git', args: ['diff', '--stat'], help: 'Uncommitted change summary (diffstat).' },
-  branch:     { cmd: 'git', args: ['branch', '-vv'], help: 'Local branches with upstream tracking.' },
-  gh_repo:    { cmd: 'gh', args: ['repo', 'view'], help: 'The GitHub repo this checkout is linked to (fails if none / gh unauth).' },
-  gh_auth:    { cmd: 'gh', args: ['auth', 'status'], help: 'Whether gh is authenticated, and for which host/account.' },
-  gh_pr_list: { cmd: 'gh', args: ['pr', 'list', '--limit', '30'], help: 'Open pull requests for the repo.' },
-  gh_pr_view: { cmd: 'gh', args: ['pr', 'view'], help: "The current branch's pull request (if any)." },
+  remote:     { cmd: 'git', args: ['remote', '-v'] }, // List configured remotes (is the repo linked to GitHub, and where).
+  status:     { cmd: 'git', args: ['status', '--short', '--branch'] }, // Branch + short working-tree status.
+  log:        { cmd: 'git', args: ['log', '--oneline', '--decorate', '-20'] }, // The last 20 commits.
+  diff:       { cmd: 'git', args: ['diff', '--stat'] }, // Uncommitted change summary (diffstat).
+  branch:     { cmd: 'git', args: ['branch', '-vv'] }, // Local branches with upstream tracking.
+  gh_repo:    { cmd: 'gh', args: ['repo', 'view'] }, // The GitHub repo this checkout is linked to (fails if none / gh unauth).
+  gh_auth:    { cmd: 'gh', args: ['auth', 'status'] }, // Whether gh is authenticated, and for which host/account.
+  gh_pr_list: { cmd: 'gh', args: ['pr', 'list', '--limit', '30'] }, // Open pull requests for the repo.
+  gh_pr_view: { cmd: 'gh', args: ['pr', 'view'] }, // The current branch's pull request (if any).
 }
 
-export interface GitDiagnosticResult {
+interface GitDiagnosticResult {
   action: GitDiagnosticAction
   /** The exact command that ran (for transparency in the agent's reply). */
   command: string
@@ -108,9 +108,3 @@ export async function runGitDiagnostic(
   }
 }
 
-/** The action → human help map, for the MCP tool description / discoverability. */
-export function gitDiagnosticHelp(): Record<GitDiagnosticAction, string> {
-  return Object.fromEntries(
-    (Object.keys(SPECS) as GitDiagnosticAction[]).map((a) => [a, SPECS[a].help]),
-  ) as Record<GitDiagnosticAction, string>
-}

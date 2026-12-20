@@ -1,6 +1,5 @@
 {
   "palette": {
-    "label": "Palette comandi",
     "searchPlaceholder": "Cerca, oppure digita # @ / ? per restringere…",
     "searchPlaceholderAgent": "Cerca, oppure digita # @ / ? per restringere…",
     "noResults": "Nessun risultato trovato.",
@@ -9,23 +8,19 @@
       "jumpBackIn": "Riprendi",
       "projects": "Progetti",
       "missions": "Missioni",
-      "spec": "Spec",
-      "jobs": "Job",
       "navigation": "Navigazione",
       "actions": "Azioni",
       "recentActions": "Azioni recenti",
       "recentPlaces": "Luoghi recenti",
       "settings": "Impostazioni",
-      "specs": "Specs",
+      "specs": "Spec",
       "files": "File",
-      "logs": "Log dei job",
       "docs": "Guida"
     },
     "nav": {
       "dashboard": "Dashboard",
       "desktopAnalytics": "Analytics di Desktop",
       "projectAnalytics": "Analytics del progetto",
-      "activityFeed": "Feed attività",
       "desktopSettings": "Impostazioni",
       "docs": "Docs",
       "replayTour": "Rivedi il tour"
@@ -53,16 +48,8 @@
       "verbs": "nuovo,nuova,crea,aggiungi,avvia,esegui,sposta,apri,cambia,attiva,vai,consegna,pausa,riprendi,annulla,mostra,inizia,ripristina,new,launch,move,open,switch,run,toggle,go,undo,seleziona,salva,deseleziona,elimina,select,save,clear,delete",
       "back": "Indietro",
       "newSpec": "Nuova spec",
-      "newSpecExplore": "Nuova spec (Esplora)",
-      "launchSpec": "Avvia la spec su un rail",
-      "launchSpecN": "Avvia #{{id}} su un rail",
       "moveSpec": "Sposta la spec in",
       "moveSpecN": "Sposta #{{id}} in",
-      "openReview": "Apri la revisione",
-      "openReviewN": "Apri la revisione di #{{id}}",
-      "handOffFlow": "Consegna l’Intent",
-      "pauseFlow": "Metti in pausa l’Intent",
-      "resumeFlow": "Riprendi l’Intent",
       "newMission": "Nuova missione",
       "switchTheme": "Cambia tema",
       "switchToMission": "Passa alla modalità Missione",
@@ -70,7 +57,6 @@
       "openAppSettings": "Apri le impostazioni",
       "openProjectSettings": "Apri le impostazioni del progetto",
       "switchProject": "Cambia progetto",
-      "runLoop": "Esegui un loop",
       "toggleLeftSidebar": "Mostra/nascondi barra laterale sinistra",
       "toggleRightSidebar": "Mostra/nascondi barra laterale destra",
       "goBack": "Torna indietro",
@@ -78,11 +64,6 @@
       "undoLast": "Annulla: {{label}}",
       "recentlyDeleted": "Eliminati di recente",
       "pages": {
-        "railTitle": "Rail per #{{id}}",
-        "railPlaceholder": "Scegli un rail...",
-        "railRunning": "in esecuzione",
-        "railHasSpec": "già presente",
-        "noRails": "Nessun rail disponibile.",
         "statusTitle": "Sposta #{{id}} in",
         "statusPlaceholder": "Scegli uno stato...",
         "noStatuses": "Nessuno stato disponibile.",
@@ -100,9 +81,6 @@
         "projectTitle": "Progetti",
         "projectPlaceholder": "Scegli un progetto...",
         "noProjects": "Nessun altro progetto.",
-        "loopTitle": "Loop eseguibili ora",
-        "loopPlaceholder": "Scegli un loop...",
-        "noLoops": "Nessun loop può essere eseguito senza una spec.",
         "loading": "Caricamento...",
         "loadFailed": "Impossibile caricare le opzioni.",
         "statusSelectedTitle": "Sposta la selezione in",
@@ -112,7 +90,6 @@
         "prioritySelectedTitle": "Priorità della selezione",
         "priorityPlaceholder": "Scegli una priorità...",
         "noPriorities": "Nessuna priorità disponibile.",
-        "railSelectedTitle": "Rail per la selezione",
         "viewTitle": "Viste salvate",
         "viewPlaceholder": "Scegli una vista...",
         "noViews": "Nessuna vista salvata."
@@ -131,26 +108,14 @@
       "prioritySelected": "Imposta la priorità delle spec selezionate",
       "prioritySelectedN_one": "Imposta la priorità di {{count}} spec selezionata",
       "prioritySelectedN_other": "Imposta la priorità di {{count}} spec selezionate",
-      "railSelected": "Aggiungi le spec selezionate a un rail",
-      "railSelectedN_one": "Aggiungi {{count}} spec selezionata a un rail",
-      "railSelectedN_other": "Aggiungi {{count}} spec selezionate a un rail",
-      "launchSelected": "Avvia le spec selezionate",
-      "launchSelectedN_one": "Avvia {{count}} spec selezionata",
-      "launchSelectedN_other": "Avvia {{count}} spec selezionate",
       "deleteSelected": "Elimina le spec selezionate",
       "deleteSelectedN_one": "Elimina {{count}} spec selezionata",
       "deleteSelectedN_other": "Elimina {{count}} spec selezionate",
       "saveView": "Salva la vista attuale",
       "switchView": "Cambia vista",
-      "openBudget": "Apri Budget (limiti, proiezione, e se…)",
+      "openBudget": "Apri Limiti di spesa (limiti, proiezione, e se…)",
       "openBudgetKeywords": "budget, limite, settimanale, mensile, spesa, costo",
-      "exportHandoffN": "Esporta passaggio di #{{id}}",
-      "copyPrDescriptionN": "Copia descrizione PR di #{{id}}",
-      "exportHandoff": "Esporta passaggio di consegne",
-      "copyPrDescription": "Copia descrizione PR",
       "moveFocusedSpec": "Sposta la spec a fuoco…",
-      "openLiveBoard": "Apri bacheca live",
-      "openLiveBoardKeywords": "bacheca, live, esecuzioni, in corso, tutti i progetti, missioni, stato",
       "toggleKeepAwake": "Tieni il computer sveglio (attiva / disattiva)",
       "toggleKeepAwakeKeywords": "tieni sveglio, impedisci stop, sospensione"
     },
@@ -161,9 +126,9 @@
       "failed": "La ricerca non è disponibile al momento.",
       "empty": "Nessun risultato per «{{query}}».",
       "specs": {
-        "label": "Specs",
-        "placeholder": "Cerca specs per titolo, descrizione, etichette o note…",
-        "prompt": "Digita per cercare specs."
+        "label": "Spec",
+        "placeholder": "Cerca spec per titolo, descrizione, etichette o note…",
+        "prompt": "Digita per cercare spec."
       },
       "missions": {
         "label": "Missioni",
@@ -180,11 +145,6 @@
         "label": "File",
         "placeholder": "Trova un file per nome o percorso…",
         "prompt": "Digita un nome o un percorso di file."
-      },
-      "logs": {
-        "label": "Log dei job",
-        "placeholder": "Cerca comandi, fasi ed errori dei job…",
-        "prompt": "Digita per cercare cosa hanno fatto le tue esecuzioni e perché sono fallite."
       },
       "docs": {
         "label": "Guida",
@@ -205,15 +165,6 @@
         "comment": "Commento"
       }
     },
-    "logs": {
-      "fields": {
-        "command": "Comando",
-        "loop": "Loop",
-        "phase": "Fase",
-        "failure": "Errore",
-        "detail": "Dettaglio"
-      }
-    },
     "settings": {
       "appScope": "Impostazioni",
       "projectScope": "Impostazioni del progetto",
@@ -229,10 +180,6 @@
         "effects": {
           "label": "Effetti visivi",
           "keywords": "effetti, animazione, movimento, stelle, sfondo, effects"
-        },
-        "editor": {
-          "label": "Editor",
-          "keywords": "editor, vscode, apri nell’editor, ide, cursor"
         },
         "codeSection": {
           "label": "Esplora codice",
@@ -263,12 +210,8 @@
           "keywords": "progetti, rimuovi progetto, repository, registrati, projects"
         },
         "budgetAlerts": {
-          "label": "Budget giornaliero e avvisi di costo",
+          "label": "Limite giornaliero globale",
           "keywords": "budget, giornaliero, costo, spesa, limite, avviso, denaro"
-        },
-        "resumeOnDailyReset": {
-          "label": "Riprendi le esecuzioni all'azzeramento giornaliero",
-          "keywords": "budget, giornaliero, azzeramento, mezzanotte, riprendi, esecuzioni, bloccate, automaticamente"
         },
         "notifications": {
           "label": "Notifiche di sistema",
@@ -330,29 +273,21 @@
           "label": "Ambiente dell’agente",
           "keywords": "ambiente dell’agente, modalità env, variabili, segreti, isolato"
         },
-        "gradleProperties": {
-          "label": "Proprietà Gradle (test mobile)",
-          "keywords": "gradle, proprietà, android, flavor, test mobile, tapflow, build"
+        "executionSlots": {
+          "label": "Slot di esecuzione",
+          "keywords": "slot di esecuzione, pesante, build, test, coda, turni, sr-slot, capacità"
         },
         "projectBudget": {
-          "label": "Budget giornaliero del progetto",
+          "label": "Limite giornaliero del progetto",
           "keywords": "budget, giornaliero, costo, spesa, limite, pausa"
-        },
-        "reviewLimit": {
-          "label": "Limite di revisione",
-          "keywords": "limite di revisione, wip, in revisione, pull request, coda"
-        },
-        "telemetry": {
-          "label": "Telemetria della pipeline",
-          "keywords": "telemetria, tracciamento, log, diagnostica, metriche, telemetry"
         },
         "agentAudit": {
           "label": "Audit delle azioni degli agenti",
           "keywords": "audit, azioni degli agenti, registro, chiamate agli strumenti, cronologia"
         },
-        "anchoring": {
-          "label": "Ancoraggio del progetto esistente",
-          "keywords": "ancoraggio, progetto esistente, convenzioni, baseline, scansione, anchoring"
+        "specRules": {
+          "label": "Regole di un rail",
+          "keywords": "rail, regole, limite, tempo, spesa, da solo, non presidiato, macchina, rules"
         },
         "projectRules": {
           "label": "Regole del progetto",
@@ -374,67 +309,31 @@
           "label": "Riduci movimento",
           "keywords": "riduci movimento, animazione, accessibilità, vestibolare, calma, transizioni, motion"
         },
-        "retainedWorktrees": {
-          "label": "Worktree delle esecuzioni conservati",
-          "keywords": "archiviazione, disco, worktree, pulizia, spazio, conservati, branch, rimuovi"
-        },
-        "safetyArchives": {
-          "label": "File conservati fuori da una PR",
-          "keywords": "archiviazione, disco, archivio di sicurezza, file conservati, quarantena, pulizia, elimina"
+        "interfaceLevel": {
+          "label": "Interfaccia",
+          "keywords": "interfaccia, mostra tutto, semplice, principiante, progressivo, concetti, suggerimenti, Claude Code, Codex, glossario"
         },
         "missionAgent": {
           "label": "Agente di missione",
           "keywords": "agente, istruzioni, prompt, regole, github, pubblico, repository, clonare, cartella, knowledge base"
         },
-        "autoContinue": {
-          "label": "Continua automaticamente le esecuzioni fallite",
-          "keywords": "continua, riprova, esecuzione fallita, automatico, ripristino"
-        },
-        "mobileFlowsOutsideIntent": {
-          "label": "Flow dell'app fuori da Esplora",
-          "keywords": "tapflow, flow, mobile, test di ui, intent, esplora, checkout"
-        },
-        "machineInstalls": {
-          "label": "Installazioni ricordate",
-          "keywords": "installare, brew, macchina, strumento, approvazione, revocare"
-        },
         "envFiles": {
-          "label": "File di ambiente nelle esecuzioni",
+          "label": "File d’ambiente nelle copie delle Spec",
           "keywords": "file env, .env, dotenv, APP_KEY, segreti, ambiente, worktree"
+        },
+        "sessionRenewal": {
+          "label": "Nuove sessioni ai passi del piano",
+          "keywords": "sessione, rinnovo, nuova, contesto, consegne, token, intent, avanzate, pausa, riprendere"
+        },
+        "projectSessionRenewal": {
+          "label": "Nuove sessioni ai passi del piano (progetto)",
+          "keywords": "sessione, rinnovo, nuova, contesto, consegne, token, intent, avanzate, progetto, pausa, riprendere"
         }
       }
-    },
-    "jumpAttempt": "Tentativo {{number}}"
-  },
-  "toasts": {
-    "queued": "{{name}} in coda",
-    "queuing": "Accodamento di {{name}}..."
+    }
   },
   "errors": {
     "spawnFailed": "Impossibile avviare il comando"
-  },
-  "grid": {
-    "sections": {
-      "discovery": "Discovery",
-      "discoverySubtitle": "Esplora e definisci il tuo prodotto",
-      "delivery": "Delivery",
-      "deliverySubtitle": "Costruisci e rilascia funzionalità",
-      "others": "Altri"
-    },
-    "displayNames": {
-      "proposeSpec": "Proposta personalizzata",
-      "updateBacklog": "Auto-proposta",
-      "productBacklog": "Auto-selezione spec"
-    },
-    "emptyState": {
-      "title": "Nessun comando installato",
-      "hint": "Esegui <1>/setup</1> in Claude Code per installare i comandi specrails"
-    },
-    "runs_one": "{{count}} esecuzione",
-    "runs_other": "{{count}} esecuzioni",
-    "tooltip": {
-      "opensWizard": "Apre la procedura guidata"
-    }
   },
   "shortcuts": {
     "title": "Scorciatoie da tastiera",
@@ -452,45 +351,42 @@
       "toggleLeftSidebar": "Mostra/nascondi barra laterale sinistra",
       "toggleTerminal": "Mostra/nascondi pannello terminale",
       "toggleAgent": "Mostra/nascondi chat dell'agente",
-      "navigateProjectPageWithAgents": "Vai alla pagina del progetto (Dashboard/Job/Analytics/Agenti/Impostazioni)",
-      "navigateProjectPage": "Vai alla pagina del progetto (Dashboard/Job/Analytics/Impostazioni)",
+      "navigateProjectPage": "Vai alla pagina del progetto (Board/Analytics/Impostazioni)",
       "switchProject": "Passa al progetto per posizione",
       "paletteJumpBackIn": "Aprire una riga di «Riprendi» con la palette ⌘K aperta",
       "goDashboard": "Vai alla Dashboard",
-      "goActivity": "Vai ad Attività / Job",
       "goAnalytics": "Vai ad Analytics",
       "goSettings": "Vai alle Impostazioni",
       "nextItem": "Elemento successivo nell'elenco",
       "prevItem": "Elemento precedente nell'elenco",
-      "runStripFocus": "Vai alla striscia delle esecuzioni della missione (premi di nuovo per mostrare o nascondere i dettagli)",
-      "runStripCycle": "Esecuzione precedente / successiva nella striscia (fuori dai campi di testo)",
-      "runStripBack": "Esci dalla striscia delle esecuzioni e torna dov'eri",
-      "flowPause": "Sospendi o riprendi l’Intent (striscia delle esecuzioni attiva)",
-      "flowHandOff": "Affida l’Intent (striscia delle esecuzioni attiva)",
+      "runStripFocus": "Vai alla striscia di lavoro della missione (premi di nuovo per mostrare o nascondere i dettagli)",
+      "runStripCycle": "Elemento precedente / successivo nella striscia di lavoro (fuori dai campi di testo)",
+      "runStripBack": "Lascia la striscia di lavoro e torna dov’eri",
       "historyBackForward": "Torna indietro / vai avanti al luogo precedente o successivo",
       "undoLast": "Annulla l'ultima modifica",
       "openInbox": "Apri Da gestire",
-      "reviewFiles": "Revisione: file modificato successivo / precedente",
-      "reviewAnnotations": "Revisione: annotazione successiva / precedente",
-      "reviewViewed": "Revisione: segna il file come visto",
       "boardSelect": "Bacheca: seleziona / deseleziona la spec a fuoco",
       "boardSelectClick": "Bacheca: il clic alterna una spec, Maiusc+clic seleziona un intervallo",
       "boardSelectColumn": "Bacheca: seleziona tutte le spec della colonna",
       "boardClearSelection": "Bacheca: deseleziona tutto",
       "boardMove": "Bacheca: sposta la spec a fuoco (stato o rail)",
-      "openLiveBoard": "Apri la bacheca live (ogni esecuzione di ogni progetto)",
       "splitFocusPane": "Vai al riquadro missione successivo / precedente",
       "splitMaximize": "Massimizza o ripristina il riquadro missione attivo",
       "splitEqualize": "Uniforma i riquadri missione",
-      "splitClose": "Chiudi il riquadro missione attivo"
+      "splitClose": "Chiudi il riquadro missione attivo",
+      "composerSend": "Compositore della missione: invia, anche con un menu aperto",
+      "composerInterrupt": "Compositore della missione: interrompi il turno in corso (Annulla per un attimo; di nuovo Esc lo ferma subito)",
+      "composerEditQueued": "Compositore della missione: modifica l’ultimo messaggio in coda (cursore all’inizio)",
+      "composerFocus": "Vai al compositore della missione (di nuovo: tavolozza comandi)",
+      "composerCommands": "Compositore della missione: comandi (/model, /effort, /plan, /compact, /cost, /help…)",
+      "composerMentions": "Compositore della missione: menziona un file, una spec o un progetto (@spec: @file: restringono)"
     },
     "searchLabel": "Cerca scorciatoie e guide",
     "searchPlaceholder": "Cerca scorciatoie e guide…",
     "noShortcuts": "Nessuna scorciatoia corrisponde a “{{query}}”.",
     "guidesHeading": "Dalla guida",
     "openGuide": "Apri la guida: {{title}}",
-    "noGuides": "Nessuna guida corrisponde a “{{query}}”.",
-    "searching": "Ricerca nella guida…"
+    "noGuides": "Nessuna guida corrisponde a “{{query}}”."
   },
   "update": {
     "title": {
@@ -540,8 +436,8 @@
     "work": {
       "missions_one": "{{count}} turno di missione",
       "missions_other": "{{count}} turni di missione",
-      "runs_one": "{{count}} esecuzione",
-      "runs_other": "{{count}} esecuzioni",
+      "runs_one": "{{count}} Spec in costruzione",
+      "runs_other": "{{count}} Spec in costruzione",
       "something": "il lavoro in corso"
     },
     "chip": {
@@ -550,20 +446,7 @@
     }
   },
   "notifications": {
-    "jobCompleted": "Job completato",
-    "jobFailed": "Job non riuscito",
-    "jobStuck": "L'esecuzione sembra bloccata",
-    "jobStuckBody_one": "Nessuna attività da {{count}} minuto — aprila per controllare",
-    "jobStuckBody_other": "Nessuna attività da {{count}} minuti — aprila per controllare",
-    "unknownCommand": "Comando sconosciuto",
-    "jobStuckStop": "Ferma esecuzione",
-    "jobStuckStopped": "Esecuzione fermata",
-    "jobStuckStopFailed": "Impossibile fermare l'esecuzione",
-    "providerLimit": "Limite d'uso del provider raggiunto",
-    "providerLimitBody": "{{provider}} ha rifiutato la richiesta: limite d'uso raggiunto — si azzera {{resetsAt}}. La run è in pausa e riprende da sola dopo l'azzeramento; puoi anche continuarla ora con un altro provider.",
-    "providerLimitBodyNoReset": "{{provider}} ha rifiutato la richiesta: limite d'uso raggiunto. La run è in pausa; riprendila dopo l'azzeramento o continuala ora con un altro provider.",
     "attention": {
-      "open": "Apri",
       "openInbox": "Apri la posta in arrivo",
       "actions": {
         "answer": "Rispondi",
@@ -576,7 +459,7 @@
         "approval": "{{subject}} richiede la tua approvazione",
         "review": "{{subject}} è pronto per la revisione",
         "stopped": "{{subject}} si è fermato",
-        "stuck": "{{subject}}: un run non avanza",
+        "stuck": "{{subject}} non avanza più",
         "paused": "{{subject}} è in pausa per un limite",
         "pausedByYou": "{{subject}} è in pausa (da te)",
         "held": "{{subject}} è in pausa",
@@ -596,59 +479,6 @@
       },
       "missionReplied": "{{title}} ha risposto",
       "untitledMission": "La tua missione"
-    }
-  },
-  "templates": {
-    "emptyState": {
-      "title": "Ancora nessun template.",
-      "hint": "Salva sequenze di comandi per eseguirle con un clic."
-    },
-    "createButton": "Crea template",
-    "newButton": "Nuovo template",
-    "steps_one": "{{count}} passaggio",
-    "steps_other": "{{count}} passaggi",
-    "moreCommands_one": "+{{count}} altro",
-    "moreCommands_other": "+{{count}} altri",
-    "run": "Esegui",
-    "queuing": "Accodamento…",
-    "aria": {
-      "edit": "Modifica template",
-      "delete": "Elimina template"
-    },
-    "confirmDelete": "Eliminare il template \"{{name}}\"?",
-    "toasts": {
-      "queuedJobs_one": "{{count}} job accodato da \"{{name}}\"",
-      "queuedJobs_other": "{{count}} job accodati da \"{{name}}\"",
-      "deleted": "Template \"{{name}}\" eliminato"
-    },
-    "errors": {
-      "runFailed": "Impossibile eseguire il template",
-      "deleteFailed": "Impossibile eliminare il template"
-    }
-  },
-  "templateDialog": {
-    "editTitle": "Modifica template",
-    "newTitle": "Nuovo template",
-    "nameLabel": "Nome",
-    "namePlaceholder": "es. Pipeline completa",
-    "descriptionLabel": "Descrizione (facoltativa)",
-    "descriptionPlaceholder": "Cosa fa questo rail?",
-    "stepsLabel": "Passaggi (comandi o prompt liberi)",
-    "stepPlaceholder": "Seleziona un comando o scrivi un prompt libero...",
-    "aria": {
-      "moveUp": "Sposta su",
-      "removeStep": "Rimuovi passaggio"
-    },
-    "update": "Aggiorna",
-    "create": "Crea",
-    "errors": {
-      "nameRequired": "Il nome è obbligatorio",
-      "stepRequired": "Serve almeno un passaggio",
-      "saveFailed": "Impossibile salvare il template"
-    },
-    "toasts": {
-      "updated": "Template aggiornato",
-      "created": "Template creato"
     }
   }
 }

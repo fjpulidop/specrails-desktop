@@ -10,21 +10,9 @@ import {
   listProjects,
   setProjectOrder,
   getProject,
-  getProjectBySlug,
-  getProjectByPath,
   touchProject,
   getDesktopSetting,
   setDesktopSetting,
-  setProjectSetupSession,
-  getProjectSetupSession,
-  clearProjectSetupSession,
-  listAgents,
-  getAgent,
-  getAgentBySlug,
-  addAgent,
-  updateAgent,
-  findAgentByCurrentJobId,
-  clearAgentJob,
   listWebhooks,
   getWebhook,
   addWebhook,
@@ -32,7 +20,6 @@ import {
   removeWebhook,
   listWebhooksForProject,
   recordAgentInvocation,
-  sumAgentInvocationsCost,
   setProjectProvidersMirror,
 } from './desktop-db'
 import type { DbInstance } from './db'
@@ -77,10 +64,12 @@ describe('desktop-db', () => {
       expect(names).toContain('idx_projects_path')
     })
 
-    it('applies migrations 1 through 46 and records them', () => {
+    it('applies migrations 1 through 52 and records them', () => {
       const versions = db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as { version: number }[]
-      expect(versions).toHaveLength(46)
-      expect(versions.map((v) => v.version)).toEqual(Array.from({ length: 46 }, (_, i) => i + 1))
+      expect(versions).toHaveLength(52)
+      expect(versions.map((v) => v.version)).toEqual(Array.from({ length: 52 }, (_, i) => i + 1))
+      // 50: each Core session's context after its last turn (automatic session renewal).
+      expect((db.prepare('PRAGMA table_info(agent_session_cursors)').all() as { name: string }[]).map((c) => c.name)).toContain('context_json')
       const columns = db.prepare('PRAGMA table_info(agent_messages)').all() as { name: string }[]
       expect(columns.map((c) => c.name)).toContain('context_refs')
       // 23: durable Builder snapshots
@@ -214,7 +203,7 @@ describe('desktop-db', () => {
       // Re-init on same DB (in-memory so we just call again)
       const db2 = makeDb()
       const versions = db2.prepare('SELECT version FROM schema_migrations').all() as { version: number }[]
-      expect(versions).toHaveLength(46)
+      expect(versions).toHaveLength(52)
     })
   })
 
@@ -330,30 +319,6 @@ describe('desktop-db', () => {
     })
   })
 
-  describe('getProjectBySlug', () => {
-    it('returns the project by slug', () => {
-      addProject(db, makeProjectOpts())
-      const row = getProjectBySlug(db, 'my-project-1')
-      expect(row?.id).toBe('proj-1')
-    })
-
-    it('returns undefined for non-existent slug', () => {
-      expect(getProjectBySlug(db, 'nope')).toBeUndefined()
-    })
-  })
-
-  describe('getProjectByPath', () => {
-    it('returns the project by path', () => {
-      addProject(db, makeProjectOpts())
-      const row = getProjectByPath(db, '/home/user/projects/project-1')
-      expect(row?.id).toBe('proj-1')
-    })
-
-    it('returns undefined for non-existent path', () => {
-      expect(getProjectByPath(db, '/not/here')).toBeUndefined()
-    })
-  })
-
   describe('removeProject', () => {
     it('removes an existing project', () => {
       addProject(db, makeProjectOpts())
@@ -405,182 +370,6 @@ describe('desktop-db', () => {
     })
   })
 
-  describe('setup session persistence', () => {
-    it('saves and retrieves a setup session ID', () => {
-      setProjectSetupSession(db, 'proj-1', 'session-abc-123')
-      expect(getProjectSetupSession(db, 'proj-1')).toBe('session-abc-123')
-    })
-
-    it('returns undefined when no session is stored', () => {
-      expect(getProjectSetupSession(db, 'proj-1')).toBeUndefined()
-    })
-
-    it('overwrites an existing session ID', () => {
-      setProjectSetupSession(db, 'proj-1', 'session-old')
-      setProjectSetupSession(db, 'proj-1', 'session-new')
-      expect(getProjectSetupSession(db, 'proj-1')).toBe('session-new')
-    })
-
-    it('clears a session ID', () => {
-      setProjectSetupSession(db, 'proj-1', 'session-abc-123')
-      clearProjectSetupSession(db, 'proj-1')
-      expect(getProjectSetupSession(db, 'proj-1')).toBeUndefined()
-    })
-
-    it('isolates sessions per project', () => {
-      setProjectSetupSession(db, 'proj-1', 'session-one')
-      setProjectSetupSession(db, 'proj-2', 'session-two')
-      expect(getProjectSetupSession(db, 'proj-1')).toBe('session-one')
-      expect(getProjectSetupSession(db, 'proj-2')).toBe('session-two')
-      clearProjectSetupSession(db, 'proj-1')
-      expect(getProjectSetupSession(db, 'proj-1')).toBeUndefined()
-      expect(getProjectSetupSession(db, 'proj-2')).toBe('session-two')
-    })
-  })
-
-  // ─── Agent CRUD ──────────────────────────────────────────────────────────────
-
-  function makeAgentOpts(suffix = '1') {
-    return {
-      id: `agent-${suffix}`,
-      slug: `my-agent-${suffix}`,
-      name: `My Agent ${suffix}`,
-    }
-  }
-
-  describe('addAgent', () => {
-    it('adds an agent and returns the full row', () => {
-      const row = addAgent(db, makeAgentOpts())
-      expect(row.id).toBe('agent-1')
-      expect(row.slug).toBe('my-agent-1')
-      expect(row.name).toBe('My Agent 1')
-      expect(row.status).toBe('idle')
-      expect(row.current_job_id).toBeNull()
-      expect(row.role).toBeNull()
-      expect(row.created_at).toBeTruthy()
-    })
-
-    it('stores role and config when provided', () => {
-      const row = addAgent(db, { ...makeAgentOpts(), role: 'developer', config: '{"key":"val"}' })
-      expect(row.role).toBe('developer')
-      expect(row.config).toBe('{"key":"val"}')
-    })
-
-    it('throws on duplicate slug', () => {
-      addAgent(db, makeAgentOpts())
-      expect(() => addAgent(db, { id: 'agent-dup', slug: 'my-agent-1', name: 'Other' })).toThrow(/UNIQUE/)
-    })
-  })
-
-  describe('listAgents', () => {
-    it('returns empty array when no agents', () => {
-      expect(listAgents(db)).toEqual([])
-    })
-
-    it('returns agents ordered by created_at ASC', () => {
-      addAgent(db, makeAgentOpts('a'))
-      addAgent(db, makeAgentOpts('b'))
-      const agents = listAgents(db)
-      expect(agents).toHaveLength(2)
-      expect(agents[0].slug).toBe('my-agent-a')
-      expect(agents[1].slug).toBe('my-agent-b')
-    })
-  })
-
-  describe('getAgent', () => {
-    it('returns agent by ID', () => {
-      addAgent(db, makeAgentOpts())
-      expect(getAgent(db, 'agent-1')?.slug).toBe('my-agent-1')
-    })
-
-    it('returns undefined for non-existent ID', () => {
-      expect(getAgent(db, 'nope')).toBeUndefined()
-    })
-  })
-
-  describe('getAgentBySlug', () => {
-    it('returns agent by slug', () => {
-      addAgent(db, makeAgentOpts())
-      expect(getAgentBySlug(db, 'my-agent-1')?.id).toBe('agent-1')
-    })
-
-    it('returns undefined for non-existent slug', () => {
-      expect(getAgentBySlug(db, 'nope')).toBeUndefined()
-    })
-  })
-
-  describe('updateAgent', () => {
-    it('updates status and current_job_id', () => {
-      addAgent(db, makeAgentOpts())
-      const updated = updateAgent(db, 'agent-1', { status: 'busy', current_job_id: 'job-xyz' })
-      expect(updated?.status).toBe('busy')
-      expect(updated?.current_job_id).toBe('job-xyz')
-    })
-
-    it('returns undefined for non-existent agent', () => {
-      expect(updateAgent(db, 'missing', { status: 'busy' })).toBeUndefined()
-    })
-
-    it('B72: ignores keys outside the column allow-list (no SQL injection via key)', () => {
-      addAgent(db, makeAgentOpts())
-      // A runtime caller passing an attacker-influenced key — cast past the type.
-      const malicious = { name: 'Renamed', 'status = \'x\'; DROP TABLE agents; --': 'pwn' } as unknown as Parameters<typeof updateAgent>[2]
-      expect(() => updateAgent(db, 'agent-1', malicious)).not.toThrow()
-      // The legit column applied; the agents table still exists and is queryable.
-      expect(getAgent(db, 'agent-1')?.name).toBe('Renamed')
-    })
-
-    it('returns the current row when no updates given', () => {
-      addAgent(db, makeAgentOpts())
-      const result = updateAgent(db, 'agent-1', {})
-      expect(result?.id).toBe('agent-1')
-    })
-
-    it('only updates provided fields', () => {
-      addAgent(db, { ...makeAgentOpts(), role: 'developer' })
-      updateAgent(db, 'agent-1', { status: 'busy' })
-      const row = getAgent(db, 'agent-1')
-      expect(row?.role).toBe('developer')
-      expect(row?.status).toBe('busy')
-    })
-  })
-
-  describe('findAgentByCurrentJobId', () => {
-    it('finds an agent by current_job_id', () => {
-      addAgent(db, makeAgentOpts())
-      updateAgent(db, 'agent-1', { current_job_id: 'job-abc' })
-      const found = findAgentByCurrentJobId(db, 'job-abc')
-      expect(found?.id).toBe('agent-1')
-    })
-
-    it('returns undefined when no agent has that job', () => {
-      expect(findAgentByCurrentJobId(db, 'job-missing')).toBeUndefined()
-    })
-  })
-
-  describe('clearAgentJob', () => {
-    it('resets agent to idle and clears current_job_id', () => {
-      addAgent(db, makeAgentOpts())
-      updateAgent(db, 'agent-1', { status: 'busy', current_job_id: 'job-abc' })
-      clearAgentJob(db, 'job-abc')
-      const row = getAgent(db, 'agent-1')
-      expect(row?.status).toBe('idle')
-      expect(row?.current_job_id).toBeNull()
-    })
-
-    it('does nothing when no agent has that job', () => {
-      addAgent(db, makeAgentOpts())
-      expect(() => clearAgentJob(db, 'no-such-job')).not.toThrow()
-    })
-
-    it('does not change agents already idle', () => {
-      addAgent(db, makeAgentOpts())
-      // Agent is idle (default), clearing a non-matching job has no effect
-      clearAgentJob(db, 'some-job')
-      expect(getAgent(db, 'agent-1')?.status).toBe('idle')
-    })
-  })
-
   // ─── Webhook CRUD ─────────────────────────────────────────────────────────
 
   describe('webhooks', () => {
@@ -589,18 +378,18 @@ describe('desktop-db', () => {
     })
 
     it('adds a webhook and retrieves it', () => {
-      const wh = addWebhook(db, { id: 'wh-1', projectId: null, url: 'https://example.com/hook', secret: 'abc', events: ['job.completed'] })
+      const wh = addWebhook(db, { id: 'wh-1', projectId: null, url: 'https://example.com/hook', secret: 'abc', events: ['spec.delivered'] })
       expect(wh.id).toBe('wh-1')
       expect(wh.url).toBe('https://example.com/hook')
       expect(wh.secret).toBe('abc')
       expect(wh.project_id).toBeNull()
-      expect(JSON.parse(wh.events)).toEqual(['job.completed'])
+      expect(JSON.parse(wh.events)).toEqual(['spec.delivered'])
       expect(wh.enabled).toBe(1)
     })
 
     it('lists all webhooks', () => {
-      addWebhook(db, { id: 'wh-1', projectId: null, url: 'https://a.com', events: ['job.failed'] })
-      addWebhook(db, { id: 'wh-2', projectId: null, url: 'https://b.com', events: ['job.completed'] })
+      addWebhook(db, { id: 'wh-1', projectId: null, url: 'https://a.com', events: ['spec.stopped'] })
+      addWebhook(db, { id: 'wh-2', projectId: null, url: 'https://b.com', events: ['spec.delivered'] })
       expect(listWebhooks(db)).toHaveLength(2)
     })
 
@@ -626,9 +415,9 @@ describe('desktop-db', () => {
     it('listWebhooksForProject returns global and project-specific enabled webhooks', () => {
       const project = addProject(db, makeProjectOpts('p1'))
       const otherProject = addProject(db, makeProjectOpts('p9'))
-      addWebhook(db, { id: 'wh-global', projectId: null, url: 'https://global.com', events: ['job.completed'] })
-      addWebhook(db, { id: 'wh-project', projectId: project.id, url: 'https://project.com', events: ['job.failed'] })
-      addWebhook(db, { id: 'wh-other', projectId: otherProject.id, url: 'https://other.com', events: ['job.completed'] })
+      addWebhook(db, { id: 'wh-global', projectId: null, url: 'https://global.com', events: ['spec.delivered'] })
+      addWebhook(db, { id: 'wh-project', projectId: project.id, url: 'https://project.com', events: ['spec.stopped'] })
+      addWebhook(db, { id: 'wh-other', projectId: otherProject.id, url: 'https://other.com', events: ['spec.delivered'] })
       const results = listWebhooksForProject(db, project.id)
       const ids = results.map((w) => w.id)
       expect(ids).toContain('wh-global')
@@ -913,28 +702,7 @@ describe('agent_invocations (HIGH-3: agent-chat cost accounting)', () => {
     expect(row.total_cost_usd_estimated).toBe(0)
     expect(row.project_id).toBeNull()
   })
-
-  describe('sumAgentInvocationsCost', () => {
-    it('returns 0 on an empty table', () => {
-      expect(sumAgentInvocationsCost(db)).toBe(0)
-    })
-
-    it('sums all costs when no since filter is given, treating NULL as 0', () => {
-      recordAgentInvocation(db, { id: 'a', conversation_id: 'c', provider: 'claude', status: 'success', started_at: '2026-07-01T09:00:00.000Z', total_cost_usd: 1.0 })
-      recordAgentInvocation(db, { id: 'b', conversation_id: 'c', provider: 'claude', status: 'success', started_at: '2026-07-02T09:00:00.000Z', total_cost_usd: 2.5 })
-      recordAgentInvocation(db, { id: 'c', conversation_id: 'c', provider: 'claude', status: 'failed', started_at: '2026-07-03T09:00:00.000Z' })
-      expect(sumAgentInvocationsCost(db)).toBeCloseTo(3.5, 6)
-    })
-
-    it('filters by since (inclusive on started_at)', () => {
-      recordAgentInvocation(db, { id: 'a', conversation_id: 'c', provider: 'claude', status: 'success', started_at: '2026-07-01T09:00:00.000Z', total_cost_usd: 1.0 })
-      recordAgentInvocation(db, { id: 'b', conversation_id: 'c', provider: 'claude', status: 'success', started_at: '2026-07-02T09:00:00.000Z', total_cost_usd: 2.5 })
-      expect(sumAgentInvocationsCost(db, '2026-07-02T00:00:00.000Z')).toBeCloseTo(2.5, 6)
-      expect(sumAgentInvocationsCost(db, '2026-07-02T09:00:00.000Z')).toBeCloseTo(2.5, 6)
-    })
-  })
 })
-
 
 it('upgrades a version-29 library without converting or fabricating backups for published loops', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'loop-backup-migration-'))
@@ -947,7 +715,7 @@ it('upgrades a version-29 library without converting or fabricating backups for 
     connection.close()
     connection = initDesktopDb(file)
     expect(connection.prepare("SELECT graph,status,graph_legacy,graph_legacy_saved_at FROM loops WHERE id='original'").get()).toEqual({ graph: original, status: 'published', graph_legacy: null, graph_legacy_saved_at: null })
-    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 46 })
+    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 52 })
   } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
 })
 
@@ -966,7 +734,7 @@ it('migration 31 adds built-in columns, backfills published snapshots and enforc
       { id: 'draft', builtin_id: null, builtin_default_hash: null, published_graph: null },
       { id: 'pub', builtin_id: null, builtin_default_hash: null, published_graph: graph },
     ])
-    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 46 })
+    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 52 })
     connection.prepare("INSERT INTO loops(id,name,status,graph,builtin_id) VALUES('factory:implement','Implement','published',?,'factory:implement')").run(graph)
     expect(() => connection.prepare("INSERT INTO loops(id,name,status,graph,builtin_id) VALUES('other','Other','published',?,'factory:implement')").run(graph)).toThrow(/UNIQUE/)
     // Replaying the guarded migration on a migrated database is a no-op.
@@ -974,5 +742,88 @@ it('migration 31 adds built-in columns, backfills published snapshots and enforc
     connection.close()
     connection = initDesktopDb(file)
     expect(connection.prepare("SELECT COUNT(*) AS n FROM loops WHERE builtin_id IS NOT NULL").get()).toEqual({ n: 1 })
+  } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
+})
+
+it('migration 47 adds the cost attribution tables and sub-agent meters, column-guarded on replay', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cost-attribution-migration-'))
+  const file = path.join(root, 'desktop.sqlite')
+  let connection = initDesktopDb(file)
+  try {
+    const columns = () => (connection.prepare('PRAGMA table_info(agent_subagents)').all() as Array<{ name: string }>).map((column) => column.name)
+    expect(columns()).toEqual(expect.arrayContaining(['metered_tokens', 'metered_calls', 'settled_tokens', 'settled_calls', 'meter_seq', 'plan_title', 'plan_step']))
+    expect(connection.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('agent_turn_costs', 'agent_subagent_costs') ORDER BY name").all())
+      .toEqual([{ name: 'agent_subagent_costs' }, { name: 'agent_turn_costs' }])
+    // The ledger stays as it was: no column added to agent_invocations.
+    expect((connection.prepare('PRAGMA table_info(agent_invocations)').all() as Array<{ name: string }>).map((column) => column.name)).not.toContain('own_micros')
+    connection.exec('DELETE FROM schema_migrations WHERE version = 47')
+    connection.close()
+    connection = initDesktopDb(file)
+    expect(columns().filter((name) => name === 'metered_tokens')).toHaveLength(1)
+    expect(connection.prepare('SELECT version FROM schema_migrations WHERE version = 47').get()).toEqual({ version: 47 })
+  } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
+})
+
+it('migration 49 adds the projection snapshot cache, table-guarded on replay and dropped with its mission', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'session-snapshot-migration-'))
+  const file = path.join(root, 'desktop.sqlite')
+  let connection = initDesktopDb(file)
+  try {
+    const columns = () => (connection.prepare('PRAGMA table_info(agent_session_snapshots)').all() as Array<{ name: string; pk: number }>)
+    expect(columns().map((column) => column.name)).toEqual(['conversation_id', 'core_session_id', 'version', 'last_seq', 'state_json', 'updated_at'])
+    expect(columns().filter((column) => column.pk > 0).map((column) => column.name)).toEqual(['conversation_id', 'core_session_id'])
+    connection.prepare("INSERT INTO agent_conversations (id, title) VALUES ('m1', 'Mission')").run()
+    connection.prepare("INSERT INTO agent_session_snapshots (conversation_id, core_session_id, version, last_seq, state_json) VALUES ('m1', 'm1', 1, 10, '{}')").run()
+    // Replaying the guarded migration keeps the table and its rows.
+    connection.exec('DELETE FROM schema_migrations WHERE version = 49')
+    connection.close()
+    connection = initDesktopDb(file)
+    expect(connection.prepare('SELECT version FROM schema_migrations WHERE version = 49').get()).toEqual({ version: 49 })
+    expect(connection.prepare('SELECT last_seq FROM agent_session_snapshots').all()).toEqual([{ last_seq: 10 }])
+    connection.prepare("DELETE FROM agent_conversations WHERE id = 'm1'").run()
+    expect(connection.prepare('SELECT COUNT(*) AS n FROM agent_session_snapshots').get()).toEqual({ n: 0 })
+  } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
+})
+
+it('migration 51 adds the cost rebuild marker and rebuilt-turn flags, table-guarded on replay and dropped with their mission', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cost-backfill-migration-'))
+  const file = path.join(root, 'desktop.sqlite')
+  let connection = initDesktopDb(file)
+  try {
+    const columns = (table: string) => (connection.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string; pk: number }>)
+    expect(columns('agent_cost_backfill').map((column) => column.name)).toEqual(['conversation_id', 'core_session_id', 'state', 'checked_seq', 'rebuilt_turns', 'error', 'updated_at'])
+    expect(columns('agent_cost_backfill').filter((column) => column.pk > 0).map((column) => column.name)).toEqual(['conversation_id', 'core_session_id'])
+    expect(columns('agent_turn_cost_rebuilds').filter((column) => column.pk > 0).map((column) => column.name)).toEqual(['conversation_id', 'core_session_id', 'turn_id'])
+    connection.prepare("INSERT INTO agent_conversations (id, title) VALUES ('m1', 'Mission')").run()
+    connection.prepare("INSERT INTO agent_cost_backfill (conversation_id, core_session_id, state, checked_seq, rebuilt_turns, updated_at) VALUES ('m1', 'flow:f1', 'done', 120, 4, '2026-12-12T00:00:00.000Z')").run()
+    connection.prepare("INSERT INTO agent_turn_cost_rebuilds (conversation_id, core_session_id, turn_id, rebuilt_at) VALUES ('m1', 'flow:f1', 't1', '2026-12-12T00:00:00.000Z')").run()
+    expect(() => connection.prepare("INSERT INTO agent_cost_backfill (conversation_id, core_session_id, state, updated_at) VALUES ('m1', 'm1', 'later', 'now')").run()).toThrow(/CHECK/)
+    // Replaying the guarded migration keeps the tables and their rows.
+    connection.exec('DELETE FROM schema_migrations WHERE version = 51')
+    connection.close()
+    connection = initDesktopDb(file)
+    expect(connection.prepare('SELECT version FROM schema_migrations WHERE version = 51').get()).toEqual({ version: 51 })
+    expect(connection.prepare('SELECT state, checked_seq, rebuilt_turns FROM agent_cost_backfill').all()).toEqual([{ state: 'done', checked_seq: 120, rebuilt_turns: 4 }])
+    connection.prepare("DELETE FROM agent_conversations WHERE id = 'm1'").run()
+    expect(connection.prepare('SELECT (SELECT COUNT(*) FROM agent_cost_backfill) + (SELECT COUNT(*) FROM agent_turn_cost_rebuilds) AS n').get()).toEqual({ n: 0 })
+  } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
+})
+
+it('migration 52 adds the consumption-by-agent columns, column-guarded on replay', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-usage-migration-'))
+  const file = path.join(root, 'desktop.sqlite')
+  let connection = initDesktopDb(file)
+  try {
+    const columns = (table: string) => (connection.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).map((column) => column.name)
+    expect(columns('agent_turn_costs')).toEqual(expect.arrayContaining(['all_tokens_in', 'all_tokens_out', 'all_tokens_cache_read', 'all_tokens_cache_create']))
+    expect(columns('agent_subagents')).toEqual(expect.arrayContaining(['consumed_json', 'context_json']))
+    connection.prepare("INSERT INTO agent_conversations (id, title) VALUES ('m1', 'Mission')").run()
+    connection.prepare(`INSERT INTO agent_subagents (conversation_id, subagent_id, kind, description, phase, started_at, consumed_json) VALUES ('m1', 'a1', 'background', 'Helper', 'idle', '2026-12-13T00:00:00.000Z', '{"inputTokens":44}')`).run()
+    // Replaying the guarded migration keeps the columns and their values.
+    connection.exec('DELETE FROM schema_migrations WHERE version = 52')
+    connection.close()
+    connection = initDesktopDb(file)
+    expect(connection.prepare('SELECT version FROM schema_migrations WHERE version = 52').get()).toEqual({ version: 52 })
+    expect(connection.prepare('SELECT consumed_json FROM agent_subagents').get()).toEqual({ consumed_json: '{"inputTokens":44}' })
   } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
 })

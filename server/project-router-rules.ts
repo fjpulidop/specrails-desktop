@@ -1,24 +1,30 @@
-// Composition for the project rules inventory (feedback-2026-10 task 4.4).
+// Composition for the project rules inventory.
 // The project-rules module owns parsing, the Core inventory run and the HTTP
 // adapter; this file binds them to the request's project, ticket store and
 // broadcast.
 import type { Request } from 'express'
 import { corePhase3Capabilities } from './modules/agent-runtime/runtime/core-capabilities'
+import { PROVIDER_DEFAULT_MODEL } from './modules/specs/runtime/spec-models'
 import { registerProjectRulesHttp } from './modules/project-rules/adapters/http'
 import { rulesInventoryRuns } from './modules/project-rules/runtime/rules-inventory-runs'
+import { runRulesInventory } from './modules/project-rules/runtime/rules-store'
 import { mutateStore, type Ticket } from './modules/specs/runtime/ticket-store'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import type { LocalTicket, TicketCreatedMessage } from './types'
 
 export function registerRulesRoutes({ router, ctx, ticketPath }: ProjectRoutesDeps): void {
-  // Phase-3 Core capabilities for the settings UI (each surface gates on its own flag).
+  // What the paired Core announces, for the settings screens (each surface waits for its own flag).
   router.get('/:projectId/core/phase3-capabilities', async (_req, res) => {
     res.json(await corePhase3Capabilities())
   })
   registerProjectRulesHttp(router, (req: Request) => {
     const context = ctx(req)
+    const provider = (context.project as { provider?: string | null }).provider || 'claude'
+    const model = PROVIDER_DEFAULT_MODEL[provider]
     return {
       project: { id: context.project.id, slug: context.project.slug, path: context.project.path },
+      // The rules are classified by the project's own provider, on its default model, when Core takes one.
+      runInventory: async (project) => (await corePhase3Capabilities()).rulesInventoryProvider && model ? runRulesInventory({ ...project, engine: { provider, model } }) : runRulesInventory(project),
       supported: async () => (await corePhase3Capabilities()).rulesInventory,
       createRuleSpec: (fields) => {
         const now = new Date().toISOString()

@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { RailTrack } from '../../../../components/brand/RailTrack'
 import { useTranslation } from 'react-i18next'
 import { FileMinus2, FilePlus2, FileText, GitCommitHorizontal, History, RefreshCw } from 'lucide-react'
 import { repositoryApiBase } from '../../../projects/lib/project-repositories'
-import { useSharedWebSocket } from '../../../../hooks/useSharedWebSocket'
 import { useCodeRepository } from './CodeRepositoryContext'
 import type { ExplorerLocation } from './explorer-types'
 
@@ -32,14 +31,12 @@ export function CodeActivity({ projectId, repositoryName, multipleRepositories, 
 }) {
   const { t, i18n } = useTranslation('code')
   const { repositoryId, repositoryPath } = useCodeRepository()
-  const { registerHandler, unregisterHandler } = useSharedWebSocket()
   const [allRepositories, setAllRepositories] = useState(multipleRepositories)
   const [snapshot, setData] = useState<ActivitySnapshot | null>(null)
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState(false)
   const requestId = useRef(0)
   const controller = useRef<AbortController | null>(null)
-  const instanceId = useId()
   const scope = JSON.stringify([projectId, repositoryId, repositoryPath, allRepositories, jobId, ticketId])
   const activeScope = useRef(scope)
   activeScope.current = scope
@@ -79,18 +76,6 @@ export function CodeActivity({ projectId, repositoryName, multipleRepositories, 
   }, [projectId, repositoryId, repositoryPath, allRepositories, jobId, ticketId, scope])
 
   useEffect(() => { void load(); return () => { requestId.current++; controller.current?.abort() } }, [load])
-  useEffect(() => {
-    const id = `code-activity-${projectId}-${instanceId}`
-    let timer: ReturnType<typeof setTimeout> | undefined
-    registerHandler(id, raw => {
-      const message = raw as { type?: string; projectId?: string }
-      if (message.type !== 'file.provenance_updated' || message.projectId !== projectId) return
-      // Job hooks can emit one event per path. Coalesce them into one refresh.
-      clearTimeout(timer)
-      timer = setTimeout(() => { void load() }, 250)
-    })
-    return () => { clearTimeout(timer); unregisterHandler(id) }
-  }, [load, projectId, instanceId, registerHandler, unregisterHandler])
 
   return <section className="flex min-h-0 flex-1 flex-col" aria-label={t('explore.activity')}>
     <div className="space-y-2 border-b border-border p-3">

@@ -2,10 +2,10 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import express, { Router, type Express } from 'express'
 import request from 'supertest'
 import { initDb, type DbInstance } from './db'
-import { createLoopRun } from './modules/loops/runtime/loop-runs-store'
-import { registerJobsRoutes } from './project-router-jobs'
+import { registerBackgroundProcessRoutes } from './project-router-background-processes'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import { startBackgroundProcess, killOwnedBackgroundProcess, getBackgroundProcessLogs, getBackgroundProcess, listBackgroundProcesses } from './transient-children'
+import { missionCheckout } from './modules/terminals/runtime/mission-checkout'
 
 vi.mock('./transient-children', () => ({
   startBackgroundProcess: vi.fn(),
@@ -15,17 +15,16 @@ vi.mock('./transient-children', () => ({
   listBackgroundProcesses: vi.fn(),
 }))
 
+vi.mock('./modules/terminals/runtime/mission-checkout', () => ({ missionCheckout: vi.fn(() => null) }))
+
 let db: DbInstance
 let broadcast: ReturnType<typeof vi.fn>
 
-function buildApp(activeJobId: string | null = null, repositories?: import('./project-repositories').ProjectRepository[], flow?: Record<string, unknown> | null): Express {
+function buildApp(repositories?: import('./project-repositories').ProjectRepository[]): Express {
   const app = express()
   app.use(express.json())
   const router = Router()
   broadcast = vi.fn()
-  const queueManager = {
-    getActiveJobId: vi.fn(() => activeJobId),
-  }
   const ctx = () => ({
     db,
     project: {
@@ -37,11 +36,9 @@ function buildApp(activeJobId: string | null = null, repositories?: import('./pr
       providers: ['claude'],
       repositories,
     },
-    queueManager,
     broadcast,
-    ...(flow !== undefined ? { flow: { getByConversation: (id: string) => (flow && id === 'chat-1' ? flow : null) } } : {}),
   })
-  registerJobsRoutes({ router, ctx, ticketPath: () => undefined } as unknown as ProjectRoutesDeps)
+  registerBackgroundProcessRoutes({ router, ctx } as unknown as ProjectRoutesDeps)
   app.use('/api/projects', router)
   return app
 }
@@ -80,6 +77,7 @@ beforeEach(() => {
   vi.mocked(getBackgroundProcessLogs).mockReset()
   vi.mocked(getBackgroundProcess).mockReset()
   vi.mocked(listBackgroundProcesses).mockReset().mockReturnValue([])
+  vi.mocked(missionCheckout).mockReset().mockReturnValue(null)
   mockStartedProcess()
 })
 
@@ -97,45 +95,6 @@ describe('POST /:projectId/background-processes', () => {
 
     expect(res.status).toBe(400)
     expect(res.body.error).toMatch(/confirmed/)
-    expect(startBackgroundProcess).not.toHaveBeenCalled()
-  })
-
-  it('blocks while a queue job is active unless the concurrent run is explicitly allowed', async () => {
-    const app = buildApp('job-1')
-
-    const blocked = await request(app)
-      .post('/api/projects/p1/background-processes')
-      .send({ command: 'npm run dev', chatId: 'chat-1', confirmed: true })
-
-    expect(blocked.status).toBe(409)
-    expect(blocked.body.reason).toContain('job job-1')
-    expect(startBackgroundProcess).not.toHaveBeenCalled()
-
-    const allowed = await request(app)
-      .post('/api/projects/p1/background-processes')
-      .send({ command: 'npm run dev', chatId: 'chat-1', confirmed: true, allowWhileBusy: true })
-
-    expect(allowed.status).toBe(202)
-    expect(allowed.body.process.pid).toBe(910)
-    expect(startBackgroundProcess).toHaveBeenCalledTimes(1)
-  })
-
-  it('blocks while a loop run is active', async () => {
-    const app = buildApp()
-    createLoopRun(db, {
-      id: 'loop-run-1',
-      projectId: 'p1',
-      loopId: 'loop-1',
-      iterationLimit: 5,
-      startedAt: new Date().toISOString(),
-    })
-
-    const res = await request(app)
-      .post('/api/projects/p1/background-processes')
-      .send({ command: 'npm run dev', chatId: 'chat-1', confirmed: true })
-
-    expect(res.status).toBe(409)
-    expect(res.body.reason).toContain('loop run loop-run-1')
     expect(startBackgroundProcess).not.toHaveBeenCalled()
   })
 
@@ -326,7 +285,7 @@ describe('background execution stop and discovery', () => {
   it('selects the repository explicitly and carries its identity into the process', async () => {
     const repositories = ['front', 'back'].map((id, i) => ({ id, projectId: 'p1', name: id,
       path: `/tmp/${id}`, isPrimary: i === 0, kind: 'git' as const, integrationBranch: null, addedAt: '' }))
-    const app = buildApp(null, repositories)
+    const app = buildApp(repositories)
     const body = { command: 'npm run dev', confirmed: true, chatId: 'chat-1' }
     expect((await request(app).post('/api/projects/p1/background-processes').send(body)).status).toBe(400)
     expect((await request(app).post('/api/projects/p1/background-processes').send({ ...body, repositoryId: 'back', cwd: '../front' })).status).toBe(400)
@@ -338,19 +297,21 @@ describe('background execution stop and discovery', () => {
     expect(broadcast).toHaveBeenCalledWith(expect.objectContaining({ type: 'background_process.updated', process: expect.objectContaining({ status: 'stopping' }) }))
   })
 
-  it('inside an active Intent of a multi-repository project, runs in the Intent worktree with the Intent repository', async () => {
+  it('for a mission building a Spec in a multi-repository project, runs in the Spec checkout with its repository', async () => {
     const repositories = ['front', 'back'].map((id, i) => ({ id, projectId: 'p1', name: id,
       path: `/tmp/${id}`, isPrimary: i === 0, kind: 'git' as const, integrationBranch: null, addedAt: '' }))
-    const flow = { id: 'flow-9', state: 'active', step: null, worktreePath: '/tmp/flow-wt', repositoryId: 'back' }
-    const app = buildApp(null, repositories, flow)
+    vi.mocked(missionCheckout).mockImplementation((_project, conversationId) => conversationId === 'chat-1'
+      ? { specId: 9, flowId: 'flow-9', path: '/tmp/flow-wt', repositoryId: 'back', working: true }
+      : null)
+    const app = buildApp(repositories)
     const response = await request(app).post('/api/projects/p1/background-processes').send({ command: 'npm run dev', confirmed: true, chatId: 'chat-1', cwd: 'web' })
     expect(response.status).toBe(202)
     expect(response.body).toMatchObject({ repositoryId: 'back', flowId: 'flow-9' })
     expect(startBackgroundProcess).toHaveBeenLastCalledWith('npm run dev', '/tmp/flow-wt/web', 'chat-1', 'p1', expect.anything(), { repositoryId: 'back', repositoryName: 'back', flowId: 'flow-9' })
-    // Another chat (no Intent) still has to name the repository; a paused Intent does not count.
+    // The checkout bounds cwd as a repository does.
+    expect((await request(app).post('/api/projects/p1/background-processes').send({ command: 'npm run dev', confirmed: true, chatId: 'chat-1', cwd: '../escape' })).status).toBe(400)
+    // Another mission (building nothing) still has to name the repository.
     expect((await request(app).post('/api/projects/p1/background-processes').send({ command: 'npm run dev', confirmed: true, chatId: 'chat-2' })).status).toBe(400)
-    const paused = buildApp(null, repositories, { ...flow, state: 'paused' })
-    expect((await request(paused).post('/api/projects/p1/background-processes').send({ command: 'npm run dev', confirmed: true, chatId: 'chat-1' })).status).toBe(400)
   })
 })
 

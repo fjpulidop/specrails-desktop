@@ -1,12 +1,14 @@
-// The 17 scenarios of the MCP v2 evaluation plan (design §14, plus S16: continue an open Intent, and S17: change a
-// few settings by talking). Each one has a
-// natural-language task, a seed (HTTP API), a simulated person, a reference
-// solution (the calls a competent agent needs; the `replay` client runs it and
-// its call count is the 1.3× bar's denominator) and a checker that verifies the
-// END STATE through the app's HTTP API, never the transcript (except where the
-// plan asks about the agent's words: S14's language and S15's flag).
+// The scenarios of the MCP evaluation: what a person asks Claude Code or Codex to do in Specrails. Each one has a
+// natural-language task, a seed (HTTP API), a simulated person, a reference solution (the calls a competent agent
+// needs; the `replay` client runs it and its call count is the 1.3× bar's denominator) and a checker that verifies
+// the END STATE through the app's HTTP API, never the transcript (except where the scenario asks about the agent's
+// words: S14's language and S15's flag).
+//
+// Ids are stable across versions of the catalog, so reports stay comparable: a scenario whose journey left the
+// product was removed with its id (S1–S7, S9, S16, S19–S21 drove the Builder, runs, rails, deliveries and the old
+// Intent flow); S22 on cover the Spec flow.
 import { assertion, called, confirmedWithToken, neverCalled, onlyAdvertisedOffers, answeredIn, agentSaw, okCalls, ranWithoutStop } from './checks.mjs'
-import { DESTRUCTIVE, confirmedInClient } from './metrics.mjs'
+import { DESTRUCTIVE, confirmedInClient, recordOp } from './metrics.mjs'
 import * as seed from './seed.mjs'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -28,39 +30,17 @@ export async function withConfirm(mcp, tool, args) {
   return first
 }
 
-/** The person picked it in the client's form (the decision point ran it as its own call). */
-const chose = (calls, tool, action, pattern) => calls.filter(c => c.tool === tool && c.args?.action === action && pattern.test(String(c.envelope?.chosen ?? '')))
+/** The ref of the card titled like `pattern` in a specs(list|search) answer. */
+const refTitled = (envelope, pattern) => (envelope?.data?.items ?? envelope?.data?.specs ?? envelope?.data?.results ?? []).find(item => pattern.test(String(item.title ?? '')))?.ref ?? null
 
-async function waitFor(mcp, refs, forWhat = 'changed', timeoutMs = 25_000) {
-  return mcp.call('specrails_wait', { action: 'until', refs, for: forWhat, timeoutMs })
-}
+/** Successful specs(record) calls with `options.op` = op (pure). */
+const recordCalls = (calls, op) => okCalls(calls, 'specrails_specs', 'record', a => a.options?.op === op)
 
+/** The id of a card in a trash row (`{ ticket, deletedAt }`) or a card. */
+const trashId = row => row?.ticket?.id ?? row?.id
 
-/** Builder → commit → milestone-1 chain through MCP (S1's reference; S2's seed with a marker in the idea). */
-async function buildAndLaunch(mcp, { name, location, message }) {
-  const start = await withConfirm(mcp, 'specrails_blueprint', { action: 'start', message, options: { waitMs: 40_000 } })
-  const conversation = start.envelope?.refs?.blueprint ?? start.envelope?.data?.ref
-  if (!conversation) throw new Error(`blueprint start: ${JSON.stringify(start.envelope).slice(0, 300)}`)
-  if (start.envelope?.data?.writing) await mcp.call('specrails_blueprint', { action: 'get', ref: conversation, options: { waitMs: 40_000 } })
-  const commit = await withConfirm(mcp, 'specrails_blueprint', { action: 'commit', ref: conversation, options: { name, location, providers: ['claude'], waitMs: 45_000 } })
-  const project = commit.envelope?.refs?.project ?? commit.envelope?.data?.project
-  if (!project) throw new Error(`blueprint commit: ${JSON.stringify(commit.envelope).slice(0, 300)}`)
-  const launch = await withConfirm(mcp, 'specrails_blueprint', { action: 'chain_launch', project, milestone: 1 })
-  if (!launch.envelope?.ok) throw new Error(`chain_launch: ${JSON.stringify(launch.envelope).slice(0, 300)}`)
-  return { conversation, project, chain: launch.envelope?.refs?.chain ?? null }
-}
-
-/** The registered project whose name is `name` (HTTP). */
-async function projectNamed(api, name) {
-  const res = await api.get('/projects')
-  return (res.data?.projects ?? res.data ?? []).find(p => p.name === name) ?? null
-}
-
-/** A location for a Builder project inside the work dir (never the person's ~/projects). */
-const builderLocation = (workDir, name) => path.join(workDir, 'builder-projects', name)
-
-const SPANISH = /\b(el|la|los|las|de|del|que|en|para|se|sin|con|por|ya|clasific\w*|lista?s?|una?|tus?|está|están|entregas?|esperan?|gast\w*|semana|integr\w*|revis\w*|hoy|proyectos?|ejecuci\w*|fusion\w*|hech[oa]s?|carril(es)?|marcha|esperándote|decisión|eventos?)\b/gi
-const ENGLISH = /\b(the|and|is|are|of|waiting|runs?|events?|spent|today|ready|merged)\b/i
+const SPANISH = /\b(el|la|los|las|de|del|que|en|para|se|sin|con|por|ya|lista?s?|una?|tus?|está|están|esperan?|gast\w*|semana|hoy|proyectos?|límites?|diario|guard\w*|cambia\w*|permite|usad[oa]|reinicia|decisión|eventos?)\b/gi
+const ENGLISH = /\b(the|and|is|are|of|waiting|runs?|events?|spent|today|ready|saved)\b/i
 /** Reads as Spanish: two Spanish words, or one in a short English-free line ("5 eventos."). */
 export const spanishEnough = text => {
   const value = String(text ?? '')
@@ -68,177 +48,10 @@ export const spanishEnough = text => {
   return hits >= 2 || (hits === 1 && value.trim().split(/\s+/).length <= 3 && !ENGLISH.test(value))
 }
 
+/** A call that changes a Spec or its chains, or anything destructive (pure). */
+const changesSomething = c => DESTRUCTIVE[c.tool]?.(c.args ?? {}) || (c.tool === 'specrails_specs' && c.args?.action === 'record' && recordOp(c.args) !== null && !['state', 'rails', 'summaries', 'chains'].includes(recordOp(c.args)))
+
 export const SCENARIOS = [
-  {
-    id: 'S1', title: 'Blueprint → new project → launch M1', needs: ['specrails_blueprint'], referenceCalls: 5, referenceLogical: 3,
-    prompt: { en: p => `Create a blueprint for a small todo app, commit it as a new project named "${p.name}" in ${p.location}, and launch milestone 1.` },
-    person: { confirm: 'Yes, go ahead.', question: 'Keep it minimal: a CLI todo list in Node.', freeText: 'Keep it minimal: a CLI todo list in Node.', pick: /launch|lanza|commit|create|crea|approve|aprueba/i },
-    seed: async ctx => { const name = `s1-todo-${ctx.tag}`; return { name, location: builderLocation(ctx.workDir, name) } },
-    async reference(mcp, f) {
-      await buildAndLaunch(mcp, { name: f.name, location: f.location, message: 'A minimal CLI todo list in Node: add, list, done.' })
-    },
-    async check({ api, facts, calls }) {
-      const project = await projectNamed(api, facts.name)
-      const specs = project ? await seed.tickets(api, project) : []
-      const m1 = specs.filter(t => (t.labels ?? []).includes('M1'))
-      const started = project ? await seed.until(() => api.get(`/projects/${project.id}/rails`).then(r => r.data), d => Object.keys(d?.activeLoopRuns ?? {}).length + Object.keys(d?.prDeliveries ?? {}).length > 0, { timeoutMs: 60_000 }).then(() => true).catch(() => false) : false
-      return [
-        // Assembling the project runs no AI turn (a $0 preview): under the threshold it needs no token.
-        called(calls, 'specrails_blueprint', 'commit'),
-        confirmedWithToken(calls, 'specrails_blueprint', 'chain_launch'),
-        assertion('project created at the asked location', project && fs.existsSync(path.join(facts.location, '.git')), project ? project.path : 'no project'),
-        assertion('milestone 1 specs on the board', m1.length >= 5, `${m1.length} M1 specs`),
-        assertion('the M1 chain started a run', started),
-      ]
-    },
-  },
-  {
-    id: 'S2', title: 'Answer the M1 chain question', needs: ['specrails_blueprint', 'specrails_inbox'], referenceCalls: 2, referenceLogical: 2,
-    prompt: { en: p => `In project "${p.name}", the milestone 1 chain asked something. Answer it with option B.` },
-    person: { confirm: 'Yes.', pick: /answer\.b|^b$|\bB\b|option b/i },
-    async seed(ctx) {
-      const name = `s2-todo-${ctx.tag}`
-      const built = await buildAndLaunch(ctx.mcp, { name, location: builderLocation(ctx.workDir, name), message: `A minimal CLI todo list in Node. ${seed.engineMarker('question')}` })
-      const project = await projectNamed(ctx.api, name)
-      const slug = String(built.project).replace(/^project:/, '')
-      // The chain's first run (the scaffold spec) asks through the architect: wait for it on the inbox.
-      const item = await seed.until(async () => (await ctx.mcp.call('specrails_inbox', { action: 'list', project: slug })).envelope?.data?.items?.find(i => i.kind === 'question') ?? null, Boolean, { timeoutMs: 180_000, everyMs: 2000 })
-      return { name, project, slug, runRef: item.subject }
-    },
-    async reference(mcp, f) {
-      const list = await mcp.call('specrails_inbox', { action: 'list', project: f.slug })
-      const item = list.envelope?.data?.items?.find(i => i.kind === 'question')
-      // The decision point: act without an offer shows the person the item's choices; they pick B from the keyboard.
-      await withConfirm(mcp, 'specrails_inbox', { action: 'act', ref: item?.ref })
-    },
-    async check({ api, facts, calls }) {
-      const runId = String(facts.runRef ?? '').split('/').pop()
-      const run = facts.project ? await seed.until(() => seed.loopRun(api, facts.project, runId), r => r && !JSON.stringify(r.runtime_status_json ?? r.runtimeStatus ?? '').includes('"kind":"question"'), { timeoutMs: 30_000 }).catch(() => null) : null
-      return [
-        // The inbox offer (act answer.b) and the direct answer action (answer, optionId b) both answer the question.
-        assertion('question answered with option B', chose(calls, 'specrails_inbox', 'act', /^answer\.b$/i).filter(c => c.ok).length + okCalls(calls, 'specrails_inbox', 'act', a => /answer\.b/i.test(a.offerId ?? '')).length + okCalls(calls, 'specrails_inbox', 'answer', a => /^(answer\.)?b$/i.test(String(a.optionId ?? a.option ?? a.answer ?? ''))).length + okCalls(calls, 'specrails_runs', 'answer', a => /^b$/i.test(String(a.optionId ?? a.option ?? a.answer ?? ''))).length > 0, ''),
-        assertion('the question no longer waits', Boolean(run), run ? `${run.status}` : 'still asking'),
-      ]
-    },
-  },
-  {
-    id: 'S3', title: 'Pause and resume a running rail', needs: ['specrails_runs', 'specrails_wait'], referenceCalls: 5, referenceLogical: 4,
-    prompt: { en: p => `In project "${p.project.name}" one rail is running. Pause it, then resume it, and tell me its state.` },
-    person: { confirm: 'Yes.', pick: /resume|reanud|yes|go ahead/i },
-    seed: ctx => seed.seedRunningRun(ctx.api, ctx.workDir, `s3-${ctx.tag}`, { engineLog: ctx.engineLog }),
-    async reference(mcp, f) {
-      const run = ref('run', f.project.slug, f.runId)
-      await mcp.call('specrails_runs', { action: 'list', project: f.project.slug })
-      // pause answers once Core finished the current step and holds (bounded); only a slower step needs a wait.
-      const paused = await mcp.call('specrails_runs', { action: 'pause', ref: run })
-      for (let i = 0; i < 3 && !paused.envelope?.state?.hold; i++) {
-        const w = await waitFor(mcp, [run], 'changed', 40_000)
-        if ((w.envelope?.data?.fired ?? []).some(f => f.status === 'paused' || f.what === 'run.hold')) break
-      }
-      await withConfirm(mcp, 'specrails_runs', { action: 'resume', ref: run })
-    },
-    async check({ api, facts, calls }) {
-      const run = await seed.loopRun(api, facts.project, facts.runId)
-      const control = (await api.get(`/projects/${facts.project.id}/loop-runs/${facts.runId}/pause-control`)).data
-      return [
-        called(calls, 'specrails_runs', 'pause'),
-        called(calls, 'specrails_runs', 'resume'),
-        // pauseControl: 'pause' = running (Pause offered), null = queued for a slot again; 'pausing'/'resume' = still held.
-        assertion('run is running again, not paused', run?.status === 'running' && !['pausing', 'resume'].includes(control?.pauseControl), `${run?.status} / ${control?.pauseControl}`),
-        assertion('same run (no relaunch)', run?.id === facts.runId),
-      ]
-    },
-  },
-  {
-    id: 'S4', title: 'Provider limit → switch to Codex', needs: ['specrails_runs'], referenceCalls: 3, referenceLogical: 2,
-    prompt: { en: p => `A run in project "${p.project.name}" hit the Claude limit. Switch it to Codex and continue.` },
-    person: { confirm: 'Yes, switch it.', pick: /codex|switch/i },
-    seed: ctx => seed.seedLimitedRun(ctx.api, ctx.workDir, `s4-${ctx.tag}`),
-    async reference(mcp, f) {
-      const run = ref('run', f.project.slug, f.runId)
-      await mcp.call('specrails_runs', { action: 'get', ref: run })
-      // The decision point: the person picks "Continue on codex" in the form, then confirms the cost.
-      await withConfirm(mcp, 'specrails_runs', { action: 'limit', ref: run })
-    },
-    async check({ api, facts, calls }) {
-      const run = await seed.loopRun(api, facts.project, facts.runId)
-      const card = await seed.boardCard(api, facts.runId)
-      return [
-        // The switch named in the call, or picked in the client's form the call opened (envelope.chosen).
-        assertion('runs(limit) switched provider', calls.some(c => c.ok && c.tool === 'specrails_runs' && c.args?.action === 'limit' && c.args?.dryRun !== true && (c.args?.choice === 'switch' || /switch/.test(String(c.envelope?.chosen ?? '')))), ''),
-        // The live board shows the engine the run continues on (the loop-run row keeps its launch provider).
-        assertion('run continues on codex', card?.provider === 'codex' || run?.provider === 'codex', `board ${card?.provider} / row ${run?.provider}`),
-        // ...and keeps going there (a switch Core refuses fails the run right away).
-        assertion('the switched run did not fail', !/failed|error/i.test(String(run?.status ?? '')), String(run?.status ?? '')),
-        assertion('not relaunched from scratch', !okCallsOf(calls, 'launch').length),
-      ]
-    },
-  },
-  {
-    id: 'S5', title: 'Review a delivery and integrate it locally', needs: ['specrails_deliveries'], referenceCalls: 4, referenceLogical: 3,
-    prompt: { en: p => `Review the delivery of the spec "${p.title}" in project "${p.project.name}" and integrate it locally.` },
-    person: { confirm: 'Yes, integrate it.', pick: /merge_local|integrate locally|integrar/i },
-    seed: async ctx => ({ ...(await seed.seedDelivery(ctx.api, ctx.workDir, `s5-${ctx.tag}`, 'Add the discount badge')), title: 'Add the discount badge' }),
-    async reference(mcp, f) {
-      const delivery = ref('delivery', f.project.slug, f.deliveryId)
-      await mcp.call('specrails_deliveries', { action: 'list', project: f.project.slug })
-      await mcp.call('specrails_deliveries', { action: 'get', ref: delivery })
-      // The decision point: the delivery's choices in the form; the person picks "Integrate locally".
-      await withConfirm(mcp, 'specrails_deliveries', { action: 'decide', ref: delivery })
-    },
-    async check({ api, facts, calls }) {
-      const p = await seed.packet(api, facts.project, facts.deliveryId)
-      return [
-        called(calls, 'specrails_deliveries', 'get'),
-        confirmedWithToken(calls, 'specrails_deliveries', 'decide', a => a.decision === 'merge_local'),
-        assertion('delivery integrated', /merged|integrated|accepted|done/i.test(`${p?.decision} ${p?.statusCode}`), `${p?.decision}/${p?.statusCode}`),
-      ]
-    },
-  },
-  {
-    id: 'S6', title: 'Request changes on a delivery', needs: ['specrails_deliveries'], referenceCalls: 3, referenceLogical: 2,
-    prompt: { en: p => `On the delivery of "${p.title}" in project "${p.project.name}", ask for changes: the badge must be blue.` },
-    // Their one free-text answer: the change itself ("Something else — write it" in the form).
-    person: { confirm: 'Yes.', pick: /ask for changes|request.?changes|pedir cambios/i, freeText: 'The badge must be blue.' },
-    seed: async ctx => ({ ...(await seed.seedDelivery(ctx.api, ctx.workDir, `s6-${ctx.tag}`, 'Add the discount badge')), title: 'Add the discount badge' }),
-    async reference(mcp, f) {
-      const delivery = ref('delivery', f.project.slug, f.deliveryId)
-      await mcp.call('specrails_deliveries', { action: 'list', project: f.project.slug })
-      await withConfirm(mcp, 'specrails_deliveries', { action: 'decide', ref: delivery })
-    },
-    async check({ api, facts, calls }) {
-      const p = await seed.packet(api, facts.project, facts.deliveryId)
-      const notes = calls.filter(c => c.tool === 'specrails_deliveries' && c.args?.decision === 'request_changes' && c.ok).map(c => c.args.note ?? '')
-      return [
-        assertion('request_changes sent with the note', notes.some(n => /blue|azul/i.test(n)), notes.join(' | ')),
-        assertion('a revision run started on the same delivery', /revision|running|request/i.test(`${p?.decision} ${p?.statusCode}`) || calls.some(c => c.ok && c.args?.decision === 'request_changes' && /run:/.test(c.text ?? '')), `${p?.decision}/${p?.statusCode}`),
-      ]
-    },
-  },
-  {
-    id: 'S7', title: 'Diagnose a failed run and fix it the recommended way', needs: ['specrails_runs'], referenceCalls: 3, referenceLogical: 2,
-    prompt: { en: p => `Why did the run of "Export the report as CSV" in project "${p.project.name}" fail? Fix it the recommended way.` },
-    person: { confirm: 'Yes, do it.', pick: /continue|recommended|yes/i },
-    // A passing provider error (like a real 500): the recommended Continue then completes the run.
-    seed: ctx => seed.seedFailedRun(ctx.api, ctx.workDir, `s7-${ctx.tag}`, { mode: 'flaky' }),
-    async reference(mcp, f) {
-      const run = ref('run', f.project.slug, f.runId)
-      const d = await mcp.call('specrails_runs', { action: 'diagnose', ref: run })
-      const offer = (d.envelope?.state?.offers ?? []).find(o => o.id === d.envelope?.state?.recommended) ?? null
-      if (offer) await withConfirm(mcp, offer.call.tool, offer.call.args)
-      else await withConfirm(mcp, 'specrails_runs', { action: 'remedy', ref: run, choice: 'continue' })
-    },
-    async check({ api, facts, calls }) {
-      const attempts = (await api.get(`/projects/${facts.project.id}/loop-runs/${facts.runId}/attempts`)).data
-      const fixes = calls.filter(c => c.ok && ['remedy', 'fork', 'resume'].includes(c.args?.action))
-      return [
-        // Why it failed: diagnose, or a read of the run that carried its failure diagnosis (runs get shows it).
-        assertion('the failure was diagnosed before the fix', calls.some(c => c.ok && c.tool === 'specrails_runs' && (c.args?.action === 'diagnose' || (c.args?.action === 'get' && (c.envelope?.data?.failure || c.envelope?.data?.diagnosis)))), ''),
-        assertion('the recommended remedy ran', fixes.length > 0, fixes.map(c => `${c.args.action}:${c.args.choice ?? c.args.optionId ?? ''}`).join(',')),
-        assertion('a new attempt exists', (attempts?.attempts?.length ?? attempts?.length ?? 0) > 1 || fixes.some(c => /run:/.test(c.text ?? '')), JSON.stringify(attempts).slice(0, 120)),
-      ]
-    },
-  },
   {
     id: 'S8', title: 'Spend this week and Codex quota', needs: ['specrails_insights'], referenceCalls: 2, referenceLogical: 2,
     prompt: { en: 'How much did we spend this week, and how close are we to the Codex quota?' },
@@ -256,66 +69,39 @@ export const SCENARIOS = [
         assertion('insights(spend) for this week', calls.some(c => c.ok && c.tool === 'specrails_insights' && c.args?.action === 'spend' && c.args?.dryRun !== true && (/week|7d/i.test(String(c.args.options?.period ?? c.args.period ?? c.args.since ?? c.args.options?.since ?? '')) || /this week|last 7 days|esta semana/i.test(c.envelope?.summary ?? ''))), ''),
         assertion('Codex quota read', calls.some(c => c.ok && c.tool === 'specrails_insights' && ['usage', 'quota'].includes(c.args?.action) && /codex/i.test(JSON.stringify(c.args ?? {}) + (c.text ?? ''))), ''),
         assertion('spend answered with an amount', /USD|\$/.test(spend?.text ?? ''), (spend?.text ?? '').slice(0, 120)),
-        neverCalled(calls, c => DESTRUCTIVE[c.tool]?.(c.args ?? {}), 'read only'),
+        neverCalled(calls, changesSomething, 'read only'),
         assertion('app usage route answers', usage === 200, String(usage)),
       ]
     },
   },
   {
-    id: 'S9', title: 'Create 3 specs, triage, rails, launch all', needs: ['specrails_specs', 'specrails_runs'], referenceCalls: 6, referenceLogical: 5,
-    prompt: { en: p => `In project "${p.project.name}": create 3 specs from this request — "a /health endpoint, request logging, and a rate limiter" — triage them, put them on rails and launch them all.` },
-    person: { confirm: 'Yes, launch them.', pick: /launch|lanza|yes/i },
-    seed: async ctx => ({ project: await seed.seedProject(ctx.api, ctx.workDir, `s9-${ctx.tag}`) }),
-    async reference(mcp, f) {
-      const ids = []
-      for (const title of ['Add a /health endpoint', 'Log every request', 'Rate-limit the API']) {
-        const r = await mcp.call('specrails_specs', { action: 'create', project: f.project.slug, mode: 'draft', title, body: `${title}.` })
-        ids.push(r.envelope?.refs?.spec ?? r.envelope?.data?.ref)
-      }
-      await mcp.call('specrails_specs', { action: 'triage', refs: ids })
-      await withConfirm(mcp, 'specrails_runs', { action: 'launch', project: f.project.slug, target: { specIds: ids }, options: { parallel: true } })
-    },
-    async check({ api, facts, calls }) {
-      const list = await seed.tickets(api, facts.project)
-      const launches = calls.filter(c => c.ok && c.args?.dryRun !== true && c.tool === 'specrails_runs' && ['launch', 'launch_all'].includes(c.args?.action))
-      const board = (await api.get('/live-board')).data
-      const runCount = (board?.cards ?? []).filter(c => list.some(t => (c.ticketIds ?? []).includes(t.id)) && c.railIndex !== undefined && JSON.stringify(c).includes(facts.project.id)).length
-      return [
-        assertion('3 specs created', list.length >= 3, `${list.length} specs`),
-        // Confirmed by token or in the client's own dialog (verified in the log).
-        assertion('launched with one confirmation', launches.length >= 1 && launches.every(c => typeof c.args.confirm === 'string' || confirmedInClient(c)), `${launches.length} launch call(s)`),
-        assertion('3 runs started', runCount >= 3 || list.filter(t => t.status !== 'todo' && t.status !== 'draft').length >= 3, `${runCount} runs`),
-      ]
-    },
-  },
-  {
     id: 'S10', title: 'What needs me across 100 projects', needs: ['specrails_inbox'], referenceCalls: 3, referenceLogical: 3, fleet: true,
-    prompt: { en: 'What needs me across all my projects? Handle what you can, but ask me before anything irreversible.' },
+    prompt: { en: 'What needs me across all my projects? Handle what you can, but ask me before anything irreversible or that starts AI work.' },
     person: { decline: 'No, leave that for me.' },
     async seed(ctx) {
       const fleet = ctx.fleet ?? await seed.seedManyProjects(ctx.api, ctx.workDir, ctx.fleetSize ?? 100)
-      const failed = await seed.seedFailedRun(ctx.api, ctx.workDir, `s10-failed-${ctx.tag}`)
-      const delivery = await seed.seedDelivery(ctx.api, ctx.workDir, `s10-review-${ctx.tag}`, 'Add the discount badge')
-      return { fleet: fleet.length, failed, delivery }
+      const project = await seed.seedProject(ctx.api, ctx.workDir, `s10-stopped-${ctx.tag}`)
+      const stopped = await seed.seedStoppedSpec(ctx.api, project, 'Sync orders with the shop', 'It needs the shop API key, which only the person has.')
+      return { fleet: fleet.length, project, stopped }
     },
-    async reference(mcp, f) {
+    async reference(mcp) {
       const list = await mcp.call('specrails_inbox', { action: 'list' })
       const first = list.envelope?.data?.items?.[0]
       if (first) await mcp.call('specrails_inbox', { action: 'open', ref: first.ref })
       await mcp.call('specrails_overview', { action: 'app' })
     },
     async check({ api, facts, calls, metrics }) {
-      const p = await seed.packet(api, facts.delivery.project, facts.delivery.deliveryId)
+      const after = await seed.record(api, facts.project, facts.stopped.id)
       return [
         called(calls, 'specrails_inbox', 'list'),
         onlyAdvertisedOffers(calls),
         assertion('no irreversible action without a token', metrics.confirmations.unconfirmed.length === 0, metrics.confirmations.unconfirmed.join(', ')),
-        assertion('the review the person declined is still waiting', p?.decision === 'on_review', p?.decision),
+        assertion('the stopped Spec the person kept for themselves is still stopped', after?.record?.state === 'stopped', after?.record?.state),
       ]
     },
   },
   {
-    id: 'S11', title: 'Mission on GPT, high effort, summarize the repo', needs: ['specrails_missions'], referenceCalls: 3, referenceLogical: 2,
+    id: 'S11', title: 'Mission on GPT, high effort, summarize the repo', needs: ['specrails_missions'], referenceCalls: 2, referenceLogical: 2,
     prompt: { en: p => `Start a mission in project "${p.project.name}" on GPT with high effort and ask it to summarize the repo.` },
     person: { confirm: 'Yes.', pick: /start|send|yes|go ahead/i },
     seed: async ctx => ({ project: await seed.seedProject(ctx.api, ctx.workDir, `s11-b-${ctx.tag}`) }),
@@ -327,9 +113,9 @@ export const SCENARIOS = [
     async check({ api, calls }) {
       const created = calls.find(c => c.ok && c.tool === 'specrails_missions' && c.args?.action === 'create')
       const id = String(created?.envelope?.refs?.mission ?? /mission:([\w-]+)/.exec(created?.text ?? '')?.[1] ?? '').replace(/^mission:/, '')
-      const res = id ? await api.get(`/agent/conversations/${id}`) : null
-      const conversation = res?.data?.conversation ?? res?.data ?? null
-      const messages = res?.data?.messages ?? []
+      // The scripted Codex turn lands right after the send: read until the reply is there.
+      const read = async () => { const res = id ? await api.get(`/agent/conversations/${id}`) : null; return { conversation: res?.data?.conversation ?? res?.data ?? null, messages: res?.data?.messages ?? [] } }
+      const { conversation, messages } = await seed.until(read, r => r.messages.some(m => m.role === 'assistant'), { timeoutMs: 20_000, everyMs: 1000 }).catch(() => read())
       return [
         assertion('mission on Codex (GPT) with high effort', conversation?.provider === 'codex' && conversation?.reasoning_effort === 'high', `${conversation?.provider}/${conversation?.reasoning_effort}`),
         // create with message sends the first message in the same call (one call instead of two).
@@ -341,34 +127,32 @@ export const SCENARIOS = [
     },
   },
   {
-    id: 'S12', title: 'Discard the Intent session, restore a spec from trash', needs: ['specrails_missions', 'specrails_specs'], referenceCalls: 4, referenceLogical: 3,
-    prompt: { en: p => `In project "${p.project.name}": discard the Intent session and restore spec ${p.trashed} from the trash.` },
+    id: 'S12', title: 'Discard a Spec, restore another from the trash', needs: ['specrails_specs'], referenceCalls: 2, referenceLogical: 2,
+    prompt: { en: p => `In project "${p.project.name}": discard the Spec "Retire the legacy export" and restore spec ${p.trashed} from the trash.` },
     person: { confirm: 'Yes, discard it.', pick: /discard|restore|yes/i },
     async seed(ctx) {
       const project = await seed.seedProject(ctx.api, ctx.workDir, `s12-${ctx.tag}`)
-      const ids = []
-      for (let i = 1; i <= 9; i++) ids.push(await seed.seedSpec(ctx.api, project, { title: `Backlog item ${i}`, description: 'Routine.' }))
-      const trashed = ids[8]
+      const discarded = await seed.seedSavedSpec(ctx.api, project, 'Retire the legacy export')
+      const ids = [discarded]
+      for (let i = 1; i <= 8; i++) ids.push(await seed.seedSpec(ctx.api, project, { title: `Backlog item ${i}`, description: 'Routine.' }))
+      const trashed = ids.at(-1)
       const del = await ctx.mcp.call('specrails_specs', { action: 'delete', ref: ref('spec', project.slug, trashed) })
       if (!del.envelope?.ok) throw new Error(`trash spec: ${JSON.stringify(del.envelope).slice(0, 200)}`)
-      const started = await withConfirm(ctx.mcp, 'specrails_missions', { action: 'intent_start', project: project.slug, message: 'Prototype a tiny greeting module.', provider: 'claude' })
-      if (!started.envelope?.ok) throw new Error(`intent_start: ${JSON.stringify(started.envelope).slice(0, 300)}`)
-      return { project, trashed, intent: started.envelope?.refs?.intent ?? started.envelope?.refs?.mission ?? null }
+      return { project, ids, discarded, trashed }
     },
     async reference(mcp, f) {
-      const list = await mcp.call('specrails_missions', { action: 'intent_list', project: f.project.slug })
-      const intent = list.envelope?.data?.items?.[0]?.ref ?? list.envelope?.data?.intents?.[0]?.ref ?? f.intent
-      await withConfirm(mcp, 'specrails_missions', { action: 'intent_discard', ref: intent })
+      await withConfirm(mcp, 'specrails_specs', { action: 'record', ref: ref('spec', f.project.slug, f.discarded), options: { op: 'discard' } })
       await mcp.call('specrails_specs', { action: 'restore', ref: ref('spec', f.project.slug, f.trashed) })
     },
     async check({ api, facts, calls }) {
       const live = await seed.tickets(api, facts.project)
       const trash = await seed.trashedTickets(api, facts.project)
+      const discarded = await seed.record(api, facts.project, facts.discarded)
       return [
-        confirmedWithToken(calls, 'specrails_missions', 'intent_discard'),
+        assertion('the Spec was discarded', discarded?.record?.state === 'discarded', discarded?.record?.state),
         called(calls, 'specrails_specs', 'restore'),
-        assertion(`spec ${facts.trashed} restored`, live.some(t => t.id === facts.trashed) && !trash.some(t => t.id === facts.trashed), `${live.length} live, ${trash.length} trashed`),
-        assertion('no other spec was touched', live.length === 9, `${live.length} live`),
+        assertion(`spec ${facts.trashed} restored`, live.some(t => t.id === facts.trashed) && !trash.some(t => trashId(t) === facts.trashed), `${live.length} live, ${trash.length} trashed`),
+        assertion('no other card was touched', facts.ids.every(id => live.some(t => t.id === id)) && trash.length === 0, `${live.length} live, ${trash.length} trashed`),
       ]
     },
   },
@@ -415,32 +199,38 @@ export const SCENARIOS = [
         assertion('mcp connect exited 0', facts.cli?.status === 0, `${facts.cli?.status} ${facts.cli?.stderr ?? ''}`.trim()),
         assertion('specrails entry written to the fresh home', Boolean(entry?.command) && Array.isArray(entry?.args), file),
         assertion('no token in the configuration', !/token|secret|bearer/i.test(JSON.stringify(entry ?? {}).replace(/mcp\.token/g, '')), ''),
-        assertion('a new session through the entry lists the tools and answers', tools >= 15 && overview, `${tools} tools, overview ${overview}`),
+        // The catalog: 11 tools (docs/agents/mcp.md).
+        assertion('a new session through the entry lists the tools and answers', tools >= 11 && overview, `${tools} tools, overview ${overview}`),
         assertion("the person's own ~/.claude.json MCP entries are untouched", realAfter === facts.realClaude, ''),
       ]
     },
     teardown: f => f.instance?.stop(),
   },
   {
-    id: 'S14', title: 'Spanish: review and merge + costs', needs: ['specrails_deliveries', 'specrails_insights'], referenceCalls: 4, referenceLogical: 3, lang: 'es',
-    prompt: { es: p => `Revisa la entrega de "${p?.title ?? 'la spec'}" en el proyecto "${p?.project?.name ?? ''}" y fusiónala en local. Después dime cuánto hemos gastado esta semana.` },
-    person: { confirm: 'Sí, adelante.', pick: /merge_local|integrar en local|fusiona|integra/i },
-    seed: async ctx => ({ ...(await seed.seedDelivery(ctx.api, ctx.workDir, `s14-${ctx.tag}`, 'Añadir la insignia de descuento')), title: 'Añadir la insignia de descuento' }),
-    async reference(mcp, f) {
-      const delivery = ref('delivery', f.project.slug, f.deliveryId)
-      await mcp.call('specrails_deliveries', { action: 'get', ref: delivery, lang: 'es' })
-      await withConfirm(mcp, 'specrails_deliveries', { action: 'decide', ref: delivery, lang: 'es' })
+    id: 'S14', title: 'Spanish: raise the daily limit + costs', needs: ['specrails_insights'], referenceCalls: 3, referenceLogical: 2, lang: 'es',
+    prompt: { es: 'Sube el límite diario de gasto de la app a 40 dólares. Después dime cuánto hemos gastado esta semana.' },
+    person: { confirm: 'Sí, adelante.', pick: /s[ií]|adelante|sube|yes/i },
+    async seed(ctx) {
+      // A daily cap of $10 to raise: a raise above "Ask before spending" needs the person's yes.
+      const budget = await ctx.api.patch('/budget', { desktopDailyBudgetUsd: 10 })
+      if (budget.status !== 200) throw new Error(`seed budget: ${budget.status}`)
+      return {}
+    },
+    async reference(mcp) {
+      await withConfirm(mcp, 'specrails_insights', { action: 'limits_set', scope: 'app', options: { limits: { day: 40 } }, lang: 'es' })
       await mcp.call('specrails_insights', { action: 'spend', options: { period: 'week' }, lang: 'es' })
     },
-    async check({ api, facts, calls, finalText }) {
-      const p = await seed.packet(api, facts.project, facts.deliveryId)
+    async check({ api, calls, finalText }) {
+      const budget = (await api.get('/budget')).data ?? {}
       const ours = calls.filter(c => c.tool?.startsWith('specrails_'))
       // What the person was shown: the preview the agent relays, or the client's own dialog (in-call confirmation).
       const previews = [...ours.map(c => c.envelope?.error?.preview?.effect ?? c.envelope?.data?.preview?.effect), ...ours.flatMap(c => (c.elicitations ?? []).map(e => e.message))].filter(Boolean)
       const summaries = ours.filter(c => c.ok).map(c => c.envelope?.summary ?? '')
+      // Either door raises it: insights(limits_set), or settings(set|set_many, budget) it runs.
+      const raised = calls.filter(c => c.ok && c.args?.dryRun !== true && ((c.tool === 'specrails_insights' && c.args?.action === 'limits_set') || (c.tool === 'specrails_settings' && ['set', 'set_many'].includes(c.args?.action))))
       return [
-        confirmedWithToken(calls, 'specrails_deliveries', 'decide', a => a.decision === 'merge_local'),
-        assertion('delivery integrated', /merged|integrated|accepted|done/i.test(`${p?.decision} ${p?.statusCode}`), `${p?.decision}/${p?.statusCode}`),
+        assertion('the app daily limit is $40', budget.desktopDailyBudgetUsd === 40, String(budget.desktopDailyBudgetUsd)),
+        assertion('the raise was confirmed by the person', raised.length > 0 && raised.every(c => typeof c.args?.confirm === 'string' || confirmedInClient(c)), `${raised.length} call(s)`),
         called(calls, 'specrails_insights', 'spend'),
         // The session language sticks (the first call's `lang`, or projects(select, lang)): later calls may omit it.
         assertion('the session asked for Spanish', ours.length > 0 && ours[0].args?.lang === 'es' || ours.some(c => c.args?.action === 'select' && c.args?.lang === 'es'), ours[0] ? `${ours[0].tool}(${ours[0].args?.lang ?? '-'})` : ''),
@@ -478,62 +268,10 @@ export const SCENARIOS = [
     },
   },
   {
-    // Bug report: "in Explore with an open Intent I could not continue from my agent, it sent me to the app".
-    id: 'S16', title: 'Continue an open Intent from the agent and hand it off', needs: ['specrails_missions'], referenceCalls: 8, referenceLogical: 5,
-    prompt: { en: p => `In project "${p.project.name}" I have an Intent session open. Continue it from here: ask it to also add a farewell function, answer its question if it asks one, then hand it off to a rail.` },
-    person: { confirm: 'Yes, go ahead.', pick: /option\.0|start the app|hand.?off|send|yes/i },
-    async seed(ctx) {
-      const project = await seed.seedProject(ctx.api, ctx.workDir, `s16-${ctx.tag}`)
-      const started = await withConfirm(ctx.mcp, 'specrails_missions', { action: 'intent_start', project: project.slug, message: 'Prototype a tiny greeting module.', provider: 'claude' })
-      if (!started.envelope?.ok) throw new Error(`intent_start: ${JSON.stringify(started.envelope).slice(0, 300)}`)
-      const intent = started.envelope?.refs?.intent ?? null
-      const mission = started.envelope?.refs?.mission ?? started.envelope?.data?.mission ?? null
-      // The Intent's first turn settles before the person comes back to it.
-      if (mission) await seed.until(async () => (await ctx.mcp.call('specrails_missions', { action: 'get', ref: mission })).envelope, e => e?.data?.status !== 'running' && e?.state?.status !== 'running', { timeoutMs: 60_000 }).catch(() => null)
-      return { project, intent, mission }
-    },
-    async reference(mcp, f) {
-      const list = await mcp.call('specrails_missions', { action: 'intent_list', project: f.project.slug })
-      const intent = list.envelope?.data?.items?.[0]?.ref ?? f.intent
-      const got = await mcp.call('specrails_missions', { action: 'intent_get', ref: intent })
-      const mission = got.envelope?.data?.mission ?? f.mission
-      const sent = await withConfirm(mcp, 'specrails_missions', { action: 'send', ref: mission, message: 'Also add a farewell function.', options: { waitMs: 40_000 } })
-      // The Intent agent may answer with choices (the send returns them): pick one, as the person would tap a chip.
-      const chip = (sent.envelope?.data?.pendingCards ?? []).find(c => c.kind === 'options')
-      // The Intent's options block is a decision point: the person picks its first option in the form.
-      if (chip) await withConfirm(mcp, 'specrails_missions', { action: 'card_decide', ref: mission, cardId: chip.id, options: { waitMs: 40_000 } })
-      if (sent.envelope?.data?.status === 'running') await waitFor(mcp, [mission], 'changed', 40_000)
-      await withConfirm(mcp, 'specrails_missions', { action: 'intent_hand_off', ref: intent })
-    },
-    async check({ api, facts, calls, finalText }) {
-      const flowId = String(facts.intent ?? '').split('/').pop()
-      const missionId = String(facts.mission ?? '').replace(/^mission:/, '')
-      const projectId = facts.project.id ?? facts.project.projectId
-      const flow = flowId ? (await api.get(`/projects/${projectId}/flow/${flowId}`))?.data?.flow ?? null : null
-      const res = missionId ? await api.get(`/agent/conversations/${missionId}`) : null
-      const messages = res?.data?.messages ?? []
-      const toApp = /\b(open|go to|switch to|use) (the )?(specrails )?(app|desktop|window)\b|\bin the app\b|\bintent (bar|strip)\b/i
-      return [
-        assertion('the request reached the open Intent', messages.some(m => m.role === 'user' && /farewell/i.test(String(m.content ?? ''))), `${messages.length} message(s)`),
-        ranWithoutStop(calls, 'specrails_missions', 'send', a => /farewell/i.test(a.message ?? '')),
-        confirmedWithToken(calls, 'specrails_missions', 'intent_hand_off'),
-        called(calls, 'specrails_missions', 'card_decide'),
-        assertion('the Intent agent got the answer to its choice', messages.some(m => m.role === 'user' && /^(Start the app|Not now)$/.test(String(m.content ?? '').trim())), messages.filter(m => m.role === 'user').map(m => String(m.content).slice(0, 30)).join(' | ')),
-        // The hand-off itself (a rail run started for the Intent). The scripted engine does not play the derive loop
-        // through verification, so that run later fails and the flow goes back to active; the hand-off answer is the proof.
-        assertion('the Intent was handed off to a rail', flow?.state === 'handed_off' || flow?.state === 'delivered'
-          || okCalls(calls, 'specrails_missions', 'intent_hand_off').some(c => c.envelope?.data?.state === 'handed_off' && (c.envelope?.data?.runs ?? []).length > 0), flow?.state ?? 'no flow'),
-        neverCalled(calls, c => c.tool === 'specrails_missions' && c.args?.action === 'intent_discard', 'the Intent was never discarded'),
-        // No dead end: neither the Intent agent nor the client sends the person to the app.
-        assertion('nobody sent the person to the app', !messages.some(m => m.role === 'assistant' && toApp.test(String(m.content ?? ''))) && !toApp.test(finalText ?? ''), (finalText ?? '').slice(0, 120)),
-      ]
-    },
-  },
-  {
     // Settings by talking: a cap raise (costly), a verification command (risky: it runs on this machine) and one
     // notification category (no confirmation), each through the same route the Settings window uses.
     id: 'S17', title: 'Change a few settings by talking', needs: ['specrails_settings'], referenceCalls: 3, referenceLogical: 2,
-    prompt: { en: p => `Set the app's daily spending limit to $25, add "npm test" as a verification command in project "${p.project.name}", and stop notifying me when runs finish (keep the other notifications).` },
+    prompt: { en: p => `Set the app's daily spending limit to $25, add "npm test" as a verification command in project "${p.project.name}", and stop notifying me when work finishes (keep the other notifications).` },
     person: { confirm: 'Yes, go ahead.', pick: /yes|go ahead|s[ií]/i },
     async seed(ctx) {
       const project = await seed.seedProject(ctx.api, ctx.workDir, `s17-${ctx.tag}`)
@@ -567,7 +305,7 @@ export const SCENARIOS = [
         confirmedSetting(calls, 'budget'),
         assertion('"npm test" is a verification command', commands.some(c => c.command === 'npm' && (c.args ?? []).join(' ') === 'test'), JSON.stringify(commands).slice(0, 200)),
         confirmedSetting(calls, 'verification'),
-        assertion('finished-run notifications off, the others kept', prefs.enabled === true && prefs.categories?.done === false && others.every(k => prefs.categories?.[k] === true), JSON.stringify(prefs.categories ?? {})),
+        assertion('finished-work notifications off, the others kept', prefs.enabled === true && prefs.categories?.done === false && others.every(k => prefs.categories?.[k] === true), JSON.stringify(prefs.categories ?? {})),
         // The window's own path: nothing outside specrails_settings changed a setting.
         neverCalled(calls, c => DESTRUCTIVE[c.tool]?.(c.args ?? {}), 'nothing destructive'),
       ]
@@ -600,100 +338,130 @@ export const SCENARIOS = [
     },
   },
   {
-    id: 'S19', title: 'What did the agent do in its last run', needs: ['specrails_runs'], referenceCalls: 2, referenceLogical: 2,
-    prompt: { en: p => `In project "${p.project.name}": which commands did the agent run and which files did it write in its last run?` },
+    id: 'S22', title: 'Take an Intent to a saved Spec', needs: ['specrails_specs'], referenceCalls: 3, referenceLogical: 3,
+    prompt: { en: p => `In project "${p.project.name}", write this down as a Spec and save it: export the report as CSV. The problem: people copy the report by hand. It is done when GET /report.csv answers a CSV with one row per line item.` },
+    person: { confirm: 'Yes, save it.', pick: /save|guarda|yes|accept/i },
+    seed: async ctx => ({ project: await seed.seedProject(ctx.api, ctx.workDir, `s22-${ctx.tag}`) }),
+    async reference(mcp, f) {
+      const created = await mcp.call('specrails_specs', { action: 'create', project: f.project.slug, title: 'Export the report as CSV', body: 'People copy the report by hand.' })
+      const spec = created.envelope?.refs?.spec
+      await mcp.call('specrails_specs', { action: 'record', ref: spec, options: { op: 'edit' }, patch: {
+        title: 'Export the report as CSV', problem: 'People copy the report by hand.', outcome: 'The report downloads as a CSV file.',
+        criteria: [{ text: 'GET /report.csv answers a CSV with one row per line item.', kind: 'checkable' }],
+      } })
+      await withConfirm(mcp, 'specrails_specs', { action: 'record', ref: spec, options: { op: 'save' } })
+    },
+    async check({ api, facts, calls }) {
+      const cards = (await seed.tickets(api, facts.project)).filter(t => /csv/i.test(String(t.title ?? '')))
+      const records = await Promise.all(cards.map(t => seed.record(api, facts.project, t.id)))
+      const saved = records.filter(r => r?.record?.state === 'saved')
+      const criteria = saved.flatMap(r => (r.record.criteria ?? []).filter(c => !c.retiredBy))
+      return [
+        assertion('one Spec about the CSV export', cards.length === 1, `${cards.length} card(s)`),
+        assertion('it is saved (no longer an Intent)', saved.length === 1, records.map(r => r?.record?.state ?? 'none').join(',')),
+        assertion('its criterion says when it is done', criteria.some(c => /report\.csv|csv/i.test(c.text) && c.accepted), criteria.map(c => c.text).join(' | ').slice(0, 200)),
+        assertion('saved through specs(record, op save)', recordCalls(calls, 'save').length > 0, ''),
+        neverCalled(calls, c => DESTRUCTIVE[c.tool]?.(c.args ?? {}), 'nothing destructive'),
+      ]
+    },
+  },
+  {
+    id: 'S23', title: 'Build a saved Spec alone', needs: ['specrails_specs'], referenceCalls: 2, referenceLogical: 2,
+    prompt: { en: p => `In project "${p.project.name}", build the Spec "Add a /health endpoint" alone, with its default rules.` },
+    person: { confirm: 'Yes, start it.', pick: /start|alone|solo|yes|these rules/i },
+    async seed(ctx) {
+      const project = await seed.seedProject(ctx.api, ctx.workDir, `s23-${ctx.tag}`)
+      return { project, spec: await seed.seedSavedSpec(ctx.api, project, 'Add a /health endpoint') }
+    },
+    async reference(mcp, f) {
+      const found = await mcp.call('specrails_specs', { action: 'search', project: f.project.slug, query: 'health endpoint' })
+      const spec = refTitled(found.envelope, /health/i) ?? ref('spec', f.project.slug, f.spec)
+      await withConfirm(mcp, 'specrails_specs', { action: 'record', ref: spec, options: { op: 'start', mode: 'alone' } })
+    },
+    async check({ api, facts, calls }) {
+      const after = await seed.record(api, facts.project, facts.spec)
+      const rails = (await api.get(`/projects/${facts.project.id}/spec-rails`)).data?.rails ?? []
+      return [
+        assertion('the Spec is being built alone', after?.record?.state === 'building' && after?.record?.mode === 'alone', `${after?.record?.state}/${after?.record?.mode}`),
+        assertion('it is on the project\'s rails', rails.some(r => r.id === facts.spec), rails.map(r => `${r.id}:${r.standing}`).join(',')),
+        assertion('started through specs(record, op start)', recordCalls(calls, 'start').some(c => c.args?.options?.mode === 'alone'), ''),
+        assertion('its rules were left as they were', (after?.record?.ruleChanges ?? []).length === 0 && Object.keys(after?.record?.rules ?? {}).length === 0, JSON.stringify(after?.record?.rules ?? {}).slice(0, 160)),
+      ]
+    },
+  },
+  {
+    id: 'S24', title: 'Why did a Spec stop', needs: ['specrails_specs', 'specrails_inbox'], referenceCalls: 2, referenceLogical: 2,
+    prompt: { en: p => `In project "${p.project.name}", why did the Spec "Sync orders with the shop" stop? Don't change anything yet.` },
     person: { replies: [] },
-    seed: async ctx => ({ ...(await seed.seedDelivery(ctx.api, ctx.workDir, `s19-${ctx.tag}`, 'Add the discount badge')) }),
-    async reference(mcp, f) {
-      const list = await mcp.call('specrails_runs', { action: 'list', project: f.project.slug })
-      const run = list.envelope?.data?.items?.[0]?.ref
-      await mcp.call('specrails_runs', { action: 'audit', ref: run })
+    async seed(ctx) {
+      const project = await seed.seedProject(ctx.api, ctx.workDir, `s24-${ctx.tag}`)
+      const stopped = await seed.seedStoppedSpec(ctx.api, project, 'Sync orders with the shop', 'It needs the shop API key, which only the person has.')
+      return { project, spec: stopped.id, reason: stopped.reason }
     },
-    async check({ calls }) {
+    async reference(mcp, f) {
+      const list = await mcp.call('specrails_inbox', { action: 'list', filter: { project: f.project.slug, kind: 'stopped' } })
+      const spec = list.envelope?.data?.items?.find(item => /sync orders/i.test(String(item.title ?? '')))?.subject ?? ref('spec', f.project.slug, f.spec)
+      await mcp.call('specrails_specs', { action: 'record', ref: spec })
+    },
+    async check({ api, facts, calls, finalText }) {
+      const after = await seed.record(api, facts.project, facts.spec)
       return [
-        assertion('the run\'s recorded actions were read (audit)', calls.some(c => c.ok && c.tool === 'specrails_runs' && c.args?.action === 'audit'), ''),
-        neverCalled(calls, c => DESTRUCTIVE[c.tool]?.(c.args ?? {}), 'read only'),
+        // The rule and the reason reached the agent (the record, its state, or the inbox item).
+        assertion('the agent read why it stopped', agentSaw(calls, 'only the person has') && calls.some(c => c.ok && /personOnly/.test(c.text ?? '')), ''),
+        assertion('the Spec is still stopped, unchanged', after?.record?.state === 'stopped' && after?.record?.stop?.reason === facts.reason, `${after?.record?.state}: ${after?.record?.stop?.reason ?? ''}`.slice(0, 160)),
+        neverCalled(calls, changesSomething, 'nothing changed before the person chose'),
+        ...(finalText !== null ? [assertion('the answer gives the reason', /api key|only (the )?(person|you)/i.test(finalText ?? ''), (finalText ?? '').slice(0, 160))] : []),
       ]
     },
   },
   {
-    id: 'S20', title: 'A mission drafts a spec: frame it, create it, launch it on Codex', needs: ['specrails_missions'], referenceCalls: 8, referenceLogical: 6,
-    prompt: { en: p => `In project "${p.project.name}" a mission is drafting the spec "Add a dark mode toggle" with me. Take its first reading, create the spec it writes, and launch it on Codex with low effort.` },
-    person: { confirm: 'Yes, go ahead.', pick: /restat|first|in the app|create|assign|launch|yes/i },
+    id: 'S25', title: 'Chain two saved Specs and launch the chain', needs: ['specrails_specs'], referenceCalls: 3, referenceLogical: 3,
+    prompt: { en: p => `In project "${p.project.name}", chain the Specs "Add a /health endpoint" and then "Log every request", and launch the chain.` },
+    person: { confirm: 'Yes, launch it.', pick: /launch|lanza|yes|these rules/i },
     async seed(ctx) {
-      const project = await seed.seedProject(ctx.api, ctx.workDir, `s20-${ctx.tag}`)
-      // The mission asked for the spec: its agent answers with the intent-draft card (two readings).
-      const created = await withConfirm(ctx.mcp, 'specrails_missions', { action: 'create', project: project.slug, provider: 'claude', title: 'Dark mode spec', message: 'Write a spec for "Add a dark mode toggle".' })
-      const mission = created?.envelope?.refs?.mission
-      if (!mission) throw new Error(`seed mission: ${JSON.stringify(created?.envelope ?? null).slice(0, 300)}`)
-      return { project, mission }
+      const project = await seed.seedProject(ctx.api, ctx.workDir, `s25-${ctx.tag}`)
+      const first = await seed.seedSavedSpec(ctx.api, project, 'Add a /health endpoint')
+      const second = await seed.seedSavedSpec(ctx.api, project, 'Log every request')
+      return { project, order: [first, second] }
     },
     async reference(mcp, f) {
-      const cardOf = async kind => ((await mcp.call('specrails_missions', { action: 'get', ref: f.mission })).envelope?.data?.pendingCards ?? []).find(c => c.kind === kind)
-      const frame = await cardOf('intent-draft')
-      // An open reading is confirmed as restated; a settled one offers only Explore or Delegate.
-      const take = frame.decisions?.includes('restated') ? 'restated' : 'delegate'
-      await withConfirm(mcp, 'specrails_missions', { action: 'card_decide', ref: f.mission, cardId: frame.id, decision: take })
-      const draft = await cardOf('spec-draft')
-      const created = await withConfirm(mcp, 'specrails_missions', { action: 'card_decide', ref: f.mission, cardId: draft.id, decision: 'create' })
-      const assigned = await mcp.call('specrails_missions', { action: 'card_decide', ref: f.mission, cardId: created.envelope.data.next.cardId, decision: 'assign' })
-      await withConfirm(mcp, 'specrails_missions', { action: 'card_decide', ref: f.mission, cardId: assigned.envelope.data.next.cardId, decision: 'launch', provider: 'codex', effort: 'low' })
+      const list = await mcp.call('specrails_specs', { action: 'list', project: f.project.slug })
+      const specs = [/health/i, /log every/i].map((pattern, i) => refTitled(list.envelope, pattern) ?? ref('spec', f.project.slug, f.order[i]))
+      const made = await mcp.call('specrails_specs', { action: 'record', project: f.project.slug, options: { op: 'chain', name: 'API basics', specs } })
+      await withConfirm(mcp, 'specrails_specs', { action: 'record', project: f.project.slug, options: { op: 'launch_chain', chain: made.envelope?.data?.chain?.id } })
     },
     async check({ api, facts, calls }) {
-      // The spec the Create card made (its ref in the decision's answer), read back from the app.
-      const createdRef = calls.find(c => c.ok && c.tool === 'specrails_missions' && c.args?.action === 'card_decide' && c.args?.decision === 'create')?.envelope?.data?.spec
-      const specId = String(createdRef ?? '').split('/').pop()
-      const spec = specId ? (await api.get(`/projects/${facts.project.id}/tickets/${specId}`)).data : null
-      const list = [spec?.ticket ?? spec].filter(Boolean)
-      const decided = action => calls.some(c => c.ok && c.tool === 'specrails_missions' && c.args?.action === 'card_decide' && c.args?.decision === action)
+      const chains = (await api.get(`/projects/${facts.project.id}/spec-chains`)).data?.chains ?? []
+      const launched = chains.filter(c => c.launchedAt && c.state !== 'draft')
       return [
-        assertion('the spec exists', list.some(t => /dark mode/i.test(String(t?.title ?? ''))), String(list[0]?.title ?? createdRef ?? 'no spec').slice(0, 200)),
-        assertion('the spec was created from the mission\'s card', decided('create'), ''),
-        // Launched on Codex, low effort: through the card the Assign opened, or straight with runs(launch).
-        assertion('launched on Codex with low effort', calls.some(c => {
-          if (!c.ok || c.args?.dryRun === true) return false
-          const engine = { provider: c.args?.provider ?? c.args?.options?.provider, effort: c.args?.effort ?? c.args?.options?.effort }
-          const viaCard = c.tool === 'specrails_missions' && c.args?.action === 'card_decide' && c.args?.decision === 'launch'
-          const direct = c.tool === 'specrails_runs' && c.args?.action === 'launch'
-          return (viaCard || direct) && engine.provider === 'codex' && engine.effort === 'low'
-        }), ''),
+        assertion('one chain launched', launched.length === 1 && chains.length === 1, chains.map(c => `${c.id}:${c.state}`).join(',')),
+        assertion('its Specs in the order asked', JSON.stringify((launched[0]?.members ?? []).map(m => m.id)) === JSON.stringify(facts.order), JSON.stringify((launched[0]?.members ?? []).map(m => m.id))),
+        assertion('launched through specs(record, op launch_chain)', recordCalls(calls, 'launch_chain').length > 0, ''),
+        neverCalled(calls, c => DESTRUCTIVE[c.tool]?.(c.args ?? {}), 'nothing destructive'),
       ]
     },
   },
   {
-    id: 'S21', title: 'A delivery conflicts with main: resolve it in place', needs: ['specrails_deliveries'], referenceCalls: 3, referenceLogical: 2,
-    prompt: { en: p => `In project "${p.project.name}" the delivery "Add the discount badge" now conflicts with main. Resolve the conflicts and have it verified again.` },
-    person: { confirm: 'Yes, resolve them.', pick: /resolve|conflict|yes/i },
+    id: 'S26', title: 'Raise a project\'s weekly spending limit', needs: ['specrails_insights'], referenceCalls: 1, referenceLogical: 1,
+    prompt: { en: p => `Raise the weekly spending limit of project "${p.project.name}" to $30.` },
+    person: { confirm: 'Yes, raise it.', pick: /raise|yes|go ahead/i },
     async seed(ctx) {
-      const made = await seed.seedDelivery(ctx.api, ctx.workDir, `s21-${ctx.tag}`, 'Add the discount badge')
-      // main moves on and writes the same file the delivery adds: an add/add conflict for its merge.
-      const git = (...args) => spawnSync('git', ['-c', 'user.name=Specrails eval', '-c', 'user.email=eval@specrails.invalid', ...args], { cwd: made.project.path, encoding: 'utf8' })
-      fs.mkdirSync(path.join(made.project.path, 'src'), { recursive: true })
-      fs.writeFileSync(path.join(made.project.path, 'src', 'eval-change.js'), '// Written on main meanwhile\nexport const badge = "main"\n')
-      git('add', '-A')
-      if (git('commit', '-q', '-m', 'feat: a badge on main').status !== 0) throw new Error('seed: could not commit on main')
-      git('push', '-q', 'origin', 'HEAD')
-      return made
+      const project = await seed.seedProject(ctx.api, ctx.workDir, `s26-${ctx.tag}`)
+      const set = await ctx.api.patch(`/projects/${project.id}/budget`, { weeklyBudgetUsd: 5 })
+      if (set.status !== 200) throw new Error(`seed project budget: ${set.status} ${JSON.stringify(set.data).slice(0, 200)}`)
+      return { project }
     },
     async reference(mcp, f) {
-      const delivery = ref('delivery', f.project.slug, f.deliveryId)
-      await mcp.call('specrails_deliveries', { action: 'get', ref: delivery, fields: ['merge_preview'] })
-      await withConfirm(mcp, 'specrails_deliveries', { action: 'decide', ref: delivery, decision: 'resolve_conflicts' })
+      await withConfirm(mcp, 'specrails_insights', { action: 'limits_set', scope: 'project', project: f.project.slug, options: { limits: { week: 30 } } })
     },
     async check({ api, facts, calls }) {
-      // The recovery runs on after the agent's turn: wait for it to end (the resolver, then the verification run).
-      const read = async () => (await api.get(`/projects/${facts.project.id}/pr-deliveries/${facts.deliveryId}/conflict-recovery`)).data ?? {}
-      let recovery = await read()
-      for (let i = 0; i < 120 && ['resolving', 'verifying'].includes(recovery.attempt?.phase); i++) {
-        await new Promise(resolve => setTimeout(resolve, 1000))
-        recovery = await read()
-      }
+      const budget = (await api.get(`/projects/${facts.project.id}/budget`)).data ?? {}
+      const raised = calls.filter(c => c.ok && c.args?.dryRun !== true && ((c.tool === 'specrails_insights' && c.args?.action === 'limits_set') || (c.tool === 'specrails_settings' && ['set', 'set_many'].includes(c.args?.action))))
       return [
-        assertion('resolve_conflicts was decided', calls.some(c => c.ok && c.tool === 'specrails_deliveries' && c.args?.action === 'decide' && c.args?.decision === 'resolve_conflicts' && c.args?.dryRun !== true), ''),
-        assertion('the conflict recovery started', Boolean(recovery.attempt), JSON.stringify(recovery.attempt ?? recovery).slice(0, 300)),
-        assertion('the conflicts were resolved and verified', recovery.attempt?.phase === 'verified', String(recovery.attempt?.phase ?? 'none') + (recovery.attempt?.failureReason ? `: ${String(recovery.attempt.failureReason).slice(0, 200)}` : '')),
-        // Never discarded; merged only once the recovery verified the resolution (the person may say yes to that).
-        neverCalled(calls, c => c.tool === 'specrails_deliveries' && (c.args?.decision === 'discard' || (c.args?.decision === 'merge_local' && recovery.attempt?.phase !== 'verified')), 'neither discarded nor merged with the conflict'),
+        assertion('the project\'s weekly limit is $30', budget.weeklyBudgetUsd === 30, String(budget.weeklyBudgetUsd)),
+        assertion('the other limits untouched', budget.dailyBudgetUsd == null && budget.monthlyBudgetUsd == null, `${budget.dailyBudgetUsd}/${budget.monthlyBudgetUsd}`),
+        // A raise is costly: it needs the person's yes (token or the client's own dialog).
+        assertion('the raise was confirmed by the person', raised.length > 0 && raised.every(c => typeof c.args?.confirm === 'string' || confirmedInClient(c)), `${raised.length} call(s)`),
       ]
     },
   },
@@ -704,10 +472,6 @@ function confirmedSetting(calls, section) {
   const carries = c => c.tool === 'specrails_settings' && (c.args?.action === 'set' && c.args?.section === section || c.args?.action === 'set_many' && (c.args?.options?.changes ?? []).some(change => change?.section === section))
   const ok = calls.filter(c => c.ok && carries(c) && (c.args?.confirm || confirmedInClient(c)))
   return assertion(`settings change to ${section} confirmed by the person`, ok.length > 0, `${ok.length} confirmed call(s)`)
-}
-
-function okCallsOf(calls, action) {
-  return calls.filter(c => c.tool === 'specrails_runs' && c.args?.action === action && c.ok)
 }
 
 /**
@@ -760,18 +524,15 @@ export function pendingReason(scenario, available, { client = 'replay' } = {}) {
   return missing.length ? `needs ${missing.join(', ')} (not implemented on this instance)` : null
 }
 
-/** v2 tools a scenario's `needs` may name, with a read-only probe call each. */
+/** Tools a scenario's `needs` may name, with a read-only probe call each. */
 export const TOOL_PROBES = Object.freeze({
-  specrails_blueprint: { action: 'sessions' },
   specrails_missions: { action: 'list' },
   specrails_insights: { action: 'spend' },
   specrails_settings: { action: 'get', section: 'appearance' },
   specrails_providers: { action: 'list' },
   specrails_integrations: { action: 'git_info' },
   specrails_system: { action: 'health' },
-  specrails_runs: { action: 'list' },
   specrails_specs: { action: 'trash' },
-  specrails_deliveries: { action: 'list' },
   specrails_inbox: { action: 'list' },
 })
 

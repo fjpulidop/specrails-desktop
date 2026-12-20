@@ -5,7 +5,7 @@ import path from 'node:path'
 import express from 'express'
 import request from 'supertest'
 import { initDb, type DbInstance } from '../../../db'
-import { recordProvenanceForJob } from './file-provenance'
+import { seedProvenance } from './__fixtures__/provenance-rows'
 import { listCodeActivity, parseCodeActivityQuery, type CodeActivityPathFilter } from './code-activity'
 import { createCodeExplorerRouter, filterCodeExplorerActivityPaths } from './code-explorer-router'
 import { createProjectRouter } from '../../../project-router'
@@ -25,7 +25,7 @@ beforeEach(() => {
 })
 afterEach(() => { db.close(); fs.rmSync(root, { recursive: true, force: true }); vi.restoreAllMocks() })
 function record(repositoryId: string | undefined, filePath = 'src/index.ts', at = 10, ticketId = 7, jobId = 'run') {
-  return recordProvenanceForJob(db, 'p', jobId, ticketId, [{ path: filePath, status: 'M' }], at,
+  return seedProvenance(db, jobId, ticketId, [{ path: filePath, status: 'M' }], at,
     new Map([[filePath, { patch: `+${repositoryId ?? 'legacy'}`, truncated: repositoryId === 'backend' }]]), repositoryId)[0]
 }
 const allow: CodeActivityPathFilter = async (_repository, paths) => ({ allowed: new Set(paths) })

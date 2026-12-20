@@ -38,7 +38,7 @@ function hslToHex(s: string, fallback = '#1e1e1e'): string {
   return `#${to2(r)}${to2(g)}${to2(b)}`
 }
 
-export function monacoThemeNameFor(themeId: string): string {
+function monacoThemeNameFor(themeId: string): string {
   return `specrails-${themeId}`
 }
 

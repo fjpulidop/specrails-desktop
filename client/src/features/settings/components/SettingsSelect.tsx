@@ -4,7 +4,7 @@ import { cn } from '../../../lib/utils'
 /** Radix Select forbids an empty item value; '' maps to this sentinel and back. */
 const EMPTY_VALUE = '__settings-empty__'
 
-export interface SettingsSelectOption {
+interface SettingsSelectOption {
   value: string
   label: string
 }

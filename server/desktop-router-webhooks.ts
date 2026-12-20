@@ -5,7 +5,7 @@
 import type { Router } from 'express'
 import { randomUUID } from 'crypto'
 import type { ProjectRegistry } from './project-registry'
-import { listWebhooks, getWebhook, addWebhook, updateWebhook, removeWebhook } from './desktop-db'
+import { listWebhooks, getWebhook, addWebhook, updateWebhook, removeWebhook, WEBHOOK_EVENTS } from './desktop-db'
 import type { WebhookEvent } from './desktop-db'
 import { WebhookManager } from './webhook-manager'
 import { resolvesToPublicOnly, validateHttpUrl } from './desktop-router-url-validation'
@@ -50,10 +50,10 @@ export function registerWebhookRoutes(router: Router, deps: { registry: ProjectR
       return
     }
 
-    const validEvents: WebhookEvent[] = ['job.completed', 'job.failed', 'job.canceled', 'daily_budget_exceeded', 'desktop_daily_budget_exceeded']
+    const validEvents: readonly WebhookEvent[] = WEBHOOK_EVENTS
     const parsedEvents: WebhookEvent[] = Array.isArray(events)
       ? (events as string[]).filter((e): e is WebhookEvent => validEvents.includes(e as WebhookEvent))
-      : ['job.completed', 'job.failed', 'job.canceled']
+      : ['spec.delivered', 'spec.stopped', 'spec.discarded']
 
     if (parsedEvents.length === 0) {
       res.status(400).json({ error: 'at least one valid event is required' })
@@ -101,7 +101,7 @@ export function registerWebhookRoutes(router: Router, deps: { registry: ProjectR
     }
 
     const { url, secret, events, enabled } = req.body ?? {}
-    const validEvents: WebhookEvent[] = ['job.completed', 'job.failed', 'job.canceled', 'daily_budget_exceeded', 'desktop_daily_budget_exceeded']
+    const validEvents: readonly WebhookEvent[] = WEBHOOK_EVENTS
     const parsedEvents: WebhookEvent[] | undefined = Array.isArray(events)
       ? (events as string[]).filter((e): e is WebhookEvent => validEvents.includes(e as WebhookEvent))
       : undefined

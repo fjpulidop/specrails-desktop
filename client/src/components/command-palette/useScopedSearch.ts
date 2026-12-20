@@ -5,18 +5,17 @@ import type { Snippet } from './snippet'
 import { SCOPE_ROW_CAPS, SCOPE_SEARCH_DEBOUNCE_MS, scopeNeedsProject, type SearchScope } from './search-scopes'
 
 /** The scopes answered by a request (`missions` and `settings` are answered in memory / by the mission store). */
-export type RemoteScope = Extract<SearchScope, 'specs' | 'files' | 'logs' | 'docs'>
+type RemoteScope = Extract<SearchScope, 'specs' | 'files' | 'docs'>
 
 export interface SpecRow { kind: 'spec'; id: number; title: string; status: string; field: string; snippet: Snippet | null }
 export interface FileRow { kind: 'file'; path: string; sizeBytes: number }
-export interface LogRow { kind: 'log'; jobId: string; command: string; status: string; field: string; snippet: Snippet }
 export interface DocRow { kind: 'doc'; category: string; categoryName: string; slug: string; title: string; heading: string | null; anchor: string | null }
-export type ScopedRow = SpecRow | FileRow | LogRow | DocRow
+type ScopedRow = SpecRow | FileRow | DocRow
 
-export type ScopedStatus = 'idle' | 'loading' | 'ready' | 'failed'
+type ScopedStatus = 'idle' | 'loading' | 'ready' | 'failed'
 
 export function isRemoteScope(scope: SearchScope | null): scope is RemoteScope {
-  return scope === 'specs' || scope === 'files' || scope === 'logs' || scope === 'docs'
+  return scope === 'specs' || scope === 'files' || scope === 'docs'
 }
 
 function snippetOf(value: unknown): Snippet | null {
@@ -31,20 +30,13 @@ async function getJson(url: string, signal: AbortSignal): Promise<Record<string,
   return (await res.json()) as Record<string, unknown>
 }
 
-export async function fetchScoped(scope: RemoteScope, query: string, lang: string, signal: AbortSignal): Promise<ScopedRow[]> {
+async function fetchScoped(scope: RemoteScope, query: string, lang: string, signal: AbortSignal): Promise<ScopedRow[]> {
   const limit = SCOPE_ROW_CAPS[scope]
   const q = encodeURIComponent(query)
   if (scope === 'specs') {
     const data = await getJson(`${getApiBase()}/search/specs?q=${q}&limit=${limit}`, signal)
     return (Array.isArray(data.results) ? data.results : []).slice(0, limit).map((r: Record<string, unknown>) => ({
       kind: 'spec' as const, id: Number(r.id), title: String(r.title ?? ''), status: String(r.status ?? ''), field: String(r.field ?? ''), snippet: snippetOf(r.snippet),
-    }))
-  }
-  if (scope === 'logs') {
-    const data = await getJson(`${getApiBase()}/search/jobs?q=${q}&limit=${limit}`, signal)
-    return (Array.isArray(data.results) ? data.results : []).slice(0, limit).map((r: Record<string, unknown>) => ({
-      kind: 'log' as const, jobId: String(r.jobId), command: String(r.command ?? ''), status: String(r.status ?? ''), field: String(r.field ?? ''),
-      snippet: snippetOf(r.snippet) ?? { text: String(r.command ?? ''), ranges: [] },
     }))
   }
   if (scope === 'files') {

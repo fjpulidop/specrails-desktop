@@ -1,6 +1,6 @@
-// Runs the development desktop build (`tauri dev`) as "Specrails Dev": a
+// Runs the development desktop build (`tauri dev`) as "Specrails Staging": a
 // separate identifier (single-instance never focuses the installed window), its
-// own server and Vite ports, and a DEV-marked icon.
+// own server and Vite ports, and a STAGING-marked icon.
 //
 //   npm run dev:desktop                 your projects: the installed app's ~/.specrails
 //   npm run dev:desktop -- --isolated   an empty environment in ~/.specrails-dev
@@ -121,7 +121,7 @@ export async function installedAppRunning(port = RELEASE_SERVER_PORT) {
 
 /**
  * Resource globs whose folder is staged only for a release build (core/,
- * openspec/, runtimes/ by the assemble scripts in CI). Tauri fails `tauri dev`
+ * runtimes/ by the assemble scripts in CI). Tauri fails `tauri dev`
  * when a glob matches nothing, so the overlay leaves out the unstaged ones.
  * binaries/ is kept: beforeDevCommand builds it after this config is read.
  */
@@ -144,10 +144,11 @@ export function devDesktopConfig(baseConfig, ports, exists = () => true) {
   const resources = stagedResources(baseConfig.bundle.resources ?? [], exists)
   return {
     identifier: `${baseConfig.identifier}.dev`,
-    productName: `${baseConfig.productName} Dev`,
+    // Named as its icon says, and as the staging Companion it pairs with.
+    productName: `${baseConfig.productName} Staging`,
     build: { devUrl: `http://localhost:${ports.client}` },
     bundle: {
-      // Same icon with an amber DEV band (icons/icon-dev.svg), so the Dock and
+      // Same icon with a red STAGING band (icons/icon-dev.svg), so the Dock and
       // taskbar tell the development app from the installed one.
       icon: baseConfig.bundle.icon.map(icon => icon.replace(/^icons\//, 'icons/dev/')),
       ...(resources.missing.length > 0 ? { resources: resources.kept } : {}),
@@ -163,6 +164,20 @@ function stagedFolderExists(srcTauri, base) {
   } catch {
     return false
   }
+}
+
+/**
+ * Passes a stop on to everything `tauri dev` started: the CLI, the debug app and the server it runs. A signal sent
+ * to the CLI alone (what a stop script or a parent sends; only a terminal's Ctrl-C reaches a whole group) ended the
+ * CLI and left the app and its server running, orphaned, until a script killed them: the server never shut down
+ * in order and the next start said it had stopped unexpectedly. On Unix the CLI leads its own process group, and
+ * the signal goes to the group.
+ */
+export function forwardStop(child, signal, { kill = process.kill, platform = process.platform } = {}) {
+  if (platform !== 'win32' && child.pid) {
+    try { kill(-child.pid, signal); return } catch { /* the group already ended */ }
+  }
+  child.kill(signal)
 }
 
 async function main() {
@@ -184,12 +199,15 @@ async function main() {
   if (core.runtimePath) console.log(`[dev-desktop] Core from ${core.coreDir} (rebuild it and restart to pick up changes)`)
   const child = spawn(process.execPath, [tauri, 'dev', '--config', JSON.stringify(overlay), ...mode.args], {
     cwd: root,
-    stdio: 'inherit',
+    // Its own process group (see forwardStop). A background group must not read the terminal, or it is
+    // suspended: the dev tools get no stdin; output still goes to the terminal.
+    detached: process.platform !== 'win32',
+    stdio: ['ignore', 'inherit', 'inherit'],
     // Vite (beforeDevCommand) and the sidecar read these ports; the debug host
     // profile passes SPECRAILS_REGISTRY_HOME on to the sidecar.
     env: { ...process.env, SPECRAILS_DEV_SERVER_PORT: String(ports.server), SPECRAILS_DEV_CLIENT_PORT: String(ports.client), SPECRAILS_REGISTRY_HOME: mode.dataHome, ...(core.runtimePath ? { SPECRAILS_CORE_RUNTIME_PATH: core.runtimePath } : {}), ...devPlaywrightEnv(root) },
   })
-  for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal))
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => forwardStop(child, signal))
   child.on('exit', (code, signal) => process.exit(code ?? (signal ? 1 : 0)))
 }
 

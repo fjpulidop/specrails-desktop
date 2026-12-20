@@ -9,13 +9,16 @@ import { Button } from '../../../components/ui/button'
 import { encodeOffer, decodeAnswer } from '../../integrations/lib/companion-signal'
 
 import { notifyError } from '../../../lib/notify-error'
+import { PairWithCode } from './PairWithCode'
 type Phase = 'loading' | 'offer' | 'scanning' | 'connecting' | 'paired'
 
-/** Serverless WebRTC pairing for the web companion (specrails.dev/companion-app):
- *  show the desktop's offer QR, then scan the phone's answer QR back with the
- *  desktop camera. No server in the middle — the SDP travels by QR. */
+/** Pairing a phone's Companion. By default with no server in the middle: show
+ *  the desktop's offer QR, then scan the phone's answer QR back with the desktop
+ *  camera — the SDP travels by QR. When a camera is not at hand, a short code
+ *  typed on the phone and confirmed here (see PairWithCode). */
 export function PairWebCompanionModal({ open, onClose, onPaired }: { open: boolean; onClose: () => void; onPaired: () => void }) {
   const { t } = useTranslation('settings')
+  const [mode, setMode] = useState<'code' | 'qr'>('qr')
   const [phase, setPhase] = useState<Phase>('loading')
   const [offerToken, setOfferToken] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -37,6 +40,7 @@ export function PairWebCompanionModal({ open, onClose, onPaired }: { open: boole
     setPhase('loading')
     setOfferToken('')
     setError(null)
+    setMode('qr')
     onClose()
   }, [onClose, stopCamera])
 
@@ -80,7 +84,7 @@ export function PairWebCompanionModal({ open, onClose, onPaired }: { open: boole
 
   // Phase 1 — fetch an offer + render its QR.
   useEffect(() => {
-    if (!open) return
+    if (!open || mode !== 'qr') return
     let cancelled = false
     setError(null)
     setPhase('loading')
@@ -104,7 +108,7 @@ export function PairWebCompanionModal({ open, onClose, onPaired }: { open: boole
     return () => {
       cancelled = true
     }
-  }, [open])
+  }, [open, mode])
 
   // Phase 2 — when scanning, attach the camera and poll frames with jsQR.
   useEffect(() => {
@@ -158,32 +162,31 @@ export function PairWebCompanionModal({ open, onClose, onPaired }: { open: boole
       <DialogContent size="form">
         <DialogHeader>
           <DialogTitle>{t('pairWeb.title')}</DialogTitle>
-          <DialogDescription>{t('pairWeb.description')}</DialogDescription>
+          <DialogDescription>{mode === 'code' ? t('pairCode.description') : t('pairWeb.description')}</DialogDescription>
         </DialogHeader>
 
         <DialogBody>
-          {error && <p className="text-sm text-destructive">{t('pairWeb.startFailed', { error })}</p>}
+          {mode === 'code' && open && <PairWithCode onPaired={onPaired} onDone={close} />}
+          {mode === 'code' && (
+            <div className="flex justify-center">
+              <button type="button" className="text-xs text-accent-info underline" onClick={() => setMode('qr')}>{t('pairCode.useQr')}</button>
+            </div>
+          )}
+          {mode === 'qr' && error && <p className="text-sm text-destructive">{t('pairWeb.startFailed', { error })}</p>}
 
-          {phase === 'loading' && <div className="h-56 bg-muted/30 rounded-lg motion-safe:animate-pulse" />}
+          {mode === 'qr' && phase === 'loading' && <div className="h-56 bg-muted/30 rounded-lg motion-safe:animate-pulse" />}
 
-          {phase === 'offer' && offerToken && (
+          {mode === 'qr' && phase === 'offer' && offerToken && (
             <div className="flex flex-col items-center gap-3 py-2">
               <div className="bg-white p-3 rounded-lg">
                 <QRCodeSVG value={offerToken} size={220} />
               </div>
               <p className="text-xs text-muted-foreground text-center">{t('pairWeb.showThenScan')}</p>
               <Button onClick={() => void startScan()} className="gap-2">{t('pairWeb.scanAnswer')}</Button>
-              <button
-                type="button"
-                className="text-xs text-accent-info underline"
-                onClick={() => { void navigator.clipboard?.writeText(offerToken); toast.success(t('pairWeb.codeCopied')) }}
-              >
-                {t('pairWeb.copyCode')}
-              </button>
             </div>
           )}
 
-          {phase === 'scanning' && (
+          {mode === 'qr' && phase === 'scanning' && (
             <div className="flex flex-col items-center gap-3 py-2">
               <video ref={videoRef} playsInline className="w-full max-h-72 rounded-lg bg-black" />
               <p className="text-xs text-muted-foreground text-center">{t('pairWeb.scanning')}</p>
@@ -191,8 +194,13 @@ export function PairWebCompanionModal({ open, onClose, onPaired }: { open: boole
             </div>
           )}
 
-          {phase === 'connecting' && <p className="py-6 text-center text-muted-foreground">{t('pairWeb.connecting')}</p>}
-          {phase === 'paired' && <p className="py-6 text-center text-accent-success font-medium">{t('pairWeb.paired')}</p>}
+          {mode === 'qr' && phase === 'connecting' && <p className="py-6 text-center text-muted-foreground">{t('pairWeb.connecting')}</p>}
+          {mode === 'qr' && phase === 'paired' && <p className="py-6 text-center text-accent-success font-medium">{t('pairWeb.paired')}</p>}
+          {mode === 'qr' && phase !== 'scanning' && phase !== 'connecting' && (
+            <div className="flex justify-center">
+              <button type="button" className="text-xs text-accent-info underline" onClick={() => { stopCamera(); setError(null); setMode('code') }}>{t('pairCode.useCode')}</button>
+            </div>
+          )}
         </DialogBody>
       </DialogContent>
     </Dialog>

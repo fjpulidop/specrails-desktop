@@ -6,7 +6,7 @@
  * or a provider: those effects live behind {@link ./ports} and the adapters.
  */
 
-export const SAMPLE_LOCALES = ['en', 'es', 'fr', 'de', 'pt', 'it', 'zh', 'ja'] as const
+const SAMPLE_LOCALES = ['en', 'es', 'fr', 'de', 'pt', 'it', 'zh', 'ja'] as const
 export type SampleLocale = (typeof SAMPLE_LOCALES)[number]
 
 export function normalizeSampleLocale(raw: unknown): SampleLocale {
@@ -21,7 +21,7 @@ export interface SampleSpecText {
   description: string
 }
 
-export interface SampleSpecDefinition {
+interface SampleSpecDefinition {
   /** Stable key ("restart-button"); never shown. */
   key: string
   priority: 'high' | 'medium' | 'low'
@@ -40,14 +40,6 @@ export interface SampleDefinition {
   specs: readonly SampleSpecDefinition[]
 }
 
-/** The workflow the first run uses: Implement, the only built-in workflow. (Quick
- *  SDD, the former shortest pipeline, is a gallery loop the app never launches
- *  by itself.) */
-export const SAMPLE_LOOP_ID = 'factory:implement'
-/** Soft cap (USD): the run pauses and asks at this provider-reported cost. */
-export const SAMPLE_RUN_CAP_USD = 2
-/** Honest, static envelope for the cost statement (an estimate, never a bill). */
-export const SAMPLE_ESTIMATE = { minutes: [5, 12] as const, usd: [0.5, 2] as const }
 /** Settings key (desktop_settings) holding the {@link SampleRecord} JSON. */
 export const SAMPLE_SETTING_KEY = 'onboarding.sample'
 /** Folder, under the home directory, where samples are created by default. */
@@ -63,9 +55,9 @@ export interface SampleRecord {
   createdAt: string
 }
 
-// ─── Launch preset ───────────────────────────────────────────────────────────
+// ─── Provider preset ───────────────────────────────────────────────────────────
 
-export interface PresetModelCandidate {
+interface PresetModelCandidate {
   value: string
   /** USD per million tokens (input + output, from the rate card); null when unpriced. */
   priceUsdPer1M: number | null
@@ -81,13 +73,10 @@ export interface PresetProviderCandidate {
   models: readonly PresetModelCandidate[]
 }
 
-export interface SamplePreset {
+interface SamplePreset {
   provider: string
   model: string
   local: boolean
-  loopId: string
-  /** Per-run soft cap (USD); null for a local engine (no marginal cost). */
-  runCapUsd: number | null
 }
 
 export type SampleLaunchReadiness =
@@ -109,11 +98,10 @@ export function cheapestModel(provider: PresetProviderCandidate): string {
 }
 
 /**
- * Decide the first-run configuration: Implement, the cheapest available model
- * of the cheapest ready cloud provider, a per-run soft cap, or a configured
- * local engine (no cap, no dollars). `localPreset` is offered alongside when
- * both exist. Returns a not-ready verdict, with the reason, when nothing can
- * run, so the caller offers the recorded run instead of a run that would fail.
+ * Decide which agent the sample suggests: the cheapest available model of the
+ * cheapest ready cloud provider, or a configured local engine. `localPreset` is
+ * offered alongside when both exist. Returns a not-ready verdict, with the
+ * reason, when no agent can work, so the caller can say why.
  */
 export function chooseSamplePreset(providers: readonly PresetProviderCandidate[]): SampleLaunchReadiness {
   const ready = providers.filter(isReady)
@@ -128,12 +116,12 @@ export function chooseSamplePreset(providers: readonly PresetProviderCandidate[]
   const cloud = ready.filter((p) => !p.local).sort((a, b) => price(a) - price(b))[0] ?? null
   const local = ready.find((p) => p.local) ?? null
   const cloudPreset: SamplePreset | null = cloud
-    ? { provider: cloud.id, model: cheapestModel(cloud), local: false, loopId: SAMPLE_LOOP_ID, runCapUsd: SAMPLE_RUN_CAP_USD }
+    ? { provider: cloud.id, model: cheapestModel(cloud), local: false }
     : null
   const localPreset: SamplePreset | null = local
-    ? { provider: local.id, model: local.models[0]?.value ?? local.defaultModel, local: true, loopId: SAMPLE_LOOP_ID, runCapUsd: null }
+    ? { provider: local.id, model: local.models[0]?.value ?? local.defaultModel, local: true }
     : null
-  // The default is the cloud choice; a machine with only a local engine runs on it.
+  // The default is the cloud choice; a machine with only a local engine uses it.
   return { ready: true, preset: (cloudPreset ?? localPreset) as SamplePreset, localPreset: cloudPreset ? localPreset : null }
 }
 
@@ -157,7 +145,7 @@ export function isStrictlyInside(parent: string, child: string, sep: string): bo
 
 // ─── Errors ──────────────────────────────────────────────────────────────────
 
-export type SampleErrorCode =
+type SampleErrorCode =
   | 'unknown_sample'
   | 'outside_home'
   | 'path_exists'

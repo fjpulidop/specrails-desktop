@@ -1,55 +1,7 @@
 {
   "page": {
     "title": "Integraciones",
-    "subtitle": "Plugins por proyecto. Cada proyecto decide de forma independiente qué integraciones activar.",
-    "selectProject": "Selecciona un proyecto para gestionar sus integraciones.",
-    "deprecated": "Obsoleto",
-    "loadError": "No se pudieron cargar los plugins.",
-    "empty": "Esta build no incluye ningún plugin."
-  },
-  "card": {
-    "statusActive": "Activo",
-    "statusDeactivated": "Desactivado",
-    "statusDegraded": "Degradado",
-    "updateAvailable": "Actualización disponible",
-    "requires": "Requiere: {{list}}",
-    "deactivatedHint": "Instalado pero desactivado — Claude no lo cargará en la próxima sesión. Activa <strong>Activo</strong> para volver a habilitarlo.",
-    "install": "Instalar",
-    "uninstall": "Desinstalar"
-  },
-  "toggle": {
-    "titleActive": "Activo — haz clic para desactivar",
-    "titleDeactivated": "Desactivado — haz clic para activar"
-  },
-  "cachedNotice": {
-    "body": "Claude tiene el plugin del marketplace <strong>instalado pero deshabilitado</strong> en su caché. Puede que siga resolviendo el servidor desde <code>~/.claude/plugins/cache/...</code> aunque el interruptor esté apagado. Para forzar solo el ámbito de proyecto, desinstala el plugin del marketplace desde Claude:",
-    "runInstruction": "Ejecútalo dentro de una sesión activa de Claude y luego reinicia Claude en este proyecto."
-  },
-  "update": {
-    "body": "El manifiesto incluido ha cambiado desde que lo instalaste (probablemente un renombrado upstream). Reescribe <code>.mcp.json</code> con la entrada canónica — de forma quirúrgica: solo se tocan las claves propiedad del plugin.",
-    "button": "Actualizar la entrada de <code>.mcp.json</code>"
-  },
-  "conflict": {
-    "body": "<strong>{{name}}</strong> también está habilitado globalmente a través del marketplace de plugins de Claude, lo que eclipsa esta instalación de ámbito de proyecto. Para que esta tarjeta pase a Activo, deshabilita la versión global más abajo — puede volver a habilitarse desde Claude en cualquier momento.",
-    "disableButton": "Deshabilitar <code>{{key}}</code>"
-  },
-  "orphan": {
-    "badge": "Huérfano",
-    "removeButton": "Eliminar huérfano"
-  },
-  "installDialog": {
-    "title": "Instalar {{name}}",
-    "computingChanges": "Calculando cambios…",
-    "filesHeading": "Archivos que cambiarán",
-    "prerequisites": "Requisitos previos",
-    "autoInstall": "Instalación automática",
-    "progress": "Progreso",
-    "installingPrereq": "Instalando {{name}}…",
-    "prereqStartFailed": "No se pudo iniciar: {{message}}"
-  },
-  "uninstallDialog": {
-    "title": "¿Desinstalar {{name}}?",
-    "body": "Esto revertirá las entradas gestionadas por el plugin en <code>.mcp.json</code> y eliminará los archivos creados por el plugin. Tu código, tu historial y el resto de plugins no se ven afectados."
+    "subtitle": "Plugins por proyecto. Cada proyecto decide de forma independiente qué integraciones activar."
   },
   "docs": {
     "title": "Documentación",
@@ -70,21 +22,6 @@
     "guideCount_other": "{{count}} guías incluidas en esta versión",
     "filterPlaceholder": "Filtrar guías",
     "filterNoResults": "Ninguna guía coincide con «{{query}}»."
-  },
-  "jiraCard": {
-    "title": "Jira",
-    "category": "Seguimiento de incidencias",
-    "description": "Respalda las specs de este proyecto con un tablero de Jira — sincronización bidireccional del estado y un comentario al terminar un rail.",
-    "connectedDescription": "Sincronizado con {{key}}. Las specs reflejan tu tablero de Jira en ambos sentidos.",
-    "connect": "Conectar",
-    "connected": "Conectado",
-    "manage": "Gestionar",
-    "modalTitle": "Conectar con Jira",
-    "manageTitle": "Conexión de Jira",
-    "bullet1": "Sincronización bidireccional del estado con tu tablero de Jira.",
-    "bullet2": "Publica un comentario al terminar un rail.",
-    "bullet3": "Tu backlog de Jira aparece como specs en el tablero.",
-    "requires": "Requiere una cuenta de Jira Cloud o Data Center."
   },
   "plugins": {
     "page": {
@@ -208,16 +145,11 @@
       },
       "savings": {
         "title": "Ahorro de tokens Headroom",
-        "learningOn": "salida medida",
-        "waitingForOutputSamples": "salida sin medir",
-        "baseline": "base {{method}}",
         "updatedLive": "actualizado en vivo",
         "baselineSamples_one": "{{count}} muestra base",
         "baselineSamples_other": "{{count}} muestras base",
         "tokens": "tokens",
-        "learning": "Sin datos",
         "off": "Apagado",
-        "requestDetail": "{{method}} · {{count}} solicitudes",
         "requestCount": "{{count}} solicitudes",
         "detected": "detectado",
         "totals": "Totales",
@@ -226,20 +158,11 @@
         "processed": "Procesados",
         "saved": "Ahorrados",
         "noData": "Sin datos",
-        "inputSaved": "Entrada ahorrada",
-        "outputSaved": "Salida ahorrada",
         "inputSavingsActive": "Enrutando mediante Headroom",
         "statusInputOutput": "Entrada + salida",
         "statusInputOnly": "Entrada activa",
         "statusRouting": "Enrutando",
         "statusInactive": "Inactivo",
-        "methods": {
-          "estimated": "estimada",
-          "measured": "medida",
-          "none": "sin medir"
-        },
-        "waitingForShapedResponses": "Sin respuestas de salida medidas",
-        "outputObserved": "{{value}} de salida observados",
         "routeDisabled": "Ruta desactivada"
       },
       "issues": {
@@ -310,7 +233,6 @@
       "installSerena": "Instalar Serena",
       "description": "Selecciona el proyecto donde debe configurarse este plugin local de proyecto.",
       "chooseProject": "Elegir proyecto",
-      "requiresClaudeProvider": "Requiere proveedor Claude",
       "selectProjectToContinue": "Selecciona un proyecto para continuar.",
       "requiresSupportedProvider": "Requiere Claude o Codex"
     },

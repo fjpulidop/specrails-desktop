@@ -72,19 +72,6 @@ describe('project rules HTTP adapter', () => {
     expect((await request(server).get('/api/projects/p1/rules')).body.lastRun).toMatchObject({ trigger: 'manual', ok: false, exitCode: 2, output: 'unknown command rules' })
   })
 
-  it('shares the run with the automatic inventory after setup: running, refused re-run, last run', async () => {
-    let release!: () => void
-    const runs = createRulesInventoryRuns({ run: () => new Promise((resolve) => { release = () => resolve({ ok: false, exitCode: 1, output: 'no provider' }) }), log: { warn: vi.fn() } })
-    const { server, ports } = app({ runInventory: undefined }, runs)
-    const auto = runs.runAfterSetup(ports.project, async () => true)
-    await new Promise((resolve) => setTimeout(resolve, 10))
-    expect((await request(server).get('/api/projects/p1/rules')).body).toMatchObject({ running: true, state: 'missing' })
-    expect((await request(server).post('/api/projects/p1/rules/inventory')).body.error).toBe('rules_inventory_running')
-    release()
-    await expect(auto).resolves.toBe('failed')
-    expect((await request(server).get('/api/projects/p1/rules')).body).toMatchObject({ running: false, lastRun: { trigger: 'setup', ok: false, output: 'no provider' } })
-  })
-
   it('answers 404 for a spec request without an inventory', async () => {
     const { server } = app()
     expect((await request(server).post('/api/projects/p1/rules/specs').send({ index: 0 })).body.error).toBe('rules_missing')

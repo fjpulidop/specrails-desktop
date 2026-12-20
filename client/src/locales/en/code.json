@@ -1,7 +1,6 @@
 {
   "page": {
-    "resizeFileTree": "Resize file tree",
-    "selectFile": "Select a file to preview."
+    "resizeFileTree": "Resize file tree"
   },
   "resizer": {
     "hint": "Drag to resize. Double-click to reset."
@@ -17,15 +16,14 @@
     "generating": "Generating…",
     "regenerating": "Regenerating…",
     "summaryUnavailable": "Summary unavailable: {{reason}}",
-    "jobContext": "Job context",
+    "jobContext": "Earlier job",
     "clear": "Clear"
   },
   "provenancePanel": {
-    "jobTitle": "Job {{jobId}}",
+    "jobTitle": "Earlier job {{jobId}}",
     "specTitle": "Spec #{{ticketId}}",
     "touchedFiles_one": "{{count}} touched file",
-    "touchedFiles_other": "{{count}} touched files",
-    "log": "Log"
+    "touchedFiles_other": "{{count}} touched files"
   },
   "kind": {
     "created": "created",
@@ -43,19 +41,14 @@
     "markdownViewMode": "Markdown view mode",
     "preview": "Preview",
     "raw": "Raw",
-    "missingFile": "This file was touched by an AI job but no longer exists in the working tree.",
+    "missingFile": "This file was changed by AI but no longer exists in the working tree.",
     "binaryFile": "Binary file.",
     "tooLarge": "File too large to preview ({{size}} MB).",
     "noContent": "No content available.",
     "pathCopied": "Path copied",
     "copyPathFailed": "Could not copy path",
     "budgetPrompt": "Override the spend limit?",
-    "edit": "Edit",
-    "save": "Save",
-    "saving": "Saving…",
-    "saved": "File saved",
-    "saveFailed": "Save failed",
-    "budgetPromptBody": "The AI spend limit for file summaries has been reached. Regenerating anyway runs one more summary beyond the limit.",
+    "budgetPromptBody": "The AI spend limit for file summaries has been reached. Regenerating anyway makes one more summary beyond the limit.",
     "budgetPromptConfirm": "Regenerate anyway"
   },
   "summary": {
@@ -93,9 +86,9 @@
       "created": "This file was created while implementing this spec.",
       "modified": "This file was modified while implementing this spec.",
       "deleted": "This file was deleted while implementing this spec.",
-      "createdNoSpec": "This file was created by an AI job.",
-      "modifiedNoSpec": "This file was modified by an AI job.",
-      "deletedNoSpec": "This file was deleted by an AI job."
+      "createdNoSpec": "This file was created by an earlier AI job.",
+      "modifiedNoSpec": "This file was modified by an earlier AI job.",
+      "deletedNoSpec": "This file was deleted by an earlier AI job."
     },
     "explain": "Explain this change",
     "explaining": "Explaining…",
@@ -113,17 +106,16 @@
     "title_other": "AI touch history · {{count}} changes",
     "show": "Show",
     "hide": "Hide",
-    "unknownJob": "unknown job",
-    "filterByJob": "Filter Code by job {{jobId}}",
+    "unknownJob": "unknown earlier job",
+    "filterByJob": "Filter Code by earlier job {{jobId}}",
     "diff": "Diff",
     "openSpec": "Open spec #{{ticketId}}",
     "specChip": "spec #{{ticketId}}",
     "loadingDiff": "Loading diff...",
-    "diffUnavailable": "Diff unavailable for this historical touch. New jobs will store patches automatically.",
-    "diffTruncated": "[diff truncated]"
+    "diffUnavailable": "Diff unavailable for this earlier change: it was recorded before Specrails stored patches."
   },
   "tree": {
-    "jobFiles": "Job files",
+    "jobFiles": "Files of the earlier job",
     "specFiles": "Spec files",
     "touchedByAi": "Touched by AI",
     "allFiles": "All files",
@@ -132,28 +124,26 @@
     "touchedCount_one": "{{count}} AI-touched file",
     "touchedCount_other": "{{count}} AI-touched files",
     "loadingFiles": "Loading files…",
-    "emptyTouched": "No AI-touched files yet. Run a job, or switch to All files.",
+    "emptyTouched": "No AI-touched files recorded. Switch to All files.",
     "showAllFiles": "Show all files",
     "noFiles": "No files.",
     "folderTouched_one": "{{count}} AI-touched file below this folder",
     "folderTouched_other": "{{count}} AI-touched files below this folder",
-    "jobTitle": "Job {{jobId}}",
+    "jobTitle": "Earlier job {{jobId}}",
     "createdBySpec": "Created while implementing spec #{{id}}",
     "modifiedBySpec": "Modified while implementing spec #{{id}}",
-    "latestTitleCreated": "Latest AI job added this file",
-    "latestTitleModified": "Latest AI job changed this file",
-    "latestTitleDeleted": "Latest AI job deleted this file",
+    "latestTitleCreated": "The latest recorded AI change added this file",
+    "latestTitleModified": "The latest recorded AI change modified this file",
+    "latestTitleDeleted": "The latest recorded AI change deleted this file",
     "loadFailed": "Could not load the file tree. Any visible files are from the previous successful load.",
     "partial": "Partial file tree. Use Search to narrow the folder or filename, or refresh to scan again."
   },
   "monaco": {
-    "loadFailed": "Failed to load the code viewer.",
-    "reload": "Reload",
-    "loadingEditor": "Loading editor…"
+    "loadFailed": "Failed to load the code viewer."
   },
   "ticketFiles": {
     "title": "Files touched by this spec",
-    "jobTitle": "Job {{jobId}}",
+    "jobTitle": "Earlier job {{jobId}}",
     "loading": "Loading recorded files…",
     "loadFailed": "Could not load recorded files.",
     "retry": "Retry",
@@ -177,7 +167,7 @@
     "description": "Explore your repositories, find the code you need and follow the changes made by Specrails.",
     "findCode": "Find code",
     "viewActivity": "Explore changes",
-    "sourceHint": "Files show the current registered checkout. Activity preserves the changes recorded by runs, including work that has not been integrated yet."
+    "sourceHint": "Files show the current registered checkout. Activity keeps the changes Specrails recorded, including work that was never integrated."
   },
   "search": {
     "find": "File names",
@@ -201,11 +191,11 @@
     "noMatchesPartial": "No matches in the portion searched. Some files or repositories remain unsearched."
   },
   "activity": {
-    "description": "Changes recorded by Specrails runs, grouped by repository and run.",
+    "description": "Changes Specrails recorded, grouped by repository and by the work that made them.",
     "scope": "Activity scope",
     "failed": "Could not load recorded activity.",
     "partial": "This history is incomplete. Refresh or choose a repository to inspect more records.",
-    "empty": "No recorded changes in this scope yet. Completed runs will appear here.",
+    "empty": "No recorded changes in this scope.",
     "patch": "Patch available",
     "partialPatch": "Partial patch",
     "noPatch": "No stored patch",
@@ -215,7 +205,7 @@
   "reader": {
     "currentFile": "Current file",
     "recordedChange": "Recorded change",
-    "recordedNotice": "This patch records a past run. It may differ from the current registered checkout.",
+    "recordedNotice": "This patch records an earlier change. It may differ from the current registered checkout.",
     "diffFailed": "Could not load the recorded change.",
     "retry": "Retry",
     "patchIncomplete": "The stored patch is incomplete. Missing content cannot be reconstructed from this record.",

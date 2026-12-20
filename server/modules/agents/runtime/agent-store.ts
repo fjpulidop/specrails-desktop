@@ -1,6 +1,5 @@
 import { randomUUID } from 'crypto'
 import type { DbInstance } from '../../../db'
-import { normalizeLevel, type AgentTierLevel } from '../../missions/runtime/agent-tier'
 import { parseContextUsageSnapshot, type ContextUsageSnapshot } from './conversation-context-usage'
 import {
   FALLBACK_SCAN_ROWS, MARK_END, MARK_START, TRIGRAM_MIN_CHARS,
@@ -14,11 +13,11 @@ export { foldSearchText }
 // CRUD over the `agent_conversations` / `agent_messages` tables in desktop.sqlite
 // (migration 17). The agent chat is NOT owned by any project, so it never touches
 // a per-project jobs.sqlite. `pinned_project_id` is the selector target
-// (null = Home); `tier_level` is the Shift+Tab ladder level.
+// (null = Home). The `tier_level` column of an older version stays and is not read or written.
 
-export type ArchiveScope = 'active' | 'archived' | 'all'
+type ArchiveScope = 'active' | 'archived' | 'all'
 
-export interface AgentForkSource {
+interface AgentForkSource {
   conversationId: string
   messageId: string
   title: string | null
@@ -32,7 +31,6 @@ export interface AgentConversation {
   model: string | null
   session_id: string | null
   pinned_project_id: string | null
-  tier_level: AgentTierLevel
   /** Reasoning effort for spawns (null = default "medium"). Validated against
    *  the provider's `capabilities.reasoningEfforts` at the router. */
   reasoning_effort: string | null
@@ -51,9 +49,9 @@ export interface AgentConversation {
   updated_at: string
 }
 
-/** `system` rows are app-authored inline cards (e.g. the PR-decision card),
+/** `system` rows are app-authored inline rows (a plan, a session handoff, a policy denial),
  *  never AI turns — the DB column is unconstrained TEXT, so this is TS-only. */
-export type AgentMessageRole = 'user' | 'assistant' | 'system'
+type AgentMessageRole = 'user' | 'assistant' | 'system'
 
 export interface AgentMessage {
   source_message_id?: string
@@ -66,8 +64,8 @@ export interface AgentMessage {
   attachment_ids: string[]
   /** Structured refs selected in the composer; [] when the turn has none. */
   context_refs: AgentMessageContextRef[]
-  /** Decisions the user took on cards inside this message (mission-rail-cards),
-   *  one per proposal index; [] for every ordinary message. */
+  /** Decisions the user took on cards inside this message, one per proposal
+   *  index; [] for every ordinary message. */
   intents: AgentMessageIntent[]
   /** Set when the message settles a Core session turn (Core agent sessions). */
   core_turn_id?: string
@@ -79,43 +77,27 @@ export interface AgentMessage {
 }
 
 /**
- * Persisted decision on an agent-emitted card. `rail-launch`: the proposal at
- * `proposalIndex` (0-based order of ```rail-launch blocks in the message) was
- * launched (→ runIds / railIndex / the FINAL edited config) or dismissed.
- * `flow-offer`: the Intent-or-Implement offer was accepted (`chosenMode`) or
- * dismissed (`recommendedMode` only on legacy decisions: Intent and Implement no
- * longer compete, so the card never records one). `flow-hand-off`: the Intent of
- * that offer was handed to a rail (the launch card's decision). Decisions are
- * unique per (kind, proposalIndex).
+ * Persisted decision on an agent-emitted card. `workspace-plan`: the plan at
+ * `proposalIndex` (0-based order of ```workspace-plan blocks in the message) was
+ * accepted (→ the FINAL edited config) or dismissed. Decisions are unique per
+ * (kind, proposalIndex). A decision of a kind that no longer exists (stored by an
+ * older version) is not read back.
  */
-export type AgentMessageIntentKind = 'rail-launch' | 'flow-offer' | 'flow-hand-off' | 'workspace-plan' | 'spec-draft-created' | 'spec-created-followup'
-export type AgentFlowMode = 'flow' | 'implement'
+type AgentMessageIntentKind = 'workspace-plan'
 
 export interface AgentMessageIntent {
   kind: AgentMessageIntentKind
   proposalIndex: number
-  status: 'launched' | 'dismissed' | 'accepted' | 'created' | 'assigned'
-  ticketId?: number
-  projectId?: string
-  decision?: 'assigned' | 'dismissed'
+  status: 'accepted' | 'dismissed'
   at: string
-  railIndex?: number
-  runIds?: string[]
-  prDeliveryId?: string | null
   config?: Record<string, unknown>
-  recommendedMode?: AgentFlowMode | null
-  chosenMode?: AgentFlowMode | null
 }
 
-const INTENT_KINDS: ReadonlySet<string> = new Set<AgentMessageIntentKind>(['rail-launch', 'flow-offer', 'flow-hand-off', 'workspace-plan', 'spec-draft-created', 'spec-created-followup'])
+const INTENT_KINDS: ReadonlySet<string> = new Set<AgentMessageIntentKind>(['workspace-plan'])
 
-/** Legal statuses per card kind (an offer is accepted, a launch is launched). */
-export function isIntentStatusFor(kind: AgentMessageIntentKind, status: unknown): status is AgentMessageIntent['status'] {
-  if (kind === 'spec-draft-created') return status === 'created'
-  if (kind === 'spec-created-followup') return status === 'assigned' || status === 'dismissed'
-  // Offers and workspace plans are accepted; launches are launched.
-  if (kind === 'flow-offer' || kind === 'workspace-plan') return status === 'accepted' || status === 'dismissed'
-  return status === 'launched' || status === 'dismissed'
+/** Legal statuses of a card decision: a workspace plan is accepted or dismissed. */
+export function isIntentStatusFor(_kind: AgentMessageIntentKind, status: unknown): status is AgentMessageIntent['status'] {
+  return status === 'accepted' || status === 'dismissed'
 }
 
 export function isAgentMessageIntentKind(kind: unknown): kind is AgentMessageIntentKind {
@@ -212,18 +194,18 @@ function parseIntents(raw: string | null | undefined): AgentMessageIntent[] {
   }
 }
 
-/**
- * Persist a card decision on a message (mission-rail-cards). APPENDS to the
- * message's decisions; refuses a second decision for the SAME kind and proposal index (a decision is
- * final) — returns `{ ok: false, reason: 'already_decided' }` so the router
- * answers 409. Does NOT bump conversation activity.
- */
 /** One message by id (any conversation), or undefined. */
 export function getAgentMessage(db: DbInstance, messageId: string): AgentMessage | undefined {
   const row = db.prepare('SELECT * FROM agent_messages WHERE id = ?').get(messageId) as AgentMessageRaw | undefined
   return row ? mapMessage(row) : undefined
 }
 
+/**
+ * Persist a card decision on a message. APPENDS to the
+ * message's decisions; refuses a second decision for the SAME kind and proposal index (a decision is
+ * final) — returns `{ ok: false, reason: 'already_decided' }` so the router
+ * answers 409. Does NOT bump conversation activity.
+ */
 export function setAgentMessageIntent(
   db: DbInstance,
   messageId: string,
@@ -246,7 +228,8 @@ interface AgentConversationRaw {
   model: string | null
   session_id: string | null
   pinned_project_id: string | null
-  tier_level: number
+  /** Written by an older version (a permission level); the column stays and is not read. */
+  tier_level?: number
   reasoning_effort: string | null
   deleted_at?: string | null
   archived_at: string | null
@@ -254,15 +237,17 @@ interface AgentConversationRaw {
   context_usage?: string | null
   origin?: string | null
   origin_client?: string | null
+  /** Written by an older version (helper roles of a mission); the column stays and is not read. */
+  role_routing?: string | null
   created_at: string
   updated_at: string
 }
 
 function mapConversation(row: AgentConversationRaw | undefined): AgentConversation | undefined {
   if (!row) return undefined
-  const { archived_at, favorited_at, fork_source, context_usage, origin, origin_client, ...fields } = row
+  const { archived_at, favorited_at, fork_source, context_usage, origin, origin_client, role_routing: _unread, tier_level: _level, ...fields } = row
   const contextUsage = parseContextUsageSnapshot(context_usage)
-  return { ...fields, ...(fork_source ? { forkSource: JSON.parse(fork_source) as AgentForkSource } : {}), archivedAt: archived_at, favorite: favorited_at != null, ...(contextUsage ? { contextUsage } : {}), ...(origin === 'mcp' ? { origin: 'mcp' as const, ...(origin_client ? { origin_client } : {}) } : {}), tier_level: normalizeLevel(row.tier_level) }
+  return { ...fields, ...(fork_source ? { forkSource: JSON.parse(fork_source) as AgentForkSource } : {}), archivedAt: archived_at, favorite: favorited_at != null, ...(contextUsage ? { contextUsage } : {}), ...(origin === 'mcp' ? { origin: 'mcp' as const, ...(origin_client ? { origin_client } : {}) } : {}) }
 }
 
 /**
@@ -273,21 +258,6 @@ function mapConversation(row: AgentConversationRaw | undefined): AgentConversati
 export function setAgentConversationContextUsage(db: DbInstance, id: string, snapshot: ContextUsageSnapshot | null): boolean {
   const value = snapshot ? JSON.stringify(snapshot) : null
   return db.prepare('UPDATE agent_conversations SET context_usage = ? WHERE id = ? AND context_usage IS NOT ?').run(value, id, value).changes > 0
-}
-
-const DEFAULT_TIER_KEY = 'missions.default_tier_level'
-
-/**
- * The permission level a new mission starts at, wherever it is created (the app, an MCP client,
- * Run on a PR): the level the person last chose in the app, Autonomous until they choose one.
- */
-export function missionDefaultTierLevel(db: DbInstance): AgentTierLevel {
-  const row = db.prepare('SELECT value FROM desktop_settings WHERE key = ?').get(DEFAULT_TIER_KEY) as { value?: string } | undefined
-  return row?.value === undefined ? 3 : normalizeLevel(Number(row.value))
-}
-
-export function setMissionDefaultTierLevel(db: DbInstance, level: AgentTierLevel): void {
-  db.prepare('INSERT INTO desktop_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(DEFAULT_TIER_KEY, String(level))
 }
 
 /**
@@ -304,18 +274,17 @@ export function findMcpLogMission(db: DbInstance, client: string, title: string,
 
 export function createAgentConversation(
   db: DbInstance,
-  input: { forkSource?: AgentForkSource; provider?: string; model?: string | null; pinnedProjectId?: string | null; tierLevel?: AgentTierLevel; reasoningEffort?: string | null; title?: string | null; origin?: { kind: 'mcp'; client?: string | null } } = {},
+  input: { forkSource?: AgentForkSource; provider?: string; model?: string | null; pinnedProjectId?: string | null; reasoningEffort?: string | null; title?: string | null; origin?: { kind: 'mcp'; client?: string | null } } = {},
 ): AgentConversation {
   const id = randomUUID()
   db.prepare(
-    `INSERT INTO agent_conversations (id, provider, model, pinned_project_id, tier_level, reasoning_effort, fork_source, title, origin, origin_client)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO agent_conversations (id, provider, model, pinned_project_id, reasoning_effort, fork_source, title, origin, origin_client)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     input.provider ?? 'claude',
     input.model ?? null,
     input.pinnedProjectId ?? null,
-    input.tierLevel ?? missionDefaultTierLevel(db),
     input.reasoningEffort ?? null,
     input.forkSource ? JSON.stringify(input.forkSource) : null,
     input.title ?? null,
@@ -374,7 +343,6 @@ export function updateAgentConversation(
     model: string | null
     session_id: string | null
     pinned_project_id: string | null
-    tier_level: AgentTierLevel
     reasoning_effort: string | null
     /** JSON snapshot column; prefer {@link setAgentConversationContextUsage}. */
     context_usage: string | null
@@ -483,7 +451,7 @@ export function listAgentMessages(db: DbInstance, conversationId: string): Agent
 /**
  * Every `system`-role message in a conversation whose content satisfies
  * `predicate` (oldest first). The store stays payload-agnostic — callers own
- * the content parsing (e.g. matching a PR-decision card by prDeliveryId).
+ * the content parsing.
  */
 export function findAgentSystemMessages(
   db: DbInstance,
@@ -496,14 +464,6 @@ export function findAgentSystemMessages(
     )
     .all(conversationId) as AgentMessageRaw[]
   return rows.filter((row) => predicate(row.content)).map(mapMessage)
-}
-
-export function findAgentSystemMessage(
-  db: DbInstance,
-  conversationId: string,
-  predicate: (content: string) => boolean = () => true,
-): AgentMessage | undefined {
-  return findAgentSystemMessages(db, conversationId, predicate)[0]
 }
 
 /** Delete exact message ids without bumping conversation activity. Callers use
@@ -531,9 +491,9 @@ export function updateAgentMessageContent(db: DbInstance, messageId: string, con
 // ─── Mission search (search-missions-in-palette) ──────────────────────────────
 
 /** A highlighted excerpt: plain text plus `[start, end)` ranges to mark. */
-export type MissionSearchSnippet = SearchSnippet
+type MissionSearchSnippet = SearchSnippet
 
-export interface MissionSearchHit {
+interface MissionSearchHit {
   conversation: AgentConversation
   /** Title matches rank above content matches; a mission can satisfy both, in
    *  which case `match` stays `'title'` and the content snippet still rides along. */

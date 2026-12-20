@@ -1,9 +1,9 @@
 import * as React from 'react'
 import { cn } from '../../lib/utils'
 
-export type RailMarkState = 'idle' | 'travel' | 'arrive'
+type RailMarkState = 'idle' | 'travel' | 'arrive'
 
-export interface RailMarkProps extends Omit<React.SVGAttributes<SVGSVGElement>, 'children'> {
+interface RailMarkProps extends Omit<React.SVGAttributes<SVGSVGElement>, 'children'> {
   /** Rendered width in px (the mark is 3.2:1; height follows). */
   size?: number
   /** idle: the arrow rests in the pill; travel: the arrow loops through the pill; arrive: one decelerating run into its rest. */

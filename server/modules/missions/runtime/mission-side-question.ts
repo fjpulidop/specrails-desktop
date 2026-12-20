@@ -32,7 +32,7 @@ export const SIDE_QUESTION_LIMITS = {
 export const DEFAULT_SIDE_QUESTION = 'Explain what this means in this context.'
 const SIDE_QUESTION_TIMEOUT_MS = 120_000
 
-export interface SideQuestionTurn { role: 'user' | 'assistant'; content: string }
+interface SideQuestionTurn { role: 'user' | 'assistant'; content: string }
 
 export interface SideQuestionRequest {
   selection: string
@@ -42,7 +42,7 @@ export interface SideQuestionRequest {
   language: string | null
 }
 
-export type SideQuestionValidation = { ok: true; value: SideQuestionRequest } | { ok: false; error: string }
+type SideQuestionValidation = { ok: true; value: SideQuestionRequest } | { ok: false; error: string }
 
 /** Pure request validation (sizes are characters, not bytes). */
 export function validateSideQuestionRequest(body: unknown): SideQuestionValidation {
@@ -89,7 +89,7 @@ export function buildSideQuestionSystemPrompt(language: string | null): string {
   ].join(' ')
 }
 
-export interface SideQuestionEvidence {
+interface SideQuestionEvidence {
   missionTitle: string | null
   history: Array<{ role: string; content: string }>
   historyIncluded: number
@@ -150,7 +150,7 @@ export class SideQuestionError extends Error {
   }
 }
 
-export interface SideQuestionAnswer { answer: string; provider: string; model: string }
+interface SideQuestionAnswer { answer: string; provider: string; model: string }
 
 export interface SideQuestionDeps {
   desktopDb: DbInstance

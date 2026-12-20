@@ -38,7 +38,7 @@ function errorOf(body: unknown, fallback: string): { code: string; message: stri
   return { code, message }
 }
 
-export interface AppWorkspacePortDeps {
+interface AppWorkspacePortDeps {
   desktopDb: DbInstance
   /** Registered projects (the registry's own list). */
   listProjects: () => readonly ProjectRow[]

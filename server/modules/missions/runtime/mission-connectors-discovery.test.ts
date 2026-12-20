@@ -89,6 +89,20 @@ describe('MissionConnectors', () => {
     expect(list).not.toHaveBeenCalled()
   })
 
+  it('applies a project\'s "only these servers" when the turn names its project (sync and async alike)', async () => {
+    const projectServers = vi.fn((projectId: string) => projectId === 'game' ? [] : projectId === 'web' ? ['blender'] : null)
+    const connectors = service({ projectServers })
+    expect(await connectors.planFor('codex', { reserved: ['specrails'], projectId: 'game' })).toEqual({ inheritUserScope: false, servers: [], denied: ['blender'] })
+    expect(connectors.planForCached('codex', { reserved: ['specrails'], projectId: 'game' })).toEqual({ inheritUserScope: false, servers: [], denied: ['blender'] })
+    expect((await connectors.planFor('codex', { reserved: ['specrails'], projectId: 'web' })).servers).toEqual([{ name: 'blender' }])
+    // No project, or a project on the default (`app`): exactly as before.
+    expect(await connectors.planFor('codex', { reserved: ['specrails'], projectId: 'other' })).toEqual(await connectors.planFor('codex', { reserved: ['specrails'] }))
+    expect((await connectors.planFor('codex', { reserved: ['specrails'] })).servers).toEqual([{ name: 'blender' }])
+    // A failing read never blocks the turn.
+    const broken = service({ projectServers: () => { throw new Error('closed') } })
+    expect((await broken.planFor('codex', { reserved: ['specrails'], projectId: 'game' })).servers).toEqual([{ name: 'blender' }])
+  })
+
   it('reports whether Claude user servers wait for tool search from the last Claude turn', async () => {
     const connectors = service()
     await connectors.planFor('claude', { reserved: [], deferredMcpTools: true })

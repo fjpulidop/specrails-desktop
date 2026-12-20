@@ -16,27 +16,26 @@ import {
   steerQueuedAgentMessage,
   removeQueuedAgentMessage,
   type AgentConversation,
-  type AgentContextReference,
-  type AgentTierLevel,
 } from '../../lib/agent-api'
 import { migrateNewMissionComposerDrafts } from '../../lib/agent-composer-drafts'
 import { latestReceipt, mergeTranscriptRows } from '../../lib/agent-chat-transcript'
 import { nextQueueSeq } from '../../lib/agent-chat-ws'
 import type { AgentChatCore } from './useAgentChatCore'
+import type { AgentSendOptions } from './types'
 
 export function useAgentSending(core: AgentChatCore, opts: {
   setConversations: Dispatch<SetStateAction<AgentConversation[]>>
   draftPinRef: MutableRefObject<string | null>
-  draftConvRef: MutableRefObject<{ provider: string; model: string | null; tierLevel: AgentTierLevel; effort: string | null }>
+  draftConvRef: MutableRefObject<{ provider: string; model: string | null; effort: string | null }>
   reconcileActiveTurns: () => Promise<void>
-  hydrateActivePrCards: () => Promise<boolean>
+  resyncActiveConversation: () => Promise<boolean>
 }) {
   const {
     editable, active, setActive, setMessages, activeIdRef, liveStore, patchLive,
     consumedQueueIdsRef, removedQueueIdsRef, inputReceiptsRef, inputMessageIdsRef, withReceipt,
     conversationEventVersionRef, queueClearVersionRef, transcriptEventsRef, draftMaterializeRef, localTurnStartedAtRef,
   } = core
-  const { setConversations, draftPinRef, draftConvRef, reconcileActiveTurns, hydrateActivePrCards } = opts
+  const { setConversations, draftPinRef, draftConvRef, reconcileActiveTurns, resyncActiveConversation } = opts
 
   const materializeDraftConversation = useCallback(async (): Promise<AgentConversation> => {
     if (!editable(active?.id)) throw new Error('This mission is active in another window.')
@@ -47,7 +46,6 @@ export function useAgentSending(core: AgentChatCore, opts: {
       pinnedProjectId: draftPinRef.current,
       provider: draftConvRef.current.provider,
       model: draftConvRef.current.model,
-      tierLevel: draftConvRef.current.tierLevel,
       reasoningEffort: draftConvRef.current.effort,
     })
       .then((created) => {
@@ -70,7 +68,7 @@ export function useAgentSending(core: AgentChatCore, opts: {
     return promise
   }, [active])
 
-  const send = useCallback(async (text: string, opts?: { attachmentIds?: string[]; contextRefs?: AgentContextReference[]; queueId?: string; deliveryMode?: 'interrupt' }): Promise<{ accepted: boolean; conversationId?: string }> => {
+  const send = useCallback(async (text: string, opts?: AgentSendOptions): Promise<{ accepted: boolean; conversationId?: string }> => {
     if (!editable(active?.id) || active?.archivedAt) return { accepted: false }
     const trimmed = text.trim()
     if (!trimmed) return { accepted: false }
@@ -103,10 +101,12 @@ export function useAgentSending(core: AgentChatCore, opts: {
       created_at: nowIso,
     }
     // Busy sends wait for the next turn unless the user explicitly picks Steer.
-    const wasBusy = liveStore.get(conv.id)?.isStreaming === true
-    // An interrupt is admitted as a native steer server-side (IntentSession mode).
-    const interrupt = wasBusy && opts?.deliveryMode === 'interrupt'
-    const pendingItem: AgentQueuedItem = { queueId, text: trimmed, contextRefs: opts?.contextRefs, attachmentIds: opts?.attachmentIds, deliveryMode: interrupt ? 'steer' : 'queue', deliveryReceipt: 'sent', timestamp: nowIso }
+    // A turn the agent runs on its own counts as busy: the server queues (or steers) the input.
+    const wasBusy = liveStore.get(conv.id)?.isStreaming === true || opts?.agentBusy === true
+    // A steer reaches the running turn at its next tool boundary; an interrupt (IntentSession
+    // mode, the person's explicit choice) is admitted as a steer that cuts it.
+    const steer = wasBusy && (opts?.deliveryMode === 'steer' || opts?.deliveryMode === 'interrupt')
+    const pendingItem: AgentQueuedItem = { queueId, text: trimmed, contextRefs: opts?.contextRefs, attachmentIds: opts?.attachmentIds, deliveryMode: steer ? 'steer' : 'queue', deliveryReceipt: 'sent', timestamp: nowIso }
     if (wasBusy) {
       patchLive(conv.id, (p) => ({ ...p, queued: p.queued.some((item) => item.queueId === queueId)
         ? p.queued.map((item) => item.queueId === queueId ? { ...pendingItem, deliveryReceipt: latestReceipt(item.deliveryReceipt, pendingItem.deliveryReceipt), deliveryMode: item.deliveryMode ?? pendingItem.deliveryMode, timestamp: item.timestamp ?? pendingItem.timestamp } : item)
@@ -118,7 +118,28 @@ export function useAgentSending(core: AgentChatCore, opts: {
     const attachments = opts?.attachmentIds && opts.attachmentIds.length ? { ids: opts.attachmentIds } : undefined
     try {
       const contextRefs = opts?.contextRefs && opts.contextRefs.length ? opts.contextRefs : undefined
-      const res = await sendAgentMessage(conv.id, trimmed, { tierLevel: conv.tier_level, attachments, queueId, contextRefs, ...(interrupt ? { deliveryMode: 'interrupt' as const } : {}) })
+      const res = await sendAgentMessage(conv.id, trimmed, { attachments, queueId, contextRefs, ...(steer && opts?.deliveryMode ? { deliveryMode: opts.deliveryMode } : {}) })
+      if (res.duplicateOf && res.duplicateOf !== queueId) {
+        // The same text was sent moments ago (a double tap, the same option twice):
+        // the server kept that message. Drop this send's optimistic bubble or chip.
+        consumedQueueIdsRef.current.add(queueId)
+        const undoIdleStart = !wasBusy && sendEventVersion === conversationEventVersionRef.current.get(conv.id)
+        if (activeIdRef.current === conv.id) setMessages((current) => current.filter((message) => message.id !== userBubble.id))
+        patchLive(conv.id, (previous) => ({
+          ...previous,
+          queued: previous.queued.filter((item) => item.queueId !== queueId),
+          ...(undoIdleStart ? { isStreaming: false } : {}),
+        }))
+        if (undoIdleStart) localTurnStartedAtRef.current.delete(conv.id)
+        if (res.message) {
+          const canonical = withReceipt(res.message)
+          transcriptEventsRef.current.set(conv.id, mergeTranscriptRows(transcriptEventsRef.current.get(conv.id) ?? [], [canonical]).slice(-500))
+          if (activeIdRef.current === conv.id) setMessages((current) => mergeTranscriptRows(current, [canonical]))
+        }
+        // The original's turn (or chip) is the server's truth: re-read the live state.
+        void reconcileActiveTurns()
+        return { accepted: true, conversationId: conv.id }
+      }
       if (res.removed) {
         // A durable deletion survives reloads, unlike this window's tombstones.
         // Its idempotent retry must never become a new user bubble or turn.
@@ -226,9 +247,9 @@ export function useAgentSending(core: AgentChatCore, opts: {
     if (result === 'saved') {
       conversationEventVersionRef.current.set(conv.id, (conversationEventVersionRef.current.get(conv.id) ?? 0) + 1)
       patchLive(conv.id, (previous) => ({ ...previous, queued: previous.queued.map((entry) => entry.queueId === queueId ? { ...entry, deliveryMode: 'steer' } : entry) }))
-    } else if (activeIdRef.current === conv.id) void hydrateActivePrCards()
+    } else if (activeIdRef.current === conv.id) void resyncActiveConversation()
     return result
-  }, [active, patchLive, liveStore, hydrateActivePrCards])
+  }, [active, patchLive, liveStore, resyncActiveConversation])
 
   const removeQueuedMessage = useCallback(async (queueId: string): Promise<'saved' | 'conflict'> => {
     const conv = active
@@ -240,9 +261,9 @@ export function useAgentSending(core: AgentChatCore, opts: {
       removedQueueIdsRef.current.add(queueId)
       conversationEventVersionRef.current.set(conv.id, (conversationEventVersionRef.current.get(conv.id) ?? 0) + 1)
       patchLive(conv.id, (previous) => ({ ...previous, queued: previous.queued.filter((entry) => entry.queueId !== queueId) }))
-    } else if (activeIdRef.current === conv.id) void hydrateActivePrCards()
+    } else if (activeIdRef.current === conv.id) void resyncActiveConversation()
     return result
-  }, [active, patchLive, liveStore, hydrateActivePrCards])
+  }, [active, patchLive, liveStore, resyncActiveConversation])
 
   const wasQueueConsumed = useCallback((queueId: string): boolean => consumedQueueIdsRef.current.has(queueId) && !removedQueueIdsRef.current.has(queueId), [])
 

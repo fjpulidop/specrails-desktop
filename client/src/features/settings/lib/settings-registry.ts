@@ -9,10 +9,10 @@
  * focus its first control. `SettingsRegistry.test.tsx` mounts both dialogs and
  * fails on a registry id with no anchor (or an anchor with no entry).
  */
-import { APP_SETTINGS_SECTIONS, type AppSettingsSection } from '../../../lib/app-settings-events'
+import { type AppSettingsSection } from '../../../lib/app-settings-events'
 import { PROJECT_SETTINGS_SECTION_IDS } from './project-settings-section-ids'
 
-export type SettingScope = 'app' | 'project'
+type SettingScope = 'app' | 'project'
 
 export interface SettingEntry {
   /** Also the `data-setting-id` anchor and the i18n key segment. */
@@ -30,23 +30,18 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
   app('language', 'appearance'),
   app('density', 'appearance'),
   app('reduceMotion', 'appearance'),
+  app('interfaceLevel', 'appearance'),
   app('effects', 'effects'),
-  app('editor', 'code'),
   app('codeSection', 'code'),
   app('terminalApp', 'terminal'),
   app('providers', 'specrailsAgents'),
   app('subagentsApp', 'specrailsAgents'),
   app('missionAgent', 'specrailsAgents'),
-  app('autoContinue', 'specrailsAgents'),
-  app('mobileFlowsOutsideIntent', 'specrailsAgents'),
-  app('machineInstalls', 'specrailsAgents'),
   app('missionConnectors', 'specrailsAgents'),
   app('mobileCompanion', 'mobile'),
   app('registeredProjects', 'projects'),
-  app('retainedWorktrees', 'storage'),
-  app('safetyArchives', 'storage'),
   app('budgetAlerts', 'advanced'),
-  app('resumeOnDailyReset', 'advanced'),
+  app('sessionRenewal', 'advanced'),
   app('notifications', 'notifications'),
   app('webhooks', 'webhooks'),
   app('updateChannel', 'updates'),
@@ -56,25 +51,20 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
   app('reportProblem', 'about'),
 
   project('repositories', 'general'),
-  project('prePrompt', 'general'),
   project('agentInstructionsProject', 'agentInstructions'),
   project('verificationCommands', 'agentRuntime'),
   project('subagentsProject', 'subagents'),
+  project('projectSessionRenewal', 'subagents'),
   project('integrationBranch', 'branch'),
   project('worktreeEnv', 'environment'),
   project('envFiles', 'environment'),
   project('agentEnv', 'environment'),
-  project('gradleProperties', 'environment'),
+  project('executionSlots', 'environment'),
   project('projectBudget', 'budget'),
-  project('reviewLimit', 'budget'),
-  project('telemetry', 'telemetry'),
-  project('agentAudit', 'telemetry'),
-  project('anchoring', 'rules'),
+  project('agentAudit', 'audit'),
+  project('specRules', 'rules'),
   project('projectRules', 'rules'),
   project('terminalProject', 'terminal'),
   project('recentlyDeleted', 'recentlyDeleted'),
 ]
 
-export function isAppSettingsSection(value: string): value is AppSettingsSection {
-  return (APP_SETTINGS_SECTIONS as readonly string[]).includes(value)
-}

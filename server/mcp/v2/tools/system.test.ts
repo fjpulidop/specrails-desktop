@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../../../auth', () => ({ loadOrGenerateToken: () => 'system-v2-test-token' }))
 
 const terminal = vi.hoisted(() => ({
@@ -12,14 +12,14 @@ vi.mock('../../../modules/terminals/runtime/terminal-manager', () => ({
   }),
 }))
 
-// The in-app path reuses the v1 background handler (start, and own-conversation list/logs/kill).
-const v1Background = vi.hoisted(() => ({ calls: [] as Array<Record<string, unknown>>, intent: false }))
+// The in-app path reuses specrails_background's handler (start, and own-conversation list/logs/kill).
+const v1Background = vi.hoisted(() => ({ calls: [] as Array<Record<string, unknown>>, building: false }))
 vi.mock('../../tools/background', () => ({
   backgroundTool: () => ({ handler: async (_ctx: unknown, args: Record<string, unknown>) => {
     v1Background.calls.push(args)
     return args.action === 'start' ? { ok: true, process: { pid: 77, processId: 'x7', command: args.command, status: 'running' }, hint: 'Read its logs now.' } : { processes: [], total: 0 }
   } }),
-  flowBackgroundException: () => v1Background.intent,
+  flowBackgroundException: () => v1Background.building,
 }))
 
 import fs from 'fs'
@@ -75,7 +75,6 @@ beforeEach(async () => {
   h = createHarness()
   h.ctx.desktopPort = port
   h.ctx.sessionState = { activeProjectId: 'p1', sessionKey: 'session-a' } as never
-  // machine_installs is specrails_settings' section: system dispatches to it.
   registerTools(h, [systemTool, settingsTool], { catalog: v2Catalog() })
   client = await h.connect()
 })
@@ -127,12 +126,44 @@ describe('health', () => {
     expect(envelope.summary).toContain('stalls could not be read')
     expect(envelope.data.next.map((n: any) => n.args.action)).toEqual(['crashes', 'continuity', 'updates'])
   })
+
+  const lastHour = (over: Record<string, unknown> = {}) => ({
+    windowMs: 3_600_000, samples: 3_600, lagP50Ms: 2, lagP99Ms: 40, lagMaxMs: 900, stalls: 3, stalledMs: 1_500, unattributedMs: 0,
+    topOperations: [{ label: 'agent session replay', count: 2, totalMs: 1_200, maxMs: 700 }, { label: 'GET /api/x', count: 1, totalMs: 300, maxMs: 300 }], ...over,
+  })
+
+  it('shows the last hour of the event loop, and an old stall alone does not flag the server', async () => {
+    healthyRoutes()
+    route('GET /api/diagnostics/stalls', { body: { thresholdMs: 200, sampling: false, sinceMs: 1, total: 9, longestMs: 4_000, recent: [], lastHour: lastHour() } })
+    const { envelope } = await sys({ action: 'health' })
+    expect(envelope.data.healthy).toBe(true)
+    expect(envelope.data.eventLoop).toMatchObject({ lagP50Ms: 2, lagP99Ms: 40, stalledMs: 1_500, topOperations: [{ label: 'agent session replay' }, { label: 'GET /api/x' }] })
+  })
+
+  it('flags an hour the server spent unresponsive and points at the stalls', async () => {
+    healthyRoutes()
+    route('GET /api/diagnostics/stalls', { body: { thresholdMs: 200, sampling: true, sinceMs: 1, total: 40, longestMs: 4_000, recent: [], lastHour: lastHour({ stalledMs: 42_000, lagP99Ms: 2_300 }) } })
+    const { envelope } = await sys({ action: 'health' })
+    expect(envelope.data.healthy).toBe(false)
+    expect(envelope.summary).toContain('the server was unresponsive for 42 s in the last hour (p99 lag 2300 ms)')
+    expect(envelope.data.next).toEqual(expect.arrayContaining([expect.objectContaining({ args: { action: 'stalls' } })]))
+    const stalls = await sys({ action: 'stalls' })
+    expect(stalls.envelope.data.lastHour).toMatchObject({ stalledMs: 42_000, topOperations: expect.any(Array) })
+  })
+
+  it('an older server without the last hour keeps the since-start rule', async () => {
+    healthyRoutes()
+    route('GET /api/diagnostics/stalls', { body: { thresholdMs: 200, sampling: false, sinceMs: 1, total: 2, longestMs: 2_500, recent: [] } })
+    const { envelope } = await sys({ action: 'health' })
+    expect(envelope.summary).toContain('2 event-loop stalls (longest 2500 ms)')
+    expect(envelope.data.eventLoop).toBeUndefined()
+  })
 })
 
 describe('help', () => {
   it('lists the catalog and guide topics within the summary budget', async () => {
     const { envelope } = await sys({ action: 'help' })
-    expect(envelope.data.tools).toHaveLength(15)
+    expect(envelope.data.tools).toHaveLength(v2Catalog().tools.length)
     expect(envelope.data.topics.length).toBeGreaterThan(5)
     expect(approxTokens(JSON.stringify(envelope))).toBeLessThan(1500)
   })
@@ -217,6 +248,41 @@ describe('updates', () => {
     expect(calls('POST /api/desktop-updates/apply')[0].body).toEqual({ version: '3.6.1', restart: 'never' })
   })
 
+  it('says when Core updates itself, names a Core that needs a newer Desktop and refuses to install it', async () => {
+    healthyRoutes()
+    route('GET /api/core-update/status', { body: {
+      currentVersion: '6.10.0', latestVersion: '6.11.0', updateAvailable: true, lastCheckedAt: 1, needsNewerDesktop: '6.12.0',
+      autoUpdate: { enabled: true, active: true, inactiveReason: null, waitingForIdle: true, lastError: null },
+    } })
+    const status = await sys({ action: 'updates' })
+    expect(status.envelope.data.core).toMatchObject({ auto: 'waiting_for_idle', needsNewerDesktop: '6.12.0' })
+    const health = await sys({ action: 'health' })
+    const issues: string[] = health.envelope.data.issues
+    // An update that installs itself is not the person's to do; the Desktop it needs is.
+    expect(issues.some((issue) => issue.includes('6.11.0'))).toBe(false)
+    expect(issues).toContain('Core 6.12.0 needs a newer Specrails Desktop')
+    const refused = await sys({ action: 'updates', op: 'apply', options: { target: 'core', version: '6.12.0' } })
+    expect(refused.envelope.error).toMatchObject({ code: 'invalid_input', message: expect.stringContaining('needs a newer Specrails Desktop') })
+    expect(calls('POST /api/core-update/update')).toHaveLength(0)
+  })
+
+  it('reports automatic updates that do not run, and a failed one', async () => {
+    healthyRoutes()
+    route('GET /api/core-update/status', { body: {
+      currentVersion: '6.10.0', latestVersion: '6.11.0', updateAvailable: true, lastCheckedAt: 1, lastError: null,
+      autoUpdate: { enabled: true, active: true, inactiveReason: null, waitingForIdle: false, lastError: 'Could not check for Core updates: offline' },
+    } })
+    expect((await sys({ action: 'updates' })).envelope.data.core).toMatchObject({ auto: 'on', error: 'Could not check for Core updates: offline' })
+    expect((await sys({ action: 'health' })).envelope.data.issues).toContain('Automatic Core update failed: Could not check for Core updates: offline')
+    route('GET /api/core-update/status', { body: {
+      currentVersion: '6.10.0', latestVersion: '6.11.0', updateAvailable: true, lastCheckedAt: 1,
+      autoUpdate: { enabled: true, active: false, inactiveReason: 'developer-core', waitingForIdle: false, lastError: null },
+    } })
+    expect((await sys({ action: 'updates' })).envelope.data.core.auto).toBe('developer-core')
+    // Nothing updates it by itself here, so the available update is the person's to apply.
+    expect((await sys({ action: 'health' })).envelope.data.issues).toContain('Core 6.11.0 is available')
+  })
+
   it('starts a confirmed Core update', async () => {
     healthyRoutes()
     route('GET /api/core-update/status', { body: { currentVersion: '6.10.0', latestVersion: '6.11.0', updateAvailable: true } })
@@ -235,8 +301,9 @@ describe('continuity', () => {
     route('GET /api/continuity/active-work', { body: { missions: 0, runs: 0, total: 0 } })
     const { envelope } = await sys({ action: 'continuity' })
     expect(envelope.data.offers[0].mission).toBe('mission:m1')
-    expect(envelope.data.pausedRuns).toEqual(['run:shop-api/r9'])
-    expect(envelope.data.next.map((n: any) => n.tool)).toEqual(['specrails_system', 'specrails_runs'])
+    expect(envelope.data).not.toHaveProperty('pausedRuns')
+    expect(envelope.data.next).toEqual([{ tool: 'specrails_system', args: { action: 'continuity', op: 'resume' }, why: expect.any(String) }])
+    expect(envelope.summary).toBe('1 interrupted turns; 0 running now.')
   })
 
   it('resumes after confirmation with the app\'s idempotent queue id', async () => {
@@ -251,27 +318,6 @@ describe('continuity', () => {
     expect(sent.queueId).toBe(`resume-m1-${Date.parse('2026-11-20T10:00:00Z')}`)
     expect(sent.text).toContain('stopped unexpectedly')
     expect(calls('POST /api/continuity/resume-offers/settle')[0].body).toEqual({ conversationIds: ['m1'] })
-  })
-})
-
-describe('worktrees', () => {
-  const ITEM = { id: 'w1', projectId: 'p1', kind: 'run', branch: 'feat/x', worktreePath: '/w/1', head: 'a'.repeat(40), trackedChanges: 0, untrackedFiles: 0, unpushedCommits: 0, runId: 'r1', ticketId: 4 }
-
-  it('lists with refs and removes after a head-bound confirmation', async () => {
-    let head = 'a'.repeat(40)
-    route('GET /api/worktrees/retained', () => ({ body: { items: [{ ...ITEM, head }] } }))
-    route('GET /api/worktrees/quarantines', { body: { items: [] } })
-    route('POST /api/worktrees/retained/remove', { body: { results: [{ projectId: 'p1', id: 'w1', status: 'removed' }] } })
-    const list = await sys({ action: 'worktrees' })
-    expect(list.envelope.data.items[0]).toMatchObject({ project: 'project:shop-api', run: 'run:shop-api/r1', spec: 'spec:shop-api/4' })
-    const first = await sys({ action: 'worktrees', op: 'remove', id: 'w1' })
-    expect(first.envelope.error.preview.effect).toContain('feat/x')
-    head = 'b'.repeat(40)
-    expect((await sys({ action: 'worktrees', op: 'remove', id: 'w1', confirm: first.envelope.error.confirmToken })).envelope.error.code).toBe('stale')
-    const retry = await sys({ action: 'worktrees', op: 'remove', id: 'w1' })
-    const done = await sys({ action: 'worktrees', op: 'remove', id: 'w1', confirm: retry.envelope.error.confirmToken })
-    expect(done.envelope.summary).toBe('Removed 1 of 1 worktrees.')
-    expect(calls('POST /api/worktrees/retained/remove')[0].body).toEqual({ items: [{ projectId: 'p1', id: 'w1', deleteBranch: false, head: 'b'.repeat(40) }] })
   })
 })
 
@@ -319,11 +365,13 @@ describe('a mission\'s processes (options.mission, the Companion\'s Apps & proce
 })
 
 describe('background processes of an in-app agent', () => {
-  const firstParty = (tierLevel: 0 | 1 | 2 | 3) => Object.assign(h.ctx, { firstPartyAgent: true, originConversationId: 'm1', requestProjectId: 'p1', agentTierLevel: tierLevel })
-  beforeEach(() => { v1Background.calls.length = 0; v1Background.intent = false })
+  const firstParty = (mode: 'live' | 'alone') => Object.assign(h.ctx, { firstPartyAgent: true, originConversationId: 'm1', requestProjectId: 'p1', agentMode: mode })
+  afterEach(() => { Object.assign(h.ctx, { firstPartyAgent: undefined, originConversationId: undefined, requestProjectId: undefined, agentMode: undefined }) })
+  beforeEach(() => { v1Background.calls.length = 0; v1Background.building = false })
 
-  it('starts through the v1 handler with the person\'s confirmation, never through the external API', async () => {
-    firstParty(3)
+  it('starts through specrails_background\'s handler with the person\'s confirmation, never through the external API', async () => {
+    firstParty('live')
+    v1Background.building = true
     const started = await sys({ action: 'background', op: 'start', options: { command: 'npm run dev', confirmed: true, cwd: 'web' } })
     expect(started.isError).toBe(false)
     expect(v1Background.calls).toEqual([{ action: 'start', projectId: 'p1', command: 'npm run dev', confirmed: true, cwd: 'web' }])
@@ -335,11 +383,24 @@ describe('background processes of an in-app agent', () => {
     expect(v1Background.calls[1]).toMatchObject({ action: 'list', projectId: 'p1' })
   })
 
-  it('starts inside the agent\'s own active Intent below Autonomous, and nowhere else', async () => {
-    firstParty(1)
-    expect((await sys({ action: 'background', op: 'start', options: { command: 'npm run dev', confirmed: true } })).envelope.error.code).toBe('unauthorized')
-    v1Background.intent = true
-    expect((await sys({ action: 'background', op: 'start', options: { command: 'npm run dev', confirmed: true } })).isError).toBe(false)
+  it('starts directly only while the agent builds its own Spec; elsewhere live asks the person first, alone it is not available', async () => {
+    const start = { action: 'background', op: 'start', options: { command: 'npm run dev', confirmed: true } }
+    firstParty('live')
+    const asked = await sys(start)
+    expect(asked.envelope.error).toMatchObject({ code: 'confirmation_required', confirmToken: expect.any(String) })
+    expect(asked.envelope.error.preview.effect).toContain('npm run dev')
+    expect(v1Background.calls).toHaveLength(0)
+    firstParty('alone')
+    const alone = await sys(start)
+    expect(alone.envelope.error.code).toBe('unauthorized')
+    expect(alone.envelope.error.message).toContain('built alone')
+    expect(v1Background.calls).toHaveLength(0)
+    v1Background.building = true
+    for (const mode of ['live', 'alone'] as const) {
+      firstParty(mode)
+      expect((await sys(start)).isError).toBe(false)
+    }
+    expect(v1Background.calls).toHaveLength(2)
   })
 
   it('refuses start to an external client', async () => {
@@ -434,14 +495,10 @@ describe('browser and docs', () => {
   })
 })
 
-describe('machine installs and triage', () => {
-  it('revokes a remembered install', async () => {
-    route('GET /api/machine-installs', { body: { approvals: [{ command: 'brew install uv' }] } })
-    route('DELETE /api/machine-installs', { body: { ok: true, approvals: [] } })
-    // specrails_settings(machine_installs) serves it.
-    expect((await sys({ action: 'machine_installs' })).envelope.data.values.approvals).toEqual([{ command: 'brew install uv' }])
-    await sys({ action: 'machine_installs', op: 'revoke', options: { command: 'brew install uv' } })
-    expect(calls('DELETE /api/machine-installs')[0].body).toEqual({ command: 'brew install uv' })
+describe('triage', () => {
+  it('has no machine-installs or worktrees action left', () => {
+    expect(Object.keys(systemTool.actions)).not.toEqual(expect.arrayContaining(['machine_installs']))
+    expect(Object.keys(systemTool.actions)).not.toContain('worktrees')
   })
 
   it('triages through the support playbook without the project list in summary', async () => {
@@ -450,5 +507,13 @@ describe('machine installs and triage', () => {
     expect(envelope.data.topic).toBe('provider_cli')
     expect(envelope.data.diagnostics.projects).toBeUndefined()
     expect(approxTokens(JSON.stringify(envelope))).toBeLessThan(1500)
+  })
+
+  it('reads a stopped Spec as a building problem, with the Spec and Inbox reads to start from', async () => {
+    route('GET /api/core-update/status', { body: { currentVersion: '6.10.0' } })
+    const { envelope } = await sys({ action: 'triage', query: 'my spec stopped on the rail' })
+    expect(envelope.data.topic).toBe('building')
+    expect(JSON.stringify(envelope.data.recommendedNextSteps)).toContain('specrails_inbox')
+    expect(JSON.stringify(envelope.data)).not.toMatch(/specrails_runs|specrails_rails|setup\/checkpoints/)
   })
 })

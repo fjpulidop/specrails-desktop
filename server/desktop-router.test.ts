@@ -12,7 +12,6 @@ vi.mock('./core-compat', async (importActual) => {
     ...actual,
     checkCoreCompat: vi.fn().mockResolvedValue({ compatible: true, contractFound: false }),
     getCLIStatus: vi.fn().mockResolvedValue({ provider: 'claude', version: '1.2.3' }),
-    detectAvailableCLIs: vi.fn().mockReturnValue({ claude: true, codex: false, gemini: false }),
     detectAvailableCLIsAsync: vi.fn().mockResolvedValue({ claude: true, codex: false, gemini: false }),
   }
 })
@@ -32,27 +31,15 @@ vi.mock('./provider-detection', async (importActual) => {
   }
 })
 
-const mockSpecrailsTechClient = {
-  health: vi.fn(),
-  listAgents: vi.fn(),
-  getAgent: vi.fn(),
-  listDocs: vi.fn(),
-  getDoc: vi.fn(),
-}
-
-vi.mock('./specrails-tech-client', () => ({
-  createSpecrailsTechClient: vi.fn(() => mockSpecrailsTechClient),
-}))
-
 import { MissionConnectors } from './modules/missions/runtime/mission-connectors-discovery'
-import { createDesktopRouter, _resetAvailableProvidersCacheForTests, AVAILABLE_PROVIDERS_TTL_MS } from './desktop-router'
+import { createDesktopRouter } from './desktop-router'
+import { _resetAvailableProvidersCacheForTests, AVAILABLE_PROVIDERS_TTL_MS } from './desktop-router-providers'
+import { coreAutoUpdateInactiveReason } from './desktop-router-core-update'
 import { displayPath } from './desktop-router-settings'
 import { checkCoreCompat, detectAvailableCLIsAsync } from './core-compat'
 import { kimiAdapter } from './providers'
-import { initDesktopDb, addProject, removeProject as removeProjectFromDesktopDb, getProject, getDesktopSetting, setDesktopSetting, addAgent, getAgent, addWebhook, addProjectRepository, updateProjectRepository, removeProjectRepository } from './desktop-db'
-import { initDb } from './db'
-import type { ProjectRegistry, ProjectContext } from './project-registry'
-import type { WsMessage } from './types'
+import { initDesktopDb, addProject, removeProject as removeProjectFromDesktopDb, getProject, getDesktopSetting, setDesktopSetting, addWebhook, addProjectRepository, updateProjectRepository, removeProjectRepository } from './desktop-db'
+import type { ProjectRegistry } from './project-registry'
 import type { DbInstance } from './db'
 
 function createMockRegistry(desktopDb: DbInstance) {
@@ -75,10 +62,6 @@ function createMockRegistry(desktopDb: DbInstance) {
       const ctx = {
         project: row,
         db: {} as any,
-        queueManager: {} as any,
-        chatManager: {} as any,
-        setupManager: { isInstalling: vi.fn(() => false), isSettingUp: vi.fn(() => false) } as any,
-        proposalManager: {} as any,
         broadcast: vi.fn(),
       }
       contexts.set(opts.id, ctx)
@@ -352,11 +335,11 @@ describe('desktop-router', () => {
       expect(second.body.project.slug).toBe('frontend-2')
     })
 
-    it('includes has_specrails in response', async () => {
+    it('answers with the registered project only: nothing is installed, nothing reported about an installation', async () => {
       const { app } = createApp()
       const res = await request(app).post('/api/projects').send({ path: '/home/user/proj' })
       expect(res.status).toBe(201)
-      expect(res.body.has_specrails).toBeDefined()
+      expect(Object.keys(res.body)).toEqual(['project'])
     })
 
     it('broadcasts desktop.project_added on success', async () => {
@@ -455,16 +438,10 @@ describe('desktop-router', () => {
     })
   })
 
-  // ─── GET /state ─────────────────────────────────────────────────────────────
-
   describe('GET /api/state', () => {
-    it('returns state with project count', async () => {
-      addProject(desktopDb, { id: 'p1', slug: 'proj-1', name: 'Project 1', path: '/path/1' })
+    it('is gone: nothing reads the old app state summary', async () => {
       const { app } = createApp()
-      const res = await request(app).get('/api/state')
-      expect(res.status).toBe(200)
-      expect(res.body.projectCount).toBe(1)
-      expect(res.body.projects).toHaveLength(1)
+      expect((await request(app).get('/api/state')).status).toBe(404)
     })
   })
 
@@ -498,130 +475,6 @@ describe('desktop-router', () => {
       expect(registry.touchProject).toHaveBeenCalled()
     })
   })
-
-  // ─── GET /agents ────────────────────────────────────────────────────────────
-
-  describe('GET /api/agents', () => {
-    it('returns empty agents list', async () => {
-      const { app } = createApp()
-      const res = await request(app).get('/api/agents')
-      expect(res.status).toBe(200)
-      expect(res.body.agents).toEqual([])
-    })
-
-    it('returns registered agents', async () => {
-      addAgent(desktopDb, { id: 'a1', slug: 'my-agent', name: 'My Agent' })
-      const { app } = createApp()
-      const res = await request(app).get('/api/agents')
-      expect(res.status).toBe(200)
-      expect(res.body.agents).toHaveLength(1)
-      expect(res.body.agents[0].slug).toBe('my-agent')
-    })
-  })
-
-  // ─── GET /agents/:id ────────────────────────────────────────────────────────
-
-  describe('GET /api/agents/:id', () => {
-    it('returns 404 for non-existent agent', async () => {
-      const { app } = createApp()
-      const res = await request(app).get('/api/agents/nonexistent')
-      expect(res.status).toBe(404)
-    })
-
-    it('returns agent by ID', async () => {
-      addAgent(desktopDb, { id: 'a1', slug: 'my-agent', name: 'My Agent' })
-      const { app } = createApp()
-      const res = await request(app).get('/api/agents/a1')
-      expect(res.status).toBe(200)
-      expect(res.body.agent.id).toBe('a1')
-      expect(res.body.agent.status).toBe('idle')
-    })
-  })
-
-  // ─── POST /agents ────────────────────────────────────────────────────────────
-
-  describe('POST /api/agents', () => {
-    it('returns 400 when slug is missing', async () => {
-      const { app } = createApp()
-      const res = await request(app).post('/api/agents').send({ name: 'Foo' })
-      expect(res.status).toBe(400)
-      expect(res.body.error).toContain('slug is required')
-    })
-
-    it('returns 400 when name is missing', async () => {
-      const { app } = createApp()
-      const res = await request(app).post('/api/agents').send({ slug: 'foo' })
-      expect(res.status).toBe(400)
-      expect(res.body.error).toContain('name is required')
-    })
-
-    it('creates agent with required fields', async () => {
-      const { app } = createApp()
-      const res = await request(app).post('/api/agents').send({ slug: 'my-agent', name: 'My Agent' })
-      expect(res.status).toBe(201)
-      expect(res.body.agent.slug).toBe('my-agent')
-      expect(res.body.agent.name).toBe('My Agent')
-      expect(res.body.agent.status).toBe('idle')
-    })
-
-    it('creates agent with optional role and config', async () => {
-      const { app } = createApp()
-      const res = await request(app).post('/api/agents').send({
-        slug: 'dev-agent',
-        name: 'Dev Agent',
-        role: 'developer',
-        config: '{"key":"val"}',
-      })
-      expect(res.status).toBe(201)
-      expect(res.body.agent.role).toBe('developer')
-    })
-
-    it('returns 409 when slug is already registered', async () => {
-      addAgent(desktopDb, { id: 'a1', slug: 'my-agent', name: 'My Agent' })
-      const { app } = createApp()
-      const res = await request(app).post('/api/agents').send({ slug: 'my-agent', name: 'Other' })
-      expect(res.status).toBe(409)
-    })
-  })
-
-  // ─── PATCH /agents/:id ──────────────────────────────────────────────────────
-
-  describe('PATCH /api/agents/:id', () => {
-    it('returns 404 for non-existent agent', async () => {
-      const { app } = createApp()
-      const res = await request(app).patch('/api/agents/missing').send({ status: 'busy' })
-      expect(res.status).toBe(404)
-    })
-
-    it('updates agent status and current_job_id', async () => {
-      addAgent(desktopDb, { id: 'a1', slug: 'my-agent', name: 'My Agent' })
-      const { app } = createApp()
-      const res = await request(app)
-        .patch('/api/agents/a1')
-        .send({ status: 'busy', current_job_id: 'job-xyz' })
-      expect(res.status).toBe(200)
-      expect(res.body.agent.status).toBe('busy')
-      expect(res.body.agent.current_job_id).toBe('job-xyz')
-    })
-
-    it('persists updates to the DB', async () => {
-      addAgent(desktopDb, { id: 'a1', slug: 'my-agent', name: 'My Agent' })
-      const { app } = createApp()
-      await request(app).patch('/api/agents/a1').send({ name: 'Renamed' })
-      const row = getAgent(desktopDb, 'a1')
-      expect(row?.name).toBe('Renamed')
-    })
-
-    it('returns updated agent with no body changes', async () => {
-      addAgent(desktopDb, { id: 'a1', slug: 'my-agent', name: 'My Agent' })
-      const { app } = createApp()
-      const res = await request(app).patch('/api/agents/a1').send({})
-      expect(res.status).toBe(200)
-      expect(res.body.agent.id).toBe('a1')
-    })
-  })
-
-  // ─── GET /settings ─────────────────────────────────────────────────────────
 
   describe('GET /api/settings', () => {
     it('returns default port 4200', async () => {
@@ -657,53 +510,26 @@ describe('desktop-router', () => {
     })
   })
 
-  // ─── Specrails Agents defaults ─────────────────────────────────────────────
+  // ─── Provider model catalog ────────────────────────────────────────────────
 
-  describe('GET/PATCH /api/agent-defaults', () => {
-    it('GET returns empty settings + a full provider catalog', async () => {
+  describe('GET /api/provider-models', () => {
+    it('lists every registered provider with its models, default and efforts', async () => {
       const { app } = createApp()
-      const res = await request(app).get('/api/agent-defaults')
+      const res = await request(app).get('/api/provider-models')
       expect(res.status).toBe(200)
-      expect(res.body.settings).toEqual({ version: 1, providers: {} })
-      const ids = res.body.catalog.map((c: { id: string }) => c.id)
+      const ids = res.body.providers.map((c: { id: string }) => c.id)
       expect(ids).toEqual(expect.arrayContaining(['claude', 'codex', 'gemini', 'kimi']))
-      const claude = res.body.catalog.find((c: { id: string }) => c.id === 'claude')
-      expect(claude.perAgentModels).toBe(true)
-      expect(claude.baselineAgents).toEqual(['sr-architect', 'sr-developer', 'sr-reviewer'])
+      const claude = res.body.providers.find((c: { id: string }) => c.id === 'claude')
+      expect(claude).toMatchObject({ defaultModel: 'sonnet', supportsEffort: true })
+      expect(claude.effortsByModel.sonnet).toContain('high')
+      expect(claude.perAgentModels).toBeUndefined()
     })
+  })
 
-    it('PATCH persists a valid provider entry and echoes canonical settings', async () => {
-      const { app } = createApp()
-      const res = await request(app)
-        .patch('/api/agent-defaults')
-        .send({ providers: { claude: { custom: true, pipelineModel: 'opus', pipelineEffort: 'high', agentModels: { 'sr-reviewer': 'haiku' } } } })
-      expect(res.status).toBe(200)
-      expect(res.body.settings.providers.claude).toEqual({
-        custom: true,
-        pipelineModel: 'opus',
-        pipelineEffort: 'high',
-        agentModels: { 'sr-reviewer': 'haiku' },
-      })
-      const roundTrip = await request(app).get('/api/agent-defaults')
-      expect(roundTrip.body.settings.providers.claude.pipelineModel).toBe('opus')
-    })
-
-    it('PATCH rejects invalid payloads with the validation code', async () => {
-      const { app } = createApp()
-      const badBody = await request(app).patch('/api/agent-defaults').send({ nope: 1 })
-      expect(badBody.status).toBe(400)
-      expect(badBody.body.error).toBe('invalid_body')
-      const badModel = await request(app)
-        .patch('/api/agent-defaults')
-        .send({ providers: { claude: { custom: true, pipelineModel: '!!' } } })
-      expect(badModel.status).toBe(400)
-      expect(badModel.body.error).toBe('invalid_model')
-      const perAgent = await request(app)
-        .patch('/api/agent-defaults')
-        .send({ providers: { codex: { custom: true, agentModels: { 'sr-architect': 'gpt-5.5' } } } })
-      expect(perAgent.status).toBe(400)
-      expect(perAgent.body.error).toBe('per_agent_not_supported')
-    })
+  it('no longer serves the stored agent defaults', async () => {
+    const { app } = createApp()
+    expect((await request(app).get('/api/agent-defaults')).status).toBe(404)
+    expect((await request(app).patch('/api/agent-defaults').send({ providers: {} })).status).toBe(404)
   })
 
   // ─── External MCP servers ──────────────────────────────────────────────────
@@ -821,6 +647,23 @@ describe('desktop-router', () => {
       expect(getDesktopSetting(desktopDb, 'port')).toBe('9090')
     })
 
+    it('automatic session renewal: the defaults until changed, only the changed keys stored, bad values refused', async () => {
+      const { app } = createApp()
+      const initial = (await request(app).get('/api/settings')).body
+      expect(initial.sessionRenewal).toBeNull()
+      expect(initial.sessionRenewalEffective).toEqual({ mode: 'step-boundary', atPercent: 60, atTokens: 200_000 })
+      expect((await request(app).put('/api/settings').send({ sessionRenewal: { atTokens: 150_000 } })).status).toBe(200)
+      expect(getDesktopSetting(desktopDb, 'session_renewal')).toBe('{"atTokens":150000}')
+      expect((await request(app).get('/api/settings')).body).toMatchObject({ sessionRenewal: { atTokens: 150_000 }, sessionRenewalEffective: { mode: 'step-boundary', atPercent: 60, atTokens: 150_000 } })
+      const bad = await request(app).put('/api/settings').send({ sessionRenewal: { atPercent: 101 }, port: 9191 })
+      expect(bad.status).toBe(400)
+      expect(getDesktopSetting(desktopDb, 'port')).not.toBe('9191')
+      // How a paused Intent resumed is no longer a setting.
+      expect((await request(app).put('/api/settings').send({ sessionRenewal: { resumeWith: 'history' } })).status).toBe(400)
+      await request(app).put('/api/settings').send({ sessionRenewal: null })
+      expect(getDesktopSetting(desktopDb, 'session_renewal')).toBeUndefined()
+    })
+
     it('returns ok even with empty body', async () => {
       const { app } = createApp()
       const res = await request(app).put('/api/settings').send({})
@@ -842,13 +685,16 @@ describe('desktop-router', () => {
     })
   })
 
-  // ─── GET /recent-jobs ───────────────────────────────────────────────────────
-
-  describe('GET/PATCH /api/budget — weekly, monthly and per-run caps (CD5)', () => {
+  describe('GET/PATCH /api/budget — weekly and monthly limits (CD5)', () => {
     it('sets, reads back, validates and clears the app-wide caps', async () => {
       const { app } = createApp()
-      expect((await request(app).patch('/api/budget').send({ desktopWeeklyBudgetUsd: 40, desktopMonthlyBudgetUsd: 150, runCapUsd: 4 })).status).toBe(200)
-      expect((await request(app).get('/api/budget')).body).toMatchObject({ desktopWeeklyBudgetUsd: 40, desktopMonthlyBudgetUsd: 150, runCapUsd: 4 })
+      expect((await request(app).patch('/api/budget').send({ desktopWeeklyBudgetUsd: 40, desktopMonthlyBudgetUsd: 150, runCapUsd: 4, costAlertThresholdUsd: 2 })).status).toBe(200)
+      const read = (await request(app).get('/api/budget')).body
+      expect(read).toMatchObject({ desktopWeeklyBudgetUsd: 40, desktopMonthlyBudgetUsd: 150 })
+      // The per-run cap and the cost alert are gone: neither reported nor stored.
+      expect(read).not.toHaveProperty('runCapUsd')
+      expect(read).not.toHaveProperty('costAlertThresholdUsd')
+      expect(getDesktopSetting(desktopDb, 'cost_alert_threshold_usd')).toBeUndefined()
       expect(getDesktopSetting(desktopDb, 'desktop_weekly_budget_usd')).toBe('40')
       const bad = await request(app).patch('/api/budget').send({ desktopMonthlyBudgetUsd: -1 })
       expect(bad.status).toBe(400)
@@ -863,70 +709,12 @@ describe('desktop-router', () => {
       vi.mocked(registry.desktopCapStatuses).mockReturnValue([{ scope: 'desktop', period: 'month', budgetUsd: 100, spentUsd: 12, exhausted: false, resetsAt: '2026-11-01T00:00:00.000Z' }])
       const res = await request(app).get('/api/budget/caps')
       expect(res.status).toBe(200)
-      expect(res.body.config).toEqual({ day: null, week: null, month: 100, run: null })
+      expect(res.body.config).toEqual({ day: null, week: null, month: 100 })
       expect(res.body.caps).toHaveLength(1)
       expect(res.body.spend.month).toMatchObject({ usd: 0, byProvider: [] })
       expect(res.body.projection).toBeNull()
     })
   })
-
-  describe('GET /api/recent-jobs', () => {
-    it('returns empty list when no projects have jobs', async () => {
-      const { app } = createApp()
-      const res = await request(app).get('/api/recent-jobs')
-      expect(res.status).toBe(200)
-      expect(res.body.jobs).toEqual([])
-    })
-
-    it('returns jobs from project contexts', async () => {
-      const { app, contexts } = createApp()
-      const today = new Date().toISOString().slice(0, 10)
-      const db = initDb(':memory:')
-      db.prepare(`
-        INSERT INTO jobs (id, command, started_at, status, total_cost_usd)
-        VALUES (?, 'implement', ?, 'completed', 0.01)
-      `).run('job-1', `${today}T10:00:00.000Z`)
-
-      contexts.set('p1', {
-        project: { id: 'p1', name: 'TestProj', slug: 'testproj', path: '/tmp', db_path: ':memory:', added_at: '', last_seen_at: '' },
-        db,
-        queueManager: {} as any,
-        chatManager: {} as any,
-        setupManager: { isInstalling: vi.fn(() => false), isSettingUp: vi.fn(() => false) } as any,
-        proposalManager: {} as any,
-        broadcast: vi.fn(),
-      })
-
-      const res = await request(app).get('/api/recent-jobs')
-      expect(res.status).toBe(200)
-      expect(res.body.jobs).toHaveLength(1)
-      expect(res.body.jobs[0].projectId).toBe('p1')
-      expect(res.body.jobs[0].projectName).toBe('TestProj')
-    })
-
-    it('respects limit query param', async () => {
-      const { app, contexts } = createApp()
-      const today = new Date().toISOString().slice(0, 10)
-      const db = initDb(':memory:')
-      for (let i = 0; i < 5; i++) {
-        db.prepare(`
-          INSERT INTO jobs (id, command, started_at, status)
-          VALUES (?, 'implement', ?, 'completed')
-        `).run(`job-${i}`, `${today}T0${i}:00:00.000Z`)
-      }
-      contexts.set('p1', {
-        project: { id: 'p1', name: 'P', slug: 'p', path: '/tmp', db_path: ':memory:', added_at: '', last_seen_at: '' },
-        db,
-        queueManager: {} as any, chatManager: {} as any, setupManager: {} as any, proposalManager: {} as any, broadcast: vi.fn(),
-      })
-
-      const res = await request(app).get('/api/recent-jobs?limit=3')
-      expect(res.status).toBe(200)
-      expect(res.body.jobs).toHaveLength(3)
-    })
-  })
-
-  // ─── GET /api/cli-status ────────────────────────────────────────────────
 
   describe('GET /api/cli-status', () => {
     it('returns provider and version from getCLIStatus', async () => {
@@ -1003,14 +791,14 @@ describe('desktop-router', () => {
         } as never)
         res = await request(app).get('/api/available-providers')
         expect(res.body.lmstudio).toBe(true)
-        expect(res.body.tiers).toContain('full')
+        expect(res.body).not.toHaveProperty('tiers')
       } finally {
         unregisterAdapter('lmstudio')
         vi.mocked(detectAvailableCLIsAsync).mockResolvedValue({ claude: true, codex: false, gemini: false })
       }
     })
 
-    it('gates detected Kimi on Core rendering support and returns remediation', async () => {
+    it('enables a ready Kimi whatever Core advertises about rendering skills (nothing is installed into projects)', async () => {
       vi.mocked(detectAvailableCLIsAsync).mockResolvedValue({
         claude: false,
         codex: false,
@@ -1025,31 +813,10 @@ describe('desktop-router', () => {
       const { app } = createApp()
       const res = await request(app).get('/api/available-providers')
       expect(res.status).toBe(200)
-      expect(res.body.kimi).toBe(false)
-      expect(res.body.providerIssues.kimi).toMatchObject({
-        code: 'core_provider_unsupported',
-      })
-      expect(res.body.launchDescriptors.kimi).toEqual({ command: 'kimi', args: [] })
-      expect(res.body.tiers).toEqual(['quick'])
-    })
-
-    it('enables detected Kimi when bundled Core advertises providers.kimi', async () => {
-      vi.mocked(detectAvailableCLIsAsync).mockResolvedValue({
-        claude: false,
-        codex: false,
-        gemini: false,
-        kimi: true,
-      })
-      vi.mocked(checkCoreCompat).mockResolvedValue({
-        compatible: true,
-        contractFound: true,
-        supportedProviders: ['kimi'],
-      } as never)
-      const { app } = createApp()
-      const res = await request(app).get('/api/available-providers')
       expect(res.body.kimi).toBe(true)
       expect(res.body.providerIssues.kimi).toBeUndefined()
-      expect(res.body.tiers).toEqual(['quick', 'full'])
+      expect(res.body.launchDescriptors.kimi).toEqual({ command: 'kimi', args: [] })
+      expect(res.body).not.toHaveProperty('tiers')
     })
 
     it('does not advertise a detected Kimi binary below the supported 0.27 floor', async () => {
@@ -1074,7 +841,6 @@ describe('desktop-router', () => {
         code: 'provider_cli_outdated',
         message: expect.stringMatching(/0\.27\.0/),
       })
-      expect(res.body.tiers).toEqual(['quick'])
     })
 
     it('does not advertise a Kimi shim that exists but cannot execute', async () => {
@@ -1127,30 +893,11 @@ describe('desktop-router', () => {
   // ─── POST /projects — provider validation ───────────────────────────────────
 
   describe('POST /api/projects — provider field', () => {
-    it('refuses a partial Kimi project when Core cannot render Kimi skills', async () => {
+    it('accepts Kimi whatever Core advertises about rendering skills', async () => {
       vi.mocked(checkCoreCompat).mockResolvedValue({
         compatible: true,
         contractFound: true,
         supportedProviders: [],
-      } as never)
-      const { app } = createApp()
-      const res = await request(app).post('/api/projects').send({
-        path: '/home/user/kimi-old-core',
-        provider: 'kimi',
-      })
-      expect(res.status).toBe(409)
-      expect(res.body).toMatchObject({
-        code: 'core_provider_unsupported',
-        provider: 'kimi',
-      })
-      expect(res.body.error).toMatch(/update|reinstall/i)
-    })
-
-    it('accepts Kimi when Core advertises providers.kimi', async () => {
-      vi.mocked(checkCoreCompat).mockResolvedValue({
-        compatible: true,
-        contractFound: true,
-        supportedProviders: ['kimi'],
       } as never)
       const { app } = createApp()
       const res = await request(app).post('/api/projects').send({
@@ -1327,72 +1074,15 @@ describe('desktop-router', () => {
     })
   })
 
-  // ─── GET /api/core-compat ───────────────────────────────────────────────
-
-  describe('GET /api/core-compat', () => {
-    it('returns compatibility result', async () => {
-      const { app } = createApp()
-      const res = await request(app).get('/api/core-compat')
-      expect(res.status).toBe(200)
-      expect(res.body.compatible).toBe(true)
-    })
-  })
-
   // ─── PUT /api/settings — additional fields ──────────────────────────────
 
   describe('PUT /api/settings — extended fields', () => {
-    it('updates specrailsTechUrl', async () => {
-      const { app } = createApp()
-      const res = await request(app)
-        .put('/api/settings')
-        .send({ specrailsTechUrl: 'http://my-specrails.internal' })
-      expect(res.status).toBe(200)
-      expect(res.body.ok).toBe(true)
-      expect(getDesktopSetting(desktopDb, 'specrails_tech_url')).toBe('http://my-specrails.internal')
-    })
-
-    it('ignores non-string specrailsTechUrl', async () => {
-      const { app } = createApp()
-      const res = await request(app)
-        .put('/api/settings')
-        .send({ specrailsTechUrl: 42 })
-      expect(res.status).toBe(200)
-      // Should not have been saved
-      expect(getDesktopSetting(desktopDb, 'specrails_tech_url')).toBeUndefined()
-    })
-
-    it('sets costAlertThresholdUsd', async () => {
-      const { app } = createApp()
-      const res = await request(app)
-        .put('/api/settings')
-        .send({ costAlertThresholdUsd: 5.0 })
-      expect(res.status).toBe(200)
-      expect(getDesktopSetting(desktopDb, 'cost_alert_threshold_usd')).toBe('5')
-    })
-
-    it('clears costAlertThresholdUsd when null', async () => {
-      setDesktopSetting(desktopDb, 'cost_alert_threshold_usd', '5')
-      const { app } = createApp()
-      const res = await request(app)
-        .put('/api/settings')
-        .send({ costAlertThresholdUsd: null })
-      expect(res.status).toBe(200)
-      expect(getDesktopSetting(desktopDb, 'cost_alert_threshold_usd')).toBeUndefined()
-    })
-
-    it('returns costAlertThresholdUsd from GET /settings', async () => {
+    it('no longer reports nor stores the cost alert', async () => {
       setDesktopSetting(desktopDb, 'cost_alert_threshold_usd', '10.5')
       const { app } = createApp()
-      const res = await request(app).get('/api/settings')
-      expect(res.status).toBe(200)
-      expect(res.body.costAlertThresholdUsd).toBe(10.5)
-    })
-
-    it('returns null costAlertThresholdUsd when not set', async () => {
-      const { app } = createApp()
-      const res = await request(app).get('/api/settings')
-      expect(res.status).toBe(200)
-      expect(res.body.costAlertThresholdUsd).toBeNull()
+      expect((await request(app).get('/api/settings')).body).not.toHaveProperty('costAlertThresholdUsd')
+      expect((await request(app).put('/api/settings').send({ costAlertThresholdUsd: 5 })).status).toBe(200)
+      expect(getDesktopSetting(desktopDb, 'cost_alert_threshold_usd')).toBe('10.5')
     })
 
     it('defaults the app-wide "Allow sub-agents" to on, writes it and notifies only on change', async () => {
@@ -1434,34 +1124,41 @@ describe('desktop-router', () => {
       expect((await request(app).get('/api/settings')).body.subagentRuntime).toBeNull()
     })
 
-    it('keeps the automatic continuation setting, on by default', async () => {
-      const { app } = createApp()
-      expect((await request(app).get('/api/settings')).body.autoContinueRuns).toBe(true)
-      expect((await request(app).put('/api/settings').send({ autoContinueRuns: false })).status).toBe(200)
-      expect((await request(app).get('/api/settings')).body.autoContinueRuns).toBe(false)
-      expect((await request(app).put('/api/settings').send({ autoContinueRuns: 'no' })).status).toBe(400)
-      expect((await request(app).get('/api/settings')).body.autoContinueRuns).toBe(false)
-    })
-
-    it('keeps the keep-awake mode and the restart resume setting, both on by default, and applies the mode at once', async () => {
+    it('keeps the keep-awake mode, on while work runs by default, and applies the mode at once', async () => {
       const { setPowerController } = await import('./modules/power')
       const refresh = vi.fn()
       setPowerController({ refresh } as never)
       try {
         const { app } = createApp()
-        expect((await request(app).get('/api/settings')).body).toMatchObject({ keepAwake: 'runs', resumeRunsAfterRestart: true })
-        expect((await request(app).put('/api/settings').send({ keepAwake: 'off', resumeRunsAfterRestart: false })).status).toBe(200)
-        expect((await request(app).get('/api/settings')).body).toMatchObject({ keepAwake: 'off', resumeRunsAfterRestart: false })
+        expect((await request(app).get('/api/settings')).body).toMatchObject({ keepAwake: 'runs' })
+        expect((await request(app).put('/api/settings').send({ keepAwake: 'off' })).status).toBe(200)
+        expect((await request(app).get('/api/settings')).body).toMatchObject({ keepAwake: 'off' })
         expect(refresh).toHaveBeenCalledTimes(1)
         // A value it does not know writes nothing, not even the valid half of the request.
-        expect((await request(app).put('/api/settings').send({ keepAwake: 'sometimes', resumeRunsAfterRestart: true })).status).toBe(400)
-        expect((await request(app).put('/api/settings').send({ keepAwake: 'always', resumeRunsAfterRestart: 'yes' })).status).toBe(400)
-        expect((await request(app).get('/api/settings')).body).toMatchObject({ keepAwake: 'off', resumeRunsAfterRestart: false })
+        expect((await request(app).put('/api/settings').send({ keepAwake: 'sometimes', port: 4300 })).status).toBe(400)
+        expect((await request(app).put('/api/settings').send({ keepAwake: 'always', allowSubagents: 'yes' })).status).toBe(400)
+        expect((await request(app).get('/api/settings')).body).toMatchObject({ keepAwake: 'off' })
+        expect(getDesktopSetting(desktopDb, 'port')).toBeUndefined()
         expect(refresh).toHaveBeenCalledTimes(1)
         // Another setting alone leaves the assertion untouched.
-        expect((await request(app).put('/api/settings').send({ autoContinueRuns: true })).status).toBe(200)
+        expect((await request(app).put('/api/settings').send({ allowSubagents: false })).status).toBe(200)
         expect(refresh).toHaveBeenCalledTimes(1)
       } finally { setPowerController(null) }
+    })
+
+    it('no longer reports nor stores the removed run settings', async () => {
+      const { app } = createApp()
+      const removed = ['specrailsTechUrl', 'autoContinueRuns', 'resumeOnDailyReset', 'resumeRunsAfterRestart', 'mobileFlowsOutsideIntent', 'roleRouting']
+      const before = (await request(app).get('/api/settings')).body
+      for (const field of removed) expect(before).not.toHaveProperty(field)
+      const res = await request(app).put('/api/settings').send({
+        specrailsTechUrl: 'http://my-specrails.internal', autoContinueRuns: false, resumeOnDailyReset: false,
+        resumeRunsAfterRestart: false, mobileFlowsOutsideIntent: true, roleRouting: 'tiered',
+      })
+      expect(res.status).toBe(200)
+      const after = (await request(app).get('/api/settings')).body
+      for (const field of removed) expect(after).not.toHaveProperty(field)
+      for (const key of ['specrails_tech_url', 'agent_role_routing']) expect(getDesktopSetting(desktopDb, key)).toBeUndefined()
     })
 
     it('rejects a non-boolean allowSubagents without writing anything', async () => {
@@ -1472,121 +1169,6 @@ describe('desktop-router', () => {
       expect(getDesktopSetting(desktopDb, 'port')).toBeUndefined()
     })
   })
-
-  // ─── specrails-tech proxy routes ────────────────────────────────────────────
-
-  describe('GET /api/specrails-tech/status', () => {
-    it('returns connected:true when service is reachable', async () => {
-      mockSpecrailsTechClient.health.mockResolvedValue({ connected: true, data: { status: 'ok' } })
-      const { app } = createApp()
-      const res = await request(app).get('/api/specrails-tech/status')
-      expect(res.status).toBe(200)
-      expect(res.body.connected).toBe(true)
-      expect(res.body.data.status).toBe('ok')
-    })
-
-    it('returns connected:false when service is unreachable', async () => {
-      mockSpecrailsTechClient.health.mockResolvedValue({ connected: false, error: 'ECONNREFUSED' })
-      const { app } = createApp()
-      const res = await request(app).get('/api/specrails-tech/status')
-      expect(res.status).toBe(200)
-      expect(res.body.connected).toBe(false)
-      expect(res.body.error).toBeDefined()
-    })
-  })
-
-  describe('GET /api/specrails-tech/agents', () => {
-    it('returns agents list when connected', async () => {
-      mockSpecrailsTechClient.listAgents.mockResolvedValue({ connected: true, data: [{ slug: 'cto' }] })
-      const { app } = createApp()
-      const res = await request(app).get('/api/specrails-tech/agents')
-      expect(res.status).toBe(200)
-      expect(res.body.connected).toBe(true)
-      expect(res.body.data).toHaveLength(1)
-    })
-
-    it('returns empty data when disconnected', async () => {
-      mockSpecrailsTechClient.listAgents.mockResolvedValue({ connected: false, error: 'offline' })
-      const { app } = createApp()
-      const res = await request(app).get('/api/specrails-tech/agents')
-      expect(res.status).toBe(200)
-      expect(res.body.connected).toBe(false)
-      expect(res.body.data).toEqual([])
-    })
-  })
-
-  describe('GET /api/specrails-tech/agents/:slug', () => {
-    it('returns agent detail when connected', async () => {
-      mockSpecrailsTechClient.getAgent.mockResolvedValue({ connected: true, data: { slug: 'cto', name: 'CTO' } })
-      const { app } = createApp()
-      const res = await request(app).get('/api/specrails-tech/agents/cto')
-      expect(res.status).toBe(200)
-      expect(res.body.connected).toBe(true)
-      expect(res.body.data.slug).toBe('cto')
-    })
-
-    it('returns 503 when disconnected', async () => {
-      mockSpecrailsTechClient.getAgent.mockResolvedValue({ connected: false, error: 'offline' })
-      const { app } = createApp()
-      const res = await request(app).get('/api/specrails-tech/agents/cto')
-      expect(res.status).toBe(503)
-      expect(res.body.connected).toBe(false)
-    })
-  })
-
-  describe('GET /api/specrails-tech/docs', () => {
-    it('returns docs list when connected', async () => {
-      mockSpecrailsTechClient.listDocs.mockResolvedValue({ connected: true, data: [{ page: 'intro' }] })
-      const { app } = createApp()
-      const res = await request(app).get('/api/specrails-tech/docs')
-      expect(res.status).toBe(200)
-      expect(res.body.connected).toBe(true)
-      expect(res.body.data).toHaveLength(1)
-    })
-
-    it('returns empty data when disconnected', async () => {
-      mockSpecrailsTechClient.listDocs.mockResolvedValue({ connected: false, error: 'offline' })
-      const { app } = createApp()
-      const res = await request(app).get('/api/specrails-tech/docs')
-      expect(res.status).toBe(200)
-      expect(res.body.data).toEqual([])
-    })
-  })
-
-  describe('GET /api/specrails-tech/docs/:page', () => {
-    it('returns doc detail when connected', async () => {
-      mockSpecrailsTechClient.getDoc.mockResolvedValue({ connected: true, data: { page: 'intro', content: '...' } })
-      const { app } = createApp()
-      const res = await request(app).get('/api/specrails-tech/docs/intro')
-      expect(res.status).toBe(200)
-      expect(res.body.connected).toBe(true)
-      expect(res.body.data.page).toBe('intro')
-    })
-
-    it('returns 503 when disconnected', async () => {
-      mockSpecrailsTechClient.getDoc.mockResolvedValue({ connected: false, error: 'offline' })
-      const { app } = createApp()
-      const res = await request(app).get('/api/specrails-tech/docs/intro')
-      expect(res.status).toBe(503)
-    })
-  })
-
-  // ─── PATCH /agents/:id — extended fields ────────────────────────────────────
-
-  describe('PATCH /api/agents/:id — extended fields', () => {
-    it('updates last_heartbeat_at and config', async () => {
-      addAgent(desktopDb, { id: 'a2', slug: 'extended-agent', name: 'Extended' })
-      const { app } = createApp()
-      const heartbeat = new Date().toISOString()
-      const res = await request(app)
-        .patch('/api/agents/a2')
-        .send({ last_heartbeat_at: heartbeat, config: '{"model":"claude"}' })
-      expect(res.status).toBe(200)
-      expect(res.body.agent.last_heartbeat_at).toBe(heartbeat)
-    })
-  })
-
-  // ─── Webhook routes ──────────────────────────────────────────────────────────
 
   describe('GET /api/webhooks', () => {
     it('returns empty list when no webhooks exist', async () => {
@@ -1601,7 +1183,7 @@ describe('desktop-router', () => {
         id: 'wh-1',
         projectId: null,
         url: 'https://example.com/hook',
-        events: ['job.completed'],
+        events: ['spec.delivered'],
         secret: 'stored-secret',
       })
       const { app } = createApp()
@@ -1617,7 +1199,7 @@ describe('desktop-router', () => {
   describe('POST /api/webhooks', () => {
     it('returns 400 when url is missing', async () => {
       const { app } = createApp()
-      const res = await request(app).post('/api/webhooks').send({ events: ['job.completed'] })
+      const res = await request(app).post('/api/webhooks').send({ events: ['spec.delivered'] })
       expect(res.status).toBe(400)
       expect(res.body.error).toContain('url is required')
     })
@@ -1645,19 +1227,28 @@ describe('desktop-router', () => {
       expect(res.status).toBe(201)
       expect(res.body.webhook.url).toBe('https://example.com/hook')
       const events = JSON.parse(res.body.webhook.events)
-      expect(events).toContain('job.completed')
-      expect(events).toContain('job.failed')
+      expect(events).toEqual(['spec.delivered', 'spec.stopped', 'spec.discarded'])
     })
 
     it('creates webhook with custom events', async () => {
       const { app } = createApp()
       const res = await request(app)
         .post('/api/webhooks')
-        .send({ url: 'https://example.com/hook', events: ['job.completed', 'daily_budget_exceeded'] })
+        .send({ url: 'https://example.com/hook', events: ['spec.started', 'spec.closed', 'job.completed', 'daily_budget_exceeded'] })
       expect(res.status).toBe(201)
+      // Only the Spec events are kept: removed run events are dropped, not stored.
       const events = JSON.parse(res.body.webhook.events)
-      expect(events).toContain('job.completed')
-      expect(events).toContain('daily_budget_exceeded')
+      expect(events).toEqual(['spec.started', 'spec.closed'])
+    })
+
+    it('rejects a webhook that only names removed run events', async () => {
+      const { app } = createApp()
+      const res = await request(app)
+        .post('/api/webhooks')
+        .send({ url: 'https://example.com/hook', events: ['job.completed', 'job.failed', 'job.canceled'] })
+      expect(res.status).toBe(400)
+      expect(res.body.error).toContain('valid event')
+      expect((await request(app).get('/api/webhooks')).body.webhooks).toEqual([])
     })
 
     it('creates webhook with secret', async () => {
@@ -1805,7 +1396,7 @@ describe('desktop-router', () => {
     })
 
     it('updates webhook url', async () => {
-      addWebhook(desktopDb, { id: 'wh-1', projectId: null, url: 'https://old.example.com/hook', events: ['job.completed'] })
+      addWebhook(desktopDb, { id: 'wh-1', projectId: null, url: 'https://old.example.com/hook', events: ['spec.delivered'] })
       const { app } = createApp()
       const res = await request(app)
         .patch('/api/webhooks/wh-1')
@@ -1815,7 +1406,7 @@ describe('desktop-router', () => {
     })
 
     it('updates webhook enabled flag', async () => {
-      addWebhook(desktopDb, { id: 'wh-1', projectId: null, url: 'https://example.com/hook', events: ['job.completed'] })
+      addWebhook(desktopDb, { id: 'wh-1', projectId: null, url: 'https://example.com/hook', events: ['spec.delivered'] })
       const { app } = createApp()
       const res = await request(app).patch('/api/webhooks/wh-1').send({ enabled: false })
       expect(res.status).toBe(200)
@@ -1823,18 +1414,20 @@ describe('desktop-router', () => {
     })
 
     it('updates webhook events', async () => {
-      addWebhook(desktopDb, { id: 'wh-1', projectId: null, url: 'https://example.com/hook', events: ['job.completed'] })
+      addWebhook(desktopDb, { id: 'wh-1', projectId: null, url: 'https://example.com/hook', events: ['spec.delivered'] })
       const { app } = createApp()
       const res = await request(app)
         .patch('/api/webhooks/wh-1')
-        .send({ events: ['job.failed', 'daily_budget_exceeded'] })
+        .send({ events: ['spec.stopped', 'daily_budget_exceeded'] })
       expect(res.status).toBe(200)
       const events = JSON.parse(res.body.webhook.events)
-      expect(events).toContain('job.failed')
+      expect(events).toEqual(['spec.stopped'])
+      const listed = (await request(app).get('/api/webhooks')).body.webhooks[0]
+      expect(JSON.parse(listed.events)).toEqual(['spec.stopped'])
     })
 
     it('updates webhook secret', async () => {
-      addWebhook(desktopDb, { id: 'wh-1', projectId: null, url: 'https://example.com/hook', events: ['job.completed'] })
+      addWebhook(desktopDb, { id: 'wh-1', projectId: null, url: 'https://example.com/hook', events: ['spec.delivered'] })
       const { app } = createApp()
       const res = await request(app).patch('/api/webhooks/wh-1').send({ secret: 'new-secret' })
       expect(res.status).toBe(200)
@@ -1843,7 +1436,7 @@ describe('desktop-router', () => {
     })
 
     it('rejects updated webhook urls that target private IPs', async () => {
-      addWebhook(desktopDb, { id: 'wh-1', projectId: null, url: 'https://example.com/hook', events: ['job.completed'] })
+      addWebhook(desktopDb, { id: 'wh-1', projectId: null, url: 'https://example.com/hook', events: ['spec.delivered'] })
       const { app } = createApp()
       const res = await request(app)
         .patch('/api/webhooks/wh-1')
@@ -1854,7 +1447,7 @@ describe('desktop-router', () => {
 
     // BUG-WEBHOOK-01: the DNS-rebinding gate applies to updates too.
     it('rejects an updated url whose host DNS-resolves to a private address', async () => {
-      addWebhook(desktopDb, { id: 'wh-1', projectId: null, url: 'https://example.com/hook', events: ['job.completed'] })
+      addWebhook(desktopDb, { id: 'wh-1', projectId: null, url: 'https://example.com/hook', events: ['spec.delivered'] })
       dnsLookupSpy.mockResolvedValue([{ address: '10.0.0.5', family: 4 }] as any)
       const { app } = createApp()
       const res = await request(app)
@@ -1865,7 +1458,7 @@ describe('desktop-router', () => {
     })
 
     it('rejects an updated url that is a decimal-encoded loopback', async () => {
-      addWebhook(desktopDb, { id: 'wh-1', projectId: null, url: 'https://example.com/hook', events: ['job.completed'] })
+      addWebhook(desktopDb, { id: 'wh-1', projectId: null, url: 'https://example.com/hook', events: ['spec.delivered'] })
       const { app } = createApp()
       const res = await request(app)
         .patch('/api/webhooks/wh-1')
@@ -1883,7 +1476,7 @@ describe('desktop-router', () => {
     })
 
     it('deletes existing webhook', async () => {
-      addWebhook(desktopDb, { id: 'wh-1', projectId: null, url: 'https://example.com/hook', events: ['job.completed'] })
+      addWebhook(desktopDb, { id: 'wh-1', projectId: null, url: 'https://example.com/hook', events: ['spec.delivered'] })
       const { app } = createApp()
       const deleteRes = await request(app).delete('/api/webhooks/wh-1')
       expect(deleteRes.status).toBe(200)
@@ -1906,7 +1499,7 @@ describe('desktop-router', () => {
       const fetchMock = vi.fn().mockResolvedValue({ ok: true })
       vi.stubGlobal('fetch', fetchMock)
 
-      addWebhook(desktopDb, { id: 'wh-1', projectId: null, url: 'https://example.com/hook', events: ['job.completed'] })
+      addWebhook(desktopDb, { id: 'wh-1', projectId: null, url: 'https://example.com/hook', events: ['spec.delivered'] })
       const { app } = createApp()
       const res = await request(app).post('/api/webhooks/wh-1/test')
       expect(res.status).toBe(200)
@@ -2234,6 +1827,36 @@ describe('desktop-router', () => {
     })
   })
 
+  describe('automatic Core updates', () => {
+    it('are on by default, persist through PUT /api/settings and reject a non-boolean', async () => {
+      const { app } = createApp()
+      expect((await request(app).get('/api/settings')).body.coreAutoUpdate).toBe(true)
+      expect((await request(app).put('/api/settings').send({ coreAutoUpdate: 'no' })).status).toBe(400)
+      expect(getDesktopSetting(desktopDb, 'core_auto_update')).toBeUndefined()
+      expect((await request(app).put('/api/settings').send({ coreAutoUpdate: false })).status).toBe(200)
+      expect((await request(app).get('/api/settings')).body.coreAutoUpdate).toBe(false)
+      expect((await request(app).get('/api/core-update/status')).body.autoUpdate).toMatchObject({ enabled: false, active: false })
+    })
+
+    it('report why they do not run in a build without a bundled Core or with a developer Core', async () => {
+      const keys = ['SPECRAILS_BUNDLED_CORE_PATH', 'SPECRAILS_CORE_BIN', 'SPECRAILS_CORE_RUNTIME_PATH'] as const
+      const prev = Object.fromEntries(keys.map((key) => [key, process.env[key]]))
+      try {
+        for (const key of keys) delete process.env[key]
+        const plain = (await request(createApp().app).get('/api/core-update/status')).body
+        expect(plain.autoUpdate).toMatchObject({ enabled: true, active: false, inactiveReason: 'not-packaged' })
+        expect(plain.desktopLevel).toBeGreaterThanOrEqual(1)
+        process.env.SPECRAILS_CORE_RUNTIME_PATH = '/tmp/dev-core/dist/agent-runtime/index.js'
+        expect(coreAutoUpdateInactiveReason()).toBe('developer-core')
+        expect((await request(createApp().app).get('/api/core-update/status')).body.autoUpdate.inactiveReason).toBe('developer-core')
+      } finally {
+        for (const key of keys) {
+          if (prev[key] === undefined) delete process.env[key]
+          else process.env[key] = prev[key]
+        }
+      }
+    })
+  })
 
   // ─── API version + release channel ──────────────────────────────────────────
 
@@ -2274,7 +1897,6 @@ describe('desktop-router', () => {
     it('returns API, app, Core and contract versions plus the channel manifest', async () => {
       vi.mocked(checkCoreCompat).mockResolvedValueOnce({
         compatible: true, coreVersion: '6.6.5', desktopVersion: '2.64.2', contractFound: true, contractSchemaVersion: '5.2',
-        missingCheckpoints: [], extraCheckpoints: [], missingCommands: [], extraCommands: [], supportedProviders: [],
       })
       setDesktopSetting(desktopDb, 'update_channel', 'stable')
       const { app } = createApp()

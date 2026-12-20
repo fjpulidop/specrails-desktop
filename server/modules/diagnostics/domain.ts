@@ -14,7 +14,7 @@
 
 // ─── Crash markers ───────────────────────────────────────────────────────────
 
-export type CrashOutcome = 'restarted' | 'stopped'
+type CrashOutcome = 'restarted' | 'stopped'
 
 /** One unexpected sidecar exit, as written by the desktop host (schema version 1). */
 export interface CrashMarker {
@@ -84,11 +84,11 @@ export function parseCrashMarker(raw: unknown): CrashMarker | null {
 }
 
 /** Oldest first. */
-export function sortCrashMarkers(markers: CrashMarker[]): CrashMarker[] {
+function sortCrashMarkers(markers: CrashMarker[]): CrashMarker[] {
   return [...markers].sort((a, b) => a.atMs - b.atMs || a.id.localeCompare(b.id))
 }
 
-export function toCrashNotice(marker: CrashMarker): CrashNotice {
+function toCrashNotice(marker: CrashMarker): CrashNotice {
   const { id, atMs, outcome, exitCode, signal, uptimeMs, wasReady, recentRestarts, maxRestarts } = marker
   return { id, atMs, outcome, exitCode, signal, uptimeMs, wasReady, recentRestarts, maxRestarts }
 }
@@ -112,10 +112,41 @@ export interface StallRecord {
   /** Epoch ms when the stall was observed (its end). */
   atMs: number
   durationMs: number
-  /** The request whose synchronous work blocked the loop, when one did. */
+  /**
+   * The synchronous work (a request, or a measured server task) that blocked
+   * the loop, when one long enough to explain at least half of the stall ran
+   * in its window; null when nothing measured does.
+   */
   operation: string | null
+  /** How many ms of the stall `operation` accounts for (absent when null). */
+  attributedMs?: number
   /** Event-loop utilization of the window that contained the stall (0..1). */
   utilization: number | null
+}
+
+/** Synchronous work of one kind over a window (each run of at least 50 ms). */
+export interface OperationStat {
+  label: string
+  count: number
+  totalMs: number
+  maxMs: number
+}
+
+/** The event loop over a recent window (the last hour). */
+export interface EventLoopWindow {
+  windowMs: number
+  /** One-second measurements in the window (fewer when the server is younger). */
+  samples: number
+  /** Lag of a typical second, of the worst 1 % and of the worst one (ms). */
+  lagP50Ms: number
+  lagP99Ms: number
+  lagMaxMs: number
+  stalls: number
+  stalledMs: number
+  /** Stall time no measured operation explains. */
+  unattributedMs: number
+  /** Synchronous work that held the loop longest in the window, most total time first. */
+  topOperations: OperationStat[]
 }
 
 export interface StallSnapshot {
@@ -127,10 +158,35 @@ export interface StallSnapshot {
   longestMs: number
   /** Newest first, bounded. */
   recent: StallRecord[]
+  /** The last hour: lag percentiles, stalled time and top offenders (absent from older servers). */
+  lastHour?: EventLoopWindow
+}
+
+/** Nearest-rank percentile of already sorted values (0 when there are none). */
+export function percentile(sorted: ArrayLike<number>, p: number): number {
+  if (sorted.length === 0) return 0
+  const rank = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1))
+  return sorted[rank] ?? 0
+}
+
+/** Merge per-label stats (minute buckets) and keep the `limit` with most total time. */
+export function topOperations(buckets: Iterable<ReadonlyMap<string, OperationStat>>, limit = 5): OperationStat[] {
+  const merged = new Map<string, OperationStat>()
+  for (const bucket of buckets) {
+    for (const stat of bucket.values()) {
+      const into = merged.get(stat.label)
+      if (!into) merged.set(stat.label, { ...stat })
+      else { into.count += stat.count; into.totalMs += stat.totalMs; into.maxMs = Math.max(into.maxMs, stat.maxMs) }
+    }
+  }
+  return [...merged.values()]
+    .sort((a, b) => b.totalMs - a.totalMs || b.maxMs - a.maxMs)
+    .slice(0, limit)
+    .map(stat => ({ ...stat, totalMs: Math.round(stat.totalMs), maxMs: Math.round(stat.maxMs) }))
 }
 
 export const DEFAULT_STALL_THRESHOLD_MS = 200
-export const MAX_RECENT_STALLS = 50
+const MAX_RECENT_STALLS = 50
 
 /** Append a stall, keeping the newest `max` (oldest dropped). */
 export function appendStall(stalls: StallRecord[], stall: StallRecord, max = MAX_RECENT_STALLS): StallRecord[] {
@@ -181,7 +237,7 @@ export function redactQuotedSecretFields(text: string): string {
  * Deep copy of a JSON-like value with secret-named entries replaced and every
  * other string passed through `redact`. Depth is bounded.
  */
-export function redactStructured(value: unknown, redact: TextRedactor, depth = 0): unknown {
+function redactStructured(value: unknown, redact: TextRedactor, depth = 0): unknown {
   if (typeof value === 'string') return redact(value)
   if (value === null || typeof value !== 'object') return value
   if (depth >= 16) return REDACTED
@@ -229,7 +285,7 @@ export interface ReportVersions {
   contractSchema: number | string | null
 }
 
-export interface ReportSystem {
+interface ReportSystem {
   platform: string
   release: string
   arch: string
@@ -263,7 +319,7 @@ export interface ReportFile {
 }
 
 /** Per-file cap: a report stays small enough to read in the preview. */
-export const MAX_REPORT_FILE_CHARS = 512 * 1024
+const MAX_REPORT_FILE_CHARS = 512 * 1024
 
 export function reportFileName(createdAtMs: number): string {
   const stamp = new Date(createdAtMs).toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)

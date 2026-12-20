@@ -10,7 +10,7 @@ export interface PlanMessage {
   intents: ReadonlyArray<{ kind: string; proposalIndex: number }>
 }
 
-export interface WorkspacePlanRouterDeps {
+interface WorkspacePlanRouterDeps {
   setup: WorkspaceSetup
   /** The message when it belongs to the conversation, else null. */
   message: (conversationId: string, messageId: string) => PlanMessage | null

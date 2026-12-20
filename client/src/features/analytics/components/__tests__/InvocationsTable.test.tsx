@@ -229,7 +229,7 @@ describe('InvocationsTable — keyboard row toggle', () => {
         tableFilters={{}} onTableFiltersChange={() => {}} />
     )
     expect(screen.getByRole('columnheader', { name: 'Why' })).toBeInTheDocument()
-    expect(screen.getByText('Loops')).toBeInTheDocument()
+    expect(screen.getByText('Loops (earlier)')).toBeInTheDocument()
     expect(screen.getByTestId('invocation-category')).toHaveTextContent('Implementation')
   })
 

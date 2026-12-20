@@ -12,7 +12,7 @@ const SelectValue = SelectPrimitive.Value
  * trigger for toolbars and rail headers (h-7, caption text, tight padding, a
  * truncating value so a long label never widens its row).
  */
-export type SelectTriggerSize = 'default' | 'sm'
+type SelectTriggerSize = 'default' | 'sm'
 
 const SELECT_TRIGGER_SIZES: Record<SelectTriggerSize, string> = {
   default: 'h-8 w-full px-3 py-1 text-xs [&>span]:line-clamp-1',

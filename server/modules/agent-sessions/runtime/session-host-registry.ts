@@ -17,7 +17,7 @@ import {
   type HostSupervisionPolicy,
 } from '../domain/host-state'
 import type { InitializeResult } from '../domain/protocol'
-import type { Clock, HostProcessLauncher, ProjectionSink, SessionHostClient, TimerHandle } from '../ports'
+import type { Clock, HostProcessLauncher, ProjectionSink, SessionHostClient, SyncWorkTimer, TimerHandle } from '../ports'
 
 interface Tracked {
   sessionId: string
@@ -52,7 +52,7 @@ const FATAL_CODES: ReadonlySet<string> = new Set(['journal_locked', 'protocol_mi
 const PROBE_CODES: ReadonlySet<string | null> = new Set([null, 'journal_locked'])
 
 /** Least time between two on-demand probes of a degraded scope. */
-export const DEFAULT_RECOVERY_PROBE_MS = 15_000
+const DEFAULT_RECOVERY_PROBE_MS = 15_000
 
 export interface HostStatusView {
   scope: string
@@ -61,7 +61,7 @@ export interface HostStatusView {
   code: string | null
 }
 
-export interface SessionHostRegistryOptions {
+interface SessionHostRegistryOptions {
   launcher: HostProcessLauncher
   clock: Clock
   policy?: HostSupervisionPolicy
@@ -71,6 +71,8 @@ export interface SessionHostRegistryOptions {
   onStatus?: (scope: string, status: HostStatus, detail?: string, code?: string) => void
   /** The provider account's usage-limit state reported by a tracked session (machine-wide quota). */
   onRateLimit?: (report: { scope: string; sessionId: string; driver: string | null; rateLimit: Record<string, unknown>; at: string }) => void
+  /** Measures the pumps' synchronous work (journal pages, live events) for event-loop attribution. */
+  timed?: SyncWorkTimer
 }
 
 /**
@@ -164,7 +166,7 @@ export class SessionHostRegistry {
     const tracked: Tracked = entry.tracked.get(sessionId) ?? { sessionId, sink, listener: observed, pump: null }
     entry.tracked.set(sessionId, tracked)
     tracked.pump?.detach()
-    tracked.pump = new SessionEventPump(sessionId, client, sink, tracked.listener)
+    tracked.pump = new SessionEventPump(sessionId, client, sink, tracked.listener, this.options.timed)
     await tracked.pump.attach()
     return tracked.pump
   }
@@ -286,7 +288,7 @@ export class SessionHostRegistry {
         if (!(error instanceof SessionRequestError) || (error.code !== 'session_closed' && error.code !== 'session_not_found')) throw error
         if (error.code === 'session_not_found') continue
       }
-      tracked.pump = new SessionEventPump(tracked.sessionId, client, tracked.sink, tracked.listener)
+      tracked.pump = new SessionEventPump(tracked.sessionId, client, tracked.sink, tracked.listener, this.options.timed)
       await tracked.pump.attach()
     }
   }

@@ -1,0 +1,44 @@
+# L'intérieur d'une Spec
+
+Une Spec enregistrée garde ce qui a été convenu et, au fil de sa construction, tout ce qui lui est arrivé. Rien d'antérieur n'est réécrit : les nouveaux faits s'ajoutent.
+
+## Ce qu'elle contient
+
+- **Ce qui a été convenu** : titre, problème, résultat attendu, critères, contraintes, ce qui est hors périmètre et, avec plusieurs dépôts, où elle est construite. Voir [de l'Intent à la Spec](../missions/2-from-intent-to-spec.md).
+- **Décisions** : ce que l'agent a tranché et que la Spec ne disait pas, chacune avec sa raison (`D1`, `D2`…).
+- **Amendements** : un critère ajouté, modifié ou retiré, avec sa raison. En direct, l'agent demande et vous acceptez ou refusez. Seul, il applique l'amendement et l'enregistre.
+- **Preuves** : comment chaque critère est démontré, par un test ou par des éléments probants, ou une note que vous jugerez.
+- **Vérifications et revues** : la dernière exécution des vérifications du projet et chaque remarque de revue.
+- **Les règles** sous lesquelles elle est construite, et ce qu'elle a déjà travaillé et dépensé.
+- **La livraison** : sa pull request, ou la branche locale.
+
+## Le panneau de la Spec
+
+Dans la conversation qui la construit, la ligne au-dessus de la zone de saisie ouvre le **panneau de la Spec** : la même image que celle que voit l'agent.
+
+- Chaque critère et où il en est : **Sans preuve**, **Avec preuve**, **Vérifié sur le contenu actuel**, **À vous de juger**, ou **Retiré** par un amendement.
+- **Ce qu’il reste avant de livrer** : critères sans preuve, amendements qui vous attendent, remarques bloquantes, contenu non vérifié ou non relu.
+- **Dernière vérification**, **Revue**, **Décisions et amendements**, **Règles et limite** et **Ce qu’a fait le superviseur**.
+- **En attente de vous**, en haut : une ligne par chose que vous devez décider.
+
+## Ce que vous pouvez en faire
+
+**Plus d'actions** dans le panneau ou sur son document :
+
+| Action | Ce qu'elle fait |
+| --- | --- |
+| **Ouvrir sa conversation** | Va à la mission qui la construit |
+| **Modifier ses règles** | La limite et les autres [règles](../building/2-rules-and-limits.md) de cette Spec |
+| **Ajouter à une chaîne…** | La construit après d'autres, sur la même branche. Voir [les chaînes](../building/4-chains.md) |
+| **La fermer** | Son travail est intégré : il ne lui arrivera plus rien |
+| **Retirer la livraison** | Ferme sa pull request. Le travail reste et la Spec attend, arrêtée |
+| **Abandonner** | Met la Spec de côté. Son travail reste où il est, et elle peut être restaurée |
+| **Restaurer** | Fait revenir une Spec abandonnée |
+
+Une Spec livrée propose **Fusionner** une fois que GitHub accepte sa pull request, et se ferme dès qu'elle est fusionnée ; si quelque chose la retient, vous pouvez demander à son agent d'y remédier. Voir [la fusion](../building/3-verification-review-and-delivery.md#merging).
+
+Un jour après qu'une Spec a été fermée ou abandonnée, son checkout est retiré du disque ; ce qui n'était pas commité est d'abord mis de côté sur une branche. Restaurer la Spec et la reconstruire le remet en place. Voir [checkouts et ports](../building/5-checkouts-and-ports.md).
+
+## Où elle est conservée
+
+Chaque Spec est un dossier sous `~/.specrails/projects/<project>/specs/`, avec son Markdown et ses éléments probants. Elle n'est pas dans votre dépôt. Voir [où vivent vos données](../settings/4-where-your-data-lives.md).

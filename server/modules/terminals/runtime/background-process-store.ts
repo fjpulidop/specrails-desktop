@@ -7,11 +7,11 @@ import type { BackgroundProcess, BackgroundProcessLogLine, BackgroundProcessLogS
 
 export const BACKGROUND_HISTORY_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 export const BACKGROUND_HISTORY_MAX_LINES = 10_000
-export const BACKGROUND_HISTORY_MAX_LINE_CHARS = 4000
-export interface BackgroundHistoryPolicy { retentionMs: number; maxFinishedRuns: number; maxLines: number; maxTextBytes: number }
+const BACKGROUND_HISTORY_MAX_LINE_CHARS = 4000
+interface BackgroundHistoryPolicy { retentionMs: number; maxFinishedRuns: number; maxLines: number; maxTextBytes: number }
 const defaultPolicy: BackgroundHistoryPolicy = { retentionMs: BACKGROUND_HISTORY_RETENTION_MS, maxFinishedRuns: 1000, maxLines: BACKGROUND_HISTORY_MAX_LINES, maxTextBytes: 256 * 1024 * 1024 }
 interface ProcessRow { process_id: string; metadata: string; next_sequence: number; clipped: number; line_count: number; text_bytes: number }
-export interface BackgroundProcessWrite { process: BackgroundProcess; nextSequence: number; clipped: boolean; lines: readonly BackgroundProcessLogLine[] }
+interface BackgroundProcessWrite { process: BackgroundProcess; nextSequence: number; clipped: boolean; lines: readonly BackgroundProcessLogLine[] }
 const activeStatuses = "('starting','running','stopping')"
 
 /** Log volume stays in its own SQLite file so batched writes cannot hold the

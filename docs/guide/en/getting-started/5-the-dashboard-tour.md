@@ -1,53 +1,53 @@
 # Find your way around
 
-Specrails has two modes for the same project. Mission, where you start, is a conversation with an agent. The Board shows your specs and the runs that build them.
+Specrails has two modes for the same project. Mission, where you start, is a conversation with an agent. The Board shows your Specs and the rails that build them.
 
 ## Mission or Board
 
-Switch with **Mission** and **Board** at the top of the left sidebar. Nothing is lost: a spec created in a mission is on the Board, and a run started on the Board is in the mission's side panel.
+Switch with **Mission** and **Board** at the top of the left sidebar. Nothing is lost: a Spec saved in a mission is on the Board, and a Spec launched from the Board opens its own conversation. On a new install the switch appears with your first Spec; see [what appears when](8-glossary.md#interface-level).
 
 | | Mission | Board |
 | --- | --- | --- |
-| **What you see** | A conversation | Lists of specs, and rails that run them |
-| **How you work** | You say what you want; the agent does it or proposes it | You pick specs, put them on rails and launch them |
-| **Best for** | Exploring, deciding, small changes, not knowing where to start | Planning many specs, running several at once |
-| **Who launches runs** | The agent, within the level you allow, or you | You |
+| **What you see** | A conversation | Your Specs, and the rails building them |
+| **How you work** | You say what you want; the agent defines it with you and builds it | You look over every Spec at once, launch, chain and follow them |
+| **Best for** | Exploring, deciding, building with the agent | Seeing everything, leaving several Specs building at once |
 
-A good rule: start in Mission. Go to the Board when you know what to build and want to organize or run several specs. You can still ask the agent from the Board: **Cmd+Shift+A** (**Ctrl+Shift+A**) opens the agent chat there.
+A good rule: start in Mission. Go to the Board to see where every Spec stands.
 
 ## Mission
 
-Choose **New mission** and write what you want in the composer. Before you send it, check three things:
+Choose **New mission**, pick the project, the AI model and the effort, and write what you want. See [your first mission](../missions/1-first-mission.md).
 
-- **The project** the agent will work on, and the AI model and effort.
-- **The level**: what the agent may do. Click it or press **Shift+Tab** to change it. A new installation starts at **Autonomous**.
-
-| Level | The agent can |
-| --- | --- |
-| **Observe** | Only read |
-| **Edit** | Create and change things you can undo |
-| **Operate** | Also launch AI runs, which cost money |
-| **Autonomous** | Also delete and stop things |
-
-- **Start from a problem**, if you are not sure what to ask: the agent agrees the [intent](../missions/6-intent-mode.md) with you first.
-
-The **side panel** on the right opens the work without leaving the conversation: **Jobs**, **Specs**, **Analytics**, **Browser**, **Terminal** and **Files**. It starts hidden; show it with the button at the right end of the title bar.
-
-Next: [your first mission](../missions/1-first-mission.md).
+The **side panel** on the right opens the work without leaving the conversation: **Rails**, **Specs**, **Analytics**, **Browser**, **Terminal** and **Files**. It starts hidden; show it with the button at the right end of the title bar.
 
 ## Board
 
-The Board shows the project's [specs](../specs/1-specs-and-the-backlog.md) and its [rails](../pipeline/1-rails-and-jobs.md). Add a spec, drag it onto a rail and press play. The rail builds it in a separate copy of your code, so several rails can run at once. When a run ends, the rail asks for your review.
+The Board shows the project's [Specs](../specs/1-specs-and-the-board.md), each card with the state of its Spec. Beside them, the [rails](../building/1-live-or-alone.md#rails-list) list the Specs the agent is building alone, with [chains](../building/4-chains.md) above them. **New spec** opens a new mission: every Spec is born from a conversation.
 
-On the Board, the right sidebar has the project's pages: **Dashboard**, **Jobs**, **Analytics**, **Code** and **Project settings**.
+The right sidebar has the project's pages: **Dashboard**, **Analytics**, **Code** and **Project settings**.
 
 ## What both modes share
 
-- **Left sidebar**: the mode switch, **Loops**, **Plugins**, and your projects with their missions. Each sidebar is either shown or hidden. Use the buttons at the ends of the title bar; drag a sidebar's edge to resize it.
-- **Title bar**: **Live board**, **All-projects analytics**, **Companion**, **Docs**, **Settings** and the **Inbox**. With a Graphite theme, a sun or moon switches light and dark. See [search, inbox and live board](7-search-inbox-and-live-board.md).
+- **Left sidebar**: the mode switch, **Plugins**, and your projects with their missions. Each sidebar is either shown or hidden. Use the buttons at the ends of the title bar; drag a sidebar's edge to resize it.
+- **Title bar**: **All-projects analytics**, **Companion**, **Docs**, **Settings** and the [inbox](7-the-inbox.md). With a Graphite theme, a sun or moon switches light and dark.
 - **Back** and **Forward** buttons in the title bar return to places you visited. Right-click one for a list.
 
-In the native app, Settings opens as a window of its own, and so can a [mission](../missions/5-mission-windows.md). In Mission, so do Loops, Plugins and a job's details.
+In the native app, Settings opens as a window of its own, and so can a [mission](../missions/5-mission-windows.md).
+
+## Search and act with ⌘K
+
+Press **Cmd+K** (**Ctrl+K** on Windows and Linux). With an empty box, **Jump back in** lists your most recent missions; **Cmd/Ctrl+1** to **6** opens one directly. Type to search missions, projects and Specs, or start with a prefix to search one source:
+
+| Prefix | Searches |
+| --- | --- |
+| `#` | Specs of the open project; `#12` finds Spec 12 |
+| `@` | Missions, by title and conversation content |
+| `/` | Desktop and project settings, opened at the right block |
+| `f:` | Files of the open project |
+| `?` | This guide's pages and headings |
+| `>` | Actions |
+
+Matching ignores case and accents. Actions only appear where they work, and each shows its keyboard shortcut.
 
 ## The status bar
 
@@ -69,7 +69,6 @@ Press **?** for the full list; its search box also searches this guide. On Windo
 | **Cmd+B**, **Option+Cmd+B** | Show or hide the left or right sidebar |
 | **Cmd+J** | Show or hide the terminal |
 | **Cmd+Shift+I** (**Ctrl+Alt+I**) | Inbox |
-| **Cmd+Shift+B** | Live board |
 | **Option+Cmd+1** to **9** | Switch project |
 | **Cmd+[**, **Cmd+]** (also **Alt+←**, **Alt+→**) | Back, forward |
 | **Cmd+Z** | Undo the last change |
@@ -78,10 +77,9 @@ In a mission:
 
 | Keys | What it does |
 | --- | --- |
-| **Shift+Tab** | Change the agent's level |
-| **↑** | Recall your last prompt, from an empty composer |
-| **Option+R** | Jump to the mission's run strip |
-| **P**, **H** | Pause or hand off the Intent, with the run strip focused |
+| **↑** | Edit a queued message, from an empty composer |
+| **/**, **@** | Commands, mentions |
+| **Esc** | Interrupt the agent's turn |
 | **Option+Cmd+[**, **Option+Cmd+]** | Move between split panes |
 | **Cmd+Shift+Enter** | Maximize or restore a pane |
 
@@ -89,8 +87,7 @@ On the Board:
 
 | Keys | What it does |
 | --- | --- |
-| **Cmd+1** to **5** | Dashboard, Jobs, Analytics, Agents, Code |
-| **Cmd+Shift+A** | Agent chat |
-| **X** | Select the focused spec |
-| **M** | Move the focused spec to a status or a rail |
-| **Cmd+A** | Select every spec in the column |
+| **J**, **K** | Next, previous Spec |
+| **X** | Select the focused Spec |
+| **M** | Move the focused Spec |
+| **Cmd+A** | Select every Spec in the column |

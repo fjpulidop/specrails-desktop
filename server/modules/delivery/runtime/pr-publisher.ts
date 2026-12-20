@@ -73,9 +73,9 @@ export function createBoundedExec(timeoutMs = PR_COMMAND_TIMEOUT_MS): Exec {
 
 export const defaultExec: Exec = createBoundedExec()
 
-export type PrPublishState = 'pr-created' | 'pushed' | 'local-only'
+type PrPublishState = 'pr-created' | 'pushed' | 'local-only'
 
-export interface PrPublishResult {
+interface PrPublishResult {
   state: PrPublishState
   branch: string
   /** Present only when state === 'pr-created'. */
@@ -86,7 +86,7 @@ export interface PrPublishResult {
   reason?: string
 }
 
-export interface PublishDraftPrInput {
+interface PublishDraftPrInput {
   /** A git dir that shares the repo's object-store (the worktree or the base repo). */
   repoDir: string
   /** The already-committed branch carrying the work. */
@@ -102,7 +102,7 @@ export interface PublishDraftPrInput {
   sourceSha?: string
 }
 
-export interface PushBranchInput {
+interface PushBranchInput {
   /** A git dir that shares the repo's object-store (the worktree or the base repo). */
   repoDir: string
   /** The already-committed branch carrying the work. */
@@ -117,7 +117,7 @@ export interface PushBranchInput {
   sourceSha?: string
 }
 
-export type PushBranchResult =
+type PushBranchResult =
   | { state: 'pushed'; branch: string }
   | { state: 'local-only'; branch: string; reason: string }
 

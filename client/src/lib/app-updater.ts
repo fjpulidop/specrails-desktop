@@ -11,7 +11,7 @@ import { API_ORIGIN } from './origin'
 export type UpdateChannel = 'latest' | 'stable'
 
 /** Error returned by the native check when no stable release is promoted yet. */
-export const STABLE_CHANNEL_UNAVAILABLE = 'stable-channel-unavailable'
+const STABLE_CHANNEL_UNAVAILABLE = 'stable-channel-unavailable'
 
 /** Fired after the channel changes so update sections re-read their status. */
 export const UPDATE_CHANNEL_CHANGED_EVENT = 'specrails:update-channel-changed'
@@ -25,7 +25,7 @@ interface NativeUpdateMetadata {
   rawJson: Record<string, unknown>
 }
 
-export function isUpdateChannel(value: unknown): value is UpdateChannel {
+function isUpdateChannel(value: unknown): value is UpdateChannel {
   return value === 'latest' || value === 'stable'
 }
 

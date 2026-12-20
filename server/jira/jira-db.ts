@@ -268,43 +268,6 @@ export function listLinks(db: DbInstance): JiraLink[] {
 }
 
 /**
- * Resolve (or mint) the stable local `#id` for a Jira issue. The local id is
- * monotonic and never reused — tombstoned rows keep their id so a previously
- * issued `/specrails:implement #N` never rebinds to a different issue.
- */
-export function ensureLink(
-  db: DbInstance,
-  args: { jiraIssueId: string; jiraKey: string | null; jiraProjectId: string; deployment: JiraDeployment }
-): JiraLink {
-  const existing = getLinkByIssueId(db, args.jiraIssueId)
-  const now = new Date().toISOString()
-  if (existing) {
-    // Refresh the display key (issues can be moved/renamed; id is immutable).
-    if (args.jiraKey && args.jiraKey !== existing.jiraKey) {
-      db.prepare('UPDATE jira_links SET jira_key = ?, updated_at = ? WHERE jira_issue_id = ?').run(
-        args.jiraKey,
-        now,
-        args.jiraIssueId
-      )
-      return getLinkByIssueId(db, args.jiraIssueId)!
-    }
-    return existing
-  }
-  const localId = nextLocalId(db)
-  db.prepare(
-    `INSERT INTO jira_links (local_id, jira_issue_id, jira_key, jira_project_id, deployment, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
-  ).run(localId, args.jiraIssueId, args.jiraKey, args.jiraProjectId, args.deployment, now, now)
-  return getLinkByLocalId(db, localId)!
-}
-
-/** Next monotonic local id: max(existing local_ids) + 1, never reusing. */
-export function nextLocalId(db: DbInstance): number {
-  const row = db.prepare('SELECT MAX(local_id) AS maxId FROM jira_links').get() as { maxId: number | null }
-  return (row.maxId ?? 0) + 1
-}
-
-/**
  * Insert a link with a caller-chosen local id. Used by the materializer, which
  * allocates ids from the UNION of the ticket store's `next_id` and the jira_links
  * max so Jira-sourced `#id`s never collide with locally-created specs.
@@ -324,14 +287,6 @@ export function insertLinkWithId(
 export function updateLinkStatusCategory(db: DbInstance, jiraIssueId: string, category: JiraStatusCategory): void {
   db.prepare('UPDATE jira_links SET status_category = ?, updated_at = ? WHERE jira_issue_id = ?').run(
     category,
-    new Date().toISOString(),
-    jiraIssueId
-  )
-}
-
-export function setLinkState(db: DbInstance, jiraIssueId: string, state: JiraLink['state']): void {
-  db.prepare('UPDATE jira_links SET state = ?, updated_at = ? WHERE jira_issue_id = ?').run(
-    state,
     new Date().toISOString(),
     jiraIssueId
   )
@@ -549,7 +504,7 @@ export function reconcileSupersededTransitions(db: DbInstance): number {
   ).run(new Date().toISOString()).changes
 }
 
-export type OutboxRetryDisposition = 'pending' | 'superseded'
+type OutboxRetryDisposition = 'pending' | 'superseded'
 
 /** Reconcile and re-queue atomically, so an obsolete intention is never revived. */
 export function retryDeadOutbox(db: DbInstance, id: number): OutboxRetryDisposition | null {

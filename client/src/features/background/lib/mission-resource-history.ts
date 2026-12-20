@@ -2,7 +2,7 @@ import type { ResourceSample } from './mission-resources-api'
 
 export type { ResourceSample }
 
-export interface ResourceHistorySummary {
+interface ResourceHistorySummary {
   /** Last sample taken while the mission still had live processes. */
   lastActive: ResourceSample | null
   peakCpuPercent: number

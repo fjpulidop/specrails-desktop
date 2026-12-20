@@ -72,6 +72,62 @@ describe('event-loop stall probe', () => {
     expect(lines[1]).toContain('+2 more')
   })
 
+  it('does not blame a short request for a long stall it cannot explain', () => {
+    const p = probe({ tickMs: 1000, thresholdMs: 200 })
+    p.start()
+    const base = performance.now()
+    p.noteOperation('GET /api/projects', 120, base + 500)
+    p.tick(base + 1000 + 2000)
+    // The probe starts on the real clock a moment before `base` is read, so the stall is 2000 ms plus that moment.
+    const [stall] = p.snapshot().recent
+    expect(stall).toMatchObject({ operation: null })
+    expect(stall.durationMs).toBeGreaterThanOrEqual(2000)
+    expect(stall.durationMs).toBeLessThan(2100)
+    expect(stall).not.toHaveProperty('attributedMs')
+    const lastHour = p.snapshot().lastHour
+    expect(lastHour).toMatchObject({ stalls: 1 })
+    expect(lastHour?.unattributedMs).toBe(lastHour?.stalledMs)
+  })
+
+  it('names the work that explains the stall, the longest one in its window', () => {
+    const p = probe({ tickMs: 1000, thresholdMs: 200 })
+    p.start()
+    const base = performance.now()
+    p.noteOperation('GET /api/projects', 300, base + 600)
+    p.noteOperation('agent session replay', 1500, base + 2400)
+    p.tick(base + 1000 + 1600)
+    // As above, the stall is 1600 ms plus the moment between `start()` and reading `base`.
+    const [stall] = p.snapshot().recent
+    expect(stall).toMatchObject({ operation: 'agent session replay', attributedMs: 1500 })
+    expect(stall.durationMs).toBeGreaterThanOrEqual(1600)
+    expect(stall.durationMs).toBeLessThan(1700)
+    expect(p.snapshot().lastHour?.unattributedMs).toBeGreaterThanOrEqual(100)
+    expect(p.snapshot().lastHour?.unattributedMs).toBeLessThan(200)
+  })
+
+  it('reports the last hour: lag percentiles, stalled time and the work that held the loop longest', () => {
+    let wall = 1_000_000_000
+    const p = probe({ tickMs: 1000, thresholdMs: 200, now: () => wall })
+    p.start()
+    let t = performance.now()
+    for (let i = 0; i < 100; i++) { wall += 1000; t += 1000 + (i === 50 ? 800 : 5); p.tick(t) }
+    p.noteOperation('companion fan-out', 60, t)
+    p.noteOperation('companion fan-out', 70, t)
+    p.noteOperation('GET /api/setup-prerequisites', 900, t)
+    p.noteOperation('fast', 10, t)
+    const hour = p.snapshot().lastHour!
+    expect(hour).toMatchObject({ samples: 100, lagP50Ms: 5, lagMaxMs: 800, stalls: 1, stalledMs: 800 })
+    expect(hour.lagP99Ms).toBeGreaterThanOrEqual(5)
+    expect(hour.topOperations).toEqual([
+      { label: 'GET /api/setup-prerequisites', count: 1, totalMs: 900, maxMs: 900 },
+      { label: 'companion fan-out', count: 2, totalMs: 130, maxMs: 70 },
+    ])
+    // An hour later, none of it is in the window any more.
+    wall += 61 * 60_000
+    expect(p.snapshot().lastHour).toMatchObject({ samples: 0, stalls: 0, stalledMs: 0, topOperations: [] })
+    expect(p.snapshot().total).toBe(1) // the since-start counters stay
+  })
+
   it('ignores fast requests', () => {
     const noted: string[] = []
     const middleware = operationTiming({ noteOperation: label => noted.push(label) })

@@ -4,7 +4,7 @@ import { execFileSync } from 'child_process'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { getProjectGitInfo, checkoutProjectBranch, checkoutProjectReviewBranch, inspectProjectCheckoutCleanliness, parseWorktreePorcelain, compactCheckoutError } from './project-git'
+import { getProjectGitInfo, checkoutProjectBranch, parseWorktreePorcelain, compactCheckoutError } from './project-git'
 import { registerGitRoutes } from './project-router-git'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import { listenOnLoopback } from './__fixtures__/loopback-test-server'
@@ -20,10 +20,6 @@ const GIT_ENV = {
 
 function run(cwd: string, ...args: string[]): void {
   execFileSync('git', args, { cwd, env: GIT_ENV, stdio: 'pipe' })
-}
-
-function output(cwd: string, ...args: string[]): string {
-  return execFileSync('git', args, { cwd, env: GIT_ENV, encoding: 'utf8', stdio: 'pipe' }).trim()
 }
 
 let repo: string
@@ -72,20 +68,6 @@ describe('project-git', () => {
     expect((await getProjectGitInfo(repo)).dirty).toBe(false)
   })
 
-  it('reports checkout cleanliness as tri-state and fails closed when status is unreadable', async () => {
-    await expect(inspectProjectCheckoutCleanliness(repo)).resolves.toEqual({ ok: true, clean: true })
-    // Untracked files are NOT dirt: `git checkout` never loses them, and
-    // app-owned state (`.specrails/local-tickets.json`) must not permanently
-    // block Checkout. Only tracked modifications count.
-    fs.writeFileSync(path.join(repo, 'untracked.txt'), 'valuable\n')
-    await expect(inspectProjectCheckoutCleanliness(repo)).resolves.toEqual({ ok: true, clean: true })
-    fs.rmSync(path.join(repo, 'untracked.txt'))
-    fs.writeFileSync(path.join(repo, 'file.txt'), 'tracked modification\n')
-    await expect(inspectProjectCheckoutCleanliness(repo)).resolves.toEqual({ ok: true, clean: false })
-    run(repo, 'checkout', '--', 'file.txt')
-    await expect(inspectProjectCheckoutCleanliness(plainDir)).resolves.toMatchObject({ ok: false })
-  })
-
   it('checks out an existing local branch', async () => {
     const r = await checkoutProjectBranch(repo, 'feature')
     expect(r).toEqual({ ok: true })
@@ -113,48 +95,6 @@ describe('project-git', () => {
     expect(info.branch).toBe('main')
     expect(fs.readFileSync(path.join(repo, 'file.txt'), 'utf-8')).toContain('precious')
     run(repo, 'checkout', '--', 'file.txt')
-  })
-
-  it('checkoutProjectReviewBranch checks out a local PR branch and refuses dirty work', async () => {
-    fs.writeFileSync(path.join(repo, 'file.txt'), 'dirty\n')
-    const dirty = await checkoutProjectReviewBranch(repo, 'feature')
-    expect(dirty.ok).toBe(false)
-    if (!dirty.ok) expect(dirty.error).toContain('would be overwritten')
-    run(repo, 'checkout', '--', 'file.txt')
-
-    const ok = await checkoutProjectReviewBranch(repo, 'feature')
-    expect(ok).toEqual({ ok: true })
-    expect((await getProjectGitInfo(repo)).branch).toBe('feature')
-    run(repo, 'checkout', 'main')
-  })
-
-  it('checkoutProjectReviewBranch proceeds when only untracked app-owned files exist', async () => {
-    // App-owned untracked state (e.g. `.specrails/local-tickets.json`) exists
-    // permanently in legacy projects — it must never block Checkout: a branch
-    // switch does not touch untracked files, and a genuine collision aborts
-    // inside git itself.
-    fs.mkdirSync(path.join(repo, '.specrails'), { recursive: true })
-    fs.writeFileSync(path.join(repo, '.specrails', 'local-tickets.json'), '{}\n')
-    const r = await checkoutProjectReviewBranch(repo, 'feature')
-    expect(r).toEqual({ ok: true })
-    expect((await getProjectGitInfo(repo)).branch).toBe('feature')
-    expect(fs.existsSync(path.join(repo, '.specrails', 'local-tickets.json'))).toBe(true)
-    run(repo, 'checkout', 'main')
-    fs.rmSync(path.join(repo, '.specrails'), { recursive: true, force: true })
-  })
-
-  it('checks out only the exact verified delivery SHA and preserves a divergent local branch', async () => {
-    const featureSha = output(repo, 'rev-parse', 'refs/heads/feature')
-    const mainSha = output(repo, 'rev-parse', 'refs/heads/main')
-
-    await expect(checkoutProjectReviewBranch(repo, 'feature', mainSha)).resolves.toMatchObject({ ok: false })
-    expect((await getProjectGitInfo(repo)).branch).toBe('main')
-    expect(output(repo, 'rev-parse', 'refs/heads/feature')).toBe(featureSha)
-
-    await expect(checkoutProjectReviewBranch(repo, 'feature', featureSha)).resolves.toEqual({ ok: true })
-    expect((await getProjectGitInfo(repo)).branch).toBe('feature')
-    expect(output(repo, 'rev-parse', 'HEAD')).toBe(featureSha)
-    run(repo, 'checkout', 'main')
   })
 
   it('reports an unborn fresh repo as git:true with no commits', async () => {

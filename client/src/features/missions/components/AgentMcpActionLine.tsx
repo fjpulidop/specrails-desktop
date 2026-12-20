@@ -2,14 +2,13 @@
 // A server-authored `mcp-action` row (server/mcp/v2/core/mission-journal.ts)
 // records what an external MCP client (Claude Code, Codex…) changed while it
 // drove Specrails: which tool and action, on what, and how it ended. One event
-// line in its chronological slot, like Intent's boundaries; a launched run or a
-// PR card shows next to it as it would for the mission's own agent.
+// line in its chronological slot.
 
 import { useTranslation } from 'react-i18next'
 import { Plug } from 'lucide-react'
 import { AgentRunEventLine } from './AgentRunEventLine'
 
-export interface McpActionRow {
+interface McpActionRow {
   kind: 'mcp-action'
   client: string
   tool: string

@@ -3,7 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { describe, it, expect } from 'vitest'
-import { CORE_PACKAGE_SPEC, SUPPORTED_CORE_MAJORS } from './core-package'
+import { SUPPORTED_CORE_MAJORS } from './core-package'
 
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -26,25 +26,8 @@ function parseVersion(value: string): [number, number, number] {
   return [Number(match[1]), Number(match[2]), Number(match[3])]
 }
 
-function isAtLeast(
-  actual: [number, number, number],
-  floor: [number, number, number],
-): boolean {
-  for (let index = 0; index < actual.length; index += 1) {
-    if (actual[index]! > floor[index]!) return true
-    if (actual[index]! < floor[index]!) return false
-  }
-  return true
-}
-
-describe('CORE_PACKAGE_SPEC (H5)', () => {
-  it('pins specrails-core to a caret major range, never a floating tag', () => {
-    // Guard against regressing to `specrails-core@latest`: a breaking core
-    // major must never auto-land on users via npx.
-    expect(CORE_PACKAGE_SPEC).toMatch(/^specrails-core@\^\d+\.\d+\.\d+$/)
-  })
-
-  it('keeps the online Core floor, release pin, and vendored lock compatible', () => {
+describe('the bundled Core pin', () => {
+  it('keeps the vendored lock and the release pin on one supported Core', () => {
     const lock = JSON.parse(
       readFileSync(
         path.join(repoRoot, 'scripts', 'assemble-bundled-core.lock.json'),
@@ -63,33 +46,10 @@ describe('CORE_PACKAGE_SPEC (H5)', () => {
       /^\s*CORE_BUNDLE_VERSION:\s*"(\d+\.\d+\.\d+)"\s*$/m.exec(
         releaseWorkflow,
       )?.[1]
-    const packageFloor =
-      /^specrails-core@\^(\d+\.\d+\.\d+)$/.exec(CORE_PACKAGE_SPEC)?.[1]
 
     expect(declared).toBeDefined()
     expect(resolved).toBe(declared)
     expect(workflowVersion).toBe(declared)
-    expect(packageFloor).toBeDefined()
-
-    const bundled = parseVersion(declared!)
-    const floor = parseVersion(packageFloor!)
-    // The bundle and the online fallback share one supported major.
-    expect(SUPPORTED_CORE_MAJORS).toContain(bundled[0])
-    expect(floor[0]).toBe(6)
-    if (bundled[0] === floor[0]) expect(isAtLeast(bundled, floor)).toBe(true)
-  })
-
-  it('exercises every bundled provider in the Windows release smoke', () => {
-    const smoke = readFileSync(
-      path.join(repoRoot, 'scripts', 'smoke-bundled-core-windows.ps1'),
-      'utf8',
-    )
-    const source =
-      /\$providers\s*=\s*@\(([^)]+)\)/.exec(smoke)?.[1] ?? ''
-    const providers = [...source.matchAll(/"([^"]+)"/g)].map(
-      (match) => match[1],
-    )
-
-    expect(providers).toEqual(['claude', 'codex', 'gemini', 'kimi'])
+    expect(SUPPORTED_CORE_MAJORS).toContain(parseVersion(declared!)[0])
   })
 })

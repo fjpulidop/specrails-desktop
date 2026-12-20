@@ -1,134 +1,83 @@
 # Getting started
 
-This guide walks you from "I just heard about specrails-desktop" to "I just shipped my first AI-driven change" in about ten minutes. No prior knowledge of specrails-core required — the app sets it up for you.
+From installing the app to your first delivered Spec.
 
-## What you'll need
+## What you need
 
-- A project you want to work on (any Git repository works)
+- A Git repository to work on.
+- **Claude Code** or **Codex** installed and signed in (Specrails drives your own CLI).
 
-If you install with **npm** (Option 2 below) you'll also need **Node.js 20+** and **`git`** on your PATH. The **desktop app** bundles its own Node and Git runtimes, so you don't need those installed separately.
-
-That's it. specrails-desktop sets up specrails-core for each project automatically, outside your repository.
+If you install with npm you also need **Node.js 20+** and `git` on your PATH. The desktop app bundles its own Node and Git.
 
 ## Install
 
-Two options:
+### Desktop app (recommended)
 
-### Option 1 — Desktop app (recommended)
+Download a build for your system from the [latest release](https://github.com/fjpulidop/specrails-desktop/releases/latest) (the **Download** button on [specrails.dev](https://specrails.dev) links the same files):
 
-Download a signed build for your OS from the [latest GitHub Release](https://github.com/fjpulidop/specrails-desktop/releases/latest) (the **Download** button on [specrails.dev](https://specrails.dev) links the same files):
+- **macOS**: `specrails-desktop-<version>-aarch64.dmg` (Apple Silicon, notarised)
+- **Windows**: `specrails-desktop-<version>-x64-setup.exe` (`-arm64-setup.exe` on ARM64)
 
-- **macOS** — `specrails-desktop-<version>-aarch64.dmg` (Apple Silicon, notarised)
-- **Windows** — `specrails-desktop-<version>-x64-setup.exe` (NSIS; `-arm64-setup.exe` on ARM64)
+The app bundles the server and Specrails Core, and resolves your PATH at startup. See [macOS](platforms/macos.md) or [Windows](platforms/windows.md) if something looks off.
 
-Open the installer, drag to Applications (macOS) or click through the wizard (Windows). The app bundles the server, so you don't need a separate process. The desktop app resolves your PATH for you at startup — no manual Homebrew/Volta/nvm setup needed — see [platforms/macos.md](platforms/macos.md) if anything looks off.
-
-> First Windows launch shows a SmartScreen warning until the installer is code-signed. Click **More info → Run anyway**. Details and hash-verification steps in [platforms/windows.md](platforms/windows.md).
-
-### Option 2 — npm
+### npm
 
 ```bash
 npm install -g specrails-desktop
 specrails-desktop start
 ```
 
-By default the app binds to `http://127.0.0.1:4200`. Open it in your browser.
+Then open `http://127.0.0.1:4200`.
 
 ## Add a project
 
-There are two ways. Pick whichever feels natural.
+Click **Add project** in the left sidebar and pick one:
 
-**From the dashboard:** click **+ Add project** in the sidebar. Choose **Existing project** and pick the repository folder (the display name defaults to the folder name), or choose **New project** to describe an idea and let the Project Builder bootstrap a repository with a Milestone-1 backlog (see [Project builder](internals/project-builder.md)).
+- **Talk it through in a mission**: tell the agent what you want to achieve; it finds the repositories that fit (or creates one), and you approve the plan on a card.
+- **Existing project**: a local folder, or a repository cloned from GitHub. Add more folders for a project with several repositories.
+- **New project**: Specrails creates an empty Git repository, adds it and opens a mission in it.
 
-**From the CLI:**
+Or from the terminal: `specrails-desktop add /path/to/project`.
 
-```bash
-specrails-desktop add /path/to/your/project
-specrails-desktop list   # verify
-```
+The project registers at once. Its Specrails data (specs, settings, history) lives under `~/.specrails/projects/<slug>/`, never in your repository. Specrails uses every supported CLI it finds; with none, the dialog says so.
 
-### What happens after you add it
+## Your first Spec
 
-There is no setup wizard. The project registers immediately and Specrails assembles its workspace in the background:
+1. Click **New spec** on the board (or start a mission). A mission opens: a conversation with the agent.
+2. Say what you want. The agent reads the project, asks what it needs, and presents an **Intent**: problem, outcome and acceptance criteria.
+3. In the Spec panel, settle the criteria and open questions. A fresh reader checks the Intent and marks anything vague.
+4. Click **Save as Spec**.
 
-- **AI CLIs are auto-detected.** The app uses every supported CLI it finds on your machine (Claude, Codex). If none is detected, the Add Project dialog shows a warning, but registration is never blocked; the project picks up a provider as soon as one is detected.
-- **The workspace lives outside your repository.** For each detected provider the app runs specrails-core `init` (from the bundled Core in the desktop app, or `npx specrails-core@^6.0.0` when no bundle is present) into `~/.specrails/projects/<slug>/workspace`. Your repository stays pristine: the framework files are not scaffolded into it.
-- **Progress shows on the project's sidebar entry.** A small indicator ("Setting up workspace…") appears while assembly runs. If a provider fails, the entry shows "Workspace setup failed — click to retry"; the retry only re-runs the providers that failed.
-- **Roles and models are configured in the app, not installed as files.** The pipeline roles (`sr-architect`, `sr-developer`, `sr-reviewer`) are defined by the Core engine's runtime; their provider and model live in **Settings → Agent runtime**. Per-agent overrides live in agent profiles on the **Agents** page.
+Details: [Creating specs](creating-specs.md).
 
-The Core version is pinned to the major the app ships with (Core 6); it never silently jumps to a new major. Newer Core releases within that major are offered through the voluntary update channel (see [Core runtime updates](internals/core-runtime-updates.md)).
+## Build and deliver it
 
-## Your first spec
+Choose how:
 
-A "spec" is a description of work you want done. specrails-desktop gives you two ways to author them.
+- **Build it live**: the agent builds in the conversation and asks you before delivering.
+- **Launch on a rail**: the agent builds it alone within the Spec's rules (a time and spend limit among them) while a supervisor keeps it going. **Rails** shows what it has worked and spent.
 
-### Quick mode — one-shot generation
+The agent proves each criterion, Specrails Core runs the project's checks on your machine, and an independent reviewer reads the change. Only then does Specrails commit, push and open a draft pull request written from the Spec. Anything that needs you (an amendment to a criterion, a delivery waiting for your word, a stopped Spec) appears in the **inbox**.
 
-When you already know what you want:
+## Next
 
-A compatible AI CLI generates the full spec in one turn. A small toast at the
-bottom right shows the project, the spec title, and live elapsed time
-("Generating… 0:12") — it turns into a success or failure toast (with a
-**View** action) when generation finishes.
-
-### Explore mode — converse with the AI
-
-When the spec needs shaping:
-
-1. Click **+ Add Spec → Explore**.
-2. (Optional) pick a context preset from the slider — `Minimal` (just your message) up to `Desktop` (the full codebase + Contract Layer enrichment + project and user-approved MCPs).
-3. Type a starting message. The AI responds with a live draft below.
-4. Iterate. Each turn updates the draft.
-5. Click **Save as draft** to come back later, or **Create spec** when the draft looks right.
-
-The committed spec lands on your board with status `todo`.
-
-## Run your first pipeline
-
-The right pane of the Dashboard is your **Rails** — execution lanes:
-
-1. Drag a spec card from the left pane onto a Rail.
-2. Pick a **Loop** in the rail header — start with the built-in **Implement** (the full pipeline). You can also pick **Freestyle**, **SDD Quick (OpenSpec)**, or a custom loop you built in the **Loops** section. See [Running pipelines → Loops](running-pipelines.md#loops).
-3. (Optional) pick an **agent profile** from the rail header. This picker only appears once the project has profiles (create them on the **Agents** page); otherwise the rail runs in legacy mode (single orchestrator, no per-agent overrides).
-4. Press **▶ Play** on the rail.
-
-The rail flips to running. The Jobs page (right sidebar) streams the AI's output live. When the slash command defines them, you'll see the pipeline phases progress: Architect → Developer → Reviewer → Ship.
-
-- **Jobs page** — each job has a status panel with live counters and a `JobTicketHeader` chip for every ticket the job touched (click to open).
-- **Analytics page** — burn rate, top tickets, daily timeline (see [Tracking cost](tracking-cost.md)).
-- **The spec's detail modal** — a one-line spending summary linking back to Analytics filtered by that ticket.
-
-## What's next?
-
-- **[Creating specs](creating-specs.md)** — drafts, SMASH (decompose epics), Continue Editing (refine specs in place), Compare (side-by-side review).
-- **[Running pipelines](running-pipelines.md)** — agent profiles, plugins (Serena), telemetry export.
-- **[Tracking cost](tracking-cost.md)** — analytics deep dive and CSV exports.
-- **[Codex](codex.md)** — using the Codex CLI as a provider, alongside or instead of Claude.
-- **[Terminal panel](terminal.md)** — the built-in per-project terminal (toggle with `Cmd/Ctrl+J`).
-- **[Customising the app](customizing.md)** — themes, terminal settings, kill switches.
-- **[CLI reference](cli.md)** — drive specrails-desktop from the terminal.
+- [Creating specs](creating-specs.md): the Spec panel, rules of a rail, chains.
+- [Tracking cost](tracking-cost.md): Analytics and spending limits.
+- [Using Codex](codex.md)
+- [Terminal panel](terminal.md)
+- [Customising the app](customizing.md)
+- [MCP server](mcp.md): drive Specrails from Claude Code or Codex.
+- [CLI reference](cli.md)
 
 ## Troubleshooting
 
-**"Port 4200 already in use" on start**
+**Port 4200 already in use**
 
 ```bash
-specrails-desktop stop                # stops the running server cleanly
-# or kill the process holding the port
-lsof -i :4200    # macOS / Linux
+specrails-desktop stop
+lsof -i :4200    # macOS / Linux: find what holds the port
 ```
 
-On macOS, this usually means the app was launched from Finder/Dock and didn't pick up Homebrew/Volta paths. The app resolves PATH at startup automatically, but if it still fails, see [platforms/macos.md](platforms/macos.md).
+**A CLI is not found or not signed in.** Sign in to `claude` (or set `ANTHROPIC_API_KEY`) or to `codex`. **Copy diagnostics** in the install-instructions dialog shows the resolved PATH, where each tool was found and the login-shell status.
 
-**The sidebar shows "Workspace setup failed"**
-
-Click the entry to retry. If it keeps failing, the usual causes are a missing Node runtime in the environment that launched the app (npm installs only; the desktop app bundles Node) or an AI CLI that isn't authenticated:
-
-- **Claude** — sign in to the `claude` CLI or set `ANTHROPIC_API_KEY`.
-- **Codex** — sign in to the `codex` CLI.
-
-Click **Copy diagnostics** in the install-instructions modal — that prints the resolved PATH, where the app found each tool, and login-shell status. Paste it into a bug report if you can't figure it out.
-
-**More**
-
-Operational issues (port conflicts, stale PID files, database corruption) are covered in the [Operations runbook](internals/operations-runbook.md).
+More in the [Operations runbook](internals/operations-runbook.md).

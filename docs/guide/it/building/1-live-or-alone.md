@@ -1,0 +1,49 @@
+# Costruire una Spec dal vivo o da sola
+
+Un agente costruisce una Spec, dall’inizio alla consegna, nella conversazione della Spec stessa. Lavora in un proprio checkout, sul proprio branch, mai nella cartella del tuo progetto. Può leggere, pianificare, scrivere codice, eseguire il progetto e i suoi test, e usare sotto-agenti. Ciò che cambia è se ci sei tu.
+
+## Dal vivo
+
+Scegli **Costruiscila dal vivo** su una Spec salvata. Resti nella conversazione (il pannello dice **Con te**) e l’agente ti chiede prima di:
+
+- emendare un criterio,
+- correggere qualcosa fuori dalla Spec,
+- aprire la pull request: quando tutto passa, **Tutto passa. La consegno?** aspetta il tuo **Consegna**.
+
+Ti chiede dei dubbi che cambierebbero il risultato. Per impostazione predefinita non c’è nessun limite di tempo né di spesa: stai guardando tu.
+
+## Da sola, su un rail
+
+Scegli **Lancia su un rail…**. La finestra mostra prima il **limite** della Spec (il tempo massimo per cui l’agente può lavorare e il massimo che può spendere) e le altre regole in **Altre regole**. **Lancia** la avvia (il pannello dice **Su un rail**).
+
+Non c’è nessuno, quindi l’agente non chiede: decide e annota perché, corregge tutto ciò che si frappone tra lui e la consegna, e consegna da solo. Un **supervisore** lo fa andare avanti entro le [regole](2-rules-and-limits.md) della Spec:
+
+- Un turno che finisce senza consegna: dice all’agente di proseguire.
+- Gran parte del limite consumata: dice all’agente di arrivare a una consegna.
+- Lo stesso errore più e più volte: prima un avviso per cambiare approccio, poi uno stop.
+- Il limite di utilizzo del provider, una connessione persa o un [limite di spesa](../insights/1-spend-and-limits.md#daily-budget) esaurito: aspetta e riprende. Il tempo di attesa non conta.
+- L’app si riavvia: il rail riprende.
+- Dopo la consegna, i controlli della pull request falliscono o non si unisce più senza conflitti: sveglia l’agente perché li corregga.
+
+**Cosa ha fatto il supervisore** nel pannello della Spec elenca ognuna di queste cose, una riga ciascuna.
+
+Un numero limitato di rail lavora contemporaneamente; gli altri mostrano **In attesa di iniziare** finché non si libera un posto.
+
+## Passare dall’uno all’altro
+
+- **Da dal vivo a da sola**: **Lascialo proseguire da solo…**. Stessa conversazione, stesso checkout; l’agente prosegue senza chiedere.
+- **Da da sola a dal vivo**: scrivi nella sua conversazione, oppure scegli **Lavora con lui dal vivo**. Il supervisore smette di spingere e l’agente ti risponde.
+
+## Quando un rail si ferma
+
+Una Spec costruita da sola si ferma solo quando una regola la ferma, o quando le serve qualcosa che ha solo una persona (una chiave, un account, un permesso). Si ferma in modo pulito: l’agente annota dov’è arrivato, il lavoro resta nel suo checkout e la Spec dice **Fermata da** e la regola. Da gestire la mostra, con tre scelte:
+
+- **Riprendila dal vivo**: prosegui con l’agente nella conversazione.
+- **Rilancia con più margine…**: dalle ciò che le mancava, per esempio un limite più alto, e lanciala di nuovo. Riprende da dove si era fermata: stesso lavoro, stesse decisioni e stessi rilievi.
+- **Scarta**: metti da parte la Spec. Il suo lavoro resta e si può ripristinare.
+
+## L’elenco dei rail {#rails-list}
+
+**Rails** elenca ogni Spec che l’agente costruisce da solo: nella metà destra del Board e nel pannello laterale di una missione. Ogni riga mostra il suo stato (**In attesa di iniziare**, **Al lavoro da sola**, **In consegna**, **Monitoraggio dei controlli**, in pausa per un limite di utilizzo, per la connessione o per un limite di spesa, **Consegnata** o **Fermata**), il tempo e la spesa rispetto al suo limite, e l’ultima riga del supervisore. Fai clic su una riga per aprirne la conversazione. Una Spec di una catena compare invece nella scheda della sua catena, con le stesse informazioni.
+
+Quando un rail consegna o si ferma, o chiede di emendare un criterio, ricevi una notifica sul desktop e sul telefono.

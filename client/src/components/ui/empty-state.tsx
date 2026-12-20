@@ -3,7 +3,7 @@ import { cn } from '../../lib/utils'
 import type { HelpTopicId } from '../../lib/help-topics'
 import { HelpHint } from '../HelpHint'
 
-export interface EmptyStateProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'title'> {
+interface EmptyStateProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'title'> {
   icon?: React.ReactNode
   title: React.ReactNode
   description?: React.ReactNode

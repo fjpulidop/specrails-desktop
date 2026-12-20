@@ -7,7 +7,7 @@
 import type { PowerController } from './application'
 
 export const ACTIVITY_SCOPE = 'work'
-export const ACTIVITY_INTERVAL_MS = 5_000
+const ACTIVITY_INTERVAL_MS = 5_000
 
 export interface ActivityObserver {
   /** Read now (also what the interval calls). */

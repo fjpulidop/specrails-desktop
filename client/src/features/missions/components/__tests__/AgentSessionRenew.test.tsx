@@ -7,8 +7,13 @@ vi.mock('../../lib/agent-api', async (importOriginal) => {
   return { ...actual, renewAgentSessionWithSummary: (...args: unknown[]) => renew(...args) }
 })
 
+vi.mock('../../lib/mission-usage', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../lib/mission-usage')>()
+  return { ...actual, getMissionUsage: () => new Promise(() => undefined) }
+})
+
 import { SessionRenewError, type AgentContextUsage } from '../../lib/agent-api'
-import { AgentContextUsageRing } from '../AgentContextUsageRing'
+import { AgentUsagePill } from '../AgentUsagePill'
 import { AgentSessionSummaryCard, parseSessionSummaryRow } from '../AgentSessionSummaryCard'
 
 const snapshot = (overrides: Partial<AgentContextUsage> = {}): AgentContextUsage => ({
@@ -16,29 +21,23 @@ const snapshot = (overrides: Partial<AgentContextUsage> = {}): AgentContextUsage
   source: 'response', measuredAt: '2026-11-18T10:00:00.000Z', ...overrides,
 })
 
-const open = () => fireEvent.click(screen.getByTestId('agent-context-usage'))
+const open = () => fireEvent.click(screen.getByTestId('agent-usage'))
 
-describe('Start fresh with a summary (context ring)', () => {
+describe('Start fresh with a summary (usage pill)', () => {
   beforeEach(() => renew.mockReset())
 
   it('is offered once a snapshot exists and highlighted at the warning threshold', () => {
-    const { rerender } = render(<AgentContextUsageRing usage={snapshot()} conversationId="c1" />)
+    const { rerender } = render(<AgentUsagePill usage={null} contextUsage={snapshot()} conversationId="c1" />)
     open()
     expect(screen.getByTestId('agent-session-renew-button')).toHaveAttribute('data-highlighted', 'false')
     expect(screen.getByTestId('agent-session-renew-button')).toHaveTextContent('Start fresh with a summary')
-    rerender(<AgentContextUsageRing usage={snapshot({ percent: 80 })} conversationId="c1" />)
+    rerender(<AgentUsagePill usage={null} contextUsage={snapshot({ percent: 80 })} conversationId="c1" />)
     expect(screen.getByTestId('agent-session-renew-button')).toHaveAttribute('data-highlighted', 'true')
-  })
-
-  it('is not offered without a mission id', () => {
-    render(<AgentContextUsageRing usage={snapshot()} />)
-    open()
-    expect(screen.queryByTestId('agent-session-renew')).toBeNull()
   })
 
   it('asks for confirmation before renewing, and cancel leaves everything as it was', async () => {
     renew.mockResolvedValue({ messageId: 'm1', summary: {} })
-    render(<AgentContextUsageRing usage={snapshot()} conversationId="c1" />)
+    render(<AgentUsagePill usage={null} contextUsage={snapshot()} conversationId="c1" />)
     open()
     fireEvent.click(screen.getByTestId('agent-session-renew-button'))
     expect(screen.getByTestId('agent-session-renew-confirm')).toHaveTextContent('knows only that summary')
@@ -53,18 +52,18 @@ describe('Start fresh with a summary (context ring)', () => {
   })
 
   it('is disabled while a turn runs and in a mode that owns its session', () => {
-    const { rerender } = render(<AgentContextUsageRing usage={snapshot()} conversationId="c1" busy />)
+    const { rerender } = render(<AgentUsagePill usage={null} contextUsage={snapshot()} conversationId="c1" busy />)
     open()
     expect(screen.getByTestId('agent-session-renew-button')).toBeDisabled()
     expect(screen.getByTestId('agent-session-renew-blocked')).toHaveTextContent('current turn finishes')
-    rerender(<AgentContextUsageRing usage={snapshot()} conversationId="c1" modeBlocked />)
+    rerender(<AgentUsagePill usage={null} contextUsage={snapshot()} conversationId="c1" modeBlocked />)
     expect(screen.getByTestId('agent-session-renew-button')).toBeDisabled()
     expect(screen.getByTestId('agent-session-renew-blocked')).toHaveTextContent('own session')
   })
 
   it('explains a known refusal in words and shows a provider error as sent, with retry', async () => {
     renew.mockRejectedValueOnce(new SessionRenewError('server text', 'MISSION_BUSY', 409))
-    render(<AgentContextUsageRing usage={snapshot()} conversationId="c1" />)
+    render(<AgentUsagePill usage={null} contextUsage={snapshot()} conversationId="c1" />)
     open()
     fireEvent.click(screen.getByTestId('agent-session-renew-button'))
     fireEvent.click(screen.getByTestId('agent-session-renew-confirm-button'))
@@ -101,13 +100,13 @@ describe('Session renewed marker', () => {
   })
 })
 
-describe('Context ring without a reported window', () => {
-  it('stays available for renewal as a neutral ring that says what is unknown', () => {
-    render(<AgentContextUsageRing usage={snapshot({ windowTokens: null, percent: null, usedTokens: 104_236 })} conversationId="c1" />)
-    expect(screen.getByTestId('agent-context-usage')).toHaveAttribute('data-level', 'unknown')
+describe('Usage pill without a reported window', () => {
+  it('stays available for renewal and says what is unknown about the main agent\'s memory', () => {
+    render(<AgentUsagePill usage={null} contextUsage={snapshot({ windowTokens: null, percent: null, usedTokens: 104_236 })} conversationId="c1" />)
+    expect(screen.getByTestId('agent-usage')).toHaveAttribute('data-level', 'unknown')
     open()
-    expect(screen.getByTestId('agent-context-usage-tokens')).toHaveTextContent('104.2k tokens used')
-    expect(screen.getByTestId('agent-context-usage-unknown')).toHaveTextContent('did not report the context window')
+    expect(screen.getByTestId('agent-usage-memory-tokens')).toHaveTextContent('104.2k tokens used')
+    expect(screen.getByTestId('agent-usage-memory-unknown')).toHaveTextContent('did not report the context window')
     expect(screen.getByTestId('agent-session-renew-button')).toHaveAttribute('data-highlighted', 'false')
   })
 })

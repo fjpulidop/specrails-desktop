@@ -2,18 +2,18 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { z } from 'zod'
-import { defineTool, fieldValue, type PreviewInput, type V2CallContext, type V2ToolDef } from '../core/registry'
+import { defineTool, fieldValue, type V2CallContext, type V2ToolDef } from '../core/registry'
 import { asRecord, present } from '../core/text'
 import type { McpTier } from '../../mcp-tiers'
 import type { ConfirmClass } from '../core/decision-state'
 import { WRITE_FIELDS, optionsOf } from '../core/views'
-import { V2ToolError, relay, result } from '../core/envelope'
+import { V2ToolError, result } from '../core/envelope'
 import { decodeCursor, encodeCursor, pageOf } from '../core/cursor'
 import { formatRef, parseRef } from '../core/refs'
 import { neutralize, untrusted } from '../core/untrusted'
 import { shortHash } from '../core/canonical'
 import { apiCall } from '../../tools/types'
-import { supportTools } from '../../tools/support'
+import { supportTriage } from '../../tools/support'
 import { backgroundTool, flowBackgroundException } from '../../tools/background'
 import { GUIDE_TOPICS, findGuideTopic } from '../guide'
 import { GUIDE_TOPICS as OPERATOR_TOPICS, findGuideTopic as findOperatorTopic } from '../../guide'
@@ -23,11 +23,11 @@ import type { ProjectRow } from '../../../desktop-db'
 
 /**
  * WP11. `specrails_system`: health and diagnostics (crash notices, stall probe,
- * the problem-report ZIP), help over the v2 catalog and the guide, Desktop and
- * Core updates, restart continuity, worktree storage, machine installs,
- * background processes, terminals, the built-in browser and the docs portal.
+ * the problem-report ZIP), help over the catalog and the guide, Desktop and
+ * Core updates, restart continuity, background processes, terminals, the
+ * built-in browser, execution slots and the docs portal.
  * Thin over the existing routes (`modules/diagnostics`, `modules/continuity`,
- * `retained-worktrees-http.ts`, `desktop-router-core-update.ts`,
+ * `desktop-router-core-update.ts`,
  * `desktop-router-updates.ts`, `project-router-terminals.ts`, `docs-router.ts`…).
  * Most actions take a sub-operation in `op`; every op not listed in `MUTATING`
  * reads.
@@ -43,24 +43,22 @@ const op = (args: Record<string, unknown>) => typeof args.op === 'string' ? args
 /** Sub-operations that change something, per action (`op`); every other op reads. */
 const MUTATING: Record<string, Record<string, { tier: McpTier; confirm: ConfirmClass | null }>> = {
   updates: { apply: { tier: 'destructive', confirm: 'irreversible' }, check: { tier: 'write', confirm: null } },
-  worktrees: { remove: { tier: 'destructive', confirm: 'irreversible' }, quarantine_remove: { tier: 'destructive', confirm: 'irreversible' } },
   background: { start: { tier: 'destructive', confirm: 'risky' }, kill: { tier: 'destructive', confirm: 'irreversible' } },
   continuity: { settle: { tier: 'write', confirm: null }, resume: { tier: 'ai-spawn', confirm: 'costly' } },
   terminals: { run: { tier: 'destructive', confirm: 'irreversible' }, kill: { tier: 'destructive', confirm: 'irreversible' } },
-  machine_installs: { revoke: { tier: 'write', confirm: null } },
   session_hosts: { retry: { tier: 'write', confirm: null } },
+  slots: { release: { tier: 'destructive', confirm: 'irreversible' } },
   browser: { capture: { tier: 'write', confirm: null }, open: { tier: 'write', confirm: null }, navigate: { tier: 'write', confirm: null }, close: { tier: 'write', confirm: null } },
 }
 /** Every op an action accepts (the first one is its default). */
 const OPS: Record<string, readonly string[]> = {
   updates: ['status', 'check', 'apply'],
   continuity: ['list', 'resume', 'settle'],
-  worktrees: ['list', 'sizes', 'remove', 'quarantine_inspect', 'quarantine_remove'],
-  machine_installs: ['list', 'revoke'],
   background: ['list', 'logs', 'kill', 'start'],
   terminals: ['list', 'read', 'run', 'kill'],
   browser: ['list', 'capture', 'open', 'navigate', 'close'],
   session_hosts: ['list', 'retry'],
+  slots: ['list', 'release'],
 }
 const byOp = (action: string) => ({
   tier: (args: Record<string, unknown>) => MUTATING[action]?.[op(args)]?.tier ?? 'read',
@@ -73,6 +71,13 @@ function opFor(ctx: V2CallContext, action: string, args: Row): string {
   if (value === 'list' && !ops.includes('list')) return ops[0]
   if (!ops.includes(value)) throw new V2ToolError('invalid_input', ctx.v2.t('system.error.unknown_op', { action, op: value, ops: ops.join(', ') }))
   return value
+}
+
+/** The release request of `slots` op release (options.mode stale | force with class, slot, pid). */
+function slotReleaseBody(args: Row): Row {
+  const options = optionsOf(args)
+  if (options.mode !== 'force') return { mode: 'stale' }
+  return { mode: 'force', class: str(options.class) ?? str(args.id) ?? '', slot: num(options.slot) ?? -1, pid: num(options.pid) ?? 0 }
 }
 
 const projectBase = (ctx: V2CallContext, args: Row): { row: ProjectRow; base: string } => {
@@ -106,7 +111,7 @@ function pageText(text: string, cursor: unknown, key: string, size = PAGE_CHARS)
 const catalogTools = (ctx: V2CallContext): readonly V2ToolDef[] => ctx.v2.catalog.tools
 
 function findAction(ctx: V2CallContext, target: string): { tool: V2ToolDef; action: string } | null {
-  // `specrails_blueprint.start`, and the short form `blueprint.start` (the tool without its prefix).
+  // `specrails_specs.get`, and the short form `specs.get` (the tool without its prefix).
   const match = target.trim().match(/^((?:specrails_)?[a-z]+)?[.(\s:]*([a-z][a-z0-9_]*)?\)?$/)
   if (!match || !match[1]) return null
   const name = match[1].startsWith('specrails_') ? match[1] : `specrails_${match[1]}`
@@ -200,12 +205,21 @@ function updateWord(ctx: V2CallContext, current: unknown, latest: unknown, avail
   return ctx.v2.t(checked ? 'system.summary.update_current' : 'system.summary.update_unknown', { version: String(current ?? '?') })
 }
 
+/** Automatic Core updates in one word: on, off, waiting_for_idle, or why they do not run (developer-core, not-packaged). */
+function coreAutoWord(core: Row): string | null {
+  const auto = asRecord(core.autoUpdate)
+  if (!core.autoUpdate) return null
+  if (auto.active !== true) return String(auto.inactiveReason ?? 'inactive')
+  if (auto.enabled === false) return 'off'
+  return auto.waitingForIdle === true ? 'waiting_for_idle' : 'on'
+}
+
 function updatesView(ctx: V2CallContext, facts: UpdateFacts) {
   const { core, desktop } = facts
   const latestDesktop = asRecord(desktop.latest)
   const data = {
     desktop: { current: desktop.currentVersion ?? null, latest: latestDesktop.version ?? null, available: desktop.available === true, channel: desktop.channel ?? null, checkedAt: desktop.checkedAt ?? null, checkError: desktop.checkError ?? desktop.error ?? null, window: desktop.window ?? null, ...(ctx.v2.view === 'detail' ? { notes: latestDesktop.notes ?? null } : {}) },
-    core: { current: core.currentVersion ?? null, latest: core.latestVersion ?? null, available: core.updateAvailable === true, updating: core.updating === true, bundled: core.bundledVersion ?? null, checkedAt: typeof core.lastCheckedAt === 'number' ? new Date(core.lastCheckedAt).toISOString() : null, error: core.error ?? core.lastError ?? null },
+    core: { current: core.currentVersion ?? null, latest: core.latestVersion ?? null, available: core.updateAvailable === true, updating: core.updating === true, bundled: core.bundledVersion ?? null, checkedAt: typeof core.lastCheckedAt === 'number' ? new Date(core.lastCheckedAt).toISOString() : null, error: core.error ?? core.lastError ?? asRecord(core.autoUpdate).lastError ?? null, auto: coreAutoWord(core), ...(core.needsNewerDesktop ? { needsNewerDesktop: core.needsNewerDesktop } : {}) },
   }
   return result(data, {
     summary: ctx.v2.t('system.summary.updates', {
@@ -223,61 +237,11 @@ const updateTarget = (ctx: V2CallContext, args: Row): 'core' | 'desktop' => {
 }
 const restartOf = (args: Row): string => { const value = str(optionsOf(args).restart); return value === 'now' || value === 'never' ? value : 'when_idle' }
 
-// ── Worktrees ───────────────────────────────────────────────────────────────
-
-interface WorktreeChoice { projectId: string; id: string; deleteBranch: boolean }
-/** `id` (with project) or `options.items: [{ project?, id, deleteBranch? }]`. */
-function worktreeChoices(ctx: V2CallContext, args: Row): WorktreeChoice[] {
-  const items = asArray(optionsOf(args).items)
-  const raw = items.length ? items.map(asRecord) : args.id !== undefined ? [{ id: args.id, deleteBranch: optionsOf(args).deleteBranch }] : []
-  if (!raw.length) throw new V2ToolError('invalid_input', ctx.v2.t('system.error.nothing_selected'))
-  return raw.map((item) => {
-    const projectId = ctx.v2.project({ project: item.project ?? args.project }).id
-    return { projectId, id: String(item.id ?? ''), deleteBranch: item.deleteBranch === true }
-  })
-}
-
-async function retained(ctx: V2CallContext): Promise<Row[]> {
-  return asArray(asRecord(await apiCall(ctx, 'GET', '/worktrees/retained')).items).map(asRecord)
-}
-
-function worktreeItem(ctx: V2CallContext, item: Row): Row {
-  const project = ctx.v2.projects().find((row) => row.id === item.projectId)
-  return {
-    id: item.id, project: project ? formatRef('project', project.slug) : item.projectId, kind: item.kind, branch: item.branch, path: item.worktreePath,
-    ...(item.runId && project ? { run: formatRef('run', String(item.runId), project.slug) } : {}),
-    ...(item.ticketId && project ? { spec: formatRef('spec', Number(item.ticketId), project.slug) } : {}),
-    state: item.state, idleDays: item.idleDays, head: item.head, trackedChanges: item.trackedChanges, untrackedFiles: item.untrackedFiles, unpushedCommits: item.unpushedCommits,
-    pr: item.pr ?? null, evaluation: item.evaluation ?? null,
-  }
-}
-
-async function worktreesRemovePreview(ctx: V2CallContext, args: Row): Promise<PreviewInput> {
-  const choices = worktreeChoices(ctx, args)
-  const items = await retained(ctx)
-  const matched = choices.map((choice) => ({ choice, item: items.find((item) => item.projectId === choice.projectId && item.id === choice.id) }))
-  const missing = matched.filter((entry) => !entry.item).map((entry) => entry.choice.id)
-  if (missing.length) throw new V2ToolError('not_found', `No retained worktree ${missing.join(', ')}. List them with op: list.`)
-  const anyBranch = choices.some((choice) => choice.deleteBranch)
-  return {
-    effect: ctx.v2.t('system.confirm.worktrees_remove', { count: choices.length, names: matched.map((entry) => String(entry.item!.branch ?? entry.item!.id)).slice(0, 5).join(', '), branches: anyBranch ? ctx.v2.t('system.confirm.worktrees_branches') : '' }),
-    version: shortHash(matched.map((entry) => ({ id: entry.choice.id, head: entry.item!.head, changes: entry.item!.trackedChanges, untracked: entry.item!.untrackedFiles, unpushed: entry.item!.unpushedCommits }))),
-  }
-}
-
-interface QuarantineChoice { projectId: string; path: string }
-function quarantineChoices(ctx: V2CallContext, args: Row): QuarantineChoice[] {
-  const items = asArray(optionsOf(args).items).map(asRecord)
-  const raw = items.length ? items : str(optionsOf(args).path) ? [{ path: optionsOf(args).path }] : []
-  if (!raw.length) throw new V2ToolError('invalid_input', ctx.v2.t('system.error.nothing_selected'))
-  return raw.map((item) => ({ projectId: ctx.v2.project({ project: item.project ?? args.project }).id, path: String(item.path ?? '') }))
-}
-
 // ── Guide ───────────────────────────────────────────────────────────────────
 
 /**
  * The guide a session reads: an in-app agent gets the operator manual (cards,
- * Intent framing, rail launch protocol…; server/mcp/guide.ts), falling back to
+ * Intent, Spec and building…; server/mcp/guide.ts), falling back to
  * a v2 topic it does not cover; an external client gets the v2 guide (./guide.ts).
  */
 const sessionTopics = (ctx: V2CallContext) => ctx.firstPartyAgent ? OPERATOR_TOPICS : GUIDE_TOPICS
@@ -308,16 +272,16 @@ async function processRow(ctx: V2CallContext, base: string, pid: number, args: R
   return found
 }
 /**
- * An in-app agent's own processes: the v1 handler is the one implementation of
- * start, and of list/logs/kill scoped to the calling conversation (and its
- * active Intent's worktree). v2 op/options → v1 arguments.
+ * An in-app agent's own processes: `specrails_background`'s handler is the one
+ * implementation of start, and of list/logs/kill scoped to the calling
+ * conversation (and the checkout of the Spec it builds). op/options → its arguments.
  */
 function ownBackgroundArgs(ctx: V2CallContext, sub: string, args: Row): Row {
   const options = optionsOf(args)
   const pid = num(options.pid) ?? (args.id !== undefined ? Number(args.id) : undefined)
   const projectId = ctx.requestProjectId ?? ctx.v2.project(args).id
   switch (sub) {
-    case 'start': return { action: 'start', projectId, command: options.command, confirmed: options.confirmed === true, ...(str(options.repositoryId) ? { repositoryId: options.repositoryId } : {}), ...(str(options.cwd) ? { cwd: options.cwd } : {}), ...(options.allowWhileBusy === true ? { allowWhileBusy: true } : {}) }
+    case 'start': return { action: 'start', projectId, command: options.command, confirmed: options.confirmed === true, ...(str(options.repositoryId) ? { repositoryId: options.repositoryId } : {}), ...(str(options.cwd) ? { cwd: options.cwd } : {}) }
     case 'logs': return { action: 'logs', projectId, pid, ...(str(options.processId) ? { processId: options.processId } : {}), limit: Math.min(num(options.lines) ?? 100, 200) }
     case 'kill': return { action: 'kill', projectId, pid, ...(str(options.processId) ? { processId: options.processId } : {}) }
     default: return { action: 'list', projectId, includeFinished: options.includeFinished !== false, ...(num(args.limit) ? { limit: num(args.limit) } : {}) }
@@ -369,22 +333,49 @@ function healthIssues(ctx: V2CallContext, facts: Record<string, { ok: boolean; d
   const crashes = asArray(asRecord(facts.crashes?.data).notices).length
   if (crashes) issues.push(t('system.issue.crashes', { count: crashes }))
   const stalls = asRecord(facts.stalls?.data)
-  if (Number(stalls.total) > 0 && Number(stalls.longestMs) >= 2000) issues.push(t('system.issue.stalls', { count: Number(stalls.total), ms: Math.round(Number(stalls.longestMs)) }))
+  const hour = stalls.lastHour === undefined ? null : asRecord(stalls.lastHour)
+  if (hour) {
+    // The last hour, not "ever since start": one old stall does not flag the server for good.
+    if (Number(hour.stalledMs) >= STALLED_MS_PER_HOUR || Number(hour.lagP99Ms) >= LAG_P99_MS) {
+      issues.push(t('system.issue.event_loop', { seconds: Math.round(Number(hour.stalledMs) / 1000), p99: Math.round(Number(hour.lagP99Ms)) }))
+    }
+  } else if (Number(stalls.total) > 0 && Number(stalls.longestMs) >= 2000) {
+    issues.push(t('system.issue.stalls', { count: Number(stalls.total), ms: Math.round(Number(stalls.longestMs)) }))
+  }
   const core = asRecord(facts.core?.data)
-  if (core.updateAvailable === true) issues.push(t('system.issue.core_update', { version: String(core.latestVersion) }))
+  // An update that installs itself (automatic updates on) is not something for the person to do.
+  const coreAuto = coreAutoWord(core)
+  if (core.updateAvailable === true && coreAuto !== 'on' && coreAuto !== 'waiting_for_idle') issues.push(t('system.issue.core_update', { version: String(core.latestVersion) }))
+  if (typeof core.needsNewerDesktop === 'string') issues.push(t('system.issue.core_needs_desktop', { version: core.needsNewerDesktop }))
+  const autoError = asRecord(core.autoUpdate).lastError
+  if (typeof autoError === 'string' && autoError && coreAuto !== 'off') issues.push(t('system.issue.core_auto_failed', { error: autoError }))
   const desktop = asRecord(facts.desktop?.data)
   if (desktop.available === true) issues.push(t('system.issue.desktop_update', { version: String(asRecord(desktop.latest).version) }))
   const continuity = asRecord(facts.continuity?.data)
   const offers = asArray(continuity.offers).length
   if (offers) issues.push(t('system.issue.resume_offers', { count: offers }))
-  const runs = asArray(continuity.runs).length
-  if (runs) issues.push(t('system.issue.interrupted_runs', { count: runs }))
   const down = downHosts(facts)
   if (down.length) issues.push(t('system.issue.session_hosts', { scopes: down.join(', ') }))
   return issues
 }
 
-/** Agent session hosts that stopped or degraded (Core sessions for missions and Intent cannot start there). */
+/** The server was unresponsive this long within the last hour: worth a look. */
+const STALLED_MS_PER_HOUR = 10_000
+/** The worst 1 % of seconds in the last hour lagged this much: the app felt it. */
+const LAG_P99_MS = 1_000
+
+/** The event loop over the last hour, compact (null from an older server). */
+function eventLoopOf(stallsData: unknown): Row | null {
+  const hour = asRecord(stallsData).lastHour
+  if (!hour || typeof hour !== 'object') return null
+  const h = asRecord(hour)
+  return {
+    lagP50Ms: h.lagP50Ms, lagP99Ms: h.lagP99Ms, lagMaxMs: h.lagMaxMs, stalls: h.stalls, stalledMs: h.stalledMs, unattributedMs: h.unattributedMs,
+    topOperations: asArray(h.topOperations).slice(0, 3),
+  }
+}
+
+/** Agent session hosts that stopped or degraded (Core sessions for missions cannot start there). */
 function downHosts(facts: Record<string, { ok: boolean; data?: unknown }>): string[] {
   return asArray(asRecord(facts.hosts?.data).hosts).map(asRecord).filter((host) => host.status === 'degraded' || host.status === 'stopped').map((host) => String(host.scope))
 }
@@ -393,7 +384,7 @@ function downHosts(facts: Record<string, { ok: boolean; data?: unknown }>): stri
 export const systemTool = defineTool({
   name: 'specrails_system',
   title: 'System',
-  description: 'health, help (topics, describe an action, validate args), triage, problem report, crashes, stalls, updates, continuity, worktrees, background, terminals, browser, docs.',
+  description: 'health, help (topics, describe, validate args), triage, problem report, crashes, stalls, updates, continuity, background, terminals, browser, execution slots, environment, docs.',
   owner: 'WP11',
   fields: {
     ...WRITE_FIELDS,
@@ -405,7 +396,7 @@ export const systemTool = defineTool({
   actions: {
     health: {
       tier: 'read',
-      doc: 'One-call health: versions, unexplained restarts, event-loop stalls, pending updates, interrupted work and running work. view:detail adds every probe.',
+      doc: 'One-call health: versions, unexplained restarts, event-loop lag and stalls over the last hour (eventLoop, with the top offending work), pending updates, interrupted work and running work. view:detail adds every probe.',
       handler: async (ctx) => {
         const [meta, crashes, stalls, core, desktop, continuity, active, hosts] = await Promise.all([
           probe(() => apiCall(ctx, 'GET', '/meta')), probe(() => apiCall(ctx, 'GET', '/diagnostics/crashes')), probe(() => apiCall(ctx, 'GET', '/diagnostics/stalls')),
@@ -422,11 +413,14 @@ export const systemTool = defineTool({
           versions: { app: m.appVersion ?? null, core: m.coreVersion ?? null, api: m.apiVersion ?? null, channel: m.channel ?? null },
           activeWork: active.ok ? active.data : null,
         }
+        const eventLoop = stalls.ok ? eventLoopOf(stalls.data) : null
+        if (eventLoop) data.eventLoop = eventLoop
         if (ctx.v2.view === 'detail') data.probes = facts
         const next = issues.length ? [
           ...(asArray(asRecord(crashes.ok ? crashes.data : {}).notices).length ? [{ tool: 'specrails_system', args: { action: 'crashes' }, why: 'What restarted.' }] : []),
           ...(asArray(asRecord(continuity.ok ? continuity.data : {}).offers).length ? [{ tool: 'specrails_system', args: { action: 'continuity' }, why: 'Interrupted turns to resume.' }] : []),
           ...(downHosts(facts).length ? [{ tool: 'specrails_system', args: { action: 'session_hosts', op: 'retry', id: downHosts(facts)[0] }, why: 'Restart the agent session host.' }] : []),
+          ...(eventLoop && (Number(eventLoop.stalledMs) >= STALLED_MS_PER_HOUR || Number(eventLoop.lagP99Ms) >= LAG_P99_MS) ? [{ tool: 'specrails_system', args: { action: 'stalls' }, why: 'What held the server.' }] : []),
           ...(asRecord(core.ok ? core.data : {}).updateAvailable === true || asRecord(desktop.ok ? desktop.data : {}).available === true ? [{ tool: 'specrails_system', args: { action: 'updates' }, why: 'Updates waiting.' }] : []),
         ] : []
         if (next.length) data.next = next
@@ -435,7 +429,7 @@ export const systemTool = defineTool({
     },
     help: {
       tier: 'read', maxTokens: 6000,
-      doc: 'No args: the tool index and guide topics. topic: a guide topic (paged). query: search actions and topics. options.describe: "specrails_runs.get" (or a tool) → tier, confirmation, required fields and options doc. options.validate: { tool, action, args } → what is missing before you call.',
+      doc: 'No args: the tool index and guide topics. topic: a guide topic (paged). query: search actions and topics. options.describe: "specrails_specs.get" (or a tool) → tier, confirmation, required fields and options doc. options.validate: { tool, action, args } → what is missing before you call.',
       handler: async (ctx, args) => {
         const options = optionsOf(args)
         if (str(options.describe)) {
@@ -467,12 +461,11 @@ export const systemTool = defineTool({
     },
     triage: {
       tier: 'read',
-      doc: 'Support triage for a setup or usage problem: query (the person\'s words), topic optional, project optional. Returns diagnostics, next steps and repair actions; never creates a spec.',
+      doc: 'Support triage for a setup or usage problem: query (the person\'s words), topic optional (installation, project_setup, provider_cli, mcp_connection, agent_chat, core_update, specs, building, git, spend, plugins_integrations, general_usage), project optional. Returns diagnostics, next steps and repair actions; never creates a Spec.',
       handler: async (ctx, args) => {
         let projectId: string | undefined
         try { projectId = ctx.v2.project(args).id } catch (err) { if (args.project !== undefined) throw err }
-        const handler = supportTools()[0].handler
-        const out = asRecord(await handler(ctx, { action: 'triage', question: str(args.query), topic: str(args.topic), projectId, includeDiagnostics: optionsOf(args).diagnostics !== false }))
+        const out = asRecord(await supportTriage(ctx, { question: str(args.query), topic: str(args.topic), projectId, includeDiagnostics: optionsOf(args).diagnostics !== false }))
         const steps = asArray(out.recommendedNextSteps)
         const data: Row = { topic: out.topic, question: out.question, recommendedNextSteps: steps, availableRepairActions: out.availableRepairActions, supportPrompt: out.supportPrompt }
         if (ctx.v2.view === 'detail') data.localDiagnostics = out.localDiagnostics
@@ -522,11 +515,11 @@ export const systemTool = defineTool({
     },
     stalls: {
       tier: 'read',
-      doc: 'The event-loop stall probe: how often and how long the server was unresponsive (newest first).',
+      doc: 'The event-loop stall probe: how often and how long the server was unresponsive (newest first), each stall with the work that caused it when known; lastHour: lag p50/p99, stalled time and the work that held the loop longest.',
       handler: async (ctx, args) => {
         const out = asRecord(await apiCall(ctx, 'GET', '/diagnostics/stalls'))
         const page = pageOf(asArray(out.recent), { cursor: args.cursor, limit: args.limit, key: 'stalls', defaultLimit: 10 })
-        return result({ thresholdMs: out.thresholdMs, sampling: out.sampling, total: out.total, longestMs: out.longestMs, since: typeof out.sinceMs === 'number' ? new Date(out.sinceMs).toISOString() : null, items: page.items }, {
+        return result({ thresholdMs: out.thresholdMs, sampling: out.sampling, total: out.total, longestMs: out.longestMs, since: typeof out.sinceMs === 'number' ? new Date(out.sinceMs).toISOString() : null, ...(out.lastHour ? { lastHour: out.lastHour } : {}), items: page.items }, {
           summary: ctx.v2.t('system.summary.stalls', { count: Number(out.total ?? 0), ms: Math.round(Number(out.longestMs ?? 0)) }), page: page.page,
         })
       },
@@ -540,6 +533,8 @@ export const systemTool = defineTool({
         if (target === 'core') {
           const version = str(optionsOf(args).version) ?? facts.core.latestVersion
           if (!version || (!str(optionsOf(args).version) && facts.core.updateAvailable !== true)) throw new V2ToolError('invalid_input', ctx.v2.t('system.error.no_update', { target }))
+          // Known before asking anyone: this Desktop never activates that Core.
+          if (version === facts.core.needsNewerDesktop) throw new V2ToolError('invalid_input', ctx.v2.t('system.issue.core_needs_desktop', { version: String(version) }))
           return { effect: ctx.v2.t('system.confirm.updates_core', { current: String(facts.core.currentVersion ?? '?'), version: String(version) }), version: shortHash({ t: target, c: facts.core.currentVersion, v: version, u: facts.core.updating }) }
         }
         const latest = asRecord(facts.desktop.latest)
@@ -572,7 +567,7 @@ export const systemTool = defineTool({
     },
     continuity: {
       ...byOp('continuity'),
-      doc: 'After a restart. op: list (default; interrupted mission turns, runs the restart paused, work running now) | resume (sends each interrupted mission its continuation; options.ids limits it) | settle (dismisses offers: options.ids, options.runs:true for the paused runs). Paused runs resume with specrails_runs(resume).',
+      doc: 'After a restart. op: list (default; interrupted mission turns and work running now) | resume (sends each interrupted mission its continuation; options.ids limits it) | settle (dismisses offers: options.ids).',
       preview: async (ctx, args) => {
         const offers = asArray(asRecord(await apiCall(ctx, 'GET', '/continuity/resume-offers')).offers).map(asRecord)
         const ids = asArray(optionsOf(args).ids).map(String)
@@ -583,7 +578,7 @@ export const systemTool = defineTool({
         const sub = opFor(ctx, 'continuity', args)
         const ids = asArray(optionsOf(args).ids).map(String)
         if (sub === 'settle') {
-          const out = asRecord(await apiCall(ctx, 'POST', '/continuity/resume-offers/settle', { conversationIds: ids, ...(optionsOf(args).runs === true ? { runs: true } : {}) }))
+          const out = asRecord(await apiCall(ctx, 'POST', '/continuity/resume-offers/settle', { conversationIds: ids }))
           return result(out, { summary: ctx.v2.t('system.summary.continuity_settle', { count: Number(out.settled ?? ids.length) }) })
         }
         const state = asRecord(await apiCall(ctx, 'GET', '/continuity/resume-offers'))
@@ -607,76 +602,19 @@ export const systemTool = defineTool({
           return result({ resumed: resumed.map((id) => formatRef('mission', id)), failed }, { summary: ctx.v2.t('system.summary.continuity_resume', { count: resumed.length }), refs: Object.fromEntries(resumed.map((id, index) => [`mission.${index}`, formatRef('mission', id)])) })
         }
         const active = asRecord(await apiCall(ctx, 'GET', '/continuity/active-work').catch(() => ({})))
-        const projects = ctx.v2.projects()
-        const runs = asArray(state.runs).map(asRecord).map((run) => {
-          const project = projects.find((row) => row.id === run.projectId)
-          return project ? formatRef('run', String(run.runId), project.slug) : `${String(run.projectId)}/${String(run.runId)}`
-        })
         const items = offers.map((offer) => ({ mission: formatRef('mission', String(offer.conversationId)), title: offer.title ? neutralize(String(offer.title)) : null, trigger: offer.trigger, provider: offer.provider ?? null, stoppedAt: offer.stoppedAt ?? offer.startedAt }))
-        return result({ bootedAt: state.bootedAt ?? null, offers: items, pausedRuns: runs, activeWork: active, ...(items.length || runs.length ? { next: [
-          ...(items.length ? [{ tool: 'specrails_system', args: { action: 'continuity', op: 'resume' }, why: 'Resume the interrupted missions.' }] : []),
-          ...runs.slice(0, 5).map((ref) => ({ tool: 'specrails_runs', args: { action: 'resume', ref }, why: 'Resume this paused run.' })),
+        return result({ bootedAt: state.bootedAt ?? null, offers: items, activeWork: active, ...(items.length ? { next: [
+          { tool: 'specrails_system', args: { action: 'continuity', op: 'resume' }, why: 'Resume the interrupted missions.' },
         ] } : {}) }, {
-          summary: ctx.v2.t('system.summary.continuity', { offers: items.length, runs: runs.length, active: Number(active.total ?? 0) }),
+          summary: ctx.v2.t('system.summary.continuity', { offers: items.length, active: Number(active.total ?? 0) }),
           untrusted: untrusted('/data/offers/*/title'),
         })
       },
     },
-    worktrees: {
-      ...byOp('worktrees'),
-      doc: 'Settings ▸ Storage. op: list (default; retained run worktrees and safety archives) | sizes (id or options.items) | remove (id or options.items [{project, id, deleteBranch}]; refuses a worktree whose head moved) | quarantine_inspect / quarantine_remove (options.items [{project, path}]).',
-      preview: async (ctx, args) => {
-        if (op(args) === 'quarantine_remove') {
-          const choices = quarantineChoices(ctx, args)
-          return { effect: ctx.v2.t('system.confirm.quarantines_remove', { count: choices.length, names: choices.map((choice) => path.basename(choice.path)).slice(0, 5).join(', ') }), version: shortHash(choices) }
-        }
-        return worktreesRemovePreview(ctx, args)
-      },
-      handler: async (ctx, args) => {
-        const sub = opFor(ctx, 'worktrees', args)
-        if (sub === 'sizes') {
-          const out = asRecord(await apiCall(ctx, 'POST', '/worktrees/retained/sizes', { items: worktreeChoices(ctx, args).map(({ projectId, id }) => ({ projectId, id })) }))
-          const items = asArray(out.items)
-          return result({ items }, { summary: ctx.v2.t('system.summary.worktrees_sizes', { count: items.length }) })
-        }
-        if (sub === 'remove') {
-          const choices = worktreeChoices(ctx, args)
-          const current = await retained(ctx)
-          const items = choices.map((choice) => ({ ...choice, head: current.find((item) => item.projectId === choice.projectId && item.id === choice.id)?.head }))
-          const out = asRecord(await apiCall(ctx, 'POST', '/worktrees/retained/remove', { items }))
-          const results = asArray(out.results).map(asRecord)
-          return result({ results }, { summary: ctx.v2.t('system.summary.worktrees_removed', { removed: results.filter((entry) => entry.status === 'removed').length, count: results.length }) })
-        }
-        if (sub === 'quarantine_inspect' || sub === 'quarantine_remove') {
-          const out = asRecord(await apiCall(ctx, 'POST', `/worktrees/quarantines/${sub === 'quarantine_inspect' ? 'inspect' : 'remove'}`, { items: quarantineChoices(ctx, args) }))
-          const results = asArray(out.items ?? out.results).map(asRecord)
-          return result({ results }, sub === 'quarantine_remove' ? { summary: ctx.v2.t('system.summary.quarantines_removed', { removed: results.filter((entry) => entry.status === 'removed' || entry.status === 'deleted').length, count: results.length }) } : {})
-        }
-        const [list, quarantines] = await Promise.all([retained(ctx), probe(() => apiCall(ctx, 'GET', '/worktrees/quarantines'))])
-        const projectFilter = args.project !== undefined ? ctx.v2.project(args).id : null
-        const items = list.filter((item) => !projectFilter || item.projectId === projectFilter).map((item) => worktreeItem(ctx, item))
-        const archives = quarantines.ok ? asArray(asRecord(quarantines.data).items).map(asRecord).filter((item) => !projectFilter || item.projectId === projectFilter) : []
-        const page = pageOf(items, { cursor: args.cursor, limit: args.limit, key: `worktrees:${projectFilter ?? ''}` })
-        return result({ items: page.items, quarantines: archives }, { summary: ctx.v2.t('system.summary.worktrees', { count: items.length, quarantines: archives.length }), page: page.page })
-      },
-    },
-    machine_installs: {
-      ...byOp('machine_installs'),
-      doc: 'Machine-wide install approvals the person gave (e.g. a toolchain a run needed). op: list (default) | revoke (options.command; the next run that needs it asks again). Runs specrails_settings(machine_installs).',
-      handler: async (ctx, args) => {
-        // specrails_settings(machine_installs) is the one implementation; this is its system-side entry.
-        if (opFor(ctx, 'machine_installs', args) === 'revoke') {
-          const command = str(optionsOf(args).command) ?? str(args.id)
-          if (!command) throw new V2ToolError('invalid_input', 'Pass the approved command in options.command.')
-          return relay(await ctx.v2.dispatch({ tool: 'specrails_settings', args: { action: 'set', section: 'machine_installs', values: { revoke: command } } }))
-        }
-        return relay(await ctx.v2.dispatch({ tool: 'specrails_settings', args: { action: 'get', section: 'machine_installs', ...(args.lang !== undefined ? { lang: args.lang } : {}) } }))
-      },
-    },
     background: {
       ...byOp('background'),
-      doc: 'Background processes (dev servers, watchers) of a project. options.mission (mission ref) narrows every op to that mission\'s processes. op: list (default; options.includeFinished) | logs (id = pid, options.processId; options.lines) | kill (id = pid, options.processId) | start (in-app agent only: options.command, options.confirmed:true after the person approved this exact command, options.repositoryId, options.cwd, options.allowWhileBusy; inside your active Intent it runs in the Intent worktree, below the Autonomous level). An in-app agent sees only its own conversation\'s processes. An Intent\'s preview app is started by its agent: ask it with specrails_missions(send) and answer its choice.',
-      // Inside its own active Intent a mission agent may start (confirmed) and stop that Intent's processes below Autonomous.
+      doc: 'Background processes (dev servers, watchers) of a project. options.mission (mission ref) narrows every op to that mission\'s processes. op: list (default; options.includeFinished) | logs (id = pid, options.processId; options.lines) | kill (id = pid, options.processId) | start (in-app agent only: options.command, options.confirmed:true after the person approved this exact command, options.repositoryId, options.cwd; while you build your Spec it runs in that Spec\'s checkout directly; elsewhere it answers confirmation_required and runs on a resend after the person agreed). An in-app agent sees only its own conversation\'s processes. A Spec\'s preview app is started by the agent that builds it: ask it with specrails_missions(send).',
+      // While it builds its own Spec a mission agent may start (confirmed) and stop that build's processes without the registry's confirmation step.
       tierException: (ctx, args) => {
         const sub = typeof args.op === 'string' ? args.op : 'list'
         if (sub !== 'start' && sub !== 'kill') return false
@@ -684,7 +622,12 @@ export const systemTool = defineTool({
       },
       maxTokens: 4000,
       preview: async (ctx, args) => {
-        if (opFor(ctx, 'background', args) === 'start') throw new V2ToolError('unauthorized', 'Starting a background process is for an in-app agent in its own mission.')
+        if (opFor(ctx, 'background', args) === 'start') {
+          if (!ctx.firstPartyAgent) throw new V2ToolError('unauthorized', 'Starting a background process is for an in-app agent in its own mission.')
+          // The person's yes covers this exact command, folder and repository (the token binds the call's arguments).
+          const options = optionsOf(args)
+          return { effect: ctx.v2.t('system.confirm.background_start', { command: neutralize(String(options.command ?? '')).slice(0, 200) }), version: shortHash({ c: options.command ?? null, d: options.cwd ?? null, r: options.repositoryId ?? null }) }
+        }
         const { base } = projectBase(ctx, args)
         const pid = pidOf(args)
         const process = await processRow(ctx, base, pid, args)
@@ -826,7 +769,7 @@ export const systemTool = defineTool({
     },
     session_hosts: {
       ...byOp('session_hosts'),
-      doc: 'Agent session hosts (the Core processes missions and Intent run in). op: list (default; scope, status, last failure) | retry (id = scope) restarts a degraded or stopped host.',
+      doc: 'Agent session hosts (the Core processes missions run in). op: list (default; scope, status, last failure) | retry (id = scope) restarts a degraded or stopped host.',
       handler: async (ctx, args) => {
         const sub = opFor(ctx, 'session_hosts', args)
         if (sub === 'retry') {
@@ -838,6 +781,58 @@ export const systemTool = defineTool({
         }
         const hosts = asArray(asRecord(await apiCall(ctx, 'GET', '/agent/session-hosts')).hosts).map(asRecord)
         return result({ items: hosts }, { summary: ctx.v2.t('system.summary.session_hosts', { count: hosts.length, down: hosts.filter((h) => h.status === 'degraded' || h.status === 'stopped').length }), untrusted: untrusted('/data/items/*/detail') })
+      },
+    },
+    slots: {
+      ...byOp('slots'),
+      doc: 'Execution slots: machine-wide turns of heavy work the projects declare (specrails_settings section slots). op: list (default; each class with its holders and queue; project narrows) | release (options.mode stale: what dead processes left; force: options.class, options.slot, options.pid frees that slot, its command keeps running).',
+      preview: async (ctx, args) => {
+        const body = slotReleaseBody(args)
+        const preview = asRecord(asRecord(await apiCall(ctx, 'POST', '/execution-slots/release', { ...body, preview: true })).preview)
+        const holder = asRecord(preview.holder)
+        const effect = body.mode === 'force'
+          ? ctx.v2.t('system.confirm.slots_release_force', { class: String(holder.class ?? body.class), slot: String(holder.slot ?? body.slot), pid: String(holder.pid ?? body.pid), label: neutralize(String(holder.label ?? '')) })
+          : ctx.v2.t('system.confirm.slots_release_stale', { count: asArray(preview.stale).length })
+        return { effect, version: shortHash(preview) }
+      },
+      handler: async (ctx, args) => {
+        if (opFor(ctx, 'slots', args) === 'release') {
+          const body = slotReleaseBody(args)
+          const out = asRecord(asRecord(await apiCall(ctx, 'POST', '/execution-slots/release', { ...body, confirmed: true })).result)
+          return result(out, body.mode === 'force'
+            ? { summary: ctx.v2.t('system.summary.slots_release_force', { class: String(out.class), slot: String(out.slot) }), untrusted: untrusted('/data/label') }
+            : { summary: ctx.v2.t('system.summary.slots_release_stale', { count: asArray(out.removed).length }), untrusted: untrusted('/data/removed/*/label') })
+        }
+        const projectId = args.project !== undefined ? ctx.v2.project(args).id : null
+        const out = asRecord(await apiCall(ctx, 'GET', `/execution-slots${projectId ? `?projectId=${enc(projectId)}` : ''}`))
+        const items = asArray(out.classes).map(asRecord)
+        const count = (list: unknown, state: string) => asArray(list).map(asRecord).filter((entry) => entry.state === state).length
+        return result({ available: out.available === true, items }, {
+          summary: out.available === true
+            ? ctx.v2.t('system.summary.slots', { count: items.length, held: items.reduce((sum, entry) => sum + count(entry.holders, 'held'), 0), waiting: items.reduce((sum, entry) => sum + count(entry.queue, 'waiting'), 0) })
+            : ctx.v2.t('system.summary.slots_unavailable'),
+          untrusted: untrusted('/data/items/*/holders/*/label', '/data/items/*/queue/*/label'),
+        })
+      },
+    },
+    environment: {
+      tier: 'read',
+      doc: 'Your own Claude Code / Codex setup and what Specrails sessions honour of it, per provider: counts and names of MCP servers, skills, commands, sub-agents, plugins and hooks, the instructions file, how sessions get it (native | carried | off) and conflicts (what Specrails sets on purpose instead). project adds that project\'s own scope. Carrying is the setting specrails_settings section user_environment (carry).',
+      handler: async (ctx, args) => {
+        const projectId = args.project !== undefined ? ctx.v2.project(args).id : null
+        const out = asRecord(await apiCall(ctx, 'GET', `/user-environment${projectId ? `?projectId=${enc(projectId)}` : ''}`))
+        const providers = asArray(out.providers).map(asRecord)
+        const count = (scope: unknown, key: string) => Number(asRecord(asRecord(scope)[key]).count ?? 0)
+        const parts = providers.filter((provider) => provider.detected === true).map((provider) => ctx.v2.t('system.summary.environment_provider', {
+          provider: String(provider.displayName ?? provider.provider),
+          servers: count(provider.user, 'mcpServers'), skills: count(provider.user, 'skills'),
+          hooks: Number(asRecord(asRecord(provider.user).hooks).count ?? 0), sessions: String(provider.sessions),
+        }))
+        return result({ carry: out.carry !== false, items: providers }, {
+          summary: parts.length ? parts.join(' ') : ctx.v2.t('system.summary.environment_none'),
+          // Names come from the person's own files (server, skill, agent, plugin names).
+          untrusted: untrusted('/data/items/*/user', '/data/items/*/project', '/data/items/*/conflicts/*/yours', '/data/items/*/defaults'),
+        })
       },
     },
     docs: {
@@ -867,4 +862,3 @@ export const systemTool = defineTool({
   },
 })
 
-export const _systemTestHooks = { pageText, OPS, MUTATING }

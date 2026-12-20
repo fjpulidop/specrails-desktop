@@ -1,44 +1,44 @@
 # Specrails von einer anderen KI aus steuern {#mcp-server}
 
-Der Specrails-MCP-Server lässt einen KI-Assistenten wie Claude Code oder Codex mit Specrails arbeiten: deine Projekte lesen, Specs schreiben, Rails starten und die Arbeit verfolgen. Der Agent in deinen Missionen nutzt dieselben Tools.
+Mit dem MCP-Server von Specrails kann ein KI-Assistent wie Claude Code oder Codex mit Specrails arbeiten: deine Projekte lesen, Specs festlegen und bauen und der Arbeit folgen. Der Agent in deinen Missionen nutzt dieselben Tools.
 
 ## Claude Code oder Codex verbinden
 
-Specrails MCP ist standardmäßig an. Öffne **Einstellungen ▸ MCP** und klicke neben Claude Code oder Codex auf **Verbinden**, oder führe einen Befehl im Terminal aus:
+Specrails MCP ist standardmäßig an. Öffne **Einstellungen ▸ MCP** und klicke neben Claude Code oder Codex auf **Verbinden**, oder führe einen Befehl in einem Terminal aus:
 
 ```bash
 specrails-desktop mcp connect --client claude   # or codex
 ```
 
-Specrails trägt sich in die eigene Konfiguration des Clients ein, sichert die Datei, schreibt kein Zugriffstoken und prüft die Verbindung sofort. Den Befehl mehrmals auszuführen schadet nicht. Starte danach eine neue Sitzung in Claude Code oder Codex. **Befehl kopieren** gibt dir den Befehl des Clients, falls du ihn lieber selbst ausführst. Für andere Assistenten drücke unter **Client-Konfiguration** auf **Konfiguration kopieren**; sie enthält kein Token.
+Specrails trägt sich in die eigene Konfiguration des Clients ein, legt eine Sicherung der Datei an, schreibt kein Zugriffstoken und prüft die Verbindung sofort. Den Befehl erneut auszuführen schadet nicht. Starte danach eine neue Sitzung von Claude Code oder Codex. **Befehl kopieren** gibt dir den eigenen Befehl des Clients, falls du ihn lieber selbst ausführst. Für andere Assistenten drücke **Konfiguration kopieren** unter **Client-Konfiguration**; sie enthält kein Token.
 
-`specrails-desktop mcp status` zeigt, welche Clients installiert und verbunden sind. Funktioniert etwas nicht, führe `specrails-desktop mcp doctor` aus. Es prüft die App, die Datei mit dem Zugriffstoken, die Bridge und das Node, das sie ausführt, den Eintrag jedes Clients und eine echte Verbindung und nennt für jedes Problem die Lösung. Es ändert nichts. Klicke nach einem Node-Upgrade noch einmal auf **Verbinden**, wenn dein Assistent Specrails nicht mehr findet.
+`specrails-desktop mcp status` zeigt, welche Clients installiert und verbunden sind. Funktioniert etwas nicht, führe `specrails-desktop mcp doctor` aus. Es prüft die App, die Token-Datei, die Bridge und das Node, das sie ausführt, den Eintrag jedes Clients und eine echte Verbindung, und nennt für jedes Problem die Lösung. Es ändert nichts. Findet dein Assistent Specrails nach einem Node-Upgrade nicht mehr, klicke erneut auf **Verbinden**.
 
 ## Festlegen, was ein Assistent darf
 
-**Einstellungen ▸ MCP** hält verbundene Assistenten unter vier Berechtigungsstufen. **Lesen** ist immer an; **Schreiben**, **KI starten** (Rails und Läufe starten, die Geld kosten) und **Destruktiv** sind standardmäßig an, und du kannst jede davon ausschalten. Ein Aufruf, der eine ausgeschaltete Stufe braucht, wird mit einer Meldung abgelehnt, die sie nennt. Diese Stufen bestimmen auch, was [Companion](4-mobile-companion.md) darf. Der Agent in deinen Missionen folgt seiner eigenen [Berechtigungsstufe](6-agent-chat.md).
+**Einstellungen ▸ MCP** ordnet verbundene Assistenten vier Berechtigungsstufen zu. **Lesen** ist immer an; **Schreiben**, **KI starten** (Specs bauen und andere Arbeit, die Geld kostet) und **Destruktiv** sind standardmäßig an, und du kannst jede davon ausschalten. Ein Aufruf, der eine ausgeschaltete Stufe braucht, wird mit einer Meldung abgelehnt, die sie nennt. Diese Stufen legen auch fest, was der [Companion](4-mobile-companion.md) darf.
 
-**Vor dem Ausgeben fragen** (im selben Panel) ist der Betrag, ab dem ein Assistent dich fragen muss, bevor er bezahlte Arbeit startet; Merges, Pull Requests und Löschungen fragen immer. Mit **Vereinfachte MCP-Tools** an (Standard) bekommen Assistenten einen kompakten Satz von 15 Tools, mit vorgeschlagenen nächsten Schritten und Antworten in deiner Sprache. Auch deine Missionen nutzen diesen Satz.
+**Vor dem Ausgeben fragen** (im selben Panel) ist der Betrag, ab dem ein Assistent dich fragen muss, bevor er bezahlte Arbeit startet; Lieferungen, Pull Requests und Löschungen fragen immer. Assistenten bekommen einen kompakten Satz von 11 Tools, mit vorgeschlagenen nächsten Schritten und Antworten in deiner Sprache. Deine Missionen nutzen diesen Satz ebenfalls.
 
-Jede Entscheidung erreicht dich als kurzes Menü, die empfohlene Option steht zuerst. Vor etwas Unumkehrbarem oder bezahlter Arbeit über deinem Limit zeigt der Assistent eine Vorschau und fragt nach; dein Ja gilt nur für genau diese Aktion. Der MCP-Server steckt in der App und lauscht nur auf deinem Rechner, deshalb muss Specrails laufen; wenn du das Fenster schließt, läuft es im Tray weiter.
+Jede Entscheidung erreicht dich als kurzes Menü mit der empfohlenen Option zuerst. Vor allem, was sich nicht rückgängig machen lässt, oder bezahlter Arbeit über deinem Limit zeigt der Assistent eine Vorschau und fragt; dein Ja gilt nur für genau diese Aktion. Der MCP-Server lebt in der App und lauscht nur auf deinem Rechner, Specrails muss also laufen; wenn du das Fenster schließt, läuft es im Infobereich weiter.
 
 ## Eigene MCP-Server in Missionen nutzen
 
-**Externe MCP-Server**, ebenfalls unter **Einstellungen ▸ MCP**, machen deine eigenen Server für den Agenten in deinen Missionen verfügbar. Setze bei einem Anbieter einen Haken, um ihn einzuschalten, oder nutze **Benutzerdefiniert hinzufügen**. Missionen nutzen diese Tools, ohne vorher zu fragen. Füge also nur Server hinzu, denen du vertraust.
+**Externe MCP-Server**, ebenfalls in **Einstellungen ▸ MCP**, macht deine eigenen Server für den Agenten in deinen Missionen verfügbar. Hake einen Anbieter an, um einen einzuschalten, oder nutze **Benutzerdefiniert hinzufügen**. Missionen nutzen diese Tools, ohne dich vorher zu fragen, füge also nur Server hinzu, denen du vertraust.
 
-## Nur für Agenten: den Client verbinden
+## Nur für Agenten: deinen Client verbinden
 
-Bittet dich eine Person, dich zu verbinden, lies die [eigene Anleitung zur MCP-Verbindung](https://specrails.dev/for-agents/mcp.md). Sie behandelt das Verbinden mit einem Befehl, die manuelle Registrierung für Claude Code und Codex, die Prüfung und die Fehlersuche. Die Webversion ist reines Markdown und braucht kein JavaScript.
+Bittet eine Person einen Agenten, sich zu verbinden, lies das [eigene Runbook zur MCP-Verbindung](https://specrails.dev/for-agents/mcp.md). Es behandelt das Verbinden mit einem Befehl, die manuelle Registrierung für Claude Code und Codex, die Prüfung und die Fehlerbehebung. Die Webversion ist reines Markdown und braucht kein JavaScript.
 
-Lass Specrails laufen. In die Client-Konfiguration gehört kein Token. Eine Registrierung allein beweist keine Verbindung: Schließe `initialize`, `tools/list` und einen lesenden Aufruf ab, etwa `specrails_overview` mit `{"action":"app"}`.
+Lass Specrails laufen. In die Client-Konfiguration gehört kein Token. Die Registrierung allein beweist keine Verbindung: Schließe `initialize`, `tools/list` und einen reinen Leseaufruf ab, etwa `specrails_overview` mit `{"action":"app"}`.
 
 ### Mit mehreren Repositorys arbeiten
 
-Ein Projekt hat ein Backlog. Eine Spec kann mehrere Repositorys nennen, und derselbe Pfad in zwei Repositorys ist nicht dieselbe Datei. Nutze Rails und Loops, um mehrere Repositorys zu ändern.
+Ein Projekt besitzt einen Satz Specs. Eine Spec kann mehrere Repositorys nennen, und derselbe Pfad in zwei Repositorys ist nicht dieselbe Datei.
 
-### Einen Intent steuern
+### Eine Spec festlegen und bauen
 
-Ein Agent kann einen ganzen Intent führen. `intent_start` sendet seine Nachricht als ersten Turn. `intent_add_repository` fügt dem Intent ein Repository hinzu, und `intent_launch_order` hält die Reihenfolge der Pull Requests der Repositorys fest. `intent_hand_off` und `intent_relaunch` akzeptieren `options.verifyInCi`, um die Verifikation der CI zu überlassen, wenn eine Prüfung hier nicht laufen kann. Die Vorschau der Übergabe nennt die Repositorys ohne Prüfung.
+Das Gespräch einer Mission legt einen Intent fest; du speicherst ihn mit seinen Akzeptanzkriterien als Spec. Ein Agent baut sie dann, live in diesem Gespräch oder allein auf einem Rail mit seinen Regeln, und die Lieferung durchläuft eine Prüfung jedes Kriteriums und ein unabhängiges Review. Ein Assistent liest eine Spec mit `specrails_specs` (`record`) und wartet mit `specrails_wait` auf sie; eine Spec zu ändern bleibt deine Sache.
 
 ### Das Ergebnis lesen
 

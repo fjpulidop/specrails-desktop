@@ -43,7 +43,7 @@ import { resolveSpecrailsHome } from './util/specrails-home'
 export const REGISTRY_SCHEMA_VERSION = 1
 
 /** Who owns/allocated an entry. Encodes the single-writer-at-a-time rule. */
-export type RegistrySource = 'desktop' | 'core-standalone'
+type RegistrySource = 'desktop' | 'core-standalone'
 
 /** One repo's relocated-artifact locations. All paths are absolute and in the
  *  host platform's native separator; consumers treat them as opaque. */
@@ -102,14 +102,6 @@ export interface RegistryFile {
   sharedProjects?: Record<string, ProjectEntry>
 }
 
-/**
- * Slug derivation — byte-identical to `slugify` in `server/desktop-router-projects.ts`
- * (and to specrails-core's port). Do NOT "improve" it; parity is the contract.
- */
-export function slugify(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-}
-
 /** `$HOME` for the registry, overridable for tests. Honors the
  *  `SPECRAILS_REGISTRY_HOME` env var (mirrors core) when no explicit override
  *  is passed, so the desktop-side wiring can be redirected in tests without
@@ -130,7 +122,7 @@ export function lockPath(home?: string): string {
 
 /** `fs.realpathSync` that falls back to the resolved-but-unreal path on error
  *  (the path may not exist yet, or be on a volume that rejects realpath). */
-export function realpathSafe(abs: string): string {
+function realpathSafe(abs: string): string {
   try {
     return realpathSync(abs)
   } catch {
@@ -507,7 +499,7 @@ export async function withFileLockAsync<T>(home: string | undefined, fn: () => P
 
 // ─── Desktop-only writers (the projection of desktop.sqlite into the registry) ──
 
-export interface MirrorProjectInput {
+interface MirrorProjectInput {
   /** The user's repo path (may be a symlink / relative; canonicalized here). */
   repoPath: string
   /** Shared slug — MUST equal desktop.sqlite `projects.slug`. */
@@ -523,7 +515,7 @@ export interface MirrorProjectInput {
 
 /** Result of a mirror write that lets a higher-level registration transaction
  * restore the exact entry it replaced if its later hydration step fails. */
-export interface MirroredProjectMutation {
+interface MirroredProjectMutation {
   entry: ProjectEntry
   previousEntry?: ProjectEntry
 }
@@ -715,10 +707,6 @@ export function mirrorProjectEntryWithPrevious(
   })
 }
 
-export function mirrorProjectEntry(input: MirrorProjectInput, home?: string): ProjectEntry {
-  return mirrorProjectEntryWithPrevious(input, home).entry
-}
-
 // ─── Read-side resolution (the gate primitive for spawn/artifact routing) ──────
 
 /**
@@ -759,7 +747,7 @@ export interface ResolvedArtifacts {
   shared?: boolean
 }
 
-export interface ResolveArtifactsOptions {
+interface ResolveArtifactsOptions {
   /** Reserved for future allocate-on-read behaviour; currently READ-ONLY.
    *  When false (default) a missing entry yields a legacy resolution — it never
    *  writes the registry. Allocation stays an explicit `mirrorProjectEntry`. */
@@ -889,7 +877,7 @@ export function restoreRegistryEntry(
   })
 }
 
-export interface ReconcileProjectInput {
+interface ReconcileProjectInput {
   repoPath: string
   slug: string
   providers?: string[]

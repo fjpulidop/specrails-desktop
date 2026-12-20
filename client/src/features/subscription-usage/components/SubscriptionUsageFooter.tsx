@@ -1,4 +1,4 @@
-import { BuilderHalo } from '../../builder/components/project-builder/BuilderHalo'
+import { Halo } from '../../../components/Halo'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import * as Dialog from '@radix-ui/react-dialog'
@@ -87,7 +87,7 @@ export function SubscriptionUsageFooter({ details }: { details?: ReactNode } = {
       <Dialog.Content aria-busy={refreshing} data-usage-menu className="font-sans fixed z-50 w-[min(320px,calc(100vw-24px))] max-h-[calc(100dvh-48px)] rounded-xl border border-border bg-card p-2 shadow-xl outline-none" style={position} onPointerEnter={cancelClose} onPointerLeave={scheduleClose} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null) && event.relatedTarget !== trigger.current) scheduleClose() }} onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()}>
         <Dialog.Title className="sr-only">{t('title')}</Dialog.Title>
         <Dialog.Description className="sr-only">{t('subtitle')}</Dialog.Description>
-        <BuilderHalo active={refreshing} radius="0.75rem" inset={0} fadeInMs={450} fadeOutMs={800} />
+        <Halo active={refreshing} radius="0.75rem" inset={0} fadeInMs={450} fadeOutMs={800} />
         <div className="max-h-[calc(100dvh-64px)] overflow-y-auto"><SubscriptionUsageSection expanded menu />{details}</div>
       </Dialog.Content>
     </Dialog.Portal>

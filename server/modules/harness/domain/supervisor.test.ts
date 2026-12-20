@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest'
+import { DEFAULT_SPEC_RULES } from '../../specs/domain/spec-record'
+import { RAIL_TEXTS, superviseRail, type RailFacts } from './supervisor'
+
+const facts = (over: Partial<RailFacts> = {}): RailFacts => ({ state: 'building', mode: 'alone', rules: DEFAULT_SPEC_RULES, turnLive: false, started: true, held: 'no', workedMs: 10 * 60_000, spentUsd: 1, idleTurns: 0, sameFailure: 0, harnessFailures: 0, told: {}, ...over })
+
+describe('the supervisor of a rail', () => {
+  it('watches only the checks of a delivery built with the person present, and tells its agent to bring the person in', () => {
+    const live = (over: Partial<RailFacts>): RailFacts => facts({ mode: 'live', state: 'delivered', ...over })
+    expect(superviseRail(facts({ mode: 'live', state: 'building' }))).toEqual({ kind: 'none' })
+    expect(superviseRail(live({ ci: { state: 'pending', wokenForThis: false } }))).toEqual({ kind: 'wait', why: 'ci' })
+    expect(superviseRail(live({ ci: { state: 'failing', wokenForThis: false, detail: 'lint' } }))).toEqual({ kind: 'tell', about: 'ci', text: RAIL_TEXTS.ciLive('lint') })
+    expect(superviseRail(live({ ci: { state: 'failing', wokenForThis: true } }))).toEqual({ kind: 'wait', why: 'ci' })
+    expect(superviseRail(live({ ci: { state: 'conflict', wokenForThis: false } }))).toMatchObject({ kind: 'tell', about: 'conflict' })
+    expect(superviseRail(live({ ci: { state: 'passing', wokenForThis: false } }))).toEqual({ kind: 'finish', why: 'passing', interrupt: false })
+    expect(superviseRail(live({ turnLive: true, ci: { state: 'failing', wokenForThis: false } }))).toEqual({ kind: 'none' })
+    // No limit speaks to a live build, however much work went into it.
+    expect(superviseRail(live({ workedMs: 10_000 * 60_000, ci: { state: 'pending', wokenForThis: false } }))).toEqual({ kind: 'wait', why: 'ci' })
+  })
+
+  it('leaves alone what is not a rail: a Spec built with the person present, or one that is not being built', () => {
+    expect(superviseRail(facts({ mode: 'live' }))).toEqual({ kind: 'none' })
+    for (const state of ['intent', 'saved', 'stopped', 'closed', 'discarded'] as const) expect(superviseRail(facts({ state }))).toEqual({ kind: 'none' })
+  })
+
+  it('tells the agent to go on when a turn ends without a delivery or a stop', () => {
+    expect(superviseRail(facts())).toEqual({ kind: 'tell', about: 'continue', text: RAIL_TEXTS.continue })
+    expect(RAIL_TEXTS.continue).toContain('decide it yourself and record it')
+    expect(superviseRail(facts({ turnLive: true }))).toEqual({ kind: 'none' })
+  })
+
+  it('gives the agent its first turn, unless the places there are already full', () => {
+    expect(superviseRail(facts({ started: false }))).toEqual({ kind: 'tell', about: 'start', text: RAIL_TEXTS.start })
+    expect(superviseRail(facts({ started: false, queued: true }))).toEqual({ kind: 'wait', why: 'queue' })
+    // A rail that already started is never sent back to the queue.
+    expect(superviseRail(facts({ queued: true }))).toMatchObject({ kind: 'tell', about: 'continue' })
+  })
+
+  it('waits while the provider or the network holds the work', () => {
+    expect(superviseRail(facts({ held: 'quota' }))).toEqual({ kind: 'wait', why: 'quota' })
+    expect(superviseRail(facts({ held: 'network' }))).toEqual({ kind: 'wait', why: 'network' })
+  })
+
+  it('while a spending limit of the project or the app is used up: lets a running turn end, then starts nothing and says nothing', () => {
+    expect(superviseRail(facts({ held: 'limit', turnLive: true }))).toEqual({ kind: 'none' })
+    expect(superviseRail(facts({ held: 'limit' }))).toEqual({ kind: 'wait', why: 'limit' })
+    expect(superviseRail(facts({ held: 'limit', started: false }))).toEqual({ kind: 'wait', why: 'limit' })
+    // The Spec's own limit still speaks over it.
+    expect(superviseRail(facts({ held: 'limit', turnLive: true, workedMs: 241 * 60_000 }))).toMatchObject({ kind: 'stop', rule: 'budget', interrupt: true })
+  })
+
+  it('warns once when most of the budget is used, and stops when it is gone, cutting a running turn', () => {
+    const near = { workedMs: 200 * 60_000 }
+    expect(superviseRail(facts({ ...near, turnLive: true }))).toEqual({ kind: 'tell', about: 'budget', text: RAIL_TEXTS.budget })
+    expect(superviseRail(facts({ ...near, turnLive: true, told: { budget: true } }))).toEqual({ kind: 'none' })
+    expect(superviseRail(facts({ workedMs: 240 * 60_000, turnLive: true }))).toMatchObject({ kind: 'stop', rule: 'budget', interrupt: true, reason: 'The 240 minutes of work set for this Spec are used up.' })
+    expect(superviseRail(facts({ workedMs: 241 * 60_000 }))).toMatchObject({ kind: 'stop', rule: 'budget', interrupt: false })
+    expect(superviseRail(facts({ rules: { ...DEFAULT_SPEC_RULES, budget: { minutes: 1, spendUsd: null } }, workedMs: 61_000 }))).toMatchObject({ reason: 'The 1 minute of work set for this Spec is used up.' })
+    const spend = { ...DEFAULT_SPEC_RULES, budget: { minutes: null, spendUsd: 10 } }
+    expect(superviseRail(facts({ rules: spend, workedMs: 9_999 * 60_000, spentUsd: 9 }))).toMatchObject({ kind: 'tell', about: 'continue' })
+    expect(superviseRail(facts({ rules: spend, spentUsd: 10 }))).toMatchObject({ kind: 'stop', rule: 'budget', reason: 'The 10 USD set for this Spec are spent.' })
+    // A provider that does not report cost cannot run out of a spend limit; the time limit still holds.
+    expect(superviseRail(facts({ rules: { ...DEFAULT_SPEC_RULES, budget: { minutes: 60, spendUsd: 1 } }, spentUsd: null, workedMs: 30 * 60_000 }))).toMatchObject({ kind: 'tell', about: 'continue' })
+    expect(superviseRail(facts({ rules: { ...DEFAULT_SPEC_RULES, budget: { minutes: null, spendUsd: null } }, workedMs: 99_999 * 60_000, spentUsd: 9_999 }))).toMatchObject({ kind: 'tell', about: 'continue' })
+  })
+
+  it('says once to change approach when the same failure repeats, then stops', () => {
+    expect(superviseRail(facts({ sameFailure: 2 }))).toMatchObject({ kind: 'tell', about: 'continue' })
+    expect(superviseRail(facts({ sameFailure: 3 }))).toEqual({ kind: 'tell', about: 'noProgress', text: RAIL_TEXTS.noProgress })
+    expect(superviseRail(facts({ sameFailure: 4, told: { noProgress: true } }))).toMatchObject({ kind: 'tell', about: 'continue' })
+    expect(superviseRail(facts({ sameFailure: 6, told: { noProgress: true } }))).toMatchObject({ kind: 'stop', rule: 'noProgress', reason: 'The same verification failed 6 times on content that did not change.' })
+    expect(superviseRail(facts({ idleTurns: 6, told: { noProgress: true } }))).toMatchObject({ kind: 'stop', rule: 'noProgress', reason: '6 turns in a row ended without anything changing.' })
+    // The person can switch the rule off for a Spec.
+    expect(superviseRail(facts({ sameFailure: 50, rules: { ...DEFAULT_SPEC_RULES, noProgress: null } }))).toMatchObject({ kind: 'tell', about: 'continue' })
+    expect(superviseRail(facts({ sameFailure: 4, rules: { ...DEFAULT_SPEC_RULES, noProgress: { warnAt: 2, stopAt: 4 } } }))).toMatchObject({ kind: 'stop', rule: 'noProgress' })
+  })
+
+  it('stops when Specrails itself keeps failing, past the retries the Spec allows', () => {
+    expect(superviseRail(facts({ harnessFailures: 1 }))).toMatchObject({ kind: 'tell', about: 'continue' })
+    expect(superviseRail(facts({ harnessFailures: 2 }))).toMatchObject({ kind: 'stop', rule: 'specrailsFailure' })
+    expect(superviseRail(facts({ harnessFailures: 2, rules: { ...DEFAULT_SPEC_RULES, specrailsFailure: { retries: 3 } } }))).toMatchObject({ kind: 'tell', about: 'continue' })
+  })
+
+  it('after a delivery, wakes the agent once per failure of the pull request’s checks, and finishes when they pass', () => {
+    const delivered = (ci?: RailFacts['ci']) => facts({ state: 'delivered', ...(ci ? { ci } : {}) })
+    expect(superviseRail(delivered({ state: 'pending', wokenForThis: false }))).toEqual({ kind: 'wait', why: 'ci' })
+    expect(superviseRail(delivered({ state: 'failing', wokenForThis: false, detail: 'test: 2 failed' }))).toEqual({ kind: 'tell', about: 'ci', text: RAIL_TEXTS.ci('test: 2 failed') })
+    expect(superviseRail(delivered({ state: 'failing', wokenForThis: true }))).toEqual({ kind: 'wait', why: 'ci' })
+    expect(superviseRail(delivered({ state: 'conflict', wokenForThis: false }))).toMatchObject({ kind: 'tell', about: 'conflict' })
+    expect(superviseRail(delivered({ state: 'passing', wokenForThis: false }))).toEqual({ kind: 'finish', why: 'passing', interrupt: false })
+    expect(superviseRail(delivered({ state: 'none', wokenForThis: false }))).toEqual({ kind: 'finish', why: 'passing', interrupt: false })
+    expect(superviseRail(delivered())).toEqual({ kind: 'finish', why: 'passing', interrupt: false })
+    expect(superviseRail(facts({ state: 'delivered', turnLive: true, ci: { state: 'failing', wokenForThis: true } }))).toEqual({ kind: 'none' })
+  })
+
+  it('never stops what was delivered: when a rule runs out afterwards the rail ends, and the delivery stands', () => {
+    // Fixing the checks counts against the same limit; once it is used up the rail is over, whatever the checks say.
+    expect(superviseRail(facts({ state: 'delivered', workedMs: 241 * 60_000, ci: { state: 'failing', wokenForThis: false } }))).toEqual({ kind: 'finish', why: 'budget', interrupt: false })
+    expect(superviseRail(facts({ state: 'delivered', workedMs: 241 * 60_000 }))).toEqual({ kind: 'finish', why: 'budget', interrupt: false })
+    // A turn that is putting the checks right is cut: it has no limit left to work with.
+    expect(superviseRail(facts({ state: 'delivered', turnLive: true, workedMs: 241 * 60_000 }))).toEqual({ kind: 'finish', why: 'budget', interrupt: true })
+    expect(superviseRail(facts({ state: 'delivered', harnessFailures: 2, ci: { state: 'pending', wokenForThis: false } }))).toEqual({ kind: 'finish', why: 'specrailsFailure', interrupt: false })
+    // While it is still being built the same rules stop it, with the rule named.
+    expect(superviseRail(facts({ workedMs: 241 * 60_000 }))).toMatchObject({ kind: 'stop', rule: 'budget' })
+  })
+})

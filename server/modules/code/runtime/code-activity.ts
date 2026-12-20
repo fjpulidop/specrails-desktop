@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import type { DbInstance } from '../../../db'
 import { getProjectRepositories, type ProjectRepository, type RepositoryProject } from '../../../project-repositories'
 
-export interface CodeActivityEntry {
+interface CodeActivityEntry {
   id: number
   repositoryId: string
   repositoryName: string
@@ -14,14 +14,14 @@ export interface CodeActivityEntry {
   hasPatch: boolean
   patchTruncated: boolean
 }
-export interface CodeActivityQuery {
+interface CodeActivityQuery {
   repositoryId?: string
   ticketId?: number
   jobId?: string
   limit?: number
   cursor?: string
 }
-export interface CodeActivityPage {
+interface CodeActivityPage {
   entries: CodeActivityEntry[]
   nextCursor: string | null
   truncated: boolean

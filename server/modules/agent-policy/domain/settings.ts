@@ -12,7 +12,7 @@
 
 export const POLICY_HOOK_SCRIPT_NAME = 'specrails-policy-hook'
 /** Seconds Claude waits for the hook before treating it as a non-blocking error (the tool then runs). */
-export const POLICY_HOOK_TIMEOUT_SECONDS = 10
+const POLICY_HOOK_TIMEOUT_SECONDS = 10
 
 export type ClaudeSettings = Record<string, unknown>
 
@@ -23,12 +23,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-export function isPolicyHookCommand(command: unknown): boolean {
+function isPolicyHookCommand(command: unknown): boolean {
   return typeof command === 'string' && command.includes(POLICY_HOOK_SCRIPT_NAME)
 }
 
 /** The hook group this module owns, for a fully quoted command line. */
-export function policyHookGroup(command: string): HookGroup {
+function policyHookGroup(command: string): HookGroup {
   return { matcher: '*', hooks: [{ type: 'command', command, timeout: POLICY_HOOK_TIMEOUT_SECONDS }] }
 }
 
@@ -63,15 +63,8 @@ export function mergePolicyHook(settings: ClaudeSettings, command: string): Clau
   return { ...next, hooks }
 }
 
-/** True when `settings` carries our hook with exactly `command`. */
-export function hasPolicyHook(settings: ClaudeSettings, command: string): boolean {
-  if (!isRecord(settings.hooks) || !Array.isArray(settings.hooks.PreToolUse)) return false
-  return (settings.hooks.PreToolUse as unknown[]).some((group) =>
-    isRecord(group) && Array.isArray(group.hooks) && (group.hooks as unknown[]).some((hook) => isRecord(hook) && hook.command === command))
-}
-
 /** POSIX single-quote (or Windows double-quote) one argument for a hook command line. */
-export function quoteHookArg(value: string, platform: string = process.platform): string {
+function quoteHookArg(value: string, platform: string = process.platform): string {
   if (platform === 'win32') return `"${value.replace(/"/g, '\\"')}"`
   return `'${value.replace(/'/g, `'\\''`)}'`
 }

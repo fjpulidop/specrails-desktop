@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { initDb, type DbInstance } from '../../../db'
-import { recordProvenanceForJob, type StoredPatch } from './file-provenance'
+import { seedProvenance, type StoredPatch } from './__fixtures__/provenance-rows'
 import { getContribution } from './file-story'
 import { FileStoryManager, buildStorySystemPrompt } from './file-story-manager'
 import type { GenerateOutput } from './file-summary-manager'
@@ -32,7 +32,7 @@ function seedIntervention(withPatch = true): number {
   const patches = withPatch
     ? new Map<string, StoredPatch>([['src/app.ts', { patch: PATCH, truncated: false }]])
     : undefined
-  const rows = recordProvenanceForJob(db, 'p1', 'job-1', 7, [{ path: 'src/app.ts', status: 'M' }], 1000, patches)
+  const rows = seedProvenance(db, 'job-1', 7, [{ path: 'src/app.ts', status: 'M' }], 1000, patches)
   return rows[0].id
 }
 

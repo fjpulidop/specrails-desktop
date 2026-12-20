@@ -1,8 +1,6 @@
 {
   "section": {
-    "title": "Jira",
-    "subtitle": "Specs dieses Projekts mit einem Jira-Board synchronisieren",
-    "connectCta": "Mit Jira verbinden"
+    "title": "Jira"
   },
   "wizard": {
     "step": "Schritt {{current}} von {{total}}",
@@ -35,7 +33,6 @@
     "searchPlaceholder": "Projekte suchen…",
     "manualLabel": "Oder gib einen Projektschlüssel ein",
     "manualPlaceholder": "PROJ",
-    "selected": "{{key}} — {{name}}",
     "none": "Keine Projekte gefunden",
     "loading": "Projekte werden geladen…",
     "search": "Suchen"
@@ -90,17 +87,8 @@
     "opUpdate": "Vorgang bearbeiten",
     "nonePending": "Keine ausstehenden Jira-Aktualisierungen"
   },
-  "authExpired": {
-    "title": "Jira getrennt",
-    "body": "Dein Jira-Token ist abgelaufen oder wurde widerrufen. Verbinde dich erneut, um {{count}} ausstehende(s) Update(s) zu synchronisieren.",
-    "reconnect": "Erneut verbinden"
-  },
   "badge": {
-    "label": "Jira",
     "openInJira": "In Jira öffnen"
-  },
-  "addSpec": {
-    "willCreate": "Wird in Jira erstellt · {{key}}"
   },
   "detail": {
     "saveTitle": "Jira-Vorgang aktualisieren",
@@ -131,11 +119,10 @@
     "reviewLabel": "Verwerfen verschiebt nach"
   },
   "errors": {
-    "generic": "Etwas ist schiefgelaufen",
-    "testFirst": "Teste zuerst die Verbindung"
+    "generic": "Etwas ist schiefgelaufen"
   },
   "moveToStatus": {
-    "queued": "Verschieben nach „{{status}}\" eingereiht — Synchronisierung mit Jira",
+    "queued": "Wird nach „{{status}}“ verschoben – Synchronisierung mit Jira",
     "failed": "Spec konnte in Jira nicht verschoben werden"
   }
 }

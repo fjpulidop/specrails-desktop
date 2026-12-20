@@ -13,16 +13,18 @@ npm install -g specrails-desktop
 specrails-desktop start
 ```
 
-Abre `http://127.0.0.1:4200`. Esto no instala la app nativa ni activa las ventanas de misión nativas independientes. Evita ejecutar ambas distribuciones en el mismo puerto.
+Abre `http://127.0.0.1:4200`. Esto no instala la app nativa ni activa las ventanas de misión independientes. Evita usar las dos distribuciones en el mismo puerto.
 
-En cualquier caso, Desktop es el único software de Specrails que instalas. La app nativa incluye Specrails Core, su motor; la distribución npm descarga ella misma la versión de Core correspondiente cuando prepara un proyecto.
+En cualquier caso, Desktop es el único software de Specrails que instalas. Specrails Core, su motor, viene con él.
 
 ## Completa la configuración
 
-Instala y inicia sesión en al menos un proveedor compatible con su propio CLI, como Claude Code o Codex CLI. También puedes conectar un [motor local](../integrations/1-ai-providers.md) en su lugar. Specrails detecta los CLI instalados; si falta una herramienta necesaria, **Más información** muestra los comandos de instalación para tu sistema operativo, y puedes comprobarlo de nuevo sin reiniciar.
+Instala y inicia sesión en al menos un proveedor compatible con su propio CLI: Claude Code, Codex, Gemini o Kimi. También puedes conectar un [motor local](../integrations/1-ai-providers.md) en su lugar. Specrails detecta los CLI instalados; si falta una herramienta necesaria, **Más información** muestra los comandos de instalación para tu sistema operativo, y puedes comprobarlo de nuevo sin reiniciar.
 
-No hay que crear ninguna cuenta. Specrails se abre en Misión, y un tour guiado corto te lo enseña con tarjetas pequeñas. En la primera eliges el idioma y un aspecto claro u oscuro; **Saltar** lo termina en cualquier momento. Cuando añades un proyecto, Desktop usa Core para preparar sus archivos de flujo: no hay un paquete de Core aparte que instalar ni un comando que ejecutar, y Core no incluye una suscripción a ningún modelo.
+No hay que crear ninguna cuenta. Specrails se abre en Misión, y un tour guiado corto te lo enseña con tarjetas pequeñas. En la primera eliges el idioma y un aspecto claro u oscuro; **Saltar** lo termina en cualquier momento.
 
-Si la configuración indica que falta un runtime o que hay una actualización pendiente, resuélvelo en Desktop antes de lanzar implementaciones. **Ajustes ▸ Actualizaciones ▸ Specrails Core** muestra la versión de Core en uso y ofrece **Completar actualización** tras una actualización interrumpida; no intentes instalar Core a mano. Guarda el error que se muestre: una vista vacía no prueba que se hayan borrado tus proyectos.
+Si vienes de Claude Code o Codex, empieza igual: un chat con tu repositorio. El Tablero, las Specs y los rails aparecen cuando resultan útiles, cada uno con una nota de una línea la primera vez que lo encuentras. Consulta el [glosario](8-glossary.md), o elige **Mostrar todo** al pie de la barra lateral para verlos todos ya.
+
+Si la configuración indica que falta un runtime o que hay una actualización pendiente, resuélvelo en Desktop antes de construir nada. **Ajustes ▸ Actualizaciones ▸ Specrails Core** muestra la versión de Core en uso y ofrece **Completar actualización** tras una actualización interrumpida; no intentes instalar Core a mano. Guarda el error que se muestre: una vista vacía no prueba que se hayan borrado tus proyectos.
 
 Siguiente: [prueba el proyecto de ejemplo](3-try-the-sample-project.md) o [añade tu proyecto](4-adding-your-first-project.md).

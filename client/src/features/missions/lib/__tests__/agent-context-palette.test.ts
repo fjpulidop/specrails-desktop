@@ -1,18 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  buildActionItems,
-  buildAgentContextBlock,
-  buildNoResultPaletteItems,
-  buildReferenceItems,
-  chipKey,
-  detectAgentPaletteTrigger,
-  discoveredFileItems,
-  filterPaletteItems,
-  insertPaletteSelection,
-  toContextReference,
-  type AgentContextChip,
-  type PaletteSourceState,
-} from '../agent-context-palette'
+import { buildActionItems, buildNoResultPaletteItems, buildReferenceItems, buildTraceItems, chipKey, detectAgentPaletteTrigger, discoveredFileItems, filterPaletteItems, insertPaletteSelection, toContextReference, type AgentContextChip, type PaletteSourceState } from '../agent-context-palette'
 
 const projects = [
   { id: 'p1', name: 'Home App', slug: 'home-app', path: '/repo/home', db_path: '', provider: 'claude', added_at: '', last_seen_at: '' },
@@ -42,15 +29,6 @@ const baseState: PaletteSourceState = {
       source: 'manual',
     },
   ],
-  jobs: [
-    {
-      id: 'job-abcdef123456',
-      command: 'implement ticket 7',
-      started_at: '',
-      status: 'failed',
-      total_cost_usd: 1.25,
-    },
-  ],
   chips: [],
 }
 
@@ -70,14 +48,13 @@ describe('agent context palette', () => {
     const reference = toContextReference(selected.chip!)
     expect(reference.scope).toMatchObject({ projectId: 'p1', repositoryId: 'api', repositoryName: 'Backend' })
     expect(reference.metadata).toEqual({ path: 'src/index.ts' })
-    expect(buildAgentContextBlock([reference])).toContain('repositoryId=api')
     expect(filterPaletteItems(items, 'backend')).toEqual([selected])
   })
 
   it('detects @, #, and / triggers only at token boundaries', () => {
     expect(detectAgentPaletteTrigger('inspect @chec')?.mode).toBe('reference')
-    expect(detectAgentPaletteTrigger('inspect #job')?.mode).toBe('trace')
-    expect(detectAgentPaletteTrigger('/launch')?.mode).toBe('action')
+    expect(detectAgentPaletteTrigger('inspect #7')?.mode).toBe('trace')
+    expect(detectAgentPaletteTrigger('/status')?.mode).toBe('action')
     expect(detectAgentPaletteTrigger('email a@b')).toBeNull()
   })
 
@@ -92,7 +69,18 @@ describe('agent context palette', () => {
     const specChip = filterPaletteItems(buildReferenceItems(baseState), 'checkout')[0].chip!
     const actions = buildActionItems({ ...baseState, chips: [specChip] })
     expect(actions.slice(0, 4).map((item) => item.title)).toContain('Update spec')
-    expect(actions.slice(0, 4).map((item) => item.title)).toContain('Launch rail')
+    expect(actions.slice(0, 4).map((item) => item.title)).toContain('Compare')
+  })
+
+  it('offers no action that starts a build: a Spec is launched by the person, from its panel', () => {
+    const titles = buildActionItems(baseState).map((item) => `${item.title} ${item.insertText ?? ''}`.toLowerCase())
+    expect(titles.filter((title) => /launch|rail|cancel job|wait for result/.test(title))).toEqual([])
+  })
+
+  it('# names a Spec by its number, and nothing else', () => {
+    const traces = buildTraceItems(baseState)
+    expect(traces.map((item) => item.title)).toEqual(['#7'])
+    expect(traces[0].chip).toMatchObject({ kind: 'trace', token: '#7' })
   })
 
   it('inserts selected items and formats resolved context', () => {
@@ -116,7 +104,6 @@ describe('agent context palette', () => {
     const inserted = insertPaletteSelection('summarize @Ho', trigger, item)
     expect(inserted.text).toBe('summarize @Home App')
     expect(chipKey(chip)).toBe('project:p1')
-    expect(buildAgentContextBlock([toContextReference(chip)])).toContain('kind=project id=p1 label="Home App"')
   })
 
   it('offers recovery actions when a query has no matches', () => {
@@ -125,6 +112,6 @@ describe('agent context palette', () => {
       'Create "unknown thing"',
       'Ask agent about "unknown thing"',
     ])
-    expect(buildNoResultPaletteItems('trace', 'old-run').map((item) => item.title)).toContain('Include archived results')
+    expect(buildNoResultPaletteItems('trace', 'old-spec').map((item) => item.title)).toContain('Include archived results')
   })
 })

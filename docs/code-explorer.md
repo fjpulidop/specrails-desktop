@@ -1,48 +1,35 @@
 # Exploring files and recorded changes
 
-The Files workspace is a read-only way to navigate a project's repositories, understand source files and inspect the work recorded by Specrails. It is available as a full page and in the mission Files pane.
+The Files workspace is a read-only way to move through a project's repositories, understand source files and look at changes Specrails recorded. It is a full page and also the mission's Files pane.
 
 ## Navigation
 
-- **Files** starts with all eligible files. The AI-touched filter and spec/run filters remain available. The tree supports arrow keys, Home, End, Enter and Space, reveals the selected file, and retains folder preferences per repository.
-- **Search** finds filenames or literal source text. Multi-repository projects can search all repositories or the selected one. Content search supports case sensitivity and a folder/file restriction. Results carry repository identity and open the matching line.
-- **Activity** lists recorded changes across repositories or within the selected repository, grouped by run and spec. It includes additions, modifications and deletions. Open a record to inspect its stored patch.
+- **Files** shows every eligible file. The tree supports arrow keys, Home, End, Enter and Space, reveals the selected file and remembers open folders per repository.
+- **Search** finds file names or literal text. A project with several repositories can search all of them or one; content search supports case sensitivity and a folder or file restriction. Results keep their repository and open the matching line.
+- **Activity** lists recorded changes (additions, modifications, deletions) grouped by Spec. Open one to see its stored patch.
 
-The repository selector, breadcrumbs and navigation history preserve file identity. URL links use `repositoryId`, `path`, optional `line`, and optional `changeJobId` for a recorded patch. `jobId` and `ticketId` remain list filters. Embedded mission navigation keeps its own history and does not change the mission URL.
-
-In narrow panes, opening a file gives the reader the full pane width. The navigation toggle returns to Files, Search or Activity. The mission pane can also be resized or maximized. File names take priority over metadata in the tree.
+The repository selector, breadcrumbs and history keep file identity. Links use `repositoryId`, `path` and an optional `line`. The mission pane keeps its own history and can be resized or maximised; in a narrow pane an open file takes the full width.
 
 ## Reading and understanding
 
-The source reader provides syntax highlighting, line numbers, find-in-file, line navigation, word wrap, Markdown preview and path copying. It does not expose editing or saving. Legacy write endpoints are retained for compatibility.
+The reader offers syntax highlighting, line numbers, find in file, go to line, word wrap, Markdown preview and path copy. It never edits.
 
-File summaries explain purpose, responsibilities and contracts visible in the supplied source. Their metadata identifies the model, generation time, freshness and whether the source snapshot was partial. The source remains readable while a summary is absent or unavailable. Regeneration still uses the existing budget confirmation flow.
+**File summaries** explain a file's purpose, responsibilities and visible contracts. Each shows the model, when it was made, whether it is still fresh and whether the source sent was partial. The source stays readable without a summary. Summaries count against the Code section's monthly limit (**Settings → Code**); regenerating asks first.
 
-Construction stories connect interventions to their specs and runs and can explain stored patch evidence. Explanations with missing evidence are refused, incomplete evidence is disclosed, and cached explanations can be refreshed. Existing summary caches remain readable; language, prompt and evidence changes can make them stale.
+**Construction stories** tie the recorded changes of a file to the Specs behind them. A story with no evidence is refused; incomplete evidence is said.
 
-## Current source and recorded evidence
+## Recorded changes
 
-**Current file** reads the registered checkout. **Recorded change** displays a patch captured during a past Specrails run. A patch can remain available after file deletion or before worktree changes have been integrated. It is not a complete worktree snapshot and cannot reconstruct omitted content.
+**Current file** reads the registered checkout. **Recorded change** shows a patch captured by Specrails when the change was made. It can outlive the file, but it is not a full snapshot and cannot rebuild what it left out. Missing and truncated patches say so; the diff viewer shows at most 2,000 lines or 256,000 characters. Only recorded changes are attributed to Specrails; other local edits are never guessed at.
 
-Missing patches and truncated evidence are explicit. The diff viewer bounds rendered evidence to 2,000 lines or 256,000 characters and reports when its preview is limited. Only recorded provenance is attributed to Specrails; this view does not infer authorship for arbitrary local edits.
+The Activity list and construction stories read changes recorded by earlier versions of the build flow. Building a Spec today does not add new entries; its changes are in the Spec's own checkout and pull request.
 
-Specs list touched files from all member repositories. Links retain the repository ID, including when different repositories contain the same relative path.
+## Limits
 
-## Reliability and limits
+Reads are scoped to project, repository and file; an abandoned read is cancelled and a late answer never replaces a newer selection. Tree and search limits are shown rather than passed off as complete. Tree pages share a snapshot kept for two minutes; an expired page asks for a refresh. Activity pages 50 records at a time (at most 100 per request) within a 2,000-row, 2-second scan, and the list keeps at most 1,000. Excluded paths, Git ignore rules and repository boundaries are respected; an unavailable repository gives an incomplete result, which never proves that nothing matches.
 
-Reads and generation callbacks are scoped to project, repository and file. Abandoned reads are cancelled; late responses cannot replace a newer selection. Independent full-page and mission viewers have independent WebSocket subscriptions. Repeated provenance events are coalesced into bounded refreshes.
+## API
 
-Tree and search limits are visible instead of appearing as exhaustive results. Tree pages share a snapshot (up to four snapshots per repository router, retained for two minutes); expired pages ask for a refresh instead of silently mixing different scans. Each page rechecks current path exclusions. Activity uses a stable snapshot and keyset pagination; each page rechecks project membership and path exclusions. Its defaults are 50 records per page, at most 100 requested records, and a 2,000-row/2-second scan budget. The activity UI retains at most 1,000 records. Narrow the repository or spec/run scope to continue exploring large histories.
-
-Source discovery and activity respect excluded paths, Git ignore policy and repository boundaries. Unavailable repositories or unverifiable exclusions produce an incomplete-result state. A partial result never proves that no matching file or change exists.
-
-Summary and story work share concurrency and spending controls. A summary stores the hash of the actual source snapshot sent to the provider and rechecks current freshness at completion. Disposing a project settles queued work and cancels running provider processes. Explicit provider errors cannot be saved as successful explanations.
-
-## API additions
-
-- `GET /api/projects/:projectId/code/activity`: project-wide recorded activity.
-- `GET /api/projects/:projectId/repositories/:repositoryId/code/activity`: repository-scoped activity.
-- Query fields: `repositoryId`, `ticketId`, `jobId`, `limit`, `cursor`.
-- Response: `{ entries, nextCursor, truncated, warnings? }`. Each entry includes repository identity, path, change kind, spec/run IDs, timestamp and patch availability.
-
-The UI also uses the existing repository `/code/find`, `/code/search` and project `/code/discover` APIs. No language server, source-editing process or new model invocation is needed to search or inspect recorded changes.
+- `GET /api/projects/:projectId/code/activity` and `GET /api/projects/:projectId/repositories/:repositoryId/code/activity`, with `repositoryId`, `ticketId`, `limit`, `cursor`. Answer: `{ entries, nextCursor, truncated, warnings? }`.
+- Repository `/code/find`, `/code/search` and project `/code/discover`.
+- MCP: `specrails_integrations` code reads.

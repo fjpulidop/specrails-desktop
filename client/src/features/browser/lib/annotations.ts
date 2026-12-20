@@ -36,7 +36,7 @@ export interface EditorState {
   future: Annotation[][]
 }
 
-export type EditorAction =
+type EditorAction =
   | { type: 'add'; obj: Annotation }
   | { type: 'delete'; id: string }
   | { type: 'undo' }

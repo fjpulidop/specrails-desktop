@@ -22,12 +22,3 @@ export function getActiveTheme(): ThemeDescriptor {
   return THEMES[getActiveThemeId()]
 }
 
-/** Status → color map for the active theme. */
-export function getStatusColors(): Record<string, string> {
-  return { ...getActiveTheme().status }
-}
-
-/** Recharts series palette for the active theme. */
-export function getChartPalette(): readonly string[] {
-  return getActiveTheme().chart
-}

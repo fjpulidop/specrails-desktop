@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  attributeListeners, blockRange, candidateBlocks, detectPortConflict, isRunWorktreePath, parseLsofCwds, parseLsofListeners,
+  attributeListeners, blockRange, candidateBlocks, isRunWorktreePath, parseLsofCwds, parseLsofListeners,
   parseProcNetTcp, runPortArea, runPortEnv, type RunPortLease,
 } from './run-ports'
 import type { ProcessSample } from './mission-resources'
@@ -94,24 +94,5 @@ describe('attributeListeners', () => {
     expect(squatter).toMatchObject({ port: 30102, confidence: 'none', squatting: true, owner: { worktreePath: wt1 } })
     const [other] = attributeListeners([{ port: 30103, host: '*', pid: 11, command: 'esbuild', cwd: '/' }], table, owners)
     expect(other).toMatchObject({ squatting: true, confidence: 'command', owner: { worktreePath: wt2 } })
-  })
-})
-
-describe('detectPortConflict', () => {
-  it.each([
-    ['Error: listen EADDRINUSE: address already in use :::3000', 3000],
-    ['Error: listen EADDRINUSE: address already in use 127.0.0.1:5173', 5173],
-    ['OSError: [Errno 48] Address already in use', null],
-    ['listen tcp :8080: bind: address already in use', 8080],
-    ['Port 3000 is in use, trying another one...', 3000],
-    ['Error: http://localhost:4173 is already used, make sure that your server is not already running. Port 4173 is already in use', 4173],
-  ])('%s', (line, port) => {
-    expect(detectPortConflict(line)).toMatchObject({ port })
-  })
-
-  it('stays silent on ordinary output', () => {
-    expect(detectPortConflict('✓ 42 tests passed')).toBeNull()
-    expect(detectPortConflict('the feature is in use by customers')).toBeNull()
-    expect(detectPortConflict('')).toBeNull()
   })
 })

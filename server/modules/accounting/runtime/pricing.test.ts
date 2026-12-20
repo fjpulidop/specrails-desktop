@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { PRICING, estimateCostUsd, lastReviewedAt, providerNeedsCostEstimation, resolvePriceEntry } from './pricing'
+import { PRICING, estimateCostUsd, resolvePriceEntry } from './pricing'
 // Import the providers barrel so claude+codex are registered for the helper-
 // behind-adapter test cases below.
 import '../../../providers'
@@ -135,6 +135,9 @@ describe('estimateCostUsd', () => {
       ['gpt-6.1-sol', 2.0, 10.0],
       ['gpt-6.1-terra', 1.0, 5.0],
       ['gpt-6-astra', 10.0, 50.0],
+      // 6.2 and 6.3 Astra keep Astra's rates until reviewed.
+      ['gpt-6.2-astra', 10.0, 50.0],
+      ['gpt-6.3-astra', 10.0, 50.0],
       ['gpt-6-sol', 2.0, 10.0],
       ['gpt-6-luna', 0.1, 0.5],
     ]
@@ -306,32 +309,24 @@ describe('estimateCostUsd — Gemini Pro long-context threshold tier (LOW-5)', (
   })
 })
 
-describe('lastReviewedAt', () => {
-  it('returns the oldest review date in YYYY-MM-DD format', () => {
-    const date = lastReviewedAt()
-    expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-  })
-})
-
-describe('providerNeedsCostEstimation', () => {
-  it('returns true for codex (capabilities.nativeCostUsd === false)', () => {
-    expect(providerNeedsCostEstimation('codex')).toBe(true)
-  })
-
-  it('returns false for claude (capabilities.nativeCostUsd === true)', () => {
-    expect(providerNeedsCostEstimation('claude')).toBe(false)
-  })
-
-  it('returns false for unknown providerId (defensive)', () => {
-    expect(providerNeedsCostEstimation('ghost')).toBe(false)
-  })
-})
-
 describe('Opus 5.5 pricing', () => {
   it.each(['opus', 'claude-opus-5-5'])('prices %s with independent cache rates', model => {
     expect(estimateCostUsd('claude', model, { tokens_in: 1_000_000, tokens_out: 1_000_000, tokens_cache_read: 1_000_000, tokens_cache_create: 1_000_000 })).toBeCloseTo(29.2)
   })
   it.each(['claude-opus-5', 'claude-opus-4-8'])('preserves historical estimates for %s', model => {
     expect(estimateCostUsd('claude', model, { tokens_in: 1_000_000, tokens_out: 1_000_000 })).toBe(30)
+  })
+})
+
+describe('estimateCostUsd — longest-TTL cache-write ceiling (cost attribution)', () => {
+  const turn = { tokens_in: 12, tokens_out: 1588, tokens_cache_read: 732633, tokens_cache_create: 185202 }
+  it('prices Anthropic cache writes at the 1-hour tier (2x input), matching a Core turn Claude Code reported', () => {
+    // Reported by the claude CLI for this Opus 5.5 turn: $1.6599506.
+    expect(estimateCostUsd('claude', 'claude-opus-5-5', turn, { cacheWrites: 'longest-ttl' })).toBeCloseTo(1.6599506, 7)
+    expect(estimateCostUsd('claude', 'claude-opus-5-5', turn)).toBeCloseTo(1.1043446, 7)
+  })
+  it('leaves providers without a cache-write tier unchanged', () => {
+    const usage = { tokens_in: 1000, tokens_out: 100, tokens_cache_read: 400, tokens_cache_create: 50 }
+    expect(estimateCostUsd('codex', 'gpt-6.1-sol', usage, { cacheWrites: 'longest-ttl' })).toBe(estimateCostUsd('codex', 'gpt-6.1-sol', usage))
   })
 })

@@ -1,7 +1,10 @@
 # projects
 
-This capability owns its UI, state, feature utilities and adjacent tests.
-Shared rendering primitives, API origin/auth and project cache remain outside features.
+Adding a project: the Add project dialog ([AddProjectDialog](components/AddProjectDialog.tsx)), a
+new empty repository ([NewProjectForm](components/NewProjectForm.tsx), `POST /api/repositories/create`),
+cloning from GitHub ([CloneRepositoryDialog](components/CloneRepositoryDialog.tsx)), the tool
+prerequisites panel, the repository picker of multi-repository projects
+([RepositoryScopeSelector](components/RepositoryScopeSelector.tsx)) and the project error boundary.
 
 <!-- audit-client-features:begin (generated: public subpaths and feature dependencies; edit outside this block) -->
 ## Public subpaths
@@ -14,9 +17,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/CloneRepositoryDialog.tsx](components/CloneRepositoryDialog.tsx)
 - [components/ProjectErrorBoundary.tsx](components/ProjectErrorBoundary.tsx)
 - [components/RepositoryScopeSelector.tsx](components/RepositoryScopeSelector.tsx)
-- [hooks/usePrerequisites.ts](hooks/usePrerequisites.ts)
 - [lib/project-repositories.ts](lib/project-repositories.ts)
-- [types/multi-repo.ts](types/multi-repo.ts)
 
 ## Feature dependencies
 
@@ -45,3 +46,12 @@ can retry without another download. Cloning has a five-minute timeout and no
 interactive credential prompts; it does not install dependencies or register a
 project automatically. Tests cover destination protection, transport validation,
 errors, duplicate submissions and passing the completed path back to the form.
+
+## Setup prerequisites
+
+`usePrerequisites({ enabled })` reads `GET /api/setup-prerequisites` only while the
+surface that shows it is open (`AddProjectDialog` passes its `open` prop): each read
+can make the server probe ~16 tools. The last status stays shown while a newer one
+loads. On window focus it reads again only when the status reports something missing
+(with `?refresh=1`, the person may have just installed it) or is over a minute old.
+`recheck()` always asks the server to probe again (`?refresh=1`).

@@ -3,7 +3,7 @@ import { BUNDLED_PLUGINS } from './index'
 import { getSetupPrerequisitesStatus } from '../setup-prerequisites'
 
 const livePrerequisiteCheck: PrerequisiteCheck = async (req) => {
-  const status = getSetupPrerequisitesStatus({ includeUv: true })
+  const status = await getSetupPrerequisitesStatus({ includeUv: true })
   const match = status.prerequisites.find((p) => p.command === req.name || p.key === (req.name as never))
   if (!match) {
     return { installed: false, executable: false, meetsMinimum: false }

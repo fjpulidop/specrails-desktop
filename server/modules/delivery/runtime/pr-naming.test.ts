@@ -1,8 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  classifyChangeType, batchChangeType, ticketRef, kebabTitle, ticketBranchName,
-  batchBranchNameFor, resolveCollisionFreeName, titleChangeSummary, buildPrTitle,
-  formatConventionalSubject, isConventionalCommitSubject, clipAtWord, type TicketNamingInput,
+  classifyChangeType, kebabTitle, ticketBranchName, resolveCollisionFreeName, type TicketNamingInput,
 } from './pr-naming'
 import { isValidBranchName } from '../../../integration-branch'
 
@@ -38,24 +36,6 @@ describe('classifyChangeType (documented heuristic)', () => {
 
   it('fix wins when several groups match (documented order)', () => {
     expect(classifyChangeType(t({ title: 'docs: fix typo in readme' }))).toBe('fix')
-  })
-})
-
-describe('batchChangeType', () => {
-  it('feat unless ALL tickets map to the same other type', () => {
-    expect(batchChangeType([t({ title: 'Fix a' }), t({ title: 'Fix b' })])).toBe('fix')
-    expect(batchChangeType([t({ title: 'Fix a' }), t({ title: 'Add b' })])).toBe('feat')
-    expect(batchChangeType([t({ title: 'Docs a' }), t({ title: 'Docs b' })])).toBe('docs')
-    expect(batchChangeType([])).toBe('feat')
-  })
-})
-
-describe('ticketRef (jira precedence)', () => {
-  it('jira key prevails, local id fallback', () => {
-    expect(ticketRef(t({ jiraKey: 'SKILLS-101' }))).toBe('SKILLS-101')
-    expect(ticketRef(t({ jiraKey: '  ' }))).toBe('37')
-    expect(ticketRef(t({ jiraKey: null }))).toBe('37')
-    expect(ticketRef(t())).toBe('37')
   })
 })
 
@@ -134,21 +114,6 @@ describe('ticketBranchName', () => {
   })
 })
 
-describe('batchBranchNameFor', () => {
-  it('primary ref + count; feat unless all same other type', () => {
-    const a = t({ ticketId: 1, jiraKey: 'SKILLS-101', title: 'Add x' })
-    const b = t({ ticketId: 2, title: 'Add y' })
-    expect(batchBranchNameFor([a, b])).toBe('feat/SKILLS-101-batch-2-tickets')
-    const f1 = t({ ticketId: 1, title: 'Fix x' })
-    const f2 = t({ ticketId: 2, title: 'Bug y' })
-    expect(batchBranchNameFor([f1, f2])).toBe('fix/1-batch-2-tickets')
-  })
-
-  it('always passes isValidBranchName', () => {
-    expect(isValidBranchName(batchBranchNameFor([t({ jiraKey: '💥' }), t({ ticketId: 2 })]))).toBe(true)
-  })
-})
-
 describe('resolveCollisionFreeName', () => {
   it('returns the preferred name when free', () => {
     expect(resolveCollisionFreeName('feat/1-x', { taken: () => false })).toBe('feat/1-x')
@@ -168,149 +133,5 @@ describe('resolveCollisionFreeName', () => {
 
   it('bounded: null when every attempt is taken', () => {
     expect(resolveCollisionFreeName('feat/1-x', { taken: () => true, maxAttempts: 5 })).toBeNull()
-  })
-})
-
-describe('titleChangeSummary', () => {
-  it('lowercases a plain leading word, keeps acronyms/CamelCase', () => {
-    expect(titleChangeSummary('Add dark mode')).toBe('add dark mode')
-    expect(titleChangeSummary('MCP server exposed')).toBe('MCP server exposed')
-    expect(titleChangeSummary('JobDetailPage rework')).toBe('JobDetailPage rework')
-  })
-
-  it('strips control chars, collapses whitespace, drops trailing periods', () => {
-    expect(titleChangeSummary('  Fix\tthe   thing.. ')).toBe('fix the thing')
-    expect(titleChangeSummary('\x00\x01')).toBe('')
-  })
-
-  it('caps very long summaries with an ellipsis', () => {
-    const s = titleChangeSummary(`Do ${'x'.repeat(200)}`)
-    expect(s.length).toBeLessThanOrEqual(72)
-    expect(s.endsWith('…')).toBe(true)
-  })
-
-  it('cuts a long summary at a word break, never mid-word (bench5 live subject)', () => {
-    const s = titleChangeSummary('total(items) in src/cart.js validates its input and throws TypeError when any price is not an integer or the sum is not a safe integer')
-    expect(s).toBe('total(items) in src/cart.js validates its input and throws TypeError…')
-    expect(s.length).toBeLessThanOrEqual(72)
-  })
-
-  it('keeps a hard cut when the only word break is too early', () => {
-    expect(clipAtWord(`go ${'x'.repeat(100)}`, 20)).toBe(`go ${'x'.repeat(16)}…`)
-    expect(clipAtWord('short', 20)).toBe('short')
-  })
-})
-
-describe('buildPrTitle', () => {
-  it('[spec:safe-pr-workflow/delivery-pr-titles-use-conventional-commits] [spec:safe-pr-workflow/release-automation-can-classify-new-deliveries] single ticket: <type>: <change> (<ref>), jira prevailing', () => {
-    expect(buildPrTitle([t({ jiraKey: 'SKILLS-101', title: 'Darkmode added' })])).toBe('feat: darkmode added (SKILLS-101)')
-    expect(buildPrTitle([t({ title: 'Fix crash on save' })])).toBe('fix: fix crash on save (37)')
-  })
-
-  it('the title type matches the branch type for the same ticket (consistency)', () => {
-    const input = t({ jiraKey: 'OPS-3', title: 'Refactor spawn paths' })
-    expect(ticketBranchName(input).startsWith('chore/')).toBe(true)
-    expect(buildPrTitle([input]).startsWith('chore: ')).toBe(true)
-  })
-
-  it('single ticket without a title still yields a change clause', () => {
-    expect(buildPrTitle([t({ ticketId: 8 })])).toBe('feat: implement 8 (8)')
-  })
-
-  it('[spec:safe-pr-workflow/delivery-pr-titles-use-conventional-commits] batch: <type>: <loop summary> (<primary-ref> +<n-1>)', () => {
-    const a = t({ ticketId: 1, jiraKey: 'SKILLS-101', title: 'Add x' })
-    const b = t({ ticketId: 2, title: 'Add y' })
-    const c = t({ ticketId: 3, title: 'Add z' })
-    expect(buildPrTitle([a, b, c], { loopName: 'Implement' })).toBe('feat: implement batch of 3 tickets (SKILLS-101 +2)')
-  })
-
-  it('[spec:safe-pr-workflow/delivery-pr-titles-use-conventional-commits] batch type follows the all-same-type rule', () => {
-    const a = t({ ticketId: 1, title: 'Fix x' })
-    const b = t({ ticketId: 2, labels: ['bugfix'] })
-    expect(buildPrTitle([a, b], { loopName: 'Implement' })).toBe('fix: implement batch of 2 tickets (1 +1)')
-  })
-
-  it('[spec:safe-pr-workflow/generated-subjects-are-bounded-and-safe] sanitizes weird titles and caps total length', () => {
-    const weird = t({ title: `\x07Ship "everything"   ${'y'.repeat(300)}.` })
-    const title = buildPrTitle([weird])
-    expect(title.startsWith('feat: ship "everything"')).toBe(true)
-    expect(title.length).toBeLessThanOrEqual(100)
-    expect(title.includes('\x07')).toBe(false)
-  })
-
-  it('defensive empty-ticket fallback', () => {
-    expect(buildPrTitle([], { loopName: 'Implement' })).toBe('chore: specrails delivery')
-    expect(buildPrTitle([])).toBe('chore: specrails delivery')
-  })
-})
-
-describe('conventional subject contract', () => {
-  it.each([
-    [{ title: 'Dark mode' }, 'feat: dark mode (37)'],
-    [{ title: 'Read me', labels: ['docs'] }, 'docs: read me (37)'],
-    [{ title: 'Clean paths', labels: ['chore'] }, 'chore: clean paths (37)'],
-    [{ title: 'Crash', labels: ['bug', ' Breaking-Change '] }, 'fix!: crash (37)'],
-    [{ title: 'Breaking prose' }, 'feat: breaking prose (37)'],
-    [{ title: '🎉' }, 'feat: implement 37 (37)'],
-    [{ title: '東京' }, 'feat: 東京 (37)'],
-    [{ title: 'Add: one\n two\u2028three\u0085four' }, 'feat: add one two three four (37)'],
-    [{ title: 'Dark mode', jiraKey: 'BAD\nKEY' }, 'feat: dark mode (37)'],
-    [{ title: 'Dark mode', jiraKey: '\nKEY' }, 'feat: dark mode (37)'],
-    [{ title: 'Dark mode', jiraKey: 'X'.repeat(200) }, 'feat: dark mode (37)'],
-  ])('[spec:safe-pr-workflow/explicit-breaking-labels-mark-completed-changes] [spec:safe-pr-workflow/generated-subjects-are-bounded-and-safe] [spec:safe-pr-workflow/release-automation-can-classify-new-deliveries] formats %j', (input, expected) => {
-    expect(buildPrTitle([t(input)])).toBe(expected)
-  })
-
-  it('[spec:safe-pr-workflow/explicit-breaking-labels-mark-completed-changes] marks a mixed batch breaking when any ticket has the exact label', () => {
-    expect(buildPrTitle([t({ labels: ['bug'] }), t({ labels: ['breaking'] })]))
-      .toBe('feat!: batch of 2 tickets (37 +1)')
-  })
-
-  it('[spec:safe-pr-workflow/generated-subjects-are-bounded-and-safe] reserves the entire reference suffix before truncating the change', () => {
-    const ref = 'PROJECT-' + '1'.repeat(40)
-    const subject = buildPrTitle([t({ title: 'a'.repeat(300), jiraKey: ref })])
-    expect(subject).toHaveLength(100)
-    expect(subject.endsWith(`… (${ref})`)).toBe(true)
-  })
-
-  it('[spec:safe-pr-workflow/generated-subjects-are-bounded-and-safe] retains the longest usable reference for the actual prefix', () => {
-    const ref = 'A'.repeat(90)
-    expect(buildPrTitle([t({ title: 'a', jiraKey: ref })])).toBe(`feat: a (${ref})`)
-  })
-
-  it.each(['[37]feat - old', 'perf: fast', 'feat: ', 'feat: a\nb', 'fix: a\u2028b', `feat: ${'a'.repeat(100)}`])('[spec:safe-pr-workflow/generated-subjects-are-bounded-and-safe] rejects %j independently', (subject) => {
-    expect(isConventionalCommitSubject(subject)).toBe(false)
-  })
-
-  it.each([
-    [['docs'], ['docs'], 'docs: batch of 2 tickets (37 +1)'],
-    [['chore'], ['chore'], 'chore: batch of 2 tickets (37 +1)'],
-    [['bug'], ['docs'], 'feat: batch of 2 tickets (37 +1)'],
-  ])('formats batch classification %j / %j', (first, second, expected) => {
-    expect(buildPrTitle([t({ labels: first }), t({ labels: second })])).toBe(expected)
-  })
-
-  it('[spec:safe-pr-workflow/generated-subjects-are-bounded-and-safe] validates generated single and batch PR subjects across ticket metadata', () => {
-    for (const title of ['', '🎉', '東京', 'Fix: crash\nnow', 'x'.repeat(400)]) {
-      for (const jiraKey of [null, 'SKILLS-101', '\nKEY', 'x'.repeat(200)]) {
-        for (const labels of [[], ['bug'], ['docs'], ['chore'], ['breaking'], ['bug', 'breaking-change']]) {
-          const ticket = t({ title, jiraKey, labels })
-          expect(isConventionalCommitSubject(buildPrTitle([ticket]))).toBe(true)
-          expect(isConventionalCommitSubject(buildPrTitle([ticket, t()], { loopName: title }))).toBe(true)
-        }
-      }
-    }
-  })
-
-  it('[spec:safe-pr-workflow/generated-subjects-are-bounded-and-safe] validates deterministic generated input combinations', () => {
-    for (const type of ['feat', 'fix', 'chore', 'docs'] as const) {
-      for (const change of ['', '🎉', '東京', 'Fix: crash\nnow', 'x'.repeat(400)]) {
-        for (const ref of ['', '37', 'SKILLS-101 +2', '\n', 'x'.repeat(200)]) {
-          for (const breaking of [false, true]) {
-            expect(isConventionalCommitSubject(formatConventionalSubject({ type, change, ref, breaking }))).toBe(true)
-          }
-        }
-      }
-    }
   })
 })

@@ -19,21 +19,26 @@ at boot by [server/index.ts](../../index.ts), and read by [v2/tools/wait.ts](../
 ## Rows
 
 `events_journal` in `desktop.sqlite` (schema owned here, created idempotently):
-`seq` (AUTOINCREMENT, never reused), `at`, `project_id`, `ref_kind` + `ref_id` (run, delivery,
-chain, intent, spec, mission, project, blueprint, milestone, clone), `kind` (`run.status`, `run.hold`,
-`delivery.decision`, `spec.updated` for a content edit that keeps the status, …), the domain `status` word, `prev_status`, `hold`, `attention` (question,
-approval, review, failed, blocked, budget — null when nobody has to act), `settled`, short
-untrusted `title`/`detail`, and small `data` (the compact question card, rail index, PR link,
-resume time, spend cap, a spec's content `version`, a clone's path, Git phase and percent). A clone row (`repository.clone_*` frames from `specrails_projects(clone)` and its route) is app-global (`project_id` null). A cleared question (`job.interactive` with no pending
-interrupt) never ends a non-question hold: the person's pause or a limit outlives it. `events_journal_meta` holds the `epoch` (cursors from another database
-are recognized) and the compaction high-water mark.
+`seq` (AUTOINCREMENT, never reused), `at`, `project_id`, `ref_kind` + `ref_id`, `kind`, the domain
+`status` word, `prev_status`, `hold`, `attention` (question, approval, review, failed, blocked,
+budget — null when nobody has to act), `settled`, short untrusted `title`/`detail`, and small
+`data`. `classifyMessage` writes three kinds:
+
+- `spec.status` from `ticket_created` / `ticket_updated` / `ticket_deleted`; `data.version` is the
+  Spec's content fingerprint, so a content edit that keeps the status is still a new row.
+- `clone.status` from the `repository.clone_*` frames of `specrails_projects(clone)` and its route
+  (app-global, `project_id` null; path, Git phase and percent in `data`).
+- `mission.turn` from the agent conversation frames (turn started, done, failed, waiting for the
+  network, paused at a provider limit with its resume time).
+
+`events_journal_meta` holds the `epoch` (cursors from another database are recognized) and the
+compaction high-water mark.
 
 ## Invariants
 
 - Transitions only: logs, stream deltas, tool output and full message bodies never become rows.
-  A repeat of the last state of a ref (same status, hold, attention, detail, question id) is dropped,
+  A repeat of the last state of a ref (same status, hold, attention, detail, question id, Spec version) is dropped,
   also across restarts (the last row is re-read for a ref not in memory).
-- The `queue` snapshot only fills gaps: it never overrides a hold or a finished run.
 - Ingest never throws into the broadcast loop; a closed or busy database costs the journal, not the app.
   Rows are appended in one transaction on the next tick; waiters are matched in memory against the
   appended rows (no query per waiter) and wake within one tick plus a 100 ms settle window.

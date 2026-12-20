@@ -9,12 +9,14 @@ const ROWS = [row('p1', 'shop-api', 'Shop API', '/work/shop-api'), row('p2', 'sh
 
 describe('global refs', () => {
   it('formats and parses project-scoped and app-global refs', () => {
-    expect(formatRef('run', '8f3c', 'shop-api')).toBe('run:shop-api/8f3c')
+    expect(formatRef('chain', '8f3c', 'shop-api')).toBe('chain:shop-api/8f3c')
     expect(formatRef('spec', 142, 'shop-api')).toBe('spec:shop-api/142')
     expect(formatRef('mission', 'c_91')).toBe('mission:c_91')
-    expect(parseRef('run:shop-api/8f3c')).toEqual({ kind: 'run', project: 'shop-api', id: '8f3c' })
+    expect(parseRef('chain:shop-api/8f3c')).toEqual({ kind: 'chain', project: 'shop-api', id: '8f3c' })
     expect(parseRef('mission:c_91')).toEqual({ kind: 'mission', id: 'c_91' })
     expect(parseRef('inbox:item-7')).toEqual({ kind: 'inbox', id: 'item-7' })
+    // Kinds of the retired world are not refs any more.
+    for (const value of ['run:shop-api/8f3c', 'delivery:shop-api/d1', 'step:shop-api/k3x', 'intent:shop-api/f1', 'blueprint:b1', 'loop:l1']) expect(parseRef(value), value).toBeNull()
   })
 
   it('percent-encodes ids that would break the shape', () => {
@@ -24,8 +26,8 @@ describe('global refs', () => {
   })
 
   it('rejects strings that are not refs', () => {
-    for (const value of ['8f3c', 'run:8f3c', 'run:shop/a/b', 'unknown:x/1', 'mission:a/b', '', 42]) expect(parseRef(value), String(value)).toBeNull()
-    expect(() => formatRef('run', 'x')).toThrow(/needs a project/)
+    for (const value of ['8f3c', 'chain:8f3c', 'chain:shop/a/b', 'unknown:x/1', 'mission:a/b', '', 42]) expect(parseRef(value), String(value)).toBeNull()
+    expect(() => formatRef('chain', 'x')).toThrow(/needs a project/)
   })
 })
 
@@ -53,22 +55,22 @@ describe('project resolution', () => {
 })
 
 describe('resolveTarget', () => {
-  const base = { defaultKind: 'run' as const, label: 'specrails_runs(get)' }
+  const base = { defaultKind: 'chain' as const, label: 'specrails_specs(record)' }
 
   it('takes the project from a full ref, over every default', () => {
-    expect(resolveTarget(ROWS, { ...base, ref: 'run:billing/r1', sessionProjectId: 'p1' }, t)).toEqual({ kind: 'run', id: 'r1', project: ROWS[2], ref: 'run:billing/r1' })
+    expect(resolveTarget(ROWS, { ...base, ref: 'chain:billing/r1', sessionProjectId: 'p1' }, t)).toEqual({ kind: 'chain', id: 'r1', project: ROWS[2], ref: 'chain:billing/r1' })
   })
 
   it('scopes a bare id by project, pin or session default', () => {
-    expect(resolveTarget(ROWS, { ...base, ref: 'r1', project: 'shop-web' }, t).ref).toBe('run:shop-web/r1')
-    expect(resolveTarget(ROWS, { ...base, ref: 'r1', sessionProjectId: 'p1' }, t).ref).toBe('run:shop-api/r1')
+    expect(resolveTarget(ROWS, { ...base, ref: 'r1', project: 'shop-web' }, t).ref).toBe('chain:shop-web/r1')
+    expect(resolveTarget(ROWS, { ...base, ref: 'r1', sessionProjectId: 'p1' }, t).ref).toBe('chain:shop-api/r1')
     expect(() => resolveTarget(ROWS, { ...base, ref: 'r1' }, t)).toThrow(expect.objectContaining({ code: 'ambiguous' }))
   })
 
   it('reads kind:id next to a project as that project\'s entity', () => {
     expect(resolveTarget(ROWS, { ...base, defaultKind: 'spec', ref: 'spec:9', project: 'billing' }, t)).toEqual({ kind: 'spec', id: '9', project: ROWS[2], ref: 'spec:billing/9' })
-    expect(resolveTarget(ROWS, { ...base, ref: 'run:r1', sessionProjectId: 'p1' }, t).ref).toBe('run:shop-api/r1')
-    expect(() => resolveTarget(ROWS, { ...base, ref: 'spec:9', project: 'billing' }, t)).toThrow(/takes a run ref/)
+    expect(resolveTarget(ROWS, { ...base, ref: 'chain:r1', sessionProjectId: 'p1' }, t).ref).toBe('chain:shop-api/r1')
+    expect(() => resolveTarget(ROWS, { ...base, ref: 'spec:9', project: 'billing' }, t)).toThrow(/takes a chain ref/)
   })
 
   it('resolves app-global kinds without a project', () => {
@@ -76,11 +78,11 @@ describe('resolveTarget', () => {
   })
 
   it('refuses a wrong kind, a malformed ref and a ref/project disagreement', () => {
-    expect(() => resolveTarget(ROWS, { ...base, ref: 'spec:billing/4' }, t)).toThrow(/takes a run ref/)
-    expect(() => resolveTarget(ROWS, { ...base, ref: 'run:billing' }, t)).toThrow(/not a valid ref\. Refs look like run:<project>\/<id>/)
+    expect(() => resolveTarget(ROWS, { ...base, ref: 'spec:billing/4' }, t)).toThrow(/takes a chain ref/)
+    expect(() => resolveTarget(ROWS, { ...base, ref: 'chain:billing' }, t)).toThrow(/not a valid ref\. Refs look like chain:<project>\/<id>/)
     expect(() => resolveTarget(ROWS, { ...base, defaultKind: 'spec', ref: 'spec:9' }, t)).toThrow(/Refs look like spec:<project>\/<id>/)
-    expect(() => resolveTarget(ROWS, { ...base, ref: 'run:billing/r1', project: 'shop-api' }, t)).toThrow(/belongs to billing/)
+    expect(() => resolveTarget(ROWS, { ...base, ref: 'chain:billing/r1', project: 'shop-api' }, t)).toThrow(/belongs to billing/)
     expect(() => resolveTarget(ROWS, { ...base }, t)).toThrow(expect.objectContaining({ code: 'invalid_input' }))
-    expect(resolveTarget(ROWS, { ...base, kinds: ['run', 'spec'], ref: 'spec:billing/4' }, t).kind).toBe('spec')
+    expect(resolveTarget(ROWS, { ...base, kinds: ['chain', 'spec'], ref: 'spec:billing/4' }, t).kind).toBe('spec')
   })
 })

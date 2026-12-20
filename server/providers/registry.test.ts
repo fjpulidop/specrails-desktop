@@ -13,10 +13,7 @@ function makeStubAdapter(id: string): ProviderAdapter {
     mcpRegistration: 'project-json',
     capabilities: {
       nativeResume: false,
-      nativeStreamJson: false,
       nativeCostUsd: false,
-      nativeOtelEnv: false,
-      profileEnvSupport: false,
       systemPromptArg: false,
     },
     modelCatalog: () => [{ value: 'stub', label: 'stub', default: true }],

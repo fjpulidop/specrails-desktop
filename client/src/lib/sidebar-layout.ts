@@ -8,14 +8,14 @@ function isProjectSettingsRoute(pathname: string): boolean {
   return pathname === '/settings' || pathname === '/settings/'
 }
 
-/** A route that takes over the centre. Docs is global
- *  in both modes; Loops and Plugins are board pages in Kanban mode but modal
- *  surfaces over the current mission in Agent Mode. */
+/** A route that takes over the centre. Docs is global in both modes; Plugins
+ *  is a board page in Kanban mode but a modal surface over the current mission
+ *  in Agent Mode. */
 export function isGlobalRoute(pathname: string, uiMode: string): boolean {
   if (pathname.startsWith('/docs')) return true
   // Project settings are a route; in Mission mode it replaces the mission surface (no modal twin).
   if (uiMode === 'agent' && isProjectSettingsRoute(pathname)) return true
-  return uiMode !== 'agent' && (pathname.startsWith('/loops') || pathname.startsWith('/plugins'))
+  return uiMode !== 'agent' && pathname.startsWith('/plugins')
 }
 
 /** Project Settings keeps the current mode's sidebar while replacing the centre.

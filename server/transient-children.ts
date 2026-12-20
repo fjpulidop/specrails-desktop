@@ -12,7 +12,7 @@ import { withRunPortEnv } from './modules/terminals/runtime/run-port-leases'
 /** Fire-and-forget children not already owned by a long-lived provider manager. */
 const byProject = new Map<string, Set<ChildProcess>>()
 
-export type BackgroundProcessStatus = 'starting' | 'running' | 'stopping' | 'exited' | 'killed' | 'failed' | 'interrupted'
+type BackgroundProcessStatus = 'starting' | 'running' | 'stopping' | 'exited' | 'killed' | 'failed' | 'interrupted'
 export interface BackgroundProcess {
   processId: string
   pid: number
@@ -116,7 +116,7 @@ const BACKGROUND_OUTPUT_MAX_LINES_PER_SECOND = 20
 const BACKGROUND_LOG_MAX_LINES = 2000
 const BACKGROUND_FINISHED_MAX = 32
 export const BACKGROUND_LOG_RETENTION_MS = 10 * 60 * 1000
-export const BACKGROUND_PERSISTENCE_FLUSH_MS = 250
+const BACKGROUND_PERSISTENCE_FLUSH_MS = 250
 /** What persistence needs of a record: an owned process, or an observed one (`registerObservedProcess`). */
 type PersistableRecord = Pick<BackgroundRecord, 'process' | 'hooks' | 'nextSequence' | 'clippedOutput' | 'skipPersistence'>
 const pendingPersistence = new Map<string, { record: PersistableRecord; lines: Map<number, BackgroundProcessLogLine> }>()
@@ -184,7 +184,7 @@ function queuePersistence(record: PersistableRecord, line?: BackgroundProcessLog
 
 /** One transaction and one bulk line statement per batch, including upserts
  * for partial lines. A crash can lose at most the last 250ms of normal output. */
-export function flushBackgroundProcessPersistence(): void {
+function flushBackgroundProcessPersistence(): void {
   if (persistenceTimer) { clearTimeout(persistenceTimer); persistenceTimer = undefined }
   if (!backgroundStore) {
     if (persistenceError) throw new Error(persistenceError)
@@ -649,7 +649,7 @@ export async function stopBackgroundProcessesForFlow(flowId: string, projectId: 
 }
 
 /** An observed process's handle: its owner reports what happens; nothing here controls the work itself. */
-export interface ObservedProcessHandle {
+interface ObservedProcessHandle {
   processId: string
   /** One log line (split on newlines, clipped like owned output). */
   appendLine(line: string, source?: 'stdout' | 'stderr'): void

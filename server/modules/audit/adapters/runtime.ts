@@ -4,7 +4,7 @@ import { createAgentAuditRecorder, createAgentAuditService, type AgentAuditRecor
 import { DEFAULT_AGENT_AUDIT_RETENTION_DAYS } from '../domain'
 import { createSqliteAgentActionStore } from './sqlite'
 
-export const AGENT_AUDIT_RETENTION_INTERVAL_MS = 24 * 60 * 60 * 1000
+const AGENT_AUDIT_RETENTION_INTERVAL_MS = 24 * 60 * 60 * 1000
 
 export function sha256(content: string): string {
   return createHash('sha256').update(content).digest('hex')

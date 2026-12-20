@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest'
+import {
+  diffLineCount,
+  formatToolDuration,
+  pairSubagentToolEvents,
+  shortPath,
+  summarizeToolCalls,
+  toolCallDurationMs,
+  toolCallFileEdits,
+  toolCallInput,
+  toolCallStatus,
+  toolCallSummary,
+  toolDisplayName,
+} from '../tool-activity'
+
+describe('tool rows', () => {
+  it('names the call, its status and its duration like a terminal', () => {
+    const call = { id: 't1', tool: 'Bash', input: '{"command":"npm test -- --run src/a.test.ts"}', at: '2026-12-12T10:00:00.000Z' }
+    expect(toolCallSummary(call)).toBe('npm test -- --run src/a.test.ts')
+    expect(toolCallStatus(call, true)).toBe('running')
+    expect(toolCallStatus(call, false)).toBe('settled')
+    expect(toolCallStatus({ ...call, output: 'ok' }, true)).toBe('done')
+    expect(toolCallStatus({ ...call, output: 'boom', isError: true }, true)).toBe('error')
+    const now = Date.parse('2026-12-12T10:00:04.200Z')
+    expect(toolCallDurationMs(call, now, true)).toBe(4200)
+    expect(toolCallDurationMs({ ...call, output: 'ok', doneAt: '2026-12-12T10:00:00.340Z' }, now, false)).toBe(340)
+    expect(toolCallDurationMs({ ...call, at: undefined }, now, true)).toBeNull()
+    expect([formatToolDuration(340), formatToolDuration(4200), formatToolDuration(12_400), formatToolDuration(65_000)]).toEqual(['340ms', '4.2s', '12s', '1m 05s'])
+  })
+
+  it('summarises files, patterns and MCP actions, and falls back to a cut preview', () => {
+    expect(toolCallSummary({ tool: 'Read', input: '{"file_path":"/repo/client/src/features/missions/components/AgentComposer.tsx"}' })).toBe('…/missions/components/AgentComposer.tsx')
+    expect(toolCallSummary({ tool: 'Grep', input: '{"pattern":"useNow","path":"/repo/client/src"}' })).toBe('useNow · /repo/client/src')
+    expect(toolCallSummary({ tool: 'mcp__specrails__specrails_specs', input: '{"action":"get","ref":"spec:shop/12"}' })).toBe('get spec:shop/12')
+    // A preview the adapter cut mid-JSON still says something.
+    expect(toolCallSummary({ tool: 'Write', input: '{"file_path":"/a/b.ts","content":"export const x = 1' })).toBe('{"file_path":"/a/b.ts","content":"export const x = 1')
+    expect(toolDisplayName('mcp__specrails__specrails_runs')).toEqual({ name: 'specrails_runs', mcp: true })
+    expect(shortPath('a/b')).toBe('a/b')
+  })
+
+  it('prefers the whole input (detail) over the preview', () => {
+    const detail = JSON.stringify({ file_path: '/x.ts', old_string: 'a'.repeat(300), new_string: 'b' })
+    expect(toolCallInput({ input: detail.slice(0, 200), detail })?.file_path).toBe('/x.ts')
+    expect(toolCallInput({ input: detail.slice(0, 200) })).toBeNull()
+  })
+})
+
+describe('file edit diffs', () => {
+  it('diffs an Edit call with word marks on the rewritten line', () => {
+    const [edit] = toolCallFileEdits({ tool: 'Edit', detail: JSON.stringify({ file_path: '/repo/a.ts', old_string: 'const limit = 10\nreturn limit', new_string: 'const limit = 20\nreturn limit' }) })
+    expect(edit).toMatchObject({ path: '/repo/a.ts', kind: 'edit', added: 1, removed: 1, partial: false })
+    const lines = edit.hunks.flatMap((hunk) => hunk.lines)
+    expect(lines.map((line) => line.type)).toEqual(['delete', 'add', 'context'])
+    const removed = lines[0]
+    expect(removed.marks?.map(([start, end]) => removed.text.slice(start, end))).toEqual(['10'])
+    expect(lines[1].marks?.map(([start, end]) => lines[1].text.slice(start, end))).toEqual(['20'])
+  })
+
+  it('diffs MultiEdit, Write and a Codex apply_patch envelope', () => {
+    const multi = toolCallFileEdits({ tool: 'MultiEdit', detail: JSON.stringify({ file_path: 'b.ts', edits: [{ old_string: 'a', new_string: 'b' }, { old_string: 'c', new_string: 'd' }] }) })
+    expect(multi).toHaveLength(1)
+    expect(multi[0]).toMatchObject({ added: 2, removed: 2 })
+    const write = toolCallFileEdits({ tool: 'Write', detail: JSON.stringify({ file_path: 'new.md', content: '# Title\n\nBody\n' }) })
+    expect(write[0]).toMatchObject({ kind: 'write', added: 3, removed: 0 })
+    const patch = '*** Begin Patch\n*** Update File: src/app.ts\n@@ function main\n-  run(1)\n+  run(2)\n   done()\n*** Add File: src/new.ts\n+export {}\n*** End Patch'
+    const edits = toolCallFileEdits({ tool: 'apply_patch', detail: JSON.stringify({ input: patch }) })
+    expect(edits.map((entry) => [entry.path, entry.kind, entry.added, entry.removed])).toEqual([['src/app.ts', 'patch', 1, 1], ['src/new.ts', 'write', 1, 0]])
+    expect(toolCallSummary({ tool: 'apply_patch', detail: JSON.stringify({ input: patch }) })).toBe('src/app.ts, src/new.ts')
+  })
+
+  it('marks a clipped edit as partial and leaves non-edit tools alone', () => {
+    const [edit] = toolCallFileEdits({ tool: 'Edit', detailTruncated: true, detail: JSON.stringify({ file_path: 'a', old_string: 'x\n… [40 more characters]', new_string: 'y' }) })
+    expect(edit.partial).toBe(true)
+    expect(edit.hunks.flatMap((hunk) => hunk.lines).some((line) => line.text.includes('more characters'))).toBe(false)
+    expect(toolCallFileEdits({ tool: 'Read', detail: '{"file_path":"a"}' })).toEqual([])
+    expect(toolCallFileEdits({ tool: 'Edit', input: '{"file_path":"a","old_str' })).toEqual([])
+    expect(diffLineCount([edit])).toBeGreaterThan(0)
+  })
+})
+
+describe('sub-agent tool events and turn totals', () => {
+  it('pairs started and completed events into calls', () => {
+    const calls = pairSubagentToolEvents([
+      { seq: 1, channel: 'text', tool: null },
+      { seq: 2, channel: 'tool', createdAt: '2026-12-12T10:00:00.000Z', tool: { toolUseId: 'u1', name: 'Edit', phase: 'started', input: { file_path: 'a.ts', old_string: 'a', new_string: 'b' } } },
+      { seq: 3, channel: 'tool', createdAt: '2026-12-12T10:00:01.500Z', tool: { toolUseId: 'u1', name: 'Edit', phase: 'completed', output: 'ok' } },
+      { seq: 4, channel: 'tool', tool: { toolUseId: 'u2', name: 'Bash', phase: 'completed', output: 'fail', isError: true } },
+    ])
+    expect(calls).toHaveLength(2)
+    expect(calls[0]).toMatchObject({ id: 'u1', tool: 'Edit', output: 'ok', at: '2026-12-12T10:00:00.000Z', doneAt: '2026-12-12T10:00:01.500Z' })
+    expect(toolCallFileEdits(calls[0])).toHaveLength(1)
+    expect(calls[1]).toMatchObject({ id: 'u2', isError: true })
+    expect(summarizeToolCalls(calls)).toMatchObject({ tools: 2, files: 1, added: 1, removed: 1, errors: 1, durationMs: 1500 })
+  })
+})

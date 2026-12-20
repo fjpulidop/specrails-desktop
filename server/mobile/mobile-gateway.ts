@@ -10,9 +10,10 @@ import { loadOrCreateCert, rotateCert, mobileDir, type GatewayCert } from './mob
 import { createMobileRouter } from './mobile-router'
 import type { MobileMcpCall } from './mobile-mcp'
 import { MobileWsBridge } from './mobile-ws'
-import { listDevices, revokeAllDevices, sweepExpiredDevices, getAllowedProjects } from './mobile-devices'
+import { activeDeviceTokenHash, listDevices, revokeAllDevices, sweepExpiredDevices, getAllowedProjects } from './mobile-devices'
 import type { MobileWebrtcGateway } from './mobile-webrtc-peer'
 import { MobileSignalReconnect } from './mobile-signal-reconnect'
+import { CODE_KEY, MobileCodePairing, type PairCodeState } from './mobile-pair-code'
 import { buildRegisterDevice, buildRpcDispatch, createLoopbackFetch } from './mobile-webrtc'
 import type { MobilePlatform } from './mobile-types'
 import { getAgentConversation } from '../modules/agents/runtime/agent-store'
@@ -36,7 +37,7 @@ const LEGACY_SETTING = {
   name: 'mobile.hub_name',
 } as const
 
-export interface MobileGatewayDeps {
+interface MobileGatewayDeps {
   desktopDb: DbInstance
   broadcast: (msg: WsMessage) => void
   /** Test seams. */
@@ -45,7 +46,7 @@ export interface MobileGatewayDeps {
   port?: number
 }
 
-export interface MobileGatewayStatus {
+interface MobileGatewayStatus {
   enabled: boolean
   running: boolean
   port: number
@@ -63,6 +64,7 @@ export class MobileGateway {
   private _bridge: MobileWsBridge | null = null
   private _webrtc: MobileWebrtcGateway | null = null
   private _signal: MobileSignalReconnect | null = null
+  private _pairCode: MobileCodePairing | null = null
   private _running = false
   private _boundPort = DEFAULT_PORT
   private readonly _portOverride?: number
@@ -226,6 +228,10 @@ export class MobileGateway {
         gatewayBase: `https://127.0.0.1:${this._boundPort}`,
         doFetch: createLoopbackFetch(),
       }),
+      deviceKey: (deviceId) => activeDeviceTokenHash(this._db, deviceId),
+      approvePairing: (device) => this._pairCode?.requestApproval(device) ?? Promise.resolve(false),
+      pairingLeft: () => this._pairCode?.phoneLeft(),
+      pairingDone: (paired) => this._pairCode?.finished(paired),
     })
 
     // Outbound reconnect poller: lets a refreshed/reopened companion re-establish
@@ -242,10 +248,22 @@ export class MobileGateway {
       acceptAnswer: (room, sdp) => this.webrtcAnswer(sdp, room),
     })
     this._signal.start()
+
+    // Pairing with a short code: the code names a mailbox room where the offer
+    // and the phone's answer meet; the person confirms the phone on Desktop.
+    this._pairCode = new MobileCodePairing({
+      signalBase,
+      doFetch: (url, init) => fetch(url, init),
+      makeOffer: () => this.webrtcOffer(CODE_KEY),
+      acceptAnswer: (sdp) => this.webrtcAnswer(sdp, CODE_KEY),
+      dropOffer: () => this._webrtc?.dropPairing(CODE_KEY),
+      onChange: (state) => this._broadcast({ type: 'mobile.pair_code', state, timestamp: new Date().toISOString() }),
+    })
   }
 
   /** Idempotent teardown. */
   async stop(): Promise<void> {
+    if (this._pairCode) { this._pairCode.stop(); this._pairCode = null }
     if (this._signal) { this._signal.stop(); this._signal = null }
     if (this._webrtc) { this._webrtc.stop(); this._webrtc = null }
     if (this._bridge) { this._bridge.stop(); this._bridge = null }
@@ -272,6 +290,27 @@ export class MobileGateway {
     return this.status()
   }
 
+  /** The pairing by code in course (idle when there is none). */
+  pairCodeState(): PairCodeState {
+    return this._pairCode?.state() ?? { status: 'idle', code: null, expiresAt: null, device: null }
+  }
+
+  /** Shows a new code for a phone to type; null when mobile access is off. */
+  async startPairCode(): Promise<PairCodeState | null> {
+    return this._pairCode ? this._pairCode.start() : null
+  }
+
+  /** The person confirmed the phone asking to pair is theirs. */
+  approvePairCode(): boolean {
+    return this._pairCode?.approve() ?? false
+  }
+
+  /** Declines the phone asking to pair, or withdraws the code. */
+  cancelPairCode(): PairCodeState {
+    this._pairCode?.cancel()
+    return this.pairCodeState()
+  }
+
   /** Open a serverless WebRTC pairing offer (for the first QR). Returns the offer
    *  SDP + a single-use secret + the desktop identity; the webview encodes these
    *  into the QR the companion scans. */
@@ -279,8 +318,14 @@ export class MobileGateway {
     if (!this._webrtc) return null
     const secret = randomBytes(16).toString('base64url')
     // Per-room slot for reconnect (room = device id); undefined ⇒ the QR slot.
-    const { sdp } = room !== undefined ? await this._webrtc.createOffer(secret, room) : await this._webrtc.createOffer(secret)
-    return { sdp, secret, hubName: this.desktopName(), hubInstanceId: this.instanceId() }
+    try {
+      const { sdp } = room !== undefined ? await this._webrtc.createOffer(secret, room) : await this._webrtc.createOffer(secret)
+      return { sdp, secret, hubName: this.desktopName(), hubInstanceId: this.instanceId() }
+    } catch (error) {
+      // A newer request for the same room has the offer now: this one has none to give.
+      if (error instanceof Error && error.name === 'OfferSuperseded') return null
+      throw error
+    }
   }
 
   /** Apply the companion's scanned answer SDP to the open offer (per-room slot

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_SUPERVISION, INITIAL_HOST_STATE, acceptsSessions, canTransition, onDemand, onFailure, onReady, onRestartDue, onRetry, onStop } from '../domain/host-state'
-import { initialProjection, liveSubagentCount, reduceEnvelope, type ProjectionOp, type ProjectionState } from '../domain/projection'
-import { KNOWN_EVENT_TYPES, OPTIONAL_EVENT_TYPES, checkSessionContract, hostSupportsFlowSessions, type SessionEvent, type Usage } from '../domain/protocol'
+import { PROJECTION_SNAPSHOT_VERSION, initialProjection, reduceEnvelope, restorableProjection, type ProjectionOp, type ProjectionState } from '../domain/projection'
+import { KNOWN_EVENT_TYPES, OPTIONAL_EVENT_TYPES, checkSessionContract, hostSupportsFlowSessions, hostSupportsFreshProvider, type SessionEvent, type Usage } from '../domain/protocol'
 import { resolveSubagentPolicy, resolveSubagentRuntime } from '../domain/subagent-policy'
 
 const usage = (costUsd: number | null): Usage => ({ inputTokens: null, outputTokens: 10, cacheReadTokens: null, cacheWriteTokens: null, totalTokens: null, costUsd, costEstimated: false, model: 'm' })
@@ -46,6 +46,51 @@ const backgroundRun: Array<Omit<SessionEvent, 'at'>> = [
   { type: 'session.phase', phase: 'idle' },
 ]
 
+describe('projection of a long session', () => {
+  const envelopes = backgroundRun.map((event, index) => ({ sessionId: 's1', seq: index + 1, event: { ...event, at } as SessionEvent }))
+
+  it('in place, it reaches the same state and operations as the pure reducer', () => {
+    const pure = run(backgroundRun)
+    let state = initialProjection('s1')
+    const ops: ProjectionOp[] = []
+    for (const envelope of envelopes) {
+      const result = reduceEnvelope(state, envelope, { inPlace: true })
+      if (result.status !== 'applied') throw new Error(result.status)
+      state = result.state
+      ops.push(...result.ops)
+    }
+    expect(state).toEqual(pure.state)
+    expect(ops).toEqual(pure.ops)
+  })
+
+  it('in place, a sub-agent update does not copy the map, and revert puts it back', () => {
+    const { state } = run(backgroundRun.slice(0, 7))
+    const map = state.subagents
+    const before = { ...map }
+    const result = reduceEnvelope(state, { sessionId: 's1', seq: 8, event: { type: 'subagent.phase', subagentId: 'a1', phase: 'failed', reason: 'boom', at } as SessionEvent }, { inPlace: true })
+    if (result.status !== 'applied') throw new Error(result.status)
+    expect(result.state.subagents).toBe(map)
+    expect(map.a1?.phase).toBe('failed')
+    result.revert?.()
+    expect(map).toEqual(before)
+    const fresh = reduceEnvelope(state, { sessionId: 's1', seq: 8, event: { type: 'subagent.started', subagentId: 'b1', parentId: null, kind: 'foreground', description: 'x', at } as SessionEvent }, { inPlace: true })
+    if (fresh.status !== 'applied') throw new Error(fresh.status)
+    fresh.revert?.()
+    expect('b1' in map).toBe(false)
+  })
+
+  it('a saved state stands in for the replay only when it is of this version, this session and committed', () => {
+    const { state } = run(backgroundRun)
+    const saved = JSON.parse(JSON.stringify({ version: PROJECTION_SNAPSHOT_VERSION, state }))
+    expect(restorableProjection(saved, 's1', state.lastSeq)).toEqual(state)
+    expect(restorableProjection(saved, 's1', state.lastSeq - 1)).toBeNull() // ahead of the cursor
+    expect(restorableProjection({ ...saved, version: PROJECTION_SNAPSHOT_VERSION + 1 }, 's1', 100)).toBeNull()
+    expect(restorableProjection(saved, 'other', 100)).toBeNull()
+    expect(restorableProjection({ ...saved, state: { ...state, subagents: [] } }, 's1', 100)).toBeNull()
+    expect(restorableProjection(null, 's1', 100)).toBeNull()
+  })
+})
+
 describe('surface-neutral projection', () => {
   it('turns a background run into turns, continuation turns and one re-entrant sub-agent', () => {
     const { state, ops } = run(backgroundRun)
@@ -55,7 +100,6 @@ describe('surface-neutral projection', () => {
     expect(state.subagents.a1).toMatchObject({ phase: 'idle', restarts: 1, resultSummary: 'SUBDONE', launchedInTurnId: 't1' })
     expect(ops.filter((op) => op.kind === 'input.state').map((op) => op.kind === 'input.state' && op.state)).toEqual(['accepted', 'started', 'completed'])
     expect(state).toMatchObject({ phase: 'idle', liveSubagents: 0, processAlive: true, openTurn: null })
-    expect(liveSubagentCount(state)).toBe(0)
   })
 
   it('ignores duplicates, reports gaps and skips unknown event types from newer Cores', () => {
@@ -94,7 +138,7 @@ describe('session contract check', () => {
   const block = { version: 1, protocolVersions: [1], capability: 'sessions', cliOperation: 'host', eventTypes: [...KNOWN_EVENT_TYPES] }
 
   it('accepts the contract Core publishes and tolerates newer event types', () => {
-    expect(checkSessionContract(block)).toEqual({ compatible: true, protocolVersion: 1, unknownEventTypes: [], missingEventTypes: [], flowSessions: false, reasons: [] })
+    expect(checkSessionContract(block)).toEqual({ compatible: true, protocolVersion: 1, unknownEventTypes: [], missingEventTypes: [], flowSessions: false, freshProvider: false, reasons: [] })
     expect(checkSessionContract({ ...block, protocolVersions: [1, 2], eventTypes: [...KNOWN_EVENT_TYPES, 'session.new'] })).toMatchObject({ compatible: true, protocolVersion: 1, unknownEventTypes: ['session.new'] })
   })
 
@@ -125,6 +169,26 @@ describe('session contract check', () => {
     expect(hostSupportsFlowSessions({ capabilities: { sessions: 1, flowSessions: 1 } })).toBe(true)
     expect(hostSupportsFlowSessions({ capabilities: { sessions: 1 } })).toBe(false)
     expect(hostSupportsFlowSessions(undefined)).toBe(false)
+  })
+
+  it('detects the fresh provider session additively (contract 5.24: sessionFreshProvider), gated strictly on the capability', () => {
+    const fresh = { ...block, capabilities: ['sessions', 'delegation', 'flowSessions', 'sessionBackgroundLimits', 'sessionFreshProvider'], deliveries: ['queue', 'steer', 'interrupt'] }
+    expect(checkSessionContract(fresh)).toMatchObject({ compatible: true, flowSessions: true, freshProvider: true })
+    // A 5.23 Core: compatible, no fresh provider sessions.
+    expect(checkSessionContract({ ...fresh, capabilities: ['sessions', 'delegation', 'flowSessions', 'sessionBackgroundLimits'] })).toMatchObject({ compatible: true, freshProvider: false })
+    expect(hostSupportsFreshProvider({ capabilities: { sessions: 1, sessionFreshProvider: 1 } })).toBe(true)
+    expect(hostSupportsFreshProvider({ capabilities: { sessions: 1, flowSessions: 1, sessionBackgroundLimits: 1 } })).toBe(false)
+    expect(hostSupportsFreshProvider({ capabilities: { sessions: 1, sessionFreshProvider: 0 } })).toBe(false)
+    expect(hostSupportsFreshProvider(null)).toBe(false)
+    // Core 5.24 declares `notice.seed` (its seed reached an input): known, never required.
+    expect(checkSessionContract({ ...fresh, eventTypes: [...KNOWN_EVENT_TYPES, 'notice.seed'] })).toMatchObject({ compatible: true, unknownEventTypes: [] })
+    expect(KNOWN_EVENT_TYPES).not.toContain('notice.seed')
+    expect(OPTIONAL_EVENT_TYPES).toContain('notice.seed')
+  })
+
+  it('projects a fresh provider session\'s seed delivery (notice.seed) for diagnostics', () => {
+    const { ops } = run([{ type: 'notice.seed', inputId: 'in-1', chars: 3072 }])
+    expect(ops).toEqual([{ kind: 'seed.delivered', inputId: 'in-1', chars: 3072, at: expect.any(String) }])
   })
 
   it('rejects missing blocks, protocol mismatches and dropped event types', () => {
@@ -192,17 +256,6 @@ describe('Core sessions availability', () => {
     expect(resolveCoreSessionsAvailability('on', null).enabled).toBe(false)
     expect(resolveCoreSessionsAvailability('auto', { sessions: 1 }, false)).toMatchObject({ enabled: false, reason: expect.stringContaining('not compatible') })
     expect(resolveCoreSessionsAvailability('auto', { sessions: 1 })).toEqual({ enabled: true, flag: 'auto', reason: 'Core sessions available' })
-  })
-
-  it('offers Intent only with sessions, flowSessions and deriveChange', async () => {
-    const { resolveCoreSessionsAvailability, resolveFlowAvailability } = await import('../domain/availability')
-    const on = resolveCoreSessionsAvailability('auto', { sessions: 1 })
-    expect(resolveFlowAvailability(on, { sessions: 1, flowSessions: 1, deriveChange: 1 })).toEqual({ available: true, reason: 'Intent is available', missing: [] })
-    expect(resolveFlowAvailability(on, { sessions: 1, flowSessions: 1 })).toMatchObject({ available: false, missing: ['deriveChange'], reason: expect.stringContaining('deriveChange') })
-    expect(resolveFlowAvailability(on, { sessions: 1 })).toMatchObject({ missing: ['flowSessions', 'deriveChange'] })
-    const off = resolveCoreSessionsAvailability('off', { sessions: 1 })
-    expect(resolveFlowAvailability(off, { flowSessions: 1, deriveChange: 1 })).toMatchObject({ available: false, missing: ['sessions'], reason: expect.stringContaining('Core agent sessions') })
-    expect(resolveFlowAvailability(on, null).available).toBe(false)
   })
 })
 

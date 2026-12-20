@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   background: vi.fn(() => [
     { processId: 'bp1', pid: 300, command: 'npm run dev', status: 'running', chatId: 'm1', projectId: 'p1' },
     { processId: 'bp2', pid: 301, command: 'old', status: 'exited', chatId: 'm1', projectId: 'p1' },
+    // Work Specrails runs itself (the app's own tests): listed only while one of its steps has a process.
+    { processId: 'bp3', pid: 0, command: 'App tests · iOS', status: 'running', chatId: 'm1', projectId: 'p1', observed: true },
   ]),
   terminals: vi.fn(() => [{ id: 't1', projectId: 'p1', name: 'zsh', pid: 400 }]),
 }))
@@ -27,25 +29,13 @@ const table: ProcessSample[] = [
   { pid: 300, ppid: SERVER, cpuPercent: 2, rssBytes: 80 * MB, command: 'npm run dev' },
   { pid: 400, ppid: SERVER, cpuPercent: 0, rssBytes: 5 * MB, command: '/bin/zsh' },
   { pid: 500, ppid: SERVER, cpuPercent: 0, rssBytes: 20 * MB, command: 'git fetch' },
-  // A rail's Core definition runtime and the provider CLI it runs.
-  { pid: 220, ppid: SERVER, cpuPercent: 1, rssBytes: 60 * MB, command: 'node /core/dist/runtime.js run' },
-  { pid: 221, ppid: 220, cpuPercent: 30, rssBytes: 400 * MB, command: 'claude -p' },
-  // A queued job's CLI.
-  { pid: 230, ppid: SERVER, cpuPercent: 5, rssBytes: 200 * MB, command: 'codex exec' },
 ]
 
 const desktopDb = { prepare: () => ({ get: () => ({ title: 'Desktop mission', pinned_project_id: 'p1' }) }) }
-const projectDb = { prepare: () => ({ get: () => ({ title: 'Project chat' }) }) }
 const registry = {
   desktopDb,
   getProjectRow: (id: string) => (id === 'p1' ? { id: 'p1', name: 'Web app' } : undefined),
-  listContexts: () => [{
-    project: { id: 'p1', name: 'Web app' },
-    db: projectDb,
-    chatManager: { activeConversationIds: () => ['c1'], getProcessPids: () => [200] },
-    loopRunManager: { listProcessRoots: () => [{ runId: 'r1', pid: 220, label: 'Rail 1 · Implement · #12' }] },
-    queueManager: { listProcessRoots: () => [{ jobId: 'j1', pid: 230, label: '/specrails:implement #7' }] },
-  }],
+  listContexts: () => [{ project: { id: 'p1', name: 'Web app', slug: 'web-app' } }],
 } as never
 
 describe('listAppResourceRoots', () => {
@@ -55,9 +45,6 @@ describe('listAppResourceRoots', () => {
     const roots = listAppResourceRoots(registry, table)
     expect(roots).toEqual([
       { category: 'missions', label: 'Desktop mission', pid: 210, chatId: 'm1', projectId: 'p1', projectName: 'Web app' },
-      { category: 'missions', label: 'Project chat', pid: 200, chatId: 'c1', projectId: 'p1', projectName: 'Web app' },
-      { category: 'rails', label: 'Rail 1 · Implement · #12', pid: 220, projectId: 'p1', projectName: 'Web app', runId: 'r1' },
-      { category: 'rails', label: '/specrails:implement #7', pid: 230, projectId: 'p1', projectName: 'Web app', runId: 'j1' },
       { category: 'background', label: 'npm run dev', pid: 300, chatId: 'm1', projectId: 'p1', projectName: 'Web app' },
       { category: 'terminals', label: 'zsh', pid: 400, projectId: 'p1', projectName: 'Web app' },
     ])
@@ -76,17 +63,15 @@ describe('GET /api/resources', () => {
     expect(read).toHaveBeenCalledTimes(1)
     expect(res.body).toMatchObject({
       supported: true,
-      totals: { processCount: 9, memoryBytes: 1315 * MB, cpuPercent: 53 },
-      history: [expect.objectContaining({ processCount: 9 })],
+      totals: { processCount: 6, memoryBytes: 655 * MB, cpuPercent: 17 },
+      history: [expect.objectContaining({ processCount: 6 })],
     })
-    expect(res.body.categories.map((c: { id: string }) => c.id)).toEqual(['missions', 'rails', 'background', 'terminals', 'git', 'server'])
-    const rails = res.body.categories[1]
-    expect(rails).toMatchObject({ processCount: 3, memoryBytes: 660 * MB, cpuPercent: 36 })
-    expect(rails.items).toEqual([
-      { label: 'Rail 1 · Implement · #12', projectId: 'p1', projectName: 'Web app', runId: 'r1', cpuPercent: 31, memoryBytes: 460 * MB, processCount: 2 },
-      { label: '/specrails:implement #7', projectId: 'p1', projectName: 'Web app', runId: 'j1', cpuPercent: 5, memoryBytes: 200 * MB, processCount: 1 },
+    // An agent CLI nobody registered (pid 200) is still counted, by its command line.
+    expect(res.body.categories.map((c: { id: string }) => c.id)).toEqual(['missions', 'background', 'terminals', 'agent-cli', 'git', 'server'])
+    expect(res.body.categories[0].items).toEqual([
+      { label: 'Desktop mission', projectId: 'p1', projectName: 'Web app', chatId: 'm1', cpuPercent: 1, memoryBytes: 100 * MB, processCount: 1 },
     ])
-    expect(res.body.categories[0].items.map((i: { label: string }) => i.label)).toEqual(['Project chat', 'Desktop mission'])
+    expect(res.body.categories[3]).toMatchObject({ processCount: 1, memoryBytes: 300 * MB, cpuPercent: 10 })
     expect(typeof res.body.measuredAt).toBe('number')
   })
 

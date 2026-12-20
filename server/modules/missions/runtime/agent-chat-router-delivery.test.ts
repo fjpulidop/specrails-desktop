@@ -1,0 +1,96 @@
+// The mission routes for input delivery and the plan reminder (zero-config: defaults
+// work, settings are optional overrides).
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import express from 'express'
+import request from 'supertest'
+
+import { initDesktopDb, type DbInstance } from '../../../desktop-db'
+import { createAgentConversation } from '../../agents/runtime/agent-store'
+import { AgentChatManager } from './agent-chat-manager'
+import { createAgentChatRouter } from './agent-chat-router'
+import { enqueueAgentInput } from './agent-input-store'
+
+let db: DbInstance
+let manager: AgentChatManager
+let broadcasts: Array<Record<string, unknown>>
+
+beforeEach(() => {
+  process.env.SPECRAILS_MISSION_SUPERVISOR_MS = '0'
+  db = initDesktopDb(':memory:')
+  broadcasts = []
+  manager = new AgentChatManager((message) => broadcasts.push(message as unknown as Record<string, unknown>), db, 4200, null)
+})
+afterEach(async () => {
+  await manager.shutdown()
+  delete process.env.SPECRAILS_MISSION_SUPERVISOR_MS
+  vi.restoreAllMocks()
+  db.close()
+})
+
+function app() {
+  const server = express()
+  server.use(express.json())
+  server.use('/api/agent', createAgentChatRouter({ manager, desktopDb: db }))
+  return server
+}
+
+describe('mission plan reminder routes', () => {
+  it('reads the defaults with nothing configured, changes one field, resets, and reports the mission in GET', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    const read = await request(app()).get(`/api/agent/conversations/${conversation.id}/plan-reminder`)
+    expect(read.status).toBe(200)
+    expect(read.body.planReminder).toEqual({ overrides: {}, settings: { planNudge: true, planStaleMinutes: 10 }, defaults: { planNudge: true, planStaleMinutes: 10 } })
+    const patched = await request(app()).patch(`/api/agent/conversations/${conversation.id}/plan-reminder`).send({ planStaleMinutes: 30 })
+    expect(patched.body.planReminder).toMatchObject({ overrides: { planStaleMinutes: 30 }, settings: { planNudge: true, planStaleMinutes: 30 } })
+    expect(broadcasts.at(-1)).toMatchObject({ type: 'agent_plan_reminder', conversationId: conversation.id, planReminder: { settings: { planStaleMinutes: 30 } } })
+    const mission = await request(app()).get(`/api/agent/conversations/${conversation.id}`)
+    expect(mission.body.planReminder).toMatchObject({ settings: { planStaleMinutes: 30 } })
+    expect(mission.body).not.toHaveProperty('autonomy')
+    // A mission never continues on its own: nothing about it in the supervisor's view.
+    expect(mission.body.supervisor).toEqual({ hold: null, lastHeal: null, plan: null, networkWait: null })
+    const reset = await request(app()).patch(`/api/agent/conversations/${conversation.id}/plan-reminder`).send({ reset: true })
+    expect(reset.body.planReminder.overrides).toEqual({})
+  })
+
+  it('refuses an empty or invalid change (the old autonomy fields included), the old route and unknown missions', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    for (const body of [{ planNudge: 'sometimes' }, { autoContinue: false }, { maxAutoContinuesPerDay: 3, backgroundMaxHours: 12 }, {}]) {
+      const invalid = await request(app()).patch(`/api/agent/conversations/${conversation.id}/plan-reminder`).send(body)
+      expect(invalid.status, JSON.stringify(body)).toBe(400)
+      expect(invalid.body.code).toBe('plan_reminder_invalid')
+    }
+    expect((await request(app()).patch(`/api/agent/conversations/${conversation.id}/autonomy`).send({ autoContinue: true })).status).toBe(404)
+    expect((await request(app()).get('/api/agent/conversations/nope/plan-reminder')).status).toBe(404)
+  })
+
+  it('keeps no permission level: the mission defaults route is gone and a level sent along is ignored', async () => {
+    expect((await request(app()).get('/api/agent/mission-defaults')).status).toBe(404)
+    expect((await request(app()).patch('/api/agent/mission-defaults').send({ tierLevel: 3 })).status).toBe(404)
+    const created = await request(app()).post('/api/agent/conversations').send({ provider: 'claude', tierLevel: 3 })
+    expect(created.status).toBe(201)
+    expect(created.body.conversation).not.toHaveProperty('tier_level')
+  })
+})
+
+describe('send', () => {
+  it('answers a repeat of the same text within seconds with the existing queueId, admitting nothing', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    enqueueAgentInput(db, { conversationId: conversation.id, queueId: 'q-first', text: 'Option B' })
+    const send = vi.spyOn(manager, 'sendMessage')
+    const res = await request(app()).post(`/api/agent/conversations/${conversation.id}/send`).send({ text: 'Option B', queueId: 'q-again' })
+    expect(res.status).toBe(202)
+    expect(res.body).toMatchObject({ accepted: true, duplicate: true, queueId: 'q-first', duplicateOf: 'q-first' })
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('admits an explicit interrupt only in Intent, as a steer marked interrupt', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    const refused = await request(app()).post(`/api/agent/conversations/${conversation.id}/send`).send({ text: 'stop that', deliveryMode: 'interrupt' })
+    expect(refused.status).toBe(409)
+    vi.spyOn(manager, 'isFlowActive').mockReturnValue(true)
+    const send = vi.spyOn(manager, 'sendMessage').mockResolvedValue()
+    const res = await request(app()).post(`/api/agent/conversations/${conversation.id}/send`).send({ text: 'stop that', deliveryMode: 'interrupt' })
+    expect(res.status).toBe(202)
+    expect(send).toHaveBeenCalledWith(conversation.id, 'stop that', expect.objectContaining({ deliveryMode: 'steer', interrupt: true }))
+  })
+})

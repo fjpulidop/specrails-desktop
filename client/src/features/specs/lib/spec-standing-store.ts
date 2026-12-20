@@ -1,0 +1,58 @@
+// What is known of each Spec that is on screen, shared by every surface that shows it
+// (the row above the composer, its panel, the conversation's mode): one read serves all
+// of them, and what was read stays while it is read again. No React here.
+
+import { specApi } from './spec-record-api'
+import type { SpecStanding } from './spec-record'
+
+interface StandingCell { standing: SpecStanding | null; error: unknown; loading: boolean }
+interface Entry extends StandingCell { listeners: Set<() => void>; flight: Promise<void> | null; again: boolean; readAt: number; snapshot: StandingCell }
+
+const EMPTY: StandingCell = Object.freeze({ standing: null, error: null, loading: false })
+const entries = new Map<string, Entry>()
+const keyOf = (projectId: string, specId: number): string => `${projectId}:${specId}`
+
+function entry(key: string): Entry {
+  let found = entries.get(key)
+  if (!found) { found = { standing: null, error: null, loading: false, listeners: new Set(), flight: null, again: false, readAt: 0, snapshot: EMPTY }; entries.set(key, found) }
+  return found
+}
+function publish(target: Entry, patch: Partial<StandingCell>): void {
+  Object.assign(target, patch)
+  target.snapshot = { standing: target.standing, error: target.error, loading: target.loading }
+  for (const listener of target.listeners) listener()
+}
+
+export const specStandingStore = {
+  read(projectId: string | null, specId: number | null): StandingCell { return projectId && specId !== null ? entry(keyOf(projectId, specId)).snapshot : EMPTY },
+  subscribe(projectId: string | null, specId: number | null, listener: () => void): () => void {
+    if (!projectId || specId === null) return () => undefined
+    const target = entry(keyOf(projectId, specId))
+    target.listeners.add(listener)
+    return () => { target.listeners.delete(listener) }
+  },
+  /**
+   * Reads the Spec again. One read at a time per Spec: a call that arrives while one is in
+   * flight asks for exactly one more when it ends, so nothing that changed meanwhile is missed.
+   * `maxAgeMs`: skip it when what is held was read more recently than that (a clock, not a change).
+   */
+  refresh(projectId: string, specId: number, maxAgeMs = 0): Promise<void> {
+    const target = entry(keyOf(projectId, specId))
+    if (target.flight) { if (!maxAgeMs) target.again = true; return target.flight }
+    if (maxAgeMs && Date.now() - target.readAt < maxAgeMs) return Promise.resolve()
+    if (!target.standing) publish(target, { loading: true })
+    const run = (async () => {
+      for (;;) {
+        target.again = false
+        try { publish(target, { standing: await specApi.standing(projectId, specId), error: null, loading: false }) }
+        catch (error) { publish(target, { error, loading: false }) }
+        target.readAt = Date.now()
+        if (!target.again) return
+      }
+    })().finally(() => { target.flight = null })
+    target.flight = run
+    return run
+  },
+  /** Tests start from nothing. */
+  reset(): void { entries.clear() },
+}

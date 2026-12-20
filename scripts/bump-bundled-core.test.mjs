@@ -19,8 +19,10 @@ const meta = (version, extra = {}) => ({
 
 test('moves only the specrails-core entry of the real lock when the dependencies stay the same', () => {
   const text = read(FILES.lock)
-  const current = JSON.parse(text).packages['node_modules/specrails-core'].version
-  const next = bumpLock(text, meta(current), meta('99.1.0'))
+  const locked = JSON.parse(text).packages['node_modules/specrails-core']
+  // The next version keeps what the locked one declares, whatever that is today.
+  const same = { dependencies: locked.dependencies, engines: locked.engines, bin: locked.bin }
+  const next = bumpLock(text, meta(locked.version, same), meta('99.1.0', same))
   const lock = JSON.parse(next)
   assert.equal(lock.packages[''].dependencies['specrails-core'], '99.1.0')
   assert.deepEqual(lock.packages['node_modules/specrails-core'], {
@@ -30,6 +32,15 @@ test('moves only the specrails-core entry of the real lock when the dependencies
   // Nothing else in the locked tree changes.
   const strip = (raw) => { const value = JSON.parse(raw); delete value.packages['']; delete value.packages['node_modules/specrails-core']; return value }
   assert.deepEqual(strip(next), strip(text))
+})
+
+test('a Core that declares the Desktop level it needs keeps the rest of the lock', () => {
+  const text = read(FILES.lock)
+  const current = JSON.parse(text).packages['node_modules/specrails-core'].version
+  const engines = { node: '>=22.22.3', 'specrails-desktop-level': '>=2' }
+  const lock = JSON.parse(bumpLock(text, meta(current), meta('99.1.0', { engines })))
+  assert.deepEqual(lock.packages['node_modules/specrails-core'].engines, engines)
+  assert.throws(() => bumpLock(text, meta(current), meta('99.1.0', { engines: { node: '>=24' } })), /regenerate the whole lock/)
 })
 
 test('refuses a version whose dependencies changed, and a lock on another version', () => {

@@ -1,20 +1,16 @@
 import { useTranslation } from 'react-i18next'
-import { motion, AnimatePresence } from 'motion/react'
-import { Globe, TerminalSquare, FileCode2, Briefcase, BarChart3, ListChecks } from 'lucide-react'
-import { BlueprintPanel } from '../../builder/components/project-builder/BlueprintPanel'
-import { BlueprintReadiness } from '../../builder/components/project-builder/BlueprintReadiness'
+import { Globe, TerminalSquare, FileCode2, TrainTrack, BarChart3, ListChecks } from 'lucide-react'
 import { cn } from '../../../lib/utils'
 import { useResizableSidebar } from '../../../hooks/useResizableSidebar'
 import { SidebarResizeGrip } from '../../../components/SidebarResizeGrip'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../../components/ui/tooltip'
 import { useSidebarPin } from '../../../context/SidebarPinContext'
+import { useInterfaceLevel } from '../../../context/InterfaceLevelContext'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { useTerminals } from '../../terminals/context/TerminalsContext'
 import { useAgentWorkspace } from '../context/AgentWorkspaceContext'
-import { useAgentChat } from '../context/AgentChatContext'
 import { FEATURE_CODE_EXPLORER, FEATURE_TERMINAL_PANEL } from '../../../lib/feature-flags'
 import { isBrowserCaptureEnabled } from '../../browser/lib/browser-capture'
-import { BuilderSidebarEntry } from '../../builder/components/project-builder/BuilderSidebarEntry'
 import { rightSidebarMinWidth, useTitleBarToolsInset } from '../../../lib/titlebar-tools-inset'
 
 /**
@@ -23,16 +19,13 @@ import { rightSidebarMinWidth, useTitleBarToolsInset } from '../../../lib/titleb
  * reads as the same family. Browser / Terminal / Files are disabled when there
  * is no active project (each tool is project-scoped).
  */
-export function AgentWorkspaceSidebar({ missionOnly = false }: { missionOnly?: boolean } = {}) {
+export function AgentWorkspaceSidebar() {
   const { t } = useTranslation('agent')
   const { t: tNav } = useTranslation('nav')
-  const { t: tBuilder } = useTranslation('builder')
   const { rightMode } = useSidebarPin()
   const { activeProjectId } = useDesktop()
   const terminals = useTerminals()
   const workspace = useAgentWorkspace()
-  const { builderMode } = useAgentChat()
-  // Builder content follows the same user-controlled visibility as other tools.
   const docked = rightMode === 'pinned-open'
   const expanded = docked
   // Imperative drag-resize (208px expanded, no collapsed rail). 
@@ -43,21 +36,25 @@ export function AgentWorkspaceSidebar({ missionOnly = false }: { missionOnly?: b
   })
   const noProject = !activeProjectId
   const terminalOpen = !!activeProjectId && terminals.getState(activeProjectId).visibility !== 'hidden'
+  // Progressive disclosure: Rails and Specs join the panel once there are some (or while open).
+  const { isVisible } = useInterfaceLevel()
+  const showJobs = isVisible('rails') || workspace.jobsPaneOpen
+  const showSpecs = isVisible('specs') || workspace.specsPaneOpen
   const tools: Array<{ key: string; icon: typeof Globe; label: string; onClick: () => void; disabled: boolean; disabledTitle: string; active: boolean }> = [
-    // Jobs sits ABOVE Browser: the executions the agent launches are the first
-    // thing the user reaches for from Agent Mode.
-    {
-      key: 'jobs', icon: Briefcase, label: t('workspace.jobs'),
+    // Rails sit ABOVE Browser: the Specs the agent builds alone are the first
+    // thing the person reaches for from Mission mode.
+    ...(showJobs ? [{
+      key: 'jobs', icon: TrainTrack, label: t('workspace.rails'),
       onClick: () => workspace.toggleJobsPane(),
       disabled: noProject, disabledTitle: t('workspace.requiresProject'),
       active: workspace.jobsPaneOpen,
-    },
-    {
+    }] : []),
+    ...(showSpecs ? [{
       key: 'specs', icon: ListChecks, label: t('workspace.specs'),
       onClick: () => workspace.toggleSpecsPane(),
       disabled: noProject, disabledTitle: t('workspace.requiresProject'),
       active: workspace.specsPaneOpen,
-    },
+    }] : []),
     {
       key: 'analytics', icon: BarChart3, label: t('workspace.analytics'),
       onClick: () => workspace.toggleAnalyticsPane(),
@@ -125,37 +122,8 @@ export function AgentWorkspaceSidebar({ missionOnly = false }: { missionOnly?: b
         />
       )}
 
-      {builderMode.active ? (
-        // ── Builder transformation: the tool rail becomes the live blueprint
-        // panel + the phase CTA while the Builder skin is active. Animated
-        // swap; the rail returns untouched on exit.
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key="builder-blueprint"
-            initial={{ opacity: 0, x: 24 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 24 }}
-            transition={{ duration: 0.22, ease: 'easeOut' }}
-            className="flex min-h-0 flex-1 flex-col"
-            data-testid="workspace-blueprint-panel"
-          >
-            <BlueprintPanel blueprint={builderMode.session.blueprint} snapshot={builderMode.session.snapshot} />
-            {builderMode.session.phase === 'chat' && (
-              <BlueprintReadiness
-                readiness={builderMode.session.readiness}
-                snapshot={builderMode.session.snapshot}
-                busy={builderMode.session.busy}
-                primaryLabel={tBuilder('shell.createSpecs')}
-                onPrimary={builderMode.session.goToCommit}
-                onRepair={() => void builderMode.session.repairSnapshot()}
-              />
-            )}
-          </motion.div>
-        </AnimatePresence>
-      ) : (
       <TooltipProvider delayDuration={150}>
       <nav aria-label={t('workspace.title')} className="flex-1 py-2 px-1.5 space-y-0.5">
-        {!missionOnly && <BuilderSidebarEntry expanded={expanded} />}
         {tools.map(({ key, icon: Icon, label, onClick, disabled, disabledTitle, active }) => {
           const reasonId = `workspace-tool-${key}-disabled-reason`
           const button = (
@@ -197,7 +165,6 @@ export function AgentWorkspaceSidebar({ missionOnly = false }: { missionOnly?: b
         })}
       </nav>
       </TooltipProvider>
-      )}
     </div>
     </aside>
   )

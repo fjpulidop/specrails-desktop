@@ -3,10 +3,9 @@ import { spawn } from 'child_process'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
-import { initDb } from './db/connection'
 import { awaitBackgroundProcessesStopped, killOwnedBackgroundProcess, startBackgroundProcess } from './transient-children'
 import { installWorktreeProcessReaper } from './modules/terminals/runtime/worktree-process-reaper'
-import { installAppWorktreeProcessReaper, listSettledRailWorktreePaths, sweepSettledRunWorktrees } from './worktree-process-reaper'
+import { installAppWorktreeProcessReaper } from './worktree-process-reaper'
 
 const dirs: string[] = []
 const pids: number[] = []
@@ -70,22 +69,5 @@ describe.skipIf(process.platform === 'win32')('worktree process reaper with real
     expect(alive(unrelated)).toBe(true)
     expect(alive(kept.pid)).toBe(true)
     killOwnedBackgroundProcess(kept.pid, { projectId: 'project-1', chatId: 'chat-1', processId: kept.processId })
-  })
-
-  it('startup recovery reaps only worktrees whose run settled', async () => {
-    const settled = tempWorktree('ticket-1')
-    const running = tempWorktree('ticket-2')
-    const settledLeftover = await escaped(script(settled, 'a.cjs'))
-    const runningChild = await escaped(script(running, 'b.cjs'))
-    const db = initDb(':memory:')
-    db.prepare(`INSERT INTO loop_runs (id, project_id, loop_id, status, started_at, finished_at) VALUES ('r1','p','l','completed','2026-01-01','2026-01-01'), ('r2','p','l','running','2026-01-01',NULL)`).run()
-    db.prepare(`INSERT INTO rail_worktrees (id, rail_index, ticket_id, run_id, branch, worktree_path) VALUES ('w1',0,1,'r1','b1',?), ('w2',0,2,'r2','b2',?)`).run(settled, running)
-    expect(listSettledRailWorktreePaths(db)).toEqual([settled])
-
-    installAppWorktreeProcessReaper(registry as never, { graceMs: 300, log: () => {}, reapContainers: async () => [] })
-    const reaped = await sweepSettledRunWorktrees({ listContexts: () => [{ db, project: { id: 'p' } }] } as never)
-    expect(reaped).toBe(1)
-    await until(() => !alive(settledLeftover), 5000)
-    expect(alive(runningChild)).toBe(true)
   })
 })

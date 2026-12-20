@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { LanguageProvider, useLanguage, useLanguageOptional } from '../LanguageContext'
+import { LanguageProvider, useLanguageOptional } from '../LanguageContext'
 import i18n, { DEFAULT_LANGUAGE, LANGUAGE_LOCAL_STORAGE_KEY } from '../../../../lib/i18n'
 
 afterEach(async () => {
@@ -10,7 +10,7 @@ afterEach(async () => {
 })
 
 function Probe() {
-  const { languageId, language, setLanguage, isUpdating } = useLanguage()
+  const { languageId, language, setLanguage, isUpdating } = useLanguageOptional()!
   return (
     <div>
       <span data-testid="lang">{languageId}</span>
@@ -118,7 +118,7 @@ describe('LanguageProvider', () => {
   it('setLanguage is a no-op when picking the active language', async () => {
     mockFetchSequence([() => jsonResponse({ language: null })])
     function NoopProbe() {
-      const { setLanguage, languageId } = useLanguage()
+      const { setLanguage, languageId } = useLanguageOptional()!
       return <button onClick={() => void setLanguage('en')}>{languageId}</button>
     }
     render(
@@ -134,14 +134,6 @@ describe('LanguageProvider', () => {
 })
 
 describe('useLanguage / useLanguageOptional', () => {
-  it('useLanguage throws outside a provider', () => {
-    function Bare() {
-      useLanguage()
-      return null
-    }
-    expect(() => render(<Bare />)).toThrow(/within a LanguageProvider/)
-  })
-
   it('useLanguageOptional returns null outside a provider', () => {
     let value: unknown = 'sentinel'
     function Bare() {

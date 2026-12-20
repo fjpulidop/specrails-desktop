@@ -1,4 +1,3 @@
-import { formatDuration, formatTokens } from './format'
 
 
 
@@ -41,27 +40,4 @@ export function cliError(msg: string): void {
 
 export function cliWarn(msg: string): void {
   process.stderr.write(`${cliPrefix()} ${dim(`warning: ${msg}`)}\n`)
-}
-
-
-// ---------------------------------------------------------------------------
-// Summary line
-// ---------------------------------------------------------------------------
-
-export interface SummaryData {
-  durationMs: number
-  costUsd?: number
-  totalTokens?: number
-  exitCode: number
-}
-
-
-export function printSummary(data: SummaryData): void {
-  const doneLabel = isTTY ? bold('[specrails-desktop] done') : '[specrails-desktop] done'
-  const durationPart = `duration: ${formatDuration(data.durationMs)}`
-  const costPart = data.costUsd != null ? `  cost: $${data.costUsd.toFixed(2)}` : ''
-  const tokenPart = data.totalTokens != null ? `  tokens: ${formatTokens(data.totalTokens)}` : ''
-  const exitPart = `  exit: ${data.exitCode}`
-
-  process.stdout.write(`${doneLabel}  ${durationPart}${costPart}${tokenPart}${exitPart}\n`)
 }

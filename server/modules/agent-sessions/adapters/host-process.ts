@@ -10,7 +10,7 @@ import { SUPPORTED_PROTOCOL_VERSIONS, type InitializeResult } from '../domain/pr
 import type { HostProcessLauncher, SessionHostClient } from '../ports'
 import { StdioSessionHostClient } from './rpc-client'
 
-export interface CoreHostLauncherOptions {
+interface CoreHostLauncherOptions {
   /** Absolute path of Core's `dist/agent-runtime/cli.js`; defaults to the selected Core runtime. */
   cli?: () => string | null
   node?: () => string

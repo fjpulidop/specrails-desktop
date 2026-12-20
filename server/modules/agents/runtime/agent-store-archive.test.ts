@@ -15,7 +15,7 @@ describe('mission archive store', () => {
 
   it('[spec:mission-archive/persistent-reversible-archive] archives idempotently without changing history, pin, session or activity', () => {
     addProject(db, { id: 'p', slug: 'p', name: 'Project', path: '/project' })
-    const mission = createAgentConversation(db, { pinnedProjectId: 'p', tierLevel: 2 })
+    const mission = createAgentConversation(db, { pinnedProjectId: 'p' })
     updateAgentConversation(db, mission.id, { session_id: 'session' })
     addAgentMessage(db, { conversationId: mission.id, role: 'user', content: 'Keep history', attachmentIds: ['attachment'] })
     const before = getAgentConversation(db, mission.id)!

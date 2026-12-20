@@ -1,15 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
-  SURFACE_LABEL,
-  SURFACE_ACCENT,
-  NEUTRAL_SURFACE_ACCENT,
-  surfaceLabel,
-  surfaceAccent,
-  SPEND_CATEGORIES,
-  categoryForSurface,
-  isSpendCategory,
-  surfacesForCategory,
-} from '../spending'
+import { SURFACE_LABEL, SURFACE_ACCENT, NEUTRAL_SURFACE_ACCENT, SPEND_CATEGORIES, categoryForSurface, isSpendCategory } from '../spending'
 import type { Surface } from '../spending'
 
 describe('surface maps · tolerance (surface plumbing)', () => {
@@ -22,20 +12,6 @@ describe('surface maps · tolerance (surface plumbing)', () => {
       expect(typeof SURFACE_LABEL[s]).toBe('string')
       expect(SURFACE_LABEL[s].length).toBeGreaterThan(0)
     }
-  })
-
-  it('falls back to a neutral accent for an unknown surface id (never undefined)', () => {
-    const accent = surfaceAccent('brand-new-surface-9000')
-    expect(accent).toBe(NEUTRAL_SURFACE_ACCENT)
-    // A bare index must not throw either — this is what kept the dashboard alive.
-    expect(() => (SURFACE_ACCENT as Record<string, unknown>)['brand-new-surface-9000']).not.toThrow()
-    expect((SURFACE_ACCENT as Record<string, { dot: string }>)['brand-new-surface-9000'].dot).toBe(
-      NEUTRAL_SURFACE_ACCENT.dot,
-    )
-  })
-
-  it('falls back to the raw id as the label for an unknown surface', () => {
-    expect(surfaceLabel('brand-new-surface-9000')).toBe('brand-new-surface-9000')
   })
 
   it('Object.keys still reports only the known surfaces (iteration unaffected by the proxy)', () => {
@@ -66,12 +42,6 @@ describe('surface maps · tolerance (surface plumbing)', () => {
 })
 
 describe('spend categories (mirror of the server mapping)', () => {
-  it('maps every known surface to exactly one category', () => {
-    const all = SPEND_CATEGORIES.flatMap((c) => surfacesForCategory(c))
-    expect([...all].sort()).toEqual(Object.keys(SURFACE_LABEL).sort())
-    expect(new Set(all).size).toBe(all.length)
-  })
-
   it('resolves categories, falling back to support for unknown surfaces', () => {
     expect(categoryForSurface('job')).toBe('implementation')
     expect(categoryForSurface('mission')).toBe('missions')
@@ -88,10 +58,8 @@ describe('spend categories (mirror of the server mapping)', () => {
 
 describe('category colours', () => {
   it('take the chart palette in the canonical category order', async () => {
-    const { categoryColors, surfaceColor } = await import('../../lib/category-colors')
+    const { categoryColors } = await import('../../lib/category-colors')
     const colors = categoryColors(['c1', 'c2', 'c3', 'c4', 'c5'])
     expect(colors).toEqual({ implementation: 'c1', missions: 'c2', specs: 'c3', code: 'c4', support: 'c5' })
-    expect(surfaceColor(colors, 'failure-analysis')).toBe('c5')
-    expect(surfaceColor(colors, 'loop')).toBe('c1')
   })
 })

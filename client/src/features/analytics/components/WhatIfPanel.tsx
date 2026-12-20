@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select'
-import { isMeteredBilled } from '../../../lib/launch-forecast'
+import { isMeteredBilled } from '../../../lib/provider-billing'
 import { providerLabel } from '../../providers/lib/provider-capabilities'
 import { formatUsd } from '../lib/format'
 import { modelLabel } from '../../../lib/model-label'

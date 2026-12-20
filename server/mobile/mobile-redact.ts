@@ -50,7 +50,7 @@ const PROJECT_TREE_RE =
 
 /** A path inside a project's workspace or ticket worktree, read from that root
  *  (`propuestas/calido.html`); the root itself reads `.`. */
-export function relativizeProjectPaths(s: string): string {
+function relativizeProjectPaths(s: string): string {
   return s.replace(PROJECT_TREE_RE, (match, lead: string) => (/[\\/]$/.test(match) ? lead : `${lead}.`))
 }
 
@@ -62,17 +62,28 @@ function homeDir(): string {
   }
 }
 
-/** Replace occurrences of the user's home dir with `~` (covers the common leak:
- *  project paths live under ~/...). Cheap and safe — never mangles normal text. */
-export function stripHome(s: string): string {
-  const home = homeDir()
-  if (!home) return s
+/** The home-directory pattern, built once per home (every outbound string is scrubbed). */
+let homePattern: { home: string; platform: string; re: RegExp } | null = null
+
+function homeRegExp(home: string): RegExp {
+  if (homePattern?.home === home && homePattern.platform === process.platform) return homePattern.re
   const windowsHome = /^[A-Za-z]:[\\/]|^\\\\/.test(home)
   const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const pattern = windowsHome ? home.split(/[\\/]/).map(escape).join('[\\\\/]') : escape(home)
   // A different account whose name merely starts with ours is not our HOME.
   const boundary = '(?=$|[\\\\/\\s"\'`),;:])'
-  return s.replace(new RegExp(pattern + boundary, windowsHome || process.platform === 'win32' ? 'gi' : 'g'), '~')
+  const re = new RegExp(pattern + boundary, windowsHome || process.platform === 'win32' ? 'gi' : 'g')
+  homePattern = { home, platform: process.platform, re }
+  return re
+}
+
+/** Replace occurrences of the user's home dir with `~` (covers the common leak:
+ *  project paths live under ~/...). Cheap and safe — never mangles normal text. */
+export function stripHome(s: string): string {
+  const home = homeDir()
+  if (!home) return s
+  // `replace` with a global pattern always starts at index 0, so reuse is safe.
+  return s.replace(homeRegExp(home), '~')
 }
 
 /** Replace absolute-path tokens (POSIX `/…`, Windows `X:\…`, UNC `\\…`) with a
@@ -91,7 +102,7 @@ function scrubString(s: string): string {
   return scrubAbsolutePaths(relativizeProjectPaths(stripHome(s)))
 }
 
-export interface RedactOptions {
+interface RedactOptions {
   /**
    * Keep `path` / `filePath` values that are repository-relative (a changed
    * file in a delivery diff); absolute and `~` paths are still dropped.

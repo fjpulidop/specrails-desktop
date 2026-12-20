@@ -1,20 +1,17 @@
 /**
- * App-level provider detection routes: `/providers/detected`,
+ * App-level provider routes: `/providers/detected`, `/provider-models`,
  * `/available-providers`, `/setup-prerequisites`, `/core-compat` and
  * `/cli-status`.
  *
- * Owns provider CLI readiness probing (shared with project registration), the
- * memoized `/available-providers` probes and the lazy per-provider workspace
- * assembly that runs when the usable provider set grows. Provider presence is a
- * machine property; nothing here reads project data.
+ * Owns provider CLI readiness probing (shared with project registration) and
+ * the memoized `/available-providers` probes. Provider presence is a machine
+ * property; nothing here reads project data, and nothing is installed into a
+ * project when the usable provider set changes.
  */
 import type { Router } from 'express'
-import path from 'path'
-import fs from 'fs'
-import type { ProjectRegistry } from './project-registry'
 import type { WsMessage } from './types'
-import { checkCoreCompat, coreCompatSupportsProvider, getCLIStatus, detectAvailableCLIsAsync } from './core-compat'
-import { getAdapter, hasAdapter, listAdapters } from './providers'
+import { getCLIStatus, detectAvailableCLIsAsync } from './core-compat'
+import { getAdapter, listAdapters } from './providers'
 import {
   getDetectionSnapshot,
   getSnapshotSync,
@@ -25,8 +22,7 @@ import {
 } from './provider-detection'
 import { createAsyncMemo } from './util/async-memo'
 import { isLocalAdapter } from './providers/local-adapter'
-import { workspacePathFor } from './workspace-manager'
-import { isWorkspacePopulated } from './workspace-resolution'
+import { buildProviderModelCatalog } from './providers/model-catalog'
 import type { DetectionResult, ProviderAdapter } from './providers/types'
 import { getSetupPrerequisitesStatus } from './setup-prerequisites'
 import { getPathDiagnostic } from './path-resolver'
@@ -106,13 +102,6 @@ async function probeAvailableProviders(): Promise<AvailableProviderProbes> {
   if (clis.kimi) {
     const readiness = await detectProviderReadiness(getAdapter('kimi'))
     if (readiness.issue) kimiIssue = readiness.issue
-    else if (!coreCompatSupportsProvider(await checkCoreCompat(), 'kimi')) {
-      kimiIssue = {
-        code: 'core_provider_unsupported',
-        message:
-          'This Specrails Core build cannot render Kimi skills. Update or reinstall Specrails, then retry.',
-      }
-    }
   }
   return { clis, kimiIssue }
 }
@@ -129,41 +118,16 @@ const availableProviderProbes = createAsyncMemo<number, AvailableProviderProbes>
 /** Test seam: forget cached /available-providers probes. */
 export function _resetAvailableProvidersCacheForTests(): void { availableProviderProbes.invalidate() }
 
-/** The assembler shared by project registration and an explicit provider re-detect. */
-export function createNewlyDetectedAssembler(registry: ProjectRegistry): (detected: string[]) => void {
-  // Lazy per-provider workspace assembly (provider-auto-detection spec): when
-  // the usable set gains a provider, every RELOCATED project whose workspace
-  // lacks that provider's surface assembles it in the background — installing
-  // codex on Tuesday makes it usable everywhere without user action.
-  function assembleNewlyDetected(detected: string[]): void {
-    for (const ctx of registry.listContexts()) {
-      try {
-        const workspace = workspacePathFor(ctx.project.slug)
-        if (!isWorkspacePopulated(workspace)) continue // legacy → migration owns it
-        const missing = detected.filter((p) => {
-          try {
-            return hasAdapter(p) && !fs.existsSync(path.join(workspace, getAdapter(p).projectDirName))
-          } catch {
-            return false
-          }
-        })
-        if (missing.length === 0) continue
-        ctx.setupManager.startSilentAssemble(
-          ctx.project.id, ctx.project.path, ctx.project.slug, missing,
-        )
-      } catch (err) {
-        console.warn(`[desktop] lazy assemble check failed for ${ctx.project.id} (non-fatal):`, err)
-      }
-    }
-  }
-  return assembleNewlyDetected
-}
-
 export function registerProviderRoutes(router: Router, deps: {
   broadcast: (msg: WsMessage) => void
-  assembleNewlyDetected: (detected: string[]) => void
 }): void {
-  const { broadcast, assembleNewlyDetected } = deps
+  const { broadcast } = deps
+  // GET /api/provider-models — every registered provider's models, built-in
+  // default model and the efforts each model accepts (read by the MCP).
+  router.get('/provider-models', (_req, res) => {
+    res.json({ providers: buildProviderModelCatalog() })
+  })
+
   // GET /api/providers/detected — the app-level detection snapshot (machine
   // property, not project property). `?refresh=1` bypasses the 60s cache; a
   // changed usable set broadcasts `providers.detected_changed` app-globally.
@@ -178,7 +142,6 @@ export function registerProviderRoutes(router: Router, deps: {
             providers: snapshot.providers,
             timestamp: new Date().toISOString(),
           } as unknown as WsMessage)
-          assembleNewlyDetected(snapshot.detected)
         }
         res.json(snapshot)
         return
@@ -190,7 +153,7 @@ export function registerProviderRoutes(router: Router, deps: {
     }
   })
 
-  // GET /api/available-providers — which AI CLIs are installed, plus supported install tiers
+  // GET /api/available-providers — which AI CLIs are installed
   //
   // Codex (OpenAI) is supported as a first-class provider as of Stage C of
   // the multi-provider work. The `SPECRAILS_CODEX_BETA=0` env var is honoured
@@ -226,10 +189,6 @@ export function registerProviderRoutes(router: Router, deps: {
       gated.kimi = false
       providerIssues.kimi = probes.kimiIssue
     }
-    // tiers: quick install is always available (app-driven config); full
-    // requires a CLI that also survives provider-specific compatibility gates.
-    const tiers: ('quick' | 'full')[] = ['quick']
-    if (Object.values(gated).some(Boolean)) tiers.push('full')
     const launchDescriptors = Object.fromEntries(
       listAdapters().map((adapter) => [
         adapter.id,
@@ -239,11 +198,19 @@ export function registerProviderRoutes(router: Router, deps: {
     // Display names so app-level selectors (Agent composer, Builder) can label
     // a local engine with its connection label instead of its raw id.
     const labels = Object.fromEntries(listAdapters().map((adapter) => [adapter.id, adapter.displayName]))
-    res.json({ ...gated, tiers, providerIssues, launchDescriptors, labels })
+    res.json({ ...gated, providerIssues, launchDescriptors, labels })
   })
 
-  router.get('/setup-prerequisites', (req, res) => {
-    const status = getSetupPrerequisitesStatus()
+  // `?refresh=1` probes again and waits (the person's Recheck); otherwise the
+  // last status is served at once and refreshed in the background when old.
+  router.get('/setup-prerequisites', async (req, res) => {
+    let status: Awaited<ReturnType<typeof getSetupPrerequisitesStatus>>
+    try {
+      status = await getSetupPrerequisitesStatus({ refresh: req.query.refresh === '1' })
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Prerequisite check failed' })
+      return
+    }
     if (req.query.diagnostic === '1') {
       const diag = getPathDiagnostic()
       const whichResults: Record<string, string | null> = {}
@@ -264,12 +231,6 @@ export function registerProviderRoutes(router: Router, deps: {
       return
     }
     res.json(status)
-  })
-
-  // GET /api/core-compat — compatibility status between the app and specrails-core
-  router.get('/core-compat', async (_req, res) => {
-    const result = await checkCoreCompat()
-    res.json(result)
   })
 
   // GET /api/cli-status — detected AI CLI provider and version

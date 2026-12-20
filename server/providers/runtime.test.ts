@@ -1,22 +1,6 @@
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { kimiAdapter } from './kimi-adapter'
-import {
-  buildProviderEnv,
-  buildProviderRepoAccessArgs,
-  defaultReasoningEffortForModel,
-  formatProviderCommand,
-  isModelAvailableForAdapter,
-  isReasoningEffortValidForModel,
-  isSafeCustomModelAlias,
-  parseStreamEvents,
-  pureOutputToolPolicy,
-  requireToolPolicy,
-  reasoningEffortsForModel,
-  supportsToolPolicy,
-} from './runtime'
+import { buildProviderEnv, defaultReasoningEffortForModel, isModelAvailableForAdapter, isSafeCustomModelAlias, parseStreamEvents, pureOutputToolPolicy, reasoningEffortsForModel, supportsToolPolicy } from './runtime'
 import { claudeAdapter } from './claude-adapter'
 import { codexAdapter } from './codex-adapter'
 
@@ -97,12 +81,10 @@ describe('provider runtime helpers', () => {
     expect(reasoningEffortsForModel(kimiAdapter, 'k3')).toEqual(['low', 'high', 'max'])
     expect(reasoningEffortsForModel(kimiAdapter, 'kimi-code/k3')).toEqual(['low', 'high', 'max'])
     expect(defaultReasoningEffortForModel(kimiAdapter, 'k3')).toBe('high')
-    expect(isReasoningEffortValidForModel(kimiAdapter, 'k3', 'max')).toBe(true)
 
     for (const model of ['kimi-for-coding', 'kimi-for-coding-highspeed', 'custom-alias']) {
       expect(reasoningEffortsForModel(kimiAdapter, model)).toEqual([])
       expect(defaultReasoningEffortForModel(kimiAdapter, model)).toBeUndefined()
-      expect(isReasoningEffortValidForModel(kimiAdapter, model, 'max')).toBe(false)
     }
   })
 
@@ -150,21 +132,8 @@ describe('provider runtime helpers', () => {
     )).toHaveLength(2)
   })
 
-  it('dispatches command and repo-access hooks', () => {
-    const root = mkdtempSync(path.join(os.tmpdir(), 'specrails-provider-runtime-'))
-    mkdirSync(path.join(root, '.kimi-code', 'skills', 'specrails-implement'), {
-      recursive: true,
-    })
-    writeFileSync(
-      path.join(root, '.kimi-code', 'skills', 'specrails-implement', 'SKILL.md'),
-      '---\nname: specrails-implement\ndescription: test\ntype: prompt\n---\nImplement $ARGUMENTS\n',
-    )
-    const prompt = formatProviderCommand(kimiAdapter, '/specrails:implement #1', root)
-    expect(prompt).toContain('Implement #1')
-    expect(prompt).not.toContain('/skill:specrails-implement')
-    rmSync(root, { recursive: true, force: true })
-    expect(buildProviderRepoAccessArgs(kimiAdapter, ['/repo']))
-      .toEqual(['--add-dir', '/repo'])
+  it('dispatches the repo-access hook', () => {
+    expect(kimiAdapter.buildRepoAccessArgs?.(['/repo'])).toEqual(['--add-dir', '/repo'])
   })
 
   it('selects only verified pure-output policies and fails closed for Kimi', () => {
@@ -172,7 +141,5 @@ describe('provider runtime helpers', () => {
     expect(pureOutputToolPolicy(codexAdapter)).toBe('read-only')
     expect(pureOutputToolPolicy(kimiAdapter)).toBeNull()
     expect(supportsToolPolicy(kimiAdapter, 'read-only')).toBe(false)
-    expect(() => requireToolPolicy(kimiAdapter, 'read-only'))
-      .toThrow('provider_tool_policy_unsupported:kimi:read-only')
   })
 })

@@ -20,13 +20,12 @@
   },
   "tiers": {
     "heading": "Permission tiers",
-    "description": "Each tier a client may use. Read is always on and the others are on by default. Switch any off to restrict clients.",
     "read": "Read",
     "readHelp": "Browse projects, specs, and analytics. Always allowed.",
     "write": "Write",
     "writeHelp": "Create and edit specs.",
     "aiSpawn": "AI spawn",
-    "aiSpawnHelp": "Launch rails and runs on your AI CLIs.",
+    "aiSpawnHelp": "Build Specs on your AI CLIs, live or on a rail.",
     "destructive": "Destructive",
     "destructiveHelp": "Delete specs and other project data.",
     "updateFailed": "Could not update permissions"
@@ -52,9 +51,7 @@
   },
   "tray": {
     "open": "Open",
-    "exit": "Exit",
-    "statusOn": "MCP server: on",
-    "statusOff": "MCP server: off"
+    "exit": "Exit"
   },
   "external": {
     "heading": "External MCP servers",
@@ -73,7 +70,6 @@
       "name": "Name (e.g. jira-tools)",
       "command": "Command (e.g. npx)",
       "args": "Arguments (space-separated)",
-      "env": "Environment (KEY=VALUE per line)",
       "cancel": "Cancel",
       "save": "Save",
       "nameLabel": "Name",
@@ -134,7 +130,7 @@
   },
   "preferences": {
     "threshold": "Ask before spending",
-    "thresholdHelp": "A connected AI asks you first when work it starts could cost more than this, or starts more than one run. PRs, merges and deletions always ask.",
+    "thresholdHelp": "A connected AI asks you first when work it starts could cost more than this, or starts more than one rail. PRs, merges and deletions always ask.",
     "thresholdInvalid": "Enter an amount from 0 to {{max}}",
     "v2": "Simplified MCP tools",
     "v2Help": "15 tools with ready-made next steps, waiting without polling and answers in your language. On by default; switch off to give clients the previous tool set. Applies to new client sessions.",

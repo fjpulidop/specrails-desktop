@@ -38,7 +38,7 @@ function input(overrides: Partial<DoctorInput> = {}): DoctorInput {
     cenv, port: 4200, mcpEnabled: true, expected: entry,
     tokenFile: path.join(home, '.specrails', 'mcp.token'),
     tokenMatches: (value) => value === TOKEN,
-    versions: { app: '3.5.0', catalog: 'v2', advertisedTools: 15 },
+    versions: { app: '3.5.0', advertisedTools: 15 },
     nodeVersion: async () => 'v22.11.0',
     verify: async () => ({ ok: true, toolCount: 15, instructions: true, serverVersion: '3.5.0', protocolVersion: '2025-06-18', overview: 'Nothing needs you.', ms: 12 }),
     ...overrides,
@@ -79,7 +79,7 @@ describe('runDoctor', () => {
       ['app', 'pass'], ['mcp_enabled', 'pass'], ['token', 'pass'], ['bridge', 'pass'], ['node', 'pass'], ['client:claude', 'pass'], ['client:codex', 'pass'], ['verify', 'pass'],
     ])
     expect(verified).toHaveLength(1) // the same entry in both clients runs once
-    expect(report.versions).toMatchObject({ app: '3.5.0', catalog: 'v2', advertisedTools: 15, node: 'v22.11.0', server: '3.5.0', negotiatedProtocol: '2025-06-18' })
+    expect(report.versions).toMatchObject({ app: '3.5.0', advertisedTools: 15, node: 'v22.11.0', server: '3.5.0', negotiatedProtocol: '2025-06-18' })
     expect(JSON.stringify(report)).not.toContain(TOKEN)
   })
 

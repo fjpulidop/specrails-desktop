@@ -27,7 +27,7 @@ import {
 import type { QuotaPersistence, QuotaTimers, UsageFeed } from '../ports'
 
 /** The providers the quota surfaces always list (others appear once observed). */
-export const LISTED_PROVIDERS = ['claude', 'codex'] as const
+const LISTED_PROVIDERS = ['claude', 'codex'] as const
 const PROVIDER_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/
 /** Coalesce bursts of per-request reports into one broadcast. */
 const NOTIFY_DELAY_MS = 250
@@ -35,7 +35,7 @@ const MAX_TIMER_MS = 2_147_000_000
 
 interface PersistedQuota { version: 1; providers: Record<string, { rejected: Record<string, string | null>; observedAt: string | null }> }
 
-export interface QuotaStoreDeps {
+interface QuotaStoreDeps {
   timers: QuotaTimers
   persistence?: QuotaPersistence
   usage?: UsageFeed

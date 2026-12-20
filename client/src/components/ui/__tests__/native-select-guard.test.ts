@@ -12,22 +12,6 @@ import { describe, expect, it } from 'vitest'
  * listed file fails it once its native select is gone (prune it from the list).
  */
 const ALLOWLIST: readonly string[] = [
-  // Wave 2: agent profiles and routing
-  'features/agents/components/ProfilesTab.tsx',
-  'features/agents/components/ProfileEditor.tsx',
-  'features/agents/components/RoutingRuleDialog.tsx',
-  'features/agents/components/AgentRoleFields.tsx',
-  'features/agents/components/AgentStudio.tsx',
-  // Wave 2: loop editor
-  'features/loops/components/CoreParameterForm.tsx',
-  'features/loops/pages/LoopBuilderPage.tsx',
-  'features/loops/components/LoopAgentsEditor.tsx',
-  'features/loops/components/CoreWorkflowInspector.tsx',
-  'features/loops/components/LegacyConversionModal.tsx',
-  // Wave 3: specs
-  'features/specs/components/explore-spec/SpecDraftPanel.tsx',
-  'features/specs/components/SpecAddendaSection.tsx',
-  'features/specs/components/RegressionOfPicker.tsx',
   // Wave 3: code, analytics, background processes, plugins
   'features/code/pages/CodePage.tsx',
   'features/code/components/code-explorer/CodeSearch.tsx',

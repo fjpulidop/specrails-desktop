@@ -1,0 +1,176 @@
+/**
+ * The Spec of a board card: reading it, changing it, and keeping the card in step.
+ *
+ * A card that has no record yet is a spec from before criteria existed. It is read
+ * as an Intent to complete (or as closed or discarded when the card already is), and
+ * nothing is written until somebody changes it: reading never moves a card.
+ */
+import fs from 'fs'
+import path from 'path'
+import { mutateStore, readStore, type Ticket } from './ticket-store'
+import { activeCriteria, boardStatus, effectiveRules, followCardMove, intentFromLegacy, mechanicalProblems, newIntent, openFindings, openMarks, pendingAmendments, type BoardStatus, type SpecRecord, type SpecRules, type SpecState } from '../domain/spec-record'
+import { listSpecRecords, readProjectSpecRules, readSpecRecord, specRecordDir, writeSpecRecord } from './spec-record-store'
+
+/** A model Specrails itself called for a Spec: the fresh reader of its Intent, or the reviewer of its work. */
+export interface SpecModelCall {
+  kind: 'reader' | 'reviewer'; specId: number; conversationId?: string; provider: string; model: string | null; startedAt: string; durationMs: number
+  tokensIn: number | null; tokensOut: number | null; tokensCacheRead?: number | null; tokensCacheCreate?: number | null; costUsd: number | null; costEstimated: boolean
+  /** It answered in the form it was asked for. A call that did not is still paid for. */ ok: boolean
+}
+export interface SpecRecordsEnv { projectHome: string; ticketStorePath: string; now?: () => string; /** A Spec ended in another state than it was in: whatever follows a Spec outside its own record (the issue it is linked to, a notice) is told here. Never a reason to fail. */ onStateMoved?: (move: SpecStateMove) => void; /** For whoever keeps the accounts: every model Specrails calls for a Spec is told here. Never a reason to fail. */ noteModelCall?: (call: SpecModelCall) => void }
+/** A Spec that moved: where it was, where it is now, and when. */
+export interface SpecStateMove { id: number; from: SpecState; to: SpecState; record: SpecRecord; at: string }
+export class SpecNotFoundError extends Error { constructor(id: number) { super(`Spec ${id} not found`); this.name = 'SpecNotFoundError' } }
+
+const LEGACY_FILE = 'legacy-description.md'
+const now = (env: SpecRecordsEnv): string => env.now?.() ?? new Date().toISOString()
+
+function ticketOf(env: SpecRecordsEnv, id: number): Ticket {
+  const ticket = readStore(env.ticketStorePath).tickets[String(id)]
+  if (!ticket) throw new SpecNotFoundError(id)
+  return ticket
+}
+function legacyRecord(ticket: Ticket, at: string): SpecRecord {
+  const record = intentFromLegacy(ticket.id, at, { title: ticket.title, description: ticket.description, ...(ticket.intent ? { intent: ticket.intent } : {}), ...(ticket.nonGoals ? { nonGoals: ticket.nonGoals } : {}), ...(ticket.repositoryIds ? { repositoryIds: ticket.repositoryIds } : {}) })
+  return ticket.status === 'done' ? { ...record, state: 'closed' } : ticket.status === 'cancelled' ? { ...record, state: 'discarded' } : record
+}
+
+/** The Spec of a card. `persisted: false` means it is still only the card, read as an Intent. */
+export function loadSpec(env: SpecRecordsEnv, id: number): { record: SpecRecord; persisted: boolean } {
+  const stored = readSpecRecord(env.projectHome, id)
+  if (stored) return { record: stored, persisted: true }
+  return { record: legacyRecord(ticketOf(env, id), now(env)), persisted: false }
+}
+
+/** The Intent a conversation is defining, if it has one that is not saved yet. The latest wins. */
+export function intentOfConversation(env: SpecRecordsEnv, conversationId: string): SpecRecord | undefined {
+  return listSpecRecords(env.projectHome).filter(record => record.conversationId === conversationId && record.state === 'intent').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+}
+
+/** The Spec a conversation is building (or has built), if any. The latest wins. */
+export function buildOfConversation(env: SpecRecordsEnv, conversationId: string): SpecRecord | undefined {
+  return listSpecRecords(env.projectHome).filter(record => record.conversationId === conversationId && (record.state === 'building' || record.state === 'stopped' || record.state === 'delivered')).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+}
+
+/**
+ * The Spec a conversation is about, for whoever shows it: the one it builds, else the Intent
+ * it is defining, else the one it saved and has not started yet. Closed and discarded ones are over.
+ */
+export function specOfConversation(env: SpecRecordsEnv, conversationId: string): SpecRecord | undefined {
+  return buildOfConversation(env, conversationId) ?? intentOfConversation(env, conversationId)
+    ?? listSpecRecords(env.projectHome).filter(record => record.conversationId === conversationId && record.state === 'saved').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+}
+
+/**
+ * A new card on the board for an Intent that a conversation starts to define, with its
+ * record. The card is a draft until the person saves the Spec.
+ */
+export function createIntentCard(env: SpecRecordsEnv, seed: { title?: string; conversationId?: string; repositoryIds?: string[] }): { record: SpecRecord; ticket: Ticket; revision: number } {
+  const at = now(env)
+  let created: Ticket | undefined
+  const store = mutateStore(env.ticketStorePath, current => {
+    const id = current.next_id++
+    created = { ...(seed.repositoryIds?.length ? { repositoryIds: [...seed.repositoryIds] } : {}), id, title: seed.title?.trim().slice(0, 200) || 'New Intent', description: '', status: 'draft', priority: null, labels: [], assignee: null, prerequisites: [], metadata: {}, comments: [],
+      origin_conversation_id: seed.conversationId ?? null, is_epic: false, parent_epic_id: null, execution_order: null, short_summary: null, created_at: at, updated_at: at, created_by: 'hub', source: 'hub' }
+    current.tickets[String(id)] = created
+  })
+  const ticket = created!
+  const record = writeSpecRecord(env.projectHome, newIntent(ticket.id, at, { ...(seed.title?.trim() ? { title: seed.title.trim().slice(0, 200) } : {}), ...(seed.conversationId ? { conversationId: seed.conversationId } : {}) }))
+  return { record, ticket, revision: store.revision }
+}
+
+/** What the card shows of its Spec: the problem, the outcome and the criteria. */
+function specCardBody(record: SpecRecord): string {
+  const criteria = activeCriteria(record)
+  return [record.problem ? `**Problem.** ${record.problem}` : '', record.outcome ? `**Outcome.** ${record.outcome}` : '',
+    criteria.length ? '**Criteria**\n' + criteria.map(criterion => `- ${criterion.id}: ${criterion.text}${criterion.kind === 'judgement' ? ' _(for the person to judge)_' : ''}`).join('\n') : '',
+    record.constraints.length ? '**Constraints**\n' + record.constraints.map(item => `- ${item}`).join('\n') : '', record.outOfScope.length ? '**Out of scope**\n' + record.outOfScope.map(item => `- ${item}`).join('\n') : ''].filter(Boolean).join('\n\n')
+}
+
+export interface SpecChange { record: SpecRecord; ticket: Ticket; revision: number; cardChanged: boolean }
+/**
+ * Applies `change` to a card's Spec and writes it. The first change of a card from
+ * before criteria keeps its original text beside the record. The card follows: its
+ * title, its status when the Spec's state moved, and its text.
+ */
+export function changeSpec<T>(env: SpecRecordsEnv, id: number, change: (record: SpecRecord, at: string) => SpecRecord | { record: SpecRecord; value: T }): SpecChange & { value?: T } {
+  const at = now(env)
+  const { record: before, persisted } = loadSpec(env, id)
+  const outcome = change(before, at)
+  const after = 'record' in outcome && 'value' in outcome ? outcome.record : outcome as SpecRecord
+  const value = 'record' in outcome && 'value' in outcome ? outcome.value : undefined
+  if (!persisted) {
+    const original = ticketOf(env, id).description
+    if (original?.trim()) {
+      fs.mkdirSync(specRecordDir(env.projectHome, id), { recursive: true, mode: 0o700 })
+      const file = path.join(specRecordDir(env.projectHome, id), LEGACY_FILE)
+      if (!fs.existsSync(file)) fs.writeFileSync(file, original, { mode: 0o600 })
+    }
+  }
+  writeSpecRecord(env.projectHome, after)
+  let cardChanged = false
+  const store = mutateStore(env.ticketStorePath, current => {
+    const ticket = current.tickets[String(id)]
+    if (!ticket) return
+    const title = after.title || ticket.title, body = specCardBody(after), status = boardStatus(after.state)
+    const statusMoved = !persisted || before.state !== after.state
+    if (ticket.title !== title) { ticket.title = title; cardChanged = true }
+    if (body && ticket.description !== body) { ticket.description = body; cardChanged = true }
+    if (statusMoved && ticket.status !== status) { ticket.status = status; cardChanged = true }
+    if (after.repositoryIds?.length && JSON.stringify(ticket.repositoryIds ?? []) !== JSON.stringify(after.repositoryIds)) { ticket.repositoryIds = [...after.repositoryIds]; cardChanged = true }
+    if (cardChanged) ticket.updated_at = at
+  })
+  const ticket = store.tickets[String(id)]
+  if (!ticket) throw new SpecNotFoundError(id)
+  if (before.state !== after.state) {
+    try { env.onStateMoved?.({ id, from: before.state, to: after.state, record: after, at }) } catch (error) { console.error(`[specs] a follower of Spec ${id} failed:`, error) }
+  }
+  return { record: after, ticket, revision: store.revision, cardChanged, ...(value !== undefined ? { value } : {}) }
+}
+
+/**
+ * A card is about to be moved on the board by hand. A card without a record is only a card: nothing
+ * follows (`false`). With one, the move either means something for its Spec (`true`: call `followCard`
+ * once the card's own change is accepted) or is refused with a `SpecRecordError`.
+ */
+export function cardMoveFollows(env: SpecRecordsEnv, id: number, status: BoardStatus): boolean {
+  const stored = readSpecRecord(env.projectHome, id)
+  return !!stored && followCardMove(stored, status, now(env)) !== stored
+}
+/** The Spec follows a move of its card: discarded, closed or restored. The card ends where the Spec says. */
+export function followCard(env: SpecRecordsEnv, id: number, status: BoardStatus): SpecChange {
+  return changeSpec(env, id, (record, at) => followCardMove(record, status, at))
+}
+
+export interface SpecSummary {
+  id: number
+  state: SpecRecord['state']
+  mode?: SpecRecord['mode']
+  /** The conversation that defines or builds it. */
+  conversationId?: string
+  title: string
+  criteria: { total: number; accepted: number; proven: number; judgement: number }
+  decisions: number
+  amendments: { applied: number; pending: number }
+  marks: number
+  findings: { open: number; blocking: number }
+  stop?: SpecRecord['stop']
+  delivery?: { prUrl?: string; withOpenFindings?: boolean }
+  /** What code alone says is missing before an Intent can be saved. */
+  missing?: string[]
+}
+export function summarizeSpec(record: SpecRecord): SpecSummary {
+  const criteria = activeCriteria(record)
+  return { id: record.id, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(record.conversationId ? { conversationId: record.conversationId } : {}), title: record.title,
+    criteria: { total: criteria.length, accepted: criteria.filter(criterion => criterion.accepted).length, proven: criteria.filter(criterion => record.proofs.some(proof => proof.criterionId === criterion.id)).length, judgement: criteria.filter(criterion => criterion.kind === 'judgement').length },
+    decisions: record.decisions.length, amendments: { applied: record.amendments.filter(item => item.state === 'applied').length, pending: pendingAmendments(record).length },
+    marks: openMarks(record).length, findings: { open: openFindings(record).length, blocking: openFindings(record, true).length },
+    ...(record.stop ? { stop: record.stop } : {}), ...(record.delivery ? { delivery: { ...(record.delivery.prUrl ? { prUrl: record.delivery.prUrl } : {}), ...(record.delivery.withOpenFindings ? { withOpenFindings: true } : {}) } } : {}),
+    ...(record.state === 'intent' ? { missing: mechanicalProblems(record) } : {}) }
+}
+
+/** The rules in force for a Spec, and which of them the person changed for it. */
+export function specRules(env: SpecRecordsEnv, record: SpecRecord): { rules: SpecRules; project: SpecRules; changed: string[] } {
+  const project = readProjectSpecRules(env.projectHome)
+  return { rules: effectiveRules(project, record.rules), project, changed: Object.keys(record.rules) }
+}

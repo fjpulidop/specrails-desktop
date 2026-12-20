@@ -10,13 +10,9 @@
     "emptyNoDoneLabelMatch": "No done specs match the active labels",
     "emptyNoCompleted": "No completed specs yet",
     "emptyNoStatusMatch": "No specs match the selected status",
-    "untitledSpec": "Untitled spec",
     "doneHeading": "Done · {{count}}",
     "clearFilters": "Clear filters",
-    "emptyNoSearchMatch": "No specs match \"{{query}}\"",
-    "emptyAllOnRails": "Every spec is on a rail",
-    "emptyAllOnRailsHint_one": "{{count}} spec is in the Rails column.",
-    "emptyAllOnRailsHint_other": "{{count}} specs are in the Rails column."
+    "emptyNoSearchMatch": "No specs match \"{{query}}\""
   },
   "status": {
     "todo": "Todo",
@@ -35,67 +31,16 @@
   "badges": {
     "epic": "Epic",
     "epicWithCount": "Epic · {{count}}",
-    "subSpec": "↑ Sub-Spec",
-    "review": "Review",
-    "needsReviewTitle": "This spec was marked done but its job ended in failure — review it",
     "raw": "Raw",
     "rawTitle": "Raw spec — no AI generation at intake",
-    "contract": "Contract",
-    "openParentEpicTitle": "Open parent Epic #{{id}} · {{title}}",
-    "addendaTitle_one": "{{count}} open addendum — rides into the next launch",
-    "addendaTitle_other": "{{count}} open addenda — ride into the next launch",
-    "intentOpenTitle_one": "{{count}} open question in the intent",
-    "intentOpenTitle_other": "{{count}} open questions in the intent",
-    "inFlow": "In Intent",
-    "inFlowPaused": "Intent paused",
-    "inFlowTitle": "Being built in Intent — open the mission",
-    "inFlowPausedTitle": "Intent paused — open the mission to resume"
+    "openParentEpicTitle": "Open parent Epic #{{id}} · {{title}}"
   },
   "card": {
     "deleteSpec": "Delete spec #{{id}}",
-    "ticketFallbackLabel": "Spec #{{id}}",
-    "dependsOn": "Depends on {{count}}",
-    "continueEditing": "Continue editing",
-    "continueEditingTitle": "Continue editing this spec",
-    "moveToRail": "Move to rail"
-  },
-  "emptyState": {
-    "noTickets": "No specs yet",
-    "noTicketsHint": "Create your first spec or run a product backlog command to populate specs",
-    "createFirst": "Create your first spec"
+    "dependsOn": "Depends on {{count}}"
   },
   "errors": {
     "loadFailed": "Failed to load specs"
-  },
-  "listView": {
-    "status": {
-      "draft": "draft",
-      "todo": "todo",
-      "inProgress": "in progress",
-      "onReview": "on review",
-      "done": "done",
-      "cancelled": "cancelled"
-    },
-    "filterAll": "All ({{count}})",
-    "statusWithCount": "{{status}} ({{count}})",
-    "allLabels": "All labels",
-    "searchPlaceholder": "Search...",
-    "columns": {
-      "status": "Status",
-      "title": "Title",
-      "priority": "Priority",
-      "labels": "Labels",
-      "updated": "Updated"
-    },
-    "noMatch": "No specs match your filters",
-    "clearFilters": "Clear filters",
-    "loadMore": "Load more ({{count}} remaining)"
-  },
-  "gridView": {
-    "emptyTodo": "No specs to do",
-    "emptyInProgress": "Nothing in progress",
-    "emptyDone": "No completed specs",
-    "cancelledSection": "Cancelled ({{count}})"
   },
   "statusFilter": {
     "ariaLabel": "Filter by status",
@@ -106,7 +51,6 @@
   },
   "jiraStatusFilter": {
     "ariaLabel": "Filter by Jira status",
-    "triggerLabel": "Jira status",
     "all": "All Jira statuses",
     "other": "Other"
   },
@@ -132,8 +76,6 @@
     "ariaLabel": "Filter by labels",
     "all": "All labels",
     "empty": "No labels in this project.",
-    "selected_one": "{{count}} label",
-    "selected_other": "{{count}} labels",
     "clear": "clear"
   },
   "epicFilter": {
@@ -144,35 +86,6 @@
     "current": "Current",
     "all": "All sprints",
     "ariaLabel": "Filter by sprint"
-  },
-  "triage": {
-    "compute": "Triage",
-    "computeTitle": "Estimate the size and recommend a loop for this spec",
-    "recalculate": "Recalculate",
-    "recalculating": "Recalculating…",
-    "recalculateFailed": "Recalculation failed — try again",
-    "ariaLabel": "Triage of spec #{{id}}",
-    "recommends": "Recommends {{loop}}",
-    "confidence": {
-      "high": "high",
-      "medium": "medium",
-      "low": "low"
-    },
-    "flags": {
-      "publicInterfaces": "Public API",
-      "dataModel": "Data model",
-      "securitySurface": "Security",
-      "none": "No public API, data or security impact"
-    },
-    "filesLikely": "Likely files",
-    "moreFiles_one": "+{{count}} more file",
-    "moreFiles_other": "+{{count}} more files",
-    "modelCost": "{{model}} · {{cost}}",
-    "modelOnly": "{{model}} · cost not reported",
-    "unavailable": "Triage n/a",
-    "unavailableDetail": "No model is available for triage ({{reason}}).",
-    "failed": "Triage failed",
-    "failedDetail": "The triage could not be completed: {{error}}"
   },
   "toolbar": {
     "newSpec": "New spec",
@@ -226,8 +139,6 @@
     "moveTo": "Move to",
     "label": "Label",
     "priority": "Priority",
-    "addToRail": "Add to rail",
-    "launchAll": "Launch selected",
     "delete": "Delete",
     "clear": "Clear",
     "clearTitle": "Clear the selection (Esc)",
@@ -241,10 +152,6 @@
     "labelAdd": "Add label",
     "labelRemove": "Remove label",
     "noLabels": "No labels in this project yet",
-    "noRails": "No rails available",
-    "railRunning": "running",
-    "railSpecs_one": "{{count}} spec",
-    "railSpecs_other": "{{count}} specs",
     "result": {
       "moved_one": "Moved {{count}} spec",
       "moved_other": "Moved {{count}} specs",
@@ -260,15 +167,6 @@
     "partial": "{{ok}} of {{total}} done · {{failed}} failed",
     "failedAll_one": "Couldn’t update {{count}} spec",
     "failedAll_other": "Couldn’t update {{count}} specs",
-    "launch": {
-      "none": "None of the selected specs can launch right now",
-      "skipBlocked_one": "{{count}} can’t launch yet",
-      "skipBlocked_other": "{{count}} can’t launch yet",
-      "skipNoRail_one": "{{count}} has no free rail",
-      "skipNoRail_other": "{{count}} have no free rail",
-      "skipReviewLimit_one": "{{count}} held by the review limit",
-      "skipReviewLimit_other": "{{count}} held by the review limit"
-    },
     "more": "More"
   },
   "views": {
@@ -303,18 +201,15 @@
   "movePicker": {
     "titleOne": "Move spec #{{id}}",
     "titleMany": "Move {{count}} specs",
-    "description": "Pick a status or a rail. Same as dragging the card there.",
+    "description": "Pick a status. Same as dragging the card there.",
     "statusHeading": "Status",
-    "railHeading": "Rail",
     "jiraLoading": "Loading Jira statuses…",
     "jiraFailed": "Could not load the Jira statuses.",
     "jiraStatus": "{{status}} (Jira)",
-    "noRails": "No rails yet.",
-    "running": "Running",
     "hintNavigate": "move",
     "hintChoose": "choose",
     "hintClose": "close",
     "current": "Current",
-    "descriptionOne": "“{{title}}”. Pick a status or a rail."
+    "descriptionOne": "“{{title}}”. Pick a status."
   }
 }

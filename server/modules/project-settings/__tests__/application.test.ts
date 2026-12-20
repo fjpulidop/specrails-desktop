@@ -2,15 +2,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { createProjectSettingsService, SettingsValidationError, type ProjectSettings, type ProjectSettingsRepository } from '..'
 
 const initial: ProjectSettings = {
-  pipelineTelemetryEnabled: true, orchestratorModel: 'sonnet', orchestratorModelExplicit: false,
-  prePrompt: '', freestylePrePrompt: '', integrationBranch: '', worktreeEnvPassthrough: [], allowSubagents: false, subagentRuntime: null, reviewerFamilySuggestionDismissed: false,
-  reviewWipLimit: null,
+  integrationBranch: '', worktreeEnvPassthrough: [], allowSubagents: false, subagentRuntime: null,
   agentEnvMode: 'inherit',
-  mobileGradleProperties: { mode: 'auto' },
   agentAuditRetentionDays: 30,
-  jiraPostClarifications: false,
-  baselineOnTouch: false,
   worktreeEnvFiles: false,
+  agentMcpServers: { mode: 'app' },
+  sessionRenewal: null,
+  executionSlots: [],
 }
 function setup() {
   const repository: ProjectSettingsRepository = {
@@ -27,17 +25,14 @@ describe('project settings use cases (no database or HTTP)', () => {
     expect(repository.read).toHaveBeenCalledOnce()
   })
 
-  it('normalizes names and excludes unknown and read-only fields from writes', () => {
+  it('normalizes names and excludes unknown and removed fields from writes', () => {
     const { service, repository } = setup()
-    service.updateSettings({ worktreeEnvPassthrough: [' TOKEN ', 'TOKEN', ''], prePrompt: 'hello',
-      orchestratorModelExplicit: true, other: 'ignored' })
-    expect(repository.update).toHaveBeenCalledExactlyOnceWith({ worktreeEnvPassthrough: ['TOKEN'], prePrompt: 'hello' })
+    service.updateSettings({ worktreeEnvPassthrough: [' TOKEN ', 'TOKEN', ''], integrationBranch: 'main',
+      prePrompt: 'hello', orchestratorModel: 'opus', pipelineTelemetryEnabled: false, other: 'ignored' })
+    expect(repository.update).toHaveBeenCalledExactlyOnceWith({ worktreeEnvPassthrough: ['TOKEN'], integrationBranch: 'main' })
   })
 
   it.each([
-    [{ orchestratorModel: 'invalid' }, 'orchestratorModel'],
-    [{ prePrompt: 7 }, 'prePrompt must be a string'],
-    [{ freestylePrePrompt: false }, 'freestylePrePrompt must be a string'],
     [{ worktreeEnvPassthrough: 'TOKEN' }, 'must be an array'],
     [{ worktreeEnvPassthrough: [7] }, 'entries must be strings'],
     [{ worktreeEnvPassthrough: ['TOKEN=secret'] }, 'invalid environment variable name'],
@@ -45,20 +40,23 @@ describe('project settings use cases (no database or HTTP)', () => {
     [{ worktreeEnvPassthrough: Array.from({ length: 65 }, (_, i) => `VAR_${i}`) }, 'at most 64'],
     [{ integrationBranch: 7 }, 'integrationBranch must be a string'],
     [{ integrationBranch: '--upload-pack=x' }, 'not a valid branch name'],
+    [{ allowSubagents: 'yes' }, 'allowSubagents must be a boolean'],
+    [{ agentAuditRetentionDays: 0 }, 'agentAuditRetentionDays must be an integer'],
+    [{ agentEnvMode: 'strict' }, 'agentEnvMode'],
   ])('validates the whole patch before any write: %j', (invalid, message) => {
     const { service, repository } = setup()
-    const action = () => service.updateSettings({ pipelineTelemetryEnabled: false, ...invalid })
+    const action = () => service.updateSettings({ worktreeEnvFiles: true, ...invalid })
     expect(action).toThrow(SettingsValidationError)
     expect(action).toThrow(message)
     expect(repository.update).not.toHaveBeenCalled()
   })
 
-  it('preserves empty patches, legacy boolean coercion and empty branch clearing', () => {
+  it('preserves empty patches and empty branch clearing', () => {
     const { service, repository } = setup()
     service.updateSettings(undefined)
     expect(repository.update).toHaveBeenLastCalledWith({})
-    service.updateSettings({ pipelineTelemetryEnabled: 0, integrationBranch: ' ', orchestratorModel: 'opus' })
-    expect(repository.update).toHaveBeenLastCalledWith({ pipelineTelemetryEnabled: false, integrationBranch: ' ', orchestratorModel: 'opus' })
+    service.updateSettings({ integrationBranch: ' ', allowSubagents: false })
+    expect(repository.update).toHaveBeenLastCalledWith({ integrationBranch: ' ', allowSubagents: false })
   })
 
   it('returns persisted normalization rather than echoing raw input', () => {
@@ -96,30 +94,6 @@ describe('subagentRuntime', () => {
   })
 })
 
-
-describe('reviewerFamilySuggestionDismissed', () => {
-  it('accepts booleans only and passes them through', () => {
-    const { service, repository } = setup()
-    service.updateSettings({ reviewerFamilySuggestionDismissed: true })
-    expect(repository.update).toHaveBeenCalledExactlyOnceWith({ reviewerFamilySuggestionDismissed: true })
-    expect(() => service.updateSettings({ reviewerFamilySuggestionDismissed: 'true' })).toThrow('reviewerFamilySuggestionDismissed must be a boolean')
-  })
-})
-
-describe('reviewWipLimit', () => {
-  it('accepts an integer from 1 to 100 or null, and rejects anything else before writing', () => {
-    const { service, repository } = setup()
-    service.updateSettings({ reviewWipLimit: 5 })
-    expect(repository.update).toHaveBeenLastCalledWith({ reviewWipLimit: 5 })
-    service.updateSettings({ reviewWipLimit: null })
-    expect(repository.update).toHaveBeenLastCalledWith({ reviewWipLimit: null })
-    for (const bad of [0, -2, 2.5, 101, '5', true, Number.NaN]) {
-      expect(() => service.updateSettings({ reviewWipLimit: bad })).toThrow(SettingsValidationError)
-    }
-    expect(repository.update).toHaveBeenCalledTimes(2)
-  })
-})
-
 describe('agentEnvMode', () => {
   it('accepts inherit and minimal and rejects anything else before writing', () => {
     const { service, repository } = setup()
@@ -147,13 +121,9 @@ describe('agentAuditRetentionDays', () => {
   })
 })
 
-describe('phase-3 opt-in switches', () => {
+describe('worktreeEnvFiles', () => {
   it('accepts strict booleans and rejects anything else', () => {
     const { service, repository } = setup()
-    service.updateSettings({ jiraPostClarifications: true, baselineOnTouch: false })
-    expect(repository.update).toHaveBeenCalledWith({ jiraPostClarifications: true, baselineOnTouch: false })
-    expect(() => service.updateSettings({ baselineOnTouch: 'yes' })).toThrow('baselineOnTouch must be a boolean')
-    expect(() => service.updateSettings({ jiraPostClarifications: 1 })).toThrow('jiraPostClarifications must be a boolean')
     service.updateSettings({ worktreeEnvFiles: true })
     expect(repository.update).toHaveBeenLastCalledWith({ worktreeEnvFiles: true })
     expect(() => service.updateSettings({ worktreeEnvFiles: 'on' })).toThrow('worktreeEnvFiles must be a boolean')

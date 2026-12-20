@@ -1,12 +1,12 @@
 import type { ProviderId } from '../../../providers/types'
-import { getAdapter, hasAdapter, isModelAvailableForAdapter } from '../../../providers'
+import { getAdapter, hasAdapter } from '../../../providers'
 
 // Open provider id (see desktop-db `CliProvider`). The per-provider model
 // catalog below is a data-driven lookup, not a closed union — a new provider
 // adds one entry to `PROVIDER_MODELS` + `PROVIDER_DEFAULT_MODEL`, no branching.
-export type SpecProvider = ProviderId
+type SpecProvider = ProviderId
 
-export interface SpecModelOption {
+interface SpecModelOption {
   value: string
   label: string
 }
@@ -21,7 +21,7 @@ export const CLAUDE_MODELS: SpecModelOption[] = [
 export const CODEX_MODELS: SpecModelOption[] = [
   { value: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' },
   { value: 'gpt-6.1-terra', label: 'GPT-6.1 Terra' },
-  { value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra' },
+  { value: 'gpt-6.3-astra', label: 'GPT-6.3 Astra' },
   { value: 'gpt-6-sol', label: 'GPT-6 Sol' },
   { value: 'gpt-6-luna', label: 'GPT-6 Luna' },
   { value: 'gpt-5.6-sol', label: 'GPT-5.6 Sol' },
@@ -29,6 +29,7 @@ export const CODEX_MODELS: SpecModelOption[] = [
   { value: 'gpt-5.6-luna', label: 'GPT-5.6 Luna' },
   { value: 'gpt-6.1-sol', label: 'GPT-6.1 Sol' },
   { value: 'gpt-6-astra', label: 'GPT-6 Astra' },
+  { value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra' },
 ]
 
 // Mirrors GEMINI_MODELS in server/providers/gemini-adapter.ts.
@@ -68,16 +69,4 @@ export function getModelsForProvider(provider: SpecProvider): SpecModelOption[] 
   // live catalog — the discovered `GET /v1/models` ids, or the stored default.
   if (hasAdapter(provider)) return getAdapter(provider).modelCatalog().map(({ value, label }) => ({ value, label }))
   return []
-}
-
-export function isValidModelForProvider(model: unknown, provider: SpecProvider): model is string {
-  if (!hasAdapter(provider)) return false
-  return isModelAvailableForAdapter(getAdapter(provider), model)
-}
-
-export function getProviderDefault(provider: SpecProvider): string {
-  const fixed = PROVIDER_DEFAULT_MODEL[provider]
-  if (fixed) return fixed
-  if (hasAdapter(provider)) return getAdapter(provider).defaultModel()
-  return ''
 }

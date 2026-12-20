@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// MCP v2 evaluation harness: `npm run eval:mcp -- --client claude|codex|replay --scenario <id>|all [--repeat n]`.
-// See eval/mcp/README.md. Refuses Windows (it relies on the benchmark's POSIX lifecycle).
+// MCP evaluation harness: `npm run eval:mcp -- --client claude|codex|replay --scenario <id>|all [--repeat n]`.
+// See eval/mcp/README.md. Refuses Windows (it relies on a POSIX server lifecycle: lsof, ps, signals).
 import { parseArgs, ArgsError, USAGE } from './lib/args.mjs'
 import { runEval } from './lib/run.mjs'
 import { IsolationError } from './lib/isolation.mjs'

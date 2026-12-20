@@ -68,15 +68,6 @@ export function setAllowedProjects(db: DbInstance, deviceId: string, projectIds:
   db.prepare('UPDATE mobile_devices SET allowed_projects = ? WHERE id = ?').run(value, deviceId)
 }
 
-/** Intersect a requested project-id list against a device's allowed set. When the
- *  device is unrestricted (`allowed === null`) the request passes through verbatim. */
-export function intersectAllowedProjects(allowed: Set<string> | null, requested: Iterable<string>): string[] {
-  if (allowed === null) return [...requested]
-  const out: string[] = []
-  for (const p of requested) if (allowed.has(p)) out.push(p)
-  return out
-}
-
 /** Whether a single project id is reachable by a device given its allowed set. */
 export function isProjectAllowed(allowed: Set<string> | null, projectId: string): boolean {
   return allowed === null || allowed.has(projectId)
@@ -104,6 +95,12 @@ export function getActiveDeviceByTokenHash(db: DbInstance, tokenHash: string): M
   return row
 }
 
+/** The hash of a paired device's token (the key Desktop proves itself with on a reconnect); null for an unknown or revoked device. */
+export function activeDeviceTokenHash(db: DbInstance, id: string): string | null {
+  const row = db.prepare('SELECT token_hash, revoked_at FROM mobile_devices WHERE id = ?').get(id) as { token_hash: string; revoked_at: string | null } | undefined
+  return row && !row.revoked_at ? row.token_hash : null
+}
+
 export function listDevices(db: DbInstance): MobileDevicePublic[] {
   const rows = db
     .prepare('SELECT * FROM mobile_devices ORDER BY created_at DESC')
@@ -111,7 +108,7 @@ export function listDevices(db: DbInstance): MobileDevicePublic[] {
   return rows.map(toPublic)
 }
 
-export function toPublic(row: MobileDeviceRow): MobileDevicePublic {
+function toPublic(row: MobileDeviceRow): MobileDevicePublic {
   return {
     id: row.id,
     name: row.name,

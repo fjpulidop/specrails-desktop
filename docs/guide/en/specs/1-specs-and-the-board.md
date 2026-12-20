@@ -1,0 +1,41 @@
+# Specs and the Board {#specs-backlog}
+
+A Spec is the agreement for a change: the problem, the outcome and the acceptance criteria. Your project's Specs form one list, shared by missions and the Board.
+
+## Where a Spec comes from
+
+Every Spec is born from a conversation. **New spec** on the Board (**⌘↵**) opens a new mission in the project; the agent defines the [Intent](../missions/2-from-intent-to-spec.md) with you and you save it. An Intent still being defined already shows on the Board.
+
+## Its state
+
+Each card shows the state of its Spec:
+
+| State | What it means |
+| --- | --- |
+| **Intent** | Still being defined |
+| **Saved** | Ready to build |
+| **Being built** | An agent builds it, with you or **On a rail** |
+| **Stopped** | Built alone, it stopped; the card says which rule stopped it |
+| **Delivered** | Its pull request is open |
+| **Closed** | Its work is in: the pull request was merged, or you closed it |
+| **Discarded** | Dropped; it can be restored |
+
+A Spec in a [chain](../building/4-chains.md) shows its place in it, such as **2/3**. Choose a state above the board to see only those Specs.
+
+A card follows its Spec. Moving a card by hand moves its Spec only where that makes sense: to discarded, or to closed when it is delivered. Other moves are refused, because a Spec changes state as it is built.
+
+## Open a Spec
+
+Click a card to read the Spec as a document: the problem, outcome and criteria, the decisions and amendments, the proof of each criterion, the review findings, the rules it had, its pull request and a link to its conversation. See [inside a Spec](2-inside-a-spec.md).
+
+## Organize the board
+
+Search by title, number, label or Jira key, narrow the list with **Filters** (labels, epic, sprint, Jira status) and save the arrangement with **Views**.
+
+To act on several Specs at once, select them with `x`, Ctrl/Cmd-click or Shift-click. A bar lets you label, prioritize or delete them.
+
+## Recently deleted {#recently-deleted}
+
+Deleting or relabelling a Spec happens at once, with no confirmation. An **Undo** message appears for a few seconds, and **Cmd/Ctrl+Z** does the same.
+
+A deleted Spec or mission stays in **Project settings ▸ Recently deleted** for 30 days. There you can restore it or delete it for good. Deleting is not discarding: a discarded Spec stays on the Board, with its work.

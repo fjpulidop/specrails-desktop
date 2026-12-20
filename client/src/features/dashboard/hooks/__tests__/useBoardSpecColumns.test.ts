@@ -1,15 +1,13 @@
 import { describe, it, expect, vi } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import { useBoardSpecColumns } from '../useBoardSpecColumns'
-import type { RailState } from '../../../rails/components/RailsBoard'
 import type { LocalTicket } from '../../../../types'
 
 const ticket = (id: number, source: string, status: LocalTicket['status'] = 'todo'): LocalTicket =>
   ({ id, title: `Spec ${id}`, status, source, labels: [], created_by: source } as unknown as LocalTicket)
 
-const columns = (tickets: LocalTicket[], rails: RailState[] = []) => renderHook(() => useBoardSpecColumns({
-  tickets, isLoading: false, rails, specOrderIds: null, sortMode: 'default', sortDir: 'asc',
-  handleSortChange: vi.fn(), railPrDecisions: new Map(), railPrDecisionsHydrated: true,
+const columns = (tickets: LocalTicket[], specOrderIds: number[] | null = null) => renderHook(() => useBoardSpecColumns({
+  tickets, isLoading: false, specOrderIds, sortMode: 'default', sortDir: 'asc', handleSortChange: vi.fn(),
 })).result.current
 
 describe('useBoardSpecColumns', () => {
@@ -23,9 +21,15 @@ describe('useBoardSpecColumns', () => {
     expect(columns([sample]).specTickets.map((t) => t.id)).toEqual([1])
   })
 
-  it('leaves the specs on a rail to the rail', () => {
-    const rail = { id: '1', label: 'Rail 1', ticketIds: [1], mode: 'implement', status: 'idle' } as RailState
-    const { specTickets } = columns([ticket(1, 'hub'), ticket(2, 'hub')], [rail])
-    expect(specTickets.map((t) => t.id)).toEqual([2])
+  it('keeps every Spec on the board whatever it is doing, done ones in their own column', () => {
+    const { specTickets, doneSpecTickets, ticketMap } = columns([ticket(1, 'hub', 'in_progress'), ticket(2, 'hub'), ticket(3, 'mcp', 'done')])
+    expect(specTickets.map((t) => t.id)).toEqual([1, 2])
+    expect(doneSpecTickets.map((t) => t.id)).toEqual([3])
+    expect(ticketMap.get(3)?.title).toBe('Spec 3')
+  })
+
+  it('follows the order the person dragged the Specs into, with new ones at the end', () => {
+    const { specTickets } = columns([ticket(1, 'hub'), ticket(2, 'hub'), ticket(3, 'hub')], [3, 1])
+    expect(specTickets.map((t) => t.id)).toEqual([3, 1, 2])
   })
 })

@@ -131,7 +131,7 @@ export function AgentProjectSelector({ pinnedProjectId, onSelect }: Props) {
   }
 
   return (
-    <div className="relative" ref={ref} data-agent-interactive onKeyDown={onKeyDown}>
+    <div className="relative min-w-0" ref={ref} data-agent-interactive onKeyDown={onKeyDown}>
       <button
         ref={triggerRef}
         type="button"
@@ -142,9 +142,9 @@ export function AgentProjectSelector({ pinnedProjectId, onSelect }: Props) {
         aria-controls={listboxId}
         className={AGENT_SELECTOR_TRIGGER_CLASS}
       >
-        {current ? <Folder className="h-3.5 w-3.5 text-accent-primary" /> : <Home className="h-3.5 w-3.5 text-muted-foreground" />}
-        <span className="max-w-[160px] truncate">{current ? current.name : t('project.home')}</span>
-        <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+        {current ? <Folder className="h-3.5 w-3.5 shrink-0 text-accent-primary" /> : <Home className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
+        <span className="min-w-0 max-w-[160px] truncate">{current ? current.name : t('project.home')}</span>
+        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
       </button>
 
       {createPortal(<AnimatePresence>

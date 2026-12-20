@@ -23,8 +23,8 @@ import { attentionPrefsStore } from '../../../lib/attention/attention-prefs-stor
 import { SEEN_KEY } from '../lib/inbox-model'
 
 const mk = (over: Partial<InboxItem>): InboxItem => ({
-  id: 'p1:review:d1', projectId: 'p1', projectName: 'Alpha', kind: 'review', title: 'Add login', detail: null,
-  at: new Date(Date.now() - 2 * 3_600_000).toISOString(), version: 'on_review', action: 'open-review', subjectId: 'd1', conversationId: 'c1', diagnosis: null, cap: null, ...over,
+  id: 'p1:delivery:12', projectId: 'p1', projectName: 'Alpha', kind: 'delivery', title: 'Add login', detail: null,
+  at: new Date(Date.now() - 2 * 3_600_000).toISOString(), version: 'delivery:word:h1', action: 'open-spec', subjectId: '12', conversationId: 'c1', specId: 12, delivery: { waits: 'word' }, ...over,
 })
 
 let items: InboxItem[]
@@ -57,8 +57,8 @@ beforeEach(() => {
   h.toast.mockClear(); h.toast.success.mockClear(); h.toast.error.mockClear()
   items = [
     mk({}),
-    mk({ id: 'p2:question:r9', projectId: 'p2', projectName: 'Beta', kind: 'question', title: 'Implement · #4', action: 'open-run', subjectId: 'r9', conversationId: null, version: 'paused::' }),
-    mk({ id: 'p2:budget:r2', projectId: 'p2', projectName: 'Beta', kind: 'budget', title: 'Loop run', action: 'resume-run', subjectId: 'r2', conversationId: null, version: 'paused::budget_paused' }),
+    mk({ id: 'p2:amendment:4:a1', projectId: 'p2', projectName: 'Beta', kind: 'amendment', title: 'Checkout', detail: 'No network in the tests', subjectId: '4', specId: 4, conversationId: null, version: 'amendment:a1', delivery: null }),
+    mk({ id: 'p2:stopped:9', projectId: 'p2', projectName: 'Beta', kind: 'stopped', title: 'Search', detail: 'Spent its limit', subjectId: '9', specId: 9, conversationId: null, version: 'stopped:budget:t', delivery: null, stop: { rule: 'budget', reason: 'Spent its limit' } }),
     mk({ id: 'p1:jira:5', projectId: 'p1', kind: 'jira', title: 'PROJ-1 · transition', detail: 'Transition not allowed', action: 'retry-jira', subjectId: '5', conversationId: null, version: 'dead:3:x' }),
   ]
   fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -120,31 +120,20 @@ describe('Inbox panel', () => {
     expect(groups.map((g) => g.getAttribute('data-project-id'))).toEqual(['p1', 'p2'])
     expect(within(groups[0]).getAllByTestId('inbox-row')).toHaveLength(2)
     expect(within(groups[1]).getAllByTestId('inbox-row')).toHaveLength(2)
-    expect(within(dialog).getAllByText('Awaiting your response').length).toBeGreaterThan(0)
+    expect(within(dialog).getAllByText('Change to a criterion asked').length).toBeGreaterThan(0)
   })
 
-  it('says why a blocked run stopped, in the diagnosis\' plain words', async () => {
-    const diagnosis = { kind: 'provider_limit' as const, confidence: 'high' as const, phase: null, rounds: null, resetAt: '3am (Europe/Madrid)', detail: null, resumablePhase: null, blocker: null, source: 'desktop' as const, remedies: ['resume' as const, 'retry' as const, 'open-logs' as const] }
-    items = [
-      mk({ id: 'p1:blocked:r1', kind: 'blocked', title: 'Implement · #7', detail: 'failed', action: 'open-run', subjectId: 'r1', conversationId: null, diagnosis }),
-      mk({ id: 'p1:failed:r2', kind: 'failed', title: 'Implement · #8', detail: 'failed', action: 'open-run', subjectId: 'r2', conversationId: null, diagnosis: { ...diagnosis, kind: 'unknown', confidence: 'low', resetAt: null, remedies: ['open-logs', 'retry'] } }),
-    ]
+  it('says why each item waits, its kind in the status vocabulary', async () => {
     mount()
     const dialog = await openPanel()
     const rows = within(dialog).getAllByTestId('inbox-row')
-    const limited = rows.find((r) => r.getAttribute('data-item-id') === 'p1:blocked:r1')!
-    expect(limited).toHaveAttribute('data-cause', 'provider_limit')
-    // Kinds read in the status vocabulary: blocked is the warning triangle, failed the destructive XCircle.
-    expect(limited.querySelector('[data-run-state="blocked"]')).toHaveClass('text-accent-warning')
-    expect(limited).toHaveTextContent("The AI provider's usage limit was reached")
-    // An unknown cause keeps the raw outcome instead of a made-up reason.
-    const unknown = rows.find((r) => r.getAttribute('data-item-id') === 'p1:failed:r2')!
-    expect(unknown.querySelector('[data-run-state="failed"]')).toHaveClass('text-destructive')
-    expect(unknown).not.toHaveTextContent('usage limit')
-    // No known cause: a calm localized line, with the raw outcome (often English) kept for hover.
-    expect(unknown).toHaveTextContent('Stopped before delivery')
-    expect(unknown).not.toHaveTextContent('failed')
-    expect(within(unknown).getByText(/Stopped before delivery/)).toHaveAttribute('title', 'failed')
+    const stopped = rows.find((r) => r.getAttribute('data-item-id') === 'p2:stopped:9')!
+    // A stopped Spec waits for someone to look: the warning triangle, and the reason in one plain line.
+    expect(stopped.querySelector('[data-run-state="blocked"]')).toHaveClass('text-accent-warning')
+    expect(stopped).toHaveTextContent('Spec stopped · Spent its limit')
+    expect(within(stopped).getByTestId('inbox-primary')).toHaveTextContent('Open Spec')
+    const delivery = rows.find((r) => r.getAttribute('data-item-id') === 'p1:delivery:12')!
+    expect(delivery).toHaveTextContent('Ready: waits for your word')
   })
 
   it('keeps one filled primary: row actions are outlined, the cyan is for the focused one', async () => {
@@ -240,25 +229,25 @@ describe('Inbox panel', () => {
 })
 
 describe('Primary actions call the real handlers', () => {
-  it('Open review (same project, Mission mode) replaces the inbox entry with ?mission&review', async () => {
+  it('Open Spec (same project, Mission mode) replaces the inbox entry with its mission and its Spec panel', async () => {
     mount('/?inbox=1')
-    const row = (await screen.findAllByTestId('inbox-row')).find((r) => r.getAttribute('data-item-id') === 'p1:review:d1')!
+    const row = (await screen.findAllByTestId('inbox-row')).find((r) => r.getAttribute('data-item-id') === 'p1:delivery:12')!
     fireEvent.click(within(row).getByTestId('inbox-primary'))
-    await waitFor(() => expect(url()).toBe('/?mission=c1&review=d1'))
+    await waitFor(() => expect(url()).toBe('/?mission=c1&spec=12'))
     expect(h.desktop.setActiveProjectId).not.toHaveBeenCalled()
   })
 
-  it('Board mode opens the routed review / job', async () => {
+  it('Board mode opens the Spec panel over the board', async () => {
     h.mode = 'kanban'
     mount('/?inbox=1')
-    const row = (await screen.findAllByTestId('inbox-row')).find((r) => r.getAttribute('data-item-id') === 'p1:review:d1')!
+    const row = (await screen.findAllByTestId('inbox-row')).find((r) => r.getAttribute('data-item-id') === 'p1:delivery:12')!
     fireEvent.click(within(row).getByTestId('inbox-primary'))
-    await waitFor(() => expect(url()).toBe('/review/d1'))
+    await waitFor(() => expect(url()).toBe('/?spec=12'))
   })
 
   it('switches project first when the item lives in another one, closes the inbox, then opens its place', async () => {
     const { rerender } = mount('/?inbox=1')
-    const row = (await screen.findAllByTestId('inbox-row')).find((r) => r.getAttribute('data-item-id') === 'p2:question:r9')!
+    const row = (await screen.findAllByTestId('inbox-row')).find((r) => r.getAttribute('data-item-id') === 'p2:amendment:4:a1')!
     fireEvent.click(within(row).getByTestId('inbox-primary'))
     expect(h.desktop.setActiveProjectId).toHaveBeenCalledWith('p2')
     // The dialog does not outlive the hand-off.
@@ -267,12 +256,12 @@ describe('Primary actions call the real handlers', () => {
     h.desktop.activeProjectId = 'p2'
     rerender(<MemoryRouter initialEntries={['/?inbox=1']}><Shell /></MemoryRouter>)
     // MemoryRouter keeps its own history across rerender of the same tree position.
-    await waitFor(() => expect(url()).toContain('job=r9'))
+    await waitFor(() => expect(url()).toContain('spec=4'))
   })
 
-  it('Board mode: opening a job of another project ends on /jobs/:id with the inbox closed, even if route memory navigates first', async () => {
+  it('Board mode: opening a Spec of another project ends on its Spec panel with the inbox closed, even if route memory navigates first', async () => {
     h.mode = 'kanban'
-    items = [mk({ id: 'p2:failed:r7', projectId: 'p2', projectName: 'Beta', kind: 'failed', title: 'Implement · #7', action: 'open-run', subjectId: 'r7', conversationId: null, version: 'failed' })]
+    items = [mk({ id: 'p2:stopped:7', projectId: 'p2', projectName: 'Beta', kind: 'stopped', title: 'Search', subjectId: '7', specId: 7, conversationId: null, version: 'stopped:x', delivery: null })]
     // Stand-in for useProjectRouteMemory: an ancestor's effect (so it runs AFTER the inbox's) that restores the incoming project's page.
     function RouteMemory({ children }: { children: ReactNode }) {
       const desktop = h.desktop
@@ -281,7 +270,7 @@ describe('Primary actions call the real handlers', () => {
       useEffect(() => {
         if (seen.current === desktop.activeProjectId) return
         seen.current = desktop.activeProjectId
-        nav('/', { replace: true })
+        nav('/analytics', { replace: true })
       }, [desktop.activeProjectId, nav])
       return <>{children}</>
     }
@@ -291,107 +280,14 @@ describe('Primary actions call the real handlers', () => {
     fireEvent.click(within(row).getByTestId('inbox-primary'))
     h.desktop.activeProjectId = 'p2'
     rerender(tree())
-    await waitFor(() => expect(loc.pathname).toBe('/jobs/r7'))
-    expect(loc.search).not.toContain('inbox')
+    await waitFor(() => expect(url()).toBe('/?spec=7'))
     expect(screen.queryByTestId('inbox-dialog')).toBeNull()
   })
 
-  it('Resume posts to the ITEM\'s project (not the active one) and refreshes', async () => {
-    mount('/?inbox=1')
-    const row = (await screen.findAllByTestId('inbox-row')).find((r) => r.getAttribute('data-item-id') === 'p2:budget:r2')!
-    expect(within(row).getByTestId('inbox-primary')).toHaveTextContent('Resume')
-    const before = fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/api/inbox')).length
-    fireEvent.click(within(row).getByTestId('inbox-primary'))
-    await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith('Run resumed'))
-    const call = fetchMock.mock.calls.find(([u]) => String(u).includes('/loop-runs/r2/resume'))!
-    expect(String(call[0])).toContain('/api/projects/p2/loop-runs/r2/resume')
-    expect((call[1] as RequestInit).method).toBe('POST')
-    await waitFor(() => expect(fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/api/inbox')).length).toBeGreaterThan(before))
-  })
-
-  it('Resume over the daily limit shows the localized refusal', async () => {
-    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
-      const u = String(input)
-      if (u.endsWith('/api/inbox')) return { ok: true, status: 200, json: async () => ({ items, projects: [], generatedAt: '' }) }
-      return { ok: false, status: 409, json: async () => ({ error: 'daily_budget_exceeded', scope: 'desktop', budgetUsd: 10, spentUsd: 12, resetsAt: null }) }
-    })
-    mount('/?inbox=1')
-    const row = (await screen.findAllByTestId('inbox-row')).find((r) => r.getAttribute('data-item-id') === 'p2:budget:r2')!
-    fireEvent.click(within(row).getByTestId('inbox-primary'))
-    await waitFor(() => expect(h.toast.error).toHaveBeenCalledWith('Still over the daily limit', expect.anything()))
-  })
-
-  it('a run paused at its per-run cap asks Continue / Raise instead of a toast, and answers on the same route (CD5)', async () => {
-    const bodies: unknown[] = []
-    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const u = String(input)
-      if (u.endsWith('/api/inbox')) return { ok: true, status: 200, json: async () => ({ items, projects: [], generatedAt: '' }) }
-      const body = JSON.parse(String(init?.body ?? '{}'))
-      bodies.push(body)
-      if (body.runCap === 'ignore') return { ok: true, status: 202, json: async () => ({ resumed: true }) }
-      return { ok: false, status: 409, json: async () => ({ error: 'daily_budget_exceeded', scope: 'project', period: 'run', budgetUsd: 5, spentUsd: 5.2, resetsAt: null }) }
-    })
-    mount('/?inbox=1')
-    const row = (await screen.findAllByTestId('inbox-row')).find((r) => r.getAttribute('data-item-id') === 'p2:budget:r2')!
-    fireEvent.click(within(row).getByTestId('inbox-primary'))
-    const dialog = await screen.findByTestId('run-cap-dialog')
-    expect(dialog).toHaveTextContent('Paused at the per-run limit ($5.20 of $5.00)')
-    expect(h.toast.error).not.toHaveBeenCalled()
-    expect(screen.getByTestId('run-cap-amount')).toHaveValue(10.2)
-    // Paused at the cap itself (no step estimate): running one more step is not offered.
-    expect(screen.queryByTestId('run-cap-once')).toBeNull()
-    fireEvent.click(screen.getByTestId('run-cap-ignore'))
-    await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith('Run resumed'))
-    expect(bodies).toEqual([{}, { runCap: 'ignore' }])
-  })
-
-  it('a run paused before a step it expects to overrun names the step and can run just that step once', async () => {
-    const bodies: unknown[] = []
-    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const u = String(input)
-      if (u.endsWith('/api/inbox')) return { ok: true, status: 200, json: async () => ({ items, projects: [], generatedAt: '' }) }
-      const body = JSON.parse(String(init?.body ?? '{}'))
-      bodies.push(body)
-      if (body.runCap === 'once') return { ok: true, status: 202, json: async () => ({ resumed: true }) }
-      return { ok: false, status: 409, json: async () => ({ error: 'daily_budget_exceeded', scope: 'project', period: 'run', budgetUsd: 0.4, spentUsd: 0.28, resetsAt: null,
-        nextStep: { nodePath: 'developer', label: 'Developer', usd: 0.45, basis: 'history', samples: 6 }, remainingUsd: 0.12 }) }
-    })
-    mount('/?inbox=1')
-    const row = (await screen.findAllByTestId('inbox-row')).find((r) => r.getAttribute('data-item-id') === 'p2:budget:r2')!
-    fireEvent.click(within(row).getByTestId('inbox-primary'))
-    const dialog = await screen.findByTestId('run-cap-dialog')
-    expect(dialog).toHaveTextContent('Paused before Developer: it usually costs about $0.45, and $0.12 of the $0.40 per-run limit is left ($0.28 spent).')
-    fireEvent.click(screen.getByTestId('run-cap-once'))
-    await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith('Run resumed'))
-    expect(bodies).toEqual([{}, { runCap: 'once' }])
-  })
-
-  it('Raise sends the new cap, and only when it ends above what the run spent', async () => {
-    const bodies: unknown[] = []
-    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const u = String(input)
-      if (u.endsWith('/api/inbox')) return { ok: true, status: 200, json: async () => ({ items, projects: [], generatedAt: '' }) }
-      const body = JSON.parse(String(init?.body ?? '{}'))
-      bodies.push(body)
-      if (typeof body.runCapUsd === 'number') return { ok: true, status: 202, json: async () => ({ resumed: true }) }
-      return { ok: false, status: 409, json: async () => ({ error: 'daily_budget_exceeded', scope: 'project', period: 'run', budgetUsd: 5, spentUsd: 5.2, resetsAt: null }) }
-    })
-    mount('/?inbox=1')
-    const row = (await screen.findAllByTestId('inbox-row')).find((r) => r.getAttribute('data-item-id') === 'p2:budget:r2')!
-    fireEvent.click(within(row).getByTestId('inbox-primary'))
-    const amount = await screen.findByTestId('run-cap-amount')
-    fireEvent.change(amount, { target: { value: '5.2' } })
-    expect(screen.getByTestId('run-cap-raise')).toBeDisabled()
-    fireEvent.change(amount, { target: { value: '8' } })
-    fireEvent.click(screen.getByTestId('run-cap-raise'))
-    await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith('Run resumed'))
-    expect(bodies).toEqual([{}, { runCapUsd: 8 }])
-  })
-
-  it('a reached cap lists in the app\'s words with Raise limit, which opens the Budget panel', async () => {
+  it('a reached limit lists in the app\'s words with Raise limit, which opens the limits panel', async () => {
     items = [mk({
-      id: 'p1:budget:cap-project-week', kind: 'budget', title: 'Project weekly limit reached', action: 'raise-cap', subjectId: 'project:week',
-      conversationId: null, version: 'cap:50:x', cap: { scope: 'project', period: 'week', budgetUsd: 50, spentUsd: 52.5, resetsAt: '2026-10-26T00:00:00.000Z' },
+      id: 'p1:limit:project:week', kind: 'limit', title: 'Project weekly limit reached', action: 'raise-limit', subjectId: 'project:week', specId: null, delivery: null,
+      conversationId: null, version: 'limit:50:x', limit: { scope: 'project', period: 'week', limitUsd: 50, spentUsd: 52.5, resetsAt: '2026-10-26T00:00:00.000Z' },
     })]
     const opened = vi.fn()
     window.addEventListener(OPEN_BUDGET_PANEL_EVENT, opened)
@@ -412,7 +308,7 @@ describe('Primary actions call the real handlers', () => {
     expect(within(row).getByTestId('inbox-primary')).toHaveTextContent('Retry')
     fireEvent.click(within(row).getByTestId('inbox-primary'))
     await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith('/api/projects/p1/jira/outbox/5/retry'))).toBe(true))
-    await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith('Retry queued'))
+    await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith('Retrying the Jira update'))
   })
 })
 
@@ -466,37 +362,37 @@ describe('Snooze and Done', () => {
 
   it('Done hides the row, lowers the badge and persists per viewer', async () => {
     mount('/?inbox=1')
-    pick(await rowOf('p1:review:d1'), 'inbox-done')
+    pick(await rowOf('p1:delivery:12'), 'inbox-done')
     await waitFor(() => expect(screen.getByTestId('count')).toHaveTextContent('3'))
     expect(screen.queryByText('Add login')).toBeNull()
-    expect(JSON.parse(localStorage.getItem(DISMISSALS_KEY)!)['p1:review:d1']).toMatchObject({ version: 'on_review', until: null })
+    expect(JSON.parse(localStorage.getItem(DISMISSALS_KEY)!)['p1:delivery:12']).toMatchObject({ version: 'delivery:word:h1', until: null })
   })
 
   it('Snooze 1 hour hides the row until it lapses', async () => {
     mount('/?inbox=1')
-    const row = await rowOf('p1:review:d1')
+    const row = await rowOf('p1:delivery:12')
     pick(row, 'inbox-snooze-hour')
     await waitFor(() => expect(screen.getByTestId('count')).toHaveTextContent('3'))
-    const stored = JSON.parse(localStorage.getItem(DISMISSALS_KEY)!)['p1:review:d1']
+    const stored = JSON.parse(localStorage.getItem(DISMISSALS_KEY)!)['p1:delivery:12']
     expect(stored.until).toBeGreaterThan(Date.now() + 59 * 60_000)
     // an hour later the stored snooze no longer applies
-    localStorage.setItem(DISMISSALS_KEY, JSON.stringify({ 'p1:review:d1': { ...stored, until: Date.now() - 1 } }))
+    localStorage.setItem(DISMISSALS_KEY, JSON.stringify({ 'p1:delivery:12': { ...stored, until: Date.now() - 1 } }))
   })
 
   it('Done says what happened, offers Undo, and Undo brings the row back', async () => {
     mount('/?inbox=1')
-    pick(await rowOf('p1:review:d1'), 'inbox-done')
+    pick(await rowOf('p1:delivery:12'), 'inbox-done')
     await waitFor(() => expect(screen.getByTestId('count')).toHaveTextContent('3'))
     expect(h.toast).toHaveBeenCalledWith('Marked done', expect.objectContaining({ action: expect.objectContaining({ label: 'Undo' }) }))
     const action = h.toast.mock.calls[0][1].action as { onClick: () => void }
     act(() => action.onClick())
     await waitFor(() => expect(screen.getByTestId('count')).toHaveTextContent('4'))
-    expect(JSON.parse(localStorage.getItem(DISMISSALS_KEY)!)['p1:review:d1']).toBeUndefined()
+    expect(JSON.parse(localStorage.getItem(DISMISSALS_KEY)!)['p1:delivery:12']).toBeUndefined()
   })
 
   it('Snooze says until when, offers Undo, and Undo brings the row back', async () => {
     mount('/?inbox=1')
-    const row = await rowOf('p1:review:d1')
+    const row = await rowOf('p1:delivery:12')
     pick(row, 'inbox-snooze-tomorrow')
     await waitFor(() => expect(screen.getByTestId('count')).toHaveTextContent('3'))
     const [message, options] = h.toast.mock.calls[0]
@@ -510,8 +406,8 @@ describe('Snooze and Done', () => {
     const dialog = await screen.findByTestId('inbox-dialog')
     await waitFor(() => expect(within(dialog).getAllByTestId('inbox-primary').length).toBe(4))
     const before = within(dialog).getAllByTestId('inbox-row').map((r) => r.getAttribute('data-item-id'))
-    const first = (await rowOf('p1:review:d1'))
-    const heirId = before[before.indexOf('p1:review:d1') + 1]
+    const first = (await rowOf('p1:delivery:12'))
+    const heirId = before[before.indexOf('p1:delivery:12') + 1]
     within(first).getByTestId('inbox-more').focus()
     pick(first, 'inbox-done')
     await waitFor(() => expect(document.activeElement?.closest('[data-testid="inbox-row"]')?.getAttribute('data-item-id')).toBe(heirId))
@@ -526,15 +422,15 @@ describe('Snooze and Done', () => {
 
   it('a dismissed item comes back when its state changes', async () => {
     mount('/?inbox=1')
-    pick(await rowOf('p1:review:d1'), 'inbox-done')
+    pick(await rowOf('p1:delivery:12'), 'inbox-done')
     await waitFor(() => expect(screen.getByTestId('count')).toHaveTextContent('3'))
-    items = items.map((i) => (i.id === 'p1:review:d1' ? { ...i, version: 'pr_draft' } : i))
-    act(() => handlers.get('inbox')!({ type: 'rail.pr_state', projectId: 'p1' }))
+    items = items.map((i) => (i.id === 'p1:delivery:12' ? { ...i, version: 'delivery:word:h2' } : i))
+    act(() => handlers.get('inbox')!({ type: 'spec_record_updated', projectId: 'p1' }))
     await waitFor(() => expect(screen.getByTestId('count')).toHaveTextContent('4'), { timeout: 2000 })
   })
 
   it('honours dismissals stored by an earlier session', async () => {
-    localStorage.setItem(DISMISSALS_KEY, JSON.stringify({ 'p1:review:d1': { version: 'on_review', until: null, at: Date.now() } }))
+    localStorage.setItem(DISMISSALS_KEY, JSON.stringify({ 'p1:delivery:12': { version: 'delivery:word:h1', until: null, at: Date.now() } }))
     mount()
     await waitFor(() => expect(screen.getByTestId('count')).toHaveTextContent('3'))
   })
@@ -542,7 +438,7 @@ describe('Snooze and Done', () => {
   it('works when storage is unavailable', async () => {
     const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
     mount('/?inbox=1')
-    pick(await rowOf('p1:review:d1'), 'inbox-done')
+    pick(await rowOf('p1:delivery:12'), 'inbox-done')
     await waitFor(() => expect(screen.getByTestId('count')).toHaveTextContent('3'))
     spy.mockRestore()
   })
@@ -554,12 +450,15 @@ describe('Refresh from live events', () => {
     await waitFor(() => expect(screen.getByTestId('count')).toHaveTextContent('4'))
     const reads = () => fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/api/inbox')).length
     const base = reads()
-    act(() => handlers.get('inbox')!({ type: 'queue', projectId: 'p2', jobs: [] }))
+    act(() => {
+      handlers.get('inbox')!({ type: 'queue', projectId: 'p2', jobs: [] })
+      handlers.get('inbox')!({ type: 'loop.run_paused', projectId: 'p2' })
+    })
     await new Promise((r) => setTimeout(r, 600))
     expect(reads()).toBe(base)
     items = items.slice(0, 1)
     act(() => {
-      handlers.get('inbox')!({ type: 'loop.run_paused', projectId: 'p2' })
+      handlers.get('inbox')!({ type: 'spec_chain_updated', projectId: 'p2' })
       handlers.get('inbox')!({ type: 'jira.outbox_changed', projectId: 'p1' })
     })
     await waitFor(() => expect(screen.getByTestId('count')).toHaveTextContent('1'), { timeout: 2000 })

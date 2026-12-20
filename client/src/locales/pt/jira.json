@@ -1,8 +1,6 @@
 {
   "section": {
-    "title": "Jira",
-    "subtitle": "Sincronize as specs deste projeto com um quadro Jira",
-    "connectCta": "Ligar ao Jira"
+    "title": "Jira"
   },
   "wizard": {
     "step": "Passo {{current}} de {{total}}",
@@ -35,7 +33,6 @@
     "searchPlaceholder": "Procurar projetos…",
     "manualLabel": "Ou introduza uma chave de projeto",
     "manualPlaceholder": "PROJ",
-    "selected": "{{key}} — {{name}}",
     "none": "Nenhum projeto encontrado",
     "loading": "A carregar projetos…",
     "search": "Pesquisar"
@@ -90,17 +87,8 @@
     "opUpdate": "Editar issue",
     "nonePending": "Não há atualizações pendentes do Jira"
   },
-  "authExpired": {
-    "title": "Jira desligado",
-    "body": "O seu token Jira expirou ou foi revogado. Volte a ligar para sincronizar {{count}} atualizações pendentes.",
-    "reconnect": "Voltar a ligar"
-  },
   "badge": {
-    "label": "Jira",
     "openInJira": "Abrir no Jira"
-  },
-  "addSpec": {
-    "willCreate": "Será criado no Jira · {{key}}"
   },
   "detail": {
     "saveTitle": "Atualizar ticket do Jira",
@@ -131,11 +119,10 @@
     "reviewLabel": "Descartar move para"
   },
   "errors": {
-    "generic": "Algo correu mal",
-    "testFirst": "Teste primeiro a ligação"
+    "generic": "Algo correu mal"
   },
   "moveToStatus": {
-    "queued": "Movimento para \"{{status}}\" em fila — a sincronizar com o Jira",
+    "queued": "A mover para “{{status}}” — a sincronizar com o Jira",
     "failed": "Não foi possível mover a spec no Jira"
   }
 }

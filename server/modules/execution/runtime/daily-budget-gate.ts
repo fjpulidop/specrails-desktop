@@ -1,10 +1,9 @@
 import type { DbInstance } from '../../../db/types'
-import { dailyBudgetResetsAt, isDailyBudgetExceeded, localDayStartIso, type DailyBudgetRejection, type DailyBudgetScope } from '../domain/daily-budget'
-import type { BudgetSnapshot } from '../application/enforce-budget'
+import { dailyBudgetResetsAt, isDailyBudgetExceeded, localDayStartIso, type BudgetSnapshot, type DailyBudgetRejection, type DailyBudgetScope } from '../domain/daily-budget'
 import { capRejection, firstExhaustedCap, isCapExceeded, periodResetsAtIso, periodStartIso, tightestCap, type CapPeriod, type CapStatus } from '../domain/spend-caps'
 import { createQueueBudgetStorage } from '../adapters/budget-storage'
 
-export interface DailyBudgetGateOptions {
+interface DailyBudgetGateOptions {
   /** The project's own connection — never another project's. */
   db: DbInstance
   projectId: string

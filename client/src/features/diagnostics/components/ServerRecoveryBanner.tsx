@@ -13,7 +13,7 @@ function useCause() {
 }
 
 /** The sentence that explains the crashes (pure rendering of the notices). */
-export function useCrashSummary(notices: CrashNotice[]): string | null {
+function useCrashSummary(notices: CrashNotice[]): string | null {
   const { t, i18n } = useTranslation('diagnostics')
   const cause = useCause()
   if (notices.length === 0) return null

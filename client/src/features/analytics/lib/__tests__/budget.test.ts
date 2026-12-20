@@ -4,7 +4,7 @@ import { barLevel, barPercent, parseBudgetOverview, parseRefKey, parseWhatIf, pe
 const spend = (usd: number, byProvider: unknown[] = []) => ({ startsAt: 'a', resetsAt: 'b', usd, estimatedUsd: 0, byProvider })
 const overview = (over: Record<string, unknown> = {}) => ({
   spend: { day: spend(1), week: spend(5), month: spend(20) },
-  projection: null, config: { day: null, week: 50, month: null, run: null }, appConfig: null, caps: [], ...over,
+  projection: null, config: { day: null, week: 50, month: null }, appConfig: null, caps: [], ...over,
 })
 
 describe('bar level and fill (integer cents)', () => {
@@ -49,7 +49,7 @@ describe('parseBudgetOverview', () => {
     }))
     expect(parsed?.caps).toEqual([{ scope: 'project', period: 'week', budgetUsd: 50, spentUsd: 51, exhausted: true, resetsAt: 'x' }])
     expect(parsed?.projection).toMatchObject({ projectedUsd: 36 })
-    expect(parsed?.config).toEqual({ day: null, week: 50, month: null, run: null })
+    expect(parsed?.config).toEqual({ day: null, week: 50, month: null })
   })
   it('rejects anything that is not an overview', () => {
     expect(parseBudgetOverview(null)).toBeNull()

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getAgentModels, type AgentModel } from '../lib/agent-api'
 
-export interface AgentProviderCatalog {
+interface AgentProviderCatalog {
   provider: string
   models: AgentModel[]
   efforts: string[]

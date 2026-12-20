@@ -3,13 +3,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EventEmitter } from 'events'
 import { Readable } from 'stream'
-import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
 vi.mock('child_process', () => ({ spawn: vi.fn(), execSync: vi.fn(), execFileSync: vi.fn(), execFile: vi.fn() }))
 vi.mock('tree-kill', () => ({ default: vi.fn() }))
+// The env each Core session turn is handed (the runner itself stays real).
+const runnerEnvs = vi.hoisted(() => [] as Array<NodeJS.ProcessEnv | undefined>)
+vi.mock('./core-session-runner', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./core-session-runner')>()
+  return {
+    ...actual,
+    createCoreSessionRunner: (context: Parameters<typeof actual.createCoreSessionRunner>[0]) => {
+      const run = actual.createCoreSessionRunner(context)
+      return (hooks: Parameters<ReturnType<typeof actual.createCoreSessionRunner>>[0]) => {
+        runnerEnvs.push((hooks as { env?: NodeJS.ProcessEnv }).env)
+        return run(hooks)
+      }
+    },
+  }
+})
 vi.mock('./agent-cwd-manager', () => ({
   ensureAgentCwd: () => '/tmp/agent-cwd-test',
   ensureAgentConversationCwd: (id: string) => `/tmp/agent-cwd-test/conversations/${id}`,
@@ -26,7 +40,7 @@ vi.mock('../../../attachment-manager', () => ({
 }))
 
 import { spawn as mockSpawn } from 'child_process'
-import { addProject, initDesktopDb, setMissionAgentInstructions, sumFlowInvocations } from '../../../desktop-db'
+import { addProject, initDesktopDb, recordAgentInvocation, setDesktopSetting, setMissionAgentInstructions } from '../../../desktop-db'
 import type { DbInstance } from '../../../db'
 import '../../../providers'
 import { getAdapter } from '../../../providers/registry'
@@ -35,9 +49,16 @@ import { SessionRequestError, type InitializeResult, type SessionEvent, type Ses
 import { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-registry'
 import { addAgentMessage, createAgentConversation, findAgentSystemMessages, getAgentConversation, updateAgentConversation } from '../../agents/runtime/agent-store'
 import { AgentChatManager } from './agent-chat-manager'
-import { FLOW_SUBAGENTS_ADDENDUM, FLOW_SYSTEM_PROMPT } from './agent-flow-prompt'
-import { listSessionCursors, listSubagents } from './agent-session-store'
-import { FLOW_SESSION_BOUNDARY, type IntentTurn } from './flow-turn-context'
+// The build turn's instructions (harness/runtime/build-turns.ts), the persona every build session opens with.
+import { BUILD_INSTRUCTIONS as FLOW_SYSTEM_PROMPT } from '../../harness/domain/instructions'
+/** The heading of the sub-agent addendum the old Intent persona carried: a build session never gets it. */
+const FLOW_SUBAGENTS_ADDENDUM = '## Sub-agents in Intent'
+import { ensureSessionCursor, getSessionContextUsage, listSessionCursors, listSubagents, setSessionContextUsage } from './agent-session-store'
+import { setAgentChatManager } from './agent-chat-registry'
+import { publishMissionPlan } from './mission-plan'
+import { SessionRenewalCoordinator } from './session-renewal'
+import { SESSION_RENEWAL_DEFAULTS } from '../../../shared/session-renewal-settings'
+import { FLOW_SESSION_BOUNDARY, INTENT_PLAN_REMINDER, type IntentTurn } from './flow-turn-context'
 import { MissionCoreSessions } from './mission-core-sessions'
 
 const usage = { inputTokens: 100, outputTokens: 10, cacheReadTokens: null, cacheWriteTokens: null, totalTokens: null, costUsd: 0.02, costEstimated: false, model: 'haiku' }
@@ -56,6 +77,10 @@ class FakeCoreHost implements SessionHostClient {
   turn = 0
   /** Hold the first turn open so mid-turn input can be tested. */
   holdTurn = false
+  /** What `session.snapshot` reports (the renewal's last check before closing). */
+  snapshotPhase: string | null = null
+  /** Core's context measurement on each completed user turn (null: none). */
+  turnContext: { usedTokens: number | null; windowTokens: number | null; model: string | null } | null = null
   private events = new Set<(envelope: SessionEventEnvelope) => void>()
 
   async request<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
@@ -76,6 +101,8 @@ class FakeCoreHost implements SessionHostClient {
         this.journals.set(sessionId, [])
         this.configs.set(sessionId, params)
         return { sessionId, snapshot: { lastSeq: 0 } } as T
+      case 'session.snapshot':
+        return (this.snapshotPhase ? { status: 'open', phase: this.snapshotPhase } : {}) as T
       case 'session.list':
         return { sessions: [...this.configs].filter(([id]) => !this.closed.has(id)).map(([id, config]) => ({ sessionId: id, metadata: config.metadata })) } as T
       case 'session.update':
@@ -101,7 +128,7 @@ class FakeCoreHost implements SessionHostClient {
             { type: 'input.state', inputId: input.inputId, state: 'started' },
             { type: 'turn.started', turnId, origin: 'user', inputIds: [input.inputId] },
             { type: 'turn.output', turnId, channel: 'text', delta: 'partial' },
-            ...(this.holdTurn ? [] : [{ type: 'turn.completed', turnId, status: 'completed', text: 'partial', usage } as Body]),
+            ...(this.holdTurn ? [] : [{ type: 'turn.completed', turnId, status: 'completed', text: 'partial', usage, ...(this.turnContext ? { context: this.turnContext } : {}) } as Body]),
           ]))
         }
         return { inputId: input.inputId, state: 'accepted' } as T
@@ -154,6 +181,13 @@ describe('Intent turns in missions', () => {
   let flow: IntentTurn | null
   let allowSubagents: boolean
   let runtimeChoice: { provider: string; model: string } | null
+  let coreSessions: MissionCoreSessions
+  /** Whether this conversation's provider can run a build session now (MissionCoreSessions' own check). */
+  const buildSupport = (conversationId: string) => {
+    const conversation = getAgentConversation(db, conversationId)
+    if (!conversation) throw new Error('Unknown conversation')
+    return coreSessions.assertFlowSupport(conversation, conversation.provider)
+  }
 
   beforeEach(() => {
     _resetAgentCapabilitiesForTest()
@@ -175,13 +209,14 @@ describe('Intent turns in missions', () => {
     runtimeChoice = null
     manager = new AgentChatManager((message) => broadcasts.push(message as unknown as Record<string, unknown>), db, 4200, null)
     const registry = new SessionHostRegistry({ launcher: { launch: async () => host }, clock: { now: () => Date.now(), after: (ms, callback) => { const timer = setTimeout(callback, ms); return { cancel: () => clearTimeout(timer) } } } })
-    manager.setCoreSessions(new MissionCoreSessions({
+    coreSessions = new MissionCoreSessions({
       db, registry, port: 4200, broadcast: (message) => broadcasts.push(message), adapterFor: getAdapter,
       availability: async () => ({ enabled: true, flag: 'auto', reason: 'test' }), projectKey: () => null, revokeCapability: revokeAgentCapability,
       // The project's "Allow sub-agents" (default off) and "Run sub-agents with".
       subagentPolicy: () => allowSubagents ? 'enabled' : 'disabled',
       subagentRuntime: () => runtimeChoice,
-    }))
+    })
+    manager.setCoreSessions(coreSessions)
     manager.setFlowTurnContext({ forConversation: () => flow })
   })
 
@@ -193,6 +228,53 @@ describe('Intent turns in missions', () => {
   const doneCount = () => broadcasts.filter((message) => message.type === 'agent_done').length
   const flowTurn = (): IntentTurn => ({ flowId: 'f1', cwd: '/wt/f1/ticket-7', branch: 'feat/7-idea', coreSessionId: 'flow:f1', systemPrompt: FLOW_SYSTEM_PROMPT, policy: FLOW_SESSION_BOUNDARY })
   const opens = () => host.requests.filter((request) => request.method === 'session.open' && !request.params.resume)
+
+  it('every visible message follows the app language: the line rides both surfaces (mission turn and Intent turn) and both personas', async () => {
+    setDesktopSetting(db, 'ui_language', 'es')
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    await manager.sendMessage(conversation.id, 'hola')
+    await waitFor(() => doneCount() === 1)
+    const sent = () => host.requests.filter((request) => request.method === 'session.send').map((request) => String((request.params.input as { text: string }).text))
+    // Mission surface: the turn note and the operator core.
+    expect(sent()[0]).toContain(" | App language: Spanish (es); reply in the language of the person's message (this one only when unclear)")
+    expect(String(opens()[0]!.params.systemPrompt)).toContain("- All you write, the Intent included: the user's language.")
+    // Intent surface: the turn note and the persona.
+    flow = flowTurn()
+    await manager.sendMessage(conversation.id, 'construye el tablero')
+    await waitFor(() => doneCount() === 2)
+    expect(sent().at(-1)).toContain(" | App language: Spanish (es); reply in the language of the person's message (this one only when unclear)")
+    // The build session opens with the port's persona, unchanged: the language rides the turn note.
+    expect(String(opens().at(-1)!.params.systemPrompt)).toBe(FLOW_SYSTEM_PROMPT)
+  })
+
+  it('a build session in a Spec\'s checkout gets that checkout\'s port block; a defining session does not', async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'sr-build-ports-'))
+    const checkout = path.join(home, '.specrails', 'projects', 'shop', 'worktrees', 'spec-7', 'shop')
+    fs.mkdirSync(checkout, { recursive: true })
+    vi.stubEnv('SPECRAILS_REGISTRY_HOME', home)
+    vi.stubEnv('PORT', '')
+    try {
+      runnerEnvs.length = 0
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+      // Defining: the app-owned mission cwd, no port.
+      await manager.sendMessage(conversation.id, 'what should we build?')
+      await waitFor(() => doneCount() === 1)
+      expect(runnerEnvs[0]?.PORT || undefined).toBeUndefined()
+      expect(runnerEnvs[0]?.SPECRAILS_RUN_PORT).toBeUndefined()
+      // Building: the Spec's checkout leases its block.
+      flow = { ...flowTurn(), cwd: checkout }
+      await manager.sendMessage(conversation.id, 'build it')
+      await waitFor(() => doneCount() === 2)
+      const env = runnerEnvs.at(-1)!
+      expect(env.PORT).toMatch(/^\d+$/)
+      expect(env.SPECRAILS_RUN_PORT).toBe(env.PORT)
+      expect(Number(env.SPECRAILS_RUN_PORT_RANGE_START)).toBeLessThanOrEqual(Number(env.PORT))
+      expect(Number(env.SPECRAILS_RUN_PORT_RANGE_END)).toBeGreaterThanOrEqual(Number(env.PORT))
+    } finally {
+      vi.unstubAllEnvs()
+      fs.rmSync(home, { recursive: true, force: true })
+    }
+  })
 
   it('a null port leaves the mission turn exactly as before (own session, read-only boundary, agent-chat surface)', async () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
@@ -220,19 +302,16 @@ describe('Intent turns in missions', () => {
       metadata: { conversationId: conversation.id, surface: 'flow', flowId: 'f1' },
       policy: { subagents: 'disabled', permissions: 'bypass', tools: { mode: 'default' }, mcp: { inheritUserScope: true, servers: [expect.objectContaining({ name: 'specrails' })] } },
     })
-    const prompt = String(open.systemPrompt)
-    const conflictRule = "- When two instructions you were given contradict each other (the repository's files, the person's instructions below, or each other), never pick one yourself: name both, quoting where each comes from, and ask which to follow with an `options` block before the work that depends on it."
-    expect(prompt).toContain(conflictRule)
-    // The persona after its hand-off rule was aligned with the refusal of an empty diff (it used to call a
-    // hand-off with no file changed valid), with the single accepted conflict rule removed.
-    const historicalPersona = prompt.replace(`${conflictRule}\n`, '')
-    expect(createHash('sha256').update(historicalPersona).digest('hex')).toBe('775980984feb96c41ba092aadcf481b75b515484abf8315110c8c9969ae72446')
+    // The build session's persona is the port's own (harness build-turns), byte for byte; with no instructions nothing is added.
+    expect(String(open.systemPrompt)).toBe(FLOW_SYSTEM_PROMPT)
     expect(open.providerSessionRef).toBeUndefined()
     expect(String(open.systemPrompt)).not.toContain('Sub-agents in Intent')
     const firstPrompt = String((host.requests.find((request) => request.method === 'session.send')!.params.input as { text: string }).text)
     expect(firstPrompt).toContain('Intent: worktree="/wt/f1/ticket-7" branch=feat/7-idea')
-    // [spec:mission-plan/sources] every Intent turn reminds the agent to keep its plan.
-    expect(firstPrompt).toContain('| Plan: if this turn\'s work has more than one step, show your plan before the first change')
+    // [spec:mission-plan/sources] every Intent turn reminds the agent to keep its plan (intentTurnNote).
+    expect(firstPrompt).toContain(`| ${INTENT_PLAN_REMINDER}`)
+    // The fixed pin sentence is for mission turns only; an Intent works in its worktree.
+    expect(firstPrompt).not.toContain('changing the execution target requires changing the conversation pin')
     expect(firstPrompt).toContain('earlier mission question')
     // Intent usage has its own surface; the mission's provider session is untouched.
     expect(db.prepare('SELECT surface, total_cost_usd FROM agent_invocations WHERE conversation_id = ?').all(conversation.id)).toEqual([{ surface: 'flow', total_cost_usd: 0.02 }])
@@ -313,23 +392,23 @@ describe('Intent turns in missions', () => {
       flow = flowTurn()
       await turn(mission.id, 'build the project')
       const initial = opens()[0]!.params
-      expect(initial).toMatchObject({ driver: provider, cwd: flow.cwd, systemPrompt: expect.stringMatching(/^# Specrails Intent[\s\S]*INHERITED-RULE/) })
+      expect(initial).toMatchObject({ driver: provider, cwd: flow.cwd, systemPrompt: expect.stringMatching(/^You are building a Spec with Specrails[\s\S]*INHERITED-RULE/) })
 
       fs.writeFileSync(instructionsFile, 'PROJECT-RULE')
       await turn(mission.id, 'continue the work')
       expect(opens()).toHaveLength(1)
       const updated = updates().at(-1)!
-      expect(updated).toMatchObject({ sessionId: 'flow:f1', systemPrompt: expect.stringMatching(/^# Specrails Intent[\s\S]*PROJECT-RULE/) })
+      expect(updated).toMatchObject({ sessionId: 'flow:f1', systemPrompt: expect.stringMatching(/^You are building a Spec with Specrails[\s\S]*PROJECT-RULE/) })
       expect(updated.systemPrompt).not.toContain('INHERITED-RULE')
 
       fs.unlinkSync(instructionsFile)
       setMissionAgentInstructions(db, '')
       await turn(mission.id, 'finish the work')
       const cleared = String(updates().at(-1)?.systemPrompt)
-      expect(cleared).toMatch(/^# Specrails Intent/)
+      expect(cleared).toBe(FLOW_SYSTEM_PROMPT)
       expect(cleared).not.toMatch(/PROJECT-RULE|INHERITED-RULE|This project's instructions|The person's instructions/)
       for (const { params } of host.requests.filter(({ method }) => method === 'session.send')) {
-        expect((params.input as { text: string }).text).not.toMatch(/# Specrails Intent|PROJECT-RULE|INHERITED-RULE/)
+        expect((params.input as { text: string }).text).not.toMatch(/You are building a Spec with Specrails|PROJECT-RULE|INHERITED-RULE/)
       }
     })
   })
@@ -353,14 +432,32 @@ describe('Intent turns in missions', () => {
     expect(open).toMatchObject({ driver: provider, cwd: '/wt/f1/ticket-7', policy: { permissions: 'bypass', tools: { mode: 'default' } } })
   })
 
-  it('mid-turn input in Intent interrupts the running turn (no session.interrupt first)', async () => {
+  it('mid-turn input in Intent reaches the running turn at its next tool boundary: nothing is cut', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    flow = flowTurn()
+    host.holdTurn = true
+    void manager.sendMessage(conversation.id, 'start building')
+    await waitFor(() => broadcasts.some((message) => message.type === 'agent_stream'))
+    await manager.sendMessage(conversation.id, 'also use blue', { deliveryMode: 'steer' })
+    await waitFor(() => host.requests.some((request) => request.method === 'session.send' && (request.params.input as { delivery: string }).delivery === 'steer'))
+    expect(host.requests.find((request) => (request.params.input as { delivery?: string } | undefined)?.delivery === 'steer')?.params).toMatchObject({ sessionId: 'flow:f1', input: { text: expect.stringContaining('also use blue') } })
+    expect(host.requests.some((request) => request.method === 'session.interrupt' || (request.params.input as { delivery?: string } | undefined)?.delivery === 'interrupt')).toBe(false)
+    expect(doneCount()).toBe(0)
+    host.emit('flow:f1', [{ type: 'turn.completed', turnId: `t${host.turn}`, status: 'completed', text: 'partial and blue', usage }])
+    await waitFor(() => doneCount() === 1)
+    // The text before the steer was checkpointed ahead of the person's message; the reply continues after it.
+    expect(broadcasts.find((message) => message.type === 'agent_steered')).toMatchObject({ deliveryStatus: 'delivered', deliveryReceipt: 'received', assistantSegment: { content: 'partial' } })
+    expect(broadcasts.find((message) => message.type === 'agent_done')).toMatchObject({ fullText: 'and blue' })
+  })
+
+  it('mid-turn input in Intent interrupts the running turn only when the person chose Interrupt (no session.interrupt first)', async () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
     flow = flowTurn()
     host.holdTurn = true
     void manager.sendMessage(conversation.id, 'start building')
     await waitFor(() => host.requests.some((request) => request.method === 'session.send'))
     await waitFor(() => broadcasts.some((message) => message.type === 'agent_stream'))
-    await manager.sendMessage(conversation.id, 'actually use blue', { deliveryMode: 'steer' })
+    await manager.sendMessage(conversation.id, 'actually use blue', { deliveryMode: 'steer', interrupt: true })
     await waitFor(() => doneCount() === 1)
     const interrupt = host.requests.find((request) => request.method === 'session.send' && (request.params.input as { delivery: string }).delivery === 'interrupt')
     expect(interrupt?.params).toMatchObject({ sessionId: 'flow:f1', input: { delivery: 'interrupt', text: expect.stringContaining('actually use blue') } })
@@ -374,7 +471,7 @@ describe('Intent turns in missions', () => {
     host.initialize = { ...host.initialize, capabilities: { sessions: 1 } }
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
     flow = flowTurn()
-    await expect(manager.assertFlowSupport(conversation.id)).rejects.toMatchObject({ code: 'flow_sessions_unavailable' })
+    await expect(buildSupport(conversation.id)).rejects.toMatchObject({ code: 'flow_sessions_unavailable' })
     await manager.sendMessage(conversation.id, 'build')
     await waitFor(() => broadcasts.some((message) => message.type === 'agent_error'))
     expect(broadcasts.find((message) => message.type === 'agent_error')?.error).toMatch(/flowSessions/)
@@ -386,11 +483,12 @@ describe('Intent turns in missions', () => {
     const clock = { now: () => Date.now(), after: (ms: number, callback: () => void) => { const timer = setTimeout(callback, ms); return { cancel: () => clearTimeout(timer) } } }
     function withLauncher(launch: () => Promise<SessionHostClient>) {
       const registry = new SessionHostRegistry({ launcher: { launch }, clock, recoveryProbeMs: 0 })
-      manager.setCoreSessions(new MissionCoreSessions({
+      coreSessions = new MissionCoreSessions({
         db, registry, port: 4200, broadcast: (message) => broadcasts.push(message), adapterFor: getAdapter,
         availability: async () => ({ enabled: true, flag: 'auto', reason: 'test' }), projectKey: () => null, revokeCapability: revokeAgentCapability,
         subagentPolicy: () => 'disabled',
-      }))
+      })
+      manager.setCoreSessions(coreSessions)
       return registry
     }
 
@@ -407,7 +505,7 @@ describe('Intent turns in missions', () => {
       host.loseLease()
       expect(registry.status('global')).toBe('restarting')
 
-      await expect(manager.assertFlowSupport(conversation.id)).resolves.toBeUndefined()
+      await expect(buildSupport(conversation.id)).resolves.toBeDefined()
       await manager.sendMessage(conversation.id, 'now add colours')
       await waitFor(() => doneCount() === 2)
       expect(broadcasts.some((message) => message.type === 'agent_error')).toBe(false)
@@ -425,12 +523,12 @@ describe('Intent turns in missions', () => {
       })
       const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
       flow = flowTurn()
-      await expect(manager.assertFlowSupport(conversation.id)).rejects.toMatchObject({ code: 'flow_sessions_unavailable', message: expect.stringMatching(/^Another Specrails Desktop is using the agent sessions of global .*Close the other Specrails Desktop and send the message again/) })
+      await expect(buildSupport(conversation.id)).rejects.toMatchObject({ code: 'flow_sessions_unavailable', message: expect.stringMatching(/^Another Specrails Desktop is using the agent sessions of global .*Close the other Specrails Desktop and send the message again/) })
       expect(registry.degradedCode('global')).toBe('journal_locked')
       // Still owned: the probe keeps journal_locked and the same plain message.
-      await expect(manager.assertFlowSupport(conversation.id)).rejects.toThrow(/Close the other Specrails Desktop/)
+      await expect(buildSupport(conversation.id)).rejects.toThrow(/Close the other Specrails Desktop/)
       owner = 'gone'
-      await expect(manager.assertFlowSupport(conversation.id)).resolves.toBeUndefined()
+      await expect(buildSupport(conversation.id)).resolves.toBeDefined()
       await manager.sendMessage(conversation.id, 'build the board')
       await waitFor(() => doneCount() === 1)
       expect(registry.status('global')).toBe('ready')
@@ -439,11 +537,10 @@ describe('Intent turns in missions', () => {
 
   it('checks Intent support per provider and closes the Intent session', async () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
-    await expect(manager.assertFlowSupport(conversation.id)).resolves.toBeUndefined()
+    await expect(buildSupport(conversation.id)).resolves.toBeDefined()
     const codex = createAgentConversation(db, { provider: 'codex' })
-    await expect(manager.assertFlowSupport(codex.id)).rejects.toThrow(/no session driver for codex/)
-    await expect(manager.assertFlowSupport('missing')).rejects.toThrow('Unknown conversation')
-    await manager.closeFlowSession(conversation.id, 'flow:f1', 'flow_closed')
+    await expect(buildSupport(codex.id)).rejects.toThrow(/no session driver for codex/)
+    await coreSessions.closeFlowSession(conversation, 'flow:f1', 'flow_closed')
     expect(host.requests.find((request) => request.method === 'session.close')?.params).toEqual({ sessionId: 'flow:f1', reason: 'flow_closed' })
   })
 
@@ -506,7 +603,7 @@ describe('Intent turns in missions', () => {
     it('a session closed by this process (pause) is never sent to: renewal happens before the turn', async () => {
       const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
       const renewSession = renewingContext(flowTurn())
-      await manager.closeFlowSession(conversation.id, 'flow:f1', 'flow_paused')
+      await coreSessions.closeFlowSession(conversation, 'flow:f1', 'flow_paused')
       await manager.sendMessage(conversation.id, 'continue')
       await waitFor(() => doneCount() === 1)
       expect(renewSession).toHaveBeenCalledTimes(1)
@@ -540,6 +637,134 @@ describe('Intent turns in missions', () => {
       await manager.sendMessage(conversation.id, 'continue')
       await waitFor(() => broadcasts.some((message) => message.type === 'agent_error'))
       expect(host.requests.filter((request) => request.method === 'session.open' && request.params.sessionId === 'flow:f1').length + host.requests.filter((request) => request.method === 'session.open' && (request.params.resume as { sessionId?: string } | undefined)?.sessionId === 'flow:f1').length).toBeLessThanOrEqual(2)
+    })
+  })
+
+  describe('turn telemetry and the project\'s MCP servers reach Intent turns', () => {
+    it('the per-project MCP server choice shapes the Intent session and the telemetry line rides its user turn', async () => {
+      addProject(db, { id: 'p1', slug: 'shop', name: 'Shop', path: '/repos/shop' })
+      const connectors = vi.fn(async () => ({ inheritUserScope: false, servers: [{ name: 'db-tools' }], denied: ['web-search'] }))
+      const registry = new SessionHostRegistry({ launcher: { launch: async () => host }, clock: { now: () => Date.now(), after: (ms, callback) => { const timer = setTimeout(callback, ms); return { cancel: () => clearTimeout(timer) } } } })
+      manager.setCoreSessions(new MissionCoreSessions({
+        db, registry, port: 4200, broadcast: (message) => broadcasts.push(message), adapterFor: getAdapter,
+        availability: async () => ({ enabled: true, flag: 'auto', reason: 'test' }), projectKey: () => null, revokeCapability: revokeAgentCapability,
+        subagentPolicy: () => 'disabled', connectors,
+      }))
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku', pinnedProjectId: 'p1' })
+      recordAgentInvocation(db, { id: 'earlier', conversation_id: conversation.id, provider: 'claude', status: 'success', started_at: '2026-12-12T09:00:00.000Z', total_cost_usd: 41.2 })
+      // The Intent session's own context (its cursor), not the mission's.
+      ensureSessionCursor(db, conversation.id, 'flow:f1', 'global')
+      setSessionContextUsage(db, conversation.id, 'flow:f1', { provider: 'claude', model: 'haiku', usedTokens: 126_000, windowTokens: 200_000, percent: 63, source: 'response', measuredAt: '2026-12-12T09:59:00.000Z' })
+      flow = flowTurn()
+      await manager.sendMessage(conversation.id, 'build the board')
+      await waitFor(() => doneCount() === 1)
+      expect(connectors).toHaveBeenCalledWith('claude', expect.objectContaining({ projectId: 'p1' }))
+      const open = opens()[0]!.params
+      expect(open.policy).toMatchObject({ mcp: { inheritUserScope: false, servers: expect.arrayContaining([expect.objectContaining({ name: 'db-tools' })]) } })
+      const text = String((host.requests.find((request) => request.method === 'session.send')!.params.input as { text: string }).text)
+      // Rounded, and last before the person's message: the header keeps the same bytes every turn (prompt caching).
+      expect(text).toContain('\n\nTelemetry: mission $41 | context 60% of 200k over half: delegate\n\nbuild the board')
+      expect(text).toContain(`| ${INTENT_PLAN_REMINDER}`)
+      expect(text.slice(0, text.indexOf(']\n\n'))).not.toContain('Telemetry')
+      expect(text).not.toContain('changing the execution target requires changing the conversation pin')
+      // A plain mission turn of the same project carries no telemetry; the pin rule is the operator core's (its system prompt), never repeated per turn.
+      flow = null
+      await manager.sendMessage(conversation.id, 'and now?')
+      await waitFor(() => doneCount() === 2)
+      const mission = String((host.requests.filter((request) => request.method === 'session.send').at(-1)!.params.input as { text: string }).text)
+      expect(mission).not.toContain('Telemetry:')
+      expect(mission).not.toContain('changing the execution target requires changing the conversation pin')
+      expect(String(opens().at(-1)!.params.systemPrompt)).toContain('cannot change a mission pin')
+      expect(connectors).toHaveBeenLastCalledWith('claude', expect.objectContaining({ projectId: 'p1' }))
+    })
+  })
+
+  describe('automatic session renewal at a plan-step boundary', () => {
+    afterEach(() => setAgentChatManager(null))
+
+    it('records the Intent session\'s context, waits for the live turn, then continues in a new session of the SAME worktree seeded with the handoff only', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+      addAgentMessage(db, { conversationId: conversation.id, role: 'user', content: 'EARLIER-MISSION-TALK' })
+      flow = flowTurn()
+      const renewSession = vi.fn(async (_conversationId: string, flowId: string) => {
+        flow = { ...flow!, flowId, coreSessionId: `flow:${flowId}:g1` }
+        return flow
+      })
+      const handoff = vi.fn(async () => ({
+        note: '# Intent handoff\n## Decisions\n- HANDOFF-DECISION: SQLite\n## Open questions\n- page size?\n',
+        branch: 'feat/7-idea', baseSha: 'abc1234def', files: [{ path: 'src/board.ts', status: 'modified', additions: 12, deletions: 1 }], totals: { files: 1, additions: 12, deletions: 1 },
+      }))
+      manager.setFlowTurnContext({ forConversation: () => flow, renewSession, handoff })
+      setAgentChatManager(manager)
+      manager.setSessionRenewal(new SessionRenewalCoordinator({ db, host: manager, settings: () => ({ ...SESSION_RENEWAL_DEFAULTS }), handoff: (id, flowId) => handoff(id, flowId), broadcast: (message) => broadcasts.push(message) }))
+
+      // 1. Measure: the Intent user turn records its own session's context (75%), never the mission's.
+      host.turnContext = { usedTokens: 150_000, windowTokens: 200_000, model: 'haiku' }
+      await manager.sendMessage(conversation.id, 'EARLY-TURN build the schema')
+      await waitFor(() => doneCount() === 1)
+      expect(getSessionContextUsage(db, conversation.id, 'flow:f1')).toMatchObject({ usedTokens: 150_000, percent: 75 })
+      expect(getAgentConversation(db, conversation.id)?.contextUsage ?? null).toBeNull()
+
+      // 2. Boundary inside a live turn: pending, and it waits for that turn.
+      host.holdTurn = true
+      void manager.sendMessage(conversation.id, 'now the API')
+      await waitFor(() => host.requests.filter((request) => request.method === 'session.send').length === 2)
+      await waitFor(() => manager.isBusy(conversation.id))
+      expect(publishMissionPlan(conversation.id, { title: 'Board', steps: [{ content: 'Schema', status: 'completed' }, { content: 'API', status: 'in_progress' }] }, 'agent')).toBe(true)
+      const renewal = manager.sessionRenewal()!
+      expect(renewal.state(conversation.id)).toMatchObject({ surface: 'intent', coreSessionId: 'flow:f1', generation: 1, pending: { reason: 'threshold', waitsOn: ['turn'] }, context: { percent: 75 } })
+      expect(renewal.pendingNote(conversation.id)).toContain('Specrails continues this build in a fresh session')
+      expect(renewSession).not.toHaveBeenCalled()
+
+      // 3. The turn settles: renew at the safe point, then the automatic turn continues in the new session.
+      host.holdTurn = false
+      host.turnContext = null
+      host.emit('flow:f1', [{ type: 'turn.completed', turnId: `t${host.turn}`, status: 'completed', text: 'API started', usage }])
+      await waitFor(() => host.requests.some((request) => request.method === 'session.send' && request.params.sessionId === 'flow:f1:g1'))
+      await waitFor(() => doneCount() === 3)
+      expect(renewSession).toHaveBeenCalledTimes(1)
+      expect(flow).toMatchObject({ flowId: 'f1', cwd: '/wt/f1/ticket-7', branch: 'feat/7-idea', coreSessionId: 'flow:f1:g1' })
+      expect(host.requests.find((request) => request.method === 'session.close')?.params).toMatchObject({ sessionId: 'flow:f1' })
+      expect(opens().find((request) => request.params.sessionId === 'flow:f1:g1')!.params).toMatchObject({ cwd: '/wt/f1/ticket-7', metadata: { flowId: 'f1' } })
+      const rows = findAgentSystemMessages(db, conversation.id, (content) => content.includes('"kind":"session-handoff"'))
+      expect(rows).toHaveLength(1)
+      const row = JSON.parse(rows[0]!.content) as Record<string, unknown>
+      expect(row).toMatchObject({ kind: 'session-handoff', source: 'note', surface: 'intent', reason: 'step-boundary', fromSession: 'flow:f1', contextPercent: 75, dedupeKey: 'session-handoff:flow:f1' })
+      expect(String(row.handoff)).toContain('## Next step\nAPI')
+      expect(String(row.handoff)).toContain('M src/board.ts (+12 -1)')
+      const seeded = String((host.requests.filter((request) => request.method === 'session.send' && request.params.sessionId === 'flow:f1:g1')[0]!.params.input as { text: string }).text)
+      expect(seeded).toContain('Handoff from the previous session')
+      expect(seeded).toContain('HANDOFF-DECISION: SQLite')
+      expect(seeded).toContain('continue with the next step: "API"')
+      // The handoff only: nothing from before it.
+      expect(seeded).not.toContain('EARLIER-MISSION-TALK')
+      expect(seeded).not.toContain('EARLY-TURN')
+      expect(broadcasts.filter((message) => message.type === 'agent_session_renewal').map((message) => message.phase)).toEqual(['pending', 'renewing', 'renewed'])
+      expect(renewal.state(conversation.id)).toMatchObject({ coreSessionId: 'flow:f1:g1', generation: 2, pending: null })
+
+      // Idempotent: the same boundary again in the fresh session (unmeasured) asks for nothing.
+      publishMissionPlan(conversation.id, { title: 'Board', steps: [{ content: 'Schema', status: 'completed' }, { content: 'API', status: 'completed' }] }, 'agent')
+      await new Promise((resolve) => setImmediate(resolve))
+      expect(renewSession).toHaveBeenCalledTimes(1)
+    })
+
+    it('race: Core still busy right before the close refuses the renewal (SESSION_LIVE) and changes nothing', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+      flow = flowTurn()
+      const renewSession = vi.fn(async () => flow)
+      manager.setFlowTurnContext({ forConversation: () => flow, renewSession })
+      await manager.sendMessage(conversation.id, 'first')
+      await waitFor(() => doneCount() === 1)
+      host.snapshotPhase = 'background'
+      await expect(manager.renewSessionWithSummary(conversation.id, {
+        target: 'intent', reason: 'forced',
+        seed: async () => ({ kind: 'session-handoff', handoff: 'h', source: 'note', surface: 'intent', reason: 'forced', fromSession: 'flow:f1', toSession: null, contextPercent: null }),
+      })).rejects.toMatchObject({ code: 'SESSION_LIVE' })
+      expect(renewSession).not.toHaveBeenCalled()
+      expect(findAgentSystemMessages(db, conversation.id, (content) => content.includes('session-handoff'))).toHaveLength(0)
+      expect(manager.isBusy(conversation.id)).toBe(false)
+      // A mission target is refused while in Intent (the Intent owns its session).
+      await expect(manager.renewSessionWithSummary(conversation.id, { target: 'mission', reason: 'forced', seed: async () => ({ kind: 'session-summary', summary: 's', provider: 'claude', model: 'haiku', includedMessages: 1, totalMessages: 1 }) })).rejects.toMatchObject({ code: 'MISSION_IN_INTENT' })
     })
   })
 
@@ -622,19 +847,12 @@ describe('Intent turns in missions', () => {
     })
   })
 
-  it('tells the operator on the USER turn when Intent is offerable (system prompt unchanged)', async () => {
+  it('a mission turn that builds nothing carries no Intent segment (no offer, no worktree)', async () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
-    manager.setFlowTurnContext({ forConversation: () => null, offerable: async () => true })
     await manager.sendMessage(conversation.id, 'I want to try a calmer dashboard')
     await waitFor(() => doneCount() === 1)
     const send = host.requests.find((request) => request.method === 'session.send')!
-    expect(String((send.params.input as { text: string }).text)).toContain('| Intent: offerable')
-    expect(String(opens()[0]!.params.systemPrompt)).not.toContain('| Intent: offerable')
-    manager.setFlowTurnContext({ forConversation: () => null, offerable: async () => { throw new Error('probe failed') } })
-    await manager.sendMessage(conversation.id, 'again')
-    await waitFor(() => doneCount() === 2)
-    const last = host.requests.filter((request) => request.method === 'session.send').at(-1)!
-    expect(String((last.params.input as { text: string }).text)).not.toContain('| Intent: offerable')
+    expect(String((send.params.input as { text: string }).text)).not.toContain('| Intent:')
   })
 
   it('an Intent session lookup failure degrades to a normal mission turn', async () => {
@@ -666,7 +884,7 @@ describe('Intent turns in missions', () => {
       expect(open.systemPrompt).toBe(FLOW_SYSTEM_PROMPT)
     })
 
-    it('policy on (native) enables them in the worktree session and appends the static Intent addendum', async () => {
+    it('policy on (native) enables them in the worktree session and adds nothing to the instructions: the agent uses them as it sees fit', async () => {
       allowSubagents = true
       const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
       flow = flowTurn()
@@ -674,8 +892,9 @@ describe('Intent turns in missions', () => {
       await waitFor(() => doneCount() === 1)
       const open = opens()[0]!.params
       expect(open).toMatchObject({ sessionId: 'flow:f1', cwd: '/wt/f1/ticket-7', policy: { subagents: 'enabled', permissions: 'bypass', subagentRuntime: { mode: 'native' } } })
-      // Persona first, byte-identical; the addendum is separate and static.
-      expect(open.systemPrompt).toBe(`${FLOW_SYSTEM_PROMPT}\n\n${FLOW_SUBAGENTS_ADDENDUM}`)
+      // The instructions alone, byte-identical: nothing tells the agent to orchestrate or to hand work over.
+      expect(open.systemPrompt).toBe(FLOW_SYSTEM_PROMPT)
+      expect(String(open.systemPrompt)).not.toContain(FLOW_SUBAGENTS_ADDENDUM)
       expect(String(open.systemPrompt)).not.toContain('subagent_start')
     })
 
@@ -693,7 +912,8 @@ describe('Intent turns in missions', () => {
       await waitFor(() => doneCount() === 1)
       const open = opens()[0]!.params
       expect(open.policy).toMatchObject({ subagents: 'enabled', subagentRuntime: { mode: 'delegated', driver: 'codex', model: 'gpt-5' } })
-      expect(String(open.systemPrompt)).toContain(FLOW_SUBAGENTS_ADDENDUM)
+      // Only how to ask Specrails for one, since it is Specrails that launches them here.
+      expect(String(open.systemPrompt)).not.toContain(FLOW_SUBAGENTS_ADDENDUM)
       expect(String(open.systemPrompt)).toContain('sub-agents run on codex (gpt-5)')
       // The delegate request names the Intent session only: Core opens the child
       // with the parent session's cwd (the worktree) and permissions.
@@ -726,7 +946,6 @@ describe('Intent turns in missions', () => {
         { id: `core-turn:${conversation.id}:mission-bg`, surface: 'agent-chat', origin: 'subagent', total_cost_usd: 0.1 },
       ])
       // Intent cost (the cost route and flowCostUsd read this) = Intent user turn + its sub-agent + its continuation.
-      expect(sumFlowInvocations(db, { conversationId: conversation.id, from: '1970-01-01', to: null })).toMatchObject({ costUsd: 0.02 + 0.5 + 0.1, turns: 3 })
       // Intent broadcasts carry the session so the client can tell them apart.
       expect(broadcasts.find((m) => m.type === 'agent_subagent' && (m.subagent as { subagentId: string }).subagentId === 'flow-a1')).toMatchObject({ conversationId: conversation.id, coreSessionId: 'flow:f1' })
       expect(broadcasts.find((m) => m.type === 'agent_subagent' && (m.subagent as { subagentId: string }).subagentId === 'mission-a1')).not.toHaveProperty('coreSessionId')

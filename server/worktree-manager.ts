@@ -62,27 +62,6 @@ function spawnGit(args: string[], cwd: string): Promise<GitResult> {
   })
 }
 
-/** True when `dir` is inside a git working tree. Worktree isolation is impossible
- *  without git, so the caller falls back to the shared cwd + tells the user. */
-export async function isGitRepo(git: GitRunner, dir: string): Promise<boolean> {
-  const r = await git.run(['rev-parse', '--is-inside-work-tree'], dir)
-  return r.code === 0 && r.stdout.trim() === 'true'
-}
-
-/**
- * Whether a repo can be worktree-isolated:
- *  - `no-git`     → not a git working tree.
- *  - `no-commits` → a git repo with an UNBORN HEAD (no commits yet) — `git
- *    worktree add … HEAD` fails ("invalid reference: HEAD"), so isolation is
- *    impossible until there's an initial commit.
- *  - `ok`         → has a resolvable HEAD; safe to branch worktrees from it.
- */
-export async function repoIsolationStatus(git: GitRunner, dir: string): Promise<'ok' | 'no-git' | 'no-commits'> {
-  if (!(await isGitRepo(git, dir))) return 'no-git'
-  const head = await git.run(['rev-parse', '--verify', '--quiet', 'HEAD'], dir)
-  return head.code === 0 ? 'ok' : 'no-commits'
-}
-
 /** Legacy fallback branch name for a ticket's isolated run (used only when the
  *  caller does not pass a conventional preferred name — see pr-naming.ts). */
 export function worktreeBranch(slug: string, ticketId: number): string {
@@ -94,7 +73,7 @@ export function worktreePath(worktreesRoot: string, ticketId: number): string {
   return path.join(worktreesRoot, `ticket-${ticketId}`)
 }
 
-export interface CreateWorktreeInput {
+interface CreateWorktreeInput {
   repoDir: string
   worktreesRoot: string
   slug: string
@@ -277,7 +256,7 @@ const OVERLAY_MANIFEST_EXCLUDE = '/.sr-rail-overlay.json'
 // Build and tool caches the run's own checks write (a React delivery committed the
 // tsconfig.tsbuildinfo that `tsc -b` left behind). Ignored only while UNTRACKED: a repository
 // that tracks one of these keeps committing its changes.
-export const GENERATED_ARTIFACT_EXCLUDES = [
+const GENERATED_ARTIFACT_EXCLUDES = [
   '*.tsbuildinfo', '.DS_Store', '__pycache__/', '*.py[co]', '.pytest_cache/', '.mypy_cache/', '.ruff_cache/',
   '.swiftpm/', '/.build/', '.dart_tool/', '.gradle/', 'node_modules/', '/target/',
 ] as const
@@ -287,15 +266,22 @@ export const GENERATED_ARTIFACT_EXCLUDES = [
 // repository that installed Specrails in-repo and tracks these keeps them.
 // No trailing slash: the overlay mounts these as SYMLINKS, and a `dir/` pattern matches only real
 // directories, so a linked `.claude/skills/sr-implement` stayed visible and `git add -A` staged it.
-export const FRAMEWORK_SURFACE_EXCLUDES = [
+const FRAMEWORK_SURFACE_EXCLUDES = [
   '/.claude/commands/specrails', '/.claude/skills/sr-*', '/.claude/agents/sr-*',
   '/.codex/skills/sr-*', '/.agents/skills/sr-*', '/.gemini/commands/specrails', '/.kimi-code/skills/sr-*',
 ] as const
+// The worktree's `.specrails` directory is where an agent keeps what is not the change: its hand-off
+// note, screenshots, downloaded packages, caches, patches it tried. Its instructions call it private,
+// and a delivery once carried seventeen such files into a pull request. Ignored only while UNTRACKED:
+// a repository that tracks files under `.specrails` keeps committing their changes. No trailing
+// slash: a relocated workspace mounts it as a symlink, which a `dir/` pattern does not match.
+const WORKTREE_SCRATCH_EXCLUDES = ['/.specrails'] as const
 const PR_NEVER_STAGE_EXCLUDE_BLOCK = [
   PR_NEVER_STAGE_EXCLUDE_MARKER_BEGIN,
   ...PR_NEVER_STAGE_PATHS,
   OVERLAY_MANIFEST_EXCLUDE,
   ...FRAMEWORK_SURFACE_EXCLUDES,
+  ...WORKTREE_SCRATCH_EXCLUDES,
   ...GENERATED_ARTIFACT_EXCLUDES,
   PR_NEVER_STAGE_EXCLUDE_MARKER_END,
 ].join('\n')
@@ -531,7 +517,7 @@ async function initializeSubmodulesIn(git: GitRunner, repoDir: string, dir: stri
   }
 }
 
-export interface CommitWorktreeResult {
+interface CommitWorktreeResult {
   /** `git add` accepted the deliverable pathspecs. */
   staged: boolean
   /** `git commit` created a commit. False is valid when there was nothing new. */
@@ -542,6 +528,8 @@ export interface CommitWorktreeResult {
   dirty: string[]
   /** Human-readable git failure, including index audit/reset failures. */
   error?: string
+  /** Links to a place outside the checkout (an agent's or the person's own tooling) that were left out of the commit; absent when none. */
+  skippedLinks?: string[]
 }
 
 function gitFailure(result: GitResult, fallback: string): string {
@@ -639,13 +627,14 @@ async function auditStagedPaths(
   worktreePath: string,
   excludePaths: string[],
   phase: string,
-): Promise<{ forbidden: string[]; error?: undefined } | { forbidden: []; error: string }> {
+): Promise<{ forbidden: string[]; external: string[]; error?: undefined } | { forbidden: []; external: []; error: string }> {
   const result = await gitRun(git, [...INDEX_AUDIT_ARGS], worktreePath)
   const parsed = parseNulTerminatedPaths(result, phase)
-  if (parsed.error) return { forbidden: [], error: parsed.error }
+  if (parsed.error) return { forbidden: [], external: [], error: parsed.error }
+  let external: string[] = []
   try {
     const deliverable = parsed.paths.filter(candidate => !forbiddenStagedPaths([candidate], excludePaths).length)
-    const external = deliverable.filter(candidate => {
+    external = deliverable.filter(candidate => {
       const target = path.join(worktreePath, candidate)
       let stat: fs.Stats
       try { stat = fs.lstatSync(target) } catch (err) {
@@ -657,11 +646,12 @@ async function auditStagedPaths(
       const relative = path.relative(worktreePath, link)
       return path.isAbsolute(link) && (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative))
     })
-    if (external.length) return { forbidden: [], error: `External absolute symlinks cannot be delivered: ${describeForbiddenPaths(external)}. Working files were preserved.` }
   } catch (err) {
-    return { forbidden: [], error: `Could not inspect staged symlinks: ${err instanceof Error ? err.message : String(err)}` }
+    return { forbidden: [], external: [], error: `Could not inspect staged symlinks: ${err instanceof Error ? err.message : String(err)}` }
   }
-  return { forbidden: forbiddenStagedPaths(parsed.paths, excludePaths) }
+  // A link to an absolute place outside the checkout names this machine, never the repository: it is left
+  // out of the commit like any other path the delivery does not own, and the caller says so.
+  return { forbidden: [...forbiddenStagedPaths(parsed.paths, excludePaths), ...external], external }
 }
 
 /** Automated delivery must not publish an unfinished change introduced by this
@@ -720,14 +710,6 @@ async function deliveryHygieneError(git: GitRunner, worktreePath: string, baseRe
   }
 }
 
-/** Active (non-archived) OpenSpec change names at a commit-ish; empty when the ref has none or cannot be read. */
-export async function activeOpenSpecChangesAt(git: GitRunner, cwd: string, ref: string): Promise<string[]> {
-  const listed = await gitRun(git, ['ls-tree', '-d', '--name-only', '-z', `${ref}:openspec/changes`], cwd)
-  if (listed.code !== 0) return []
-  const parsed = parseNulTerminatedPaths(listed, 'OpenSpec change listing')
-  return parsed.error ? [] : parsed.paths.filter(name => name !== 'archive' && !/[\\/]/.test(name))
-}
-
 function forbiddenResetPathspecs(excludePaths: string[]): string[] {
   return [
     '--',
@@ -761,7 +743,12 @@ export async function commitWorktreeAndVerify(
     const error = await deliveryHygieneError(git, worktreePath, baseRef, options.allowedActiveChanges)
     if (error) return { staged: false, committed: false, clean: false, dirty: [], error }
   }
-  const pathspecs = commitPathspecs(excludePaths)
+  // A worktree made before a private path joined the list (an Intent open across an update) gets the current list now.
+  await ensurePrNeverStageExcludes(git, worktreePath)
+  // What this commit leaves out: the caller's paths, plus the outside links the index turns out to hold.
+  let excluded = excludePaths
+  let pathspecs = commitPathspecs(excluded)
+  let skippedLinks: string[] = []
   // The add is deliberately PLAIN — no exclude pathspecs. `git add` exits 1
   // with "The following paths are ignored by one of your .gitignore files"
   // whenever ANY pathspec item (exclude items included) names a git-ignored
@@ -779,6 +766,11 @@ export async function commitWorktreeAndVerify(
     const initialAudit = await auditStagedPaths(
       git, worktreePath, excludePaths, 'git index audit failed before commit',
     )
+    if (!initialAudit.error && initialAudit.external.length) {
+      skippedLinks = initialAudit.external
+      excluded = [...excludePaths, ...skippedLinks]
+      pathspecs = commitPathspecs(excluded)
+    }
     if (initialAudit.error) {
       indexError = initialAudit.error
     } else if (initialAudit.forbidden.length === 0) {
@@ -789,14 +781,14 @@ export async function commitWorktreeAndVerify(
       // prohibited roots back to HEAD: working files remain intact for recovery.
       const reset = await gitRun(
         git,
-        ['reset', '--quiet', ...forbiddenResetPathspecs(excludePaths)],
+        ['reset', '--quiet', ...forbiddenResetPathspecs(excluded)],
         worktreePath,
       )
       if (reset.code !== 0) {
         indexError = `git could not safely unstage forbidden paths: ${gitFailure(reset, `git reset failed with exit ${reset.code}`)}`
       } else {
         const finalAudit = await auditStagedPaths(
-          git, worktreePath, excludePaths, 'git index re-audit failed after unstaging forbidden paths',
+          git, worktreePath, excluded, 'git index re-audit failed after unstaging forbidden paths',
         )
         if (finalAudit.error) {
           indexError = finalAudit.error
@@ -843,20 +835,11 @@ export async function commitWorktreeAndVerify(
     clean: indexSafe && status.code === 0 && dirty.length === 0,
     dirty,
     ...(error ? { error } : {}),
+    ...(skippedLinks.length ? { skippedLinks } : {}),
   }
 }
 
-/**
- * Commit the worktree's current changes to its branch so the work is durable in
- * git — it survives worktree removal, is mergeable by the merge-back, and lets a
- * re-launched rail resume it. Retained as a best-effort compatibility wrapper;
- * new delivery code should use `commitWorktreeAndVerify`.
- */
-export async function commitWorktree(git: GitRunner, worktreePath: string, message: string, excludePaths: string[] = []): Promise<void> {
-  await commitWorktreeAndVerify(git, worktreePath, message, excludePaths)
-}
-
-export interface RemoveWorktreeInput {
+interface RemoveWorktreeInput {
   repoDir: string
   worktreePath: string
   branch: string

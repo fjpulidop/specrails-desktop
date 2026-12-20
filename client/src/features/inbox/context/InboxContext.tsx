@@ -1,5 +1,4 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { onRunQuestionAnswered } from '../../../components/run-question/run-question'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -7,14 +6,11 @@ import { useDesktop } from '../../../hooks/useDesktop'
 import { usePlaceParam } from '../../../hooks/usePlaceParam'
 import { SharedWebSocketContext } from '../../../hooks/useSharedWebSocket'
 import { useUiMode } from '../../../context/UiModeContext'
-import { dailyBudgetActionMessage, type DailyBudgetInfo } from '../../../lib/daily-budget'
 import { openBudgetPanel } from '../../../lib/app-settings-events'
-import { RunCapChoiceDialog } from '../../../components/RunCapChoiceDialog'
-import type { RunCapChoice } from '../../../lib/run-cap'
 import { OPEN_INBOX_EVENT } from '../../../lib/inbox-events'
 import { requestOpenMission } from '../../../lib/mission-events'
 import { INBOX_PARAM, PLACE_PUSH_STATE } from '../../../lib/places'
-import { fetchInbox, resumeInboxChain, resumeInboxRun, retryInboxJira, type InboxActionOutcome } from '../lib/inbox-api'
+import { fetchInbox, retryInboxJira } from '../lib/inbox-api'
 import {
   doneDismissal, groupByProject, inboxItemKey, inboxTarget, isDismissed, isUnseen, markSeen, markUnseen, nextSnoozeExpiry, readDismissals,
   readSeenMarks, snoozeDismissal, unseenCount, writeDismissals, writeSeenMarks,
@@ -23,10 +19,10 @@ import {
 import { useInboxAttention } from '../hooks/useInboxAttention'
 import { useAttentionPrefs } from '../../../hooks/useAttentionPrefs'
 import { createDockBadge, type DockBadge } from '../../../lib/attention/dock-badge'
-
 import { notifyError } from '../../../lib/notify-error'
-/** WS events that can change what needs the person; any of them nudges a refetch. */
-const NUDGE_TYPES = new Set(['rail.pr_state', 'rail.job_completed', 'rail.job_stopped', 'job.stuck', 'jira.outbox_changed'])
+
+/** WS events that can change what needs the person (a Spec, a chain, the Jira outbox, the spending, a mission card); any of them nudges a refetch. */
+const NUDGE_TYPES = new Set(['spec_record_updated', 'spec_chain_updated', 'jira.outbox_changed', 'spending.invalidated', 'agent_network_wait'])
 const NUDGE_DEBOUNCE_MS = 400
 const POLL_MS = 60_000
 
@@ -63,8 +59,8 @@ export interface InboxValue {
   /** Item ids whose primary action is in flight. */
   busy: ReadonlySet<string>
   refresh: () => Promise<void>
-  /** The primary inline action of the row. */
-  runPrimary: (item: InboxItem, choice?: RunCapChoice) => Promise<void>
+  /** The primary action of the row: open the Spec, the chain or the mission, raise the limit, retry the Jira write. */
+  runPrimary: (item: InboxItem) => Promise<void>
   snooze: (item: InboxItem, choice: SnoozeChoice) => void
   done: (item: InboxItem) => void
   /** Items whose current version the person has not seen yet (outside muted projects: the Dock badge). */
@@ -137,7 +133,7 @@ export function InboxProvider({ children, dockBadge: injectedBadge }: { children
     if (!registerHandler || !unregisterHandler) return
     registerHandler('inbox', (message) => {
       const type = message && typeof message === 'object' ? (message as { type?: unknown }).type : undefined
-      if (typeof type !== 'string' || !(NUDGE_TYPES.has(type) || type.startsWith('loop.run_'))) return
+      if (typeof type !== 'string' || !NUDGE_TYPES.has(type)) return
       if (nudgeTimer.current) clearTimeout(nudgeTimer.current)
       nudgeTimer.current = setTimeout(() => { nudgeTimer.current = null; void refresh() }, NUDGE_DEBOUNCE_MS)
     })
@@ -146,15 +142,6 @@ export function InboxProvider({ children, dockBadge: injectedBadge }: { children
       if (nudgeTimer.current) clearTimeout(nudgeTimer.current)
     }
   }, [registerHandler, unregisterHandler, refresh])
-
-  // An answer from any surface of this window hides its question at once (then the read-model confirms).
-  useEffect(() => onRunQuestionAnswered(({ projectId, runId }) => {
-    setSnapshotItems((previous) => {
-      const next = previous.filter((item) => !(item.kind === 'question' && item.projectId === projectId && item.subjectId === runId))
-      return next.length === previous.length ? previous : next
-    })
-    void refresh()
-  }), [refresh])
 
   // Gentle poll while visible + refresh on return to the window.
   useEffect(() => {
@@ -196,11 +183,11 @@ export function InboxProvider({ children, dockBadge: injectedBadge }: { children
   const uiModeRef = useRef(uiMode)
   uiModeRef.current = uiMode
   const pendingOpen = useRef<InboxItem | null>(null)
-  const [runCapPrompt, setRunCapPrompt] = useState<{ item: InboxItem; budget: DailyBudgetInfo } | null>(null)
   const goToItem = useCallback((item: InboxItem, fromInbox: boolean) => {
-    // "Raise cap" lands on the project's Analytics ▸ Budget panel (the shell navigates).
-    if (item.action === 'raise-cap') { openBudgetPanel(); return }
+    // "Raise limit" lands on the project's limits panel (the shell navigates).
+    if (item.action === 'raise-limit') { openBudgetPanel(); return }
     const target = inboxTarget(item, uiModeRef.current)
+    if (!target) return
     const inboxEntryIsHere = fromInbox && new URLSearchParams(locationRef.current.search).get(INBOX_PARAM) === '1'
     // The inbox entry (when this very row was opened from it) is replaced by the place it leads to,
     // so Back returns to where the person was before opening the inbox.
@@ -229,33 +216,24 @@ export function InboxProvider({ children, dockBadge: injectedBadge }: { children
     }
   }, [activeProjectId])
 
-  // ── Primary action: the same handlers/routes the existing buttons call
-  const runPrimary = useCallback(async (item: InboxItem, choice?: RunCapChoice) => {
+  // ── Primary action: open where the decision is made, or the same call the existing buttons make
+  const runPrimary = useCallback(async (item: InboxItem) => {
     markReadRef.current(item)
-    if (item.action === 'open-review' || item.action === 'open-run' || item.action === 'raise-cap') { openItem(item); return }
-    // A mission card is decided in its mission: the missions feature opens it (switching project when pinned elsewhere).
-    if (item.action === 'open-mission') {
-      if (item.conversationId) { closePlace(); requestOpenMission(item.conversationId) }
+    // A mission card, and a chain (its plan lives in the mission that holds it), are seen in their mission:
+    // the missions feature opens it (switching project when pinned elsewhere).
+    if ((item.action === 'open-mission' || item.action === 'open-chain') && item.conversationId) {
+      closePlace()
+      requestOpenMission(item.conversationId)
       return
     }
+    if (item.action !== 'retry-jira') { openItem(item); return }
     setBusy((current) => new Set(current).add(item.id))
-    let outcome: InboxActionOutcome
     try {
-      outcome = item.action === 'resume-run' ? await resumeInboxRun(item, choice)
-        : item.action === 'resume-chain' ? await resumeInboxChain(item)
-          : await retryInboxJira(item)
+      const outcome = await retryInboxJira(item)
+      if (outcome.kind === 'ok') toast.success(t('toast.retried'))
+      else notifyError(t('toast.retryFailed'), { detail: outcome.detail })
     } finally {
       if (alive.current) setBusy((current) => { const next = new Set(current); next.delete(item.id); return next })
-    }
-    if (outcome.kind === 'ok') {
-      toast.success(t(item.action === 'resume-chain' ? 'toast.chainResumed' : item.action === 'resume-run' ? 'toast.resumed' : 'toast.retried'))
-    } else if (outcome.kind === 'over-budget' && outcome.budget.period === 'run' && item.action === 'resume-run') {
-      // The run's per-run soft cap stands: the person answers Continue / Raise.
-      if (alive.current) setRunCapPrompt({ item, budget: outcome.budget })
-    } else if (outcome.kind === 'over-budget') {
-      notifyError(t('toast.stillOverBudget'), { detail: dailyBudgetActionMessage(t as never, outcome.budget) })
-    } else {
-      notifyError(t(item.action === 'resume-chain' ? 'toast.chainResumeFailed' : item.action === 'resume-run' ? 'toast.resumeFailed' : 'toast.retryFailed'), { detail: outcome.detail })
     }
     void refresh()
   }, [openItem, closePlace, refresh, t])
@@ -340,11 +318,11 @@ export function InboxProvider({ children, dockBadge: injectedBadge }: { children
 
   // ── Announcements: new item versions go through the attention pipeline once.
   const openFromAttention = useCallback((item: InboxItem) => {
-    // An open-type item lands on its place; one whose primary acts (Resume, Retry) opens the inbox instead.
-    if (item.action === 'open-review' || item.action === 'open-run' || item.action === 'raise-cap' || item.action === 'open-mission') void runPrimary(item)
-    else openPlace('1')
+    // An open-type item lands on its place; one whose primary acts (Retry) opens the inbox instead.
+    if (item.action === 'retry-jira') openPlace('1')
+    else void runPrimary(item)
   }, [runPrimary, openPlace])
-  useInboxAttention({ status, snapshot: snapshotItems, visible: items, locationRef, uiModeRef, open: openFromAttention })
+  useInboxAttention({ status, snapshot: snapshotItems, visible: items, locationRef, open: openFromAttention })
 
   const value = useMemo<InboxValue>(() => ({
     isOpen, openInbox, closeInbox, toggleInbox, status, stale, items, groups, count: items.length, busy, refresh, runPrimary, snooze, done,
@@ -354,15 +332,6 @@ export function InboxProvider({ children, dockBadge: injectedBadge }: { children
   return (
     <InboxContext.Provider value={value}>
       {children}
-      <RunCapChoiceDialog
-        info={runCapPrompt?.budget ?? null}
-        onDismiss={() => setRunCapPrompt(null)}
-        onChoose={(choice) => {
-          const prompt = runCapPrompt
-          setRunCapPrompt(null)
-          if (prompt) void runPrimary(prompt.item, choice)
-        }}
-      />
     </InboxContext.Provider>
   )
 }

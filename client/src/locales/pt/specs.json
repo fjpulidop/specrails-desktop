@@ -10,13 +10,9 @@
     "emptyNoDoneLabelMatch": "Nenhuma spec concluída corresponde às etiquetas ativas",
     "emptyNoCompleted": "Ainda não há specs concluídas",
     "emptyNoStatusMatch": "Nenhuma spec corresponde ao estado selecionado",
-    "untitledSpec": "Spec sem título",
     "doneHeading": "Concluídas · {{count}}",
     "clearFilters": "Limpar filtros",
-    "emptyNoSearchMatch": "Nenhuma spec corresponde a \"{{query}}\"",
-    "emptyAllOnRails": "Todas as specs estão num rail",
-    "emptyAllOnRailsHint_one": "{{count}} spec está na coluna Rails.",
-    "emptyAllOnRailsHint_other": "{{count}} specs estão na coluna Rails."
+    "emptyNoSearchMatch": "Nenhuma spec corresponde a \"{{query}}\""
   },
   "status": {
     "todo": "Por fazer",
@@ -35,67 +31,16 @@
   "badges": {
     "epic": "Épico",
     "epicWithCount": "Épico · {{count}}",
-    "subSpec": "↑ Sub-Spec",
-    "review": "Revisão",
-    "needsReviewTitle": "Esta spec foi marcada como concluída mas o job terminou em falha — reveja-a",
     "raw": "Raw",
     "rawTitle": "Spec Raw — sem geração por IA na criação",
-    "contract": "Contract",
-    "openParentEpicTitle": "Abrir o Épico pai #{{id}} · {{title}}",
-    "addendaTitle_one": "{{count}} adendo aberto — segue com o próximo lançamento",
-    "addendaTitle_other": "{{count}} adendos abertos — seguem com o próximo lançamento",
-    "intentOpenTitle_one": "{{count}} pergunta em aberto no intent",
-    "intentOpenTitle_other": "{{count}} perguntas em aberto no intent",
-    "inFlow": "Em Intent",
-    "inFlowPaused": "Intent em pausa",
-    "inFlowTitle": "Em construção no Intent — abrir a missão",
-    "inFlowPausedTitle": "Intent em pausa — abrir a missão para retomar"
+    "openParentEpicTitle": "Abrir o Épico pai #{{id}} · {{title}}"
   },
   "card": {
     "deleteSpec": "Eliminar spec #{{id}}",
-    "ticketFallbackLabel": "Spec #{{id}}",
-    "dependsOn": "Depende de {{count}}",
-    "continueEditing": "Continuar a editar",
-    "continueEditingTitle": "Continuar a editar esta spec",
-    "moveToRail": "Mover para um rail"
-  },
-  "emptyState": {
-    "noTickets": "Ainda não há specs",
-    "noTicketsHint": "Crie a sua primeira spec ou execute um comando de product backlog para preencher as specs",
-    "createFirst": "Criar a sua primeira spec"
+    "dependsOn": "Depende de {{count}}"
   },
   "errors": {
     "loadFailed": "Falha ao carregar as specs"
-  },
-  "listView": {
-    "status": {
-      "draft": "rascunho",
-      "todo": "por fazer",
-      "inProgress": "em curso",
-      "onReview": "em revisão",
-      "done": "concluído",
-      "cancelled": "cancelado"
-    },
-    "filterAll": "Todos ({{count}})",
-    "statusWithCount": "{{status}} ({{count}})",
-    "allLabels": "Todas as etiquetas",
-    "searchPlaceholder": "Pesquisar...",
-    "columns": {
-      "status": "Estado",
-      "title": "Título",
-      "priority": "Prioridade",
-      "labels": "Etiquetas",
-      "updated": "Atualizado"
-    },
-    "noMatch": "Nenhuma spec corresponde aos seus filtros",
-    "clearFilters": "Limpar filtros",
-    "loadMore": "Carregar mais ({{count}} restantes)"
-  },
-  "gridView": {
-    "emptyTodo": "Sem specs por fazer",
-    "emptyInProgress": "Nada em curso",
-    "emptyDone": "Sem specs concluídas",
-    "cancelledSection": "Cancelados ({{count}})"
   },
   "statusFilter": {
     "ariaLabel": "Filtrar por estado",
@@ -106,7 +51,6 @@
   },
   "jiraStatusFilter": {
     "ariaLabel": "Filtrar por estado do Jira",
-    "triggerLabel": "Estado Jira",
     "all": "Todos os estados do Jira",
     "other": "Outros"
   },
@@ -132,8 +76,6 @@
     "ariaLabel": "Filtrar por etiquetas",
     "all": "Todas as etiquetas",
     "empty": "Não há etiquetas neste projeto.",
-    "selected_one": "{{count}} etiqueta",
-    "selected_other": "{{count}} etiquetas",
     "clear": "limpar"
   },
   "epicFilter": {
@@ -144,35 +86,6 @@
     "current": "Atual",
     "all": "Todos os sprints",
     "ariaLabel": "Filtrar por sprint"
-  },
-  "triage": {
-    "compute": "Triagem",
-    "computeTitle": "Estimar o tamanho e recomendar um loop para esta spec",
-    "recalculate": "Recalcular",
-    "recalculating": "A recalcular…",
-    "recalculateFailed": "Falha ao recalcular — tente novamente",
-    "ariaLabel": "Triagem da spec #{{id}}",
-    "recommends": "Recomenda {{loop}}",
-    "confidence": {
-      "high": "alta",
-      "medium": "média",
-      "low": "baixa"
-    },
-    "flags": {
-      "publicInterfaces": "API pública",
-      "dataModel": "Modelo de dados",
-      "securitySurface": "Segurança",
-      "none": "Sem impacto em API pública, dados ou segurança"
-    },
-    "filesLikely": "Ficheiros prováveis",
-    "moreFiles_one": "+{{count}} ficheiro",
-    "moreFiles_other": "+{{count}} ficheiros",
-    "modelCost": "{{model}} · US{{cost}}",
-    "modelOnly": "{{model}} · custo não reportado",
-    "unavailable": "Triagem n/d",
-    "unavailableDetail": "Nenhum modelo disponível para a triagem ({{reason}}).",
-    "failed": "Falha na triagem",
-    "failedDetail": "Não foi possível concluir a triagem: {{error}}"
   },
   "toolbar": {
     "newSpec": "Nova spec",
@@ -226,8 +139,6 @@
     "moveTo": "Mover para",
     "label": "Etiqueta",
     "priority": "Prioridade",
-    "addToRail": "Adicionar a um rail",
-    "launchAll": "Lançar seleção",
     "delete": "Eliminar",
     "clear": "Limpar",
     "clearTitle": "Limpar a seleção (Esc)",
@@ -241,10 +152,6 @@
     "labelAdd": "Adicionar etiqueta",
     "labelRemove": "Remover etiqueta",
     "noLabels": "Este projeto ainda não tem etiquetas",
-    "noRails": "Nenhum rail disponível",
-    "railRunning": "em execução",
-    "railSpecs_one": "{{count}} spec",
-    "railSpecs_other": "{{count}} specs",
     "result": {
       "moved_one": "{{count}} spec movida",
       "moved_other": "{{count}} specs movidas",
@@ -260,15 +167,6 @@
     "partial": "{{ok}} de {{total}} concluídas · {{failed}} com falha",
     "failedAll_one": "Não foi possível atualizar {{count}} spec",
     "failedAll_other": "Não foi possível atualizar {{count}} specs",
-    "launch": {
-      "none": "Nenhuma das specs selecionadas pode ser lançada agora",
-      "skipBlocked_one": "{{count}} ainda não pode ser lançada",
-      "skipBlocked_other": "{{count}} ainda não podem ser lançadas",
-      "skipNoRail_one": "{{count}} sem rail livre",
-      "skipNoRail_other": "{{count}} sem rail livre",
-      "skipReviewLimit_one": "{{count}} retida pelo limite de revisão",
-      "skipReviewLimit_other": "{{count}} retidas pelo limite de revisão"
-    },
     "more": "Mais"
   },
   "views": {
@@ -303,18 +201,15 @@
   "movePicker": {
     "titleOne": "Mover a spec #{{id}}",
     "titleMany": "Mover {{count}} specs",
-    "description": "Escolha um estado ou um rail. Equivale a arrastar o cartão até lá.",
+    "description": "Escolha um estado. Equivale a arrastar o cartão até lá.",
     "statusHeading": "Estado",
-    "railHeading": "Rail",
     "jiraLoading": "A carregar estados do Jira…",
     "jiraFailed": "Não foi possível carregar os estados do Jira.",
     "jiraStatus": "{{status}} (Jira)",
-    "noRails": "Ainda não há rails.",
-    "running": "Em execução",
     "hintNavigate": "navegar",
     "hintChoose": "escolher",
     "hintClose": "fechar",
     "current": "Atual",
-    "descriptionOne": "“{{title}}”. Escolha um estado ou um rail."
+    "descriptionOne": "“{{title}}”. Escolha um estado."
   }
 }

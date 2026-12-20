@@ -206,12 +206,12 @@ describe('POST /conversations/:id/session/renew', () => {
     await turn
   })
 
-  it('refuses in Intent, which owns its own session', async () => {
+  it('in Intent it renews the Intent\'s own session, never the mission\'s (refused where Intent sessions cannot be renewed)', async () => {
     const conversation = mission()
     manager.setFlowTurnContext({ forConversation: () => ({ flowId: 'f1', coreSessionId: 'flow:f1', cwd: '/tmp', branch: null, systemPrompt: '', policy: {} }) } as unknown as IntentTurnContext)
     const res = await renew(conversation.id)
     expect(res.status).toBe(409)
-    expect(res.body.code).toBe('MISSION_IN_INTENT')
+    expect(res.body.code).toBe('RENEWAL_UNAVAILABLE')
     expect(getAgentConversation(db, conversation.id)?.session_id).toBe('provider-session')
   })
 

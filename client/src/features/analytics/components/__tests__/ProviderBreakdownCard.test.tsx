@@ -27,7 +27,6 @@ function makeData(byProvider: ByProviderEntry[]): SpendingResponse {
     },
     bySurface: [],
     byModel: [],
-    byMode: [],
     byProvider,
     dailyTimeline: [],
     scatter: [],
@@ -83,8 +82,8 @@ describe('ProviderBreakdownCard', () => {
     expect(screen.getByText('Codex')).toBeInTheDocument()
 
     // Pluralised run counts (English locale)
-    expect(screen.getByText('12 runs')).toBeInTheDocument()
-    expect(screen.getByText('1 run')).toBeInTheDocument()
+    expect(screen.getByText('12 invocations')).toBeInTheDocument()
+    expect(screen.getByText('1 invocation')).toBeInTheDocument()
 
     // formatUsd: two fraction digits, four below one cent
     expect(screen.getByText('$150.00')).toBeInTheDocument()
@@ -158,7 +157,7 @@ describe('ProviderBreakdownCard', () => {
     expect(screen.queryByText('$0.0000')).not.toBeInTheDocument()
     expect(screen.queryByText('~$0.0000')).not.toBeInTheDocument()
     // The codex run count is still shown so the row is not silently empty
-    expect(screen.getByText('40 runs')).toBeInTheDocument()
+    expect(screen.getByText('40 invocations')).toBeInTheDocument()
   })
 
   it('uses exact coverage counters for a Kimi-only-unpriced provider row', () => {

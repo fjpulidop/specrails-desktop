@@ -6,7 +6,7 @@ import express from 'express'
 import request from 'supertest'
 
 import { createProjectRouter } from '../../../project-router'
-import { readStore, mutateStore, withLock } from './ticket-store'
+import { readStore, mutateStore } from './ticket-store'
 import { initDb } from '../../../db'
 import { initDesktopDb } from '../../../desktop-db'
 import type { ProjectRegistry, ProjectContext } from '../../../project-registry'
@@ -677,10 +677,11 @@ describe('ticket endpoints', () => {
       fs.utimesSync(lockPath, now, now)
       expect(Date.now() - fs.statSync(lockPath).mtimeMs).toBeLessThan(1000)
 
-      // withLock must acquire (reclaiming the dead lock) and complete quickly.
+      // mutateStore must acquire (reclaiming the dead lock) and complete quickly.
       const started = Date.now()
-      const result = withLock(filePath, () => 'acquired')
-      expect(result).toBe('acquired')
+      let ran = false
+      mutateStore(filePath, () => { ran = true })
+      expect(ran).toBe(true)
       // Far below the 10s mtime TTL — proves the PID path, not the TTL, freed it.
       expect(Date.now() - started).toBeLessThan(2000)
       // Lock released after the critical section.
@@ -694,7 +695,7 @@ describe('ticket endpoints', () => {
       fs.writeFileSync(lockPath, String(process.pid), 'utf-8')
       const now = new Date()
       fs.utimesSync(lockPath, now, now)
-      expect(() => withLock(filePath, () => 'should-not-run')).toThrow(/Could not acquire lock/)
+      expect(() => mutateStore(filePath, () => { throw new Error('should-not-run') })).toThrow(/Could not acquire lock/)
       // The live lock must survive the failed attempt.
       expect(fs.existsSync(lockPath)).toBe(true)
     })
@@ -706,8 +707,9 @@ describe('ticket endpoints', () => {
       fs.writeFileSync(lockPath, 'not-a-pid', 'utf-8')
       const old = new Date(Date.now() - 60_000) // 60s ago, well past the 10s TTL
       fs.utimesSync(lockPath, old, old)
-      const result = withLock(filePath, () => 'acquired-via-ttl')
-      expect(result).toBe('acquired-via-ttl')
+      let ran = false
+      mutateStore(filePath, () => { ran = true })
+      expect(ran).toBe(true)
       expect(fs.existsSync(lockPath)).toBe(false)
     })
   })

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { discoverExternalCoreRuntimes, managedCoreRoot, readCoreRuntime, readCurrentFrameworkVersion, resolveCoreRuntime, readProjectCoreVersion } from './core-runtime'
+import { discoverExternalCoreRuntimes, managedCoreRoot, readActiveCoreVersion, readCoreRuntime, resolveCoreRuntime, writeActiveCoreVersion } from './core-runtime'
 
 let home: string
 function runtime(version: string, source: 'managed' | 'bundled' | 'global' = 'bundled') {
@@ -14,6 +14,7 @@ function runtime(version: string, source: 'managed' | 'bundled' | 'global' = 'bu
   fs.writeFileSync(path.join(root, 'bin', 'specrails-core.mjs'), '')
   return readCoreRuntime(root, source)!
 }
+/** The Core in use as an installation from before Core stopped installing a framework recorded it (read only). */
 function current(version: string) {
   const dir = path.join(home, '.specrails', 'framework')
   fs.mkdirSync(path.join(dir, version), { recursive: true })
@@ -51,11 +52,11 @@ describe('Core runtime selection', () => {
     vi.stubEnv('SPECRAILS_CORE_BIN', '/missing/core')
     expect(() => resolveCoreRuntime(home)).toThrow(/SPECRAILS_CORE_BIN/)
   })
-  it('uses the Core package a developer Desktop loads its engine from, even behind a recorded framework it lacks', () => {
+  it('uses the Core package a developer Desktop loads its engine from, even behind a recorded Core it lacks', () => {
     const explicit = runtime('6.12.2', 'global')
     current('6.12.1')
-    // Without it, a recorded framework whose package is gone is an error (the Builder's commit failed on it).
-    expect(() => resolveCoreRuntime(home, [])).toThrow(/Core framework 6\.12\.1 is installed/)
+    // Without it, a recorded Core whose package is gone is an error.
+    expect(() => resolveCoreRuntime(home, [])).toThrow(/Core 6\.12\.1 is the one in use/)
     vi.stubEnv('SPECRAILS_CORE_RUNTIME_PATH', path.join(explicit.root, 'dist', 'agent-runtime', 'index.js'))
     expect(resolveCoreRuntime(home, [])).toMatchObject({ root: explicit.root, version: '6.12.2', source: 'override' })
   })
@@ -69,7 +70,7 @@ describe('Core runtime selection', () => {
     expect(resolveCoreRuntime(home)?.version).toBe('5.0.0')
     expect(resolveCoreRuntime(home)?.source).toBe('managed')
   })
-  it('refuses to reassemble an updated framework with an older bundle', () => {
+  it('refuses to fall back to an older bundle than the Core in use', () => {
     vi.stubEnv('SPECRAILS_BUNDLED_CORE_PATH', runtime('4.12.0').root)
     current('5.0.0')
     expect(() => resolveCoreRuntime(home)).toThrow(/will not downgrade/)
@@ -78,28 +79,16 @@ describe('Core runtime selection', () => {
     const dir = path.join(home, '.specrails', 'framework')
     fs.mkdirSync(dir, { recursive: true })
     fs.symlinkSync('9.0.0', path.join(dir, 'current'))
-    expect(readCurrentFrameworkVersion(home)).toBeNull()
-    expect(resolveCoreRuntime(home, [runtime('7.0.0', 'global')])).toBeNull()
+    expect(readActiveCoreVersion(home)).toBeNull()
+    expect(resolveCoreRuntime(home, [runtime('8.0.0', 'global')])).toBeNull()
   })
-  it('reports linked, pinned and copied project versions independently', () => {
+  it('reads the Core in use from its own pointer first, and from an earlier installation otherwise, without writing there', () => {
     current('5.0.0')
-    const workspace = path.join(home, 'workspace')
-    const framework = path.join(home, '.specrails', 'framework')
-    for (const version of ['4.12.0', '5.0.0']) fs.mkdirSync(path.join(framework, version, '.claude', 'commands'), { recursive: true })
-    fs.mkdirSync(path.join(workspace, '.claude'), { recursive: true })
-    fs.mkdirSync(path.join(workspace, '.specrails'), { recursive: true })
-    fs.writeFileSync(path.join(workspace, '.specrails', 'specrails-version'), '4.12.0')
-    const link = path.join(workspace, '.claude', 'commands')
-    fs.symlinkSync(path.join(framework, 'current', '.claude', 'commands'), link)
-    expect(readProjectCoreVersion(workspace, workspace, home)).toMatchObject({ version: null, recordedVersion: '4.12.0', mixed: true, providerVersions: { claude: '5.0.0' } })
-    fs.writeFileSync(path.join(workspace, '.specrails', 'specrails-version'), '5.0.0')
-    expect(readProjectCoreVersion(workspace, workspace, home).version).toBe('5.0.0')
-    fs.writeFileSync(path.join(workspace, '.specrails', 'specrails-version'), '4.12.0')
-    fs.unlinkSync(link)
-    fs.symlinkSync(path.join(framework, '4.12.0', '.claude', 'commands'), link)
-    expect(readProjectCoreVersion(workspace, workspace, home).version).toBe('4.12.0')
-    fs.unlinkSync(link)
-    fs.mkdirSync(link)
-    expect(readProjectCoreVersion(workspace, workspace, home).version).toBe('4.12.0')
+    expect(readActiveCoreVersion(home)).toBe('5.0.0')
+    writeActiveCoreVersion('5.1.0', home)
+    expect(readActiveCoreVersion(home)).toBe('5.1.0')
+    // The earlier record stays exactly where it was.
+    expect(fs.readlinkSync(path.join(home, '.specrails', 'framework', 'current'))).toBe('5.0.0')
+    expect(() => writeActiveCoreVersion('not-a-version', home)).toThrow(/Not a Core version/)
   })
 })

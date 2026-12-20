@@ -1,59 +1,53 @@
-# Aplicaciones y procesos de las misiones
+# Mission applications and process logs
 
-El agente arranca aplicaciones, servidores de desarrollo y watchers mediante `specrails_system(background, op:"start")`, con el comando que la persona aprobó (`options.command`, `options.confirmed: true`). El proceso queda ligado a la misión, al proyecto y al repositorio elegido, y aparece como una pastilla sobre el compositor. En proyectos con varios repositorios, el agente indica `options.repositoryId` para arrancar cada aplicación en la carpeta correcta.
+The agent starts applications, development servers and watchers with `specrails_system(background, op:"start")`, using the command the person approved (`options.command`, `options.confirmed: true`). The process belongs to the mission, the project and the chosen repository, and shows as a pill above the composer. In a project with several repositories the agent passes `options.repositoryId` so each application starts in the right folder.
 
-El comando debe mantener el servidor en primer plano, por ejemplo `npm run dev`. No necesita `nohup` ni un `&` final: Specrails ya se encarga de ejecutarlo en segundo plano y conservar su control.
+The command should keep the server in the foreground, for example `npm run dev`. No `nohup` or trailing `&`: Specrails runs it in the background and keeps control of it.
 
-Antes de lanzar otra copia, el agente consulta `specrails_system(background)` (`op: "list"`), que solo muestra los procesos de su propia conversación. El arranque devuelve `pid` y `processId`: este último identifica la ejecución aunque el sistema operativo reutilice el PID más adelante. Aceptar un comando no demuestra que la aplicación esté lista; consultar sus logs para identificar la URL o un error de arranque forma parte de la petición de lanzamiento y no necesita otra confirmación para leerlos.
+Before starting another copy, the agent lists its own conversation's processes with `specrails_system(background)` (`op: "list"`). Starting returns `pid` and `processId`; the latter identifies the run even if the system reuses the PID later. A started command is not a ready application: reading its logs for the URL or a startup error is part of the same request and needs no further confirmation.
 
-## Detener una aplicación
+## Stopping an application
 
-La X de la pastilla solicita la parada directamente. Mientras se confirma, aparece «Deteniendo» y el proceso sigue visible. Specrails intenta cerrar el grupo o árbol de procesos, da un plazo a la terminación normal y fuerza la parada si la aplicación no responde. La salida del shell por sí sola no cuenta como aplicación detenida.
+The pill's X asks for the stop at once. While it is confirmed the pill reads "Stopping" and stays visible. Specrails closes the process group or tree, gives it time to end normally, and forces it if it does not answer. The shell exiting alone does not count as stopped.
 
-Si la petición o la parada falla, la interfaz muestra el error y permite reintentar. Las peticiones repetidas conservan la identidad de la ejecución y no se dirigen a otro proceso que tenga el mismo PID. La interfaz vuelve a consultar el estado durante la parada, al recuperar la conexión y al regresar a la ventana.
+If the request or the stop fails, the error shows with a retry. Retries keep the run's identity and never reach another process with the same PID. The state is checked again during the stop, on reconnection and when the window comes back.
 
-Al cerrar un proyecto o Specrails se aplica el mismo cierre de procesos. El servidor espera un plazo limitado para que termine la limpieza antes de salir; la aplicación de escritorio deja margen para esa espera.
+Closing a project or Specrails applies the same stop. The server waits a bounded time for the cleanup before it exits.
 
-## Explorar los logs
+## Reading the logs
 
-Al pulsar el cuerpo de la pastilla se abre el inspector. La X de parada y el botón que abre el inspector son controles separados, también accesibles con el teclado.
+Clicking the pill's body opens the inspector; stop and open are separate controls, both reachable by keyboard.
 
-El botón **Procesos** del compositor abre el historial de la misión, aunque las pastillas de ejecuciones terminadas ya hayan desaparecido. Permite buscar por comando, carpeta, repositorio, PID o estado. Seleccionar una ejecución abre sus logs; volver al historial conserva la búsqueda. La reconexión y la recarga recuperan este historial del servidor.
+The **Processes** button in the composer opens the mission's history, including finished runs whose pills are gone. Search by command, folder, repository, PID or state; select a run to open its logs.
 
-El modal muestra comando, carpeta, repositorio, estado, duración y resultado de salida. Incluye:
+The inspector shows command, folder, repository, state, duration and exit result, and offers:
 
-- Salida estándar y errores, incluso si el proceso todavía no ha escrito un salto de línea.
-- Búsqueda de texto y filtro por `stdout` o `stderr`.
-- Pausa de la actualización y seguimiento de las últimas líneas. Desplazarse hacia arriba desactiva el seguimiento para poder leer.
-- Copia y descarga de la vista filtrada.
-- Avisos de errores de lectura y de truncamiento, con reintento.
+- Standard output and errors, even before a line break.
+- Text search and a filter for `stdout` or `stderr`.
+- Pause and follow; scrolling up stops following.
+- Copy and download of the filtered view.
+- Read errors and truncation notices, with retry.
 
-Los logs se consultan únicamente mientras el inspector está abierto y actualizándose. Las secuencias de terminal se convierten en texto; no se ejecuta HTML ni se abren enlaces de control incluidos en la salida. Un inspector abierto conserva su última captura aunque desaparezca la pastilla del proceso terminado.
+Terminal sequences become text; no HTML runs and no control links open.
 
-## Retención y alcance
+## Retention
 
-El servidor guarda el historial en `~/.specrails/background-processes.sqlite`, junto al catálogo de proyectos, usando una base separada para el tráfico de logs. Conserva hasta 10.000 líneas de 4.000 caracteres por ejecución, durante 30 días, con un máximo de 1.000 ejecuciones terminadas y 256 MiB de texto retenido en total. Cuando se alcanzan los límites, elimina primero el historial más antiguo. SQLite reutiliza las páginas liberadas; el tamaño del archivo puede superar el texto retenido por sus índices y metadatos.
+History is kept in `~/.specrails/background-processes.sqlite`, separate from the main database. Per run: up to 10,000 lines of up to 4,000 characters, for 30 days; at most 1,000 finished runs and 256 MiB of text in total. The oldest goes first when a limit is reached.
 
-La captura en memoria mantiene las últimas 2.000 líneas y hasta 32 ejecuciones terminadas durante diez minutos, pero su caducidad no borra el historial persistente. El inspector limita la vista a 2.000 líneas y 512 KiB de texto para mantenerla ágil; indica cualquier truncamiento. La búsqueda dentro del log y su exportación abarcan la vista disponible. MCP devuelve una cola más pequeña para no saturar el contexto del agente, y permite paginar los metadatos del historial con `limit` y `offset`.
+In memory, the last 2,000 lines are kept. The inspector shows at most 2,000 lines and 512 KiB and says when it truncates. MCP returns a shorter tail so the agent's context is not flooded, and pages the history with `limit` and `offset`.
 
-Los cambios de estado se guardan en sus transiciones y la salida se escribe en lotes cada 250 ms. El cierre normal de un proceso y de Specrails vacía los lotes pendientes. Un cierre brusco puede perder la última fracción de segundo aún sin escribir; un fallo de almacenamiento se muestra como aviso independiente y permite seguir deteniendo los procesos. Borrar una misión o un proyecto elimina también su historial. Una segunda instancia no puede apropiarse del historial de un servidor de Specrails que siga activo.
+Output is written in batches every 250 ms; a normal stop flushes them, a crash can lose the last fraction of a second. Deleting a mission or project deletes its history.
 
-Después de reiniciar, las ejecuciones que no habían confirmado su final aparecen como **Desconectadas**. Esto significa que Specrails perdió su supervisión: no demuestra que su proceso del sistema esté detenido. Sus logs siguen siendo consultables, pero la aplicación no intenta señalizar un PID antiguo. Las lecturas y paradas mantienen el aislamiento por misión, proyecto e identidad de ejecución.
+After a restart, runs that had not confirmed their end show as **Disconnected**: Specrails lost track of them, which does not prove the system process stopped. Their logs stay readable, and Specrails never signals an old PID.
 
-Los logs que una versión anterior ya descartó al guardarlos sólo en memoria no pueden recuperarse retrospectivamente.
+Only process groups or trees Specrails created are stopped. An application that detaches on purpose and starts an outside service has to be managed as that service. This is not a replacement for an operating-system supervisor, and it never stops other processes because they share a port.
 
-El cierre controla los grupos o árboles que Specrails ha creado. Aplicaciones que se desasocien deliberadamente y creen un servicio externo requieren la gestión propia de ese servicio. Esta función no sustituye a un supervisor del sistema operativo ni detiene procesos ajenos por coincidir en un puerto.
+## Ports
 
-## Implementación y referencia
+Specrails listens on `127.0.0.1:4200` by default. Another server can hold `[::1]:4200` at the same time (same port, different address family), so the development proxy, authentication and WebSocket reach Specrails over explicit IPv4. In development, `SPECRAILS_DEV_SERVER_PORT` (or `SPECRAILS_PORT`) sets the API port and `SPECRAILS_DEV_CLIENT_PORT` the client; they must differ. Give your own applications other ports.
 
-`transient-children.ts` mantiene el ciclo de vida y los lotes; `background-process-store.ts` guarda el historial y `background-process-control.ts` encapsula el control del sistema operativo. REST y MCP comparten `background-process-service.ts`. El contexto del cliente reconcilia las ejecuciones y los modales de historial y logs presentan las capturas.
+If a mission request gets HTML, an invalid answer or no confirmation, it shows an error and keeps the draft with its references and attachments. It never resends something whose outcome is unknown.
 
-## Puertos de las aplicaciones y conexión de la misión
+## Where it lives in the code
 
-Specrails escucha su API en `127.0.0.1:4200` por defecto. Otro servidor puede ocupar `[::1]:4200` simultáneamente: comparten el número de puerto, pero pertenecen a familias de direcciones diferentes. Por eso el proxy de desarrollo, la autenticación y el WebSocket usan IPv4 explícito para llegar a Specrails y evitar que un `localhost` ambiguo devuelva el HTML de un proyecto.
-
-`SPECRAILS_DEV_SERVER_PORT` configura la API de desarrollo, con `SPECRAILS_PORT` como alternativa. `SPECRAILS_DEV_CLIENT_PORT` configura el cliente; ambos deben ser distintos. Vite informa de un puerto ocupado en lugar de cambiarlo silenciosamente. Conviene usar puertos de aplicación distintos de los reservados por Specrails, que el agente puede consultar mediante `background_list`.
-
-Si una petición de misión recibe HTML, una respuesta inválida o ninguna confirmación de admisión, muestra un error traducido y conserva el borrador con sus referencias, adjuntos e identidad de envío. No reenvía automáticamente una operación cuyo resultado pueda ser incierto.
-
-La separación entre shell, descendientes y eventos de salida se basa en los contratos de [procesos hijos de Node.js](https://nodejs.org/api/child_process.html#optionsdetached) y [señales de proceso](https://nodejs.org/api/process.html#processkillpid-signal), y se verifica con procesos locales desechables.
+`server/transient-children.ts` runs the processes and batches their output. In `server/modules/terminals/runtime/`: `background-process-store.ts` keeps the history, `background-process-control.ts` talks to the operating system, and `background-process-service.ts` serves both REST and MCP.

@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { SampleGuide } from '../components/SampleGuide'
 import { SAMPLE_GUIDE_KEY } from '../lib/sample-guide-state'
 import { tourRunning } from '../lib/tour-model'
-import { NOT_READY, WITH_LOCAL, WITH_SAMPLE } from './fixtures'
+import { NOT_READY, WITH_SAMPLE } from './fixtures'
 import type { SampleStatus } from '../lib/sample-model'
 
 let uiMode: 'kanban' | 'agent' = 'kanban'
@@ -29,7 +29,7 @@ vi.mock('../../../context/UiModeContext', async (importActual) => ({
   ...(await importActual<typeof import('../../../context/UiModeContext')>()),
   useUiMode: () => ({ uiMode }),
 }))
-vi.mock('../../../hooks/useLaunchForecast', () => ({ useProviderBilling: () => ({ ready: true, plan: false, metered: true }) }))
+vi.mock('../../../hooks/useProviderBilling', () => ({ useProviderBilling: () => ({ ready: true, plan: false, metered: true }) }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 beforeEach(() => {
@@ -139,27 +139,16 @@ describe('SampleGuide: run the first spec', () => {
     return ctx
   }
 
-  it('launches the first spec with the cost-bounded preset (Implement, cheapest model, run cap) and states the cost first', async () => {
+  it('builds the first spec alone and states the cost first', async () => {
     const { user } = await toRail()
     expect(screen.getByTestId('sample-cost')).toHaveTextContent(/≈ \$0\.50–\$2/)
     expect(screen.getByTestId('sample-cost')).toHaveTextContent(/estimate/i)
     await user.click(screen.getByTestId('run-first-spec'))
     await waitFor(() => expect(launchFirstSpec).toHaveBeenCalledTimes(1))
-    expect(launchFirstSpec).toHaveBeenCalledWith('sample-p', 11, { provider: 'claude', model: 'haiku', local: false, loopId: 'factory:implement', runCapUsd: 2 })
+    expect(launchFirstSpec).toHaveBeenCalledWith('sample-p', 11)
     expect(await screen.findByTestId('sample-launched')).toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem(SAMPLE_GUIDE_KEY) as string)).toMatchObject({ launched: true })
     expect(screen.queryByTestId('run-first-spec')).not.toBeInTheDocument()
-  })
-
-  it('offers the local engine when one is configured, uncapped', async () => {
-    status = WITH_LOCAL
-    const { user } = await toRail()
-    await user.click(screen.getByTestId('sample-engine-local'))
-    expect(screen.getByTestId('sample-cost')).toHaveAttribute('data-billing', 'local')
-    expect(screen.getByTestId('sample-cost')).toHaveTextContent(/no api cost/i)
-    await user.click(screen.getByTestId('run-first-spec'))
-    await waitFor(() => expect(launchFirstSpec).toHaveBeenCalled())
-    expect(launchFirstSpec.mock.calls[0][2]).toMatchObject({ provider: 'local-lan', local: true, runCapUsd: null })
   })
 
   it('falls back to a recorded run, honestly labelled, when no provider is ready (and never launches)', async () => {

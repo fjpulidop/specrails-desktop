@@ -17,7 +17,7 @@ vi.mock('@dnd-kit/sortable', () => ({
   useSortable: () => ({ attributes: {}, listeners: {}, setNodeRef: vi.fn(), transform: null, transition: undefined, isDragging: false }),
 }))
 vi.mock('@dnd-kit/utilities', () => ({ CSS: { Transform: { toString: () => '' }, Translate: { toString: () => '' } } }))
-vi.mock('../../features/specs/components/ProposeSpecModal', () => ({ ProposeSpecModal: () => null }))
+vi.mock('../../features/missions/lib/workspace-mission', () => ({ startProjectMission: vi.fn(async () => 'conv-1') }))
 
 function makeTicket(id: number, title: string, epicKey?: string, epicName?: string): LocalTicket {
   return {

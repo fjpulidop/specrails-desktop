@@ -1,141 +1,39 @@
-import { execFile, execSync } from 'child_process'
+import { execFile } from 'child_process'
 import { checkSessionContract, type SessionContractBlock, type SessionContractCheck } from './modules/agent-sessions'
 import fs from 'fs'
 import path from 'path'
-import { CHECKPOINTS } from './setup-manager'
 import { getBundledCoreRoot } from './bundled-core'
 import { getCoreRuntimeStatus } from './core-runtime'
-import { binaryOnPathAsync, runProbeCommand, WHICH_TIMEOUT_MS } from './binary-probe'
+import { binaryOnPathAsync, runProbeCommand } from './binary-probe'
 
 // Windows has no `which`; probe PATH via `where` instead.
 const WHICH_CMD = process.platform === 'win32' ? 'where' : 'which'
 
-/** Paired development target; older supported contracts (5.1) remain compatible. */
-export const EXPECTED_CORE_CONTRACT_SCHEMA_VERSION = '5.22'
-
-// These must mirror KNOWN_VERBS in cli/specrails-desktop.ts
-const DESKTOP_KNOWN_COMMANDS = new Set([
-  'implement',
-  'retry',
-])
-// Commands older Cores still ship that Desktop no longer invokes. They are
-// tolerated (not drift) but never required: Batch was folded into implement.
-const DESKTOP_TOLERATED_LEGACY_COMMANDS = new Set(['batch-implement'])
-// Checkpoints that contract 5.1 still declares but Desktop retired: role agents
-// are runtime-defined since contract 5.2, so `agent_generation` is tolerated
-// (not drift) and never required.
-const DESKTOP_TOLERATED_LEGACY_CHECKPOINTS = new Set(['agent_generation'])
-
-// v1.0: cli.initArgs / cli.updateArgs (flat); checkpoints/commands as string[]
-// v2.0: cli.claude / cli.codex (per-provider objects) + specrailsDir
-// v3.0: providers/modelPresets/legacyCompat top-level; checkpoints is now an
-//       object (key â description); `commands` field dropped from the contract
-// v4.0: deterministic init/update lifecycle, provider workflows and local runtime;
-//       removed enrichment is no longer required to prove provider support.
-// v5.1: additive engine, nodeKinds and builtins descriptors are informational;
-//       execution features are gated by runtime api capabilities.
-// v5.2: the `agent_generation` checkpoint is removed (role agents are
-//       runtime-defined, no `sr-*` files); `configSchema.agents` is optional.
+/** What Desktop reads of Core's `integration-contract.json`. */
 interface IntegrationContract {
   schemaVersion: string
   agentRuntime?: { sessions?: SessionContractBlock }
-  lifecycle?: { mode?: string; requiresEnrich?: boolean }
   coreVersion?: string
-  // Legacy field name frozen in the external specrails-core contract file —
-  // do not rename (specrails-core wire compat).
-  minimumHubVersion?: string
-  provider?: string
-  cli?: {
-    initArgs?: string[]
-    updateArgs?: string[]
-    claude?: { binary: string; initArgs: string[] }
-    codex?: { binary: string; initArgs: string[] }
-    tui?: { binary: string; initArgs: string[] }
-  }
-  specrailsDir?: { claude: string; codex: string }
-  tiers?: ('quick' | 'full')[]
-  configSchema?: {
-    path: string
-    schema?: string
-  }
-  // v1/v2: string[]; v3: { [key: string]: string }
-  checkpoints: string[] | Record<string, string>
-  // v1/v2 only â absent in v3
-  commands?: string[]
-  ticketProvider?: {
-    type: string
-    storagePath: string
-    capabilities: string[]
-  }
-  providers?: Record<string, unknown>
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === 'string')
-}
-
-/**
- * A provider key alone is not proof that Core can render or launch it. Require
- * the common workflow surface and, for Kimi, the managed materialization runner
- * that Desktop depends on for every headless Core command.
- */
-function isRenderedProviderContract(provider: string, value: unknown): boolean {
-  if (!isRecord(value)) return false
-  // Core 5 has a deterministic installer. Enrichment no longer exists and is
-  // therefore not evidence of provider availability on this contract shape.
-  // Core 6 (contract 5.0) dropped the standalone `update` command: Desktop
-  // refreshes installs through init and the offline framework lifecycle.
-  if (value.initCommand === 'init' && (value.updateCommand === undefined || value.updateCommand === 'update')) {
-    if (!isRecord(value.cli) || !isRecord(value.workflows)) return false
-    if (!isStringArray(value.cli.initArgs) || !value.cli.initArgs.includes('init')) return false
-    if (value.updateCommand === 'update' && (!isStringArray(value.cli.updateArgs) || !value.cli.updateArgs.includes('update'))) return false
-    const workflows = value.workflows
-    if (!['implement', 'retry'].every(name => typeof workflows[name] === 'string' && workflows[name])) return false
-    return provider !== 'kimi' || (value.cli.providerBinary === 'kimi'
-      && value.cli.skillRunner === '.kimi-code/specrails/run-skill.mjs'
-      && isStringArray(value.cli.workflowArgs) && value.cli.workflowArgs.includes(value.cli.skillRunner))
-  }
-  if (
-    typeof value.enrichCommand !== 'string' ||
-    value.enrichCommand.length === 0 ||
-    !isStringArray(value.enrichArgs) ||
-    typeof value.updateCommand !== 'string' ||
-    value.updateCommand.length === 0 ||
-    !isStringArray(value.updateArgs) ||
-    !isRecord(value.cli)
-  ) {
-    return false
-  }
-
-  if (provider !== 'kimi') return true
-
-  const cli = value.cli
-  const skillRunner = cli.skillRunner
-  return cli.providerBinary === 'kimi' &&
-    typeof skillRunner === 'string' &&
-    skillRunner === '.kimi-code/specrails/run-skill.mjs' &&
-    isStringArray(cli.enrichArgs) &&
-    cli.enrichArgs.includes(skillRunner)
-}
-
-export interface CoreCompatResult {
+interface CoreCompatResult {
+  /** Always true: what Desktop uses of a Core is gated by the capabilities it reports, not by its contract. */
   compatible: boolean
   coreVersion: string | null
   desktopVersion: string
-  missingCheckpoints: string[]
-  extraCheckpoints: string[]
-  missingCommands: string[]
-  extraCommands: string[]
   contractFound: boolean
   contractSchemaVersion?: string
-  supportedProviders: string[]
   /** Agent session host contract (optional capability; never makes the pair incompatible). */
   sessions?: SessionContractCheck | null
 }
+
+/**
+ * The Core contract schema this Desktop is paired with (`check-core-compat`
+ * prints it beside the one found). A 5.x contract (Core 6) is still read: what
+ * Desktop uses of it is gated by the capabilities `cli.js api` reports, never
+ * by the contract.
+ */
+export const EXPECTED_CORE_CONTRACT_SCHEMA_VERSION = '6.0'
 
 export async function findCoreContract(): Promise<string | null> {
   const selected = getCoreRuntimeStatus()
@@ -201,43 +99,11 @@ export function _resetGlobalNpmRootForTests(): void {
 // the first non-null result.
 import { listAdapters } from './providers'
 
-export type CLIProvider = string
+type CLIProvider = string
 
 /**
- * Synchronously detect the first AI CLI available in the user's PATH.
- * Detection order is the registry order; today that means Claude before
- * Codex. Returns null if no registered provider's CLI is found.
- */
-export function detectCLISync(): CLIProvider | null {
-  for (const adapter of listAdapters()) {
-    try {
-      execSync(`${WHICH_CMD} ${adapter.binary}`, { stdio: 'ignore', timeout: WHICH_TIMEOUT_MS })
-      return adapter.id
-    } catch { /* keep looking */ }
-  }
-  return null
-}
-
-/**
- * Check which AI CLIs are available in the user's PATH. Returns a map of
- * provider id â available flag, one entry per registered adapter.
- */
-export function detectAvailableCLIs(): Record<string, boolean> {
-  const out: Record<string, boolean> = {}
-  for (const adapter of listAdapters()) {
-    try {
-      execSync(`${WHICH_CMD} ${adapter.binary}`, { stdio: 'ignore', timeout: WHICH_TIMEOUT_MS })
-      out[adapter.id] = true
-    } catch {
-      out[adapter.id] = false
-    }
-  }
-  return out
-}
-
-/**
- * Non-blocking detectAvailableCLIs: the same PATH probe (`which`/`where`),
- * run as concurrent child processes so request handlers never stall the
+ * Which AI CLIs are on the PATH, one entry per registered adapter: a PATH probe
+ * (`which`/`where`) run as concurrent child processes so request handlers never stall the
  * event loop while it resolves.
  */
 export async function detectAvailableCLIsAsync(): Promise<Record<string, boolean>> {
@@ -248,14 +114,7 @@ export async function detectAvailableCLIsAsync(): Promise<Record<string, boolean
   return Object.fromEntries(adapters.map((adapter, index) => [adapter.id, found[index]]))
 }
 
-/**
- * Async wrapper around detectCLISync for callers that prefer Promise-based API.
- */
-export async function detectCLI(): Promise<CLIProvider | null> {
-  return detectCLISync()
-}
-
-export interface CLIStatus {
+interface CLIStatus {
   provider: CLIProvider | null
   version: string | null
 }
@@ -310,76 +169,19 @@ export async function checkCoreCompat(): Promise<CoreCompatResult> {
       compatible: true,
       coreVersion: null,
       desktopVersion,
-      missingCheckpoints: [],
-      extraCheckpoints: [],
-      missingCommands: [],
-      extraCommands: [],
       contractFound: false,
-      supportedProviders: [],
     }
   }
 
   const contract: IntegrationContract = JSON.parse(fs.readFileSync(contractPath, 'utf-8'))
-  const supportedProviders =
-    contract.providers && typeof contract.providers === 'object'
-      ? Object.entries(contract.providers)
-          .filter(([provider, providerContract]) =>
-            isRenderedProviderContract(provider, providerContract),
-          )
-          .map(([provider]) => provider)
-      : []
-
-  const desktopCheckpointKeys = CHECKPOINTS.map((cp) => cp.key)
-  // v1/v2 store checkpoints as a string[]; v3+ stores them as a description map.
-  const contractCheckpoints: string[] = Array.isArray(contract.checkpoints)
-    ? contract.checkpoints
-    : (contract.checkpoints && typeof contract.checkpoints === 'object'
-        ? Object.keys(contract.checkpoints)
-        : [])
-
-  const missingCheckpoints = contractCheckpoints.filter((c) => !desktopCheckpointKeys.includes(c) && !DESKTOP_TOLERATED_LEGACY_CHECKPOINTS.has(c))
-  const deterministic = contract.lifecycle?.mode === 'deterministic' && contract.lifecycle.requiresEnrich === false
-  // Supporting legacy installation checkpoints is compatible with Core 5;
-  // demanding them from a deterministic installer would recreate enrich.
-  const extraCheckpoints = deterministic ? [] : desktopCheckpointKeys.filter((k) => !contractCheckpoints.includes(k))
-
-  // v3 dropped the `commands` field from the contract â when absent, the
-  // command-set check is a no-op (cannot prove drift either way).
-  const contractCommands: string[] = Array.isArray(contract.commands) ? contract.commands : []
-  const missingCommands = contractCommands.filter((c) => !DESKTOP_KNOWN_COMMANDS.has(c) && !DESKTOP_TOLERATED_LEGACY_COMMANDS.has(c))
-  const extraCommands = contract.commands === undefined
-    ? []
-    : [...DESKTOP_KNOWN_COMMANDS].filter((c) => !contractCommands.includes(c))
-
-  const compatible =
-    missingCheckpoints.length === 0 &&
-    extraCheckpoints.length === 0 &&
-    missingCommands.length === 0 &&
-    extraCommands.length === 0
-
   return {
-    compatible,
+    compatible: true,
     coreVersion: contract.coreVersion ?? readCoreVersionNear(contractPath),
     desktopVersion,
-    missingCheckpoints,
-    extraCheckpoints,
-    missingCommands,
-    extraCommands,
     contractFound: true,
     contractSchemaVersion: contract.schemaVersion,
-    supportedProviders,
     sessions: contract.agentRuntime?.sessions ? checkSessionContract(contract.agentRuntime.sessions) : null,
   }
-}
-
-/** True only when the located Core contract explicitly renders this provider. */
-export function coreCompatSupportsProvider(
-  result: Pick<CoreCompatResult, 'contractFound' | 'supportedProviders'>,
-  provider: string,
-): boolean {
-  return result.contractFound &&
-    Array.isArray(result.supportedProviders) &&
-    result.supportedProviders.includes(provider)
 }
 
 // v3 contracts no longer include `coreVersion` at the top level â fall back

@@ -5,7 +5,7 @@ import { isCodeExplorerEnabled } from '../../../feature-flags'
 import { getProjectRepositories, type RepositoryProject } from '../../../project-repositories'
 import { listAllEntries, rankFindMatches, readBoundedSource, resolveSafePath, isDeniedRelPath, gitIgnoredSet } from './code-explorer-router'
 
-export interface ProjectCodeDiscoveryInput {
+interface ProjectCodeDiscoveryInput {
   kind: 'find' | 'search'
   query: string
   limit?: number

@@ -18,31 +18,29 @@ import {
   DialogFooter,
 } from '../../../components/ui/dialog'
 import { useDesktop } from '../../../hooks/useDesktop'
-import { FEATURE_PROJECT_BUILDER } from '../../../lib/feature-flags'
 import { FolderGit2, MessagesSquare, Sparkles } from 'lucide-react'
 import { usePrerequisites } from '../hooks/usePrerequisites'
 import { PrerequisitesPanel } from './PrerequisitesPanel'
 import { InstallInstructionsModal } from './InstallInstructionsModal'
+import { NewProjectForm } from './NewProjectForm'
 
 import { notifyError } from '../../../lib/notify-error'
 interface AddProjectDialogProps {
   open: boolean
   onClose: () => void
-  /** Opens the Project Builder (greenfield path). When absent the chooser
-   *  pre-screen is skipped and the dialog behaves exactly as before. */
-  onOpenBuilder?: () => void
   /** Opens a mission with no project whose agent asks for the goal and sets
    *  the project up from the conversation (workspace plan). */
   onTalkInMission?: () => void
+  /** A new, empty project was created from the dialog: the mission in it opens from here.
+   *  When wired, "New project" is this short form. */
+  onProjectCreated?: (projectId: string, idea: string) => void | Promise<void>
 }
 
-export function AddProjectDialog({ open, onClose, onOpenBuilder, onTalkInMission }: AddProjectDialogProps) {
-  // Existing|New chooser pre-screen (add-project-builder). Only when the
-  // Project Builder is enabled AND the parent wired the Builder open callback;
-  // otherwise the dialog is byte-identical to the pre-Builder behaviour.
-  const builderEnabled = FEATURE_PROJECT_BUILDER && !!onOpenBuilder
-  const chooserEnabled = builderEnabled || !!onTalkInMission
-  const [step, setStep] = useState<'choose' | 'existing'>(chooserEnabled ? 'choose' : 'existing')
+export function AddProjectDialog({ open, onClose, onTalkInMission, onProjectCreated }: AddProjectDialogProps) {
+  // Existing|New chooser pre-screen: "New project" is offered when the short form is wired.
+  const newEnabled = !!onProjectCreated
+  const chooserEnabled = newEnabled || !!onTalkInMission
+  const [step, setStep] = useState<'choose' | 'existing' | 'new'>(chooserEnabled ? 'choose' : 'existing')
   const [projectPath, setProjectPath] = useState('')
   const [projectName, setProjectName] = useState('')
   const [additionalPaths, setAdditionalPaths] = useState<string[]>([])
@@ -57,7 +55,7 @@ export function AddProjectDialog({ open, onClose, onOpenBuilder, onTalkInMission
 
   const { t } = useTranslation('setup')
   const { addProject } = useDesktop()
-  const { status: prereqStatus, isLoading: prereqLoading, error: prereqError, recheck: prereqRecheck } = usePrerequisites()
+  const { status: prereqStatus, isLoading: prereqLoading, error: prereqError, recheck: prereqRecheck } = usePrerequisites({ enabled: open })
 
   const missingToolsLabel = useMemo(() => {
     if (!prereqStatus || prereqStatus.ok) return null
@@ -96,8 +94,7 @@ export function AddProjectDialog({ open, onClose, onOpenBuilder, onTalkInMission
 
     setIsAdding(true)
     try {
-      // No provider selection: the server registers with the detected set and
-      // assembles the workspace silently in the background (no wizard).
+      // No provider selection: the server registers the project with the detected set.
       const roots = additionalPaths.map((path) => ({ path: path.trim() })).filter((root) => root.path)
       const workspaces = workspacePaths.trim() ? workspacePaths.split('\n').map(item => item.trim()).filter(Boolean) : undefined
       const data = workspaces
@@ -156,23 +153,37 @@ export function AddProjectDialog({ open, onClose, onOpenBuilder, onTalkInMission
               type="button"
               data-testid="chooser-existing"
               onClick={() => setStep('existing')}
-              className={`${builderEnabled ? '' : 'col-span-2 '}group flex flex-col items-start gap-2 rounded-lg border border-border p-4 text-left transition-colors hover:border-foreground/20 hover:bg-foreground/[0.03] focus:outline-none focus-visible:ring-1 focus-visible:ring-ring`}
+              className={`${newEnabled ? '' : 'col-span-2 '}group flex flex-col items-start gap-2 rounded-lg border border-border p-4 text-left transition-colors hover:border-foreground/20 hover:bg-foreground/[0.03] focus:outline-none focus-visible:ring-1 focus-visible:ring-ring`}
             >
               <FolderGit2 className="h-5 w-5 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden />
               <span className="text-sm font-medium">{t('addProject.chooser.existingTitle')}</span>
               <span className="text-xs text-muted-foreground">{t('addProject.chooser.existingDescription')}</span>
             </button>
-            {builderEnabled && <button
+            {newEnabled && <button
               type="button"
               data-testid="chooser-new"
-              onClick={() => { resetAndClose(); onOpenBuilder?.() }}
+              onClick={() => setStep('new')}
               className="group flex flex-col items-start gap-2 rounded-lg border border-border p-4 text-left transition-colors hover:border-foreground/20 hover:bg-foreground/[0.03] focus:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               <Sparkles className="h-5 w-5 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden />
               <span className="text-sm font-medium">{t('addProject.chooser.newTitle')}</span>
-              <span className="text-xs text-muted-foreground">{t('addProject.chooser.newDescription')}</span>
+              <span className="text-xs text-muted-foreground">{t('addProject.newProject.chooserDescription')}</span>
             </button>}
           </DialogBody>
+        </DialogContent>
+      </Dialog>
+    )
+  }
+
+  if (step === 'new' && onProjectCreated) {
+    return (
+      <Dialog open={open} onOpenChange={handleOpenChange}>
+        <DialogContent size="form" data-testid="new-project-dialog">
+          <DialogHeader icon={<Sparkles />}>
+            <DialogTitle>{t('addProject.newProject.title')}</DialogTitle>
+            <DialogDescription>{t('addProject.newProject.description')}</DialogDescription>
+          </DialogHeader>
+          <NewProjectForm onBack={() => setStep('choose')} onCreated={async (projectId, idea) => { resetAndClose(); await onProjectCreated(projectId, idea) }} />
         </DialogContent>
       </Dialog>
     )

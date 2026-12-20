@@ -4,8 +4,8 @@ import { jiraApi } from '../../integrations/lib/jira-api'
 
 import { notifyError } from '../../../lib/notify-error'
 /**
- * Manual status targets of a spec. `draft` (Explore-owned) and `on_review`
- * (pipeline-owned, PR-decision semantics) are never offered as TARGETS.
+ * Manual status targets of a spec. `draft` and `on_review` (a card stands
+ * there only because its Spec does) are never offered as TARGETS.
  * Shared by the spec detail selector and the ⌘K "Move to" page so both offer
  * exactly the same moves.
  */

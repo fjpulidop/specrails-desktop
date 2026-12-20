@@ -3,15 +3,14 @@ import { useTranslation } from 'react-i18next'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { Folder, FolderOpen, File as FileIcon, ChevronRight, ChevronDown, GitCommitHorizontal, RefreshCw } from 'lucide-react'
 import { cn } from '../../../../lib/utils'
-import { useCodeRepository, matchesCodeRepository } from './CodeRepositoryContext'
+import { useCodeRepository } from './CodeRepositoryContext'
 import { useProjectCache } from '../../../../hooks/useProjectCache'
 import { useTicketDetailModal } from '../../../specs/context/TicketDetailModalContext'
 import { useDesktop } from '../../../../hooks/useDesktop'
-import { useSharedWebSocket } from '../../../../hooks/useSharedWebSocket'
 
 type FilterMode = 'touched-by-ai' | 'all'
 
-export interface TreeEntry {
+interface TreeEntry {
   path: string
   kind: 'file' | 'dir'
   sizeBytes?: number
@@ -73,12 +72,10 @@ function ancestorHidden(path: string, collapsed: Set<string>): boolean {
 
 export function FileTree({ onOpenFile, selectedPath, filterJobId, filterTicketId }: FileTreeProps) {
   const { t } = useTranslation('code')
-  const instanceId = useId()
   const repositoryScope = useCodeRepository()
   const { apiBase, repositoryId, repositoryPath } = repositoryScope
   const { activeProjectId } = useDesktop()
   const { openTicketDetail } = useTicketDetailModal()
-  const { registerHandler, unregisterHandler } = useSharedWebSocket()
 
   const [filter, setFilter] = useState<FilterMode>(() => {
     if (!activeProjectId) return 'all'
@@ -164,21 +161,6 @@ export function FileTree({ onOpenFile, selectedPath, filterJobId, filterTicketId
     fetcher,
   })
   const entries = data.entries
-
-  const activeProjectIdRef = useRef(activeProjectId)
-  useEffect(() => { activeProjectIdRef.current = activeProjectId }, [activeProjectId])
-
-  useEffect(() => {
-    if (!activeProjectId) return
-    const handlerId = `code-tree-${instanceId}-${activeProjectId}-${repositoryId ?? 'primary'}`
-    let timer: ReturnType<typeof setTimeout> | undefined
-    registerHandler(handlerId, (raw) => {
-      const msg = raw as { type?: string; repositoryId?: string; projectId?: string }
-      if (msg.projectId !== activeProjectIdRef.current || !matchesCodeRepository(msg.repositoryId, repositoryScope)) return
-      if (msg.type === 'file.provenance_updated') { clearTimeout(timer); timer = setTimeout(() => { void refresh() }, 150) }
-    })
-    return () => { clearTimeout(timer); unregisterHandler(handlerId) }
-  }, [apiBase, repositoryId, activeProjectId, registerHandler, unregisterHandler, refresh, instanceId])
 
   const parentRef = useRef<HTMLDivElement | null>(null)
   const rows = useMemo(

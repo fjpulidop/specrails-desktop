@@ -5,6 +5,7 @@ import { getDesktopSetting, initDesktopDb, type DbInstance } from '../desktop-db
 import { readConfirmThreshold } from './v2/core/confirm'
 import type { ProjectRegistry } from '../project-registry'
 import { McpServerManager } from './mcp-server'
+import { v2Catalog } from './v2'
 import { createMcpAdminRouter } from './mcp-admin-router'
 import fs from 'fs'
 import os from 'os'
@@ -88,42 +89,29 @@ describe('createMcpAdminRouter', () => {
     expect(res.body.bridgeCommand).toBe('specrails-mcp')
   })
 
-  it('GET /status carries the spend threshold and the v2 flag; PATCH /preferences validates then writes both', async () => {
-    const saved = process.env.SPECRAILS_MCP_V2
-    delete process.env.SPECRAILS_MCP_V2
-    try {
-      const before = (await request(app).get('/api/mcp-admin/status')).body
-      expect(before.confirmAboveUsd).toBe(0.5)
-      expect(before.v2).toEqual({ enabled: true, forcedByEnv: false })
-      // The escape hatch: switching it off persists 'false' and serves the v1 catalog to new sessions.
-      const off = await request(app).patch('/api/mcp-admin/preferences').send({ v2: false })
-      expect(off.body).toMatchObject({ v2: { enabled: false, forcedByEnv: false } })
-      expect(manager.status().toolCount).toBeGreaterThan(15)
-      const ok = await request(app).patch('/api/mcp-admin/preferences').send({ confirmAboveUsd: 2.555, v2: true })
-      expect(ok.status).toBe(200)
-      expect(ok.body).toMatchObject({ confirmAboveUsd: 2.56, v2: { enabled: true, forcedByEnv: false } })
-      expect(manager.status().toolCount).toBe(15)
-      for (const bad of [{ confirmAboveUsd: -1 }, { confirmAboveUsd: '1' }, { confirmAboveUsd: 5000 }, { v2: 'yes' }, { confirmAboveUsd: 1, v2: 'no' }]) {
-        expect((await request(app).patch('/api/mcp-admin/preferences').send(bad)).status).toBe(400)
-      }
-      expect((await request(app).get('/api/mcp-admin/status')).body).toMatchObject({ confirmAboveUsd: 2.56, v2: { enabled: true }, confirmInClient: true, choicesInClient: true })
-      // The in-client dialogs (confirmations, choices): booleans only, stored as on/off.
-      for (const bad of [{ confirmInClient: 'off' }, { choicesInClient: 0 }, { confirmAboveUsd: 1, choicesInClient: null }]) {
-        expect((await request(app).patch('/api/mcp-admin/preferences').send(bad)).status).toBe(400)
-      }
-      expect(readConfirmThreshold(db)).toBe(2.56)
-      const dialogs = await request(app).patch('/api/mcp-admin/preferences').send({ confirmInClient: false, choicesInClient: false })
-      expect(dialogs.body).toMatchObject({ confirmInClient: false, choicesInClient: false })
-      expect(getDesktopSetting(db, 'mcp_confirm_in_client')).toBe('off')
-      expect(getDesktopSetting(db, 'mcp_choices_in_client')).toBe('off')
-      await request(app).patch('/api/mcp-admin/preferences').send({ confirmInClient: true })
-      expect(getDesktopSetting(db, 'mcp_confirm_in_client')).toBe('on')
-      process.env.SPECRAILS_MCP_V2 = 'false'
-      expect((await request(app).get('/api/mcp-admin/status')).body.v2).toEqual({ enabled: false, forcedByEnv: true })
-    } finally {
-      if (saved === undefined) delete process.env.SPECRAILS_MCP_V2
-      else process.env.SPECRAILS_MCP_V2 = saved
+  it('GET /status carries the spend threshold; PATCH /preferences validates then writes it', async () => {
+    const before = (await request(app).get('/api/mcp-admin/status')).body
+    expect(before.confirmAboveUsd).toBe(0.5)
+    expect(before).not.toHaveProperty('v2')
+    expect(manager.status().toolCount).toBe(v2Catalog().tools.length)
+    const ok = await request(app).patch('/api/mcp-admin/preferences').send({ confirmAboveUsd: 2.555 })
+    expect(ok.status).toBe(200)
+    expect(ok.body).toMatchObject({ confirmAboveUsd: 2.56 })
+    for (const bad of [{ confirmAboveUsd: -1 }, { confirmAboveUsd: '1' }, { confirmAboveUsd: 5000 }]) {
+      expect((await request(app).patch('/api/mcp-admin/preferences').send(bad)).status).toBe(400)
     }
+    expect((await request(app).get('/api/mcp-admin/status')).body).toMatchObject({ confirmAboveUsd: 2.56, confirmInClient: true, choicesInClient: true })
+    // The in-client dialogs (confirmations, choices): booleans only, stored as on/off.
+    for (const bad of [{ confirmInClient: 'off' }, { choicesInClient: 0 }, { confirmAboveUsd: 1, choicesInClient: null }]) {
+      expect((await request(app).patch('/api/mcp-admin/preferences').send(bad)).status).toBe(400)
+    }
+    expect(readConfirmThreshold(db)).toBe(2.56)
+    const dialogs = await request(app).patch('/api/mcp-admin/preferences').send({ confirmInClient: false, choicesInClient: false })
+    expect(dialogs.body).toMatchObject({ confirmInClient: false, choicesInClient: false })
+    expect(getDesktopSetting(db, 'mcp_confirm_in_client')).toBe('off')
+    expect(getDesktopSetting(db, 'mcp_choices_in_client')).toBe('off')
+    await request(app).patch('/api/mcp-admin/preferences').send({ confirmInClient: true })
+    expect(getDesktopSetting(db, 'mcp_confirm_in_client')).toBe('on')
   })
 })
 
@@ -228,7 +216,7 @@ describe('MCP admin connect routes (temp home)', () => {
     expect(res.body.ok).toBe(true)
     const status = Object.fromEntries((res.body.checks as Array<{ id: string; status: string }>).map((check) => [check.id, check.status]))
     expect(status).toMatchObject({ app: 'pass', mcp_enabled: 'pass', token: 'pass', bridge: 'pass', node: 'pass', 'client:claude': 'skip', 'client:codex': 'pass', verify: 'pass' })
-    expect(res.body.versions).toMatchObject({ app: '1.0.0', node: 'v22.11.0', advertisedTools: 15 })
+    expect(res.body.versions).toMatchObject({ app: '1.0.0', node: 'v22.11.0', advertisedTools: v2Catalog().tools.length })
     expect(JSON.stringify(res.body)).not.toContain(getMcpToken())
     expect(fs.readFileSync(path.join(home, '.codex', 'config.toml'), 'utf8')).toBe(before)
     verified = []

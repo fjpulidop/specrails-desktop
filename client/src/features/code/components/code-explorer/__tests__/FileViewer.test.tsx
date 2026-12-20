@@ -188,14 +188,14 @@ describe('FileViewer', () => {
     expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith('/code/file?path=a.ts'))).toHaveLength(1)
   })
 
-  it('refreshes source on provenance changes and retains the last successful read after refresh failure', async () => {
+  it('refreshes source on content changes and retains the last successful read after refresh failure', async () => {
     let version = 'source before'
     let fails = false
     global.fetch = vi.fn(async (url: RequestInfo | URL) => ({ ok: !fails, json: async () => String(url).includes('/story') ? { story: [] } : { content: version, language: 'typescript' } })) as never
     render(wrap(<FileViewer relPath="a.ts" />))
     await screen.findByText('source before')
     version = 'source after'
-    act(() => { for (const handler of handlers.values()) handler({ type: 'file.provenance_updated', projectId: 'p1', path: 'a.ts' }) })
+    act(() => { for (const handler of handlers.values()) handler({ type: 'file.content_updated', projectId: 'p1', path: 'a.ts' }) })
     await screen.findByText('source after')
     fails = true
     fireEvent.click(screen.getByRole('button', { name: 'Refresh source' }))
@@ -339,7 +339,7 @@ describe('FileViewer', () => {
     rerender(wrap(<FileViewer key="mission" relPath="same.ts" />))
     expect(sourceHandlers()).toHaveLength(1)
     vi.mocked(fetch).mockClear()
-    act(() => { for (const [, handler] of sourceHandlers()) handler({ type: 'file.provenance_updated', projectId: 'p1', path: 'same.ts' }) })
+    act(() => { for (const [, handler] of sourceHandlers()) handler({ type: 'file.content_updated', projectId: 'p1', path: 'same.ts' }) })
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('/code/file?'))).toHaveLength(1))
   })
 
@@ -364,5 +364,4 @@ describe('FileViewer', () => {
     localStorage.removeItem('specrails-desktop:code-history-collapsed:p1:compact')
     localStorage.removeItem('specrails-desktop:code-history-collapsed:p1')
   })
-
 })

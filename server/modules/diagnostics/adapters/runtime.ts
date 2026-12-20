@@ -15,7 +15,7 @@ import { createDiagnosticsRouter } from './http'
 import { createDiagnosticRedactor } from './redaction'
 import { readDesktopSettingsRows } from './sqlite'
 
-export interface DiagnosticsDeps {
+interface DiagnosticsDeps {
   logRing: LogRing
   probe: Pick<EventLoopProbe, 'snapshot'>
   /** Exact secret values to remove wherever they appear (tokens this server holds). */
@@ -27,7 +27,7 @@ export interface DiagnosticsDeps {
   hostLogDir?: string | null
 }
 
-export interface Diagnostics {
+interface Diagnostics {
   router: Router
   reports: ProblemReports
   crashes: CrashNotices

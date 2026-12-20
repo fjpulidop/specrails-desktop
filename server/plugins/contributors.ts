@@ -21,7 +21,7 @@ import { getAdapter } from '../providers'
  * No other code in PluginManager needs to change — install / uninstall /
  * setActive iterate this array.
  */
-export interface SharedFileContributor {
+interface SharedFileContributor {
   /** Stable id, used in logs and tests. */
   id: string
   /** True when this plugin actually contributes via this contributor. */
