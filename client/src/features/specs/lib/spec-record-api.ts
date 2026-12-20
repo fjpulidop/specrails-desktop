@@ -74,7 +74,8 @@ export const specApi = {
   /** Only what is sent changes; `specs` is the whole order. */
   changeChain: async (projectId: string, chainId: string, input: { name?: string; specs?: number[] }) => (await call<{ chain: SpecChain }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}`, 'PUT', input)).chain,
   /** `rules`: set on every Spec of the chain that has not started. */
-  launchChain: async (projectId: string, chainId: string, rules?: Partial<Record<SpecRuleName, unknown>>) => (await call<{ chain: SpecChain }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/launch`, 'POST', rules ? { rules } : {})).chain,
+  /** `engine`: who builds its Specs (provider, model, effort); absent leaves it as it is. */
+  launchChain: async (projectId: string, chainId: string, rules?: Partial<Record<SpecRuleName, unknown>>, engine?: { provider: string; model?: string; effort?: string }) => (await call<{ chain: SpecChain }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/launch`, 'POST', { ...(rules ? { rules } : {}), ...(engine ? { engine } : {}) })).chain,
   holdChain: async (projectId: string, chainId: string) => (await call<{ chain: SpecChain }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/hold`, 'POST')).chain,
   dissolveChain: (projectId: string, chainId: string) => call<{ dissolved: true }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}`, 'DELETE'),
   projectRules: (projectId: string) => call<{ rules: SpecRules; changed: string[]; defaults: SpecRules }>(projectId, '/spec-rules'),

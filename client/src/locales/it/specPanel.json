@@ -470,7 +470,9 @@
     "launchDialog": {
       "title": "Lancia la catena",
       "description": "L’agente costruisce ogni Spec da solo, una dopo l’altra: la successiva parte quando la precedente è consegnata e i suoi controlli passano. Condividono un ramo e finiscono in un’unica pull request. Queste regole valgono per tutte le Spec.",
-      "confirm": "Lancia"
+      "confirm": "Lancia",
+      "engine": "Chi costruisce le sue Spec",
+      "engineHint": "All’inizio, l’agente della missione che l’ha pianificata. Vale per ogni Spec non ancora iniziata."
     },
     "renameDialog": {
       "title": "Rinomina la catena",

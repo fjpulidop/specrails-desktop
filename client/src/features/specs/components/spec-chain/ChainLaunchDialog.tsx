@@ -1,5 +1,6 @@
 // Launching a chain: the agent builds its Specs alone, one after another. The rules are
-// set here once, by the person, and go for every Spec that has not started.
+// set here once, by the person, and go for every Spec that has not started; so does who
+// builds them (provider, model, effort), the mission's agent that planned it to begin with.
 
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -7,6 +8,10 @@ import { Loader2 } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../../components/ui/dialog'
 import { specApi } from '../../lib/spec-record-api'
+import { AgentRuntimeSelector } from '../../../missions/components/AgentRuntimeSelector'
+import { useAgentProviderCatalog } from '../../../missions/components/useAgentProviderCatalog'
+import { useAvailableProviders } from '../../../providers/hooks/useAvailableProviders'
+import { defaultReasoningEffortForProvider, isPublicProvider, reasoningEffortsForProvider } from '../../../providers/lib/provider-capabilities'
 import { SPEC_RULE_NAMES, type SpecChain, type SpecRuleName, type SpecRules } from '../../lib/spec-record'
 import { rulesAreValid, SpecRulesEditor } from '../spec-panel/SpecRulesEditor'
 import { useSpecAction } from '../spec-panel/spec-actions'
@@ -23,19 +28,35 @@ export function ChainLaunchDialog({ open, onOpenChange, projectId, chain, onLaun
   const { t } = useTranslation('specPanel')
   const [project, setProject] = useState<SpecRules | null>(null)
   const [rules, setRules] = useState<SpecRules | null>(null)
+  const { t: tAgent } = useTranslation('agent')
   const { busy, run } = useSpecAction()
+  // Who builds its Specs: chosen here, starting from the agent that would build them now.
+  const [engine, setEngine] = useState<{ provider: string; model?: string; effort?: string } | null>(null)
+  const { availableIds, labels } = useAvailableProviders()
+  // While the catalogs load (or when one cannot be read), what is known so far is used.
+  const known = availableIds ?? []
+  const provider = engine?.provider ?? chain.builtBy?.provider ?? known.find(isPublicProvider) ?? 'claude'
+  const catalog = useAgentProviderCatalog(provider)
+  const models = catalog.models ?? []
+  const model = engine?.model ?? models.find((entry) => entry.default)?.value ?? models[0]?.value ?? ''
+  const modelEfforts = reasoningEffortsForProvider(provider, model) as readonly string[]
+  const efforts = (catalog.efforts ?? []).filter((level) => modelEfforts.includes(level))
+  // The effort asked for stays while the catalog loads or names no tiers; once it does, only one the model offers.
+  const effort = engine?.effort && (catalog.status !== 'ready' || !efforts.length || efforts.includes(engine.effort)) ? engine.effort : defaultReasoningEffortForProvider(provider, model) ?? ''
+  const providers = [provider, ...known].filter((id, index, all) => isPublicProvider(id) && all.indexOf(id) === index)
   // Each opening starts from the project's rules.
   useEffect(() => {
     if (!open) return
     let live = true
     setRules(null)
+    setEngine(chain.builtBy ?? null)
     void specApi.projectRules(projectId).then((read) => { if (live) { setProject(read.rules); setRules(read.rules) } }, () => undefined)
     return () => { live = false }
   }, [open, projectId])
 
   const confirm = (): void => {
     void run('launch-chain', async () => {
-      await specApi.launchChain(projectId, chain.id, rules && project ? chainRules(rules, project) : undefined)
+      await specApi.launchChain(projectId, chain.id, rules && project ? chainRules(rules, project) : undefined, { provider, ...(model ? { model } : {}), ...(effort ? { effort } : {}) })
       onOpenChange(false)
       onLaunched?.()
     })
@@ -49,6 +70,18 @@ export function ChainLaunchDialog({ open, onOpenChange, projectId, chain, onLaun
           <DialogDescription>{t('chain.launchDialog.description')}</DialogDescription>
         </DialogHeader>
         <DialogBody className="py-1">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border/50 pb-2.5 pt-1" data-testid="chain-launch-engine">
+            <div className="min-w-[12rem] flex-1">
+              <p className="text-label text-foreground">{t('chain.launchDialog.engine')}</p>
+              <p className="text-caption text-muted-foreground">{t('chain.launchDialog.engineHint')}</p>
+            </div>
+            <AgentRuntimeSelector provider={provider} providers={providers.map((value) => ({ value, label: tAgent(`provider.${value}`, { defaultValue: labels?.[value] ?? value }) }))}
+              models={models} model={model} efforts={efforts} effort={effort} defaultEffort={defaultReasoningEffortForProvider(provider, model) ?? ''}
+              status={catalog.status} customModelAliases={catalog.customModelAliases}
+              onProvider={(value) => setEngine({ provider: value })}
+              onModel={(value) => setEngine({ provider, model: value })}
+              onEffort={(value) => setEngine({ provider, ...(model ? { model } : {}), ...(value ? { effort: value } : {}) })} />
+          </div>
           {rules && (
             <>
               {/* The limit is each Spec's own, not the chain's: worded as the project's rule is, "on each Spec". */}

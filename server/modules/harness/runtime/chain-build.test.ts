@@ -161,6 +161,25 @@ describe('a chain, as it is built', () => {
     expect(env.verification.baseline).toHaveBeenCalledTimes(1)
   })
 
+  it('gives each Spec the agent of the mission that planned the chain when the person chose none, and says who builds it', async () => {
+    const asked: Array<string | undefined> = []
+    env = { ...env, chainEngine: conversationId => { asked.push(conversationId); return conversationId === 'mission-codex' ? { provider: 'codex', model: 'gpt-5', effort: 'high' } : { provider: 'claude' } } }
+    const first = spec('First'), second = spec('Second')
+    const planned = createChain(env, { name: 'Plan', specs: [first, second], conversationId: 'mission-codex' })
+    expect(chainView(env, planned).builtBy).toEqual({ provider: 'codex', model: 'gpt-5', effort: 'high' })
+    const deps = startDeps()
+    await startChainMember(env, launchChainByPerson(env, planned.id).chain, loadSpec(env, first).record, deps)
+    expect(deps.openConversation).toHaveBeenCalledWith(expect.objectContaining({ id: first }), { provider: 'codex', model: 'gpt-5', effort: 'high' })
+    expect(asked).toContain('mission-codex')
+    // What the person chose wins over the mission's.
+    holdChainByPerson(env, planned.id)
+    const chosen = launchChainByPerson(env, planned.id, { engine: { provider: 'claude', model: 'opus', effort: 'max' } }).chain
+    expect(chainView(env, chosen).builtBy).toEqual({ provider: 'claude', model: 'opus', effort: 'max' })
+    // A chain no mission planned: the project's own.
+    const loose = createChain(env, { name: 'Loose', specs: [spec('Third')] })
+    expect(chainView(env, loose).builtBy).toEqual({ provider: 'claude' })
+  })
+
   it('starts every later Spec in the same checkout, from the commit the branch stands on at that moment', async () => {
     const first = spec('First'), second = spec('Second')
     const chain = launchChainByPerson(env, createChain(env, { name: 'Milestone 1', specs: [first, second] }).id).chain

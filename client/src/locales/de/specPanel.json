@@ -470,7 +470,9 @@
     "launchDialog": {
       "title": "Kette starten",
       "description": "Der Agent baut jede Spec allein, eine nach der anderen: Die nächste beginnt, wenn die vorige geliefert ist und ihre Prüfungen bestehen. Sie teilen sich einen Branch und enden in einem einzigen Pull Request. Diese Regeln gelten für jede Spec.",
-      "confirm": "Starten"
+      "confirm": "Starten",
+      "engine": "Wer ihre Specs baut",
+      "engineHint": "Zunächst der Agent der Mission, die sie geplant hat. Gilt für jede Spec, die noch nicht begonnen hat."
     },
     "renameDialog": {
       "title": "Kette umbenennen",

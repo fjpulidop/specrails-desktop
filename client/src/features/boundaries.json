@@ -114,6 +114,7 @@
     "publicEntries": [
       "components/AgentBrowserCaptureHost.tsx",
       "components/AgentModeSurface.tsx",
+      "components/AgentRuntimeSelector.tsx",
       "components/AgentWorkspaceSidebar.tsx",
       "components/MissionAttentionMark.tsx",
       "components/MissionConversationMenu.tsx",
@@ -123,6 +124,7 @@
       "components/MissionWindowSurface.tsx",
       "components/NewMissionButton.tsx",
       "components/run-primary.tsx",
+      "components/useAgentProviderCatalog.ts",
       "context/AgentChatContext.tsx",
       "context/AgentWorkspaceContext.tsx",
       "context/MissionExtensionsContext.tsx",
@@ -277,7 +279,8 @@
       "code",
       "integrations",
       "missions",
-      "projects"
+      "projects",
+      "providers"
     ]
   },
   "subscription-usage": {

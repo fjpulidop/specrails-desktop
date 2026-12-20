@@ -17,7 +17,7 @@ import { deliveryTitle } from '../../specs/domain/spec-delivery'
 import { listSpecChains, readSpecChain, specRecordDir, writeSpecChain } from '../../specs/runtime/spec-record-store'
 import type { SpecChange } from '../../specs/runtime/spec-records'
 import type { BuildEnv } from './build-service'
-import { chainOf, chainRecords } from './chain-service'
+import { chainEngineOf, chainOf, chainRecords } from './chain-service'
 import type { SharedDelivery } from './deliver-service'
 import { resetRailState } from './rail-supervisor'
 import { readSpecWorkspace, writeSpecWorkspace, type SpecWorkspace } from './spec-workspace'
@@ -82,7 +82,8 @@ export async function startChainMember(env: BuildEnv, chain: SpecChain, record: 
       options = { branch: await deps.branchFor(chain) }
     }
   }
-  const conversationId = await deps.openConversation(record, chain.engine)
+  // Who builds it: the agent the person chose for the chain, else the mission's that planned it, else the project's.
+  const conversationId = await deps.openConversation(record, chainEngineOf(env, chain))
   const started = await startBuild(env, record.id, 'alone', deps, conversationId, options)
   resetRailState(env, record.id)
   // What the checks say before this Spec changes anything: the ground it starts from.

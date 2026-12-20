@@ -470,7 +470,9 @@
     "launchDialog": {
       "title": "启动这条链",
       "description": "代理独自依次构建每个 Spec：前一个已交付且检查通过后，下一个才开始。它们共用一个分支，最终合为一个 pull request。这些规则适用于每个 Spec。",
-      "confirm": "启动"
+      "confirm": "启动",
+      "engine": "由谁构建其 Spec",
+      "engineHint": "默认是规划该链的任务的代理。适用于每个尚未开始的 Spec。"
     },
     "renameDialog": {
       "title": "重命名这条链",

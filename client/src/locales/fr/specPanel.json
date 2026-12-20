@@ -470,7 +470,9 @@
     "launchDialog": {
       "title": "Lancer la chaîne",
       "description": "L’agent construit chaque Spec seul, l’une après l’autre : la suivante démarre quand la précédente est livrée et que ses vérifications passent. Elles partagent une branche et aboutissent à une seule pull request. Ces règles valent pour toutes les Specs.",
-      "confirm": "Lancer"
+      "confirm": "Lancer",
+      "engine": "Qui construit ses Specs",
+      "engineHint": "Au départ, l’agent de la mission qui l’a planifiée. Vaut pour chaque Spec qui n’a pas commencé."
     },
     "renameDialog": {
       "title": "Renommer la chaîne",

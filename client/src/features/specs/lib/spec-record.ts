@@ -220,6 +220,8 @@ export interface SpecChain {
   /** The conversation whose plan it is. */
   conversationId?: string
   engine?: { provider: string; model?: string; effort?: string }
+  /** Who builds its Specs: the agent the person chose, else the one of the mission that planned it, else the project's. */
+  builtBy?: { provider: string; model?: string; effort?: string }
   /** Why Specrails itself held it. */
   heldReason?: string
   createdAt: string

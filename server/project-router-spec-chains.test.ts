@@ -7,6 +7,7 @@ import request from 'supertest'
 import { createProjectRouter } from './project-router'
 import { initDb } from './db'
 import { initDesktopDb } from './desktop-db'
+import { createAgentConversation } from './modules/agents/runtime/agent-store'
 import type { ProjectRegistry, ProjectContext } from './project-registry'
 import { applyReaderPass, saveSpec } from './modules/specs/domain/spec-record'
 import { readSpecRecord, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
@@ -30,12 +31,14 @@ function createApp(): express.Express {
     broadcast,
     dailyBudgetRejection: () => spentLimit,
   } as unknown as ProjectContext
-  const registry = { desktopDb: initDesktopDb(':memory:'), getContext: vi.fn(() => ctx), getContextByPath: vi.fn(() => undefined), touchProject: vi.fn(), listContexts: vi.fn(() => [ctx]) } as unknown as ProjectRegistry
+  desktopDb = initDesktopDb(':memory:')
+  const registry = { desktopDb, getContext: vi.fn(() => ctx), getContextByPath: vi.fn(() => undefined), touchProject: vi.fn(), listContexts: vi.fn(() => [ctx]) } as unknown as ProjectRegistry
   const server = express()
   server.use(express.json())
   server.use('/api/projects', createProjectRouter(registry))
   return server
 }
+let desktopDb: ReturnType<typeof initDesktopDb>
 /** A Spec with one accepted criterion: an Intent, or saved as the reader and the person would leave it. */
 async function spec(title: string, saved = true): Promise<number> {
   const presented = await request(app).post(`${api}/spec-intents`).send({ by: 'person', title, problem: 'P', outcome: 'O', criteria: [{ text: 'It is there.' }] })
@@ -97,6 +100,20 @@ describe('chains of Specs', () => {
     expect([skipped.status, skipped.body.error]).toEqual([409, 'missing-field'])
     const homeless = await request(app).post(`${api}/spec-intents`).send({ by: 'agent', title: 'x', step: 2 })
     expect([homeless.status, homeless.body.error]).toEqual([409, 'missing-field'])
+  })
+
+  it('say who builds their Specs: the agent of the mission that planned them, as it is set now, unless the person chose one', async () => {
+    const mission = createAgentConversation(desktopDb, { provider: 'codex', model: 'gpt-5', reasoningEffort: 'high', pinnedProjectId: 'proj-1', title: 'Tetris 3D' })
+    const step = (body: Record<string, unknown>) => request(app).post(`${api}/spec-intents`).send({ conversationId: mission.id, by: 'agent', problem: 'P', outcome: 'O', criteria: [{ text: 'It is there.' }], ...body })
+    await step({ title: 'Engine', step: 1 })
+    const plan = (await step({ title: 'Camera', step: 2, plan: 'Tetris 3D' })).body.plan
+    expect(plan.builtBy).toEqual({ provider: 'codex', model: 'gpt-5', effort: 'high' })
+    expect((await request(app).get(`${api}/spec-chains/${plan.id}`)).body.chain.builtBy).toEqual({ provider: 'codex', model: 'gpt-5', effort: 'high' })
+    // A chain no mission planned is built by the project's own provider; one the person chose for, by that one.
+    const loose = (await request(app).post(`${api}/spec-chains`).send({ name: 'Loose', specs: [await spec('A')] })).body.chain
+    expect(loose.builtBy).toBeUndefined()
+    const chosen = await request(app).put(`${api}/spec-chains/${loose.id}`).send({ engine: { provider: 'claude', model: 'opus' } })
+    expect(chosen.body.chain.builtBy).toEqual({ provider: 'claude', model: 'opus' })
   })
 
   it('are listed with what is still to do first, and a Spec says why it stopped only while it is stopped', async () => {

@@ -470,7 +470,9 @@
     "launchDialog": {
       "title": "Lanzar la cadena",
       "description": "El agente construye cada Spec solo, una tras otra: la siguiente arranca cuando la anterior está entregada y sus comprobaciones pasan. Comparten una rama y acaban en una sola pull request. Estas reglas valen para todas las Specs.",
-      "confirm": "Lanzar"
+      "confirm": "Lanzar",
+      "engine": "Quién construye sus Specs",
+      "engineHint": "Para empezar, el agente de la misión que la planeó. Vale para cada Spec que no ha empezado."
     },
     "renameDialog": {
       "title": "Renombrar la cadena",

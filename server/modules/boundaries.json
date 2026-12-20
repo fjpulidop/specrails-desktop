@@ -931,6 +931,7 @@
         "crypto"
       ],
       "runtime/build-service.ts": [
+        "../../specs/domain/spec-chain",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
         "../../specs/runtime/spec-records",

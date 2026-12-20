@@ -116,16 +116,19 @@ describe('a chain, as it is shown', () => {
   })
 
   it('opens the launch dialog on the project\'s rules and sends what the person changed', async () => {
-    const { calls } = card(chainOf())
+    // Planned by a mission on Codex: that agent builds its Specs unless the person picks another.
+    const { calls } = card(chainOf({ builtBy: { provider: 'codex', model: 'gpt-5', effort: 'high' } }))
     fireEvent.click(screen.getByTestId('chain-launch'))
     const dialog = await screen.findByTestId('chain-launch-dialog')
     expect(dialog).toHaveTextContent('The agent builds each Spec alone, one after another')
+    expect(within(dialog).getByTestId('chain-launch-engine')).toHaveTextContent('Who builds its Specs')
+    expect(within(dialog).getByTestId('agent-runtime-selector')).toBeInTheDocument()
     const minutes = await within(dialog).findByTestId('spec-rule-minutes')
     fireEvent.change(minutes, { target: { value: '20' } })
     fireEvent.click(screen.getByTestId('chain-launch-confirm'))
     await waitFor(() => expect(last(calls)).toMatchObject({ method: 'POST', path: '/spec-chains/K1/launch' }))
     // A rule that says what the project says goes back to the project's; the one that moved is set.
-    expect(last(calls)!.body).toEqual({ rules: { budget: { minutes: 20, spendUsd: null }, machine: null, keepTheBar: null, personOnly: null, noProgress: null, specrailsFailure: null } })
+    expect(last(calls)!.body).toEqual({ rules: { budget: { minutes: 20, spendUsd: null }, machine: null, keepTheBar: null, personOnly: null, noProgress: null, specrailsFailure: null }, engine: { provider: 'codex', model: 'gpt-5', effort: 'high' } })
     await waitFor(() => expect(screen.queryByTestId('chain-launch-dialog')).toBeNull())
     expect(chainRules(RULES, RULES)).toEqual({ budget: null, machine: null, keepTheBar: null, personOnly: null, noProgress: null, specrailsFailure: null })
   })

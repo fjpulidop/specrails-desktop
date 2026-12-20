@@ -64,8 +64,20 @@ export function readProjectChecks(project: { slug: string; path: string }): { ch
 }
 
 /** What building a Spec of this project needs: where it is kept, and how its checks are run. */
-export function buildEnvOf(project: { id: string; slug: string; path: string }, ticketStorePath: string, desktopDb: Parameters<typeof specModelCallRecorder>[0], onStateMoved?: BuildEnv['onStateMoved']): BuildEnv {
-  return { projectHome: projectHomeDir(project.slug), ticketStorePath, verification: coreVerification, projectChecks: () => readProjectChecks(project), noteModelCall: specModelCallRecorder(desktopDb, project.id), ...(onStateMoved ? { onStateMoved } : {}) }
+export function buildEnvOf(project: { id: string; slug: string; path: string; provider?: string }, ticketStorePath: string, desktopDb: Parameters<typeof specModelCallRecorder>[0], onStateMoved?: BuildEnv['onStateMoved']): BuildEnv {
+  return { projectHome: projectHomeDir(project.slug), ticketStorePath, verification: coreVerification, projectChecks: () => readProjectChecks(project), noteModelCall: specModelCallRecorder(desktopDb, project.id), chainEngine: chainEngineFrom(desktopDb, project), ...(onStateMoved ? { onStateMoved } : {}) }
+}
+
+/**
+ * Who builds the Specs of a chain the person chose nobody for: the agent of the mission that planned it,
+ * as it is set now (its provider, model and effort), else the project's own provider.
+ */
+export function chainEngineFrom(desktopDb: Parameters<typeof getAgentConversation>[0], project: { provider?: string }): NonNullable<BuildEnv['chainEngine']> {
+  return conversationId => {
+    const planner = conversationId ? getAgentConversation(desktopDb, conversationId) : undefined
+    if (planner?.provider) return { provider: planner.provider, ...(planner.model ? { model: planner.model } : {}), ...(planner.reasoning_effort ? { effort: planner.reasoning_effort } : {}) }
+    return project.provider ? { provider: project.provider } : undefined
+  }
 }
 
 /** How the checkouts of a Spec are cut in this project. */

@@ -2,12 +2,12 @@ import { createBuildTurnContext } from './modules/harness/runtime/build-turns'
 import { createRailPorts, startRailSupervisor } from './modules/harness/runtime/rail-ports'
 import { runningJob } from './modules/harness/runtime/running-jobs'
 import { startChainMember, type ChainPorts } from './modules/harness/runtime/chain-build'
-import { chainView } from './modules/harness/runtime/chain-service'
+import { chainEngineOf, chainView } from './modules/harness/runtime/chain-service'
 import { chainBranchName, freeBranchName, headOf, setAsideUncommitted } from './spec-chain-host'
 import { defaultGitRunner } from './worktree-manager'
 import { coreVerification } from './modules/harness/runtime/core-verification'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
-import { buildStartDeps, readProjectChecks } from './project-router-tickets-build'
+import { buildStartDeps, chainEngineFrom, readProjectChecks } from './project-router-tickets-build'
 import { summarizeSpec, type SpecChange } from './modules/specs/runtime/spec-records'
 import { specModelCallRecorder } from './spec-model-calls'
 import { projectHomeDir } from './install-config-path'
@@ -998,7 +998,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   const harnessEnv = (projectId: string): BuildEnv | null => {
     const context = registry.getContext(projectId)
     if (!context) return null
-    return { projectHome: projectHomeDir(context.project.slug), ticketStorePath: resolveProjectTicketsPath({ slug: context.project.slug, path: context.project.path }), verification: coreVerification, projectChecks: () => readProjectChecks(context.project), noteModelCall: specModelCallRecorder(registry.desktopDb, context.project.id), onStateMoved: specStateEffects(context) }
+    return { projectHome: projectHomeDir(context.project.slug), ticketStorePath: resolveProjectTicketsPath({ slug: context.project.slug, path: context.project.path }), verification: coreVerification, projectChecks: () => readProjectChecks(context.project), noteModelCall: specModelCallRecorder(registry.desktopDb, context.project.id), chainEngine: chainEngineFrom(registry.desktopDb, context.project as { provider?: string }), onStateMoved: specStateEffects(context) }
   }
   const flowTurnContext = createBuildTurnContext({
     conversationProject: (conversationId) => getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id ?? null,
@@ -1058,7 +1058,9 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     start: async (projectId, env, chain, record) => {
       const context = registry.getContext(projectId)
       if (!context) throw new Error('The project is not loaded.')
-      const provider = chain.engine?.provider ?? (context.project as { provider?: string }).provider ?? 'claude'
+      // Who builds it: the agent the person chose, else the one of the mission that planned the chain, else the project's.
+      const engine = chainEngineOf(env, chain)
+      const provider = engine?.provider ?? (context.project as { provider?: string }).provider ?? 'claude'
       const started = await startChainMember(env, chain, record, {
         ...buildStartDeps(context, record.id, provider),
         head: (checkoutPath) => headOf(defaultGitRunner, checkoutPath),

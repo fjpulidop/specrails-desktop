@@ -15,6 +15,7 @@ load every UI component. Changes to this surface require updating the boundary m
 
 - [components/AgentBrowserCaptureHost.tsx](components/AgentBrowserCaptureHost.tsx)
 - [components/AgentModeSurface.tsx](components/AgentModeSurface.tsx)
+- [components/AgentRuntimeSelector.tsx](components/AgentRuntimeSelector.tsx)
 - [components/AgentWorkspaceSidebar.tsx](components/AgentWorkspaceSidebar.tsx)
 - [components/MissionAttentionMark.tsx](components/MissionAttentionMark.tsx)
 - [components/MissionConversationMenu.tsx](components/MissionConversationMenu.tsx)
@@ -24,6 +25,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/MissionWindowSurface.tsx](components/MissionWindowSurface.tsx)
 - [components/NewMissionButton.tsx](components/NewMissionButton.tsx)
 - [components/run-primary.tsx](components/run-primary.tsx)
+- [components/useAgentProviderCatalog.ts](components/useAgentProviderCatalog.ts)
 - [context/AgentChatContext.tsx](context/AgentChatContext.tsx)
 - [context/AgentWorkspaceContext.tsx](context/AgentWorkspaceContext.tsx)
 - [context/MissionExtensionsContext.tsx](context/MissionExtensionsContext.tsx)

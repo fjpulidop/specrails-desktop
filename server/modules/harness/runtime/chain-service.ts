@@ -69,6 +69,8 @@ export interface ChainView extends ChainProgress {
   branch?: string
   /** Its pull request, once the first one was delivered to a remote. */
   prUrl?: string
+  /** Who builds its Specs: the agent the person chose, else the one of the mission that planned it, else the project's. */
+  builtBy?: SpecChain['engine']
   members: ChainMemberView[]
 }
 
@@ -77,11 +79,12 @@ export function chainView(env: BuildEnv, chain: SpecChain): ChainView {
   const members = entries.map(entry => entry.member)
   const branch = entries.map(entry => readSpecWorkspace(env.projectHome, entry.record.id)?.repositories[0]?.branch).find(Boolean)
   const prUrl = entries.map(entry => entry.record.delivery?.prUrl).filter(Boolean).at(-1)
+  const builtBy = chainEngineOf(env, chain)
   return {
     id: chain.id, name: chain.name, state: chain.state, ...chainProgress(chain, members),
     ...(chain.conversationId ? { conversationId: chain.conversationId } : {}), ...(chain.engine ? { engine: chain.engine } : {}), ...(chain.heldReason ? { heldReason: chain.heldReason } : {}),
     createdAt: chain.createdAt, updatedAt: chain.updatedAt, ...(chain.launchedAt ? { launchedAt: chain.launchedAt } : {}), ...(chain.doneAt ? { doneAt: chain.doneAt } : {}),
-    ...(branch ? { branch } : {}), ...(prUrl ? { prUrl } : {}),
+    ...(branch ? { branch } : {}), ...(prUrl ? { prUrl } : {}), ...(builtBy ? { builtBy } : {}),
     members: entries.map(({ record, member }) => {
       const criteria = activeCriteria(record)
       const place = chainPlace(chain, members, record.id)
@@ -96,6 +99,11 @@ export function chainView(env: BuildEnv, chain: SpecChain): ChainView {
     }),
   }
 }
+/** Who builds the Specs of a chain: the agent the person chose for it, else the mission's that planned it, else the project's. */
+export function chainEngineOf(env: BuildEnv, chain: Pick<SpecChain, 'engine' | 'conversationId'>): SpecChain['engine'] {
+  return chain.engine ?? env.chainEngine?.(chain.conversationId)
+}
+
 /** The chains of a project, in the order every client lists them (see `chainListOrder`). */
 export function chainViews(env: BuildEnv): ChainView[] { return listSpecChains(env.projectHome).map(chain => chainView(env, chain)).sort(chainListOrder) }
 

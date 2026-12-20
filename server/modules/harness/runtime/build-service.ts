@@ -12,6 +12,7 @@ import { SpecRecordError, activeCriteria, amend, deliveryGaps, markProofsPassed,
 import { changeSpec, loadSpec, specRules, summarizeSpec, type SpecChange, type SpecRecordsEnv, type SpecSummary } from '../../specs/runtime/spec-records'
 import { standingOf, type CheckCommand, type VerificationRequest, type VerificationResult, type VerificationStanding } from '../domain/verification'
 import type { CoreVerification } from './core-verification'
+import type { ChainEngine } from '../../specs/domain/spec-chain'
 import { HarnessFailure } from './harness-failure'
 import { effectiveBase } from './change-measure'
 import { checkoutExclusions, mergeFlakeHistory, readFlakeHistory, readSpecWorkspace, readStoredVerification, storeVerification, type SpecWorkspace } from './spec-workspace'
@@ -21,6 +22,11 @@ export interface BuildEnv extends SpecRecordsEnv {
   verification: CoreVerification
   /** The project's own checks and the commands that prepare a fresh checkout. */
   projectChecks: () => { checks: CheckCommand[]; setup: CheckCommand[] }
+  /**
+   * Who builds the Specs of a chain the person chose nobody for: the agent of the mission that planned it
+   * (`conversationId`, its provider, model and effort), else the project's own provider.
+   */
+  chainEngine?: (conversationId: string | undefined) => ChainEngine | undefined
 }
 export interface RunOptions { onProgress?: (line: string) => void }
 
