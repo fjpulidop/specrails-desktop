@@ -110,7 +110,7 @@ export function validateTicketRepositoryIds(project: RepositoryProject, value: u
   return [...value] as string[]
 }
 
-interface InspectedRepositoryInput extends ProjectRepositoryInput {
+export interface InspectedRepositoryInput extends ProjectRepositoryInput {
   canonicalKey: string
   gitIdentity: string | null
   kind: 'git' | 'folder'
