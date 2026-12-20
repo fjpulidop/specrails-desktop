@@ -9,7 +9,8 @@ import type { PrMergeability, PrMergeOutcome, PrMergeState } from '../../deliver
 import type { BuildEnv } from './build-service'
 import { createChain, launchChainByPerson } from './chain-service'
 import { presentIntent } from './intent-service'
-import { chainMergeView, closeMergedBy, combineMerge, mergeChain, mergeSpec, specMergeView, type MergePorts } from './spec-merge'
+import { chainMergeView, closeMergedBy, combineMerge, mergeChain, mergeSpec, resolveChain, resolveSpec, specMergeView, type MergePorts, type ResolvePorts } from './spec-merge'
+import { readRailState } from './rail-supervisor'
 
 let root: string, env: BuildEnv
 const PR = (n: number) => `https://github.com/acme/app/pull/${n}`
@@ -27,10 +28,10 @@ const deliver = (id: number, ...urls: string[]): void => {
 const finishRail = (id: number): void => { fs.writeFileSync(path.join(specRecordDir(env.projectHome, id), 'supervisor.json'), JSON.stringify({ started: true, finished: true, turnsSeen: 1, idleTurns: 0, told: {}, harnessFailures: 0, log: [] })) }
 
 /** GitHub as the test says it stands: one state per pull request; merging moves a ready one to merged, unless told to refuse. */
-function github(states: Record<string, PrMergeState>, refuse: Record<string, PrMergeOutcome> = {}) {
+function github(states: Record<string, PrMergeState>, refuse: Record<string, PrMergeOutcome> = {}, heads: Record<string, string> = {}) {
   const asked: string[] = []
   const ports: MergePorts = {
-    read: async url => ({ url, number: Number(url.split('/').pop()), state: states[url] ?? 'unknown', draft: true, headSha: HEAD(Number(url.split('/').pop())), base: 'main' } satisfies PrMergeability),
+    read: async url => ({ url, number: Number(url.split('/').pop()), state: states[url] ?? 'unknown', draft: true, headSha: heads[url] ?? HEAD(Number(url.split('/').pop())), base: 'main', failing: states[url] === 'checks-failing' ? ['test'] : [] } satisfies PrMergeability),
     merge: async (url, head) => {
       asked.push(`${url}@${head}`)
       if (refuse[url]) return refuse[url]!
@@ -51,7 +52,7 @@ afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
 
 describe('whether a Spec can be merged', () => {
   it('names the one reason that holds it the most, and is ready only when every pull request is', () => {
-    const pr = (state: PrMergeState): PrMergeability => ({ url: state, number: 1, state, draft: false, headSha: null, base: 'main' })
+    const pr = (state: PrMergeState): PrMergeability => ({ url: state, number: 1, state, draft: false, headSha: null, base: 'main', failing: [] })
     expect(combineMerge([pr('ready'), pr('ready')]).state).toBe('ready')
     expect(combineMerge([pr('merged'), pr('ready')]).state).toBe('ready')
     expect(combineMerge([pr('merged'), pr('merged')]).state).toBe('merged')
@@ -149,5 +150,74 @@ describe('closeMergedBy', () => {
     expect(closeMergedBy(env, new Set([PR(1)])).map(change => change.record.id)).toEqual([all])
     expect(closeMergedBy(env, new Set())).toEqual([])
     expect([loadSpec(env, part).record.state, loadSpec(env, other).record.state]).toEqual(['delivered', 'delivered'])
+  })
+})
+
+describe('asking the agent to put a delivery right', () => {
+  const ask = (states: Record<string, PrMergeState>, heads: Record<string, string> = {}, busy = false) => {
+    const said: Array<{ conversationId: string; text: string; key: string }> = []
+    let now = Date.parse('2026-12-20T00:00:00.000Z')
+    const gh = github(states, {}, heads)
+    const ports: ResolvePorts = { ...gh.ports, busy: () => busy, now: () => new Date(now), say: (conversationId, text, key) => { said.push({ conversationId, text, key }) } }
+    return { ports, said, later: (ms: number) => { now += ms } }
+  }
+  const withConversation = (id: number, conversationId: string): void => { changeSpec(env, id, record => ({ ...record, conversationId })) }
+
+  it('names whose agent can put right a conflict, failing checks or a branch behind, and nobody for what the repository asks', async () => {
+    const id = spec('Conflicted'); deliver(id, PR(1)); withConversation(id, 'conv-1')
+    for (const state of ['conflict', 'checks-failing', 'behind'] as const) expect(await specMergeView(env, id, ask({ [PR(1)]: state }).ports)).toMatchObject({ state: 'waiting', reason: state, resolver: id })
+    for (const state of ['needs-review', 'blocked', 'checks-pending'] as const) expect((await specMergeView(env, id, ask({ [PR(1)]: state }).ports)).resolver).toBeUndefined()
+    await expect(resolveSpec(env, 'p1', id, ask({ [PR(1)]: 'needs-review' }).ports)).rejects.toMatchObject({ code: 'not-mergeable' })
+    // A delivery with no conversation has no agent to ask.
+    const orphan = spec('Orphan'); deliver(orphan, PR(2))
+    expect((await specMergeView(env, orphan, ask({ [PR(2)]: 'conflict' }).ports)).resolver).toBeUndefined()
+  })
+
+  it('asks it once, in its own conversation, with what to do and the yes to deliver again; it is at it until the pull request moves', async () => {
+    const id = spec('Conflicted'); deliver(id, PR(1)); withConversation(id, 'conv-1')
+    const { ports, said, later } = ask({ [PR(1)]: 'conflict' })
+    expect(await resolveSpec(env, 'p1', id, ports)).toMatchObject({ resolving: { reason: 'conflict', spec: id } })
+    expect(said).toHaveLength(1)
+    expect(said[0]).toMatchObject({ conversationId: 'conv-1', key: `resolve:p1:${id}:conflict:${HEAD(1)}` })
+    expect(said[0]!.text).toContain(PR(1))
+    expect(said[0]!.text).toContain('with a merge (never a rebase')
+    expect(said[0]!.text).toContain('call deliver')
+    expect(said[0]!.text).toContain('already said yes')
+    // Asked again while it is at it: not asked twice.
+    expect(await resolveSpec(env, 'p1', id, ports)).toMatchObject({ resolving: { spec: id } })
+    expect(said).toHaveLength(1)
+    // The supervisor watches what it delivers next, and the automatic wake knows it was asked.
+    expect(readRailState(env, id)).toMatchObject({ resolving: { reason: 'conflict', head: HEAD(1) }, conflictFor: HEAD(1), finished: false, log: [{ code: 'woken-conflict', detail: 'Asked by the person (conflict).' }] })
+    expect((await specMergeView(env, id, ports)).resolving).toEqual({ reason: 'conflict', spec: id })
+    // Its turn ended long ago and nothing moved: it can be asked again.
+    later(21 * 60 * 1000)
+    expect((await specMergeView(env, id, ports)).resolving).toBeUndefined()
+    // It pushed: whatever holds it now is the new head's, not the old ask.
+    const pushed = ask({ [PR(1)]: 'checks-failing' }, { [PR(1)]: 'f'.repeat(40) })
+    expect((await specMergeView(env, id, pushed.ports)).resolving).toBeUndefined()
+  })
+
+  it('keeps it at it while its turn runs, however long', async () => {
+    const id = spec('Slow'); deliver(id, PR(1)); withConversation(id, 'conv-1')
+    const quick = ask({ [PR(1)]: 'checks-failing' })
+    await resolveSpec(env, 'p1', id, quick.ports)
+    expect(quick.said[0]!.text).toContain('Failing: test.')
+    const busy = ask({ [PR(1)]: 'checks-failing' }, {}, true)
+    busy.later(3 * 60 * 60 * 1000)
+    expect((await specMergeView(env, id, busy.ports)).resolving).toEqual({ reason: 'checks-failing', spec: id })
+  })
+
+  it('asks the agent of the chain\'s Spec that delivered last to put the shared pull request right', async () => {
+    const first = spec('First'), second = spec('Second')
+    createChain(env, { name: 'M', specs: [first, second] })
+    launchChainByPerson(env, 'K1')
+    withConversation(first, 'conv-first'); withConversation(second, 'conv-second')
+    deliver(first, PR(9)); finishRail(first)
+    deliver(second, PR(9)); finishRail(second)
+    const { ports, said } = ask({ [PR(9)]: 'behind' })
+    expect(await chainMergeView(env, 'K1', ports)).toMatchObject({ state: 'waiting', reason: 'behind', resolver: second, chain: 'K1' })
+    expect(await resolveChain(env, 'p1', 'K1', ports)).toMatchObject({ resolving: { reason: 'behind', spec: second } })
+    expect(said.map(item => item.conversationId)).toEqual(['conv-second'])
+    expect(said[0]!.text).toContain('bring your pull request')
   })
 })

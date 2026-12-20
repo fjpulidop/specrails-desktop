@@ -369,6 +369,46 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
       await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('#28 merged into main.'))
     })
 
+    it('asks its agent to resolve what it can put right, and says it is at it until the pull request moves on', async () => {
+      // Desktop remembers the ask: read again, the merge says its agent is at it.
+      let asked = false
+      const merge = () => ({ state: 'waiting', reason: 'conflict', resolver: 7, ...(asked ? { resolving: { reason: 'conflict', spec: 7 } } : {}), pullRequests: [pr('conflict')] })
+      const { calls } = await panel(delivered(), (call) => {
+        if (call.path === '/tickets/7/build/merge') return { body: { merge: merge() } }
+        if (call.path === '/tickets/7/build/resolve') { asked = true; return { body: { merge: merge() } } }
+        return undefined
+      })
+      const row = await screen.findByTestId('spec-merge')
+      expect(row).toHaveTextContent('It conflicts with main.')
+      const button = within(row).getByTestId('spec-merge-action')
+      expect(button).toHaveTextContent('Resolve conflicts')
+      expect(button).toBeEnabled()
+      fireEvent.click(button)
+      await waitFor(() => expect(calls).toEqual([{ method: 'POST', path: '/tickets/7/build/resolve', body: {} }]))
+      await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Asked its agent: you can follow it in its mission.'))
+      await waitFor(() => expect(within(screen.getByTestId('spec-merge')).getByTestId('spec-merge-action')).toHaveTextContent('Resolving conflicts…'))
+      expect(within(screen.getByTestId('spec-merge')).getByTestId('spec-merge-action')).toBeDisabled()
+      expect(screen.getByTestId('spec-merge-resolving')).toHaveTextContent('Its agent is at it, in its mission.')
+    })
+
+    it('names what its agent will do for failing checks and a branch behind, and offers nothing for what the repository asks', async () => {
+      for (const [reason, label] of [['checks-failing', 'Fix the checks'], ['behind', 'Bring up to date']] as const) {
+        const { unmount } = render(<div />)
+        unmount()
+        specStandingStore.reset()
+        await panel(delivered(), (call) => call.path === '/tickets/7/build/merge' ? { body: { merge: { state: 'waiting', reason, resolver: 7, pullRequests: [pr(reason)] } } } : undefined)
+        const rows = await screen.findAllByTestId('spec-merge')
+        expect(within(rows[rows.length - 1]!).getByTestId('spec-merge-action')).toHaveTextContent(label)
+      }
+    })
+
+    it('keeps the merge button off, with no agent to ask, for an approval the repository wants', async () => {
+      await panel(delivered(), (call) => call.path === '/tickets/7/build/merge' ? { body: { merge: { state: 'waiting', reason: 'needs-review', pullRequests: [pr('needs-review')] } } } : undefined)
+      const action = within(await screen.findByTestId('spec-merge')).getByTestId('spec-merge-action')
+      expect(action).toHaveTextContent('Merge')
+      expect(action).toBeDisabled()
+    })
+
     it('says what GitHub answered when it refuses the merge', async () => {
       await panel(delivered(), (call) => {
         if (call.path !== '/tickets/7/build/merge') return undefined

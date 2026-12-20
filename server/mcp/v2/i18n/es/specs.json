@@ -53,5 +53,6 @@
   "refused.reader_marks_other": "Sin guardar: el lector nuevo dejó {{count}} marcas. Usa sus sugerencias, márcalas como «Así está bien» o cambia el Intent.",
   "summary.merge_state": "Fusión de {{target}}: {{state}}.",
   "summary.merged": "{{target}}: {{merged}} pull request(s) fusionadas, {{closed}} Spec(s) cerradas.",
-  "confirm.merge_delivery": "Fusiona {{prs}} en {{base}} para {{target}}, tal como pasaron sus comprobaciones (si es un borrador, antes lo marca como lista)."
+  "confirm.merge_delivery": "Fusiona {{prs}} en {{base}} para {{target}}, tal como pasaron sus comprobaciones (si es un borrador, antes lo marca como lista).",
+  "summary.resolve": "{{target}}: se le ha pedido a su agente que lo arregle ({{reason}})."
 }

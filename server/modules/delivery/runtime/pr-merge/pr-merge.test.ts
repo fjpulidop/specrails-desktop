@@ -25,7 +25,7 @@ const state = async (over: Record<string, unknown>) => (await readPrMergeability
 
 describe('readPrMergeability: what GitHub says, in one reason the person can read', () => {
   it('is ready once the checks passed and nothing else holds it, a draft included', async () => {
-    expect(await readPrMergeability(gh({ 'pr view': [json(view())] }).exec, '/repo', URL_)).toEqual({ url: URL_, number: 28, state: 'ready', draft: true, headSha: HEAD, base: 'main' })
+    expect(await readPrMergeability(gh({ 'pr view': [json(view())] }).exec, '/repo', URL_)).toEqual({ url: URL_, number: 28, state: 'ready', draft: true, headSha: HEAD, base: 'main', failing: [] })
     expect(await state({ isDraft: false, mergeStateStatus: 'CLEAN' })).toBe('ready')
     // A repository with no checks at all.
     expect(await state({ isDraft: false, mergeStateStatus: 'CLEAN', statusCheckRollup: [] })).toBe('ready')

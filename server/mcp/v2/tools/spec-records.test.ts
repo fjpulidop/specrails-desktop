@@ -177,6 +177,15 @@ describe('specrails_specs(record)', () => {
     const calls = api.mock.calls.length
     await expect(action.handler(ctx({ firstPartyAgent: true }), { ref: 'spec:proj/7', options: { op: 'merge' } })).rejects.toMatchObject({ code: 'unauthorized' })
     expect(api.mock.calls.length).toBe(calls)
+    // Asking the agent to put it right: the person's, a turn of an agent.
+    expect(action.tier({ ref: 'spec:proj/7', options: { op: 'resolve' } })).toBe('ai-spawn')
+    api.mockResolvedValue({ merge: { state: 'waiting', reason: 'conflict', resolver: 7, resolving: { reason: 'conflict', spec: 7 }, pullRequests: [] } })
+    const asked = await action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'resolve' } }) as { data: unknown }
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'POST', '/projects/p1/tickets/7/build/resolve', {})
+    expect(asked.data).toMatchObject({ ref: 'spec:proj/7', merge: { resolving: { spec: 7 } } })
+    await action.handler(ctx(), { options: { op: 'resolve', chain: 'K1' } })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'POST', '/projects/p1/spec-chains/K1/resolve', {})
+    await expect(action.handler(ctx({ firstPartyAgent: true }), { ref: 'spec:proj/7', options: { op: 'resolve' } })).rejects.toMatchObject({ code: 'unauthorized' })
   })
 
   it('gives one summary per Spec of the project, or only the Spec a mission is about, to anyone who asks', async () => {

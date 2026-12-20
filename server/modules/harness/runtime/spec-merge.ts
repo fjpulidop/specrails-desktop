@@ -4,6 +4,11 @@
  * for). Specrails merges them itself, one after another, exactly at the heads whose checks it read;
  * the Specs whose every pull request is then in are closed at once, instead of at the next look of
  * the supervisor. A Spec of a chain is merged with its chain: they share one pull request.
+ *
+ * What holds a merge back that its agent can put right (a conflict with the base, failing checks, a
+ * branch the repository wants up to date) the person can ask it to: one turn in the Spec's own
+ * conversation, the person's press being the yes to deliver again. Until the pull request moves on,
+ * the view says the agent is at it.
  */
 import { closeSpec, SpecRecordError, type SpecRecord } from '../../specs/domain/spec-record'
 import { listSpecRecords } from '../../specs/runtime/spec-record-store'
@@ -11,12 +16,22 @@ import { changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-
 import type { PrMergeability, PrMergeOutcome, PrMergeState } from '../../delivery/runtime/pr-merge/pr-merge'
 import type { BuildEnv } from './build-service'
 import { chainOf, chainRecords, chainView, loadChain } from './chain-service'
-import { deliveredPullRequests } from './rail-supervisor'
+import { RAIL_TEXTS } from '../domain/supervisor'
+import { deliveredLater, deliveredPullRequests, fresh, LOG_LIMIT, readRailState, writeRailState } from './rail-supervisor'
 
 export interface MergePorts {
   read(prUrl: string): Promise<PrMergeability>
   merge(prUrl: string, headSha: string): Promise<PrMergeOutcome>
+  /** Whether a conversation has a turn running: an agent asked to put its pull request right is at it while it does. */
+  busy?(conversationId: string): boolean
+  now?(): Date
 }
+
+/** What holds a merge back that the Spec's agent can put right. */
+export type ResolveReason = 'conflict' | 'checks-failing' | 'behind'
+const RESOLVABLE: ReadonlySet<string> = new Set<ResolveReason>(['conflict', 'checks-failing', 'behind'])
+/** Asked, it is shown at work this long even after its turn ended, unless the pull request moved on before. */
+const RESOLVING_SHOWN_MS = 20 * 60 * 1000
 
 /** Why there is nothing to merge here. */
 export type MergeAbsence = 'not-delivered' | 'no-pull-request' | 'in-chain' | 'chain-not-done'
@@ -28,6 +43,10 @@ export interface MergeView {
   pullRequests: PrMergeability[]
   /** The chain a Spec of a chain is merged with. */
   chain?: string
+  /** The Spec whose agent can put right what holds it back (`reason` conflict, checks-failing or behind). */
+  resolver?: number
+  /** That agent was asked and is at it: the pull request has not moved since. */
+  resolving?: { reason: ResolveReason; spec: number }
 }
 
 /** What holds a merge back the most, first: the person reads one reason. */
@@ -51,7 +70,7 @@ export async function specMergeView(env: BuildEnv, id: number, ports: MergePorts
   if (chain) return none('in-chain', { chain: chain.id })
   const urls = deliveredPullRequests(record)
   if (!urls.length) return none('no-pull-request')
-  return combineMerge(await readAll(urls, ports))
+  return withResolver(env, combineMerge(await readAll(urls, ports)), record, ports)
 }
 
 /** The pull requests of a chain whose every Spec finished, and whether they can be merged now. */
@@ -60,7 +79,25 @@ export async function chainMergeView(env: BuildEnv, chainId: string, ports: Merg
   if (chainView(env, chain).standing !== 'done') return none('chain-not-done', { chain: chain.id })
   const urls = chainUrls(env, chainId)
   if (!urls.length) return none('no-pull-request', { chain: chain.id })
-  return { ...combineMerge(await readAll(urls, ports)), chain: chain.id }
+  return withResolver(env, { ...combineMerge(await readAll(urls, ports)), chain: chain.id }, lastDelivered(env, chainId), ports)
+}
+
+/** The Spec of a chain that delivered last: its agent knows the shared branch as it stands. */
+function lastDelivered(env: BuildEnv, chainId: string): SpecRecord | undefined {
+  return chainRecords(env, loadChain(env, chainId)).map(entry => entry.record).filter(record => record.state === 'delivered')
+    .reduce<SpecRecord | undefined>((latest, record) => !latest || deliveredLater(record, latest) ? record : latest, undefined)
+}
+
+/** The pull request the reason is about. */
+const heldBy = (view: MergeView): PrMergeability | undefined => view.pullRequests.find(pr => pr.state === view.reason) ?? view.pullRequests.find(pr => pr.state !== 'merged')
+
+/** Who can put right what holds the merge back, and whether it was asked and is at it. */
+function withResolver(env: BuildEnv, view: MergeView, who: SpecRecord | undefined, ports: MergePorts): MergeView {
+  if (view.state !== 'waiting' || !view.reason || !RESOLVABLE.has(view.reason) || !who?.conversationId) return view
+  const asked = readRailState(env, who.id)?.resolving, pr = heldBy(view)
+  const now = (ports.now?.() ?? new Date()).getTime()
+  const atIt = !!asked && !!pr?.headSha && asked.head === pr.headSha && (ports.busy?.(who.conversationId) === true || now - Date.parse(asked.at) < RESOLVING_SHOWN_MS)
+  return { ...view, resolver: who.id, ...(atIt ? { resolving: { reason: asked!.reason, spec: who.id } } : {}) }
 }
 
 const chainUrls = (env: BuildEnv, chainId: string): string[] =>
@@ -111,6 +148,41 @@ async function mergeView(env: BuildEnv, view: MergeView, ports: MergePorts): Pro
   const reason: MergeView['reason'] = refused ? (refused.reason === 'moved' || refused.reason === 'failed' ? 'blocked' : refused.reason) : queued.length ? 'checking' : undefined
   const { reason: _before, ...rest } = view
   return { view: { ...rest, state, ...(reason ? { reason } : {}) }, merged, queued, changes, ...(refused ? { refused } : {}) }
+}
+
+export interface ResolvePorts extends MergePorts {
+  /** A turn in the agent's conversation (queued behind one that runs); the same key is delivered once. */
+  say(conversationId: string, text: string, key: string): void
+}
+
+/** The person asks the Spec's agent to put right what holds the merge back. */
+export async function resolveSpec(env: BuildEnv, projectId: string, id: number, ports: ResolvePorts): Promise<MergeView> {
+  return resolveView(env, projectId, await specMergeView(env, id, ports), ports)
+}
+
+/** The same for a chain: the agent of its Spec that delivered last puts the shared pull request right. */
+export async function resolveChain(env: BuildEnv, projectId: string, chainId: string, ports: ResolvePorts): Promise<MergeView> {
+  return resolveView(env, projectId, await chainMergeView(env, chainId, ports), ports)
+}
+
+async function resolveView(env: BuildEnv, projectId: string, view: MergeView, ports: ResolvePorts): Promise<MergeView> {
+  if (view.resolver === undefined || !view.reason || !RESOLVABLE.has(view.reason)) {
+    throw new SpecRecordError('not-mergeable', `Nothing its agent can put right here: ${view.state}${view.reason ? ` (${view.reason})` : ''}.`, [String(view.reason ?? view.state)])
+  }
+  if (view.resolving) return view
+  const { record } = loadSpec(env, view.resolver)
+  const reason = view.reason as ResolveReason, pr = heldBy(view)!
+  const head = pr.headSha ?? '', base = pr.base ?? 'main'
+  const text = reason === 'conflict' ? RAIL_TEXTS.resolveConflict(pr.url, base) : reason === 'behind' ? RAIL_TEXTS.bringUpToDate(pr.url, base) : RAIL_TEXTS.fixChecks(pr.url, pr.failing.join(', '))
+  ports.say(record.conversationId!, text, `resolve:${projectId}:${record.id}:${reason}:${head}`)
+  const at = (ports.now?.() ?? new Date()).toISOString()
+  const state = readRailState(env, record.id) ?? fresh()
+  // Watched again: what the agent delivers next has its checks read like any delivery's, and the automatic wake does not ask twice.
+  writeRailState(env, record.id, {
+    ...state, resolving: { reason, head, at }, ...(reason === 'conflict' ? { conflictFor: head } : {}), wokenFor: head, finished: false, started: true, waiting: undefined,
+    log: [...state.log, { at, code: reason === 'checks-failing' ? 'woken-ci' as const : 'woken-conflict' as const, detail: `Asked by the person (${reason}).` }].slice(-LOG_LIMIT),
+  })
+  return { ...view, resolving: { reason, spec: record.id } }
 }
 
 /** Close every delivered Spec of the project whose pull requests are all in `inUrls`. */

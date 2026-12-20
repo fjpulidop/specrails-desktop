@@ -528,6 +528,18 @@
     "done": "已将 {{prs}} 合并到 {{base}}。",
     "queued": "GitHub 已接受 {{prs}}:队列允许后即会合并。",
     "withChain": "随所在的链「{{name}}」一起:所有 Spec 共用一个拉取请求。",
-    "chainNotDone": "待链「{{name}}」的所有 Spec 完成后,会随链一起合并。"
+    "chainNotDone": "待链「{{name}}」的所有 Spec 完成后,会随链一起合并。",
+    "resolve": {
+      "conflict": "解决冲突",
+      "checks-failing": "修复检查",
+      "behind": "同步更新"
+    },
+    "resolving": {
+      "conflict": "正在解决冲突…",
+      "checks-failing": "正在修复检查…",
+      "behind": "正在同步更新…"
+    },
+    "resolvingDetail": "其代理正在其任务中处理。重新交付且检查通过后即可合并。",
+    "resolveAsked": "已请其代理处理:可在其任务中跟进。"
   }
 }

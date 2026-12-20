@@ -528,6 +528,18 @@
     "done": "{{prs}} unita in {{base}}.",
     "queued": "GitHub ha accettato {{prs}}: verrà unita appena la sua coda lo consente.",
     "withChain": "Con la sua catena «{{name}}»: una sola pull request per tutte le sue Spec.",
-    "chainNotDone": "Viene unita con la sua catena «{{name}}» quando tutte le sue Spec sono finite."
+    "chainNotDone": "Viene unita con la sua catena «{{name}}» quando tutte le sue Spec sono finite.",
+    "resolve": {
+      "conflict": "Risolvi i conflitti",
+      "checks-failing": "Sistema i controlli",
+      "behind": "Aggiorna"
+    },
+    "resolving": {
+      "conflict": "Risoluzione dei conflitti…",
+      "checks-failing": "Sistemazione dei controlli…",
+      "behind": "Aggiornamento…"
+    },
+    "resolvingDetail": "Il suo agente ci sta lavorando, nella sua missione. Quando consegnerà di nuovo e i controlli passeranno, si potrà unire.",
+    "resolveAsked": "Chiesto al suo agente: può seguirlo nella sua missione."
   }
 }

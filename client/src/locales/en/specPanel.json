@@ -528,6 +528,18 @@
     "done": "{{prs}} merged into {{base}}.",
     "queued": "GitHub took {{prs}}: it is merged as soon as its queue allows.",
     "withChain": "With its chain «{{name}}»: one pull request for all its Specs.",
-    "chainNotDone": "It is merged with its chain «{{name}}» once every Spec of it has finished."
+    "chainNotDone": "It is merged with its chain «{{name}}» once every Spec of it has finished.",
+    "resolve": {
+      "conflict": "Resolve conflicts",
+      "checks-failing": "Fix the checks",
+      "behind": "Bring up to date"
+    },
+    "resolving": {
+      "conflict": "Resolving conflicts…",
+      "checks-failing": "Fixing the checks…",
+      "behind": "Bringing it up to date…"
+    },
+    "resolvingDetail": "Its agent is at it, in its mission. Once it delivers again and the checks pass, it can be merged.",
+    "resolveAsked": "Asked its agent: you can follow it in its mission."
   }
 }

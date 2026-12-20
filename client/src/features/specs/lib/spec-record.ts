@@ -304,7 +304,14 @@ export interface MergeView {
   /** ready: every open pull request can be merged now. waiting: one cannot yet. merged: all are in. none: nothing to merge here. */
   state: 'ready' | 'waiting' | 'merged' | 'none'
   reason?: MergeReason
-  pullRequests: Array<{ url: string; number: number | null; state: PrMergeState; draft: boolean; headSha: string | null; base: string | null }>
+  pullRequests: Array<{ url: string; number: number | null; state: PrMergeState; draft: boolean; headSha: string | null; base: string | null; failing?: string[] }>
   chain?: string
+  /** The Spec whose agent can put right what holds it back (`reason` conflict, checks-failing or behind). */
+  resolver?: number
+  /** That agent was asked and is at it: the pull request has not moved since. */
+  resolving?: { reason: ResolveReason; spec: number }
 }
+/** What holds a merge back that the Spec's agent can put right. */
+export type ResolveReason = 'conflict' | 'checks-failing' | 'behind'
+export const RESOLVE_REASONS: readonly string[] = ['conflict', 'checks-failing', 'behind']
 export interface MergeAnswer { merged: string[]; queued: string[]; closed: number[]; merge: MergeView }

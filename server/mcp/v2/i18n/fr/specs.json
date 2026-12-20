@@ -53,5 +53,6 @@
   "refused.reader_marks_other": "Non enregistrée : le nouveau lecteur a laissé {{count}} remarques. Utilisez leurs suggestions, indiquez qu’elles conviennent, ou modifiez l’Intent.",
   "summary.merge_state": "Fusion de {{target}} : {{state}}.",
   "summary.merged": "{{target}} : {{merged}} pull request(s) fusionnée(s), {{closed}} Spec(s) fermée(s).",
-  "confirm.merge_delivery": "Fusionne {{prs}} dans {{base}} pour {{target}}, telles que leurs vérifications sont passées (un brouillon est d’abord marqué prêt)."
+  "confirm.merge_delivery": "Fusionne {{prs}} dans {{base}} pour {{target}}, telles que leurs vérifications sont passées (un brouillon est d’abord marqué prêt).",
+  "summary.resolve": "{{target}} : son agent est chargé de le corriger ({{reason}})."
 }

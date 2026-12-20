@@ -528,6 +528,18 @@
     "done": "{{prs}} を {{base}} にマージしました。",
     "queued": "GitHub が {{prs}} を受け付けました。キューが進み次第マージされます。",
     "withChain": "チェーン「{{name}}」と一緒に:すべての Spec でひとつのプルリクエストです。",
-    "chainNotDone": "チェーン「{{name}}」のすべての Spec が終わったら、チェーンと一緒にマージされます。"
+    "chainNotDone": "チェーン「{{name}}」のすべての Spec が終わったら、チェーンと一緒にマージされます。",
+    "resolve": {
+      "conflict": "コンフリクトを解決",
+      "checks-failing": "チェックを修正",
+      "behind": "最新にする"
+    },
+    "resolving": {
+      "conflict": "コンフリクトを解決中…",
+      "checks-failing": "チェックを修正中…",
+      "behind": "最新にしています…"
+    },
+    "resolvingDetail": "エージェントがミッションで対応中です。再納品してチェックが通れば、マージできます。",
+    "resolveAsked": "エージェントに依頼しました。ミッションで進み具合を確認できます。"
   }
 }

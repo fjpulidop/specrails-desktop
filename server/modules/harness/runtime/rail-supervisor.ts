@@ -34,6 +34,8 @@ export interface RailState {
   finished?: boolean
   /** Why it is waiting, so the same wait is written once. */
   waiting?: string
+  /** The person asked its agent to put its delivered pull request right, at this head (see spec-merge). */
+  resolving?: { reason: 'conflict' | 'checks-failing' | 'behind'; head: string; at: string }
   log: RailLogLine[]
 }
 
@@ -66,14 +68,14 @@ export interface RailPorts {
   now(): Date
 }
 
-const LOG_LIMIT = 200
+export const LOG_LIMIT = 200
 const stateFile = (env: BuildEnv, id: number): string => path.join(specRecordDir(env.projectHome, id), 'supervisor.json')
-const fresh = (log: RailLogLine[] = []): RailState => ({ started: false, turnsSeen: 0, idleTurns: 0, told: {}, harnessFailures: 0, log })
+export const fresh = (log: RailLogLine[] = []): RailState => ({ started: false, turnsSeen: 0, idleTurns: 0, told: {}, harnessFailures: 0, log })
 
 export function readRailState(env: BuildEnv, id: number): RailState | undefined {
   try { return JSON.parse(fs.readFileSync(stateFile(env, id), 'utf8')) as RailState } catch { return undefined }
 }
-function writeRailState(env: BuildEnv, id: number, state: RailState): void {
+export function writeRailState(env: BuildEnv, id: number, state: RailState): void {
   const file = stateFile(env, id), temp = `${file}.${randomUUID()}.tmp`
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
   try { fs.writeFileSync(temp, JSON.stringify(state, null, 2) + '\n', { flag: 'wx', mode: 0o600 }); fs.renameSync(temp, file) }
@@ -219,7 +221,7 @@ const CONFLICT_WATCH_MS = 7 * 24 * 60 * 60 * 1000
  * request (a chain) wake only the one that delivered last. Looked at with the merges, far less often than the rails.
  */
 /** Whether `record` was delivered after `other`; within the same millisecond the later Spec (a chain's next one) is. */
-function deliveredLater(record: SpecRecord, other: SpecRecord): boolean {
+export function deliveredLater(record: SpecRecord, other: SpecRecord): boolean {
   const at = record.delivery?.deliveredAt ?? '', otherAt = other.delivery?.deliveredAt ?? ''
   return at === otherAt ? record.id > other.id : at > otherAt
 }

@@ -53,5 +53,6 @@
   "refused.reader_marks_other": "Não guardada: o novo leitor deixou {{count}} marcas. Use as sugestões, marque-as como adequadas ou altere o Intent.",
   "summary.merge_state": "Merge de {{target}}: {{state}}.",
   "summary.merged": "{{target}}: {{merged}} pull request(s) integrado(s), {{closed}} Spec(s) fechada(s).",
-  "confirm.merge_delivery": "Integra {{prs}} em {{base}} para {{target}}, tal como as verificações passaram (um rascunho é marcado como pronto antes)."
+  "confirm.merge_delivery": "Integra {{prs}} em {{base}} para {{target}}, tal como as verificações passaram (um rascunho é marcado como pronto antes).",
+  "summary.resolve": "{{target}}: foi pedido ao seu agente que o corrija ({{reason}})."
 }

@@ -106,6 +106,9 @@ export const specApi = {
   mergeState: async (projectId: string, id: number) => (await call<{ merge: MergeView }>(projectId, `${ticket(id)}/build/merge`)).merge,
   /** The person merges it: Specrails merges every pull request of the Spec, as its checks passed. */
   merge: (projectId: string, id: number) => call<WorkAnswer<MergeAnswer>>(projectId, `${ticket(id)}/build/merge`, 'POST', {}),
+  /** The person asks the Spec's agent to put right what holds the merge back (a conflict, failing checks, a branch behind). */
+  resolve: async (projectId: string, id: number) => (await call<{ merge: MergeView }>(projectId, `${ticket(id)}/build/resolve`, 'POST', {})).merge,
+  resolveChain: async (projectId: string, chainId: string) => (await call<{ merge: MergeView }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/resolve`, 'POST', {})).merge,
   chainMergeState: async (projectId: string, chainId: string) => (await call<{ merge: MergeView }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/merge`)).merge,
   mergeChain: (projectId: string, chainId: string) => call<WorkAnswer<MergeAnswer>>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/merge`, 'POST', {}),
 }

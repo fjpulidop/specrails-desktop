@@ -35,6 +35,8 @@ export interface PrMergeability {
   headSha: string | null
   /** The branch it merges into. */
   base: string | null
+  /** Names of its failing checks (bounded). */
+  failing: string[]
 }
 
 export type PrMergeOutcome =
@@ -46,7 +48,7 @@ export type PrMergeOutcome =
 const VIEW_FIELDS = 'number,state,isDraft,mergeable,mergeStateStatus,reviewDecision,headRefOid,baseRefName,statusCheckRollup'
 
 export async function readPrMergeability(exec: Exec, cwd: string, prUrl: string): Promise<PrMergeability> {
-  const unknown: PrMergeability = { url: prUrl, number: numberOf(prUrl), state: 'unknown', draft: false, headSha: null, base: null }
+  const unknown: PrMergeability = { url: prUrl, number: numberOf(prUrl), state: 'unknown', draft: false, headSha: null, base: null, failing: [] }
   let view: Record<string, unknown>
   try {
     const result = await exec.run('gh', ['pr', 'view', prUrl, '--json', VIEW_FIELDS], cwd)
@@ -58,6 +60,7 @@ export async function readPrMergeability(exec: Exec, cwd: string, prUrl: string)
   const read: PrMergeability = {
     url: prUrl, number: typeof view.number === 'number' ? view.number : unknown.number, state: 'unknown', draft: view.isDraft === true, headSha,
     base: typeof view.baseRefName === 'string' && view.baseRefName ? view.baseRefName : null,
+    failing: [...new Set(summarizeChecks(view.statusCheckRollup).failures.map(failure => failure.name))].slice(0, 12),
   }
   return { ...read, state: mergeStateOf(view, upper) }
 }

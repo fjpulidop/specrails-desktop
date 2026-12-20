@@ -528,6 +528,18 @@
     "done": "{{prs}} integrado em {{base}}.",
     "queued": "O GitHub aceitou {{prs}}: é integrado assim que a fila o permitir.",
     "withChain": "Com a sua cadeia «{{name}}»: um só pull request para todas as suas Specs.",
-    "chainNotDone": "É integrada com a sua cadeia «{{name}}» quando todas as suas Specs terminarem."
+    "chainNotDone": "É integrada com a sua cadeia «{{name}}» quando todas as suas Specs terminarem.",
+    "resolve": {
+      "conflict": "Resolver conflitos",
+      "checks-failing": "Corrigir verificações",
+      "behind": "Atualizar"
+    },
+    "resolving": {
+      "conflict": "A resolver conflitos…",
+      "checks-failing": "A corrigir verificações…",
+      "behind": "A atualizar…"
+    },
+    "resolvingDetail": "O seu agente está a tratar disso, na sua missão. Quando voltar a entregar e as verificações passarem, poderá ser integrado.",
+    "resolveAsked": "Pedido ao seu agente: pode acompanhá-lo na sua missão."
   }
 }

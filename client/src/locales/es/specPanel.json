@@ -528,6 +528,18 @@
     "done": "{{prs}} fusionada en {{base}}.",
     "queued": "GitHub ha aceptado {{prs}}: se fusiona en cuanto su cola lo permita.",
     "withChain": "Con su cadena «{{name}}»: una sola pull request para todas sus Specs.",
-    "chainNotDone": "Se fusiona con su cadena «{{name}}» cuando terminen todas sus Specs."
+    "chainNotDone": "Se fusiona con su cadena «{{name}}» cuando terminen todas sus Specs.",
+    "resolve": {
+      "conflict": "Resolver conflictos",
+      "checks-failing": "Arreglar comprobaciones",
+      "behind": "Poner al día"
+    },
+    "resolving": {
+      "conflict": "Resolviendo conflictos…",
+      "checks-failing": "Arreglando comprobaciones…",
+      "behind": "Poniéndola al día…"
+    },
+    "resolvingDetail": "Su agente está en ello, en su misión. Cuando vuelva a entregar y pasen las comprobaciones, se podrá fusionar.",
+    "resolveAsked": "Se lo he pedido a su agente: lo puedes seguir en su misión."
   }
 }

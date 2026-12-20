@@ -31,7 +31,7 @@ import { loadSpec } from './modules/specs/runtime/spec-records'
 import { commitWorktreeAndVerify, defaultGitRunner } from './worktree-manager'
 import { defaultExec, publishDraftPr, pushBranch } from './modules/delivery/runtime/pr-publisher'
 import { prMergePorts } from './modules/delivery/runtime/pr-merge/pr-merge'
-import { mergeSpec, specMergeView, type MergeResult } from './modules/harness/runtime/spec-merge'
+import { mergeSpec, resolveSpec, specMergeView, type MergeResult, type ResolvePorts } from './modules/harness/runtime/spec-merge'
 import { PROVIDER_DEFAULT_MODEL } from './modules/specs/runtime/spec-models'
 import { verificationForAgent, type CheckCommand } from './modules/harness/domain/verification'
 import { LIVE_START_TEXT } from './modules/harness/domain/instructions'
@@ -92,6 +92,18 @@ export function answerMerge(res: Response, result: MergeResult, announce: (chang
   if (!result.refused) { res.json(body); return }
   const { url, reason, detail } = result.refused
   res.status(409).json({ error: reason === 'failed' ? 'merge-refused' : 'not-mergeable', detail: detail ? `${url}: ${detail}` : `${url}: ${reason}`, details: [reason], ...body })
+}
+
+/**
+ * Reading, merging and asking an agent to put a delivered pull request right, from `cwd`: GitHub through `gh`,
+ * the agent through an automatic turn in its own conversation (queued behind a turn that runs).
+ */
+export function mergePortsFor(cwd: string): ResolvePorts {
+  return {
+    ...prMergePorts(defaultExec, cwd),
+    busy: conversationId => getAgentChatManager()?.isBusy(conversationId) ?? false,
+    say: (conversationId, text, key) => { void getAgentChatManager()?.startAutomaticTurn(conversationId, text, { turnKey: key, label: 'Specrails' }) },
+  }
 }
 
 export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
@@ -338,7 +350,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
   router.get('/:projectId/tickets/:id/build/merge', async (req: Request, res: Response) => {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
-    try { res.json({ merge: await specMergeView(envOf(req), id, prMergePorts(defaultExec, ctx(req).project.path)) }) } catch (error) { fail(res, error, 'merge state') }
+    try { res.json({ merge: await specMergeView(envOf(req), id, mergePortsFor(ctx(req).project.path)) }) } catch (error) { fail(res, error, 'merge state') }
   })
 
   // POST /:projectId/tickets/:id/build/merge: the person merges what the Spec delivered, once it can be merged.
@@ -351,6 +363,18 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs }); return }
       answerMerge(res, answer.value, change => announce(req, change))
     } catch (error) { fail(res, error, 'merge') }
+  })
+
+  // POST /:projectId/tickets/:id/build/resolve: the person asks the Spec's agent to put right what holds the merge back
+  // (a conflict, failing checks, a branch to bring up to date). It answers the merge as it stands, with the agent at it.
+  router.post('/:projectId/tickets/:id/build/resolve', async (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    try {
+      const env = envOf(req), merge = await resolveSpec(env, ctx(req).project.id, id, mergePortsFor(ctx(req).project.path))
+      if (merge.resolving) broadcastRecord(req, merge.resolving.spec, summarizeSpec(loadSpec(env, merge.resolving.spec).record))
+      res.json({ merge })
+    } catch (error) { fail(res, error, 'resolve') }
   })
 
   // POST /:projectId/tickets/:id/build/take-back { reason }: the person takes a delivery back; its pull requests are closed.
