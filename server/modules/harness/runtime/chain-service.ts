@@ -4,7 +4,7 @@
  *
  * Building the Specs of a chain one after another is `chain-build.ts`.
  */
-import { SpecChainError, chainListOrder, chainOfSpec, chainPlace, chainProgress, changeChain, holdChain, launchChain, memberFinished, newChain, type ChainInput, type ChainMember, type ChainProgress, type SpecChain } from '../../specs/domain/spec-chain'
+import { SpecChainError, adoptChain, chainListOrder, personStartRefusal, chainOfSpec, chainPlace, chainProgress, changeChain, holdChain, launchChain, memberFinished, newChain, type ChainInput, type ChainMember, type ChainProgress, type SpecChain } from '../../specs/domain/spec-chain'
 import { activeCriteria, setRule, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
 import { deleteSpecChain, listSpecChains, nextSpecChainId, readSpecChain, writeSpecChain } from '../../specs/runtime/spec-record-store'
 import { SpecNotFoundError, changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
@@ -149,6 +149,19 @@ export function launchChainByPerson(env: BuildEnv, id: string, options: { rules?
   const changes = waiting.filter(({ record }) => moves(record).length > 0)
     .map(({ record }) => changeSpec(env, record.id, (current, when) => moves(current).reduce((next, [rule, value]) => setRule(next, rule, value ?? undefined, when), current)))
   return { chain: writeSpecChain(env.projectHome, launched), changes }
+}
+
+/** Why the person may not start this saved Spec by itself, when it is part of a chain that keeps another order; null when it may. */
+export function chainStartRefusal(env: BuildEnv, specId: number): string | null {
+  const chain = chainOf(env, specId)
+  return chain ? personStartRefusal(chain, chainRecords(env, chain).map(entry => entry.member), specId) : null
+}
+
+/** The chain of a Spec that was just started runs, when the Spec was its first to be build: its plan is under way. The chain, if it moved. */
+export function adoptChainOf(env: BuildEnv, specId: number): SpecChain | undefined {
+  const chain = chainOf(env, specId)
+  const adopted = chain ? adoptChain(chain, chainRecords(env, chain).map(entry => entry.member), now(env)) : null
+  return adopted ? writeSpecChain(env.projectHome, adopted) : undefined
 }
 
 export function holdChainByPerson(env: BuildEnv, id: string): SpecChain {

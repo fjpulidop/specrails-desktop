@@ -500,7 +500,10 @@
       "unsaved_one": "未保存 {{count}} 件",
       "unsaved_other": "未保存 {{count}} 件",
       "ready": "開始できます"
-    }
+    },
+    "startsItself": "チェーン「{{name}}」が順番になったら開始します。",
+    "waitsForFirst": "チェーン「{{name}}」で #{{id}} の次です。チェーンを開始すると、Spec が順番に作られます。",
+    "startsChain": "チェーン「{{name}}」の最初の Spec です。作り始めるとチェーンが動き出し、次の Spec は同じブランチで続きます。"
   },
   "merge": {
     "action": "マージ",

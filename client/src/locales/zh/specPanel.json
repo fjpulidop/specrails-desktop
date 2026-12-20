@@ -500,7 +500,10 @@
       "unsaved_one": "{{count}} 个未保存",
       "unsaved_other": "{{count}} 个未保存",
       "ready": "可以启动"
-    }
+    },
+    "startsItself": "链「{{name}}」会在轮到它时启动它。",
+    "waitsForFirst": "它在链「{{name}}」中排在 #{{id}} 之后:启动该链,其 Spec 会按顺序构建。",
+    "startsChain": "它是链「{{name}}」的第一个:构建它会让链开始运行,后续 Spec 在同一分支上继续。"
   },
   "merge": {
     "action": "合并",

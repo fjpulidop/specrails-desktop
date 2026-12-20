@@ -500,7 +500,10 @@
       "unsaved_one": "{{count}} not saved yet",
       "unsaved_other": "{{count}} not saved yet",
       "ready": "Ready to launch"
-    }
+    },
+    "startsItself": "The chain «{{name}}» starts it when its turn comes.",
+    "waitsForFirst": "It comes after #{{id}} in its chain «{{name}}»: launch the chain, and its Specs are built in order.",
+    "startsChain": "It is the first of its chain «{{name}}»: building it gets the chain going, and the next Specs follow on the same branch."
   },
   "merge": {
     "action": "Merge",

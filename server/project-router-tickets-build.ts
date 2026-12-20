@@ -18,6 +18,7 @@ import { intentUnread } from './modules/harness/runtime/intent-service'
 import { DEFAULT_WAIT_MS, runningJob, startOrJoin } from './modules/harness/runtime/running-jobs'
 import { measureBaselineInBackground, startBuild, type BuildStartDeps } from './modules/harness/runtime/start-build'
 import { sharedDelivery, storeDeliverySummary, takeBackInChain } from './modules/harness/runtime/chain-build'
+import { adoptChainOf, chainStartRefusal, chainView } from './modules/harness/runtime/chain-service'
 import { deliver, stop, takeBackDelivery, type DeliverDeps } from './modules/harness/runtime/deliver-service'
 import { reviewSpec, type ReviewDeps, type ReviewerChoice } from './modules/harness/runtime/review-service'
 import { getHarnessConversationFacts, getHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
@@ -42,7 +43,7 @@ import { getProjectRepositories } from './project-repositories'
 import { runnableProjectChecks } from './modules/agent-runtime/runtime/agent-runtime-settings'
 import { projectHomeDir } from './install-config-path'
 import { requireParsedTicketIdParam } from './project-router-tickets-shared'
-import type { LocalTicket, SpecRecordUpdatedMessage, TicketUpdatedMessage } from './types'
+import type { LocalTicket, SpecChainUpdatedMessage, SpecRecordUpdatedMessage, TicketUpdatedMessage } from './types'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import type { SpecChange } from './modules/specs/runtime/spec-records'
 
@@ -188,6 +189,11 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       // built by an agent of its own: like each Spec of a chain, it gets a conversation, which the
       // person opens to follow it. Without one, nothing would ever push its rail.
       const { record } = loadSpec(env, id)
+      // A Spec of a chain keeps the chain's order: only its first one to be built starts by itself.
+      if (record.state === 'saved') {
+        const refusal = chainStartRefusal(env, id)
+        if (refusal) throw new SpecRecordError('in-chain', refusal)
+      }
       if (!conversationId && !record.conversationId && record.state !== 'intent' && record.state !== 'closed' && record.state !== 'discarded') {
         const conversation = createAgentConversation(registry.desktopDb, { provider: projectProvider, pinnedProjectId: context.project.id, title: record.title.slice(0, 200) || null })
         getAgentChatManager()?.notifyConversationCreated(conversation.id)
@@ -198,6 +204,12 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       // A launch, or a relaunch after a stop: the supervisor starts over with this Spec.
       resetRailState(env, id)
       announce(req, started.change)
+      // The first Spec of a chain not launched: the chain runs from here on, and its next Specs follow on the same branch.
+      const adopted = record.state === 'saved' ? adoptChainOf(env, id) : undefined
+      if (adopted) {
+        const message: SpecChainUpdatedMessage = { type: 'spec_chain_updated', projectId: context.project.id, chainId: adopted.id, chain: chainView(env, adopted), timestamp: new Date().toISOString() }
+        context.broadcast(message)
+      }
       // What the checks say on the unchanged code, measured while the checkout is still fresh.
       if (started.created) void measureBaselineInBackground(env, id, error => console.warn(`[harness] baseline of spec ${id} was not measured:`, error instanceof Error ? error.message : error))
       // A live build starts with the agent at work: pressing "build it live" is the go-ahead, and nothing

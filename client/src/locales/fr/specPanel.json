@@ -500,7 +500,10 @@
       "unsaved_one": "{{count}} non enregistrée",
       "unsaved_other": "{{count}} non enregistrées",
       "ready": "Prête à lancer"
-    }
+    },
+    "startsItself": "La chaîne « {{name}} » la démarre quand vient son tour.",
+    "waitsForFirst": "Elle vient après #{{id}} dans sa chaîne « {{name}} » : lancez la chaîne, et ses Specs sont construites dans l’ordre.",
+    "startsChain": "C’est la première de sa chaîne « {{name}} » : la construire lance la chaîne, et les Specs suivantes suivent sur la même branche."
   },
   "merge": {
     "action": "Fusionner",

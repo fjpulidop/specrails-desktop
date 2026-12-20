@@ -78,6 +78,13 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
   const inConversation = !!conversationId && record.conversationId === conversationId
   const mode = record.mode ?? 'live'
   const links = deliveryLinks(record.delivery)
+  // A saved Spec of a chain keeps the chain's order: the chain starts its own Specs once running, and
+  // until it is launched only its first one to be built starts by itself (the chain then runs).
+  const chainOrder = record.state === 'saved' && inChain && inChain.chain.state !== 'done' ? (() => {
+    const first = inChain.chain.members.find((member) => member.state !== 'discarded' && !member.finished)
+    if (inChain.chain.state === 'running') return { kind: 'startsItself' as const, name: inChain.chain.name }
+    return first && first.id !== record.id ? { kind: 'waitsForFirst' as const, name: inChain.chain.name, id: first.id } : inChain.chain.state === 'draft' ? { kind: 'startsChain' as const, name: inChain.chain.name } : null
+  })() : null
   const branches = [...new Set((standing.workspace?.repositories ?? []).map((repository) => repository.branch))]
   // Opening another conversation is offered only where the panel is not already in it.
   const started = (conversation: string): void => { if (conversation !== conversationId) openConversation(conversation) }
@@ -155,9 +162,14 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
         </>
       )}
 
-      {record.state === 'saved' && (
+      {record.state === 'saved' && chainOrder && chainOrder.kind !== 'startsChain' && (
+        <footer className="border-t border-border pt-3" data-testid="spec-panel-chain-order">
+          <p className="text-body text-muted-foreground">{t(`chain.${chainOrder.kind}`, chainOrder)}</p>
+        </footer>
+      )}
+      {record.state === 'saved' && (!chainOrder || chainOrder.kind === 'startsChain') && (
         <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3" data-testid="spec-panel-build">
-          <p className="mr-auto min-w-[12rem] flex-1 text-body text-muted-foreground">{t('build.prompt')}</p>
+          <p className="mr-auto min-w-[12rem] flex-1 text-body text-muted-foreground">{chainOrder ? t('chain.startsChain', chainOrder) : t('build.prompt')}</p>
           <Button type="button" variant="outline" size="sm" disabled={busy !== null} data-testid="spec-build-alone" onClick={() => setLaunch('launch')}><TrainTrack className="mr-1.5 h-3.5 w-3.5" aria-hidden />{t('build.alone')}</Button>
           <RunPrimaryButton primary={{ id: 'build-live', label: t('build.live'), kind: 'outward' }} disabled={busy !== null} data-testid="spec-build-live" onClick={startLive} className={PRIMARY_ACTION}>
             {busy === 'live' ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : <Play className="h-3.5 w-3.5" aria-hidden />}{t('build.live')}

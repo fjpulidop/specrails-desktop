@@ -166,7 +166,7 @@ type SpecRecordErrorCode =
   | 'not-an-intent' | 'not-saved' | 'not-building' | 'invalid-state'
   | 'missing-field' | 'too-long' | 'too-many' | 'unknown-criterion' | 'unknown-amendment' | 'unknown-mark' | 'unknown-finding' | 'unknown-rule'
   | 'reason-required' | 'last-criterion' | 'proof-mismatch' | 'not-sufficient' | 'invalid-rule'
-  | 'not-mergeable' | 'merge-refused'
+  | 'not-mergeable' | 'merge-refused' | 'in-chain'
 export class SpecRecordError extends Error {
   constructor(readonly code: SpecRecordErrorCode, message: string, readonly details?: string[]) { super(message); this.name = 'SpecRecordError' }
 }

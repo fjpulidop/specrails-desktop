@@ -113,6 +113,21 @@ describe('building a Spec', () => {
     expect((await request(app).post(`${api}/tickets/${intent}/build/start`).send({ mode: 'live' })).body.error).toBe('not-saved')
   })
 
+  it('keeps the order of a chain: only its first Spec starts by itself, and then the chain runs', async () => {
+    const first = await savedSpec()
+    const record = readSpecRecord(projectHomeDir('proj'), first)!
+    const second = (await request(app).post(`${api}/spec-intents`).send({ conversationId: 'conv-2', by: 'agent', title: 'Import', problem: 'P', outcome: 'O', criteria: [{ text: 'It imports.' }] })).body.record.id
+    writeSpecRecord(projectHomeDir('proj'), saveSpec(applyReaderPass(acceptCriteria(readSpecRecord(projectHomeDir('proj'), second)!, undefined, NOW), [], text => text, NOW), NOW))
+    expect(record.state).toBe('saved')
+    const chain = (await request(app).post(`${api}/spec-chains`).send({ name: 'Plan', specs: [first, second] })).body.chain
+    const refused = await request(app).post(`${api}/tickets/${second}/build/start`).send({ mode: 'alone', conversationId: 'conv-2' })
+    expect([refused.status, refused.body.error, refused.body.detail]).toEqual([409, 'in-chain', `Spec #${second} is part of the chain «Plan» and comes after #${first}: launch the chain, and its Specs are built in order.`])
+    expect(prepareMock).not.toHaveBeenCalled()
+    const started = await request(app).post(`${api}/tickets/${first}/build/start`).send({ mode: 'alone', conversationId: 'conv-1' })
+    expect(started.status).toBe(200)
+    expect((await request(app).get(`${api}/spec-chains/${chain.id}`)).body.chain).toMatchObject({ state: 'running', standing: 'working', current: first })
+  })
+
   it('gives a Spec no conversation defined a conversation of its own when it is started, so its rail has an agent', async () => {
     const id = await savedSpec()
     const home = projectHomeDir('proj')

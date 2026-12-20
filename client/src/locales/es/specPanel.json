@@ -500,7 +500,10 @@
       "unsaved_one": "{{count}} sin guardar",
       "unsaved_other": "{{count}} sin guardar",
       "ready": "Lista para lanzar"
-    }
+    },
+    "startsItself": "La cadena «{{name}}» la arranca cuando le toque.",
+    "waitsForFirst": "Va después de #{{id}} en su cadena «{{name}}»: lanza la cadena y sus Specs se construyen en orden.",
+    "startsChain": "Es la primera de su cadena «{{name}}»: al construirla, la cadena se pone en marcha y las siguientes van en la misma rama."
   },
   "merge": {
     "action": "Fusionar",

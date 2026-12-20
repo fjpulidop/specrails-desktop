@@ -500,7 +500,10 @@
       "unsaved_one": "{{count}} noch nicht gespeichert",
       "unsaved_other": "{{count}} noch nicht gespeichert",
       "ready": "Startbereit"
-    }
+    },
+    "startsItself": "Die Kette «{{name}}» startet sie, wenn sie an der Reihe ist.",
+    "waitsForFirst": "Sie kommt nach #{{id}} in ihrer Kette «{{name}}»: Starte die Kette, und ihre Specs werden der Reihe nach gebaut.",
+    "startsChain": "Sie ist die erste ihrer Kette «{{name}}»: Wird sie gebaut, läuft die Kette an, und die nächsten Specs folgen auf demselben Branch."
   },
   "merge": {
     "action": "Mergen",

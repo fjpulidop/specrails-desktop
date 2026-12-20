@@ -303,6 +303,32 @@ describe('a Spec that is being built, in the panel', () => {
   })
 })
 
+describe('a saved Spec of a chain, in the panel', () => {
+  const member = (id: number, state: string, finished = false) => ({ id, title: `Spec ${id}`, state, criteria: { total: 1, proven: 0 }, finished })
+  const chain = (state: string, members: unknown[]) => ({ id: 'K3', name: 'Tetris 3D', state, standing: state === 'running' ? 'working' : 'ready', total: members.length, done: 0, createdAt: '', updatedAt: '', members })
+  const withChains = (chains: unknown[]) => (call: Call) => call.path.endsWith('/spec-chains') ? { body: { chains } } : undefined
+
+  it('offers to build the first one of a chain not launched, saying that the chain then gets going', async () => {
+    await panel(standingOf(specRecord({ state: 'saved' })), withChains([chain('draft', [member(7, 'saved'), member(8, 'saved')])]))
+    await waitFor(() => expect(screen.getByTestId('spec-panel-build')).toHaveTextContent('It is the first of its chain «Tetris 3D»: building it gets the chain going'))
+    expect(screen.getByTestId('spec-build-alone')).toBeInTheDocument()
+  })
+
+  it('offers no start to a later one: it says which it comes after, or that the running chain starts it', async () => {
+    const { calls } = await panel(standingOf(specRecord({ state: 'saved' })), withChains([chain('draft', [member(6, 'saved'), member(7, 'saved')])]))
+    expect(await screen.findByTestId('spec-panel-chain-order')).toHaveTextContent('It comes after #6 in its chain «Tetris 3D»: launch the chain, and its Specs are built in order.')
+    expect(screen.queryByTestId('spec-build-alone')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('spec-build-live')).not.toBeInTheDocument()
+    expect(calls).toEqual([])
+  })
+
+  it('leaves a saved Spec of a running chain to the chain', async () => {
+    await panel(standingOf(specRecord({ state: 'saved' })), withChains([chain('running', [member(6, 'building'), member(7, 'saved')])]))
+    expect(await screen.findByTestId('spec-panel-chain-order')).toHaveTextContent('The chain «Tetris 3D» starts it when its turn comes.')
+    expect(screen.queryByTestId('spec-build-alone')).not.toBeInTheDocument()
+  })
+})
+
 describe('a Spec that stopped or was delivered, in the panel', () => {
   it('names the rule that stopped it and offers to take it up, relaunch it or discard it', async () => {
     const stopped = standingOf(specRecord({ state: 'stopped', mode: 'alone', stop: { rule: 'budget', reason: 'The 240 minutes of work set for this Spec are used up.', at: '' } }), { supervisor: { log: [{ at: new Date().toISOString(), code: 'stopped', detail: 'budget: …' }] } })

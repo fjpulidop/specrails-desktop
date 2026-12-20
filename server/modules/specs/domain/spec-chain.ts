@@ -131,6 +131,35 @@ export function changeChain(chain: SpecChain, input: ChainInput, find: (id: numb
 }
 
 /** The person launches it: from here on Specrails starts each Spec when the one before it has finished. */
+/** Its first Spec still to be built, in the chain's order. */
+const firstToBuild = (members: readonly ChainMember[]): ChainMember | undefined => members.find(member => member.state !== 'discarded' && !memberFinished(member))
+
+/**
+ * Whether the person may start this saved Spec of a chain by itself. The chain keeps the order: its
+ * first Spec still to be built may start (a chain not launched then runs: its plan is under way, see
+ * `adoptChain`); any other waits for the one before it; a running chain starts its own Specs.
+ * Null: it may start. Otherwise why not, in words for the person's client.
+ */
+export function personStartRefusal(chain: Pick<SpecChain, 'state' | 'name'>, members: readonly ChainMember[], specId: number): string | null {
+  if (chain.state === 'done') return null
+  if (chain.state === 'running') return `Spec #${specId} is part of the chain «${chain.name}», which is running: the chain starts it when its turn comes.`
+  const first = firstToBuild(members)
+  if (first && first.id !== specId) return `Spec #${specId} is part of the chain «${chain.name}» and comes after #${first.id}: launch the chain, and its Specs are built in order.`
+  return null
+}
+
+/**
+ * A chain not launched whose first Spec to be built is already under way runs: its plan is under way,
+ * and its next Specs follow on the same branch. Later Specs may still be Intents: the chain waits for
+ * them. Null when there is nothing to adopt.
+ */
+export function adoptChain(chain: SpecChain, members: readonly ChainMember[], now: string): SpecChain | null {
+  if (chain.state !== 'draft') return null
+  const first = firstToBuild(members)
+  if (!first || !started(first)) return null
+  return { ...chain, state: 'running', launchedAt: chain.launchedAt ?? now, updatedAt: now }
+}
+
 export function launchChain(chain: SpecChain, members: readonly ChainMember[], now: string): SpecChain {
   if (chain.state === 'running') return chain
   if (chain.state === 'done') refuse('invalid-state', 'This chain is finished')

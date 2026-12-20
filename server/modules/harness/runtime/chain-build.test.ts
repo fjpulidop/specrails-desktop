@@ -8,7 +8,7 @@ import { readSpecChain, specRecordDir } from '../../specs/runtime/spec-record-st
 import { changeSpec, loadSpec, specRules } from '../../specs/runtime/spec-records'
 import type { BuildEnv } from './build-service'
 import { sharedDelivery, startChainMember, storeDeliverySummary, superviseChains, takeBackInChain, type ChainPorts, type ChainStartDeps } from './chain-build'
-import { chainOf, chainOfConversation, chainView, chainViews, createChain, dissolveChain, holdChainByPerson, launchChainByPerson, loadChain, updateChain } from './chain-service'
+import { adoptChainOf, chainOf, chainOfConversation, chainStartRefusal, chainView, chainViews, createChain, dissolveChain, holdChainByPerson, launchChainByPerson, loadChain, updateChain } from './chain-service'
 import { presentIntent } from './intent-service'
 import { readSpecWorkspace, writeSpecWorkspace } from './spec-workspace'
 
@@ -48,6 +48,36 @@ beforeEach(() => {
     verification: { verify: vi.fn(), baseline: vi.fn(async () => { throw new Error('no baseline in this test') }), identify: vi.fn(async () => 'c1') } }
 })
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
+
+describe('a Spec of a chain the person starts by itself', () => {
+  it('may start only when it is the chain\'s first to build, and then the chain runs', () => {
+    const first = spec('First'), second = spec('Second'), third = spec('Third', 'intent')
+    createChain(env, { name: 'Plan', specs: [first, second, third] })
+    expect(chainStartRefusal(env, second)).toBe(`Spec #${second} is part of the chain «Plan» and comes after #${first}: launch the chain, and its Specs are built in order.`)
+    expect(chainStartRefusal(env, first)).toBeNull()
+    // Not started yet: nothing to adopt.
+    expect(adoptChainOf(env, first)).toBeUndefined()
+    changeSpec(env, first, (record, at) => ({ ...record, state: 'building' as const, mode: 'live' as const, conversationId: 'c', updatedAt: at }))
+    expect(adoptChainOf(env, first)).toMatchObject({ id: 'K1', state: 'running' })
+    expect(loadChain(env, 'K1').launchedAt).toBeDefined()
+    // Running: the chain starts its own.
+    expect(chainStartRefusal(env, second)).toBe(`Spec #${second} is part of the chain «Plan», which is running: the chain starts it when its turn comes.`)
+    // A Spec of no chain starts as ever.
+    const loose = spec('Loose')
+    expect(chainStartRefusal(env, loose)).toBeNull()
+    expect(adoptChainOf(env, loose)).toBeUndefined()
+  })
+
+  it('leaves a held chain held: the person paused it', () => {
+    const first = spec('First'), second = spec('Second')
+    createChain(env, { name: 'Plan', specs: [first, second] })
+    launchChainByPerson(env, 'K1'); holdChainByPerson(env, 'K1')
+    expect(chainStartRefusal(env, first)).toBeNull()
+    changeSpec(env, first, (record, at) => ({ ...record, state: 'building' as const, mode: 'live' as const, conversationId: 'c', updatedAt: at }))
+    expect(adoptChainOf(env, first)).toBeUndefined()
+    expect(loadChain(env, 'K1').state).toBe('held')
+  })
+})
 
 describe('a chain, as the person puts it together', () => {
   it('names Specs in order, and is shown with each of them and how far it is', () => {
@@ -192,6 +222,19 @@ describe('the supervisor, running over the chains', () => {
     changed: vi.fn(), moved: (_project, chain) => { moved.push(chain) }, now: () => new Date(clock += 1000),
   })
   beforeEach(() => { started = []; moved = []; failNext = undefined })
+
+  it('a chain whose first Spec the person started by itself runs, and waits for it, even with later steps still Intents', async () => {
+    const first = spec('Motor 3D'), later = spec('Camera', 'intent')
+    createChain(env, { name: '3D', specs: [first, later] })
+    // Started outside the chain (an older Desktop let it): the chain still says it is ready to launch.
+    changeSpec(env, first, (record, at) => ({ ...record, state: 'building' as const, mode: 'alone' as const, conversationId: 'conv-alone', updatedAt: at }))
+    const p = ports()
+    expect((await superviseChains(p)).map(item => item.step)).toEqual([{ kind: 'wait', id: first, why: 'building' }])
+    expect(loadChain(env, 'K1')).toMatchObject({ state: 'running' })
+    expect(moved.at(-1)).toMatchObject({ id: 'K1', state: 'running' })
+    expect(started).toEqual([])
+    expect(chainView(env, loadChain(env, 'K1'))).toMatchObject({ standing: 'working', current: first })
+  })
 
   it('starts each Spec when the one before it has finished, and finishes the chain when none is left', async () => {
     const first = spec('First'), second = spec('Second')

@@ -500,7 +500,10 @@
       "unsaved_one": "{{count}} por guardar",
       "unsaved_other": "{{count}} por guardar",
       "ready": "Pronta a lançar"
-    }
+    },
+    "startsItself": "A cadeia «{{name}}» inicia-a quando chegar a sua vez.",
+    "waitsForFirst": "Vem depois de #{{id}} na sua cadeia «{{name}}»: lance a cadeia, e as suas Specs são construídas por ordem.",
+    "startsChain": "É a primeira da sua cadeia «{{name}}»: construí-la põe a cadeia em marcha, e as Specs seguintes vão no mesmo branch."
   },
   "merge": {
     "action": "Integrar",

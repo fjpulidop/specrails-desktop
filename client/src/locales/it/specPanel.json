@@ -500,7 +500,10 @@
       "unsaved_one": "{{count}} non salvata",
       "unsaved_other": "{{count}} non salvate",
       "ready": "Pronta al lancio"
-    }
+    },
+    "startsItself": "La catena «{{name}}» la avvia quando è il suo turno.",
+    "waitsForFirst": "Viene dopo #{{id}} nella sua catena «{{name}}»: avvii la catena, e le sue Spec vengono costruite in ordine.",
+    "startsChain": "È la prima della sua catena «{{name}}»: costruirla avvia la catena, e le Spec successive seguono sullo stesso branch."
   },
   "merge": {
     "action": "Unisci",
