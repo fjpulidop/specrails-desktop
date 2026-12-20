@@ -16,7 +16,6 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/AddProjectDialog.tsx](components/AddProjectDialog.tsx)
 - [components/CloneRepositoryDialog.tsx](components/CloneRepositoryDialog.tsx)
 - [components/ProjectErrorBoundary.tsx](components/ProjectErrorBoundary.tsx)
-- [components/RepositoryScopeSelector.tsx](components/RepositoryScopeSelector.tsx)
 - [lib/project-repositories.ts](lib/project-repositories.ts)
 
 ## Feature dependencies
