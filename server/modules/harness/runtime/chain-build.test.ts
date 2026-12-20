@@ -108,6 +108,19 @@ describe('a chain, as the person puts it together', () => {
     expect(await code(() => updateChain(env, 'not-an-id', { name: 'x' }))).toBe('unknown-chain')
   })
 
+  it('is not launched, in a project with several repositories, while a Spec to build does not say which ones it changes', async () => {
+    const named = spec('Named', 'saved', ['api']), loose = spec('Loose'), other = spec('Other')
+    createChain(env, { name: 'Web', specs: [named, loose, other] })
+    env = { ...env, repositories: () => [{ id: 'app', name: 'App' }, { id: 'api', name: 'Api' }] }
+    let refusal: unknown
+    try { launchChainByPerson(env, 'K1') } catch (error) { refusal = error }
+    expect(refusal).toMatchObject({ code: 'no-repository', details: [String(loose), String(other)], message: `Specs #${loose}, #${other} do not say which repositories they are built in: App, Api.` })
+    expect(loadChain(env, 'K1').state).toBe('draft')
+    // One repository only: nothing to name.
+    env = { ...env, repositories: () => [{ id: 'app', name: 'App' }] }
+    expect(launchChainByPerson(env, 'K1').chain.state).toBe('running')
+  })
+
   it('is launched with the same rules for every Spec that has not started, or with none changed at all', async () => {
     const first = spec('First'), second = spec('Second'), draft = spec('Draft', 'intent')
     createChain(env, { name: 'A', specs: [first, second, draft] })

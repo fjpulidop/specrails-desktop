@@ -166,7 +166,7 @@ type SpecRecordErrorCode =
   | 'not-an-intent' | 'not-saved' | 'not-building' | 'invalid-state'
   | 'missing-field' | 'too-long' | 'too-many' | 'unknown-criterion' | 'unknown-amendment' | 'unknown-mark' | 'unknown-finding' | 'unknown-rule'
   | 'reason-required' | 'last-criterion' | 'proof-mismatch' | 'not-sufficient' | 'invalid-rule'
-  | 'not-mergeable' | 'merge-refused' | 'in-chain'
+  | 'not-mergeable' | 'merge-refused' | 'in-chain' | 'no-repository' | 'not-a-repository'
 export class SpecRecordError extends Error {
   constructor(readonly code: SpecRecordErrorCode, message: string, readonly details?: string[]) { super(message); this.name = 'SpecRecordError' }
 }
@@ -213,6 +213,8 @@ export interface IntentInput {
   constraints?: string[]
   outOfScope?: string[]
   repositoryIds?: string[]
+  /** The repositories the work changes, by name or id: resolved to `repositoryIds` against the project's (see `resolveRepositories`). */
+  repositories?: unknown
   openQuestions?: SpecQuestion[]
 }
 
@@ -350,7 +352,36 @@ export function acceptCriteria(record: SpecRecord, ids: readonly string[] | unde
 }
 
 /** What code alone can tell is missing before an Intent can be saved. Empty: nothing. */
-export function mechanicalProblems(record: SpecRecord): string[] {
+/** A repository of the project a Spec can be built in (a Git one), by its id and the name people and agents use. */
+export interface BuildableRepository { id: string; name: string }
+
+/** Whether a Spec has to say which repositories it is built in: the project has more than one it can build in. */
+export const repositoriesToName = (repositories: readonly BuildableRepository[] | undefined): boolean => (repositories?.length ?? 0) > 1
+
+/**
+ * The repositories named (by id or by name, in any case) as the project's ids, in the order given. A name the project
+ * does not have is refused with the ones it has: the agent and the person name them, Specrails never guesses.
+ */
+export function resolveRepositories(named: unknown, repositories: readonly BuildableRepository[]): string[] {
+  const list = Array.isArray(named) ? named : typeof named === 'string' ? [named] : refuse('missing-field', 'The repositories are a list of names.')
+  const ids = list.map(item => {
+    const wanted = String(item).trim().toLowerCase()
+    const found = repositories.find(repository => repository.id.toLowerCase() === wanted || repository.name.toLowerCase() === wanted)
+    if (!found) refuse('not-a-repository', `This project has no repository "${String(item)}" to build in: ${repositories.map(repository => repository.name).join(', ') || 'none'}.`)
+    return found.id
+  })
+  return [...new Set(ids)]
+}
+
+/** The person sets the repositories of a Spec that has not started: once it has, its checkouts are cut. */
+export function setRepositories(record: SpecRecord, repositoryIds: string[], now: string): SpecRecord {
+  if (record.state !== 'intent' && record.state !== 'saved') refuse('invalid-state', 'The repositories of a Spec are fixed once its work has started.')
+  if (!repositoryIds.length) refuse('missing-field', 'A Spec is built in at least one repository.')
+  return touch(record, now, { repositoryIds })
+}
+
+/** What code alone says is missing; `repositories`: the project's, when it has to be told which ones the Spec is built in. */
+export function mechanicalProblems(record: SpecRecord, repositories?: readonly BuildableRepository[]): string[] {
   const problems: string[] = []
   if (!record.title) problems.push('It has no title.')
   if (!record.problem) problems.push('It does not say what problem it solves.')
@@ -361,6 +392,10 @@ export function mechanicalProblems(record: SpecRecord): string[] {
   if (pending.length) problems.push(`The person has not accepted ${pending.join(', ')}.`)
   const unanswered = record.openQuestions.filter(item => !item.answer && !item.delegated)
   if (unanswered.length) problems.push(`${unanswered.length} open question${unanswered.length === 1 ? ' is' : 's are'} neither answered nor delegated.`)
+  // A project with several repositories: the Spec says which ones its work changes.
+  if (repositories && repositoriesToName(repositories) && !record.repositoryIds?.length) {
+    problems.push(`It does not say which repositories it changes: name them in repositories (${repositories.map(repository => repository.name).join(', ')}).`)
+  }
   return problems
 }
 
@@ -407,9 +442,9 @@ export function dismissMark(record: SpecRecord, markId: string, now: string): Sp
 export function openMarks(record: Pick<SpecRecord, 'marks'>): ReaderMark[] { return record.marks.filter(mark => mark.state === 'open') }
 
 /** The person saves the Intent: from here on it is a Spec. */
-export function saveSpec(record: SpecRecord, now: string): SpecRecord {
+export function saveSpec(record: SpecRecord, now: string, repositories?: readonly BuildableRepository[]): SpecRecord {
   if (record.state !== 'intent') refuse('not-an-intent', 'This Spec is already saved.')
-  const problems = mechanicalProblems(record)
+  const problems = mechanicalProblems(record, repositories)
   if (problems.length) refuse('not-sufficient', 'The Intent cannot be saved yet.', problems)
   const marks = openMarks(record)
   if (marks.length) refuse('not-sufficient', 'The reader left marks that are neither resolved nor dismissed.', marks.map(mark => `${mark.id}: ${mark.text}`))

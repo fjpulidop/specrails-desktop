@@ -8,7 +8,7 @@
 import fs from 'fs'
 import path from 'path'
 import { mutateStore, readStore, type Ticket } from './ticket-store'
-import { activeCriteria, boardStatus, effectiveRules, followCardMove, intentFromLegacy, mechanicalProblems, newIntent, openFindings, openMarks, pendingAmendments, type BoardStatus, type SpecRecord, type SpecRules, type SpecState } from '../domain/spec-record'
+import { activeCriteria, boardStatus, effectiveRules, followCardMove, intentFromLegacy, mechanicalProblems, newIntent, openFindings, openMarks, pendingAmendments, type BoardStatus, type BuildableRepository, type SpecRecord, type SpecRules, type SpecState } from '../domain/spec-record'
 import { listSpecRecords, readProjectSpecRules, readSpecRecord, specRecordDir, writeSpecRecord } from './spec-record-store'
 
 /** A model Specrails itself called for a Spec: the fresh reader of its Intent, or the reviewer of its work. */
@@ -17,7 +17,7 @@ export interface SpecModelCall {
   tokensIn: number | null; tokensOut: number | null; tokensCacheRead?: number | null; tokensCacheCreate?: number | null; costUsd: number | null; costEstimated: boolean
   /** It answered in the form it was asked for. A call that did not is still paid for. */ ok: boolean
 }
-export interface SpecRecordsEnv { projectHome: string; ticketStorePath: string; now?: () => string; /** A Spec ended in another state than it was in: whatever follows a Spec outside its own record (the issue it is linked to, a notice) is told here. Never a reason to fail. */ onStateMoved?: (move: SpecStateMove) => void; /** For whoever keeps the accounts: every model Specrails calls for a Spec is told here. Never a reason to fail. */ noteModelCall?: (call: SpecModelCall) => void }
+export interface SpecRecordsEnv { projectHome: string; ticketStorePath: string; now?: () => string; /** The project's repositories a Spec can be built in (Git ones): a Spec of a project with several names the ones it changes. */ repositories?: () => BuildableRepository[]; /** A Spec ended in another state than it was in: whatever follows a Spec outside its own record (the issue it is linked to, a notice) is told here. Never a reason to fail. */ onStateMoved?: (move: SpecStateMove) => void; /** For whoever keeps the accounts: every model Specrails calls for a Spec is told here. Never a reason to fail. */ noteModelCall?: (call: SpecModelCall) => void }
 /** A Spec that moved: where it was, where it is now, and when. */
 export interface SpecStateMove { id: number; from: SpecState; to: SpecState; record: SpecRecord; at: string }
 export class SpecNotFoundError extends Error { constructor(id: number) { super(`Spec ${id} not found`); this.name = 'SpecNotFoundError' } }

@@ -15,8 +15,9 @@ Quando l’agente ti ha capito, presenta l’Intent. Una riga sopra la casella d
 | **Vincoli** | Cosa va rispettato: tecnica, compatibilità, stile |
 | **Fuori ambito** | Cosa non va toccato |
 | **Domande aperte** | Ciò che l’agente non ha potuto chiarire leggendo il codice |
+| **Repository** | Con più repository: quelli che il suo lavoro modifica |
 
-Un Intent dice cosa e perché, mai come. Il come spetta all’agente. Se devi imporre una parte del come, mettila in **Vincoli**. In un progetto con più repository, dice anche quali modifica.
+Un Intent dice cosa e perché, mai come. Il come spetta all’agente. Se devi imporre una parte del come, mettila in **Vincoli**. In un progetto con più repository, **Repository** dice quali modifica il suo lavoro. L’agente li individua leggendo il codice; tu li correggi nell’Intent, o nella Spec salvata finché non viene costruita. Senza di essi non si salva né si costruisce.
 
 ## Accettare i criteri
 

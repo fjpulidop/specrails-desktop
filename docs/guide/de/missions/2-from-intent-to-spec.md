@@ -15,8 +15,9 @@ Hat der Agent dich verstanden, legt er den Intent vor. Eine Zeile über dem Nach
 | **Rahmenbedingungen** | Was eingehalten werden muss: Technik, Kompatibilität, Stil |
 | **Außerhalb des Umfangs** | Was nicht angefasst werden soll |
 | **Offene Fragen** | Was der Agent beim Lesen des Codes nicht klären konnte |
+| **Repositorys** | Bei mehreren Repositorys: die, die seine Arbeit ändert |
 
-Ein Intent sagt, was und warum, nie wie. Das Wie ist Sache des Agenten. Musst du einen Teil des Wie vorgeben, schreib ihn unter **Rahmenbedingungen**. In einem Projekt mit mehreren Repositorys sagt er auch, welche er ändert.
+Ein Intent sagt, was und warum, nie wie. Das Wie ist Sache des Agenten. Musst du einen Teil des Wie vorgeben, schreib ihn unter **Rahmenbedingungen**. In einem Projekt mit mehreren Repositorys sagt **Repositorys**, welche seine Arbeit ändert. Der Agent erkennt sie beim Lesen des Codes; du korrigierst sie im Intent oder in der gespeicherten Spec, bis sie gebaut wird. Ohne sie wird er weder gespeichert noch gebaut.
 
 ## Die Kriterien annehmen
 

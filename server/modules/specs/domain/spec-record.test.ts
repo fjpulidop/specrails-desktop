@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SPEC_RULES, SpecRecordError, acceptCriteria, activeCriteria, amend, changeIntentItem, applyReaderPass, applyReview, boardStatus, closeSpec, decideAmendment, deliveryGaps, discardSpec, dismissMark, effectiveRules, followCardMove, restoreSpec,
-  intentFromLegacy, markDelivered, markProofsPassed, mechanicalProblems, newIntent, nextReview, openFindings, proposeIntent, readerScope, recordDecision, registerProof, saveSpec, setRule, startBuilding, stopBuilding,
+  intentFromLegacy, markDelivered, markProofsPassed, mechanicalProblems, newIntent, nextReview, openFindings, proposeIntent, readerScope, recordDecision, registerProof, repositoriesToName, resolveRepositories, saveSpec, setRepositories, setRule, startBuilding, stopBuilding,
   type SpecRecord } from './spec-record'
 import { renderSpecMarkdown } from './spec-markdown'
 
@@ -144,6 +144,25 @@ describe('an Intent', () => {
     const record = intentFromLegacy(12, T0, { title: 'Old spec', description: 'Long text.', intent: { problem: 'P', outcome: 'O', successSignals: ['Users export.'], constraints: ['Keep API.'] }, nonGoals: ['No Excel.'] })
     expect(record).toMatchObject({ id: 12, state: 'intent', problem: 'P', outcome: 'O', constraints: ['Keep API.'], outOfScope: ['No Excel.'] })
     expect(record.criteria).toEqual([{ id: 'C1', text: 'Users export.', kind: 'checkable', accepted: false, proposedBy: 'agent' }])
+  })
+})
+
+describe('the repositories a Spec is built in', () => {
+  const REPOS = [{ id: 'r-app', name: 'App' }, { id: 'r-api', name: 'Api' }]
+  it('are named by name or id, in any case, each once; a name the project lacks is refused with the ones it has', () => {
+    expect(resolveRepositories(['api', 'R-APP', 'Api'], REPOS)).toEqual(['r-api', 'r-app'])
+    expect(resolveRepositories('App', REPOS)).toEqual(['r-app'])
+    expect(code(() => resolveRepositories(['Web'], REPOS))).toBe('not-a-repository')
+    expect(code(() => resolveRepositories(3, REPOS))).toBe('missing-field')
+  })
+
+  it('have to be named only in a project with several, and are changed by the person until the work starts', () => {
+    expect([repositoriesToName(undefined), repositoriesToName([REPOS[0]!]), repositoriesToName(REPOS)]).toEqual([false, false, true])
+    expect(mechanicalProblems(saved())).not.toContainEqual(expect.stringContaining('repositories'))
+    expect(setRepositories(saved(), ['r-api'], T1)).toMatchObject({ repositoryIds: ['r-api'], updatedAt: T1 })
+    expect(code(() => setRepositories(saved(), [], T1))).toBe('missing-field')
+    const building = startBuilding(saved(), 'live', T1)
+    expect(code(() => setRepositories(building, ['r-api'], T1))).toBe('invalid-state')
   })
 })
 

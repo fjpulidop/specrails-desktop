@@ -155,7 +155,7 @@ describe('the person\'s instructions and workspace plans', () => {
     // Unadorned operator prompt once the rail launch cards, runs, loops and PR cards left it.
     for (const text of ['', '   \n ']) {
       const digest = createHash('sha256').update(buildOperatorSystemPrompt(text)).digest('hex')
-      expect(digest).toBe('4f5eb1d9e97751710c33aac0a9b67e9c3db1c086394c2a8e87d8d0f184ea2b72')
+      expect(digest).toBe('751f955fa1537cc197622bbe659aedb27fafb80f2e1360a78e21ca8335b5c116')
     }
   })
 

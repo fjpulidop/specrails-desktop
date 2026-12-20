@@ -551,7 +551,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [NewProjectForm.tsx](../../client/src/features/projects/components/NewProjectForm.tsx) · [test](../../client/src/features/projects/components/__tests__/NewProjectForm.test.tsx)
 - [PrerequisitesPanel.tsx](../../client/src/features/projects/components/PrerequisitesPanel.tsx) · [test](../../client/src/features/projects/components/__tests__/PrerequisitesPanel.test.tsx)
 - [ProjectErrorBoundary.tsx](../../client/src/features/projects/components/ProjectErrorBoundary.tsx) · [test](../../client/src/features/projects/components/__tests__/ProjectErrorBoundary.test.tsx)
-- [RepositoryScopeSelector.tsx](../../client/src/features/projects/components/RepositoryScopeSelector.tsx) · [test](../../client/src/features/projects/components/__tests__/RepositoryScopeSelector.test.tsx)
 
 ## client/src/features/projects/hooks
 
@@ -736,6 +735,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [SpecLaunchDialog.tsx](../../client/src/features/specs/components/spec-panel/SpecLaunchDialog.tsx)
 - [SpecPanel.tsx](../../client/src/features/specs/components/spec-panel/SpecPanel.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/SpecPanel.test.tsx)
 - [SpecPersonTasks.tsx](../../client/src/features/specs/components/spec-panel/SpecPersonTasks.tsx)
+- [SpecRepositories.tsx](../../client/src/features/specs/components/spec-panel/SpecRepositories.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/SpecRepositories.test.tsx)
 - [SpecRulesEditor.tsx](../../client/src/features/specs/components/spec-panel/SpecRulesEditor.tsx)
 - [SpecSections.tsx](../../client/src/features/specs/components/spec-panel/SpecSections.tsx)
 - [spec-actions.ts](../../client/src/features/specs/components/spec-panel/spec-actions.ts)

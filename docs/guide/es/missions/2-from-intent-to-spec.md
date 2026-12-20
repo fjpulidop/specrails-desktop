@@ -15,8 +15,9 @@ Cuando el agente te ha entendido, presenta el Intent. Una fila sobre el cuadro d
 | **Restricciones** | Lo que hay que respetar: técnica, compatibilidad, estilo |
 | **Fuera de alcance** | Lo que no se debe tocar |
 | **Preguntas abiertas** | Lo que el agente no pudo resolver leyendo el código |
+| **Repositorios** | Con varios repositorios: los que cambia su trabajo |
 
-Un Intent dice qué y por qué, nunca cómo. El cómo es cosa del agente. Si necesitas imponer parte del cómo, ponlo en **Restricciones**. En un proyecto con varios repositorios, también dice cuáles cambia.
+Un Intent dice qué y por qué, nunca cómo. El cómo es cosa del agente. Si necesitas imponer parte del cómo, ponlo en **Restricciones**. En un proyecto con varios repositorios, **Repositorios** dice cuáles cambia su trabajo. El agente los detecta leyendo el código; tú los corriges en el Intent, o en la Spec guardada hasta que se construya. Sin ellos no se guarda ni se construye.
 
 ## Acepta los criterios
 

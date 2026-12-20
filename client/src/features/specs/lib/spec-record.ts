@@ -127,8 +127,9 @@ const pendingAmendments = (record: Pick<SpecRecord, 'amendments'>): SpecAmendmen
 /** What an Intent still lacks before it can be saved, as codes the screen words itself. */
 export type IntentGap =
   | { kind: 'title' } | { kind: 'problem' } | { kind: 'outcome' } | { kind: 'criteria' }
-  | { kind: 'acceptance'; ids: string[] } | { kind: 'questions'; count: number } | { kind: 'marks'; count: number }
-export function intentGaps(record: Pick<SpecRecord, 'title' | 'problem' | 'outcome' | 'criteria' | 'openQuestions' | 'marks'>): IntentGap[] {
+  | { kind: 'acceptance'; ids: string[] } | { kind: 'questions'; count: number } | { kind: 'marks'; count: number } | { kind: 'repositories' }
+/** `buildable`: how many repositories of the project a Spec can be built in; with several, the Intent names the ones it changes. */
+export function intentGaps(record: Pick<SpecRecord, 'title' | 'problem' | 'outcome' | 'criteria' | 'openQuestions' | 'marks' | 'repositoryIds'>, buildable = 0): IntentGap[] {
   const gaps: IntentGap[] = []
   if (!record.title.trim()) gaps.push({ kind: 'title' })
   if (!record.problem.trim()) gaps.push({ kind: 'problem' })
@@ -141,6 +142,7 @@ export function intentGaps(record: Pick<SpecRecord, 'title' | 'problem' | 'outco
   if (unanswered) gaps.push({ kind: 'questions', count: unanswered })
   const marks = openMarks(record).length
   if (marks) gaps.push({ kind: 'marks', count: marks })
+  if (buildable > 1 && !record.repositoryIds?.length) gaps.push({ kind: 'repositories' })
   return gaps
 }
 

@@ -15,8 +15,9 @@ When the agent has understood you, it presents the Intent. A row above the messa
 | **Constraints** | What has to be respected: technique, compatibility, style |
 | **Out of scope** | What is not to be touched |
 | **Open questions** | What the agent could not settle by reading the code |
+| **Repositories** | With several repositories: the ones its work changes |
 
-An Intent says what and why, never how. The how is the agent's. If you need to impose part of the how, put it in **Constraints**. In a project with several repositories, it also says which ones it changes.
+An Intent says what and why, never how. The how is the agent's. If you need to impose part of the how, put it in **Constraints**. In a project with several repositories, **Repositories** says which ones its work changes. The agent finds them by reading the code; you correct them on the Intent, or on the saved Spec until it is built. Without them it is neither saved nor built.
 
 ## Accept the criteria
 

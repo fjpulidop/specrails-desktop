@@ -15,8 +15,9 @@ Quand l'agent vous a compris, il présente l'Intent. Une ligne au-dessus de la z
 | **Contraintes** | Ce qui doit être respecté : technique, compatibilité, style |
 | **Hors périmètre** | Ce à quoi il ne faut pas toucher |
 | **Questions ouvertes** | Ce que l'agent n'a pas pu trancher en lisant le code |
+| **Dépôts** | Avec plusieurs dépôts : ceux que son travail modifie |
 
-Un Intent dit quoi et pourquoi, jamais comment. Le comment revient à l'agent. Si vous devez imposer une partie du comment, mettez-la dans **Contraintes**. Dans un projet à plusieurs dépôts, il indique aussi lesquels il modifie.
+Un Intent dit quoi et pourquoi, jamais comment. Le comment revient à l'agent. Si vous devez imposer une partie du comment, mettez-la dans **Contraintes**. Dans un projet à plusieurs dépôts, **Dépôts** indique ceux que son travail modifie. L'agent les détecte en lisant le code ; vous les corrigez dans l'Intent, ou dans la Spec enregistrée tant qu'elle n'est pas construite. Sans eux, il n'est ni enregistré ni construit.
 
 ## Accepter les critères
 

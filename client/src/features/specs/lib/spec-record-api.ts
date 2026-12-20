@@ -87,6 +87,8 @@ export const specApi = {
   dismissMark: (projectId: string, id: number, markId: string) => call<SpecView>(projectId, `${ticket(id)}/record/marks/${encodeURIComponent(markId)}/dismiss`, 'POST'),
   check: (projectId: string, id: number) => call<SpecView>(projectId, `${ticket(id)}/record/check`, 'POST'),
   save: (projectId: string, id: number) => call<SpecView & { saved: true }>(projectId, `${ticket(id)}/record/save`, 'POST'),
+  /** The repositories the Spec is built in (ids or names), before its work starts. */
+  repositories: (projectId: string, id: number, repositories: string[]) => call<SpecView>(projectId, `${ticket(id)}/record/repositories`, 'PUT', { repositories }),
 
   // Once it is a Spec.
   amend: (projectId: string, id: number, input: { change: 'added' | 'changed' | 'retired'; criterionId?: string; text?: string; kind?: CriterionKind; reason: string }) => call<SpecView>(projectId, `${ticket(id)}/record/amendments`, 'POST', input),

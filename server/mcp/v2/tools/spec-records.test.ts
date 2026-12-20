@@ -46,6 +46,7 @@ describe('specrails_specs(record)', () => {
     expect(await call({ op: 'accept', criteria: ['C1'] })).toEqual(['POST', '/projects/p1/tickets/7/record/accept', { ids: ['C1'] }])
     expect(await call({ op: 'accept' })).toEqual(['POST', '/projects/p1/tickets/7/record/accept', {}])
     expect(await call({ op: 'dismiss', mark: 'M2' })).toEqual(['POST', '/projects/p1/tickets/7/record/marks/M2/dismiss', {}])
+    expect(await call({ op: 'repositories', repositories: ['specrails-web'] })).toEqual(['PUT', '/projects/p1/tickets/7/record/repositories', { repositories: ['specrails-web'] }])
     expect(await call({ op: 'decide', text: 'Comma.', reason: 'Standard.' })).toEqual(['POST', '/projects/p1/tickets/7/record/decisions', { text: 'Comma.', reason: 'Standard.', criteria: undefined }])
     expect(await call({ op: 'amend', change: 'retired', criterion: 'C2', reason: 'r' })).toEqual(['POST', '/projects/p1/tickets/7/record/amendments', { change: 'retired', criterionId: 'C2', text: undefined, kind: undefined, reason: 'r' }])
     expect(await call({ op: 'answer', amendment: 'A1', accept: false })).toEqual(['POST', '/projects/p1/tickets/7/record/amendments/A1/decide', { accept: false }])

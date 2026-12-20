@@ -180,7 +180,6 @@
       "components/AddProjectDialog.tsx",
       "components/CloneRepositoryDialog.tsx",
       "components/ProjectErrorBoundary.tsx",
-      "components/RepositoryScopeSelector.tsx",
       "lib/project-repositories.ts"
     ],
     "dependencies": [
