@@ -191,6 +191,8 @@ describe('delivering a Spec', () => {
   })
 
   it('after a delivery with findings still open, looks once more at what was put right, and the delivery says the truth', async () => {
+    // One clock for everything: the delivery lands at the same instant as the review before it, as on a fast machine.
+    env = { ...env, now: () => NOW }
     const id = building('alone')
     const d = deps()
     reviews = [{ findings: [blocking] }, { findings: [] }, { findings: [] }]

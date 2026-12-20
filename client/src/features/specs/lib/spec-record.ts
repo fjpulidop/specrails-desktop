@@ -288,7 +288,7 @@ export function reviewsExhausted(record: Pick<SpecRecord, 'reviews' | 'delivery'
   const lastFull = record.reviews.map((round) => round.kind).lastIndexOf('full')
   if (lastFull === -1 || record.reviews.length - 1 - lastFull < 2) return false
   const lastAt = record.reviews[record.reviews.length - 1]!.at
-  return !(record.delivery?.deliveredAt && record.delivery.deliveredAt > lastAt)
+  return !(record.delivery?.deliveredAt && record.delivery.deliveredAt >= lastAt)
 }
 /** What a summary alone says waits for the person (the mission list's attention dot). */
 export function summaryNeedsPerson(summary: Pick<SpecSummary, 'state' | 'amendments'>): boolean {

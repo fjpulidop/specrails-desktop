@@ -575,7 +575,8 @@ export function nextReview(record: Pick<SpecRecord, 'reviews'> & { delivery?: Pi
   if (lastFull === -1) return 'full'
   if (record.reviews.length - 1 - lastFull < REVIEW_CHECK_ROUNDS) return 'check'
   const lastAt = record.reviews[record.reviews.length - 1]!.at
-  return record.delivery?.deliveredAt && record.delivery.deliveredAt > lastAt ? 'check' : 'exhausted'
+  // A delivery comes after its own review, at the same instant at the earliest.
+  return record.delivery?.deliveredAt && record.delivery.deliveredAt >= lastAt ? 'check' : 'exhausted'
 }
 
 /** A delivered Spec whose content now is not what went out: there is work to deliver again. */
