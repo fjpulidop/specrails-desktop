@@ -55,7 +55,8 @@
       "amendment": "El agente pide enmendar un criterio",
       "deliver": "Lista para entregar: espera tu visto bueno",
       "findings": "Las reviews se agotaron con hallazgos que bloquean",
-      "stopped": "La Spec se ha parado"
+      "stopped": "La Spec se ha parado",
+      "redeliver": "Hay trabajo desde la entrega por publicar"
     }
   },
   "intent": {
@@ -332,6 +333,11 @@
       "resume": "Retomarla en vivo",
       "relaunch": "Relanzar con más margen…",
       "discard": "Descartar"
+    },
+    "redeliver": {
+      "ready": "Hay trabajo desde la entrega que aún no está en la pull request.",
+      "detail": "Entregar de nuevo lo verifica, pide a la review que mire lo nuevo y lo añade a la misma pull request.",
+      "action": "Entregar de nuevo"
     }
   },
   "deliver": {

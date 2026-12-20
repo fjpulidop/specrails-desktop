@@ -302,6 +302,25 @@ describe('a Spec that is being built, in the panel', () => {
     expect(calls[0]).toEqual({ method: 'POST', path: '/tickets/7/record/amendments/A1/decide', body: { accept: false } })
   })
 
+  it('delivers again, to the same pull request, what was put right after a live delivery', async () => {
+    const round = (kind: 'full' | 'check', at: string) => ({ round: 1, kind, at, candidateHash: 'h1', approved: false, summary: 's' })
+    const delivered = (over: Partial<SpecRecord> = {}, undelivered = true) => standingOf(specRecord({ state: 'delivered', mode: 'live',
+      delivery: { deliveredAt: '2026-12-20T18:52:00.000Z', commits: ['c'], candidateHash: 'h1', prUrl: 'https://example.test/pr/39', withOpenFindings: true },
+      reviews: [round('full', '2026-12-20T17:11:00.000Z'), round('check', '2026-12-20T17:15:00.000Z'), round('check', '2026-12-20T17:17:00.000Z')],
+      findings: [{ id: 'R11', blocking: true, about: 'defect', text: 'A late answer reuses its id.', state: 'open', openedIn: 3 }], ...over }),
+      { gaps: [{ kind: 'findings', text: '', refs: ['R11'] }], ...(undelivered ? { undelivered: true } : {}) })
+    // Nothing changed since it went out: nothing to deliver.
+    await panel(delivered({}, false))
+    expect(screen.queryByTestId('spec-person-tasks')).not.toBeInTheDocument()
+    specStandingStore.reset()
+    // The agent put R11 right since: the delivery opened one more check, so it is delivered again, not "with findings".
+    const { calls } = await panel(delivered(), (call) => call.path.endsWith('/build/deliver') ? { body: { delivered: true } } : undefined)
+    expect(screen.getAllByTestId('spec-task-redeliver').at(-1)).toHaveTextContent('There is work since the delivery that is not in the pull request yet.')
+    fireEvent.click(screen.getAllByTestId('spec-redeliver').at(-1)!)
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0]).toMatchObject({ method: 'POST', path: '/tickets/7/build/deliver', body: { byPerson: true } })
+  })
+
   it('asks before it goes out with findings that still block', async () => {
     const round = (kind: 'full' | 'check') => ({ round: 1, kind, at: '', candidateHash: 'h1', approved: false, summary: 'Two cases break.' })
     const { calls } = await panel(building({ reviews: [round('full'), round('check'), round('check')], findings: [{ id: 'R1', blocking: true, about: 'defect', text: 'Arabic text loses letters.', state: 'open', openedIn: 1 }] }, { gaps: [{ kind: 'findings', text: '', refs: ['R1'] }] }),

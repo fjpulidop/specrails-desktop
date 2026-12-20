@@ -49,6 +49,7 @@ La livraison commite uniquement le travail (aucun des fichiers propres à Specra
 
 - Un dépôt sans remote est livré sur sa branche locale, et la Spec indique laquelle.
 - Livrer à nouveau après plus de travail ajoute des commits à la même pull request. L'historique n'est jamais réécrit.
+- Un travail fait après une livraison en direct fait apparaître **Livrer à nouveau** sur la Spec. Chaque livraison ouvre un tour de revue de plus, qui regarde ce qui a été corrigé : un constat réglé se ferme au lieu de partir ouvert.
 - Après une livraison construite seule, le rail surveille les vérifications de la pull request et les corrige, ou corrige un conflit avec la branche de base, dans la même limite. Quand les vérifications passent, le rail est terminé.
 
 ## Fusion {#merging}

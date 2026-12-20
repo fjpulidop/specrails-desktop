@@ -55,7 +55,8 @@
       "amendment": "代理请求修订一条标准",
       "deliver": "可以交付：等待你同意",
       "findings": "评审次数已用完，仍有阻塞性发现",
-      "stopped": "Spec 已停止"
+      "stopped": "Spec 已停止",
+      "redeliver": "交付后的工作等待发布"
     }
   },
   "intent": {
@@ -332,6 +333,11 @@
       "resume": "实时接手",
       "relaunch": "放宽后重新启动…",
       "discard": "丢弃"
+    },
+    "redeliver": {
+      "ready": "交付之后有尚未进入拉取请求的工作。",
+      "detail": "再次交付会验证它，让评审查看新增内容，并把它加入同一个拉取请求。",
+      "action": "再次交付"
     }
   },
   "deliver": {

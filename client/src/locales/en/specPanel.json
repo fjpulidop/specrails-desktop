@@ -55,7 +55,8 @@
       "amendment": "The agent asks to amend a criterion",
       "deliver": "Ready to deliver: it waits for your go-ahead",
       "findings": "The reviews ran out with findings that block",
-      "stopped": "The Spec stopped"
+      "stopped": "The Spec stopped",
+      "redeliver": "Work since the delivery waits to go out"
     }
   },
   "intent": {
@@ -332,6 +333,11 @@
       "resume": "Take it up live",
       "relaunch": "Relaunch with more margin…",
       "discard": "Discard"
+    },
+    "redeliver": {
+      "ready": "There is work since the delivery that is not in the pull request yet.",
+      "detail": "Delivering again verifies it, has the reviewer look at what is new and adds it to the same pull request.",
+      "action": "Deliver again"
     }
   },
   "deliver": {

@@ -55,7 +55,8 @@
       "amendment": "L’agent demande à amender un critère",
       "deliver": "Prête à livrer : elle attend votre feu vert",
       "findings": "Les revues sont épuisées, avec des constats bloquants",
-      "stopped": "La Spec s’est arrêtée"
+      "stopped": "La Spec s’est arrêtée",
+      "redeliver": "Du travail depuis la livraison attend d’être publié"
     }
   },
   "intent": {
@@ -332,6 +333,11 @@
       "resume": "La reprendre en direct",
       "relaunch": "Relancer avec plus de marge…",
       "discard": "Abandonner"
+    },
+    "redeliver": {
+      "ready": "Il y a du travail depuis la livraison qui n’est pas encore dans la pull request.",
+      "detail": "Livrer à nouveau le vérifie, fait relire la nouveauté par la revue et l’ajoute à la même pull request.",
+      "action": "Livrer à nouveau"
     }
   },
   "deliver": {

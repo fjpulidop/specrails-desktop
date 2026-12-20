@@ -1,4 +1,4 @@
-import { deliveryGaps, nextReview, pendingAmendments, type SpecRecord } from '../../specs/domain/spec-record'
+import { deliveryGaps, nextReview, pendingAmendments, undeliveredChanges, type SpecRecord } from '../../specs/domain/spec-record'
 import { listSpecRecords } from '../../specs/runtime/spec-record-store'
 import { chainViews } from '../../harness/runtime/chain-service'
 import type { BuildEnv } from '../../harness/runtime/build-service'
@@ -35,10 +35,13 @@ const base = (handle: SpecInboxHandle, record: SpecRecord) => ({
 })
 
 function deliveryWaiting(handle: SpecInboxHandle, record: SpecRecord): InboxItem['delivery'] | null {
-  if (record.state !== 'building' || (record.mode ?? 'live') !== 'live') return null
+  // Building with the person, or delivered with work done since that has not gone out yet.
+  const redelivery = record.state === 'delivered' && !!record.delivery?.candidateHash
+  if ((record.state !== 'building' && !redelivery) || (record.mode ?? 'live') !== 'live') return null
   if (record.conversationId && handle.facts?.(record.conversationId, record.savedAt ?? record.createdAt)?.turnLive) return null
   const standing = readStoredVerification(handle.env.projectHome, record.id).standing
   if (!standing) return null
+  if (redelivery && !undeliveredChanges(record, standing.candidateHash)) return null
   const gaps = deliveryGaps(record, standing.candidateHash, standing)
   if (gaps.length === 0) return { waits: 'word' }
   if (nextReview(record) === 'exhausted' && gaps.every(gap => gap.kind === 'findings')) return { waits: 'findings', findings: gaps.flatMap(gap => gap.refs ?? []) }

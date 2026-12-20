@@ -55,7 +55,8 @@
       "amendment": "L’agente chiede di emendare un criterio",
       "deliver": "Pronta per la consegna: aspetta il tuo via libera",
       "findings": "Le revisioni sono esaurite con rilievi che bloccano",
-      "stopped": "La Spec si è fermata"
+      "stopped": "La Spec si è fermata",
+      "redeliver": "Lavoro dalla consegna in attesa di essere pubblicato"
     }
   },
   "intent": {
@@ -332,6 +333,11 @@
       "resume": "Riprendila dal vivo",
       "relaunch": "Rilancia con più margine…",
       "discard": "Scarta"
+    },
+    "redeliver": {
+      "ready": "C’è lavoro dalla consegna che non è ancora nella pull request.",
+      "detail": "Consegnare di nuovo lo verifica, fa guardare alla review ciò che è nuovo e lo aggiunge alla stessa pull request.",
+      "action": "Consegna di nuovo"
     }
   },
   "deliver": {

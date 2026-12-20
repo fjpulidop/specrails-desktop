@@ -7,7 +7,7 @@ const reviewMock = vi.fn()
 let baseMoved = false
 vi.mock('./review-service', () => ({ reviewSpec: (...args: unknown[]) => reviewMock(...args), baseMovedSinceReview: () => baseMoved }))
 
-import { acceptCriteria, amend, applyReaderPass, applyReview, registerProof, saveSpec, startBuilding, type ReviewInput, type SpecMode } from '../../specs/domain/spec-record'
+import { acceptCriteria, amend, applyReaderPass, applyReview, nextReview, registerProof, saveSpec, startBuilding, undeliveredChanges, type ReviewInput, type SpecMode } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
 import { readStore } from '../../specs/runtime/ticket-store'
 import type { BuildEnv } from './build-service'
@@ -188,6 +188,29 @@ describe('delivering a Spec', () => {
     expect(live.d.commit).not.toHaveBeenCalled()
     // The person says it goes out as it is.
     expect(await deliver(env, live.id, live.d, { acceptOpenFindings: true })).toMatchObject({ delivered: true, withOpenFindings: true })
+  })
+
+  it('after a delivery with findings still open, looks once more at what was put right, and the delivery says the truth', async () => {
+    // One clock for everything: the delivery lands at the same instant as the review before it, as on a fast machine.
+    env = { ...env, now: () => NOW }
+    const id = building('alone')
+    const d = deps()
+    reviews = [{ findings: [blocking] }, { findings: [] }, { findings: [] }]
+    await deliver(env, id, d)
+    for (const next of ['h2', 'h3']) { content = next; await deliver(env, id, d) }
+    expect(loadSpec(env, id).record.delivery).toMatchObject({ withOpenFindings: true, candidateHash: 'h3' })
+    expect(undeliveredChanges(loadSpec(env, id).record, 'h3')).toBe(false)
+    // The agent puts R1 right after the delivery: the content is not what went out, and one more check is due.
+    content = 'h4'
+    expect(undeliveredChanges(loadSpec(env, id).record, 'h4')).toBe(true)
+    expect(nextReview(loadSpec(env, id).record)).toBe('check')
+    reviews = [{ findings: [], closed: ['R1'] }]
+    const again = await deliver(env, id, d)
+    expect(again).toMatchObject({ delivered: true, withOpenFindings: false })
+    expect(reviewMock).toHaveBeenCalledTimes(4)
+    expect(loadSpec(env, id).record.findings.find(finding => finding.id === 'R1')!.state).toBe('closed')
+    // What went out is the content now: nothing is left to deliver. A later change would get its own check.
+    expect(undeliveredChanges(loadSpec(env, id).record, 'h4')).toBe(false)
   })
 
   it('with the person present, stops once everything passes and waits for their word before anything is published', async () => {
