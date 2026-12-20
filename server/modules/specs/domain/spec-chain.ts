@@ -149,14 +149,16 @@ export function personStartRefusal(chain: Pick<SpecChain, 'state' | 'name'>, mem
 }
 
 /**
- * A chain not launched whose first Spec to be built is already under way runs: its plan is under way,
- * and its next Specs follow on the same branch. Later Specs may still be Intents: the chain waits for
- * them. Null when there is nothing to adopt.
+ * A chain not launched whose Specs were started in its order (the first by the person) runs: its plan
+ * is under way, and its next Specs follow on the same branch; one whose every Spec already finished
+ * then ends. Later Specs may still be Intents: the chain waits for them. A Spec started out of order
+ * (one still to start before it) is left to the person. Null when there is nothing to adopt.
  */
 export function adoptChain(chain: SpecChain, members: readonly ChainMember[], now: string): SpecChain | null {
   if (chain.state !== 'draft') return null
-  const first = firstToBuild(members)
-  if (!first || !started(first)) return null
+  const live = members.filter(member => member.state !== 'discarded')
+  const last = live.map(started).lastIndexOf(true)
+  if (last === -1 || live.slice(0, last).some(member => !started(member))) return null
   return { ...chain, state: 'running', launchedAt: chain.launchedAt ?? now, updatedAt: now }
 }
 

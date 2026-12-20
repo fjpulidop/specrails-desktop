@@ -236,6 +236,23 @@ describe('the supervisor, running over the chains', () => {
     expect(chainView(env, loadChain(env, 'K1'))).toMatchObject({ standing: 'working', current: first })
   })
 
+  it('a chain not launched whose only Spec was built and finished outside it ends, and one built out of order is left alone', async () => {
+    const only = spec('Motor 3D')
+    createChain(env, { name: '3D', specs: [only] })
+    changeSpec(env, only, (record, at) => ({ ...record, state: 'building' as const, mode: 'alone' as const, conversationId: 'conv-alone', updatedAt: at }))
+    deliverSpec(only); finishRail(only)
+    const p = ports()
+    expect((await superviseChains(p)).map(item => item.step)).toEqual([{ kind: 'done' }])
+    expect(loadChain(env, 'K1').state).toBe('done')
+    // A later Spec started while an earlier one was not: not adopted, the person sorts it out.
+    const a = spec('A'), b = spec('B')
+    createChain(env, { name: 'Out of order', specs: [a, b] })
+    changeSpec(env, b, (record, at) => ({ ...record, state: 'building' as const, mode: 'alone' as const, conversationId: 'conv-b', updatedAt: at }))
+    await superviseChains(p)
+    expect(loadChain(env, 'K2').state).toBe('draft')
+    expect(started).toEqual([])
+  })
+
   it('starts each Spec when the one before it has finished, and finishes the chain when none is left', async () => {
     const first = spec('First'), second = spec('Second')
     createChain(env, { name: 'M', specs: [first, second] })
