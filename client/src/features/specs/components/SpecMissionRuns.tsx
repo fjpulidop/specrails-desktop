@@ -59,7 +59,7 @@ function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: 
   }
 }
 
-const TASK_STATE: Record<PersonTask['kind'], RunState> = { amendment: 'needs-input', deliver: 'review', findings: 'blocked', stopped: 'blocked' }
+const TASK_STATE: Record<PersonTask['kind'], RunState> = { amendment: 'needs-input', deliver: 'review', redeliver: 'review', findings: 'blocked', stopped: 'blocked' }
 
 function headline(t: SpecT, summary: SpecSummary, standing: SpecStanding | null, tasks: PersonTask[]): string {
   if (tasks[0]) return t(`strip.task.${tasks[0].kind}`)

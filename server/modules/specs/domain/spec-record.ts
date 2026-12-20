@@ -565,11 +565,22 @@ export function markProofsPassed(record: SpecRecord, criterionIds: readonly stri
 }
 
 const REVIEW_CHECK_ROUNDS = 2
-/** What review comes next: one full review, then at most two that only check. */
-export function nextReview(record: Pick<SpecRecord, 'reviews'>): 'full' | 'check' | 'exhausted' {
+/**
+ * What review comes next: one full review, then at most two that only check. A delivery opens one more
+ * check: what is put right after it (a finding left open, a failing check) is looked at once more, so a
+ * finding that was fixed is closed instead of going out again as open.
+ */
+export function nextReview(record: Pick<SpecRecord, 'reviews'> & { delivery?: Pick<SpecDelivery, 'deliveredAt'> }): 'full' | 'check' | 'exhausted' {
   const lastFull = record.reviews.map(round => round.kind).lastIndexOf('full')
   if (lastFull === -1) return 'full'
-  return record.reviews.length - 1 - lastFull < REVIEW_CHECK_ROUNDS ? 'check' : 'exhausted'
+  if (record.reviews.length - 1 - lastFull < REVIEW_CHECK_ROUNDS) return 'check'
+  const lastAt = record.reviews[record.reviews.length - 1]!.at
+  return record.delivery?.deliveredAt && record.delivery.deliveredAt > lastAt ? 'check' : 'exhausted'
+}
+
+/** A delivered Spec whose content now is not what went out: there is work to deliver again. */
+export function undeliveredChanges(record: Pick<SpecRecord, 'state' | 'delivery'>, candidateHash: string | undefined): boolean {
+  return record.state === 'delivered' && !!candidateHash && !!record.delivery?.candidateHash && candidateHash !== record.delivery.candidateHash
 }
 export function openFindings(record: Pick<SpecRecord, 'findings'>, blockingOnly = false): ReviewFinding[] { return record.findings.filter(finding => finding.state === 'open' && (!blockingOnly || finding.blocking)) }
 

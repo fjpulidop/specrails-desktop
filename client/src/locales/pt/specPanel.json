@@ -55,7 +55,8 @@
       "amendment": "O agente pede para emendar um critério",
       "deliver": "Pronta para entregar: aguarda a sua luz verde",
       "findings": "As revisões esgotaram-se com constatações que bloqueiam",
-      "stopped": "A Spec parou"
+      "stopped": "A Spec parou",
+      "redeliver": "Há trabalho desde a entrega por publicar"
     }
   },
   "intent": {
@@ -332,6 +333,11 @@
       "resume": "Retomá-la em direto",
       "relaunch": "Relançar com mais margem…",
       "discard": "Descartar"
+    },
+    "redeliver": {
+      "ready": "Há trabalho desde a entrega que ainda não está na pull request.",
+      "detail": "Entregar de novo verifica-o, pede à revisão que veja o que é novo e acrescenta-o à mesma pull request.",
+      "action": "Entregar de novo"
     }
   },
   "deliver": {

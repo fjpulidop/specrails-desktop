@@ -89,6 +89,18 @@ export function SpecPersonTasks({ projectId, standing, conversationId, onChanged
         </Task>
       )
     }
+    if (task.kind === 'redeliver') {
+      return (
+        <Task key="redeliver" state="review" testId="spec-task-redeliver" actions={
+          <RunPrimaryButton primary={{ id: 'redeliver', label: t('tasks.redeliver.action'), kind: 'outward' }} disabled={busy !== null} data-testid="spec-redeliver" onClick={() => deliver(false)} className={PRIMARY_ACTION}>
+            {spinner('deliver')}{busy === 'deliver' ? t('deliver.delivering', { elapsed: formatElapsed(elapsed) }) : t('tasks.redeliver.action')}
+          </RunPrimaryButton>
+        }>
+          <p className="font-medium">{t('tasks.redeliver.ready')}</p>
+          <p className="mt-0.5 text-muted-foreground">{t('tasks.redeliver.detail')}</p>
+        </Task>
+      )
+    }
     if (task.kind === 'findings') {
       return (
         <Task key="findings" state="blocked" testId="spec-task-findings" actions={

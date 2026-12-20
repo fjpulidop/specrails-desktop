@@ -55,7 +55,8 @@
       "amendment": "Der Agent möchte die Kriterien ändern",
       "deliver": "Bereit zur Lieferung: wartet auf deine Freigabe",
       "findings": "Die Reviews sind aufgebraucht, Befunde blockieren noch",
-      "stopped": "Die Spec ist gestoppt"
+      "stopped": "Die Spec ist gestoppt",
+      "redeliver": "Arbeit seit der Lieferung wartet auf Veröffentlichung"
     }
   },
   "intent": {
@@ -332,6 +333,11 @@
       "resume": "Live wieder aufnehmen",
       "relaunch": "Mit mehr Spielraum erneut starten…",
       "discard": "Verwerfen"
+    },
+    "redeliver": {
+      "ready": "Seit der Lieferung gibt es Arbeit, die noch nicht im Pull Request ist.",
+      "detail": "Erneut liefern prüft sie, lässt das Review das Neue ansehen und fügt sie demselben Pull Request hinzu.",
+      "action": "Erneut liefern"
     }
   },
   "deliver": {

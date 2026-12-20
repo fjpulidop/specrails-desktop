@@ -49,6 +49,7 @@ La consegna fa il commit solo del lavoro (nessuno dei file propri di Specrails),
 
 - Un repository senza remoto viene consegnato sul suo branch locale, e la Spec dice quale.
 - Consegnare di nuovo dopo altro lavoro aggiunge commit alla stessa pull request. La cronologia non viene mai riscritta.
+- Se si lavora dopo una consegna dal vivo, la Spec mostra **Consegna di nuovo**. Ogni consegna apre un altro giro di review che guarda ciò che è stato corretto, così un rilievo risolto si chiude invece di uscire aperto.
 - Dopo una consegna costruita da sola, il rail sorveglia i controlli della pull request e li corregge, o corregge un conflitto con il branch di base, entro lo stesso limite. Quando i controlli passano, il rail è finito.
 
 ## Unione {#merging}

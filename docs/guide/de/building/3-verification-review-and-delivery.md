@@ -49,6 +49,7 @@ Beim Liefern wird nur die Arbeit committet (keine der eigenen Dateien von Specra
 
 - Ein Repository ohne Remote wird auf seinem lokalen Branch geliefert, und die Spec sagt, auf welchem.
 - Erneut zu liefern nach weiterer Arbeit fügt demselben Pull Request Commits hinzu. Der Verlauf wird nie umgeschrieben.
+- Wird nach einer Live-Lieferung weitergearbeitet, zeigt die Spec **Erneut liefern**. Jede Lieferung öffnet eine weitere Review-Runde, die das Korrigierte ansieht: Ein behobener Befund wird geschlossen, statt offen hinauszugehen.
 - Nach einer allein gebauten Lieferung beobachtet das Rail die Checks des Pull Requests und behebt sie, oder einen Konflikt mit dem Basis-Branch, innerhalb desselben Limits. Wenn die Checks bestehen, ist das Rail beendet.
 
 ## Mergen {#merging}
