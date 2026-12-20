@@ -51,4 +51,14 @@ La consegna fa il commit solo del lavoro (nessuno dei file propri di Specrails),
 - Consegnare di nuovo dopo altro lavoro aggiunge commit alla stessa pull request. La cronologia non viene mai riscritta.
 - Dopo una consegna costruita da sola, il rail sorveglia i controlli della pull request e li corregge, o corregge un conflitto con il branch di base, entro lo stesso limite. Quando i controlli passano, il rail è finito.
 
-Specrails non unisce mai una pull request: lo fai tu o i tuoi revisori. Quando viene unita, la Spec si chiude da sola. **Ritira la consegna** chiude la pull request; il lavoro resta e la Spec aspetta, ferma, di essere ripresa.
+## Unione {#merging}
+
+Una volta consegnata, il pannello della Spec dice se GitHub accetta adesso la sua pull request, e offre **Unisci**. L’agente non unisce mai: lo fai tu, da qui o su GitHub.
+
+- **Unisci** è attivo solo quando ogni pull request della Spec si può unire: i suoi controlli passano, si unisce senza conflitti e il repository non chiede nient’altro.
+- Dopo la tua conferma, Specrails unisce esattamente il commit i cui controlli sono passati (se nel frattempo è stato fatto un altro push, GitHub rifiuta), se è una bozza prima la segna come pronta, e usa un commit di merge dove il repository lo consente. Il branch viene mantenuto o eliminato come dice il repository. La Spec si chiude subito.
+- Finché non si può ancora unire, la riga dice perché e rilegge GitHub ogni mezzo minuto.
+- Ciò che il suo agente può sistemare, il pulsante glielo chiede, nella missione stessa della Spec: **Risolvi i conflitti** (il branch di base è andato avanti), **Sistema i controlli** (un controllo fallisce) o **Aggiorna** (il repository lo chiede prima dell’unione). L’agente integra il branch di base con un merge, mai con un rebase, sistema il problema e consegna di nuovo nella stessa pull request; premere il pulsante è il tuo sì a quella consegna. Finché la pull request non cambia, la riga dice che l’agente ci sta lavorando.
+- Un’approvazione che il repository richiede, o un’altra delle sue regole, spetta a una persona: la riga lo dice, senza pulsante.
+
+Anche una pull request unita su GitHub chiude la sua Spec, qualche minuto dopo. **Ritira la consegna** chiude la pull request; il lavoro resta e la Spec aspetta, ferma, di essere ripresa.

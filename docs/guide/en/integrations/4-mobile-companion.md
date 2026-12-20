@@ -47,12 +47,13 @@ The Spec screen opens from the pill in the chat, from the board or from the rail
 - **While it is an Intent**: correct it, accept its criteria, answer or delegate its questions, check it with a fresh reader and save it as a Spec. Text that contains a path of your computer cannot be edited on the phone: change it on Desktop.
 - **Saved**: build it live, or launch it on a rail with its limit.
 - **Being built**: each criterion with its proof, what is left before delivery, the last verification, the review, decisions, rules and what the supervisor did. Each thing that waits for you is a card with its decision.
+- **Delivered**: whether GitHub lets its pull request in now, held at the foot of the screen while the Spec scrolls, with **Merge**; when its agent can put it right, **Resolve conflicts**, **Fix the checks** or **Bring up to date**. See [merging](../building/3-verification-review-and-delivery.md#merging).
 
 The rules of **The machine** and **What only a person has** are shown on the phone but changed on Desktop.
 
 ### Board, rails and chains
 
-The bar at the bottom of a mission switches between the chat, **Board** and **Analytics**. On **Board**, each card shows the state of its Spec. **Rails** lists the Specs the agent builds alone, with time and spend against their limit. Chains show above them: launch one with a limit for all its Specs, **Hold** it and **Launch again**. Ordering, renaming and dissolving a chain are done on Desktop.
+The bar at the bottom of a mission switches between the chat, **Board** and **Analytics**. On **Board**, each card shows the state of its Spec. **Rails** lists the Specs the agent builds alone, with time and spend against their limit. Chains show above them: launch one with who builds its Specs and a limit for all of them, **Hold** it, **Launch again** and, once it has finished, **Merge** it. Ordering, renaming and dissolving a chain are done on Desktop.
 
 ### Needs you
 

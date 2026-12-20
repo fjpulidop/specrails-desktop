@@ -17,6 +17,10 @@ Los agentes que construyen una Spec, y los agentes de las misiones, trabajan sin
 
 Todo lo demás funciona como siempre.
 
+## Procesos que se quedan en marcha
+
+Mientras construye una Spec, si un agente arranca desde su propio shell algo que sigue en marcha (el servidor de tu app, un vigilante de archivos), separado con `nohup`, `setsid`, `disown` o un `&` al final, se le frena y se le pide que lo arranque a través de Specrails. Así aparece en **Procesos** de la misión, con sus logs y un botón para detenerlo: consulta [procesos en segundo plano](../insights/4-background-processes.md). El trabajo en paralelo al que espera el mismo comando, y un servidor que el propio agente arranca y detiene, siguen adelante.
+
 ## Qué ves
 
 El agente recibe el motivo y continúa sin esa acción, o explica lo que necesita. La conversación muestra una fila **Bloqueado por la política de Specrails** con la regla y el motivo, y la auditoría de acciones de los agentes registra cada denegación (consulta [diagnostica un problema con evidencias](../settings/3-telemetry-and-diagnostics.md)).

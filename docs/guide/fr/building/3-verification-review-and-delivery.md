@@ -51,4 +51,14 @@ La livraison commite uniquement le travail (aucun des fichiers propres à Specra
 - Livrer à nouveau après plus de travail ajoute des commits à la même pull request. L'historique n'est jamais réécrit.
 - Après une livraison construite seule, le rail surveille les vérifications de la pull request et les corrige, ou corrige un conflit avec la branche de base, dans la même limite. Quand les vérifications passent, le rail est terminé.
 
-Specrails ne fusionne jamais une pull request : c'est vous ou vos relecteurs qui le faites. Quand elle est fusionnée, la Spec se ferme toute seule. **Retirer la livraison** ferme la pull request ; le travail reste et la Spec attend, arrêtée, d'être reprise.
+## Fusion {#merging}
+
+Une fois la Spec livrée, son panneau indique si GitHub accepte maintenant sa pull request, et propose **Fusionner**. L'agent ne fusionne jamais : c'est vous qui le faites, d'ici ou sur GitHub.
+
+- **Fusionner** n'est disponible que lorsque chaque pull request de la Spec peut être fusionnée : ses vérifications passent, elle fusionne proprement et le dépôt ne demande rien de plus.
+- Après votre confirmation, Specrails fusionne exactement le commit dont les vérifications sont passées (si quelque chose a été poussé depuis, GitHub refuse), marque d'abord la pull request comme prête si elle est en brouillon, et utilise un commit de fusion quand le dépôt le permet. La branche est conservée ou supprimée selon ce que prévoit le dépôt. La Spec se ferme aussitôt.
+- Tant qu'elle ne peut pas encore être fusionnée, la ligne indique pourquoi et interroge à nouveau GitHub toutes les trente secondes.
+- Ce que son agent peut corriger, le bouton le lui demande, dans la mission propre à la Spec : **Résoudre les conflits** (la branche de base a avancé), **Corriger les vérifications** (une vérification échoue) ou **Mettre à jour** (le dépôt le demande avant la fusion). L'agent intègre la branche de base par une fusion, jamais par un rebase, corrige et livre à nouveau dans la même pull request ; appuyer sur le bouton revient à dire oui à cette livraison. Tant que la pull request n'a pas bougé, la ligne indique que l'agent s'en occupe.
+- Une approbation exigée par le dépôt, ou une autre de ses règles, revient à une personne : la ligne l'indique, sans bouton.
+
+Une pull request fusionnée sur GitHub ferme aussi sa Spec, quelques minutes plus tard. **Retirer la livraison** ferme la pull request ; le travail reste et la Spec attend, arrêtée, d'être reprise.

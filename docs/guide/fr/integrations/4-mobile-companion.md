@@ -47,12 +47,13 @@ L'écran de la Spec s'ouvre depuis la pastille du chat, depuis le tableau ou dep
 - **Tant que c'est un Intent** : le corriger, accepter ses critères, répondre à ses questions ou les déléguer, le vérifier avec un lecteur neuf et l'enregistrer comme Spec. Un texte qui contient un chemin de votre ordinateur ne peut pas être modifié sur le téléphone : changez-le sur Desktop.
 - **Enregistrée** : la construire en direct, ou la lancer sur un rail avec sa limite.
 - **En construction** : chaque critère avec sa preuve, ce qu'il reste avant la livraison, la dernière vérification, la revue, les décisions, les règles et ce qu'a fait le superviseur. Chaque chose qui vous attend est une carte avec sa décision.
+- **Livrée** : si GitHub accepte maintenant sa pull request, dans une ligne fixée en bas de l'écran pendant que la Spec défile, avec **Fusionner** ; quand son agent peut corriger ce qui bloque, **Résoudre les conflits**, **Corriger les vérifications** ou **Mettre à jour**. Voir [la fusion](../building/3-verification-review-and-delivery.md#merging).
 
 Les règles de **La machine** et de **Ce que seule une personne possède** s'affichent sur le téléphone mais se modifient sur Desktop.
 
 ### Tableau, rails et chaînes
 
-La barre du bas d'une mission bascule entre le chat, **Tableau** et **Analytics**. Sur **Tableau**, chaque carte montre l'état de sa Spec. **Rails** liste les Specs que l'agent construit seul, avec le temps et la dépense face à leur limite. Les chaînes s'affichent au-dessus : lancez-en une avec une limite pour toutes ses Specs, **Mettre en pause** et **Relancer**. Ordonner, renommer et dissoudre une chaîne se fait sur Desktop.
+La barre du bas d'une mission bascule entre le chat, **Tableau** et **Analytics**. Sur **Tableau**, chaque carte montre l'état de sa Spec. **Rails** liste les Specs que l'agent construit seul, avec le temps et la dépense face à leur limite. Les chaînes s'affichent au-dessus : lancez-en une en choisissant qui construit ses Specs et une limite pour toutes, **Mettre en pause**, **Relancer** et, une fois terminée, **Fusionner**. Ordonner, renommer et dissoudre une chaîne se fait sur Desktop.
 
 ### Votre décision est attendue
 

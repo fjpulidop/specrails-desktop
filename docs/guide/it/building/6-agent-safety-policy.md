@@ -17,6 +17,10 @@ Gli agenti che costruiscono una Spec, e gli agenti nelle missioni, lavorano senz
 
 Tutto il resto viene eseguito come prima.
 
+## Processi lasciati in esecuzione
+
+Mentre costruisce una Spec, se un agente avvia dalla propria shell qualcosa che resta in esecuzione (il server della tua app, un watcher) staccandolo con `nohup`, `setsid`, `disown` o una `&` finale, il comando viene respinto e all’agente viene detto di avviarlo tramite Specrails. Così compare tra i **Processi** della missione, con i suoi log e un modo per fermarlo: vedi [processi in background](../insights/4-background-processes.md). Il lavoro in parallelo che lo stesso comando aspetta, e un server che l’agente avvia e ferma da sé, procedono.
+
 ## Cosa vedi
 
 L’agente riceve il motivo e prosegue senza quell’azione, oppure spiega di cosa ha bisogno. La conversazione mostra una riga **Bloccato dalla policy di Specrails** con la regola e il motivo, e il registro delle azioni degli agenti annota ogni rifiuto (vedi [diagnosticare un problema con delle prove](../settings/3-telemetry-and-diagnostics.md)).

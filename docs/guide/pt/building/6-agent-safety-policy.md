@@ -17,6 +17,10 @@ Os agentes que constroem uma Spec, e os agentes nas missões, trabalham sem lhe 
 
 Tudo o resto corre como antes.
 
+## Processos que ficam a correr
+
+Enquanto constrói uma Spec, um agente que inicia algo que fica a correr (o servidor da sua app, um watcher) a partir da sua própria shell, posto em segundo plano com `nohup`, `setsid`, `disown` ou um `&` final, é recusado e recebe a indicação de o iniciar através do Specrails. Passa então a aparecer em **Processos**, na missão, com o seu log e a opção de o parar: veja [processos em segundo plano](../insights/4-background-processes.md). O trabalho em paralelo pelo qual o mesmo comando espera, e um servidor que o próprio comando inicia e para, avançam normalmente.
+
 ## O que vê
 
 O agente recebe o motivo e continua sem essa ação, ou explica de que precisa. A conversa mostra uma linha **Bloqueado pela política do Specrails** com a regra e o motivo, e a auditoria das ações dos agentes regista cada recusa (veja [diagnosticar um problema com evidências](../settings/3-telemetry-and-diagnostics.md)).

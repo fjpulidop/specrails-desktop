@@ -51,4 +51,14 @@ Delivering commits only the work (none of Specrails' own files), pushes the Spec
 - Delivering again after more work adds commits to the same pull request. History is never rewritten.
 - After a delivery built alone, the rail watches the pull request's checks and fixes them, or a conflict with the base branch, within the same limit. When the checks pass, the rail is over.
 
-Specrails never merges a pull request: you or your reviewers do. When it is merged, the Spec closes by itself. **Take the delivery back** closes the pull request; the work stays and the Spec waits, stopped, to be taken up again.
+## Merging {#merging}
+
+Once it is delivered, the Spec panel says whether GitHub lets its pull request in now, and offers **Merge**. The agent never merges: you do, from here or on GitHub.
+
+- **Merge** is on only when every pull request of the Spec can be merged: its checks pass, it merges cleanly and the repository asks for nothing more.
+- After you confirm, Specrails merges exactly the commit whose checks passed (if anything was pushed since, GitHub refuses), takes a draft out of draft first, and uses a merge commit where the repository allows one. The branch is kept or deleted as the repository says. The Spec closes at once.
+- While it cannot be merged yet, the row says why and reads GitHub again every half minute.
+- What its agent can put right, the button asks it to, in the Spec's own mission: **Resolve conflicts** (the base branch moved on), **Fix the checks** (a check fails) or **Bring up to date** (the repository asks for it before merging). The agent brings the base branch in with a merge, never a rebase, puts it right and delivers again to the same pull request; pressing the button is your yes to that delivery. Until the pull request moves, the row says the agent is at it.
+- An approval the repository wants, or another of its rules, is for a person: the row says so, with no button.
+
+A pull request merged on GitHub closes its Spec too, a few minutes later. **Take the delivery back** closes the pull request; the work stays and the Spec waits, stopped, to be taken up again.

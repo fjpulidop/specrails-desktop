@@ -51,4 +51,14 @@ Beim Liefern wird nur die Arbeit committet (keine der eigenen Dateien von Specra
 - Erneut zu liefern nach weiterer Arbeit fügt demselben Pull Request Commits hinzu. Der Verlauf wird nie umgeschrieben.
 - Nach einer allein gebauten Lieferung beobachtet das Rail die Checks des Pull Requests und behebt sie, oder einen Konflikt mit dem Basis-Branch, innerhalb desselben Limits. Wenn die Checks bestehen, ist das Rail beendet.
 
-Specrails mergt nie einen Pull Request: Das tust du oder deine Reviewer. Wird er gemergt, schließt sich die Spec von selbst. **Lieferung zurücknehmen** schließt den Pull Request; die Arbeit bleibt, und die Spec wartet gestoppt darauf, wieder aufgenommen zu werden.
+## Mergen {#merging}
+
+Sobald sie geliefert ist, sagt das Spec-Panel, ob GitHub ihren Pull Request jetzt hineinlässt, und bietet **Mergen** an. Der Agent mergt nie: Das tust du, hier oder auf GitHub.
+
+- **Mergen** ist nur aktiv, wenn sich jeder Pull Request der Spec mergen lässt: Seine Checks bestehen, er lässt sich sauber mergen, und das Repository verlangt nichts weiter.
+- Nachdem du bestätigt hast, mergt Specrails genau den Commit, dessen Checks bestanden haben (wurde seitdem etwas gepusht, lehnt GitHub ab), hebt bei einem Entwurf vorher den Entwurfsstatus auf und nutzt einen Merge-Commit, wo das Repository einen erlaubt. Der Branch wird behalten oder gelöscht, wie es das Repository vorgibt. Die Spec schließt sich sofort.
+- Solange er sich noch nicht mergen lässt, sagt die Zeile, warum, und fragt GitHub alle dreißig Sekunden erneut ab.
+- Was ihr Agent in Ordnung bringen kann, bittet ihn der Knopf in der eigenen Mission der Spec zu erledigen: **Konflikte lösen** (der Basis-Branch hat sich weiterbewegt), **Prüfungen beheben** (ein Check schlägt fehl) oder **Aktualisieren** (das Repository verlangt es vor dem Mergen). Der Agent holt den Basis-Branch mit einem Merge herein, nie mit einem Rebase, bringt es in Ordnung und liefert erneut an denselben Pull Request; der Druck auf den Knopf ist dein Ja zu dieser Lieferung. Bis sich am Pull Request etwas tut, sagt die Zeile, dass der Agent daran arbeitet.
+- Eine Genehmigung, die das Repository verlangt, oder eine andere seiner Regeln ist Sache eines Menschen: Die Zeile sagt das, ohne Knopf.
+
+Ein auf GitHub gemergter Pull Request schließt seine Spec ebenfalls, wenige Minuten später. **Lieferung zurücknehmen** schließt den Pull Request; die Arbeit bleibt, und die Spec wartet gestoppt darauf, wieder aufgenommen zu werden.

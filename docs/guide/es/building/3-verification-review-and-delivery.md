@@ -51,4 +51,14 @@ Entregar hace commit solo del trabajo (ninguno de los archivos propios de Specra
 - Volver a entregar después de más trabajo añade commits a la misma pull request. El historial nunca se reescribe.
 - Después de una entrega construida sola, el rail vigila las comprobaciones de la pull request y las arregla, o un conflicto con la rama base, dentro del mismo límite. Cuando las comprobaciones pasan, el rail termina.
 
-Specrails nunca fusiona una pull request: la fusionas tú o tus revisores. Cuando se fusiona, la Spec se cierra sola. **Retirar la entrega** cierra la pull request; el trabajo se queda y la Spec espera, parada, a que la retomen.
+## Fusionar {#merging}
+
+Una vez entregada, el panel de la Spec dice si GitHub deja entrar ya su pull request, y ofrece **Fusionar**. El agente nunca fusiona: lo haces tú, desde aquí o en GitHub.
+
+- **Fusionar** solo se activa cuando todas las pull requests de la Spec se pueden fusionar: sus comprobaciones pasan, se fusionan limpiamente y el repositorio no pide nada más.
+- Cuando confirmas, Specrails fusiona exactamente el commit cuyas comprobaciones pasaron (si se ha subido algo después, GitHub lo rechaza), antes marca como lista una pull request en borrador y usa un commit de fusión si el repositorio lo permite. La rama se conserva o se borra según diga el repositorio. La Spec se cierra en el momento.
+- Mientras todavía no se puede fusionar, la fila dice por qué y vuelve a consultar GitHub cada medio minuto.
+- Lo que su agente puede arreglar, el botón se lo pide, en la propia misión de la Spec: **Resolver conflictos** (la rama base ha avanzado), **Arreglar comprobaciones** (falla una comprobación) o **Poner al día** (el repositorio lo pide antes de fusionar). El agente trae la rama base con una fusión, nunca con un rebase, lo arregla y vuelve a entregar a la misma pull request; pulsar el botón es tu sí a esa entrega. Hasta que la pull request cambie, la fila dice que el agente está en ello.
+- Una aprobación que pide el repositorio, u otra de sus reglas, le toca a una persona: la fila lo dice, sin botón.
+
+Una pull request fusionada en GitHub también cierra su Spec, unos minutos después. **Retirar la entrega** cierra la pull request; el trabajo se queda y la Spec espera, parada, a que la retomen.

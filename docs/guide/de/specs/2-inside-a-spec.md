@@ -35,7 +35,7 @@ Im Gespräch, das sie baut, öffnet die Zeile über dem Eingabefeld das **Spec-P
 | **Verwerfen** | Lässt die Spec fallen. Ihre Arbeit bleibt, wo sie ist, und sie lässt sich wiederherstellen |
 | **Wiederherstellen** | Holt eine verworfene Spec zurück |
 
-Eine gelieferte Spec schließt sich von selbst, wenn ihr Pull Request gemergt wird.
+Eine gelieferte Spec bietet **Mergen** an, sobald GitHub ihren Pull Request hineinlässt, und schließt sich direkt nach dem Mergen; wenn etwas sie aufhält, kannst du ihren Agenten bitten, das in Ordnung zu bringen. Siehe [Mergen](../building/3-verification-review-and-delivery.md#merging).
 
 Einen Tag nachdem eine Spec geschlossen oder verworfen wurde, wird ihre Arbeitskopie von der Festplatte entfernt; alles nicht Committete wird vorher auf einem Branch beiseitegelegt. Wird die Spec wiederhergestellt und erneut gebaut, wird die Arbeitskopie wieder eingebunden. Siehe [Arbeitskopien und Ports](../building/5-checkouts-and-ports.md).
 

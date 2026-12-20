@@ -47,12 +47,13 @@ La schermata della Spec si apre dalla pillola nella chat, dal board o dai rail. 
 - **Mentre è un Intent**: correggerlo, accettarne i criteri, rispondere alle sue domande o delegarle, controllarlo con un lettore nuovo e salvarlo come Spec. Un testo che contiene un percorso del tuo computer non si può modificare sul telefono: cambialo su Desktop.
 - **Salvata**: costruirla dal vivo, oppure lanciarla su un rail con il suo limite.
 - **In costruzione**: ogni criterio con la sua prova, cosa manca prima della consegna, l’ultima verifica, la revisione, le decisioni, le regole e cosa ha fatto il supervisore. Ogni cosa che ti aspetta è una scheda con la sua decisione.
+- **Consegnata**: se GitHub accetta adesso la sua pull request, in fondo alla schermata, dove resta mentre la Spec scorre, con **Unisci**; quando il suo agente può sistemarla, **Risolvi i conflitti**, **Sistema i controlli** o **Aggiorna**. Vedi [l’unione](../building/3-verification-review-and-delivery.md#merging).
 
 Le regole **La macchina** e **Ciò che ha solo una persona** si vedono sul telefono ma si cambiano su Desktop.
 
 ### Board, rail e catene
 
-La barra in fondo a una missione passa tra la chat, **Board** e **Statistiche**. Su **Board**, ogni scheda mostra lo stato della sua Spec. **Rail** elenca le Spec che l’agente costruisce da solo, con tempo e spesa rispetto al loro limite. Le catene compaiono sopra: lanciane una con un limite per tutte le sue Spec, mettila in pausa con **Metti in pausa** e usa **Lancia di nuovo**. Ordinare, rinominare e sciogliere una catena si fa su Desktop.
+La barra in fondo a una missione passa tra la chat, **Board** e **Statistiche**. Su **Board**, ogni scheda mostra lo stato della sua Spec. **Rail** elenca le Spec che l’agente costruisce da solo, con tempo e spesa rispetto al loro limite. Le catene compaiono sopra: lanciane una con chi costruisce le sue Spec e un limite per tutte, mettila in pausa con **Metti in pausa**, usa **Lancia di nuovo** e, una volta finita, uniscila con **Unisci**. Ordinare, rinominare e sciogliere una catena si fa su Desktop.
 
 ### Serve la tua decisione
 

@@ -47,12 +47,13 @@ La pantalla de la Spec se abre desde la píldora del chat, desde el tablero o de
 - **Mientras es un Intent**: corrígelo, acepta sus criterios, responde o delega sus preguntas, compruébalo con un lector nuevo y guárdalo como Spec. El texto que contiene una ruta de tu ordenador no se puede editar en el móvil: cámbialo en Desktop.
 - **Guardada**: constrúyela en vivo, o lánzala en un rail con su límite.
 - **En construcción**: cada criterio con su prueba, lo que falta antes de la entrega, la última verificación, la revisión, las decisiones, las reglas y lo que hizo el supervisor. Cada cosa que te espera es una tarjeta con su decisión.
+- **Entregada**: al pie de la pantalla, siempre a la vista mientras recorres la Spec, si GitHub deja entrar ya su pull request, con **Fusionar**; cuando su agente puede arreglarlo, **Resolver conflictos**, **Arreglar comprobaciones** o **Poner al día**. Consulta [fusionar](../building/3-verification-review-and-delivery.md#merging).
 
 Las reglas de **La máquina** y **Lo que solo tiene una persona** se muestran en el móvil, pero se cambian en Desktop.
 
 ### Tablero, rails y cadenas
 
-La barra inferior de una misión cambia entre el chat, **Tablero** y **Analíticas**. En **Tablero**, cada tarjeta muestra el estado de su Spec. **Rails** lista las Specs que el agente construye solo, con el tiempo y el gasto frente a su límite. Las cadenas aparecen encima: lanza una con un límite para todas sus Specs, **Pausar** y **Lanzar de nuevo**. Ordenar, renombrar y deshacer una cadena se hace en Desktop.
+La barra inferior de una misión cambia entre el chat, **Tablero** y **Analíticas**. En **Tablero**, cada tarjeta muestra el estado de su Spec. **Rails** lista las Specs que el agente construye solo, con el tiempo y el gasto frente a su límite. Las cadenas aparecen encima: lanza una con quién construye sus Specs y un límite para todas ellas, **Pausar**, **Lanzar de nuevo** y, cuando haya terminado, **Fusionar**. Ordenar, renombrar y deshacer una cadena se hace en Desktop.
 
 ### Requiere tu atención
 

@@ -47,12 +47,13 @@ O ecrã da Spec abre a partir da pílula no chat, do quadro ou dos rails. Faz o 
 - **Enquanto é um Intent**: corrija-o, aceite os seus critérios, responda às perguntas ou delegue-as, verifique-o com um leitor novo e guarde-o como Spec. O texto que contenha um caminho do seu computador não pode ser editado no telemóvel: altere-o no Desktop.
 - **Guardada**: construa-a em direto, ou lance-a num rail com o seu limite.
 - **Em construção**: cada critério com a sua prova, o que falta antes da entrega, a última verificação, a revisão, as decisões, as regras e o que o supervisor fez. Cada coisa que espera por si é um cartão com a sua decisão.
+- **Entregue**: se o GitHub já aceita o seu pull request, fixo no fundo do ecrã enquanto percorre a Spec, com **Integrar**; quando o seu agente o pode corrigir, **Resolver conflitos**, **Corrigir verificações** ou **Atualizar**. Veja [a integração](../building/3-verification-review-and-delivery.md#merging).
 
 As regras de **A máquina** e **O que só uma pessoa tem** são mostradas no telemóvel, mas alteradas no Desktop.
 
 ### Quadro, rails e cadeias
 
-A barra no fundo de uma missão alterna entre o chat, o **Quadro** e as **Análises**. No **Quadro**, cada cartão mostra o estado da sua Spec. **Rails** lista as Specs que o agente constrói sozinho, com o tempo e o gasto face ao seu limite. As cadeias aparecem por cima: lance uma com um limite para todas as suas Specs, **Pausar** e **Lançar de novo**. Ordenar, renomear e desfazer uma cadeia faz-se no Desktop.
+A barra no fundo de uma missão alterna entre o chat, o **Quadro** e as **Análises**. No **Quadro**, cada cartão mostra o estado da sua Spec. **Rails** lista as Specs que o agente constrói sozinho, com o tempo e o gasto face ao seu limite. As cadeias aparecem por cima: lance uma escolhendo quem constrói as suas Specs e um limite para todas elas, **Pausar**, **Lançar de novo** e, quando tiver terminado, **Integrar**. Ordenar, renomear e desfazer uma cadeia faz-se no Desktop.
 
 ### Precisa de si
 

@@ -47,12 +47,13 @@ Der Spec-Bildschirm öffnet sich über die Pille im Chat, vom Board oder von den
 - **Solange sie ein Intent ist**: ihn korrigieren, seine Kriterien annehmen, seine Fragen beantworten oder dem Agenten überlassen, ihn mit einem neuen Leser prüfen und als Spec speichern. Text, der einen Pfad deines Computers enthält, lässt sich auf dem Smartphone nicht bearbeiten: Ändere ihn in Desktop.
 - **Gespeichert**: sie live bauen oder mit ihrem Limit auf einem Rail starten.
 - **Wird gebaut**: jedes Kriterium mit seinem Nachweis, was vor der Lieferung noch fehlt, die letzte Verifizierung, das Review, Entscheidungen, Regeln und was die Aufsicht getan hat. Alles, was auf dich wartet, ist eine Karte mit ihrer Entscheidung.
+- **Geliefert**: ob GitHub ihren Pull Request jetzt hineinlässt, unten am Bildschirm fixiert, während die Spec darüber scrollt, mit **Mergen**; wenn ihr Agent es in Ordnung bringen kann, **Konflikte lösen**, **Prüfungen beheben** oder **Aktualisieren**. Siehe [Mergen](../building/3-verification-review-and-delivery.md#merging).
 
 Die Regeln unter **Der Rechner** und **Was nur ein Mensch hat** werden auf dem Smartphone angezeigt, aber in Desktop geändert.
 
 ### Board, Rails und Ketten
 
-Die Leiste unten in einer Mission wechselt zwischen Chat, **Board** und **Analytics**. Auf dem **Board** zeigt jede Karte den Zustand ihrer Spec. **Rails** listet die Specs, die der Agent allein baut, mit Zeit und Ausgaben gemessen an ihrem Limit. Darüber erscheinen die Ketten: Starte eine mit einem Limit für alle ihre Specs, halte sie mit **Anhalten** an und starte sie mit **Erneut starten** neu. Ordnen, Umbenennen und Auflösen einer Kette geschieht in Desktop.
+Die Leiste unten in einer Mission wechselt zwischen Chat, **Board** und **Analytics**. Auf dem **Board** zeigt jede Karte den Zustand ihrer Spec. **Rails** listet die Specs, die der Agent allein baut, mit Zeit und Ausgaben gemessen an ihrem Limit. Darüber erscheinen die Ketten: Starte eine und lege dabei fest, wer ihre Specs baut und welches Limit für alle gilt, halte sie mit **Anhalten** an, starte sie mit **Erneut starten** neu und merge sie mit **Mergen**, sobald sie fertig ist. Ordnen, Umbenennen und Auflösen einer Kette geschieht in Desktop.
 
 ### Braucht dich
 

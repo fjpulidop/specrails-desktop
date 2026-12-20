@@ -17,6 +17,10 @@ Les agents qui construisent une Spec, et les agents des missions, travaillent sa
 
 Tout le reste s'exécute comme avant.
 
+## Processus laissés en marche
+
+Pendant qu'il construit une Spec, un agent qui lance depuis son propre shell quelque chose qui continue de tourner (le serveur de votre app, un watcher), détaché avec `nohup`, `setsid`, `disown` ou un `&` final, est refusé et invité à le lancer via Specrails. Le processus apparaît alors dans **Processus** de la mission, avec ses journaux et de quoi l'arrêter : voir [les processus en arrière-plan](../insights/4-background-processes.md). Le travail parallèle que la même commande attend, ainsi qu'un serveur qu'elle démarre et arrête elle-même, passent.
+
 ## Ce que vous voyez
 
 L'agent reçoit la raison et continue sans cette action, ou explique ce dont il a besoin. La conversation affiche une ligne **Bloqué par la politique Specrails** avec la règle et la raison, et l'audit des actions des agents enregistre chaque refus (voir [diagnostiquer un problème avec des preuves](../settings/3-telemetry-and-diagnostics.md)).

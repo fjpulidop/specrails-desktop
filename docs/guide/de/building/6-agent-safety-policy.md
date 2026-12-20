@@ -17,6 +17,10 @@ Agenten, die eine Spec bauen, und Agenten in Missionen arbeiten, ohne dich vor j
 
 Alles andere läuft wie bisher.
 
+## Prozesse, die weiterlaufen
+
+Startet ein Agent, während er eine Spec baut, aus seiner eigenen Shell etwas, das weiterläuft (den Server deiner App, einen Watcher), abgekoppelt mit `nohup`, `setsid`, `disown` oder einem abschließenden `&`, wird der Aufruf abgelehnt, und der Agent wird aufgefordert, es über Specrails zu starten. Der Prozess erscheint dann in der Mission unter **Prozesse**, mit seinen Logs und der Möglichkeit, ihn zu stoppen: siehe [Hintergrundprozesse](../insights/4-background-processes.md). Parallele Arbeit, auf die derselbe Befehl wartet, und ein Server, den der Befehl selbst startet und wieder stoppt, sind weiterhin erlaubt.
+
 ## Was du siehst
 
 Der Agent erhält den Grund und macht ohne diese Aktion weiter oder erklärt, was er braucht. Das Gespräch zeigt eine Zeile **Von der Specrails-Richtlinie blockiert** mit der Regel und dem Grund, und das Protokoll der Agentenaktionen hält jede Ablehnung fest (siehe [Ein Problem mit Belegen diagnostizieren](../settings/3-telemetry-and-diagnostics.md)).

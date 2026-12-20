@@ -35,7 +35,7 @@ Dans la conversation qui la construit, la ligne au-dessus de la zone de saisie o
 | **Abandonner** | Met la Spec de côté. Son travail reste où il est, et elle peut être restaurée |
 | **Restaurer** | Fait revenir une Spec abandonnée |
 
-Une Spec livrée se ferme toute seule quand sa pull request est fusionnée.
+Une Spec livrée propose **Fusionner** une fois que GitHub accepte sa pull request, et se ferme dès qu'elle est fusionnée ; si quelque chose la retient, vous pouvez demander à son agent d'y remédier. Voir [la fusion](../building/3-verification-review-and-delivery.md#merging).
 
 Un jour après qu'une Spec a été fermée ou abandonnée, son checkout est retiré du disque ; ce qui n'était pas commité est d'abord mis de côté sur une branche. Restaurer la Spec et la reconstruire le remet en place. Voir [checkouts et ports](../building/5-checkouts-and-ports.md).
 

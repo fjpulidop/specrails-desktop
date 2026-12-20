@@ -35,7 +35,7 @@ In the conversation that builds it, the row above the message box opens the **Sp
 | **Discard** | Drops the Spec. Its work stays where it is, and it can be restored |
 | **Restore** | Brings a discarded Spec back |
 
-A delivered Spec closes by itself when its pull request is merged.
+A delivered Spec offers **Merge** once GitHub lets its pull request in, and closes as soon as it is merged; when something holds it back, its agent can be asked to put it right. See [merging](../building/3-verification-review-and-delivery.md#merging).
 
 A day after a Spec is closed or discarded, its checkout is taken off the disk; anything not committed is first set aside on a branch. Restoring the Spec and building it again mounts it back. See [checkouts and ports](../building/5-checkouts-and-ports.md).
 

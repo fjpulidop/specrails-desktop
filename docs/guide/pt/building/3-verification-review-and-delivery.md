@@ -51,4 +51,14 @@ Entregar faz commit só do trabalho (nenhum dos ficheiros próprios do Specrails
 - Entregar de novo depois de mais trabalho acrescenta commits ao mesmo pull request. O histórico nunca é reescrito.
 - Depois de uma entrega construída sozinha, o rail vigia as verificações do pull request e corrige-as, ou um conflito com o ramo base, dentro do mesmo limite. Quando as verificações passam, o rail termina.
 
-O Specrails nunca integra um pull request: quem o faz é você ou os seus revisores. Quando é integrado, a Spec fecha-se sozinha. **Retirar a entrega** fecha o pull request; o trabalho fica e a Spec aguarda, parada, para ser retomada.
+## Integração {#merging}
+
+Depois de entregue, o painel da Spec diz se o GitHub já aceita o seu pull request e oferece **Integrar**. O agente nunca integra: quem o faz é você, a partir daqui ou no GitHub.
+
+- **Integrar** só fica ativo quando todos os pull requests da Spec podem ser integrados: as suas verificações passam, integram sem conflitos e o repositório não pede mais nada.
+- Depois de confirmar, o Specrails integra exatamente o commit cujas verificações passaram (se entretanto foi feito push de mais alguma coisa, o GitHub recusa), marca primeiro um rascunho como pronto e usa um commit de merge quando o repositório o permite. O ramo é mantido ou apagado conforme o repositório indicar. A Spec fecha-se de imediato.
+- Enquanto ainda não puder ser integrado, a linha diz porquê e volta a consultar o GitHub a cada meio minuto.
+- O que o seu agente pode corrigir, o botão pede-lhe que o faça, na própria missão da Spec: **Resolver conflitos** (o ramo base avançou), **Corrigir verificações** (uma verificação falha) ou **Atualizar** (o repositório pede-o antes de integrar). O agente traz o ramo base com um merge, nunca com um rebase, corrige o que falta e volta a entregar no mesmo pull request; premir o botão é o seu sim a essa entrega. Até o pull request mudar, a linha diz que o agente está a tratar disso.
+- Uma aprovação que o repositório exige, ou outra das suas regras, cabe a uma pessoa: a linha di-lo, sem botão.
+
+Um pull request integrado no GitHub também fecha a sua Spec, alguns minutos depois. **Retirar a entrega** fecha o pull request; o trabalho fica e a Spec aguarda, parada, para ser retomada.

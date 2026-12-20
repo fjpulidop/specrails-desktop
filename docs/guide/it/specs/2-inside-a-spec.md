@@ -35,7 +35,7 @@ Nella conversazione che la costruisce, la riga sopra la casella del messaggio ap
 | **Scarta** | Mette da parte la Spec. Il suo lavoro resta dov’è e si può ripristinare |
 | **Ripristina** | Riporta indietro una Spec scartata |
 
-Una Spec consegnata si chiude da sola quando la sua pull request viene unita.
+Una Spec consegnata offre **Unisci** quando GitHub accetta la sua pull request, e si chiude appena viene unita; quando qualcosa la trattiene, si può chiedere al suo agente di sistemarlo. Vedi [l’unione](../building/3-verification-review-and-delivery.md#merging).
 
 Un giorno dopo che una Spec è stata chiusa o scartata, il suo checkout viene tolto dal disco; tutto ciò che non è in un commit viene prima messo da parte su un branch. Ripristinare la Spec e costruirla di nuovo lo rimonta. Vedi [checkout e porte](../building/5-checkouts-and-ports.md).
 
