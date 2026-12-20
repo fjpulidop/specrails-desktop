@@ -1113,5 +1113,14 @@
     "generic": "Tour automatique",
     "network": "Tour automatique · Reprise après la coupure",
     "rail": "Tour automatique · Superviseur du rail"
+  },
+  "terminalTabs": {
+    "mission": "Mission",
+    "open": "Ouvrir un terminal",
+    "label": "Onglets de terminal",
+    "add": "Nouveau terminal",
+    "close": "Fermer le terminal {{name}}",
+    "rename": "Renommer le terminal",
+    "renameHint": "Double-clic pour renommer"
   }
 }

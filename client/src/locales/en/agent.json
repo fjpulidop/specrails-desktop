@@ -1113,5 +1113,14 @@
     "generic": "Automatic turn",
     "network": "Automatic turn · Resumes after the outage",
     "rail": "Automatic turn · The rail's supervisor"
+  },
+  "terminalTabs": {
+    "mission": "Mission",
+    "open": "Open terminal",
+    "label": "Terminal tabs",
+    "add": "New terminal",
+    "close": "Close terminal {{name}}",
+    "rename": "Rename terminal",
+    "renameHint": "Double-click to rename"
   }
 }

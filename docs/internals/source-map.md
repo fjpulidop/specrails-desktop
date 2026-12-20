@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1339 source/build files. Nearby tests are linked where names
+Includes 1342 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -412,6 +412,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [MissionSplitDivider.tsx](../../client/src/features/missions/components/MissionSplitDivider.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionSplitDivider.test.tsx)
 - [MissionSplitLayout.tsx](../../client/src/features/missions/components/MissionSplitLayout.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionSplitLayout.test.tsx)
 - [MissionTabControls.tsx](../../client/src/features/missions/components/MissionTabControls.tsx)
+- [MissionTerminalTabs.tsx](../../client/src/features/missions/components/MissionTerminalTabs.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionTerminalTabs.test.tsx)
 - [MissionVirtualTranscript.tsx](../../client/src/features/missions/components/MissionVirtualTranscript.tsx)
 - [MissionWindowAction.tsx](../../client/src/features/missions/components/MissionWindowAction.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionWindowAction.test.tsx)
 - [MissionWindowBindings.tsx](../../client/src/features/missions/components/MissionWindowBindings.tsx) · [test](../../client/src/features/missions/components/MissionWindowBindings.test.tsx)
@@ -491,6 +492,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mission-split-storage.ts](../../client/src/features/missions/lib/mission-split-storage.ts)
 - [mission-split-tree.ts](../../client/src/features/missions/lib/mission-split-tree.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-split-tree.test.ts)
 - [mission-tab-rename.ts](../../client/src/features/missions/lib/mission-tab-rename.ts)
+- [mission-terminal-tabs.ts](../../client/src/features/missions/lib/mission-terminal-tabs.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-terminal-tabs.test.ts)
 - [mission-unstarted.ts](../../client/src/features/missions/lib/mission-unstarted.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-unstarted.test.ts)
 - [mission-usage.ts](../../client/src/features/missions/lib/mission-usage.ts)
 - [mission-view-state.ts](../../client/src/features/missions/lib/mission-view-state.ts)
@@ -904,6 +906,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [tauri-clipboard.ts](../../client/src/lib/tauri-clipboard.ts)
 - [tauri-drag-drop.ts](../../client/src/lib/tauri-drag-drop.ts) · [test](../../client/src/lib/__tests__/tauri-drag-drop.test.ts)
 - [tauri-shell.ts](../../client/src/lib/tauri-shell.ts)
+- [terminal-placement.ts](../../client/src/lib/terminal-placement.ts) · [test](../../client/src/lib/__tests__/terminal-placement.test.ts)
 - [titlebar-tools-inset.ts](../../client/src/lib/titlebar-tools-inset.ts)
 - [toast-class-names.ts](../../client/src/lib/toast-class-names.ts) · [test](../../client/src/lib/__tests__/toast-class-names.test.ts)
 - [toasts-over-modals.ts](../../client/src/lib/toasts-over-modals.ts)

@@ -1113,5 +1113,14 @@
     "generic": "Automatischer Zug",
     "network": "Automatischer Zug · Weiter nach dem Ausfall",
     "rail": "Automatischer Zug · Aufsicht des Rails"
+  },
+  "terminalTabs": {
+    "mission": "Mission",
+    "open": "Terminal öffnen",
+    "label": "Terminal-Tabs",
+    "add": "Neues Terminal",
+    "close": "Terminal {{name}} schließen",
+    "rename": "Terminal umbenennen",
+    "renameHint": "Doppelklick zum Umbenennen"
   }
 }

@@ -1113,5 +1113,14 @@
     "generic": "Turno automatico",
     "network": "Turno automatico · Riprende dopo l'interruzione",
     "rail": "Turno automatico · Supervisore del rail"
+  },
+  "terminalTabs": {
+    "mission": "Missione",
+    "open": "Apri terminale",
+    "label": "Schede del terminale",
+    "add": "Nuovo terminale",
+    "close": "Chiudi terminale {{name}}",
+    "rename": "Rinomina terminale",
+    "renameHint": "Doppio clic per rinominare"
   }
 }

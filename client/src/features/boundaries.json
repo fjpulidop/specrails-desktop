@@ -296,6 +296,7 @@
     "publicEntries": [
       "components/terminal/BottomPanel.tsx",
       "components/terminal/PanelChevronButton.tsx",
+      "components/terminal/TerminalViewport.tsx",
       "context/TerminalsContext.tsx"
     ],
     "dependencies": [

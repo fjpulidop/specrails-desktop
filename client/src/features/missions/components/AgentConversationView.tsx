@@ -32,6 +32,7 @@ import { AgentQueuedMessage } from './AgentQueuedMessage'
 import { AgentComposer } from './AgentComposer'
 import { AgentRunStrip } from './AgentRunStrip'
 import { AgentConversationHeader } from './AgentConversationHeader'
+import { MissionTerminalTabs } from './MissionTerminalTabs'
 import { AgentSessionSummaryCard, parseSessionSummaryRow } from './AgentSessionSummaryCard'
 import { AgentMissionHealthLine, parseMissionHealthRow } from './AgentMissionHealthLine'
 import { MissionNetworkWaitCard } from './MissionNetworkWaitCard'
@@ -103,7 +104,9 @@ export function AgentConversationView({ variant }: { variant: 'floating' | 'inli
   const frozen = !!active && !windows.isEditable(active.id)
   return <div className="relative flex h-full min-h-0 flex-col" inert={frozen || undefined} aria-busy={frozen || undefined}>
     <MissionCommandProvider target={active?.id && active.pinned_project_id ? { projectId: active.pinned_project_id, conversationId: active.id } : null}>
-      <AgentConversationContent key={`${active?.id ?? '__new-mission__'}:${revision}`} variant={variant} />
+      <MissionTerminalTabs conversationId={variant === 'inline' ? active?.id ?? null : null} projectId={active?.pinned_project_id ?? null}>
+        <AgentConversationContent key={`${active?.id ?? '__new-mission__'}:${revision}`} variant={variant} />
+      </MissionTerminalTabs>
     </MissionCommandProvider>
   </div>
 }

@@ -1113,5 +1113,14 @@
     "generic": "自动轮次",
     "network": "自动轮次 · 断线后继续",
     "rail": "自动轮次 · Rail 的监督者"
+  },
+  "terminalTabs": {
+    "mission": "任务",
+    "open": "打开终端",
+    "label": "终端标签页",
+    "add": "新建终端",
+    "close": "关闭终端 {{name}}",
+    "rename": "重命名终端",
+    "renameHint": "双击重命名"
   }
 }

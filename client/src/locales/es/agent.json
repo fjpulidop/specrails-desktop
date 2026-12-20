@@ -1113,5 +1113,14 @@
     "generic": "Turno automático",
     "network": "Turno automático · Retoma tras el corte",
     "rail": "Turno automático · Supervisor del rail"
+  },
+  "terminalTabs": {
+    "mission": "Misión",
+    "open": "Abrir terminal",
+    "label": "Pestañas de terminal",
+    "add": "Nuevo terminal",
+    "close": "Cerrar terminal {{name}}",
+    "rename": "Renombrar terminal",
+    "renameHint": "Doble clic para renombrar"
   }
 }
