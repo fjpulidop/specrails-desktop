@@ -317,10 +317,12 @@ export function IntentEditor({ projectId, record, unread, onChanged }: { project
           <p className="text-body text-muted-foreground" data-testid="spec-intent-ready">{!record.readerSeen ? t('intent.readyUnread') : unread ? t('intent.readyChanged') : t('intent.readyRead')}</p>
         )}
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <Button type="button" variant="outline" size="sm" disabled={working || !criteria.length} data-testid="spec-intent-check" onClick={() => void run('check', () => specApi.check(projectId, record.id))}>
-            {busy === 'check' ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <ScanSearch className="mr-1.5 h-3 w-3" aria-hidden />}
-            {busy === 'check' ? t('intent.checking') : t('intent.check')}
-          </Button>
+          {record.readerSeen != null && (
+            <Button type="button" variant="outline" size="sm" disabled={working || !criteria.length} data-testid="spec-intent-check" onClick={() => void run('check', () => specApi.check(projectId, record.id))}>
+              {busy === 'check' ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <ScanSearch className="mr-1.5 h-3 w-3" aria-hidden />}
+              {busy === 'check' ? t('intent.checking') : t('intent.check')}
+            </Button>
+          )}
           <Button type="button" size="sm" disabled={working || gaps.length > 0} data-testid="spec-intent-save" onClick={() => void run('save', () => specApi.save(projectId, record.id))}>
             {busy === 'save' && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden />}
             {busy === 'save' ? t('intent.saving') : t('intent.save')}
