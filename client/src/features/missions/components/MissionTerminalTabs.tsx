@@ -71,6 +71,7 @@ function TabName({ conversationId, projectId, sessionId, name }: { conversationI
   return (
     <span
       title={t('terminalTabs.renameHint')}
+      aria-label={`${name} — ${t('terminalTabs.renameHint')}`}
       onDoubleClick={() => { done.current = false; setDraft(name); setEditing(true) }}
       className="max-w-[10rem] truncate"
     >{name}</span>
@@ -95,14 +96,15 @@ export function MissionTerminalTabs({ conversationId, projectId, children }: { c
     pruneMissionTerminalTabs(conversationId, new Set(sessions.map(s => s.id)))
   }, [conversationId, sessions, state.tabs.length])
 
-  if (!conversationId || !projectId || state.tabs.length === 0) return <>{children}</>
-  const missionShown = state.active === null
+  // One structure whether or not terminal tabs exist, so opening the first or closing the last never remounts the conversation.
+  const hasTabs = !!conversationId && !!projectId && state.tabs.length > 0
+  const missionShown = state.active === null || !hasTabs
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="mission-terminal-tabs-root">
-      <div role="tablist" aria-label={t('terminalTabs.label')} className="flex shrink-0 items-center gap-1 border-b border-border/50 bg-surface/30 px-2 pt-1">
+      {hasTabs && <div role="tablist" aria-label={t('terminalTabs.label')} className="flex shrink-0 items-center gap-1 border-b border-border/50 bg-surface/30 px-2 pt-1">
         <button
           type="button" role="tab" aria-selected={missionShown}
-          onClick={() => activateMissionTerminalTab(conversationId, null)}
+          onClick={() => activateMissionTerminalTab(conversationId!, null)}
           className={cn('rounded-t-md px-3 py-1 text-xs', missionShown ? 'bg-background text-foreground' : 'text-muted-foreground hover:text-foreground')}
         >{t('terminalTabs.mission')}</button>
         {state.tabs.map(tab => {
@@ -121,7 +123,7 @@ export function MissionTerminalTabs({ conversationId, projectId, children }: { c
         <button type="button" aria-label={t('terminalTabs.add')} title={t('terminalTabs.add')} onClick={() => void addTab()} className="ml-1 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
           <Plus className="h-3.5 w-3.5" />
         </button>
-      </div>
+      </div>}
       <div className={cn('min-h-0 flex-1', !missionShown && 'hidden')} data-testid="mission-tab-panel">{children}</div>
       {!missionShown && <div className="flex min-h-0 flex-1" data-testid="mission-terminal-panel"><TerminalViewport activeId={state.active} /></div>}
     </div>

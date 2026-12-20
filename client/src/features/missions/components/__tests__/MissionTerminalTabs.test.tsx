@@ -58,6 +58,16 @@ describe('MissionTerminalTabs', () => {
     expect(kill).not.toHaveBeenCalled()
   })
 
+  it('never remounts the conversation when the first terminal opens or the last one closes (C16)', async () => {
+    render(<Harness id="A" />)
+    const chat = screen.getByTestId('chat-A')
+    await act(async () => { fireEvent.click(screen.getByTestId('open-A')) })
+    expect(screen.getByTestId('chat-A')).toBe(chat)
+    await act(async () => { fireEvent.click(screen.getByLabelText('terminalTabs.close:1')) })
+    expect(screen.getByTestId('chat-A')).toBe(chat)
+    expect(screen.queryAllByRole('tab')).toHaveLength(0)
+  })
+
   it('"+" adds the next number; closing kills only that session (C18, C19)', async () => {
     render(<Harness id="A" />)
     await act(async () => { fireEvent.click(screen.getByTestId('open-A')) })
