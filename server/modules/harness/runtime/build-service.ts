@@ -8,7 +8,7 @@
  *   does not pass is not registered.
  * - `verify`: Specrails runs the project's checks and the proofs on the content as it is.
  */
-import { SpecRecordError, activeCriteria, amend, deliveryGaps, markProofsPassed, recordDecision, registerProof, type AmendmentChange, type CriterionKind, type DeliveryGap, type ProofCommand, type ProofKind, type SpecAmendment, type SpecDecision, type SpecRecord, type SpecRules } from '../../specs/domain/spec-record'
+import { SpecRecordError, activeCriteria, amend, deliveryGaps, markProofsPassed, recordDecision, registerProof, undeliveredChanges, type AmendmentChange, type CriterionKind, type DeliveryGap, type ProofCommand, type ProofKind, type SpecAmendment, type SpecDecision, type SpecRecord, type SpecRules } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec, specRules, summarizeSpec, type SpecChange, type SpecRecordsEnv, type SpecSummary } from '../../specs/runtime/spec-records'
 import { standingOf, type CheckCommand, type VerificationRequest, type VerificationResult, type VerificationStanding } from '../domain/verification'
 import type { CoreVerification } from './core-verification'
@@ -39,6 +39,8 @@ interface SpecState {
   candidateHash?: string
   verification?: VerificationStanding
   gaps: DeliveryGap[]
+  /** Delivered, and the content now is not what went out: there is work to deliver again. */
+  undelivered?: true
 }
 
 function requireWorkspace(env: BuildEnv, id: number): SpecWorkspace {
@@ -71,7 +73,7 @@ export async function specState(env: BuildEnv, id: number, options: RunOptions =
     try { candidateHash = await env.verification.identify(coreWorkspace(env, id, workspace), options) } catch { /* the content cannot be named right now: the gaps say it is not verified */ }
   }
   return { record, summary: summarizeSpec(record), rules: specRules(env, record).rules, ...(workspace ? { workspace } : {}), ...(candidateHash ? { candidateHash } : {}), ...(stored.standing ? { verification: stored.standing } : {}),
-    gaps: record.state === 'intent' ? [] : deliveryGaps(record, candidateHash, stored.standing) }
+    gaps: record.state === 'intent' ? [] : deliveryGaps(record, candidateHash, stored.standing), ...(undeliveredChanges(record, candidateHash) ? { undelivered: true as const } : {}) }
 }
 
 export function decide(env: BuildEnv, id: number, input: { text: string; reason: string; criteria?: string[]; outsideSpec?: boolean }): SpecChange & { decision: SpecDecision } {

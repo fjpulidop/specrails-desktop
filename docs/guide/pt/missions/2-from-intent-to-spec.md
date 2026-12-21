@@ -15,8 +15,9 @@ Quando o agente o tiver percebido, apresenta o Intent. Uma linha por cima da cai
 | **Restrições** | O que tem de ser respeitado: técnica, compatibilidade, estilo |
 | **Fora do âmbito** | O que não se deve tocar |
 | **Perguntas em aberto** | O que o agente não conseguiu resolver lendo o código |
+| **Repositórios** | Com vários repositórios: os que o seu trabalho altera |
 
-Um Intent diz o quê e o porquê, nunca o como. O como é do agente. Se precisar de impor parte do como, coloque-a em **Restrições**. Num projeto com vários repositórios, também diz quais altera.
+Um Intent diz o quê e o porquê, nunca o como. O como é do agente. Se precisar de impor parte do como, coloque-a em **Restrições**. Num projeto com vários repositórios, **Repositórios** diz quais o seu trabalho altera. O agente deteta-os lendo o código; pode corrigi-los no Intent, ou na Spec guardada até ser construída. Sem eles não se guarda nem se constrói.
 
 ## Aceitar os critérios
 
@@ -35,7 +36,7 @@ Responda a cada pergunta, ou escolha **Decide tu**: o agente decidirá enquanto 
 
 Antes de ser guardado, o Specrails entrega o Intent a um leitor novo: outro modelo que não viu a sua conversa, exatamente como o receberia um agente que o construísse sozinho. O leitor assinala critérios vagos, partes do resultado que nenhum critério cobre e tudo o que teria de adivinhar. Pode sugerir dividir um Intent que contenha dois resultados independentes.
 
-Cada marca fica junto ao que afeta. Escolha **Usar a sugestão** ou **Adicionar como critério**, reescreva o texto pela sua mão, ou escolha **Está bem assim**. O agente na conversa vê as mesmas marcas e pode ajudar a resolvê-las. **Verificar com um leitor novo** volta a lê-lo; depois da primeira leitura, só se lê o que mudou.
+Cada marca fica junto ao que afeta. Escolha **Usar a sugestão** ou **Adicionar como critério**, reescreva o texto pela sua mão, ou escolha **Está bem assim**. Uma marca que faz uma pergunta tem o seu próprio campo de resposta: escreva a sua resposta ou escolha **Deixe-o ao agente**. Em ambos os casos passa a ser uma das perguntas em aberto. O agente na conversa vê as mesmas marcas e pode ajudar a resolvê-las. **Verificar com um leitor novo** volta a lê-lo; depois da primeira leitura, só se lê o que mudou.
 
 ## Guardá-lo
 

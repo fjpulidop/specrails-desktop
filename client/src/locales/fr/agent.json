@@ -768,8 +768,16 @@
     }
   },
   "runCommand": {
+    "copy": "Copier la sortie",
     "run": "Exécuter dans un terminal : {{command}}",
-    "started": "En cours dans le terminal"
+    "started": "En cours dans le terminal",
+    "running": "En cours…",
+    "done": "Terminé",
+    "failed": "Terminé avec le code {{code}}",
+    "stopped": "Arrêté",
+    "stop": "Arrêter la commande",
+    "open": "Ouvrir dans un terminal",
+    "output": "Sortie de {{command}}"
   },
   "appTests": {
     "title": "Tests de l'app",
@@ -1113,5 +1121,14 @@
     "generic": "Tour automatique",
     "network": "Tour automatique · Reprise après la coupure",
     "rail": "Tour automatique · Superviseur du rail"
+  },
+  "terminalTabs": {
+    "mission": "Mission",
+    "open": "Ouvrir un terminal",
+    "label": "Onglets de terminal",
+    "add": "Nouveau terminal",
+    "close": "Fermer le terminal {{name}}",
+    "rename": "Renommer le terminal",
+    "renameHint": "Double-clic pour renommer"
   }
 }

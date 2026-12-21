@@ -12,6 +12,7 @@ import { specApi, type IntentPatch } from '../../lib/spec-record-api'
 import { activeCriteria, intentGaps, openMarks, type CriterionKind, type ReaderMark, type SpecCriterion, type SpecQuestion, type SpecRecord } from '../../lib/spec-record'
 import { intentGapText, type SpecT } from './spec-words'
 import { useSpecAction } from './spec-actions'
+import { SpecRepositories, useBuildableRepositories } from './SpecRepositories'
 
 const FIELD = 'w-full resize-none rounded-control border border-transparent bg-transparent px-2 py-1 text-body text-foreground placeholder:text-muted-foreground transition-colors hover:border-border focus-visible:border-input focus-visible:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed'
 const QUIET = 'inline-flex h-6 shrink-0 items-center gap-1 rounded-control px-1.5 text-label text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50'
@@ -93,7 +94,8 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 
 /** What the fresh reader said about one thing, with what the person can do about it. */
-function MarkNote({ mark, t, busy, primary, onDismiss }: { mark: ReaderMark; t: SpecT; busy: boolean; primary?: { label: string; onSelect: () => void }; onDismiss: () => void }) {
+/** `question`: a mark that asks something only the person knows; they answer it here, or leave it to the agent. */
+function MarkNote({ mark, t, busy, primary, question, onDismiss }: { mark: ReaderMark; t: SpecT; busy: boolean; primary?: { label: string; onSelect: () => void }; question?: { onAnswer: (answer: string) => void; onDelegate: () => void }; onDismiss: () => void }) {
   return (
     <div data-testid="spec-mark" data-mark-id={mark.id} className="ml-2 mt-1 rounded-control border border-accent-warning/30 bg-accent-warning/10 px-2.5 py-2">
       <p className="flex items-start gap-1.5 text-body text-foreground">
@@ -101,7 +103,14 @@ function MarkNote({ mark, t, busy, primary, onDismiss }: { mark: ReaderMark; t: 
         <span className="min-w-0 break-words"><span className="sr-only">{t('intent.mark.label')}: </span>{mark.text}</span>
       </p>
       {mark.suggestion && <p className="mt-1 break-words pl-5 text-body text-muted-foreground"><span className="font-medium text-foreground">{t('intent.mark.suggestion')}</span> {mark.suggestion}</p>}
+      {question && (
+        <div className="mt-1 pl-4">
+          <EditableText value="" onCommit={(answer) => { if (answer) question.onAnswer(answer) }} label={t('intent.answerLabel', { question: mark.text })}
+            placeholder={t('intent.mark.answerPlaceholder')} disabled={busy} testId="spec-mark-answer" />
+        </div>
+      )}
       <div className="mt-1.5 flex flex-wrap items-center gap-1 pl-4">
+        {question && <button type="button" disabled={busy} onClick={question.onDelegate} data-testid="spec-mark-delegate" className={QUIET}>{t('intent.mark.delegate')}</button>}
         {primary && <button type="button" disabled={busy} onClick={primary.onSelect} data-testid="spec-mark-apply" className={cn(QUIET, 'text-foreground')}><Check className="h-3 w-3" aria-hidden />{primary.label}</button>}
         <button type="button" disabled={busy} onClick={onDismiss} data-testid="spec-mark-dismiss" className={QUIET}>{t('intent.mark.dismiss')}</button>
       </div>
@@ -195,7 +204,8 @@ export function IntentEditor({ projectId, record, unread, onChanged }: { project
   const criteria = activeCriteria(record)
   const marks = openMarks(record)
   const looseMarks = marks.filter((mark) => !mark.criterionId || !criteria.some((criterion) => criterion.id === mark.criterionId))
-  const gaps = intentGaps(record)
+  const buildable = useBuildableRepositories(projectId)
+  const gaps = intentGaps(record, buildable.length)
   const pending = criteria.filter((criterion) => !criterion.accepted)
 
   const edit = (name: string, patch: IntentPatch): void => { void run(name, () => specApi.editIntent(projectId, record.id, patch)) }
@@ -204,6 +214,8 @@ export function IntentEditor({ projectId, record, unread, onChanged }: { project
   }
   const questionsWith = (change: (list: SpecQuestion[]) => SpecQuestion[]): void => edit('questions', { openQuestions: change(record.openQuestions.map((item) => ({ ...item }))) })
   const dismiss = (mark: ReaderMark): void => { void run(`dismiss:${mark.id}`, () => specApi.dismissMark(projectId, record.id, mark.id)) }
+  // A question of the reader: the person's answer, or "you decide", becomes one of the Intent's open questions.
+  const answerMark = (mark: ReaderMark, answer: { answer: string } | { delegated: true }): void => { void run(`answer:${mark.id}`, () => specApi.answerMark(projectId, record.id, mark.id, answer)) }
   // A coverage mark asks for a criterion that is not there: adding it answers the mark.
   const addFromMark = (mark: ReaderMark): void => {
     void run(`mark:${mark.id}`, async () => {
@@ -262,6 +274,7 @@ export function IntentEditor({ projectId, record, unread, onChanged }: { project
           <span className="px-2 text-label text-muted-foreground">{t('intent.readerHeading')}</span>
           {looseMarks.map((mark) => (
             <MarkNote key={mark.id} mark={mark} t={t} busy={working} onDismiss={() => dismiss(mark)}
+              question={mark.about === 'question' ? { onAnswer: (answer) => answerMark(mark, { answer }), onDelegate: () => answerMark(mark, { delegated: true }) } : undefined}
               primary={mark.about === 'coverage' && mark.suggestion ? { label: t('intent.mark.addAsCriterion'), onSelect: () => addFromMark(mark) } : undefined} />
           ))}
         </div>
@@ -299,6 +312,7 @@ export function IntentEditor({ projectId, record, unread, onChanged }: { project
         </div>
       )}
 
+      <SpecRepositories projectId={projectId} record={record} onChanged={onChanged} />
       <LineList label={t('fields.constraints')} hint={t('intent.onePerLine')} items={record.constraints} empty={t('intent.placeholder.constraints')} placeholder={t('intent.placeholder.constraints')} disabled={working} onChange={(constraints) => edit('constraints', { constraints })} testId="spec-intent-constraints" />
       <LineList label={t('fields.outOfScope')} hint={t('intent.onePerLine')} items={record.outOfScope} empty={t('intent.placeholder.outOfScope')} placeholder={t('intent.placeholder.outOfScope')} disabled={working} onChange={(outOfScope) => edit('out-of-scope', { outOfScope })} testId="spec-intent-out-of-scope" />
 
@@ -314,10 +328,12 @@ export function IntentEditor({ projectId, record, unread, onChanged }: { project
           <p className="text-body text-muted-foreground" data-testid="spec-intent-ready">{!record.readerSeen ? t('intent.readyUnread') : unread ? t('intent.readyChanged') : t('intent.readyRead')}</p>
         )}
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <Button type="button" variant="outline" size="sm" disabled={working || !criteria.length} data-testid="spec-intent-check" onClick={() => void run('check', () => specApi.check(projectId, record.id))}>
-            {busy === 'check' ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <ScanSearch className="mr-1.5 h-3 w-3" aria-hidden />}
-            {busy === 'check' ? t('intent.checking') : t('intent.check')}
-          </Button>
+          {record.readerSeen != null && (
+            <Button type="button" variant="outline" size="sm" disabled={working || !criteria.length} data-testid="spec-intent-check" onClick={() => void run('check', () => specApi.check(projectId, record.id))}>
+              {busy === 'check' ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <ScanSearch className="mr-1.5 h-3 w-3" aria-hidden />}
+              {busy === 'check' ? t('intent.checking') : t('intent.check')}
+            </Button>
+          )}
           <Button type="button" size="sm" disabled={working || gaps.length > 0} data-testid="spec-intent-save" onClick={() => void run('save', () => specApi.save(projectId, record.id))}>
             {busy === 'save' && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden />}
             {busy === 'save' ? t('intent.saving') : t('intent.save')}

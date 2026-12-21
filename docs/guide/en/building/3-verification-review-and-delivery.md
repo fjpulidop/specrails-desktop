@@ -49,6 +49,7 @@ Delivering commits only the work (none of Specrails' own files), pushes the Spec
 
 - A repository with no remote is delivered on its local branch, and the Spec says which.
 - Delivering again after more work adds commits to the same pull request. History is never rewritten.
+- Work done after a live delivery shows **Deliver again** on the Spec. Each delivery opens one more review round that looks at what was put right, so a fixed finding closes instead of going out as open.
 - After a delivery built alone, the rail watches the pull request's checks and fixes them, or a conflict with the base branch, within the same limit. When the checks pass, the rail is over.
 
 ## Merging {#merging}

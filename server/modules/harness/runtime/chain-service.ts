@@ -5,7 +5,7 @@
  * Building the Specs of a chain one after another is `chain-build.ts`.
  */
 import { SpecChainError, adoptChain, chainListOrder, personStartRefusal, chainOfSpec, chainPlace, chainProgress, changeChain, holdChain, launchChain, memberFinished, newChain, type ChainInput, type ChainMember, type ChainProgress, type SpecChain } from '../../specs/domain/spec-chain'
-import { activeCriteria, setRule, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
+import { SpecRecordError, activeCriteria, repositoriesToName, setRule, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
 import { deleteSpecChain, listSpecChains, nextSpecChainId, readSpecChain, writeSpecChain } from '../../specs/runtime/spec-record-store'
 import { SpecNotFoundError, changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
 import type { BuildEnv } from './build-service'
@@ -145,6 +145,12 @@ export function launchChainByPerson(env: BuildEnv, id: string, options: { rules?
   if (options.engine !== undefined) { const { find, taken } = world(env); chain = changeChain(chain, { engine: options.engine }, find, taken, at) }
   const entries = chainRecords(env, chain)
   const launched = launchChain(chain, entries.map(entry => entry.member), at)
+  // In a project with several repositories each Spec still to build says which ones it changes: refused now, not halfway.
+  const repositories = env.repositories?.()
+  const unnamed = repositoriesToName(repositories) ? entries.filter(entry => entry.record.state === 'saved' && !entry.record.repositoryIds?.length).map(entry => entry.record.id) : []
+  if (unnamed.length) {
+    throw new SpecRecordError('no-repository', `${unnamed.length === 1 ? `Spec #${unnamed[0]} does` : `Specs ${unnamed.map(specId => `#${specId}`).join(', ')} do`} not say which repositories ${unnamed.length === 1 ? 'it is' : 'they are'} built in: ${repositories!.map(repository => repository.name).join(', ')}.`, unnamed.map(String))
+  }
   const rules = Object.entries(options.rules ?? {})
   const waiting = entries.filter(entry => entry.record.state === 'saved')
   // Tried on every Spec before any is written: a rule that one of them refuses changes none.

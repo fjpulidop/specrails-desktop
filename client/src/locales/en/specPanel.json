@@ -55,7 +55,8 @@
       "amendment": "The agent asks to amend a criterion",
       "deliver": "Ready to deliver: it waits for your go-ahead",
       "findings": "The reviews ran out with findings that block",
-      "stopped": "The Spec stopped"
+      "stopped": "The Spec stopped",
+      "redeliver": "Work since the delivery waits to go out"
     }
   },
   "intent": {
@@ -98,7 +99,9 @@
       "suggestion": "Suggested:",
       "useSuggestion": "Use the suggestion",
       "addAsCriterion": "Add as a criterion",
-      "dismiss": "It is fine as it is"
+      "dismiss": "It is fine as it is",
+      "answerPlaceholder": "Your answer…",
+      "delegate": "Leave it to the agent"
     },
     "gap": {
       "title": "It has no title.",
@@ -110,7 +113,8 @@
       "questions_one": "{{count}} open question is neither answered nor left to the agent.",
       "questions_other": "{{count}} open questions are neither answered nor left to the agent.",
       "marks_one": "{{count}} mark of the reader is neither settled nor dismissed.",
-      "marks_other": "{{count}} marks of the reader are neither settled nor dismissed."
+      "marks_other": "{{count}} marks of the reader are neither settled nor dismissed.",
+      "repositories": "It does not say which repositories its work changes."
     }
   },
   "criteria": {
@@ -329,6 +333,11 @@
       "resume": "Take it up live",
       "relaunch": "Relaunch with more margin…",
       "discard": "Discard"
+    },
+    "redeliver": {
+      "ready": "There is work since the delivery that is not in the pull request yet.",
+      "detail": "Delivering again verifies it, has the reviewer look at what is new and adds it to the same pull request.",
+      "action": "Deliver again"
     }
   },
   "deliver": {
@@ -428,7 +437,10 @@
       "app_day": "App-wide daily limit ({{amount}})",
       "app_week": "App-wide weekly limit ({{amount}})",
       "app_month": "App-wide monthly limit ({{amount}})"
-    }
+    },
+    "noRepository_one": "{{specs}} does not say which repositories it is built in. Choose them on the Spec.",
+    "noRepository_other": "{{specs}} do not say which repositories they are built in. Choose them on each Spec.",
+    "noGitRepository": "This project has no Git repository to build in."
   },
   "chain": {
     "label": "Chain",
@@ -546,5 +558,10 @@
     },
     "resolvingDetail": "Its agent is at it, in its mission. Once it delivers again and the checks pass, it can be merged.",
     "resolveAsked": "Asked its agent: you can follow it in its mission."
+  },
+  "repositories": {
+    "label": "Repositories",
+    "hint": "Those its work changes: the agent finds them, you correct them.",
+    "none": "Not chosen yet: it cannot be built until it says which ones."
   }
 }

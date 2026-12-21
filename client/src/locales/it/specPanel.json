@@ -55,7 +55,8 @@
       "amendment": "L’agente chiede di emendare un criterio",
       "deliver": "Pronta per la consegna: aspetta il tuo via libera",
       "findings": "Le revisioni sono esaurite con rilievi che bloccano",
-      "stopped": "La Spec si è fermata"
+      "stopped": "La Spec si è fermata",
+      "redeliver": "Lavoro dalla consegna in attesa di essere pubblicato"
     }
   },
   "intent": {
@@ -98,7 +99,9 @@
       "suggestion": "Suggerimento:",
       "useSuggestion": "Usa il suggerimento",
       "addAsCriterion": "Aggiungi come criterio",
-      "dismiss": "Va bene così"
+      "dismiss": "Va bene così",
+      "answerPlaceholder": "La Sua risposta…",
+      "delegate": "Lo lasci all’agente"
     },
     "gap": {
       "title": "Non ha un titolo.",
@@ -110,7 +113,8 @@
       "questions_one": "{{count}} domanda aperta non ha risposta né è stata lasciata all’agente.",
       "questions_other": "{{count}} domande aperte non hanno risposta né sono state lasciate all’agente.",
       "marks_one": "{{count}} segnalazione del lettore non è né risolta né ignorata.",
-      "marks_other": "{{count}} segnalazioni del lettore non sono né risolte né ignorate."
+      "marks_other": "{{count}} segnalazioni del lettore non sono né risolte né ignorate.",
+      "repositories": "Non dice quali repository modifica il suo lavoro."
     }
   },
   "criteria": {
@@ -329,6 +333,11 @@
       "resume": "Riprendila dal vivo",
       "relaunch": "Rilancia con più margine…",
       "discard": "Scarta"
+    },
+    "redeliver": {
+      "ready": "C’è lavoro dalla consegna che non è ancora nella pull request.",
+      "detail": "Consegnare di nuovo lo verifica, fa guardare alla review ciò che è nuovo e lo aggiunge alla stessa pull request.",
+      "action": "Consegna di nuovo"
     }
   },
   "deliver": {
@@ -428,7 +437,10 @@
       "app_day": "Limite giornaliero dell’app ({{amount}})",
       "app_week": "Limite settimanale dell’app ({{amount}})",
       "app_month": "Limite mensile dell’app ({{amount}})"
-    }
+    },
+    "noRepository_one": "{{specs}} non dice in quali repository viene costruita. Li scelga nella Spec.",
+    "noRepository_other": "{{specs}} non dicono in quali repository vengono costruite. Li scelga in ogni Spec.",
+    "noGitRepository": "Questo progetto non ha alcun repository Git in cui costruire."
   },
   "chain": {
     "label": "Catena",
@@ -546,5 +558,10 @@
     },
     "resolvingDetail": "Il suo agente ci sta lavorando, nella sua missione. Quando consegnerà di nuovo e i controlli passeranno, si potrà unire.",
     "resolveAsked": "Chiesto al suo agente: può seguirlo nella sua missione."
+  },
+  "repositories": {
+    "label": "Repository",
+    "hint": "Quelli che il suo lavoro modifica: l’agente li individua, Lei li corregge.",
+    "none": "Non ancora scelti: non può essere costruita finché non dice quali."
   }
 }

@@ -55,7 +55,8 @@
       "amendment": "代理请求修订一条标准",
       "deliver": "可以交付：等待你同意",
       "findings": "评审次数已用完，仍有阻塞性发现",
-      "stopped": "Spec 已停止"
+      "stopped": "Spec 已停止",
+      "redeliver": "交付后的工作等待发布"
     }
   },
   "intent": {
@@ -98,7 +99,9 @@
       "suggestion": "建议：",
       "useSuggestion": "采用建议",
       "addAsCriterion": "添加为标准",
-      "dismiss": "这样就好"
+      "dismiss": "这样就好",
+      "answerPlaceholder": "你的回答…",
+      "delegate": "交给代理"
     },
     "gap": {
       "title": "没有标题。",
@@ -110,7 +113,8 @@
       "questions_one": "{{count}} 个待解决的问题既未回答，也未交给代理。",
       "questions_other": "{{count}} 个待解决的问题既未回答，也未交给代理。",
       "marks_one": "{{count}} 条读者的标记既未解决，也未忽略。",
-      "marks_other": "{{count}} 条读者的标记既未解决，也未忽略。"
+      "marks_other": "{{count}} 条读者的标记既未解决，也未忽略。",
+      "repositories": "没有说明其工作会修改哪些仓库。"
     }
   },
   "criteria": {
@@ -329,6 +333,11 @@
       "resume": "实时接手",
       "relaunch": "放宽后重新启动…",
       "discard": "丢弃"
+    },
+    "redeliver": {
+      "ready": "交付之后有尚未进入拉取请求的工作。",
+      "detail": "再次交付会验证它，让评审查看新增内容，并把它加入同一个拉取请求。",
+      "action": "再次交付"
     }
   },
   "deliver": {
@@ -428,7 +437,10 @@
       "app_day": "全应用每日上限（{{amount}}）",
       "app_week": "全应用每周上限（{{amount}}）",
       "app_month": "全应用每月上限（{{amount}}）"
-    }
+    },
+    "noRepository_one": "{{specs}} 没有说明在哪些仓库中构建。请在该 Spec 中选择。",
+    "noRepository_other": "{{specs}} 没有说明在哪些仓库中构建。请在每个 Spec 中选择。",
+    "noGitRepository": "此项目没有可用于构建的 Git 仓库。"
   },
   "chain": {
     "label": "链",
@@ -546,5 +558,10 @@
     },
     "resolvingDetail": "其代理正在其任务中处理。重新交付且检查通过后即可合并。",
     "resolveAsked": "已请其代理处理:可在其任务中跟进。"
+  },
+  "repositories": {
+    "label": "仓库",
+    "hint": "其工作会修改的仓库：由代理识别，由你修正。",
+    "none": "尚未选择：在说明是哪些仓库之前无法构建。"
   }
 }

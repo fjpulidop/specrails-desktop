@@ -29,7 +29,6 @@ import { DiscardSpecDialog } from '../../integrations/components/jira/DiscardSpe
 import { JiraSpecDetailsPanel } from '../../integrations/components/jira/JiraSpecDetailsPanel'
 import { useWebViewModal } from '../../browser/context/WebViewModalContext'
 import { useDesktop } from '../../../hooks/useDesktop'
-import { RepositoryScopeSelector } from '../../projects/components/RepositoryScopeSelector'
 import type { SpecIntent } from '../lib/spec-intent'
 import { EpicBreadcrumb } from './EpicBreadcrumb'
 import { EpicFamilySidebar } from './EpicFamilySidebar'
@@ -130,7 +129,6 @@ export function TicketDetailModal({
   const [description, setDescription] = useState(ticket.description)
   const [priority, setPriority] = useState<TicketPriority>(ticket.priority ?? 'medium')
   const [labels, setLabels] = useState<string[]>([...(ticket.labels ?? [])])
-  const [repositoryIds, setRepositoryIds] = useState(ticket.repositoryIds)
 
   // Edit mode toggles
   const [editingDescription, setEditingDescription] = useState(false)
@@ -188,10 +186,9 @@ export function TicketDetailModal({
     return (
       description !== ticket.description ||
       priority !== ticket.priority ||
-      JSON.stringify(labels) !== JSON.stringify(ticket.labels) ||
-      JSON.stringify(repositoryIds) !== JSON.stringify(ticket.repositoryIds)
+      JSON.stringify(labels) !== JSON.stringify(ticket.labels)
     )
-  }, [description, priority, labels, repositoryIds, ticket])
+  }, [description, priority, labels, ticket])
 
   useEffect(() => {
     if (editingDescription) {
@@ -246,7 +243,6 @@ export function TicketDetailModal({
     if (description !== ticket.description) changes.description = description
     if (priority !== ticket.priority) changes.priority = priority
     if (JSON.stringify(labels) !== JSON.stringify(ticket.labels)) changes.labels = labels
-    if (JSON.stringify(repositoryIds) !== JSON.stringify(ticket.repositoryIds)) changes.repositoryIds = repositoryIds
 
     if (Object.keys(changes).length === 0) {
       onClose()
@@ -263,7 +259,7 @@ export function TicketDetailModal({
     } else {
       notifyError(t('detailModal.toast.updateFailed'))
     }
-  }, [description, priority, labels, repositoryIds, ticket, onSave, onClose, t])
+  }, [description, priority, labels, ticket, onSave, onClose, t])
 
   const handleDelete = useCallback(async () => {
     if (deleting) return
@@ -661,8 +657,6 @@ export function TicketDetailModal({
                   </SelectContent>
                 </Select>
               </div>
-
-              <RepositoryScopeSelector value={repositoryIds} onChange={setRepositoryIds} disabled={saving} />
 
               {/* Labels */}
               <div>

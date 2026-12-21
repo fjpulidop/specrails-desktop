@@ -15,8 +15,9 @@ Quando l’agente ti ha capito, presenta l’Intent. Una riga sopra la casella d
 | **Vincoli** | Cosa va rispettato: tecnica, compatibilità, stile |
 | **Fuori ambito** | Cosa non va toccato |
 | **Domande aperte** | Ciò che l’agente non ha potuto chiarire leggendo il codice |
+| **Repository** | Con più repository: quelli che il suo lavoro modifica |
 
-Un Intent dice cosa e perché, mai come. Il come spetta all’agente. Se devi imporre una parte del come, mettila in **Vincoli**. In un progetto con più repository, dice anche quali modifica.
+Un Intent dice cosa e perché, mai come. Il come spetta all’agente. Se devi imporre una parte del come, mettila in **Vincoli**. In un progetto con più repository, **Repository** dice quali modifica il suo lavoro. L’agente li individua leggendo il codice; tu li correggi nell’Intent, o nella Spec salvata finché non viene costruita. Senza di essi non si salva né si costruisce.
 
 ## Accettare i criteri
 
@@ -35,7 +36,7 @@ Rispondi a ogni domanda, oppure scegli **Decidi tu**: l’agente deciderà mentr
 
 Prima che venga salvato, Specrails dà l’Intent a un lettore nuovo: un altro modello che non ha visto la vostra conversazione, esattamente come lo riceverebbe un agente che lo costruisce da solo. Il lettore segnala i criteri vaghi, le parti del risultato che nessun criterio copre e tutto ciò che dovrebbe indovinare. Può suggerire di dividere un Intent che contiene due risultati indipendenti.
 
-Ogni segnalazione sta accanto a ciò che riguarda. **Usa il suggerimento**, **Aggiungi come criterio**, riscrivilo tu, oppure scegli **Va bene così**. L’agente nella conversazione vede le stesse segnalazioni e può aiutarti a risolverle. **Controlla con un lettore nuovo** lo rilegge; dopo la prima lettura, viene letto solo ciò che è cambiato.
+Ogni segnalazione sta accanto a ciò che riguarda. **Usa il suggerimento**, **Aggiungi come criterio**, riscrivilo tu, oppure scegli **Va bene così**. Una segnalazione che pone una domanda ha un suo campo di risposta: scrivi la tua risposta, oppure scegli **Lo lasci all’agente**. In entrambi i casi diventa una delle domande aperte. L’agente nella conversazione vede le stesse segnalazioni e può aiutarti a risolverle. **Controlla con un lettore nuovo** lo rilegge; dopo la prima lettura, viene letto solo ciò che è cambiato.
 
 ## Salvarlo
 

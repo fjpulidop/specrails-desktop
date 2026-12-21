@@ -35,6 +35,10 @@ export function useSpecAction(onDone?: () => void): { busy: string | null; run: 
       } else if (error instanceof SpecRefusal && error.code === 'not-sufficient' && error.details.length) {
         // The fresh reader's marks are on the card already: say why nothing was saved, in the person's words.
         notifyError(t('errors.readerMarks', { count: error.details.length }), { id: `spec-action:${name}`, duration: 10_000 })
+      } else if (error instanceof SpecRefusal && error.code === 'no-repository') {
+        // A Spec that does not say where it is built: which ones, in the person's words; they choose on the Spec.
+        const specs = error.details.map((id) => `#${id}`).join(', ')
+        notifyError(t('errors.refused'), { detail: specs ? t('errors.noRepository', { count: error.details.length, specs }) : t('errors.noGitRepository'), id: `spec-action:${name}`, duration: 12_000 })
       } else if (error instanceof SpecRefusal) {
         // A failure of Specrails stays long enough to be read: its detail says what to put right.
         notifyError(error.specrailsFailed ? t('errors.specrailsFailed') : t('errors.refused'), { detail: [error.detail, ...error.details].filter(Boolean).join(' '), id: `spec-action:${name}`, duration: error.specrailsFailed ? 20_000 : 10_000 })

@@ -38,6 +38,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [lib/agent-api.ts](lib/agent-api.ts)
 - [lib/mission-run-state.ts](lib/mission-run-state.ts)
 - [lib/mission-search.ts](lib/mission-search.ts)
+- [lib/mission-terminal-actions.ts](lib/mission-terminal-actions.ts)
 - [lib/mission-windows.ts](lib/mission-windows.ts)
 - [lib/workspace-mission.ts](lib/workspace-mission.ts)
 

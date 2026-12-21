@@ -15,8 +15,9 @@ Cuando el agente te ha entendido, presenta el Intent. Una fila sobre el cuadro d
 | **Restricciones** | Lo que hay que respetar: técnica, compatibilidad, estilo |
 | **Fuera de alcance** | Lo que no se debe tocar |
 | **Preguntas abiertas** | Lo que el agente no pudo resolver leyendo el código |
+| **Repositorios** | Con varios repositorios: los que cambia su trabajo |
 
-Un Intent dice qué y por qué, nunca cómo. El cómo es cosa del agente. Si necesitas imponer parte del cómo, ponlo en **Restricciones**. En un proyecto con varios repositorios, también dice cuáles cambia.
+Un Intent dice qué y por qué, nunca cómo. El cómo es cosa del agente. Si necesitas imponer parte del cómo, ponlo en **Restricciones**. En un proyecto con varios repositorios, **Repositorios** dice cuáles cambia su trabajo. El agente los detecta leyendo el código; tú los corriges en el Intent, o en la Spec guardada hasta que se construya. Sin ellos no se guarda ni se construye.
 
 ## Acepta los criterios
 
@@ -35,7 +36,7 @@ Responde cada pregunta, o elige **Decide tú**: el agente decidirá mientras con
 
 Antes de guardarlo, Specrails da el Intent a un lector nuevo: otro modelo que no ha visto tu conversación, tal como lo recibiría un agente que lo construyera solo. El lector señala los criterios vagos, las partes del resultado que ningún criterio cubre y todo lo que tendría que adivinar. Puede sugerir dividir un Intent que contiene dos resultados independientes.
 
-Cada señal aparece junto a lo que afecta. **Usar la sugerencia**, **Añadir como criterio**, reescríbelo tú, o elige **Así está bien**. El agente de la conversación ve las mismas señales y puede ayudar a resolverlas. **Comprobar con un lector nuevo** lo lee de nuevo; después de la primera lectura, solo se lee lo que ha cambiado.
+Cada señal aparece junto a lo que afecta. **Usar la sugerencia**, **Añadir como criterio**, reescríbelo tú, o elige **Así está bien**. Una señal que hace una pregunta tiene su propio hueco para responder: escribe tu respuesta o elige **Déjaselo al agente**. En los dos casos pasa a ser una de las preguntas abiertas. El agente de la conversación ve las mismas señales y puede ayudar a resolverlas. **Comprobar con un lector nuevo** lo lee de nuevo; después de la primera lectura, solo se lee lo que ha cambiado.
 
 ## Guárdalo
 

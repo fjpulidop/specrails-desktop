@@ -137,6 +137,7 @@
       "lib/agent-api.ts",
       "lib/mission-run-state.ts",
       "lib/mission-search.ts",
+      "lib/mission-terminal-actions.ts",
       "lib/mission-windows.ts",
       "lib/workspace-mission.ts"
     ],
@@ -180,7 +181,6 @@
       "components/AddProjectDialog.tsx",
       "components/CloneRepositoryDialog.tsx",
       "components/ProjectErrorBoundary.tsx",
-      "components/RepositoryScopeSelector.tsx",
       "lib/project-repositories.ts"
     ],
     "dependencies": [
@@ -297,6 +297,7 @@
     "publicEntries": [
       "components/terminal/BottomPanel.tsx",
       "components/terminal/PanelChevronButton.tsx",
+      "components/terminal/TerminalViewport.tsx",
       "context/TerminalsContext.tsx"
     ],
     "dependencies": [

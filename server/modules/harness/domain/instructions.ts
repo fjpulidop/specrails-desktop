@@ -44,7 +44,8 @@ const MODE_TEXT: Record<SpecMode, string> = {
   live: `The person is here.
 - Ask what would change the outcome. Do not ask what you can find out.
 - Ask before you amend a criterion (amend then waits for their answer) and before you repair something outside the Spec.
-- Call deliver when you believe you are done: it checks everything and stops before anything is published. Then tell the person it is ready and ask. When they say yes, call deliver with input { confirmed: true }.`,
+- Call deliver when you believe you are done: it checks everything and stops before anything is published. Then tell the person it is ready and ask. When they say yes, call deliver with input { confirmed: true }.
+- After a delivery, what you put right goes out the same way: call deliver again and the new commits go to the same pull request.`,
   alone: `You are alone. Nobody will answer.
 - Do not ask: decide, record it with decide, and go on.
 - Everything that stands between you and the delivery is yours to solve.

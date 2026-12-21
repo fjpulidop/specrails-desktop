@@ -24,6 +24,13 @@ async function main(): Promise<void> {
   console.log(`[check-core-compat] specrails-core@${result.coreVersion} vs specrails-desktop@${result.desktopVersion}`)
   console.log(`[check-core-compat] contract ${result.contractSchemaVersion ?? 'unknown'} (paired target ${EXPECTED_CORE_CONTRACT_SCHEMA_VERSION})`)
 
+  // A contract older than 5.x predates agent sessions altogether (Core 4): it is a legacy Core left
+  // installed, not one this check can judge by a protocol it never had.
+  const schemaMajor = Number((result.contractSchemaVersion ?? '').split('.')[0])
+  if (!result.sessions && Number.isFinite(schemaMajor) && schemaMajor > 0 && schemaMajor < 5) {
+    console.log(`[check-core-compat] contract ${result.contractSchemaVersion} predates agent sessions (legacy Core) — skipping session check`)
+    process.exit(0)
+  }
   if (!result.sessions) {
     console.error('[check-core-compat] ✗ The contract declares no agent session protocol: Desktop builds Specs on Core sessions')
     process.exit(1)

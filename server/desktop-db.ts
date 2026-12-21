@@ -10,7 +10,7 @@ import type { ProviderId } from './providers/types'
 import { secureDir, secureDbFile } from './util/secure-fs'
 import { applyNumberedMigrations } from './util/sqlite-migrations'
 import { randomUUID } from 'crypto'
-import { canonicalRepositoryPath, repositoryPathKey, repositoryAvailable, legacyRepositoryKind, inspectRepositoryPath, assertDistinctRepositories, RepositoryValidationError, type ProjectRepository, type ProjectRepositoryInput } from './project-repositories'
+import { canonicalRepositoryPath, repositoryPathKey, repositoryAvailable, legacyRepositoryKind, inspectRepositoryPath, assertDistinctRepositories, RepositoryValidationError, type InspectedRepositoryInput, type ProjectRepository, type ProjectRepositoryInput } from './project-repositories'
 import { isUpdateChannel, parseUpdateChannel, type UpdateChannel } from './update-channel'
 import { resolveSpecrailsHome } from './util/specrails-home'
 
@@ -1168,10 +1168,20 @@ export function listProjectRepositories(db: DbInstance, projectId: string): Proj
   }))
 }
 
+/**
+ * A member as it is registered, for comparing it with another: a context folder stays one even if
+ * a Git repository later appears in it (an empty `git init` there would otherwise make it hold every
+ * other member and refuse any change to the project). Specrails reads it as a folder everywhere else.
+ */
+function asRegistered(repo: ProjectRepository): InspectedRepositoryInput {
+  const inspected = inspectRepositoryPath(repo, false)
+  return repo.kind === 'folder' ? { ...inspected, kind: 'folder', gitIdentity: null } : inspected
+}
+
 export function addProjectRepository(db: DbInstance, projectId: string, input: ProjectRepositoryInput): ProjectRepository {
   if (!getProject(db, projectId)) throw new RepositoryValidationError('Project not found', 'project_not_found', 404)
   const root = inspectRepositoryPath(input)
-  const existing = listProjectRepositories(db, projectId).map((repo) => inspectRepositoryPath(repo, false))
+  const existing = listProjectRepositories(db, projectId).map(asRegistered)
   assertDistinctRepositories([...existing, root])
   const id = randomUUID()
   db.prepare(`INSERT INTO project_repositories (id, project_id, name, path, canonical_key, git_identity, kind, integration_branch, workspace_path, workspace_paths) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
@@ -1193,7 +1203,7 @@ export function updateProjectRepository(db: DbInstance, projectId: string, repos
     root.kind = current.kind
     root.gitIdentity = (db.prepare('SELECT git_identity FROM project_repositories WHERE id = ?').get(repositoryId) as { git_identity: string | null }).git_identity
   }
-  assertDistinctRepositories([...repositories.filter((repo) => repo.id !== repositoryId).map((repo) => inspectRepositoryPath(repo, false)), root])
+  assertDistinctRepositories([...repositories.filter((repo) => repo.id !== repositoryId).map(asRegistered), root])
   if (input.pushAfterLocalMerge !== undefined && typeof input.pushAfterLocalMerge !== 'boolean') throw new RepositoryValidationError('pushAfterLocalMerge must be true or false')
   const pushAfterLocalMerge = input.pushAfterLocalMerge ?? current.pushAfterLocalMerge ?? false
   db.prepare('UPDATE project_repositories SET name = ?, path = ?, canonical_key = ?, git_identity = ?, kind = ?, integration_branch = ?, workspace_path = ?, workspace_paths = ?, push_after_local_merge = ? WHERE project_id = ? AND id = ?')

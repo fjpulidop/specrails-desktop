@@ -65,7 +65,18 @@ export function readProjectChecks(project: { slug: string; path: string }): { ch
 
 /** What building a Spec of this project needs: where it is kept, and how its checks are run. */
 export function buildEnvOf(project: { id: string; slug: string; path: string; provider?: string }, ticketStorePath: string, desktopDb: Parameters<typeof specModelCallRecorder>[0], onStateMoved?: BuildEnv['onStateMoved']): BuildEnv {
-  return { projectHome: projectHomeDir(project.slug), ticketStorePath, verification: coreVerification, projectChecks: () => readProjectChecks(project), noteModelCall: specModelCallRecorder(desktopDb, project.id), chainEngine: chainEngineFrom(desktopDb, project), ...(onStateMoved ? { onStateMoved } : {}) }
+  return { projectHome: projectHomeDir(project.slug), ticketStorePath, verification: coreVerification, projectChecks: () => readProjectChecks(project), noteModelCall: specModelCallRecorder(desktopDb, project.id), chainEngine: chainEngineFrom(desktopDb, project), repositories: () => buildableRepositoriesOf(project), ...(onStateMoved ? { onStateMoved } : {}) }
+}
+
+/** What a Spec's screen shows of the project's repositories: their ids and names, when there are several a Spec can be built in. */
+export function repositoriesToShow(project: Parameters<typeof getProjectRepositories>[0]): { repositories?: Array<{ id: string; name: string }> } {
+  const buildable = buildableRepositoriesOf(project)
+  return buildable.length > 1 ? { repositories: buildable.map(({ id, name }) => ({ id, name })) } : {}
+}
+
+/** The repositories of a project a Spec can be built in: its Git ones (a context folder holds no work of its own). */
+export function buildableRepositoriesOf(project: Parameters<typeof getProjectRepositories>[0]): Array<{ id: string; name: string; isPrimary: boolean }> {
+  return getProjectRepositories(project).filter(repository => repository.kind === 'git').map(repository => ({ id: repository.id, name: repository.name, isPrimary: repository.isPrimary }))
 }
 
 /**
@@ -83,7 +94,7 @@ export function chainEngineFrom(desktopDb: Parameters<typeof getAgentConversatio
 /** How the checkouts of a Spec are cut in this project. */
 export function buildStartDeps(context: Parameters<typeof prepareIsolatedWorktree>[0]['ctx'], id: number, provider: string): BuildStartDeps {
   return {
-    repositories: () => getProjectRepositories(context.project).filter(repository => repository.kind === 'git').map(repository => ({ id: repository.id, name: repository.name, isPrimary: repository.isPrimary })),
+    repositories: () => buildableRepositoriesOf(context.project),
     prepare: async input => {
       const prepared = await prepareIsolatedWorktree({ ctx: context, ticketId: id, provider, runId: `spec-${id}`, surface: 'none', ...(input.primary ? {} : { repositoryId: input.repositoryId }), ...(input.branch ? { branch: input.branch } : {}) })
       return { worktreePath: prepared.worktreePath, branch: prepared.branch, baseSha: prepared.baseSha, initialSha: prepared.initialSha, integrationBranch: prepared.integrationBranch, excludes: prepared.overlayExcludes }
@@ -244,7 +255,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       res.json({ ...state, supervisor: railLog(env, id), ...(usage ? { usage } : {}), ...(last ? { lastVerification: { ...verificationForAgent(last), at: last.completedAt, candidateHash: last.candidateHash } } : {}),
         ...(onRail(state.record) ? { standing: railStanding(state.record, readRailState(env, id), usage, delivering(req, id), !!limitSpent(req)) } : {}), delivering: delivering(req, id),
         // An Intent: whether saving it will first put something in front of the fresh reader.
-        ...(state.record.state === 'intent' ? { unread: intentUnread(state.record) } : {}) })
+        ...(state.record.state === 'intent' ? { unread: intentUnread(state.record) } : {}), ...repositoriesToShow(ctx(req).project) })
     } catch (error) { fail(res, error, 'read') }
   })
 

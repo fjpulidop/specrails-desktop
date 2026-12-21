@@ -110,7 +110,8 @@ export async function superviseRails(ports: RailPorts): Promise<Array<{ projectI
   const rails = ports.projects().flatMap(project => listSpecRecords(project.env.projectHome).filter(record => isRail(record) || isLiveDelivery(record, now)).map(record => ({ ...project, record })))
   // The places there are go to the rails that already started; the rest wait in the order they were saved.
   const states = new Map(rails.map(rail => [rail, readRailState(rail.env, rail.record.id) ?? fresh()] as const))
-  let working = [...states.values()].filter(state => state.started && !state.finished).length
+  // Only a rail takes one of the places: a live delivery whose checks are watched works no more, even one that began on a rail.
+  let working = rails.filter(rail => isRail(rail.record)).map(rail => states.get(rail)!).filter(state => state.started && !state.finished).length
   for (const rail of [...rails].sort((a, b) => (a.record.savedAt ?? '').localeCompare(b.record.savedAt ?? ''))) {
     const { env, projectId, record } = rail
     let state = states.get(rail)!

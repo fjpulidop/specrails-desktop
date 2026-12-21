@@ -15,8 +15,9 @@ Hat der Agent dich verstanden, legt er den Intent vor. Eine Zeile über dem Nach
 | **Rahmenbedingungen** | Was eingehalten werden muss: Technik, Kompatibilität, Stil |
 | **Außerhalb des Umfangs** | Was nicht angefasst werden soll |
 | **Offene Fragen** | Was der Agent beim Lesen des Codes nicht klären konnte |
+| **Repositorys** | Bei mehreren Repositorys: die, die seine Arbeit ändert |
 
-Ein Intent sagt, was und warum, nie wie. Das Wie ist Sache des Agenten. Musst du einen Teil des Wie vorgeben, schreib ihn unter **Rahmenbedingungen**. In einem Projekt mit mehreren Repositorys sagt er auch, welche er ändert.
+Ein Intent sagt, was und warum, nie wie. Das Wie ist Sache des Agenten. Musst du einen Teil des Wie vorgeben, schreib ihn unter **Rahmenbedingungen**. In einem Projekt mit mehreren Repositorys sagt **Repositorys**, welche seine Arbeit ändert. Der Agent erkennt sie beim Lesen des Codes; du korrigierst sie im Intent oder in der gespeicherten Spec, bis sie gebaut wird. Ohne sie wird er weder gespeichert noch gebaut.
 
 ## Die Kriterien annehmen
 
@@ -35,7 +36,7 @@ Beantworte jede Frage oder wähle **Entscheide du**: Der Agent entscheidet dann 
 
 Bevor er gespeichert wird, gibt Specrails den Intent einem neuen Leser: einem anderen Modell, das dein Gespräch nicht gesehen hat, genau so, wie ihn ein Agent bekäme, der ihn allein baut. Der Leser markiert vage Kriterien, Teile des Ergebnisses, die kein Kriterium abdeckt, und alles, was er raten müsste. Er kann vorschlagen, einen Intent aufzuteilen, der zwei unabhängige Ergebnisse enthält.
 
-Jede Markierung steht neben dem, was sie betrifft. Wähle **Vorschlag übernehmen** oder **Als Kriterium hinzufügen**, formuliere es selbst um oder wähle **Passt so**. Der Agent im Gespräch sieht dieselben Markierungen und kann helfen, sie zu klären. **Mit neuem Leser prüfen** liest ihn erneut; nach dem ersten Lesen wird nur gelesen, was sich geändert hat.
+Jede Markierung steht neben dem, was sie betrifft. Wähle **Vorschlag übernehmen** oder **Als Kriterium hinzufügen**, formuliere es selbst um oder wähle **Passt so**. Eine Markierung, die eine Frage stellt, hat ein eigenes Antwortfeld: Schreib Deine Antwort oder wähle **Überlass es dem Agenten**. In beiden Fällen wird sie zu einer der offenen Fragen. Der Agent im Gespräch sieht dieselben Markierungen und kann helfen, sie zu klären. **Mit neuem Leser prüfen** liest ihn erneut; nach dem ersten Lesen wird nur gelesen, was sich geändert hat.
 
 ## Ihn speichern
 

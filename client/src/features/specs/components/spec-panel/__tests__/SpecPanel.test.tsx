@@ -41,8 +41,11 @@ describe('an Intent in the panel', () => {
     const settled = intent({ criteria: [{ id: 'C1', text: 'The export is fast.', kind: 'checkable', accepted: true, proposedBy: 'person' }] })
     const view = await panel(standingOf(settled, { unread: true }))
     expect(screen.getByTestId('spec-intent-ready')).toHaveTextContent('Saving it first shows it to a fresh reader, who has not seen this conversation.')
+    // Before Save as Spec the reader has not read it: the check is not offered yet.
+    expect(screen.queryByTestId('spec-intent-check')).not.toBeInTheDocument()
     view.now.current = standingOf({ ...settled, readerSeen: { body: 'h', criteria: {} } }, { unread: true })
-    fireEvent.click(screen.getByTestId('spec-intent-check'))
+    fireEvent.click(screen.getByTestId('spec-intent-save'))
+    await screen.findByTestId('spec-intent-check')
     await waitFor(() => expect(screen.getByTestId('spec-intent-ready')).toHaveTextContent('Saving it first shows a fresh reader what changed since it was read.'))
     view.now.current = standingOf({ ...settled, readerSeen: { body: 'h', criteria: {} } }, { unread: false })
     fireEvent.click(screen.getByTestId('spec-intent-check'))
@@ -103,9 +106,29 @@ describe('an Intent in the panel', () => {
     expect(calls[3]!.path).toBe('/tickets/7/record/marks/M3/dismiss')
   })
 
+  it('lets the person answer a question the reader asked, or leave it to the agent', async () => {
+    const marked = intent({ criteria: [{ id: 'C1', text: 'The export is fast.', kind: 'checkable', accepted: true, proposedBy: 'person' }],
+      marks: [{ id: 'M1', about: 'question', text: 'Comma or semicolon?', state: 'open', at: '' }, { id: 'M2', about: 'question', text: 'Which columns?', state: 'open', at: '' }] })
+    const { calls } = await panel(standingOf(marked))
+    const answers = screen.getAllByTestId('spec-mark-answer')
+    expect(answers).toHaveLength(2)
+    expect(screen.getAllByTestId('spec-mark-delegate')[0]).toHaveTextContent('Leave it to the agent')
+    fireEvent.focus(answers[0]!)
+    fireEvent.change(answers[0]!, { target: { value: 'Comma.' } })
+    fireEvent.blur(answers[0]!)
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0]).toEqual({ method: 'POST', path: '/tickets/7/record/marks/M1/answer', body: { answer: 'Comma.' } })
+    await waitFor(() => expect(screen.getAllByTestId('spec-mark-delegate')[1]).not.toBeDisabled())
+    fireEvent.click(screen.getAllByTestId('spec-mark-delegate')[1]!)
+    await waitFor(() => expect(calls).toHaveLength(2))
+    expect(calls[1]).toEqual({ method: 'POST', path: '/tickets/7/record/marks/M2/answer', body: { delegated: true } })
+    // A mark about a criterion is not a question: it has no answer of its own.
+    expect(screen.getAllByTestId('spec-mark')).toHaveLength(2)
+  })
+
   it('tells a refusal with its reason, and a failure of Specrails as such', async () => {
     let status = 409
-    await panel(standingOf(intent({ criteria: [{ id: 'C1', text: 'x', kind: 'checkable', accepted: true, proposedBy: 'person' }] })), (call) => call.path.endsWith('/record/check')
+    await panel(standingOf(intent({ criteria: [{ id: 'C1', text: 'x', kind: 'checkable', accepted: true, proposedBy: 'person' }], readerSeen: { body: 'h', criteria: {} } })), (call) => call.path.endsWith('/record/check')
       ? { status, body: status === 409 ? { error: 'not-an-intent', detail: 'This Spec is already saved.' } : { error: 'specrails_failure', detail: 'The Intent could not be read.' } } : undefined)
     fireEvent.click(screen.getByTestId('spec-intent-check'))
     await waitFor(() => expect(notifyError).toHaveBeenCalledTimes(1))
@@ -277,6 +300,25 @@ describe('a Spec that is being built, in the panel', () => {
     fireEvent.click(within(task).getByTestId('spec-amendment-reject'))
     await waitFor(() => expect(calls).toHaveLength(1))
     expect(calls[0]).toEqual({ method: 'POST', path: '/tickets/7/record/amendments/A1/decide', body: { accept: false } })
+  })
+
+  it('delivers again, to the same pull request, what was put right after a live delivery', async () => {
+    const round = (kind: 'full' | 'check', at: string) => ({ round: 1, kind, at, candidateHash: 'h1', approved: false, summary: 's' })
+    const delivered = (over: Partial<SpecRecord> = {}, undelivered = true) => standingOf(specRecord({ state: 'delivered', mode: 'live',
+      delivery: { deliveredAt: '2026-12-20T18:52:00.000Z', commits: ['c'], candidateHash: 'h1', prUrl: 'https://example.test/pr/39', withOpenFindings: true },
+      reviews: [round('full', '2026-12-20T17:11:00.000Z'), round('check', '2026-12-20T17:15:00.000Z'), round('check', '2026-12-20T17:17:00.000Z')],
+      findings: [{ id: 'R11', blocking: true, about: 'defect', text: 'A late answer reuses its id.', state: 'open', openedIn: 3 }], ...over }),
+      { gaps: [{ kind: 'findings', text: '', refs: ['R11'] }], ...(undelivered ? { undelivered: true } : {}) })
+    // Nothing changed since it went out: nothing to deliver.
+    await panel(delivered({}, false))
+    expect(screen.queryByTestId('spec-person-tasks')).not.toBeInTheDocument()
+    specStandingStore.reset()
+    // The agent put R11 right since: the delivery opened one more check, so it is delivered again, not "with findings".
+    const { calls } = await panel(delivered(), (call) => call.path.endsWith('/build/deliver') ? { body: { delivered: true } } : undefined)
+    expect(screen.getAllByTestId('spec-task-redeliver').at(-1)).toHaveTextContent('There is work since the delivery that is not in the pull request yet.')
+    fireEvent.click(screen.getAllByTestId('spec-redeliver').at(-1)!)
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0]).toMatchObject({ method: 'POST', path: '/tickets/7/build/deliver', body: { byPerson: true } })
   })
 
   it('asks before it goes out with findings that still block', async () => {

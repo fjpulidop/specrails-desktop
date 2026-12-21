@@ -7,7 +7,7 @@ import { specStateEffects } from './spec-state-effects'
 import type { Request, Response } from 'express'
 import { specModelCallRecorder } from './spec-model-calls'
 import type { Ticket } from './modules/specs/runtime/ticket-store'
-import { SpecRecordError, acceptCriteria, amend, changeIntentItem, closeSpec, decideAmendment, discardSpec, dismissMark, proposeIntent, recordDecision, restoreSpec, setRule, type SpecRecord } from './modules/specs/domain/spec-record'
+import { SpecRecordError, acceptCriteria, amend, changeIntentItem, closeSpec, decideAmendment, answerMark, discardSpec, dismissMark, proposeIntent, recordDecision, resolveRepositories, restoreSpec, setRepositories, setRule, type SpecRecord } from './modules/specs/domain/spec-record'
 import { SpecNotFoundError, changeSpec, loadSpec, specRules, summarizeSpec, type SpecRecordsEnv } from './modules/specs/runtime/spec-records'
 import { listSpecRecords, readProjectSpecRuleOverrides, readProjectSpecRules, readSpecDocument, writeProjectSpecRule } from './modules/specs/runtime/spec-record-store'
 import { DEFAULT_SPEC_RULES } from './modules/specs/domain/spec-record'
@@ -22,12 +22,12 @@ import type { ProjectRoutesDeps } from './project-router-helpers'
 import { SpecChainError, type SpecChain } from './modules/specs/domain/spec-chain'
 import { chainView } from './modules/harness/runtime/chain-service'
 import { presentPlanStep } from './modules/harness/runtime/plan-service'
-import { buildEnvOf } from './project-router-tickets-build'
+import { buildableRepositoriesOf, buildEnvOf, repositoriesToShow } from './project-router-tickets-build'
 import type { SpecChainUpdatedMessage } from './types'
 
 export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
   const { router, ctx, ticketPath, registry } = deps
-  const envOf = (req: Request): SpecRecordsEnv => ({ projectHome: projectHomeDir(ctx(req).project.slug), ticketStorePath: ticketPath(req), noteModelCall: specModelCallRecorder(registry.desktopDb, ctx(req).project.id), onStateMoved: specStateEffects(ctx(req)) })
+  const envOf = (req: Request): SpecRecordsEnv => ({ projectHome: projectHomeDir(ctx(req).project.slug), ticketStorePath: ticketPath(req), noteModelCall: specModelCallRecorder(registry.desktopDb, ctx(req).project.id), onStateMoved: specStateEffects(ctx(req)), repositories: () => buildableRepositoriesOf(ctx(req).project) })
   const fail = (res: Response, error: unknown, what: string): void => {
     if (error instanceof SpecNotFoundError) { res.status(404).json({ error: 'spec_not_found' }); return }
     if (error instanceof HarnessFailure) { res.status(502).json({ error: 'specrails_failure', detail: error.message }); return }
@@ -35,7 +35,8 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
     console.error(`[project-router] spec record ${what} error:`, error)
     res.status(500).json({ error: `Failed to ${what} the spec record` })
   }
-  const view = (req: Request, record: SpecRecord, persisted: boolean) => ({ record, persisted, summary: summarizeSpec(record), ...specRules(envOf(req), record) })
+  // `repositories`: the project's, in a project with several a Spec can be built in, so a screen can name and change them.
+  const view = (req: Request, record: SpecRecord, persisted: boolean) => ({ record, persisted, summary: summarizeSpec(record), ...specRules(envOf(req), record), ...repositoriesToShow(ctx(req).project) })
   const announce = (req: Request, record: SpecRecord, ticket: Ticket, revision: number, cardChanged: boolean): void => {
     const { broadcast, ticketWatcher, project } = ctx(req)
     const timestamp = new Date().toISOString()
@@ -115,6 +116,12 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
     const { by, ...item } = (req.body ?? {}) as Record<string, unknown>
     change(req, res, 'edit', (record, at) => changeIntentItem(record, item, actor(by), at))
   })
+  // PUT /:projectId/tickets/:id/record/repositories { repositories }: the person says which repositories the Spec is built in,
+  // by name or id, before its work starts.
+  router.put('/:projectId/tickets/:id/record/repositories', (req: Request, res: Response) => {
+    const named = (req.body as { repositories?: unknown } | undefined)?.repositories
+    change(req, res, 'set the repositories of', (record, at) => setRepositories(record, resolveRepositories(named, buildableRepositoriesOf(ctx(req).project)), at))
+  })
   // POST /:projectId/spec-intents { conversationId?, by?, spec?, step?, plan?, ...the Intent }: present the Intent a conversation is defining.
   // The first call opens its card on the board; later ones correct the same Intent. `step` (from 1) makes it one step of the
   // conversation's plan: several Intents built in order, each a card of its own; `plan` names that plan.
@@ -173,6 +180,12 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
   router.post('/:projectId/tickets/:id/record/accept', (req: Request, res: Response) => {
     const ids = (req.body as { ids?: unknown } | undefined)?.ids
     change(req, res, 'accept criteria of', (record, at) => acceptCriteria(record, Array.isArray(ids) ? ids.map(String) : undefined, at))
+  })
+  // POST /:projectId/tickets/:id/record/marks/:markId/answer { answer } | { delegated: true }: the person answers a question
+  // the reader asked, or leaves it to the agent; it becomes one of the Intent's open questions, settled.
+  router.post('/:projectId/tickets/:id/record/marks/:markId/answer', (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as { answer?: unknown; delegated?: unknown }
+    change(req, res, 'answer a mark of', (record, at) => answerMark(record, String(req.params.markId), body, at))
   })
   // POST /:projectId/tickets/:id/record/marks/:markId/dismiss: "it is fine as it is".
   router.post('/:projectId/tickets/:id/record/marks/:markId/dismiss', (req: Request, res: Response) => {

@@ -55,7 +55,8 @@
       "amendment": "L’agent demande à amender un critère",
       "deliver": "Prête à livrer : elle attend votre feu vert",
       "findings": "Les revues sont épuisées, avec des constats bloquants",
-      "stopped": "La Spec s’est arrêtée"
+      "stopped": "La Spec s’est arrêtée",
+      "redeliver": "Du travail depuis la livraison attend d’être publié"
     }
   },
   "intent": {
@@ -98,7 +99,9 @@
       "suggestion": "Suggestion :",
       "useSuggestion": "Utiliser la suggestion",
       "addAsCriterion": "Ajouter comme critère",
-      "dismiss": "C’est bien ainsi"
+      "dismiss": "C’est bien ainsi",
+      "answerPlaceholder": "Votre réponse…",
+      "delegate": "Laissez-le à l’agent"
     },
     "gap": {
       "title": "Il n’a pas de titre.",
@@ -110,7 +113,8 @@
       "questions_one": "{{count}} question ouverte n’a pas de réponse et n’est pas laissée à l’agent.",
       "questions_other": "{{count}} questions ouvertes n’ont pas de réponse et ne sont pas laissées à l’agent.",
       "marks_one": "{{count}} remarque du lecteur n’est ni réglée ni écartée.",
-      "marks_other": "{{count}} remarques du lecteur ne sont ni réglées ni écartées."
+      "marks_other": "{{count}} remarques du lecteur ne sont ni réglées ni écartées.",
+      "repositories": "Elle ne dit pas quels dépôts son travail modifie."
     }
   },
   "criteria": {
@@ -329,6 +333,11 @@
       "resume": "La reprendre en direct",
       "relaunch": "Relancer avec plus de marge…",
       "discard": "Abandonner"
+    },
+    "redeliver": {
+      "ready": "Il y a du travail depuis la livraison qui n’est pas encore dans la pull request.",
+      "detail": "Livrer à nouveau le vérifie, fait relire la nouveauté par la revue et l’ajoute à la même pull request.",
+      "action": "Livrer à nouveau"
     }
   },
   "deliver": {
@@ -428,7 +437,10 @@
       "app_day": "Plafond quotidien de l’app ({{amount}})",
       "app_week": "Plafond hebdomadaire de l’app ({{amount}})",
       "app_month": "Plafond mensuel de l’app ({{amount}})"
-    }
+    },
+    "noRepository_one": "{{specs}} ne dit pas dans quels dépôts elle se construit. Choisissez-les dans la Spec.",
+    "noRepository_other": "{{specs}} ne disent pas dans quels dépôts elles se construisent. Choisissez-les dans chaque Spec.",
+    "noGitRepository": "Ce projet n’a aucun dépôt Git dans lequel construire."
   },
   "chain": {
     "label": "Chaîne",
@@ -546,5 +558,10 @@
     },
     "resolvingDetail": "Son agent s’en occupe, dans sa mission. Dès qu’il livre à nouveau et que les vérifications passent, elle pourra être fusionnée.",
     "resolveAsked": "Son agent est chargé de le faire : vous pouvez le suivre dans sa mission."
+  },
+  "repositories": {
+    "label": "Dépôts",
+    "hint": "Ceux que son travail modifie : l’agent les détecte, vous les corrigez.",
+    "none": "Pas encore choisis : elle ne peut pas être construite tant qu’elle ne dit pas lesquels."
   }
 }

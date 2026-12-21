@@ -51,6 +51,23 @@ describe('starting to build a Spec', () => {
     expect((d.prepare as ReturnType<typeof vi.fn>).mock.calls[1]![0]).toEqual({ repositoryId: 'api', primary: false, branch: 'spec/1-export' })
   })
 
+  it('builds a Spec that names none in the only Git repository of a project whose primary one is a folder', async () => {
+    const id = savedSpec()
+    const d = deps({ repositories: () => [{ id: 'api', name: 'Api', isPrimary: false }] })
+    await startBuild(env, id, 'alone', d)
+    expect(d.prepare).toHaveBeenCalledWith({ repositoryId: 'api', primary: false })
+  })
+
+  it('refuses, naming the Spec and the repositories, when several could hold the work and it names none', async () => {
+    const id = savedSpec()
+    const several = deps({ repositories: () => [{ id: 'api', name: 'Api', isPrimary: false }, { id: 'web', name: 'Web', isPrimary: false }] })
+    await expect(startBuild(env, id, 'alone', several)).rejects.toMatchObject({ code: 'no-repository', details: [String(id)], message: `Spec #${id} does not say which repositories it is built in: Api, Web.` })
+    const none = deps({ repositories: () => [] })
+    await expect(startBuild(env, id, 'alone', none)).rejects.toMatchObject({ code: 'no-repository', details: [], message: 'This project has no Git repository to build in.' })
+    expect(several.prepare).not.toHaveBeenCalled()
+    expect(loadSpec(env, id).record.state).toBe('saved')
+  })
+
   it('goes on in the same checkouts when it is started again, changing only who is present', async () => {
     const id = savedSpec()
     const d = deps()

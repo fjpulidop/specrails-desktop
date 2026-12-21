@@ -55,7 +55,8 @@
       "amendment": "O agente pede para emendar um critério",
       "deliver": "Pronta para entregar: aguarda a sua luz verde",
       "findings": "As revisões esgotaram-se com constatações que bloqueiam",
-      "stopped": "A Spec parou"
+      "stopped": "A Spec parou",
+      "redeliver": "Há trabalho desde a entrega por publicar"
     }
   },
   "intent": {
@@ -98,7 +99,9 @@
       "suggestion": "Sugestão:",
       "useSuggestion": "Usar a sugestão",
       "addAsCriterion": "Adicionar como critério",
-      "dismiss": "Está bem assim"
+      "dismiss": "Está bem assim",
+      "answerPlaceholder": "A sua resposta…",
+      "delegate": "Deixe-o ao agente"
     },
     "gap": {
       "title": "Não tem título.",
@@ -110,7 +113,8 @@
       "questions_one": "{{count}} pergunta em aberto não está respondida nem foi deixada ao agente.",
       "questions_other": "{{count}} perguntas em aberto não estão respondidas nem foram deixadas ao agente.",
       "marks_one": "{{count}} observação do leitor não está resolvida nem dispensada.",
-      "marks_other": "{{count}} observações do leitor não estão resolvidas nem dispensadas."
+      "marks_other": "{{count}} observações do leitor não estão resolvidas nem dispensadas.",
+      "repositories": "Não diz que repositórios o seu trabalho altera."
     }
   },
   "criteria": {
@@ -329,6 +333,11 @@
       "resume": "Retomá-la em direto",
       "relaunch": "Relançar com mais margem…",
       "discard": "Descartar"
+    },
+    "redeliver": {
+      "ready": "Há trabalho desde a entrega que ainda não está na pull request.",
+      "detail": "Entregar de novo verifica-o, pede à revisão que veja o que é novo e acrescenta-o à mesma pull request.",
+      "action": "Entregar de novo"
     }
   },
   "deliver": {
@@ -428,7 +437,10 @@
       "app_day": "Limite diário da app ({{amount}})",
       "app_week": "Limite semanal da app ({{amount}})",
       "app_month": "Limite mensal da app ({{amount}})"
-    }
+    },
+    "noRepository_one": "{{specs}} não diz em que repositórios é construída. Escolha-os na Spec.",
+    "noRepository_other": "{{specs}} não dizem em que repositórios são construídas. Escolha-os em cada Spec.",
+    "noGitRepository": "Este projeto não tem nenhum repositório Git onde construir."
   },
   "chain": {
     "label": "Cadeia",
@@ -546,5 +558,10 @@
     },
     "resolvingDetail": "O seu agente está a tratar disso, na sua missão. Quando voltar a entregar e as verificações passarem, poderá ser integrado.",
     "resolveAsked": "Pedido ao seu agente: pode acompanhá-lo na sua missão."
+  },
+  "repositories": {
+    "label": "Repositórios",
+    "hint": "Os que o seu trabalho altera: o agente deteta-os e o senhor corrige-os.",
+    "none": "Ainda não escolhidos: não pode ser construída até dizer quais."
   }
 }

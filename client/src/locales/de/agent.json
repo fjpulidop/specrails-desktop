@@ -768,8 +768,16 @@
     }
   },
   "runCommand": {
+    "copy": "Ausgabe kopieren",
     "run": "In einem Terminal ausführen: {{command}}",
-    "started": "Läuft im Terminal"
+    "started": "Läuft im Terminal",
+    "running": "Läuft…",
+    "done": "Beendet",
+    "failed": "Mit Code {{code}} beendet",
+    "stopped": "Angehalten",
+    "stop": "Befehl anhalten",
+    "open": "Im Terminal öffnen",
+    "output": "Ausgabe von {{command}}"
   },
   "appTests": {
     "title": "App-Tests",
@@ -1113,5 +1121,14 @@
     "generic": "Automatischer Zug",
     "network": "Automatischer Zug · Weiter nach dem Ausfall",
     "rail": "Automatischer Zug · Aufsicht des Rails"
+  },
+  "terminalTabs": {
+    "mission": "Mission",
+    "open": "Terminal öffnen",
+    "label": "Terminal-Tabs",
+    "add": "Neues Terminal",
+    "close": "Terminal {{name}} schließen",
+    "rename": "Terminal umbenennen",
+    "renameHint": "Doppelklick zum Umbenennen"
   }
 }

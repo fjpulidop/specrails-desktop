@@ -7,7 +7,7 @@ import { chainBranchName, freeBranchName, headOf, setAsideUncommitted } from './
 import { defaultGitRunner } from './worktree-manager'
 import { coreVerification } from './modules/harness/runtime/core-verification'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
-import { buildStartDeps, chainEngineFrom, readProjectChecks } from './project-router-tickets-build'
+import { buildableRepositoriesOf, buildStartDeps, chainEngineFrom, readProjectChecks } from './project-router-tickets-build'
 import { summarizeSpec, type SpecChange } from './modules/specs/runtime/spec-records'
 import { specModelCallRecorder } from './spec-model-calls'
 import { projectHomeDir } from './install-config-path'
@@ -998,7 +998,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   const harnessEnv = (projectId: string): BuildEnv | null => {
     const context = registry.getContext(projectId)
     if (!context) return null
-    return { projectHome: projectHomeDir(context.project.slug), ticketStorePath: resolveProjectTicketsPath({ slug: context.project.slug, path: context.project.path }), verification: coreVerification, projectChecks: () => readProjectChecks(context.project), noteModelCall: specModelCallRecorder(registry.desktopDb, context.project.id), chainEngine: chainEngineFrom(registry.desktopDb, context.project as { provider?: string }), onStateMoved: specStateEffects(context) }
+    return { projectHome: projectHomeDir(context.project.slug), ticketStorePath: resolveProjectTicketsPath({ slug: context.project.slug, path: context.project.path }), verification: coreVerification, projectChecks: () => readProjectChecks(context.project), noteModelCall: specModelCallRecorder(registry.desktopDb, context.project.id), chainEngine: chainEngineFrom(registry.desktopDb, context.project as { provider?: string }), repositories: () => buildableRepositoriesOf(context.project), onStateMoved: specStateEffects(context) }
   }
   const flowTurnContext = createBuildTurnContext({
     conversationProject: (conversationId) => getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id ?? null,

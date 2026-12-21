@@ -27,6 +27,7 @@ import { specSummariesStore } from '../lib/spec-summaries-store'
 import { chainNeedsPerson, chainRunState, intentGaps, personTasks, specRunState, summaryNeedsPerson, type PersonTask, type SpecChain, type SpecStanding, type SpecState, type SpecSummary } from '../lib/spec-record'
 import { PlanPanel } from './spec-chain/PlanPanel'
 import { SpecPanel } from './spec-panel/SpecPanel'
+import { useBuildableRepositories } from './spec-panel/SpecRepositories'
 import { standingLabel, stateLabel, type SpecT } from './spec-panel/spec-words'
 
 const specRunKey = (specId: number): string => `spec:${specId}`
@@ -58,7 +59,7 @@ function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: 
   }
 }
 
-const TASK_STATE: Record<PersonTask['kind'], RunState> = { amendment: 'needs-input', deliver: 'review', findings: 'blocked', stopped: 'blocked' }
+const TASK_STATE: Record<PersonTask['kind'], RunState> = { amendment: 'needs-input', deliver: 'review', redeliver: 'review', findings: 'blocked', stopped: 'blocked' }
 
 function headline(t: SpecT, summary: SpecSummary, standing: SpecStanding | null, tasks: PersonTask[]): string {
   if (tasks[0]) return t(`strip.task.${tasks[0].kind}`)
@@ -67,9 +68,9 @@ function headline(t: SpecT, summary: SpecSummary, standing: SpecStanding | null,
   return stateLabel(t, summary.state)
 }
 
-function meta(t: SpecT, summary: SpecSummary, standing: SpecStanding | null): string {
+function meta(t: SpecT, summary: SpecSummary, standing: SpecStanding | null, buildable: number): string {
   if (summary.state === 'intent') {
-    const gaps = standing ? intentGaps(standing.record) : []
+    const gaps = standing ? intentGaps(standing.record, buildable) : []
     if (!summary.criteria.total) return ''
     return gaps.length ? t('strip.intentPending', { count: gaps.length }) : t('strip.intentReady')
   }
@@ -84,6 +85,7 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
   const plan = useConversationPlan(projectId, conversationId)
   const { active } = useAgentChat()
   const streaming = useIsStreaming() && active?.id === conversationId
+  const buildable = useBuildableRepositories(projectId ?? '').length
   return useMemo((): readonly MissionLiveRun[] => {
     // A conversation that holds a plan shows the plan: its first step is the conversation's own Spec, and it is in there.
     if (plan && plan.state !== 'done' && projectId && conversationId) return [planRun(t, plan, projectId, conversationId)]
@@ -103,7 +105,7 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
       label: summary.state === 'intent' ? t('strip.labelIntent') : t('strip.label'),
       tone, state, working,
       headline: <span data-testid="spec-strip-headline">{headline(t, summary, known, tasks)}</span>,
-      meta: meta(t, summary, known) || undefined,
+      meta: meta(t, summary, known, buildable) || undefined,
       panel: <SpecPanel projectId={projectId} specId={spec.id} conversationId={conversationId} className="px-0.5" />,
       // It opens by itself when the agent first presents the Intent, and whenever something new waits for the person.
       autoOpenToken: tasks.length ? `task:${spec.id}:${tasks.map((task) => task.kind === 'amendment' ? task.amendment.id : task.kind).join(',')}` : summary.state === 'intent' && summary.criteria.total > 0 ? `intent:${spec.id}` : null,
@@ -112,7 +114,7 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
       mode: { label: t('strip.label'), icon: FileCheck2 },
       attributes: { 'data-spec-id': String(spec.id), 'data-spec-state': summary.state },
     }]
-  }, [spec, standing, plan, projectId, conversationId, streaming, t])
+  }, [spec, standing, plan, projectId, conversationId, streaming, buildable, t])
 }
 
 /** A conversation that builds a Spec works in the Spec's own checkout: the git strip shows that branch, and a message sent mid-turn reaches the agent at its next step. */

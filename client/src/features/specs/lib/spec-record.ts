@@ -103,6 +103,8 @@ export interface SpecStanding {
   delivering: boolean
   /** An Intent: something in it has not been read by the fresh reader (all of it, or what changed since). */
   unread?: boolean
+  /** Delivered, and the content now is not what went out: there is work to deliver again. */
+  undelivered?: boolean
 }
 
 export interface RailRow {
@@ -127,8 +129,9 @@ const pendingAmendments = (record: Pick<SpecRecord, 'amendments'>): SpecAmendmen
 /** What an Intent still lacks before it can be saved, as codes the screen words itself. */
 export type IntentGap =
   | { kind: 'title' } | { kind: 'problem' } | { kind: 'outcome' } | { kind: 'criteria' }
-  | { kind: 'acceptance'; ids: string[] } | { kind: 'questions'; count: number } | { kind: 'marks'; count: number }
-export function intentGaps(record: Pick<SpecRecord, 'title' | 'problem' | 'outcome' | 'criteria' | 'openQuestions' | 'marks'>): IntentGap[] {
+  | { kind: 'acceptance'; ids: string[] } | { kind: 'questions'; count: number } | { kind: 'marks'; count: number } | { kind: 'repositories' }
+/** `buildable`: how many repositories of the project a Spec can be built in; with several, the Intent names the ones it changes. */
+export function intentGaps(record: Pick<SpecRecord, 'title' | 'problem' | 'outcome' | 'criteria' | 'openQuestions' | 'marks' | 'repositoryIds'>, buildable = 0): IntentGap[] {
   const gaps: IntentGap[] = []
   if (!record.title.trim()) gaps.push({ kind: 'title' })
   if (!record.problem.trim()) gaps.push({ kind: 'problem' })
@@ -141,6 +144,7 @@ export function intentGaps(record: Pick<SpecRecord, 'title' | 'problem' | 'outco
   if (unanswered) gaps.push({ kind: 'questions', count: unanswered })
   const marks = openMarks(record).length
   if (marks) gaps.push({ kind: 'marks', count: marks })
+  if (buildable > 1 && !record.repositoryIds?.length) gaps.push({ kind: 'repositories' })
   return gaps
 }
 
@@ -258,9 +262,10 @@ export function chainOfSpec(chains: readonly SpecChain[], specId: number): { cha
 export type PersonTask =
   | { kind: 'amendment'; amendment: SpecAmendment }
   | { kind: 'deliver' }
+  | { kind: 'redeliver' }
   | { kind: 'stopped'; stop: SpecStop }
   | { kind: 'findings'; ids: string[] }
-export function personTasks(standing: Pick<SpecStanding, 'record' | 'gaps'>): PersonTask[] {
+export function personTasks(standing: Pick<SpecStanding, 'record' | 'gaps' | 'undelivered'>): PersonTask[] {
   const { record, gaps } = standing
   const tasks: PersonTask[] = pendingAmendments(record).map((amendment) => ({ kind: 'amendment', amendment }))
   if (record.state === 'stopped' && record.stop) tasks.push({ kind: 'stopped', stop: record.stop })
@@ -270,12 +275,20 @@ export function personTasks(standing: Pick<SpecStanding, 'record' | 'gaps'>): Pe
     // The reviews ran out and findings still block: only the person can say it goes out as it is.
     else if (reviewsExhausted(record) && gaps.every((gap) => gap.kind === 'findings')) tasks.push({ kind: 'findings', ids: gaps.flatMap((gap) => gap.refs ?? []) })
   }
+  // Delivered, and what was put right since has not gone out: delivering again verifies, reviews what is new and adds it
+  // to the same pull request. With the reviews run out and only findings left, it is the person's to say it goes as it is.
+  if (record.state === 'delivered' && standing.undelivered && (record.mode ?? 'live') === 'live') {
+    if (gaps.length && reviewsExhausted(record) && gaps.every((gap) => gap.kind === 'findings')) tasks.push({ kind: 'findings', ids: gaps.flatMap((gap) => gap.refs ?? []) })
+    else if (!gaps.some((gap) => gap.kind === 'proof' || gap.kind === 'amendment')) tasks.push({ kind: 'redeliver' })
+  }
   return tasks
 }
-/** One full review and at most two that only check: after that no review is left. */
-export function reviewsExhausted(record: Pick<SpecRecord, 'reviews'>): boolean {
+/** One full review and at most two that only check: after that no review is left, until a delivery opens one more check. */
+export function reviewsExhausted(record: Pick<SpecRecord, 'reviews' | 'delivery'>): boolean {
   const lastFull = record.reviews.map((round) => round.kind).lastIndexOf('full')
-  return lastFull !== -1 && record.reviews.length - 1 - lastFull >= 2
+  if (lastFull === -1 || record.reviews.length - 1 - lastFull < 2) return false
+  const lastAt = record.reviews[record.reviews.length - 1]!.at
+  return !(record.delivery?.deliveredAt && record.delivery.deliveredAt >= lastAt)
 }
 /** What a summary alone says waits for the person (the mission list's attention dot). */
 export function summaryNeedsPerson(summary: Pick<SpecSummary, 'state' | 'amendments'>): boolean {

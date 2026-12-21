@@ -85,8 +85,12 @@ export const specApi = {
   editIntent: (projectId: string, id: number, patch: IntentPatch) => call<SpecView>(projectId, `${ticket(id)}/record/intent`, 'PUT', patch),
   accept: (projectId: string, id: number, ids?: string[]) => call<SpecView>(projectId, `${ticket(id)}/record/accept`, 'POST', ids ? { ids } : {}),
   dismissMark: (projectId: string, id: number, markId: string) => call<SpecView>(projectId, `${ticket(id)}/record/marks/${encodeURIComponent(markId)}/dismiss`, 'POST'),
+  /** A question of the reader: the person's answer, or left to the agent. */
+  answerMark: (projectId: string, id: number, markId: string, answer: { answer: string } | { delegated: true }) => call<SpecView>(projectId, `${ticket(id)}/record/marks/${encodeURIComponent(markId)}/answer`, 'POST', answer),
   check: (projectId: string, id: number) => call<SpecView>(projectId, `${ticket(id)}/record/check`, 'POST'),
   save: (projectId: string, id: number) => call<SpecView & { saved: true }>(projectId, `${ticket(id)}/record/save`, 'POST'),
+  /** The repositories the Spec is built in (ids or names), before its work starts. */
+  repositories: (projectId: string, id: number, repositories: string[]) => call<SpecView>(projectId, `${ticket(id)}/record/repositories`, 'PUT', { repositories }),
 
   // Once it is a Spec.
   amend: (projectId: string, id: number, input: { change: 'added' | 'changed' | 'retired'; criterionId?: string; text?: string; kind?: CriterionKind; reason: string }) => call<SpecView>(projectId, `${ticket(id)}/record/amendments`, 'POST', input),

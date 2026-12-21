@@ -71,6 +71,19 @@ describe('project repository membership', () => {
     expect(updateProjectRepository(db, project.id, member.id, { workspacePaths: null }).workspacePaths).toBeUndefined()
   })
 
+  it('keeps a context folder a folder when an empty Git repository later appears in it, so members can still be added', () => {
+    const parent = mkdir('context'), app = mkdir('context/app'), web = mkdir('context/web')
+    git(app, 'init'); git(web, 'init')
+    const project = addProject(db, { id: 'ctx', slug: 'ctx', name: 'Context', path: parent, repositories: [{ path: app }] })
+    expect(project.repositories?.map(member => member.kind)).toEqual(['folder', 'git'])
+    // Something runs `git init` in the context folder afterwards: it still holds no work of its own.
+    git(parent, 'init')
+    const added = addProjectRepository(db, project.id, { path: web, name: 'web' })
+    expect(added).toMatchObject({ name: 'web', kind: 'git' })
+    expect(listProjectRepositories(db, project.id).map(member => [member.name, member.kind])).toEqual([['context', 'folder'], ['app', 'git'], ['web', 'git']])
+    expect(updateProjectRepository(db, project.id, added.id, { integrationBranch: 'staging' })).toMatchObject({ integrationBranch: 'staging' })
+  })
+
   it('does not let symlinks or nested independent Git repositories masquerade as a code workspace', () => {
     const parent = mkdir('skills'), outside = mkdir('outside'), nested = mkdir('skills/nested')
     fs.symlinkSync(outside, path.join(parent, 'alias'))

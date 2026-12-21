@@ -83,6 +83,8 @@ import { hasRightSidebar, isGlobalRoute } from './lib/sidebar-layout'
 import { TerminalsProvider, useTerminals, useProjectTerminals } from './features/terminals/context/TerminalsContext'
 import { BottomPanel } from './features/terminals/components/terminal/BottomPanel'
 import { StatusBar } from './components/StatusBar'
+import { terminalLivesInMission } from './lib/terminal-placement'
+import { toggleMissionTerminal } from './features/missions/lib/mission-terminal-actions'
 import { TerminalPanelStatusToggle } from './components/TerminalPanelStatusToggle'
 import { useUiMode } from './context/UiModeContext'
 import { AgentWorkspaceProvider, useAgentWorkspace } from './features/missions/context/AgentWorkspaceContext'
@@ -428,6 +430,12 @@ function DesktopApp() {
       if (route) navigate(route)
     },
     onToggleTerminalPanel: FEATURE_TERMINAL_PANEL ? () => {
+      // Inside a mission the shortcut goes to its terminal tab, and back.
+      const mission = agentChat.active
+      if (mission && terminalLivesInMission({ uiMode, onGlobalRoute: isGlobalRoute(location.pathname, uiMode), hasActiveMission: true })) {
+        if (mission.pinned_project_id) void toggleMissionTerminal(terminals, mission.id, mission.pinned_project_id)
+        return
+      }
       if (!activeProjectId) return
       terminals.togglePanel(activeProjectId)
       const state = terminals.getState(activeProjectId)
@@ -461,6 +469,8 @@ function DesktopApp() {
   // Docs remains an in-place global route in both modes. Plugins is a board
   // page in Kanban mode and a modal surface over the current mission.
   const onGlobalRoute = isGlobalRoute(location.pathname, uiMode)
+  // Inside a mission the terminal is a tab of its column: no bottom panel or status-bar toggle there.
+  const inMission = terminalLivesInMission({ uiMode, onGlobalRoute, hasActiveMission: !!agentChat.active })
   const showRightSidebar = hasRightSidebar({ uiMode, pathname: location.pathname, hasActiveProject: !!activeProject })
 
   useLayoutEffect(() => {
@@ -614,7 +624,7 @@ function DesktopApp() {
 
         {/* Hoisted terminal panel — single instance shared by both modes; the
             status bar's toggle opens it in either mode. */}
-        {FEATURE_TERMINAL_PANEL && activeProjectId && activeProject && (
+        {FEATURE_TERMINAL_PANEL && !inMission && activeProjectId && activeProject && (
           <BottomPanel
             projectId={activeProjectId}
             projectName={activeProject.name}
@@ -628,7 +638,7 @@ function DesktopApp() {
         <ProviderQuotaBridge />
         <StatusBar
           connectionStatus={connectionStatus}
-          rightSlot={<TerminalPanelStatusToggle enabled={FEATURE_TERMINAL_PANEL} projectId={activeProjectId} />}
+          rightSlot={<TerminalPanelStatusToggle enabled={FEATURE_TERMINAL_PANEL && !inMission} projectId={activeProjectId} />}
         />
       </div>
 

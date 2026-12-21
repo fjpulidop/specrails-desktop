@@ -4,11 +4,13 @@ Das integrierte Terminal gibt dir eine eigene Shell neben deinen Missionen und d
 
 ## Es öffnen
 
-Drücke **Cmd+J** (**Ctrl+J** unter Windows und Linux) oder nutze den Schalter am rechten Ende der Statusleiste. Du kannst bis zu zehn Sitzungen pro Projekt behalten, jede in einem eigenen Tab, den du umbenennen kannst. Sie starten im Projektordner mit deinem Shell-Profil und laufen weiter, wenn du das Panel ausblendest, den Tab oder das Projekt wechselst; nur das Schließen einer Sitzung beendet sie. Der Zustand des Panels wird pro Projekt gemerkt, und **Cmd+F** durchsucht den Verlauf.
+Außerhalb einer Mission drückst du **Cmd+J** (**Ctrl+J** unter Windows und Linux) oder nutzt den Schalter am rechten Ende der Statusleiste. Du kannst bis zu zehn Sitzungen pro Projekt behalten, jede in einem eigenen Tab, den du umbenennen kannst. Sie starten im Projektordner mit deinem Shell-Profil und laufen weiter, wenn du das Panel ausblendest, den Tab oder das Projekt wechselst; nur das Schließen einer Sitzung beendet sie. Der Zustand des Panels wird pro Projekt gemerkt, und **Cmd+F** durchsucht den Verlauf.
+
+Innerhalb einer Mission ist das Terminal ein Tab der Mission, kein unteres Panel, und die Statusleiste hat keinen Schalter dafür. Nutze die Terminal-Schaltfläche in der Titelleiste der Mission oder **Cmd+J** (**Ctrl+J**), um zwischen Terminal und Gespräch zu wechseln. **+** öffnet ein weiteres, ein Doppelklick auf den Tab benennt es um, und das Schließen beendet seine Sitzung. Solange die Mission eine Spec baut, starten neue Terminals im Checkout dieser Spec, sonst im Projektordner. Die Tabs einer Mission werden nach dem Beenden der App nicht wiederhergestellt. Die Schaltfläche **▶** an einem Befehl in einer Antwort führt ihn direkt dort aus und zeigt seine Ausgabe in einem Kasten darunter, wo du ihn anhalten oder in einem Terminal-Tab öffnen kannst.
 
 ## Das Verzeichnis prüfen
 
-Prüfe das ausgewählte Projekt, das Repository und das aktuelle Verzeichnis, bevor du einen Befehl ausführst. In einem Projekt mit mehreren Repositorys können ähnliche relative Pfade auf unterschiedlichen Code zeigen. Ein Terminal-Tab folgt nicht der Arbeitskopie einer Spec: Um dir anzusehen, was ein Agent gerade baut, wechsle mit `cd` in diese Arbeitskopie.
+Prüfe das ausgewählte Projekt, das Repository und das aktuelle Verzeichnis, bevor du einen Befehl ausführst. In einem Projekt mit mehreren Repositorys können ähnliche relative Pfade auf unterschiedlichen Code zeigen. Ein außerhalb einer Mission geöffnetes Terminal folgt nicht der Arbeitskopie einer Spec: Um dir anzusehen, was ein Agent gerade baut, wechsle mit `cd` in diese Arbeitskopie.
 
 Nutze die dokumentierten Entwicklungs- und Prüfbefehle des Projekts. Halte lang laufende Dienste sichtbar und stoppe den Prozess, den du gestartet hast, wenn du ihn nicht mehr brauchst.
 

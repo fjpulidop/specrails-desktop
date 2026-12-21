@@ -768,8 +768,16 @@
     }
   },
   "runCommand": {
+    "copy": "出力をコピー",
     "run": "ターミナルで実行: {{command}}",
-    "started": "ターミナルで実行中"
+    "started": "ターミナルで実行中",
+    "running": "実行中…",
+    "done": "完了",
+    "failed": "コード {{code}} で終了",
+    "stopped": "停止しました",
+    "stop": "コマンドを停止",
+    "open": "ターミナルで開く",
+    "output": "{{command}} の出力"
   },
   "appTests": {
     "title": "アプリのテスト",
@@ -1113,5 +1121,14 @@
     "generic": "自動ターン",
     "network": "自動ターン · 切断後に再開",
     "rail": "自動ターン · レールのスーパーバイザー"
+  },
+  "terminalTabs": {
+    "mission": "ミッション",
+    "open": "ターミナルを開く",
+    "label": "ターミナルのタブ",
+    "add": "新しいターミナル",
+    "close": "ターミナル {{name}} を閉じる",
+    "rename": "ターミナル名を変更",
+    "renameHint": "ダブルクリックで名前を変更"
   }
 }
