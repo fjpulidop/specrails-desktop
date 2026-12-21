@@ -41,6 +41,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [lib/mission-terminal-actions.ts](lib/mission-terminal-actions.ts)
 - [lib/mission-windows.ts](lib/mission-windows.ts)
 - [lib/workspace-mission.ts](lib/workspace-mission.ts)
+- [lib/workspace-plan.ts](lib/workspace-plan.ts)
 
 ## Feature dependencies
 

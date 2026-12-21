@@ -4,7 +4,7 @@ import { BudgetCard } from '../components/BudgetCard'
 import { useTranslation } from 'react-i18next'
 import { RefreshCw, TrendingUp } from 'lucide-react'
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, BarChart, Bar } from 'recharts'
-import { format } from 'date-fns'
+import { format, parseISO } from 'date-fns'
 import { getDateFnsLocale } from '../../../lib/i18n'
 import type { DesktopAnalyticsResponse, AnalyticsPeriod } from '../../../types'
 import { PeriodSelector } from '../components/PeriodSelector'
@@ -163,7 +163,7 @@ function DesktopCostTimeline({ data }: { data: EstimatedTimelinePoint[] }) {
             <XAxis
               dataKey="date"
               ticks={ticks}
-              tickFormatter={(d: string) => { try { return format(new Date(d), 'MMM d', { locale: getDateFnsLocale() }) } catch { return d } }}
+              tickFormatter={(d: string) => { try { return format(parseISO(d), 'd MMM', { locale: getDateFnsLocale() }) } catch { return d } }}
               tick={{ fontSize: 12, fill: 'var(--color-muted-foreground)' }}
               axisLine={false}
               tickLine={false}
@@ -173,7 +173,7 @@ function DesktopCostTimeline({ data }: { data: EstimatedTimelinePoint[] }) {
               tick={{ fontSize: 12, fill: 'var(--color-muted-foreground)' }}
               axisLine={false}
               tickLine={false}
-              width={60}
+              width="auto"
             />
             <Tooltip
               content={({ active, payload, label }) => {
@@ -366,7 +366,7 @@ function ProjectCostBar({ projects }: { projects: EstimatedProjectStats[] }) {
             tick={{ fontSize: 12, fill: 'var(--color-muted-foreground)' }}
             axisLine={false}
             tickLine={false}
-            width={60}
+            width="auto"
           />
           <Tooltip
             content={({ active, payload, label }) =>
