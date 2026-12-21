@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1358 source/build files. Nearby tests are linked where names
+Includes 1360 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -118,6 +118,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [boot.ts](../../client/src/demo-mode/boot.ts)
 - [demo-api.ts](../../client/src/demo-mode/demo-api.ts) · [test](../../client/src/demo-mode/__tests__/demo-api.test.ts)
 - [demo-entry.tsx](../../client/src/demo-mode/demo-entry.tsx)
+- [mac-window.ts](../../client/src/demo-mode/mac-window.ts) · [test](../../client/src/demo-mode/__tests__/mac-window.test.ts)
+- [quiet-focus.ts](../../client/src/demo-mode/quiet-focus.ts) · [test](../../client/src/demo-mode/__tests__/quiet-focus.test.ts)
 
 ## client/src/demo-mode/tour
 

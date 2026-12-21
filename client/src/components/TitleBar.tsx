@@ -1,5 +1,6 @@
 import { useSidebarPin } from '../context/SidebarPinContext'
 import { isMacKeyboard, keyboardLabel } from '../lib/keyboard-label'
+import { isMacTauriOverlay } from '../lib/mac-overlay'
 import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
@@ -22,12 +23,6 @@ import { publishTitleBarToolsInset } from '../lib/titlebar-tools-inset'
 
 function isTauriEnv(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
-}
-
-// ─── Detect macOS (traffic lights active via titleBarStyle: Overlay) ─────────
-
-function isMacOverlay(): boolean {
-  return isTauriEnv() && /mac/i.test(navigator.platform)
 }
 
 // ─── Window control button ────────────────────────────────────────────────────
@@ -170,11 +165,11 @@ function SearchPill({ projectName, hidden = false }: { projectName: string | nul
  * the top of the window and the drag region covers the full width.
  */
 export function TitleBar({ showSidebarToggles = true, overlay = false }: { showSidebarToggles?: boolean; overlay?: boolean }) {
-  const bar = !isTauriEnv()
-    ? <BrowserTitleBar />
-    : isMacOverlay()
-      ? <MacTitleBar showSidebarToggles={showSidebarToggles} />
-      : <DefaultTitleBar showSidebarToggles={showSidebarToggles} />
+  const bar = isMacTauriOverlay()
+    ? <MacTitleBar showSidebarToggles={showSidebarToggles} />
+    : isTauriEnv()
+      ? <DefaultTitleBar showSidebarToggles={showSidebarToggles} />
+      : <BrowserTitleBar />
   // Main window: the bar floats, transparent, over the top of the sidebars and
   // the work area, so both sidebars run to the very top of the window (the
   // traffic lights sit on the left sidebar). The shell reserves the band

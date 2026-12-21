@@ -1,7 +1,8 @@
 import type { CSSProperties } from 'react'
+import { isMacTauriOverlay } from './mac-overlay'
 
 /** Matches the desktop title bar (36 px, `--titlebar-h`); browser dialogs have no native chrome. */
-export function modalTitleBarInset(): number { return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window ? 36 : 0 }
+export function modalTitleBarInset(): number { return typeof window !== 'undefined' && ('__TAURI_INTERNALS__' in window || isMacTauriOverlay()) ? 36 : 0 }
 
 /** Keep a modal's flex layout (where its panel sits) below the window controls. */
 export function modalOverlayStyle(): CSSProperties { return { top: modalTitleBarInset() } }

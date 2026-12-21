@@ -3,8 +3,11 @@
  * are read from localStorage at import time. `demo-entry.tsx` imports this file first.
  *
  * `?scene=` puts a scene on (`world/scenes`); without one, the scripted tour of the Board plays.
- * `?lang=` and `?theme=` pick the language and the theme, as the page around the demo shows them.
+ * `?lang=` and `?theme=` pick the language and the theme, as the page around the demo shows them;
+ * a `specrails-demo:theme` message changes the theme later without starting over.
  */
+import { drawMacWindow } from './mac-window'
+import { waitForVisitorToFocus } from './quiet-focus'
 import { demoServer } from './world/demo-server'
 import { sceneFor } from './world/scenes'
 
@@ -27,4 +30,13 @@ try {
 }
 
 document.documentElement.dataset.theme = demoTheme
+if (demoScene) drawMacWindow()
+if (window.parent !== window) waitForVisitorToFocus()
 if (demoScene) demoServer.open(demoScene)
+
+window.addEventListener('message', (event: MessageEvent) => {
+  const data = event.data as { type?: string; theme?: string } | null
+  if (event.source !== window.parent || data?.type !== 'specrails-demo:theme' || typeof data.theme !== 'string') return
+  // The app listens for a theme picked in another of its windows: this is one.
+  window.dispatchEvent(new StorageEvent('storage', { key: `${PREFIX}ui-theme`, newValue: data.theme }))
+})
