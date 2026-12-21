@@ -1,0 +1,94 @@
+/**
+ * The demo's Specs, kept in memory and changed by the same rules the server applies.
+ *
+ * The domain of a Spec (`server/modules/specs/domain/spec-record.ts`) is pure: no file, no
+ * network. The demo imports it as it is, so accepting a criterion, answering the reader or
+ * saving an Intent refuses and words exactly what the app would. What the server does around
+ * it (files, models, Git) is played by the scene: a reader that finds what the scene wrote,
+ * a build that moves on a timer.
+ */
+import {
+  acceptCriteria, activeCriteria, answerMark, applyReaderPass, changeIntentItem, deliveryGaps, dismissMark, effectiveRules,
+  mechanicalProblems, openFindings, openMarks, pendingAmendments, proposeIntent, readerScope, saveSpec, startBuilding,
+  type ReaderFinding, type SpecRecord, type SpecRules,
+} from '../../../../server/modules/specs/domain/spec-record'
+
+/** A stable stand-in for the server's content hash: what the reader has seen is compared by it. */
+export const demoHash = (text: string): string => {
+  let hash = 5381
+  for (let i = 0; i < text.length; i++) hash = ((hash << 5) + hash + text.charCodeAt(i)) | 0
+  return `h${(hash >>> 0).toString(16)}`
+}
+
+const records = new Map<number, SpecRecord>()
+let projectRules: SpecRules | undefined
+const listeners = new Set<(record: SpecRecord) => void>()
+
+export const specWorld = {
+  reset(seed: SpecRecord[], rules: SpecRules): void {
+    records.clear()
+    for (const record of seed) records.set(record.id, record)
+    projectRules = rules
+  },
+  get: (id: number): SpecRecord | undefined => records.get(id),
+  all: (): SpecRecord[] => [...records.values()],
+  ofConversation: (conversationId: string): SpecRecord | undefined => [...records.values()].find(record => record.conversationId === conversationId),
+  onChange(listener: (record: SpecRecord) => void): () => void { listeners.add(listener); return () => listeners.delete(listener) },
+  /** Applies a change with the domain's own rules; a refusal is thrown as the server would answer it. */
+  change(id: number, apply: (record: SpecRecord, now: string) => SpecRecord): SpecRecord {
+    const current = records.get(id)
+    if (!current) throw Object.assign(new Error(`There is no Spec #${id}`), { code: 'unknown-spec', status: 404 })
+    const next = apply(current, new Date().toISOString())
+    records.set(id, next)
+    for (const listener of listeners) listener(next)
+    return next
+  },
+  rules: (): SpecRules => projectRules!,
+}
+
+/** What GET …/record and every change of a record answer. */
+export function recordView(record: SpecRecord) {
+  return { record, persisted: true, summary: summarize(record), rules: effectiveRules(projectRules!, record.rules), changed: Object.keys(record.rules) }
+}
+
+/** What GET …/build/state answers: the Spec, the rules in force and what stands between it and a delivery. */
+export function standingView(record: SpecRecord, extra: { candidateHash?: string } = {}) {
+  const scope = record.state === 'intent' ? readerScope(record, demoHash) : undefined
+  return {
+    record, summary: summarize(record), rules: effectiveRules(projectRules!, record.rules),
+    gaps: record.state === 'intent' ? [] : deliveryGaps(record, extra.candidateHash, undefined),
+    supervisor: { log: [] }, delivering: false,
+    ...(scope ? { unread: scope.full || scope.body || scope.criteria.length > 0 } : {}),
+  }
+}
+
+/** The same summary the server's `summarizeSpec` gives (it sits beside file code, so it is repeated here). */
+export function summarize(record: SpecRecord) {
+  const criteria = activeCriteria(record)
+  return {
+    id: record.id, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(record.conversationId ? { conversationId: record.conversationId } : {}), title: record.title,
+    criteria: { total: criteria.length, accepted: criteria.filter(criterion => criterion.accepted).length, proven: criteria.filter(criterion => record.proofs.some(proof => proof.criterionId === criterion.id)).length, judgement: criteria.filter(criterion => criterion.kind === 'judgement').length },
+    decisions: record.decisions.length, amendments: { applied: record.amendments.filter(item => item.state === 'applied').length, pending: pendingAmendments(record).length },
+    marks: openMarks(record).length, findings: { open: openFindings(record).length, blocking: openFindings(record, true).length },
+    ...(record.stop ? { stop: record.stop } : {}),
+    ...(record.delivery ? { delivery: { ...(record.delivery.prUrl ? { prUrl: record.delivery.prUrl } : {}), ...(record.delivery.withOpenFindings ? { withOpenFindings: true } : {}) } } : {}),
+    ...(record.state === 'intent' ? { missing: mechanicalProblems(record) } : {}),
+  }
+}
+
+/** The person's changes to an Intent and a saved Spec, as the record routes apply them. */
+export const intentActions = {
+  edit: (id: number, patch: Record<string, unknown>) => specWorld.change(id, (record, now) => proposeIntent(record, patch, 'person', now)),
+  item: (id: number, item: Record<string, unknown>) => specWorld.change(id, (record, now) => changeIntentItem(record, item, 'person', now)),
+  accept: (id: number, ids?: string[]) => specWorld.change(id, (record, now) => acceptCriteria(record, ids, now)),
+  dismiss: (id: number, mark: string) => specWorld.change(id, (record, now) => dismissMark(record, mark, now)),
+  answer: (id: number, mark: string, given: { answer?: unknown; delegated?: unknown }) => specWorld.change(id, (record, now) => answerMark(record, mark, given, now)),
+  /** The fresh reader: in the demo it says what the scene wrote for this content, then nothing more. */
+  check: (id: number, findings: (record: SpecRecord) => ReaderFinding[]) => specWorld.change(id, (record, now) => {
+    const scope = readerScope(record, demoHash)
+    if (!scope.full && !scope.body && !scope.criteria.length) return record
+    return applyReaderPass(record, findings(record), demoHash, now)
+  }),
+  save: (id: number) => specWorld.change(id, (record, now) => saveSpec(record, now)),
+  start: (id: number, mode: 'live' | 'alone', conversationId?: string) => specWorld.change(id, (record, now) => startBuilding(record, mode, now, conversationId)),
+}
