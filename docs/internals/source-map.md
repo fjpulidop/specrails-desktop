@@ -1542,7 +1542,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [chain-service.ts](../../server/modules/harness/runtime/chain-service.ts)
 - [change-measure.ts](../../server/modules/harness/runtime/change-measure.ts) · [test](../../server/modules/harness/runtime/change-measure.test.ts)
 - [checkout-release.ts](../../server/modules/harness/runtime/checkout-release.ts) · [test](../../server/modules/harness/runtime/checkout-release.test.ts)
-- [core-verification.ts](../../server/modules/harness/runtime/core-verification.ts)
+- [core-verification.ts](../../server/modules/harness/runtime/core-verification.ts) · [test](../../server/modules/harness/runtime/core-verification.test.ts)
 - [deliver-service.ts](../../server/modules/harness/runtime/deliver-service.ts) · [test](../../server/modules/harness/runtime/deliver-service.test.ts)
 - [harness-failure.ts](../../server/modules/harness/runtime/harness-failure.ts)
 - [harness-hosts.ts](../../server/modules/harness/runtime/harness-hosts.ts)

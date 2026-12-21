@@ -35,6 +35,7 @@ A call that is rejected says why: put that right and call again. Only an answer 
 - Open only the images you need, one at a time.
 - If a Specrails action answers that Specrails failed, try once more. If it fails again, say so and stop. Do not work around it.
 - When you believe you are done, call deliver. If it stops at a step, put that right and call deliver again. Never commit in order to deliver, push or open a pull request yourself: deliver does it.
+- Your checkout holds the work and nothing else: what you only read or keep for yourself (a clone of another repository, notes, logs, helper scripts) goes outside it, in the system's temporary folder. Specrails verifies and delivers everything in the checkout.
 - The Spec has rules; spec shows them. You cannot change them. If going on would mean breaking one, stop and say which.`
 
 /** The go-ahead a live build starts with: the person pressed the button, and nothing would move until they also wrote. */

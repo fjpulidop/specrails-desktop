@@ -994,6 +994,7 @@
         "../../../core-node-runtime",
         "../../../core-runtime-entry",
         "../../../util/win-spawn",
+        "../../specs/domain/spec-record",
         "../../terminals/runtime/run-port-leases",
         "../domain/verification",
         "./harness-failure",
