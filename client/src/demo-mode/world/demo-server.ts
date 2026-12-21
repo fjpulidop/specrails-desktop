@@ -5,14 +5,17 @@
  * them; a change the Spec rules refuse is answered with the same body the real routes give.
  */
 import { SpecChainError } from '../../../../server/modules/specs/domain/spec-chain'
-import { amend, boardStatus, closeSpec, discardSpec, decideAmendment, followCardMove, restoreSpec, setRepositories, setRule, SpecRecordError, type BoardStatus, type SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
+import type { LocalTicket } from '../../types'
+import { amend, boardStatus, closeSpec, discardSpec, decideAmendment, followCardMove, intentFromLegacy, restoreSpec, setRepositories, setRule, SpecRecordError, type BoardStatus, type SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
 import { demoSpecRules } from '../fixtures/specs'
 import { agentSession } from './agent-session'
 import { inboxNow } from './inbox-world'
 import { broadcast } from './live'
+import { jiraWorld } from './jira-world'
 import { missionWorld } from './mission-world'
 import { buildWorld, deliver, DemoRefusal, RAIL_CAPACITY } from './build-world'
 import { chainWorld } from './chain-world'
+import { pluginsWorld } from './plugins-world'
 import { projectWorld } from './project-world'
 import type { Scene, SceneTurn } from './scene'
 import { settingsWorld } from './settings-world'
@@ -59,10 +62,20 @@ function usageOf(conversationId: string) {
 /** The scene's cards, as the board shows them now: their column follows the state of their Spec. */
 const tickets = () => (scene?.tickets ?? []).map(ticket => {
   const record = specWorld.get(ticket.id)
-  return record ? { ...ticket, title: record.title, status: boardStatus(record.state), updated_at: record.updatedAt } : ticket
+  const card = jiraWorld.follow(ticket)
+  return record && specWorld.persisted(ticket.id) ? { ...card, title: record.title, status: boardStatus(record.state), updated_at: record.updatedAt } : card
 })
 const inProject = (projectId: string) => ({ id }: { id: number }): boolean => projectWorld.homeOf(id) === projectId
 
+/** Cards that arrive from outside: the board learns of each one. */
+function receive(projectId: string, cards: LocalTicket[]): void {
+  scene = { ...scene!, tickets: [...scene!.tickets, ...cards] }
+  for (const card of cards) {
+    projectWorld.settle(card.id, projectId)
+    specWorld.addCard(intentFromLegacy(card.id, card.created_at, { title: card.title, description: card.description, repositoryIds: card.repositoryIds }))
+    broadcast({ type: 'ticket_created', projectId, ticket: card })
+  }
+}
 /** The agent writes an Intent down: a card appears in the project of its mission, and the panel in the mission. */
 function define(record: SpecRecord): void {
   const projectId = record.conversationId ? missionWorld.get(record.conversationId)?.pinned_project_id : undefined
@@ -134,6 +147,7 @@ const routes: Array<[method: string, path: string, handler: Handler]> = [
   }],
   ['POST', `${ticket}/build/take-back`, async ([id], body) => { await thinking(900); const record = buildWorld.takeBack(Number(id), String(body.reason ?? '')); return { record, summary: summarize(record) } }],
   ['GET', `${ticket}/build/merge`, ([id]) => ({ merge: buildWorld.merge(specOf(id!)) })],
+  ['POST', `${ticket}/build/resolve`, async ([id]) => { await thinking(500); return { merge: buildWorld.resolve(Number(id)) } }],
   ['POST', `${ticket}/build/merge`, async ([id]) => { await thinking(1_200); return buildWorld.confirmMerge(Number(id)) }],
 
   // ── Chains ──
@@ -188,6 +202,34 @@ const routes: Array<[method: string, path: string, handler: Handler]> = [
   ['PATCH', `${mission}/messages/([^/]+)/intent`, ([id, message], body) => ({ message: missionWorld.decide(id!, message!, body as unknown as Parameters<typeof missionWorld.decide>[2]) ?? missing('message_not_found') })],
 
   ['GET', '/api/inbox', () => inboxNow()],
+
+  // ── Jira ──
+  ['GET', `${ours}/jira/connection`, ([id]) => jiraWorld.connection(id!)],
+  ['POST', `${ours}/jira/test`, async () => { await thinking(1_100); return jiraWorld.test() }],
+  ['POST', `${ours}/jira/discover-projects`, async (_params, body) => { await thinking(500); return jiraWorld.projects(String(body.query ?? '')) }],
+  ['POST', `${ours}/jira/discover-statuses`, async () => { await thinking(500); return jiraWorld.statuses() }],
+  ['GET', `${ours}/jira/statuses`, () => jiraWorld.statuses()],
+  ['POST', `${ours}/jira/connect`, async ([id], body) => {
+    await thinking(900)
+    const answer = jiraWorld.connect(id!, body)
+    // The first sync comes right after, as in the app.
+    window.setTimeout(() => receive(id!, jiraWorld.sync(id!)), scenePace * 700)
+    return answer
+  }],
+  ['PATCH', `${ours}/jira/connection`, ([id], body) => jiraWorld.change(id!, body)],
+  ['DELETE', `${ours}/jira/connection`, ([id]) => jiraWorld.disconnect(id!)],
+  ['POST', `${ours}/jira/sync`, async ([id]) => { await thinking(700); const cards = jiraWorld.sync(id!); receive(id!, cards); return { ok: true, upserted: cards.length } }],
+  ['GET', `${ours}/jira/outbox`, () => ({ ops: [], counts: jiraWorld.outbox() })],
+  ['GET', `${ours}/jira/specs/(\\d+)/details`, ([, id]) => jiraWorld.details(Number(id), specWorld.get(Number(id)))],
+
+  // ── Plugins ──
+  ['GET', '/api/global-plugins/headroom', () => pluginsWorld.headroom()],
+  ['POST', '/api/global-plugins/headroom/(install|uninstall)', async ([action]) => { await thinking(2_400); return pluginsWorld.installHeadroom(action === 'install') }],
+  ['POST', '/api/global-plugins/headroom/(activate|deactivate)', async ([action], body) => { await thinking(900); return pluginsWorld.route(body.provider === 'codex' ? 'codex' : 'claude', action === 'activate') }],
+  ['GET', '/api/global-plugins/tapflow', () => pluginsWorld.tapflow()],
+  ['GET', `${ours}/plugins`, ([id]) => pluginsWorld.ofProject(id!)],
+  ['GET', `${ours}/plugins/serena/preview-install`, () => pluginsWorld.preview()],
+  ['POST', `${ours}/plugins/serena/install`, async ([id]) => { await thinking(1_600); return pluginsWorld.install(id!) }],
 
   // ── What each project has set ──
   ['GET', `${ours}/settings`, ([id]) => settingsWorld.settings(id!)],
@@ -244,6 +286,8 @@ export const demoServer = {
     missionWorld.reset({ pace: scenePace, onWork: conversationId => broadcast({ type: 'agent_usage', conversationId, usage: usageOf(conversationId) }) })
     projectWorld.reset(next)
     settingsWorld.reset()
+    jiraWorld.reset(next.jira)
+    pluginsWorld.reset()
     spendingWorld.reset(next.spending)
     for (const { conversation, messages } of next.missions) missionWorld.add(conversation, messages)
     specWorld.reset(next.records, demoSpecRules)

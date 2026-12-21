@@ -1,4 +1,6 @@
 /** The words of the Companion scene in each language: a mission begun on the computer, that goes on from the phone. */
+import { translated } from './text'
+
 export interface CompanionSceneText {
   /** What the person wrote on the computer, and what the agent asked. */
   asked: string
@@ -30,5 +32,6 @@ const es: CompanionSceneText = {
   talks: ['Por qué se vacía el carrito', 'Ideas para la página de pedidos', 'Qué ha cambiado en la última versión'],
 }
 
-const TEXT: Record<string, CompanionSceneText> = { en, es }
+/** The other languages of the app are in `text/`. */
+const TEXT: Record<string, CompanionSceneText> = { en, es, ...translated('companion') }
 export const companionSceneText = (language: string): CompanionSceneText => TEXT[language] ?? en

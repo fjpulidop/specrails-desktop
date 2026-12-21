@@ -1,4 +1,6 @@
 /** The words of the Projects scene in each language: the idea, the workspace the agent proposes, and the Intent it writes once the project exists. */
+import { translated } from './text'
+
 export interface ProjectsSceneText {
   /** The app's own first line of a mission that looks for its project (`agent:workspaceMission.opening`). */
   opening: string
@@ -78,5 +80,6 @@ const es: ProjectsSceneText = {
   cards: { app: ['Exportar clientes a CSV', 'Filtrar pedidos por fecha', 'Facturas en PDF'], docs: ['Primeros pasos, en cinco minutos', 'Buscar en la documentación'] },
 }
 
-const TEXT: Record<string, ProjectsSceneText> = { en, es }
+/** The other languages of the app are in `text/`. */
+const TEXT: Record<string, ProjectsSceneText> = { en, es, ...translated('projects') }
 export const projectsSceneText = (language: string): ProjectsSceneText => TEXT[language] ?? en

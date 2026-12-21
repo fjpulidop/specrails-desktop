@@ -1,4 +1,5 @@
 /** The words of the MCP scene in each language: what the person asks a coding agent in its terminal, and what it answers. The server's own sentences come from its catalogs. */
+import { translated } from './text'
 import type { RailsSceneText } from './rails-text'
 
 export interface McpSceneText {
@@ -38,7 +39,7 @@ const en: McpSceneText = {
   },
   no: 'No',
   launch: {
-    started: 'It is running: {specs} Specs, one after another, on one branch. You can watch it on the right. I will tell you as each one is ready.',
+    started: 'It is running: {specs} Specs, one after another, on one branch. You can watch it in the rails. I will tell you as each one is ready.',
     following: 'The chain is already running. I will tell you as each Spec is ready.',
     already: 'That chain has already finished: its three Specs are in pull request #{pull}.',
     delivered: '"{spec}" is ready: every criterion has its proof and the review found nothing that blocks.',
@@ -55,7 +56,7 @@ const en: McpSceneText = {
   build: {
     onRail: 'It is on a rail. The agent builds it alone, within the limits of the project. I will wait for it.',
     done: '"{spec}" is ready, in pull request #{pull}: every criterion has its proof. Shall I merge it?',
-    already: 'That Spec has already been launched. You can follow it in the rails, on the right.',
+    already: 'That Spec has already been launched. You can follow it in the rails.',
   },
   waiting: {
     stopped: '"{spec}" has stopped and needs you: {reason}', ready: 'Besides, "{spec}" is delivered and its checks pass: pull request #{pull} can be merged.', nothing: 'Nothing is waiting for you right now.',
@@ -109,5 +110,6 @@ const es: McpSceneText = {
   },
 }
 
-const TEXT: Record<string, McpSceneText> = { en, es }
+/** The other languages of the app are in `text/`. */
+const TEXT: Record<string, McpSceneText> = { en, es, ...translated('mcp') }
 export const mcpSceneText = (language: string): McpSceneText => TEXT[language] ?? en

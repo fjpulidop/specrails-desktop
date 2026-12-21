@@ -1,4 +1,6 @@
 /** The words of the Analytics scene in each language: what the spending was about. */
+import { translated } from './text'
+
 export interface AnalyticsSceneText {
   app: { specs: string[]; missions: string[] }
   shop: { specs: string[]; missions: string[] }
@@ -19,5 +21,6 @@ const es: AnalyticsSceneText = {
   anything: 'Esto es una demo, así que mis respuestas están escritas de antemano. Lo demás es real: cambia el periodo, filtra por para qué fue el gasto o pulsa en un modelo.',
 }
 
-const TEXT: Record<string, AnalyticsSceneText> = { en, es }
+/** The other languages of the app are in `text/`. */
+const TEXT: Record<string, AnalyticsSceneText> = { en, es, ...translated('analytics') }
 export const analyticsSceneText = (language: string): AnalyticsSceneText => TEXT[language] ?? en

@@ -1,4 +1,6 @@
 /** The words of the Intent scene in each language: what the person, the agent and the reader say. The app's own labels come from its locales. */
+import { translated } from './text'
+
 export interface IntentSceneText {
   title: string
   ask: string
@@ -12,6 +14,8 @@ export interface IntentSceneText {
     reviewSummary: string
     readyLive: string; readyAlone: string
   }
+  /** Once delivered: a change the person asks for, and a conflict with what others merged. */
+  later: { correctionSays: string; correctionReady: string; conflictSays: string; conflictReady: string }
   anything: string
   /** Other missions of the project, for the list beside the conversation. */
   others: string[]
@@ -44,6 +48,12 @@ const en: IntentSceneText = {
     readyLive: 'It is ready: every criterion has its proof, the checks pass and the review found nothing that blocks. One criterion is yours to judge: how the button looks in the toolbar. When you agree, deliver it.',
     readyAlone: 'Every criterion has its proof, the checks pass and the review found nothing that blocks. I deliver it now.',
   },
+  later: {
+    correctionSays: 'The export already has everything it needs: only the name of the file changes.',
+    correctionReady: 'It is done and the tests pass. This is newer than what went out: deliver again and it goes to the same pull request.',
+    conflictSays: 'Someone else changed the same toolbar in main. I bring it into the branch and keep both changes.',
+    conflictReady: 'The conflict is resolved: both buttons are in the toolbar and the tests pass. It is delivered again, in the same pull request.',
+  },
   anything: 'This is a demo, so my answers are written in advance. The rest is real: try the panel beside this conversation, accept or change a criterion, answer the reader, save the Spec and have it built.',
   others: ['Faster search on the orders page', 'Dark theme for the public site'],
 }
@@ -75,9 +85,16 @@ const es: IntentSceneText = {
     readyLive: 'Está listo: cada criterio tiene su prueba, las comprobaciones pasan y la revisión no encontró nada que bloquee. Un criterio te toca juzgarlo a ti: cómo queda el botón en la barra. Cuando estés de acuerdo, entrégalo.',
     readyAlone: 'Cada criterio tiene su prueba, las comprobaciones pasan y la revisión no encontró nada que bloquee. Lo entrego ahora.',
   },
+  later: {
+    correctionSays: 'La exportación ya tiene todo lo que necesita: solo cambia el nombre del archivo.',
+    correctionReady: 'Hecho, y las pruebas pasan. Esto es más nuevo que lo que salió: entrega de nuevo y va a la misma pull request.',
+    conflictSays: 'Alguien ha cambiado la misma barra en main. Lo traigo a la rama y conservo los dos cambios.',
+    conflictReady: 'El conflicto está resuelto: los dos botones están en la barra y las pruebas pasan. Está entregado de nuevo, en la misma pull request.',
+  },
   anything: 'Esto es una demo, así que mis respuestas están escritas de antemano. Lo demás es real: prueba el panel que hay junto a esta conversación, acepta o cambia un criterio, responde al lector, guarda la Spec y haz que se construya.',
   others: ['Búsqueda más rápida en la página de pedidos', 'Tema oscuro para el sitio público'],
 }
 
-const TEXT: Record<string, IntentSceneText> = { en, es }
+/** The other languages of the app are in `text/`. */
+const TEXT: Record<string, IntentSceneText> = { en, es, ...translated('intent') }
 export const intentSceneText = (language: string): IntentSceneText => TEXT[language] ?? en

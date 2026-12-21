@@ -13,6 +13,7 @@ import type { DesktopProject } from '../../hooks/useDesktop'
 import type { ToolStep, TurnStage } from './mission-world'
 import type { SpendingSeed } from './spending-world'
 import type { SessionScript } from './agent-session'
+import type { JiraSeed } from './jira-world'
 
 /** One step of a build: what the agent does, and what it leaves proven. */
 interface BuildStep {
@@ -34,10 +35,16 @@ export interface BuildScript {
   prUrl: string
   /** The number of its pull request in each other repository, by name. */
   pulls?: Record<string, number>
+  /** What the agent does when the person asks for a change once it is delivered: it waits to go out again. */
+  correction?: AfterDelivery
+  /** `main` moves and its pull request stops merging, once it has gone out this many times; and how its agent puts it right. */
+  conflict?: AfterDelivery & { deliveries: number }
 }
+/** Work on a Spec that was already delivered. */
+export interface AfterDelivery { says: string; tools: ToolStep[]; ready: string }
 
 /** A build that happened before the scene opens: what it used, and how its pull request's checks stand. */
-export interface PastBuild { minutes: number; spentUsd: number; log: RailLogLine[]; checks?: 'passing' }
+export interface PastBuild { minutes: number; spentUsd: number; log: RailLogLine[]; checks?: 'passing'; /** Its content is verified, though it has not gone out. */ verified?: true }
 
 /** What the visitor wrote, and where: a scene may answer it with more than words. */
 export interface SceneTurn {
@@ -69,6 +76,8 @@ export interface Scene {
   /** Repositories (owner/name) already on this computer, and where. */
   onDisk?: Record<string, string>
   spending?: SpendingSeed
+  /** The Jira site its projects can be connected to. */
+  jira?: JiraSeed
   /** A coding agent outside the app that works through its MCP server. */
   session?: SessionScript
   /** The page shows a phone beside the app, paired with it. */

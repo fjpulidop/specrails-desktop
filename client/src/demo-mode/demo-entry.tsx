@@ -16,7 +16,7 @@ import { MemoryRouter } from 'react-router-dom'
 import '../globals.css'
 import App from '../App'
 import { installDemoFetchInterceptor } from './demo-api'
-import { initI18n } from '../lib/i18n'
+import i18n, { initI18n } from '../lib/i18n'
 import { requestOpenMission } from '../lib/mission-events'
 import { onBroadcast } from './world/live'
 import { demoServer } from './world/demo-server'
@@ -187,6 +187,9 @@ function openScene({ opens, route }: NonNullable<typeof demoScene>): void {
   // A page of a project exists once the app has its projects.
   else until(() => demoServer.asked && _navigateFn !== null, () => { if (route) _navigateFn?.(route); window.requestAnimationFrame(ready) })
 }
+
+// A page that plays the scene by itself finds each thing by its label, in whatever language the app is in.
+Object.assign(window, { specrailsDemo: { t: (key: string, vars?: Record<string, unknown>) => i18n.t(key, vars) } })
 
 if (demoScene) {
   void mounted.then(() => openScene(demoScene!))

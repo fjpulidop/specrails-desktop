@@ -1,4 +1,6 @@
 /** The words of the Rails scene in each language: its Specs, what the agent says while it builds them, and the chain's name. */
+import { translated } from './text'
+
 interface SpecText {
   title: string
   problem: string
@@ -126,5 +128,6 @@ const es: RailsSceneText = {
   anything: 'Esto es una demo, así que mis respuestas están escritas de antemano. Lo demás es real: lanza la cadena desde el tablero, construye una Spec por su cuenta o fusiona la pull request que está lista.',
 }
 
-const TEXT: Record<string, RailsSceneText> = { en, es }
+/** The other languages of the app are in `text/`. */
+const TEXT: Record<string, RailsSceneText> = { en, es, ...translated('rails') }
 export const railsSceneText = (language: string): RailsSceneText => TEXT[language] ?? en

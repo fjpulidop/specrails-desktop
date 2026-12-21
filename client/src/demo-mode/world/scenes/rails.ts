@@ -20,6 +20,7 @@ const WORK: Record<number, { branch: string; pull: number; files: string[][] }> 
   52: { branch: 'spec/52-order-status-email', pull: 134, files: [['src/notices/order-email.tsx', 'src/notices/order-email.test.tsx'], ['src/notices/order-email-text.ts', 'src/notices/order-email-text.test.ts']] },
   53: { branch: 'spec/53-send-on-change', pull: 134, files: [['src/orders/on-status-change.ts', 'src/orders/on-status-change.test.ts'], ['src/notices/queue.ts', 'src/notices/queue.test.ts']] },
   55: { branch: 'spec/55-order-again', pull: 136, files: [['src/orders/order-again.ts', 'src/orders/order-again.test.ts'], ['src/pages/OrderList.tsx', 'src/pages/OrderList.test.tsx']] },
+  61: { branch: 'spec/61-postal-code-space', pull: 137, files: [['src/checkout/postal-code.ts', 'src/checkout/postal-code.test.ts']] },
   54: { branch: 'spec/54-filter-orders-by-date', pull: 135, files: [['src/orders/query.ts', 'src/orders/query.test.ts'], ['src/pages/Orders.tsx', 'src/pages/Orders.test.tsx']] },
 }
 
@@ -79,4 +80,12 @@ export function railsScene(language: string, now = Date.now()): Scene {
     chains: [chain],
     reply: text.anything,
   }
+}
+
+/** The same board before anything was launched or chained: four saved Specs, each by itself. */
+export function launchScene(language: string, now = Date.now()): Scene {
+  const scene = railsScene(language, now), waiting = new Set([51, 52, 53, 54]), records = scene.records.filter(({ id, state }) => waiting.has(id) || state === 'closed')
+  // By itself each Spec has a pull request of its own.
+  const alone = (id: number): BuildScript => ({ ...scene.builds[id]!, prUrl: `${PULLS}/${id + 83}` })
+  return { ...scene, id: 'launch', records, tickets: scene.tickets.filter(({ id }) => records.some(record => record.id === id)), chains: [], past: {}, builds: Object.fromEntries([...waiting].map(id => [id, alone(id)])) }
 }

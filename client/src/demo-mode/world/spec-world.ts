@@ -9,7 +9,7 @@
  */
 import {
   acceptCriteria, activeCriteria, answerMark, applyReaderPass, changeIntentItem, deliveryGaps, dismissMark, effectiveRules,
-  mechanicalProblems, openFindings, openMarks, pendingAmendments, proposeIntent, readerScope, saveSpec, startBuilding,
+  mechanicalProblems, openFindings, openMarks, pendingAmendments, proposeIntent, readerScope, saveSpec, startBuilding, undeliveredChanges,
   type ReaderFinding, type SpecRecord, type SpecRules,
 } from '../../../../server/modules/specs/domain/spec-record'
 import type { RailLogLine } from '../../features/specs/lib/spec-record'
@@ -22,24 +22,29 @@ export const demoHash = (text: string): string => {
 }
 
 const records = new Map<number, SpecRecord>()
+/** Cards that came from elsewhere, read as an Intent: they are Specs only once somebody touches them. */
+const cards = new Map<number, SpecRecord>()
 let projectRules: SpecRules | undefined
 const listeners = new Set<(record: SpecRecord) => void>()
 
 export const specWorld = {
   reset(seed: SpecRecord[], rules: SpecRules): void {
     records.clear()
+    cards.clear()
     for (const record of seed) records.set(record.id, record)
     projectRules = rules
   },
   /** A Spec that did not exist: the agent has just written it down. */
   add(record: SpecRecord): SpecRecord { records.set(record.id, record); for (const listener of listeners) listener(record); return record },
-  get: (id: number): SpecRecord | undefined => records.get(id),
+  addCard(record: SpecRecord): void { cards.set(record.id, record) },
+  get: (id: number): SpecRecord | undefined => records.get(id) ?? cards.get(id),
+  persisted: (id: number): boolean => records.has(id),
   all: (): SpecRecord[] => [...records.values()],
   ofConversation: (conversationId: string): SpecRecord | undefined => [...records.values()].find(record => record.conversationId === conversationId),
   onChange(listener: (record: SpecRecord) => void): () => void { listeners.add(listener); return () => listeners.delete(listener) },
   /** Applies a change with the domain's own rules; a refusal is thrown as the server would answer it. */
   change(id: number, apply: (record: SpecRecord, now: string) => SpecRecord): SpecRecord {
-    const current = records.get(id)
+    const current = specWorld.get(id)
     if (!current) throw Object.assign(new Error(`There is no Spec #${id}`), { code: 'unknown-spec', status: 404 })
     const next = apply(current, new Date().toISOString())
     records.set(id, next)
@@ -54,7 +59,7 @@ export const specWorld = {
 
 /** What GET …/record and every change of a record answer. */
 export function recordView(record: SpecRecord) {
-  return { record, persisted: true, summary: summarize(record), rules: effectiveRules(projectRules!, record.rules), project: projectRules!, changed: Object.keys(record.rules) }
+  return { record, persisted: specWorld.persisted(record.id), summary: summarize(record), rules: effectiveRules(projectRules!, record.rules), project: projectRules!, changed: Object.keys(record.rules) }
 }
 
 /** What is on disk and in the ledger around a Spec being built: the server reads it, the scene plays it. */
@@ -89,6 +94,7 @@ export function standingView(record: SpecRecord, facts: BuildFacts = {}, standin
     supervisor: { log: facts.log ?? [], ...(facts.log?.length ? { last: facts.log[facts.log.length - 1] } : {}) }, delivering: facts.delivering === true,
     ...(standing ? { standing } : {}),
     ...(record.state === 'intent' ? { unread: unread(record) } : {}),
+    ...(undeliveredChanges(record, candidateHash) ? { undelivered: true } : {}),
   }
 }
 

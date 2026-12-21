@@ -5,6 +5,7 @@ import {
   type SpecRecord, type SpecStop,
 } from '../../../../server/modules/specs/domain/spec-record'
 import { DEMO_REPOSITORY } from './project'
+import type { BuildScript } from './scene'
 import { demoHash } from './spec-world'
 
 export interface SeedIntent { title: string; problem: string; outcome: string; criteria: Array<{ text: string; kind?: 'judgement' }>; constraints?: string[]; outOfScope?: string[] }
@@ -15,14 +16,18 @@ export function savedSpec(id: number, intent: SeedIntent, at: string, conversati
   return saveSpec(applyReaderPass(acceptCriteria(defined, undefined, at), [], demoHash, at), at)
 }
 
-const proveAll = (record: SpecRecord, at: string): SpecRecord => activeCriteria(record).reduce((current, criterion) =>
-  registerProof(current, { criterionId: criterion.id, kind: 'test', command: { repositoryId: DEMO_REPOSITORY.id, command: 'npx', args: ['vitest', 'run'] } }, at), record)
+type SeedProof = NonNullable<BuildScript['steps'][number]['proofs']>[number]
+/** Built, verified and reviewed: only its delivery is missing. */
+export function builtSpec(saved: SpecRecord, build: { mode: 'live' | 'alone'; review: string; proofs?: SeedProof[] }, conversationId: string, at: string): SpecRecord {
+  const hash = demoHash(`${saved.id}:past`), proofs: SeedProof[] = build.proofs ?? activeCriteria(saved).map(({ id }) => ({ criterionId: id, kind: 'test', command: { command: 'npx', args: ['vitest', 'run'] } }))
+  const built = proofs.reduce((record, { criterionId, kind, command, note }) => registerProof(record, { criterionId, kind, ...(command ? { command: { repositoryId: DEMO_REPOSITORY.id, ...command } } : {}), ...(note ? { note } : {}) }, at), startBuilding(saved, build.mode, at, conversationId))
+  const verified = markProofsPassed(built, activeCriteria(built).map(item => item.id), hash, at)
+  return applyReview(verified, { kind: 'full', candidateHash: hash, findings: [], summary: build.review, reviewer: 'claude' }, at).record
+}
 
 /** Built alone and delivered: its pull request is open. */
 export function deliveredSpec(saved: SpecRecord, delivery: { branch: string; prUrl: string; review: string }, conversationId: string, at: string): SpecRecord {
-  const hash = demoHash(`${saved.id}:past`), built = proveAll(startBuilding(saved, 'alone', at, conversationId), at)
-  const verified = markProofsPassed(built, activeCriteria(built).map(item => item.id), hash, at)
-  const reviewed = applyReview(verified, { kind: 'full', candidateHash: hash, findings: [], summary: delivery.review, reviewer: 'claude' }, at).record
+  const hash = demoHash(`${saved.id}:past`), reviewed = builtSpec(saved, { mode: 'alone', review: delivery.review }, conversationId, at)
   const { branch, prUrl } = delivery
   return markDelivered(reviewed, { branch, prUrl, prNumber: Number(prUrl.split('/').pop()), commit: demoHash(`${saved.id}:commit`).slice(1, 8), candidateHash: hash, pullRequests: [{ repositoryId: DEMO_REPOSITORY.id, branch, prUrl }] }, at)
 }

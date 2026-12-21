@@ -8,7 +8,7 @@ import type { RailLogLine } from '../../features/specs/lib/spec-record'
 import { projectWorld } from './project-world'
 import { DemoRefusal } from './refusal'
 import { missionWorld, type PlanStep, type TurnStage } from './mission-world'
-import type { BuildScript, PastBuild } from './scene'
+import type { AfterDelivery, BuildScript, PastBuild } from './scene'
 import { demoHash, specWorld, summarize, type BuildFacts } from './spec-world'
 
 type RailStanding = 'queued' | 'working' | 'delivering' | 'watching-ci' | 'delivered' | 'stopped'
@@ -23,7 +23,11 @@ interface Build {
   /** On a rail, waiting for one of the places. */
   queued?: boolean
   edits: number
-  merge: 'pending' | 'ready' | 'merged'
+  merge: 'pending' | 'ready' | 'conflict' | 'merged'
+  /** Its agent was asked to resolve the conflict and is at it. */
+  resolving?: boolean
+  /** The change the person asked for after the delivery was made. */
+  corrected?: boolean
   log: RailLogLine[]
 }
 /** The branch and the pull request a Spec shares with the others of its chain. */
@@ -131,6 +135,16 @@ async function play(id: number, stage: TurnStage, alone: boolean): Promise<void>
   if (alone) { deliver(id); note(id, 'waiting-ci') }
 }
 
+/** Work after a delivery: it is verified, and waits to go out again. */
+async function putRight(id: number, stage: TurnStage, { says, tools }: AfterDelivery): Promise<void> {
+  await stage.say(says)
+  for (const tool of tools) {
+    await stage.tool(tool)
+    if (tool.tool === 'Edit' || tool.tool === 'Write') edited(id)
+  }
+  await verify(id)
+}
+
 const working = (): number => specWorld.all().filter(record => record.mode === 'alone' && record.state === 'building' && !builds.get(record.id)?.queued).length
 /** A place on the rails came free: the first that waits takes it. */
 function nextInLine(): void {
@@ -138,18 +152,23 @@ function nextInLine(): void {
 }
 
 export function deliver(id: number, acceptOpenFindings = false): SpecRecord {
-  const build = buildOf(id), record = specWorld.get(id)!
+  const build = buildOf(id), again = specWorld.get(id)!.state === 'delivered'
+  // Delivering again asks the review to look at what is new.
+  if (again) review(id)
+  const record = specWorld.get(id)!
   const gaps = deliveryGaps(record, build.facts.candidateHash, build.facts.verification).filter(gap => !(acceptOpenFindings && gap.kind === 'findings'))
   if (gaps.length) throw new DemoRefusal('gate', gaps[0]!.text)
   const { branch, prUrl } = sharedOf(id) ?? build.script!, number = Number(prUrl.split('/').pop())
   const delivered = specWorld.change(id, (current, now) => markDelivered(current, {
-    branch, prUrl, prNumber: number, commit: demoHash(`${id}:commit`).slice(1, 8), candidateHash: build.facts.candidateHash,
+    branch, prUrl, prNumber: number, commit: demoHash(`${id}:commit:${build.edits}`).slice(1, 8), candidateHash: build.facts.candidateHash,
     ...(openFindings(current, true).length ? { withOpenFindings: true } : {}),
     pullRequests: pullRequests(id, branch, prUrl, build.script?.pulls),
   }, now))
   // The checks of the pull request. On a rail they are seen running; with the person there they have
   // already passed, as the panel asks GitHub again only every half a minute.
-  if (record.mode === 'live') build.merge = 'ready'
+  const { conflict } = build.script ?? {}
+  if (conflict && !build.resolving && delivered.delivery!.commits.length === conflict.deliveries) build.merge = 'conflict'
+  else if (again || record.mode === 'live') build.merge = 'ready'
   else window.setTimeout(() => { if (builds.get(id) === build && build.merge === 'pending') { build.merge = 'ready'; note(id, 'finished') } }, pace * 6_000)
   nextInLine()
   return delivered
@@ -175,6 +194,7 @@ export const buildWorld = {
       build.merge = past.checks === 'passing' ? 'ready' : 'pending'
       build.facts = { candidateHash: demoHash(`${id}:past`), repositories: worktrees(id, delivery?.branch ?? build.script?.branch ?? `spec-${id}`) }
       if (delivery) build.facts.verification = { status: 'passed', deliverable: true, at: record.updatedAt, candidateHash: build.facts.candidateHash!, checks: [] }
+      else if (past.verified) void verify(id)
     }
   },
   start(id: number, mode: 'live' | 'alone', conversationId: string | undefined): SpecRecord {
@@ -204,6 +224,30 @@ export const buildWorld = {
   takeBack(id: number, reason: string): SpecRecord {
     buildOf(id).merge = 'pending'
     return specWorld.change(id, (record, now) => undoDelivery(record, reason, now))
+  },
+  /** The person asks for a change in what was delivered: whether its agent had one to make. */
+  async correct(id: number, stage: TurnStage): Promise<boolean> {
+    const build = buildOf(id), correction = build.script?.correction
+    if (!correction || build.corrected || specWorld.get(id)?.state !== 'delivered') return false
+    build.corrected = true
+    await putRight(id, stage, correction)
+    await stage.say(correction.ready)
+    return true
+  },
+  /** The person asks its agent to resolve the conflict: a turn in its mission, and it goes out again. */
+  resolve(id: number) {
+    const build = buildOf(id), record = specWorld.get(id)!, conflict = build.script?.conflict
+    if (build.merge !== 'conflict' || !conflict) throw new DemoRefusal('nothing-to-resolve', 'Nothing holds this merge back that its agent can put right.')
+    build.resolving = true
+    void missionWorld.automatic(record.conversationId!, `resolve:${id}`, RAIL_TEXTS.resolveConflict(record.delivery!.prUrl!, 'main'), async stage => {
+      await putRight(id, stage, conflict)
+      deliver(id)
+      build.resolving = false
+      specWorld.touch(id)
+      await stage.say(conflict.ready)
+    })
+    specWorld.touch(id)
+    return buildWorld.merge(record)
   },
   /** Nothing is left to do on its rail: its pull request's checks passed. */
   finished: (id: number): boolean => builds.has(id) && buildOf(id).merge !== 'pending',
@@ -241,9 +285,9 @@ export const buildWorld = {
     if (record.state !== 'delivered' && record.state !== 'closed') return { state: 'none', reason: 'not-delivered', pullRequests: [] }
     const chain = sharedOf(record.id)?.chain
     if (chain) return { state: 'none', reason: 'in-chain', chain, pullRequests: [] }
-    const { merge } = buildOf(record.id)
+    const { merge, resolving } = buildOf(record.id)
     const state = merge === 'merged' ? 'merged' : merge === 'ready' ? 'ready' : 'waiting'
-    return { state, ...(state === 'waiting' ? { reason: 'checks-pending' } : {}),
+    return { state, ...(merge === 'conflict' ? { reason: 'conflict', resolver: record.id, ...(resolving ? { resolving: { reason: 'conflict', spec: record.id } } : {}) } : state === 'waiting' ? { reason: 'checks-pending' } : {}),
       pullRequests: pullsOf(record).map(url => ({ url, number: Number(url.split('/').pop()), state: merge === 'pending' ? 'checks-pending' : merge, draft: false, headSha: demoHash(url), base: 'main' })) }
   },
   confirmMerge(id: number) {
