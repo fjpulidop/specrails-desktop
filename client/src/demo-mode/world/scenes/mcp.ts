@@ -143,7 +143,7 @@ export function mcpScene(language: string, now?: number): Scene {
       run, writes: true, confirm: effect, summary: answer => t('specs.summary.merged', { target, merged: 'merged' in answer ? answer.merged.length : 0, closed: 'closed' in answer ? answer.closed.length : 0 }),
     })
     await stage.say(done ? text.merge.done : text.merge.declined)
-    stage.suggest('launch', 'idea', 'waiting')
+    stage.suggest(...('chain' in options ? [] : ['launch']), 'idea', 'waiting')
   }
   const mergeSpec = (id: number) => merge(specRef(id), { ref: specRef(id) }, {}, () => specApi.mergeState(PROJECT, id), () => specApi.merge(PROJECT, id))
 

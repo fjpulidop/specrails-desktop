@@ -55,14 +55,14 @@ function pullRequests(id: number, branch: string, prUrl: string, numbers: Record
 const buildOf = (id: number): Build => {
   const found = builds.get(id)
   if (found) return found
-  const fresh: Build = { facts: {}, script: scripts[id], before: { workedMs: 0, spentUsd: 0 }, startedAt: Date.now(), edits: 0, merge: 'pending', log: [] }
+  const fresh: Build = { facts: {}, script: scripts[id], before: { workedMs: 0, spentUsd: 0 }, startedAt: performance.now(), edits: 0, merge: 'pending', log: [] }
   builds.set(id, fresh)
   return fresh
 }
 
 function usage(build: Build, live: boolean): NonNullable<BuildFacts['usage']> {
   // The demo's minute lasts seconds: the numbers are those of a build of this size.
-  const worked = build.queued ? 0 : Math.round(((build.restedAt ?? Date.now()) - build.startedAt) * 12)
+  const worked = build.queued ? 0 : Math.round(((build.restedAt ?? performance.now()) - build.startedAt) * 12)
   return { workedMs: build.before.workedMs + worked, spentUsd: Math.round((build.before.spentUsd + worked / 60_000 * 0.07) * 100) / 100, turns: 1, turnLive: live, held: 'no' }
 }
 
@@ -131,7 +131,7 @@ async function play(id: number, stage: TurnStage, alone: boolean): Promise<void>
   stage.plan(plan(script.steps.length))
   await stage.pause(500)
   await stage.say(alone ? script.ready.alone : script.ready.live)
-  buildOf(id).restedAt = Date.now()
+  buildOf(id).restedAt = performance.now()
   if (alone) { deliver(id); note(id, 'waiting-ci') }
 }
 
@@ -189,7 +189,7 @@ export const buildWorld = {
     for (const [key, past] of Object.entries(options.past ?? {})) {
       const id = Number(key), record = specWorld.get(id)!, build = buildOf(id), { delivery } = record
       build.before = { workedMs: past.minutes * 60_000, spentUsd: past.spentUsd }
-      build.startedAt = build.restedAt = Date.now()
+      build.startedAt = build.restedAt = performance.now()
       build.log = past.log
       build.merge = past.checks === 'passing' ? 'ready' : 'pending'
       build.facts = { candidateHash: demoHash(`${id}:past`), repositories: worktrees(id, delivery?.branch ?? build.script?.branch ?? `spec-${id}`) }
@@ -208,12 +208,12 @@ export const buildWorld = {
     const record = specWorld.start(id, mode, conversation)
     if (before === 'building' || before === 'delivered') return record
     build.before = { workedMs: usage(build, false).workedMs, spentUsd: usage(build, false).spentUsd ?? 0 }
-    build.startedAt = Date.now()
+    build.startedAt = performance.now()
     delete build.restedAt
     build.facts.repositories = worktrees(id, sharedOf(id)?.branch ?? build.script?.branch ?? `spec-${id}`)
     const go = (): void => {
       build.queued = false
-      build.startedAt = Date.now()
+      build.startedAt = performance.now()
       if (alone) note(id, 'started')
       void missionWorld.automatic(conversation, `${alone ? 'rail-start' : 'spec-live-start'}:${id}`, alone ? RAIL_TEXTS.start : LIVE_START_TEXT, stage => play(id, stage, alone))
     }
@@ -281,6 +281,15 @@ export const buildWorld = {
     return [{ id: record.id, title: record.title, standing, ...(record.conversationId ? { conversationId: record.conversationId } : {}), ...(record.state === 'stopped' && record.stop ? { stop: record.stop } : {}), workedMs: facts.usage?.workedMs ?? 0, spentUsd: facts.usage?.spentUsd ?? null,
       limit: rules.budget, criteria: { total: criteria.total, proven: criteria.proven }, ...(facts.log?.length ? { last: facts.log[facts.log.length - 1] } : {}), ...(record.delivery?.prUrl ? { prUrl: record.delivery.prUrl } : {}), updatedAt: record.updatedAt }]
   }).sort((a, b) => STANDINGS.indexOf(a.standing) - STANDINGS.indexOf(b.standing)),
+  /** The files its agent has written so far: those of the steps whose criterion has its proof. */
+  touched(record: SpecRecord) {
+    const done = summarize(record).criteria.proven, at = Date.parse(record.updatedAt)
+    const files = new Map((scripts[record.id]?.steps ?? []).slice(0, done).flatMap(step => step.tools.flatMap(({ tool, input }) => tool === 'Edit' || tool === 'Write' ? [[input, { step, kind: tool === 'Write' ? 'created' as const : 'modified' as const }]] as const : [])))
+    return [...files].map(([path, { step, kind }], index) => {
+      const { id, name } = repositoryOf(record.id, step.proofs?.[0]?.repository)
+      return { id: record.id * 100 + index, repositoryId: id, repositoryName: name, path, jobId: null, ticketId: record.id, kind, at, hasPatch: false, patchTruncated: false }
+    })
+  },
   merge(record: SpecRecord) {
     if (record.state !== 'delivered' && record.state !== 'closed') return { state: 'none', reason: 'not-delivered', pullRequests: [] }
     const chain = sharedOf(record.id)?.chain

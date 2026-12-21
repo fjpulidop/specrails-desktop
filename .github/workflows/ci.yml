@@ -264,6 +264,9 @@ jobs:
       - run: npm run check:package
       - run: npm run test:scripts
       - run: npm run audit:architecture
+      # specrails-web serves this build: every scene must open in a browser.
+      - run: npm run build:demo --prefix client
+      - run: node scripts/smoke-web-demo.mjs
       # test:scripts already checks the generated source map without rewriting it.
       - name: Preserve the verified platform-independent frontend for release
         run: node scripts/verified-client.mjs stage '${{ runner.temp }}/verified-client'

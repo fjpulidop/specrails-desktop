@@ -26,7 +26,6 @@ let seed: JiraSeed | undefined
 let sent = 0
 const connections = new Map<string, Connection>()
 
-const site = (): string => [...connections.values()][0]?.baseUrl ?? ''
 /** The status of an issue: where its Spec stands, in the words of Jira. */
 function statusOf(id: number): string {
   const record = specWorld.persisted(id) ? specWorld.get(id) : undefined, state = record ? boardStatus(record.state) : 'todo'
@@ -79,8 +78,8 @@ export const jiraWorld = {
   /** A card with the status its issue has now. */
   follow: (ticket: LocalTicket): LocalTicket => ticket.source === 'jira' && seed ? { ...ticket, jira_status: statusOf(ticket.id) } : ticket,
   outbox: (): OutboxCounts => ({ pending: 0, inflight: 0, done: sent, dead: 0 }),
-  details: (id: number, record: SpecRecord | undefined): JiraSpecDetails => ({
-    fields: seed ? [{ label: seed.fields.type, value: seed.fields.story }, { label: seed.fields.reporter, value: seed.person }, ...(site() ? [{ label: 'Jira', value: statusOf(id) }] : [])] : [],
+  details: (record: SpecRecord | undefined): JiraSpecDetails => ({
+    fields: seed ? [{ label: seed.fields.type, value: seed.fields.story }, { label: seed.fields.reporter, value: seed.person }] : [],
     development: development(record),
   }),
 }

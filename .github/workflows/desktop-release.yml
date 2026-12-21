@@ -123,6 +123,41 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # The app as specrails.dev shows it: the web pins a release and serves this build of it.
+  web-demo:
+    needs: admission
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: 22.22.3
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            client/package-lock.json
+      # The demo runs modules of the server in the page, so it needs both trees.
+      - run: npm ci --ignore-scripts
+      - run: npm ci --prefix client
+      - run: npm run build:demo --prefix client
+      - run: node scripts/smoke-web-demo.mjs
+      - name: Pack it
+        run: |
+          mkdir web-demo
+          tar -czf web-demo/specrails-desktop-web-demo.tar.gz -C client/dist-demo .
+          cd web-demo && sha256sum specrails-desktop-web-demo.tar.gz > specrails-desktop-web-demo.tar.gz.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: web-demo
+          path: web-demo/
+          if-no-files-found: error
+          retention-days: 7
+
   build-macos:
     needs: [admission, frontend]
     permissions:
@@ -1084,7 +1119,7 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: write
-    needs: [admission, build-macos, build-windows, build-windows-arm64]
+    needs: [admission, web-demo, build-macos, build-windows, build-windows-arm64]
     runs-on: ubuntu-latest
     # Two releases must not publish the latest channel at the same time.
     concurrency:
@@ -1277,4 +1312,4 @@ jobs:
           # GitHub Releases is the download channel and the durable archive:
           # specrails.dev reads the latest release through the GitHub API, and
           # manifest.json keeps the stable-channel promotion check.
-          gh release upload "${TAG}" updater/* artifacts/canonical/* manifest/manifest.json --clobber
+          gh release upload "${TAG}" updater/* artifacts/canonical/* artifacts/web-demo/* manifest/manifest.json --clobber

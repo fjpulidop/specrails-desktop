@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1395 source/build files. Nearby tests are linked where names
+Includes 1407 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -159,8 +159,10 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [chain-world.ts](../../client/src/demo-mode/world/chain-world.ts)
 - [demo-server.ts](../../client/src/demo-mode/world/demo-server.ts)
 - [inbox-world.ts](../../client/src/demo-mode/world/inbox-world.ts)
+- [jira-world.ts](../../client/src/demo-mode/world/jira-world.ts)
 - [live.ts](../../client/src/demo-mode/world/live.ts)
 - [mission-world.ts](../../client/src/demo-mode/world/mission-world.ts)
+- [plugins-world.ts](../../client/src/demo-mode/world/plugins-world.ts)
 - [project-world.ts](../../client/src/demo-mode/world/project-world.ts)
 - [project.ts](../../client/src/demo-mode/world/project.ts)
 - [refusal.ts](../../client/src/demo-mode/world/refusal.ts)
@@ -183,10 +185,22 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [intent.ts](../../client/src/demo-mode/world/scenes/intent.ts)
 - [mcp-text.ts](../../client/src/demo-mode/world/scenes/mcp-text.ts)
 - [mcp.ts](../../client/src/demo-mode/world/scenes/mcp.ts)
+- [plugins-text.ts](../../client/src/demo-mode/world/scenes/plugins-text.ts)
+- [plugins.ts](../../client/src/demo-mode/world/scenes/plugins.ts)
 - [projects-text.ts](../../client/src/demo-mode/world/scenes/projects-text.ts)
 - [projects.ts](../../client/src/demo-mode/world/scenes/projects.ts)
 - [rails-text.ts](../../client/src/demo-mode/world/scenes/rails-text.ts)
 - [rails.ts](../../client/src/demo-mode/world/scenes/rails.ts)
+
+## client/src/demo-mode/world/scenes/text
+
+- [de.ts](../../client/src/demo-mode/world/scenes/text/de.ts)
+- [fr.ts](../../client/src/demo-mode/world/scenes/text/fr.ts)
+- [index.ts](../../client/src/demo-mode/world/scenes/text/index.ts)
+- [it.ts](../../client/src/demo-mode/world/scenes/text/it.ts)
+- [ja.ts](../../client/src/demo-mode/world/scenes/text/ja.ts)
+- [pt.ts](../../client/src/demo-mode/world/scenes/text/pt.ts)
+- [zh.ts](../../client/src/demo-mode/world/scenes/text/zh.ts)
 
 ## client/src/features/analytics/components
 
@@ -1054,6 +1068,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [smoke-bundled-runtimes.sh](../../scripts/smoke-bundled-runtimes.sh)
 - [smoke-installed-windows.mjs](../../scripts/smoke-installed-windows.mjs)
 - [smoke-startup-recovery.mjs](../../scripts/smoke-startup-recovery.mjs)
+- [smoke-web-demo.mjs](../../scripts/smoke-web-demo.mjs) · [test](../../scripts/smoke-web-demo.test.mjs)
 - [smoke-windows-installers.ps1](../../scripts/smoke-windows-installers.ps1)
 - [stage-windows-pty.mjs](../../scripts/stage-windows-pty.mjs) · [test](../../scripts/stage-windows-pty.test.mjs)
 - [staging-promotion.mjs](../../scripts/staging-promotion.mjs) · [test](../../scripts/staging-promotion.test.mjs)

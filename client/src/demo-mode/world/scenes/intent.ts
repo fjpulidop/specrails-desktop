@@ -124,3 +124,9 @@ export function ideaScene(language: string, now = Date.now()): Scene {
   const project = { ...DEMO_PROJECT, repositories: [repository(DEMO_REPOSITORY.id, DEMO_REPOSITORY.name, true), repository('repo-reports', 'reports-api', false)], primaryRepositoryId: DEMO_REPOSITORY.id }
   return { ...scene, id: 'idea', projects: [project], missions: [{ conversation: { ...conversation, title: null }, messages: [] }, ...others], records: [], tickets: [], reply }
 }
+
+/** A whole morning: the idea, and the phone the person takes with them while it is built. */
+export const dayScene = (language: string, now = Date.now()): Scene => {
+  const scene = ideaScene(language, now)
+  return { ...scene, id: 'day', phone: true, spending: { projects: [{ id: DEMO_PROJECT.id, name: DEMO_PROJECT.name, weight: 0.4, specs: [{ id: SPEC, title: intentSceneText(language).title }], missions: intentSceneText(language).others }] } }
+}

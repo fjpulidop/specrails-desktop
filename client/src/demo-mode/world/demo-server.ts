@@ -220,7 +220,7 @@ const routes: Array<[method: string, path: string, handler: Handler]> = [
   ['DELETE', `${ours}/jira/connection`, ([id]) => jiraWorld.disconnect(id!)],
   ['POST', `${ours}/jira/sync`, async ([id]) => { await thinking(700); const cards = jiraWorld.sync(id!); receive(id!, cards); return { ok: true, upserted: cards.length } }],
   ['GET', `${ours}/jira/outbox`, () => ({ ops: [], counts: jiraWorld.outbox() })],
-  ['GET', `${ours}/jira/specs/(\\d+)/details`, ([, id]) => jiraWorld.details(Number(id), specWorld.get(Number(id)))],
+  ['GET', `${ours}/jira/specs/(\\d+)/details`, ([, id]) => jiraWorld.details(specWorld.get(Number(id)))],
 
   // ── Plugins ──
   ['GET', '/api/global-plugins/headroom', () => pluginsWorld.headroom()],
@@ -238,6 +238,20 @@ const routes: Array<[method: string, path: string, handler: Handler]> = [
   ['PUT', `${ours}/agent-runtime/config`, ([id], body) => settingsWorld.setChecks(id!, body, projectWorld)],
   ['GET', `${ours}/agent-instructions`, ([id]) => settingsWorld.instructions(id!)],
   ['PUT', `${ours}/agent-instructions`, ([id], body) => settingsWorld.setInstructions(id!, String(body.instructions ?? ''))],
+
+  ['GET', `${ours}/code/activity`, ([id], _body, query) => {
+    const only = Number(query.get('ticketId')) || null
+    return { entries: specWorld.all().filter(record => projectWorld.homeOf(record.id) === id && (!only || record.id === only)).flatMap(buildWorld.touched), nextCursor: null, truncated: false }
+  }],
+
+  // ── The computer it runs on: one that has used Specrails for a while, and is not busy ──
+  ['GET', '/api/interface', () => ({ level: 'full', levelSource: 'app', baseline: 'existing', effective: 'full', concepts: { board: true, specs: true, rails: true }, revealed: [], hintsSeen: ['mission', 'spec', 'rail'] })],
+  ['GET', '/api/attention-prefs', () => ({ enabled: true, categories: { question: true, review: true, failed: true, budget: true, done: true }, sound: false, dockBadge: true, mutedProjects: [] })],
+  ['GET', '/api/onboarding/sample', () => ({ catalog: [], sample: null, defaultParentDir: '/Users/demo/code', launch: { ready: false, reason: 'no_provider', preset: null, localPreset: null } })],
+  ['GET', '/api/user-environment', () => ({ carry: true, providers: [] })],
+  ['GET', '/api/resources', () => ({ measuredAt: Date.now(), supported: true, totals: { cpuPercent: 0, memoryBytes: 0, processCount: 0 }, categories: [], cpuCores: 10 })],
+  ['GET', '/api/diagnostics/crashes', () => ({ notices: [] })],
+  ['GET', `(?:/api/terminal-settings|${ours}/terminal-settings)`, () => ({ fontFamily: "'DM Mono', ui-monospace, Menlo, monospace", fontSize: 12, renderMode: 'auto', copyOnSelect: false, shellIntegrationEnabled: true, notifyOnCompletion: true, imageRendering: true, longCommandThresholdMs: 60_000, browserShortcutUrl: 'https://specrails.dev', quickScript: '' })],
 
   // ── Missions ──
   ['GET', '/api/agent/conversations', (_params, _body, query) => ({ conversations: missionWorld.list().filter(item => query.get('archiveScope') === 'archived' ? item.archivedAt : !item.archivedAt) })],

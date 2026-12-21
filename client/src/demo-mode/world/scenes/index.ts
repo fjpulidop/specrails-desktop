@@ -1,14 +1,14 @@
 import type { Scene } from '../scene'
 import { analyticsScene } from './analytics'
 import { companionScene } from './companion'
-import { deliverScene, ideaScene, intentScene } from './intent'
+import { dayScene, deliverScene, ideaScene, intentScene } from './intent'
 import { mcpScene } from './mcp'
 import { pluginsScene } from './plugins'
 import { projectsScene } from './projects'
 import { launchScene, railsScene } from './rails'
 
 /** The scenes a page can ask for with `?scene=`. */
-const SCENES = new Map<string, (language: string) => Scene>([['intent', intentScene], ['idea', ideaScene], ['deliver', deliverScene], ['rails', railsScene], ['launch', launchScene], ['plugins', pluginsScene], ['projects', projectsScene], ['analytics', analyticsScene], ['mcp', mcpScene], ['companion', companionScene]])
+const SCENES = new Map<string, (language: string) => Scene>([['intent', intentScene], ['idea', ideaScene], ['day', dayScene], ['deliver', deliverScene], ['rails', railsScene], ['launch', launchScene], ['plugins', pluginsScene], ['projects', projectsScene], ['analytics', analyticsScene], ['mcp', mcpScene], ['companion', companionScene]])
 
 export function sceneFor(id: string | null, language: string): Scene | null {
   return (id && SCENES.get(id)?.(language)) || null
