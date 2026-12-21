@@ -9,6 +9,7 @@ import { useInterfaceLevel } from '../../../context/InterfaceLevelContext'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { useTerminals } from '../../terminals/context/TerminalsContext'
 import { useAgentWorkspace } from '../context/AgentWorkspaceContext'
+import { useAgentChat } from '../context/AgentChatContext'
 import { FEATURE_CODE_EXPLORER, FEATURE_TERMINAL_PANEL } from '../../../lib/feature-flags'
 import { isBrowserCaptureEnabled } from '../../browser/lib/browser-capture'
 import { rightSidebarMinWidth, useTitleBarToolsInset } from '../../../lib/titlebar-tools-inset'
@@ -26,6 +27,8 @@ export function AgentWorkspaceSidebar() {
   const { activeProjectId } = useDesktop()
   const terminals = useTerminals()
   const workspace = useAgentWorkspace()
+  // Inside a mission the terminal is a tab of its column (its title bar button), not a tool of this panel.
+  const { active: activeMission } = useAgentChat()
   const docked = rightMode === 'pinned-open'
   const expanded = docked
   // Imperative drag-resize (208px expanded, no collapsed rail). 
@@ -73,7 +76,7 @@ export function AgentWorkspaceSidebar() {
           active: workspace.browserOpen,
         }]
       : []),
-    ...(FEATURE_TERMINAL_PANEL
+    ...(FEATURE_TERMINAL_PANEL && !activeMission
       ? [{
           key: 'terminal', icon: TerminalSquare, label: t('workspace.terminal'),
           onClick: () => { if (activeProjectId) terminals.togglePanel(activeProjectId) },

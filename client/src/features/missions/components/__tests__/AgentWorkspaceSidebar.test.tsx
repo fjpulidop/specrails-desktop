@@ -7,6 +7,7 @@ import type { InterfaceState } from '../../../../lib/interface-level'
 
 const desktopState = vi.hoisted(() => ({ activeProjectId: 'project-1' as string | null }))
 const toggleSpecsPane = vi.hoisted(() => vi.fn())
+const chatState = vi.hoisted(() => ({ active: { id: 'conversation-1' } as { id: string } | null }))
 vi.mock('../../../../hooks/useDesktop', async () => {
   const actual = await vi.importActual<typeof import('../../../../hooks/useDesktop')>('../../../../hooks/useDesktop')
   return {
@@ -49,7 +50,7 @@ vi.mock('../../context/AgentWorkspaceContext', () => ({
 }))
 
 vi.mock('../../context/AgentChatContext', () => ({
-  useAgentChat: () => ({ active: { id: 'conversation-1' }, builderMode: { active: false, enter: () => {}, exit: () => {}, session: { phase: 'chat', blueprint: null } } }),
+  useAgentChat: () => ({ active: chatState.active, builderMode: { active: false, enter: () => {}, exit: () => {}, session: { phase: 'chat', blueprint: null } } }),
 }))
 
 describe('AgentWorkspaceSidebar', () => {
@@ -59,6 +60,7 @@ describe('AgentWorkspaceSidebar', () => {
     workspaceState.jobsPaneOpen = false
     desktopState.activeProjectId = 'project-1'
     workspaceState.codePaneOpen = false
+    chatState.active = { id: 'conversation-1' }
   })
 
   it('shows workspace tools without the old Integrations entry', () => {
@@ -68,6 +70,16 @@ describe('AgentWorkspaceSidebar', () => {
     const toolLabels = screen.getAllByRole('button').map((button) => button.textContent)
     expect(toolLabels).toEqual(expect.arrayContaining(['Rails', 'Files']))
     expect(screen.queryByRole('button', { name: /integrations/i })).not.toBeInTheDocument()
+  })
+
+  it('has no Terminal tool inside a mission (it is a tab of the mission) and keeps it without one', () => {
+    localStorage.setItem('specrails-desktop:sidebar-mode:right', 'pinned-open')
+    const { unmount } = render(<AgentWorkspaceSidebar />)
+    expect(screen.queryByRole('button', { name: 'Terminal' })).not.toBeInTheDocument()
+    unmount()
+    chatState.active = null
+    render(<AgentWorkspaceSidebar />)
+    expect(screen.getByRole('button', { name: 'Terminal' })).toBeInTheDocument()
   })
 
   it('shows which workspace pane is open (aria-pressed + lit row)', () => {
