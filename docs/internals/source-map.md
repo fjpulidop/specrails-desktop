@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1346 source/build files. Nearby tests are linked where names
+Includes 1358 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -115,6 +115,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## client/src/demo-mode
 
+- [boot.ts](../../client/src/demo-mode/boot.ts)
 - [demo-api.ts](../../client/src/demo-mode/demo-api.ts) · [test](../../client/src/demo-mode/__tests__/demo-api.test.ts)
 - [demo-entry.tsx](../../client/src/demo-mode/demo-entry.tsx)
 
@@ -127,6 +128,23 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [selectors.ts](../../client/src/demo-mode/tour/selectors.ts)
 - [timeline.ts](../../client/src/demo-mode/tour/timeline.ts)
 - [tour-store.ts](../../client/src/demo-mode/tour/tour-store.ts)
+
+## client/src/demo-mode/world
+
+- [build-world.ts](../../client/src/demo-mode/world/build-world.ts)
+- [demo-server.ts](../../client/src/demo-mode/world/demo-server.ts)
+- [live.ts](../../client/src/demo-mode/world/live.ts)
+- [mission-world.ts](../../client/src/demo-mode/world/mission-world.ts)
+- [project.ts](../../client/src/demo-mode/world/project.ts)
+- [scene.ts](../../client/src/demo-mode/world/scene.ts)
+- [spec-world.ts](../../client/src/demo-mode/world/spec-world.ts)
+- [subscriptions.ts](../../client/src/demo-mode/world/subscriptions.ts)
+
+## client/src/demo-mode/world/scenes
+
+- [index.ts](../../client/src/demo-mode/world/scenes/index.ts)
+- [intent-text.ts](../../client/src/demo-mode/world/scenes/intent-text.ts)
+- [intent.ts](../../client/src/demo-mode/world/scenes/intent.ts)
 
 ## client/src/features/analytics/components
 

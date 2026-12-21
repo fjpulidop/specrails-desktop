@@ -20,6 +20,7 @@ import { PROVIDER_MODELS } from '../features/providers/lib/provider-models'
 import { getActiveLanguage } from '../lib/i18n'
 import { demoServer } from './world/demo-server'
 import { DEMO_PROJECT, DEMO_REPOSITORY } from './world/project'
+import { demoSubscriptionUsage } from './world/subscriptions'
 
 export { DEMO_PROJECT }
 
@@ -76,6 +77,7 @@ const routes: Array<[RegExp, (url: string) => Response]> = [
   [/\/api\/available-providers$/, () => json({ claude: true, codex: true })],
   [/\/api\/agent\/models(\?|$)/, url => json(demoModels(new URL(url, window.location.origin).searchParams.get('provider') ?? 'claude'))],
   [/\/api\/agent\/conversations\/[^/]+\/plan-reminder$/, () => json({ planReminder: { settings: demoPlanReminder, overrides: {}, defaults: demoPlanReminder } })],
+  [/\/api\/subscription-usage(\/refresh)?$/, url => { const snapshot = demoSubscriptionUsage(); return json(url.endsWith('/refresh') ? { snapshot, scheduled: false } : snapshot) }],
   [/\/api\/mcp-admin\/status$/, () => json({ enabled: true, running: true })],
 
   // ── Per-project endpoints (also match the legacy un-scoped variants) ──

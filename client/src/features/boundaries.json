@@ -287,7 +287,8 @@
     "publicEntries": [
       "components/SubscriptionUsageFooter.tsx",
       "components/SubscriptionUsagePanel.tsx",
-      "lib/store.ts"
+      "lib/store.ts",
+      "lib/types.ts"
     ],
     "dependencies": [
       "provider-quota"
