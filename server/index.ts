@@ -1043,6 +1043,10 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     limitSpent: (projectId) => registry.getContext(projectId)?.dailyBudgetRejection?.()?.detail ?? null,
     readPullRequest: (cwd, prUrl) => readPrLifecycle(defaultExec, cwd, prUrl),
     changed: announceSpecChange,
+    chainMoved: (projectId, chain) => {
+      const env = harnessEnv(projectId)
+      if (env) broadcast({ type: 'spec_chain_updated', projectId, chainId: chain.id, chain: chainView(env, chain), timestamp: new Date().toISOString() })
+    },
     moved: (projectId, record) => {
       if (registry.getContext(projectId)) broadcast({ type: 'spec_record_updated', projectId, ticketId: record.id, summary: summarizeSpec(record), timestamp: new Date().toISOString() } as unknown as WsMessage)
     },

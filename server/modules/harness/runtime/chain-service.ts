@@ -5,7 +5,7 @@
  * Building the Specs of a chain one after another is `chain-build.ts`.
  */
 import { SpecChainError, adoptChain, chainListOrder, personStartRefusal, chainOfSpec, chainPlace, chainProgress, changeChain, holdChain, launchChain, memberFinished, newChain, type ChainInput, type ChainMember, type ChainProgress, type SpecChain } from '../../specs/domain/spec-chain'
-import { SpecRecordError, activeCriteria, repositoriesToName, setRule, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
+import { SpecRecordError, activeCriteria, discardSpec, repositoriesToName, setRule, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
 import { deleteSpecChain, listSpecChains, nextSpecChainId, readSpecChain, writeSpecChain } from '../../specs/runtime/spec-record-store'
 import { SpecNotFoundError, changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
 import type { BuildEnv } from './build-service'
@@ -20,7 +20,8 @@ function recordOf(env: BuildEnv, id: number): SpecRecord | undefined {
   try { return loadSpec(env, id).record } catch (error) { if (error instanceof SpecNotFoundError) return undefined; throw error }
 }
 function memberOf(env: BuildEnv, record: SpecRecord): ChainMember {
-  return { id: record.id, title: record.title, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(readRailState(env, record.id)?.finished ? { railFinished: true } : {}) }
+  return { id: record.id, title: record.title, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(readRailState(env, record.id)?.finished ? { railFinished: true } : {}),
+    ...(record.state === 'stopped' && record.stop?.rule === 'prClosed' ? { prClosed: true } : {}) }
 }
 
 /** The Specs of a chain that still exist, in its order, with what the chain needs to know of each. */
@@ -180,6 +181,21 @@ export function adoptChainOf(env: BuildEnv, specId: number): SpecChain | undefin
 
 export function holdChainByPerson(env: BuildEnv, id: string): SpecChain {
   return writeSpecChain(env.projectHome, holdChain(loadChain(env, id), now(env)))
+}
+
+/**
+ * The person gives the chain up: every Spec of it not closed is discarded (their work stays on its branch) and the
+ * chain is forgotten, so nothing of it is left on the rails. Refused while one of its Specs is being built: stop it first.
+ */
+export function discardChain(env: BuildEnv, id: string): { chain: SpecChain; changes: SpecChange[] } {
+  const chain = loadChain(env, id)
+  const entries = chainRecords(env, chain)
+  const building = entries.filter(entry => entry.record.state === 'building').map(entry => entry.record.id)
+  if (building.length) throw new SpecChainError('invalid-state', `Spec ${building.map(specId => `#${specId}`).join(', ')} of this chain is being built: stop it before discarding the chain.`)
+  const changes = entries.filter(entry => entry.record.state !== 'closed' && entry.record.state !== 'discarded')
+    .map(entry => changeSpec(env, entry.record.id, (current, at) => discardSpec(current, at)))
+  deleteSpecChain(env.projectHome, id)
+  return { chain, changes }
 }
 
 /** Forgets the chain. Its Specs stay as they are, each on its own from here on. */

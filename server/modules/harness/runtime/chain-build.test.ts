@@ -4,11 +4,11 @@ import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SpecChainError, type SpecChain } from '../../specs/domain/spec-chain'
 import { acceptCriteria, applyReaderPass, discardSpec, markDelivered, saveSpec, stopBuilding, SpecRecordError } from '../../specs/domain/spec-record'
-import { readSpecChain, specRecordDir } from '../../specs/runtime/spec-record-store'
+import { readSpecChain, specRecordDir, writeSpecChain } from '../../specs/runtime/spec-record-store'
 import { changeSpec, loadSpec, specRules } from '../../specs/runtime/spec-records'
 import type { BuildEnv } from './build-service'
 import { sharedDelivery, startChainMember, storeDeliverySummary, superviseChains, takeBackInChain, type ChainPorts, type ChainStartDeps } from './chain-build'
-import { adoptChainOf, chainOf, chainOfConversation, chainStartRefusal, chainView, chainViews, createChain, dissolveChain, holdChainByPerson, launchChainByPerson, loadChain, updateChain } from './chain-service'
+import { adoptChainOf, chainOf, chainOfConversation, chainStartRefusal, chainView, chainViews, createChain, discardChain, dissolveChain, holdChainByPerson, launchChainByPerson, loadChain, updateChain } from './chain-service'
 import { presentIntent } from './intent-service'
 import { readSpecWorkspace, writeSpecWorkspace } from './spec-workspace'
 
@@ -48,6 +48,21 @@ beforeEach(() => {
     verification: { verify: vi.fn(), baseline: vi.fn(async () => { throw new Error('no baseline in this test') }), identify: vi.fn(async () => 'c1') } }
 })
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
+
+describe('giving a chain up', () => {
+  it('discards its Specs not closed and forgets the chain, but never while one is being built', async () => {
+    const first = spec('First'), second = spec('Second'), third = spec('Third')
+    createChain(env, { name: 'Web', specs: [first, second, third] })
+    changeSpec(env, first, (record, at) => ({ ...record, state: 'building' as const, mode: 'alone' as const, conversationId: 'c', updatedAt: at }))
+    expect(await code(() => discardChain(env, 'K1'))).toBe('invalid-state')
+    changeSpec(env, first, (record, at) => ({ ...record, state: 'stopped' as const, stop: { rule: 'prClosed' as const, reason: 'closed', at }, updatedAt: at }))
+    changeSpec(env, third, (record, at) => ({ ...record, state: 'closed' as const, updatedAt: at }))
+    const given = discardChain(env, 'K1')
+    expect(given.changes.map(change => change.record.id)).toEqual([first, second])
+    expect([first, second, third].map(id => loadSpec(env, id).record.state)).toEqual(['discarded', 'discarded', 'closed'])
+    expect(await code(() => loadChain(env, 'K1'))).toBe('unknown-chain')
+  })
+})
 
 describe('a Spec of a chain the person starts by itself', () => {
   it('may start only when it is the chain\'s first to build, and then the chain runs', () => {
@@ -254,6 +269,23 @@ describe('the supervisor, running over the chains', () => {
     changed: vi.fn(), moved: (_project, chain) => { moved.push(chain) }, now: () => new Date(clock += 1000),
   })
   beforeEach(() => { started = []; moved = []; failNext = undefined })
+
+  it('a finished chain whose pull request was closed waits for the person, and launched again builds its stopped Specs again in order', async () => {
+    const first = spec('First'), second = spec('Second')
+    createChain(env, { name: 'Web', specs: [first, second] })
+    launchChainByPerson(env, 'K1')
+    for (const id of [first, second]) changeSpec(env, id, (record, at) => ({ ...record, state: 'stopped' as const, mode: 'alone' as const, conversationId: `conv-${id}`, stop: { rule: 'prClosed' as const, reason: 'closed', at }, updatedAt: at }))
+    // Saved as done before Specrails knew about closed pull requests.
+    writeSpecChain(env.projectHome, { ...loadChain(env, 'K1'), state: 'done', doneAt: NOW })
+    const p = ports()
+    await superviseChains(p)
+    expect(loadChain(env, 'K1')).toMatchObject({ state: 'held', heldReason: 'prClosed' })
+    expect(chainView(env, loadChain(env, 'K1'))).toMatchObject({ standing: 'stopped', heldReason: 'prClosed' })
+    expect(started).toEqual([])
+    launchChainByPerson(env, 'K1')
+    expect((await superviseChains(p)).map(item => item.step)).toEqual([{ kind: 'start', id: first }])
+    expect(started).toEqual([first])
+  })
 
   it('a chain whose first Spec the person started by itself runs, and waits for it, even with later steps still Intents', async () => {
     const first = spec('Motor 3D'), later = spec('Camera', 'intent')

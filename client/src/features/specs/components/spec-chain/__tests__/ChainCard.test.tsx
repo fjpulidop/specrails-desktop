@@ -55,6 +55,18 @@ describe('a chain, as it is shown', () => {
     expect(screen.getByTestId('chain-launch-again')).toBeInTheDocument()
   })
 
+  it('a chain whose pull request was closed offers to launch it again or give it up, and asks before giving it up', async () => {
+    const closed = chainOf({ state: 'held', standing: 'stopped', heldReason: 'prClosed', current: 11, members: [member(11, 'stopped', { stop: { rule: 'prClosed', reason: 'closed', at: '' } }), member(12, 'stopped', { stop: { rule: 'prClosed', reason: 'closed', at: '' } })] })
+    const { calls } = card(closed)
+    expect(screen.getByTestId('chain-standing')).toHaveTextContent('Stopped · Pull request closed')
+    expect(screen.getByTestId('chain-note')).toHaveTextContent('Its pull request was closed without being merged.')
+    expect(screen.getByTestId('chain-launch-again')).toHaveTextContent('Launch the chain again')
+    fireEvent.click(screen.getByTestId('chain-discard'))
+    expect(calls).toEqual([])
+    fireEvent.click(await screen.findByTestId('chain-discard-confirm'))
+    await waitFor(() => expect(last(calls)).toMatchObject({ method: 'POST', path: '/spec-chains/K1/discard' }))
+  })
+
   it('shows a delivered Spec as its rail stands: still watching its checks is not done', () => {
     render(<ChainCard projectId="p1" chain={chainOf({ state: 'running', standing: 'checks', current: 11, members: [member(11, 'delivered', { mode: 'alone', standing: 'watching-ci' }), member(12, 'saved', { waitsFor: 11 })] })} />)
     const first = screen.getAllByTestId('chain-member')[0]!

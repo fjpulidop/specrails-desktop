@@ -13,7 +13,8 @@ import path from 'path'
 import { randomUUID } from 'crypto'
 import { closeSpec, pullRequestClosed, stopBuilding, type SpecRecord } from '../../specs/domain/spec-record'
 import { changeSpec, specRules, type SpecChange } from '../../specs/runtime/spec-records'
-import { listSpecRecords, specRecordDir } from '../../specs/runtime/spec-record-store'
+import { listSpecChains, listSpecRecords, specRecordDir, writeSpecChain } from '../../specs/runtime/spec-record-store'
+import { chainOfSpec, holdForClosedPullRequest, type SpecChain } from '../../specs/domain/spec-chain'
 import { RAIL_TEXTS, superviseRail, type CiState, type RailAction, type RailFacts } from '../domain/supervisor'
 import type { BuildEnv } from './build-service'
 import { readSpecWorkspace, readStoredVerification } from './spec-workspace'
@@ -53,6 +54,8 @@ export interface RailPorts {
   ci(projectId: string, record: SpecRecord): Promise<{ state: CiState; head?: string; detail?: string }>
   /** How many rails may work at once. */
   capacity(): number
+  /** A chain changed because the supervisor held it (its pull request was closed): tell whoever shows it. */
+  chainMoved?(projectId: string, chain: SpecChain): void
   /** Where a pull request stands: merged, closed without being merged, open, or not known (a reading that failed). */
   pullRequest(projectId: string, prUrl: string): Promise<'merged' | 'closed' | 'open' | 'unknown'>
   changed(projectId: string, change: SpecChange): void
@@ -195,7 +198,7 @@ export function deliveredPullRequests(record: Pick<SpecRecord, 'delivery'>): str
  * discards it instead of it waiting forever. Every delivered Spec is looked at, whoever built it, and far less
  * often than the rails. A reading that fails changes nothing.
  */
-export async function closeMergedSpecs(ports: Pick<RailPorts, 'projects' | 'pullRequest' | 'changed'>): Promise<Array<{ projectId: string; id: number; state: 'closed' | 'stopped' }>> {
+export async function closeMergedSpecs(ports: Pick<RailPorts, 'projects' | 'pullRequest' | 'changed' | 'chainMoved'>): Promise<Array<{ projectId: string; id: number; state: 'closed' | 'stopped' }>> {
   const settled: Array<{ projectId: string; id: number; state: 'closed' | 'stopped' }> = []
   for (const { projectId, env } of ports.projects()) {
     for (const record of listSpecRecords(env.projectHome)) {
@@ -211,6 +214,14 @@ export async function closeMergedSpecs(ports: Pick<RailPorts, 'projects' | 'pull
       if (change.record.state !== next) continue
       ports.changed(projectId, change)
       settled.push({ projectId, id: record.id, state: next })
+      // Its chain neither goes on nor says it is done: it waits, held, for the person to launch it again or discard it.
+      if (next === 'stopped') {
+        const chain = chainOfSpec(listSpecChains(env.projectHome), record.id)
+        if (chain) {
+          const held = holdForClosedPullRequest(chain, change.record.updatedAt)
+          if (held !== chain) ports.chainMoved?.(projectId, writeSpecChain(env.projectHome, held))
+        }
+      }
     }
   }
   return settled

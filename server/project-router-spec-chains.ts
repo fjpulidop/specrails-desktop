@@ -10,7 +10,7 @@ import type { Request, Response } from 'express'
 import { SpecChainError, type SpecChain } from './modules/specs/domain/spec-chain'
 import { SpecRecordError } from './modules/specs/domain/spec-record'
 import { SpecNotFoundError, summarizeSpec, type SpecChange } from './modules/specs/runtime/spec-records'
-import { chainOfConversation, chainView, chainViews, createChain, dissolveChain, holdChainByPerson, launchChainByPerson, loadChain, updateChain } from './modules/harness/runtime/chain-service'
+import { chainOfConversation, chainView, chainViews, createChain, discardChain, dissolveChain, holdChainByPerson, launchChainByPerson, loadChain, updateChain } from './modules/harness/runtime/chain-service'
 import { answerMerge, buildEnvOf, mergePortsFor } from './project-router-tickets-build'
 import { defaultExec } from './modules/delivery/runtime/pr-publisher'
 import { prMergePorts } from './modules/delivery/runtime/pr-merge/pr-merge'
@@ -123,6 +123,15 @@ export function registerSpecChainRoutes(deps: ProjectRoutesDeps): void {
   })
   router.post('/:projectId/spec-chains/:chainId/hold', (req: Request, res: Response) => {
     try { const chain = holdChainByPerson(envOf(req), chainId(req)); announce(req, chain); res.json({ chain: chainView(envOf(req), chain) }) } catch (error) { fail(res, error, 'hold') }
+  })
+  // POST /:projectId/spec-chains/:chainId/discard: the person gives the chain up; its Specs not closed are discarded and the chain is forgotten.
+  router.post('/:projectId/spec-chains/:chainId/discard', (req: Request, res: Response) => {
+    try {
+      const { chain, changes } = discardChain(envOf(req), chainId(req))
+      for (const change of changes) announceSpec(req, change)
+      announce(req, chain, true)
+      res.json({ discarded: changes.map(change => change.record.id) })
+    } catch (error) { fail(res, error, 'discard') }
   })
   // DELETE /:projectId/spec-chains/:chainId: the chain is forgotten; its Specs stay as they are.
   router.delete('/:projectId/spec-chains/:chainId', (req: Request, res: Response) => {

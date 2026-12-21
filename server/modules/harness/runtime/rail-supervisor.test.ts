@@ -4,6 +4,7 @@ import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { acceptCriteria, applyReaderPass, markDelivered, saveSpec, setRule, startBuilding, type SpecMode } from '../../specs/domain/spec-record'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
+import { readSpecChain, writeSpecChain } from '../../specs/runtime/spec-record-store'
 import type { BuildEnv } from './build-service'
 import { presentIntent } from './intent-service'
 import { closeMergedSpecs, noteHarnessOutcome, railLog, readRailState, resetRailState, superviseRails, wakeConflictedDeliveries, type ConversationFacts, type RailPorts } from './rail-supervisor'
@@ -458,6 +459,19 @@ describe('closing what was merged', () => {
       expect(loadSpec(env, id).record.delivery).toBeUndefined()
     }
     expect(loadSpec(env, unread).record.state).toBe('delivered')
+  })
+
+  it('holds the chain whose pull request was closed, so it neither goes on nor says it is done', async () => {
+    const first = rail('conv-1'), second = rail('conv-2')
+    const pr = 'https://example.test/pr/268'
+    deliver(first, [{ repositoryId: 'app', branch: 'feat/chain', prUrl: pr }])
+    deliver(second, [{ repositoryId: 'app', branch: 'feat/chain', prUrl: pr }])
+    writeSpecChain(env.projectHome, { id: 'K2', name: 'Web', specs: [first, second], state: 'done', createdAt: '', updatedAt: '', launchedAt: '', doneAt: '' })
+    const p = { ...ports(), chainMoved: vi.fn() }
+    closedUrls = new Set([pr])
+    await closeMergedSpecs(p)
+    expect(readSpecChain(env.projectHome, 'K2')).toMatchObject({ state: 'held', heldReason: 'prClosed' })
+    expect(p.chainMoved).toHaveBeenCalledTimes(1)
   })
 
   it('leaves alone a delivery that has no pull request, and one GitHub cannot be asked about', async () => {

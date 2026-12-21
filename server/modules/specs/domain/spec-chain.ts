@@ -43,7 +43,12 @@ export interface ChainMember {
   mode?: SpecMode
   /** Built alone, delivered, and its rail ended: its checks pass or there are none. */
   railFinished?: boolean
+  /** Stopped because its pull request was closed without being merged: launching the chain again builds it again. */
+  prClosed?: boolean
 }
+
+/** Why Specrails holds a chain whose pull request was closed without being merged. */
+export const CHAIN_PR_CLOSED = 'prClosed'
 
 type SpecChainErrorCode = 'unknown-chain' | 'unknown-spec' | 'missing-field' | 'too-long' | 'too-many' | 'in-another-chain' | 'not-saved' | 'already-started' | 'invalid-state'
 export class SpecChainError extends Error {
@@ -179,6 +184,17 @@ export function holdChain(chain: SpecChain, now: string, reason?: string): SpecC
   return { ...chain, state: 'held', ...(reason ? { heldReason: reason.slice(0, 1000) } : {}), updatedAt: now }
 }
 
+/**
+ * Its pull request was closed without being merged: the chain is held whatever it was doing (running, or
+ * finished), so it neither starts its next Spec nor says it is done. Launching it again builds its stopped
+ * Specs again, in order, to a new pull request.
+ */
+export function holdForClosedPullRequest(chain: SpecChain, now: string): SpecChain {
+  if (chain.state === 'draft' || (chain.state === 'held' && chain.heldReason === CHAIN_PR_CLOSED)) return chain
+  const { doneAt: _doneAt, ...rest } = chain
+  return { ...rest, state: 'held', heldReason: CHAIN_PR_CLOSED, updatedAt: now }
+}
+
 export function finishChain(chain: SpecChain, now: string): SpecChain {
   return chain.state === 'done' ? chain : { ...chain, state: 'done', doneAt: now, updatedAt: now }
 }
@@ -198,6 +214,8 @@ export function chainStep(chain: Pick<SpecChain, 'state'>, members: readonly Cha
   for (const member of members) {
     if (member.state === 'discarded' || memberFinished(member)) continue
     if (member.state === 'saved') return { kind: 'start', id: member.id }
+    // Its pull request was closed and the person launched the chain again: it is built again, in its turn.
+    if (member.state === 'stopped' && member.prClosed) return { kind: 'start', id: member.id }
     return { kind: 'wait', id: member.id, why: member.state === 'building' ? 'building' : member.state === 'stopped' ? 'stopped' : member.state === 'delivered' ? 'checks' : 'intent' }
   }
   return { kind: 'done' }
@@ -225,7 +243,8 @@ export function chainProgress(chain: Pick<SpecChain, 'state'>, members: readonly
   const done = live.filter(memberFinished).length
   const first = live.find(member => !memberFinished(member))
   const base = { total: live.length, done, ...(first ? { current: first.id } : {}) }
-  if (chain.state === 'done') return { ...base, standing: 'done' }
+  // Finished, unless a Spec went back to work since (its pull request was closed without being merged).
+  if (chain.state === 'done' && !first) return { ...base, standing: 'done' }
   if (chain.state === 'draft') return { ...base, standing: live.length > 0 && live.every(member => member.state !== 'intent') ? 'ready' : 'plan' }
   // Held or running, a Spec that stopped is what the person has to look at first.
   if (first?.state === 'stopped') return { ...base, standing: 'stopped' }

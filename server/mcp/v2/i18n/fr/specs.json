@@ -54,5 +54,6 @@
   "summary.merge_state": "Fusion de {{target}} : {{state}}.",
   "summary.merged": "{{target}} : {{merged}} pull request(s) fusionnée(s), {{closed}} Spec(s) fermée(s).",
   "confirm.merge_delivery": "Fusionne {{prs}} dans {{base}} pour {{target}}, telles que leurs vérifications sont passées (un brouillon est d’abord marqué prêt).",
-  "summary.resolve": "{{target}} : son agent est chargé de le corriger ({{reason}})."
+  "summary.resolve": "{{target}} : son agent est chargé de le corriger ({{reason}}).",
+  "summary.chain_discarded": "La chaîne {{chain}} est abandonnée : {{count}} Specs abandonnées."
 }

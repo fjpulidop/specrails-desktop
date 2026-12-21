@@ -31,3 +31,5 @@ Une chaîne garde son ordre. Démarrer directement sa première Spec, en direct 
 ## La fusionner
 
 Une fois toutes ses Specs terminées, la carte propose **Fusionner** pour la pull request qu'elles partagent, tout comme le panneau de chacune de ses Specs : voir [la fusion](3-verification-review-and-delivery.md#merging). D'ici là, une Spec livrée de la chaîne indique qu'elle est fusionnée avec sa chaîne. Quand la pull request est fusionnée, toutes ses Specs se ferment.
+
+Si la pull request de la chaîne est fermée sans être fusionnée, la chaîne s'arrête (**Arrêtée · Pull request fermée**) : **Relancer la chaîne** reconstruit ses Specs, dans l'ordre, dans une nouvelle pull request, et **Abandonner la chaîne** l'abandonne et la retire des rails.
