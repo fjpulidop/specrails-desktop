@@ -11,7 +11,7 @@
 import fs from 'fs'
 import path from 'path'
 import { randomUUID } from 'crypto'
-import { closeSpec, stopBuilding, type SpecRecord } from '../../specs/domain/spec-record'
+import { closeSpec, pullRequestClosed, stopBuilding, type SpecRecord } from '../../specs/domain/spec-record'
 import { changeSpec, specRules, type SpecChange } from '../../specs/runtime/spec-records'
 import { listSpecRecords, specRecordDir } from '../../specs/runtime/spec-record-store'
 import { RAIL_TEXTS, superviseRail, type CiState, type RailAction, type RailFacts } from '../domain/supervisor'
@@ -53,8 +53,8 @@ export interface RailPorts {
   ci(projectId: string, record: SpecRecord): Promise<{ state: CiState; head?: string; detail?: string }>
   /** How many rails may work at once. */
   capacity(): number
-  /** Whether a pull request was merged. A reading that fails is a no. */
-  merged(projectId: string, prUrl: string): Promise<boolean>
+  /** Where a pull request stands: merged, closed without being merged, open, or not known (a reading that failed). */
+  pullRequest(projectId: string, prUrl: string): Promise<'merged' | 'closed' | 'open' | 'unknown'>
   changed(projectId: string, change: SpecChange): void
   /**
    * The supervisor did something on a rail that changes where it stands (it started, waits, was
@@ -190,27 +190,30 @@ export function deliveredPullRequests(record: Pick<SpecRecord, 'delivery'>): str
   return [...new Set([record.delivery?.prUrl, ...(record.delivery?.pullRequests ?? []).map(item => item.prUrl)].filter((url): url is string => !!url))]
 }
 /**
- * A delivered Spec whose pull requests were all merged is closed: its work is in.
- * Every delivered Spec is looked at, whoever built it, and far less often than the rails.
+ * A delivered Spec whose pull requests were all merged is closed: its work is in. One whose pull request was
+ * closed without being merged stops (`prClosed`): its work did not go in, and the person launches it again or
+ * discards it instead of it waiting forever. Every delivered Spec is looked at, whoever built it, and far less
+ * often than the rails. A reading that fails changes nothing.
  */
-export async function closeMergedSpecs(ports: Pick<RailPorts, 'projects' | 'merged' | 'changed'>): Promise<Array<{ projectId: string; id: number }>> {
-  const closed: Array<{ projectId: string; id: number }> = []
+export async function closeMergedSpecs(ports: Pick<RailPorts, 'projects' | 'pullRequest' | 'changed'>): Promise<Array<{ projectId: string; id: number; state: 'closed' | 'stopped' }>> {
+  const settled: Array<{ projectId: string; id: number; state: 'closed' | 'stopped' }> = []
   for (const { projectId, env } of ports.projects()) {
     for (const record of listSpecRecords(env.projectHome)) {
       if (record.state !== 'delivered') continue
       const urls = deliveredPullRequests(record)
       if (!urls.length) continue
-      let merged = true
-      for (const url of urls) if (!(await ports.merged(projectId, url).catch(() => false))) { merged = false; break }
-      if (!merged) continue
-      // It may have moved while GitHub was asked: only a Spec that is still delivered is closed.
-      const change = changeSpec(env, record.id, (current, at) => current.state === 'delivered' ? closeSpec(current, at) : current)
-      if (change.record.state !== 'closed') continue
+      const states: string[] = []
+      for (const url of urls) states.push(await ports.pullRequest(projectId, url).catch(() => 'unknown'))
+      const next = states.every(state => state === 'merged') ? 'closed' as const : states.includes('closed') && !states.includes('unknown') ? 'stopped' as const : null
+      if (!next) continue
+      // It may have moved while GitHub was asked: only a Spec that is still delivered changes.
+      const change = changeSpec(env, record.id, (current, at) => current.state !== 'delivered' ? current : next === 'closed' ? closeSpec(current, at) : pullRequestClosed(current, at))
+      if (change.record.state !== next) continue
       ports.changed(projectId, change)
-      closed.push({ projectId, id: record.id })
+      settled.push({ projectId, id: record.id, state: next })
     }
   }
-  return closed
+  return settled
 }
 
 /** How long after its delivery a pull request that stops merging cleanly still wakes its agent. */

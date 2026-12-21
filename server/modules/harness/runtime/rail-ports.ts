@@ -26,8 +26,8 @@ export interface RailPortDeps {
   startTurn: (conversationId: string, text: string, key: string) => void
   abort: (conversationId: string) => void
   readCi: (cwd: string, prUrl: string) => Promise<CiReading>
-  /** Whether a pull request was merged. */
-  readMerged: (cwd: string, prUrl: string) => Promise<boolean>
+  /** Where a pull request stands: merged, closed without being merged, open, or not known. */
+  readPullRequest: (cwd: string, prUrl: string) => Promise<'merged' | 'closed' | 'open' | 'unknown'>
   capacity: () => number
   changed: (projectId: string, change: SpecChange) => void
   /** A rail stands somewhere else and its Spec did not change: tell whoever shows it. */
@@ -71,9 +71,9 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
       return { state: CI[reading.state], ...(reading.headSha ? { head: reading.headSha } : {}), ...(reading.failing.length ? { detail: `Failing: ${reading.failing.join(', ')}` } : {}) }
     },
     capacity: deps.capacity,
-    async merged(projectId, prUrl) {
+    async pullRequest(projectId, prUrl) {
       const project = deps.projects().find(item => item.projectId === projectId)
-      return project ? deps.readMerged(project.path, prUrl) : false
+      return project ? deps.readPullRequest(project.path, prUrl) : 'unknown'
     },
     changed: deps.changed,
     moved: deps.moved,

@@ -126,7 +126,8 @@ export const SPEC_RULE_NAMES: readonly SpecRuleName[] = ['machine', 'keepTheBar'
 interface SpecDelivery { branch?: string; prUrl?: string; prNumber?: number; deliveredAt: string; commits: string[]; candidateHash?: string; /** Delivered with review findings that still block: the reviews ran out. */ withOpenFindings?: boolean;
   /** Delivered with changes made after the last review, when no review was left to look at them. */ unreviewedChanges?: boolean;
   /** One per repository of the Spec. `local`: the repository has no remote, so the work stays committed on its branch. */ pullRequests?: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }> }
-export interface SpecStop { rule: SpecRuleName | 'person'; reason: string; at: string }
+/** `prClosed`: its pull request was closed without being merged; the work did not go in. */
+export interface SpecStop { rule: SpecRuleName | 'person' | 'prClosed'; reason: string; at: string }
 
 export interface SpecRecord {
   schemaVersion: typeof SPEC_RECORD_SCHEMA_VERSION
@@ -678,6 +679,15 @@ export function undoDelivery(record: SpecRecord, reason: string, now: string): S
   if (record.state !== 'delivered' || !record.delivery) refuse('invalid-state', 'This Spec has no delivery to take back.')
   const { delivery: _delivery, ...rest } = record
   return touch(rest, now, { state: 'stopped', stop: { rule: 'person', reason: clean(reason, SPEC_LIMITS.reason, 'The reason') || 'The person took the delivery back.', at: now } })
+}
+/**
+ * Its pull request was closed without being merged: the delivery did not go in. The Spec stops, as if the person had
+ * taken it back, so it can be launched again (a new pull request) or discarded instead of waiting forever.
+ */
+export function pullRequestClosed(record: SpecRecord, now: string): SpecRecord {
+  if (record.state !== 'delivered' || !record.delivery) refuse('invalid-state', 'This Spec has no delivery.')
+  const { delivery: _delivery, ...rest } = record
+  return touch(rest, now, { state: 'stopped', stop: { rule: 'prClosed', reason: 'Its pull request was closed without being merged.', at: now } })
 }
 export function closeSpec(record: SpecRecord, now: string): SpecRecord {
   if (record.state !== 'delivered') refuse('invalid-state', 'Only a delivered Spec can be closed.')

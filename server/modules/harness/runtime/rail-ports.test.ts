@@ -7,7 +7,7 @@ const env = {} as BuildEnv
 let clock = Date.parse('2026-12-19T10:00:00.000Z')
 const deps = (over: Partial<RailPortDeps> = {}): RailPortDeps => ({ projects: () => [{ projectId: 'p1', path: '/repo', env }], conversationProvider: id => id === 'gone' ? null : 'claude',
   totals: () => ({ turns: 3, workedMs: 60_000, spentUsd: 1.5 }), busy: () => false, networkWaiting: () => false, quotaResumeAt: () => null, startTurn: vi.fn(), abort: vi.fn(),
-  readCi: vi.fn(async () => ({ state: 'green' as const, failing: [], headSha: 'abc' })), readMerged: vi.fn(async (_cwd: string, prUrl: string) => prUrl.endsWith('/merged')), capacity: () => 2, changed: vi.fn(), moved: vi.fn(), delivering: () => false, now: () => new Date(clock), ...over })
+  readCi: vi.fn(async () => ({ state: 'green' as const, failing: [], headSha: 'abc' })), readPullRequest: vi.fn(async (_cwd: string, prUrl: string) => prUrl.endsWith('/merged') ? 'merged' as const : prUrl.endsWith('/closed') ? 'closed' as const : 'open' as const), capacity: () => 2, changed: vi.fn(), moved: vi.fn(), delivering: () => false, now: () => new Date(clock), ...over })
 const delivered = (prUrl?: string): SpecRecord => ({ ...newIntent(1, '2026-12-19T09:00:00.000Z'), state: 'delivered', ...(prUrl ? { delivery: { prUrl, deliveredAt: '', commits: ['abc'] } } : {}) })
 
 describe('the supervisor’s eyes and hands', () => {
@@ -45,11 +45,12 @@ describe('the supervisor’s eyes and hands', () => {
     expect(await createRailPorts(deps()).ci('p1', delivered())).toEqual({ state: 'none' })
   })
 
-  it('asks whether a pull request was merged, in the project it belongs to', async () => {
+  it('asks where a pull request stands, in the project it belongs to', async () => {
     const d = deps()
-    expect(await createRailPorts(d).merged('p1', 'https://example.test/pr/merged')).toBe(true)
-    expect(d.readMerged).toHaveBeenCalledWith('/repo', 'https://example.test/pr/merged')
-    expect(await createRailPorts(d).merged('p1', 'https://example.test/pr/open')).toBe(false)
-    expect(await createRailPorts(d).merged('another-project', 'https://example.test/pr/merged')).toBe(false)
+    expect(await createRailPorts(d).pullRequest('p1', 'https://example.test/pr/merged')).toBe('merged')
+    expect(d.readPullRequest).toHaveBeenCalledWith('/repo', 'https://example.test/pr/merged')
+    expect(await createRailPorts(d).pullRequest('p1', 'https://example.test/pr/closed')).toBe('closed')
+    expect(await createRailPorts(d).pullRequest('p1', 'https://example.test/pr/open')).toBe('open')
+    expect(await createRailPorts(d).pullRequest('another-project', 'https://example.test/pr/merged')).toBe('unknown')
   })
 })

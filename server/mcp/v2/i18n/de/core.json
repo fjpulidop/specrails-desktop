@@ -123,5 +123,6 @@
   "choice.chain.dissolve": "Die Kette verschwindet; ihre Specs bleiben.",
   "hold.stopped_why.budget": "Die für diese Spec festgelegte Zeit oder die Ausgaben sind aufgebraucht. Die Arbeit liegt dort, wo sie war.",
   "hold.stopped_why.noProgress": "Derselbe Fehlschlag kam immer wieder und nichts ging voran.",
-  "hold.stopped_why.specrailsFailure": "Specrails selbst hat immer wieder versagt. Der Agent umgeht das nicht."
+  "hold.stopped_why.specrailsFailure": "Specrails selbst hat immer wieder versagt. Der Agent umgeht das nicht.",
+  "hold.stopped_why.prClosed": "Ihr Pull Request wurde ohne Merge geschlossen, die Arbeit ist also nicht eingeflossen. Starte sie erneut, um einen neuen zu öffnen, oder verwirf sie."
 }

@@ -220,7 +220,8 @@
       "personOnly": "只有人才有的东西",
       "noProgress": "没有进展",
       "specrailsFailure": "Specrails 故障",
-      "person": "你自己的决定"
+      "person": "你自己的决定",
+      "prClosed": "拉取请求已关闭"
     },
     "hint": {
       "budget": "代理在这个 Spec 上最多可以工作多久、花费多少。等待用量上限或网络的时间不计入。",
@@ -282,7 +283,8 @@
     "why": {
       "budget": "为此 Spec 设定的时间或花费已用完。它的工作保持原样。",
       "noProgress": "同一个失败反复出现，毫无进展。",
-      "specrailsFailure": "Specrails 自身持续出故障。代理不会绕过它。"
+      "specrailsFailure": "Specrails 自身持续出故障。代理不会绕过它。",
+      "prClosed": "它的拉取请求在未合并的情况下被关闭，所以工作没有并入。重新启动以打开新的拉取请求，或将其丢弃。"
     }
   },
   "log": {
@@ -557,7 +559,9 @@
       "behind": "正在同步更新…"
     },
     "resolvingDetail": "其代理正在其任务中处理。重新交付且检查通过后即可合并。",
-    "resolveAsked": "已请其代理处理:可在其任务中跟进。"
+    "resolveAsked": "已请其代理处理:可在其任务中跟进。",
+    "closed": "{{prs}} 在未合并的情况下被关闭",
+    "closedDetail": "工作没有并入。几分钟后它的 Spec 会停止：之后你可以重新启动（新的拉取请求）或丢弃它们。"
   },
   "repositories": {
     "label": "仓库",

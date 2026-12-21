@@ -220,7 +220,8 @@
       "personOnly": "Lo que solo tiene una persona",
       "noProgress": "Sin avance",
       "specrailsFailure": "Fallo de Specrails",
-      "person": "tu propia decisión"
+      "person": "tu propia decisión",
+      "prClosed": "Pull request cerrada"
     },
     "hint": {
       "budget": "Lo máximo que el agente puede trabajar y gastar en esta Spec. El tiempo esperando un límite de uso o la red no cuenta.",
@@ -282,7 +283,8 @@
     "why": {
       "budget": "Se agotó el tiempo o el gasto fijado para esta Spec. Su trabajo sigue donde estaba.",
       "noProgress": "El mismo fallo volvía una y otra vez y nada avanzaba.",
-      "specrailsFailure": "El propio Specrails seguía fallando. El agente no lo rodea."
+      "specrailsFailure": "El propio Specrails seguía fallando. El agente no lo rodea.",
+      "prClosed": "Su pull request se cerró sin fusionar, así que el trabajo no entró. Lánzala de nuevo para abrir otra, o descártala."
     }
   },
   "log": {
@@ -557,7 +559,9 @@
       "behind": "Poniéndola al día…"
     },
     "resolvingDetail": "Su agente está en ello, en su misión. Cuando vuelva a entregar y pasen las comprobaciones, se podrá fusionar.",
-    "resolveAsked": "Se lo he pedido a su agente: lo puedes seguir en su misión."
+    "resolveAsked": "Se lo he pedido a su agente: lo puedes seguir en su misión.",
+    "closed": "{{prs}} se cerró sin fusionar",
+    "closedDetail": "Su trabajo no entró. En unos minutos sus Specs se paran: después puedes relanzarlas (una pull request nueva) o descartarlas."
   },
   "repositories": {
     "label": "Repositorios",

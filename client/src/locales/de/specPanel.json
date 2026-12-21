@@ -220,7 +220,8 @@
       "personOnly": "Was nur ein Mensch hat",
       "noProgress": "Kein Fortschritt",
       "specrailsFailure": "Specrails-Fehler",
-      "person": "deine eigene Entscheidung"
+      "person": "deine eigene Entscheidung",
+      "prClosed": "Pull Request geschlossen"
     },
     "hint": {
       "budget": "Wie lange der Agent höchstens an dieser Spec arbeiten und wie viel er höchstens ausgeben darf. Wartezeit wegen eines Nutzungslimits oder des Netzes zählt nicht.",
@@ -282,7 +283,8 @@
     "why": {
       "budget": "Die für diese Spec festgelegte Zeit oder die Ausgaben sind aufgebraucht. Die Arbeit liegt dort, wo sie war.",
       "noProgress": "Derselbe Fehlschlag kam immer wieder und nichts ging voran.",
-      "specrailsFailure": "Specrails selbst hat immer wieder versagt. Der Agent umgeht das nicht."
+      "specrailsFailure": "Specrails selbst hat immer wieder versagt. Der Agent umgeht das nicht.",
+      "prClosed": "Ihr Pull Request wurde ohne Merge geschlossen, die Arbeit ist also nicht eingeflossen. Starte sie erneut, um einen neuen zu öffnen, oder verwirf sie."
     }
   },
   "log": {
@@ -557,7 +559,9 @@
       "behind": "Wird aktualisiert…"
     },
     "resolvingDetail": "Sein Agent ist dran, in seiner Mission. Sobald er erneut liefert und die Prüfungen bestehen, kann gemergt werden.",
-    "resolveAsked": "Sein Agent wurde gebeten: Du kannst es in seiner Mission verfolgen."
+    "resolveAsked": "Sein Agent wurde gebeten: Du kannst es in seiner Mission verfolgen.",
+    "closed": "{{prs}} wurde ohne Merge geschlossen",
+    "closedDetail": "Die Arbeit ist nicht eingeflossen. In wenigen Minuten werden die Specs gestoppt: Dann kannst Du sie erneut starten (ein neuer Pull Request) oder verwerfen."
   },
   "repositories": {
     "label": "Repositorys",
