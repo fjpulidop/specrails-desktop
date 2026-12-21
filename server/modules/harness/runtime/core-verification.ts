@@ -32,7 +32,8 @@ export function checkoutContentRefusal(message: string, repositories: ReadonlyAr
   if (!found) return undefined
   const absolute = found[1]!.replace(/[/\\]+$/, '')
   const repository = repositories.find(item => absolute === item.path || absolute.startsWith(item.path + sep))
-  const where = repository ? `${relative(repository.path, absolute) || '.'}${repositories.length > 1 && repository.name ? ` in ${repository.name}` : ''}` : absolute
+  // Shown with `/` on every system: it is how the agent names paths in its checkout.
+  const where = repository ? `${relative(repository.path, absolute).split(sep).join('/') || '.'}${repositories.length > 1 && repository.name ? ` in ${repository.name}` : ''}` : absolute
   return new SpecRecordError('checkout-content', `Your checkout holds ${where}, which cannot be part of the work: another Git repository, a broken or looping link, or something that is not a plain file (Core: ${message.trim()}). Move it out of the checkout (what you only read goes outside it), then call this again.`)
 }
 
