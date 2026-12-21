@@ -21,6 +21,10 @@ import type { PreviewInput } from '../core/registry'
 type Target = (ctx: V2CallContext, args: Row) => { row: ProjectRow; id: number; ref: Ref }
 const base = (row: ProjectRow): string => `/projects/${encodeURIComponent(row.id)}`
 
+/** «1 chain in …», «2 chains in …»: a list says how many it brings. */
+const counted = (ctx: V2CallContext, key: 'specs.summary.rails' | 'specs.summary.records' | 'specs.summary.chains', row: ProjectRow, count: number): string =>
+  ctx.v2.t(count === 1 ? `${key}_one` : key, { project: row.name, ...(count === 1 ? {} : { count: String(count) }) })
+
 function personOnly(ctx: V2CallContext): void {
   if (ctx.firstPartyAgent === true) throw new V2ToolError('unauthorized', ctx.v2.t('specs.error.person_only'))
 }
@@ -90,7 +94,7 @@ export function specRecordActions(target: Target) {
     const rows = Array.isArray(body.rails) ? body.rails as Row[] : []
     // While a spending limit of the project or the app is used up, no rail works: the app's own sentence says which.
     const limitSpent = typeof body.limitSpent === 'string' && body.limitSpent ? body.limitSpent : undefined
-    return result({ rails: rows.map(item => ({ ...item, ref: formatRef('spec', item.id as number, row.slug) })), capacity: body.capacity, ...(limitSpent ? { limitSpent } : {}) }, { summary: ctx.v2.t('specs.summary.rails', { project: row.name, count: String(rows.length) }), ...(limitSpent ? { warnings: [limitSpent] } : {}) })
+    return result({ rails: rows.map(item => ({ ...item, ref: formatRef('spec', item.id as number, row.slug) })), capacity: body.capacity, ...(limitSpent ? { limitSpent } : {}) }, { summary: counted(ctx, 'specs.summary.rails', row, rows.length), ...(limitSpent ? { warnings: [limitSpent] } : {}) })
   }
   /** One summary per Spec of the project that has a record; with options.conversation, only the Spec that mission is about. Anyone may ask. */
   const summaries = async (ctx: V2CallContext, args: Row): Promise<unknown> => {
@@ -107,7 +111,7 @@ export function specRecordActions(target: Target) {
       const body = await api(ctx, 'GET', `${base(row)}/spec-records`)
       rows = Array.isArray(body.records) ? body.records as Row[] : []
     }
-    return result({ records: rows.map(item => ({ ...item, ref: formatRef('spec', item.id as number, row.slug) })) }, { summary: ctx.v2.t('specs.summary.records', { project: row.name, count: String(rows.length) }) })
+    return result({ records: rows.map(item => ({ ...item, ref: formatRef('spec', item.id as number, row.slug) })) }, { summary: counted(ctx, 'specs.summary.records', row, rows.length) })
   }
   // Chains: several saved Specs in order, launched at once and built one after another on one branch.
   /** `options.specs` as numbers: a spec ref (`spec:proj/7`, `#7`) or the number itself. */
@@ -125,7 +129,7 @@ export function specRecordActions(target: Target) {
     const rows = typeof conversation === 'string' && conversation
       ? [(await api(ctx, 'GET', `${base(row)}/conversations/${encodeURIComponent(conversation)}/plan`)).chain].filter(Boolean) as Row[]
       : ((await api(ctx, 'GET', `${base(row)}/spec-chains`)).chains as Row[] | undefined) ?? []
-    return result({ chains: rows.map(chain => chainRow(row, chain)) }, { summary: ctx.v2.t('specs.summary.chains', { project: row.name, count: String(rows.length) }) })
+    return result({ chains: rows.map(chain => chainRow(row, chain)) }, { summary: counted(ctx, 'specs.summary.chains', row, rows.length) })
   }
   /** What the person does to a chain: put one together or change it, launch it, hold it, dissolve it. */
   const chainChange = async (ctx: V2CallContext, args: Row, name: string): Promise<unknown> => {

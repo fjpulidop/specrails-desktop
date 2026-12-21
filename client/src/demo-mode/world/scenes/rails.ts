@@ -19,10 +19,11 @@ const WORK: Record<number, { branch: string; pull: number; files: string[][] }> 
   51: { branch: 'spec/51-notice-preferences', pull: 134, files: [['src/notices/preferences.ts', 'src/notices/preferences.test.ts'], ['src/pages/Account.tsx', 'src/pages/Account.test.tsx']] },
   52: { branch: 'spec/52-order-status-email', pull: 134, files: [['src/notices/order-email.tsx', 'src/notices/order-email.test.tsx'], ['src/notices/order-email-text.ts', 'src/notices/order-email-text.test.ts']] },
   53: { branch: 'spec/53-send-on-change', pull: 134, files: [['src/orders/on-status-change.ts', 'src/orders/on-status-change.test.ts'], ['src/notices/queue.ts', 'src/notices/queue.test.ts']] },
+  55: { branch: 'spec/55-order-again', pull: 136, files: [['src/orders/order-again.ts', 'src/orders/order-again.test.ts'], ['src/pages/OrderList.tsx', 'src/pages/OrderList.test.tsx']] },
   54: { branch: 'spec/54-filter-orders-by-date', pull: 135, files: [['src/orders/query.ts', 'src/orders/query.test.ts'], ['src/pages/Orders.tsx', 'src/pages/Orders.test.tsx']] },
 }
 
-function script(id: number, spec: RailsSceneText['dates'], text: RailsSceneText): BuildScript {
+export function script(id: number, spec: RailsSceneText['dates'], text: RailsSceneText): BuildScript {
   const { branch, pull, files } = WORK[id]!, steps = spec.steps.length
   const proof = (criterion: number) => ({ criterionId: `C${criterion + 1}`, kind: 'test' as const, command: { command: 'npx', args: ['vitest', 'run', files[Math.min(criterion, steps - 1)]!.slice(-1)[0]!] } })
   return {
@@ -57,7 +58,7 @@ export function railsScene(language: string, now = Date.now()): Scene {
   const records = [...members, loose, payments, invoice, ...done]
 
   const say = (id: string, content: string, at: string): AgentMessage => ({ id: `${id}-end`, conversation_id: id, role: 'assistant', content, created_at: at })
-  const chain = newChain('C1', { name: text.chain, specs: members.map(record => record.id) }, id => records.find(record => record.id === id), () => undefined, ago(20))
+  const chain = newChain('K1', { name: text.chain, specs: members.map(record => record.id) }, id => records.find(record => record.id === id), () => undefined, ago(20))
   const past: Record<number, PastBuild> = {
     47: { minutes: 38, spentUsd: 1.94, checks: 'passing', log: [{ at: ago(50), code: 'started' }, { at: ago(12), code: 'waiting-ci' }, { at: ago(8), code: 'finished' }] },
     48: { minutes: 17, spentUsd: 0.86, log: [{ at: ago(58), code: 'started' }, { at: ago(41), code: 'stopped' }] },

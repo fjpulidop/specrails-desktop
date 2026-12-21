@@ -22,6 +22,7 @@ import { onBroadcast } from './world/live'
 import { demoServer } from './world/demo-server'
 import { missionWorld } from './world/mission-world'
 import { projectWorld } from './world/project-world'
+import { shareSession } from './session-bridge'
 
 // ─── 1. Install demo fetch interceptor ──────────────────────────────────────
 
@@ -171,7 +172,10 @@ const mounted = Promise.all([demoScene ? null : loadTour(), initI18n()]).then(([
 })
 
 /** The scene is on screen: the page around the demo can uncover it. */
-const ready = (): void => window.parent.postMessage({ type: 'specrails-demo:ready', scene: demoScene?.id }, '*')
+const ready = (): void => {
+  window.parent.postMessage({ type: 'specrails-demo:ready', scene: demoScene?.id }, '*')
+  shareSession()
+}
 const until = (reached: () => boolean, then: () => void): void => {
   const timer = window.setInterval(() => { if (reached()) { window.clearInterval(timer); then() } }, 120)
 }

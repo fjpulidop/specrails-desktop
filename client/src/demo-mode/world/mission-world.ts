@@ -63,9 +63,9 @@ export const missionWorld = {
     messages.set(conversation.id, rows)
   },
   /** A new mission; the open screens learn of it as from the server. `opening`: the agent's first words, written by the app. */
-  open(title: string | null, options: { projectId?: string | null; opening?: string } = {}): AgentConversation {
+  open(title: string | null, options: { projectId?: string | null; opening?: string; /** The MCP client that made it. */ client?: string } = {}): AgentConversation {
     const at = new Date().toISOString()
-    const conversation = newMission(nextId('mission'), title, at, options.projectId)
+    const conversation = { ...newMission(nextId('mission'), title, at, options.projectId), ...(options.client ? { origin: 'mcp' as const, origin_client: options.client } : {}) }
     missionWorld.add(conversation, [])
     if (options.opening) append(conversation.id, { role: 'assistant', content: options.opening })
     broadcast({ type: 'agent_conversation_created', conversationId: conversation.id })
@@ -105,8 +105,19 @@ export const missionWorld = {
   /** Every mission with a turn under way (GET …/active-turns). */
   activeTurns: (): string[] => [...live.keys()],
 
+  /** A line Specrails writes in the history: what an MCP client did. */
+  note(conversationId: string, content: Record<string, unknown>): void {
+    const row = append(conversationId, { role: 'system', content: JSON.stringify(content) })
+    broadcast({ type: 'agent_system_row', conversationId, messageId: row.id, ...content })
+  },
+  /** The mission gets its name, on every screen. */
+  name(conversationId: string, title: string): void {
+    missionWorld.update(conversationId, { title })
+    broadcast({ type: 'agent_title', conversationId, title })
+  },
+
   /** The person writes: the message is stored and `reply` plays once the turn before it has ended. */
-  person(conversationId: string, text: string, queueId: string | undefined, reply: (stage: TurnStage) => Promise<void>): { queued: boolean; message?: AgentMessage } {
+  person(conversationId: string, text: string, queueId: string | undefined, reply: (stage: TurnStage) => Promise<void>, surface?: AgentMessage['surface']): { queued: boolean; message?: AgentMessage } {
     if (missionWorld.busy(conversationId)) {
       const key = queueId ?? nextId('queue')
       broadcast({ type: 'agent_queued', conversationId, queueId: key, text })
@@ -116,7 +127,7 @@ export const missionWorld = {
       })
       return { queued: true }
     }
-    const message = append(conversationId, { role: 'user', content: text, delivery_status: 'delivered', ...(queueId ? { queue_id: queueId } : {}) })
+    const message = append(conversationId, { role: 'user', content: text, delivery_status: 'delivered', ...(queueId ? { queue_id: queueId } : {}), ...(surface ? { surface } : {}) })
     enqueue(conversationId, reply)
     return { queued: false, message }
   },
@@ -170,8 +181,7 @@ async function playTurn(conversationId: string, mine: number, play: (stage: Turn
     },
     plan(steps) {
       const at = new Date().toISOString()
-      const row = append(conversationId, { role: 'system', content: JSON.stringify({ kind: 'mission-plan', v: 2, title: null, steps: steps.map(step => ({ ...step, helpers: [] })), at }) })
-      broadcast({ type: 'agent_system_row', conversationId, messageId: row.id, ...(JSON.parse(row.content) as Record<string, unknown>) })
+      missionWorld.note(conversationId, { kind: 'mission-plan', v: 2, title: null, steps: steps.map(step => ({ ...step, helpers: [] })), at })
     },
   }
   try {

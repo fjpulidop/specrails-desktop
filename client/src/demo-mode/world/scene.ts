@@ -12,6 +12,7 @@ import type { AgentConversation, AgentMessage } from '../../features/missions/li
 import type { DesktopProject } from '../../hooks/useDesktop'
 import type { ToolStep, TurnStage } from './mission-world'
 import type { SpendingSeed } from './spending-world'
+import type { SessionScript } from './agent-session'
 
 /** One step of a build: what the agent does, and what it leaves proven. */
 interface BuildStep {
@@ -68,6 +69,11 @@ export interface Scene {
   /** Repositories (owner/name) already on this computer, and where. */
   onDisk?: Record<string, string>
   spending?: SpendingSeed
+  /** A coding agent outside the app that works through its MCP server. */
+  session?: SessionScript
+  /** Given when the scene opens: how an Intent is written down outside the visitor's own turns. */
+  defines?: (define: SceneTurn['define']) => void
+  language?: string
   /** What the scripted agent answers to whatever the visitor writes. */
   reply: string | ((turn: SceneTurn) => Promise<void>)
 }

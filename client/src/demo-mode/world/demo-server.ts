@@ -7,6 +7,8 @@
 import { SpecChainError } from '../../../../server/modules/specs/domain/spec-chain'
 import { amend, boardStatus, closeSpec, discardSpec, decideAmendment, followCardMove, restoreSpec, setRepositories, setRule, SpecRecordError, type BoardStatus, type SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
 import { demoSpecRules } from '../fixtures/specs'
+import { agentSession } from './agent-session'
+import { inboxNow } from './inbox-world'
 import { broadcast } from './live'
 import { missionWorld } from './mission-world'
 import { buildWorld, deliver, DemoRefusal, RAIL_CAPACITY } from './build-world'
@@ -169,6 +171,8 @@ const routes: Array<[method: string, path: string, handler: Handler]> = [
   }],
   ['PATCH', `${mission}/messages/([^/]+)/intent`, ([id, message], body) => ({ message: missionWorld.decide(id!, message!, body as unknown as Parameters<typeof missionWorld.decide>[2]) ?? missing('message_not_found') })],
 
+  ['GET', '/api/inbox', () => inboxNow()],
+
   // ── Missions ──
   ['GET', '/api/agent/conversations', (_params, _body, query) => ({ conversations: missionWorld.list().filter(item => query.get('archiveScope') === 'archived' ? item.archivedAt : !item.archivedAt) })],
   ['POST', '/api/agent/conversations', (_params, body) => ({ conversation: missionWorld.open(null, {
@@ -213,6 +217,8 @@ export const demoServer = {
     specWorld.reset(next.records, demoSpecRules)
     buildWorld.reset(next.builds, { pace: scenePace, shared: chainWorld.shared, ...(next.past ? { past: next.past } : {}) })
     chainWorld.reset(next.chains ?? [], { pace: scenePace })
+    next.defines?.(define)
+    agentSession.reset(next.session, { pace: scenePace, ...(next.language ? { language: next.language } : {}) })
     // Whatever changes a Spec, the open screens learn it as they do from the server.
     watching = specWorld.onChange(record => {
       broadcast({ type: 'spec_record_updated', projectId: projectWorld.homeOf(record.id), ticketId: record.id, summary: summarize(record) })

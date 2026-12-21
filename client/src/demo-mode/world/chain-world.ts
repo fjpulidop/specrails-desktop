@@ -97,7 +97,7 @@ export const chainWorld = {
     const chain = [...chains.values()].find(item => item.conversationId === conversationId)
     return chain ? view(chain) : null
   },
-  create: (input: ChainInput) => view(write(newChain(`C${chains.size + 1}`, input, find, taken, now()))),
+  create: (input: ChainInput) => view(write(newChain(`K${chains.size + 1}`, input, find, taken, now()))),
   change: (id: string, input: ChainInput) => view(write(changeChain(load(id), input, find, taken, now()))),
   launch(id: string, given: { rules?: Record<string, unknown>; engine?: unknown }) {
     const chain = given.engine === undefined ? load(id) : changeChain(load(id), { engine: given.engine }, find, taken, now())
