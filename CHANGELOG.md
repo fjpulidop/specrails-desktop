@@ -1,5 +1,25 @@
 # Changelog
 
+## [4.1.0](https://github.com/fjpulidop/specrails-desktop/compare/v4.0.0...v4.1.0) (2026-12-21)
+
+
+### Features
+
+* **specs:** answer a question the reader asked, or leave it to the agent ([9229c9b](https://github.com/fjpulidop/specrails-desktop/commit/9229c9b111d6417df6025cb846d64f78ad7870b1))
+* **specs:** deliver again what was put right after a live delivery ([cc685db](https://github.com/fjpulidop/specrails-desktop/commit/cc685db0544722166736ef2fab16596ebbe4b668))
+* **specs:** deliver again what was put right after a live delivery ([a60b455](https://github.com/fjpulidop/specrails-desktop/commit/a60b4552e0e95fb3d39c3d9f6a3ac8e4259a6285))
+
+
+### Bug Fixes
+
+* **projects:** a context folder stays a folder when Git appears in it ([6a38527](https://github.com/fjpulidop/specrails-desktop/commit/6a38527fa74214a1af88d77dbfffbb28547100b5))
+* **rails:** a live delivery takes no place from the rails ([9eb05ce](https://github.com/fjpulidop/specrails-desktop/commit/9eb05ce93e1bb8c4484c44c1a562aa21fb942633))
+* **rails:** live deliveries take no place; answer the reader's questions ([10e28f5](https://github.com/fjpulidop/specrails-desktop/commit/10e28f556a71ea63d7eab8ca99015b2b93ea312a))
+* **specs:** a delivery opens its check even at the same instant as its review ([78797fb](https://github.com/fjpulidop/specrails-desktop/commit/78797fba76bc6c4c1dd211b4919351c390d5d0f4))
+* **specs:** a Spec says which repositories it is built in ([1abfccb](https://github.com/fjpulidop/specrails-desktop/commit/1abfccbde66f400e5b8d9042545f9584c8843792))
+* **specs:** a Spec says which repositories it is built in ([53261c1](https://github.com/fjpulidop/specrails-desktop/commit/53261c18623b472d44ecbd25922510eade99bb8b))
+* **specs:** one place to choose a Spec's repositories ([4dc471c](https://github.com/fjpulidop/specrails-desktop/commit/4dc471c6707afdae1588ea9f98bffd536cd790d7))
+
 ## [4.0.0](https://github.com/fjpulidop/specrails-desktop/compare/v3.10.1...v4.0.0) (2026-12-20)
 
 
