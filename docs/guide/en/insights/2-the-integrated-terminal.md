@@ -4,11 +4,13 @@ The integrated terminal gives you a shell of your own next to your missions and 
 
 ## Open it
 
-Press **Cmd+J** (**Ctrl+J** on Windows and Linux) or use the toggle at the right end of the status bar. You can keep up to ten sessions per project, each in its own tab that you can rename. They start in the project folder with your shell profile, and keep running when you hide the panel, switch tabs or switch projects; only closing a session ends it. The panel's state is remembered per project, and **Cmd+F** searches the scrollback.
+Outside a mission, press **Cmd+J** (**Ctrl+J** on Windows and Linux) or use the toggle at the right end of the status bar. You can keep up to ten sessions per project, each in its own tab that you can rename. These start in the project folder with your shell profile, and keep running when you hide the panel, switch tabs or switch projects; only closing a session ends it. The panel's state is remembered per project, and **Cmd+F** searches the scrollback.
+
+Inside a mission the terminal is a tab of the mission, not a bottom panel, and the status bar has no toggle. Use the terminal button in the mission's title bar, or **Cmd+J** (**Ctrl+J**) to switch between the terminal and the conversation. **+** opens another one, double-clicking a tab renames it, and closing it ends its session. While the mission is building a Spec, new terminals start in that Spec's checkout; otherwise in the project folder. Mission tabs are not restored after you quit the app. The **▶** button on a command in a reply runs it right there and shows its output in a box under it, where you can stop it or open it in a terminal tab.
 
 ## Confirm the directory
 
-Check the selected project, repository and current directory before running a command. In a multi-repository project, similar relative paths can refer to different code. A terminal tab does not follow a Spec's checkout: to look at what an agent is building, `cd` into that checkout.
+Check the selected project, repository and current directory before running a command. In a multi-repository project, similar relative paths can refer to different code. A terminal opened outside a mission does not follow a Spec's checkout: to look at what an agent is building, `cd` into that checkout.
 
 Use the project's documented development and verification commands. Keep long-running services visible, and stop the process you started when it is no longer needed.
 

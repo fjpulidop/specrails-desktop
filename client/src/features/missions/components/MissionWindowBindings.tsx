@@ -5,6 +5,7 @@ import { useAgentChat } from '../context/AgentChatContext'
 import { useAgentWorkspace } from '../context/AgentWorkspaceContext'
 import { useMissionWindows } from '../context/MissionWindowsContext'
 import { useDesktop } from '../../../hooks/useDesktop'
+import { getMissionTerminalTabs, restoreMissionTerminalTabs } from '../lib/mission-terminal-tabs'
 import { captureComposerDraft, restoreComposerDraft } from '../lib/agent-composer-drafts'
 import { missionTransferBlocked, readMissionScroll, restoreMissionView, readMissionCode, saveMissionCode } from '../lib/mission-view-state'
 import type { MissionWindowTarget, MissionWindowSnapshot } from '../lib/mission-windows'
@@ -53,7 +54,7 @@ export function MissionWindowBindings() {
         version: 1, ...target, capturedAt: Date.now(),
         composer: captureComposerDraft(target.conversationId),
         scroll: readMissionScroll(target.conversationId),
-        workspace: { ...workspace.captureWorkspace(), ...(target.projectId ? {
+        workspace: { ...workspace.captureWorkspace(), terminalTabs: getMissionTerminalTabs(target.conversationId), ...(target.projectId ? {
           codeSelection: readMissionCode(target.projectId, target.conversationId),
           terminal: (({ activeId, visibility, userHeight }) => ({ activeId, visibility, userHeight }))(terminals.getState(target.projectId)),
         } : {}) },
@@ -73,6 +74,7 @@ export function MissionWindowBindings() {
       lastConversation.current = target.conversationId
       workspaceCache.set(target.conversationId, snapshot.workspace)
       restoreComposerDraft(target.conversationId, snapshot.composer)
+      restoreMissionTerminalTabs(target.conversationId, snapshot.workspace.terminalTabs)
       if (target.projectId) {
         if (snapshot.workspace.codeSelection) saveMissionCode(target.projectId, target.conversationId, snapshot.workspace.codeSelection)
         if (snapshot.workspace.terminal) {

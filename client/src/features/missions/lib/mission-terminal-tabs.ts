@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { createContext, useSyncExternalStore } from 'react'
 
 /** A terminal tab of a mission: `sessionId` is the identity, `name` is only a label (two tabs may share one). */
 export interface MissionTerminalTab { sessionId: string; name: string }
@@ -14,6 +14,11 @@ export interface MissionTerminalTabsState {
 const EMPTY: MissionTerminalTabsState = { tabs: [], active: null, counter: 0 }
 const states = new Map<string, MissionTerminalTabsState>()
 const listeners = new Set<() => void>()
+/** Sessions already seen alive: only those can be found "ended". A tab brought from another window waits for its session. */
+const seen = new Set<string>()
+
+/** True inside a mission column, where a terminal opens as a tab instead of in the bottom panel. */
+export const MissionTerminalHostContext = createContext(false)
 
 function set(conversationId: string, next: MissionTerminalTabsState) {
   if (next.tabs.length === 0 && next.counter === 0) states.delete(conversationId)
@@ -64,12 +69,27 @@ export function removeMissionTerminalTab(conversationId: string, sessionId: stri
 /** Drops tabs whose session no longer exists (it ended on its own). */
 export function pruneMissionTerminalTabs(conversationId: string, liveSessionIds: ReadonlySet<string>) {
   for (const tab of getMissionTerminalTabs(conversationId).tabs) {
-    if (!liveSessionIds.has(tab.sessionId)) removeMissionTerminalTab(conversationId, tab.sessionId)
+    if (liveSessionIds.has(tab.sessionId)) seen.add(tab.sessionId)
+    else if (seen.has(tab.sessionId)) removeMissionTerminalTab(conversationId, tab.sessionId)
   }
+}
+
+/** Takes over the tabs of a mission moved from another window; anything malformed is ignored. */
+export function restoreMissionTerminalTabs(conversationId: string, value: unknown) {
+  const snapshot = value as Partial<MissionTerminalTabsState> | null | undefined
+  if (!snapshot || !Array.isArray(snapshot.tabs)) return
+  const tabs = snapshot.tabs.filter(tab => typeof tab?.sessionId === 'string' && typeof tab.name === 'string')
+  tabs.forEach(tab => seen.delete(tab.sessionId))
+  set(conversationId, {
+    tabs,
+    active: tabs.some(tab => tab.sessionId === snapshot.active) ? snapshot.active! : null,
+    counter: tabs.length === 0 ? 0 : Math.max(Number.isInteger(snapshot.counter) ? snapshot.counter! : 0, tabs.length),
+  })
 }
 
 export function resetMissionTerminalTabsForTests() {
   states.clear()
+  seen.clear()
   listeners.forEach(fn => fn())
 }
 

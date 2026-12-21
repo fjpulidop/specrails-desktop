@@ -19,6 +19,8 @@ export interface MissionWindowSnapshot extends MissionWindowTarget {
     browserOwnerId?: string | null
     browserUrl?: string | null
     codeSelection?: { path: string | null; repositoryId: string | null }
+    /** The mission's terminal tabs; their sessions live on the server. */
+    terminalTabs?: import('./mission-terminal-tabs').MissionTerminalTabsState
     terminal?: { activeId: string | null; visibility: 'hidden' | 'restored' | 'maximized'; userHeight: number }
   }
 }

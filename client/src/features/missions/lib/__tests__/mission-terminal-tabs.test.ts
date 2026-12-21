@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   activateMissionTerminalTab, addMissionTerminalTab, getMissionTerminalTabs, nextMissionTerminalName,
-  pruneMissionTerminalTabs, removeMissionTerminalTab, renameMissionTerminalTab, resetMissionTerminalTabsForTests,
+  pruneMissionTerminalTabs, removeMissionTerminalTab, renameMissionTerminalTab, resetMissionTerminalTabsForTests, restoreMissionTerminalTabs,
 } from '../mission-terminal-tabs'
 
 describe('mission terminal tabs', () => {
@@ -46,8 +46,18 @@ describe('mission terminal tabs', () => {
     expect(getMissionTerminalTabs('B').tabs.map(t => t.sessionId)).toEqual(['b1'])
   })
 
+  it('takes over the tabs of a moved mission and waits for their sessions', () => {
+    restoreMissionTerminalTabs('A', { tabs: [{ sessionId: 'a1', name: 'build' }], active: 'a1', counter: 3 })
+    pruneMissionTerminalTabs('A', new Set())
+    expect(getMissionTerminalTabs('A')).toEqual({ tabs: [{ sessionId: 'a1', name: 'build' }], active: 'a1', counter: 3 })
+    expect(addMissionTerminalTab('A', 'a2').name).toBe('4')
+    restoreMissionTerminalTabs('B', undefined)
+    expect(getMissionTerminalTabs('B').tabs).toEqual([])
+  })
+
   it('prunes tabs whose session ended', () => {
     addMissionTerminalTab('A', 'a1'); addMissionTerminalTab('A', 'a2')
+    pruneMissionTerminalTabs('A', new Set(['a1', 'a2']))
     pruneMissionTerminalTabs('A', new Set(['a2']))
     expect(getMissionTerminalTabs('A').tabs.map(t => t.sessionId)).toEqual(['a2'])
   })

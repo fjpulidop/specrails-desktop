@@ -768,8 +768,16 @@
     }
   },
   "runCommand": {
+    "copy": "复制输出",
     "run": "在终端中运行:{{command}}",
-    "started": "正在终端中运行"
+    "started": "正在终端中运行",
+    "running": "运行中…",
+    "done": "已完成",
+    "failed": "以代码 {{code}} 结束",
+    "stopped": "已停止",
+    "stop": "停止命令",
+    "open": "在终端中打开",
+    "output": "{{command}} 的输出"
   },
   "appTests": {
     "title": "应用测试",

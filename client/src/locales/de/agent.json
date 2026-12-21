@@ -768,8 +768,16 @@
     }
   },
   "runCommand": {
+    "copy": "Ausgabe kopieren",
     "run": "In einem Terminal ausführen: {{command}}",
-    "started": "Läuft im Terminal"
+    "started": "Läuft im Terminal",
+    "running": "Läuft…",
+    "done": "Beendet",
+    "failed": "Mit Code {{code}} beendet",
+    "stopped": "Angehalten",
+    "stop": "Befehl anhalten",
+    "open": "Im Terminal öffnen",
+    "output": "Ausgabe von {{command}}"
   },
   "appTests": {
     "title": "App-Tests",

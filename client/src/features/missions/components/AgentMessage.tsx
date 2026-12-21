@@ -1,4 +1,4 @@
-import { Children, isValidElement, memo, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react'
+import { Children, isValidElement, memo, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type ReactNode, useContext } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { AlertCircle, AtSign, Bot, BriefcaseBusiness, Check, Copy, Download, File, FileText, GitPullRequest, Hash, Image as ImageIcon, Loader2, Paperclip, Play, Sparkles, type LucideIcon } from 'lucide-react'
@@ -18,6 +18,10 @@ import { extractAgentOptions } from './agent-options'
 import { promoteAgentProtocolFences } from './agent-fence-promotion'
 import { FEATURE_TERMINAL_PANEL } from '../../../lib/feature-flags'
 import { useDesktop } from '../../../hooks/useDesktop'
+import { MissionTerminalHostContext } from '../lib/mission-terminal-tabs'
+import { commandRunKey, CommandMessageContext, startCommandRun } from '../lib/mission-command-runs'
+import { MissionCommandOutput } from './MissionCommandOutput'
+import { useCopyFeedback } from '../hooks/useCopyFeedback'
 import { useTerminals } from '../../terminals/context/TerminalsContext'
 import { useMissionCommandTarget } from '../context/MissionCommandContext'
 import { commandTerminalName, runnableCommand } from '../lib/run-command'
@@ -60,29 +64,6 @@ export const MISSION_MARKDOWN_CLASS = cn(
 
 const MD = MISSION_MARKDOWN_CLASS
 
-/** Clipboard write with a short-lived "copied" flag (announced, not just drawn). */
-function useCopyFeedback(): { copied: boolean; failed: boolean; copy: (text: string) => Promise<void> } {
-  const [copied, setCopied] = useState(false)
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
-  const [failed, setFailed] = useState(false)
-  const copy = async (text: string): Promise<void> => {
-    if (timer.current) clearTimeout(timer.current)
-    try {
-      await navigator.clipboard.writeText(text)
-      setFailed(false)
-      setCopied(true)
-      timer.current = setTimeout(() => setCopied(false), 1500)
-    } catch {
-      // Clipboard unavailable: say so instead of silently doing nothing.
-      setCopied(false)
-      setFailed(true)
-      timer.current = setTimeout(() => setFailed(false), 1500)
-    }
-  }
-  return { copied, failed, copy }
-}
-
 function CopyButton({ text, timestampIso }: { text: string; timestampIso?: string }) {
   const { t } = useTranslation('agent')
   const { copied, failed, copy } = useCopyFeedback()
@@ -122,11 +103,20 @@ function RunCommandButton({ command }: { command: string }) {
   const target = useMissionCommandTarget()
   const { activeProjectId } = useDesktop()
   const terminals = useTerminals()
+  const inMissionColumn = useContext(MissionTerminalHostContext)
+  const messageId = useContext(CommandMessageContext)
   const [state, setState] = useState<'idle' | 'busy' | 'started'>('idle')
   // The terminal panel shows the active project's terminals: run only where the person will see it.
   if (!FEATURE_TERMINAL_PANEL || !target || target.projectId !== activeProjectId) return null
+  if (inMissionColumn && messageId === null) return null
   const run = async () => {
     setState('busy')
+    // In a mission column the output shows in a box under the block; elsewhere in the bottom panel.
+    if (inMissionColumn) {
+      await startCommandRun(terminals, commandRunKey(target.conversationId, messageId ?? '', command), target.conversationId, target.projectId, command)
+      setState('idle')
+      return
+    }
     const session = await terminals.createAndType(target.projectId, `${command}\n`, { name: commandTerminalName(command), conversationId: target.conversationId })
     if (session) terminals.setVisibility(target.projectId, 'restored')
     setState(session ? 'started' : 'idle')
@@ -164,6 +154,9 @@ function AgentCodeBlock({ children }: { children?: ReactNode }) {
   const language = /language-([\w+#.-]+)/.exec(codeClass)?.[1] ?? null
   const source = isValidElement<{ children?: ReactNode }>(child) ? Children.toArray(child.props.children).map((part) => (typeof part === 'string' ? part : '')).join('') : ''
   const command = runnableCommand(language, source)
+  const target = useMissionCommandTarget()
+  const inMissionColumn = useContext(MissionTerminalHostContext)
+  const messageId = useContext(CommandMessageContext)
   const label = copied ? t('copied') : failed ? t('header.copyFailed') : t('copyCode')
   return (
     <div className="group/code relative" data-testid="agent-code-block">
@@ -178,13 +171,20 @@ function AgentCodeBlock({ children }: { children?: ReactNode }) {
         onClick={() => void copy(preRef.current?.textContent ?? '')}
         aria-label={label}
         title={label}
-        className="absolute right-1.5 top-1 flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-background/60 hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary group-hover/code:opacity-100"
+        // A command's copy sits beside its Run button and stays in view; other blocks show it on hover.
+        className={cn(
+          'absolute right-1.5 top-1 flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-opacity hover:bg-background/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary',
+          !command && 'opacity-0 focus-visible:opacity-100 group-hover/code:opacity-100',
+        )}
         data-agent-interactive
       >
         {copied ? <Check className="h-3.5 w-3.5 text-accent-success" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
         <span className="sr-only" role="status">{copied ? t('copied') : ''}</span>
       </button>
       <pre ref={preRef} style={{ paddingTop: '1.75rem' }}>{children}</pre>
+      {command && inMissionColumn && target && messageId !== null && (
+        <MissionCommandOutput runKey={commandRunKey(target.conversationId, messageId, command)} conversationId={target.conversationId} />
+      )}
     </div>
   )
 }
@@ -702,7 +702,9 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
   return (
     <article aria-label={t('message.agent')} aria-busy={streaming || undefined} className="group flex flex-col gap-1">
       <div className={cn('max-w-full', MD)}>
-        <MessageMarkdown body={body} streaming={!!streaming} remarkPlugins={remarkPlugins} components={markdownComponents} />
+        <CommandMessageContext.Provider value={streaming ? null : messageId ?? ''}>
+          <MessageMarkdown body={body} streaming={!!streaming} remarkPlugins={remarkPlugins} components={markdownComponents} />
+        </CommandMessageContext.Provider>
       </div>
       <AgentReplyAttachments conversationId={conversationId} attachments={attachments} />
       {!streaming && cardBlocks.map((block) => {

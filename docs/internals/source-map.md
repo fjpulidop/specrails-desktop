@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1342 source/build files. Nearby tests are linked where names
+Includes 1346 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -399,6 +399,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [CostBreakdownDetails.tsx](../../client/src/features/missions/components/CostBreakdownDetails.tsx)
 - [MissionAskDialog.tsx](../../client/src/features/missions/components/MissionAskDialog.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionAskDialog.test.tsx)
 - [MissionAttentionMark.tsx](../../client/src/features/missions/components/MissionAttentionMark.tsx)
+- [MissionCommandOutput.tsx](../../client/src/features/missions/components/MissionCommandOutput.tsx)
 - [MissionConversationMenu.tsx](../../client/src/features/missions/components/MissionConversationMenu.tsx)
 - [MissionHome.tsx](../../client/src/features/missions/components/MissionHome.tsx)
 - [MissionHomeHeader.tsx](../../client/src/features/missions/components/MissionHomeHeader.tsx) · [test](../../client/src/features/missions/components/__tests__/MissionHomeHeader.test.tsx)
@@ -462,6 +463,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [useAgentLive.ts](../../client/src/features/missions/hooks/useAgentLive.ts)
 - [useAgentRefActions.ts](../../client/src/features/missions/hooks/useAgentRefActions.ts)
+- [useCopyFeedback.ts](../../client/src/features/missions/hooks/useCopyFeedback.ts)
 - [useMissionPlaceSync.ts](../../client/src/features/missions/hooks/useMissionPlaceSync.ts)
 - [useMissionReplyNotifications.ts](../../client/src/features/missions/hooks/useMissionReplyNotifications.ts)
 - [useNewSinceAway.ts](../../client/src/features/missions/hooks/useNewSinceAway.ts) · [test](../../client/src/features/missions/hooks/__tests__/useNewSinceAway.test.ts)
@@ -483,6 +485,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [fuzzy-match.ts](../../client/src/features/missions/lib/fuzzy-match.ts)
 - [live-store.ts](../../client/src/features/missions/lib/live-store.ts) · [test](../../client/src/features/missions/lib/__tests__/live-store.test.ts)
 - [message-intents.ts](../../client/src/features/missions/lib/message-intents.ts)
+- [mission-command-runs.ts](../../client/src/features/missions/lib/mission-command-runs.ts)
 - [mission-cost.ts](../../client/src/features/missions/lib/mission-cost.ts)
 - [mission-run-state.ts](../../client/src/features/missions/lib/mission-run-state.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-run-state.test.ts)
 - [mission-search.ts](../../client/src/features/missions/lib/mission-search.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-search.test.ts)
@@ -492,6 +495,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mission-split-storage.ts](../../client/src/features/missions/lib/mission-split-storage.ts)
 - [mission-split-tree.ts](../../client/src/features/missions/lib/mission-split-tree.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-split-tree.test.ts)
 - [mission-tab-rename.ts](../../client/src/features/missions/lib/mission-tab-rename.ts)
+- [mission-terminal-actions.ts](../../client/src/features/missions/lib/mission-terminal-actions.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-terminal-actions.test.ts)
 - [mission-terminal-tabs.ts](../../client/src/features/missions/lib/mission-terminal-tabs.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-terminal-tabs.test.ts)
 - [mission-unstarted.ts](../../client/src/features/missions/lib/mission-unstarted.ts) · [test](../../client/src/features/missions/lib/__tests__/mission-unstarted.test.ts)
 - [mission-usage.ts](../../client/src/features/missions/lib/mission-usage.ts)

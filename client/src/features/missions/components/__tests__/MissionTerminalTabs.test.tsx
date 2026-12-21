@@ -21,7 +21,7 @@ vi.mock('../../../terminals/components/terminal/TerminalViewport', () => ({
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string, o?: { name?: string }) => o?.name ? `${k}:${o.name}` : k }) }))
 
 import { MissionTerminalTabs, useMissionTerminalActions } from '../MissionTerminalTabs'
-import { resetMissionTerminalTabsForTests } from '../../lib/mission-terminal-tabs'
+import { addMissionTerminalTab, resetMissionTerminalTabsForTests } from '../../lib/mission-terminal-tabs'
 
 function Harness({ id }: { id: string }) {
   const a = useMissionTerminalActions(id, 'p1')
@@ -36,6 +36,33 @@ const wrap = (n: ReactNode) => n
 
 describe('MissionTerminalTabs', () => {
   beforeEach(() => { resetMissionTerminalTabsForTests(); sessions.length = 0; vi.clearAllMocks() })
+
+  it('renames the mission by double-clicking its tab; Escape and an empty name keep it', () => {
+    act(() => { addMissionTerminalTab('a', 's1') })
+    const onRename = vi.fn()
+    render(<MissionTerminalTabs conversationId="a" projectId="p1" missionName="Login" onRenameMission={onRename}><div>chat</div></MissionTerminalTabs>)
+    const edit = (value: string, key: string) => {
+      fireEvent.doubleClick(screen.getByText('Login'))
+      const input = screen.getByRole('textbox')
+      expect(input).toHaveValue('Login')
+      fireEvent.change(input, { target: { value } })
+      fireEvent.keyDown(input, { key })
+    }
+    edit('Otro', 'Escape')
+    edit('   ', 'Enter')
+    expect(onRename).not.toHaveBeenCalled()
+    edit('Registro', 'Enter')
+    expect(onRename).toHaveBeenCalledWith('Registro')
+  })
+
+  it('names the mission tab after the mission, or generically while it has no title', () => {
+    act(() => { addMissionTerminalTab('a', 's1') })
+    const view = (name: string | null) => <MissionTerminalTabs conversationId="a" projectId="p1" missionName={name}><div>chat</div></MissionTerminalTabs>
+    const { rerender } = render(view('Arreglar el login'))
+    expect(screen.getAllByRole('tab')[0]).toHaveTextContent('Arreglar el login')
+    rerender(view('  '))
+    expect(screen.getAllByRole('tab')[0]).toHaveTextContent('terminalTabs.mission')
+  })
 
   it('shows no tabs until the button is pressed, then Mission + "1" with the terminal active; the other mission is untouched (C11, C13)', async () => {
     render(wrap(<><Harness id="A" /><Harness id="B" /></>))

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { EventEmitter } from 'events'
 import fs from 'fs'
 import os from 'os'
@@ -256,6 +256,23 @@ describe('TerminalManager lifecycle', () => {
     // The output stays readable for a client attaching just after the exit (tombstone).
     expect(tm.getTombstone(meta.id, '__app__')).toMatchObject({ code: 7 })
   }, 10_000)
+
+  it('holds the output of a program that ends before its first viewer', async () => {
+    const exits: unknown[] = []
+    const meta = tm.create('__app__', {
+      cwd: os.tmpdir(), holdForViewer: true,
+      command: { file: process.execPath, args: ['-e', 'process.stdout.write("held-output")'] },
+      onExit: (exit) => exits.push(exit),
+    })
+    await vi.waitFor(() => expect(exits).toHaveLength(1), { timeout: 10_000 })
+    const sent: string[] = []
+    const ws = { readyState: 1, send: (d: unknown) => sent.push(String(d)), close: () => {} }
+    expect(tm.attach(meta.id, ws as never)).not.toBeNull()
+    expect(sent[0]).toContain('held-output')
+    expect(sent.at(-1)).toContain('"type":"exit"')
+    expect(tm.listForProject('__app__')).toHaveLength(0)
+    expect(tm.attach(meta.id, ws as never)).toBeNull()
+  })
 
   it('reports a killed program to onExit too', async () => {
     const exits: Array<{ code: number | null; signal: number | null }> = []

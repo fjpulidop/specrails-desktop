@@ -53,6 +53,7 @@ import { useNewSinceAway } from '../hooks/useNewSinceAway'
 import { NewSinceAwayDivider } from './NewSinceAwayDivider'
 import { isUnstartedMission } from '../lib/mission-unstarted'
 import { MissionHome } from './MissionHome'
+import { notifyError } from '../../../lib/notify-error'
 
 // Foreign/unparseable system rows are skipped (never render raw JSON); warn
 // once per row id so a corrupt row doesn't spam on every re-render.
@@ -87,7 +88,7 @@ function isSilentSystemRow(content: string): boolean {
 
 export function AgentConversationView({ variant }: { variant: 'floating' | 'inline' }) {
   const { t } = useTranslation('agent')
-  const { active } = useAgentChat()
+  const { active, renameConversation } = useAgentChat()
   const windows = useMissionWindows()
   const revision = useMissionViewRevision(active?.id ?? '__new-mission__')
   const transfer = windows.transfers.find(item => item.conversationId === active?.id)
@@ -104,7 +105,9 @@ export function AgentConversationView({ variant }: { variant: 'floating' | 'inli
   const frozen = !!active && !windows.isEditable(active.id)
   return <div className="relative flex h-full min-h-0 flex-col" inert={frozen || undefined} aria-busy={frozen || undefined}>
     <MissionCommandProvider target={active?.id && active.pinned_project_id ? { projectId: active.pinned_project_id, conversationId: active.id } : null}>
-      <MissionTerminalTabs conversationId={variant === 'inline' ? active?.id ?? null : null} projectId={active?.pinned_project_id ?? null}>
+      <MissionTerminalTabs conversationId={variant === 'inline' ? active?.id ?? null : null} projectId={active?.pinned_project_id ?? null} missionName={active?.title} onRenameMission={(name) => {
+        if (active) renameConversation(active.id, name).catch(() => notifyError(t('header.renameFailed')))
+      }}>
         <AgentConversationContent key={`${active?.id ?? '__new-mission__'}:${revision}`} variant={variant} />
       </MissionTerminalTabs>
     </MissionCommandProvider>
