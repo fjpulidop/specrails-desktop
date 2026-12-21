@@ -1,54 +1,29 @@
 /**
  * Demo entry point — replaces main.tsx for the static demo build.
  *
- * Boots the app in read-only demo mode:
- * - Patches window.fetch to return static fixtures (no backend needed)
- * - Mocks WebSocket so SharedWebSocketProvider connects silently
+ * Boots the real app with no backend:
+ * - Patches window.fetch: a scene's in-memory server (`world/`), static fixtures otherwise
+ * - Mocks WebSocket: what the scene does reaches the screens as the server's own messages
  * - Skips token-based auth entirely
  * - Listens for postMessage from parent (specrails-web DesktopShowcase) for navigation
  */
 
+// First: it sets what the app's modules read while they load.
+import { demoScene } from './boot'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { HashRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router-dom'
 import '../globals.css'
-import './tour/tour.css'
 import App from '../App'
 import { installDemoFetchInterceptor, DEMO_PROJECT } from './demo-api'
-import { TourCursor, TourOverlay, startTour } from './tour'
+import { initI18n } from '../lib/i18n'
+import { requestOpenMission } from '../lib/mission-events'
+import { onBroadcast } from './world/live'
+import { missionWorld } from './world/mission-world'
 
 // ─── 1. Install demo fetch interceptor ──────────────────────────────────────
 
 installDemoFetchInterceptor()
-
-// ─── Clean localStorage + force dashboard route ─────────────────────────────
-// Prior demo runs may have persisted a saved route, the last-active project id,
-// spec ordering, sidebar pin state, etc. None of that should survive across
-// demo loads — the demo must always open on the Board with a stable layout.
-try {
-  localStorage.removeItem('specrails-desktop:routeMemory')
-  localStorage.removeItem('specrails-desktop:activeProjectId')
-  // Clear any spec-order keys from previous runs
-  for (let i = localStorage.length - 1; i >= 0; i--) {
-    const key = localStorage.key(i)
-    if (key && key.startsWith('specrails-desktop:spec-order:')) {
-      localStorage.removeItem(key)
-    }
-  }
-  localStorage.setItem('specrails-desktop:onboarding-dismissed', 'true')
-  // The tour plays on the Board: the Specs, the rails and the chains side by side.
-  localStorage.setItem('specrails-desktop:uiMode', 'kanban')
-} catch {
-  // no-op (private mode, etc.)
-}
-
-// HashRouter: force the hash to "/" even if the URL landed on another route.
-if (typeof window !== 'undefined') {
-  const hash = window.location.hash
-  if (hash && hash !== '#' && hash !== '#/') {
-    window.location.hash = '/'
-  }
-}
 
 // ─── 2. Mock WebSocket ──────────────────────────────────────────────────────
 
@@ -76,6 +51,7 @@ class MockWebSocket {
   onerror: ((ev: Event) => void) | null = null
 
   private _listeners: Map<string, Set<EventListenerOrEventListenerObject>> = new Map()
+  private _unsubscribe: () => void
 
   constructor(url: string | URL, _protocols?: string | string[]) {
     this.url = typeof url === 'string' ? url : url.href
@@ -98,6 +74,12 @@ class MockWebSocket {
       this.onmessage?.(desktopEvent)
       this._dispatch('message', desktopEvent)
     }, 50)
+    this._unsubscribe = onBroadcast(message => {
+      if (this.readyState !== MockWebSocket.OPEN) return
+      const event = new MessageEvent('message', { data: JSON.stringify(message) })
+      this.onmessage?.(event)
+      this._dispatch('message', event)
+    })
   }
 
   send(_data: string | ArrayBuffer | Blob | ArrayBufferView) {
@@ -106,6 +88,7 @@ class MockWebSocket {
 
   close(_code?: number, _reason?: string) {
     this.readyState = MockWebSocket.CLOSED
+    this._unsubscribe()
   }
 
   addEventListener(type: string, listener: EventListenerOrEventListenerObject) {
@@ -168,24 +151,44 @@ function NavigationBridge() {
 
 // ─── 5. Mount ───────────────────────────────────────────────────────────────
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <HashRouter>
-      <NavigationBridge />
-      <App />
-      <TourOverlay />
-      <TourCursor />
-    </HashRouter>
-  </StrictMode>,
-)
+// The tour brings page-wide styles (it hides chrome and blocks the pointer): a scene never loads them.
+const loadTour = async () => { await import('./tour/tour.css'); return import('./tour') }
+// The router keeps its place in memory: the page around the demo has its own history and address.
+const mounted = Promise.all([demoScene ? null : loadTour(), initI18n()]).then(([tour]) => {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <MemoryRouter>
+        <NavigationBridge />
+        <App />
+        {tour && <tour.TourOverlay />}
+        {tour && <tour.TourCursor />}
+      </MemoryRouter>
+    </StrictMode>,
+  )
+  return tour
+})
 
-// Start the scripted tour after the React tree has had a beat to hydrate.
-// requestIdleCallback lets layout settle before the orchestrator starts
-// resolving selectors.
-type IdleCallback = (cb: () => void, opts?: { timeout?: number }) => number
-const ric: IdleCallback =
-  ((window as unknown as { requestIdleCallback?: IdleCallback })
-    .requestIdleCallback ??
-    ((cb: () => void) => window.setTimeout(cb, 400))) as IdleCallback
+/** Opens the scene's mission as the app itself would be asked to, once it is there to answer. */
+function openScene(missionId: string): void {
+  const timer = window.setInterval(() => {
+    if (!missionWorld.wasRead(missionId)) { requestOpenMission(missionId); return }
+    window.clearInterval(timer)
+    window.parent.postMessage({ type: 'specrails-demo:ready', scene: demoScene?.id }, '*')
+  }, 120)
+}
 
-ric(() => startTour(), { timeout: 1500 })
+if (demoScene) {
+  const { opens } = demoScene
+  if (opens) void mounted.then(() => openScene(opens))
+} else {
+  // Start the scripted tour after the React tree has had a beat to hydrate.
+  // requestIdleCallback lets layout settle before the orchestrator starts
+  // resolving selectors.
+  type IdleCallback = (cb: () => void, opts?: { timeout?: number }) => number
+  const ric: IdleCallback =
+    ((window as unknown as { requestIdleCallback?: IdleCallback })
+      .requestIdleCallback ??
+      ((cb: () => void) => window.setTimeout(cb, 400))) as IdleCallback
+
+  void mounted.then(tour => ric(() => tour?.startTour(), { timeout: 1500 }))
+}

@@ -12,6 +12,7 @@ import {
   mechanicalProblems, openFindings, openMarks, pendingAmendments, proposeIntent, readerScope, saveSpec, startBuilding,
   type ReaderFinding, type SpecRecord, type SpecRules,
 } from '../../../../server/modules/specs/domain/spec-record'
+import type { RailLogLine } from '../../features/specs/lib/spec-record'
 
 /** A stable stand-in for the server's content hash: what the reader has seen is compared by it. */
 export const demoHash = (text: string): string => {
@@ -43,22 +44,49 @@ export const specWorld = {
     for (const listener of listeners) listener(next)
     return next
   },
+  /** Something around the Spec moved (a check, a merge): the screens read it again. */
+  touch(id: number): void { const record = records.get(id); if (record) for (const listener of listeners) listener(record) },
+  start: (id: number, mode: 'live' | 'alone', conversationId?: string): SpecRecord => specWorld.change(id, (record, now) => startBuilding(record, mode, now, conversationId)),
   rules: (): SpecRules => projectRules!,
 }
 
 /** What GET …/record and every change of a record answer. */
 export function recordView(record: SpecRecord) {
-  return { record, persisted: true, summary: summarize(record), rules: effectiveRules(projectRules!, record.rules), changed: Object.keys(record.rules) }
+  return { record, persisted: true, summary: summarize(record), rules: effectiveRules(projectRules!, record.rules), project: projectRules!, changed: Object.keys(record.rules) }
+}
+
+/** What is on disk and in the ledger around a Spec being built: the server reads it, the scene plays it. */
+export interface BuildFacts {
+  /** The content as it is now; it changes with each edit of the agent. */
+  candidateHash?: string
+  verification?: { status: string; deliverable: boolean; at: string; candidateHash: string; checks: unknown[] }
+  usage?: { workedMs: number; spentUsd: number | null; turns: number; turnLive: boolean; held: 'no' | 'quota' | 'network' }
+  repositories?: Array<{ id: string; name: string; path: string; branch: string; baseBranch?: string }>
+  delivering?: boolean
+  /** What the supervisor of a rail has written down. */
+  log?: RailLogLine[]
+}
+
+/** Something in the Intent has not been read by the fresh reader yet. */
+export function unread(record: SpecRecord): boolean {
+  if (record.state !== 'intent') return false
+  const scope = readerScope(record, demoHash)
+  return scope.full || scope.body || scope.criteria.length > 0
 }
 
 /** What GET …/build/state answers: the Spec, the rules in force and what stands between it and a delivery. */
-export function standingView(record: SpecRecord, extra: { candidateHash?: string } = {}) {
-  const scope = record.state === 'intent' ? readerScope(record, demoHash) : undefined
+export function standingView(record: SpecRecord, facts: BuildFacts = {}, standing?: string) {
+  const { candidateHash, verification } = facts
   return {
     record, summary: summarize(record), rules: effectiveRules(projectRules!, record.rules),
-    gaps: record.state === 'intent' ? [] : deliveryGaps(record, extra.candidateHash, undefined),
-    supervisor: { log: [] }, delivering: false,
-    ...(scope ? { unread: scope.full || scope.body || scope.criteria.length > 0 } : {}),
+    ...(candidateHash ? { candidateHash } : {}),
+    ...(verification ? { verification, lastVerification: verification } : {}),
+    ...(facts.usage ? { usage: facts.usage } : {}),
+    ...(facts.repositories ? { workspace: { repositories: facts.repositories } } : {}),
+    gaps: record.state === 'intent' ? [] : deliveryGaps(record, candidateHash, verification),
+    supervisor: { log: facts.log ?? [], ...(facts.log?.length ? { last: facts.log[facts.log.length - 1] } : {}) }, delivering: facts.delivering === true,
+    ...(standing ? { standing } : {}),
+    ...(record.state === 'intent' ? { unread: unread(record) } : {}),
   }
 }
 
@@ -84,11 +112,11 @@ export const intentActions = {
   dismiss: (id: number, mark: string) => specWorld.change(id, (record, now) => dismissMark(record, mark, now)),
   answer: (id: number, mark: string, given: { answer?: unknown; delegated?: unknown }) => specWorld.change(id, (record, now) => answerMark(record, mark, given, now)),
   /** The fresh reader: in the demo it says what the scene wrote for this content, then nothing more. */
-  check: (id: number, findings: (record: SpecRecord) => ReaderFinding[]) => specWorld.change(id, (record, now) => {
-    const scope = readerScope(record, demoHash)
-    if (!scope.full && !scope.body && !scope.criteria.length) return record
-    return applyReaderPass(record, findings(record), demoHash, now)
-  }),
-  save: (id: number) => specWorld.change(id, (record, now) => saveSpec(record, now)),
-  start: (id: number, mode: 'live' | 'alone', conversationId?: string) => specWorld.change(id, (record, now) => startBuilding(record, mode, now, conversationId)),
+  check: (id: number, findings: (record: SpecRecord) => ReaderFinding[]) =>
+    specWorld.change(id, (record, now) => unread(record) ? applyReaderPass(record, findings(record), demoHash, now) : record),
+  /** As the server saves: what nobody read yet is read first, and what the reader marks stays written even when saving is refused. */
+  save(id: number, findings: (record: SpecRecord) => ReaderFinding[]): SpecRecord {
+    intentActions.check(id, findings)
+    return specWorld.change(id, (record, now) => saveSpec(record, now))
+  },
 }

@@ -1,8 +1,9 @@
 /**
  * Demo fetch interceptor.
  *
- * Replaces window.fetch so that all `/api/*` requests return static fixture
- * data instead of hitting a real backend.  Installed once from demo-entry.tsx
+ * Replaces window.fetch so that no `/api/*` request leaves the page. With a scene
+ * on (`world/`), the calls it knows are answered by its in-memory server, changes
+ * included; the rest get static fixtures. Installed once from demo-entry.tsx
  * before the React tree mounts.
  *
  * Runs the app on the Board with a single fake project so the real hooks
@@ -15,18 +16,12 @@ import { demoTickets } from './fixtures/tickets'
 import { demoConfig } from './fixtures/config'
 import { demoChains, demoRails, demoSpecRules, demoSpecSummaries } from './fixtures/specs'
 import { demoDesktopAnalytics, demoInvocations, demoSpending } from './fixtures/spending'
-import type { DesktopProject } from '../hooks/useDesktop'
+import { PROVIDER_MODELS } from '../features/providers/lib/provider-models'
+import { getActiveLanguage } from '../lib/i18n'
+import { demoServer } from './world/demo-server'
+import { DEMO_PROJECT, DEMO_REPOSITORY } from './world/project'
 
-export const DEMO_PROJECT: DesktopProject = {
-  id: 'demo-project-001',
-  slug: 'my-saas-app',
-  name: 'my-saas-app',
-  path: '/Users/demo/code/my-saas-app',
-  db_path: '/Users/demo/.specrails/projects/my-saas-app/jobs.sqlite',
-  provider: 'claude',
-  added_at: '2026-04-08T10:00:00Z',
-  last_seen_at: '2026-04-17T12:00:00Z',
-}
+export { DEMO_PROJECT }
 
 /** A small, plausible Budget panel overview (one provider, a weekly and a monthly cap, a projection). */
 const demoPeriod = (usd: number) => ({ startsAt: '2026-10-19T00:00:00.000Z', resetsAt: '2026-10-26T00:00:00.000Z', usd, estimatedUsd: 0, byProvider: [{ provider: 'claude', usd, estimatedUsd: 0, invocations: 12, turns: 140 }] })
@@ -42,6 +37,19 @@ const demoBudgetCaps = {
   ],
 }
 
+const demoGit = {
+  repositoryId: DEMO_REPOSITORY.id, git: true, branch: 'main', detached: false, dirty: false, branches: ['main'],
+  lastCommit: { hash: '4f2c9e1', subject: 'feat: filter customers by plan', at: new Date(Date.now() - 3 * 3_600_000).toISOString() },
+  worktrees: [{ path: DEMO_REPOSITORY.path, branch: 'main', head: '4f2c9e1', isMain: true }],
+}
+const demoPlanReminder = { planNudge: true, planStaleMinutes: 10 }
+
+/** The app's own catalog: the first model of a provider is its default. */
+const demoModels = (provider: string) => {
+  const models = (PROVIDER_MODELS[provider] ?? []).map((model, index) => ({ ...model, ...(index === 0 ? { default: true } : {}) }))
+  return { provider, model: models[0]?.value ?? null, models, customModelAliases: true, supportsImageInput: true, efforts: ['low', 'medium', 'high', 'xhigh'] }
+}
+
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -53,7 +61,7 @@ function json(body: unknown, status = 200): Response {
 const projectScoped = (suffix: string) =>
   new RegExp(`\\/api\\/(?:projects\\/[^/]+\\/)?${suffix}`)
 
-const routes: Array<[RegExp, () => Response]> = [
+const routes: Array<[RegExp, (url: string) => Response]> = [
   // ── Desktop-level endpoints ───────────────────────────────────────────────
   [/\/api\/token$/, () => json({ token: 'demo-token' })],
   [/\/api\/analytics(\?|$)/, () => json(demoDesktopAnalytics)],
@@ -63,6 +71,12 @@ const routes: Array<[RegExp, () => Response]> = [
   ],
   [/\/api\/cli-status/, () => json({ provider: 'claude', version: '1.0.0' })],
   [/\/api\/settings/, () => json({})],
+  [/\/api\/theme$/, () => json({ theme: document.documentElement.dataset.theme ?? 'graphite' })],
+  [/\/api\/language$/, () => json({ language: getActiveLanguage() })],
+  [/\/api\/available-providers$/, () => json({ claude: true, codex: true })],
+  [/\/api\/agent\/models(\?|$)/, url => json(demoModels(new URL(url, window.location.origin).searchParams.get('provider') ?? 'claude'))],
+  [/\/api\/agent\/conversations\/[^/]+\/plan-reminder$/, () => json({ planReminder: { settings: demoPlanReminder, overrides: {}, defaults: demoPlanReminder } })],
+  [/\/api\/mcp-admin\/status$/, () => json({ enabled: true, running: true })],
 
   // ── Per-project endpoints (also match the legacy un-scoped variants) ──
   [projectScoped('tickets(\\/|\\?|$)'), () => json({ tickets: demoTickets })],
@@ -77,9 +91,26 @@ const routes: Array<[RegExp, () => Response]> = [
   [projectScoped('budget(\\?|$)'), () => json({ dailyBudgetUsd: null, weeklyBudgetUsd: 20, monthlyBudgetUsd: 60, costToday: 1.4, pricedRuns: 9, unpricedRuns: 0, budgetUtilizationPct: null })],
   [/\/api\/agent\/conversations(\?|$)/, () => json({ conversations: [] })],
 
+  [projectScoped('background-processes(\\?|$)'), () => json({ processes: [] })],
+  [projectScoped('terminals(\\?|$)'), () => json({ sessions: [] })],
+  [projectScoped('(?:repositories\\/[^/]+\\/)?git$'), () => json(demoGit)],
+
   // Catch-all for any other /api call
   [/\/api\//, () => json({})],
 ]
+
+function fixture(url: string): Response {
+  return (routes.find(([pattern]) => pattern.test(url)) ?? routes[routes.length - 1]!)[1](url)
+}
+
+async function answerInScene(method: string, url: string, body: BodyInit | null | undefined): Promise<Response> {
+  let given: Record<string, unknown> = {}
+  if (typeof body === 'string') { try { given = JSON.parse(body) as Record<string, unknown> } catch { /* not JSON: nothing the scene reads */ } }
+  const answer = await demoServer.answer(method, url, given)
+  if (answer) return json(answer.body, answer.status)
+  if (!routes.slice(0, -1).some(([pattern]) => pattern.test(url))) console.debug(`[demo] no answer for ${method} ${url}`)
+  return fixture(url)
+}
 
 export function installDemoFetchInterceptor(): void {
   const origFetch = window.fetch.bind(window)
@@ -96,11 +127,10 @@ export function installDemoFetchInterceptor(): void {
           : (input as Request).url
 
     if (url.includes('/api/')) {
-      for (const [pattern, handler] of routes) {
-        if (pattern.test(url)) {
-          return Promise.resolve(handler())
-        }
-      }
+      const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase()
+      // A scene answers first; what it does not know falls to the fixtures below.
+      if (demoServer.scene) return answerInScene(method, url, init?.body)
+      return Promise.resolve(fixture(url))
     }
 
     return origFetch(input, init)
