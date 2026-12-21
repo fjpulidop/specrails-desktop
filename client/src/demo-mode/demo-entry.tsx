@@ -23,6 +23,7 @@ import { demoServer } from './world/demo-server'
 import { missionWorld } from './world/mission-world'
 import { projectWorld } from './world/project-world'
 import { shareSession } from './session-bridge'
+import { welcomePhone } from './phone-bridge'
 
 // ─── 1. Install demo fetch interceptor ──────────────────────────────────────
 
@@ -175,6 +176,7 @@ const mounted = Promise.all([demoScene ? null : loadTour(), initI18n()]).then(([
 const ready = (): void => {
   window.parent.postMessage({ type: 'specrails-demo:ready', scene: demoScene?.id }, '*')
   shareSession()
+  if (demoScene?.phone) welcomePhone()
 }
 const until = (reached: () => boolean, then: () => void): void => {
   const timer = window.setInterval(() => { if (reached()) { window.clearInterval(timer); then() } }, 120)

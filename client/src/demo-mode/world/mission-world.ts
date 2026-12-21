@@ -16,6 +16,8 @@ const done = new Map<string, number>()
 /** The missions a screen has asked for in full. */
 const read = new Set<string>()
 const live = new Map<string, { text: string; startedAt: string }>()
+/** Missions in the trash, and since when. */
+const trash = new Map<string, string>()
 let sequence = 0
 /** 1 is the pace a visitor can follow; 0 plays everything at once (the tests). */
 let pace = 1
@@ -55,7 +57,7 @@ export const missionWorld = {
   reset(options: { pace?: number; onWork?: (conversationId: string) => void } = {}): void {
     generation++
     onWork = options.onWork ?? (() => undefined)
-    conversations.clear(); messages.clear(); turns.clear(); live.clear(); read.clear(); done.clear()
+    conversations.clear(); messages.clear(); turns.clear(); live.clear(); read.clear(); done.clear(); trash.clear()
     pace = options.pace ?? 1
   },
   add(conversation: AgentConversation, rows: AgentMessage[]): void {
@@ -71,7 +73,7 @@ export const missionWorld = {
     broadcast({ type: 'agent_conversation_created', conversationId: conversation.id })
     return conversation
   },
-  list: (): AgentConversation[] => [...conversations.values()].sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
+  list: (): AgentConversation[] => [...conversations.values()].filter(({ id }) => !trash.has(id)).sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
   get: (id: string): AgentConversation | undefined => conversations.get(id),
   update(id: string, patch: Partial<AgentConversation>): AgentConversation | undefined {
     const current = conversations.get(id)
@@ -80,6 +82,10 @@ export const missionWorld = {
     conversations.set(id, next)
     return next
   },
+  /** To the trash, and back. The mission keeps its history meanwhile. */
+  remove(id: string): boolean { if (!conversations.has(id)) return false; trash.set(id, new Date().toISOString()); return true },
+  restore(id: string): AgentConversation | undefined { trash.delete(id); if (conversations.has(id)) broadcast({ type: 'agent_conversation_created', conversationId: id }); return conversations.get(id) },
+  trashed: (): Array<{ conversation: AgentConversation; deletedAt: string }> => [...trash].map(([id, deletedAt]) => ({ conversation: conversations.get(id)!, deletedAt })),
   /** A card inside a message was decided: it stays decided, on every screen. */
   decide(conversationId: string, messageId: string, decision: Omit<AgentMessageIntent, 'at'>): AgentMessage | undefined {
     const rows = messages.get(conversationId) ?? [], row = rows.find(item => item.id === messageId)

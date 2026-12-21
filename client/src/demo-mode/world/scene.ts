@@ -71,6 +71,8 @@ export interface Scene {
   spending?: SpendingSeed
   /** A coding agent outside the app that works through its MCP server. */
   session?: SessionScript
+  /** The page shows a phone beside the app, paired with it. */
+  phone?: boolean
   /** Given when the scene opens: how an Intent is written down outside the visitor's own turns. */
   defines?: (define: SceneTurn['define']) => void
   language?: string

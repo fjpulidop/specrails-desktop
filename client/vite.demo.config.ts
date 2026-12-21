@@ -12,9 +12,10 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { resolve } from 'node:path'
+import { serverInThePage } from './vite.demo-server'
 
 export default defineConfig({
-  plugins: [tailwindcss(), react()],
+  plugins: [serverInThePage(), tailwindcss(), react()],
   define: {
     // Empty WS URL — WebSocket is mocked in demo-entry.tsx
     __WS_URL__: JSON.stringify(''),

@@ -15,8 +15,10 @@ import { buildWorld, deliver, DemoRefusal, RAIL_CAPACITY } from './build-world'
 import { chainWorld } from './chain-world'
 import { projectWorld } from './project-world'
 import type { Scene, SceneTurn } from './scene'
+import { settingsWorld } from './settings-world'
 import { cardOf } from './spec-seeds'
 import { spendingWorld } from './spending-world'
+import { ticketList } from './ticket-list'
 import { intentActions, recordView, specWorld, standingView, summarize } from './spec-world'
 
 export interface DemoAnswer { status: number; body: unknown }
@@ -65,8 +67,10 @@ const inProject = (projectId: string) => ({ id }: { id: number }): boolean => pr
 function define(record: SpecRecord): void {
   const projectId = record.conversationId ? missionWorld.get(record.conversationId)?.pinned_project_id : undefined
   if (projectId) projectWorld.settle(record.id, projectId)
-  scene = { ...scene!, tickets: [...scene!.tickets, cardOf(record, { status: 'draft', repositoryIds: record.repositoryIds })] }
+  const card = cardOf(record, { status: 'draft', repositoryIds: record.repositoryIds })
+  scene = { ...scene!, tickets: [...scene!.tickets, card] }
   specWorld.add(record)
+  broadcast({ type: 'ticket_created', projectId: projectWorld.homeOf(record.id), ticket: card })
 }
 async function answerPerson(turn: SceneTurn): Promise<void> {
   const { reply } = scene!
@@ -77,6 +81,18 @@ const missionPatch = (body: Body) => ({
   ...('title' in body ? { title: body.title as string | null } : {}), ...('favorite' in body ? { favorite: body.favorite === true } : {}), ...('model' in body ? { model: body.model as string | null } : {}),
   ...(typeof body.provider === 'string' ? { provider: body.provider } : {}), ...('pinnedProjectId' in body ? { pinned_project_id: body.pinnedProjectId as string | null } : {}), ...('reasoningEffort' in body ? { reasoning_effort: body.reasoningEffort as string | null } : {}),
 })
+/** The missions whose title or words contain `text`, title matches first. */
+function search(text: string) {
+  const wanted = text.trim().toLowerCase(), all = missionWorld.list()
+  const inTitle = all.filter(({ title }) => title?.toLowerCase().includes(wanted))
+  const inWords = all.filter(item => !inTitle.includes(item)).flatMap(conversation => {
+    const row = missionWorld.messages(conversation.id).find(({ role, content }) => role !== 'system' && content.toLowerCase().includes(wanted))
+    if (!row) return []
+    const at = row.content.toLowerCase().indexOf(wanted), from = Math.max(0, at - 40), lead = from ? '…' : '', start = lead.length + at - from
+    return [{ conversation, match: 'content', messageId: row.id, snippet: { text: `${lead}${row.content.slice(from, at + wanted.length + 80)}`, ranges: [[start, start + wanted.length]] } }]
+  })
+  return wanted ? [...inTitle.map(conversation => ({ conversation, match: 'title', messageId: null, snippet: null })), ...inWords] : []
+}
 const planMessage = (conversationId: string, messageId: string): string => missionWorld.messages(conversationId).find(item => item.id === messageId)?.content ?? missing('message_not_found')
 
 const project = '/api/projects/[^/]+', ours = '/api/projects/([^/]+)', repository = `${ours}/repositories/([^/]+)`, ticket = `${project}/tickets/(\\d+)`, chains = `${project}/spec-chains`, mission = '/api/agent/conversations/([^/]+)'
@@ -140,7 +156,7 @@ const routes: Array<[method: string, path: string, handler: Handler]> = [
     if (scene) scene = { ...scene, tickets: scene.tickets.map(item => item.id === Number(id) ? { ...item, ...rest } : item) }
     return { ticket: tickets().find(item => item.id === Number(id)) ?? missing('ticket_not_found'), revision: 1 }
   }],
-  ['GET', `${ours}/tickets`, ([id]) => { asked = true; return { tickets: tickets().filter(inProject(id!)), revision: 1 } }],
+  ['GET', `${ours}/tickets`, ([id], _body, query) => { asked = true; return ticketList(tickets().filter(inProject(id!)), query) }],
   ['GET', `${ours}/spec-records`, ([id]) => ({ records: specWorld.all().filter(inProject(id!)).map(summarize) })],
   ['GET', `${ours}/spec-rails`, ([id]) => ({ rails: buildWorld.rails(id!), capacity: RAIL_CAPACITY })],
   ['GET', `${project}/conversations/([^/]+)/plan`, ([id]) => ({ chain: chainWorld.ofConversation(id!) })],
@@ -173,6 +189,14 @@ const routes: Array<[method: string, path: string, handler: Handler]> = [
 
   ['GET', '/api/inbox', () => inboxNow()],
 
+  // ── What each project has set ──
+  ['GET', `${ours}/settings`, ([id]) => settingsWorld.settings(id!)],
+  ['PATCH', `${ours}/settings`, ([id], body) => settingsWorld.change(id!, body)],
+  ['GET', `${ours}/agent-runtime/config`, ([id]) => settingsWorld.checks(id!, projectWorld)],
+  ['PUT', `${ours}/agent-runtime/config`, ([id], body) => settingsWorld.setChecks(id!, body, projectWorld)],
+  ['GET', `${ours}/agent-instructions`, ([id]) => settingsWorld.instructions(id!)],
+  ['PUT', `${ours}/agent-instructions`, ([id], body) => settingsWorld.setInstructions(id!, String(body.instructions ?? ''))],
+
   // ── Missions ──
   ['GET', '/api/agent/conversations', (_params, _body, query) => ({ conversations: missionWorld.list().filter(item => query.get('archiveScope') === 'archived' ? item.archivedAt : !item.archivedAt) })],
   ['POST', '/api/agent/conversations', (_params, body) => ({ conversation: missionWorld.open(null, {
@@ -180,6 +204,13 @@ const routes: Array<[method: string, path: string, handler: Handler]> = [
   }) })],
   ['GET', '/api/agent/active-turns', () => ({ snapshotVersion: 1, capturedAt: new Date().toISOString(), turns: missionWorld.activeTurns().map(conversationId => ({ conversationId, startedAt: new Date().toISOString() })), sessions: [] })],
   ['GET', '/api/agent/favorites', () => ({ conversationIds: missionWorld.list().filter(item => item.favorite).map(item => item.id) })],
+  ['GET', '/api/agent/conversations/trash', (_params, _body, query) => ({
+    items: missionWorld.trashed().filter(({ conversation }) => !query.get('projectId') || conversation.pinned_project_id === query.get('projectId'))
+      .map(({ conversation, deletedAt }) => ({ conversation, deletedAt, purgeAt: new Date(Date.parse(deletedAt) + 30 * 86_400_000).toISOString() })), retentionDays: 30,
+  })],
+  ['GET', '/api/agent/search', (_params, _body, query) => ({ results: search(query.get('q') ?? '') })],
+  ['DELETE', mission, ([id]) => { if (!missionWorld.remove(id!)) missing('conversation_not_found'); return { ok: true } }],
+  ['POST', `${mission}/restore`, ([id]) => ({ conversation: missionWorld.restore(id!) ?? missing('conversation_not_found') })],
   ['GET', mission, ([id]) => missionWorld.snapshot(id!) ?? missing('conversation_not_found')],
   ['PATCH', mission, ([id], body) => ({ conversation: missionWorld.update(id!, missionPatch(body)) ?? missing('conversation_not_found') })],
   ['GET', `${mission}/usage`, ([id]) => usageOf(id!)],
@@ -212,6 +243,7 @@ export const demoServer = {
     asked = false
     missionWorld.reset({ pace: scenePace, onWork: conversationId => broadcast({ type: 'agent_usage', conversationId, usage: usageOf(conversationId) }) })
     projectWorld.reset(next)
+    settingsWorld.reset()
     spendingWorld.reset(next.spending)
     for (const { conversation, messages } of next.missions) missionWorld.add(conversation, messages)
     specWorld.reset(next.records, demoSpecRules)

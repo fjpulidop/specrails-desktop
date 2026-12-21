@@ -90,7 +90,9 @@
     "publicEntries": [
       "components/InboxButton.tsx",
       "components/InboxDialog.tsx",
-      "context/InboxContext.tsx"
+      "context/InboxContext.tsx",
+      "lib/inbox-api.ts",
+      "lib/inbox-model.ts"
     ],
     "dependencies": [
       "integrations"

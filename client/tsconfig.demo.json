@@ -1,0 +1,7 @@
+{
+  "//": "The demo's code that runs the server's modules in the page: checked with the server's language level, apart from the app (tsconfig.json never reaches it).",
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2022", "DOM", "DOM.Iterable"], "noUnusedLocals": false, "noUnusedParameters": false },
+  "include": ["src/demo-mode/companion", "src/vite-env.d.ts"],
+  "exclude": []
+}

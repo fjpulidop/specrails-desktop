@@ -17,6 +17,7 @@ import { demoConfig } from './fixtures/config'
 import { demoChains, demoRails, demoSpecRules, demoSpecSummaries } from './fixtures/specs'
 import { demoDesktopAnalytics, demoInvocations, demoSpending } from './fixtures/spending'
 import { PROVIDER_MODELS } from '../features/providers/lib/provider-models'
+import { reasoningEffortsForProvider } from '../features/providers/lib/provider-capabilities'
 import { getActiveLanguage } from '../lib/i18n'
 import { demoServer } from './world/demo-server'
 import { DEMO_PROJECT, DEMO_REPOSITORY } from './world/project'
@@ -57,6 +58,14 @@ const demoModels = (provider: string) => {
   return { provider, model: models[0]?.value ?? null, models, customModelAliases: true, supportsImageInput: true, efforts: ['low', 'medium', 'high', 'xhigh'] }
 }
 
+/** What each connected agent offers (GET /api/provider-models). */
+const demoCatalog = () => ({
+  providers: [['claude', 'Claude Code'], ['codex', 'Codex']].map(([id, displayName]) => {
+    const { models, model } = demoModels(id!)
+    return { id, displayName, models, defaultModel: model ?? '', supportsEffort: true, customModelAliases: true, effortsByModel: Object.fromEntries(models.map(({ value }) => [value, reasoningEffortsForProvider(id!, value)])) }
+  }),
+})
+
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -82,6 +91,10 @@ const routes: Array<[RegExp, (url: string) => Response]> = [
   [/\/api\/language$/, () => json({ language: getActiveLanguage() })],
   [/\/api\/setup-prerequisites(\?|$)/, () => json(demoPrerequisites)],
   [/\/api\/available-providers$/, () => json({ claude: true, codex: true })],
+  [/\/api\/provider-models$/, () => json(demoCatalog())],
+  [/\/api\/provider-quota$/, () => json({ providers: [] })],
+  [/\/api\/continuity\/resume-offers$/, () => json({ offers: [] })],
+  [/\/api\/continuity\/active-work$/, () => json({ missions: 0, total: 0 })],
   [/\/api\/agent\/models(\?|$)/, url => json(demoModels(new URL(url, window.location.origin).searchParams.get('provider') ?? 'claude'))],
   [/\/api\/agent\/conversations\/[^/]+\/plan-reminder$/, () => json({ planReminder: { settings: demoPlanReminder, overrides: {}, defaults: demoPlanReminder } })],
   [/\/api\/subscription-usage(\/refresh)?$/, url => { const snapshot = demoSubscriptionUsage(); return json(url.endsWith('/refresh') ? { snapshot, scheduled: false } : snapshot) }],
