@@ -15,6 +15,7 @@ import {
   TerminalNameInvalidError,
   TerminalSpawnError,
   TERMINAL_MAX_PER_PROJECT,
+  resolveShell, runArgs,
 } from './modules/terminals/runtime/terminal-manager'
 import {
   type ProjectRoutesDeps, TERMINAL_PANEL_ENABLED
@@ -39,7 +40,12 @@ export function registerTerminalsRoutes(deps: ProjectRoutesDeps): void {
   })
 
   router.post('/:projectId/terminals', requireTerminalsEnabled, (req: Request, res: Response) => {
-    const { cols, rows, name, conversationId } = req.body ?? {}
+    const { cols, rows, name, conversationId, run } = req.body ?? {}
+    // One command line run on its own (no interactive shell), for the output box of a mission.
+    if (run !== undefined && (typeof run !== 'string' || !run.trim() || run.length > 2000 || /[\r\n]/.test(run))) {
+      res.status(400).json({ error: 'terminal_run_invalid' })
+      return
+    }
     const projectCtx = ctx(req)
     const project = projectCtx.project
     const settings = resolveTerminalSettings(registry.desktopDb, projectCtx.db)
@@ -54,6 +60,7 @@ export function registerTerminalsRoutes(deps: ProjectRoutesDeps): void {
         projectSlug: project.slug,
         projectDb: projectCtx.db,
         settings,
+        ...(run ? { command: { file: resolveShell(), args: runArgs(resolveShell(), run) }, holdForViewer: true } : {}),
       })
       res.status(201).json({ session: meta })
     } catch (err) {

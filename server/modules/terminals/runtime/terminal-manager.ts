@@ -131,6 +131,15 @@ export function shellArgs(shell: string): string[] {
   return ['-i']
 }
 
+/** Arguments that run one command line in the person's shell, with their profile, and exit. */
+export function runArgs(shell: string, command: string): string[] {
+  const base = path.posix.basename(shell.replace(/\\/g, '/')).toLowerCase()
+  if (base === 'zsh' || base === 'bash') return ['-l', '-i', '-c', command]
+  if (base === 'powershell.exe' || base === 'pwsh' || base === 'pwsh.exe' || base === 'powershell') return ['-NoLogo', '-Command', command]
+  if (base === 'cmd.exe' || base === 'cmd') return ['/d', '/s', '/c', command]
+  return ['-c', command]
+}
+
 // ─── Ring buffer ──────────────────────────────────────────────────────────────
 
 export class RingBuffer {
@@ -181,6 +190,10 @@ interface TerminalSession extends TerminalSessionMeta {
   pty: IPty
   buffer: RingBuffer
   clients: Set<WebSocket>
+  /** A client has attached at least once. */
+  viewed?: boolean
+  /** The exit frame of a held session, waiting for its first viewer. */
+  heldExit?: string
   killTimer?: NodeJS.Timeout
   exited: boolean
   /** Per-session OSC parser; only present when shell integration is enabled. */
@@ -243,6 +256,7 @@ interface SessionTombstone {
  *  "early exit" (probable failed spawn — e.g. no controlling tty under fd
  *  pressure) so the client can surface a clear failure instead of a blank pane. */
 const TERMINAL_EARLY_EXIT_MS = 1_500
+const TERMINAL_HOLD_MS = 30_000
 const TOMBSTONE_TTL_MS = 30_000
 
 // ─── Manager ──────────────────────────────────────────────────────────────────
@@ -302,6 +316,11 @@ export class TerminalManager {
       settings?: Pick<TerminalSettings, 'shellIntegrationEnabled'>
       /** Runs this program in the PTY instead of the login shell (no shell integration), e.g. an installer. */
       command?: { file: string; args: readonly string[]; env?: Record<string, string> }
+      /**
+       * A program can end before anyone is attached: keep its output until the first viewer reads it
+       * (or `TERMINAL_HOLD_MS` passes).
+       */
+      holdForViewer?: boolean
       /** Called once when the PTY exits, whether it ended by itself or was killed. */
       onExit?: (exit: { code: number | null; signal: number | null }) => void
     },
@@ -392,6 +411,14 @@ export class TerminalManager {
       if (session.projectDb) {
         try { markOpenAsKilled(session.projectDb, session.id, now) } catch { /* ignore */ }
       }
+      if (opts.holdForViewer && !session.viewed && this.sessions.has(session.id)) {
+        session.heldExit = JSON.stringify({ type: 'exit', code: e?.exitCode ?? null, signal: e?.signal ?? null, early: false })
+        cleanupSessionShim(session.projectSlug, session.id)
+        session.killTimer = setTimeout(() => this.removeFromRegistry(session), TERMINAL_HOLD_MS)
+        session.killTimer.unref?.()
+        try { opts.onExit?.({ code: e?.exitCode ?? null, signal: e?.signal ?? null }) } catch { /* as below */ }
+        return
+      }
       // Record a tombstone unless this is a deliberate kill (killSession removes
       // the session from the registry first, so `!this.sessions.has` distinguishes
       // an unexpected pty death from an intentional kill).
@@ -426,7 +453,7 @@ export class TerminalManager {
    */
   attach(sessionId: string, ws: WebSocket): TerminalSessionMeta | null {
     const s = this.sessions.get(sessionId)
-    if (!s || s.exited) return null
+    if (!s || (s.exited && !s.heldExit)) return null
     try {
       const snapshot = s.buffer.snapshot()
       if (snapshot.length > 0) ws.send(snapshot, { binary: true })
@@ -434,8 +461,17 @@ export class TerminalManager {
     } catch {
       return null
     }
+    s.viewed = true
     s.clients.add(ws)
-    return this.toMeta(s)
+    const meta = this.toMeta(s)
+    if (s.heldExit) {
+      // It ended before this first viewer: hand over the reason and close, as a live exit does.
+      try { ws.send(s.heldExit) } catch { /* ignore */ }
+      try { ws.close(1000, 'pty_exit') } catch { /* ignore */ }
+      s.clients.delete(ws)
+      this.removeFromRegistry(s)
+    }
+    return meta
   }
 
   detach(sessionId: string, ws: WebSocket): void {
@@ -603,6 +639,7 @@ export class TerminalManager {
     // Idempotent: if already removed from registry, skip.
     if (!this.sessions.has(s.id)) return
     this.detachFromRegistry(s)
+    if (s.exited && s.killTimer) { clearTimeout(s.killTimer); s.killTimer = undefined }
     if (!s.exited) {
       killTerminalTree(s.pty.pid)
       try { s.pty.kill('SIGTERM') } catch { /* ignore */ }

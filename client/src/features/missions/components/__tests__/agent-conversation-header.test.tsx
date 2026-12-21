@@ -131,6 +131,15 @@ describe('AgentConversationHeader', () => {
     expect(transcript.indexOf('Hello agent')).toBeLessThan(transcript.indexOf('Yes, I can.'))
   })
 
+  it('puts the terminal button first among the header controls (C12)', () => {
+    render(<AgentConversationHeader />)
+    const terminal = screen.getByTestId('mission-terminal-button')
+    const others = Array.from(terminal.parentElement!.querySelectorAll('button')).filter(b => b !== terminal)
+    expect(others.length).toBeGreaterThan(0)
+    expect(terminal.compareDocumentPosition(others[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(terminal.parentElement!.querySelector('button')).toBe(terminal)
+  })
+
   it('renders the breadcrumb: project path / conversation title', () => {
     render(<AgentConversationHeader />)
     expect(screen.getByText('outrun')).toBeInTheDocument()

@@ -15,6 +15,7 @@ load every UI component. Changes to this surface require updating the boundary m
 
 - [components/terminal/BottomPanel.tsx](components/terminal/BottomPanel.tsx)
 - [components/terminal/PanelChevronButton.tsx](components/terminal/PanelChevronButton.tsx)
+- [components/terminal/TerminalViewport.tsx](components/terminal/TerminalViewport.tsx)
 - [context/TerminalsContext.tsx](context/TerminalsContext.tsx)
 
 ## Feature dependencies
@@ -33,6 +34,7 @@ React, network or native-shell dependencies. Bind effects in hooks and adapters.
   sits in a hidden host and [TerminalViewport](components/terminal/TerminalViewport.tsx) reparents the active one into
   the panel and back. Never unmount xterm to hide a terminal.
 - **The server is the truth**: switching project re-reads `GET /terminals` and reconciles local handles against it.
+- Inside a mission the terminal is a tab of its column ([MissionTerminalTabs](../missions/components/MissionTerminalTabs.tsx)); the bottom panel and its status-bar toggle remain only where no mission is open ([terminal-placement](../../lib/terminal-placement.ts)).
 - Panel visibility and height are per project in `localStorage`.
 - xterm and its addons load on demand ([xterm-runtime](lib/xterm-runtime.ts)); the app shell never ships them.
 - A finished command notifies only while the window is unfocused, debounced

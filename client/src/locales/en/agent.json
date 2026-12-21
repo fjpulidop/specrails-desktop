@@ -768,8 +768,16 @@
     }
   },
   "runCommand": {
+    "copy": "Copy output",
     "run": "Run in a terminal: {{command}}",
-    "started": "Running in the terminal"
+    "started": "Running in the terminal",
+    "running": "Running…",
+    "done": "Finished",
+    "failed": "Finished with code {{code}}",
+    "stopped": "Stopped",
+    "stop": "Stop the command",
+    "open": "Open in terminal",
+    "output": "Output of {{command}}"
   },
   "appTests": {
     "title": "App tests",
@@ -1113,5 +1121,14 @@
     "generic": "Automatic turn",
     "network": "Automatic turn · Resumes after the outage",
     "rail": "Automatic turn · The rail's supervisor"
+  },
+  "terminalTabs": {
+    "mission": "Mission",
+    "open": "Open terminal",
+    "label": "Terminal tabs",
+    "add": "New terminal",
+    "close": "Close terminal {{name}}",
+    "rename": "Rename terminal",
+    "renameHint": "Double-click to rename"
   }
 }

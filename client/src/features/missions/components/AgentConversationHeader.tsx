@@ -4,7 +4,8 @@ import { MissionPaneLayoutMenu } from './MissionPaneLayoutMenu'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { motion, AnimatePresence } from 'motion/react'
-import { MoreVertical, Pencil, Copy, Check, ChevronRight, Trash2, Heart, Download, X, SlidersHorizontal } from 'lucide-react'
+import { MoreVertical, Pencil, Copy, Check, ChevronRight, Trash2, Heart, Download, X, SlidersHorizontal, SquareTerminal } from 'lucide-react'
+import { useMissionTerminalActions } from './MissionTerminalTabs'
 import { MissionPlanReminderPanel } from './MissionPlanReminderPanel'
 import { toast } from 'sonner'
 import { useAgentChat } from '../context/AgentChatContext'
@@ -99,6 +100,7 @@ export function AgentConversationHeader() {
   const controlsRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const tabbed = useMissionPaneTabbed()
+  const terminal = useMissionTerminalActions(active?.id, active?.pinned_project_id)
   const paneId = useMissionPaneId() ?? PRIMARY_PANE
 
   // A new mission (not created yet) has the same header: its chosen project, "New mission".
@@ -308,6 +310,9 @@ export function AgentConversationHeader() {
 
       <MissionTabControls>
       <div ref={controlsRef} data-icon-motion className="relative flex shrink-0 items-center gap-2">
+      {terminal.enabled && (
+        <button type="button" data-testid="mission-terminal-button" onClick={() => void terminal.openTerminal()} title={t('terminalTabs.open')} aria-label={t('terminalTabs.open')} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"><SquareTerminal className="h-4 w-4" /></button>
+      )}
       <MissionWindowAction />
       <MissionPaneLayoutMenu />
       {closePane && <button type="button" onClick={closePane} title={t('split.close')} aria-label={t('split.close')} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"><X className="h-4 w-4" /></button>}

@@ -70,7 +70,7 @@ interface TerminalsContextValue {
   setUserHeight: (projectId: string, h: number) => void
   setActive: (projectId: string, id: string) => void
   /** `conversationId`: a mission's terminal opens where it works (its active Intent worktree, else the project). */
-  create: (projectId: string, opts?: { cols?: number; rows?: number; name?: string; conversationId?: string }) => Promise<TerminalRef | null>
+  create: (projectId: string, opts?: { cols?: number; rows?: number; name?: string; conversationId?: string; run?: TerminalRun }) => Promise<TerminalRef | null>
   /** Create a new terminal and type the given text into it once the PTY is attached.
    *  Used by the "Open Claude" shortcut and similar quick-launchers. */
   createAndType: (projectId: string, text: string, opts?: { cols?: number; rows?: number; name?: string; conversationId?: string }) => Promise<TerminalRef | null>
@@ -104,7 +104,28 @@ const TerminalsContext = createContext<TerminalsContextValue | null>(null)
 
 // ─── Internals ────────────────────────────────────────────────────────────────
 
+/** One command line run on its own, without an interactive shell, whose output is read as plain text. */
+export interface TerminalRun {
+  command: string
+  onOutput: (text: string) => void
+  /** Return true to leave the usual "process exited" notice in the terminal (it is on screen somewhere). */
+  onEnd: (exitCode: number | null) => boolean
+}
+
+/** What the terminal shows as plain text: escape codes resolved and soft-wrapped rows joined back. */
+function bufferText(term: Terminal): string {
+  const buffer = term.buffer.active
+  let text = ''
+  for (let i = 0; i < buffer.length; i++) {
+    const line = buffer.getLine(i)
+    if (!line) continue
+    text += (i > 0 && !line.isWrapped ? '\n' : '') + line.translateToString(true)
+  }
+  return text.replace(/\n+$/, '')
+}
+
 interface XtermHandle {
+  run?: TerminalRun
   term: Terminal
   fit: FitAddon
   webLinks: WebLinksAddon
@@ -340,7 +361,7 @@ export function TerminalsProvider({ children, activeProjectId }: ProviderProps) 
 
   // ─── Actions: create/rename/kill ───────────────────────────────────────────
 
-  const create = useCallback(async (projectId: string, opts?: { cols?: number; rows?: number; name?: string; conversationId?: string }): Promise<TerminalRef | null> => {
+  const create = useCallback(async (projectId: string, opts?: { cols?: number; rows?: number; name?: string; conversationId?: string; run?: TerminalRun }): Promise<TerminalRef | null> => {
     const cols = opts?.cols ?? 80
     const rows = opts?.rows ?? 24
     // Fetch xterm alongside the spawn request (no-op once loaded).
@@ -350,7 +371,7 @@ export function TerminalsProvider({ children, activeProjectId }: ProviderProps) 
       const res = await fetch(`${API_ORIGIN}/api/projects/${projectId}/terminals`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cols, rows, name: opts?.name, ...(opts?.conversationId ? { conversationId: opts.conversationId } : {}) }),
+        body: JSON.stringify({ cols, rows, name: opts?.name, ...(opts?.conversationId ? { conversationId: opts.conversationId } : {}), ...(opts?.run ? { run: opts.run.command } : {}) }),
       })
       if (!res.ok) {
         // Surface WHY the terminal could not open instead of silently no-op'ing
@@ -375,10 +396,18 @@ export function TerminalsProvider({ children, activeProjectId }: ProviderProps) 
         DEFAULT_TERMINAL_SETTINGS, undefined, undefined,
         true, // isFreshSpawn — eligible for sentinel-not-seen toast
       )
+      const run = opts?.run
+      const handle = run ? xtermHandles.current.get(session.id) : undefined
+      if (run && handle) {
+        handle.run = run
+        const sub = handle.term.onWriteParsed(() => run.onOutput(bufferText(handle.term)))
+        handle.disposers.push(() => sub.dispose())
+      }
       updateProject(projectId, (s) => ({
         ...s,
         sessions: [...s.sessions, session],
-        activeId: session.id,
+        // A command's own session does not take over the panel's selection.
+        activeId: run ? s.activeId : session.id,
       }))
       return session
     } catch {
@@ -862,6 +891,15 @@ function ensureXtermForSession(
   const showSessionEnded = (h: XtermHandle, code: number | null, early: boolean): void => {
     if (h.exitShown) return
     h.exitShown = true
+    const run = h.run
+    if (run) {
+      // The exit frame follows the last output: an empty write lands after all of it is parsed.
+      h.term.write('', () => {
+        run.onOutput(bufferText(h.term))
+        if (run.onEnd(code)) h.term.write(`\r\n\x1b[2m${i18n.t('terminal:session.processExited')}\x1b[0m\r\n`)
+      })
+      return
+    }
     try {
       const exitedText = code === null
         ? i18n.t('terminal:session.processExited')
