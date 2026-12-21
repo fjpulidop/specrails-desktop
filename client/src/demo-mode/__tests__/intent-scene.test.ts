@@ -71,7 +71,10 @@ describe('the Intent scene', () => {
     await specApi.start(project, id, 'alone', conversation)
     expect((await specApi.rails(project)).rails).toMatchObject([{ id, standing: 'working', last: { code: 'started' } }])
     await until(async () => (await specApi.standing(project, id)).record.state === 'delivered')
-    expect((await specApi.rails(project)).rails).toMatchObject([{ id, standing: 'watching-ci', criteria: { total: 3, proven: 3 }, last: { code: 'waiting-ci' } }])
+    expect((await specApi.rails(project)).rails).toMatchObject([{ id, criteria: { total: 3, proven: 3 } }])
+    // Its pull request's checks pass by themselves a moment later.
+    await until(async () => (await specApi.rails(project)).rails[0]!.standing === 'delivered')
+    expect((await specApi.rails(project)).rails).toMatchObject([{ id, last: { code: 'finished' } }])
   })
 
   it('still delivers when the person removed a criterion the script would have proven', async () => {

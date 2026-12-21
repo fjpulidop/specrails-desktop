@@ -15,11 +15,13 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import '../globals.css'
 import App from '../App'
-import { installDemoFetchInterceptor, DEMO_PROJECT } from './demo-api'
+import { installDemoFetchInterceptor } from './demo-api'
 import { initI18n } from '../lib/i18n'
 import { requestOpenMission } from '../lib/mission-events'
 import { onBroadcast } from './world/live'
+import { demoServer } from './world/demo-server'
 import { missionWorld } from './world/mission-world'
+import { projectWorld } from './world/project-world'
 
 // ─── 1. Install demo fetch interceptor ──────────────────────────────────────
 
@@ -68,7 +70,7 @@ class MockWebSocket {
       // never fire, which is why the Specs column appeared empty.
       const desktopMsg = {
         type: 'desktop.projects',
-        projects: [DEMO_PROJECT],
+        projects: projectWorld.list(),
       }
       const desktopEvent = new MessageEvent('message', { data: JSON.stringify(desktopMsg) })
       this.onmessage?.(desktopEvent)
@@ -168,18 +170,20 @@ const mounted = Promise.all([demoScene ? null : loadTour(), initI18n()]).then(([
   return tour
 })
 
-/** Opens the scene's mission as the app itself would be asked to, once it is there to answer. */
-function openScene(missionId: string): void {
-  const timer = window.setInterval(() => {
-    if (!missionWorld.wasRead(missionId)) { requestOpenMission(missionId); return }
-    window.clearInterval(timer)
-    window.parent.postMessage({ type: 'specrails-demo:ready', scene: demoScene?.id }, '*')
-  }, 120)
+/** The scene is on screen: the page around the demo can uncover it. */
+const ready = (): void => window.parent.postMessage({ type: 'specrails-demo:ready', scene: demoScene?.id }, '*')
+const until = (reached: () => boolean, then: () => void): void => {
+  const timer = window.setInterval(() => { if (reached()) { window.clearInterval(timer); then() } }, 120)
+}
+/** Opens the scene where it starts, as the app itself would be asked to, once it is there to answer. */
+function openScene({ opens, route }: NonNullable<typeof demoScene>): void {
+  if (opens) until(() => missionWorld.wasRead(opens) || (requestOpenMission(opens), false), ready)
+  // A page of a project exists once the app has its projects.
+  else until(() => demoServer.asked && _navigateFn !== null, () => { if (route) _navigateFn?.(route); window.requestAnimationFrame(ready) })
 }
 
 if (demoScene) {
-  const { opens } = demoScene
-  if (opens) void mounted.then(() => openScene(opens))
+  void mounted.then(() => openScene(demoScene!))
 } else {
   // Start the scripted tour after the React tree has had a beat to hydrate.
   // requestIdleCallback lets layout settle before the orchestrator starts

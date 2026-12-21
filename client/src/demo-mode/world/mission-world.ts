@@ -4,8 +4,9 @@
  * A turn reaches the screen by the same events a real one does (`agent_dequeued`, `agent_tool`,
  * `agent_stream`, `agent_done`), so the app draws it with its own components and timing.
  */
-import type { AgentContextReference, AgentConversation, AgentMessage } from '../../features/missions/lib/agent-api'
+import type { AgentContextReference, AgentConversation, AgentMessage, AgentMessageIntent } from '../../features/missions/lib/agent-api'
 import { broadcast } from './live'
+import { DEMO_PROJECT } from './project'
 
 const conversations = new Map<string, AgentConversation>()
 const messages = new Map<string, AgentMessage[]>()
@@ -45,6 +46,11 @@ function append(conversationId: string, row: Omit<AgentMessage, 'id' | 'conversa
   return message
 }
 
+/** A mission as the app lists it: of the demo project, of another one, or of none (null). */
+export function newMission(id: string, title: string | null, at: string, projectId: string | null = DEMO_PROJECT.id): AgentConversation {
+  return { id, title, provider: 'claude', model: null, session_id: null, pinned_project_id: projectId, archivedAt: null, reasoning_effort: null, created_at: at, updated_at: at }
+}
+
 export const missionWorld = {
   reset(options: { pace?: number; onWork?: (conversationId: string) => void } = {}): void {
     generation++
@@ -56,6 +62,15 @@ export const missionWorld = {
     conversations.set(conversation.id, conversation)
     messages.set(conversation.id, rows)
   },
+  /** A new mission; the open screens learn of it as from the server. `opening`: the agent's first words, written by the app. */
+  open(title: string | null, options: { projectId?: string | null; opening?: string } = {}): AgentConversation {
+    const at = new Date().toISOString()
+    const conversation = newMission(nextId('mission'), title, at, options.projectId)
+    missionWorld.add(conversation, [])
+    if (options.opening) append(conversation.id, { role: 'assistant', content: options.opening })
+    broadcast({ type: 'agent_conversation_created', conversationId: conversation.id })
+    return conversation
+  },
   list: (): AgentConversation[] => [...conversations.values()].sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
   get: (id: string): AgentConversation | undefined => conversations.get(id),
   update(id: string, patch: Partial<AgentConversation>): AgentConversation | undefined {
@@ -63,6 +78,15 @@ export const missionWorld = {
     if (!current) return undefined
     const next = { ...current, ...patch }
     conversations.set(id, next)
+    return next
+  },
+  /** A card inside a message was decided: it stays decided, on every screen. */
+  decide(conversationId: string, messageId: string, decision: Omit<AgentMessageIntent, 'at'>): AgentMessage | undefined {
+    const rows = messages.get(conversationId) ?? [], row = rows.find(item => item.id === messageId)
+    if (!row) return undefined
+    const next = { ...row, intents: [...(row.intents ?? []), { ...decision, at: new Date().toISOString() }] }
+    messages.set(conversationId, rows.map(item => item === row ? next : item))
+    broadcast({ type: 'agent_message_updated', conversationId, messageId, intents: next.intents })
     return next
   },
   messages: (id: string): AgentMessage[] => messages.get(id) ?? [],

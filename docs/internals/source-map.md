@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1360 source/build files. Nearby tests are linked where names
+Includes 1371 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -134,19 +134,30 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 ## client/src/demo-mode/world
 
 - [build-world.ts](../../client/src/demo-mode/world/build-world.ts)
+- [chain-world.ts](../../client/src/demo-mode/world/chain-world.ts)
 - [demo-server.ts](../../client/src/demo-mode/world/demo-server.ts)
 - [live.ts](../../client/src/demo-mode/world/live.ts)
 - [mission-world.ts](../../client/src/demo-mode/world/mission-world.ts)
+- [project-world.ts](../../client/src/demo-mode/world/project-world.ts)
 - [project.ts](../../client/src/demo-mode/world/project.ts)
+- [refusal.ts](../../client/src/demo-mode/world/refusal.ts)
 - [scene.ts](../../client/src/demo-mode/world/scene.ts)
+- [spec-seeds.ts](../../client/src/demo-mode/world/spec-seeds.ts)
 - [spec-world.ts](../../client/src/demo-mode/world/spec-world.ts)
+- [spending-world.ts](../../client/src/demo-mode/world/spending-world.ts)
 - [subscriptions.ts](../../client/src/demo-mode/world/subscriptions.ts)
 
 ## client/src/demo-mode/world/scenes
 
+- [analytics-text.ts](../../client/src/demo-mode/world/scenes/analytics-text.ts)
+- [analytics.ts](../../client/src/demo-mode/world/scenes/analytics.ts)
 - [index.ts](../../client/src/demo-mode/world/scenes/index.ts)
 - [intent-text.ts](../../client/src/demo-mode/world/scenes/intent-text.ts)
 - [intent.ts](../../client/src/demo-mode/world/scenes/intent.ts)
+- [projects-text.ts](../../client/src/demo-mode/world/scenes/projects-text.ts)
+- [projects.ts](../../client/src/demo-mode/world/scenes/projects.ts)
+- [rails-text.ts](../../client/src/demo-mode/world/scenes/rails-text.ts)
+- [rails.ts](../../client/src/demo-mode/world/scenes/rails.ts)
 
 ## client/src/features/analytics/components
 

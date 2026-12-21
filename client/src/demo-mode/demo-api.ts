@@ -43,6 +43,12 @@ const demoGit = {
   lastCommit: { hash: '4f2c9e1', subject: 'feat: filter customers by plan', at: new Date(Date.now() - 3 * 3_600_000).toISOString() },
   worktrees: [{ path: DEMO_REPOSITORY.path, branch: 'main', head: '4f2c9e1', isMain: true }],
 }
+/** What the app looks for on a computer before a project is added: all of it is there. */
+const demoPrerequisites = {
+  ok: true, platform: 'darwin', missingRequired: [],
+  prerequisites: [['node', 'Node.js', 'tool', '24.11.0'], ['npm', 'npm', 'tool', '11.6.1'], ['git', 'Git', 'tool', '2.51.0'], ['gh', 'GitHub CLI', 'tool', '2.83.0'], ['claude', 'Claude Code', 'provider', '2.1.0'], ['codex', 'Codex', 'provider', '0.80.0']]
+    .map(([key, label, kind, version]) => ({ key, label, kind, command: key, version, required: kind === 'tool' && key !== 'gh', installed: true, executable: true, meetsMinimum: true, installUrl: '', installHint: '', ...(key === 'gh' ? { authenticated: true } : {}) })),
+}
 const demoPlanReminder = { planNudge: true, planStaleMinutes: 10 }
 
 /** The app's own catalog: the first model of a provider is its default. */
@@ -74,6 +80,7 @@ const routes: Array<[RegExp, (url: string) => Response]> = [
   [/\/api\/settings/, () => json({})],
   [/\/api\/theme$/, () => json({ theme: document.documentElement.dataset.theme ?? 'graphite' })],
   [/\/api\/language$/, () => json({ language: getActiveLanguage() })],
+  [/\/api\/setup-prerequisites(\?|$)/, () => json(demoPrerequisites)],
   [/\/api\/available-providers$/, () => json({ claude: true, codex: true })],
   [/\/api\/agent\/models(\?|$)/, url => json(demoModels(new URL(url, window.location.origin).searchParams.get('provider') ?? 'claude'))],
   [/\/api\/agent\/conversations\/[^/]+\/plan-reminder$/, () => json({ planReminder: { settings: demoPlanReminder, overrides: {}, defaults: demoPlanReminder } })],

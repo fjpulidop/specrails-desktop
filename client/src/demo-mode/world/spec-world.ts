@@ -31,6 +31,8 @@ export const specWorld = {
     for (const record of seed) records.set(record.id, record)
     projectRules = rules
   },
+  /** A Spec that did not exist: the agent has just written it down. */
+  add(record: SpecRecord): SpecRecord { records.set(record.id, record); for (const listener of listeners) listener(record); return record },
   get: (id: number): SpecRecord | undefined => records.get(id),
   all: (): SpecRecord[] => [...records.values()],
   ofConversation: (conversationId: string): SpecRecord | undefined => [...records.values()].find(record => record.conversationId === conversationId),

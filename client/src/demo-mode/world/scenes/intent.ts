@@ -4,18 +4,15 @@
  * can answer. From there the visitor can go all the way: save it, have it built, deliver it.
  */
 import { applyReaderPass, newIntent, proposeIntent, setRepositories, type SpecRecord } from '../../../../../server/modules/specs/domain/spec-record'
-import type { AgentConversation, AgentMessage } from '../../../features/missions/lib/agent-api'
-import { DEMO_PROJECT, DEMO_REPOSITORY } from '../project'
+import type { AgentMessage } from '../../../features/missions/lib/agent-api'
+import { newMission as mission } from '../mission-world'
+import { DEMO_REPOSITORY } from '../project'
 import type { BuildScript, Scene } from '../scene'
 import { demoHash } from '../spec-world'
 import { intentSceneText, type IntentSceneText } from './intent-text'
 
 const MISSION = 'demo-mission-export'
 const SPEC = 41
-
-function mission(id: string, title: string, at: string): AgentConversation {
-  return { id, title, provider: 'claude', model: null, session_id: null, pinned_project_id: DEMO_PROJECT.id, archivedAt: null, reasoning_effort: null, created_at: at, updated_at: at }
-}
 
 /** The Intent as the agent presented it and the fresh reader read it: criteria waiting for the person, one question open. */
 function intentRecord(text: IntentSceneText, now: string): SpecRecord {

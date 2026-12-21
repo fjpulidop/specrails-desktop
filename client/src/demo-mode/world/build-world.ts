@@ -1,37 +1,65 @@
 /** The build of a demo Spec: the scene's script played against the real Spec rules, up to its pull request. */
 import {
-  applyReview, closeSpec, markDelivered, markProofsPassed, registerProof, activeCriteria, deliveryGaps, openFindings, type SpecRecord,
+  applyReview, closeSpec, markDelivered, markProofsPassed, registerProof, activeCriteria, deliveryGaps, openFindings, undoDelivery, type SpecRecord,
 } from '../../../../server/modules/specs/domain/spec-record'
 import { LIVE_START_TEXT } from '../../../../server/modules/harness/domain/instructions'
 import { RAIL_TEXTS } from '../../../../server/modules/harness/domain/supervisor'
 import type { RailLogLine } from '../../features/specs/lib/spec-record'
-import { DEMO_REPOSITORY } from './project'
+import { projectWorld } from './project-world'
+import { DemoRefusal } from './refusal'
 import { missionWorld, type PlanStep, type TurnStage } from './mission-world'
-import type { BuildScript } from './scene'
+import type { BuildScript, PastBuild } from './scene'
 import { demoHash, specWorld, summarize, type BuildFacts } from './spec-world'
 
-type RailStanding = 'working' | 'delivering' | 'watching-ci' | 'delivered' | 'stopped'
-interface Build { facts: BuildFacts; script?: BuildScript; startedAt: number; /** Set while the agent rests: time worked does not run then. */ restedAt?: number; edits: number; merge: 'pending' | 'ready' | 'merged'; log: RailLogLine[] }
+type RailStanding = 'queued' | 'working' | 'delivering' | 'watching-ci' | 'delivered' | 'stopped'
+interface Build {
+  facts: BuildFacts
+  script?: BuildScript
+  /** What it had used before the work seen here. */
+  before: { workedMs: number; spentUsd: number }
+  startedAt: number
+  /** Set while the agent rests: time worked does not run then. */
+  restedAt?: number
+  /** On a rail, waiting for one of the places. */
+  queued?: boolean
+  edits: number
+  merge: 'pending' | 'ready' | 'merged'
+  log: RailLogLine[]
+}
+/** The branch and the pull request a Spec shares with the others of its chain. */
+type Shared = { chain: string; branch: string; prUrl: string }
 
 const builds = new Map<number, Build>()
 let scripts: Record<number, BuildScript> = {}
+let sharedOf: (id: number) => Shared | undefined = () => undefined
+let pace = 1
+/** Rails that wait for a place, in the order they came. */
+let waiting: Array<{ id: number; go: () => void }> = []
+export const RAIL_CAPACITY = 2
 
-export class DemoRefusal extends Error {
-  constructor(readonly code: string, message: string, readonly status = 409) { super(message) }
+export { DemoRefusal }
+
+/** The Spec's repositories; `at` picks one by its name, the main one otherwise. */
+const repositoriesOf = (id: number) => projectWorld.repositoriesOf(specWorld.get(id)!)
+const repositoryOf = (id: number, name?: string) => { const all = repositoriesOf(id); return all.find(item => item.name === name) ?? all[0]! }
+const worktrees = (id: number, branch: string) => repositoriesOf(id).map(({ id: repositoryId, name, path }) => ({ id: repositoryId, name, path, branch, baseBranch: 'main' }))
+/** One pull request per repository: the script's in the main one, and one with the same name beside it in each other. */
+function pullRequests(id: number, branch: string, prUrl: string, numbers: Record<string, number> = {}): Array<{ repositoryId: string; branch: string; prUrl: string }> {
+  return repositoriesOf(id).map((repository, index) => ({ repositoryId: repository.id, branch, prUrl: index === 0 ? prUrl : `${prUrl.replace(/[^/]+\/pull\/\d+$/, '')}${repository.name}/pull/${numbers[repository.name] ?? 1}` }))
 }
 
 const buildOf = (id: number): Build => {
   const found = builds.get(id)
   if (found) return found
-  const fresh: Build = { facts: {}, script: scripts[id], startedAt: Date.now(), edits: 0, merge: 'pending', log: [] }
+  const fresh: Build = { facts: {}, script: scripts[id], before: { workedMs: 0, spentUsd: 0 }, startedAt: Date.now(), edits: 0, merge: 'pending', log: [] }
   builds.set(id, fresh)
   return fresh
 }
 
 function usage(build: Build, live: boolean): NonNullable<BuildFacts['usage']> {
   // The demo's minute lasts seconds: the numbers are those of a build of this size.
-  const workedMs = Math.round(((build.restedAt ?? Date.now()) - build.startedAt) * 12)
-  return { workedMs, spentUsd: Math.round(workedMs / 60_000 * 7) / 100, turns: 1, turnLive: live, held: 'no' }
+  const worked = build.queued ? 0 : Math.round(((build.restedAt ?? Date.now()) - build.startedAt) * 12)
+  return { workedMs: build.before.workedMs + worked, spentUsd: Math.round((build.before.spentUsd + worked / 60_000 * 0.07) * 100) / 100, turns: 1, turnLive: live, held: 'no' }
 }
 
 /** What the supervisor of a rail writes down. */
@@ -56,7 +84,7 @@ async function verify(id: number): Promise<void> {
     status: 'passed', deliverable: true, at, candidateHash: hash,
     checks: [
       ...(build.script?.checks ?? []).map(check => ({ kind: 'check', class: 'passed', ...check })),
-      ...record.proofs.flatMap(proof => proof.command ? [{ kind: 'proof', class: 'passed', criterion: proof.criterionId, repository: DEMO_REPOSITORY.name, command: [proof.command.command, ...proof.command.args].join(' ') }] : []),
+      ...record.proofs.flatMap(proof => proof.command ? [{ kind: 'proof', class: 'passed', criterion: proof.criterionId, repository: repositoriesOf(id).find(item => item.id === proof.command!.repositoryId)?.name ?? repositoryOf(id).name, command: [proof.command.command, ...proof.command.args].join(' ') }] : []),
     ],
   }
   specWorld.touch(id)
@@ -80,12 +108,18 @@ async function play(id: number, stage: TurnStage, alone: boolean): Promise<void>
       await stage.tool(tool)
       if (tool.tool === 'Edit' || tool.tool === 'Write') edited(id)
     }
-    for (const { criterionId, kind, command, note } of step.proofs ?? []) {
+    for (const { criterionId, kind, command, note, repository } of step.proofs ?? []) {
       // A criterion the visitor changed or removed is no longer the script's to prove.
       if (!activeCriteria(specWorld.get(id)!).some(item => item.id === criterionId)) continue
-      specWorld.change(id, (record, now) => registerProof(record, { criterionId, kind, ...(command ? { command: { repositoryId: DEMO_REPOSITORY.id, ...command } } : {}), ...(note ? { note } : {}) }, now))
+      specWorld.change(id, (record, now) => registerProof(record, { criterionId, kind, ...(command ? { command: { repositoryId: repositoryOf(id, repository).id, ...command } } : {}), ...(note ? { note } : {}) }, now))
       await stage.pause(350)
     }
+  }
+  // What the visitor added on the way is proven too, as the agent would: nothing goes out without its proof.
+  for (const criterion of activeCriteria(specWorld.get(id)!)) {
+    if (specWorld.get(id)!.proofs.some(proof => proof.criterionId === criterion.id)) continue
+    const [command = 'npm', ...args] = (script.checks[script.checks.length - 1]?.command ?? 'npm test').split(' ')
+    specWorld.change(id, (record, now) => registerProof(record, { criterionId: criterion.id, kind: 'test', command: { repositoryId: repositoryOf(id).id, command, args } }, now))
   }
   await verify(id)
   await stage.pause(700)
@@ -93,40 +127,94 @@ async function play(id: number, stage: TurnStage, alone: boolean): Promise<void>
   stage.plan(plan(script.steps.length))
   await stage.pause(500)
   await stage.say(alone ? script.ready.alone : script.ready.live)
-  if (alone) { deliver(id); note(id, 'waiting-ci') }
   buildOf(id).restedAt = Date.now()
+  if (alone) { deliver(id); note(id, 'waiting-ci') }
+}
+
+const working = (): number => specWorld.all().filter(record => record.mode === 'alone' && record.state === 'building' && !builds.get(record.id)?.queued).length
+/** A place on the rails came free: the first that waits takes it. */
+function nextInLine(): void {
+  while (waiting.length && working() < RAIL_CAPACITY) waiting.shift()!.go()
 }
 
 export function deliver(id: number, acceptOpenFindings = false): SpecRecord {
   const build = buildOf(id), record = specWorld.get(id)!
   const gaps = deliveryGaps(record, build.facts.candidateHash, build.facts.verification).filter(gap => !(acceptOpenFindings && gap.kind === 'findings'))
   if (gaps.length) throw new DemoRefusal('gate', gaps[0]!.text)
-  const script = build.script!, number = Number(script.prUrl.split('/').pop())
+  const { branch, prUrl } = sharedOf(id) ?? build.script!, number = Number(prUrl.split('/').pop())
   const delivered = specWorld.change(id, (current, now) => markDelivered(current, {
-    branch: script.branch, prUrl: script.prUrl, prNumber: number, commit: demoHash(`${id}:commit`).slice(1, 8), candidateHash: build.facts.candidateHash,
+    branch, prUrl, prNumber: number, commit: demoHash(`${id}:commit`).slice(1, 8), candidateHash: build.facts.candidateHash,
     ...(openFindings(current, true).length ? { withOpenFindings: true } : {}),
-    pullRequests: [{ repositoryId: DEMO_REPOSITORY.id, branch: script.branch, prUrl: script.prUrl }],
+    pullRequests: pullRequests(id, branch, prUrl, build.script?.pulls),
   }, now))
   // The checks of the pull request. On a rail they are seen running; with the person there they have
   // already passed, as the panel asks GitHub again only every half a minute.
   if (record.mode === 'live') build.merge = 'ready'
-  else window.setTimeout(() => { if (builds.get(id) === build && build.merge === 'pending') { build.merge = 'ready'; note(id, 'finished') } }, 6_000)
+  else window.setTimeout(() => { if (builds.get(id) === build && build.merge === 'pending') { build.merge = 'ready'; note(id, 'finished') } }, pace * 6_000)
+  nextInLine()
   return delivered
 }
 
+const pullsOf = ({ delivery }: SpecRecord): string[] => delivery!.pullRequests?.length ? delivery!.pullRequests.map(item => item.prUrl!) : [delivery!.prUrl!]
+
+/** What needs the person first, then what works, then what is over. */
+const STANDINGS: readonly RailStanding[] = ['stopped', 'working', 'delivering', 'queued', 'watching-ci', 'delivered']
+
 export const buildWorld = {
-  reset(next: Record<number, BuildScript>): void { builds.clear(); scripts = next },
+  reset(next: Record<number, BuildScript>, options: { pace?: number; past?: Record<number, PastBuild>; shared?: (id: number) => Shared | undefined } = {}): void {
+    builds.clear()
+    waiting = []
+    scripts = next
+    pace = options.pace ?? 1
+    sharedOf = options.shared ?? (() => undefined)
+    for (const [key, past] of Object.entries(options.past ?? {})) {
+      const id = Number(key), record = specWorld.get(id)!, build = buildOf(id), { delivery } = record
+      build.before = { workedMs: past.minutes * 60_000, spentUsd: past.spentUsd }
+      build.startedAt = build.restedAt = Date.now()
+      build.log = past.log
+      build.merge = past.checks === 'passing' ? 'ready' : 'pending'
+      build.facts = { candidateHash: demoHash(`${id}:past`), repositories: worktrees(id, delivery?.branch ?? build.script?.branch ?? `spec-${id}`) }
+      if (delivery) build.facts.verification = { status: 'passed', deliverable: true, at: record.updatedAt, candidateHash: build.facts.candidateHash!, checks: [] }
+    }
+  },
   start(id: number, mode: 'live' | 'alone', conversationId: string | undefined): SpecRecord {
     const before = specWorld.get(id)?.state
-    const record = specWorld.start(id, mode, conversationId)
-    const build = buildOf(id)
-    if (before === 'building') return record
+    // A Spec that has no mission yet gets one, named after it, as the server does.
+    const conversation = conversationId ?? specWorld.get(id)?.conversationId ?? missionWorld.open(specWorld.get(id)?.title ?? null).id
+    const mission = missionWorld.get(conversation)
+    if (mission && !mission.title) missionWorld.update(conversation, { title: specWorld.get(id)!.title })
+    const alone = mode === 'alone', build = buildOf(id)
+    build.queued = alone && before !== 'building' && working() >= RAIL_CAPACITY
+    const record = specWorld.start(id, mode, conversation)
+    if (before === 'building' || before === 'delivered') return record
+    build.before = { workedMs: usage(build, false).workedMs, spentUsd: usage(build, false).spentUsd ?? 0 }
     build.startedAt = Date.now()
     delete build.restedAt
-    build.facts.repositories = [{ ...DEMO_REPOSITORY, branch: build.script?.branch ?? `spec-${id}`, baseBranch: 'main' }]
-    if (mode === 'alone') note(id, 'started')
-    if (record.conversationId) void missionWorld.automatic(record.conversationId, `${mode === 'alone' ? 'rail-start' : 'spec-live-start'}:${id}`, mode === 'alone' ? RAIL_TEXTS.start : LIVE_START_TEXT, stage => play(id, stage, mode === 'alone'))
+    build.facts.repositories = worktrees(id, sharedOf(id)?.branch ?? build.script?.branch ?? `spec-${id}`)
+    const go = (): void => {
+      build.queued = false
+      build.startedAt = Date.now()
+      if (alone) note(id, 'started')
+      void missionWorld.automatic(conversation, `${alone ? 'rail-start' : 'spec-live-start'}:${id}`, alone ? RAIL_TEXTS.start : LIVE_START_TEXT, stage => play(id, stage, alone))
+    }
+    if (build.queued) { waiting.push({ id, go }); note(id, 'waiting-queue') } else go()
     return record
+  },
+  /** The person takes a delivery back: its pull request is closed and the Spec waits, stopped. */
+  takeBack(id: number, reason: string): SpecRecord {
+    buildOf(id).merge = 'pending'
+    return specWorld.change(id, (record, now) => undoDelivery(record, reason, now))
+  },
+  /** Nothing is left to do on its rail: its pull request's checks passed. */
+  finished: (id: number): boolean => builds.has(id) && buildOf(id).merge !== 'pending',
+  /** The pull request a chain shares went in: every Spec of it is closed. */
+  mergedInChain(ids: readonly number[]): number[] {
+    return ids.filter(id => {
+      if (specWorld.get(id)?.state !== 'delivered') return false
+      buildOf(id).merge = 'merged'
+      specWorld.change(id, closeSpec)
+      return true
+    })
   },
   verify, review,
   facts(record: SpecRecord): BuildFacts {
@@ -137,30 +225,32 @@ export const buildWorld = {
   },
   standing(record: SpecRecord): RailStanding | undefined {
     if (record.mode !== 'alone') return undefined
-    if (record.state === 'building') return 'working'
+    if (record.state === 'building') return builds.get(record.id)?.queued ? 'queued' : 'working'
     if (record.state === 'stopped') return 'stopped'
     if (record.state === 'delivered') return buildOf(record.id).merge === 'pending' ? 'watching-ci' : 'delivered'
     return undefined
   },
-  rails: () => specWorld.all().flatMap(record => {
+  rails: (projectId: string) => specWorld.all().filter(record => projectWorld.homeOf(record.id) === projectId).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).flatMap(record => {
     const standing = buildWorld.standing(record)
     if (!standing) return []
     const { criteria } = summarize(record), facts = buildWorld.facts(record), rules = specWorld.rules()
-    return [{ id: record.id, title: record.title, standing, ...(record.conversationId ? { conversationId: record.conversationId } : {}), workedMs: facts.usage?.workedMs ?? 0, spentUsd: facts.usage?.spentUsd ?? null,
+    return [{ id: record.id, title: record.title, standing, ...(record.conversationId ? { conversationId: record.conversationId } : {}), ...(record.state === 'stopped' && record.stop ? { stop: record.stop } : {}), workedMs: facts.usage?.workedMs ?? 0, spentUsd: facts.usage?.spentUsd ?? null,
       limit: rules.budget, criteria: { total: criteria.total, proven: criteria.proven }, ...(facts.log?.length ? { last: facts.log[facts.log.length - 1] } : {}), ...(record.delivery?.prUrl ? { prUrl: record.delivery.prUrl } : {}), updatedAt: record.updatedAt }]
-  }),
+  }).sort((a, b) => STANDINGS.indexOf(a.standing) - STANDINGS.indexOf(b.standing)),
   merge(record: SpecRecord) {
     if (record.state !== 'delivered' && record.state !== 'closed') return { state: 'none', reason: 'not-delivered', pullRequests: [] }
+    const chain = sharedOf(record.id)?.chain
+    if (chain) return { state: 'none', reason: 'in-chain', chain, pullRequests: [] }
     const { merge } = buildOf(record.id)
     const state = merge === 'merged' ? 'merged' : merge === 'ready' ? 'ready' : 'waiting'
     return { state, ...(state === 'waiting' ? { reason: 'checks-pending' } : {}),
-      pullRequests: [{ url: record.delivery!.prUrl!, number: record.delivery!.prNumber ?? null, state: merge === 'pending' ? 'checks-pending' : merge, draft: false, headSha: demoHash(record.delivery!.prUrl!), base: 'main' }] }
+      pullRequests: pullsOf(record).map(url => ({ url, number: Number(url.split('/').pop()), state: merge === 'pending' ? 'checks-pending' : merge, draft: false, headSha: demoHash(url), base: 'main' })) }
   },
   confirmMerge(id: number) {
     const build = buildOf(id), record = specWorld.get(id)!
     if (build.merge !== 'ready') throw new DemoRefusal('not-ready', 'The pull request cannot be merged yet.')
     build.merge = 'merged'
     const closed = specWorld.change(id, closeSpec)
-    return { merged: [record.delivery!.prUrl!], queued: [], closed: [id], merge: buildWorld.merge(closed) }
+    return { merged: pullsOf(record), queued: [], closed: [id], merge: buildWorld.merge(closed) }
   },
 }
