@@ -63,3 +63,5 @@ Una volta consegnata, il pannello della Spec dice se GitHub accetta adesso la su
 - Un’approvazione che il repository richiede, o un’altra delle sue regole, spetta a una persona: la riga lo dice, senza pulsante.
 
 Anche una pull request unita su GitHub chiude la sua Spec, qualche minuto dopo. **Ritira la consegna** chiude la pull request; il lavoro resta e la Spec aspetta, ferma, di essere ripresa.
+
+Una pull request chiusa su GitHub senza essere unita ferma le sue Spec qualche minuto dopo (**Pull request chiusa**): rilanciale per una nuova pull request, oppure scartale.

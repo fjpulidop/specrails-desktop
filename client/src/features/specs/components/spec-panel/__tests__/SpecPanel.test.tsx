@@ -410,6 +410,20 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
     const pr = (state: string) => ({ url: URL_, number: 28, state, draft: true, headSha: 'a'.repeat(40), base: 'main' })
     const delivered = (over: Partial<SpecRecord> = {}) => standingOf(specRecord({ state: 'delivered', mode: 'alone', delivery: { deliveredAt: '', commits: ['c'], prUrl: URL_, pullRequests: [{ repositoryId: 'app', branch: 'spec/7-export', prUrl: URL_ }] }, ...over }))
 
+    it('says a pull request closed without being merged is final, and offers nothing to merge', async () => {
+      await panel(delivered(), (call) => call.method === 'GET' && call.path === '/tickets/7/build/merge' ? { body: { merge: { state: 'waiting', reason: 'closed', pullRequests: [pr('closed')] } } } : undefined)
+      const row = await screen.findByTestId('spec-merge')
+      expect(row).toHaveTextContent('#28 was closed without being merged')
+      expect(within(row).getByTestId('spec-merge-detail')).toHaveTextContent('In a few minutes its Specs stop')
+      expect(within(row).queryByTestId('spec-merge-action')).not.toBeInTheDocument()
+    })
+
+    it('tells a Spec stopped because its pull request was closed, in the person\'s words', async () => {
+      await panel(standingOf(specRecord({ state: 'stopped', mode: 'alone', stop: { rule: 'prClosed', reason: 'Its pull request was closed without being merged.', at: '' } })))
+      expect(screen.getByTestId('spec-task-stopped')).toHaveTextContent('Stopped by: Pull request closed')
+      expect(screen.getByTestId('spec-task-stopped')).toHaveTextContent('Launch it again to open a new one, or discard it.')
+    })
+
     it('says why it cannot be merged yet, and keeps the button off', async () => {
       const { calls } = await panel(delivered(), (call) => call.method === 'GET' && call.path === '/tickets/7/build/merge' ? { body: { merge: { state: 'waiting', reason: 'checks-pending', pullRequests: [pr('checks-pending')] } } } : undefined)
       const row = await screen.findByTestId('spec-merge')

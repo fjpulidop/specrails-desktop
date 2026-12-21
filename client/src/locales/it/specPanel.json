@@ -220,7 +220,8 @@
       "personOnly": "Ciò che ha solo una persona",
       "noProgress": "Nessun progresso",
       "specrailsFailure": "Errore di Specrails",
-      "person": "una tua decisione"
+      "person": "una tua decisione",
+      "prClosed": "Pull request chiusa"
     },
     "hint": {
       "budget": "Il massimo che l’agente può lavorare e spendere su questa Spec. Il tempo in attesa di un limite di utilizzo o della rete non conta.",
@@ -282,7 +283,8 @@
     "why": {
       "budget": "Il tempo o la spesa fissati per questa Spec sono esauriti. Il suo lavoro è rimasto dov’era.",
       "noProgress": "Lo stesso errore continuava a tornare e nulla avanzava.",
-      "specrailsFailure": "Specrails stesso continuava a fallire. L’agente non lo aggira."
+      "specrailsFailure": "Specrails stesso continuava a fallire. L’agente non lo aggira.",
+      "prClosed": "La sua pull request è stata chiusa senza essere unita, quindi il lavoro non è entrato. La rilanci per aprirne una nuova, oppure la scarti."
     }
   },
   "log": {
@@ -557,7 +559,9 @@
       "behind": "Aggiornamento…"
     },
     "resolvingDetail": "Il suo agente ci sta lavorando, nella sua missione. Quando consegnerà di nuovo e i controlli passeranno, si potrà unire.",
-    "resolveAsked": "Chiesto al suo agente: può seguirlo nella sua missione."
+    "resolveAsked": "Chiesto al suo agente: può seguirlo nella sua missione.",
+    "closed": "{{prs}} è stata chiusa senza essere unita",
+    "closedDetail": "Il lavoro non è entrato. Tra pochi minuti le sue Spec si fermano: poi può rilanciarle (una nuova pull request) o scartarle."
   },
   "repositories": {
     "label": "Repository",

@@ -123,5 +123,6 @@
   "choice.chain.dissolve": "La cadena desaparece; sus Specs se quedan.",
   "hold.stopped_why.budget": "Se agotó el tiempo o el gasto fijado para esta Spec. Su trabajo sigue donde estaba.",
   "hold.stopped_why.noProgress": "El mismo fallo volvía una y otra vez y nada avanzaba.",
-  "hold.stopped_why.specrailsFailure": "El propio Specrails seguía fallando. El agente no lo rodea."
+  "hold.stopped_why.specrailsFailure": "El propio Specrails seguía fallando. El agente no lo rodea.",
+  "hold.stopped_why.prClosed": "Su pull request se cerró sin fusionar, así que el trabajo no entró. Lánzala de nuevo para abrir otra, o descártala."
 }

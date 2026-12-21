@@ -63,3 +63,5 @@ Once it is delivered, the Spec panel says whether GitHub lets its pull request i
 - An approval the repository wants, or another of its rules, is for a person: the row says so, with no button.
 
 A pull request merged on GitHub closes its Spec too, a few minutes later. **Take the delivery back** closes the pull request; the work stays and the Spec waits, stopped, to be taken up again.
+
+A pull request closed on GitHub without being merged stops its Specs a few minutes later (**Pull request closed**): launch them again for a new pull request, or discard them.

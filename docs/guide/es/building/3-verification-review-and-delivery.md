@@ -63,3 +63,5 @@ Una vez entregada, el panel de la Spec dice si GitHub deja entrar ya su pull req
 - Una aprobación que pide el repositorio, u otra de sus reglas, le toca a una persona: la fila lo dice, sin botón.
 
 Una pull request fusionada en GitHub también cierra su Spec, unos minutos después. **Retirar la entrega** cierra la pull request; el trabajo se queda y la Spec espera, parada, a que la retomen.
+
+Una pull request cerrada en GitHub sin fusionar para sus Specs unos minutos después (**Pull request cerrada**): relánzalas para abrir otra pull request, o descártalas.
