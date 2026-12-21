@@ -54,5 +54,6 @@
   "summary.merge_state": "{{target}} のマージ: {{state}}。",
   "summary.merged": "{{target}}: プルリクエスト {{merged}} 件をマージし、Spec {{closed}} 件を閉じました。",
   "confirm.merge_delivery": "{{target}} の {{prs}} を {{base}} にマージします。チェックが通ったコミットのままで(下書きは先に準備完了にします)。",
-  "summary.resolve": "{{target}}: エージェントに修正を依頼しました({{reason}})。"
+  "summary.resolve": "{{target}}: エージェントに修正を依頼しました({{reason}})。",
+  "summary.chain_discarded": "チェーン {{chain}} を破棄しました: {{count}} 件の Spec を破棄。"
 }

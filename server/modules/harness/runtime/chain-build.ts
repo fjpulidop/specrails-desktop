@@ -11,7 +11,7 @@
  */
 import fs from 'fs'
 import path from 'path'
-import { adoptChain, chainStep, finishChain, holdChain, mayTakeBackInChain, type ChainEngine, type ChainStep, type SpecChain } from '../../specs/domain/spec-chain'
+import { adoptChain, chainStep, finishChain, holdChain, holdForClosedPullRequest, mayTakeBackInChain, type ChainEngine, type ChainStep, type SpecChain } from '../../specs/domain/spec-chain'
 import type { SpecRecord } from '../../specs/domain/spec-record'
 import { deliveryTitle } from '../../specs/domain/spec-delivery'
 import { listSpecChains, readSpecChain, specRecordDir, writeSpecChain } from '../../specs/runtime/spec-record-store'
@@ -114,7 +114,12 @@ export async function superviseChains(ports: ChainPorts): Promise<Array<{ projec
       // A chain not launched whose first Spec the person started by itself runs from here on: its plan is under way.
       const adopted = found.state === 'draft' ? adoptChain(found, chainRecords(env, found).map(entry => entry.member), ports.now().toISOString()) : null
       if (adopted) ports.moved(projectId, writeSpecChain(env.projectHome, adopted))
-      const listed = adopted ?? found
+      let listed = adopted ?? found
+      // A chain that says it is done while a Spec of it was stopped by its closed pull request waits for the person instead.
+      if (listed.state === 'done' && chainRecords(env, listed).some(entry => entry.member.prClosed)) {
+        listed = writeSpecChain(env.projectHome, holdForClosedPullRequest(listed, ports.now().toISOString()))
+        ports.moved(projectId, listed)
+      }
       if (listed.state !== 'running') continue
       const entries = chainRecords(env, listed)
       const step = chainStep(listed, entries.map(entry => entry.member))

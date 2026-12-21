@@ -67,13 +67,14 @@ export function projectDelivery(ref: Ref, waits: 'word' | 'findings', since: str
 /** A chain that waits: the Spec that stopped it, or launching it again after Specrails held it. */
 export function projectChain(project: string, chain: NonNullable<InboxItem['chain']>, specRef: Ref | null, since: string): Projected {
   const call = (op: string): OfferDraft['call'] => ({ tool: SPECS, args: { action: 'record', project, options: { op, chain: chain.id } } })
-  if (chain.standing === 'held') {
+  if (chain.standing === 'held' || chain.heldReason === 'prClosed') {
+    const closed = chain.heldReason === 'prClosed'
     return {
       status: statusFromChain('held', true),
-      hold: { kind: 'chain', code: 'specrails', reasonKey: 'core.hold.chain.held', params: { reason: chain.heldReason ?? '' }, since },
+      hold: { kind: 'chain', code: closed ? 'prClosed' : 'specrails', reasonKey: closed ? 'core.hold.chain.pr_closed' : 'core.hold.chain.held', params: { reason: chain.heldReason ?? '' }, since },
       offers: [
         { id: 'chain.launch', labelKey: 'core.offer.chain.launch', call: call('launch_chain') },
-        { id: 'chain.dissolve', labelKey: 'core.offer.chain.dissolve', call: call('dissolve_chain') },
+        closed ? { id: 'chain.discard', labelKey: 'core.offer.chain.discard', call: call('discard_chain') } : { id: 'chain.dissolve', labelKey: 'core.offer.chain.dissolve', call: call('dissolve_chain') },
         ...(specRef ? [open(specRef)] : []),
       ],
     }

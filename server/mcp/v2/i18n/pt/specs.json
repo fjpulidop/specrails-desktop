@@ -54,5 +54,6 @@
   "summary.merge_state": "Merge de {{target}}: {{state}}.",
   "summary.merged": "{{target}}: {{merged}} pull request(s) integrado(s), {{closed}} Spec(s) fechada(s).",
   "confirm.merge_delivery": "Integra {{prs}} em {{base}} para {{target}}, tal como as verificações passaram (um rascunho é marcado como pronto antes).",
-  "summary.resolve": "{{target}}: foi pedido ao seu agente que o corrija ({{reason}})."
+  "summary.resolve": "{{target}}: foi pedido ao seu agente que o corrija ({{reason}}).",
+  "summary.chain_discarded": "A cadeia {{chain}} é descartada: {{count}} Specs descartadas."
 }

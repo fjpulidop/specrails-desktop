@@ -54,5 +54,6 @@
   "summary.merge_state": "{{target}} 的合并:{{state}}。",
   "summary.merged": "{{target}}:已合并 {{merged}} 个拉取请求,已关闭 {{closed}} 个 Spec。",
   "confirm.merge_delivery": "为 {{target}} 将 {{prs}} 合并到 {{base}},使用检查已通过的提交(草稿会先标记为就绪)。",
-  "summary.resolve": "{{target}}:已请其代理修复({{reason}})。"
+  "summary.resolve": "{{target}}:已请其代理修复({{reason}})。",
+  "summary.chain_discarded": "链 {{chain}} 已放弃：{{count}} 个 Spec 已丢弃。"
 }

@@ -519,7 +519,15 @@
     },
     "startsItself": "La chaîne « {{name}} » la démarre quand vient son tour.",
     "waitsForFirst": "Elle vient après #{{id}} dans sa chaîne « {{name}} » : lancez la chaîne, et ses Specs sont construites dans l’ordre.",
-    "startsChain": "C’est la première de sa chaîne « {{name}} » : la construire lance la chaîne, et les Specs suivantes suivent sur la même branche."
+    "startsChain": "C’est la première de sa chaîne « {{name}} » : la construire lance la chaîne, et les Specs suivantes suivent sur la même branche.",
+    "prClosed": {
+      "standing": "Arrêtée · Pull request fermée",
+      "note": "Sa pull request a été fermée sans être fusionnée. Relancez-la pour reconstruire ses Specs dans une nouvelle, ou abandonnez-la.",
+      "relaunch": "Relancer la chaîne",
+      "discard": "Abandonner la chaîne",
+      "discardTitle": "Abandonner la chaîne « {{name}} » ?",
+      "discardBody": "Ses Specs non fermées sont abandonnées et elle quitte les rails. Leur travail reste sur sa branche, et chaque Spec peut être restaurée."
+    }
   },
   "merge": {
     "action": "Fusionner",

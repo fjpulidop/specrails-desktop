@@ -54,5 +54,6 @@
   "summary.merge_state": "Merge of {{target}}: {{state}}.",
   "summary.merged": "{{target}}: {{merged}} pull request(s) merged, {{closed}} Spec(s) closed.",
   "confirm.merge_delivery": "Merges {{prs}} into {{base}} for {{target}}, exactly as their checks passed (a draft is made ready first).",
-  "summary.resolve": "{{target}}: its agent is asked to put it right ({{reason}})."
+  "summary.resolve": "{{target}}: its agent is asked to put it right ({{reason}}).",
+  "summary.chain_discarded": "The chain {{chain}} is given up: {{count}} Specs discarded."
 }

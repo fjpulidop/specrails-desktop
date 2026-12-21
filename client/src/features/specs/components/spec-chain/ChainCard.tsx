@@ -42,7 +42,9 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
   const { t } = useTranslation('specPanel')
   const { busy, run } = useSpecAction()
   const [launching, setLaunching] = useState(false)
-  const [confirm, setConfirm] = useState<'dissolve' | 'rename' | null>(null)
+  const [confirm, setConfirm] = useState<'dissolve' | 'rename' | 'discard' | null>(null)
+  // Its pull request was closed without being merged: launch it again (a new pull request) or give it up.
+  const prClosed = chain.heldReason === 'prClosed'
   const [name, setName] = useState(chain.name)
   const order = chain.members.map((member) => member.id)
   const unsaved = chain.members.filter((member) => member.state === 'intent').length
@@ -67,7 +69,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
   return (
     <section data-testid="spec-chain" data-chain-id={chain.id} data-chain-standing={chain.standing} className={cn('flex min-w-0 flex-col', className)}>
       <header className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-3 py-(--density-row-y)">
-        <RunStatePill state={chainRunState(chain.standing)} label={t(`chain.standing.${chain.standing}`)} quiet={chain.standing === 'checks'} data-testid="chain-standing" />
+        <RunStatePill state={chainRunState(prClosed ? 'stopped' : chain.standing)} label={prClosed ? t('chain.prClosed.standing') : t(`chain.standing.${chain.standing}`)} quiet={chain.standing === 'checks'} data-testid="chain-standing" />
         {/* The name keeps room of its own: in a narrow column what follows it wraps under it. */}
         <h3 className="min-w-[7rem] flex-1 truncate text-strong text-foreground" title={chain.name} data-testid="chain-name">{chain.name}</h3>
         {/* A plan has nothing finished to count yet: it says how many Specs it holds. */}
@@ -82,16 +84,20 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
             {busy === 'hold' ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <Pause className="mr-1.5 h-3.5 w-3.5" aria-hidden />}{t('chain.hold')}
           </Button>
         )}
+        {prClosed && (
+          <Button type="button" variant="ghost" size="sm" disabled={busy !== null} data-testid="chain-discard" onClick={() => setConfirm('discard')}>{t('chain.prClosed.discard')}</Button>
+        )}
         {chain.state === 'held' && (
           <Button type="button" size="sm" disabled={busy !== null} data-testid="chain-launch-again" onClick={() => void run('launch-again', () => specApi.launchChain(projectId, chain.id))}>
-            {busy === 'launch-again' ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <Play className="mr-1.5 h-3.5 w-3.5" aria-hidden />}{t('chain.launchAgain')}
+            {busy === 'launch-again' ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <Play className="mr-1.5 h-3.5 w-3.5" aria-hidden />}{prClosed ? t('chain.prClosed.relaunch') : t('chain.launchAgain')}
           </Button>
         )}
         {chain.state !== 'done' && chain.standing !== 'done' && <OverflowActions label={t('chain.more')} items={more} disabled={busy !== null} testId="chain-more" />}
       </header>
       {(chain.state === 'held' || stopped || (chain.state === 'draft' && unsaved > 0) || chain.branch) && (
         <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 pb-1.5 text-caption text-muted-foreground" data-testid="chain-note">
-          {chain.heldReason ? <span className="min-w-0 text-foreground">{t('chain.heldBySpecrails', { reason: chain.heldReason })}</span>
+          {prClosed ? <span className="min-w-0 text-foreground">{t('chain.prClosed.note')}</span>
+            : chain.heldReason ? <span className="min-w-0 text-foreground">{t('chain.heldBySpecrails', { reason: chain.heldReason })}</span>
             : stopped ? <span className="min-w-0 text-foreground">{t('chain.stoppedAt', { id: stopped.id })}</span>
             : chain.state === 'held' ? <span className="min-w-0">{t('chain.heldHint')}</span>
             : chain.state === 'draft' && unsaved > 0 ? <span className="min-w-0">{t('chain.planHint', { count: unsaved })}</span> : null}
@@ -144,6 +150,8 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
       <ChainLaunchDialog open={launching} onOpenChange={setLaunching} projectId={projectId} chain={chain} />
       <ConfirmDialog open={confirm === 'dissolve'} onOpenChange={(next) => { if (!next) setConfirm(null) }} title={t('chain.dissolveDialog.title')} description={t('chain.dissolveDialog.body')} confirmLabel={t('chain.dissolve')}
         onConfirm={() => { setConfirm(null); void run('dissolve', () => specApi.dissolveChain(projectId, chain.id)) }} testId="chain-dissolve-dialog" confirmTestId="chain-dissolve-confirm" />
+      <ConfirmDialog open={confirm === 'discard'} onOpenChange={(next) => { if (!next) setConfirm(null) }} title={t('chain.prClosed.discardTitle', { name: chain.name })} description={t('chain.prClosed.discardBody')} confirmLabel={t('chain.prClosed.discard')}
+        onConfirm={() => { setConfirm(null); void run('discard', () => specApi.discardChain(projectId, chain.id)) }} testId="chain-discard-dialog" confirmTestId="chain-discard-confirm" />
       <ConfirmDialog open={confirm === 'rename'} onOpenChange={(next) => { if (!next) setConfirm(null) }} title={t('chain.renameDialog.title')} confirmLabel={t('chain.renameDialog.confirm')} tone="default"
         confirmDisabled={!name.trim() || name.trim() === chain.name} onConfirm={() => { setConfirm(null); void run('rename', () => specApi.changeChain(projectId, chain.id, { name: name.trim() })) }} testId="chain-rename-dialog" confirmTestId="chain-rename-confirm">
         <input value={name} onChange={(event) => setName(event.target.value)} aria-label={t('chain.renameDialog.label')} maxLength={120} data-testid="chain-rename-name"

@@ -1046,6 +1046,7 @@
         "tree-kill"
       ],
       "runtime/rail-ports.ts": [
+        "../../specs/domain/spec-chain",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-records",
         "../domain/supervisor",
@@ -1054,6 +1055,7 @@
         "./rail-supervisor"
       ],
       "runtime/rail-supervisor.ts": [
+        "../../specs/domain/spec-chain",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
         "../../specs/runtime/spec-records",

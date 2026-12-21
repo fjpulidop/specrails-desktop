@@ -519,7 +519,15 @@
     },
     "startsItself": "Die Kette «{{name}}» startet sie, wenn sie an der Reihe ist.",
     "waitsForFirst": "Sie kommt nach #{{id}} in ihrer Kette «{{name}}»: Starte die Kette, und ihre Specs werden der Reihe nach gebaut.",
-    "startsChain": "Sie ist die erste ihrer Kette «{{name}}»: Wird sie gebaut, läuft die Kette an, und die nächsten Specs folgen auf demselben Branch."
+    "startsChain": "Sie ist die erste ihrer Kette «{{name}}»: Wird sie gebaut, läuft die Kette an, und die nächsten Specs folgen auf demselben Branch.",
+    "prClosed": {
+      "standing": "Gestoppt · Pull Request geschlossen",
+      "note": "Ihr Pull Request wurde ohne Merge geschlossen. Starte sie erneut, um ihre Specs in einem neuen zu bauen, oder verwirf sie.",
+      "relaunch": "Kette erneut starten",
+      "discard": "Kette verwerfen",
+      "discardTitle": "Die Kette «{{name}}» verwerfen?",
+      "discardBody": "Ihre nicht geschlossenen Specs werden verworfen und sie verschwindet aus den Rails. Ihre Arbeit bleibt auf ihrem Branch, und jede Spec lässt sich wiederherstellen."
+    }
   },
   "merge": {
     "action": "Mergen",

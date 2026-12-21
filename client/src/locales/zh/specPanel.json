@@ -519,7 +519,15 @@
     },
     "startsItself": "链「{{name}}」会在轮到它时启动它。",
     "waitsForFirst": "它在链「{{name}}」中排在 #{{id}} 之后:启动该链,其 Spec 会按顺序构建。",
-    "startsChain": "它是链「{{name}}」的第一个:构建它会让链开始运行,后续 Spec 在同一分支上继续。"
+    "startsChain": "它是链「{{name}}」的第一个:构建它会让链开始运行,后续 Spec 在同一分支上继续。",
+    "prClosed": {
+      "standing": "已停止 · 拉取请求已关闭",
+      "note": "它的拉取请求在未合并的情况下被关闭。重新启动以在新的拉取请求中重建它的 Spec，或将其丢弃。",
+      "relaunch": "重新启动链",
+      "discard": "丢弃链",
+      "discardTitle": "丢弃链「{{name}}」？",
+      "discardBody": "它尚未关闭的 Spec 会被丢弃，并从 rail 中移除。工作仍保留在它的分支上，每个 Spec 都可以恢复。"
+    }
   },
   "merge": {
     "action": "合并",

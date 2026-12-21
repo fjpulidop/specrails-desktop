@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHAIN_LIMITS, SpecChainError, chainListOrder, chainOfSpec, chainPlace, chainProgress, chainStep, changeChain, finishChain, holdChain, launchChain, mayTakeBackInChain, memberFinished, newChain, type ChainMember, type SpecChain } from './spec-chain'
+import { CHAIN_LIMITS, SpecChainError, chainListOrder, chainOfSpec, chainPlace, chainProgress, chainStep, changeChain, finishChain, holdChain, holdForClosedPullRequest, launchChain, mayTakeBackInChain, memberFinished, newChain, type ChainMember, type SpecChain } from './spec-chain'
 
 const T0 = '2026-12-19T10:00:00.000Z', T1 = '2026-12-19T11:00:00.000Z'
 const member = (id: number, state: ChainMember['state'], over: Partial<ChainMember> = {}): ChainMember => ({ id, title: `Spec ${id}`, state, ...over })
@@ -11,6 +11,23 @@ const make = (members: ChainMember[], specs: number[] = members.map(item => item
 }
 
 describe('a chain of Specs', () => {
+  it('whose pull request was closed is held, says it stopped instead of done, and builds its stopped Specs again once launched again', () => {
+    const members = [member(1, 'stopped', { prClosed: true }), member(2, 'stopped', { prClosed: true })]
+    const done = finishChain(launchChain(make([member(1, 'saved'), member(2, 'saved')]), [member(1, 'saved'), member(2, 'saved')], T0), T0)
+    expect(chainProgress(done, members).standing).toBe('stopped')
+    const held = holdForClosedPullRequest(done, T1)
+    expect(held).toMatchObject({ state: 'held', heldReason: 'prClosed' })
+    expect(held.doneAt).toBeUndefined()
+    expect(holdForClosedPullRequest(held, T1)).toBe(held)
+    expect(chainStep(held, members)).toEqual({ kind: 'idle' })
+    const again = launchChain(held, members, T1)
+    expect(again).toMatchObject({ state: 'running' })
+    expect(again.heldReason).toBeUndefined()
+    expect(chainStep(again, members)).toEqual({ kind: 'start', id: 1 })
+    // A Spec that stopped for another reason still waits for the person.
+    expect(chainStep(again, [member(1, 'stopped')])).toEqual({ kind: 'wait', id: 1, why: 'stopped' })
+  })
+
   it('is a name and an order, and may still hold Intents while it is a plan', () => {
     const members = [member(1, 'saved'), member(2, 'intent'), member(3, 'saved')]
     const { find, taken } = world(members)
