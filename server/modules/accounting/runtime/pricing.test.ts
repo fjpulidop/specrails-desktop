@@ -206,7 +206,7 @@ describe('estimateCostUsd', () => {
 
 describe('estimateCostUsd — claude cache-write tier + Anthropic usage semantics (CRIT-1 / refuted-#3)', () => {
   it('bills tokens_cache_create at cacheWritePer1M (1.25x input) for claude', () => {
-    // Sonnet 5.5: input 2.00, output 10.00, cache_read 0.10, cache_write 2.50
+    // Sonnet 5.6: input 2.00, output 10.00, cache_read 0.10, cache_write 2.50
     const cost = estimateCostUsd('claude', 'sonnet', { tokens_cache_create: 1_000_000 })
     // Only cache-write tokens present → 1M * 2.50 / 1M = 2.50
     expect(cost).toBeCloseTo(2.5, 6)
@@ -244,6 +244,7 @@ describe('estimateCostUsd — claude cache-write tier + Anthropic usage semantic
     const viaFull = estimateCostUsd('claude', 'claude-sonnet-4-6', { tokens_in: 1_000_000 })
     const viaAlias = estimateCostUsd('claude', 'sonnet', { tokens_in: 1_000_000 })
     expect(viaAlias).toBeCloseTo(2.0, 6)
+    expect(estimateCostUsd('claude', 'claude-sonnet-5-6', { tokens_in: 1_000_000 })).toBe(viaAlias)
     expect(estimateCostUsd('claude', 'claude-sonnet-5-5', { tokens_in: 1_000_000 })).toBe(viaAlias)
     expect(viaFull).toBeCloseTo(3.0, 6)
   })
@@ -254,8 +255,10 @@ describe('estimateCostUsd — claude cache-write tier + Anthropic usage semantic
     expect(cr('claude-fable-5-2')).toBeCloseTo(0.25, 6)
     expect(cr('claude-fable-5-1')).toBeCloseTo(0.25, 6)
     expect(cr('claude-fable-5')).toBeCloseTo(1.0, 6)
+    expect(cr('claude-sonnet-5-6')).toBeCloseTo(0.1, 6)
     expect(cr('claude-sonnet-5-5')).toBeCloseTo(0.1, 6)
     expect(cr('claude-sonnet-5')).toBeCloseTo(0.2, 6)
+    expect(cr('claude-opus-5-6')).toBeCloseTo(0.2, 6)
     expect(cr('claude-opus-5-5')).toBeCloseTo(0.2, 6)
     expect(cr('claude-opus-5')).toBeCloseTo(0.5, 6)
     const io = (m: string) => estimateCostUsd('claude', m, { tokens_in: 1_000_000, tokens_out: 1_000_000 })
@@ -309,8 +312,8 @@ describe('estimateCostUsd — Gemini Pro long-context threshold tier (LOW-5)', (
   })
 })
 
-describe('Opus 5.5 pricing', () => {
-  it.each(['opus', 'claude-opus-5-5'])('prices %s with independent cache rates', model => {
+describe('Opus 5.6 and 5.5 pricing', () => {
+  it.each(['opus', 'claude-opus-5-6', 'claude-opus-5-5'])('prices %s with independent cache rates', model => {
     expect(estimateCostUsd('claude', model, { tokens_in: 1_000_000, tokens_out: 1_000_000, tokens_cache_read: 1_000_000, tokens_cache_create: 1_000_000 })).toBeCloseTo(29.2)
   })
   it.each(['claude-opus-5', 'claude-opus-4-8'])('preserves historical estimates for %s', model => {

@@ -179,13 +179,17 @@ export const PRICING: Record<string, PriceEntry> = {
   'claude:claude-fable-5-1': { inputPer1M: 10.00, outputPer1M: 50.00, cacheReadPer1M: 0.25, cacheWritePer1M: 12.50, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-01' },
   // Fable 5 (legacy): cache hits still bill 1.00.
   'claude:claude-fable-5':   { inputPer1M: 10.00, outputPer1M: 50.00, cacheReadPer1M: 1.00, cacheWritePer1M: 12.50, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-01' },
-  // Opus 5.5: https://platform.claude.com/docs/en/models/opus-5-5/overview
-  'claude:opus':             { inputPer1M: 4.00, outputPer1M: 20.00, cacheReadPer1M: 0.20, cacheWritePer1M: 5.00, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-01' },
+  // Opus 5.6 (same card as 5.5): https://platform.claude.com/docs/en/models/opus-5-6/overview
+  'claude:opus':             { inputPer1M: 4.00, outputPer1M: 20.00, cacheReadPer1M: 0.20, cacheWritePer1M: 5.00, inputIncludesCacheReads: false, lastReviewedAt: '2026-12-22' },
+  'claude:claude-opus-5-6':  { inputPer1M: 4.00, outputPer1M: 20.00, cacheReadPer1M: 0.20, cacheWritePer1M: 5.00, inputIncludesCacheReads: false, lastReviewedAt: '2026-12-22' },
+  // Opus 5.5 (legacy): https://platform.claude.com/docs/en/models/opus-5-5/overview
   'claude:claude-opus-5-5':  { inputPer1M: 4.00, outputPer1M: 20.00, cacheReadPer1M: 0.20, cacheWritePer1M: 5.00, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-01' },
   // Opus 5 (legacy); Opus 4.5-4.8 share this card via `resolvePriceEntry`.
   'claude:claude-opus-5':    { inputPer1M: 5.00, outputPer1M: 25.00, cacheReadPer1M: 0.50, cacheWritePer1M: 6.25, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-01' },
-  // Sonnet 5.5: https://platform.claude.com/docs/en/models/sonnet-5-5/overview
-  'claude:sonnet':           { inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.10, cacheWritePer1M: 2.50, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-01' },
+  // Sonnet 5.6 (same card as 5.5): https://platform.claude.com/docs/en/models/sonnet-5-6/overview
+  'claude:sonnet':           { inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.10, cacheWritePer1M: 2.50, inputIncludesCacheReads: false, lastReviewedAt: '2026-12-22' },
+  'claude:claude-sonnet-5-6': { inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.10, cacheWritePer1M: 2.50, inputIncludesCacheReads: false, lastReviewedAt: '2026-12-22' },
+  // Sonnet 5.5 (legacy): https://platform.claude.com/docs/en/models/sonnet-5-5/overview
   'claude:claude-sonnet-5-5': { inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.10, cacheWritePer1M: 2.50, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-01' },
   // Sonnet 5 (legacy): the introductory price became the standard price.
   'claude:claude-sonnet-5':  { inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.20, cacheWritePer1M: 2.50, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-01' },

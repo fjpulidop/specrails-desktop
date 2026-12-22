@@ -15,9 +15,9 @@ import type {
 } from './types'
 
 const CLAUDE_MODELS = [
-  { value: 'sonnet', label: 'Claude Sonnet 5.5', default: true as const },
+  { value: 'sonnet', label: 'Claude Sonnet 5.6', default: true as const },
   { value: 'fable', label: 'Claude Fable 5.2' },
-  { value: 'opus', label: 'Claude Opus 5.5' },
+  { value: 'opus', label: 'Claude Opus 5.6' },
   { value: 'haiku', label: 'Claude Haiku 5.5', small: true as const },
 ] as const
 
@@ -28,6 +28,7 @@ const CLAUDE_MODEL_RANK: Record<string, number> = { haiku: 1, sonnet: 2, opus: 3
  *  CLI accepts collapse to the short alias. */
 function normaliseModel(model: string | null | undefined): string {
   switch (model) {
+    case 'claude-sonnet-5-6':
     case 'claude-sonnet-5-5':
     case 'claude-sonnet-5':
     case 'claude-sonnet-4-6':
@@ -39,6 +40,7 @@ function normaliseModel(model: string | null | undefined): string {
     case 'claude-fable-5-1':
     case 'claude-fable-5':
       return 'fable'
+    case 'claude-opus-5-6':
     case 'claude-opus-5-5':
     case 'claude-opus-5':
     case 'claude-opus-4-8':
@@ -68,9 +70,9 @@ function normaliseModel(model: string | null | undefined): string {
  * bare model alias currently points at.
  */
 const PINNED_ALIAS_MODEL_IDS: Readonly<Record<string, string>> = {
-  sonnet: 'claude-sonnet-5-5',
+  sonnet: 'claude-sonnet-5-6',
   fable: 'claude-fable-5-2',
-  opus: 'claude-opus-5-5',
+  opus: 'claude-opus-5-6',
   haiku: 'claude-haiku-5-5',
 }
 

@@ -349,16 +349,21 @@ transport. See [local agent runner](local-agent-runner.md).
 
 ### Claude Opus generation
 
-The `opus` catalog value selects Claude Opus 5.5 (`claude-opus-5-5`). Keep the
+The `opus` catalog value selects Claude Opus 5.6 (`claude-opus-5-6`). Keep the
 Claude adapter pin, selector labels, Core CLI executor and cost estimates aligned
 when advancing this alias. Concrete historical model IDs in usage events retain
 their existing estimates; provider-reported cost remains authoritative.
 
+The `sonnet` catalog value selects Claude Sonnet 5.6 (`claude-sonnet-5-6`).
+`claude-opus-5-5` and `claude-sonnet-5-5` collapse back to their alias in
+`normaliseModel`, so a stored choice moves to the current generation.
+
 The `fable` catalog value pins to Claude Fable 5.2 (`claude-fable-5-2`); `claude-fable-5-2`,
 `claude-fable-5-1` and `claude-fable-5` collapse back to `fable` in
-`normaliseModel`. Catalog labels read "Claude Sonnet 5.5 / Fable 5.2 / Opus 5.5 /
+`normaliseModel`. Catalog labels read "Claude Sonnet 5.6 / Fable 5.2 / Opus 5.6 /
 Haiku 5.5" in every mirror (adapter, `spec-models.ts`, `client/src/features/providers/lib/provider-models.ts`). Rate-card keys: alias keys carry the pinned generation,
-legacy ids (`claude-fable-5-1`, `claude-fable-5`, `claude-opus-5`, `claude-sonnet-5`,
+legacy ids (`claude-fable-5-1`, `claude-fable-5`, `claude-opus-5-5`, `claude-opus-5`,
+`claude-sonnet-5-5`, `claude-sonnet-5`,
 `claude-sonnet-4`, `claude-haiku-4-5`) keep their own card; Haiku 5.5 uses the
 `longContext` tier above 100,000 prompt tokens (input + cache reads + writes).
 

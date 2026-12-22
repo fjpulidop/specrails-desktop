@@ -54,9 +54,9 @@ describe('slash command autocomplete', () => {
   })
 
   it('resolves model and effort arguments by value, label or a unique prefix', () => {
-    const models = [{ value: 'opus', label: 'Opus 5.5' }, { value: 'sonnet', label: 'Sonnet 5' }, { value: 'sonnet-1m', label: 'Sonnet 5 (1M)' }]
+    const models = [{ value: 'opus', label: 'Opus 5.6' }, { value: 'sonnet', label: 'Sonnet 5' }, { value: 'sonnet-1m', label: 'Sonnet 5 (1M)' }]
     expect(resolveModelArg('OPUS', models)?.value).toBe('opus')
-    expect(resolveModelArg('opus 5.5', models)?.value).toBe('opus')
+    expect(resolveModelArg('opus 5.6', models)?.value).toBe('opus')
     expect(resolveModelArg('op', models)?.value).toBe('opus')
     expect(resolveModelArg('son', models)).toBeNull()
     expect(resolveModelArg('', models)).toBeNull()
