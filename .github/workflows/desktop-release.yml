@@ -45,7 +45,7 @@ env:
   # reproducibility — BUG-CI-02). This MUST equal the version the vendored
   # scripts/assemble-bundled-core.lock.json pins (assemble-bundled-core.mjs fails
   # fast on mismatch). Bump both together via PR. See server/bundled-core.ts.
-  CORE_BUNDLE_VERSION: "7.0.0"
+  CORE_BUNDLE_VERSION: "7.1.0"
   # Chromium remains available offline. The shared assembler preserves framework
   # symlinks in a normal tar.gz. On macOS, --release requires Developer ID signing,
   # hardened runtime and successful notarization before packaging; no opaque blobs.

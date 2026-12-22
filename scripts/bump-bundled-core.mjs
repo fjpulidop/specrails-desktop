@@ -81,7 +81,9 @@ export function bumpCi(text, version, sha, file = FILES.ci) {
 
 export function bumpDocs(text, version, sha) {
   const pinned = replaceOnce(text, /pins Core \d+\.\d+\.\d+ in/, `pins Core ${version} in`, `release pin in ${FILES.docs}`)
-  return replaceOnce(pinned, /immutable Core \d+\.\d+\.\d+ (?:release|staging) commit(\r?\n)`[0-9a-f]{40}`/, (_match, eol) => `immutable Core ${version} release commit${eol}\`${sha}\``, `paired commit in ${FILES.docs}`)
+  const paired = replaceOnce(pinned, /immutable Core \d+\.\d+\.\d+ (?:release|staging) commit(\r?\n)`[0-9a-f]{40}`/, (_match, eol) => `immutable Core ${version} release commit${eol}\`${sha}\``, `paired commit in ${FILES.docs}`)
+  // The page names the tag only while the paired commit is a release, so it may be absent.
+  return paired.replace(/the commit tagged `v\d+\.\d+\.\d+`/, `the commit tagged \`v${version}\``)
 }
 
 async function registry(version) {
