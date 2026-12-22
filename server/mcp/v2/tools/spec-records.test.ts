@@ -54,6 +54,8 @@ describe('specrails_specs(record)', () => {
     expect(await call({ op: 'answer', amendment: 'A1', accept: false })).toEqual(['POST', '/projects/p1/tickets/7/record/amendments/A1/decide', { accept: false }])
     expect(await call({ op: 'rule', rule: 'budget', value: { minutes: 60, spendUsd: null } })).toEqual(['PUT', '/projects/p1/tickets/7/record/rules/budget', { value: { minutes: 60, spendUsd: null } }])
     expect(await call({ op: 'rule', rule: 'budget' })).toEqual(['PUT', '/projects/p1/tickets/7/record/rules/budget', {}])
+    expect(await call({ op: 'auto_check' })).toEqual(['POST', '/projects/p1/tickets/7/record/auto-check', {}])
+    expect(await call({ op: 'stop_auto_check' })).toEqual(['POST', '/projects/p1/tickets/7/record/auto-check/stop', {}])
     expect(await call({ op: 'check' })).toEqual(['POST', '/projects/p1/tickets/7/record/check', {}])
     expect(await call({ op: 'save' })).toEqual(['POST', '/projects/p1/tickets/7/record/save', {}])
     expect(await call({ op: 'start', mode: 'alone', conversation: 'conv-1' })).toEqual(['POST', '/projects/p1/tickets/7/build/start', { mode: 'alone', conversationId: 'conv-1' }])

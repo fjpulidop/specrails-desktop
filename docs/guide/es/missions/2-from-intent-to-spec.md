@@ -38,6 +38,12 @@ Antes de guardarlo, Specrails da el Intent a un lector nuevo: otro modelo que no
 
 Cada señal aparece junto a lo que afecta. **Usar la sugerencia**, **Añadir como criterio**, reescríbelo tú, o elige **Así está bien**. Una señal que hace una pregunta tiene su propio hueco para responder: escribe tu respuesta o elige **Déjaselo al agente**. En los dos casos pasa a ser una de las preguntas abiertas. El agente de la conversación ve las mismas señales y puede ayudar a resolverlas. **Comprobar con un lector nuevo** lo lee de nuevo; después de la primera lectura, solo se lee lo que ha cambiado.
 
+## Deja que lo haga Auto Check
+
+**Auto Check** lo resuelve todo por ti, pasada tras pasada, hasta guardar la Spec. Acepta los criterios, deja todas las preguntas al agente, usa las sugerencias del lector y hace que se vuelva a leer lo que ha cambiado. El botón muestra por qué pasada va. Hace como máximo 4 pasadas, y cada una es una llamada al modelo de la misión.
+
+Necesita un título, un problema, un resultado y al menos un criterio (y los repositorios, si hay varios). **Parar** lo detiene, y editar el Intent también; lo que ya había resuelto se queda. Si algo no se puede resolver sin ti, se para y te lo dice. Al terminar enumera los criterios que reescribió o añadió y las preguntas que dejó al agente: míralos antes de construir, porque aún no los has leído.
+
 ## Guárdalo
 
 **Antes de poder guardarlo** enumera lo que falta: un título, un problema, un resultado, al menos un criterio, criterios a la espera de que los aceptes, preguntas ni respondidas ni dejadas al agente, y señales del lector sin resolver. Cuando no falta nada, **Guardar como Spec**.

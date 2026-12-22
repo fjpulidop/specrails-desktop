@@ -70,6 +70,8 @@ function headline(t: SpecT, summary: SpecSummary, standing: SpecStanding | null,
 
 function meta(t: SpecT, summary: SpecSummary, standing: SpecStanding | null, buildable: number): string {
   if (summary.state === 'intent') {
+    const auto = standing?.record.autoCheck
+    if (auto?.state === 'running') return t('autoCheck.running', { pass: Math.max(1, auto.pass), max: auto.maxPasses })
     const gaps = standing ? intentGaps(standing.record, buildable) : []
     if (!summary.criteria.total) return ''
     return gaps.length ? t('strip.intentPending', { count: gaps.length }) : t('strip.intentReady')

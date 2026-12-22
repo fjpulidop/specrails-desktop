@@ -117,6 +117,36 @@
       "repositories": "Non dice quali repository modifica il suo lavoro."
     }
   },
+  "autoCheck": {
+    "name": "Auto Check",
+    "explain": "Accetta i criteri, lascia le domande all’agente, usa i suggerimenti del lettore e rilegge finché si può salvare. Poi salva.",
+    "running": "Auto Check · passata {{pass}} di {{max}}",
+    "stop": "Ferma",
+    "before": "Prima",
+    "hint_one": "Un lettore nuovo lo sta leggendo. {{count}} cosa risolta finora. Se modifichi l’Intent, si ferma.",
+    "hint_other": "Un lettore nuovo lo sta leggendo. {{count}} cose risolte finora. Se modifichi l’Intent, si ferma.",
+    "passes_one": "Auto Check · {{count}} passata",
+    "passes_other": "Auto Check · {{count}} passate",
+    "end": {
+      "saved": "Ha risolto tutto e salvato la Spec.",
+      "marks": "Si è fermato: ciò che resta segnalato tocca a te.",
+      "passes": "Si è fermato dopo {{count}} passate: il lettore aveva ancora suggerimenti. Risolvili tu o rilancialo.",
+      "person": "L’hai fermato. Ciò che aveva risolto resta.",
+      "edited": "Si è fermato perché l’Intent è stato modificato. Ciò che aveva risolto resta.",
+      "interrupted": "Si è interrotto alla chiusura di Specrails. Rilancialo per continuare.",
+      "specrails": "Si è fermato perché Specrails non è riuscito a leggere l’Intent. Non dipende da te."
+    },
+    "count": {
+      "reworded_one": "{{count}} criterio riscritto",
+      "reworded_other": "{{count}} criteri riscritti",
+      "added_one": "{{count}} criterio aggiunto",
+      "added_other": "{{count}} criteri aggiunti",
+      "delegated_one": "{{count}} domanda lasciata all’agente",
+      "delegated_other": "{{count}} domande lasciate all’agente",
+      "accepted_one": "{{count}} criterio accettato",
+      "accepted_other": "{{count}} criteri accettati"
+    }
+  },
   "criteria": {
     "progress": "{{proven}}/{{total}} con prova",
     "kind": {

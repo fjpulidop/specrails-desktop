@@ -117,6 +117,36 @@
       "repositories": "作業が変更するリポジトリが示されていません。"
     }
   },
+  "autoCheck": {
+    "name": "自動チェック",
+    "explain": "基準を承認し、質問はエージェントに任せ、読み手の提案を採用して、保存できるまで読み直します。その後保存します。",
+    "running": "自動チェック · {{pass}}/{{max}} 回目",
+    "stop": "停止",
+    "before": "変更前",
+    "hint_one": "初見の読み手が読んでいます。これまでに {{count}} 件を解決しました。Intent を編集すると停止します。",
+    "hint_other": "初見の読み手が読んでいます。これまでに {{count}} 件を解決しました。Intent を編集すると停止します。",
+    "passes_one": "自動チェック · {{count}} 回",
+    "passes_other": "自動チェック · {{count}} 回",
+    "end": {
+      "saved": "すべて解決し、Spec を保存しました。",
+      "marks": "停止しました。残っている指摘はあなたが解決してください。",
+      "passes": "{{count}} 回で停止しました。読み手にはまだ提案があります。自分で解決するか、もう一度実行してください。",
+      "person": "あなたが停止しました。解決済みの内容は残ります。",
+      "edited": "Intent が編集されたため停止しました。解決済みの内容は残ります。",
+      "interrupted": "Specrails の終了により中断しました。続けるにはもう一度実行してください。",
+      "specrails": "Specrails が Intent を読めなかったため停止しました。あなたの操作が原因ではありません。"
+    },
+    "count": {
+      "reworded_one": "{{count}} 件の基準を書き換え",
+      "reworded_other": "{{count}} 件の基準を書き換え",
+      "added_one": "{{count}} 件の基準を追加",
+      "added_other": "{{count}} 件の基準を追加",
+      "delegated_one": "{{count}} 件の質問をエージェントに一任",
+      "delegated_other": "{{count}} 件の質問をエージェントに一任",
+      "accepted_one": "{{count}} 件の基準を承認",
+      "accepted_other": "{{count}} 件の基準を承認"
+    }
+  },
   "criteria": {
     "progress": "{{proven}}/{{total}} 証明あり",
     "kind": {

@@ -10,6 +10,8 @@ import { activeCriteria, type ReaderFinding, type SpecRecord } from '../../specs
 
 interface ReaderScope { full: boolean; body: boolean; criteria: string[] }
 export const READER_MARK_LIMIT = 8
+/** What a criterion can hold: a longer suggestion could not become one, and cut short it would say something else. */
+const SUGGESTION_LIMIT = 600
 
 export const READER_SYSTEM_PROMPT = `You are reading a specification that someone else wrote. You were not in the conversation that produced it and you cannot ask anything: read it as the one who has to build it with nothing but this text.
 
@@ -20,13 +22,16 @@ Look for three things:
 
 Rules:
 - Mark only what would change what gets built or how it is judged. No remarks on style or wording that is merely improvable.
-- Do not propose a solution and do not rewrite the specification. For a criterion you may suggest one observable wording.
+- Do not propose how to build it and do not rewrite the rest of the specification.
+- A mark about a criterion or about coverage always carries a suggestion: the full text of one criterion, exactly as it would stand in the list. It is put there as it is, with nobody editing it. So it is never advice about the criterion ("replace…", "define…"), offers no alternatives or examples to choose from, and has no blank or placeholder. It does not start with an identifier ("C2:"). For a criterion, it replaces the whole text: keep everything in it that was already fine. Where a value is missing, put a reasonable one that fits the rest. At most ${SUGGESTION_LIMIT} characters.
+- At most one mark for each criterion: say everything about it there.
+- When only the author can know something (a name, a list, a file, an account), do not make it up in a suggestion: put it as a question.
 - What is fine gets no mark. An empty list is a good answer.
 - At most ${READER_MARK_LIMIT} marks, the most important first.
 - Write every mark and suggestion in the language the specification is written in: the person reads them beside their own text.
 
 Answer with JSON only, in this shape:
-{"marks":[{"about":"criterion","criterion":"C2","text":"why it cannot be observed","suggestion":"an observable wording"},{"about":"coverage","text":"what no criterion covers"},{"about":"question","text":"what you would have to guess"}]}`
+{"marks":[{"about":"criterion","criterion":"C2","text":"why it cannot be observed","suggestion":"an observable wording"},{"about":"coverage","text":"what no criterion covers","suggestion":"the criterion that would cover it"},{"about":"question","text":"what you would have to guess"}]}`
 
 /** The Intent as the reader sees it. */
 export function intentText(record: SpecRecord): string {
@@ -86,7 +91,9 @@ export function parseReaderAnswer(text: string, record: SpecRecord, scope: Reade
     const mark = entry as { about?: unknown; criterion?: unknown; text?: unknown; suggestion?: unknown }
     const text = typeof mark.text === 'string' ? mark.text.trim().slice(0, 600) : ''
     if (!text) continue
-    const suggestion = typeof mark.suggestion === 'string' && mark.suggestion.trim() ? mark.suggestion.trim().slice(0, 600) : undefined
+    // The list numbers its criteria: an identifier written into the wording ("C4: …") would be there twice.
+    const suggested = typeof mark.suggestion === 'string' ? mark.suggestion.trim().replace(/^C\d+\s*[:.)–-]\s*/, '') : ''
+    const suggestion = suggested && suggested.length <= SUGGESTION_LIMIT ? suggested : undefined
     if (mark.about === 'criterion') {
       const id = typeof mark.criterion === 'string' ? mark.criterion.trim() : ''
       // A criterion it was not asked about, or one that is the person's to judge, is not its to mark.
@@ -94,7 +101,7 @@ export function parseReaderAnswer(text: string, record: SpecRecord, scope: Reade
       findings.push({ about: 'criterion', criterionId: id, text, ...(suggestion ? { suggestion } : {}) })
     } else if (mark.about === 'coverage' || mark.about === 'question') {
       if (!(scope.full || scope.body)) continue
-      findings.push({ about: mark.about, text })
+      findings.push({ about: mark.about, text, ...(mark.about === 'coverage' && suggestion ? { suggestion } : {}) })
     }
   }
   return findings

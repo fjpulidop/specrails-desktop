@@ -889,6 +889,7 @@
     "publicEntries": [
       "domain/instructions.ts",
       "domain/verification.ts",
+      "runtime/auto-check-service.ts",
       "runtime/build-service.ts",
       "runtime/build-turns.ts",
       "runtime/chain-build.ts",
@@ -929,6 +930,12 @@
         "../../agent-sessions",
         "./harness-failure",
         "crypto"
+      ],
+      "runtime/auto-check-service.ts": [
+        "../../specs/domain/auto-check",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-records",
+        "./intent-service"
       ],
       "runtime/build-service.ts": [
         "../../specs/domain/spec-chain",
@@ -1739,6 +1746,7 @@
   },
   "specs": {
     "publicEntries": [
+      "domain/auto-check.ts",
       "domain/intent.ts",
       "domain/non-goals.ts",
       "domain/spec-chain.ts",
@@ -1756,6 +1764,9 @@
       "runtime/ticket-watcher.ts"
     ],
     "dependencies": {
+      "domain/auto-check.ts": [
+        "./spec-record"
+      ],
       "domain/intent.ts": [],
       "domain/non-goals.ts": [],
       "domain/spec-chain.ts": [

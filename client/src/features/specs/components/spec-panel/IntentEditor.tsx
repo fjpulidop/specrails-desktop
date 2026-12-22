@@ -4,7 +4,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, CircleHelp, Loader2, Plus, ScanSearch, X } from 'lucide-react'
+import { Check, CircleHelp, Loader2, Plus, ScanSearch, Square, WandSparkles, X } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
 import { SegmentedControl } from '../../../../components/ui/segmented-control'
 import { cn } from '../../../../lib/utils'
@@ -12,6 +12,7 @@ import { specApi, type IntentPatch } from '../../lib/spec-record-api'
 import { activeCriteria, intentGaps, openMarks, type CriterionKind, type ReaderMark, type SpecCriterion, type SpecQuestion, type SpecRecord } from '../../lib/spec-record'
 import { intentGapText, type SpecT } from './spec-words'
 import { useSpecAction } from './spec-actions'
+import { AutoCheckReport } from './AutoCheckReport'
 import { SpecRepositories, useBuildableRepositories } from './SpecRepositories'
 
 const FIELD = 'w-full resize-none rounded-control border border-transparent bg-transparent px-2 py-1 text-body text-foreground placeholder:text-muted-foreground transition-colors hover:border-border focus-visible:border-input focus-visible:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed'
@@ -207,6 +208,9 @@ export function IntentEditor({ projectId, record, unread, onChanged }: { project
   const buildable = useBuildableRepositories(projectId)
   const gaps = intentGaps(record, buildable.length)
   const pending = criteria.filter((criterion) => !criterion.accepted)
+  const auto = record.autoCheck?.state === 'running' ? record.autoCheck : undefined
+  // What only the person can write: Auto Check settles everything else.
+  const unwritten = gaps.some((gap) => gap.kind !== 'acceptance' && gap.kind !== 'questions' && gap.kind !== 'marks')
 
   const edit = (name: string, patch: IntentPatch): void => { void run(name, () => specApi.editIntent(projectId, record.id, patch)) }
   const criteriaWith = (change: (list: Array<{ id?: string; text: string; kind?: CriterionKind }>) => Array<{ id?: string; text: string; kind?: CriterionKind }>): void => {
@@ -317,7 +321,10 @@ export function IntentEditor({ projectId, record, unread, onChanged }: { project
       <LineList label={t('fields.outOfScope')} hint={t('intent.onePerLine')} items={record.outOfScope} empty={t('intent.placeholder.outOfScope')} placeholder={t('intent.placeholder.outOfScope')} disabled={working} onChange={(outOfScope) => edit('out-of-scope', { outOfScope })} testId="spec-intent-out-of-scope" />
 
       <div className="flex flex-col gap-2 border-t border-border pt-3">
-        {gaps.length > 0 ? (
+        {!auto && record.autoCheck && <AutoCheckReport run={record.autoCheck} t={t} />}
+        {auto ? (
+          <p role="status" className="text-body text-muted-foreground" data-testid="spec-auto-check-status">{t('autoCheck.hint', { count: auto.changes.length })}</p>
+        ) : gaps.length > 0 ? (
           <div data-testid="spec-intent-gaps">
             <p className="text-label text-muted-foreground">{t('intent.gapsHeading')}</p>
             <ul className="mt-1 list-disc space-y-0.5 pl-5 text-body text-foreground">
@@ -328,16 +335,29 @@ export function IntentEditor({ projectId, record, unread, onChanged }: { project
           <p className="text-body text-muted-foreground" data-testid="spec-intent-ready">{!record.readerSeen ? t('intent.readyUnread') : unread ? t('intent.readyChanged') : t('intent.readyRead')}</p>
         )}
         <div className="flex flex-wrap items-center justify-end gap-2">
+          {auto ? <>
+            <Button type="button" variant="outline" size="sm" disabled={busy === 'stop-auto-check'} data-testid="spec-auto-check-stop" onClick={() => void run('stop-auto-check', () => specApi.stopAutoCheck(projectId, record.id))}>
+              <Square className="mr-1.5 h-3 w-3" aria-hidden />{t('autoCheck.stop')}
+            </Button>
+            <Button type="button" size="sm" disabled data-testid="spec-auto-check-running">
+              <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden />{t('autoCheck.running', { pass: Math.max(1, auto.pass), max: auto.maxPasses })}
+            </Button>
+          </> : <>
           {record.readerSeen != null && (
             <Button type="button" variant="outline" size="sm" disabled={working || !criteria.length} data-testid="spec-intent-check" onClick={() => void run('check', () => specApi.check(projectId, record.id))}>
               {busy === 'check' ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <ScanSearch className="mr-1.5 h-3 w-3" aria-hidden />}
               {busy === 'check' ? t('intent.checking') : t('intent.check')}
             </Button>
           )}
+          <Button type="button" variant="outline" size="sm" disabled={working || unwritten} title={t('autoCheck.explain')} data-testid="spec-auto-check" onClick={() => void run('auto-check', () => specApi.autoCheck(projectId, record.id))}>
+            {busy === 'auto-check' ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <WandSparkles className="mr-1.5 h-3 w-3" aria-hidden />}
+            {t('autoCheck.name')}
+          </Button>
           <Button type="button" size="sm" disabled={working || gaps.length > 0} data-testid="spec-intent-save" onClick={() => void run('save', () => specApi.save(projectId, record.id))}>
             {busy === 'save' && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden />}
             {busy === 'save' ? t('intent.saving') : t('intent.save')}
           </Button>
+          </>}
         </div>
       </div>
     </section>

@@ -90,6 +90,9 @@ export const specApi = {
   /** A question of the reader: the person's answer, or left to the agent. */
   answerMark: (projectId: string, id: number, markId: string, answer: { answer: string } | { delegated: true }) => call<SpecView>(projectId, `${ticket(id)}/record/marks/${encodeURIComponent(markId)}/answer`, 'POST', answer),
   check: (projectId: string, id: number) => call<SpecView>(projectId, `${ticket(id)}/record/check`, 'POST'),
+  /** Has every reading settled for the person, up to the save. It answers at once and goes on in the server. */
+  autoCheck: (projectId: string, id: number) => call<SpecView>(projectId, `${ticket(id)}/record/auto-check`, 'POST'),
+  stopAutoCheck: (projectId: string, id: number) => call<SpecView>(projectId, `${ticket(id)}/record/auto-check/stop`, 'POST'),
   save: (projectId: string, id: number) => call<SpecView & { saved: true }>(projectId, `${ticket(id)}/record/save`, 'POST'),
   /** The repositories the Spec is built in (ids or names), before its work starts. */
   repositories: (projectId: string, id: number, repositories: string[]) => call<SpecView>(projectId, `${ticket(id)}/record/repositories`, 'PUT', { repositories }),

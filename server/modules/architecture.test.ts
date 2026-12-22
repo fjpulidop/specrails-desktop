@@ -94,6 +94,7 @@ const coreDependencies: Record<string, string[]> = {
   // The Spec as the one record of a piece of work, and what is written from it.
   'specs/domain/spec-record.ts': [],
   'specs/domain/spec-markdown.ts': ['./spec-record'],
+  'specs/domain/auto-check.ts': ['./spec-record'],
   'specs/domain/spec-delivery.ts': ['./spec-record'],
   'specs/domain/spec-chain.ts': ['./spec-record'],
   // The harness decides over the Spec alone: what a reader, a reviewer, the gate and the supervisor are given and say.

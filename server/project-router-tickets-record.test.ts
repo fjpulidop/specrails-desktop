@@ -276,4 +276,24 @@ describe('the Spec of a card', () => {
     expect(failed.body).toMatchObject({ error: 'specrails_failure' })
     expect(runPureModel).toHaveBeenCalledTimes(2)
   })
+
+  it('runs Auto Check up to the save, telling each step, and an edit stops it', async () => {
+    const id = await card()
+    const intent = { problem: 'By hand.', outcome: 'A CSV.', criteria: [{ text: 'There is a button.' }], by: 'agent' }
+    await request(app).put(`${api}/tickets/${id}/record/intent`).send(intent)
+    runPureModel.mockImplementation(async () => ({ text: '{"marks":[]}', model: 'm', provider: 'claude', costUsd: 0, costEstimated: false, tokensIn: 1, tokensOut: 1, durationMs: 1 }))
+    const started = await request(app).post(`${api}/tickets/${id}/record/auto-check`).send()
+    expect(started.status).toBe(202)
+    await vi.waitFor(() => expect(readSpecRecord(projectHome(), id)).toMatchObject({ state: 'saved', autoCheck: { state: 'saved', pass: 1 } }))
+    expect(broadcast.mock.calls.map(([message]) => message).filter(message => message.type === 'spec_record_updated' && message.summary.autoCheck?.state === 'running').at(-1).summary.autoCheck.pass).toBe(1)
+
+    const other = await card()
+    await request(app).put(`${api}/tickets/${other}/record/intent`).send(intent)
+    runPureModel.mockImplementation((asked: { signal: AbortSignal }) => new Promise((_, reject) => { asked.signal.addEventListener('abort', () => reject(new Error('aborted'))) }))
+    await request(app).post(`${api}/tickets/${other}/record/auto-check`).send()
+    expect((await request(app).post(`${api}/tickets/${other}/record/save`).send()).body.error).toBe('auto-checking')
+    expect((await request(app).get(`${api}/tickets/${other}/build/state`)).body.record.autoCheck.state).toBe('running')
+    await request(app).put(`${api}/tickets/${other}/record/intent`).send({ title: 'Mine' })
+    await vi.waitFor(() => expect(readSpecRecord(projectHome(), other)).toMatchObject({ state: 'intent', title: 'Mine', autoCheck: { state: 'stopped', reason: 'edited' } }))
+  })
 })

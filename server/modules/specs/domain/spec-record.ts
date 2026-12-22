@@ -39,11 +39,32 @@ export interface ReaderMark {
   criterionId?: string
   text: string
   suggestion?: string
+  /** The suggestion is a criterion as it would stand. Without it, it may be advice about one (what readers gave before). */
+  asWritten?: true
   state: 'open' | 'dismissed' | 'resolved'
   at: string
   dismissedAt?: string
   /** The criterion added or reworded to answer it, when that is what resolved it. */
   answeredBy?: string
+}
+
+/** Something Auto Check settled in the person's place, in the reading that led to it (0: before any). */
+export interface AutoCheckChange { kind: 'accepted' | 'reworded' | 'added' | 'delegated'; pass: number; /** The criterion, when it is about one. */ criterionId?: string; text: string; before?: string }
+/**
+ * The person asked for the readings of an Intent to be settled without them, up to the save (`auto-check.ts`).
+ * It stays written in the Spec: what was settled this way was never read by the person.
+ */
+export interface AutoCheck {
+  state: 'running' | 'saved' | 'needs-you' | 'stopped' | 'failed'
+  /** How many readings it has made, the one in progress included, and how many it may make. */
+  pass: number
+  maxPasses: number
+  startedAt: string
+  endedAt?: string
+  /** marks: something it cannot settle. passes: the readings ran out. person, edited, interrupted: who or what stopped it. */
+  reason?: 'marks' | 'passes' | 'person' | 'edited' | 'interrupted' | 'specrails'
+  detail?: string
+  changes: AutoCheckChange[]
 }
 
 export interface SpecDecision { id: string; text: string; reason: string; at: string; by: SpecActor; criteria?: string[]; /** A repair outside what the Spec asked for, done because it stood in the way of the delivery. */ outsideSpec?: boolean }
@@ -146,6 +167,7 @@ export interface SpecRecord {
   marks: ReaderMark[]
   /** What the reader has already looked at: the body and each criterion, by content. */
   readerSeen?: { body: string; criteria: Record<string, string>; fullAt: string }
+  autoCheck?: AutoCheck
   decisions: SpecDecision[]
   amendments: SpecAmendment[]
   proofs: SpecProof[]
@@ -167,7 +189,7 @@ type SpecRecordErrorCode =
   | 'not-an-intent' | 'not-saved' | 'not-building' | 'invalid-state'
   | 'missing-field' | 'too-long' | 'too-many' | 'unknown-criterion' | 'unknown-amendment' | 'unknown-mark' | 'unknown-finding' | 'unknown-rule'
   | 'reason-required' | 'last-criterion' | 'proof-mismatch' | 'not-sufficient' | 'invalid-rule'
-  | 'not-mergeable' | 'merge-refused' | 'in-chain' | 'no-repository' | 'not-a-repository' | 'checkout-content'
+  | 'auto-checking' | 'not-mergeable' | 'merge-refused' | 'in-chain' | 'no-repository' | 'not-a-repository' | 'checkout-content'
 export class SpecRecordError extends Error {
   constructor(readonly code: SpecRecordErrorCode, message: string, readonly details?: string[]) { super(message); this.name = 'SpecRecordError' }
 }
@@ -431,7 +453,7 @@ export function applyReaderPass(record: SpecRecord, findings: readonly ReaderFin
     const issued = nextId(next, 'M')
     next = { ...next, counters: issued.counters }
     const suggestion = finding.suggestion ? clean(finding.suggestion, SPEC_LIMITS.criterion, 'A suggestion') : ''
-    marks.push({ id: issued.id, about: finding.about, ...(finding.criterionId ? { criterionId: finding.criterionId } : {}), text, ...(suggestion ? { suggestion } : {}), state: 'open', at: now })
+    marks.push({ id: issued.id, about: finding.about, ...(finding.criterionId ? { criterionId: finding.criterionId } : {}), text, ...(suggestion ? { suggestion, asWritten: true as const } : {}), state: 'open', at: now })
   }
   return touch(next, now, { marks, readerSeen: { body: hash(bodyText(record)), criteria: Object.fromEntries(activeCriteria(record).map(criterion => [criterion.id, hash(criterion.kind + '\n' + criterion.text)])), fullAt: record.readerSeen?.fullAt ?? now } })
 }

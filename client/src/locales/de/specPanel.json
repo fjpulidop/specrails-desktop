@@ -117,6 +117,36 @@
       "repositories": "Sie sagt nicht, welche Repositorys ihre Arbeit ändert."
     }
   },
+  "autoCheck": {
+    "name": "Auto Check",
+    "explain": "Akzeptiert die Kriterien, überlässt die Fragen dem Agenten, übernimmt die Vorschläge des Lesers und liest erneut, bis gespeichert werden kann. Dann speichert er.",
+    "running": "Auto Check · Durchgang {{pass}} von {{max}}",
+    "stop": "Stoppen",
+    "before": "Vorher",
+    "hint_one": "Ein neuer Leser liest ihn. Bisher {{count}} Punkt geklärt. Eine Änderung am Intent stoppt ihn.",
+    "hint_other": "Ein neuer Leser liest ihn. Bisher {{count}} Punkte geklärt. Eine Änderung am Intent stoppt ihn.",
+    "passes_one": "Auto Check · {{count}} Durchgang",
+    "passes_other": "Auto Check · {{count}} Durchgänge",
+    "end": {
+      "saved": "Er hat alles geklärt und die Spec gespeichert.",
+      "marks": "Er hat angehalten: Was noch markiert ist, musst du klären.",
+      "passes": "Er hat nach {{count}} Durchgängen angehalten: Der Leser hatte noch Vorschläge. Kläre sie selbst oder starte ihn erneut.",
+      "person": "Du hast ihn gestoppt. Was geklärt war, bleibt.",
+      "edited": "Er hat angehalten, weil der Intent geändert wurde. Was geklärt war, bleibt.",
+      "interrupted": "Er wurde beim Schließen von Specrails unterbrochen. Starte ihn erneut, um fortzufahren.",
+      "specrails": "Er hat angehalten, weil Specrails den Intent nicht lesen konnte. Das liegt nicht an dir."
+    },
+    "count": {
+      "reworded_one": "{{count}} Kriterium umformuliert",
+      "reworded_other": "{{count}} Kriterien umformuliert",
+      "added_one": "{{count}} Kriterium hinzugefügt",
+      "added_other": "{{count}} Kriterien hinzugefügt",
+      "delegated_one": "{{count}} Frage dem Agenten überlassen",
+      "delegated_other": "{{count}} Fragen dem Agenten überlassen",
+      "accepted_one": "{{count}} Kriterium akzeptiert",
+      "accepted_other": "{{count}} Kriterien akzeptiert"
+    }
+  },
   "criteria": {
     "progress": "{{proven}}/{{total}} mit Nachweis",
     "kind": {

@@ -8,7 +8,7 @@
 import fs from 'fs'
 import path from 'path'
 import { mutateStore, readStore, type Ticket } from './ticket-store'
-import { activeCriteria, boardStatus, effectiveRules, followCardMove, intentFromLegacy, mechanicalProblems, newIntent, openFindings, openMarks, pendingAmendments, type BoardStatus, type BuildableRepository, type SpecRecord, type SpecRules, type SpecState } from '../domain/spec-record'
+import { activeCriteria, boardStatus, effectiveRules, followCardMove, intentFromLegacy, mechanicalProblems, newIntent, openFindings, openMarks, pendingAmendments, type AutoCheck, type BoardStatus, type BuildableRepository, type SpecRecord, type SpecRules, type SpecState } from '../domain/spec-record'
 import { listSpecRecords, readProjectSpecRules, readSpecRecord, specRecordDir, writeSpecRecord } from './spec-record-store'
 
 /** A model Specrails itself called for a Spec: the fresh reader of its Intent, or the reviewer of its work. */
@@ -142,6 +142,11 @@ export function followCard(env: SpecRecordsEnv, id: number, status: BoardStatus)
   return changeSpec(env, id, (record, at) => followCardMove(record, status, at))
 }
 
+function autoCheckSummary(record: SpecRecord): Pick<SpecSummary, 'autoCheck'> {
+  const run = record.autoCheck
+  if (!run || (run.state !== 'running' && run.endedAt !== record.updatedAt)) return {}
+  return { autoCheck: { state: run.state, pass: run.pass, maxPasses: run.maxPasses, ...(run.reason ? { reason: run.reason } : {}) } }
+}
 export interface SpecSummary {
   id: number
   state: SpecRecord['state']
@@ -158,6 +163,8 @@ export interface SpecSummary {
   delivery?: { prUrl?: string; withOpenFindings?: boolean }
   /** What code alone says is missing before an Intent can be saved. */
   missing?: string[]
+  /** An Intent whose readings are being settled without the person, or how that ended while nothing changed since. */
+  autoCheck?: { state: AutoCheck['state']; pass: number; maxPasses: number; reason?: AutoCheck['reason'] }
 }
 export function summarizeSpec(record: SpecRecord): SpecSummary {
   const criteria = activeCriteria(record)
@@ -166,7 +173,7 @@ export function summarizeSpec(record: SpecRecord): SpecSummary {
     decisions: record.decisions.length, amendments: { applied: record.amendments.filter(item => item.state === 'applied').length, pending: pendingAmendments(record).length },
     marks: openMarks(record).length, findings: { open: openFindings(record).length, blocking: openFindings(record, true).length },
     ...(record.stop ? { stop: record.stop } : {}), ...(record.delivery ? { delivery: { ...(record.delivery.prUrl ? { prUrl: record.delivery.prUrl } : {}), ...(record.delivery.withOpenFindings ? { withOpenFindings: true } : {}) } } : {}),
-    ...(record.state === 'intent' ? { missing: mechanicalProblems(record) } : {}) }
+    ...(record.state === 'intent' ? { missing: mechanicalProblems(record), ...autoCheckSummary(record) } : {}) }
 }
 
 /** The rules in force for a Spec, and which of them the person changed for it. */

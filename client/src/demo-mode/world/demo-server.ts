@@ -119,6 +119,18 @@ const routes: Array<[method: string, path: string, handler: Handler]> = [
   ['POST', `${ticket}/record/marks/([^/]+)/dismiss`, ([id, mark]) => recordView(intentActions.dismiss(Number(id), mark!))],
   ['POST', `${ticket}/record/marks/([^/]+)/answer`, ([id, mark], body) => recordView(intentActions.answer(Number(id), mark!, body))],
   ['POST', `${ticket}/record/check`, async ([id]) => { await thinking(2_400); return recordView(intentActions.check(Number(id), scene!.reader)) }],
+  ['POST', `${ticket}/record/auto-check`, ([id]) => {
+    const record = intentActions.autoCheckStart(Number(id))
+    void (async () => {
+      do {
+        if (specOf(id!).autoCheck?.state !== 'running') return
+        intentActions.autoCheckPass(Number(id))
+        await thinking(2_400)
+      } while (scene && specWorld.get(Number(id)) && intentActions.autoCheckSettle(Number(id), scene.reader))
+    })()
+    return recordView(record)
+  }],
+  ['POST', `${ticket}/record/auto-check/stop`, ([id]) => recordView(intentActions.autoCheckStop(Number(id)))],
   ['POST', `${ticket}/record/save`, async ([id]) => {
     if (state(specOf(id!)).unread) await thinking(2_400)
     return { ...recordView(intentActions.save(Number(id), scene!.reader)), saved: true }

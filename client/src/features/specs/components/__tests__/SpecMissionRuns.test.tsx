@@ -55,6 +55,10 @@ describe('the Spec of a conversation in its run strip', () => {
     const [run] = none.result.current
     expect(run).toMatchObject({ key: 'spec:7', label: 'Intent', tone: 'info', state: 'review', autoOpenToken: 'intent:7', attributes: { 'data-spec-id': '7', 'data-spec-state': 'intent' } })
     expect(run!.meta).toBe('Ready to save')
+    // While Auto Check goes on, the strip says which reading it is on, also with the panel closed.
+    current = standingOf(specRecord({ state: 'intent', savedAt: undefined, autoCheck: { state: 'running', pass: 2, maxPasses: 4, startedAt: '', changes: [] } }))
+    act(changed)
+    await waitFor(() => expect(none.result.current[0]!.meta).toBe('Auto Check · pass 2 of 4'))
   })
 
   it('shows the plan of a conversation as one entry, in place of its own Spec, until the plan is finished', async () => {
