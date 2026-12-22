@@ -10,6 +10,7 @@ import { drawMacWindow } from './mac-window'
 import { keepOwnStorage } from './own-storage'
 import { waitForVisitorToFocus } from './quiet-focus'
 import { refuseNotifications } from './quiet-notifications'
+import { stayInside } from './stay-inside'
 import { demoServer } from './world/demo-server'
 import { sceneFor } from './world/scenes'
 
@@ -29,7 +30,10 @@ localStorage.setItem(`${PREFIX}uiMode`, demoScene.mode)
 
 document.documentElement.dataset.theme = demoTheme
 drawMacWindow()
-if (window.parent !== window) waitForVisitorToFocus()
+if (window.parent !== window) {
+  stayInside()
+  waitForVisitorToFocus()
+}
 demoServer.open(demoScene)
 
 window.addEventListener('message', (event: MessageEvent) => {
