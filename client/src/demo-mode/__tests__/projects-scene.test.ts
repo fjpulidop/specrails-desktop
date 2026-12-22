@@ -22,7 +22,7 @@ describe('the Projects scene', () => {
   let stop = (): void => undefined
   beforeEach(() => {
     installDemoFetchInterceptor()
-    demoServer.open(sceneFor('projects', 'es')!, { pace: 0 })
+    demoServer.open(sceneFor('projects', 'es'), { pace: 0 })
     heard = []
     stop = onBroadcast(message => { heard.push(message) })
   })

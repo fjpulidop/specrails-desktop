@@ -19,7 +19,7 @@ const of = <Kind extends SessionLine['kind']>(kind: Kind) => agentSession.state.
 const last = () => agentSession.state.lines[agentSession.state.lines.length - 1]
 
 describe('the MCP scene', () => {
-  beforeEach(() => { installDemoFetchInterceptor(); demoServer.open(sceneFor('mcp', 'es')!, { pace: 0 }) })
+  beforeEach(() => { installDemoFetchInterceptor(); demoServer.open(sceneFor('mcp', 'es'), { pace: 0 }) })
   afterEach(() => { agentSession.reset(undefined); missionWorld.reset(); window.fetch = original })
 
   it('launches the chain from the terminal, follows it, and leaves what it did in a mission', async () => {

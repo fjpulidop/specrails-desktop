@@ -10,6 +10,8 @@ import { launchScene, railsScene } from './rails'
 /** The scenes a page can ask for with `?scene=`. */
 const SCENES = new Map<string, (language: string) => Scene>([['intent', intentScene], ['idea', ideaScene], ['day', dayScene], ['deliver', deliverScene], ['rails', railsScene], ['launch', launchScene], ['plugins', pluginsScene], ['projects', projectsScene], ['analytics', analyticsScene], ['mcp', mcpScene], ['companion', companionScene]])
 
-export function sceneFor(id: string | null, language: string): Scene | null {
-  return (id && SCENES.get(id)?.(language)) || null
+/** The scene asked for, or the first one. */
+export function sceneFor(id: string | null, language: string): Scene {
+  return (SCENES.get(id ?? '') ?? intentScene)(language)
 }
+export const sceneIds = (): string[] => [...SCENES.keys()]

@@ -2,10 +2,9 @@
  * Demo entry point — replaces main.tsx for the static demo build.
  *
  * Boots the real app with no backend:
- * - Patches window.fetch: a scene's in-memory server (`world/`), static fixtures otherwise
+ * - Patches window.fetch: the scene's in-memory server (`world/`) answers
  * - Mocks WebSocket: what the scene does reaches the screens as the server's own messages
  * - Skips token-based auth entirely
- * - Listens for postMessage from parent (specrails-web DesktopShowcase) for navigation
  */
 
 // First: it sets what the app's modules read while they load.
@@ -119,27 +118,9 @@ class MockWebSocket {
 // Replace the global WebSocket constructor
 ;(window as unknown as Record<string, unknown>).WebSocket = MockWebSocket
 
-// ─── 3. PostMessage listener for parent navigation ──────────────────────────
-
-// The parent DesktopShowcase component sends { type: 'navigate', route: '/analytics' }
-// via postMessage. We listen and use the React Router navigate function.
-// Since we can't call useNavigate outside React, we store a setter that
-// the NavigationBridge component will register.
-
 let _navigateFn: ((path: string) => void) | null = null
 
-function setDemoNavigate(fn: (path: string) => void) {
-  _navigateFn = fn
-}
-
-window.addEventListener('message', (event: MessageEvent) => {
-  const data = event.data as { type?: string; route?: string } | null
-  if (data?.type === 'navigate' && typeof data.route === 'string') {
-    _navigateFn?.(data.route)
-  }
-})
-
-// ─── 4. Navigation bridge component ────────────────────────────────────────
+// ─── 3. Navigation bridge component ────────────────────────────────────────
 
 import { useNavigate } from 'react-router-dom'
 import { useEffect } from 'react'
@@ -147,42 +128,37 @@ import { useEffect } from 'react'
 function NavigationBridge() {
   const navigate = useNavigate()
   useEffect(() => {
-    setDemoNavigate((path) => navigate(path))
+    _navigateFn = path => navigate(path)
     return () => { _navigateFn = null }
   }, [navigate])
   return null
 }
 
-// ─── 5. Mount ───────────────────────────────────────────────────────────────
+// ─── 4. Mount ───────────────────────────────────────────────────────────────
 
-// The tour brings page-wide styles (it hides chrome and blocks the pointer): a scene never loads them.
-const loadTour = async () => { await import('./tour/tour.css'); return import('./tour') }
 // The router keeps its place in memory: the page around the demo has its own history and address.
-const mounted = Promise.all([demoScene ? null : loadTour(), initI18n()]).then(([tour]) => {
+const mounted = initI18n().then(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <MemoryRouter>
         <NavigationBridge />
         <App />
-        {tour && <tour.TourOverlay />}
-        {tour && <tour.TourCursor />}
       </MemoryRouter>
     </StrictMode>,
   )
-  return tour
 })
 
 /** The scene is on screen: the page around the demo can uncover it. */
 const ready = (): void => {
-  window.parent.postMessage({ type: 'specrails-demo:ready', scene: demoScene?.id }, '*')
+  window.parent.postMessage({ type: 'specrails-demo:ready', scene: demoScene.id }, '*')
   shareSession()
-  if (demoScene?.phone) welcomePhone()
+  if (demoScene.phone) welcomePhone()
 }
 const until = (reached: () => boolean, then: () => void): void => {
   const timer = window.setInterval(() => { if (reached()) { window.clearInterval(timer); then() } }, 120)
 }
 /** Opens the scene where it starts, as the app itself would be asked to, once it is there to answer. */
-function openScene({ opens, route }: NonNullable<typeof demoScene>): void {
+function openScene({ opens, route }: typeof demoScene): void {
   if (opens) until(() => missionWorld.wasRead(opens) || (requestOpenMission(opens), false), ready)
   // A page of a project exists once the app has its projects.
   else until(() => demoServer.asked && _navigateFn !== null, () => { if (route) _navigateFn?.(route); window.requestAnimationFrame(ready) })
@@ -191,17 +167,4 @@ function openScene({ opens, route }: NonNullable<typeof demoScene>): void {
 // A page that plays the scene by itself finds each thing by its label, in whatever language the app is in.
 Object.assign(window, { specrailsDemo: { t: (key: string, vars?: Record<string, unknown>) => i18n.t(key, vars) } })
 
-if (demoScene) {
-  void mounted.then(() => openScene(demoScene!))
-} else {
-  // Start the scripted tour after the React tree has had a beat to hydrate.
-  // requestIdleCallback lets layout settle before the orchestrator starts
-  // resolving selectors.
-  type IdleCallback = (cb: () => void, opts?: { timeout?: number }) => number
-  const ric: IdleCallback =
-    ((window as unknown as { requestIdleCallback?: IdleCallback })
-      .requestIdleCallback ??
-      ((cb: () => void) => window.setTimeout(cb, 400))) as IdleCallback
-
-  void mounted.then(tour => ric(() => tour?.startTour(), { timeout: 1500 }))
-}
+void mounted.then(() => openScene(demoScene))

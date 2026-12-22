@@ -109,9 +109,11 @@ export const spendingWorld = {
           if (at > now) continue
           const kind = random(), engine = random() < 0.22 ? { provider: 'codex', model: 'gpt-6.2-sol' } : random() < 0.2 ? { provider: 'claude', model: 'claude-opus-5-5' } : { provider: 'claude', model: 'claude-sonnet-5-5' }
           if (kind < 0.42) {
+            if (!project.specs.length) continue
             const spec = project.specs[Math.floor(random() * project.specs.length)]!
             add(project.id, 'intent', at, 0.35 + random() * 1.5, 14 + Math.round(random() * 40), { ticket_id: spec.id, ticket_title: spec.title, conversation_id: `demo-turns-${spec.id}`, ledger: 'agent' }, engine)
           } else if (kind < 0.86) {
+            if (!project.missions.length) continue
             const index = Math.floor(random() * project.missions.length)
             add(project.id, 'mission', at, 0.08 + random() * 0.5, 3 + Math.round(random() * 12), { ticket_title: project.missions[index]!, conversation_id: `demo-talk-${project.id}-${index}`, ledger: 'agent' }, engine)
           } else add(project.id, 'file-summary', at, 0.01 + random() * 0.05, 1, {}, { provider: 'claude', model: 'claude-haiku-5-5' })
@@ -120,7 +122,6 @@ export const spendingWorld = {
     }
     rows.sort((a, b) => b.started_at.localeCompare(a.started_at))
   },
-  has: (): boolean => rows.length > 0,
 
   /** GET …/spending of a project. */
   spending(projectId: string, query: URLSearchParams): SpendingResponse {

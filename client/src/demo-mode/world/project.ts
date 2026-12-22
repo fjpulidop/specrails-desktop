@@ -1,4 +1,5 @@
 /** The demo's project and its one repository, as every scene shows them. */
+import type { SpecRules } from '../../features/specs/lib/spec-record'
 import type { DesktopProject } from '../../hooks/useDesktop'
 
 export const DEMO_PROJECT: DesktopProject = {
@@ -14,3 +15,13 @@ export const DEMO_PROJECT: DesktopProject = {
 
 /** The id the app gives the main repository of a project that lists none (`project-repositories.ts`). */
 export const DEMO_REPOSITORY = { id: `primary-${DEMO_PROJECT.id}`, name: DEMO_PROJECT.name, path: DEMO_PROJECT.path }
+
+/** The rules its Specs are built under. */
+export const demoSpecRules: SpecRules = {
+  machine: { strict: true, allow: [] },
+  keepTheBar: true,
+  budget: { minutes: 240, spendUsd: 5 },
+  personOnly: { provided: [] },
+  noProgress: { warnAt: 3, stopAt: 6 },
+  specrailsFailure: { retries: 1 },
+}

@@ -20,7 +20,7 @@ describe('the Rails scene', () => {
   let stop = (): void => undefined
   beforeEach(() => {
     installDemoFetchInterceptor()
-    demoServer.open(sceneFor('rails', 'es')!, { pace: 0 })
+    demoServer.open(sceneFor('rails', 'es'), { pace: 0 })
     heard = []
     stop = onBroadcast(message => { heard.push(message) })
   })
@@ -59,7 +59,7 @@ describe('the Rails scene', () => {
   })
 
   it('gives a rail the next free place', async () => {
-    demoServer.open(sceneFor('rails', 'es')!, { pace: 1 })
+    demoServer.open(sceneFor('rails', 'es'), { pace: 1 })
     await specApi.start(project, 51, 'alone')
     await specApi.start(project, 54, 'alone')
     await specApi.start(project, 48, 'alone')

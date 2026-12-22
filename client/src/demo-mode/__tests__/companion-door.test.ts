@@ -32,7 +32,7 @@ const record = (op: string, args: Record<string, unknown> = {}, options: Record<
 describe('the phone beside the demo', () => {
   beforeEach(() => {
     installDemoFetchInterceptor()
-    demoServer.open(sceneFor('companion', 'es')!, { pace: 0 })
+    demoServer.open(sceneFor('companion', 'es'), { pace: 0 })
     sent = []
     door = openCompanionDoor(frame => { sent.push(frame as never) })
   })

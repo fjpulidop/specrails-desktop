@@ -14,7 +14,7 @@ const spending = (query: string) => get<SpendingResponse>(`${base}/spending?${qu
 const sum = (list: Array<{ costUsd: number }>): number => list.reduce((total, item) => total + item.costUsd, 0)
 
 describe('the Analytics scene', () => {
-  beforeEach(() => { installDemoFetchInterceptor(); demoServer.open(sceneFor('analytics', 'es')!) })
+  beforeEach(() => { installDemoFetchInterceptor(); demoServer.open(sceneFor('analytics', 'es')) })
   afterEach(() => { window.fetch = original })
 
   it('adds up the same however it is looked at', async () => {

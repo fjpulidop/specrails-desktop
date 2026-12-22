@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1407 source/build files. Nearby tests are linked where names
+Includes 1402 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -119,6 +119,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [demo-api.ts](../../client/src/demo-mode/demo-api.ts) · [test](../../client/src/demo-mode/__tests__/demo-api.test.ts)
 - [demo-entry.tsx](../../client/src/demo-mode/demo-entry.tsx)
 - [mac-window.ts](../../client/src/demo-mode/mac-window.ts) · [test](../../client/src/demo-mode/__tests__/mac-window.test.ts)
+- [own-storage.ts](../../client/src/demo-mode/own-storage.ts) · [test](../../client/src/demo-mode/__tests__/own-storage.test.ts)
 - [phone-bridge.ts](../../client/src/demo-mode/phone-bridge.ts)
 - [quiet-focus.ts](../../client/src/demo-mode/quiet-focus.ts) · [test](../../client/src/demo-mode/__tests__/quiet-focus.test.ts)
 - [session-bridge.ts](../../client/src/demo-mode/session-bridge.ts)
@@ -142,16 +143,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [node-string-decoder.ts](../../client/src/demo-mode/companion/stand-ins/node-string-decoder.ts)
 - [node-system.ts](../../client/src/demo-mode/companion/stand-ins/node-system.ts)
 
-## client/src/demo-mode/tour
-
-- [TourCursor.tsx](../../client/src/demo-mode/tour/TourCursor.tsx)
-- [TourOverlay.tsx](../../client/src/demo-mode/tour/TourOverlay.tsx)
-- [index.ts](../../client/src/demo-mode/tour/index.ts)
-- [orchestrator.ts](../../client/src/demo-mode/tour/orchestrator.ts)
-- [selectors.ts](../../client/src/demo-mode/tour/selectors.ts)
-- [timeline.ts](../../client/src/demo-mode/tour/timeline.ts)
-- [tour-store.ts](../../client/src/demo-mode/tour/tour-store.ts)
-
 ## client/src/demo-mode/world
 
 - [agent-session.ts](../../client/src/demo-mode/world/agent-session.ts)
@@ -163,6 +154,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [live.ts](../../client/src/demo-mode/world/live.ts)
 - [mission-world.ts](../../client/src/demo-mode/world/mission-world.ts)
 - [plugins-world.ts](../../client/src/demo-mode/world/plugins-world.ts)
+- [project-config.ts](../../client/src/demo-mode/world/project-config.ts)
 - [project-world.ts](../../client/src/demo-mode/world/project-world.ts)
 - [project.ts](../../client/src/demo-mode/world/project.ts)
 - [refusal.ts](../../client/src/demo-mode/world/refusal.ts)

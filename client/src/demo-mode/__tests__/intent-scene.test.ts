@@ -17,14 +17,14 @@ const until = async (reached: () => boolean | Promise<boolean>): Promise<void> =
 
 /** The scene through the app's own clients: what a visitor's clicks call. */
 describe('the Intent scene', () => {
-  const scene = sceneFor('intent', 'es')!
+  const scene = sceneFor('intent', 'es')
   const id = scene.records[0]!.id, conversation = scene.opens!
   let heard: Array<Record<string, unknown>> = []
   let stop = (): void => undefined
 
   beforeEach(() => {
     installDemoFetchInterceptor()
-    demoServer.open(sceneFor('intent', 'es')!, { pace: 0 })
+    demoServer.open(sceneFor('intent', 'es'), { pace: 0 })
     heard = []
     stop = onBroadcast(message => { heard.push(message) })
   })

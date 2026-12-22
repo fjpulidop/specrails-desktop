@@ -7,12 +7,12 @@
 import { SpecChainError } from '../../../../server/modules/specs/domain/spec-chain'
 import type { LocalTicket } from '../../types'
 import { amend, boardStatus, closeSpec, discardSpec, decideAmendment, followCardMove, intentFromLegacy, restoreSpec, setRepositories, setRule, SpecRecordError, type BoardStatus, type SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
-import { demoSpecRules } from '../fixtures/specs'
 import { agentSession } from './agent-session'
 import { inboxNow } from './inbox-world'
 import { broadcast } from './live'
 import { jiraWorld } from './jira-world'
 import { missionWorld } from './mission-world'
+import { DEMO_PROJECT, demoSpecRules } from './project'
 import { buildWorld, deliver, DemoRefusal, RAIL_CAPACITY } from './build-world'
 import { chainWorld } from './chain-world'
 import { pluginsWorld } from './plugins-world'
@@ -20,7 +20,7 @@ import { projectWorld } from './project-world'
 import type { Scene, SceneTurn } from './scene'
 import { settingsWorld } from './settings-world'
 import { cardOf } from './spec-seeds'
-import { spendingWorld } from './spending-world'
+import { spendingWorld, type SpendingSeed } from './spending-world'
 import { ticketList } from './ticket-list'
 import { intentActions, recordView, specWorld, standingView, summarize } from './spec-world'
 
@@ -288,7 +288,18 @@ const spendingRoutes: typeof routes = [
   ['GET', '/api/analytics', (_params, _body, query) => spendingWorld.everything(query)],
 ]
 const compile = (list: typeof routes) => list.map(([method, path, handler]) => ({ method, pattern: new RegExp(`^${path}/?$`), handler }))
-const compiled = compile(routes), spendingCompiled = compile(spendingRoutes)
+const compiled = compile([...spendingRoutes, ...routes])
+
+/** What a scene that says nothing about money has spent: on its own Specs and missions. */
+function spendingOf({ projects = [DEMO_PROJECT], homes = {}, records, missions }: Scene): SpendingSeed {
+  return {
+    projects: projects.map(({ id, name }) => ({
+      id, name, weight: 0.4,
+      specs: records.filter(record => (homes[record.id] ?? DEMO_PROJECT.id) === id).map(({ id, title }) => ({ id, title })),
+      missions: missions.flatMap(({ conversation }) => conversation.pinned_project_id === id && conversation.title ? [conversation.title] : []),
+    })),
+  }
+}
 
 export const demoServer = {
   /** Puts a scene on: its missions, Specs and cards replace whatever was there. */
@@ -302,7 +313,7 @@ export const demoServer = {
     settingsWorld.reset()
     jiraWorld.reset(next.jira)
     pluginsWorld.reset()
-    spendingWorld.reset(next.spending)
+    spendingWorld.reset(next.spending ?? spendingOf(next))
     for (const { conversation, messages } of next.missions) missionWorld.add(conversation, messages)
     specWorld.reset(next.records, demoSpecRules)
     buildWorld.reset(next.builds, { pace: scenePace, shared: chainWorld.shared, ...(next.past ? { past: next.past } : {}) })
@@ -323,7 +334,7 @@ export const demoServer = {
   async answer(method: string, url: string, body: Body): Promise<DemoAnswer | null> {
     if (!scene) return null
     const { pathname, searchParams } = new URL(url, window.location.origin)
-    for (const route of spendingWorld.has() ? [...spendingCompiled, ...compiled] : compiled) {
+    for (const route of compiled) {
       const match = route.method === method ? route.pattern.exec(pathname) : null
       if (!match) continue
       try {
