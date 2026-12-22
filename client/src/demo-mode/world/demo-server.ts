@@ -162,6 +162,7 @@ const routes: Array<[method: string, path: string, handler: Handler]> = [
   ['POST', `${chains}/([^/]+)/merge`, async ([id]) => { await thinking(1_200); return chainWorld.confirmMerge(id!) }],
 
   // ── The project's lists ──
+  ['GET', `${ticket}/attachments`, () => ({ attachments: [] })],
   ['GET', ticket, ([id]) => ({ ticket: tickets().find(item => item.id === Number(id)) ?? missing('ticket_not_found'), revision: 1 })],
   // A card moved by hand: only the moves that mean something to its Spec are taken.
   ['PATCH', ticket, ([id], body) => {

@@ -24,6 +24,8 @@ export interface AgentSendOptions {
 export interface AgentChatContextValue {
   visibility: AgentVisibility
   open: () => void
+  /** Shows the floating panel on the mission `pick` selects, instead of the latest one. */
+  openOn: (pick: () => Promise<void>) => void
   close: () => void
   minimize: () => void
   toggle: () => void
@@ -123,7 +125,7 @@ export interface AgentChatContextValue {
 
 export const NOOP_AGENT_CHAT: AgentChatContextValue = {
   visibility: 'hidden',
-  open: () => {}, close: () => {}, minimize: () => {}, toggle: () => {},
+  open: () => {}, openOn: () => {}, close: () => {}, minimize: () => {}, toggle: () => {},
   archiveScope: 'active', setArchiveScope: () => {}, conversationsLoading: false, conversationsError: null,
   conversations: [], active: null, messages: [], streamingText: '', isStreaming: false, liveTools: [], turnTools: [],
   queuedMessages: [], streamingConversationIds: new Set<string>(),

@@ -55,7 +55,7 @@ describe('the scenes', () => {
     const ask = async (path: string) => { const answer = await demoServer.answer('GET', path, {}); expect(answer, path).toMatchObject({ status: 200 }); return answer!.body as Record<string, unknown> }
     const project = (scene.projects ?? [DEMO_PROJECT])[0]!.id
     expect((await ask('/api/projects')).projects).toHaveLength((scene.projects ?? [DEMO_PROJECT]).length)
-    for (const path of ['tickets', 'spec-records', 'spec-rails', 'spec-chains', 'spending', 'invocations', 'budget/caps']) await ask(`/api/projects/${project}/${path}`)
+    for (const path of ['tickets', 'spec-records', 'spec-rails', 'spec-chains', 'spending', 'invocations', 'budget/caps', ...(scene.records[0] && !scene.homes ? [`tickets/${scene.records[0].id}/attachments`] : [])]) await ask(`/api/projects/${project}/${path}`)
     await ask('/api/agent/conversations')
     // Its spending names its own Specs and missions, never those of another scene.
     const { rows } = await ask(`/api/projects/${project}/invocations`) as { rows: Array<{ ticket_title: string | null }> }
