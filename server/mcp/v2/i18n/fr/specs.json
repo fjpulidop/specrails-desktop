@@ -34,8 +34,11 @@
   "summary.record_changed": "{{ref}} a été mise à jour.",
   "summary.rules": "Les règles de {{project}}.",
   "summary.rails": "{{count}} Specs de {{project}} sont sur un rail.",
+  "summary.rails_one": "1 Spec de {{project}} est sur un rail.",
   "summary.records": "{{count}} Specs de {{project}} ont une fiche.",
+  "summary.records_one": "1 Spec de {{project}} a une fiche.",
   "summary.chains": "{{count}} chaînes dans {{project}}.",
+  "summary.chains_one": "1 chaîne dans {{project}}.",
   "summary.chain": "Chaîne {{chain}} : {{done}} Specs terminées sur {{total}}.",
   "summary.chain_dissolved": "La chaîne {{chain}} a été dissoute ; ses Specs restent.",
   "error.person_only": "Seule la personne peut modifier cela.",
@@ -54,5 +57,6 @@
   "summary.merge_state": "Fusion de {{target}} : {{state}}.",
   "summary.merged": "{{target}} : {{merged}} pull request(s) fusionnée(s), {{closed}} Spec(s) fermée(s).",
   "confirm.merge_delivery": "Fusionne {{prs}} dans {{base}} pour {{target}}, telles que leurs vérifications sont passées (un brouillon est d’abord marqué prêt).",
-  "summary.resolve": "{{target}} : son agent est chargé de le corriger ({{reason}})."
+  "summary.resolve": "{{target}} : son agent est chargé de le corriger ({{reason}}).",
+  "summary.chain_discarded": "La chaîne {{chain}} est abandonnée : {{count}} Specs abandonnées."
 }

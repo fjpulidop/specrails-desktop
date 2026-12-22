@@ -34,8 +34,11 @@
   "summary.record_changed": "{{ref}} を更新しました。",
   "summary.rules": "{{project}} のルール。",
   "summary.rails": "{{project}} の Spec {{count}} 件が rail 上にあります。",
+  "summary.rails_one": "{{project}} の Spec 1 件が rail 上にあります。",
   "summary.records": "{{project}} の Spec {{count}} 件に記録があります。",
+  "summary.records_one": "{{project}} の Spec 1 件に記録があります。",
   "summary.chains": "{{project}} のチェーンは {{count}} 件です。",
+  "summary.chains_one": "{{project}} のチェーンは 1 件です。",
   "summary.chain": "チェーン {{chain}}：{{total}} 件中 {{done}} 件の Spec が完了。",
   "summary.chain_dissolved": "チェーン {{chain}} を解散しました。Spec は残ります。",
   "error.person_only": "これを変更できるのは本人だけです。",
@@ -54,5 +57,6 @@
   "summary.merge_state": "{{target}} のマージ: {{state}}。",
   "summary.merged": "{{target}}: プルリクエスト {{merged}} 件をマージし、Spec {{closed}} 件を閉じました。",
   "confirm.merge_delivery": "{{target}} の {{prs}} を {{base}} にマージします。チェックが通ったコミットのままで(下書きは先に準備完了にします)。",
-  "summary.resolve": "{{target}}: エージェントに修正を依頼しました({{reason}})。"
+  "summary.resolve": "{{target}}: エージェントに修正を依頼しました({{reason}})。",
+  "summary.chain_discarded": "チェーン {{chain}} を破棄しました: {{count}} 件の Spec を破棄。"
 }

@@ -1,8 +1,9 @@
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
+import { serverInThePage } from './vite.demo-server'
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [serverInThePage(), react()],
   define: {
     __WS_URL__: JSON.stringify('ws://localhost:4200'),
   },

@@ -123,5 +123,9 @@
   "choice.chain.dissolve": "チェーンはなくなり、Spec は残ります。",
   "hold.stopped_why.budget": "この Spec に設定した時間または支出を使い切りました。作業はそのまま残っています。",
   "hold.stopped_why.noProgress": "同じ失敗が繰り返され、何も進みませんでした。",
-  "hold.stopped_why.specrailsFailure": "Specrails 自体の失敗が続きました。エージェントはそれを回避しません。"
+  "hold.stopped_why.specrailsFailure": "Specrails 自体の失敗が続きました。エージェントはそれを回避しません。",
+  "hold.stopped_why.prClosed": "プルリクエストがマージされずに閉じられたため、作業は取り込まれていません。もう一度起動して新しいプルリクエストを開くか、破棄してください。",
+  "hold.chain.pr_closed": "プルリクエストがマージされずに閉じられました。チェーンをもう一度起動して新しいプルリクエストで Spec を作り直すか、破棄してください。",
+  "offer.chain.discard": "チェーンを破棄",
+  "choice.chain.discard": "未完了の Spec は破棄され、チェーンは消えます。作業はブランチに残ります。"
 }

@@ -45,7 +45,7 @@ describe('spend categories (mirror of the server mapping)', () => {
   it('resolves categories, falling back to support for unknown surfaces', () => {
     expect(categoryForSurface('job')).toBe('implementation')
     expect(categoryForSurface('mission')).toBe('missions')
-    expect(categoryForSurface('intent')).toBe('missions')
+    expect(categoryForSurface('intent')).toBe('implementation')
     expect(categoryForSurface('flow')).toBe('missions')
     expect(categoryForSurface('triage')).toBe('specs')
     expect(categoryForSurface('file-summary')).toBe('code')

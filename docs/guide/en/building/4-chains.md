@@ -31,3 +31,5 @@ A chain keeps its order. Starting its first Spec by itself, live or on a rail, s
 ## Merge it
 
 Once every Spec has finished, the card offers **Merge** for the pull request they share, and so does the panel of each of its Specs: see [merging](3-verification-review-and-delivery.md#merging). Until then, a delivered Spec of the chain says it is merged with its chain. When the pull request is in, all its Specs close.
+
+If the chain's pull request is closed without being merged, the chain stops (**Stopped · Pull request closed**): **Launch the chain again** builds its Specs again, in order, to a new pull request, and **Discard the chain** gives it up and takes it off the rails.

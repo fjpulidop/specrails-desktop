@@ -34,8 +34,11 @@
   "summary.record_changed": "{{ref}} 已更新。",
   "summary.rules": "{{project}} 的规则。",
   "summary.rails": "{{project}} 有 {{count}} 个 Spec 在 rail 上。",
+  "summary.rails_one": "{{project}} 有 1 个 Spec 在 rail 上。",
   "summary.records": "{{project}} 有 {{count}} 个 Spec 带有记录。",
+  "summary.records_one": "{{project}} 有 1 个 Spec 带有记录。",
   "summary.chains": "{{project}} 中有 {{count}} 条链。",
+  "summary.chains_one": "{{project}} 中有 1 条链。",
   "summary.chain": "链 {{chain}}：{{total}} 个 Spec 中已完成 {{done}} 个。",
   "summary.chain_dissolved": "链 {{chain}} 已解散；其中的 Spec 保留。",
   "error.person_only": "只有本人可以更改此项。",
@@ -54,5 +57,6 @@
   "summary.merge_state": "{{target}} 的合并:{{state}}。",
   "summary.merged": "{{target}}:已合并 {{merged}} 个拉取请求,已关闭 {{closed}} 个 Spec。",
   "confirm.merge_delivery": "为 {{target}} 将 {{prs}} 合并到 {{base}},使用检查已通过的提交(草稿会先标记为就绪)。",
-  "summary.resolve": "{{target}}:已请其代理修复({{reason}})。"
+  "summary.resolve": "{{target}}:已请其代理修复({{reason}})。",
+  "summary.chain_discarded": "链 {{chain}} 已放弃：{{count}} 个 Spec 已丢弃。"
 }

@@ -220,7 +220,8 @@
       "personOnly": "Lo que solo tiene una persona",
       "noProgress": "Sin avance",
       "specrailsFailure": "Fallo de Specrails",
-      "person": "tu propia decisión"
+      "person": "tu propia decisión",
+      "prClosed": "Pull request cerrada"
     },
     "hint": {
       "budget": "Lo máximo que el agente puede trabajar y gastar en esta Spec. El tiempo esperando un límite de uso o la red no cuenta.",
@@ -282,7 +283,8 @@
     "why": {
       "budget": "Se agotó el tiempo o el gasto fijado para esta Spec. Su trabajo sigue donde estaba.",
       "noProgress": "El mismo fallo volvía una y otra vez y nada avanzaba.",
-      "specrailsFailure": "El propio Specrails seguía fallando. El agente no lo rodea."
+      "specrailsFailure": "El propio Specrails seguía fallando. El agente no lo rodea.",
+      "prClosed": "Su pull request se cerró sin fusionar, así que el trabajo no entró. Lánzala de nuevo para abrir otra, o descártala."
     }
   },
   "log": {
@@ -517,7 +519,15 @@
     },
     "startsItself": "La cadena «{{name}}» la arranca cuando le toque.",
     "waitsForFirst": "Va después de #{{id}} en su cadena «{{name}}»: lanza la cadena y sus Specs se construyen en orden.",
-    "startsChain": "Es la primera de su cadena «{{name}}»: al construirla, la cadena se pone en marcha y las siguientes van en la misma rama."
+    "startsChain": "Es la primera de su cadena «{{name}}»: al construirla, la cadena se pone en marcha y las siguientes van en la misma rama.",
+    "prClosed": {
+      "standing": "Parada · Pull request cerrada",
+      "note": "Su pull request se cerró sin fusionar. Relánzala para construir sus Specs de nuevo en otra, o descártala.",
+      "relaunch": "Relanzar la cadena",
+      "discard": "Descartar la cadena",
+      "discardTitle": "¿Descartar la cadena «{{name}}»?",
+      "discardBody": "Sus Specs que no están cerradas se descartan y la cadena sale de los rails. Su trabajo se queda en su rama, y cada Spec se puede restaurar."
+    }
   },
   "merge": {
     "action": "Fusionar",
@@ -557,7 +567,9 @@
       "behind": "Poniéndola al día…"
     },
     "resolvingDetail": "Su agente está en ello, en su misión. Cuando vuelva a entregar y pasen las comprobaciones, se podrá fusionar.",
-    "resolveAsked": "Se lo he pedido a su agente: lo puedes seguir en su misión."
+    "resolveAsked": "Se lo he pedido a su agente: lo puedes seguir en su misión.",
+    "closed": "{{prs}} se cerró sin fusionar",
+    "closedDetail": "Su trabajo no entró. En unos minutos sus Specs se paran: después puedes relanzarlas (una pull request nueva) o descartarlas."
   },
   "repositories": {
     "label": "Repositorios",

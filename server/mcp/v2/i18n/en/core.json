@@ -123,5 +123,9 @@
   "choice.chain.dissolve": "The chain goes away; its Specs stay.",
   "hold.stopped_why.budget": "The time or the spend set for this Spec is used up. Its work is where it was.",
   "hold.stopped_why.noProgress": "The same failure kept coming back and nothing moved.",
-  "hold.stopped_why.specrailsFailure": "Specrails itself kept failing. The agent does not work around that."
+  "hold.stopped_why.specrailsFailure": "Specrails itself kept failing. The agent does not work around that.",
+  "hold.stopped_why.prClosed": "Its pull request was closed without being merged, so the work did not go in. Launch it again to open a new one, or discard it.",
+  "hold.chain.pr_closed": "Its pull request was closed without being merged: launch the chain again to build its Specs again on a new one, or discard it.",
+  "offer.chain.discard": "Discard the chain",
+  "choice.chain.discard": "Its open Specs are discarded and the chain is gone; the work stays on its branch."
 }

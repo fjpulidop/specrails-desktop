@@ -37,11 +37,15 @@ export async function readPrCiStatus(exec: Exec, cwd: string, prUrl: string): Pr
 }
 
 /** Whether a pull request was merged. False when it was not, and when GitHub cannot be asked. */
-export async function readPrMerged(exec: Exec, cwd: string, prUrl: string): Promise<boolean> {
+/** Where a pull request stands on GitHub: merged, closed without being merged, open, or not known (a reading that failed). */
+export type PrLifecycle = 'merged' | 'closed' | 'open' | 'unknown'
+export async function readPrLifecycle(exec: Exec, cwd: string, prUrl: string): Promise<PrLifecycle> {
   try {
     const result = await exec.run('gh', ['pr', 'view', prUrl, '--json', 'state'], cwd)
-    return result.code === 0 && String((JSON.parse(result.stdout) as { state?: unknown }).state ?? '').toUpperCase() === 'MERGED'
-  } catch { return false }
+    if (result.code !== 0) return 'unknown'
+    const state = String((JSON.parse(result.stdout) as { state?: unknown }).state ?? '').toUpperCase()
+    return state === 'MERGED' ? 'merged' : state === 'CLOSED' ? 'closed' : state === 'OPEN' ? 'open' : 'unknown'
+  } catch { return 'unknown' }
 }
 
 interface CheckFailure { name: string; conclusion: string; url?: string; summary?: string; runId?: string; jobId?: string }

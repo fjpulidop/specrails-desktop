@@ -123,5 +123,9 @@
   "choice.chain.dissolve": "链被移除;其 Spec 保留。",
   "hold.stopped_why.budget": "为此 Spec 设定的时间或花费已用完。它的工作保持原样。",
   "hold.stopped_why.noProgress": "同一个失败反复出现，毫无进展。",
-  "hold.stopped_why.specrailsFailure": "Specrails 自身持续出故障。代理不会绕过它。"
+  "hold.stopped_why.specrailsFailure": "Specrails 自身持续出故障。代理不会绕过它。",
+  "hold.stopped_why.prClosed": "它的拉取请求在未合并的情况下被关闭，所以工作没有并入。重新启动以打开新的拉取请求，或将其丢弃。",
+  "hold.chain.pr_closed": "它的拉取请求在未合并的情况下被关闭：重新启动链，在新的拉取请求中重建它的 Spec，或将其丢弃。",
+  "offer.chain.discard": "丢弃链",
+  "choice.chain.discard": "未完成的 Spec 会被丢弃，链随之消失；工作保留在分支上。"
 }

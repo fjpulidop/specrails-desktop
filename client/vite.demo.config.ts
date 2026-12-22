@@ -1,20 +1,18 @@
 /**
- * Vite config for the static demo build.
+ * The web demo (`npm run build:demo`): the app itself, with `demo-entry.tsx` in the place of the server.
  *
- * Uses demo-entry.tsx as the entry point which patches fetch and WebSocket
- * so the app UI runs entirely from static fixtures — no backend needed.
- *
- * Output goes to dist-demo/ and is intended to be copied into
- * specrails-web/public/desktop-demo/ for iframe embedding.
+ * Each Desktop release carries this build as `specrails-desktop-web-demo.tar.gz`; specrails-web pins a
+ * version of it and serves it at /desktop-demo/, inside the frames of its demos and films.
  */
 
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { resolve } from 'node:path'
+import { serverInThePage } from './vite.demo-server'
 
 export default defineConfig({
-  plugins: [tailwindcss(), react()],
+  plugins: [serverInThePage(), tailwindcss(), react()],
   define: {
     // Empty WS URL — WebSocket is mocked in demo-entry.tsx
     __WS_URL__: JSON.stringify(''),

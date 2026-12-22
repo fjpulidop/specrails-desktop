@@ -47,12 +47,14 @@ interface SpecPanelProps {
   conversationId?: string | null
   /** False where the surface already names the Spec (the card's own dialog): the panel then shows no title of its own. */
   heading?: boolean
+  /** The person goes to the Spec's conversation: a surface that would cover it closes here. */
+  onLeave?: () => void
   className?: string
 }
 
 const QUIET = 'inline-flex h-6 shrink-0 items-center gap-1 rounded-control px-1.5 text-label text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50'
 
-export function SpecPanel({ projectId, specId, conversationId = null, heading = true, className }: SpecPanelProps) {
+export function SpecPanel({ projectId, specId, conversationId = null, heading = true, onLeave, className }: SpecPanelProps) {
   const { t } = useTranslation('specPanel')
   const { standing, loading, error, refresh } = useSpecStanding(projectId, specId)
   if (!standing) {
@@ -62,10 +64,10 @@ export function SpecPanel({ projectId, specId, conversationId = null, heading = 
       </div>
     )
   }
-  return <SpecPanelBody projectId={projectId} standing={standing} conversationId={conversationId} heading={heading} refresh={() => void refresh()} className={className} />
+  return <SpecPanelBody projectId={projectId} standing={standing} conversationId={conversationId} heading={heading} refresh={() => void refresh()} onLeave={onLeave} className={className} />
 }
 
-function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, className }: { projectId: string; standing: SpecStanding; conversationId: string | null; heading: boolean; refresh: () => void; className?: string }) {
+function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, onLeave, className }: { projectId: string; standing: SpecStanding; conversationId: string | null; heading: boolean; refresh: () => void; onLeave?: () => void; className?: string }) {
   const { t } = useTranslation('specPanel')
   const { record } = standing
   const { busy, run } = useSpecAction(refresh)
@@ -129,7 +131,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
             </button>
           ))}
           {record.conversationId && !inConversation && (
-            <button type="button" onClick={() => openConversation(record.conversationId!)} data-testid="spec-panel-open-conversation" className={cn(QUIET, 'text-foreground')}><MessageSquare className="h-3 w-3" aria-hidden />{t('actions.openConversation')}</button>
+            <button type="button" onClick={() => { onLeave?.(); openConversation(record.conversationId!) }} data-testid="spec-panel-open-conversation" className={cn(QUIET, 'text-foreground')}><MessageSquare className="h-3 w-3" aria-hidden />{t('actions.openConversation')}</button>
           )}
           <OverflowActions label={t('actions.more')} items={more} disabled={busy !== null} testId="spec-panel-more" />
         </div>

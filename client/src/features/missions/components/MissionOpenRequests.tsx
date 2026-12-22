@@ -11,17 +11,17 @@ import { useOpenMission } from '../hooks/useOpenMission'
  */
 export function MissionOpenRequests() {
   const { uiMode } = useUiMode()
-  const { selectConversation, open } = useAgentChat()
+  const { selectConversation, openOn } = useAgentChat()
   const openMission = useOpenMission()
-  const latest = useRef({ uiMode, selectConversation, open, openMission })
-  latest.current = { uiMode, selectConversation, open, openMission }
+  const latest = useRef({ uiMode, selectConversation, openOn, openMission })
+  latest.current = { uiMode, selectConversation, openOn, openMission }
   useEffect(() => {
     const onRequest = (event: Event) => {
       const id = (event as CustomEvent<OpenMissionDetail>).detail?.conversationId
       if (typeof id !== 'string' || !id) return
       const current = latest.current
       if (current.uiMode === 'agent') current.openMission(id)
-      else { void current.selectConversation(id); current.open() }
+      else current.openOn(() => current.selectConversation(id))
     }
     window.addEventListener(OPEN_MISSION_EVENT, onRequest)
     return () => { window.removeEventListener(OPEN_MISSION_EVENT, onRequest) }

@@ -78,6 +78,8 @@ export const specApi = {
   launchChain: async (projectId: string, chainId: string, rules?: Partial<Record<SpecRuleName, unknown>>, engine?: { provider: string; model?: string; effort?: string }) => (await call<{ chain: SpecChain }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/launch`, 'POST', { ...(rules ? { rules } : {}), ...(engine ? { engine } : {}) })).chain,
   holdChain: async (projectId: string, chainId: string) => (await call<{ chain: SpecChain }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/hold`, 'POST')).chain,
   dissolveChain: (projectId: string, chainId: string) => call<{ dissolved: true }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}`, 'DELETE'),
+  /** The person gives the chain up: its Specs not closed are discarded and the chain is gone. */
+  discardChain: (projectId: string, chainId: string) => call<{ discarded: number[] }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/discard`, 'POST'),
   projectRules: (projectId: string) => call<{ rules: SpecRules; changed: string[]; defaults: SpecRules }>(projectId, '/spec-rules'),
   setProjectRule: (projectId: string, rule: SpecRuleName, value?: unknown) => call<{ rules: SpecRules; changed: string[]; defaults: SpecRules }>(projectId, `/spec-rules/${rule}`, 'PUT', value === undefined ? {} : { value }),
 

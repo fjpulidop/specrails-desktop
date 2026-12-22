@@ -34,8 +34,11 @@
   "summary.record_changed": "{{ref}} se ha actualizado.",
   "summary.rules": "Las reglas de {{project}}.",
   "summary.rails": "{{count}} Specs de {{project}} están en un rail.",
+  "summary.rails_one": "1 Spec de {{project}} está en un rail.",
   "summary.records": "{{count}} Specs de {{project}} tienen registro.",
+  "summary.records_one": "1 Spec de {{project}} tiene registro.",
   "summary.chains": "{{count}} cadenas en {{project}}.",
+  "summary.chains_one": "1 cadena en {{project}}.",
   "summary.chain": "Cadena {{chain}}: {{done}} de {{total}} Specs terminadas.",
   "summary.chain_dissolved": "La cadena {{chain}} se ha deshecho; sus Specs siguen.",
   "error.person_only": "Esto solo puede cambiarlo la persona.",
@@ -54,5 +57,6 @@
   "summary.merge_state": "Fusión de {{target}}: {{state}}.",
   "summary.merged": "{{target}}: {{merged}} pull request(s) fusionadas, {{closed}} Spec(s) cerradas.",
   "confirm.merge_delivery": "Fusiona {{prs}} en {{base}} para {{target}}, tal como pasaron sus comprobaciones (si es un borrador, antes lo marca como lista).",
-  "summary.resolve": "{{target}}: se le ha pedido a su agente que lo arregle ({{reason}})."
+  "summary.resolve": "{{target}}: se le ha pedido a su agente que lo arregle ({{reason}}).",
+  "summary.chain_discarded": "La cadena {{chain}} se descarta: {{count}} Specs descartadas."
 }

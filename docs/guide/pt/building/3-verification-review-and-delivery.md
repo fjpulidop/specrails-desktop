@@ -63,3 +63,5 @@ Depois de entregue, o painel da Spec diz se o GitHub já aceita o seu pull reque
 - Uma aprovação que o repositório exige, ou outra das suas regras, cabe a uma pessoa: a linha di-lo, sem botão.
 
 Um pull request integrado no GitHub também fecha a sua Spec, alguns minutos depois. **Retirar a entrega** fecha o pull request; o trabalho fica e a Spec aguarda, parada, para ser retomada.
+
+Um pull request fechado no GitHub sem ser integrado para as suas Specs alguns minutos depois (**Pull request fechada**): relance-as para um novo pull request, ou descarte-as.

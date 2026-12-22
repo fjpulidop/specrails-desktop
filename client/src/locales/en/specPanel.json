@@ -220,7 +220,8 @@
       "personOnly": "What only a person has",
       "noProgress": "No progress",
       "specrailsFailure": "Failure of Specrails",
-      "person": "your own decision"
+      "person": "your own decision",
+      "prClosed": "Pull request closed"
     },
     "hint": {
       "budget": "The most time the agent may work and the most it may spend on this Spec. Time waiting for a usage limit or the network does not count.",
@@ -282,7 +283,8 @@
     "why": {
       "budget": "The time or the spend set for this Spec is used up. Its work is where it was.",
       "noProgress": "The same failure kept coming back and nothing moved.",
-      "specrailsFailure": "Specrails itself kept failing. The agent does not work around that."
+      "specrailsFailure": "Specrails itself kept failing. The agent does not work around that.",
+      "prClosed": "Its pull request was closed without being merged, so the work did not go in. Launch it again to open a new one, or discard it."
     }
   },
   "log": {
@@ -517,7 +519,15 @@
     },
     "startsItself": "The chain «{{name}}» starts it when its turn comes.",
     "waitsForFirst": "It comes after #{{id}} in its chain «{{name}}»: launch the chain, and its Specs are built in order.",
-    "startsChain": "It is the first of its chain «{{name}}»: building it gets the chain going, and the next Specs follow on the same branch."
+    "startsChain": "It is the first of its chain «{{name}}»: building it gets the chain going, and the next Specs follow on the same branch.",
+    "prClosed": {
+      "standing": "Stopped · Pull request closed",
+      "note": "Its pull request was closed without being merged. Launch it again to build its Specs again on a new one, or discard it.",
+      "relaunch": "Launch the chain again",
+      "discard": "Discard the chain",
+      "discardTitle": "Discard the chain «{{name}}»?",
+      "discardBody": "Its Specs that are not closed are discarded and it leaves the rails. Their work stays on its branch, and each Spec can be restored."
+    }
   },
   "merge": {
     "action": "Merge",
@@ -557,7 +567,9 @@
       "behind": "Bringing it up to date…"
     },
     "resolvingDetail": "Its agent is at it, in its mission. Once it delivers again and the checks pass, it can be merged.",
-    "resolveAsked": "Asked its agent: you can follow it in its mission."
+    "resolveAsked": "Asked its agent: you can follow it in its mission.",
+    "closed": "{{prs}} was closed without being merged",
+    "closedDetail": "Its work did not go in. In a few minutes its Specs stop: then launch them again (a new pull request) or discard them."
   },
   "repositories": {
     "label": "Repositories",

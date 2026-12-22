@@ -28,7 +28,8 @@ export interface SpecRules {
 export type SpecRuleName = keyof SpecRules
 export const SPEC_RULE_NAMES: readonly SpecRuleName[] = ['budget', 'machine', 'keepTheBar', 'personOnly', 'noProgress', 'specrailsFailure']
 
-export interface SpecStop { rule: SpecRuleName | 'person'; reason: string; at: string }
+/** `prClosed`: its pull request was closed without being merged. */
+export interface SpecStop { rule: SpecRuleName | 'person' | 'prClosed'; reason: string; at: string }
 interface SpecDelivery { branch?: string; prUrl?: string; deliveredAt: string; commits: string[]; withOpenFindings?: boolean; unreviewedChanges?: boolean; pullRequests?: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }> }
 
 export interface SpecRecord {

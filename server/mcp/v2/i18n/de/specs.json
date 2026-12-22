@@ -34,8 +34,11 @@
   "summary.record_changed": "{{ref}} wurde aktualisiert.",
   "summary.rules": "Die Regeln von {{project}}.",
   "summary.rails": "{{count}} Specs von {{project}} laufen auf einem Rail.",
+  "summary.rails_one": "1 Spec von {{project}} läuft auf einem Rail.",
   "summary.records": "{{count}} Specs von {{project}} haben einen Eintrag.",
+  "summary.records_one": "1 Spec von {{project}} hat einen Eintrag.",
   "summary.chains": "{{count}} Ketten in {{project}}.",
+  "summary.chains_one": "1 Kette in {{project}}.",
   "summary.chain": "Kette {{chain}}: {{done}} von {{total}} Specs fertig.",
   "summary.chain_dissolved": "Die Kette {{chain}} wurde aufgelöst; ihre Specs bleiben.",
   "error.person_only": "Das kann nur die Person ändern.",
@@ -54,5 +57,6 @@
   "summary.merge_state": "Merge von {{target}}: {{state}}.",
   "summary.merged": "{{target}}: {{merged}} Pull-Request(s) gemergt, {{closed}} Spec(s) geschlossen.",
   "confirm.merge_delivery": "Merged {{prs}} in {{base}} für {{target}}, auf den Ständen, deren Prüfungen bestanden haben (ein Entwurf wird vorher als bereit markiert).",
-  "summary.resolve": "{{target}}: sein Agent wurde gebeten, es zu beheben ({{reason}})."
+  "summary.resolve": "{{target}}: sein Agent wurde gebeten, es zu beheben ({{reason}}).",
+  "summary.chain_discarded": "Die Kette {{chain}} wird aufgegeben: {{count}} Specs verworfen."
 }

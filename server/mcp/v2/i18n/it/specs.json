@@ -34,8 +34,11 @@
   "summary.record_changed": "{{ref}} è stata aggiornata.",
   "summary.rules": "Le regole di {{project}}.",
   "summary.rails": "{{count}} Spec di {{project}} sono su un rail.",
+  "summary.rails_one": "1 Spec di {{project}} è su un rail.",
   "summary.records": "{{count}} Spec di {{project}} hanno una scheda.",
+  "summary.records_one": "1 Spec di {{project}} ha una scheda.",
   "summary.chains": "{{count}} catene in {{project}}.",
+  "summary.chains_one": "1 catena in {{project}}.",
   "summary.chain": "Catena {{chain}}: {{done}} Specs finite su {{total}}.",
   "summary.chain_dissolved": "La catena {{chain}} è stata sciolta; le sue Specs restano.",
   "error.person_only": "Solo la persona può modificarlo.",
@@ -54,5 +57,6 @@
   "summary.merge_state": "Merge di {{target}}: {{state}}.",
   "summary.merged": "{{target}}: {{merged}} pull request unite, {{closed}} Spec chiuse.",
   "confirm.merge_delivery": "Unisce {{prs}} in {{base}} per {{target}}, così come i loro controlli sono passati (una bozza viene prima segnata come pronta).",
-  "summary.resolve": "{{target}}: è stato chiesto al suo agente di sistemarlo ({{reason}})."
+  "summary.resolve": "{{target}}: è stato chiesto al suo agente di sistemarlo ({{reason}}).",
+  "summary.chain_discarded": "La catena {{chain}} viene scartata: {{count}} Spec scartate."
 }

@@ -123,5 +123,9 @@
   "choice.chain.dissolve": "A cadeia desaparece; as Specs ficam.",
   "hold.stopped_why.budget": "Esgotou-se o tempo ou o gasto definido para esta Spec. O trabalho ficou onde estava.",
   "hold.stopped_why.noProgress": "A mesma falha voltava uma e outra vez e nada avançava.",
-  "hold.stopped_why.specrailsFailure": "O próprio Specrails continuava a falhar. O agente não contorna isso."
+  "hold.stopped_why.specrailsFailure": "O próprio Specrails continuava a falhar. O agente não contorna isso.",
+  "hold.stopped_why.prClosed": "A sua pull request foi fechada sem ser integrada, por isso o trabalho não entrou. Lance-a de novo para abrir outra, ou descarte-a.",
+  "hold.chain.pr_closed": "A sua pull request foi fechada sem ser integrada: relance a cadeia para construir as suas Specs de novo noutra, ou descarte-a.",
+  "offer.chain.discard": "Descartar a cadeia",
+  "choice.chain.discard": "As Specs abertas são descartadas e a cadeia desaparece; o trabalho fica no ramo."
 }

@@ -13,7 +13,7 @@ import { specModelCallRecorder } from './spec-model-calls'
 import { projectHomeDir } from './install-config-path'
 import { resolveProjectTicketsPath } from './workspace-resolution'
 import { quotaResumeAt } from './modules/provider-quota/runtime/quota-reports'
-import { readPrCiStatus, readPrMerged } from './modules/delivery/runtime/pr-ci/pr-ci-status'
+import { readPrCiStatus, readPrLifecycle } from './modules/delivery/runtime/pr-ci/pr-ci-status'
 import { defaultExec } from './modules/delivery/runtime/pr-publisher'
 import { closePreparedCheckouts } from './modules/delivery/runtime/worktree-preparation-pool'
 import { setHarnessConversationFacts, setHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
@@ -1041,8 +1041,12 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     capacity: () => { const value = Number(getDesktopSetting(registry.desktopDb, 'harness_rail_capacity')); return Number.isInteger(value) && value > 0 ? value : 2 },
     // A spending limit of the project or of the app that is used up holds every rail of the project.
     limitSpent: (projectId) => registry.getContext(projectId)?.dailyBudgetRejection?.()?.detail ?? null,
-    readMerged: (cwd, prUrl) => readPrMerged(defaultExec, cwd, prUrl),
+    readPullRequest: (cwd, prUrl) => readPrLifecycle(defaultExec, cwd, prUrl),
     changed: announceSpecChange,
+    chainMoved: (projectId, chain) => {
+      const env = harnessEnv(projectId)
+      if (env) broadcast({ type: 'spec_chain_updated', projectId, chainId: chain.id, chain: chainView(env, chain), timestamp: new Date().toISOString() })
+    },
     moved: (projectId, record) => {
       if (registry.getContext(projectId)) broadcast({ type: 'spec_record_updated', projectId, ticketId: record.id, summary: summarizeSpec(record), timestamp: new Date().toISOString() } as unknown as WsMessage)
     },

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { RunStatePill } from '../../../components/ui/run-state/run-state-pill'
 import { getActiveProjectId } from '../../../lib/api'
+import { cn } from '../../../lib/utils'
 import type { TicketStatus } from '../../../types'
 import { useSpecSummaries } from '../hooks/useSpecSummaries'
 import { specRunState, type SpecState, type SpecSummary } from '../lib/spec-record'
@@ -25,5 +26,5 @@ export function SpecStateBadge({ ticketId, status, className }: { ticketId: numb
   const summary = useSpecSummaries(getActiveProjectId()).get(ticketId)
   const state = cardSpecState(status, summary)
   const label = state === 'stopped' && summary?.stop ? t('board.stoppedBy', { rule: t(`rules.name.${summary.stop.rule}`) }) : state === 'building' && summary?.mode === 'alone' ? t('board.onRail') : t(`state.${state}`)
-  return <RunStatePill state={specRunState(state)} label={label} quiet className={className} data-testid={`spec-state-badge-${ticketId}`} data-spec-state={state} />
+  return <RunStatePill state={specRunState(state)} label={<span className="truncate">{label}</span>} title={label} quiet className={cn('min-w-0 max-w-full shrink', className)} data-testid={`spec-state-badge-${ticketId}`} data-spec-state={state} />
 }

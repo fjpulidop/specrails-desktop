@@ -220,7 +220,8 @@
       "personOnly": "Ciò che ha solo una persona",
       "noProgress": "Nessun progresso",
       "specrailsFailure": "Errore di Specrails",
-      "person": "una tua decisione"
+      "person": "una tua decisione",
+      "prClosed": "Pull request chiusa"
     },
     "hint": {
       "budget": "Il massimo che l’agente può lavorare e spendere su questa Spec. Il tempo in attesa di un limite di utilizzo o della rete non conta.",
@@ -282,7 +283,8 @@
     "why": {
       "budget": "Il tempo o la spesa fissati per questa Spec sono esauriti. Il suo lavoro è rimasto dov’era.",
       "noProgress": "Lo stesso errore continuava a tornare e nulla avanzava.",
-      "specrailsFailure": "Specrails stesso continuava a fallire. L’agente non lo aggira."
+      "specrailsFailure": "Specrails stesso continuava a fallire. L’agente non lo aggira.",
+      "prClosed": "La sua pull request è stata chiusa senza essere unita, quindi il lavoro non è entrato. La rilanci per aprirne una nuova, oppure la scarti."
     }
   },
   "log": {
@@ -517,7 +519,15 @@
     },
     "startsItself": "La catena «{{name}}» la avvia quando è il suo turno.",
     "waitsForFirst": "Viene dopo #{{id}} nella sua catena «{{name}}»: avvii la catena, e le sue Spec vengono costruite in ordine.",
-    "startsChain": "È la prima della sua catena «{{name}}»: costruirla avvia la catena, e le Spec successive seguono sullo stesso branch."
+    "startsChain": "È la prima della sua catena «{{name}}»: costruirla avvia la catena, e le Spec successive seguono sullo stesso branch.",
+    "prClosed": {
+      "standing": "Fermata · Pull request chiusa",
+      "note": "La sua pull request è stata chiusa senza essere unita. La rilanci per ricostruire le sue Spec in una nuova, oppure la scarti.",
+      "relaunch": "Rilancia la catena",
+      "discard": "Scarta la catena",
+      "discardTitle": "Scartare la catena «{{name}}»?",
+      "discardBody": "Le sue Spec non chiuse vengono scartate ed esce dai rail. Il loro lavoro resta sul suo branch, e ogni Spec si può ripristinare."
+    }
   },
   "merge": {
     "action": "Unisci",
@@ -557,7 +567,9 @@
       "behind": "Aggiornamento…"
     },
     "resolvingDetail": "Il suo agente ci sta lavorando, nella sua missione. Quando consegnerà di nuovo e i controlli passeranno, si potrà unire.",
-    "resolveAsked": "Chiesto al suo agente: può seguirlo nella sua missione."
+    "resolveAsked": "Chiesto al suo agente: può seguirlo nella sua missione.",
+    "closed": "{{prs}} è stata chiusa senza essere unita",
+    "closedDetail": "Il lavoro non è entrato. Tra pochi minuti le sue Spec si fermano: poi può rilanciarle (una nuova pull request) o scartarle."
   },
   "repositories": {
     "label": "Repository",

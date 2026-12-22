@@ -90,7 +90,9 @@
     "publicEntries": [
       "components/InboxButton.tsx",
       "components/InboxDialog.tsx",
-      "context/InboxContext.tsx"
+      "context/InboxContext.tsx",
+      "lib/inbox-api.ts",
+      "lib/inbox-model.ts"
     ],
     "dependencies": [
       "integrations"
@@ -139,7 +141,8 @@
       "lib/mission-search.ts",
       "lib/mission-terminal-actions.ts",
       "lib/mission-windows.ts",
-      "lib/workspace-mission.ts"
+      "lib/workspace-mission.ts",
+      "lib/workspace-plan.ts"
     ],
     "dependencies": [
       "analytics",
@@ -287,7 +290,8 @@
     "publicEntries": [
       "components/SubscriptionUsageFooter.tsx",
       "components/SubscriptionUsagePanel.tsx",
-      "lib/store.ts"
+      "lib/store.ts",
+      "lib/types.ts"
     ],
     "dependencies": [
       "provider-quota"

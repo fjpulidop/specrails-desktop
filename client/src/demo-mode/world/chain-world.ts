@@ -1,0 +1,149 @@
+/**
+ * The demo's chains: several saved Specs in order, launched at once and built one after another.
+ *
+ * What may be done to a chain and what it does next is the real domain (`spec-chain.ts`). Here it is
+ * kept in memory, shown as the server shows it, and moved on whenever one of its Specs changes.
+ */
+import {
+  adoptChain, chainListOrder, chainOfSpec, chainPlace, chainProgress, chainStep, changeChain, finishChain, holdChain, launchChain, memberFinished, newChain, personStartRefusal,
+  SpecChainError, type ChainInput, type ChainMember, type SpecChain,
+} from '../../../../server/modules/specs/domain/spec-chain'
+import { discardSpec, setRule, SpecRecordError, type SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
+import { buildWorld, DemoRefusal } from './build-world'
+import { broadcast } from './live'
+import { projectWorld } from './project-world'
+import { demoHash, specWorld, summarize } from './spec-world'
+
+const chains = new Map<string, SpecChain>()
+let pullRequest = 'https://github.com/example/my-saas-app/pull/140'
+let pace = 1
+let watching: (() => void) | undefined
+let looking = false
+
+const now = (): string => new Date().toISOString()
+const load = (id: string): SpecChain => chains.get(id) ?? (() => { throw new SpecChainError('unknown-chain', `There is no chain ${id}`) })()
+const member = (record: SpecRecord): ChainMember => ({
+  id: record.id, title: record.title, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(buildWorld.finished(record.id) ? { railFinished: true } : {}),
+  ...(record.state === 'stopped' && record.stop?.rule === 'prClosed' ? { prClosed: true } : {}),
+})
+const recordsOf = (chain: SpecChain): SpecRecord[] => chain.specs.flatMap(id => specWorld.get(id) ?? [])
+const membersOf = (chain: SpecChain): ChainMember[] => recordsOf(chain).map(member)
+const find = (id: number): ChainMember | undefined => { const record = specWorld.get(id); return record && member(record) }
+const taken = (id: number): string | undefined => chainOfSpec([...chains.values()], id)?.id
+const branchOf = (chain: SpecChain): string => `feat/${chain.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || `chain-${chain.id}`}`
+
+/** What GET …/spec-chains answers of one: itself, how far it is, and each of its Specs. */
+function view(chain: SpecChain) {
+  const records = recordsOf(chain), members = records.map(member)
+  const begun = records.some(record => record.state !== 'intent' && record.state !== 'saved')
+  const prUrl = records.map(record => record.delivery?.prUrl).filter(Boolean).pop()
+  return {
+    ...chain, ...chainProgress(chain, members), ...(begun ? { branch: branchOf(chain) } : {}), ...(prUrl ? { prUrl } : {}), builtBy: chain.engine ?? { provider: 'claude' },
+    members: records.map((record, index) => {
+      const { criteria } = summarize(record), standing = buildWorld.standing(record), waitsFor = chainPlace(chain, members, record.id)?.waitsFor
+      return {
+        ...members[index]!, ...(record.conversationId ? { conversationId: record.conversationId } : {}), criteria: { total: criteria.total, proven: criteria.proven },
+        ...(record.state === 'stopped' && record.stop ? { stop: record.stop } : {}), finished: memberFinished(members[index]!), ...(waitsFor ? { waitsFor } : {}), ...(standing ? { standing } : {}),
+      }
+    }),
+  }
+}
+
+const homeOf = (chain: SpecChain): string => projectWorld.homeOf(chain.specs[0]!)
+
+function write(chain: SpecChain): SpecChain {
+  chains.set(chain.id, chain)
+  broadcast({ type: 'spec_chain_updated', projectId: homeOf(chain), chainId: chain.id, chain: view(chain) })
+  return chain
+}
+function forget(id: string): void {
+  const projectId = homeOf(load(id))
+  chains.delete(id)
+  broadcast({ type: 'spec_chain_updated', projectId, chainId: id, chain: null })
+}
+
+/** Each launched chain starts the Spec whose turn it is, or ends when none is left. */
+function supervise(): void {
+  for (const chain of [...chains.values()]) {
+    const step = chainStep(chain, membersOf(chain))
+    if (step.kind === 'start') buildWorld.start(step.id, 'alone', undefined)
+    else if (step.kind === 'done') write(finishChain(chain, now()))
+  }
+}
+/** A Spec changed, or a chain was launched: a moment later the chains are looked at, once. */
+function look(): void {
+  if (looking) return
+  looking = true
+  window.setTimeout(() => { looking = false; supervise() }, pace * 900)
+}
+
+export const chainWorld = {
+  reset(seed: readonly SpecChain[], options: { pace?: number; pullRequest?: string } = {}): void {
+    watching?.()
+    chains.clear()
+    for (const chain of seed) chains.set(chain.id, chain)
+    pace = options.pace ?? 1
+    if (options.pullRequest) pullRequest = options.pullRequest
+    watching = specWorld.onChange(record => { if (taken(record.id)) look() })
+  },
+  /** The branch and pull request a Spec shares with its chain. */
+  shared(id: number): { chain: string; branch: string; prUrl: string } | undefined {
+    const chain = chainOfSpec([...chains.values()], id)
+    return chain && { chain: chain.id, branch: branchOf(chain), prUrl: pullRequest }
+  },
+  views: (projectId: string) => [...chains.values()].filter(chain => homeOf(chain) === projectId).map(view).sort(chainListOrder),
+  view: (id: string) => view(load(id)),
+  ofConversation(conversationId: string) {
+    const chain = [...chains.values()].find(item => item.conversationId === conversationId)
+    return chain ? view(chain) : null
+  },
+  create: (input: ChainInput) => view(write(newChain(`K${chains.size + 1}`, input, find, taken, now()))),
+  change: (id: string, input: ChainInput) => view(write(changeChain(load(id), input, find, taken, now()))),
+  launch(id: string, given: { rules?: Record<string, unknown>; engine?: unknown }) {
+    const chain = given.engine === undefined ? load(id) : changeChain(load(id), { engine: given.engine }, find, taken, now())
+    const launched = launchChain(chain, membersOf(chain), now())
+    for (const record of recordsOf(chain)) {
+      if (record.state !== 'saved') continue
+      for (const [rule, value] of Object.entries(given.rules ?? {})) if (value !== null) specWorld.change(record.id, (current, at) => setRule(current, rule, value, at))
+    }
+    write(launched)
+    look()
+    return view(launched)
+  },
+  hold: (id: string) => view(write(holdChain(load(id), now()))),
+  dissolve(id: string): void {
+    if (load(id).state === 'running') throw new SpecChainError('invalid-state', 'This chain is running: hold it before dissolving it')
+    forget(id)
+  },
+  discard(id: string): number[] {
+    const chain = load(id), building = recordsOf(chain).filter(record => record.state === 'building')
+    if (building.length) throw new SpecChainError('invalid-state', `Spec ${building.map(record => `#${record.id}`).join(', ')} of this chain is being built: stop it before discarding the chain.`)
+    const given = recordsOf(chain).filter(record => record.state !== 'closed' && record.state !== 'discarded').map(record => record.id)
+    forget(id)
+    for (const specId of given) specWorld.change(specId, discardSpec)
+    return given
+  },
+  /** The person starts a Spec by itself: refused when its chain keeps another order; when it was its turn, the chain runs from there. */
+  mayStart(id: number): void {
+    const chain = chainOfSpec([...chains.values()], id)
+    const refusal = chain && specWorld.get(id)?.state === 'saved' ? personStartRefusal(chain, membersOf(chain), id) : null
+    if (refusal) throw new SpecRecordError('in-chain', refusal)
+  },
+  started(id: number): void {
+    const chain = chainOfSpec([...chains.values()], id), adopted = chain && adoptChain(chain, membersOf(chain), now())
+    if (adopted) write(adopted)
+  },
+  merge(id: string) {
+    const { standing, prUrl } = view(load(id))
+    if (standing !== 'done' || !prUrl) return { state: 'none', reason: standing === 'done' ? 'no-pull-request' : 'chain-not-done', chain: id, pullRequests: [] }
+    const state = recordsOf(load(id)).some(record => record.state === 'delivered') ? 'ready' : 'merged'
+    return { state, chain: id, pullRequests: [{ url: prUrl, number: Number(prUrl.split('/').pop()), state, draft: false, headSha: demoHash(prUrl), base: 'main' }] }
+  },
+  confirmMerge(id: string) {
+    const { state, pullRequests } = chainWorld.merge(id)
+    if (state !== 'ready') throw new DemoRefusal('not-ready', 'The pull request cannot be merged yet.')
+    const closed = buildWorld.mergedInChain(load(id).specs)
+    write(load(id))
+    return { merged: pullRequests.map(item => item.url), queued: [], closed, merge: chainWorld.merge(id) }
+  },
+}

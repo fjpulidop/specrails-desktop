@@ -32,8 +32,9 @@ export type SpendCategory = 'implementation' | 'missions' | 'specs' | 'code' | '
 /** Canonical display order. */
 export const SPEND_CATEGORIES: readonly SpendCategory[] = ['implementation', 'missions', 'specs', 'code', 'support']
 const CATEGORY_SURFACES: Readonly<Record<SpendCategory, readonly Surface[]>> = {
-  implementation: ['job', 'loop'],
-  missions: ['mission', 'intent', 'flow'],
+  // Building Specs ('intent'), and the jobs and loops of earlier versions.
+  implementation: ['intent', 'job', 'loop'],
+  missions: ['mission', 'flow'],
   specs: ['quick-spec', 'explore-spec', 'ai-edit', 'smash', 'spec-launcher', 'proposal', 'triage'],
   code: ['file-summary'],
   support: ['failure-analysis', 'setup', 'agent-studio', 'chat-sidebar'],

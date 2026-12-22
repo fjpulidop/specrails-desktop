@@ -63,3 +63,5 @@ Sobald sie geliefert ist, sagt das Spec-Panel, ob GitHub ihren Pull Request jetz
 - Eine Genehmigung, die das Repository verlangt, oder eine andere seiner Regeln ist Sache eines Menschen: Die Zeile sagt das, ohne Knopf.
 
 Ein auf GitHub gemergter Pull Request schließt seine Spec ebenfalls, wenige Minuten später. **Lieferung zurücknehmen** schließt den Pull Request; die Arbeit bleibt, und die Spec wartet gestoppt darauf, wieder aufgenommen zu werden.
+
+Ein auf GitHub ohne Merge geschlossener Pull Request stoppt seine Specs wenige Minuten später (**Pull Request geschlossen**): Starte sie erneut für einen neuen Pull Request oder verwirf sie.

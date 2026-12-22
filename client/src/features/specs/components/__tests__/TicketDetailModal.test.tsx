@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, act } from '../../../../test-utils'
 import userEvent from '@testing-library/user-event'
 
-vi.mock('../spec-panel/SpecPanel', () => ({ SpecPanel: ({ specId, heading }: { specId: number; heading?: boolean }) => <div data-testid="spec-panel-stub" data-spec-id={specId} data-heading={String(heading)} /> }))
+vi.mock('../spec-panel/SpecPanel', () => ({ SpecPanel: ({ specId, heading, onLeave }: { specId: number; heading?: boolean; onLeave?: () => void }) => <div data-testid="spec-panel-stub" data-spec-id={specId} data-heading={String(heading)}><button type="button" onClick={onLeave}>leave</button></div> }))
 
 vi.mock('react-markdown', () => ({
   default: ({ children }: { children: string }) => <span>{children}</span>,
@@ -215,6 +215,13 @@ describe('TicketDetailModal', () => {
       // The overlay portals to document.body, so query the document.
       const closeBtn = document.body.querySelector('.lucide-x')!.closest('button')!
       fireEvent.click(closeBtn)
+      expect(onClose).toHaveBeenCalledTimes(1)
+    })
+
+    it('gives way to the conversation of its Spec, which would open behind it', () => {
+      const onClose = vi.fn()
+      render(<TicketDetailModal {...makeDefaultProps({ onClose })} />)
+      fireEvent.click(screen.getByText('leave'))
       expect(onClose).toHaveBeenCalledTimes(1)
     })
 

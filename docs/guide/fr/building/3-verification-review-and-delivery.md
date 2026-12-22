@@ -63,3 +63,5 @@ Une fois la Spec livrée, son panneau indique si GitHub accepte maintenant sa pu
 - Une approbation exigée par le dépôt, ou une autre de ses règles, revient à une personne : la ligne l'indique, sans bouton.
 
 Une pull request fusionnée sur GitHub ferme aussi sa Spec, quelques minutes plus tard. **Retirer la livraison** ferme la pull request ; le travail reste et la Spec attend, arrêtée, d'être reprise.
+
+Une pull request fermée sur GitHub sans être fusionnée arrête ses Specs quelques minutes plus tard (**Pull request fermée**) : relancez-les pour une nouvelle pull request, ou abandonnez-les.

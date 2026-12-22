@@ -178,4 +178,28 @@ describe.skipIf(!core || !fs.existsSync(path.join(core ?? '', 'dist', 'agent-run
     expect(git('status', '--porcelain').trim()).toBe('?? feature.txt')
     expect(fs.existsSync(path.join(repo, '.specrails'))).toBe(false)
   }, 120_000)
+
+  it('tells the agent, as its own to put right, a clone of another repository left in the checkout', async () => {
+    const git = (cwd: string, ...args: string[]): string => execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { encoding: 'utf8' })
+    fs.mkdirSync(path.join(repo, 'checks'), { recursive: true })
+    fs.writeFileSync(path.join(repo, 'checks', 'ok.js'), 'process.exit(0)\n')
+    execFileSync('git', ['init', '-q', repo]); git(repo, 'add', '-A'); git(repo, 'commit', '-q', '-m', 'base')
+    const node = (script: string): CheckCommand => ({ repositoryId: 'app', command: process.execPath, args: [script] })
+    const e: BuildEnv = { ...env({}, [node('checks/ok.js')]), verification: coreVerification }
+    const id = building(e)
+    writeSpecWorkspace(e.projectHome, id, { repositories: [{ id: 'app', name: 'App', path: repo, baseSha: git(repo, 'rev-parse', 'HEAD').trim(), branch: 'spec/1' }], createdAt: NOW })
+    await measureBaseline(e, id)
+    // The agent clones another repository inside its checkout to read it.
+    const other = path.join(repo, '.sources', 'other')
+    fs.mkdirSync(other, { recursive: true })
+    fs.writeFileSync(path.join(other, 'README.md'), 'other\n')
+    execFileSync('git', ['init', '-q', other]); git(other, 'add', '-A'); git(other, 'commit', '-q', '-m', 'other')
+    const refused = await prove(e, id, { criterionId: 'C1', kind: 'test', command: node('checks/ok.js') }).catch(error => error)
+    expect(refused).toMatchObject({ code: 'checkout-content' })
+    expect(refused.message).toContain('Your checkout holds .sources/other')
+    expect(refused.message).toContain('Move it out of the checkout')
+    // Moved out, the same proof goes through.
+    fs.rmSync(path.join(repo, '.sources'), { recursive: true, force: true })
+    await prove(e, id, { criterionId: 'C1', kind: 'test', command: node('checks/ok.js') })
+  }, 120_000)
 })

@@ -127,7 +127,7 @@ export function CostScatter({ data, loading, onSelectPoint }: Props) {
                 label={{ value: t('scatter.turnsLabel'), position: 'insideBottomRight', offset: -2, fontSize: 12, fill: 'currentColor' }}
               />
               <YAxis
-                type="number" dataKey="y" name="cost"
+                type="number" dataKey="y" name="cost" width="auto"
                 tick={{ fontSize: 12 }} stroke="currentColor" className="text-muted-foreground"
                 tickFormatter={(v: number) => formatUsd(v)}
               />

@@ -123,5 +123,9 @@
   "choice.chain.dissolve": "La catena sparisce; le sue Spec restano.",
   "hold.stopped_why.budget": "Il tempo o la spesa fissati per questa Spec sono esauriti. Il suo lavoro è rimasto dov’era.",
   "hold.stopped_why.noProgress": "Lo stesso errore continuava a tornare e nulla avanzava.",
-  "hold.stopped_why.specrailsFailure": "Specrails stesso continuava a fallire. L’agente non lo aggira."
+  "hold.stopped_why.specrailsFailure": "Specrails stesso continuava a fallire. L’agente non lo aggira.",
+  "hold.stopped_why.prClosed": "La sua pull request è stata chiusa senza essere unita, quindi il lavoro non è entrato. La rilanci per aprirne una nuova, oppure la scarti.",
+  "hold.chain.pr_closed": "La sua pull request è stata chiusa senza essere unita: rilanci la catena per ricostruire le sue Spec in una nuova, oppure la scarti.",
+  "offer.chain.discard": "Scarta la catena",
+  "choice.chain.discard": "Le Spec aperte vengono scartate e la catena sparisce; il lavoro resta nel branch."
 }

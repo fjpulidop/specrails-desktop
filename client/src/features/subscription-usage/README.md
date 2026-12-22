@@ -16,6 +16,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/SubscriptionUsageFooter.tsx](components/SubscriptionUsageFooter.tsx)
 - [components/SubscriptionUsagePanel.tsx](components/SubscriptionUsagePanel.tsx)
 - [lib/store.ts](lib/store.ts)
+- [lib/types.ts](lib/types.ts)
 
 ## Feature dependencies
 

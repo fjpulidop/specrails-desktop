@@ -66,7 +66,7 @@ export function AgentChatProvider({ children, fixedConversationId }: { children:
   useAgentChatResync({ connectionStatus, projectRecoveryRevision, refreshConversations, refreshMcp, refreshProviders, resyncActiveConversation, reconcileActiveTurns })
 
   // ── Surfaces and actions ──
-  const { visibility, setVisibility, open, close, minimize, toggle } = useChatPanelVisibility(core, {
+  const { visibility, setVisibility, open, openOn, close, minimize, toggle } = useChatPanelVisibility(core, {
     fixedConversationId, archiveScopeRef: list.archiveScopeRef, listGenerationRef: list.listGenerationRef, scopeCacheRef: list.scopeCacheRef,
     setConversations, loadConversation, refreshConversations, refreshMcp, refreshProviders,
   })
@@ -87,7 +87,7 @@ export function AgentChatProvider({ children, fixedConversationId }: { children:
   })
 
   const value = useMemo<AgentChatContextValue>(() => ({
-    visibility, open, close, minimize, toggle,
+    visibility, open, openOn, close, minimize, toggle,
     conversations, active, messages, archiveScope, setArchiveScope, conversationsLoading, conversationsError,
     unreadConversationIds, attentionConversationIds, attentionKinds, favoriteConversationIds,
     mcpEnabled, enablingMcp, enableMcpServer, providersReady,
@@ -98,7 +98,7 @@ export function AgentChatProvider({ children, fixedConversationId }: { children:
     selectConversation, prefetchConversation, beginMissionSelection, archiveConversation, unarchiveConversation, deleteConversation, renameConversation, toggleFavoriteConversation, refreshConversations,
     reportRunAttention,
   }), [
-    visibility, open, close, minimize, toggle,
+    visibility, open, openOn, close, minimize, toggle,
     conversations, active, messages, archiveScope, setArchiveScope, conversationsLoading, conversationsError, unreadConversationIds, attentionConversationIds, attentionKinds, favoriteConversationIds,
     mcpEnabled, enablingMcp, enableMcpServer, providersReady,
     send, abort, editQueuedMessage, steerQueuedMessage, removeQueuedMessage, wasQueueConsumed,

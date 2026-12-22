@@ -1,12 +1,14 @@
-import { TOUR_LOG_LINE_INTERVAL_MS, type TourLogLine } from '../../../demo-mode/fixtures/tour-log'
-
 /**
  * The bundled RECORDING of a finished sample run, replayed when no AI provider
- * is ready. It reuses the demo-mode log vocabulary (marker + timestamp + text)
- * and pacing; the text is looked up in the `onboarding` namespace by `key`.
+ * is ready: a marker, a timestamp and a text per line; the text is looked up in the `onboarding` namespace by `key`.
  * Nothing here runs or bills anything, and the UI says so.
  */
-interface RecordedLine extends Omit<TourLogLine, 'text' | 'proven'> {
+interface RecordedLine {
+  /** For React. */
+  id: number
+  timestamp: string
+  /** A check for something done, an arrow for a step. */
+  marker: '✓' | '→'
   key: string
 }
 
@@ -22,7 +24,8 @@ export const RECORDED_LINES: readonly RecordedLine[] = [
   { id: 9, timestamp: '10:06:09', marker: '✓', key: 'shipped' },
 ]
 
-export const RECORDED_LINE_INTERVAL_MS = TOUR_LOG_LINE_INTERVAL_MS
+/** Milliseconds between one line and the next. */
+export const RECORDED_LINE_INTERVAL_MS = 900
 
 /** The pull request the recorded run ends at (numbers are part of the recording). */
 export const RECORDED_DELIVERY = {
