@@ -117,6 +117,36 @@
       "repositories": "Não diz que repositórios o seu trabalho altera."
     }
   },
+  "autoCheck": {
+    "name": "Auto Check",
+    "explain": "Aceita os critérios, deixa as perguntas ao agente, usa as sugestões do leitor e volta a ler até poder guardar. Depois guarda.",
+    "running": "Auto Check · passagem {{pass}} de {{max}}",
+    "stop": "Parar",
+    "before": "Antes",
+    "hint_one": "Um leitor novo está a lê-lo. {{count}} coisa resolvida até agora. Se editar o Intent, para.",
+    "hint_other": "Um leitor novo está a lê-lo. {{count}} coisas resolvidas até agora. Se editar o Intent, para.",
+    "passes_one": "Auto Check · {{count}} passagem",
+    "passes_other": "Auto Check · {{count}} passagens",
+    "end": {
+      "saved": "Resolveu tudo e guardou a Spec.",
+      "marks": "Parou: o que continua marcado cabe a si resolver.",
+      "passes": "Parou após {{count}} passagens: o leitor ainda tinha sugestões. Resolva-as ou volte a lançá-lo.",
+      "person": "Parou-o. O que já tinha resolvido fica.",
+      "edited": "Parou porque o Intent foi editado. O que já tinha resolvido fica.",
+      "interrupted": "Foi interrompido ao fechar o Specrails. Volte a lançá-lo para continuar.",
+      "specrails": "Parou porque o Specrails não conseguiu ler o Intent. Não foi por nada que tenha feito."
+    },
+    "count": {
+      "reworded_one": "{{count}} critério reescrito",
+      "reworded_other": "{{count}} critérios reescritos",
+      "added_one": "{{count}} critério acrescentado",
+      "added_other": "{{count}} critérios acrescentados",
+      "delegated_one": "{{count}} pergunta deixada ao agente",
+      "delegated_other": "{{count}} perguntas deixadas ao agente",
+      "accepted_one": "{{count}} critério aceite",
+      "accepted_other": "{{count}} critérios aceites"
+    }
+  },
   "criteria": {
     "progress": "{{proven}}/{{total}} com prova",
     "kind": {
@@ -466,6 +496,21 @@
     "stoppedAt": "#{{id}} parou. As Specs seguintes esperam até que continue.",
     "planHint_one": "{{count}} Intent ainda por guardar.",
     "planHint_other": "{{count}} Intents ainda por guardar.",
+    "nextIntent": "Próximo Intent: #{{id}} {{title}}",
+    "autoCheck": {
+      "start": "Auto Check dos {{count}}",
+      "explain": "Percorre todos os Intents do plano, um após outro, e guarda cada um: critérios aceites, perguntas deixadas ao agente, sugestões do leitor usadas. Não lança o plano.",
+      "running": "Auto Check · Spec {{position}} de {{total}}",
+      "pass": "passagem {{pass}} de {{max}}",
+      "needsYou": "Precisa de si",
+      "end": {
+        "done": "O Auto Check percorreu todo o plano.",
+        "stopped": "Parou o Auto Check. O que guardou fica.",
+        "failed": "O Auto Check parou: o Specrails não conseguiu ler um Intent. Não foi por nada que tenha feito."
+      },
+      "left_one": "Resta {{count}} Intent para si: {{specs}}.",
+      "left_other": "Restam {{count}} Intents para si: {{specs}}."
+    },
     "empty": "Esta cadeia ainda não tem nenhuma Spec.",
     "launch": "Lançar…",
     "launchAgain": "Lançar de novo",

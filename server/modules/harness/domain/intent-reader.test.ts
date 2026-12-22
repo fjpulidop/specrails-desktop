@@ -63,4 +63,12 @@ describe('the fresh reader', () => {
     expect(parseReaderAnswer('{"notes":[]}', record, FULL)).toBeUndefined()
     expect(parseReaderAnswer('{"marks": [', record, FULL)).toBeUndefined()
   })
+
+  it('keeps a suggestion only as a criterion could stand: no identifier in front, never cut short', () => {
+    const answer = (suggestion: string) => JSON.stringify({ marks: [{ about: 'criterion', criterion: 'C2', text: 'Vague.', suggestion }, { about: 'coverage', text: 'No download.', suggestion }] })
+    const read = (suggestion: string) => parseReaderAnswer(answer(suggestion), record, { full: true, body: true, criteria: [] })!.map(finding => finding.suggestion)
+    expect(read('C2: It exports in 5 s.')).toEqual(['It exports in 5 s.', 'It exports in 5 s.'])
+    expect(read('C2 is exported too.')).toEqual(['C2 is exported too.', 'C2 is exported too.'])
+    expect(read('x'.repeat(601))).toEqual([undefined, undefined])
+  })
 })

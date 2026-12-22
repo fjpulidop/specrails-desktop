@@ -8,6 +8,14 @@ and not the agent's, and the tools the agent calls to reach them.
 - [runtime/intent-service.ts](runtime/intent-service.ts): presenting an Intent, having
   it read, and saving it as a Spec. A failure of Specrails itself (`HarnessFailure`)
   is retried once and never looks like a refusal.
+- [runtime/auto-check-service.ts](runtime/auto-check-service.ts): Auto Check, the readings
+  settled for the person up to the save. It runs here, one per Spec, and writes each step
+  in the record (`autoCheck`). A change that is not its own stops it. The rules of what it
+  settles are in [`../specs/domain/auto-check.ts`](../specs/domain/auto-check.ts).
+- [runtime/plan-auto-check-service.ts](runtime/plan-auto-check-service.ts): the same for a
+  whole plan, one Intent after another. One that needs the person is left and the next goes
+  on; the person, or a failure of Specrails, ends it. How far it is lives in memory
+  ([runtime/plan-auto-check-runs.ts](runtime/plan-auto-check-runs.ts)) and is shown with the chain.
 - [runtime/build-service.ts](runtime/build-service.ts): what the agent asks for while
   it builds. `specState` (the Spec and what stands between it and a delivery),
   `decide`, `amendByAgent`, `prove` (the proof is run first; one that does not pass is

@@ -126,6 +126,38 @@ describe('an Intent in the panel', () => {
     expect(screen.getAllByTestId('spec-mark')).toHaveLength(2)
   })
 
+  it('starts Auto Check with criteria and questions pending, shows the pass it is on, and can stop it', async () => {
+    const pending = intent({ openQuestions: [{ question: 'Comma or semicolon?' }] })
+    const running = { state: 'running' as const, pass: 2, maxPasses: 4, startedAt: '', changes: [{ kind: 'accepted' as const, pass: 0, criterionId: 'C1', text: 'x' }] }
+    const { calls } = await panel(standingOf(pending), (call, state) => {
+      if (call.path.endsWith('/record/auto-check')) state.current = standingOf({ ...pending, autoCheck: running })
+      if (call.path.endsWith('/auto-check/stop')) state.current = standingOf({ ...pending, autoCheck: { ...running, state: 'stopped', reason: 'person' } })
+      return undefined
+    })
+    fireEvent.click(screen.getByTestId('spec-auto-check'))
+    expect(await screen.findByTestId('spec-auto-check-running')).toHaveTextContent('Auto Check · pass 2 of 4')
+    expect(screen.queryByTestId('spec-intent-save')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('spec-auto-check-stop')).not.toBeDisabled())
+    fireEvent.click(screen.getByTestId('spec-auto-check-stop'))
+    const report = await screen.findByTestId('spec-auto-check-report')
+    expect(report).toHaveTextContent('Auto Check · 2 passes')
+    expect(report).toHaveTextContent('You stopped it.')
+    expect(calls.map((call) => call.path)).toEqual(['/tickets/7/record/auto-check', '/tickets/7/record/auto-check/stop'])
+  })
+
+  it('does not offer Auto Check while something only the person can write is missing', async () => {
+    await panel(standingOf(intent({ outcome: '' })))
+    expect(screen.getByTestId('spec-auto-check')).toBeDisabled()
+  })
+
+  it('lists, once saved, what Auto Check settled without the person', async () => {
+    await panel(standingOf(specRecord({ autoCheck: { state: 'saved', pass: 3, maxPasses: 4, startedAt: '', endedAt: '', changes: [{ kind: 'reworded', pass: 1, criterionId: 'C1', text: 'Within 2 s.', before: 'Fast.' }, { kind: 'delegated', pass: 1, text: 'Which files?' }] } })))
+    const report = screen.getByTestId('spec-auto-check-report')
+    expect(report).toHaveTextContent('Auto Check · 3 passes')
+    expect(report).toHaveTextContent('1 criterion reworded · 1 question left to the agent')
+    expect(within(report).getByText('Fast.').tagName).toBe('DEL')
+  })
+
   it('tells a refusal with its reason, and a failure of Specrails as such', async () => {
     let status = 409
     await panel(standingOf(intent({ criteria: [{ id: 'C1', text: 'x', kind: 'checkable', accepted: true, proposedBy: 'person' }], readerSeen: { body: 'h', criteria: {} } })), (call) => call.path.endsWith('/record/check')

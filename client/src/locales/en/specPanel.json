@@ -117,6 +117,36 @@
       "repositories": "It does not say which repositories its work changes."
     }
   },
+  "autoCheck": {
+    "name": "Auto Check",
+    "explain": "Accepts the criteria, leaves the questions to the agent, takes the reader’s suggestions and reads again until it can be saved. Then it saves it.",
+    "running": "Auto Check · pass {{pass}} of {{max}}",
+    "stop": "Stop",
+    "before": "Before",
+    "hint_one": "A fresh reader is reading it. {{count}} thing settled so far. Editing the Intent stops it.",
+    "hint_other": "A fresh reader is reading it. {{count}} things settled so far. Editing the Intent stops it.",
+    "passes_one": "Auto Check · {{count}} pass",
+    "passes_other": "Auto Check · {{count}} passes",
+    "end": {
+      "saved": "It settled everything and saved the Spec.",
+      "marks": "It stopped: what is still marked is yours to settle.",
+      "passes": "It stopped after {{count}} passes: the reader still had suggestions. Settle them yourself or run it again.",
+      "person": "You stopped it. What it had settled stays.",
+      "edited": "It stopped because the Intent was edited. What it had settled stays.",
+      "interrupted": "It was interrupted when Specrails closed. Run it again to go on.",
+      "specrails": "It stopped because Specrails could not read the Intent. Nothing you did caused it."
+    },
+    "count": {
+      "reworded_one": "{{count}} criterion reworded",
+      "reworded_other": "{{count}} criteria reworded",
+      "added_one": "{{count}} criterion added",
+      "added_other": "{{count}} criteria added",
+      "delegated_one": "{{count}} question left to the agent",
+      "delegated_other": "{{count}} questions left to the agent",
+      "accepted_one": "{{count}} criterion accepted",
+      "accepted_other": "{{count}} criteria accepted"
+    }
+  },
   "criteria": {
     "progress": "{{proven}}/{{total}} shown",
     "kind": {
@@ -466,6 +496,21 @@
     "stoppedAt": "#{{id}} stopped. The Specs behind it wait until it goes on.",
     "planHint_one": "{{count}} Intent is not saved yet.",
     "planHint_other": "{{count}} Intents are not saved yet.",
+    "nextIntent": "Next Intent: #{{id}} {{title}}",
+    "autoCheck": {
+      "start": "Auto Check all {{count}}",
+      "explain": "Goes through every Intent of the plan, one after another, and saves each one: criteria accepted, questions left to the agent, the reader's suggestions taken. It does not launch the plan.",
+      "running": "Auto Check · Spec {{position}} of {{total}}",
+      "pass": "pass {{pass}} of {{max}}",
+      "needsYou": "Needs you",
+      "end": {
+        "done": "Auto Check went through the whole plan.",
+        "stopped": "You stopped Auto Check. What it saved stays.",
+        "failed": "Auto Check stopped: Specrails could not read an Intent. Nothing you did caused it."
+      },
+      "left_one": "{{count}} Intent is left for you: {{specs}}.",
+      "left_other": "{{count}} Intents are left for you: {{specs}}."
+    },
     "empty": "No Spec in this chain yet.",
     "launch": "Launch…",
     "launchAgain": "Launch again",

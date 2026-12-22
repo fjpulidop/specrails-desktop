@@ -117,6 +117,36 @@
       "repositories": "Elle ne dit pas quels dépôts son travail modifie."
     }
   },
+  "autoCheck": {
+    "name": "Auto Check",
+    "explain": "Accepte les critères, laisse les questions à l’agent, applique les suggestions du lecteur et relit jusqu’à pouvoir enregistrer. Puis il enregistre.",
+    "running": "Auto Check · passe {{pass}} sur {{max}}",
+    "stop": "Arrêter",
+    "before": "Avant",
+    "hint_one": "Un lecteur neuf le lit. {{count}} point réglé jusqu’ici. Modifier l’Intent l’arrête.",
+    "hint_other": "Un lecteur neuf le lit. {{count}} points réglés jusqu’ici. Modifier l’Intent l’arrête.",
+    "passes_one": "Auto Check · {{count}} passe",
+    "passes_other": "Auto Check · {{count}} passes",
+    "end": {
+      "saved": "Il a tout réglé et enregistré la Spec.",
+      "marks": "Il s’est arrêté : ce qui reste signalé est à vous de régler.",
+      "passes": "Il s’est arrêté après {{count}} passes : le lecteur avait encore des suggestions. Réglez-les vous-même ou relancez-le.",
+      "person": "Vous l’avez arrêté. Ce qu’il avait réglé reste.",
+      "edited": "Il s’est arrêté car l’Intent a été modifié. Ce qu’il avait réglé reste.",
+      "interrupted": "Il a été interrompu à la fermeture de Specrails. Relancez-le pour continuer.",
+      "specrails": "Il s’est arrêté car Specrails n’a pas pu lire l’Intent. Vous n’y êtes pour rien."
+    },
+    "count": {
+      "reworded_one": "{{count}} critère reformulé",
+      "reworded_other": "{{count}} critères reformulés",
+      "added_one": "{{count}} critère ajouté",
+      "added_other": "{{count}} critères ajoutés",
+      "delegated_one": "{{count}} question laissée à l’agent",
+      "delegated_other": "{{count}} questions laissées à l’agent",
+      "accepted_one": "{{count}} critère accepté",
+      "accepted_other": "{{count}} critères acceptés"
+    }
+  },
   "criteria": {
     "progress": "{{proven}}/{{total}} avec preuve",
     "kind": {
@@ -466,6 +496,21 @@
     "stoppedAt": "#{{id}} s’est arrêtée. Les Specs suivantes attendent qu’elle reprenne.",
     "planHint_one": "{{count}} Intent n’est pas encore enregistré.",
     "planHint_other": "{{count}} Intents ne sont pas encore enregistrés.",
+    "nextIntent": "Intent suivant : #{{id}} {{title}}",
+    "autoCheck": {
+      "start": "Auto Check des {{count}}",
+      "explain": "Parcourt tous les Intents du plan, l'un après l'autre, et enregistre chacun : critères acceptés, questions laissées à l'agent, suggestions du lecteur appliquées. Il ne lance pas le plan.",
+      "running": "Auto Check · Spec {{position}} sur {{total}}",
+      "pass": "passe {{pass}} sur {{max}}",
+      "needsYou": "A besoin de vous",
+      "end": {
+        "done": "Auto Check a parcouru tout le plan.",
+        "stopped": "Vous avez arrêté Auto Check. Ce qu'il a enregistré reste.",
+        "failed": "Auto Check s'est arrêté : Specrails n'a pas pu lire un Intent. Vous n'y êtes pour rien."
+      },
+      "left_one": "Il vous reste {{count}} Intent : {{specs}}.",
+      "left_other": "Il vous reste {{count}} Intents : {{specs}}."
+    },
     "empty": "Cette chaîne n’a encore aucune Spec.",
     "launch": "Lancer…",
     "launchAgain": "Relancer",

@@ -45,6 +45,28 @@ describe('a chain, as it is shown', () => {
     expect(screen.queryByTestId('chain-launch')).toBeNull()
   })
 
+  it('has every Intent of a plan settled at once, says how far it is, and what each Spec got', async () => {
+    const intents = [member(11, 'intent'), member(12, 'intent')]
+    const { calls } = card(chainOf({ standing: 'plan', members: intents }))
+    fireEvent.click(screen.getByTestId('chain-auto-check'))
+    await waitFor(() => expect(last(calls)).toMatchObject({ method: 'POST', path: '/spec-chains/K1/auto-check' }))
+  })
+  it('shows Auto Check going through the plan, with a way to stop it, and how it ended', async () => {
+    const saved = member(11, 'saved', { autoCheck: { state: 'saved', pass: 2, maxPasses: 4, settled: { accepted: 3, reworded: 1, delegated: 2 } } })
+    const running = chainOf({ standing: 'plan', autoCheck: { state: 'running', startedAt: '', total: 2, done: 1, current: 12, left: [] }, members: [saved, member(12, 'intent', { autoCheck: { state: 'running', pass: 3, maxPasses: 4, settled: {} } })] })
+    const { calls } = card(running)
+    expect(screen.getByTestId('chain-auto-check-status')).toHaveTextContent('Auto Check · Spec 2 of 2 · #12 · pass 3 of 4')
+    expect(screen.queryByTestId('chain-auto-check')).toBeNull()
+    expect(screen.getByTestId('chain-member-auto-check')).toHaveTextContent('Auto Check · 2 passes · 1 criterion reworded · 2 questions left to the agent')
+    fireEvent.click(screen.getByTestId('chain-auto-check-stop'))
+    await waitFor(() => expect(last(calls)).toMatchObject({ path: '/spec-chains/K1/auto-check/stop' }))
+  })
+  it('names the Intents Auto Check left for the person', () => {
+    card(chainOf({ standing: 'plan', autoCheck: { state: 'done', startedAt: '', total: 2, done: 2, left: [12] }, members: [member(11, 'saved'), member(12, 'intent', { autoCheck: { state: 'needs-you', pass: 4, maxPasses: 4, reason: 'passes', settled: {} } })] }))
+    expect(screen.getByTestId('chain-auto-check-status')).toHaveTextContent('Auto Check went through the whole plan. 1 Intent is left for you: #12.')
+    expect(screen.getByTestId('chain-member-auto-check')).toHaveTextContent('Needs you')
+  })
+
   it('names what waits for the person: a Spec that stopped, or why Specrails held it', () => {
     const { unmount } = render(<ChainCard projectId="p1" chain={chainOf({ state: 'running', standing: 'stopped', current: 12, members: [member(11, 'closed', { finished: true }), member(12, 'stopped', { stop: { rule: 'budget', reason: 'r', at: '' } }), member(13, 'saved', { waitsFor: 12 })] })} />)
     expect(screen.getByTestId('chain-note')).toHaveTextContent('#12 stopped. The Specs behind it wait until it goes on.')

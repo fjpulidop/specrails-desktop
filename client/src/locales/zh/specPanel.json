@@ -117,6 +117,36 @@
       "repositories": "没有说明其工作会修改哪些仓库。"
     }
   },
+  "autoCheck": {
+    "name": "自动检查",
+    "explain": "接受标准，把问题交给代理，采用读者的建议，并反复阅读直到可以保存，然后保存。",
+    "running": "自动检查 · 第 {{pass}} 轮，共 {{max}} 轮",
+    "stop": "停止",
+    "before": "之前",
+    "hint_one": "新读者正在阅读。目前已处理 {{count}} 项。编辑 Intent 会使其停止。",
+    "hint_other": "新读者正在阅读。目前已处理 {{count}} 项。编辑 Intent 会使其停止。",
+    "passes_one": "自动检查 · {{count}} 轮",
+    "passes_other": "自动检查 · {{count}} 轮",
+    "end": {
+      "saved": "已全部处理并保存 Spec。",
+      "marks": "已停止：仍有标记需要你来处理。",
+      "passes": "{{count}} 轮后停止：读者仍有建议。请自行处理或再次运行。",
+      "person": "你停止了它。已处理的内容会保留。",
+      "edited": "因 Intent 被编辑而停止。已处理的内容会保留。",
+      "interrupted": "Specrails 关闭时中断。再次运行即可继续。",
+      "specrails": "Specrails 无法读取 Intent，因此停止。这与你的操作无关。"
+    },
+    "count": {
+      "reworded_one": "改写了 {{count}} 条标准",
+      "reworded_other": "改写了 {{count}} 条标准",
+      "added_one": "新增了 {{count}} 条标准",
+      "added_other": "新增了 {{count}} 条标准",
+      "delegated_one": "{{count}} 个问题交给代理",
+      "delegated_other": "{{count}} 个问题交给代理",
+      "accepted_one": "接受了 {{count}} 条标准",
+      "accepted_other": "接受了 {{count}} 条标准"
+    }
+  },
   "criteria": {
     "progress": "{{proven}}/{{total}} 已有证明",
     "kind": {
@@ -466,6 +496,21 @@
     "stoppedAt": "#{{id}} 已停止。后面的 Spec 会等到它继续。",
     "planHint_one": "还有 {{count}} 个 Intent 未保存。",
     "planHint_other": "还有 {{count}} 个 Intent 未保存。",
+    "nextIntent": "下一个 Intent：#{{id}} {{title}}",
+    "autoCheck": {
+      "start": "自动检查全部 {{count}} 个",
+      "explain": "依次处理计划中的每个 Intent 并逐个保存：接受标准，把问题留给代理，采用阅读者的建议。不会启动计划。",
+      "running": "自动检查 · 第 {{position}} 个 Spec，共 {{total}} 个",
+      "pass": "第 {{pass}} 轮，共 {{max}} 轮",
+      "needsYou": "需要你处理",
+      "end": {
+        "done": "自动检查已处理完整个计划。",
+        "stopped": "你停止了自动检查。已保存的内容会保留。",
+        "failed": "自动检查已停止：Specrails 无法读取某个 Intent。这不是你的操作造成的。"
+      },
+      "left_one": "还有 {{count}} 个 Intent 需要你处理：{{specs}}。",
+      "left_other": "还有 {{count}} 个 Intent 需要你处理：{{specs}}。"
+    },
     "empty": "这条链还没有 Spec。",
     "launch": "启动…",
     "launchAgain": "再次启动",
