@@ -448,6 +448,40 @@ describe('terminals', () => {
     await sys({ ...args, confirm: first.envelope.error.confirmToken })
     expect(terminal.written).toEqual([['t2', 'git status\r']])
   })
+
+  describe('from an in-app agent', () => {
+    const agent = (mode: 'live' | 'alone', requestProjectId = 'p1') => Object.assign(h.ctx, { firstPartyAgent: true, originConversationId: 'm1', requestProjectId, agentMode: mode })
+    afterEach(() => { Object.assign(h.ctx, { firstPartyAgent: undefined, originConversationId: undefined, requestProjectId: undefined, agentMode: undefined }) })
+    const run = (command: string, id?: string) => sys({ action: 'terminals', op: 'run', project: 'p1', ...(id ? { id } : {}), options: { command } })
+    beforeEach(() => {
+      route(`POST ${P}/terminals`, () => { terminal.sessions.set('t2', { ...session('t2'), name: 'MCP' }); return { status: 201, body: { session: { id: 't2' } } } })
+    })
+
+    it('runs a safe command at once, in a new terminal and again in that one', async () => {
+      agent('live')
+      expect((await run('git status')).envelope.ok).toBe(true)
+      expect((await run('which node', 't2')).envelope.ok).toBe(true)
+      expect(terminal.written).toEqual([['t2', 'git status\r'], ['t2', 'which node\r']])
+    })
+
+    it('asks for any other command, and for a safe one in the person\'s terminal or away from the project root', async () => {
+      agent('live')
+      terminal.sessions.set('t1', session('t1'))
+      terminal.sessions.set('t3', { ...session('t3'), name: 'MCP', currentCwd: '/elsewhere' })
+      for (const result of [await run('npm ci'), await run('git status; rm -rf .'), await run('git status', 't1'), await run('git status', 't3')]) {
+        expect(result.envelope.error.code).toBe('confirmation_required')
+      }
+      expect(terminal.written).toHaveLength(0)
+    })
+
+    it('never skips the question for another project, nor opens the terminal to an agent building alone', async () => {
+      agent('live', 'other')
+      expect((await run('git status')).envelope.ok).toBe(false)
+      agent('alone')
+      expect((await run('git status')).envelope.error.code).toBe('unauthorized')
+      expect(terminal.written).toHaveLength(0)
+    })
+  })
 })
 
 describe('help describe in words', () => {

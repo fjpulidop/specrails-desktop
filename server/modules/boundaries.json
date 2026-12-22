@@ -2034,6 +2034,7 @@
       "domain/app-resources.ts",
       "domain/mission-resources.ts",
       "domain/run-ports.ts",
+      "domain/safe-command.ts",
       "runtime/app-resources.ts",
       "runtime/app-urls.ts",
       "runtime/background-process-control.ts",
@@ -2060,6 +2061,7 @@
       "domain/run-ports.ts": [
         "./mission-resources"
       ],
+      "domain/safe-command.ts": [],
       "domain/worktree-leftovers.ts": [
         "./mission-resources"
       ],
