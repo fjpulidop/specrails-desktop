@@ -8,7 +8,7 @@
       "name": "bundled-core-stage",
       "version": "0.0.0",
       "dependencies": {
-        "specrails-core": "7.0.0"
+        "specrails-core": "7.1.0"
       }
     },
     "node_modules/ajv": {
@@ -127,9 +127,9 @@
       }
     },
     "node_modules/specrails-core": {
-      "version": "7.0.0",
-      "resolved": "https://registry.npmjs.org/specrails-core/-/specrails-core-7.0.0.tgz",
-      "integrity": "sha512-OkjRqCSlrAHDGdI0LKoJXZGihgwI29lp+NM1ZjRV4DjiHKYrHJ8KXA23kbVlP92dx4yOtrSk21+ig6/jG+WBHA==",
+      "version": "7.1.0",
+      "resolved": "https://registry.npmjs.org/specrails-core/-/specrails-core-7.1.0.tgz",
+      "integrity": "sha512-RgbHjuG1eYl6IZwKZaWukhHsZmH+6U03Cw0HQYqtrBkJgv+zNQAyfT0BYN7cxAjJnpYOb7UEpvLdcG8qbgvUxg==",
       "license": "MIT",
       "dependencies": {
         "ajv": "^8.20.0",
