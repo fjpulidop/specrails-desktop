@@ -306,6 +306,9 @@ jobs:
           cache: npm
           cache-dependency-path: ${{ matrix.prefix }}/package-lock.json
       - run: npm ci --prefix '${{ matrix.prefix }}'
+      # The web demo runs modules of the server in the page, and so do its tests.
+      - if: matrix.suite == 'client'
+        run: npm ci --ignore-scripts
       - name: Run assigned tests and collect coverage
         run: node scripts/coverage-shards.mjs run '${{ matrix.suite }}' '${{ matrix.part }}/${{ matrix.count }}' '${{ runner.temp }}/coverage-shard'
       - name: Preserve shard evidence

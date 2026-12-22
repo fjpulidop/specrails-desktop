@@ -477,7 +477,7 @@ export function TicketDetailModal({
               {/* AI Edit overlay renders fullscreen above this modal — see end of component. */}
 
               {/* The Spec: what it asks for, how every criterion stands, and what to do next. */}
-              {activeProjectId && <SpecPanel projectId={activeProjectId} specId={ticket.id} heading={false} />}
+              {activeProjectId && <SpecPanel projectId={activeProjectId} specId={ticket.id} heading={false} onLeave={onClose} />}
 
               {/* A card from before Specs had criteria keeps its own text until its Intent is completed. */}
               {!hasSpecRecord && (

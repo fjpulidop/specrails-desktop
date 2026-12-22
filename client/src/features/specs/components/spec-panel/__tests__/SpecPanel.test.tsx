@@ -405,6 +405,16 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
     expect(screen.getByTestId('spec-panel-open-conversation')).toBeInTheDocument()
   })
 
+  it('leaves the surface it is shown in for the conversation, and only when the person asks for it', async () => {
+    const onLeave = vi.fn()
+    const now = standingOf(specRecord({ state: 'delivered', mode: 'alone', conversationId: 'conv-9' }))
+    fakeServer(() => now)
+    render(<SpecPanel projectId="p1" specId={now.record.id} onLeave={onLeave} />)
+    fireEvent.click(await screen.findByTestId('spec-panel-open-conversation'))
+    expect(onLeave).toHaveBeenCalledTimes(1)
+    expect(opened).toEqual(['conv-9'])
+  })
+
   describe('merging what it delivered', () => {
     const URL_ = 'https://github.com/acme/app/pull/28'
     const pr = (state: string) => ({ url: URL_, number: 28, state, draft: true, headSha: 'a'.repeat(40), base: 'main' })
