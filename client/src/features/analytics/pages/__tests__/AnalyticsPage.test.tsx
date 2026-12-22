@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '../../../../test-utils'
 import userEvent from '@testing-library/user-event'
@@ -339,6 +339,20 @@ describe('AnalyticsPage', () => {
   })
 
   // BUG-ANALYTICS-35: switching to cost ordering sends sortBy=cost to /invocations.
+  it('leaves alone what others write in the URL, so a window opened over the page stays open', async () => {
+    function Address() {
+      const { pathname, search } = useLocation(), navigate = useNavigate()
+      return <button data-testid="address" onClick={() => navigate(`${pathname}${search}&overlay=analytics`)}>{search}</button>
+    }
+    render(<><AnalyticsPage /><Address /></>)
+    await waitFor(() => expect(screen.getByTestId('address').textContent).toContain('period=30d'))
+    await userEvent.click(screen.getByTestId('address'))
+    await waitFor(() => expect(screen.getByTestId('address').textContent).toContain('overlay=analytics'))
+    await userEvent.click(screen.getByRole('button', { name: '7d' }))
+    await waitFor(() => expect(screen.getByTestId('address').textContent).toContain('period=7d'))
+    expect(screen.getByTestId('address').textContent).toContain('overlay=analytics')
+  })
+
   it('cost-sort toggle sends sortBy=cost to the invocations query', async () => {
     const user = userEvent.setup()
     renderPage()

@@ -6,6 +6,10 @@
     <title>specrails — Desktop Demo</title>
   </head>
   <body>
+    <!-- A page that plays the demo by itself gives it its clock, before anything of the app runs. -->
+    <script>
+      try { if (window.parent !== window) window.parent.specrailsDemoClock?.install(window) } catch { /* another site's page */ }
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/demo-mode/demo-entry.tsx"></script>
   </body>

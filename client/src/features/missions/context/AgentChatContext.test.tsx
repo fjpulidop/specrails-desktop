@@ -167,6 +167,7 @@ function Harness() {
       <button onClick={() => void agentChat.unarchiveConversation('c1').catch(() => setApplyResult('restore-failed'))}>unarchive-c1</button>
       <button onClick={() => void agentChat.deleteConversation('c1')}>delete-c1</button>
       <button onClick={agentChat.open}>open</button>
+      <button onClick={() => agentChat.openOn(() => agentChat.selectConversation('c2'))}>open-c2</button>
       <button onClick={() => void agentChat.send('hello')}>send</button>
       <button onClick={() => void agentChat.send('deleted input', { queueId: 'removed-input' })}>retry-removed</button>
       <button onClick={() => void agentChat.steerQueuedMessage('selected-input')}>steer-selected</button>
@@ -231,6 +232,20 @@ describe('cross-client mission synchronization', () => {
 })
 
 describe('AgentChatContext draft provider follows the machine', () => {
+  it('opens the panel on the mission it was opened for, and on the latest one only when that one cannot be read', async () => {
+    const view = render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    fireEvent.click(screen.getByText('open-c2'))
+    await waitFor(() => expect(screen.getByTestId('active-id')).toHaveTextContent('c2'))
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20) }) })
+    expect(screen.getByTestId('active-id')).toHaveTextContent('c2')
+    view.unmount()
+
+    vi.mocked(agentApi.getAgentConversation).mockRejectedValueOnce(new Error('conversation_not_found'))
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    fireEvent.click(screen.getByText('open-c2'))
+    await waitFor(() => expect(screen.getByTestId('active-id')).toHaveTextContent('c1'))
+  })
+
   it('a local-only machine composes on its local engine, and a new mission starts there too', async () => {
     vi.mocked(agentApi.getAvailableProviders).mockResolvedValue({ any: true, installed: ['lmstudio'] })
     render(<AgentChatProvider><Harness /></AgentChatProvider>)

@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1346 source/build files. Nearby tests are linked where names
+Includes 1404 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -115,18 +115,86 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## client/src/demo-mode
 
+- [boot.ts](../../client/src/demo-mode/boot.ts)
 - [demo-api.ts](../../client/src/demo-mode/demo-api.ts) · [test](../../client/src/demo-mode/__tests__/demo-api.test.ts)
 - [demo-entry.tsx](../../client/src/demo-mode/demo-entry.tsx)
+- [mac-window.ts](../../client/src/demo-mode/mac-window.ts) · [test](../../client/src/demo-mode/__tests__/mac-window.test.ts)
+- [own-storage.ts](../../client/src/demo-mode/own-storage.ts) · [test](../../client/src/demo-mode/__tests__/own-storage.test.ts)
+- [phone-bridge.ts](../../client/src/demo-mode/phone-bridge.ts)
+- [quiet-focus.ts](../../client/src/demo-mode/quiet-focus.ts) · [test](../../client/src/demo-mode/__tests__/quiet-focus.test.ts)
+- [quiet-notifications.ts](../../client/src/demo-mode/quiet-notifications.ts) · [test](../../client/src/demo-mode/__tests__/quiet-notifications.test.ts)
+- [session-bridge.ts](../../client/src/demo-mode/session-bridge.ts)
+- [stay-inside.ts](../../client/src/demo-mode/stay-inside.ts) · [test](../../client/src/demo-mode/__tests__/stay-inside.test.ts)
 
-## client/src/demo-mode/tour
+## client/src/demo-mode/companion
 
-- [TourCursor.tsx](../../client/src/demo-mode/tour/TourCursor.tsx)
-- [TourOverlay.tsx](../../client/src/demo-mode/tour/TourOverlay.tsx)
-- [index.ts](../../client/src/demo-mode/tour/index.ts)
-- [orchestrator.ts](../../client/src/demo-mode/tour/orchestrator.ts)
-- [selectors.ts](../../client/src/demo-mode/tour/selectors.ts)
-- [timeline.ts](../../client/src/demo-mode/tour/timeline.ts)
-- [tour-store.ts](../../client/src/demo-mode/tour/tour-store.ts)
+- [door.ts](../../client/src/demo-mode/companion/door.ts)
+- [node-globals.ts](../../client/src/demo-mode/companion/node-globals.ts)
+- [protocol.ts](../../client/src/demo-mode/companion/protocol.ts)
+
+## client/src/demo-mode/companion/stand-ins
+
+- [databases.ts](../../client/src/demo-mode/companion/stand-ins/databases.ts)
+- [event-bus.ts](../../client/src/demo-mode/companion/stand-ins/event-bus.ts)
+- [express.ts](../../client/src/demo-mode/companion/stand-ins/express.ts)
+- [features.ts](../../client/src/demo-mode/companion/stand-ins/features.ts)
+- [machine.ts](../../client/src/demo-mode/companion/stand-ins/machine.ts)
+- [node-crypto.ts](../../client/src/demo-mode/companion/stand-ins/node-crypto.ts)
+- [node-path.ts](../../client/src/demo-mode/companion/stand-ins/node-path.ts)
+- [node-perf-hooks.ts](../../client/src/demo-mode/companion/stand-ins/node-perf-hooks.ts)
+- [node-string-decoder.ts](../../client/src/demo-mode/companion/stand-ins/node-string-decoder.ts)
+- [node-system.ts](../../client/src/demo-mode/companion/stand-ins/node-system.ts)
+
+## client/src/demo-mode/world
+
+- [agent-session.ts](../../client/src/demo-mode/world/agent-session.ts)
+- [build-world.ts](../../client/src/demo-mode/world/build-world.ts)
+- [chain-world.ts](../../client/src/demo-mode/world/chain-world.ts)
+- [demo-server.ts](../../client/src/demo-mode/world/demo-server.ts)
+- [inbox-world.ts](../../client/src/demo-mode/world/inbox-world.ts)
+- [jira-world.ts](../../client/src/demo-mode/world/jira-world.ts)
+- [live.ts](../../client/src/demo-mode/world/live.ts)
+- [mission-world.ts](../../client/src/demo-mode/world/mission-world.ts)
+- [plugins-world.ts](../../client/src/demo-mode/world/plugins-world.ts)
+- [project-config.ts](../../client/src/demo-mode/world/project-config.ts)
+- [project-world.ts](../../client/src/demo-mode/world/project-world.ts)
+- [project.ts](../../client/src/demo-mode/world/project.ts)
+- [refusal.ts](../../client/src/demo-mode/world/refusal.ts)
+- [scene.ts](../../client/src/demo-mode/world/scene.ts)
+- [settings-world.ts](../../client/src/demo-mode/world/settings-world.ts)
+- [spec-seeds.ts](../../client/src/demo-mode/world/spec-seeds.ts)
+- [spec-world.ts](../../client/src/demo-mode/world/spec-world.ts)
+- [spending-world.ts](../../client/src/demo-mode/world/spending-world.ts)
+- [subscriptions.ts](../../client/src/demo-mode/world/subscriptions.ts)
+- [ticket-list.ts](../../client/src/demo-mode/world/ticket-list.ts)
+
+## client/src/demo-mode/world/scenes
+
+- [analytics-text.ts](../../client/src/demo-mode/world/scenes/analytics-text.ts)
+- [analytics.ts](../../client/src/demo-mode/world/scenes/analytics.ts)
+- [companion-text.ts](../../client/src/demo-mode/world/scenes/companion-text.ts)
+- [companion.ts](../../client/src/demo-mode/world/scenes/companion.ts)
+- [index.ts](../../client/src/demo-mode/world/scenes/index.ts)
+- [intent-text.ts](../../client/src/demo-mode/world/scenes/intent-text.ts)
+- [intent.ts](../../client/src/demo-mode/world/scenes/intent.ts)
+- [mcp-text.ts](../../client/src/demo-mode/world/scenes/mcp-text.ts)
+- [mcp.ts](../../client/src/demo-mode/world/scenes/mcp.ts)
+- [plugins-text.ts](../../client/src/demo-mode/world/scenes/plugins-text.ts)
+- [plugins.ts](../../client/src/demo-mode/world/scenes/plugins.ts)
+- [projects-text.ts](../../client/src/demo-mode/world/scenes/projects-text.ts)
+- [projects.ts](../../client/src/demo-mode/world/scenes/projects.ts)
+- [rails-text.ts](../../client/src/demo-mode/world/scenes/rails-text.ts)
+- [rails.ts](../../client/src/demo-mode/world/scenes/rails.ts)
+
+## client/src/demo-mode/world/scenes/text
+
+- [de.ts](../../client/src/demo-mode/world/scenes/text/de.ts)
+- [fr.ts](../../client/src/demo-mode/world/scenes/text/fr.ts)
+- [index.ts](../../client/src/demo-mode/world/scenes/text/index.ts)
+- [it.ts](../../client/src/demo-mode/world/scenes/text/it.ts)
+- [ja.ts](../../client/src/demo-mode/world/scenes/text/ja.ts)
+- [pt.ts](../../client/src/demo-mode/world/scenes/text/pt.ts)
+- [zh.ts](../../client/src/demo-mode/world/scenes/text/zh.ts)
 
 ## client/src/features/analytics/components
 
@@ -994,6 +1062,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [smoke-bundled-runtimes.sh](../../scripts/smoke-bundled-runtimes.sh)
 - [smoke-installed-windows.mjs](../../scripts/smoke-installed-windows.mjs)
 - [smoke-startup-recovery.mjs](../../scripts/smoke-startup-recovery.mjs)
+- [smoke-web-demo.mjs](../../scripts/smoke-web-demo.mjs) · [test](../../scripts/smoke-web-demo.test.mjs)
 - [smoke-windows-installers.ps1](../../scripts/smoke-windows-installers.ps1)
 - [stage-windows-pty.mjs](../../scripts/stage-windows-pty.mjs) · [test](../../scripts/stage-windows-pty.test.mjs)
 - [staging-promotion.mjs](../../scripts/staging-promotion.mjs) · [test](../../scripts/staging-promotion.test.mjs)
@@ -1159,6 +1228,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [mcp-server.ts](../../server/mcp/mcp-server.ts) · [test](../../server/mcp/mcp-server.test.ts)
 - [mcp-tiers.ts](../../server/mcp/mcp-tiers.ts)
 - [mcp-token.ts](../../server/mcp/mcp-token.ts)
+- [phone-session.ts](../../server/mcp/phone-session.ts)
 - [resources.ts](../../server/mcp/resources.ts)
 
 ## server/mcp/connect

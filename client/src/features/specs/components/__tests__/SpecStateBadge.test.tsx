@@ -30,6 +30,9 @@ describe('the state badge of a card', () => {
     render(<><SpecStateBadge ticketId={7} status="in_progress" /><SpecStateBadge ticketId={8} status="in_progress" /><SpecStateBadge ticketId={9} status="in_progress" /><SpecStateBadge ticketId={10} status="todo" /></>)
     expect(screen.getByTestId('spec-state-badge-7')).toHaveTextContent('Stopped: Limit')
     expect(screen.getByTestId('spec-state-badge-7')).toHaveAttribute('data-run-state', 'blocked')
+    // On a narrow card its words are cut inside the pill, and read whole on hover.
+    expect(screen.getByTestId('spec-state-badge-7')).toHaveAttribute('title', 'Stopped: Limit')
+    expect(screen.getByText('Stopped: Limit')).toHaveClass('truncate')
     expect(screen.getByTestId('spec-state-badge-8')).toHaveTextContent('On a rail')
     expect(screen.getByTestId('spec-state-badge-9')).toHaveTextContent('Being built')
     // No record: a card from before criteria.

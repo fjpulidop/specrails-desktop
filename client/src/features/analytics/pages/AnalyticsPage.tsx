@@ -162,23 +162,18 @@ export default function AnalyticsPage() {
   const cacheRef = useRef<Map<string, SpendingResponse>>(new Map())
   const refetchSeqRef = useRef(0)
 
-  // Persist filter state to URL
+  // Keep the filters in the URL. Only this page's own parameters are written: the address also says
+  // which window is open over the page (`?overlay=`), and that one must stay.
   useEffect(() => {
-    const next = new URLSearchParams()
-    next.set('period', filters.period)
-    if (filters.surface && filters.surface.length > 0) next.set('surface', filters.surface.join(','))
-    if (filters.category && filters.category.length > 0) next.set('category', filters.category.join(','))
-    if (filters.provider && filters.provider.length > 0) next.set('provider', filters.provider.join(','))
-    if (filters.ticketId) next.set('ticketId', String(filters.ticketId))
-    if (filters.model && filters.model.length > 0) {
-      next.set('model', filters.model.join(','))
-      if (filters.modelKeys && filters.modelKeys.length === filters.model.length) {
-        next.set('modelProvider', filters.modelKeys.map((k) => k.provider).join(','))
-      }
+    const aligned = filters.modelKeys && filters.modelKeys.length === filters.model?.length ? filters.modelKeys.map((k) => k.provider).join(',') : ''
+    const own: Record<string, string> = {
+      period: filters.period, surface: filters.surface?.join(',') ?? '', category: filters.category?.join(',') ?? '', provider: filters.provider?.join(',') ?? '',
+      ticketId: filters.ticketId ? String(filters.ticketId) : '', model: filters.model?.join(',') ?? '', modelProvider: aligned, [BUDGET_PANEL_PARAM]: landOnBudget ? 'budget' : '',
     }
-    if (landOnBudget) next.set(BUDGET_PANEL_PARAM, 'budget')
-    setSearchParams(next, { replace: true })
-  }, [filters.period, filters.surface, filters.category, filters.provider, filters.ticketId, filters.model, filters.modelKeys, landOnBudget, setSearchParams])
+    const next = new URLSearchParams(searchParams)
+    for (const [key, value] of Object.entries(own)) { if (value) next.set(key, value); else next.delete(key) }
+    if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true })
+  }, [filters.period, filters.surface, filters.category, filters.provider, filters.ticketId, filters.model, filters.modelKeys, landOnBudget, searchParams, setSearchParams])
 
   const fetchSpending = useCallback(async () => {
     if (!activeProjectId) return

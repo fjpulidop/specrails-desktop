@@ -249,6 +249,6 @@ describe('InvocationsTable — keyboard row toggle', () => {
     expect(conversations[0]).toHaveTextContent('(Mission conversation conv-12345678)')
     expect(conversations[0]).toHaveAttribute('title', 'Mission conversation conv-12345678')
     expect(conversations[1]).toHaveTextContent('abcdef12')
-    expect(screen.getAllByTestId('invocation-category').map((c) => c.textContent)).toEqual(['Missions', 'Missions'])
+    expect(screen.getAllByTestId('invocation-category').map((c) => c.textContent)).toEqual(['Missions', 'Implementation'])
   })
 })

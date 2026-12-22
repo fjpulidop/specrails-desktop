@@ -17,9 +17,7 @@ import { verifyAgentCapability, onAgentCapabilityRevoked } from './agent-capabil
 import { registerV2Surface, V2_INSTRUCTIONS, V2_IN_APP_INSTRUCTIONS, v2Catalog } from './v2'
 import { textModeFor } from './v2/core/envelope'
 import { confirmationKey, elicitsForms } from './v2/core/confirm'
-
-/** A paired phone's response budget (tokens ≈ bytes / 2.9): whole screens, not a model's context. */
-const MOBILE_RESPONSE_TOKENS = 200_000
+import { phoneSession } from './phone-session'
 
 interface McpServerManagerDeps {
   registry: ProjectRegistry
@@ -139,19 +137,8 @@ export class McpServerManager {
     let surface = this._deviceSurfaces.get(deviceId)
     if (!surface) {
       const server = new McpServer({ name: 'specrails-desktop', version: this._version }, { capabilities: { tools: {} } })
-      const sessionState = {
-        activeProjectId: null,
-        sessionKey: `mobile:${deviceId}`,
-        elicitation: () => false,
-        external: false,
-        journalMissions: {} as Record<string, string>,
-        clientName: () => 'Specrails Companion',
-        // The phone shows whole screens; ~600 KB of JSON is its ceiling.
-        responseCapTokens: MOBILE_RESPONSE_TOKENS,
-        companion: true,
-      }
       // The phone reads structuredContent only: content carries the summary, not a second copy of the screen.
-      surface = registerV2Surface(server, { ...this._ctx, sessionState }, { inApp: false, textMode: 'structured' })
+      surface = registerV2Surface(server, { ...this._ctx, sessionState: phoneSession(deviceId) }, { inApp: false, textMode: 'structured' })
       this._deviceSurfaces.set(deviceId, surface)
     }
     return surface.call(tool, args)

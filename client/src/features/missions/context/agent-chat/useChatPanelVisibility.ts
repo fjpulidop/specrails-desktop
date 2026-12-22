@@ -1,7 +1,7 @@
 /**
  * The floating agent panel: hidden / open / minimized. Opening refreshes the
- * list, MCP status and providers, and makes sure a conversation is active
- * (the latest one, else a fresh one).
+ * list, MCP status and providers, and makes sure a conversation is active: the
+ * one it was opened for, else the latest one, else a fresh one.
  */
 import { useCallback, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react'
 import { listAgentConversations, createAgentConversation, type ArchiveScope, type AgentConversation } from '../../lib/agent-api'
@@ -19,7 +19,7 @@ export function useChatPanelVisibility(core: AgentChatCore, opts: {
   refreshMcp: () => Promise<void>
   refreshProviders: () => Promise<void>
 }) {
-  const { secondaryWindow, active, setActive, setMessages } = core
+  const { secondaryWindow, active, setActive, setMessages, conversationLoadEpochRef } = core
   const {
     fixedConversationId, archiveScopeRef, listGenerationRef, scopeCacheRef, setConversations,
     loadConversation, refreshConversations, refreshMcp, refreshProviders,
@@ -47,13 +47,24 @@ export function useChatPanelVisibility(core: AgentChatCore, opts: {
     return created
   }, [active, loadConversation, secondaryWindow, fixedConversationId])
 
-  const open = useCallback(() => {
+  const show = useCallback(() => {
     setVisibility('open')
     void refreshConversations()
     void refreshMcp()
     void refreshProviders()
+  }, [refreshConversations, refreshMcp, refreshProviders])
+
+  const open = useCallback(() => {
+    show()
     void ensureActive()
-  }, [refreshConversations, refreshMcp, refreshProviders, ensureActive])
+  }, [show, ensureActive])
+
+  const openOn = useCallback((pick: () => Promise<void>) => {
+    show()
+    // The latest mission is only for when the one asked for could not be read: both at once, the last to answer would win.
+    const epoch = conversationLoadEpochRef.current
+    void pick().then(() => epoch !== conversationLoadEpochRef.current, () => false).then((picked) => { if (!picked) void ensureActive() })
+  }, [show, ensureActive])
 
   const close = useCallback(() => setVisibility('hidden'), [])
   const minimize = useCallback(() => setVisibility('minimized'), [])
@@ -68,5 +79,5 @@ export function useChatPanelVisibility(core: AgentChatCore, opts: {
     }
   }, [visibility, refreshConversations, refreshMcp, refreshProviders, ensureActive])
 
-  return { visibility, setVisibility, open, close, minimize, toggle }
+  return { visibility, setVisibility, open, openOn, close, minimize, toggle }
 }

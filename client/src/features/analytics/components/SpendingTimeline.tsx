@@ -83,10 +83,10 @@ export function SpendingTimeline({ data, loading }: Props) {
       ) : (
         <div className="h-[220px]" data-testid="timeline-chart" data-series={series.join(',')}>
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData} barCategoryGap="28%" margin={{ top: 10, right: 10, left: -8, bottom: 0 }}>
+            <BarChart data={chartData} barCategoryGap="28%" margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="2 4" stroke="var(--color-border)" vertical={false} />
               <XAxis dataKey="date" tick={{ fontSize: 11 }} tickLine={false} stroke="currentColor" className="text-muted-foreground num" />
-              <YAxis tick={{ fontSize: 11 }} tickLine={false} axisLine={false} stroke="currentColor" className="text-muted-foreground num" tickFormatter={(v: number) => formatUsd(v)} />
+              <YAxis width="auto" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} stroke="currentColor" className="text-muted-foreground num" tickFormatter={(v: number) => formatUsd(v)} />
               <Tooltip content={<ChartTooltip />} cursor={{ fill: 'var(--color-accent)', fillOpacity: 0.25 }} />
               <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 11 }} />
               {series.map((category, index) => (

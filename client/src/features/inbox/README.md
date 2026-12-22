@@ -16,6 +16,8 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/InboxButton.tsx](components/InboxButton.tsx)
 - [components/InboxDialog.tsx](components/InboxDialog.tsx)
 - [context/InboxContext.tsx](context/InboxContext.tsx)
+- [lib/inbox-api.ts](lib/inbox-api.ts)
+- [lib/inbox-model.ts](lib/inbox-model.ts)
 
 ## Feature dependencies
 

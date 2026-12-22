@@ -264,6 +264,9 @@ jobs:
       - run: npm run check:package
       - run: npm run test:scripts
       - run: npm run audit:architecture
+      # specrails-web serves this build: every scene must open in a browser.
+      - run: npm run build:demo --prefix client
+      - run: node scripts/smoke-web-demo.mjs
       # test:scripts already checks the generated source map without rewriting it.
       - name: Preserve the verified platform-independent frontend for release
         run: node scripts/verified-client.mjs stage '${{ runner.temp }}/verified-client'
@@ -303,6 +306,9 @@ jobs:
           cache: npm
           cache-dependency-path: ${{ matrix.prefix }}/package-lock.json
       - run: npm ci --prefix '${{ matrix.prefix }}'
+      # The web demo runs modules of the server in the page, and so do its tests.
+      - if: matrix.suite == 'client'
+        run: npm ci --ignore-scripts
       - name: Run assigned tests and collect coverage
         run: node scripts/coverage-shards.mjs run '${{ matrix.suite }}' '${{ matrix.part }}/${{ matrix.count }}' '${{ runner.temp }}/coverage-shard'
       - name: Preserve shard evidence
