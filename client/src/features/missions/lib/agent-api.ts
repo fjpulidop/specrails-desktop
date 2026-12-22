@@ -163,6 +163,8 @@ export interface AgentModel {
   value: string
   label: string
   default?: boolean
+  /** An older version of its family, listed under "Archived". */
+  archived?: boolean
 }
 
 interface AgentModelsResponse {

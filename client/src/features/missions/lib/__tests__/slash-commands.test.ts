@@ -57,6 +57,9 @@ describe('slash command autocomplete', () => {
     const models = [{ value: 'opus', label: 'Opus 5.6' }, { value: 'sonnet', label: 'Sonnet 5' }, { value: 'sonnet-1m', label: 'Sonnet 5 (1M)' }]
     expect(resolveModelArg('OPUS', models)?.value).toBe('opus')
     expect(resolveModelArg('opus 5.6', models)?.value).toBe('opus')
+    const versions = [{ value: 'opus', label: 'Claude Opus 5.6' }, { value: 'claude-opus-5-5', label: 'Claude Opus 5.5', archived: true }]
+    expect(resolveModelArg('claude opus', versions)?.value).toBe('opus')
+    expect(resolveModelArg('claude opus 5.5', versions)?.value).toBe('claude-opus-5-5')
     expect(resolveModelArg('op', models)?.value).toBe('opus')
     expect(resolveModelArg('son', models)).toBeNull()
     expect(resolveModelArg('', models)).toBeNull()

@@ -5,6 +5,7 @@ import { motion } from 'motion/react'
 import { ArrowLeft, Brain, Check, ChevronDown, ChevronRight, RotateCcw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { AgentModel } from '../lib/agent-api'
+import { modelSections } from '../../providers/lib/provider-models'
 import { CustomModelAliasInput } from '../../providers/components/CustomModelAliasInput'
 
 interface Props {
@@ -32,6 +33,7 @@ export function AgentRuntimeSelector(props: Props) {
   const popup = useRef<HTMLDivElement>(null)
   const [position, setPosition] = useState({ left: 0, top: 0 })
   const modelLabel = props.models.find(model => model.value === props.model)?.label ?? props.model
+  const sections = modelSections(props.models)
   const effortLabel = props.efforts.length ? t(`effort.${props.effort}`) : ''
   const close = () => { setView(null); trigger.current?.focus() }
   useLayoutEffect(() => {
@@ -96,10 +98,14 @@ export function AgentRuntimeSelector(props: Props) {
             <span>{t('model.retry')}</span><RotateCcw className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
           </button>}
         </>
-        : props.models.map(model => <button key={model.value} type="button" className={rowClass} aria-pressed={model.value === props.model}
-          onClick={() => { props.onModel(model.value); if (props.efforts.length < 2) close() }}>
-          <span className="truncate">{model.label}</span>{model.value === props.model && <Check className="h-4 w-4 shrink-0 text-accent-primary" />}
-        </button>)}
+        : sections.map(section => <div key={section.id} role="group" aria-label={t(`model.${section.id}`)} data-testid={`agent-runtime-${section.id}`}>
+          {/* One list needs no heading; two are told apart by theirs. */}
+          {sections.length > 1 && <p aria-hidden className="px-3 pb-1 pt-2 text-caption text-muted-foreground">{t(`model.${section.id}`)}</p>}
+          {section.models.map(model => <button key={model.value} type="button" className={rowClass} aria-pressed={model.value === props.model}
+            onClick={() => { props.onModel(model.value); if (props.efforts.length < 2) close() }}>
+            <span className="truncate">{model.label}</span>{model.value === props.model && <Check className="h-4 w-4 shrink-0 text-accent-primary" />}
+          </button>)}
+        </div>)}
       </div>
       {view === 'models' && <>
         {props.customModelAliases && <CustomModelAliasInput value={props.model} options={props.models} onCommit={props.onModel}

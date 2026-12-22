@@ -19,17 +19,20 @@ const CLAUDE_MODELS = [
   { value: 'fable', label: 'Claude Fable 5.2' },
   { value: 'opus', label: 'Claude Opus 5.6' },
   { value: 'haiku', label: 'Claude Haiku 5.5', small: true as const },
+  // Archived: the previous generation, still selectable under its own id.
+  { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', archived: true as const },
+  { value: 'claude-opus-5-5', label: 'Claude Opus 5.5', archived: true as const },
 ] as const
 
 /** Relative strength of the catalog's families (helpers are never routed up). */
-const CLAUDE_MODEL_RANK: Record<string, number> = { haiku: 1, sonnet: 2, opus: 3 }
+const CLAUDE_MODEL_RANK: Record<string, number> = { haiku: 1, sonnet: 2, opus: 3, 'claude-sonnet-5-5': 2, 'claude-opus-5-5': 3 }
 
 /** Mirror of ChatManager.normalizeClaudeCodeModel — pinned model strings the
- *  CLI accepts collapse to the short alias. */
+ *  CLI accepts collapse to the short alias. Archived catalog entries
+ *  (`claude-opus-5-5`, `claude-sonnet-5-5`) are their own identity and stay. */
 function normaliseModel(model: string | null | undefined): string {
   switch (model) {
     case 'claude-sonnet-5-6':
-    case 'claude-sonnet-5-5':
     case 'claude-sonnet-5':
     case 'claude-sonnet-4-6':
     case 'claude-sonnet-4-5':
@@ -41,7 +44,6 @@ function normaliseModel(model: string | null | undefined): string {
     case 'claude-fable-5':
       return 'fable'
     case 'claude-opus-5-6':
-    case 'claude-opus-5-5':
     case 'claude-opus-5':
     case 'claude-opus-4-8':
     case 'claude-opus-4-5':

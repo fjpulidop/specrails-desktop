@@ -311,7 +311,7 @@ export function AgentComposer({
       id: `arg:model:${entry.value}`, mode: 'command' as const, title: entry.label,
       subtitle: entry.value !== entry.label ? entry.value : undefined,
       detail: entry.value === effectiveModel ? t('slash.current') : undefined,
-      group: t('slash.model.group'), icon: 'action' as const, insertText: entry.value,
+      group: t(entry.archived ? 'model.archived' : 'slash.model.group'), icon: 'action' as const, insertText: entry.value,
       commandArg: { command: 'model' as const, value: entry.value }, keywords: [entry.value],
     }))
     : argCommand === 'effort'

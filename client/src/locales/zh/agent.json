@@ -51,7 +51,9 @@
   "model": {
     "label": "模型",
     "loading": "正在加载模型…",
-    "unavailable": "模型不可用"
+    "unavailable": "模型不可用",
+    "main": "主要",
+    "archived": "已归档"
   },
   "history": {
     "hint": "浏览提示历史 — 输入以编辑，↑↓ 导航"

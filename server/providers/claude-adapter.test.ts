@@ -86,11 +86,9 @@ describe('claudeAdapter._resolveClaudeSpawnModel', () => {
   it('resolves pinned opus ids through the alias to Opus 5.6', () => {
     expect(_resolveClaudeSpawnModel('claude-opus-4-8')).toBe('claude-opus-5-6')
     expect(_resolveClaudeSpawnModel('claude-opus-5')).toBe('claude-opus-5-6')
-    expect(_resolveClaudeSpawnModel('claude-opus-5-5')).toBe('claude-opus-5-6')
   })
   it('[spec:fable-model-alias/fable-alias-resolves-to-claude-fable-5-2] leaves unpinned aliases untouched', () => {
     expect(_resolveClaudeSpawnModel('sonnet')).toBe('claude-sonnet-5-6')
-    expect(_resolveClaudeSpawnModel('claude-sonnet-5-5')).toBe('claude-sonnet-5-6')
     // Haiku is pinned to 5.5; Fable pins to 5.2.
     expect(_resolveClaudeSpawnModel('haiku')).toBe('claude-haiku-5-5')
     expect(_resolveClaudeSpawnModel('claude-haiku-5-5')).toBe('claude-haiku-5-5')
@@ -101,6 +99,20 @@ describe('claudeAdapter._resolveClaudeSpawnModel', () => {
   })
   it('passes an unknown concrete id through unchanged', () => {
     expect(_resolveClaudeSpawnModel('claude-something-9')).toBe('claude-something-9')
+  })
+})
+
+describe('archived Claude models', () => {
+  it('offers the 5.5 generation as archived, after the current versions', () => {
+    const catalog = claudeAdapter.modelCatalog()
+    expect(catalog.filter((m) => !m.archived).map((m) => m.value)).toEqual(['sonnet', 'fable', 'opus', 'haiku'])
+    expect(catalog.slice(4).map((m) => [m.value, m.archived])).toEqual([['claude-sonnet-5-5', true], ['claude-opus-5-5', true]])
+  })
+  it.each([['claude-sonnet-5-5', 2], ['claude-opus-5-5', 3]])('runs %s under its own id and ranks it with its family', (model, rank) => {
+    expect(_normaliseClaudeModel(model)).toBe(model)
+    const args = claudeAdapter.buildArgs('chat-turn', { prompt: 'hi', model } as never)
+    expect(args[args.indexOf('--model') + 1]).toBe(model)
+    expect(claudeAdapter.sessionRoles.modelRank(model)).toBe(rank)
   })
 })
 
@@ -124,7 +136,6 @@ describe('claude spawn args carry the resolved model', () => {
 describe('claudeAdapter._normaliseClaudeModel', () => {
   it('normalises pinned sonnet ids to "sonnet"', () => {
     expect(_normaliseClaudeModel('claude-sonnet-5-6')).toBe('sonnet')
-    expect(_normaliseClaudeModel('claude-sonnet-5-5')).toBe('sonnet')
     expect(_normaliseClaudeModel('claude-sonnet-4-6')).toBe('sonnet')
     expect(_normaliseClaudeModel('claude-sonnet-4-5')).toBe('sonnet')
   })
@@ -132,7 +143,6 @@ describe('claudeAdapter._normaliseClaudeModel', () => {
     expect(_normaliseClaudeModel('claude-opus-4-8')).toBe('opus')
     expect(_normaliseClaudeModel('claude-opus-5')).toBe('opus')
     expect(_normaliseClaudeModel('claude-opus-5-6')).toBe('opus')
-    expect(_normaliseClaudeModel('claude-opus-5-5')).toBe('opus')
   })
   it('normalises pinned haiku ids to "haiku"', () => {
     expect(_normaliseClaudeModel('claude-haiku-4-5-20251001')).toBe('haiku')

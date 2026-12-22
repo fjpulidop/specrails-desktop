@@ -51,7 +51,9 @@
   "model": {
     "label": "Model",
     "loading": "Loading models…",
-    "unavailable": "Models unavailable"
+    "unavailable": "Models unavailable",
+    "main": "Main",
+    "archived": "Archived"
   },
   "history": {
     "hint": "Browsing prompt history — type to edit, ↑↓ to navigate"

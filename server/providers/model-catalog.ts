@@ -9,7 +9,7 @@ import { listAdapters, reasoningEffortsForModel } from './index'
 interface ProviderModelCatalogEntry {
   id: string
   displayName: string
-  models: { value: string; label: string; default?: boolean }[]
+  models: { value: string; label: string; default?: boolean; archived?: boolean }[]
   defaultModel: string
   supportsEffort: boolean
   customModelAliases: boolean

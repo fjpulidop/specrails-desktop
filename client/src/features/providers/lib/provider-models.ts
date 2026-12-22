@@ -8,6 +8,8 @@
 interface ProviderModel {
   value: string
   label: string
+  /** An older version of its family: still selectable, listed under "Archived". */
+  archived?: boolean
 }
 
 export const PROVIDER_MODELS: Record<string, ProviderModel[]> = {
@@ -16,19 +18,21 @@ export const PROVIDER_MODELS: Record<string, ProviderModel[]> = {
     { value: 'fable', label: 'Claude Fable 5.2' },
     { value: 'opus', label: 'Claude Opus 5.6' },
     { value: 'haiku', label: 'Claude Haiku 5.5' },
+    { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', archived: true },
+    { value: 'claude-opus-5-5', label: 'Claude Opus 5.5', archived: true },
   ],
   codex: [
     { value: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' },
     { value: 'gpt-6.1-terra', label: 'GPT-6.1 Terra' },
     { value: 'gpt-6.3-astra', label: 'GPT-6.3 Astra' },
-    { value: 'gpt-6-sol', label: 'GPT-6 Sol' },
     { value: 'gpt-6-luna', label: 'GPT-6 Luna' },
-    { value: 'gpt-5.6-sol', label: 'GPT-5.6 Sol' },
-    { value: 'gpt-5.6-terra', label: 'GPT-5.6 Terra' },
-    { value: 'gpt-5.6-luna', label: 'GPT-5.6 Luna' },
-    { value: 'gpt-6.1-sol', label: 'GPT-6.1 Sol' },
-    { value: 'gpt-6-astra', label: 'GPT-6 Astra' },
-    { value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra' },
+    { value: 'gpt-6.1-sol', label: 'GPT-6.1 Sol', archived: true },
+    { value: 'gpt-6-sol', label: 'GPT-6 Sol', archived: true },
+    { value: 'gpt-5.6-sol', label: 'GPT-5.6 Sol', archived: true },
+    { value: 'gpt-5.6-terra', label: 'GPT-5.6 Terra', archived: true },
+    { value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra', archived: true },
+    { value: 'gpt-6-astra', label: 'GPT-6 Astra', archived: true },
+    { value: 'gpt-5.6-luna', label: 'GPT-5.6 Luna', archived: true },
   ],
   gemini: [
     { value: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash' },
@@ -73,4 +77,13 @@ export function modelsForProvider(provider: string | undefined | null): Provider
 /** The provider's default model (its catalog's first entry). */
 export function defaultModelForProvider(provider: string | undefined | null): string {
   return modelsForProvider(provider)[0]?.value ?? ''
+}
+
+/** A catalog as the pickers show it: the current versions, then the archived ones. */
+export function modelSections<T extends { archived?: boolean }>(models: readonly T[]): { id: 'main' | 'archived'; models: T[] }[] {
+  const sections = [
+    { id: 'main' as const, models: models.filter((model) => !model.archived) },
+    { id: 'archived' as const, models: models.filter((model) => model.archived) },
+  ]
+  return sections.filter((section) => section.models.length > 0)
 }

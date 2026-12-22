@@ -51,7 +51,9 @@
   "model": {
     "label": "モデル",
     "loading": "モデルを読み込み中…",
-    "unavailable": "モデルを利用できません"
+    "unavailable": "モデルを利用できません",
+    "main": "メイン",
+    "archived": "アーカイブ"
   },
   "history": {
     "hint": "プロンプト履歴を表示中 — 入力で編集、↑↓ で移動"
