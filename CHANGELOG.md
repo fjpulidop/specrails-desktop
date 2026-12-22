@@ -1,5 +1,36 @@
 # Changelog
 
+## [4.2.0](https://github.com/fjpulidop/specrails-desktop/compare/v4.1.0...v4.2.0) (2026-12-22)
+
+
+### Features
+
+* a web demo of Desktop itself, and the panel opens on the mission asked for ([017f257](https://github.com/fjpulidop/specrails-desktop/commit/017f25703711d25800314855292556822edc4064))
+* **demo:** a Mac window that leaves the page its keyboard focus ([869b16a](https://github.com/fjpulidop/specrails-desktop/commit/869b16a6e061b5dd416f08944c6d7e37bd4fdc80))
+* **demo:** a scene driven from a coding agent through MCP ([084eb9e](https://github.com/fjpulidop/specrails-desktop/commit/084eb9eadac625c40cc667596049113573793898))
+* **demo:** keep each demo's storage to itself and retire the scripted tour ([f7dcae4](https://github.com/fjpulidop/specrails-desktop/commit/f7dcae492f602e68e8b8ee25f0f6dbe994949f71))
+* **demo:** real scenes backed by the Spec rules, first the Intent ([2129193](https://github.com/fjpulidop/specrails-desktop/commit/2129193e2e7fb9d819c752093668887da1157cff))
+* **demo:** scenes for rails and chains, projects, and analytics ([968cf63](https://github.com/fjpulidop/specrails-desktop/commit/968cf6353c6cfbbebca4e84f1508becfc760c62a))
+* **demo:** scenes in the eight languages, and what a film needs ([1900a53](https://github.com/fjpulidop/specrails-desktop/commit/1900a5387387073e07171a124987ec5ef721e8ff))
+* **demo:** subscription rings, and the generated indexes ([1b8fbdf](https://github.com/fjpulidop/specrails-desktop/commit/1b8fbdf542f7ce9a8ef17945cb9f0a2c2fad41ea))
+* **demo:** the phone beside the demo, through the real MCP tools and gateway ([0894bf9](https://github.com/fjpulidop/specrails-desktop/commit/0894bf902d33d2929f26abd5e0fa2721313e0868))
+* **specs:** a chain whose pull request was closed stops, and is launched again or given up ([cf55ace](https://github.com/fjpulidop/specrails-desktop/commit/cf55acebe10af711d1e4a9a30356bcccae9df21e))
+* **specs:** a chain whose pull request was closed stops, and is launched again or given up ([e370f87](https://github.com/fjpulidop/specrails-desktop/commit/e370f8772c2c1c7aa3d0f444bee34cde293d7d43))
+* **specs:** a pull request closed without being merged stops its Specs ([8afbcc2](https://github.com/fjpulidop/specrails-desktop/commit/8afbcc2849a699876a41e64621b608f2a9fd360c))
+* **specs:** a pull request closed without being merged stops its Specs ([03eb798](https://github.com/fjpulidop/specrails-desktop/commit/03eb798ec618e79abf3d9e5e40f2dc3926877bd0))
+
+
+### Bug Fixes
+
+* **analytics:** keep windows open over the page, whole axis labels and local dates ([efacdf8](https://github.com/fjpulidop/specrails-desktop/commit/efacdf89dbaf3984a5231fd2a24151765c82a246))
+* **demo:** bringing something into view never moves the page around ([e1eda4d](https://github.com/fjpulidop/specrails-desktop/commit/e1eda4dcbef6f68b284b69948c8b3bf149d3394b))
+* **demo:** never ask the visitor for notifications ([2d1ecb6](https://github.com/fjpulidop/specrails-desktop/commit/2d1ecb6b0e3439b870fde5fe6c97ec572a2e9a3f))
+* **harness:** the path in a checkout refusal is written with / on every system ([7eaa0e3](https://github.com/fjpulidop/specrails-desktop/commit/7eaa0e3bd4c651e109959c901c46bbacf6aa4fa8))
+* **harness:** what Core refuses in the checkout reaches the agent as its own to put right ([b31ca5f](https://github.com/fjpulidop/specrails-desktop/commit/b31ca5f287e81bad15f3ce937995fe8a5e8a04c7))
+* **harness:** what Core refuses in the checkout reaches the agent as its own to put right ([55a0276](https://github.com/fjpulidop/specrails-desktop/commit/55a02764552abf03aa4b7afa652cbee9dc9b03e0))
+* **missions:** open the floating panel on the mission that was asked for ([a0dbfe3](https://github.com/fjpulidop/specrails-desktop/commit/a0dbfe3d6691bc88b337e6120c874054678d195b))
+* **specs:** a Spec's card gives way to its conversation ([2e51a3b](https://github.com/fjpulidop/specrails-desktop/commit/2e51a3b426da296e68eb0e9c125209ebf70c5811))
+
 ## [4.1.0](https://github.com/fjpulidop/specrails-desktop/compare/v4.0.0...v4.1.0) (2026-12-21)
 
 
