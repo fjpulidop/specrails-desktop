@@ -496,6 +496,7 @@
     "stoppedAt": "#{{id}} 已停止。后面的 Spec 会等到它继续。",
     "planHint_one": "还有 {{count}} 个 Intent 未保存。",
     "planHint_other": "还有 {{count}} 个 Intent 未保存。",
+    "nextIntent": "下一个 Intent：#{{id}} {{title}}",
     "empty": "这条链还没有 Spec。",
     "launch": "启动…",
     "launchAgain": "再次启动",

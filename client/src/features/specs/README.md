@@ -62,6 +62,7 @@ of a Spec, for the person and for the agent alike, wherever it opens: above the 
 
 - **Auto Check** ([`AutoCheckReport`](components/spec-panel/AutoCheckReport.tsx)): the server settles every reading and saves;
   the panel shows the pass it is on and, at the end, what it changed.
+  In a plan, a saved Intent stays in view and the next one is offered beside it; the panel never jumps to it.
 - **Intent** ([`IntentEditor`](components/spec-panel/IntentEditor.tsx)): the person corrects the text,
   accepts each criterion the agent worded and settles marks; saving makes it a Spec. After that,
   criteria change only by amendment, which the person accepts or refuses.

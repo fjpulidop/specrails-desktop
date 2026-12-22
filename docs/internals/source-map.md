@@ -795,7 +795,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [ChainCard.tsx](../../client/src/features/specs/components/spec-chain/ChainCard.tsx) · [test](../../client/src/features/specs/components/spec-chain/__tests__/ChainCard.test.tsx)
 - [ChainChip.tsx](../../client/src/features/specs/components/spec-chain/ChainChip.tsx)
 - [ChainLaunchDialog.tsx](../../client/src/features/specs/components/spec-chain/ChainLaunchDialog.tsx)
-- [PlanPanel.tsx](../../client/src/features/specs/components/spec-chain/PlanPanel.tsx)
+- [PlanPanel.tsx](../../client/src/features/specs/components/spec-chain/PlanPanel.tsx) · [test](../../client/src/features/specs/components/spec-chain/__tests__/PlanPanel.test.tsx)
 
 ## client/src/features/specs/components/spec-merge
 

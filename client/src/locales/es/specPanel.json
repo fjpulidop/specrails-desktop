@@ -496,6 +496,7 @@
     "stoppedAt": "#{{id}} se ha parado. Las Specs de detrás esperan hasta que siga.",
     "planHint_one": "{{count}} Intent sin guardar todavía.",
     "planHint_other": "{{count}} Intents sin guardar todavía.",
+    "nextIntent": "Siguiente Intent: #{{id}} {{title}}",
     "empty": "Esta cadena no tiene ninguna Spec todavía.",
     "launch": "Lanzar…",
     "launchAgain": "Lanzar de nuevo",

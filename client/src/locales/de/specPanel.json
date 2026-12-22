@@ -496,6 +496,7 @@
     "stoppedAt": "#{{id}} hat angehalten. Die Specs dahinter warten, bis sie weitergeht.",
     "planHint_one": "{{count}} Intent ist noch nicht gespeichert.",
     "planHint_other": "{{count}} Intents sind noch nicht gespeichert.",
+    "nextIntent": "Nächster Intent: #{{id}} {{title}}",
     "empty": "Diese Kette hat noch keine Spec.",
     "launch": "Starten…",
     "launchAgain": "Erneut starten",

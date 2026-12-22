@@ -496,6 +496,7 @@
     "stoppedAt": "#{{id}} が停止しました。後ろの Spec は再開されるまで待ちます。",
     "planHint_one": "保存されていない Intent が {{count}} 件あります。",
     "planHint_other": "保存されていない Intent が {{count}} 件あります。",
+    "nextIntent": "次の Intent: #{{id}} {{title}}",
     "empty": "このチェーンにはまだ Spec がありません。",
     "launch": "開始…",
     "launchAgain": "もう一度開始",

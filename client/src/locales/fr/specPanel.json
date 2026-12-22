@@ -496,6 +496,7 @@
     "stoppedAt": "#{{id}} s’est arrêtée. Les Specs suivantes attendent qu’elle reprenne.",
     "planHint_one": "{{count}} Intent n’est pas encore enregistré.",
     "planHint_other": "{{count}} Intents ne sont pas encore enregistrés.",
+    "nextIntent": "Intent suivant : #{{id}} {{title}}",
     "empty": "Cette chaîne n’a encore aucune Spec.",
     "launch": "Lancer…",
     "launchAgain": "Relancer",

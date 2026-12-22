@@ -496,6 +496,7 @@
     "stoppedAt": "#{{id}} si è fermata. Le Spec dietro aspettano che riprenda.",
     "planHint_one": "{{count}} Intent non ancora salvato.",
     "planHint_other": "{{count}} Intents non ancora salvati.",
+    "nextIntent": "Intent successivo: #{{id}} {{title}}",
     "empty": "Questa catena non ha ancora nessuna Spec.",
     "launch": "Lancia…",
     "launchAgain": "Lancia di nuovo",
