@@ -451,7 +451,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [AgentRefChip.tsx](../../client/src/features/missions/components/AgentRefChip.tsx)
 - [AgentRunEventLine.tsx](../../client/src/features/missions/components/AgentRunEventLine.tsx)
 - [AgentRunStrip.tsx](../../client/src/features/missions/components/AgentRunStrip.tsx)
-- [AgentRuntimeSelector.tsx](../../client/src/features/missions/components/AgentRuntimeSelector.tsx)
+- [AgentRuntimeSelector.tsx](../../client/src/features/missions/components/AgentRuntimeSelector.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentRuntimeSelector.test.tsx)
 - [AgentSessionHandoffLine.tsx](../../client/src/features/missions/components/AgentSessionHandoffLine.tsx) · [test](../../client/src/features/missions/components/__tests__/AgentSessionHandoffLine.test.tsx)
 - [AgentSessionIndicators.tsx](../../client/src/features/missions/components/AgentSessionIndicators.tsx)
 - [AgentSessionRenewAction.tsx](../../client/src/features/missions/components/AgentSessionRenewAction.tsx)

@@ -78,57 +78,55 @@ interface TokenUsage {
 export const PRICING: Record<string, PriceEntry> = {
   // Codex (OpenAI). Reference: https://developers.openai.com/api/docs/pricing
   // (standard tier; models listed at https://developers.openai.com/codex/models,
-  // reviewed 2026-11-01). Prompts above 272K input tokens re-rate the WHOLE
-  // request at the `longContext` tier. The 6.x rate cards publish no cache-write
-  // tier, so none is modelled (cache-create tokens are ignored, fail-soft).
-  // 6.2 rates assumed equal to their 6.1/6.0 predecessors until reviewed.
+  // reviewed 2026-12-22). Prompts above 272K input tokens re-rate the WHOLE
+  // request at the `longContext` tier. OpenAI publishes cache-write prices, but
+  // the Codex adapter reports no cache-creation tokens, so no row models them
+  // (cache-create tokens are ignored, fail-soft).
   'codex:gpt-6.2-sol':   {
-    inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.10, lastReviewedAt: '2026-11-01',
+    inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.10, lastReviewedAt: '2026-12-22',
     longContext: { thresholdTokens: 272_000, inputPer1M: 4.00, outputPer1M: 15.00, cacheReadPer1M: 0.20 },
   },
   'codex:gpt-6.1-sol':   {
-    inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.10, lastReviewedAt: '2026-11-01',
+    inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.10, lastReviewedAt: '2026-12-22',
     longContext: { thresholdTokens: 272_000, inputPer1M: 4.00, outputPer1M: 15.00, cacheReadPer1M: 0.20 },
   },
   'codex:gpt-6.1-terra': {
-    inputPer1M: 1.00, outputPer1M: 5.00, cacheReadPer1M: 0.05, lastReviewedAt: '2026-11-01',
+    inputPer1M: 1.00, outputPer1M: 5.00, cacheReadPer1M: 0.05, lastReviewedAt: '2026-12-22',
     longContext: { thresholdTokens: 272_000, inputPer1M: 2.00, outputPer1M: 7.50, cacheReadPer1M: 0.10 },
   },
-  // GPT-6.3 Astra replaces 6.2 Astra (2026-12-13); its rates are assumed equal until reviewed.
+  // GPT-6.3 and 6.2 Astra share a card; the original GPT-6 Astra keeps its own.
   'codex:gpt-6.3-astra': {
-    inputPer1M: 10.00, outputPer1M: 50.00, cacheReadPer1M: 1.00, lastReviewedAt: '2026-12-13',
-    longContext: { thresholdTokens: 272_000, inputPer1M: 20.00, outputPer1M: 75.00, cacheReadPer1M: 2.00 },
+    inputPer1M: 8.00, outputPer1M: 40.00, cacheReadPer1M: 0.40, lastReviewedAt: '2026-12-22',
+    longContext: { thresholdTokens: 272_000, inputPer1M: 16.00, outputPer1M: 60.00, cacheReadPer1M: 0.80 },
   },
   'codex:gpt-6.2-astra': {
-    inputPer1M: 10.00, outputPer1M: 50.00, cacheReadPer1M: 1.00, lastReviewedAt: '2026-11-01',
-    longContext: { thresholdTokens: 272_000, inputPer1M: 20.00, outputPer1M: 75.00, cacheReadPer1M: 2.00 },
+    inputPer1M: 8.00, outputPer1M: 40.00, cacheReadPer1M: 0.40, lastReviewedAt: '2026-12-22',
+    longContext: { thresholdTokens: 272_000, inputPer1M: 16.00, outputPer1M: 60.00, cacheReadPer1M: 0.80 },
   },
   'codex:gpt-6-astra':   {
-    inputPer1M: 10.00, outputPer1M: 50.00, cacheReadPer1M: 1.00, lastReviewedAt: '2026-11-01',
+    inputPer1M: 10.00, outputPer1M: 50.00, cacheReadPer1M: 1.00, lastReviewedAt: '2026-12-22',
     longContext: { thresholdTokens: 272_000, inputPer1M: 20.00, outputPer1M: 75.00, cacheReadPer1M: 2.00 },
   },
   'codex:gpt-6-sol':     {
-    inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.20, lastReviewedAt: '2026-11-01',
+    inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.20, lastReviewedAt: '2026-12-22',
     longContext: { thresholdTokens: 272_000, inputPer1M: 4.00, outputPer1M: 15.00, cacheReadPer1M: 0.40 },
   },
   'codex:gpt-6-luna':    {
-    inputPer1M: 0.10, outputPer1M: 0.50, cacheReadPer1M: 0.01, lastReviewedAt: '2026-11-01',
+    inputPer1M: 0.10, outputPer1M: 0.50, cacheReadPer1M: 0.01, lastReviewedAt: '2026-12-22',
     longContext: { thresholdTokens: 272_000, inputPer1M: 0.20, outputPer1M: 0.75, cacheReadPer1M: 0.02 },
   },
   // GPT-5.6 family (legacy, no longer listed by Codex): cache reads keep the 90%
-  // discount. OpenAI publishes no cache-write price and the Codex adapter never
-  // reports cache-creation tokens (`tokens_cache_create: undefined`), so no row
-  // carries `cacheWritePer1M`.
+  // discount.
   'codex:gpt-5.6-sol':   {
-    inputPer1M: 4.00, outputPer1M: 20.00, cacheReadPer1M: 0.40, lastReviewedAt: '2026-11-01',
-    longContext: { thresholdTokens: 272_000, inputPer1M: 8.00, outputPer1M: 30.00, cacheReadPer1M: 0.80 },
+    inputPer1M: 5.00, outputPer1M: 30.00, cacheReadPer1M: 0.50, lastReviewedAt: '2026-12-22',
+    longContext: { thresholdTokens: 272_000, inputPer1M: 10.00, outputPer1M: 45.00, cacheReadPer1M: 1.00 },
   },
   'codex:gpt-5.6-terra': {
-    inputPer1M: 2.00, outputPer1M: 12.00, cacheReadPer1M: 0.20, lastReviewedAt: '2026-11-01',
+    inputPer1M: 2.00, outputPer1M: 12.00, cacheReadPer1M: 0.20, lastReviewedAt: '2026-12-22',
     longContext: { thresholdTokens: 272_000, inputPer1M: 4.00, outputPer1M: 18.00, cacheReadPer1M: 0.40 },
   },
   'codex:gpt-5.6-luna':  {
-    inputPer1M: 0.20, outputPer1M: 1.20, cacheReadPer1M: 0.02, lastReviewedAt: '2026-11-01',
+    inputPer1M: 0.20, outputPer1M: 1.20, cacheReadPer1M: 0.02, lastReviewedAt: '2026-12-22',
     longContext: { thresholdTokens: 272_000, inputPer1M: 0.40, outputPer1M: 1.80, cacheReadPer1M: 0.04 },
   },
   // Retired from Codex with ChatGPT sign-in (gpt-5.5 2026-10-14, gpt-5.4 and
@@ -172,20 +170,24 @@ export const PRICING: Record<string, PriceEntry> = {
   // Cache write = 1.25x input (5-minute-TTL default); cache reads are
   // model-specific. Anthropic usage semantics: input_tokens
   // EXCLUDES cache reads/writes → inputIncludesCacheReads: false.
-  // Fable 5.2: rate card not yet published to us; reuses the Fable 5.1 card (PENDING REVIEW).
-  'claude:fable':            { inputPer1M: 10.00, outputPer1M: 50.00, cacheReadPer1M: 0.25, cacheWritePer1M: 12.50, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-01' },
-  'claude:claude-fable-5-2': { inputPer1M: 10.00, outputPer1M: 50.00, cacheReadPer1M: 0.25, cacheWritePer1M: 12.50, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-14' },
+  // Fable 5.2: https://platform.claude.com/docs/en/models/fable-5-2/overview
+  'claude:fable':            { inputPer1M: 8.00, outputPer1M: 40.00, cacheReadPer1M: 0.20, cacheWritePer1M: 10.00, inputIncludesCacheReads: false, lastReviewedAt: '2026-12-22' },
+  'claude:claude-fable-5-2': { inputPer1M: 8.00, outputPer1M: 40.00, cacheReadPer1M: 0.20, cacheWritePer1M: 10.00, inputIncludesCacheReads: false, lastReviewedAt: '2026-12-22' },
   // Fable 5.1 (legacy): https://platform.claude.com/docs/en/models/fable-5-1/overview
   'claude:claude-fable-5-1': { inputPer1M: 10.00, outputPer1M: 50.00, cacheReadPer1M: 0.25, cacheWritePer1M: 12.50, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-01' },
   // Fable 5 (legacy): cache hits still bill 1.00.
   'claude:claude-fable-5':   { inputPer1M: 10.00, outputPer1M: 50.00, cacheReadPer1M: 1.00, cacheWritePer1M: 12.50, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-01' },
-  // Opus 5.5: https://platform.claude.com/docs/en/models/opus-5-5/overview
-  'claude:opus':             { inputPer1M: 4.00, outputPer1M: 20.00, cacheReadPer1M: 0.20, cacheWritePer1M: 5.00, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-01' },
+  // Opus 5.6 (same card as 5.5): https://platform.claude.com/docs/en/models/opus-5-6/overview
+  'claude:opus':             { inputPer1M: 4.00, outputPer1M: 20.00, cacheReadPer1M: 0.20, cacheWritePer1M: 5.00, inputIncludesCacheReads: false, lastReviewedAt: '2026-12-22' },
+  'claude:claude-opus-5-6':  { inputPer1M: 4.00, outputPer1M: 20.00, cacheReadPer1M: 0.20, cacheWritePer1M: 5.00, inputIncludesCacheReads: false, lastReviewedAt: '2026-12-22' },
+  // Opus 5.5 (legacy): https://platform.claude.com/docs/en/models/opus-5-5/overview
   'claude:claude-opus-5-5':  { inputPer1M: 4.00, outputPer1M: 20.00, cacheReadPer1M: 0.20, cacheWritePer1M: 5.00, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-01' },
   // Opus 5 (legacy); Opus 4.5-4.8 share this card via `resolvePriceEntry`.
   'claude:claude-opus-5':    { inputPer1M: 5.00, outputPer1M: 25.00, cacheReadPer1M: 0.50, cacheWritePer1M: 6.25, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-01' },
-  // Sonnet 5.5: https://platform.claude.com/docs/en/models/sonnet-5-5/overview
-  'claude:sonnet':           { inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.10, cacheWritePer1M: 2.50, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-01' },
+  // Sonnet 5.6 (same card as 5.5): https://platform.claude.com/docs/en/models/sonnet-5-6/overview
+  'claude:sonnet':           { inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.10, cacheWritePer1M: 2.50, inputIncludesCacheReads: false, lastReviewedAt: '2026-12-22' },
+  'claude:claude-sonnet-5-6': { inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.10, cacheWritePer1M: 2.50, inputIncludesCacheReads: false, lastReviewedAt: '2026-12-22' },
+  // Sonnet 5.5 (legacy): https://platform.claude.com/docs/en/models/sonnet-5-5/overview
   'claude:claude-sonnet-5-5': { inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.10, cacheWritePer1M: 2.50, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-01' },
   // Sonnet 5 (legacy): the introductory price became the standard price.
   'claude:claude-sonnet-5':  { inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.20, cacheWritePer1M: 2.50, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-01' },

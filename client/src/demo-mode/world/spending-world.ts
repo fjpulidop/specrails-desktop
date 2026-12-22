@@ -107,7 +107,7 @@ export const spendingWorld = {
           if (random() > pace) continue
           const at = midnight.getTime() + (8 + random() * 11) * 3_600_000
           if (at > now) continue
-          const kind = random(), engine = random() < 0.22 ? { provider: 'codex', model: 'gpt-6.2-sol' } : random() < 0.2 ? { provider: 'claude', model: 'claude-opus-5-5' } : { provider: 'claude', model: 'claude-sonnet-5-5' }
+          const kind = random(), engine = random() < 0.22 ? { provider: 'codex', model: 'gpt-6.2-sol' } : random() < 0.2 ? { provider: 'claude', model: 'claude-opus-5-6' } : { provider: 'claude', model: 'claude-sonnet-5-6' }
           if (kind < 0.42) {
             if (!project.specs.length) continue
             const spec = project.specs[Math.floor(random() * project.specs.length)]!

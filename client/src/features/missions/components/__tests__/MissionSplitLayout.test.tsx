@@ -27,7 +27,7 @@ vi.mock('../../lib/agent-api', async original => {
     pinned_project_id: `p${index + 1}`, created_at: '', updated_at: '' }))
   return { ...actual, listAgentConversations: vi.fn(async () => conversations),
     getAgentConversation: vi.fn(async (id: string) => ({ conversation: conversations.find(conversation => conversation.id === id), messages: [{ id: `${id}-message`, conversation_id: id, role: 'user', content: 'Selected mission text', created_at: '' }], live: { isStreaming: false, streamingText: '' }, pendingMessages: [] })),
-    getAgentModels: vi.fn(async () => ({ models: [{ value: 'sonnet', label: 'Sonnet 5.5', default: true }], efforts: ['medium', 'high'], customModelAliases: false, supportsImageInput: true })),
+    getAgentModels: vi.fn(async () => ({ models: [{ value: 'sonnet', label: 'Sonnet 5.6', default: true }], efforts: ['medium', 'high'], customModelAliases: false, supportsImageInput: true })),
     sendAgentMessage: vi.fn(async () => ({ queued: false })), abortAgentTurn: vi.fn(async () => {}),
     listAgentAttachments: vi.fn(async () => []),
     branchAgentConversation: vi.fn(async () => conversations[2]),

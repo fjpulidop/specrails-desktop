@@ -47,7 +47,7 @@ vi.mock('../../lib/agent-api', async (orig) => {
     getAgentActiveTurns: vi.fn(async () => ({ snapshotVersion: 1, capturedAt: new Date().toISOString(), turns: [] })),
     getMissionSubagents: vi.fn(async () => ({ subagents: [], session: null })),
     getAgentModels: vi.fn(async () => ({
-      models: [{ value: 'sonnet', label: 'Sonnet 5', default: true }, { value: 'opus', label: 'Opus 5.5' }],
+      models: [{ value: 'sonnet', label: 'Sonnet 5', default: true }, { value: 'opus', label: 'Opus 5.6' }],
       supportsImageInput: true, customModelAliases: false, efforts: ['low', 'medium', 'high'],
     })),
   }
@@ -164,7 +164,7 @@ describe('slash commands', () => {
   it('/model completes the mission\'s models and switches on Enter; an unknown name keeps the draft', async () => {
     const box = await openMission()
     inputEditor(box, '/model ')
-    expect(options().join('|')).toContain('Opus 5.5')
+    expect(options().join('|')).toContain('Opus 5.6')
     expect(options().join('|')).toContain('current')
     inputEditor(box, '/model op')
     await act(async () => { fireEvent.keyDown(box, { key: 'Enter' }) })

@@ -51,7 +51,9 @@
   "model": {
     "label": "Modelo",
     "loading": "Cargando modelos…",
-    "unavailable": "Modelos no disponibles"
+    "unavailable": "Modelos no disponibles",
+    "main": "Principales",
+    "archived": "Archivados"
   },
   "history": {
     "hint": "Explorando historial de prompts — escribe para editar, ↑↓ para navegar"

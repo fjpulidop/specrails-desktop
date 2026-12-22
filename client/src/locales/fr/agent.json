@@ -51,7 +51,9 @@
   "model": {
     "label": "Modèle",
     "loading": "Chargement des modèles…",
-    "unavailable": "Modèles indisponibles"
+    "unavailable": "Modèles indisponibles",
+    "main": "Principaux",
+    "archived": "Archivés"
   },
   "history": {
     "hint": "Parcours de l'historique — tapez pour modifier, ↑↓ pour naviguer"

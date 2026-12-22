@@ -264,7 +264,7 @@ AI providers (sign-in, CLI versions, usage limits), their models and efforts, ru
 | Action | Tier | Confirmation | Notes |
 |---|---|---|---|
 | `list` | read | — | Installed, signed-in, version, usage limit and default model per provider. options.refresh: true re-detects. |
-| `models` | read | — | Requires `provider`. Models with their efforts and the built-in default model. |
+| `models` | read | — | Requires `provider`. Models with their efforts and the built-in default model (archived: older versions). |
 | `test` | write | — | Requires `provider`. Re-detects a CLI provider (install, version, sign-in) or probes a local connection. |
 | `runtime_list` | read | — |  |
 | `runtime_save` | write | per call | Requires `values`. values.providers replaces the list; values.upsert {id,…} or values.remove (id) edits one. A remote baseUrl confirms. |

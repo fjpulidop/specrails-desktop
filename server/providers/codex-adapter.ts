@@ -37,10 +37,9 @@ import type {
 const CODEX_MIN_VERSION = '0.128.0'
 
 const CODEX_MODELS = [
-  // Order follows https://developers.openai.com/codex/models (reviewed
-  // 2026-11-01): recommended models first, the `gpt-6-sol` Power preset next,
-  // then the GPT-5.6 family kept as legacy (no longer listed upstream, but
-  // stored selections must keep validating). Rate cards: see
+  // The newest version of each family first (Sol, Terra, Astra, Luna), then the
+  // `archived` older ones: still selectable, listed apart in the pickers. When a
+  // new version arrives, the one it replaces becomes `archived`. Rate cards: see
   // `server/modules/accounting/runtime/pricing.ts`.
   //
   // `minCliVersion` is a per-model floor ABOVE the provider-wide
@@ -50,14 +49,14 @@ const CODEX_MODELS = [
   { value: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', default: true as const },
   { value: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', minCliVersion: '0.159.0' },
   { value: 'gpt-6.3-astra', label: 'GPT-6.3 Astra' },
-  { value: 'gpt-6-sol', label: 'GPT-6 Sol' },
   { value: 'gpt-6-luna', label: 'GPT-6 Luna', small: true as const },
-  { value: 'gpt-5.6-sol', label: 'GPT-5.6 Sol' },
-  { value: 'gpt-5.6-terra', label: 'GPT-5.6 Terra' },
-  { value: 'gpt-5.6-luna', label: 'GPT-5.6 Luna', small: true as const },
-  { value: 'gpt-6.1-sol', label: 'GPT-6.1 Sol' },
-  { value: 'gpt-6-astra', label: 'GPT-6 Astra' },
-  { value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra' },
+  { value: 'gpt-6.1-sol', label: 'GPT-6.1 Sol', archived: true as const },
+  { value: 'gpt-6-sol', label: 'GPT-6 Sol', archived: true as const },
+  { value: 'gpt-5.6-sol', label: 'GPT-5.6 Sol', archived: true as const },
+  { value: 'gpt-5.6-terra', label: 'GPT-5.6 Terra', archived: true as const },
+  { value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra', archived: true as const },
+  { value: 'gpt-6-astra', label: 'GPT-6 Astra', archived: true as const },
+  { value: 'gpt-5.6-luna', label: 'GPT-5.6 Luna', small: true as const, archived: true as const },
 ] as const
 
 // Model-specific CLI capabilities (models/list, reviewed 2026-09-05).

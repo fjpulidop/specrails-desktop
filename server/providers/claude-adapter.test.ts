@@ -27,7 +27,7 @@ describe('Claude plugin arguments', () => {
   it('preserves provider options, additional MCPs and caller plugin arguments', () => {
     const extras = ['--plugin-dir', '/fixture/approved-plugin', '--mcp-config', '/fixture/mcp.json', '--add-dir', '/fixture/repo']
     const args = claudeAdapter.buildArgs('rail-job', { prompt: 'build the spec', model: 'opus', reasoning_effort: 'max', loadUserEnv: true, extraArgs: extras })
-    expect(args[args.indexOf('--model') + 1]).toBe('claude-opus-5-5')
+    expect(args[args.indexOf('--model') + 1]).toBe('claude-opus-5-6')
     expect(args[args.indexOf('--effort') + 1]).toBe('max')
     expect(args[args.indexOf('--setting-sources') + 1]).toBe('user,project,local')
     expect(args[args.indexOf('-p') + 1]).toBe('build the spec')
@@ -80,16 +80,16 @@ describe('claudeAdapter — identity', () => {
 })
 
 describe('claudeAdapter._resolveClaudeSpawnModel', () => {
-  it('resolves the opus catalog alias to Opus 5.5', () => {
-    expect(_resolveClaudeSpawnModel('opus')).toBe('claude-opus-5-5')
+  it('resolves the opus catalog alias to Opus 5.6', () => {
+    expect(_resolveClaudeSpawnModel('opus')).toBe('claude-opus-5-6')
   })
-  it('resolves pinned opus ids through the alias to Opus 5.5', () => {
-    expect(_resolveClaudeSpawnModel('claude-opus-4-8')).toBe('claude-opus-5-5')
-    expect(_resolveClaudeSpawnModel('claude-opus-5')).toBe('claude-opus-5-5')
+  it('resolves pinned opus ids through the alias to Opus 5.6', () => {
+    expect(_resolveClaudeSpawnModel('claude-opus-4-8')).toBe('claude-opus-5-6')
+    expect(_resolveClaudeSpawnModel('claude-opus-5')).toBe('claude-opus-5-6')
   })
   it('[spec:fable-model-alias/fable-alias-resolves-to-claude-fable-5-2] leaves unpinned aliases untouched', () => {
-    expect(_resolveClaudeSpawnModel('sonnet')).toBe('claude-sonnet-5-5')
-    // Haiku is pinned to 5.5 like Sonnet and Opus; Fable pins to 5.2.
+    expect(_resolveClaudeSpawnModel('sonnet')).toBe('claude-sonnet-5-6')
+    // Haiku is pinned to 5.5; Fable pins to 5.2.
     expect(_resolveClaudeSpawnModel('haiku')).toBe('claude-haiku-5-5')
     expect(_resolveClaudeSpawnModel('claude-haiku-5-5')).toBe('claude-haiku-5-5')
     expect(_resolveClaudeSpawnModel('fable')).toBe('claude-fable-5-2')
@@ -102,33 +102,47 @@ describe('claudeAdapter._resolveClaudeSpawnModel', () => {
   })
 })
 
+describe('archived Claude models', () => {
+  it('offers the 5.5 generation as archived, after the current versions', () => {
+    const catalog = claudeAdapter.modelCatalog()
+    expect(catalog.filter((m) => !m.archived).map((m) => m.value)).toEqual(['sonnet', 'fable', 'opus', 'haiku'])
+    expect(catalog.slice(4).map((m) => [m.value, m.archived])).toEqual([['claude-sonnet-5-5', true], ['claude-opus-5-5', true]])
+  })
+  it.each([['claude-sonnet-5-5', 2], ['claude-opus-5-5', 3]])('runs %s under its own id and ranks it with its family', (model, rank) => {
+    expect(_normaliseClaudeModel(model)).toBe(model)
+    const args = claudeAdapter.buildArgs('chat-turn', { prompt: 'hi', model } as never)
+    expect(args[args.indexOf('--model') + 1]).toBe(model)
+    expect(claudeAdapter.sessionRoles.modelRank(model)).toBe(rank)
+  })
+})
+
 describe('claude spawn args carry the resolved model', () => {
-  it('every model-bearing action spawns Opus 5.5 for the opus alias', () => {
+  it('every model-bearing action spawns Opus 5.6 for the opus alias', () => {
     const opts = { prompt: 'hi', model: 'opus', sessionId: 'sess-1' } as never
     for (const action of ['chat-turn', 'chat-resume', 'chat-stream', 'rail-job', 'spec-gen'] as const) {
       const args = claudeAdapter.buildArgs(action, opts)
       const i = args.indexOf('--model')
       expect(i, `${action} passes --model`).toBeGreaterThanOrEqual(0)
-      expect(args[i + 1], `${action} model value`).toBe('claude-opus-5-5')
+      expect(args[i + 1], `${action} model value`).toBe('claude-opus-5-6')
     }
   })
 
-  it('sonnet spawns Sonnet 5.5', () => {
+  it('sonnet spawns Sonnet 5.6', () => {
     const args = claudeAdapter.buildArgs('chat-turn', { prompt: 'hi', model: 'sonnet' } as never)
-    expect(args[args.indexOf('--model') + 1]).toBe('claude-sonnet-5-5')
+    expect(args[args.indexOf('--model') + 1]).toBe('claude-sonnet-5-6')
   })
 })
 
 describe('claudeAdapter._normaliseClaudeModel', () => {
   it('normalises pinned sonnet ids to "sonnet"', () => {
-    expect(_normaliseClaudeModel('claude-sonnet-5-5')).toBe('sonnet')
+    expect(_normaliseClaudeModel('claude-sonnet-5-6')).toBe('sonnet')
     expect(_normaliseClaudeModel('claude-sonnet-4-6')).toBe('sonnet')
     expect(_normaliseClaudeModel('claude-sonnet-4-5')).toBe('sonnet')
   })
   it('normalises pinned opus ids to "opus"', () => {
     expect(_normaliseClaudeModel('claude-opus-4-8')).toBe('opus')
     expect(_normaliseClaudeModel('claude-opus-5')).toBe('opus')
-    expect(_normaliseClaudeModel('claude-opus-5-5')).toBe('opus')
+    expect(_normaliseClaudeModel('claude-opus-5-6')).toBe('opus')
   })
   it('normalises pinned haiku ids to "haiku"', () => {
     expect(_normaliseClaudeModel('claude-haiku-4-5-20251001')).toBe('haiku')
@@ -151,7 +165,7 @@ describe('claudeAdapter.buildArgs', () => {
       model: 'sonnet',
     })
     expect(args).toEqual([
-      '--model', 'claude-sonnet-5-5',
+      '--model', 'claude-sonnet-5-6',
       '--dangerously-skip-permissions',
       '--tools', 'default',
       '--output-format', 'stream-json',
@@ -278,16 +292,16 @@ describe('claudeAdapter.buildArgs', () => {
       model: 'claude-opus-4-8',
     })
     // Legacy opus ids collapse to the `opus` catalog value, which Specrails
-    // pins to Opus 5.5 for the spawn.
-    expect(args[args.indexOf('--model') + 1]).toBe('claude-opus-5-5')
+    // pins to Opus 5.6 for the spawn.
+    expect(args[args.indexOf('--model') + 1]).toBe('claude-opus-5-6')
   })
 
-  it('chat-turn upgrades the Sonnet catalog family to Sonnet 5.5', () => {
+  it('chat-turn upgrades the Sonnet catalog family to Sonnet 5.6', () => {
     const args = claudeAdapter.buildArgs('chat-turn', {
       prompt: 'x',
       model: 'claude-sonnet-4-6',
     })
-    expect(args[args.indexOf('--model') + 1]).toBe('claude-sonnet-5-5')
+    expect(args[args.indexOf('--model') + 1]).toBe('claude-sonnet-5-6')
   })
 
   it('chat-resume requires sessionId and emits --resume', () => {

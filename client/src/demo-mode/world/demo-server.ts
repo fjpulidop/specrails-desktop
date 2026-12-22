@@ -46,7 +46,7 @@ function usageOf(conversationId: string) {
   const steps = spoken * 3 + missionWorld.work(conversationId)
   const outputTokens = steps * 640, cacheReadTokens = steps * 21_000, inputTokens = steps * 1_050, cacheWriteTokens = steps * 3_000
   const tokens = { inputTokens, cacheReadTokens, cacheWriteTokens, outputTokens }, processedTokens = inputTokens + cacheWriteTokens + outputTokens
-  const costUsd = Math.round((spoken * 0.09 + (build?.spentUsd ?? 0)) * 100) / 100, model = 'claude-sonnet-5-5'
+  const costUsd = Math.round((spoken * 0.09 + (build?.spentUsd ?? 0)) * 100) / 100, model = 'claude-sonnet-5-6'
   const usedTokens = 18_000 + steps * 4_600, windowTokens = 200_000
   const context = { usedTokens, windowTokens, percent: Math.round(usedTokens / windowTokens * 100), level: 'normal', model }
   return {
