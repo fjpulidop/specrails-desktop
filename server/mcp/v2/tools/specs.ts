@@ -188,7 +188,7 @@ export function projectSpecState(row: ProjectRow, ticket: Row, spec: { summary: 
   const state = typeof summary.state === 'string' ? summary.state : null
   const record = (op?: string, extra: Row = {}): OfferDraft['call'] => ({ tool: 'specrails_specs', args: { action: 'record', ref, ...(op ? { options: { op, ...extra } } : {}) } })
   const open: OfferDraft = { id: 'open', labelKey: 'core.offer.spec.open', call: record() }
-  const versionFacts = { u: ticket.updated_at ?? null, s: state, a: asRecord(summary.amendments).pending ?? 0, m: asArray(summary.missing).length }
+  const versionFacts = { u: ticket.updated_at ?? null, s: state, a: asRecord(summary.amendments).pending ?? 0, m: asArray(summary.missing).length, ...(asRecord(summary.autoCheck).state ? { k: asRecord(summary.autoCheck).state } : {}) }
   if (!state) return { status: statusFromSpec(String(ticket.status)), offers: [open], recommended: 'open', versionFacts }
   const stop = asRecord(summary.stop)
   if (state === 'stopped' && typeof stop.rule === 'string') {
@@ -199,8 +199,10 @@ export function projectSpecState(row: ProjectRow, ticket: Row, spec: { summary: 
   let recommended: string | null = null
   switch (state) {
     case 'intent':
+      if (asRecord(summary.autoCheck).state === 'running') { offers.push({ id: 'stop_auto_check', labelKey: 'specs.offer.stop_auto_check', call: record('stop_auto_check') }); break }
       offers.push({ id: 'check', labelKey: 'specs.offer.check', call: record('check') })
       if (!asArray(summary.missing).length) { offers.push({ id: 'save', labelKey: 'specs.offer.save', call: record('save') }); recommended = 'save' } else recommended = 'check'
+      offers.push({ id: 'auto_check', labelKey: 'specs.offer.auto_check', call: record('auto_check') })
       break
     case 'saved':
       offers.push({ id: 'build.alone', labelKey: 'core.offer.spec.build_alone', call: record('start', { mode: 'alone' }) })

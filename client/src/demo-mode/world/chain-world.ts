@@ -15,6 +15,9 @@ import { projectWorld } from './project-world'
 import { demoHash, specWorld, summarize } from './spec-world'
 
 const chains = new Map<string, SpecChain>()
+/** Auto Check of whole plans, as the server runs it (`plan-auto-check-service.ts`). */
+interface PlanWalk { state: 'running' | 'done' | 'stopped'; startedAt: string; total: number; done: number; current?: number; left: number[] }
+const walks = new Map<string, PlanWalk>()
 let pullRequest = 'https://github.com/example/my-saas-app/pull/140'
 let pace = 1
 let watching: (() => void) | undefined
@@ -32,18 +35,27 @@ const find = (id: number): ChainMember | undefined => { const record = specWorld
 const taken = (id: number): string | undefined => chainOfSpec([...chains.values()], id)?.id
 const branchOf = (chain: SpecChain): string => `feat/${chain.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || `chain-${chain.id}`}`
 
+const intentsOf = (chain: SpecChain): number[] => recordsOf(chain).filter(record => record.state === 'intent').map(record => record.id)
+function autoCheckOf(record: SpecRecord) {
+  const run = record.state === 'intent' || record.state === 'saved' ? record.autoCheck : undefined
+  if (!run) return {}
+  const settled: Partial<Record<(typeof run.changes)[number]['kind'], number>> = {}
+  for (const { kind } of run.changes) settled[kind] = (settled[kind] ?? 0) + 1
+  return { autoCheck: { state: run.state, pass: run.pass, maxPasses: run.maxPasses, ...(run.reason ? { reason: run.reason } : {}), settled } }
+}
+
 /** What GET …/spec-chains answers of one: itself, how far it is, and each of its Specs. */
 function view(chain: SpecChain) {
   const records = recordsOf(chain), members = records.map(member)
   const begun = records.some(record => record.state !== 'intent' && record.state !== 'saved')
   const prUrl = records.map(record => record.delivery?.prUrl).filter(Boolean).pop()
   return {
-    ...chain, ...chainProgress(chain, members), ...(begun ? { branch: branchOf(chain) } : {}), ...(prUrl ? { prUrl } : {}), builtBy: chain.engine ?? { provider: 'claude' },
+    ...chain, ...chainProgress(chain, members), ...(begun ? { branch: branchOf(chain) } : {}), ...(prUrl ? { prUrl } : {}), builtBy: chain.engine ?? { provider: 'claude' }, ...(walks.has(chain.id) ? { autoCheck: walks.get(chain.id)! } : {}),
     members: records.map((record, index) => {
       const { criteria } = summarize(record), standing = buildWorld.standing(record), waitsFor = chainPlace(chain, members, record.id)?.waitsFor
       return {
         ...members[index]!, ...(record.conversationId ? { conversationId: record.conversationId } : {}), criteria: { total: criteria.total, proven: criteria.proven },
-        ...(record.state === 'stopped' && record.stop ? { stop: record.stop } : {}), finished: memberFinished(members[index]!), ...(waitsFor ? { waitsFor } : {}), ...(standing ? { standing } : {}),
+        ...(record.state === 'stopped' && record.stop ? { stop: record.stop } : {}), finished: memberFinished(members[index]!), ...(waitsFor ? { waitsFor } : {}), ...(standing ? { standing } : {}), ...autoCheckOf(record),
       }
     }),
   }
@@ -81,6 +93,7 @@ export const chainWorld = {
   reset(seed: readonly SpecChain[], options: { pace?: number; pullRequest?: string } = {}): void {
     watching?.()
     chains.clear()
+    walks.clear()
     for (const chain of seed) chains.set(chain.id, chain)
     pace = options.pace ?? 1
     if (options.pullRequest) pullRequest = options.pullRequest
@@ -109,6 +122,38 @@ export const chainWorld = {
     write(launched)
     look()
     return view(launched)
+  },
+  autoCheck(id: string, settle: (spec: number) => Promise<void>) {
+    const total = intentsOf(load(id)).length, startedAt = now()
+    if (!total) throw new SpecChainError('invalid-state', 'Every Spec of this plan is already saved.')
+    if (walks.get(id)?.state === 'running') return view(load(id))
+    const mine = (): PlanWalk | undefined => { const walk = walks.get(id); return chains.has(id) && walk?.startedAt === startedAt ? walk : undefined }
+    const tell = (walk: PlanWalk): void => { walks.set(id, walk); write(load(id)) }
+    tell({ state: 'running', startedAt, total, done: 0, left: [] })
+    void (async () => {
+      const seen = new Set<number>()
+      for (;;) {
+        const walk = mine()
+        if (walk?.state !== 'running') return
+        const spec = intentsOf(load(id)).find(item => !seen.has(item))
+        if (spec === undefined) { const { current: _current, ...rest } = walk; tell({ ...rest, state: 'done', done: total, left: intentsOf(load(id)) }); return }
+        tell({ ...walk, current: spec, done: seen.size })
+        seen.add(spec)
+        try { await settle(spec) } catch (error) { if (!(error instanceof SpecRecordError)) throw error }
+        if (specWorld.get(spec)?.autoCheck?.reason === 'person' && mine()) { chainWorld.stopAutoCheck(id, () => undefined); return }
+      }
+    })()
+    return view(load(id))
+  },
+  stopAutoCheck(id: string, stop: (spec: number) => void) {
+    const walk = walks.get(id)
+    if (walk?.state === 'running') {
+      const { current, ...rest } = walk
+      walks.set(id, { ...rest, state: 'stopped', left: intentsOf(load(id)) })
+      if (current !== undefined) stop(current)
+      write(load(id))
+    }
+    return view(load(id))
   },
   hold: (id: string) => view(write(holdChain(load(id), now()))),
   dissolve(id: string): void {

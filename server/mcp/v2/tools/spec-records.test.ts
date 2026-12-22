@@ -54,6 +54,8 @@ describe('specrails_specs(record)', () => {
     expect(await call({ op: 'answer', amendment: 'A1', accept: false })).toEqual(['POST', '/projects/p1/tickets/7/record/amendments/A1/decide', { accept: false }])
     expect(await call({ op: 'rule', rule: 'budget', value: { minutes: 60, spendUsd: null } })).toEqual(['PUT', '/projects/p1/tickets/7/record/rules/budget', { value: { minutes: 60, spendUsd: null } }])
     expect(await call({ op: 'rule', rule: 'budget' })).toEqual(['PUT', '/projects/p1/tickets/7/record/rules/budget', {}])
+    expect(await call({ op: 'auto_check' })).toEqual(['POST', '/projects/p1/tickets/7/record/auto-check', {}])
+    expect(await call({ op: 'stop_auto_check' })).toEqual(['POST', '/projects/p1/tickets/7/record/auto-check/stop', {}])
     expect(await call({ op: 'check' })).toEqual(['POST', '/projects/p1/tickets/7/record/check', {}])
     expect(await call({ op: 'save' })).toEqual(['POST', '/projects/p1/tickets/7/record/save', {}])
     expect(await call({ op: 'start', mode: 'alone', conversation: 'conv-1' })).toEqual(['POST', '/projects/p1/tickets/7/build/start', { mode: 'alone', conversationId: 'conv-1' }])
@@ -135,13 +137,18 @@ describe('specrails_specs(record)', () => {
     expect(api).toHaveBeenLastCalledWith(expect.anything(), 'PUT', '/projects/p1/spec-chains/K1', { specs: [9, 7] })
     await action.handler(ctx(), { options: { op: 'launch_chain', chain: 'K1', rules: { budget: { minutes: 20, spendUsd: null } } } })
     expect(api).toHaveBeenLastCalledWith(expect.anything(), 'POST', '/projects/p1/spec-chains/K1/launch', { rules: { budget: { minutes: 20, spendUsd: null } } })
+    expect(action.tier({ options: { op: 'auto_check_chain' } })).toBe('ai-spawn')
+    for (const [op, path] of [['auto_check_chain', 'auto-check'], ['stop_auto_check_chain', 'auto-check/stop']]) {
+      await action.handler(ctx(), { options: { op, chain: 'K1' } })
+      expect(api.mock.lastCall!.slice(1, 3)).toEqual(['POST', `/projects/p1/spec-chains/K1/${path}`])
+    }
     await action.handler(ctx(), { options: { op: 'hold_chain', chain: 'K1' } })
     expect(api).toHaveBeenLastCalledWith(expect.anything(), 'POST', '/projects/p1/spec-chains/K1/hold')
     expect(((await action.handler(ctx(), { options: { op: 'dissolve_chain', chain: 'K1' } })) as { data: unknown }).data).toEqual({ dissolved: true, chain: 'K1' })
     expect(api).toHaveBeenLastCalledWith(expect.anything(), 'DELETE', '/projects/p1/spec-chains/K1')
     // The agent of a mission changes no chain, and a change says which chain it is about.
     const calls = api.mock.calls.length
-    for (const op of ['chain', 'launch_chain', 'hold_chain', 'dissolve_chain']) await expect(action.handler(ctx({ firstPartyAgent: true }), { options: { op, chain: 'K1', name: 'x' } })).rejects.toMatchObject({ code: 'unauthorized' })
+    for (const op of ['chain', 'auto_check_chain', 'stop_auto_check_chain', 'launch_chain', 'hold_chain', 'dissolve_chain']) await expect(action.handler(ctx({ firstPartyAgent: true }), { options: { op, chain: 'K1', name: 'x' } })).rejects.toMatchObject({ code: 'unauthorized' })
     await expect(action.handler(ctx(), { options: { op: 'launch_chain' } })).rejects.toMatchObject({ code: 'invalid_input' })
     await expect(action.handler(ctx(), { options: { op: 'chain', name: 'x', specs: '7,9' } })).rejects.toMatchObject({ code: 'invalid_input' })
     expect(api.mock.calls.length).toBe(calls)

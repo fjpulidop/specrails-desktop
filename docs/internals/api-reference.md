@@ -300,6 +300,8 @@ person's. Answers: `200` done; `404`/`409` refused with a reason
 | GET | `/tickets/:id/record/document` | The Spec as Markdown |
 | PUT | `/tickets/:id/record/intent`, `/record/intent/item` | Change the Intent before it is saved |
 | POST | `/tickets/:id/record/check` | A fresh reader marks what is unclear |
+| POST | `/tickets/:id/record/auto-check` | Settle every reading for the person, up to the save (answers 202 and goes on; `record.autoCheck` has its progress) |
+| POST | `/tickets/:id/record/auto-check/stop` | Stop it; what it settled stays |
 | POST | `/tickets/:id/record/save` | Save the Intent as a Spec |
 | POST | `/tickets/:id/record/accept` | Accept the criteria |
 | POST | `/tickets/:id/record/marks/:markId/dismiss` | Dismiss a reader's mark |
@@ -325,6 +327,8 @@ person's. Answers: `200` done; `404`/`409` refused with a reason
 | GET | `/spec-chains` | Chains of Specs |
 | GET/PUT/DELETE | `/spec-chains/:chainId` | Read, change, remove a chain |
 | POST | `/spec-chains` | Create a chain |
+| POST | `/spec-chains/:chainId/auto-check` | Settle and save every Intent of the plan, one after another (answers 202 and goes on; `chain.autoCheck` has its progress) |
+| POST | `/spec-chains/:chainId/auto-check/stop` | Stop it; what it saved stays |
 | POST | `/spec-chains/:chainId/launch` / `hold` | Start or hold a chain |
 | GET | `/conversations/:conversationId/plan` | The chain a mission planned, or `null` |
 

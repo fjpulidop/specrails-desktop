@@ -5,10 +5,12 @@
  * Building the Specs of a chain one after another is `chain-build.ts`.
  */
 import { SpecChainError, adoptChain, chainListOrder, personStartRefusal, chainOfSpec, chainPlace, chainProgress, changeChain, holdChain, launchChain, memberFinished, newChain, type ChainInput, type ChainMember, type ChainProgress, type SpecChain } from '../../specs/domain/spec-chain'
-import { SpecRecordError, activeCriteria, discardSpec, repositoriesToName, setRule, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
+import { SpecRecordError, activeCriteria, discardSpec, repositoriesToName, setRule, type AutoCheck, type AutoCheckChange, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
 import { deleteSpecChain, listSpecChains, nextSpecChainId, readSpecChain, writeSpecChain } from '../../specs/runtime/spec-record-store'
 import { SpecNotFoundError, changeSpec, loadSpec, type SpecChange } from '../../specs/runtime/spec-records'
+import { shownAutoCheck } from './auto-check-service'
 import type { BuildEnv } from './build-service'
+import { planAutoCheckOf, type PlanAutoCheck } from './plan-auto-check-runs'
 import { readRailState } from './rail-supervisor'
 import { onRail, railStanding, type RailStanding } from './rail-view'
 import { readSpecWorkspace } from './spec-workspace'
@@ -53,6 +55,8 @@ interface ChainMemberView {
    * request's checks are still watched is not done, and the chain does not go on until it is.
    */
   standing?: RailStanding
+  /** How its last Auto Check went, until it is built: the readings it made and how many things it settled of each kind. */
+  autoCheck?: { state: AutoCheck['state']; pass: number; maxPasses: number; reason?: AutoCheck['reason']; settled: Partial<Record<AutoCheckChange['kind'], number>> }
 }
 /** A chain as it is shown: itself, how far it is, and each of its Specs. */
 export interface ChainView extends ChainProgress {
@@ -72,7 +76,17 @@ export interface ChainView extends ChainProgress {
   prUrl?: string
   /** Who builds its Specs: the agent the person chose, else the one of the mission that planned it, else the project's. */
   builtBy?: SpecChain['engine']
+  /** The Auto Check of the whole plan: the one that runs, or how the last one ended since Specrails opened. */
+  autoCheck?: PlanAutoCheck
   members: ChainMemberView[]
+}
+
+function memberAutoCheck(env: BuildEnv, record: SpecRecord): Pick<ChainMemberView, 'autoCheck'> {
+  const run = record.state === 'intent' || record.state === 'saved' ? shownAutoCheck(env, record).autoCheck : undefined
+  if (!run) return {}
+  const settled: Partial<Record<AutoCheckChange['kind'], number>> = {}
+  for (const { kind } of run.changes) settled[kind] = (settled[kind] ?? 0) + 1
+  return { autoCheck: { state: run.state, pass: run.pass, maxPasses: run.maxPasses, ...(run.reason ? { reason: run.reason } : {}), settled } }
 }
 
 export function chainView(env: BuildEnv, chain: SpecChain): ChainView {
@@ -81,11 +95,12 @@ export function chainView(env: BuildEnv, chain: SpecChain): ChainView {
   const branch = entries.map(entry => readSpecWorkspace(env.projectHome, entry.record.id)?.repositories[0]?.branch).find(Boolean)
   const prUrl = entries.map(entry => entry.record.delivery?.prUrl).filter(Boolean).at(-1)
   const builtBy = chainEngineOf(env, chain)
+  const autoCheck = planAutoCheckOf(env, chain.id)
   return {
     id: chain.id, name: chain.name, state: chain.state, ...chainProgress(chain, members),
     ...(chain.conversationId ? { conversationId: chain.conversationId } : {}), ...(chain.engine ? { engine: chain.engine } : {}), ...(chain.heldReason ? { heldReason: chain.heldReason } : {}),
     createdAt: chain.createdAt, updatedAt: chain.updatedAt, ...(chain.launchedAt ? { launchedAt: chain.launchedAt } : {}), ...(chain.doneAt ? { doneAt: chain.doneAt } : {}),
-    ...(branch ? { branch } : {}), ...(prUrl ? { prUrl } : {}), ...(builtBy ? { builtBy } : {}),
+    ...(branch ? { branch } : {}), ...(prUrl ? { prUrl } : {}), ...(builtBy ? { builtBy } : {}), ...(autoCheck ? { autoCheck } : {}),
     members: entries.map(({ record, member }) => {
       const criteria = activeCriteria(record)
       const place = chainPlace(chain, members, record.id)
@@ -95,7 +110,7 @@ export function chainView(env: BuildEnv, chain: SpecChain): ChainView {
         // Why it is stopped, while it is: a Spec that went on or was discarded keeps its last stop on file, and that is not where it stands.
         ...(record.state === 'stopped' && record.stop ? { stop: record.stop } : {}), finished: memberFinished(member), ...(place?.waitsFor ? { waitsFor: place.waitsFor } : {}),
         // From the rail's own record: what live facts add (a turn running, a delivery in course) only refines it.
-        ...(onRail(record) ? { standing: railStanding(record, readRailState(env, record.id), undefined, false) } : {}),
+        ...(onRail(record) ? { standing: railStanding(record, readRailState(env, record.id), undefined, false) } : {}), ...memberAutoCheck(env, record),
       }
     }),
   }

@@ -42,6 +42,7 @@ function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: 
   const unsaved = chain.members.filter((member) => member.state === 'intent').length
   const draft = chain.state === 'draft'
   const waits = chainNeedsPerson(chain)
+  const walk = chain.autoCheck?.state === 'running' ? chain.autoCheck : undefined
   const tone: MissionLiveRunTone = waits ? 'decision' : chain.standing === 'working' || chain.standing === 'checks' ? 'running' : chain.standing === 'held' ? 'paused' : 'info'
   return {
     key: planRunKey(chain.id),
@@ -50,7 +51,7 @@ function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: 
     state: draft && unsaved > 0 ? 'review' : chainRunState(chain.standing),
     working: chain.standing === 'working',
     headline: <span data-testid="spec-plan-headline">{draft ? t('chain.strip.headline', { count: chain.total }) : `${chain.name} · ${t(`chain.standing.${chain.standing}`)}`}</span>,
-    meta: draft ? (unsaved > 0 ? t('chain.strip.unsaved', { count: unsaved }) : t('chain.strip.ready')) : t('chain.progress', { done: chain.done, total: chain.total }),
+    meta: walk ? t('chain.autoCheck.running', { position: Math.min(walk.done + 1, walk.total), total: walk.total }) : draft ? (unsaved > 0 ? t('chain.strip.unsaved', { count: unsaved }) : t('chain.strip.ready')) : t('chain.progress', { done: chain.done, total: chain.total }),
     panel: <PlanPanel projectId={projectId} chain={chain} conversationId={conversationId} />,
     // It opens by itself when the agent adds a step, and whenever the chain waits for the person.
     autoOpenToken: waits ? `chain:${chain.id}:${chain.standing}:${chain.current ?? ''}` : draft && chain.total > 0 ? `plan:${chain.id}:${chain.total}` : null,
@@ -70,6 +71,8 @@ function headline(t: SpecT, summary: SpecSummary, standing: SpecStanding | null,
 
 function meta(t: SpecT, summary: SpecSummary, standing: SpecStanding | null, buildable: number): string {
   if (summary.state === 'intent') {
+    const auto = standing?.record.autoCheck
+    if (auto?.state === 'running') return t('autoCheck.running', { pass: Math.max(1, auto.pass), max: auto.maxPasses })
     const gaps = standing ? intentGaps(standing.record, buildable) : []
     if (!summary.criteria.total) return ''
     return gaps.length ? t('strip.intentPending', { count: gaps.length }) : t('strip.intentReady')

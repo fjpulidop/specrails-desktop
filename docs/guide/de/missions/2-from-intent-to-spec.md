@@ -38,6 +38,14 @@ Bevor er gespeichert wird, gibt Specrails den Intent einem neuen Leser: einem an
 
 Jede Markierung steht neben dem, was sie betrifft. Wähle **Vorschlag übernehmen** oder **Als Kriterium hinzufügen**, formuliere es selbst um oder wähle **Passt so**. Eine Markierung, die eine Frage stellt, hat ein eigenes Antwortfeld: Schreib Deine Antwort oder wähle **Überlass es dem Agenten**. In beiden Fällen wird sie zu einer der offenen Fragen. Der Agent im Gespräch sieht dieselben Markierungen und kann helfen, sie zu klären. **Mit neuem Leser prüfen** liest ihn erneut; nach dem ersten Lesen wird nur gelesen, was sich geändert hat.
 
+## Auto Check machen lassen
+
+**Auto Check** klärt alles für dich, Durchgang für Durchgang, bis die Spec gespeichert ist. Er akzeptiert die Kriterien, überlässt alle Fragen dem Agenten, übernimmt die Vorschläge des Lesers und lässt erneut lesen, was sich geändert hat. Die Schaltfläche zeigt den aktuellen Durchgang. Er macht höchstens 4 Durchgänge, und jeder ist ein Aufruf des Modells der Mission.
+
+Er braucht einen Titel, ein Problem, ein Ergebnis und mindestens ein Kriterium (und die Repositorys, wenn es mehrere gibt). **Stoppen** beendet ihn, eine Änderung am Intent ebenso; was geklärt war, bleibt. Lässt sich etwas nicht ohne dich klären, hält er an und sagt es. Am Ende listet er die umformulierten und hinzugefügten Kriterien und die dem Agenten überlassenen Fragen auf: Sieh sie dir vor dem Bauen an, denn du hast sie noch nicht gelesen.
+
+In einem Plan mit mehreren Intents macht **Auto Check für alle** dasselbe mit jedem, der Reihe nach, und speichert jeden. Braucht dich einer, lässt er ihn stehen und macht mit dem nächsten weiter; **Stoppen** beendet den ganzen Durchlauf. Jede Zeile sagt danach, was in dieser Spec geklärt wurde. Den Plan startet er nie.
+
 ## Ihn speichern
 
 **Vor dem Speichern noch offen** listet auf, was fehlt: ein Titel, ein Problem, ein Ergebnis, mindestens ein Kriterium, Kriterien, die auf deine Annahme warten, Fragen, die weder beantwortet noch dem Agenten überlassen sind, und nicht geklärte Markierungen des Lesers. Fehlt nichts mehr, wähle **Als Spec speichern**.

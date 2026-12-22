@@ -889,6 +889,7 @@
     "publicEntries": [
       "domain/instructions.ts",
       "domain/verification.ts",
+      "runtime/auto-check-service.ts",
       "runtime/build-service.ts",
       "runtime/build-turns.ts",
       "runtime/chain-build.ts",
@@ -899,6 +900,7 @@
       "runtime/harness-failure.ts",
       "runtime/harness-hosts.ts",
       "runtime/intent-service.ts",
+      "runtime/plan-auto-check-service.ts",
       "runtime/plan-service.ts",
       "runtime/pure-model.ts",
       "runtime/rail-ports.ts",
@@ -929,6 +931,12 @@
         "../../agent-sessions",
         "./harness-failure",
         "crypto"
+      ],
+      "runtime/auto-check-service.ts": [
+        "../../specs/domain/auto-check",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-records",
+        "./intent-service"
       ],
       "runtime/build-service.ts": [
         "../../specs/domain/spec-chain",
@@ -972,7 +980,9 @@
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
         "../../specs/runtime/spec-records",
+        "./auto-check-service",
         "./build-service",
+        "./plan-auto-check-runs",
         "./rail-supervisor",
         "./rail-view",
         "./spec-workspace"
@@ -1024,6 +1034,19 @@
         "./harness-failure",
         "./pure-model",
         "crypto"
+      ],
+      "runtime/plan-auto-check-runs.ts": [
+        "../../specs/runtime/spec-records"
+      ],
+      "runtime/plan-auto-check-service.ts": [
+        "../../specs/domain/spec-chain",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-records",
+        "./auto-check-service",
+        "./build-service",
+        "./chain-service",
+        "./intent-service",
+        "./plan-auto-check-runs"
       ],
       "runtime/plan-service.ts": [
         "../../specs/domain/spec-chain",
@@ -1739,6 +1762,7 @@
   },
   "specs": {
     "publicEntries": [
+      "domain/auto-check.ts",
       "domain/intent.ts",
       "domain/non-goals.ts",
       "domain/spec-chain.ts",
@@ -1756,6 +1780,9 @@
       "runtime/ticket-watcher.ts"
     ],
     "dependencies": {
+      "domain/auto-check.ts": [
+        "./spec-record"
+      ],
       "domain/intent.ts": [],
       "domain/non-goals.ts": [],
       "domain/spec-chain.ts": [

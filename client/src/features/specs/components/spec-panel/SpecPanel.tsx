@@ -30,6 +30,7 @@ import { specApi } from '../../lib/spec-record-api'
 import { deliveryLinks, specRunState, type SpecStanding } from '../../lib/spec-record'
 import { AddToChainDialog } from '../spec-chain/AddToChainDialog'
 import { ChainChip } from '../spec-chain/ChainChip'
+import { AutoCheckReport } from './AutoCheckReport'
 import { IntentEditor } from './IntentEditor'
 import { SpecLaunchDialog } from './SpecLaunchDialog'
 import { SpecRepositories } from './SpecRepositories'
@@ -154,6 +155,8 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
               {record.delivery.unreviewedChanges && <li>{t('delivery.unreviewedChanges')}</li>}
             </ul>
           )}
+          {/* What was settled without the person comes first while nothing is built yet: it is their moment to look. */}
+          {record.state === 'saved' && record.autoCheck && <AutoCheckReport run={record.autoCheck} t={t} />}
           <SpecTextSection record={record} />
           <SpecRepositories projectId={projectId} record={record} onChanged={refresh} />
           <CriteriaSection projectId={projectId} standing={standing} editable={record.state === 'saved' || record.state === 'building' || record.state === 'stopped'} onChanged={refresh} />
@@ -161,6 +164,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
           <VerificationSection standing={standing} />
           <ReviewSection record={record} />
           <DecisionsSection record={record} />
+          {record.state !== 'saved' && record.autoCheck && <AutoCheckReport run={record.autoCheck} t={t} />}
           {record.state !== 'closed' && record.state !== 'discarded' && <RulesSection standing={standing} />}
           <SupervisorSection standing={standing} />
         </>

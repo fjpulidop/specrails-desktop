@@ -12,6 +12,7 @@ import {
   mechanicalProblems, openFindings, openMarks, pendingAmendments, proposeIntent, readerScope, saveSpec, startBuilding, undeliveredChanges,
   type ReaderFinding, type SpecRecord, type SpecRules,
 } from '../../../../server/modules/specs/domain/spec-record'
+import { AUTO_CHECK_PASSES, beginAutoCheck, endAutoCheck, nextPass, saveAutoChecked, settleMarks } from '../../../../server/modules/specs/domain/auto-check'
 import type { RailLogLine } from '../../features/specs/lib/spec-record'
 
 /** A stable stand-in for the server's content hash: what the reader has seen is compared by it. */
@@ -122,6 +123,21 @@ export const intentActions = {
   /** The fresh reader: in the demo it says what the scene wrote for this content, then nothing more. */
   check: (id: number, findings: (record: SpecRecord) => ReaderFinding[]) =>
     specWorld.change(id, (record, now) => unread(record) ? applyReaderPass(record, findings(record), demoHash, now) : record),
+  /** Auto Check as the server runs it (`auto-check-service.ts`), one reading at a time: false when it has ended. */
+  autoCheckStart: (id: number) => specWorld.change(id, (record, now) => beginAutoCheck(record, now)),
+  autoCheckStop: (id: number) => specWorld.change(id, (record, now) => record.autoCheck?.state === 'running' ? endAutoCheck(record, { state: 'stopped', reason: 'person' }, now) : record),
+  autoCheckPass: (id: number) => specWorld.change(id, nextPass),
+  autoCheckSettle(id: number, findings: (record: SpecRecord) => ReaderFinding[]): boolean {
+    if (specWorld.get(id)?.autoCheck?.state !== 'running') return false
+    const after = specWorld.change(id, (record, now) => {
+      const read = unread(record) ? applyReaderPass(record, findings(record), demoHash, now) : record
+      const last = (read.autoCheck?.pass ?? 0) >= AUTO_CHECK_PASSES
+      const settled = settleMarks(read, now, { rewrite: !last })
+      if (openMarks(settled.record).length) return endAutoCheck(settled.record, { state: 'needs-you', reason: last ? 'passes' : 'marks' }, now)
+      return settled.rewrote ? settled.record : saveAutoChecked(settled.record, now)
+    })
+    return after.autoCheck?.state === 'running'
+  },
   /** As the server saves: what nobody read yet is read first, and what the reader marks stays written even when saving is refused. */
   save(id: number, findings: (record: SpecRecord) => ReaderFinding[]): SpecRecord {
     intentActions.check(id, findings)

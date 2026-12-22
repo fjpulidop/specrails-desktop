@@ -11,6 +11,9 @@ export type CriterionKind = 'checkable' | 'judgement'
 export interface SpecCriterion { id: string; text: string; kind: CriterionKind; accepted: boolean; proposedBy: SpecActor; retiredBy?: string }
 export interface SpecQuestion { question: string; answer?: string; delegated?: boolean }
 export interface ReaderMark { id: string; about: 'criterion' | 'coverage' | 'question'; criterionId?: string; text: string; suggestion?: string; state: 'open' | 'dismissed' | 'resolved'; at: string }
+export interface AutoCheckChange { kind: 'accepted' | 'reworded' | 'added' | 'delegated'; pass: number; criterionId?: string; text: string; before?: string }
+/** The readings of an Intent settled without the person, up to the save; `pass` counts the readings, the one in progress included. */
+export interface AutoCheck { state: 'running' | 'saved' | 'needs-you' | 'stopped' | 'failed'; pass: number; maxPasses: number; startedAt: string; endedAt?: string; reason?: 'marks' | 'passes' | 'person' | 'edited' | 'interrupted' | 'specrails'; detail?: string; changes: AutoCheckChange[] }
 interface SpecDecision { id: string; text: string; reason: string; at: string; by: SpecActor; criteria?: string[]; outsideSpec?: boolean }
 interface SpecAmendment { id: string; change: 'added' | 'changed' | 'retired'; criterionId: string; before?: string; after?: string; kind?: CriterionKind; reason: string; at: string; by: SpecActor; state: 'pending' | 'applied' | 'rejected' }
 interface SpecProof { criterionId: string; kind: 'test' | 'evidence' | 'note'; command?: { repositoryId: string; command: string; args: string[] }; artifact?: string; note?: string; registeredAt: string; passedOn?: string; passedAt?: string }
@@ -45,6 +48,7 @@ export interface SpecRecord {
   openQuestions: SpecQuestion[]
   marks: ReaderMark[]
   readerSeen?: unknown
+  autoCheck?: AutoCheck
   decisions: SpecDecision[]
   amendments: SpecAmendment[]
   proofs: SpecProof[]
@@ -211,6 +215,18 @@ export interface ChainMember {
   waitsFor?: number
   /** How its rail stands, while it is on one: a delivered Spec still watching its checks is not done. */
   standing?: RailStanding
+  /** How its last Auto Check went, until it is built. */
+  autoCheck?: Pick<AutoCheck, 'state' | 'pass' | 'maxPasses' | 'reason'> & { settled: Partial<Record<AutoCheckChange['kind'], number>> }
+}
+/** Auto Check of a whole plan: the one that runs, or how the last one ended since Specrails opened. */
+interface PlanAutoCheck {
+  state: 'running' | 'done' | 'stopped' | 'failed'
+  startedAt: string
+  total: number
+  done: number
+  current?: number
+  /** What it left as an Intent, for the person. */
+  left: number[]
 }
 export interface SpecChain {
   id: string
@@ -235,6 +251,7 @@ export interface SpecChain {
   doneAt?: string
   branch?: string
   prUrl?: string
+  autoCheck?: PlanAutoCheck
   members: ChainMember[]
 }
 export function chainRunState(standing: ChainStanding): RunState {

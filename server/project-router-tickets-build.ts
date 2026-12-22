@@ -9,6 +9,7 @@ import fs from 'fs'
 import path from 'path'
 import type { Request, Response } from 'express'
 import { SpecRecordError, type AmendmentChange, type ProofKind } from './modules/specs/domain/spec-record'
+import { shownAutoCheck } from './modules/harness/runtime/auto-check-service'
 import { SpecNotFoundError, specOfConversation, summarizeSpec } from './modules/specs/runtime/spec-records'
 import { amendByAgent, decide, prove, specState, verify, type BuildEnv } from './modules/harness/runtime/build-service'
 import { coreVerification } from './modules/harness/runtime/core-verification'
@@ -250,7 +251,8 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
     try {
-      const env = envOf(req), state = await specState(env, id)
+      const env = envOf(req), read = await specState(env, id)
+      const shown = shownAutoCheck(env, read.record), state = shown === read.record ? read : { ...read, record: shown, summary: summarizeSpec(shown) }
       const usage = specUsage(state.record, getHarnessConversationFacts()), last = readStoredVerification(env.projectHome, id).last
       res.json({ ...state, supervisor: railLog(env, id), ...(usage ? { usage } : {}), ...(last ? { lastVerification: { ...verificationForAgent(last), at: last.completedAt, candidateHash: last.candidateHash } } : {}),
         ...(onRail(state.record) ? { standing: railStanding(state.record, readRailState(env, id), usage, delivering(req, id), !!limitSpent(req)) } : {}), delivering: delivering(req, id),
