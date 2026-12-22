@@ -9,6 +9,7 @@
 import { drawMacWindow } from './mac-window'
 import { keepOwnStorage } from './own-storage'
 import { waitForVisitorToFocus } from './quiet-focus'
+import { refuseNotifications } from './quiet-notifications'
 import { demoServer } from './world/demo-server'
 import { sceneFor } from './world/scenes'
 
@@ -20,6 +21,7 @@ const language = (params.get('lang') ?? 'en').slice(0, 2)
 export const demoScene = sceneFor(params.get('scene'), language)
 
 keepOwnStorage()
+refuseNotifications()
 localStorage.setItem(`${PREFIX}onboarding-dismissed`, 'true')
 localStorage.setItem(`${PREFIX}ui-language`, language)
 localStorage.setItem(`${PREFIX}ui-theme`, demoTheme)
