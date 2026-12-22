@@ -110,6 +110,15 @@ const planMessage = (conversationId: string, messageId: string): string => missi
 
 const project = '/api/projects/[^/]+', ours = '/api/projects/([^/]+)', repository = `${ours}/repositories/([^/]+)`, ticket = `${project}/tickets/(\\d+)`, chains = `${project}/spec-chains`, mission = '/api/agent/conversations/([^/]+)'
 
+/** The readings of an Auto Check that has started, until it ends. */
+async function autoCheck(id: number): Promise<void> {
+  do {
+    if (specWorld.get(id)?.autoCheck?.state !== 'running') return
+    intentActions.autoCheckPass(id)
+    await thinking(2_400)
+  } while (scene && specWorld.get(id) && intentActions.autoCheckSettle(id, scene.reader))
+}
+
 const routes: Array<[method: string, path: string, handler: Handler]> = [
   // ── The Spec and its Intent ──
   ['GET', `${ticket}/build/state`, ([id]) => state(specOf(id!))],
@@ -121,13 +130,7 @@ const routes: Array<[method: string, path: string, handler: Handler]> = [
   ['POST', `${ticket}/record/check`, async ([id]) => { await thinking(2_400); return recordView(intentActions.check(Number(id), scene!.reader)) }],
   ['POST', `${ticket}/record/auto-check`, ([id]) => {
     const record = intentActions.autoCheckStart(Number(id))
-    void (async () => {
-      do {
-        if (specOf(id!).autoCheck?.state !== 'running') return
-        intentActions.autoCheckPass(Number(id))
-        await thinking(2_400)
-      } while (scene && specWorld.get(Number(id)) && intentActions.autoCheckSettle(Number(id), scene.reader))
-    })()
+    void autoCheck(Number(id))
     return recordView(record)
   }],
   ['POST', `${ticket}/record/auto-check/stop`, ([id]) => recordView(intentActions.autoCheckStop(Number(id)))],
@@ -168,6 +171,8 @@ const routes: Array<[method: string, path: string, handler: Handler]> = [
   ['PUT', `${chains}/([^/]+)`, ([id], { name, specs, engine }) => ({ chain: chainWorld.change(id!, { ...(name !== undefined ? { name } : {}), ...(specs !== undefined ? { specs } : {}), ...(engine !== undefined ? { engine } : {}) }) })],
   ['DELETE', `${chains}/([^/]+)`, ([id]) => { chainWorld.dissolve(id!); return { dissolved: true } }],
   ['POST', `${chains}/([^/]+)/launch`, ([id], body) => ({ chain: chainWorld.launch(id!, { ...(body.rules ? { rules: body.rules as Body } : {}), ...(body.engine !== undefined ? { engine: body.engine } : {}) }) })],
+  ['POST', `${chains}/([^/]+)/auto-check`, ([id]) => ({ chain: chainWorld.autoCheck(id!, async (spec) => { intentActions.autoCheckStart(spec); await autoCheck(spec) }) })],
+  ['POST', `${chains}/([^/]+)/auto-check/stop`, ([id]) => ({ chain: chainWorld.stopAutoCheck(id!, (spec) => { intentActions.autoCheckStop(spec) }) })],
   ['POST', `${chains}/([^/]+)/hold`, ([id]) => ({ chain: chainWorld.hold(id!) })],
   ['POST', `${chains}/([^/]+)/discard`, ([id]) => ({ discarded: chainWorld.discard(id!) })],
   ['GET', `${chains}/([^/]+)/merge`, ([id]) => ({ merge: chainWorld.merge(id!) })],

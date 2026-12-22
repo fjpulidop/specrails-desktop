@@ -497,6 +497,20 @@
     "planHint_one": "{{count}} Intent non ancora salvato.",
     "planHint_other": "{{count}} Intents non ancora salvati.",
     "nextIntent": "Intent successivo: #{{id}} {{title}}",
+    "autoCheck": {
+      "start": "Auto Check di tutti e {{count}}",
+      "explain": "Passa per tutti gli Intent del piano, uno dopo l'altro, e salva ciascuno: criteri accettati, domande lasciate all'agente, suggerimenti del lettore applicati. Non avvia il piano.",
+      "running": "Auto Check · Spec {{position}} di {{total}}",
+      "pass": "passata {{pass}} di {{max}}",
+      "needsYou": "Ha bisogno di te",
+      "end": {
+        "done": "Auto Check ha percorso tutto il piano.",
+        "stopped": "Hai fermato Auto Check. Ciò che ha salvato resta.",
+        "failed": "Auto Check si è fermato: Specrails non è riuscito a leggere un Intent. Non dipende da te."
+      },
+      "left_one": "Resta {{count}} Intent per te: {{specs}}.",
+      "left_other": "Restano {{count}} Intent per te: {{specs}}."
+    },
     "empty": "Questa catena non ha ancora nessuna Spec.",
     "launch": "Lancia…",
     "launchAgain": "Lancia di nuovo",

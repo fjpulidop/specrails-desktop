@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1407 source/build files. Nearby tests are linked where names
+Includes 1410 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1125,6 +1125,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [index.ts](../../server/index.ts)
 - [install-config-path.ts](../../server/install-config-path.ts) · [test](../../server/install-config-path.test.ts)
 - [integration-branch.ts](../../server/integration-branch.ts) · [test](../../server/integration-branch.test.ts)
+- [intent-reader-deps.ts](../../server/intent-reader-deps.ts)
 - [internal-api.ts](../../server/internal-api.ts) · [test](../../server/internal-api.test.ts)
 - [jira-router.ts](../../server/jira-router.ts) · [test](../../server/jira-router.test.ts)
 - [legacy-migration.ts](../../server/legacy-migration.ts) · [test](../../server/legacy-migration.test.ts)
@@ -1619,6 +1620,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [harness-failure.ts](../../server/modules/harness/runtime/harness-failure.ts)
 - [harness-hosts.ts](../../server/modules/harness/runtime/harness-hosts.ts)
 - [intent-service.ts](../../server/modules/harness/runtime/intent-service.ts) · [test](../../server/modules/harness/runtime/intent-service.test.ts)
+- [plan-auto-check-runs.ts](../../server/modules/harness/runtime/plan-auto-check-runs.ts)
+- [plan-auto-check-service.ts](../../server/modules/harness/runtime/plan-auto-check-service.ts) · [test](../../server/modules/harness/runtime/plan-auto-check-service.test.ts)
 - [plan-service.ts](../../server/modules/harness/runtime/plan-service.ts) · [test](../../server/modules/harness/runtime/plan-service.test.ts)
 - [pure-model.ts](../../server/modules/harness/runtime/pure-model.ts) · [test](../../server/modules/harness/runtime/pure-model.test.ts)
 - [rail-ports.ts](../../server/modules/harness/runtime/rail-ports.ts) · [test](../../server/modules/harness/runtime/rail-ports.test.ts)

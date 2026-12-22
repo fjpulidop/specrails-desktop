@@ -327,6 +327,8 @@ person's. Answers: `200` done; `404`/`409` refused with a reason
 | GET | `/spec-chains` | Chains of Specs |
 | GET/PUT/DELETE | `/spec-chains/:chainId` | Read, change, remove a chain |
 | POST | `/spec-chains` | Create a chain |
+| POST | `/spec-chains/:chainId/auto-check` | Settle and save every Intent of the plan, one after another (answers 202 and goes on; `chain.autoCheck` has its progress) |
+| POST | `/spec-chains/:chainId/auto-check/stop` | Stop it; what it saved stays |
 | POST | `/spec-chains/:chainId/launch` / `hold` | Start or hold a chain |
 | GET | `/conversations/:conversationId/plan` | The chain a mission planned, or `null` |
 

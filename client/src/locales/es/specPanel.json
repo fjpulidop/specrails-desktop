@@ -497,6 +497,20 @@
     "planHint_one": "{{count}} Intent sin guardar todavía.",
     "planHint_other": "{{count}} Intents sin guardar todavía.",
     "nextIntent": "Siguiente Intent: #{{id}} {{title}}",
+    "autoCheck": {
+      "start": "Auto Check de los {{count}}",
+      "explain": "Recorre todos los Intents del plan, uno tras otro, y guarda cada uno: acepta los criterios, deja las preguntas al agente y usa las sugerencias del lector. No lanza el plan.",
+      "running": "Auto Check · Spec {{position}} de {{total}}",
+      "pass": "pasada {{pass}} de {{max}}",
+      "needsYou": "Te necesita",
+      "end": {
+        "done": "Auto Check recorrió todo el plan.",
+        "stopped": "Paraste Auto Check. Lo que guardó se queda.",
+        "failed": "Auto Check se paró: Specrails no pudo leer un Intent. No es por nada que hayas hecho."
+      },
+      "left_one": "Queda {{count}} Intent para ti: {{specs}}.",
+      "left_other": "Quedan {{count}} Intents para ti: {{specs}}."
+    },
     "empty": "Esta cadena no tiene ninguna Spec todavía.",
     "launch": "Lanzar…",
     "launchAgain": "Lanzar de nuevo",

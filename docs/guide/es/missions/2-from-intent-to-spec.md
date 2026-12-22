@@ -44,6 +44,8 @@ Cada señal aparece junto a lo que afecta. **Usar la sugerencia**, **Añadir com
 
 Necesita un título, un problema, un resultado y al menos un criterio (y los repositorios, si hay varios). **Parar** lo detiene, y editar el Intent también; lo que ya había resuelto se queda. Si algo no se puede resolver sin ti, se para y te lo dice. Al terminar enumera los criterios que reescribió o añadió y las preguntas que dejó al agente: míralos antes de construir, porque aún no los has leído.
 
+En un plan con varios Intents, **Auto Check de los N** hace lo mismo con todos, en orden, y guarda cada uno. Si uno te necesita, lo deja y sigue con el siguiente; **Parar** detiene todo el recorrido. Al final, cada fila dice qué se resolvió en esa Spec. Nunca lanza el plan.
+
 ## Guárdalo
 
 **Antes de poder guardarlo** enumera lo que falta: un título, un problema, un resultado, al menos un criterio, criterios a la espera de que los aceptes, preguntas ni respondidas ni dejadas al agente, y señales del lector sin resolver. Cuando no falta nada, **Guardar como Spec**.

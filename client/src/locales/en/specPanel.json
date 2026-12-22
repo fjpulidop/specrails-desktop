@@ -497,6 +497,20 @@
     "planHint_one": "{{count}} Intent is not saved yet.",
     "planHint_other": "{{count}} Intents are not saved yet.",
     "nextIntent": "Next Intent: #{{id}} {{title}}",
+    "autoCheck": {
+      "start": "Auto Check all {{count}}",
+      "explain": "Goes through every Intent of the plan, one after another, and saves each one: criteria accepted, questions left to the agent, the reader's suggestions taken. It does not launch the plan.",
+      "running": "Auto Check · Spec {{position}} of {{total}}",
+      "pass": "pass {{pass}} of {{max}}",
+      "needsYou": "Needs you",
+      "end": {
+        "done": "Auto Check went through the whole plan.",
+        "stopped": "You stopped Auto Check. What it saved stays.",
+        "failed": "Auto Check stopped: Specrails could not read an Intent. Nothing you did caused it."
+      },
+      "left_one": "{{count}} Intent is left for you: {{specs}}.",
+      "left_other": "{{count}} Intents are left for you: {{specs}}."
+    },
     "empty": "No Spec in this chain yet.",
     "launch": "Launch…",
     "launchAgain": "Launch again",

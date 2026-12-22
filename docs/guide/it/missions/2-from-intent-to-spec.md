@@ -44,6 +44,8 @@ Ogni segnalazione sta accanto a ciò che riguarda. **Usa il suggerimento**, **Ag
 
 Servono un titolo, un problema, un risultato e almeno un criterio (e i repository, se sono più di uno). **Ferma** lo interrompe, e così una modifica all'Intent; ciò che era risolto resta. Se qualcosa non si può risolvere senza di te, si ferma e lo dice. Alla fine elenca i criteri riscritti o aggiunti e le domande lasciate all'agente: guardali prima di costruire, perché non li hai ancora letti.
 
+In un piano con più Intent, **Auto Check di tutti** fa lo stesso con ognuno, in ordine, e li salva. Se uno ha bisogno di te, lo lascia e passa al successivo; **Ferma** interrompe tutto il percorso. Poi ogni riga dice che cosa è stato risolto in quella Spec. Non avvia mai il piano.
+
 ## Salvarlo
 
 **Prima di poterlo salvare** elenca ciò che manca: un titolo, un problema, un risultato, almeno un criterio, criteri in attesa della tua accettazione, domande né risposte né lasciate all’agente, e segnalazioni del lettore non risolte. Quando non manca nulla, **Salva come Spec**.

@@ -14,9 +14,7 @@ import { DEFAULT_SPEC_RULES } from './modules/specs/domain/spec-record'
 import { projectHomeDir } from './install-config-path'
 import { refuseDuringAutoCheck, shownAutoCheck, startAutoCheck, stopAutoCheck } from './modules/harness/runtime/auto-check-service'
 import { HarnessFailure, checkIntent, presentIntent, saveIntent, type IntentStanding, type ReaderDeps } from './modules/harness/runtime/intent-service'
-import { runPureModel } from './modules/harness/runtime/pure-model'
-import { getAgentConversation } from './modules/agents/runtime/agent-store'
-import { PROVIDER_DEFAULT_MODEL } from './modules/specs/runtime/spec-models'
+import { intentReaderDeps } from './intent-reader-deps'
 import { requireParsedTicketIdParam } from './project-router-tickets-shared'
 import type { LocalTicket, SpecRecordUpdatedMessage, TicketCreatedMessage, TicketUpdatedMessage } from './types'
 import type { ProjectRoutesDeps } from './project-router-helpers'
@@ -68,12 +66,7 @@ export function registerTicketRecordRoutes(deps: ProjectRoutesDeps): void {
   }
   const text = (value: unknown): string => typeof value === 'string' ? value : ''
   /** The reader runs with the provider and model of the conversation that defines the Intent, or the project's. */
-  const readerDeps = (req: Request, record: SpecRecord): ReaderDeps => {
-    const { project } = ctx(req)
-    const conversation = record.conversationId ? getAgentConversation(registry.desktopDb, record.conversationId) : undefined
-    const provider = conversation?.provider ?? (project as { provider?: string }).provider ?? 'claude'
-    return { runModel: runPureModel, projectId: project.id, project: { slug: project.slug, path: project.path }, provider, model: conversation?.model ?? PROVIDER_DEFAULT_MODEL[provider] ?? 'sonnet' }
-  }
+  const readerDeps = (req: Request, record: SpecRecord): ReaderDeps => intentReaderDeps(registry.desktopDb, ctx(req).project, record)
   const standing = (req: Request, outcome: IntentStanding) => ({ ...view(req, outcome.record, true), missing: outcome.missing, marks: outcome.marks, read: outcome.read, ...(outcome.usage ? { usage: outcome.usage } : {}) })
   const actor = (value: unknown): 'agent' | 'person' => value === 'agent' ? 'agent' : 'person'
 

@@ -44,6 +44,8 @@ Each mark sits next to what it affects. **Use the suggestion**, **Add as a crite
 
 It needs a title, a problem, an outcome and at least one criterion (and the repositories, when there are several). **Stop** ends it, and so does editing the Intent; what it had settled stays. If something cannot be settled without you, it stops and says so. At the end it lists the criteria it reworded or added and the questions it left to the agent: look at them before you build, because you have not read them yet.
 
+In a plan with several Intents, **Auto Check all** does the same with every one, in order, and saves each. An Intent that needs you is left and it goes on with the next; **Stop** ends the whole walk. Each row then says what was settled in that Spec. It never launches the plan.
+
 ## Save it
 
 **Before it can be saved** lists what is missing: a title, a problem, an outcome, at least one criterion, criteria waiting for your acceptance, questions neither answered nor left to the agent, and reader's marks not settled. When nothing is missing, **Save as Spec**.

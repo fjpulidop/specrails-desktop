@@ -44,6 +44,8 @@ Chaque remarque se place à côté de ce qu'elle concerne. **Utiliser la suggest
 
 Il lui faut un titre, un problème, un résultat et au moins un critère (et les dépôts, s'il y en a plusieurs). **Arrêter** l'interrompt, tout comme une modification de l'Intent ; ce qui était réglé reste. Si quelque chose ne peut pas être réglé sans vous, il s'arrête et le dit. À la fin, il liste les critères reformulés ou ajoutés et les questions laissées à l'agent : regardez-les avant de construire, car vous ne les avez pas encore lus.
 
+Dans un plan avec plusieurs Intents, **Auto Check des N** fait de même avec tous, dans l'ordre, et enregistre chacun. Si l'un a besoin de vous, il le laisse et passe au suivant ; **Arrêter** met fin à tout le parcours. Chaque ligne indique ensuite ce qui a été réglé dans cette Spec. Il ne lance jamais le plan.
+
 ## L'enregistrer
 
 **Avant de pouvoir l'enregistrer** liste ce qui manque : un titre, un problème, un résultat, au moins un critère, des critères en attente de votre accord, des questions ni répondues ni laissées à l'agent, et des remarques du lecteur non réglées. Quand rien ne manque, **Enregistrer comme Spec**.

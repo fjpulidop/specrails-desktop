@@ -497,6 +497,20 @@
     "planHint_one": "{{count}} Intent n’est pas encore enregistré.",
     "planHint_other": "{{count}} Intents ne sont pas encore enregistrés.",
     "nextIntent": "Intent suivant : #{{id}} {{title}}",
+    "autoCheck": {
+      "start": "Auto Check des {{count}}",
+      "explain": "Parcourt tous les Intents du plan, l'un après l'autre, et enregistre chacun : critères acceptés, questions laissées à l'agent, suggestions du lecteur appliquées. Il ne lance pas le plan.",
+      "running": "Auto Check · Spec {{position}} sur {{total}}",
+      "pass": "passe {{pass}} sur {{max}}",
+      "needsYou": "A besoin de vous",
+      "end": {
+        "done": "Auto Check a parcouru tout le plan.",
+        "stopped": "Vous avez arrêté Auto Check. Ce qu'il a enregistré reste.",
+        "failed": "Auto Check s'est arrêté : Specrails n'a pas pu lire un Intent. Vous n'y êtes pour rien."
+      },
+      "left_one": "Il vous reste {{count}} Intent : {{specs}}.",
+      "left_other": "Il vous reste {{count}} Intents : {{specs}}."
+    },
     "empty": "Cette chaîne n’a encore aucune Spec.",
     "launch": "Lancer…",
     "launchAgain": "Relancer",

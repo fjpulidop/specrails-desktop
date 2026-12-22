@@ -23,14 +23,15 @@ export function PlanPanel({ projectId, chain, conversationId, className }: { pro
   const [chosen, setChosen] = useState<number | null>(null)
   const has = (id: number | null | undefined): id is number => id !== null && id !== undefined && chain.members.some((member) => member.id === id)
   const kept = chain.state === 'draft' ? chain.members.find((member) => member.id === lastIntent.get(plan) && (member.state === 'intent' || member.state === 'saved'))?.id : undefined
-  // Until the person picks one: the Intent they were on, the first step that still needs them, else the one being built.
-  const first = kept ?? chain.members.find((member) => member.state === 'intent')?.id ?? chain.current ?? chain.members[0]?.id ?? null
+  const walked = chain.autoCheck?.state === 'running' ? chain.autoCheck.current : undefined
+  // Until the person picks one: the Intent Auto Check is on while it goes through the plan, the one they were on, the first step that still needs them, else the one being built.
+  const first = (has(walked) ? walked : undefined) ?? kept ?? chain.members.find((member) => member.state === 'intent')?.id ?? chain.current ?? chain.members[0]?.id ?? null
   const shown = has(chosen) ? chosen : first
   const index = chain.members.findIndex((member) => member.id === shown)
   const state = chain.members[index]?.state
   useEffect(() => { if (shown !== null && state === 'intent') lastIntent.set(plan, shown) }, [plan, shown, state])
   // The next one in the order of the plan, then any left before it.
-  const next = state === 'saved' ? [...chain.members.slice(index + 1), ...chain.members.slice(0, index)].find((member) => member.state === 'intent') : undefined
+  const next = state === 'saved' && walked === undefined ? [...chain.members.slice(index + 1), ...chain.members.slice(0, index)].find((member) => member.state === 'intent') : undefined
   return (
     <div className={className} data-testid="spec-plan-panel" data-chain-id={chain.id}>
       <ChainCard projectId={projectId} chain={chain} conversationId={conversationId} onOpenSpec={setChosen} selectedSpecId={shown} className="-mx-3" />

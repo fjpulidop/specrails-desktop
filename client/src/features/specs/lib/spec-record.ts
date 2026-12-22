@@ -215,6 +215,18 @@ export interface ChainMember {
   waitsFor?: number
   /** How its rail stands, while it is on one: a delivered Spec still watching its checks is not done. */
   standing?: RailStanding
+  /** How its last Auto Check went, until it is built. */
+  autoCheck?: Pick<AutoCheck, 'state' | 'pass' | 'maxPasses' | 'reason'> & { settled: Partial<Record<AutoCheckChange['kind'], number>> }
+}
+/** Auto Check of a whole plan: the one that runs, or how the last one ended since Specrails opened. */
+interface PlanAutoCheck {
+  state: 'running' | 'done' | 'stopped' | 'failed'
+  startedAt: string
+  total: number
+  done: number
+  current?: number
+  /** What it left as an Intent, for the person. */
+  left: number[]
 }
 export interface SpecChain {
   id: string
@@ -239,6 +251,7 @@ export interface SpecChain {
   doneAt?: string
   branch?: string
   prUrl?: string
+  autoCheck?: PlanAutoCheck
   members: ChainMember[]
 }
 export function chainRunState(standing: ChainStanding): RunState {

@@ -497,6 +497,20 @@
     "planHint_one": "还有 {{count}} 个 Intent 未保存。",
     "planHint_other": "还有 {{count}} 个 Intent 未保存。",
     "nextIntent": "下一个 Intent：#{{id}} {{title}}",
+    "autoCheck": {
+      "start": "自动检查全部 {{count}} 个",
+      "explain": "依次处理计划中的每个 Intent 并逐个保存：接受标准，把问题留给代理，采用阅读者的建议。不会启动计划。",
+      "running": "自动检查 · 第 {{position}} 个 Spec，共 {{total}} 个",
+      "pass": "第 {{pass}} 轮，共 {{max}} 轮",
+      "needsYou": "需要你处理",
+      "end": {
+        "done": "自动检查已处理完整个计划。",
+        "stopped": "你停止了自动检查。已保存的内容会保留。",
+        "failed": "自动检查已停止：Specrails 无法读取某个 Intent。这不是你的操作造成的。"
+      },
+      "left_one": "还有 {{count}} 个 Intent 需要你处理：{{specs}}。",
+      "left_other": "还有 {{count}} 个 Intent 需要你处理：{{specs}}。"
+    },
     "empty": "这条链还没有 Spec。",
     "launch": "启动…",
     "launchAgain": "再次启动",

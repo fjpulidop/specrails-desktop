@@ -52,6 +52,8 @@ export const specChainsStore = {
   /** A chain changed, or was dissolved (`chain` null). */
   apply(projectId: string, chainId: string, chain: SpecChain | null): void {
     const target = entry(projectId)
+    // The read under way may have left before this change, and would bring back what it replaces: read once more after it.
+    if (target.loading) target.again = true
     if (!target.loaded) return
     const rest = target.chains.filter((item) => item.id !== chainId)
     if (!chain) { publish(target, rest); return }

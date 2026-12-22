@@ -55,6 +55,20 @@ describe('the chains of a project, as every surface holds them', () => {
     expect(reads).toBe(3)
   })
 
+  it('does not keep an older read over a change that arrived while it was under way', async () => {
+    await specChainsStore.ensure('p1')
+    release = () => undefined
+    // This read left with the chain as it was.
+    const running = specChainsStore.reload('p1')
+    held = [chainOf({ name: 'Ended' })]
+    specChainsStore.apply('p1', 'K1', held[0]!)
+    const first = release as () => void
+    release = null
+    first()
+    await running
+    await vi.waitFor(() => expect([reads, specChainsStore.read('p1')[0]!.name]).toEqual([3, 'Ended']))
+  })
+
   it('reads an answer that is not a list as no chains, and keeps what it had when a read fails', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({})))
     await specChainsStore.ensure('p1')

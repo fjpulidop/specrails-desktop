@@ -497,6 +497,20 @@
     "planHint_one": "{{count}} Intent ist noch nicht gespeichert.",
     "planHint_other": "{{count}} Intents sind noch nicht gespeichert.",
     "nextIntent": "Nächster Intent: #{{id}} {{title}}",
+    "autoCheck": {
+      "start": "Auto Check für alle {{count}}",
+      "explain": "Geht alle Intents des Plans nacheinander durch und speichert jeden: Kriterien akzeptiert, Fragen dem Agenten überlassen, Vorschläge des Lesers übernommen. Den Plan startet er nicht.",
+      "running": "Auto Check · Spec {{position}} von {{total}}",
+      "pass": "Durchgang {{pass}} von {{max}}",
+      "needsYou": "Braucht dich",
+      "end": {
+        "done": "Auto Check ist den ganzen Plan durchgegangen.",
+        "stopped": "Du hast Auto Check gestoppt. Was gespeichert ist, bleibt.",
+        "failed": "Auto Check hat angehalten: Specrails konnte einen Intent nicht lesen. Das liegt nicht an dir."
+      },
+      "left_one": "{{count}} Intent bleibt für dich: {{specs}}.",
+      "left_other": "{{count}} Intents bleiben für dich: {{specs}}."
+    },
     "empty": "Diese Kette hat noch keine Spec.",
     "launch": "Starten…",
     "launchAgain": "Erneut starten",

@@ -37,6 +37,15 @@ describe('the plan of a conversation', () => {
     expect(screen.queryByTestId('plan-next-intent')).toBeNull()
   })
 
+  it('goes along with Auto Check through the plan, and offers nothing else meanwhile', () => {
+    const { rerender } = render(plan('K5', [[11, 'intent'], [12, 'intent']], { autoCheck: { state: 'running', startedAt: '', total: 2, done: 0, current: 11, left: [] } }))
+    rerender(plan('K5', [[11, 'saved'], [12, 'intent']], { autoCheck: { state: 'running', startedAt: '', total: 2, done: 1, current: 12, left: [] } }))
+    expect(shown()).toBe('12')
+    rerender(plan('K5', [[11, 'saved'], [12, 'saved']], { autoCheck: { state: 'done', startedAt: '', total: 2, done: 2, left: [] } }))
+    expect(shown()).toBe('12')
+    expect(screen.queryByTestId('plan-next-intent')).toBeNull()
+  })
+
   it('follows the Spec being built once the chain runs', () => {
     const { rerender } = render(plan('K4', [[11, 'intent'], [12, 'saved']]))
     rerender(plan('K4', [[11, 'saved'], [12, 'building']], { state: 'running', current: 12 }))

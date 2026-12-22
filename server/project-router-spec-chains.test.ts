@@ -12,6 +12,7 @@ import type { ProjectRegistry, ProjectContext } from './project-registry'
 import { applyReaderPass, saveSpec } from './modules/specs/domain/spec-record'
 import { readSpecRecord, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
 import { projectHomeDir } from './install-config-path'
+import * as pureModel from './modules/harness/runtime/pure-model'
 
 // Chains of Specs over HTTP: the person's routes.
 
@@ -64,6 +65,23 @@ afterEach(() => {
 })
 
 describe('chains of Specs', () => {
+  it('have every Intent of a plan settled and saved, one after another, and say how far it is', async () => {
+    const ids = [await spec('One', false), await spec('Two', false)]
+    // A model that marks nothing.
+    vi.spyOn(pureModel, 'runPureModel').mockImplementation(async () => ({ text: '{"marks":[]}', model: 'm', provider: 'claude', costUsd: 0, costEstimated: false, tokensIn: 1, tokensOut: 1, durationMs: 1 }))
+    const { id } = (await request(app).post(`${api}/spec-chains`).send({ name: 'Plan', specs: ids })).body.chain
+    spentLimit = SPENT_LIMIT
+    expect((await request(app).post(`${api}/spec-chains/${id}/auto-check`)).status).toBe(409)
+    spentLimit = null
+    const started = await request(app).post(`${api}/spec-chains/${id}/auto-check`)
+    expect([started.status, started.body.chain.autoCheck.state]).toEqual([202, 'running'])
+    await vi.waitFor(async () => expect((await request(app).get(`${api}/spec-chains/${id}`)).body.chain).toMatchObject({ state: 'draft', autoCheck: { state: 'done', left: [] }, members: [{ state: 'saved' }, { state: 'saved' }] }))
+    expect(frames('spec_chain_updated').at(-1)!.chain.autoCheck.state).toBe('done')
+    expect((await request(app).post(`${api}/spec-chains/${id}/auto-check/stop`)).status).toBe(200)
+    expect((await request(app).post(`${api}/spec-chains/${id}/auto-check`)).body.error).toBe('invalid-state')
+    expect((await request(app).post(`${api}/spec-chains/K99/auto-check`)).status).toBe(404)
+  })
+
   it('are put together, read, renamed and reordered, and every change is announced', async () => {
     const first = await spec('Export customers'), second = await spec('Import customers', false)
     expect((await request(app).get(`${api}/spec-chains`)).body).toEqual({ chains: [] })

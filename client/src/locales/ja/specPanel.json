@@ -497,6 +497,20 @@
     "planHint_one": "保存されていない Intent が {{count}} 件あります。",
     "planHint_other": "保存されていない Intent が {{count}} 件あります。",
     "nextIntent": "次の Intent: #{{id}} {{title}}",
+    "autoCheck": {
+      "start": "{{count}} 件すべてを自動チェック",
+      "explain": "プランのすべての Intent を順番に処理して保存します。基準を承認し、質問はエージェントに任せ、読み手の提案を採用します。プランは開始しません。",
+      "running": "自動チェック · Spec {{position}}/{{total}}",
+      "pass": "{{pass}}/{{max}} 回目",
+      "needsYou": "あなたの対応が必要",
+      "end": {
+        "done": "自動チェックがプラン全体を処理しました。",
+        "stopped": "自動チェックを停止しました。保存済みのものは残ります。",
+        "failed": "自動チェックが停止しました。Specrails が Intent を読めませんでした。あなたの操作が原因ではありません。"
+      },
+      "left_one": "あなたに残された Intent は {{count}} 件です: {{specs}}。",
+      "left_other": "あなたに残された Intent は {{count}} 件です: {{specs}}。"
+    },
     "empty": "このチェーンにはまだ Spec がありません。",
     "launch": "開始…",
     "launchAgain": "もう一度開始",

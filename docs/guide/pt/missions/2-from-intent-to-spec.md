@@ -44,6 +44,8 @@ O **Auto Check** resolve tudo por si, passagem após passagem, até guardar a Sp
 
 Precisa de um título, um problema, um resultado e pelo menos um critério (e dos repositórios, se houver vários). **Parar** interrompe-o, e editar o Intent também; o que já tinha resolvido fica. Se algo não puder ser resolvido sem si, para e diz-lho. No fim lista os critérios que reescreveu ou acrescentou e as perguntas que deixou ao agente: veja-os antes de construir, porque ainda não os leu.
 
+Num plano com vários Intents, **Auto Check dos N** faz o mesmo com todos, por ordem, e guarda cada um. Se um precisar de si, deixa-o e segue para o próximo; **Parar** termina todo o percurso. Depois, cada linha diz o que foi resolvido nessa Spec. Nunca lança o plano.
+
 ## Guardá-lo
 
 **Antes de o poder guardar** lista o que falta: um título, um problema, um resultado, pelo menos um critério, critérios à espera da sua aceitação, perguntas nem respondidas nem deixadas ao agente, e marcas do leitor por resolver. Quando não faltar nada, **Guardar como Spec**.
