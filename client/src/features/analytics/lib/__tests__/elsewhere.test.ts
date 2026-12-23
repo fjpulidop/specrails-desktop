@@ -78,7 +78,7 @@ describe('the spending of the app with what the other computers spent', () => {
   const app: DesktopAnalyticsResponse = {
     period: { label: 'Last 7 days', from: null, to: null },
     kpi: { totalCostUsd: 5, estimatedCostUsd: 0, includesEstimated: false, pricedRuns: 2, unpricedRuns: 0, costToday: 1, estimatedCostToday: 0, pricedTodayRuns: 1, unpricedTodayRuns: 0 },
-    projectBreakdown: [{ projectId: 'shop', projectName: 'Shop', totalCostUsd: 4 }, { projectId: 'notes', projectName: 'Notes', totalCostUsd: 1 }],
+    projectBreakdown: [{ projectId: 'shop', projectName: 'Shop', totalCostUsd: 4 }, { projectId: 'notes', projectName: 'Notes', totalCostUsd: 1, agentTurns: 3 }],
     costTimeline: [{ date: '2026-10-04', costUsd: 4 }, { date: '2026-10-05', costUsd: 1 }],
     byCategory: [{ category: 'implementation', ...spent(5, 2) }],
   } as DesktopAnalyticsResponse
@@ -88,6 +88,7 @@ describe('the spending of the app with what the other computers spent', () => {
     const all = appWithElsewhere({ ...app, elsewhere: { ...theirs, today: spent(2, 2, { estimatedCostUsd: 2, unpricedCount: 1 }), byProject: [{ projectId: 'notes', ...spent(10, 5, { estimatedCostUsd: 2, unpricedCount: 1 }) }] } })
     expect(all.kpi).toEqual({ totalCostUsd: 15, estimatedCostUsd: 2, includesEstimated: true, pricedRuns: 6, unpricedRuns: 1, costToday: 3, estimatedCostToday: 2, pricedTodayRuns: 2, unpricedTodayRuns: 1 })
     expect(all.projectBreakdown.map(({ projectId, totalCostUsd }) => [projectId, totalCostUsd])).toEqual([['notes', 11], ['shop', 4]])
+    expect(all.projectBreakdown[0]!.agentTurns).toBeUndefined()
     expect(all.costTimeline.map(({ date, costUsd }) => [date, costUsd])).toEqual([['2026-10-01', 8], ['2026-10-04', 4], ['2026-10-05', 3]])
     expect(all.byCategory!.map(({ category, costUsd }) => [category, costUsd])).toEqual([['missions', 8], ['implementation', 7]])
     expect(appWithElsewhere(app)).toBe(app)

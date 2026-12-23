@@ -86,7 +86,8 @@ export function appWithElsewhere(data: DesktopAnalyticsResponse): DesktopAnalyti
     },
     projectBreakdown: data.projectBreakdown.map((project) => {
       const other = elsewhere.byProject.find(({ projectId }) => projectId === project.projectId)
-      return other ? { ...project, totalCostUsd: project.totalCostUsd + other.costUsd, estimatedCostUsd: (project.estimatedCostUsd ?? 0) + other.estimatedCostUsd, pricedRuns: (project.pricedRuns ?? 0) + priced(other), unpricedRuns: (project.unpricedRuns ?? 0) + other.unpricedCount } : project
+      // How many turns of the agent the others had is not told: a count of this computer would not go with a cost of all.
+      return other ? { ...project, agentTurns: undefined, totalCostUsd: project.totalCostUsd + other.costUsd, estimatedCostUsd: (project.estimatedCostUsd ?? 0) + other.estimatedCostUsd, pricedRuns: (project.pricedRuns ?? 0) + priced(other), unpricedRuns: (project.unpricedRuns ?? 0) + other.unpricedCount } : project
     }).sort((a, b) => b.totalCostUsd - a.totalCostUsd),
     costTimeline: joined(data.costTimeline, elsewhere.byDay, (day, other) => day.date === other.date, ({ date }) => ({ date, costUsd: 0 }),
       (day, other) => ({ ...day, costUsd: day.costUsd + other.costUsd, estimatedCostUsd: (day.estimatedCostUsd ?? 0) + other.estimatedCostUsd, ...unpriced((day.unpricedCount ?? 0) + other.unpricedCount) }),

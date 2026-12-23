@@ -122,6 +122,15 @@ describe('BudgetCard', () => {
     expect(within(details).getByLabelText('Project weekly limit (USD)')).toBeInTheDocument()
   })
 
+  it('under a plan, says it of the turns and of the dollar limits, never of the meters, which are of the whole plan', async () => {
+    usage = { providers: [{ providerId: 'claude', availability: 'available', plan: 'max', spend: null, windows: [{ label: 'weekly', usedPercent: 85 }] }] }
+    project.onlyThisComputer = true
+    render(<BudgetCard projectId="p1" />)
+    expect(within(await screen.findByTestId('budget-plan-limits')).getByTestId('budget-turns-here')).toHaveTextContent('This computer')
+    expect(within(screen.getByTestId('budget-caps-metered')).getByTestId('budget-only-here')).toBeInTheDocument()
+    expect(screen.getAllByTestId('budget-only-here')).toHaveLength(1)
+  })
+
   it('names each provider once when several plan providers have usage windows', async () => {
     ;(project.spend as Record<string, unknown>).week = period(42, [
       { provider: 'claude', usd: 20, estimatedUsd: 0, invocations: 2, turns: 10 },

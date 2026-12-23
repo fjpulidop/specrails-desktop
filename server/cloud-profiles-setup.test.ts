@@ -246,7 +246,9 @@ describe('switched on', () => {
     const csv = (await request(here.http).get('/api/projects/shop/analytics/export?format=csv&period=7d')).text
     expect(csv).toContain('# Other computers\ncomputer,count,costUsd,estimatedCostUsd,tokens\nPC,2,7,0,5')
 
-    await here.cloud.leave(cloudId)
+    said = []; await here.cloud.leave(cloudId)
+    // An analytics page that is open asks again, and is of this computer alone.
+    expect(said).toContainEqual({ type: 'spending.invalidated', projectId: 'shop' })
     expect((await get('/projects/shop/spending'))).not.toHaveProperty('elsewhere'); expect(await get('/projects/shop/budget')).not.toHaveProperty('onlyThisComputer')
   })
   it('stops with a round under way, asks for nothing more, and loses nothing', async () => {
