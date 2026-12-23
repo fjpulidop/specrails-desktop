@@ -131,7 +131,7 @@ function ThereSays({ where: { check, refusal, askAgain, engine, setEngine }, com
     )
   }
   const { missing: { tools, variables, repositories, unchecked }, places, agents } = found
-  const lacks = [...tools.map(({ name }) => name), ...variables, ...repositories]
+  const lacks = [...tools.map(({ name, why }) => (why === 'signed_out' || why === 'too_old' ? `${name} (${t(`missing.why.${why}`)})` : name)), ...variables, ...repositories]
   const lines = [
     found.item === 'missing' ? t('orders.where.item.missing') : found.item === 'here' && !isHolder ? t('orders.where.item.here') : '',
     lacks.length ? t('orders.where.lacks', { names: lacks.join(', ') }) : unchecked ? '' : t('orders.where.nothingMissing'),

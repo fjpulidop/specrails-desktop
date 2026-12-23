@@ -163,7 +163,7 @@ describe('where a Spec is built', () => {
     await waitFor(() => expect(orders.sent).toEqual([{ ...ofSpec, kind: 'check' }]))
     act(() => orders.settle({ state: 'done', check: { ...CHECK, missing: { tools: [{ id: 'node', name: 'Node.js', why: 'too_old' }], variables: ['API_KEY'], repositories: [] }, places: { total: 2, taken: 2 } } }))
     const says = await screen.findByTestId('where-says')
-    for (const words of ['Missing there: Node.js, API_KEY.', 'It is building all it can at once', 'Claude Code', 'Big']) expect(says).toHaveTextContent(words)
+    for (const words of ['Missing there: Node.js (Version too old), API_KEY.', 'It is building all it can at once', 'Claude Code', 'Big']) expect(says).toHaveTextContent(words)
     expect(dialog).toHaveTextContent('There it is built with nobody present, and it counts in that computer\'s spending.')
     fireEvent.click(screen.getByTestId('agent-runtime-selector'))
     fireEvent.click(await screen.findByRole('button', { name: 'Small' }))
