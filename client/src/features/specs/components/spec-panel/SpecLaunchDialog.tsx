@@ -10,7 +10,7 @@ import { specApi } from '../../lib/spec-record-api'
 import type { SpecRuleName, SpecRules, SpecStanding } from '../../lib/spec-record'
 import { Switch } from '../../../../components/ui/switch'
 import { applyRules, applyRulesToProject, rulesAreValid, SpecRulesEditor } from './SpecRulesEditor'
-import { conversationForSpec } from './spec-conversation'
+import { startInConversation } from './spec-conversation'
 import { useSpecAction } from './spec-actions'
 
 const REST: readonly SpecRuleName[] = ['machine', 'keepTheBar', 'personOnly', 'noProgress', 'specrailsFailure']
@@ -49,8 +49,7 @@ export function SpecLaunchDialog({ open, onOpenChange, projectId, standing, conv
       // Without the project's rules there is nothing to go back to: what moved is set for this Spec.
       else await applyRules(projectId, record.id, standing.rules, rules, project ?? standing.rules, project ? changed : new Set())
       if (purpose === 'rules') { onOpenChange(false); return }
-      const conversation = await conversationForSpec(projectId, record, conversationId)
-      await specApi.start(projectId, record.id, 'alone', conversation)
+      const conversation = await startInConversation(projectId, record, 'alone', conversationId)
       onOpenChange(false)
       onStarted?.(conversation)
     })

@@ -36,7 +36,8 @@ export function fakeServer(standing: () => SpecStanding, answer: (call: Call) =>
     const call: Call = { method, path, body: init?.body ? JSON.parse(String(init.body)) : undefined }
     if (method !== 'GET') calls.push(call)
     const given = answer(call)
-    return json(given?.status ?? 200, given?.body ?? {})
+    // A start answers the Spec as it is now: with the conversation that builds it.
+    return json(given?.status ?? 200, given?.body ?? (path.endsWith('/build/start') ? { record: standing().record, summary: standing().summary, created: true } : {}))
   }))
   return { calls }
 }

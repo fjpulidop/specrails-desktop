@@ -15,7 +15,7 @@ import { PRIMARY_ACTION, RunPrimaryButton } from '../../../missions/components/r
 import { specApi, untilDone } from '../../lib/spec-record-api'
 import { personTasks, type PersonTask, type SpecStanding } from '../../lib/spec-record'
 import { stopWords } from './spec-words'
-import { conversationForSpec } from './spec-conversation'
+import { startInConversation } from './spec-conversation'
 import { useSpecAction } from './spec-actions'
 
 function Task({ state, children, actions, testId }: { state: 'review' | 'blocked' | 'needs-input'; children: ReactNode; actions: ReactNode; testId: string }) {
@@ -55,9 +55,7 @@ export function SpecPersonTasks({ projectId, standing, conversationId, onChanged
   }
   const resumeLive = (): void => {
     void run('resume', async () => {
-      const conversation = await conversationForSpec(projectId, record, conversationId)
-      await specApi.start(projectId, record.id, 'live', conversation)
-      onStarted?.(conversation)
+      onStarted?.(await startInConversation(projectId, record, 'live', conversationId))
     })
   }
   const spinner = (name: string): ReactNode => busy === name ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : null
