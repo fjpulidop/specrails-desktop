@@ -235,6 +235,16 @@ describe('whom it accepts them from', () => {
     expect(await said(order())).toMatchObject({ code: 'not_accepted' })
     expect(ran).toEqual([])
   })
+  it('is over for what waits in hand when that computer is removed meanwhile, before anything else notices', async () => {
+    let finish!: () => void
+    comesOut = ({ kind }) => kind === 'spec.start' ? new Promise(resolve => { finish = () => resolve({ v: 1, state: 'done' }) }) : Promise.resolve({ v: 1, state: 'done' })
+    await runner.receive([await send(order({ kind: 'spec.start' })), await send(order({ kind: 'spec.discard' }))])
+    await vi.waitFor(() => expect(ran).toHaveLength(1))
+    trusted = []
+    finish()
+    await runner.idle()
+    expect(ran.map(({ kind }) => kind)).toEqual(['spec.start'])
+  })
 })
 
 describe('how many', () => {
@@ -336,6 +346,23 @@ describe('how it ended', () => {
   })
 })
 
+describe('an answer that cannot be told as it is', () => {
+  const check = (models: number): OrderReply['check'] => ({ app: '1', item: 'free', missing: { tools: [], variables: [], repositories: [] }, places: { total: 1, taken: 0 }, agents: [1, 2, 3].map(agent => ({ id: `${agent}`, name: 'Agent', efforts: [], models: Array.from({ length: models }, (_, model) => ({ id: `${model}`.padEnd(200, 'x'), name: 'M'.repeat(200) })) })) })
+  it('still says how it ended when it has something that no answer has', async () => {
+    comesOut = async () => ({ v: 1, state: 'done', detail: 'x'.repeat(501) })
+    expect(await said(order())).toEqual({ v: 1, state: 'done' })
+    comesOut = async () => ({ v: 1, state: 'refused', code: 'two words' })
+    expect(await said(order())).toEqual({ v: 1, state: 'refused', code: 'refused' })
+  })
+  it('says that there is too much to tell, and the ones after it go on', async () => {
+    comesOut = async () => ({ v: 1, state: 'done', check: check(100) })
+    expect(await said(order({ kind: 'check', seen: undefined }))).toMatchObject({ state: 'failed', detail: expect.any(String) })
+    comesOut = async () => ({ v: 1, state: 'done', check: check(20) })
+    expect(await said(order({ kind: 'check', seen: undefined }))).toMatchObject({ state: 'done', check: { app: '1' } })
+    expect([ledger.unanswered(), runner.owes()]).toEqual([[], false])
+  })
+})
+
 /** Specrails closes at each step: what was in hand never goes on, and the database is all that is left. */
 describe('closing in the middle', () => {
   /** After opening again with the same database, and with the server giving again whatever it still has waiting. */
@@ -434,5 +461,34 @@ it('does nothing while nobody is signed in here, nor after it stops', async () =
   runner.stop()
   await attend(came)
   expect(ledger.page()).toEqual([])
+})
+describe('signing out in the middle', () => {
+  let who: Side | null
+  /** Signs out while it is brought up to date, asked for or prepared, and in as somebody else. */
+  const leaves = (): void => { who = null; trusted = []; ledger.clear() }
+  beforeEach(() => { who = studio; deps.keys = { ...deps.keys, self: () => who } })
+  it.each(['bring', 'prepare', 'takeOrder'] as const)('leaves nothing done nor written for whoever signs in next: %s', async step => {
+    looks = () => ({ why: 'changed', again: true })
+    if (step === 'bring') deps.bring = async () => leaves()
+    else { looks = () => ({ projectId: 'project', title: '' }); if (step === 'prepare') deps.prepare = async () => { leaves(); return null }; else deps.api = { ...deps.api, takeOrder: async () => { leaves(); return true } } }
+    runner = createOrderRunner(deps)
+    await attend(await send(order()))
+    who = await side('Somebody else')
+    runner.forget()
+    await attend()
+    expect([ran, ledger.page(), runner.owes()]).toEqual([[], [], false])
+  })
+  it('does not ask again, as another one, for what it had asked for', async () => {
+    deps.api = { ...deps.api, takeOrder: async () => { throw new CloudUnreachable('away') } }
+    runner = createOrderRunner(deps)
+    const came = await send(order())
+    await attend(came)
+    expect(runner.owes()).toBe(true)
+    who = await side('Studio again'); trusted = []
+    runner.forget()
+    expect([runner.owes(), ledger.find('in', came.id)]).toMatchObject([false, { state: 'refused', reply: { code: 'interrupted' }, answered: true }])
+    await attend()
+    expect(server.get(came.id)!.replies).toEqual([])
+  })
 })
 it('writes a real order as its schema says', () => { expect(() => writeOrder(order())).not.toThrow() })

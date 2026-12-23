@@ -255,7 +255,6 @@ export function createOrders(deps: OrdersDeps) {
 
   /** `since`: what it has already been told of its own. `mail`: the mark the mailbox had when it was looked at last. */
   let since = 0, mail: string | null | undefined, isLooked = false
-  const forgetPlace = (): void => { since = 0; mail = undefined; isLooked = false }
   /** Who is not in the account any more, or has another key, sends nothing here: letting it in again is another decision. */
   function forgetStrangers(): void { for (const id of ledger.senders()) if (!session.compared(id)) ledger.stopAccepting(id) }
   /** `heard`: the mark that the mailbox has now; undefined when nobody has said it, and then it is looked at. */
@@ -314,9 +313,9 @@ export function createOrders(deps: OrdersDeps) {
     },
     recover: runner.recover,
     /** It is another person's account. */
-    clear(): void { ledger.clear(); forgetPlace() },
-    /** This computer is another one for the server. */
-    signedInAgain: forgetPlace,
+    clear: ledger.clear,
+    /** This computer is another one for the server, which keeps nothing of what the one before sent or was asked for. */
+    signedInAgain(): void { since = 0; mail = undefined; isLooked = false; runner.forget(); sender.forget() },
     idle: runner.idle,
     stop: runner.stop,
   }

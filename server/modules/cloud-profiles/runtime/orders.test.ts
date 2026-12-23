@@ -369,6 +369,12 @@ describe('what goes wrong', () => {
     await pc.signIn('eva')
     expect([pc.cloud.view().orders.from, pc.cloud.view().session]).toEqual([[], 'in'])
   })
+  it('does not go on waiting, once the person signs in again, for what the computer it was before had asked for', async () => {
+    const { mac, pc, ask } = await pair(), id = await ask({ kind: 'spec.start', item: 'spec/15' })
+    await mac.cloud.signOut(false)
+    await mac.signIn(); await letIn(pc, mac); await settle(mac, pc)
+    expect([mac.cloud.orders.one(id).state, pc.host.calls]).toEqual(['unknown', []])
+  })
   it('refuses to ask what cannot be asked, and what is not here', async () => {
     const { ask, mac, pc } = await pair()
     for (const request of [{ kind: 'spec.merge', item: 'spec/15' }, { kind: 'spec.start', item: 'chain/K1' }, { kind: 'spec.start', item: 'spec/15/../16' }, { kind: 'mission.send', item: 'spec/15', text: 'hi', seen: 'x' }]) expect(await code(ask(request as never))).toBe('bad_request')

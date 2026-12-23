@@ -13,7 +13,7 @@
  * One that had begun and not finished when Specrails closed is never carried out again: nobody knows how far it got.
  */
 import { ORDER_LIMITS, isLaunch, isRead, isUrgent, readOrder, writeReply, type Order, type OrderKind, type OrderRefusalCode, type OrderReply } from '../domain/orders'
-import { openOrder, sealReply } from '../domain/encryption'
+import { ORDER_BYTES, openOrder, sealReply } from '../domain/encryption'
 import { CloudRefusal, type CloudApi, type DeviceKeys } from '../ports'
 import type { OrderLedger, OrderRow } from './order-ledger'
 
@@ -48,6 +48,11 @@ const LAUNCHES: readonly OrderKind[] = ['spec.start', 'chain.launch']
 const UNOPENED_KEPT = 1_000
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error)).slice(0, 500)
 export const refused = (code: OrderRefusalCode, detail?: string): OrderReply => ({ v: 1, state: 'refused', code, ...(detail ? { detail: detail.slice(0, 500) } : {}) })
+/** What does not fit in an answer, or cannot be written in one, is still told: that it ended, and how. */
+function sayable(reply: OrderReply): OrderReply {
+  try { if (writeReply(reply).length <= ORDER_BYTES) return reply } catch { /* it has something that no answer has */ }
+  return reply.check ? { v: 1, state: 'failed', code: 'failed', detail: 'What this computer has does not fit in one answer.' } : { v: 1, state: reply.state, ...(reply.state === 'refused' || reply.state === 'failed' ? { code: reply.state } : {}) }
+}
 /** The server has said that it is not of this computer any more. Anything else may be answered later. */
 const isSettledThere = (error: unknown): boolean => error instanceof CloudRefusal && (error.status === 404 || error.status === 409)
 
@@ -63,6 +68,8 @@ export function createOrderRunner(deps: OrderRunnerDeps) {
   const asked = new Map<string, Came>()
   /** Something could not be asked of the server: it is looked at again, with news or without. */
   let owed = false, stopped = false
+  /** Specrails closes, or this computer has signed out, and may be somebody else's by now: nothing more is begun nor written for who it was. */
+  const isOver = (here: string): boolean => stopped || keys.self()?.id !== here
 
   /** 4 to 7. */
   function refusalOf(id: string, order: Order, sender: OrderSender): OrderReply | null {
@@ -73,7 +80,8 @@ export function createOrderRunner(deps: OrderRunnerDeps) {
     const last = ledger.lastTaken(sender.id, order.project, order.item)
     if (order.seq <= last) return { ...refused('out_of_order'), seq: last }
     const since = ledger.acceptedSince(sender.id)
-    if (since === null || order.at < since) return refused('not_accepted')
+    // It may have waited a while since it was opened: whoever was removed meanwhile asks for nothing.
+    if (since === null || order.at < since || !keys.compared(sender.id)) return refused('not_accepted')
     const lately = ledger.cameBeside(id, sender.id, at - HOUR_MS, LAUNCHES)
     return lately.all >= ORDER_LIMITS.perHour || (isLaunch(order.kind) && lately.taken >= ORDER_LIMITS.launchesPerHour) ? refused('too_many') : null
   }
@@ -96,8 +104,9 @@ export function createOrderRunner(deps: OrderRunnerDeps) {
     }
     if (final && !stopped) ledger.change('in', id, { answered: true }, row.changedAt)
   }
-  async function end(id: string, reply: OrderReply): Promise<void> {
+  async function end(id: string, how: OrderReply): Promise<void> {
     if (stopped) return
+    const reply = sayable(how)
     ledger.change('in', id, { state: reply.state, reply }, now())
     deps.changed()
     await say(id, reply, true)
@@ -106,31 +115,33 @@ export function createOrderRunner(deps: OrderRunnerDeps) {
     const at = now()
     return { direction: 'in', id, peer: sender.id, name: sender.name, kind: order?.kind ?? null, profile: order?.profile ?? null, project: order?.project ?? null, item: order?.item ?? null, seq: order?.seq ?? 0, at: order?.at ?? at, expiresAt: order?.expiresAt ?? at, replies: 0, answered: false, body: null, createdAt: at, changedAt: at, ...more }
   }
-  async function refuse(id: string, sender: OrderSender, order: Order | null, reply: OrderReply, title = ''): Promise<void> {
+  async function refuse(id: string, sender: OrderSender, order: Order | null, why: OrderReply, title = ''): Promise<void> {
+    const reply = sayable(why)
     if (!ledger.find('in', id)) ledger.add(asRow(id, sender, order, { state: 'refused', reply, taken: false, title }))
     asked.delete(id)
     await end(id, reply)
   }
 
-  async function carryOut(came: Came, order: Order, sender: OrderSender): Promise<void> {
+  /** `here`: who this computer was when it came. */
+  async function carryOut(came: Came, order: Order, sender: OrderSender, here: string): Promise<void> {
     const { id } = came
     let why = refusalOf(id, order, sender), looked = why ? undefined : deps.look(order)
     // It may be that this computer has not heard the last thing yet.
     if (looked && (isWrong(looked) ? looked.again : deps.isBehind(order))) {
       await deps.bring(order).catch(() => undefined)
-      if (stopped) return
+      if (isOver(here)) return
       why = refusalOf(id, order, sender)
       looked = why ? undefined : deps.look(order)
     }
     why ??= isWrong(looked!) ? refused(looked!.why) : await deps.prepare(order, looked!.projectId, sender)
-    if (stopped) return
+    if (isOver(here)) return
     if (why) return refuse(id, sender, order, why, looked?.title)
     // Closed between asking for it and beginning, whoever sent it is told that nothing was done.
     if (!ledger.find('in', id)) ledger.add(asRow(id, sender, order, { state: 'waiting', reply: null, taken: false, title: looked!.title! }))
     asked.set(id, came)
     let taken = false
     try { taken = await api.takeOrder(id) } catch (error) { if (!isSettledThere(error)) return }
-    if (stopped) return
+    if (isOver(here)) return
     if (!taken) { ledger.change('in', id, { state: 'cancelled', answered: true }, now()); asked.delete(id); return deps.changed() }
     // Looking at what it needs and asking for it take their time: what this computer decides is looked at again, and from here to the line that says that it begins nothing else happens.
     const late = refusalOf(id, order, sender)
@@ -167,7 +178,7 @@ export function createOrderRunner(deps: OrderRunnerDeps) {
     if (known && known.state !== 'waiting') { if (known.reply && known.state !== 'running') attendTo(id, say(id, known.reply, true)); return }
     const order = readOrder(content), lane = order ? `${order.project}/${order.item}${isUrgent(order.kind) ? ' stop' : ''}` : id
     const work = async (): Promise<void> => {
-      try { if (!stopped) await (order ? carryOut(came, order, sender) : refuse(id, sender, null, refused('bad_order'))) }
+      try { if (!isOver(own.id)) await (order ? carryOut(came, order, sender, own.id) : refuse(id, sender, null, refused('bad_order'))) }
       catch (error) { if (!stopped) console.error('[cloud-profiles] an order could not be attended to:', error) }
     }
     const mine = (lanes.get(lane) ?? Promise.resolve()).then(work)
@@ -193,6 +204,11 @@ export function createOrderRunner(deps: OrderRunnerDeps) {
         const reply: OrderReply = row.state === 'waiting' ? refused('interrupted') : deps.recall(row) ?? { v: 1, state: 'unknown' }
         ledger.change('in', row.id, { state: reply.state, reply }, now())
       }
+    },
+    /** This computer is another one for the cloud, or somebody else's: what it had asked for is not for it any more, and there is nobody to tell. */
+    forget(): void {
+      asked.clear(); unopened.clear(); owed = false
+      for (const { id, state } of ledger.open('in')) if (state === 'waiting') ledger.change('in', id, { state: 'refused', reply: refused('interrupted'), answered: true }, now())
     },
     /** Until nothing is in hand. */
     async idle(): Promise<void> { while (inHand.size) await Promise.all(inHand.values()) },

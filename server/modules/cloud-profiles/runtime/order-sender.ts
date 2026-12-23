@@ -23,6 +23,8 @@ type Sent = Awaited<ReturnType<CloudApi['orders']>>['sent'][number]
 /** The highest number given to an order. */
 const LAST_SEQ = 'cloud_orders_seq'
 const MINUTE_MS = 60_000
+/** The last moment that a clock can say, and so the highest number that another computer can have seen. Above it there would soon be none left. */
+const TOP_SEQ = 8.64e15
 /** The least that the server keeps one. */
 const LEAST_MS = MINUTE_MS
 /** What it was taken for and never said how it ended is not said to go on. */
@@ -38,7 +40,16 @@ export function createOrderSender({ api, keys, ledger, settings, now, changed }:
     settings.set(LAST_SEQ, String(seq))
     return seq
   }
+  /** Whoever reads how it ended is told that it is not known to have left, which is not that nobody was there. */
+  const notSent = (state: 'failed' | 'expired', detail?: string): [OrderState, OrderReply] => [state, { v: 1, state: 'failed', code: 'not_sent', ...(detail ? { detail } : {}) }]
   const settle = (id: string, state: OrderState, reply: OrderReply | null, more: Partial<Pick<OrderRow, 'replies'>> = {}): void => { ledger.change('out', id, { state, reply, body: null, ...more }, now()); changed() }
+  /** What the server says that became of it: until that computer says something itself. After that, all it can tell is that nothing more will come. */
+  function become(id: string, state: 'running' | 'cancelled' | 'refused', reply: OrderReply | null = null): void {
+    const row = ledger.find('out', id)
+    if (!row || isSettled(row.state)) return
+    const next = row.replies === 0 ? state : state === 'running' ? row.state : 'unknown'
+    if (next !== row.state) settle(id, next, next === state ? reply : null)
+  }
 
   const leaving = new Map<string, Promise<boolean>>()
   /** Whether the server has it now. False: it could not be asked. */
@@ -49,7 +60,7 @@ export function createOrderSender({ api, keys, ledger, settings, now, changed }:
   }
   async function deliver(row: OrderRow): Promise<boolean> {
     const left = row.expiresAt - now()
-    if (left < LEAST_MS) { settle(row.id, 'expired', null); return true }
+    if (left < LEAST_MS) { settle(row.id, ...notSent('expired')); return true }
     try {
       const { state } = await api.sendOrder({ id: row.id, to: row.peer, urgent: !!row.kind && isUrgent(row.kind), body: row.body!, expiresInMs: Math.min(left, ORDER_LIMITS.longestLifeMs) })
       // Taken back meanwhile, or taken: what the mailbox says of it comes with the next look.
@@ -57,7 +68,7 @@ export function createOrderSender({ api, keys, ledger, settings, now, changed }:
       return true
     } catch (error) {
       if (isAway(error)) return false
-      settle(row.id, 'failed', { v: 1, state: 'failed', code: 'not_sent', ...(error instanceof CloudRefusal ? { detail: error.code } : {}) })
+      if (ledger.find('out', row.id)?.state === 'sending') settle(row.id, ...notSent('failed', error instanceof CloudRefusal ? error.code : undefined))
       throw error instanceof CloudRefusal && error.status === 404 ? new CloudError('not_found') : error
     }
   }
@@ -65,12 +76,12 @@ export function createOrderSender({ api, keys, ledger, settings, now, changed }:
   async function hear({ id, to, state, reply }: Sent): Promise<void> {
     const row = ledger.find('out', id), own = keys.self()
     if (!row || !own || row.peer !== to || isSettled(row.state)) return
-    if (state === 'cancelled') { if (row.state !== 'cancelled') settle(id, 'cancelled', null); return }
+    if (state === 'cancelled') return become(id, 'cancelled')
     // It was taken back when nobody could say whether it had left.
-    if (row.state === 'cancelled' && state === 'waiting') { if (!await api.cancelOrder(id)) settle(id, 'running', null); return }
+    if (row.state === 'cancelled' && state === 'waiting') { if (!await api.cancelOrder(id)) become(id, 'running'); return }
     if (reply === null) {
       // It is all that whoever does not know this computer can say.
-      if (state === 'answered') settle(id, 'refused', { v: 1, state: 'refused', code: 'not_opened' })
+      if (state === 'answered') become(id, 'refused', { v: 1, state: 'refused', code: 'not_opened' })
       else if (state === 'taken' ? row.state !== 'running' && row.state !== 'unknown' : row.state === 'sending') { ledger.change('out', id, { state: state === 'taken' ? 'running' : 'waiting', body: null }, now()); changed() }
       return
     }
@@ -79,7 +90,7 @@ export function createOrderSender({ api, keys, ledger, settings, now, changed }:
     try { if (from) { const { n, content } = await openReply(Buffer.from(reply, 'base64'), own, from, { accountId: own.accountId, orderId: id }); said = { n, reply: readReply(content) } } } catch { /* it is not of that computer */ }
     if (said && said.n <= row.replies) return
     if (!said?.reply) { if (state === 'answered') settle(id, 'unknown', null); return }
-    if (said.reply.code === 'out_of_order' && said.reply.seq !== undefined) settings.set(LAST_SEQ, String(Math.max(Number(settings.get(LAST_SEQ)) || 0, said.reply.seq)))
+    if (said.reply.code === 'out_of_order' && said.reply.seq !== undefined) settings.set(LAST_SEQ, String(Math.max(Number(settings.get(LAST_SEQ)) || 0, Math.min(said.reply.seq, TOP_SEQ))))
     settle(id, said.reply.state, said.reply, { replies: said.n })
   }
 
@@ -107,9 +118,9 @@ export function createOrderSender({ api, keys, ledger, settings, now, changed }:
       if (row.state !== 'sending' && row.state !== 'waiting') return row
       // Not on its way any more, whether it is there or not.
       if (row.state === 'sending') { await leaving.get(id)?.catch(() => undefined); if (ledger.find('out', id)!.state === 'sending') settle(id, 'cancelled', null) }
-      try { settle(id, await api.cancelOrder(id) ? 'cancelled' : 'running', null) }
+      try { become(id, await api.cancelOrder(id) ? 'cancelled' : 'running') }
       catch (error) {
-        if (error instanceof CloudRefusal && error.status === 404) settle(id, 'cancelled', null)
+        if (error instanceof CloudRefusal && error.status === 404) become(id, 'cancelled')
         // One that may have got there without this computer knowing is taken back when the server says that it has it (`hear`).
         else if (ledger.find('out', id)!.state !== 'cancelled') throw error
       }
@@ -117,13 +128,20 @@ export function createOrderSender({ api, keys, ledger, settings, now, changed }:
     },
     /** What could not leave before. */
     async flush(): Promise<void> {
-      for (const row of ledger.open('out')) if (row.state === 'sending' && row.body !== null && !await post(row).catch(() => true)) return
+      for (const { id } of ledger.open('out')) {
+        // As it is when its turn comes: it may have been taken back while the ones before it left.
+        const row = ledger.find('out', id)
+        if (row?.state === 'sending' && row.body !== null && !await post(row).catch(() => true)) return
+      }
     },
+    /** This computer is another one for the cloud, or somebody else's: what it had asked for went with who it was. */
+    forget(): void { for (const { id } of ledger.open('out')) settle(id, 'unknown', null) },
     async hear(sent: readonly Sent[]): Promise<void> { for (const one of sent) await hear(one) },
     /** After having looked: what nobody took in time, and what was taken so long ago that nobody will say anything of it. */
     expire(): void {
       for (const { id, state, expiresAt, at } of ledger.open('out')) {
-        if ((state === 'sending' || state === 'waiting') && expiresAt < now()) settle(id, 'expired', null)
+        if (state === 'sending' && expiresAt < now()) settle(id, ...notSent('expired'))
+        else if (state === 'waiting' && expiresAt < now()) settle(id, 'expired', null)
         else if (state === 'running' && at + SILENT_MS < now()) settle(id, 'unknown', null)
       }
     },

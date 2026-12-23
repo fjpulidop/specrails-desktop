@@ -111,7 +111,12 @@ describe('without a connection', () => {
     const row = await send()
     before = () => undefined; clock += 9 * MINUTE + 1
     await sender.flush()
-    expect([mailbox.size, stateOf(row.id), ledger.find('out', row.id)!.body]).toEqual([0, 'expired', null])
+    expect([mailbox.size, ledger.find('out', row.id)]).toMatchObject([0, { state: 'expired', reply: { code: 'not_sent' }, body: null }])
+    before = () => { throw new CloudUnreachable('away') }
+    const { id } = await send()
+    clock += 10 * MINUTE + 1
+    sender.expire()
+    expect(ledger.find('out', id)).toMatchObject({ state: 'expired', reply: { code: 'not_sent' } })
   })
   it('is not tried for ever when the server does not take it', async () => {
     before = () => { throw new CloudRefusal(429, 'too_many_orders') }
@@ -160,13 +165,26 @@ describe('what becomes of it', () => {
     await sender.hear([await answer(id, { v: 1, state: 'refused', code: 'out_of_order', seq: T0 + 5_000 })])
     expect((await send()).seq).toBe(T0 + 5_001)
   })
+  it('raises it no further than a clock can say: that computer cannot keep this one from asking anything of anybody again', async () => {
+    const { id } = await send()
+    await sender.hear([await answer(id, { v: 1, state: 'refused', code: 'out_of_order', seq: Number.MAX_SAFE_INTEGER })])
+    for (const to of [studio.id, tower.id]) expect(await send(stop, to)).toMatchObject({ state: 'waiting' })
+  })
+  it('is what that computer said, whatever the server says afterwards that became of it', async () => {
+    const [begun, gone] = [await send(), await send()]
+    await sender.hear([await answer(begun.id, { v: 1, state: 'running' }, { state: 'taken' }), await answer(gone.id, { v: 1, state: 'running' }, { state: 'taken' })])
+    await sender.hear([{ id: begun.id, to: studio.id, state: 'answered', reply: null, expiresAt: 0 }, { id: gone.id, to: studio.id, state: 'cancelled', reply: null, expiresAt: 0 }])
+    expect([stateOf(begun.id), stateOf(gone.id)]).toEqual(['unknown', 'unknown'])
+    await sender.hear([await answer(begun.id, { v: 1, state: 'done' }, { n: 2 })])
+    expect(stateOf(begun.id)).toBe('done')
+  })
   it('is that nobody was there when its time is over, unless that computer says something later', async () => {
     const { id } = await send()
     sender.expire()
     expect(stateOf(id)).toBe('waiting')
     clock += 10 * MINUTE + 1
     sender.expire()
-    expect(stateOf(id)).toBe('expired')
+    expect(ledger.find('out', id)).toMatchObject({ state: 'expired', reply: null })
     await sender.hear([await answer(id, { v: 1, state: 'done' })])
     expect(stateOf(id)).toBe('done')
   })
@@ -182,6 +200,16 @@ describe('what becomes of it', () => {
   })
 })
 
+it('ends for whoever this computer was before signing in again: nothing goes in its name, and nobody will say how it went', async () => {
+  const waits = await send()
+  before = () => { throw new CloudUnreachable('away') }
+  const stays = await send()
+  before = () => undefined
+  sender.forget()
+  await sender.flush()
+  expect([stateOf(waits.id), stateOf(stays.id), [...mailbox.keys()], ledger.find('out', stays.id)!.body]).toEqual(['unknown', 'unknown', [waits.id], null])
+})
+
 describe('taking it back', () => {
   it('ends it while nobody has taken it', async () => {
     const { id } = await send()
@@ -193,6 +221,13 @@ describe('taking it back', () => {
     mailbox.get(id)!.state = 'taken'
     expect(await sender.cancel(id)).toMatchObject({ state: 'running' })
     await sender.hear([await answer(id, { v: 1, state: 'done' })])
+    expect(await sender.cancel(id)).toMatchObject({ state: 'done' })
+  })
+  it('says how it ended when that is heard before the server says that it was late', async () => {
+    const { id } = await send(), done = await answer(id, { v: 1, state: 'done' }), { cancelOrder } = deps.api
+    mailbox.get(id)!.state = 'answered'
+    deps.api = { ...deps.api, cancelOrder: async one => { const cancelled = await cancelOrder(one); await sender.hear([done]); return cancelled } }
+    sender = createOrderSender(deps)
     expect(await sender.cancel(id)).toMatchObject({ state: 'done' })
   })
   it('keeps one that never left from leaving', async () => {
@@ -218,6 +253,16 @@ describe('taking it back', () => {
     await expect(sender.cancel(id)).rejects.toBeInstanceOf(CloudUnreachable)
     expect(stateOf(id)).toBe('waiting')
     await expect(sender.cancel('nothing')).rejects.toMatchObject({ code: 'not_found' })
+  })
+  it('keeps from leaving one that waits its turn to leave', async () => {
+    before = () => { throw new CloudUnreachable('away') }
+    const first = await send(); clock++
+    const second = await send(), { sendOrder } = deps.api
+    before = () => undefined
+    deps.api = { ...deps.api, sendOrder: async order => { if (order.id === first.id) await sender.cancel(second.id); return sendOrder(order) } }
+    sender = createOrderSender(deps)
+    await sender.flush()
+    expect([[...mailbox.keys()], stateOf(second.id)]).toEqual([[first.id], 'cancelled'])
   })
   it('wins over a sending that is under way', async () => {
     let arrive!: () => void
