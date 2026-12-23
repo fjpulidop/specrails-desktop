@@ -68,6 +68,7 @@
   },
   "today": {
     "title": "Gasto hoje",
-    "estimated": "Inclui estimativas para fornecedores que não indicam o preço"
+    "estimated": "Inclui estimativas para fornecedores que não indicam o preço",
+    "split": "{{here}} neste computador, {{others}} nos seus outros computadores"
   }
 }

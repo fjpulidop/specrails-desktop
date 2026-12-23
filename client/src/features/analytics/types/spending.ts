@@ -1,4 +1,5 @@
 import i18n from '../../../lib/i18n'
+import type { Spent, SpentElsewhere } from '../../../types'
 
 /** Surfaces recorded in the project `ai_invocations` ledger. */
 type RecordedSurface =
@@ -66,6 +67,8 @@ export interface CategoryBreakdownEntry {
   unpricedCount: number
   /** Surfaces with at least one invocation, costliest first. */
   surfaces: CategorySurfaceEntry[]
+  /** The part of all this that is of other computers, when it is in it (`withElsewhere`): they do not say the surfaces. */
+  elsewhere?: Spent
 }
 export type Period = '7d' | '30d' | '90d' | 'all' | 'custom'
 
@@ -225,6 +228,10 @@ export interface SpendingResponse {
   /** Agent ledger (mission + Intent turns pinned to this project): summary and
    *  top conversations. Already counted in the totals above. */
   agentMissions?: AgentMissionSpending
+  /** What the person's other computers spent in this project in the same period; everything else is of this one. Absent when they spent nothing. */
+  elsewhere?: SpentElsewhere & { prev: Spent; byProvider: Array<Spent & { provider: string }>; byModel: Array<Spent & { provider: string; model: string }> }
+  /** They did, and it cannot be told with these filters. */
+  elsewhereLeftOut?: true
 }
 
 interface AgentMissionConversationRow {

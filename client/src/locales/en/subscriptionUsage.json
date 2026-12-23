@@ -68,6 +68,7 @@
   },
   "today": {
     "title": "Spent today",
-    "estimated": "Includes estimates for providers that don't report a price"
+    "estimated": "Includes estimates for providers that don't report a price",
+    "split": "{{here}} on this computer, {{others}} on your other computers"
   }
 }

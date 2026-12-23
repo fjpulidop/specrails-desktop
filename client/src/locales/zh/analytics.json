@@ -67,6 +67,18 @@
     "withoutUsage_one": "{{total}} 次调用中有 {{count}} 次没有 token 用量。",
     "withoutUsage_other": "{{total}} 次调用中有 {{count}} 次没有 token 用量。"
   },
+  "computers": {
+    "title": "按电脑",
+    "label": "哪些电脑",
+    "all": "所有电脑",
+    "here": "这台电脑",
+    "another": "另一台电脑",
+    "others": "其他电脑",
+    "hereBefore": "这台电脑（以前）",
+    "hereBeforeHint": "在这台电脑上重新设置 Specrails 或该项目之前的支出。明细已不在这里，只保留了费用。",
+    "leftOut": "这里只有这台电脑的支出。你的其他电脑也在此项目中有支出，但无法得知其中有多少符合这些筛选条件。",
+    "onlyHere": "以下内容仅限这台电脑：你的其他电脑只共享支出金额，不共享每次调用。"
+  },
   "providerCard": {
     "title": "按提供商",
     "description": "<tilde>~</tilde> = 按本地价格估算。",
@@ -298,6 +310,7 @@
     },
     "capsMetered": "美元上限（按用量计费的提供商）",
     "planLimits": "套餐限额",
-    "turnsUnit": "轮"
+    "turnsUnit": "轮",
+    "onlyHere": "只有这台电脑的支出计入这些上限，你的其他电脑的支出不计入。"
   }
 }

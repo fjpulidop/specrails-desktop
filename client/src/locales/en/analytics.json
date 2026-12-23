@@ -67,6 +67,18 @@
     "withoutUsage_one": "{{count}} of {{total}} invocations without token usage.",
     "withoutUsage_other": "{{count}} of {{total}} invocations without token usage."
   },
+  "computers": {
+    "title": "By computer",
+    "label": "Which computers",
+    "all": "All computers",
+    "here": "This computer",
+    "another": "Another computer",
+    "others": "Other computers",
+    "hereBefore": "This computer, before",
+    "hereBeforeHint": "Spent on this computer before Specrails or the project was set up on it again. The details are no longer here, only what it cost.",
+    "leftOut": "This is only what this computer spent. Your other computers also spent in this project, but how much of it matches these filters is not known.",
+    "onlyHere": "From here on, only this computer: your other computers share what they spent, not each invocation."
+  },
   "providerCard": {
     "title": "By provider",
     "description": "<tilde>~</tilde> = estimated from local pricing.",
@@ -298,6 +310,7 @@
     },
     "capsMetered": "Dollar limits (metered providers)",
     "planLimits": "Plan limits",
-    "turnsUnit": "turns"
+    "turnsUnit": "turns",
+    "onlyHere": "Only what this computer spends counts towards these limits. What your other computers spend does not."
   }
 }

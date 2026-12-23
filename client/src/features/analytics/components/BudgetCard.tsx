@@ -409,6 +409,7 @@ export function BudgetCard({ projectId, refreshKey, onReady, configuredProviders
         <HelpHint topic="dailyBudget" />
         {plan && <InfoHint testId="budget-plan-note">{t('budget.planNote')}</InfoHint>}
       </header>
+      {(project ?? app)?.onlyThisComputer && <p className="text-caption text-muted-foreground" data-testid="budget-only-here">{t('budget.onlyHere')}</p>}
       {plan && primary ? (
         <>
           <PlanLimits overview={primary} billing={billing} configuredProviders={configuredProviders} />

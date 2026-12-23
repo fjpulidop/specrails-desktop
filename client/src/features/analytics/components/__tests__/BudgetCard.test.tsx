@@ -60,6 +60,16 @@ describe('BudgetCard', () => {
     expect(await row('desktop', 'month')).toHaveAttribute('data-level', 'ok')
   })
 
+  it('says that the limits count only this computer when others can spend in the project', async () => {
+    const { unmount } = render(<BudgetCard projectId="p1" />)
+    await row('project', 'day')
+    expect(screen.queryByTestId('budget-only-here')).toBeNull()
+    unmount()
+    project.onlyThisComputer = true
+    render(<BudgetCard projectId="p1" />)
+    expect(await screen.findByTestId('budget-only-here')).toHaveTextContent('Only what this computer spends counts towards these limits.')
+  })
+
   it('marks a reached cap with the amber lamp (cost is amber; the label and dot carry the level)', async () => {
     ;(project.caps as unknown[]).splice(0, 1, cap('project', 'week', 40, 42))
     ;(project.config as Record<string, unknown>).week = 40

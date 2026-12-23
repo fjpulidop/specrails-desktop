@@ -189,10 +189,20 @@ function CategoryRow({ entry, total, expanded, onToggle, activeSurfaces, onSelec
                 </li>
               )
             })}
+            {/* The others say how much, not on which surface: there is nothing to filter by. */}
+            {entry.elsewhere && (
+              <li className="flex items-center gap-2 px-2 py-1 text-xs" data-testid={`breakdown-elsewhere-${entry.category}`}>
+                <span aria-hidden className="h-2 w-2 shrink-0 rounded-full border border-muted-foreground" />
+                <span className="min-w-0 flex-1 truncate text-foreground">{t('computers.others')}</span>
+                <span className="shrink-0 text-muted-foreground num">{t('breakdown.invocations', { count: entry.elsewhere.count })}</span>
+                {entry.elsewhere.tokens > 0 && <span className="shrink-0 text-muted-foreground num">{formatTokens(entry.elsewhere.tokens)}</span>}
+                <CostValue usd={entry.elsewhere.costUsd} estimated={entry.elsewhere.estimatedCostUsd > 0} className="w-16 shrink-0 text-right font-medium" />
+              </li>
+            )}
           </ul>
           {conversations.length > 0 && (
             <div data-testid="breakdown-conversations">
-              <h3 className="px-2 text-caption font-medium text-muted-foreground">{t('breakdown.topConversations')}</h3>
+              <h3 className="px-2 text-caption font-medium text-muted-foreground">{t('breakdown.topConversations')}{entry.elsewhere && ` · ${t('computers.here')}`}</h3>
               <ul className="mt-0.5 flex flex-col gap-0.5">
                 {conversations.map((c) => (
                   <li key={c.conversationId ?? 'unknown'} className="flex items-center gap-2 px-2 py-0.5 text-xs">

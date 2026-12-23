@@ -86,7 +86,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
     }
   }
 
-  let service: CloudProfiles | undefined, machine: string | null | undefined
+  let service: CloudProfiles | undefined, machine: string | null | undefined, shared = new Set<string>()
   /** One for each project: what it has added up is for what travels and for the pages that show it. */
   const spends = new Map<string, SpendFiles>()
   function spendOf(projectId: string): SpendFiles {
@@ -104,7 +104,13 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
     db, api, session, settings, watched,
     profileName: id => identity.read()?.profiles[id]?.name || null,
     redirectUri: `http://127.0.0.1:${port}/api/cloud/callback`,
-    changed: cloud => broadcast({ type: 'desktop.cloud', cloud, timestamp: stamp() }),
+    changed: cloud => {
+      broadcast({ type: 'desktop.cloud', cloud, timestamp: stamp() })
+      // While a project is shared its analytics are of all the computers, and of this one alone from the moment it is not.
+      const now = new Set(cloud.projects.flatMap(({ projectId }) => projectId ?? []))
+      for (const projectId of new Set([...shared, ...now])) if (shared.has(projectId) !== now.has(projectId)) broadcast({ type: 'spending.invalidated', projectId })
+      shared = now
+    },
     projects: {
       files: (projectId, repositories) => {
         const { project, db: projectDb } = contextOf(projectId)

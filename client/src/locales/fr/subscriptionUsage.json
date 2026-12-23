@@ -68,6 +68,7 @@
   },
   "today": {
     "title": "Dépensé aujourd'hui",
-    "estimated": "Inclut des estimations pour les fournisseurs qui n'indiquent pas de prix"
+    "estimated": "Inclut des estimations pour les fournisseurs qui n'indiquent pas de prix",
+    "split": "{{here}} sur cet ordinateur, {{others}} sur vos autres ordinateurs"
   }
 }

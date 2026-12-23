@@ -460,6 +460,7 @@ export function ProjectBudgetSection() {
   const { t } = useTranslation('settings')
   const { activeProjectId } = useDesktop()
   const [dailyBudget, setDailyBudget] = useState('')
+  const [onlyHere, setOnlyHere] = useState(false)
   const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
@@ -468,8 +469,9 @@ export function ProjectBudgetSection() {
     setLoaded(false)
     fetch(`${getApiBase()}/budget`)
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { dailyBudgetUsd?: number | null } | null) => {
+      .then((data: { dailyBudgetUsd?: number | null; onlyThisComputer?: true } | null) => {
         if (cancelled || !data) return
+        setOnlyHere(data.onlyThisComputer === true)
         setDailyBudget(data.dailyBudgetUsd != null ? String(data.dailyBudgetUsd) : '')
       })
       .catch(() => {})
@@ -497,6 +499,7 @@ export function ProjectBudgetSection() {
           <p className="num text-body text-foreground" data-testid="project-daily-budget-summary">
             {dailyBudget === '' ? t('budget.dailyNone') : t('budget.dailyCurrent', { amount: formatUsd(Number(dailyBudget)) })}
           </p>
+          {onlyHere && <p className="text-caption text-muted-foreground" data-testid="project-budget-only-here">{t('analytics:budget.onlyHere')}</p>}
           <p className="text-caption text-muted-foreground">{t('budgetMoved')}</p>
           <div className="flex justify-end">
             <Button size="sm" variant="outline" className="h-7 text-xs" onClick={openBudgetPanel} data-testid="project-open-budget">
