@@ -10,9 +10,12 @@ subdirectories, where present, enforce inward dependency rules.
 - [domain/non-goals.ts](domain/non-goals.ts)
 - [domain/spec-chain.ts](domain/spec-chain.ts)
 - [domain/spec-delivery.ts](domain/spec-delivery.ts)
+- [domain/spec-history.ts](domain/spec-history.ts)
 - [domain/spec-markdown.ts](domain/spec-markdown.ts)
 - [domain/spec-record.ts](domain/spec-record.ts)
 - [runtime/spec-addenda-core.ts](runtime/spec-addenda-core.ts)
+- [runtime/spec-history.ts](runtime/spec-history.ts)
+- [runtime/spec-history-binding.ts](runtime/spec-history-binding.ts)
 - [runtime/spec-models.ts](runtime/spec-models.ts)
 - [runtime/spec-record-store.ts](runtime/spec-record-store.ts)
 - [runtime/spec-records.ts](runtime/spec-records.ts)
@@ -73,6 +76,39 @@ Routes: [`project-router-spec-chains.ts`](../../project-router-spec-chains.ts)
 itself (the pull request description and the summary the person reads) from the Spec,
 never from the agent.
 
+### Its history
+
+What changed in each Spec, by whom, from where and on which computer, and what it said
+after each change ([`domain/spec-history.ts`](domain/spec-history.ts), pure;
+[`runtime/spec-history.ts`](runtime/spec-history.ts), in the project's database: tables
+`spec_histories` and `spec_changes`).
+
+- **It is written where Specs are written.** `changeSpec` and the card store's
+  `mutateStore` take who makes the change as their first argument. A route gets it from
+  the request ([`changeAuthor`](../../caller.ts)) and never from the body. `mutateStore`
+  takes `null` only for what is nobody's change: a copy that arrives, a number that moves.
+- **Never attributed by guess.** The first change of a Spec that was there before keeps
+  what it said until then (`baseline`). What it says when no line explains it is kept too
+  (`outside`), and until then the view says `unexplained`.
+- **A line that cannot be written stops nothing**: the change is done, and the log says so.
+- **It follows the Spec, not its number**: a line belongs to the card's number and creation
+  time, and moves with a card that is renumbered. In the trash it stays; deleted for good,
+  it goes.
+- **Bounds** (`HISTORY_LIMITS`): 200 lines per Spec and computer. Beyond them the oldest
+  go and are counted (`older`).
+- **What other computers did** arrives through [cloud-profiles](../cloud-profiles/README.md#the-history-of-a-spec).
+  It is kept beside the lines of this one, with its shape checked, and is only what that
+  computer says: nothing is decided from it.
+- **Forgetting** erases what a line said, here and wherever another line said the same, and
+  tells the other computers; that there was a change stays. It does not reach the text an
+  amendment replaced (`before`), nor a `legacy-description.md`: those are the Spec.
+
+Bringing a version back is [`../harness/`](../harness/README.md)
+(`runtime/bring-back-service.ts`). Routes:
+[`project-router-tickets-history.ts`](../../project-router-tickets-history.ts). MCP:
+`specrails_specs(record)`, op `history` (anyone), `bring_back`, `forget_version` and
+`clear_history` (the person).
+
 ## Ticket HTTP routes
 
 Ticket routes are registered on the project router by
@@ -80,7 +116,8 @@ Ticket routes are registered on the project router by
 registration order (repository-scope middleware first, trash before
 `/tickets/:id`). Each sub-resource lives in a sibling `project-router-tickets-*.ts`
 file: `crud` (list/board, read, create, PATCH, soft delete), `trash`, `bulk`,
-`record` (the Spec of a card), `build` (building a Spec, live or alone),
+`record` (the Spec of a card), `history` (what changed in it),
+`build` (building a Spec, live or alone),
 `attachments`, and `shared` (scope validation, ticket-id guards, Jira promotion).
 
 ## Non-goals

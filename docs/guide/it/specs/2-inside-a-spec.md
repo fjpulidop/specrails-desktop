@@ -39,6 +39,14 @@ Una Spec consegnata offre **Unisci** quando GitHub accetta la sua pull request, 
 
 Un giorno dopo che una Spec è stata chiusa o scartata, il suo checkout viene tolto dal disco; tutto ciò che non è in un commit viene prima messo da parte su un branch. Ripristinare la Spec e costruirla di nuovo lo rimonta. Vedi [checkout e porte](../building/5-checkouts-and-ports.md).
 
+## La sua cronologia
+
+Alla fine del pannello, **Cronologia** mostra che cosa è cambiato nella Spec, dal più recente: chi l’ha fatto, da dove, su quale dei tuoi computer e che cosa. Comincia dalla prima modifica fatta con questa versione di Specrails.
+
+**Vedi questa versione** mostra ciò che la Spec diceva allora accanto a ciò che dice adesso. **Riportala** fa una nuova modifica, tua, e non si perde nulla: un Intent torna per intero; una Spec salvata solo nei suoi criteri, e non mentre è in costruzione. Com’è andato il lavoro (stato, prove, revisioni, regole, consegna) non torna mai. **Crea un nuovo Intent** ne comincia un altro da quella versione; è ciò che offre una Spec chiusa o scartata.
+
+Se è stato incollato qualcosa per errore, **Dimentica questa versione** cancella ciò che diceva, e **Cancella la cronologia** cancella tutto. Le copie che un altro computer ha già scaricato e non aggiorna mai restano fuori portata: se c’era una password, cambiala. Un emendamento conserva il testo che ha sostituito, e quello fa parte della Spec, non della sua cronologia.
+
 ## Dove viene conservata
 
 Ogni Spec è una cartella sotto `~/.specrails/projects/<project>/specs/`, con il suo Markdown e le sue prove. Non sta nel tuo repository. Vedi [dove vivono i tuoi dati](../settings/4-where-your-data-lives.md).

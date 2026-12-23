@@ -32,6 +32,7 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 | Which missions fit in a profile | [runtime/mission-space.ts](runtime/mission-space.ts); how a long one is written, [runtime/sealed.ts](runtime/sealed.ts) |
 | The app's own preferences as a document | [runtime/app-preferences.ts](runtime/app-preferences.ts) |
 | What each computer spent, as a document, and back to the analytics | [runtime/spend-files.ts](runtime/spend-files.ts), shown through the [accounting](../accounting/README.md#what-the-other-computers-spent) port |
+| The history of each Spec, as a document of each computer, and back | [runtime/history-files.ts](runtime/history-files.ts), over the history that [specs](../specs/README.md#its-history) keeps |
 | Which repository of this computer is which of the cloud | [runtime/repository-match.ts](runtime/repository-match.ts) |
 | Opening a whole profile: its list, what is linked, cloned or left to the person | [runtime/open-profile.ts](runtime/open-profile.ts) |
 | The folder of the copies: whether it serves, what is in it, a free name, clones that were cut | [runtime/clone-folders.ts](runtime/clone-folders.ts) |
@@ -206,7 +207,7 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   (`CloudView.untrusted`).
 - **Computers with different versions.** What a version does not know it keeps as it came, stops nothing, and is read when
   that computer is updated. The first version took everything under `project/` for something that it knew, so the kinds that
-  came later have their names apart (`mission/<project>/…`, `spend/<project>/…`), here and in the cloud. A new kind goes in
+  came later have their names apart (`mission/<project>/…`, `spend/<project>/…`, `history/<project>/…`), here and in the cloud. A new kind goes in
   `APART` of the [contract](domain/contract.ts) too.
   When something that the person was told that stays here begins to travel, who already shares a project is told once, before
   it goes up (`travels_more`).
@@ -249,6 +250,23 @@ copied anywhere else, and leaving the cloud is enough for it to stop being shown
   key when it signs in again; days that are identical count once. Two Specrails that say they are the same machine (also two
   copies of one virtual machine) each show what the other spent as spent on this computer. Where a project was added again and the
   computer then changed its time zone, what its earlier missions spent around midnight may count twice in the totals of the whole app.
+
+## The history of a Spec
+
+`history/<uid of the Spec>/<computer key>` of a project (the key is the one of [spending](#spending)): what was changed in one Spec on one computer. Only that computer writes it, so
+there is nothing to merge: the window puts together the ones of every computer.
+
+- **After its Spec, and never in its way.** It is told once the Spec has a name in the cloud. One that cannot be read, written or
+  made to fit leaves the Spec, and everything else, as it was.
+- **What fits.** The lines all travel, and what the Spec said after each one while the document is under 64 KB: how it
+  is now, how it was saved and how it began first, then from the newest back. What is left out stays readable on the computer that has it.
+  All the histories of a profile take at most 8 MB and 4,000 records: one that has no room is whole here, and nothing waits for it.
+- **What arrives is data.** The document must name the computer that its own name says; its size is bounded before and after it is
+  decompressed, and each line has its shape checked: what is not known is left out. Who did each thing is what that computer says.
+- **Forgotten and cleared** travel in the document of the computer where it was asked, and each one erases its own lines when it
+  hears of it. A computer that never connects again keeps its copy, and the person is told so before saying yes.
+- **Sharing a project** sends the history that its Specs already have, also from when it was only on this computer. An earlier version of the app
+  keeps these documents as they came, and shows nothing of them.
 
 ## What never travels
 

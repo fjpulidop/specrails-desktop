@@ -39,6 +39,14 @@ A delivered Spec offers **Merge** once GitHub lets its pull request in, and clos
 
 A day after a Spec is closed or discarded, its checkout is taken off the disk; anything not committed is first set aside on a branch. Restoring the Spec and building it again mounts it back. See [checkouts and ports](../building/5-checkouts-and-ports.md).
 
+## Its history
+
+At the end of the panel, **History** lists what changed in the Spec, newest first: who did it, from where, on which of your computers, and what. It starts with the first change made with this version of Specrails.
+
+**See this version** shows what the Spec said then next to what it says now. **Bring it back** makes a new change, yours, and nothing is lost: an Intent goes back whole; a saved Spec only in its criteria, and not while it is being built. How the work went (state, proofs, reviews, rules, delivery) never goes back. **Make a new Intent** starts another one from that version; it is what a closed or discarded Spec offers.
+
+If something was pasted by mistake, **Forget this version** erases what it said, and **Clear the history** erases all of it. Copies that another computer already downloaded and never updates are out of reach: change a password that was there. An amendment keeps the wording it replaced, and that is part of the Spec, not of its history.
+
 ## Where it is kept
 
 Each Spec is a folder under `~/.specrails/projects/<project>/specs/`, with its Markdown and its evidence. It is not in your repository. See [where your data lives](../settings/4-where-your-data-lives.md).

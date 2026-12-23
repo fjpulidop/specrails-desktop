@@ -128,10 +128,10 @@ get: {
 Rules:
 
 - **Reuse the server.** Read app-level read models, or call the existing routes through `apiCall` (loopback, master
-  token held server-side). Add no new policy in MCP. When a route is missing, add it in the owning domain module.
+  token held server-side, and a mark of who is calling: [caller.ts](../../server/caller.ts)). Add no new policy in MCP. When a route is missing, add it in the owning domain module.
 - **Tier and class are per action.** Use a function of `args` for mixed actions (`specs.record` is `read` without
   `options.op`, `ai-spawn` for `start`/`verify`/`deliver`/`review`/`check`/`save`/`launch_chain`, `destructive` for
-  `rule`/`take_back`, `write` otherwise). A destructive tier always carries a confirmation class. A reversible soft
+  `rule`/`take_back`/`forget_version`/`clear_history`, `write` otherwise). A destructive tier always carries a confirmation class. A reversible soft
   delete is `write` with no class.
 - **Writes answer decision-ready.** A write returns the fresh status and `state` of what it changed (offers,
   recommended, hold), so the agent never re-reads it. A common detour answers directly instead of erroring:

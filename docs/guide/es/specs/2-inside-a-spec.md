@@ -39,6 +39,14 @@ Una Spec entregada ofrece **Fusionar** cuando GitHub deja entrar su pull request
 
 Un día después de cerrar o descartar una Spec, su checkout se quita del disco; antes, lo que no se haya confirmado se aparta en una rama. Restaurar la Spec y volver a construirla lo monta de nuevo. Consulta [checkouts y puertos](../building/5-checkouts-and-ports.md).
 
+## Su historial
+
+Al final del panel, **Historial** muestra lo que ha cambiado en la Spec, lo más reciente primero: quién lo hizo, desde dónde, en cuál de tus ordenadores y qué. Empieza en el primer cambio hecho con esta versión de Specrails.
+
+**Ver esta versión** enseña lo que decía la Spec entonces junto a lo que dice ahora. **Recuperarla** hace un cambio nuevo, tuyo, y no se pierde nada: un Intent vuelve entero; una Spec guardada, solo en sus criterios, y no mientras se construye. Cómo fue el trabajo (estado, pruebas, reviews, reglas, entrega) no vuelve nunca. **Hacer un Intent nuevo** empieza otro a partir de esa versión; es lo que ofrece una Spec cerrada o descartada.
+
+Si se pegó algo por error, **Olvidar esta versión** borra lo que decía, y **Borrar el historial** lo borra todo. No llega a las copias que otro ordenador ya haya descargado y no actualice nunca: si había una contraseña, cámbiala. Una enmienda conserva el texto al que sustituyó, y eso es parte de la Spec, no de su historial.
+
 ## Dónde se guarda
 
 Cada Spec es una carpeta bajo `~/.specrails/projects/<project>/specs/`, con su Markdown y sus evidencias. No está en tu repositorio. Consulta [dónde viven tus datos](../settings/4-where-your-data-lives.md).

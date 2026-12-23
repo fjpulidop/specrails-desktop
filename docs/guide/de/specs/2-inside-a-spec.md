@@ -39,6 +39,14 @@ Eine gelieferte Spec bietet **Mergen** an, sobald GitHub ihren Pull Request hine
 
 Einen Tag nachdem eine Spec geschlossen oder verworfen wurde, wird ihre Arbeitskopie von der Festplatte entfernt; alles nicht Committete wird vorher auf einem Branch beiseitegelegt. Wird die Spec wiederhergestellt und erneut gebaut, wird die Arbeitskopie wieder eingebunden. Siehe [Arbeitskopien und Ports](../building/5-checkouts-and-ports.md).
 
+## Ihr Verlauf
+
+Am Ende des Panels zeigt **Verlauf**, was sich an der Spec geändert hat, das Neueste zuerst: wer es war, von wo aus, auf welchem deiner Computer und was. Er beginnt mit der ersten Änderung, die mit dieser Version von Specrails gemacht wurde.
+
+**Diese Version ansehen** zeigt, was die Spec damals sagte, neben dem, was sie jetzt sagt. **Zurückholen** macht eine neue Änderung, deine, und nichts geht verloren: Ein Intent geht ganz zurück; eine gespeicherte Spec nur in ihren Kriterien, und nicht, während sie gebaut wird. Wie die Arbeit lief (Status, Nachweise, Reviews, Regeln, Lieferung), kommt nie zurück. **Neuen Intent erstellen** beginnt aus dieser Version einen anderen; das bietet eine geschlossene oder verworfene Spec an.
+
+Wurde etwas aus Versehen eingefügt, löscht **Diese Version vergessen**, was sie sagte, und **Verlauf löschen** alles. Kopien, die ein anderer Computer schon heruntergeladen hat und nie aktualisiert, erreicht das nicht: Stand dort ein Passwort, ändere es. Eine Kriterienänderung behält den Wortlaut, den sie ersetzt hat; der gehört zur Spec, nicht zu ihrem Verlauf.
+
 ## Wo sie aufbewahrt wird
 
 Jede Spec ist ein Ordner unter `~/.specrails/projects/<project>/specs/`, mit ihrem Markdown und ihren Belegen. Sie liegt nicht in deinem Repository. Siehe [wo deine Daten liegen](../settings/4-where-your-data-lives.md).

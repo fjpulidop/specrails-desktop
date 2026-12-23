@@ -109,6 +109,12 @@ and not the agent's, and the tools the agent calls to reach them.
 - [runtime/checkout-release.ts](runtime/checkout-release.ts): a day after a Spec is
   over, its checkouts are taken off the disk unless another Spec still needs them.
   Uncommitted work goes to a branch of its own first, so nothing is lost.
+- [runtime/bring-back-service.ts](runtime/bring-back-service.ts): what a Spec said
+  before, back as a new change through the same operations as any other: an Intent whole,
+  a saved Spec only in its criteria (amendments of the person), and a new Intent out of
+  any version. The preview makes the change without writing it, and what it was made on
+  (`expect`) must still be so. Refused while the Spec is built: its agent would not hear
+  of the change.
 - [runtime/core-verification.ts](runtime/core-verification.ts): runs a verification in
   Core as a process of its own (`specrails-core runtime verify --stdin`). Core
   classifies every command: passed, new, preexisting, flaky, environment, not-run.

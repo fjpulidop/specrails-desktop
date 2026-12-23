@@ -39,6 +39,14 @@ Une Spec livrée propose **Fusionner** une fois que GitHub accepte sa pull reque
 
 Un jour après qu'une Spec a été fermée ou abandonnée, son checkout est retiré du disque ; ce qui n'était pas commité est d'abord mis de côté sur une branche. Restaurer la Spec et la reconstruire le remet en place. Voir [checkouts et ports](../building/5-checkouts-and-ports.md).
 
+## Son historique
+
+À la fin du panneau, **Historique** montre ce qui a changé dans la Spec, le plus récent d'abord : qui l'a fait, depuis où, sur lequel de vos ordinateurs, et quoi. Il commence à la première modification faite avec cette version de Specrails.
+
+**Voir cette version** montre ce que la Spec disait alors à côté de ce qu'elle dit maintenant. **La faire revenir** fait une nouvelle modification, la vôtre, et rien n'est perdu : un Intent revient en entier ; une Spec enregistrée, seulement dans ses critères, et pas pendant sa construction. Le déroulement du travail (état, preuves, revues, règles, livraison) ne revient jamais. **Créer un nouvel Intent** en commence un autre à partir de cette version ; c'est ce que propose une Spec fermée ou abandonnée.
+
+Si quelque chose a été collé par erreur, **Oublier cette version** efface ce qu'elle disait, et **Effacer l'historique** efface tout. Les copies qu'un autre ordinateur a déjà téléchargées et ne met jamais à jour restent hors de portée : si un mot de passe s'y trouvait, changez-le. Un amendement garde le texte qu'il a remplacé, et cela fait partie de la Spec, pas de son historique.
+
 ## Où elle est conservée
 
 Chaque Spec est un dossier sous `~/.specrails/projects/<project>/specs/`, avec son Markdown et ses éléments probants. Elle n'est pas dans votre dépôt. Voir [où vivent vos données](../settings/4-where-your-data-lives.md).
