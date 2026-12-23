@@ -73,7 +73,7 @@ export interface CloudProfilesDeps {
 }
 export type CloudProfiles = ReturnType<typeof createCloudProfiles>
 
-const ACTIVE = 'cloud_active', RECENT = 'cloud_recent', ACCOUNT = 'cloud_account', COMPUTER = 'cloud_computer', FORMER = 'cloud_former_computers'
+const ACTIVE = 'cloud_active', RECENT = 'cloud_recent', ACCOUNT = 'cloud_account', COMPUTER = 'cloud_computer', FORMER = 'cloud_former_computers', TOLD = 'cloud_told_missions_travel'
 const RECENT_KEPT = 100
 /** Nobody is looking and nothing is being built: often enough for when they come back. */
 const IDLE_INTERVAL_MS = 60_000
@@ -137,6 +137,13 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     }, computers)
     files.set(projectId, known)
     return known
+  }
+
+  /** Projects shared with a Specrails that said that missions and spending stay on their computer: the person knows before they go up. */
+  function tellWhatIsNew(): void {
+    if (settings.get(TOLD)) return
+    if (store.projects().some(({ projectId }) => projectId)) note({ code: 'travels_more', at: now().toISOString(), projectId: '' })
+    settings.set(TOLD, '1')
   }
 
   // ── Keeping in step ──────────────────────────────────────────────────────────────────────
@@ -532,7 +539,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     computers,
     /** Something the view is made of may be different: whoever is looking is told. */
     changed: announce,
-    start(): void { started = true; void run() },
+    start(): void { tellWhatIsNew(); started = true; void run() },
     /** After it, nothing of a round is left to write. */
     async stop(): Promise<void> {
       stopped = true

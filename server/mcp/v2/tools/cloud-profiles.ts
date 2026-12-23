@@ -331,6 +331,7 @@ function noticeText(ctx: V2CallContext, notice: CloudNotice): string {
   if (notice.code === 'unchained') return t('cloud.notice.unchained', { spec: notice.spec, chain: notice.chain })
   if (notice.code === 'not_opened') return t('cloud.notice.not_opened', { project: cloudName(notice.name, '?'), why: whyNot(ctx, notice.why, notice.detail) })
   if (notice.code === 'missions_out') return t(notice.why === 'full' ? 'cloud.notice.missions_full' : 'cloud.notice.mission_too_large', { name: cloudName(notice.name, '?') })
+  if (notice.code === 'travels_more') return t('cloud.notice.travels_more')
   return t(notice.kept ? 'cloud.notice.taken_kept' : 'cloud.notice.taken', { kept: notice.kept ?? 0, computer: cloudName(notice.computer, '?'), item: 'chain' in notice.item ? t('cloud.word.chain', { chain: notice.item.chain }) : t('cloud.word.spec', { spec: notice.item.spec }) })
 }
 
@@ -756,7 +757,7 @@ export const profilesAction: V2ActionDef = {
   tier: (args) => policyOf(args).tier,
   confirm: (args) => policyOf(args).confirm,
   ownYes: (ctx, args) => policyOf(args).own ? ctx.v2.t(opOf(args) === 'take_over' ? 'cloud.where.take_over' : 'cloud.where.profiles') : null,
-  doc: 'Cloud profiles: named groups of projects whose Specs, chains and settings stay in step between the person\'s computers, end-to-end encrypted. A project in no profile is only on this computer. options.op: '
+  doc: 'Cloud profiles: named groups of projects whose Specs, chains, missions and settings stay in step between the person\'s computers, end-to-end encrypted. A project in no profile is only on this computer. options.op: '
     + 'list (default; session, computers, profiles and how each stands, which project is in which, notOpened, builds of each computer, conflicts with both texts, notTrusted computers and why, recent; options.waitMs ≤ 45000 waits for a sign-in, a computer being let in, a clone or the next project of open_all); '
     + 'use (options.profile: id or name, local or all: what the app shows); sync (now); create (name); rename (options.profile, name); delete (options.profile; its projects stay on every computer as local ones); '
     + 'share (project, options.profile); open (options.cloudProject from notOpened, and one of project: an own one, path: its folder, options.destination: a new folder to clone into); '

@@ -175,7 +175,7 @@
     "chooseFailed": "The folder picker did not open. Type the path instead.",
     "project": "Project on this computer",
     "projectPlaceholder": "Choose a project",
-    "projectHint": "Its Specs join the ones in the cloud. If two have the same number, the ones here get a new one.",
+    "projectHint": "Its Specs, its missions with everything said in them and what this computer spends in it per day join what is in the cloud. If two Specs have the same number, the ones here get a new one.",
     "cloning": "Cloning. It can take a few minutes.",
     "background": "Continue in the background",
     "confirm": "Open",
@@ -186,7 +186,7 @@
     "actionOf": "Open all of {{profile}} here…",
     "title": "Open {{profile}} on this computer",
     "titleRunning": "Opening {{profile}}",
-    "body": "Its projects are opened one after another, with their Specs, chains and settings.",
+    "body": "Its projects are opened one after another, with their Specs, chains, missions and settings.",
     "folder": "Folder for the copies",
     "folderHint": "Each project that is cloned gets its own folder in it.",
     "looking": "Looking at what this computer already has…",
@@ -194,7 +194,7 @@
     "clone_other": "{{count}} projects will be cloned with the Git credentials of this computer.",
     "link_one": "{{count}} project is already on this computer and will be linked.",
     "link_other": "{{count}} projects are already on this computer and will be linked.",
-    "linkHint": "The Specs they have here join the ones in the cloud. If two have the same number, the ones here get a new one.",
+    "linkHint": "The Specs they have here, their missions with everything said in them and what this computer spends in them per day join what is in the cloud. If two Specs have the same number, the ones here get a new one.",
     "manual": "These are for you: clone each one and choose its folder.",
     "noRemote": "It has no address to clone it from.",
     "notGithub": "It is at {{remote}}, and Specrails only clones from GitHub.",
@@ -298,7 +298,8 @@
     "unchained": "Spec #{{spec}} is not in the chain you put it in here: another computer had put it in the chain {{chain}}.",
     "notOpened": "{{name}} could not be opened on this computer.",
     "missionsFull": "The missions of {{name}} do not all fit in the cloud any more. The ones where nothing has been said for longest stay on this computer; everything else goes on as usual.",
-    "missionTooLarge": "The mission “{{name}}” is too big for the cloud. What is new in it stays on this computer; everything else goes on as usual."
+    "missionTooLarge": "The mission “{{name}}” is too big for the cloud. What is new in it stays on this computer; everything else goes on as usual.",
+    "travelsMore": "The missions of the projects you share, with everything said in them, and how much each computer spends per day now reach your other computers too. Until now they stayed on this one. A project you stop sharing here keeps its own to itself from then on."
   },
   "elsewhere": {
     "mark": "Being built on {{computer}}",

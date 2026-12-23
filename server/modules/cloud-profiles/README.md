@@ -163,6 +163,8 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   that computer is updated. The first version took everything under `project/` for something that it knew, so the kinds that
   came later have their names apart (`mission/<project>/…`, `spend/<project>/…`), here and in the cloud. A new kind goes in
   `APART` of the [contract](domain/contract.ts) too.
+  When something that the person was told that stays here begins to travel, who already shares a project is told once, before
+  it goes up (`travels_more`).
 - **The server went back** to an older copy: nothing here is lost. It is read again from the start
   and what it no longer has is published again. Each sealed content says which writes of which computers it
   comes from (`writes`), and that is what tells a version somebody wrote over from one that went its own way

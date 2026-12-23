@@ -175,7 +175,7 @@
     "chooseFailed": "Le sélecteur de dossiers ne s’est pas ouvert. Saisissez le chemin.",
     "project": "Projet de cet ordinateur",
     "projectPlaceholder": "Choisissez un projet",
-    "projectHint": "Ses Specs rejoignent celles du cloud. Si deux ont le même numéro, celles d’ici en reçoivent un nouveau.",
+    "projectHint": "Ses Specs, ses missions avec tout ce qui s’y est dit et ce que cet ordinateur y dépense par jour rejoignent ce qui est dans le cloud. Si deux Specs ont le même numéro, celles d’ici en reçoivent un nouveau.",
     "cloning": "Clonage en cours. Cela peut prendre quelques minutes.",
     "background": "Continuer en arrière-plan",
     "confirm": "Ouvrir",
@@ -186,7 +186,7 @@
     "actionOf": "Ouvrir tout {{profile}} ici…",
     "title": "Ouvrir {{profile}} sur cet ordinateur",
     "titleRunning": "Ouverture de {{profile}}",
-    "body": "Ses projets s’ouvrent l’un après l’autre, avec leurs Specs, leurs chaînes et leurs paramètres.",
+    "body": "Ses projets s’ouvrent l’un après l’autre, avec leurs Specs, leurs chaînes, leurs missions et leurs paramètres.",
     "folder": "Dossier pour les copies",
     "folderHint": "Chaque projet cloné y reçoit son propre dossier.",
     "looking": "Recherche de ce que cet ordinateur a déjà…",
@@ -194,7 +194,7 @@
     "clone_other": "{{count}} projets seront clonés avec les identifiants Git de cet ordinateur.",
     "link_one": "{{count}} projet est déjà sur cet ordinateur et sera relié.",
     "link_other": "{{count}} projets sont déjà sur cet ordinateur et seront reliés.",
-    "linkHint": "Les Specs qu’ils ont ici rejoignent celles du cloud. Si deux ont le même numéro, celles d’ici en reçoivent un nouveau.",
+    "linkHint": "Les Specs qu’ils ont ici, leurs missions avec tout ce qui s’y est dit et ce que cet ordinateur y dépense par jour rejoignent ce qui est dans le cloud. Si deux Specs ont le même numéro, celles d’ici en reçoivent un nouveau.",
     "manual": "Ceux-ci sont pour vous : clonez chacun et choisissez son dossier.",
     "noRemote": "Il n’a pas d’adresse depuis laquelle le cloner.",
     "notGithub": "Il est sur {{remote}}, et Specrails ne clone que depuis GitHub.",
@@ -298,7 +298,8 @@
     "unchained": "La Spec #{{spec}} n’est pas dans la chaîne où vous l’avez mise ici : un autre ordinateur l’avait mise dans la chaîne {{chain}}.",
     "notOpened": "{{name}} n’a pas pu être ouvert sur cet ordinateur.",
     "missionsFull": "Les missions de {{name}} ne tiennent plus toutes dans le cloud. Celles où rien n’a été dit depuis le plus longtemps restent sur cet ordinateur ; tout le reste continue comme d’habitude.",
-    "missionTooLarge": "La mission « {{name}} » est trop grosse pour le cloud. Ce qu’elle a de nouveau reste sur cet ordinateur ; tout le reste continue comme d’habitude."
+    "missionTooLarge": "La mission « {{name}} » est trop grosse pour le cloud. Ce qu’elle a de nouveau reste sur cet ordinateur ; tout le reste continue comme d’habitude.",
+    "travelsMore": "Les missions des projets que vous partagez, avec tout ce qui s’y est dit, et ce que chaque ordinateur dépense par jour arrivent maintenant aussi sur vos autres ordinateurs. Jusqu’ici, elles restaient sur celui-ci. Si vous ne partagez plus un projet ici, plus rien n’en sort à partir de ce moment."
   },
   "elsewhere": {
     "mark": "En construction sur {{computer}}",
