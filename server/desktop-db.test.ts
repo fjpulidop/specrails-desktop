@@ -65,7 +65,7 @@ describe('desktop-db', () => {
       expect(names).toContain('idx_projects_path')
     })
 
-    it('applies migrations 1 through 53 and records them', () => {
+    it('applies every migration and records them', () => {
       const versions = db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as { version: number }[]
       expect(versions).toHaveLength(55)
       expect(versions.map((v) => v.version)).toEqual(Array.from({ length: 55 }, (_, i) => i + 1))

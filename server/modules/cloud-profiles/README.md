@@ -107,7 +107,8 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   answer or a restart leaves nothing half done.
   A turn counts only on the computer that asked for it (`asked` of `StoredClaim`, written before the request leaves): one
   that the server hands out by itself starts nothing, is not shown as this computer's and is given back in the same round.
-  What is known from before that was written down counts as asked for if this computer held it. A chain that nobody has is
+  What is known from before that was written down counts as asked for if this computer held it and was not giving it back.
+  One whose release got no answer is asked for again when it is needed (`isGiven`). A chain that nobody has is
   taken up again only where it was started (`isStartedHere`), whatever the server says and also signed out, so a server
   that goes back to a copy leaves a running chain where it was. The person can always launch it, or take it over.
 - **A mission is on one computer at a time**: the one where it began, or the last one where the person continued it
