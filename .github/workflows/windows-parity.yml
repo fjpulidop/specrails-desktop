@@ -95,6 +95,10 @@ jobs:
           server/util/windows-provider-shell.test.ts server/util/cli-prompt-windows.test.ts
           server/modules/terminals/runtime/background-windows-bootstrap.test.ts server/background-windows-job-control.test.ts
           server/mobile/mobile-redact.test.ts server/provider-detection.test.ts
+      # Files, folders and the machine's own id are the parts that change here.
+      - name: Cloud profiles on this system's files
+        if: ${{ !cancelled() && steps.root-dependencies.outcome == 'success' && steps.client-dependencies.outcome == 'success' }}
+        run: node node_modules/vitest/vitest.mjs run --maxWorkers=2 --retry=1 server/modules/cloud-profiles server/cloud-profiles-setup.test.ts
       - id: production-build
         if: ${{ !cancelled() && steps.root-dependencies.outcome == 'success' && steps.client-dependencies.outcome == 'success' }}
         run: npm run build
