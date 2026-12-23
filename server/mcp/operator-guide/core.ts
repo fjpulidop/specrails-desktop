@@ -41,8 +41,9 @@ progress: states follow what Specrails and the person did.
 
 export const TOPIC_MCP_CONVENTIONS = `# MCP conventions
 
-- Tool names are the canonical \`specrails_*\` forms (some providers show them
-  with an \`mcp_specrails_\` prefix). They are MCP tools, not shell commands or files.
+- Tool names are the canonical \`specrails_*\` forms (your tool list may
+  show them with an \`mcp__specrails__\` or \`mcp_specrails_\` prefix: call the exact
+  name it shows). They are MCP tools, not shell commands or files.
   Calls read \`tool(action, …)\`; extra arguments go in \`options\`, list
   filters in \`filter\`, more detail through \`view:"detail"\` and \`fields\`.
 - User-configured MCP tools may appear: use them for their own domains, but every

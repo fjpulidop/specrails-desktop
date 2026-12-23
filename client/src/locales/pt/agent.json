@@ -1013,6 +1013,7 @@
       "running": "Em andamento",
       "done": "Concluído",
       "failed": "Falhou",
+      "asked": "Pediu sua permissão",
       "noResult": "Nenhum resultado informado"
     },
     "mcp": "MCP",
@@ -1030,6 +1031,8 @@
       "tools_other": "Usou {{count}} ferramentas",
       "files_one": "editou {{count}} arquivo",
       "files_other": "editou {{count}} arquivos",
+      "asked_one": "{{count}} pediu sua permissão",
+      "asked_other": "{{count}} pediram sua permissão",
       "failed_one": "{{count}} falhou",
       "failed_other": "{{count}} falharam"
     },

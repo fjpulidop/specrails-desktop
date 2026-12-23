@@ -1013,6 +1013,7 @@
       "running": "実行中",
       "done": "完了",
       "failed": "失敗",
+      "asked": "許可を求めました",
       "noResult": "結果の報告なし"
     },
     "mcp": "MCP",
@@ -1030,6 +1031,8 @@
       "tools_other": "ツールを {{count}} 回使用",
       "files_one": "{{count}} ファイルを編集",
       "files_other": "{{count}} ファイルを編集",
+      "asked_one": "{{count}} 件が許可を要求",
+      "asked_other": "{{count}} 件が許可を要求",
       "failed_one": "{{count}} 件失敗",
       "failed_other": "{{count}} 件失敗"
     },

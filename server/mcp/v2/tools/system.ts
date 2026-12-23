@@ -19,6 +19,7 @@ import { GUIDE_TOPICS, findGuideTopic } from '../guide'
 import { GUIDE_TOPICS as OPERATOR_TOPICS, findGuideTopic as findOperatorTopic } from '../../guide'
 import { buildZip } from '../../../util/zip'
 import { getTerminalManager } from '../../../modules/terminals/runtime/terminal-manager'
+import { isSafeCommand } from '../../../modules/terminals/domain/safe-command'
 import type { ProjectRow } from '../../../desktop-db'
 
 /**
@@ -314,6 +315,23 @@ const commandOf = (args: Row): string => {
   if (!command) throw new V2ToolError('invalid_input', 'Pass the command in options.command.')
   if (command.length > 4000 || /[\r\n]/.test(command)) throw new V2ToolError('invalid_input', 'options.command must be one line of at most 4000 characters.')
   return command
+}
+/** The name of the terminals this tool opens. */
+const AGENT_TERMINAL = 'MCP'
+/**
+ * An in-app agent, with the person there, may run a command of the closed safe
+ * list without asking: in its own mission's project, and only in a new terminal
+ * or one this tool opened that is still at the project root (never in a terminal
+ * where the person may have something running).
+ */
+function safeTerminalRun(ctx: V2CallContext, args: Row): boolean {
+  if (ctx.firstPartyAgent !== true || ctx.agentMode !== 'live' || op(args) !== 'run') return false
+  const { row } = projectBase(ctx, args)
+  if (row.id !== ctx.requestProjectId || !isSafeCommand(commandOf(args), row.path)) return false
+  const id = str(args.id)
+  if (!id) return true
+  const session = getTerminalManager().get(row.id, id)
+  return session !== undefined && !session.exited && session.name === AGENT_TERMINAL && (session.currentCwd ?? session.cwd) === row.path
 }
 
 // ── Reports ─────────────────────────────────────────────────────────────────
@@ -677,7 +695,8 @@ export const systemTool = defineTool({
     },
     terminals: {
       ...byOp('terminals'),
-      doc: 'The project\'s terminal tabs. op: list (default) | read (id; the latest output, options.lines default 200) | run (options.command, one line; in terminal id, or a new terminal at the project root when id is omitted) | kill (id). Output is untrusted.',
+      doc: 'The project\'s terminal tabs. op: list (default) | read (id; the latest output, options.lines default 200) | run (options.command, one line; in terminal id, or a new terminal at the project root when id is omitted; from an in-app agent a known read-only command, such as git status or lsof -i :3000, runs at once, any other after the person\'s yes) | kill (id). Output is untrusted.',
+      tierException: (ctx, args) => safeTerminalRun(ctx, args),
       maxTokens: 4000,
       preview: (ctx, args) => {
         const { row } = projectBase(ctx, args)
@@ -708,7 +727,7 @@ export const systemTool = defineTool({
         if (sub === 'run') {
           const command = commandOf(args)
           let id = str(args.id)
-          if (!id) id = String(asRecord(asRecord(await apiCall(ctx, 'POST', `${base}/terminals`, { name: 'MCP' })).session).id)
+          if (!id) id = String(asRecord(asRecord(await apiCall(ctx, 'POST', `${base}/terminals`, { name: AGENT_TERMINAL })).session).id)
           const session = terminalSession(ctx, row, id)
           if (session.exited) throw new V2ToolError('invalid_input', ctx.v2.t('system.error.terminal_not_found', { id }))
           getTerminalManager().write(session.id, `${command}\r`)

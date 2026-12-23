@@ -63,6 +63,7 @@ const coreDependencies: Record<string, string[]> = {
   'terminals/domain/app-urls.ts': [],
   'terminals/domain/mission-resources.ts': [],
   'terminals/domain/run-ports.ts': ['./mission-resources'],
+  'terminals/domain/safe-command.ts': [],
   'terminals/domain/worktree-leftovers.ts': ['./mission-resources'],
   // Loop scorecard: metric rules stay pure; SQLite and HTTP are adapters.
   'audit/domain.ts': [],

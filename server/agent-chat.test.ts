@@ -714,7 +714,8 @@ describe('AgentChatManager', () => {
     expect(types).toContain('agent_tool')
     expect(types).toContain('agent_done')
     const msgs = listAgentMessages(db, c.id)
-    expect(msgs.map((m) => `${m.role}:${m.content}`)).toEqual(['user:hi', 'assistant:Hello world'])
+    // What it says after a tool call opens a paragraph of its own.
+    expect(msgs.map((m) => `${m.role}:${m.content}`)).toEqual(['user:hi', 'assistant:Hello \n\nworld'])
     expect(getAgentConversation(db, c.id)?.session_id).toBe('sess-9')
   })
 
