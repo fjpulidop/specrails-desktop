@@ -6,6 +6,7 @@
 
 import type { TFunction } from 'i18next'
 import { formatUsd } from '../../../lib/format-usd'
+import { reasonWords } from '../../cloud-profiles/lib/cloud-words'
 import type { InboxItem } from './inbox-model'
 
 export interface InboxItemText {
@@ -41,5 +42,5 @@ export function inboxItemText(item: InboxItem, t: Translate): InboxItemText {
   }
   const chain = item.chain
   const progress = chain && chain.total > 0 ? String(t('inbox:chain.specs', { done: Math.min(chain.done, chain.total), total: chain.total })) : null
-  return { title: item.title, kindLabel, detail: item.detail ?? progress }
+  return { title: item.title, kindLabel, detail: item.detail ? reasonWords(t as TFunction<never>, item.detail) : progress }
 }

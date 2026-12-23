@@ -115,6 +115,7 @@
       "lib/inbox-model.ts"
     ],
     "dependencies": [
+      "cloud-profiles",
       "integrations"
     ]
   },

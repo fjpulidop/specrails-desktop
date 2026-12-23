@@ -1,8 +1,8 @@
 import i18n from 'i18next'
 import type { TFunction } from 'i18next'
 import { describe, expect, it } from 'vitest'
-import { LANGUAGE_IDS } from '../../../../lib/i18n'
-import { aboutWords, byHandWords, elapsedWords, goneSince, missionPlaceWords, noticeWords, otherInFull, ownershipWords, placeWords, problemWords, syncWords, valueWords } from '../cloud-words'
+import { LANGUAGE_IDS, setLanguage } from '../../../../lib/i18n'
+import { aboutWords, byHandWords, elapsedWords, goneSince, missionPlaceWords, noticeWords, otherInFull, ownershipWords, reasonWords, placeWords, problemWords, syncWords, valueWords } from '../cloud-words'
 import type { CloudErrorCode, CloudNotice, CloudView, ConflictView, ProfileView, SyncProblem, UntrustedView } from '../types'
 import { cloudProject, profile } from './cloud-fixtures'
 
@@ -49,6 +49,19 @@ describe('the cloud in the person’s words', () => {
     expect(ownershipWords(t, 'built-elsewhere', ['Office'], '')).toMatch(/Office/)
     expect(ownershipWords(t, 'built-elsewhere', [], 'as it was said')).toBe('as it was said')
     expect(ownershipWords(t, 'not_found', [], '')).toBeNull()
+  })
+
+  it('says in the app\'s language what it means to have taken over a Spec, and leaves alone what somebody wrote', async () => {
+    // As `ownership-handover.test.ts` has them.
+    const nothing = 'Taken over from St. Mary. MacBook. What it had not delivered stays on that computer.', url = 'https://github.com/acme/shop/pull/7'
+    expect(reasonWords(t, nothing)).toBe('Taken over from St. Mary. MacBook. What it had not uploaded stays on that computer.')
+    await setLanguage('es')
+    const es = i18n.getFixedT('es', 'cloudProfiles') as TFunction<'cloudProfiles'>
+    await setLanguage('en')
+    expect(reasonWords(es, nothing)).toBe('La has traído desde St. Mary. MacBook. Lo que no hubiera subido se queda en ese ordenador.')
+    expect(reasonWords(es, `Taken over from MacBook. Its work so far is in ${url}.`)).toBe(`La has traído desde MacBook. Lo que llevaba hecho está en ${url}.`)
+    expect(reasonWords(es, 'Taken over from MacBook. Its work so far is in the branch spec/7.')).toBe('La has traído desde MacBook. Lo que llevaba hecho está en spec/7.')
+    expect(reasonWords(es, 'I need the key of the shop.')).toBe('I need the key of the shop.')
   })
 
   it('says where a mission is, and for how long its agent has been working there', () => {

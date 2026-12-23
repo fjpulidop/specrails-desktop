@@ -21,6 +21,7 @@ load every UI component. Changes to this surface require updating the boundary m
 
 ## Feature dependencies
 
+- [cloud-profiles](../cloud-profiles/README.md)
 - [integrations](../integrations/README.md)
 
 Dependencies record existing collaboration; they do not claim every feature is

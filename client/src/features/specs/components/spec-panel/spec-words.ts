@@ -4,6 +4,7 @@
 import type { TFunction } from 'i18next'
 import { formatElapsed } from '../../../../lib/format-duration'
 import { formatUsd } from '../../../../lib/format-usd'
+import { reasonWords } from '../../../cloud-profiles/lib/cloud-words'
 import type { DeliveryGap, IntentGap, PlanStep, RailLogLine, RailStanding, SpecRuleName, SpecRules, SpecStanding, SpecState, SpecStop } from '../../lib/spec-record'
 
 export type SpecT = TFunction<'specPanel'>
@@ -17,7 +18,7 @@ export const ruleLabel = (t: SpecT, rule: SpecStop['rule']): string => t(`rules.
 export function stopWords(t: SpecT, stop: SpecStop): { headline: string; detail: string } {
   // The agent (it needs something only a person has) and the person write their own reason; the supervisor's are worded here.
   const written = stop.rule === 'personOnly' || stop.rule === 'person' || stop.rule === 'machine' || stop.rule === 'keepTheBar'
-  return { headline: t('stop.by', { rule: ruleLabel(t, stop.rule) }), detail: written ? stop.reason : t(`stop.why.${stop.rule}`) }
+  return { headline: t('stop.by', { rule: ruleLabel(t, stop.rule) }), detail: written ? reasonWords(t, stop.reason) : t(`stop.why.${stop.rule}`) }
 }
 
 /** A supervisor line in the person's words; a spent limit adds its own text ("Today's spend of $20.00 has reached…"). */

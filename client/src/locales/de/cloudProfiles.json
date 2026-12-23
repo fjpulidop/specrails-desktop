@@ -316,7 +316,9 @@
     "confirmTitle": "Auf diesem Computer weitermachen?",
     "confirmSpec": "{{computer}} hört auf, sie zu bauen, sobald er davon erfährt. Was er noch nicht hochgeladen hatte, bleibt dort, und du entscheidest darüber. Hier geht es mit dem weiter, was er zuletzt hochgeladen hat.",
     "confirmChain": "{{computer}} hört auf, die ganze Kette zu bauen, sobald er davon erfährt. Was er noch nicht hochgeladen hatte, bleibt dort, und du entscheidest darüber. Hier geht es mit dem weiter, was er zuletzt hochgeladen hat.",
-    "confirm": "Hier weitermachen"
+    "confirm": "Hier weitermachen",
+    "taken": "Von {{computer}} übernommen. Was noch nicht hochgeladen war, bleibt auf jenem Computer.",
+    "takenWork": "Von {{computer}} übernommen. Der bisherige Stand liegt in {{place}}."
   },
   "mission": {
     "other": "einem anderen Computer",

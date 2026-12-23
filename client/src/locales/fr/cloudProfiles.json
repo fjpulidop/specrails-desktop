@@ -316,7 +316,9 @@
     "confirmTitle": "Continuer sur cet ordinateur ?",
     "confirmSpec": "{{computer}} arrête de la construire dès qu’il l’apprend. Ce qu’il n’avait pas encore envoyé reste là-bas, à vous de décider. Ici, on continue à partir de la dernière chose qu’il a envoyée.",
     "confirmChain": "{{computer}} arrête de construire toute la chaîne dès qu’il l’apprend. Ce qu’il n’avait pas encore envoyé reste là-bas, à vous de décider. Ici, on continue à partir de la dernière chose qu’il a envoyée.",
-    "confirm": "Continuer ici"
+    "confirm": "Continuer ici",
+    "taken": "Reprise depuis {{computer}}. Ce qui n’avait pas été envoyé reste sur cet ordinateur-là.",
+    "takenWork": "Reprise depuis {{computer}}. Le travail déjà fait est dans {{place}}."
   },
   "mission": {
     "other": "un autre ordinateur",

@@ -14,6 +14,7 @@ import { openExternalUrl } from '../../../../lib/tauri-shell'
 import { cn } from '../../../../lib/utils'
 import { BuiltElsewhereMark, BuiltElsewhereNote } from '../../../cloud-profiles/components/BuiltElsewhere'
 import { useLastSeen } from '../../../cloud-profiles/hooks/useLastSeen'
+import { reasonWords } from '../../../cloud-profiles/lib/cloud-words'
 import type { BuildView } from '../../../cloud-profiles/lib/types'
 import { useChainBuiltElsewhere, useSpecTurnElsewhere } from '../../hooks/useBuiltElsewhere'
 import { specApi } from '../../lib/spec-record-api'
@@ -142,7 +143,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
       {(chain.state === 'held' || stopped || (chain.state === 'draft' && unsaved > 0) || chain.branch) && (
         <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 pb-1.5 text-caption text-muted-foreground" data-testid="chain-note">
           {prClosed ? <span className="min-w-0 text-foreground">{t('chain.prClosed.note')}</span>
-            : chain.heldReason ? <span className="min-w-0 text-foreground">{t('chain.heldBySpecrails', { reason: chain.heldReason })}</span>
+            : chain.heldReason ? <span className="min-w-0 text-foreground">{t('chain.heldBySpecrails', { reason: reasonWords(t, chain.heldReason) })}</span>
             : stopped ? <span className="min-w-0 text-foreground">{t('chain.stoppedAt', { id: stopped.id })}</span>
             : chain.state === 'held' ? <span className="min-w-0">{t('chain.heldHint')}</span>
             : chain.state === 'draft' && unsaved > 0 ? <span className="min-w-0">{t('chain.planHint', { count: unsaved })}</span> : null}

@@ -316,7 +316,9 @@
     "confirmTitle": "Continue on this computer?",
     "confirmSpec": "{{computer}} stops building it as soon as it finds out. What it had not uploaded yet stays there, for you to decide. Here it continues from the last thing it uploaded.",
     "confirmChain": "{{computer}} stops building the whole chain as soon as it finds out. What it had not uploaded yet stays there, for you to decide. Here it continues from the last thing it uploaded.",
-    "confirm": "Continue here"
+    "confirm": "Continue here",
+    "taken": "Taken over from {{computer}}. What it had not uploaded stays on that computer.",
+    "takenWork": "Taken over from {{computer}}. Its work so far is in {{place}}."
   },
   "mission": {
     "other": "another computer",

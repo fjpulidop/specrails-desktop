@@ -108,8 +108,8 @@ function standingWords(t: T, kind: string, name: string, value: Json): string {
   if (value === null) return ''
   if (name === 'state') return kind === 'chain' ? t(`specPanel:chain.standing.${CHAIN_STANDING.get(value) ?? 'plan'}`) : t(`specPanel:state.${String(value)}`, { defaultValue: String(value) })
   if (name === 'mode') return t(`specPanel:mode.${String(value)}`, { defaultValue: '' })
-  if (name === 'heldReason') return String(value)
-  if (name === 'stop') return t(`specPanel:stop.why.${String(partOf(value, 'rule'))}`, { defaultValue: String(partOf(value, 'reason') ?? '') })
+  if (name === 'heldReason') return reasonWords(t, String(value))
+  if (name === 'stop') return t(`specPanel:stop.why.${String(partOf(value, 'rule'))}`, { defaultValue: reasonWords(t, String(partOf(value, 'reason') ?? '')) })
   if (name !== 'delivery') return ''
   const requests = partOf(value, 'pullRequests'), all = [value, ...(Array.isArray(requests) ? requests : [])]
   return [...new Set(all.map((one) => partOf(one, 'prUrl') ?? partOf(one, 'branch')).filter(Boolean))].join('\n')
@@ -195,4 +195,12 @@ export function ownershipWords(t: TFunction<never>, code: string, [first = '']: 
   const words = OWNERSHIP.get(code)
   if (!words) return null
   return words.needs && !first ? said : t(`specPanel:errors.${words.key}`, words.needs ? { [words.needs]: first } : {})
+}
+
+/** What the server writes when this computer goes on with what another one was building (`takenReason`, in `ownership-handover.ts`). */
+const TAKEN = /^Taken over from (.+)\. (?:Its work so far is in (?:the branch )?(.+)\.|What it had not delivered stays on that computer\.)$/
+/** Why a Spec or a chain waits, in the app's language when it is that. Anything else is as somebody wrote it. */
+export function reasonWords(t: TFunction<never>, reason: string): string {
+  const [, computer, place] = TAKEN.exec(reason) ?? []
+  return !computer ? reason : place ? t('cloudProfiles:elsewhere.takenWork', { computer, place }) : t('cloudProfiles:elsewhere.taken', { computer })
 }

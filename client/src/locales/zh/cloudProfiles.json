@@ -316,7 +316,9 @@
     "confirmTitle": "在这台电脑上继续？",
     "confirmSpec": "{{computer}} 一得知就会停止构建。它还没有上传的内容会留在那里，由你决定。这里会从它最后上传的内容继续。",
     "confirmChain": "{{computer}} 一得知就会停止构建整条链。它还没有上传的内容会留在那里，由你决定。这里会从它最后上传的内容继续。",
-    "confirm": "在这里继续"
+    "confirm": "在这里继续",
+    "taken": "已从 {{computer}} 接手。它没有上传的内容会留在那台电脑上。",
+    "takenWork": "已从 {{computer}} 接手。目前的工作在 {{place}}。"
   },
   "mission": {
     "other": "另一台电脑",
