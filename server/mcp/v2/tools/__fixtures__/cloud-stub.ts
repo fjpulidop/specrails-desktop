@@ -84,7 +84,9 @@ export function createCloudStub(CloudError: new (code: CloudErrorCode, detail?: 
       signOut: change('signOut', undefined),
       confirmApprover: sameLetters('confirmApprover', (id) => stub.view.approvers.find((item) => item.id === id)?.letters),
       approve: sameLetters('approve', (id) => stub.view.computers.find((item) => item.id === id)?.letters),
+      compare: sameLetters('compare', (id) => stub.view.computers.find((item) => item.id === id)?.compare),
       renameComputer: change('renameComputer', undefined), removeComputer: change('removeComputer', undefined),
+      changeKeys: change('changeKeys', undefined), goOnWithout: change('goOnWithout', undefined), writeOver: change('writeOver', undefined),
       createRecovery: change('createRecovery', RECOVERY_CODE), recoveryKept: change('recoveryKept', undefined), useRecovery: change('useRecovery', undefined),
       createProfile: change('createProfile', HOME), renameProfile: change('renameProfile', undefined), deleteProfile: change('deleteProfile', undefined),
       planOpening: async (_profileId: string, folder: string): Promise<OpeningPlan> => {

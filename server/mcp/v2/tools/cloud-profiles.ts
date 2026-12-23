@@ -38,12 +38,15 @@ interface Policy {
   person?: true
   /** It lets a computer in, moves the recovery code, stops a build or drops something for good: no token stands for their yes (`V2ActionDef.ownYes`). */
   own?: true
+  /** It is done sitting at this computer: a phone lets nobody in and changes no keys. */
+  here?: true
 }
 
 const READ: Policy = { tier: 'read', confirm: null }
 const WRITE: Policy = { tier: 'write', confirm: null }
 const GONE: Policy = { tier: 'destructive', confirm: 'irreversible', own: true }
 const LETS_IN: Policy = { tier: 'write', confirm: 'risky', person: true, own: true }
+const OF_KEYS: Policy = { ...LETS_IN, here: true }
 const OPS: Record<string, Policy> = {
   list: READ, use: WRITE, sync: WRITE, create: WRITE, rename: WRITE, rename_computer: WRITE,
   share: { tier: 'write', confirm: 'external', person: true },
@@ -55,6 +58,8 @@ const OPS: Record<string, Policy> = {
   sign_in: { ...WRITE, person: true },
   confirm: LETS_IN, approve: LETS_IN, recovery_use: LETS_IN, recovery_create: LETS_IN,
   sign_out: { tier: 'write', confirm: 'risky', person: true },
+  // Who gets the keys of the profiles, and what is believed without them.
+  compare: OF_KEYS, change_keys: OF_KEYS, go_on_without: OF_KEYS, write_over: OF_KEYS,
   delete: { ...GONE, person: true }, remove: { ...GONE, person: true }, remove_computer: { ...GONE, person: true },
   // Offered wherever the Spec is shown. In a mission it runs only after the person's own yes, as anything destructive.
   take_over: GONE,
@@ -82,8 +87,10 @@ function begin(ctx: V2CallContext, args: Args): string {
   const op = opOf(args)
   if (!Object.hasOwn(OPS, op)) throw new V2ToolError('invalid_input', ctx.v2.t('cloud.error.unknown_op', { op: clip(op, 40), ops: Object.keys(OPS).join(', ') }))
   if (policyOf(args).person && ctx.firstPartyAgent === true) throw new V2ToolError('unauthorized', ctx.v2.t('cloud.error.person_only'))
+  if (policyOf(args).here) atComputer(ctx)
   return op
 }
+function atComputer(ctx: V2CallContext): void { if (ctx.sessionState.companion) throw new V2ToolError('unauthorized', ctx.v2.t('cloud.error.at_computer')) }
 
 // ── The app's routes, and their refusals in words ───────────────────────────
 
@@ -99,6 +106,7 @@ const NEXT: Record<Exclude<CloudErrorCode, 'mission-elsewhere' | 'more_comes'>, 
   profile_exists: list('The profiles there are: the person may mean that one.'), too_many_profiles: list('The profiles there are.'), other_repository: list('The repository it expects: notOpened.remote.'),
   opening: [nextCall('Answers each time a project of that one is done.', { op: 'list', waitMs: WAIT_MAX_MS }), nextCall('Leaves what is left of that one, if the person prefers this one now.', { op: 'close_opening' })],
   cannot_choose: list('Its text, to copy before closing it (op resolve, keep in-force).'),
+  keys_unsupported: [], keys_busy: list('How each profile stands.'), no_key: list('Which computers there are: letters are compared with one that has the keys (op compare).'), only_key_there: list('What each profile has, before deleting one (op delete).'),
 }
 /** With none to choose from: what makes one, or waits for it. */
 const NONE = {
@@ -247,20 +255,29 @@ async function bringHere(ctx: V2CallContext, route: string, body: Row): Promise<
 
 // ── The two computers that recognise each other ─────────────────────────────
 
+const LETTERS = ['confirm', 'approve', 'compare']
+interface Peer { id: string; name: string; letters?: string; phone?: true }
 /** The one this call is about, and the letters this computer sees for it: for the person's eyes only. */
-async function peer(ctx: V2CallContext, args: Args, op: string): Promise<{ id: string; name: string; letters?: string }> {
+async function peer(ctx: V2CallContext, args: Args, op: string): Promise<Peer> {
   const cloud = await cloudView(ctx)
   if (op === 'confirm' && cloud.session !== 'waiting') throw cloud.session === 'out' ? no(ctx, 'signed_out') : new V2ToolError('conflict', ctx.v2.t('cloud.error.already_in'))
-  if (op === 'approve' && cloud.session !== 'in') throw no(ctx, cloud.session === 'out' ? 'signed_out' : 'waiting')
-  const all: ReadonlyArray<{ id: string; name: string; letters?: string }> = op === 'confirm' ? cloud.approvers : cloud.computers.filter((item) => item.state === 'pending')
-  const { id, name, letters } = named(ctx, all, optionsOf(args).computer, 'options.computer', 'computer')
-  return { id, name: strangerName(name, id), letters }
+  if (op !== 'confirm' && cloud.session !== 'in') throw no(ctx, cloud.session === 'out' ? 'signed_out' : 'waiting')
+  const all: readonly Peer[] = op === 'confirm' ? cloud.approvers : op === 'approve' ? cloud.computers.filter((item) => item.state === 'pending') : notCompared(cloud).map((item) => ({ ...item, letters: item.compare }))
+  const { id, name, letters, phone } = named(ctx, all, optionsOf(args).computer, 'options.computer', 'computer')
+  if (phone) atComputer(ctx)
+  return { id, name: strangerName(name, id), letters, ...(phone && { phone }) }
 }
-const askLetters = (ctx: V2CallContext, op: string, computer: string): string => ctx.v2.t(op === 'confirm' ? 'cloud.letters.confirm' : 'cloud.letters.approve', { computer })
-function lettersOf(ctx: V2CallContext, args: Args, op: string, computer: string): string {
+/** In the account already, let in by another one: nobody looked at its letters here. */
+const notCompared = (cloud: CloudView): CloudView['computers'] => cloud.computers.filter((item) => item.state === 'approved' && !item.here && !item.compared)
+function lettersOf(ctx: V2CallContext, args: Args, op: string, { name: computer, phone }: Peer): string {
   const letters = text(optionsOf(args).letters)
-  if (!letters) throw new V2ToolError('invalid_input', askLetters(ctx, op, computer))
+  if (!letters) throw new V2ToolError('invalid_input', ctx.v2.t(op !== 'approve' ? 'cloud.letters.confirm' : phone ? 'cloud.letters.approve_phone' : 'cloud.letters.approve', { computer }))
   return letters
+}
+/** What changing the keys leaves without the profiles, in this call's own words: who may have an earlier Specrails, and whose letters nobody compared here. */
+function leftOut(ctx: V2CallContext, { keys }: CloudView, gone?: string): string {
+  const some = (key: string, who: ReadonlyArray<{ id: string; name: string }> = []): string => { const those = who.filter((item) => item.id !== gone); return those.length ? ` ${ctx.v2.t(`cloud.effect.${key}`, { computers: names(those) })}` : '' }
+  return some('stops', keys?.stops) + some('without', keys?.without)
 }
 
 // ── Decision points ─────────────────────────────────────────────────────────
@@ -298,9 +315,9 @@ async function point(ctx: V2CallContext, args: Args): Promise<ChoicePoint | null
     }
   }
   // The letters are typed by the person, in the client's own form when it has one: then the agent never holds them.
-  if ((op === 'confirm' || op === 'approve') && ctx.sessionState.elicitation?.() === true && readChoicesInClient(ctx.desktopDb)) {
-    const { id, name, letters } = await peer(ctx, args, op)
-    return { question: t('cloud.ask.letters', { computer: name }), choices: [], other: { call: again({ computer: id }), field: 'options.letters', title: t('cloud.letters.field', { computer: name }) }, ...(letters ? { forPerson: t('cloud.letters.here', { letters, computer: name }) } : {}) }
+  if (LETTERS.includes(op) && ctx.sessionState.elicitation?.() === true && readChoicesInClient(ctx.desktopDb)) {
+    const { id, name, letters, phone } = await peer(ctx, args, op)
+    return { question: t(phone ? 'cloud.ask.letters_phone' : 'cloud.ask.letters', { computer: name }), choices: [], other: { call: again({ computer: id }), field: 'options.letters', title: t('cloud.letters.field', { computer: name }) }, ...(letters ? { forPerson: t('cloud.letters.here', { letters, computer: name }) } : {}) }
   }
   return null
 }
@@ -340,7 +357,7 @@ function standing(ctx: V2CallContext, { sync }: ProfileView): string {
     const said = inLine(sync.problem.detail ?? '', 200), at = said.lastIndexOf(': '), detail = sync.problem.code === 'server' && CODE.test(said.slice(at < 0 ? 0 : at + 2)) ? said.slice(0, Math.max(at, 0)) : said
     return t(`cloud.problem.${sync.problem.code}`, { detail: detail ? ` (${detail})` : '' })
   }
-  return t(`cloud.sync.${sync.state}`, { pending: sync.pending })
+  return [t(`cloud.sync.${sync.state}`, { pending: sync.pending }), ...(sync.unopened ? [t(sync.unopened.known ? 'cloud.sync.unopened_known' : 'cloud.sync.unopened', sync.unopened)] : [])].join(' ')
 }
 /** How many things a notice names one by one: how many more there are, it says. */
 const NAMED = 5
@@ -354,8 +371,9 @@ function noticeText(ctx: V2CallContext, notice: CloudNotice): string {
   if (notice.code === 'not_opened') return t('cloud.notice.not_opened', { project: cloudName(notice.name, '?'), why: whyNot(ctx, notice.why, notice.detail) })
   if (notice.code === 'missions_out') return t(notice.why === 'full' ? 'cloud.notice.missions_full' : 'cloud.notice.mission_too_large', { name: cloudName(notice.name, '?') })
   if (notice.code === 'travels_more') return t('cloud.notice.travels_more')
-  if (notice.code === 'unusable') {
+  if (notice.code === 'unusable' || notice.code === 'unopened') {
     const names = notice.items.slice(0, NAMED).map((about) => conflictTitle(ctx, { about })).join(', '), more = notice.items.length - NAMED, items = more > 0 ? t('cloud.notice.and_more', { names, more }) : names
+    if (notice.code === 'unopened') return t(items ? 'cloud.notice.unopened' : 'cloud.notice.unopened_new', { profile: cloudName(notice.name, '?'), items, count: notice.count })
     return notice.computer ? t('cloud.notice.unusable_by', { computer: cloudName(notice.computer, '?'), items }) : t('cloud.notice.unusable', { items })
   }
   return t(notice.kept ? 'cloud.notice.taken_kept' : 'cloud.notice.taken', { kept: notice.kept ?? 0, computer: cloudName(notice.computer, '?'), item: 'chain' in notice.item ? t('cloud.word.chain', { chain: notice.item.chain }) : t('cloud.word.spec', { spec: notice.item.spec }) })
@@ -373,7 +391,8 @@ function openingWords(ctx: V2CallContext, cloud: CloudView, { profileId, running
   const left = items.filter((item) => !isOpened(item)), params = { profile: profileName(cloud, profileId), done: items.length - left.length, total: items.length, projects: names(left) }
   return ctx.v2.t(running ? 'cloud.summary.opening' : left.length ? 'cloud.summary.opening_left' : 'cloud.summary.opening_done', params)
 }
-function shown(ctx: V2CallContext, cloud: CloudView): ReturnType<typeof result> {
+/** `entered`: with the recovery code, just now. Nobody has looked at its letters on another computer. */
+function shown(ctx: V2CallContext, cloud: CloudView, entered = false): ReturnType<typeof result> {
   const { t } = ctx.v2, detail = ctx.v2.view === 'detail'
   const slugs = new Map(ctx.v2.projects().map((row) => [row.id, row.slug]))
   const projectRef = (id: string | null): Ref | null => { const slug = id && slugs.get(id); return slug ? formatRef('project', slug) : null }
@@ -387,7 +406,7 @@ function shown(ctx: V2CallContext, cloud: CloudView): ReturnType<typeof result> 
   const data: Row = {
     enabled: true, session: cloud.session, ...(cloud.account ? { account: inLine(cloud.account.name, 80) } : {}), ...(cloud.signInError ? { signInError: cloud.signInError } : {}),
     ...(cloud.session === 'in' ? { active: cloud.active } : {}),
-    ...some('computers', cloud.computers, (item) => ({ id: item.id, name: cloudName(item.name, item.id), ...(item.here ? { here: true } : {}), ...(item.state === 'pending' ? { waiting: true } : {}), lastSeen: minute(item.lastSeenAt) }), 20),
+    ...some('computers', cloud.computers, (item) => ({ id: item.id, name: cloudName(item.name, item.id), ...(item.phone ? { phone: true } : {}), ...(item.here ? { here: true } : {}), ...(item.state === 'pending' ? { waiting: true } : {}), ...(notCompared(cloud).includes(item) ? { lettersNotCompared: true } : {}), lastSeen: minute(item.lastSeenAt) }), 20),
     ...some('notTrusted', cloud.untrusted, (item) => ({ id: item.id, name: cloudName(item.name, item.id), why: t(`cloud.not_trusted.${item.why}`) }), 5),
     ...some('letInBy', cloud.approvers, (item) => ({ id: item.id, name: cloudName(item.name, item.id), ...(item.confirmed ? { confirmed: true } : {}) }), 20),
     ...(cloud.session === 'out' ? {} : { recoveryCode: cloud.recovery.exists }),
@@ -405,12 +424,14 @@ function shown(ctx: V2CallContext, cloud: CloudView): ReturnType<typeof result> 
     ...some('recent', cloud.recent, (item) => ({ at: minute(item.at), project: projectRef(item.projectId), text: noticeText(ctx, item) }), detail ? 20 : 4),
     ...(Object.keys(more).length ? { more } : {}),
   }
-  const account = inLine(cloud.account?.name ?? '', 80)
+  const account = inLine(cloud.account?.name ?? '', 80), strangers = (all: ReadonlyArray<{ id: string; name: string }>): string => all.map((item) => strangerName(item.name, item.id)).join(', ')
+  const keyless = cloud.profiles.some((item) => item.sync.problem?.code === 'waiting_key'), compare = entered || keyless ? notCompared(cloud).filter((item) => !item.phone) : []
   const summary = cloud.session === 'out' ? [t('cloud.summary.out'), ...(cloud.signInError ? [t(`cloud.sign_in.${cloud.signInError}`)] : [])]
     : cloud.session === 'waiting' ? [t(cloud.approvers.length ? 'cloud.summary.waiting' : cloud.recovery.exists ? 'cloud.summary.waiting_nobody' : 'cloud.summary.waiting_no_code', { account, computers: cloud.approvers.map((item) => strangerName(item.name, item.id)).join(', ') })]
     : [t('cloud.summary.in', { account, profiles: cloud.profiles.map((item) => cloudName(item.name, item.id)).join(', ') || '—', here: here.length, away: away.length }),
       ...(cloud.profiles.length ? [] : [t('cloud.summary.start')]), ...(cloud.opening ? [openingWords(ctx, cloud, cloud.opening)] : []),
-      ...(cloud.conflicts.length ? [t('cloud.summary.conflicts', { count: cloud.conflicts.length })] : []), ...(otherKey.length ? [t('cloud.summary.other_key', { computers: otherKey.map((item) => strangerName(item.name, item.id)).join(', ') })] : []), ...(pending.length ? [t('cloud.summary.pending', { computers: pending.map((item) => strangerName(item.name, item.id)).join(', ') })] : [])]
+      ...(cloud.conflicts.length ? [t('cloud.summary.conflicts', { count: cloud.conflicts.length })] : []), ...(otherKey.length ? [t('cloud.summary.other_key', { computers: otherKey.map((item) => strangerName(item.name, item.id)).join(', ') })] : []), ...(pending.length ? [t('cloud.summary.pending', { computers: strangers(pending) })] : []),
+      ...(compare.length ? [t('cloud.summary.compare', { computers: strangers(compare) })] : []), ...(cloud.keys?.kept.length ? [t('cloud.summary.kept', { computers: strangers(cloud.keys.kept) })] : []), ...(cloud.recovery.renew ? [t('cloud.summary.renew')] : [])]
   return result(data, { summary: summary.join(' '), untrusted: untrusted(...LISTED.filter((pointer) => pointer === '/summary' || Object.hasOwn(data, pointer.split('/')[2]!))) })
 }
 
@@ -574,12 +595,23 @@ async function preview(ctx: V2CallContext, args: Args): Promise<PreviewInput> {
     // A message more there does not void the yes; that its agent started to work, that something else comes with it, or that a third computer has it, does.
     return { ...said(`continue_mission${as}`, { mission: title, computer, working }, [id, there?.computerId ?? null, !!since, comes.map(({ spec, chain }) => [spec, chain?.id])], [ref]), ...(since || comes.length ? {} : { nothingToAsk: true as const }) }
   }
-  if (op === 'approve' || op === 'confirm') {
-    const { id, name, letters } = await peer(ctx, args, op)
+  if (LETTERS.includes(op)) {
+    const who = await peer(ctx, args, op), { id, name, letters, phone } = who
     // Where no dialog can give the yes, the app is said at once: nobody reads letters aloud for nothing.
-    if (ctx.sessionState.elicitation?.() === true) lettersOf(ctx, args, op, name)
+    if (ctx.sessionState.elicitation?.() === true) lettersOf(ctx, args, op, who)
+    const { effect, version } = said(op === 'approve' && phone ? 'approve_phone' : op, { computer: name }, id), out = phone ? leftOut(ctx, await cloudView(ctx)) : ''
     // The person sees the ones of this computer again; the answer never says whether they match, which is the check itself.
-    return { ...said(op, { computer: name }, id), ...(letters ? { forPerson: t('cloud.letters.here', { letters, computer: name }) } : {}) }
+    return { effect: `${effect}${out}`, refs: [], version: tag([version, out]), ...(letters ? { forPerson: t('cloud.letters.here', { letters, computer: name }) } : {}) }
+  }
+  if (op === 'change_keys') {
+    const cloud = await signedIn(ctx), one = text(options.profile) ? profile(ctx, cloud, args) : null, out = leftOut(ctx, cloud)
+    if (!cloud.keys) throw no(ctx, 'keys_unsupported')
+    const { effect, version } = said(one ? 'change_keys_one' : 'change_keys', one ? { profile: cloudName(one.name, one.id) } : {}, one?.id ?? null)
+    return { effect: `${effect}${out}`, refs: [], version: tag([version, out]) }
+  }
+  if (op === 'go_on_without' || op === 'write_over') {
+    const which = waitingProfile(ctx, await signedIn(ctx), args, op)
+    return said(op, { profile: cloudName(which.name, which.id), count: which.sync.unopened?.known ?? 0 }, which.id)
   }
   if (op === 'recovery_use') {
     await notInYet(ctx)
@@ -589,7 +621,9 @@ async function preview(ctx: V2CallContext, args: Args): Promise<PreviewInput> {
   }
   if (op === 'remove_computer') {
     const cloud = await signedIn(ctx), gone = otherComputer(ctx, cloud, args)
-    return said(gone.state === 'pending' ? 'refuse_computer' : 'remove_computer', { computer: nameOf(gone) }, [gone.id, gone.state])
+    if (gone.state === 'pending') return said('refuse_computer', { computer: nameOf(gone) }, [gone.id, gone.state])
+    const { effect, version } = said(cloud.keys ? 'remove_computer_keys' : 'remove_computer', { computer: nameOf(gone) }, [gone.id, gone.state]), also = `${cloud.keys && cloud.recovery.exists ? ` ${t('cloud.effect.remove_code')}` : ''}${cloud.keys ? leftOut(ctx, cloud, gone.id) : ''}`
+    return { effect: `${effect}${also}`, refs: [], version: tag([version, also]) }
   }
   if (op === 'recovery_create') {
     const cloud = await signedIn(ctx), file = await freeFile(ctx, args)
@@ -610,6 +644,12 @@ function onlyKeyRefusal(ctx: V2CallContext, cloud: CloudView): V2ToolError {
     backendCode: 'only_key', next: [...NEXT.only_key!, nextCall('Only if the person, told what is lost, still wants it.', { op: 'sign_out', force: true })],
   })
 }
+/** The profile that what `op` does is about: with one that needs it and none named, that one. */
+function waitingProfile(ctx: V2CallContext, cloud: CloudView, args: Args, op: 'go_on_without' | 'write_over'): ProfileView {
+  const needs = cloud.profiles.filter(({ sync }) => op === 'write_over' ? !!sync.unopened?.known : sync.problem?.code === 'waiting_seal')
+  if (!needs.length) throw new V2ToolError('conflict', ctx.v2.t(`cloud.error.no_${op}`))
+  return named(ctx, needs, optionsOf(args).profile, 'options.profile', 'profile')
+}
 const nameOf = (computer: CloudView['computers'][number]): string => computer.state === 'pending' ? strangerName(computer.name, computer.id) : cloudName(computer.name, computer.id)
 function otherComputer(ctx: V2CallContext, cloud: CloudView, args: Args): CloudView['computers'][number] {
   const found = named(ctx, cloud.computers, optionsOf(args).computer, 'options.computer', 'computer', false)
@@ -620,6 +660,8 @@ function otherComputer(ctx: V2CallContext, cloud: CloudView, args: Args): CloudV
 // ── Doing it ────────────────────────────────────────────────────────────────
 
 const enc = encodeURIComponent
+/** Everything is brought first, and it is tried again while others write. */
+const KEYS_TIMEOUT_MS = 120_000
 async function run(ctx: V2CallContext, args: Args): Promise<unknown> {
   const op = begin(ctx, args), t = ctx.v2.t, options = optionsOf(args)
   const done = (key: string, params: Row, data: Row, meta: { refs?: Record<string, Ref>; warnings?: string[]; untrusted?: string[] } = {}) => result(data, { summary: t(`cloud.done.${key}`, params as Record<string, string | number>), ...meta, untrusted: untrusted('/summary', ...(meta.untrusted ?? [])) })
@@ -638,14 +680,16 @@ async function run(ctx: V2CallContext, args: Args): Promise<unknown> {
     const { url } = await send(ctx, 'POST', '/sign-in')
     return done('sign_in', {}, { url, wait: call({ op: 'list', waitMs: WAIT_MAX_MS }) })
   }
-  if (op === 'confirm' || op === 'approve') {
-    const { id, name } = await peer(ctx, args, op), letters = lettersOf(ctx, args, op, name)
-    const { cloud } = await send(ctx, 'POST', op === 'confirm' ? `/approvers/${enc(id)}/confirm` : `/computers/${enc(id)}/approve`, { letters })
-    return done(op, { computer: name }, { computer: id, session: cloud.session, ...(op === 'confirm' && cloud.session !== 'in' ? { wait: call({ op: 'list', waitMs: WAIT_MAX_MS }) } : {}) })
+  if (LETTERS.includes(op)) {
+    const who = await peer(ctx, args, op), { id, name, phone } = who, letters = lettersOf(ctx, args, op, who)
+    const { cloud } = await send(ctx, 'POST', op === 'confirm' ? `/approvers/${enc(id)}/confirm` : `/computers/${enc(id)}/${op}`, { letters }, phone ? KEYS_TIMEOUT_MS : undefined)
+    // One that takes the place of another: only the person knows it.
+    const before = phone ? cloud.computers.filter((item) => item.phone && item.id !== id && item.state === 'approved') : []
+    return done(op === 'approve' && phone ? 'approve_phone' : op, { computer: name }, { computer: id, session: cloud.session, ...(op === 'confirm' && cloud.session !== 'in' ? { wait: call({ op: 'list', waitMs: WAIT_MAX_MS }) } : {}), ...(before.length ? { next: before.map((item) => nextCall(`Only if the person says that the new one takes the place of "${cloudName(item.name, item.id)}".`, { op: 'remove_computer', computer: item.id })) } : {}) }, before.length ? { untrusted: ['/data/next/*/why'] } : {})
   }
   if (op === 'recovery_use') {
     await notInYet(ctx)
-    return shown(ctx, (await send(ctx, 'POST', '/recovery/use', { code: await readRecovery(ctx, args) })).cloud)
+    return shown(ctx, (await send(ctx, 'POST', '/recovery/use', { code: await readRecovery(ctx, args) })).cloud, true)
   }
   if (op === 'sign_out') {
     const cloud = await cloudView(ctx)
@@ -711,6 +755,16 @@ async function run(ctx: V2CallContext, args: Args): Promise<unknown> {
       return done(running ? 'close_opening_running' : 'close_opening', { profile: profileName(cloud, profileId) }, { profile: profileId })
     }
     case 'missing': return missing(ctx, args, cloud)
+    case 'change_keys': {
+      const one = text(options.profile) ? profile(ctx, cloud, args) : null
+      await send(ctx, 'POST', one ? `/profiles/${enc(one.id)}/keys` : '/keys', {}, KEYS_TIMEOUT_MS)
+      return done(one ? 'change_keys_one' : 'change_keys', one ? { profile: cloudName(one.name, one.id) } : {}, one ? { profile: one.id } : {})
+    }
+    case 'go_on_without': case 'write_over': {
+      const which = waitingProfile(ctx, cloud, args, op)
+      await send(ctx, 'POST', `/profiles/${enc(which.id)}/${op === 'write_over' ? 'write-over' : 'go-on'}`)
+      return done(op, { profile: cloudName(which.name, which.id) }, { profile: which.id })
+    }
     case 'leave': {
       const { row, project } = sharedProject(ctx, cloud, args), ref = formatRef('project', row.slug)
       await send(ctx, 'POST', `/projects/${enc(project.id)}/leave`)
@@ -734,8 +788,8 @@ async function run(ctx: V2CallContext, args: Args): Promise<unknown> {
       return done('rename', { before: cloudName(which.name, which.id), name }, { computer: which.id, name })
     }
     default: {
-      const gone = otherComputer(ctx, cloud, args), { cloud: after } = await send(ctx, 'DELETE', `/computers/${enc(gone.id)}`)
-      // The code that computer had made goes with it: the person has to know, or they would trust one that opens nothing.
+      const gone = otherComputer(ctx, cloud, args), { cloud: after } = await send(ctx, 'DELETE', `/computers/${enc(gone.id)}`, undefined, cloud.keys ? KEYS_TIMEOUT_MS : undefined)
+      // The code goes with it: the person has to know, or they would trust one that opens nothing.
       return done(gone.state === 'pending' ? 'refuse_computer' : 'remove_computer', { computer: nameOf(gone) }, { removed: gone.id }, cloud.recovery.exists && !after.recovery.exists ? { warnings: [t('cloud.done.recovery_gone')] } : {})
     }
   }
@@ -794,9 +848,10 @@ export const profilesAction: V2ActionDef = {
     + 'open_all (options.profile, options.folder: absolute path where each one that is cloned gets its folder; every project of the profile not open here, one after another: list says how it goes in openingProfile, and again it goes on with what is left); close_opening (stops after the one being opened); missing (options.profile, options.recheck; what this computer lacks for its projects: programs, agents, names of variables without a value, repositories); '
     + 'leave (project: local here, the others keep it); remove (project or options.cloudProject: out of the cloud for every computer); '
     + 'resolve (options.conflict, options.keep in-force | other: the person chooses; onlyRead: only in-force, which closes it); take_over (ref of a Spec or a chain another computer is building: that one stops); continue_mission (ref of a mission another computer has: it goes on here, in a new agent session made from what was said; asked first only when its agent is working there or a Spec is being built in it, which comes too); '
-    + 'sign_in (gives the address the person opens in the browser of this computer); sign_out (options.force only after telling the person what is lost); confirm (on the new computer) and approve (on one that is in): options.computer, options.letters, which the person reads on the OTHER computer; rename_computer (name, options.computer: this one by default); remove_computer (options.computer); '
+    + 'sign_in (gives the address the person opens in the browser of this computer); sign_out (options.force only after telling the person what is lost); confirm (on the new computer) and approve (on one that is in): options.computer, options.letters, which the person reads on the OTHER computer, or on the phone that asks to come in; compare (the same with one that is in already and has lettersNotCompared: until then this one gives it no new keys and takes none from it); rename_computer (name, options.computer: this one by default); remove_computer (options.computer, or a phone: the keys of the profiles change with it, and the recovery code stops working); '
+    + 'change_keys (other keys for every profile; options.profile: only that one, when it waits for a key); go_on_without (options.profile that waits for something written with earlier keys: goes on without it); write_over (options.profile with something that does not open: what this computer has goes in its place); '
     + 'recovery_create (options.file: absolute path of a new private file outside any project, the only place the code is written); recovery_use (options.file that holds the code). '
-    + 'approve, confirm, recovery_create, recovery_use, take_over, remove, delete, remove_computer and a forced sign_out run only on the person\'s own yes in a dialog of the client; one that shows none sends them to the app.',
+    + 'approve, confirm, compare, change_keys, go_on_without, write_over, recovery_create, recovery_use, take_over, remove, delete, remove_computer and a forced sign_out run only on the person\'s own yes in a dialog of the client; one that shows none sends them to the app.',
   preview,
   choose: { fields: ['options.profile', 'options.keep', 'options.letters'], point },
   handler: run,
