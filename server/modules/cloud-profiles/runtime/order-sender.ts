@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'crypto'
 import { ORDER_BYTES, openReply, sealOrder } from '../domain/encryption'
-import { LEAST_MS, afterHearing, hasEnded, nextSeq, notSent, orderOf, overdue, seqAfter, serverSays, type Change } from '../domain/order-state'
+import { LEAST_MS, afterHearing, asOfHere, hasEnded, nextSeq, notSent, orderOf, overdue, seqAfter, serverSays, type Change } from '../domain/order-state'
 import { ORDER_LIMITS, isUrgent, readReply, writeOrder, type OrderReply, type OrderSays } from '../domain/orders'
 import { CloudRefusal, isUnanswered, type CloudApi, type DeviceKeys } from '../ports'
 import type { OrderLedger, OrderRow } from './order-ledger'
@@ -65,7 +65,7 @@ export function createOrderSender({ api, keys, ledger, settings, now, changed }:
     if (reply !== null) {
       const from = keys.compared(to)
       said = null
-      try { if (from) { const { n, content } = await openReply(Buffer.from(reply, 'base64'), own, from, { accountId: own.accountId, orderId: id }); said = { n, reply: readReply(content) } } } catch { /* it is not of that computer */ }
+      try { if (from) { const { n, content } = await openReply(Buffer.from(reply, 'base64'), own, from, { accountId: own.accountId, orderId: id }), says = readReply(content); said = { n, reply: says && asOfHere(says, row.expiresAt, now()) } } } catch { /* it is not of that computer */ }
     }
     // As it is now: it may have been taken back while its answer was opened.
     const change = afterHearing(ledger.find('out', id) ?? row, { state, said })

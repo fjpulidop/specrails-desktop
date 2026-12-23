@@ -41,8 +41,8 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 | The folder of the copies: whether it serves, what is in it, a free name, clones that were cut | [runtime/clone-folders.ts](runtime/clone-folders.ts) |
 | What this computer lacks for the projects of a profile | [runtime/missing.ts](runtime/missing.ts), looked for by [cloud-profiles-equipment.ts](../../cloud-profiles-equipment.ts) |
 | What the person can ask another computer to do: the list, the shape of each one, what says that it is still as it was seen, the reasons of a refusal | [domain/orders.ts](domain/orders.ts) (pure, it runs in a browser too) |
-| Whether a computer can be asked, what the person has in front of each kind, and what each kind carries | [domain/asking.ts](domain/asking.ts) (pure, for the window, MCP and a phone) |
-| What becomes of what was asked: its number, what each word of the server and each answer changes, when it is too late | [domain/order-state.ts](domain/order-state.ts) (pure, for this computer and a phone) |
+| Whether a computer can be asked, what the person has in front of each kind, and what each kind carries | [domain/asking.ts](domain/asking.ts) (pure, for this computer, MCP and a phone; the window says why not with the same rule, in [order-words.ts](../../../client/src/features/cloud-profiles/lib/order-words.ts)) |
+| What becomes of what was asked: its number, what each word of the server and each answer changes, when it is too late, and when it only is that the clocks of the two differ | [domain/order-state.ts](domain/order-state.ts) (pure, for this computer and a phone) |
 | Attending to what comes, step by step | [runtime/order-runner.ts](runtime/order-runner.ts) |
 | What goes, its number, its answer and taking it back | [runtime/order-sender.ts](runtime/order-sender.ts) |
 | Which routes of the app each one is | [runtime/order-kinds.ts](runtime/order-kinds.ts) |

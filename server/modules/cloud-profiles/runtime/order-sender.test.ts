@@ -193,6 +193,13 @@ describe('what becomes of it', () => {
     await sender.hear([await answer(id, { v: 1, state: 'done' })])
     expect(stateOf(id)).toBe('done')
   })
+  it('too late there, while it is in time here, is that their clocks are not the same', async () => {
+    const late = { v: 1, state: 'refused', code: 'expired' } as const, first = await send(), second = await send({ kind: 'mission.stop', item: 'mission/11111111-1111-4111-8111-111111111111' })
+    await sender.hear([await answer(first.id, late)])
+    clock += 10 * MINUTE + 1
+    await sender.hear([await answer(second.id, late)])
+    expect([first, second].map(({ id }) => ledger.find('out', id)!.reply)).toEqual([{ ...late, code: 'clock' }, late])
+  })
   it('is not known when it was taken and a whole day went by', async () => {
     const { id } = await send()
     await sender.hear([{ id, to: studio.id, state: 'taken', reply: null, expiresAt: 0 }])

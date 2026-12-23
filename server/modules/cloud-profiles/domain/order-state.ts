@@ -4,8 +4,7 @@
  * Two speak of it. That computer, sealed, each time with a higher number: what it says counts, and once it says how it ended nothing
  * more does. And the server, which only knows whether it was taken: it is listened to while the computer has said nothing.
  */
-import type { Order, OrderReply, OrderSays } from './orders'
-import { lifeOf } from './orders'
+import { ORDER_LIMITS, lifeOf, type Order, type OrderReply, type OrderSays } from './orders'
 
 /**
  * - `sending`: the server has not said that it has it. `waiting`: nobody has taken it yet. Of one that came, it is being asked for.
@@ -36,6 +35,8 @@ export const orderOf = (says: OrderSays, place: { profile: string; project: stri
 
 /** That computer said how it ended. */
 export const hasEnded = ({ state, replies }: Standing): boolean => replies > 0 && ENDS.includes(state)
+/** What it says, for whoever asked. Too late there while it is still in time here is that the time of the two is not the same, which the person can put right. */
+export const asOfHere = (reply: OrderReply, expiresAt: number, now: number): OrderReply => reply.code === 'expired' && now < expiresAt - ORDER_LIMITS.aheadMs ? { ...reply, code: 'clock' } : reply
 /** Whoever reads how it ended is told that it is not known to have left, which is not that nobody was there. */
 export const notSent = (state: 'failed' | 'expired', detail?: string): Change => ({ state, reply: { v: 1, state: 'failed', code: 'not_sent', ...(detail ? { detail } : {}) } })
 

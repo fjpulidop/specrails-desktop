@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { afterHearing, hasEnded, nextSeq, notSent, orderOf, overdue, seqAfter, serverSays, type OrderState } from './order-state'
+import { afterHearing, asOfHere, hasEnded, nextSeq, notSent, orderOf, overdue, seqAfter, serverSays, type OrderState } from './order-state'
 import type { OrderReply } from './orders'
 
 const HOUR = 3_600_000, DAY = 24 * HOUR
@@ -57,6 +57,12 @@ it('its time ends it only while nobody is at it, and what was taken when a day w
   expect(overdue(row('waiting'), at + HOUR + 1)).toEqual({ state: 'expired', reply: null })
   expect(overdue(row('running'), at + DAY + 1)).toEqual({ state: 'unknown', reply: null })
   for (const state of EVERY.slice(3)) expect(overdue(row(state), at + 9 * DAY)).toBeNull()
+})
+it('too late there is what it says, unless it is well in time here: then the time of the two is not the same', () => {
+  const late = reply('refused', { code: 'expired' }), at = 10 * DAY, minutes = (left: number) => asOfHere(late, at + left * 60_000, at)
+  expect([minutes(-1), minutes(0), minutes(5)]).toEqual([late, late, late])
+  expect([minutes(6), minutes(60)]).toEqual([{ ...late, code: 'clock' }, { ...late, code: 'clock' }])
+  expect(asOfHere(reply('refused', { code: 'changed' }), at + HOUR, at)).toEqual(reply('refused', { code: 'changed' }))
 })
 it('its number goes above every one before it, whatever the clock says, and no further than a clock can say', () => {
   expect([nextSeq(0, 500), nextSeq(500, 500), nextSeq(900, 500)]).toEqual([500, 501, 901])
