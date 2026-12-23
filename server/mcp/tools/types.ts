@@ -7,6 +7,7 @@ import type { WsMessage } from '../../types'
 import type { MobileEventBus } from '../../mobile/mobile-event-bus'
 import { isTierEnabled, tierRefusalMessage, type McpTier } from '../mcp-tiers'
 import { createInternalApi } from '../../internal-api'
+import type { MarkedCaller } from '../../caller'
 import { AGENT_CAPABILITY_HEADER, type AgentTurnMode } from '../../modules/missions/runtime/agent-tier'
 import { verifyAgentCapability } from '../agent-capability'
 import { getProjectRepositories, resolveProjectRepository, type ProjectRepository } from '../../project-repositories'
@@ -60,7 +61,7 @@ export interface McpToolContext {
    */
   personConfirmed?: boolean
   /** Mutable defaults shared only by requests belonging to this MCP session. */
-  sessionState?: { activeProjectId: string | null }
+  sessionState?: { activeProjectId: string | null; device?: string }
   /** SDK cancellation for this request; never stored in the session context. */
   signal?: AbortSignal
   /** Request-bound closure; never accepts a conversation id or exposes a bearer. */
@@ -78,6 +79,12 @@ export class McpApiError extends Error {
     const error = (data as { error?: unknown } | null)?.error
     if (typeof error === 'string') this.code = error
   }
+}
+
+/** Who a tool call is for, told to the app's own routes: the agent of a mission, the person's phone, or an MCP client. */
+export function mcpCaller(ctx: Pick<McpToolContext, 'firstPartyAgent' | 'originConversationId' | 'sessionState'>): MarkedCaller {
+  if (ctx.firstPartyAgent) return { kind: 'agent', mission: ctx.originConversationId ?? null }
+  return ctx.sessionState?.device ? { kind: 'phone', device: ctx.sessionState.device } : { kind: 'mcp' }
 }
 
 /**
@@ -102,6 +109,7 @@ export async function apiCall(
   const signal = ctx.signal ? AbortSignal.any([ctx.signal, timeout]) : timeout
   const res = await createInternalApi({
     port: ctx.desktopPort,
+    caller: mcpCaller(ctx),
     fetchImpl: (input, init) => fetch(input, { ...init, signal }),
   }).call(method, path, body)
   if (!res.ok) {

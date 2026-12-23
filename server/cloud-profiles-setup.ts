@@ -69,7 +69,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
   const settings = { get: (key: string) => getDesktopSetting(db, key), set: (key: string, value: string) => setDesktopSetting(db, key, value) }
   const identity = createIdentityFile(path.join(resolveSpecrailsHome(), '.specrails', 'cloud-identity.json'), readMachineId)
   const api = createCloudApi({ server: cloudProfilesServer, token: () => identity.read()?.token ?? null })
-  const internal = createInternalApi({ port })
+  const internal = createInternalApi({ port, caller: { kind: 'app' } })
   const stamp = (): string => new Date().toISOString()
   const usage = createRegistryUsageSource({ desktopDb: db, projects: () => registry.listContexts().map(({ project }) => ({ id: project.id, ticketsPath: resolveProjectTicketsPath(project), home: projectHomeDir(project.slug) })) })
 

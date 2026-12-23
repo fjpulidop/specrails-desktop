@@ -95,6 +95,7 @@ import { startPowerManagement, type PowerManagement } from './power-wiring'
 import { specStateEffects } from './spec-state-effects'
 import { createAgentConversation, getAgentConversation, getAgentMessage, setAgentMessageIntent } from './modules/agents/runtime/agent-store'
 import { createInternalApi } from './internal-api'
+import { refuseWrongCaller } from './caller'
 import { promoteAgentProtocolFences } from './modules/missions/runtime/agent-fence-promotion'
 import { agentRepositoryAccess } from './modules/repository-access/adapters/runtime'
 import { createWorkspaceSetup, extractWorkspacePlanBlocks } from './modules/workspace-setup'
@@ -648,6 +649,7 @@ app.get('/tapflow-window/:ticket', requireLoopback, (req, res) => { void tapflow
 app.get('/api/cloud/callback', requireLoopback, (req, res) => { void cloudCallback(() => _cloudProfiles, () => (_registry && getDesktopSetting(_registry.desktopDb, 'ui_language')) ?? 'en')(req, res) })
 
 app.use('/api', requireAuth)
+app.use('/api', refuseWrongCaller)
 
 /** Env values of the projects whose `worktreeEnvFiles` setting is on (bounded reads, never cached). */
 function optedInEnvFileValues(): string[] {
@@ -1152,7 +1154,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     setup: createWorkspaceSetup(createAppWorkspacePort({
       desktopDb: registry.desktopDb,
       listProjects: () => registry.listProjects(),
-      api: createInternalApi({ port }),
+      api: createInternalApi({ port, caller: { kind: 'app' } }),
       access: agentRepositoryAccess(registry.desktopDb),
     })),
     message: (conversationId, messageId) => {

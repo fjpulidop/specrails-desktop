@@ -13,4 +13,5 @@ export const phoneSession = (deviceId: string): V2SessionState => ({
   clientName: () => 'Specrails Companion',
   responseCapTokens: MOBILE_RESPONSE_TOKENS,
   companion: true,
+  device: deviceId,
 })

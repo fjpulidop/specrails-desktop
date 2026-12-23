@@ -102,6 +102,8 @@ const coreDependencies: Record<string, string[]> = {
   'specs/domain/intent.ts': [],
   // The Spec as the one record of a piece of work, and what is written from it.
   'specs/domain/spec-record.ts': [],
+  // What changed in a Spec and what it said each time, and what arrives of it from another computer.
+  'specs/domain/spec-history.ts': ['./intent', './spec-record'],
   // Who may work on a Spec: a port for whoever knows of other computers, and what is so without one.
   'specs/domain/spec-ownership.ts': ['./spec-progress', './spec-record'],
   'specs/domain/spec-markdown.ts': ['./spec-record'],

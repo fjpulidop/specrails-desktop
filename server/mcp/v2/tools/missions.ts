@@ -15,8 +15,8 @@ import { shortHash } from '../core/canonical'
 import { approxTokens } from '../core/size-guard'
 import { choicesFromState, type ChoicePoint } from '../core/choices'
 import type { DecisionState } from '../core/decision-state'
-import { apiCall, McpApiError } from '../../tools/types'
-import { loadOrGenerateToken } from '../../../auth'
+import { apiCall, McpApiError, mcpCaller } from '../../tools/types'
+import { internalHeaders } from '../../../internal-api'
 import type { ProjectRow } from '../../../desktop-db'
 import type { WsMessage } from '../../../types'
 import { MISSION_ELSEWHERE } from '../../../modules/agents/runtime/mission-home'
@@ -481,7 +481,7 @@ async function upload(ctx: V2CallContext, id: string, file: { buffer: Buffer; na
   form.append('file', new Blob([new Uint8Array(file.buffer)], { type: file.type }), file.name)
   const timeout = AbortSignal.timeout(60_000)
   const res = await fetch(`http://127.0.0.1:${ctx.desktopPort}/api${AGENT}/${enc(id)}/attachments`, {
-    method: 'POST', headers: { Authorization: `Bearer ${loadOrGenerateToken()}` }, body: form, signal: ctx.signal ? AbortSignal.any([ctx.signal, timeout]) : timeout,
+    method: 'POST', headers: internalHeaders(mcpCaller(ctx)), body: form, signal: ctx.signal ? AbortSignal.any([ctx.signal, timeout]) : timeout,
   })
   const body = record(await res.json().catch(() => ({})))
   if (body.code === MISSION_ELSEWHERE) throw new McpApiError(MISSION_ELSEWHERE, res.status, body)

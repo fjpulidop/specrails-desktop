@@ -15,8 +15,8 @@ import { shortHash } from '../core/canonical'
 import type { DecisionStateInput, OfferDraft } from '../core/decision-state'
 import { projectElsewhere, projectStopped } from '../core/decision-sources'
 import { cloudOf, cloudPointers, elsewhereHold, profileField, type CloudProject, type Elsewhere } from '../core/cloud'
-import { apiCall } from '../../tools/types'
-import { loadOrGenerateToken } from '../../../auth'
+import { apiCall, mcpCaller } from '../../tools/types'
+import { internalHeaders } from '../../../internal-api'
 import type { ProjectRow } from '../../../desktop-db'
 import { specRecordActions } from './spec-records'
 
@@ -613,7 +613,7 @@ async function attachFile(ctx: V2CallContext, args: Row): Promise<unknown> {
   form.append('file', new Blob([new Uint8Array(buffer)], { type }), name)
   const timeout = AbortSignal.timeout(60_000)
   const res = await fetch(`http://127.0.0.1:${ctx.desktopPort}/api${base(row)}/tickets/${id}/attachments`, {
-    method: 'POST', headers: { Authorization: `Bearer ${loadOrGenerateToken()}` }, body: form, signal: ctx.signal ? AbortSignal.any([ctx.signal, timeout]) : timeout,
+    method: 'POST', headers: internalHeaders(mcpCaller(ctx)), body: form, signal: ctx.signal ? AbortSignal.any([ctx.signal, timeout]) : timeout,
   })
   const body = asRecord(await res.json().catch(() => ({})))
   if (!res.ok) throw new V2ToolError(res.status === 404 ? 'not_found' : 'invalid_input', `Upload refused (${res.status}): ${textOf(body.error) || 'unknown error'}`)

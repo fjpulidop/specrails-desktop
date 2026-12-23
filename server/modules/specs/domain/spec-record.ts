@@ -13,6 +13,7 @@
 export const SPEC_RECORD_SCHEMA_VERSION = 1
 
 const SPEC_LIMITS = { title: 200, text: 4000, criterion: 600, line: 600, reason: 1000, criteria: 40, list: 30, questions: 20, findings: 200, decisions: 500 } as const
+export const MOST_CRITERIA = SPEC_LIMITS.criteria
 
 export type SpecState = 'intent' | 'saved' | 'building' | 'stopped' | 'delivered' | 'closed' | 'discarded'
 export type SpecMode = 'live' | 'alone'
@@ -193,6 +194,7 @@ type SpecRecordErrorCode =
   | 'missing-field' | 'too-long' | 'too-many' | 'unknown-criterion' | 'unknown-amendment' | 'unknown-mark' | 'unknown-finding' | 'unknown-rule'
   | 'reason-required' | 'last-criterion' | 'proof-mismatch' | 'not-sufficient' | 'invalid-rule'
   | 'auto-checking' | 'not-mergeable' | 'merge-refused' | 'in-chain' | 'no-repository' | 'not-a-repository' | 'checkout-content'
+  | 'unknown-version' | 'nothing-to-bring-back' | 'changed-since' | 'being-built' | 'person-only'
   | 'cloud-offline' | 'cloud-not-ready' | 'built-elsewhere' | 'renumbered' | 'earlier-work-elsewhere'
 export class SpecRecordError extends Error {
   constructor(readonly code: SpecRecordErrorCode, message: string, readonly details?: string[]) { super(message); this.name = 'SpecRecordError' }

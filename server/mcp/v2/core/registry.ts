@@ -199,6 +199,8 @@ export interface V2SessionState extends JournalSessionState {
   responseCapTokens?: number
   /** The paired phone (the Companion app, first-party remote control): it renders whole screens (a bounded mission view, longer logs). */
   companion?: boolean
+  /** Which paired phone it is: the app's own routes are told so. */
+  device?: string
 }
 
 /** What a handler receives: the tool context plus the helpers of this call. */
