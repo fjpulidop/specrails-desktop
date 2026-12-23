@@ -113,6 +113,9 @@ export function createCloudSync(deps: SyncDeps) {
   const onPast: CloudApi = { ...api, takeover: (profileId, id, epoch) => api.takeover(profileId, id, epoch, pastOf(profileId)), release: (profileId, id, epoch) => api.release(profileId, id, epoch, pastOf(profileId)) }
   const turns = createTurns({ ...deps, api: onPast, now, documents, holders, inOrder, settle: settleFor, again: profileId => { const before = last.get(profileId); if (before) before.again = true } })
 
+  /** What this computer writes has a mark of its own. What is only sent again, because the server went back to a copy, has none: nobody has to take it for a change. */
+  const markOf = (profileId: string): Writes => { const here = keys.deviceId(); return here ? { [here]: store.nextMark(profileId, now().getTime()) } : {} }
+
   /** One thing at a time for each profile; a failure does not stop what waits behind it. */
   function inOrder<T>(profileId: string, work: () => Promise<T>): Promise<T> {
     const next = (queues.get(profileId) ?? Promise.resolve()).then(work, work)
@@ -208,13 +211,14 @@ export function createCloudSync(deps: SyncDeps) {
     if (otherPast && itemOf(parseDocumentName(record.name)?.local ?? 'meta') && before.content !== null && record.content !== null && isAnother(before.content, record.content)) return documents.arrive(profileId, record, coming, true)
     // The same content, whatever its number: it is only noted. Not a chain whose numbers are now of other Specs.
     if (sameContent(record.content, before.content) && !(otherPast && documents.wentWithItsSpec(profileId, record.name))) return store.saveDocument(profileId, { ...before, rev, changedAt, writes, owed: false, fresh: true })
+    // Older than what this computer knew: in the copy that the server went back to, or sent again since by somebody who had not heard.
+    const isBehind = comesFrom(before.writes, arrived.writes) && (rewound || ((before.rev === 0 || before.owed) && !comesFrom(arrived.writes, before.writes)))
     // Written after the server went back, by a computer that did not know what this one did: they have nothing in common.
-    if (!rewound || !comesFrom(before.writes, arrived.writes)) return documents.arrive(profileId, record, coming, otherPast && !comesFrom(arrived.writes, before.writes))
-    // An older one than this computer knew. Where the files have the newer one, the older is the common ground, so what is here is published again.
-    const inFiles = before.applied && (!record.name.startsWith('trust/') || keys.trustDocuments(profileId).some(({ name }) => name === record.name))
-    // Where they do not, and another computer has its turn, it cannot be published again: it is as that one has it.
-    if (!inFiles && holders.elsewhere(profileId, arrived.recordId) !== null) return documents.arrive(profileId, record, coming, true)
-    store.saveDocument(profileId, { ...before, rev, changedAt, content: inFiles ? record.content : before.content, writes, owed: !inFiles, fresh: true })
+    if (!isBehind) return documents.arrive(profileId, record, coming, otherPast && !comesFrom(arrived.writes, before.writes))
+    // What was known is sent again, unless another computer has its turn: then it is as that one has it.
+    const isTheirs = holders.elsewhere(profileId, arrived.recordId) !== null
+    if (isTheirs && !before.applied) return documents.arrive(profileId, record, coming, true)
+    store.saveDocument(profileId, { ...before, rev, changedAt, content: isTheirs ? record.content : before.content, writes, owed: !isTheirs, fresh: true })
   }
 
   // ── Publishing ───────────────────────────────────────────────────────────────────────────
@@ -298,7 +302,7 @@ export function createCloudSync(deps: SyncDeps) {
     for (const { name } of histories.out) out.set(name, { why: 'full', title: '' })
     leftOut.set(profileId, out)
     if (!all.length) { tellLeftOut(profileId, out); return true }
-    const mark = { [keys.deviceId()!]: store.nextMark(profileId, now().getTime()) }, breathe = breather()
+    const mark = markOf(profileId), breathe = breather()
     const growth = ({ name, stored }: OutboxBatch['documents'][number] & Pick<Outgoing, 'stored'>): number => sizes.get(name)! - (stored?.rev ? sizeOf(name, stored.content, stored.writes) : 0)
     type Ready = OutboxBatch['documents'][number] & Pick<Outgoing, 'stored'>
     let full = false
@@ -306,8 +310,11 @@ export function createCloudSync(deps: SyncDeps) {
     const noRoomFor = ({ name, content }: Ready): void => { if (goesApart({ name })) out.set(name, { why: 'full', title: missionTitle(content) }); else trouble(profileId).set(name, { code: 'full', detail: labelOf(name) }) }
     /** The Specs a chain names that the cloud has never had. Until they are there, somebody else may use their numbers, and the chain would mean theirs. */
     const unknownThere = new Set(all.filter(({ content, stored }) => content !== null && !stored?.rev).map(({ name }) => name))
+    /** The projects that are being taken out. Until the cloud says so, whoever has one would take what goes with it for things that somebody deleted in it. */
+    const leaving = new Set(all.filter(({ name, content }) => content === null && parseDocumentName(name)?.kind === 'meta').map(({ name }) => name))
     const waitsFor = ({ name, content }: { name: string; content: Json }): string[] => {
-      const place = parseDocumentName(name), { specs } = (place?.kind === 'chain' ? content ?? {} : {}) as { specs?: number[] }
+      const place = parseDocumentName(name), { specs } = (place?.kind === 'chain' ? content ?? {} : {}) as { specs?: number[] }, project = place && documentName(place.cloudProjectId, 'meta')
+      if (project && project !== name && leaving.has(project) && store.document(profileId, project)?.owed) return [project]
       return (specs ?? []).map(id => documentName(place!.cloudProjectId, `spec/${id}`)).filter(spec => unknownThere.has(spec) && !store.recordOf(profileId, spec)?.rev)
     }
     /** What a batch is refused for is of some of it: it is sent by halves until it is known of which. */
@@ -337,7 +344,7 @@ export function createCloudSync(deps: SyncDeps) {
       await breathe()
       const place = parseDocumentName(name)
       // The identity of a Spec is given the first time it is published.
-      const content = place?.kind === 'spec' && own !== null && !(own as unknown as SpecDocument).uid ? { ...(own as JsonObject), uid: randomUUID() } : own, writes = { ...stored?.writes, ...mark }, weight = sizeOf(name, content, writes), apart = goesApart({ name })
+      const content = place?.kind === 'spec' && own !== null && !(own as unknown as SpecDocument).uid ? { ...(own as JsonObject), uid: randomUUID() } : own, writes = { ...stored?.writes, ...(stored && sameContent(content, stored.content) ? {} : mark) }, weight = sizeOf(name, content, writes), apart = goesApart({ name })
       sizes.set(name, weight)
       if (weight > LIMITS.recordBytes) { if (isHistory({ name })) out.set(name, { why: 'full', title: '' }); else trouble(profileId).set(name, { code: 'too_large', detail: labelOf(name) }); continue }
       // A batch is kept as it is read, before it is sealed: of missions, that is much longer. And whatever happens to them or to a history, nothing else goes with them.
@@ -468,7 +475,8 @@ export function createCloudSync(deps: SyncDeps) {
     goOnWithout: (profileId: string): Promise<SyncStatus> => inOrder(profileId, () => { without.add(profileId); return settle(profileId) }),
     /** The person wants what this computer has where the cloud has something that does not open. */
     writeOver: (profileId: string): Promise<SyncStatus> => inOrder(profileId, () => {
-      store.transaction(() => { for (const { recordId } of unopenedHere(profileId)) { store.saveDocument(profileId, { ...store.documentByRecord(profileId, recordId)!, owed: true }); store.forgetAside(profileId, recordId) } })
+      const mark = markOf(profileId)
+      store.transaction(() => { for (const { recordId } of unopenedHere(profileId)) { const known = store.documentByRecord(profileId, recordId)!; store.saveDocument(profileId, { ...known, writes: { ...known.writes, ...mark }, owed: true }); store.forgetAside(profileId, recordId) } })
       return settle(profileId)
     }),
     /** What the cloud has and does not open. `known`: how many of them this computer has as they were before. */
@@ -544,9 +552,10 @@ export function createCloudSync(deps: SyncDeps) {
         if (!store.project(cloudProjectId)) return
         const prefixes = prefixesOf(cloudProjectId), holder = store.claims(profileId).map(claim => parseDocumentName(store.nameOf(profileId, claim.id) ?? '')?.cloudProjectId === cloudProjectId ? holders.elsewhere(profileId, claim.id) : null).find(device => device !== null)
         if (holder) { const computer = deps.computerName(holder); throw new OwnershipError('built-elsewhere', `${computer || 'Another computer'} is building something of this project.`, [computer]) }
+        const mark = markOf(profileId)
         store.transaction(() => {
           store.unapply(profileId, prefixes)
-          for (const document of store.documents(profileId, ...prefixes)) if (document.content !== null) store.saveDocument(profileId, { ...document, content: null, owed: true })
+          for (const document of store.documents(profileId, ...prefixes)) if (document.content !== null) store.saveDocument(profileId, { ...document, content: null, writes: { ...document.writes, ...mark }, owed: true })
           store.forgetProject(cloudProjectId)
         })
         await settle(profileId)

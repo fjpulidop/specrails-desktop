@@ -289,8 +289,9 @@ export function createDocuments(deps: DocumentsDeps) {
   function arrive(profileId: string, record: Arrived, coming: readonly Coming[], diverged: boolean): void {
     if (!isUsable(record)) return leaveOut(profileId, record)
     const before = store.document(profileId, record.name), ground = diverged ? undefined : groundOf(before), place = parseDocumentName(record.name), { name, recordId, rev, changedAt, content, writes } = record
-    // The person took the project out of the cloud, and meanwhile another computer changed what it is: it is still being taken out.
-    if (place?.kind === 'meta' && content !== null && before?.owed && before.content === null) { store.saveDocument(profileId, { ...before, rev, changedAt, writes, fresh: true }); return }
+    // A project that was taken out of the cloud stays out: also when somebody who had not heard changes what it is, or puts it there again because the
+    // server went back to a copy. That one goes on with it as a local project, and is told. If it came back, what was deleted with it would be deleted there.
+    if (place?.kind === 'meta' && content !== null && before?.content === null) { store.saveDocument(profileId, { ...before, rev, changedAt, writes, owed: true, fresh: true }); return }
     let applied = false
     if (record.name.startsWith('trust/')) { if (record.content !== null) keys.learnTrust(profileId, record.name, record.content); applied = true }
     else if (record.name === PREFERENCES_NAME) {
