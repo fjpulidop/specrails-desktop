@@ -167,7 +167,7 @@ async function readChecks(io: IO): Promise<ChecksRead> {
 async function writeChecks(io: IO, values: Values): Promise<void> {
   await send(io.ctx, 'PUT', `${io.base}/agent-runtime/config`, { ...values, only: Object.keys(values), ...(io.ctx.sessionState.companion === true ? { fromPhone: true } : {}) })
 }
-const linesOf = (checks: unknown): string => commandLines(['setup', 'verification'].flatMap((list) => { const items = rec(checks)[list]; return Array.isArray(items) ? items.map(rec) : [] }))
+const linesOf = (checks: unknown, from?: unknown): string => commandLines(['setup', 'verification'].flatMap((list) => { const items = rec(checks)[list]; return Array.isArray(items) ? items.map(rec) : [] }), from)
 
 // ── Verification commands (the window's one-line editor) ────────────────────
 
@@ -607,7 +607,7 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
       acceptingHere(ctx)
       const waiting = rec(current.info?.waiting)
       if (waiting.id !== values.accept) throw new V2ToolError('stale', ctx.v2.t('settings.error.checks_changed'))
-      return ctx.v2.t('settings.effect.accept_checks', { from: writtenBy(ctx, waiting.from), commands: linesOf(current.values), inUse: linesOf(waiting.inUse) })
+      return ctx.v2.t('settings.effect.accept_checks', { from: writtenBy(ctx, waiting.from), commands: linesOf(current.values, waiting.from), inUse: linesOf(waiting.inUse) })
     },
     untrusted: ['/data/values/verification', '/data/values/setup', '/data/waiting'],
   },

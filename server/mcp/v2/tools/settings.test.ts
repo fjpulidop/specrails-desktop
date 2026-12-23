@@ -429,6 +429,16 @@ describe('specrails_settings set', () => {
     expect(writes().at(-1)).toEqual({ method: 'POST', path: '/projects/p1/agent-runtime/config/accept', body: { id: 'w10' } })
   })
 
+  it('shows the value of a variable that a phone wrote, and only the name of one from another computer', async () => {
+    const command = { command: 'npm', args: ['test'], repositoryId: 'primary-p1', env: { NODE_OPTIONS: '--require ./x.js' } }, none = { verification: [], setup: [] }
+    const effect = async (from: object): Promise<string> => {
+      state.runtime = { verification: [command], setup: [] }; state.waiting = { id: 'w9', from, inUse: none }
+      return (await call(client, T, { action: 'set', section: 'verification', values: { accept: 'w9' } })).envelope.error.preview.effect
+    }
+    expect(await effect({ phone: true })).toContain('npm test ["NODE_OPTIONS=--require ./x.js"]')
+    expect(await effect({ computer: 'Studio' })).toContain('npm test [NODE_OPTIONS]')
+  })
+
   it('lets a phone write commands that wait, and never accept any', async () => {
     h.ctx.sessionState = { activeProjectId: 'p1', sessionKey: 'mobile:d1', companion: true } as typeof h.ctx.sessionState
     const values = { verification: ['npm run lint'] }, first = await call(client, T, { action: 'set', section: 'verification', values })
