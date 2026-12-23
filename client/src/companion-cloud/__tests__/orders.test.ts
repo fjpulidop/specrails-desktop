@@ -10,12 +10,12 @@ import type { OrderShown } from '../orders'
 import { createAccount, PROFILE_ID, type Account, type Mail } from './account'
 import { ATLAS, atlas, LAPTOP, LOGIN_MISSION, NOW, STUDIO } from './documents'
 import type { createIndexedDb } from './indexed-db'
-import { later, letIn, openPhone, type Phone } from './phone'
+import { closeAll, later, letIn, openPhone, type Phone } from './phone'
 
 const HOUR = 3_600_000, named = (local: string): string => documentName(ATLAS, local as never)
 const reply = (state: OrderReply['state'], more: Partial<OrderReply> = {}): OrderReply => ({ v: 1, state, ...more })
 const SPEC = 'spec/4', MISSION = `mission/${LOGIN_MISSION}`
-afterEach(() => { vi.restoreAllMocks() })
+afterEach(() => { closeAll(); vi.restoreAllMocks() })
 
 /** With a change of its criteria that waits, a delivery over a finding, and a card of a mission: all of it in Studio. */
 function documents(): Record<string, Json> {
