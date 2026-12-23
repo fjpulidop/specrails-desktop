@@ -305,7 +305,9 @@
     "travelsMore": "Le missioni dei progetti che condividi, con tutto ciò che vi è stato detto, e quanto spende ogni computer al giorno ora arrivano anche sugli altri tuoi computer. Finora restavano su questo. Se smetti di condividere qui un progetto, da quel momento non ne esce più nulla.",
     "unusable": "Una parte di ciò che è salvato nel cloud non è valida e qui non viene usata: {{items}}. Quello che c’era su questo computer resta com’era.",
     "unusableBy": "Una parte di ciò che {{computer}} ha salvato nel cloud non è valida e qui non viene usata: {{items}}. Quello che c’era su questo computer resta com’era.",
-    "andMore": "{{names}} e {{more}} in più"
+    "andMore": "{{names}} e {{more}} in più",
+    "order": "Richiesto da {{computer}}: {{what}}.",
+    "orderPhone": "Richiesto dal tuo telefono {{computer}}: {{what}}."
   },
   "elsewhere": {
     "mark": "In costruzione su {{computer}}",
@@ -353,6 +355,142 @@
     "comesChain": "{{spec}} viene insieme alla missione, e con lei tutta la sua catena ({{chain}}).",
     "confirmMemory": "Qui l’agente parte dai messaggi, non dalla sua memoria esatta.",
     "confirmFiles": "Le modifiche non committate restano su quel computer."
+  },
+  "orders": {
+    "title": "Richieste dai tuoi altri computer",
+    "body": "Un computer che attivi qui può far lavorare questo: costruire e fermare Spec, rispondere a ciò che chiedono, consegnarle, lanciare catene e scrivere nelle missioni. All’inizio sono tutti disattivati.",
+    "notYet": "Il cloud non trasporta ancora richieste tra computer. Fino ad allora, ogni computer fa solo ciò che gli chiedi direttamente.",
+    "nobody": "Nel tuo account non c’è nessun altro computer.",
+    "accept": "Accetta richieste da {{computer}}",
+    "on": "Questo computer fa ciò che chiedi da lì.",
+    "off": "Questo computer non fa nulla di ciò che chiedi da lì.",
+    "needsLetters": "Prima confronta le lettere dei due computer.",
+    "acceptTitle": "Accettare richieste da {{computer}}?",
+    "acceptBody": "Chi usa {{computer}} potrà costruire, fermare, consegnare e scartare Spec su questo computer, rispondere a ciò che chiedono, lanciare e mettere in pausa le sue catene e scrivere agli agenti delle sue missioni. Il lavoro lo fanno gli agenti di questo computer e conta nella sua spesa.",
+    "acceptCommands": "Un lancio da lì accetta anche qui i comandi del progetto che lì avevi già accettato.",
+    "acceptNever": "Da lì non si può unire nulla, né cambiare impostazioni, regole o limiti.",
+    "acceptConfirm": "Accetta le sue richieste",
+    "compare": {
+      "action": "Confronta le lettere…",
+      "title": "Confronta le lettere con {{computer}}",
+      "body": "Su {{computer}}, apri Impostazioni > Profili e scegli di confrontare le lettere con questo computer. Tutti e due devono mostrare le stesse.",
+      "differ": "Se non sono uguali, non continuare: qualcuno potrebbe essere in mezzo. Rimuovi {{computer}} dai tuoi computer.",
+      "compared": "Lettere confrontate su questo computer"
+    },
+    "history": {
+      "title": "Cosa è stato chiesto tra computer",
+      "body": "Degli ultimi 90 giorni. Il testo dei messaggi non viene conservato.",
+      "empty": "Non è ancora stato chiesto nulla.",
+      "more": "Mostra le precedenti",
+      "to": "A {{computer}}",
+      "from": "Da {{computer}}"
+    },
+    "cancel": "Annulla",
+    "cancelLabel": "Annulla: {{what}}",
+    "when": "{{when}}, {{state}}",
+    "something": "Qualcosa che questa versione non conosce",
+    "kind": {
+      "check": "Vedere cosa manca per costruire: {{item}}",
+      "spec": {
+        "start": "Costruire {{item}}",
+        "stop": "Fermare {{item}}",
+        "answer": "Rispondere a una modifica proposta di {{item}}",
+        "deliver": "Consegnare {{item}}",
+        "discard": "Scartare {{item}}"
+      },
+      "chain": {
+        "launch": "Lanciare la catena {{item}}",
+        "hold": "Mettere in pausa la catena {{item}}"
+      },
+      "mission": {
+        "send": "Scrivere nella missione {{item}}",
+        "card": "Rispondere a una domanda della missione {{item}}",
+        "stop": "Interrompere l’agente della missione {{item}}"
+      }
+    },
+    "state": {
+      "sending": "Non ancora inviata: parte quando c’è connessione",
+      "waiting": "In attesa di {{computer}}, fino alle {{time}}",
+      "running": "{{computer}} se ne sta occupando",
+      "runningHere": "Questo computer se ne sta occupando",
+      "done": "Fatto",
+      "refused": "Non fatto",
+      "failed": "Non riuscito",
+      "unknown": "Non si sa com’è finita: Specrails è stato chiuso a metà",
+      "expired": "{{computer}} non c’era",
+      "cancelled": "Annullata"
+    },
+    "why": {
+      "not_opened": "Il computer che l’ha ricevuta non è riuscito ad aprirla: confronta lì le lettere dei due computer.",
+      "bad_order": "Il computer che l’ha ricevuta non l’ha capita. I due potrebbero avere versioni diverse di Specrails.",
+      "clock": "Gli orologi dei due computer non coincidono. Controlla l’ora su entrambi.",
+      "expired": "È arrivata troppo tardi.",
+      "out_of_order": "Prima che arrivasse era già stato fatto qualcosa che hai chiesto dopo.",
+      "not_accepted": "Il computer che l’ha ricevuta non accetta richieste da quello che l’ha inviata. Si attiva lì, in Impostazioni > Profili.",
+      "too_many": "Nell’ultima ora erano state chieste troppe cose.",
+      "project_closed": "Quel progetto non è aperto sul computer che l’ha ricevuta.",
+      "not_there": "Il computer che l’ha ricevuta non ce l’ha ancora.",
+      "elsewhere": "Ce l’ha un altro computer.",
+      "interrupted": "Specrails è stato chiuso lì prima di iniziare. Non è stato fatto nulla.",
+      "changed": "Non era più come l’avevi vista. Guardala di nuovo e chiedila ancora se la vuoi sempre.",
+      "more_comes": "Viene con tutta la sua catena. Lancia invece la catena.",
+      "commands": "Eseguirebbe comandi che nessuno ha accettato sul computer che l’ha ricevuta. Accettali lì.",
+      "agent": "Lì l’agente non è installato o non ha effettuato l’accesso.",
+      "repository": "Uno dei suoi repository non è sul computer che l’ha ricevuta.",
+      "fetch": "Lì non è stato possibile aggiornare il suo repository.",
+      "base_branch": "Il branch da cui parte non è nel repository remoto.",
+      "findings": "La revisione ha trovato altro che la blocca.",
+      "only_there": "Va oltre Specrails, quindi si risponde solo sul computer che ce l’ha.",
+      "built_alone": "Sta costruendo una Spec senza nessuno presente. Ferma invece la Spec.",
+      "limit": "Un limite di spesa di quel computer è esaurito.",
+      "other": "Lì è stata rifiutata."
+    },
+    "byOrder": "Inviato da {{computer}}",
+    "there": {
+      "ask": "Da qui puoi chiedere a {{computer}}",
+      "howToAllow": "Per rispondere da qui, accetta su {{computer}} le richieste di questo computer, in Impostazioni > Profili.",
+      "stop": "Fermala lì…",
+      "stopTitle": "Smettere di costruirla su {{computer}}?",
+      "stopBody": "Il suo agente viene interrotto. Quello che ha fatto resta lì, e potrà ripartire da lì più avanti.",
+      "again": "Costruiscila di nuovo lì…",
+      "launch": "Lanciala lì",
+      "hold": "Mettila in pausa lì",
+      "interrupt": "Interrompi il suo agente",
+      "message": "Messaggio per il suo agente su {{computer}}",
+      "send": "Invia a {{computer}}",
+      "asks": "Il suo agente ti chiede",
+      "dismissCard": "Nessuna di queste"
+    },
+    "where": {
+      "title": "Dove",
+      "here": "Questo computer",
+      "now": "Acceso ora",
+      "notCompared": "Prima confronta le lettere dei due computer, in Impostazioni > Profili.",
+      "older": "Non ha detto se accetta richieste. Potrebbe avere una versione precedente di Specrails.",
+      "notAccepting": "Non accetta richieste da questo computer. Si attiva lì, in Impostazioni > Profili.",
+      "noProject": "Non ha aperto questo progetto.",
+      "asking": "Chiediamo a {{computer}} cosa ha…",
+      "noAnswer": "{{computer}} non ha risposto. Se la lanci, parte quando quel computer torna, entro la prossima ora.",
+      "again": "Chiedi di nuovo",
+      "nothingMissing": "Ha tutto ciò che serve a questo progetto.",
+      "lacks": "Lì manca: {{names}}.",
+      "unchecked": "Alcuni controlli lì non sono finiti in tempo, quindi può mancare altro.",
+      "places": "Spec che costruisce senza nessuno presente: {{taken}} di {{total}}.",
+      "full": "Ne sta costruendo quante può insieme: questa aspetta lì il suo turno.",
+      "item": {
+        "missing": "Non è ancora arrivata su quel computer.",
+        "here": "Quel computer ce l’ha già."
+      },
+      "noAgent": "Ora lì non può lavorare nessun agente. Installane uno o accedi su quel computer.",
+      "agent": "Agente",
+      "model": "Modello",
+      "effort": "Impegno",
+      "usual": "Quello di sempre",
+      "alone": "Lì viene costruita senza nessuno presente e conta nella spesa di quel computer.",
+      "begun": "{{computer}} smette di costruirla appena lo sa. Quello che non aveva ancora caricato resta su quel computer. Lì si continua dall’ultima cosa caricata.",
+      "begunHere": "Questo computer smette di costruirla. Quello che non aveva ancora caricato resta qui, e decidi tu. Lì si continua dall’ultima cosa caricata.",
+      "confirm": "Lancia su {{computer}}"
+    }
   },
   "item": {
     "titled": "{{name}} «{{title}}»",
@@ -421,6 +559,10 @@
     "numbers_taken": "Ci sono Spec in corso con numeri che un altro computer ha già usato. Finiscile o chiudile e riprova.",
     "cannot_choose": "Quel testo non ha più un posto in cui tornare. Puoi copiarlo e chiudere la modifica.",
     "opening": "Su questo computer si sta aprendo un altro profilo. Riprova quando finisce.",
-    "spec": "Questa Spec ora non accetta quella modifica."
+    "spec": "Questa Spec ora non accetta quella modifica.",
+    "not_compared": "Prima confronta le lettere dei due computer, in Impostazioni > Profili.",
+    "not_yet": "Il cloud non trasporta ancora richieste tra computer.",
+    "nothing_asked": "È cambiata da quando l’hai guardata. Guardala di nuovo e chiedila ancora se la vuoi sempre.",
+    "too_many_orders": "Ci sono già troppe cose in attesa di quel computer. Annullane una o aspetta che torni."
   }
 }

@@ -326,6 +326,13 @@
       "missionArchived": "Ihre Mission wurde archiviert oder gelöscht, also hat niemand an ihr gebaut. Ihre Arbeit ist, wo sie war: Stelle die Mission wieder her und starte sie erneut, oder starte sie einfach erneut, dann baut sie eine neue Mission."
     }
   },
+  "stopBuild": {
+    "action": "Nicht weiterbauen…",
+    "title": "Nicht weiterbauen?",
+    "body": "Der Agent wird unterbrochen. Was er gemacht hat, bleibt, und du kannst später von da aus weitermachen.",
+    "confirm": "Stoppen",
+    "reason": "Du hast sie gestoppt."
+  },
   "log": {
     "heading": "Was die Aufsicht getan hat",
     "earlier_one": "{{count}} frühere Zeile",

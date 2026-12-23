@@ -326,6 +326,13 @@
       "missionArchived": "La sua missione è stata archiviata o eliminata, quindi nessuno la stava costruendo. Il suo lavoro è dov’era: ripristina la missione e rilanciala, oppure rilanciala e basta e la costruisce una nuova missione."
     }
   },
+  "stopBuild": {
+    "action": "Smetti di costruirla…",
+    "title": "Smettere di costruirla?",
+    "body": "Il suo agente viene interrotto. Quello che ha fatto resta, e puoi ripartire da lì più avanti.",
+    "confirm": "Ferma",
+    "reason": "L’hai fermata tu."
+  },
   "log": {
     "heading": "Cosa ha fatto il supervisore",
     "earlier_one": "{{count}} riga precedente",

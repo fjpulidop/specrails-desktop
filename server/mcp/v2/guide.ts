@@ -159,9 +159,10 @@ export const GUIDE_TOPICS: readonly GuideTopic[] = [
     '- `specrails_projects(profiles)` lists how it all stands; its `options.op` does the rest (`sync`, `share`, `open`, `take_over`…). `specrails_system(help, options.describe:"specrails_projects.profiles")` has every op.',
     '- On a new computer, `open_all` opens every project of a profile at once (one yes for all of it) and `missing` says what that computer still lacks for them: programs, agents, names of variables without a value, repositories.',
     '- One computer at a time builds a Spec or a chain. One that another computer builds has the hold `elsewhere`: here it is only read, until the person has it taken over (that computer stops, and what it had not published stays there).',
+    '- `order` asks another computer of the person to do something with what it builds (stop, answer, deliver, write in its mission) or to build something there (`check` first says what is missing there and which agents it has). Each one needs the person\'s own yes; wait on the `order:` ref it gives. Which computers may ask this one is changed only by hand, in Settings > Profiles.',
     '- Letting a computer in: each one shows letters, and the person types what the OTHER one shows. Never take them from this computer or guess them: comparing them is the whole check.',
     '- The recovery code goes to a file the person names, outside any project. Never read that file or ask for the code.',
-    '- Letting a computer in, the recovery code, taking over and what is dropped for good run only on the person\'s own yes in a dialog of an external client; a yes in its chat is not enough. When the answer is `unauthorized`, tell them where to do it in Specrails and go on with something else.',
+    '- Letting a computer in, the recovery code, taking over, asking another computer and what is dropped for good run only on the person\'s own yes in a dialog of an external client; a yes in its chat is not enough. When the answer is `unauthorized`, tell them where to do it in Specrails and go on with something else.',
     '- A change that clashed waits in `conflicts` with both texts: show both, the person chooses.',
   ]),
   t('system-and-support', 'System and support', 'health, help, problems, updates, background processes', [

@@ -326,6 +326,13 @@
       "missionArchived": "A sua missão foi arquivada ou eliminada, por isso ninguém a estava a construir. O seu trabalho está onde estava: restaure a missão e lance-a de novo, ou lance-a simplesmente e uma nova missão constrói-a."
     }
   },
+  "stopBuild": {
+    "action": "Deixar de a construir…",
+    "title": "Deixar de a construir?",
+    "body": "O agente é interrompido. O que fez fica, e pode continuar daí mais tarde.",
+    "confirm": "Parar",
+    "reason": "Foi parada por si."
+  },
   "log": {
     "heading": "O que o supervisor fez",
     "earlier_one": "{{count}} linha anterior",

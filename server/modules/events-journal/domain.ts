@@ -11,7 +11,7 @@
  */
 
 /** Entity kinds a row may name. Matches the MCP ref kinds of the same name. */
-export const JOURNAL_REF_KINDS = ['run', 'delivery', 'chain', 'intent', 'spec', 'mission', 'project', 'blueprint', 'milestone', 'clone', 'step'] as const
+export const JOURNAL_REF_KINDS = ['run', 'delivery', 'chain', 'intent', 'spec', 'mission', 'project', 'blueprint', 'milestone', 'clone', 'step', 'order'] as const
 export type JournalRefKind = (typeof JOURNAL_REF_KINDS)[number]
 
 /** Why the person is the next actor. Null on a row = nobody needs to act. */

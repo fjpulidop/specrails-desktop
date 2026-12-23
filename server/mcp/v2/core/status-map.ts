@@ -77,6 +77,15 @@ export function statusFromSpec(status: string): CanonicalStatus {
   }
 }
 
+/** What was asked of another computer: that it was not there in time is not that it went wrong. */
+export function statusFromOrder(state: string): CanonicalStatus {
+  switch (state) {
+    case 'refused': case 'unknown': return 'failed'
+    case 'expired': return 'cancelled'
+    default: return statusFromWord(state)
+  }
+}
+
 const WORDS: Record<string, CanonicalStatus> = {
   pending: 'queued', launching: 'queued', starting: 'queued', waiting: 'waiting', idle: 'waiting',
   running: 'running', working: 'running', streaming: 'running', in_progress: 'running', iterating: 'running', active: 'running',
