@@ -4,7 +4,8 @@
  * a copy at any moment. What has to be true is looked at after every step. Then everybody settles, and all of them are equal.
  *
  * Every text that is written carries a mark of its own (`~12~`). At any moment each mark is in the documents of somebody, or
- * somebody who had it in front of them replaced it, or it was told in a conflict.
+ * somebody who had it in front of them replaced it, or it was told in a conflict. And a Spec or a chain that was deleted is
+ * not there again, also when the server went back once, unless somebody changed it who had not heard.
  *
  * The server learns to change the keys at some moment. From then on computers are removed, keys change, and the server puts
  * in the place of a Spec something that does not open, or something made up by one that is out, with the keys that it had:
@@ -27,7 +28,7 @@ import type { HeldProfile } from './identity-file'
 import { keysOf, olderOf } from './profile-keys'
 import { MoreComes } from './refusal'
 import { writeSealed } from './sealed'
-import { createCloudStore, type CloudStore } from './store'
+import { createCloudStore, type CloudStore, type Writes } from './store'
 import { letIn, testComputer, type MemoryProject, type TestComputer } from '../__fixtures__/computers'
 import { archiveAgentConversation, deleteAgentConversation, restoreAgentConversation, softDeleteAgentConversation, unarchiveAgentConversation } from '../../agents/runtime/agent-store'
 import { missionDeletedForGood } from './mission-files'
@@ -73,6 +74,10 @@ class World {
   swapped = new Set<string>()
   written = new Map<string, string>()
   copies: Array<FakeCloud['data']> = []
+  /** By Spec or chain of the cloud, all that it has been there, with whose writes, and the ones that whoever deleted it knew. */
+  was = new Map<string, Map<string, Writes>>()
+  deleted = new Map<string, Writes>()
+  timesBack = 0
   profile = ''
   ending = false
   wentBack = false
@@ -108,6 +113,24 @@ class World {
     for (const [mark, what] of this.written) if (!present.has(mark) && !this.replaced.has(mark) && !this.told.has(mark) && ![...this.swapped].some(part => what.startsWith(`${part} by`))) { this.problems.push(`lost: ${mark} ${what} (after ${this.ending ? 'the end began' : `step ${this.log.length}`})`); this.replaced.add(mark) }
     this.atWork()
     this.turns()
+    this.noteDeletions()
+  }
+  private noteDeletions(): void {
+    for (const { store } of this.computers) for (const { name, content, rev, owed, writes } of store.documents(this.profile, 'project/')) {
+      if (!isItem(name) || !rev || owed) continue
+      if (content === null) { this.deleted.set(name, { ...this.deleted.get(name), ...writes }); continue }
+      const was = this.was.get(name) ?? new Map<string, Writes>()
+      this.was.set(name, was)
+      if (!was.has(JSON.stringify(content))) was.set(JSON.stringify(content), writes)
+    }
+  }
+  /** What was deleted is not there again as whoever deleted it had it. After the server goes back twice it may be, and with somebody who has its turn it is as that one says. */
+  private comesBack(): void {
+    if (this.timesBack > 1) return
+    for (const { name: who, store } of this.computers) for (const { name, recordId, content } of store.documents(this.profile, 'project/')) {
+      const deleted = this.deleted.get(name), was = content === null ? undefined : this.was.get(name)?.get(JSON.stringify(content))
+      if (deleted && was && Object.entries(was).every(([computer, mark]) => (deleted[computer] ?? 0) >= mark) && !this.server.data.profiles.get(this.profile)?.claims.get(recordId)?.device) this.problems.push(`back: ${who} has ${name} again`)
+    }
   }
   /** What an agent is working on is not put away from another computer; where it was lost, the agent stopped. */
   private atWork(): void {
@@ -292,6 +315,12 @@ class World {
     this.now(61_000)
     await this.settle()
     this.abandoned()
+    this.comesBack()
+    // Nobody ends what is being built in a project that is not open on its computer any more: another one takes it.
+    for (const { store, cloud, projects } of this.computers) for (const { id, projectId, profileId } of cloud.view().projects) for (const item of projectId ? itemsOf(projects.get(projectId)!) : []) {
+      const holder = this.server.data.profiles.get(profileId)?.claims.get(store.recordOf(profileId, documentName(id, key(item)))?.recordId ?? '')?.device, owner = this.computers.find(({ known }) => holder && known.has(holder))
+      if (owner && !owner.cloud.view().projects.some(project => project.id === id && project.projectId)) await cloud.takeOver(projectId!, item).catch(error => { if (!(error instanceof MoreComes)) throw error; return cloud.takeOver(projectId!, { chain: error.comes[0]!.chain!.id }) })
+    }
     // What is being built only its computer may change: whatever others had changed waits for it to end, and one build for another.
     for (const computer of [...this.computers, ...this.computers]) { this.endBuilds(computer); await computer.cloud.sync() }
     await this.openAll()
@@ -338,6 +367,7 @@ class World {
     for (const { records } of this.server.data.profiles.values()) for (const { body } of records.values()) if (/"card"|"specs"|"name"/.test(Buffer.from(body, 'base64').toString('latin1'))) this.problems.push('clear: a record can be read')
   }
 }
+const isItem = (name: string): boolean => /\/(spec|chain)\//.test(name)
 const contents = ({ projects, db }: TestComputer): unknown[] => [...[...projects.values()].map(({ documents }) => [...documents]), db.prepare('SELECT content FROM agent_messages').all()]
 function difference(a: unknown, b: unknown, path = ''): string {
   const objects = [a, b].every(side => typeof side === 'object' && side !== null)
@@ -671,7 +701,7 @@ const DOES: Record<string, [often: number, work: Doing]> = {
   // Of one where somebody is still let in.
   restore: [3, (world, _computer, r, say) => {
     const copy = r.pick(world.copies.filter(copy => world.computers.some(computer => isLetIn(computer, world.server.data) && isLetIn(computer, copy))))
-    if (copy) { say('-> ok'); world.wentBack = true; Object.assign(world.server.data, structuredClone(copy)) }
+    if (copy) { say('-> ok'); world.wentBack = true; world.timesBack++; Object.assign(world.server.data, structuredClone(copy)) }
   }],
 }
 const ALONE = ['talk', 'continueHere', 'archive', 'agent', 'bin', 'edit', 'create', 'chain', 'arrange', 'remove', 'settings'], SLOW = ['sync', 'start', 'takeOver', 'carryOn', 'leave', 'open', 'signIn', 'signOut', 'second', 'work', 'shareAgain', 'erase', 'resolve', 'dismiss', 'dismiss', 'keys', 'compare']
@@ -716,6 +746,7 @@ afterAll(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 it.each<[string, number, Array<[number, string, number]>]>([
   ['two that put right the same thing at once lose nothing of what only one of them knew', 3, [[1, 'edit', 1098954685], [1, 'sync', 1541193190], [1, 'dismiss', 815374472], [2, 'spoil', 1763134815]]],
   ['one that was removed and is there again is not offered to be compared', 3, [[0, 'learns', 0], [1, 'spoil', 2110179338], [2, 'copy', 1373131823], [2, 'dismiss', 479998225], [0, 'restore', 2098431936], [1, 'dismiss', 1267183411]]],
+  ['what goes with a project that is taken out is not deleted on who had not heard, when the server goes back', 3, [[2, 'copy', 659571964], [0, 'second', 1713634582], [0, 'swell', 936287763], [1, 'sync', 1], [1, 'erase', 518848242], [0, 'restore', 25021895]]],
   ['what somebody seals again after the person went on without it is taken', 2, [[0, 'learns', 0], [0, 'spoil', 2017192365], [1, 'edit', 936426127], [1, 'keys', 610092569], [0, 'keys', 1199508555], [0, 'goOn', 1518207528]]],
 ])('%s', async (_what, computers, steps) => {
   const { log, problems } = await play(computers, steps.map(([who, does, seed]) => ({ who, does, seed })))
