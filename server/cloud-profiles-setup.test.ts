@@ -51,7 +51,12 @@ function app({ on = true, warm = true } = {}) {
   http.use(express.json())
   http.get('/api/cloud/callback', (req, res) => { void cloudCallback(() => service, () => 'es')(req, res) })
   http.use('/api', createDesktopRouter(registry, broadcast, undefined, { cloudProfiles: () => service }))
-  const close = async (): Promise<void> => { await Promise.allSettled([Promise.resolve().then(() => service?.stop()), Promise.resolve().then(() => registry.shutdown())]); bindProjectOwnership(null); registry.desktopDb.close() }
+  const close = async (): Promise<void> => {
+    await Promise.allSettled([Promise.resolve().then(() => service?.stop()), Promise.resolve().then(() => registry.shutdown())]); bindProjectOwnership(null)
+    // The app leaves these to the end of its process. Here it goes on, and Windows does not let go of an open file.
+    for (const { db } of registry.listContexts()) db.close()
+    registry.desktopDb.close()
+  }
   open.push(close)
   return { registry, http, cloud: service!, close: async () => { open.splice(open.indexOf(close), 1); await close() } }
 }
@@ -122,7 +127,7 @@ describe('switched off, as it is unless somebody turns it on', () => {
     expect([asked.mock.calls.length, fs.existsSync(identityFile()), rowsIn(here.registry.desktopDb), said.filter(({ type }) => type === 'desktop.cloud').length]).toEqual([0, false, 0, 0])
   })
   it('is set up in one place of the app, behind its switch', () => {
-    const source = fs.readFileSync(path.join(__dirname, 'index.ts'), 'utf8')
+    const source = fs.readFileSync(path.join(__dirname, 'index.ts'), 'utf8').replaceAll('\r\n', '\n')
     expect(source.split('setUpCloudProfiles(').length - 1).toBe(1)
     const behind = /\n {2}if \(isCloudProfilesEnabled\(\)\) \{\n([\s\S]*?)\n {2}\}\n/.exec(source)![1]!
     // Who may build each Spec is known before the supervisor starts, and rounds begin once every project is loaded.

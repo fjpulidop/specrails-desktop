@@ -115,7 +115,7 @@ environment **values**, tokens, plugin and webhook settings, the port, execution
 pairing. Names of environment variables do travel, so the other computer can say which one is missing.
 
 What a person wrote travels as it is, also a path to anywhere else (one inside the project is told from its
-root, one of the home as `~`) and the arguments of a check: a secret belongs in a variable.
+root, one of the home as `~`, both with `/` also when they come from Windows) and the arguments of a check: a secret belongs in a variable.
 
 ## Invariants
 
