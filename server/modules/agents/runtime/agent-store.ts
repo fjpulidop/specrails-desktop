@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto'
 import type { DbInstance } from '../../../db'
+import { missionElsewhere, type MissionElsewhere } from './mission-home'
 import { parseContextUsageSnapshot, type ContextUsageSnapshot } from './conversation-context-usage'
 import {
   FALLBACK_SCAN_ROWS, MARK_END, MARK_START, TRIGRAM_MIN_CHARS,
@@ -45,6 +46,8 @@ export interface AgentConversation {
   origin?: 'mcp'
   /** The MCP client's name (e.g. "claude-code") when `origin` is `mcp`. */
   origin_client?: string
+  /** Another computer of the person has it (migration 54): here it can only be read until it is continued here. */
+  elsewhere?: MissionElsewhere
   created_at: string
   updated_at: string
 }
@@ -62,6 +65,8 @@ export interface AgentMessage {
   content: string
   /** Attachment ids carried by this (user) turn; [] for text-only turns. */
   attachment_ids: string[]
+  /** The names of the files it had on the computer it was written on (migration 54). They are only there. */
+  remote_files?: string[]
   /** Structured refs selected in the composer; [] when the turn has none. */
   context_refs: AgentMessageContextRef[]
   /** Decisions the user took on cards inside this message, one per proposal
@@ -132,6 +137,7 @@ interface AgentMessageRaw {
   core_turn_id?: string | null
   turn_origin?: string | null
   surface?: string | null
+  remote_files?: string | null
   created_at: string
 }
 
@@ -157,7 +163,8 @@ function isContextRef(value: unknown): value is AgentMessageContextRef {
 }
 
 function mapMessage(row: AgentMessageRaw): AgentMessage {
-  const ids = parseJsonArray(row.attachment_ids, (x): x is string => typeof x === 'string')
+  const isText = (x: unknown): x is string => typeof x === 'string'
+  const ids = parseJsonArray(row.attachment_ids, isText), remoteFiles = parseJsonArray(row.remote_files, isText)
   return {
     ...(row.source_message_id ? { source_message_id: row.source_message_id } : {}),
     ...(row.source_delivery_status ? { delivery_status: row.source_delivery_status } : {}),
@@ -166,6 +173,7 @@ function mapMessage(row: AgentMessageRaw): AgentMessage {
     role: row.role,
     content: row.content,
     attachment_ids: ids,
+    ...(remoteFiles.length ? { remote_files: remoteFiles } : {}),
     context_refs: parseJsonArray(row.context_refs, isContextRef),
     intents: parseIntents(row.intent),
     ...(row.core_turn_id ? { core_turn_id: row.core_turn_id } : {}),
@@ -239,15 +247,18 @@ interface AgentConversationRaw {
   origin_client?: string | null
   /** Written by an older version (helper roles of a mission); the column stays and is not read. */
   role_routing?: string | null
+  home_computer?: string | null
+  home_working_since?: string | null
   created_at: string
   updated_at: string
 }
 
 function mapConversation(row: AgentConversationRaw | undefined): AgentConversation | undefined {
   if (!row) return undefined
-  const { archived_at, favorited_at, fork_source, context_usage, origin, origin_client, role_routing: _unread, tier_level: _level, ...fields } = row
+  const { archived_at, favorited_at, fork_source, context_usage, origin, origin_client, role_routing: _unread, tier_level: _level, home_computer, home_working_since, ...fields } = row
+  const elsewhere = missionElsewhere({ home_computer, home_working_since })
   const contextUsage = parseContextUsageSnapshot(context_usage)
-  return { ...fields, ...(fork_source ? { forkSource: JSON.parse(fork_source) as AgentForkSource } : {}), archivedAt: archived_at, favorite: favorited_at != null, ...(contextUsage ? { contextUsage } : {}), ...(origin === 'mcp' ? { origin: 'mcp' as const, ...(origin_client ? { origin_client } : {}) } : {}) }
+  return { ...fields, ...(fork_source ? { forkSource: JSON.parse(fork_source) as AgentForkSource } : {}), archivedAt: archived_at, favorite: favorited_at != null, ...(contextUsage ? { contextUsage } : {}), ...(origin === 'mcp' ? { origin: 'mcp' as const, ...(origin_client ? { origin_client } : {}) } : {}), ...(elsewhere ? { elsewhere } : {}) }
 }
 
 /**

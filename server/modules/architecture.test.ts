@@ -29,7 +29,8 @@ const coreDependencies: Record<string, string[]> = {
   'power/application.ts': ['./domain', './ports'],
   'power/index.ts': ['./application', './domain', './ports', './registry'],
   // Cloud profiles: what computers and the cloud say to each other, how two versions become one and how it is sealed.
-  'cloud-profiles/domain/contract.ts': ['../../specs/domain/spec-ownership'],
+  'specs/domain/spec-progress.ts': [],
+  'cloud-profiles/domain/contract.ts': ['../../specs/domain/spec-ownership', '../../specs/domain/spec-progress'],
   'cloud-profiles/domain/encryption.ts': [],
   'cloud-profiles/domain/merge.ts': ['../../specs/domain/spec-record', './contract'],
   'cloud-profiles/ports.ts': ['../specs/domain/spec-ownership', './domain/contract', './domain/encryption'],

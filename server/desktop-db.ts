@@ -1040,6 +1040,15 @@ function applyDesktopMigrations(db: DbInstance): void {
     // 53: cloud profiles (server/modules/cloud-profiles/runtime/store.ts): what this computer remembers
     // of the profiles it shares with others. Empty, and unused, until the person signs in.
     () => { db.exec(CLOUD_SCHEMA) },
+    // 54: missions of projects that several computers of the person share. `home_computer`: the other
+    // computer that has the mission, where it can go on; NULL = this one (every mission that is not
+    // shared). `home_working_since`: its agent is working there since. `agent_messages.remote_files`:
+    // the names (JSON) of the files a message had on the computer it was written on. Column-guarded.
+    () => {
+      const columns = (table: 'agent_conversations' | 'agent_messages'): string[] => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map(column => column.name)
+      for (const name of ['home_computer', 'home_working_since']) if (!columns('agent_conversations').includes(name)) db.exec(`ALTER TABLE agent_conversations ADD COLUMN ${name} TEXT`)
+      if (!columns('agent_messages').includes('remote_files')) db.exec('ALTER TABLE agent_messages ADD COLUMN remote_files TEXT')
+    },
   ]
 
   // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the

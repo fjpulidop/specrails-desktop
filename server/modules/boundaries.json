@@ -351,9 +351,13 @@
         "../../../db",
         "../../../util/search-snippet",
         "./conversation-context-usage",
+        "./mission-home",
         "crypto"
       ],
-      "runtime/conversation-context-usage.ts": []
+      "runtime/conversation-context-usage.ts": [],
+      "runtime/mission-home.ts": [
+        "../../../db"
+      ]
     }
   },
   "audit": {
@@ -485,7 +489,8 @@
         "express"
       ],
       "domain/contract.ts": [
-        "../../specs/domain/spec-ownership"
+        "../../specs/domain/spec-ownership",
+        "../../specs/domain/spec-progress"
       ],
       "domain/encryption.ts": [],
       "domain/merge.ts": [
@@ -628,6 +633,10 @@
         "../domain/contract",
         "child_process"
       ],
+      "runtime/sealed.ts": [
+        "../domain/contract",
+        "zlib"
+      ],
       "runtime/service.ts": [
         "../../../db",
         "../../specs/domain/spec-ownership",
@@ -663,6 +672,7 @@
         "../domain/merge",
         "../ports",
         "./documents",
+        "./sealed",
         "./store",
         "./turns",
         "crypto"
@@ -2014,6 +2024,7 @@
       "domain/spec-chain.ts",
       "domain/spec-delivery.ts",
       "domain/spec-ownership.ts",
+      "domain/spec-progress.ts",
       "domain/spec-record.ts",
       "runtime/spec-addenda-core.ts",
       "runtime/spec-models.ts",
@@ -2044,6 +2055,7 @@
       "domain/spec-ownership.ts": [
         "./spec-record"
       ],
+      "domain/spec-progress.ts": [],
       "domain/spec-record.ts": [],
       "runtime/spec-addenda-core.ts": [],
       "runtime/spec-models.ts": [
