@@ -37,7 +37,7 @@ export function createMissionSpace(store: CloudStore, weigh: (name: string, cont
       if (!changed.length) return { going, out }
       const lengths = new Map(changed.map(item => [item, Buffer.byteLength(JSON.stringify(item.content))])), when = new Map(changed.map(item => [item, item.content === null ? '~' : lastActivity(item.content as unknown as MissionDocument)]))
       const all = [...changed].sort((a, b) => when.get(a)! < when.get(b)! ? 1 : when.get(a)! > when.get(b)! ? -1 : 0)
-      let { records, length } = store.missionsThere(profileId), bytes = 0
+      let { records, length } = store.roomOf(profileId, 'mission'), bytes = 0
       // Sealed they are shorter, so most of the times there is nothing to measure.
       const isShort = length + [...lengths.values()].reduce((sum, one) => sum + one, 0) <= LIMITS.missionBytes
       if (!isShort) for (const stored of store.documents(profileId, 'mission/')) { await breathe(); bytes += there(profileId, stored) }

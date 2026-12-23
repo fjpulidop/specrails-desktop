@@ -80,8 +80,8 @@ describe('the missions of a project', () => {
   })
 
   it('go after everything else', () => {
-    const names = ['mission/a', 'chain/K1', 'spend/mac/2026-12', 'spec/3', 'mission/b', 'meta', 'settings'].map(local => ({ name: documentName('p', local) }))
-    expect(inOrderOfNeed(names).map(({ name }) => name.replace(/^project\/|p\//g, ''))).toEqual(['meta', 'spec/3', 'settings', 'chain/K1', 'spend/mac/2026-12', 'mission/a', 'mission/b'])
+    const names = ['mission/a', 'history/u/mac', 'chain/K1', 'spend/mac/2026-12', 'spec/3', 'mission/b', 'meta', 'settings'].map(local => ({ name: documentName('p', local) }))
+    expect(inOrderOfNeed(names).map(({ name }) => name.replace(/^project\/|p\//g, ''))).toEqual(['meta', 'spec/3', 'settings', 'chain/K1', 'spend/mac/2026-12', 'history/u/mac', 'mission/a', 'mission/b'])
   })
 })
 

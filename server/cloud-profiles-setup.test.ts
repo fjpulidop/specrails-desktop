@@ -3,6 +3,7 @@ import express from 'express'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
+import { gzipSync } from 'zlib'
 import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // The app calls its own routes with the token of whoever runs it: never the real one here.
@@ -32,6 +33,7 @@ import { missionsOf } from './modules/cloud-profiles/__fixtures__/missions'
 import { startFakeCloud, type FakeCloud } from './modules/cloud-profiles/__fixtures__/fake-cloud'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { LOCAL_OWNERSHIP } from './modules/specs/domain/spec-ownership'
+import { PERSON } from './modules/specs/domain/spec-history'
 import { readSpecRecord, writeSpecRecord } from './modules/specs/runtime/spec-record-store'
 import { mutateStore } from './modules/specs/runtime/ticket-store'
 import { TicketWatcher } from './modules/specs/runtime/ticket-watcher'
@@ -94,7 +96,7 @@ function addShop({ registry }: App, id = 'shop'): void {
 }
 function addSpec({ registry }: Pick<App, 'registry'>, id: string, number: number): void {
   const { ticketStorePath, projectHome } = envOf(registry, id)!
-  mutateStore(ticketStorePath, store => {
+  mutateStore(null, ticketStorePath, store => {
     store.tickets[number] = { id: number, title: `Spec ${number}`, description: '', status: 'todo', priority: 'medium', labels: [], assignee: null, prerequisites: [], metadata: {}, created_at: AT, updated_at: AT, created_by: 'person', source: 'manual' } as never
     store.next_id = Math.max(store.next_id, number + 1)
   })
@@ -406,6 +408,20 @@ describe('switched on', () => {
     // An analytics page that is open asks again, and is of this computer alone.
     expect(said).toContainEqual({ type: 'spending.invalidated', projectId: 'shop' })
     expect((await get('/projects/shop/spending'))).not.toHaveProperty('elsewhere'); expect(await get('/projects/shop/budget')).not.toHaveProperty('onlyThisComputer')
+  })
+  it('tells another computer who changed a Spec here, and the windows when it tells what was done there', async () => {
+    const here = app(), { pc, pcProject } = await shared(here), pcFiles = pc.projects.get(pcProject)!, { ticketStorePath } = envOf(here.registry, 'shop')!, key = '1'.repeat(8) + '-1111-4111-8111-' + '1'.repeat(12)
+    here.http.use('/api/projects', createProjectRouter(here.registry))
+    const history = async (): Promise<Array<Record<string, unknown>>> => (await request(here.http).get('/api/projects/shop/tickets/1/history')).body.changes
+    mutateStore(PERSON, ticketStorePath, store => { store.tickets[1]!.priority = 'high' })
+    await here.cloud.sync(); await pc.cloud.sync()
+    const [name, mine] = [...pcFiles.documents].find(([local]) => local.startsWith('history/'))!
+    expect([name.split('/')[1], mine]).toMatchObject([pc.cloud.documentsOf(pcProject, 'spec').map(({ content }) => (content as { uid: string }).uid)[0], { computer: name.split('/')[2], forgotten: [], cleared: {} }])
+    const line = { id: '2'.repeat(8) + '-2222-4222-8222-' + '2'.repeat(12), at: new Date().toISOString(), actor: 'agent', via: 'app', op: 'edited', changed: ['title'], content: { title: 'Theirs' } }
+    pcFiles.set(`history/${name.split('/')[1]!}/${key}`, { computer: key, name: 'PC', older: 0, forgotten: [], cleared: {}, entries: gzipSync(JSON.stringify([line])).toString('base64') })
+    said = []; await pc.cloud.sync(); await here.cloud.sync()
+    expect(said).toContainEqual({ type: 'spec_history_changed', projectId: 'shop', ticketId: 1, timestamp: expect.any(String) })
+    expect(await history()).toContainEqual(expect.objectContaining({ actor: 'agent', computer: { id: key, name: 'PC' }, current: false }))
   })
   it('a project that is added again: what was spent before is of this computer, and the pages of the app count it once', async () => {
     const here = app(), { cloudId, pc, pcProject } = await shared(here), now = new Date(), at = now.toISOString()

@@ -93,7 +93,7 @@ export interface MissionHomes {
   arrived(conversationId: string): void
 }
 /**
- * Documents of a project that are not in its files: its missions, what was spent in it. `ProjectFiles` puts them with the
+ * Documents of a project that are not in its files: its missions, what was spent in it, the histories of its Specs. `ProjectFiles` puts them with the
  * rest, so what is asked of it is asked of them. Nobody takes turns over them, and their names are never given to something else.
  */
 export interface DocumentSource {
@@ -119,7 +119,12 @@ export interface SharedNames {
   localOf(sharedId: string): string | undefined
   /** A text without the folders of this computer in it. */
   portable(text: string): string
+  /** How the texts of a Spec leave: without the folders it is built in either. `standing`: another one whenever they may leave in another way. */
+  ofSpec(spec: number): { standing: string; text(text: string): string }
 }
+
+/** `merged`: it is what comes out of what was here and `with`, which is what another computer has. `person`: the person of this computer chose it. */
+export type WriteOrigin = { merged: { with: Json } } | 'person'
 
 /** The files of one project of this computer, as documents. Synchronous: between reading and writing nothing else happens. */
 export interface ProjectFiles {
@@ -134,8 +139,9 @@ export interface ProjectFiles {
   /**
    * Makes the local files be this content (`null`: deletes it), keeping what never travels, and tells the open windows.
    * A number that was used, even by something deleted, is never given again. `meta` only says which repository is which.
+   * `origin`: for the history of a Spec. Without it, `content` is what another computer has.
    */
-  write(local: LocalName, content: Json): void
+  write(local: LocalName, content: Json, origin?: WriteOrigin): void
   /** A Spec or a chain that is not under way gets another name everywhere. False when it cannot. */
   rename(from: LocalName, to: LocalName): boolean
   /** Whether `rename` would do it: nothing is changed. */

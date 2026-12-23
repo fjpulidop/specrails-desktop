@@ -84,7 +84,7 @@ export function createConflicts(deps: ConflictsDeps) {
     const chosen = chooseOther(content, conflict), change = changedCriterion(content, chosen), state = (content as Titled)?.record?.state
     // The criteria of a saved Spec only change through an amendment, whoever changes them.
     if (item && 'spec' in item && state && state !== 'intent' && change && change.change !== 'none') deps.amend(projectId, item.spec, change)
-    else source.write(name, chosen)
+    else source.write(name, chosen, 'person')
   }
 
   return {

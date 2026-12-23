@@ -21,7 +21,7 @@ import { ATTENTION_PREFS_KEY, readAttentionPrefs } from './modules/inbox/attenti
 import { readDisclosure } from './modules/disclosure/application'
 import { createRegistryUsageSource } from './modules/disclosure/adapters/usage'
 import { amend } from './modules/specs/domain/spec-record'
-import { PERSON } from './modules/specs/domain/spec-history'
+import { specHistoryOf } from './modules/specs/runtime/spec-history-binding'
 import { listSpecRecords } from './modules/specs/runtime/spec-record-store'
 import { buildsHere, changeSpec, type SpecChange } from './modules/specs/runtime/spec-records'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
@@ -37,6 +37,7 @@ import { createCloudApi } from './modules/cloud-profiles/runtime/cloud-api'
 import { attachmentManager } from './attachment-manager'
 import { createIdentityFile } from './modules/cloud-profiles/runtime/identity-file'
 import { readMachineId } from './modules/cloud-profiles/runtime/machine-id'
+import { createHistoryFiles } from './modules/cloud-profiles/runtime/history-files'
 import { createMissionFiles } from './modules/cloud-profiles/runtime/mission-files'
 import { createProjectFiles } from './modules/cloud-profiles/runtime/project-files'
 import { createSpendFiles, spendingComputer, type SpendFiles } from './modules/cloud-profiles/runtime/spend-files'
@@ -45,6 +46,7 @@ import { projectsOfMissions } from './modules/accounting/runtime/spend-sums'
 import { readRemote } from './modules/cloud-profiles/runtime/repository-match'
 import { createCloudProfiles, type CloudProfiles } from './modules/cloud-profiles/runtime/service'
 import { createCloudSession } from './modules/cloud-profiles/runtime/session'
+import { PERSON } from './modules/specs/domain/spec-history'
 
 export interface CloudProfilesSetup {
   registry: ProjectRegistry
@@ -108,6 +110,8 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
   const missionChanged = (conversationId: string): void => broadcast({ type: 'agent_conversation_changed', conversationId, timestamp: stamp() })
 
   let service: CloudProfiles | undefined, machine: string | null | undefined, shared = new Set<string>()
+  /** How this computer signs what only it writes. */
+  const keyHere = (): string | null => spendingComputer({ account: session.accountId(), machine: machine === undefined ? machine = readMachineId() : machine, device: service!.computers.here() })
   /** One for each project: what it has added up is for what travels and for the pages that show it. */
   const spends = new Map<string, SpendFiles>()
   function spendOf(projectId: string): SpendFiles {
@@ -119,7 +123,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
         found.delete(projectId)
         return [...found].map(([id, own]) => ({ projectId: id, db: own, agentDb: db }))
       },
-      key: () => spendingComputer({ account: session.accountId(), machine: machine === undefined ? machine = readMachineId() : machine, device: computers.here() }),
+      key: keyHere,
       changed: () => broadcast({ type: 'spending.invalidated', projectId }),
     })
     spends.set(projectId, known)
@@ -139,13 +143,13 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
     },
     projects: {
       files: (projectId, repositories, computers) => {
-        const { project, db: projectDb } = contextOf(projectId)
+        const { project, db: projectDb } = contextOf(projectId), ticketStorePath = resolveProjectTicketsPath({ slug: project.slug, path: project.path })
         return createProjectFiles({
           ...repositories, remoteOf, db: projectDb, desktopDb: db, computers,
           progress: record => specProgress(record, rails.conversation, { delivering: rails.delivering(projectId, record.id), limitSpent: () => !!rails.limitSpent?.(projectId) }),
           project: () => contextOf(projectId).project,
           projectHome: projectHomeDir(project.slug),
-          ticketStorePath: resolveProjectTicketsPath({ slug: project.slug, path: project.path }),
+          ticketStorePath,
           repositories: () => getProjectRepositories(contextOf(projectId).project),
           updateRepository: (id, patch) => { registry.updateRepository(projectId, id, patch) },
           broadcast: message => broadcast({ ...message, projectId, timestamp: stamp() } as unknown as WsMessage),
@@ -160,6 +164,10 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
           stopChecks: item => { const env = needEnv(projectId); void ('spec' in item ? stopAutoCheck(env, item.spec, 'edited') : stopPlanAutoCheck(env, item.chain)) },
           sources: names => [
             spendOf(projectId),
+            createHistoryFiles({
+              computers, names, key: keyHere, history: () => specHistoryOf(ticketStorePath),
+              changed: ticketId => broadcast({ type: 'spec_history_changed', projectId, ticketId, timestamp: stamp() }),
+            }),
             createMissionFiles({
               db, projectId, computers, names, working, lost: missions.lost, taken: missions.taken, late: missions.late,
               building: conversationId => { const env = envOf(projectId); return !!env && listSpecRecords(env.projectHome).some(({ id, state, conversationId: mission }) => mission === conversationId && state === 'building' && buildsHere(env, { spec: id })) },
