@@ -9,14 +9,19 @@ load every UI component. Changes to this surface require updating the boundary m
 
 - [components/BuiltElsewhere.tsx](components/BuiltElsewhere.tsx)
 - [components/MissionElsewhere.tsx](components/MissionElsewhere.tsx)
+- [components/MissionOrders.tsx](components/MissionOrders.tsx)
+- [components/OrderStatus.tsx](components/OrderStatus.tsx)
 - [components/ProfileEmptyScreen.tsx](components/ProfileEmptyScreen.tsx)
 - [components/ProfileMenu.tsx](components/ProfileMenu.tsx)
 - [components/ProfileProjectRows.tsx](components/ProfileProjectRows.tsx)
 - [components/ProfilesSection.tsx](components/ProfilesSection.tsx)
 - [hooks/useCloud.ts](hooks/useCloud.ts)
 - [hooks/useLastSeen.ts](hooks/useLastSeen.ts)
+- [hooks/useOrders.ts](hooks/useOrders.ts)
 - [hooks/useShownProjects.ts](hooks/useShownProjects.ts)
+- [lib/cloud-api.ts](lib/cloud-api.ts)
 - [lib/cloud-words.ts](lib/cloud-words.ts)
+- [lib/order-words.ts](lib/order-words.ts)
 - [lib/profile-projects.ts](lib/profile-projects.ts)
 - [lib/types.ts](lib/types.ts)
 
@@ -47,19 +52,25 @@ such route) nothing of it exists here: no menu, no section, and no request after
 | `lib/cloud-api.ts` | What can be asked. A refusal is a `CloudError`; its words are `errors.<code>` in `cloudProfiles.json`. |
 | `lib/profile-projects.ts` | Pure rules: which projects a profile shows, what can be cloned here, the order after a move, who builds what. |
 | `lib/cloud-words.ts` | Facts in the person's words. |
+| `lib/order-words.ts` | What is asked of another computer, how it goes and why it was not done, in words; whether a computer can be asked, and what is missing for it (`askable`). |
 | `lib/opening-dialog.ts` | Which profile the dialog that opens it whole is about, in this window. |
 | `hooks/useCloud.ts` | `useCloud()` reads the view, `useCloud((cloud) => part)` one part of it, `cloudNow()` reads it once without following it; `useCloudConnection` asks and listens, once per window. |
 | `hooks/useLastSeen.ts` | Since when the computer that builds something has not been seen, once that is worth telling (`''`: it is not there, and nobody knows since when); where a mission is, without what cannot be known (`useSeenPlace`). |
+| `hooks/useOrders.ts` | `useAskable`: the other computer, if something can be asked of it about a project. `useOrders`: ask it about one thing, and what was asked of it. |
 | `hooks/useShownProjects.ts` | The projects of the chosen profile, and how the open project and the profile stay together. |
 | `components/ProfileEmptyScreen.tsx` | The middle of the window when the chosen profile has no project open here. |
 | `components/ProfileMenu.tsx` | The title bar's menu. |
 | `components/ProfilesSection.tsx` | Settings ▸ Profiles, one card per concern. |
+| `components/OrdersCard.tsx` | In Settings ▸ Profiles: whom this computer accepts orders from, and what was asked in both directions. |
+| `components/CompareLettersDialog.tsx` | The letters of two computers that are in already. |
+| `components/OrderStatus.tsx` | How what was asked of another computer goes, where it was asked, with its Cancel. |
 | `components/ProfileProjectRows.tsx` | In the sidebar: projects of the profile that are not here yet, and why a list is empty. |
 | `components/ProfileOpening.tsx` | "Open all here…" and the way back to it, the one host of its dialog, and where the person goes with the first project. |
 | `components/OpenProfileDialog.tsx` | Where the copies go and what will be done; then how each project goes. |
 | `components/MissingHere.tsx` | What this computer lacks for the projects of a profile, with the way to solve each thing. |
 | `components/BuiltElsewhere.tsx` | The mark and the line of what another computer builds, with "Continue here…". |
 | `components/MissionElsewhere.tsx` | The mark of a mission that another computer has, and the strip that takes the place of its composer, with "Continue here". Everything else of those missions is of [missions](../missions/README.md). |
+| `components/MissionOrders.tsx` | Under that strip: a message for its agent there, its questions, and to interrupt it. |
 
 ## Rules
 
@@ -94,7 +105,7 @@ such route) nothing of it exists here: no menu, no section, and no request after
 - The profiles in the menu are menu items with `aria-current`: the menu of the app walks only
   menu items with the arrows.
 - What another computer builds is read here, not changed: the actions give way to one line
-  that says so, and its card is neither dragged nor deleted. The server refuses it anyway, and
+  that says so and to what can be asked of that one (next section), and its card is neither dragged nor deleted. The server refuses it anyway, and
   then `useTickets` says who builds it. Only the Spec's own turn counts (`specBuiltElsewhere`):
   one of a chain that another computer moves may be finished, or built here.
 - "Continue here…" asks for what its question says, also when the build changes under it. When a Spec turns out to come
@@ -118,7 +129,7 @@ such route) nothing of it exists here: no menu, no section, and no request after
   does not). Once that computer has not been seen for ten minutes, when it was last seen takes the place of what it
   was doing (`useLastSeen`, `StandingPill`), and of one that is not in the account any more nothing is said but what it did:
   no step, nothing pulses and no time runs. The same in the lists of missions: the lamp goes out by itself.
-- What another computer builds waits for the person there: here it opens no panel, lights no attention mark and notifies
+- What another computer builds waits for the person there, also when it can be answered from here: here it opens no panel, lights no attention mark and notifies
   no question (`SpecMissionRuns`, `AgentModeSpecsPane`, `useSpecNotifications`). That it was delivered is news everywhere.
 - **Of a computer that is not in the account any more** it waits here. One source says so in the window: `CloudView.left`, read
   by `useHasLeft` (`useComputersLeft` for who only wants to know that it changed, as the inbox); one that is asleep, that was
@@ -147,4 +158,19 @@ such route) nothing of it exists here: no menu, no section, and no request after
 - The recovery code is never stored here and never reaches a log. It is said to be kept when its
   dialog closes, and only then does it exist: a window closed before that is shown the same one again.
 
-Test: `npm run test --prefix client -- src/features/cloud-profiles`.
+## Asking another computer
+
+What the person asks of another computer is an order: the server says how each one goes (`cloud.orders`), and nothing here pretends that it was done.
+
+- **It is offered only when it can be done** (`useAskable`): the cloud carries orders, the letters of that computer were compared on this one, it accepts
+  orders from this one, and it has the project open. Without the first nothing is shown, as before. With another one missing, one line says which and what to do on it.
+- **States.** Sending, waiting for that computer until when, running, done, not done and why, not there in time, cancelled, unknown. While it waits, Cancel. An action
+  is not offered twice while it is under way.
+- **What was in front goes with it.** A question takes its `seen` when it opens, so what changes under it is not said yes to: that computer answers that
+  it was no longer as it had been seen. Stopping, discarding and delivering with findings ask first; the rest is one press, as here.
+- **Where to build** ([`WhereToBuild`](../specs/components/spec-panel/WhereToBuild.tsx), in both launch dialogs) is this computer unless the person says so. Choosing another one asks it what it has
+  (`check`), which changes nothing there, and shows it: its agents and models, never the ones of this computer. One that does not answer can be launched
+  there all the same. Rules are saved here and go there before the order.
+- **Accepting orders** is switched only here, in the window of the computer that will do them, one by one, after its letters. The dialog says what it allows and what it never does.
+
+Test: `npm run test --prefix client -- src/features/cloud-profiles src/features/specs/components/__tests__/spec-orders.test.tsx`.

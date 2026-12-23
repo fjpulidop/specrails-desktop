@@ -305,7 +305,9 @@
     "travelsMore": "你共享的项目的任务及其全部消息，以及每台电脑每天的支出，现在也会到达你的其他电脑。此前它们只留在这台电脑上。若不再在这里共享某个项目，此后它的内容就不再从这里发出。",
     "unusable": "云端保存的部分内容无效，在这里不会使用：{{items}}。这台电脑上原有的内容保持不变。",
     "unusableBy": "{{computer}} 保存到云端的部分内容无效，在这里不会使用：{{items}}。这台电脑上原有的内容保持不变。",
-    "andMore": "{{names}}，以及另外 {{more}} 项"
+    "andMore": "{{names}}，以及另外 {{more}} 项",
+    "order": "从 {{computer}} 提出的请求：{{what}}。",
+    "orderPhone": "从你的手机 {{computer}} 提出的请求：{{what}}。"
   },
   "elsewhere": {
     "mark": "正在 {{computer}} 上构建",
@@ -314,6 +316,7 @@
     "seen": "{{when}}在线",
     "waitsForYou": "在 {{computer}} 上等你",
     "noteSpec": "这个 Spec 正在 {{computer}} 上构建。你可以在这里阅读；要修改，请到那台电脑上，或在这台电脑上继续。",
+    "noteSpecStopped": "这个 Spec 在 {{computer}} 上已停止。你可以在这里阅读；要修改，请到那台电脑上，或在这台电脑上继续。",
     "noteChain": "链 {{chain}} 正在 {{computer}} 上构建。你可以在这里阅读；要修改，请到那台电脑上，或在这台电脑上继续。",
     "noteSpecLeft": "之前构建这个 Spec 的 {{computer}} 已不再是你的电脑。你可以在这里阅读；要修改，请在这台电脑上继续。",
     "noteChainLeft": "之前构建链 {{chain}} 的 {{computer}} 已不再是你的电脑。你可以在这里阅读；要修改，请在这台电脑上继续。",
@@ -353,6 +356,141 @@
     "comesChain": "{{spec}} 和它的整条链（{{chain}}）会一起移过来。",
     "confirmMemory": "在这里，代理从消息开始，而不是从它的完整记忆开始。",
     "confirmFiles": "未提交的更改会留在那台电脑上。"
+  },
+  "orders": {
+    "title": "来自你其他电脑的请求",
+    "body": "在这里开启的电脑可以让这台电脑工作：构建和停止 Spec、回答它们的问题、交付、启动链，以及在任务中留言。默认全部关闭。",
+    "notYet": "云端还不能在电脑之间传递请求。在此之前，每台电脑只做你在它上面要求的事。",
+    "nobody": "你的账户中没有其他电脑。",
+    "accept": "接受来自 {{computer}} 的请求",
+    "on": "这台电脑会执行你从那里提出的请求。",
+    "off": "这台电脑不会执行你从那里提出的任何请求。",
+    "needsLetters": "请先比较两台电脑上的字母。",
+    "acceptTitle": "接受来自 {{computer}} 的请求？",
+    "acceptBody": "使用 {{computer}} 的人将可以在这台电脑上构建、停止、回答、交付和丢弃 Spec，启动和暂停它的链，并给它的任务中的代理留言。工作由这台电脑的代理完成，并计入它的支出。",
+    "acceptCommands": "从那里启动时，你在那里已接受的项目命令在这里也会被接受。",
+    "acceptNever": "从那里不能合并任何内容，也不能更改任何设置、规则或上限。",
+    "acceptConfirm": "接受它的请求",
+    "compare": {
+      "action": "比较字母…",
+      "title": "与 {{computer}} 比较字母",
+      "body": "在 {{computer}} 上打开“设置 > 配置档”，选择与这台电脑比较字母。两台电脑必须显示相同的字母。",
+      "differ": "如果不一样，请不要继续：可能有人从中插手。请将 {{computer}} 从你的电脑中移除。",
+      "compared": "已在这台电脑上比较过字母"
+    },
+    "history": {
+      "title": "电脑之间提出过的请求",
+      "body": "最近 90 天。消息的内容不会保存。",
+      "empty": "还没有提出过任何请求。",
+      "more": "显示更早的",
+      "to": "发往 {{computer}}",
+      "from": "来自 {{computer}}"
+    },
+    "cancel": "取消",
+    "cancelLabel": "取消：{{what}}",
+    "when": "{{when}}，{{state}}",
+    "something": "此版本无法识别的内容",
+    "kind": {
+      "check": "查看构建 {{item}} 还缺什么",
+      "spec": {
+        "start": "构建 {{item}}",
+        "stop": "停止 {{item}}",
+        "answer": "回答 {{item}} 的更改提议",
+        "deliver": "交付 {{item}}",
+        "discard": "丢弃 {{item}}"
+      },
+      "chain": {
+        "launch": "启动链 {{item}}",
+        "hold": "暂停链 {{item}}"
+      },
+      "mission": {
+        "send": "在任务{{item}}中留言",
+        "card": "回答任务{{item}}的问题",
+        "stop": "中断任务{{item}}的代理"
+      }
+    },
+    "state": {
+      "sending": "尚未发送：有连接时就会发出",
+      "waiting": "正在等待 {{computer}}，直到 {{time}}",
+      "running": "{{computer}} 正在处理",
+      "runningHere": "这台电脑正在处理",
+      "done": "已完成",
+      "refused": "未执行",
+      "failed": "失败",
+      "unknown": "不知道结果如何：再次请求之前请先查看",
+      "expired": "{{computer}} 当时不在线",
+      "notSent": "未能发送，因此没有提出任何请求",
+      "cancelled": "已取消"
+    },
+    "why": {
+      "not_opened": "收到请求的电脑无法打开它：请在那台电脑上比较两台电脑的字母。",
+      "bad_order": "收到请求的电脑无法理解它。两台电脑的 Specrails 版本可能不同。",
+      "clock": "两台电脑的时钟不一致。请检查两边的时间。",
+      "expired": "到得太晚了。",
+      "out_of_order": "在它到达之前，你之后提出的请求已经执行了。",
+      "not_accepted": "收到请求的电脑不接受来自发送方电脑的请求。可在那台电脑的“设置 > 配置档”中开启。",
+      "too_many": "过去一小时内的请求太多了。",
+      "project_closed": "收到请求的电脑上没有打开该项目。",
+      "not_there": "收到请求的电脑上还没有它。",
+      "elsewhere": "它在另一台电脑上。",
+      "interrupted": "开始之前那里的 Specrails 已被关闭。什么都没有执行。",
+      "changed": "它已不是你看到时的样子。请再看一次，如果仍然需要，请重新请求。",
+      "not_to_start": "在那里只能启动已保存或已停止的 Spec，或正在等待的链。",
+      "more_comes": "它会连同整条链一起转移。请改为启动该链。",
+      "commands": "它会运行收到请求的电脑上无人接受过的命令。请在那里接受它们。",
+      "agent": "那里没有安装该代理，或者它已退出登录。",
+      "repository": "收到请求的电脑上缺少它的一个仓库。",
+      "fetch": "无法在那里更新它的仓库。",
+      "base_branch": "它所基于的分支不在远程仓库中。",
+      "findings": "审查还发现了其他阻止它的问题。",
+      "only_there": "这会影响 Specrails 之外的内容，因此只能在拥有它的电脑上回答。",
+      "built_alone": "它正在无人在场的情况下构建 Spec。请改为停止该 Spec。",
+      "limit": "那台电脑的一个支出上限已用完。",
+      "other": "在那里被拒绝了。"
+    },
+    "byOrder": "从 {{computer}} 发送",
+    "there": {
+      "ask": "你可以在这里向 {{computer}} 提出请求",
+      "howToAllow": "要在这里回答，请在 {{computer}} 的“设置 > 配置档”中接受这台电脑的请求。",
+      "stop": "在那里停止…",
+      "stopTitle": "停止在 {{computer}} 上构建？",
+      "stopBody": "它的代理会被中断。已完成的工作会留在那里，以后可以从那里继续。",
+      "again": "在那里重新构建…",
+      "launch": "在那里启动",
+      "hold": "在那里暂停",
+      "interrupt": "中断它的代理",
+      "message": "给 {{computer}} 上的代理的消息",
+      "send": "发送到 {{computer}}",
+      "asks": "它的代理在问你",
+      "dismissCard": "都不选"
+    },
+    "where": {
+      "title": "位置",
+      "here": "这台电脑",
+      "now": "现在在线",
+      "notCompared": "请先在“设置 > 配置档”中比较两台电脑的字母。",
+      "older": "它没有说明是否接受请求。它的 Specrails 版本可能较旧。",
+      "notAccepting": "它不接受来自这台电脑的请求。可在那台电脑的“设置 > 配置档”中开启。",
+      "noProject": "它没有打开这个项目。",
+      "asking": "正在询问 {{computer}} 有什么…",
+      "noAnswer": "{{computer}} 没有回应。如果你启动，它会在那台电脑一小时内恢复在线时开始。",
+      "again": "再问一次",
+      "nothingMissing": "它具备这个项目所需的一切。",
+      "lacks": "那里缺少：{{names}}。",
+      "unchecked": "那里有些检查未能及时完成，可能还缺其他内容。",
+      "places": "它在无人在场时构建的 Spec：{{taken}} / {{total}}。",
+      "full": "它已达到可同时构建的数量：这个会在那里排队等候。",
+      "item": {
+        "missing": "它还没有到达那台电脑。",
+        "here": "那台电脑已经有它了。"
+      },
+      "noAgent": "现在没有代理可以在那里工作。请在那台电脑上安装一个或登录。",
+      "agent": "代理",
+      "alone": "在那里会在无人在场的情况下构建，并计入那台电脑的支出。",
+      "begun": "{{computer}} 一得知就会停止构建。它还没有上传的内容会留在它上面。在那里会从最后上传的内容继续。",
+      "begunHere": "这台电脑会停止构建。它还没有上传的内容会留在这里，由你决定。在那里会从最后上传的内容继续。",
+      "confirm": "在 {{computer}} 上启动"
+    }
   },
   "item": {
     "titled": "{{name}}「{{title}}」",
@@ -421,6 +559,10 @@
     "numbers_taken": "有正在进行的 Spec 使用了另一台电脑已用过的编号。请完成或关闭它们，然后再试。",
     "cannot_choose": "这段文字已没有可以放回的位置。你可以复制它，然后关闭这项更改。",
     "opening": "这台电脑正在打开另一个配置档。请等它结束后再试。",
-    "spec": "这个 Spec 现在不接受该更改。"
+    "spec": "这个 Spec 现在不接受该更改。",
+    "not_compared": "请先在“设置 > 配置档”中比较两台电脑的字母。",
+    "not_yet": "云端还不能在电脑之间传递请求。",
+    "nothing_asked": "自你查看之后它已发生变化。请再看一次，如果仍然需要，请重新请求。",
+    "too_many_orders": "等待那台电脑的请求已经太多了。请取消一个，或等它恢复在线。"
   }
 }

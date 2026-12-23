@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { progressOn, readProgress, totalProgress } from './spec-progress'
+import { isGoingOn, progressOn, readProgress, totalProgress } from './spec-progress'
 
 describe('how a Spec goes on each computer', () => {
   it('adds up what all of them did; what a provider does not say is not zero', () => {
@@ -20,5 +20,13 @@ describe('how a Spec goes on each computer', () => {
     expect(readProgress({ a: { workedMs: 1, spentUsd: 'x', turns: null, held: 'other', delivering: 'yes', workingSince: 'soon', step: { number: 1 }, more: 1 }, b: { workedMs: 'x' }, c: null, d: { workedMs: 2, spentUsd: 1, turns: 3, step, limitSpent: true } }))
       .toEqual({ a: { workedMs: 1, spentUsd: null, turns: 0 }, d: { workedMs: 2, spentUsd: 1, turns: 3, step, limitSpent: true } })
     expect([null, [], 'x', undefined].map(readProgress)).toEqual([{}, {}, {}, {}])
+  })
+  it('reads what can be decided from elsewhere, and leaves out what cannot be answered', () => {
+    const read = (asks: unknown) => readProgress({ a: { workedMs: 1, spentUsd: null, turns: 0, asks } }).a!.asks
+    const whole = { build: 's1', changes: [{ id: 'A1', seen: 's2' }], delivery: { waits: 'findings', findings: ['F1'], seen: 's3' } }
+    expect(read({ ...whole, more: 1 })).toEqual(whole)
+    expect(read({ build: 7, changes: [{ id: 'A1' }, null, { seen: 's' }], delivery: { waits: 'other', seen: 's' } })).toBeUndefined()
+    expect([read(null), read('x'), read([]), read({ delivery: { waits: 'word' } })]).toEqual([undefined, undefined, undefined, undefined])
+    expect(isGoingOn({ workedMs: 0, spentUsd: null, turns: 0, asks: { build: 's' } })).toBe(true)
   })
 })

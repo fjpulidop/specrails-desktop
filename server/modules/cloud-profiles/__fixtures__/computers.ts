@@ -14,9 +14,10 @@ import type { DocumentSource, MissionAway, ProjectComputers, ProjectFiles, Write
 import { createCloudApi } from '../runtime/cloud-api'
 import { createMemoryIdentity, type IdentityStore } from '../runtime/identity-file'
 import type { Equipment } from '../runtime/missing'
+import type { OrderHost } from '../runtime/orders'
 import type { RepositoryFolder } from '../runtime/open-profile'
 import { createCloudProfiles, type CloudProfiles, type CloudProfilesDeps, type RepositoryPairs } from '../runtime/service'
-import { createCloudSession } from '../runtime/session'
+import { createCloudSession, type CloudSession } from '../runtime/session'
 import type { FakeCloud } from './fake-cloud'
 import { ProjectMissions, missionsOf, type Missions } from './missions'
 
@@ -115,11 +116,30 @@ export class MemoryProject implements ProjectFiles {
   unset(): string[] { return this.withoutValue }
 }
 
+/** What the app of a computer does for what is asked of it from another one. */
+export interface TestHost {
+  version: string
+  /** Its own routes, as they were called: `POST /projects/…`. */
+  calls: Array<{ from: string; route: string; body: object }>
+  /** What they answer. Without it: done. */
+  answer: ((route: string, body: object) => { status: number; body?: unknown } | Promise<{ status: number; body?: unknown }>) | null
+  delivery: Promise<unknown> | undefined
+  /** Why nothing can begin here. */
+  wrong: Awaited<ReturnType<OrderHost['preflight']>>
+  preflights: Array<{ projectId: string; item: Buildable; engine?: object }>
+  toAccept: Array<{ hash: string; line: string }>
+  accepted: string[]
+  /** The missions that build a Spec alone. */
+  rails: string[]
+  /** The orders whose message is in its mission. */
+  messages: string[]
+}
 export interface TestComputer {
   name: string
   db: DbInstance
   identity: IdentityStore
   cloud: CloudProfiles
+  session: CloudSession
   projects: Map<string, MemoryProject>
   preferences: JsonObject
   /** What stopped here because another computer took it, and what this one was told to put in order after taking it. */
@@ -144,6 +164,7 @@ export interface TestComputer {
   /** What it does not have. */
   equipment: { [Part in keyof Equipment]: Awaited<ReturnType<Equipment[Part]>> }
   missions: Missions
+  host: TestHost
   /** What its windows were told, in order. */
   shown: CloudView[]
   /** Which of the computers of the account it is, as its projects are told. */
@@ -179,6 +200,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
   const start = (): CloudProfiles => {
     const api = createCloudApi({ server: () => server.url, token: () => identity.read()?.token ?? null, fetch: (async (input: string, init?: RequestInit) => { await self.before?.(`${init?.method ?? 'GET'} ${new URL(input).pathname}`); return server.fetch(input, init) }) as typeof fetch })
     const session = createCloudSession({ api, identity, server: () => server.url, device: () => ({ name, platform: 'test' }), now: () => Date.now() + self.clock, changed: () => { service?.changed() } })
+    self.session = session
     const service: CloudProfiles = createCloudProfiles({
       db, api, session, redirectUri: CALLBACK, profileName: id => identity.read()?.profiles[id]?.name ?? null, watched: () => self.watched, changed: view => { self.shown.push(copy(view)) }, now: () => new Date(Date.now() + self.clock),
       settings: { get: key => settings.get(key), set: (key, value) => { settings.set(key, value) } },
@@ -197,6 +219,18 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
         make: folder => { self.made.add(folder) },
         repositories: async folder => [...self.disk].flatMap(([place, remote]) => remote && place.startsWith(`${folder}/`) ? [{ path: `${place}?remote=${remote}`, remote }] : []),
         free: (folder, wanted) => { for (let time = 1; ; time++) { const place = `${folder}/${wanted}${time === 1 ? '' : `-${time}`}`; if (!self.disk.has(place) && ![...folders.keys()].some(known => known.split('?')[0] === place)) return place } },
+      },
+      orders: {
+        version: () => self.host.version,
+        async call(from, method, route, body) { self.host.calls.push({ from, route: `${method} ${route}`, body }); const { status, body: said = null } = await self.host.answer?.(route, body) ?? { status: 200 }; return { status, body: said } },
+        deliveryOf: () => self.host.delivery,
+        preflight: async (projectId, item, engine) => { self.host.preflights.push({ projectId, item, ...(engine ? { engine } : {}) }); return self.host.wrong },
+        toAccept: () => self.host.toAccept,
+        accept: (_projectId, _item, hashes) => { self.host.accepted.push(...hashes); self.host.toAccept = self.host.toAccept.filter(({ hash }) => !hashes.includes(hash)) },
+        agents: async () => [{ id: 'claude', name: 'Claude', usual: true, models: [{ id: 'opus', name: 'Opus' }], efforts: ['high'] }],
+        places: () => ({ total: 2, taken: 1 }),
+        isRail: (_projectId, mission) => self.host.rails.includes(mission),
+        hasMessage: (_mission, order) => self.host.messages.includes(order),
       },
       equipment: { tools: async () => self.equipment.tools, providers: async () => self.equipment.providers, variables: async (_projectId, checks) => ({ ...self.equipment.variables, ofChecks: checks }) },
       preferences: { read: () => copy(self.preferences), write: content => { self.preferences = copy(content) } },
@@ -240,7 +274,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
     return service
   }
   const self: TestComputer = {
-    name, db, identity, projects, preferences: {}, lost: [], took: [], missionNews: [], amended: [], clones: [], unreadable: [], watched: true, missions: missionsOf(db, () => Date.now() + self.clock, news => { self.missionNews.push(news) }), disk: new Map(), made: new Set(), others: [], takenTo: [], cloning: null, equipment: { tools: [], providers: [], variables: { names: [], ofChecks: [], sure: true } }, shown: [], who: { here: () => null, isHere: () => false, nameOf: () => '' }, clock: 0, before: null, cloud: undefined as unknown as CloudProfiles,
+    name, db, identity, projects, preferences: {}, lost: [], took: [], missionNews: [], amended: [], clones: [], unreadable: [], watched: true, missions: missionsOf(db, () => Date.now() + self.clock, news => { self.missionNews.push(news) }), disk: new Map(), made: new Set(), others: [], takenTo: [], cloning: null, equipment: { tools: [], providers: [], variables: { names: [], ofChecks: [], sure: true } }, shown: [], who: { here: () => null, isHere: () => false, nameOf: () => '' }, clock: 0, before: null, cloud: undefined as unknown as CloudProfiles, session: undefined as unknown as CloudSession, host: { version: '4.2.0', calls: [], answer: null, delivery: undefined, wrong: null, preflights: [], toAccept: [], accepted: [], rails: [], messages: [] },
     signIn: person => self.cloud.signedIn(server.signIn(self.cloud.signIn().url, person)),
     addProject: (id, remote = `github.com/acme/${id}`, folder = `/${name}/${id}`) => add(id, remote, folder),
     restart() { void self.cloud.stop(); self.cloud = start() },

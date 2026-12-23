@@ -78,6 +78,8 @@ export interface AgentMessage {
   turn_origin?: 'user' | 'subagent' | 'system'
   /** `mcp`: the person wrote it from an external MCP client (migration 42). */
   surface?: 'mcp'
+  /** The id of the other computer, or of the phone, where the person wrote it: it came as an order. */
+  by_order?: string
   created_at: string
 }
 
@@ -137,6 +139,7 @@ interface AgentMessageRaw {
   core_turn_id?: string | null
   turn_origin?: string | null
   surface?: string | null
+  by_order?: string | null
   remote_files?: string | null
   created_at: string
 }
@@ -179,6 +182,7 @@ function mapMessage(row: AgentMessageRaw): AgentMessage {
     ...(row.core_turn_id ? { core_turn_id: row.core_turn_id } : {}),
     ...(row.turn_origin === 'user' || row.turn_origin === 'subagent' || row.turn_origin === 'system' ? { turn_origin: row.turn_origin } : {}),
     ...(row.surface === 'mcp' ? { surface: 'mcp' as const } : {}),
+    ...(row.by_order ? { by_order: row.by_order } : {}),
     created_at: row.created_at,
   }
 }
@@ -432,14 +436,16 @@ export function addAgentMessage(
     turnOrigin?: 'user' | 'subagent' | 'system'
     /** The Core session turn this message settles (anchors its sub-agents). */
     coreTurnId?: string
+    /** The other computer, or the phone, where the person wrote it. */
+    byOrder?: string
   },
 ): AgentMessage {
   const id = randomUUID()
   const attachmentIds = input.attachmentIds && input.attachmentIds.length ? JSON.stringify(input.attachmentIds) : null
   const contextRefs = input.contextRefs && input.contextRefs.length ? JSON.stringify(input.contextRefs) : null
   db.prepare(
-    'INSERT INTO agent_messages (id, conversation_id, role, content, attachment_ids, context_refs, turn_origin, core_turn_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-  ).run(id, input.conversationId, input.role, input.content, attachmentIds, contextRefs, input.turnOrigin ?? null, input.coreTurnId ?? null)
+    'INSERT INTO agent_messages (id, conversation_id, role, content, attachment_ids, context_refs, turn_origin, core_turn_id, by_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+  ).run(id, input.conversationId, input.role, input.content, attachmentIds, contextRefs, input.turnOrigin ?? null, input.coreTurnId ?? null, input.byOrder ?? null)
   // Touch the parent so the list stays ordered by latest activity.
   db.prepare("UPDATE agent_conversations SET updated_at = datetime('now') WHERE id = ?").run(input.conversationId)
   return mapMessage(db.prepare('SELECT * FROM agent_messages WHERE id = ?').get(id) as AgentMessageRaw)
@@ -449,12 +455,12 @@ export function addAgentMessage(
  * admission rows or Core turn/session IDs: inherited history cannot replay work. */
 export function copyAgentHistory(db: DbInstance, targetId: string, messages: readonly AgentMessage[]): void {
   const insert = db.prepare(`INSERT INTO agent_messages
-    (id, conversation_id, role, content, attachment_ids, context_refs, intent, created_at, source_message_id, source_delivery_status, remote_files)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    (id, conversation_id, role, content, attachment_ids, context_refs, intent, created_at, source_message_id, source_delivery_status, remote_files, by_order)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
   for (const message of messages) {
     insert.run(randomUUID(), targetId, message.role, message.content,
       JSON.stringify(message.attachment_ids), JSON.stringify(message.context_refs),
-      JSON.stringify(message.intents), message.created_at, message.id, message.delivery_status ?? null, message.remote_files ? JSON.stringify(message.remote_files) : null)
+      JSON.stringify(message.intents), message.created_at, message.id, message.delivery_status ?? null, message.remote_files ? JSON.stringify(message.remote_files) : null, message.by_order ?? null)
   }
 }
 

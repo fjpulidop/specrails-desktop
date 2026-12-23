@@ -10,6 +10,8 @@ import type { WsMessage } from './types'
 import { getDesktopSetting, setDesktopSetting } from './desktop-db'
 import { cloudProfilesServer } from './feature-flags'
 import { createEquipment } from './cloud-profiles-equipment'
+import { createOrderHost } from './cloud-profiles-orders'
+import { readDesktopVersion } from './core-compat'
 import { projectHomeDir } from './install-config-path'
 import { createInternalApi } from './internal-api'
 import { canonicalRepositoryPath, getProjectRepositories, repositoryPathKey } from './project-repositories'
@@ -26,8 +28,10 @@ import { listSpecRecords } from './modules/specs/runtime/spec-record-store'
 import { buildsHere, changeSpec, type SpecChange } from './modules/specs/runtime/spec-records'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { lostTo, takenOver, type HandoverPorts } from './modules/harness/runtime/ownership-handover'
+import { listAgentMessages } from './modules/agents/runtime/agent-store'
 import { bindMissionHomes, missionHome, missionsElsewhere, setMissionHome, settleMissionHome, type MissionHome } from './modules/agents/runtime/mission-home'
 import type { RailPorts } from './modules/harness/runtime/rail-supervisor'
+import { deliveryWaiting } from './modules/harness/runtime/delivery-waiting'
 import { specProgress } from './modules/harness/runtime/rail-view'
 import { stopAutoCheck } from './modules/harness/runtime/auto-check-service'
 import { stopPlanAutoCheck } from './modules/harness/runtime/plan-auto-check-service'
@@ -39,6 +43,7 @@ import { createIdentityFile } from './modules/cloud-profiles/runtime/identity-fi
 import { readMachineId } from './modules/cloud-profiles/runtime/machine-id'
 import { createHistoryFiles } from './modules/cloud-profiles/runtime/history-files'
 import { createMissionFiles } from './modules/cloud-profiles/runtime/mission-files'
+import { missionAsk, specAsks } from './modules/cloud-profiles/runtime/order-asks'
 import { createProjectFiles } from './modules/cloud-profiles/runtime/project-files'
 import { createSpendFiles, spendingComputer, type SpendFiles } from './modules/cloud-profiles/runtime/spend-files'
 import { bindSpentElsewhere } from './modules/accounting/runtime/spent-elsewhere'
@@ -46,6 +51,9 @@ import { projectsOfMissions } from './modules/accounting/runtime/spend-sums'
 import { readRemote } from './modules/cloud-profiles/runtime/repository-match'
 import { createCloudProfiles, type CloudProfiles } from './modules/cloud-profiles/runtime/service'
 import { createCloudSession } from './modules/cloud-profiles/runtime/session'
+import type { MissionAsk } from './modules/cloud-profiles/domain/contract'
+import type { SpecRecord } from './modules/specs/domain/spec-record'
+import { projectCards } from './mcp/v2/projectors/mission-state'
 
 export interface CloudProfilesSetup {
   registry: ProjectRegistry
@@ -128,6 +136,13 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
     spends.set(projectId, known)
     return known
   }
+  /** The cards of a mission that wait for the person: another computer of theirs may answer these. */
+  const asksOf = (conversationId: string): MissionAsk[] => projectCards(listAgentMessages(db, conversationId), { busy: false }).filter(({ pending }) => pending).map(({ id, kind, data }) => kind === 'options' ? missionAsk(id, data.options as string[]) : missionAsk(id, [], true))
+  function progressOf(projectId: string, record: SpecRecord): ReturnType<typeof specProgress> {
+    const env = envOf(projectId), asks = env ? specAsks(record, deliveryWaiting(env, rails.conversation, record)) : undefined
+    const progress = specProgress(record, rails.conversation, { delivering: rails.delivering(projectId, record.id), limitSpent: () => !!rails.limitSpent?.(projectId) })
+    return progress && asks ? { ...progress, asks } : progress
+  }
   const session = createCloudSession({ api, as: token => createCloudApi({ server: cloudProfilesServer, token: () => token }), identity, server: cloudProfilesServer, device: () => ({ name: os.hostname().replace(/\.local$/, ''), platform: process.platform }), changed: () => { service?.changed() } })
   service = createCloudProfiles({
     db, api, session, settings, watched,
@@ -145,7 +160,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
         const { project, db: projectDb } = contextOf(projectId), ticketStorePath = resolveProjectTicketsPath({ slug: project.slug, path: project.path })
         return createProjectFiles({
           ...repositories, remoteOf, db: projectDb, desktopDb: db, computers,
-          progress: record => specProgress(record, rails.conversation, { delivering: rails.delivering(projectId, record.id), limitSpent: () => !!rails.limitSpent?.(projectId) }),
+          progress: record => progressOf(projectId, record),
           project: () => contextOf(projectId).project,
           projectHome: projectHomeDir(project.slug),
           ticketStorePath,
@@ -168,7 +183,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
               changed: ticketId => broadcast({ type: 'spec_history_changed', projectId, ticketId, timestamp: stamp() }),
             }),
             createMissionFiles({
-              db, projectId, computers, names, working, lost: missions.lost, taken: missions.taken, late: missions.late,
+              db, projectId, computers, names, working, asks: asksOf, lost: missions.lost, taken: missions.taken, late: missions.late,
               building: conversationId => { const env = envOf(projectId); return !!env && listSpecRecords(env.projectHome).some(({ id, state, conversationId: mission }) => mission === conversationId && state === 'building' && buildsHere(env, { spec: id })) },
               fileName: (conversationId, attachmentId) => attachmentManager.getAgentMeta(conversationId, attachmentId)?.filename ?? null,
               // A mission is of the app, not of the project that is open.
@@ -190,6 +205,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
     },
     folders: createCloneFolders(isPathSafe),
     equipment: createEquipment(registry),
+    orders: createOrderHost({ registry, db, port, version: readDesktopVersion(), envOf }),
     preferences: createAppPreferences({
       desktopDb: db,
       changed: keys => {

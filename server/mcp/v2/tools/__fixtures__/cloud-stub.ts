@@ -1,6 +1,6 @@
 import { MoreComes } from '../../../../modules/cloud-profiles/runtime/refusal'
 import type { CloudProfiles } from '../../../../modules/cloud-profiles/runtime/service'
-import type { CloudErrorCode, CloudView, ComesWithMission, MissingView, OpeningPlan } from '../../../../modules/cloud-profiles/domain/contract'
+import type { CloudErrorCode, CloudView, ComesWithMission, MissingView, MissionAsk, OpeningPlan, OrderRequest, OrderView } from '../../../../modules/cloud-profiles/domain/contract'
 import type { MobileEventBus } from '../../../../mobile/mobile-event-bus'
 
 /**
@@ -28,9 +28,17 @@ export const signedInView = (over: Partial<CloudView> = {}): CloudView => ({
   profiles: [{ id: WORK, name: 'Work', sync: { state: 'synced', at: SEEN, pending: 0 } }],
   active: 'all',
   projects: [{ id: SHOP, profileId: WORK, name: 'Shop API', projectId: 'p1', remote: 'github.com/acme/shop-api' }, { id: NOTES, profileId: WORK, name: 'Notes', projectId: null, remote: 'github.com/acme/notes' }],
-  opening: null, builds: [], conflicts: [], recent: [], ...over,
+  opening: null, builds: [], orders: { ready: true, from: [], sent: [] }, conflicts: [], recent: [], ...over,
 })
 export const buildOnTower = (item: { spec: number } | { chain: string }): CloudView['builds'][number] => ({ projectId: 'p1', item, computer: { id: BEA, name: 'Tower', here: false, lastSeenAt: SEEN } })
+
+/** Signed in, with a tower that was compared with this computer, does what is asked from here and has `shop-api` open. */
+export const askableView = (over: Partial<CloudView> = {}): CloudView => {
+  const view = signedInView()
+  return { ...view, computers: view.computers.map((item) => item.here ? item : { ...item, compared: true as const, compare: 'QRST-7788', there: { app: '5.0.0', accepts: true, projects: [SHOP] } }), ...over }
+}
+export const ORDER = '55555555-5555-4555-8555-555555555555'
+export const orderView = (over: Partial<OrderView> = {}): OrderView => ({ id: ORDER, direction: 'out', computer: { id: BEA, name: 'Tower' }, kind: 'spec.stop', projectId: 'p1', item: 'spec/7', title: 'Export', at: SEEN, expiresAt: '2026-12-21T10:30:12.000Z', state: 'waiting', ...over })
 
 export interface CloudStub {
   view: CloudView
@@ -45,6 +53,9 @@ export interface CloudStub {
   missing: MissingView
   /** What would come with a mission that is continued here. */
   comes: ComesWithMission[]
+  /** What was asked between computers, and what a mission that another one has asks the person. */
+  orders: OrderView[]
+  asks: { asks: MissionAsk[]; last: string | null }
   /** Holds a clone until it is called. */
   cloning: Promise<void> | null
   service: CloudProfiles
@@ -76,7 +87,7 @@ export function createCloudStub(CloudError: new (code: CloudErrorCode, detail?: 
     stub.then?.(name)
   }
   const stub: CloudStub = {
-    view, calls: [], refuse: null, then: null, cloning: null, plan: [{ id: NOTES, name: 'Notes', how: 'clone' }], missing: { tools: [], providers: [], projects: [] }, comes: [],
+    view, calls: [], refuse: null, then: null, cloning: null, plan: [{ id: NOTES, name: 'Notes', how: 'clone' }], missing: { tools: [], providers: [], projects: [] }, comes: [], orders: [], asks: { asks: [], last: null },
     announce(bus, over) { stub.view = { ...stub.view, ...over }; bus.publish({ type: 'desktop.cloud', cloud: stub.view, timestamp: SEEN }) },
     service: {
       view: () => stub.view,
@@ -98,7 +109,13 @@ export function createCloudStub(CloudError: new (code: CloudErrorCode, detail?: 
       closeOpening: (...args: unknown[]) => { stub.calls.push(['closeOpening', ...args]); stub.then?.('closeOpening') },
       missing: async (...args: unknown[]) => { stub.calls.push(['missing', ...args]); return stub.missing },
       share: change('share', SHOP), open: change('open', 'p2'), leave: change('leave', undefined), remove: change('remove', undefined),
-      resolve: change('resolve', undefined), takeOver: change('takeOver', undefined), continueMission: change('continueMission', undefined), comesWithMission: () => stub.comes,
+      resolve: change('resolve', undefined), takeOver: change('takeOver', undefined), continueMission: change('continueMission', undefined), comesWithMission: () => stub.comes, compare: sameLetters('compare', (id) => stub.view.computers.find((item) => item.id === id)?.compare),
+      orders: {
+        send: async (request: OrderRequest) => { await change('order', undefined)(request); const order = orderView({ kind: request.kind, item: request.item }); stub.orders = [order, ...stub.orders]; return order },
+        cancel: async (id: string) => { await change('cancelOrder', undefined)(id); return { ...stub.orders.find((item) => item.id === id)!, state: 'cancelled' } },
+        one: (id: string) => { const order = stub.orders.find((item) => item.id === id); if (!order) throw new CloudError('not_found'); return order },
+        page: (before?: string) => ({ orders: before ? [] : stub.orders, next: before ? null : 'next-page' }), asksOf: () => stub.asks,
+      },
     } as unknown as CloudProfiles,
   }
   return stub

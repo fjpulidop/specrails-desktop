@@ -75,6 +75,8 @@ export interface AgentMessage {
   turn_origin?: 'user' | 'subagent' | 'system'
   /** `mcp`: the person wrote it from an external MCP client (Claude Code, Codex…). */
   surface?: 'mcp'
+  /** The person wrote it on another of their computers, or on a phone: which one. */
+  by_order?: string
   /** Client-only, on `err-` notes: the row that preceded it, so a revalidation puts it back in place. */
   client_after_id?: string | null
   created_at: string

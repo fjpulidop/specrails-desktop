@@ -205,7 +205,7 @@ describe('mission live steering across manager, durable inbox and MCP dispatch',
       status(code: number) { result.status = code; return response },
       json(value: unknown) { result.body = value; return response },
     }
-    layer!.route.stack.at(-1)!.handle({ params, body }, response, (error?: unknown) => { if (error) throw error })
+    layer!.route.stack.at(-1)!.handle({ params, body, headers: {} }, response, (error?: unknown) => { if (error) throw error })
     return result
   }
 

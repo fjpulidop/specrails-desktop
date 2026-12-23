@@ -18,6 +18,7 @@ import { specStateEffects } from './spec-state-effects'
 import { HarnessFailure } from './modules/harness/runtime/harness-failure'
 import { intentUnread } from './modules/harness/runtime/intent-service'
 import { DEFAULT_WAIT_MS, runningJob, specJobs, startOrJoin } from './modules/harness/runtime/running-jobs'
+import { stopByPerson } from './modules/harness/runtime/stop-build'
 import { measureBaselineInBackground, startBuild, type BuildStartDeps } from './modules/harness/runtime/start-build'
 import { bringDeliveredBranch } from './modules/harness/runtime/delivered-branch'
 import { sharedDelivery, storeDeliverySummary, takeBackInChain } from './modules/harness/runtime/chain-build'
@@ -52,7 +53,7 @@ import { resolveIntegrationBranch } from './integration-branch'
 import { isProviderUsable } from './provider-selection'
 import { withRepoLock } from './repo-lock'
 import { freeBranchName, setAsideUncommitted } from './spec-chain-host'
-import type { ChainEngine } from './modules/specs/domain/spec-chain'
+import { cleanEngine, type ChainEngine } from './modules/specs/domain/spec-chain'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import { runnableProjectChecks } from './modules/agent-runtime/runtime/agent-runtime-settings'
 import { acceptCommands, commandsToAccept, type CommandToAccept } from './modules/harness/runtime/launch-commands'
@@ -62,7 +63,7 @@ import { requireParsedTicketIdParam } from './project-router-tickets-shared'
 import type { LocalTicket, SpecChainUpdatedMessage, SpecRecordUpdatedMessage, TicketUpdatedMessage } from './types'
 import type { ProjectRoutesDeps } from './project-router-helpers'
 import type { SpecChange } from './modules/specs/runtime/spec-records'
-import { changeAuthor, onlyPersonHere } from './caller'
+import { changeAuthor, onlyPerson, onlyPersonHere } from './caller'
 
 /** Who reviews: what the project set for its reviewer, else the provider and model of the conversation that builds, else the project's provider. */
 export function readReviewer(projectHome: string, conversation: { provider: string; model: string | null; reasoning_effort?: string | null } | undefined, projectProvider: string | undefined): ReviewerChoice {
@@ -113,7 +114,7 @@ export function chainEngineFrom(desktopDb: Parameters<typeof getAgentConversatio
  * project's own provider. So a Spec whose mission cannot build it any more goes on with an agent like the one it had. The
  * project's too when that provider cannot be used on this computer.
  */
-function builderEngine(desktopDb: Parameters<typeof getAgentConversation>[0], env: BuildEnv, id: number, missions: Array<string | undefined>, project: { provider?: string }): ChainEngine {
+export function builderEngine(desktopDb: Parameters<typeof getAgentConversation>[0], env: BuildEnv, id: number, missions: Array<string | undefined>, project: { provider?: string }): ChainEngine {
   const chain = chainOf(env, id), own = { provider: project.provider ?? 'claude' }
   const engine = missions.reduce<ChainEngine | undefined>((found, mission) => found ?? engineOf(desktopDb, mission), undefined) ?? (chain ? chainEngineOf(env, chain) : undefined)
   return engine && isProviderUsable(engine.provider) ? engine : own
@@ -287,11 +288,12 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     try { res.json({ commands: acceptShownCommands(ctx(req), envOf(req), { spec: id }, req.body) }) } catch (error) { fail(res, error, 'accept the commands of') }
   })
 
-  // POST /:projectId/tickets/:id/build/start { mode: live | alone, conversationId? }: the person starts building, or goes on.
+  // POST /:projectId/tickets/:id/build/start { mode: live | alone, conversationId?, engine? }: the person starts building, or goes on.
+  // `engine` { provider, model?, effort? }, only alone: the agent they chose to build it, in a conversation of its own.
   router.post('/:projectId/tickets/:id/build/start', async (req: Request, res: Response) => {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
-    const body = (req.body ?? {}) as { mode?: unknown; conversationId?: unknown }
+    const body = (req.body ?? {}) as { mode?: unknown; conversationId?: unknown; engine?: unknown }
     if (body.mode !== 'live' && body.mode !== 'alone') { res.status(400).json({ error: 'mode must be live or alone' }); return }
     const mode = body.mode
     // Nobody is there to watch the spend of a rail: one is not launched while a spending limit of the
@@ -302,9 +304,12 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       const context = ctx(req), env = envOf(req)
       const asked = typeof body.conversationId === 'string' && body.conversationId ? body.conversationId : undefined
       // A mission that is not here any more, that another computer still has once this one has the turn of the Spec, or that is archived, builds nothing here.
-      const canBuild = (conversationId: string, unknown = false): boolean => { const mission = getAgentConversation(registry.desktopDb, conversationId); return mission ? !unreachable(mission) : unknown }
+      // With nobody there to see that it cannot work, neither does one whose agent is not on this computer: it may have been brought from another one.
+      const chosen = mode === 'alone' ? cleanEngine(body.engine) : undefined
+      const isHers = (mission: { provider: string; model: string | null; reasoning_effort?: string | null }): boolean => !chosen || (chosen.provider === mission.provider && (chosen.model ?? null) === (mission.model || null) && (chosen.effort ?? null) === (mission.reasoning_effort || null))
+      const canBuild = (conversationId: string, unknown = false): boolean => { const mission = getAgentConversation(registry.desktopDb, conversationId); return mission ? !unreachable(mission) && (mode === 'live' || (isProviderUsable(mission.provider) && isHers(mission))) : unknown }
       const last = loadSpec(env, id).record.conversationId
-      const engine = builderEngine(registry.desktopDb, env, id, asked && canBuild(asked) ? [asked] : [last, asked], context.project)
+      const engine = chosen ?? builderEngine(registry.desktopDb, env, id, asked && canBuild(asked) ? [asked] : [last, asked], context.project)
       const started = await startBuild(changeAuthor(req), env, id, mode, buildStartDeps(context, id, engine.provider), record => {
         if (asked && canBuild(asked, true)) return asked
         if (record.conversationId && canBuild(record.conversationId)) return undefined
@@ -428,29 +433,38 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     } catch (error) { fail(res, error, 'verify', { req, id }) }
   })
 
-  // POST /:projectId/tickets/:id/build/deliver { byPerson?, personSaidYes?, acceptOpenFindings?, waitMs? }: the gate. Starts a delivery, or joins the one running.
-  // `byPerson` and `acceptOpenFindings` are the person's own word; the agent's tool never sends either. `personSaidYes` is the
+  // POST /:projectId/tickets/:id/build/deliver { byPerson?, personSaidYes?, acceptOpenFindings?, acceptFindings?, waitMs? }: the gate. Starts a delivery, or joins the one running.
+  // `byPerson`, `acceptOpenFindings` and `acceptFindings` (the ids of the ones they saw) are the person's own word; the agent's tool never sends any. `personSaidYes` is the
   // agent's: with the person present, its first request stops once everything passes, it asks, and passes their yes on.
   router.post('/:projectId/tickets/:id/build/deliver', async (req: Request, res: Response) => {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
-    const body = (req.body ?? {}) as { acceptOpenFindings?: unknown; byPerson?: unknown; personSaidYes?: unknown; waitMs?: unknown }
+    const body = (req.body ?? {}) as { acceptOpenFindings?: unknown; acceptFindings?: unknown; byPerson?: unknown; personSaidYes?: unknown; waitMs?: unknown }
     try {
       const env = envOf(req), dependencies = deliverDeps(req, id), author = changeAuthor(req)
-      const answer = await startOrJoin(jobKey(req, id, 'deliver'), job => deliver(author, env, id, dependencies, { onProgress: job.progress, signal: job.signal, ...(body.acceptOpenFindings === true ? { acceptOpenFindings: true } : {}), ...(body.byPerson === true ? { byPerson: true } : {}), ...(body.personSaidYes === true ? { personSaidYes: true } : {}) }), waitOf(body.waitMs))
+      // Whoever shows the Spec is told how it ended, also when nobody is waiting for the answer any more.
+      const answer = await startOrJoin(jobKey(req, id, 'deliver'), async job => {
+        try {
+          const delivery = await deliver(author, env, id, dependencies, {
+            onProgress: job.progress, signal: job.signal, ...(body.acceptOpenFindings === true ? { acceptOpenFindings: true } : {}), ...(Array.isArray(body.acceptFindings) ? { acceptFindings: body.acceptFindings.map(String) } : {}),
+            ...(body.byPerson === true ? { byPerson: true } : {}), ...(body.personSaidYes === true ? { personSaidYes: true } : {}),
+          })
+          outcome(req, id, false)
+          if (delivery.delivered) announce(req, delivery.change)
+          // What the gate found (a review round, proofs that passed) is already written: show it.
+          else try { const current = loadSpec(env, id); broadcastRecord(req, current.record.id, summarizeSpec(current.record)) } catch { /* the answer below is what matters */ }
+          return delivery
+        } catch (error) { if (!(error instanceof SpecRecordError) && !(error instanceof SpecNotFoundError)) outcome(req, id, true); throw error }
+      }, waitOf(body.waitMs))
       if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs, lastLine: answer.lastLine }); return }
-      outcome(req, id, false)
       const delivery = answer.value
       if (!delivery.delivered) {
-        // What the gate found (a review round, proofs that passed) is already written: show it.
-        try { const current = loadSpec(env, id); broadcastRecord(req, current.record.id, summarizeSpec(current.record)) } catch { /* the answer below is what matters */ }
         res.json({ delivered: false, step: delivery.step, reason: delivery.reason, ...(delivery.refs ? { refs: delivery.refs } : {}), ...(delivery.verification ? { verification: verificationForAgent(delivery.verification) } : {}),
           ...(delivery.findings ? { findings: delivery.findings } : {}), ...(delivery.forPerson ? { forPerson: true } : {}) })
         return
       }
-      announce(req, delivery.change)
       res.json({ delivered: true, pullRequests: delivery.pullRequests, summary: delivery.summary, withOpenFindings: delivery.withOpenFindings, unreviewedChanges: delivery.unreviewedChanges })
-    } catch (error) { fail(res, error, 'deliver', { req, id }) }
+    } catch (error) { fail(res, error, 'deliver') }
   })
 
   // POST /:projectId/tickets/:id/build/stop { reason, rule? }: a rail ends without a delivery because it needs what only a person has:
@@ -466,6 +480,18 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       const change = stop(changeAuthor(req), env, id, { rule, reason: text((req.body as { reason?: unknown } | undefined)?.reason) })
       announce(req, change)
       res.json({ stopped: true, stop: change.record.stop })
+    } catch (error) { fail(res, error, 'stop') }
+  })
+
+  // POST /:projectId/tickets/:id/build/stop-by-person: the person stops the build, live or alone. Its work stays in its checkout.
+  // An agent never stops one this way: it says why it cannot go on (`/build/stop`).
+  router.post('/:projectId/tickets/:id/build/stop-by-person', onlyPerson, (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    try {
+      const change = stopByPerson(changeAuthor(req), envOf(req), ctx(req).project.id, id, conversationId => { getAgentChatManager()?.abort(conversationId) })
+      announce(req, change)
+      res.json({ record: change.record, summary: summarizeSpec(change.record) })
     } catch (error) { fail(res, error, 'stop') }
   })
 

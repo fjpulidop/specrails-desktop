@@ -326,6 +326,13 @@
       "missionArchived": "Su misión se archivó o se borró, así que no la construía nadie. Su trabajo está donde estaba: restaura la misión y lánzala de nuevo, o lánzala sin más y la construye una misión nueva."
     }
   },
+  "stopBuild": {
+    "action": "Dejar de construirla…",
+    "title": "¿Dejar de construirla?",
+    "body": "Su agente se interrumpe. Lo que ha hecho se queda, y puedes seguir desde ahí más adelante.",
+    "confirm": "Parar",
+    "reason": "La paraste tú."
+  },
   "log": {
     "heading": "Lo que hizo el supervisor",
     "earlier_one": "{{count}} línea anterior",

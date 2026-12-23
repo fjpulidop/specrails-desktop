@@ -80,6 +80,11 @@ of a Spec, for the person and for the agent alike, wherever it opens: above the 
   its rules ([`SpecRulesEditor`](components/spec-panel/SpecRulesEditor.tsx)); every Spec starts from the
   project's ([`ProjectSpecRulesSection`](components/spec-panel/ProjectSpecRulesSection.tsx), in project
   settings). Only the person changes rules: the agent has no path to them.
+- **Where.** Both launch dialogs ask it when another computer of the person can build it
+  ([`WhereToBuild`](components/spec-panel/WhereToBuild.tsx)). What is being built on another one can be answered, delivered, stopped, discarded and
+  built again there from its panel ([`SpecOrders`](components/spec-panel/SpecOrders.tsx)) and its chain held or launched
+  ([`ChainOrders`](components/spec-chain/ChainOrders.tsx)). How that works is in [cloud-profiles](../cloud-profiles/README.md#asking-another-computer).
+- **Stop.** The person stops a build from the menu of its panel, live or alone. What its agent did stays.
 - **Commands from elsewhere.** What another computer or a phone wrote and a launch would run is listed in the launch dialog
   of a Spec or a chain, and launching accepts it; so does the panel of a Spec whose proof is not accepted yet
   ([`CommandsElsewhere`](components/spec-panel/CommandsElsewhere.tsx)). What is accepted is what was on the screen: what

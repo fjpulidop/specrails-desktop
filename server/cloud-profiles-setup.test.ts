@@ -423,6 +423,33 @@ describe('switched on', () => {
     expect(said).toContainEqual({ type: 'spec_history_changed', projectId: 'shop', ticketId: 1, timestamp: expect.any(String) })
     expect(await history()).toContainEqual(expect.objectContaining({ actor: 'agent', computer: { id: key, name: 'PC' }, current: false }))
   })
+  it('does what the person asks from another computer through its own routes, and its history says so', async () => {
+    server = startFakeCloud({ features: ['orders'] })
+    const here = app(), { pc, pcProject } = await shared(here), mine = here.cloud.view().computers.find(({ here: own }) => own)!.id, theirs = pc.cloud.view().computers.find(({ here: own }) => own)!.id
+    here.http.use('/api/projects', createProjectRouter(here.registry))
+    asked.mockImplementation(async (input, init) => {
+      const route = /^http:\/\/127\.0\.0\.1:4200(\/api.*)$/.exec(String(input))?.[1]
+      if (!route) return server.fetch(input, init)
+      const answer = await request(here.http).post(route).set(init!.headers as Record<string, string>).send(JSON.parse(String(init!.body)) as object)
+      return Response.json(answer.body, { status: answer.status })
+    })
+    const discard = async () => {
+      const { id } = await pc.cloud.orders.send({ to: mine, projectId: pcProject, kind: 'spec.discard', item: 'spec/1' })
+      await here.cloud.sync(); await here.cloud.orders.idle(); await here.cloud.sync(); await pc.cloud.sync()
+      return pc.cloud.orders.one(id)
+    }
+    // Off until the person says so here.
+    expect(await discard()).toMatchObject({ state: 'refused', code: 'not_accepted' })
+    expect(readSpecRecord(envOf(here.registry, 'shop')!.projectHome, 1)!.state).not.toBe('discarded')
+    pc.clock = 2_000; here.cloud.orders.accept(theirs, true)
+    expect(await discard()).toMatchObject({ state: 'done' })
+    expect(readSpecRecord(envOf(here.registry, 'shop')!.projectHome, 1)!.state).toBe('discarded')
+    expect((await request(here.http).get('/api/projects/shop/tickets/1/history')).body.changes[0]).toMatchObject({ actor: 'person', via: 'order' })
+    expect(here.cloud.view().recent).toContainEqual(expect.objectContaining({ code: 'order', computer: 'PC', kind: 'spec.discard', about: 'spec/1' }))
+    // It says which Specrails it is, and to whom it listens.
+    expect(pc.cloud.view().computers.find(({ id }) => id === mine)!.there).toEqual({ app: expect.stringMatching(/^\d+\./), accepts: true, projects: [expect.any(String)] })
+    expect(pc.cloud.versionOf(mine)).toMatch(/^\d+\./)
+  })
   it('a project that is added again: what was spent before is of this computer, and the pages of the app count it once', async () => {
     const here = app(), { cloudId, pc, pcProject } = await shared(here), now = new Date(), at = now.toISOString()
     here.http.use('/api/projects', createProjectRouter(here.registry))

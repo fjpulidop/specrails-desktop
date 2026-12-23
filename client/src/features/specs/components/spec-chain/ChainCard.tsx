@@ -13,7 +13,8 @@ import { requestOpenMission } from '../../../../lib/mission-events'
 import { openExternalUrl } from '../../../../lib/tauri-shell'
 import { cn } from '../../../../lib/utils'
 import { BuiltElsewhereMark, BuiltElsewhereNote } from '../../../cloud-profiles/components/BuiltElsewhere'
-import { useLastSeen } from '../../../cloud-profiles/hooks/useLastSeen'
+import { OrdersAbout } from '../../../cloud-profiles/components/OrderStatus'
+import { useHasLeft, useLastSeen } from '../../../cloud-profiles/hooks/useLastSeen'
 import { reasonWords } from '../../../cloud-profiles/lib/cloud-words'
 import type { BuildView } from '../../../cloud-profiles/lib/types'
 import { useChainBuiltElsewhere, useSpecTurnElsewhere } from '../../hooks/useBuiltElsewhere'
@@ -25,6 +26,7 @@ import { StandingPill } from '../spec-panel/StandingPill'
 import { stopWords } from '../spec-panel/spec-words'
 import { useCommandConsent } from '../spec-panel/CommandsElsewhere'
 import { ChainLaunchDialog } from './ChainLaunchDialog'
+import { ChainOrders } from './ChainOrders'
 import { MergeRow } from '../spec-merge/MergeRow'
 
 /** What Auto Check settled in each Spec, in the words of its report. */
@@ -68,7 +70,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
   const { t: tc } = useTranslation('cloudProfiles')
   const { busy, run } = useSpecAction()
   // Another computer builds it: nothing of it is changed from here.
-  const elsewhere = useChainBuiltElsewhere(projectId, chain.id), seen = useLastSeen(elsewhere)
+  const elsewhere = useChainBuiltElsewhere(projectId, chain.id), seen = useLastSeen(elsewhere), left = useHasLeft()(elsewhere?.computer.id ?? '')
   // Nobody knows whether it goes on there, or that computer says itself that it does not.
   const halted = !!elsewhere && chain.members.find((member) => member.id === chain.current)?.standing === 'paused-network'
   const unseen = (seen !== null || halted) && (chain.standing === 'working' || chain.standing === 'checks')
@@ -142,6 +144,8 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
         </>}
       </header>
       {elsewhere && <BuiltElsewhereNote build={elsewhere} className="px-3 pb-1.5" />}
+      {elsewhere && !left && <ChainOrders projectId={projectId} chain={chain} build={elsewhere} className="px-3 pb-1.5" />}
+      {!elsewhere && <OrdersAbout projectId={projectId} item={`chain/${chain.id}`} className="px-3 pb-1.5" />}
       {(chain.state === 'held' || stopped || (chain.state === 'draft' && unsaved > 0) || chain.branch) && (
         <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 pb-1.5 text-caption text-muted-foreground" data-testid="chain-note">
           {prClosed ? <span className="min-w-0 text-foreground">{t('chain.prClosed.note')}</span>

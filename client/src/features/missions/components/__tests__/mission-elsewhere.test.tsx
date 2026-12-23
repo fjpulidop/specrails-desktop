@@ -29,7 +29,7 @@ vi.mock('../../lib/agent-api', async (original) => ({
 
 import * as agentApi from '../../lib/agent-api'
 import { cloudStore } from '../../../cloud-profiles/lib/cloud-store'
-import { cloudView, fakeCloud } from '../../../cloud-profiles/lib/__tests__/cloud-fixtures'
+import { askableView, cloudView, fakeCloud, fakeOrders } from '../../../cloud-profiles/lib/__tests__/cloud-fixtures'
 import { UiModeProvider } from '../../../../context/UiModeContext'
 import { AgentChatProvider, useAgentChat } from '../../context/AgentChatContext'
 import { AgentWorkspaceProvider } from '../../context/AgentWorkspaceContext'
@@ -46,10 +46,10 @@ const PLAN = row('p1', 'system', JSON.stringify({ kind: 'mission-plan', title: '
 const refusal = (computer = 'Office') => new ApiResponseError('httpError', 409, 'mission-elsewhere', { error: 'mission-elsewhere', details: [computer] }, true)
 
 /** What the server has now. */
-const server = { elsewhere: undefined as agentApi.MissionElsewhere | undefined, messages: [] as Row[] }
+const server = { elsewhere: undefined as agentApi.MissionElsewhere | undefined, pinned: null as string | null, messages: [] as Row[] }
 let chat: ReturnType<typeof useAgentChat>
 function Probe() { chat = useAgentChat(); return null }
-const conversation = () => ({ id: 'c1', title: 'Export', provider: 'claude', model: null, session_id: 's1', pinned_project_id: null, archivedAt: null, reasoning_effort: null, created_at: '', updated_at: '', ...(server.elsewhere ? { elsewhere: server.elsewhere } : {}) }) as agentApi.AgentConversation
+const conversation = () => ({ id: 'c1', title: 'Export', provider: 'claude', model: null, session_id: 's1', pinned_project_id: server.pinned, archivedAt: null, reasoning_effort: null, created_at: '', updated_at: '', ...(server.elsewhere ? { elsewhere: server.elsewhere } : {}) }) as agentApi.AgentConversation
 const changed = async () => { await act(async () => { for (const handler of [...handlers.values()]) handler({ type: 'agent_conversation_changed', conversationId: 'c1', timestamp: '' }) }) }
 async function open() {
   render(<UiModeProvider initialMode="agent" persist={false}><AgentWorkspaceProvider><AgentChatProvider><AgentModeSurface /><Probe /></AgentChatProvider></AgentWorkspaceProvider></UiModeProvider>)
@@ -74,6 +74,7 @@ beforeEach(() => {
   handlers.clear()
   __clearComposerDrafts()
   server.elsewhere = office
+  server.pinned = null
   server.messages = HISTORY
   vi.mocked(agentApi.listAgentConversations).mockImplementation(async () => [conversation()])
   vi.mocked(agentApi.getAgentConversation).mockImplementation(async () => structuredClone({ conversation: conversation(), messages: server.messages }) as Awaited<ReturnType<typeof agentApi.getAgentConversation>>)
@@ -113,6 +114,25 @@ describe('a mission that is on another computer', () => {
     const chips = screen.getAllByTestId('remote-file')
     expect(chips.map((chip) => chip.title)).toEqual(['receipt.png: this file is on the computer it was attached on', 'export.csv: this file is on the computer it was attached on'])
     for (const chip of chips) expect(chip.closest('button, a')).toBeNull()
+  })
+
+  it('takes a message for its agent there and its answers, without being continued here', async () => {
+    const orders = fakeOrders(askableView()), others = globalThis.fetch
+    orders.asks = { last: 'a1', asks: [{ card: 'a1:options:0', options: ['CSV', 'PDF'], seen: 'S1' }] }
+    fakeCloud(orders.view, (asked) => orders.answer(asked) ?? undefined)
+    const ofTheCloud = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => (String(url).includes('/api/cloud') ? ofTheCloud : others)(url, init)))
+    server.pinned = 'p1'
+    await open()
+    const there = within(screen.getByTestId('agent-composer-dock')).getByTestId('mission-orders')
+    fireEvent.change(within(there).getByRole('textbox', { name: 'Message for its agent on Office' }), { target: { value: 'Go on' } })
+    await waitFor(() => expect(screen.getByTestId('mission-order-send')).toBeEnabled())
+    fireEvent.click(screen.getByTestId('mission-order-send'))
+    await waitFor(() => expect(orders.sent).toEqual([expect.objectContaining({ kind: 'mission.send', item: 'mission/c1', seen: 'a1', text: 'Go on' })]))
+    fireEvent.click(within(there).getByRole('button', { name: 'PDF' }))
+    await waitFor(() => expect(orders.sent[1]).toMatchObject({ kind: 'mission.card', card: 'a1:options:0', answer: 1 }))
+    expect(agentApi.sendAgentMessage).not.toHaveBeenCalled()
+    expect(screen.getByTestId('mission-elsewhere-strip')).toBeInTheDocument()
   })
 
   it('says that nothing has arrived yet, instead of the screen of a new mission', async () => {
@@ -261,5 +281,21 @@ describe('losing it while it is open here', () => {
     await screen.findByRole('textbox')
     expect(log.scrollTop).toBe(300)
     expect(scrollTo).not.toHaveBeenCalled()
+  })
+})
+
+describe('a mission that is here, written in from another computer', () => {
+  it('says where each message was written: the ones it had, the one that starts and the one that gets into a turn', async () => {
+    fakeOrders(askableView())
+    server.elsewhere = undefined
+    server.messages = [row('u1', 'user', 'From here'), row('u2', 'user', 'From there', { by_order: 'office' }), row('a1', 'assistant', 'Fine.')]
+    await open()
+    const send = async (message: object) => { await act(async () => { for (const handler of [...handlers.values()]) handler({ conversationId: 'c1', timestamp: new Date().toISOString(), ...message }) }) }
+    const from = () => screen.getAllByTestId('message-sent-from').map((label) => label.textContent)
+    expect(from()).toEqual(['Sent from Office'])
+    await send({ type: 'agent_input_started', queueId: 'q1', messageId: 'u3', text: 'Go on', byOrder: 'office' })
+    await send({ type: 'agent_steered', queueId: 'q2', messageId: 'u4', text: 'And this', byOrder: 'phone' })
+    await send({ type: 'agent_steered', queueId: 'q3', messageId: 'u5', text: 'From here too' })
+    expect(from()).toEqual(['Sent from Office', 'Sent from Office', 'Sent from another computer'])
   })
 })

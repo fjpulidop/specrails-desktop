@@ -11,6 +11,7 @@ import { cloudApi } from '../lib/cloud-api'
 import { sinceWords } from '../lib/cloud-words'
 import { waitingComputers } from '../lib/profile-projects'
 import type { ComputerView } from '../lib/types'
+import { CompareLettersDialog } from './CompareLettersDialog'
 import { Letters } from './Letters'
 import { NameDialog } from './NameDialog'
 
@@ -82,6 +83,7 @@ export function ComputersCard() {
   const { busy, run } = useCloudAction()
   const [renaming, setRenaming] = useState<ComputerView | null>(null)
   const [removing, setRemoving] = useState<ComputerView | null>(null)
+  const [comparing, setComparing] = useState<string | null>(null), compared = computers.find(({ id }) => id === comparing)
   const inside = computers.filter(({ state }) => state === 'approved')
   // Without a connection since the start, not even this one is known.
   if (!inside.length) return null
@@ -93,11 +95,12 @@ export function ComputersCard() {
             <Laptop className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
             <div className="min-w-0 flex-1">
               <p className="truncate text-label text-foreground">{computer.name}</p>
-              <p className="text-caption text-muted-foreground">{computer.here ? t('computers.here') : t('computers.lastSeen', { when: sinceWords(computer.lastSeenAt) })}</p>
+              <p className="text-caption text-muted-foreground">{computer.here ? t('computers.here') : [t('computers.lastSeen', { when: sinceWords(computer.lastSeenAt) }), computer.compared && t('orders.compare.compared')].filter(Boolean).join(' · ')}</p>
             </div>
             {/* This one leaves by signing out. */}
             <OverflowActions label={t('computers.actions', { computer: computer.name })} disabled={busy !== null} testId={`computer-more-${computer.id}`} items={[
               { id: 'rename', label: t('rename'), onSelect: () => setRenaming(computer), testId: `computer-rename-${computer.id}` },
+              ...(!computer.here && !computer.compared && computer.compare ? [{ id: 'compare', label: t('orders.compare.action'), onSelect: () => setComparing(computer.id), testId: `computer-compare-${computer.id}` }] : []),
               ...(computer.here ? [] : [{ id: 'remove', label: t('computers.remove'), destructive: true, onSelect: () => setRemoving(computer), testId: `computer-remove-${computer.id}` }]),
             ]} />
           </li>
@@ -106,6 +109,7 @@ export function ComputersCard() {
       {renaming && <NameDialog open onOpenChange={() => setRenaming(null)} title={t('computers.renameTitle')} label={t('computers.name')} initial={renaming.name} confirmLabel={t('common:actions.save')} busy={busy !== null}
         onSubmit={(name) => void run('rename', () => cloudApi.renameComputer(renaming.id, name)).then((done) => { if (done) setRenaming(null) })} />}
       <RemoveComputerDialog computer={removing} onClose={() => setRemoving(null)} />
+      {compared && <CompareLettersDialog computer={compared} onClose={() => setComparing(null)} />}
     </SettingsCard>
   )
 }

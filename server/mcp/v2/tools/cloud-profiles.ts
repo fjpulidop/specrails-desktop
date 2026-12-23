@@ -4,6 +4,7 @@ import path from 'path'
 import { isCloudProfilesEnabled } from '../../../feature-flags'
 import type { MissionElsewhere } from '../../../modules/agents/runtime/mission-home'
 import type { CloudErrorCode, CloudNotice, CloudProjectView, CloudView, ComesWithMission, ConflictView, MissingView, OpeningItem, OpeningPlan, OpeningView, ProfileView, ToldToCome } from '../../../modules/cloud-profiles/domain/contract'
+import type { SpecAsks } from '../../../modules/specs/domain/spec-progress'
 import type { ProjectRow } from '../../../desktop-db'
 import { canClone } from '../../../util/github-url'
 import type { McpTier } from '../../mcp-tiers'
@@ -22,6 +23,7 @@ import type { PreviewInput, V2ActionDef, V2CallContext } from '../core/registry'
 import { asRecord, clip, clipDeep, type Row } from '../core/text'
 import { neutralize, untrusted } from '../core/untrusted'
 import { optionsOf } from '../core/views'
+import { cloudOrders, orderWords, whyNotAsked } from './cloud-orders'
 
 /**
  * `specrails_projects(profiles)`: everything Settings ▸ Profiles does, over `/api/cloud`
@@ -60,6 +62,10 @@ const OPS: Record<string, Policy> = {
   take_over: GONE,
   // Nothing of it is lost, so it asks only when something is being done in it there (`preview`).
   continue_mission: { tier: 'write', confirm: 'external', person: true },
+  // Another computer does it with nobody asked again there: here it is only ever the person's own yes, whatever is asked.
+  order: { tier: 'write', confirm: 'external', person: true, own: true }, cancel_order: { ...WRITE, person: true }, orders: READ,
+  // What the orders between two computers hang from.
+  compare: LETS_IN,
 }
 const text = (value: unknown): string | null => typeof value === 'string' && value.trim() ? value.trim() : null
 const opOf = (args: Args): string => text(optionsOf(args).op) ?? 'list'
@@ -98,6 +104,7 @@ const NEXT: Record<Exclude<CloudErrorCode, 'mission-elsewhere' | 'more_comes'>, 
   not_found: list('What there is now.'), refused: list('How each profile stands.'), already_shared: list('Which profile each project is in.'),
   profile_exists: list('The profiles there are: the person may mean that one.'), too_many_profiles: list('The profiles there are.'), other_repository: list('The repository it expects: notOpened.remote.'),
   opening: [nextCall('Answers each time a project of that one is done.', { op: 'list', waitMs: WAIT_MAX_MS }), nextCall('Leaves what is left of that one, if the person prefers this one now.', { op: 'close_opening' })],
+  not_compared: list('Which computers are compared with this one.'), not_yet: [], too_many_orders: [], nothing_asked: list('What each computer waits for.'),
   cannot_choose: list('Its text, to copy before closing it (op resolve, keep in-force).'),
 }
 /** With none to choose from: what makes one, or waits for it. */
@@ -250,13 +257,19 @@ async function bringHere(ctx: V2CallContext, route: string, body: Row): Promise<
 /** The one this call is about, and the letters this computer sees for it: for the person's eyes only. */
 async function peer(ctx: V2CallContext, args: Args, op: string): Promise<{ id: string; name: string; letters?: string }> {
   const cloud = await cloudView(ctx)
+  if (op === 'compare') {
+    if (cloud.session !== 'in') throw no(ctx, cloud.session === 'out' ? 'signed_out' : 'waiting')
+    const { id, name, compare } = named(ctx, cloud.computers.filter((item) => !item.here && item.state === 'approved' && item.compare), optionsOf(args).computer, 'options.computer', 'computer')
+    return { id, name: cloudName(name, id), letters: compare }
+  }
   if (op === 'confirm' && cloud.session !== 'waiting') throw cloud.session === 'out' ? no(ctx, 'signed_out') : new V2ToolError('conflict', ctx.v2.t('cloud.error.already_in'))
   if (op === 'approve' && cloud.session !== 'in') throw no(ctx, cloud.session === 'out' ? 'signed_out' : 'waiting')
   const all: ReadonlyArray<{ id: string; name: string; letters?: string }> = op === 'confirm' ? cloud.approvers : cloud.computers.filter((item) => item.state === 'pending')
   const { id, name, letters } = named(ctx, all, optionsOf(args).computer, 'options.computer', 'computer')
   return { id, name: strangerName(name, id), letters }
 }
-const askLetters = (ctx: V2CallContext, op: string, computer: string): string => ctx.v2.t(op === 'confirm' ? 'cloud.letters.confirm' : 'cloud.letters.approve', { computer })
+const WITH_LETTERS: ReadonlySet<string> = new Set(['confirm', 'approve', 'compare'])
+const askLetters = (ctx: V2CallContext, op: string, computer: string): string => ctx.v2.t(op === 'approve' ? 'cloud.letters.approve' : 'cloud.letters.confirm', { computer })
 function lettersOf(ctx: V2CallContext, args: Args, op: string, computer: string): string {
   const letters = text(optionsOf(args).letters)
   if (!letters) throw new V2ToolError('invalid_input', askLetters(ctx, op, computer))
@@ -298,7 +311,7 @@ async function point(ctx: V2CallContext, args: Args): Promise<ChoicePoint | null
     }
   }
   // The letters are typed by the person, in the client's own form when it has one: then the agent never holds them.
-  if ((op === 'confirm' || op === 'approve') && ctx.sessionState.elicitation?.() === true && readChoicesInClient(ctx.desktopDb)) {
+  if (WITH_LETTERS.has(op) && ctx.sessionState.elicitation?.() === true && readChoicesInClient(ctx.desktopDb)) {
     const { id, name, letters } = await peer(ctx, args, op)
     return { question: t('cloud.ask.letters', { computer: name }), choices: [], other: { call: again({ computer: id }), field: 'options.letters', title: t('cloud.letters.field', { computer: name }) }, ...(letters ? { forPerson: t('cloud.letters.here', { letters, computer: name }) } : {}) }
   }
@@ -358,12 +371,13 @@ function noticeText(ctx: V2CallContext, notice: CloudNotice): string {
     const names = notice.items.slice(0, NAMED).map((about) => conflictTitle(ctx, { about })).join(', '), more = notice.items.length - NAMED, items = more > 0 ? t('cloud.notice.and_more', { names, more }) : names
     return notice.computer ? t('cloud.notice.unusable_by', { computer: cloudName(notice.computer, '?'), items }) : t('cloud.notice.unusable', { items })
   }
+  if (notice.code === 'order') return t(notice.phone ? 'cloud.notice.order_phone' : 'cloud.notice.order', { computer: cloudName(notice.computer, '?'), what: orderWords(ctx, { kind: notice.kind, item: notice.about, title: notice.title }, titled) })
   return t(notice.kept ? 'cloud.notice.taken_kept' : 'cloud.notice.taken', { kept: notice.kept ?? 0, computer: cloudName(notice.computer, '?'), item: 'chain' in notice.item ? t('cloud.word.chain', { chain: notice.item.chain }) : t('cloud.word.spec', { spec: notice.item.spec }) })
 }
 
 const LISTED = [
   '/data/account', '/data/computers/*/name', '/data/notTrusted/*/name', '/data/letInBy/*/name', '/data/profiles/*/name', '/data/profiles/*/standing', '/data/projects/*/profile', '/data/notOpened/*/name', '/data/notOpened/*/profile', '/data/notOpened/*/remote',
-  '/data/builds/*/computer', '/data/builds/*/step', '/data/conflicts/*/about', '/data/conflicts/*/path', '/data/conflicts/*/inForce/value', '/data/conflicts/*/other/value', '/data/recent/*/text', '/data/opening/*/reason', '/data/opening/*/name',
+  '/data/builds/*/computer', '/data/builds/*/step', '/data/computers/*/version', '/data/orders/*/to', '/data/orders/*/what', '/data/orders/*/says', '/data/orders/*/why', '/data/conflicts/*/about', '/data/conflicts/*/path', '/data/conflicts/*/inForce/value', '/data/conflicts/*/other/value', '/data/recent/*/text', '/data/opening/*/reason', '/data/opening/*/name',
   '/data/openingProfile/profile', '/data/openingProfile/projects/*/name', '/data/openingProfile/projects/*/reason', '/summary',
 ]
 /** A project of the cloud that could not be opened, in words. */
@@ -372,6 +386,17 @@ const isOpened = (item: OpeningItem): boolean => item.state === 'opened'
 function openingWords(ctx: V2CallContext, cloud: CloudView, { profileId, running, items }: OpeningView): string {
   const left = items.filter((item) => !isOpened(item)), params = { profile: profileName(cloud, profileId), done: items.length - left.length, total: items.length, projects: names(left) }
   return ctx.v2.t(running ? 'cloud.summary.opening' : left.length ? 'cloud.summary.opening_left' : 'cloud.summary.opening_done', params)
+}
+/** What this computer and another one can ask of each other. */
+function between(ctx: V2CallContext, { orders: { ready, from } }: CloudView, item: CloudView['computers'][number]): Row {
+  if (item.here || item.state !== 'approved') return {}
+  const why = whyNotAsked(item)
+  return { ...(item.there ? { version: inLine(item.there.app, 40) } : {}), ...(from.includes(item.id) ? { mayAskThisOne: true } : {}), ...(ready ? why ? { cannotBeAsked: ctx.v2.t(`cloud.order.where.${why}`) } : { canBeAsked: true } : {}) }
+}
+/** What the computer that builds it lets be decided from here (op order). */
+function canAsk(asks: SpecAsks | undefined): Row {
+  if (!asks) return {}
+  return { canAsk: [...(asks.build ? ['spec.stop'] : []), ...(asks.changes?.length ? ['spec.answer'] : []), ...(asks.delivery ? ['spec.deliver'] : [])], ...(asks.changes?.length ? { amendments: asks.changes.map((item) => item.id) } : {}), ...(asks.delivery?.findings?.length ? { blocking: asks.delivery.findings } : {}) }
 }
 function shown(ctx: V2CallContext, cloud: CloudView): ReturnType<typeof result> {
   const { t } = ctx.v2, detail = ctx.v2.view === 'detail'
@@ -387,7 +412,7 @@ function shown(ctx: V2CallContext, cloud: CloudView): ReturnType<typeof result> 
   const data: Row = {
     enabled: true, session: cloud.session, ...(cloud.account ? { account: inLine(cloud.account.name, 80) } : {}), ...(cloud.signInError ? { signInError: cloud.signInError } : {}),
     ...(cloud.session === 'in' ? { active: cloud.active } : {}),
-    ...some('computers', cloud.computers, (item) => ({ id: item.id, name: cloudName(item.name, item.id), ...(item.here ? { here: true } : {}), ...(item.state === 'pending' ? { waiting: true } : {}), lastSeen: minute(item.lastSeenAt) }), 20),
+    ...some('computers', cloud.computers, (item) => ({ id: item.id, name: cloudName(item.name, item.id), ...(item.here ? { here: true } : {}), ...(item.state === 'pending' ? { waiting: true } : {}), lastSeen: minute(item.lastSeenAt), ...between(ctx, cloud, item) }), 20),
     ...some('notTrusted', cloud.untrusted, (item) => ({ id: item.id, name: cloudName(item.name, item.id), why: t(`cloud.not_trusted.${item.why}`) }), 5),
     ...some('letInBy', cloud.approvers, (item) => ({ id: item.id, name: cloudName(item.name, item.id), ...(item.confirmed ? { confirmed: true } : {}) }), 20),
     ...(cloud.session === 'out' ? {} : { recoveryCode: cloud.recovery.exists }),
@@ -400,7 +425,8 @@ function shown(ctx: V2CallContext, cloud: CloudView): ReturnType<typeof result> 
       profile: profileName(cloud, cloud.opening.profileId), folder: cloud.opening.folder, status: cloud.opening.running ? 'running' : 'ended', opened: cloud.opening.items.filter(isOpened).length,
       ...some('projects', cloud.opening.items.filter((item) => !isOpened(item)), (item) => ({ cloudProject: item.id, name: cloudName(item.name, item.id), state: item.state, ...(item.why ? { reason: whyNot(ctx, item.why, item.detail ?? '') } : item.candidates?.length ? { reason: t('cloud.error.in_doubt', { projects: candidatesOf(item) }) } : {}) }), detail ? 50 : 10),
     } } : {}),
-    ...some('builds', cloud.builds, (item) => ({ ref: itemRef(item.projectId, item.item as Row), computer: cloudName(item.computer.name, item.computer.id), ...(item.computer.here ? { here: true } : { lastSeen: minute(item.computer.lastSeenAt), ...progressLine({ progress: item.progress, ...goneSince(ctx, item.computer.lastSeenAt) }) }) }), detail ? 50 : 15),
+    ...some('builds', cloud.builds, (item) => ({ ref: itemRef(item.projectId, item.item as Row), computer: cloudName(item.computer.name, item.computer.id), ...(item.computer.here ? { here: true } : { lastSeen: minute(item.computer.lastSeenAt), ...progressLine({ progress: item.progress, ...goneSince(ctx, item.computer.lastSeenAt) }), ...canAsk(item.progress?.asks) }) }), detail ? 50 : 15),
+    ...some('orders', cloud.orders.sent, (item) => orders.shown(ctx, item), detail ? 20 : 5),
     ...some('conflicts', cloud.conflicts, (item) => ({ id: item.id, about: conflictTitle(ctx, item), project: projectRef(item.projectId), path: pathOf(item, '.'), at: minute(item.at), inForce: { from: from(ctx, item.inForce), value: value(item.kept) }, ...(item.canChoose ? {} : { onlyRead: true }), other: { from: from(ctx, item.inForce === 'here' ? 'cloud' : 'here'), value: value(otherOf(item)) } }), detail ? 20 : 4),
     ...some('recent', cloud.recent, (item) => ({ at: minute(item.at), project: projectRef(item.projectId), text: noticeText(ctx, item) }), detail ? 20 : 4),
     ...(Object.keys(more).length ? { more } : {}),
@@ -574,13 +600,14 @@ async function preview(ctx: V2CallContext, args: Args): Promise<PreviewInput> {
     // A message more there does not void the yes; that its agent started to work, that something else comes with it, or that a third computer has it, does.
     return { ...said(`continue_mission${as}`, { mission: title, computer, working }, [id, there?.computerId ?? null, !!since, comes.map(({ spec, chain }) => [spec, chain?.id])], [ref]), ...(since || comes.length ? {} : { nothingToAsk: true as const }) }
   }
-  if (op === 'approve' || op === 'confirm') {
+  if (WITH_LETTERS.has(op)) {
     const { id, name, letters } = await peer(ctx, args, op)
     // Where no dialog can give the yes, the app is said at once: nobody reads letters aloud for nothing.
     if (ctx.sessionState.elicitation?.() === true) lettersOf(ctx, args, op, name)
     // The person sees the ones of this computer again; the answer never says whether they match, which is the check itself.
     return { ...said(op, { computer: name }, id), ...(letters ? { forPerson: t('cloud.letters.here', { letters, computer: name }) } : {}) }
   }
+  if (op === 'order') return orders.preview(ctx, args)
   if (op === 'recovery_use') {
     await notInYet(ctx)
     // A file with no code is said before anybody is asked.
@@ -638,9 +665,12 @@ async function run(ctx: V2CallContext, args: Args): Promise<unknown> {
     const { url } = await send(ctx, 'POST', '/sign-in')
     return done('sign_in', {}, { url, wait: call({ op: 'list', waitMs: WAIT_MAX_MS }) })
   }
-  if (op === 'confirm' || op === 'approve') {
+  if (op === 'orders') return orders.list(ctx, args)
+  if (op === 'order') return orders.order(ctx, args)
+  if (op === 'cancel_order') return orders.cancel(ctx, args)
+  if (WITH_LETTERS.has(op)) {
     const { id, name } = await peer(ctx, args, op), letters = lettersOf(ctx, args, op, name)
-    const { cloud } = await send(ctx, 'POST', op === 'confirm' ? `/approvers/${enc(id)}/confirm` : `/computers/${enc(id)}/approve`, { letters })
+    const { cloud } = await send(ctx, 'POST', op === 'confirm' ? `/approvers/${enc(id)}/confirm` : `/computers/${enc(id)}/${op}`, { letters })
     return done(op, { computer: name }, { computer: id, session: cloud.session, ...(op === 'confirm' && cloud.session !== 'in' ? { wait: call({ op: 'list', waitMs: WAIT_MAX_MS }) } : {}) })
   }
   if (op === 'recovery_use') {
@@ -783,10 +813,12 @@ async function missing(ctx: V2CallContext, args: Args, cloud: CloudView): Promis
   })
 }
 
+const orders = cloudOrders({ call, send, signedIn, no, computer: (ctx, all, value) => named(ctx, all, value, 'options.computer', 'computer'), titled, quoted })
+
 export const profilesAction: V2ActionDef = {
   tier: (args) => policyOf(args).tier,
   confirm: (args) => policyOf(args).confirm,
-  ownYes: (ctx, args) => policyOf(args).own ? ctx.v2.t(opOf(args) === 'take_over' ? 'cloud.where.take_over' : 'cloud.where.profiles') : null,
+  ownYes: (ctx, args) => policyOf(args).own ? ctx.v2.t(opOf(args) === 'take_over' ? 'cloud.where.take_over' : opOf(args) === 'order' ? 'cloud.where.orders' : 'cloud.where.profiles') : null,
   doc: 'Cloud profiles: named groups of projects whose Specs, chains, missions and settings stay in step between the person\'s computers, end-to-end encrypted. A project in no profile is only on this computer. options.op: '
     + 'list (default; session, computers, profiles and how each stands, which project is in which, notOpened, builds of each computer, conflicts with both texts, notTrusted computers and why, recent; options.waitMs ≤ 45000 waits for a sign-in, a computer being let in, a clone or the next project of open_all); '
     + 'use (options.profile: id or name, local or all: what the app shows); sync (now); create (name); rename (options.profile, name); delete (options.profile; its projects stay on every computer as local ones); '
@@ -794,9 +826,13 @@ export const profilesAction: V2ActionDef = {
     + 'open_all (options.profile, options.folder: absolute path where each one that is cloned gets its folder; every project of the profile not open here, one after another: list says how it goes in openingProfile, and again it goes on with what is left); close_opening (stops after the one being opened); missing (options.profile, options.recheck; what this computer lacks for its projects: programs, agents, names of variables without a value, repositories); '
     + 'leave (project: local here, the others keep it); remove (project or options.cloudProject: out of the cloud for every computer); '
     + 'resolve (options.conflict, options.keep in-force | other: the person chooses; onlyRead: only in-force, which closes it); take_over (ref of a Spec or a chain another computer is building: that one stops); continue_mission (ref of a mission another computer has: it goes on here, in a new agent session made from what was said; asked first only when its agent is working there or a Spec is being built in it, which comes too); '
+    + 'order (asks another computer of the person for something, options.computer: the one that has it, or the one that is to begin it; it does only what the person lets it do from this one, which they turn on in its own window). options.kind: check (ref of a Spec or chain; what is missing there to build it, its agents and models, its places), '
+    + 'spec.start and chain.launch (ref, options.engine {provider, model, effort}: of that computer, as check says; built there with nobody present), spec.stop, spec.discard, chain.hold, spec.answer (options.amendment, options.accept true | false), spec.deliver (options.accept true only when the person lets the blocking findings through), mission.send (ref of the mission, options.text), mission.card (options.card, options.answer: position or dismiss), mission.stop; '
+    + 'orders (what was asked and how it ended, the newest first; options.before: the next page; options.order: one, with what a check found; and from which computers this one accepts orders, which only the person changes, in the window of this computer); cancel_order (options.order, until it starts); '
+    + 'compare (options.computer, options.letters, which the person reads on the OTHER computer: of two that are in already, before one can accept orders from the other); '
     + 'sign_in (gives the address the person opens in the browser of this computer); sign_out (options.force only after telling the person what is lost); confirm (on the new computer) and approve (on one that is in): options.computer, options.letters, which the person reads on the OTHER computer; rename_computer (name, options.computer: this one by default); remove_computer (options.computer); '
     + 'recovery_create (options.file: absolute path of a new private file outside any project, the only place the code is written); recovery_use (options.file that holds the code). '
-    + 'approve, confirm, recovery_create, recovery_use, take_over, remove, delete, remove_computer and a forced sign_out run only on the person\'s own yes in a dialog of the client; one that shows none sends them to the app.',
+    + 'approve, confirm, compare, order, recovery_create, recovery_use, take_over, remove, delete, remove_computer and a forced sign_out run only on the person\'s own yes in a dialog of the client; one that shows none sends them to the app.',
   preview,
   choose: { fields: ['options.profile', 'options.keep', 'options.letters'], point },
   handler: run,

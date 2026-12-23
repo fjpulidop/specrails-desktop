@@ -102,6 +102,9 @@ is read, renamed, archived, marked as favourite, deleted and forked.
   ([`mission-elsewhere.ts`](lib/mission-elsewhere.ts)). The refusal is not told as a failure: the
   strip that takes the place of the composer says who has it. A message that was refused goes back to
   the draft, also when the same change of hands emptied the queue.
+- **What can be asked from here** is under that strip, when that computer accepts it: a message for its agent, the answers to its questions and to
+  interrupt it ([`MissionOrders`](../cloud-profiles/components/MissionOrders.tsx)). It is not written in the transcript here: it comes back
+  with the rest. Where it is done, the message says where it was written (`by_order`).
 - **Nothing of it runs or waits here**: it has the mark of its computer in the lists instead of the
   lamp and the attention dot (which it keeps when that computer is not in the account any more: nobody answers there),
   "Active" leaves it out, and its Spec is a calm entry of the run strip (a decision once that computer left, if it waits for one).

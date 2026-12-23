@@ -28,6 +28,7 @@ import { commandTerminalName, runnableCommand } from '../lib/run-command'
 import type { AgentMessageIntent } from '../lib/agent-api'
 import { parseAgentRefHref, remarkAgentRefs, type AgentRefTarget } from '../lib/agent-refs'
 import { fetchAgentAttachmentBlob, type AgentAttachment, type AgentContextReference } from '../lib/agent-api'
+import { MessageSentFrom } from '../../cloud-profiles/components/MissionElsewhere'
 import { AgentRefChip } from './AgentRefChip'
 import { AgentDeliveryReceipt } from './AgentDeliveryReceipt'
 import { extractExtensionFences } from './agent-extension-fences'
@@ -523,6 +524,8 @@ function AgentExtensionPending() {
 interface Props {
   /** The person wrote it from an external MCP client: the bubble says so. */
   viaMcp?: boolean
+  /** The other computer it was written on. */
+  sentFrom?: string
   /** `system` rows are app-authored records: the conversation view renders their
    *  cards itself, and one that reaches here renders through the assistant path. */
   role: 'user' | 'assistant' | 'system'
@@ -616,7 +619,7 @@ function LiveBusyFenceCard({ Card, ...props }: { Card: ComponentType<MissionFenc
   return <Card {...props} isStreaming={busy} />
 }
 
-export function AgentMessage({ role, content, createdAt, streaming, isLast, isLatest, isStreaming, onPickOption, refsProjectId, onOpenRef, contextRefs, attachments, conversationId, deliveryStatus, deliveryReceipt, tolerantFences = false, messageId, intents = null, viaMcp = false, remoteFiles, elsewhere = false }: Props) {
+export function AgentMessage({ role, content, createdAt, streaming, isLast, isLatest, isStreaming, onPickOption, refsProjectId, onOpenRef, contextRefs, attachments, conversationId, deliveryStatus, deliveryReceipt, tolerantFences = false, messageId, intents = null, viaMcp = false, sentFrom, remoteFiles, elsewhere = false }: Props) {
   const { t } = useTranslation('agent')
   const isUser = role === 'user'
   const { openWebView, canOpenWebView } = useWebViewModal()
@@ -682,9 +685,10 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
             {(deliveryStatus || deliveryReceipt) && <div className="mt-1 flex justify-end"><AgentDeliveryReceipt receipt={deliveryReceipt} status={deliveryStatus} /></div>}
           </div>
         </div>
-        {(createdAt || viaMcp) && (
+        {(createdAt || viaMcp || sentFrom) && (
           <div className="flex items-center gap-1.5 pr-1.5">
             {viaMcp && <span className="text-caption text-muted-foreground" data-testid="agent-message-via-mcp">{t('mcp.viaMcp')}</span>}
+            {sentFrom && <MessageSentFrom computerId={sentFrom} />}
             {createdAt && <MessageTime iso={createdAt} />}
           </div>
         )}

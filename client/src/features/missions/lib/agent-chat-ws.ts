@@ -64,6 +64,8 @@ export interface WsAgentMsg {
   messageId?: string
   assistantSegment?: { id: string; content: string; created_at: string }
   messages?: AgentMessage[]
+  /** The other computer, or the phone, the person wrote it on. */
+  byOrder?: string
   /** Core agent sessions: set on events of turns the agent runs after background work. */
   turnId?: string
   origin?: 'user' | 'subagent' | 'system'

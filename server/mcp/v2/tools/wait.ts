@@ -9,7 +9,8 @@ import { translator, type Translate } from '../core/lang'
 import { defineTool, type V2CallContext } from '../core/registry'
 import { formatRef, parseRef, resolveProjectSelector, type RefKind } from '../core/refs'
 import { approxTokens, RESPONSE_BUDGET } from '../core/size-guard'
-import { statusFromChain, statusFromSpec, statusFromSpecState, statusFromWord, type CanonicalStatus } from '../core/status-map'
+import { statusFromChain, statusFromOrder, statusFromSpec, statusFromSpecState, statusFromWord, type CanonicalStatus } from '../core/status-map'
+import { orderDraft, orderJournalDrafts } from '../core/order-events'
 import { specJournalDrafts } from '../core/spec-events'
 import { neutralize, untrusted } from '../core/untrusted'
 import { F } from '../core/views'
@@ -21,6 +22,9 @@ import { chainViews } from '../../../modules/harness/runtime/chain-service'
 import { buildEnvOf } from '../../../project-router-tickets-build'
 import { resolveProjectTicketsPath } from '../../../workspace-resolution'
 import { oneLine } from '../core/envelope'
+import type { OrderView } from '../../../modules/cloud-profiles/domain/contract'
+import { apiCall } from '../../tools/types'
+import { orderWhy } from './cloud-orders'
 import { missionTurnDigest } from './missions'
 
 /**
@@ -51,8 +55,8 @@ type WaitFor = (typeof WAIT_FORS)[number]
 
 interface WatchedRef { kind: JournalRefKind; id: string; project: ProjectRow | null; ref: string }
 
-/** What a wait can follow: a Spec, a chain, a mission and a repository clone. */
-const WATCHED_KINDS: ReadonlySet<string> = new Set(['spec', 'chain', 'mission', 'clone'].filter((kind) => (JOURNAL_REF_KINDS as readonly string[]).includes(kind)))
+/** What a wait can follow: a Spec, a chain, a mission, a repository clone and what was asked of another computer. */
+const WATCHED_KINDS: ReadonlySet<string> = new Set(['spec', 'chain', 'mission', 'clone', 'order'].filter((kind) => (JOURNAL_REF_KINDS as readonly string[]).includes(kind)))
 
 function resolveRefs(ctx: V2CallContext, raw: unknown): WatchedRef[] {
   if (raw === undefined || raw === null) return []
@@ -87,6 +91,7 @@ export function canonicalOf(event: Pick<JournalEvent, 'refKind' | 'kind' | 'stat
     case 'chain': return event.status === 'dissolved' ? 'cancelled' : statusFromChain(event.status, event.hold === 'specrails')
     // A Spec's own state, or its card's status when only the card changed.
     case 'spec': return event.kind === 'spec.state' ? statusFromSpecState(event.status) : event.status === 'deleted' ? 'discarded' : statusFromSpec(event.status)
+    case 'order': return statusFromOrder(event.status)
     default: return statusFromWord(event.status)
   }
 }
@@ -96,6 +101,7 @@ function reasonOf(event: JournalEvent, t: Translate): string | undefined {
     if (event.status === 'stopped') return t('core.hold.stopped', { reason: event.detail ?? '' })
     if (event.attention === 'question') return t('core.hold.amendment')
   }
+  if (event.refKind === 'order') return event.hold === 'not_sent' ? t('cloud.order.state.notSent') : orderWhy(t, { state: event.status as OrderView['state'], ...(event.hold ? { code: event.hold } : {}) })
   if (event.refKind === 'chain' && event.attention === 'blocked') return event.hold === 'specrails' ? t('core.hold.chain.held', { reason: event.detail ?? '' }) : t('wait.reason.chain_stopped')
   switch (event.attention) {
     case 'blocked': return t('wait.reason.blocked')
@@ -113,6 +119,7 @@ export function nextOf(event: Pick<JournalEvent, 'refKind' | 'hold' | 'attention
     case 'mission':
       if (event.hold === 'provider_limit') return { tool: 'specrails_missions', args: { action: 'limit_continue', ref } }
       return { tool: 'specrails_missions', args: { action: 'get', ref } }
+    case 'order': return { tool: 'specrails_projects', args: { action: 'profiles', options: { op: 'orders', order: ref } } }
     default: return { tool: 'specrails_projects', args: { action: 'get', ref } }
   }
 }
@@ -137,7 +144,7 @@ interface FiredItem {
 function refOf(event: JournalEvent, slugs: Map<string, string>): string {
   const kind = event.refKind as RefKind
   if (kind === 'project') return formatRef('project', slugs.get(event.refId) ?? event.refId)
-  if (kind === 'mission' || kind === 'clone') return formatRef(kind, event.refId)
+  if (kind === 'mission' || kind === 'clone' || kind === 'order') return formatRef(kind, event.refId)
   const slug = event.projectId ? slugs.get(event.projectId) ?? event.projectId : null
   return slug ? formatRef(kind, event.refId, slug) : `${kind}:${event.refId}`
 }
@@ -210,7 +217,7 @@ function sinceSeq(journal: EventJournal, since: unknown, t: Translate, warnings:
   return state.offset
 }
 
-/** Journals that already hear the app's Spec and chain changes (one listener each, for the life of the process). */
+/** Journals that already hear the app's changes of Specs, chains and what is asked of other computers (one listener each, for the life of the process). */
 const fedWithSpecs = new WeakSet<EventJournal>()
 
 function journalOf(ctx: McpToolContext): EventJournal {
@@ -218,7 +225,7 @@ function journalOf(ctx: McpToolContext): EventJournal {
   if (!fedWithSpecs.has(journal)) {
     fedWithSpecs.add(journal)
     ctx.eventBus.onMessage((message) => {
-      try { const drafts = specJournalDrafts(message); if (drafts.length) journal.record(drafts) } catch { /* following a Spec never breaks a broadcast */ }
+      try { const drafts = [...specJournalDrafts(message), ...orderJournalDrafts(message)]; if (drafts.length) journal.record(drafts) } catch { /* following a Spec never breaks a broadcast */ }
     })
   }
   return journal
@@ -239,8 +246,12 @@ function filterFor(mode: WaitFor, refs: readonly WatchedRef[], projectId: string
 }
 
 /** Run refs the journal has never seen: their durable job row (finished before the journal knew them). */
-/** Where a Spec or a chain stands right now, for a ref the journal has not seen yet (it was last touched before this process started). */
-function currentState(ctx: V2CallContext, ref: WatchedRef): JournalEvent | null {
+/** Where a Spec, a chain or an order stands right now, for a ref the journal has not seen yet (it was last touched before this process started). */
+async function currentState(ctx: V2CallContext, ref: WatchedRef): Promise<JournalEvent | null> {
+  if (ref.kind === 'order') {
+    const { order } = await apiCall(ctx, 'GET', `/cloud/orders/${encodeURIComponent(ref.id)}`).catch(() => ({})) as { order?: OrderView }
+    return order ? { ...orderDraft(order), seq: 0, at: new Date().toISOString(), prevStatus: null } : null
+  }
   if ((ref.kind !== 'spec' && ref.kind !== 'chain') || !ref.project) return null
   try {
     const project = ref.project
@@ -333,7 +344,7 @@ async function untilHandler(ctx: V2CallContext, args: Record<string, unknown>) {
     for (const ref of refs) {
       // A Spec's own state wins over its card's status (the card says nothing of a stop).
       const recorded = latest.get(refKey(ref.kind, ref.id))
-      const event = (recorded && recorded.kind !== 'spec.status' ? recorded : currentState(ctx, ref)) ?? recorded
+      const event = (recorded && recorded.kind !== 'spec.status' && ref.kind !== 'order' ? recorded : await currentState(ctx, ref)) ?? recorded
       if (!event) continue
       if (mode === 'settled' ? isSettledLike(event) : event.attention !== null) now.push(event)
     }
@@ -419,7 +430,7 @@ export const waitTool = defineTool({
       tier: 'read',
       // A wake is small; one that carries a mission's reply has room for it whole.
       maxTokens: 6_000,
-      doc: 'Blocks ≤ timeoutMs (default 25 s, max 45 s). refs: a Spec (spec:<project>/<id>: wakes when it is delivered, closed, discarded or stopped, or an amendment waits), a chain (chain:<project>/K1), a mission (wakes with its reply), a clone. for: settled (default with refs: finished or needs you), needs_you (default without refs: app-wide), changed (any transition of refs), any (changes of refs plus anything that needs you). Already-settled refs return at once. Re-call with since:<cursor>; timedOut:true is not a failure.',
+      doc: 'Blocks ≤ timeoutMs (default 25 s, max 45 s). refs: a Spec (spec:<project>/<id>: wakes when it is delivered, closed, discarded or stopped, or an amendment waits), a chain (chain:<project>/K1), a mission (wakes with its reply), a clone, what was asked of another computer (order:<id>, of specrails_projects(profiles) op order). for: settled (default with refs: finished or needs you), needs_you (default without refs: app-wide), changed (any transition of refs), any (changes of refs plus anything that needs you). Already-settled refs return at once. Re-call with since:<cursor>; timedOut:true is not a failure.',
       handler: untilHandler,
     },
     events: {

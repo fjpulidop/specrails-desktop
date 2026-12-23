@@ -299,10 +299,11 @@ describe('mission input delivery', () => {
     await firstTurn(conversation.id)
     host.agentTurn(conversation.id)
     await waitFor(() => backgroundTurnOf(conversation.id) !== null)
-    await manager.sendMessage(conversation.id, 'Hola?', { queueId: 'q-steer', deliveryMode: 'steer' })
+    await manager.sendMessage(conversation.id, 'Hola?', { queueId: 'q-steer', deliveryMode: 'steer', byOrder: 'pc' })
     await waitFor(() => sends('steer').length === 1)
     expect(sends('steer')[0]!.params).toMatchObject({ sessionId: conversation.id, input: { text: expect.stringContaining('Hola?') } })
     await waitFor(() => broadcasts.some((message) => message.type === 'agent_steered' && message.queueId === 'q-steer'))
+    expect(broadcasts.find((message) => message.type === 'agent_steered' && message.queueId === 'q-steer')).toMatchObject({ byOrder: 'pc' })
     expect(manager.pendingMessages(conversation.id)).toEqual([])
     // Core reports the input consumed inside the agent's turn.
     const inputId = (sends('steer')[0]!.params.input as { inputId: string }).inputId
@@ -341,6 +342,18 @@ describe('mission input delivery', () => {
     expect(manager.abort(conversation.id)).toBe(true)
     await waitFor(() => host.requests.some((request) => request.method === 'session.interrupt'))
     expect(manager.pendingMessages(conversation.id)).toEqual([])
+  })
+
+  it('goes on with what waits behind the turn when only the turn is stopped', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    await firstTurn(conversation.id)
+    host.agentTurn(conversation.id)
+    await waitFor(() => backgroundTurnOf(conversation.id) !== null)
+    await manager.sendMessage(conversation.id, 'later', { queueId: 'q-later', byOrder: 'pc' })
+    expect(manager.pendingMessages(conversation.id)).toEqual([expect.objectContaining({ queueId: 'q-later' })])
+    expect(manager.abort(conversation.id, { keepQueue: true })).toBe(true)
+    await waitFor(() => host.requests.some((request) => request.method === 'session.interrupt'))
+    expect(getAgentInput(db, conversation.id, 'q-later')?.status).not.toBe('cancelled')
   })
 
   it('makes identical text within seconds idempotent: the existing queueId, never a second input', async () => {
@@ -498,6 +511,20 @@ describe('mission input delivery', () => {
       expect(manager.networkWait(conversation.id)).toBeNull()
       expect(rows(conversation.id, 'resumed')).toHaveLength(1)
       expect(listNetworkWaits(db)).toEqual([])
+    })
+
+    it('when only the turn is stopped, the one that waits does not come back, and what was written after it goes on', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+      manager.setNetworkProbe(async () => 'down')
+      host.failWith = { text: UNREACHABLE, failure: network }
+      await manager.sendMessage(conversation.id, 'count the files', { queueId: 'q-first' })
+      await waitFor(() => manager.networkWait(conversation.id) !== null)
+      await manager.sendMessage(conversation.id, 'and the folders', { queueId: 'q-second' })
+      host.failWith = null
+      manager.abort(conversation.id, { keepQueue: true })
+      expect(manager.networkWait(conversation.id)).toBeNull()
+      await waitFor(() => getAgentInput(db, conversation.id, 'q-second')?.status !== 'pending' && !manager.isBusy(conversation.id))
+      expect(getAgentInput(db, conversation.id, 'q-second')?.status).toBe('delivered')
     })
 
     it('every mission retries once when the network is back; a second loss is the person\'s', async () => {

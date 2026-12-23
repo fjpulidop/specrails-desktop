@@ -64,7 +64,7 @@ function cleanName(value: unknown): string {
   if (text.length > CHAIN_LIMITS.name) refuse('too-long', `The name of a chain is longer than ${CHAIN_LIMITS.name} characters`)
   return text
 }
-function cleanEngine(value: unknown): ChainEngine | undefined {
+export function cleanEngine(value: unknown): ChainEngine | undefined {
   if (value === undefined || value === null) return undefined
   const engine = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined
   const short = (text: unknown): string | undefined => typeof text === 'string' && text.trim() && text.trim().length <= CHAIN_LIMITS.text ? text.trim() : undefined

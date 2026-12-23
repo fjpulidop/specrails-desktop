@@ -305,7 +305,9 @@
     "travelsMore": "Las misiones de los proyectos que compartes, con todo lo que se ha dicho en ellas, y cuánto gasta cada ordenador por día ahora llegan también a tus otros ordenadores. Hasta ahora se quedaban en este. Si dejas de compartir aquí un proyecto, lo suyo deja de salir desde ese momento.",
     "unusable": "Parte de lo que hay guardado en la nube no es válido y no se usa aquí: {{items}}. Lo que había en este ordenador sigue como estaba.",
     "unusableBy": "Parte de lo que {{computer}} ha guardado en la nube no es válido y no se usa aquí: {{items}}. Lo que había en este ordenador sigue como estaba.",
-    "andMore": "{{names}} y {{more}} más"
+    "andMore": "{{names}} y {{more}} más",
+    "order": "Pedido desde {{computer}}: {{what}}.",
+    "orderPhone": "Pedido desde tu teléfono {{computer}}: {{what}}."
   },
   "elsewhere": {
     "mark": "Construyéndose en {{computer}}",
@@ -314,6 +316,7 @@
     "seen": "Visto {{when}}",
     "waitsForYou": "Te espera en {{computer}}",
     "noteSpec": "Esta Spec se está construyendo en {{computer}}. Aquí puedes leerla; para cambiarla, ve allí o sigue en este ordenador.",
+    "noteSpecStopped": "Esta Spec está parada en {{computer}}. Aquí puedes leerla; para cambiarla, ve allí o sigue en este ordenador.",
     "noteChain": "La cadena {{chain}} se está construyendo en {{computer}}. Aquí puedes leerla; para cambiarla, ve allí o sigue en este ordenador.",
     "noteSpecLeft": "Esta Spec la estaba construyendo {{computer}}, que ya no es uno de tus ordenadores. Aquí puedes leerla; para cambiarla, sigue en este ordenador.",
     "noteChainLeft": "La cadena {{chain}} la estaba construyendo {{computer}}, que ya no es uno de tus ordenadores. Aquí puedes leerla; para cambiarla, sigue en este ordenador.",
@@ -353,6 +356,141 @@
     "comesChain": "{{spec}} viene con ella, y también toda su cadena ({{chain}}).",
     "confirmMemory": "Aquí el agente parte de los mensajes, no de su memoria exacta.",
     "confirmFiles": "Los cambios sin commitear se quedan en ese ordenador."
+  },
+  "orders": {
+    "title": "Órdenes de tus otros ordenadores",
+    "body": "Un ordenador que actives aquí puede hacer trabajar a este: construir y parar Specs, contestar lo que piden, entregarlas, lanzar cadenas y escribir en misiones. Al principio están todos desactivados.",
+    "notYet": "La nube todavía no lleva órdenes entre ordenadores. Hasta entonces, cada ordenador solo hace lo que le pides en él.",
+    "nobody": "No hay ningún otro ordenador en tu cuenta.",
+    "accept": "Aceptar órdenes de {{computer}}",
+    "on": "Este ordenador hace lo que pidas desde allí.",
+    "off": "Este ordenador no hace nada de lo que pidas desde allí.",
+    "needsLetters": "Antes, compara las letras de los dos ordenadores.",
+    "acceptTitle": "¿Aceptar órdenes de {{computer}}?",
+    "acceptBody": "Quien use {{computer}} podrá construir, parar, contestar, entregar y descartar Specs en este ordenador, lanzar y pausar sus cadenas y escribir a los agentes de sus misiones. El trabajo lo hacen los agentes de este ordenador y cuenta en su gasto.",
+    "acceptCommands": "Al lanzar desde allí, aquí se aceptan también los comandos del proyecto que ya habías aceptado allí.",
+    "acceptNever": "Desde allí no se puede fusionar nada ni cambiar ningún ajuste, regla o límite.",
+    "acceptConfirm": "Aceptar sus órdenes",
+    "compare": {
+      "action": "Comparar las letras…",
+      "title": "Comparar las letras con {{computer}}",
+      "body": "En {{computer}}, abre Ajustes > Perfiles y elige comparar las letras con este ordenador. Los dos tienen que enseñar las mismas.",
+      "differ": "Si no son las mismas, no sigas: alguien podría estar en medio. Quita {{computer}} de tus ordenadores.",
+      "compared": "Letras comparadas en este ordenador"
+    },
+    "history": {
+      "title": "Lo que se ha pedido entre ordenadores",
+      "body": "De los últimos 90 días. Lo que decía un mensaje no se guarda.",
+      "empty": "Todavía no se ha pedido nada.",
+      "more": "Ver anteriores",
+      "to": "A {{computer}}",
+      "from": "Desde {{computer}}"
+    },
+    "cancel": "Cancelar",
+    "cancelLabel": "Cancelar: {{what}}",
+    "when": "{{when}}, {{state}}",
+    "something": "Algo que esta versión no conoce",
+    "kind": {
+      "check": "Ver qué falta para construir: {{item}}",
+      "spec": {
+        "start": "Construir {{item}}",
+        "stop": "Parar {{item}}",
+        "answer": "Contestar un cambio propuesto de {{item}}",
+        "deliver": "Entregar {{item}}",
+        "discard": "Descartar {{item}}"
+      },
+      "chain": {
+        "launch": "Lanzar la cadena {{item}}",
+        "hold": "Pausar la cadena {{item}}"
+      },
+      "mission": {
+        "send": "Escribir en la misión {{item}}",
+        "card": "Contestar una pregunta de la misión {{item}}",
+        "stop": "Interrumpir al agente de la misión {{item}}"
+      }
+    },
+    "state": {
+      "sending": "Sin enviar todavía: sale cuando haya conexión",
+      "waiting": "Esperando a {{computer}}, hasta las {{time}}",
+      "running": "{{computer}} está con ello",
+      "runningHere": "Este ordenador está con ello",
+      "done": "Hecho",
+      "refused": "No se ha hecho",
+      "failed": "Ha fallado",
+      "unknown": "No se sabe cómo terminó: míralo antes de volver a pedirlo",
+      "expired": "{{computer}} no estaba",
+      "notSent": "No se pudo enviar, así que no se pidió nada",
+      "cancelled": "Cancelado"
+    },
+    "why": {
+      "not_opened": "El ordenador que lo recibió no pudo abrirlo: compara en él las letras de los dos ordenadores.",
+      "bad_order": "El ordenador que lo recibió no lo entendió. Puede que los dos tengan versiones distintas de Specrails.",
+      "clock": "Los relojes de los dos ordenadores no coinciden. Revisa la hora en los dos.",
+      "expired": "Llegó demasiado tarde.",
+      "out_of_order": "Antes de que llegara ya se había hecho algo que pediste después.",
+      "not_accepted": "El ordenador que lo recibió no acepta órdenes del que lo envió. Se activa allí, en Ajustes > Perfiles.",
+      "too_many": "Se habían pedido demasiadas cosas en la última hora.",
+      "project_closed": "Ese proyecto no está abierto en el ordenador que lo recibió.",
+      "not_there": "El ordenador que lo recibió todavía no lo tiene.",
+      "elsewhere": "Lo tiene otro ordenador.",
+      "interrupted": "Specrails se cerró allí antes de empezar. No se hizo nada.",
+      "changed": "Ya no estaba como lo habías visto. Míralo otra vez y vuelve a pedirlo si todavía lo quieres.",
+      "not_to_start": "Allí solo puede empezar una Spec guardada o parada, o una cadena que esté esperando.",
+      "more_comes": "Va con toda su cadena. Lanza la cadena en su lugar.",
+      "commands": "Ejecutaría comandos que nadie ha aceptado en el ordenador que lo recibió. Acéptalos allí.",
+      "agent": "El agente no está instalado allí o tiene la sesión cerrada.",
+      "repository": "Uno de sus repositorios no está en el ordenador que lo recibió.",
+      "fetch": "No se pudo poner al día allí su repositorio.",
+      "base_branch": "La rama de la que parte no está en el repositorio remoto.",
+      "findings": "La revisión encontró otra cosa que lo bloquea.",
+      "only_there": "Eso sale de Specrails, así que solo se contesta en el ordenador que lo tiene.",
+      "built_alone": "Está construyendo una Spec sin nadie delante. Para la Spec en su lugar.",
+      "limit": "Se ha agotado un límite de gasto de ese ordenador.",
+      "other": "Allí se ha rechazado."
+    },
+    "byOrder": "Enviado desde {{computer}}",
+    "there": {
+      "ask": "Desde aquí puedes pedir a {{computer}}",
+      "howToAllow": "Para contestar desde aquí, acepta en {{computer}} las órdenes de este ordenador, en Ajustes > Perfiles.",
+      "stop": "Pararla allí…",
+      "stopTitle": "¿Dejar de construirla en {{computer}}?",
+      "stopBody": "Su agente se interrumpe. Lo que ha hecho se queda allí, y puede seguir desde ahí más adelante.",
+      "again": "Volver a construirla allí…",
+      "launch": "Lanzarla allí",
+      "hold": "Pausarla allí",
+      "interrupt": "Interrumpir a su agente",
+      "message": "Mensaje para su agente en {{computer}}",
+      "send": "Enviar a {{computer}}",
+      "asks": "Su agente te pregunta",
+      "dismissCard": "Ninguna de estas"
+    },
+    "where": {
+      "title": "Dónde",
+      "here": "Este ordenador",
+      "now": "Encendido ahora",
+      "notCompared": "Antes, compara las letras de los dos ordenadores en Ajustes > Perfiles.",
+      "older": "No ha dicho si acepta órdenes. Puede que tenga una versión anterior de Specrails.",
+      "notAccepting": "No acepta órdenes de este ordenador. Se activa allí, en Ajustes > Perfiles.",
+      "noProject": "No tiene abierto este proyecto.",
+      "asking": "Preguntando a {{computer}} qué tiene…",
+      "noAnswer": "{{computer}} no ha contestado. Si la lanzas, empieza cuando vuelva ese ordenador, dentro de la próxima hora.",
+      "again": "Preguntar otra vez",
+      "nothingMissing": "Tiene todo lo que necesita este proyecto.",
+      "lacks": "Falta allí: {{names}}.",
+      "unchecked": "Algunas comprobaciones no han terminado allí a tiempo, así que puede faltar algo más.",
+      "places": "Specs que construye sin nadie delante: {{taken}} de {{total}}.",
+      "full": "Está construyendo todas las que puede a la vez: esta espera allí su turno.",
+      "item": {
+        "missing": "Todavía no ha llegado a ese ordenador.",
+        "here": "Ya la tiene ese ordenador."
+      },
+      "noAgent": "Ahora mismo no puede trabajar allí ningún agente. Instala uno o inicia su sesión en ese ordenador.",
+      "agent": "Agente",
+      "alone": "Allí se construye sin nadie delante y cuenta en el gasto de ese ordenador.",
+      "begun": "{{computer}} deja de construirla en cuanto se entere. Lo que aún no hubiera subido se queda en él. Allí se sigue desde lo último que se subió.",
+      "begunHere": "Este ordenador deja de construirla. Lo que aún no hubiera subido se queda aquí, para que decidas. Allí se sigue desde lo último que se subió.",
+      "confirm": "Lanzar en {{computer}}"
+    }
   },
   "item": {
     "titled": "{{name}} «{{title}}»",
@@ -421,6 +559,10 @@
     "numbers_taken": "Hay Specs en marcha con números que otro ordenador ya ha usado. Termínalas o ciérralas e inténtalo otra vez.",
     "cannot_choose": "Ese texto ya no tiene un sitio al que volver. Puedes copiarlo y cerrar el cambio.",
     "opening": "Se está abriendo otro perfil en este ordenador. Inténtalo de nuevo cuando termine.",
-    "spec": "Esta Spec no admite ahora ese cambio."
+    "spec": "Esta Spec no admite ahora ese cambio.",
+    "not_compared": "Antes, compara las letras de los dos ordenadores en Ajustes > Perfiles.",
+    "not_yet": "La nube todavía no lleva órdenes entre ordenadores.",
+    "nothing_asked": "Ha cambiado desde que lo miraste. Míralo otra vez y vuelve a pedirlo si todavía lo quieres.",
+    "too_many_orders": "Ya hay demasiadas cosas esperando a ese ordenador. Cancela una o espera a que vuelva."
   }
 }

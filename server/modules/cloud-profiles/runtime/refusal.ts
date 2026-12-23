@@ -7,7 +7,7 @@ export class CloudError extends Error { constructor(readonly code: CloudErrorCod
 /** `comes`: all that would come now with that mission, or with that Spec, for the person to be asked again. Nothing of it was taken. */
 export class MoreComes extends CloudError { constructor(readonly comes: readonly ComesWithMission[], computer: string) { super('more_comes', 'More comes with it than what was said.', computer ? [computer] : []) } }
 
-const SAME_WORD: ReadonlySet<string> = new Set<CloudErrorCode>(['signed_out', 'not_invited', 'letters_differ', 'only_key', 'no_recovery', 'wrong_recovery_code', 'recovery_damaged', 'profile_exists', 'too_many_profiles', 'not_found'])
+const SAME_WORD: ReadonlySet<string> = new Set<CloudErrorCode>(['signed_out', 'not_invited', 'letters_differ', 'only_key', 'no_recovery', 'wrong_recovery_code', 'recovery_damaged', 'profile_exists', 'too_many_profiles', 'too_many_orders', 'not_found'])
 /** Null for what is not of the cloud, or nobody foresaw. */
 export function refusalOf(error: unknown): { code: CloudErrorCode; detail: string; details?: string[] } | null {
   if (error instanceof CloudError) return { code: error.code, detail: error.detail, ...(error.details ? { details: error.details } : {}) }

@@ -326,6 +326,13 @@
       "missionArchived": "Sa mission a été archivée ou supprimée : personne ne la construisait. Son travail est resté où il était : restaurez la mission et relancez-la, ou relancez-la simplement et une nouvelle mission la construira."
     }
   },
+  "stopBuild": {
+    "action": "Arrêter de la construire…",
+    "title": "Arrêter de la construire ?",
+    "body": "Son agent est interrompu. Ce qu’il a fait reste, et vous pourrez repartir de là plus tard.",
+    "confirm": "Arrêter",
+    "reason": "Vous l’avez arrêtée."
+  },
   "log": {
     "heading": "Ce qu’a fait le superviseur",
     "earlier_one": "{{count}} ligne précédente",

@@ -326,6 +326,13 @@
       "missionArchived": "Its mission was archived or deleted, so nobody was building it. Its work is where it was: restore the mission and launch it again, or just launch it again and a new mission builds it."
     }
   },
+  "stopBuild": {
+    "action": "Stop building…",
+    "title": "Stop building it?",
+    "body": "Its agent is interrupted. What it did stays, and you can go on from it later.",
+    "confirm": "Stop",
+    "reason": "You stopped it."
+  },
   "log": {
     "heading": "What the supervisor did",
     "earlier_one": "{{count}} earlier line",

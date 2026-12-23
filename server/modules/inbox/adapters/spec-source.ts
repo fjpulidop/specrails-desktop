@@ -1,10 +1,10 @@
-import { deliveryGaps, nextReview, pendingAmendments, undeliveredChanges, type SpecRecord } from '../../specs/domain/spec-record'
+import { pendingAmendments, type SpecRecord } from '../../specs/domain/spec-record'
 import type { Buildable } from '../../specs/domain/spec-ownership'
 import { listSpecRecords } from '../../specs/runtime/spec-record-store'
 import { chainViews } from '../../harness/runtime/chain-service'
-import { proofsNotAccepted, type BuildEnv } from '../../harness/runtime/build-service'
+import type { BuildEnv } from '../../harness/runtime/build-service'
+import { deliveryWaiting } from '../../harness/runtime/delivery-waiting'
 import { railRows, type ConversationFactsReader } from '../../harness/runtime/rail-view'
-import { readStoredVerification } from '../../harness/runtime/spec-workspace'
 import { inboxItemId, oneLine, type InboxItem, type LimitWaiting } from '../domain'
 
 /**
@@ -39,20 +39,6 @@ const base = (handle: SpecInboxHandle, record: SpecRecord) => ({
   action: 'open-spec' as const, subjectId: String(record.id),
 })
 
-function deliveryWaiting(handle: SpecInboxHandle, record: SpecRecord): InboxItem['delivery'] | null {
-  // Building with the person, or delivered with work done since that has not gone out yet.
-  const redelivery = record.state === 'delivered' && !!record.delivery?.candidateHash
-  if ((record.state !== 'building' && !redelivery) || (record.mode ?? 'live') !== 'live') return null
-  if (record.conversationId && handle.facts?.(record.conversationId, record.savedAt ?? record.createdAt)?.turnLive) return null
-  const standing = readStoredVerification(handle.env.projectHome, record.id).standing
-  if (!standing) return null
-  if (redelivery && !undeliveredChanges(record, standing.candidateHash)) return null
-  const gaps = deliveryGaps(record, standing.candidateHash, standing, proofsNotAccepted(handle.env, record))
-  if (gaps.length === 0) return { waits: 'word' }
-  if (nextReview(record) === 'exhausted' && gaps.every(gap => gap.kind === 'findings')) return { waits: 'findings', findings: gaps.flatMap(gap => gap.refs ?? []) }
-  return null
-}
-
 /**
  * What waits behind a spending limit that is used up, in one project: its rails as the
  * harness shows them while a limit is spent (`paused-limit`), and the chains whose
@@ -81,12 +67,12 @@ function askedBy(handle: SpecInboxHandle, record: SpecRecord, nowIso: string): I
       amendment: { id: amendment.id, change: amendment.change, criterionId: amendment.criterionId, ...(amendment.after ? { text: amendment.after } : {}), reason: amendment.reason },
     })
   }
-  const delivery = deliveryWaiting(handle, record)
-  if (delivery) {
-    const standing = readStoredVerification(handle.env.projectHome, record.id).standing
+  const waiting = deliveryWaiting(handle.env, handle.facts, record)
+  if (waiting) {
+    const { content, ...delivery } = waiting
     items.push({
       ...base(handle, record), id: inboxItemId(handle.project.id, 'delivery', String(record.id)), kind: 'delivery',
-      detail: null, at: record.updatedAt ?? nowIso, version: `delivery:${delivery.waits}:${standing?.candidateHash ?? ''}`,
+      detail: null, at: record.updatedAt ?? nowIso, version: `delivery:${delivery.waits}:${content}`,
       delivery,
     })
   }

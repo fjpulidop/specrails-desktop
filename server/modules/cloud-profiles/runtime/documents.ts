@@ -12,6 +12,7 @@ import { asIfNotLeft, leftAlone } from '../domain/left-alone'
 import { chainsWithoutRepeats, mergeDocument, sameContent, takeTheirs } from '../domain/merge'
 import { wrongIn } from '../domain/shapes'
 import type { CloudKeys, ProjectFiles } from '../ports'
+import { isComputerDocument } from './computer-documents'
 import type { CloudStore, StoredDocument, StoredProject, Writes } from './store'
 
 const NOTHING_DONE: SpecProgress = { workedMs: 0, spentUsd: null, turns: 0 }
@@ -27,6 +28,8 @@ export interface Desired { name: string; content: Json; stored: StoredDocument |
 export interface DocumentsDeps {
   store: CloudStore
   keys: CloudKeys
+  /** What this computer says of itself in that profile (`computer-documents.ts`). */
+  computer: (profileId: string) => Array<{ name: string; content: Json }>
   files: (projectId: string) => ProjectFiles
   preferences: { read(): JsonObject; write(content: JsonObject): void }
   notice: (notice: CloudNotice) => void
@@ -132,13 +135,15 @@ export function createDocuments(deps: DocumentsDeps) {
   }
   /** Everything of a profile that this computer has. Of a project that is not open, or cannot be read, nothing. */
   function readAll(profileId: string): Desired[] {
-    const others = [...keys.trustDocuments(), ...(keepsPreferences(profileId) ? [{ name: PREFERENCES_NAME, content: deps.preferences.read() as Json }] : [])]
+    const others = [...keys.trustDocuments(), ...deps.computer(profileId), ...(keepsPreferences(profileId) ? [{ name: PREFERENCES_NAME, content: deps.preferences.read() as Json }] : [])]
     return [...others.map(document => ({ ...document, stored: store.document(profileId, document.name) })), ...open(profileId).flatMap(readProject)]
   }
+  /** Of the ones about the computers and whom to trust, those that this one writes. */
+  const isWrittenHere = (profileId: string, name: string): boolean => [...keys.trustDocuments(), ...deps.computer(profileId)].some(document => document.name === name)
   /** Changes when anything of a profile may have changed here. */
   function standing(profileId: string): string {
     const print = ({ projectId }: OpenProject): string => { try { return deps.files(projectId).fingerprint() } catch (error) { return messageOf(error) } }
-    return JSON.stringify([keys.trustDocuments(), keepsPreferences(profileId) && deps.preferences.read(), open(profileId).map(project => [project.id, print(project)])])
+    return JSON.stringify([keys.trustDocuments(), deps.computer(profileId), keepsPreferences(profileId) && deps.preferences.read(), open(profileId).map(project => [project.id, print(project)])])
   }
 
   // ── Making them have what arrives ────────────────────────────────────────────────────────
@@ -291,6 +296,7 @@ export function createDocuments(deps: DocumentsDeps) {
     if (place?.kind === 'meta' && content !== null && before?.owed && before.content === null) { store.saveDocument(profileId, { ...before, rev, changedAt, writes, fresh: true }); return }
     let applied = false
     if (record.name.startsWith('trust/')) { if (record.content !== null) keys.learnTrust(record.name, record.content); applied = true }
+    else if (isComputerDocument(record.name)) applied = true
     else if (record.name === PREFERENCES_NAME) {
       if (keepsPreferences(profileId) && record.content !== null) {
         const mine = deps.preferences.read(), { content, conflicts, replaced } = mergeDocument('preferences', ground, mine, record.content)
@@ -316,7 +322,7 @@ export function createDocuments(deps: DocumentsDeps) {
   function atRest(profileId: string, { name, recordId, content }: Pick<StoredDocument, 'name' | 'recordId' | 'content'>): Json | null {
     const here = keys.deviceId(), place = parseDocumentName(name), project = place && store.project(place.cloudProjectId)
     if (!here || !project || project.projectId || content === null) return null
-    if (place.kind === 'mission') { const { workingSince, ...mission } = content as unknown as MissionDocument; return workingSince && deps.isOurs(mission.home) ? mission as unknown as Json : null }
+    if (place.kind === 'mission') { const { workingSince, asks, ...mission } = content as unknown as MissionDocument; return (workingSince || asks) && deps.isOurs(mission.home) ? mission as unknown as Json : null }
     if (place.kind !== 'spec' || !deps.isHere(profileId, recordId)) return null
     const { progress = {}, record, rail } = content as unknown as SpecDocument
     const next = Object.fromEntries(Object.entries(progress).map(([computer, part]) => [computer, deps.isOurs(computer) && isGoingOn(part) ? whatItDid(part) : part]))
@@ -452,5 +458,5 @@ export function createDocuments(deps: DocumentsDeps) {
 
   const wentWithItsSpec = (profileId: string, name: string): boolean => !!followers.get(profileId)?.has(name)
 
-  return { open, trouble, isUsable, leaveOutUnusable, underWay, filesOf, within, readAll, standing, expect, takesAPlace, wentWithItsSpec, arrive, atRest, rest, forgetGone, catchUp, putBack, tidy, letGo, isStranger, labelOf, known, renamed }
+  return { open, trouble, isUsable, isWrittenHere, leaveOutUnusable, underWay, filesOf, within, readAll, standing, expect, takesAPlace, wentWithItsSpec, arrive, atRest, rest, forgetGone, catchUp, putBack, tidy, letGo, isStranger, labelOf, known, renamed }
 }

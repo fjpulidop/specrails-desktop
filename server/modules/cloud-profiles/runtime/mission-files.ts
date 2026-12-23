@@ -17,7 +17,7 @@ import type { DbInstance } from '../../../db'
 import { archiveAgentConversation, softDeleteAgentConversation } from '../../agents/runtime/agent-store'
 import { setMissionHome } from '../../agents/runtime/mission-home'
 import { MISSION_PLAN_KIND, forgetMissionPlan } from '../../missions/runtime/mission-plan'
-import { documentName, type Json, type JsonObject, type LocalName, type MissionDocument, type MissionMessage, type MissionUsage } from '../domain/contract'
+import { documentName, type Json, type JsonObject, type LocalName, type MissionAsk, type MissionDocument, type MissionMessage, type MissionUsage } from '../domain/contract'
 import { sameContent } from '../domain/merge'
 import type { DocumentSource, ProjectComputers, SharedNames } from '../ports'
 import { isObject } from './kept-values'
@@ -34,6 +34,8 @@ export interface MissionFilesDeps {
   working(conversationId: string): string | null
   /** This computer is building a Spec in it. */
   building(conversationId: string): boolean
+  /** The cards that wait for the person in it, made only of its messages and of what was decided of them. */
+  asks?(conversationId: string): MissionAsk[]
   /** What a file attached here is called. Null when it is not there any more. */
   fileName(conversationId: string, attachmentId: string): string | null
   broadcast(message: { type: 'agent_conversation_created' | 'agent_conversation_changed'; conversationId: string }): void
@@ -59,12 +61,12 @@ const GONE_KEY = 'cloud_missions_gone'
 /** The row that marks where a session was continued in another one, and what it says of them. */
 const HANDOFF = 'session-handoff', HANDOFF_STAYS = ['fromSession', 'toSession', 'providerSession', 'dedupeKey']
 
-const DOCUMENT_KEYS = ['title', 'provider', 'model', 'effort', 'createdAt', 'origin', 'originClient', 'archivedAt', 'favoritedAt', 'home', 'workingSince', 'usage', 'messages']
-const MESSAGE_KEYS = ['id', 'role', 'content', 'at', 'delivery', 'turnOrigin', 'surface', 'intent', 'refs', 'files']
+const DOCUMENT_KEYS = ['title', 'provider', 'model', 'effort', 'createdAt', 'origin', 'originClient', 'archivedAt', 'favoritedAt', 'home', 'workingSince', 'asks', 'usage', 'messages']
+const MESSAGE_KEYS = ['id', 'role', 'content', 'at', 'delivery', 'turnOrigin', 'surface', 'byOrder', 'intent', 'refs', 'files']
 
 interface Row { id: string; title: string | null; provider: string; model: string | null; effort: string | null; origin: string | null; client: string | null; archived: string | null; favorited: string | null; deleted: string | null; project: string | null; home: string | null; since: string | null; created: string; updated: string }
 /** `files`: null for what was written here. `delivery`: what the app says of it, `kept` only what its own row does. */
-interface Said { id: string; role: string; content: string; at: string; attachments: string | null; refs: string | null; intent: string | null; origin: string | null; surface: string | null; files: string | null; kept: string | null; delivery: string | null }
+interface Said { id: string; role: string; content: string; at: string; attachments: string | null; refs: string | null; intent: string | null; origin: string | null; surface: string | null; by: string | null; files: string | null; kept: string | null; delivery: string | null }
 
 const without = (value: JsonObject, keys: readonly string[]): JsonObject => Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)))
 const parsed = (text: string | null): Json => { try { return text ? JSON.parse(text) as Json : null } catch { return null } }
@@ -93,7 +95,7 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
   const now = deps.now ?? Date.now
   const ROW = 'id, title, provider, model, reasoning_effort AS effort, origin, origin_client AS client, archived_at AS archived, favorited_at AS favorited, deleted_at AS deleted, pinned_project_id AS project, home_computer AS home, home_working_since AS since, created_at AS created, updated_at AS updated'
   const oneRow = db.prepare(`SELECT ${ROW} FROM agent_conversations WHERE id = ?`), projectRows = db.prepare(`SELECT ${ROW} FROM agent_conversations WHERE pinned_project_id = ? ORDER BY updated_at DESC, id`)
-  const said = db.prepare(`SELECT m.id, m.role, m.content, m.created_at AS at, m.attachment_ids AS attachments, m.context_refs AS refs, m.intent, m.turn_origin AS origin, m.surface, m.remote_files AS files, m.source_delivery_status AS kept, COALESCE(i.status, m.source_delivery_status) AS delivery
+  const said = db.prepare(`SELECT m.id, m.role, m.content, m.created_at AS at, m.attachment_ids AS attachments, m.context_refs AS refs, m.intent, m.turn_origin AS origin, m.surface, m.by_order AS by, m.remote_files AS files, m.source_delivery_status AS kept, COALESCE(i.status, m.source_delivery_status) AS delivery
     FROM agent_messages m LEFT JOIN agent_inputs i ON i.message_id = m.id AND i.status <> 'pending' WHERE m.conversation_id = ? ORDER BY m.created_at, m.rowid`)
   // As the supervisor counts them (`railTotals` in `server/index.ts`): the turns and the time are of its agent, the spend is all there is.
   const used = db.prepare("SELECT COUNT(*) AS runs, COALESCE(SUM(surface IN ('agent-chat', 'flow')), 0) AS turns, COALESCE(SUM(CASE WHEN surface IN ('agent-chat', 'flow') THEN duration_ms END), 0) AS worked, SUM(total_cost_usd) AS spent FROM agent_invocations WHERE conversation_id = ? AND finished_at IS NOT NULL")
@@ -161,12 +163,12 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
     return told?.files ?? (listOf(message.attachments) as string[]).flatMap(attachment => { try { return deps.fileName(id, attachment) ?? [] } catch { return [] } })
   }
   function leavingMessage(id: string, message: Said, told: MissionMessage | undefined): MissionMessage {
-    const { role, at, origin, surface } = message, delivery = leavingDelivery(message), intent = leavingIntent(message.intent), refs = leavingRefs(message.refs), files = filesOf(id, message, told)
+    const { role, at, origin, surface, by } = message, delivery = leavingDelivery(message), intent = leavingIntent(message.intent), refs = leavingRefs(message.refs), files = filesOf(id, message, told)
     return {
       // What a newer Specrails added is not lost by passing through here.
       ...(told ? without(told as unknown as JsonObject, MESSAGE_KEYS) : {}),
       id: message.id, role: role as MissionMessage['role'], content: leavingText(message), at,
-      ...(delivery ? { delivery } : {}), ...(origin ? { turnOrigin: origin as MissionMessage['turnOrigin'] } : {}), ...(surface === 'mcp' ? { surface } : {}),
+      ...(delivery ? { delivery } : {}), ...(origin ? { turnOrigin: origin as MissionMessage['turnOrigin'] } : {}), ...(surface === 'mcp' ? { surface } : {}), ...(by ? { byOrder: by } : {}),
       ...(intent.length ? { intent } : {}), ...(refs.length ? { refs } : {}), ...(files.length ? { files } : {}),
     }
   }
@@ -178,12 +180,14 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
     const elsewhere = isElsewhere(row), since = elsewhere ? row.since : toldWorking(row.id), told = new Map((before?.messages ?? []).map(message => [message.id, message]))
     // Each computer tells its own part. What this one told under another identity is in what it tells now.
     const mine = usedHere(row.id) ?? before?.usage?.[here], usage = { ...Object.fromEntries(Object.entries(before?.usage ?? {}).filter(([id]) => !computers.isHere(id))), ...(mine ? { [here]: mine } : {}) }
+    // What waits there is for that computer to say. Nothing does while its agent works, nor once it is archived.
+    const asks = elsewhere ? before?.asks : since || row.archived || computers.isLeaving?.() || !computers.carriesOrders?.() ? undefined : deps.asks?.(row.id)
     return {
       ...(before ? without(before as unknown as JsonObject, DOCUMENT_KEYS) : {}),
       title: row.title, provider: row.provider, model: row.model, createdAt: row.created, home: elsewhere ? row.home! : here,
       ...(row.effort ? { effort: row.effort } : {}), ...(row.origin === 'mcp' ? { origin: 'mcp' as const } : {}), ...(row.client ? { originClient: row.client } : {}),
       ...(row.archived ? { archivedAt: row.archived } : {}), ...(row.favorited ? { favoritedAt: row.favorited } : {}),
-      ...(since ? { workingSince: since } : {}), ...(Object.keys(usage).length ? { usage } : {}),
+      ...(since ? { workingSince: since } : {}), ...(asks?.length ? { asks } : {}), ...(Object.keys(usage).length ? { usage } : {}),
       messages: saidIn(row.id).map(message => leavingMessage(row.id, message, told.get(message.id))),
     }
   }
@@ -205,14 +209,14 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
 
   // ── A mission that arrives ───────────────────────────────────────────────────────────────
 
-  const insert = db.prepare(`INSERT INTO agent_messages (id, conversation_id, role, content, created_at, context_refs, intent, turn_origin, surface, remote_files, source_delivery_status)
-    VALUES (@id, @mission, @role, @content, @at, @refs, @intent, @origin, @surface, @files, @kept) ON CONFLICT (id) DO NOTHING`)
+  const insert = db.prepare(`INSERT INTO agent_messages (id, conversation_id, role, content, created_at, context_refs, intent, turn_origin, surface, by_order, remote_files, source_delivery_status)
+    VALUES (@id, @mission, @role, @content, @at, @refs, @intent, @origin, @surface, @by, @files, @kept) ON CONFLICT (id) DO NOTHING`)
   // The search index is made again when its text is written, also the same one: it is written only when it is another.
   const rewrite = db.prepare('UPDATE agent_messages SET role = ?, content = ? WHERE id = ? AND conversation_id = ?')
-  const annotate = db.prepare('UPDATE agent_messages SET created_at = @at, context_refs = @refs, intent = @intent, turn_origin = @origin, surface = @surface, remote_files = @files, source_delivery_status = @kept WHERE id = @id AND conversation_id = @mission')
+  const annotate = db.prepare('UPDATE agent_messages SET created_at = @at, context_refs = @refs, intent = @intent, turn_origin = @origin, surface = @surface, by_order = @by, remote_files = @files, source_delivery_status = @kept WHERE id = @id AND conversation_id = @mission')
   /** `remote_files` is never null in what another computer wrote: that is how it is known that the person did not write it here. */
   function entering(id: string, message: MissionMessage, mine: Said | undefined): Omit<Said, 'attachments' | 'delivery'> {
-    const { role, content, at, delivery, turnOrigin, surface, intent, refs, files } = message
+    const { role, content, at, delivery, turnOrigin, surface, byOrder, intent, refs, files } = message
     // What has not changed stays as this computer says it.
     const asItWas = (local: Json[], travelled: Json | undefined): boolean => !!mine && sameContent(local, travelled ?? [])
     return {
@@ -220,6 +224,8 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
       refs: asItWas(leavingRefs(mine?.refs ?? null), refs) ? mine!.refs : refs?.length ? JSON.stringify(refs.map(enteringRef)) : null,
       intent: asItWas(leavingIntent(mine?.intent ?? null), intent) ? mine!.intent : intent ? JSON.stringify(intent) : null,
       origin: turnOrigin && ['user', 'subagent', 'system'].includes(turnOrigin) ? turnOrigin : null, surface: surface === 'mcp' ? surface : null,
+      // Who sent what was written into this one is said here: were it lost on the way back, it would pass for what the person said in front of it.
+      by: mine && mine.files === null ? mine.by : byOrder ?? null,
       files: mine && mine.files === null ? null : JSON.stringify(files ?? []), kept: mine && leavingDelivery(mine) === delivery ? mine.kept : delivery ?? null,
     }
   }
@@ -364,7 +370,7 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
     write(local, content) { if (content === null) remove(idOf(local)); else enter(idOf(local), content as unknown as MissionDocument) },
     fingerprint() {
       const here = computers.here()
-      return here ? [here, ...[...versions()].map(([id, version]) => { const since = toldWorking(id); return since ? `${id}:${since}:${minuteOf(since)}` : version })].join('\n') : ''
+      return here ? [here, String(!!computers.carriesOrders?.()), ...[...versions()].map(([id, version]) => { const since = toldWorking(id); return since ? `${id}:${since}:${minuteOf(since)}` : version })].join('\n') : ''
     },
   }
 }

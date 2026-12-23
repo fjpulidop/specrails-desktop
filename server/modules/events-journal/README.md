@@ -22,7 +22,7 @@ at boot by [server/index.ts](../../index.ts), and read by [v2/tools/wait.ts](../
 `seq` (AUTOINCREMENT, never reused), `at`, `project_id`, `ref_kind` + `ref_id`, `kind`, the domain
 `status` word, `prev_status`, `hold`, `attention` (question, approval, review, failed, blocked,
 budget — null when nobody has to act), `settled`, short untrusted `title`/`detail`, and small
-`data`. `classifyMessage` writes three kinds:
+`data`. `classifyMessage` writes the first three kinds:
 
 - `spec.status` from `ticket_created` / `ticket_updated` / `ticket_deleted`; `data.version` is the
   Spec's content fingerprint, so a content edit that keeps the status is still a new row.
@@ -30,6 +30,8 @@ budget — null when nobody has to act), `settled`, short untrusted `title`/`det
   (app-global, `project_id` null; path, Git phase and percent in `data`).
 - `mission.turn` from the agent conversation frames (turn started, done, failed, waiting for the
   network, paused at a provider limit with its resume time).
+- `order.status` when something asked of another computer changes (`ref_kind` `order`; written by
+  [order-events.ts](../../mcp/v2/core/order-events.ts), `project_id` of the project it is about). It never has `attention`.
 
 `events_journal_meta` holds the `epoch` (cursors from another database are recognized) and the
 compaction high-water mark.

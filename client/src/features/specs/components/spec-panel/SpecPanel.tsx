@@ -15,7 +15,7 @@
 
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ExternalLink, GitBranch, Link2, Loader2, MessageSquare, Play, SlidersHorizontal, TrainTrack, Unlink, UserRound } from 'lucide-react'
+import { ExternalLink, GitBranch, Link2, Loader2, MessageSquare, Play, SlidersHorizontal, Square, TrainTrack, Unlink, UserRound } from 'lucide-react'
 import { RailTrack } from '../../../../components/brand/RailTrack'
 import { Button } from '../../../../components/ui/button'
 import { ConfirmDialog } from '../../../../components/ui/confirm-dialog'
@@ -25,6 +25,7 @@ import { openExternalUrl } from '../../../../lib/tauri-shell'
 import { cn } from '../../../../lib/utils'
 import { PRIMARY_ACTION, RunPrimaryButton } from '../../../missions/components/run-primary'
 import { BuiltElsewhereMark, BuiltElsewhereNote } from '../../../cloud-profiles/components/BuiltElsewhere'
+import { OrdersAbout } from '../../../cloud-profiles/components/OrderStatus'
 import { useHasLeft, useLastSeen } from '../../../cloud-profiles/hooks/useLastSeen'
 import { useSpecBuiltElsewhere } from '../../hooks/useBuiltElsewhere'
 import { useChainOfSpec } from '../../hooks/useSpecChains'
@@ -38,6 +39,7 @@ import { IntentEditor } from './IntentEditor'
 import { SpecHistory } from './SpecHistory'
 import { SpecLaunchDialog } from './SpecLaunchDialog'
 import { SpecRepositories } from './SpecRepositories'
+import { SpecOrders } from './SpecOrders'
 import { SpecPersonTasks } from './SpecPersonTasks'
 import { SpecProgressLine } from './SpecProgressLine'
 import { StandingPill } from './StandingPill'
@@ -79,7 +81,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
   const { record } = standing
   const { busy, run } = useSpecAction(refresh)
   const [launch, setLaunch] = useState<'launch' | 'relaunch' | 'rules' | null>(null)
-  const [confirm, setConfirm] = useState<'discard' | 'take-back' | null>(null)
+  const [confirm, setConfirm] = useState<'discard' | 'stop' | 'take-back' | null>(null)
   const [reason, setReason] = useState('')
   const [chaining, setChaining] = useState(false)
   const inChain = useChainOfSpec(projectId, record.id)
@@ -111,6 +113,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
   }
   const more: OverflowActionItem[] = elsewhere ? [] : [
     ...(record.state === 'building' || record.state === 'saved' || record.state === 'stopped' ? [{ id: 'rules', label: t('actions.rules'), hint: t('actions.rulesHint'), icon: <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />, onSelect: () => setLaunch('rules'), testId: 'spec-action-rules' }] : []),
+    ...(record.state === 'building' ? [{ id: 'stop', label: t('stopBuild.action'), icon: <Square className="h-3.5 w-3.5" aria-hidden />, onSelect: () => setConfirm('stop'), testId: 'spec-action-stop' }] : []),
     ...(untouched && !inChain ? [{ id: 'chain', label: t('chain.add.action'), hint: t('chain.add.hint'), icon: <Link2 className="h-3.5 w-3.5" aria-hidden />, onSelect: () => setChaining(true), testId: 'spec-action-chain' }] : []),
     ...(untouched && inChain && inChain.chain.state !== 'done' ? [{ id: 'unchain', label: t('chain.takeOutAction'), hint: t('chain.takeOutHint'), icon: <Unlink className="h-3.5 w-3.5" aria-hidden />,
       onSelect: () => void run('unchain', () => specApi.changeChain(projectId, inChain.chain.id, { specs: inChain.chain.members.map((member) => member.id).filter((id) => id !== record.id) })), testId: 'spec-action-unchain' }] : []),
@@ -132,7 +135,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
             )}
             {branches.map((branch) => <span key={branch} className="inline-flex min-w-0 items-center gap-1 font-mono"><GitBranch className="h-3 w-3 shrink-0" aria-hidden /><span className="truncate">{branch}</span></span>)}
             <ChainChip projectId={projectId} specId={record.id} />
-            <BuiltElsewhereMark build={elsewhere} />
+            <BuiltElsewhereMark build={elsewhere} isStopped={record.state === 'stopped'} />
           </p>
           <SpecProgressLine standing={standing} there={elsewhere} seen={seen} />
         </div>
@@ -150,6 +153,8 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
       </header>
 
       {(!elsewhere || left) && <SpecPersonTasks projectId={projectId} standing={standing} conversationId={conversationId} readOnly={left} onChanged={refresh} onRelaunch={() => setLaunch('relaunch')} onStarted={started} />}
+      {elsewhere && !left && <SpecOrders projectId={projectId} standing={standing} build={elsewhere} onRelaunch={() => setLaunch('launch')} />}
+      {!elsewhere && <OrdersAbout projectId={projectId} item={`spec/${record.id}`} />}
       {/* Delivered to pull requests of its own: the person merges them here once GitHub lets them in. A Spec of a chain is merged with its chain. */}
       {record.state === 'delivered' && links.pullRequests.length > 0 && !inChain && !elsewhere && <MergeRow projectId={projectId} target={{ spec: record.id }} refreshKey={record.updatedAt} onMerged={refresh} />}
       {/* A Spec of a chain: the chain's pull request is merged from any of its Specs once all finished; until then, it says so. */}
@@ -183,7 +188,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
 
       <SpecHistory key={`${projectId}:${record.id}`} projectId={projectId} specId={record.id} readOnly={!!elsewhere} onChanged={refresh} />
 
-      {elsewhere && <footer className="border-t border-border pt-3"><BuiltElsewhereNote build={elsewhere} onTaken={refresh} /></footer>}
+      {elsewhere && <footer className="border-t border-border pt-3"><BuiltElsewhereNote build={elsewhere} isStopped={record.state === 'stopped'} onTaken={refresh} /></footer>}
       {!elsewhere && record.state === 'saved' && chainOrder && chainOrder.kind !== 'startsChain' && (
         <footer className="border-t border-border pt-3" data-testid="spec-panel-chain-order">
           <p className="text-body text-muted-foreground">{t(`chain.${chainOrder.kind}`, chainOrder)}</p>
@@ -212,11 +217,13 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
         </footer>
       )}
 
-      <SpecLaunchDialog open={launch !== null} onOpenChange={(open) => { if (!open) { setLaunch(null); refresh() } }} projectId={projectId} standing={standing} conversationId={conversationId} purpose={launch ?? 'launch'} onStarted={started} />
+      <SpecLaunchDialog open={launch !== null} onOpenChange={(open) => { if (!open) { setLaunch(null); refresh() } }} projectId={projectId} standing={standing} conversationId={conversationId} purpose={launch ?? 'launch'} holder={elsewhere?.computer} onStarted={started} />
       {consent.dialog}
       <AddToChainDialog open={chaining} onOpenChange={setChaining} projectId={projectId} specId={record.id} specState={record.state} conversationId={record.conversationId ?? null} />
       <ConfirmDialog open={confirm === 'discard'} onOpenChange={(open) => { if (!open) setConfirm(null) }} title={t('discard.confirmTitle')} description={t('discard.confirmBody')} confirmLabel={t('discard.action')}
         onConfirm={() => { setConfirm(null); void run('discard', () => specApi.discard(projectId, record.id)) }} testId="spec-discard-confirm" />
+      <ConfirmDialog open={confirm === 'stop'} onOpenChange={(open) => { if (!open) setConfirm(null) }} title={t('stopBuild.title')} description={t('stopBuild.body')} confirmLabel={t('stopBuild.confirm')}
+        onConfirm={() => { setConfirm(null); void run('stop', () => specApi.stop(projectId, record.id)) }} testId="spec-stop-dialog" confirmTestId="spec-stop-confirm" />
       <ConfirmDialog open={confirm === 'take-back'} onOpenChange={(open) => { if (!open) setConfirm(null) }} title={t('takeBack.confirmTitle')} description={t('takeBack.confirmBody')} confirmLabel={t('actions.takeBack')}
         confirmDisabled={!reason.trim()} onConfirm={() => { setConfirm(null); void run('take-back', () => specApi.takeBack(projectId, record.id, reason.trim())) }} testId="spec-take-back-confirm">
         <input value={reason} onChange={(event) => setReason(event.target.value)} aria-label={t('takeBack.reason')} placeholder={t('takeBack.reasonPlaceholder')} data-testid="spec-take-back-reason"
