@@ -12,6 +12,7 @@ const coreDependencies: Record<string, string[]> = {
   'accounting/domain/cost-attribution.ts': ['../../../util/distribute-int'],
   // Consumption by agent: tokens by kind in one meaning for every provider (pure).
   'accounting/domain/agent-usage.ts': [],
+  'accounting/domain/spend-sum.ts': [],
   'subscription-usage/domain.ts': [],
   'subscription-usage/ports.ts': ['./domain'],
   'subscription-usage/application.ts': ['./domain'],
@@ -30,7 +31,7 @@ const coreDependencies: Record<string, string[]> = {
   'power/index.ts': ['./application', './domain', './ports', './registry'],
   // Cloud profiles: what computers and the cloud say to each other, how two versions become one and how it is sealed.
   'specs/domain/spec-progress.ts': [],
-  'cloud-profiles/domain/contract.ts': ['../../specs/domain/spec-ownership', '../../specs/domain/spec-progress'],
+  'cloud-profiles/domain/contract.ts': ['../../accounting/domain/spend-sum', '../../specs/domain/spec-ownership', '../../specs/domain/spec-progress'],
   'cloud-profiles/domain/encryption.ts': [],
   'cloud-profiles/domain/merge.ts': ['../../specs/domain/spec-record', './contract'],
   'cloud-profiles/ports.ts': ['../specs/domain/spec-ownership', './domain/contract', './domain/encryption'],
@@ -100,7 +101,7 @@ const coreDependencies: Record<string, string[]> = {
   // The Spec as the one record of a piece of work, and what is written from it.
   'specs/domain/spec-record.ts': [],
   // Who may work on a Spec: a port for whoever knows of other computers, and what is so without one.
-  'specs/domain/spec-ownership.ts': ['./spec-record'],
+  'specs/domain/spec-ownership.ts': ['./spec-progress', './spec-record'],
   'specs/domain/spec-markdown.ts': ['./spec-record'],
   'specs/domain/auto-check.ts': ['./spec-record'],
   'specs/domain/spec-delivery.ts': ['./spec-record'],
