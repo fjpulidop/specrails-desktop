@@ -8,6 +8,7 @@
  * so both sides' changes can be told apart and merged.
  */
 import type { Buildable } from '../../specs/domain/spec-ownership'
+import type { SpecProgress } from '../../specs/domain/spec-progress'
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
 export type JsonObject = { [key: string]: Json }
@@ -24,18 +25,20 @@ export const SYNC_INTERVAL_MS = 10_000
  * - `spec`: a card and its Spec (`SpecDocument`), named by number: the server then never lets two computers use the same one.
  * - `chain`: a chain (`SpecChain`), named by its id.
  * - `settings`, `rules`, `instructions`: the project's shareable configuration, one JSON object each.
+ * - `mission`: a mission of the project (`MissionDocument`), named by its id, which is the same on every computer.
+ * - `spend`: what one computer spent in the project in one month (`SpendDocument`), named by the computer and the month. Only that computer writes it.
  * - `preferences`: the app's own (language, theme, agent defaults), kept in the account's oldest profile.
  */
-export type DocumentKind = 'meta' | 'spec' | 'chain' | 'settings' | 'rules' | 'instructions' | 'preferences'
-/** Inside its project: `spec/16`, `chain/K1`, `settings`. */
+export type DocumentKind = 'meta' | 'spec' | 'chain' | 'settings' | 'rules' | 'instructions' | 'mission' | 'spend' | 'preferences'
+/** Inside its project: `spec/16`, `chain/K1`, `settings`, `mission/<uuid>`, `spend/<computer>/2026-12`. */
 export type LocalName = string
 export const PREFERENCES_NAME = 'app/preferences'
 export const documentName = (cloudProjectId: string, local: LocalName): string => `project/${cloudProjectId}/${local}`
 /** `null` for the records that are not a project's or that a newer Specrails wrote. */
 export function parseDocumentName(name: string): { cloudProjectId: string; local: LocalName; kind: DocumentKind; key?: string } | null {
-  const found = /^project\/([0-9a-f-]{36})\/(meta|settings|rules|instructions|spec\/([1-9]\d*)|chain\/(K[1-9]\d*))$/.exec(name)
+  const found = /^project\/([0-9a-f-]{36})\/(meta|settings|rules|instructions|spec\/([1-9]\d*)|chain\/(K[1-9]\d*)|mission\/([0-9a-f-]{36})|spend\/([0-9a-f-]{36}\/\d{4}-\d{2}))$/.exec(name)
   if (!found) return null
-  const key = found[3] ?? found[4]
+  const key = found[3] ?? found[4] ?? found[5] ?? found[6]
   return { cloudProjectId: found[1]!, local: found[2]!, kind: found[2]!.split('/')[0] as DocumentKind, ...(key ? { key } : {}) }
 }
 
@@ -43,7 +46,7 @@ export interface ProjectMeta {
   name: string
   repositories: Array<{ /** The same on every computer; each keeps which of its own repositories it is. */ id: string; name: string; /** Normalised, without credentials. Null when it has no remote. */ remote: string | null; primary: boolean }>
 }
-/** A Spec as it travels. Never in it: conversations (missions stay on their computer), attachments, paths. */
+/** A Spec as it travels. Never in it: attachments, paths. */
 export interface SpecDocument {
   /** One per Spec, whatever its number. */
   uid: string
@@ -57,7 +60,74 @@ export interface SpecDocument {
   rail?: JsonObject
   /** Texts kept beside the record that another computer needs (`delivery.md`, `legacy-description.md`). */
   texts?: { [file: string]: string }
+  /** The mission that defines or builds it. It may not be in the cloud, or be deleted. */
+  mission?: string
+  /** How its build goes, by the computer that says it: each one tells only its own part, and all of them together are the Spec's. */
+  progress?: { [computerId: string]: SpecProgress }
 }
+
+/** What a mission has used on one computer. */
+export interface MissionUsage { workedMs: number; /** Null: its provider does not say what it costs. */ spentUsd: number | null; turns: number }
+export interface MissionMessage {
+  /** The same on every computer. */
+  id: string
+  role: 'user' | 'assistant' | 'system'
+  content: string
+  /** `YYYY-MM-DD HH:MM:SS`, UTC, as the app keeps it. */
+  at: string
+  /** The person's message never got to the agent. Absent: it did. */
+  delivery?: 'interrupted' | 'cancelled'
+  turnOrigin?: 'user' | 'subagent' | 'system'
+  surface?: 'mcp'
+  /** What was decided about the cards in it (`agent_messages.intent`). */
+  intent?: Json
+  /** What it named, of this project only, with its repositories by their shared id. */
+  refs?: Json[]
+  /** The names of the files it had. The files stay on the computer they were attached on. */
+  files?: string[]
+}
+/**
+ * A mission as it travels. Its messages are only added, whoever writes them, so two computers that wrote apart keep all of them.
+ * Never in it: the session of its provider, its sub-agents one by one, the files attached.
+ */
+export interface MissionDocument {
+  title: string | null
+  provider: string
+  model: string | null
+  effort?: string
+  createdAt: string
+  origin?: 'mcp'
+  originClient?: string
+  archivedAt?: string
+  favoritedAt?: string
+  /** The computer that has it: only there something can be said in it. */
+  home: string
+  /** Its agent is working there since. */
+  workingSince?: string
+  usage?: { [computerId: string]: MissionUsage }
+  messages: MissionMessage[]
+}
+/** What was spent in one day, as the computer that spent it counts its days, for one use of one model. */
+export interface SpendRow {
+  /** `YYYY-MM-DD`. */
+  day: string
+  category: string
+  provider: string
+  model: string | null
+  /** Said by the provider. */
+  usd: number
+  /** Worked out by Specrails. It is not in `usd`. */
+  estimatedUsd: number
+  /** How many runs have no cost at all. */
+  unpriced: number
+  runs: number
+  workedMs: number
+  tokensIn: number
+  tokensOut: number
+  cacheRead: number
+  cacheCreate: number
+}
+export interface SpendDocument { rows: SpendRow[] }
 
 /** Content sealed in a record. `content: null` is a deletion; there is no other way to delete. */
 export interface SealedContent {
@@ -138,8 +208,29 @@ export interface ConflictView {
   canChoose: boolean
   at: string
 }
+/**
+ * One of the projects of a profile that is being opened whole.
+ * - `manual`: this app cannot clone it (it has no remote, or it is not on GitHub): the person opens its folder.
+ * - `failed`: `why` and `detail` are the ones of opening it alone.
+ */
+export interface OpeningItem { /** In the cloud. */ id: string; name: string; state: 'waiting' | 'opening' | 'opened' | 'manual' | 'failed'; projectId?: string; why?: CloudErrorCode; detail?: string }
+export interface OpeningView { profileId: string; /** The folder where each copy gets its own. */ folder: string; running: boolean; items: OpeningItem[] }
+/** What the projects of a profile that are open here need and this computer does not have. */
+export interface MissingView {
+  /** Programs every project needs (`git`, `gh`…), by their id in the setup prerequisites. */
+  tools: Array<{ id: string; name: string; why: 'not_installed' | 'signed_out' | 'too_old' }>
+  /** The agents those projects are set to use. */
+  providers: Array<{ id: string; name: string; why: 'not_installed' | 'signed_out' | 'too_old' }>
+  projects: Array<{ projectId: string; name: string; /** Environment variables without a value here. */ variables: string[]; /** Repositories of it that are not on this computer. */ repositories: string[] }>
+}
 /** Something is being built in a cloud project. */
-export interface BuildView { projectId: string; item: Buildable; computer: { id: string; name: string; here: boolean; lastSeenAt: string | null } }
+export interface BuildView {
+  projectId: string
+  item: Buildable
+  computer: { id: string; name: string; here: boolean; lastSeenAt: string | null }
+  /** Of a Spec that another computer builds: what that one says of now, with what all of them have worked and spent in it. */
+  progress?: SpecProgress
+}
 export interface ComputerView { id: string; name: string; platform: string; state: 'pending' | 'approved'; here: boolean; lastSeenAt: string; /** The letters to compare, for one that waits to be let in. */ letters?: string }
 /**
  * A computer of the account that this one gives nothing to, and why.
@@ -168,6 +259,8 @@ export interface CloudView {
   active: string
   /** Which profile each project of this computer is in. A project not listed is local. */
   projects: CloudProjectView[]
+  /** All the projects of a profile are being opened here, or were a moment ago, until the person closes it. */
+  opening: OpeningView | null
   builds: BuildView[]
   conflicts: ConflictView[]
   /** What happened by itself lately and the person should know, newest first. */
@@ -226,6 +319,10 @@ export interface CloudMessage { type: 'desktop.cloud'; cloud: CloudView; timesta
  * | `DELETE /projects/:id` | | out of the cloud, for every computer; each keeps its own copy as a local project |
  * | `POST /conflicts/:id` | `{ keep: 'in-force' or 'other' }` | done also when it was already settled |
  * | `POST /takeover` | `{ projectId, item: Buildable }` | done also when no other computer has it any more |
+ * | `POST /missions/:id/continue` | | this computer goes on with the mission, and with the Spec or the chain it builds. Done also when it was already here |
+ * | `POST /profiles/:id/open` | `{ folder }` | at once: `CloudView.opening` says how it goes. A project this computer already has is linked, not cloned |
+ * | `POST /profiles/:id/open/close` | | the list of what was opened is not needed any more. While it runs, what is left is not opened |
+ * | `GET /profiles/:id/missing` | | `{ missing: MissingView }` |
  *
  * What another computer is building is refused as everywhere else (`OwnershipErrorCode` of `specs/domain/spec-ownership.ts`), and an
  * amendment the app does not take, with the words of `SpecRecordError`. Without a connection all of them answer `offline`

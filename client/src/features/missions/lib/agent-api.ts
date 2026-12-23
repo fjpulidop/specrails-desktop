@@ -29,9 +29,13 @@ export interface AgentConversation {
   origin?: 'mcp'
   /** The MCP client's name when `origin` is `mcp`. */
   origin_client?: string
+  /** Another computer of the person has it: here it can only be read until it is continued here. */
+  elsewhere?: MissionElsewhere
   created_at: string
   updated_at: string
 }
+/** `name` is empty when that computer is not in the account any more. */
+export interface MissionElsewhere { computerId: string; name: string; /** Its agent is working there since. */ workingSince?: string }
 
 /** Server `ContextUsageSnapshot` (server/modules/missions/runtime/mission-context-usage.ts). */
 export interface AgentContextUsage {
@@ -56,6 +60,8 @@ export interface AgentMessage {
   role: 'user' | 'assistant' | 'system'
   content: string
   attachment_ids?: string[]
+  /** The names of the files it had on the computer it was written on. They are only there. */
+  remote_files?: string[]
   context_refs?: AgentContextReference[]
   delivery_status?: 'delivered' | 'interrupted' | 'cancelled'
   delivery_receipt?: AgentDeliveryReceipt

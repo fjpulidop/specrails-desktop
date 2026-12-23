@@ -6,7 +6,7 @@ import type { CloudErrorCode, CloudView } from '../domain/contract'
 import { CloudRefusal, CloudUnreachable } from '../ports'
 import { CloudError, type CloudProfiles } from '../runtime/service'
 
-const DISABLED: CloudView = { enabled: false, session: 'out', account: null, computers: [], approvers: [], recovery: { exists: false }, untrusted: [], profiles: [], active: 'local', projects: [], builds: [], conflicts: [], recent: [] }
+const DISABLED: CloudView = { enabled: false, session: 'out', account: null, computers: [], approvers: [], recovery: { exists: false }, untrusted: [], profiles: [], active: 'local', projects: [], opening: null, builds: [], conflicts: [], recent: [] }
 /** Never 401: that is this app's own token, and the window would start over. */
 const STATUS: Partial<Record<CloudErrorCode, number>> = { disabled: 404, not_found: 404, bad_request: 400, offline: 503, server: 502, clone_failed: 502 }
 const SAME_WORD: ReadonlySet<string> = new Set<CloudErrorCode>(['signed_out', 'not_invited', 'letters_differ', 'only_key', 'no_recovery', 'wrong_recovery_code', 'recovery_damaged', 'profile_exists', 'too_many_profiles', 'not_found'])

@@ -1,7 +1,7 @@
 /** What the sync engine needs from the rest, and nothing more. */
 import type { ProfileCipher } from './domain/encryption'
 import type { Buildable } from '../specs/domain/spec-ownership'
-import type { Json, LocalName } from './domain/contract'
+import type { DocumentKind, Json, LocalName } from './domain/contract'
 
 /**
  * What was known when something was decided: a number and the tag that came with it. A server that went back to a copy uses its
@@ -62,10 +62,47 @@ export interface CloudKeys {
   learnTrust(name: string, content: Json): void
 }
 
+/** The computers of the account, for what says which one of them it is about. */
+export interface Computers {
+  /** This one, or null while nobody is signed in. */
+  here(): string | null
+  /** Also under the identity it had before signing in again. */
+  isHere(computerId: string): boolean
+  /** Empty when it is not in the account any more. */
+  nameOf(computerId: string): string
+}
+/**
+ * Documents of a project that are not in its files: its missions, what was spent in it. `ProjectFiles` puts them with the
+ * rest, so what is asked of it is asked of them. Nobody takes turns over them, and their names are never given to something else.
+ */
+export interface DocumentSource {
+  kinds: readonly DocumentKind[]
+  /**
+   * All of them as they should be in the cloud. `null`: it was deleted here, and that is known, not guessed from its absence.
+   * One that the cloud has and is not in the answer stays there as it is.
+   */
+  read(known: (local: LocalName) => Json | undefined): Map<LocalName, Json>
+  readOne(local: LocalName, known: (local: LocalName) => Json | undefined): Json | undefined
+  /** Makes this computer have it (`null`: deleted by another one), and tells the open windows. */
+  write(local: LocalName, content: Json): void
+  /** Changes when any of them may have changed. Cheap: it is asked every few seconds. */
+  fingerprint(): string
+}
+
+/** What is called differently on each computer. */
+export interface SharedNames {
+  /** The id a repository of this computer has on all of them. */
+  sharedOf(repositoryId: string): string
+  /** Undefined when this computer does not have it. */
+  localOf(sharedId: string): string | undefined
+  /** A text without the folders of this computer in it. */
+  portable(text: string): string
+}
+
 /** The files of one project of this computer, as documents. Synchronous: between reading and writing nothing else happens. */
 export interface ProjectFiles {
   /**
-   * Every document as it should be in the cloud: shared repository ids, no conversations, no paths. `known` is what the
+   * Every document as it should be in the cloud: shared repository ids, no paths. `known` is what the
    * cloud has of each: a Spec keeps the `uid` it has there (empty when it has none yet), and the project its name and the
    * repositories other computers have.
    */

@@ -27,7 +27,7 @@ import { mutateStore, readStore, type Ticket, type TicketStore } from '../../spe
 import { readTrash, trashPathFor, withTrash, type TrashedTicket } from '../../specs/runtime/ticket-trash'
 import type { Json, JsonObject, LocalName, ProjectMeta, SpecDocument } from '../domain/contract'
 import { sameContent } from '../domain/merge'
-import type { ProjectFiles } from '../ports'
+import type { DocumentSource, ProjectFiles, SharedNames } from '../ports'
 import { isObject } from './kept-values'
 import { createPortablePaths, eachText, keepingLocal, portableText, type PortablePaths } from './portable'
 import { CONFIGURATION_KINDS, createProjectConfiguration, ifThere, type ConfigurationKind } from './project-configuration'
@@ -55,6 +55,8 @@ export interface ProjectFilesDeps {
   stopChecks: (item: Buildable) => void
   /** Who builds a chain the person chose nobody for (`BuildEnv`): the windows show it. */
   chainEngine?: BuildEnv['chainEngine']
+  /** What of the project is not in its files. */
+  sources?: (names: SharedNames) => readonly DocumentSource[]
 }
 
 const RECORD = 'spec.json', DELETED_RECORD = 'spec.deleted.json', RAIL = 'supervisor.json', TEXTS = ['delivery.md', 'legacy-description.md'] as const
@@ -74,6 +76,8 @@ const isAbsolute = (text: string): boolean => path.posix.isAbsolute(text) || pat
 
 export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
   const { projectHome, ticketStorePath, db } = deps
+  const sources = deps.sources?.({ sharedOf: id => sharedOf(id), localOf: id => localOf(id), portable: text => portable(text) }) ?? []
+  const sourceOf = (kind: string): DocumentSource | undefined => sources.find(({ kinds }) => (kinds as readonly string[]).includes(kind))
   const trashPath = trashPathFor(ticketStorePath)
   const env = { projectHome, ticketStorePath, ...(deps.chainEngine ? { chainEngine: deps.chainEngine } : {}) } as BuildEnv
   const renaming = createProjectRename(deps)
@@ -383,7 +387,9 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
     const [kind, key] = local.split('/') as [string, string]
     if (kind === 'meta') return metaDocument(known(local))
     if (kind === 'spec') return readSpec(Number(key), known(local)) as unknown as Json | undefined
-    return kind === 'chain' ? readChain(key, known(local)) : configuration.read(kind as ConfigurationKind, known(local))
+    if (kind === 'chain') return readChain(key, known(local))
+    const source = sourceOf(kind)
+    return source ? source.readOne(local, known) : configuration.read(kind as ConfigurationKind, known(local))
   }
   const stateOf = (id: number): Json | undefined => cardOf(id) && recordOf(id)?.state
 
@@ -393,12 +399,13 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
       const ids = chainIds(), names = ['meta', ...cards().map(id => `spec/${id}`), ...ids.map(id => `chain/${id}`), ...CONFIGURATION_KINDS]
       // Once it is in the cloud its id is used, whatever happens to it here.
       if (ids.length) reserveSpecChain(projectHome, ids.at(-1)!)
-      return new Map(names.flatMap(name => { const content = readOne(name, known); return content === undefined ? [] : [[name, content] as const] }))
+      return new Map(names.flatMap(name => { const content = readOne(name, known); return content === undefined ? [] : [[name, content] as const] }).concat(sources.flatMap(source => [...source.read(known)])))
     },
     readOne(local, known) { ready(known('meta')); return readOne(local, known) },
     write(local, content) {
-      const [kind, key] = local.split('/') as [string, string]
+      const [kind, key] = local.split('/') as [string, string], source = sourceOf(kind)
       ready(kind === 'meta' ? content : undefined)
+      if (source) { source.write(local, content); return }
       if (kind === 'spec') { if (content === null) removeSpec(Number(key)); else writeSpec(Number(key), content as unknown as SpecDocument) }
       else if (kind === 'chain') writeChain(key, content)
       else if (kind !== 'meta') configuration.write(kind as ConfigurationKind, content)
@@ -421,7 +428,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
       ready()
       const versions = [ticketStorePath, trashPath, ...folders().flatMap(id => SPEC_FILES.map(name => fileOf(id, name))), ...chainIds().map(chainFile)].map(file => `${file}=${versionOf(file)}`)
       const links = db.prepare('SELECT COUNT(*) AS count, MAX(updated_at) AS at, SUM(tombstoned) AS gone FROM jira_links').get()
-      return createHash('sha1').update([standing, JSON.stringify([localRepositories(), links]), configuration.version(), ...versions].join('\n')).digest('hex')
+      return createHash('sha1').update([standing, JSON.stringify([localRepositories(), links]), configuration.version(), ...sources.map(source => source.fingerprint()), ...versions].join('\n')).digest('hex')
     },
     chainOf(spec) { ready(); return chains().find(chain => chain.specs.includes(spec))?.id ?? null },
     underWay() {

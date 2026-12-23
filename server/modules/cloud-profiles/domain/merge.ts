@@ -92,7 +92,7 @@ const anything: Rule = (walk, path, place) => fields({})(walk, path, place)
 /** What tells one element of a list from the others, and names it in the path of a conflict. */
 const IDENTITY: Record<string, readonly string[]> = {
   criteria: ['id'], decisions: ['id'], amendments: ['id'], findings: ['id'], marks: ['id'], proofs: ['criterionId'], reviews: ['round'],
-  ruleChanges: ['at', 'rule'], openQuestions: ['question'], comments: ['id'], addenda: ['id'], repositories: ['id'],
+  ruleChanges: ['at', 'rule'], openQuestions: ['question'], comments: ['id'], addenda: ['id'], repositories: ['id'], messages: ['id'],
 }
 function byName(list: Value, listName: string): Map<string, Json> {
   const found = new Map<string, Json>()
@@ -392,7 +392,7 @@ const spec: Rule = (walk, path, { base, mine, theirs }) => {
       comments: elements('comments', anything), addenda: elements('addenda', anything), ...mirrors(records, merged),
     }),
     // Written by the computer that builds it, never by a person.
-    rail: quiet(value), texts: quiet(anything),
+    rail: quiet(value), texts: quiet(anything), mission: quiet(value), progress: quiet(eachField({})),
     trashedAt: () => trashedAt(walk, place),
   })(walk, path, place)
   if (walk.wins) {
@@ -430,7 +430,26 @@ const meta: Rule = (walk, path, place) => {
   return { ...(merged as JsonObject), repositories: repositories.map(repository => primary.includes(repository) && repository !== main ? { ...(repository as JsonObject), primary: false } : repository) }
 }
 
-const RULES: Record<DocumentKind, Rule> = { spec, chain, meta, rules: specRules, settings: anything, instructions: anything, preferences: anything }
+/** What somebody said is there while either side has it. What the app wrote itself can be taken back. */
+const said: Rule = (walk, path, place) => place.mine === undefined || place.theirs === undefined
+  ? own(place.mine ?? place.theirs, 'role') === 'system' ? value(walk, path, place) : place.theirs ?? place.mine
+  : whole(walk, path, place)
+/** Nothing said in it is ever lost, wherever it was said, and nobody is asked: the computer that has it is the one the cloud says. */
+const mission: Rule = (walk, path, place) => {
+  const merged = eachField({ createdAt: original, home: value, workingSince: value, usage: eachField({}), messages: elements('messages', said) })(walk, path, place)
+  // As they were said. What was said in the same second stays as it was already published.
+  const messages = listOf(own(merged, 'messages')).map((message, at) => ({ message, at, when: String(own(message, 'at')) })).sort((a, b) => a.when < b.when ? -1 : a.when > b.when ? 1 : a.at - b.at).map(({ message }) => message)
+  return { ...(merged as JsonObject), messages }
+}
+
+const RULES: Record<DocumentKind, Rule> = { spec, chain, meta, mission, spend: value, rules: specRules, settings: anything, instructions: anything, preferences: anything }
+/** What the person is never asked about: every difference is settled by its rule. */
+const UNASKED: ReadonlySet<DocumentKind> = new Set<DocumentKind>(['mission', 'spend'])
+/** Nor about these, unless what one side has is to stand whole. */
+const ASKED_WHOLE: ReadonlySet<DocumentKind> = new Set<DocumentKind>(['meta', 'preferences'])
+const isSilent = (kind: DocumentKind, wins?: Side): boolean => UNASKED.has(kind) || (!wins && ASKED_WHOLE.has(kind))
+/** Their values give way to the cloud's the first time, and that is told once. */
+const TOLD: ReadonlySet<DocumentKind> = new Set<DocumentKind>(['settings', 'rules', 'instructions', 'preferences'])
 
 /** Something that was here is not any more. What only has more in it now gave way to nothing. */
 function gaveWay(here: Value, now: Value): boolean {
@@ -445,14 +464,14 @@ function merge(kind: DocumentKind, base: Value, mine: Value, theirs: Value, wins
   // Deleted, or never there: for what to do now it is the same.
   const place = each({ base, mine, theirs }, side => side ?? undefined)
   if (place.mine === undefined || place.theirs === undefined) {
-    const content = value({ conflicts, wins, silent: !wins && (kind === 'meta' || kind === 'preferences') }, [], place) ?? null
+    const content = value({ conflicts, wins, silent: isSilent(kind, wins) }, [], place) ?? null
     return { content, conflicts: conflicts.map(conflict => ({ ...conflict, mine: conflict.mine ?? null, theirs: conflict.theirs ?? null })) }
   }
   if (place.base === undefined && (kind === 'spec' || kind === 'chain') && !sameContent(mine, theirs)) throw new Error(`Two documents of kind ${kind} that never had anything in common cannot be merged`)
-  const silent = !wins && (kind === 'meta' || kind === 'preferences' || place.base === undefined)
+  const silent = isSilent(kind, wins) || (!wins && place.base === undefined)
   const content = unlessOneSided(RULES[kind])({ conflicts, wins, silent }, [], place) ?? null
   // The first time a project is opened in another computer nearly every setting would collide: the cloud's are in force, and which ones changed is told once.
-  const replaced = silent && place.base === undefined && kind !== 'meta' ? Object.keys(place.mine ?? {}).filter(name => gaveWay(own(place.mine, name), own(content, name))) : []
+  const replaced = !wins && place.base === undefined && TOLD.has(kind) ? Object.keys(place.mine ?? {}).filter(name => gaveWay(own(place.mine, name), own(content, name))) : []
   return { content, conflicts, ...(replaced.length ? { replaced } : {}) }
 }
 

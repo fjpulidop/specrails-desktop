@@ -50,7 +50,39 @@ export interface ConflictView {
   canChoose: boolean
   at: string
 }
-export interface BuildView { projectId: string; item: Buildable; computer: { id: string; name: string; here: boolean; lastSeenAt: string | null } }
+/** `server/modules/specs/domain/spec-progress.ts`. */
+export interface SpecProgress {
+  /** What its finished turns took. */
+  workedMs: number
+  /** Null: the provider does not say what it costs. */
+  spentUsd: number | null
+  turns: number
+  /** Its agent is working since. What it takes until now is not in `workedMs`. */
+  workingSince?: string
+  held?: 'quota' | 'network'
+  /** It is being verified, reviewed or put in its pull request. */
+  delivering?: true
+  /** A spending limit of that computer is used up. */
+  limitSpent?: true
+  step?: { number: number; of: number; text: string }
+}
+export interface BuildView {
+  projectId: string
+  item: Buildable
+  computer: { id: string; name: string; here: boolean; lastSeenAt: string | null }
+  /** Of a Spec that another computer builds: what that one says of now, with what all of them have worked and spent in it. */
+  progress?: SpecProgress
+}
+/** `manual`: this app cannot clone it, and the person opens its folder. `failed`: `why` and `detail` are the ones of opening it alone. */
+export interface OpeningItem { id: string; name: string; state: 'waiting' | 'opening' | 'opened' | 'manual' | 'failed'; projectId?: string; why?: CloudErrorCode; detail?: string }
+/** All the projects of a profile are being opened here, or were a moment ago. */
+export interface OpeningView { profileId: string; folder: string; running: boolean; items: OpeningItem[] }
+/** What the projects of a profile that are open here need and this computer does not have. */
+export interface MissingView {
+  tools: Array<{ id: string; name: string; why: 'not_installed' | 'signed_out' | 'too_old' }>
+  providers: Array<{ id: string; name: string; why: 'not_installed' | 'signed_out' | 'too_old' }>
+  projects: Array<{ projectId: string; name: string; variables: string[]; repositories: string[] }>
+}
 export interface ComputerView { id: string; name: string; platform: string; state: 'pending' | 'approved'; here: boolean; lastSeenAt: string; letters?: string }
 /** A computer of the account that this one gives nothing to: its key changed, it is back after being removed, or nobody has vouched for it. */
 export interface UntrustedView { id: string; name: string; why: 'other_key' | 'removed' | 'unknown' }
@@ -81,6 +113,8 @@ export interface CloudView {
   active: string
   /** The projects in a profile. One that is not listed is only on this computer. */
   projects: CloudProjectView[]
+  /** Until the person closes it. */
+  opening: OpeningView | null
   builds: BuildView[]
   conflicts: ConflictView[]
   recent: CloudNotice[]

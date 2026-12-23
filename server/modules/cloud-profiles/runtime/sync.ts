@@ -21,6 +21,7 @@ import { FORMAT, LIMITS, documentName, parseDocumentName, type CloudNotice, type
 import { sameContent } from '../domain/merge'
 import { CloudRefusal, type CloudApi, type CloudKeys, type Past, type ProjectFiles, type WireClaim } from '../ports'
 import { createDocuments, inOrderOfNeed, isAnother, itemOf, messageOf, prefixOf, shortName, type Arrived } from './documents'
+import { readSealed, writeSealed } from './sealed'
 import type { CloudStore, OutboxBatch, StoredDocument, Writes } from './store'
 import { createHolders, createTurns, isAboutSession } from './turns'
 
@@ -92,7 +93,7 @@ export function createCloudSync(deps: SyncDeps) {
 
   async function openRecord(cipher: ProfileCipher, record: Awaited<ReturnType<CloudApi['changes']>>['records'][number]): Promise<Arrived> {
     let sealed: SealedContent
-    try { sealed = JSON.parse(new TextDecoder().decode(await cipher.open(record.id, record.rev, Buffer.from(record.body, 'base64')))) as SealedContent }
+    try { sealed = readSealed(new TextDecoder().decode(await cipher.open(record.id, record.rev, Buffer.from(record.body, 'base64')))) }
     catch { throw wrong('a record does not open') }
     if (typeof sealed?.name !== 'string' || sealed.content === undefined || await cipher.id(sealed.name) !== record.id) throw wrong('a record is not what it says')
     return { name: sealed.name, content: sealed.content, recordId: record.id, rev: record.rev, changedAt: record.changedAt, device: record.device, writes: sealed.writes ?? {} }
@@ -191,7 +192,7 @@ export function createCloudSync(deps: SyncDeps) {
     const batch = store.outbox(profileId)
     if (!batch) return 'done'
     const records = await Promise.all(batch.documents.map(async ({ name, recordId, rev, content, claim, writes }) => ({
-      id: recordId, rev, claim, body: Buffer.from(await cipher.seal(recordId, rev + 1, new TextEncoder().encode(JSON.stringify({ name, content, writes } satisfies SealedContent)))).toString('base64'),
+      id: recordId, rev, claim, body: Buffer.from(await cipher.seal(recordId, rev + 1, new TextEncoder().encode(writeSealed({ name, content, writes })))).toString('base64'),
     })))
     let changedAt: number
     try { ({ changedAt } = await api.write(profileId, { changeId: batch.changeId, format: batch.format, past: pastOf(profileId), epochs: batch.epochs, records })) }
@@ -223,7 +224,7 @@ export function createCloudSync(deps: SyncDeps) {
     if (!all.length) return true
     if (format > FORMAT) throw new SyncStopped({ code: 'format' })
     const mark = { [keys.deviceId()!]: store.nextMark(profileId, now().getTime()) }
-    const size = (name: string, content: Json, writes: Writes): number => Buffer.byteLength(JSON.stringify({ name, content, writes } satisfies SealedContent)) + 64
+    const size = (name: string, content: Json, writes: Writes): number => Buffer.byteLength(writeSealed({ name, content, writes })) + 64
     const growth = ({ name, stored }: OutboxBatch['documents'][number] & Pick<Outgoing, 'stored'>): number => sizes.get(name)! - (stored?.rev ? size(name, stored.content, stored.writes) : 0)
     type Ready = OutboxBatch['documents'][number] & Pick<Outgoing, 'stored'>
     let full = false

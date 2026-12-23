@@ -52,7 +52,7 @@ export const isAnother = (mine: Json, content: Json): boolean => content === nul
 /** The same thing under two names: somebody had to give it another one. */
 const isTwin = (mine: Json, content: Json): boolean => { const called = (side: Json): unknown => { const { card, name } = (side ?? {}) as { card?: JsonObject; name?: Json }; return card ? card.title : name }; return !isAnother(mine, content) && called(mine) === called(content) }
 /** What a project is comes before what is in it, and a chain after the Specs it names, which may be given other numbers. The Specs that make others take another number go first: what names a number after that means the new one. */
-export const inOrderOfNeed = <T extends { name: string }>(documents: T[], takesAPlace: (document: T) => boolean = () => false): T[] => { const rank = (document: T): number => document.name.endsWith('/meta') ? 0 : /\/chain\/K\d+$/.test(document.name) ? 3 : takesAPlace(document) ? 1 : 2; return [...documents].sort((a, b) => rank(a) - rank(b)) }
+export const inOrderOfNeed = <T extends { name: string }>(documents: T[], takesAPlace: (document: T) => boolean = () => false): T[] => { const rank = (document: T): number => document.name.endsWith('/meta') ? 0 : /\/chain\/K\d+$/.test(document.name) ? 3 : /\/(?:mission|spend)\//.test(document.name) ? 4 : takesAPlace(document) ? 1 : 2; return [...documents].sort((a, b) => rank(a) - rank(b)) }
 
 export type CloudDocuments = ReturnType<typeof createDocuments>
 export function createDocuments(deps: DocumentsDeps) {
@@ -197,7 +197,7 @@ export function createDocuments(deps: DocumentsDeps) {
     }
     if (item && content !== null && mine === undefined && ground === undefined) mine = takeItsNumber(source, project, local, content)
     // Deleted here while it was still in the cloud; or not here because it never was.
-    const own = mine ?? (ground === undefined ? undefined : null), elsewhere = deps.elsewhere(project.profileId, document.recordId) !== null
+    const own = kind === 'mission' || kind === 'spend' ? mine : mine ?? (ground === undefined ? undefined : null), elsewhere = deps.elsewhere(project.profileId, document.recordId) !== null
     // The same thing, apart for a while.
     const apart = kind !== 'meta' && (diverged || (orNull(ground) === null && !!own && !!item))
     const alike = own && kind === 'spec' && content !== null ? { ...(own as JsonObject), uid: (content as unknown as SpecDocument).uid } : own

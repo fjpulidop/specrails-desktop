@@ -27,7 +27,7 @@ export const signedInView = (over: Partial<CloudView> = {}): CloudView => ({
   profiles: [{ id: WORK, name: 'Work', sync: { state: 'synced', at: SEEN, pending: 0 } }],
   active: 'all',
   projects: [{ id: SHOP, profileId: WORK, name: 'Shop API', projectId: 'p1', remote: 'github.com/acme/shop-api' }, { id: NOTES, profileId: WORK, name: 'Notes', projectId: null, remote: 'github.com/acme/notes' }],
-  builds: [], conflicts: [], recent: [], ...over,
+  opening: null, builds: [], conflicts: [], recent: [], ...over,
 })
 export const buildOnTower = (item: { spec: number } | { chain: string }): CloudView['builds'][number] => ({ projectId: 'p1', item, computer: { id: BEA, name: 'Tower', here: false, lastSeenAt: SEEN } })
 

@@ -9,7 +9,7 @@ import type { CloudView } from './types'
 
 export const CLOUD_OFF: CloudView = {
   enabled: false, session: 'out', account: null, computers: [], approvers: [], recovery: { exists: false }, untrusted: [],
-  profiles: [], active: 'local', projects: [], builds: [], conflicts: [], recent: [],
+  profiles: [], active: 'local', projects: [], opening: null, builds: [], conflicts: [], recent: [],
 }
 
 export interface CloudStore {

@@ -13,7 +13,7 @@ import type { DbInstance } from '../../../db'
 import { LOCAL_OWNERSHIP, OwnershipError, type Buildable, type SpecOwnership } from '../../specs/domain/spec-ownership'
 import { SYNC_INTERVAL_MS, documentName, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ConflictView, type JsonObject, type ProfileView, type ProjectMeta, type SyncProblem } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
-import { CloudRefusal, CloudUnreachable, type CloudApi, type ProjectFiles } from '../ports'
+import { CloudRefusal, CloudUnreachable, type CloudApi, type Computers, type ProjectFiles } from '../ports'
 import { NoPlace, createConflicts } from './conflicts'
 import { localOf, messageOf } from './documents'
 import { matchRepositories } from './repository-match'
@@ -41,7 +41,7 @@ export interface CloudProfilesDeps {
     /** Every project of this computer, in a profile or not. */
     ids(): string[]
     /** The files of a project of this computer. Throws when it is not loaded. */
-    files(projectId: string, repositories: RepositoryPairs): ProjectFiles
+    files(projectId: string, repositories: RepositoryPairs, computers: Computers): ProjectFiles
     /** Its main folder and its repositories' remotes, normalised. */
     describe(projectId: string): { name: string; repositories: Array<{ id: string; name: string; remote: string | null; primary: boolean }> } | null
     /** The project whose main folder this is, if any. */
@@ -115,11 +115,12 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     computerName: session.computerName,
   })
   const conflicts = createConflicts({ store, files: projectId => filesOf(projectId), preferences: deps.preferences, ownership: projectId => ownership(projectId), amend: deps.amend })
+  const computers: Computers = { here: () => session.deviceId(), isHere: isOurs, nameOf: session.computerName }
   function filesOf(projectId: string): ProjectFiles {
     const known = files.get(projectId) ?? projects.files(projectId, {
       pairs: () => { const project = store.projectOf(projectId); return project ? store.repositories(project.id) : [] },
       savePairs: pairs => { const project = store.projectOf(projectId); if (project) store.saveRepositories(project.id, pairs) },
-    })
+    }, computers)
     files.set(projectId, known)
     return known
   }
@@ -282,10 +283,10 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     .map(({ id, name, why }) => ({ id, name, why }))
   function view(): CloudView {
     const inside = isIn(), account = session.view()
-    if (!inside) return { enabled: true, ...account, untrusted: [], profiles: [], active: 'local', projects: [], builds: [], conflicts: [], recent: [] }
+    if (!inside) return { enabled: true, ...account, untrusted: [], profiles: [], active: 'local', projects: [], opening: null, builds: [], conflicts: [], recent: [] }
     // Until the person chooses: where their projects are. A computer that has just been let in has none of its own.
     const open = conflicts.views(), profiles = profileViews(open), active = settings.get(ACTIVE) ?? (projects.ids().some(id => !store.projectOf(id)) ? 'local' : profiles[0]?.id ?? 'local')
-    return { enabled: true, ...account, untrusted: untrusted(profiles), profiles, active: active === 'local' || active === 'all' || profiles.some(profile => profile.id === active) ? active : 'local', projects: projectViews(), builds: builds(), conflicts: open, recent: recent() }
+    return { enabled: true, ...account, untrusted: untrusted(profiles), profiles, active: active === 'local' || active === 'all' || profiles.some(profile => profile.id === active) ? active : 'local', projects: projectViews(), opening: null, builds: builds(), conflicts: open, recent: recent() }
   }
 
   // ── What the person can do ───────────────────────────────────────────────────────────────
