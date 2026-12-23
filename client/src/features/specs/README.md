@@ -72,7 +72,9 @@ of a Spec, for the person and for the agent alike, wherever it opens: above the 
 - **Saved / building / stopped / delivered** ([`SpecSections`](components/spec-panel/SpecSections.tsx)):
   criteria and how each stands, what is left before a delivery, verification, review, decisions,
   amendments, rules and limit use. Whatever waits for the person is one row each at the top
-  ([`SpecPersonTasks`](components/spec-panel/SpecPersonTasks.tsx)); the agent decides none of it.
+  ([`SpecPersonTasks`](components/spec-panel/SpecPersonTasks.tsx)); the agent decides none of it. Of a Spec whose computer
+  is not in the account any more they are read without their buttons, a delivery left out (`abandonedTasks`), and one that is
+  half built needs the person too (`abandonedNeedsPerson`): see [cloud-profiles](../cloud-profiles/README.md).
 - **Rules.** [`SpecLaunchDialog`](components/spec-panel/SpecLaunchDialog.tsx) sends a Spec to a rail with
   its rules ([`SpecRulesEditor`](components/spec-panel/SpecRulesEditor.tsx)); every Spec starts from the
   project's ([`ProjectSpecRulesSection`](components/spec-panel/ProjectSpecRulesSection.tsx), in project

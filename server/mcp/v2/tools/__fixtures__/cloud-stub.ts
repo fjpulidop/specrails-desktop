@@ -23,7 +23,7 @@ export const signedInView = (over: Partial<CloudView> = {}): CloudView => ({
     { id: ANA, name: 'Laptop', platform: 'darwin', state: 'approved', here: true, lastSeenAt: SEEN },
     { id: BEA, name: 'Tower', platform: 'linux', state: 'approved', here: false, lastSeenAt: SEEN },
   ],
-  untrusted: [], approvers: [], recovery: { exists: false },
+  left: [], untrusted: [], approvers: [], recovery: { exists: false },
   profiles: [{ id: WORK, name: 'Work', sync: { state: 'synced', at: SEEN, pending: 0 } }],
   active: 'all',
   projects: [{ id: SHOP, profileId: WORK, name: 'Shop API', projectId: 'p1', remote: 'github.com/acme/shop-api' }, { id: NOTES, profileId: WORK, name: 'Notes', projectId: null, remote: 'github.com/acme/notes' }],

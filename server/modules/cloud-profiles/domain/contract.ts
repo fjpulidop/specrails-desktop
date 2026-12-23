@@ -268,6 +268,8 @@ export interface CloudView {
   /** Why the last attempt to sign in did not work. `too_many_computers`: one has to be removed first, on another computer. */
   signInError?: 'access_denied' | 'not_invited' | 'github_unavailable' | 'too_many_computers' | 'failed' | 'signed_out'
   computers: ComputerView[]
+  /** The computers that are not in the account any more, removed or signed out. It is written down here: known without a connection too, while `computers` is still empty. */
+  left: string[]
   /** Only the ones the person should know about. They may be in `computers` too. */
   untrusted: UntrustedView[]
   /** While `waiting`: who can let this computer in, with the letters both screens must show. `confirmed`: done on this side. */

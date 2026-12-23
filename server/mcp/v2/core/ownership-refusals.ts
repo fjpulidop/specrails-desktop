@@ -2,7 +2,7 @@ import type { MISSION_ELSEWHERE } from '../../../modules/agents/runtime/mission-
 import type { OwnershipErrorCode } from '../../../modules/specs/domain/spec-ownership'
 import { McpApiError } from '../../tools/types'
 import type { NextCall } from '../../tools/envelope'
-import { inLine } from './cloud'
+import { cloudOf, holdKey, holdParams, inLine, type Elsewhere } from './cloud'
 import { V2ToolError } from './envelope'
 import type { V2CallContext } from './registry'
 import { formatRef, parseRef } from './refs'
@@ -43,16 +43,24 @@ function subject(ctx: V2CallContext, args: Record<string, unknown>): { project: 
   } catch { return null }
 }
 
-export function explainOwnership(ctx: V2CallContext, args: Record<string, unknown>, error: unknown): unknown {
+/** The computer that has it, once it is not in the account any more: nobody can go there, nor does it stop. */
+async function leftWith(ctx: V2CallContext, ref: string | null | undefined): Promise<Elsewhere | null> {
+  const parsed = parseRef(ref)
+  if (!parsed?.project) return null
+  const project = await (await cloudOf(ctx)).project(ctx.v2.project({ project: parsed.project }).id), there = parsed.kind === 'chain' ? project.chain(parsed.id) : project.spec(Number(parsed.id))
+  return there?.left ? there : null
+}
+
+export async function explainOwnership(ctx: V2CallContext, args: Record<string, unknown>, error: unknown): Promise<unknown> {
   const body = bodyOf(error)
   if (!body) return error
-  const about = subject(ctx, args), [said = '', second = ''] = body.details
+  const about = subject(ctx, args), [said = '', second = ''] = body.details, left = body.code === 'built-elsewhere' ? await leftWith(ctx, about?.ref) : null
   // Where the answer puts a number, only a number: it ends in a call that the agent may make.
   const first = body.code === 'built-elsewhere' || body.code === 'mission-elsewhere' || /^K?\d+$/.test(said) ? said.slice(0, 80) : ''
   const profiles = (options: Record<string, unknown>, why: string, ref?: string): NextCall => ({ tool: 'specrails_projects', args: { action: 'profiles', ...(ref ? { ref } : {}), options }, why })
   const next: NextCall[] = []
   if (body.code === 'built-elsewhere') {
-    if (about?.ref) next.push(profiles({ op: 'take_over' }, 'Only if the person wants it here: the other computer stops.', about.ref))
+    if (about?.ref) next.push(profiles({ op: 'take_over' }, left ? 'Only if the person wants it here.' : 'Only if the person wants it here: the other computer stops.', about.ref))
     next.push(profiles({ op: 'list' }, 'What each computer is building.'))
   } else if (body.code === 'mission-elsewhere') {
     const mission = parseRef(args.ref)
@@ -68,5 +76,5 @@ export function explainOwnership(ctx: V2CallContext, args: Record<string, unknow
     next.push({ tool: 'specrails_specs', args: { action: 'record', ref: formatRef('spec', first, about.project), options: { op: 'merge_state' } }, why: 'Whether that earlier work can be merged now.' })
   }
   const params = { number: first || '?', spec: first || '?', pr: second ? ` (${second})` : '', computer: first || ctx.v2.t('core.refused.another_computer') }
-  return new V2ToolError(body.code === 'cloud-offline' ? 'provider_unavailable' : 'conflict', ctx.v2.t(body.coming ? 'core.refused.mission_coming' : KEYS[body.code], params), { backendCode: body.code, ...(body.code === 'cloud-not-ready' && body.detail ? { reason: body.detail } : {}), ...(next.length ? { next } : {}) })
+  return new V2ToolError(body.code === 'cloud-offline' ? 'provider_unavailable' : 'conflict', left ? ctx.v2.t(holdKey(left), holdParams(left)) : ctx.v2.t(body.coming ? 'core.refused.mission_coming' : KEYS[body.code], params), { backendCode: body.code, ...(body.code === 'cloud-not-ready' && body.detail ? { reason: body.detail } : {}), ...(next.length ? { next } : {}) })
 }

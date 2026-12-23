@@ -8,7 +8,7 @@ import { API_ORIGIN } from '../../../lib/origin'
 import type { CloudView } from './types'
 
 export const CLOUD_OFF: CloudView = {
-  enabled: false, session: 'out', account: null, computers: [], approvers: [], recovery: { exists: false }, untrusted: [],
+  enabled: false, session: 'out', account: null, computers: [], left: [], approvers: [], recovery: { exists: false }, untrusted: [],
   profiles: [], active: 'local', projects: [], opening: null, builds: [], conflicts: [], recent: [],
 }
 

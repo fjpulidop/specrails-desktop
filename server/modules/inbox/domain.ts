@@ -11,11 +11,12 @@
  * - `amendment`: the agent asked to change a criterion and waits for the answer;
  * - `delivery`: everything passes and publishing waits for the person's word, or review findings still block and only the person can let it out;
  * - `chain`: a chain that Specrails held, or that waits because one of its Specs stopped;
+ * - `abandoned`: a Spec or a chain that was being built on a computer that is not in the person's account any more: nobody goes on with it until it is continued here;
  * - `limit`: a spend limit of the project or the app is reached;
  * - `jira`: a write to Jira that failed for good;
  * - `mission`: a mission that stopped waiting for its provider's network.
  */
-const INBOX_KINDS = ['stopped', 'amendment', 'delivery', 'chain', 'limit', 'jira', 'mission'] as const
+const INBOX_KINDS = ['stopped', 'amendment', 'delivery', 'chain', 'abandoned', 'limit', 'jira', 'mission'] as const
 export type InboxKind = (typeof INBOX_KINDS)[number]
 
 /** Where the item's primary action leads (each surface maps it to its own screen or call). */
@@ -43,7 +44,7 @@ export interface InboxItem {
   subjectId: string
   /** The mission that defines or builds the Spec, when known (deep link target). */
   conversationId: string | null
-  /** The Spec the item is about (`stopped`, `amendment`, `delivery`; the Spec that stopped a `chain`). */
+  /** The Spec the item is about (`stopped`, `amendment`, `delivery`, `abandoned`; the Spec that stopped a `chain`). */
   specId?: number
   /** `stopped`: the rule that stopped it (`person` when someone did) and why. */
   stop?: { rule: string; reason: string }
@@ -53,6 +54,8 @@ export interface InboxItem {
   delivery?: { waits: 'word' | 'findings'; findings?: string[] }
   /** `chain`: the chain that waits. */
   chain?: InboxChain
+  /** `abandoned`: the name of the computer that was building it. */
+  computer?: string
   /** `limit`: which limit and where it stands. */
   limit?: InboxLimit
   /** `mission`: the mission card that waits for the person's decision. */

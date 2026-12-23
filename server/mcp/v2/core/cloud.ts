@@ -101,11 +101,9 @@ export function cloudFrom(ctx: V2CallContext, cloud: CloudView | undefined): Clo
   const projects = new Map<string, Promise<CloudProject>>()
   const read = async (projectId: string, chains?: readonly unknown[]): Promise<CloudProject> => {
     const specs = new Map<number, Elsewhere>(), held = new Map<string, Elsewhere>()
-    // Until somebody could be asked who is in the account there is nobody in it, this computer neither.
-    const hasLeft = (id: string): boolean => cloud.computers.length > 0 && !cloud.computers.some((computer) => computer.id === id)
     for (const { projectId: at, item, computer, progress } of cloud.builds) {
       if (at !== projectId || computer.here) continue
-      const there: Elsewhere = { id: computer.id, computer: cloudName(computer.name, computer.id), lastSeenAt: computer.lastSeenAt, ...goneSince(ctx, computer.lastSeenAt), ...(hasLeft(computer.id) ? { left: true as const } : {}), ...(progress ? { progress } : {}) }
+      const there: Elsewhere = { id: computer.id, computer: cloudName(computer.name, computer.id), lastSeenAt: computer.lastSeenAt, ...goneSince(ctx, computer.lastSeenAt), ...(cloud.left.includes(computer.id) ? { left: true as const } : {}), ...(progress ? { progress } : {}) }
       if ('chain' in item) held.set(item.chain, { ...there, chain: item.chain })
       else specs.set(item.spec, there)
     }

@@ -21,7 +21,8 @@
     "deliveryWord": "Pronta: aguarda a sua palavra",
     "deliveryFindings": "Achados da revisão ainda o bloqueiam",
     "chainStopped": "Cadeia à espera de uma Spec parada",
-    "chainHeld": "Cadeia retida"
+    "chainHeld": "Cadeia retida",
+    "abandoned": "Já ninguém a constrói"
   },
   "actions": {
     "open": "Abrir",
@@ -33,6 +34,7 @@
   },
   "working": "A processar…",
   "rowLabel": "{{action}}: {{title}}",
+  "abandoned": "{{computer}} estava a construí-la e já não é um dos seus computadores. Pode continuar aqui.",
   "snooze": {
     "hour": "Adiar 1 hora",
     "tomorrow": "Adiar até amanhã"

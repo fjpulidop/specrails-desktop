@@ -102,7 +102,8 @@ such route) nothing of it exists here: no menu, no section, and no request after
   a Spec), or it is building a Spec in it. What comes along is asked for when it is pressed and named in the
   question: the Spec, and its whole chain when that comes too. It says that its agent is interrupted only
   while that computer is seen; otherwise, when it was last seen. A computer that is not in the account any more is
-  not asked about, unless its agent was working or something comes along. It ends with the
+  not asked about, unless its agent was working or something comes along; the strip says that it is not there any more
+  and that what it had not uploaded will not be here, in place of what it stops doing. It ends with the
   mission here and the composer focused, or with a refusal in words and nothing changed.
 - For how long another computer has been working is said only in the mission. In a list it would
   draw every row again each minute.
@@ -114,7 +115,12 @@ such route) nothing of it exists here: no menu, no section, and no request after
   no step, nothing pulses and no time runs. The same in the lists of missions: the lamp goes out by itself.
 - What another computer builds waits for the person there: here it opens no panel, lights no attention mark and notifies
   no question (`SpecMissionRuns`, `AgentModeSpecsPane`, `useSpecNotifications`). That it was delivered is news everywhere.
-  Of a computer that is not in the account any more it waits here: the inbox lists it, and the lists mark it (`useHasLeft`).
+- **Of a computer that is not in the account any more** it waits here. One source says so in the window: `CloudView.left`, read
+  by `useHasLeft` (`useComputersLeft` for who only wants to know that it changed, as the inbox); one that is asleep, that was
+  never seen or that nobody can name has not left. The inbox lists what it had, half built included, the lists mark it, and
+  the strip of its mission asks for a decision. Its panel shows what was asked (a stop, an amendment) without its buttons,
+  and never a delivery, whose work is only there; `BuiltElsewhereNote`, the marks and the questions of "Continue here" have
+  words of their own (`…Left`, `mission.left`, `mission.comes…`): there is nowhere to go and nobody who stops.
 - What is open follows what arrives from another computer, except what the person has touched,
   and only that is saved: the dialog of a Spec, the panes of Settings (`LiveSettingAnchor`).
 - A clash is named as the screen names it (`placeWords`, with the names of Settings), and

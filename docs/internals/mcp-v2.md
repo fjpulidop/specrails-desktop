@@ -417,6 +417,9 @@ tokens.
   this one: taking one of them over takes the chain, which is what is asked for. The routes refuse the changes all the same, and `core/ownership-refusals.ts` words those refusals once,
   in the registry, for every action (`built-elsewhere`, `cloud-offline`, `cloud-not-ready`, `renumbered`,
   `earlier-work-elsewhere`), each with its next call.
+- **A computer that is not in the account any more** (`Elsewhere.left`, from `CloudView.left`) neither builds nor answers,
+  nor can the person go there. Its texts are other ones (`core.hold.elsewhere.left`, the `*_left` keys of `cloud`), what
+  it was building is `needs_you`, and the inbox has it: what it asked, or an item `abandoned` when it asked nothing.
 - **A mission that another computer has** carries `elsewhere` (`computer`, `workingSince`, `coming`) in `missions` list, get and
   search; `workingSince` only while that computer is being seen. Its state has the hold `elsewhere` and the offer `continue_here` (`projects(profiles)`, op `continue_mission`), and none
   of its cards waits here. Everything that would write in it is refused with `mission-elsewhere`, worded in

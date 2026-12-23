@@ -6,7 +6,7 @@ import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
 import { cn } from '../../../lib/utils'
 import { useCloudAction } from '../hooks/useCloudAction'
 import { cloudApi } from '../lib/cloud-api'
-import { useLastSeen } from '../hooks/useLastSeen'
+import { useHasLeft, useLastSeen } from '../hooks/useLastSeen'
 import type { BuildView } from '../lib/types'
 
 /**
@@ -17,9 +17,9 @@ import type { BuildView } from '../lib/types'
 export function BuiltElsewhereMark({ build, step = false, short = false, narrow, className }: { build: BuildView | null; step?: boolean; short?: boolean; narrow?: string; className?: string }) {
   const { t } = useTranslation('cloudProfiles')
   const { t: ts } = useTranslation('specPanel')
-  const seen = useLastSeen(build)
+  const seen = useLastSeen(build), left = useHasLeft()(build?.computer.id ?? '')
   if (!build) return null
-  const label = t('elsewhere.mark', { computer: build.computer.name })
+  const label = t(left ? 'elsewhere.markLeft' : 'elsewhere.mark', { computer: build.computer.name })
   // One that has not been seen for a while may not be there any more.
   const at = seen === null ? build.progress?.step : undefined
   const whole = [label, seen ? t('elsewhere.seen', { when: seen }) : at ? ts('rails.step', { ...at }) : ''].filter(Boolean).join(' · ')
@@ -35,14 +35,15 @@ export function BuiltElsewhereMark({ build, step = false, short = false, narrow,
 
 /**
  * In place of what starts, edits or delivers a Spec or a chain that another computer builds:
- * why it is not here, and the way to go on with it on this computer.
+ * why it is not here, and the way to go on with it on this computer. Of a computer that is not in the account any more it says so:
+ * there is nowhere to go, nobody who stops, and what it did not upload does not come.
  */
 export function BuiltElsewhereNote({ build, onTaken, className }: { build: BuildView; onTaken?: () => void; className?: string }) {
   const { t } = useTranslation('cloudProfiles')
   const { busy, run } = useCloudAction()
   const [asking, setAsking] = useState(false)
   const { item, computer } = build
-  const kind = 'spec' in item ? 'Spec' : 'Chain'
+  const left = useHasLeft()(computer.id), kind = `${'spec' in item ? 'Spec' : 'Chain'}${left ? 'Left' : ''}` as const
   // It is why somebody would go on here.
   const seen = useLastSeen(build)
   const take = async (): Promise<void> => {

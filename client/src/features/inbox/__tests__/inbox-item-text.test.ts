@@ -28,6 +28,14 @@ describe('one wording per inbox item (row, notification)', () => {
     expect(text(mk({ kind: 'delivery', detail: null, delivery: { waits: 'findings', findings: ['f1'] } })).kindLabel).toBe('Review findings still block it')
   })
 
+  it('says who was building it when that computer is not one of the person\'s any more', async () => {
+    const abandoned = mk({ kind: 'abandoned', detail: null, computer: 'Tower' })
+    expect(text(abandoned)).toEqual({ title: 'Add login', kindLabel: 'Nobody is building it any more', detail: 'Tower was building it and is no longer one of your computers. You can continue it here.' })
+    expect(inboxAttentionText(abandoned).body).toBe('Alpha · Add login · Tower was building it and is no longer one of your computers. You can continue it here.')
+    await loadLanguage('es')
+    expect(inboxItemText(abandoned, i18n.getFixedT('es'))).toMatchObject({ kindLabel: 'Ya no la construye nadie', detail: 'La estaba construyendo Tower, que ya no es uno de tus ordenadores. Puedes seguir aquí.' })
+  })
+
   it('words an amendment, in the person\'s language', async () => {
     const amendment = mk({ kind: 'amendment', detail: 'No network in the tests' })
     expect(text(amendment)).toMatchObject({ kindLabel: 'Change to a criterion asked', detail: 'No network in the tests' })

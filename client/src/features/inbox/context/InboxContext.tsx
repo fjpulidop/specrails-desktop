@@ -10,6 +10,7 @@ import { openBudgetPanel } from '../../../lib/app-settings-events'
 import { OPEN_INBOX_EVENT } from '../../../lib/inbox-events'
 import { requestOpenMission } from '../../../lib/mission-events'
 import { INBOX_PARAM, PLACE_PUSH_STATE } from '../../../lib/places'
+import { useComputersLeft } from '../../cloud-profiles/hooks/useLastSeen'
 import { fetchInbox, retryInboxJira } from '../lib/inbox-api'
 import {
   doneDismissal, groupByProject, inboxItemKey, inboxTarget, isDismissed, isUnseen, markSeen, markUnseen, nextSnoozeExpiry, readDismissals,
@@ -122,7 +123,9 @@ export function InboxProvider({ children, dockBadge: injectedBadge }: { children
     }
   }, [])
 
-  useEffect(() => { void refresh() }, [refresh])
+  // Also when a computer leaves the account: what it was asking is asked here from then on.
+  const left = useComputersLeft()
+  useEffect(() => { void refresh() }, [refresh, left])
   useEffect(() => { if (isOpen) void refresh() }, [isOpen, refresh])
 
   // Refresh on the events that change attention (any project: the inbox is app-wide), debounced.

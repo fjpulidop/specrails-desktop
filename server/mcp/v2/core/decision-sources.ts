@@ -31,10 +31,11 @@ const open = (ref: Ref): OfferDraft => ({ id: 'open', labelKey: 'core.offer.spec
 /**
  * What another of the person's computers has, whatever its state: here it is only read, so nothing that would
  * start, change or deliver it is offered, only taking it over. `spec`: the Spec a chain's own item is about.
+ * Of a computer that is not in the account any more nothing is running: it waits for the person.
  */
 export function projectElsewhere(ref: Ref, status: CanonicalStatus, there: Elsewhere, spec: Ref | null = ref): Projected {
   return {
-    status,
+    status: there.left && status === 'running' ? 'needs_you' : status,
     hold: { kind: 'elsewhere', ...(there.chain ? { code: 'chain' } : {}), reasonKey: holdKey(there), params: holdParams(there), since: null },
     offers: [
       { id: 'take_over', labelKey: there.left ? 'core.offer.left.take_over' : there.chain ? 'core.offer.chain.take_over' : 'core.offer.spec.take_over', labelParams: { computer: there.computer }, call: { tool: 'specrails_projects', args: { action: 'profiles', ref, options: { op: 'take_over' } } } },

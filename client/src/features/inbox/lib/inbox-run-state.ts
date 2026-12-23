@@ -12,6 +12,8 @@ const INBOX_KIND_RUN_STATE = {
   delivery: 'review',
   // A chain waits on one of its Specs (a held chain is paused, below).
   chain: 'blocked',
+  // The computer that was building it is not the person's any more: nobody goes on with it.
+  abandoned: 'blocked',
   // A reached spend limit paused the work until the limit moves.
   limit: 'paused',
   // A Jira write that could not go out: waits on the integration.

@@ -21,6 +21,7 @@ import { DISMISSALS_KEY, type InboxItem } from '../lib/inbox-model'
 import { OPEN_BUDGET_PANEL_EVENT } from '../../../lib/app-settings-events'
 import { attentionPrefsStore } from '../../../lib/attention/attention-prefs-store'
 import { SEEN_KEY } from '../lib/inbox-model'
+import { cloudStore } from '../../cloud-profiles/lib/cloud-store'
 
 const mk = (over: Partial<InboxItem>): InboxItem => ({
   id: 'p1:delivery:12', projectId: 'p1', projectName: 'Alpha', kind: 'delivery', title: 'Add login', detail: null,
@@ -463,6 +464,25 @@ describe('Refresh from live events', () => {
     })
     await waitFor(() => expect(screen.getByTestId('count')).toHaveTextContent('1'), { timeout: 2000 })
     expect(reads()).toBe(base + 1)
+  })
+
+  it('refetches at once when a computer leaves the account, and not with every word of the cloud', async () => {
+    mount()
+    await waitFor(() => expect(screen.getByTestId('count')).toHaveTextContent('4'))
+    const reads = () => fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/api/inbox')).length
+    const base = reads()
+    const cloud = (left: string[], recent: unknown[] = []) => act(() => cloudStore.apply({ enabled: true, session: 'in', left, recent }))
+    try {
+      cloud([])
+      cloud([], [{ at: 'now' }])
+      expect(reads()).toBe(base)
+      items = [...items, mk({ id: 'p1:abandoned:7', kind: 'abandoned', title: 'Search the shop', subjectId: '7', specId: 7, version: 'abandoned:Tower', delivery: null, computer: 'Tower' })]
+      cloud(['tower'])
+      expect(reads()).toBe(base + 1)
+      await waitFor(() => expect(screen.getByTestId('count')).toHaveTextContent('5'))
+      cloud(['tower'], [{ at: 'later' }])
+      expect(reads()).toBe(base + 1)
+    } finally { act(() => cloudStore.reset()) }
   })
 })
 

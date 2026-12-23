@@ -56,6 +56,7 @@
       "deliver": "Ready to deliver: it waits for your go-ahead",
       "findings": "The reviews ran out with findings that block",
       "stopped": "The Spec stopped",
+      "abandoned": "Nobody is building it any more: you can continue it here",
       "redeliver": "Work since the delivery waits to go out"
     }
   },

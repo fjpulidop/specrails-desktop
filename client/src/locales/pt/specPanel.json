@@ -56,6 +56,7 @@
       "deliver": "Pronta para entregar: aguarda a sua luz verde",
       "findings": "As revisões esgotaram-se com constatações que bloqueiam",
       "stopped": "A Spec parou",
+      "abandoned": "Já ninguém a constrói: pode continuar aqui",
       "redeliver": "Há trabalho desde a entrega por publicar"
     }
   },

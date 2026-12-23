@@ -29,18 +29,21 @@ describe('readInboxSnapshot', () => {
       { ...item({ id: 'p1:chain:ch1', kind: 'chain', action: 'open-chain', subjectId: 'ch1', specId: 4 }), chain: { id: 'ch1', name: 'Checkout', standing: 'held', heldReason: 'conflict', current: 4, done: 1, total: 3 } },
       { ...item({ id: 'p1:limit:project:day', kind: 'limit', action: 'raise-limit', subjectId: 'project:day', conversationId: null, specId: undefined }), limit: { scope: 'project', period: 'day', limitUsd: 10, spentUsd: 12, resetsAt: '' } },
       { ...item({ id: 'p1:mission:k', kind: 'mission', action: 'open-mission', subjectId: 'k', specId: undefined }), card: { id: 'k:network-wait:0', kind: 'network-wait', provider: 'claude' } },
+      { ...item({ id: 'p1:abandoned:5', kind: 'abandoned', subjectId: '5', specId: 5 }), computer: 'Tower' },
+      { ...item({ id: 'p1:abandoned:ch2', kind: 'abandoned', action: 'open-chain', subjectId: 'ch2', specId: 6 }), computer: 'Tower' },
       // A Spec item without a Spec, a chain without its chain, a card without its mission: nothing to open.
       item({ id: 'p1:bad-spec', subjectId: 'x', specId: undefined }),
       item({ id: 'p1:bad-chain', kind: 'chain', action: 'open-chain' }),
       { ...item({ id: 'p1:bad-card', kind: 'mission', action: 'open-mission', conversationId: null }), card: { id: 'k', kind: 'network-wait' } },
     ]
     const read = readInboxSnapshot({ items: wire }).items
-    expect(read.map((i) => i.kind)).toEqual(['stopped', 'amendment', 'chain', 'limit', 'mission'])
+    expect(read.map((i) => i.kind)).toEqual(['stopped', 'amendment', 'chain', 'limit', 'mission', 'abandoned', 'abandoned'])
     expect(read[0].stop).toEqual({ rule: 'budget', reason: 'Spent the Spec limit' })
     expect(read[1].amendment).toMatchObject({ criterionId: 'c2', text: 'Works offline' })
     expect(read[2].chain).toEqual({ id: 'ch1', name: 'Checkout', standing: 'held', heldReason: 'conflict', current: 4, done: 1, total: 3 })
     expect(read[3].limit).toMatchObject({ scope: 'project', period: 'day', limitUsd: 10, spentUsd: 12 })
     expect(read[4].card).toEqual({ id: 'k:network-wait:0', kind: 'network-wait', provider: 'claude' })
+    expect(read.slice(5)).toMatchObject([{ computer: 'Tower', specId: 5 }, { computer: 'Tower', specId: 6, action: 'open-chain' }])
   })
 })
 
@@ -55,8 +58,10 @@ describe('what an item says it does', () => {
     expect(attentionCategoryOf(item({ kind: 'amendment' }))).toBe('question')
     expect(attentionCategoryOf(item({ kind: 'limit' }))).toBe('budget')
     expect(attentionCategoryOf(item({ kind: 'stopped' }))).toBe('failed')
+    expect(attentionCategoryOf(item({ kind: 'abandoned' }))).toBe('failed')
     expect(inboxItemRunState(item())).toBe('review')
     expect(inboxItemRunState(item({ kind: 'amendment' }))).toBe('needs-input')
+    expect(inboxItemRunState(item({ kind: 'abandoned' }))).toBe('blocked')
     expect(inboxItemRunState(item({ kind: 'chain', chain: { id: 'c', name: 'C', standing: 'held', done: 0, total: 2 } }))).toBe('paused')
     expect(inboxItemRunState(item({ kind: 'chain', chain: { id: 'c', name: 'C', standing: 'stopped', done: 0, total: 2 } }))).toBe('blocked')
   })

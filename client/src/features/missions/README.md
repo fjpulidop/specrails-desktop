@@ -104,7 +104,7 @@ is read, renamed, archived, marked as favourite, deleted and forked.
   the draft, also when the same change of hands emptied the queue.
 - **Nothing of it runs or waits here**: it has the mark of its computer in the lists instead of the
   lamp and the attention dot (which it keeps when that computer is not in the account any more: nobody answers there),
-  "Active" leaves it out, and its Spec is a calm entry of the run strip.
+  "Active" leaves it out, and its Spec is a calm entry of the run strip (a decision once that computer left, if it waits for one).
   In the transcript nothing that needs its session is offered (answers, going on after a limit or an
   outage, sub-agents, a workspace plan, what is queued).
 - **Files stay where they were attached**: `remote_files` are their names, shown as chips that open

@@ -91,7 +91,7 @@ async function twoComputers(): Promise<{ mac: Computer; pc: Computer; profile: s
 describe('signing in', () => {
   it('lets the first computer in, and says who it is', async () => {
     const mac = computer('Mac')
-    expect(mac.session.view()).toEqual({ session: 'out', account: null, computers: [], approvers: [], recovery: { exists: false } })
+    expect(mac.session.view()).toEqual({ session: 'out', account: null, computers: [], left: [], approvers: [], recovery: { exists: false } })
     expect(await mac.signIn()).toBe('in')
     expect(mac.session.view()).toMatchObject({ session: 'in', account: { name: 'ana' }, computers: [{ name: 'Mac', platform: 'test', state: 'approved', here: true }], recovery: { exists: false } })
     expect(mac.session.deviceId()).toBe(mac.own().device.id)
@@ -1026,10 +1026,14 @@ describe('leaving', () => {
       expect(left.session.trustDocuments().find(({ name }) => name === document.name)?.content).toEqual(left === mac ? { removed: true } : undefined)
       left.restart()
       expect(left.session.computerName(id)).toBe('PC')
+      // Before the account is asked again it has nobody in it, and that this one left is known.
+      expect(left.session.view()).toMatchObject({ computers: [], left: [id] })
+      await left.session.refresh()
       expect(left.session.view().computers.map(({ name }) => name)).not.toContain('PC')
     }
     Object.assign(cloud.data.devices.get(id)!, { state: 'approved' })
     await mac.session.refresh()
+    expect(mac.session.view().left).toEqual([id])
     expect(envelopesOf(profile).has(id)).toBe(false)
     expect(await outcome(mac.session.approve(id, 'AAAA-AAAA-AAAA-AAAA'))).toBe('not_found')
   })
@@ -1065,7 +1069,7 @@ describe('leaving', () => {
     const { mac, pc, profile } = await twoComputers()
     await mac.session.removeDevice(pc.own().device.id)
     expect(await pc.session.refresh()).toBe('out')
-    expect(pc.session.view()).toEqual({ session: 'out', account: null, signInError: 'signed_out', computers: [], approvers: [], recovery: { exists: false } })
+    expect(pc.session.view()).toEqual({ session: 'out', account: null, signInError: 'signed_out', computers: [], left: [], approvers: [], recovery: { exists: false } })
     expect(await pc.session.cipher(profile)).not.toBeNull()
     // Signing in again is a new computer, that somebody has to let in.
     expect(await pc.signIn()).toBe('waiting')
@@ -1554,7 +1558,7 @@ describe('the file with the secrets', () => {
       const { id } = old.own().device, before = cloud.requests.length
       for (let start = 0; start < 2; start++) {
         const next = onNext()
-        expect(next.session.view()).toEqual({ session: 'out', account: null, signInError: 'signed_out', computers: [], approvers: [], recovery: { exists: false } })
+        expect(next.session.view()).toEqual({ session: 'out', account: null, signInError: 'signed_out', computers: [], left: [], approvers: [], recovery: { exists: false } })
         expect(await next.session.refresh()).toBe('out')
         expect(next.session.deviceId()).toBeNull()
         expect(next.session.copiedFrom()).toEqual([id])

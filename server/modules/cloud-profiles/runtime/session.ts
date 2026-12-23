@@ -28,7 +28,7 @@ export interface SessionDeps {
   /** What `view()` or `profiles()` say is no longer what they said. */
   changed: () => void
 }
-export type SessionView = Pick<CloudView, 'session' | 'account' | 'signInError' | 'computers' | 'approvers' | 'recovery'>
+export type SessionView = Pick<CloudView, 'session' | 'account' | 'signInError' | 'computers' | 'left' | 'approvers' | 'recovery'>
 export interface SessionProfile { id: string; /** Null while this computer has no key for it. */ name: string | null; format: number; seq: number; /** Goes with `seq`. Null: the server has not said it yet. */ tag: string | null; position: number }
 /**
  * A computer of the account that is given nothing, and why:
@@ -244,10 +244,12 @@ export function createCloudSession(deps: SessionDeps) {
     known.locked = listed.length > 0 && !listed.some(({ id }) => held[id])
   }
 
+  /** The other computers that are not in the account any more. */
+  function removedIn({ computers, device: own }: CloudIdentity): string[] { return Object.keys(computers).filter(id => computers[id]!.removed && id !== own.id) }
   function noteComputers(): void {
     const own = signedIn(), computers = { ...own.computers }
     for (const { id, name, state: listed } of known.devices) if (listed !== 'pending') computers[id] = { ...computers[id], name, removed: listed === 'revoked' || !!computers[id]?.removed }
-    const removed = Object.keys(computers).filter(id => computers[id]!.removed && id !== own.device.id)
+    const removed = removedIn({ ...own, computers })
     update({ computers, trusted: without(own.trusted, ...removed), device: { ...own.device, name: computers[own.device.id]?.name ?? own.device.name } })
     // The person removed it and the answer was lost: it was done.
     for (const [id, { leaving }] of Object.entries(computers)) if (leaving && !known.devices.some(device => device.id === id && device.state !== 'revoked')) settleRemoval(id, known.recoveryKey !== null)
@@ -424,7 +426,7 @@ export function createCloudSession(deps: SessionDeps) {
 
   function view(): SessionView {
     const own = current(), session = state()
-    if (!own || session === 'out') return { session, account: null, ...(signInError && { signInError }), computers: [], approvers: [], recovery: { exists: false } }
+    if (!own || session === 'out') return { session, account: null, ...(signInError && { signInError }), computers: [], left: [], approvers: [], recovery: { exists: false } }
     return {
       session,
       account: { name: own.account.name },
@@ -434,6 +436,7 @@ export function createCloudSession(deps: SessionDeps) {
         const read = session === 'in' && listed === 'pending' ? lettersWith(id) : undefined
         return [{ id, name, platform, state: listed, here: id === own.device.id, lastSeenAt: new Date(seenAt + known.ahead).toISOString(), ...(read && { letters: read }) }]
       }),
+      left: removedIn(own),
       approvers: session === 'waiting' ? known.approvers.flatMap(({ id, name, publicKey }) => { const read = lettersWith(id); return read ? [{ id, name, letters: read, confirmed: own.trusted[id] === publicKey }] : [] }) : [],
       // While it waits, whose code it is cannot be known: a new computer trusts nobody yet. The person knows if they have it, and it proves itself.
       recovery: { exists: session === 'waiting' ? known.recoveryKey !== null : recoveryExists() },

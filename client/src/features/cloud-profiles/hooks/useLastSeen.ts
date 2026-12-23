@@ -33,12 +33,14 @@ export function useSeenPlaces(): <Place extends MissionPlace>(place: Place) => P
   return (place) => (place.workingSince ? asSeen(place, computers.find((computer) => computer.id === place.computerId)?.lastSeenAt) : place)
 }
 
+/** The computers that are not in the account any more, as one text: the same until one leaves. */
+export const useComputersLeft = (): string => useCloud((cloud) => cloud.left.join('\n'))
+
 /**
  * Whether a computer is not in the account any more: what it had waits for the person here, as nobody answers there. One that is
- * only asleep has not left, and nobody has until it could be asked who is in the account (then there are no computers). The answer
- * is the same function until somebody comes in or leaves.
+ * only asleep has not left, nor one that nobody can name. The answer is the same function until another one leaves.
  */
 export function useHasLeft(): (computerId: string) => boolean {
-  const ids = useCloud((cloud) => cloud.computers.map(({ id }) => id).join('\n'))
-  return useCallback((computerId) => ids !== '' && !ids.split('\n').includes(computerId), [ids])
+  const left = useComputersLeft()
+  return useCallback((computerId) => !!computerId && left.split('\n').includes(computerId), [left])
 }

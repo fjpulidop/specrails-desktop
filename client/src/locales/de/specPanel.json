@@ -56,6 +56,7 @@
       "deliver": "Bereit zur Lieferung: wartet auf deine Freigabe",
       "findings": "Die Reviews sind aufgebraucht, Befunde blockieren noch",
       "stopped": "Die Spec ist gestoppt",
+      "abandoned": "Niemand baut mehr daran: Du kannst hier weitermachen",
       "redeliver": "Arbeit seit der Lieferung wartet auf Veröffentlichung"
     }
   },

@@ -14,7 +14,7 @@ export interface InboxItemText {
   title: string
   /** The kind's words ("Spec stopped", "Waiting for your word"…). */
   kindLabel: string
-  /** One line of why: the server's plain-language detail, the limit's figures, the chain's progress. */
+  /** One line of why: the server's plain-language detail, the limit's figures, the chain's progress, the computer that left. */
   detail: string | null
 }
 
@@ -40,6 +40,7 @@ export function inboxItemText(item: InboxItem, t: Translate): InboxItemText {
       detail: String(t('inbox:cap.detail', { spent: formatUsd(limit.spentUsd), budget: formatUsd(limit.limitUsd) })),
     }
   }
+  if (item.kind === 'abandoned' && item.computer) return { title: item.title, kindLabel, detail: String(t('inbox:abandoned', { computer: item.computer })) }
   const chain = item.chain
   const progress = chain && chain.total > 0 ? String(t('inbox:chain.specs', { done: Math.min(chain.done, chain.total), total: chain.total })) : null
   return { title: item.title, kindLabel, detail: item.detail ? reasonWords(t as TFunction<never>, item.detail) : progress }

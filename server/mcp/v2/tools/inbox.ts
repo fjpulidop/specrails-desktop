@@ -20,9 +20,9 @@ import { applyInboxDismissals, dismissInboxItem, restoreInboxItem } from '../../
  * decision-ready items. The read-model is the app's own inbox (`GET /api/inbox`,
  * the same projection the desktop inbox shows): a Spec that stopped, an
  * amendment that waits for an answer, a delivery that waits for the person's
- * word, a chain that waits, a spend limit that is reached, a write to Jira that
- * failed, a mission that stopped waiting for the network. Every item carries a
- * `DecisionState` whose offers come from the domain projectors
+ * word, a chain that waits, what a computer that left the account was building, a
+ * spend limit that is reached, a write to Jira that failed, a mission that stopped
+ * waiting for the network. Every item carries a `DecisionState` whose offers come from the domain projectors
  * (core/decision-sources.ts) and run through `act`. Snooze / Done are
  * server-side (mobile-inbox.ts dismissals), shared with the paired phone.
  */
@@ -36,7 +36,7 @@ const INTEGRATIONS = 'specrails_integrations'
 const MISSIONS = 'specrails_missions'
 
 /** What waits hardest on the person first: an agent that waits for an answer, then a decision, then what is stopped. */
-const URGENCY: Record<InboxKind, number> = { amendment: 0, delivery: 1, stopped: 2, chain: 3, mission: 4, limit: 5, jira: 6 }
+const URGENCY: Record<InboxKind, number> = { amendment: 0, delivery: 1, stopped: 2, chain: 3, abandoned: 4, mission: 5, limit: 6, jira: 7 }
 
 export function compareUrgency(a: InboxItem, b: InboxItem): number {
   const rank = (URGENCY[a.kind] ?? 9) - (URGENCY[b.kind] ?? 9)
@@ -129,7 +129,7 @@ export function inboxItemState(ctx: V2CallContext, item: InboxItem, slug: string
 export async function inboxElsewhere(ctx: V2CallContext, items: readonly InboxItem[]): Promise<(item: InboxItem) => Elsewhere | null> {
   const cloud = await cloudOf(ctx)
   const projects = new Map(await Promise.all([...new Set(items.map((item) => item.projectId))].map(async (id) => [id, await cloud.project(id)] as const)))
-  return (item) => item.kind === 'chain' ? projects.get(item.projectId)?.chain(item.subjectId) ?? null : item.specId !== undefined ? projects.get(item.projectId)?.spec(item.specId) ?? null : null
+  return (item) => item.action === 'open-chain' ? projects.get(item.projectId)?.chain(item.subjectId) ?? null : item.specId !== undefined ? projects.get(item.projectId)?.spec(item.specId) ?? null : null
 }
 const itemState = async (ctx: V2CallContext, item: InboxItem, slug: string): Promise<DecisionState> => inboxItemState(ctx, item, slug, (await inboxElsewhere(ctx, [item]))(item))
 
@@ -198,7 +198,7 @@ async function resolveItem(ctx: V2CallContext, args: Row): Promise<{ item: Inbox
   const items = (await readInbox(ctx)).items
   const item = target.kind === 'inbox'
     ? items.find((candidate) => candidate.id === target.id)
-    : items.filter((candidate) => candidate.projectId === target.project?.id && (target.kind === 'chain' ? candidate.kind === 'chain' && candidate.subjectId === target.id : candidate.kind !== 'chain' && String(candidate.specId) === target.id)).sort(compareUrgency)[0]
+    : items.filter((candidate) => candidate.projectId === target.project?.id && (target.kind === 'chain' ? candidate.action === 'open-chain' && candidate.subjectId === target.id : candidate.action !== 'open-chain' && String(candidate.specId) === target.id)).sort(compareUrgency)[0]
   if (!item) {
     throw new V2ToolError('not_found', ctx.v2.t('inbox.error.gone'), {
       choices: items.slice().sort(compareUrgency).slice(0, 10).map((candidate) => ({ ref: inboxRefOf(candidate), title: candidate.title })),
@@ -265,7 +265,7 @@ export const inboxTool = defineTool({
   actions: {
     list: {
       tier: 'read',
-      doc: 'filter: { project (or a list), kind: stopped|amendment|delivery|chain|limit|jira|mission (or a list) }; options.includeDismissed lists snoozed/done items too. Default limit 8 (detail 25). Lean items list write offers; open or detail has the full state.',
+      doc: 'filter: { project (or a list), kind: stopped|amendment|delivery|chain|abandoned|limit|jira|mission (or a list) }; options.includeDismissed lists snoozed/done items too. Default limit 8 (detail 25). Lean items list write offers; open or detail has the full state.',
       handler: async (ctx, args) => {
         const filter = record(args.filter)
         const options = optionsOf(args)

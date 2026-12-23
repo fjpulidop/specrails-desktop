@@ -26,6 +26,8 @@ every item is projected from state other capabilities already persist, one proje
   findings left (`waits: 'findings'`). Never while its agent is in a turn.
 - `chain`: a chain Specrails held (with its reason), or one that waits on a stopped
   Spec with others still behind it. A chain the person held themselves is not listed.
+- `abandoned`: a Spec being built, or a launched chain between two of them, whose computer (`computer`) is not in the
+  account any more and that asks nothing else. A chain whose current Spec has an item of its own adds none.
 - `limit`: a reached spend limit (daily, weekly or monthly; project or app-wide),
   action `raise-limit`, with what waits behind it (`waiting`: Specs on rails and
   chains). It leaves on its own once raised or after the reset; an app-wide limit
@@ -37,8 +39,9 @@ every item is projected from state other capabilities already persist, one proje
 
 What another computer builds, a Spec or a chain, is decided there and is no item here, unless that computer is not in
 the account any more (`ownership.abandoned`): nobody answers there, so it is an item here, answered by going on with it on
-this computer. One that is only asleep still has it, and until it could be asked who is in the account (at start, without
-a connection) nobody is known to have left. Both are asked only of what would be listed.
+this computer. Never a `delivery`: what was verified is only there. One that is only asleep still has it. Who left is
+known from the start and without a connection, so these items never go away for a while: a Done or a Snooze is forgotten
+with its item. Both are asked only of what would be listed.
 
 ## Invariants
 

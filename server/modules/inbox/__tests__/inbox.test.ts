@@ -167,6 +167,65 @@ describe('inbox projection: what another computer builds', () => {
     expect(asked(a, live, 'K1', 'K2')).toEqual(all)
   })
 
+  describe('and is not in the account any more', () => {
+    /** What Tower has, and whether it is still one of the person's computers. */
+    const onTower = (left: boolean, ...items: Array<number | string>) => {
+      const has = (item: { spec: number } | { chain: string }): boolean => items.includes('spec' in item ? item.spec : item.chain)
+      env = { ...env, ownership: { elsewhere: (item: { spec: number } | { chain: string }) => has(item) ? 'Tower' : null, abandoned: (item: { spec: number } | { chain: string }) => left && has(item) } as never }
+      return specItems()
+    }
+    const running = (specs: number[]) => writeSpecChain(env.projectHome, { id: 'K1', name: 'Checkout', specs, state: 'running', conversationId: 'conv-plan', createdAt: iso(-60_000), updatedAt: iso(-30_000) } as never)
+
+    it('tells once each Spec that nobody builds any more, on a rail or with the person present, and nothing of what is not being built', () => {
+      const [rail, live] = [spec('rail', 'alone'), spec('live', 'live')], saved = spec('saved', null)
+      expect(onTower(false, rail, live, saved)).toEqual([])
+      const items = onTower(true, rail, live, saved)
+      expect(items.map(item => item.subjectId).sort()).toEqual([String(rail), String(live)].sort())
+      expect(items.find(item => item.specId === rail)).toMatchObject({
+        id: inboxItemId('p1', 'abandoned', String(rail)), kind: 'abandoned', action: 'open-spec', title: 'Spec of rail', conversationId: 'rail', computer: 'Tower', version: 'abandoned:Tower',
+      })
+      // Of this computer again, it is built as any other.
+      expect(onTower(true)).toEqual([])
+    })
+
+    it('does not say that one is ready to go out: what was verified there is not here', () => {
+      const id = spec('live', 'live'); readyToDeliver(id)
+      expect(onTower(false).map(item => item.kind)).toEqual(['delivery'])
+      expect(onTower(true, id).map(item => item.kind)).toEqual(['abandoned'])
+      // Nor of one that was delivered, and changed since.
+      onTower(true); changeSpec(env, id, (record, at) => markDelivered(record, { prUrl: 'https://example.test/pr/1', commit: 'c'.repeat(40), candidateHash: 'hash-0' }, at))
+      expect(onTower(true, id)).toEqual([])
+    })
+
+    it('says only what a Spec asks when it asks something', () => {
+      const id = spec('live', 'live')
+      changeSpec(env, id, (record, at) => amend(record, { change: 'changed', criterionId: 'C1', text: 'It lists the paid orders.', reason: 'Unpaid orders are drafts.', by: 'agent' }, 'live', at).record)
+      expect(onTower(true, id).map(item => item.kind)).toEqual(['amendment'])
+      onTower(true); changeSpec(env, id, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, at))
+      expect(onTower(true, id).map(item => item.kind)).not.toContain('abandoned')
+    })
+
+    it('tells a chain that nobody goes on with, once: through the Spec it was on, or itself between two of them', () => {
+      const a = spec('a'), b = spec('b', null)
+      running([a, b])
+      expect(onTower(false, a, 'K1')).toEqual([])
+      expect(onTower(true, a, 'K1').map(item => `${item.kind} ${item.subjectId}`)).toEqual([`abandoned ${a}`])
+      // Its Spec is of this computer: that one is built here, and nobody goes on with what is behind it.
+      expect(onTower(true, 'K1').map(item => `${item.kind} ${item.subjectId}`)).toEqual(['abandoned K1'])
+      // It waits for the checks of a delivery.
+      onTower(true); changeSpec(env, a, (record, at) => markDelivered(record, { prUrl: 'https://example.test/pr/1', commit: 'c'.repeat(40) }, at))
+      const [item, ...others] = onTower(true, a, 'K1')
+      expect(others).toEqual([])
+      expect(item).toMatchObject({ id: inboxItemId('p1', 'abandoned', 'K1'), kind: 'abandoned', action: 'open-chain', subjectId: 'K1', title: 'Checkout', conversationId: 'conv-plan', specId: a, computer: 'Tower', version: 'abandoned:Tower' })
+      expect(onTower(false, a, 'K1')).toEqual([])
+    })
+
+    it('says nothing of a chain that is not launched, that the person holds or that is over', () => {
+      const a = spec('a', null), chain = { id: 'K1', name: 'Checkout', specs: [a], createdAt: iso(-60_000), updatedAt: iso(-30_000) }
+      for (const state of ['draft', 'held']) { writeSpecChain(env.projectHome, { ...chain, state } as never); expect(onTower(true, 'K1')).toEqual([]) }
+    })
+  })
+
   it('tells once a chain that waits on a stopped Spec, also when it is held or renamed, and again when another thing stops it', () => {
     const a = spec('a'), b = spec('b', null), chain = { id: 'K1', name: 'Checkout', specs: [a, b], state: 'running', createdAt: iso(-60_000), updatedAt: iso(-30_000) }
     const version = () => specItems().find(item => item.kind === 'chain')!.version

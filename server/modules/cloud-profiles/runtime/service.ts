@@ -120,11 +120,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     const seen = session.view().computers.find(({ id }) => id === deviceId)?.lastSeenAt
     return !seen || at() - Date.parse(seen) > GONE_AFTER_MS
   }
-  /** It is not in the account any more. There is nobody in the list until somebody could be asked, and then nobody is known to have left. */
-  function hasLeft(deviceId: string): boolean {
-    const { computers } = session.view()
-    return computers.length > 0 && !computers.some(({ id }) => id === deviceId)
-  }
+  /** It is not in the account any more, as written down here: known from the start, and without a connection. */
+  const hasLeft = (deviceId: string): boolean => session.view().left.includes(deviceId)
   /** Whoever signs in, the first thing is to know whether what is known is theirs: until then nothing of it is used or shown. */
   function state(): CloudView['session'] { const { session: where } = session.view(); if (where !== 'out') noteWhoWeAre(); return where }
   const isIn = (): boolean => state() === 'in'

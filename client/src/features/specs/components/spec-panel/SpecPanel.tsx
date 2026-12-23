@@ -24,7 +24,7 @@ import { openExternalUrl } from '../../../../lib/tauri-shell'
 import { cn } from '../../../../lib/utils'
 import { PRIMARY_ACTION, RunPrimaryButton } from '../../../missions/components/run-primary'
 import { BuiltElsewhereMark, BuiltElsewhereNote } from '../../../cloud-profiles/components/BuiltElsewhere'
-import { useLastSeen } from '../../../cloud-profiles/hooks/useLastSeen'
+import { useHasLeft, useLastSeen } from '../../../cloud-profiles/hooks/useLastSeen'
 import { useSpecBuiltElsewhere } from '../../hooks/useBuiltElsewhere'
 import { useChainOfSpec } from '../../hooks/useSpecChains'
 import { useSpecStanding } from '../../hooks/useSpecStanding'
@@ -82,6 +82,8 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
   const inChain = useChainOfSpec(projectId, record.id)
   // Another computer builds it: here everything about it is read, and one line says why.
   const elsewhere = useSpecBuiltElsewhere(projectId, record.id), seen = useLastSeen(elsewhere)
+  // That one is not in the account any more: what it was asking is told here, and answered once the Spec is continued here.
+  const left = useHasLeft()(elsewhere?.computer.id ?? '')
   // A Spec joins a chain, and leaves it, before any work on it: afterwards its work is part of the chain's branch.
   const untouched = record.state === 'intent' || record.state === 'saved'
   const inConversation = !!conversationId && record.conversationId === conversationId
@@ -143,7 +145,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
         </div>
       </header>
 
-      {!elsewhere && <SpecPersonTasks projectId={projectId} standing={standing} conversationId={conversationId} onChanged={refresh} onRelaunch={() => setLaunch('relaunch')} onStarted={started} />}
+      {(!elsewhere || left) && <SpecPersonTasks projectId={projectId} standing={standing} conversationId={conversationId} readOnly={left} onChanged={refresh} onRelaunch={() => setLaunch('relaunch')} onStarted={started} />}
       {/* Delivered to pull requests of its own: the person merges them here once GitHub lets them in. A Spec of a chain is merged with its chain. */}
       {record.state === 'delivered' && links.pullRequests.length > 0 && !inChain && !elsewhere && <MergeRow projectId={projectId} target={{ spec: record.id }} refreshKey={record.updatedAt} onMerged={refresh} />}
       {/* A Spec of a chain: the chain's pull request is merged from any of its Specs once all finished; until then, it says so. */}

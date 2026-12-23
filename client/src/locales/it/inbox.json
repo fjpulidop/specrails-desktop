@@ -21,7 +21,8 @@
     "deliveryWord": "Pronto: attende il tuo via libera",
     "deliveryFindings": "Rilievi della revisione lo bloccano ancora",
     "chainStopped": "Catena in attesa di una Spec fermata",
-    "chainHeld": "Catena trattenuta"
+    "chainHeld": "Catena trattenuta",
+    "abandoned": "Non la costruisce più nessuno"
   },
   "actions": {
     "open": "Apri",
@@ -33,6 +34,7 @@
   },
   "working": "In corso…",
   "rowLabel": "{{action}}: {{title}}",
+  "abandoned": "La stava costruendo {{computer}}, che non è più uno dei tuoi computer. Puoi continuare qui.",
   "snooze": {
     "hour": "Posticipa di 1 ora",
     "tomorrow": "Posticipa a domani"

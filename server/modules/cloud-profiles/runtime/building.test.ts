@@ -78,6 +78,7 @@ function deliver({ env }: Builder, id: number, prUrl = PR): void { changeSpec(en
 const merge = ({ env }: Builder, id: number): void => { changeSpec(env, id, (spec, at) => closeSpec(spec, at)) }
 const states = ({ env }: Builder): string[] => [1, 2, 3].map(id => loadSpec(env, id).record.state)
 const chainOn = ({ disk: { projectHome } }: Builder) => readSpecChain(projectHome, 'K1')!
+const inboxOf = ({ env }: Builder) => specInboxItems({ project: { id: 'shop', name: 'Shop' }, env, facts: null }, '2026-12-23T10:00:00.000Z')
 const both = (): Promise<void> => settle(ana.on, bea.on)
 /** The person's third computer, with the same project. */
 async function third(): Promise<Builder> {
@@ -500,8 +501,23 @@ describe('how a Spec goes on the computer that builds it', () => {
   })
 })
 
+describe('what a computer that is not in the account any more was building', () => {
+  it('is told on the others as something nobody goes on with, until it is continued', async () => {
+    const said = () => inboxOf(bea).map(({ kind, subjectId, computer }) => `${kind} ${subjectId} ${computer ?? ''}`.trim()).sort()
+    expect([await ana.launch(), await ana.pass(), await ana.start(3)]).toEqual(['ok', [1], 'ok']); await both()
+    expect(said()).toEqual([])
+    await bea.on.cloud.removeComputer(ana.on.cloud.computers.here()!); await bea.on.cloud.sync()
+    // The chain is said by the Spec it is on: both come together.
+    expect(said()).toEqual(['abandoned 1 ana', 'abandoned 3 ana'])
+    await bea.on.cloud.takeOver('shop', { spec: 1 })
+    expect(chainOn(bea).state).toBe('held')
+    // Continued here, it waits as any other that the person has taken.
+    expect(said()).toEqual(['abandoned 3 ana', 'chain K1', 'stopped 1'])
+  })
+})
+
 describe('what waits for the person on the computer that builds it', () => {
-  const asked = ({ env }: Builder) => specInboxItems({ project: { id: 'shop', name: 'Shop' }, env, facts: null }, '2026-12-23T10:00:00.000Z').map(item => `${item.kind} ${item.subjectId} ${item.version}`).sort()
+  const asked = (on: Builder) => inboxOf(on).map(item => `${item.kind} ${item.subjectId} ${item.version}`).sort()
   const minutes = (count: number): number => count * 60_000
   const stop = ({ env }: Builder, id: number): void => { changeSpec(env, id, (spec, at) => stopBuilding(spec, { rule: 'budget', reason: 'Out of time.' }, at)) }
   /** Both of ana's: Spec 3 by itself, and the chain, which waits on its first Spec with another one behind. */
@@ -524,14 +540,27 @@ describe('what waits for the person on the computer that builds it', () => {
     await ana.on.cloud.signOut(false); await bea.on.cloud.sync()
     expect(asked(bea)).toEqual(asked(ana))
   })
-  it('is asked only there while that computer is asleep, and while nobody could be asked who is in the account', async () => {
+  it('is asked only there while that computer is asleep', async () => {
     const time = (count: number): void => { server.pass(minutes(count)); ana.on.clock += minutes(count); bea.on.clock += minutes(count) }
     time(20); await bea.on.cloud.sync()
     expect([bea.env.ownership!.told!(3).gone, asked(bea)]).toEqual([true, []])
-    await bea.on.cloud.removeComputer(ana.on.cloud.computers.here()!)
-    server.offline = true; bea.on.restart(); await bea.on.cloud.sync().catch(() => undefined)
+    // Without a connection from the start, nobody is taken for having left either.
+    server.offline = true; bea.on.restart()
     expect([bea.env.ownership!.elsewhere({ spec: 3 }), asked(bea)]).toEqual(['ana', []])
+  })
+  it.each([
+    ['was removed', () => bea.on.cloud.removeComputer(ana.on.cloud.computers.here()!)],
+    ['signed out by itself', async () => { await ana.on.cloud.signOut(false) }],
+  ])('goes on being asked here when the app starts, before and without a connection: that the other one %s is written down', async (_, leave) => {
+    const there = asked(ana)
+    await leave(); await bea.on.cloud.sync()
+    expect(asked(bea)).toEqual(there)
+    // Not even for a moment: the answer to an item that goes away is forgotten, and it would be told again.
+    server.offline = true; bea.on.restart()
+    expect([bea.on.cloud.view().computers, asked(bea)]).toEqual([[], there])
+    await bea.on.cloud.sync().catch(() => undefined)
+    expect(asked(bea)).toEqual(there)
     server.offline = false; await bea.on.cloud.sync()
-    expect(asked(bea)).toHaveLength(3)
+    expect(asked(bea)).toEqual(there)
   })
 })

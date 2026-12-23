@@ -9,10 +9,11 @@ import { MISSION_PARAM, SPEC_PARAM } from '../../../lib/places'
 
 /**
  * What waits for the person: a Spec that `stopped`, an `amendment` the agent asked for, a `delivery` that waits
- * for the person's word, a `chain` that waits, a reached spend `limit`, a failed `jira` write, a `mission` that
- * stopped waiting for its provider's network.
+ * for the person's word, a `chain` that waits, a Spec or a chain `abandoned` by a computer that is not the
+ * person's any more, a reached spend `limit`, a failed `jira` write, a `mission` that stopped waiting for its
+ * provider's network.
  */
-export type InboxKind = 'amendment' | 'chain' | 'delivery' | 'jira' | 'limit' | 'mission' | 'stopped'
+export type InboxKind = 'abandoned' | 'amendment' | 'chain' | 'delivery' | 'jira' | 'limit' | 'mission' | 'stopped'
 type InboxAction = 'open-chain' | 'open-mission' | 'open-spec' | 'raise-limit' | 'retry-jira'
 
 /** `amendment`: a change to a criterion the agent asked for. */
@@ -70,12 +71,14 @@ export interface InboxItem {
   subjectId: string
   /** The mission that defines or builds the Spec (or the chain), when known. */
   conversationId: string | null
-  /** The Spec the item is about (`stopped`, `amendment`, `delivery`; the Spec a `chain` waits on). */
+  /** The Spec the item is about (`stopped`, `amendment`, `delivery`, `abandoned`; the Spec a `chain` waits on). */
   specId?: number | null
   stop?: { rule: string; reason: string } | null
   amendment?: InboxAmendment | null
   delivery?: { waits: 'word' | 'findings'; findings?: string[] } | null
   chain?: InboxChain | null
+  /** `abandoned`: the computer that was building it. */
+  computer?: string | null
   limit?: InboxLimit | null
   card?: InboxMissionCard | null
 }
@@ -86,7 +89,7 @@ export interface InboxSnapshot {
   generatedAt: string
 }
 
-const KINDS: readonly string[] = ['amendment', 'chain', 'delivery', 'jira', 'limit', 'mission', 'stopped']
+const KINDS: readonly string[] = ['abandoned', 'amendment', 'chain', 'delivery', 'jira', 'limit', 'mission', 'stopped']
 const ACTIONS: readonly string[] = ['open-chain', 'open-mission', 'open-spec', 'raise-limit', 'retry-jira']
 const CARD_KINDS: readonly string[] = ['network-wait']
 
@@ -173,6 +176,7 @@ export function readInboxSnapshot(raw: unknown): InboxSnapshot {
       delivery: kind === 'delivery' ? readDelivery(v.delivery) : null,
       limit: kind === 'limit' ? readLimit(v.limit) : null,
       ...(chain ? { chain } : {}),
+      ...(kind === 'abandoned' ? { computer: text(v.computer) } : {}),
       ...(card ? { card } : {}),
     }]
   })

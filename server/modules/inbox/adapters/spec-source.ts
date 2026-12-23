@@ -21,7 +21,8 @@ import { inboxItemId, oneLine, type InboxItem, type LimitWaiting } from '../doma
  *   stopped. A chain the person held themselves needs nobody.
  *
  * What another computer of the person builds asks nothing here: it is decided there, unless
- * that computer is not in the account any more. Then it is asked here, and answered by going on with it here.
+ * that computer is not in the account any more. Then it is asked here, and answered by going on with it here:
+ * what it asked, or only that nobody builds it any more. Never that it is ready to go out, as what was verified is there.
  *
  * The delivery reading uses the content of the last verification: the gate
  * itself checks the content as it is when the person gives their word.
@@ -92,20 +93,46 @@ function askedBy(handle: SpecInboxHandle, record: SpecRecord, nowIso: string): I
   return items
 }
 
-/** Another computer has it, and what it asks is answered there. */
-const isAskedThere = ({ env }: SpecInboxHandle, item: Buildable): boolean => !!env.ownership?.elsewhere(item) && !env.ownership.abandoned?.(item)
+/** The other computer that has it. Unless it is not in the account any more (`left`), what it asks is answered there. */
+function holderOf({ env: { ownership } }: SpecInboxHandle, item: Buildable): { name: string; left: boolean } | null {
+  const name = ownership?.elsewhere(item)
+  return name ? { name, left: !!ownership!.abandoned?.(item) } : null
+}
+/** Nobody goes on with it. Told once for each computer that leaves it so. */
+const abandonedBy = (projectId: string, id: string, computer: string) => ({ id: inboxItemId(projectId, 'abandoned', id), kind: 'abandoned' as const, detail: null, version: `abandoned:${computer}`, computer })
 
 export function specInboxItems(handle: SpecInboxHandle, nowIso: string): InboxItem[] {
   const items: InboxItem[] = [], stopped = new Set<number>()
+  /** The Specs of a computer that left that are told by themselves. */
+  const told = new Set<number>()
   for (const record of listSpecRecords(handle.env.projectHome)) {
-    const asked = askedBy(handle, record, nowIso)
-    if (!asked.length || isAskedThere(handle, { spec: record.id })) continue
+    let asked = askedBy(handle, record, nowIso)
+    if (!asked.length && record.state !== 'building') continue
+    const holder = holderOf(handle, { spec: record.id })
+    if (holder && !holder.left) continue
+    if (holder) {
+      asked = asked.filter(item => item.kind !== 'delivery')
+      if (!asked.length && record.state === 'building') asked = [{ ...base(handle, record), ...abandonedBy(handle.project.id, String(record.id), holder.name), at: record.updatedAt ?? nowIso }]
+      if (asked.length) told.add(record.id)
+    }
     if (record.state === 'stopped') stopped.add(record.id)
     items.push(...asked)
   }
   for (const chain of chainViews(handle.env)) {
-    const heldBySpecrails = chain.standing === 'held' && !!chain.heldReason
-    if ((chain.standing !== 'stopped' && !heldBySpecrails) || isAskedThere(handle, { chain: chain.id })) continue
+    const heldBySpecrails = chain.standing === 'held' && !!chain.heldReason, underWay = chain.standing === 'working' || chain.standing === 'checks'
+    if (chain.standing !== 'stopped' && !heldBySpecrails && !underWay) continue
+    const holder = holderOf(handle, { chain: chain.id })
+    if (holder && !holder.left) continue
+    if (underWay) {
+      // Going on with the Spec it is on brings the whole chain: with an item of its own, nothing is left to say.
+      if (holder && !(chain.current && told.has(chain.current))) {
+        items.push({
+          ...abandonedBy(handle.project.id, chain.id, holder.name), projectId: handle.project.id, projectName: handle.project.name, title: chain.name, at: chain.updatedAt,
+          action: 'open-chain', subjectId: chain.id, conversationId: chain.conversationId ?? null, ...(chain.current ? { specId: chain.current } : {}),
+        })
+      }
+      continue
+    }
     // A chain that waits on a stopped Spec adds nothing the Spec's own item does not say, except that others wait behind it.
     const behind = chain.total - chain.done - 1
     if (chain.standing === 'stopped' && (behind <= 0 || !chain.current || !stopped.has(chain.current))) continue

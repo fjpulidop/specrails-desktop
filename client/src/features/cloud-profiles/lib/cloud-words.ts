@@ -53,10 +53,12 @@ export function missionPlaceWords(t: T, { name, workingSince, coming }: MissionP
   return !workingSince ? t('mission.on', { computer }) : time ? t('mission.workingFor', { computer, time }) : t('mission.working', { computer })
 }
 
-/** What comes with a mission that is continued here: the Spec by its name, and its chain when it comes whole. */
-export function comesWords(t: T, { spec, title, chain }: ComesWithMission, computer: string): string {
+/** What comes with a mission that is continued here: the Spec by its name, and its chain when it comes whole. `computer`: the one that stops building it, if any does. */
+export function comesWords(t: T, { spec, title, chain }: ComesWithMission, computer: string | null): string {
   const named = (item: Buildable, title: string): string => title ? t('item.titled', { name: buildableWords(t, item), title }) : buildableWords(t, item)
-  return t(chain ? 'mission.confirmChain' : 'mission.confirmSpec', { spec: named({ spec }, title), chain: chain && named({ chain: chain.id }, chain.name), computer })
+  const what = { spec: named({ spec }, title), chain: chain && named({ chain: chain.id }, chain.name) }
+  if (computer === null) return t(chain ? 'mission.comesChain' : 'mission.comesSpec', what)
+  return t(chain ? 'mission.confirmChain' : 'mission.confirmSpec', { ...what, computer })
 }
 export const buildableWords = (t: T, item: Buildable): string => 'spec' in item ? t('item.spec', { key: item.spec }) : t('item.chain', { key: item.chain })
 

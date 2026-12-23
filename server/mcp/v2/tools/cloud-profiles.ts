@@ -227,13 +227,13 @@ async function takenThere(ctx: V2CallContext, args: Args): Promise<{ ref: Ref; r
   return { ref: target.ref, row, there, item: there.chain ? { chain: there.chain } : { spec: Number(target.id) }, words: there.chain ? ctx.v2.t('cloud.word.chain', { chain: there.chain }) : ctx.v2.t('cloud.word.spec', { spec: target.id }) }
 }
 
-interface NamedMission { id: string; ref: Ref; title: string; there: MissionElsewhere | null; computer: string; lastSeenAt: string | null }
+interface NamedMission { id: string; ref: Ref; title: string; there: MissionElsewhere | null; computer: string; lastSeenAt: string | null; /** That computer is not in the account any more. */ left: boolean }
 /** A mission, and the computer that has it when it is not this one. */
 async function missionNamed(ctx: V2CallContext, args: Args): Promise<NamedMission> {
-  const { computers } = await signedIn(ctx)
+  const { computers, left } = await signedIn(ctx)
   const { id, ref } = ctx.v2.target(args, 'mission'), { title, elsewhere } = asRecord(asRecord(await apiCall(ctx, 'GET', `/agent/conversations/${enc(id)}`)).conversation)
   const there = elsewhere ? elsewhere as MissionElsewhere : null
-  return { id, ref, title: typeof title === 'string' && title.trim() ? `“${inLine(title, 80)}”` : ref, there, computer: inLine(there?.name ?? '', 80) || ctx.v2.t('core.refused.another_computer'), lastSeenAt: computers.find((item) => item.id === there?.computerId)?.lastSeenAt ?? null }
+  return { id, ref, title: typeof title === 'string' && title.trim() ? `“${inLine(title, 80)}”` : ref, there, computer: inLine(there?.name ?? '', 80) || ctx.v2.t('core.refused.another_computer'), lastSeenAt: computers.find((item) => item.id === there?.computerId)?.lastSeenAt ?? null, left: !!there && left.includes(there.computerId) }
 }
 
 // ── The two computers that recognise each other ─────────────────────────────
@@ -547,16 +547,16 @@ async function preview(ctx: V2CallContext, args: Args): Promise<PreviewInput> {
   }
   if (op === 'take_over') {
     const { ref, there, words } = await takenThere(ctx, args)
-    return said('take_over', { computer: there.computer, item: words, seen: there.lastSeenAt ? t('cloud.effect.last_seen', { at: minute(there.lastSeenAt) }) : '' }, [ref, there.id, there.chain ?? null], [ref])
+    return said(there.left ? 'take_over_left' : 'take_over', { computer: there.computer, item: words, seen: there.lastSeenAt ? t('cloud.effect.last_seen', { at: minute(there.lastSeenAt) }) : '' }, [ref, there.id, there.chain ?? null], [ref])
   }
   if (op === 'continue_mission') {
-    const { id, ref, title, there, computer, lastSeenAt } = await missionNamed(ctx, args), since = there?.workingSince
+    const { id, ref, title, there, computer, lastSeenAt, left } = await missionNamed(ctx, args), since = there?.workingSince, as = left ? '_left' : ''
     const comes = there && !there.coming ? (await send(ctx, 'GET', `/missions/${enc(id)}/continue`)).comes as ComesWithMission[] : []
-    const along = comes.map(({ spec, title: name, chain }) => t(`cloud.effect.mission_${chain ? 'chain' : 'spec'}`, { computer, spec: titled(t('cloud.word.spec', { spec }), name), chain: chain ? titled(t('cloud.word.chain', { chain: chain.id }), chain.name) : '' }))
+    const along = comes.map(({ spec, title: name, chain }) => t(`cloud.effect.mission_${chain ? 'chain' : 'spec'}${as}`, { computer, spec: titled(t('cloud.word.spec', { spec }), name), chain: chain ? titled(t('cloud.word.chain', { chain: chain.id }), chain.name) : '' }))
     // Of one that is not seen nobody knows whether its agent still works: it is asked all the same, with when it was last seen.
     const working = [there?.gone ? goneSince(ctx, lastSeenAt).gone ?? '' : since ? t('cloud.effect.mission_working', { since: minute(since)! }) : '', ...along].join('')
     // A message more there does not void the yes; that its agent started to work, that something else comes with it, or that a third computer has it, does.
-    return { ...said('continue_mission', { mission: title, computer, working }, [id, there?.computerId ?? null, !!since, comes.map(({ spec, chain }) => [spec, chain?.id])], [ref]), ...(since || comes.length ? {} : { nothingToAsk: true as const }) }
+    return { ...said(`continue_mission${as}`, { mission: title, computer, working }, [id, there?.computerId ?? null, !!since, comes.map(({ spec, chain }) => [spec, chain?.id])], [ref]), ...(since || comes.length ? {} : { nothingToAsk: true as const }) }
   }
   if (op === 'approve' || op === 'confirm') {
     const { id, name, letters } = await peer(ctx, args, op)
@@ -647,7 +647,7 @@ async function run(ctx: V2CallContext, args: Args): Promise<unknown> {
     const { ref, row, there, item, words } = await takenThere(ctx, args)
     await send(ctx, 'POST', '/takeover', { projectId: row.id, item })
     const fresh = ref.startsWith('spec:') ? await ctx.v2.dispatch({ tool: 'specrails_specs', args: { action: 'get', ref } }) : null
-    return result({ taken: ref, from: there.computer }, { summary: t('cloud.done.take_over', { item: words, computer: there.computer }), refs: { [String(ref.split(':')[0])]: ref }, ...(fresh?.ok && fresh.state ? { state: fresh.state } : {}), untrusted: untrusted('/summary', '/data/from', '/state/hold/reason') })
+    return result({ taken: ref, from: there.computer }, { summary: t(there.left ? 'cloud.done.take_over_left' : 'cloud.done.take_over', { item: words, computer: there.computer }), refs: { [String(ref.split(':')[0])]: ref }, ...(fresh?.ok && fresh.state ? { state: fresh.state } : {}), untrusted: untrusted('/summary', '/data/from', '/state/hold/reason') })
   }
   if (op === 'continue_mission') {
     const { id, ref, title, there, computer } = await missionNamed(ctx, args)

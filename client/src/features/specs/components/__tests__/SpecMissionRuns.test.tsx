@@ -78,6 +78,34 @@ describe('the Spec of a conversation in its run strip', () => {
     expect(result.current[0]).toMatchObject({ state: 'queued', working: false })
   })
 
+  const text = (node: unknown): string => { const { container, unmount } = render(<>{node as never}</>), said = container.textContent!; unmount(); return said }
+  const pending = [{ id: 'A2', change: 'retired' as const, criterionId: 'C1', reason: 'r', at: '', by: 'agent' as const, state: 'pending' as const }]
+
+  it('of one whose computer is not in the account any more asks here what it asked there, and never to deliver what is only there', async () => {
+    const left = (...ids: string[]) => ({ enabled: true, session: 'in', left: ids, builds: [{ projectId: 'p1', item: { spec: 7 }, computer: { id: 'd2', name: 'Studio', here: false, lastSeenAt: null } }] })
+    cloudStore.apply(left())
+    const { result } = await runsOf(specRecord({ state: 'stopped', mode: 'live', stop: { rule: 'budget', reason: 'r', at: '' } }))
+    await waitFor(() => expect(result.current[0]!.state).toBe('blocked'))
+    expect(result.current[0]).toMatchObject({ tone: 'info', autoOpenToken: null })
+    act(() => cloudStore.apply(left('d2')))
+    expect(result.current[0]).toMatchObject({ tone: 'decision', state: 'blocked', autoOpenToken: 'task:7:stopped' })
+    // Every criterion shown: what a delivery would take out is on that computer. Nobody goes on with it, and that is what is said.
+    current = standingOf(specRecord({ state: 'building', mode: 'live' }), { gaps: [] })
+    act(changed)
+    await waitFor(() => expect(result.current[0]!.autoOpenToken).toBe('task:7:abandoned'))
+    expect(result.current[0]).toMatchObject({ tone: 'decision', state: 'blocked', working: false })
+    expect(text(result.current[0]!.headline)).toBe('Nobody is building it any more: you can continue it here')
+    current = standingOf(specRecord({ state: 'building', mode: 'live', amendments: pending }), { gaps: [{ kind: 'amendment', text: '', refs: ['A2'] }] })
+    act(changed)
+    await waitFor(() => expect(result.current[0]).toMatchObject({ tone: 'decision', state: 'needs-input', autoOpenToken: 'task:7:A2' }))
+    expect(text(result.current[0]!.headline)).toBe('The agent asks to amend a criterion')
+    // Delivered, nothing is asked: and nobody watches its checks.
+    current = standingOf(specRecord({ state: 'delivered', mode: 'alone' }), { standing: 'watching-ci' })
+    act(changed)
+    await waitFor(() => expect(result.current[0]).toMatchObject({ tone: 'info', working: false, autoOpenToken: null }))
+    expect(text(result.current[0]!.headline)).toBe('Delivered')
+  })
+
   it('shows the plan of a conversation as one entry, in place of its own Spec, until the plan is finished', async () => {
     const member = (id: number, state: SpecChain['members'][number]['state']) => ({ id, title: `Step ${id}`, state, criteria: { total: 1, proven: 0 }, finished: state === 'closed' })
     const plan = (over: Partial<SpecChain>): SpecChain => ({ id: 'K1', name: 'Customers in and out', state: 'draft', standing: 'plan', total: 2, done: 0, current: 7, conversationId: 'conv-1', createdAt: '', updatedAt: '', members: [member(7, 'saved'), member(8, 'intent')], ...over })
@@ -124,6 +152,15 @@ describe('the Spec of a conversation in its run strip', () => {
     expect(headline()).toBe('Customers · Being built on Studio')
     act(() => cloudStore.apply(there({ chain: 'K1' }, null)))
     expect(hook.result.current[0]).toMatchObject({ state: 'queued', working: false })
+    // That computer is not in the account any more: nobody goes on with the chain, and what stops it is asked here.
+    const left = (item: object) => ({ ...there(item, null), left: ['d2'] })
+    act(() => cloudStore.apply(left({ chain: 'K1' })))
+    expect(hook.result.current[0]).toMatchObject({ tone: 'decision', state: 'blocked', working: false, autoOpenToken: 'chain:K1:abandoned' })
+    expect(headline()).toBe('Customers · Nobody is building it any more: you can continue it here')
+    act(() => say({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: plan({}) }))
+    await waitFor(() => expect(hook.result.current[0]).toMatchObject({ tone: 'decision', state: 'blocked', autoOpenToken: 'chain:K1:stopped:7' }))
+    act(() => cloudStore.apply(left({ spec: 7 })))
+    expect(hook.result.current[0]).toMatchObject({ tone: 'decision', autoOpenToken: 'chain:K1:stopped:7' })
   })
 
   it('runs while it is built and asks for a decision the moment something waits for the person', async () => {
@@ -166,6 +203,22 @@ describe('the Spec of a conversation in its run strip', () => {
     render(<>{hook.result.current[0]!.headline}{hook.result.current[0]!.meta}</>)
     expect(screen.getByTestId('spec-strip-headline')).toHaveTextContent('Stopped')
     expect(screen.getByTestId('mission-elsewhere')).toHaveAttribute('title', 'Working on Tower')
+    // Once that computer is not in the account any more nobody answers there: it is asked here, and still named.
+    act(() => cloudStore.apply({ enabled: true, session: 'in', left: ['tower'] }))
+    expect(hook.result.current[0]).toMatchObject({ tone: 'decision', working: false, autoOpenToken: 'task:7:stopped' })
+    expect(text(hook.result.current[0]!.meta)).toContain('On Tower')
+    // What waits for nobody stays calm: it is not built from here until the mission is.
+    current = standingOf(specRecord({ state: 'saved' }))
+    act(changed)
+    await waitFor(() => expect(hook.result.current[0]).toMatchObject({ tone: 'info', autoOpenToken: null, wantsPrimary: false }))
+  })
+
+  it('stays calm in a mission of a computer nobody can name', async () => {
+    cloudStore.apply({ enabled: true, session: 'in', left: [] })
+    elsewhere = { computerId: '', name: '' }
+    const hook = await runsOf(specRecord({ state: 'stopped', mode: 'live', stop: { rule: 'budget', reason: 'r', at: '' } }))
+    await waitFor(() => expect(hook.result.current[0]!.state).toBe('blocked'))
+    expect(hook.result.current[0]).toMatchObject({ tone: 'info', autoOpenToken: null })
   })
 
   it('shows the branch of the Spec’s own checkout while it is built there', async () => {
@@ -189,15 +242,15 @@ describe('the Spec of a conversation in its run strip', () => {
     await waitFor(() => expect(hook.result.current.size).toBe(1))
     expect([...hook.result.current.get('conv-1')!]).toEqual(['spec:7'])
     // Another computer builds it: it is asked there, until it is of this one again.
-    const there = (here: boolean, computers: string[] = ['d1', 'd2'], lastSeenAt: string | null = new Date().toISOString()) => ({ enabled: true, session: 'in', computers: computers.map((id) => ({ id })), builds: [{ projectId: 'p1', item: { spec: 7 }, computer: { id: 'd2', name: 'Studio', here, lastSeenAt } }] })
+    const there = (here: boolean, left: string[] = [], lastSeenAt: string | null = new Date().toISOString()) => ({ enabled: true, session: 'in', left, builds: [{ projectId: 'p1', item: { spec: 7 }, computer: { id: 'd2', name: 'Studio', here, lastSeenAt } }] })
     act(() => cloudStore.apply(there(false)))
     expect(hook.result.current.size).toBe(0)
     // Asleep for a day, or with nobody asked yet who is in the account, it is still asked there; once it is known to have left, here.
-    act(() => cloudStore.apply(there(false, ['d1', 'd2'], '2026-12-01T10:00:00Z')))
+    act(() => cloudStore.apply(there(false, [], '2026-12-01T10:00:00Z')))
     expect(hook.result.current.size).toBe(0)
     act(() => cloudStore.apply(there(false, [], null)))
     expect(hook.result.current.size).toBe(0)
-    act(() => cloudStore.apply(there(false, ['d1'], null)))
+    act(() => cloudStore.apply(there(false, ['d2'], null)))
     expect([...hook.result.current.keys()]).toEqual(['conv-1'])
     act(() => cloudStore.apply(there(false)))
     expect(hook.result.current.size).toBe(0)
@@ -205,6 +258,11 @@ describe('the Spec of a conversation in its run strip', () => {
     expect(hook.result.current.size).toBe(1)
     act(() => { specSummariesStore.apply('p1', summaryOf(specRecord({ state: 'building', mode: 'alone' }))) })
     await waitFor(() => expect(hook.result.current.size).toBe(0))
+    // Being built, it waits for nobody, until its computer leaves: then nobody goes on with it.
+    act(() => cloudStore.apply(there(false)))
+    expect(hook.result.current.size).toBe(0)
+    act(() => cloudStore.apply(there(false, ['d2'], null)))
+    expect([...hook.result.current.keys()]).toEqual(['conv-1'])
   })
 })
 
