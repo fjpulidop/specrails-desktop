@@ -103,7 +103,8 @@ after each change ([`domain/spec-history.ts`](domain/spec-history.ts), pure;
   tells the other computers; that there was a change stays. It does not reach the text an
   amendment replaced (`before`), nor a `legacy-description.md`: those are the Spec.
   **Clearing** does it with every line. The Spec may still say what was erased: that is not
-  found again, written down as `outside` and told, when it changes next.
+  found again, written down as `outside` and told, when it changes next. Nor does it come
+  back with a Spec that was deleted and returns from a computer that had changed it.
 
 Bringing a version back is [`../harness/`](../harness/README.md)
 (`runtime/bring-back-service.ts`). Routes:

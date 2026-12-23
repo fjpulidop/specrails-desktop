@@ -87,7 +87,7 @@ export function createSpecHistory({ db, projectHome, ticketStorePath, now = () =
   // ── The rows ─────────────────────────────────────────────────────────────────────────────
 
   const byCard = db.prepare('SELECT * FROM spec_histories WHERE ticket_id = ? AND card_created_at = ? AND gone = 0 ORDER BY id LIMIT 1')
-  const byUid = db.prepare('SELECT * FROM spec_histories WHERE uid = ? ORDER BY ticket_id IS NULL, id LIMIT 1')
+  const byUid = db.prepare('SELECT * FROM spec_histories WHERE uid = ? ORDER BY gone, ticket_id IS NULL, id LIMIT 1')
   const byId = db.prepare('SELECT * FROM spec_histories WHERE id = ?')
   const changesOf = db.prepare('SELECT rowid, * FROM spec_changes WHERE history_id = ? ORDER BY at, id')
   const insertChange = db.prepare(`INSERT OR IGNORE INTO spec_changes (history_id, id, computer, computer_name, at, actor, via, op, changed, ref, from_id, content, told, defines, forgotten)
@@ -224,7 +224,7 @@ export function createSpecHistory({ db, projectHome, ticketStorePath, now = () =
         const row = rowOf(id, createdAt)
         if (!row) return
         db.prepare('DELETE FROM spec_changes WHERE history_id = ?').run(row.id)
-        if (row.uid) update(row, { ticket_id: null, gone: 1, known: null, arrived: null })
+        if (row.uid) update(row, { gone: 1, known: null, arrived: null })
         else db.prepare('DELETE FROM spec_histories WHERE id = ?').run(row.id)
       })()
     },
@@ -283,7 +283,7 @@ export function createSpecHistory({ db, projectHome, ticketStorePath, now = () =
      * cloud has under one of them, of any computer. Null: its Spec was deleted for good, so nobody's history of it stays.
      */
     documents(me: { key: string; name: string }, names: HistoryNames, specs: ReadonlyArray<{ id: number; createdAt: string; uid: string }>, there: (uid: string) => string[]): Map<string, HistoryDocument | null> {
-      const told = new Map<string, HistoryDocument | null>(), apart = new Map((db.prepare('SELECT * FROM spec_histories WHERE ticket_id IS NULL').all() as HistoryRow[]).map(row => [row.uid!, row]))
+      const told = new Map<string, HistoryDocument | null>(), apart = new Map((db.prepare('SELECT * FROM spec_histories WHERE ticket_id IS NULL OR gone = 1').all() as HistoryRow[]).map(row => [row.uid!, row]))
       for (const spec of apart.size ? specs.filter(({ uid }) => apart.has(uid)) : []) db.transaction(() => {
         const row = rowOf(spec.id, spec.createdAt), waiting = apart.get(spec.uid)!, here = nowOf(spec.id)
         if (row) { link(row, spec.uid); return }
@@ -348,23 +348,27 @@ export function createSpecHistory({ db, projectHome, ticketStorePath, now = () =
     for (const [computer, at] of Object.entries(cleared)) db.prepare('DELETE FROM spec_changes WHERE history_id = ? AND computer = ? AND at <= ?').run(row.id, computer, at)
   }
   /**
-   * The history of this card is the one the cloud has under that name: what had arrived of it before the card is joined to it. So is what
-   * was left of it when it was deleted here, if it is here again because another computer had changed it meanwhile.
+   * The history of this card is the one the cloud has under that name: what had arrived of it before the card is joined to it. It may have been
+   * deleted here, and be here again because another computer had changed it meanwhile, with the same name or a new one: what the person had
+   * erased of it stays so.
    */
   function link(row: HistoryRow, uid: string): void {
-    const was = row
-    for (const other of db.prepare('SELECT * FROM spec_histories WHERE uid = ? AND id <> ? AND ticket_id IS NULL').all(uid, row.id) as HistoryRow[]) {
+    const was = row, others = db.prepare('SELECT * FROM spec_histories WHERE id <> ? AND (gone = 1 OR ticket_id IS NULL) AND (uid = ? OR (ticket_id = ? AND card_created_at = ?))').all(row.id, uid, row.ticket_id, row.card_created_at) as HistoryRow[]
+    for (const other of others) {
       const cleared = clearedOf(row)
       for (const [computer, at] of Object.entries(clearedOf(other))) cleared[computer] = later(cleared[computer], at)
       const forgotten = union(union(forgottenOf(row), forgottenOf(other)), forgetAll(row, forgottenOf(other)))
-      db.prepare('UPDATE OR IGNORE spec_changes SET history_id = ? WHERE history_id = ?').run(row.id, other.id)
-      db.prepare('DELETE FROM spec_changes WHERE history_id = ?').run(other.id)
-      db.prepare('DELETE FROM spec_histories WHERE id = ?').run(other.id)
+      // Under another name it is still deleted, for what a computer that was away tells of it later.
+      if (other.uid === uid) {
+        db.prepare('UPDATE OR IGNORE spec_changes SET history_id = ? WHERE history_id = ?').run(row.id, other.id)
+        db.prepare('DELETE FROM spec_changes WHERE history_id = ?').run(other.id)
+        db.prepare('DELETE FROM spec_histories WHERE id = ?').run(other.id)
+      }
       forgetAll(row, forgotten)
       dropCleared(row, cleared)
       row = { ...row, forgotten: JSON.stringify(forgotten), cleared: JSON.stringify(cleared) }
     }
-    if (row !== was || row.uid !== uid) update(row, { uid, forgotten: row.forgotten, cleared: row.cleared, ...(row.cleared === was.cleared ? {} : leftAsItIs(row)) })
+    if (row.uid !== uid || row.forgotten !== was.forgotten || row.cleared !== was.cleared || others.some(other => other.uid === uid)) update(row, { uid, forgotten: row.forgotten, cleared: row.cleared, ...(row.cleared === was.cleared ? {} : leftAsItIs(row)) })
   }
   /** Found here, and somebody says what it was: only theirs is shown. */
   function shown(all: ChangeRow[]): ChangeRow[] {
