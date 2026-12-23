@@ -1,10 +1,12 @@
 import React from 'react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act, waitFor, within } from '../../test-utils'
 import { OPEN_PROJECT_SETTINGS_EVENT } from '../../lib/app-settings-events'
 import { ArcSidebar } from '../ArcSidebar'
 import type { DesktopProject } from '../../hooks/useDesktop'
 import type { AgentConversation, ArchiveScope } from '../../features/missions/lib/agent-api'
+import { cloudView } from '../../features/cloud-profiles/lib/__tests__/cloud-fixtures'
+import { cloudStore } from '../../features/cloud-profiles/lib/cloud-store'
 
 const mockProjects: DesktopProject[] = [
   { id: 'proj-1', slug: 'proj-1', name: 'Project Alpha', path: '/alpha', db_path: '/alpha/.db', added_at: '', last_seen_at: '' },
@@ -849,6 +851,8 @@ describe('sidebar archive actions', () => {
 
 describe('a mission that another computer has', () => {
   const tower = { computerId: 'tower', name: 'Tower' }
+  const seenAt = (lastSeenAt: string): void => act(() => cloudStore.apply(cloudView({ computers: [{ id: 'tower', name: 'Tower', platform: 'win32', state: 'approved', here: false, lastSeenAt }] })))
+  afterEach(() => cloudStore.reset())
   const rowOf = (title: string) => screen.getByText(title).closest('button')!
 
   it('carries a quiet mark with the name of that computer', () => {
@@ -865,6 +869,7 @@ describe('a mission that another computer has', () => {
 
   it('is seen working there, and neither runs nor counts as running here', () => {
     agentChatState.elsewhere.set('c-1', { ...tower, workingSince: '2026-12-23T10:00:00Z' })
+    seenAt(new Date().toISOString())
     // What was streaming here until it went there.
     agentChatState.streamingIds = new Set(['c-1'])
     window.localStorage.setItem('specrails-desktop:agentActiveOnly', 'true')
@@ -878,6 +883,9 @@ describe('a mission that another computer has', () => {
     expect(within(row).getByTestId('mission-elsewhere').querySelector('[data-run-state="working"]')).not.toBeNull()
     expect(within(row).queryByTestId('conversation-live-dot')).toBeNull()
     expect(row.querySelector('.title-shimmer')).toBeNull()
+    // Once it has not been seen for a while nobody knows whether it goes on.
+    seenAt('2026-12-23T10:00:00Z')
+    expect(within(row).getByTestId('mission-elsewhere')).toHaveAttribute('title', 'On Tower')
   })
 
   it('can be forked and renamed from its menu; one that is here has no fork', async () => {

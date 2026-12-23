@@ -1,11 +1,13 @@
 import React from 'react'
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, within, fireEvent } from '../../test-utils'
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
+import { act, render, screen, waitFor, within, fireEvent } from '../../test-utils'
 import userEvent from '@testing-library/user-event'
 import { CommandPalette } from '../CommandPalette'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import type { AgentConversation, MissionSearchHit } from '../../features/missions/lib/agent-api'
 import type { InboxItem } from '../../features/inbox/lib/inbox-model'
+import { cloudView } from '../../features/cloud-profiles/lib/__tests__/cloud-fixtures'
+import { cloudStore } from '../../features/cloud-profiles/lib/cloud-store'
 
 // "Jump back in": the first group of the empty ⌘K palette, its ⌘1…⌘6 chords and
 // how the app's own digit chords stay quiet while the palette is open.
@@ -296,6 +298,9 @@ describe('CommandPalette: Jump back in', () => {
 
   it('names the computer that has a mission, which neither runs nor waits here', async () => {
     chat = { ...chat, conversations: chat.conversations.map((c) => (c.id === 'm-decision' ? { ...c, elsewhere: { computerId: 'tower', name: 'Tower', workingSince: minutesAgo(3) } } : c)) }
+    const seenAt = (lastSeenAt: string): void => act(() => cloudStore.apply(cloudView({ computers: [{ id: 'tower', name: 'Tower', platform: 'win32', state: 'approved', here: false, lastSeenAt }] })))
+    onTestFinished(() => cloudStore.reset())
+    seenAt(minutesAgo(0))
     const user = userEvent.setup()
     render(<CommandPalette />)
     await openPalette(user)
@@ -303,6 +308,10 @@ describe('CommandPalette: Jump back in', () => {
     expect(row).not.toHaveAttribute('data-run-state')
     expect(row).toHaveAccessibleName(/^Ship the pricing page, Working on Tower, /)
     expect(within(row).getByTestId('mission-elsewhere')).toHaveAttribute('title', 'Working on Tower')
+    // Once it has not been seen for a while nobody knows whether it goes on: the row is named as its mark.
+    seenAt(minutesAgo(90))
+    expect(row).toHaveAccessibleName(/^Ship the pricing page, On Tower, /)
+    expect(within(row).getByTestId('mission-elsewhere')).toHaveAttribute('title', 'On Tower')
     // The same in what a search finds.
     await user.type(screen.getByPlaceholderText(/search/i), 'pricing')
     expect(within(await screen.findByTestId('palette-mission-m-decision')).getByTestId('mission-elsewhere')).toBeInTheDocument()

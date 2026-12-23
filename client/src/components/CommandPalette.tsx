@@ -91,6 +91,7 @@ import {
   type PaletteGroup,
 } from '../features/missions/lib/mission-search'
 import { MissionElsewhereMark } from '../features/cloud-profiles/components/MissionElsewhere'
+import { useSeenPlaces } from '../features/cloud-profiles/hooks/useLastSeen'
 import { missionPlaceWords } from '../features/cloud-profiles/lib/cloud-words'
 import { absoluteTime, localizedRelativeTime } from '../lib/relative-time'
 import { RunStateDot } from './ui/run-state/run-state-dot'
@@ -210,6 +211,7 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
   // Only the projects of the chosen profile are offered, and their missions.
   const { projects, hidden: hiddenProjects } = useShownProjects()
   const cloudProfiles = useCloud((cloud) => cloud.enabled)
+  const seenPlace = useSeenPlaces()
   const { leftMode, rightMode, cycleLeftMode, cycleRightMode } = useSidebarPin()
   const { uiMode, setUiMode } = useUiMode()
   const {
@@ -637,7 +639,7 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
             value={`jump:${entry.key}`}
             onSelect={() => handleSelectJump(entry)}
             className={navItemClass}
-            aria-label={[title, entry.elsewhere && missionPlaceWords(tCloud, entry.elsewhere), stateLabel, projectName, chord.label].filter(Boolean).join(', ')}
+            aria-label={[title, entry.elsewhere && missionPlaceWords(tCloud, seenPlace(entry.elsewhere)), stateLabel, projectName, chord.label].filter(Boolean).join(', ')}
             aria-keyshortcuts={chord.aria}
             data-testid={`palette-jump-${entry.kind}-${entry.id}`}
             data-run-state={entry.state ?? undefined}

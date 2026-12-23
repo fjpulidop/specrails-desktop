@@ -22,5 +22,12 @@ export function useSeenPlace<Place extends MissionPlace>(place: Place | null | u
   const at = useCloud((cloud) => (works ? cloud.computers.find((computer) => computer.id === id)?.lastSeenAt : undefined))
   // A list has one of these for each mission: the clock is only of the ones where somebody works.
   const now = useNow(30_000, works)
-  return works && (!at || goneSince(at, now)) ? { ...place!, workingSince: undefined } : place
+  return works ? asSeen(place!, at, now) : place
+}
+const asSeen = <Place extends MissionPlace>(place: Place, at: string | null | undefined, now?: number): Place => (!at || goneSince(at, now) ? { ...place, workingSince: undefined } : place)
+
+/** The same for who names several at once, as they are when it is drawn. */
+export function useSeenPlaces(): <Place extends MissionPlace>(place: Place) => Place {
+  const computers = useCloud((cloud) => cloud.computers)
+  return (place) => (place.workingSince ? asSeen(place, computers.find((computer) => computer.id === place.computerId)?.lastSeenAt) : place)
 }
