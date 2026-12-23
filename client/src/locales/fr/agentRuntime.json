@@ -123,5 +123,16 @@
     "moveDown": "Descendre la commande de préparation",
     "empty": "Aucune commande de préparation. La vérification s'exécute directement dans le checkout."
   },
+  "waiting": {
+    "title": "Nouvelles commandes venues de : {{from}}",
+    "body": "Ce sont celles ci-dessous, et elles ne s’exécutent pas sur cet ordinateur tant que vous ne les acceptez pas. Lisez-les d’abord : tout ce qui est ici s’exécute avec vos droits.",
+    "inUse": "D’ici là, celles-ci s’exécutent ici",
+    "inUseNone": "D’ici là, aucune commande du projet ne s’exécute ici.",
+    "accept": "Accepter les nouvelles",
+    "keep": "Garder celles qui s’exécutent ici",
+    "changed": "Elles ont changé pendant votre lecture. Voici celles qui attendent maintenant.",
+    "phone": "un téléphone",
+    "anotherComputer": "un autre ordinateur"
+  },
   "unsavedChanges": "Modifications non enregistrées"
 }

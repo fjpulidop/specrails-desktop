@@ -4,7 +4,7 @@
 
 import { getApiBase } from '../../../lib/api'
 import { ApiResponseError, requestJson } from '../../../lib/api-response'
-import type { CriterionKind, MergeAnswer, MergeView, RailRow, SpecChain, SpecMode, SpecQuestion, SpecRecord, SpecRuleName, SpecRules, SpecStanding, SpecState, SpecSummary } from './spec-record'
+import type { CommandElsewhere, CommandTarget, CriterionKind, MergeAnswer, MergeView, RailRow, SpecChain, SpecMode, SpecQuestion, SpecRecord, SpecRuleName, SpecRules, SpecStanding, SpecState, SpecSummary } from './spec-record'
 
 /** The server refused a change (409/404), or Specrails itself failed (502). */
 /** A spending limit that is used up, as the server states it (`daily_budget_exceeded`), to word it in the person's language. */
@@ -53,6 +53,7 @@ type DeliverAnswer =
 type WorkAnswer<T> = { running: true; elapsedMs: number } | ({ running?: false } & T)
 
 const ticket = (id: number): string => `/tickets/${id}`
+const commandsOf = (target: CommandTarget): string => 'chain' in target ? `/spec-chains/${encodeURIComponent(target.chain)}/commands` : `${ticket(target.spec)}/build/commands`
 
 export const specApi = {
   /** The Spec a conversation is defining, has saved or is building; null when it has none. */
@@ -109,6 +110,10 @@ export const specApi = {
   close: (projectId: string, id: number) => call<SpecView>(projectId, `${ticket(id)}/record/close`, 'POST'),
 
   // Building and delivering.
+  /** What building it here would run that was written elsewhere and nobody accepted on this computer. */
+  commands: async (projectId: string, target: CommandTarget) => (await call<{ commands?: CommandElsewhere[] }>(projectId, commandsOf(target))).commands ?? [],
+  /** The person accepts the ones they were shown, by their hash. */
+  acceptCommands: (projectId: string, target: CommandTarget, commands: string[]) => call<{ commands: CommandElsewhere[] }>(projectId, `${commandsOf(target)}/accept`, 'POST', { commands }),
   start: (projectId: string, id: number, mode: SpecMode, conversationId?: string) => call<{ record: SpecRecord; summary: SpecSummary; created: boolean }>(projectId, `${ticket(id)}/build/start`, 'POST', { mode, ...(conversationId ? { conversationId } : {}) }),
   /** The person's own word: it goes out. `acceptOpenFindings`: with review findings that still block. */
   deliver: (projectId: string, id: number, options: { acceptOpenFindings?: boolean; waitMs?: number } = {}) => call<DeliverAnswer>(projectId, `${ticket(id)}/build/deliver`, 'POST', { byPerson: true, ...options }),

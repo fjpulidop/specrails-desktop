@@ -123,5 +123,16 @@
     "moveDown": "Mover comando de preparação para baixo",
     "empty": "Sem comandos de preparação. A verificação é executada diretamente no checkout."
   },
+  "waiting": {
+    "title": "Novos comandos de {{from}}",
+    "body": "São os de baixo, e não são executados neste computador até os aceitar. Leia-os primeiro: o que estiver aqui é executado com as suas permissões.",
+    "inUse": "Até lá, aqui são executados estes",
+    "inUseNone": "Até lá, aqui não é executado nenhum comando do projeto.",
+    "accept": "Aceitar os novos",
+    "keep": "Manter os que são executados aqui",
+    "changed": "Mudaram enquanto os lia. Estes são os que esperam agora.",
+    "phone": "um telemóvel",
+    "anotherComputer": "outro computador"
+  },
   "unsavedChanges": "Alterações não guardadas"
 }

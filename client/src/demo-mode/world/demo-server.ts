@@ -147,6 +147,9 @@ const routes: Array<[method: string, path: string, handler: Handler]> = [
   ['POST', `${ticket}/record/amendments/([^/]+)/decide`, ([id, amendment], body) => recordView(specWorld.change(Number(id), (record, now) => decideAmendment(record, amendment!, body.accept === true, now)))],
 
   // ── Building and delivering ──
+  // Nothing in this world was written on another computer.
+  ['GET', `${ticket}/build/commands`, () => ({ commands: [] })],
+  ['GET', `${chains}/([^/]+)/commands`, () => ({ commands: [] })],
   ['POST', `${ticket}/build/start`, ([id], body) => {
     chainWorld.mayStart(Number(id))
     const record = buildWorld.start(Number(id), body.mode === 'alone' ? 'alone' : 'live', typeof body.conversationId === 'string' ? body.conversationId : undefined)

@@ -13,6 +13,7 @@ import { useAgentProviderCatalog } from '../../../missions/components/useAgentPr
 import { useAvailableProviders } from '../../../providers/hooks/useAvailableProviders'
 import { defaultReasoningEffortForProvider, isPublicProvider, reasoningEffortsForProvider } from '../../../providers/lib/provider-capabilities'
 import { SPEC_RULE_NAMES, type SpecChain, type SpecRuleName, type SpecRules } from '../../lib/spec-record'
+import { CommandsInLaunch, useCommandsElsewhere } from '../spec-panel/CommandsElsewhere'
 import { rulesAreValid, SpecRulesEditor } from '../spec-panel/SpecRulesEditor'
 import { useSpecAction } from '../spec-panel/spec-actions'
 
@@ -54,8 +55,10 @@ export function ChainLaunchDialog({ open, onOpenChange, projectId, chain, onLaun
     return () => { live = false }
   }, [open, projectId])
 
+  const commands = useCommandsElsewhere(projectId, { chain: chain.id }, open)
   const confirm = (): void => {
     void run('launch-chain', async () => {
+      if (commands?.length) await specApi.acceptCommands(projectId, { chain: chain.id }, commands.map((command) => command.hash))
       await specApi.launchChain(projectId, chain.id, rules && project ? chainRules(rules, project) : undefined, { provider, ...(model ? { model } : {}), ...(effort ? { effort } : {}) })
       onOpenChange(false)
       onLaunched?.()
@@ -70,6 +73,7 @@ export function ChainLaunchDialog({ open, onOpenChange, projectId, chain, onLaun
           <DialogDescription>{t('chain.launchDialog.description')}</DialogDescription>
         </DialogHeader>
         <DialogBody className="py-1">
+          <CommandsInLaunch commands={commands} />
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border/50 pb-2.5 pt-1" data-testid="chain-launch-engine">
             <div className="min-w-[12rem] flex-1">
               <p className="text-label text-foreground">{t('chain.launchDialog.engine')}</p>
@@ -95,7 +99,7 @@ export function ChainLaunchDialog({ open, onOpenChange, projectId, chain, onLaun
         </DialogBody>
         <DialogFooter>
           <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => onOpenChange(false)}>{t('common:actions.cancel')}</Button>
-          <Button type="button" disabled={busy !== null || (rules !== null && !rulesAreValid(rules))} data-testid="chain-launch-confirm" onClick={confirm}>
+          <Button type="button" disabled={busy !== null || !commands || (rules !== null && !rulesAreValid(rules))} data-testid="chain-launch-confirm" onClick={confirm}>
             {busy && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden />}{t('chain.launchDialog.confirm')}
           </Button>
         </DialogFooter>

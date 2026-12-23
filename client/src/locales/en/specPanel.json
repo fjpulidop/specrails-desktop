@@ -193,6 +193,9 @@
     "none": "Nothing: every criterion is shown, verified and reviewed.",
     "proof_one": "{{refs}} has no proof yet.",
     "proof_other": "{{refs}} have no proof yet.",
+    "notAccepted_one": "The proof of {{refs}} runs a command written elsewhere that has not been accepted on this computer.",
+    "notAccepted_other": "The proofs of {{refs}} run commands written elsewhere that have not been accepted on this computer.",
+    "seeCommands": "See the commands",
     "amendment_one": "{{refs}} waits for your answer.",
     "amendment_other": "{{refs}} wait for your answer.",
     "findings_one": "{{refs}} is a review finding that blocks.",
@@ -414,6 +417,20 @@
       "relaunch": "Relaunch",
       "rules": "Save the rules"
     }
+  },
+  "commands": {
+    "heading": "Commands written elsewhere",
+    "launchAccepts": "Building it here runs these on this computer. Launching accepts them.",
+    "ask": "Building it here would run these on this computer. Read them before accepting. Without them, the last accepted checks run and what they prove stays unproven.",
+    "review": "They came from another of your computers or a phone, and do not run here until you accept them.",
+    "accept": "Accept them",
+    "acceptAndBuild": "Accept and build",
+    "buildWithout": "Build without them",
+    "proof": "Proof of {{criterion}} in #{{spec}}",
+    "verification": "Verification command",
+    "setup": "Setup command",
+    "phone": "written on a phone",
+    "anotherComputer": "another computer"
   },
   "actions": {
     "more": "More actions",

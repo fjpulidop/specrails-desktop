@@ -193,6 +193,9 @@
     "none": "Rien : chaque critère a sa preuve, est vérifié et relu.",
     "proof_one": "{{refs}} n’a pas encore de preuve.",
     "proof_other": "{{refs}} n’ont pas encore de preuve.",
+    "notAccepted_one": "La preuve de {{refs}} exécute une commande écrite ailleurs, qui n’a pas été acceptée sur cet ordinateur.",
+    "notAccepted_other": "Les preuves de {{refs}} exécutent des commandes écrites ailleurs, qui n’ont pas été acceptées sur cet ordinateur.",
+    "seeCommands": "Voir les commandes",
     "amendment_one": "{{refs}} attend votre réponse.",
     "amendment_other": "{{refs}} attendent votre réponse.",
     "findings_one": "{{refs}} est un constat de revue bloquant.",
@@ -414,6 +417,20 @@
       "relaunch": "Relancer",
       "rules": "Enregistrer les règles"
     }
+  },
+  "commands": {
+    "heading": "Commandes écrites ailleurs",
+    "launchAccepts": "La construire ici les exécute sur cet ordinateur. Lancer revient à les accepter.",
+    "ask": "La construire ici les exécuterait sur cet ordinateur. Lisez-les avant de les accepter. Sans elles, ce sont les dernières vérifications acceptées qui s’exécutent, et ce qu’elles prouvent reste sans preuve.",
+    "review": "Elles viennent d’un autre de vos ordinateurs ou d’un téléphone, et ne s’exécutent pas ici tant que vous ne les acceptez pas.",
+    "accept": "Les accepter",
+    "acceptAndBuild": "Accepter et construire",
+    "buildWithout": "Construire sans elles",
+    "proof": "Preuve de {{criterion}} dans #{{spec}}",
+    "verification": "Commande de vérification",
+    "setup": "Commande de préparation",
+    "phone": "écrite sur un téléphone",
+    "anotherComputer": "un autre ordinateur"
   },
   "actions": {
     "more": "Plus d’actions",

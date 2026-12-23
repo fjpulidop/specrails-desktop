@@ -81,7 +81,12 @@ export interface SpecSummary {
 }
 
 type DeliveryGapKind = 'proof' | 'amendment' | 'verification' | 'review' | 'findings'
-export interface DeliveryGap { kind: DeliveryGapKind; text: string; refs?: string[] }
+/** `notAccepted`: there is a proof, and its command came from another computer and is not accepted on this one. */
+export interface DeliveryGap { kind: DeliveryGapKind; text: string; refs?: string[]; notAccepted?: true }
+/** What is launched, as its commands are asked for. */
+export type CommandTarget = { spec: number } | { chain: string }
+/** A command that building it here would run, written on another computer or a phone and not accepted on this one. `line`: all of it, as it is shown. */
+export interface CommandElsewhere { hash: string; kind: 'verification' | 'setup' | 'proof'; spec?: number; criterionId?: string; line: string; from?: { computer: string } | { phone: true } }
 export type CheckClass = 'passed' | 'new' | 'preexisting' | 'flaky' | 'environment' | 'not-run'
 export interface VerificationCheck { criterion?: string; kind: 'check' | 'proposed' | 'proof'; command: string; repository: string; class: CheckClass; detail?: string; output?: string }
 interface LastVerification { status: string; deliverable: boolean; at: string; candidateHash: string; checks: VerificationCheck[]; missing?: string; installed?: string[] }

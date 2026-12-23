@@ -23,6 +23,7 @@ import { useSpecAction } from '../spec-panel/spec-actions'
 import { RailFacts } from '../spec-panel/RailFacts'
 import { StandingPill } from '../spec-panel/StandingPill'
 import { stopWords } from '../spec-panel/spec-words'
+import { useCommandConsent } from '../spec-panel/CommandsElsewhere'
 import { ChainLaunchDialog } from './ChainLaunchDialog'
 import { MergeRow } from '../spec-merge/MergeRow'
 
@@ -72,6 +73,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
   const halted = !!elsewhere && chain.members.find((member) => member.id === chain.current)?.standing === 'paused-network'
   const unseen = (seen !== null || halted) && (chain.standing === 'working' || chain.standing === 'checks')
   const [launching, setLaunching] = useState(false)
+  const consent = useCommandConsent(projectId, { chain: chain.id })
   const [confirm, setConfirm] = useState<'dissolve' | 'rename' | 'discard' | null>(null)
   // Its pull request was closed without being merged: launch it again (a new pull request) or give it up.
   const prClosed = chain.heldReason === 'prClosed'
@@ -132,7 +134,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
           <Button type="button" variant="ghost" size="sm" disabled={busy !== null} data-testid="chain-discard" onClick={() => setConfirm('discard')}>{t('chain.prClosed.discard')}</Button>
         )}
         {chain.state === 'held' && (
-          <Button type="button" size="sm" disabled={busy !== null} data-testid="chain-launch-again" onClick={() => void run('launch-again', () => specApi.launchChain(projectId, chain.id))}>
+          <Button type="button" size="sm" disabled={busy !== null} data-testid="chain-launch-again" onClick={() => void consent.ask(() => void run('launch-again', () => specApi.launchChain(projectId, chain.id)))}>
             {busy === 'launch-again' ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <Play className="mr-1.5 h-3.5 w-3.5" aria-hidden />}{prClosed ? t('chain.prClosed.relaunch') : t('chain.launchAgain')}
           </Button>
         )}
@@ -207,6 +209,7 @@ export function ChainCard({ projectId, chain, onOpenSpec, conversationId, select
         </ol>
       )}
 
+      {consent.dialog}
       <ChainLaunchDialog open={launching} onOpenChange={setLaunching} projectId={projectId} chain={chain} />
       <ConfirmDialog open={confirm === 'dissolve'} onOpenChange={(next) => { if (!next) setConfirm(null) }} title={t('chain.dissolveDialog.title')} description={t('chain.dissolveDialog.body')} confirmLabel={t('chain.dissolve')}
         onConfirm={() => { setConfirm(null); void run('dissolve', () => specApi.dissolveChain(projectId, chain.id)) }} testId="chain-dissolve-dialog" confirmTestId="chain-dissolve-confirm" />

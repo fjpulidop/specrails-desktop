@@ -41,6 +41,7 @@ import { SpecProgressLine } from './SpecProgressLine'
 import { StandingPill } from './StandingPill'
 import { MergeRow } from '../spec-merge/MergeRow'
 import { CriteriaSection, DecisionsSection, DeliveryGapsSection, ReviewSection, RulesSection, SpecTextSection, SupervisorSection, VerificationSection } from './SpecSections'
+import { useCommandConsent } from './CommandsElsewhere'
 import { openConversation, startInConversation } from './spec-conversation'
 import { useSpecAction } from './spec-actions'
 
@@ -100,10 +101,11 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
   // Opening another conversation is offered only where the panel is not already in it.
   const started = (conversation: string): void => { if (conversation !== conversationId) openConversation(conversation) }
 
+  const consent = useCommandConsent(projectId, { spec: record.id }, refresh)
   const startLive = (): void => {
-    void run('live', async () => {
+    void consent.ask(() => void run('live', async () => {
       started(await startInConversation(projectId, record, 'live', conversationId))
-    })
+    }))
   }
   const more: OverflowActionItem[] = elsewhere ? [] : [
     ...(record.state === 'building' || record.state === 'saved' || record.state === 'stopped' ? [{ id: 'rules', label: t('actions.rules'), hint: t('actions.rulesHint'), icon: <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />, onSelect: () => setLaunch('rules'), testId: 'spec-action-rules' }] : []),
@@ -167,7 +169,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
           <SpecTextSection record={record} />
           <SpecRepositories projectId={projectId} record={record} readOnly={!!elsewhere} onChanged={refresh} />
           <CriteriaSection projectId={projectId} standing={standing} editable={!elsewhere && (record.state === 'saved' || record.state === 'building' || record.state === 'stopped')} onChanged={refresh} />
-          <DeliveryGapsSection standing={standing} />
+          <DeliveryGapsSection standing={standing} {...(elsewhere ? {} : { onCommands: () => void consent.review() })} />
           <VerificationSection standing={standing} />
           <ReviewSection record={record} />
           <DecisionsSection record={record} />
@@ -207,6 +209,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
       )}
 
       <SpecLaunchDialog open={launch !== null} onOpenChange={(open) => { if (!open) { setLaunch(null); refresh() } }} projectId={projectId} standing={standing} conversationId={conversationId} purpose={launch ?? 'launch'} onStarted={started} />
+      {consent.dialog}
       <AddToChainDialog open={chaining} onOpenChange={setChaining} projectId={projectId} specId={record.id} specState={record.state} conversationId={record.conversationId ?? null} />
       <ConfirmDialog open={confirm === 'discard'} onOpenChange={(open) => { if (!open) setConfirm(null) }} title={t('discard.confirmTitle')} description={t('discard.confirmBody')} confirmLabel={t('discard.action')}
         onConfirm={() => { setConfirm(null); void run('discard', () => specApi.discard(projectId, record.id)) }} testId="spec-discard-confirm" />
