@@ -1,0 +1,179 @@
+/**
+ * What the person can ask another of their computers to do, from here: the closed list, the exact shape of each one, and what
+ * says that they were looking at what is there.
+ *
+ * An order never says how: no route, no tool, no path, no id that only one computer knows, no command and no setting. The computer that
+ * gets it knows what each word of the list means (`runtime/order-kinds.ts`), and takes nothing else.
+ *
+ * It runs in a browser too: nothing of Node here. Whoever has a synchronous SHA-256 puts it over the `seen…` texts; `seenHash`
+ * is the same one for whoever has none.
+ */
+import { z } from 'zod'
+import { canonical, definitionOf } from '../../specs/domain/spec-history'
+
+export const ORDER_KINDS = ['check', 'spec.start', 'spec.stop', 'spec.answer', 'spec.deliver', 'spec.discard', 'chain.launch', 'chain.hold', 'mission.send', 'mission.card', 'mission.stop'] as const
+export type OrderKind = typeof ORDER_KINDS[number]
+
+const MINUTE_MS = 60_000, HOUR_MS = 60 * MINUTE_MS
+export const ORDER_LIMITS = {
+  /** How long it waits for a computer that is not there. What stops something is of no use an hour later. */
+  lifeMs: HOUR_MS, stopLifeMs: 10 * MINUTE_MS,
+  /** What the computer that gets it takes, whatever its sender says. */
+  longestLifeMs: 24 * HOUR_MS, aheadMs: 5 * MINUTE_MS,
+  text: 20_000, commands: 500, findings: 200,
+  /** In an hour, from one sender. */
+  perHour: 60, launchesPerHour: 10,
+} as const
+
+/** What stops something waits behind nothing, neither here nor on the server. */
+export const isUrgent = (kind: OrderKind): boolean => kind === 'spec.stop' || kind === 'mission.stop'
+/** It begins a build that was not under way there. */
+export const isLaunch = (kind: OrderKind): boolean => kind === 'spec.start' || kind === 'chain.launch'
+/** It only looks: nothing changes there, and nobody is told of it there. */
+export const isRead = (kind: OrderKind): boolean => kind === 'check'
+export const lifeOf = (kind: OrderKind): number => isUrgent(kind) ? ORDER_LIMITS.stopLifeMs : ORDER_LIMITS.lifeMs
+
+// ── What an order says ─────────────────────────────────────────────────────────────────────
+
+const Id = z.guid(), Time = z.int().min(0).max(8.64e15), Hash = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
+const Spec = z.string().regex(/^spec\/[1-9]\d{0,8}$/), Chain = z.string().regex(/^chain\/K[1-9]\d{0,5}$/), Mission = z.string().regex(/^mission\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/)
+/** It ends in the command line of an agent: never something that could be taken for an option of it. */
+const Word = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9 ._:/@+[\]-]{0,199}$/)
+const Engine = z.strictObject({ provider: Word, model: Word.optional(), effort: Word.optional() })
+/** By `commandHash` of `accepted-commands`: what whoever asks has seen that will run. */
+const Commands = z.array(z.string().regex(/^[0-9a-f]{64}$/)).max(ORDER_LIMITS.commands)
+/** As it is named inside its record. */
+const Named = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9:_-]{0,199}$/)
+
+const all = {
+  v: z.literal(1),
+  /** Above the last one of the same sender: of two that arrive the wrong way round, the older is not carried out. */
+  seq: z.int().min(1), at: Time, expiresAt: Time,
+  /** In the cloud, the same on every computer. */
+  profile: Id, project: Id,
+}
+/** `from`: the computer that has it now. It is taken from that one, and only if it still has it. */
+const launch = { seen: Hash, engine: Engine.optional(), from: Id.optional(), commands: Commands.optional() }
+export const Order = z.discriminatedUnion('kind', [
+  z.strictObject({ ...all, kind: z.literal('check'), item: z.union([Spec, Chain]) }),
+  z.strictObject({ ...all, kind: z.literal('spec.start'), item: Spec, ...launch }),
+  z.strictObject({ ...all, kind: z.literal('spec.stop'), item: Spec, seen: Hash }),
+  z.strictObject({ ...all, kind: z.literal('spec.answer'), item: Spec, seen: Hash, change: Named, accept: z.boolean() }),
+  /** `acceptFindings`: the ones that block and the person lets through. Another one that blocks is not let through with them. */
+  z.strictObject({ ...all, kind: z.literal('spec.deliver'), item: Spec, seen: Hash, acceptFindings: z.array(Named).max(ORDER_LIMITS.findings) }),
+  z.strictObject({ ...all, kind: z.literal('spec.discard'), item: Spec, seen: Hash }),
+  z.strictObject({ ...all, kind: z.literal('chain.launch'), item: Chain, ...launch }),
+  z.strictObject({ ...all, kind: z.literal('chain.hold'), item: Chain, seen: Hash }),
+  /** `seen`: the last message that was there for whoever writes. */
+  z.strictObject({ ...all, kind: z.literal('mission.send'), item: Mission, seen: Named, text: z.string().max(ORDER_LIMITS.text).refine(text => text.trim() !== '') }),
+  /** `answer`: which of its options, counted from 0, or that none is wanted. */
+  z.strictObject({ ...all, kind: z.literal('mission.card'), item: Mission, seen: Hash, card: Named, answer: z.union([z.int().min(0).max(50), z.literal('dismiss')]) }),
+  z.strictObject({ ...all, kind: z.literal('mission.stop'), item: Mission }),
+])
+export type Order = z.infer<typeof Order>
+export type OrderOf<K extends OrderKind> = Extract<Order, { kind: K }>
+/** What each one says besides what all of them do. */
+export type OrderSays = { [K in OrderKind]: { kind: K } & Omit<OrderOf<K>, keyof typeof all | 'kind'> }[OrderKind]
+
+const decoder = new TextDecoder('utf-8', { fatal: true }), encoder = new TextEncoder()
+export const writeOrder = (order: Order): Uint8Array => encoder.encode(JSON.stringify(Order.parse(order)))
+/** Null for anything that is not one of these, exactly. */
+export function readOrder(content: Uint8Array): Order | null {
+  try { const read = Order.safeParse(JSON.parse(decoder.decode(content))); return read.success ? read.data : null } catch { return null }
+}
+
+// ── What it answers ────────────────────────────────────────────────────────────────────────
+
+/** Why the other computer did not do it. Any other word is the app's own, of the action that was refused. */
+export const ORDER_REFUSALS = [
+  /** It did not open there: the letters of both were never compared on that computer. The only one that comes from the server. */
+  'not_opened',
+  'bad_order', 'clock', 'expired', 'out_of_order',
+  /** That computer takes no orders from this one, or did not when this one was sent. */
+  'not_accepted', 'too_many',
+  'project_closed', 'not_there', 'elsewhere',
+  /** That computer closed before it began: nothing was done. */
+  'interrupted',
+  /** It is not as it was when it was sent. */
+  'changed',
+  /** It comes with its whole chain (`comes`): then the chain is what has to be asked for. */
+  'more_comes',
+  /** Something it would run is not accepted on that computer. */
+  'commands',
+  /** What a start needs there: its agent installed and signed in, the repositories, the remote within reach, the branch it starts from. */
+  'agent', 'repository', 'fetch', 'base_branch',
+  /** A finding blocks that was not among the accepted ones. */
+  'findings',
+  /** What it does goes out of Specrails: it is answered on that computer. */
+  'only_there',
+  /** It is a Spec that is being built alone: that is what has to be stopped. */
+  'built_alone',
+] as const
+export type OrderRefusalCode = typeof ORDER_REFUSALS[number]
+
+/** Short texts of another computer: they are shown, and never taken for anything else. */
+const Told = z.string().max(500), Label = z.string().max(200)
+/** What a computer has to build something with, as it says it itself. */
+export const OrderCheck = z.object({
+  app: Label,
+  /** `free`: nobody builds it. `here`: that computer does. `elsewhere`: another one. `missing`: it does not have it. */
+  item: z.enum(['free', 'here', 'elsewhere', 'missing']),
+  missing: z.object({
+    tools: z.array(z.object({ id: Label, name: Label, why: Label })).max(50),
+    variables: z.array(Label).max(500), repositories: z.array(Label).max(100), unchecked: z.literal(true).optional(),
+  }),
+  /** The agents that can work there now. `usual`: the one it would build with if nothing is said. */
+  agents: z.array(z.object({ id: Label, name: Label, usual: z.literal(true).optional(), models: z.array(z.object({ id: Label, name: Label, usual: z.literal(true).optional() })).max(200), efforts: z.array(Label).max(20) })).max(50),
+  /** How many Specs it builds alone at once, and how many it is building. */
+  places: z.object({ total: z.int().min(0), taken: z.int().min(0) }),
+})
+export type OrderCheck = z.infer<typeof OrderCheck>
+/** `running` is followed by one of the others. `unknown`: that computer was cut in the middle, and does not know how it ended. */
+export const OrderReply = z.object({
+  v: z.literal(1), state: z.enum(['running', 'done', 'refused', 'failed', 'unknown']),
+  code: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/).optional(), detail: Told.optional(),
+  /** With `out_of_order`: the next one goes above it. */
+  seq: z.int().min(0).optional(),
+  comes: z.array(z.object({ spec: z.int().min(1), title: Label, chain: z.object({ id: Label, name: Label }).optional() })).max(100).optional(),
+  check: OrderCheck.optional(),
+})
+export type OrderReply = z.infer<typeof OrderReply>
+export const writeReply = (reply: OrderReply): Uint8Array => encoder.encode(JSON.stringify(OrderReply.parse(reply)))
+export function readReply(content: Uint8Array): OrderReply | null {
+  try { const read = OrderReply.safeParse(JSON.parse(decoder.decode(content))); return read.success ? read.data : null } catch { return null }
+}
+
+// ── What says that it was seen ─────────────────────────────────────────────────────────────
+
+/**
+ * What the person had in front of them, as one text that both computers write the same from the documents that travel. Its hash goes
+ * with the order; the computer that gets it writes its own, and does nothing when they differ.
+ */
+type Fields = Record<string, unknown>
+const isObject = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value)
+const inside = (value: unknown, field: string): Fields => isObject(value) && isObject(value[field]) ? value[field] : {}
+const text = (what: string, ...of: unknown[]): string => canonical([`specrails ${what}`, ...of])
+const asksFor = (document: unknown): unknown[] => { const record = isObject(document) && isObject(document.record) ? document.record : undefined; return [definitionOf(inside(document, 'card'), record), record?.rules ?? {}] }
+const standing = (document: unknown): unknown[] => { const { state, stop } = inside(document, 'record'); return [state ?? null, inside({ stop }, 'stop').at ?? null] }
+
+/** What would be built, as it stands and under which rules. `rules`: the ones of the project, for what the Spec does not say. */
+export const seenToStart = (spec: unknown, rules: unknown): string => text('start', ...asksFor(spec), ...standing(spec), rules ?? {})
+/** That it is being built, and not again after having been stopped. */
+export const seenToStop = (spec: unknown): string => text('stop', ...standing(spec))
+export const seenToDiscard = (spec: unknown): string => text('discard', isObject(spec) ? spec.uid ?? null : null, ...standing(spec))
+/** One proposed change of its criteria (`SpecAmendment`). */
+export const seenToAnswer = (change: unknown): string => text('answer', change)
+/** `content`: what was verified. `findings`: the ones that block. */
+export const seenToDeliver = (content: string, findings: readonly string[]): string => text('deliver', content, [...findings].sort())
+/** Each Spec of it with its own rules: launching it launches them. */
+export const seenToLaunch = (chain: unknown, specs: readonly unknown[], rules: unknown): string => text('launch', ...chainStands(chain), specs.map(asksFor), rules ?? {})
+export const seenToHold = (chain: unknown): string => text('hold', ...chainStands(chain))
+const chainStands = (chain: unknown): unknown[] => { const { id, createdAt, state, specs } = isObject(chain) ? chain : {}; return [id, createdAt, state, specs] }
+/** A card of a mission: what it asks, and what it lets be answered. */
+export const seenOfCard = (card: string, options: readonly string[]): string => text('card', card, options)
+
+/** SHA-256 of one of those texts, as it goes in an order. */
+export async function seenHash(seen: string): Promise<string> {
+  const bytes = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', encoder.encode(seen)))
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}

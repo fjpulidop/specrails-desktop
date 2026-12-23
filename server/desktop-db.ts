@@ -1,4 +1,5 @@
 import { addAskedToClaims, CLOUD_SCHEMA } from './modules/cloud-profiles/runtime/store'
+import { ORDERS_SCHEMA } from './modules/cloud-profiles/runtime/order-ledger'
 import { parseSubagentRuntimeSetting, type SubagentRuntimeSetting } from './modules/project-settings'
 import { readSessionRenewalSetting, type SessionRenewalOverride } from './shared/session-renewal-settings'
 import fs from 'fs'
@@ -1052,6 +1053,9 @@ function applyDesktopMigrations(db: DbInstance): void {
     // 55: which turns of a cloud project this computer asked for (server/modules/cloud-profiles/runtime/store.ts):
     // one that the server hands out by itself starts nothing here. Column-guarded.
     () => { addAskedToClaims(db) },
+    // 56: what was asked between this computer and the others of the person, and whom it accepts orders from
+    // (server/modules/cloud-profiles/runtime/order-ledger.ts). Nobody, until the person says so.
+    () => { db.exec(ORDERS_SCHEMA) },
   ]
 
   // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the

@@ -405,3 +405,9 @@ export type CloudErrorCode =
   | 'mission-elsewhere'
   /** Something comes with the mission that the person was not told of: they are asked again. The refusal carries `comes`. */
   | 'more_comes'
+  /** The letters of that computer were never compared on this one: nothing is asked of it, nor taken from it. */
+  | 'not_compared'
+  /** The server does not have this yet. */
+  | 'not_yet'
+  /** What the person was looking at is not there any more, or that computer has not said how to answer it. */
+  | 'nothing_asked'

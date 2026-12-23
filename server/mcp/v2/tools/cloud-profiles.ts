@@ -98,6 +98,7 @@ const NEXT: Record<Exclude<CloudErrorCode, 'mission-elsewhere' | 'more_comes'>, 
   not_found: list('What there is now.'), refused: list('How each profile stands.'), already_shared: list('Which profile each project is in.'),
   profile_exists: list('The profiles there are: the person may mean that one.'), too_many_profiles: list('The profiles there are.'), other_repository: list('The repository it expects: notOpened.remote.'),
   opening: [nextCall('Answers each time a project of that one is done.', { op: 'list', waitMs: WAIT_MAX_MS }), nextCall('Leaves what is left of that one, if the person prefers this one now.', { op: 'close_opening' })],
+  not_compared: list('Which computers are compared with this one.'), not_yet: [], nothing_asked: list('What each computer waits for.'),
   cannot_choose: list('Its text, to copy before closing it (op resolve, keep in-force).'),
 }
 /** With none to choose from: what makes one, or waits for it. */

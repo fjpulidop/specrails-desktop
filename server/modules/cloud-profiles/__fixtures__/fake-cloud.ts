@@ -6,6 +6,7 @@
 import { createHash, randomBytes, randomUUID } from 'crypto'
 import { z } from 'zod'
 import { CloudRefusal as Refusal, type WireClaim } from '../ports'
+import { orderRoutes, type FakeOrder } from './fake-orders'
 
 export const FAKE_LIMITS = {
   recordBytes: 2 * 1024 * 1024, batchRecords: 100, batchBytes: 6 * 1024 * 1024, pageBytes: 4 * 1024 * 1024, pageRecords: 500,
@@ -13,7 +14,7 @@ export const FAKE_LIMITS = {
 }
 const CODE_MS = 60_000, PENDING_MS = 24 * 3_600_000, SEEN_EVERY_MS = 60_000, BATCH_MS = 60 * 24 * 3_600_000, MAX_FAILED_PROOFS = 5
 
-interface FakeDevice { id: string; accountId: string; name: string; platform: string; publicKey: string; token: string | null; state: 'pending' | 'approved' | 'revoked'; used: boolean; failedProofs: number; createdAt: number; seenAt: number }
+interface FakeDevice { id: string; accountId: string; name: string; platform: string; publicKey: string; token: string | null; state: 'pending' | 'approved' | 'revoked'; used: boolean; failedProofs: number; createdAt: number; seenAt: number; /** Another one each time there is something for it in its mailbox. */ mail?: string }
 interface FakeRecord { id: string; rev: number; seq: number; body: string; bytes: number; claim: string | null; device: string; changedAt: number }
 interface FakeClaim extends WireClaim { seq: number }
 interface Written { seq: number; records: Array<{ id: string; rev: number }>; changedAt: number }
@@ -34,6 +35,7 @@ interface FakeData {
   /** By account. */
   recovery: Map<string, { publicKey: string; sealedKey: string; proof: string; deviceId: string }>
   profiles: Map<string, FakeProfile>
+  orders: Map<string, FakeOrder>
 }
 
 const digest = (text: string): string => createHash('sha256').update(text).digest('base64url')
@@ -61,7 +63,7 @@ export type FakeCloud = ReturnType<typeof startFakeCloud>
 /** `features`: what it says it knows how to do. None: the first version. */
 export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS>; features?: string[] } = {}) {
   const limits = { ...FAKE_LIMITS, ...options.limits }
-  const data: FakeData = { accounts: new Map(), codes: new Map(), devices: new Map(), recovery: new Map(), profiles: new Map() }
+  const data: FakeData = { accounts: new Map(), codes: new Map(), devices: new Map(), recovery: new Map(), profiles: new Map(), orders: new Map() }
   const failures: Array<{ when: 'before' | 'after' | 'broken'; path?: RegExp }> = []
   let ahead = 0, last = 0
   // Never the same twice, so that what was created first is always listed first.
@@ -166,6 +168,7 @@ export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS>; 
         else {
           Object.assign(target, { state: 'revoked', token: null })
           forgetEnvelopes(id)
+          for (const order of [...data.orders.values()]) if (order.from === id || order.to === id) data.orders.delete(order.id)
           // Whoever has the removed computer may know the code it set.
           if (id !== own.id && data.recovery.get(own.accountId)?.deviceId === id) { data.recovery.delete(own.accountId); forgetEnvelopes(own.accountId) }
           const readers = [...devicesOf(own.accountId).filter(other => other.state === 'approved').map(other => other.id), ...(data.recovery.has(own.accountId) ? [own.accountId] : [])]
@@ -218,7 +221,7 @@ export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS>; 
       return {}
     }],
 
-    ['GET', /^\/profiles\/?$/, 'approved', 0, ({ device }) => ({ json: { profiles: profilesOf(device.accountId).map(profile => {
+    ['GET', /^\/profiles\/?$/, 'approved', 0, ({ device }) => ({ json: { ...(options.features?.includes('orders') && { mail: device.mail ?? null }), profiles: profilesOf(device.accountId).map(profile => {
       const envelope = holds(profile, device.id) ? profile.envelopes.get(device.id) : undefined
       return { id: profile.id, sealedName: profile.sealedName, format: profile.format, keyVersion: profile.keyVersion, seq: profile.seq, tag: profile.tag, role: 'owner', sealedKey: envelope?.sealedKey ?? null, sealedBy: envelope?.senderId ?? null }
     }) } })],
@@ -319,6 +322,8 @@ export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS>; 
         return { device: null, epoch }
       })
     }],
+    // The first version knows nothing of them.
+    ...(options.features?.includes('orders') ? orderRoutes({ data, now, parse }) : []),
   ]
 
   function signedIn(authorization: string | null): FakeDevice {
