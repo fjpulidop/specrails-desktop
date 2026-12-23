@@ -327,6 +327,15 @@ describe('a project that goes on only on this computer', () => {
     // Where it was being built it goes on, and here when the person says so.
     expect([await ana.pass(), chainOn(ana).state, await bea.launch(), await bea.pass()]).toEqual([[2], 'running', 'ok', [2]])
   })
+  it('stops what was taken there and is over before it is only of this computer, all in one step', async () => {
+    await ana.start(3); await ana.launch(); await ana.pass(); await both()
+    // Ana hears of both as it leaves.
+    await bea.on.cloud.takeOver('shop', { spec: 3 }); await bea.on.cloud.takeOver('shop', { chain: 'K1' })
+    await bea.start(3); deliver(bea, 3); merge(bea, 3); await bea.on.cloud.sync()
+    expect([ana.cut, states(ana)]).toEqual([[], ['building', 'saved', 'building']])
+    await ana.on.cloud.leave(ana.on.cloud.view().projects[0]!.id)
+    expect([[...ana.cut].sort(), states(ana), chainOn(ana).state, await ana.pass()]).toEqual([['ana-alone-3', 'ana-builds-1'], ['stopped', 'saved', 'closed'], 'held', []])
+  })
   it.each(['leaves it', 'is told that it was removed', 'signs in with another account'])('has nothing being built by nobody when this computer %s: the one that builds it goes on', async how => {
     await ana.start(3); await both()
     const { id, profileId } = bea.on.cloud.view().projects[0]!, reason = (): string | undefined => loadSpec(bea.env, 3).record.stop?.reason

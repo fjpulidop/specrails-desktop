@@ -6,7 +6,7 @@ import type { DocumentSource, ProjectComputers, SharedNames } from '../ports'
 import { createMissionFiles } from '../runtime/mission-files'
 
 export interface Missions {
-  /** By mission, since when its agent is working here. */
+  /** By mission, since when its agent is working here. As in the app, it stops when the mission goes on in another computer. */
   working: Map<string, string>
   /** Whether this computer builds a Spec in that mission. */
   building(id: string): boolean
@@ -39,7 +39,7 @@ export function missionsOf(db: DbInstance, now: () => number = Date.now, heard: 
     working: new Map(), building: () => false, asks: () => [], files: new Map(), told: [], lost: [], taken: [], late: [],
     source: (projectId, computers, names = SAME_NAMES) => createMissionFiles({
       db, projectId, computers, names, now, working: id => self.working.get(id) ?? null, building: id => self.building(id), asks: id => self.asks(id), fileName: (_id, attachment) => self.files.get(attachment) ?? null,
-      broadcast: message => { self.told.push(message) }, lost: (id, computer) => { self.lost.push({ id, computer }); heard(`lost ${id}`) }, taken: id => { self.taken.push(id); heard(`taken ${id}`) }, late: (_id, ids) => { self.late.push(...ids) },
+      broadcast: message => { self.told.push(message) }, lost: (id, computer) => { self.lost.push({ id, computer }); self.working.delete(id); heard(`lost ${id}`) }, taken: id => { self.taken.push(id); heard(`taken ${id}`) }, late: (_id, ids) => { self.late.push(...ids) },
     }),
     open: (id, projectId, change = {}) => put('agent_conversations', { id, title: `Mission ${id}`, provider: 'claude', model: 'opus', pinned_project_id: projectId, created_at: SAID_AT, updated_at: SAID_AT, ...change }),
     say: (mission, id, content, change = {}) => put('agent_messages', { id, conversation_id: mission, role: 'user', content, created_at: SAID_AT, ...change }),

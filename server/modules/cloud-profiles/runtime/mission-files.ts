@@ -269,8 +269,8 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
     ON CONFLICT (id) DO UPDATE SET title = excluded.title, provider = excluded.provider, model = excluded.model, reasoning_effort = excluded.reasoning_effort, origin = excluded.origin, origin_client = excluded.origin_client, archived_at = excluded.archived_at,
       favorited_at = excluded.favorited_at, pinned_project_id = excluded.pinned_project_id, created_at = excluded.created_at, updated_at = MAX(updated_at, excluded.updated_at), deleted_at = NULL`)
 
-  /** Its agent works here, or this computer builds a Spec in it, also between one turn and the next. */
-  const isInUse = (row: Row): boolean => !!working(row.id) || (!isElsewhere(row) && deps.building(row.id))
+  /** Its agent works here, or this computer builds a Spec in it, also between one turn and the next. Not once another computer has it: the turn that was told to stop is only ending. */
+  const isInUse = (row: Row): boolean => !isElsewhere(row) && (!!working(row.id) || deps.building(row.id))
   function enter(id: string, document: MissionDocument): void {
     const before = rowOf(id), here = computers.isHere(document.home), wasElsewhere = !!before && isElsewhere(before)
     // Archived, nothing is said in it any more: while this computer is at work in it, it goes up again as it is here.

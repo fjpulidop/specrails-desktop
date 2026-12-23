@@ -362,6 +362,16 @@ describe('a deletion', () => {
     expect(pc.missions.row(M)!.deleted_at).toEqual(expect.any(String))
   })
 
+  it('is followed where its last turn has not ended yet, once the mission goes on in another computer', () => {
+    const { mac, pc } = shared()
+    mac.missions.working.set(M, '2026-12-22T11:59:00.000Z'); settle(mac, pc)
+    pc.missions.set(M, { home_computer: null }); settle(pc, mac)
+    // It was told to stop, and it takes a moment.
+    mac.missions.working.set(M, '2026-12-22T11:59:00.000Z')
+    trash(pc); settle(pc, mac)
+    expect([mac.missions.row(M)!.deleted_at, pc.missions.row(M)!.deleted_at]).toEqual([expect.any(String), expect.any(String)])
+  })
+
   it('one that goes to another project leaves this one, and its rows stay where they are', () => {
     const { mac, pc } = shared()
     addProject(mac.db, { id: 'notes', slug: 'notes', name: 'Notes', path: '/mac/notes' })

@@ -405,6 +405,15 @@ describe('a project that leaves the cloud', () => {
       expect([name, all.there.homeOf(M), all.there.texts(M), all.here.homeOf(M), all.pc.missionNews]).toEqual([name, null, ['Hello'], null, [`taken ${M}`]])
     }
   })
+  it('stops the agent of one that goes on in another computer before it is only of this one, all in one step', async () => {
+    const { mac, pc, cloudId, here } = await shared()
+    mac.missions.working.set(M, new Date().toISOString()); await settle(mac, pc)
+    // The Mac hears that it went on there, and that it was put away there, as it leaves.
+    await goOn(pc, M); pc.missions.set(M, { archived_at: '2026-12-22 11:00:00' }); await pc.cloud.sync()
+    expect([mac.missionNews, mac.missions.working.has(M)]).toEqual([[], true])
+    await mac.cloud.leave(cloudId)
+    expect([mac.missionNews, mac.missions.working.has(M), here.homeOf(M)]).toEqual([[`lost ${M}`, `taken ${M}`], false, null])
+  })
   it('does not free them for having signed out', async () => {
     const { pc, there } = await shared()
     await pc.cloud.signOut(false)
