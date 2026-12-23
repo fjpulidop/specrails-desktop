@@ -101,6 +101,31 @@ describe('the Spec of a conversation in its run strip', () => {
     await waitFor(() => expect(hook.result.current[0]?.key).toBe('spec:7'))
   })
 
+  it('the plan of a chain that another computer builds, or that waits for a Spec of another one, opens nothing here', async () => {
+    const member = (id: number, state: SpecChain['members'][number]['state']) => ({ id, title: `Step ${id}`, state, criteria: { total: 1, proven: 0 }, finished: state === 'closed' })
+    const plan = (over: Partial<SpecChain>): SpecChain => ({ id: 'K1', name: 'Customers', state: 'running', standing: 'stopped', total: 2, done: 0, current: 7, conversationId: 'conv-1', createdAt: '', updatedAt: '', members: [member(7, 'stopped'), member(8, 'saved')], ...over } as SpecChain)
+    const there = (item: object, lastSeenAt: string | null = new Date().toISOString()) => ({ enabled: true, session: 'in', builds: [{ projectId: 'p1', item, computer: { id: 'd2', name: 'Studio', here: false, lastSeenAt } }] })
+    const headline = (): string => { const { container, unmount } = render(<>{hook.result.current[0]!.headline}</>), text = container.textContent!; unmount(); return text }
+    chains = [plan({})]
+    cloudStore.apply(there({ chain: 'K1' }))
+    const hook = renderHook(() => { useSpecChainsSync(); return useSpecLiveRuns({ conversationId: 'conv-1', projectId: 'p1', inline: true }) })
+    await waitFor(() => expect(hook.result.current[0]?.key).toBe('chain:K1'))
+    expect(hook.result.current[0]).toMatchObject({ tone: 'info', working: false, autoOpenToken: null })
+    // Of this computer, and stopped at a Spec that the other one has by itself.
+    act(() => cloudStore.apply(there({ spec: 7 })))
+    expect(hook.result.current[0]).toMatchObject({ tone: 'info', autoOpenToken: null })
+    act(() => cloudStore.apply(there({ spec: 8 })))
+    expect(hook.result.current[0]).toMatchObject({ tone: 'decision', state: 'blocked', autoOpenToken: 'chain:K1:stopped:7' })
+    // Held there by Specrails is decided there too; and it is lit only while that computer is seen.
+    act(() => { cloudStore.apply(there({ chain: 'K1' })); say({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: plan({ state: 'held', standing: 'held', heldReason: 'No room.' }) }) })
+    await waitFor(() => expect(hook.result.current[0]).toMatchObject({ tone: 'info', autoOpenToken: null, attributes: { 'data-chain-standing': 'held' } }))
+    act(() => say({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: plan({ standing: 'working' }) }))
+    await waitFor(() => expect(hook.result.current[0]).toMatchObject({ tone: 'info', state: 'working', working: true }))
+    expect(headline()).toBe('Customers · Being built on Studio')
+    act(() => cloudStore.apply(there({ chain: 'K1' }, null)))
+    expect(hook.result.current[0]).toMatchObject({ state: 'queued', working: false })
+  })
+
   it('runs while it is built and asks for a decision the moment something waits for the person', async () => {
     const hook = await runsOf(specRecord({ state: 'building', mode: 'live' }), { gaps: [{ kind: 'verification', text: '' }], workspace: { repositories: [{ id: 'app', name: 'App', path: '/wt', branch: 'spec/7-export' }] }, usage: { workedMs: 65_000, spentUsd: null, turns: 1, turnLive: false, held: 'no' } })
     await waitFor(() => expect(hook.result.current[0]!.meta).toBe('0/2 shown · 1m 5s'))
@@ -133,6 +158,7 @@ describe('the Spec of a conversation in its run strip', () => {
   })
 
   it('is calm in a mission that another computer has: it runs and waits for the person there', async () => {
+    cloudStore.apply({ enabled: true, session: 'in', computers: [{ id: 'tower', name: 'Tower', platform: 'linux', state: 'approved', here: false, lastSeenAt: new Date().toISOString() }] })
     elsewhere = { computerId: 'tower', name: 'Tower', workingSince: '2026-12-23T10:00:00Z' }
     const hook = await runsOf(specRecord({ state: 'stopped', mode: 'live', stop: { rule: 'budget', reason: 'r', at: '' } }))
     await waitFor(() => expect(hook.result.current[0]!.state).toBe('blocked'))
@@ -162,6 +188,12 @@ describe('the Spec of a conversation in its run strip', () => {
     const hook = renderHook(() => useSpecRunAttention(conversations))
     await waitFor(() => expect(hook.result.current.size).toBe(1))
     expect([...hook.result.current.get('conv-1')!]).toEqual(['spec:7'])
+    // Another computer builds it: it is asked there, until it is of this one again.
+    const there = (here: boolean) => ({ enabled: true, session: 'in', builds: [{ projectId: 'p1', item: { spec: 7 }, computer: { id: 'd2', name: 'Studio', here, lastSeenAt: new Date().toISOString() } }] })
+    act(() => cloudStore.apply(there(false)))
+    expect(hook.result.current.size).toBe(0)
+    act(() => cloudStore.apply(there(true)))
+    expect(hook.result.current.size).toBe(1)
     act(() => { specSummariesStore.apply('p1', summaryOf(specRecord({ state: 'building', mode: 'alone' }))) })
     await waitFor(() => expect(hook.result.current.size).toBe(0))
   })

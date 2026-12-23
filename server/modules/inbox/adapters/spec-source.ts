@@ -19,6 +19,8 @@ import { inboxItemId, oneLine, type InboxItem, type LimitWaiting } from '../doma
  * - a chain that Specrails held (with its reason), or that waits on a Spec that
  *   stopped. A chain the person held themselves needs nobody.
  *
+ * What another computer of the person builds asks nothing here: it is decided there.
+ *
  * The delivery reading uses the content of the last verification: the gate
  * itself checks the content as it is when the person gives their word.
  */
@@ -59,39 +61,46 @@ export function waitingOnLimit(handle: Omit<SpecInboxHandle, 'project'>): LimitW
   return { rails: paused.size, chains }
 }
 
-export function specInboxItems(handle: SpecInboxHandle, nowIso: string): InboxItem[] {
+/** What one Spec asks, whoever builds it. */
+function askedBy(handle: SpecInboxHandle, record: SpecRecord, nowIso: string): InboxItem[] {
   const items: InboxItem[] = []
-  const records = listSpecRecords(handle.env.projectHome)
-  const stopped = new Set<number>()
-  for (const record of records) {
-    if (record.state === 'stopped' && record.stop) {
-      stopped.add(record.id)
-      items.push({
-        ...base(handle, record), id: inboxItemId(handle.project.id, 'stopped', String(record.id)), kind: 'stopped',
-        detail: oneLine(record.stop.reason, 200), at: record.stop.at, version: `stopped:${record.stop.rule}:${record.stop.at}`,
-        stop: { rule: record.stop.rule, reason: record.stop.reason },
-      })
-    }
-    for (const amendment of pendingAmendments(record)) {
-      items.push({
-        ...base(handle, record), id: inboxItemId(handle.project.id, 'amendment', `${record.id}:${amendment.id}`), kind: 'amendment',
-        detail: oneLine(amendment.reason, 200), at: amendment.at, version: `amendment:${amendment.id}`,
-        amendment: { id: amendment.id, change: amendment.change, criterionId: amendment.criterionId, ...(amendment.after ? { text: amendment.after } : {}), reason: amendment.reason },
-      })
-    }
-    const delivery = deliveryWaiting(handle, record)
-    if (delivery) {
-      const standing = readStoredVerification(handle.env.projectHome, record.id).standing
-      items.push({
-        ...base(handle, record), id: inboxItemId(handle.project.id, 'delivery', String(record.id)), kind: 'delivery',
-        detail: null, at: record.updatedAt ?? nowIso, version: `delivery:${delivery.waits}:${standing?.candidateHash ?? ''}`,
-        delivery,
-      })
-    }
+  if (record.state === 'stopped' && record.stop) {
+    items.push({
+      ...base(handle, record), id: inboxItemId(handle.project.id, 'stopped', String(record.id)), kind: 'stopped',
+      detail: oneLine(record.stop.reason, 200), at: record.stop.at, version: `stopped:${record.stop.rule}:${record.stop.at}`,
+      stop: { rule: record.stop.rule, reason: record.stop.reason },
+    })
+  }
+  for (const amendment of pendingAmendments(record)) {
+    items.push({
+      ...base(handle, record), id: inboxItemId(handle.project.id, 'amendment', `${record.id}:${amendment.id}`), kind: 'amendment',
+      detail: oneLine(amendment.reason, 200), at: amendment.at, version: `amendment:${amendment.id}`,
+      amendment: { id: amendment.id, change: amendment.change, criterionId: amendment.criterionId, ...(amendment.after ? { text: amendment.after } : {}), reason: amendment.reason },
+    })
+  }
+  const delivery = deliveryWaiting(handle, record)
+  if (delivery) {
+    const standing = readStoredVerification(handle.env.projectHome, record.id).standing
+    items.push({
+      ...base(handle, record), id: inboxItemId(handle.project.id, 'delivery', String(record.id)), kind: 'delivery',
+      detail: null, at: record.updatedAt ?? nowIso, version: `delivery:${delivery.waits}:${standing?.candidateHash ?? ''}`,
+      delivery,
+    })
+  }
+  return items
+}
+
+export function specInboxItems(handle: SpecInboxHandle, nowIso: string): InboxItem[] {
+  const items: InboxItem[] = [], stopped = new Set<number>()
+  for (const record of listSpecRecords(handle.env.projectHome)) {
+    const asked = askedBy(handle, record, nowIso)
+    if (!asked.length || handle.env.ownership?.elsewhere({ spec: record.id })) continue
+    if (record.state === 'stopped') stopped.add(record.id)
+    items.push(...asked)
   }
   for (const chain of chainViews(handle.env)) {
     const heldBySpecrails = chain.standing === 'held' && !!chain.heldReason
-    if (chain.standing !== 'stopped' && !heldBySpecrails) continue
+    if ((chain.standing !== 'stopped' && !heldBySpecrails) || handle.env.ownership?.elsewhere({ chain: chain.id })) continue
     // A chain that waits on a stopped Spec adds nothing the Spec's own item does not say, except that others wait behind it.
     const behind = chain.total - chain.done - 1
     if (chain.standing === 'stopped' && (behind <= 0 || !chain.current || !stopped.has(chain.current))) continue

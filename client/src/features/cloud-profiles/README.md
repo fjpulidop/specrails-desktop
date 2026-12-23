@@ -49,7 +49,7 @@ such route) nothing of it exists here: no menu, no section, and no request after
 | `lib/cloud-words.ts` | Facts in the person's words. |
 | `lib/opening-dialog.ts` | Which profile the dialog that opens it whole is about, in this window. |
 | `hooks/useCloud.ts` | `useCloud()` reads the view, `useCloud((cloud) => part)` one part of it, `cloudNow()` reads it once without following it; `useCloudConnection` asks and listens, once per window. |
-| `hooks/useLastSeen.ts` | Since when the computer that builds something has not been seen, once that is worth telling. |
+| `hooks/useLastSeen.ts` | Since when the computer that builds something has not been seen, once that is worth telling (`''`: it is not there, and nobody knows since when); where a mission is, without what cannot be known (`useSeenPlace`). |
 | `hooks/useShownProjects.ts` | The projects of the chosen profile, and how the open project and the profile stay together. |
 | `components/ProfileEmptyScreen.tsx` | The middle of the window when the chosen profile has no project open here. |
 | `components/ProfileMenu.tsx` | The title bar's menu. |
@@ -94,7 +94,8 @@ such route) nothing of it exists here: no menu, no section, and no request after
   one of a chain that another computer moves may be finished, or built here.
 - "Continue here" in a mission asks first when it takes it from somebody's hands: its agent is
   working there, or that computer was seen in the last minutes (`goneSince`, the same measure as for
-  a Spec). A computer that is not in the account any more is not asked about. It ends with the
+  a Spec). It says that its agent is interrupted only while that computer is seen; otherwise, when it was
+  last seen. A computer that is not in the account any more is not asked about, unless its agent was working. It ends with the
   mission here and the composer focused, or with a refusal in words and nothing changed.
 - For how long another computer has been working is said only in the mission. In a list it would
   draw every row again each minute.
@@ -102,7 +103,10 @@ such route) nothing of it exists here: no menu, no section, and no request after
   `workingSince`), its spend. Lists and panels read it from the routes of the Spec, which already answer for the
   computer that has it; `BuildView.progress` is for the marks and for knowing that it says something (an older app
   does not). Once that computer has not been seen for ten minutes, when it was last seen takes the place of what it
-  was doing (`useLastSeen`, `StandingPill`): nothing pulses and no time runs.
+  was doing (`useLastSeen`, `StandingPill`), and of one that is not in the account any more nothing is said but what it did:
+  no step, nothing pulses and no time runs. The same in the lists of missions: the lamp goes out by itself.
+- What another computer builds waits for the person there: here it opens no panel, lights no attention mark and notifies
+  no question (`SpecMissionRuns`, `AgentModeSpecsPane`, `useSpecNotifications`). That it was delivered is news everywhere.
 - What is open follows what arrives from another computer, except what the person has touched,
   and only that is saved: the dialog of a Spec, the panes of Settings (`LiveSettingAnchor`).
 - A clash is named as the screen names it (`placeWords`, with the names of Settings), and
