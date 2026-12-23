@@ -143,6 +143,11 @@ describe('the cloud in the person’s words', () => {
     const out = (why: 'full' | 'too_large', name: string) => noticeWords(t, { at, projectId: '', code: 'missions_out', why, name })
     expect([out('full', 'Work'), out('too_large', 'Checkout')]).toEqual([expect.stringMatching(/^The missions of Work do not all fit/), expect.stringMatching(/^The mission “Checkout” is too big for the cloud/)])
     expect(noticeWords(t, { at, projectId: '', code: 'travels_more' })).toMatch(/^The missions of the projects you share, .* now reach your other computers too\./)
+    // A lot of them do not fill the screen: how many more there are is said.
+    const unusable = (computer: string, ...items: Extract<CloudNotice, { code: 'unusable' }>['items']) => noticeWords(t, { at, projectId: 'p', code: 'unusable', computer, items })
+    expect(unusable('Office', { kind: 'spec', key: '12', title: 'Export' }, { kind: 'mission', key: 'm' })).toBe('Some of what Office saved in the cloud is not valid and is not used here: Spec #12 «Export», Mission. What was on this computer stays as it was.')
+    expect(unusable('', { kind: 'settings' })).toBe('Some of what is saved in the cloud is not valid and is not used here: Project settings. What was on this computer stays as it was.')
+    expect(unusable('Office', ...Array.from({ length: 40 }, (_, at) => ({ kind: 'spec' as const, key: String(at + 1) })))).toContain('Spec #4, Spec #5 and 35 more. What was')
     // Why it failed is said as it is to whoever waits for the answer; what the cloud's server calls it is not.
     const notOpened = (why: CloudErrorCode, detail: string) => noticeWords(t, { at, projectId: '', code: 'not_opened', name: 'Shop', why, detail })
     expect(notOpened('clone_failed', 'fatal: repository not found')).toBe('Shop could not be opened on this computer. The repository could not be cloned. fatal: repository not found')
@@ -165,13 +170,13 @@ describe('the cloud in the person’s words', () => {
     const signIn: Record<NonNullable<CloudView['signInError']>, true> = { access_denied: true, not_invited: true, github_unavailable: true, too_many_computers: true, failed: true, signed_out: true }
     const problems: Record<SyncProblem['code'], 'named' | 'whole'> = { format: 'whole', no_key: 'whole', too_large: 'named', full: 'named', server: 'named', local: 'named', number: 'named' }
     const states: Record<ProfileView['sync']['state'], string> = { synced: 'synced', syncing: 'updating', offline: 'offline', attention: 'attention' }
-    const kinds: Record<ConflictView['about']['kind'], true> = { meta: true, spec: true, chain: true, settings: true, rules: true, instructions: true, preferences: true }
+    const kinds: Record<ConflictView['about']['kind'], true> = { meta: true, spec: true, chain: true, settings: true, rules: true, instructions: true, preferences: true, mission: true, spend: true }
     const untrusted: Record<UntrustedView['why'], true> = { other_key: true, removed: true, unknown: true }
     const codes: Record<CloudErrorCode | 'unreachable', true> = { disabled: true, bad_request: true, not_found: true, signed_out: true, waiting: true, offline: true, server: true, not_invited: true, refused: true, letters_differ: true, only_key: true, no_recovery: true, wrong_recovery_code: true, recovery_damaged: true, profile_exists: true, too_many_profiles: true, already_shared: true, other_repository: true, clone_failed: true, folder: true, numbers_taken: true, cannot_choose: true, unreachable: true }
     const keys = [
       ...Object.keys(codes).map((code) => `errors.${code}`), 'errors.spec', ...Object.keys(signIn).map((code) => `account.failed.${code}`), ...Object.values(states).map((state) => `sync.${state}`), ...Object.keys(kinds).map((kind) => `item.${kind}`),
       ...Object.keys(untrusted).map((why) => `untrusted.${why}`), ...Object.entries(problems).flatMap(([code, how]) => [`problem.${code}`, ...(how === 'named' ? [`problem.named.${code}`] : [])]),
-      'notices.renumbered.spec', 'notices.renumbered.chain', 'notices.taken', 'notices.removed', 'notices.removedBy', 'notices.notCloned', 'notices.unchained', 'notices.notOpened', 'notices.missionsFull', 'notices.missionTooLarge', 'notices.travelsMore', 'notices.settings', 'notices.settingsNamed',
+      'notices.renumbered.spec', 'notices.renumbered.chain', 'notices.taken', 'notices.removed', 'notices.removedBy', 'notices.notCloned', 'notices.unchained', 'notices.notOpened', 'notices.missionsFull', 'notices.missionTooLarge', 'notices.travelsMore', 'notices.unusable', 'notices.unusableBy', 'notices.andMore', 'notices.settings', 'notices.settingsNamed',
     ]
     const ofSpecs = ['cloudOffline', 'cloudNotReady', 'builtElsewhere', 'renumbered', 'earlierWorkElsewhere'].map((key) => `errors.${key}`)
     const read = async (language: string, file: string): Promise<(key: string) => unknown> => {

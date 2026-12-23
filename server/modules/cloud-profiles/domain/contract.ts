@@ -302,6 +302,8 @@ export interface CloudView {
  *   Everything else goes on as usual, so it is told once and it is not a problem of the profile.
  * - `travels_more`: the projects were shared when a Specrails said that missions and spending stay on their computer, and now they travel.
  *   Told once, before anything of it goes up. `projectId` is empty.
+ * - `unusable`: what `computer` wrote in these has not a shape this version knows (`shapes.ts`). None of it was used, and what is here
+ *   stays as it was. One of these for each computer and project, however many things it is about. `projectId` is empty for the app's own.
  */
 export type CloudNotice = { at: string; projectId: string } & (
   | { code: 'renumbered'; kind: 'spec' | 'chain'; from: string; to: string }
@@ -312,7 +314,8 @@ export type CloudNotice = { at: string; projectId: string } & (
   | { code: 'unchained'; spec: number; chain: string }
   | { code: 'not_opened'; name: string; why: CloudErrorCode; detail: string }
   | { code: 'missions_out'; why: 'full' | 'too_large'; name: string }
-  | { code: 'travels_more' })
+  | { code: 'travels_more' }
+  | { code: 'unusable'; items: Array<ConflictView['about']>; computer: string })
 
 /** App-level message with the whole view, whenever it says something else. That a round found nothing new is not something else. */
 export interface CloudMessage { type: 'desktop.cloud'; cloud: CloudView; timestamp: string }

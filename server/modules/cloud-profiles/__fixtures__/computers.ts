@@ -60,10 +60,11 @@ export class MemoryProject implements ProjectFiles {
   private note(local: LocalName): void { const [kind, key] = local.split('/'); if (kind === 'spec' || kind === 'chain') this.highest[kind] = Math.max(this.highest[kind], Number(key!.replace('K', ''))) }
 
   read(known: (local: LocalName) => Json | undefined, versions?: ReadonlyMap<LocalName, string>): Map<LocalName, Json> {
-    const meta: ProjectMeta = { name: this.name, repositories: [{ id: 'main', name: this.name, remote: this.remote, primary: true }] }
-    return new Map([['meta', (known('meta') ?? meta) as Json], ...[...this.documents.keys()].map(local => [local, this.readOne(local, known)!] as const), ...this.missions?.read(known, versions) ?? []])
+    return new Map([['meta', this.meta(known)], ...[...this.documents.keys()].map(local => [local, this.readOne(local, known)!] as const), ...this.missions?.read(known, versions) ?? []])
   }
+  private meta(known: (local: LocalName) => Json | undefined): Json { return known('meta') ?? { name: this.name, repositories: [{ id: 'main', name: this.name, remote: this.remote, primary: true }] } satisfies ProjectMeta }
   readOne(local: LocalName, known: (local: LocalName) => Json | undefined): Json | undefined {
+    if (local === 'meta') return this.meta(known)
     if (local.startsWith('mission/')) return this.missions?.readOne(local, known)
     const content = this.documents.get(local)
     return content === undefined ? undefined : local.startsWith('spec/') ? { ...copy(content) as JsonObject, uid: ((known(local) ?? {}) as { uid?: string }).uid ?? '' } : copy(content)

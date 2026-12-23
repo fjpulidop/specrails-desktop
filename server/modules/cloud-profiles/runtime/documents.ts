@@ -10,6 +10,7 @@ import { isGoingOn, leavingSaid, whatItDid, type SpecProgress } from '../../spec
 import { PREFERENCES_NAME, documentName, parseDocumentName, prefixesOf, type CloudNotice, type DocumentKind, type Json, type JsonObject, type LocalName, type MergeResult, type MissionDocument, type SpecDocument, type SyncProblem } from '../domain/contract'
 import { asIfNotLeft, leftAlone } from '../domain/left-alone'
 import { chainsWithoutRepeats, mergeDocument, sameContent, takeTheirs } from '../domain/merge'
+import { wrongIn } from '../domain/shapes'
 import type { CloudKeys, ProjectFiles } from '../ports'
 import type { CloudStore, StoredDocument, StoredProject, Writes } from './store'
 
@@ -68,6 +69,9 @@ const isTwin = (mine: Json, content: Json): boolean => { const called = (side: J
 /** What a project is comes before what is in it, and a chain after the Specs it names, which may be given other numbers. The Specs that make others take another number go first: what names a number after that means the new one. The missions, long and many, make nothing wait: they are the last. */
 export const inOrderOfNeed = <T extends { name: string }>(documents: T[], takesAPlace: (document: T) => boolean = () => false): T[] => { const rank = (document: T): number => document.name.endsWith('/meta') ? 0 : /\/chain\/K\d+$/.test(document.name) ? 3 : isMission(document) ? 5 : document.name.startsWith('spend/') ? 4 : takesAPlace(document) ? 1 : 2; return [...documents].sort((a, b) => rank(a) - rank(b)) }
 
+type Titled = { record?: { title?: string }; card?: { title?: string }; name?: string; title?: string | null } | null | undefined
+/** What a person calls a Spec, a chain or a mission. */
+export const titleIn = (content: Json | undefined): string | undefined => { const { record, card, name, title } = (typeof content === 'object' ? content as Titled : null) ?? {}; return record?.title || card?.title || name || title || undefined }
 /** What a person calls a mission. One that nobody has written in has no title: it is known by when it was opened. */
 export const missionTitle = (content: Json | undefined): string => { const { title, createdAt } = (content ?? {}) as { title?: string | null; createdAt?: string }; return title || createdAt || '' }
 
@@ -136,6 +140,41 @@ export function createDocuments(deps: DocumentsDeps) {
 
   // ── Making them have what arrives ────────────────────────────────────────────────────────
 
+  /** What has not the shape of what it says it is does not enter anywhere (`shapes.ts`). */
+  const isUsable = ({ name, content }: Pick<Coming, 'name' | 'content'>): boolean => wrongIn(name, content) === null
+  /**
+   * What is said here of what has no number (what a project is, its settings), when nothing of it is known from the cloud: it is taken for
+   * what both had in common, so that it does not go up over what could not be used. Undefined: it cannot be known.
+   */
+  function saidHere(profileId: string, name: string): Json | undefined {
+    if (name === PREFERENCES_NAME) return keepsPreferences(profileId) ? deps.preferences.read() : undefined
+    const place = parseDocumentName(name), project = open(profileId).find(({ id }) => id === place?.cloudProjectId)
+    return place && project && !place.key ? within(project, source => source.readOne(place.local, () => undefined)) : undefined
+  }
+  /**
+   * It cannot be used: none of it is written down, the person is told and everything else goes on. What this computer and the cloud had
+   * in common goes on being that, over the new revision: it is not published by itself again, and what is changed here from now on is.
+   * A Spec, a chain or a mission that was never here is as one that was deleted: its number is of something, and nothing of here takes it.
+   */
+  function leaveOut(profileId: string, { name, recordId, rev, changedAt, content, writes }: Omit<Arrived, 'device'>): void {
+    const before = store.document(profileId, name), place = parseDocumentName(name), title = titleIn(before && isUsable(before) ? before.content : null)
+    console.warn(`[cloud-profiles] ${name} has not the shape it should (${wrongIn(name, content)}), so it is not used`)
+    // One that a newer Specrails wrote has no name that a person knows here.
+    if (place || name === PREFERENCES_NAME) deps.notice({ code: 'unusable', at: at(), projectId: (place && store.project(place.cloudProjectId)?.projectId) ?? '', computer: lastWriter(writes), items: [{ kind: place?.kind ?? 'preferences', ...(place?.key ? { key: place.key } : {}), ...(title ? { title } : {}) }] })
+    const keep = (known: Pick<StoredDocument, 'content' | 'applied' | 'ground' | 'owed'>): void => store.saveDocument(profileId, { ...known, name, recordId, rev, changedAt, writes, fresh: true })
+    if (before && (before.applied || isUsable(before))) return keep(before)
+    // It was waiting to enter since before anybody looked at its shape: what the files have is what there was until then.
+    if (before?.ground !== undefined) return keep({ content: before.ground, applied: true, owed: false })
+    const here = saidHere(profileId, name)
+    if (here !== undefined) return keep({ content: here, applied: true, owed: false })
+    // Without what it is, a project would be one that was deleted. Until somebody says it well, this computer does not know of it.
+    if (place?.kind !== 'meta') keep({ content: null, applied: false, owed: false })
+  }
+  /** The same with what is known of a project since before anybody looked at the shape of what arrives. */
+  function leaveOutUnusable(profileId: string, cloudProjectId: string): void {
+    for (const document of store.documents(profileId, ...prefixesOf(cloudProjectId))) if (!document.applied && !isUsable(document)) leaveOut(profileId, document)
+  }
+
   /** By cloud project, the Specs and chains here that are under a name the cloud does not know, or no longer, or is about to use for something else. */
   const misplaced = new Map<string, Set<LocalName>>()
   /** By profile, the chains that went with a Spec of theirs to its new number: the same numbers in what comes are not the same Specs. */
@@ -143,7 +182,7 @@ export function createDocuments(deps: DocumentsDeps) {
   /** Before all of that enters. */
   function expect(profileId: string, coming: readonly Coming[]): void {
     followers.set(profileId, new Set())
-    const next = new Map(coming.map(({ name, content }) => [name, content]))
+    const next = new Map(coming.filter(isUsable).map(({ name, content }) => [name, content]))
     if (coming.length) for (const project of open(profileId)) within(project, source => {
       const isMisplaced = (local: LocalName): boolean => {
         const name = documentName(project.id, local), record = store.recordOf(profileId, name)
@@ -243,6 +282,7 @@ export function createDocuments(deps: DocumentsDeps) {
 
   /** A record that this computer did not have. `diverged`: see `put`. */
   function arrive(profileId: string, record: Arrived, coming: readonly Coming[], diverged: boolean): void {
+    if (!isUsable(record)) return leaveOut(profileId, record)
     const before = store.document(profileId, record.name), ground = diverged ? undefined : groundOf(before), place = parseDocumentName(record.name), { name, recordId, rev, changedAt, content, writes } = record
     // The person took the project out of the cloud, and meanwhile another computer changed what it is: it is still being taken out.
     if (place?.kind === 'meta' && content !== null && before?.owed && before.content === null) { store.saveDocument(profileId, { ...before, rev, changedAt, writes, fresh: true }); return }
@@ -313,13 +353,17 @@ export function createDocuments(deps: DocumentsDeps) {
    */
   async function catchUp(profileId: string): Promise<void> {
     for (const project of open(profileId)) {
+      leaveOutUnusable(profileId, project.id)
       // Of a kind that this version does not know, there is nothing to do yet.
       const waiting = inOrderOfNeed(store.documents(profileId, ...prefixesOf(project.id)).filter(document => !document.applied && parseDocumentName(document.name)))
       expect(profileId, waiting)
       const breathe = breather()
       for (const document of waiting) {
         await breathe()
-        if (apply(project, document, document.ground, waiting)) store.saveDocument(profileId, { ...document, applied: true })
+        // Nobody deletes the settings of a project: without them, it is that the ones there are could not be used.
+        const here = document.content === null && document.ground === undefined ? saidHere(profileId, document.name) : undefined
+        if (here !== undefined) store.saveDocument(profileId, { ...document, content: here, applied: true })
+        else if (apply(project, document, document.ground, waiting)) store.saveDocument(profileId, { ...document, applied: true })
       }
     }
   }
@@ -402,5 +446,5 @@ export function createDocuments(deps: DocumentsDeps) {
 
   const wentWithItsSpec = (profileId: string, name: string): boolean => !!followers.get(profileId)?.has(name)
 
-  return { open, trouble, underWay, filesOf, within, readAll, standing, expect, takesAPlace, wentWithItsSpec, arrive, atRest, rest, forgetGone, catchUp, putBack, tidy, letGo, isStranger, labelOf, known, renamed }
+  return { open, trouble, isUsable, leaveOutUnusable, underWay, filesOf, within, readAll, standing, expect, takesAPlace, wentWithItsSpec, arrive, atRest, rest, forgetGone, catchUp, putBack, tidy, letGo, isStranger, labelOf, known, renamed }
 }

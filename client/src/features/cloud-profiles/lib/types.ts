@@ -3,7 +3,7 @@
 // whole `CloudView` each time.
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
-type DocumentKind = 'meta' | 'spec' | 'chain' | 'settings' | 'rules' | 'instructions' | 'preferences'
+type DocumentKind = 'meta' | 'spec' | 'chain' | 'settings' | 'rules' | 'instructions' | 'preferences' | 'mission' | 'spend'
 /** What one computer builds as a whole: a Spec by itself, or a chain with every Spec in it. */
 export type Buildable = { spec: number } | { chain: string }
 
@@ -98,7 +98,7 @@ export interface MissingView {
 export interface ComputerView { id: string; name: string; platform: string; state: 'pending' | 'approved'; here: boolean; lastSeenAt: string; letters?: string }
 /** A computer of the account that this one gives nothing to: its key changed, it is back after being removed, or nobody has vouched for it. */
 export interface UntrustedView { id: string; name: string; why: 'other_key' | 'removed' | 'unknown' }
-/** `taken`: `kept` things that were only here wait to be decided. `removed`: `computer` is empty when nobody knows which. `settings`: `projectId` is empty for the app's own. `not_opened`: whoever asked was gone; `why` and `detail` are the refusal's. `missions_out`: `name` is the profile's (`full`) or the mission's (`too_large`). `travels_more`: missions and spending did not travel when the projects were shared. */
+/** `taken`: `kept` things that were only here wait to be decided. `removed`: `computer` is empty when nobody knows which. `settings`: `projectId` is empty for the app's own. `not_opened`: whoever asked was gone; `why` and `detail` are the refusal's. `missions_out`: `name` is the profile's (`full`) or the mission's (`too_large`). `travels_more`: missions and spending did not travel when the projects were shared. `unusable`: what `computer` (empty when nobody knows which) wrote in these is not valid, and is not used here. */
 export type CloudNotice = { at: string; projectId: string } & (
   | { code: 'renumbered'; kind: 'spec' | 'chain'; from: string; to: string }
   | { code: 'taken'; item: Buildable; computer: string; kept?: number }
@@ -108,7 +108,8 @@ export type CloudNotice = { at: string; projectId: string } & (
   | { code: 'unchained'; spec: number; chain: string }
   | { code: 'not_opened'; name: string; why: CloudErrorCode; detail: string }
   | { code: 'missions_out'; why: 'full' | 'too_large'; name: string }
-  | { code: 'travels_more' })
+  | { code: 'travels_more' }
+  | { code: 'unusable'; items: Array<ConflictView['about']>; computer: string })
 
 export interface CloudView {
   /** False: switched off, and nothing of it is shown. */

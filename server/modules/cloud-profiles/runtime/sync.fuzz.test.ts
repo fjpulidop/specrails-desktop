@@ -264,7 +264,9 @@ class World {
 
     const plain = (content: Json | undefined): Json | undefined => (content as JsonObject | undefined)?.card ? { ...content as JsonObject, uid: '' } : content
     const seen = this.computers.map(({ name, cloud, projects, preferences }) => {
-      const { session, profiles: [profile], projects: listed } = cloud.view()
+      const { session, profiles: [profile], projects: listed, recent } = cloud.view(), unusable = recent.find(notice => notice.code === 'unusable')
+      // Everything here is written by the app itself.
+      if (unusable) this.problems.push(`unusable: ${name} ${JSON.stringify(unusable)}`)
       if (session !== 'in' || profile?.sync.pending || profile?.sync.problem) this.problems.push(`stuck: ${name} is ${session} ${JSON.stringify(profile?.sync)}`)
       return { name, preferences, listed: listed.map(({ id, name }) => `${id} ${name}`).sort(), of: (id: string) => projects.get(listed.find(project => project.id === id)?.projectId ?? '')?.documents, ids: listed.map(({ id }) => id), missions: (id: string): Map<LocalName, Json> => projects.get(listed.find(project => project.id === id)?.projectId ?? '')?.missions?.read(() => undefined) ?? new Map<LocalName, Json>() }
     })
@@ -513,7 +515,7 @@ const DOES: Record<string, [often: number, work: Doing]> = {
         if (state === 'building') {
           if (r.chance(.4)) change('decides', record => { const next = recordDecision(record, { text: mark('decision'), reason: 'because', by: 'agent' }, now).record, shown = r.pick(criteria.filter(item => !item.retiredBy)); return shown ? registerProof(next, { criterionId: shown.id, kind: 'evidence', artifact: mark('proof') }, now) : next })
           else if (r.chance(.3)) change('stops', record => stopBuilding(record, { rule: 'person', reason: mark('stop') }, now))
-          else if (r.chance(.6)) { await own.confirm({ spec: id }).catch(async error => { await world.quiet(); throw error }); if (recordOf(project, id).state === 'building') change('delivers', record => markDelivered(record, { prUrl: mark('delivery') }, now)) }
+          else if (r.chance(.6)) { await own.confirm({ spec: id }).catch(async error => { await world.quiet(); throw error }); if (recordOf(project, id).state === 'building') change('delivers', record => markDelivered(record, { prUrl: `https://example.test/${mark('delivery')}` }, now)) }
         } else if (state === 'delivered' && r.chance(.6)) { change('closes', record => closeSpec(record, now)); project.checkouts.delete(`spec/${id}`) }
       }
     }

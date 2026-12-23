@@ -302,7 +302,10 @@
     "notOpened": "{{name}} could not be opened on this computer.",
     "missionsFull": "The missions of {{name}} do not all fit in the cloud any more. The ones where nothing has been said for longest stay on this computer; everything else goes on as usual.",
     "missionTooLarge": "The mission “{{name}}” is too big for the cloud. What is new in it stays on this computer; everything else goes on as usual.",
-    "travelsMore": "The missions of the projects you share, with everything said in them, and how much each computer spends per day now reach your other computers too. Until now they stayed on this one. A project you stop sharing here keeps its own to itself from then on."
+    "travelsMore": "The missions of the projects you share, with everything said in them, and how much each computer spends per day now reach your other computers too. Until now they stayed on this one. A project you stop sharing here keeps its own to itself from then on.",
+    "unusable": "Some of what is saved in the cloud is not valid and is not used here: {{items}}. What was on this computer stays as it was.",
+    "unusableBy": "Some of what {{computer}} saved in the cloud is not valid and is not used here: {{items}}. What was on this computer stays as it was.",
+    "andMore": "{{names}} and {{more}} more"
   },
   "elsewhere": {
     "mark": "Being built on {{computer}}",
@@ -359,7 +362,9 @@
     "settings": "Project settings",
     "rules": "Project rules",
     "instructions": "Project instructions",
-    "preferences": "Your preferences"
+    "preferences": "Your preferences",
+    "mission": "Mission",
+    "spend": "A computer's spending"
   },
   "field": {
     "title": "Title",

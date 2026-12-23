@@ -53,9 +53,9 @@ function workedIn(on: Computer): void {
   writeSpecRecord(on.projectHome, record(1, {
     state: 'delivered', mode: 'alone', repositoryIds: [shop.id, api.id],
     proofs: [{ criterionId: 'C1', kind: 'test', command: { repositoryId: shop.id, command: 'npm', args: ['test', '--', `${checkout}/src/cart.test.ts`], cwd: `${shop.path}/web` }, artifact: path.join(specRecordDir(on.projectHome, 1), 'evidence', 'shot.png'), registeredAt: AT }],
-    delivery: { deliveredAt: AT, commits: ['c1'], prUrl: 'https://github.com/acme/shop/pull/7', pullRequests: [{ repositoryId: shop.id, branch: 'spec/1', prUrl: 'https://github.com/acme/shop/pull/7' }, { repositoryId: api.id, branch: 'spec/1', local: true }] },
+    delivery: { deliveredAt: AT, commits: ['c0de1'], prUrl: 'https://github.com/acme/shop/pull/7', pullRequests: [{ repositoryId: shop.id, branch: 'spec/1', prUrl: 'https://github.com/acme/shop/pull/7' }, { repositoryId: api.id, branch: 'spec/1', local: true }] },
   }))
-  writeRailState({ projectHome: on.projectHome } as BuildEnv, 1, { started: true, turnsSeen: 12, idleTurns: 1, told: { minutes: 30 }, harnessFailures: 0, finished: true, lastContent: 'tree-1', log: [{ at: AT, text: `Checks passed in ${checkout}` }] } as unknown as Parameters<typeof writeRailState>[2])
+  writeRailState({ projectHome: on.projectHome } as BuildEnv, 1, { started: true, turnsSeen: 12, idleTurns: 1, told: { minutes: 30 }, harnessFailures: 0, finished: true, lastContent: 'tree-1', log: [{ at: AT, code: 'stopped', detail: `Checks failed in ${checkout}` }] } as unknown as Parameters<typeof writeRailState>[2])
   writeText(path.join(specRecordDir(on.projectHome, 1), 'delivery.md'), `Done in ${checkout}\n`)
   on.ticket(2, { prerequisites: [1], parent_epic_id: 1 }); writeSpecRecord(on.projectHome, record(2))
   writeText(path.join(specRecordDir(on.projectHome, 2), 'legacy-description.md'), 'As it was\n')

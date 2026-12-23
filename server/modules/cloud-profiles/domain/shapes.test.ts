@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest'
+import { acceptCriteria, amend, applyReaderPass, applyReview, dismissMark, markDelivered, newIntent, proposeIntent, recordDecision, registerProof, saveSpec, setRule, startBuilding, stopBuilding, type SpecRecord } from '../../specs/domain/spec-record'
+import { LIMITS, PREFERENCES_NAME, documentName, type Json, type JsonObject, type LocalName } from './contract'
+import { wrongIn } from './shapes'
+
+const PROJECT = '11111111-1111-4111-8111-111111111111', COMPUTER = '22222222-2222-4222-8222-222222222222', AT = '2026-12-22T10:00:00.000Z', PR = 'https://github.com/acme/shop/pull/7'
+const wrong = (local: LocalName, content: Json): string | null => wrongIn(documentName(PROJECT, local), content)
+
+/** A Spec that the reader has read, the person accepted and nobody has started yet. */
+function saved(): SpecRecord {
+  const intent = proposeIntent(newIntent(7, AT, { title: 'Export', conversationId: 'm-1' }), { problem: 'Slow', outcome: 'Fast', constraints: ['No new service'], outOfScope: ['Print'], openQuestions: [{ question: 'Which format?', answer: 'CSV' }], criteria: [{ text: 'It exports' }, { text: 'It reads well', kind: 'judgement' }] }, 'agent', AT)
+  const read = applyReaderPass(intent, [{ about: 'criterion', criterionId: 'C1', text: 'Exports what?', suggestion: 'It exports the list' }], text => `h-${text.length}`, AT)
+  return saveSpec(acceptCriteria(dismissMark(read, 'M1', AT), undefined, AT), AT)
+}
+/** All that a Spec may have by the time it is delivered, written by the app's own functions. */
+function delivered(): JsonObject {
+  let record = setRule(startBuilding(saved(), 'alone', AT), 'budget', { minutes: 30, spendUsd: null }, AT)
+  record = registerProof(record, { criterionId: 'C1', kind: 'test', command: { repositoryId: 'main', command: 'npm', args: ['test', '--', 'export'], cwd: 'packages/app' } }, AT)
+  record = registerProof(record, { criterionId: 'C2', kind: 'note', note: 'Open the page' }, AT)
+  record = recordDecision(record, { text: 'CSV', reason: 'Everybody opens it', by: 'agent', criteria: ['C1'] }, AT).record
+  record = amend(record, { change: 'added', text: 'It says when it ends', reason: 'Asked for', by: 'agent' }, 'live', AT).record
+  record = applyReview(record, { kind: 'full', candidateHash: 'tree-1', summary: 'Fine', findings: [{ about: 'criterion', ref: 'C1', text: 'No header', blocking: true, file: 'src/export.ts', line: 3 }] }, AT).record
+  record = markDelivered(record, { branch: 'spec/7-export', prUrl: PR, prNumber: 7, commit: 'abc1234', pullRequests: [{ repositoryId: 'main', branch: 'spec/7-export', prUrl: PR }] }, AT)
+  return {
+    uid: 'u-1', mission: 'm-1', texts: { 'delivery.md': '# Export' }, progress: { [COMPUTER]: { workedMs: 5, spentUsd: null, turns: 2, step: { number: 1, of: 3, text: 'Read' } } },
+    card: { id: 7, title: 'Export', description: null, status: 'on_review', priority: null, labels: ['ui'], assignee: null, prerequisites: [3], metadata: {}, comments: [{ id: 1, body: 'Go', created_at: AT, created_by: 'user' }], jira_url: null, is_epic: false, created_at: AT, updated_at: AT, created_by: 'user', source: 'manual' },
+    record: record as unknown as JsonObject,
+    rail: { started: true, finished: true, turnsSeen: 4, idleTurns: 0, told: {}, harnessFailures: 0, log: [{ at: AT, code: 'started' }], resolving: { reason: 'conflict', head: 'abc1234', at: AT } },
+  }
+}
+const MISSION: JsonObject = {
+  title: null, provider: 'claude', model: null, createdAt: '2026-12-22 10:00:00', home: COMPUTER, usage: { [COMPUTER]: { workedMs: 1, spentUsd: null, turns: 1 } },
+  messages: [
+    { id: 'a', role: 'user', content: 'Hello', at: '2026-12-22 10:00:00', delivery: 'interrupted', files: ['notes.txt'], refs: [{ kind: 'spec', id: '7', label: 'Export', token: '@spec' }] },
+    { id: 'b', role: 'assistant', content: '', at: '2026-12-22 10:00:01', intent: [{ kind: 'workspace-plan', proposalIndex: 0, status: 'accepted', at: AT }] },
+  ],
+}
+const CHAIN: JsonObject = { id: 'K1', name: 'First steps', specs: [7, 8], state: 'running', engine: { provider: 'claude', model: 'opus' }, createdAt: AT, updatedAt: AT }
+const META: JsonObject = { name: 'Shop', repositories: [{ id: 'main', name: 'shop', remote: 'github.com/acme/shop', primary: true }, { id: 'docs', name: 'docs', remote: null, primary: false }] }
+const SPEND: JsonObject = { computer: COMPUTER, ledgers: { l: { last: 'x', rows: [{ day: '2026-12-22', category: 'build', provider: 'claude', model: null, usd: 1.5, estimatedUsd: 0, unpriced: 0, runs: 1, workedMs: 5, tokensIn: 1, tokensOut: 1, cacheRead: 0, cacheCreate: 0 }] } } }
+/** The same with another value there; `undefined`: without it. */
+function having(document: JsonObject, path: string, value: Json | undefined): JsonObject {
+  const next = structuredClone(document), steps = path.split('.'), last = steps.pop()!
+  const place = steps.reduce<JsonObject>((at, step) => at[step] as JsonObject, next)
+  if (value === undefined) delete place[last]; else place[last] = value
+  return next
+}
+
+describe('a document as the app writes it', () => {
+  it.each<[string, LocalName, Json]>([
+    ['a Spec with everything', 'spec/7', delivered()],
+    ['a card without a record', 'spec/7', { uid: '', card: { id: 7, title: 'Old one' } }],
+    ['a Spec that was stopped', 'spec/7', having(delivered(), 'record', stopBuilding(startBuilding(saved(), 'live', AT), { rule: 'budget', reason: 'Time is up' }, AT) as unknown as JsonObject)],
+    ['a chain', 'chain/K1', CHAIN], ['a mission', `mission/${COMPUTER}`, MISSION], ['what a project is', 'meta', META], ['a spend', `spend/${COMPUTER}/2026-12`, SPEND],
+    ['settings', 'settings', { settings: { theme: 'x' }, budgets: { day: 5 }, repositories: { main: { integrationBranch: 'main' } }, checks: { verification: [{ command: 'npm' }], setup: [] } }], ['no settings', 'settings', {}],
+    ['rules', 'rules', { keepTheBar: true }], ['instructions', 'instructions', { text: 'Be brief' }],
+  ])('is fine: %s', (_, local, content) => { expect(wrong(local, content)).toBeNull() })
+
+  it('is fine deleted, and so is one of a kind that only a newer Specrails knows', () => {
+    expect([wrong('spec/7', null), wrong('calendar' as LocalName, { any: ['thing'] }), wrongIn(`trust/${COMPUTER}/x`, 'seen elsewhere'), wrongIn(PREFERENCES_NAME, { theme: 'dark' })]).toEqual([null, null, null, null])
+  })
+  it('may have fields that are not known here, anywhere, and words that only label something', () => {
+    let content = having(delivered(), 'record.risk', { level: 'high' })
+    for (const path of ['later', 'card.later', 'record.criteria.0.later', 'record.proofs.0.command.later', 'record.delivery.later', 'rail.log.0.later']) content = having(content, path, { new: [1] })
+    expect(wrong('spec/7', having(content, 'record.findings.0.about', 'performance'))).toBeNull()
+    expect(wrong('spec/7', having(content, 'record.rules.later', { any: 1 }))).toBeNull()
+    expect(wrong(`mission/${COMPUTER}`, having(MISSION, 'messages.1.surface', 'watch'))).toBeNull()
+  })
+})
+
+describe('a document that is not what it says it is', () => {
+  const NUL = 'npm\0'
+  it.each<[string, Json | undefined]>([
+    ['card', undefined], ['card', []], ['card.title', undefined], ['card.title', { $: 1 }], ['card.id', 8], ['card.labels', 'ui'], ['card.labels.0', 3], ['card.comments', {}], ['card.comments.0', 'Go'], ['card.jira_url', 'javascript:alert(1)'], ['card.jira_url', 'file:///etc/passwd'],
+    ['record', 'x'], ['record.schemaVersion', 2], ['record.id', 8], ['record.id', '7'], ['record.state', 'done'], ['record.state', undefined], ['record.criteria', undefined], ['record.criteria', {}], ['record.criteria.0.id', undefined], ['record.criteria.0.kind', 'any'], ['record.counters', undefined], ['record.counters.C', -1], ['record.counters.C', '2'],
+    ['record.mode', 'fast'], ['record.rules', []], ['record.rules.budget', { minutes: -1, spendUsd: null }], ['record.rules.keepTheBar', 'no'],
+    ['record.proofs', null], ['record.proofs.0.kind', 'shell'], ['record.proofs.0.command', 'rm -rf /'], ['record.proofs.0.command.command', undefined], ['record.proofs.0.command.command', NUL], ['record.proofs.0.command.args', 'test'], ['record.proofs.0.command.args.0', { toString: 1 }], ['record.proofs.0.command.args.0', NUL], ['record.proofs.0.command.cwd', 5],
+    ['record.amendments.0.change', 'emptied'], ['record.amendments.0.state', 'forced'], ['record.findings.0.state', 'gone'], ['record.reviews.0.round', 'one'], ['record.marks', {}], ['record.decisions.0.text', undefined],
+    ['record.delivery.commits', undefined], ['record.delivery.commits.0', '--output=/tmp/x'], ['record.delivery.commits.0', 'HEAD'], ['record.delivery.branch', '--upload-pack=x'], ['record.delivery.branch', 'a b'], ['record.delivery.branch', 'a..b'], ['record.delivery.branch', 'x:refs/heads/main'], ['record.delivery.prUrl', 'javascript:alert(1)'], ['record.delivery.prNumber', '7; ls'],
+    ['record.delivery.pullRequests', {}], ['record.delivery.pullRequests.0.branch', '-x'], ['record.delivery.pullRequests.0.prUrl', 'ssh://x/y'],
+    ['rail', 'finished'], ['rail.log', {}], ['rail.log.0.code', undefined], ['rail.harnessFailures', '0'], ['rail.told', 'all'], ['rail.resolving', 'x'], ['texts', ['x']], ['texts.x', 5], ['progress', []], [`progress.${COMPUTER}`, 5], [`progress.${COMPUTER}.workedMs`, -5], ['mission', {}], ['trashedAt', true], ['uid', 5],
+  ])('a Spec: %s = %j', (path, value) => {
+    const said = wrong('spec/7', having(delivered(), path, value))
+    expect(said).not.toBeNull()
+    // It says where, for whoever looks for it in the log.
+    expect(path.startsWith(said!) || said!.startsWith(path), said!).toBe(true)
+  })
+  it('a proof keeps what is given to each program as it is: nothing is guessed', () => {
+    expect(wrong('spec/7', having(delivered(), 'record.proofs.0.command.args', ['-c', 'echo "a" && b', '']))).toBeNull()
+  })
+  it.each<[string, Json | undefined]>([['id', 'K2'], ['id', undefined], ['specs', undefined], ['specs', { 0: 7 }], ['specs.0', '7'], ['specs.0', 0], ['specs.0', 1.5], ['state', 'paused'], ['name', 5], ['name', 'x'.repeat(1001)], ['engine', 'claude'], ['engine.provider', undefined]])('a chain: %s = %j', (path, value) => {
+    expect(wrong('chain/K1', having(CHAIN, path, value))).toBe(path)
+  })
+  it.each<[string, Json | undefined]>([
+    ['provider', undefined], ['home', 5], ['createdAt', 'yesterday'], ['title', 5], ['messages', undefined], ['messages', {}], ['messages.0', null], ['messages.0.role', 'tool'], ['messages.0.role', undefined], ['messages.0.content', ['x']], ['messages.0.id', undefined], ['messages.0.id', ''], ['messages.0.at', "'); DROP TABLE x"],
+    ['messages.0.delivery', 'sent'], ['messages.0.files', 'x'], ['messages.0.refs', {}], ['messages.0.refs.0', 'x'], ['messages.0.refs.0.kind', undefined], ['messages.0.refs.0.metadata', 'x'], ['messages.1.intent', { kind: 'x' }], ['messages.1.intent.0.kind', undefined], ['messages.1.intent.0.proposalIndex', '0'], ['messages.1.intent.0.config', []], ['usage', []], [`usage.${COMPUTER}.turns`, 1.5],
+  ])('a mission: %s = %j', (path, value) => { expect(wrong(`mission/${COMPUTER}`, having(MISSION, path, value))).toBe(path) })
+  it.each<[string, Json | undefined]>([
+    ['name', undefined], ['name', { x: 1 }], ['repositories', undefined], ['repositories.0', 'x'], ['repositories.0.id', undefined], ['repositories.0.primary', 'yes'], ['repositories.0.remote', undefined],
+    ['repositories.0.remote', '--upload-pack=touch x/y'], ['repositories.0.remote', 'github.com/../../x'], ['repositories.0.remote', '/etc/x'], ['repositories.0.remote', 'github.com'], ['repositories.0.remote', 'github.com/a\nb'],
+  ])('what a project is: %s = %j', (path, value) => { expect(wrong('meta', having(META, path, value))).toBe(path) })
+  it.each<[LocalName, Json, string]>([
+    ['settings', [], 'whole'], ['settings', 'x', 'whole'], ['settings', { budgets: 5 }, 'budgets'], ['settings', { checks: [] }, 'checks'], ['settings', { checks: { verification: 'npm test' } }, 'checks.verification'], ['settings', { checks: { setup: ['npm ci'] } }, 'checks.setup.0'], ['settings', { repositories: { main: 'x' } }, 'repositories.main'],
+    ['rules', [], 'whole'], ['instructions', { text: 5 }, 'text'], ['instructions', 'x', 'whole'],
+    [`spend/${COMPUTER}/2026-12`, having(SPEND, 'ledgers.l.rows', {}), 'ledgers.l.rows'], [`spend/${COMPUTER}/2026-12`, having(SPEND, 'ledgers.l.rows.0.usd', '1'), 'ledgers.l.rows.0.usd'], [`spend/${COMPUTER}/2026-12`, having(SPEND, 'ledgers.l.rows.0.day', 'x'), 'ledgers.l.rows.0.day'],
+  ])('%s: %j', (local, content, path) => { expect(wrong(local, content)).toBe(path) })
+  it.each<Json>([5, 'x', true, []])('is not a document at all: %j', content => {
+    for (const local of ['meta', 'spec/7', 'chain/K1', 'settings', 'rules', 'instructions', `mission/${COMPUTER}`, `spend/${COMPUTER}/2026-12`] as LocalName[]) expect(wrong(local, content), local).toBe('whole')
+    expect(wrongIn(PREFERENCES_NAME, content)).toBe('whole')
+  })
+})
+
+describe('what would hurt whoever goes through it', () => {
+  it('is not used when it has no end, whatever it is of', () => {
+    const deep = JSON.parse(`${'{"a":'.repeat(200_000)}1${'}'.repeat(200_000)}`) as Json, lists = JSON.parse(`${'['.repeat(200_000)}${']'.repeat(200_000)}`) as Json
+    expect([wrong('spec/7', { ...delivered(), later: deep }), wrong('rules', { x: lists }), wrong(`mission/${COMPUTER}`, { ...MISSION, later: deep }), wrong('calendar' as LocalName, deep), wrongIn(PREFERENCES_NAME, { x: deep })]).toEqual(Array(5).fill('whole'))
+  })
+  it('is not used when it would change what every object is', () => {
+    expect(wrong('rules', JSON.parse('{ "a": { "__proto__": { "strict": false } } }') as Json)).toBe('whole')
+  })
+  it('is as long as what fits in a record, and a mission may be longer: it travels compressed', () => {
+    const long = 'x'.repeat(LIMITS.recordBytes)
+    expect([wrong('spec/7', having(delivered(), 'card.description', long)), wrong('rules', { note: long }), wrong(`mission/${COMPUTER}`, having(MISSION, 'messages.0.content', long))]).toEqual(['whole', 'whole', null])
+    // As it is written in UTF-8, which is how it is weighed there.
+    expect(wrong('rules', { note: 'ñ'.repeat(LIMITS.recordBytes / 2) })).toBe('whole')
+    expect(wrong('rules', { note: 'x'.repeat(LIMITS.recordBytes / 2) })).toBeNull()
+  })
+})

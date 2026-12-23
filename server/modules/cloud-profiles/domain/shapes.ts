@@ -1,0 +1,160 @@
+/**
+ * Whether a document that arrives has the shape this version knows, before it touches a file or the database.
+ *
+ * That it opens says that a computer of the account sealed it, not that it is well made: a computer with a fault, or in other
+ * hands, seals anything. What the app reads as a list has to be a list, what ends in a command line of Git cannot be taken for an
+ * option of it, and what a click opens is a page.
+ *
+ * A field that is not known here is left alone: it is of a newer Specrails, and goes on travelling. So is a word that only
+ * labels something (what a finding is about). Only what the app decides on has to be one of the words it knows.
+ */
+import { validateRule } from '../../specs/domain/spec-record'
+import { LIMITS, PREFERENCES_NAME, parseDocumentName, type DocumentKind, type Json, type JsonObject } from './contract'
+
+/** Where it is wrong, from the value it is asked about (`''`: the value itself). Null: nowhere. */
+type Shape = (value: Json) => string | null
+type Fields = { [field: string]: Shape }
+
+const isObject = (value: Json): value is JsonObject => value !== null && typeof value === 'object' && !Array.isArray(value)
+const under = (field: string | number, wrong: string): string => wrong ? `${field}.${wrong}` : String(field)
+const that = (holds: (value: Json) => boolean): Shape => value => holds(value) ? null : ''
+const matching = (form: RegExp): Shape => that(value => typeof value === 'string' && form.test(value))
+const oneOf = (...words: string[]): Shape => that(value => typeof value === 'string' && words.includes(value))
+const orNull = (shape: Shape): Shape => value => value === null ? null : shape(value)
+const each = (shape: Shape, entries: Iterable<[string | number, Json]>): string | null => { for (const [at, value] of entries) { const wrong = shape(value); if (wrong !== null) return under(at, wrong) } return null }
+const listOf = (shape: Shape): Shape => value => Array.isArray(value) ? each(shape, value.entries()) : ''
+const mapOf = (shape: Shape): Shape => value => isObject(value) ? each(shape, Object.entries(value)) : ''
+const object = (must: Fields, may: Fields = {}): Shape => value => {
+  if (!isObject(value)) return ''
+  for (const [field, shape] of Object.entries({ ...must, ...may })) {
+    if (!Object.hasOwn(value, field)) { if (Object.hasOwn(must, field)) return field; continue }
+    const wrong = shape(value[field]!)
+    if (wrong !== null) return under(field, wrong)
+  }
+  return null
+}
+
+/** As long as it needs to be: what a document takes is measured as a whole. */
+const text = that(value => typeof value === 'string')
+/** A name, an id, a word, a moment. */
+const short = that(value => typeof value === 'string' && value.length <= 1000)
+const flag = that(value => typeof value === 'boolean')
+const number = that(value => typeof value === 'number' && Number.isFinite(value))
+const amount = that(value => typeof value === 'number' && Number.isFinite(value) && value >= 0)
+const count = that(value => Number.isSafeInteger(value) && (value as number) >= 0)
+const specNumber = that(value => Number.isSafeInteger(value) && (value as number) > 0)
+const anObject = that(isObject)
+const texts = listOf(text)
+/** It is opened with a click: nothing but a page. */
+const address = matching(/^(?:https?:\/\/[^\s\0-\x1f]{1,4000})?$/i)
+/** What Git takes for a name of its own, and never for an option. */
+const branch = matching(/^(?!-)(?!.*\.\.)[^\0-\x20\x7f~^:?*[\\]{1,255}$/)
+const commit = matching(/^[0-9a-f]{4,64}$/i)
+/** What is given to a program: nothing cuts it short. */
+const given = matching(/^[^\0]*$/)
+/** `host/path`: it is cloned, and the last part of it names a folder. */
+const remote = matching(/^(?!-)(?!.*(?:^|\/)\.{1,2}(?:\/|$))[^\0-\x1f\x7f\\/]+\/[^\0-\x1f\x7f\\]{1,2000}$/)
+/** As the app keeps it: messages are put in order by it. */
+const moment = matching(/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z?$/)
+
+// ── A Spec ───────────────────────────────────────────────────────────────────────────────
+
+/** The board is a file of the project that anybody may have written in: what is not there, or is there and empty, is as it was. */
+const optional = (fields: Fields): Fields => Object.fromEntries(Object.entries(fields).map(([field, shape]) => [field, orNull(shape)]))
+const card = (id: number): Shape => object({ title: text }, {
+  id: that(value => value === id),
+  ...optional({
+    description: text, status: short, priority: short, source: short, labels: texts, repositoryIds: listOf(short), nonGoals: texts, prerequisites: listOf(number), orphaned_child_ids: listOf(number),
+    parent_epic_id: number, execution_order: number, is_epic: flag, needs_review: flag, assignee: text, short_summary: text, created_at: short, updated_at: short, created_by: short, metadata: anObject,
+    comments: listOf(object({}, optional({ body: text, created_at: short, created_by: short }))), addenda: listOf(object({}, optional({ id: short, kind: short, title: text, body: text, status: short, hash: short }))),
+    intent: object({}, { problem: text, outcome: text, hypothesis: text, successSignals: texts, affects: texts, constraints: texts, openQuestions: listOf(object({ question: text }, { answer: text })) }),
+    jira_key: short, jira_url: address, jira_link: object({}, { issueId: short, projectId: short, deployment: short }),
+  }),
+})
+const command = object({ repositoryId: short, command: given, args: listOf(given) }, { cwd: given })
+const rules: Shape = value => {
+  if (!isObject(value)) return ''
+  for (const [rule, says] of Object.entries(value)) try { validateRule(rule, says) } catch (error) { if ((error as { code?: string }).code !== 'unknown-rule') return rule }
+  return null
+}
+const record = (id: number): Shape => object({
+  schemaVersion: that(value => value === 1), id: that(value => value === id), state: oneOf('intent', 'saved', 'building', 'stopped', 'delivered', 'closed', 'discarded'), title: text,
+  criteria: listOf(object({ id: short, text }, { kind: oneOf('checkable', 'judgement'), accepted: flag, proposedBy: short, retiredBy: short })),
+  decisions: listOf(object({ id: short, text }, { reason: text, at: short, by: short, criteria: listOf(short), outsideSpec: flag })),
+  amendments: listOf(object({ id: short, change: oneOf('added', 'changed', 'retired'), criterionId: short, state: oneOf('pending', 'applied', 'rejected') }, { before: text, after: text, kind: oneOf('checkable', 'judgement'), reason: text, at: short, by: short, decidedAt: short })),
+  proofs: listOf(object({ criterionId: short, kind: oneOf('test', 'evidence', 'note') }, { command, artifact: text, note: text, registeredAt: short, passedOn: short, passedAt: short })),
+  findings: listOf(object({ id: short, text, state: oneOf('open', 'closed') }, { blocking: flag, about: short, ref: short, file: text, line: count, openedIn: count, closedIn: count })),
+  reviews: listOf(object({ round: count }, { kind: short, at: short, candidateHash: short, approved: flag, summary: text, reviewer: short })),
+  marks: listOf(object({ id: short, text, state: oneOf('open', 'dismissed', 'resolved') }, { about: short, criterionId: short, suggestion: text, asWritten: flag, at: short, dismissedAt: short, answeredBy: short })),
+  counters: mapOf(count),
+}, {
+  problem: text, outcome: text, constraints: texts, outOfScope: texts, repositoryIds: listOf(short), openQuestions: listOf(object({ question: text }, { answer: text, delegated: flag })),
+  readerSeen: object({}, { body: text, criteria: mapOf(text), fullAt: short }), mode: oneOf('live', 'alone'), rules, ruleChanges: listOf(object({ rule: short }, { at: short })),
+  autoCheck: object({ state: short }, { pass: count, maxPasses: count, startedAt: short, endedAt: short, reason: short, detail: text, changes: listOf(object({ kind: short, text }, { pass: count, criterionId: short, before: text })) }),
+  delivery: object({ commits: listOf(commit) }, {
+    branch, prUrl: address, prNumber: count, deliveredAt: short, candidateHash: short, withOpenFindings: flag, unreviewedChanges: flag,
+    pullRequests: listOf(object({ repositoryId: short, branch }, { prUrl: address, local: flag })),
+  }),
+  stop: object({ rule: short, reason: text }, { at: short }), createdAt: short, updatedAt: short, savedAt: short,
+})
+const rail = object({}, {
+  started: flag, finished: flag, harnessFailures: count, waiting: text, wokenFor: short, conflictFor: short, told: anObject,
+  resolving: object({ reason: short, head: short }, { at: short }), log: listOf(object({ at: short, code: short }, { detail: text })),
+})
+const spec = (key: string): Shape => object({ card: card(Number(key)) }, {
+  uid: short, record: record(Number(key)), rail, texts: mapOf(text), mission: short, trashedAt: short,
+  progress: mapOf(object({}, { workedMs: amount, spentUsd: orNull(amount), turns: count, workingSince: short, held: short, delivering: flag, limitSpent: flag, step: object({ number: count, of: count, text }) })),
+})
+const chain = (key: string): Shape => object({ id: that(value => value === key), specs: listOf(specNumber), state: oneOf('draft', 'running', 'held', 'done') }, {
+  name: short, engine: object({ provider: short }, { model: short, effort: short }), heldReason: text, createdAt: short, updatedAt: short, launchedAt: short, doneAt: short,
+})
+
+// ── A mission ────────────────────────────────────────────────────────────────────────────
+
+/** What was decided about a card of the agent. */
+const decided = object({ kind: short, proposalIndex: count, status: short }, { at: short, config: anObject })
+/** Something a message names. */
+const reference = object({ kind: short }, { id: text, label: text, token: text, scope: anObject, metadata: anObject })
+const message = object({ id: matching(/^[^\0-\x1f]{1,200}$/), role: oneOf('user', 'assistant', 'system'), content: text, at: moment }, {
+  delivery: oneOf('interrupted', 'cancelled'), turnOrigin: short, surface: short, intent: listOf(decided), refs: listOf(reference), files: texts,
+})
+const used = object({ workedMs: amount, turns: count }, { spentUsd: orNull(amount) })
+const mission = object({ provider: short, createdAt: moment, home: short, messages: listOf(message) }, {
+  title: orNull(text), model: orNull(short), effort: short, origin: short, originClient: short, archivedAt: short, favoritedAt: short, workingSince: short, usage: mapOf(used),
+})
+
+// ── The rest ─────────────────────────────────────────────────────────────────────────────
+
+const meta = object({ name: short, repositories: listOf(object({ id: short, name: short, remote: orNull(remote) }, { primary: flag })) })
+/** Each value is seen to by whoever applies it, which keeps the ones that it does not accept: here, only that they are where they are looked for. */
+const settings = object({}, { settings: anObject, budgets: anObject, terminal: anObject, repositories: mapOf(anObject), checks: object({}, { verification: listOf(anObject), setup: listOf(anObject) }) })
+const spend = object({ computer: short, ledgers: mapOf(object({ rows: listOf(object({ day: matching(/^\d{4}-\d{2}-\d{2}$/), category: short, provider: short, model: orNull(short) }, {
+  usd: number, estimatedUsd: number, unpriced: number, runs: number, workedMs: number, tokensIn: number, tokensOut: number, cacheRead: number, cacheCreate: number,
+})) }, { last: text })) })
+const SHAPES: Record<DocumentKind, (key: string) => Shape> = { spec, chain, mission: () => mission, meta: () => meta, settings: () => settings, rules: () => anObject, instructions: () => object({}, { text }), spend: () => spend, preferences: () => anObject }
+
+/** Deeper than anything the app writes, and far from where going through it would run out of stack. */
+const DEEPEST = 64
+/** Goes through it without calling itself, whatever it is like. `__proto__` is a name nobody gives to a field. */
+function isPlain(content: Json): boolean {
+  const left: Array<{ value: Json; depth: number }> = [{ value: content, depth: 0 }]
+  for (let next = left.pop(); next; next = left.pop()) {
+    const { value, depth } = next
+    if (value === null || typeof value !== 'object') continue
+    if (depth >= DEEPEST || Object.hasOwn(value, '__proto__')) return false
+    for (const inner of Object.values(value)) if (inner !== null && typeof inner === 'object') left.push({ value: inner, depth: depth + 1 })
+  }
+  return true
+}
+/**
+ * Where a document has not the shape it should (`record.proofs.0.kind`; `whole`: all of it), or null when it is fine. A deletion has
+ * no shape, and one of a kind that is not known only has to be something that can be gone through. No computer sends one that does
+ * not fit in a record; a mission travels compressed, and how long it may be is seen to when it is opened (`sealed.ts`).
+ */
+export function wrongIn(name: string, content: Json): string | null {
+  if (content === null) return null
+  const place = parseDocumentName(name), kind = place?.kind ?? (name === PREFERENCES_NAME ? 'preferences' : null)
+  if (!isPlain(content) || (kind && kind !== 'mission' && Buffer.byteLength(JSON.stringify(content)) > LIMITS.recordBytes)) return 'whole'
+  const wrong = kind && SHAPES[kind](place?.key ?? '')(content)
+  return wrong === '' ? 'whole' : wrong
+}

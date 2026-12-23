@@ -324,7 +324,7 @@ const otherOf = (item: ConflictView): unknown => item.together ?? item.other
 const pathOf = (item: ConflictView, by: string): string => inLine(item.path.join(by), 160)
 const from = (ctx: V2CallContext, side: ConflictView['inForce']): string => ctx.v2.t(side === 'here' ? 'cloud.word.from_here' : 'cloud.word.from_other')
 const titled = (name: string, title: string | undefined): string => title ? `${name} «${inLine(title.replace(/[«»]/g, ''), 80)}»` : name
-function conflictTitle(ctx: V2CallContext, { about }: ConflictView): string {
+function conflictTitle(ctx: V2CallContext, { about }: Pick<ConflictView, 'about'>): string {
   return titled(about.kind === 'spec' ? ctx.v2.t('cloud.word.spec', { spec: about.key ?? '' }) : about.kind === 'chain' ? ctx.v2.t('cloud.word.chain', { chain: about.key ?? '' }) : ctx.v2.t(`cloud.word.${about.kind}`), about.title)
 }
 function conflictOf(ctx: V2CallContext, cloud: CloudView, args: Args): ConflictView {
@@ -342,6 +342,8 @@ function standing(ctx: V2CallContext, { sync }: ProfileView): string {
   }
   return t(`cloud.sync.${sync.state}`, { pending: sync.pending })
 }
+/** How many things a notice names one by one: how many more there are, it says. */
+const NAMED = 5
 function noticeText(ctx: V2CallContext, notice: CloudNotice): string {
   const t = ctx.v2.t
   if (notice.code === 'renumbered') return t(notice.kind === 'spec' ? 'cloud.notice.renumbered_spec' : 'cloud.notice.renumbered_chain', { from: notice.from, to: notice.to })
@@ -352,6 +354,10 @@ function noticeText(ctx: V2CallContext, notice: CloudNotice): string {
   if (notice.code === 'not_opened') return t('cloud.notice.not_opened', { project: cloudName(notice.name, '?'), why: whyNot(ctx, notice.why, notice.detail) })
   if (notice.code === 'missions_out') return t(notice.why === 'full' ? 'cloud.notice.missions_full' : 'cloud.notice.mission_too_large', { name: cloudName(notice.name, '?') })
   if (notice.code === 'travels_more') return t('cloud.notice.travels_more')
+  if (notice.code === 'unusable') {
+    const names = notice.items.slice(0, NAMED).map((about) => conflictTitle(ctx, { about })).join(', '), more = notice.items.length - NAMED, items = more > 0 ? t('cloud.notice.and_more', { names, more }) : names
+    return notice.computer ? t('cloud.notice.unusable_by', { computer: cloudName(notice.computer, '?'), items }) : t('cloud.notice.unusable', { items })
+  }
   return t(notice.kept ? 'cloud.notice.taken_kept' : 'cloud.notice.taken', { kept: notice.kept ?? 0, computer: cloudName(notice.computer, '?'), item: 'chain' in notice.item ? t('cloud.word.chain', { chain: notice.item.chain }) : t('cloud.word.spec', { spec: notice.item.spec }) })
 }
 

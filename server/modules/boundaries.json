@@ -549,6 +549,10 @@
         "../../specs/domain/spec-record",
         "./contract"
       ],
+      "domain/shapes.ts": [
+        "../../specs/domain/spec-record",
+        "./contract"
+      ],
       "ports.ts": [
         "../specs/domain/spec-ownership",
         "./domain/contract",
@@ -601,6 +605,7 @@
         "../domain/contract",
         "../domain/left-alone",
         "../domain/merge",
+        "../domain/shapes",
         "../ports",
         "./store"
       ],
@@ -744,6 +749,7 @@
         "../../specs/domain/spec-progress",
         "../domain/contract",
         "../domain/merge",
+        "../domain/shapes",
         "../ports",
         "./clone-folders",
         "./conflicts",

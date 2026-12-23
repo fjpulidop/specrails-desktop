@@ -75,7 +75,7 @@ function builder(name: string): Builder {
   return self
 }
 /** Its rail ends: delivered, and then merged. */
-function deliver({ env }: Builder, id: number, prUrl = PR): void { changeSpec(env, id, (spec, at) => markDelivered(spec, { branch: readSpecWorkspace(env.projectHome, id)!.repositories[0]!.branch, prUrl, commit: `sha-${id}` }, at)); writeRailState(env, id, { started: true, finished: true, turnsSeen: 1, idleTurns: 0, told: {}, harnessFailures: 0, log: [] } as unknown as Parameters<typeof writeRailState>[2]) }
+function deliver({ env }: Builder, id: number, prUrl = PR): void { changeSpec(env, id, (spec, at) => markDelivered(spec, { branch: readSpecWorkspace(env.projectHome, id)!.repositories[0]!.branch, prUrl, commit: `c0de${id}` }, at)); writeRailState(env, id, { started: true, finished: true, turnsSeen: 1, idleTurns: 0, told: {}, harnessFailures: 0, log: [] } as unknown as Parameters<typeof writeRailState>[2]) }
 const merge = ({ env }: Builder, id: number): void => { changeSpec(env, id, (spec, at) => closeSpec(spec, at)) }
 const states = ({ env }: Builder): string[] => [1, 2, 3].map(id => loadSpec(env, id).record.state)
 const chainOn = ({ disk: { projectHome } }: Builder) => readSpecChain(projectHome, 'K1')!

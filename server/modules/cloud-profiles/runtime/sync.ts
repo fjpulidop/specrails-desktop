@@ -171,6 +171,11 @@ export function createCloudSync(deps: SyncDeps) {
     // One this computer wrote or has already brought.
     if (rev === before.rev && changedAt === before.changedAt) return
     const record = { ...arrived, writes: together(before.writes, arrived.writes) }, { writes } = record
+    if (!documents.isUsable(record)) {
+      // The server went back to it, and what came after is known here: that is sent again.
+      const isOlder = rewound && documents.isUsable(before) && comesFrom(before.writes, arrived.writes)
+      return isOlder ? store.saveDocument(profileId, { ...before, rev, changedAt, writes, owed: true, fresh: true }) : documents.arrive(profileId, record, coming, false)
+    }
     // What this computer knew is of another past: the server has just gone back, or it did before and did not have this any more.
     const otherPast = rewound || before.rev === 0
     // There that number was of something else. Whoever wrote it may have known both, so `writes` does not tell.
@@ -413,9 +418,10 @@ export function createCloudSync(deps: SyncDeps) {
         const source = deps.files(projectId)
         store.transaction(() => { store.unapply(profileId, prefixes); store.saveProject({ id: cloudProjectId, profileId, projectId }) })
         try {
+          documents.leaveOutUnusable(profileId, cloudProjectId)
           // Which repository is which comes first: everything else names them.
-          const meta = store.document(profileId, documentName(cloudProjectId, 'meta'))?.content
-          if (meta) source.write('meta', meta)
+          const meta = store.document(profileId, documentName(cloudProjectId, 'meta'))
+          if (meta?.content && documents.isUsable(meta)) source.write('meta', meta.content)
           // Before touching anything else: what is already under way here cannot take another number.
           const taken = store.documents(profileId, documentName(cloudProjectId, '')).flatMap(document => {
             const { local } = parseDocumentName(document.name) ?? {}
