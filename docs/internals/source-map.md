@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1472 source/build files. Nearby tests are linked where names
+Includes 1477 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1488,6 +1488,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [agent-store.ts](../../server/modules/agents/runtime/agent-store.ts)
 - [conversation-context-usage.ts](../../server/modules/agents/runtime/conversation-context-usage.ts)
+- [mission-home.ts](../../server/modules/agents/runtime/mission-home.ts)
 
 ## server/modules/audit
 
@@ -1542,11 +1543,14 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [identity-file.ts](../../server/modules/cloud-profiles/runtime/identity-file.ts)
 - [kept-values.ts](../../server/modules/cloud-profiles/runtime/kept-values.ts)
 - [machine-id.ts](../../server/modules/cloud-profiles/runtime/machine-id.ts) · [test](../../server/modules/cloud-profiles/runtime/machine-id.test.ts)
+- [mission-files.ts](../../server/modules/cloud-profiles/runtime/mission-files.ts) · [test](../../server/modules/cloud-profiles/runtime/mission-files.test.ts)
+- [mission-space.ts](../../server/modules/cloud-profiles/runtime/mission-space.ts)
 - [portable.ts](../../server/modules/cloud-profiles/runtime/portable.ts) · [test](../../server/modules/cloud-profiles/runtime/portable.test.ts)
 - [project-configuration.ts](../../server/modules/cloud-profiles/runtime/project-configuration.ts)
 - [project-files.ts](../../server/modules/cloud-profiles/runtime/project-files.ts) · [test](../../server/modules/cloud-profiles/runtime/project-files.test.ts)
 - [project-rename.ts](../../server/modules/cloud-profiles/runtime/project-rename.ts)
 - [repository-match.ts](../../server/modules/cloud-profiles/runtime/repository-match.ts) · [test](../../server/modules/cloud-profiles/runtime/repository-match.test.ts)
+- [sealed.ts](../../server/modules/cloud-profiles/runtime/sealed.ts) · [test](../../server/modules/cloud-profiles/runtime/sealed.test.ts)
 - [service.ts](../../server/modules/cloud-profiles/runtime/service.ts) · [test](../../server/modules/cloud-profiles/runtime/service.test.ts)
 - [session.ts](../../server/modules/cloud-profiles/runtime/session.ts) · [test](../../server/modules/cloud-profiles/runtime/session.test.ts)
 - [store.ts](../../server/modules/cloud-profiles/runtime/store.ts)
@@ -1860,6 +1864,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [spec-delivery.ts](../../server/modules/specs/domain/spec-delivery.ts)
 - [spec-markdown.ts](../../server/modules/specs/domain/spec-markdown.ts)
 - [spec-ownership.ts](../../server/modules/specs/domain/spec-ownership.ts)
+- [spec-progress.ts](../../server/modules/specs/domain/spec-progress.ts)
 - [spec-record.ts](../../server/modules/specs/domain/spec-record.ts) · [test](../../server/modules/specs/domain/spec-record.test.ts)
 
 ## server/modules/specs/runtime

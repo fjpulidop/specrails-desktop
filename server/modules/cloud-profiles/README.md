@@ -1,7 +1,7 @@
 # cloud-profiles
 
-Keeps the Specs, chains, cards and settings of a person's projects **in step between their
-computers**. The default does not change: without signing in, every project is only on this
+Keeps the Specs, chains, cards, missions and settings of a person's projects **in step between
+their computers**. The default does not change: without signing in, every project is only on this
 computer. A person who signs in (GitHub, only to know who they are) has one or more named
 **profiles**, puts projects in them, and opens those projects on their other computers.
 
@@ -26,6 +26,8 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 | Rounds, what is shown, what a person can do | [runtime/service.ts](runtime/service.ts) |
 | What two computers changed at once: shown, and decided | [runtime/conflicts.ts](runtime/conflicts.ts) |
 | A project's files as documents, and back | [runtime/project-files.ts](runtime/project-files.ts), [runtime/project-configuration.ts](runtime/project-configuration.ts) (settings, rules, instructions), [runtime/project-rename.ts](runtime/project-rename.ts) (another number), [runtime/portable.ts](runtime/portable.ts) (paths) |
+| The missions of a project as documents, and back | [runtime/mission-files.ts](runtime/mission-files.ts), a `DocumentSource` that [project-files.ts](runtime/project-files.ts) is given; whose a mission is, [mission-home.ts](../agents/runtime/mission-home.ts) |
+| Which missions fit in a profile | [runtime/mission-space.ts](runtime/mission-space.ts); how a long one is written, [runtime/sealed.ts](runtime/sealed.ts) |
 | The app's own preferences as a document | [runtime/app-preferences.ts](runtime/app-preferences.ts) |
 | Which repository of this computer is which of the cloud | [runtime/repository-match.ts](runtime/repository-match.ts) |
 | HTTP to the server | [runtime/cloud-api.ts](runtime/cloud-api.ts) |
@@ -66,6 +68,25 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   problem `number` says which.
   A chain waits for the Specs of its own that the cloud has never had, as one that does not fit: until they are
   there, somebody else may use their numbers.
+- **Missions** are rows of the app's own database, with the same ids on every computer, so an arrived one is
+  listed, searched, archived and deleted like any other. `home_computer` says whose it is, and `remote_files` is
+  not null in every message that another computer wrote: that is how the app knows that the person did not answer
+  *here* (`personWroteSince`). A message of a person or an agent is never lost: one that the cloud has and is
+  missing here is put back, and so is a whole mission whose row is gone. Only the app's own rows (`system`) can be
+  taken back, and when two computers changed one the cloud's stays. A deletion is a row in the trash, or a
+  mission deleted for good that `cloud_missions_gone` remembers until the cloud knows; a mission that is in
+  another project is deleted from this one only by the computer that moved it. What is received deleted goes to
+  the trash, unless its agent is working here: then it goes up again. Messages of the same second keep the order
+  of the document (their rows are numbered again). While an agent works, what it says goes up once a minute;
+  that it starts and that it ends, in the next round.
+- **What missions may take.** They go after everything else, the ones where something was said last first, and have
+  30 MB sealed and 10,000 records of a profile (`LIMITS`). What does not fit stays on its computer: that is a
+  notice (`missions_out`), said once, and not a problem of the profile, which would never be in step again. What the
+  cloud already has is not taken out to make room, because that would delete it everywhere. One that grows too
+  much goes on saying everything but its new messages: above all, who has it.
+- **Reading them costs little.** A mission is read again only when something of it changed here (counts, lengths and
+  what the app rewrites in place, from indexed queries) or there (`versions` of `read`), and the store parses what
+  the cloud has of one only when somebody looks at it.
 - **Turns.** Each Spec and each chain has its own, and nothing else covers it. Building takes it before
   anything starts, and needs a connection for it; launching a chain takes the chain's and that of each
   Spec it still has to build, all or none, so it goes on by itself without a connection. Nobody else can
@@ -110,11 +131,16 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 
 ## What never travels
 
-Where the project and the person's home are, conversations, checkouts, attachments, proofs' output,
-environment **values**, tokens, plugin and webhook settings, the port, execution slots, the companion's
-pairing. Names of environment variables do travel, so the other computer can say which one is missing.
+Where the project and the person's home are, checkouts, proofs' output, environment **values**, tokens, plugin
+and webhook settings, the port, execution slots, the companion's pairing. Names of environment variables do
+travel, so the other computer can say which one is missing.
 
-What a person wrote travels as it is, also a path to anywhere else (one inside the project is told from its
+Of a mission: the files attached to it (only what they are called), the session of its agent and what that
+remembers, its turns, the detail of what each one cost, its sub-agents, and what is waiting to be sent. What a
+message names of the project is told by the shared names; what it names of another project is only its label.
+
+What was said in a mission travels exactly as it was said, also a path: a text cannot be told from the code it
+quotes, and changing it could not be undone on the other side. What a person wrote in a Spec or a setting travels as it is too, also a path to anywhere else (one inside the project is told from its
 root, one of the home as `~`, both with `/` also when they come from Windows) and the arguments of a check: a secret belongs in a variable.
 
 ## Invariants

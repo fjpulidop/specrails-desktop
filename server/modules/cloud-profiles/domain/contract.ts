@@ -3,9 +3,10 @@
  * is known of the cloud on this computer, and what every client (window, MCP) is shown.
  *
  * A **document** is the unit of sync: one Spec with its card, one chain, one group of
- * settings. It travels sealed; its name never does. Local files stay the truth of this
- * computer, and every document remembers the content it last had in common with the cloud,
- * so both sides' changes can be told apart and merged.
+ * settings, one mission with its messages. It travels sealed; its name never does. What this
+ * computer has (its files, and the app's database for a mission) stays its truth, and every
+ * document remembers the content it last had in common with the cloud, so both sides' changes
+ * can be told apart and merged.
  */
 import type { Buildable } from '../../specs/domain/spec-ownership'
 import type { SpecProgress } from '../../specs/domain/spec-progress'
@@ -15,7 +16,8 @@ export type JsonObject = { [key: string]: Json }
 
 /** Raised only when an older Specrails could no longer write what is stored without damaging it. */
 export const FORMAT = 1
-export const LIMITS = { recordBytes: 2 * 1024 * 1024 - 1024, batchRecords: 100, batchBytes: 5 * 1024 * 1024 } as const
+/** `mission…`: how much of a profile (50 MB and 20,000 records) its missions may take. What people cannot do without, the Specs, has the rest. */
+export const LIMITS = { recordBytes: 2 * 1024 * 1024 - 1024, batchRecords: 100, batchBytes: 5 * 1024 * 1024, missionBytes: 30 * 1024 * 1024, missionRecords: 10_000 } as const
 export const SYNC_INTERVAL_MS = 10_000
 
 // ── Documents ──────────────────────────────────────────────────────────────────────────────
@@ -275,6 +277,9 @@ export interface CloudView {
  * - `unchained`: a Spec that was put in a chain here is already in another one, put there by another computer.
  * - `not_opened`: a project of the cloud could not be opened here, and whoever asked was gone before the answer (a clone takes minutes). `why` and
  *   `detail` are the ones of that refusal. `projectId` is empty: it has no project here.
+ * - `missions_out`: missions of this computer are not going up. `full`: the missions of a profile (`name`) have taken all their room, and the
+ *   ones where nothing was said for longest stay out; `projectId` is empty. `too_large`: one of them (`name`) does not fit in a record.
+ *   Everything else goes on as usual, so it is told once and it is not a problem of the profile.
  */
 export type CloudNotice = { at: string; projectId: string } & (
   | { code: 'renumbered'; kind: 'spec' | 'chain'; from: string; to: string }
@@ -283,7 +288,8 @@ export type CloudNotice = { at: string; projectId: string } & (
   | { code: 'settings'; kind: DocumentKind; names: string[] }
   | { code: 'not_cloned'; names: string[] }
   | { code: 'unchained'; spec: number; chain: string }
-  | { code: 'not_opened'; name: string; why: CloudErrorCode; detail: string })
+  | { code: 'not_opened'; name: string; why: CloudErrorCode; detail: string }
+  | { code: 'missions_out'; why: 'full' | 'too_large'; name: string })
 
 /** App-level message with the whole view, whenever it says something else. That a round found nothing new is not something else. */
 export interface CloudMessage { type: 'desktop.cloud'; cloud: CloudView; timestamp: string }

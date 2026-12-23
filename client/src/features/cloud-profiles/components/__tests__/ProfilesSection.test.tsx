@@ -170,7 +170,7 @@ describe('Settings ▸ Profiles', () => {
   it('moves a local project to a profile, saying what goes and what stays', async () => {
     const server = section(cloudView({ projects: [cloudProject('c-shop', 'work', 'shop', { name: 'Shop' })] }))
     click('profile-share-work')
-    expect(await screen.findByTestId('share-project-dialog')).toHaveTextContent('Conversations, attachments, costs and the values of environment variables.')
+    expect(await screen.findByTestId('share-project-dialog')).toHaveTextContent('The files attached to a mission, what its agent remembers beyond the messages, the detail of the costs and the values of environment variables.')
     expect(screen.getByTestId('share-project')).toHaveTextContent('Blog')
     click('share-project-confirm')
     await waitFor(() => expect(server.calls).toEqual([{ method: 'POST', path: '/projects', body: { projectId: 'blog', profileId: 'work' } }]))

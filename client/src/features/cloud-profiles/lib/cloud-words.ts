@@ -130,6 +130,7 @@ export function noticeWords(t: T, notice: CloudNotice): string {
     case 'removed': return notice.computer ? t('notices.removedBy', { computer: notice.computer }) : t('notices.removed')
     case 'not_cloned': return t('notices.notCloned', { names: notice.names.join(', ') })
     case 'unchained': return t('notices.unchained', { spec: notice.spec, chain: notice.chain })
+    case 'missions_out': return t(notice.why === 'full' ? 'notices.missionsFull' : 'notices.missionTooLarge', { name: notice.name })
     case 'not_opened': {
       // Behind these two comes a code of the cloud's server, which says nothing to a person.
       const detail = notice.why === 'server' || notice.why === 'refused' ? undefined : humanDetail(notice.detail)

@@ -8,12 +8,13 @@ import type { Buildable } from '../../specs/domain/spec-ownership'
 import { SpecRecordError } from '../../specs/domain/spec-record'
 import type { CloudView, Json, JsonObject, LocalName, ProjectMeta } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
-import type { ProjectFiles } from '../ports'
+import type { DocumentSource, ProjectFiles } from '../ports'
 import { createCloudApi } from '../runtime/cloud-api'
 import { createMemoryIdentity, type IdentityStore } from '../runtime/identity-file'
 import { createCloudProfiles, type CloudProfiles, type CloudProfilesDeps, type RepositoryPairs } from '../runtime/service'
 import { createCloudSession } from '../runtime/session'
 import type { FakeCloud } from './fake-cloud'
+import { missionsOf, type Missions } from './missions'
 
 const CALLBACK = 'http://127.0.0.1:4200/api/cloud/callback'
 const copy = <T>(value: T): T => structuredClone(value)
@@ -29,6 +30,8 @@ export class MemoryProject implements ProjectFiles {
   writes: LocalName[] = []
   /** Stops the app at the n-th write from now: before it is done. */
   crashAtWrite: number | null = null
+  /** Its missions, which are in the database of its computer. */
+  missions: DocumentSource | undefined
   constructor(readonly name: string, readonly remote: string | null) {}
 
   set(local: LocalName, content: Json): void {
@@ -45,18 +48,19 @@ export class MemoryProject implements ProjectFiles {
   spec(number: number): { uid: string; card: JsonObject; record: JsonObject } { return this.documents.get(`spec/${number}`) as ReturnType<MemoryProject['spec']> }
   private note(local: LocalName): void { const [kind, key] = local.split('/'); if (kind === 'spec' || kind === 'chain') this.highest[kind] = Math.max(this.highest[kind], Number(key!.replace('K', ''))) }
 
-  read(known: (local: LocalName) => Json | undefined): Map<LocalName, Json> {
+  read(known: (local: LocalName) => Json | undefined, versions?: ReadonlyMap<LocalName, string>): Map<LocalName, Json> {
     const meta: ProjectMeta = { name: this.name, repositories: [{ id: 'main', name: this.name, remote: this.remote, primary: true }] }
-    return new Map([['meta', (known('meta') ?? meta) as Json], ...[...this.documents.keys()].map(local => [local, this.readOne(local, known)!] as const)])
+    return new Map([['meta', (known('meta') ?? meta) as Json], ...[...this.documents.keys()].map(local => [local, this.readOne(local, known)!] as const), ...this.missions?.read(known, versions) ?? []])
   }
   readOne(local: LocalName, known: (local: LocalName) => Json | undefined): Json | undefined {
+    if (local.startsWith('mission/')) return this.missions?.readOne(local, known)
     const content = this.documents.get(local)
     return content === undefined ? undefined : local.startsWith('spec/') ? { ...copy(content) as JsonObject, uid: ((known(local) ?? {}) as { uid?: string }).uid ?? '' } : copy(content)
   }
   write(local: LocalName, content: Json): void {
     if (this.crashAtWrite !== null && --this.crashAtWrite < 0) throw new Error('the app was closed')
     this.writes.push(local)
-    if (local !== 'meta') this.set(local, content)
+    if (local.startsWith('mission/')) this.missions?.write(local, content); else if (local !== 'meta') this.set(local, content)
   }
   canRename(from: LocalName): boolean {
     const content = this.documents.get(from) as { specs?: number[]; state?: string } | undefined
@@ -76,7 +80,7 @@ export class MemoryProject implements ProjectFiles {
   }
   names(): LocalName[] { return [...new Set([...this.documents.keys(), `spec/${this.highest.spec}`, `chain/K${this.highest.chain}`])].filter(name => !name.endsWith('/0') && !name.endsWith('/K0')) }
   revision(): number { return this.boardRevision }
-  fingerprint(): string { return `${this.boardRevision}` }
+  fingerprint(): string { return `${this.boardRevision} ${this.missions?.fingerprint() ?? ''}` }
   private chains(): Array<{ id: string; specs: number[]; state: string }> { return [...this.documents].filter(([name]) => name.startsWith('chain/')).map(([name, chain]) => ({ ...(chain as unknown as { specs: number[]; state: string }), id: name.slice(6) })) }
   chainOf(spec: number): string | null { return this.chains().find(chain => chain.specs.includes(spec))?.id ?? null }
   private stateOf(spec: number): string { return String((this.documents.get(`spec/${spec}`) as { record?: { state?: string } } | undefined)?.record?.state) }
@@ -110,6 +114,7 @@ export interface TestComputer {
   clones: string[]
   /** Repositories it cannot clone. */
   unreadable: string[]
+  missions: Missions
   /** What its windows were told, in order. */
   shown: CloudView[]
   /** How wrong its clock is, in ms. */
@@ -141,7 +146,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
       db, api, session, redirectUri: CALLBACK, profileName: id => identity.read()?.profiles[id]?.name ?? null, watched: () => true, changed: view => { self.shown.push(copy(view)) }, now: () => new Date(Date.now() + self.clock),
       settings: { get: key => settings.get(key), set: (key, value) => { settings.set(key, value) } },
       projects: {
-        files: (id, repositories) => { const project = projects.get(id); if (!project) throw new Error('not loaded'); pairs.set(id, repositories); return project },
+        files: (id, repositories, computers) => { const project = projects.get(id); if (!project) throw new Error('not loaded'); pairs.set(id, repositories); project.missions = self.missions.source(id, computers); return project },
         ids: () => [...projects.keys()],
         describe: id => { const project = projects.get(id); return project ? { name: project.name, repositories: [{ id: `primary-${id}`, name: project.name, remote: project.remote, primary: true }] } : null },
         at: folder => folders.get(folder) ?? null,
@@ -183,7 +188,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
     return service
   }
   const self: TestComputer = {
-    name, db, identity, projects, preferences: {}, lost: [], took: [], amended: [], clones: [], unreadable: [], shown: [], clock: 0, before: null, cloud: undefined as unknown as CloudProfiles,
+    name, db, identity, projects, preferences: {}, lost: [], took: [], amended: [], clones: [], unreadable: [], missions: missionsOf(db, () => Date.now() + self.clock), shown: [], clock: 0, before: null, cloud: undefined as unknown as CloudProfiles,
     signIn: person => self.cloud.signedIn(server.signIn(self.cloud.signIn().url, person)),
     addProject: (id, remote = `github.com/acme/${id}`) => add(id, remote, `/${name}/${id}`),
     restart() { void self.cloud.stop(); self.cloud = start() },

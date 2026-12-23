@@ -43,7 +43,7 @@
   },
   "account": {
     "title": "Compte cloud",
-    "what": "Connectez-vous pour travailler sur les mêmes projets depuis plusieurs ordinateurs : leurs Specs, leurs chaînes et leurs paramètres vous suivent.",
+    "what": "Connectez-vous pour travailler sur les mêmes projets depuis plusieurs ordinateurs : leurs Specs, leurs chaînes, leurs missions et leurs paramètres vous suivent.",
     "private": "Tout est chiffré sur cet ordinateur avant d’en sortir, et seuls vos ordinateurs peuvent le lire. Vos préférences de l’app (thème, langue, limites) vous suivent aussi. Un projet que vous ne mettez pas dans un profil reste uniquement ici.",
     "signIn": "Se connecter avec GitHub",
     "openAgain": "Rouvrir le navigateur",
@@ -159,7 +159,7 @@
   },
   "open": {
     "title": "Ouvrir {{name}} ici",
-    "body": "Il est dans le cloud et pas encore sur cet ordinateur. Ses Specs, ses chaînes et ses paramètres arrivent à l’ouverture.",
+    "body": "Il est dans le cloud et pas encore sur cet ordinateur. Ses Specs, ses chaînes, ses missions et ses paramètres arrivent à l’ouverture.",
     "how": "Comment l’ouvrir",
     "way": {
       "clone": "Le cloner",
@@ -187,9 +187,9 @@
     "project": "Projet",
     "none": "Tous les projets de cet ordinateur sont déjà dans un profil.",
     "travels": "Ce qui part dans le cloud",
-    "travelsList": "Les Specs, les chaînes, les paramètres du projet, ses règles et ses instructions. Les commandes de vérification partent telles qu’elles sont écrites : n’y mettez aucun secret.",
+    "travelsList": "Les Specs, les chaînes, les missions avec tout ce qui s’y est dit, les paramètres du projet, ses règles et ses instructions. Les commandes de vérification partent telles qu’elles sont écrites : n’y mettez aucun secret.",
     "stays": "Ce qui reste sur cet ordinateur",
-    "staysList": "Les conversations, les pièces jointes, les coûts et les valeurs des variables d’environnement. Le code reste dans votre dépôt.",
+    "staysList": "Les fichiers joints à une mission, ce que son agent retient au-delà des messages, le détail des coûts et les valeurs des variables d’environnement. Le code reste dans votre dépôt.",
     "confirm": "Déplacer vers le profil",
     "later": "Il est dans le profil. L’envoi se terminera tout seul quand il y aura une connexion."
   },
@@ -230,7 +230,9 @@
     "settingsNamed": "{{item}} : ce qui était différent ici est maintenant comme dans le cloud ({{names}}).",
     "notCloned": "Dépôts de ce projet qui n’ont pas pu être clonés ici : {{names}}. Une fois qu’ils sont sur cet ordinateur, ajoutez-les dans les paramètres du projet : Specrails les reconnaît.",
     "unchained": "La Spec #{{spec}} n’est pas dans la chaîne où vous l’avez mise ici : un autre ordinateur l’avait mise dans la chaîne {{chain}}.",
-    "notOpened": "{{name}} n’a pas pu être ouvert sur cet ordinateur."
+    "notOpened": "{{name}} n’a pas pu être ouvert sur cet ordinateur.",
+    "missionsFull": "Les missions de {{name}} ne tiennent plus toutes dans le cloud. Celles où rien n’a été dit depuis le plus longtemps restent sur cet ordinateur ; tout le reste continue comme d’habitude.",
+    "missionTooLarge": "La mission « {{name}} » est trop grosse pour le cloud. Ce qu’elle a de nouveau reste sur cet ordinateur ; tout le reste continue comme d’habitude."
   },
   "elsewhere": {
     "mark": "En construction sur {{computer}}",

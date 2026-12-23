@@ -274,13 +274,14 @@ export function setAgentConversationContextUsage(db: DbInstance, id: string, sna
 /**
  * An MCP client's log mission for a project ("MCP · <client>", Home for none) that is still in use
  * (not archived or deleted), newest first: a reconnecting client keeps logging there instead of
- * opening another one. A log mission the person renamed is theirs and is not reused.
+ * opening another one. A log mission the person renamed is theirs and is not reused, and one that
+ * another computer has can only be read here.
  */
 export function findMcpLogMission(db: DbInstance, client: string, title: string, projectId: string | null): AgentConversation | undefined {
-  return mapConversation(db.prepare(
+  return (db.prepare(
     `SELECT * FROM agent_conversations WHERE origin = 'mcp' AND origin_client = ? AND title = ? AND pinned_project_id IS ?
-       AND deleted_at IS NULL AND archived_at IS NULL ORDER BY updated_at DESC LIMIT 1`,
-  ).get(client, title, projectId) as AgentConversationRaw | undefined)
+       AND deleted_at IS NULL AND archived_at IS NULL ORDER BY updated_at DESC`,
+  ).all(client, title, projectId) as AgentConversationRaw[]).map((row) => mapConversation(row)!).find((mission) => !mission.elsewhere)
 }
 
 export function createAgentConversation(
@@ -311,13 +312,14 @@ export function getAgentConversation(db: DbInstance, id: string): AgentConversat
   )
 }
 
+/** The newest first. `limit`: of the ones of this computer, and as many of the ones another one has, so that what is done there never pushes out what is done here. */
 export function listAgentConversations(db: DbInstance, opts: { archiveScope?: ArchiveScope; limit?: number } | number = {}): AgentConversation[] {
   const { archiveScope = 'active', limit = 100 } = typeof opts === 'number' ? { limit: opts } : opts
   const archivePredicate = archiveScope === 'all' ? '' : archiveScope === 'archived' ? ' AND archived_at IS NOT NULL' : ' AND archived_at IS NULL'
   return (
     db
-      .prepare(`SELECT * FROM agent_conversations WHERE deleted_at IS NULL${archivePredicate} ORDER BY updated_at DESC LIMIT ?`)
-      .all(limit) as AgentConversationRaw[]
+      .prepare(['IS NULL', 'IS NOT NULL'].map((home) => `SELECT * FROM (SELECT * FROM agent_conversations WHERE home_computer ${home} AND deleted_at IS NULL${archivePredicate} ORDER BY updated_at DESC LIMIT ?)`).join(' UNION ALL ') + ' ORDER BY updated_at DESC')
+      .all(limit, limit) as AgentConversationRaw[]
   ).map((r) => mapConversation(r)!)
 }
 

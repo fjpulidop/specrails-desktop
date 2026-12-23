@@ -25,8 +25,10 @@ import { stopAutoCheck } from './modules/harness/runtime/auto-check-service'
 import { stopPlanAutoCheck } from './modules/harness/runtime/plan-auto-check-service'
 import { createAppPreferences } from './modules/cloud-profiles/runtime/app-preferences'
 import { createCloudApi } from './modules/cloud-profiles/runtime/cloud-api'
+import { attachmentManager } from './attachment-manager'
 import { createIdentityFile } from './modules/cloud-profiles/runtime/identity-file'
 import { readMachineId } from './modules/cloud-profiles/runtime/machine-id'
+import { createMissionFiles } from './modules/cloud-profiles/runtime/mission-files'
 import { createProjectFiles } from './modules/cloud-profiles/runtime/project-files'
 import { readRemote } from './modules/cloud-profiles/runtime/repository-match'
 import { createCloudProfiles, type CloudProfiles } from './modules/cloud-profiles/runtime/service'
@@ -41,11 +43,18 @@ export interface CloudProfilesSetup {
   envOf: (projectId: string) => BuildEnv | null
   handover: HandoverPorts
   announce: (projectId: string, change: SpecChange) => void
+  /** Since when the agent of a mission is working here (ISO), or null. */
+  working: (conversationId: string) => string | null
 }
 
 const REMOTE_KEPT_MS = 60_000
 
-export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, handover, announce }: CloudProfilesSetup): CloudProfiles {
+/** A mission that this computer had goes on in another one. */
+function missionLost(_conversationId: string, _computerId: string): void {}
+/** This computer has a mission that another one had. */
+function missionTaken(_conversationId: string): void {}
+
+export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, handover, announce, working }: CloudProfilesSetup): CloudProfiles {
   const db = registry.desktopDb
   const settings = { get: (key: string) => getDesktopSetting(db, key), set: (key: string, value: string) => setDesktopSetting(db, key, value) }
   const identity = createIdentityFile(path.join(resolveSpecrailsHome(), '.specrails', 'cloud-identity.json'), readMachineId)
@@ -92,7 +101,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
     redirectUri: `http://127.0.0.1:${port}/api/cloud/callback`,
     changed: cloud => broadcast({ type: 'desktop.cloud', cloud, timestamp: stamp() }),
     projects: {
-      files: (projectId, repositories) => {
+      files: (projectId, repositories, computers) => {
         const { project, db: projectDb } = contextOf(projectId)
         return createProjectFiles({
           ...repositories, remoteOf, db: projectDb, desktopDb: db,
@@ -111,6 +120,14 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
             broadcast({ type: 'project.settings_changed', projectId, keys, timestamp: stamp() })
           },
           stopChecks: item => { const env = needEnv(projectId); void ('spec' in item ? stopAutoCheck(env, item.spec, 'edited') : stopPlanAutoCheck(env, item.chain)) },
+          sources: names => [
+            createMissionFiles({
+              db, projectId, computers, names, working, lost: missionLost, taken: missionTaken,
+              fileName: (conversationId, attachmentId) => attachmentManager.getAgentMeta(conversationId, attachmentId)?.filename ?? null,
+              // A mission is of the app, not of the project that is open.
+              broadcast: message => broadcast({ ...message, timestamp: stamp() }),
+            }),
+          ],
         })
       },
       ids: () => registry.listProjects().map(({ id }) => id),
