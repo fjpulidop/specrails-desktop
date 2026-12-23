@@ -717,3 +717,45 @@ describe('the fingerprint', () => {
     for (const [at, change] of changes.entries()) { change(); const print = a.files.fingerprint(); expect(seen.has(print), String(at)).toBe(false); expect(a.files.fingerprint()).toBe(print); seen.add(print) }
   })
 })
+
+describe('how a Spec goes on each computer', () => {
+  const now = { workedMs: 60_000, spentUsd: 1, turns: 1, workingSince: LATER }, theirs = { workedMs: 5, spentUsd: null, turns: 2, workingSince: AT }
+  const partsOf = (on: Computer, known?: unknown): SpecDocument['progress'] => (on.files.readOne('spec/1', () => known as Json) as unknown as SpecDocument).progress
+  function building(name: string): Computer { const on = computer(name); on.ticket(1); writeSpecRecord(on.projectHome, record(1, { state: 'building', mode: 'alone' })); on.progress = () => now; return on }
+
+  it('is told by the one that builds it, without the folders of this computer, and is asked for with the fingerprint', () => {
+    const a = building('ana')
+    expect(partsOf(a)).toBeUndefined()
+    const checkout = workspaceOf(a, 1), before = a.files.fingerprint()
+    expect([partsOf(a), a.files.fingerprint()]).toEqual([{ ana: now }, before])
+    a.progress = () => ({ ...now, step: { number: 1, of: 2, text: `Read ${checkout}/src/cart.ts` } })
+    expect(a.files.fingerprint()).not.toBe(before)
+    const said = partsOf(a)!.ana!.step!
+    expect([said.number, said.text.includes(a.home), said.text.endsWith('src/cart.ts')]).toEqual([1, false, true])
+  })
+  it('keeps what the others said, and what this one said when it is no longer its own', () => {
+    const a = building('ana'), known = { progress: { bea: theirs, ana: { ...now, turns: 0 } } }
+    workspaceOf(a, 1)
+    expect(partsOf(a, known)).toEqual({ bea: theirs, ana: now })
+    workspaceOf(a, 1, { left: true })
+    expect(partsOf(a, known)).toEqual(known.progress)
+    a.progress = () => null; workspaceOf(a, 1)
+    expect(partsOf(a, known)).toEqual(known.progress)
+  })
+  it('has one part of this computer, whoever it was before signing in again', () => {
+    const a = building('ana'); workspaceOf(a, 1)
+    a.who = () => ({ here: () => 'ana-2', isHere: id => id.startsWith('ana'), nameOf: id => id })
+    expect(partsOf(a, { progress: { ana: theirs, bea: theirs } })).toEqual({ bea: theirs, 'ana-2': now })
+    // Nobody is signed in: there is nobody to tell it as.
+    a.who = () => ({ here: () => null, isHere: () => false, nameOf: id => id })
+    expect(partsOf(a, { progress: { bea: theirs } })).toEqual({ bea: theirs })
+  })
+  it('is read again as it was written, and is no news for the windows', async () => {
+    const a = computer('ana'); a.ticket(1); writeSpecRecord(a.projectHome, record(1, { state: 'building', mode: 'alone' }))
+    const before = a.files.readOne('spec/1', none) as unknown as SpecDocument, content = { ...before, uid: 'u', progress: { bea: theirs } } as unknown as Json
+    a.said.length = 0; a.files.write('spec/1', content); await ticks()
+    expect([a.files.readOne('spec/1', () => content), a.said]).toEqual([content, []])
+    a.files.write('spec/1', { ...(content as JsonObject), card: { ...(before.card as JsonObject), title: 'Other' } }); await ticks()
+    expect(a.said.map(({ type }) => type)).toEqual(['ticket_updated', 'spec_record_updated'])
+  })
+})

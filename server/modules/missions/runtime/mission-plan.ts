@@ -293,7 +293,18 @@ function writeRow(conversationId: string, state: PlanState, steps: EffectiveStep
   if (chat.upsertSystemRow(conversationId, row, state.key) === null) return false
   state.published = signature(state, steps)
   state.writtenAt = row.at
+  for (const listener of [...planListeners]) {
+    try { listener(conversationId) } catch (err) { console.warn('[mission-plan] plan listener failed:', err) }
+  }
   return true
+}
+
+const planListeners = new Set<(conversationId: string) => void>()
+
+/** Called (synchronously, after its row is saved) each time the plan of a mission changes. Returns the unsubscribe. */
+export function onPlanChanged(listener: (conversationId: string) => void): () => void {
+  planListeners.add(listener)
+  return () => { planListeners.delete(listener) }
 }
 
 /** Link a helper's target (its marker) to a step of the plan, or leave it unlinked. */
@@ -477,6 +488,18 @@ export function currentMissionPlan(conversationId: string): MissionPlan | null {
   const state = stateOf(conversationId)
   if (!state?.key || !state.steps.length || planDone(state.steps)) return null
   return { title: state.title, steps: effective(state) }
+}
+
+/**
+ * The step a mission's open plan is on: the one the agent works on, else the one that waits for its review, is blocked or
+ * comes next. Null without an open plan, or when the agent has not touched it since `since`: that one was of something else.
+ */
+export function currentPlanStep(conversationId: string, since?: string): { number: number; of: number; text: string } | null {
+  const state = stateOf(conversationId)
+  if (!state.key || !state.steps.length || planDone(state.steps) || (since && state.agentAt < Date.parse(since))) return null
+  const steps = effective(state)
+  const at = (['in_progress', 'review', 'blocked', 'pending'] as const).map((status) => steps.findIndex((step) => step.status === status)).find((index) => index >= 0)
+  return at === undefined ? null : { number: at + 1, of: steps.length, text: steps[at]!.content }
 }
 
 /** The open plan as a turn note (numbered, effective, live helpers per step), or '' when none is open. */

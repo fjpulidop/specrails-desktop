@@ -7,7 +7,8 @@
  * Nothing here depends on having been told. What another computer took is found by looking at what is under way here, and
  * what the person is taking from another one is written down before it is asked for: every round finishes it.
  */
-import { OwnershipError, type Buildable } from '../../specs/domain/spec-ownership'
+import { OwnershipError, type Buildable, type ToldOfSpec } from '../../specs/domain/spec-ownership'
+import { progressOn, totalProgress } from '../../specs/domain/spec-progress'
 import type { ProfileCipher } from '../domain/encryption'
 import { documentName, parseDocumentName, type CloudNotice, type LocalName } from '../domain/contract'
 import { CloudRefusal, CloudUnreachable, type CloudApi, type CloudKeys, type ProjectFiles, type WireClaim } from '../ports'
@@ -283,6 +284,14 @@ export function createTurns(deps: TurnsDeps) {
   const ownership = {
     builds(projectId: string, item: Buildable): boolean { const turn = turnOf(projectId, item); return !turn || (!!turn.id && holders.isHere(turn.project.profileId, turn.id)) },
     elsewhere(projectId: string, item: Buildable): string | null { const turn = turnOf(projectId, item), holder = turn?.id && elsewhere(turn.project.profileId, turn.id); return holder ? nameOf(holder) : null },
+    told(projectId: string, spec: number): ToldOfSpec {
+      const turn = turnOf(projectId, { spec })
+      if (!turn?.id) return {}
+      const { project: { profileId }, id } = turn, holder = elsewhere(profileId, id), parts = store.progressOf(profileId, id)
+      if (holder) return { there: progressOn(holder, parts) }
+      const others = Object.entries(parts).flatMap(([computer, part]) => holders.isOurs(computer) ? [] : [part])
+      return others.length ? { others: totalProgress(others) } : {}
+    },
 
     async claim(projectId: string, item: Buildable): Promise<{ abandon(): void }> {
       const turn = turnOf(projectId, item)

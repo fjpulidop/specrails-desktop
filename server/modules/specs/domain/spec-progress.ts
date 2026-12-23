@@ -31,3 +31,24 @@ export function totalProgress(parts: Iterable<Pick<SpecProgress, 'workedMs' | 's
   }
   return total
 }
+
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+/** What each computer says of a Spec, as another one wrote it: what is not understood is left out. */
+export function readProgress(value: unknown): Record<string, SpecProgress> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  return Object.fromEntries(Object.entries(value).flatMap(([computer, part]: [string, Partial<SpecProgress> | null]) => {
+    if (!part || typeof part !== 'object' || !isNumber(part.workedMs)) return []
+    const { workedMs, spentUsd, turns, workingSince, held, delivering, limitSpent, step } = part
+    return [[computer, {
+      workedMs, spentUsd: isNumber(spentUsd) ? spentUsd : null, turns: isNumber(turns) ? turns : 0,
+      ...(typeof workingSince === 'string' && Number.isFinite(Date.parse(workingSince)) ? { workingSince } : {}), ...(held === 'quota' || held === 'network' ? { held } : {}),
+      ...(delivering === true ? { delivering } : {}), ...(limitSpent === true ? { limitSpent } : {}),
+      ...(step && isNumber(step.number) && isNumber(step.of) && typeof step.text === 'string' ? { step: { number: step.number, of: step.of, text: step.text } } : {}),
+    }]]
+  }))
+}
+/** How it goes on the computer that has it, with what all of them have worked and spent. Null: nobody has said anything of it. */
+export function progressOn(computer: string, parts: Record<string, SpecProgress>): SpecProgress | null {
+  const all = Object.values(parts)
+  return all.length ? { ...parts[computer], ...totalProgress(all) } : null
+}

@@ -13,7 +13,7 @@ import { shownAutoCheck } from './auto-check-service'
 import type { BuildEnv } from './build-service'
 import { planAutoCheckOf, type PlanAutoCheck } from './plan-auto-check-runs'
 import { readRailState } from './rail-supervisor'
-import { onRail, railStanding, type RailStanding } from './rail-view'
+import { onRail, railStanding, railStandingThere, type RailStanding } from './rail-view'
 import { readSpecWorkspace } from './spec-workspace'
 
 const now = (env: BuildEnv): string => env.now?.() ?? new Date().toISOString()
@@ -104,14 +104,14 @@ export function chainView(env: BuildEnv, chain: SpecChain): ChainView {
     ...(branch ? { branch } : {}), ...(prUrl ? { prUrl } : {}), ...(builtBy ? { builtBy } : {}), ...(autoCheck ? { autoCheck } : {}),
     members: entries.map(({ record, member }) => {
       const criteria = activeCriteria(record)
-      const place = chainPlace(chain, members, record.id)
+      const place = chainPlace(chain, members, record.id), there = env.ownership?.told?.(record.id).there, rail = onRail(record) ? readRailState(env, record.id) : undefined
       return {
         id: record.id, title: record.title, state: record.state, ...(record.mode ? { mode: record.mode } : {}), ...(record.conversationId ? { conversationId: record.conversationId } : {}),
         criteria: { total: criteria.length, proven: criteria.filter(criterion => record.proofs.some(proof => proof.criterionId === criterion.id)).length },
         // Why it is stopped, while it is: a Spec that went on or was discarded keeps its last stop on file, and that is not where it stands.
         ...(record.state === 'stopped' && record.stop ? { stop: record.stop } : {}), finished: memberFinished(member), ...(place?.waitsFor ? { waitsFor: place.waitsFor } : {}),
         // From the rail's own record: what live facts add (a turn running, a delivery in course) only refines it.
-        ...(onRail(record) ? { standing: railStanding(record, readRailState(env, record.id), undefined, false) } : {}), ...memberAutoCheck(env, record),
+        ...(onRail(record) ? { standing: there === undefined ? railStanding(record, rail, undefined, false) : railStandingThere(record, rail, there) } : {}), ...memberAutoCheck(env, record),
       }
     }),
   }

@@ -15,6 +15,7 @@ import { closeSpec, pullRequestClosed, stopBuilding, type SpecRecord } from '../
 import { buildsHere, changeSpec, saveChain, specRules, type SpecChange } from '../../specs/runtime/spec-records'
 import { listSpecChains, listSpecRecords, specRecordDir } from '../../specs/runtime/spec-record-store'
 import { chainOfSpec, holdForClosedPullRequest, type SpecChain } from '../../specs/domain/spec-chain'
+import type { SpecProgress } from '../../specs/domain/spec-progress'
 import { RAIL_TEXTS, superviseRail, type CiState, type RailAction, type RailFacts } from '../domain/supervisor'
 import type { BuildEnv } from './build-service'
 import { checkoutsInUse, readSpecWorkspace, readStoredVerification } from './spec-workspace'
@@ -40,7 +41,21 @@ export interface RailState {
   log: RailLogLine[]
 }
 
-export interface ConversationFacts { turnLive: boolean; held: 'no' | 'quota' | 'network'; workedMs: number; spentUsd: number | null; /** How many turns of the agent have ended so far. */ turnsEnded: number }
+export interface ConversationFacts {
+  turnLive: boolean
+  held: 'no' | 'quota' | 'network'
+  /** Up to this moment, with the turn that is running. */
+  workedMs: number
+  spentUsd: number | null
+  /** How many turns of the agent have ended so far. */
+  turnsEnded: number
+  /** What those took: it changes when a turn ends, and not with the clock. */
+  endedMs?: number
+  /** The turn that is running started then, and what it takes is in `workedMs`. */
+  workingSince?: string
+  /** The step of its plan the agent is on. */
+  step?: SpecProgress['step']
+}
 export interface RailPorts {
   /** The projects whose Specs may be on a rail. */
   projects(): Array<{ projectId: string; env: BuildEnv }>

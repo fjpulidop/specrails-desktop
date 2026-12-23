@@ -11,6 +11,7 @@ import path from 'path'
 import { createHash, randomUUID } from 'crypto'
 import type { DbInstance } from '../../../db'
 import { LOCAL_OWNERSHIP, OwnershipError, type Buildable, type SpecOwnership } from '../../specs/domain/spec-ownership'
+import { progressOn } from '../../specs/domain/spec-progress'
 import { SYNC_INTERVAL_MS, documentName, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ConflictView, type JsonObject, type ProfileView, type ProjectMeta, type SyncProblem } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
 import { CloudRefusal, CloudUnreachable, type CloudApi, type Computers, type ProjectFiles } from '../ports'
@@ -74,6 +75,7 @@ const SOON_MS = 300
 const REFRESH_MS = 60_000
 /** A computer that another one has just let in is not known here until it says so. Only when it lasts there is something to tell. */
 const UNKNOWN_MS = 10 * 60_000
+const SEEN_NEWS_MS = 5 * 60_000
 /** Closing does not wait for a server that does not answer: a round can be cut anywhere. */
 const STOP_MS = 3_000
 
@@ -233,9 +235,9 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   }
   const soon = (): void => { if (current && started) void run(); else schedule(SOON_MS) }
 
-  /** That a round found nothing new is not news, nor that this computer was seen; of the others, every ten minutes. */
+  /** That a round found nothing new is not news, nor that this computer was seen; of the others, every five minutes: the windows take one for gone after ten. */
   const newsOf = (view: CloudView): string => JSON.stringify({ ...view, profiles: view.profiles.map(({ sync: { at: _, ...sync }, ...profile }) => ({ ...profile, sync })) }, function (this: { here?: boolean }, key, value: unknown) {
-    return key !== 'lastSeenAt' || typeof value !== 'string' ? value : this.here ? undefined : value.slice(0, 'YYYY-MM-DDTHH:M'.length)
+    return key !== 'lastSeenAt' || typeof value !== 'string' ? value : this.here ? undefined : Math.floor(Date.parse(value) / SEEN_NEWS_MS)
   })
   /** Whoever is looking is told, if there is something to tell. What was done stays done if they cannot be. */
   function announce(): void {
@@ -273,8 +275,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     return store.profiles().flatMap(profile => store.claims(profile.id).flatMap(({ id, deviceId }) => {
       const place = parseDocumentName(store.nameOf(profile.id, id) ?? ''), projectId = place && store.project(place.cloudProjectId)?.projectId
       if (!projectId || !place.key || !deviceId) return []
-      const computer = computers.find(item => item.id === deviceId)
-      return [{ projectId, item: place.kind === 'chain' ? { chain: place.key } : { spec: Number(place.key) }, computer: { id: deviceId, name: computer?.name ?? session.computerName(deviceId), here: isOurs(deviceId), lastSeenAt: computer?.lastSeenAt ?? null } }]
+      const computer = computers.find(item => item.id === deviceId), here = isOurs(deviceId), progress = here || place.kind === 'chain' ? null : progressOn(deviceId, store.progressOf(profile.id, id))
+      return [{ projectId, item: place.kind === 'chain' ? { chain: place.key } : { spec: Number(place.key) }, computer: { id: deviceId, name: computer?.name ?? session.computerName(deviceId), here, lastSeenAt: computer?.lastSeenAt ?? null }, ...(progress ? { progress } : {}) }]
     }))
   }
   /** One that nobody has vouched for is only worth saying when it lasts, and when there is something it could have wanted. */
@@ -390,6 +392,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       claim: item => { if (shared()) return sync.claim(projectId, item).finally(() => { announce(); soon() }); sync.startApart(projectId, item); return LOCAL_OWNERSHIP.claim(item) },
       confirm: item => shared() ? sync.confirm(projectId, item) : LOCAL_OWNERSHIP.confirm(item),
       publish: () => { if (shared()) soon() },
+      told: spec => shared() ? sync.told(projectId, spec) : {},
     }
   }
 

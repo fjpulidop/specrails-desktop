@@ -5,6 +5,7 @@
  */
 import { createHash, randomUUID } from 'crypto'
 import type { DbInstance } from '../../../db'
+import { readProgress, type SpecProgress } from '../../specs/domain/spec-progress'
 import type { Json, LocalName, MergeConflict } from '../domain/contract'
 
 /** Migration body, appended to the list in `server/desktop-db.ts`. */
@@ -163,6 +164,8 @@ export function createCloudStore(db: DbInstance) {
     documentByRecord: (profileId: string, recordId: string): StoredDocument | undefined => { const row = db.prepare('SELECT * FROM cloud_documents WHERE profile_id = ? AND record_id = ?').get(profileId, recordId) as DocumentRow | undefined; return row && asDocument(row) },
     /** Its record, without its content. */
     recordOf: (profileId: string, name: string): { recordId: string; rev: number; applied: boolean } | undefined => { const row = db.prepare('SELECT record_id, rev, applied FROM cloud_documents WHERE profile_id = ? AND name = ?').get(profileId, name) as Pick<DocumentRow, 'record_id' | 'rev' | 'applied'> | undefined; return row && { recordId: row.record_id, rev: row.rev, applied: row.applied === 1 } },
+    /** What each computer says of how a Spec goes, without reading the rest of it. */
+    progressOf: (profileId: string, recordId: string): Record<string, SpecProgress> => { const row = db.prepare("SELECT json_extract(content, '$.progress') AS progress FROM cloud_documents WHERE profile_id = ? AND record_id = ?").get(profileId, recordId) as { progress: string | null } | undefined; return readProgress(row?.progress ? JSON.parse(row.progress) : null) },
     /** Of a record, or of a turn whose document is not in the cloud yet. */
     nameOf: (profileId: string, recordId: string): string | undefined => (db.prepare('SELECT name FROM cloud_documents WHERE profile_id = ? AND record_id = ? UNION ALL SELECT name FROM cloud_claims WHERE profile_id = ? AND id = ? AND name IS NOT NULL').get(profileId, recordId, profileId, recordId) as { name: string } | undefined)?.name,
     /** What each project is, by its name. `gone`: it was deleted. */
