@@ -5,7 +5,7 @@ import { parseContextUsageSnapshot, type ContextUsageSnapshot } from '../../agen
 /**
  * Desktop's projection of a mission's Core sessions (rebuildable from Core's
  * journal). A conversation owns its own session (id = conversation id) and,
- * while in Intent, the Intent's session (`flow:<flowId>`): every projection row is
+ * while it builds a Spec, the build's session (`flow:<flowId>…`): every projection row is
  * keyed by (conversation, Core session) so their usage never mixes.
  */
 interface SessionCursorRow {
@@ -268,6 +268,13 @@ interface MissionCoreSessionRow {
   /** Driver the current generation was opened with; null = unknown (pre-generation sessions). */
   provider: string | null
 }
+
+/**
+ * A Core session as this app knows it: whose, and its name (what its cursor is keyed by). The name alone is not enough:
+ * Core keeps a journal per project, and builds that an earlier version started are called only by the number of their
+ * Spec, which two projects can share.
+ */
+export const missionSessionKey = (conversationId: string, coreSessionId: string): string => `${conversationId} ${coreSessionId}`
 
 export function missionCoreSessionId(conversationId: string, generation: number): string {
   return generation > 0 ? `${conversationId}:g${generation}` : conversationId

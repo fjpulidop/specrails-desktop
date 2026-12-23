@@ -13,12 +13,19 @@ import type { BuildEnv } from './build-service'
 import { closeMergedSpecs, superviseRails, wakeConflictedDeliveries, type ConversationFacts, type RailPorts } from './rail-supervisor'
 import { superviseChains, type ChainPorts } from './chain-build'
 
+/** A mission as it is on this computer, or nothing when it is gone. */
+interface MissionHere { elsewhere?: { name: string; coming?: true }; archivedAt?: string | null; deleted_at?: string | null }
+/** Why nobody can be spoken to in a mission: another computer has it, or it was archived, put in the trash or deleted. Null when somebody can. */
+export function unreachable(mission: MissionHere | null | undefined): 'elsewhere' | 'archived' | 'deleted' | null {
+  return mission?.elsewhere ? 'elsewhere' : !mission || mission.deleted_at ? 'deleted' : mission.archivedAt ? 'archived' : null
+}
+
 interface ConversationTotals { turns: number; workedMs: number; spentUsd: number | null }
 interface CiReading { state: 'unknown' | 'closed' | 'conflict' | 'red' | 'pending' | 'none' | 'green'; failing: string[]; headSha: string | null }
 export interface RailPortDeps {
   projects: () => Array<{ projectId: string; path: string; env: BuildEnv }>
   /** A conversation as it is here, or null when it is gone. `elsewhere`: another computer has it (`coming`: it is on its way here). */
-  mission: (conversationId: string) => { provider: string; elsewhere?: { name: string; coming?: true }; archivedAt?: string | null; deleted_at?: string | null } | null
+  mission: (conversationId: string) => (MissionHere & { provider: string }) | null
   /** Finished turns of a conversation since a moment: how many, how long, how much. */
   totals: (conversationId: string, since: string) => ConversationTotals
   busy: (conversationId: string) => boolean
@@ -77,9 +84,9 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
       }
     },
     unattended(conversationId) {
-      const mission = deps.mission(conversationId), elsewhere = mission?.elsewhere, gone = !mission || !!mission.deleted_at
+      const mission = deps.mission(conversationId), why = unreachable(mission), elsewhere = mission?.elsewhere
       if (elsewhere) return elsewhere.coming ? null : { rule: 'missionElsewhere', reason: `Its mission goes on in ${elsewhere.name || 'another computer'}, so nobody builds it here.` }
-      return gone || mission.archivedAt ? { rule: 'missionArchived', reason: `Its mission was ${gone ? 'deleted' : 'archived'}, so nobody goes on building it.` } : null
+      return why && { rule: 'missionArchived', reason: `Its mission was ${why}, so nobody goes on building it.` }
     },
     say: (conversationId, text, key) => deps.startTurn(conversationId, text, key),
     // A note for a turn that is running waits its turn behind it: the agent reads it next.
