@@ -121,6 +121,16 @@ export function createSpecHistory({ db, projectHome, ticketStorePath, now = () =
     if (row.arrived) { const saying = all.filter(change => change.told === row.arrived); return saying.filter(({ op }) => !FOUND.has(op)).at(-1) ?? saying.at(0) }
     return all.filter(change => change.computer === HERE && change.defines).at(-1)
   }
+  /**
+   * Another computer left it so, and no line of any of them says who. Where something was forgotten or cleared it may have been
+   * that: then nothing is said of it, or what the person wanted gone would be written down again at the next change.
+   */
+  const isNobodys = (row: HistoryRow, all: ChangeRow[]): boolean => row.arrived !== null && !standing(row, all) && row.cleared === '{}' && !all.some(({ forgotten }) => forgotten)
+  /** What its Spec says when it is cleared is as it was left, whoever did: it is not found, and written down, at its next change. */
+  function leftAsItIs(row: HistoryRow): Partial<HistoryRow> {
+    const spec = row.ticket_id === null ? null : nowOf(row.ticket_id), is = spec?.createdAt === row.card_created_at && spec ? hashOf(spec.definition) : row.known
+    return is === row.known ? {} : { known: is, arrived: null }
+  }
   function prune(row: HistoryRow): number {
     const own = rows(row).filter(change => change.computer === HERE).map(change => ({ ...change, defines: change.defines === 1 }))
     if (own.length <= HISTORY_LIMITS.entries) return row.older
@@ -138,10 +148,12 @@ export function createSpecHistory({ db, projectHome, ticketStorePath, now = () =
     const was = before && hashOf(before.definition), is = after && hashOf(after), moved = after !== null && (before ? was !== is : row.known !== is)
     const op = by.op ?? what?.op ?? (!after ? 'trashed' : before ? 'edited' : isNew ? 'created' : 'restored')
     const all = isNew ? [] : rows(row)
-    let last = standing(row, all), at = next(all.filter(change => change.computer === HERE).at(-1)?.at, now().toISOString())
+    // What was cleared goes up to a moment: whatever comes after it is later.
+    const past = later(clearedOf(row)[HERE], all.filter(change => change.computer === HERE).at(-1)?.at ?? '')
+    let last = standing(row, all), at = next(past, now().toISOString())
     // What nobody said is told apart: it is of whoever did it, and not of who changes the Spec now.
-    if (before && (isNew || row.known !== was || (row.arrived !== null && moved && !last))) {
-      const begins = !all.length && row.cleared === '{}', past = all.filter(change => change.computer === HERE).at(-1)?.at
+    if (before && (isNew || row.known !== was || (moved && isNobodys(row, all)))) {
+      const begins = !all.length && row.cleared === '{}'
       const found: SpecHistoryEntry = { id: randomUUID(), at: next(past, before.at < at ? before.at : at), actor: 'unknown', via: 'outside', op: begins ? 'baseline' : 'outside', changed: begins ? [] : changedFields(contentOf(last), before.definition), ...(last ? { from: last.id } : {}), content: before.definition }
       write(row, found, { told: row.known === was ? row.arrived : null })
       last = { id: found.id } as ChangeRow
@@ -230,9 +242,8 @@ export function createSpecHistory({ db, projectHome, ticketStorePath, now = () =
       const page = lines.slice(from, from + limit)
       return {
         changes: page.map(change => lineOf(change, isKnown && change.id === last?.id)), total: lines.length, older: row.older,
-        // One that was forgotten or cleared is not of anybody unknown: its line cannot be told any more.
-        // And where nothing was ever written there is nothing to explain.
-        unexplained: !isKnown || (row.arrived !== null && !last && all.length > 0 && row.cleared === '{}' && !all.some(change => change.forgotten)), next: from + limit < lines.length ? page.at(-1)?.id ?? null : null,
+        // Where nothing was ever written there is nothing to explain.
+        unexplained: !isKnown || (all.length > 0 && isNobodys(row, all)), next: from + limit < lines.length ? page.at(-1)?.id ?? null : null,
       }
     },
     version(id: number, change: string): HistoryVersion | null {
@@ -258,7 +269,7 @@ export function createSpecHistory({ db, projectHome, ticketStorePath, now = () =
         for (const { computer, at } of rows(row)) cleared[computer] = later(cleared[computer], at)
         db.prepare('DELETE FROM spec_changes WHERE history_id = ?').run(row.id)
         write(row, { id: randomUUID(), at: next(cleared[HERE], now().toISOString()), actor: by.actor, via: by.via, op: 'cleared', changed: [] })
-        update(row, { cleared: JSON.stringify(cleared), older: 0 })
+        update(row, { cleared: JSON.stringify(cleared), older: 0, ...leftAsItIs(row) })
       })()
       return true
     },
@@ -272,16 +283,16 @@ export function createSpecHistory({ db, projectHome, ticketStorePath, now = () =
      * cloud has under one of them, of any computer. Null: its Spec was deleted for good, so nobody's history of it stays.
      */
     documents(me: { key: string; name: string }, names: HistoryNames, specs: ReadonlyArray<{ id: number; createdAt: string; uid: string }>, there: (uid: string) => string[]): Map<string, HistoryDocument | null> {
-      const told = new Map<string, HistoryDocument | null>(), all = db.prepare('SELECT * FROM spec_histories').all() as HistoryRow[]
-      const waiting = new Map(all.flatMap(row => row.ticket_id === null && !row.gone && row.uid ? [[row.uid, row]] : []))
-      for (const spec of waiting.size ? specs.filter(({ uid }) => waiting.has(uid)) : []) db.transaction(() => {
-        const row = rowOf(spec.id, spec.createdAt), here = nowOf(spec.id)
+      const told = new Map<string, HistoryDocument | null>(), apart = new Map((db.prepare('SELECT * FROM spec_histories WHERE ticket_id IS NULL').all() as HistoryRow[]).map(row => [row.uid!, row]))
+      for (const spec of apart.size ? specs.filter(({ uid }) => apart.has(uid)) : []) db.transaction(() => {
+        const row = rowOf(spec.id, spec.createdAt), waiting = apart.get(spec.uid)!, here = nowOf(spec.id)
         if (row) { link(row, spec.uid); return }
-        // Nothing of it was written here until now: what it says is explained by what arrived, or by nobody.
-        if (here) update(waiting.get(spec.uid)!, { ticket_id: spec.id, card_created_at: spec.createdAt, known: hashOf(here.definition), arrived: toldMark(leaving(spec.id, here.definition, names)) })
+        if (waiting.gone) return
+        // Nothing of it was written here until now: what it says is explained by what arrived, or by nobody. One in the trash says nothing, and takes it along if it is deleted.
+        update(waiting, { ticket_id: spec.id, card_created_at: spec.createdAt, ...(here ? { known: hashOf(here.definition), arrived: toldMark(leaving(spec.id, here.definition, names)) } : {}) })
       })()
       // A deleted one is remembered, for what a computer that was away tells of it later.
-      for (const { uid } of all.filter(row => row.gone)) for (const name of there(uid!)) told.set(name, null)
+      for (const { uid } of db.prepare('SELECT uid FROM spec_histories WHERE gone = 1').all() as Array<{ uid: string }>) for (const name of there(uid)) told.set(name, null)
       for (const spec of specs) {
         const row = rowOf(spec.id, spec.createdAt)
         if (!row) continue
@@ -299,8 +310,12 @@ export function createSpecHistory({ db, projectHome, ticketStorePath, now = () =
         const row = (byUid.get(place.uid) as HistoryRow | undefined) ?? begin({ uid: place.uid })
         if (row.gone) return null
         const isOurs = place.computer === me, computer = isOurs ? HERE : place.computer
-        const cleared = clearedOf(row), forgotten = union(union(forgottenOf(row), forgetAll(row, said.forgotten)), said.forgotten), latest = new Date(now().getTime() + A_DAY).toISOString()
-        for (const [other, at] of Object.entries(said.cleared)) { const whose = other === me ? HERE : other; if (at <= latest) cleared[whose] = later(cleared[whose], at) }
+        const cleared = clearedOf(row), forgotten = union(union(forgottenOf(row), forgetAll(row, said.forgotten)), said.forgotten), soon = new Date(now().getTime() + A_DAY).toISOString(), here = rows(row)
+        for (const [other, at] of Object.entries(said.cleared)) {
+          const whose = other === me ? HERE : other
+          // Never what is still to come: up to about now, or to the last thing that a computer with its clock ahead had said.
+          if (at <= later(here.filter(({ computer }) => computer === whose).at(-1)?.at, soon)) cleared[whose] = later(cleared[whose], at)
+        }
         if (!isOurs) db.prepare('DELETE FROM spec_changes WHERE history_id = ? AND computer = ?').run(row.id, computer)
         const isForgotten = new Set(forgotten)
         for (const entry of said.entries) {
@@ -310,7 +325,7 @@ export function createSpecHistory({ db, projectHome, ticketStorePath, now = () =
           write(row, { ...kept, ...(kept.content ? { content: reworded(kept.content, text => text, id => names.localOf(id) ?? id) } : {}) }, { computer, name: isOurs ? '' : said.name, told: mark })
         }
         dropCleared(row, cleared)
-        update(row, { forgotten: JSON.stringify(forgotten), cleared: JSON.stringify(cleared), older: isOurs ? Math.max(row.older, said.older) : row.older })
+        update(row, { forgotten: JSON.stringify(forgotten), cleared: JSON.stringify(cleared), older: isOurs ? Math.max(row.older, said.older) : row.older, ...(JSON.stringify(cleared) === row.cleared ? {} : leftAsItIs(row)) })
         return row.ticket_id
       })()
     },
@@ -332,9 +347,13 @@ export function createSpecHistory({ db, projectHome, ticketStorePath, now = () =
   function dropCleared(row: HistoryRow, cleared: Record<string, string>): void {
     for (const [computer, at] of Object.entries(cleared)) db.prepare('DELETE FROM spec_changes WHERE history_id = ? AND computer = ? AND at <= ?').run(row.id, computer, at)
   }
-  /** The history of this card is the one the cloud has under that name: what had arrived of it before the card is joined to it. */
+  /**
+   * The history of this card is the one the cloud has under that name: what had arrived of it before the card is joined to it. So is what
+   * was left of it when it was deleted here, if it is here again because another computer had changed it meanwhile.
+   */
   function link(row: HistoryRow, uid: string): void {
-    for (const other of db.prepare('SELECT * FROM spec_histories WHERE uid = ? AND id <> ? AND ticket_id IS NULL AND gone = 0').all(uid, row.id) as HistoryRow[]) {
+    const was = row
+    for (const other of db.prepare('SELECT * FROM spec_histories WHERE uid = ? AND id <> ? AND ticket_id IS NULL').all(uid, row.id) as HistoryRow[]) {
       const cleared = clearedOf(row)
       for (const [computer, at] of Object.entries(clearedOf(other))) cleared[computer] = later(cleared[computer], at)
       const forgotten = union(union(forgottenOf(row), forgottenOf(other)), forgetAll(row, forgottenOf(other)))
@@ -345,7 +364,7 @@ export function createSpecHistory({ db, projectHome, ticketStorePath, now = () =
       dropCleared(row, cleared)
       row = { ...row, forgotten: JSON.stringify(forgotten), cleared: JSON.stringify(cleared) }
     }
-    if (row.uid !== uid) update(row, { uid, forgotten: row.forgotten, cleared: row.cleared })
+    if (row !== was || row.uid !== uid) update(row, { uid, forgotten: row.forgotten, cleared: row.cleared, ...(row.cleared === was.cleared ? {} : leftAsItIs(row)) })
   }
   /** Found here, and somebody says what it was: only theirs is shown. */
   function shown(all: ChangeRow[]): ChangeRow[] {
@@ -404,6 +423,8 @@ export function moveSpecHistory(db: DbInstance, from: number, to: number): void 
 
 /** Two that tell the same: how it was compressed, and how the computer is called, are nothing to tell again. */
 export function tellsTheSame(some: unknown, other: unknown): boolean {
+  // Nearly always they are the same to the letter, and there is one of these for every Spec: then neither is opened.
+  if (canonical(some) === canonical(other)) return true
   const [a, b] = [some, other].map(readHistoryDocument), said = ({ older, forgotten, cleared, entries }: NonNullable<typeof a>): string => canonical([older, [...forgotten].sort(), cleared, entries])
   return !!a && !!b && a.computer === b.computer && said(a) === said(b)
 }

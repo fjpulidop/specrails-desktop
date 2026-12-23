@@ -10,8 +10,8 @@ import { createSpecHistory, type HistoryDocument, type HistoryLine, type History
 import { bindSpecHistory, specHistoryOf } from '../../specs/runtime/spec-history-binding'
 import { writeSpecRecord } from '../../specs/runtime/spec-record-store'
 import { changeSpec, createIntentCard } from '../../specs/runtime/spec-records'
-import { mutateStore, type Ticket } from '../../specs/runtime/ticket-store'
-import { purgeTrashedTicket, restoreTicket, softDeleteTicket } from '../../specs/runtime/ticket-trash'
+import { mutateStore, readStore, type Ticket } from '../../specs/runtime/ticket-store'
+import { purgeTrashedTicket, restoreTicket, softDeleteTicket, withTrash } from '../../specs/runtime/ticket-trash'
 import { settle } from '../__fixtures__/atlas'
 import { letIn, testComputer, type TestComputer } from '../__fixtures__/computers'
 import { disk, putIn, record, type Disk } from '../__fixtures__/disk'
@@ -196,6 +196,19 @@ describe('the Spec it is about', () => {
     for (const at of shops) expect([!!at.history.now(1), stored(at).length > 0]).toEqual([alive, alive])
   })
 
+  it('goes on when the Spec stays because it was changed on another computer meanwhile', async () => {
+    const mac = shop('Mac'), pc = shop('PC')
+    card(mac, 1); await together(mac, pc); edit(pc, 1, { priority: 'low' }); await everybody()
+    server.offline = true
+    softDeleteTicket(PERSON, mac.on.tickets, 1); purgeTrashedTicket(mac.on.tickets, 1); edit(pc, 1, { title: 'Meanwhile' })
+    server.offline = false; await settle(pc.self); await settle(mac.self); await everybody()
+    expect(mac.history.now(1)!.definition.title).toBe('Meanwhile')
+    expect(await quiet()).toEqual([])
+    expect(story(mac, 1).slice(0, 2)).toEqual(['edited person@PC', 'edited person@PC']); expect(story(pc, 1).slice(0, 2)).toEqual(['edited person@here', 'edited person@here'])
+    edit(mac, 1, { title: 'Export' }); await everybody()
+    expect(story(pc, 1)[0]).toBe('edited person@Mac')
+  })
+
   it('goes on after the project leaves the cloud and comes back to it', async () => {
     const mac = shop('Mac'), pc = shop('PC')
     card(mac, 1); await together(mac, pc)
@@ -243,6 +256,37 @@ describe('what the person wants gone', () => {
     expect(story(mac, 1)).toEqual(['edited person@PC', 'cleared person@here'])
     for (const at of [mac, pc]) expect(at.history.view(1)!.unexplained).toBe(false)
     expect(await quiet()).toEqual([])
+  })
+
+  it.each<[string, (mac: Shop, pc: Shop) => void]>([
+    ['forgotten by who had only heard it', (_, pc) => { pc.history.forget(1, lines(pc, 1)[0]!.id) }], ['forgotten by who wrote it', mac => { mac.history.forget(1, lines(mac, 1)[0]!.id) }],
+    ['cleared by who had only heard it', (_, pc) => { pc.history.clear(1, PERSON) }], ['cleared by who wrote it', mac => { mac.history.clear(1, PERSON) }],
+  ])('is not written again when the Spec still said it, %s, and another computer changes it', async (_, leaveOut) => {
+    const mac = shop('Mac'), pc = shop('PC')
+    card(mac, 1, { description: SECRET }); await together(mac, pc)
+    leaveOut(mac, pc); await everybody()
+    edit(pc, 1, { description: 'Clean' }); await everybody()
+    for (const at of [mac, pc]) { expect(written(at)).not.toContain(SECRET); expect(story(at, 1).filter(line => line.startsWith('outside'))).toEqual([]) }
+    expect(lines(pc, 1)[0]).toMatchObject({ op: 'edited', kept: true, current: true })
+  })
+
+  it('is not written again where nobody had said who wrote it, once it is cleared on another computer', async () => {
+    const mac = shop('Mac'), pc = shop('PC')
+    card(mac, 1); await together(mac, pc)
+    edit(pc, 1, { description: SECRET }, null); await everybody()
+    mac.history.clear(1, PERSON); await everybody()
+    edit(pc, 1, { description: 'Clean' }); await everybody()
+    for (const at of [mac, pc]) expect(written(at)).not.toContain(SECRET)
+    expect(story(mac, 1)).toEqual(['edited person@PC', 'cleared person@here'])
+  })
+
+  it('leaves what is changed later on a computer whose clock goes back', async () => {
+    const mac = shop('Mac'), pc = shop('PC')
+    card(mac, 1); await together(mac, pc); edit(pc, 1, { title: 'Export' }); await everybody()
+    mac.history.clear(1, PERSON); await everybody()
+    clock -= 3_600_000
+    edit(pc, 1, { title: 'Export invoices' }); await everybody()
+    for (const at of [mac, pc]) expect(story(at, 1).map(line => line.split('@')[0]).sort()).toEqual(['cleared person', 'edited person'])
   })
 
   it('goes even when there is no more room for histories', async () => {
@@ -346,6 +390,28 @@ describe('what another computer writes', () => {
     take(document({ cleared: { [ME]: '2999-01-01T00:00:00.000Z', 'not an id': '2026-12-22T10:00:01.000Z' } }))
     edit(mac, 1, { title: 'After' })
     expect(story(mac, 1)).toEqual(['edited person@here', 'created person@here', 'edited person@PC'])
+  })
+
+  it('goes with a Spec that was already in the trash when it arrived, once that one is deleted for good', () => {
+    const OTHER = '55555555-5555-4555-8555-555555555555', where = { uid: OTHER, computer: THEIRS }
+    card(mac, 2, {}, null)
+    const { createdAt } = mac.history.now(2)!, ticket = readStore(mac.on.tickets).tickets[2]!
+    withTrash(mac.on.tickets, trash => { trash.items[2] = { ticket, deleted_at: ticket.updated_at, orphaned_child_ids: [] } }); mutateStore(null, mac.on.tickets, store => { delete store.tickets[2] })
+    mac.history.take(where, ME, document({ entries: pack([line({ content: { title: SECRET } })]) }), names)
+    const told = () => mac.history.documents({ key: ME, name: 'Mac' }, names, [{ id: 2, createdAt, uid: OTHER }], uid => [`${uid}/${THEIRS}`])
+    expect(told().size).toBe(0)
+    purgeTrashedTicket(mac.on.tickets, 2)
+    expect(mac.on.db.prepare("SELECT computer FROM spec_changes WHERE computer <> ''").all()).toEqual([])
+    expect([...told()]).toEqual([[`${OTHER}/${THEIRS}`, null]])
+  })
+
+  it('clears what a computer whose clock is far ahead had already told', () => {
+    const at = '2999-01-01T00:00:00.000Z', OTHER = '66666666-6666-4666-8666-666666666666'
+    take(document({ entries: pack([line({ at, content: { title: SECRET } })]) }))
+    take(document({ computer: OTHER, name: 'Laptop', entries: pack([]), cleared: { [THEIRS]: at } }), OTHER)
+    expect(story(mac, 1)).toEqual(['created person@here'])
+    take(document({ entries: pack([line({ at, content: { title: SECRET } }), line({ id: OTHER, at: '2999-01-01T00:00:00.001Z' })]) }))
+    expect(lines(mac, 1).map(({ id }) => id)).toEqual([OTHER, expect.any(String)])
   })
 
   it('changes nothing of the Spec', () => {

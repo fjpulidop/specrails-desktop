@@ -246,4 +246,14 @@ describe('what the person wants gone', () => {
     expect(kept()).not.toContain(SECRET)
     expect(history.clear(99, PERSON)).toBe(false)
   })
+
+  it('does not find again what the Spec said when it was cleared, whoever had written it there', () => {
+    const id = card()
+    edit(id, ticket => { ticket.description = SECRET }, null)
+    history.clear(id, PERSON)
+    expect(history.view(id)!.unexplained).toBe(false)
+    edit(id, ticket => { ticket.description = 'Clean' })
+    expect(ops(id)).toEqual(['edited', 'cleared'])
+    expect(kept()).not.toContain(SECRET)
+  })
 })
