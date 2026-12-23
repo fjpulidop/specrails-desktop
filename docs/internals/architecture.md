@@ -251,7 +251,8 @@ Platform notes: [macOS](../platforms/macos.md), [Windows](../platforms/windows.m
 
 ## Security
 
-- Loopback-only bind; the origin check refuses non-local origins with `403`.
+- Loopback-only bind; only the app's own pages may ask, by exact origin, and the
+  rest get `403` ([configuration](configuration.md#authentication)).
 - Every `/api` route and WebSocket upgrade needs the token.
 - SQL is always parameterised.
 - Missions that define are read-only; an agent cannot change a Spec's

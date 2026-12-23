@@ -61,7 +61,7 @@ npm run dev:server   # Server only with tsx watch
 npm run dev:client   # Vite dev client only
 ```
 
-The client (port 4201) proxies all `/api` and `/hooks` requests to the server (port 4200). Access the dashboard at `http://localhost:4201` in development.
+The client (port 4201) proxies all `/api` and `/hooks` requests to the server (port 4200). Access the dashboard at `http://localhost:4201` in development. The server answers only the app's own pages, and a server run from its sources counts this client as one: with other ports, give both processes the same `SPECRAILS_DEV_CLIENT_PORT`.
 
 `npm run dev:desktop` starts the desktop shell as **Specrails Staging**, with its own
 identifier, DEV icon and ports (server 4300, client 4301; override them with

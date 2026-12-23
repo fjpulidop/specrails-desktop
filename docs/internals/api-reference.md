@@ -27,7 +27,8 @@ Authorization: Bearer <token>
 X-Desktop-Token: <token>
 ```
 
-The browser client reads it from `GET /api/token`. A WebSocket sends it as
+The browser client reads it from `GET /api/token`, which answers only the app's
+own pages ([configuration](configuration.md#authentication)). A WebSocket sends it as
 `Authorization: Bearer <token>` or as the subprotocol `desktop-token.<token>`.
 
 `/api/mcp` takes the separate, scoped MCP token (`~/.specrails/mcp.token`), never

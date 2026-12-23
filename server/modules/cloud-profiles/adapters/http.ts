@@ -101,7 +101,7 @@ export function cloudCallback(service: () => CloudProfiles | null, language: () 
     if (cloud) { try { result = await cloud.signedIn(answer) } catch { /* the window says why */ } }
     const words = PAGE[language()] ?? PAGE.en!
     response.status(result === 'failed' ? 400 : 200)
-      .set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" })
+      .set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" })
       .send(`<!doctype html><html lang="${PAGE[language()] ? language() : 'en'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Specrails</title><style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;display:grid;place-content:center;min-height:90vh;margin:0;padding:24px;text-align:center}h1{font-size:20px;margin:0 0 4px}p{margin:0;opacity:.7}</style><main><h1>${words[result]}</h1><p>${words.back}</p></main></html>`)
   }
 }

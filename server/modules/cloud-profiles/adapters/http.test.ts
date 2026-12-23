@@ -254,7 +254,7 @@ describe('the page after signing in', () => {
     const mac = app('Mac'), web = express()
     web.get('/api/cloud/callback', cloudCallback(() => mac.computer.cloud, () => 'xx'))
     const page = await request(web).get('/api/cloud/callback').query({ code: '<script>', state: ['a', 'b'], error: '<img>' })
-    expect([page.status, page.headers['content-security-policy'], page.headers['cache-control'], page.headers['referrer-policy']]).toEqual([400, "default-src 'none'; style-src 'unsafe-inline'", 'no-store', 'no-referrer'])
+    expect([page.status, page.headers['content-security-policy'], page.headers['cache-control'], page.headers['referrer-policy']]).toEqual([400, "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'", 'no-store', 'no-referrer'])
     expect(page.text).toContain('lang="en"')
     expect(page.text).not.toMatch(/<script|<img/)
     expect(mac.computer.cloud.view().signInError).toBeUndefined()

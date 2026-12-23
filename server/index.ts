@@ -39,12 +39,11 @@ import http from 'http'
 import path from 'path'
 import fs from 'fs'
 import express from 'express'
-import type { Request, Response, NextFunction } from 'express'
 import { WebSocketServer, WebSocket } from 'ws'
 import type { WsMessage } from './types'
 import { ProjectRegistry } from './project-registry'
 import { createDesktopRouter } from './desktop-router'
-import { API_VERSION, API_VERSION_HEADER, apiVersionHeader } from './api-version'
+import { API_VERSION, apiVersionHeader } from './api-version'
 import { refreshDetection, getDetectedIdsSync } from './provider-detection'
 import { installProcessFaultHandlers } from './process-fault-handlers'
 import { setDetectedProvidersSupplier } from './provider-selection'
@@ -125,6 +124,7 @@ import { resolveStartupPath, augmentPathFromLoginShell, warmProjectLoginPath, au
 import { getSetupPrerequisitesStatus } from './setup-prerequisites'
 import { observeSyncWork, timedSync } from './util/sync-timing'
 import { resolveServerPort } from './dev-ports'
+import { appOrigins, developmentClientPort, isAppOrigin, neverFramed, onlyAppOrigins, withFramesOfItsOwn } from './local-origins'
 import { apiNotFound } from './api-not-found'
 import { beginAppProcessQuiescence } from './process-admission'
 import { consumeHostControlToken, createHostControlRouter } from './host-control'
@@ -271,43 +271,10 @@ app.use(hostValidationMiddleware)
 // Names the request when its synchronous handler time causes an event-loop stall.
 app.use(operationTiming(eventLoopProbe))
 
-// ─── CORS — allow only localhost origins (CRIT-02) ────────────────────────────
-
-// Tauri's desktop WebView exposes two different origin formats:
-//   - macOS / Linux: tauri://localhost
-//   - Windows WebView2: http://tauri.localhost (virtual-host mapping on the
-//     custom scheme; shows up as a regular http origin from the fetch layer)
-const ALLOWED_ORIGIN_PATTERN = /^(https?:\/\/(localhost|127\.0\.0\.1|tauri\.localhost)(:\d+)?|tauri:\/\/localhost)$/
-
-function isAllowedBrowserOrigin(origin: string | undefined): boolean {
-  return origin === undefined || ALLOWED_ORIGIN_PATTERN.test(origin)
-}
-
-function corsMiddleware(req: Request, res: Response, next: NextFunction): void {
-  const origin = req.headers['origin']
-  if (origin) {
-    if (ALLOWED_ORIGIN_PATTERN.test(origin)) {
-      res.setHeader('Access-Control-Allow-Origin', origin)
-      res.setHeader('Vary', 'Origin')
-      res.setHeader('Access-Control-Expose-Headers', API_VERSION_HEADER)
-    } else {
-      // Non-localhost origin — reject with 403
-      res.status(403).json({ error: 'Forbidden: cross-origin requests not allowed' })
-      return
-    }
-  }
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Desktop-Token')
-  res.setHeader('Access-Control-Max-Age', '600')
-
-  if (req.method === 'OPTIONS') {
-    res.sendStatus(204)
-    return
-  }
-  next()
-}
-
-app.use(corsMiddleware)
+// Only the app's own pages: the token is handed to whoever asks from one (server/local-origins.ts).
+const pagesOfTheApp = appOrigins(port, developmentClientPort(process.env, __filename.endsWith('.ts')))
+app.use(neverFramed)
+app.use(onlyAppOrigins(pagesOfTheApp))
 // Every /api response (desktop, project-scoped, auth failures, 404s) carries the
 // API contract version. Mounted before any /api router so nothing bypasses it.
 app.use('/api', apiVersionHeader)
@@ -413,8 +380,7 @@ function rejectUpgrade(socket: { write: (s: string) => void; destroy: () => void
 }
 
 function authorizeUpgrade(request: http.IncomingMessage): 'ok' | 'forbidden' | 'unauthorized' {
-  const origin = request.headers.origin
-  if (!isAllowedBrowserOrigin(origin)) return 'forbidden'
+  if (!isAppOrigin(pagesOfTheApp, request.headers.origin)) return 'forbidden'
 
   const provided = tokenFromUpgradeRequest(request)
   if (!provided || !safeEqual(provided, loadOrGenerateToken())) return 'unauthorized'
@@ -1291,7 +1257,7 @@ app.use(['/api', '/hooks'], apiNotFound)
 
 const clientDist = path.resolve(__dirname, '../../client/dist')
 if (fs.existsSync(clientDist)) {
-  app.use(express.static(clientDist))
+  app.use(withFramesOfItsOwn, express.static(clientDist))
   app.get(/^(?!\/api|\/hooks).*/, (_req, res) => {
     res.sendFile(path.join(clientDist, 'index.html'))
   })
