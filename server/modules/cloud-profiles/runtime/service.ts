@@ -108,12 +108,12 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   const list = (key: string): string[] => { try { const value: unknown = JSON.parse(settings.get(key) ?? '[]'); return Array.isArray(value) ? value as string[] : [] } catch { return [] } }
   const recent = (): CloudNotice[] => list(RECENT) as unknown as CloudNotice[]
   const note = (notice: CloudNotice): void => settings.set(RECENT, JSON.stringify([notice, ...recent()].slice(0, RECENT_KEPT)))
-  /** What goes on being so at every round is told once. Of what one computer writes that cannot be used there may be a lot: it is all one notice, which grows. */
+  /** What goes on being so at every round is told once. Of what one computer writes that cannot be used there may be a lot: it is all one notice, which names as many as notices are kept. */
   function noteOnce(notice: CloudNotice): void {
     if (notice.code === 'unusable') {
       const isOne = (other: CloudNotice): other is typeof notice => other.code === 'unusable' && other.computer === notice.computer && other.projectId === notice.projectId, told = recent().find(isOne)?.items ?? []
       const items = notice.items.filter(({ kind, key }) => !told.some(other => other.kind === kind && other.key === key))
-      if (items.length) settings.set(RECENT, JSON.stringify([{ ...notice, items: [...told, ...items] }, ...recent().filter(other => !isOne(other))].slice(0, RECENT_KEPT)))
+      if (items.length && told.length < RECENT_KEPT) settings.set(RECENT, JSON.stringify([{ ...notice, items: [...told, ...items] }, ...recent().filter(other => !isOne(other))].slice(0, RECENT_KEPT)))
       return
     }
     if (notice.code !== 'missions_out' || !recent().some(other => other.code === notice.code && other.why === notice.why && other.name === notice.name && other.projectId === notice.projectId)) note(notice)
@@ -798,7 +798,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     /** What the cloud has of one, of one kind, for whoever only shows it. */
     documentsOf(projectId: string, kind: DocumentKind): Array<{ local: LocalName; content: Json }> {
       const project = isShared(projectId) ? store.projectOf(projectId) : undefined
-      return project ? store.documents(project.profileId, documentName(project.id, `${kind}/`)).map(({ name, content }) => ({ local: parseDocumentName(name)!.local, content })) : []
+      return project ? store.documents(project.profileId, documentName(project.id, `${kind}/`)).flatMap(({ name, content }) => { const place = parseDocumentName(name); return place ? [{ local: place.local, content }] : [] }) : []
     },
   }
 }

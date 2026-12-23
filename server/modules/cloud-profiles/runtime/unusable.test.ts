@@ -1,7 +1,9 @@
 /** What a computer of the account writes that has not the shape it should: what the others do with it, over the whole engine. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { randomBytes } from 'crypto'
 import { PREFERENCES_NAME, documentName, type CloudNotice, type Json, type JsonObject, type LocalName } from '../domain/contract'
-import { another, settle, spec, title, twoComputers, type Atlas } from '../__fixtures__/atlas'
+import { profileCipher } from '../domain/encryption'
+import { another, chain, settle, spec, title, twoComputers, type Atlas } from '../__fixtures__/atlas'
 import { letIn, testComputer, type MemoryProject, type TestComputer } from '../__fixtures__/computers'
 import { startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
 
@@ -18,6 +20,13 @@ function says(project: MemoryProject, local: LocalName, content: Json): void {
   project.read = (...given) => new Map([...read.apply(project, given), [local, content]])
   project.readOne = (asked, known) => asked === local ? content : readOne.call(project, asked, known)
   project.boardRevision++
+}
+/** Somebody who has the key of the profile, and is no Specrails, writes this in it. */
+async function plant(name: string, content: Json): Promise<void> {
+  const cipher = await profileCipher(atlas.profile, Buffer.from(atlas.pc.identity.read()!.profiles[atlas.profile]!.key, 'base64')), profile = server.data.profiles.get(atlas.profile)!
+  const id = await cipher.id(name), rev = (profile.records.get(id)?.rev ?? 0) + 1, body = Buffer.from(await cipher.seal(id, rev, Buffer.from(JSON.stringify({ name, content })))).toString('base64')
+  profile.history.set(++profile.seq, profile.tag = randomBytes(8).toString('hex'))
+  profile.records.set(id, { id, rev, seq: profile.seq, body, bytes: body.length, claim: null, device: atlas.pc.identity.read()!.device.id, changedAt: Date.now() })
 }
 const told = (computer: TestComputer): Array<Extract<CloudNotice, { code: 'unusable' }>> => computer.cloud.view().recent.filter(notice => notice.code === 'unusable')
 const about = (computer: TestComputer): string[] => told(computer).flatMap(({ items }) => items.map(({ kind, key }) => key ? `${kind}/${key}` : kind))
@@ -47,6 +56,12 @@ describe('a document that is not what it says it is', () => {
     // One more is one more thing in the same notice.
     onPc.edit(17, document => { document.card.labels = 'ui' }); await settle(pc, mac)
     expect([told(mac).length, about(mac)]).toEqual([1, ['spec/15', 'spec/17']])
+  })
+
+  it('is told of a hundred of them at most, however many there are', async () => {
+    for (let number = 101; number <= 220; number++) await plant(documentName(atlas.cloudId, `spec/${number}`), { card: 'x' })
+    await settle(atlas.mac)
+    expect([told(atlas.mac).map(({ items }) => items.length), status(atlas.mac)]).toEqual([[100], FINE])
   })
 
   it('is not published over by itself, and it is when it is changed here', async () => {
@@ -99,9 +114,26 @@ describe('a document that is not what it says it is', () => {
   it('of a Spec or a chain that was never here, its number is taken all the same', async () => {
     const { mac, pc, onMac, onPc } = atlas
     onPc.set('spec/18', { ...spec(18, 'Of the PC') as JsonObject, record: { id: 18 } }); onPc.set('chain/K2', { id: 'K9', specs: [] }); await settle(pc)
-    onMac.set('spec/18', spec(18, 'Of the Mac')); onMac.set('chain/K2', { id: 'K2', name: 'Of the Mac', specs: [18], state: 'draft', createdAt: 'x' }); await settle(mac)
-    expect([onMac.documents.has('spec/18'), title(onMac, 19), onMac.documents.get('chain/K3'), writer('spec/18'), writer('chain/K2'), status(mac)]).toEqual([false, 'Of the Mac', { id: 'K3', name: 'Of the Mac', specs: [19], state: 'draft', createdAt: 'x' }, 'other', 'other', FINE])
+    onMac.set('spec/18', spec(18, 'Of the Mac')); onMac.set('chain/K2', { id: 'K2', name: 'Of the Mac', specs: [18], state: 'draft', createdAt: 'x', updatedAt: 'x' }); await settle(mac)
+    expect([onMac.documents.has('spec/18'), title(onMac, 19), onMac.documents.get('chain/K3'), writer('spec/18'), writer('chain/K2'), status(mac)]).toEqual([false, 'Of the Mac', { id: 'K3', name: 'Of the Mac', specs: [19], state: 'draft', createdAt: 'x', updatedAt: 'x' }, 'other', 'other', FINE])
     expect(about(mac).sort()).toEqual(['chain/K2', 'spec/18'])
+  })
+
+  it('with a number that nobody reaches by counting, takes no number from the ones that come next', async () => {
+    const { mac, pc, onMac, onPc } = atlas, far = 9_007_199_254_740_990
+    says(onPc, `spec/${far}`, spec(far, 'Far away')); says(onPc, 'chain/K9999999', { ...onPc.documents.get('chain/K1') as JsonObject, id: 'K9999999', specs: [] })
+    onPc.set('spec/18', spec(18, 'Of the PC')); onPc.set('chain/K2', chain('K2', 'Of the PC', [])); await settle(pc)
+    onMac.set('spec/18', spec(18, 'Of the Mac')); onMac.set('chain/K2', chain('K2', 'Of the Mac', [])); await settle(mac)
+    expect([title(onMac, 18), title(onMac, 19), onMac.documents.get('chain/K3'), onMac.documents.size, status(mac)]).toEqual(['Of the PC', 'Of the Mac', expect.objectContaining({ name: 'Of the Mac' }), 9, FINE])
+  })
+
+  it('with a name that is not of anything known here, is left where it is', async () => {
+    const { mac, onMac, cloudId, pc } = atlas
+    for (const local of ['mission/x', 'spend/x/meta', 'chain/7', 'odd', 'spec/1/meta'] as LocalName[]) await plant(documentName(cloudId, local), { any: 'thing' })
+    for (const name of ['project/x/meta', documentName(cloudId, 'odd/meta' as LocalName)]) { await plant(name, { name: 'x' }); await settle(mac); await plant(name, null) }
+    await settle(mac); atlas.onPc.edit(16, document => { document.record.title = 'Sixteen, better' }); await settle(pc, mac)
+    expect([title(onMac, 16), status(mac), about(mac), mac.cloud.view().projects.map(project => project.id)]).toEqual(['Sixteen, better', FINE, [], [cloudId]])
+    expect([mac.cloud.documentsOf('atlas', 'mission'), mac.cloud.documentsOf('atlas', 'spend'), mac.cloud.documentsOf('atlas', 'chain').map(({ local }) => local)]).toEqual([[], [], ['chain/K1']])
   })
 
   it('of what has no number, what is here stays', async () => {

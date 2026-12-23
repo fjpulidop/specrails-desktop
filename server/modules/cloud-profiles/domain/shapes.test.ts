@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { acceptCriteria, amend, applyReaderPass, applyReview, dismissMark, markDelivered, newIntent, proposeIntent, recordDecision, registerProof, saveSpec, setRule, startBuilding, stopBuilding, type SpecRecord } from '../../specs/domain/spec-record'
+import { renderDeliverySummary } from '../../specs/domain/spec-delivery'
+import { renderSpecMarkdown } from '../../specs/domain/spec-markdown'
+import { DEFAULT_SPEC_RULES, acceptCriteria, amend, applyReaderPass, applyReview, deliveryGaps, dismissMark, effectiveRules, markDelivered, mechanicalProblems, newIntent, proposeIntent, recordDecision, registerProof, saveSpec, setRule, startBuilding, stopBuilding, type SpecRecord } from '../../specs/domain/spec-record'
 import { LIMITS, PREFERENCES_NAME, documentName, type Json, type JsonObject, type LocalName } from './contract'
 import { wrongIn } from './shapes'
 
@@ -38,6 +40,8 @@ const MISSION: JsonObject = {
 const CHAIN: JsonObject = { id: 'K1', name: 'First steps', specs: [7, 8], state: 'running', engine: { provider: 'claude', model: 'opus' }, createdAt: AT, updatedAt: AT }
 const META: JsonObject = { name: 'Shop', repositories: [{ id: 'main', name: 'shop', remote: 'github.com/acme/shop', primary: true }, { id: 'docs', name: 'docs', remote: null, primary: false }] }
 const SPEND: JsonObject = { computer: COMPUTER, ledgers: { l: { last: 'x', rows: [{ day: '2026-12-22', category: 'build', provider: 'claude', model: null, usd: 1.5, estimatedUsd: 0, unpriced: 0, runs: 1, workedMs: 5, tokensIn: 1, tokensOut: 1, cacheRead: 0, cacheCreate: 0 }] } } }
+/** Every place there is in it, from the whole of a part to the last word: `record`, `record.proofs`, `record.proofs.0`… */
+const placesIn = (value: Json, at = ''): string[] => value && typeof value === 'object' ? Object.entries(value).flatMap(([field, inner]) => [`${at}${field}`, ...placesIn(inner as Json, `${at}${field}.`)]) : []
 /** The same with another value there; `undefined`: without it. */
 function having(document: JsonObject, path: string, value: Json | undefined): JsonObject {
   const next = structuredClone(document), steps = path.split('.'), last = steps.pop()!
@@ -72,23 +76,36 @@ describe('a document that is not what it says it is', () => {
   const NUL = 'npm\0'
   it.each<[string, Json | undefined]>([
     ['card', undefined], ['card', []], ['card.title', undefined], ['card.title', { $: 1 }], ['card.id', 8], ['card.labels', 'ui'], ['card.labels.0', 3], ['card.comments', {}], ['card.comments.0', 'Go'], ['card.jira_url', 'javascript:alert(1)'], ['card.jira_url', 'file:///etc/passwd'],
-    ['record', 'x'], ['record.schemaVersion', 2], ['record.id', 8], ['record.id', '7'], ['record.state', 'done'], ['record.state', undefined], ['record.criteria', undefined], ['record.criteria', {}], ['record.criteria.0.id', undefined], ['record.criteria.0.kind', 'any'], ['record.counters', undefined], ['record.counters.C', -1], ['record.counters.C', '2'],
+    ['record', 'x'], ['record.schemaVersion', 2], ['record.id', 8], ['record.id', '7'], ['record.state', 'done'], ['record.state', undefined], ['record.criteria', undefined], ['record.criteria', {}], ['record.problem', undefined], ['record.outcome', undefined], ['record.constraints', undefined], ['record.outOfScope', undefined], ['record.openQuestions', undefined], ['record.rules', undefined], ['record.ruleChanges', undefined], ['record.createdAt', undefined], ['record.updatedAt', undefined], ['record.decisions.0.at', undefined], ['record.criteria.0.id', undefined], ['record.criteria.0.kind', 'any'], ['record.counters', undefined], ['record.counters.C', -1], ['record.counters.C', '2'],
     ['record.mode', 'fast'], ['record.rules', []], ['record.rules.budget', { minutes: -1, spendUsd: null }], ['record.rules.keepTheBar', 'no'],
     ['record.proofs', null], ['record.proofs.0.kind', 'shell'], ['record.proofs.0.command', 'rm -rf /'], ['record.proofs.0.command.command', undefined], ['record.proofs.0.command.command', NUL], ['record.proofs.0.command.args', 'test'], ['record.proofs.0.command.args.0', { toString: 1 }], ['record.proofs.0.command.args.0', NUL], ['record.proofs.0.command.cwd', 5],
     ['record.amendments.0.change', 'emptied'], ['record.amendments.0.state', 'forced'], ['record.findings.0.state', 'gone'], ['record.reviews.0.round', 'one'], ['record.marks', {}], ['record.decisions.0.text', undefined],
     ['record.delivery.commits', undefined], ['record.delivery.commits.0', '--output=/tmp/x'], ['record.delivery.commits.0', 'HEAD'], ['record.delivery.branch', '--upload-pack=x'], ['record.delivery.branch', 'a b'], ['record.delivery.branch', 'a..b'], ['record.delivery.branch', 'x:refs/heads/main'], ['record.delivery.prUrl', 'javascript:alert(1)'], ['record.delivery.prNumber', '7; ls'],
     ['record.delivery.pullRequests', {}], ['record.delivery.pullRequests.0.branch', '-x'], ['record.delivery.pullRequests.0.prUrl', 'ssh://x/y'],
-    ['rail', 'finished'], ['rail.log', {}], ['rail.log.0.code', undefined], ['rail.harnessFailures', '0'], ['rail.told', 'all'], ['rail.resolving', 'x'], ['texts', ['x']], ['texts.x', 5], ['progress', []], [`progress.${COMPUTER}`, 5], [`progress.${COMPUTER}.workedMs`, -5], ['mission', {}], ['trashedAt', true], ['uid', 5],
+    ['rail', 'finished'], ['rail.log', {}], ['rail.log', undefined], ['rail.started', undefined], ['rail.told', undefined], ['rail.harnessFailures', undefined], ['rail.log.0.code', undefined], ['rail.harnessFailures', '0'], ['rail.told', 'all'], ['rail.resolving', 'x'], ['texts', ['x']], ['texts.x', 5], ['progress', []], [`progress.${COMPUTER}`, 5], [`progress.${COMPUTER}.workedMs`, -5], ['mission', {}], ['trashedAt', true], ['uid', 5],
   ])('a Spec: %s = %j', (path, value) => {
     const said = wrong('spec/7', having(delivered(), path, value))
     expect(said).not.toBeNull()
     // It says where, for whoever looks for it in the log.
     expect(path.startsWith(said!) || said!.startsWith(path), said!).toBe(true)
   })
+  it('whatever a record lacks or has instead, it can be read when it passes', () => {
+    const facts = { preexisting: [], flaky: [], installed: [], changedRules: [], withOpenFindings: true, unreviewedChanges: true }, broken: string[] = []
+    const autoCheck = { state: 'saved', pass: 1, maxPasses: 4, startedAt: AT, changes: [{ kind: 'accepted', pass: 0, text: 'It exports' }] }, stop = { rule: 'budget', reason: 'Time is up', at: AT }
+    const whole = having(having(delivered(), 'record.autoCheck', autoCheck), 'record.stop', stop)
+    for (const place of placesIn(whole.record!)) for (const value of [undefined, null, 5, '', 'x', true, [], {}, ['x'], [null], [{}]]) {
+      const content = having(whole, `record.${place}`, value)
+      if (wrong('spec/7', content) !== null) continue
+      const record = content.record as unknown as SpecRecord
+      const readers = [() => renderSpecMarkdown(record, DEFAULT_SPEC_RULES), () => renderDeliverySummary(record, facts), () => deliveryGaps(record, 'tree-1'), () => mechanicalProblems(record), () => effectiveRules(DEFAULT_SPEC_RULES, record.rules)]
+      try { for (const read of readers) read() } catch (error) { broken.push(`${place} = ${JSON.stringify(value)}: ${(error as Error).message}`) }
+    }
+    expect(broken).toEqual([])
+  })
   it('a proof keeps what is given to each program as it is: nothing is guessed', () => {
     expect(wrong('spec/7', having(delivered(), 'record.proofs.0.command.args', ['-c', 'echo "a" && b', '']))).toBeNull()
   })
-  it.each<[string, Json | undefined]>([['id', 'K2'], ['id', undefined], ['specs', undefined], ['specs', { 0: 7 }], ['specs.0', '7'], ['specs.0', 0], ['specs.0', 1.5], ['state', 'paused'], ['name', 5], ['name', 'x'.repeat(1001)], ['engine', 'claude'], ['engine.provider', undefined]])('a chain: %s = %j', (path, value) => {
+  it.each<[string, Json | undefined]>([['id', 'K2'], ['id', undefined], ['specs', undefined], ['specs', { 0: 7 }], ['specs.0', '7'], ['specs.0', 0], ['specs.0', 1.5], ['state', 'paused'], ['name', 5], ['name', undefined], ['createdAt', undefined], ['updatedAt', undefined], ['name', 'x'.repeat(1001)], ['engine', 'claude'], ['engine.provider', undefined]])('a chain: %s = %j', (path, value) => {
     expect(wrong('chain/K1', having(CHAIN, path, value))).toBe(path)
   })
   it.each<[string, Json | undefined]>([

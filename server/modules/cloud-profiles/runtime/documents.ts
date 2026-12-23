@@ -337,8 +337,9 @@ export function createDocuments(deps: DocumentsDeps) {
   }
   /** A project whose `meta` was deleted is no longer in the cloud: whatever is left of it goes too, and nothing of it is shown. */
   function forgetGone(profileId: string): void {
-    for (const { name } of store.metas(profileId).filter(meta => meta.gone)) {
-      const { cloudProjectId } = parseDocumentName(name)!, project = store.project(cloudProjectId)
+    // A name that only looks like the one of a `meta` is of no project.
+    for (const cloudProjectId of store.metas(profileId).flatMap(({ name, gone }) => gone ? parseDocumentName(name)?.cloudProjectId ?? [] : [])) {
+      const project = store.project(cloudProjectId)
       store.transaction(() => {
         for (const document of store.documents(profileId, ...prefixesOf(cloudProjectId))) if (document.content !== null) store.saveDocument(profileId, { ...document, content: null, applied: false, ground: undefined, owed: true })
         if (project) store.forgetProject(cloudProjectId)

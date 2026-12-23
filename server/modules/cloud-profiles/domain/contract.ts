@@ -50,12 +50,12 @@ export const documentName = (cloudProjectId: string, local: LocalName): string =
 }
 /** How the names of everything of a project begin. */
 export const prefixesOf = (cloudProjectId: string): string[] => ['project', ...APART].map(kind => `${kind}/${cloudProjectId}/`)
-/** `null` for the records that are not a project's or that a newer Specrails wrote. */
+/** `null` for the records that are not a project's or that a newer Specrails wrote, and for a number that nobody reaches by counting: the next one would be no number. */
 export function parseDocumentName(name: string): { cloudProjectId: string; local: LocalName; kind: DocumentKind; key?: string } | null {
   const [, place, cloudProjectId, rest] = /^([a-z]+)\/([0-9a-f-]{36})\/(.+)$/.exec(name) ?? []
   if (!place || (place !== 'project' && !APART.includes(place))) return null
   const local = place === 'project' ? rest! : `${place}/${rest}`
-  const found = /^(?:meta|settings|rules|instructions|spec\/([1-9]\d*)|chain\/(K[1-9]\d*)|mission\/([0-9a-f-]{36})|spend\/([0-9a-f-]{36}\/\d{4}-\d{2}))$/.exec(local)
+  const found = /^(?:meta|settings|rules|instructions|spec\/([1-9]\d{0,8})|chain\/(K[1-9]\d{0,5})|mission\/([0-9a-f-]{36})|spend\/([0-9a-f-]{36}\/\d{4}-\d{2}))$/.exec(local)
   if (!found || documentName(cloudProjectId!, local) !== name) return null
   const key = found[1] ?? found[2] ?? found[3] ?? found[4]
   return { cloudProjectId: cloudProjectId!, local, kind: local.split('/', 1)[0] as DocumentKind, ...(key ? { key } : {}) }
