@@ -775,12 +775,16 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     /** A computer or a phone. Where the server knows how to, the keys of the profiles change with it. */
     removeComputer: (id: string): Promise<void> => once(`remove ${id}`, async () => {
       needIn()
+      // From the moment the person says it, whatever becomes of the rest: nothing more is done for it here, also of what it had asked and still waits.
+      orders.accept(id, false)
       // One that waits was given nothing.
       const changes = !!session.view().keys && computerNamed(id)?.state !== 'pending'
       try { await (changes ? overWhatThereIs(read => session.removeDevice(id, read)) : session.removeDevice(id)) } catch (error) {
         throw error instanceof CloudRefusal && error.code === 'only_key' ? new CloudError('only_key_there', session.computerName(id)) : error
       }
-      if (isIn()) await noteProfiles()
+      if (!isIn()) return
+      orders.forgetStrangers()
+      await noteProfiles()
     }),
     /** Other keys, for the computers and phones that are in and whose letters were compared here. `profileId`: only of that one, from the ones that this computer has. */
     changeKeys: (profileId?: string): Promise<void> => once(`change keys ${profileId ?? ''}`, async () => {

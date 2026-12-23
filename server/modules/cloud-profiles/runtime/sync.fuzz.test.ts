@@ -9,13 +9,15 @@
  * The server learns to change the keys at some moment. From then on computers are removed, keys change, and the server puts
  * in the place of a Spec something that does not open, or something made up by one that is out, with the keys that it had:
  * nobody ever takes it. Phones are let in: each one that is in at the end reads everything, and none is ever told how to seal for the recovery code.
+ * The person also asks from one for things on another: only who was let to ask is obeyed, nothing is done twice, and in the end whoever asked knows
+ * what whoever was asked wrote down.
  *
  * A failure prints the shortest sequence that still fails. To look for more: `FUZZ_SEEDS=300 FUZZ_FROM=1000 FUZZ_STEPS=60`
  * (a few hundred at a time: memory grows with them), and `FUZZ_WITHOUT=restore,leave` leaves out what is already known to fail.
  */
 import { randomUUID } from 'crypto'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
-import { LIMITS, documentName, type Json, type JsonObject, type LocalName } from '../domain/contract'
+import { LIMITS, documentName, type Json, type JsonObject, type LocalName, type OrderRequest } from '../domain/contract'
 import type { Buildable } from '../../specs/domain/spec-ownership'
 import { SpecRecordError, acceptCriteria, amend, applyReaderPass, boardStatus, closeSpec, discardSpec, markDelivered, newIntent, proposeIntent, recordDecision, registerProof, restoreSpec, saveSpec, setRule, startBuilding, stopBuilding, type SpecRecord } from '../../specs/domain/spec-record'
 import { sameContent } from '../domain/merge'
@@ -26,6 +28,8 @@ import { told } from '../__fixtures__/atlas'
 import { phone, type TestPhone } from '../__fixtures__/phones'
 import type { HeldProfile } from './identity-file'
 import { keysOf, olderOf } from './profile-keys'
+import { seenOf } from './order-asks'
+import { createOrderLedger, type OrderLedger } from './order-ledger'
 import { MoreComes } from './refusal'
 import { writeSealed } from './sealed'
 import { createCloudStore, type CloudStore } from './store'
@@ -53,15 +57,15 @@ const marksIn = (value: unknown): string[] => JSON.stringify(value ?? null).matc
 /** `lost`: the request does not arrive; `unanswered`: its answer does not. `closed`: the app is, at the n-th request; `cut`, at the n-th write; `fails`: only that write. `meanwhile`: somebody does something before the n-th request arrives. */
 type Trouble = { kind: 'lost' | 'unanswered' | 'closed' | 'cut' | 'fails'; at: number } | { kind: 'meanwhile'; at: number; step: Step }
 export interface Step { who: number; does: string; seed: number; trouble?: Trouble }
-interface Computer extends TestComputer { offline: boolean; dead: boolean; trouble: Trouble | null; /** Who it has been in the account. */ known: Set<string>; /** Projects whose files cannot be read now. */ broken: Set<string>; store: CloudStore }
+interface Computer extends TestComputer { offline: boolean; dead: boolean; trouble: Trouble | null; /** Who it has been in the account. */ known: Set<string>; /** Projects whose files cannot be read now. */ broken: Set<string>; store: CloudStore; ledger: OrderLedger; /** How often its app was asked for each thing by another computer. */ did: Record<string, number> }
 class Closed extends Error {}
 const atWrite = (trouble: Trouble | null): boolean => trouble?.kind === 'cut' || trouble?.kind === 'fails'
 /** Small, so that the limits are met. */
 const RECORD_BYTES = 20_000, BIG = 'x'.repeat(RECORD_BYTES)
 /** Said by nobody. */
 const MADE_UP = '~made up~'
-/** What an idle minute may ask for: who is in the account, and where each profile is. */
-const LIGHT = ['GET /v1/me', 'GET /v1/devices', 'GET /v1/profiles', 'GET /v1/envelopes/missing']
+/** What an idle minute may ask for: who is in the account, where each profile is, and the mailbox. */
+const LIGHT = ['GET /v1/me', 'GET /v1/devices', 'GET /v1/profiles', 'GET /v1/envelopes/missing', 'GET /v1/orders']
 
 /** The computers, and the account of what was written. */
 class World {
@@ -110,6 +114,28 @@ class World {
     for (const [mark, what] of this.written) if (!present.has(mark) && !this.replaced.has(mark) && !this.told.has(mark) && ![...this.swapped].some(part => what.startsWith(`${part} by`))) { this.problems.push(`lost: ${mark} ${what} (after ${this.ending ? 'the end began' : `step ${this.log.length}`})`); this.replaced.add(mark) }
     this.atWork()
     this.turns()
+    this.orders()
+  }
+  /** What was cut in the middle is not done again. */
+  private orders(): void {
+    for (const { name, did, db } of this.computers) for (const [what, kinds] of Object.entries(ORDERED)) {
+      const { taken } = db.prepare(`SELECT COUNT(*) AS taken FROM cloud_orders WHERE direction = 'in' AND taken = 1 AND kind IN (${kinds.map(() => '?').join(', ')})`).get(...kinds) as { taken: number }
+      if ((did[what] ?? 0) > taken) this.problems.push(`again: ${name} did ${what} ${did[what]} times, and was asked ${taken}`)
+    }
+  }
+  /** Whoever asked knows how it ended, and it is what whoever was asked wrote down. */
+  private async ordersEnd(): Promise<void> {
+    // One whose end could not be written is over when Specrails is opened again, and what nobody says anything of, after a day.
+    for (const computer of this.computers) restart(computer)
+    this.now(25 * 3_600_000)
+    await this.settle(2)
+    for (const { name, ledger } of this.computers) for (const { id, direction, kind, item, state, reply } of ledger.page(undefined, 10_000)) {
+      const what = `${name} ${direction} ${kind} ${item}: ${state} ${reply?.code ?? ''}`
+      if (['sending', 'waiting', 'running'].includes(state)) this.problems.push(`open: ${what}`)
+      const there = direction === 'out' ? this.computers.map(other => other.ledger.find('in', id)).find(row => row) : undefined
+      if (direction === 'out' && (state === 'done' || (state === 'refused' && there)) && (there?.state !== state || there.reply?.code !== reply?.code)) this.problems.push(`told: ${what}, and there it is ${there?.state} ${there?.reply?.code ?? ''}`)
+      if (there?.taken && (state === 'cancelled' || state === 'expired') && !this.wentBack) this.problems.push(`told: ${what}, and it was done`)
+    }
   }
   /** What an agent is working on is not put away from another computer; where it was lost, the agent stopped. */
   private atWork(): void {
@@ -156,7 +182,7 @@ class World {
       if (trouble?.kind === 'unanswered' || self.dead) throw new TypeError('fetch failed')
       return answer
     }
-    const self = Object.assign(testComputer(name, Object.assign(Object.create(server) as FakeCloud, { fetch })), { offline: false, dead: false, trouble: null, known: new Set<string>(), broken: new Set<string>() }) as Computer
+    const self = Object.assign(testComputer(name, Object.assign(Object.create(server) as FakeCloud, { fetch })), { offline: false, dead: false, trouble: null, known: new Set<string>(), broken: new Set<string>(), did: {} }) as Computer
     /** Something is about to stay written, whatever happens next. */
     const writes = (): void => {
       const trouble = atWrite(self.trouble) && self.trouble!.at-- === 0 ? self.trouble : null
@@ -178,6 +204,8 @@ class World {
     }
     before(self.identity, 'write')
     self.store = createCloudStore(self.db)
+    self.ledger = createOrderLedger(self.db)
+    self.host.answer = route => doneByTheApp(this, self, route)
     return self
   }
 
@@ -193,6 +221,8 @@ class World {
       else if (/the disk is full/.test(String(error))) say('-> failed')
       else this.problems.push(`error: ${does}: ${String(error)}`)
     }
+    // What it was asked for is done with the same trouble. In the middle of another, whoever is at it goes on after this.
+    if (!within) for (const { cloud } of this.computers) await cloud.orders.idle()
     if (trouble) computer.trouble = null
     if (computer.dead) { computer.dead = false; restart(computer); say('(restarted)') }
     this.look()
@@ -216,7 +246,7 @@ class World {
       await this.quiet()
     }
   }
-  async settle(times = 4): Promise<void> { for (let time = 0; time < times; time++) for (const computer of this.computers) { this.now(1000); await computer.cloud.sync(); this.look() } }
+  async settle(times = 4): Promise<void> { for (let time = 0; time < times; time++) for (const computer of this.computers) { this.now(1000); await computer.cloud.sync(); await computer.cloud.orders.idle(); this.look() } }
 
   private endBuilds(computer: Computer): void {
     for (const [projectId, project] of computer.projects) {
@@ -320,7 +350,7 @@ class World {
       this.now(60_000)
       for (const computer of this.computers) await computer.cloud.sync()
       asked = this.server.requests.map(request => request.replace(/[0-9a-f-]{36}.*?(?=\/|$)|[\w-]{40,}/g, '*'))
-      return before === writes() && asked.length <= 5 * this.computers.length && asked.every(request => LIGHT.includes(request))
+      return before === writes() && asked.length <= 6 * this.computers.length && asked.every(request => LIGHT.includes(request))
     }
     let calm = await silent()
     for (let more = 0; more < 6 && !calm; more++) calm = await silent()
@@ -352,6 +382,7 @@ class World {
       for (const [local, at] of made) if (made.some(([other, when]) => other < local && when === at)) this.problems.push(`twice: ${name} has in ${id} the same thing again as ${local}`)
     }
     for (const { records } of this.server.data.profiles.values()) for (const { body } of records.values()) if (/"card"|"specs"|"name"/.test(Buffer.from(body, 'base64').toString('latin1'))) this.problems.push('clear: a record can be read')
+    await this.ordersEnd()
   }
 }
 const contents = ({ projects, db }: TestComputer): unknown[] => [...[...projects.values()].map(({ documents }) => [...documents]), db.prepare('SELECT content FROM agent_messages').all()]
@@ -432,6 +463,44 @@ async function compare(computer: Computer, other: Computer): Promise<boolean> {
   if (here) await computer.cloud.compare(other.identity.read()!.device.id, here)
   if (there) await other.cloud.compare(computer.identity.read()!.device.id, there)
   return !!(here || there)
+}
+
+// ── What one is asked from another ─────────────────────────────────────────────────────────
+
+/** Each thing that the app does for another computer, and what is asked for it. */
+const ORDERED: Record<string, string[]> = { 'build/start': ['spec.start'], 'build/stop-by-person': ['spec.stop', 'spec.discard'], 'record/discard': ['spec.discard'], launch: ['chain.launch'], hold: ['chain.hold'], abort: ['mission.stop'] }
+const STOP = seenOf('stop')
+/** Its own routes: a build begins with the turn, and what cannot be is refused in the words of the app. */
+async function doneByTheApp(world: World, computer: Computer, route: string): Promise<{ status: number; body?: unknown }> {
+  const { from } = computer.host.calls.at(-1)!, [, where, id, what] = /^\/(projects\/.+\/(?:tickets|spec-chains)|agent\/conversations)\/([^/]+)\/(.+)$/.exec(route)!, [, projectId = ''] = where!.split('/'), project = computer.projects.get(projectId)!
+  computer.did[what!] = (computer.did[what!] ?? 0) + 1
+  if (computer.ledger.acceptedSince(from) === null) world.problems.push(`obeyed: ${computer.name} did ${route} for who it does not take orders from`)
+  const no = (error: string): { status: number; body: unknown } => ({ status: 409, body: { error } }), spec = Number(id), now = world.now()
+  const change = (work: (record: SpecRecord) => SpecRecord): void => world.act(computer, () => editRecord(project, spec, work))
+  try {
+    switch (what) {
+      case 'abort': return computer.missions.working.delete(id!) ? { status: 200 } : no('NOT_RUNNING')
+      case 'record/discard': change(record => discardSpec(record, now)); break
+      case 'build/stop-by-person':
+        if (!project.checkouts.has(`spec/${id}`)) return no('not-building')
+        change(record => stopBuilding(record, { rule: 'person', reason: 'from another one' }, now)); break
+      case 'hold':
+        if (chainsOf(project).find(chain => chain.id === id)?.state !== 'running') return no('not-running')
+        world.act(computer, () => editChain(world, project, id!, { state: 'held' })); break
+      default: {
+        const item: Buildable = what === 'launch' ? { chain: id! } : { spec }, turn = await computer.cloud.ownership(projectId).claim(item)
+        world.hasTurn(computer, projectId, item)
+        const isReady = 'chain' in item ? ['draft', 'held'].includes(chainsOf(project).find(chain => chain.id === id)?.state ?? '') : project.documents.has(`spec/${id}`) && ['saved', 'stopped'].includes(recordOf(project, spec).state) && !trashed(project, spec)
+        if (!isReady) { turn.abandon(); return no('not-ready') }
+        if ('chain' in item) world.act(computer, () => editChain(world, project, id!, { state: 'running' }))
+        else {
+          project.checkouts.add(`spec/${id}`); change(record => startBuilding(record, 'alone', now))
+          world.act(computer, () => project.edit(spec, document => { document.progress = { [computer.identity.read()!.device.id]: { workedMs: 0, spentUsd: null, turns: 0, asks: { build: STOP } } } }))
+        }
+      }
+    }
+    return { status: 200 }
+  } catch (error) { const { code } = error as { code?: string }; if (!code) throw error; return no(code) }
 }
 
 // ── What they do ───────────────────────────────────────────────────────────────────────────
@@ -677,6 +746,28 @@ const DOES: Record<string, [often: number, work: Doing]> = {
   }],
   goOn: [2, async (world, computer, _, say) => { if (computer.cloud.view().profiles.some(({ sync: { problem } }) => problem?.code === 'waiting_seal')) { await computer.cloud.goOnWithout(world.profile); say('-> ok') } }],
   writeOver: [2, async (world, computer, _, say) => { if (computer.cloud.view().profiles.some(({ sync: { unopened } }) => unopened?.known)) { await computer.cloud.writeOver(world.profile); say('-> ok') } }],
+  ask: [14, async (world, computer, r, say) => {
+    // They have both at hand, most times.
+    if (r.chance(.7)) await compare(computer, r.pick(world.computers.filter(one => one !== computer))!)
+    const { computers, projects } = computer.cloud.view(), to = r.pick(computers.filter(({ here, phone, compared }) => !here && !phone && compared)), projectId = r.pick(projects.filter(one => one.projectId))?.projectId
+    if (!to || !projectId) return
+    const files = computer.projects.get(projectId)!, stops = (id: number): string | undefined => ((files.documents.get(`spec/${id}`) as JsonObject).progress as Record<string, { asks?: { build?: string } }> | undefined)?.[to.id]?.asks?.build
+    const asks = [
+      ...specsOf(files).flatMap(id => { const { state } = recordOf(files, id), item = `spec/${id}`; return [...(['saved', 'stopped'].includes(state) ? [{ kind: 'spec.start', item }, { kind: 'spec.start', item }, { kind: 'spec.discard', item }] : []), ...(stops(id) ? [{ kind: 'spec.stop', item, seen: stops(id) }, { kind: 'spec.discard', item }] : [])] }),
+      ...chainsOf(files).filter(({ state }) => state !== 'done').map(({ id, state }) => ({ kind: state === 'running' ? 'chain.hold' : 'chain.launch', item: `chain/${id}` })),
+      ...missionsIn(computer, projectId).filter(({ home, deleted }) => home && !deleted).map(({ id }) => ({ kind: 'mission.stop', item: `mission/${id}` })),
+    ], asked = r.pick(asks), other = world.computers.find(({ known }) => known.has(to.id))!
+    if (!asked) return
+    // There the person let it, most times.
+    if (r.chance(.8) && computers.find(({ here }) => here)) try { other.cloud.orders.accept(computer.identity.read()!.device.id, true) } catch (error) { if (!(error as { code?: string }).code) throw error }
+    world.now()
+    say(`${to.name} ${asked.kind} ${asked.item}`)
+    const { id } = await computer.cloud.orders.send({ to: to.id, projectId, ...asked } as OrderRequest)
+    say('-> ok')
+    if (r.chance(.15)) { const { state } = await computer.cloud.orders.cancel(id); say(`-> ${state}`) }
+    if (r.chance(.6)) await other.cloud.sync()
+  }],
+  forbid: [2, (_, computer, r, say) => { const from = r.pick(computer.cloud.view().orders.from); if (from) { say(computer.cloud.view().computers.find(({ id }) => id === from)?.name ?? ''); computer.cloud.orders.accept(from, false) } }],
   // Over a Spec that everybody has as it is there: what a server hides, nobody can know.
   spoil: [5, async (world, computer, r, say) => {
     for (const other of world.computers) await other.cloud.sync()
@@ -700,7 +791,7 @@ const DOES: Record<string, [often: number, work: Doing]> = {
     if (copy) { say('-> ok'); world.wentBack = true; Object.assign(world.server.data, structuredClone(copy)) }
   }],
 }
-const ALONE = ['talk', 'continueHere', 'archive', 'agent', 'bin', 'edit', 'create', 'chain', 'arrange', 'remove', 'settings'], SLOW = ['sync', 'start', 'takeOver', 'carryOn', 'leave', 'open', 'signIn', 'signOut', 'second', 'work', 'shareAgain', 'erase', 'resolve', 'dismiss', 'dismiss', 'keys', 'compare', 'phone']
+const ALONE = ['talk', 'continueHere', 'archive', 'agent', 'bin', 'edit', 'create', 'chain', 'arrange', 'remove', 'settings'], SLOW = ['sync', 'ask', 'ask', 'start', 'takeOver', 'carryOn', 'leave', 'open', 'signIn', 'signOut', 'second', 'work', 'shareAgain', 'erase', 'resolve', 'dismiss', 'dismiss', 'keys', 'compare', 'phone']
 
 // ── A run ──────────────────────────────────────────────────────────────────────────────────
 
