@@ -244,6 +244,15 @@ describe('phone-only argument guards', () => {
   })
 })
 
+describe('the history of a Spec from a phone', () => {
+  it('is read and a version brought back; taking something out of it is done at a computer', async () => {
+    const { mobileArgumentRefusal } = await import('./mobile-mcp')
+    const record = (options?: unknown) => mobileArgumentRefusal('specrails_specs', 'record', { action: 'record', ref: 'spec:shop/7', ...(options === undefined ? {} : { options }) })
+    for (const options of [undefined, {}, { op: 'history' }, { op: 'history', version: 'c1' }, { op: 'bring_back', version: 'c1' }, { op: 'save' }]) expect(record(options), JSON.stringify(options)).toBeNull()
+    for (const op of ['forget_version', 'clear_history', ' clear_history ']) expect(record({ op, version: 'c1' }), op).toMatch(/cannot be undone/)
+  })
+})
+
 describe('cloud profiles from a phone', () => {
   it('reads them, syncs and takes a Spec over; who gets in, the code and what goes in or out stay on Desktop', async () => {
     const { mobileArgumentRefusal } = await import('./mobile-mcp')

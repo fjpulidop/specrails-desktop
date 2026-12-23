@@ -102,6 +102,9 @@ export const MISSION_ACCESS_REASON = 'Mission agents can access more than their 
  */
 const MOBILE_CLOUD_OPS = new Set(['list', 'sync', 'take_over', 'continue_mission'])
 
+/** What is taken out of a Spec's history cannot be put back: it is done at a computer. Reading it and bringing a version back are not. */
+const DESKTOP_HISTORY_OPS = new Set(['forget_version', 'clear_history'])
+
 /** The background-process ops a phone runs (never start: a mission's agent starts its own). */
 const MOBILE_BACKGROUND_OPS = new Set(['list', 'logs', 'kill'])
 
@@ -141,6 +144,10 @@ export function mobileArgumentRefusal(tool: string, action: string, args: Record
   if (tool === 'specrails_projects' && action === 'profiles') {
     const options = args.options && typeof args.options === 'object' ? args.options as Record<string, unknown> : {}
     if (!MOBILE_CLOUD_OPS.has(typeof options.op === 'string' ? options.op.trim() : options.op === undefined ? 'list' : '')) return `A phone reads the cloud profiles (${[...MOBILE_CLOUD_OPS].join(', ')}); signing in, computers, the recovery code and what goes in or out of a profile are decided on Desktop.`
+  }
+  if (tool === 'specrails_specs' && action === 'record') {
+    const options = args.options && typeof args.options === 'object' ? args.options as Record<string, unknown> : {}
+    if (typeof options.op === 'string' && DESKTOP_HISTORY_OPS.has(options.op.trim())) return 'A version is forgotten, and a history cleared, at one of the person\'s computers: it cannot be undone.'
   }
   if (tool === 'specrails_system' && action === 'background') {
     const options = args.options && typeof args.options === 'object' ? args.options as Record<string, unknown> : {}

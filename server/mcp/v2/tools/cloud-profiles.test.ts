@@ -396,7 +396,7 @@ describe('profiles and their projects', () => {
     h.ctx.sessionState.activeProjectId = 'p2'
     expect((await profiles({ op: 'share' })).envelope.error).toMatchObject({ code: 'invalid_input', message: expect.stringContaining('project') })
     const { effect, done } = await confirmed({ op: 'share' }, { project: 'blog' })
-    expect(effect).toMatch(/end-to-end encrypted: its Specs with their cards and criteria.*Stays here: the files attached to the missions, .*, the folder it is in and the values of environment variables;.*Its verification commands go as they are written/s)
+    expect(effect).toMatch(/end-to-end encrypted: its Specs with their cards, criteria and the history of their changes.*Stays here: the files attached to the missions, .*, the folder it is in and the values of environment variables;.*Its verification commands go as they are written/s)
     expect(done).toMatchObject({ ok: true, data: { project: 'project:blog', profile: WORK } })
     expect(cloud.calls).toEqual([['share', 'p2', WORK]])
     expect((await profiles({ op: 'share' }, { project: 'shop-api' })).envelope.error).toMatchObject({ code: 'conflict', backendCode: 'already_shared' })
