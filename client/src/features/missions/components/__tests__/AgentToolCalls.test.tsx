@@ -82,6 +82,18 @@ describe('tool call rows', () => {
   })
 })
 
+describe('a call held for the person', () => {
+  it('counts apart from the failures, in the summary and in its row', () => {
+    render(<AgentTurnToolsSummary calls={[{ id: 'h', tool: 'mcp__specrails__specrails_system', output: '{"ok":false,"error":{"code":"confirmation_required"}}', isError: true }]} />)
+    const line = screen.getByRole('button', { expanded: false })
+    expect(line).toHaveTextContent('1 asked for your OK')
+    expect(line).not.toHaveTextContent('failed')
+    fireEvent.click(line)
+    expect(screen.getByTestId('agent-tool-row')).toHaveAttribute('data-tool-status', 'asked')
+    expect(screen.getByLabelText('Asked for your OK')).toBeInTheDocument()
+  })
+})
+
 describe('virtualised transcript', () => {
   it('mounts only the rows near the viewport of a 5 000-row mission, newest first', () => {
     const scroll = document.createElement('div')

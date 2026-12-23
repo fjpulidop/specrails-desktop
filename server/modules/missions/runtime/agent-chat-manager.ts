@@ -31,6 +31,7 @@ import { readProjectAgentInstructions } from '../../agent-instructions/adapters/
 import { appLanguageNote, buildOperatorSystemPrompt, instructionsBlock, normalizeAppLanguage, providerLoadsOperatorCore } from './agent-operator-prompt'
 import { missionReadOnlyGap, missionSpawnPolicy } from './mission-tool-policy'
 import { toolInputDetail } from './mission-tool-detail'
+import { afterToolCall } from './turn-text'
 import { prepareAgentMcp, removeAgentCapabilityFile, type AgentMcpServerSpec } from '../../../agent-mcp-config'
 import { buildCodexPluginArgs, resolveCodexPluginMcpServers } from '../../../plugins/codex-spawn'
 import { resolveProjectExecution } from '../../../workspace-resolution'
@@ -1715,6 +1716,7 @@ export class AgentChatManager {
         const action = useResume ? 'chat-resume' : 'chat-turn'
         const startedAt = new Date().toISOString()
         let streamed = ''
+        let toolSinceText = false
         let segmentStart = 0
         let checkpointed = false
         let capturedSessionId: string | null = useResume ? conversation.session_id ?? null : null
@@ -1992,17 +1994,21 @@ export class AgentChatManager {
             if (this._disposed) return
             if (ev.kind === 'text-delta' || ev.kind === 'tool-use') turnInputRead()
             switch (ev.kind) {
-              case 'text-delta':
-                streamed += ev.text
+              case 'text-delta': {
+                const delta = toolSinceText ? afterToolCall(streamed.slice(segmentStart), ev.text) : ev.text
+                if (ev.text) toolSinceText = false
+                streamed += delta
                 // A killed child (abort / conversation DELETE) keeps flushing its
                 // buffered stdout — suppress the broadcasts once it left _active
                 // so stragglers can't resurrect client-side streaming state.
                 if (this._isTurnLive(conversationId)) {
                   this._streamingText.set(conversationId, streamed.slice(segmentStart))
-                  this._broadcast({ type: 'agent_stream', conversationId, delta: ev.text, timestamp: timestamp() })
+                  this._broadcast({ type: 'agent_stream', conversationId, delta, timestamp: timestamp() })
                 }
                 break
+              }
               case 'tool-use':
+                toolSinceText = true
                 if (ev.toolUseId) legacyToolCalls.set(ev.toolUseId, { name: ev.name, input: ev.inputPreview })
                 // The agent's own todo list is the mission's plan (a preview cut short is skipped;
                 // a Core turn's full input reaches the session projector, same call applied once).

@@ -178,6 +178,22 @@ describe('MissionSessionProjector', () => {
     expect(broadcasts.find((message) => message.type === 'agent_turn_done')).toMatchObject({ turnId: 't2', messageId: messages[0]!.id, status: 'completed' })
   })
 
+  it('keeps what a background turn says before and after a tool call as two paragraphs, live and saved', () => {
+    feed([
+      { type: 'session.phase', phase: 'turn' },
+      { type: 'turn.started', turnId: 't2', origin: 'subagent', inputIds: [], trigger: { subagentIds: [] } },
+      { type: 'turn.output', turnId: 't2', channel: 'text', delta: 'Checking it.' },
+      { type: 'turn.tool', turnId: 't2', toolUseId: 'x', name: 'Read', phase: 'started' },
+      { type: 'turn.tool', turnId: 't2', toolUseId: 'x', name: 'Read', phase: 'completed', output: 'ok' },
+      { type: 'turn.output', turnId: 't2', channel: 'text', delta: 'All ' },
+      { type: 'turn.output', turnId: 't2', channel: 'text', delta: 'good.' },
+      { type: 'turn.completed', turnId: 't2', status: 'completed', text: 'Checking it.All good.', usage: usage(0.01) },
+    ])
+    expect(listAgentMessages(db, conversationId)[0]).toMatchObject({ content: 'Checking it.\n\nAll good.' })
+    expect(broadcasts.filter((message) => message.type === 'agent_stream').map((message) => message.delta).join('')).toBe('Checking it.\n\nAll good.')
+    expect(broadcasts.find((message) => message.type === 'agent_turn_done')).toMatchObject({ fullText: 'Checking it.\n\nAll good.' })
+  })
+
   it('rolls back rows and cursor together when a write fails, and broadcasts nothing', () => {
     feed([{ type: 'subagent.started', subagentId: 'a1', parentId: null, kind: 'background', description: 'x' }])
     const before = broadcasts.length

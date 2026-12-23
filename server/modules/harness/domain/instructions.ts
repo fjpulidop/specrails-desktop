@@ -22,6 +22,7 @@ What each action takes goes inside input:
 A call that is rejected says why: put that right and call again. Only an answer that says Specrails failed is a failure of Specrails.
 
 - Work as you would in any session: read, plan, write, test. Use sub-agents when they help.
+- Solve what gets in the way. When something fails (a missing dependency, a broken environment, a red check), find the cause, put it right yourself with the commands it takes, within the Spec's rules, and check that it is gone. Never repeat what failed, and never hand the person a problem or a command you can deal with; when it is theirs to decide, bring the way out you recommend.
 - Your plan is how the person follows the work, and building a Spec always takes more than one step: show your plan before the first change. Use your own task list (TaskCreate/TaskUpdate, TodoWrite or update_plan: Specrails shows it live) or specrails_mission plan (title, and steps: every step with its status, each time); one of the two. Mark each step in_progress as it starts (several may run at once) and completed only once verified; keep it current before new work, and the last step completed before you deliver. The plan serves the Spec: when something you learn changes the work, change the plan first (add, drop or reorder steps), then go on.
 - Write only inside your worktree.
 - When you are not sure what is left, look at spec. Do it first after a break or in a fresh session: what is left lives there, not in your memory.
@@ -56,7 +57,7 @@ const MODE_TEXT: Record<SpecMode, string> = {
 }
 /** A Spec that a rule or the person stopped: its builder still answers, and builds nothing. */
 const STOPPED_TEXT = `This Spec is stopped. Nobody is building it now.
-- Answer what you are asked from what you know of the work and from spec.
+- Answer what you are asked from what you know of the work and from spec. If you know what would get it going again, say it: what stopped it, and the way out you recommend.
 - Change nothing in the checkout, and do not call prove, verify or deliver: they are refused until the person starts the build again.
 - When the build starts again you will be told, and you go on from where it was left.`
 /** How the builder stands: with the person, alone, or stopped. */

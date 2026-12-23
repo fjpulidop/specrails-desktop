@@ -120,8 +120,17 @@ Everything the operator manual asks for already goes through MCP on the server
 side. That includes code reads (`specrails_integrations(code_*)`), git and gh
 diagnostics (`specrails_integrations(git_*)`), background applications and their
 logs (`specrails_system(background)`), specs and support (`specrails_system`).
-The manual promises no raw shell; a shell, if one exists, is only for read-only
-git/gh diagnostics.
+The provider's own shell, if one exists, is only for read-only git/gh
+diagnostics.
+
+To solve a problem on the machine, a mission agent runs commands in the
+project's terminal, where the person sees them:
+`specrails_system(terminals)` op `run`. The server, not the prompt, decides what
+needs a yes. A command line of the closed list in
+[`safe-command.ts`](../../server/modules/terminals/domain/safe-command.ts)
+(read-only diagnostics; no installs and no project scripts) runs at once, live
+only, in the mission's own project and in a terminal the tool opened. Any other
+answers `confirmation_required` and runs after the person agrees.
 
 ## Verification
 

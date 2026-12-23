@@ -25,11 +25,20 @@ export interface ToolCallView {
   doneAt?: string
 }
 
-export type ToolCallStatus = 'running' | 'done' | 'error' | 'settled'
+export type ToolCallStatus = 'running' | 'done' | 'asked' | 'error' | 'settled'
+
+/**
+ * Specrails held the call until the person agrees: providers report it as an
+ * error, but nothing failed. The output may be a preview cut short, so it is
+ * matched, not parsed.
+ */
+function askedForPermission(call: ToolCallView): boolean {
+  return call.isError === true && /(^|_)specrails_/.test(call.tool) && /\\?"code\\?"\s*:\s*\\?"confirmation_required\\?"/.test(call.output ?? '')
+}
 
 /** `settled`: the turn ended without a result event for this call (providers that report none). */
 export function toolCallStatus(call: ToolCallView, turnLive: boolean): ToolCallStatus {
-  if (call.output !== undefined) return call.isError ? 'error' : 'done'
+  if (call.output !== undefined) return askedForPermission(call) ? 'asked' : call.isError ? 'error' : 'done'
   return turnLive ? 'running' : 'settled'
 }
 
@@ -411,15 +420,17 @@ export function pairSubagentToolEvents(events: ReadonlyArray<{ seq: number; chan
 }
 
 /** "4 tools · 2 files (+12 −3)" style totals for a settled turn's summary line. */
-export function summarizeToolCalls(calls: readonly ToolCallView[]): { tools: number; files: number; added: number; removed: number; errors: number; durationMs: number | null } {
+export function summarizeToolCalls(calls: readonly ToolCallView[]): { tools: number; files: number; added: number; removed: number; errors: number; asked: number; durationMs: number | null } {
   const files = new Set<string>()
   let added = 0
   let removed = 0
   let errors = 0
+  let asked = 0
   let start = Infinity
   let end = -Infinity
   for (const call of calls) {
-    if (call.isError) errors++
+    if (askedForPermission(call)) asked++
+    else if (call.isError) errors++
     for (const edit of toolCallFileEdits(call)) {
       files.add(edit.path)
       added += edit.added
@@ -430,5 +441,5 @@ export function summarizeToolCalls(calls: readonly ToolCallView[]): { tools: num
     if (!Number.isNaN(at)) { start = Math.min(start, at); end = Math.max(end, at) }
     if (!Number.isNaN(done)) end = Math.max(end, done)
   }
-  return { tools: calls.length, files: files.size, added, removed, errors, durationMs: Number.isFinite(start) && Number.isFinite(end) ? end - start : null }
+  return { tools: calls.length, files: files.size, added, removed, errors, asked, durationMs: Number.isFinite(start) && Number.isFinite(end) ? end - start : null }
 }

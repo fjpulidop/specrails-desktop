@@ -142,7 +142,8 @@ function RunCommandButton({ command }: { command: string }) {
 
 /**
  * Fenced code block: the language as a quiet label and a copy button, both in
- * a top band so neither covers the code. The copy reads the rendered text, so
+ * a top band so neither covers the code. A block that names no language has no
+ * band: its copy button keeps a gutter of its own beside the code. The copy reads the rendered text, so
  * it matches exactly what the reader sees.
  */
 function AgentCodeBlock({ children }: { children?: ReactNode }) {
@@ -154,12 +155,13 @@ function AgentCodeBlock({ children }: { children?: ReactNode }) {
   const language = /language-([\w+#.-]+)/.exec(codeClass)?.[1] ?? null
   const source = isValidElement<{ children?: ReactNode }>(child) ? Children.toArray(child.props.children).map((part) => (typeof part === 'string' ? part : '')).join('') : ''
   const command = runnableCommand(language, source)
+  const band = language !== null
   const target = useMissionCommandTarget()
   const inMissionColumn = useContext(MissionTerminalHostContext)
   const messageId = useContext(CommandMessageContext)
   const label = copied ? t('copied') : failed ? t('header.copyFailed') : t('copyCode')
   return (
-    <div className="group/code relative" data-testid="agent-code-block">
+    <div className={cn('group/code relative', !band && 'rounded-lg bg-surface pr-9')} data-testid="agent-code-block">
       {command && <RunCommandButton command={command} />}
       {language && (
         <span className="pointer-events-none absolute left-3 top-1.5 select-none font-mono text-xs text-muted-foreground" data-testid="agent-code-language">
@@ -173,7 +175,8 @@ function AgentCodeBlock({ children }: { children?: ReactNode }) {
         title={label}
         // A command's copy sits beside its Run button and stays in view; other blocks show it on hover.
         className={cn(
-          'absolute right-1.5 top-1 flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-opacity hover:bg-background/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary',
+          'absolute right-1.5 flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-opacity hover:bg-background/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary',
+          band ? 'top-1' : 'top-2.5',
           !command && 'opacity-0 focus-visible:opacity-100 group-hover/code:opacity-100',
         )}
         data-agent-interactive
@@ -181,7 +184,7 @@ function AgentCodeBlock({ children }: { children?: ReactNode }) {
         {copied ? <Check className="h-3.5 w-3.5 text-accent-success" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
         <span className="sr-only" role="status">{copied ? t('copied') : ''}</span>
       </button>
-      <pre ref={preRef} style={{ paddingTop: '1.75rem' }}>{children}</pre>
+      <pre ref={preRef} style={band ? { paddingTop: '1.75rem' } : { background: 'transparent' }}>{children}</pre>
       {command && inMissionColumn && target && messageId !== null && (
         <MissionCommandOutput runKey={commandRunKey(target.conversationId, messageId, command)} conversationId={target.conversationId} />
       )}
