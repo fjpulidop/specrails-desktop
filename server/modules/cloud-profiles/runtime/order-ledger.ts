@@ -112,8 +112,8 @@ export function createOrderLedger(db: DbInstance) {
       return db.prepare(`SELECT COUNT(*) AS "all", COALESCE(SUM(taken = 1 AND kind IN (${kinds.map(() => '?').join(', ')})), 0) AS taken FROM cloud_orders WHERE direction = 'in' AND peer = ? AND created_at > ? AND id <> ?`).get(...kinds, peer, since, id) as { all: number; taken: number }
     },
     /** Newest first. `before`: the last one of the page before. */
-    page(before?: { createdAt: number; id: string }): OrderRow[] {
-      return before ? several('SELECT * FROM cloud_orders WHERE (created_at, id) < (?, ?) ORDER BY created_at DESC, id DESC LIMIT ?', before.createdAt, before.id, PAGE) : several('SELECT * FROM cloud_orders ORDER BY created_at DESC, id DESC LIMIT ?', PAGE)
+    page(before?: { createdAt: number; id: string }, size = PAGE): OrderRow[] {
+      return before ? several('SELECT * FROM cloud_orders WHERE (created_at, id) < (?, ?) ORDER BY created_at DESC, id DESC LIMIT ?', before.createdAt, before.id, size) : several('SELECT * FROM cloud_orders ORDER BY created_at DESC, id DESC LIMIT ?', size)
     },
     /** The last ones that went from here, for whoever shows what each thing waits for. */
     sentSince: (since: number): OrderRow[] => several(`SELECT * FROM cloud_orders WHERE direction = 'out' AND (${isOpen} OR changed_at > ?) ORDER BY created_at DESC, id DESC LIMIT ?`, since, PAGE),

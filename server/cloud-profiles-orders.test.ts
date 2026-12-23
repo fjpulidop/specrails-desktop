@@ -49,7 +49,7 @@ describe('what a build needs before it begins with nobody in front of it', () =>
   })
   it('is not: the limit of the day is used up, and nothing else is looked at', async () => {
     spent = { error: 'daily_budget_exceeded', detail: 'The limit of today is used up.' }
-    expect(await host().preflight('shop', { spec: 1 }, undefined)).toEqual({ code: 'daily_budget_exceeded', detail: 'The limit of today is used up.' })
+    expect(await host().preflight('shop', { spec: 1 }, undefined)).toEqual({ code: 'limit', detail: 'The limit of today is used up.' })
     expect(ran).toEqual([])
   })
   it('is not: the agent cannot work here, whether it is asked for or is the usual one', async () => {

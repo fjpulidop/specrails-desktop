@@ -102,6 +102,8 @@ export const ORDER_REFUSALS = [
   'commands',
   /** What a start needs there: its agent installed and signed in, the repositories, the remote within reach, the branch it starts from. */
   'agent', 'repository', 'fetch', 'base_branch',
+  /** A spending limit of that computer is used up. */
+  'limit',
   /** A finding blocks that was not among the accepted ones. */
   'findings',
   /** What it does goes out of Specrails: it is answered on that computer. */

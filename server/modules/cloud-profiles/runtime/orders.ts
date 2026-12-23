@@ -287,11 +287,13 @@ export function createOrders(deps: OrdersDeps) {
     attend, rhythm, view, there, send,
     async cancel(id: string): Promise<OrderView> { needOrders(); const row = await sender.cancel(id); return viewOf(row) },
     one(id: string): OrderView { const row = ledger.find('out', id) ?? ledger.find('in', id); if (!row) throw new CloudError('not_found'); return viewOf(row) },
-    page(before?: string): { orders: OrderView[]; next: string | null } {
+    /** `size`: how many of them, up to a whole page. */
+    page(before?: string, size = PAGE): { orders: OrderView[]; next: string | null } {
       const [, createdAt, id] = /^(\d{1,16}):([0-9a-f-]{36})$/i.exec(before ?? '') ?? []
       if (before !== undefined && !id) throw new CloudError('bad_request', 'before is what the page before said in next.')
-      const rows = ledger.page(id ? { createdAt: Number(createdAt), id } : undefined), last = rows[rows.length - 1]
-      return { orders: rows.map(viewOf), next: rows.length === PAGE && last ? `${last.createdAt}:${last.id}` : null }
+      if (!Number.isInteger(size) || size < 1 || size > PAGE) throw new CloudError('bad_request', `size goes from 1 to ${PAGE}.`)
+      const rows = ledger.page(id ? { createdAt: Number(createdAt), id } : undefined, size), last = rows[rows.length - 1]
+      return { orders: rows.map(viewOf), next: rows.length === size && last ? `${last.createdAt}:${last.id}` : null }
     },
     /** Whether this computer does what is asked from that one, or from that phone. What was sent before saying yes is not done. */
     accept(id: string, on: boolean): void {

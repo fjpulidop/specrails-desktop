@@ -716,7 +716,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       send: (request: OrderRequest): Promise<OrderView> => { needIn(); return orders.send(request).finally(announce) },
       cancel: (id: string): Promise<OrderView> => { needIn(); return orders.cancel(id).finally(announce) },
       one: (id: string): OrderView => { needIn(); return orders.one(id) },
-      page: (before?: string): { orders: OrderView[]; next: string | null } => { needIn(); return orders.page(before) },
+      page: (before?: string, size?: number): { orders: OrderView[]; next: string | null } => { needIn(); return orders.page(before, size) },
       asksOf: (id: string): { asks: MissionAsk[]; last: string | null } => { needIn(); return orders.asksOf(id) },
       accept: (id: string, on: boolean): void => { needIn(); orders.accept(id, on); announce(); soon() },
       /** Until nothing that came is in hand. */

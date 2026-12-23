@@ -48,6 +48,15 @@ describe('orders through the routes', () => {
     expect(await onMacWeb('post', `/orders/${body.order.id}/cancel`)).toMatchObject({ status: 200, body: { order: { state: 'cancelled' } } })
   })
 
+  it('are read by pages of the size that is asked for, without leaving any out', async () => {
+    const { pcId, onMacWeb } = await pair(), sent: string[] = []
+    for (const kind of ['spec.start', 'check', 'check']) sent.unshift((await onMacWeb('post', '/orders', { ...START(pcId), kind })).body.order.id as string)
+    const first = (await onMacWeb('get', '/orders?size=2')).body, rest = (await onMacWeb('get', `/orders?size=2&before=${encodeURIComponent(first.next as string)}`)).body
+    expect([...first.orders, ...rest.orders].map(({ id }: { id: string }) => id).sort()).toEqual(sent.sort())
+    expect([first.orders.length, rest.next]).toEqual([2, null])
+    for (const size of ['0', '101', 'all']) expect(await onMacWeb('get', `/orders?size=${size}`), size).toMatchObject({ status: 400 })
+  })
+
   it('are refused when they say nothing that can be done, in the words of the app', async () => {
     const { pcId, onMacWeb, onPcWeb } = await pair()
     for (const body of [{}, { ...START(pcId), to: '' }, { ...START(pcId), item: '../projects' }, { ...START(pcId), kind: 'trust' }, { ...START(pcId), engine: 'claude' }, { ...START(pcId), kind: 'mission.send', item: 'mission/x', text: 5 }]) expect((await onMacWeb('post', '/orders', body)).status, JSON.stringify(body)).toBeGreaterThanOrEqual(400)

@@ -31,6 +31,7 @@ export interface CloudTools {
 type Args = Record<string, unknown>
 interface Asking { request: OrderRequest; computer: ComputerView; ref: Ref; what: string; /** What the person has to know besides, before they agree. */ says: string[]; /** Their yes is for this, and for nothing else. */ version: string }
 
+/** Fewer than what the window shows at once, unless they ask for the detail. */
 const PAGE_DEFAULT = 20
 const text = (value: unknown): string | null => typeof value === 'string' && value.trim() ? value.trim() : null
 const rows = (value: unknown): Row[] => Array.isArray(value) ? value.map(asRecord) : []
@@ -209,11 +210,11 @@ export function cloudOrders(tools: CloudTools) {
         const { order } = await send(ctx, 'GET', `/orders/${enc(id)}`) as unknown as { order: OrderView }, why = orderWhy(t, order)
         return result(shown(ctx, order, true), { summary: [t('cloud.summary.order', { what: orderWords(ctx, order, titled), state: orderState(ctx, order) }), ...(why ? [why] : [])].join(' '), refs: { order: formatRef('order', order.id) }, untrusted: untrusted('/summary', ...POINTERS('/data')) })
       }
-      const before = text(options.before), { orders, next } = await send(ctx, 'GET', `/orders${before ? `?before=${enc(before)}` : ''}`) as unknown as { orders: OrderView[]; next: string | null }
-      const most = ctx.v2.view === 'detail' ? orders.length : PAGE_DEFAULT, from = cloud.orders.from.map(one => cloudName(cloud.computers.find(({ id }) => id === one)?.name, one))
+      const before = text(options.before), asked = [...(before ? [`before=${enc(before)}`] : []), ...(ctx.v2.view === 'detail' ? [] : [`size=${PAGE_DEFAULT}`])].join('&')
+      const { orders, next } = await send(ctx, 'GET', `/orders${asked ? `?${asked}` : ''}`) as unknown as { orders: OrderView[]; next: string | null }
+      const from = cloud.orders.from.map(one => cloudName(cloud.computers.find(({ id }) => id === one)?.name, one))
       return result({
-        ready: cloud.orders.ready, acceptsFrom: from, orders: orders.slice(0, most).map(order => shown(ctx, order)),
-        ...(orders.length > most ? { more: orders.length - most } : {}), ...(next ? { before: next } : {}),
+        ready: cloud.orders.ready, acceptsFrom: from, orders: orders.map(order => shown(ctx, order)), ...(next ? { before: next } : {}),
       }, {
         summary: [t(cloud.orders.ready ? 'cloud.summary.orders' : 'cloud.error.not_yet', { count: orders.length, detail: '' }), t(from.length ? 'cloud.summary.orders_from' : 'cloud.summary.orders_nobody', { computers: from.join(', ') })].join(' '),
         untrusted: untrusted('/summary', '/data/acceptsFrom', ...POINTERS('/data/orders/*')),

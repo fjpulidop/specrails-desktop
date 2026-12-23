@@ -61,7 +61,7 @@ export function createOrderHost({ registry, db, port, version, envOf, git = defa
     deliveryOf: (projectId, spec) => endOfJob(`${specJobs(projectId, spec)}deliver`),
     async preflight(projectId, item, engine) {
       const { context } = need(projectId), spent = context.dailyBudgetRejection?.()
-      if (spent) return { code: spent.error, detail: spent.detail }
+      if (spent) return { code: 'limit', detail: spent.detail }
       const { provider } = engine ?? usual(projectId, item), agents = await ready()
       if (!agents.some(({ id }) => id === provider)) return { code: 'agent', detail: hasAdapter(provider) ? getAdapter(provider).displayName : provider }
       const repositories = getProjectRepositories(context.project).filter(({ kind }) => kind === 'git')

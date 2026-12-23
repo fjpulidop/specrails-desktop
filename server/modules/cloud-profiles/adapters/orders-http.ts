@@ -22,7 +22,7 @@ export function registerOrderRoutes(router: Router, service: () => CloudProfiles
     if (typeof accept !== 'boolean') throw new CloudError('bad_request', 'accept is true or false')
     cloud.orders.accept(id, accept)
   })
-  route('get', '/orders', (cloud, { before }) => cloud.orders.page(before === undefined ? undefined : textOf(before, 'before')))
+  route('get', '/orders', (cloud, { before, size }) => cloud.orders.page(before === undefined ? undefined : textOf(before, 'before'), size === undefined ? undefined : Number(size)))
   route('post', '/orders', async (cloud, body) => ({
     order: await cloud.orders.send({
       to: textOf(body.to, 'to'), projectId: textOf(body.projectId, 'projectId'), kind: textOf(body.kind, 'kind'), item: textOf(body.item, 'item'),
