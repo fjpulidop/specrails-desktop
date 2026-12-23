@@ -238,6 +238,18 @@ describe('the inbox and the overview', () => {
     expect((await specs({ action: 'record', project: 'shop-api', options: { op: 'rails' } })).envelope.data.rails[0].hold.reason).toBe(LEFT)
   })
 
+  it('one that left and whose name nobody knows is told without it, never by its id', async () => {
+    const builds = cloud.view.builds.map((build) => ({ ...build, computer: { ...build.computer, name: '' } }))
+    cloud.view = signedInView({ computers: [], left: [BEA], builds })
+    const { envelope } = await call(client, 'specrails_inbox', { action: 'list', lang: 'es' }), items = envelope.data.items as Array<Record<string, any>>
+    expect(items.find(({ ref }) => ref === 'inbox:p1:stopped:7')).toMatchObject({
+      why: 'El ordenador que la tenía ya no es de la persona: solo se puede leer hasta que se siga en uno de los suyos.',
+      choices: [{ id: 'take_over', effect: 'Sigue aquí; lo que otro ordenador no hubiera publicado se queda allí.' }],
+    })
+    expect(items.find(({ ref }) => ref === 'inbox:p1:chain:K1')).toMatchObject({ why: 'El ordenador que tenía toda la cadena K1 ya no es de la persona: solo se puede leer hasta que se siga en uno de los suyos.' })
+    expect(JSON.stringify(envelope)).not.toContain(BEA)
+  })
+
   it('what nobody builds any more is one item for each Spec or chain, and it is continued from there', async () => {
     const abandoned = (specId: number, over: Partial<InboxItem> = {}) => stoppedItem(specId, { id: `p1:abandoned:${specId}`, kind: 'abandoned', detail: null, version: 'abandoned:Tower', computer: 'Tower', stop: undefined, ...over })
     desktop.on('GET', '/inbox', { items: [abandoned(7), abandoned(9, { id: 'p1:abandoned:K1', action: 'open-chain', subjectId: 'K1', title: 'Milestone 1' })], projects: [], generatedAt: AT })

@@ -23,7 +23,7 @@ export interface Elsewhere {
   id: string
   /** Its name, as the person gave it. */
   computer: string
-  /** Nobody knows its name any more: its id is there instead, which says nothing to a person. */
+  /** Nobody knows its name any more: “another computer” is there instead. */
   nameless?: true
   /** What it holds is this whole chain. */
   chain?: string
@@ -105,7 +105,8 @@ export function cloudFrom(ctx: V2CallContext, cloud: CloudView | undefined): Clo
     const specs = new Map<number, Elsewhere>(), held = new Map<string, Elsewhere>()
     for (const { projectId: at, item, computer, progress } of cloud.builds) {
       if (at !== projectId || computer.here) continue
-      const there: Elsewhere = { id: computer.id, computer: cloudName(computer.name, computer.id), ...(computer.name ? {} : { nameless: true as const }), lastSeenAt: computer.lastSeenAt, ...goneSince(ctx, computer.lastSeenAt), ...(cloud.left.includes(computer.id) ? { left: true as const } : {}), ...(progress ? { progress } : {}) }
+      const name = inLine(computer.name, 80)
+      const there: Elsewhere = { id: computer.id, computer: name || ctx.v2.t('core.refused.another_computer'), ...(name ? {} : { nameless: true as const }), lastSeenAt: computer.lastSeenAt, ...goneSince(ctx, computer.lastSeenAt), ...(cloud.left.includes(computer.id) ? { left: true as const } : {}), ...(progress ? { progress } : {}) }
       if ('chain' in item) held.set(item.chain, { ...there, chain: item.chain })
       else specs.set(item.spec, there)
     }
