@@ -5,7 +5,8 @@
  *
  * Every text that is written carries a mark of its own (`~12~`). At any moment each mark is in the documents of somebody, or
  * somebody who had it in front of them replaced it, or it was told in a conflict. And a Spec or a chain that was deleted is
- * not there again, also when the server went back once, unless somebody changed it who had not heard.
+ * not there again, also when the server went back once, unless somebody changed it who had not heard. A project that was
+ * taken out never is.
  *
  * The server learns to change the keys at some moment. From then on computers are removed, keys change, and the server puts
  * in the place of a Spec something that does not open, or something made up by one that is out, with the keys that it had:
@@ -16,7 +17,7 @@
  */
 import { randomUUID } from 'crypto'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
-import { LIMITS, documentName, type Json, type JsonObject, type LocalName } from '../domain/contract'
+import { LIMITS, documentName, parseDocumentName, type Json, type JsonObject, type LocalName } from '../domain/contract'
 import type { Buildable } from '../../specs/domain/spec-ownership'
 import { SpecRecordError, acceptCriteria, amend, applyReaderPass, boardStatus, closeSpec, discardSpec, markDelivered, newIntent, proposeIntent, recordDecision, registerProof, restoreSpec, saveSpec, setRule, startBuilding, stopBuilding, type SpecRecord } from '../../specs/domain/spec-record'
 import { sameContent } from '../domain/merge'
@@ -78,6 +79,9 @@ class World {
   was = new Map<string, Map<string, Writes>>()
   deleted = new Map<string, Writes>()
   timesBack = 0
+  /** By computer and project, when each Spec and chain that its files have was created; and those of the ones that somebody deleted. */
+  private inFiles = new Map<string, Set<string>>()
+  thrownAway = new Set<string>()
   profile = ''
   ending = false
   wentBack = false
@@ -114,6 +118,15 @@ class World {
     this.atWork()
     this.turns()
     this.noteDeletions()
+    this.emptied()
+  }
+  /** Nothing goes from the files of a computer because its project was taken out: only what somebody deleted by itself. */
+  private emptied(): void {
+    for (const { name, projects } of this.computers) for (const [id, { documents }] of projects) {
+      const place = `${name} ${id}`, now = new Set([...documents].filter(([local]) => isItem(`/${local}`)).map(([, content]) => createdAt(content)))
+      for (const at of this.inFiles.get(place) ?? []) if (!now.has(at) && !this.thrownAway.has(at)) this.problems.push(`emptied: ${name} has not in ${id} what was created at ${at}, and nobody deleted it`)
+      this.inFiles.set(place, now)
+    }
   }
   private noteDeletions(): void {
     for (const { store } of this.computers) for (const { name, content, rev, owed, writes } of store.documents(this.profile, 'project/')) {
@@ -124,8 +137,10 @@ class World {
       if (!was.has(JSON.stringify(content))) was.set(JSON.stringify(content), writes)
     }
   }
-  /** What was deleted is not there again as whoever deleted it had it. After the server goes back twice it may be, and with somebody who has its turn it is as that one says. */
+  /** No project that was taken out is there. And what was deleted is not there again as whoever deleted it had it. After the server goes back twice it may be, and with somebody who has its turn it is as that one says. */
   private comesBack(): void {
+    const out = new Set(this.computers.flatMap(({ store }) => store.metas(this.profile).flatMap(({ name, gone }) => gone ? parseDocumentName(name)!.cloudProjectId : [])))
+    for (const { name: who, cloud } of this.computers) for (const { id, name } of cloud.view().projects) if (out.has(id)) this.problems.push(`back: ${who} has the project ${name} again`)
     if (this.timesBack > 1) return
     for (const { name: who, store } of this.computers) for (const { name, recordId, content } of store.documents(this.profile, 'project/')) {
       const deleted = this.deleted.get(name), was = content === null ? undefined : this.was.get(name)?.get(JSON.stringify(content))
@@ -367,6 +382,7 @@ class World {
     for (const { records } of this.server.data.profiles.values()) for (const { body } of records.values()) if (/"card"|"specs"|"name"/.test(Buffer.from(body, 'base64').toString('latin1'))) this.problems.push('clear: a record can be read')
   }
 }
+const createdAt = (content: Json): string => { const { card, createdAt } = content as { card?: { created_at: string }; createdAt?: string }; return card?.created_at ?? createdAt! }
 const isItem = (name: string): boolean => /\/(spec|chain)\//.test(name)
 const contents = ({ projects, db }: TestComputer): unknown[] => [...[...projects.values()].map(({ documents }) => [...documents]), db.prepare('SELECT content FROM agent_messages').all()]
 function difference(a: unknown, b: unknown, path = ''): string {
@@ -507,13 +523,14 @@ const DOES: Record<string, [often: number, work: Doing]> = {
   remove: [6, (world, computer, r, say) => {
     const at = mine(computer, r)
     if (!at) return
-    const [, project] = at, ids = freeSpecs(computer, at).filter(id => !['building', 'delivered'].includes(recordOf(project, id).state)), chain = r.pick(freeChains(computer, at).filter(one => one.state === 'draft' || one.state === 'done'))
-    if (chain && r.chance(.3)) { say(`chain/${chain.id}`); world.act(computer, () => project.set(`chain/${chain.id}`, null)); return }
+    const [, project] = at, forGood = (local: LocalName): void => { world.thrownAway.add(createdAt(project.documents.get(local)!)); project.set(local, null) }
+    const ids = freeSpecs(computer, at).filter(id => !['building', 'delivered'].includes(recordOf(project, id).state)), chain = r.pick(freeChains(computer, at).filter(one => one.state === 'draft' || one.state === 'done'))
+    if (chain && r.chance(.3)) { say(`chain/${chain.id}`); world.act(computer, () => forGood(`chain/${chain.id}`)); return }
     const id = r.pick(ids)
     if (!id) return
     if (!trashed(project, id) || r.chance(.3)) { say(`spec/${id} to or from the trash`); project.edit(id, document => { if (document.trashedAt) delete document.trashedAt; else document.trashedAt = world.now() }); return }
     say(`spec/${id} for good`)
-    world.act(computer, () => { const place = project.chainOf(id); if (place) editChain(world, project, place, { specs: chainsOf(project).find(one => one.id === place)!.specs.filter(spec => spec !== id) }); project.set(`spec/${id}`, null) })
+    world.act(computer, () => { const place = project.chainOf(id); if (place) editChain(world, project, place, { specs: chainsOf(project).find(one => one.id === place)!.specs.filter(spec => spec !== id) }); forGood(`spec/${id}`) })
   }],
   // Two may have it at once until they hear, and both go on talking.
   talk: [12, (world, computer, r, say) => {
