@@ -33,7 +33,7 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 | The missions of a project as documents, and back | [runtime/mission-files.ts](runtime/mission-files.ts), a `DocumentSource` that [project-files.ts](runtime/project-files.ts) is given; whose a mission is, [mission-home.ts](../agents/runtime/mission-home.ts) |
 | Which missions fit in a profile | [runtime/mission-space.ts](runtime/mission-space.ts); how a long one is written, [runtime/sealed.ts](runtime/sealed.ts) |
 | The app's own preferences as a document | [runtime/app-preferences.ts](runtime/app-preferences.ts) |
-| What each computer spent, as a document, and back to the analytics | [runtime/spend-files.ts](runtime/spend-files.ts), shown through the [accounting](../accounting/README.md#what-the-other-computers-spent) port |
+| What each computer spent, as a document, and back to the analytics | [runtime/spend-files.ts](runtime/spend-files.ts), read by [runtime/spend-between.ts](runtime/spend-between.ts), shown through the [accounting](../accounting/README.md#what-the-other-computers-spent) port |
 | The history of each Spec, as a document of each computer, and back | [runtime/history-files.ts](runtime/history-files.ts), over the history that [specs](../specs/README.md#its-history) keeps |
 | Which repository of this computer is which of the cloud | [runtime/repository-match.ts](runtime/repository-match.ts) |
 | Opening a whole profile: its list, what is linked, cloned or left to the person | [runtime/open-profile.ts](runtime/open-profile.ts) |

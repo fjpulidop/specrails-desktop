@@ -29,8 +29,11 @@ export interface AllComputers {
   byComputer: ComputerShare[] | null
 }
 
-/** Shares: `here`, this computer; with `before`, what it spent before it was set up again; without a name, one that is not in the account any more. */
-const sharesOf = (elsewhere: Row, usd: number, runs: number): ComputerShare[] | null => !rows(elsewhere.computers).length ? null : [{ here: true, usd: cents(usd), runs }, ...rows(elsewhere.computers).map((computer): ComputerShare => ({
+/**
+ * Shares: `here`, this computer; with `before`, what it spent before it was set up again; without a name, one that is not in the
+ * account any more. `nobodyHere`: a phone answers, which spends nothing itself.
+ */
+const sharesOf = (elsewhere: Row, usd: number, runs: number): ComputerShare[] | null => !rows(elsewhere.computers).length ? null : [...(elsewhere.nobodyHere === true ? [] : [{ here: true as const, usd: cents(usd), runs }]), ...rows(elsewhere.computers).map((computer): ComputerShare => ({
   ...(computer.here === true ? { here: true, before: true } : typeof computer.name === 'string' && computer.name ? { name: cloudName(computer.name, String(computer.id)) } : {}), usd: cents(num(computer.costUsd)), runs: num(computer.count),
 }))]
 
@@ -71,10 +74,10 @@ export function appSpending(body: Row): AllComputers {
   }
 }
 
-/** The same in words, when another computer is in it. */
+/** The same in words, when this computer and another one are in it. */
 export function computersSentence(ctx: V2CallContext, shares: readonly ComputerShare[] | null, usd: (value: number) => string): string | null {
   const others = shares?.filter((share) => !share.here) ?? []
-  if (!shares || !others.length) return null
+  if (!shares || !others.length || others.length === shares.length) return null
   const sum = (list: readonly ComputerShare[]) => usd(cents(list.reduce((total, share) => total + share.usd, 0)))
   return ctx.v2.t('insights.summary.computers', { here: sum(shares.filter((share) => share.here)), others: sum(others) })
 }

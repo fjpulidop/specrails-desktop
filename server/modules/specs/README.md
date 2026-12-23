@@ -21,6 +21,7 @@ subdirectories, where present, enforce inward dependency rules.
 - [runtime/spec-records.ts](runtime/spec-records.ts)
 - [runtime/spec-search.ts](runtime/spec-search.ts)
 - [runtime/spec-title.ts](runtime/spec-title.ts)
+- [runtime/ticket-list.ts](runtime/ticket-list.ts)
 - [runtime/ticket-store.ts](runtime/ticket-store.ts)
 - [runtime/ticket-trash-service.ts](runtime/ticket-trash-service.ts)
 - [runtime/ticket-trash.ts](runtime/ticket-trash.ts)

@@ -794,6 +794,12 @@
         "./identity-file",
         "crypto"
       ],
+      "runtime/spend-between.ts": [
+        "../../accounting/domain/spend-sum",
+        "../../accounting/runtime/spent-elsewhere",
+        "../domain/contract",
+        "./kept-values"
+      ],
       "runtime/spend-files.ts": [
         "../../accounting/domain/spend-sum",
         "../../accounting/runtime/spend-sums",
@@ -802,6 +808,7 @@
         "../domain/merge",
         "../ports",
         "./kept-values",
+        "./spend-between",
         "crypto"
       ],
       "runtime/store.ts": [
@@ -2250,6 +2257,7 @@
       "runtime/spec-records.ts",
       "runtime/spec-search.ts",
       "runtime/spec-title.ts",
+      "runtime/ticket-list.ts",
       "runtime/ticket-store.ts",
       "runtime/ticket-trash-service.ts",
       "runtime/ticket-trash.ts",
@@ -2322,6 +2330,10 @@
         "./ticket-store"
       ],
       "runtime/spec-title.ts": [],
+      "runtime/ticket-list.ts": [
+        "../../../util/page-cursor",
+        "./ticket-store"
+      ],
       "runtime/ticket-store.ts": [
         "../domain/intent",
         "../domain/non-goals",
