@@ -19,8 +19,8 @@ interface Stats {
   pricedRuns?: number
   /** Runs whose provider reports no price (e.g. Kimi): the figure is then a lower bound. */
   unpricedRuns?: number
-  /** What the person's other computers spent today in the project; the rest is of this one. */
-  elsewhereToday?: Spent
+  /** What was spent today in the project and is not in `costToday`: by the person's other computers, and by this one before the project was added again (`hereBefore`). */
+  elsewhereToday?: Spent & { hereBefore?: Spent }
 }
 
 /**
@@ -44,7 +44,7 @@ export function TodaySpend() {
   }, [])
   if (!stats) return null
   const { elsewhereToday: others } = stats
-  const costToday = stats.costToday + (others?.costUsd ?? 0)
+  const costToday = stats.costToday + (others?.costUsd ?? 0), costBefore = others?.hereBefore?.costUsd ?? 0
   const unpriced = (stats.unpricedRuns ?? 0) + (others?.unpricedCount ?? 0)
   const priced = (stats.pricedRuns ?? 0) + (others ? others.count - others.unpricedCount : 0)
   const unavailable = !(costToday > 0) && unpriced > 0 && priced === 0
@@ -61,7 +61,7 @@ export function TodaySpend() {
     <span className="num text-foreground" data-estimated={estimated ? 'true' : undefined} title={title}>
       {unavailable ? tAnalytics('desktop.costUnavailableShort') : `${estimated ? '~' : ''}${partial ? '≥' : ''}${formatUsd(costToday)}`}
     </span>
-    {others && !unavailable && <span className="w-full text-muted-foreground num" data-testid="usage-today-computers">{t('today.split', { here: formatUsd(stats.costToday), others: formatUsd(others.costUsd) })}</span>}
+    {others && others.count > (others.hereBefore?.count ?? 0) && !unavailable && <span className="w-full text-muted-foreground num" data-testid="usage-today-computers">{t('today.split', { here: formatUsd(stats.costToday + costBefore), others: formatUsd(others.costUsd - costBefore) })}</span>}
   </div>
 }
 

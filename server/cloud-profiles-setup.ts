@@ -4,6 +4,7 @@
  */
 import os from 'os'
 import path from 'path'
+import type { DbInstance } from './db'
 import type { ProjectRegistry } from './project-registry'
 import type { WsMessage } from './types'
 import { getDesktopSetting, setDesktopSetting } from './desktop-db'
@@ -38,6 +39,7 @@ import { createMissionFiles } from './modules/cloud-profiles/runtime/mission-fil
 import { createProjectFiles } from './modules/cloud-profiles/runtime/project-files'
 import { createSpendFiles, spendingComputer, type SpendFiles } from './modules/cloud-profiles/runtime/spend-files'
 import { bindSpentElsewhere } from './modules/accounting/runtime/spent-elsewhere'
+import { projectsOfMissions } from './modules/accounting/runtime/spend-sums'
 import { readRemote } from './modules/cloud-profiles/runtime/repository-match'
 import { createCloudProfiles, type CloudProfiles } from './modules/cloud-profiles/runtime/service'
 import { createCloudSession } from './modules/cloud-profiles/runtime/session'
@@ -110,6 +112,11 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
     const { computers } = service!, known = spends.get(projectId) ?? createSpendFiles({
       computers,
       ledgers: () => ({ projectId, db: contextOf(projectId).db, agentDb: db }),
+      others: () => {
+        const found = new Map<string, DbInstance | null>([...projectsOfMissions(db).map(id => [id, null] as const), ...registry.listContexts().map(({ project, db: own }) => [project.id, own] as const)])
+        found.delete(projectId)
+        return [...found].map(([id, own]) => ({ projectId: id, db: own, agentDb: db }))
+      },
       key: () => spendingComputer({ account: session.accountId(), machine: machine === undefined ? machine = readMachineId() : machine, device: computers.here() }),
       changed: () => broadcast({ type: 'spending.invalidated', projectId }),
     })
@@ -205,7 +212,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
   const cloud = service
   bindSpentElsewhere({
     isShared: cloud.isShared,
-    between: (projectId, from, to) => { const documents = cloud.documentsOf(projectId, 'spend'); return documents.length ? spendOf(projectId).between(documents, from, to) : [] },
+    between: (projectId, from, to, inApp) => { const documents = cloud.documentsOf(projectId, 'spend'); return documents.length ? spendOf(projectId).between(documents, from, to, inApp) : [] },
   })
   return service
 }

@@ -193,6 +193,19 @@ describe('spend', () => {
     await call(client, T, { action: 'spend', lang: 'en' })
   })
 
+  it('compares with what all of them spent before, also when only this one spends now', async () => {
+    route(/^\/projects\/p1\/spending\?/, {
+      summary: { totalCostUsd: 10, totalEstimatedCostUsd: 0, totalRuns: 4, pricedRuns: 4, unpricedRuns: 0, prevTotalCostUsd: 5, deltaPct: 100, totalTokens: 9000 },
+      byCategory: [], byProvider: [], byModel: [], bySurface: [], dailyTimeline: [], topTickets: [], agentMissions: { topConversations: [] },
+      elsewhere: { ...spent(0, 0), prev: spent(95, 2), computers: [], byDay: [], byCategory: [], byProvider: [], byModel: [] },
+    })
+    route(/^\/projects\/p1\/budget\/caps$/, overview([]))
+    const { envelope } = await call(client, T, { action: 'spend', project: 'shop-api', since: '7d', view: 'detail' })
+    expect(envelope.data).toMatchObject({ usd: 10, runs: 4, previous: { usd: 100, deltaPct: -90 } })
+    // All of it is of this computer: there is nothing to tell apart.
+    expect(envelope.data).not.toHaveProperty('byComputer'); expect(envelope.data).not.toHaveProperty('onlyThisComputer'); expect(envelope.summary).not.toContain('computer')
+  })
+
   it('answers the same for the app, and nothing about computers when nobody else spent', async () => {
     const elsewhere: NonNullable<DesktopAnalyticsResponse['elsewhere']> = {
       ...spent(30, 3), today: spent(2, 1), computers: [{ id: 'b', name: 'Tower', ...spent(30, 3) }], byDay: [{ date: '2026-11-21', ...spent(30, 3), byCategory: { ...byCategory, missions: 30 } }],

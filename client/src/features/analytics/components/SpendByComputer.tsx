@@ -28,7 +28,7 @@ export function SpendByComputer({ here, elsewhere }: Props) {
   )
 }
 
-/** Shown only while another computer spent something: without one there is nothing to choose. */
+/** Shown only while another computer spent something, in the period or in the one it is compared with: without one there is nothing to choose. */
 export function ComputersFilter({ value, onChange }: { value: ComputersShown; onChange(value: ComputersShown): void }) {
   const { t } = useTranslation('analytics')
   return <SegmentedControl value={value} onChange={onChange} label={t('computers.label')} options={[{ value: 'all', label: t('computers.all'), testId: 'computers-all' }, { value: 'here', label: t('computers.here'), testId: 'computers-here' }]} />

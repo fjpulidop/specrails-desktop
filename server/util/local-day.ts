@@ -10,6 +10,9 @@ export function localDayWindow(now: Date = new Date()): { from: string; to: stri
   return { from: start.toISOString(), to: end.toISOString() }
 }
 
+/** Whether a day begins then on this machine, with the clock it had that day. Where the clock changes at midnight it is not midnight. */
+export const isStartOfLocalDay = (at: Date): boolean => at.getTime() === new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime()
+
 /** The day an instant is in on this machine, `YYYY-MM-DD`. */
 export function localDayOf(at: Date): string {
   const two = (value: number) => String(value).padStart(2, '0')

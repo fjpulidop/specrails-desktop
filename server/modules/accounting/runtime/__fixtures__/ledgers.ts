@@ -6,6 +6,7 @@ import type { ProjectLedgers } from '../spend-sums'
 
 export interface TestRun { at: string; usd?: number | null; estimated?: boolean; model?: string | null; provider?: string; tokens?: number; id?: string }
 export interface TestLedgers extends ProjectLedgers {
+  db: DbInstance
   /** Something the project did (`job`, `ai-edit`…). */
   run(surface: Surface, run: TestRun): string
   /** A turn of a mission (`agent-chat`), of a Spec being built (`flow`) or of its review. */

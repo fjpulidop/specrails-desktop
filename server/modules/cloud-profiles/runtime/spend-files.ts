@@ -12,6 +12,7 @@ import { SPEND_FIGURES, addSpent, nanosOf, nothingSpent, spendKey, type SpendFig
 import { ledgersTouched, monthSpent, runsAround, spendingMark, spendingMonths, type ProjectLedgers } from '../../accounting/runtime/spend-sums'
 import type { ComputerSpend } from '../../accounting/runtime/spent-elsewhere'
 import type { Json, LocalName, SpendDocument, SpendLedger } from '../domain/contract'
+import { sameContent } from '../domain/merge'
 import type { Computers, DocumentSource } from '../ports'
 import { isObject } from './kept-values'
 
@@ -30,6 +31,8 @@ export function spendingComputer({ account, machine, device }: { account: string
 export interface SpendFilesDeps {
   /** Its database is another one after the project is loaded again. */
   ledgers: () => ProjectLedgers
+  /** What the app counts beside this project: the others that are in it, and the missions of the ones that were removed. */
+  others: () => ProjectLedgers[]
   /** `spendingComputer`. Null while nobody is signed in. */
   key: () => string | null
   computers: Computers
@@ -37,8 +40,11 @@ export interface SpendFilesDeps {
   changed: () => void
 }
 export interface SpendFiles extends DocumentSource {
-  /** What the documents of the cloud say that the ledgers of this computer do not, between two days (`YYYY-MM-DD`), both included. */
-  between(documents: ReadonlyArray<{ local: LocalName; content: Json }>, from: string, to: string): ComputerSpend[]
+  /**
+   * What the documents of the cloud say that the ledgers of this computer do not, between two days (`YYYY-MM-DD`), both included.
+   * `inApp`: nor what the app counts of an earlier ledger of this project, which it has under the id the project had then.
+   */
+  between(documents: ReadonlyArray<{ local: LocalName; content: Json }>, from: string, to: string, inApp?: boolean): ComputerSpend[]
 }
 
 const amount = (value: Json | undefined): number => typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0
@@ -76,7 +82,7 @@ export function createSpendFiles(deps: SpendFilesDeps): SpendFiles {
   // ── What the ledgers of this computer say ────────────────────────────────────────────────
 
   /** The id of a project is of one registration in one computer: added again, or installed again, it is another ledger. */
-  const ledgerId = (): string => markOf(`ledger ${deps.ledgers().projectId}`).slice(0, 12)
+  const ledgerOf = (projectId: string): string => markOf(`ledger ${projectId}`).slice(0, 12), ledgerId = (): string => ledgerOf(deps.ledgers().projectId)
   const runMark = (id: string): string => markOf(`run ${id}`).slice(0, 10)
   let asked: { ledgers: ProjectLedgers; touched: string; mark: string } | undefined
   let seen: { mark: string; months: Map<string, string> } | undefined
@@ -129,7 +135,17 @@ export function createSpendFiles(deps: SpendFilesDeps): SpendFiles {
     const { said } = monthOf(month), mine = ledgersOf(known)[ledgerId()]
     // Nothing here is of that month. If it was, and now it is of the next one, it is because the clock of this computer is another; if not, the cloud keeps it.
     if (!said.rows.length && !(mine && has(month, mine.last))) return undefined
-    return { ...(isObject(known) ? known : {}), computer: deps.computers.here() ?? '', ledgers: { ...lost(month, known), ...(said.rows.length ? { [ledgerId()]: said } : {}) } }
+    const ledgers = { ...lost(month, known), ...(said.rows.length ? { [ledgerId()]: said } : {}) }
+    return { ...(isObject(known) ? known : {}), computer: writerOf(known, ledgers), ledgers }
+  }
+  /**
+   * Two Specrails on one machine, each one signed in on its own, write in the same document and are two computers of the account.
+   * Who has nothing new to say leaves it as the other signed it: if not, each one would sign it again after the other, for ever.
+   */
+  function writerOf(known: Json | undefined, ledgers: SpendDocument['ledgers']): string {
+    const { isHere, nameOf } = deps.computers, writer = isObject(known) ? text(known.computer) : ''
+    const isOfAnother = writer !== '' && !isHere(writer) && nameOf(writer) !== ''
+    return isOfAnother && isObject(known) && sameContent(known.ledgers, ledgers as unknown as Json) ? writer : deps.computers.here() ?? ''
   }
 
   const place = (local: LocalName): { computer: string; month: string } => { const [, computer = '', month = ''] = local.split('/'); return { computer, month } }
@@ -155,7 +171,7 @@ export function createSpendFiles(deps: SpendFilesDeps): SpendFiles {
     write() { telling ??= setImmediate(() => { telling = undefined; deps.changed() }) },
     fingerprint: () => [deps.key(), deps.computers.here(), standing()].join('\n'),
 
-    between(documents, from, to) {
+    between(documents, from, to, inApp = false) {
       const key = deps.key(), id = ledgerId(), found = new Map<string, ComputerSpend>()
       const all = documents.flatMap(({ local, content }) => content === null ? [] : [{ ...place(local), content, writer: isObject(content) ? text(content.computer) : '' }]).sort((a, b) => (a.month > b.month ? -1 : 1))
       const spends = all.map(document => {
@@ -175,12 +191,21 @@ export function createSpendFiles(deps: SpendFilesDeps): SpendFiles {
         for (const row of rows) { const day = days.get(row.day); if (day) day.push(row); else days.set(row.day, [row]) }
         return [...days.values()].map(rows => [JSON.stringify([ledger, rows.map(row => [spendKey(row), ...SPEND_FIGURES.map(figure => row[figure])]).sort()]), rows])
       }
+      let others: Map<string, ProjectLedgers> | undefined
+      const countedBy = (ledger: string, month: string): SpendSum[] => {
+        others ??= new Map(deps.others().map(other => [ledgerOf(other.projectId), other]))
+        const other = others.get(ledger)
+        return other ? monthSpent(other, month).rows : []
+      }
       for (const month of new Set(spends.map(({ month }) => month).filter(isIn))) for (const [day] of byDay(id, monthOf(month).said.rows)) told.add(day)
       for (const { month, content, spend } of spends.filter(({ month }) => isIn(month)).sort((a, b) => rank(a.spend) - rank(b.spend) || (a.computer < b.computer ? -1 : 1))) {
-        for (const [ledger, { rows }] of Object.entries(spend.here ? lost(month, content) : ledgersOf(content))) for (const [day, spent] of byDay(ledger, rows)) {
-          if (told.has(day)) continue
-          told.add(day)
-          spend.rows.push(...spent.filter(row => row.day >= from && row.day <= to))
+        for (const [ledger, { rows }] of Object.entries(spend.here ? lost(month, content) : ledgersOf(content))) {
+          const counted = inApp && spend.here ? countedBy(ledger, month) : []
+          for (const [day, spent] of byDay(ledger, rows)) {
+            if (told.has(day)) continue
+            told.add(day)
+            spend.rows.push(...(counted.length ? without(spent, counted) : spent).filter(row => row.day >= from && row.day <= to))
+          }
         }
       }
       return [...found.values()].filter(({ rows }) => rows.length)

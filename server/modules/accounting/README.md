@@ -68,11 +68,18 @@ spend too, and each one says its own sums (see [cloud-profiles](../cloud-profile
 - [spent-elsewhere.ts](runtime/spent-elsewhere.ts) is the port: accounting does not know where the sums come from
   (`bindSpentElsewhere`, at startup). `getSpending`, `getDesktopAnalytics` and `GET /budget` add `elsewhere` /
   `elsewhereToday` beside their own fields, **which stay of this computer**; whoever shows a total adds both and says how much
-  is of each computer. Without anything spent elsewhere the answers are what they were.
-- Only whole days are told, so a rolling period leaves out the part of its first day and no day is in two periods. A filter that
+  is of each computer. Without anything spent elsewhere the answers are what they were. A project where the others only spent
+  in the period before has `elsewhere` too, with nothing but `prev`: the comparison is of all the computers.
+- Only whole days are told, so a rolling period leaves out the part of its first day and no day is in two periods. A day begins
+  when it began on this computer's calendar, also before a change of the clock (`wholeDays`). A filter that
   the sums cannot answer (surface, status, a minimum cost, a Spec) gives `elsewhereLeftOut` instead of a wrong figure.
-- `elsewhere` also has what this computer spent and its ledgers no longer have (`here: true`): set up again, or the project
-  added again. That is why it is not lost, and why every computer shows the same total.
+- The days are the ones of the computer that spent. One further east may already be in tomorrow: whatever reaches today (today,
+  7 days, all) has that day too, told as today. A period that ended before does not.
+- `elsewhere` also has what this computer spent and its ledgers no longer have (`here: true`, `hereBefore` in `elsewhereToday`):
+  set up again, or the project added again. That is why it is not lost, and why every computer shows the same total. It is never
+  called of the other computers.
+- Removing a project leaves the turns of its missions in the app's ledger, and leaving a profile leaves the whole project. The
+  app-wide answers count both, so they ask with `inApp` and are not told that part again. A project's own answers have none of it.
 - Spend limits count only this computer (`onlyThisComputer` in `/budget` and `/budget/caps`): each one stops itself.
 
 ## App-wide analytics
