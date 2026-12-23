@@ -69,6 +69,28 @@ describe('when the server is asked', () => {
     expect(look).toHaveBeenCalledTimes(2)
   })
 
+  it('is not even then while nobody sees the page, and at once when somebody does', async () => {
+    const { looks, look, during, around } = looking()
+    looks.used()
+    await during(1_000)
+    around.hidden = true; around.heard('online')
+    await during(1_000)
+    expect(look).toHaveBeenCalledTimes(1)
+    around.hidden = false; around.heard('used')
+    await during(0)
+    expect(look).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not wait for the hours that the clock of the phone was put back', async () => {
+    const { looks, during } = looking()
+    looks.used()
+    await during(5_000)
+    vi.setSystemTime(Date.now() - 5 * 3_600_000)
+    looks.used()
+    expect(await during(10_000)).toBe(1)
+    expect(await during(30_000)).toBe(3)
+  })
+
   it('is one at a time, and whoever asks meanwhile waits for the next one', async () => {
     const { looks, look, during } = looking(), finish: Array<() => void> = []
     look.mockImplementation(() => new Promise(resolve => finish.push(resolve)))
