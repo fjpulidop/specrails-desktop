@@ -64,6 +64,20 @@ describe('the cloud in the person’s words', () => {
     expect(reasonWords(es, 'I need the key of the shop.')).toBe('I need the key of the shop.')
   })
 
+  it('says in the app\'s language why something waits in a project that went on only here', async () => {
+    // As `left-alone.test.ts` has them: a Spec, a chain, and one that nobody knows who was building.
+    const there = 'St. Mary. MacBook was building it when this project went on only on this computer. Start it to build it here.'
+    const reasons = [there, there.replace('Start', 'Launch'), 'It was not being built here when this project went on only on this computer. Launch it to build it here.']
+    expect(reasons.map((reason) => reasonWords(t, reason))).toEqual([there, there, reasons[2]!.replace('Launch', 'Start')])
+    await setLanguage('es')
+    const es = i18n.getFixedT('es', 'cloudProfiles') as TFunction<'cloudProfiles'>
+    await setLanguage('en')
+    expect(reasons.map((reason) => reasonWords(es, reason))).toEqual([
+      ...Array<string>(2).fill('St. Mary. MacBook la estaba construyendo cuando este proyecto pasó a estar solo en este ordenador. Iníciala para construirla aquí.'),
+      'No se estaba construyendo aquí cuando este proyecto pasó a estar solo en este ordenador. Iníciala para construirla aquí.',
+    ])
+  })
+
   it('says where a mission is, and for how long its agent has been working there', () => {
     const now = Date.parse('2026-12-23T10:00:00Z')
     const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString()

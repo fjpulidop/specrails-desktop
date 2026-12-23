@@ -316,9 +316,12 @@
     "confirmTitle": "Continue on this computer?",
     "confirmSpec": "{{computer}} stops building it as soon as it finds out. What it had not uploaded yet stays there, for you to decide. Here it continues from the last thing it uploaded.",
     "confirmChain": "{{computer}} stops building the whole chain as soon as it finds out. What it had not uploaded yet stays there, for you to decide. Here it continues from the last thing it uploaded.",
+    "confirmWhole": "{{spec}} is part of a chain ({{chain}}), and all of it comes.",
     "confirm": "Continue here",
     "taken": "Taken over from {{computer}}. What it had not uploaded stays on that computer.",
-    "takenWork": "Taken over from {{computer}}. Its work so far is in {{place}}."
+    "takenWork": "Taken over from {{computer}}. Its work so far is in {{place}}.",
+    "leftThere": "{{computer}} was building it when this project went on only on this computer. Start it to build it here.",
+    "leftAlone": "It was not being built here when this project went on only on this computer. Start it to build it here."
   },
   "mission": {
     "other": "another computer",

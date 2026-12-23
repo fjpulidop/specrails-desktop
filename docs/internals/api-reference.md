@@ -251,7 +251,7 @@ Every answer carries `cloud`, the whole view (`CloudView` in
 | POST | `/projects/:id/leave` | Local again on this computer only |
 | DELETE | `/projects/:id` | Out of the cloud for every computer; each keeps its copy |
 | POST | `/conflicts/:id` | `{ keep: 'in-force' | 'other' }`; one that can only be read (`canChoose: false`) takes `in-force`, which closes it (`other`: `cannot_choose`) |
-| POST | `/takeover` | `{ projectId, item: { spec } | { chain } }`: build here what another computer was building, or what is under way and nobody has. Its mission comes too when it can |
+| POST | `/takeover` | `{ projectId, item: { spec } | { chain } }`: build here what another computer was building, or what is under way and nobody has. Its mission comes too when it can. For a Spec whose whole chain would come with it: 409 `more_comes` with `comes: [{ spec, title, chain: { id, name } }]`, and nothing is taken; ask for the chain |
 | GET | `/missions/:id/continue` | What going on here with that mission would bring besides it: `{ comes: [{ spec, title, chain?: { id, name } }] }`, the Specs that the other computer is building in it, each with its chain when the whole of it comes. Needs no connection |
 | POST | `/missions/:id/continue` | Go on here with a mission that another computer has; already here, nothing to do. Body `{ told?: [{ spec, chain?: "K1" }] }`: what the person was told that comes with it. When something else does, nothing more is taken: `409 more_comes`, with all of it in `comes` (as in the row above) and the name of the computer that has it in `details`. Without `told`, whatever comes is something else. Another one got there first: `409 mission-elsewhere` with its name in `details` |
 

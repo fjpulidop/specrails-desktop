@@ -159,7 +159,7 @@ describe('a mission and the Spec it builds', () => {
     await mac.cloud.ownership('atlas').claim({ chain: 'K1' })
     onMac.set('chain/K1', { ...onMac.documents.get('chain/K1') as JsonObject, state: 'running' })
     await building(all, 16)
-    await pc.cloud.takeOver(pcProject, { spec: 16 })
+    await pc.cloud.takeOver(pcProject, { chain: 'K1' })
     expect([there.homeOf(M), there.homeOf(N)]).toEqual([null, null])
   })
   it('take the Spec and leave the mission when it cannot come, or when it builds something else there', async () => {
@@ -248,6 +248,21 @@ describe('a mission and the Spec it builds', () => {
     await expect(pc.cloud.continueMission(M, told(pc, M))).rejects.toMatchObject({ code: 'more_comes', comes: [{ spec: 16, chain: { id: 'K1' } }] })
     pc.before = null
     expect([taken > 0, there.homeOf(M), pc.cloud.ownership(pcProject).builds({ spec: 15 }), mac.cloud.ownership('atlas').builds({ chain: 'K1' })]).toEqual([true, 'Mac', true, true])
+  })
+  it('a Spec that joins a chain while it is being taken stays, and the person is asked about the chain', async () => {
+    const all = await shared(), { mac, pc, onMac, there } = all, planned = onMac.documents.get('chain/K1')!
+    onMac.set('chain/K1', null)
+    await building(all, 16)
+    const known = told(pc, M)
+    expect(known).toEqual([{ spec: 16 }])
+    // It looks at what there is twice: to compare it with what was told, and again before it asks for the turn.
+    let looks = 0
+    pc.before = async request => { if (/^GET .*\/changes/.test(request) && ++looks === 2) { onMac.set('chain/K1', planned); await mac.cloud.sync() } }
+    await expect(pc.cloud.continueMission(M, known)).rejects.toMatchObject({ code: 'more_comes', details: ['Mac'], comes: [{ spec: 16, chain: { id: 'K1' } }] })
+    pc.before = null
+    expect([looks, there.homeOf(M), mac.lost, mac.cloud.ownership('atlas').builds({ spec: 16 }), mac.cloud.ownership('atlas').builds({ chain: 'K1' })]).toEqual([2, 'Mac', [], true, true])
+    await goOn(pc, M)
+    expect([there.homeOf(M), pc.cloud.ownership(all.pcProject).builds({ chain: 'K1' })]).toEqual([null, true])
   })
   it('it is known before what would come with one, and of a chain the Spec in hand', async () => {
     const all = await shared(), { mac, pc, onMac } = all, chained = { id: 'K1', name: 'First steps' }

@@ -495,6 +495,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   async function takeBuild(projectId: string, item: Buildable): Promise<void> {
     try { await sync.takeOver(projectId, item) } catch (error) {
       needIn()
+      if (error instanceof MoreComes) throw error
       if (isFree(projectId, item)) return
       // Before asking for its turn it brings what there is: without a connection, both are refused in the same words.
       throw error instanceof CloudUnreachable ? asOwnership(error) : error
@@ -773,11 +774,13 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       const project = store.projectOf(asked.projectId!)!
       await inStep(project.profileId, project.id)
       // What it builds comes first: with the mission here, nobody would go on with it there.
-      for (let mission = find(), spec: number | undefined; mission && (spec = builtThere(project, mission)[0]) !== undefined; mission = find()) {
+      for (let mission = find(); mission; mission = find()) {
         // Only now is it known what that is: it may have begun after the person was asked, or before anything of it had arrived here.
-        const comes = comesWith(project, mission)
-        if (comes.some(one => !wasTold(told, one))) throw new MoreComes(comes, session.computerName(mission.computerId))
-        await takeBuild(asked.projectId!, { spec })
+        const comes = comesWith(project, mission), [next, ...others] = comes, computer = session.computerName(mission.computerId)
+        if (!next) break
+        if (comes.some(one => !wasTold(told, one))) throw new MoreComes(comes, computer)
+        // Asked for as it was told: a Spec that joined a chain a moment ago is told again.
+        try { await takeBuild(asked.projectId!, next.chain ? { chain: next.chain.id } : { spec: next.spec }) } catch (error) { throw error instanceof MoreComes ? new MoreComes([...error.comes, ...others], computer) : error }
       }
       const mission = find()
       if (mission) await bringMission(mission, session.deviceId()!)

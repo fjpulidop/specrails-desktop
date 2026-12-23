@@ -356,8 +356,9 @@ language keeps English words or the numbered menus inside `confirm.*` / `choose.
     elicit.
   - A token whose version no longer matches returns `stale`, with a fresh preview and token. A replay or expiry
     also returns `stale`, with `reason`.
-  - What only comes to light while it is being done (`PreviewOutdated`: more comes with a mission than its preview named) is
-    asked again, with nothing of it done: `stale` when there was a yes, `confirmation_required` when nothing had been asked.
+  - What only comes to light while it is being done (`PreviewOutdated`: more comes with a mission, or with a Spec that is
+    taken over, than its preview named) is asked again, with nothing of it done: `stale` when there was a yes,
+    `confirmation_required` when nothing had been asked. With `ownYes`, `stale` without a token.
   - A token for other arguments or another client returns `confirmation_required` with `reason: mismatch`; a cut or
     altered token returns it with `reason: malformed` and says to resend the whole token.
   - `dryRun: true` always returns the preview, plus a token and `resend` when one would be needed.

@@ -97,6 +97,8 @@ such route) nothing of it exists here: no menu, no section, and no request after
   that says so, and its card is neither dragged nor deleted. The server refuses it anyway, and
   then `useTickets` says who builds it. Only the Spec's own turn counts (`specBuiltElsewhere`):
   one of a chain that another computer moves may be finished, or built here.
+- "Continue here…" asks for what its question says, also when the build changes under it. When a Spec turns out to come
+  with its whole chain (`more_comes`), nothing has been taken and the same question is there again, about the chain.
 - "Continue here" in a mission asks first when it takes it from somebody's hands: its agent is
   working there, that computer was seen in the last minutes (`goneSince`, the same measure as for
   a Spec), or it is building a Spec in it. What comes along is asked for when it is pressed and named in the

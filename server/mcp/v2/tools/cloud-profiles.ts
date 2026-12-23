@@ -238,9 +238,9 @@ async function missionNamed(ctx: V2CallContext, args: Args): Promise<NamedMissio
 
 /** What this call told the person that comes with a mission: `ctx.v2` is made for each one. */
 const toldOf = new WeakMap<object, ToldToCome[]>()
-/** Nothing comes that the preview did not name: when there is more, the person is asked with it. */
-async function continueHere(ctx: V2CallContext, id: string): Promise<void> {
-  try { await send(ctx, 'POST', `/missions/${enc(id)}/continue`, { told: toldOf.get(ctx.v2) ?? [] }) } catch (error) {
+/** Nothing comes to this computer that the preview did not name: when there is more, nothing is taken and the person is asked with it. */
+async function bringHere(ctx: V2CallContext, route: string, body: Row): Promise<void> {
+  try { await send(ctx, 'POST', route, body) } catch (error) {
     throw error instanceof McpApiError && asRecord(error.data).error === 'more_comes' ? new PreviewOutdated() : error
   }
 }
@@ -655,13 +655,13 @@ async function run(ctx: V2CallContext, args: Args): Promise<unknown> {
   }
   if (op === 'take_over') {
     const { ref, row, there, item, words } = await takenThere(ctx, args)
-    await send(ctx, 'POST', '/takeover', { projectId: row.id, item })
+    await bringHere(ctx, '/takeover', { projectId: row.id, item })
     const fresh = ref.startsWith('spec:') ? await ctx.v2.dispatch({ tool: 'specrails_specs', args: { action: 'get', ref } }) : null
     return result({ taken: ref, from: there.computer }, { summary: t('cloud.done.take_over', { item: words, computer: there.computer }), refs: { [String(ref.split(':')[0])]: ref }, ...(fresh?.ok && fresh.state ? { state: fresh.state } : {}), untrusted: untrusted('/summary', '/data/from', '/state/hold/reason') })
   }
   if (op === 'continue_mission') {
     const { id, ref, title, there, computer } = await missionNamed(ctx, args)
-    if (there) await continueHere(ctx, id)
+    if (there) await bringHere(ctx, `/missions/${enc(id)}/continue`, { told: toldOf.get(ctx.v2) ?? [] })
     return done(there ? 'continue_mission' : 'mission_here', { mission: title, computer }, { mission: ref, ...(there && !there.coming ? { from: computer } : {}) }, { refs: { mission: ref }, untrusted: ['/data/from'] })
   }
   const cloud = await signedIn(ctx)

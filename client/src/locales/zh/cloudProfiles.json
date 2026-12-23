@@ -316,9 +316,12 @@
     "confirmTitle": "在这台电脑上继续？",
     "confirmSpec": "{{computer}} 一得知就会停止构建。它还没有上传的内容会留在那里，由你决定。这里会从它最后上传的内容继续。",
     "confirmChain": "{{computer}} 一得知就会停止构建整条链。它还没有上传的内容会留在那里，由你决定。这里会从它最后上传的内容继续。",
+    "confirmWhole": "{{spec}} 属于一条链（{{chain}}），整条链会一起移过来。",
     "confirm": "在这里继续",
     "taken": "已从 {{computer}} 接手。它没有上传的内容会留在那台电脑上。",
-    "takenWork": "已从 {{computer}} 接手。目前的工作在 {{place}}。"
+    "takenWork": "已从 {{computer}} 接手。目前的工作在 {{place}}。",
+    "leftThere": "这个项目变为只在这台电脑上时，{{computer}} 正在构建它。启动它即可在这里构建。",
+    "leftAlone": "这个项目变为只在这台电脑上时，它没有在这里构建。启动它即可在这里构建。"
   },
   "mission": {
     "other": "另一台电脑",

@@ -316,9 +316,12 @@
     "confirmTitle": "Continuar neste computador?",
     "confirmSpec": "{{computer}} deixa de a construir assim que souber. O que ainda não tinha enviado fica lá, para decidir. Aqui continua-se a partir da última coisa que enviou.",
     "confirmChain": "{{computer}} deixa de construir toda a cadeia assim que souber. O que ainda não tinha enviado fica lá, para decidir. Aqui continua-se a partir da última coisa que enviou.",
+    "confirmWhole": "{{spec}} faz parte de uma cadeia ({{chain}}), que vem inteira.",
     "confirm": "Continuar aqui",
     "taken": "Trazida de {{computer}}. O que não tinha enviado fica nesse computador.",
-    "takenWork": "Trazida de {{computer}}. O trabalho feito até agora está em {{place}}."
+    "takenWork": "Trazida de {{computer}}. O trabalho feito até agora está em {{place}}.",
+    "leftThere": "{{computer}} estava a construí-la quando este projeto passou a estar só neste computador. Inicie-a para a construir aqui.",
+    "leftAlone": "Não estava a ser construída aqui quando este projeto passou a estar só neste computador. Inicie-a para a construir aqui."
   },
   "mission": {
     "other": "outro computador",

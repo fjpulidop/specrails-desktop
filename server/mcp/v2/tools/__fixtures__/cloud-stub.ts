@@ -59,8 +59,12 @@ export function createCloudStub(CloudError: new (code: CloudErrorCode, detail?: 
     const refused = stub.refuse
     stub.refuse = null
     if (refused) {
-      // It was brought up to date before it refused: from now on what comes with the mission is known.
-      if (refused instanceof MoreComes) stub.comes = [...refused.comes]
+      // It was brought up to date before it refused: from now on what comes is known, and who has that chain.
+      if (refused instanceof MoreComes) {
+        stub.comes = [...refused.comes]
+        const { builds } = stub.view, chains = refused.comes.flatMap(({ spec, chain }) => builds.filter(({ item }) => chain && 'spec' in item && item.spec === spec).map((build) => ({ ...build, item: { chain: chain!.id } })))
+        stub.view = { ...stub.view, builds: [...builds, ...chains] }
+      }
       throw refused
     }
     stub.then?.(name)

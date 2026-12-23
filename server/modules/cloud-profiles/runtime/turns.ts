@@ -13,6 +13,7 @@ import type { ProfileCipher } from '../domain/encryption'
 import { documentName, parseDocumentName, type CloudNotice, type LocalName } from '../domain/contract'
 import { CloudRefusal, CloudUnreachable, type CloudApi, type CloudKeys, type ProjectFiles, type WireClaim } from '../ports'
 import { itemOf, localOf, messageOf, shortName, type CloudDocuments, type OpenProject } from './documents'
+import { MoreComes } from './refusal'
 import type { CloudStore, StoredClaim, StoredProject } from './store'
 
 /** For how long whoever asks for something by its old number is told the new one. */
@@ -66,7 +67,7 @@ export const isAboutSession = (error: unknown): boolean => error instanceof Clou
 export const asOwnership = (error: unknown): unknown => error instanceof CloudUnreachable ? new OwnershipError('cloud-offline', 'Specrails Cloud cannot be reached. In a cloud profile, starting and delivering need it, so that two computers never build the same thing.')
   : error instanceof CloudRefusal ? new OwnershipError('cloud-not-ready', error.code === 'rewound' ? 'Specrails Cloud has just gone back to an earlier copy of itself: look at it again before repeating this.' : `Specrails Cloud refused it: ${error.code}.`) : error
 
-type Known = { specs?: number[]; state?: string; record?: { state?: string } } | null | undefined
+type Known = { name?: string; specs?: number[]; state?: string; record?: { state?: string; title?: string } } | null | undefined
 const isOver = (state: string | undefined): boolean => state === 'closed' || state === 'discarded'
 /** Somebody has worked on that Spec, and it is not over. */
 export const isBegun = (state: string | undefined): boolean => state === 'building' || state === 'stopped' || state === 'delivered'
@@ -371,19 +372,23 @@ export function createTurns(deps: TurnsDeps) {
       throw new OwnershipError('cloud-not-ready', 'This computer does not have its turn: nobody is building it.')
     },
 
-    /** The person takes what another computer was building, or what nobody has. A Spec of a chain that the same computer has comes with the whole chain. */
+    /**
+     * The person takes what another computer was building, or what nobody has. A Spec of a chain that the same computer has comes
+     * with the whole chain, so that is what has to be asked for: named alone, that was not known, and nothing is taken.
+     */
     takeOver(projectId: string, item: Buildable): Promise<void> {
       const linked = store.projectOf(projectId)
       if (!linked) throw new OwnershipError('cloud-not-ready', 'This project is only on this computer.')
-      const project = { ...linked, projectId }, { profileId } = project
+      const project = { ...linked, projectId }, { profileId } = project, local = localOf(item)
       return deps.inOrder(profileId, async () => {
-        await deps.settle(profileId, project.id, localOf(item))
-        const { local, under } = files(project, source => {
-          const asked = localOf(item), chain = chainOf(source, asked), holderOf = (name: LocalName): string | null => store.claim(profileId, recordId(project, name) ?? '')?.deviceId ?? null
-          const under = documents.underWay(source, project).map(({ local }) => local), root = chain && under.includes(chain) && holderOf(chain) === holderOf(asked) ? chain : asked
-          return { local: root, under: under.includes(root) }
-        })
+        await deps.settle(profileId, project.id, local)
         const id = recordId(project, local), claim = id ? store.claim(profileId, id) : undefined, from = id ? elsewhere(profileId, id) : null
+        const { under, chain } = files(project, source => {
+          const all = documents.underWay(source, project).map(one => one.local), name = chainOf(source, local), isWhole = !!name && all.includes(name) && (store.claim(profileId, recordId(project, name) ?? '')?.deviceId ?? null) === (claim?.deviceId ?? null)
+          return { under: all.includes(local), chain: isWhole ? { id: name.replace('chain/', ''), name: contentOf(source, project, name)?.name ?? '', title: contentOf(source, project, local)?.record?.title ?? '' } : null }
+        })
+        // What is this computer's already is not taken from anybody.
+        if (chain && 'spec' in item && (from || !claim?.deviceId)) throw new MoreComes([{ spec: item.spec, title: chain.title, chain: { id: chain.id, name: chain.name } }], from ? nameOf(from) : '')
         if (!id || (!from && (claim?.deviceId || !under))) throw new OwnershipError('cloud-not-ready', 'No other computer is building it.')
         // Written down first: with the answer lost, or closed here, the rounds finish it.
         store.noteTaking(profileId, id, from ?? '')

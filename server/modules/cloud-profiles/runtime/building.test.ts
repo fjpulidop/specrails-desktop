@@ -132,7 +132,9 @@ describe('a chain that the other computer takes', () => {
 
   it('stops there with its checkout kept, and is built here from a new one once the person launches it', async () => {
     const before = readSpecWorkspace(ana.disk.projectHome, 1)
-    await bea.on.cloud.takeOver('shop', { spec: 1 }); await both()
+    await expect(bea.on.cloud.takeOver('shop', { spec: 1 })).rejects.toMatchObject({ code: 'more_comes', details: ['ana'], comes: [{ spec: 1, title: 'Spec 1', chain: { id: 'K1', name: chainOn(ana).name } }] }); await both()
+    expect([ana.cut, states(ana), chainOn(bea).state]).toEqual([[], ['building', 'saved', 'saved'], 'running'])
+    await bea.on.cloud.takeOver('shop', { chain: 'K1' }); await both()
     expect([ana.cut, readSpecWorkspace(ana.disk.projectHome, 1), await ana.pass(), await ana.start(1)]).toEqual([['ana-builds-1'], { ...before, left: true }, [], 'built-elsewhere'])
     for (const { state, heldReason } of [chainOn(ana), chainOn(bea)]) expect([state, heldReason]).toEqual(['held', 'Taken over from ana. What it had not delivered stays on that computer.'])
     expect([states(ana), states(bea), await bea.pass()]).toEqual([['stopped', 'saved', 'saved'], ['stopped', 'saved', 'saved'], []])
@@ -321,6 +323,40 @@ describe('a project that goes on only on this computer', () => {
     expect([await bea.pass(), states(bea), chainOn(bea).state, chainOn(bea).heldReason]).toEqual([[], ['closed', 'saved', 'saved'], 'held', expect.stringMatching(/^(ana was building it|It was not being built here) when this project went on only on this computer\./)])
     // Where it was being built it goes on, and here when the person says so.
     expect([await ana.pass(), chainOn(ana).state, await bea.launch(), await bea.pass()]).toEqual([[2], 'running', 'ok', [2]])
+  })
+  it.each(['leaves it', 'is told that it was removed', 'signs in with another account'])('has nothing being built by nobody when this computer %s: the one that builds it goes on', async how => {
+    await ana.start(3); await both()
+    const { id, profileId } = bea.on.cloud.view().projects[0]!, reason = (): string | undefined => loadSpec(bea.env, 3).record.stop?.reason
+    if (how === 'leaves it') await bea.on.cloud.leave(id)
+    else if (how.includes('account')) { await bea.on.cloud.signOut(true); server.invited.add('eva'); await bea.on.signIn('eva') }
+    else { await ana.on.cloud.remove(id); await bea.on.cloud.sync() }
+    expect([states(bea), reason(), states(ana)]).toEqual([['saved', 'saved', 'stopped'], expect.stringMatching(/^(ana was building it|It was not being built here) when this project went on only on this computer\. Start it to build it here\.$/), ['saved', 'saved', 'building']])
+    if (how !== 'leaves it') return
+    // With another name it is another project once it is shared again: it holds what is stopped, and the one that builds keeps its own.
+    const shop = bea.on.projects.get('shop')!
+    bea.on.projects.set('shop', new Proxy(shop, { get: (files, key) => key === 'name' ? 'Notes' : files[key as keyof typeof shop] }))
+    await bea.on.cloud.share('shop', profileId); await both()
+    expect(ana.on.cloud.view().projects.map(({ projectId }) => projectId).sort()).toEqual([null, 'shop'])
+    expect([states(bea)[2], reason(), states(ana)[2], ana.env.ownership!.builds({ spec: 3 }), ana.cut]).toEqual(['stopped', expect.stringContaining('ana'), 'building', true, []])
+    expect([await bea.start(3), states(bea)[2], states(ana)[2]]).toEqual(['ok', 'building', 'building'])
+  })
+  it.each(['opened again', 'shared again, which is the same'])('shows again what the other one builds, with nothing to settle, once it is %s', async how => {
+    await ana.launch(); await ana.pass(); await ana.start(3); await both()
+    const { id, profileId } = bea.on.cloud.view().projects[0]!
+    await bea.on.cloud.leave(id)
+    expect([states(bea), chainOn(bea).state]).toEqual([['stopped', 'saved', 'stopped'], 'held'])
+    if (how === 'opened again') await bea.on.cloud.open(id, { projectId: 'shop' }); else expect(await bea.on.cloud.share('shop', profileId)).toBe(id)
+    await both()
+    for (const who of [ana, bea]) expect([states(who), chainOn(who), who.on.cloud.view().conflicts, who.cut]).toEqual([['building', 'saved', 'building'], expect.objectContaining({ state: 'running' }), [], []])
+    expect([chainOn(bea).heldReason, bea.env.ownership!.elsewhere({ spec: 3 }), bea.env.ownership!.elsewhere({ chain: 'K1' })]).toEqual([undefined, 'ana', 'ana'])
+  })
+  it('tells what the person changed there meanwhile, and not that it waited', async () => {
+    await ana.start(3); await both()
+    const { id } = bea.on.cloud.view().projects[0]!
+    await bea.on.cloud.leave(id)
+    changeSpec(bea.env, 3, record => ({ ...record, title: 'A shorter title' })); deliver(ana, 3)
+    await bea.on.cloud.open(id, { projectId: 'shop' }); await both()
+    expect([states(ana)[2], states(bea)[2], bea.on.cloud.view().conflicts.map(({ path, other }) => [path.join('/'), other])]).toEqual(['delivered', 'delivered', [['record/title', 'A shorter title']]])
   })
   it('goes on with the chain that this computer was building', async () => {
     await ana.launch(); await ana.pass(); deliver(ana, 1); merge(ana, 1); await both()
