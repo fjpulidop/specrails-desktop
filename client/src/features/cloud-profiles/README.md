@@ -70,7 +70,7 @@ such route) nothing of it exists here: no menu, no section, and no request after
 | `components/MissingHere.tsx` | What this computer lacks for the projects of a profile, with the way to solve each thing. |
 | `components/BuiltElsewhere.tsx` | The mark and the line of what another computer builds, with "Continue here…". |
 | `components/MissionElsewhere.tsx` | The mark of a mission that another computer has, and the strip that takes the place of its composer, with "Continue here". Everything else of those missions is of [missions](../missions/README.md). |
-| `components/MissionOrders.tsx` | Under that strip: a message for its agent there, its questions, and to interrupt it. |
+| `components/MissionOrders.tsx` | Under that strip: a message for its agent there, its questions, and to interrupt it. A message that was not done there goes back to the field while the window is open. |
 
 ## Rules
 

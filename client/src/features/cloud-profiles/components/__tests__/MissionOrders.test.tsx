@@ -1,7 +1,7 @@
 // What is asked from here in a mission that another computer has. The strip above it: MissionElsewhere.test.tsx.
 import { act, cleanup, fireEvent, render, screen, waitFor } from '../../../../test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { askableView, fakeCloud, fakeOrders } from '../../lib/__tests__/cloud-fixtures'
+import { askableView, fakeCloud, fakeOrders, orderView } from '../../lib/__tests__/cloud-fixtures'
 import { cloudStore } from '../../lib/cloud-store'
 import type { MissionPlace } from '../../lib/cloud-words'
 import type { CloudView } from '../../lib/types'
@@ -68,6 +68,38 @@ describe('a mission that another computer has', () => {
     render(<MissionOrders {...props} />)
     expect(text()).toHaveValue('Go on.')
     write('')
+  })
+  it('gives back what was written when that computer did not get it, before what was written since, also after going to another mission', async () => {
+    const { orders, props } = mission(), send = async (value: string) => {
+      write(value)
+      await waitFor(() => expect(screen.getByTestId('mission-order-send')).toBeEnabled())
+      enter()
+      await waitFor(() => expect(text()).toHaveValue(''))
+    }
+    await send('Go on.')
+    act(() => orders.settle({ state: 'done' }))
+    expect(text()).toHaveValue('')
+    await send('With both.')
+    write('And one more thing.')
+    act(() => orders.settle({ state: 'refused', code: 'too_many' }))
+    await waitFor(() => expect(text()).toHaveValue('With both.\n\nAnd one more thing.'))
+    // One that ended while nobody was looking, longer ago than what the view keeps.
+    await send('And one more thing.')
+    cleanup()
+    orders.ended = [orderView({ ...orders.view.orders.sent[0]!, state: 'expired' })]
+    act(() => orders.show({ orders: { ...orders.view.orders, sent: [] } }))
+    render(<MissionOrders {...props} missionId="m2" />)
+    await act(async () => undefined)
+    expect(text()).toHaveValue('')
+    cleanup()
+    render(<MissionOrders {...props} />)
+    await waitFor(() => expect(text()).toHaveValue('And one more thing.'))
+    // It is given back once.
+    write('')
+    cleanup()
+    render(<MissionOrders {...props} />)
+    await act(async () => undefined)
+    expect(text()).toHaveValue('')
   })
   it('does not cut a text that is too long: it says so and does not send it', async () => {
     const { orders } = mission()

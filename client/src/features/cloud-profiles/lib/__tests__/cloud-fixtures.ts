@@ -46,12 +46,16 @@ export function fakeOrders(view: CloudView) {
     view, sent: [] as OrderRequest[], cancelled: [] as string[], refusal: null as { status: number; body: Record<string, unknown> } | null, asks: { asks: [] as MissionAsk[], last: 'm9' as string | null },
     /** Every order that this computer knows of, older than what the view has. */
     older: [] as OrderView[][],
+    /** The ones that the view does not have any more, for whoever asks for one of them. */
+    ended: [] as OrderView[],
     show(next: Partial<CloudView>): void { fake.view = { ...fake.view, ...next }; cloudStore.apply(fake.view) },
     settle(over: Partial<OrderView>, id = fake.view.orders.sent[0]!.id): void { fake.show({ orders: { ...fake.view.orders, sent: fake.view.orders.sent.map((order) => (order.id === id ? { ...order, ...over } : order)) } }) },
     answer({ method, path, body }: { method: string; path: string; body?: unknown }): { status?: number; body: Record<string, unknown> } | null {
       const [, at, query = ''] = /\/api\/cloud([^?]*)(?:\?(.*))?$/.exec(path) ?? [undefined, path.split('?')[0]!, path.split('?')[1]]
       const said = (more: object, status?: number) => ({ ...(status ? { status } : {}), body: { cloud: fake.view, ...more } })
       if (method === 'GET' && at === '/orders') { const page = Number(new URLSearchParams(query).get('before') ?? 0); return said({ orders: page ? fake.older[page - 1] : fake.view.orders.sent, next: fake.older[page] ? String(page + 1) : null }) }
+      const one = method === 'GET' ? /^\/orders\/([^/]+)$/.exec(at)?.[1] : undefined
+      if (one) return said({ order: [...fake.view.orders.sent, ...fake.ended].find(({ id }) => id === one) })
       if (method === 'GET' && at.endsWith('/asks')) return said(fake.asks)
       if (method === 'POST' && at === '/orders') {
         if (fake.refusal) return fake.refusal

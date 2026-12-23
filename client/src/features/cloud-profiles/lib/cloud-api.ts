@@ -64,6 +64,8 @@ export const cloudApi = {
   /** Whether this computer does what is asked from that one, or from that phone. */
   acceptOrders: (id: string, accept: boolean) => ask('PUT', `/computers/${at(id)}/orders`, { accept }),
   sendOrder: (order: OrderRequest) => ask<{ order: OrderView }>('POST', '/orders', order),
+  /** One of them, however long ago it ended. */
+  order: (id: string) => ask<{ order: OrderView }>('GET', `/orders/${at(id)}`),
   cancelOrder: (id: string) => ask<{ order: OrderView }>('POST', `/orders/${at(id)}/cancel`),
   /** What was asked in both directions, newest first. `before`: the `next` of the page before. */
   orders: (before?: string) => ask<{ orders: OrderView[]; next: string | null }>('GET', `/orders${before ? `?before=${at(before)}` : ''}`),
