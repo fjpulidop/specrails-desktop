@@ -3,7 +3,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import type { DbInstance } from '../db'
 import { getAllowedProjects } from './mobile-devices'
 import type { MobileAuthedRequest } from './mobile-auth'
-import { redact } from './mobile-redact'
+import { forPhone } from './mobile-redact'
 import { parseRef, REF_KINDS } from '../mcp/v2/core/refs'
 
 /**
@@ -216,7 +216,6 @@ interface MobileMcpDeps {
 }
 
 const TOOL_RE = /^specrails_[a-z_]{1,40}$/
-const JSON_POINTER_RE = /^(\/[A-Za-z0-9_~-]*)+$/
 const LANGS = new Set(['en', 'es', 'fr', 'de', 'pt', 'it', 'zh', 'ja'])
 
 /** The v2 envelope of a tool result (structuredContent), or a failure envelope. */
@@ -317,11 +316,9 @@ export function createMobileMcpRouter(deps: MobileMcpDeps): Router {
       const envelope = envelopeOf(await call(device.id, tool, args))
       if (projectList && allowed !== null) onlyAllowedProjects(envelope, allowed)
       const source = tool === 'specrails_integrations' && action === 'code_read' ? sourceTextOf(envelope, body) : null
-      const out = redact(envelope, { keepRelativePaths: true })
+      const out = forPhone(envelope)
       // Source text reaches the phone verbatim (the path scrubber would rewrite `/a/b` inside code); its metadata is redacted.
       if (source !== null) (out.data as Record<string, unknown>).content = source
-      // `untrusted` holds JSON pointers into the envelope (`/data/items/0/title`), not file paths.
-      if (Array.isArray(envelope.untrusted)) out.untrusted = envelope.untrusted.filter((p): p is string => typeof p === 'string' && JSON_POINTER_RE.test(p))
       res.json(out)
     } catch {
       res.status(502).json({ error: 'mcp_call_failed' })

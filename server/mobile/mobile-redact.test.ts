@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import os from 'os'
-import { redact, stripHome, scrubAbsolutePaths } from './mobile-redact'
+import { forPhone, redact, stripHome, scrubAbsolutePaths } from './mobile-redact'
 
 afterEach(() => { vi.restoreAllMocks() })
 
@@ -23,6 +23,11 @@ describe('mobile-redact', () => {
     const home = os.homedir()
     expect(stripHome(`${home}/repos/x`)).toBe('~/repos/x')
     expect(stripHome('no home here')).toBe('no home here')
+  })
+
+  it('leaves the pointers of an answer as they are, and nothing that only looks like one', () => {
+    expect(forPhone({ data: { title: 'in /Users/ana/app', token: 'x' }, untrusted: ['/data/title', '/data/items/0', 'C:\\x', 7, '/a b'] })).toEqual({ data: { title: 'in [path]' }, untrusted: ['/data/title', '/data/items/0'] })
+    expect(forPhone({ data: null })).toEqual({ data: null })
   })
 
   it('drops sensitive keys at any depth', () => {
