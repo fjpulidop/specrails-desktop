@@ -293,6 +293,16 @@ describe('what the person wants gone', () => {
     expect(story(mac, 1)).toEqual(['edited person@PC', 'cleared person@here'])
   })
 
+  it.each<[string, (mac: Shop) => void]>([['forgotten', mac => { mac.history.forget(1, lines(mac, 1)[1]!.id) }], ['cleared', mac => { mac.history.clear(1, PERSON) }]])('stays %s when the Spec is deleted too, and comes back from a computer that was away', async (_, leaveOut) => {
+    const mac = shop('Mac'), pc = shop('PC')
+    card(mac, 1, { description: SECRET }); await together(mac, pc); edit(mac, 1, { description: 'Clean' }); await everybody()
+    leaveOut(mac); await settle(mac.self)
+    softDeleteTicket(PERSON, mac.on.tickets, 1); purgeTrashedTicket(mac.on.tickets, 1); await settle(mac.self)
+    edit(pc, 1, { title: 'Meanwhile' }); await everybody()
+    for (const at of [mac, pc]) { expect(at.history.now(1)!.definition.title).toBe('Meanwhile'); expect(written(at)).not.toContain(SECRET) }
+    expect(await quiet()).toEqual([])
+  })
+
   it('leaves what is changed later on a computer whose clock goes back', async () => {
     const mac = shop('Mac'), pc = shop('PC')
     card(mac, 1); await together(mac, pc); edit(pc, 1, { title: 'Export' }); await everybody()
