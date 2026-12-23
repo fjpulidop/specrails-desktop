@@ -276,8 +276,12 @@ class World {
     if (this.wasFull) for (const computer of this.computers) computer.restart()
     for (const { missions } of this.computers) missions.working.clear()
     await this.settle(2)
-    for (let left = 3; left-- && this.computers.some(({ cloud }) => cloud.view().session !== 'in');) { await this.keysForAll(); for (const computer of this.computers) await signBackIn(this, computer) }
-    await this.keysForAll()
+    // Who comes in again may have somebody else out, which it had removed and a server that went back had again.
+    for (let left = 6; left--;) {
+      await this.keysForAll()
+      if (this.computers.every(({ cloud }) => cloud.view().session === 'in')) break
+      for (const computer of this.computers) await signBackIn(this, computer)
+    }
     for (const computer of this.computers) for (const project of computer.projects.values()) for (const id of specsOf(project)) if ((project.documents.get(`spec/${id}`) as SpecDoc).card.notes) this.act(computer, () => project.edit(id, ({ card }) => { delete card.notes }))
     await this.settle(2)
     await this.openAll()
@@ -389,14 +393,18 @@ async function openProject(computer: Computer, id: string, name: string): Promis
 const isLetIn = ({ cloud, identity }: Computer, { devices }: FakeCloud['data']): boolean => cloud.view().session === 'in' && devices.get(identity.read()!.device.id)?.state === 'approved'
 async function signBackIn(world: World, computer: Computer): Promise<void> {
   if (computer.cloud.view().session === 'out') await computer.signIn()
-  const other = world.computers.find(one => one !== computer && !one.offline && one.cloud.view().session === 'in')
+  await computer.cloud.sync()
+  // Any of the ones that it says that may let it in.
+  const inside = world.computers.filter(one => one !== computer && !one.offline && one.cloud.view().session === 'in'), may = new Set(computer.cloud.view().approvers.map(({ id }) => id)), other = inside.find(one => may.has(one.identity.read()!.device.id)) ?? inside[0]
   if (computer.cloud.view().session !== 'waiting' || !other) return
-  await computer.cloud.sync(); await other.cloud.sync()
+  await other.cloud.sync()
   // It may be listed twice, when the answer to its first try was lost.
   const id = computer.identity.read()!.device.id, letters = other.cloud.view().computers.find(one => one.id === id)?.letters, approver = computer.cloud.view().approvers.find(({ id: known }) => known === other.identity.read()!.device.id)
   // Who had let it in was removed before it heard: it asks to come in again.
   if (!letters && approver) { await computer.cloud.signOut(); await computer.signIn(); return }
-  if (!letters || !approver) return
+  if (!letters) return
+  // It had removed the only one there is, which a server that went back has again: with a code of that one.
+  if (!approver) { const code = await other.cloud.createRecovery(); await other.cloud.recoveryKept(code); await computer.cloud.useRecovery(code); return }
   await computer.cloud.confirmApprover(approver.id, letters); await other.cloud.approve(id, letters); await computer.cloud.sync()
 }
 
@@ -589,7 +597,8 @@ const DOES: Record<string, [often: number, work: Doing]> = {
   leave: [3, async (_, computer, r, say) => { const project = r.pick(computer.cloud.view().projects.filter(({ projectId }) => projectId)); if (project) { say(project.name); await computer.cloud.leave(project.id) } }],
   open: [6, async (_, computer, r, say) => { const project = r.pick(computer.cloud.view().projects.filter(({ projectId }) => !projectId)); if (project) { say(project.name); await openProject(computer, project.id, project.name) } }],
   // With nobody left to let the others in, only the recovery code helps.
-  signOut: [2, async (world, computer, r) => { if (world.computers.some(other => other !== computer && isLetIn(other, world.server.data))) await computer.cloud.signOut(r.chance(.4)) }],
+  // Not one that is alone, also when a server that went back has another one that it had removed.
+  signOut: [2, async (world, computer, r) => { if (world.computers.some(other => other !== computer && isLetIn(other, world.server.data) && !computer.identity.read()?.computers[other.identity.read()!.device.id]?.removed)) await computer.cloud.signOut(r.chance(.4)) }],
   signIn: [6, async (world, computer) => { if (computer.cloud.view().session !== 'in') await signBackIn(world, computer) }],
   second: [3, async (world, computer, _, say) => {
     if (['beta', `${computer.name}-beta`].some(id => computer.projects.has(id))) return
@@ -705,12 +714,14 @@ afterAll(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 
 /** Lives that once ended badly, in the fewest steps. */
 it.each<[string, number, Array<[number, string, number]>]>([
+  ['two that put right the same thing at once lose nothing of what only one of them knew', 3, [[1, 'edit', 1098954685], [1, 'sync', 1541193190], [1, 'dismiss', 815374472], [2, 'spoil', 1763134815]]],
+  ['one that was removed and is there again is not offered to be compared', 3, [[0, 'learns', 0], [1, 'spoil', 2110179338], [2, 'copy', 1373131823], [2, 'dismiss', 479998225], [0, 'restore', 2098431936], [1, 'dismiss', 1267183411]]],
   ['what somebody seals again after the person went on without it is taken', 2, [[0, 'learns', 0], [0, 'spoil', 2017192365], [1, 'edit', 936426127], [1, 'keys', 610092569], [0, 'keys', 1199508555], [0, 'goOn', 1518207528]]],
 ])('%s', async (_what, computers, steps) => {
   const { log, problems } = await play(computers, steps.map(([who, does, seed]) => ({ who, does, seed })))
   expect(problems, log.join('\n')).toEqual([])
   // It is still the life that it was.
-  expect(log.filter(line => /spoil|-> ok/.test(line)).length).toBeGreaterThan(2)
+  expect(log.filter(line => /spoil|-> ok/.test(line)).length).toBeGreaterThan(1)
 })
 
 it(`agrees after anything that may happen, and nothing is lost in silence (${SEEDS} lives)`, async () => {

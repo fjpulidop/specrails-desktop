@@ -289,6 +289,28 @@ describe('a server that goes back to a copy', () => {
     }
   })
 
+  it('does not have the person compare the letters of one that was removed and is there again', async () => {
+    const { mac, pc } = await twoComputers(), mini = computer('Mac mini'), seen = () => mac.session.view().computers.find(({ id }) => id === idOf(mini))
+    await mini.signIn(); await letIn(pc, mini); await mac.session.refresh()
+    expect(seen()?.compare).toBeTruthy()
+    const before = backup()
+    await mac.session.removeDevice(idOf(mini))
+    goBackTo(before); cloud.failNext('before', { path: /^POST \/v1\/keys$/ })
+    await mac.session.refresh().catch(() => undefined)
+    expect(seen()).toMatchObject({ state: 'approved' })
+    expect(seen()).not.toHaveProperty('compare')
+  })
+
+  it('does not have a computer let in by one that was removed on it', async () => {
+    const { mac, pc, mini, profile } = await threeComputers()
+    await mini.session.removeDevice(idOf(mac)); await mac.session.refresh(); await mac.signIn()
+    expect(mac.session.view().approvers.map(({ id }) => id)).toEqual([idOf(pc), idOf(mini)])
+    // It is in what this computer already had of the profile, from when it was in.
+    mac.session.learnTrust(profile, `trust/${idOf(pc)}`, { removed: true })
+    expect(mac.session.view().approvers.map(({ id }) => id)).toEqual([idOf(mini)])
+    expect(await outcome(mac.session.confirmApprover(idOf(pc), 'AAAA-AAAA'))).toBe('not_found')
+  })
+
   it('that has the first keys again gets higher ones, also from who comes back later', async () => {
     const { mac, pc, profile } = await twoComputers(), before = backup()
     await mac.session.changeKeys(); await mac.session.changeKeys()

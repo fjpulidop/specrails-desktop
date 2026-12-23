@@ -139,7 +139,7 @@ describe('/api/cloud', () => {
     await mac.call('post', '/sync')
     const waiting = (await mac.call('get', '')).body.cloud.computers.find(({ id }) => id === mobile.id)!
     // Neither from a phone, nor for an order of another computer, an agent or the app by itself.
-    for (const caller of [{ kind: 'phone', device: 'd' }, { kind: 'order', device: 'd' }, { kind: 'agent', mission: null }, { kind: 'app' }] as const) for (const path of ['/keys', `${at}/keys`, `${at}/go-on`, `${at}/write-over`, `/computers/${mobile.id}/approve`])
+    for (const caller of [{ kind: 'phone', device: 'd' }, { kind: 'order', device: 'd' }, { kind: 'agent', mission: null }, { kind: 'app' }] as const) for (const path of ['/keys', `${at}/keys`, `${at}/go-on`, `${at}/write-over`, `/computers/${mobile.id}/approve`, `/computers/${pc.computer.identity.read()!.device.id}/compare`])
       expect((await request(mac.web).post(`/api/cloud${path}`).set(callerMark(caller)).send({ letters: waiting.letters })), `${caller.kind} ${path}`).toMatchObject({ status: 403, body: { error: 'person-only' } })
     expect([keys(), server.data.devices.get(mobile.id)!.state]).toEqual([1, 'pending'])
 

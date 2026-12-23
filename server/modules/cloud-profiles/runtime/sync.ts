@@ -200,8 +200,8 @@ export function createCloudSync(deps: SyncDeps) {
       const isOlder = rewound && documents.isUsable(before) && comesFrom(before.writes, arrived.writes)
       return isOlder ? store.saveDocument(profileId, { ...before, rev, changedAt, writes, owed: true, fresh: true }) : documents.arrive(profileId, record, coming, false)
     }
-    // Written without having seen what is known here: over something that did not open there, or that was still sealed with earlier keys.
-    const isUnseen = (!!aside || keys.keyId(profileId) !== null) && !comesFrom(arrived.writes, before.writes)
+    // Written without having seen what is known here: over something that did not open there or that this computer was putting right, or that was still sealed with earlier keys.
+    const isUnseen = (!!aside || before.owed || keys.keyId(profileId) !== null) && !comesFrom(arrived.writes, before.writes)
     // What this computer knew is of another past: the server has just gone back, or it did before and did not have this any more.
     const otherPast = rewound || before.rev === 0 || isUnseen
     // There that number was of something else. Whoever wrote it may have known both, so `writes` does not tell.

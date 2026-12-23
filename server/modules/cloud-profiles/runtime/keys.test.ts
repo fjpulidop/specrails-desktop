@@ -310,6 +310,21 @@ describe('something that does not open', () => {
     }
   })
 
+  it('does not make anybody lose what they had when two of them put it right at once', async () => {
+    await mac.cloud.stop()
+    atlas.onPc.edit(15, ({ card }) => { card.assignee = 'Said by the PC' }); await settle(pc)
+    // Right after it, and before what the Mac writes.
+    const changedAt = Math.max(...[...profileThere().records.values()].map(record => record.changedAt)) + 1
+    await plant(inAtlas('spec/15'), null, held(mini), { body: randomBytes(300).toString('base64'), changedAt }); await settle(pc)
+    await vi.waitFor(() => expect(Date.now()).toBeGreaterThan(changedAt))
+    mac.restart(); await settle(mac)
+    expect([status(mac).unopened, status(pc).unopened]).toEqual([{ count: 1, known: 1 }, { count: 1, known: 1 }])
+    await mac.cloud.writeOver(atlas.profile); await pc.cloud.writeOver(atlas.profile); await settle(mac, pc)
+    // The Mac never had it: the person decides on the PC.
+    expect(pc.cloud.view().conflicts).toMatchObject([{ about: { kind: 'spec', key: '15' }, inForce: 'cloud', kept: null, other: 'Said by the PC' }])
+    expect([differences(atlas.onMac, atlas.onPc), status(mac), status(pc)]).toEqual([[], FINE, { ...FINE, state: 'attention' }])
+  })
+
   it('says another name inside than the one it has: it is as if it did not open', async () => {
     const id = await plant(inAtlas('spec/15'), forged(15), held(mac)), record = profileThere().records.get(id)!, other = await plant(inAtlas('spec/16'), forged(16), held(mac))
     // One in the place of the other.

@@ -47,10 +47,10 @@ export function registerCloudRoutes(router: Router, service: () => CloudProfiles
   route('post', '/sign-in', cloud => cloud.signIn())
   route('post', '/sign-out', (cloud, body) => cloud.signOut(body.force === true))
   route('post', '/approvers/:id/confirm', (cloud, body, id) => cloud.confirmApprover(id, text(body.letters, 'letters')))
-  route('post', '/computers/:id/compare', (cloud, body, id) => cloud.compare(id, text(body.letters, 'letters')))
   // Who gets the keys of the profiles, and what is believed without them, is said by the person at this computer: not from a phone, and by nobody else.
-  for (const path of ['/keys', '/profiles/:id/keys', '/profiles/:id/go-on', '/profiles/:id/write-over']) router.post(`/cloud${path}`, onlyPersonHere)
+  for (const path of ['/computers/:id/compare', '/keys', '/profiles/:id/keys', '/profiles/:id/go-on', '/profiles/:id/write-over']) router.post(`/cloud${path}`, onlyPersonHere)
   router.post('/cloud/computers/:id/approve', (request, response, next) => { if (service()?.view().computers.some(({ id, phone }) => id === request.params.id && phone)) onlyPersonHere(request, response, next); else next() })
+  route('post', '/computers/:id/compare', (cloud, body, id) => cloud.compare(id, text(body.letters, 'letters')))
   route('post', '/computers/:id/approve', (cloud, body, id) => cloud.approve(id, text(body.letters, 'letters')))
   route('patch', '/computers/:id', (cloud, body, id) => cloud.renameComputer(id, text(body.name, 'name')))
   route('delete', '/computers/:id', (cloud, _body, id) => cloud.removeComputer(id))

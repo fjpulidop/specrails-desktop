@@ -598,17 +598,19 @@ export function createCloudSession(deps: SessionDeps) {
       session,
       account: { name: own.account.name },
       ...(signInError && { signInError }),
-      computers: known.devices.flatMap(({ id, name, platform, state: listed, seenAt }) => {
+      computers: known.devices.flatMap(device => {
+        const { id, name, platform, state: listed, seenAt } = device
         if (listed === 'revoked') return []
         const read = session === 'in' && listed === 'pending' ? lettersWith(id) : undefined
-        const compare = session === 'in' && listed === 'approved' ? letters.get(betweenName(id)) : undefined
+        const compare = session === 'in' && comparable(device) ? letters.get(betweenName(id)) : undefined
         return [{
           id, name, platform, state: listed, here: id === own.device.id, lastSeenAt: new Date(seenAt + known.ahead).toISOString(), ...(kindOf(id) === 'phone' && { phone: true as const }), ...(read && { letters: read }),
           ...(id !== own.device.id && (own.compared.includes(id) ? { compared: true as const } : compare && { compare })),
         }]
       }),
       left: removedIn(own),
-      approvers: session === 'waiting' ? known.approvers.flatMap(({ id, name, publicKey }) => { const read = lettersWith(id); return read ? [{ id, name, letters: read, confirmed: own.trusted[id] === publicKey }] : [] }) : [],
+      // Not one that the person removed on this computer, and that a server that went back has again.
+      approvers: session === 'waiting' ? known.approvers.flatMap(({ id, name, publicKey }) => { const read = own.computers[id]?.removed ? undefined : lettersWith(id); return read ? [{ id, name, letters: read, confirmed: own.trusted[id] === publicKey }] : [] }) : [],
       // While it waits, whose code it is cannot be known: a new computer trusts nobody yet. The person knows if they have it, and it proves itself.
       recovery: { exists: session === 'waiting' ? known.recoveryKey !== null : recoveryExists(), ...(session === 'in' && recoveryExists() && recoveryInForce(own) === own.renewRecovery && { renew: true as const }) },
       ...(own.changesKeys && { keys: { kept: keptBy(own), without: session === 'in' ? known.devices.filter(({ id, state: listed }) => listed === 'approved' && id !== own.device.id && !own.trusted[id] && !own.computers[id]?.removed).map(({ id, name }) => ({ id, name })) : [] } }),
