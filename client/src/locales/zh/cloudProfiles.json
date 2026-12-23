@@ -234,6 +234,7 @@
   },
   "elsewhere": {
     "mark": "正在 {{computer}} 上构建",
+    "on": "在 {{computer}} 上",
     "seen": "{{when}}在线",
     "waitsForYou": "在 {{computer}} 上等你",
     "noteSpec": "这个 Spec 正在 {{computer}} 上构建。你可以在这里阅读；要修改，请到那台电脑上，或在这台电脑上继续。",

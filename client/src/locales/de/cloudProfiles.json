@@ -234,6 +234,7 @@
   },
   "elsewhere": {
     "mark": "Wird auf {{computer}} gebaut",
+    "on": "Auf {{computer}}",
     "seen": "Gesehen {{when}}",
     "waitsForYou": "Wartet auf {{computer}} auf dich",
     "noteSpec": "Diese Spec wird auf {{computer}} gebaut. Hier kannst du sie lesen; um sie zu ändern, geh dorthin oder mach auf diesem Computer weiter.",

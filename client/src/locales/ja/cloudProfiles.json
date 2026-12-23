@@ -234,6 +234,7 @@
   },
   "elsewhere": {
     "mark": "{{computer}} で実装中",
+    "on": "{{computer}} で",
     "seen": "{{when}}に確認",
     "waitsForYou": "{{computer}} であなたを待っています",
     "noteSpec": "この Spec は {{computer}} で実装中です。ここでは読めます。変更するには、そちらに移るか、このコンピューターで続けてください。",

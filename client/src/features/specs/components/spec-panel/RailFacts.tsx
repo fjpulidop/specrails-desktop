@@ -12,7 +12,10 @@ import { useWorkedMs } from '../../hooks/useWorkedMs'
 import type { RailRow } from '../../lib/spec-record'
 import { limitWords, logLine, stepWords, stopWords } from './spec-words'
 
-/** `lineBelow`: the line of words takes a row of its own, under the numbers, where the row already holds a pill and would cut it short. */
+/**
+ * `lineBelow`: the line of words takes a row of its own, under the numbers, where the row already holds a pill and would cut it short.
+ * Elsewhere the numbers go under it, all together, before it is cut to nothing.
+ */
 export function RailFacts({ rail, lineBelow = false }: { rail: RailRow; lineBelow?: boolean }) {
   const { t } = useTranslation('specPanel')
   const stop = rail.stop ? stopWords(t, rail.stop) : null
@@ -23,10 +26,12 @@ export function RailFacts({ rail, lineBelow = false }: { rail: RailRow; lineBelo
   const worked = formatElapsed(useWorkedMs(workedMs, !!rail.workingSince))
   return (
     <>
-      <span className={cn('min-w-0 flex-1 truncate', lineBelow && 'order-last basis-full')} title={line} data-testid="spec-rail-line">{line}</span>
-      <span className="num shrink-0">{t('criteria.progress', { proven: rail.criteria.proven, total: rail.criteria.total })}</span>
-      <span className="num shrink-0" data-testid="spec-rail-time">{rail.total || rail.limit.minutes === null || rail.standing === 'delivered' ? worked : t('rules.usage.of', { used: worked, limit: limitWords(t, rail.limit).time })}</span>
-      {spentUsd !== null && <CostValue usd={spentUsd} className="num shrink-0" />}
+      <span className={cn('min-w-0 flex-1 truncate', lineBelow ? 'order-last basis-full' : 'basis-24')} title={line} data-testid="spec-rail-line">{line}</span>
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+        <span className="num">{t('criteria.progress', { proven: rail.criteria.proven, total: rail.criteria.total })}</span>
+        <span className="num" data-testid="spec-rail-time">{rail.total || rail.limit.minutes === null || rail.standing === 'delivered' ? worked : t('rules.usage.of', { used: worked, limit: limitWords(t, rail.limit).time })}</span>
+        {spentUsd !== null && <CostValue usd={spentUsd} className="num" />}
+      </span>
     </>
   )
 }

@@ -11,9 +11,10 @@ import type { BuildView } from '../lib/types'
 
 /**
  * "Being built on X", at a glance: a card, the head of a Spec, a chain. `narrow`: the classes that leave only the icon where the
- * words do not fit. `step`: with how far it is in its plan ("3/7"), where nothing else says it.
+ * words do not fit. `step`: with how far it is in its plan ("3/7"), where nothing else says it. `short`: only where ("On X"),
+ * beside what already says that it is being built.
  */
-export function BuiltElsewhereMark({ build, step = false, narrow, className }: { build: BuildView | null; step?: boolean; narrow?: string; className?: string }) {
+export function BuiltElsewhereMark({ build, step = false, short = false, narrow, className }: { build: BuildView | null; step?: boolean; short?: boolean; narrow?: string; className?: string }) {
   const { t } = useTranslation('cloudProfiles')
   const { t: ts } = useTranslation('specPanel')
   const seen = useLastSeen(build)
@@ -25,7 +26,7 @@ export function BuiltElsewhereMark({ build, step = false, narrow, className }: {
   return (
     <span title={whole} data-testid="built-elsewhere" className={cn('inline-flex min-w-0 max-w-[14rem] items-center gap-1 text-caption text-muted-foreground', className)}>
       <Laptop className="h-3 w-3 shrink-0" aria-hidden />
-      <span className={cn('truncate', narrow)} aria-hidden={narrow ? true : undefined}>{label}</span>
+      <span className={cn('truncate', narrow)} aria-hidden={narrow ? true : undefined}>{short ? t('elsewhere.on', { computer: build.computer.name }) : label}</span>
       {step && at && <span className={cn('num shrink-0', narrow)} aria-hidden={narrow ? true : undefined}>· {at.number}/{at.of}</span>}
       {narrow && <span className="sr-only">{whole}</span>}
     </span>

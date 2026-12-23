@@ -352,7 +352,7 @@ person's. Answers: `200` done; `404`/`409` refused with a reason
 | POST | `/tickets/:id/build/stop` | End a rail without a delivery, with its reason |
 | POST | `/tickets/:id/build/take-back` | Take back a delivery |
 | GET | `/conversations/:conversationId/spec` | The Spec a mission defines or builds |
-| GET | `/spec-rails` | Specs being built alone, the rail capacity and any limit reached |
+| GET | `/spec-rails` | Specs being built alone, the rail capacity and any limit reached. Each has its standing, the step of its plan (`step`), since when its agent works (`workingSince`), and time and spend on the computer that has it; `total` adds what the person's other computers did |
 | GET | `/spec-chains` | Chains of Specs |
 | GET/PUT/DELETE | `/spec-chains/:chainId` | Read, change, remove a chain |
 | POST | `/spec-chains` | Create a chain |

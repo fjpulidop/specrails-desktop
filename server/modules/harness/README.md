@@ -78,7 +78,8 @@ and not the agent's, and the tools the agent calls to reach them.
 - [runtime/rail-ports.ts](runtime/rail-ports.ts): the supervisor's ports in the running
   app (`createRailPorts`) and its timer (`startRailSupervisor`).
 - [runtime/rail-view.ts](runtime/rail-view.ts): the rails as the person sees them, one
-  row per Spec built alone. Read-only.
+  row per Spec built alone, what a Spec has used, and how its build goes as the other
+  computers are told it (`specProgress`). Read-only.
 - [runtime/plan-service.ts](runtime/plan-service.ts): a plan, several Intents defined in
   one conversation and held together by a chain the conversation owns.
 - [runtime/chain-service.ts](runtime/chain-service.ts) and
@@ -123,6 +124,13 @@ every question it is asked answers yes at once.
   was delivered. What they held and was published nowhere stays in a branch `…-set-aside-…`.
   The next Spec of a chain goes on in one only while what was delivered on top is not
   merged; after that it gets a checkout of its own.
+
+- What a Spec has worked and spent (`specUsage`) is what its conversation did on the
+  computer that has it; `total` adds what the others did, when they did something. The
+  limits of a Spec count the first: whoever goes on with it on another computer has the
+  whole limit again.
+- How it goes on another computer is what that one says (`SpecOwnership.told`), and never
+  what is known here of a conversation, a delivery or a spending limit of this one.
 
 The Spec itself is in [`../specs/`](../specs/) (`domain/spec-record.ts`).
 

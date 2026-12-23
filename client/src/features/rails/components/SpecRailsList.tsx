@@ -42,8 +42,8 @@ function Row({ rail, elsewhere, onOpen }: { rail: RailRow; elsewhere: BuildView 
           <span className="min-w-0 flex-1 truncate text-strong text-foreground">{rail.title || t('untitled')}</span>
           <span className="num shrink-0 font-mono text-caption text-muted-foreground">#{rail.id}</span>
         </span>
-        <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 text-caption text-muted-foreground">
-          {elsewhere && <BuiltElsewhereMark build={elsewhere} className="flex-1" />}
+        <span className={cn('flex min-w-0 flex-wrap gap-x-3 gap-y-0.5 text-caption text-muted-foreground', elsewhere ? 'items-center' : 'items-baseline')}>
+          {elsewhere && <BuiltElsewhereMark build={elsewhere} short={known} className="max-w-none flex-1 basis-20" />}
           {known ? <RailFacts rail={rail} lineBelow={!!elsewhere} /> : <span className="num shrink-0">{t('criteria.progress', { proven: rail.criteria.proven, total: rail.criteria.total })}</span>}
         </span>
       </button>

@@ -83,7 +83,7 @@ describe('the rails of a project', () => {
       rails = [row({ workingSince, step, spentUsd: 0.5, total: { workedMs: 725_000, spentUsd: 1.75, turns: 4 } })]
       render(<SpecRailsList projectId="p1" />)
       const shown = await screen.findByTestId('spec-rail-row')
-      for (const words of ['Working alone', 'Being built on Studio', 'Step 3 of 7: Put the total in the cart', '1/4 shown', '12m 5s', '$1.75']) expect(shown).toHaveTextContent(words)
+      for (const words of ['Working alone', 'On Studio', 'Step 3 of 7: Put the total in the cart', '1/4 shown', '12m 5s', '$1.75']) expect(shown).toHaveTextContent(words)
       // Its limits count only what is done there, and that is not what is said here.
       expect(shown).not.toHaveTextContent('of 4h')
       tick(3_000)
@@ -122,10 +122,10 @@ describe('the rails of a project', () => {
       render(<SpecRailsList projectId="p1" />)
       const member = await screen.findByTestId('chain-member')
       await waitFor(() => expect(member).toHaveTextContent('Step 3 of 7: Put the total in the cart'))
-      expect(member).toHaveTextContent('Being built on Studio')
+      expect(member).toHaveTextContent('On Studio')
       const { builds } = cloudStore.get()
       act(() => cloudStore.apply({ ...cloudStore.get(), builds: [...builds, { ...builds[0]!, item: { chain: 'K1' }, progress: undefined }] }))
-      expect(member).not.toHaveTextContent('Being built on Studio')
+      expect(member).not.toHaveTextContent('On Studio')
       expect(screen.getByTestId('built-elsewhere-note')).toHaveTextContent('The chain K1 is being built on Studio.')
       tick(11 * 60_000)
       expect(screen.getByTestId('chain-standing')).toHaveTextContent('Last seen 11 minutes ago')

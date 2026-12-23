@@ -38,7 +38,7 @@ function MemberStanding({ projectId, member, chain }: { projectId: string; membe
     <>
       {/* How its rail stands says more than its state: "Delivered" while its checks are still watched would read as done. */}
       <StandingPill state={member.state} standing={member.standing} seen={seen} quiet />
-      {elsewhere && elsewhere.computer.id !== chain?.computer.id && <BuiltElsewhereMark build={elsewhere} />}
+      {elsewhere && elsewhere.computer.id !== chain?.computer.id && <BuiltElsewhereMark build={elsewhere} short />}
     </>
   )
 }

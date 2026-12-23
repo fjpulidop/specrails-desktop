@@ -22,7 +22,7 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 | Who this computer is, whom it trusts, signing in and out | [runtime/session.ts](runtime/session.ts), kept on disk by [runtime/identity-file.ts](runtime/identity-file.ts); which machine it is, by [runtime/machine-id.ts](runtime/machine-id.ts) |
 | Bringing, publishing, opening and leaving a project | [runtime/sync.ts](runtime/sync.ts), remembered in [runtime/store.ts](runtime/store.ts) |
 | What the files say, and making them have what the cloud has | [runtime/documents.ts](runtime/documents.ts) |
-| Whose turn it is, taking over, losing a turn | [runtime/turns.ts](runtime/turns.ts) |
+| Whose turn it is, taking over, losing a turn, what the others say of a Spec | [runtime/turns.ts](runtime/turns.ts) |
 | Rounds, what is shown, what a person can do | [runtime/service.ts](runtime/service.ts) |
 | What two computers changed at once: shown, and decided | [runtime/conflicts.ts](runtime/conflicts.ts) |
 | A project's files as documents, and back | [runtime/project-files.ts](runtime/project-files.ts), [runtime/project-configuration.ts](runtime/project-configuration.ts) (settings, rules, instructions), [runtime/project-rename.ts](runtime/project-rename.ts) (another number), [runtime/portable.ts](runtime/portable.ts) (paths) |
@@ -74,6 +74,15 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   and keeps its branch, and what it had not published becomes conflicts there. A turn is lost by looking
   at who has it, not by being told, and a take-over is written down before it is asked for: a lost
   answer or a restart leaves nothing half done.
+- **How a build goes** (`SpecDocument.progress`, [spec-progress.ts](../specs/domain/spec-progress.ts)) travels in the Spec's
+  document, one part for each computer that worked on it. Only the computer that builds writes its part, from
+  its conversation (`specProgress` of `harness`), and the part changes only when something happens: a turn starts or
+  ends, the step of the plan moves, it waits, it delivers. It says since when its agent works, never for how long, so
+  the clock publishes nothing. `index.ts` asks for a round when one of those happens, at most every 4 s for a project
+  (`paced`). Whoever loses the turn leaves its part as it was published; a part of somebody this computer was in
+  the account before is this computer's. The others read it through `SpecOwnership.told`, and the window through
+  `CloudView.builds`; the windows are told that one Spec changed, not the board. A computer that has not been seen
+  for `GONE_AFTER_MS` counts for what it did, not for what it was doing.
 - **A failure is of one thing.** A project whose files cannot be used, or a document that cannot be put
   in them, waits by itself and says so (`SyncProblem.detail` begins with the name of the project). The
   rest of its profile, and the other profiles, go on.

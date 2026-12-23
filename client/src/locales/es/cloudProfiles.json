@@ -234,6 +234,7 @@
   },
   "elsewhere": {
     "mark": "Construyéndose en {{computer}}",
+    "on": "En {{computer}}",
     "seen": "Visto {{when}}",
     "waitsForYou": "Te espera en {{computer}}",
     "noteSpec": "Esta Spec se está construyendo en {{computer}}. Aquí puedes leerla; para cambiarla, ve allí o sigue en este ordenador.",
