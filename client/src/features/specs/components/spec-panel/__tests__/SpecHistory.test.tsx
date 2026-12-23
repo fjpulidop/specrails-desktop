@@ -17,7 +17,7 @@ const line = (over: Partial<HistoryLine> = {}): HistoryLine => ({ id: 'one', at:
 const view = (changes: HistoryLine[], over: Partial<HistoryView> = {}): HistoryView => ({ changes, total: changes.length, older: 0, unexplained: false, next: null, ...over })
 const preview = (over: Partial<BringBackPreview> = {}): BringBackPreview => ({
   way: 'intent', line: line(), version: { title: 'Export customers', criteria: [{ id: 'C1', text: 'There is a button.', kind: 'checkable' }] }, now: { title: 'Export', criteria: [{ id: 'C1', text: 'There is a button.', kind: 'judgement' }] },
-  after: { title: 'Export customers' }, changes: ['title', 'criteria'], stays: [], expect: 'mark-1', jira: [], ...over,
+  after: { title: 'Export customers' }, differs: ['title', 'criteria'], changes: ['title', 'criteria'], stays: [], expect: 'mark-1', jira: [], ...over,
 })
 
 interface Asked { method: string; path: string; body?: unknown }

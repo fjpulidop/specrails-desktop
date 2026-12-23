@@ -75,7 +75,7 @@ export function specHistoryOps(target: Target) {
   const read = async (ctx: V2CallContext, args: Row): Promise<unknown> => {
     const { ref, path } = place(ctx, args), { after, version } = optionsOf(args), t = ctx.v2.t
     if (version !== undefined) {
-      const seen = await look(ctx, args), refused = refusedWords(ctx, seen), differs = fieldsOf(ctx, seen.way === 'new' ? seen.changes : [...(Array.isArray(seen.changes) ? seen.changes : []), ...(Array.isArray(seen.stays) ? seen.stays : [])])
+      const seen = await look(ctx, args), refused = refusedWords(ctx, seen), differs = fieldsOf(ctx, seen.differs)
       return result({ ref, line: seen.line, version: seen.version, now: seen.now, bringBack: { way: seen.way, changes: seen.changes, stays: seen.stays, jira: seen.jira, ...(refused ? { refused } : {}) } }, {
         summary: [t('specs.summary.version', { ref, when: whenOf(seen.line) }), differs ? t('specs.version.differs', { fields: differs }) : ''].filter(Boolean).join(' '),
         untrusted: untrusted('/data/version', '/data/now', ...LINE.map((part) => `/data/line${part}`)),

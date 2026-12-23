@@ -101,6 +101,11 @@ export function canonical(value: unknown): string {
 export function changedFields(before: SpecDefinition | null, after: SpecDefinition | null): DefinitionField[] {
   return DEFINITION_FIELDS.filter(field => canonical(before?.[field]) !== canonical(after?.[field]) && (before?.[field] !== undefined || (after?.[field] !== undefined && after[field] !== '')))
 }
+/** The fields in which two versions do not say the same to who reads them. A criterion that came back may have another id. */
+export function differingFields(a: SpecDefinition, b: SpecDefinition): DefinitionField[] {
+  const said = ({ criteria }: SpecDefinition): string => canonical(criteria?.map(({ text, kind }) => [text, kind]))
+  return changedFields(a, b).filter(field => field !== 'criteria' || said(a) !== said(b))
+}
 
 /** What happened to a Spec between two versions of its record, when it is something a person would look for. */
 export function whatHappened(before: SpecRecord, after: SpecRecord): { op: SpecChangeOperation; changed?: string[]; ref?: string } | null {

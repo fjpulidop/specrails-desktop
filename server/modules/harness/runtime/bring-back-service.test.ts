@@ -1,6 +1,7 @@
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
+import { gzipSync } from 'zlib'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { initDb, type DbInstance } from '../../../db'
 import { FakeOwnership } from '../__fixtures__/fake-ownership'
@@ -158,6 +159,13 @@ describe('a saved Spec', () => {
 })
 
 describe('a card without a Spec', () => {
+  it('says the same as now while nothing changed, in whatever order it was written', () => {
+    const id = card({ intent: { problem: 'Nobody can.', outcome: 'They can.', hypothesis: 'It is used.', successSignals: [], affects: [], constraints: [], openQuestions: [] } })
+    expect(bringBackPreview(env, history, id, lines(id)[0]!.id)).toMatchObject({ differs: [], refused: { code: 'nothing-to-bring-back' } })
+    mutateStore(PERSON, env.ticketStorePath, store => { store.tickets[String(id)]!.title = 'Other' })
+    expect(bringBackPreview(env, history, id, lines(id)[1]!.id, true)).toMatchObject({ way: 'new', differs: ['title'] })
+  })
+
   it('is edited, and stays without one', () => {
     const id = card({ labels: ['a'], assignee: 'me', nonGoals: ['Nothing else.'] }), first = lines(id)[0]!.id
     mutateStore(PERSON, env.ticketStorePath, store => { Object.assign(store.tickets[String(id)]!, { title: 'Other', description: 'Other text', priority: 'low', labels: [], assignee: null, nonGoals: undefined, status: 'in_progress' }) })
@@ -193,6 +201,17 @@ describe('it is not done', () => {
     const again = bringBackPreview(env, history, id, first).expect
     change(id, (record, at) => saveSpec({ ...acceptCriteria(record, undefined, at), readerSeen: { body: '', criteria: {}, fullAt: at }, marks: [] }, at))
     expect(refusal(() => bringBack(PERSON, env, history, id, first, again))).toBe('changed-since')
+  })
+
+  it('when the computer that told that version says something else in its place since the person looked', () => {
+    const id = card(), UID = '11111111-1111-4111-8111-111111111111', THEIRS = '22222222-2222-4222-8222-222222222222', line = '44444444-4444-4444-8444-444444444444', names = { sharedOf: (id: string) => id, localOf: (id: string) => id, standing: () => '', text: (_: number, text: string) => text }
+    history.documents({ key: '33333333-3333-4333-8333-333333333333', name: 'Mac' }, names, [{ id, createdAt: ticket(id).created_at, uid: UID }], () => [])
+    const tell = (description: string) => history.take({ uid: UID, computer: THEIRS }, null, { computer: THEIRS, name: 'PC', older: 0, forgotten: [], cleared: {}, entries: gzipSync(JSON.stringify([{ id: line, at: '2026-12-22T10:00:01.000Z', actor: 'person', via: 'app', op: 'edited', changed: ['description'], content: { title: 'Export invoices', description } }])).toString('base64') }, names)
+    tell('What the person read'); const { expect: seen, version } = bringBackPreview(env, history, id, line)
+    tell('Something else')
+    expect(version.description).toBe('What the person read')
+    expect(refusal(() => bringBack(PERSON, env, history, id, line, seen))).toBe('changed-since')
+    expect(ticket(id).description).toBe('As a file')
   })
 
   it('by anybody but the person', () => {

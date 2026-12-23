@@ -11,7 +11,7 @@ import { ConfirmDialog } from '../../../../components/ui/confirm-dialog'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../../components/ui/dialog'
 import { LoadError } from '../../../../components/ui/load-error'
 import { absoluteTime } from '../../../../lib/relative-time'
-import { differingFields, type BringBackPreview, type HistoryLine } from '../../lib/spec-history'
+import type { BringBackPreview, HistoryLine } from '../../lib/spec-history'
 import { SpecRefusal, specApi } from '../../lib/spec-record-api'
 import { useBuildableRepositories } from './SpecRepositories'
 import { useSpecAction } from './spec-actions'
@@ -44,7 +44,7 @@ export function SpecVersionDialog({ projectId, specId, line, caption, readOnly, 
   })
   const forget = (): void => void run('forget-version', async () => { await specApi.forgetVersion(projectId, specId, line.id); over.current = true })
 
-  const fields = preview ? differingFields(preview.version, preview.now) : [], makesNew = preview?.way === 'new'
+  const fields = preview?.differs ?? [], makesNew = preview?.way === 'new'
   // Said once: that nothing differs is already why it cannot come back.
   const refused = preview && (fields.length || preview.refused?.code !== 'nothing-to-bring-back') ? refusedWords(t, preview) : ''
   return (

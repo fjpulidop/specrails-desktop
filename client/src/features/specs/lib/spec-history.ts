@@ -53,6 +53,8 @@ export interface BringBackPreview {
   version: SpecVersion
   now: SpecVersion
   after: SpecVersion
+  /** In what that version and now are not the same. */
+  differs: SpecVersionField[]
   changes: SpecVersionField[]
   /** What of that version does not come back. */
   stays: SpecVersionField[]
@@ -61,13 +63,4 @@ export interface BringBackPreview {
   refused?: { code: string; detail: string }
   /** What is changed in its Jira issue too. */
   jira: SpecVersionField[]
-}
-
-/** The fields in which two versions do not say the same. A criterion that came back may have another id. */
-export function differingFields(a: SpecVersion, b: SpecVersion): SpecVersionField[] {
-  const said = (version: SpecVersion, field: SpecVersionField): string => {
-    const value = field === 'criteria' ? version.criteria?.map(({ text, kind }) => [text, kind]) : version[field]
-    return value === undefined || value === '' || (Array.isArray(value) && !value.length) ? '' : JSON.stringify(value)
-  }
-  return FIELDS.filter((field) => said(a, field) !== said(b, field))
 }

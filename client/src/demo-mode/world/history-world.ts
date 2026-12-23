@@ -4,9 +4,9 @@
  * What a change is, what a version says and how the criteria of a saved Spec go back are the server's own rules
  * (`server/modules/specs/domain/spec-history.ts`); here they are kept in memory instead of in the project's database.
  */
-import { changedFields, criteriaSteps, definitionOf, whatHappened, type DefinitionField } from '../../../../server/modules/specs/domain/spec-history'
+import { changedFields, criteriaSteps, definitionOf, differingFields, whatHappened, type DefinitionField } from '../../../../server/modules/specs/domain/spec-history'
 import { MOST_CRITERIA, SpecRecordError, activeCriteria, amend, newIntent, proposeIntent, type SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
-import { differingFields, type BringBackPreview, type BringBackWay, type HistoryLine, type HistoryView, type SpecVersion } from '../../features/specs/lib/spec-history'
+import type { BringBackPreview, BringBackWay, HistoryLine, HistoryView, SpecVersion } from '../../features/specs/lib/spec-history'
 import { demoHash, specWorld } from './spec-world'
 
 type Line = Omit<HistoryLine, 'kept' | 'current'> & { said?: SpecVersion }
@@ -61,7 +61,7 @@ export const historyWorld = {
       if (way !== 'new' && !differingFields(now, after).length) refused = { code: 'nothing-to-bring-back', detail: 'The Spec already says that.' }
     } catch (error) { if (!(error instanceof SpecRecordError)) throw error; refused = { code: error.code, detail: error.message } }
     const changes: DefinitionField[] = way === 'new' ? changedFields(null, after) : differingFields(now, after)
-    return { way, line, version, now, after, changes, stays: differingFields(version, after), expect: demoHash(JSON.stringify([way, record.state, now])), jira: [], ...(refused ? { refused } : {}) }
+    return { way, line, version, now, after, differs: differingFields(version, now), changes, stays: differingFields(version, after), expect: demoHash(JSON.stringify([way, record.state, now])), jira: [], ...(refused ? { refused } : {}) }
   },
   /** `add`: puts a new Intent on the board, with the number `free`. */
   bringBack(id: number, change: string, expect: string, asNew: boolean, free: number, add: (record: SpecRecord) => void): { way: BringBackWay; id: number } {

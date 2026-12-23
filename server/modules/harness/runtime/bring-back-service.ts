@@ -10,7 +10,7 @@
  * does it only while that is still so.
  */
 import { createHash } from 'crypto'
-import { canonical, changedFields, criteriaSteps, definitionOf, type ChangeAuthor, type CriterionStep, type DefinitionField, type SpecDefinition } from '../../specs/domain/spec-history'
+import { canonical, changedFields, criteriaSteps, definitionOf, differingFields, type ChangeAuthor, type CriterionStep, type DefinitionField, type SpecDefinition } from '../../specs/domain/spec-history'
 import { validateSpecIntent } from '../../specs/domain/intent'
 import { validateNonGoals } from '../../specs/domain/non-goals'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
@@ -32,10 +32,12 @@ export interface BringBackPreview {
   /** What the Spec says now, and what it (or the new Intent) would say. */
   now: SpecDefinition
   after: SpecDefinition
+  /** In what that version and now are not the same. */
+  differs: DefinitionField[]
   /** What changes, and what of that version does not come back. */
   changes: DefinitionField[]
   stays: DefinitionField[]
-  /** What it was made on: `bringBack` asks for it. */
+  /** What it was made on, that version too: the computer that tells it may say something else later. `bringBack` asks for it. */
   expect: string
   /** Why it cannot be done now. */
   refused?: { code: SpecRecordError['code']; detail: string }
@@ -45,12 +47,6 @@ export interface BroughtBack { way: BringBackWay; ticket: Ticket; record?: SpecR
 const isOver = ({ state }: SpecRecord): boolean => state === 'closed' || state === 'discarded'
 /** What a card without a Spec said: its text is not the one of a Spec. */
 const isOfCard = (said: SpecDefinition): boolean => said.description !== undefined || (said.intent !== undefined && said.problem === undefined && said.outcome === undefined && !said.criteria?.length)
-/** Whether a field says the same. A criterion that comes back may have another id. */
-const says = (field: DefinitionField, a: SpecDefinition, b: SpecDefinition): boolean => {
-  const of = (said: SpecDefinition): unknown => field === 'criteria' ? said.criteria?.map(({ text, kind }) => [text, kind]) : said[field]
-  return canonical(of(a)) === canonical(of(b))
-}
-const differing = (a: SpecDefinition, b: SpecDefinition): DefinitionField[] => changedFields(a, b).filter(field => !says(field, a, b))
 
 interface Step { way: BringBackWay; now: { definition: SpecDefinition; createdAt: string }; line: HistoryLine; version: SpecDefinition; expect: string; onCard: (ticket: Ticket) => void; onRecord: (record: SpecRecord, at: string) => SpecRecord; refused?: SpecRecordError }
 
@@ -84,7 +80,7 @@ function stepOf(env: SpecRecordsEnv, history: SpecHistory, id: number, change: s
   if (!found) throw new SpecRecordError('unknown-version', 'What the Spec said then is not kept here.')
   const { line, content: version } = found, { record, persisted } = loadSpec(env, id)
   const way = asNew || isOver(record) ? 'new' : record.state !== 'intent' ? 'amendments' : persisted || !isOfCard(version) ? 'intent' : 'card'
-  const step: Step = { way, now, line, version, onCard: () => {}, onRecord: record => record, expect: createHash('sha256').update(canonical([way, now.createdAt, record.state, now.definition])).digest('hex') }
+  const step: Step = { way, now, line, version, onCard: () => {}, onRecord: record => record, expect: createHash('sha256').update(canonical([way, now.createdAt, record.state, now.definition, version])).digest('hex') }
   if (way === 'card') step.onCard = ticket => {
     const title = normalizeSpecTitle(version.title), tooLong = specDescriptionError(version.description), here = env.repositories?.()
     if (tooLong) throw new SpecRecordError('too-long', tooLong)
@@ -120,10 +116,10 @@ export function bringBackPreview(env: SpecRecordsEnv, history: SpecHistory, id: 
   let after = now.definition, refused = step.refused
   if (!refused) try {
     after = outcomeOf(env, id, step)
-    if (way !== 'new' && !differing(now.definition, after).length) refused = new SpecRecordError('nothing-to-bring-back', 'The Spec already says that.')
+    if (way !== 'new' && !differingFields(now.definition, after).length) refused = new SpecRecordError('nothing-to-bring-back', 'The Spec already says that.')
   } catch (error) { if (!(error instanceof SpecRecordError)) throw error; refused = error }
   return {
-    way, line, version, now: now.definition, after, expect, changes: way === 'new' ? changedFields(null, after) : differing(now.definition, after), stays: differing(version, after),
+    way, line, version, now: now.definition, after, expect, differs: differingFields(version, now.definition), changes: way === 'new' ? changedFields(null, after) : differingFields(now.definition, after), stays: differingFields(version, after),
     ...(refused ? { refused: { code: refused.code, detail: refused.message } } : {}),
   }
 }
