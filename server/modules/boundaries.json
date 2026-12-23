@@ -68,6 +68,7 @@
         "../../../util/local-day",
         "./ai-invocations",
         "./spend-categories",
+        "./spend-periods",
         "./spending",
         "./spent-elsewhere"
       ],
@@ -97,6 +98,11 @@
       "runtime/spend-categories.ts": [
         "./ai-invocations"
       ],
+      "runtime/spend-periods.ts": [
+        "../../../types",
+        "../../../util/local-day",
+        "./spent-elsewhere"
+      ],
       "runtime/spend-sums.ts": [
         "../../../db",
         "../domain/spend-sum",
@@ -107,6 +113,7 @@
         "../../../db",
         "./ai-invocations",
         "./spend-categories",
+        "./spend-periods",
         "./spent-elsewhere"
       ],
       "runtime/spent-elsewhere.ts": [
