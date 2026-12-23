@@ -41,6 +41,8 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 | The folder of the copies: whether it serves, what is in it, a free name, clones that were cut | [runtime/clone-folders.ts](runtime/clone-folders.ts) |
 | What this computer lacks for the projects of a profile | [runtime/missing.ts](runtime/missing.ts), looked for by [cloud-profiles-equipment.ts](../../cloud-profiles-equipment.ts) |
 | What the person can ask another computer to do: the list, the shape of each one, what says that it is still as it was seen, the reasons of a refusal | [domain/orders.ts](domain/orders.ts) (pure, it runs in a browser too) |
+| Whether a computer can be asked, what the person has in front of each kind, and what each kind carries | [domain/asking.ts](domain/asking.ts) (pure, for the window, MCP and a phone) |
+| What becomes of what was asked: its number, what each word of the server and each answer changes, when it is too late | [domain/order-state.ts](domain/order-state.ts) (pure, for this computer and a phone) |
 | Attending to what comes, step by step | [runtime/order-runner.ts](runtime/order-runner.ts) |
 | What goes, its number, its answer and taking it back | [runtime/order-sender.ts](runtime/order-sender.ts) |
 | Which routes of the app each one is | [runtime/order-kinds.ts](runtime/order-kinds.ts) |
@@ -54,7 +56,7 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 | Composition | [cloud-profiles-setup.ts](../../cloud-profiles-setup.ts), started in [index.ts](../../index.ts) |
 | Jira, which neither changes nor is told about what another computer builds | [jira-sync-manager.ts](../../jira/jira-sync-manager.ts) |
 | Window | [client feature](../../../client/src/features/cloud-profiles/) |
-| Reading the profiles from a phone, without a computer | [companion-cloud](../../../client/src/companion-cloud/README.md), which runs [domain/](domain/) and the MCP tools in Companion's page: what changes here in a document, its shape or its encryption changes there too, and Companion needs a new build |
+| Reading the profiles from a phone and asking the computers from it, without one at hand | [companion-cloud](../../../client/src/companion-cloud/README.md), which runs [domain/](domain/) and the MCP tools in Companion's page: what changes here in a document, its shape or its encryption changes there too, and Companion needs a new build |
 | MCP v2 parity | `specrails_projects`, action `profiles` ([cloud.ts](../../mcp/v2/core/cloud.ts)) |
 
 ## How it works

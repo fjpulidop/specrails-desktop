@@ -1,4 +1,5 @@
 import type { CloudErrorCode, CloudView, ComputerView, MissionAsk, OrderRequest, OrderView } from '../../../modules/cloud-profiles/domain/contract'
+import { whyNotAsked } from '../../../modules/cloud-profiles/domain/asking'
 import { ORDER_KINDS, ORDER_LIMITS, isLaunch, lifeOf, type OrderKind } from '../../../modules/cloud-profiles/domain/orders'
 import type { ProjectRow } from '../../../desktop-db'
 import { apiCall } from '../../tools/types'
@@ -38,10 +39,6 @@ const rows = (value: unknown): Row[] => Array.isArray(value) ? value.map(asRecor
 const enc = encodeURIComponent
 const refKinds = (kind: OrderKind): Array<'spec' | 'chain' | 'mission'> => kind === 'check' ? ['spec', 'chain'] : [kind.split('.')[0] as 'spec' | 'chain' | 'mission']
 
-/** Why that computer would not do it, as far as is known here; null: it can be asked. */
-export function whyNotAsked({ compared, there }: Pick<ComputerView, 'compared' | 'there'>, cloudProjectId?: string): 'notCompared' | 'older' | 'notAccepting' | 'noProject' | null {
-  return !compared ? 'notCompared' : !there ? 'older' : !there.accepts ? 'notAccepting' : cloudProjectId && !there.projects.includes(cloudProjectId) ? 'noProject' : null
-}
 /** What is asked, in words: `Build Spec #7 «Export»`. */
 export function orderWords(ctx: V2CallContext, { kind, item, title }: Pick<OrderView, 'kind' | 'item' | 'title'>, titled: CloudTools['titled']): string {
   const t = ctx.v2.t

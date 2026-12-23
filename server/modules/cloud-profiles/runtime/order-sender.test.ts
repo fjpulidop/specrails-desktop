@@ -159,6 +159,11 @@ describe('what becomes of it', () => {
     const { id } = await send()
     await sender.hear([{ id, to: studio.id, state: 'answered', reply: null, expiresAt: 0 }])
     expect(ledger.find('out', id)).toMatchObject({ state: 'refused', reply: { code: 'not_opened' } })
+    // Only the server has said it: what that computer says of it counts, if it says something after all.
+    await sender.hear([{ id, to: studio.id, state: 'cancelled', reply: null, expiresAt: 0 }])
+    expect(stateOf(id)).toBe('refused')
+    await sender.hear([await answer(id, { v: 1, state: 'done' })])
+    expect(stateOf(id)).toBe('done')
   })
   it('raises the number when that computer had a higher one', async () => {
     const { id } = await send()
