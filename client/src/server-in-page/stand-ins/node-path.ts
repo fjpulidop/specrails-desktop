@@ -1,4 +1,4 @@
-/** `path` for the server's code in the demo's page: its computer has POSIX paths. */
+/** `path` for the server's code in a page: its computer has POSIX paths. */
 export const sep = '/'
 export const isAbsolute = (path: string): boolean => path.startsWith('/')
 export function normalize(path: string): string {
