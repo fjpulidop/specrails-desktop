@@ -3,8 +3,9 @@
  * it with the same functions as Desktop. The server can lie: each test changes what it needs in what is here.
  */
 import { gzipSync } from 'node:zlib'
-import { createKeyPair, createProfileKey, enteringLetters, firstKeys, keyId, lettersBetween, nextKeys, profileCipher, sealProfileKeys, type KeyPair, type ProfileKeys } from '../../../../server/modules/cloud-profiles/domain/encryption'
+import { createKeyPair, createProfileKey, enteringLetters, firstKeys, keyId, lettersBetween, nextKeys, openOrder, profileCipher, sealProfileKeys, sealReply, type KeyPair, type ProfileKeys } from '../../../../server/modules/cloud-profiles/domain/encryption'
 import type { Json } from '../../../../server/modules/cloud-profiles/domain/contract'
+import { readOrder, writeReply, type Order, type OrderReply } from '../../../../server/modules/cloud-profiles/domain/orders'
 import { LAPTOP, NOW, STUDIO } from './documents'
 
 const base64 = (bytes: Uint8Array): string => btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''))
@@ -20,13 +21,16 @@ export interface Profile {
   /** What each record comes from, by its name: each writing adds one. */
   writes: Map<string, Record<string, number>>
 }
+/** In the mailbox of a computer. `changed`: the server's own count, by which it says what is new. */
+export interface Mail { id: string; from: string; to: string; urgent: boolean; state: 'waiting' | 'taken' | 'answered' | 'cancelled'; body: string; reply: string | null; expiresInMs: number; changed: number }
 export const PROFILE_ID = '99999999-9999-4999-8999-999999999999', SERVER = 'https://cloud.example'
 
 export async function createAccount({ page = 1000 }: { page?: number } = {}) {
   const account = { id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', name: 'Ana' }
   const computers = new Map<string, Computer>(), phones: Phone[] = [], profiles = new Map<string, Profile>(), codes = new Map<string, { challenge: string; redirectUri: string }>()
   const requests: Array<{ method: string; path: string; headers: Record<string, string>; body: unknown }> = []
-  let clock = NOW, tags = 0, isDown = false, answering: ((path: string, answer: unknown) => unknown) | null = null
+  const mail = new Map<string, Mail>(), replies = new Map<string, number>()
+  let features: string[] | undefined = ['orders', 'keys', 'phones'], counted = 0, clock = NOW, tags = 0, isDown = false, answering: ((path: string, answer: unknown) => unknown) | null = null
   for (const [id, name, platform] of [[STUDIO, 'Studio', 'darwin'], [LAPTOP, 'Laptop', 'win32']] as const) computers.set(id, { id, name, platform, keys: await createKeyPair(), state: 'approved', seenAt: NOW - 1000 })
 
   function advance(profile: Profile): number { profile.seq++; profile.tags.set(profile.seq, `t${++tags}`); return profile.seq }
@@ -42,7 +46,9 @@ export async function createAccount({ page = 1000 }: { page?: number } = {}) {
   }
 
   const world = {
-    account, computers, phones, profiles, requests, codes,
+    account, computers, phones, profiles, requests, codes, mail,
+    /** What the server says that it knows how to do. Undefined: it says nothing, as one from before. */
+    knows(what: string[] | undefined): void { features = what },
     phone: (): Phone => phones.at(-1)!,
     /** The server does not answer. */
     down(down = true): void { isDown = down },
@@ -88,6 +94,28 @@ export async function createAccount({ page = 1000 }: { page?: number } = {}) {
     /** The person says yes on a computer, which gives the keys. */
     async letIn(by = STUDIO): Promise<void> { world.phone().state = 'approved'; for (const profile of profiles.values()) if (profile.keys.version > 1) await world.give(profile, by) },
 
+    /** An order, as the computer that it is for opens it. Null: it does not open there, or is not one. */
+    async opened(id: string, by = mail.get(id)!.to): Promise<Order | null> {
+      const { from, body } = mail.get(id)!, phone = phones.find(one => one.id === from) ?? world.phone()
+      try { return readOrder(await openOrder(bytes(body), { ...computers.get(by)!.keys, id: by }, { id: from, publicKey: bytes(phone.publicKey) }, { accountId: account.id, orderId: id })) } catch { return null }
+    },
+    /** What a computer answers, sealed. `about`: the order that it is sealed for, when it is not that one. */
+    async sealed(id: string, reply: OrderReply | Uint8Array, { by = mail.get(id)!.to, n = (replies.get(id) ?? 0) + 1, about = id }: { by?: string; n?: number; about?: string } = {}): Promise<string> {
+      const phone = world.phone()
+      replies.set(id, n)
+      return base64(await sealReply(reply instanceof Uint8Array ? reply : writeReply(reply), { ...computers.get(by)!.keys, id: by }, { id: phone.id, publicKey: bytes(phone.publicKey) }, { accountId: account.id, orderId: about }, n))
+    },
+    take(id: string): void { Object.assign(mail.get(id)!, { state: 'taken', changed: ++counted }) },
+    /** The computer says it, and the server keeps it. */
+    async answer(id: string, reply: OrderReply, how: { by?: string; n?: number; about?: string } = {}): Promise<void> {
+      const sealed = await world.sealed(id, reply, how)
+      Object.assign(mail.get(id)!, { state: reply.state === 'running' ? 'taken' : 'answered', reply: sealed, changed: ++counted })
+    },
+    /** The mailbox is another one, which counts from the beginning. */
+    emptyMail(): void { mail.clear(); counted = 0 },
+    /** The server says something else of it. */
+    mark(id: string, change: Partial<Mail>): void { Object.assign(mail.get(id)!, change, { changed: ++counted }) },
+
     /** What the browser brings back after signing in at `address`. */
     signedIn(address: string): string {
       const query = new URL(address).searchParams, code = `code-${codes.size}`
@@ -118,14 +146,34 @@ export async function createAccount({ page = 1000 }: { page?: number } = {}) {
     const phone = phones.find(({ token }) => headers.Authorization === `Bearer ${token}`)
     if (!phone) throw new Refusal(401, 'signed_out')
     if (path === '/me' && method === 'GET') return {
-      account, device: { id: phone.id, state: phone.state, kind: 'phone' }, features: ['orders', 'keys', 'phones'], recovery: null,
+      account, device: { id: phone.id, state: phone.state, kind: 'phone' }, ...(features ? { features } : {}), recovery: null,
       ...(phone.state === 'pending' ? { approvers: [...computers.values()].filter(({ state }) => state === 'approved').map(({ id, name, keys }) => ({ id, name, publicKey: base64(keys.publicKey) })) } : {}),
     }
     if (method === 'DELETE' && path === `/devices/${phone.id}`) { phones.splice(phones.indexOf(phone), 1); return undefined }
     if (phone.state !== 'approved') throw new Refusal(403, 'device_pending')
+    const order = /^\/orders\/([^/]+)$/.exec(path)?.[1]
+    if (path === '/orders' && method === 'POST') {
+      const { id, to, urgent, body: sealed, expiresInMs } = body as unknown as Mail, before = mail.get(id)
+      if (before) { if (before.from !== phone.id || before.body !== sealed || before.to !== to) throw new Refusal(409, 'order_exists'); return { id, state: before.state, expiresAt: 0 } }
+      if (computers.get(to)?.state !== 'approved') throw new Refusal(404, 'not_found')
+      if (expiresInMs < 60_000 || expiresInMs > 24 * 3_600_000) throw new Refusal(400, 'bad_request')
+      if ([...mail.values()].filter(one => one.state === 'waiting' && one.to === to && one.from === phone.id && !one.urgent).length >= 10 && !urgent) throw new Refusal(429, 'too_many_orders')
+      mail.set(id, { id, from: phone.id, to, urgent, state: 'waiting', body: sealed, reply: null, expiresInMs, changed: ++counted })
+      return { id, state: 'waiting', expiresAt: 0 }
+    }
+    if (order && method === 'DELETE') {
+      const mine = mail.get(order)
+      if (mine?.from !== phone.id) throw new Refusal(404, 'not_found')
+      if (mine.state === 'waiting') Object.assign(mine, { state: 'cancelled', changed: ++counted })
+      return { cancelled: mine.state === 'cancelled' }
+    }
+    if (path === '/orders' && method === 'GET') {
+      const from = Math.max(Number(query.get('since')), Number(query.get('after') ?? 0)), later = [...mail.values()].filter(one => one.from === phone.id && one.changed > from).sort((a, b) => a.changed - b.changed), sent = later.slice(0, Math.min(50, page))
+      return { waiting: [], sent: sent.map(({ id, to, urgent, state, reply, changed }) => ({ id, to, urgent, state, reply, createdAt: NOW, expiresAt: NOW, changedAt: changed })), since: sent.at(-1)?.changed ?? from, more: later.length > sent.length }
+    }
     if (method !== 'GET') throw new Refusal(403, 'computers_only')
     if (path === '/devices') return { devices: [...[...computers.values()].map(({ keys, ...computer }) => ({ ...computer, kind: 'computer', publicKey: base64(keys.publicKey) })), ...phones.map(({ id, name, publicKey, state }) => ({ id, name, publicKey, state, kind: 'phone', platform: 'web', seenAt: clock }))] }
-    if (path === '/profiles') return { mail: 0, profiles: await Promise.all([...profiles.values()].map(async ({ id, name, keys, format, seq, tags: known, envelopes }) => ({
+    if (path === '/profiles') return { mail: null, profiles: await Promise.all([...profiles.values()].map(async ({ id, name, keys, format, seq, tags: known, envelopes }) => ({
       id, format, keyVersion: keys.version, keyId: await keyId(id, keys), seq, tag: known.get(seq), role: 'owner', sealedName: base64(await (await profileCipher(id, keys)).sealName(name)), sealedKey: null, sealedBy: null, ...envelopes.get(phone.id),
     }))) }
     const profile = profiles.get(/^\/profiles\/([^/]+)\/changes$/.exec(path)?.[1] ?? '')

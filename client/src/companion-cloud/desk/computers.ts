@@ -5,14 +5,16 @@
 import { GONE_AFTER_MS, type BuildView, type CloudView } from '../../../../server/modules/cloud-profiles/domain/contract'
 import type { Buildable, SpecOwnership, ToldOfSpec } from '../../../../server/modules/specs/domain/spec-ownership'
 import { progressOn, readProgress, totalProgress, whatItDid } from '../../../../server/modules/specs/domain/spec-progress'
+import { lastSaid, type ComputerSays } from '../../../../server/modules/cloud-profiles/runtime/computer-documents'
 import type { MissionElsewhere } from '../../../../server/modules/agents/runtime/mission-home'
+import type { Held } from '../copy'
 import type { KnownComputer } from '../session'
 import type { DeskProject, Projects } from './projects'
 
 const NOBODY = { claim: async () => { throw new Error('a phone builds nothing') }, confirm: async () => { throw new Error('a phone builds nothing') }, publish: () => undefined }
 
 export function createComputers(projects: Projects, now: () => number = Date.now) {
-  let known = new Map<string, KnownComputer>()
+  let known = new Map<string, KnownComputer>(), says = new Map<string, ComputerSays | null>()
 
   /** It is not in the account any more. */
   const hasLeft = (id: string): boolean => !known.has(id)
@@ -32,8 +34,14 @@ export function createComputers(projects: Projects, now: () => number = Date.now
   }
 
   return {
-    put(computers: readonly KnownComputer[]): void { known = new Map(computers.map(computer => [computer.id, computer])) },
-    nameOf, isGone,
+    /** `documents`: what there is in every profile. */
+    put(computers: readonly KnownComputer[], documents: readonly Held[]): void {
+      known = new Map(computers.map(computer => [computer.id, computer]))
+      says = new Map(computers.map(({ id }) => [id, lastSaid(documents.flatMap(({ name, content, changedAt }) => name === `computer/${id}` ? [{ at: changedAt, ...content as unknown as ComputerSays }] : []))]))
+    },
+    nameOf, isGone, holderOf,
+    /** What one says of itself. Null: nothing, as one with an older version. */
+    saysOf: (id: string): ComputerSays | null => says.get(id) ?? null,
     ownershipOf: (project: DeskProject): SpecOwnership => ({
       ...NOBODY,
       builds: () => false,
@@ -51,7 +59,7 @@ export function createComputers(projects: Projects, now: () => number = Date.now
     },
     /** Which computer has a mission, as the row of a mission says it (`agents/runtime/mission-home.ts`). */
     homeOf: (home: string, workingSince: string | undefined): MissionElsewhere => ({ computerId: home, name: nameOf(home), ...(workingSince ? { workingSince, ...(isGone(home) ? { gone: true as const } : {}) } : {}) }),
-    /** As `GET /cloud` tells it. What the person is asked about their computers (collisions, one that wants to come in) is for a computer to ask. */
+    /** As `GET /cloud` tells it. What the person is asked about their computers (collisions, one that wants to come in) is for a computer to ask, and what is asked of them from here has its own calls (`orders.ts`). */
     view(account: string): CloudView {
       const builds = projects.all().flatMap(project => {
         const build = (item: Buildable): BuildView[] => {
@@ -64,7 +72,7 @@ export function createComputers(projects: Projects, now: () => number = Date.now
       })
       const profiles = new Map(projects.all().map(({ profile }) => [profile.id, profile]))
       return {
-        enabled: true, session: 'in', account: { name: account }, approvers: [], recovery: { exists: true }, untrusted: [], active: 'all', opening: null, conflicts: [], recent: [],
+        enabled: true, session: 'in', account: { name: account }, approvers: [], recovery: { exists: true }, untrusted: [], active: 'all', opening: null, orders: { ready: false, from: [], sent: [] }, conflicts: [], recent: [],
         computers: [...known.values()].map(({ id, name, platform, lastSeenAt }) => ({ id, name, platform, state: 'approved' as const, here: false, lastSeenAt })),
         left: [...new Set(builds.map(({ computer }) => computer.id))].filter(hasLeft),
         profiles: [...profiles.values()].map(({ id, name }) => ({ id, name, sync: { state: 'synced' as const, at: null, pending: 0 } })),

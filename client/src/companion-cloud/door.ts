@@ -3,17 +3,22 @@
  * speak as the app and a paired Desktop do: the same frames, and the same answers of the same tools.
  *
  * It keeps the keys and opens the records. The app gets words and answers, and never a key, a token or a sealed record.
+ *
+ * It changes nothing by itself. What the person decides leaves as an order, sealed to the one computer that does it (`orders.ts`).
  */
 import { SUPPORTED_LANGS } from '../../../server/mcp/v2/core/lang'
 import { FORMAT, parseDocumentName } from '../../../server/modules/cloud-profiles/domain/contract'
+import { ORDER_KINDS } from '../../../server/modules/cloud-profiles/domain/orders'
 import { CloudRefusal, CloudUnreachable } from '../../../server/modules/cloud-profiles/ports'
-import { createAnswers, notAvailable, type Acts, type Reply } from './answers'
+import { createAbout } from './about'
+import { createAnswers, notAvailable, type Reply } from './answers'
 import { createCloud } from './cloud'
 import { createCopy, type ProfileCopy, type Reading } from './copy'
 import { bindDesk, createDesk } from './desk/desk'
 import { framesOf } from './frames'
 import { openKeep } from './keep'
 import { createLooks, thisPage, type Around } from './looks'
+import { createOrders } from './orders'
 import { createSession, type Approver, type KnownComputer, type SignInError } from './session'
 import { bytesOf } from './unseal'
 
@@ -22,8 +27,6 @@ export const CONTRACT = 1
 const NEWEST_FORMAT = FORMAT + 1
 /** What a frame of the app may be long: it asks, and sends nothing. */
 const LONGEST_FRAME = 256 * 1024
-/** What the person can do from here, by its call. Nothing yet. */
-const ACTS: Acts = {}
 
 export interface Options {
   server: string
@@ -57,7 +60,7 @@ export interface Door {
   close(): void
 }
 /** Of the page it runs in. */
-export interface Surroundings { factory?: IDBFactory; fetch?: typeof fetch; around?: Around; acts?: Acts; now?: () => number }
+export interface Surroundings { factory?: IDBFactory; fetch?: typeof fetch; around?: Around; now?: () => number }
 
 interface OneProfile { name: string; copy: ProfileCopy; /** What the server gives now opens it. */ opens: boolean; /** It could not be read to the end the last time. */ failed: boolean }
 
@@ -71,13 +74,13 @@ const refusalOf = (error: unknown): string | null => error instanceof CloudRefus
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 const count = (many: number, one: string, more: string): string => `${many} ${many === 1 ? one : more}`
 
-export async function openDoor(options: Options, { factory, fetch, around = thisPage, acts = ACTS, now = Date.now }: Surroundings = {}): Promise<Door> {
+export async function openDoor(options: Options, { factory, fetch, around = thisPage, now = Date.now }: Surroundings = {}): Promise<Door> {
   const server = originOf(options.server), language = (SUPPORTED_LANGS as readonly string[]).includes(options.language) ? options.language : 'en'
   let isReplaced = false
   const keep = await openKeep(factory, () => { isReplaced = true; void publish() })
   const cloud = createCloud({ server, ...(fetch ? { fetch } : {}) }), session = createSession({ keep, cloud, redirectUri: options.redirectUri, device: options.device, now })
   const desk = createDesk({ now }), profiles = new Map<string, OneProfile>()
-  const answers = createAnswers({ desk, language, acts, missing })
+  const answers = createAnswers({ desk, language, missing, orders: () => session.carries() === 'never' ? [] : ORDER_KINDS })
   /** The server has said which profiles there are. Until then none is known, which is not the same as none. */
   let listed = false, syncedAt: string | null = null, offline = false, isNewer = false, closed = false
   /** What the app knows of the projects and the computers, to tell it when it is something else. */
@@ -85,6 +88,11 @@ export async function openDoor(options: Options, { factory, fetch, around = this
   /** Who this phone was when all of this was read. In another tab it may have left, and entered as somebody else. */
   let owner: string | undefined
   const isOwner = (): boolean => session.identity()?.device === owner
+
+  const orders = createOrders({
+    keep, cloud, session, about: createAbout({ desk, session }), now, isReady: () => reading() === 'ready', isOffline: () => offline,
+    tell: order => tell('onFrame', JSON.stringify({ type: 'cloud.order', order })), look: () => void looks.look(), soon: () => looks.plan(),
+  })
 
   const isReady = ({ opens, copy }: OneProfile): boolean => opens && copy.reading() === 'ready'
   const readingOf = ({ opens, copy }: OneProfile): Reading => opens ? copy.reading() : 'preparing'
@@ -128,7 +136,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
   function show(changed: Set<string>): void {
     const computers = session.known(), projectsOf = new Set([...changed].flatMap(name => parseDocumentName(name)?.cloudProjectId ?? []))
     desk.put([...profiles].filter(([, profile]) => isReady(profile)).map(([id, { name, copy }]) => ({ profile: { id, name }, copy })), projectsOf, session.identity()?.account.name ?? '', computers)
-    const projects = desk.projects.all(), next = { ids: new Set(projects.map(({ row }) => row.id)), projects: JSON.stringify(projects.map(({ row, profile }) => [row.id, row.name, profile])), computers: JSON.stringify(computers.map(({ id, name }) => [id, name, desk.isAway(id)])) }
+    const projects = desk.projects.all(), next = { ids: new Set(projects.map(({ row }) => row.id)), projects: JSON.stringify(projects.map(({ row, profile }) => [row.id, row.name, profile])), computers: JSON.stringify(computers.map(({ id, name, compared }) => [id, name, compared, desk.computers.isGone(id), desk.computers.saysOf(id)])) }
     // Of one that was not there nothing is open: that there is one more says it all.
     const frames = framesOf(changed, next.computers === told.computers ? [] : next.ids).filter(({ projectId }) => projectId === undefined || told.ids.has(projectId as string))
     if (next.projects !== told.projects && !frames.some(({ type }) => type === 'hub.projects')) frames.unshift({ type: 'hub.projects' })
@@ -137,6 +145,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
   }
   function forgetAll(): void {
     profiles.clear(); listed = false; isNewer = false; offline = false; syncedAt = null
+    orders.forget()
     desk.put([], new Set(), '', [])
     told = { ids: new Set(), projects: '[]', computers: '[]' }
   }
@@ -187,30 +196,42 @@ export async function openDoor(options: Options, { factory, fetch, around = this
       await session.load()
       if (!isOwner()) { forgetAll(); owner = session.identity()?.device }
       if (!owner) return
-      if (await session.meetServer()) await read(hurry)
+      if (await session.meetServer()) {
+        // What is under way does not wait for the rest to be read, and that it fails does not leave the person without the rest.
+        const failure = await orders.attend().then(() => null, (error: unknown) => error)
+        await read(hurry)
+        if (failure instanceof CloudRefusal || failure instanceof CloudUnreachable) throw failure
+        await (failure ? Promise.reject(failure) : orders.news()).catch(reason => console.error('[cloud] the orders could not be looked at:', reason))
+      }
       if (isOwner()) { syncedAt = new Date(now()).toISOString(); offline = false }
     } catch (error) {
       const code = refusalOf(error)
       if (closed || !isOwner()) return
       if (code === 'signed_out' || code === 'not_invited') await leave(code).catch(reason => console.error('[cloud] this browser does not let go of what it had:', reason))
       else if (code === 'device_pending') session.isOut()
-      else { offline = true; console.warn('[cloud] not up to date:', (error as Error).message) }
+      else {
+        offline = true
+        console.warn('[cloud] not up to date:', (error as Error).message)
+        await orders.lapse().catch(reason => console.warn('[cloud] the orders could not be looked at:', reason))
+      }
     } finally { if (!closed) await publish().catch(error => console.error('[cloud]', error)) }
   }
-  const looks = createLooks({ look, isWaiting: () => !!session.identity() && !session.isIn(), around, now })
+  const looks = createLooks({ look, isWaiting: () => !!session.identity() && !session.isIn(), awaited: orders.pace, around, now })
 
   // ── What the app asks ────────────────────────────────────────────────────────────────────
 
   async function answer(method: unknown, path: unknown, body: unknown): Promise<Reply> {
-    const asked = `${String(method).slice(0, 10)} ${String(path).split('?')[0]!.slice(0, 200)}`, who = session.identity()?.device
+    const [at = '', search] = String(path).split('?'), asked = `${String(method).slice(0, 10)} ${at.slice(0, 200)}`, who = session.identity()?.device
+    // Whoever asks for one of these is told with a word.
+    const isOrder = /^\w+ \/v1\/orders(?:\/|$)/.test(asked), notNow = (): Reply => isOrder ? { status: 409, json: { error: 'not_available' } } : notAvailable(asked)
     // Until everything there is has been read once, what is not there yet would pass for something that is not.
-    if (reading() !== 'ready') return notAvailable(asked)
+    if (reading() !== 'ready') return notNow()
     if (asked === 'GET /v1/capabilities') return { status: 200, json: answers.capabilities() }
     const tool = /^POST \/v1\/mcp\/(specrails_[a-z_]{1,40})$/.exec(asked)?.[1]
     // The images of a mission do not travel either.
-    const reply = tool ? await answers.call(tool, isObject(body) ? body : {}) : notAvailable(asked)
+    const reply = isOrder ? await orders.answer(asked, new URLSearchParams(search), body) : tool ? await answers.call(tool, isObject(body) ? body : {}) : notAvailable(asked)
     // It left meanwhile: nothing more is said of what was here.
-    return session.identity()?.device === who ? reply : notAvailable(asked)
+    return session.identity()?.device === who ? reply : notNow()
   }
   async function receive({ type, id, method, path, body, t }: Record<string, unknown>): Promise<void> {
     if (type === 'ping') return tell('onFrame', JSON.stringify({ type: 'pong', ...(typeof t === 'number' ? { t } : {}) }))

@@ -20,15 +20,15 @@ export const thisPage: Around = {
   },
 }
 
-/** `look`: it never fails. One at a time. */
-export function createLooks({ look, isWaiting, around, now = Date.now }: { look: (hurry: boolean) => Promise<void>; isWaiting: () => boolean; around: Around; now?: () => number }) {
+/** `look`: it never fails. One at a time. `awaited`: how soon, at most, while something is awaited that comes with a look. */
+export function createLooks({ look, isWaiting, awaited = () => null, around, now = Date.now }: { look: (hurry: boolean) => Promise<void>; isWaiting: () => boolean; awaited?: () => number | null; around: Around; now?: () => number }) {
   let running: Promise<void> | null = null, next: Promise<void> | null = null, hurried = false, stopped = false
   let usedAt = now(), endedAt = -Infinity, timer: ReturnType<typeof setTimeout> | undefined
 
   const pace = (): number => now() - usedAt > STILL_USED_MS ? IDLE_MS : isWaiting() ? WAITING_MS : IN_USE_MS
   function plan(): void {
     clearTimeout(timer)
-    if (!stopped && !running && !around.isHidden()) timer = setTimeout(() => void run(), Math.max(0, endedAt + pace() - now()))
+    if (!stopped && !running && !around.isHidden()) timer = setTimeout(() => void run(), Math.max(0, endedAt + Math.min(pace(), awaited() ?? Infinity) - now()))
   }
   function run(): Promise<void> {
     if (stopped) return Promise.resolve()
@@ -44,6 +44,8 @@ export function createLooks({ look, isWaiting, around, now = Date.now }: { look:
 
   return {
     used,
+    /** What is awaited may be something else now. */
+    plan,
     /** Now, also what was going to wait a little more. */
     look(): Promise<void> { hurried = true; return run() },
     stop(): void { stopped = true; clearTimeout(timer); deaf() },

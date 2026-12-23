@@ -6,6 +6,7 @@
 import { parseDocumentName, type Json, type MissionDocument } from '../../../server/modules/cloud-profiles/domain/contract'
 import { KeyNotHeld } from '../../../server/modules/cloud-profiles/domain/encryption'
 import { wrongIn } from '../../../server/modules/cloud-profiles/domain/shapes'
+import { isComputerDocument } from '../../../server/modules/cloud-profiles/runtime/computer-documents'
 import { lastActivity } from '../../../server/modules/cloud-profiles/runtime/mission-space'
 import { CloudRefusal, type Past } from '../../../server/modules/cloud-profiles/ports'
 import type { Cloud, Credentials, ListedProfile, Page } from './cloud'
@@ -65,12 +66,12 @@ export function createCopy({ profile, keep, cloud, credentials, now = Date.now }
 
   async function open(cipher: OpenProfile['cipher'], record: SealedRecord): Promise<Held> {
     const { name, content, writes } = await unseal(cipher, record), { id, rev, changedAt, there } = record
-    const place = parseDocumentName(name), known = !!place && place.kind !== 'history', wrong = known && wrongIn(name, content) !== null
+    const place = parseDocumentName(name), known = (!!place && place.kind !== 'history') || isComputerDocument(name), wrong = known && wrongIn(name, content) !== null
     const base = { id, rev, changedAt, name, writes: writesOf(writes), ...(there ? { there } : {}) }
     if (wrong) return { ...base, content: null, wrong }
     // What is of no use here is only remembered, to compare it with what comes.
     if (!known) { const removed = removedIn(name, content); return { ...base, content: null, ...(removed ? { removed } : {}) } }
-    return place.kind === 'mission' && content ? { ...base, content: { ...content as object, messages: [] }, sealed: record, lastAt: lastActivity(content as unknown as MissionDocument) } : { ...base, content }
+    return place?.kind === 'mission' && content ? { ...base, content: { ...content as object, messages: [] }, sealed: record, lastAt: lastActivity(content as unknown as MissionDocument) } : { ...base, content }
   }
   async function each<From, To>(items: readonly From[], work: (item: From) => Promise<To>): Promise<To[]> {
     const done: To[] = []

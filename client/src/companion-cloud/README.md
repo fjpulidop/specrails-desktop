@@ -1,11 +1,12 @@
 # companion-cloud
 
-What Companion runs in its page to read the person's projects **through the cloud**, with no computer at hand:
-one script, built from here and served by Companion. It signs in as a phone, holds the keys, keeps the sealed
-copy, opens it, and answers with the server's own MCP v2 tools over what it opened. The app only has the screens:
-it never sees a key, a token or a sealed record.
+What Companion runs in its page to read the person's projects **through the cloud**, with no computer at hand, and to ask
+their computers for things: one script, built from here and served by Companion. It signs in as a phone, holds the keys, keeps
+the sealed copy, opens it, and answers with the server's own MCP v2 tools over what it opened. The app only has the screens: it never
+sees a key, a token or a sealed record.
 
-It only reads. What the person decides from a phone has a place prepared (`acts`), which is empty.
+It changes nothing in the projects. What the person decides goes as an **order**, sealed to the one computer that will do it, and that
+computer says what became of it. They are the orders of [cloud-profiles](../../../server/modules/cloud-profiles/README.md), with its rules.
 
 ## How the app talks to it
 
@@ -15,6 +16,10 @@ The script leaves `specrailsCloud = { contract, open(options) }` in the page. `o
 - `state()` and `onState`: whether it is in, the computers and their letters, how far the reading is.
 - `send(frame)` and `onFrame`: the same frames as with a paired Desktop. `POST /v1/mcp/:tool`, `GET /v1/capabilities`,
   and after each look, what changed (`ticket_updated`, `hub.projects`…), so that the open screens read again.
+- The orders have their own calls, answered here and not by a tool: `GET /v1/orders/about?project=&item=` (what can be asked of a Spec,
+  a chain or a mission, of whom, and what was asked), `POST /v1/orders`, `GET /v1/orders`, `GET /v1/orders/<id>` and
+  `POST /v1/orders/<id>/cancel`. Each time one moves there is a frame `cloud.order`. What can be asked is announced in
+  `features.orders`, and a refusal is `{ error }` with one word.
 - What this source does not know is answered 409 `not_available`, never empty, and is not in the capabilities. An
   answer that lacks a part says which one in `warnings` (`partial: …`). The app looks for the ones of `missing` in
   [door.ts](door.ts) by their words.
@@ -32,13 +37,16 @@ The script leaves `specrailsCloud = { contract, open(options) }` in the page. `o
 | Opening a record | [unseal.ts](unseal.ts) |
 | What stays in the browser (IndexedDB), with several tabs | [keep.ts](keep.ts) |
 | When it asks for news | [looks.ts](looks.ts); what is said of them, [frames.ts](frames.ts) |
+| What can be asked about something, with what the person had in front, and of which computers | [about.ts](about.ts) |
+| Asking, following, taking back: what is checked, what leaves again, what is believed of an answer | [orders.ts](orders.ts), over [order-state.ts](../../../server/modules/cloud-profiles/domain/order-state.ts) and [asking.ts](../../../server/modules/cloud-profiles/domain/asking.ts), shared with Desktop |
 | Which actions are answered, what is taken out of an answer | [answers.ts](answers.ts) (`READS`, `APART`, `OFFERS`) |
 | What the tools find in the place of Desktop's disk, databases and API | [desk/](desk/), given to them by [stand-ins/](stand-ins/) |
 | Which file takes the place of which one of the server | [vite.server-in-page.ts](../../vite.server-in-page.ts), shared with the web demo, as is [server-in-page/](../server-in-page/) |
 
 **To answer one more read**, add its action to `READS` and what it asks for to [desk/routes.ts](desk/routes.ts), with the same
-functions as Desktop's route. **To let the person do something**, add its call to `ACTS` in [door.ts](door.ts)
-(`specrails_specs record start`): it is looked up before the tools and announced by itself; what it sends needs a line in `LEAVES`.
+functions as Desktop's route. **To let the person ask for something else**, add its kind to
+[orders.ts](../../../server/modules/cloud-profiles/domain/orders.ts) of the server and say in [about.ts](about.ts) when it is offered.
+No tool changes anything from here.
 
 ## Rules
 
@@ -48,9 +56,18 @@ functions as Desktop's route. **To let the person do something**, add its call t
 - What an earlier key sealed is not opened: a removed computer has that key. The profile is `preparing` while the computers seal
   everything again. What none of them seals, with one there, is passed over, counted in `warnings` and asked for again every hour:
   sealing again is no change, so the server does not tell it.
+- An order is only sealed to a computer whose letters were compared on this phone, with the key it had then. An answer counts only if
+  it opens with that key, is about that very order and comes after what was known. The server alone can say little of an order: that it was not
+  taken in time, or that it was taken and nobody says anything.
+- What is asked is what was offered and is still so, with the `seen` that was offered, and never which commands may run: a phone has not
+  read them. One that asks twice for the same thing asks once.
+- An order is written down before it leaves, sealed once and with its number, which goes up in every tab. What was leaving when
+  the page closed leaves again with the same id and the same bytes, while it is in time; nothing is asked while there is no network.
 - The private key cannot be taken out of the browser. The keys of the profiles are only in memory: a page that opens without a
   network knows who it is and shows nothing until it hears the server.
-- At rest there are only sealed records, the token and the public keys. Nothing of an answer goes to `localStorage`, neither here nor in the app.
+- At rest there are only sealed records, the token, the public keys, and of each order its kind, its id, whom it is for, the number of
+  the thing, its times and its state: no title, nothing the person wrote and nothing in the words of a computer. Nothing of an answer goes to `localStorage`, neither here nor in the app.
+- It looks every 5 s while an order waits or is being done, every 3 s just after one is answered, and otherwise as it always did. Never while the page is hidden.
 - Signing out, being removed and entering with another account leave nothing, and it is said only once it is so.
 - Nothing made out of a text is run, nothing is brought at run time: it works under a content policy without `unsafe-eval`.
 - Every document passes the same checks of shape as in Desktop, and what is compressed is opened up to a limit, one at a time.
@@ -67,14 +84,15 @@ In Companion the folder is `web/cloud/`, where a test checks that the hash is th
 has to say `<meta charset="utf-8">`. To try changes that are not committed yet, build in `client/` with
 `npx vite build --config vite.companion-cloud.config.ts`, which leaves it in `client/dist-companion-cloud/`.
 
-The words of the 8 languages are most of its size: about 390 KB compressed, of 500 at most.
+The words of the 8 languages are most of its size: about 420 KB compressed, of 500 at most.
 
 ## Tests
 
 `npx vitest run src/companion-cloud src/server-in-page` in `client/`. They run in Node with the page's own modules in the place of Node's
 ([vitest.page-environment.ts](../../vitest.page-environment.ts)).
 
-- [closed.test.ts](__tests__/closed.test.ts): every action of every tool of the server, with nothing leaving the page.
+- [closed.test.ts](__tests__/closed.test.ts): every action of every tool of the server, with nothing leaving the page, and which writes do leave.
+- [orders.test.ts](__tests__/orders.test.ts), [about.test.ts](__tests__/about.test.ts): asking, with a server that lies, tabs, cuts, clocks and somebody else in the browser; what is offered in each state.
 - [trust.test.ts](__tests__/trust.test.ts), [sign-in.test.ts](__tests__/sign-in.test.ts), [reading.test.ts](__tests__/reading.test.ts), [keep.test.ts](__tests__/keep.test.ts): a server that lies, keys that change, several tabs, no room.
 - [answers.test.ts](__tests__/answers.test.ts): what each read says of the documents of [documents.ts](__tests__/documents.ts).
 - [account.ts](__tests__/account.ts) is the server and the computers in memory, sealed as Desktop does, and checked with the shared vectors of the encryption.

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import * as answers from '../../../../server/mobile/mobile-redact'
 import { open, type Options } from '../door'
 import { createAccount, SERVER } from './account'
 import { atlas } from './documents'
@@ -55,8 +56,9 @@ describe('the door', () => {
 
   it('answers that it failed when something breaks inside', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    const { phone } = await readingPhone(atlas(), { acts: { 'specrails_specs update': async () => { throw new Error('broken') } } })
-    expect(await phone.tool('specs', { action: 'update' })).toEqual({ status: 500, json: { v: 2, ok: false, summary: 'The call failed.', error: { code: 'internal', message: 'The call failed.', retryable: true } } })
+    const { phone } = await readingPhone(atlas())
+    vi.spyOn(answers, 'forPhone').mockImplementation(() => { throw new Error('broken') })
+    expect(await phone.tool('specs', { action: 'list', project: 'atlas' })).toEqual({ status: 500, json: { v: 2, ok: false, summary: 'The call failed.', error: { code: 'internal', message: 'The call failed.', retryable: true } } })
   })
 
   it('looks by itself', async () => {

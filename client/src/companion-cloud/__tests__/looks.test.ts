@@ -4,10 +4,10 @@ import { createLooks, type Around } from '../looks'
 beforeEach(() => { vi.useFakeTimers() })
 afterEach(() => { vi.useRealTimers() })
 
-function looking({ isWaiting = false } = {}) {
-  const around = { hidden: false, heard: (_what: 'used' | 'online'): void => undefined }, state = { isWaiting }
+function looking({ isWaiting = false, awaited = null as number | null } = {}) {
+  const around = { hidden: false, heard: (_what: 'used' | 'online'): void => undefined }, state = { isWaiting, awaited }
   const page: Around = { isHidden: () => around.hidden, listen: heard => { around.heard = heard; return () => { around.heard = () => undefined } } }
-  const look = vi.fn<(hurry: boolean) => Promise<void>>(async () => undefined), looks = createLooks({ look, isWaiting: () => state.isWaiting, around: page })
+  const look = vi.fn<(hurry: boolean) => Promise<void>>(async () => undefined), looks = createLooks({ look, isWaiting: () => state.isWaiting, awaited: () => state.awaited, around: page })
   const during = async (ms: number): Promise<number> => { const before = look.mock.calls.length; await vi.advanceTimersByTimeAsync(ms); return look.mock.calls.length - before }
   return { looks, look, around, state, during }
 }
@@ -32,6 +32,23 @@ describe('when the server is asked', () => {
     state.isWaiting = false
     await during(10_000)
     expect(await during(20_000)).toBe(2)
+  })
+
+  it('is more often while something is awaited, also when nobody touches the page, and not while nobody sees it', async () => {
+    const { looks, during, state, around } = looking({ awaited: 5_000 })
+    looks.used()
+    expect(await during(20_000)).toBe(5)
+    await during(10 * 60_000)
+    expect(await during(20_000)).toBe(4)
+    around.hidden = true
+    await during(5_000)
+    expect(await during(60_000)).toBe(0)
+    around.hidden = false; state.awaited = null
+    looks.used()
+    await during(0)
+    // What is awaited begins between two looks.
+    state.awaited = 3_000; looks.plan()
+    expect(await during(3_000)).toBe(1)
   })
 
   it('is never while nobody sees the page, and at once when it is seen again', async () => {
