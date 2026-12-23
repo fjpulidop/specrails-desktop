@@ -711,7 +711,7 @@ function providerInstallHint(id: string, platform: NodeJS.Platform): string {
         ? 'Install Codex CLI via `brew install codex` (or follow https://developers.openai.com/codex), authenticate with `codex login`, then restart Specrails.'
         : platform === 'win32'
           ? 'Install Codex CLI from https://developers.openai.com/codex, authenticate with `codex login`, then restart Specrails.'
-          : 'Install Codex CLI from https://developers.openai.com/codex (or `pipx install codex-cli`), authenticate with `codex login`, then restart Specrails.'
+          : 'Install Codex CLI from https://developers.openai.com/codex (or `npm i -g @openai/codex`), authenticate with `codex login`, then restart Specrails.'
     case 'gemini':
       return 'Install Gemini CLI via `npm i -g @google/gemini-cli` (or see https://github.com/google-gemini/gemini-cli), set GEMINI_API_KEY, then restart Specrails.'
     case 'kimi':
