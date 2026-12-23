@@ -1078,7 +1078,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
         ...buildStartDeps(context, record.id, provider),
         head: (checkoutPath) => headOf(defaultGitRunner, checkoutPath),
         setAside: (checkout, label) => setAsideUncommitted(defaultGitRunner, checkout, label),
-        branchFor: (named) => freeBranchName(defaultGitRunner, context.project.path, chainBranchName(named)),
+        branchFor: (named, used) => freeBranchName(defaultGitRunner, context.project.path, chainBranchName(named), used),
         openConversation: (spec, engine) => {
           const conversation = createAgentConversation(registry.desktopDb, { provider, model: engine?.model ?? null, reasoningEffort: engine?.effort ?? null, pinnedProjectId: projectId, title: spec.title.slice(0, 200) || null })
           agentChatManager.notifyConversationCreated(conversation.id)

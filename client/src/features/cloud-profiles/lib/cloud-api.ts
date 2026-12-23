@@ -36,6 +36,8 @@ export const cloudApi = {
   renameComputer: (id: string, name: string) => ask('PATCH', `/computers/${at(id)}`, { name }),
   removeComputer: (id: string) => ask('DELETE', `/computers/${at(id)}`),
   createRecoveryCode: () => ask<{ code: string }>('POST', '/recovery'),
+  /** The person has it. Until this is said there is no code, and asking for one gives the same. */
+  recoveryCodeKept: (code: string) => ask('POST', '/recovery/kept', { code }),
   useRecoveryCode: (code: string) => ask('POST', '/recovery/use', { code }),
   createProfile: (name: string) => ask<{ id: string }>('POST', '/profiles', { name }),
   renameProfile: (id: string, name: string) => ask('PATCH', `/profiles/${at(id)}`, { name }),

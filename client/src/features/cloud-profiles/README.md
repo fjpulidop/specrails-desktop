@@ -43,9 +43,9 @@ such route) nothing of it exists here: no menu, no section, and no request after
 | --- | --- |
 | `lib/cloud-store.ts` | The view of the cloud of this window: one first read, then every answer and the `desktop.cloud` message. |
 | `lib/cloud-api.ts` | What can be asked. A refusal is a `CloudError`; its words are `errors.<code>` in `cloudProfiles.json`. |
-| `lib/profile-projects.ts` | Pure rules: which projects a profile shows, the order after a move, who builds what. |
+| `lib/profile-projects.ts` | Pure rules: which projects a profile shows, what can be cloned here, the order after a move, who builds what. |
 | `lib/cloud-words.ts` | Facts in the person's words. |
-| `hooks/useCloud.ts` | `useCloud()` reads the view, `useCloud((cloud) => part)` one part of it; `useCloudConnection` asks and listens, once per window. |
+| `hooks/useCloud.ts` | `useCloud()` reads the view, `useCloud((cloud) => part)` one part of it, `cloudNow()` reads it once without following it; `useCloudConnection` asks and listens, once per window. |
 | `hooks/useShownProjects.ts` | The projects of the chosen profile, and how the open project and the profile stay together. |
 | `components/ProfileEmptyScreen.tsx` | The middle of the window when the chosen profile has no project open here. |
 | `components/ProfileMenu.tsx` | The title bar's menu. |
@@ -59,7 +59,8 @@ such route) nothing of it exists here: no menu, no section, and no request after
   move sends the order of all of them, and the hidden ones keep their place.
 - Missions of a hidden project are hidden with it. They never fold into Home.
 - Choosing a profile opens its first project when the open one is not in it. When the open
-  project changes any other way (a notification, the inbox), the profile follows it.
+  project changes any other way (a notification, the inbox), the profile follows it. Signing in
+  again brings the profile of before back, which is not choosing it: the open project stays.
 - `useCloud` asks for nothing, so a component that reads it costs no request. Only the
   title bar and the settings page call `useCloudConnection`.
 - The view arrives every few seconds while something is uploaded. The store keeps each part
@@ -68,11 +69,17 @@ such route) nothing of it exists here: no menu, no section, and no request after
   of the view itself, never a new one.
 - A project opened or shared from the sidebar opens at once. It is in its profile a moment
   after it is on this computer: `useProjectFollowsProfile` waits for it before going to Local.
-- Cloning can be left to finish by itself. Its failure is told all the same.
+- Cloning is offered only for what the app can clone (`remoteToClone`): of another server, the person
+  opens the folder. It can be left to finish by itself, and its failure is told all the same:
+  by the page that asked, or as a notice (`not_opened`) when its window was closed meanwhile.
 - The profiles in the menu are menu items with `aria-current`: the menu of the app walks only
   menu items with the arrows.
 - What another computer builds is read here, not changed: the actions give way to one line
-  that says so. The server refuses them anyway.
+  that says so, and its card is neither dragged nor deleted. The server refuses it anyway, and
+  then `useTickets` says who builds it. Only the Spec's own turn counts (`specBuiltElsewhere`):
+  one of a chain that another computer moves may be finished, or built here.
+- What is open follows what arrives from another computer, except what the person has touched,
+  and only that is saved: the dialog of a Spec, the panes of Settings (`LiveSettingAnchor`).
 - A clash is named as the screen names it (`placeWords`, with the names of Settings), and
   its value is never shown as JSON. One with `canChoose: false` offers no choice: what the
   other computer had is shown whole, with everything that went with it, to copy before
@@ -89,6 +96,7 @@ such route) nothing of it exists here: no menu, no section, and no request after
   for this feature. One without words here is said as a refusal of the Spec, with what the
   server said (`useCloudAction`).
 - Words: profile, cloud, computer. Never "device", "sync engine", "merge" or "claim".
-- The recovery code is shown once, is never stored here and never reaches a log.
+- The recovery code is never stored here and never reaches a log. It is said to be kept when its
+  dialog closes, and only then does it exist: a window closed before that is shown the same one again.
 
 Test: `npm run test --prefix client -- src/features/cloud-profiles`.

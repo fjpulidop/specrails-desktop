@@ -178,14 +178,19 @@ export interface CloudView {
  * - `taken`: another computer took over what was being built here. `kept`: how many things that were only here are now conflicts.
  * - `removed`: another computer took the project out of the cloud, or deleted its profile. Here it goes on as a local one. `computer` is empty when it is not known which.
  * - `settings`: they met the ones of the cloud for the first time, and these gave way (their names). `projectId` is empty for the app's own.
+ * - `not_cloned`: the project was cloned here without these of its other repositories, which could not be.
  * - `unchained`: a Spec that was put in a chain here is already in another one, put there by another computer.
+ * - `not_opened`: a project of the cloud could not be opened here, and whoever asked was gone before the answer (a clone takes minutes). `why` and
+ *   `detail` are the ones of that refusal. `projectId` is empty: it has no project here.
  */
 export type CloudNotice = { at: string; projectId: string } & (
   | { code: 'renumbered'; kind: 'spec' | 'chain'; from: string; to: string }
   | { code: 'taken'; item: Buildable; computer: string; kept?: number }
   | { code: 'removed'; computer: string }
   | { code: 'settings'; kind: DocumentKind; names: string[] }
-  | { code: 'unchained'; spec: number; chain: string })
+  | { code: 'not_cloned'; names: string[] }
+  | { code: 'unchained'; spec: number; chain: string }
+  | { code: 'not_opened'; name: string; why: CloudErrorCode; detail: string })
 
 /** App-level message with the whole view, whenever it says something else. That a round found nothing new is not something else. */
 export interface CloudMessage { type: 'desktop.cloud'; cloud: CloudView; timestamp: string }
@@ -209,13 +214,14 @@ export interface CloudMessage { type: 'desktop.cloud'; cloud: CloudView; timesta
  * | `POST /computers/:id/approve` | `{ letters }` | on the one that lets it in |
  * | `PATCH /computers/:id` | `{ name }` | |
  * | `DELETE /computers/:id` | | |
- * | `POST /recovery` | | `{ code }`, this once |
+ * | `POST /recovery` | | `{ code }`: the same one until it is kept |
+ * | `POST /recovery/kept` | `{ code }` | the person has it. Until then `CloudView.recovery` says that there is none |
  * | `POST /recovery/use` | `{ code }` | |
  * | `POST /profiles` | `{ name }` | `{ id }` |
  * | `PATCH /profiles/:id` | `{ name }` | |
  * | `DELETE /profiles/:id` | | its projects stay on each computer, as local ones. `built-elsewhere` while another one is building in it |
  * | `POST /projects` | `{ projectId, profileId }` | `{ id }`: a local project of this computer goes to the cloud. What could not go up yet is in its profile's `sync` |
- * | `POST /projects/:id/open` | `{ projectId }` or `{ path }` or `{ destination }` | an own project, a folder, or where to clone it: `{ projectId }` |
+ * | `POST /projects/:id/open` | `{ projectId }` or `{ path }` or `{ destination }` | an own project, a folder, or where to clone it: `{ projectId }`. With nobody left to answer, a failure is a notice (`not_opened`) |
  * | `POST /projects/:id/leave` | | here it goes on as a local project; the cloud and the other computers keep it |
  * | `DELETE /projects/:id` | | out of the cloud, for every computer; each keeps its own copy as a local project |
  * | `POST /conflicts/:id` | `{ keep: 'in-force' or 'other' }` | done also when it was already settled |

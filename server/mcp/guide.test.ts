@@ -35,6 +35,13 @@ describe('operator guide topics', () => {
     expect(lines).toEqual(GUIDE_TOPICS.map((entry) => `- \`${entry.id}\` — ${entry.when}`))
   })
 
+  it('says first that cloud profiles may be switched off', () => {
+    const body = findGuideTopic('setup-and-projects')!.body(), off = body.indexOf('enabled: false')
+    expect(off).toBeGreaterThan(0)
+    // Off is how every installation is until the person turns them on: nothing of them is offered before asking.
+    for (const later of [/signing in/i, /another computer is building/, /recovery code/]) expect(body.search(later), String(later)).toBeGreaterThan(off)
+  })
+
   it('names only calls an in-app agent is served', () => {
     for (const entry of GUIDE_TOPICS) expect(unknownCalls(entry.body()), entry.id).toEqual([])
   })

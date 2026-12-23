@@ -129,9 +129,28 @@ export function TicketDetailModal({
   // Editable state
   // The title is the Spec's own: this dialog shows it, the Spec panel is where an Intent's is corrected.
   const title = ticket.title
-  const [description, setDescription] = useState(ticket.description)
-  const [priority, setPriority] = useState<TicketPriority>(ticket.priority ?? 'medium')
-  const [labels, setLabels] = useState<string[]>([...(ticket.labels ?? [])])
+  // Only what the person touched is kept: the rest follows the card, which another computer may change while it is
+  // open. What is put back as the card has it counts as untouched.
+  const cardPriority = ticket.priority ?? 'medium'
+  const cardLabels = useMemo(() => ticket.labels ?? [], [ticket.labels])
+  const [draft, setDraft] = useState<{ description?: string; priority?: TicketPriority }>({})
+  /** The labels added (true) and taken off (false). */
+  const [labelEdits, setLabelEdits] = useState<ReadonlyMap<string, boolean>>(new Map())
+  const description = draft.description ?? ticket.description
+  const priority = draft.priority ?? cardPriority
+  const labels = useMemo(() => [
+    ...cardLabels.filter((label) => labelEdits.get(label) !== false),
+    ...[...labelEdits.keys()].filter((label) => labelEdits.get(label) && !cardLabels.includes(label)),
+  ], [cardLabels, labelEdits])
+  const setDescription = (next: string): void => setDraft((prev) => ({ ...prev, description: next === ticket.description ? undefined : next }))
+  const setPriority = (next: TicketPriority): void => setDraft((prev) => ({ ...prev, priority: next === cardPriority ? undefined : next }))
+  const setLabel = useCallback((label: string, on: boolean) => {
+    setLabelEdits((prev) => {
+      const next = new Map(prev)
+      next.delete(label)
+      return on === cardLabels.includes(label) ? next : next.set(label, on)
+    })
+  }, [cardLabels])
 
   // Edit mode toggles
   const [editingDescription, setEditingDescription] = useState(false)
@@ -188,10 +207,10 @@ export function TicketDetailModal({
   const isDirty = useMemo(() => {
     return (
       description !== ticket.description ||
-      priority !== ticket.priority ||
-      JSON.stringify(labels) !== JSON.stringify(ticket.labels)
+      priority !== cardPriority ||
+      JSON.stringify(labels) !== JSON.stringify(cardLabels)
     )
-  }, [description, priority, labels, ticket])
+  }, [description, priority, labels, ticket.description, cardPriority, cardLabels])
 
   useEffect(() => {
     if (editingDescription) {
@@ -231,21 +250,15 @@ export function TicketDetailModal({
 
   const addLabel = useCallback((label: string) => {
     const trimmed = label.trim()
-    if (trimmed && !labels.includes(trimmed)) {
-      setLabels((prev) => [...prev, trimmed])
-    }
+    if (trimmed) setLabel(trimmed, true)
     setLabelInput('')
-  }, [labels])
-
-  const removeLabel = useCallback((label: string) => {
-    setLabels((prev) => prev.filter((l) => l !== label))
-  }, [])
+  }, [setLabel])
 
   const handleSave = useCallback(async () => {
     const changes: Partial<Pick<LocalTicket, 'title' | 'description' | 'priority' | 'labels' | 'repositoryIds' | 'nonGoals'>> & { intent?: SpecIntent | null } = {}
     if (description !== ticket.description) changes.description = description
-    if (priority !== ticket.priority) changes.priority = priority
-    if (JSON.stringify(labels) !== JSON.stringify(ticket.labels)) changes.labels = labels
+    if (priority !== cardPriority) changes.priority = priority
+    if (JSON.stringify(labels) !== JSON.stringify(cardLabels)) changes.labels = labels
 
     if (Object.keys(changes).length === 0) {
       onClose()
@@ -262,7 +275,7 @@ export function TicketDetailModal({
     } else {
       notifyError(t('detailModal.toast.updateFailed'))
     }
-  }, [description, priority, labels, ticket, onSave, onClose, t])
+  }, [description, priority, labels, ticket, cardPriority, cardLabels, onSave, onClose, t])
 
   const handleDelete = useCallback(async () => {
     if (deleting) return
@@ -678,7 +691,7 @@ export function TicketDetailModal({
                       <button
                         type="button"
                         disabled={readOnly}
-                        onClick={() => removeLabel(label)}
+                        onClick={() => setLabel(label, false)}
                         aria-label={t('fields.removeLabel', { label })}
                         className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity disabled:hidden"
                       >

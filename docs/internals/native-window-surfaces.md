@@ -278,9 +278,9 @@ opens, like plugin and mission windows. That is tighter than a static
 `surface-*` glob, which would match any webview later created with that
 prefix.
 
-| Granted to every surface window | Extra for `app-settings` |
-|---|---|
-| `core:event:default`, `core:window:default`, close, minimize, toggle-maximize, start-dragging, set-title, show, set-focus; `dialog:allow-message/confirm/ask`; clipboard read/write text; `shell:allow-open` for http(s) and editor URL schemes | `updater:default`, `process:allow-restart` (the Updates section) |
+| Granted to every surface window | Extra for `app-settings` | Extra for `project-settings` |
+|---|---|---|
+| `core:event:default`, `core:window:default`, close, minimize, toggle-maximize, start-dragging, set-title, show, set-focus; `dialog:allow-message/confirm/ask`; clipboard read/write text; `shell:allow-open` for http(s) and editor URL schemes | `updater:default`, `process:allow-restart` (the Updates section), `dialog:allow-open` (the folder a cloud project opens in) | `dialog:allow-open` (the folder of a repository) |
 
 The spare window gets the base set at creation; the surface's extra permissions
 are added when it is assigned. Until then it may call only

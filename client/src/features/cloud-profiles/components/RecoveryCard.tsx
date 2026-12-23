@@ -26,8 +26,8 @@ export function RecoveryCard({ creating, onCreate }: { creating: boolean; onCrea
   )
 }
 
-/** The code, this once: it closes only when the person says it is kept. */
-export function RecoveryCodeDialog({ code, onClose }: { code: string; onClose: () => void }) {
+/** The code: it closes only when the person says it is kept. */
+export function RecoveryCodeDialog({ code, onKept }: { code: string; onKept: () => void }) {
   const { t } = useTranslation('cloudProfiles')
   const [copied, setCopied] = useState(false)
   const [kept, setKept] = useState(false)
@@ -35,7 +35,7 @@ export function RecoveryCodeDialog({ code, onClose }: { code: string; onClose: (
     try { await navigator.clipboard.writeText(code); setCopied(true) } catch { /* it is on screen and can be selected */ }
   }
   return (
-    <Dialog open onOpenChange={() => { if (kept) onClose() }}>
+    <Dialog open onOpenChange={() => { if (kept) onKept() }}>
       <DialogContent size="confirm" showCloseButton={false} data-testid="recovery-dialog">
         <DialogHeader icon={<KeyRound />}>
           <DialogTitle>{t('recovery.dialogTitle')}</DialogTitle>
@@ -52,7 +52,7 @@ export function RecoveryCodeDialog({ code, onClose }: { code: string; onClose: (
             <input type="checkbox" className="h-4 w-4" checked={kept} onChange={(event) => setKept(event.target.checked)} data-testid="recovery-kept" />{t('recovery.kept')}
           </label>
         </DialogBody>
-        <DialogFooter><Button type="button" disabled={!kept} onClick={onClose} data-testid="recovery-close">{t('common:actions.close')}</Button></DialogFooter>
+        <DialogFooter><Button type="button" disabled={!kept} onClick={onKept} data-testid="recovery-close">{t('common:actions.close')}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   )

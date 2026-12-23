@@ -111,8 +111,9 @@ describe('the sidebar', () => {
 })
 
 describe('⌘K and the switcher of a mission', () => {
-  it('offer only what the profile shows', async () => {
-    fakeCloud(cloud())
+  it('offer only what the profile shows, also of what the server finds inside the missions', async () => {
+    const found = (id: string, title: string, pinned: string) => ({ conversation: mission(id, title, pinned), match: 'content', messageId: null, snippet: null })
+    fakeCloud(cloud(), ({ path }) => /agent.*\/search\?/.test(path) ? { body: { results: [found('m4', 'Seen by its words', 'alpha'), found('m5', 'Hidden by its project', 'beta')] } } : undefined)
     render(<CommandPalette />)
     fireEvent.keyDown(window, { key: 'k', metaKey: true })
     const input = await screen.findByRole('combobox')
@@ -121,6 +122,8 @@ describe('⌘K and the switcher of a mission', () => {
     await waitFor(() => expect(within(list).getAllByText('Gamma').length).toBeGreaterThan(0))
     expect(within(list).queryByText('Delta')).toBeNull()
     expect(within(list).queryByText('Beta mission')).toBeNull()
+    expect(await within(list).findByText('Seen by its words')).toBeInTheDocument()
+    expect(within(list).queryByText('Hidden by its project')).toBeNull()
   })
 
   it('the switcher lists the projects of the profile and still names the one that is chosen', () => {

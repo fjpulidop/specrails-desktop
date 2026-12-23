@@ -229,10 +229,10 @@ export async function closeMergedSpecs(ports: Pick<RailPorts, 'projects' | 'pull
       if (change.record.state !== next) continue
       ports.changed(projectId, change)
       settled.push({ projectId, id: record.id, state: next })
-      // Its chain neither goes on nor says it is done: it waits, held, for the person to launch it again or discard it.
+      // Its chain neither goes on nor says it is done: it waits, held, for the person to launch it again or discard it. One that another computer has, that one holds.
       if (next === 'stopped') {
         const chain = chainOfSpec(listSpecChains(env.projectHome), record.id)
-        if (chain) {
+        if (chain && buildsHere(env, { chain: chain.id })) {
           const held = holdForClosedPullRequest(chain, change.record.updatedAt)
           if (held !== chain) ports.chainMoved?.(projectId, saveChain(env, held))
         }

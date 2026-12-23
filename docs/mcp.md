@@ -69,7 +69,9 @@ section). While a limit is reached, no Spec is built alone and no chain
 launches: those calls answer `budget_exceeded` with the limit and what the
 person can do, and rails already working wait (`paused-limit`).
 
-**Cloud profiles.** A project is only on this computer unless you sign in and
+**Cloud profiles.** They are switched off by default
+([how to turn them on](internals/configuration.md)); Settings ▸ Profiles only
+appears with them on. A project is only on this computer unless you sign in and
 put it in a cloud profile; its Specs, chains and settings then stay in step
 between your computers, end-to-end encrypted. `specrails_projects(profiles)`
 does with `options.op` everything Settings ▸ Profiles does: `list` (the

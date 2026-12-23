@@ -8,7 +8,7 @@ import type { OwnershipErrorCode } from '../../../modules/specs/domain/spec-owne
 import { createHarness, call, type Harness } from '../__fixtures__/harness'
 import { matchesPointer } from '../__fixtures__/untrusted-pointer'
 import { registerV2Surface } from '../index'
-import { buildOnTower, CID, createCloudStub, signedInView, type CloudStub } from './__fixtures__/cloud-stub'
+import { ANA, buildOnTower, CID, createCloudStub, signedInView, type CloudStub } from './__fixtures__/cloud-stub'
 import { startDesktop, type FakeDesktop } from './__fixtures__/wp2-desktop'
 
 // What another of the person's computers builds, as every read of Specs, chains, rails, the inbox and the
@@ -31,7 +31,7 @@ const stoppedItem = (specId: number, over: Partial<InboxItem> = {}): InboxItem =
 
 beforeEach(async () => {
   vi.stubEnv('SPECRAILS_CLOUD_PROFILES', 'true')
-  cloud = createCloudStub(CloudError, signedInView({ builds: [buildOnTower({ spec: 7 }), buildOnTower({ chain: 'K1' })] }))
+  cloud = createCloudStub(CloudError, signedInView({ builds: [buildOnTower({ spec: 7 }), buildOnTower({ spec: 9 }), buildOnTower({ chain: 'K1' })] }))
   h = createHarness({ projects: [{ id: 'p1', slug: 'shop-api', name: 'Shop API', path: '/tmp/v2-shop-api' }, { id: 'p2', slug: 'blog', name: 'Blog', path: '/tmp/v2-blog' }] })
   desktop = await startDesktop(h, (registry) => createDesktopRouter(registry, vi.fn(), undefined, { cloudProfiles: () => cloud.service }))
   for (const id of [7, 8, 9]) {
@@ -106,6 +106,22 @@ describe('a Spec that another computer builds', () => {
   it('what this computer builds is never held by itself, nor what is built in another project', async () => {
     cloud.view = signedInView({ builds: [{ ...buildOnTower({ spec: 7 }), computer: { id: CID, name: 'Laptop', here: true, lastSeenAt: null } }, { ...buildOnTower({ spec: 8 }), projectId: 'p2' }] })
     for (const id of [7, 8]) expect((await specs({ action: 'get', ref: `spec:shop-api/${id}` })).envelope.state.hold.kind).toBe('stopped')
+  })
+
+  it('a chain holds only what is left of it: not a Spec that is finished, nor one that this computer builds itself', async () => {
+    const members = [{ id: 7, title: 'Spec 7', state: 'closed' }, { id: 8, title: 'Spec 8', state: 'building' }, { id: 9, title: 'Spec 9', state: 'building' }]
+    cloud.view = signedInView({ builds: [buildOnTower({ chain: 'K1' }), buildOnTower({ spec: 9 }), { ...buildOnTower({ spec: 8 }), computer: { id: ANA, name: 'Laptop', here: true, lastSeenAt: null } }] })
+    desktop.on('GET', '/projects/p1/spec-chains', { chains: [{ ...chain, members }] })
+    for (const id of [7, 8]) {
+      const { envelope } = await specs({ action: 'get', ref: `spec:shop-api/${id}` })
+      expect(envelope.state.hold.kind).toBe('stopped')
+      expect(offers(envelope)).not.toContain('take_over')
+    }
+    const holds = (rows: Array<{ hold?: { reason: string } }>) => rows.map((row) => row.hold?.reason), expected = [undefined, undefined, CHAIN_HOLD]
+    expect(holds((await specs({ action: 'list', project: 'shop-api' })).envelope.data.items)).toEqual(expected)
+    expect(holds((await specs({ action: 'record', project: 'shop-api', options: { op: 'rails' } })).envelope.data.rails)).toEqual(expected)
+    const inbox = (await call(client, 'specrails_inbox', { action: 'list' })).envelope.data.items as Array<{ ref: string; why?: string }>
+    expect(inbox.filter(({ why }) => why === CHAIN_HOLD || why === HOLD).map(({ ref }) => ref)).toEqual(['inbox:p1:chain:K1'])
   })
 
   it('costs nothing with the feature off, and a read goes on when the cloud view fails', async () => {

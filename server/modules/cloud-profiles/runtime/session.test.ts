@@ -54,6 +54,12 @@ async function syncTrust(...computers: Computer[]): Promise<void> {
     }
   }
 }
+/** A code that the person asks for, and says they have kept. */
+async function newCode(of: Computer): Promise<string> {
+  const code = await of.session.createRecovery()
+  await of.session.recoveryKept(code)
+  return code
+}
 const names = (of: Computer): Array<string | null> => of.session.profiles().map(profile => profile.name)
 const deviceOf = (of: Computer) => cloud.data.devices.get(of.own().device.id)!
 const envelopesOf = (profileId: string) => cloud.data.profiles.get(profileId)!.envelopes
@@ -336,7 +342,7 @@ describe('while it waits', () => {
     const mac = computer('Mac'), pc = computer('PC')
     await mac.signIn(); await mac.session.createProfile('Personal'); await pc.signIn()
     expect(pc.session.view()).toMatchObject({ session: 'waiting', recovery: { exists: false } })
-    const code = await mac.session.createRecovery()
+    const code = await newCode(mac)
     await pc.session.refresh()
     // Nobody vouches for it here: only who has the code knows.
     expect(pc.session.view()).toMatchObject({ session: 'waiting', recovery: { exists: true } })
@@ -347,7 +353,7 @@ describe('while it waits', () => {
   })
   it('never says that the letters differ when that is not what happened', async () => {
     const { mac, pc } = await twoComputers(), mini = computer('Mini')
-    const code = await mac.session.createRecovery()
+    const code = await newCode(mac)
     await mini.signIn()
     const read = lettersOn.waiting(mini, pc)!
     // It came in with the code, while the other window still had the letters.
@@ -488,7 +494,7 @@ describe('a dishonest host', () => {
 
   it('that loses the answer of a removal does not keep it from the others', async () => {
     const { mac, pc } = await twoComputers(), { id } = pc.own().device
-    await pc.session.createRecovery()
+    await newCode(pc)
     await syncTrust(mac, pc); await mac.session.refresh()
     const code = mac.own().recovery!.publicKey
     cloud.failNext('after', { path: /DELETE .*devices/ })
@@ -564,10 +570,10 @@ describe('a dishonest host', () => {
 
   it('that puts an old recovery code back in force does not get it the new profiles', async () => {
     const { mac, pc } = await twoComputers(), account = mac.own().account.id
-    await mac.session.createRecovery()
+    await newCode(mac)
     await syncTrust(mac, pc); await pc.session.refresh()
     const old = structuredClone(cloud.data.recovery.get(account)!)
-    await mac.session.createRecovery()
+    await newCode(mac)
     await syncTrust(mac, pc); await pc.session.refresh()
     const replaced = structuredClone(cloud.data.recovery.get(account)!)
     // The person removes the one that made both: whoever has it may know the codes.
@@ -584,7 +590,7 @@ describe('a dishonest host', () => {
         expect(each.session.view().recovery.exists).toBe(false)
       }
     }
-    const code = await mini.session.createRecovery()
+    const code = await newCode(mini)
     await syncTrust(mini, pc); await pc.session.refresh()
     expect(pc.session.view().recovery.exists).toBe(true)
     const late = await pc.session.createProfile('Late')
@@ -607,7 +613,7 @@ describe('a dishonest host', () => {
 describe('the recovery code', () => {
   it('lets a new computer in when there is no other, and gives it everything', async () => {
     const { mac, pc, profile } = await twoComputers()
-    const code = await mac.session.createRecovery()
+    const code = await newCode(mac)
     expect(mac.session.view().recovery.exists).toBe(true)
     // It also opens what is made after it, by a computer that only read about it.
     await pc.session.refresh()
@@ -642,20 +648,72 @@ describe('the recovery code', () => {
     await mac.session.refresh()
     expect(cloud.data.recovery.get(mac.own().account.id)?.publicKey).toBe(when === 'after' ? mac.own().pendingRecovery!.publicKey : undefined)
     expect(mac.session.view().recovery.exists).toBe(false)
-    expect(await mac.session.createRecovery()).toBe(code)
-    expect(mac.own().pendingRecovery).toBeNull()
+    expect(await newCode(mac)).toBe(code)
     expect(mac.session.view().recovery.exists).toBe(true)
     expect(cloud.requests.filter(request => request === 'PUT /v1/recovery')).toHaveLength(when === 'before' ? 2 : 1)
     expect(envelopesOf(profile).has(mac.own().account.id)).toBe(true)
     // The next time it is another one.
-    expect(await mac.session.createRecovery()).not.toBe(code)
+    expect(await newCode(mac)).not.toBe(code)
+  })
+
+  it('does not exist, and is given again, until whoever asked for it says it is kept', async () => {
+    const mac = computer('Mac')
+    await mac.signIn(); await mac.session.createProfile('Personal')
+    const old = await newCode(mac), code = await mac.session.createRecovery()
+    // The call was cancelled or the window closed: the old one opens nothing now, and nobody has this one.
+    const nobodyHasIt = async (): Promise<void> => {
+      expect(mac.session.view().recovery.exists).toBe(false)
+      expect(mac.session.trustDocuments().map(({ name }) => name)).not.toContain('trust/recovery')
+      expect(await outcome(mac.session.signOut())).toBe('only_key')
+      expect(await mac.session.createRecovery()).toBe(code)
+    }
+    await nobodyHasIt()
+    mac.restart(); await mac.session.refresh()
+    await nobodyHasIt()
+    // A dialog that was left open, with the one before.
+    await mac.session.recoveryKept(old)
+    await nobodyHasIt()
+    // Said in the window of an app that has just started, before it has heard from the server.
+    mac.restart()
+    await mac.session.recoveryKept(code)
+    expect(mac.own().pendingRecovery).toBeNull()
+    expect(mac.session.view().recovery.exists).toBe(true)
+    // Said twice, it is not of the next one.
+    const next = await mac.session.createRecovery()
+    expect(next).not.toBe(code)
+    await mac.session.recoveryKept(code)
+    expect(mac.session.view().recovery.exists).toBe(false)
+    await mac.session.recoveryKept(next)
+    expect(await outcome(mac.session.signOut())).toBe('ok')
+    const mini = computer('Mac mini')
+    await mini.signIn()
+    expect(await outcome(mini.session.useRecovery(next))).toBe('ok')
+  })
+
+  it('that nobody kept is not said to be good after another computer replaced it, and then goes with the rest', async () => {
+    const { mac, pc } = await twoComputers(), mini = computer('Mac mini')
+    await mini.signIn(); await letIn(mac, mini); await syncTrust(mac, mini, pc)
+    const lost = await mac.session.createRecovery()
+    await newCode(pc)
+    await mac.session.refresh(); await syncTrust(pc, mac, mini)
+    await mac.session.recoveryKept(lost)
+    expect(mac.own().pendingRecovery).toMatchObject({ code: lost })
+    // Every code there was is told to be no good: this one would not be believed later.
+    await mac.session.removeDevice(pc.own().device.id)
+    await syncTrust(mac, mini)
+    const code = await newCode(mac)
+    expect(code).not.toBe(lost)
+    for (let round = 0; round < 2; round++) {
+      await mini.session.refresh(); await syncTrust(mac, mini); await syncTrust(mini, mac); await mac.session.refresh()
+    }
+    for (const each of [mac, mini]) expect([each.name, each.session.view().recovery.exists]).toEqual([each.name, true])
   })
 
   it('never replaces the one another computer made meanwhile', async () => {
     const { mac, pc } = await twoComputers()
     cloud.failNext('before', { path: /PUT .*recovery/ })
     expect(await outcome(mac.session.createRecovery())).toBe('unreachable')
-    const code = await pc.session.createRecovery(), inForce = cloud.data.recovery.get(pc.own().account.id)!.publicKey
+    const code = await newCode(pc), inForce = cloud.data.recovery.get(pc.own().account.id)!.publicKey
     await mac.session.refresh()
     expect(cloud.data.recovery.get(pc.own().account.id)!.publicKey).toBe(inForce)
     await syncTrust(pc, mac)
@@ -671,13 +729,13 @@ describe('the recovery code', () => {
     expect(await outcome(mac.session.createRecovery())).toBe('unreachable')
     cloud.failNext('broken', { path: /PUT .*recovery/ })
     expect(await outcome(mac.session.createRecovery())).toBe('internal')
-    const code = await mac.session.createRecovery(), mini = computer('Mac mini')
+    const code = await newCode(mac), mini = computer('Mac mini')
     await mini.signIn()
     expect(await outcome(mini.session.useRecovery(code))).toBe('ok')
   })
 
   it('that failed does not take the place, later and by itself, of the one the person wrote down', async () => {
-    const { mac } = await twoComputers(), code = await mac.session.createRecovery()
+    const { mac } = await twoComputers(), code = await newCode(mac)
     cloud.failNext('before', { path: /PUT .*recovery/ })
     expect(await outcome(mac.session.createRecovery())).toBe('unreachable')
     await mac.session.refresh()
@@ -693,7 +751,7 @@ describe('the recovery code', () => {
 
   it('that is in force but nobody has seen is announced to nobody, and the old one is not said to work', async () => {
     const { mac, pc } = await twoComputers()
-    await mac.session.createRecovery()
+    await newCode(mac)
     await syncTrust(mac, pc); await pc.session.refresh()
     expect(pc.session.view().recovery.exists).toBe(true)
     cloud.failNext('after', { path: /PUT .*recovery/ })
@@ -701,7 +759,7 @@ describe('the recovery code', () => {
     await mac.session.refresh(); await pc.session.refresh()
     await syncTrust(mac, pc)
     for (const each of [mac, pc]) expect(each.session.view().recovery.exists).toBe(false)
-    await mac.session.createRecovery()
+    await newCode(mac)
     await syncTrust(mac, pc); await pc.session.refresh()
     for (const each of [mac, pc]) expect(each.session.view().recovery.exists).toBe(true)
   })
@@ -709,14 +767,14 @@ describe('the recovery code', () => {
   it('does not exist for a computer that would give it no profile', async () => {
     const { mac, pc } = await twoComputers()
     // Left before telling anybody which code it had made.
-    await mac.session.createRecovery()
+    await newCode(mac)
     await pc.session.refresh()
     expect(envelopesOf(await pc.session.createProfile('Late')).has(pc.own().account.id)).toBe(false)
     expect(pc.session.view().recovery.exists).toBe(false)
   })
 
   it('can be typed again when the answer was lost, also after confirming a computer that is not there to let it in', async () => {
-    const { mac } = await twoComputers(), code = await mac.session.createRecovery(), mini = computer('Mac mini')
+    const { mac } = await twoComputers(), code = await newCode(mac), mini = computer('Mac mini')
     await mini.signIn()
     await confirm(mini, mac)
     cloud.failNext('after', { path: /POST .*recovery/ })
@@ -728,7 +786,7 @@ describe('the recovery code', () => {
   })
 
   it('lets the computer in at once, also when the network is lost right after', async () => {
-    const { mac } = await twoComputers(), code = await mac.session.createRecovery(), mini = computer('Mac mini')
+    const { mac } = await twoComputers(), code = await newCode(mac), mini = computer('Mac mini')
     await mini.signIn()
     await confirm(mini, mac)
     cloud.failNext('after', { path: /POST .*recovery/ })
@@ -742,7 +800,7 @@ describe('the recovery code', () => {
   it('can be typed again on a computer that came in with it when there was no profile yet', async () => {
     const mac = computer('Mac'), pc = computer('PC')
     await mac.signIn()
-    const code = await mac.session.createRecovery()
+    const code = await newCode(mac)
     await pc.signIn()
     await pc.session.useRecovery(code)
     expect(pc.session.view().session).toBe('in')
@@ -759,7 +817,7 @@ describe('the recovery code', () => {
     cloud.failNext('before', { path: /PUT .*recovery/ })
     expect(await outcome(mac.session.createRecovery())).toBe('unreachable')
     await mac.session.removeDevice(pc.own().device.id)
-    await mac.session.createRecovery()
+    await newCode(mac)
     expect(mac.session.view().recovery.exists).toBe(true)
     expect(envelopesOf(await mac.session.createProfile('Late')).has(mac.own().account.id)).toBe(true)
   })
@@ -771,6 +829,8 @@ describe('the recovery code', () => {
     await session.finishSignIn(cloud.signIn(session.beginSignIn(callback).url))
     broken = true
     const code = await session.createRecovery(), pc = computer('PC')
+    await session.recoveryKept(code)
+    expect(session.view().recovery.exists).toBe(true)
     expect(said).toHaveBeenCalled()
     await pc.signIn()
     expect(await outcome(pc.session.useRecovery(code))).toBe('ok')
@@ -780,16 +840,17 @@ describe('the recovery code', () => {
     const { mac } = await twoComputers()
     const [first, second] = await Promise.all([mac.session.createRecovery(), mac.session.createRecovery()])
     expect(first).toBe(second)
+    await mac.session.recoveryKept(first)
     expect(await mac.session.createRecovery()).not.toBe(first)
   })
 
   it('changes for everybody when it is made again, and an old one does not come back', async () => {
     const { mac, pc } = await twoComputers()
     const recoveryOf = (of: Computer) => of.session.trustDocuments().find(document => document.name === 'trust/recovery')
-    const old = await mac.session.createRecovery()
+    const old = await newCode(mac)
     await syncTrust(mac, pc); await pc.session.refresh()
     const oldDocument = recoveryOf(pc)!
-    const current = await mac.session.createRecovery()
+    const current = await newCode(mac)
     // It arrives before this computer has heard from the server: neither is offered until it is known which one is good.
     pc.session.learnTrust('trust/recovery', recoveryOf(mac)!.content)
     expect(recoveryOf(pc)).toBeUndefined()
@@ -813,13 +874,13 @@ describe('the recovery code', () => {
       return cloud.fetch(input, init)
     }) as typeof cloud.fetch)
     await late.session.refresh()
-    const code = await late.session.createRecovery(), mini = computer('Mini')
+    const code = await newCode(late), mini = computer('Mini')
     await mini.signIn(); await mini.session.useRecovery(code)
     expect(mini.session.profiles().map(({ id, name }) => [id, name])).toEqual(expect.arrayContaining([[profile, 'Personal'], [made, 'Work']]))
   })
   it('is not made when a profile would be left out, and then the one there was goes on', async () => {
     const { mac, pc } = await twoComputers()
-    const code = await mac.session.createRecovery()
+    const code = await newCode(mac)
     await pc.session.refresh()
     cloud.failNext('before', { path: /PUT .*envelopes/ })
     await pc.session.createProfile('Team')
@@ -832,7 +893,7 @@ describe('the recovery code', () => {
   })
 
   it('that opens something else than what was sealed changes nothing here', async () => {
-    const { mac } = await twoComputers(), code = await mac.session.createRecovery()
+    const { mac } = await twoComputers(), code = await newCode(mac)
     cloud.data.recovery.get(mac.own().account.id)!.sealedKey = b64(Buffer.alloc(200, 3))
     const mini = computer('Mac mini')
     await mini.signIn()
@@ -992,7 +1053,7 @@ describe('leaving', () => {
 
   it('takes with it the recovery code it had set', async () => {
     const { mac, pc } = await twoComputers()
-    await pc.session.createRecovery()
+    await newCode(pc)
     await syncTrust(mac, pc); await mac.session.refresh()
     expect(mac.session.view().recovery.exists).toBe(true)
     await mac.session.removeDevice(pc.own().device.id)
@@ -1049,7 +1110,7 @@ describe('leaving', () => {
     cloud.failNext('after', { path: /PUT .*recovery/ })
     expect(await outcome(mac.session.createRecovery())).toBe('unreachable')
     expect(await outcome(mac.session.signOut())).toBe('only_key')
-    await mac.session.createRecovery()
+    await newCode(mac)
     await mac.session.signOut()
     expect(mac.identity.read()).toBeNull()
     expect(mac.session.view()).toMatchObject({ session: 'out', computers: [] })
@@ -1093,12 +1154,12 @@ describe('what is only here', () => {
   it('is not lost with a code nobody here can say the person has', async () => {
     const { mac, pc } = await twoComputers()
     // Made there just before it broke: it is in force, and nothing says who has it.
-    await pc.session.createRecovery()
+    await newCode(pc)
     await pc.session.signOut({ force: true })
     await mac.session.refresh()
     expect(mac.session.view().recovery.exists).toBe(false)
     expect(await outcome(mac.session.signOut())).toBe('only_key')
-    await mac.session.createRecovery()
+    await newCode(mac)
     expect(await outcome(mac.session.signOut())).toBe('ok')
   })
 
@@ -1201,10 +1262,11 @@ describe.each([['is switched off', false], ['cannot reach the server or its disk
     expect(await everyStep(async () => {
       const power = fragile(), who = computer('Mac', power.identity, power.fetch)
       await who.signIn(); await who.session.createProfile('Personal')
-      const old = await who.session.createRecovery()
+      const old = await newCode(who)
       let code: string | undefined
-      const act = async (): Promise<unknown> => code = await who.session.createRecovery()
-      return { who, power, act, again: async () => { await who.session.refresh(); if (!code) await act() }, good: async () => {
+      const act = async (): Promise<void> => { code = await who.session.createRecovery(); await who.session.recoveryKept(code) }
+      return { who, power, act, again: async () => { await who.session.refresh(); if (!code || !who.session.view().recovery.exists) await act() }, good: async () => {
+        expect(who.session.view().recovery.exists).toBe(true)
         const pc = computer('PC')
         await pc.signIn()
         expect(await outcome(pc.session.useRecovery(old))).toBe('wrong_recovery_code')
@@ -1218,7 +1280,7 @@ describe.each([['is switched off', false], ['cannot reach the server or its disk
     expect(await everyStep(async () => {
       const mac = computer('Mac'), power = fragile(), who = computer('PC', power.identity, power.fetch)
       await mac.signIn(); await mac.session.createProfile('Personal')
-      const code = await mac.session.createRecovery()
+      const code = await newCode(mac)
       await who.signIn()
       const act = (): Promise<unknown> => who.session.useRecovery(code)
       return { who, power, act, again: async () => { if (await who.session.refresh() !== 'in') await act() }, good: async () => { expect(await who.session.refresh()).toBe('in'); expect(names(who)).toEqual(['Personal']) } }
@@ -1242,7 +1304,7 @@ describe.each([['is switched off', false], ['cannot reach the server or its disk
     expect(await everyStep(async () => {
       const power = fragile(), who = computer('Mac', power.identity, power.fetch)
       await who.signIn(); await who.session.createProfile('Personal')
-      const code = await who.session.createRecovery(), act = (): Promise<unknown> => who.session.signOut()
+      const code = await newCode(who), act = (): Promise<unknown> => who.session.signOut()
       return { who, power, act, again: async () => { if (who.identity.read()) await act() }, good: async () => {
         expect(who.identity.read()).toBeNull()
         const pc = computer('PC')
@@ -1279,10 +1341,11 @@ describe('without a network', () => {
     await mac.signIn()
     const ids = await Promise.all([mac.session.refresh(), mac.session.createProfile('One'), mac.session.createProfile('Two'), mac.session.refresh(), mac.session.createRecovery()])
     const first = ids[4]
+    await mac.session.recoveryKept(first)
     expect(names(mac)).toEqual(['One', 'Two'])
     expect(Object.keys(mac.own().profiles)).toEqual([ids[1], ids[2]])
     expect(envelopesOf(ids[1] as string).size).toBe(2)
-    const second = await mac.session.createRecovery()
+    const second = await newCode(mac)
     const pc = computer('PC')
     await pc.signIn()
     expect(await outcome(pc.session.useRecovery(first))).toBe('wrong_recovery_code')
@@ -1449,7 +1512,7 @@ describe('the file with the secrets', () => {
     await tryIt(mac.session.finishSignIn(cloud.signIn(begun.url)))
     await tryIt(mac.session.createProfile('Personal'))
     cloud.failNext('after', { path: /PUT .*recovery/ }); await tryIt(mac.session.createRecovery())
-    const code = await mac.session.createRecovery()
+    const code = await newCode(mac)
     secrets.add(code)
     await tryIt(pc.signIn())
     for (const wrong of ['nonsense', code.replace(/^./, first => first === '0' ? '1' : '0')]) await tryIt(pc.session.useRecovery(wrong))

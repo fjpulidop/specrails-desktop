@@ -3,6 +3,7 @@
 import { formatDistanceToNow } from 'date-fns'
 import type { TFunction } from 'i18next'
 import { getDateFnsLocale } from '../../../lib/i18n'
+import { humanDetail } from '../../../lib/notify-error'
 import { toDate } from '../../../lib/relative-time'
 import type { Buildable, CloudNotice, ConflictView, Json, ProfileView, SyncProblem } from './types'
 
@@ -127,7 +128,13 @@ export function noticeWords(t: T, notice: CloudNotice): string {
     case 'renumbered': return t(`notices.renumbered.${notice.kind}`, { from: notice.from, to: notice.to })
     case 'taken': return [t('notices.taken', { item: buildableWords(t, notice.item), computer: notice.computer }), ...(notice.kept ? [t('notices.kept', { count: notice.kept })] : [])].join(' ')
     case 'removed': return notice.computer ? t('notices.removedBy', { computer: notice.computer }) : t('notices.removed')
+    case 'not_cloned': return t('notices.notCloned', { names: notice.names.join(', ') })
     case 'unchained': return t('notices.unchained', { spec: notice.spec, chain: notice.chain })
+    case 'not_opened': {
+      // Behind these two comes a code of the cloud's server, which says nothing to a person.
+      const detail = notice.why === 'server' || notice.why === 'refused' ? undefined : humanDetail(notice.detail)
+      return [t('notices.notOpened', { name: notice.name }), t(`errors.${notice.why}`, { defaultValue: '' }), detail].filter(Boolean).join(' ')
+    }
     case 'settings': {
       const names = notice.kind === 'settings' || notice.kind === 'preferences' ? [...new Set(notice.names.map((name) => settingWords(t, name.startsWith('terminal.') ? 'terminal' : name)).filter(Boolean))] : []
       return names.length ? t('notices.settingsNamed', { item: t(`item.${notice.kind}`), names: names.join(', ') }) : t('notices.settings', { item: t(`item.${notice.kind}`) })

@@ -170,7 +170,9 @@
     "destinationHint": "{{remote}} is cloned there with the Git credentials of this computer.",
     "folder": "Project folder",
     "folderHint": "It has to be the same repository.",
+    "folderHintOf": "It has to be a copy of {{remote}}.",
     "choose": "Choose…",
+    "chooseFailed": "The folder picker did not open. Type the path instead.",
     "project": "Project on this computer",
     "projectPlaceholder": "Choose a project",
     "projectHint": "Its Specs join the ones in the cloud. If two have the same number, the ones here get a new one.",
@@ -185,9 +187,9 @@
     "project": "Project",
     "none": "All the projects of this computer are already in a profile.",
     "travels": "What goes to the cloud",
-    "travelsList": "Specs, chains, the project's settings, its rules and its instructions.",
+    "travelsList": "Specs, chains, the project's settings, its rules and its instructions. The verification commands go as they are written: keep no secret in them.",
     "stays": "What stays on this computer",
-    "staysList": "Conversations, attachments, costs and secrets. The code goes on living in your repository.",
+    "staysList": "Conversations, attachments, costs and the values of environment variables. The code goes on living in your repository.",
     "confirm": "Move to the profile",
     "later": "It is in the profile. It finishes going up by itself when there is a connection."
   },
@@ -226,7 +228,9 @@
     "removed": "This project is no longer in the cloud. Here it goes on as a local project.",
     "settings": "{{item}}: what was different here is now as in the cloud.",
     "settingsNamed": "{{item}}: what was different here is now as in the cloud ({{names}}).",
-    "unchained": "Spec #{{spec}} is not in the chain you put it in here: another computer had put it in the chain {{chain}}."
+    "notCloned": "Repositories of this project that could not be cloned here: {{names}}. Once they are on this computer, add them in the project's settings: Specrails recognizes them.",
+    "unchained": "Spec #{{spec}} is not in the chain you put it in here: another computer had put it in the chain {{chain}}.",
+    "notOpened": "{{name}} could not be opened on this computer."
   },
   "elsewhere": {
     "mark": "Being built on {{computer}}",

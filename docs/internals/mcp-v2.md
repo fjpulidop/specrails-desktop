@@ -412,14 +412,15 @@ tokens.
   project are read only when another computer has a whole one. A failed read says nothing and the call goes on.
 - **What another computer builds** has the hold `elsewhere` with that computer's name wherever it is shown (a Spec, its
   record, rails, chains, the inbox, the overview). `projectElsewhere` replaces every other offer: only opening it and
-  `take_over`. The routes refuse the changes all the same, and `core/ownership-refusals.ts` words those refusals once,
+  `take_over`. A chain holds its Specs too, less the finished ones and the ones whose turn is of another computer or of
+  this one: taking one of them over takes the chain, which is what is asked for. The routes refuse the changes all the same, and `core/ownership-refusals.ts` words those refusals once,
   in the registry, for every action (`built-elsewhere`, `cloud-offline`, `cloud-not-ready`, `renumbered`,
   `earlier-work-elsewhere`), each with its next call.
 - **Two things never reach the conversation, and a third is not kept.**
   - *The recovery code.* It is written to a new file the person names (created first, exclusively, 0600; removed if the
-    cloud refuses) and read from one. An answer says only where, and nothing of a file that holds no code is repeated.
-    A folder inside a project or a repository is refused, whatever links lead to it: what is there is read by whoever
-    works in it, and may be published.
+    cloud refuses or the call is cancelled; the code exists only once it is there, see `/recovery/kept`) and read from
+    one. An answer says only where, and nothing of a file that holds no code is repeated. A folder inside a project or a
+    repository is refused, whatever links lead to it: what is there is read by whoever works in it, and may be published.
   - *The letters this computer sees* while two computers recognise each other. The check is that the person reads them
     on the other one: an agent that could copy them from here would always pass it. The list leaves them out, no
     answer says whether they match before the person's yes, nor repeats the ones the agent passed, and a missing
@@ -446,7 +447,8 @@ tokens.
   checked is also in the summary and in the overview: it is the one they have to do something about.
 - **Every refusal has a next step**: a call in `next` (`NEXT`, `NONE`), or a sentence that says what the person does.
 - **Waiting.** `op: list` with `options.waitMs` answers when somebody comes in, a computer is let in or a clone ends,
-  on `desktop.cloud` frames. A clone goes on in the server past the call that asked for it.
+  on `desktop.cloud` frames. A clone goes on in the server past the call that asked for it. A repository that the app
+  cannot clone (`canClone` in `github-clone.ts`) is refused before anything runs, with what the person does instead.
 - **From the phone** (`MOBILE_CLOUD_OPS`): `list` and `sync`, for a device with every project, and `take_over` in the
   projects the device has. The rest is decided in front of a computer.
 

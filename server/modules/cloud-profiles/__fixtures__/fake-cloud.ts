@@ -50,7 +50,8 @@ const isLoopback = (text: string): boolean => { try { const url = new URL(text);
 const Authorize = z.object({ redirect_uri: z.string().max(255).refine(isLoopback), state: z.string().min(16).max(200), code_challenge: Challenge })
 const Token = z.object({ code: Challenge, codeVerifier: z.string().regex(/^[A-Za-z0-9._~-]{43,128}$/), redirectUri: z.string().max(255), device: z.object({ name: DeviceName, platform: z.string().trim().min(1).max(32), publicKey: PublicKey }) })
 const Tag = z.string().regex(/^[0-9a-f]{16}$/), Past = z.object({ since: z.int().min(0), tag: Tag }).optional()
-const Turn = z.object({ epoch: Epoch, past: Past }), Since = z.object({ since: z.coerce.number().int().min(0).default(0), tag: Tag.optional() })
+const Turn = z.object({ epoch: Epoch, past: Past }), Since = z.object({ since: z.coerce.number().int().min(0).default(0), past: z.coerce.number().int().min(0).optional(), tag: Tag.optional() })
+  .refine(({ since, past = since }) => past >= since)
 
 type Level = 'anyone' | 'signed in' | 'approved'
 interface Asked { device: FakeDevice; body: unknown; params: string[]; query: URLSearchParams }
@@ -242,8 +243,8 @@ export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS> }
     ['DELETE', /^\/profiles\/([^/]+)$/, 'approved', 0, asked => { data.profiles.delete(profileOf(asked).id); return {} }],
 
     ['GET', /^\/profiles\/([^/]+)\/changes$/, 'approved', 0, asked => {
-      const { since, tag } = parse(Since, Object.fromEntries(asked.query)), profile = profileOf(asked)
-      stillThere(profile, { since, tag })
+      const { since, past = since, tag } = parse(Since, Object.fromEntries(asked.query)), profile = profileOf(asked)
+      stillThere(profile, { since: past, tag })
       const after = <T extends { seq: number }>(items: Map<string, T>): T[] => [...items.values()].filter(item => item.seq > since).sort((a, b) => a.seq - b.seq)
       const candidates = after(profile.records).slice(0, limits.pageRecords)
       let bytes = 0
@@ -251,7 +252,7 @@ export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS> }
       const more = fits > 0 || candidates.length === limits.pageRecords
       const until = fits > 0 ? candidates[fits - 1]!.seq : more ? candidates.at(-1)!.seq : profile.seq
       return { json: {
-        seq: until, tag: more ? null : profile.tag, more, format: profile.format,
+        seq: until, ...(more ? { tag: null, past: { since: profile.seq, tag: profile.tag } } : { tag: profile.tag }), more, format: profile.format,
         records: candidates.filter(record => record.seq <= until).map(({ bytes: _, ...record }) => ({ ...record, keyVersion: profile.keyVersion })),
         claims: after(profile.claims).filter(claim => claim.seq <= until).map(shown),
       } }

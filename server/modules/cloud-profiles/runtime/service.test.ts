@@ -3,7 +3,7 @@ import type { JsonObject } from '../domain/contract'
 import * as atlas from '../__fixtures__/atlas'
 import { build, chain, code, differences, settle, spec, title } from '../__fixtures__/atlas'
 import { startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
-import { letIn, testComputer, type MemoryProject, type TestComputer } from '../__fixtures__/computers'
+import { letIn, MemoryProject, testComputer, type TestComputer } from '../__fixtures__/computers'
 
 let server: FakeCloud, mac: TestComputer, pc: TestComputer
 beforeEach(() => { server = startFakeCloud(); vi.spyOn(console, 'warn').mockImplementation(() => undefined); vi.spyOn(console, 'error').mockImplementation(() => undefined) })
@@ -362,6 +362,20 @@ describe('the same action, asked again while it is under way', () => {
     for (const name of ['one', 'two']) third.addProject(name, 'github.com/acme/atlas')
     expect(await Promise.all(['one', 'one', 'two'].map(projectId => code(third.cloud.open(cloudId, { projectId }))))).toEqual(['ok', 'ok', 'already_shared'])
     expect(third.cloud.view().projects.map(project => project.projectId)).toEqual(['one'])
+  })
+  it('says which of its other repositories could not be cloned, once, and opens it all the same', async () => {
+    const { profile } = await twoComputers(), beta = mac.addProject('beta')
+    const repositories = [{ id: 'main', name: 'beta', remote: 'github.com/acme/beta', primary: true }, ...['api', 'web', 'docs'].map(name => ({ id: name, name, remote: name === 'docs' ? null : `github.com/acme/${name}`, primary: false }))]
+    beta.read = known => new Map([...MemoryProject.prototype.read.call(beta, known), ['meta', known('meta') ?? { name: 'beta', repositories }]])
+    const id = await mac.cloud.share('beta', profile)
+    await settle(mac, pc)
+    pc.unreadable = ['github.com/acme/web']
+    const projectId = await pc.cloud.open(id, { destination: '/PC/beta' })
+    expect(pc.clones.slice(-3)).toEqual(['github.com/acme/beta', 'github.com/acme/api', 'github.com/acme/web'])
+    // One that is on no server cannot be cloned either.
+    expect(pc.cloud.view().recent).toEqual([expect.objectContaining({ code: 'not_cloned', projectId, names: ['web', 'docs'] })])
+    await settle(pc, mac)
+    expect([pc.cloud.view().recent.length, mac.cloud.view().recent, pc.cloud.view().projects.find(project => project.id === id)?.projectId]).toEqual([1, [], projectId])
   })
   it('is another one when it says something else: it waits, and never answers for what was not done', async () => {
     const { profile, cloudId } = await twoComputers(), third = testComputer('Mini', server)

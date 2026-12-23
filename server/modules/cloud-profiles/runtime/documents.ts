@@ -15,7 +15,7 @@ export type OpenProject = StoredProject & { projectId: string }
 /** A document as its record brings it. */
 export interface Arrived { name: string; content: Json; recordId: string; rev: number; changedAt: number; device: string; writes: Writes }
 /** What is about to enter, all of it at once. */
-export interface Coming { name: string; content: Json }
+export interface Coming { name: string; content: Json; changedAt: number }
 /** What a document should be in the cloud, and what is known of it there. */
 export interface Desired { name: string; content: Json; stored: StoredDocument | undefined }
 
@@ -140,8 +140,10 @@ export function createDocuments(deps: DocumentsDeps) {
     const number = (name: LocalName): number => { const [place, id] = name.split('/'); return place === kind ? Number(id!.replace(/^K/, '')) : 0 }
     const used = [...source.names(), ...[...store.documents(profileId, `${prefixOf(project.id)}${kind}/`), ...coming].flatMap(({ name }) => { const place = parseDocumentName(name); return place?.cloudProjectId === project.id ? [place.local] : [] })]
     const to: LocalName = `${kind}/${kind === 'chain' ? 'K' : ''}${Math.max(0, ...used.map(number)) + 1}`
-    // What came from the cloud and names that number means the cloud's: the renaming must not take it along.
-    const asItCame = kind === 'spec' ? store.documentsNaming(profileId, prefixOf(project.id), Number(key)).map(document => ({ local: parseDocumentName(document.name)!.local, content: document.content })).filter(other => other.local !== local && sameContent(orNull(source.readOne(other.local, known(project))), other.content)) : []
+    // What came from the cloud and names that number means the cloud's: the renaming must not take it along. What the server went back
+    // to before is not the cloud's any more: a chain that was written then means the one that is here, and follows it.
+    const isThere = ({ name, rev, changedAt }: StoredDocument): boolean => { const now = coming.find(other => other.name === name); return now ? now.changedAt >= changedAt : rev > 0 }
+    const asItCame = kind === 'spec' ? store.documentsNaming(profileId, prefixOf(project.id), Number(key)).filter(isThere).map(document => ({ local: parseDocumentName(document.name)!.local, content: document.content })).filter(other => other.local !== local && sameContent(orNull(source.readOne(other.local, known(project))), other.content)) : []
     if (!source.rename(local, to)) throw new Error(`${shortName(local)} could not be given another number`)
     for (const other of asItCame) if (!sameContent(orNull(source.readOne(other.local, known(project))), other.content)) source.write(other.local, other.content)
     noteRenamed(project, local, to)
@@ -293,10 +295,20 @@ export function createDocuments(deps: DocumentsDeps) {
       source.write(local, content)
     }
   }
-  /** From here on it is a local project. A round that was cut may have brought only one of the two chains that a Spec moved between. */
+  /**
+   * From here on it is a local project. A round that was cut may have brought only one of the two chains that a Spec moved
+   * between. And a chain that this computer was not moving waits here for the person: two would start its next Spec.
+   */
   function letGo(project: StoredProject): void {
-    const { projectId } = project
-    if (projectId) within({ ...project, projectId }, source => oneChainEach(source, { ...project, projectId }, true))
+    const { projectId, profileId } = project
+    if (projectId) within({ ...project, projectId }, source => {
+      oneChainEach(source, { ...project, projectId }, true)
+      for (const { local, here } of underWay(source, project)) {
+        const id = local.startsWith('chain/') ? store.recordOf(profileId, documentName(project.id, local))?.recordId : undefined, holder = id && (deps.elsewhere(profileId, id) ?? store.claim(profileId, id)?.takenFrom)
+        const content = id && !deps.isHere(profileId, id) && (holder || !here) ? source.readOne(local, known(project)) as JsonObject | undefined : undefined, computer = holder && deps.computerName(holder)
+        if (content?.state === 'running') source.write(local, { ...content, state: 'held', heldReason: `${computer ? `${computer} was building it` : 'It was not being built here'} when this project went on only on this computer. Launch it to build it here.` })
+      }
+    })
   }
   /** What is here and only somebody else can decide is put as they have it. */
   function tidy(profileId: string): void {

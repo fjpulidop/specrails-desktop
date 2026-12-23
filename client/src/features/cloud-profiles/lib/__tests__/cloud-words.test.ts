@@ -91,6 +91,11 @@ describe('the cloud in the person’s words', () => {
     expect(say({ code: 'removed', computer: 'Office' })).toBe('Office took this project out of the cloud. Here it goes on as a local project.')
     expect(say({ code: 'removed', computer: '' })).toBe('This project is no longer in the cloud. Here it goes on as a local project.')
     expect(say({ code: 'unchained', spec: 7, chain: 'K2' })).toMatch(/Spec #7 .* in the chain K2\./)
+    expect(noticeWords(t, { at, projectId: 'p', code: 'not_cloned', names: ['web', 'docs'] })).toMatch(/could not be cloned here: web, docs\. Once they are on this computer/)
+    // Why it failed is said as it is to whoever waits for the answer; what the cloud's server calls it is not.
+    const notOpened = (why: CloudErrorCode, detail: string) => noticeWords(t, { at, projectId: '', code: 'not_opened', name: 'Shop', why, detail })
+    expect(notOpened('clone_failed', 'fatal: repository not found')).toBe('Shop could not be opened on this computer. The repository could not be cloned. fatal: repository not found')
+    expect(notOpened('server', 'internal')).toBe('Shop could not be opened on this computer. The cloud could not do it. Try again in a while.')
     // Only the names a person knows from Settings.
     expect(say({ code: 'settings', kind: 'settings', names: ['settings', 'budgets', 'checks'] })).toBe(`Project settings: what was different here is now as in the cloud (${[i18n.t('commands:palette.settings.entries.projectBudget.label'), i18n.t('commands:palette.settings.entries.verificationCommands.label')].join(', ')}).`)
     expect(say({ code: 'settings', kind: 'instructions', names: ['text'] })).toBe('Project instructions: what was different here is now as in the cloud.')
@@ -107,7 +112,7 @@ describe('the cloud in the person’s words', () => {
     const keys = [
       ...Object.keys(codes).map((code) => `errors.${code}`), 'errors.spec', ...Object.keys(signIn).map((code) => `account.failed.${code}`), ...Object.values(states).map((state) => `sync.${state}`), ...Object.keys(kinds).map((kind) => `item.${kind}`),
       ...Object.keys(untrusted).map((why) => `untrusted.${why}`), ...Object.entries(problems).flatMap(([code, how]) => [`problem.${code}`, ...(how === 'named' ? [`problem.named.${code}`] : [])]),
-      'notices.renumbered.spec', 'notices.renumbered.chain', 'notices.taken', 'notices.removed', 'notices.removedBy', 'notices.unchained', 'notices.settings', 'notices.settingsNamed',
+      'notices.renumbered.spec', 'notices.renumbered.chain', 'notices.taken', 'notices.removed', 'notices.removedBy', 'notices.notCloned', 'notices.unchained', 'notices.notOpened', 'notices.settings', 'notices.settingsNamed',
     ]
     const ofSpecs = ['cloudOffline', 'cloudNotReady', 'builtElsewhere', 'renumbered', 'earlierWorkElsewhere'].map((key) => `errors.${key}`)
     const read = async (language: string, file: string): Promise<(key: string) => unknown> => {

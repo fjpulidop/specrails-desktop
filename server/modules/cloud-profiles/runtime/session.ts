@@ -134,7 +134,7 @@ export function createCloudSession(deps: SessionDeps) {
     const shown = snapshot()
     if (shown === announced) return
     announced = shown
-    // What was done is done, whoever could not be told. A recovery code would be lost with its answer.
+    // What was done is done, whoever could not be told.
     try { deps.changed() } catch (error) { console.error('[cloud-profiles] what changed could not be told:', error) }
   }
   /** Asked twice at once, from two windows, it is done once and both get the same answer. */
@@ -361,9 +361,11 @@ export function createCloudSession(deps: SessionDeps) {
     known.recoveryInDoubt = false
     chooseRecovery()
   }
-  /** One the person has not seen, or that no trusted computer says it made, is as good as none: it is given no profile. */
+  /** The public key of the code in force, as far as is known here. */
+  function recoveryInForce(own: CloudIdentity): string | null | undefined { return known.recoveryKey === undefined ? own.recovery?.publicKey : known.recoveryKey }
+  /** One the person does not have, or that no trusted computer says it made, is as good as none: it is given no profile. */
   function recoveryExists(): boolean {
-    const own = signedIn(), inForce = known.recoveryKey === undefined ? own.recovery?.publicKey : known.recoveryKey
+    const own = signedIn(), inForce = recoveryInForce(own)
     return !!inForce && !!sealOf(inForce) && inForce !== own.pendingRecovery?.publicKey
   }
   /** The codes there were before are not good any more, whatever the server says. */
@@ -601,19 +603,27 @@ export function createCloudSession(deps: SessionDeps) {
       await catchUp()
     }),
 
-    /** The code, once it is in force; until then the one there was goes on. If it fails, asking again goes on with the same one. */
+    /**
+     * The code, once it is in force; until then the one there was goes on. Asking again gives the same one until `recoveryKept`:
+     * nothing here knows whether the answer reached the person.
+     */
     createRecovery: (): Promise<string> => shared('recovery', async () => {
       letIn()
       await round()
       const own = letIn()
-      if (!own.pendingRecovery) {
+      // One that was retired meanwhile, with the computer that had replaced it, is not given either: the others would never believe it.
+      if (!own.pendingRecovery || !sealOf(own.pendingRecovery.publicKey)) {
         const made = await makeRecovery(own.account.id), publicKey = b64(made.publicKey), seal = b64(made.seal)
         update({ pendingRecovery: { code: made.code, publicKey, seal, sealedKey: b64(made.sealedKey), proof: b64(made.proof) }, recoveryKeys: { ...signedIn().recoveryKeys, [publicKey]: seal } })
       }
       await sendRecovery()
-      const { code } = signedIn().pendingRecovery!
-      update({ pendingRecovery: null })
-      return code
+      return signedIn().pendingRecovery!.code
+    }),
+    /** Whoever asked for this code has it: only now is there one, and asking again makes another. */
+    recoveryKept: (code: string): Promise<void> => exclusive(async () => {
+      const own = letIn(), pending = own.pendingRecovery
+      // Another computer may have replaced it meanwhile: it opens nothing, until it is asked for again.
+      if (pending?.code === code && pending.publicKey === recoveryInForce(own)) update({ pendingRecovery: null })
     }),
     /** Lets this computer in without another one. */
     useRecovery: (code: string): Promise<void> => exclusive(async () => {

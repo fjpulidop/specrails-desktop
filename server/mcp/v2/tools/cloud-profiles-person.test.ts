@@ -61,11 +61,11 @@ const onTower = (computer: Row = {}): CloudView => signedInView({ builds: [{ ...
 const codeFile = (): string => { const file = path.join(dir, 'kept.txt'); fs.writeFileSync(file, `${RECOVERY_CODE}\n`); return file }
 
 /** What only the person may do: over which view it is asked, what is said and what it does. */
-const THEIRS: Array<{ op: string; view?: () => CloudView; options?: () => Row; args?: Row; does: unknown[]; says: string; where?: string }> = [
+const THEIRS: Array<{ op: string; view?: () => CloudView; options?: () => Row; args?: Row; does: unknown[]; then?: unknown[]; says: string; where?: string }> = [
   { op: 'approve', view: () => withPending(), options: () => ({ letters: 'WXYZ-1122' }), does: ['approve', CID, 'WXYZ-1122'], says: 'it can read and change every profile of the person' },
   { op: 'confirm', view: () => waiting(), options: () => ({ letters: 'QRST-7788' }), does: ['confirmApprover', BEA, 'QRST-7788'], says: 'from then on this one can open every profile' },
   { op: 'recovery_use', view: () => waiting(), options: () => ({ file: codeFile() }), does: ['useRecovery', RECOVERY_CODE], says: 'Lets this computer in with the recovery code' },
-  { op: 'recovery_create', options: () => ({ file: path.join(dir, 'code.txt') }), does: ['createRecovery'], says: 'Whoever reads that file can open the profiles' },
+  { op: 'recovery_create', options: () => ({ file: path.join(dir, 'code.txt') }), does: ['createRecovery'], then: ['recoveryKept', RECOVERY_CODE], says: 'Whoever reads that file can open the profiles' },
   { op: 'take_over', view: () => onTower(), args: { ref: 'spec:shop-api/7' }, does: ['takeOver', 'p1', { spec: 7 }], says: 'Tower stops building it', where: 'on the Spec or the chain, “Continue here”' },
   { op: 'remove', args: { project: 'shop-api' }, does: ['remove', SHOP], says: 'for every computer of the person' },
   { op: 'delete', options: () => ({ profile: WORK }), does: ['deleteProfile', WORK], says: 'Deletes the profile Work' },
@@ -87,7 +87,7 @@ describe('what only the person may do', () => {
     expect(cloud.calls).toEqual([])
   })
 
-  it.each(THEIRS)('$op: is done on a yes in the dialog, and not on a no or when they close it', async ({ op, view, options, args, does, says }) => {
+  it.each(THEIRS)('$op: is done on a yes in the dialog, and not on a no or when they close it', async ({ op, view, options, args, does, then, says }) => {
     if (view) cloud.view = view()
     const wanted = { op, ...options?.() }
     for (const [reply, reason] of [['no', 'declined'], ['close', 'not_asked']] as const) {
@@ -100,7 +100,7 @@ describe('what only the person may do', () => {
     form.replies = ['yes']
     expect((await ask(form.client, wanted, args)).ok).toBe(true)
     expect(form.asked.at(-1)).toContain(says)
-    expect(cloud.calls).toEqual([does])
+    expect(cloud.calls).toEqual([does, ...(then ? [then] : [])])
   })
 
   it('is asked in the dialog also when the person keeps the other confirmations in the chat, which cannot give this one', async () => {
@@ -247,7 +247,7 @@ describe('where the recovery code may be written', () => {
     expect(form.asked).toEqual([])
     form.replies = ['yes']
     expect((await ask(form.client, { op: 'recovery_create', file: path.join(dir, 'code.txt') })).ok).toBe(true)
-    expect(cloud.calls).toEqual([['createRecovery']])
+    expect(cloud.calls).toEqual([['createRecovery'], ['recoveryKept', RECOVERY_CODE]])
   })
 })
 
@@ -301,7 +301,7 @@ describe('no dead end', () => {
     const states: Record<SyncState, true> = { synced: true, syncing: true, offline: true, attention: true }
     const kinds: Record<DocumentKind, true> = { meta: true, spec: true, chain: true, settings: true, rules: true, instructions: true, preferences: true }
     const untrusted: Record<UntrustedView['why'], true> = { other_key: true, removed: true, unknown: true }
-    const notices: Record<CloudNotice['code'], string[]> = { renumbered: ['renumbered_spec', 'renumbered_chain'], taken: ['taken', 'taken_kept'], removed: ['removed', 'removed_by'], settings: ['settings'], unchained: ['unchained'] }
+    const notices: Record<CloudNotice['code'], string[]> = { renumbered: ['renumbered_spec', 'renumbered_chain'], taken: ['taken', 'taken_kept'], removed: ['removed', 'removed_by'], settings: ['settings'], not_cloned: ['not_cloned'], unchained: ['unchained'], not_opened: ['not_opened'] }
     const keys = [['error', Object.keys(CODES)], ['sign_in', Object.keys(signIn)], ['problem', Object.keys(problems)], ['sync', Object.keys(states)], ['word', Object.keys(kinds)], ['not_trusted', Object.keys(untrusted)], ['notice', Object.values(notices).flat()], ['summary', ['out', 'waiting', 'waiting_nobody', 'waiting_no_code', 'in']]]
       .flatMap(([area, codes]) => (codes as string[]).map((code) => `cloud.${area as string}.${code}`))
     for (const key of keys) expect(hasMessage(key), key).toBe(true)

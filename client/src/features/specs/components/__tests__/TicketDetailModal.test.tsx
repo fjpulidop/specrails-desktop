@@ -195,6 +195,60 @@ describe('TicketDetailModal', () => {
     })
   })
 
+  describe('while the card changes on another computer', () => {
+    const arrived = makeTicket({ priority: 'high', description: 'Written there', labels: ['bug', 'theirs'] })
+    const addLabel = (label: string) => {
+      fireEvent.click(screen.getByText('Add label'))
+      const input = screen.getByPlaceholderText(/Add label/i)
+      fireEvent.change(input, { target: { value: label } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+    }
+
+    it('shows what arrived and saves only what the person touched', async () => {
+      const props = makeDefaultProps()
+      const { rerender } = render(<TicketDetailModal {...props} />)
+      rerender(<TicketDetailModal {...props} ticket={arrived} />)
+      expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+      expect(screen.getByTestId('ticket-priority-select')).toHaveTextContent('High')
+      expect(screen.getByTestId('ticket-original-text')).toHaveTextContent('Written there')
+      expect(screen.getByText('theirs')).toBeInTheDocument()
+
+      addLabel('mine')
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(props.onSave).toHaveBeenCalledWith(1, { labels: ['bug', 'theirs', 'mine'] }))
+    })
+
+    it('keeps the text and the labels the person is changing', async () => {
+      const props = makeDefaultProps()
+      const { rerender } = render(<TicketDetailModal {...props} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Edit', hidden: true }))
+      fireEvent.change(screen.getByDisplayValue('A description'), { target: { value: 'Written here' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Remove label bug' }))
+      rerender(<TicketDetailModal {...props} ticket={arrived} />)
+      expect(screen.getByDisplayValue('Written here')).toBeInTheDocument()
+      expect(screen.queryByText('bug')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(props.onSave).toHaveBeenCalledWith(1, { description: 'Written here', labels: ['theirs'] }))
+    })
+
+    it('follows again what the person changed and put back as it was', () => {
+      const props = makeDefaultProps()
+      const { rerender } = render(<TicketDetailModal {...props} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Edit', hidden: true }))
+      fireEvent.change(screen.getByDisplayValue('A description'), { target: { value: 'Changed' } })
+      fireEvent.change(screen.getByDisplayValue('Changed'), { target: { value: 'A description' } })
+      pickPriority(/^low$/i)
+      pickPriority(/^medium$/i)
+      addLabel('mine')
+      fireEvent.click(screen.getByRole('button', { name: 'Remove label mine' }))
+      rerender(<TicketDetailModal {...props} ticket={{ ...arrived, labels: ['bug', 'mine'] }} />)
+      expect(screen.getByDisplayValue('Written there')).toBeInTheDocument()
+      expect(screen.getByTestId('ticket-priority-select')).toHaveTextContent('High')
+      expect(screen.getByText('mine')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+    })
+  })
+
   describe('rendering', () => {
     it('renders ticket title', () => {
       render(<TicketDetailModal {...makeDefaultProps()} />)

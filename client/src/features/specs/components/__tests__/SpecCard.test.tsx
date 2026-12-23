@@ -1,6 +1,9 @@
 import React from 'react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '../../../../test-utils'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { act, render, screen, fireEvent } from '../../../../test-utils'
+import { setActiveProjectId } from '../../../../lib/api'
+import { cloudView } from '../../../cloud-profiles/lib/__tests__/cloud-fixtures'
+import { cloudStore } from '../../../cloud-profiles/lib/cloud-store'
 import { SpecCard } from '../SpecCard'
 import type { LocalTicket } from '../../../../types'
 
@@ -183,6 +186,28 @@ describe('SpecCard', () => {
     it('keeps drag enabled for a plain todo spec (regression pin)', () => {
       render(<SpecCard ticket={makeTicket({ status: 'todo' })} onClick={onClickMock} />)
       expect(lastSortableOpts?.disabled).toBe(false)
+    })
+  })
+
+  describe('one that another computer builds', () => {
+    const building = (here: boolean) => cloudView({ builds: [{ projectId: 'p1', item: { spec: 42 }, computer: { id: 'office', name: 'Office', here, lastSeenAt: null } }] })
+    beforeEach(() => { setActiveProjectId('p1') })
+    afterEach(() => { cloudStore.reset(); setActiveProjectId(null) })
+
+    it('is not dragged and has no delete button, and is both again when it is built here', () => {
+      cloudStore.apply(building(false))
+      const { rerender } = render(<SpecCard ticket={makeTicket()} onClick={onClickMock} onDelete={vi.fn()} />)
+      const card = () => screen.getByText('Build the feature').closest('[role="button"]')!
+      expect(screen.getByTestId('built-elsewhere')).toHaveTextContent('Office')
+      expect(lastSortableOpts?.disabled).toBe(true)
+      expect(card().className).not.toContain('cursor-grab')
+      rerender(<SpecCard ticket={makeTicket()} onClick={onClickMock} onDelete={vi.fn()} jiggleMode />)
+      expect(screen.queryByTestId('spec-card-delete-42')).toBeNull()
+      act(() => cloudStore.apply(building(true)))
+      expect(screen.getByTestId('spec-card-delete-42')).toBeInTheDocument()
+      rerender(<SpecCard ticket={makeTicket()} onClick={onClickMock} onDelete={vi.fn()} />)
+      expect(lastSortableOpts?.disabled).toBe(false)
+      expect(card()).toHaveClass('cursor-grab')
     })
   })
 

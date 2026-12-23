@@ -4,11 +4,13 @@ import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Link2, ArrowUp, Crown, Trash2 } from 'lucide-react'
 import { Badge } from '../../../components/ui/badge'
+import { getActiveProjectId } from '../../../lib/api'
 import type { LocalTicket } from '../../../types'
+import { BuiltElsewhereMark } from '../../cloud-profiles/components/BuiltElsewhere'
+import { useSpecBuiltElsewhere } from '../hooks/useBuiltElsewhere'
 import { PriorityBadge } from './PriorityBadge'
 import { SpecStateBadge } from './SpecStateBadge'
 import { ChainChip } from './spec-chain/ChainChip'
-import { SpecElsewhereMark } from './SpecElsewhereMark'
 import { SpecSelectCheckbox, SELECTED_CARD_CLASS, type CardSelection } from './SpecSelectCheckbox'
 import { gestureOfClick } from '../lib/board-selection'
 
@@ -50,8 +52,10 @@ export function TicketPostitCard({
   selection,
 }: TicketPostitCardProps) {
   const { t } = useTranslation('specs')
+  // One that another computer builds is only read here.
+  const elsewhere = useSpecBuiltElsewhere(getActiveProjectId(), ticket.id)
   // A delivered Spec waits for its pull request: its card does not move by hand.
-  const dragFrozen = jiggleMode || ticket.status === 'on_review'
+  const dragFrozen = jiggleMode || ticket.status === 'on_review' || !!elsewhere
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: ticket.id,
     disabled: dragFrozen,
@@ -249,7 +253,7 @@ export function TicketPostitCard({
       <h3 className="text-strong leading-snug line-clamp-2 text-foreground">
         {ticket.title}
       </h3>
-      <SpecElsewhereMark specId={ticket.id} className="max-w-full" />
+      <BuiltElsewhereMark build={elsewhere} className="max-w-full" />
 
       {/* Summary (if present) */}
       {summary && (
@@ -271,7 +275,7 @@ export function TicketPostitCard({
         </div>
       )}
 
-      {jiggleMode && onDelete && (
+      {jiggleMode && onDelete && !elsewhere && (
         <div className="mt-auto flex justify-end pt-1 border-t border-border/30">
           <button
             type="button"

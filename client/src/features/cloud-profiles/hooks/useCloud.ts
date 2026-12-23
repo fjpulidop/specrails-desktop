@@ -16,6 +16,9 @@ export function useCloud<Part>(read?: (cloud: CloudView) => Part): CloudView | P
   return useSyncExternalStore(cloudStore.subscribe, get, get)
 }
 
+/** The same at this moment, for what is asked when the person does something and is not on screen all the time. */
+export const cloudNow = (): CloudView => cloudStore.get()
+
 /** Reads the cloud and keeps it current: for what every window has (its title bar) and for Settings, a window of its own. */
 export function useCloudConnection(): void {
   useEffect(() => { void cloudStore.ready() }, [])

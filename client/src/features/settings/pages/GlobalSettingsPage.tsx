@@ -29,7 +29,7 @@ import { Input } from '../../../components/ui/input'
 import { Switch } from '../../../components/ui/switch'
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
 import { SettingsCard } from '../components/SettingsCard'
-import { SettingAnchor } from '../components/SettingAnchor'
+import { LiveSettingAnchor, SettingAnchor } from '../components/SettingAnchor'
 import { focusSettingAnchor } from '../lib/setting-anchor'
 import {
   Dialog,
@@ -224,34 +224,34 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
     } catch { /* ignore */ }
   }, [])
 
-  const loadSettings = useCallback(async () => {
-    try {
-      const res = await fetch('/api/settings')
-      if (res.ok) {
-        const data = await res.json() as DesktopSettings
-        setDesktopSettings(data)
+  useEffect(() => {
+    if (!open) return
+    async function load() {
+      try {
+        const res = await fetch('/api/settings')
+        if (res.ok) {
+          const data = await res.json() as DesktopSettings
+          setDesktopSettings(data)
+        }
+      } catch {
+        // ignore — the panes render with their defaults
       }
-    } catch {
-      // ignore — the panes render with their defaults
     }
-  }, [])
-  useEffect(() => {
-    if (!open) return
-    void loadSettings()
+    load()
     void loadWebhooks()
-  }, [open, loadSettings, loadWebhooks])
-  // Changed on another computer of the same person while this is open.
-  useDesktopMessage('desktop.settings_changed', () => { if (open) void loadSettings() })
+  }, [open, loadWebhooks])
 
-  useEffect(() => {
-    if (!open) return
+  const loadBudget = useCallback(() => {
     fetch('/api/budget')
       .then((r) => r.json())
       .then((data: { desktopDailyBudgetUsd?: number | null }) => {
         setDesktopDailyBudget(amountValue(data.desktopDailyBudgetUsd))
       })
       .catch(() => {})
-  }, [open])
+  }, [])
+  useEffect(() => { if (open) loadBudget() }, [open, loadBudget])
+  // Changed on another computer of the same person while this is open. The panes read their own again.
+  useDesktopMessage('desktop.settings_changed', ({ keys }) => { if (open && Array.isArray(keys) && keys.includes('desktop_daily_budget_usd')) loadBudget() })
 
   async function handleRemoveProject(id: string) {
     try {
@@ -434,7 +434,7 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
 
             <div className={paneCls('specrailsAgents')}>
               <SettingAnchor id="providers"><ProviderConnectionsCard /></SettingAnchor>
-              <SettingAnchor id="subagentsApp"><GlobalSubagentsSection /></SettingAnchor>
+              <LiveSettingAnchor id="subagentsApp" shows={['agent_allow_subagents', 'agent_subagent_runtime']}><GlobalSubagentsSection /></LiveSettingAnchor>
               <SettingAnchor id="missionAgent"><MissionAgentSection /></SettingAnchor>
               <MissionConnectorsSection />
             </div>
@@ -442,7 +442,7 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
             {activeSection === 'subscriptionUsage' && <SubscriptionUsagePanel showDataDetails />}
 
             <div className={paneCls('code')}>
-              <SettingAnchor id="codeSection"><CodeSectionSettings /></SettingAnchor>
+              <LiveSettingAnchor id="codeSection" shows={['summary_language', 'summary_monthly_budget_usd']}><CodeSectionSettings /></LiveSettingAnchor>
             </div>
 
             <div className={paneCls('updates')}>
@@ -499,9 +499,11 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
                 </div>
               </SettingsCard>
 
-              <SettingsCard title={t('sessionRenewal.title')} data-setting-id="sessionRenewal">
-                <GlobalSessionRenewalSection />
-              </SettingsCard>
+              <LiveSettingAnchor id="sessionRenewal" shows={['session_renewal']}>
+                <SettingsCard title={t('sessionRenewal.title')}>
+                  <GlobalSessionRenewalSection />
+                </SettingsCard>
+              </LiveSettingAnchor>
 
             </div>
 
@@ -608,7 +610,7 @@ export default function SettingsDialog({ open, onClose, onOpenOnboarding, initia
             </div>
 
             <div className={paneCls('terminal')}>
-              <SettingAnchor id="terminalApp"><TerminalSettingsSection mode="desktop" /></SettingAnchor>
+              <LiveSettingAnchor id="terminalApp" shows={['terminal']}><TerminalSettingsSection mode="desktop" /></LiveSettingAnchor>
             </div>
 
             <div className={paneCls('notifications')}>

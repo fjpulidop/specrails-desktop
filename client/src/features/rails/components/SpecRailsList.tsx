@@ -13,7 +13,7 @@ import { requestOpenMission } from '../../../lib/mission-events'
 import { cn } from '../../../lib/utils'
 import { BuiltElsewhereMark } from '../../cloud-profiles/components/BuiltElsewhere'
 import { useCloud } from '../../cloud-profiles/hooks/useCloud'
-import { builtElsewhere } from '../../cloud-profiles/lib/profile-projects'
+import { specBuiltElsewhere } from '../../cloud-profiles/lib/profile-projects'
 import type { BuildView, CloudView } from '../../cloud-profiles/lib/types'
 import { ChainCard } from '../../specs/components/spec-chain/ChainCard'
 import { RailFacts } from '../../specs/components/spec-panel/RailFacts'
@@ -58,7 +58,7 @@ export function SpecRailsList({ projectId, onOpenSpec, className }: SpecRailsLis
   // One that finished stays in sight until its pull request is merged and its Specs close.
   const chains = useSpecChains(projectId).filter((chain) => chain.state !== 'done' || chain.members.some((member) => member.state !== 'closed' && member.state !== 'discarded'))
   const builds = useCloud(buildsOf)
-  const elsewhere = new Map(rails.map(({ id }) => [id, builtElsewhere({ builds }, projectId, [{ spec: id }, ...chains.filter((chain) => chain.members.some((member) => member.id === id)).map((chain) => ({ chain: chain.id }))])]))
+  const elsewhere = new Map(rails.map(({ id }) => [id, specBuiltElsewhere({ builds }, projectId, id, chains.find((chain) => chain.members.some((member) => member.id === id))?.id)]))
   // One that another computer builds takes no place here.
   const here = rails.filter(({ id }) => !elsewhere.get(id))
   const working = here.filter((rail) => rail.standing === 'working' || rail.standing === 'delivering').length

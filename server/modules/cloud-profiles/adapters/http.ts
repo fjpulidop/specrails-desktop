@@ -24,14 +24,19 @@ function answerFor(error: unknown): { status: number; body: { error: string; det
 }
 
 export function registerCloudRoutes(router: Router, service: () => CloudProfiles | null): void {
-  const route = (method: 'get' | 'post' | 'put' | 'patch' | 'delete', path: string, work: (cloud: CloudProfiles, body: Record<string, unknown>, id: string) => Promise<object | void> | object | void): void => {
+  /** `unheard`: what is done with a refusal that nobody is left to hear, as the window that asked was closed meanwhile. */
+  const route = (method: 'get' | 'post' | 'put' | 'patch' | 'delete', path: string, work: (cloud: CloudProfiles, body: Record<string, unknown>, id: string) => Promise<object | void> | object | void, unheard?: (cloud: CloudProfiles, id: string, refusal: { error: string; detail: string }) => void): void => {
     router[method](`/cloud${path}`, async (request: Request, response: Response) => {
       const cloud = service()
       if (!cloud) { response.status(404).json({ error: 'disabled', detail: '' }); return }
       try {
         const extra = await work(cloud, request.body && typeof request.body === 'object' && !Array.isArray(request.body) ? request.body as Record<string, unknown> : {}, String(request.params.id ?? ''))
         response.json({ ...extra, cloud: cloud.view() })
-      } catch (error) { const { status, body } = answerFor(error); response.status(status).json(body) }
+      } catch (error) {
+        const { status, body } = answerFor(error)
+        if (response.destroyed) unheard?.(cloud, String(request.params.id ?? ''), body)
+        response.status(status).json(body)
+      }
     })
   }
   const text = (value: unknown, what: string): string => { if (typeof value !== 'string' || !value.trim()) throw new CloudError('bad_request', `${what} is required`); return value.trim() }
@@ -46,6 +51,7 @@ export function registerCloudRoutes(router: Router, service: () => CloudProfiles
   route('patch', '/computers/:id', (cloud, body, id) => cloud.renameComputer(id, text(body.name, 'name')))
   route('delete', '/computers/:id', (cloud, _body, id) => cloud.removeComputer(id))
   route('post', '/recovery', async cloud => ({ code: await cloud.createRecovery() }))
+  route('post', '/recovery/kept', (cloud, body) => cloud.recoveryKept(text(body.code, 'code')))
   route('post', '/recovery/use', (cloud, body) => cloud.useRecovery(text(body.code, 'code')))
   route('post', '/profiles', async (cloud, body) => ({ id: await cloud.createProfile(text(body.name, 'name')) }))
   route('patch', '/profiles/:id', (cloud, body, id) => cloud.renameProfile(id, text(body.name, 'name')))
@@ -53,7 +59,7 @@ export function registerCloudRoutes(router: Router, service: () => CloudProfiles
   route('post', '/projects', async (cloud, body) => ({ id: await cloud.share(text(body.projectId, 'projectId'), text(body.profileId, 'profileId')) }))
   route('post', '/projects/:id/open', async (cloud, body, id) => ({
     projectId: await cloud.open(id, body.projectId !== undefined ? { projectId: text(body.projectId, 'projectId') } : body.path !== undefined ? { path: text(body.path, 'path') } : { destination: text(body.destination, 'projectId, path or destination') }),
-  }))
+  }), (cloud, id, { error, detail }) => cloud.notOpened(id, error as CloudErrorCode, detail))
   route('post', '/projects/:id/leave', (cloud, _body, id) => cloud.leave(id))
   route('delete', '/projects/:id', (cloud, _body, id) => cloud.remove(id))
   route('post', '/conflicts/:id', (cloud, body, id) => {

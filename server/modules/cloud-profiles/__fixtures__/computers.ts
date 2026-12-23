@@ -108,6 +108,8 @@ export interface TestComputer {
   took: Array<{ projectId: string; item: Buildable; computer: string }>
   amended: Array<{ spec: number } & CriterionChange>
   clones: string[]
+  /** Repositories it cannot clone. */
+  unreadable: string[]
   /** What its windows were told, in order. */
   shown: CloudView[]
   /** How wrong its clock is, in ms. */
@@ -131,6 +133,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
     projects.set(id, project)
     return project
   }
+  const changing = (projectId: string, item: Buildable): number[] => specsOf(projects.get(projectId)!, item).filter(spec => 'spec' in item || !self.cloud.ownership(projectId).builds({ spec }))
   const start = (): CloudProfiles => {
     const api = createCloudApi({ server: () => server.url, token: () => identity.read()?.token ?? null, fetch: (async (input: string, init?: RequestInit) => { await self.before?.(`${init?.method ?? 'GET'} ${new URL(input).pathname}`); return server.fetch(input, init) }) as typeof fetch })
     const session = createCloudSession({ api, identity, server: () => server.url, device: () => ({ name, platform: 'test' }), changed: () => { service?.changed() } })
@@ -143,7 +146,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
         describe: id => { const project = projects.get(id); return project ? { name: project.name, repositories: [{ id: `primary-${id}`, name: project.name, remote: project.remote, primary: true }] } : null },
         at: folder => folders.get(folder) ?? null,
         remoteOf: folder => /remote=(.*)$/.exec(folder)?.[1] ?? null,
-        clone: async (remote, destination) => { self.clones.push(remote); return `${destination}?remote=${remote}` },
+        clone: async (remote, destination) => { self.clones.push(remote); if (self.unreadable.includes(remote)) throw new Error('no access'); return `${destination}?remote=${remote}` },
         register: async (folder, title) => { add(`${name}-${title}`, /remote=(.*)$/.exec(folder)?.[1] ?? null, folder); return `${name}-${title}` },
       },
       preferences: { read: () => copy(self.preferences), write: content => { self.preferences = copy(content) } },
@@ -159,17 +162,20 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
         })
       },
       handover: {
-        // What the harness is asked for (`ownership-handover.ts`): the checkouts stay on the disk, and are no longer used; what is stopped is what was really taken.
+        // What the harness is asked for (`ownership-handover.ts`): the checkouts stay on the disk, and are no longer used. A Spec of a chain that this computer builds under its own turn stays as it is.
         lost: (projectId, item, computer) => {
           self.lost.push({ projectId, item, computer })
           if (handover) return handover.lost(projectId, item, computer)
-          for (const spec of specsOf(projects.get(projectId)!, item)) projects.get(projectId)!.checkouts.delete(`spec/${spec}`)
+          for (const spec of changing(projectId, item)) projects.get(projectId)!.checkouts.delete(`spec/${spec}`)
         },
         taken: (projectId, item, computer) => {
           self.took.push({ projectId, item, computer })
           if (handover) return handover.taken(projectId, item, computer)
           const project = projects.get(projectId)!, chain = 'chain' in item ? project.documents.get(`chain/${item.chain}`) as JsonObject | undefined : undefined
-          for (const spec of specsOf(project, item)) if (project.spec(spec)?.record?.state === 'building' && !project.checkouts.has(`spec/${spec}`) && !self.cloud.ownership(projectId).elsewhere({ spec })) project.edit(spec, document => { document.record.state = 'stopped' })
+          for (const spec of changing(projectId, item).filter(spec => !self.cloud.ownership(projectId).elsewhere({ spec }))) {
+            project.checkouts.delete(`spec/${spec}`)
+            if (project.spec(spec)?.record?.state === 'building') project.edit(spec, document => { document.record.state = 'stopped' })
+          }
           if (chain?.state === 'running') project.set(`chain/${chain.id}`, { ...chain, state: 'held' })
         },
       },
@@ -177,7 +183,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
     return service
   }
   const self: TestComputer = {
-    name, db, identity, projects, preferences: {}, lost: [], took: [], amended: [], clones: [], shown: [], clock: 0, before: null, cloud: undefined as unknown as CloudProfiles,
+    name, db, identity, projects, preferences: {}, lost: [], took: [], amended: [], clones: [], unreadable: [], shown: [], clock: 0, before: null, cloud: undefined as unknown as CloudProfiles,
     signIn: person => self.cloud.signedIn(server.signIn(self.cloud.signIn().url, person)),
     addProject: (id, remote = `github.com/acme/${id}`) => add(id, remote, `/${name}/${id}`),
     restart() { void self.cloud.stop(); self.cloud = start() },

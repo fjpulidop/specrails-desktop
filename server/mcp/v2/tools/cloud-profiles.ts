@@ -4,6 +4,7 @@ import path from 'path'
 import { isCloudProfilesEnabled } from '../../../feature-flags'
 import type { CloudErrorCode, CloudNotice, CloudProjectView, CloudView, ConflictView, ProfileView } from '../../../modules/cloud-profiles/domain/contract'
 import type { ProjectRow } from '../../../desktop-db'
+import { canClone } from '../../../github-clone'
 import type { McpTier } from '../../mcp-tiers'
 import type { NextCall } from '../../tools/envelope'
 import { apiCall, McpApiError } from '../../tools/types'
@@ -170,12 +171,14 @@ function cloudProject(ctx: V2CallContext, cloud: CloudView, args: Args): CloudPr
   return optionsOf(args).cloudProject === undefined ? sharedProject(ctx, cloud, args).project : named(ctx, cloud.projects, optionsOf(args).cloudProject, 'options.cloudProject', 'project')
 }
 type From = { row: ProjectRow } | { path: string } | { destination: string }
-function openFrom(ctx: V2CallContext, args: Args): From {
+function openFrom(ctx: V2CallContext, args: Args, { remote }: CloudProjectView): From {
   const destination = text(optionsOf(args).destination), folder = text(args.path)
   if (text(args.project)) return { row: ctx.v2.project(args) }
   const given = destination ?? folder
   if (!given) throw new V2ToolError('invalid_input', ctx.v2.t('cloud.error.open_how'))
   if (!path.isAbsolute(given)) throw new V2ToolError('invalid_input', ctx.v2.t('cloud.error.absolute', { path: clip(given, 200) }))
+  // Said before anything runs: the refusal of the clone would ask for an address that nobody typed.
+  if (destination && remote && !canClone(remote)) throw new V2ToolError('invalid_input', ctx.v2.t('cloud.error.clone_host', { remote: inLine(remote, 200) }))
   return destination ? { destination } : { path: given }
 }
 function toOpen(ctx: V2CallContext, cloud: CloudView, args: Args): CloudProjectView {
@@ -188,8 +191,8 @@ async function takenThere(ctx: V2CallContext, args: Args): Promise<{ ref: Ref; r
   const project = await cloudFrom(ctx, await signedIn(ctx)).project(row.id)
   const there = isChain ? project.chain(target.id) : project.spec(Number(target.id))
   if (!there) throw new V2ToolError('conflict', ctx.v2.t('cloud.error.nobody_there', { ref: target.ref }), { next: [isChain ? { tool: 'specrails_specs', args: { action: 'chains', project: row.slug }, why: 'Where the chain stands.' } : { tool: 'specrails_specs', args: { action: 'get', ref: target.ref }, why: 'Its state and what can be done with it here.' }] })
-  // A Spec of a chain is held with its chain: taking one over takes them all, and the preview says so.
-  return { ref: target.ref, row, there, item: isChain ? { chain: target.id } : { spec: Number(target.id) }, words: there.chain ? ctx.v2.t('cloud.word.chain', { chain: there.chain }) : ctx.v2.t('cloud.word.spec', { spec: target.id }) }
+  // A Spec of a chain is held with its chain: taking one over takes them all. The preview says so, and that is what is asked for.
+  return { ref: target.ref, row, there, item: there.chain ? { chain: there.chain } : { spec: Number(target.id) }, words: there.chain ? ctx.v2.t('cloud.word.chain', { chain: there.chain }) : ctx.v2.t('cloud.word.spec', { spec: target.id }) }
 }
 
 // ── The two computers that recognise each other ─────────────────────────────
@@ -294,7 +297,9 @@ function noticeText(ctx: V2CallContext, notice: CloudNotice): string {
   if (notice.code === 'renumbered') return t(notice.kind === 'spec' ? 'cloud.notice.renumbered_spec' : 'cloud.notice.renumbered_chain', { from: notice.from, to: notice.to })
   if (notice.code === 'removed') return notice.computer ? t('cloud.notice.removed_by', { computer: cloudName(notice.computer, '?') }) : t('cloud.notice.removed')
   if (notice.code === 'settings') return t('cloud.notice.settings', { item: t(`cloud.word.${notice.kind}`), names: inLine(notice.names.join(', '), 200) })
+  if (notice.code === 'not_cloned') return t('cloud.notice.not_cloned', { names: inLine(notice.names.join(', '), 200) })
   if (notice.code === 'unchained') return t('cloud.notice.unchained', { spec: notice.spec, chain: notice.chain })
+  if (notice.code === 'not_opened') return t('cloud.notice.not_opened', { project: cloudName(notice.name, '?'), why: reasonOf(ctx, new McpApiError(notice.why, 409, { error: notice.why, detail: notice.detail })) })
   return t(notice.kept ? 'cloud.notice.taken_kept' : 'cloud.notice.taken', { kept: notice.kept ?? 0, computer: cloudName(notice.computer, '?'), item: 'chain' in notice.item ? t('cloud.word.chain', { chain: notice.item.chain }) : t('cloud.word.spec', { spec: notice.item.spec }) })
 }
 
@@ -425,6 +430,8 @@ async function writeRecovery(ctx: V2CallContext, args: Args): Promise<{ file: st
     await handle.writeFile(`${ctx.v2.t('cloud.recovery_file', { account: neutralize(cloud.account?.name ?? '') })}\n\n${code}\n`)
     await handle.sync()
     await handle.close()
+    // Until this is said there is no code, and asking again gives the same one. So a caller that has gone does not stop it, and when it cannot be said the file is still good.
+    await send({ ...ctx, signal: undefined } as V2CallContext, 'POST', '/recovery/kept', { code }).catch(() => undefined)
     return { file, cloud }
   } catch (error) {
     await handle.close().catch(() => undefined)
@@ -458,7 +465,7 @@ async function preview(ctx: V2CallContext, args: Args): Promise<PreviewInput> {
     return said('share', { project: row.name, profile: cloudName(into.name, into.id) }, [row.id, into.id], [formatRef('project', row.slug)])
   }
   if (op === 'open') {
-    const cloud = await signedIn(ctx), project = toOpen(ctx, cloud, args), how = openFrom(ctx, args)
+    const cloud = await signedIn(ctx), project = toOpen(ctx, cloud, args), how = openFrom(ctx, args, project)
     const params = { project: cloudName(project.name, project.id), profile: profileName(cloud, project.profileId) }
     if ('row' in how) return said('open_project', { ...params, own: how.row.name }, [project.id, how.row.id], [formatRef('project', how.row.slug)])
     return said('path' in how ? 'open_path' : 'open_clone', { ...params, path: 'path' in how ? how.path : how.destination }, [project.id, how])
@@ -567,7 +574,7 @@ async function run(ctx: V2CallContext, args: Args): Promise<unknown> {
   if (op === 'take_over') {
     const { ref, row, there, item, words } = await takenThere(ctx, args)
     await send(ctx, 'POST', '/takeover', { projectId: row.id, item })
-    const fresh = 'spec' in item ? await ctx.v2.dispatch({ tool: 'specrails_specs', args: { action: 'get', ref } }) : null
+    const fresh = ref.startsWith('spec:') ? await ctx.v2.dispatch({ tool: 'specrails_specs', args: { action: 'get', ref } }) : null
     return result({ taken: ref, from: there.computer }, { summary: t('cloud.done.take_over', { item: words, computer: there.computer }), refs: { [String(ref.split(':')[0])]: ref }, ...(fresh?.ok && fresh.state ? { state: fresh.state } : {}), untrusted: untrusted('/summary', '/data/from', '/state/hold/reason') })
   }
   const cloud = await signedIn(ctx)
@@ -629,7 +636,7 @@ async function run(ctx: V2CallContext, args: Args): Promise<unknown> {
 }
 
 async function open(ctx: V2CallContext, args: Args, cloud: CloudView): Promise<unknown> {
-  const project = toOpen(ctx, cloud, args), how = openFrom(ctx, args), name = cloudName(project.name, project.id), { t } = ctx.v2
+  const project = toOpen(ctx, cloud, args), how = openFrom(ctx, args, project), name = cloudName(project.name, project.id), { t } = ctx.v2
   const opened = (projectId: unknown) => {
     const row = ctx.v2.projects().find((item) => item.id === projectId), ref = row ? formatRef('project', row.slug) : null
     return result({ project: ref, ...(row ? { path: row.path } : {}), cloudProject: project.id }, { summary: t('cloud.done.open', { project: name }), ...(ref ? { refs: { project: ref } } : {}), untrusted: untrusted('/summary') })

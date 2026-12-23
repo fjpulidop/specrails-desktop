@@ -75,6 +75,26 @@ describe('the open project and the chosen profile', () => {
     // Asked once, also when an answer had come that changed nothing.
     expect(view.server.calls).toHaveLength(1)
   })
+  it('signing in again brings back the profile that was shown, which nobody has chosen now: it follows the open project', async () => {
+    const work = cloud({ active: 'work' }), out = cloudView({ session: 'out', account: null, computers: [], profiles: [] })
+    const view = follow(work, 'shop')
+    view.choose(out)
+    view.open('blog')
+    view.choose(work)
+    expect(desktop.value.setActiveProjectId).not.toHaveBeenCalled()
+    await waitFor(() => expect(view.server.calls).toEqual([{ method: 'PUT', path: '/active', body: { active: 'local' } }]))
+    // Choosing it afterwards is choosing it.
+    view.choose(cloud({ active: 'local' }))
+    view.choose(work)
+    expect(desktop.value.setActiveProjectId).toHaveBeenCalledWith('shop')
+  })
+  it('signing in again with a project of that profile still open changes nothing', () => {
+    const view = follow(cloud({ active: 'work' }), 'shop')
+    view.choose(cloudView({ session: 'out', account: null, computers: [], profiles: [] }))
+    view.choose(cloud({ active: 'work' }))
+    expect(desktop.value.setActiveProjectId).not.toHaveBeenCalled()
+    expect(view.server.calls).toEqual([])
+  })
   it('one that is being opened from the cloud does not take the list to Local and back', () => {
     vi.useFakeTimers()
     try {

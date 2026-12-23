@@ -85,7 +85,9 @@ and not the agent's, and the tools the agent calls to reach them.
   [runtime/chain-build.ts](runtime/chain-build.ts): chains of Specs. The first is the
   person's side (view, put together, launch, hold, dissolve); the second starts each
   Spec when the one before it has finished, on the branch the chain shares, ending in
-  one pull request. A Spec that stopped holds the ones behind it.
+  one pull request. A Spec that stopped holds the ones behind it. Once that pull request
+  is merged it takes nothing more: what comes after opens another one, from a branch name
+  the chain has not delivered on, whichever computer did.
 - [runtime/checkout-release.ts](runtime/checkout-release.ts): a day after a Spec is
   over, its checkouts are taken off the disk unless another Spec still needs them.
   Uncommitted work goes to a branch of its own first, so nothing is lost.
@@ -119,6 +121,8 @@ every question it is asked answers yes at once.
 - `left` in the workspace marks checkouts another computer has gone on without. Nobody
   works in them until the Spec is started here again, which first brings them up to what
   was delivered. What they held and was published nowhere stays in a branch `…-set-aside-…`.
+  The next Spec of a chain goes on in one only while what was delivered on top is not
+  merged; after that it gets a checkout of its own.
 
 The Spec itself is in [`../specs/`](../specs/) (`domain/spec-record.ts`).
 

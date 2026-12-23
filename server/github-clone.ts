@@ -17,6 +17,9 @@ export function githubCloneUrl(value: unknown): string {
   return match[2] || match[3] ? `git@github.com:${match[4]}/${repo}.git` : `https://github.com/${match[4]}/${repo}.git`
 }
 
+/** Whether it is one of those. `remote`: `host/path`. */
+export function canClone(remote: string): boolean { try { githubCloneUrl(`https://${remote}`); return true } catch { return false } }
+
 export interface CloneProgress {
   phase: 'counting' | 'compressing' | 'receiving' | 'resolving' | 'checkout'
   percent: number

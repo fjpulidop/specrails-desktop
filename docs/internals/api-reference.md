@@ -237,7 +237,8 @@ Every answer carries `cloud`, the whole view (`CloudView` in
 | POST | `/approvers/:id/confirm` | On the new computer: `{ letters }` the other one shows |
 | POST | `/computers/:id/approve` | On the one that lets it in: `{ letters }` |
 | PATCH/DELETE | `/computers/:id` | Rename or remove a computer |
-| POST | `/recovery` | A new recovery code, shown this once |
+| POST | `/recovery` | A new recovery code; the same one again until it is kept |
+| POST | `/recovery/kept` | The person has `{ code }`: from then on there is a recovery code, and it is not given again |
 | POST | `/recovery/use` | Let this computer in with `{ code }` |
 | POST | `/profiles` | Create a profile |
 | PATCH/DELETE | `/profiles/:id` | Rename or delete it; its projects stay on each computer |

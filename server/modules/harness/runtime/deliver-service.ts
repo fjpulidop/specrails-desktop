@@ -32,6 +32,8 @@ export interface DeliverDeps {
   publish: (checkout: Checkout, title: string, body: string) => Promise<{ state: 'pr-created' | 'pushed' | 'local-only'; prUrl?: string; reason?: string }>
   /** Later deliveries: push the new commits to the same pull request. */
   push: (checkout: Checkout) => Promise<{ state: 'pushed' | 'local-only'; reason?: string }>
+  /** Where a pull request stands on the host. Without it, or when it cannot be read, one that is known is taken as open. */
+  pullRequest?: (checkout: Checkout, prUrl: string) => Promise<'merged' | 'closed' | 'open' | 'unknown'>
   /** Best effort: bring the description of an open pull request up to date. */
   describe?: (checkout: Checkout, prUrl: string, body: string) => Promise<void>
   /** A Spec that shares its pull request with others (a chain): how that one is named, written and found. */
@@ -138,12 +140,14 @@ export async function deliver(env: BuildEnv, id: number, deps: DeliverDeps, opti
     if (head) commits.push(head)
     // A repository with no remote has nowhere to publish: its delivery is the commit on its branch.
     if (deps.hasRemote && !(await deps.hasRemote(checkout))) { pullRequests.push({ repositoryId: checkout.id, branch: checkout.branch, local: true }); continue }
+    const theirs = shared?.pullRequests.find(item => item.repositoryId === checkout.id)
+    const known = record.delivery?.pullRequests?.find(item => item.repositoryId === checkout.id && item.branch === checkout.branch && item.prUrl) ?? (theirs ? { repositoryId: checkout.id, branch: checkout.branch, prUrl: theirs.prUrl } : undefined)
+    // One that is already merged takes nothing more: what is pushed to its branch would never get in, and the Spec would look merged. It goes to a new one.
+    const standing = known?.prUrl ? await deps.pullRequest?.(checkout, known.prUrl).catch(() => 'unknown' as const) : undefined
     // Asked again for each push: the commit's hooks, or the repository before this one, may have taken long enough for another computer to take the Spec.
     await env.ownership?.confirm({ spec: id })
     options.signal?.throwIfAborted()
-    const theirs = shared?.pullRequests.find(item => item.repositoryId === checkout.id)
-    const known = record.delivery?.pullRequests?.find(item => item.repositoryId === checkout.id && item.branch === checkout.branch && item.prUrl) ?? (theirs ? { repositoryId: checkout.id, branch: checkout.branch, prUrl: theirs.prUrl } : undefined)
-    if (known?.prUrl) {
+    if (known?.prUrl && standing !== 'merged' && standing !== 'closed') {
       const pushed = await deps.push(checkout)
       if (pushed.state !== 'pushed') throw new HarnessFailure(`The new commits of ${checkout.name} could not be pushed: ${pushed.reason ?? 'unknown reason'}`)
       await deps.describe?.(checkout, known.prUrl, body).catch(() => undefined)

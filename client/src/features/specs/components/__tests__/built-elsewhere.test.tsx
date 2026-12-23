@@ -25,7 +25,7 @@ beforeEach(() => { specStandingStore.reset(); specChainsStore.reset(); vi.clearA
 afterEach(() => { cleanup(); cloudStore.reset(); setApiProject(null); vi.unstubAllGlobals() })
 
 describe('a Spec another computer builds', () => {
-  it('says so on its card, by itself or in its chain, and nothing otherwise', () => {
+  it('says so on its card, and nothing otherwise', () => {
     const { container } = render(<SpecElsewhereMark specId={7} />)
     expect(container).toBeEmptyDOMElement()
     act(() => cloudStore.apply(building(elsewhere({ spec: 7 }))))
@@ -53,6 +53,17 @@ describe('a Spec another computer builds', () => {
     // It is of this computer now: it builds here as any other.
     expect(await screen.findByTestId('spec-panel-build')).toBeInTheDocument()
     expect(screen.queryByTestId('built-elsewhere-note')).toBeNull()
+  })
+
+  it('is not one that is built here in a chain of the other: its panel stays whole', async () => {
+    fakeServer(() => standingOf(specRecord()), (call) => call.path.endsWith('/spec-chains') ? { body: { chains: [chainOf({ members: [member(7, 'saved'), member(12, 'saved')] })] } } : undefined)
+    cloudStore.apply(building(elsewhere({ chain: 'K1' }), { ...elsewhere({ spec: 7 }), computer: { id: 'here', name: 'This Mac', here: true, lastSeenAt: null } }))
+    render(<SpecPanel projectId="p1" specId={7} />)
+    expect(await screen.findByTestId('spec-chain-chip')).toBeInTheDocument()
+    expect(screen.queryByTestId('built-elsewhere-note')).toBeNull()
+    // Once that computer has its turn too, it is taken with its whole chain.
+    act(() => cloudStore.apply(building(elsewhere({ chain: 'K1' }), elsewhere({ spec: 7 }))))
+    expect(screen.getByTestId('built-elsewhere-note')).toHaveTextContent('The chain K1 is being built on Office.')
   })
 
   it('a take over that is refused says why, in words', async () => {

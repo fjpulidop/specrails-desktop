@@ -30,7 +30,7 @@ export interface Elsewhere {
 export interface CloudProject {
   /** The name of the profile it is in; null: only on this computer. */
   profile: string | null
-  /** The computer that has this Spec, by itself or as part of a chain. */
+  /** The computer that has this Spec, by itself or, until it is finished, with its chain. */
   spec(id: number): Elsewhere | null
   chain(id: string): Elsewhere | null
 }
@@ -82,11 +82,12 @@ export function cloudFrom(ctx: V2CallContext, cloud: CloudView | undefined): Clo
       if ('chain' in item) held.set(item.chain, { ...there, chain: item.chain })
       else specs.set(item.spec, there)
     }
-    // A chain is held whole: the Specs in it too. Which they are is asked only when somebody else has one.
+    // Only its own turn says who has a Spec, as in the window and in what the server refuses. With its chain on that same
+    // computer it is the chain that is held, and taken whole. Which Specs it has is asked only when somebody else has one.
     if (held.size) {
       for (const chain of (chains ?? await chainsOf(projectId)).map(asRecord)) {
         const there = held.get(String(chain.id))
-        if (there) for (const member of Array.isArray(chain.members) ? chain.members.map(asRecord) : []) specs.set(Number(member.id), there)
+        if (there) for (const { id } of Array.isArray(chain.members) ? chain.members.map(asRecord) : []) if (specs.get(Number(id))?.id === there.id) specs.set(Number(id), there)
       }
     }
     return { profile: profileOf(projectId), spec: (id) => specs.get(id) ?? null, chain: (id) => held.get(id) ?? null }

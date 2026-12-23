@@ -133,7 +133,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     const account = settings.get(ACCOUNT), before = settings.get(COMPUTER)
     if (account === id && before === here) return
     const former = account === id ? formerly() : []
-    if (account && account !== id) { store.clear(); settings.set(RECENT, '[]') }
+    if (account && account !== id) { sync.letGo(); store.clear(); settings.set(RECENT, '[]') }
     settings.set(FORMER, JSON.stringify(former))
     settings.set(ACCOUNT, id)
     sync.signedInAgain()
@@ -363,14 +363,18 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     if (!main?.remote) throw new CloudError('clone_failed', 'This project has no remote repository to clone.')
     let folder: string
     try { folder = await projects.clone(main.remote, destination) } catch (error) { throw new CloudError('clone_failed', messageOf(error)) }
-    // Its other repositories go beside it. One that cannot be cloned now can be added to the project later, and is recognised then.
-    const others: Array<{ path: string; name: string }> = []
-    for (const repository of meta!.repositories) {
-      if (repository.primary || !repository.remote) continue
-      try { others.push({ name: repository.name, path: await projects.clone(repository.remote, path.join(path.dirname(folder), path.basename(repository.remote))) }) }
-      catch (error) { console.warn(`[cloud-profiles] ${repository.name} was not cloned:`, messageOf(error)) }
+    // Its other repositories go beside it. One that cannot be cloned now can be added to the project later, and is recognised then: the person is told which.
+    const others: Array<{ path: string; name: string }> = [], names: string[] = []
+    for (const { name, remote, primary } of meta!.repositories) {
+      if (primary) continue
+      try {
+        if (!remote) throw new Error('It has no remote repository to clone.')
+        others.push({ name, path: await projects.clone(remote, path.join(path.dirname(folder), path.basename(remote))) })
+      } catch (error) { names.push(name); console.warn(`[cloud-profiles] ${name} was not cloned:`, messageOf(error)) }
     }
-    return addFolder(meta, folder, others)
+    const projectId = await addFolder(meta, folder, others)
+    if (names.length) note({ code: 'not_cloned', at: now().toISOString(), projectId, names })
+    return projectId
   }
 
   /**
@@ -435,6 +439,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     renameComputer: (id: string, name: string): Promise<void> => done(() => session.renameDevice(id, name)),
     removeComputer: (id: string): Promise<void> => done(() => session.removeDevice(id)),
     createRecovery: (): Promise<string> => done(() => { needIn(); return session.createRecovery() }),
+    recoveryKept: (code: string): Promise<void> => done(() => { needIn(); return session.recoveryKept(code) }),
     useRecovery: (code: string): Promise<void> => done(() => letIn(session.useRecovery(code))),
 
     createProfile: (name: string): Promise<string> => done(async () => { needIn(); const id = await session.createProfile(name); await noteProfiles(); return id }),
@@ -489,6 +494,15 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       await inTurn(() => link(id, projectId))
       return projectId
     }, JSON.stringify(from)),
+    /** Nobody was left to hear that it failed: it is told as what happens by itself. Tried again, only the last time counts. */
+    notOpened(id: string, why: CloudErrorCode, detail: string): void {
+      const project = store.project(id), name = project && metaOf(project)?.name
+      // Another computer took it out of the cloud meanwhile: there is nothing to open any more.
+      if (!name) return
+      settings.set(RECENT, JSON.stringify(recent().filter(notice => notice.code !== 'not_opened' || notice.name !== name)))
+      note({ code: 'not_opened', at: now().toISOString(), projectId: '', name, why, detail })
+      announce()
+    },
     /** What is no longer in the cloud is already left. */
     leave: (id: string): Promise<void> => once(`leave ${id}`, async () => {
       needIn()

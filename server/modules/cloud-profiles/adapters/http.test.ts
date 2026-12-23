@@ -1,16 +1,19 @@
+import { once } from 'node:events'
+import type { AddressInfo } from 'node:net'
 import express from 'express'
 import request from 'supertest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CloudView, Json } from '../domain/contract'
 import { startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
 import { letIn, testComputer, type TestComputer } from '../__fixtures__/computers'
+import { CloudError } from '../runtime/service'
 import { cloudCallback, registerCloudRoutes } from './http'
 
 let server: FakeCloud
 beforeEach(() => { server = startFakeCloud(); vi.spyOn(console, 'warn').mockImplementation(() => undefined); vi.spyOn(console, 'error').mockImplementation(() => undefined) })
 
 /** A computer reached only through its routes, as the window and MCP do. */
-function app(name: string): { computer: TestComputer; call(method: 'get' | 'post' | 'put' | 'patch' | 'delete', path: string, body?: object): Promise<{ status: number; body: Record<string, unknown> & { cloud: CloudView } }>; signIn(): Promise<string> } {
+function app(name: string): { computer: TestComputer; web: express.Express; call(method: 'get' | 'post' | 'put' | 'patch' | 'delete', path: string, body?: object): Promise<{ status: number; body: Record<string, unknown> & { cloud: CloudView } }>; signIn(): Promise<string> } {
   const computer = testComputer(name, server), web = express(), router = express.Router()
   web.use(express.json())
   registerCloudRoutes(router, () => computer.cloud)
@@ -18,7 +21,7 @@ function app(name: string): { computer: TestComputer; call(method: 'get' | 'post
   web.use('/api', router)
   const call: ReturnType<typeof app>['call'] = async (method, path, body) => { const { status, body: answer } = await request(web)[method](`/api/cloud${path}`).send(body); return { status, body: answer } }
   return {
-    computer, call,
+    computer, web, call,
     async signIn() {
       const { body } = await call('post', '/sign-in')
       const back = server.signIn(String(body.url))
@@ -74,13 +77,17 @@ describe('/api/cloud', () => {
     expect((await mac.call('delete', `/profiles/${profile}`)).body.cloud.profiles).toEqual([])
     expect((await mac.call('delete', `/computers/${newcomer!.id}`)).body.cloud.computers).toHaveLength(1)
   })
-  it('gives the recovery code once, and lets a computer in with it', async () => {
+  it('gives the recovery code until it is kept, and lets a computer in with it', async () => {
     const mac = app('Mac'), pc = app('PC')
     await mac.signIn()
     await mac.call('post', '/profiles', { name: 'Personal' })
     const { body } = await mac.call('post', '/recovery')
-    expect(body).toMatchObject({ code: expect.stringMatching(/^([0-9A-Z]{4}-){7}[0-9A-Z]{4}$/), cloud: { recovery: { exists: true } } })
+    expect(body).toMatchObject({ code: expect.stringMatching(/^([0-9A-Z]{4}-){7}[0-9A-Z]{4}$/), cloud: { recovery: { exists: false } } })
     expect(JSON.stringify(body.cloud)).not.toContain(body.code)
+    // Whoever asked was gone before the answer.
+    expect((await mac.call('post', '/recovery')).body.code).toBe(body.code)
+    expect(await mac.call('post', '/recovery/kept')).toMatchObject({ status: 400, body: { error: 'bad_request' } })
+    expect((await mac.call('post', '/recovery/kept', { code: body.code })).body).toEqual({ cloud: expect.objectContaining({ recovery: { exists: true } }) })
     await pc.signIn()
     expect(await pc.call('post', '/recovery/use', { code: 'AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA' })).toMatchObject({ status: 409, body: { error: 'wrong_recovery_code' } })
     expect((await pc.call('post', '/recovery/use', { code: body.code })).body.cloud).toMatchObject({ session: 'in', profiles: [{ name: 'Personal' }] })
@@ -119,6 +126,35 @@ describe('/api/cloud', () => {
     await pc.call('post', `/projects/${project}/open`, { destination: '/PC/atlas' })
     server.offline = true
     expect(await pc.call('post', '/takeover', { projectId: 'PC-atlas', item: { spec: 1 } })).toMatchObject({ status: 409, body: { error: 'cloud-offline' } })
+  })
+  it('keeps as a notice the failure of a clone that nobody waits for any more, and only then', async () => {
+    const mac = app('Mac'), pc = app('PC')
+    mac.computer.addProject('atlas')
+    await mac.signIn()
+    const { body: { id: profile } } = await mac.call('post', '/profiles', { name: 'Personal' }), { body: { id: project } } = await mac.call('post', '/projects', { projectId: 'atlas', profileId: profile })
+    await pc.signIn(); await letIn(mac.computer, pc.computer)
+    const fail: Array<() => void> = [], path = `/projects/${project}/open`, body = { destination: '/PC/atlas' }
+    vi.spyOn(pc.computer.cloud, 'open').mockImplementation(() => new Promise((_, reject) => { fail.push(() => reject(new CloudError('clone_failed', 'fatal: no access'))) }))
+    const recent = async () => (await pc.call('get', '')).body.cloud.recent
+    // Whoever hears it tells it.
+    const heard = pc.call('post', path, body)
+    await vi.waitFor(() => expect(fail).toHaveLength(1)); fail[0]!()
+    expect([await heard, await recent()]).toMatchObject([{ status: 502, body: { error: 'clone_failed' } }, []])
+    // Its window is closed before it fails, twice: what is told is the last one.
+    const listening = pc.web.listen(0, '127.0.0.1')
+    await once(listening, 'listening')
+    try {
+      for (const time of [1, 2]) {
+        const window = new AbortController(), asked = fetch(`http://127.0.0.1:${(listening.address() as AddressInfo).port}/api/cloud${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: window.signal }).catch(() => null)
+        await vi.waitFor(() => expect(fail).toHaveLength(time + 1))
+        window.abort(); await asked
+        await vi.waitFor(async () => expect(await new Promise(resolve => { listening.getConnections((_, open) => resolve(open)) })).toBe(0))
+        const told = pc.computer.shown.length
+        fail[time]!()
+        await vi.waitFor(() => expect(pc.computer.shown.length).toBeGreaterThan(told))
+        expect(await recent()).toEqual([{ code: 'not_opened', at: expect.any(String), projectId: '', name: 'atlas', why: 'clone_failed', detail: 'fatal: no access' }])
+      }
+    } finally { listening.close() }
   })
   it('says who is building what cannot be deleted, and what a conflict that can only be read is', async () => {
     const mac = app('Mac'), pc = app('PC')

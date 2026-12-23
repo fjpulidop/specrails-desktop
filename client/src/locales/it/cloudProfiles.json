@@ -170,7 +170,9 @@
     "destinationHint": "{{remote}} viene clonato lì con le credenziali Git di questo computer.",
     "folder": "Cartella del progetto",
     "folderHint": "Deve essere lo stesso repository.",
+    "folderHintOf": "Deve essere una copia di {{remote}}.",
     "choose": "Scegli…",
+    "chooseFailed": "Il selettore di cartelle non si è aperto. Scrivi il percorso.",
     "project": "Progetto di questo computer",
     "projectPlaceholder": "Scegli un progetto",
     "projectHint": "Le sue Spec si uniscono a quelle del cloud. Se due hanno lo stesso numero, quelle di qui ne ricevono uno nuovo.",
@@ -185,9 +187,9 @@
     "project": "Progetto",
     "none": "Tutti i progetti di questo computer sono già in un profilo.",
     "travels": "Cosa va nel cloud",
-    "travelsList": "Le Spec, le catene, le impostazioni del progetto, le sue regole e le sue istruzioni.",
+    "travelsList": "Le Spec, le catene, le impostazioni del progetto, le sue regole e le sue istruzioni. I comandi di verifica partono così come sono scritti: non metterci segreti.",
     "stays": "Cosa resta su questo computer",
-    "staysList": "Le conversazioni, gli allegati, i costi e i segreti. Il codice resta nel tuo repository.",
+    "staysList": "Le conversazioni, gli allegati, i costi e i valori delle variabili d’ambiente. Il codice resta nel tuo repository.",
     "confirm": "Sposta nel profilo",
     "later": "È nel profilo. Finirà di caricarsi da solo quando ci sarà una connessione."
   },
@@ -226,7 +228,9 @@
     "removed": "Questo progetto non è più nel cloud. Qui continua come progetto locale.",
     "settings": "{{item}}: quello che qui era diverso ora è come nel cloud.",
     "settingsNamed": "{{item}}: quello che qui era diverso ora è come nel cloud ({{names}}).",
-    "unchained": "La Spec #{{spec}} non è nella catena in cui l’hai messa qui: un altro computer l’aveva messa nella catena {{chain}}."
+    "notCloned": "Repository di questo progetto che non è stato possibile clonare qui: {{names}}. Quando saranno su questo computer, aggiungili nelle impostazioni del progetto: Specrails li riconosce.",
+    "unchained": "La Spec #{{spec}} non è nella catena in cui l’hai messa qui: un altro computer l’aveva messa nella catena {{chain}}.",
+    "notOpened": "Non è stato possibile aprire {{name}} su questo computer."
   },
   "elsewhere": {
     "mark": "In costruzione su {{computer}}",

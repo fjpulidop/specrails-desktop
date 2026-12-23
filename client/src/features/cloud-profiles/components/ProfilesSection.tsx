@@ -17,13 +17,15 @@ export function ProfilesSection() {
   const [code, setCode] = useState<string | null>(null)
   if (!enabled) return null
   const createCode = (): void => { void run('recovery', async () => setCode((await cloudApi.createRecoveryCode()).code)) }
+  // Only here: a window that is closed meanwhile takes the code with it, and then nobody has it.
+  const codeKept = (kept: string): void => { setCode(null); void run('recovery', () => cloudApi.recoveryCodeKept(kept)) }
   return (
     <>
       {session === 'waiting' && <EntryCard />}
       {session === 'in' && <><WaitingComputersCard /><UntrustedComputersCard /><ConflictsCard /><NoticesCard /></>}
       <AccountCard onCreateCode={createCode} />
       {session === 'in' && <><ProfileCards /><ComputersCard /><RecoveryCard creating={busy !== null} onCreate={createCode} /></>}
-      {code !== null && <RecoveryCodeDialog code={code} onClose={() => setCode(null)} />}
+      {code !== null && <RecoveryCodeDialog code={code} onKept={() => codeKept(code)} />}
     </>
   )
 }

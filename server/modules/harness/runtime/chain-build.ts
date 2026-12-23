@@ -34,8 +34,8 @@ export interface ChainStartDeps extends BuildStartDeps {
    * leaves the checkout clean on its branch. Answers that branch, or nothing when there was nothing to move.
    */
   setAside: (checkout: Checkout, label: string) => Promise<string | undefined>
-  /** A name for the branch the chain's Specs share, one that no branch has yet. */
-  branchFor: (chain: SpecChain) => Promise<string>
+  /** A name for the branch the chain's Specs share, one that no branch has yet and that is not in `used`. */
+  branchFor: (chain: SpecChain, used: ReadonlySet<string>) => Promise<string>
   /** A new conversation for the agent that builds this Spec. */
   openConversation: (record: SpecRecord, engine: ChainEngine | undefined) => string
 }
@@ -44,12 +44,21 @@ export interface ChainStartDeps extends BuildStartDeps {
 function sharedWorkspace(env: BuildEnv, chain: SpecChain, specId: number): { owner: number; workspace: SpecWorkspace } | undefined {
   const before = chain.specs.slice(0, Math.max(0, chain.specs.indexOf(specId)))
   for (const id of before.reverse()) {
-    const workspace = readSpecWorkspace(env.projectHome, id)
-    if (workspace) return { owner: id, workspace }
-    // Another computer delivered it, and it is merged by now (the turn is refused until then): a fresh checkout has it, the ones before do not.
-    if (readSpecRecord(env.projectHome, id)?.delivery) return undefined
+    const workspace = readSpecWorkspace(env.projectHome, id), record = readSpecRecord(env.projectHome, id)
+    // One that another computer took (`left`) is as it was then: it is gone on from only while what was delivered on top is not merged.
+    if (workspace && (!workspace.left || record?.state === 'delivered')) return { owner: id, workspace }
+    // Another computer delivered it, and it is merged by now (the turn is refused until then): a fresh checkout has it, the ones before do not. Of one that was given up nothing goes on.
+    if (record?.delivery && record.state !== 'discarded') return undefined
   }
   return undefined
+}
+
+/**
+ * The branches the chain delivered on already, on any computer. Another one's may not have been fetched here, or be gone
+ * from the remote since it was merged: taking its name again would mix the next part with one that is over.
+ */
+function deliveredBranches(env: BuildEnv, chain: SpecChain): Set<string> {
+  return new Set(chainRecords(env, chain).flatMap(({ record: { delivery } }) => [delivery?.branch, ...(delivery?.pullRequests ?? []).map(item => item.branch)]).filter((branch): branch is string => !!branch))
 }
 
 /**
@@ -65,7 +74,7 @@ export async function startChainMember(env: BuildEnv, chain: SpecChain, listed: 
     cut: async record => {
       // Already delivered, from another computer: it goes on from its own branch, not from where the ones before it left theirs.
       const found = record.delivery ? undefined : sharedWorkspace(env, chain, record.id)
-      if (!found) return cutCheckouts(record, deps, await deps.branchFor(chain))
+      if (!found) return cutCheckouts(record, deps, await deps.branchFor(chain, deliveredBranches(env, chain)))
       // Taken off the disk once every Spec of an earlier run of the chain was over: mounted again where it was.
       const shared = await mountAgain(env, found.owner, found.workspace, deps)
       const repositories: Checkout[] = []
@@ -161,9 +170,10 @@ function readDeliverySummary(env: BuildEnv, id: number): string | undefined {
 export function sharedDelivery(env: BuildEnv, record: SpecRecord): SharedDelivery | undefined {
   const chain = chainOf(env, record.id)
   if (!chain) return undefined
-  // Begun on another computer, a chain goes on here on another branch once that part is merged: what it delivers from then on is another pull request.
+  // Begun on another computer, a chain goes on here on another branch once that part is merged: what it delivers from then on is another
+  // pull request. So it is on the same branch, once the part before is over: its pull request takes nothing more.
   const branch = readSpecWorkspace(env.projectHome, record.id)?.repositories[0]?.branch
-  const others = chainRecords(env, chain).map(entry => entry.record).filter(member => member.id !== record.id && member.delivery && member.state !== 'discarded' && (!branch || member.delivery.branch === branch))
+  const others = chainRecords(env, chain).map(entry => entry.record).filter(member => member.id !== record.id && member.delivery && member.state !== 'closed' && member.state !== 'discarded' && (!branch || member.delivery.branch === branch))
   const pullRequests = new Map<string, string>()
   for (const member of others) for (const entry of member.delivery?.pullRequests ?? []) if (entry.prUrl) pullRequests.set(entry.repositoryId, entry.prUrl)
   const part = (member: SpecRecord, text: string): string => `## #${member.id} ${deliveryTitle(member)}\n\n${text.trim()}`

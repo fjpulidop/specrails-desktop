@@ -170,7 +170,9 @@
     "destinationHint": "{{remote}} 会使用这台电脑的 Git 凭据克隆到那里。",
     "folder": "项目文件夹",
     "folderHint": "必须是同一个仓库。",
+    "folderHintOf": "必须是 {{remote}} 的副本。",
     "choose": "选择…",
+    "chooseFailed": "无法打开文件夹选择窗口。请直接输入路径。",
     "project": "这台电脑上的项目",
     "projectPlaceholder": "选择一个项目",
     "projectHint": "它的 Spec 会与云端的合在一起。如果编号相同，这里的会获得新的编号。",
@@ -185,9 +187,9 @@
     "project": "项目",
     "none": "这台电脑上的所有项目都已在配置档中。",
     "travels": "会放到云端的内容",
-    "travelsList": "Spec、链、项目设置、项目规则和项目指令。",
+    "travelsList": "Spec、链、项目设置、项目规则和项目指令。验证命令会按原样上传，请勿在其中写入密钥。",
     "stays": "留在这台电脑上的内容",
-    "staysList": "对话、附件、费用和密钥。代码仍保存在你的仓库中。",
+    "staysList": "对话、附件、费用和环境变量的值。代码仍保存在你的仓库中。",
     "confirm": "移到配置档",
     "later": "它已在配置档中。有连接后会自动完成上传。"
   },
@@ -226,7 +228,9 @@
     "removed": "这个项目已不在云端。在这里它会继续作为本地项目。",
     "settings": "{{item}}：这里原本不同的内容现在与云端一致。",
     "settingsNamed": "{{item}}：这里原本不同的内容现在与云端一致（{{names}}）。",
-    "unchained": "Spec #{{spec}} 不在你在这里放入的链中：另一台电脑已把它放入链 {{chain}}。"
+    "notCloned": "此项目中未能克隆到这里的仓库：{{names}}。等它们在这台电脑上之后，请在项目设置中添加，Specrails 会识别它们。",
+    "unchained": "Spec #{{spec}} 不在你在这里放入的链中：另一台电脑已把它放入链 {{chain}}。",
+    "notOpened": "无法在这台电脑上打开 {{name}}。"
   },
   "elsewhere": {
     "mark": "正在 {{computer}} 上构建",

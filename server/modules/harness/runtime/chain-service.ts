@@ -223,7 +223,10 @@ export function discardChain(env: BuildEnv, id: string): { chain: SpecChain; cha
   const entries = chainRecords(env, chain)
   const building = entries.filter(entry => entry.record.state === 'building').map(entry => entry.record.id)
   if (building.length) throw new SpecChainError('invalid-state', `Spec ${building.map(specId => `#${specId}`).join(', ')} of this chain is being built: stop it before discarding the chain.`)
-  const changes = entries.filter(entry => entry.record.state !== 'closed' && entry.record.state !== 'discarded')
+  const given = entries.filter(entry => entry.record.state !== 'closed' && entry.record.state !== 'discarded')
+  // All of them or none: one that another computer has is seen before the first is written.
+  for (const { record } of given) refuseElsewhere(env.ownership, { spec: record.id })
+  const changes = given
     .map(entry => changeSpec(env, entry.record.id, (current, at) => discardSpec(current, at)))
   forgetChain(env, id)
   return { chain, changes }

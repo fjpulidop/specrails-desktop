@@ -28,9 +28,10 @@ export interface CloudApi {
   deleteProfile(id: string): Promise<void>
   /**
    * What changed after `since`. With the tag that came with that number, a server that went back to a copy says so (`rewound`),
-   * even if it has gone past it again. Only the last page (`more: false`) has a tag, and it always does.
+   * even if it has gone past it again. Only the last page (`more: false`) has a tag, and it always does. The others say where the
+   * profile was, `past`: it goes with the request for the next one, so that all the pages of a reading are of the same past.
    */
-  changes(profileId: string, since: number, tag?: string | null): Promise<{ seq: number; tag: string | null; more: boolean; format: number; records: Array<{ id: string; rev: number; seq: number; body: string; claim: string | null; device: string; changedAt: number }>; claims: WireClaim[] }>
+  changes(profileId: string, since: number, tag?: string | null, past?: Past): Promise<{ seq: number; tag: string | null; past?: Past; more: boolean; format: number; records: Array<{ id: string; rev: number; seq: number; body: string; claim: string | null; device: string; changedAt: number }>; claims: WireClaim[] }>
   /**
    * `changedAt`: the one its records have in `changes`, also when the same `changeId` is answered again. In one profile it only grows.
    * On a server that no longer has that `past`, nothing is written: `rewound`.

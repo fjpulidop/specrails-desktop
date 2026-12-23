@@ -19,6 +19,8 @@ export function shownProjects<Project extends { id: string }>(projects: Project[
 export function unopenedProjects(projects: ReadonlyArray<{ id: string }>, shown: string, inCloud: InCloud): CloudProjectView[] {
   return inCloud.filter((project) => (shown === 'all' || project.profileId === shown) && !projects.some(({ id }) => id === project.projectId))
 }
+/** The repository to clone when the app can do it by itself: only from GitHub (`server/github-clone.ts`). Of another server the person clones it, and opens its folder. */
+export const remoteToClone = ({ remote }: CloudProjectView): string | null => remote?.startsWith('github.com/') ? remote : null
 /** Every project once the person moves one of the shown ones: those they do not see keep their place. */
 export function orderAfterMove(all: readonly string[], shown: readonly string[], from: number, to: number): string[] {
   const moved = [...shown]
@@ -28,10 +30,19 @@ export function orderAfterMove(all: readonly string[], shown: readonly string[],
   return all.map((id) => visible.has(id) ? moved[next++]! : id)
 }
 
-/** The other computer that builds one of these, or null. A Spec of a chain is built with its chain. */
-export function builtElsewhere(cloud: Pick<CloudView, 'builds'>, projectId: string | null, items: readonly Buildable[]): BuildView | null {
+type Builds = Pick<CloudView, 'builds'>
+/** The other computer that has the turn of this very Spec or chain, or null. */
+export function builtElsewhere(cloud: Builds, projectId: string | null, item: Buildable): BuildView | null {
   return cloud.builds.find((build) => !build.computer.here && build.projectId === projectId
-    && items.some((item) => 'spec' in item ? 'spec' in build.item && build.item.spec === item.spec : 'chain' in build.item && build.item.chain === item.chain)) ?? null
+    && ('spec' in item ? 'spec' in build.item && build.item.spec === item.spec : 'chain' in build.item && build.item.chain === item.chain)) ?? null
+}
+/**
+ * The same for a Spec that may be in a chain. Only its own turn says so: one of a chain that another computer
+ * moves may be finished, or be built here. With both on the same computer it is the chain, which is taken whole.
+ */
+export function specBuiltElsewhere(cloud: Builds, projectId: string | null, spec: number, chain?: string): BuildView | null {
+  const own = builtElsewhere(cloud, projectId, { spec }), whole = own && chain ? builtElsewhere(cloud, projectId, { chain }) : null
+  return whole && whole.computer.id === own?.computer.id ? whole : own
 }
 
 /** Clashes to settle in the projects of a profile, or of the ones in none (`local`). */

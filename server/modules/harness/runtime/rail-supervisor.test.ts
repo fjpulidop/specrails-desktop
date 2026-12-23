@@ -475,6 +475,19 @@ describe('closing what was merged', () => {
     expect(p.chainMoved).toHaveBeenCalledTimes(1)
   })
 
+  it('leaves a chain that another computer has to that one, and goes on looking at the rest', async () => {
+    const mine = rail('conv-1'), next = rail('conv-2'), pr = 'https://example.test/pr/268', other = 'https://example.test/pr/269'
+    deliver(mine, [{ repositoryId: 'app', branch: 'feat/a', prUrl: pr }]); deliver(next, [{ repositoryId: 'app', branch: 'feat/b', prUrl: other }])
+    writeSpecChain(env.projectHome, { id: 'K2', name: 'Web', specs: [mine], state: 'running', createdAt: '', updatedAt: '', launchedAt: '' })
+    const ownership = new FakeOwnership()
+    env.ownership = ownership; ownership.away.set('K2', 'Mac A')
+    const p = { ...ports(), chainMoved: vi.fn() }
+    closedUrls = new Set([pr, other])
+    expect((await closeMergedSpecs(p)).map(item => item.id).sort()).toEqual([mine, next].sort())
+    expect(readSpecChain(env.projectHome, 'K2')!.state).toBe('running')
+    expect(p.chainMoved).not.toHaveBeenCalled()
+  })
+
   it('leaves alone a delivery that has no pull request, and one GitHub cannot be asked about', async () => {
     const local = rail('conv-1'), unknown = rail('conv-2')
     deliver(local, [{ repositoryId: 'app', branch: 'spec/x', local: true }])

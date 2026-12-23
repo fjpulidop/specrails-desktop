@@ -99,9 +99,9 @@ export function createCloudSync(deps: SyncDeps) {
   }
   async function read(profileId: string, cipher: ProfileCipher, since: number, tag: string | null): Promise<Feed> {
     const feed: Feed = { seq: since, tag, format: FORMAT, records: [], claims: [] }
-    for (let more = true; more;) {
-      const page = await api.changes(profileId, feed.seq, feed.tag)
-      more = page.more
+    for (let more = true, past: Past | undefined; more;) {
+      const page = await api.changes(profileId, feed.seq, feed.tag, past);
+      ({ more, past } = page)
       if (page.seq < feed.seq || (more && page.seq === feed.seq)) throw wrong('the feed does not go on')
       feed.records.push(...await Promise.all(page.records.map(record => openRecord(cipher, record))))
       feed.claims.push(...page.claims)
@@ -155,14 +155,18 @@ export function createCloudSync(deps: SyncDeps) {
     // One this computer wrote or has already brought.
     if (rev === before.rev && changedAt === before.changedAt) return
     const record = { ...arrived, writes: together(before.writes, arrived.writes) }, { writes } = record
-    // Another computer used that number for something else in a past that is back.
-    if (rewound && itemOf(parseDocumentName(record.name)?.local ?? 'meta') && before.content !== null && record.content !== null && isAnother(before.content, record.content)) return documents.arrive(profileId, record, coming, true)
+    // What this computer knew is of another past: the server has just gone back, or it did before and did not have this any more.
+    const otherPast = rewound || before.rev === 0
+    // There that number was of something else. Whoever wrote it may have known both, so `writes` does not tell.
+    if (otherPast && itemOf(parseDocumentName(record.name)?.local ?? 'meta') && before.content !== null && record.content !== null && isAnother(before.content, record.content)) return documents.arrive(profileId, record, coming, true)
     // The same content, whatever its number: it is only noted.
     if (sameContent(record.content, before.content)) return store.saveDocument(profileId, { ...before, rev, changedAt, writes, owed: false, fresh: true })
     // Written after the server went back, by a computer that did not know what this one did: they have nothing in common.
-    if (!rewound || !comesFrom(before.writes, arrived.writes)) return documents.arrive(profileId, record, coming, (rewound || before.rev === 0) && !comesFrom(arrived.writes, before.writes))
+    if (!rewound || !comesFrom(before.writes, arrived.writes)) return documents.arrive(profileId, record, coming, otherPast && !comesFrom(arrived.writes, before.writes))
     // An older one than this computer knew. Where the files have the newer one, the older is the common ground, so what is here is published again.
     const inFiles = before.applied && (!record.name.startsWith('trust/') || keys.trustDocuments().some(({ name }) => name === record.name))
+    // Where they do not, and another computer has its turn, it cannot be published again: it is as that one has it.
+    if (!inFiles && holders.elsewhere(profileId, arrived.recordId) !== null) return documents.arrive(profileId, record, coming, true)
     store.saveDocument(profileId, { ...before, rev, changedAt, content: inFiles ? record.content : before.content, writes, owed: !inFiles, fresh: true })
   }
 
@@ -384,6 +388,8 @@ export function createCloudSync(deps: SyncDeps) {
         await settle(profileId)
       })
     },
+    /** Everything known is about to be forgotten: all that is open here goes on as local projects. */
+    letGo(): void { for (const project of store.projects()) documents.letGo(project) },
     /** Here it goes on as a local project; the cloud and the other computers keep it. What it is building stays its own until another one takes it. */
     async leave(cloudProjectId: string): Promise<void> {
       const profileId = store.project(cloudProjectId)?.profileId

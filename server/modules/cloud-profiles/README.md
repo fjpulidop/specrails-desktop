@@ -79,6 +79,9 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   take the rest, which the view says is pending. The same action asked twice at once is one; one that says
   something else (another profile, another folder) waits for it. Something that was already done, here or on
   another computer (removed, left, decided, taken), is done.
+- **Cloning** is only from GitHub, as in the rest of the app: over https, and once over SSH when that cannot read
+  the repository. Of another server the person clones it and opens its folder. A secondary repository that cannot
+  be cloned does not stop the project from opening: a notice says which (`not_cloned`).
 - **Signed out**, or waiting to be let in, every project behaves as a local one for what the person does.
   By itself this computer goes on with nothing that another one had when it was last seen, or that the person
   was only taking from it (`builds`); starting it here makes it of this one. What was known is kept, so signing in again merges instead of
@@ -97,9 +100,12 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 
 ## What never travels
 
-Paths, conversations, checkouts, attachments, proofs' output, environment **values**, tokens, plugin
-and webhook settings, the port, execution slots, the companion's pairing. Names of environment
-variables do travel, so the other computer can say which one is missing.
+Where the project and the person's home are, conversations, checkouts, attachments, proofs' output,
+environment **values**, tokens, plugin and webhook settings, the port, execution slots, the companion's
+pairing. Names of environment variables do travel, so the other computer can say which one is missing.
+
+What a person wrote travels as it is, also a path to anywhere else (one inside the project is told from its
+root, one of the home as `~`) and the arguments of a check: a secret belongs in a variable.
 
 ## Invariants
 
@@ -110,10 +116,13 @@ variables do travel, so the other computer can say which one is missing.
   most one. What is about to be sent is written in `cloud_outbox` first and sent again as it was.
 - A board that disappears or goes back to an older copy is not a deletion: its project stops and says so.
 - Nothing disappears without a word: what is taken, renumbered, replaced or removed by itself is a notice
-  (`recent`), also for a project that is no longer in the cloud.
+  (`recent`), also for a project that is no longer in the cloud. So is a project that could not be opened
+  when whoever asked is no longer there for the answer (`not_opened`).
 - What nobody foresaw is answered `server`, with its message only in the log.
-- Identities are never written in a log, and the recovery code is shown once. Through MCP it goes
-  to a file the person names, never into the conversation.
+- Identities are never written in a log. There is a recovery code only when whoever asked for it says it is
+  kept (`POST /recovery/kept`): until then the same one is given again, also after a restart, and leaving the
+  only computer is refused. Then it is forgotten here. Through MCP it goes to a file the person names, never
+  into the conversation.
 
 ## Tests
 

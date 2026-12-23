@@ -4,6 +4,8 @@ import os from 'os'
 import path from 'path'
 import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+// The app calls its own routes with the token of whoever runs it: never the real one here.
+vi.mock('./auth', async original => ({ ...await original<typeof import('./auth')>(), loadOrGenerateToken: () => 'cloud-setup-test-token' }))
 import { setUpCloudProfiles } from './cloud-profiles-setup'
 import type { DbInstance } from './db'
 import { createDesktopRouter } from './desktop-router'
@@ -54,12 +56,16 @@ function app({ on = true, warm = true } = {}) {
   return { registry, http, cloud: service!, close: async () => { open.splice(open.indexOf(close), 1); await close() } }
 }
 type App = ReturnType<typeof app>
-/** A project with a repository of GitHub and one saved Spec. */
-function addShop({ registry }: App, id = 'shop'): void {
+/** A folder with a repository of GitHub. */
+function repository(id: string): string {
   const folder = path.join(home, 'code', id)
   fs.mkdirSync(path.join(folder, '.git', 'refs'), { recursive: true }); fs.mkdirSync(path.join(folder, '.git', 'objects'))
   fs.writeFileSync(path.join(folder, '.git', 'HEAD'), 'ref: refs/heads/main\n'); fs.writeFileSync(path.join(folder, '.git', 'config'), `[core]\n\trepositoryformatversion = 0\n[remote "origin"]\n\turl = git@github.com:acme/${id}.git\n`)
-  registry.addProject({ id, slug: id, name: id, path: folder })
+  return folder
+}
+/** A project with one of them and one saved Spec. */
+function addShop({ registry }: App, id = 'shop'): void {
+  registry.addProject({ id, slug: id, name: id, path: repository(id) })
   addSpec({ registry }, id, 1)
 }
 function addSpec({ registry }: Pick<App, 'registry'>, id: string, number: number): void {
@@ -187,6 +193,25 @@ describe('switched on', () => {
     expect((await request(here.http).post(`/api/cloud/projects/${cloudId}/open`).send({ projectId: 'shop-2' })).body).toMatchObject({ projectId: 'shop-2' })
     await here.cloud.sync()
     expect(problemOf(here.registry, 'shop-2', 1)).toBe('Meanwhile')
+  })
+  it('clones over https, and once over SSH when that cannot read the repository; what is wrong with the folder is said at once', async () => {
+    const here = app(), { pc, profile } = await shared(here), urls: string[] = []
+    pc.addProject('api'); const id = await pc.cloud.share('api', profile); await here.cloud.sync()
+    /** What the app's own routes answer to each clone, in order. */
+    let answers: Array<[number, object]> = []
+    asked.mockImplementation(async (input, init) => {
+      const [, route] = /^http:\/\/127\.0\.0\.1:4200\/api(.*)$/.exec(String(input)) ?? []
+      if (!route) return server.fetch(input, init)
+      const body = JSON.parse(String(init!.body)) as { url: string; path: string }
+      if (route === '/projects') return Response.json({ project: here.registry.addProject({ id: 'api', slug: 'api', name: 'api', path: body.path }).project })
+      urls.push(body.url); const [status, said] = answers.shift()!
+      return Response.json(said, { status })
+    })
+    const opened = async (...next: typeof answers) => { answers = next; urls.length = 0; const { status, body } = await request(here.http).post(`/api/cloud/projects/${id}/open`).send({ destination: path.join(home, 'code', 'api') }); return [status, body.detail ?? body.projectId, [...urls]] }
+    const unread: [number, object] = [502, { error: 'Clone failed.', code: 'clone_failed' }], https = 'https://github.com/acme/api', ssh = 'git@github.com:acme/api'
+    expect(await opened([409, { error: 'The destination already exists.', code: 'clone_destination_exists' }])).toEqual([502, 'The destination already exists.', [https]])
+    expect(await opened(unread, unread)).toEqual([502, 'Clone failed.', [https, ssh]])
+    expect(await opened(unread, [201, { path: repository('api') }])).toEqual([200, 'api', [https, ssh]])
   })
   it('stops with a round under way, asks for nothing more, and loses nothing', async () => {
     const first = app(), { pc, pcProject } = await shared(first); first.cloud.start()

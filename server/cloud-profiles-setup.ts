@@ -71,8 +71,17 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
   const needEnv = (projectId: string): BuildEnv => { const env = envOf(projectId); if (!env) throw new Error('The project is not loaded.'); return env }
   async function ask(route: string, body: unknown): Promise<Record<string, unknown>> {
     const answer = await internal.call('POST', route, body), said = (answer.body && typeof answer.body === 'object' ? answer.body : {}) as Record<string, unknown>
-    if (!answer.ok) throw new Error(typeof said.error === 'string' ? said.error : `It could not be done (${answer.status}).`)
+    if (!answer.ok) throw Object.assign(new Error(typeof said.error === 'string' ? said.error : `It could not be done (${answer.status}).`), { code: said.code })
     return said
+  }
+  /** With what Git has saved for https; when that cannot read it, once with the SSH key of the person, who may have nothing else. The app clones only from GitHub (`github-clone.ts`). */
+  async function clone(remote: string, destination: string): Promise<string> {
+    const from = async (url: string): Promise<string> => String((await ask('/repositories/clone', { url, destination })).path)
+    try { return await from(`https://${remote}`) } catch (error) {
+      // Any other refusal is about the folder, or about where it is: another address changes nothing.
+      if ((error as { code?: unknown }).code !== 'clone_failed') throw error
+      return from(`git@${remote.replace('/', ':')}`)
+    }
   }
 
   let service: CloudProfiles | undefined
@@ -111,7 +120,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
       },
       at: folder => { const key = repositoryPathKey(canonicalRepositoryPath(folder)); return registry.listProjects().find(project => repositoryPathKey(canonicalRepositoryPath(project.path)) === key)?.id ?? null },
       remoteOf,
-      clone: async (remote, destination) => String((await ask('/repositories/clone', { url: `https://${remote}`, destination })).path),
+      clone,
       register: async (folder, name, others) => String(((await ask('/projects', { path: folder, name, ...(others.length ? { repositories: others } : {}) })).project as { id: string }).id),
     },
     preferences: createAppPreferences({

@@ -1,8 +1,7 @@
-import { useRef, useState, type ComponentType } from 'react'
+import type { ComponentType } from 'react'
 import { SlidersHorizontal, Wallet, Activity, TerminalSquare, KeyRound, GitBranch, Bot, Network, ShieldCheck, Trash2, ScrollText, type LucideIcon } from 'lucide-react'
 import { useDesktop } from '../../../hooks/useDesktop'
-import { useDesktopMessage } from '../../../hooks/useDesktopMessage'
-import { SettingAnchor } from './SettingAnchor'
+import { LiveSettingAnchor } from './SettingAnchor'
 import { ProjectSubagentsSection } from './SubagentsSettingsSection'
 import { ProjectSessionRenewalSection } from './SessionRenewalSettingsSection'
 import { ProjectAgentInstructionsSection } from './ProjectAgentInstructionsSection'
@@ -94,19 +93,9 @@ const PANE_SETTINGS: ReadonlyMap<ComponentType, readonly string[]> = new Map<Com
   [ProjectTerminalSection, ['terminal']],
 ])
 
-/**
- * A pane wrapped in its ⌘K anchor. What changes on another computer of the person while it is open
- * is read again, unless they have already used the pane: what they are writing is never replaced.
- */
+/** A pane wrapped in its ⌘K anchor, which reads it again when what it shows changes on another computer. */
 export function ProjectSettingsPane({ Pane }: { Pane: ComponentType }) {
   const anchor = PROJECT_PANE_ANCHORS.get(Pane)
   const { activeProjectId } = useDesktop()
-  const [reading, setReading] = useState(0)
-  /** The project it was used for. */
-  const usedIn = useRef<string | null>(null)
-  useDesktopMessage('project.settings_changed', ({ projectId, keys }) => {
-    if (projectId === activeProjectId && usedIn.current !== activeProjectId && Array.isArray(keys) && PANE_SETTINGS.get(Pane)?.some((key) => keys.includes(key))) setReading((times) => times + 1)
-  })
-  const markUsed = (): void => { usedIn.current = activeProjectId }
-  return anchor ? <SettingAnchor id={anchor} onClickCapture={markUsed} onFocusCapture={markUsed}><Pane key={reading} /></SettingAnchor> : <Pane />
+  return anchor ? <LiveSettingAnchor id={anchor} shows={PANE_SETTINGS.get(Pane) ?? []} projectId={activeProjectId}><Pane /></LiveSettingAnchor> : <Pane />
 }

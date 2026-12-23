@@ -522,6 +522,36 @@ describe('a server that went back to a copy', () => {
     const { project } = await another('Mini', server, pc, cloudId)
     expect([title(project, 15), title(project, 18), title(onPc, 15)]).toEqual(['After the copy', 'Eighteen', 'After the copy'])
   })
+  it('what another computer took from the copy is as that one has it, also in a project that this one had left', async () => {
+    const { onMac, onPc, cloudId } = atlas, copy = structuredClone(server.data)
+    await here().claim({ spec: 17 }); build(onMac, 17); onMac.edit(17, ({ record }) => { record.outcome = 'Only on the Mac' }); await settle(mac)
+    await mac.cloud.leave(cloudId); goBackTo(copy)
+    // The PC has the turn of all the chain, and has not begun this one.
+    await there().claim({ chain: 'K1' }); moveChain(onPc, 'K1', { state: 'running' }); build(onPc, 16); await settle(pc, mac)
+    expect(status(mac)).toMatchObject({ state: 'synced', pending: 0 })
+    await mac.cloud.open(cloudId, { projectId: 'atlas' }); await settle(mac, pc)
+    expect([differences(onMac, onPc), state(onMac, 17), status(mac).pending, here().elsewhere({ spec: 17 }), onMac.checkouts.has('spec/17')]).toEqual([[], 'saved', 0, 'PC', false])
+    expect(told(mac)).toContainEqual(['17', 'record/outcome', 'Only on the Mac'])
+  })
+  it('is noticed between two pages of a reading: nothing of the copy is missed, and nothing of here is lost', async () => {
+    server = startFakeCloud({ limits: { pageRecords: 3 } }); atlas = await twoComputers(server); ({ mac, pc } = atlas)
+    const { onMac, onPc } = atlas, write = async (id: number, text: string): Promise<void> => { onMac.edit(id, ({ card, record }) => { card.title = text; record.title = text }); await mac.cloud.sync() }
+    const between = (copy: FakeCloud['data'], page: number): void => { let pages = 0; pc.before = request => { if (/GET .*changes/.test(request) && ++pages === page) { pc.before = null; goBackTo(copy) } } }
+    for (const id of [15, 16, 17]) await write(id, `${id} of the copy`)
+    onMac.set('settings', { budgets: { day: 6 } }); await mac.cloud.sync()
+    const copy = structuredClone(server.data)
+    // It is not in the first page any more, and in the copy it is behind it.
+    await write(15, 'Written later'); between(copy, 2); await settle(pc)
+    expect([pc.before, title(onPc, 15), title(onPc, 16)]).toEqual([null, '15 of the copy', '16 of the copy'])
+    // And again while it reads all of it, because the server has just gone back to another one.
+    await settle(mac, pc); await write(15, 'Later still'); const later = structuredClone(server.data)
+    await write(16, 'Lost'); await settle(pc); goBackTo(later)
+    pc.before = request => { if (!/GET .*changes/.test(request)) return; pc.before = null; between(copy, 3) }
+    await settle(pc)
+    expect([pc.before, status(pc), title(onPc, 15)]).toMatchObject([null, { state: 'synced', pending: 0 }, 'Later still'])
+    await settle(mac, pc)
+    expect([differences(onMac, onPc), title(onMac, 16), status(mac), status(pc)]).toMatchObject([[], 'Lost', { state: 'synced' }, { state: 'synced' }])
+  })
 })
 
 describe('nothing disappears, and nothing is twice', () => {
@@ -542,6 +572,28 @@ describe('nothing disappears, and nothing is twice', () => {
     goBackTo(copy); await pc.cloud.sync(); await settle(mac, mini, pc)
     const titles = [...onMac.documents.keys()].filter(name => name.startsWith('spec/')).map(name => String(title(onMac, Number(name.slice(5)))))
     expect([differences(onMac, onPc), differences(onMac, onMini), titles.sort()]).toEqual([[], [], ['Fifteen', 'Of the Mini', 'Of the PC', 'Seventeen', 'Sixteen']])
+  })
+  it.each([['lower', 1], ['higher', -1]])('two Specs whose numbers changed places in another past are still two (the %s number comes first)', async (_, order) => {
+    const { onMac, onPc } = atlas, neither = structuredClone(server.data)
+    onPc.set('spec/18', spec(18, 'Of the PC')); await pc.cloud.sync()
+    const first = structuredClone(server.data)
+    goBackTo(neither); onMac.set('spec/18', spec(18, 'Of the Mac')); await mac.cloud.sync(); await pc.cloud.sync()
+    goBackTo(first); await mac.cloud.sync()
+    const both = (): unknown[] => [onMac, onPc].map(project => [18, 19, 20].map(id => title(project, id)))
+    expect(both()).toEqual([['Of the PC', 'Of the Mac', undefined], ['Of the Mac', 'Of the PC', undefined]])
+    // The PC only gets to know that neither is there. Then the Mac brings them back, each under the number it has for it.
+    goBackTo(neither); server.failNext('before', { path: /POST .*changes/ }); await pc.cloud.sync()
+    onMac.documents = new Map([...onMac.documents].sort(([a], [b]) => order * a.localeCompare(b))); await settle(mac, pc)
+    expect(both()).toEqual([['Of the PC', 'Of the Mac', undefined], ['Of the PC', 'Of the Mac', undefined]])
+    expect([differences(onMac, onPc), told(mac), told(pc)]).toEqual([[], [], []])
+  })
+  it.each([['created', 'K2', [19]], ['changed', 'K1', [16, 17, 19]]])('a chain that was %s in what the server lost goes on naming the Specs it named, whatever number they get', async (_, id, named) => {
+    const { onMac, onPc } = atlas, neither = structuredClone(server.data)
+    onPc.set('spec/18', spec(18, 'Of the PC'))
+    if (id === 'K2') onPc.set('chain/K2', chain('K2', 'Of the PC', [18])); else moveChain(onPc, 'K1', { specs: [16, 17, 18] })
+    await pc.cloud.sync()
+    goBackTo(neither); onMac.set('spec/18', spec(18, 'Of the Mac')); await mac.cloud.sync(); await settle(pc, mac)
+    expect([differences(onMac, onPc), [18, 19].map(number => title(onPc, number)), (onPc.documents.get(`chain/${id}`) as { specs?: unknown }).specs]).toEqual([[], ['Of the Mac', 'Of the PC'], named])
   })
   it('what got another number while the project could not be read here is one thing', async () => {
     const { onMac, onPc, cloudId } = atlas, { computer: mini, project: onMini } = await another('Mini', server, mac, cloudId), copy = structuredClone(server.data)

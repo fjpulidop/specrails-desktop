@@ -54,13 +54,15 @@ export interface BuildView { projectId: string; item: Buildable; computer: { id:
 export interface ComputerView { id: string; name: string; platform: string; state: 'pending' | 'approved'; here: boolean; lastSeenAt: string; letters?: string }
 /** A computer of the account that this one gives nothing to: its key changed, it is back after being removed, or nobody has vouched for it. */
 export interface UntrustedView { id: string; name: string; why: 'other_key' | 'removed' | 'unknown' }
-/** `taken`: `kept` things that were only here wait to be decided. `removed`: `computer` is empty when nobody knows which. `settings`: `projectId` is empty for the app's own. */
+/** `taken`: `kept` things that were only here wait to be decided. `removed`: `computer` is empty when nobody knows which. `settings`: `projectId` is empty for the app's own. `not_opened`: whoever asked was gone; `why` and `detail` are the refusal's. */
 export type CloudNotice = { at: string; projectId: string } & (
   | { code: 'renumbered'; kind: 'spec' | 'chain'; from: string; to: string }
   | { code: 'taken'; item: Buildable; computer: string; kept?: number }
   | { code: 'removed'; computer: string }
   | { code: 'settings'; kind: DocumentKind; names: string[] }
-  | { code: 'unchained'; spec: number; chain: string })
+  | { code: 'not_cloned'; names: string[] }
+  | { code: 'unchained'; spec: number; chain: string }
+  | { code: 'not_opened'; name: string; why: CloudErrorCode; detail: string })
 
 export interface CloudView {
   /** False: switched off, and nothing of it is shown. */

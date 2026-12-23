@@ -69,6 +69,19 @@ describe('the rails of a project', () => {
     expect(onOpenSpec).toHaveBeenCalledWith(7)
   })
 
+  it('counts one that is built here although another computer moves its chain, and says how it goes', async () => {
+    const member = (id: number): SpecChain['members'][number] => ({ id, title: `Spec ${id}`, state: 'building', criteria: { total: 4, proven: 0 }, finished: false })
+    chains = [{ id: 'K1', name: 'Milestone 1', state: 'running', standing: 'working', total: 2, done: 0, current: 7, createdAt: '', updatedAt: '', members: [member(7), member(8)] }]
+    rails = [row(), row({ id: 8 })]
+    const other = { id: 'd2', name: 'Studio', here: false }
+    cloudStore.apply({ enabled: true, session: 'in', builds: [{ projectId: 'p1', item: { chain: 'K1' }, computer: other }, { projectId: 'p1', item: { spec: 8 }, computer: other }, { projectId: 'p1', item: { spec: 7 }, computer: { ...other, id: 'd1', here: true } }] })
+    render(<SpecRailsList projectId="p1" />)
+    expect(await screen.findByTestId('spec-rails-summary')).toHaveTextContent('1 rail · 1 working')
+    const [here, there] = await screen.findAllByTestId('chain-member')
+    await waitFor(() => expect(here).toHaveTextContent('2m 5s'))
+    expect(there).not.toHaveTextContent('2m 5s')
+  })
+
   it('says at the top why the rails wait while a spending limit is used up, with the waiting row paused and its line', async () => {
     limitSpent = "Today's spend of $20.00 has reached the project's daily limit of $20.00."
     rails = [row({ standing: 'paused-limit', last: { at: new Date().toISOString(), code: 'waiting-limit', detail: limitSpent } })]

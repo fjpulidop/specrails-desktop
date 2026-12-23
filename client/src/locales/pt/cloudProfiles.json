@@ -170,7 +170,9 @@
     "destinationHint": "{{remote}} é clonado aí com as credenciais Git deste computador.",
     "folder": "Pasta do projeto",
     "folderHint": "Tem de ser o mesmo repositório.",
+    "folderHintOf": "Tem de ser uma cópia de {{remote}}.",
     "choose": "Escolher…",
+    "chooseFailed": "O seletor de pastas não abriu. Escreva o caminho.",
     "project": "Projeto deste computador",
     "projectPlaceholder": "Escolha um projeto",
     "projectHint": "As suas Specs juntam-se às da nuvem. Se duas tiverem o mesmo número, as daqui recebem outro.",
@@ -185,9 +187,9 @@
     "project": "Projeto",
     "none": "Todos os projetos deste computador já estão num perfil.",
     "travels": "O que vai para a nuvem",
-    "travelsList": "As Specs, as cadeias, as definições do projeto, as suas regras e as suas instruções.",
+    "travelsList": "As Specs, as cadeias, as definições do projeto, as suas regras e as suas instruções. Os comandos de verificação vão tal como estão escritos: não ponha segredos neles.",
     "stays": "O que fica neste computador",
-    "staysList": "As conversas, os anexos, os custos e os segredos. O código continua no seu repositório.",
+    "staysList": "As conversas, os anexos, os custos e os valores das variáveis de ambiente. O código continua no seu repositório.",
     "confirm": "Mover para o perfil",
     "later": "Já está no perfil. Acaba de enviar por si só quando houver ligação."
   },
@@ -226,7 +228,9 @@
     "removed": "Este projeto já não está na nuvem. Aqui continua como projeto local.",
     "settings": "{{item}}: o que aqui era diferente está agora como na nuvem.",
     "settingsNamed": "{{item}}: o que aqui era diferente está agora como na nuvem ({{names}}).",
-    "unchained": "A Spec #{{spec}} não está na cadeia em que a pôs aqui: outro computador tinha-a posto na cadeia {{chain}}."
+    "notCloned": "Repositórios deste projeto que não foi possível clonar aqui: {{names}}. Quando estiverem neste computador, adicione-os nas definições do projeto: o Specrails reconhece-os.",
+    "unchained": "A Spec #{{spec}} não está na cadeia em que a pôs aqui: outro computador tinha-a posto na cadeia {{chain}}.",
+    "notOpened": "Não foi possível abrir {{name}} neste computador."
   },
   "elsewhere": {
     "mark": "A ser construída em {{computer}}",

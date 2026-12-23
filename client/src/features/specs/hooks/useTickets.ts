@@ -6,7 +6,9 @@ import { useSharedWebSocket } from '../../../hooks/useSharedWebSocket'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { TRASH_RETENTION_DAYS, useUndo } from '../../../hooks/useUndo'
 import { readProjectCache, writeProjectCache } from '../../../hooks/useProjectCache'
+import { notifyError } from '../../../lib/notify-error'
 import type { LocalTicket } from '../../../types'
+import { ownershipWords } from '../../cloud-profiles/lib/cloud-words'
 import type { SpecIntent } from '../lib/spec-intent'
 
 // Re-export for backward compat
@@ -59,6 +61,8 @@ interface ItemOpts {
   collect?: (undo: () => Promise<void>) => void
   /** false = skip the post-mutation refetch (the bulk runner refetches once). */
   refresh?: boolean
+  /** Another computer builds it and the person was told so: there is nothing to say again, nor to retry. */
+  refused?: () => void
 }
 
 export interface BulkResult {
@@ -315,15 +319,28 @@ export function useTickets() {
   const ticketsRef = useRef(tickets)
   ticketsRef.current = tickets
 
+  /**
+   * What another computer builds is not changed from here. Who has it is said once, whatever was asked (a drag,
+   * the palette, several at once); any other failure is told by whoever asked.
+   */
+  const tellWhoBuilds = useCallback(async (res: Response, refused?: () => void): Promise<void> => {
+    const said = await res.json().catch(() => null) as { error?: unknown; detail?: unknown; details?: unknown } | null
+    const words = ownershipWords(t, String(said?.error), Array.isArray(said?.details) ? said.details.map(String) : [], String(said?.detail ?? ''))
+    if (!words) return
+    notifyError(words, { id: words })
+    refused?.()
+  }, [t])
+
   const patchTicketIn = useCallback(async (projectId: string, ticketId: number, fields: Record<string, unknown>, refresh = true): Promise<boolean> => {
     const res = await fetch(`${ticketsApiBase(projectId)}/tickets/${ticketId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(fields),
     })
-    if (res.ok && refresh && activeProjectIdRef.current === projectId) await loadTickets(projectId, 'merge')
+    if (!res.ok) await tellWhoBuilds(res)
+    else if (refresh && activeProjectIdRef.current === projectId) await loadTickets(projectId, 'merge')
     return res.ok
-  }, [loadTickets])
+  }, [loadTickets, tellWhoBuilds])
 
   const deleteTicket = useCallback(async (ticketId: number, opts?: ItemOpts): Promise<boolean> => {
     const ownerProjectId = activeProjectId
@@ -351,12 +368,12 @@ export function useTickets() {
             },
           })
         }
-      }
+      } else await tellWhoBuilds(res, opts?.refused)
       return res.ok
     } catch {
       return false
     }
-  }, [activeProjectId, loadTickets, pushUndo, tUndo])
+  }, [activeProjectId, loadTickets, pushUndo, tellWhoBuilds, tUndo])
 
   const updateTicketStatus = useCallback(
     async (ticketId: number, status: LocalTicket['status'], opts?: ItemOpts): Promise<boolean> => {
@@ -395,28 +412,21 @@ export function useTickets() {
       if (!ownerProjectId) return false
       const before = ticketsRef.current.find((tk) => tk.id === ticketId)
       try {
-        const res = await fetch(`${ticketsApiBase(ownerProjectId)}/tickets/${ticketId}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ priority }),
-        })
-        if (res.ok && opts?.refresh !== false && activeProjectIdRef.current === ownerProjectId) {
-          await loadTickets(ownerProjectId, 'merge')
-        }
+        const ok = await patchTicketIn(ownerProjectId, ticketId, { priority }, opts?.refresh !== false)
         // A single priority edit keeps its old no-undo behaviour; inside a bulk
         // change the group undo restores each previous priority.
-        if (res.ok && opts?.collect && before && before.priority !== priority) {
+        if (ok && opts?.collect && before && before.priority !== priority) {
           const previous = before.priority
           opts.collect(async () => {
             if (!(await patchTicketIn(ownerProjectId, ticketId, { priority: previous }, false))) throw new Error('priority undo failed')
           })
         }
-        return res.ok
+        return ok
       } catch {
         return false
       }
     },
-    [activeProjectId, loadTickets, patchTicketIn]
+    [activeProjectId, patchTicketIn]
   )
 
   const createTicket = useCallback(

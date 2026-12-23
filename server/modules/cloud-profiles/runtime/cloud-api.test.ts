@@ -83,9 +83,10 @@ describe('what a request turns into', () => {
     expect(await api.changes('p', 0)).toEqual(page)
     await api.changes('p', 3, null)
     await api.changes('p', 3, 'a&b')
-    expect(asked.map(url => url.split('/').pop())).toEqual(['changes?since=0', 'changes?since=3', 'changes?since=3&tag=a%26b'])
-    answer = { ...page, tag: null, more: true }
-    expect(await outcome(api.changes('p', 0))).toBe('ok')
+    await api.changes('p', 3, null, { since: 9, tag: 'a&b' })
+    expect(asked.map(url => url.split('/').pop())).toEqual(['changes?since=0', 'changes?since=3', 'changes?since=3&tag=a%26b', 'changes?since=3&past=9&tag=a%26b'])
+    answer = { ...page, tag: null, past: { since: 9, tag: page.tag }, more: true }
+    expect(await api.changes('p', 0)).toEqual(answer)
     for (const wrong of [{ ...page, tag: null }, { ...page, tag: undefined }, { ...page, tag: 'not one' }]) { answer = wrong; expect(await outcome(api.changes('p', 0))).toBe('unreachable') }
     const batch = { changeId: 'c', format: 1, epochs: {}, records: [] }
     answer = { seq: 1, records: [], changedAt: 5 }
@@ -215,6 +216,22 @@ describe('the server the tests of this repository talk to', () => {
     for (let since = 0, more = true; more;) { const page = await mac.api.changes(profile, since); pages.push([page.seq, page.records.map(record => record.id).join(''), page.claims.length, page.tag]); since = page.seq; more = page.more }
     const [{ tag }] = await mac.api.profiles() as [{ tag: string }]
     expect(pages).toEqual([[4, 'abc', 1, null], [5, 'd', 0, null], [6, 'e', 0, tag]])
+  })
+
+  it('says it also from one page to the next', async () => {
+    const { cloud, mac, profile, write } = await pair(startFakeCloud({ limits: { pageRecords: 2 } })), next = ({ seq, past }: { seq: number; past?: Past }) => mac.api.changes(profile, seq, null, past)
+    await write(mac, [['a', 0], ['b', 0], ['c', 0]])
+    const copy = structuredClone(cloud.data)
+    await write(mac, [['a', 1]])
+    const [{ seq, tag }] = await mac.api.profiles() as [{ seq: number; tag: string }], first = await mac.api.changes(profile, 0)
+    expect([first.records.map(({ id }) => id), first.past]).toEqual([['b', 'c'], { since: seq, tag }])
+    expect(await next(first)).toMatchObject({ records: [{ id: 'a', rev: 2 }], tag, more: false })
+    // What is written meanwhile is not going back.
+    await write(mac, [['d', 0]]); expect(await outcome(next(first))).toBe('ok')
+    Object.assign(cloud.data, structuredClone(copy))
+    expect(await outcome(next(first))).toBe('rewound')
+    await write(mac, [['e', 0], ['f', 0]]); expect(await outcome(next(first))).toBe('rewound')
+    expect(await outcome(mac.api.changes(profile, 3, null, { since: 2, tag }))).toBe('invalid_request')
   })
 
   it('says that it went back to a copy to whoever knew more, also once others have written past it', async () => {

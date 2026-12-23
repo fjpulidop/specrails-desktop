@@ -15,11 +15,11 @@ export async function headOf(git: GitRunner, cwd: string): Promise<string> {
 const branchExists = async (git: GitRunner, cwd: string, name: string): Promise<boolean> =>
   (await git.run(['rev-parse', '--verify', '--quiet', `refs/heads/${name}`], cwd)).code === 0 || (await git.run(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${name}`], cwd)).code === 0
 
-/** `preferred`, or the first of `preferred-2`, `preferred-3`… that no branch has, here or at the remote as last fetched. */
-export async function freeBranchName(git: GitRunner, cwd: string, preferred: string): Promise<string> {
+/** `preferred`, or the first of `preferred-2`, `preferred-3`… that no branch has, here or at the remote as last fetched, and that is not in `used`. */
+export async function freeBranchName(git: GitRunner, cwd: string, preferred: string, used: ReadonlySet<string> = new Set()): Promise<string> {
   for (let attempt = 1; attempt <= 50; attempt++) {
     const name = attempt === 1 ? preferred : `${preferred}-${attempt}`
-    if (!(await branchExists(git, cwd, name))) return name
+    if (!used.has(name) && !(await branchExists(git, cwd, name))) return name
   }
   throw new Error(`No free branch name was found for ${preferred}.`)
 }

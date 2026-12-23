@@ -186,10 +186,14 @@ export function createTurns(deps: TurnsDeps) {
       const isReady = (name: LocalName): boolean => !!store.recordOf(profileId, documentName(project.id, name))?.applied && !documents.trouble(profileId).has(documentName(project.id, name))
       // What it published last is not in the files yet.
       if (store.claim(profileId, claim.id)?.takenFrom === null || !isReady(local)) return
-      if (documents.underWay(source, project).some(one => one.local === local)) {
+      const under = documents.underWay(source, project), specs = local.startsWith('chain/') ? (contentOf(source, project, local)?.specs ?? []).map((spec): LocalName => `spec/${spec}`) : [local]
+      const settled = (spec: LocalName): void => { const id = recordId(project, spec); if (id && store.claim(profileId, id)?.deviceId === keys.deviceId()) store.noteTaking(profileId, id, null) }
+      // One that is being built here was started since it was asked for, as when the project was only on this computer for a while: it goes on.
+      for (const spec of specs) if (under.some(one => one.here && one.local === spec)) settled(spec)
+      if (store.claim(profileId, claim.id)?.takenFrom !== null && under.some(one => one.local === local)) {
         const name = documentName(project.id, local)
         try { deps.tookOver(project.projectId, itemOf(local)!, nameOf(claim.takenFrom!)) } catch (error) { documents.trouble(profileId).set(name, { code: 'local', detail: `${documents.labelOf(name)}: ${messageOf(error)}` }); return }
-        for (const spec of local.startsWith('chain/') ? contentOf(source, project, local)?.specs ?? [] : []) { const id = recordId(project, `spec/${spec}`); if (id && isReady(`spec/${spec}`) && store.claim(profileId, id)?.deviceId === keys.deviceId()) store.noteTaking(profileId, id, null) }
+        for (const spec of specs) if (isReady(spec)) settled(spec)
       }
       store.noteTaking(profileId, claim.id, null)
     })
@@ -204,7 +208,7 @@ export function createTurns(deps: TurnsDeps) {
         for (const start of starts) if (start.given && start.project === project.id && hasStarted(source, project, start.asked)) starts.delete(start)
         return documents.underWay(source, project).map(({ local, here }) => {
           const content = contentOf(source, project, local), state = content?.record?.state ?? content?.state
-          return { local, here, chain: chainOf(source, local), specs: content?.specs ?? [], begun: state === 'building' || state === 'stopped', waits: state === 'delivered', moves: state === 'running' || state === 'held' }
+          return { local, here, chain: chainOf(source, local), specs: content?.specs ?? [], begun: state === 'building' || state === 'stopped', waits: state === 'delivered', moves: state === 'running' || state === 'held', launched: local.startsWith('chain/') && state === 'running' && (documents.known(project)(local) as Known)?.state !== 'running' }
         })
       })
       if (!found) continue
@@ -212,7 +216,8 @@ export function createTurns(deps: TurnsDeps) {
       const isMine = (local: LocalName): boolean => isFirm(profileId, ids.get(local)), isFree = (local: LocalName): boolean => { const claim = store.claim(profileId, ids.get(local)!); return !claim?.deviceId || (claim.leaving && holders.isOurs(claim.deviceId)) }
       const take = async (wanted: typeof found): Promise<void> => { for (const { local } of wanted) if (isFree(local)) { store.nameClaim(profileId, ids.get(local)!, documentName(project.id, local)); all = await acquire(profileId, ids.get(local)!) && all } }
       const chains = found.filter(({ local }) => local.startsWith('chain/')), specs = found.filter(({ local }) => local.startsWith('spec/'))
-      await take(chains.filter(({ here }) => here || project.adopt))
+      // Launched here while the project was only on this computer, also before anything of it has begun.
+      await take(chains.filter(({ here, launched }) => here || launched || project.adopt))
       // The Specs that a chain has still to build go with it: one that another computer began and nobody has waits for it, or for the person. Somebody has to watch the pull request of one that is delivered: whoever sees it first.
       await take(specs.filter(({ here, chain, begun, waits }) => here || project.adopt || (chain && !begun && isMine(chain)) || (waits && !(chain && ids.has(chain) && !isFree(chain)))))
       await take(chains.filter(({ moves, specs: members }) => !moves && members.some(id => ids.has(`spec/${id}`) && isMine(`spec/${id}`))))

@@ -33,18 +33,22 @@ const LINKED_WITHIN_MS = 4_000
 /**
  * Keeps the open project and the chosen profile together. The person chooses a profile: its
  * first project opens, or none. The open project goes elsewhere by any other way (a
- * notification, the inbox, it was just put in a profile): the profile follows it.
+ * notification, the inbox, it was just put in a profile), or the profile comes back with
+ * the person's signing in: the profile follows it.
  */
 export function useProjectFollowsProfile(): void {
   const { projects, activeProjectId, setActiveProjectId, isLoading } = useDesktop()
-  const enabled = useCloud((cloud) => cloud.enabled), shown = useCloud(shownProfile), inCloud = useCloud(inProfiles)
-  const last = useRef<string | null>(null)
+  const enabled = useCloud((cloud) => cloud.enabled), session = useCloud((cloud) => cloud.session), shown = useCloud(shownProfile), inCloud = useCloud(inProfiles)
+  const last = useRef<string | null>(null), lastSession = useRef<CloudView['session'] | null>(null)
   // The profile this asked for itself, following the project: its arrival is not the person choosing one.
   const followed = useRef<string | null>(null)
   const leftWithout = useRef(false)
   useEffect(() => {
     if (!enabled || isLoading) return
-    const choseProfile = last.current !== shown && followed.current !== shown
+    // Signed out there was no profile to show: the one that is back is the one of before, and nobody chose it now.
+    const cameBack = session === 'in' && lastSession.current !== null && lastSession.current !== 'in'
+    lastSession.current = session
+    const choseProfile = last.current !== shown && followed.current !== shown && !cameBack
     if (last.current !== shown) followed.current = null
     last.current = shown
     if (activeProjectId && isProjectShown(shown, inCloud, activeProjectId)) { leftWithout.current = false; return }
@@ -66,5 +70,5 @@ export function useProjectFollowsProfile(): void {
     const first = shownProjects(projects, shown, inCloud)[0]?.id ?? null
     leftWithout.current = first === null
     setActiveProjectId(first)
-  }, [enabled, shown, inCloud, projects, activeProjectId, isLoading, setActiveProjectId])
+  }, [enabled, session, shown, inCloud, projects, activeProjectId, isLoading, setActiveProjectId])
 }

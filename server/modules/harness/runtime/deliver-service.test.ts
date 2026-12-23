@@ -158,6 +158,16 @@ describe('delivering a Spec', () => {
     expect(loadSpec(env, second).record.delivery).toMatchObject({ prUrl: 'https://example.test/pr/1' })
   })
 
+  it.each([['merged', 1], ['closed', 1], ['open', 0], ['unknown', 0]] as const)('a pull request of its chain that is %s by now', async (state, opened) => {
+    // Merged on the host a moment ago: this computer does not know it yet, and what is pushed there would never get in.
+    const id = building(), theirs = 'https://example.test/pr/9'
+    const d = deps({ shared: () => ({ title: 'Milestone 1', body: own => own, pullRequests: [{ repositoryId: 'app', prUrl: theirs }] }), pullRequest: vi.fn(async () => { if (state === 'unknown') throw new Error('offline'); return state }) })
+    const outcome = await deliver(env, id, d)
+    expect(d.pullRequest).toHaveBeenCalledWith(expect.objectContaining({ id: 'app' }), theirs)
+    expect([vi.mocked(d.publish).mock.calls.length, vi.mocked(d.push).mock.calls.length]).toEqual([opened, 1 - opened])
+    expect(outcome).toMatchObject({ delivered: true, pullRequests: [{ prUrl: opened ? 'https://example.test/pr/1' : theirs }] })
+  })
+
   it('inside a chain, undoes only the last delivery and leaves a pull request others are still in', async () => {
     const id = building()
     await deliver(env, id, deps())

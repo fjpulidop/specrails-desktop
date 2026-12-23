@@ -71,7 +71,7 @@ export function createCloudStub(CloudError: new (code: CloudErrorCode, detail?: 
       confirmApprover: sameLetters('confirmApprover', (id) => stub.view.approvers.find((item) => item.id === id)?.letters),
       approve: sameLetters('approve', (id) => stub.view.computers.find((item) => item.id === id)?.letters),
       renameComputer: change('renameComputer', undefined), removeComputer: change('removeComputer', undefined),
-      createRecovery: change('createRecovery', RECOVERY_CODE), useRecovery: change('useRecovery', undefined),
+      createRecovery: change('createRecovery', RECOVERY_CODE), recoveryKept: change('recoveryKept', undefined), useRecovery: change('useRecovery', undefined),
       createProfile: change('createProfile', HOME), renameProfile: change('renameProfile', undefined), deleteProfile: change('deleteProfile', undefined),
       share: change('share', SHOP), open: change('open', 'p2'), leave: change('leave', undefined), remove: change('remove', undefined),
       resolve: change('resolve', undefined), takeOver: change('takeOver', undefined),

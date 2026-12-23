@@ -27,7 +27,7 @@ export interface CloudIdentity {
   recovery: { publicKey: string; seal: string } | null
   /** Every recovery key a trusted computer wrote, with its seal. The server may only choose among these. Null: replaced or cancelled, and never good again. */
   recoveryKeys: Record<string, string | null>
-  /** A code the person has not seen yet: it is shown only once it is in force. */
+  /** A code nobody has said they keep: it is shown only once it is in force, and again until they do. */
   pendingRecovery: { code: string; publicKey: string; seal: string; sealedKey: string; proof: string } | null
   /** `unanswered`: what was sent to create it, to send exactly the same if the person asks for it again. */
   profiles: Record<string, { key: string; keyVersion: number; name: string; unanswered?: { sealedName: string; sealedKey: string } }>

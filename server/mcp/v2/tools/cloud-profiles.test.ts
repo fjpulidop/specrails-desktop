@@ -1,4 +1,5 @@
 import fs from 'fs'
+import files from 'fs/promises'
 import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,6 +7,8 @@ vi.mock('../../../auth', () => ({ loadOrGenerateToken: () => 'v2-cloud-test-toke
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { setDesktopSetting } from '../../../desktop-db'
 import { createDesktopRouter } from '../../../desktop-router'
+import { testComputer } from '../../../modules/cloud-profiles/__fixtures__/computers'
+import { startFakeCloud } from '../../../modules/cloud-profiles/__fixtures__/fake-cloud'
 import { CloudError } from '../../../modules/cloud-profiles/runtime/service'
 import type { CloudView, ConflictView } from '../../../modules/cloud-profiles/domain/contract'
 import { OwnershipError } from '../../../modules/specs/domain/spec-ownership'
@@ -124,7 +127,16 @@ describe('profiles list', () => {
     expect(envelope.summary).toContain('The cloud gives a different key for «Tower» than the one the person checked')
     expect(envelope.summary).not.toContain('Old Mac')
     expect((envelope.untrusted as string[]).some((pattern) => matchesPointer(pattern, '/data/notTrusted/0/name'))).toBe(true)
-    expect((await profiles({}, { lang: 'es' })).envelope.data.recent[1].text).toBe('Tower ha quitado este proyecto de la nube. Aquí sigue como proyecto local.')
+    const { recent } = cloud.view
+    cloud.view = signedInView({ recent: [{ at: SEEN, projectId: 'p1', code: 'not_cloned', names: ['web', 'docs'] }, ...recent] })
+    expect((await profiles()).envelope.data.recent[0].text).toBe('Repositories of this project that could not be cloned here: web, docs. Once they are on this computer, they can be added to the project and Specrails recognises them.')
+    expect((await profiles({}, { lang: 'es' })).envelope.data.recent[2].text).toBe('Tower ha quitado este proyecto de la nube. Aquí sigue como proyecto local.')
+  })
+
+  it('says that opening a project failed with nobody left to hear it, and why', async () => {
+    cloud.view = signedInView({ recent: [{ at: SEEN, projectId: '', code: 'not_opened', name: 'Blog', why: 'clone_failed', detail: 'fatal: no access' }] })
+    const { envelope } = await profiles()
+    expect(envelope.data.recent).toMatchObject([{ project: null, text: 'Blog could not be opened on this computer. The repository could not be cloned (fatal: no access). If it is already on this computer, open it from its folder instead (path).' }])
   })
 
   it('stays under the summary cap however much there is, and says how much it left out', async () => {
@@ -268,6 +280,52 @@ describe('the recovery code', () => {
     expect(fs.readFileSync(file, 'utf8')).toBe(`Recovery code of the Specrails cloud profiles of jdoe. Keep it with your passwords and delete this file.\n\n${RECOVERY_CODE}\n`)
     if (process.platform !== 'win32') expect(fs.statSync(file).mode & 0o777).toBe(0o600)
     expect(JSON.stringify([effect, done])).not.toContain(RECOVERY_CODE.slice(0, 9))
+    expect(cloud.calls).toEqual([['createRecovery'], ['recoveryKept', RECOVERY_CODE]])
+  })
+
+  it('is said to be kept only once it is in the file, which stays when that could not be said', async () => {
+    const [full, file] = ['full.txt', 'recovery.txt'].map((name) => path.join(dir, name))
+    const open = files.open, disk = vi.spyOn(files, 'open').mockImplementation(async (...args) => Object.assign(await open(...args), { sync: () => Promise.reject(Object.assign(new Error('ENOSPC'), { code: 'ENOSPC' })) }))
+    const lost = await agreed({ op: 'recovery_create', file: full })
+    disk.mockRestore()
+    expect(lost.done.error.message).toContain('nobody has it')
+    expect(fs.existsSync(full)).toBe(false)
+    expect(cloud.calls.splice(0)).toEqual([['createRecovery']])
+    cloud.then = (name) => { if (name === 'createRecovery') cloud.refuse = new CloudError('offline') }
+    expect((await agreed({ op: 'recovery_create', file })).done).toMatchObject({ ok: true, data: { file } })
+    expect(fs.readFileSync(file, 'utf8')).toContain(RECOVERY_CODE)
+    expect(cloud.calls).toEqual([['createRecovery'], ['recoveryKept', RECOVERY_CODE]])
+  })
+
+  it('that arrives when whoever asked for it has gone is not said to exist, and is given the next time', async () => {
+    const server = startFakeCloud(), laptop = testComputer('Laptop', server), file = path.join(dir, 'recovery.txt')
+    await laptop.signIn(); await laptop.cloud.createProfile('Work')
+    const old = await laptop.cloud.createRecovery()
+    await laptop.cloud.recoveryKept(old)
+    cloud.service = laptop.cloud
+    const [account] = server.data.recovery.keys(), before = server.data.recovery.get(account!)!.publicKey
+    let answer = (): void => {}
+    const asked = new Promise<void>((arrived) => { laptop.before = (request) => request === 'PUT /v1/recovery' ? new Promise((resolve) => { answer = resolve; arrived() }) : undefined })
+    form.replies = ['yes']
+    const caller = new AbortController(), asking = form.client.callTool({ name: 'specrails_projects', arguments: { action: 'profiles', options: { op: 'recovery_create', file } } }, undefined, { signal: caller.signal }).catch(() => 'cancelled')
+    await asked
+    caller.abort()
+    expect(await asking).toBe('cancelled')
+    await vi.waitFor(() => expect(fs.existsSync(file)).toBe(false))
+    answer(); laptop.before = null
+    await vi.waitFor(() => expect(server.data.recovery.get(account!)!.publicKey).not.toBe(before))
+    await laptop.cloud.sync()
+    expect((await profiles()).envelope.data.recoveryCode).toBe(false)
+    expect((await profiles({ op: 'sign_out' })).envelope.error).toMatchObject({ backendCode: 'only_key' })
+    const inForce = server.data.recovery.get(account!)!.publicKey
+    expect((await agreed({ op: 'recovery_create', file })).done.ok).toBe(true)
+    expect(server.data.recovery.get(account!)!.publicKey).toBe(inForce)
+    expect((await profiles()).envelope.data.recoveryCode).toBe(true)
+    const next = testComputer('Next', server)
+    await next.signIn()
+    await expect(next.cloud.useRecovery(old)).rejects.toMatchObject({ code: 'wrong_recovery_code' })
+    await next.cloud.useRecovery(fs.readFileSync(file, 'utf8').trim().split('\n').at(-1)!)
+    expect(next.cloud.view().session).toBe('in')
   })
 
   it('refuses a file that exists, a relative path and a folder there is not, before asking for a code', async () => {
@@ -333,7 +391,7 @@ describe('profiles and their projects', () => {
     h.ctx.sessionState.activeProjectId = 'p2'
     expect((await profiles({ op: 'share' })).envelope.error).toMatchObject({ code: 'invalid_input', message: expect.stringContaining('project') })
     const { effect, done } = await confirmed({ op: 'share' }, { project: 'blog' })
-    expect(effect).toMatch(/end-to-end encrypted: its Specs with their cards and criteria.*Stays here: conversations, attachments, costs, folders and secrets/s)
+    expect(effect).toMatch(/end-to-end encrypted: its Specs with their cards and criteria.*Stays here: conversations, attachments, costs, the folder it is in and the values of environment variables;.*Its verification commands go as they are written/s)
     expect(done).toMatchObject({ ok: true, data: { project: 'project:blog', profile: WORK } })
     expect(cloud.calls).toEqual([['share', 'p2', WORK]])
     expect((await profiles({ op: 'share' }, { project: 'shop-api' })).envelope.error).toMatchObject({ code: 'conflict', backendCode: 'already_shared' })
@@ -380,6 +438,16 @@ describe('profiles and their projects', () => {
     const again = await profiles({ op: 'open', destination: '/tmp/v2-notes' })
     expect(again.envelope).toMatchObject({ ok: true, data: { project: 'project:blog' } })
     expect((await profiles()).envelope.data.opening).toBeUndefined()
+  })
+
+  it('clones only what the app can: for a repository of another server it says what the person does, and asks for nothing', async () => {
+    cloud.view = signedInView({ projects: [{ id: NOTES, profileId: WORK, name: 'Notes', projectId: null, remote: 'gitlab.com/acme/notes' }] })
+    for (const args of [{}, { dryRun: true }]) {
+      const { envelope } = await profiles({ op: 'open', destination: '/tmp/v2-notes' }, args)
+      expect(envelope.error).toMatchObject({ code: 'invalid_input', message: 'Specrails can only clone from GitHub, and this repository is gitlab.com/acme/notes. The person clones it by hand on this computer, and then it is opened from its folder (path).' })
+    }
+    expect(cloud.calls).toEqual([])
+    expect((await confirmed({ op: 'open' }, { path: '/tmp/v2-notes' })).done.ok).toBe(true)
   })
 
   it('leaves, takes out of the cloud and deletes a profile saying what happens on every computer', async () => {
@@ -457,7 +525,7 @@ describe('profiles and their projects', () => {
 
 describe('taking over what another computer builds', () => {
   beforeEach(() => {
-    cloud.view = signedInView({ builds: [buildOnTower({ spec: 7 }), buildOnTower({ chain: 'K1' })] })
+    cloud.view = signedInView({ builds: [buildOnTower({ spec: 7 }), buildOnTower({ spec: 9 }), buildOnTower({ chain: 'K1' })] })
     desktop.on('GET', '/projects/p1/spec-chains', { chains: [{ id: 'K1', members: [{ id: 9 }, { id: 10 }] }] })
   })
 
@@ -472,7 +540,18 @@ describe('taking over what another computer builds', () => {
     expect((await agreed({ op: 'take_over' }, { ref: 'chain:shop-api/K1' })).effect).toContain('Continues Chain K1')
     const member = await agreed({ op: 'take_over' }, { ref: 'spec:shop-api/9' })
     expect(member.effect).toContain('Continues Chain K1')
-    expect(cloud.calls).toEqual([['takeOver', 'p1', { chain: 'K1' }], ['takeOver', 'p1', { spec: 9 }]])
+    // What is asked for is what the dialog said.
+    expect(cloud.calls).toEqual([['takeOver', 'p1', { chain: 'K1' }], ['takeOver', 'p1', { chain: 'K1' }]])
+    expect(member.done).toMatchObject({ ok: true, data: { taken: 'spec:shop-api/9' }, refs: { spec: 'spec:shop-api/9' } })
+  })
+
+  it('refuses a finished Spec of a chain that goes on there: nothing would change hands', async () => {
+    // It is nobody's turn any more: the computer that has the chain goes on with the one after it.
+    cloud.view = signedInView({ builds: [buildOnTower({ spec: 10 }), buildOnTower({ chain: 'K1' })] })
+    desktop.on('GET', '/projects/p1/spec-chains', { chains: [{ id: 'K1', members: [{ id: 9, state: 'closed' }, { id: 10, state: 'building' }] }] })
+    const { envelope } = await call(form.client, 'specrails_projects', { action: 'profiles', ref: 'spec:shop-api/9', options: { op: 'take_over' } })
+    expect(envelope.error).toMatchObject({ code: 'conflict', next: [{ args: { action: 'get', ref: 'spec:shop-api/9' } }] })
+    expect([form.asked, cloud.calls]).toEqual([[], []])
   })
 
   it('a yes does not cover another computer than the one it was given for', async () => {

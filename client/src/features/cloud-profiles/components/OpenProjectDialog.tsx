@@ -7,12 +7,13 @@ import { Input } from '../../../components/ui/input'
 import { SegmentedControl } from '../../../components/ui/segmented-control'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select'
 import { useDesktop } from '../../../hooks/useDesktop'
+import { notifyError } from '../../../lib/notify-error'
 import { useCloud } from '../hooks/useCloud'
 import { useCloudAction } from '../hooks/useCloudAction'
 import { cloneRoot } from '../lib/clone-root'
 import { cloudApi } from '../lib/cloud-api'
 import { canPickFolder, pickFolder } from '../lib/pick-folder'
-import { profileOfProject } from '../lib/profile-projects'
+import { profileOfProject, remoteToClone } from '../lib/profile-projects'
 import type { CloudProjectView } from '../lib/types'
 
 type Way = 'clone' | 'folder' | 'project'
@@ -33,13 +34,15 @@ export function OpenProjectDialog({ project, onClose, onOpened }: { project: Clo
   const inCloud = useCloud((cloud) => cloud.projects)
   const { busy, run } = useCloudAction()
   const local = projects.filter((item) => profileOfProject(inCloud, item.id) === 'local')
-  const ways: Way[] = [...(project.remote ? ['clone' as const] : []), 'folder', ...(local.length ? ['project' as const] : [])]
+  // Nothing for one that this app cannot clone: the person clones it by hand and opens its folder.
+  const remote = remoteToClone(project)
+  const ways: Way[] = [...(remote ? ['clone' as const] : []), 'folder', ...(local.length ? ['project' as const] : [])]
   // A project of this computer with its very name is most likely it: offered first.
   const twin = local.find((item) => item.name.toLowerCase() === project.name.toLowerCase())
   const [way, setWay] = useState<Way>(twin ? 'project' : ways[0]!)
-  const [destination, setDestination] = useState(() => project.remote ? beside((projects.find((item) => item.id === activeProjectId) ?? projects[0])?.path, folderName(project.remote)) : '')
+  const [destination, setDestination] = useState(() => remote ? beside((projects.find((item) => item.id === activeProjectId) ?? projects[0])?.path, folderName(remote)) : '')
   // The first project of a computer has none to go beside: its copy goes where the app puts its own.
-  const [unplaced] = useState(project.remote !== null && !destination ? folderName(project.remote) : null)
+  const [unplaced] = useState(remote !== null && !destination ? folderName(remote) : null)
   useEffect(() => {
     if (unplaced) void cloneRoot().then((root) => { if (root) setDestination((said) => said || inside(root, unplaced)) })
   }, [unplaced])
@@ -52,9 +55,9 @@ export function OpenProjectDialog({ project, onClose, onOpened }: { project: Clo
   const value = way === 'clone' ? destination.trim() : way === 'folder' ? path.trim() : existing
 
   const choose = async (): Promise<void> => {
-    const folder = await pickFolder()
+    const folder = await pickFolder().catch((failure: unknown) => { notifyError(t('open.chooseFailed'), { detail: String(failure) }); return null })
     if (!folder) return
-    if (way === 'clone') setDestination(inside(folder, folderName(project.remote!)))
+    if (way === 'clone') setDestination(inside(folder, folderName(remote!)))
     else setPath(folder)
   }
   const open = async (): Promise<void> => {
@@ -91,7 +94,7 @@ export function OpenProjectDialog({ project, onClose, onOpened }: { project: Clo
                     <Input id={`${id}-path`} value={way === 'clone' ? destination : path} aria-describedby={`${id}-hint`} onChange={(event) => (way === 'clone' ? setDestination : setPath)(event.target.value)} data-testid="open-path" />
                     {canPickFolder() && <Button type="button" variant="outline" onClick={() => void choose()}>{t('open.choose')}</Button>}
                   </div>
-                  <p id={`${id}-hint`} className="break-words text-caption text-muted-foreground">{way === 'clone' ? t('open.destinationHint', { remote: project.remote }) : t('open.folderHint')}</p>
+                  <p id={`${id}-hint`} className="break-words text-caption text-muted-foreground">{way === 'clone' ? t('open.destinationHint', { remote }) : project.remote ? t('open.folderHintOf', { remote: project.remote }) : t('open.folderHint')}</p>
                 </div>
               )}
             </fieldset>

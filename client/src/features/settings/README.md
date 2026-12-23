@@ -58,7 +58,9 @@ native surface and the web modal; its body owns vertical scrolling and contains 
 [settings-registry](lib/settings-registry.ts) lists every settings block ⌘K can open (scope, section,
 id). Each id is also the block's `data-setting-id` anchor ([SettingAnchor](components/SettingAnchor.tsx))
 and the `palette.settings.entries.<id>` i18n key in all 8 locales. A test fails on a registry id with
-no anchor or an anchor with no entry; add both together. The project section ids are kept apart from
+no anchor or an anchor with no entry; add both together. A pane whose settings travel with a cloud
+profile takes `LiveSettingAnchor` with the keys it shows, which reads it again when they change on
+another computer. The project section ids are kept apart from
 [project-settings-sections](components/project-settings-sections.tsx) so the palette can list them
 without loading the panes; a test pins the two lists together.
 

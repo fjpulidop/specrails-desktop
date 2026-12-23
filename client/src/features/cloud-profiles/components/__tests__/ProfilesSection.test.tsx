@@ -110,8 +110,8 @@ describe('Settings ▸ Profiles', () => {
     await waitFor(() => expect(server.calls[1]).toMatchObject({ method: 'DELETE', path: '/computers/office' }))
   })
 
-  it('shows the recovery code once and closes only when the person says it is kept', async () => {
-    section(cloudView(), (asked) => asked.path === '/recovery' ? { body: { code: 'WXYZ-1234' } } : undefined)
+  it('shows the recovery code and closes only when the person says it is kept, and then says so', async () => {
+    const server = section(cloudView(), (asked) => asked.path === '/recovery' ? { body: { code: 'WXYZ-1234' } } : undefined)
     click('recovery-create')
     expect(await screen.findByTestId('recovery-code')).toHaveTextContent('WXYZ-1234')
     expect(screen.getByTestId('recovery-dialog')).toHaveTextContent('nobody can recover it for you')
@@ -119,9 +119,27 @@ describe('Settings ▸ Profiles', () => {
     fireEvent.keyDown(screen.getByTestId('recovery-dialog'), { key: 'Escape' })
     expect(screen.getByTestId('recovery-dialog')).toBeInTheDocument()
     click('recovery-kept')
+    // It is the closing that says it: the tick can be taken back.
+    expect(server.calls.map(({ path }) => path)).toEqual(['/recovery'])
     click('recovery-close')
     await waitFor(() => expect(screen.queryByTestId('recovery-dialog')).toBeNull())
+    expect(server.calls.slice(1)).toEqual([{ method: 'POST', path: '/recovery/kept', body: { code: 'WXYZ-1234' } }])
     expect(document.body.textContent).not.toContain('WXYZ-1234')
+    await waitFor(() => expect(screen.getByTestId('recovery-create')).not.toBeDisabled())
+    expect(notifyError).not.toHaveBeenCalled()
+  })
+
+  it.each(['before the code arrives', 'with the code on screen'])('a window closed %s never says that it is kept', async (when) => {
+    const server = section(cloudView(), () => ({ body: { code: 'WXYZ-1234' } })), answer = globalThis.fetch
+    let arrive = (): void => {}
+    const held = new Promise<void>((resolve) => { arrive = resolve })
+    vi.stubGlobal('fetch', async (...asked: Parameters<typeof fetch>) => { const said = await answer(...asked); await held; return said })
+    click('recovery-create')
+    if (when === 'with the code on screen') { arrive(); await screen.findByTestId('recovery-code'); click('recovery-kept') }
+    cleanup()
+    arrive()
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)) })
+    expect(server.calls.map(({ path }) => path)).toEqual(['/recovery'])
   })
 
   it('replacing the recovery code asks first', async () => {
@@ -152,7 +170,7 @@ describe('Settings ▸ Profiles', () => {
   it('moves a local project to a profile, saying what goes and what stays', async () => {
     const server = section(cloudView({ projects: [cloudProject('c-shop', 'work', 'shop', { name: 'Shop' })] }))
     click('profile-share-work')
-    expect(await screen.findByTestId('share-project-dialog')).toHaveTextContent('Conversations, attachments, costs and secrets.')
+    expect(await screen.findByTestId('share-project-dialog')).toHaveTextContent('Conversations, attachments, costs and the values of environment variables.')
     expect(screen.getByTestId('share-project')).toHaveTextContent('Blog')
     click('share-project-confirm')
     await waitFor(() => expect(server.calls).toEqual([{ method: 'POST', path: '/projects', body: { projectId: 'blog', profileId: 'work' } }]))

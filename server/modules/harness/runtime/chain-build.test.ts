@@ -4,7 +4,7 @@ import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SpecChainError, type SpecChain } from '../../specs/domain/spec-chain'
 import { OwnershipError } from '../../specs/domain/spec-ownership'
-import { acceptCriteria, applyReaderPass, discardSpec, markDelivered, saveSpec, stopBuilding, SpecRecordError } from '../../specs/domain/spec-record'
+import { acceptCriteria, applyReaderPass, closeSpec, discardSpec, markDelivered, saveSpec, stopBuilding, SpecRecordError } from '../../specs/domain/spec-record'
 import { readSpecChain, specRecordDir, writeSpecChain } from '../../specs/runtime/spec-record-store'
 import { changeSpec, loadSpec, saveChain, specRules } from '../../specs/runtime/spec-records'
 import { FakeOwnership } from '../__fixtures__/fake-ownership'
@@ -521,5 +521,65 @@ describe('in a project the person\'s computers share', () => {
     expect(d.setAside).not.toHaveBeenCalled()
     expect(readSpecWorkspace(env.projectHome, third)!.repositories).toMatchObject([{ branch: 'feat/milestone-1-3', baseSha: 'base-sha' }])
     expect(sharedDelivery(env, loadSpec(env, third).record)).toMatchObject({ title: 'Milestone 1', pullRequests: [] })
+  })
+
+  it('names its branch apart from the ones the chain delivered on, though this computer never saw them', async () => {
+    const first = spec('First'), second = spec('Second')
+    createChain(env, { name: 'Milestone 1', specs: [first, second] })
+    // Built and merged on the other computer: here there is neither a checkout nor the branch.
+    deliverSpec(first, 'https://example.test/pr/7'); changeSpec(env, first, (record, at) => closeSpec(record, at))
+    const d = startDeps({ branchFor: vi.fn(async (_chain, used) => used.has('feat/milestone-1') ? 'feat/milestone-1-2' : 'feat/milestone-1') })
+    await startChainMember(env, loadChain(env, 'K1'), loadSpec(env, second).record, d)
+    expect(readSpecWorkspace(env.projectHome, second)!.repositories).toMatchObject([{ branch: 'feat/milestone-1-2' }])
+    expect(sharedDelivery(env, loadSpec(env, second).record)!.pullRequests).toEqual([])
+  })
+
+  it('does not go on in the checkout it had when another computer took the chain, once that part is merged', async () => {
+    const [first, second, third] = ['First', 'Second', 'Third'].map(title => spec(title)) as [number, number, number]
+    createChain(env, { name: 'Milestone 1', specs: [first, second, third] })
+    const old = { createdAt: NOW, left: true as const, repositories: [{ id: 'app', name: 'App', path: path.join(root, 'wt', 'old'), baseSha: 'a', branch: 'feat/milestone-1' }] }
+    // Begun here; the other computer took it and built the second one, on a branch of its own, and both are in.
+    for (const id of [first, second]) writeSpecWorkspace(env.projectHome, id, old)
+    for (const [id, pr] of [[first, 7], [second, 8]] as const) { deliverSpec(id, `https://example.test/pr/${pr}`); changeSpec(env, id, (record, at) => closeSpec(record, at)) }
+    const d = startDeps({ branchFor: vi.fn(async () => 'feat/milestone-1-3'), bringDelivered: vi.fn(async () => undefined) })
+    await startChainMember(env, loadChain(env, 'K1'), loadSpec(env, third).record, d)
+    expect(readSpecWorkspace(env.projectHome, third)!.repositories).toMatchObject([{ branch: 'feat/milestone-1-3', baseSha: 'base-sha' }])
+    // What it had is still where it was.
+    expect([d.setAside, d.bringDelivered].map(call => vi.mocked(call!).mock.calls.length)).toEqual([0, 0])
+    expect(readSpecWorkspace(env.projectHome, second)).toEqual(old)
+  })
+
+  it('goes on in the checkout it had while what it delivered from there is not merged, whatever happened to a Spec after it', async () => {
+    const [first, second, third] = ['First', 'Second', 'Third'].map(title => spec(title)) as [number, number, number]
+    createChain(env, { name: 'Milestone 1', specs: [first, second, third] })
+    for (const id of [first, second]) writeSpecWorkspace(env.projectHome, id, { createdAt: NOW, left: true, repositories: [{ id: 'app', name: 'App', path: path.join(root, 'wt', 'old'), baseSha: 'a', branch: 'feat/milestone-1' }] })
+    deliverSpec(first, 'https://example.test/pr/7'); changeSpec(env, second, (record, at) => discardSpec(record, at))
+    const d = startDeps({ bringDelivered: vi.fn(async () => ({ baseSha: 'fork' })) })
+    await startChainMember(env, loadChain(env, 'K1'), loadSpec(env, third).record, d)
+    expect(d.prepare).not.toHaveBeenCalled()
+    expect(readSpecWorkspace(env.projectHome, third)!.repositories).toMatchObject([{ path: path.join(root, 'wt', 'old'), branch: 'feat/milestone-1' }])
+    expect(sharedDelivery(env, loadSpec(env, third).record)).toMatchObject({ pullRequests: [{ prUrl: 'https://example.test/pr/7' }] })
+  })
+
+  it('discards a chain whole or not at all when another computer has one of its Specs', async () => {
+    const [first, second] = ['First', 'Second'].map(title => spec(title)) as [number, number], ownership = new FakeOwnership()
+    createChain(env, { name: 'Milestone 1', specs: [first, second] })
+    env.ownership = ownership; ownership.away.set(`#${second}`, 'Mac C')
+    expect(await code(() => discardChain(env, 'K1'))).toBe('built-elsewhere')
+    expect([first, second].map(id => loadSpec(env, id).record.state)).toEqual(['saved', 'saved'])
+  })
+})
+
+describe('a chain whose pull request is merged halfway', () => {
+  it('goes to a new one with what comes after, also in the same checkout', () => {
+    const first = spec('First'), second = spec('Second')
+    createChain(env, { name: 'Milestone 1', specs: [first, second] })
+    for (const id of [first, second]) writeSpecWorkspace(env.projectHome, id, { createdAt: NOW, repositories: [{ id: 'app', name: 'App', path: path.join(root, 'wt', 'one'), baseSha: 'a', branch: 'feat/milestone-1' }] })
+    deliverSpec(first, 'https://example.test/pr/7'); storeDeliverySummary(env, first, 'The first part.')
+    expect(sharedDelivery(env, loadSpec(env, second).record)!.pullRequests).toEqual([{ repositoryId: 'app', prUrl: 'https://example.test/pr/7' }])
+    changeSpec(env, first, (record, at) => closeSpec(record, at))
+    const shared = sharedDelivery(env, loadSpec(env, second).record)!
+    expect(shared.pullRequests).toEqual([])
+    expect(shared.body('The second part.')).toBe(`## #${second} Second\n\nThe second part.\n`)
   })
 })
