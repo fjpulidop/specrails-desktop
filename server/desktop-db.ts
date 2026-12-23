@@ -1,4 +1,4 @@
-import { addAskedToClaims, CLOUD_SCHEMA } from './modules/cloud-profiles/runtime/store'
+import { addAskedToClaims, CLOUD_ASIDE_SCHEMA, CLOUD_SCHEMA } from './modules/cloud-profiles/runtime/store'
 import { ORDERS_SCHEMA } from './modules/cloud-profiles/runtime/order-ledger'
 import { parseSubagentRuntimeSetting, type SubagentRuntimeSetting } from './modules/project-settings'
 import { readSessionRenewalSetting, type SessionRenewalOverride } from './shared/session-renewal-settings'
@@ -1060,6 +1060,8 @@ function applyDesktopMigrations(db: DbInstance): void {
       db.exec(ORDERS_SCHEMA)
       if (!(db.prepare('PRAGMA table_info(agent_messages)').all() as { name: string }[]).some(column => column.name === 'by_order')) db.exec('ALTER TABLE agent_messages ADD COLUMN by_order TEXT')
     },
+    // 57: the records of a cloud profile that are not used here, and why (server/modules/cloud-profiles/runtime/store.ts).
+    () => { db.exec(CLOUD_ASIDE_SCHEMA) },
   ]
 
   // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the

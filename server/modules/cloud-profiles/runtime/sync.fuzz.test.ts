@@ -6,6 +6,10 @@
  * Every text that is written carries a mark of its own (`~12~`). At any moment each mark is in the documents of somebody, or
  * somebody who had it in front of them replaced it, or it was told in a conflict.
  *
+ * The server learns to change the keys at some moment. From then on computers are removed, keys change, and the server puts
+ * in the place of a Spec something that does not open, or something made up by one that is out, with the keys that it had:
+ * nobody ever takes it. Phones are let in: each one that is in at the end reads everything, and none is ever told how to seal for the recovery code.
+ *
  * A failure prints the shortest sequence that still fails. To look for more: `FUZZ_SEEDS=300 FUZZ_FROM=1000 FUZZ_STEPS=60`
  * (a few hundred at a time: memory grows with them), and `FUZZ_WITHOUT=restore,leave` leaves out what is already known to fail.
  */
@@ -16,16 +20,21 @@ import type { Buildable } from '../../specs/domain/spec-ownership'
 import { SpecRecordError, acceptCriteria, amend, applyReaderPass, boardStatus, closeSpec, discardSpec, markDelivered, newIntent, proposeIntent, recordDecision, registerProof, restoreSpec, saveSpec, setRule, startBuilding, stopBuilding, type SpecRecord } from '../../specs/domain/spec-record'
 import { sameContent } from '../domain/merge'
 import { CloudUnreachable } from '../ports'
-import { FAKE_LIMITS, startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
+import { firstKeys, profileCipher } from '../domain/encryption'
+import { ALL_FEATURES, FAKE_LIMITS, startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
 import { told } from '../__fixtures__/atlas'
+import { phone, type TestPhone } from '../__fixtures__/phones'
+import type { HeldProfile } from './identity-file'
+import { keysOf, olderOf } from './profile-keys'
 import { MoreComes } from './refusal'
+import { writeSealed } from './sealed'
 import { createCloudStore, type CloudStore } from './store'
 import { letIn, testComputer, type MemoryProject, type TestComputer } from '../__fixtures__/computers'
 import { archiveAgentConversation, deleteAgentConversation, restoreAgentConversation, softDeleteAgentConversation, unarchiveAgentConversation } from '../../agents/runtime/agent-store'
 import { missionDeletedForGood } from './mission-files'
 
 // Spelling the letters is slow on purpose, and here nobody reads them. Ids come from the seed, so that a run can be repeated.
-vi.mock('../domain/encryption', async original => ({ ...await original<object>(), enteringLetters: async () => 'AAAA-AAAA' }))
+vi.mock('../domain/encryption', async original => ({ ...await original<object>(), enteringLetters: async () => 'AAAA-AAAA', lettersBetween: async () => 'BBBB-BBBB' }))
 const ids = vi.hoisted(() => ({ next: () => Math.trunc(0) }))
 vi.mock('crypto', async original => ({ ...await original<object>(), randomUUID: () => `${ids.next().toString(16).padStart(8, '0')}-0000-4000-8000-${ids.next().toString(16).padStart(12, '0')}` }))
 
@@ -49,6 +58,8 @@ class Closed extends Error {}
 const atWrite = (trouble: Trouble | null): boolean => trouble?.kind === 'cut' || trouble?.kind === 'fails'
 /** Small, so that the limits are met. */
 const RECORD_BYTES = 20_000, BIG = 'x'.repeat(RECORD_BYTES)
+/** Said by nobody. */
+const MADE_UP = '~made up~'
 /** What an idle minute may ask for: who is in the account, and where each profile is. */
 const LIGHT = ['GET /v1/me', 'GET /v1/devices', 'GET /v1/profiles', 'GET /v1/envelopes/missing']
 
@@ -66,6 +77,13 @@ class World {
   profile = ''
   ending = false
   wentBack = false
+  /** Somebody was removed: what it had is nobody's until a person takes it. */
+  letGo = false
+  /** The keys that each one had when it was removed. */
+  out: HeldProfile[] = []
+  phones: TestPhone[] = []
+  /** The Specs that the server changed by itself. */
+  spoiled = new Set<string>()
   wasFull = false
   private clock = Date.parse('2026-12-01T10:00:00Z')
   constructor(private readonly count: number) { vi.setSystemTime(this.clock) }
@@ -87,6 +105,7 @@ class World {
       // Of settings that had nothing in common, only which ones changed is told.
       for (const notice of cloud.view().recent) if (notice.code === 'settings') for (const part of notice.names) this.swapped.add(`${notice.kind} ${part}`)
     }
+    for (const computer of this.computers) if (JSON.stringify(contents(computer)).includes(MADE_UP)) this.problems.push(`forged: ${computer.name} has what nobody said`)
     const present = new Set(this.computers.flatMap(computer => marksIn(contents(computer))))
     for (const [mark, what] of this.written) if (!present.has(mark) && !this.replaced.has(mark) && !this.told.has(mark) && ![...this.swapped].some(part => what.startsWith(`${part} by`))) { this.problems.push(`lost: ${mark} ${what} (after ${this.ending ? 'the end began' : `step ${this.log.length}`})`); this.replaced.add(mark) }
     this.atWork()
@@ -214,6 +233,7 @@ class World {
       // One with a number that the cloud uses for something else is only on its computer.
       if ((state !== 'building' && state !== 'delivered') || record?.applied === false) continue
       const holder = this.server.data.profiles.get(profileId)?.claims.get(record?.recordId ?? '')?.device, computer = this.computers.find(({ known }) => holder && known.has(holder))
+      if (this.letGo) continue
       if (state === 'delivered') { if (!computer) this.problems.push(`unwatched: ${name} sees spec/${id} delivered, and nobody has it`); continue }
       // A server that went back may give it to who had it before, or to nobody: there the person takes it, or goes on with it.
       if (this.wentBack) continue
@@ -227,6 +247,41 @@ class World {
     const there = record && this.server.data.profiles.get(project!.profileId)?.claims.get(record.recordId), here = record && computer.store.claim(project!.profileId, record.recordId)
     if (record?.applied && !this.wentBack && !there?.device && there?.epoch === here?.epoch) this.problems.push(`turnless: ${computer.name} may start ${key(item)}, and nobody has its turn`)
   }
+  /** Letters are compared by all of them. Where nobody who has the keys is left, they are changed from the ones there are. */
+  private async keysForAll(): Promise<void> {
+    for (const computer of this.computers) for (const other of this.computers) if (computer !== other) await compare(computer, other)
+    await this.settle(2)
+    for (const computer of this.computers) for (const { id } of computer.cloud.view().profiles.filter(({ sync: { problem } }) => problem?.code === 'waiting_key')) { await computer.cloud.changeKeys(id); await this.settle(1) }
+  }
+  /** What the server changed by itself is said again by who has it, and what is waited for from who is not there any more is not. */
+  private async putRight(): Promise<void> {
+    for (const computer of this.computers) for (const { id, sync: { problem } } of computer.cloud.view().profiles) if (problem?.code === 'waiting_seal') await computer.cloud.goOnWithout(id)
+    for (const computer of this.computers) for (const { id, sync: { unopened } } of computer.cloud.view().profiles) if (unopened?.known) await computer.cloud.writeOver(id)
+    await this.settle(2)
+    // Nothing is opened from a profile that waits.
+    await this.openAll()
+    await this.settle(1)
+    for (const name of this.spoiled) for (const computer of this.computers) {
+      const project = computer.cloud.view().projects.find(({ id }) => name.startsWith(documentName(id, ''))), spec = Number(name.split('/').at(-1)), files = project?.projectId ? computer.projects.get(project.projectId) : undefined
+      const record = project && computer.store.recordOf(project.profileId, name)
+      if (!files?.documents.has(`spec/${spec}`) || !record?.applied || this.server.data.profiles.get(project!.profileId)?.records.get(record.recordId)?.keyVersion === this.server.data.profiles.get(project!.profileId)?.keyVersion) continue
+      this.act(computer, () => files.edit(spec, ({ card }) => { card.priority = this.mark(`priority of spec/${spec} by ${computer.name}`) }))
+      await this.settle(1)
+    }
+  }
+  /** Every phone that is in reads all there is, and nothing with which it could pass for the recovery code. */
+  private async phonesRead(): Promise<void> {
+    const inside = this.phones.filter(({ id }) => this.server.data.devices.get(id)?.state === 'approved')
+    if (!inside.length) return
+    for (const computer of this.computers) for (const { id } of inside) { const letters = computer.cloud.view().computers.find(one => one.id === id)?.compare; if (letters) await computer.cloud.compare(id, letters) }
+    await this.settle(2)
+    for (const { compared } of inside) for (const { identity } of this.computers) compared(identity.read()!.device.id, identity.read()!.publicKey)
+    for (const { id, read } of inside) for (const profileId of this.server.data.profiles.keys()) {
+      const all = await Promise.any(this.computers.flatMap(({ known }) => [...known]).map(giver => read(profileId, giver))).catch(() => null)
+      if (!all) this.problems.push(`phone: ${id.slice(0, 8)} does not read the profile`)
+      else if (all.some(({ name, content }) => name === 'trust/recovery' && !!(content as JsonObject | null)?.seal)) this.problems.push(`phone: ${id.slice(0, 8)} reads how to seal for the recovery code`)
+    }
+  }
   private async openAll(): Promise<void> { for (const computer of this.computers) for (const { id, name, projectId } of computer.cloud.view().projects) if (!projectId) await openProject(computer, id, name) }
   async finish(): Promise<void> {
     this.ending = true
@@ -236,13 +291,22 @@ class World {
     if (this.wasFull) for (const computer of this.computers) computer.restart()
     for (const { missions } of this.computers) missions.working.clear()
     await this.settle(2)
-    for (let left = 3; left-- && this.computers.some(({ cloud }) => cloud.view().session !== 'in');) for (const computer of this.computers) await signBackIn(this, computer)
+    // Who comes in again may have somebody else out, which it had removed and a server that went back had again.
+    for (let left = 6; left--;) {
+      await this.keysForAll()
+      if (this.computers.every(({ cloud }) => cloud.view().session === 'in')) break
+      for (const computer of this.computers) await signBackIn(this, computer)
+    }
     for (const computer of this.computers) for (const project of computer.projects.values()) for (const id of specsOf(project)) if ((project.documents.get(`spec/${id}`) as SpecDoc).card.notes) this.act(computer, () => project.edit(id, ({ card }) => { delete card.notes }))
     await this.settle(2)
     await this.openAll()
-    // What had no room is tried again after a while.
+    // What had no room is tried again after a while; and what the server forgot that was sealed again, after a longer one.
+    this.now(this.wentBack ? 3_601_000 : 61_000)
+    await this.settle()
+    await this.putRight()
     this.now(61_000)
     await this.settle()
+    await this.phonesRead()
     this.abandoned()
     // What is being built only its computer may change: whatever others had changed waits for it to end, and one build for another.
     for (const computer of [...this.computers, ...this.computers]) { this.endBuilds(computer); await computer.cloud.sync() }
@@ -345,13 +409,29 @@ async function openProject(computer: Computer, id: string, name: string): Promis
 const isLetIn = ({ cloud, identity }: Computer, { devices }: FakeCloud['data']): boolean => cloud.view().session === 'in' && devices.get(identity.read()!.device.id)?.state === 'approved'
 async function signBackIn(world: World, computer: Computer): Promise<void> {
   if (computer.cloud.view().session === 'out') await computer.signIn()
-  const other = world.computers.find(one => one !== computer && !one.offline && one.cloud.view().session === 'in')
+  await computer.cloud.sync()
+  // Any of the ones that it says that may let it in.
+  const inside = world.computers.filter(one => one !== computer && !one.offline && one.cloud.view().session === 'in'), may = new Set(computer.cloud.view().approvers.map(({ id }) => id)), other = inside.find(one => may.has(one.identity.read()!.device.id)) ?? inside[0]
   if (computer.cloud.view().session !== 'waiting' || !other) return
-  await computer.cloud.sync(); await other.cloud.sync()
+  await other.cloud.sync()
   // It may be listed twice, when the answer to its first try was lost.
   const id = computer.identity.read()!.device.id, letters = other.cloud.view().computers.find(one => one.id === id)?.letters, approver = computer.cloud.view().approvers.find(({ id: known }) => known === other.identity.read()!.device.id)
-  if (!letters || !approver) return
+  // Who had let it in was removed before it heard: it asks to come in again.
+  if (!letters && approver) { await computer.cloud.signOut(); await computer.signIn(); return }
+  if (!letters) return
+  // It had removed the only one there is, which a server that went back has again: with a code of that one.
+  if (!approver) { const code = await other.cloud.createRecovery(); await other.cloud.recoveryKept(code); await computer.cloud.useRecovery(code); return }
   await computer.cloud.confirmApprover(approver.id, letters); await other.cloud.approve(id, letters); await computer.cloud.sync()
+}
+
+/** The person reads on one what the other shows, and on the other what the one shows. */
+async function compare(computer: Computer, other: Computer): Promise<boolean> {
+  await computer.cloud.sync(); await other.cloud.sync()
+  const seen = (on: Computer, who: Computer) => on.cloud.view().computers.find(({ id }) => id === who.identity.read()?.device.id)?.compare
+  const [here, there] = [seen(computer, other), seen(other, computer)]
+  if (here) await computer.cloud.compare(other.identity.read()!.device.id, here)
+  if (there) await other.cloud.compare(computer.identity.read()!.device.id, there)
+  return !!(here || there)
 }
 
 // ── What they do ───────────────────────────────────────────────────────────────────────────
@@ -533,7 +613,8 @@ const DOES: Record<string, [often: number, work: Doing]> = {
   leave: [3, async (_, computer, r, say) => { const project = r.pick(computer.cloud.view().projects.filter(({ projectId }) => projectId)); if (project) { say(project.name); await computer.cloud.leave(project.id) } }],
   open: [6, async (_, computer, r, say) => { const project = r.pick(computer.cloud.view().projects.filter(({ projectId }) => !projectId)); if (project) { say(project.name); await openProject(computer, project.id, project.name) } }],
   // With nobody left to let the others in, only the recovery code helps.
-  signOut: [2, async (world, computer, r) => { if (world.computers.some(other => other !== computer && isLetIn(other, world.server.data))) await computer.cloud.signOut(r.chance(.4)) }],
+  // Not one that is alone, also when a server that went back has another one that it had removed.
+  signOut: [2, async (world, computer, r) => { if (world.computers.some(other => other !== computer && isLetIn(other, world.server.data) && !computer.identity.read()?.computers[other.identity.read()!.device.id]?.removed)) await computer.cloud.signOut(r.chance(.4)) }],
   signIn: [6, async (world, computer) => { if (computer.cloud.view().session !== 'in') await signBackIn(world, computer) }],
   second: [3, async (world, computer, _, say) => {
     if (['beta', `${computer.name}-beta`].some(id => computer.projects.has(id))) return
@@ -570,25 +651,70 @@ const DOES: Record<string, [often: number, work: Doing]> = {
   online: [6, (_, computer) => { computer.offline = false }],
   wait: [3, (world, _computer, r) => world.now(r.pick([2, 11, 90])! * 60_000)],
   copy: [3, world => { world.copies.push(structuredClone(world.server.data)) }],
+  // The server that is published learns to change the keys (most lives begin with it, see `plan`).
+  learns: [3, world => { world.server.features = [...ALL_FEATURES] }],
+  dismiss: [4, async (world, computer, r, say) => {
+    const other = r.pick(computer.cloud.view().computers.filter(({ here }) => !here)), who = other && world.computers.find(({ known }) => known.has(other.id))
+    if (!other) return
+    say(other.name)
+    const held = other.id === who?.identity.read()?.device.id ? structuredClone(who.identity.read()!.profiles[world.profile]) : undefined
+    world.letGo = true
+    if (held) world.out.push(held)
+    await computer.cloud.removeComputer(other.id)
+    say('-> ok')
+  }],
+  keys: [4, async (world, computer, r, say) => { const waits = computer.cloud.view().profiles.some(({ sync: { problem } }) => problem?.code === 'waiting_key'); await computer.cloud.changeKeys(waits && r.chance(.5) ? world.profile : undefined); say('-> ok') }],
+  compare: [5, async (world, computer, r, say) => { const other = r.pick(world.computers.filter(one => one !== computer && !one.offline)); if (other && await compare(computer, other)) say(`${other.name} -> ok`) }],
+  phone: [3, async (world, computer, _, say) => {
+    // One that waits already, let in with the letters that it shows.
+    const waits = (): TestPhone | undefined => world.phones.find(({ id }) => world.server.data.devices.get(id)?.state === 'pending')
+    if (!world.server.features?.includes('phones') || (!waits() && world.phones.length > 2)) return
+    if (!waits()) world.phones.push(await phone(world.server))
+    const { id, compared } = waits()!
+    await computer.cloud.sync()
+    const letters = computer.cloud.view().computers.find(one => one.id === id)?.letters, { device, publicKey } = computer.identity.read() ?? {}
+    if (letters) { compared(device!.id, publicKey!); await computer.cloud.approve(id, letters); say('-> ok') }
+  }],
+  goOn: [2, async (world, computer, _, say) => { if (computer.cloud.view().profiles.some(({ sync: { problem } }) => problem?.code === 'waiting_seal')) { await computer.cloud.goOnWithout(world.profile); say('-> ok') } }],
+  writeOver: [2, async (world, computer, _, say) => { if (computer.cloud.view().profiles.some(({ sync: { unopened } }) => unopened?.known)) { await computer.cloud.writeOver(world.profile); say('-> ok') } }],
+  // Over a Spec that everybody has as it is there: what a server hides, nobody can know.
+  spoil: [5, async (world, computer, r, say) => {
+    for (const other of world.computers) await other.cloud.sync()
+    const there = world.server.data.profiles.get(world.profile), at = mine(computer, r), project = at && computer.cloud.view().projects.find(({ projectId }) => projectId === at[0]), id = at && r.pick(specsOf(at[1]))
+    if (!there || !project || !id) return
+    const name = documentName(project.id, `spec/${id}`), record = there.records.get(computer.store.recordOf(world.profile, name)?.recordId ?? '')
+    if (!record || world.computers.some(({ store, cloud }) => { if (cloud.view().session !== 'in') return false; const known = store.recordOf(world.profile, name); return !known?.applied || known.rev !== record.rev })) return
+    const old = r.pick(world.out.filter(held => (held.now?.version ?? 1) < there.keyVersion)), made = structuredClone(at[1].documents.get(`spec/${id}`)) as SpecDoc
+    if (!old && r.chance(.5)) return
+    made.card.priority = MADE_UP
+    const cipher = old && await profileCipher(world.profile, old.now ? await keysOf(world.profile, old) : await firstKeys(world.profile, Buffer.from(old.key, 'base64')), olderOf(old))
+    const body = cipher ? Buffer.from(await cipher.seal(record.id, record.rev + 1, Buffer.from(writeSealed({ name, content: made, writes: {} })))) : Buffer.alloc(300, r.int(256))
+    there.history.set(++there.seq, there.tag = ids.next().toString(16).padStart(16, '0'))
+    there.records.set(record.id, { ...record, rev: record.rev + 1, seq: there.seq, keyVersion: cipher?.version ?? there.keyVersion, body: body.toString('base64'), bytes: body.length, changedAt: Date.now() })
+    world.spoiled.add(name)
+    say(`${name} ${cipher ? `with the keys of before (${cipher.version})` : 'with what does not open'}`)
+  }],
   // Of one where somebody is still let in.
   restore: [3, (world, _computer, r, say) => {
     const copy = r.pick(world.copies.filter(copy => world.computers.some(computer => isLetIn(computer, world.server.data) && isLetIn(computer, copy))))
     if (copy) { say('-> ok'); world.wentBack = true; Object.assign(world.server.data, structuredClone(copy)) }
   }],
 }
-const ALONE = ['talk', 'continueHere', 'archive', 'agent', 'bin', 'edit', 'create', 'chain', 'arrange', 'remove', 'settings'], SLOW = ['sync', 'start', 'takeOver', 'carryOn', 'leave', 'open', 'signIn', 'signOut', 'second', 'work', 'shareAgain', 'erase', 'resolve']
+const ALONE = ['talk', 'continueHere', 'archive', 'agent', 'bin', 'edit', 'create', 'chain', 'arrange', 'remove', 'settings'], SLOW = ['sync', 'start', 'takeOver', 'carryOn', 'leave', 'open', 'signIn', 'signOut', 'second', 'work', 'shareAgain', 'erase', 'resolve', 'dismiss', 'dismiss', 'keys', 'compare', 'phone']
 
 // ── A run ──────────────────────────────────────────────────────────────────────────────────
 
 const often = Object.entries(DOES).filter(([name]) => !WITHOUT.includes(name)).flatMap(([name, [times]]) => Array<string>(times).fill(name))
 function plan(seed: number): { computers: number; steps: Step[] } {
   const r = random(seed), computers = 2 + r.int(2), any = (): number => r.int(2 ** 31)
-  return { computers, steps: Array.from({ length: STEPS }, () => {
+  const steps = Array.from({ length: STEPS }, () => {
     const step: Step = { who: r.int(computers), does: r.pick(often)!, seed: any() }, kind = r.pick(['lost', 'unanswered', 'closed', 'cut', 'cut', 'fails', 'meanwhile', 'meanwhile'] as const)!
     if (!SLOW.includes(step.does) || !r.chance(.35) || WITHOUT.includes(kind)) return step
     const who = r.int(computers)
     return { ...step, trouble: kind === 'meanwhile' ? { kind, at: r.int(10), step: { who, does: r.pick(who === step.who ? ALONE : [...ALONE, 'sync', 'sync', 'start', 'work', 'takeOver', 'restore'])!, seed: any() } } : { kind, at: r.int(kind === 'cut' || kind === 'fails' ? 24 : 12) } }
-  }) }
+  })
+  if (r.chance(.7) && !WITHOUT.includes('learns')) steps.unshift({ who: 0, does: 'learns', seed: 0 })
+  return { computers, steps }
 }
 export async function play(computers: number, steps: readonly Step[]): Promise<{ problems: string[]; log: string[] }> {
   const source = random(7)
@@ -611,6 +737,18 @@ export async function shorten(computers: number, steps: Step[], kind: string): P
 
 beforeAll(() => { Object.assign(LIMITS, { recordBytes: RECORD_BYTES, batchRecords: 5 }); vi.useFakeTimers({ toFake: ['Date'] }); vi.spyOn(console, 'warn').mockImplementation(() => undefined) })
 afterAll(() => { vi.useRealTimers(); vi.restoreAllMocks() })
+
+/** Lives that once ended badly, in the fewest steps. */
+it.each<[string, number, Array<[number, string, number]>]>([
+  ['two that put right the same thing at once lose nothing of what only one of them knew', 3, [[1, 'edit', 1098954685], [1, 'sync', 1541193190], [1, 'dismiss', 815374472], [2, 'spoil', 1763134815]]],
+  ['one that was removed and is there again is not offered to be compared', 3, [[0, 'learns', 0], [1, 'spoil', 2110179338], [2, 'copy', 1373131823], [2, 'dismiss', 479998225], [0, 'restore', 2098431936], [1, 'dismiss', 1267183411]]],
+  ['what somebody seals again after the person went on without it is taken', 2, [[0, 'learns', 0], [0, 'spoil', 2017192365], [1, 'edit', 936426127], [1, 'keys', 610092569], [0, 'keys', 1199508555], [0, 'goOn', 1518207528]]],
+])('%s', async (_what, computers, steps) => {
+  const { log, problems } = await play(computers, steps.map(([who, does, seed]) => ({ who, does, seed })))
+  expect(problems, log.join('\n')).toEqual([])
+  // It is still the life that it was.
+  expect(log.filter(line => /spoil|-> ok/.test(line)).length).toBeGreaterThan(1)
+})
 
 it(`agrees after anything that may happen, and nothing is lost in silence (${SEEDS} lives)`, async () => {
   const failed: string[] = []

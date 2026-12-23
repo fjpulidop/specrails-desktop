@@ -243,10 +243,14 @@ Every answer carries `cloud`, the whole view (`CloudView` in
 | GET | `/callback` | Where the browser comes back (loopback only, no bearer) |
 | POST | `/sign-out` | `{ force? }` |
 | POST | `/approvers/:id/confirm` | On the new computer: `{ letters }` the other one shows |
-| POST | `/computers/:id/approve` | On the one that lets it in: `{ letters }` |
-| POST | `/computers/:id/compare` | Of one that is in already: `{ letters }` it shows. Compared here means only on this computer |
+| POST | `/computers/:id/approve` | On the one that lets it in: `{ letters }`. A phone only from this computer's own window or client: not from a phone, an agent or an order (`403`), as every row below marked "here". `too_many_phones`: the account has as many as it may |
+| POST | `/computers/:id/compare` | Here: `{ letters }` of one that is in already and that another computer or phone let in (`computers[].compare`). Until then neither gives the other new keys, nor does what is asked from it |
 | PUT | `/computers/:id/orders` | `{ accept }`: whether this computer does what is asked from that one. Only from this computer's window: `403` for MCP, an agent, a phone or an order. `409 not_compared` until its letters were compared here |
-| PATCH/DELETE | `/computers/:id` | Rename or remove a computer |
+| PATCH/DELETE | `/computers/:id` | Rename or remove a computer or a phone. Removing changes the keys of the profiles and retires the recovery code, where the cloud can (`cloud.keys` is there). `only_key_there`: it is the only one that opens some profile |
+| POST | `/keys` | Here: other keys for every profile that this computer opens. `keys_unsupported`, `keys_busy` (others kept writing) |
+| POST | `/profiles/:id/keys` | Here: the same for one profile that waits for keys this computer was not given (`waiting_key`), from the ones it has |
+| POST | `/profiles/:id/go-on` | Here: go on without what was written with earlier keys and never got to this computer (`waiting_seal`) |
+| POST | `/profiles/:id/write-over` | Here: what this computer has takes the place of what does not open (`sync.unopened`) |
 | POST | `/recovery` | A new recovery code; the same one again until it is kept |
 | POST | `/recovery/kept` | The person has `{ code }`: from then on there is a recovery code, and it is not given again |
 | POST | `/recovery/use` | Let this computer in with `{ code }` |

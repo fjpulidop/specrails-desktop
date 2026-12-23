@@ -2,8 +2,8 @@ import http from 'http'
 import type { AddressInfo } from 'net'
 import { createHash, randomBytes, randomUUID } from 'crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CloudRefusal, CloudUnreachable, type CloudApi, type Past } from '../ports'
-import { startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
+import { CloudRefusal, CloudUnreachable, type CloudApi, type KeyChange, type Past } from '../ports'
+import { ALL_FEATURES, WEB_APP, startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
 import { createCloudApi } from './cloud-api'
 
 const TOKEN = `srcloud_${'S'.repeat(43)}`
@@ -80,13 +80,13 @@ describe('what a request turns into', () => {
     const asked: string[] = [], page = { seq: 3, tag: '0123456789abcdef', more: false, format: 1, records: [], claims: [] }
     let answer: object = page
     const api = createCloudApi({ server: () => 'https://cloud.test', token: () => TOKEN, fetch: (async url => { asked.push(String(url)); return Response.json(answer) }) as typeof fetch })
-    expect(await api.changes('p', 0)).toEqual(page)
+    expect(await api.changes('p', 0)).toEqual({ ...page, keyId: null })
     await api.changes('p', 3, null)
     await api.changes('p', 3, 'a&b')
     await api.changes('p', 3, null, { since: 9, tag: 'a&b' })
     expect(asked.map(url => url.split('/').pop())).toEqual(['changes?since=0', 'changes?since=3', 'changes?since=3&tag=a%26b', 'changes?since=3&past=9&tag=a%26b'])
     answer = { ...page, tag: null, past: { since: 9, tag: page.tag }, more: true }
-    expect(await api.changes('p', 0)).toEqual(answer)
+    expect(await api.changes('p', 0)).toEqual({ ...answer, keyId: null })
     for (const wrong of [{ ...page, tag: null }, { ...page, tag: undefined }, { ...page, tag: 'not one' }]) { answer = wrong; expect(await outcome(api.changes('p', 0))).toBe('unreachable') }
     const batch = { changeId: 'c', format: 1, epochs: {}, records: [] }
     answer = { seq: 1, records: [], changedAt: 5 }
@@ -133,12 +133,12 @@ describe('what a request turns into', () => {
 })
 
 /** A computer that only knows the protocol: what it sends is not encrypted. */
-async function join(cloud: FakeCloud, person = 'ana', name = 'Mac'): Promise<{ api: CloudApi; id: string; account: string; state: string }> {
+async function join(cloud: FakeCloud, person = 'ana', name = 'Mac', redirectUri = callback): Promise<{ api: CloudApi; id: string; account: string; state: string }> {
   let token: string | null = null
   const api = createCloudApi({ server: () => cloud.url, token: () => token, fetch: cloud.fetch })
   const codeVerifier = randomBytes(32).toString('base64url')
-  const address = `${cloud.url}/v1/auth/authorize?${new URLSearchParams({ redirect_uri: callback, state: 's'.repeat(20), code_challenge: createHash('sha256').update(codeVerifier).digest('base64url') })}`
-  const signedIn = await api.token({ code: cloud.signIn(address, person).code!, codeVerifier, redirectUri: callback, device: { name, platform: 'test', publicKey: base64(65) } })
+  const address = `${cloud.url}/v1/auth/authorize?${new URLSearchParams({ redirect_uri: redirectUri, state: 's'.repeat(20), code_challenge: createHash('sha256').update(codeVerifier).digest('base64url') })}`
+  const signedIn = await api.token({ code: cloud.signIn(address, person).code!, codeVerifier, redirectUri, device: { name, platform: 'test', publicKey: base64(65) } })
   token = signedIn.token
   await api.me()
   return { api, id: signedIn.device.id, account: signedIn.account.id, state: signedIn.device.state }
@@ -352,7 +352,7 @@ describe('the server the tests of this repository talk to', () => {
     await mac.api.putRecovery({ publicKey: base64(65), sealedKey: base64(99), proof: base64(32), envelopes: [{ profileId: profile, sealedKey: base64(60) }] })
     const mini = await join(cloud)
     expect(await outcome(mini.api.useRecovery(base64(32, 2)))).toBe('wrong_recovery_code')
-    expect(await mini.api.useRecovery(base64(32))).toEqual({ sealedKey: base64(99), envelopes: [{ profileId: profile, keyVersion: 1, sealedKey: base64(60) }] })
+    expect(await mini.api.useRecovery(base64(32))).toEqual({ sealedKey: base64(99), envelopes: [{ profileId: profile, keyVersion: 1, keyId: null, sealedKey: base64(60) }] })
     expect((await mini.api.me()).device.state).toBe('approved')
     const thief = await join(cloud)
     for (let attempt = 0; attempt < 5; attempt++) expect(await outcome(thief.api.useRecovery(base64(32, 2)))).toBe('wrong_recovery_code')
@@ -456,5 +456,111 @@ describe('its mailbox between two computers', () => {
   it('takes no answer that is not one', async () => {
     const wrong = (json: unknown): CloudApi => answering(() => Response.json(json))
     for (const work of [wrong({ taken: 'yes' }).takeOrder('a'), wrong({}).cancelOrder('a'), wrong({ id: 'a', state: 'done' }).sendOrder(letter({ id: randomUUID() })), wrong({ waiting: [{ id: '../x', from: randomUUID(), body: 'eA==', expiresAt: 1 }], sent: [], since: 1, more: false }).orders(0), wrong({ profiles: [], mail: '<b>' }).profiles()]) expect(await outcome(work)).toBe('unreachable')
+  })
+})
+
+describe('the server that changes keys and lets phones in, as the tests of this repository have it', () => {
+  const keyId = (letter: string): string => letter.repeat(32)
+  const change = (id: string, given: Partial<KeyChange> & Pick<KeyChange, 'envelopes'>): KeyChange => ({ id, seq: 0, from: 1, to: 2, keyId: keyId('a'), sealedName: base64(9), keyring: base64(50), ...given })
+  const to = (...recipients: string[]): KeyChange['envelopes'] => recipients.map(recipientId => ({ recipientId, sealedKey: base64(156) }))
+  const all = { recovery: 'keep' as const, without: [], skipped: [] }
+  const modern = () => pair(startFakeCloud({ features: ALL_FEATURES }))
+
+  it('the first version has none of it, and says nothing of it', async () => {
+    const { mac, profile } = await pair()
+    expect((await mac.api.me()).features).toBeUndefined()
+    for (const work of [mac.api.profileKeys(profile), mac.api.changeKeys({ ...all, profiles: [] }), mac.api.toReseal(profile), mac.api.reseal(profile, { keyId: null, records: [] })]) expect(await outcome(work)).toBe('unreachable')
+    expect(await mac.api.profiles()).toMatchObject([{ keyVersion: 1, keyId: null }])
+    expect((await mac.api.devices()).map(({ kind }) => kind)).toEqual(['computer', 'computer'])
+  })
+
+  it('changes all of the profiles or none, and only for who had seen everything', async () => {
+    const { mac, pc, profile, write } = await modern()
+    // It alone holds the profile that is left as it was.
+    expect(await failure(pc.api.changeKeys({ remove: mac.id, recovery: 'drop', without: [], skipped: [profile], profiles: [] }))).toMatchObject({ code: 'only_key', details: { profiles: [profile] } })
+    expect((await mac.api.me()).device.state).toBe('approved')
+    await mac.api.putEnvelopes([{ profileId: profile, recipientId: pc.id, keyVersion: 1, sealedKey: base64(40) }])
+    await write(pc, [['a', 0]])
+    const [{ tag }] = await mac.api.profiles() as [{ tag: string }]
+    for (const [given, code] of [
+      [{ profiles: [] }, 'keys_changed'], [{ profiles: [change(profile, { envelopes: to(mac.id, pc.id) })] }, 'keys_changed'],
+      [{ profiles: [change(profile, { seq: 1, tag: '0'.repeat(16), envelopes: to(mac.id, pc.id) })] }, 'keys_changed'], [{ profiles: [change(profile, { seq: 1, from: 2, to: 3, envelopes: to(mac.id, pc.id) })] }, 'keys_changed'],
+      [{ profiles: [change(profile, { seq: 1, tag, envelopes: to(mac.id, pc.id) })], skipped: [randomUUID()] }, 'keys_changed'],
+      [{ profiles: [change(profile, { seq: 1, tag, envelopes: to(mac.id) })] }, 'envelopes_missing'], [{ profiles: [change(profile, { seq: 1, tag, to: 1, envelopes: to(mac.id, pc.id) })] }, 'invalid_request'],
+      [{ remove: mac.id, recovery: 'drop', profiles: [] }, 'invalid_request'], [{ remove: pc.id, profiles: [] }, 'invalid_request'], [{ remove: randomUUID(), recovery: 'drop', profiles: [] }, 'not_found'],
+
+    ] as Array<[Partial<Parameters<CloudApi['changeKeys']>[0]>, string]>) expect([given, await outcome(mac.api.changeKeys({ ...all, profiles: [], ...given }))]).toEqual([given, code])
+    expect(await mac.api.profiles()).toMatchObject([{ keyVersion: 1, keyId: null, format: 1, seq: 1 }])
+  })
+
+  it('leaves whoever is removed without anything, and takes the code with it', async () => {
+    const { cloud, mac, pc, profile, write } = await modern(), mini = await join(cloud, 'ana', 'Mini')
+    await mac.api.approveDevice(mini.id)
+    await mac.api.putEnvelopes([pc, mini].map(({ id }) => ({ profileId: profile, recipientId: id, keyVersion: 1, sealedKey: base64(40) })))
+    await mac.api.putRecovery({ publicKey: base64(65), sealedKey: base64(99), proof: base64(32), envelopes: [{ profileId: profile, sealedKey: base64(60) }] })
+    await write(mac, [['a', 0]])
+    expect(await mac.api.changeKeys({ remove: pc.id, recovery: 'drop', without: [mini.id], skipped: [], profiles: [change(profile, { seq: 1, envelopes: to(mac.id, pc.id) })] })).toEqual({ recovery: false })
+    expect(await outcome(pc.api.me())).toBe('signed_out')
+    expect((await mac.api.me()).recovery).toBeNull()
+    expect([...cloud.data.profiles.get(profile)!.envelopes.keys()]).toEqual([mac.id])
+    expect(await mac.api.profileKeys(profile)).toEqual({ keyVersion: 2, keyId: keyId('a'), keyring: base64(50), envelopes: [{ sealedKey: base64(156), sealedBy: mac.id }] })
+    expect(await mac.api.profiles()).toMatchObject([{ keyVersion: 2, keyId: keyId('a'), format: 2, seq: 2, sealedName: base64(9) }])
+    // One from each computer, and not from one that names another key.
+    const give = (who: { api: CloudApi }, key: string | null, bytes: number) => who.api.putEnvelopes([{ profileId: profile, recipientId: mini.id, keyVersion: 2, keyId: key, sealedKey: base64(bytes) }])
+    expect((await mini.api.missingEnvelopes()).map(({ recipientId }) => recipientId)).toEqual([mini.id])
+    await give(mac, null, 40); await give(mac, keyId('b'), 41); await give(mac, keyId('a'), 42); await give(mac, keyId('a'), 43); await give(mini, keyId('a'), 44)
+    expect((await mini.api.profileKeys(profile)).envelopes).toEqual([{ sealedKey: base64(42), sealedBy: mac.id }, { sealedKey: base64(44), sealedBy: mini.id }])
+    expect((await mini.api.missingEnvelopes()).map(({ recipientId }) => recipientId)).toEqual([])
+    expect((await mini.api.missingEnvelopes(true)).map(({ recipientId, keyId: named }) => [recipientId, named])).toEqual([[mac.id, keyId('a')]])
+  })
+
+  it('takes nothing that names another key, after looking at what was answered already and at the format', async () => {
+    const { mac, profile, write } = await modern(), first = { changeId: 'first' }
+    await write(mac, [['a', 0]], first)
+    await mac.api.changeKeys({ ...all, without: (await mac.api.devices()).map(({ id }) => id), profiles: [change(profile, { seq: 1, envelopes: to(mac.id) })] })
+    expect(await write(mac, [['a', 0]], first)).toMatchObject({ seq: 1 })
+    expect(await outcome(write(mac, [['a', 1]]))).toBe('format_mismatch')
+    expect(await failure(write(mac, [['a', 1]], { format: 2 }))).toMatchObject({ code: 'key_changed', details: { keyVersion: 2, keyId: keyId('a') } })
+    expect(await outcome(mac.api.updateProfile(profile, { sealedName: base64(8) }))).toBe('key_changed')
+    expect(await outcome(mac.api.updateProfile(profile, { sealedName: base64(8), keyId: keyId('a') }))).toBe('ok')
+    expect(await failure(mac.api.putRecovery({ publicKey: base64(65), sealedKey: base64(99), proof: base64(32), envelopes: [{ profileId: profile, sealedKey: base64(60) }] }))).toMatchObject({ code: 'key_changed', details: { profiles: [{ id: profile, keyVersion: 2, keyId: keyId('a') }] } })
+  })
+
+  it('seals again without moving anything, and leaves what has moved on', async () => {
+    const { mac, profile, write } = await modern()
+    await write(mac, [['a', 0], ['b', 0], ['c', 0]])
+    await mac.api.changeKeys({ ...all, without: (await mac.api.devices()).map(({ id }) => id), profiles: [change(profile, { seq: 3, envelopes: to(mac.id) })] })
+    const page = await mac.api.toReseal(profile), body = base64(1, 5)
+    expect(page).toMatchObject({ keyVersion: 2, keyId: keyId('a'), after: 'c', more: false, records: ['a', 'b', 'c'].map(id => ({ id, rev: 1, keyVersion: 1 })) })
+    expect((await mac.api.toReseal(profile, 'b')).records.map(({ id }) => id)).toEqual(['c'])
+    expect(await outcome(mac.api.reseal(profile, { keyId: null, records: [{ id: 'a', rev: 1, body }] }))).toBe('key_changed')
+    expect(await outcome(mac.api.reseal(profile, { keyId: keyId('a'), past: { since: 9, tag: '0'.repeat(16) }, records: [{ id: 'a', rev: 1, body }] }))).toBe('rewound')
+    expect(await mac.api.reseal(profile, { keyId: keyId('a'), records: [{ id: 'a', rev: 1, body }, { id: 'b', rev: 2, body }, { id: 'c', rev: 1, body: base64(70) }] })).toEqual({ left: 2 })
+    const { seq, records } = await mac.api.changes(profile, 0)
+    expect([seq, records.map(({ id, rev, keyVersion }) => [id, rev, keyVersion])]).toEqual([4, [['a', 1, 2], ['b', 1, 1], ['c', 1, 1]]])
+    expect((await mac.api.toReseal(profile)).records.map(({ id }) => id)).toEqual(['b', 'c'])
+  })
+
+  it('takes for a phone whatever signs in from the web app, which waits, reads and does nothing else', async () => {
+    const cloud = startFakeCloud({ features: ALL_FEATURES }), early = await join(cloud, 'ana', 'Early', WEB_APP)
+    expect(early.state).toBe('pending')
+    const { mac, pc, profile } = await pair(cloud)
+    // With no computer there was nobody to answer for it.
+    expect(await outcome(early.api.me())).toBe('signed_out')
+    const phone = await join(cloud, 'ana', 'Phone', WEB_APP)
+    expect((await phone.api.me()).approvers!.map(({ name }) => name)).toEqual(['Mac', 'PC'])
+    expect(await outcome(phone.api.profiles())).toBe('device_pending')
+    await mac.api.approveDevice(phone.id)
+    expect((await mac.api.devices()).map(({ name, kind }) => [name, kind])).toEqual([['Mac', 'computer'], ['PC', 'computer'], ['Phone', 'phone']])
+    // Nothing of version 1 is for it.
+    expect((await mac.api.missingEnvelopes()).map(({ recipientId }) => recipientId)).toEqual([pc.id])
+    for (const work of [phone.api.profileKeys(profile), phone.api.write(profile, { changeId: 'c', format: 1, epochs: {}, records: [] }), phone.api.approveDevice(pc.id), phone.api.removeDevice(mac.id), phone.api.missingEnvelopes(), phone.api.useRecovery(base64(32))]) expect(await outcome(work)).toBe('computers_only')
+    expect(await outcome(phone.api.changes(profile, 0))).toBe('ok')
+    // It cannot give the key to anybody, so it is nobody that holds it.
+    await mac.api.changeKeys({ ...all, without: [pc.id], profiles: [change(profile, { envelopes: to(mac.id, phone.id) })] })
+    expect(await outcome(pc.api.removeDevice(mac.id))).toBe('only_key')
+    expect(await outcome(phone.api.removeDevice(phone.id))).toBe('ok')
+    for (let other = 0; other < 5; other++) await mac.api.approveDevice((await join(cloud, 'ana', `Phone ${other}`, WEB_APP)).id)
+    expect(await failure(join(cloud, 'ana', 'One more', WEB_APP))).toMatchObject({ code: 'too_many_devices' })
   })
 })

@@ -759,6 +759,11 @@
         "fs",
         "path"
       ],
+      "runtime/profile-keys.ts": [
+        "../domain/encryption",
+        "../ports",
+        "./identity-file"
+      ],
       "runtime/project-configuration.ts": [
         "../../../db",
         "../../../project-repositories",
@@ -840,6 +845,15 @@
         "../domain/contract",
         "child_process"
       ],
+      "runtime/sealed-records.ts": [
+        "../domain/contract",
+        "../domain/encryption",
+        "../domain/merge",
+        "../ports",
+        "./documents",
+        "./sealed",
+        "./store"
+      ],
       "runtime/sealed.ts": [
         "../domain/contract",
         "zlib"
@@ -875,6 +889,7 @@
         "../domain/encryption",
         "../ports",
         "./identity-file",
+        "./profile-keys",
         "crypto"
       ],
       "runtime/spend-between.ts": [
@@ -912,6 +927,7 @@
         "./documents",
         "./mission-space",
         "./sealed",
+        "./sealed-records",
         "./store",
         "./turns",
         "crypto"

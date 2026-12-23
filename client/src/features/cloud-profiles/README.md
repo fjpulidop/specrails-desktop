@@ -60,9 +60,13 @@ such route) nothing of it exists here: no menu, no section, and no request after
 | `hooks/useShownProjects.ts` | The projects of the chosen profile, and how the open project and the profile stay together. |
 | `components/ProfileEmptyScreen.tsx` | The middle of the window when the chosen profile has no project open here. |
 | `components/ProfileMenu.tsx` | The title bar's menu. |
-| `components/ProfilesSection.tsx` | Settings ▸ Profiles, one card per concern. |
+| `components/ProfilesSection.tsx` | Settings ▸ Profiles, one card per concern, and the questions that outlive the card that asked them. |
+| `components/ComputersCard.tsx`, `components/Phones.tsx` | Who waits, who is in and who gets nothing; letting a phone in. The list of who is in is `components/InsideList.tsx`. |
+| `components/RemoveComputerDialog.tsx` | What goes with a computer or a phone, and the new recovery code right after (`useRemoval`). |
+| `components/ChangeKeys.tsx` | The keys of the profiles: changing them, and whom that leaves out. |
+| `components/CompareLettersDialog.tsx` | The letters of two computers that are both in. |
+| `components/ProfileWays.tsx` | What can be done about a profile that waits for keys, and about what does not open in it. |
 | `components/OrdersCard.tsx` | In Settings ▸ Profiles: whom this computer accepts orders from, and what was asked in both directions. |
-| `components/CompareLettersDialog.tsx` | The letters of two computers that are in already. |
 | `components/OrderStatus.tsx` | How what was asked of another computer goes, where it was asked, with its Cancel. |
 | `components/ProfileProjectRows.tsx` | In the sidebar: projects of the profile that are not here yet, and why a list is empty. |
 | `components/ProfileOpening.tsx` | "Open all here…" and the way back to it, the one host of its dialog, and where the person goes with the first project. |
@@ -154,7 +158,13 @@ such route) nothing of it exists here: no menu, no section, and no request after
 - A refusal about who builds what is worded once, in `ownershipWords`, for the Spec panel and
   for this feature. One without words here is said as a refusal of the Spec, with what the
   server said (`useCloudAction`).
-- Words: profile, cloud, computer. Never "device", "sync engine", "merge" or "claim".
+- Words: profile, cloud, computer, phone. Never "device", "sync engine", "merge" or "claim".
+- Phones are listed apart from computers. One comes in from a dialog and not from its row, because there is more to say than its letters: what it
+  will read, that the keys change and which computers may stop. The one it replaces goes once the new one is in, never before.
+- `CloudView.keys` missing means a cloud that cannot change them: then removing says that they stay the same, and nothing here offers to change them.
+- The recovery code may go with whoever is removed. That is not guessed: when there was one before and there is none after, the new one is made and shown.
+- Who comes in with the recovery code is offered the letters of every other computer, one after another, until they say not now. Whoever is let in by letters is not: those were compared.
+- "Compare letters…" is offered where it solves something: the menu of the computer, the one that gets nothing, and the profile that waits for keys.
 - The recovery code is never stored here and never reaches a log. It is said to be kept when its
   dialog closes, and only then does it exist: a window closed before that is shown the same one again.
 

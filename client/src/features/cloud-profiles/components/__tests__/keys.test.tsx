@@ -1,0 +1,278 @@
+/** Who opens the profiles: removing a computer, letting a phone in, changing the keys, and the ways out of a profile that waits. */
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '../../../../test-utils'
+import { cloudStore } from '../../lib/cloud-store'
+import type { CloudView, ComputerView } from '../../lib/types'
+import { cloudView, fakeCloud, profile } from '../../lib/__tests__/cloud-fixtures'
+
+vi.mock('../../../../lib/tauri-shell', () => ({ openExternalUrl: vi.fn(async () => true), isTauri: () => false }))
+vi.mock('../../../../hooks/useDesktop', () => ({ useDesktop: () => ({ projects: [], activeProjectId: null, setActiveProjectId: vi.fn(), isLoading: false }) }))
+const notifyError = vi.hoisted(() => vi.fn())
+vi.mock('../../../../lib/notify-error', () => ({ notifyError }))
+const info = vi.hoisted(() => vi.fn())
+vi.mock('sonner', () => ({ toast: { info } }))
+import { ProfilesSection } from '../ProfilesSection'
+
+const computer = (id: string, name: string, over: Partial<ComputerView> = {}): ComputerView => ({ id, name, platform: 'linux', state: 'approved', here: false, lastSeenAt: '2026-12-22T09:00:00Z', ...over })
+const HERE = computer('here', 'This Mac', { here: true }), OFFICE = computer('office', 'Office', { compared: true }), TOWER = computer('tower', 'Tower', { compare: 'KQXM-ABCD' })
+const NO_KEYS = { kept: [], without: [], stops: [] }
+/** `then`: how the view is after each thing that is asked. */
+function section(view: Partial<CloudView>, then: Record<string, Partial<CloudView> | { status: number; error: string; detail?: string }> = {}) {
+  const server = fakeCloud(cloudView(view), ({ method, path }) => {
+    const after = then[`${method} ${path}`]
+    if (after && 'error' in after) return { status: after.status as number, body: { error: after.error, detail: after.detail ?? '' } }
+    if (after) server.view = { ...server.view, ...after as Partial<CloudView> }
+    return path === '/recovery' ? { body: { cloud: server.view, code: 'WXYZ-1234' } } : after && { body: { cloud: server.view } }
+  })
+  render(<ProfilesSection />)
+  return server
+}
+const asked = (server: ReturnType<typeof fakeCloud>): string[] => server.calls.map(({ method, path }) => `${method} ${path}`)
+const click = (id: string) => fireEvent.click(screen.getByTestId(id))
+const more = async (id: string, item: string) => { click(`computer-more-${id}`); fireEvent.click(await screen.findByTestId(`computer-${item}-${id}`)) }
+afterEach(() => { cleanup(); cloudStore.reset(); vi.unstubAllGlobals(); vi.clearAllMocks(); localStorage.clear() })
+
+describe('removing a computer', () => {
+  it('says what goes with it and whom it leaves out, and the new recovery code is there right after', async () => {
+    const server = section(
+      { computers: [HERE, OFFICE, TOWER], recovery: { exists: true }, keys: { kept: [], without: [{ id: 'tower', name: 'Tower' }], stops: [{ id: 'office', name: 'Office' }, { id: 'loft', name: 'Loft' }] } },
+      { 'DELETE /computers/office': { computers: [HERE, TOWER], recovery: { exists: false } }, 'POST /recovery/kept': { recovery: { exists: true } } })
+    await more('office', 'remove')
+    const dialog = await screen.findByTestId('remove-computer-dialog')
+    expect(dialog).toHaveTextContent('the keys of your profiles change: nothing written from now on opens there.')
+    expect(dialog).toHaveTextContent('What it had already downloaded stays on it')
+    expect(dialog).toHaveTextContent('The recovery code you kept stops working. You get the new one right after.')
+    expect(screen.getByTestId('keys-without')).toHaveTextContent(/until you compare them: Tower\.$/)
+    // The one that goes stops anyway.
+    expect(screen.getByTestId('keys-stops')).toHaveTextContent(/until you update it: Loft\.$/)
+    expect(asked(server)).toEqual([])
+    click('remove-computer-confirm')
+    expect(await screen.findByTestId('recovery-code')).toHaveTextContent('WXYZ-1234')
+    expect(screen.queryByTestId('remove-computer-dialog')).toBeNull()
+    click('recovery-kept'); click('recovery-close')
+    await waitFor(() => expect(asked(server)).toEqual(['DELETE /computers/office', 'POST /recovery', 'POST /recovery/kept']))
+  })
+
+  it('makes no code where there was none, or where it goes on working', async () => {
+    const server = section({ computers: [HERE, OFFICE], recovery: { exists: true }, keys: NO_KEYS }, { 'DELETE /computers/office': { computers: [HERE] } })
+    await more('office', 'remove')
+    fireEvent.click(await screen.findByTestId('remove-computer-confirm'))
+    await waitFor(() => expect(screen.queryByTestId('remove-computer-dialog')).toBeNull())
+    expect(asked(server)).toEqual(['DELETE /computers/office'])
+  })
+
+  it('says that the keys do not change with a cloud that does not know how to', async () => {
+    section({ computers: [HERE, OFFICE], recovery: { exists: true } })
+    expect(screen.queryByTestId('cloud-keys')).toBeNull()
+    await more('office', 'remove')
+    const dialog = await screen.findByTestId('remove-computer-dialog')
+    expect(dialog).toHaveTextContent('The keys of your profiles do not change, because this cloud does not know how to yet')
+    expect(dialog).toHaveTextContent('If the recovery code was created on it')
+    expect(dialog).not.toHaveTextContent('nothing written from now on opens there')
+  })
+
+  it('that is the only one that opens a profile is not removed, and says what to do', async () => {
+    const server = section({ computers: [HERE, OFFICE], recovery: { exists: true }, keys: NO_KEYS }, { 'DELETE /computers/office': { status: 409, error: 'only_key_there', detail: 'Office' } })
+    await more('office', 'remove')
+    fireEvent.click(await screen.findByTestId('remove-computer-confirm'))
+    await waitFor(() => expect(notifyError).toHaveBeenCalledWith(expect.stringContaining('It is the only one that can open one of your profiles, so it has not been removed.'), expect.anything()))
+    expect(asked(server)).toEqual(['DELETE /computers/office'])
+    expect(screen.getByTestId('computer-office')).toBeInTheDocument()
+  })
+})
+
+describe('a phone', () => {
+  const NEW = computer('new', 'My phone', { phone: true, state: 'pending', letters: 'KQXM-ABCD' }), OLD = computer('old', 'Old phone', { phone: true, compared: true })
+  const LETS = { 'POST /computers/new/approve': { computers: [HERE, OFFICE, { ...NEW, state: 'approved' as const, letters: undefined }, OLD] }, 'DELETE /computers/old': { computers: [HERE, OFFICE, { ...NEW, state: 'approved' as const }], recovery: { exists: false } } }
+
+  it('comes in after saying what it reads and what changes, and the one it replaces goes then', async () => {
+    const server = section({ computers: [HERE, OFFICE, NEW, OLD], recovery: { exists: true }, keys: { ...NO_KEYS, stops: [{ id: 'office', name: 'Office' }] } }, LETS)
+    // It is not among the computers that wait: what it is asked is something else.
+    expect(screen.queryByTestId('cloud-waiting')).toBeNull()
+    expect(within(screen.getByTestId('cloud-waiting-phones')).queryByTestId('let-in-new')).toBeNull()
+    click('look-new')
+    const dialog = await screen.findByTestId('let-phone-in')
+    expect(dialog).toHaveTextContent('It will be able to read every project and every mission of all your profiles.')
+    expect(dialog).toHaveTextContent('from then on they need this version of Specrails or a newer one')
+    expect(screen.getByTestId('keys-stops')).toHaveTextContent('Office')
+    expect(within(dialog).getByTestId('letters')).toHaveTextContent('KQXM-ABCD')
+    fireEvent.pointerDown(screen.getByTestId('phone-replaces'), { button: 0, pointerType: 'mouse' })
+    fireEvent.click(screen.getByTestId('phone-replaces'))
+    fireEvent.click(await screen.findByRole('option', { name: 'Old phone' }))
+    expect(asked(server)).toEqual([])
+    click('let-phone-in-confirm')
+    expect(await screen.findByTestId('recovery-code')).toHaveTextContent('WXYZ-1234')
+    expect(asked(server)).toEqual(['POST /computers/new/approve', 'DELETE /computers/old', 'POST /recovery'])
+    expect(server.calls[0]!.body).toEqual({ letters: 'KQXM-ABCD' })
+    expect(screen.queryByTestId('let-phone-in')).toBeNull()
+  })
+
+  it('that is not let in leaves the old one where it was', async () => {
+    const server = section({ computers: [HERE, NEW, OLD], keys: NO_KEYS }, { 'POST /computers/new/approve': { status: 409, error: 'keys_busy' } })
+    click('look-new')
+    fireEvent.click(await screen.findByTestId('phone-replaces'))
+    fireEvent.click(await screen.findByRole('option', { name: 'Old phone' }))
+    click('let-phone-in-confirm')
+    await waitFor(() => expect(notifyError).toHaveBeenCalledWith(expect.stringContaining('Nothing was lost: try again in a moment.'), expect.anything()))
+    expect(asked(server)).toEqual(['POST /computers/new/approve'])
+    // The question is still there, to try again.
+    expect(screen.getByTestId('let-phone-in')).toBeInTheDocument()
+  })
+
+  it('that another computer let in has its letters compared in the app, not in a window it does not have', async () => {
+    const server = section({ computers: [HERE, computer('old', 'Old phone', { phone: true, compare: 'KQXM-ABCD' })], keys: NO_KEYS }, { 'POST /computers/old/compare': { computers: [HERE, OLD] } })
+    await more('old', 'compare')
+    const dialog = await screen.findByTestId('compare-letters')
+    expect(dialog).toHaveTextContent('Open the app on Old phone')
+    expect(dialog).toHaveTextContent('the phone does not get the new keys')
+    expect(dialog).toHaveTextContent('accepts no orders from it')
+    expect(dialog).not.toHaveTextContent('Settings')
+    click('compare-letters-same')
+    await waitFor(() => expect(server.calls).toEqual([{ method: 'POST', path: '/computers/old/compare', body: { letters: 'KQXM-ABCD' } }]))
+  })
+
+  it('more than fit is told with what to do', async () => {
+    section({ computers: [HERE, NEW], keys: NO_KEYS }, { 'POST /computers/new/approve': { status: 409, error: 'too_many_phones' } })
+    click('look-new'); fireEvent.click(await screen.findByTestId('let-phone-in-confirm'))
+    await waitFor(() => expect(notifyError).toHaveBeenCalledWith(expect.stringContaining('Remove one you no longer use'), expect.anything()))
+  })
+
+  it('without its letters on screen cannot come in, and one that nobody recognizes goes', async () => {
+    const server = section({ computers: [HERE, { ...NEW, letters: undefined }], keys: NO_KEYS })
+    click('look-new')
+    expect(await screen.findByTestId('let-phone-in-confirm')).toBeDisabled()
+    expect(screen.queryByTestId('phone-replaces')).toBeNull()
+    fireEvent.keyDown(screen.getByTestId('let-phone-in'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('let-phone-in')).toBeNull())
+    click('refuse-new')
+    await waitFor(() => expect(asked(server)).toEqual(['DELETE /computers/new']))
+  })
+
+  it('that is in is listed apart from the computers, with when it was seen, and can be removed', async () => {
+    const server = section({ computers: [HERE, OFFICE, OLD], keys: NO_KEYS }, { 'DELETE /computers/old': { computers: [HERE, OFFICE] } })
+    expect(within(screen.getByTestId('cloud-computers')).queryByText('Old phone')).toBeNull()
+    expect(within(screen.getByTestId('cloud-phones')).getByTestId('computer-old')).toHaveTextContent(/Last seen .+ ago/)
+    await more('old', 'remove')
+    expect(await screen.findByTestId('remove-computer-dialog')).toHaveTextContent('Remove Old phone?')
+    click('remove-computer-confirm')
+    await waitFor(() => expect(asked(server)).toEqual(['DELETE /computers/old']))
+    await waitFor(() => expect(screen.queryByTestId('cloud-phones')).toBeNull())
+  })
+})
+
+describe('the keys', () => {
+  it('change when the person wants, who is told who may still open what is written', async () => {
+    const server = section({ computers: [HERE, OFFICE], keys: { kept: [{ id: 'x', name: 'Stolen' }], without: [], stops: [] } }, { 'POST /keys': { keys: NO_KEYS } })
+    expect(screen.getByTestId('keys-kept')).toHaveTextContent('they could still open what is written: Stolen.')
+    click('change-keys')
+    expect(await screen.findByTestId('change-keys-dialog')).toHaveTextContent('The recovery code goes on working.')
+    expect(asked(server)).toEqual([])
+    click('change-keys-confirm')
+    await waitFor(() => expect(info).toHaveBeenCalledWith('The keys of your profiles are new ones now.'))
+    expect(asked(server)).toEqual(['POST /keys'])
+    expect(screen.queryByTestId('keys-kept')).toBeNull()
+  })
+
+  it('that did not change are not said to be new', async () => {
+    section({ keys: NO_KEYS }, { 'POST /keys': { status: 503, error: 'offline' } })
+    click('change-keys')
+    fireEvent.click(await screen.findByTestId('change-keys-confirm'))
+    await waitFor(() => expect(notifyError).toHaveBeenCalled())
+    expect(info).not.toHaveBeenCalled()
+  })
+
+  it('that were made with something of this code ask for another one', () => {
+    section({ recovery: { exists: true, renew: true }, keys: NO_KEYS })
+    expect(screen.getByTestId('recovery-renew')).toHaveTextContent('Replace it with another one.')
+  })
+})
+
+describe('a profile that waits', () => {
+  const waiting = (code: 'waiting_key' | 'waiting_seal' | 'no_key', name: string | null = 'Work') => [profile('work', name, { state: 'attention', problem: { code } })]
+
+  it('for its keys: the letters are compared with one that has them, or the keys change from the ones here', async () => {
+    const server = section({ computers: [HERE, OFFICE, TOWER], keys: NO_KEYS, profiles: waiting('waiting_key') }, { 'POST /computers/tower/compare': { computers: [HERE, OFFICE, { ...TOWER, compare: undefined, compared: true }] }, 'POST /profiles/work/keys': { profiles: [profile('work', 'Work')] } })
+    expect(screen.getByTestId('profile-problem-work')).toHaveTextContent('until you compare them, or change the keys from here.')
+    expect(screen.queryByTestId('profile-compare-office')).toBeNull()
+    click('profile-compare-tower')
+    expect(await screen.findByTestId('compare-letters')).toHaveTextContent('Compare the letters with Tower')
+    click('compare-letters-same')
+    await waitFor(() => expect(screen.queryByTestId('compare-letters')).toBeNull())
+    expect(server.calls).toEqual([{ method: 'POST', path: '/computers/tower/compare', body: { letters: 'KQXM-ABCD' } }])
+    expect(screen.queryByTestId('profile-compare-tower')).toBeNull()
+    click('profile-keys-work')
+    expect(await screen.findByTestId('change-keys-dialog')).toHaveTextContent('Change the keys of Work?')
+    click('change-keys-confirm')
+    await waitFor(() => expect(info).toHaveBeenCalledWith('The keys of Work are new ones now.'))
+    expect(asked(server)[1]).toBe('POST /profiles/work/keys')
+  })
+
+  it('and that this computer never opened: there is nothing here to change them from', () => {
+    section({ computers: [HERE, TOWER], keys: NO_KEYS, profiles: waiting('no_key', null) })
+    expect(screen.getByTestId('profile-compare-tower')).toBeInTheDocument()
+    expect(screen.queryByTestId('profile-keys-work')).toBeNull()
+  })
+
+  it('for something written with earlier keys goes on without it only after asking', async () => {
+    const server = section({ computers: [HERE, TOWER], keys: NO_KEYS, profiles: waiting('waiting_seal') }, { 'POST /profiles/work/go-on': { profiles: [profile('work', 'Work')] } })
+    expect(screen.queryByTestId('profile-compare-tower')).toBeNull()
+    click('profile-go-on-work')
+    expect(await screen.findByTestId('go-on-dialog')).toHaveTextContent('If a computer that has it opens Specrails later, it arrives then.')
+    expect(asked(server)).toEqual([])
+    click('go-on-confirm')
+    await waitFor(() => expect(screen.queryByTestId('profile-problem-work')).toBeNull())
+    expect(asked(server)).toEqual(['POST /profiles/work/go-on'])
+  })
+
+  it('says what does not open, and puts back what this computer has of it', async () => {
+    const server = section({ profiles: [profile('work', 'Work', { unopened: { count: 3, known: 2 } }), profile('home', 'Home', { unopened: { count: 1, known: 0 } })] }, { 'POST /profiles/work/write-over': { profiles: [profile('work', 'Work')] } })
+    expect(screen.getByTestId('profile-unopened-work')).toHaveTextContent('3 things in the cloud do not open and are not used here. This computer has 2 of them as they were before.')
+    expect(screen.getByTestId('profile-unopened-home')).toHaveTextContent('1 thing in the cloud does not open and is not used here. This computer never had any of it.')
+    expect(screen.queryByTestId('profile-put-back-home')).toBeNull()
+    click('profile-put-back-work')
+    fireEvent.click(await screen.findByTestId('put-back-confirm'))
+    await waitFor(() => expect(asked(server)).toEqual(['POST /profiles/work/write-over']))
+    await waitFor(() => expect(screen.queryByTestId('profile-unopened-work')).toBeNull())
+  })
+})
+
+describe('comparing letters', () => {
+  const LOFT = computer('loft', 'Loft', { compare: 'PLMN-BVCX' }), enters = { session: 'waiting' as const, computers: [], recovery: { exists: true } }
+  const enter = async () => { fireEvent.change(screen.getByTestId('recovery-use-code'), { target: { value: 'ABCD' } }); click('recovery-use'); return screen.findByTestId('compare-letters') }
+
+  it('is offered with each of the others right after entering with the recovery code', async () => {
+    const compared = (id: string, ...others: ComputerView[]) => ({ computers: [HERE, computer(id, id, { compared: true }), ...others] })
+    const server = section(enters, { 'POST /recovery/use': { session: 'in', computers: [HERE, TOWER, LOFT, computer('p', 'Phone', { phone: true, compare: 'QQQQ' })] }, 'POST /computers/tower/compare': compared('tower', LOFT), 'POST /computers/loft/compare': compared('loft') })
+    expect(await enter()).toHaveTextContent('Compare the letters with Tower')
+    click('compare-letters-same')
+    await waitFor(() => expect(screen.getByTestId('compare-letters')).toHaveTextContent('Compare the letters with Loft'))
+    click('compare-letters-same')
+    await waitFor(() => expect(screen.queryByTestId('compare-letters')).toBeNull())
+    expect(asked(server)).toEqual(['POST /recovery/use', 'POST /computers/tower/compare', 'POST /computers/loft/compare'])
+  })
+
+  it('can wait, and is then in the menu of that computer', async () => {
+    const server = section(enters, { 'POST /recovery/use': { session: 'in', computers: [HERE, TOWER, LOFT] } })
+    fireEvent.click(within(await enter()).getByText('Not now'))
+    await waitFor(() => expect(screen.queryByTestId('compare-letters')).toBeNull())
+    // It does not come back by itself.
+    act(() => cloudStore.apply({ ...server.view, computers: [HERE, LOFT, TOWER] }))
+    expect(screen.queryByTestId('compare-letters')).toBeNull()
+    await more('tower', 'compare')
+    expect(await screen.findByTestId('compare-letters')).toHaveTextContent('KQXM-ABCD')
+  })
+
+  it('is not offered to who comes in any other way', () => {
+    section({ computers: [HERE, TOWER] })
+    expect(screen.queryByTestId('compare-letters')).toBeNull()
+  })
+
+  it('that are not the same trusts nobody, and says not to go on', async () => {
+    section({ computers: [HERE, TOWER], untrusted: [{ id: 'tower', name: 'Tower', why: 'unknown' }] }, { 'POST /computers/tower/compare': { status: 409, error: 'letters_differ' } })
+    expect(screen.getByTestId('untrusted-tower')).toHaveTextContent('nobody has compared its letters on this computer')
+    click('untrusted-compare-tower')
+    fireEvent.click(await screen.findByTestId('compare-letters-same'))
+    await waitFor(() => expect(notifyError).toHaveBeenCalledWith(expect.stringContaining('Do not go on'), expect.anything()))
+    expect(screen.getByTestId('compare-letters')).toBeInTheDocument()
+  })
+})

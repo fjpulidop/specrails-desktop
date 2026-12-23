@@ -7,7 +7,7 @@ const HOUR_MS = 3_600_000, ORDER_BYTES = 66 * 1024
 export const ORDER_ROOM = { waiting: 10, waitingUrgent: 3, perHour: 120, orders: 300, bytes: 10 * 1024 * 1024, keptMs: 8 * 24 * HOUR_MS, page: 50, pageBytes: 2 * 1024 * 1024 }
 
 export interface FakeOrder { id: string; accountId: string; from: string; to: string; urgent: boolean; digest: string; body: string | null; reply: string | null; state: 'waiting' | 'taken' | 'answered' | 'cancelled'; createdAt: number; expiresAt: number; changedAt: number }
-interface Device { id: string; accountId: string; state: string; mail?: string }
+interface Device { id: string; accountId: string; kind: 'computer' | 'phone'; state: string; mail?: string }
 interface Asked { device: Device; body: unknown; params: string[]; query: URLSearchParams }
 type Answered = { status?: number; json?: unknown }
 
@@ -15,41 +15,44 @@ const size = (base64: string | null): number => base64 === null ? 0 : Buffer.fro
 const Sealed = z.base64().refine(text => size(text) >= 1 && size(text) <= ORDER_BYTES), OpaqueId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)
 const Send = z.object({ id: OpaqueId, to: z.guid().toLowerCase(), urgent: z.boolean().default(false), body: Sealed, expiresInMs: z.int().min(60_000).max(24 * HOUR_MS) })
 const Since = z.object({ since: z.coerce.number().int().min(0).default(0), after: z.coerce.number().int().min(0).default(0) })
-const Reply = z.object({ body: Sealed.nullable(), final: z.boolean() })
+const Reply = z.object({ body: Sealed.nullable(), final: z.boolean() }).refine(({ body, final }) => body !== null || final)
 
-export function orderRoutes({ data, now, parse }: { data: { devices: Map<string, Device>; orders: Map<string, FakeOrder> }; now: () => number; parse: <T extends z.ZodType>(schema: T, value: unknown) => z.output<T> }): Array<[method: string, path: RegExp, level: 'approved', bodyLimit: number, answer: (asked: Asked) => Answered]> {
+/** `known`: throws when this server is one that has no such addresses. */
+export function orderRoutes({ data, now, known: ifKnown, parse }: { data: { devices: Map<string, Device>; orders: Map<string, FakeOrder> }; now: () => number; known: () => void; parse: <T extends z.ZodType>(schema: T, value: unknown) => z.output<T> }): Array<[method: string, path: RegExp, level: 'approved', bodyLimit: number, answer: (asked: Asked) => Answered]> {
+  /** Each account has its own. */
+  const keyOf = ({ accountId }: { accountId: string }, id: string): string => `${accountId}/${id}`
   const of = (accountId: string): FakeOrder[] => [...data.orders.values()].filter(order => order.accountId === accountId)
   const nextTime = (accountId: string): number => Math.max(now(), ...of(accountId).map(({ changedAt }) => changedAt + 1))
   const ring = (id: string): void => { const device = data.devices.get(id); if (device) device.mail = randomBytes(8).toString('hex') }
   function makeRoom(own: Device, bytes: number, at: number): void {
-    for (const order of of(own.accountId)) if (order.createdAt < at - ORDER_ROOM.keptMs) data.orders.delete(order.id)
+    for (const order of of(own.accountId)) if (order.createdAt < at - ORDER_ROOM.keptMs) data.orders.delete(keyOf(order, order.id))
     for (;;) {
       const all = of(own.accountId), mine = all.filter(({ from }) => from === own.id)
       const fits = (orders: FakeOrder[], part: number): boolean => orders.length < ORDER_ROOM.orders * part && orders.reduce((sum, { body, reply }) => sum + size(body) + size(reply), bytes) <= ORDER_ROOM.bytes * part
       if (fits(mine, 1 / 2) && fits(all, 1)) return
       const over = (fits(mine, 1 / 2) ? all : mine).filter(order => order.state !== 'taken' && order.expiresAt < at && order.createdAt < at - HOUR_MS)
       if (!over.length) throw new Refusal(429, 'too_many_orders')
-      data.orders.delete(over[0]!.id)
+      data.orders.delete(keyOf(own, over[0]!.id))
     }
   }
   function mine({ device, params }: Asked, role: 'from' | 'to'): FakeOrder {
-    const order = data.orders.get(parse(OpaqueId, params[0]))
-    if (!order || order.accountId !== device.accountId || order[role] !== device.id) throw new Refusal(404, 'not_found')
+    const order = data.orders.get(keyOf(device, parse(OpaqueId, params[0])))
+    if (!order || order[role] !== device.id) throw new Refusal(404, 'not_found')
     return order
   }
-  return [
+  const routes: ReturnType<typeof orderRoutes> = [
     ['POST', /^\/orders$/, 'approved', Math.ceil(ORDER_BYTES * 1.4), ({ device: own, body: sent }) => {
-      const { id, to, urgent, body, expiresInMs } = parse(Send, sent), digest = createHash('sha256').update(body).digest('hex'), known = data.orders.get(id)
+      const { id, to, urgent, body, expiresInMs } = parse(Send, sent), digest = createHash('sha256').update(body).digest('hex'), known = data.orders.get(keyOf(own, id))
       if (known) {
-        if (known.accountId !== own.accountId || known.from !== own.id || known.to !== to || known.urgent !== urgent || known.digest !== digest) throw new Refusal(409, 'order_exists')
+        if (known.from !== own.id || known.to !== to || known.urgent !== urgent || known.digest !== digest) throw new Refusal(409, 'order_exists')
         return { status: 201, json: { id, state: known.state, expiresAt: known.expiresAt } }
       }
       const target = data.devices.get(to)
-      if (to === own.id || target?.accountId !== own.accountId || target.state !== 'approved') throw new Refusal(404, 'not_found')
+      if (to === own.id || target?.accountId !== own.accountId || target.kind !== 'computer' || target.state !== 'approved') throw new Refusal(404, 'not_found')
       const at = nextTime(own.accountId), sentHere = of(own.accountId).filter(({ from }) => from === own.id)
       if (sentHere.filter(order => order.to === to && order.state === 'waiting' && order.urgent === urgent && order.expiresAt > at).length >= (urgent ? ORDER_ROOM.waitingUrgent : ORDER_ROOM.waiting) || sentHere.filter(({ createdAt }) => createdAt > at - HOUR_MS).length >= ORDER_ROOM.perHour) throw new Refusal(429, 'too_many_orders')
       makeRoom(own, size(body), at)
-      data.orders.set(id, { id, accountId: own.accountId, from: own.id, to, urgent, digest, body, reply: null, state: 'waiting', createdAt: at, expiresAt: at + expiresInMs, changedAt: at })
+      data.orders.set(keyOf(own, id), { id, accountId: own.accountId, from: own.id, to, urgent, digest, body, reply: null, state: 'waiting', createdAt: at, expiresAt: at + expiresInMs, changedAt: at })
       ring(to)
       return { status: 201, json: { id, state: 'waiting', expiresAt: at + expiresInMs } }
     }],
@@ -81,4 +84,5 @@ export function orderRoutes({ data, now, parse }: { data: { devices: Map<string,
       return { json: { cancelled: order.state === 'cancelled' } }
     }],
   ]
+  return routes.map(([method, path, level, bodyLimit, answer]) => [method, path, level, bodyLimit, asked => { ifKnown(); return answer(asked) }])
 }

@@ -16,8 +16,10 @@ import type { SpecProgress } from '../../specs/domain/spec-progress'
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
 export type JsonObject = { [key: string]: Json }
 
-/** Raised only when an older Specrails could no longer write what is stored without damaging it. */
+/** Raised only when an older Specrails could no longer write what is stored without damaging it. This is the one of a new profile. */
 export const FORMAT = 1
+/** The one of a profile whose keys have changed: a Specrails that does not know that they do would write with the one that is no longer good. */
+export const FORMAT_WITH_KEYS = 2
 /** `mission…`, `history…`: how much of a profile (50 MB and 20,000 records) its missions and the histories of its Specs may take. What people cannot do without, the Specs, has the rest. */
 export const LIMITS = { recordBytes: 2 * 1024 * 1024 - 1024, batchRecords: 100, batchBytes: 5 * 1024 * 1024, missionBytes: 30 * 1024 * 1024, missionRecords: 10_000, historyBytes: 8 * 1024 * 1024, historyRecords: 4_000 } as const
 export const SYNC_INTERVAL_MS = 10_000
@@ -189,14 +191,18 @@ export type SyncState = 'synced' | 'syncing' | 'offline' | 'attention'
  * `format`: the profile is from a newer Specrails (it is read, not written). `too_large`: a document does not fit.
  * `full`: the profile is full. `no_key`: no computer the person trusts has given this one its key. `server`: the server answered something wrong.
  * `local`: the files of this computer could not be read or written. `number`: another computer used that number for something else, and the one here is under way.
+ * `waiting_key`: the keys of the profile changed, and no computer that this one trusts has given it the new ones. Nothing goes up or comes until the
+ * person compares letters with one that has them, or changes the keys here. `waiting_seal`: something was written with the keys of before, which whoever
+ * was removed may have, and this computer never saw it. It waits for one that did, which seals it again, or for the person to go on without it.
+ * `older_cloud`: the server could change keys and says now that it cannot: nothing it says is believed until it can again.
  * `detail`: what it is about, its project first (`Shop #12`, `Shop: ENOENT…`), or only the word of whoever failed.
  */
-export type SyncProblem = { code: 'format' | 'too_large' | 'full' | 'no_key' | 'server' | 'local' | 'number'; detail?: string }
+export type SyncProblem = { code: 'format' | 'too_large' | 'full' | 'no_key' | 'server' | 'local' | 'number' | 'waiting_key' | 'waiting_seal' | 'older_cloud'; detail?: string }
 export interface ProfileView {
   id: string
   /** Null while this computer has no key for it. */
   name: string | null
-  sync: { state: SyncState; at: string | null; /** Documents changed here that the cloud does not have yet. */ pending: number; problem?: SyncProblem }
+  sync: { state: SyncState; at: string | null; /** Documents changed here that the cloud does not have yet. */ pending: number; problem?: SyncProblem; /** What the cloud has and does not open, or is not what it says: everything else goes on without it. `known`: how many of them this computer has as they were before. */ unopened?: { count: number; known: number } }
 }
 export interface CloudProjectView {
   /** The same on every computer. */
@@ -260,6 +266,8 @@ export interface BuildView {
   progress?: SpecProgress
 }
 export interface ComputerView { id: string; name: string; platform: string; state: 'pending' | 'approved'; here: boolean; lastSeenAt: string
+  /** It is a phone: it reads, and nothing it says is believed as if a computer had written it. */
+  phone?: true
   /** The letters to compare, for one that waits to be let in. */
   letters?: string
   /** The person compared its letters on this computer. Of one that is in without it, `compare` has the ones to read on both. */
@@ -305,7 +313,7 @@ export interface OrderRequest { to: string; projectId: string; kind: OrderKind; 
  * A computer of the account that this one gives nothing to, and why.
  * - `other_key`: the server gives another key for it than the one it had. It has no honest reason to.
  * - `removed`: the person removed it and the server has it again, as after going back to a copy. It is being removed again.
- * - `unknown`: it has been let in for a while and no computer that this one trusts has said so.
+ * - `unknown`: it has been let in for a while, by another computer or with the recovery code, and nobody has compared its letters here.
  */
 export interface UntrustedView { id: string; name: string; why: 'other_key' | 'removed' | 'unknown' }
 export interface CloudView {
@@ -323,8 +331,15 @@ export interface CloudView {
   untrusted: UntrustedView[]
   /** While `waiting`: who can let this computer in, with the letters both screens must show. `confirmed`: done on this side. */
   approvers: Array<{ id: string; name: string; letters: string; confirmed: boolean }>
-  /** While `waiting`: false only when the server says there is none. */
-  recovery: { exists: boolean }
+  /** While `waiting`: false only when the server says there is none. `renew`: a computer that was removed had what is needed to seal for this code, so another one is better. */
+  recovery: { exists: boolean; renew?: true }
+  /**
+   * Only when the server knows how to change the keys of the profiles: without it, whoever is removed keeps good ones. `kept`: the ones that were
+   * removed without changing them, and may still open what is written. `without`: the ones that are in and will not be given new ones by this computer,
+   * because nobody compared their letters here. `stops`: the ones that may have an earlier Specrails, which stops at a profile when its keys change
+   * for the first time.
+   */
+  keys?: { kept: Array<{ id: string; name: string }>; without: Array<{ id: string; name: string }>; stops: Array<{ id: string; name: string }> }
   profiles: ProfileView[]
   /** `local`, `all` or the id of a profile. */
   active: string
@@ -355,6 +370,8 @@ export interface CloudView {
  * - `unusable`: what `computer` wrote in these has not a shape this version knows (`shapes.ts`). None of it was used, and what is here
  *   stays as it was. One of these for each computer and project, however many things it is about. `projectId` is empty for the app's own.
  * - `order`: this computer began to do what the person asked from `computer`, another computer or a phone of theirs. `about`: as `OrderView.item`.
+ * - `unopened`: `count` things of a profile (`name`) do not open, so they are not used. `items` has the ones that this computer knows, which stay here
+ *   as they were. `projectId` is empty.
  */
 export type CloudNotice = { at: string; projectId: string } & (
   | { code: 'renumbered'; kind: 'spec' | 'chain'; from: string; to: string }
@@ -367,6 +384,7 @@ export type CloudNotice = { at: string; projectId: string } & (
   | { code: 'missions_out'; why: 'full' | 'too_large'; name: string }
   | { code: 'travels_more' }
   | { code: 'unusable'; items: Array<ConflictView['about']>; computer: string }
+  | { code: 'unopened'; name: string; count: number; items: Array<ConflictView['about']> }
   | { code: 'order'; computer: string; phone?: true; kind: OrderKind; about: string; title: string })
 
 /** App-level message with the whole view, whenever it says something else. That a round found nothing new is not something else. */
@@ -402,13 +420,17 @@ export interface ToldToCome { spec: number; chain?: string }
  * | `POST /computers/:id/compare` | `{ letters }` | of one that is in already, let in by another: the person read the same on both |
  * | `PUT /computers/:id/orders` | `{ accept }` | whether this computer accepts orders from that one, or from that phone. Only from the window of this computer |
  * | `PATCH /computers/:id` | `{ name }` | |
- * | `DELETE /computers/:id` | | |
+ * | `DELETE /computers/:id` | | a phone too. Where the server knows how to change the keys of the profiles (`CloudView.keys`), they change with it, and the recovery code goes. `only_key_there` when only that one opens some profile |
+ * | `POST /keys` | | other keys for every profile whose keys are here, for the computers and phones in whose letters were compared here |
  * | `POST /recovery` | | `{ code }`: the same one until it is kept |
  * | `POST /recovery/kept` | `{ code }` | the person has it. Until then `CloudView.recovery` says that there is none |
  * | `POST /recovery/use` | `{ code }` | |
  * | `POST /profiles` | `{ name }` | `{ id }` |
  * | `PATCH /profiles/:id` | `{ name }` | |
  * | `DELETE /profiles/:id` | | its projects stay on each computer, as local ones. `built-elsewhere` while another one is building in it |
+ * | `POST /profiles/:id/keys` | | the same for a profile whose keys changed without giving them to this computer (`waiting_key`), from the ones it has |
+ * | `POST /profiles/:id/go-on` | | what was written there with earlier keys and this computer never had is not waited for (`waiting_seal`). It is taken if a computer that has it seals it again later |
+ * | `POST /profiles/:id/write-over` | | what this computer has goes up where the cloud has something that does not open (`sync.unopened.known`) |
  * | `POST /projects` | `{ projectId, profileId }` | `{ id }`: a local project of this computer goes to the cloud. What could not go up yet is in its profile's `sync` |
  * | `POST /projects/:id/open` | `{ projectId }` or `{ path }` or `{ destination }` | an own project, a folder, or where to clone it: `{ projectId }`. With nobody left to answer, a failure is a notice (`not_opened`) |
  * | `POST /projects/:id/leave` | | here it goes on as a local project; the cloud and the other computers keep it |
@@ -441,7 +463,11 @@ export type CloudErrorCode =
   | 'only_key' | 'no_recovery' | 'wrong_recovery_code'
   /** The code is right, and what the server keeps for it opens nothing. */
   | 'recovery_damaged'
-  | 'profile_exists' | 'too_many_profiles'
+  /** Changing keys: the server does not know how to. This computer has no key of that profile. Others go on writing or changing them: it can be tried again. */
+  | 'keys_unsupported' | 'no_key' | 'keys_busy'
+  /** The one that is being removed is the only one that can open some profile: it would be lost with it. */
+  | 'only_key_there'
+  | 'profile_exists' | 'too_many_profiles' | 'too_many_phones'
   /** The project is already in a profile. */
   | 'already_shared'
   /** The folder is not the same project: `detail` says which repository was expected. */

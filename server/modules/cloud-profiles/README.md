@@ -22,6 +22,8 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 | What shape a document must have to enter here | [domain/shapes.ts](domain/shapes.ts) (pure); what is done with one that has not, `leaveOut` in [runtime/documents.ts](runtime/documents.ts) |
 | Commands written on another computer: which ones run here | [accepted-commands](../accepted-commands/README.md) |
 | Keys, letters, recovery code, sealed records | [domain/encryption.ts](domain/encryption.ts): a verbatim copy of the server repository's `client/crypto.ts`; change it there first |
+| The keys of a profile as they are kept, and which ones are good | [runtime/profile-keys.ts](runtime/profile-keys.ts) (asks nobody and writes nothing); receiving, changing and giving them, [runtime/session.ts](runtime/session.ts) |
+| What a record is by the keys it is sealed with, and sealing again what is still under earlier ones | [runtime/sealed-records.ts](runtime/sealed-records.ts) |
 | Who this computer is, whom it trusts, signing in and out | [runtime/session.ts](runtime/session.ts), kept on disk by [runtime/identity-file.ts](runtime/identity-file.ts); which machine it is, by [runtime/machine-id.ts](runtime/machine-id.ts) |
 | Bringing, publishing, opening and leaving a project | [runtime/sync.ts](runtime/sync.ts), remembered in [runtime/store.ts](runtime/store.ts) |
 | What the files say, and making them have what the cloud has | [runtime/documents.ts](runtime/documents.ts) |
@@ -231,7 +233,7 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   starting over. Another account starts empty.
 - **A computer is a machine.** The identity remembers which one it was made on: in a copied home folder
   it is not used, and the person signs in again there. Computers with another key than the one that was
-  compared, removed ones that come back, and ones nobody has vouched for get nothing, and are shown
+  compared, removed ones that come back, and ones whose letters were not compared here get nothing, and are shown
   (`CloudView.untrusted`).
 - **Computers with different versions.** What a version does not know it keeps as it came, stops nothing, and is read when
   that computer is updated. The first version took everything under `project/` for something that it knew, so the kinds that
@@ -242,8 +244,9 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
 - **The server went back** to an older copy: nothing here is lost. It is read again from the start
   and what it no longer has is published again. Each sealed content says which writes of which computers it
   comes from (`writes`), and that is what tells a version somebody wrote over from one that went its own way
-  after the copy. Each write, take-over and release says which past it was decided on, so one decided before
-  the server went back is refused by the server itself (`rewound`), read again and decided again.
+  after the copy. A project deleted here that another computer has brought back since is as that one has it:
+  nothing of it is deleted again. Each write, take-over and release says which past it was decided on, so one
+  decided before the server went back is refused by the server itself (`rewound`), read again and decided again.
   Two things may still need the person after it. A Spec can end up twice, under two numbers, on every
   computer: when its title was changed on one before it heard of the new number, or when the server goes
   back more than once and a computer publishes it again under a newer number, because it does not have the
@@ -254,6 +257,39 @@ Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature
   as a conflict.
 - **Which profile is shown** is the person's choice (`PUT /active`). Until they make one it is where their projects
   are: this computer when it has any of its own, and the first profile when it has none.
+
+## Keys
+
+- **Whom this computer trusts** is only who the person compared letters with on it. Being in the account, or that another computer
+  let somebody in, is worth nothing. `trust/<id>` documents are still written, for earlier versions, and of them only the removals
+  are believed. Who was trusted before this rule stays. Two computers that are both in have letters of their own
+  (`ComputerView.compare`, `POST /computers/:id/compare`), other than the ones of somebody who comes in; it is done once on each. Until then neither
+  gives the other new keys: that one waits (`waiting_key`) and says so.
+- **When they change.** Removing a computer or a phone changes the keys of every profile whose keys are held here, in the same request that removes
+  it, so whoever is out reads nothing written afterwards. The person can also ask for it (`POST /keys`; `POST /profiles/:id/keys` for one that waits
+  for keys this computer was not given). The first phone changes them too, because a phone is only let in where the keys of reading and writing are apart
+  (version 2 on). While there is one, a profile that was made elsewhere changes its first keys here once all that is in it was read, and not before: who wrote it may be off for days.
+  Who was removed without a change, with a cloud that did not know how to, with an earlier version or while a profile did not open here, is in `keys.kept` until the person asks for one.
+- **The new version** is one more than the highest ever seen here (`highest`) or there, and nothing is written with keys below it: a server that goes back
+  to a copy cannot bring back the ones of somebody who is out. Then they are changed again before anything goes up (`mayBeOut`).
+- **Which ones are good.** A server can only name keys. They are taken when a computer that is trusted here sealed them, they are the ones it names, their ring opens,
+  and everybody removed here is in its `out`. There may be several envelopes: the ones that do not open are passed over.
+- **Every write names its keys.** When they are others by then (`key_changed`) nothing was written: they are looked for and what waits in `cloud_outbox` is sealed again and
+  sent, once, under its same `changeId`.
+- **What was written with earlier keys** could be of somebody who is out. It is only believed when it is what this computer already has. Whoever has it seals it again
+  (`sealAgain`); who does not waits for one that does (`waiting_seal`), or the person goes on without it (`goOnWithout`) and it arrives if it is ever sealed.
+- **What does not open** with the keys of now is put aside (`cloud_aside`) and the rest goes on. What was known of it here stays and is not published over it by itself: the person
+  is told (`unopened`, `ProfileView.sync.unopened`) and may put back what this computer has (`writeOver`).
+- **The recovery code** goes on working when the person changes the keys. When somebody is removed it stops, because they knew something of it: the window makes the new one
+  right after. One that somebody who is out knew of and that is still in force is to be replaced (`recovery.renew`). `trust/recovery` is never sealed again as it was, because what is sealed
+  from then on is also for phones: it is written again, hidden from them, by a computer that has the code in force.
+- **A phone** gets keys that read and cannot sign, and its letters say that it is a phone, so a server that says that it is a computer shows others. Another computer that changes the keys gives it the new ones only once their letters were compared there too.
+- **Cut at any point** (`owed` in the identity file) the change is finished in the next round. New and old keys are kept in one write, next to the first one, which
+  an earlier Specrails goes on finding where it was: there it reads, says that it needs an update, and writes nothing.
+- **The only one that opens a profile** is not removed (`only_key_there`): what is in it would be lost.
+- **A cloud that does not change keys** (it does not say `keys` in its `features`): removing works as it did and `CloudView.keys` is not there, which is how the window
+  knows what to say. Once a cloud has said it, one that no longer does is not believed in anything (`older_cloud`): nothing goes up or arrives until it says so again.
+- **Not from a phone, by an agent or for an order from elsewhere** (`onlyPersonHere`): comparing, changing the keys, going on without something, writing over it and letting a phone in.
 
 ## Spending
 
@@ -352,8 +388,8 @@ root, one of the home as `~`, both with `/` also when they come from Windows) an
 ## Invariants
 
 - What a person wrote is in force everywhere, or is in a conflict they can see. Never neither.
-- A key is used only if the person compared its letters, or a trusted computer vouched for it. Being
-  on the server's list is worth nothing.
+- A key is used only if the person compared its letters on this computer. Being on the server's list is worth nothing.
+- Nothing is written with keys that somebody who was removed may have, and nothing that they may have written is believed.
 - Only the person in front of this computer says whom it accepts orders from. What comes by order is carried out at most once.
 - `apply` is synchronous and one record is finished before the next: stopping half-way repeats at
   most one. What is about to be sent is written in `cloud_outbox` first and sent again as it was.
@@ -370,7 +406,8 @@ root, one of the home as `~`, both with `/` also when they come from Windows) an
 ## Tests
 
 `npx vitest run server/modules/cloud-profiles`. The fuzz ([sync.fuzz.test.ts](runtime/sync.fuzz.test.ts))
-drives several computers at random and says how to repeat a seed. [__fixtures__/fake-cloud.ts](__fixtures__/fake-cloud.ts) is the
+drives several computers at random, also removing each other, changing the keys and with a server that goes back or keeps what does not open, and says how to repeat a seed.
+[keys.test.ts](runtime/keys.test.ts) has the profiles whose keys change and [session-keys.test.ts](runtime/session-keys.test.ts) who gets them, cut at every step. [__fixtures__/fake-cloud.ts](__fixtures__/fake-cloud.ts) is the
 server in memory, with its rules, lost answers and lies: whoever changes the real one changes it too, and nothing
 else checks that they agree. [__fixtures__/computers.ts](__fixtures__/computers.ts)
 gives whole computers that share it: restart them, close them in the middle of a write, take them

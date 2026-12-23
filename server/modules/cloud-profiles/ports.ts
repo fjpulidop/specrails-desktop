@@ -9,38 +9,62 @@ import type { DocumentKind, Json, LocalName } from './domain/contract'
  * numbers, revisions and epochs again, so without this it could take what is of another past for its own.
  */
 export interface Past { since: number; tag: string }
-/** The server, one method per request. Refusals throw `CloudRefusal`; no answer, `CloudUnreachable`. */
+/** New keys for a profile, and who is given them. `seq` and `tag`: where the profile was for whoever changes them, who has everything until there. */
+export interface KeyChange {
+  id: string; seq: number; tag?: string; from: number; to: number; keyId: string; sealedName: string; keyring: string
+  envelopes: Array<{ recipientId: string; sealedKey: string }>
+}
+/**
+ * The server, one method per request. Refusals throw `CloudRefusal`; no answer, `CloudUnreachable`.
+ * `keyId`: the key that something is sealed with. Null is the first one a profile had, which has no name.
+ */
 export interface CloudApi {
   token(input: { code: string; codeVerifier: string; redirectUri: string; device: { name: string; platform: string; publicKey: string } }): Promise<{ token: string; account: { id: string; name: string }; device: { id: string; state: 'pending' | 'approved' } }>
   me(): Promise<{ account: { id: string; name: string }; device: { id: string; state: 'pending' | 'approved' }; recovery: { publicKey: string } | null; approvers?: Array<{ id: string; name: string; publicKey: string }>; /** What this server knows how to do beyond the first version. */ features?: string[] }>
-  devices(): Promise<Array<{ id: string; name: string; platform: string; publicKey: string; state: 'pending' | 'approved' | 'revoked'; createdAt: number; seenAt: number }>>
+  /** `kind`: what the server says that it is. */
+  devices(): Promise<Array<{ id: string; name: string; platform: string; kind: DeviceKind; publicKey: string; state: 'pending' | 'approved' | 'revoked'; createdAt: number; seenAt: number }>>
   renameDevice(id: string, name: string): Promise<void>
   approveDevice(id: string): Promise<void>
   /** `recovery: false`: there is no recovery code any more. */
   removeDevice(id: string): Promise<{ recovery: boolean }>
-  missingEnvelopes(): Promise<Array<{ profileId: string; keyVersion: number; recipientId: string; kind: 'device' | 'recovery'; publicKey: string }>>
-  putEnvelopes(envelopes: Array<{ profileId: string; recipientId: string; keyVersion: number; sealedKey: string }>): Promise<void>
-  putRecovery(input: { publicKey: string; sealedKey: string; proof: string; envelopes: Array<{ profileId: string; sealedKey: string }> }): Promise<void>
-  useRecovery(proof: string): Promise<{ sealedKey: string; envelopes: Array<{ profileId: string; keyVersion: number; sealedKey: string }> }>
+  /** `mine`: the ones that this computer has not given it to, whoever else has. Otherwise, the ones that nobody has. */
+  missingEnvelopes(mine?: boolean): Promise<Array<{ profileId: string; keyVersion: number; keyId: string | null; recipientId: string; kind: 'device' | 'recovery'; publicKey: string }>>
+  /** One that names another key than the profile's is left out, and that is no refusal. */
+  putEnvelopes(envelopes: Array<{ profileId: string; recipientId: string; keyVersion: number; keyId?: string | null; sealedKey: string }>): Promise<void>
+  putRecovery(input: { publicKey: string; sealedKey: string; proof: string; envelopes: Array<{ profileId: string; keyId?: string | null; sealedKey: string }> }): Promise<void>
+  /** There may be several for a profile, from different computers. */
+  useRecovery(proof: string): Promise<{ sealedKey: string; envelopes: Array<{ profileId: string; keyVersion: number; keyId: string | null; sealedKey: string }> }>
   /**
-   * `tag` goes with `seq`: the same number with another tag is another past, of a server that went back to a copy. `heard`: told the mark
-   * that this computer's mailbox had then, another one each time something arrives in it. Null: nothing ever did. Undefined: this server has none.
+   * `tag` goes with `seq`: the same number with another tag is another past, of a server that went back to a copy. `sealedKey`: the first that
+   * came. `heard`: told the mark that this computer's mailbox had then, another one each time something arrives in it. Null: nothing ever did.
+   * Undefined: this server has none.
    */
-  profiles(heard?: (mail: string | null | undefined) => void): Promise<Array<{ id: string; sealedName: string; format: number; keyVersion: number; seq: number; tag: string; role: string; sealedKey: string | null; sealedBy: string | null }>>
+  profiles(heard?: (mail: string | null | undefined) => void): Promise<Array<{ id: string; sealedName: string; format: number; keyVersion: number; keyId: string | null; seq: number; tag: string; role: string; sealedKey: string | null; sealedBy: string | null }>>
   createProfile(input: { id: string; sealedName: string; format: number; sealedKey: string }): Promise<void>
-  updateProfile(id: string, input: { sealedName?: string; format?: number }): Promise<void>
+  updateProfile(id: string, input: { sealedName?: string; format?: number; keyId?: string | null }): Promise<void>
   deleteProfile(id: string): Promise<void>
+  /** Everything that this computer has been given for the key a profile has now. Asked when it does not have that one. */
+  profileKeys(id: string): Promise<{ keyVersion: number; keyId: string | null; keyring: string | null; envelopes: Array<{ sealedKey: string; sealedBy: string }> }>
+  /**
+   * All of the profiles or none, with the device that leaves in the same step. What was written or changed meanwhile, `keys_changed`; somebody
+   * who would be left out and is not in `without`, `envelopes_missing`; a profile that nobody could open any more, `only_key`.
+   */
+  changeKeys(input: { remove?: string; recovery: 'keep' | 'drop'; without: string[]; skipped: string[]; profiles: KeyChange[] }): Promise<{ recovery: boolean }>
+  /** What is still sealed with an earlier key, by pages. */
+  toReseal(profileId: string, after?: string): Promise<{ keyVersion: number; keyId: string | null; records: Array<{ id: string; rev: number; keyVersion: number; body: string }>; after: string | null; more: boolean }>
+  /** The same content under the profile's key: it is no change, and nobody is sent it again. `left`: how many still are under an earlier one. */
+  reseal(profileId: string, input: { keyId: string | null; past?: Past; records: Array<{ id: string; rev: number; body: string }> }): Promise<{ left: number }>
   /**
    * What changed after `since`. With the tag that came with that number, a server that went back to a copy says so (`rewound`),
    * even if it has gone past it again. Only the last page (`more: false`) has a tag, and it always does. The others say where the
    * profile was, `past`: it goes with the request for the next one, so that all the pages of a reading are of the same past.
    */
-  changes(profileId: string, since: number, tag?: string | null, past?: Past): Promise<{ seq: number; tag: string | null; past?: Past; more: boolean; format: number; records: Array<{ id: string; rev: number; seq: number; keyVersion: number; body: string; claim: string | null; device: string; changedAt: number }>; claims: WireClaim[] }>
+  changes(profileId: string, since: number, tag?: string | null, past?: Past): Promise<{ seq: number; tag: string | null; past?: Past; more: boolean; format: number; /** The one the profile has now. Each record says the version of its own. */ keyId: string | null; records: Array<{ id: string; rev: number; seq: number; keyVersion: number; body: string; claim: string | null; device: string; changedAt: number }>; claims: WireClaim[] }>
   /**
    * `changedAt`: the one its records have in `changes`, also when the same `changeId` is answered again. In one profile it only grows.
-   * On a server that no longer has that `past`, nothing is written: `rewound`.
+   * On a server that no longer has that `past`, nothing is written: `rewound`. Nor with another key than the profile's: `key_changed`.
    */
-  write(profileId: string, batch: { changeId: string; format: number; past?: Past; epochs: Record<string, number>; records: Array<{ id: string; rev: number; body: string; claim: string | null }> }): Promise<{ seq: number; records: Array<{ id: string; rev: number }>; changedAt: number }>
+  write(profileId: string, batch: { changeId: string; format: number; keyId?: string | null; past?: Past; epochs: Record<string, number>; records: Array<{ id: string; rev: number; body: string; claim: string | null }> }): Promise<{ seq: number; records: Array<{ id: string; rev: number }>; changedAt: number }>
   claim(profileId: string, id: string): Promise<WireClaim | null>
   acquire(profileId: string, id: string): Promise<WireClaim>
   /** That epoch, as it was seen in that `past`. Both answer `rewound`, and change nothing, on a server that no longer has it. */
@@ -69,13 +93,28 @@ export class CloudUnreachable extends Error { constructor(cause?: unknown) { sup
 /** Who this computer is in the account, and the keys it holds. */
 export interface CloudKeys {
   deviceId(): string | null
-  /** The profiles this computer can open. */
+  /** With the keys held here, which may not be the ones that the profile has now: see `standing`. Null: this computer never had any. */
   cipher(profileId: string): Promise<ProfileCipher | null>
-  /** The computers it trusts and the recovery key, as documents of every profile (`trust/<device>`, `trust/recovery`). */
-  trustDocuments(): Array<{ name: string; content: Json }>
-  /** One of those documents arrived, sealed by a computer that has the profile's key. */
-  learnTrust(name: string, content: Json): void
+  /** The name of those keys (`CloudApi`). */
+  keyId(profileId: string): string | null
+  standing(profileId: string): KeyStanding
+  /** The computers it trusts and the recovery key, as documents of a profile (`trust/<device>`, `trust/recovery`). */
+  trustDocuments(profileId: string): Array<{ name: string; content: Json }>
+  /** What is in one of them that has to be opened before `learnTrust` takes it. */
+  openTrust(profileId: string, name: string, content: Json): Promise<void>
+  /** One of those documents arrived, sealed by a computer that has the profile's keys. */
+  learnTrust(profileId: string, name: string, content: Json): void
+  /** Asks again who is in the account and which keys the profiles have, and looks for them. It changes the ones that have to be. */
+  refresh(): Promise<unknown>
 }
+/**
+ * How the keys held here are, for the ones the profile has: `good`, the same. `waiting`: it has others, and no computer that is trusted
+ * here has given them to this one. `owed`: somebody who was removed may have them, or the server went back to some of before. With
+ * those nothing is read or written until this computer changes them, which it does by itself.
+ */
+export type KeyStanding = 'good' | 'waiting' | 'owed'
+/** Until where a profile was read. */
+export interface ReadUntil { seq: number; tag: string | null }
 
 /** To write to another device of the account, and to know that it was that one who wrote. */
 export interface DeviceKeys {

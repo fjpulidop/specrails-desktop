@@ -6,8 +6,10 @@ import request from 'supertest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CloudView, Json, JsonObject, OpeningPlan } from '../domain/contract'
 import * as atlas from '../__fixtures__/atlas'
-import { startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
+import { ALL_FEATURES, startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
+import { phone } from '../__fixtures__/phones'
 import { letIn, testComputer, type TestComputer } from '../__fixtures__/computers'
+import { callerMark } from '../../../caller'
 import { OwnershipError } from '../../specs/domain/spec-ownership'
 import { CloudError } from '../runtime/service'
 import { cloudCallback, registerCloudRoutes } from './http'
@@ -126,6 +128,38 @@ describe('/api/cloud', () => {
     // Not that the letters differ: that is for when somebody may be in the middle.
     for (const [path, body] of [[`/approvers/${approver!.id}/confirm`, { letters: approver!.letters }], ['/recovery/use', { code }], ['/active', { active: 'x' }], ['/profiles', { name: 'Work' }]] as const)
       expect(await pc.call(path === '/active' ? 'put' : 'post', path, body), path).toMatchObject({ status: 409, body: { error: 'signed_out' } })
+  })
+  it('changes the keys and takes the ways out of a profile that waits, only for the person at this computer', async () => {
+    server = startFakeCloud({ features: [...ALL_FEATURES] })
+    const mac = app('Mac'), pc = app('PC')
+    await mac.signIn()
+    const { body: { id: profile } } = await mac.call('post', '/profiles', { name: 'Personal' })
+    await pc.signIn(); await letIn(mac.computer, pc.computer); await pc.call('post', '/sync')
+    const at = `/profiles/${String(profile)}`, keys = () => server.data.profiles.get(String(profile))!.keyVersion, mobile = await phone(server)
+    await mac.call('post', '/sync')
+    const waiting = (await mac.call('get', '')).body.cloud.computers.find(({ id }) => id === mobile.id)!
+    // Neither from a phone, nor for an order of another computer, an agent or the app by itself.
+    for (const caller of [{ kind: 'phone', device: 'd' }, { kind: 'order', device: 'd' }, { kind: 'agent', mission: null }, { kind: 'app' }] as const) for (const path of ['/keys', `${at}/keys`, `${at}/go-on`, `${at}/write-over`, `/computers/${mobile.id}/approve`, `/computers/${pc.computer.identity.read()!.device.id}/compare`])
+      expect((await request(mac.web).post(`/api/cloud${path}`).set(callerMark(caller)).send({ letters: waiting.letters })), `${caller.kind} ${path}`).toMatchObject({ status: 403, body: { error: 'person-only' } })
+    expect([keys(), server.data.devices.get(mobile.id)!.state]).toEqual([1, 'pending'])
+
+    expect((await mac.call('get', '')).body.cloud.keys).toEqual({ kept: [], without: [], stops: [{ id: pc.computer.identity.read()!.device.id, name: 'PC' }] })
+    expect((await mac.call('post', '/keys')).status).toBe(200)
+    expect((await mac.call('post', `${at}/keys`)).status).toBe(200)
+    expect(keys()).toBe(3)
+    expect((await request(mac.web).post(`/api/cloud/computers/${mobile.id}/approve`).set(callerMark({ kind: 'mcp' })).send({ letters: waiting.letters })).body.cloud.computers).toContainEqual(expect.objectContaining({ id: mobile.id, phone: true, state: 'approved' }))
+    expect(await mac.call('post', `${at}/go-on`)).toMatchObject({ status: 200, body: { cloud: { profiles: [{ sync: { state: 'synced' } }] } } })
+    expect((await mac.call('post', `${at}/write-over`)).status).toBe(200)
+    for (const path of ['keys', 'go-on', 'write-over']) expect(await mac.call('post', `/profiles/gone/${path}`)).toMatchObject({ status: 404, body: { error: 'not_found' } })
+    // A computer still goes from anywhere the person asks.
+    expect((await request(mac.web).delete(`/api/cloud/computers/${mobile.id}`).set(callerMark({ kind: 'phone', device: 'd' }))).status).toBe(200)
+    expect(keys()).toBe(4)
+  })
+  it('says that this cloud does not change keys', async () => {
+    const mac = app('Mac')
+    await mac.signIn(); await mac.call('post', '/profiles', { name: 'Personal' })
+    expect((await mac.call('get', '')).body.cloud.keys).toBeUndefined()
+    expect(await mac.call('post', '/keys')).toMatchObject({ status: 409, body: { error: 'keys_unsupported' } })
   })
   it('explains what cannot be done in a word, and never with the 401 of this app', async () => {
     const mac = app('Mac')

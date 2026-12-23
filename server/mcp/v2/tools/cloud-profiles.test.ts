@@ -123,7 +123,7 @@ describe('profiles list', () => {
       'Project settings: what was different here is now as in the cloud (integrationBranch).', 'Spec #4 is not in the chain it was put in here: another computer had put it in K1.',
     ])
     expect(envelope.data.profiles[0].standing).toMatch(/^Another computer used that number.*\(Shop API #12\)\.$/)
-    expect(envelope.data.notTrusted).toMatchObject([{ id: BEA, name: 'Tower', why: expect.stringContaining('they should remove it') }, { id: CID, why: expect.stringContaining('If they do not recognise it') }])
+    expect(envelope.data.notTrusted).toMatchObject([{ id: BEA, name: 'Tower', why: expect.stringContaining('they should remove it') }, { id: CID, why: expect.stringContaining('they compare the letters (op compare)') }])
     expect(envelope.summary).toContain('The cloud gives a different key for «Tower» than the one the person checked')
     expect(envelope.summary).not.toContain('Old Mac')
     expect((envelope.untrusted as string[]).some((pattern) => matchesPointer(pattern, '/data/notTrusted/0/name'))).toBe(true)

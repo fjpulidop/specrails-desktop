@@ -6,7 +6,7 @@ import i18n, { getDateFnsLocale } from '../../../lib/i18n'
 import { humanDetail } from '../../../lib/notify-error'
 import { toDate } from '../../../lib/relative-time'
 import { orderWords } from './order-words'
-import type { Buildable, CloudErrorCode, CloudNotice, CloudProjectView, ComesWithMission, ConflictView, Json, OpeningView, ProfileView, SyncProblem } from './types'
+import type { Buildable, CloudErrorCode, CloudNotice, CloudProjectView, ComesWithMission, ConflictView, Json, Named, OpeningView, ProfileView, SyncProblem } from './types'
 
 type T = TFunction<'cloudProfiles'>
 
@@ -20,10 +20,12 @@ export function syncWords(t: T, { sync: { state, pending } }: ProfileView): stri
 /** What is wrong, with the name of the project (and the number of the Spec or the chain) it is about when it is of one. `projects`: the names it may have. */
 export function problemWords(t: T, { code, detail = '' }: SyncProblem, projects: readonly string[]): string {
   const project = [...projects].sort((a, b) => b.length - a.length).find((name) => name && (detail === name || detail.startsWith(`${name} `) || detail.startsWith(`${name}:`)))
-  if (!project || code === 'format' || code === 'no_key') return t(`problem.${code}`)
+  if (!project || code === 'format' || code === 'no_key' || code === 'waiting_key' || code === 'waiting_seal' || code === 'older_cloud') return t(`problem.${code}`)
   return t(`problem.named.${code}`, { name: `${project}${/^ (?:#\d+|K\d+)/.exec(detail.slice(project.length))?.[0] ?? ''}` })
 }
 export const profileName = (t: T, profile: ProfileView): string => profile.name ?? t('profiles.locked')
+/** Empty when there is nobody. */
+export const namesWords = (all: readonly Named[] = []): string => all.map(({ name }) => name).join(', ')
 
 /** "5 minutes ago", in the app's language. */
 export function sinceWords(at: string): string {
@@ -170,6 +172,10 @@ export function openingWords(t: T, { running, items }: OpeningView, profile: str
 
 /** How many things a notice names one by one: how many more there are, it says. */
 const NAMED = 5
+function itemsWords(t: T, items: ReadonlyArray<ConflictView['about']>): string {
+  const names = items.slice(0, NAMED).map((about) => aboutWords(t, { about })).join(', '), more = items.length - NAMED
+  return more > 0 ? t('notices.andMore', { names, more }) : names
+}
 /** Something that happened by itself, in one or two sentences. */
 export function noticeWords(t: T, notice: CloudNotice): string {
   switch (notice.code) {
@@ -183,9 +189,10 @@ export function noticeWords(t: T, notice: CloudNotice): string {
     case 'travels_more': return t('notices.travelsMore')
     case 'order': return t(notice.phone ? 'notices.orderPhone' : 'notices.order', { computer: notice.computer || t('mission.other'), what: orderWords(t, { kind: notice.kind, item: notice.about, title: notice.title }) })
     case 'unusable': {
-      const names = notice.items.slice(0, NAMED).map((about) => aboutWords(t, { about })).join(', '), more = notice.items.length - NAMED, items = more > 0 ? t('notices.andMore', { names, more }) : names
+      const items = itemsWords(t, notice.items)
       return notice.computer ? t('notices.unusableBy', { computer: notice.computer, items }) : t('notices.unusable', { items })
     }
+    case 'unopened': return notice.items.length ? t('notices.unopened', { profile: notice.name, items: itemsWords(t, notice.items) }) : t('notices.unopenedNew', { profile: notice.name, count: notice.count })
     case 'settings': {
       const names = notice.kind === 'settings' || notice.kind === 'preferences' ? [...new Set(notice.names.map((name) => settingWords(t, name.startsWith('terminal.') ? 'terminal' : name)).filter(Boolean))] : []
       return names.length ? t('notices.settingsNamed', { item: t(`item.${notice.kind}`), names: names.join(', ') }) : t('notices.settings', { item: t(`item.${notice.kind}`) })

@@ -7,6 +7,37 @@ import path from 'path'
 import { z } from 'zod'
 import { readPrivateTextFile, writePrivateTextFile } from '../../../util/secure-token-file'
 
+/** The keys a profile has after the first one. */
+export interface LaterKeys {
+  version: number
+  /** The name of this key for everybody (`keyId`). */
+  id: string
+  key: string
+  names: string
+  writers: string
+  /** What came with them: who had been removed when they were made, and the keys of before. */
+  out: string[]
+  old: Array<{ version: number; key: string }>
+  /** What seals for a recovery code, hidden with these keys, as it goes in the profile. Kept because it comes out different each time. */
+  hidden?: { publicKey: string; sealed: string }
+}
+export interface HeldProfile {
+  /**
+   * The key of version 1, for ever, and that it is that one: the ids come from it, and it is all that a Specrails from before keys
+   * changed knows of. With it alone it stops at a profile that has others, and writes nothing under a key that is no longer good.
+   */
+  key: string
+  keyVersion: number
+  name: string
+  /** What was sent to create it, to send exactly the same if the person asks for it again. */
+  unanswered?: { sealedName: string; sealedKey: string }
+  /** The keys it has now, when they are not the first one. */
+  now?: LaterKeys
+  /** The highest version ever held here. Nothing is written under a lower one, whatever the server goes back to. */
+  highest?: number
+  /** Somebody who had the first key was removed, and the keys had to change with it. Of later ones, `out` tells. */
+  owed?: boolean
+}
 /** Keys and sealed values in base64. */
 export interface CloudIdentity {
   /** Whose token this is: it is never sent to another one. */
@@ -19,9 +50,9 @@ export interface CloudIdentity {
   device: { id: string; name: string; state: 'pending' | 'approved' }
   publicKey: string
   privateKey: string
-  /** Public keys the person compared, or a trusted computer wrote in a profile. Its own too. Never what the server says. */
+  /** Public keys the person compared. Its own too. Never what the server says. Before keys changed, also what a trusted computer wrote in a profile: those stay. */
   trusted: Record<string, string>
-  /** Those the person compared letters with here, so they trust this one too. The others were vouched for in a profile. */
+  /** Those the person compared letters with here, so they trust this one too. */
   compared: string[]
   /** The recovery key in force, when a trusted computer wrote it. */
   recovery: { publicKey: string; seal: string } | null
@@ -29,14 +60,19 @@ export interface CloudIdentity {
   recoveryKeys: Record<string, string | null>
   /** A code nobody has said they keep: it is shown only once it is in force, and again until they do. */
   pendingRecovery: { code: string; publicKey: string; seal: string; sealedKey: string; proof: string } | null
-  /** `unanswered`: what was sent to create it, to send exactly the same if the person asks for it again. */
-  profiles: Record<string, { key: string; keyVersion: number; name: string; unanswered?: { sealedName: string; sealedKey: string } }>
+  profiles: Record<string, HeldProfile>
   /**
-   * The computers of the account, to name them without a network. A removed one is never trusted again, whatever arrives later.
+   * The computers and phones of the account, to name them without a network. A removed one is never trusted again, whatever arrives later.
    * `dismissed`: it is not only the server who says so, but the person, on a trusted computer: the profiles tell the others.
-   * `leaving`: the person asked for it and the answer did not arrive. `entered`: it has opened a profile, so the keys are there too.
+   * `leaving`: the person asked for it and the answer did not arrive; `changes`: with new keys. `entered`: it has opened a profile, so the keys are there too.
+   * `keyless`: it was removed while it waited, and never had a key. `keeps`: the profiles that had their first key when it was removed, and
+   * did not change it then, or whose keys this computer did not have. `phone`: the letters compared here were those of a phone.
    */
-  computers: Record<string, { name: string; removed: boolean; dismissed?: boolean; leaving?: boolean; entered?: boolean }>
+  computers: Record<string, { name: string; removed: boolean; dismissed?: boolean; leaving?: boolean; changes?: boolean; entered?: boolean; keyless?: boolean; keeps?: string[]; phone?: boolean }>
+  /** The server has said that keys can be changed. If it stops saying so, it is not believed in anything. */
+  changesKeys?: boolean
+  /** The public key of a recovery code that somebody who was removed knew how to seal for: the person is asked for another one. */
+  renewRecovery?: string
 }
 export interface IdentityStore {
   /** What was written last. Not to be changed in place. */
@@ -46,7 +82,11 @@ export interface IdentityStore {
   copies(): CloudIdentity[]
 }
 
-const text = z.string().min(1)
+const text = z.string().min(1), flag = z.boolean().optional()
+const Later = z.looseObject({
+  version: z.number().int().min(2), id: text, key: text, names: text, writers: text, out: z.array(text), old: z.array(z.looseObject({ version: z.number(), key: text })),
+  hidden: z.looseObject({ publicKey: text, sealed: text }).optional(),
+})
 // Loose: what a newer Specrails keeps here survives an older one.
 const Identity: z.ZodType<CloudIdentity> = z.looseObject({
   server: text, token: text, publicKey: text, privateKey: text, machine: text.optional(),
@@ -57,9 +97,12 @@ const Identity: z.ZodType<CloudIdentity> = z.looseObject({
   recovery: z.looseObject({ publicKey: text, seal: text }).nullable(),
   recoveryKeys: z.record(z.string(), text.nullable()),
   pendingRecovery: z.looseObject({ code: text, publicKey: text, seal: text, sealedKey: text, proof: text }).nullable(),
-  profiles: z.record(z.string(), z.looseObject({ key: text, keyVersion: z.number(), name: z.string(), unanswered: z.looseObject({ sealedName: text, sealedKey: text }).optional() })),
-  computers: z.record(z.string(), z.looseObject({ name: z.string(), removed: z.boolean(), dismissed: z.boolean().optional(), leaving: z.boolean().optional(), entered: z.boolean().optional() })),
+  profiles: z.record(z.string(), z.looseObject({ key: text, keyVersion: z.number(), name: z.string(), unanswered: z.looseObject({ sealedName: text, sealedKey: text }).optional(), now: Later.optional(), highest: z.number().optional(), owed: flag })),
+  computers: z.record(z.string(), z.looseObject({ name: z.string(), removed: z.boolean(), dismissed: flag, leaving: flag, changes: flag, entered: flag, keyless: flag, keeps: z.array(text).optional(), phone: flag })),
+  changesKeys: flag, renewRecovery: text.optional(),
 })
+/** Every key that is written down of a profile. */
+const keysIn = ({ key, now }: HeldProfile): string[] => [key, ...(now ? [now.key, ...now.old.map(old => old.key)] : [])]
 
 /** Why a file is not in its place any more. What is in the first two can be read, and is of this same server. */
 type Aside = 'former' | 'another-computer' | 'other-server' | 'damaged' | 'unread'
@@ -134,7 +177,7 @@ export function createIdentityFile(file: string, machine: () => string | null = 
       known = null
       // Forgetting the keys is forgetting them wherever they are. One that is nowhere else stays.
       for (const { name, identity: old } of before ? asides('former', 'another-computer') : []) {
-        if (old.server !== before!.server || old.account.id !== before!.account.id || !Object.entries(old.profiles).every(([id, { key }]) => before!.profiles[id]?.key === key)) continue
+        if (old.server !== before!.server || old.account.id !== before!.account.id || !Object.entries(old.profiles).every(([id, profile]) => { const held = before!.profiles[id], here = held ? keysIn(held) : []; return keysIn(profile).every(key => here.includes(key)) })) continue
         others = undefined
         try { fs.rmSync(name, { force: true }) } catch (error) { report('was forgotten, but not who this computer was before:', error) }
       }

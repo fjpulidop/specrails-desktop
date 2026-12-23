@@ -306,7 +306,7 @@ describe('when something fails', () => {
   })
   it('reads and does not write a profile of a newer Specrails', async () => {
     const { onMac, onPc, profile } = await twoComputers()
-    server.data.profiles.get(profile)!.format = 2
+    server.data.profiles.get(profile)!.format = 3
     onPc.edit(16, document => { document.record.title = 'From an older one' })
     await settle(pc)
     expect(pc.cloud.view().profiles[0]!.sync).toMatchObject({ state: 'attention', problem: { code: 'format' } })
@@ -414,7 +414,7 @@ describe('putting a project in the cloud', () => {
     mac.addProject('beta')
     server.offline = true
     expect(await code(mac.cloud.share('beta', profile))).toMatch(/cannot be reached/)
-    server.offline = false; server.data.profiles.get(profile)!.format = 2; mac.projects.get('atlas')!.edit(15, document => { document.record.title = 'Not published' })
+    server.offline = false; server.data.profiles.get(profile)!.format = 3; mac.projects.get('atlas')!.edit(15, document => { document.record.title = 'Not published' })
     await expect(mac.cloud.share('beta', profile)).rejects.toMatchObject({ code: 'refused', detail: 'format' })
     expect(mac.cloud.view().projects.map(project => project.projectId)).toEqual(['atlas'])
   })
@@ -720,7 +720,7 @@ describe('by itself', () => {
   it('asks for little: also with a profile it cannot open, or one it can only read', async () => {
     const { profile } = await twoComputers(), second = await mac.cloud.createProfile('Work')
     server.data.profiles.get(second)!.envelopes.delete([...server.data.devices.values()].find(({ name }) => name === 'PC')!.id)
-    server.data.profiles.get(profile)!.format = 2; pc.projects.get('PC-atlas')!.edit(15, document => { document.record.title = 'Not published' })
+    server.data.profiles.get(profile)!.format = 3; pc.projects.get('PC-atlas')!.edit(15, document => { document.record.title = 'Not published' })
     await started(pc)
     // A light one every ten seconds, and a whole look every minute.
     expect(await requestsIn(pc, 120)).toBeLessThanOrEqual(12 + 2 * 8)

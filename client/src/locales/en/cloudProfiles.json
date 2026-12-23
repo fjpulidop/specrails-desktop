@@ -33,6 +33,9 @@
     "server": "The cloud answered something unexpected. Specrails keeps trying.",
     "local": "Some files of this computer could not be read or written. Check the disk and the project's folder.",
     "number": "Another computer used one of the numbers here for something else, and the one on this computer is under way. When it is finished or closed, it gets another number by itself.",
+    "waiting_key": "The keys of this profile changed on another computer, and this one was not given the new ones because their letters were never compared. Nothing goes up or arrives here until you compare them, or change the keys from here.",
+    "waiting_seal": "Something in this profile was written with earlier keys and never reached this computer. It waits for one of your computers that has it. If none has it any more, go on without it.",
+    "older_cloud": "The cloud could change the keys of your profiles before, and now it says that it cannot. Nothing goes up or arrives until it can again, so that no computer or phone you removed can read what you write. What you do stays on this computer.",
     "named": {
       "too_large": "{{name}} is too big for the cloud. It stays on this computer; everything else goes on as usual.",
       "full": "This profile is full and {{name}} does not fit. It stays on this computer until you remove a project from the profile.",
@@ -44,7 +47,7 @@
   "account": {
     "title": "Cloud account",
     "what": "Sign in to work on the same projects from several computers: their Specs, their chains, their missions and their settings go with you.",
-    "private": "Everything is encrypted on this computer before it leaves, and only your computers can read it. Your app preferences (theme, language, limits) go with you too. A project you do not put in a profile stays only here.",
+    "private": "Everything is encrypted on this computer before it leaves, and only the computers and phones you let in can read it. Your app preferences (theme, language, limits) go with you too. A project you do not put in a profile stays only here.",
     "signIn": "Sign in with GitHub",
     "openAgain": "Open the browser again",
     "waitingBrowser": "Finish signing in in your browser",
@@ -90,6 +93,18 @@
     "letIn": "They are the same: let it in",
     "refuse": "I do not recognize it"
   },
+  "compare": {
+    "action": "Compare letters…",
+    "compared": "Letters compared on this computer",
+    "with": "Compare letters with {{computer}}…",
+    "title": "Compare the letters with {{computer}}",
+    "body": "On {{computer}}, open Settings > Profiles and choose to compare letters with this computer. Both have to show the same ones.",
+    "bodyPhone": "Open the app on {{computer}}: for this computer, it has to show the same letters.",
+    "why": "It is done once on each of the two. Until then, neither gives the other the new keys when the ones of a profile change, and neither accepts orders from the other.",
+    "whyPhone": "Until then, the phone does not get the new keys when this computer changes the ones of a profile, and this computer accepts no orders from it.",
+    "differ": "If they are not the same, do not go on: someone could be getting in the middle. Remove {{computer}} from your account.",
+    "later": "Not now"
+  },
   "computers": {
     "title": "Your computers",
     "here": "This computer",
@@ -100,13 +115,31 @@
     "remove": "Remove",
     "removeTitle": "Remove {{computer}}?",
     "removeBody": "It stops receiving changes and cannot open your profiles again unless you let it in. The projects it has stay on it.",
-    "removeCode": "If the recovery code was created on it, that code stops working: create another."
+    "removeCode": "The recovery code you kept stops working. You get the new one right after.",
+    "removeKeys": "It stops receiving changes and the keys of your profiles change: nothing written from now on opens there.",
+    "staysThere": "What it had already downloaded stays on it, and so do its projects.",
+    "sameKeys": "The keys of your profiles do not change, because this cloud does not know how to yet: whoever has a copy of its keys and reached what the cloud keeps could go on reading it.",
+    "removeCodeOf": "If the recovery code was created on it, that code stops working and you get another right after."
+  },
+  "phones": {
+    "card": "Your phones",
+    "waitingTitle": "A phone wants to come in",
+    "waitingBody": "It signed in with your account.",
+    "look": "Let it in…",
+    "title": "Let {{phone}} in?",
+    "reads": "It will be able to read every project and every mission of all your profiles.",
+    "keys": "Its keys only read. That is why the profiles that still have their first keys change them now, and from then on they need this version of Specrails or a newer one on your computers.",
+    "replaces": "It replaces",
+    "replacesNone": "None",
+    "replacesHint": "The other one is removed as soon as this one is in: the keys change, and the recovery code with them if you have one.",
+    "noLetters": "Open the app on that phone to see the letters.",
+    "renameTitle": "Rename the phone"
   },
   "untrusted": {
-    "title": "Computers to look at",
-    "other_key": "The cloud gives a different key for this computer than the one you checked. That should not happen, and Specrails gives it nothing. Remove it; if it is yours, sign in there again and let it in.",
-    "removed": "You removed this computer and the cloud has it again. Specrails gives it nothing and is removing it again. You do not have to do anything.",
-    "unknown": "It is in your account and none of your other computers has said who let it in. It cannot read anything from here. If you do not recognize it, remove it."
+    "title": "Computers and phones to look at",
+    "other_key": "The cloud gives a different key for it than the one you checked. That should not happen, and Specrails gives it nothing. Remove it; if it is yours, sign in there again and let it in.",
+    "removed": "You removed it and the cloud has it again. Specrails gives it nothing and is removing it again. You do not have to do anything.",
+    "unknown": "It is in your account and nobody has compared its letters on this computer, so this one gives it nothing. If it is yours, compare them; if you do not recognize it, remove it."
   },
   "recovery": {
     "title": "Recovery code",
@@ -121,7 +154,40 @@
     "warning": "It is shown only this time and nobody can recover it for you. Keep it where you keep your passwords.",
     "copy": "Copy",
     "copied": "Copied",
-    "kept": "I have kept it"
+    "kept": "I have kept it",
+    "renew": "A computer or a phone that was removed knew something of this code. Replace it with another one."
+  },
+  "keys": {
+    "card": "Keys of your profiles",
+    "cardBody": "They open what is in the cloud. They change by themselves when you remove a computer or a phone, so that nothing written afterwards opens there.",
+    "kept": "Removed without changing the keys, so they could still open what is written: {{names}}. Change the keys now to end that.",
+    "action": "Change the keys now…",
+    "title": "Change the keys now?",
+    "body": "What is written from now on only opens on the computers and phones whose letters you compared on this computer. The recovery code goes on working.",
+    "oneTitle": "Change the keys of {{profile}}?",
+    "oneBody": "They change from the ones this computer has. What was written with the ones it was never given waits for a computer that has it.",
+    "confirm": "Change the keys",
+    "changed": "The keys of your profiles are new ones now.",
+    "changedOne": "The keys of {{profile}} are new ones now.",
+    "without": "Their letters were not compared on this computer, so they do not get the new keys until you compare them: {{names}}.",
+    "stops": "They may have an earlier version of Specrails, which stops at your profiles until you update it: {{names}}."
+  },
+  "goOn": {
+    "action": "Go on without it…",
+    "title": "Go on without what is missing?",
+    "body": "{{profile}} goes on here without what was written with earlier keys and never reached this computer. If a computer that has it opens Specrails later, it arrives then.",
+    "confirm": "Go on without it"
+  },
+  "unopened": {
+    "body_one": "{{count}} thing in the cloud does not open and is not used here.",
+    "body_other": "{{count}} things in the cloud do not open and are not used here.",
+    "known_one": "This computer has {{count}} of them as it was before.",
+    "known_other": "This computer has {{count}} of them as they were before.",
+    "new": "This computer never had any of it.",
+    "action": "Put back what this computer has…",
+    "title": "Put back what this computer has?",
+    "confirmBody": "It takes the place, for all your computers, of what does not open in the cloud. If another computer has something newer, you will be told there.",
+    "confirm": "Put it back"
   },
   "profiles": {
     "locked": "Profile with no access",
@@ -306,6 +372,9 @@
     "unusable": "Some of what is saved in the cloud is not valid and is not used here: {{items}}. What was on this computer stays as it was.",
     "unusableBy": "Some of what {{computer}} saved in the cloud is not valid and is not used here: {{items}}. What was on this computer stays as it was.",
     "andMore": "{{names}} and {{more}} more",
+    "unopened": "Some of what the cloud has in {{profile}} does not open and is not used here: {{items}}. What was on this computer stays as it was.",
+    "unopenedNew_one": "{{count}} thing in {{profile}} does not open in the cloud and is not used here. This computer never had it.",
+    "unopenedNew_other": "{{count}} things in {{profile}} do not open in the cloud and are not used here. This computer never had them.",
     "order": "Asked from {{computer}}: {{what}}.",
     "orderPhone": "Asked from your phone {{computer}}: {{what}}."
   },
@@ -371,13 +440,6 @@
     "acceptCommands": "A launch from there also accepts here the commands of the project that you had accepted there.",
     "acceptNever": "From there nothing can be merged, and no setting, rule or limit can be changed.",
     "acceptConfirm": "Accept its orders",
-    "compare": {
-      "action": "Compare letters…",
-      "title": "Compare the letters with {{computer}}",
-      "body": "On {{computer}}, open Settings > Profiles and choose to compare letters with this computer. Both have to show the same ones.",
-      "differ": "If they are not the same, do not go on: someone could be getting in the middle. Remove {{computer}} from your computers.",
-      "compared": "Letters compared on this computer"
-    },
     "history": {
       "title": "What was asked between computers",
       "body": "Of the last 90 days. What a message said is not kept.",
@@ -552,6 +614,7 @@
     "recovery_damaged": "The code is right, but what the cloud keeps for it is damaged and it no longer opens anything. Let this computer in from another one, and then create a new code.",
     "profile_exists": "You already have a profile with that name.",
     "too_many_profiles": "You cannot have more profiles. Delete one to create another.",
+    "too_many_phones": "This account already has as many phones as it can have. Remove one you no longer use and try again.",
     "already_shared": "That project is already in a profile.",
     "other_repository": "That folder is a different project. It has to be a copy of this repository:",
     "clone_failed": "The repository could not be cloned.",
@@ -560,6 +623,10 @@
     "cannot_choose": "That text no longer has a place to go back to. You can copy it and close the change.",
     "opening": "Another profile is being opened on this computer. Try again when it ends.",
     "spec": "This Spec does not accept that change now.",
+    "keys_unsupported": "This cloud does not know how to change the keys yet.",
+    "no_key": "This computer never had the keys of that profile. Compare letters with a computer that has them.",
+    "keys_busy": "The keys could not be changed because your other computers kept writing meanwhile. Nothing was lost: try again in a moment.",
+    "only_key_there": "It is the only one that can open one of your profiles, so it has not been removed. Open Specrails on it so that it gives its keys to this computer, or delete that profile, and try again.",
     "not_compared": "First compare the letters of both computers, in Settings > Profiles.",
     "not_yet": "The cloud does not carry orders between computers yet.",
     "nothing_asked": "It has changed since you looked at it. Look again, and ask once more if you still want it.",

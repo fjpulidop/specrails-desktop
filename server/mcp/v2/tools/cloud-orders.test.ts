@@ -192,11 +192,14 @@ describe('what cannot be asked', () => {
 })
 
 describe('the letters of two computers that are in', () => {
-  it('are typed by the person, and compared only on their yes', async () => {
+  beforeEach(() => { const view = askableView(); cloud.view = { ...view, computers: view.computers.map((item) => (item.id === BEA ? { ...item, compared: undefined, compare: 'QRST-7788' } : item)) } })
+  it('are typed by the person, and compared only on their yes, which says that orders hang from them', async () => {
     form.replies = [{ type: 'QRST-7788' }, 'yes']
-    expect((await ask(form.client, { op: 'compare', computer: 'Tower' })).ok).toBe(true)
-    expect(form.asked[0]).toContain('This computer shows QRST-7788 for Tower')
-    expect(form.asked[1]).toContain('Notes that the person compared the letters of Tower')
+    const { ok, summary } = await ask(form.client, { op: 'compare', computer: 'Tower' })
+    expect(ok).toBe(true)
+    expect(form.asked[0]).toContain('This computer shows QRST-7788 for «Tower»')
+    expect(form.asked[1]).toContain('each can accept orders from the other once the person turns it on there')
+    expect(summary).toContain('Each one accepts orders from the other only once the person turns it on there')
     expect(cloud.calls).toEqual([['compare', BEA, 'QRST-7788']])
   })
   it('never reach the conversation, and wrong ones stop there', async () => {

@@ -90,6 +90,18 @@ export function addAskedToClaims(db: DbInstance): void {
   `)
 }
 
+/** The one after: `cloud_aside` (see `StoredAside`). */
+export const CLOUD_ASIDE_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS cloud_aside (
+    profile_id TEXT NOT NULL REFERENCES cloud_profiles(id) ON DELETE CASCADE,
+    record_id TEXT NOT NULL,
+    rev INTEGER NOT NULL,
+    changed_at INTEGER NOT NULL,
+    why TEXT NOT NULL,
+    PRIMARY KEY (profile_id, record_id)
+  );
+`
+
 export interface StoredProfile { id: string; position: number; format: number; seq: number; /** Goes with `seq`: which past that number is of. */ tag: string | null; /** What is known of it is not enough to go on from there: it is read from the beginning next time. */ whole: boolean; syncedAt: string | null }
 /** By computer, the mark of the last thing it wrote that a content comes from. What is written over something has all of its marks, or later ones; what is written beside it does not. */
 export type Writes = Record<string, number>
@@ -127,8 +139,14 @@ export interface StoredClaim {
   /** This computer asked for it, or started here what it is about. Written before asking, and gone once it is given back or somebody else has it. Null: known from before this was written down (`askedFor` in `turns.ts`). */
   asked: boolean | null
 }
-/** Sent as it is until the server answers, with the same `changeId`, so that a lost answer never writes anything twice. */
-export interface OutboxBatch { changeId: string; format: number; epochs: Record<string, number>; documents: Array<{ name: string; recordId: string; rev: number; content: Json; claim: string | null; writes: Writes }> }
+/**
+ * A record of the cloud, as it is there now, that is not used here. What is known of its document is not what that one says, but what this computer
+ * had before. `unopened`: it does not open, or is not what it says. `older`: it was written with earlier keys, and this computer never had it.
+ * `shape`: it opens, and what it says has not the shape it should (`shapes.ts`).
+ */
+export interface StoredAside { recordId: string; rev: number; changedAt: number; why: 'unopened' | 'older' | 'shape' }
+/** Sent as it is until the server answers, with the same `changeId`, so that a lost answer never writes anything twice. `keyId`: the keys it was made for. Absent: the first one. */
+export interface OutboxBatch { changeId: string; format: number; keyId?: string; epochs: Record<string, number>; documents: Array<{ name: string; recordId: string; rev: number; content: Json; claim: string | null; writes: Writes }> }
 /** Of a project of this computer, whatever became of it in the cloud. `projectId` null: the preferences of the app. */
 export interface StoredConflict { id: string; projectId: string | null; name: LocalName; conflict: MergeConflict; at: string }
 export interface StoredProject { id: string; profileId: string; projectId: string | null; /** The highest revision of its board seen here. */ revision?: number; /** It has just been put in the cloud: all that is under way in it is this computer's. */ adopt?: boolean }
@@ -213,6 +231,15 @@ export function createCloudStore(db: DbInstance) {
         ON CONFLICT (profile_id, name) DO UPDATE SET record_id = excluded.record_id, rev = excluded.rev, changed_at = excluded.changed_at, content = excluded.content, applied = excluded.applied, ground = excluded.ground, owed = excluded.owed, fresh = excluded.fresh, writes = excluded.writes`)
         .run(profileId, document.name, document.recordId, document.rev, document.changedAt, JSON.stringify(document.content), document.applied ? 1 : 0, document.applied || document.ground === undefined ? null : JSON.stringify(document.ground), document.owed ? 1 : 0, document.fresh ? 1 : 0, JSON.stringify(document.writes))
     },
+    /** As if they had never been known. */
+    forgetDocuments: (profileId: string, prefixes: string[]): void => { const under = beginning(prefixes); db.prepare(`DELETE FROM cloud_documents WHERE profile_id = ? AND ${under.sql}`).run(profileId, ...under.values) },
+
+    // What is not used
+    asides: (profileId: string): StoredAside[] => (db.prepare('SELECT * FROM cloud_aside WHERE profile_id = ?').all(profileId) as Array<{ record_id: string; rev: number; changed_at: number; why: StoredAside['why'] }>).map(row => ({ recordId: row.record_id, rev: row.rev, changedAt: row.changed_at, why: row.why })),
+    aside: (profileId: string, recordId: string): StoredAside | undefined => { const row = db.prepare('SELECT * FROM cloud_aside WHERE profile_id = ? AND record_id = ?').get(profileId, recordId) as { rev: number; changed_at: number; why: StoredAside['why'] } | undefined; return row && { recordId, rev: row.rev, changedAt: row.changed_at, why: row.why } },
+    saveAside: (profileId: string, { recordId, rev, changedAt, why }: StoredAside): void => { db.prepare('INSERT OR REPLACE INTO cloud_aside (profile_id, record_id, rev, changed_at, why) VALUES (?, ?, ?, ?, ?)').run(profileId, recordId, rev, changedAt, why) },
+    forgetAside: (profileId: string, recordId: string): void => { db.prepare('DELETE FROM cloud_aside WHERE profile_id = ? AND record_id = ?').run(profileId, recordId) },
+
     /** The project is no longer open here: what the cloud has stays known, for when it is opened again. By then nothing is in common for sure. */
     unapply: (profileId: string, prefixes: string[]): void => { const under = beginning(prefixes); db.prepare(`UPDATE cloud_documents SET applied = 0, ground = NULL WHERE profile_id = ? AND ${under.sql}`).run(profileId, ...under.values) },
 

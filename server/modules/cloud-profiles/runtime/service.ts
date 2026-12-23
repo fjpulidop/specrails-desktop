@@ -16,7 +16,7 @@ import { progressOn, whatItDid } from '../../specs/domain/spec-progress'
 import { GONE_AFTER_MS, SYNC_INTERVAL_MS, documentName, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ComesWithMission, type ConflictView, type DocumentKind, type Json, type JsonObject, type MissionAsk, type LocalName, type MissingView, type MissionDocument, type OpeningPlan, type OrderRequest, type OrderView, type ProfileView, type ProjectMeta, type SpecDocument, type SyncProblem, type ToldToCome } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
 import { wrongIn } from '../domain/shapes'
-import { CloudRefusal, CloudUnreachable, type CloudApi, type Computers, type MissionAway, type MissionHomes, type ProjectComputers, type ProjectFiles } from '../ports'
+import { CloudRefusal, CloudUnreachable, type CloudApi, type Computers, type MissionAway, type MissionHomes, type ProjectComputers, type ProjectFiles, type ReadUntil } from '../ports'
 import type { CloneFolders } from './clone-folders'
 import { NoPlace, createConflicts } from './conflicts'
 import { createComputerDocuments } from './computer-documents'
@@ -74,6 +74,8 @@ export interface CloudProfilesDeps {
   missions: MissionHomes
   /** What the app does for what is asked of this computer from another one, or from a phone. */
   orders: OrderHost
+  /** Whether another computer of the account is known to have a Specrails at least as new as the first one whose keys change. False when nobody has said. */
+  runsThisVersion(id: string): boolean
   /** Somebody is looking: changes are looked for more often. */
   watched(): boolean
   changed(view: CloudView): void
@@ -94,6 +96,8 @@ const REFRESH_MS = 60_000
 const UNKNOWN_MS = 10 * 60_000
 /** Closing does not wait for a server that does not answer: a round can be cut anywhere. */
 const STOP_MS = 3_000
+/** Keys change over what was read a moment ago. Others that write at the same time make it start again, and with several of them it settles in two or three. */
+const KEY_TRIES = 5
 
 /** The server cannot be reached, or cannot attend to anybody now. */
 const isAway = (error: unknown): boolean => error instanceof CloudUnreachable || (error instanceof CloudRefusal && error.status >= 500) || (error instanceof OwnershipError && error.code === 'cloud-offline')
@@ -124,6 +128,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       if (items.length && told.length < RECENT_KEPT) settings.set(RECENT, JSON.stringify([{ ...notice, items: [...told, ...items] }, ...recent().filter(other => !isOne(other))].slice(0, RECENT_KEPT)))
       return
     }
+    // It says everything there is now in that profile: the one of before is this one.
+    if (notice.code === 'unopened') { settings.set(RECENT, JSON.stringify([notice, ...recent().filter(other => other.code !== 'unopened' || other.name !== notice.name)].slice(0, RECENT_KEPT))); return }
     if (notice.code !== 'missions_out' || !recent().some(other => other.code === notice.code && other.why === notice.why && other.name === notice.name && other.projectId === notice.projectId)) note(notice)
   }
   /** Who this computer was in the account before signing in again. Not what came with the files of another computer: that one may be working. */
@@ -233,6 +239,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     return [...waiting.values()].some(since => Math.abs(at() - since) < PAIRING_MS)
   }
 
+  /** What this computer has of a profile. Undefined: something stops it from having all of it. */
+  const readUntil = (id: string): ReadUntil | undefined => { const known = store.profile(id); return known && !sync.problemOf(id) ? { seq: known.seq, tag: known.tag } : undefined }
   type Standing = { id: string; seq: number; tag: string | null }
   /** The mark of the mailbox when the profiles were asked about. Undefined: it is not known, and the mailbox is looked at. */
   let mail: string | null | undefined
@@ -241,15 +249,16 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     // Whatever way the clock jumps, it is not waited for.
     if (!isIn() || refreshedAt === null || Math.abs(at() - refreshedAt) > REFRESH_MS || isPairing()) return null
     try {
-      const there = await deps.api.profiles(mark => { mail = mark }), known = store.profiles()
-      return there.length === known.length && there.every(profile => known.some(({ id }) => id === profile.id)) ? there : null
+      const there = await deps.api.profiles(mark => { mail = mark }), known = store.profiles(), held = session.profiles()
+      // With other keys, they are looked for at once.
+      return there.length === known.length && there.every(profile => known.some(({ id }) => id === profile.id) && held.some(({ id, keyId }) => id === profile.id && keyId === profile.keyId)) ? there : null
     } catch (error) { if (error instanceof CloudRefusal) return null; throw error }
   }
   async function everything(): Promise<Standing[]> {
     // Before asking: what is done meanwhile asks for another one.
     refreshedAt = at()
     mail = undefined
-    try { await session.refresh() } catch (error) { refreshedAt = null; throw error }
+    try { await session.refresh(readUntil) } catch (error) { refreshedAt = null; throw error }
     if (!isIn()) return []
     await noteProfiles()
     return session.profiles()
@@ -282,7 +291,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
         away = true
         for (const { id } of isIn() ? store.profiles() : []) await sync.measure(id)
       } else if (isAboutSession(error)) { refreshedAt = null; await session.refresh().catch(() => undefined) }
-      else failure = error instanceof CloudRefusal ? { code: 'server', detail: error.code } : { code: 'local', detail: messageOf(error) }
+      else failure = error instanceof CloudRefusal ? error.code === 'older_cloud' ? { code: error.code } : { code: 'server', detail: error.code } : { code: 'local', detail: messageOf(error) }
       return
     } finally { settleMissions(); announce() }
     conflicts.forgetSettled()
@@ -337,8 +346,15 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       const state = away || unreached.has(id) ? 'offline' : problem || open.some(({ projectId }) => profileOf(projectId) === id) ? 'attention'
         // What has just changed here is not in the cloud until a round has taken it.
         : running.has(id) || pending || sync.needsRound(id, profile) ? 'syncing' : 'synced'
-      return { id, name, sync: { state, at: profile.syncedAt, pending, ...(problem ? { problem } : {}) } }
+      const { all: count, known } = sync.unopened(id)
+      return { id, name, sync: { state, at: profile.syncedAt, pending, ...(problem ? { problem } : {}), ...(count ? { unopened: { count, known } } : {}) } }
     })
+  }
+  /** Who would stop, for all that is known, if the keys changed now. Those that knew only the first one have already stopped at the others. */
+  function stops(): Array<{ id: string; name: string }> {
+    if (!session.profiles().some(({ name, keyId }) => name !== null && keyId === null)) return []
+    const { computers, keys } = session.view()
+    return computers.filter(({ id, here, phone, state: listed }) => !here && !phone && listed === 'approved' && !keys?.without.some(other => other.id === id) && !deps.runsThisVersion(id)).map(({ id, name }) => ({ id, name }))
   }
   function projectViews(): CloudProjectView[] {
     return store.projects().map(project => {
@@ -361,7 +377,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     .filter(({ why, since }) => why !== 'unknown' || (Math.abs(at() - Date.parse(since)) >= UNKNOWN_MS && profiles.some(({ name }) => name !== null)))
     .map(({ id, name, why }) => ({ id, name, why }))
   function view(): CloudView {
-    const inside = isIn(), account = session.view()
+    const inside = isIn(), { keys, ...who } = session.view(), account = { ...who, ...(keys && { keys: { ...keys, stops: stops() } }) }
     if (!inside) return { enabled: true, ...account, untrusted: [], profiles: [], active: 'local', projects: [], opening: null, builds: [], orders: { ready: false, from: [], sent: [] }, conflicts: [], recent: [] }
     // Until the person chooses: where their projects are. A computer that has just been let in has none of its own.
     const open = conflicts.views(), profiles = profileViews(open), active = settings.get(ACTIVE) ?? (projects.ids().some(id => !store.projectOf(id)) ? 'local' : profiles[0]?.id ?? 'local')
@@ -400,6 +416,32 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     const problem = await sync.upToDate(profileId, cloudProjectId)
     if (problem) throw refusalFor(problem)
   }
+  /**
+   * Keys change over everything that was written until now, once it is here: what arrives sealed with earlier ones after that is only believed
+   * by whoever already had it. A profile that cannot be brought now does not stop the others, nor whoever has to go from going.
+   */
+  async function overWhatThereIs(work: (read: ReadonlyMap<string, ReadUntil>) => Promise<void>): Promise<void> {
+    for (let time = 1; ; time++) {
+      const read = new Map<string, ReadUntil>()
+      for (const { id, name } of session.profiles()) if (name !== null && session.standing(id) !== 'waiting') {
+        await sync.sync(id)
+        const until = readUntil(id)
+        if (until) read.set(id, until)
+      }
+      try { return await work(read) } catch (error) {
+        if (!(error instanceof CloudRefusal) || !['keys_changed', 'envelopes_missing', 'key_changed'].includes(error.code)) throw error
+        if (time === KEY_TRIES) throw new CloudError('keys_busy')
+        // Somebody wrote meanwhile, changed them, or has just come in.
+        await session.refresh()
+        needIn()
+        await noteProfiles()
+      }
+    }
+  }
+  /** One of the profiles, whose way out the person chooses. */
+  const inProfile = (id: string, what: string, work: () => Promise<unknown>): Promise<void> => once(`${what} ${id}`, async () => { needIn(); if (!store.profile(id)) throw new CloudError('not_found'); await work() })
+  const computerNamed = (id: string): CloudView['computers'][number] | undefined => session.view().computers.find(computer => computer.id === id)
+
   /** One word for what it is: what the server could not do is not a no. */
   const refusalFor = (problem: SyncProblem): CloudError => problem.detail === 'not_found' ? new CloudError('not_found') : problem.code === 'server' ? new CloudError('server', problem.detail) : new CloudError('refused', problem.code)
 
@@ -709,8 +751,15 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       try { if (isIn() && !away) { leaving = true; await run() } await session.signOut({ force }) } finally { leaving = false }
     }),
     confirmApprover: (id: string, letters: string): Promise<void> => done(() => letIn(session.confirmApprover(id, asShown(letters, session.view().approvers.find(approver => approver.id === id)?.letters)))),
-    compare: (id: string, letters: string): Promise<void> => done(() => session.compare(id, asShown(letters, session.view().computers.find(computer => computer.id === id)?.compare))),
-    approve: (id: string, letters: string): Promise<void> => done(() => session.approve(id, asShown(letters, session.view().computers.find(computer => computer.id === id)?.letters))),
+    compare: (id: string, letters: string): Promise<void> => done(() => session.compare(id, asShown(letters, computerNamed(id)?.compare))),
+    /** A phone is given keys that do not let it write: the profiles that still have the first one change it before. */
+    approve: (id: string, letters: string): Promise<void> => done(async () => {
+      const computer = computerNamed(id), read = asShown(letters, computer?.letters)
+      if (!computer?.phone) return session.approve(id, read)
+      if (read !== computer.letters) throw new CloudError('letters_differ')
+      await overWhatThereIs(until => session.approve(id, read, until))
+      await noteProfiles()
+    }),
     /** What is asked between the computers of the person (`orders.ts`). */
     orders: {
       send: (request: OrderRequest): Promise<OrderView> => { needIn(); return orders.send(request).finally(announce) },
@@ -725,7 +774,28 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     /** The version of Specrails of another computer, as it said it last. Null: one from before it was said. */
     versionOf: said.versionOf,
     renameComputer: (id: string, name: string): Promise<void> => done(() => session.renameDevice(id, name)),
-    removeComputer: (id: string): Promise<void> => done(() => session.removeDevice(id)),
+    /** A computer or a phone. Where the server knows how to, the keys of the profiles change with it. */
+    removeComputer: (id: string): Promise<void> => once(`remove ${id}`, async () => {
+      needIn()
+      // One that waits was given nothing.
+      const changes = !!session.view().keys && computerNamed(id)?.state !== 'pending'
+      try { await (changes ? overWhatThereIs(read => session.removeDevice(id, read)) : session.removeDevice(id)) } catch (error) {
+        throw error instanceof CloudRefusal && error.code === 'only_key' ? new CloudError('only_key_there', session.computerName(id)) : error
+      }
+      if (isIn()) await noteProfiles()
+    }),
+    /** Other keys, for the computers and phones that are in and whose letters were compared here. `profileId`: only of that one, from the ones that this computer has. */
+    changeKeys: (profileId?: string): Promise<void> => once(`change keys ${profileId ?? ''}`, async () => {
+      needIn()
+      if (!session.view().keys) throw new CloudError('keys_unsupported')
+      if (profileId !== undefined && !store.profile(profileId)) throw new CloudError('not_found')
+      await overWhatThereIs(read => session.changeKeys(read, profileId))
+      await noteProfiles()
+    }),
+    /** What somebody wrote with earlier keys and this computer never had is not waited for any more. */
+    goOnWithout: (profileId: string): Promise<void> => inProfile(profileId, 'go on', () => sync.goOnWithout(profileId)),
+    /** What this computer has goes up again where the cloud has something that does not open. */
+    writeOver: (profileId: string): Promise<void> => inProfile(profileId, 'write over', () => sync.writeOver(profileId)),
     createRecovery: (): Promise<string> => done(() => { needIn(); return session.createRecovery() }),
     recoveryKept: (code: string): Promise<void> => done(() => { needIn(); return session.recoveryKept(code) }),
     useRecovery: (code: string): Promise<void> => done(() => letIn(session.useRecovery(code))),

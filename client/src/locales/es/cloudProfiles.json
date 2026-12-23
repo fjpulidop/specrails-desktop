@@ -33,6 +33,9 @@
     "server": "La nube ha respondido algo inesperado. Specrails lo sigue intentando.",
     "local": "Algunos archivos de este ordenador no se han podido leer o escribir. Revisa el disco y la carpeta del proyecto.",
     "number": "Otro ordenador usó uno de los números de aquí para otra cosa, y lo que hay en este ordenador está en marcha. Cuando se termine o se cierre, recibe otro número por sí solo.",
+    "waiting_key": "Las claves de este perfil cambiaron en otro ordenador, y este no ha recibido las nuevas porque nunca se compararon las letras de los dos. Aquí no sube ni llega nada hasta que las compares o cambies las claves desde aquí.",
+    "waiting_seal": "Hay algo en este perfil que se escribió con claves anteriores y que nunca llegó a este ordenador. Espera a uno de tus ordenadores que lo tenga. Si ya no lo tiene ninguno, sigue sin ello.",
+    "older_cloud": "La nube sabía cambiar las claves de tus perfiles y ahora dice que no sabe. No sube ni llega nada hasta que vuelva a saber, para que ningún ordenador ni teléfono que hayas quitado pueda leer lo que escribes. Lo que hagas se queda en este ordenador.",
     "named": {
       "too_large": "{{name}} es demasiado grande para la nube. Se queda en este ordenador; todo lo demás sigue como siempre.",
       "full": "Este perfil está lleno y {{name}} no cabe. Se queda en este ordenador hasta que quites algún proyecto del perfil.",
@@ -44,7 +47,7 @@
   "account": {
     "title": "Cuenta en la nube",
     "what": "Entra para trabajar en los mismos proyectos desde varios ordenadores: sus Specs, sus cadenas, sus misiones y sus ajustes van contigo.",
-    "private": "Todo se cifra en este ordenador antes de salir y solo tus ordenadores pueden leerlo. También van contigo tus preferencias de la app (tema, idioma, límites). Un proyecto que no pongas en un perfil se queda solo aquí.",
+    "private": "Todo se cifra en este ordenador antes de salir y solo pueden leerlo los ordenadores y teléfonos que dejas entrar. También van contigo tus preferencias de la app (tema, idioma, límites). Un proyecto que no pongas en un perfil se queda solo aquí.",
     "signIn": "Entrar con GitHub",
     "openAgain": "Abrir otra vez el navegador",
     "waitingBrowser": "Termina de entrar en tu navegador",
@@ -90,6 +93,18 @@
     "letIn": "Son las mismas: dejarle entrar",
     "refuse": "No lo reconozco"
   },
+  "compare": {
+    "action": "Comparar letras…",
+    "compared": "Letras comparadas en este ordenador",
+    "with": "Comparar letras con {{computer}}…",
+    "title": "Comparar las letras con {{computer}}",
+    "body": "En {{computer}}, abre Ajustes > Perfiles y elige comparar letras con este ordenador. Los dos tienen que mostrar las mismas.",
+    "bodyPhone": "Abre la app en {{computer}}: para este ordenador tiene que enseñar las mismas letras.",
+    "why": "Se hace una vez en cada uno de los dos. Hasta entonces, ninguno le da al otro las claves nuevas cuando cambian las de un perfil, y ninguno acepta órdenes del otro.",
+    "whyPhone": "Hasta entonces, el teléfono no recibirá las claves nuevas cuando este ordenador cambie las de un perfil, y este ordenador no aceptará órdenes suyas.",
+    "differ": "Si no son las mismas, no sigas: alguien podría estar en medio. Quita {{computer}} de tu cuenta.",
+    "later": "Ahora no"
+  },
   "computers": {
     "title": "Tus ordenadores",
     "here": "Este ordenador",
@@ -100,13 +115,31 @@
     "remove": "Quitar",
     "removeTitle": "¿Quitar {{computer}}?",
     "removeBody": "Deja de recibir cambios y no podrá volver a abrir tus perfiles si no le dejas entrar. Los proyectos que tiene se quedan en él.",
-    "removeCode": "Si el código de recuperación se creó en él, deja de servir: crea otro."
+    "removeCode": "El código de recuperación que guardaste deja de servir. Recibes el nuevo justo después.",
+    "removeKeys": "Deja de recibir cambios y las claves de tus perfiles cambian: nada de lo que se escriba desde ahora se abre en él.",
+    "staysThere": "Lo que ya se había descargado se queda en él, y sus proyectos también.",
+    "sameKeys": "Las claves de tus perfiles no cambian, porque esta nube todavía no sabe hacerlo: quien tenga una copia de sus claves y llegara a lo que guarda la nube podría seguir leyéndolo.",
+    "removeCodeOf": "Si el código de recuperación se creó en él, deja de servir y recibes otro justo después."
+  },
+  "phones": {
+    "card": "Tus teléfonos",
+    "waitingTitle": "Un teléfono quiere entrar",
+    "waitingBody": "Ha iniciado sesión con tu cuenta.",
+    "look": "Dejarle entrar…",
+    "title": "¿Dejar entrar a {{phone}}?",
+    "reads": "Podrá leer todos los proyectos y todas las misiones de todos tus perfiles.",
+    "keys": "Sus claves solo sirven para leer. Por eso los perfiles que aún tienen sus primeras claves las cambian ahora, y desde entonces necesitan esta versión de Specrails o una más nueva en tus ordenadores.",
+    "replaces": "Sustituye a",
+    "replacesNone": "Ninguno",
+    "replacesHint": "El otro se quita en cuanto entre este: cambian las claves y, si tienes código de recuperación, también el código.",
+    "noLetters": "Abre la app en ese teléfono para ver las letras.",
+    "renameTitle": "Cambiar el nombre del teléfono"
   },
   "untrusted": {
-    "title": "Ordenadores que conviene mirar",
-    "other_key": "La nube da para este ordenador una clave distinta de la que comprobaste. No debería pasar, y Specrails no le da nada. Quítalo; si es tuyo, entra otra vez desde él y déjale pasar.",
-    "removed": "Quitaste este ordenador y la nube lo tiene otra vez. Specrails no le da nada y lo está quitando de nuevo. No tienes que hacer nada.",
-    "unknown": "Está en tu cuenta y ninguno de tus otros ordenadores ha dicho quién le dejó entrar. No puede leer nada de aquí. Si no lo reconoces, quítalo."
+    "title": "Ordenadores y teléfonos que conviene mirar",
+    "other_key": "La nube da para él una clave distinta de la que comprobaste. No debería pasar, y Specrails no le da nada. Quítalo; si es tuyo, entra otra vez desde él y déjale pasar.",
+    "removed": "Lo quitaste y la nube lo tiene otra vez. Specrails no le da nada y lo está quitando de nuevo. No tienes que hacer nada.",
+    "unknown": "Está en tu cuenta y nadie ha comparado sus letras en este ordenador, así que este no le da nada. Si es tuyo, compáralas; si no lo reconoces, quítalo."
   },
   "recovery": {
     "title": "Código de recuperación",
@@ -121,7 +154,40 @@
     "warning": "Solo se enseña esta vez y nadie puede recuperarlo por ti. Guárdalo donde guardas tus contraseñas.",
     "copy": "Copiar",
     "copied": "Copiado",
-    "kept": "Lo he guardado"
+    "kept": "Lo he guardado",
+    "renew": "Un ordenador o un teléfono que se quitó sabía algo de este código. Cámbialo por otro."
+  },
+  "keys": {
+    "card": "Claves de tus perfiles",
+    "cardBody": "Abren lo que hay en la nube. Cambian solas cuando quitas un ordenador o un teléfono, para que nada de lo que se escriba después se abra en él.",
+    "kept": "Se quitaron sin cambiar las claves, así que aún podrían abrir lo que se escribe: {{names}}. Cambia las claves ahora para evitarlo.",
+    "action": "Cambiar las claves ahora…",
+    "title": "¿Cambiar las claves ahora?",
+    "body": "Lo que se escriba desde ahora solo se abre en los ordenadores y teléfonos cuyas letras has comparado en este ordenador. El código de recuperación sigue sirviendo.",
+    "oneTitle": "¿Cambiar las claves de {{profile}}?",
+    "oneBody": "Cambian a partir de las que tiene este ordenador. Lo que se escribió con las que nunca recibió espera a un ordenador que lo tenga.",
+    "confirm": "Cambiar las claves",
+    "changed": "Las claves de tus perfiles ya son nuevas.",
+    "changedOne": "Las claves de {{profile}} ya son nuevas.",
+    "without": "No se han comparado sus letras en este ordenador, así que no reciben las claves nuevas hasta que las compares: {{names}}.",
+    "stops": "Puede que tengan una versión anterior de Specrails, que se detiene en tus perfiles hasta que la actualices: {{names}}."
+  },
+  "goOn": {
+    "action": "Seguir sin ello…",
+    "title": "¿Seguir sin lo que falta?",
+    "body": "{{profile}} sigue aquí sin lo que se escribió con claves anteriores y nunca llegó a este ordenador. Si más tarde se abre Specrails en un ordenador que lo tiene, llegará entonces.",
+    "confirm": "Seguir sin ello"
+  },
+  "unopened": {
+    "body_one": "Hay {{count}} cosa en la nube que no se abre y no se usa aquí.",
+    "body_other": "Hay {{count}} cosas en la nube que no se abren y no se usan aquí.",
+    "known_one": "Este ordenador tiene {{count}} de ellas como estaba antes.",
+    "known_other": "Este ordenador tiene {{count}} de ellas como estaban antes.",
+    "new": "Este ordenador nunca tuvo nada de eso.",
+    "action": "Volver a poner lo que hay aquí…",
+    "title": "¿Volver a poner lo que hay en este ordenador?",
+    "confirmBody": "Ocupa, para todos tus ordenadores, el lugar de lo que no se abre en la nube. Si otro ordenador tiene algo más nuevo, te avisará allí.",
+    "confirm": "Volver a ponerlo"
   },
   "profiles": {
     "locked": "Perfil sin acceso",
@@ -306,6 +372,9 @@
     "unusable": "Parte de lo que hay guardado en la nube no es válido y no se usa aquí: {{items}}. Lo que había en este ordenador sigue como estaba.",
     "unusableBy": "Parte de lo que {{computer}} ha guardado en la nube no es válido y no se usa aquí: {{items}}. Lo que había en este ordenador sigue como estaba.",
     "andMore": "{{names}} y {{more}} más",
+    "unopened": "Parte de lo que hay en la nube en {{profile}} no se abre y no se usa aquí: {{items}}. Lo que había en este ordenador sigue como estaba.",
+    "unopenedNew_one": "Hay {{count}} cosa de {{profile}} que no se abre en la nube y no se usa aquí. Este ordenador nunca la tuvo.",
+    "unopenedNew_other": "Hay {{count}} cosas de {{profile}} que no se abren en la nube y no se usan aquí. Este ordenador nunca las tuvo.",
     "order": "Pedido desde {{computer}}: {{what}}.",
     "orderPhone": "Pedido desde tu teléfono {{computer}}: {{what}}."
   },
@@ -371,13 +440,6 @@
     "acceptCommands": "Al lanzar desde allí, aquí se aceptan también los comandos del proyecto que ya habías aceptado allí.",
     "acceptNever": "Desde allí no se puede fusionar nada ni cambiar ningún ajuste, regla o límite.",
     "acceptConfirm": "Aceptar sus órdenes",
-    "compare": {
-      "action": "Comparar las letras…",
-      "title": "Comparar las letras con {{computer}}",
-      "body": "En {{computer}}, abre Ajustes > Perfiles y elige comparar las letras con este ordenador. Los dos tienen que enseñar las mismas.",
-      "differ": "Si no son las mismas, no sigas: alguien podría estar en medio. Quita {{computer}} de tus ordenadores.",
-      "compared": "Letras comparadas en este ordenador"
-    },
     "history": {
       "title": "Lo que se ha pedido entre ordenadores",
       "body": "De los últimos 90 días. Lo que decía un mensaje no se guarda.",
@@ -552,6 +614,7 @@
     "recovery_damaged": "El código es correcto, pero lo que la nube guarda para él está dañado y ya no abre nada. Deja entrar a este ordenador desde otro y después crea un código nuevo.",
     "profile_exists": "Ya tienes un perfil con ese nombre.",
     "too_many_profiles": "No puedes tener más perfiles. Borra uno para crear otro.",
+    "too_many_phones": "Esta cuenta ya tiene todos los teléfonos que puede tener. Quita uno que ya no uses e inténtalo de nuevo.",
     "already_shared": "Ese proyecto ya está en un perfil.",
     "other_repository": "Esa carpeta es de otro proyecto. Tiene que ser una copia de este repositorio:",
     "clone_failed": "No se ha podido clonar el repositorio.",
@@ -560,6 +623,10 @@
     "cannot_choose": "Ese texto ya no tiene un sitio al que volver. Puedes copiarlo y cerrar el cambio.",
     "opening": "Se está abriendo otro perfil en este ordenador. Inténtalo de nuevo cuando termine.",
     "spec": "Esta Spec no admite ahora ese cambio.",
+    "keys_unsupported": "Esta nube todavía no sabe cambiar las claves.",
+    "no_key": "Este ordenador nunca tuvo las claves de ese perfil. Compara las letras con un ordenador que las tenga.",
+    "keys_busy": "No se han podido cambiar las claves porque tus otros ordenadores seguían escribiendo. No se ha perdido nada: inténtalo dentro de un momento.",
+    "only_key_there": "Es el único que puede abrir uno de tus perfiles, así que no se ha quitado. Abre Specrails en él para que dé sus claves a este ordenador, o elimina ese perfil, e inténtalo de nuevo.",
     "not_compared": "Antes, compara las letras de los dos ordenadores en Ajustes > Perfiles.",
     "not_yet": "La nube todavía no lleva órdenes entre ordenadores.",
     "nothing_asked": "Ha cambiado desde que lo miraste. Míralo otra vez y vuelve a pedirlo si todavía lo quieres.",
