@@ -100,8 +100,9 @@ describe('a server with that rule', () => {
 
 it('the real server asks it before anything answers, and before opening any WebSocket of the app', () => {
   const source = fs.readFileSync(path.join(__dirname, 'index.ts'), 'utf8'), rule = source.indexOf('app.use(onlyAppOrigins(')
-  expect(rule).toBeGreaterThan(-1)
+  // Also what it refuses is not shown inside another page.
+  expect(source.indexOf('app.use(neverFramed)')).toBeGreaterThan(-1)
+  expect(rule).toBeGreaterThan(source.indexOf('app.use(neverFramed)'))
   for (const later of ["app.use('/api/host'", "app.use('/api/docs'", "app.get('/api/token'", "app.use('/api', requireAuth)", 'app.use(HEADROOM_RELAY_PATH', 'express.static(']) expect(source.indexOf(later), later).toBeGreaterThan(rule)
-  const upgrade = source.slice(source.indexOf('function authorizeUpgrade('))
-  expect(upgrade.indexOf('isAppOrigin(')).toBeLessThan(upgrade.indexOf('tokenFromUpgradeRequest('))
+  expect(source).toContain("server.on('upgrade', (request, socket, head) => {\n  if (!isAppOrigin(pagesOfTheApp, request.headers.origin)) return rejectUpgrade(socket, 403, 'Forbidden')\n")
 })

@@ -379,13 +379,9 @@ function rejectUpgrade(socket: { write: (s: string) => void; destroy: () => void
   socket.destroy()
 }
 
-function authorizeUpgrade(request: http.IncomingMessage): 'ok' | 'forbidden' | 'unauthorized' {
-  if (!isAppOrigin(pagesOfTheApp, request.headers.origin)) return 'forbidden'
-
+function hasToken(request: http.IncomingMessage): boolean {
   const provided = tokenFromUpgradeRequest(request)
-  if (!provided || !safeEqual(provided, loadOrGenerateToken())) return 'unauthorized'
-
-  return 'ok'
+  return !!provided && safeEqual(provided, loadOrGenerateToken())
 }
 
 function broadcast(msg: WsMessage): void {
@@ -432,6 +428,7 @@ let _tapflowPlugin: TapflowPlugin | null = null
 let _cloudProfiles: CloudProfiles | null = null
 
 server.on('upgrade', (request, socket, head) => {
+  if (!isAppOrigin(pagesOfTheApp, request.headers.origin)) return rejectUpgrade(socket, 403, 'Forbidden')
   const urlStr = request.url ?? '/'
   const pathOnly = urlStr.split('?')[0]
   if (pathOnly === HEADROOM_RELAY_PATH || pathOnly.startsWith(`${HEADROOM_RELAY_PATH}/`)) {
@@ -442,9 +439,7 @@ server.on('upgrade', (request, socket, head) => {
     void _headroomManager.handleRelayUpgrade(request, socket, head).catch(() => socket.destroy())
     return
   }
-  const auth = authorizeUpgrade(request)
-  if (auth === 'forbidden') return rejectUpgrade(socket, 403, 'Forbidden')
-  if (auth === 'unauthorized') return rejectUpgrade(socket, 401, 'Unauthorized')
+  if (!hasToken(request)) return rejectUpgrade(socket, 401, 'Unauthorized')
 
   // Terminal PTY WebSocket endpoint: /ws/terminal/:id?projectId=...
   const termMatch = pathOnly.match(TERMINAL_WS_RE)
